@@ -86,8 +86,9 @@ every derived index** (vectors, chunks, table-fact index, caches).
 3. Regression suite for affected modules passes (`tests/evaluation/`).
 4. Docs updated if any contract changed.
 
-Phase gates (P0→P5) are defined in `V2版本_1.md` 主计划表. A phase advances only
-when its regression gate is green — this is the human's call, not the AI's.
+Phase gates (P0→P5) are defined in `docs/migration/execution_plan.md` (file-level
+tasks + gate per phase). A phase advances only when its regression gate is green
+— this is the human's call, not the AI's.
 
 ## Feature flags
 
