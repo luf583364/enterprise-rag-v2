@@ -1,0 +1,96 @@
+# AGENTS.md
+
+> Governance for the **enterprise-rag-v2** repository. Read this before any change.
+> Authoritative plan lives in Obsidian: `东华能源智能客服与知识库管理系统/V2版本_1.md`（最终版整合计划与三方分工）+ `V2版本_2.md`（实战问题统计 + 8 修复包）。
+
+## Project scope
+
+This repository is **V2** of the enterprise RAG assistant. V1 lives at
+`E:/TraeWorkStation/AICustomerService/demo` and is **frozen** (tag `v1-baseline`):
+it must not be modified from this repository. V2 is built clean — we migrate
+**raw assets** (documents, MySQL schema/data, bad cases, prompts) and **rebuild
+every derived index** (vectors, chunks, table-fact index, caches).
+
+## Three-way division of labor
+
+- **Claude Code** — deterministic, reviewable output: directory skeleton, DTOs /
+  schemas, service boundaries, migration scripts, test skeletons, docs. Does
+  **not** invent business semantics; when a meaning/field is unclear, it stops
+  and asks. Each PR ≈ 300–500 lines, one module.
+- **Codex** — local, bounded output: patches against agreed contracts, SSE event
+  adaptation, type tightening, frontend component refactors, dead-code cleanup.
+  Must stay inside the boundaries Claude Code generated; no new cross-layer
+  responsibilities.
+- **Human (owner)** — the four things that cannot be delegated: (1) define true
+  business semantics; (2) review key patches (routing priority, table isolation,
+  DB field mapping, citation correspondence); (3) decide feature boundaries;
+  (4) gate the regression thresholds — if a phase gate is not green, no next
+  phase and no traffic cutover.
+
+## Source of truth
+
+- API / event contracts: `docs/api/` + `packages/shared-types/`
+- Architecture decisions: `docs/decisions/`
+- Migration checklist: `docs/migration/`
+- V1 call chain & risk register: `docs/architecture/v1_call_chain.md`,
+  `docs/migration/v1_risk_register.md`
+
+## The 10 iron laws (inherited from V1, paid for in real incidents)
+
+1. **Fix the pattern, not the instance.** A weird input first becomes a tracked
+   bad-case in the flywheel; only once it is a *systemic* defect (multiple
+   query_types / paths hit) do we touch core code. No special-case `if`.
+2. **Defense in depth + single source of truth.** Guards may stack across layers,
+   but the deciding token/regex is one constant (cf. V1 `_PP_TERM_RE`,
+   `ASPECT_TOKENS`). Never fork the predicate.
+3. **Frozen eval is immutable; train/eval strictly isolated.** A/B runs the same
+   frozen eval; new data entering `train` must pass isolation check (exact /
+   normalized overlap + literal Jaccard ≥ 0.8 = BLOCK).
+4. **The offline flywheel never touches the live path.** Only human-approved
+   labels enter train / golden sets.
+5. **Determinism / business slots outrank model output.** The LoRA router is
+   always shadow, switched only behind a feature flag; order numbers
+   (`RD\d{8,16}`) and business slots always escape and are never overridden.
+6. **Time slot has a single source.** The time guard returns `missing_slots`
+   only — it never rewrites the route.
+7. **Verify prompt formatting reproduces the offline score before wiring a new
+   model.** (A wrong template cost ~15 points in V1.)
+8. **Migrate raw assets, rebuild every derived artifact.** Vectors / chunks /
+   table-facts / caches are always rebuilt, never copied.
+9. **Citations are a single source of truth end-to-end.** One `CitationItem[]`
+   from retrieval to the frontend — no field loss, no second mapping in the UI.
+10. **A silent contract change is forbidden.** Any SSE event / DTO field change
+    must update, in the same PR: `apps/api/app/schemas/events.py` +
+    `packages/shared-types/` + `apps/web/src/types/events.ts` +
+    `apps/web/src/utils/sseParser.ts` + the regression cases.
+
+## Allowed / forbidden
+
+- Edit under `apps/`, `packages/`, `scripts/`, `tests/`, `docs/`.
+- Do **not** modify `data/legacy_backup/`.
+- Do **not** hardcode secrets/tokens. Secrets only via `.env` (never committed).
+- No deletion of rollback scripts. No DB schema change without an Alembic revision.
+
+## Coding rules
+
+- Backend: Python ≥ 3.11, FastAPI, Pydantic v2, SQLAlchemy/Alembic. Prefer pure
+  functions for Context Resolution and the Retrieval Planner.
+- Frontend: Vue 3, TypeScript, Pinia, Vite. Keep modules small and typed.
+- Every new route ships with schema + tests. Every new SSE event updates all
+  five files listed in iron law #10.
+
+## Review gates (before proposing a merge)
+
+1. Backend tests pass (`pytest`).
+2. Frontend tests pass (`vitest`).
+3. Regression suite for affected modules passes (`tests/evaluation/`).
+4. Docs updated if any contract changed.
+
+Phase gates (P0→P5) are defined in `V2版本_1.md` 主计划表. A phase advances only
+when its regression gate is green — this is the human's call, not the AI's.
+
+## Feature flags
+
+New capabilities are guarded by flags: `FF_V2_CHAT_API`, `FF_V2_CONTEXT`,
+`FF_V2_TABLE_FACTS`, `FF_V2_DB`, `FF_V2_OBSERVABILITY`, `FF_V2_UI`. Old behavior
+is not removed until the rollout checklist completes.

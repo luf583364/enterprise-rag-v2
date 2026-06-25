@@ -1,0 +1,124 @@
+"""SSE event contract — **DRAFT (P0 stub)**. The freeze is a P1 deliverable and a
+human decision (iron law: no silent contract change).
+
+Open decision to resolve at freeze: the plan's event table uses `answer_delta`
+while 修复包六 wrote `delta`. This stub uses `answer_delta` (more explicit) as the
+canonical name; if the owner picks `delta`, change it HERE first, then propagate
+to packages/shared-types + apps/web/src/types/events.ts + sseParser.ts + tests
+(iron law #10).
+
+Canonical event order on the wire:
+  start → context? → route → retrieval? → (answer_delta* | table) → citations? →
+  warning* → (error)? → done
+Invariants the parser/tests enforce: start first, done last, no answer_delta
+after error, citations not interleaved into answer_delta.
+"""
+from __future__ import annotations
+
+import json
+from enum import Enum
+from typing import Any, Literal
+
+from pydantic import BaseModel, Field
+
+
+class EventType(str, Enum):
+    start = "start"
+    context = "context"
+    route = "route"
+    retrieval = "retrieval"
+    answer_delta = "answer_delta"
+    table = "table"
+    citations = "citations"
+    warning = "warning"
+    error = "error"
+    done = "done"
+
+
+class CitationItem(BaseModel):
+    """Single source of truth for a citation, end-to-end (iron law #9).
+    Mirrored in packages/shared-types/src/chat.ts."""
+
+    citation_id: str
+    source_type: Literal["table_fact", "chunk", "db_row"] = "chunk"
+    file_id: str | None = None
+    file_name: str | None = None
+    page: int | None = None
+    table_id: str | None = None
+    score: float | None = None
+    source_span: str | None = None
+    preview_text: str | None = None
+
+
+class StartEvent(BaseModel):
+    type: Literal[EventType.start] = EventType.start
+    request_id: str
+    session_id: str
+    timestamp: str
+
+
+class ContextEvent(BaseModel):
+    type: Literal[EventType.context] = EventType.context
+    dialogue_act: Literal[
+        "new_question", "follow_up", "verify_previous_answer", "clarify", "correction"
+    ]
+    standalone_query: str
+    inherits_previous_turn: bool = False
+
+
+class RouteEvent(BaseModel):
+    type: Literal[EventType.route] = EventType.route
+    route: Literal["doc", "db", "chat", "hybrid", "clarify"]
+    reason: str = ""
+    flags: dict[str, Any] = Field(default_factory=dict)
+
+
+class RetrievalEvent(BaseModel):
+    type: Literal[EventType.retrieval] = EventType.retrieval
+    planner: str
+    table_fact_hits: int = 0
+    vector_hits: int = 0
+    rerank_hits: int = 0
+
+
+class AnswerDeltaEvent(BaseModel):
+    type: Literal[EventType.answer_delta] = EventType.answer_delta
+    content: str
+
+
+class TableEvent(BaseModel):
+    type: Literal[EventType.table] = EventType.table
+    columns: list[str]
+    rows: list[list[Any]]
+    table_name: str | None = None
+
+
+class CitationsEvent(BaseModel):
+    type: Literal[EventType.citations] = EventType.citations
+    items: list[CitationItem] = Field(default_factory=list)
+
+
+class WarningEvent(BaseModel):
+    type: Literal[EventType.warning] = EventType.warning
+    code: str
+    message: str
+
+
+class ErrorEvent(BaseModel):
+    type: Literal[EventType.error] = EventType.error
+    code: str
+    message: str
+
+
+class DoneEvent(BaseModel):
+    type: Literal[EventType.done] = EventType.done
+    request_id: str
+    latency_ms: int
+
+
+def sse(event: BaseModel) -> str:
+    """Serialize a pydantic event model into an SSE block (`event:`/`data:` + blank line)."""
+    etype = getattr(event, "type")
+    etype = etype.value if isinstance(etype, EventType) else str(etype)
+    data = json.dumps(event.model_dump(mode="json"), ensure_ascii=False)
+    return f"event: {etype}\ndata: {data}\n\n"

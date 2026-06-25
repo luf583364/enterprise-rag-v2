@@ -1,0 +1,103 @@
+// SSE event contract — DRAFT (P0). Canonical source; keep in lockstep with
+// apps/api/app/schemas/events.py (iron law #10: no silent contract change).
+// Open decision at freeze: `answer_delta` vs `delta` — this stub uses answer_delta.
+
+export type EventType =
+  | "start"
+  | "context"
+  | "route"
+  | "retrieval"
+  | "answer_delta"
+  | "table"
+  | "citations"
+  | "warning"
+  | "error"
+  | "done";
+
+export type DialogueAct =
+  | "new_question"
+  | "follow_up"
+  | "verify_previous_answer"
+  | "clarify"
+  | "correction";
+
+export type RouteName = "doc" | "db" | "chat" | "hybrid" | "clarify";
+
+export interface CitationItem {
+  citation_id: string;
+  source_type: "table_fact" | "chunk" | "db_row";
+  file_id?: string | null;
+  file_name?: string | null;
+  page?: number | null;
+  table_id?: string | null;
+  score?: number | null;
+  source_span?: string | null;
+  preview_text?: string | null;
+}
+
+export interface StartEvent {
+  type: "start";
+  request_id: string;
+  session_id: string;
+  timestamp: string;
+}
+export interface ContextEvent {
+  type: "context";
+  dialogue_act: DialogueAct;
+  standalone_query: string;
+  inherits_previous_turn: boolean;
+}
+export interface RouteEvent {
+  type: "route";
+  route: RouteName;
+  reason: string;
+  flags: Record<string, unknown>;
+}
+export interface RetrievalEvent {
+  type: "retrieval";
+  planner: string;
+  table_fact_hits: number;
+  vector_hits: number;
+  rerank_hits: number;
+}
+export interface AnswerDeltaEvent {
+  type: "answer_delta";
+  content: string;
+}
+export interface TableEvent {
+  type: "table";
+  columns: string[];
+  rows: unknown[][];
+  table_name?: string | null;
+}
+export interface CitationsEvent {
+  type: "citations";
+  items: CitationItem[];
+}
+export interface WarningEvent {
+  type: "warning";
+  code: string;
+  message: string;
+}
+export interface ErrorEvent {
+  type: "error";
+  code: string;
+  message: string;
+}
+export interface DoneEvent {
+  type: "done";
+  request_id: string;
+  latency_ms: number;
+}
+
+export type ChatEvent =
+  | StartEvent
+  | ContextEvent
+  | RouteEvent
+  | RetrievalEvent
+  | AnswerDeltaEvent
+  | TableEvent
+  | CitationsEvent
+  | WarningEvent
+  | ErrorEvent
+  | DoneEvent;

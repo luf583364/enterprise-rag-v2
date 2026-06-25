@@ -1,0 +1,31 @@
+"""Chat request/response DTOs. Mirrored in packages/shared-types/src/chat.ts."""
+from __future__ import annotations
+
+from pydantic import BaseModel, Field
+
+from app.schemas.events import CitationItem
+
+
+class ChatTurn(BaseModel):
+    role: str
+    content: str
+
+
+class ChatRequest(BaseModel):
+    message: str
+    session_id: str = "default"
+    kb_id: str | None = None
+    collection_name: str | None = None
+    history: list[ChatTurn] = Field(default_factory=list)
+    stream: bool = True
+
+
+class ChatResponse(BaseModel):
+    """Non-stream shape (kept for legacy/test parity). The streaming path emits
+    the events in schemas/events.py instead."""
+
+    answer: str = ""
+    table: dict | None = None
+    route: str = ""
+    citations: list[CitationItem] = Field(default_factory=list)
+    request_id: str = ""

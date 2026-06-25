@@ -1,0 +1,11 @@
+{
+  "name": "@enterprise-rag-v2/shared-types",
+  "version": "0.0.0",
+  "description": "Canonical types shared by api and web (SSE event contract, chat DTOs).",
+  "type": "module",
+  "types": "./src/index.ts",
+  "main": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts"
+  }
+}
