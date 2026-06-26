@@ -22,6 +22,7 @@ from app.domain.ingestion.models import IngestionJob, IngestionStatus
 from app.domain.ingestion.parsers.base import ParsedTable
 from app.domain.ingestion.parsers.router import ParserRouter
 from app.domain.retrieval.chunker import chunk_document
+from app.domain.retrieval.quality import filter_low_quality
 from app.domain.table_facts.indexer import index_table
 from app.domain.table_facts.models import TableSchemaMapping
 from app.domain.table_facts.repository import TableFactRepository
@@ -35,6 +36,7 @@ class IngestionResult(BaseModel):
     chunk_count: int = 0
     fact_count: int = 0
     warnings: list[str] = []
+    quality_stats: dict[str, int] | None = None
 
 
 class IngestionService:
@@ -66,6 +68,7 @@ class IngestionService:
 
             job.transition_to(IngestionStatus.chunked)
             records = chunk_document(doc, job.kb_id)
+            kept_records, quality_stats = filter_low_quality(records)
 
             facts = []
             for table in doc.tables:
@@ -88,14 +91,18 @@ class IngestionService:
 
             # Idempotent rebuild: drop this file's prior derived rows first.
             self._vector_store.delete_by_file(self._collection, job.file_id)
-            self._vector_store.upsert(self._collection, records)
+            self._vector_store.upsert(self._collection, kept_records)
             self._table_fact_repo.delete_by_file(job.file_id)
             self._table_fact_repo.add_many(facts)
             job.transition_to(IngestionStatus.indexed)
 
             job.transition_to(IngestionStatus.ready)
             return IngestionResult(
-                job=job, chunk_count=len(records), fact_count=len(facts), warnings=warnings
+                job=job,
+                chunk_count=len(kept_records),
+                fact_count=len(facts),
+                warnings=warnings,
+                quality_stats=quality_stats.to_dict(),
             )
         except Exception as exc:
             job.fail(str(exc))
