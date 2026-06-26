@@ -37,6 +37,8 @@ every derived index** (vectors, chunks, table-fact index, caches).
 - Reference projects / technique-to-fix-package mapping / deep-audit prompt
   templates: `docs/decisions/github_solution_mapping.md` (mirrors the Obsidian
   fix-package catalogue so Codex has it without vault access)
+- Table mapping pipeline (auto-infer → confidence gate → review-once →
+  registry; supersedes "human writes mappings"): `docs/decisions/table_mapping_pipeline_plan.md`
 
 ## The 10 iron laws (inherited from V1, paid for in real incidents)
 
