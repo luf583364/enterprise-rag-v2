@@ -37,13 +37,19 @@
 目标：冻结事件契约；逐 token 落地、每步可见可测可中断；Context Resolution 输出**结构化语义**而非自由改写字符串。
 
 1. **人工**：事件名已于 P0 出口冻结为 `answer_delta`（无需在此重复决定）；准备 12 条追问/核验样例；审 `dialogue_act` 五分类（`new_question/follow_up/verify_previous_answer/clarify/correction`）。
-2. **Claude Code**：定稿 `app/schemas/events.py` 并同步 `packages/shared-types`；建 `app/api/chat.py`（`POST /api/chat`，流式+非流式**单一契约**，消灭 F5）、`app/application/chat_service.py`（编排器，消费 context/route 后 yield 事件）、`app/application/sse.py`（`EventSourceResponse`，`done` 必末、`error` 后无 `answer_delta`）。
-3. **Claude Code**：`app/domain/context/models.py`（`ContextResolution` DTO：`dialogue_act/standalone_query/entities/must_retrieve/must_cite/inherited_context`）+ `resolver.py`（纯函数：完整问题禁改写、只对追问/代词/核验/纠正改写、只读最近 N 轮结构化状态）+ `app/core/flags.py`。
+2. **Claude Code**：定稿 `app/schemas/events.py` 并同步 `packages/shared-types`；建 `app/api/chat.py`（`POST /api/chat`，流式+非流式**单一契约**，消灭 F5）、`app/application/chat_service.py`（编排器，消费 context/route 后 yield 事件）、`app/application/sse.py`（`EventSourceResponse`，`done` 必末、`error` 后无 `answer_delta`）。✅ `app/api/chat.py`+`chat_service.py`+`sse.py`；`run_chat`(非流式)内部直接消费`run_chat_stream`，不是第二套实现。
+3. **Claude Code**：`app/domain/context/models.py`（`ContextResolution` DTO：`dialogue_act/standalone_query/entities/must_retrieve/must_cite/inherited_context`）+ `resolver.py`（纯函数：完整问题禁改写、只对追问/代词/核验/纠正改写、只读最近 N 轮结构化状态）+ `app/core/flags.py`。✅ 规则引擎版`resolver.py`（5分类正则判定+实体替换，保留原句槽位词/类目词），`flags.py`（`require_flag` FastAPI 依赖，`lru_cache`保证可被测试 override）。**TODO(人工)**：本步驶的判定规则是确定性占位，需要按第1项准备的12条样例校准/确认语义边界，不是模型判断。
 4. **Codex**：前端 `api/chat.ts` + `utils/sseParser.ts`（按 event type 分发、不靠正文猜阶段）+ `stores/chat.ts`（`done` 收尾封存）；`views/ChatView.vue` + `MessageBubble.vue` + `CitationDrawer.vue` + `TracePanel.vue`。
 5. **Codex**：`sseParser` 时序单测；把 `tests/evaluation/test_regression_v2.py::run_case` 接到 chat pipeline，去掉 `CTX01–07`、`SSE01–06` 两组 skip。
 6. **人工**：验"宝武碳业呢？/你确定吗？/继续查啊"三类；审事件字段与终止/错误语义。
 
 **进入 P2 门槛**：`CTX01–07` + `SSE01–06` 转绿；逐 token 流式过冻结契约、完整问题不改写、前端无重复拼接/不丢尾 token。回滚 `FF_V2_CHAT_API=false` → V1。**消灭** F1–F6、B4、A6。
+
+**Claude Code 侧产物**（待 Codex 接前端 + 人工校准语义后才能转绿 `CTX01–07`/`SSE01–06`）：
+- `app/domain/context/{models,resolver}.py`、`app/core/flags.py`
+- `app/application/{chat_service,sse}.py`、`app/api/chat.py`（已挂 `FF_V2_CHAT_API`，默认关闭，403→503 gating 已测）
+- `app/tests/{test_context_resolver,test_chat_service,test_chat_api}.py`（16 个新增用例，纯 Python 单测，不依赖前端）
+- 回复生成目前是占位字符串（无 LLM 接入，P1 只验证事件契约+Context Resolution 链路），真实生成留给 P2/P3 的 grounded_prompt。
 
 ---
 

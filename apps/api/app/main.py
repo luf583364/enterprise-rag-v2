@@ -6,6 +6,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app import __version__
+from app.api.chat import router as chat_router
 from app.api.health import router as health_router
 from app.core.config import get_settings
 from app.core.logging import setup_logging
@@ -25,7 +26,8 @@ def create_app() -> FastAPI:
     )
 
     app.include_router(health_router)
-    # P1+: chat router, rag/knowledge admin, observability — registered here.
+    app.include_router(chat_router)
+    # P2+: rag/knowledge admin, observability — registered here.
     return app
 
 
