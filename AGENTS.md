@@ -34,6 +34,9 @@ every derived index** (vectors, chunks, table-fact index, caches).
 - Migration checklist: `docs/migration/`
 - V1 call chain & risk register: `docs/architecture/v1_call_chain.md`,
   `docs/migration/v1_risk_register.md`
+- Reference projects / technique-to-fix-package mapping / deep-audit prompt
+  templates: `docs/decisions/github_solution_mapping.md` (mirrors the Obsidian
+  fix-package catalogue so Codex has it without vault access)
 
 ## The 10 iron laws (inherited from V1, paid for in real incidents)
 

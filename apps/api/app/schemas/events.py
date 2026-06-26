@@ -1,11 +1,10 @@
-"""SSE event contract — **DRAFT (P0 stub)**. The freeze is a P1 deliverable and a
-human decision (iron law: no silent contract change).
+"""SSE event contract — **FROZEN 2026-06-26** (P0 exit gate, human decision).
 
-Open decision to resolve at freeze: the plan's event table uses `answer_delta`
-while 修复包六 wrote `delta`. This stub uses `answer_delta` (more explicit) as the
-canonical name; if the owner picks `delta`, change it HERE first, then propagate
-to packages/shared-types + apps/web/src/types/events.ts + sseParser.ts + tests
-(iron law #10).
+Event name decided: `answer_delta` (not `delta` — explicit, won't collide with
+any future *_delta event such as a hypothetical retrieval_delta). Any further
+change to this contract must update, in the same PR: packages/shared-types/ +
+apps/web/src/types/events.ts + apps/web/src/utils/sseParser.ts + the regression
+cases (iron law #10 — no silent contract change).
 
 Canonical event order on the wire:
   start → context? → route → retrieval? → (answer_delta* | table) → citations? →

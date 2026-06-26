@@ -1,6 +1,6 @@
-// SSE event contract — DRAFT (P0). Canonical source; keep in lockstep with
-// apps/api/app/schemas/events.py (iron law #10: no silent contract change).
-// Open decision at freeze: `answer_delta` vs `delta` — this stub uses answer_delta.
+// SSE event contract — FROZEN 2026-06-26. Canonical source; keep in lockstep
+// with apps/api/app/schemas/events.py (iron law #10: no silent contract change).
+// Event name decided: `answer_delta` (not `delta`).
 
 export type EventType =
   | "start"

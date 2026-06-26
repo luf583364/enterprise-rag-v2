@@ -26,9 +26,9 @@
 2. **Claude Code**：初始化 `enterprise-rag-v2/` 骨架 + `AGENTS.md`（10 铁律）+ `.env.example` + 健康检查 + 空前端壳。✅ `9340f2c`
 3. **Codex**：README、统一日志、lint/format、迁移脚本占位。（README 已代补）
 4. **Claude Code**：`docs/architecture/v1_call_chain.md` + `docs/migration/v1_risk_register.md` + `tests/evaluation/` 回归骨架。✅ `3b44988`
-5. **人工**：审目录与契约草案，放行 P1。
+5. **人工**：审目录与契约草案，放行 P1。✅ 2026-06-26 — 目录核对通过；事件名冻结为 `answer_delta`（见下）；P1 放行。
 
-**出口门槛**：V1 仍可跑；V2 前后端各自启动；用例自检 PASS（2 passed/41 skipped）。**未决（阻塞 P1）**：人工冻结事件名 `answer_delta` vs `delta`（`events.py` 顶部 DRAFT）。
+**出口门槛**：V1 仍可跑；V2 前后端各自启动；用例自检 PASS（2 passed/41 skipped）。**事件名已冻结**：`answer_delta`（非 `delta`，2026-06-26 人工决定，`events.py`/`shared-types/events.ts` 已同步去 DRAFT 标记，`apps/web/src/types/events.ts` 本就是 re-export 无需改，回归用例 `SSE02/SSE03/SSE06` 已用此名）。
 
 ---
 
@@ -36,7 +36,7 @@
 
 目标：冻结事件契约；逐 token 落地、每步可见可测可中断；Context Resolution 输出**结构化语义**而非自由改写字符串。
 
-1. **人工**：冻结 SSE 事件名（`answer_delta` vs `delta`）；准备 12 条追问/核验样例；审 `dialogue_act` 五分类（`new_question/follow_up/verify_previous_answer/clarify/correction`）。
+1. **人工**：事件名已于 P0 出口冻结为 `answer_delta`（无需在此重复决定）；准备 12 条追问/核验样例；审 `dialogue_act` 五分类（`new_question/follow_up/verify_previous_answer/clarify/correction`）。
 2. **Claude Code**：定稿 `app/schemas/events.py` 并同步 `packages/shared-types`；建 `app/api/chat.py`（`POST /api/chat`，流式+非流式**单一契约**，消灭 F5）、`app/application/chat_service.py`（编排器，消费 context/route 后 yield 事件）、`app/application/sse.py`（`EventSourceResponse`，`done` 必末、`error` 后无 `answer_delta`）。
 3. **Claude Code**：`app/domain/context/models.py`（`ContextResolution` DTO：`dialogue_act/standalone_query/entities/must_retrieve/must_cite/inherited_context`）+ `resolver.py`（纯函数：完整问题禁改写、只对追问/代词/核验/纠正改写、只读最近 N 轮结构化状态）+ `app/core/flags.py`。
 4. **Codex**：前端 `api/chat.ts` + `utils/sseParser.ts`（按 event type 分发、不靠正文猜阶段）+ `stores/chat.ts`（`done` 收尾封存）；`views/ChatView.vue` + `MessageBubble.vue` + `CitationDrawer.vue` + `TracePanel.vue`。
