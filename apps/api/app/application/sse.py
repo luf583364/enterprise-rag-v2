@@ -4,6 +4,7 @@ serializer, and enforces the wire invariants at the transport layer as a
 final defensive check (iron law #2: guards stack, the event sequence itself
 stays the single source of truth — see app.application.chat_service for where
 the sequence is actually produced)."""
+
 from __future__ import annotations
 
 from collections.abc import AsyncIterator

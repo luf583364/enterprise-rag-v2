@@ -1,4 +1,5 @@
 """Chat request/response DTOs. Mirrored in packages/shared-types/src/chat.ts."""
+
 from __future__ import annotations
 
 from pydantic import BaseModel, Field

@@ -2,6 +2,7 @@
 (fix package 六). `request.stream` picks the transport; both branches run the
 same orchestration in app.application.chat_service, so there is no second
 hand-rolled non-stream path to drift out of sync (risk F5)."""
+
 from __future__ import annotations
 
 from fastapi import APIRouter, Depends

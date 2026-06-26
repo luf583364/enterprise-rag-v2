@@ -1,0 +1,69 @@
+"""Ingestion job + status machine (fix package 四, P2 dispatch item 2).
+
+The status machine is deterministic and the *only* place a job's lifecycle is
+defined — `uploaded → parsing → chunked → indexed → ready`, with `failed`
+reachable from any working state. Illegal transitions raise instead of being
+silently coerced (V1 G-row lesson: ingestion that half-fails should land in an
+explicit terminal state, not an ambiguous one)."""
+
+from __future__ import annotations
+
+from datetime import datetime, timezone
+from enum import Enum
+
+from pydantic import BaseModel, Field
+
+
+class IngestionStatus(str, Enum):
+    uploaded = "uploaded"
+    parsing = "parsing"
+    chunked = "chunked"
+    indexed = "indexed"
+    ready = "ready"
+    failed = "failed"
+
+
+# Single source of allowed forward transitions; `failed` is reachable from any
+# non-terminal working state and is itself terminal.
+_ALLOWED: dict[IngestionStatus, set[IngestionStatus]] = {
+    IngestionStatus.uploaded: {IngestionStatus.parsing, IngestionStatus.failed},
+    IngestionStatus.parsing: {IngestionStatus.chunked, IngestionStatus.failed},
+    IngestionStatus.chunked: {IngestionStatus.indexed, IngestionStatus.failed},
+    IngestionStatus.indexed: {IngestionStatus.ready, IngestionStatus.failed},
+    IngestionStatus.ready: set(),
+    IngestionStatus.failed: set(),
+}
+
+
+def _now() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+class IllegalTransition(ValueError):
+    """Raised when a job is asked to move to a status the machine forbids."""
+
+
+class IngestionJob(BaseModel):
+    job_id: str
+    kb_id: str
+    file_id: str
+    file_name: str
+    content_type: str
+    status: IngestionStatus = IngestionStatus.uploaded
+    error: str | None = None
+    created_at: datetime = Field(default_factory=_now)
+    updated_at: datetime = Field(default_factory=_now)
+
+    def can_transition_to(self, target: IngestionStatus) -> bool:
+        return target in _ALLOWED[self.status]
+
+    def transition_to(self, target: IngestionStatus, *, error: str | None = None) -> None:
+        if not self.can_transition_to(target):
+            raise IllegalTransition(f"{self.status.value} → {target.value} not allowed")
+        self.status = target
+        self.error = error if target is IngestionStatus.failed else None
+        self.updated_at = _now()
+
+    def fail(self, reason: str) -> None:
+        """Convenience terminal failure from whichever working state we're in."""
+        self.transition_to(IngestionStatus.failed, error=reason)

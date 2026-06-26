@@ -58,13 +58,21 @@
 目标：**复制原始文档、重建一切派生物**；解决最痛的表格串企业（D5）。原则：表格在 ingestion 期做对，不在 answer 期补行补列。
 
 1. **人工**：确认 `TableFact` 字段 schema 与最常见业务表结构；确认 chunk metadata 版本号。
-2. **Claude Code**：`app/api/documents.py`、`app/api/knowledge_bases.py` + `app/application/ingestion_service.py` + `app/domain/ingestion/models.py`（状态机 `uploaded→parsing→chunked→indexed→ready/failed`）+ `app/infrastructure/storage/file_store.py`。
-3. **Claude Code**：解析器策略链 `app/domain/ingestion/docx_parser.py`（DOCX 原生结构化优先）、`pdf_parser_docling.py`（默认 Docling TableFormer）、`pdf_parser_unstructured.py`（疑难白名单切 `hi_res`）。
-4. **Claude Code**：`app/domain/table_facts/{models,indexer,repository}.py`（行级事实 `kb_id/file_id/table_id/page/row_id/company/product_model/specification/row_text/source_span`）+ `app/domain/retrieval/{chunker,metadata}.py` + `app/infrastructure/vector/{base,chroma_store,qdrant_store}.py` + `scripts/migration/copy_raw_documents.py`、`scripts/rebuild/rebuild_indexes.py`（幂等）。
+2. **Claude Code**：`app/api/documents.py`、`app/api/knowledge_bases.py` + `app/application/ingestion_service.py` + `app/domain/ingestion/models.py`（状态机 `uploaded→parsing→chunked→indexed→ready/failed`）+ `app/infrastructure/storage/file_store.py`。✅ 状态机（非法跃迁 raise、failed 终态）、`IngestionService`（注入式编排，幂等重建 delete-by-file+upsert）、`file_store.py`、两组路由（挂 `FF_V2_TABLE_FACTS`）、`container.py`（P2 内存装配）。
+3. **Claude Code**：解析器策略链 `app/domain/ingestion/docx_parser.py`（DOCX 原生结构化优先）、`pdf_parser_docling.py`（默认 Docling TableFormer）、`pdf_parser_unstructured.py`（疑难白名单切 `hi_res`）。✅ 改为 `parsers/{base,concrete,router}.py`：`ParsedDocument` 统一契约 + `supports()` 确定性选择已实现；**`parse()` 留 `NotImplementedError` 边界**——真解析器要重依赖（Docling/Unstructured）且喂给它的"表格列→字段映射"是业务语义，须人工先确认真实表结构（第1项），硬接 = 重蹈 D5。
+4. **Claude Code**：`app/domain/table_facts/{models,indexer,repository}.py`（行级事实 `kb_id/file_id/table_id/page/row_id/company/product_model/specification/row_text/source_span`）+ `app/domain/retrieval/{chunker,metadata}.py` + `app/infrastructure/vector/{base,chroma_store,qdrant_store}.py` + `scripts/migration/copy_raw_documents.py`、`scripts/rebuild/rebuild_indexes.py`（幂等）。✅ `table_facts/{models,indexer,repository}.py`——**列→字段映射是声明式 `TableSchemaMapping`（数据，非硬编码列号）**，`query_by_company` 精确匹配（TF01 只出本企、TF08 空→明确未找到）；`retrieval/{chunker,metadata}.py`（行级 table_row chunk + `CHUNK_METADATA_SCHEMA_VERSION`）；向量层用 `vector/{base,memory_store}.py`——`VectorStore` 抽象 + 内存实现（结构化 where 先于相似度）；**chroma/qdrant 具体实现暂缓**（V1 chroma 版本混用是已知 footgun，等真实摄入接入）。
 5. **Codex**：解析器 fixtures + 回归；低质量 chunk 入索引前闸（承接 C4）；迁移脚本模板。
 6. **人工**：抽样核对 20 份文档（含 1 Word 表 + 1 PDF 表），确认"新创碳谷型号"不串企业。
 
 **进入 P3 门槛**：`TF01–08` 转绿，`TF01` 只出本企业、不串他企；同文档可重复重建不脏写。回滚：保留 `data/legacy_backup`、删 `data/generated_indexes` 重建。**消灭** D1–D5、C1–C5、G1–G2。
+
+**Claude Code 侧产物（待人工确认表 schema + Codex 接真解析器/fixtures 后才能转绿 `TF01–08`）**：
+- 摄入：`app/domain/ingestion/{models.py（状态机）, parsers/{base,concrete,router}.py}`、`app/application/{ingestion_service.py, container.py}`、`app/infrastructure/storage/file_store.py`
+- Table Fact（D5 核心）：`app/domain/table_facts/{models,indexer,repository}.py`——映射声明式、精确企业过滤、行级 source_span 可溯源
+- 检索基建：`app/domain/retrieval/{chunker,metadata}.py`、`app/infrastructure/vector/{base,memory_store}.py`
+- KB + 路由：`app/domain/knowledge_base/registry.py`、`app/api/{documents,knowledge_bases}.py`（挂 `FF_V2_TABLE_FACTS`，默认 503）
+- 测试：`test_table_facts.py`（D5 不串企，含 over-HTTP）、`test_ingestion.py`（状态机+编排+失败落 failed）、`test_retrieval_infra.py`、`test_documents_api.py`——24 个新增后端用例
+- **两处明确边界（不替人工/Codex 拍板）**：① 真实 DOCX/PDF 解析器体（重依赖 + 表结构语义）；② 不熟悉表形的"列→字段映射"推断（指纹/fixtures 由人工确认）。无映射时 `IngestionService` 记 warning 跳过 table-fact，**绝不猜列**。
 
 ---
 

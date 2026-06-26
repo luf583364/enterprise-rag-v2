@@ -1,0 +1,38 @@
+"""Knowledge-base registry (P2 dispatch item 2, minimal).
+
+A KB binds a logical `kb_id` to a vector `collection_name` (mirrors V1's
+KnowledgeRegistry intent). In-memory for P2 dev; a persistent registry lands
+with real storage. Kept tiny on purpose — KB lifecycle is not where the risk
+is; the D5 work is in table_facts/."""
+
+from __future__ import annotations
+
+from pydantic import BaseModel
+
+
+class KnowledgeBase(BaseModel):
+    kb_id: str
+    name: str
+    collection_name: str
+
+
+class DuplicateKnowledgeBase(ValueError):
+    pass
+
+
+class InMemoryKnowledgeRegistry:
+    def __init__(self) -> None:
+        self._kbs: dict[str, KnowledgeBase] = {}
+
+    def create(self, kb_id: str, name: str) -> KnowledgeBase:
+        if kb_id in self._kbs:
+            raise DuplicateKnowledgeBase(kb_id)
+        kb = KnowledgeBase(kb_id=kb_id, name=name, collection_name=f"kb_{kb_id}")
+        self._kbs[kb_id] = kb
+        return kb
+
+    def get(self, kb_id: str) -> KnowledgeBase | None:
+        return self._kbs.get(kb_id)
+
+    def list(self) -> list[KnowledgeBase]:
+        return list(self._kbs.values())

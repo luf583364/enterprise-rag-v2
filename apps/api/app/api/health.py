@@ -1,4 +1,5 @@
 """Liveness / readiness. P0 deliverable — used by compose healthcheck and CI."""
+
 from __future__ import annotations
 
 from fastapi import APIRouter

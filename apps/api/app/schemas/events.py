@@ -12,6 +12,7 @@ Canonical event order on the wire:
 Invariants the parser/tests enforce: start first, done last, no answer_delta
 after error, citations not interleaved into answer_delta.
 """
+
 from __future__ import annotations
 
 import json

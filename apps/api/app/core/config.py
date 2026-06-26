@@ -2,12 +2,12 @@
 
 Reads .env from the repo root. Feature flags default off; flip them per phase.
 """
+
 from __future__ import annotations
 
 from functools import lru_cache
 from pathlib import Path
 
-from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 # repo root = enterprise-rag-v2/ (this file is apps/api/app/core/config.py)
@@ -17,7 +17,9 @@ _REPO_ROOT = Path(__file__).resolve().parents[4]
 class FeatureFlags(BaseSettings):
     """V2 rollout flags. Old behavior is not removed until a flag's rollout completes."""
 
-    model_config = SettingsConfigDict(env_prefix="FF_V2_", env_file=_REPO_ROOT / ".env", extra="ignore")
+    model_config = SettingsConfigDict(
+        env_prefix="FF_V2_", env_file=_REPO_ROOT / ".env", extra="ignore"
+    )
 
     chat_api: bool = False
     context: bool = False

@@ -1,6 +1,7 @@
 """Feature-flag gating for routes. Single source of truth: `Settings.flags`
 (env-prefixed `FF_V2_*`, see core/config.py). A disabled route 503s instead of
 running — old behavior is never removed until a flag's rollout completes."""
+
 from __future__ import annotations
 
 from functools import lru_cache
