@@ -1,0 +1,49 @@
+import { describe, expect, it } from "vitest";
+import { SseContractError, SseParser } from "./sseParser";
+
+describe("SseParser", () => {
+  it("dispatches events by explicit SSE event type across chunk boundaries", () => {
+    const parser = new SseParser();
+
+    const first = parser.feed(
+      'event: start\ndata: {"type":"start","request_id":"r1","session_id":"s1","timestamp":"t"}\n\n' +
+        'event: answer_delta\ndata: {"type":"answer_delta","content":"hel',
+    );
+    const second = parser.feed('lo"}\n\n' + 'event: done\ndata: {"type":"done","request_id":"r1","latency_ms":4}\n\n');
+
+    expect(first.map((event) => event.type)).toEqual(["start"]);
+    expect(second.map((event) => event.type)).toEqual(["answer_delta", "done"]);
+    expect(second[0]).toMatchObject({ type: "answer_delta", content: "hello" });
+  });
+
+  it("rejects payloads whose type does not match the SSE event name", () => {
+    const parser = new SseParser();
+
+    expect(() =>
+      parser.feed('event: route\ndata: {"type":"answer_delta","content":"wrong"}\n\n'),
+    ).toThrow(SseContractError);
+  });
+
+  it("rejects answer_delta after error", () => {
+    const parser = new SseParser();
+
+    parser.feed('event: error\ndata: {"type":"error","code":"x","message":"failed"}\n\n');
+
+    expect(() =>
+      parser.feed('event: answer_delta\ndata: {"type":"answer_delta","content":"late"}\n\n'),
+    ).toThrow("answer_delta emitted after error");
+  });
+
+  it("rejects events after done", () => {
+    const parser = new SseParser();
+
+    parser.feed(
+      'event: start\ndata: {"type":"start","request_id":"r1","session_id":"s1","timestamp":"t"}\n\n' +
+        'event: done\ndata: {"type":"done","request_id":"r1","latency_ms":1}\n\n',
+    );
+
+    expect(() =>
+      parser.feed('event: warning\ndata: {"type":"warning","code":"late","message":"late"}\n\n'),
+    ).toThrow("event emitted after done");
+  });
+});

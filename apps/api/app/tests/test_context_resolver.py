@@ -61,3 +61,16 @@ def test_short_ambiguous_query_falls_back_to_clarify():
     assert res.dialogue_act == "clarify"
     assert res.must_retrieve is False
     assert res.must_cite is False
+
+
+def test_continue_reuses_last_substantive_user_query():
+    history = [
+        ChatTurn(role="user", content="某客户4月份的订单量"),
+        ChatTurn(role="assistant", content="（查询结果）"),
+    ]
+    res = resolve_context("继续查啊", history)
+    assert res.dialogue_act == "follow_up"
+    assert res.standalone_query == "某客户4月份的订单量"
+    assert res.inherited_context == {"previous_query": "某客户4月份的订单量"}
+    assert res.must_retrieve is True
+    assert res.must_cite is True
