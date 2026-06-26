@@ -3,6 +3,7 @@
 import pytest
 
 from app.application.ingestion_service import IngestionService
+from app.application.mapping_resolution_service import MappingResolutionService
 from app.domain.ingestion.models import IllegalTransition, IngestionJob, IngestionStatus
 from app.domain.ingestion.parsers.base import (
     ParsedDocument,
@@ -10,8 +11,9 @@ from app.domain.ingestion.parsers.base import (
     ParsedTableRow,
 )
 from app.domain.ingestion.parsers.router import ParserRouter, UnsupportedDocument
-from app.domain.table_facts.models import TableSchemaMapping
+from app.domain.table_facts.registry import InMemoryMappingRegistry
 from app.domain.table_facts.repository import InMemoryTableFactRepository
+from app.domain.table_facts.review_store import InMemoryReviewStore
 from app.infrastructure.vector.memory_store import InMemoryVectorStore
 
 
@@ -75,25 +77,28 @@ class _FakeParser:
 
 
 def _service(
-    mapping_resolver=None,
+    with_resolution: bool = True,
 ) -> tuple[IngestionService, InMemoryVectorStore, InMemoryTableFactRepository]:
     vs = InMemoryVectorStore()
     repo = InMemoryTableFactRepository()
+    resolution = (
+        MappingResolutionService(InMemoryMappingRegistry(), InMemoryReviewStore())
+        if with_resolution
+        else None
+    )
     svc = IngestionService(
         ParserRouter(parsers=[_FakeParser()]),
         vs,
         repo,
         collection="kb_default",
-        mapping_resolver=mapping_resolver,
+        mapping_resolution=resolution,
     )
     return svc, vs, repo
 
 
-def test_ingest_reaches_ready_and_indexes_facts_when_mapping_present():
-    mapping = TableSchemaMapping(
-        company_source="column", company_column="公司", product_model_column="型号"
-    )
-    svc, vs, repo = _service(mapping_resolver=lambda _t: mapping)
+def test_ingest_reaches_ready_and_auto_infers_facts():
+    # the fake table has 公司/型号 columns → company_source=column auto-accepts
+    svc, vs, repo = _service(with_resolution=True)
     result = svc.ingest(_job(), path="")
     assert result.job.status is IngestionStatus.ready
     assert result.fact_count == 1
@@ -101,12 +106,12 @@ def test_ingest_reaches_ready_and_indexes_facts_when_mapping_present():
     assert repo.query_by_company("kb1", "新创碳谷")[0].product_model == "XC-12"
 
 
-def test_ingest_skips_facts_with_warning_when_no_mapping():
-    svc, _vs, repo = _service(mapping_resolver=None)
+def test_ingest_skips_facts_with_warning_when_no_resolution():
+    svc, _vs, repo = _service(with_resolution=False)
     result = svc.ingest(_job(), path="")
     assert result.job.status is IngestionStatus.ready  # still chunks
     assert result.fact_count == 0
-    assert any("no confirmed schema mapping" in w for w in result.warnings)
+    assert any("no mapping resolution" in w for w in result.warnings)
     assert repo.all("kb1") == []  # never guessed a column
 
 

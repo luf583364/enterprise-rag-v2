@@ -4,9 +4,8 @@ from fastapi.testclient import TestClient
 
 from app.application.container import Container, get_container
 from app.core.flags import require_flag
-from app.domain.table_facts.indexer import index_table
 from app.main import app
-from app.tests.test_table_facts import _MAPPING, _TABLE  # reuse the D5 fixture
+from app.tests.test_table_facts import _facts  # reuse the D5 fixture + pipeline
 
 client = TestClient(app)
 
@@ -70,7 +69,7 @@ def test_table_facts_query_isolates_company_over_http():
     _enable(container)
     try:
         container.kb_registry.create("kb1", "碳纤维库")
-        container.table_fact_repo.add_many(index_table(_TABLE, _MAPPING, kb_id="kb1", file_id="f1"))
+        container.table_fact_repo.add_many(_facts(kb_id="kb1", file_id="f1")[1])
 
         r = client.get("/api/knowledge-bases/kb1/table-facts", params={"company": "新创碳谷"})
         assert r.status_code == 200

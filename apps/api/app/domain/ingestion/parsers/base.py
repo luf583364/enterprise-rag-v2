@@ -8,9 +8,38 @@ ingestion, not by patching rows/columns at answer time."""
 
 from __future__ import annotations
 
-from typing import Protocol, runtime_checkable
+from typing import Literal, Protocol, runtime_checkable
 
 from pydantic import BaseModel, Field
+
+SourceType = Literal["xlsx", "docx", "pdf", "image"]
+
+
+class DocumentContext(BaseModel):
+    """Where a table came from. Feeds company_source="document_context" and the
+    audit/review trail (file, sheet, page, document title, an externally-known
+    company e.g. from the upload form)."""
+
+    file_id: str
+    file_name: str
+    source_type: SourceType = "xlsx"
+    sheet_name: str | None = None
+    page_start: int | None = None
+    page_end: int | None = None
+    document_title: str | None = None
+    known_company: str | None = None
+    language: list[str] = Field(default_factory=list)
+
+
+class MergedRange(BaseModel):
+    """A merged cell span in matrix coordinates (inclusive), so vertical merges
+    (a model name spanning several spec rows) can be forward-filled at
+    preprocess time instead of leaving inherited cells blank."""
+
+    row_start: int
+    row_end: int
+    col_start: int
+    col_end: int
 
 
 class ParsedTableRow(BaseModel):
@@ -26,6 +55,17 @@ class ParsedTable(BaseModel):
     table_id: str
     page: int | None = None
     caption: str | None = None
+    # --- raw structural view (matrix-first parsers: openpyxl / OCR) ---
+    raw_matrix: list[list[str]] = Field(default_factory=list)
+    merged_ranges: list[MergedRange] = Field(default_factory=list)
+    title_candidates: list[str] = Field(default_factory=list)
+    context: DocumentContext | None = None
+    preview_html: str | None = None
+    parser_name: str | None = None
+    parser_version: str | None = None
+    # --- post-preprocess view (filled by table_facts.preprocess) ---
+    header_row_indices: list[int] = Field(default_factory=list)
+    data_row_start: int | None = None
     headers: list[str] = Field(default_factory=list)
     rows: list[ParsedTableRow] = Field(default_factory=list)
 

@@ -11,10 +11,13 @@ from __future__ import annotations
 from functools import lru_cache
 
 from app.application.ingestion_service import IngestionService
+from app.application.mapping_resolution_service import MappingResolutionService
 from app.domain.ingestion.models import IngestionJob
 from app.domain.ingestion.parsers.router import ParserRouter
 from app.domain.knowledge_base.registry import InMemoryKnowledgeRegistry
+from app.domain.table_facts.registry import InMemoryMappingRegistry
 from app.domain.table_facts.repository import InMemoryTableFactRepository
+from app.domain.table_facts.review_store import InMemoryReviewStore
 from app.infrastructure.vector.memory_store import InMemoryVectorStore
 
 _COLLECTION = "kb_default"
@@ -26,16 +29,18 @@ class Container:
         self.vector_store = InMemoryVectorStore()
         self.table_fact_repo = InMemoryTableFactRepository()
         self.parser_router = ParserRouter()
+        self.mapping_registry = InMemoryMappingRegistry()
+        self.review_store = InMemoryReviewStore()
+        self.mapping_resolution = MappingResolutionService(self.mapping_registry, self.review_store)
         self.jobs: dict[str, IngestionJob] = {}
-        # mapping_resolver=None until a human confirms real table schemas
-        # (dispatch item 1); ingestion still chunks, table-facts are skipped
-        # with a warning rather than guessed.
+        # TM-1: tables are auto-inferred; high-confidence → facts, low → review
+        # queue / kept as text. No column is ever guessed (D5 discipline).
         self.ingestion_service = IngestionService(
             self.parser_router,
             self.vector_store,
             self.table_fact_repo,
             collection=_COLLECTION,
-            mapping_resolver=None,
+            mapping_resolution=self.mapping_resolution,
         )
 
 
