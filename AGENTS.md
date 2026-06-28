@@ -39,6 +39,9 @@ every derived index** (vectors, chunks, table-fact index, caches).
   fix-package catalogue so Codex has it without vault access)
 - Table mapping pipeline (auto-infer → confidence gate → review-once →
   registry; supersedes "human writes mappings"): `docs/decisions/table_mapping_pipeline_plan.md`
+- Ingestion current-state audit + P2.5 "Text-First Ingestion" ground truth
+  (PDF text parser, table-to-text fallback, the chunk-before-preprocess trap,
+  the placeholder upload API): `docs/architecture/ingestion_textfirst_audit.md`
 
 ## The 10 iron laws (inherited from V1, paid for in real incidents)
 
