@@ -43,7 +43,7 @@ def test_upload_unknown_kb_404():
         app.dependency_overrides.clear()
 
 
-def test_upload_lands_failed_until_real_parser(monkeypatch):
+def test_upload_without_file_bytes_lands_failed():
     container = Container()
     _enable(container)
     try:
@@ -57,9 +57,9 @@ def test_upload_lands_failed_until_real_parser(monkeypatch):
         )
         assert r.status_code == 200
         body = r.json()
-        # honest current state: real DocxParser.parse is a guarded NotImplementedError
+        # The placeholder upload route still has no multipart file bytes/path.
         assert body["status"] == "failed"
-        assert "P2" in (body["error"] or "")
+        assert body["error"]
     finally:
         app.dependency_overrides.clear()
 

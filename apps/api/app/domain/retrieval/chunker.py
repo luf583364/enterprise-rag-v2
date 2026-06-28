@@ -20,7 +20,7 @@ def chunk_document(
 ) -> list[VectorRecord]:
     records: list[VectorRecord] = []
 
-    buffer: list[str] = []
+    buffer: list[tuple[str, object]] = []
     buffer_len = 0
     part = 0
 
@@ -28,7 +28,8 @@ def chunk_document(
         nonlocal buffer, buffer_len, part
         if not buffer:
             return
-        text = "\n".join(buffer)
+        text = "\n".join(text for text, _block in buffer)
+        first_block = buffer[0][1]
         records.append(
             VectorRecord(
                 id=f"{doc.file_id}:prose:{part}",
@@ -38,6 +39,10 @@ def chunk_document(
                     file_id=doc.file_id,
                     file_name=doc.file_name,
                     chunk_type="prose",
+                    source_type=_source_type(doc.content_type, doc.file_name),
+                    page=getattr(first_block, "page", None),
+                    block_id=getattr(first_block, "block_id", None),
+                    source_span=getattr(first_block, "source_span", None),
                 ),
             )
         )
@@ -48,9 +53,9 @@ def chunk_document(
     for block in doc.blocks:
         if not block.text.strip():
             continue
-        if buffer_len + len(block.text) > max_chars:
+        if _crosses_page_boundary(buffer, block) or buffer_len + len(block.text) > max_chars:
             flush()
-        buffer.append(block.text)
+        buffer.append((block.text, block))
         buffer_len += len(block.text)
     flush()
 
@@ -66,10 +71,35 @@ def chunk_document(
                         file_id=doc.file_id,
                         file_name=doc.file_name,
                         chunk_type="table_row",
+                        source_type=table.context.source_type if table.context else None,
                         page=table.page,
+                        sheet_name=table.context.sheet_name if table.context else None,
                         table_id=table.table_id,
                         row_id=row.row_id,
+                        source_span=row.source_span,
                     ),
                 )
             )
     return records
+
+
+def _source_type(content_type: str, file_name: str):
+    lowered_type = content_type.lower()
+    lowered_name = file_name.lower()
+    if lowered_name.endswith(".pdf") or lowered_type == "application/pdf":
+        return "pdf"
+    if lowered_name.endswith(".xlsx") or "spreadsheet" in lowered_type:
+        return "xlsx"
+    if lowered_name.endswith(".docx") or "wordprocessingml" in lowered_type:
+        return "docx"
+    return None
+
+
+def _crosses_page_boundary(buffer: list[tuple[str, object]], block) -> bool:
+    if not buffer:
+        return False
+    current_page = getattr(block, "page", None)
+    if current_page is None:
+        return False
+    buffered_page = getattr(buffer[0][1], "page", None)
+    return buffered_page is not None and buffered_page != current_page

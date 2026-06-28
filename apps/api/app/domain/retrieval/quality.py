@@ -56,7 +56,7 @@ def filter_low_quality(records: list[VectorRecord]) -> tuple[list[VectorRecord],
 
 
 def _min_chars(record: VectorRecord) -> int:
-    if record.metadata.get("chunk_type") == "table_row":
+    if record.metadata.get("chunk_type") in {"table_row", "table_text"}:
         return TABLE_ROW_MIN_CHARS
     return PROSE_MIN_CHARS
 

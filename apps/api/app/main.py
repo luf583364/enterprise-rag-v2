@@ -11,6 +11,7 @@ from app.api.chat import router as chat_router
 from app.api.documents import router as documents_router
 from app.api.health import router as health_router
 from app.api.knowledge_bases import router as knowledge_bases_router
+from app.api.mappings import router as mappings_router
 from app.core.config import get_settings
 from app.core.logging import setup_logging
 
@@ -32,6 +33,7 @@ def create_app() -> FastAPI:
     app.include_router(chat_router)
     app.include_router(knowledge_bases_router)
     app.include_router(documents_router)
+    app.include_router(mappings_router)
     # P3+: retrieval/answer, observability — registered here.
     return app
 

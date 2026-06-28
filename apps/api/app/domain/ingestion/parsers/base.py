@@ -22,7 +22,7 @@ class DocumentContext(BaseModel):
 
     file_id: str
     file_name: str
-    source_type: SourceType = "xlsx"
+    source_type: SourceType
     sheet_name: str | None = None
     page_start: int | None = None
     page_end: int | None = None
@@ -77,6 +77,7 @@ class ParsedBlock(BaseModel):
     kind: str = "paragraph"
     text: str = ""
     page: int | None = None
+    source_span: str | None = None
 
 
 class ParsedDocument(BaseModel):
@@ -85,6 +86,17 @@ class ParsedDocument(BaseModel):
     content_type: str
     blocks: list[ParsedBlock] = Field(default_factory=list)
     tables: list[ParsedTable] = Field(default_factory=list)
+
+
+class NeedsOcrError(RuntimeError):
+    """Raised when a PDF opens but has no usable embedded text."""
+
+    code = "NEEDS_OCR"
+
+    def __init__(
+        self, message: str = "NEEDS_OCR: no usable embedded text; OCR is required"
+    ) -> None:
+        super().__init__(message)
 
 
 @runtime_checkable

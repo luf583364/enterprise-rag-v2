@@ -9,11 +9,9 @@ whitelist."""
 from __future__ import annotations
 
 from app.domain.ingestion.parsers.base import DocumentParser
-from app.domain.ingestion.parsers.concrete import (
-    DoclingPdfParser,
-    DocxParser,
-    UnstructuredHiResPdfParser,
-)
+from app.domain.ingestion.parsers.docx_parser import DocxParserReal
+from app.domain.ingestion.parsers.pdf_parser import PdfTextParser
+from app.domain.ingestion.parsers.xlsx_parser import XlsxParser
 
 
 class UnsupportedDocument(ValueError):
@@ -22,11 +20,12 @@ class UnsupportedDocument(ValueError):
 
 class ParserRouter:
     def __init__(self, parsers: list[DocumentParser] | None = None) -> None:
-        # hi_res whitelist first, then DOCX-native, then default Docling PDF.
+        # Text-first default parsers only. Structured/OCR PDF parsers are future
+        # opt-in paths until their parse() implementations exist.
         self._parsers = parsers or [
-            UnstructuredHiResPdfParser(),
-            DocxParser(),
-            DoclingPdfParser(),
+            XlsxParser(),
+            DocxParserReal(),
+            PdfTextParser(),
         ]
 
     def select(self, content_type: str, file_name: str) -> DocumentParser:

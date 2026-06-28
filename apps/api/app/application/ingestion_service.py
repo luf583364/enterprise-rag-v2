@@ -17,11 +17,18 @@ from pydantic import BaseModel
 
 from app.application.mapping_resolution_service import MappingResolutionService
 from app.domain.ingestion.models import IngestionJob, IngestionStatus
-from app.domain.ingestion.parsers.base import DocumentContext, ParsedDocument
+from app.domain.ingestion.parsers.base import (
+    DocumentContext,
+    NeedsOcrError,
+    ParsedDocument,
+    SourceType,
+)
 from app.domain.ingestion.parsers.router import ParserRouter
 from app.domain.retrieval.chunker import chunk_document
 from app.domain.retrieval.quality import filter_low_quality
+from app.domain.retrieval.table_text_renderer import render_table_text_records
 from app.domain.table_facts.models import TableFact
+from app.domain.table_facts.preprocess import preprocess_table
 from app.domain.table_facts.repository import TableFactRepository
 from app.infrastructure.vector.base import VectorStore
 
@@ -74,10 +81,33 @@ class IngestionService:
             )
 
             job.transition_to(IngestionStatus.chunked)
-            records = chunk_document(doc, job.kb_id)
+            # Real XLSX/DOCX parsers emit raw_matrix with rows=[]; preprocess
+            # before rendering text evidence so table knowledge cannot vanish
+            # when TableFact inference falls back or waits for review.
+            preprocessed_tables = [preprocess_table(table) for table in doc.tables]
+            preprocessed_doc = doc.model_copy(update={"tables": preprocessed_tables})
+            prose_doc = preprocessed_doc.model_copy(update={"tables": []})
+            records = chunk_document(prose_doc, job.kb_id)
+            for table in preprocessed_tables:
+                records.extend(
+                    render_table_text_records(
+                        table,
+                        kb_id=job.kb_id,
+                        file_id=job.file_id,
+                        file_name=job.file_name,
+                    )
+                )
             kept_records, quality_stats = filter_low_quality(records)
 
-            facts, review_count = self._build_facts(doc, job, doc_company, warnings)
+            facts, review_count = self._build_facts(preprocessed_doc, job, doc_company, warnings)
+
+            if not kept_records:
+                job.fail("NO_TEXT_EVIDENCE: parser produced no retrievable prose or table text")
+                return IngestionResult(
+                    job=job,
+                    warnings=warnings + [job.error or "NO_TEXT_EVIDENCE"],
+                    quality_stats=quality_stats.to_dict(),
+                )
 
             # Idempotent rebuild: drop this file's prior derived rows first.
             self._vector_store.delete_by_file(self._collection, job.file_id)
@@ -95,6 +125,9 @@ class IngestionService:
                 warnings=warnings,
                 quality_stats=quality_stats.to_dict(),
             )
+        except NeedsOcrError as exc:
+            job.needs_ocr(str(exc))
+            return IngestionResult(job=job, warnings=warnings + [str(exc)])
         except Exception as exc:
             job.fail(str(exc))
             return IngestionResult(job=job, warnings=warnings + [str(exc)])
@@ -135,7 +168,18 @@ class IngestionService:
 
 
 def _with_known_company(table, doc: ParsedDocument, doc_company: str):
-    ctx = table.context or DocumentContext(file_id=doc.file_id, file_name=doc.file_name)
+    ctx = table.context or DocumentContext(
+        file_id=doc.file_id,
+        file_name=doc.file_name,
+        source_type=_source_type_for_document(doc),
+    )
     return table.model_copy(
         update={"context": ctx.model_copy(update={"known_company": doc_company})}
     )
+
+
+def _source_type_for_document(doc: ParsedDocument) -> SourceType:
+    family = parser_family(doc.content_type, doc.file_name)
+    if family in {"xlsx", "docx", "pdf"}:
+        return family
+    raise ValueError(f"unknown source_type for file {doc.file_name!r}")

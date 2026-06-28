@@ -46,14 +46,16 @@ def test_ingest_filters_vector_chunks_without_filtering_table_facts():
     result = service.ingest(_job(), path="")
 
     assert result.job.status is IngestionStatus.ready
-    assert result.chunk_count == 3
+    assert result.chunk_count == 4
     assert result.quality_stats == {
         "input": 5,
-        "kept": 3,
-        "dropped_tiny": 1,
+        "kept": 4,
+        "dropped_tiny": 0,
         "dropped_dup": 1,
     }
-    assert vector_store.count(COLLECTION) == 3
+    assert vector_store.count(COLLECTION) == 4
+    records = vector_store._collections[COLLECTION].values()
+    assert any(record.metadata["chunk_type"] == "table_text" for record in records)
     assert result.fact_count == 4  # quality gate never touches table-facts
 
 
@@ -86,5 +88,5 @@ def test_repeated_ingest_same_file_is_idempotent_for_vectors_and_table_facts():
     service.ingest(_job(), path="")
     service.ingest(_job(), path="")
 
-    assert vector_store.count(COLLECTION) == 3
+    assert vector_store.count(COLLECTION) == 4
     assert len(table_repo.all("kb1")) == 4

@@ -1,0 +1,88 @@
+from pathlib import Path
+
+from docx import Document
+
+from app.application.ingestion_service import IngestionService
+from app.application.mapping_resolution_service import MappingResolutionService
+from app.domain.ingestion.models import IngestionJob, IngestionStatus
+from app.domain.ingestion.parsers.docx_parser import DocxParserReal
+from app.domain.ingestion.parsers.router import ParserRouter
+from app.domain.table_facts.registry import InMemoryMappingRegistry
+from app.domain.table_facts.repository import InMemoryTableFactRepository
+from app.domain.table_facts.review_store import InMemoryReviewStore
+from app.infrastructure.vector.memory_store import InMemoryVectorStore
+
+DOCX_TYPE = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+
+
+def test_docx_parser_preserves_paragraphs_tables_and_context(tmp_path: Path):
+    path = _company_docx(tmp_path)
+
+    doc = DocxParserReal().parse(
+        str(path), file_id="f1", file_name="company.docx", content_type=DOCX_TYPE
+    )
+
+    assert [block.text for block in doc.blocks] == ["中简科技", "产品参数表"]
+    assert doc.blocks[0].kind == "heading"
+    table = doc.tables[0]
+    assert table.raw_matrix == [
+        ["企业名称", "型号"],
+        ["新创碳谷", "XC-12"],
+        ["宝武碳业", "BW-24"],
+    ]
+    assert table.merged_ranges == []
+    assert table.title_candidates == ["产品参数表"]
+    assert table.context is not None
+    assert table.context.source_type == "docx"
+    assert table.context.document_title == "中简科技"
+    assert table.parser_name == "python-docx"
+
+
+def test_docx_ingestion_auto_infers_multi_company_table_without_cross_company_leak(
+    tmp_path: Path,
+):
+    path = _company_docx(tmp_path)
+    repo = InMemoryTableFactRepository()
+    service = IngestionService(
+        ParserRouter([DocxParserReal()]),
+        InMemoryVectorStore(),
+        repo,
+        collection="kb_default",
+        mapping_resolution=MappingResolutionService(
+            InMemoryMappingRegistry(),
+            InMemoryReviewStore(),
+        ),
+    )
+
+    result = service.ingest(
+        IngestionJob(
+            job_id="j1",
+            kb_id="kb1",
+            file_id="f1",
+            file_name="company.docx",
+            content_type=DOCX_TYPE,
+        ),
+        str(path),
+    )
+
+    assert result.job.status is IngestionStatus.ready
+    assert result.fact_count == 2
+    facts = repo.query_by_company("kb1", "新创碳谷")
+    assert {fact.product_model for fact in facts} == {"XC-12"}
+    assert "BW-24" not in {fact.product_model for fact in facts}
+
+
+def _company_docx(tmp_path: Path) -> Path:
+    document = Document()
+    document.add_heading("中简科技", level=1)
+    document.add_paragraph("产品参数表")
+    table = document.add_table(rows=3, cols=2)
+    table.cell(0, 0).text = "企业名称"
+    table.cell(0, 1).text = "型号"
+    table.cell(1, 0).text = "新创碳谷"
+    table.cell(1, 1).text = "XC-12"
+    table.cell(2, 0).text = "宝武碳业"
+    table.cell(2, 1).text = "BW-24"
+    path = tmp_path / "company.docx"
+    document.save(path)
+    return path

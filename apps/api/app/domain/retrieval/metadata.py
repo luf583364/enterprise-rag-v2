@@ -10,9 +10,11 @@ from __future__ import annotations
 
 from typing import Any, Literal
 
-CHUNK_METADATA_SCHEMA_VERSION = 1
+from app.domain.ingestion.parsers.base import SourceType
 
-ChunkType = Literal["prose", "table_row"]
+CHUNK_METADATA_SCHEMA_VERSION = 2
+
+ChunkType = Literal["prose", "table_row", "table_text"]
 
 
 def build_chunk_metadata(
@@ -21,17 +23,25 @@ def build_chunk_metadata(
     file_id: str,
     file_name: str,
     chunk_type: ChunkType,
+    source_type: SourceType | None = None,
     page: int | None = None,
+    sheet_name: str | None = None,
+    block_id: str | None = None,
     table_id: str | None = None,
     row_id: str | None = None,
+    source_span: str | None = None,
 ) -> dict[str, Any]:
     return {
         "kb_id": kb_id,
         "file_id": file_id,
         "file_name": file_name,
         "chunk_type": chunk_type,
+        "source_type": source_type,
         "page": page,
+        "sheet_name": sheet_name,
+        "block_id": block_id,
         "table_id": table_id,
         "row_id": row_id,
+        "source_span": source_span,
         "schema_version": CHUNK_METADATA_SCHEMA_VERSION,
     }

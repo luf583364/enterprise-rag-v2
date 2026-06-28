@@ -20,6 +20,7 @@ class IngestionStatus(str, Enum):
     chunked = "chunked"
     indexed = "indexed"
     ready = "ready"
+    needs_ocr = "needs_ocr"
     failed = "failed"
 
 
@@ -31,8 +32,12 @@ _ALLOWED: dict[IngestionStatus, set[IngestionStatus]] = {
     IngestionStatus.chunked: {IngestionStatus.indexed, IngestionStatus.failed},
     IngestionStatus.indexed: {IngestionStatus.ready, IngestionStatus.failed},
     IngestionStatus.ready: set(),
+    IngestionStatus.needs_ocr: set(),
     IngestionStatus.failed: set(),
 }
+
+for _status in (IngestionStatus.uploaded, IngestionStatus.parsing, IngestionStatus.chunked):
+    _ALLOWED[_status].add(IngestionStatus.needs_ocr)
 
 
 def _now() -> datetime:
@@ -61,9 +66,15 @@ class IngestionJob(BaseModel):
         if not self.can_transition_to(target):
             raise IllegalTransition(f"{self.status.value} → {target.value} not allowed")
         self.status = target
-        self.error = error if target is IngestionStatus.failed else None
+        self.error = (
+            error if target in {IngestionStatus.failed, IngestionStatus.needs_ocr} else None
+        )
         self.updated_at = _now()
 
     def fail(self, reason: str) -> None:
         """Convenience terminal failure from whichever working state we're in."""
         self.transition_to(IngestionStatus.failed, error=reason)
+
+    def needs_ocr(self, reason: str) -> None:
+        """Controlled terminal state for PDFs that require OCR."""
+        self.transition_to(IngestionStatus.needs_ocr, error=reason)
