@@ -20,6 +20,40 @@
 
 ---
 
+## 能力账本孤儿能力（必须补入各阶段才能是 V1 超集）
+
+> 来源：[v1_v2_capability_ledger.md](v1_v2_capability_ledger.md)。这些是 V1 有、原 P0–P5 派活序列里**没有明确负责阶段**的能力。**插入**到下列阶段（不重排既有序列）。每项含交付物/依赖/验收/不可接受失败。"V2 = V1 超集"成立前，这些必须全部 `已实现`。
+
+**P2（摄入与索引基础）**
+- **真实文件上传 + 安全校验**：交付 `app/api/documents.py` 真 multipart 收字节 + `app/infrastructure/storage` 落盘 + 上传安全校验（类型/大小/危险文件）。依赖 file_store。验收：真文件上传→job→ready，非法文件被拒且可审计。**不可接受**：占位 `path=""`、放行任意类型、字节丢失。
+- **真实 embedding 模型**：交付 `app/infrastructure/embedding/`（云 + 本地 SentenceTransformer fallback，对标 V1 `embedding_provider.py`），接 `VectorStore.query`。依赖向量库。验收：语义检索 > 词面 baseline。**不可接受**：继续用内存词面假装语义检索。
+- **真实向量库持久化**：交付 `app/infrastructure/vector/chroma_store.py`（+ qdrant 接口），替换 InMemory。验收：重启后向量仍在、kb 过滤先于相似度。**不可接受**：生产用 InMemoryVectorStore。
+- **持久化（registry/审核/TableFact → SQLite）**：交付 SQLite 实现于现有 ABC 后。验收：重启后审核成果/已抽事实仍在。**不可接受**：全内存上线。
+
+**P2.5（文本优先摄入，已在做）**
+- **PDF 文本解析**（PyMuPDF）、**TXT/MD 解析**、**表格文本兜底**、blocks/provenance、扫描件 `needs_ocr` 受控状态。验收见 `ingestion_textfirst_audit.md`。**不可接受**：PDF 失败=整文档不可检索。
+
+**P3（路由/答案/会话）**
+- **两阶段域路由 + reason_codes**（对标 V1 `input_handler.analyze_route`/`routing_policy`）。验收：固定路由样例集通过、每路由带 reason_codes。
+- **LLM 调用层**（provider + fallback + timeout + retry，对标 `llm_executor.py`）。验收：主备切换、超时重试可观测。
+- **每会话历史存储 + 隔离**（对标 V1 `_resolve_context_for_request`）。验收：多会话互不串、客户端 history 优先。
+- **DB 问答 + MySQL 连接 + 白名单**（对标 `db_qa.py` PooledDB/require_non_root）。验收：参数化、禁 root、无全表扫、缺字段降级。
+- **rerank live**（对标 `reranker.py`）。验收：live + 预热，shadow 指标可记。
+
+**P4（KB 管理/鉴权/观测）**
+- **KB 管理 UI + 文件生命周期**（对标 V1 admin_static + `/api/admin/files/*`、`/vector/*`）：CRUD、启停/删除/预览/下载、collection 统计/清库。
+- **API key 鉴权 + 管理端鉴权 + 脱敏边界**（对标 `api_security.py`、`sanitize_citations`）。**不可接受**：admin 路由无鉴权、绝对路径泄漏。
+- **query log + bad case + pending/promote 飞轮 + 离线评估**（对标 `query_event_log.py`、`observability/service.py`、`*_flywheel.py`）。继承冻结 eval/train-eval 隔离纪律。
+
+**TM-3（重依赖，后置但必达，因 V1 有）**
+- **PDF 表格抽取**（对标 V1 pdfplumber 表格）、**扫描 PDF / OCR**（对标 V1 RapidOCR）。验收：扫描件能 OCR 出文本、PDF 内表格成证据。**不可接受**：宣称 V1 超集却无 OCR/PDF 表格。
+
+**owner 已决（2026-06-26）**
+- **LoRA router**：**复用 V1，不重建**。P3 两阶段路由建好后挂 V1 已训练 adapter + 沿用冻结 `router_model_io_contract_v1.md`，保持 shadow（iron law #5，永不覆盖确定性路由）。非超集阻塞。
+- **query rewrite flywheel**：**暂缓不做**，需要时再加。非超集阻塞。
+
+---
+
 ## P0 — 冻结与地基 ✅（派活序列）
 
 1. **人工**：V1 打 `v1-baseline` tag、备份 `data/`、确认冻结。

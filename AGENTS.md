@@ -42,6 +42,10 @@ every derived index** (vectors, chunks, table-fact index, caches).
 - Ingestion current-state audit + P2.5 "Text-First Ingestion" ground truth
   (PDF text parser, table-to-text fallback, the chunk-before-preprocess trap,
   the placeholder upload API): `docs/architecture/ingestion_textfirst_audit.md`
+- **V1→V2 capability ledger** (the single "is V2 a V1 superset?" checklist,
+  audited along real V1 call chains): `docs/migration/v1_v2_capability_ledger.md`
+- Experimentable RAG boundaries (limited pluggability for the future data
+  platform — model/param/eval swaps): `docs/architecture/experimentable_rag_boundaries.md`
 
 ## The 10 iron laws (inherited from V1, paid for in real incidents)
 

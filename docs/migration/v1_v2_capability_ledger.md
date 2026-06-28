@@ -1,0 +1,127 @@
+# V1 → V2 capability migration ledger
+
+> The single checklist for "is V2 a superset of V1?". Built by auditing the V1
+> code at `E:/TraeWorkStation/AICustomerService/demo` along **real call chains**
+> (not filenames). V2 status uses a fixed vocabulary: `已实现 / 部分实现 / 仅stub
+> / 未实现 / 明确不迁移 / 待决策`. Update one row per capability as phases land.
+> **"V2 is a V1 superset" may be declared only when every "必须达 V1 等价" row is
+> `已实现` and the P5 shadow comparison shows no regression.**
+>
+> `明确不迁移` and any capability drop are **proposed, pending owner sign-off** —
+> dropping a V1 behavior is a product decision, not the AI's.
+
+## How to read V1 evidence
+Each row cites `file::entry` in the V1 repo. The chat pipeline entry is
+`main.py::AICustomerService.process_query_stream / process_query_meta`; ingest is
+`document_processing/ingest_service` + `upload_ingest.py`; routes are registered
+in `api_app.py::create_app`.
+
+---
+
+## A. 文件与知识库
+
+| V1 能力 | V1 证据 (file::entry) | V2 当前状态 | V2 目标 | 归属阶段 | 必须达 V1 等价 | 验收标准 | 风险/备注 |
+|---|---|---|---|---|---|---|---|
+| 文件上传(收字节/落盘) | `api_routes.py /api/upload`、`upload_ingest.py`、`upload_jobs.py` | **仅stub** | 已实现 | **P2** | 是 | 真 multipart 收字节→落盘→job 跑通 | 当前 `documents.py` 无字节、`path=""` |
+| 文件校验/大小/类型/安全 | `upload_security.py` | **未实现** | 已实现 | **P2** | 是 | 拒非法类型/超限/危险文件,可审计 | 安全门,不能漏 |
+| DOCX 解析(正文+表) | `document_processing/parsers/docx_parser.py`→`doc_processor` | 已实现 | 已实现 | P2 done | 是 | DocxParserReal 产 blocks+tables | ✅ |
+| XLSX 解析 | `parsers/spreadsheet_parser.py`、`excel_rag_text.py` | 已实现 | 已实现 | P2 done | 是 | XlsxParser 产 raw_matrix+merged | ✅ |
+| **PDF 文本解析** | `parsers/native_pdf_parser.py`→`doc_processor._pdf_extract_with_pymupdf/pdfplumber/pypdf` | **部分实现(进行中)** | 已实现 | **P2.5** | 是 | 文本型 PDF 按页出 blocks+source_span | 进行中 |
+| **PDF 表格抽取** | `doc_processor._pdf_table_docs_with_pdfplumber` | **未实现** | 已实现 | **TM-3** | 是 | PDF 内表格成可检索证据 | V1 有,易被漏 |
+| **扫描 PDF / OCR** | `parsers/scanned_pdf_parser.py`→`doc_processor._pdf_extract_with_rapidocr`(RapidOCR) | **未实现** | 已实现 | **TM-3** | 是 | 扫描件 OCR 出文本(P2.5 先标 needs_ocr) | **V1 有 OCR**,此前误判为无 |
+| TXT/MD 解析 | `parsers/txt_md_parser.py` | **未实现** | 已实现 | **P2.5** | 是 | 纯文本/Markdown 进 blocks | 轻,易补 |
+| 文本切分(chunk) | `document_processing/chunker.py` | 已实现 | 已实现 | P2 done | 是 | chunk_document 行级+prose | ✅ |
+| 低质量 chunk 入闸 | `document_processing/chunk_quality.py` | 已实现 | 已实现 | P2 done | 是 | filter_low_quality | ✅ (C4) |
+| **向量化(embedding 模型)** | `embedding_provider.py::LocalSentenceTransformerEmbeddings / ZhipuEmbeddings` | **未实现** | 已实现 | **P2/P3** | 是 | 真 embedding(云+本地 fallback) | 当前是词面玩具,**最大缺口之一** |
+| **向量库/collection 管理** | `knowledge_base/vector_store.py`、`main.py::_ChromaVectorStore`(Chroma 持久化+词面回退) | **部分实现** | 已实现 | **P2** | 是 | chroma/qdrant 落地+持久化 | 当前仅 InMemoryVectorStore |
+| 知识库 CRUD | `admin/knowledge_controller.py /api/admin/kb/*`、`knowledge_base/registry.py` | **部分实现** | 已实现 | **P2/P4** | 是 | KB create/list/get/delete + 绑定 | V2 仅 create/list(内存) |
+| 文件启停/删除/预览/下载 | `admin_routes.py /api/admin/files/{id}/{enable,download,chunks,reprocess,quality}` | **未实现** | 已实现 | **P4** | 是 | 文件级生命周期管理 | KB 管理 UI 一并 |
+| 向量集合管理/检索测试/清库 | `admin_routes.py /api/admin/vector/*`、`/vector-db/clear` | **未实现** | 已实现 | **P4** | 是 | collection 统计/search_test/clear | 运维入口 |
+| 多知识库隔离 | `knowledge_base/registry.py` kb_id→collection | 部分实现 | 已实现 | P2 | 是 | kb 过滤先于相似度 | metadata 已带 kb_id |
+
+## B. 问答与模型
+
+| V1 能力 | V1 证据 | V2 当前状态 | V2 目标 | 归属阶段 | 必须 | 验收标准 | 风险/备注 |
+|---|---|---|---|---|---|---|---|
+| 普通文档 RAG | `doc_retriever.py`→`doc_qa_service.py`→`evidence*`→`answer_composer.py`→`answer_quality_policy.py` | **未实现** | 已实现 | **P3** | 是 | 检索→证据→作答带引用 | 核心,P3 主体 |
+| 数据库问答 | `db_qa.py`(PooledDB)、`db_router.py` | **未实现** | 已实现 | **P3** | 是 | 槽位查询、列裁剪、缺字段降级 | |
+| 普通对话 | `chat_qa.py` | **仅stub** | 已实现 | **P3** | 是 | 真 LLM 对话 | 当前占位字符串 |
+| hybrid 路由 | `hybrid_qa_service.py` | **未实现** | 已实现 | **P3** | 是 | doc+db 子问题合并带引用 | |
+| clarify | `routing_policy.py`、`input_handler` | 部分实现 | 已实现 | P3 | 是 | 缺槽位澄清不臆测 | resolver 已出 clarify |
+| 上下文历史(每会话隔离) | `main.py::_resolve_context_for_request`、`context_resolver.py` | **部分实现** | 已实现 | **P3** | 是 | 每会话历史存储+隔离 | resolver 是无状态规则,无会话存储 |
+| query rewrite | `query_rewriter.py::extract_strong_entities` | 部分实现 | 已实现 | P3 | 是 | 追问/代词改写,保留槽位词 | resolver 做了有限改写 |
+| rerank | `reranker.py::CrossEncoderReranker`(bge-reranker,shadow) | **未实现** | 已实现 | **P3** | 是 | live rerank + 预热 | C1 |
+| prompt 模板 | `evidence_prompt.py / evidence_prompt_v2.py` | **未实现** | 已实现 | **P3** | 是 | grounded prompt 禁泛化 | |
+| 模型调用/fallback/timeout/retry | `llm_executor.py::LLMExecutor`(GLM+Ollama fallback,timeout,retry) | **未实现** | 已实现 | **P3** | 是 | 主+备模型、超时、重试 | **整个 LLM 层未接** |
+| 流式 SSE | `main.py::process_query_stream`、`api_routes.py::_chat_stream` | 已实现 | 已实现(优化) | P1 done | 是 | 冻结事件契约+时序不变量 | ✅ 超 V1 |
+| 引用与来源展示 | `api_routes.py::sanitize_citations / build_safe_trace` | **部分实现** | 已实现 | **P4** | 是 | 单一 CitationItem 端到端 | model 有,UI/链路 P4 |
+
+## C. 路由与数据
+
+| V1 能力 | V1 证据 | V2 当前状态 | V2 目标 | 归属阶段 | 必须 | 验收标准 | 风险/备注 |
+|---|---|---|---|---|---|---|---|
+| intent/route 分类 | `input_handler.py::analyze_route`、`intent_router.py`、`routing_policy.py` | **仅stub** | 已实现 | **P3** | 是 | 两阶段域路由 + reason_codes | 当前仅 chat/clarify 桩 |
+| LoRA router | `router_lora_policy.py`、`router_output_guard.py`、`inference_service.py`(shadow) | **复用 V1(不重建)** | 复用 V1 | P3/P4 wire | 否 | P3 路由建好后挂 V1 adapter + 冻结 I/O 契约,保持 shadow | **owner 已定(2026-06-26):不重建、直接复用**;沿用 `router_model_io_contract_v1.md`,iron law #5 永远 shadow,非超集阻塞 |
+| 规则兜底 | `routing_policy.py`、`router_time_guard.py` | 部分实现 | 已实现 | P3 | 是 | 时间/订单号/槽位硬规则 | resolver 有部分 |
+| SQL/DB 查询 | `db_qa.py`、`db_param_service.py` | **未实现** | 已实现 | **P3** | 是 | intent_to_slots→sql→DTO | |
+| 实体提取 | `param_extractor.py`、`query_rewriter.py` | 部分实现 | 已实现 | P3 | 是 | 订单号/品牌/客户/指标 | 表格 alias 已有 |
+| DB 权限/白名单 | `db_qa.py` require_non_root、连接白名单 | **未实现** | 已实现 | **P3** | 是 | 禁 root、参数化、无全表扫 | 安全 |
+| MySQL 连接管理 | `db_qa.py::PooledDB` 连接池 | **未实现** | 已实现 | **P3** | 是 | SQLAlchemy 连接池+超时 | |
+
+## D. 可观测与飞轮
+
+| V1 能力 | V1 证据 | V2 当前状态 | V2 目标 | 归属阶段 | 必须 | 验收标准 | 风险/备注 |
+|---|---|---|---|---|---|---|---|
+| query log | `query_event_log.py`、`query_event_schema.py` | **未实现** | 已实现 | **P4** | 是 | span 级 + schema_version + request_id | H |
+| Trace | `app_observability.py::RequestContextMiddleware`、`request_context.py` | 部分实现 | 已实现 | P4 | 是 | request_id 前后端贯通 | logging.py 占位 |
+| bad case | `observability/service.py`、`/api/admin/observability/bad-cases/*` | **未实现** | 已实现 | **P4** | 是 | 导出/写入/删除/train-preview | H2 |
+| 人工审核(bad/pending) | `/observability/pending-cases/{detail,update}` | 部分实现 | 已实现 | P4 | 是 | pending → 人工 → 转正 | 表格映射审核已有,不同对象 |
+| pending case / promote | `query_flywheel.py`、`router_flywheel.py`、`eval_flywheel.py` | **未实现** | 已实现 | **P4** | 是 | 导出+按 split 分流+隔离校验 | 继承冻结eval纪律 |
+| 离线评估 | `Scripts/rag_eval.py`、`eval_flywheel.py` | 部分实现 | 已实现 | P4 | 是 | 表驱动回归 + faithfulness | 回归骨架已有 |
+| reranker shadow | `reranker.py` shadow 配置 | **未实现** | 已实现 | P3/P4 | 否(诊断用) | shadow 指标记录 | |
+| query rewrite flywheel | `query_rewrite_flywheel.py` | **明确不迁移(暂缓)** | 不迁移 | — | 否 | — | **owner 已定(2026-06-26):暂时不要,需要时再加**;非超集阻塞 |
+
+## E. 安全与运维
+
+| V1 能力 | V1 证据 | V2 当前状态 | V2 目标 | 归属阶段 | 必须 | 验收标准 | 风险/备注 |
+|---|---|---|---|---|---|---|---|
+| API key 鉴权 | `api_security.py::register_api_key_auth`(X-API-Key, compare_digest, 401) | **部分实现** | 已实现 | **P4** | 是 | 受保护路径鉴权 | V2 有 flag gating,无 key auth |
+| 管理端鉴权 | `config/knowledge_admin.yaml` + api_security | **未实现** | 已实现 | **P4** | 是 | admin 路由鉴权 | |
+| 脱敏边界 | `api_routes.py::sanitize_citations / build_safe_trace` | 部分实现 | 已实现 | P4 | 是 | 内部 meta 不泄绝对路径/全字段 | events.py 已白名单 |
+| 配置管理 | `config/config_loader.py` + 多 YAML | 已实现 | 已实现(优化) | P0 done | 是 | 类型化 settings + flags | ✅ 超 V1 |
+| 错误处理 | `api_responses.py::error_response` | 部分实现 | 已实现 | P4 | 是 | 统一可机读错误 | |
+| 健康检查 | `main.py /health /ready` | 已实现 | 已实现 | P0 done | 是 | /healthz /readyz | ✅ |
+| 数据持久化 | Chroma `vector_doc/`、`data/knowledge_registry.db`、MySQL、query log | **未实现** | 已实现 | **P2/P4** | 是 | 向量/registry/审核/事实落盘 | **全内存,重启即丢,G1** |
+| 备份/registry | `collection_registry.py`、`vector_doc_backup_*` | **未实现** | 已实现 | P5 | 是 | 迁移备份+回滚 | |
+
+## V2 新增能力(V1 没有,V2 增强项)
+
+| V2 能力 | 价值 | 阶段 |
+|---|---|---|
+| Table Fact Index(行级企业隔离,D5) | 修 V1 跨企业串味老 bug | P2 ✅ |
+| 自动映射推断 + 置信度门 + 一次性审核 | 海量表格不靠手写 mapping | P2 ✅ |
+| 表格文本兜底(table-to-text) | 结构化失败仍可检索 | P2.5 |
+| 冻结 SSE 事件契约 | 前端按事件渲染,不猜正文 | P1 ✅ |
+| 类型化配置 + feature flags | 替代散落 YAML | P0 ✅ |
+
+---
+
+## 统计与硬门槛
+
+**能力计数(约)**:5 域,~50 项能力。
+- 已实现:~9（含优化超 V1 的 5 项）
+- 部分实现:~12
+- 仅stub:~3（上传、对话、route 分类）
+- 未实现:~22
+- 待决策:0（已清空）
+- 明确不迁移/复用:2 — **LoRA router(复用 V1,不重建)**、**query rewrite flywheel(暂缓,需要时再加)**，owner 2026-06-26 决定，均非超集阻塞
+
+**当前结论:V2 不是 V1 超集。** 距离超集差 ~22 项未实现 + ~12 项部分实现的必达能力。
+
+**最阻塞 V1 超集的前 10 项**:① 真实文件上传 + 安全校验;② 真实 embedding 模型;③ 真实向量库持久化(chroma/qdrant);④ 普通文档 RAG(检索+证据+作答);⑤ LLM 调用层(fallback/timeout/retry);⑥ 数据库问答 + MySQL 连接;⑦ rerank;⑧ 上下文/会话历史存储;⑨ query log + bad case + 飞轮;⑩ PDF 文本/表格/OCR 全链。
+
+**宣布"V2 = V1 超集"的硬门槛**:
+1. 上表每个"必须达 V1 等价 = 是"的行 → 状态 `已实现`;
+2. P5 影子模式:V2 收 V1 复制请求,route/evidence/answer/latency 对比**不退化**;
+3. 全量回归 P0=100%/P1≥95%,无"编造事实未报警"遗留;
+4. 数据持久化常态、train/eval 隔离常态、原始资产迁完/派生重建。
