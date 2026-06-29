@@ -41,11 +41,23 @@ describe("chat store", () => {
 
     store.beginTurn("s1", "新创碳谷生产什么型号？");
     store.applyEvent({
+      type: "route",
+      route: "db",
+      reason: "DB_ORDER_ID_FOUND",
+      flags: { reason_codes: ["DB_ORDER_ID_FOUND"] },
+    });
+    store.applyEvent({
       type: "retrieval",
       planner: "table_fact_first_vector_fallback",
       table_fact_hits: 1,
       vector_hits: 2,
       rerank_hits: 0,
+    });
+    store.applyEvent({
+      type: "table",
+      columns: ["order_no", "brand"],
+      rows: [["RD0792504250068", "T700"]],
+      table_name: "order_info",
     });
     store.applyEvent({ type: "answer_delta", content: "XC-12" });
     store.applyEvent({
@@ -63,8 +75,11 @@ describe("chat store", () => {
       ],
     });
 
+    expect(store.trace.route?.flags.reason_codes).toEqual(["DB_ORDER_ID_FOUND"]);
     expect(store.trace.retrieval?.table_fact_hits).toBe(1);
     expect(store.messages[1].content).toBe("XC-12");
+    expect(store.messages[1].table?.table_name).toBe("order_info");
+    expect(store.messages[1].table?.rows[0][0]).toBe("RD0792504250068");
     expect(store.messages[1].citations[0]).toMatchObject({
       citation_id: "c1",
       source_type: "table_fact",

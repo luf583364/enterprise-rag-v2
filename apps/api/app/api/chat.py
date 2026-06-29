@@ -19,5 +19,15 @@ router = APIRouter(tags=["chat"], dependencies=[Depends(require_flag("chat_api")
 @router.post("/api/chat", response_model=None)
 async def chat(request: ChatRequest, container: Container = Depends(get_container)) -> ChatResponse:
     if request.stream:
-        return chat_event_stream(run_chat_stream(request, answer_service=container.answer_service))
-    return await run_chat(request, answer_service=container.answer_service)
+        return chat_event_stream(
+            run_chat_stream(
+                request,
+                answer_service=container.answer_service,
+                db_service=container.db_service,
+            )
+        )
+    return await run_chat(
+        request,
+        answer_service=container.answer_service,
+        db_service=container.db_service,
+    )

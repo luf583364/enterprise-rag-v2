@@ -16,6 +16,7 @@ _FOLLOWUP_SHORT_RE = re.compile(r"^(?P<entity>[\u4e00-\u9fa5A-Za-z0-9]{1,20})呢
 _ENTITY_PREFIX_RE = re.compile(
     r"^(?P<entity>[\u4e00-\u9fa5A-Za-z0-9]{2,12}?)(生产|制造|有|的|提供|经营|销售)"
 )
+_GREETING_RE = re.compile(r"^(你好|您好|hello|hi)$", re.IGNORECASE)
 
 _MIN_COMPLETE_QUESTION_LEN = 6
 
@@ -62,6 +63,15 @@ def resolve_context(query: str, history: list[ChatTurn]) -> ContextResolution:
             must_retrieve=True,
             must_cite=True,
             inherited_context={"previous_query": last_substantive_user_turn},
+        )
+
+    if _GREETING_RE.match(query):
+        return ContextResolution(
+            dialogue_act="new_question",
+            standalone_query=query,
+            must_retrieve=False,
+            must_cite=False,
+            inherited_context=None,
         )
 
     followup_match = _FOLLOWUP_SHORT_RE.match(query)

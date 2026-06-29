@@ -12,10 +12,13 @@ from functools import lru_cache
 from pathlib import Path
 
 from app.application.answer_service import AnswerService
+from app.application.db_service import DbService
 from app.application.ingestion_service import IngestionService
 from app.application.mapping_resolution_service import MappingResolutionService
 from app.application.retrieval_service import RetrievalService
+from app.core.app_config import get_app_config
 from app.core.config import get_settings
+from app.domain.db.catalog import build_query_catalog
 from app.domain.ingestion.models import IngestionJob
 from app.domain.ingestion.parsers.router import ParserRouter
 from app.domain.knowledge_base.registry import InMemoryKnowledgeRegistry
@@ -24,6 +27,7 @@ from app.domain.table_facts.registry import InMemoryMappingRegistry, MappingRegi
 from app.domain.table_facts.repository import InMemoryTableFactRepository, TableFactRepository
 from app.domain.table_facts.review_store import InMemoryReviewStore, ReviewStore
 from app.infrastructure.embedding.factory import build_embedding_provider
+from app.infrastructure.db.factory import build_sql_executor
 from app.infrastructure.llm.factory import build_llm_generator
 from app.infrastructure.storage.file_store import FileStore
 from app.infrastructure.vector.memory_store import InMemoryVectorStore
@@ -61,6 +65,7 @@ def build_persistence_repos(
 class Container:
     def __init__(self) -> None:
         settings = get_settings()
+        app_config = get_app_config()
         self.embedding_provider = build_embedding_provider(settings)
         self.kb_registry = InMemoryKnowledgeRegistry()
         self.vector_store = InMemoryVectorStore(embedder=self.embedding_provider)
@@ -76,6 +81,13 @@ class Container:
         self.retrieval_service = RetrievalService(self.retrieval_planner)
         self.generator = build_llm_generator(settings)
         self.answer_service = AnswerService(self.retrieval_service, generator=self.generator)
+        self.sql_executor = build_sql_executor(settings, app_config)
+        self.query_catalog = build_query_catalog(app_config)
+        self.db_service = DbService(
+            self.sql_executor,
+            catalog=self.query_catalog,
+            default_role=app_config.governed_query.default_role,
+        )
         self.jobs: dict[str, IngestionJob] = {}
         # TM-1: tables are auto-inferred; high-confidence → facts, low → review
         # queue / kept as text. No column is ever guessed (D5 discipline).

@@ -26,7 +26,11 @@ def format_result(
         rows=deduped,
         missing_fields=missing,
         warnings=warnings,
-        query_meta={"query_type": query.query_type},
+        query_meta={
+            "query_type": query.query_type,
+            "query_id": query.query_id,
+            "db_slot": query.db_slot,
+        },
     )
 
 

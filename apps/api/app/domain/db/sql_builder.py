@@ -1,18 +1,20 @@
-"""SQL builder (P3, fix package 五).
+"""Build parameterized SQL from an approved Query Catalog item.
 
-Builds a *parameterized* query from slots — values bind as params (`%s`), never
-f-string interpolation (no injection). Returns None when there is no valid slot
-(the guard: the caller refuses instead of scanning). The templates below are
-ported from V1's `query_templates` as a STARTING POINT; the table/column names
-are business truth — **the owner must confirm the field mapping** before this is
-trusted (E1/E3). Target-aware column trimming is per query_type, like V1.
+No user text is ever concatenated into SQL. User-derived slot values only become
+bound params; SQL shape, tables, columns, limits, and DB slot come from the
+catalog allowlist.
 """
 
 from __future__ import annotations
 
+import re
+
 from pydantic import BaseModel, Field
 
+from app.domain.db.catalog import QueryCatalog, build_query_catalog
 from app.domain.db.slots import DbQueryType, DbSlots
+
+_PARAM_RE = re.compile(r":([A-Za-z_][A-Za-z0-9_]*)")
 
 
 class SqlQuery(BaseModel):
@@ -20,57 +22,70 @@ class SqlQuery(BaseModel):
     params: tuple[str, ...] = ()
     columns: list[str] = Field(default_factory=list)
     query_type: DbQueryType = "unknown"
+    query_id: str = ""
+    db_slot: str = ""
+    result_limit: int = 20
+    sensitive_fields: list[str] = Field(default_factory=list)
 
 
-# Ported from V1 db_qa.py::query_templates — OWNER MUST CONFIRM field mapping.
-_TEMPLATES: dict[DbQueryType, dict] = {
-    "order_info": {
-        "sql": (
-            "SELECT `订单号`,`商品分类`,`商品牌号`,`销售价格`,"
-            "`客户名称`,`配送量(吨)`,`提货时间` FROM testlink WHERE `订单号`=%s"
-        ),
-        "columns": [
-            "订单号",
-            "商品分类",
-            "商品牌号",
-            "销售价格",
-            "客户名称",
-            "配送量(吨)",
-            "提货时间",
-        ],
-        "filter_column": "订单号",
-    },
-    "brand_info": {
-        "sql": (
-            "SELECT `商品牌号`,`商品分类`,`销售价格`,`库存数量`,"
-            "`产地`,`规格`,`质量等级` FROM products WHERE `商品牌号`=%s"
-        ),
-        "columns": ["商品牌号", "商品分类", "销售价格", "库存数量", "产地", "规格", "质量等级"],
-        "filter_column": "商品牌号",
-    },
-    "order_by_brand": {
-        "sql": (
-            "SELECT `订单号`,`客户名称`,`配送量(吨)`,`提货时间` FROM testlink "
-            "WHERE `商品牌号`=%s ORDER BY `提货时间` DESC LIMIT 10"
-        ),
-        "columns": ["订单号", "客户名称", "配送量(吨)", "提货时间"],
-        "filter_column": "商品牌号",
-    },
-}
-
-
-def build_query(slots: DbSlots) -> SqlQuery | None:
+def build_query(slots: DbSlots, catalog: QueryCatalog | None = None) -> SqlQuery | None:
     if not slots.has_valid_slot:
-        return None  # the no_db_slots guard — never an unfiltered scan
-    template = _TEMPLATES.get(slots.query_type)
-    if template is None:
+        return None  # never an unfiltered scan
+    active_catalog = catalog or build_query_catalog()
+    item = active_catalog.match(slots)
+    if item is None:
         return None
-    value = next((v for col, v in slots.filters if col == template["filter_column"]), None)
-    if value is None:
+
+    params_by_name = _slot_params(slots)
+    if any(slot not in params_by_name for slot in item.required_slots):
         return None
+
+    bound = _bind_catalog_sql(item.sql, params_by_name)
+    if bound is None:
+        return None
+
+    sql, params = bound
     return SqlQuery(
-        sql=template["sql"],
-        params=(value,),
-        columns=list(template["columns"]),
-        query_type=slots.query_type,
+        sql=sql,
+        params=params,
+        columns=list(item.result_fields),
+        query_type=item.query_type,
+        query_id=item.id,
+        db_slot=item.db_slot,
+        result_limit=item.max_rows,
+        sensitive_fields=list(item.sensitive_fields),
     )
+
+
+def _slot_params(slots: DbSlots) -> dict[str, str]:
+    params: dict[str, str] = {}
+    if slots.order_number:
+        params["order_no"] = slots.order_number
+    if slots.brand_number:
+        params["brand_number"] = slots.brand_number
+        params["product_model"] = slots.brand_number
+    return params
+
+
+def _bind_catalog_sql(
+    sql: str, params_by_name: dict[str, str]
+) -> tuple[str, tuple[str, ...]] | None:
+    ordered_params: list[str] = []
+
+    def replace(match: re.Match[str]) -> str:
+        name = match.group(1)
+        value = params_by_name.get(name)
+        if value is None:
+            raise _MissingParam
+        ordered_params.append(value)
+        return "%s"
+
+    try:
+        bound_sql = _PARAM_RE.sub(replace, sql)
+    except _MissingParam:
+        return None
+    return bound_sql, tuple(ordered_params)
+
+
+class _MissingParam(Exception):
+    pass

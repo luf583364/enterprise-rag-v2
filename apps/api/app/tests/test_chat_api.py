@@ -2,8 +2,10 @@ from fastapi import HTTPException, status
 from fastapi.testclient import TestClient
 from openpyxl import Workbook
 
+from app.application.db_service import DbService
 from app.application.container import Container, get_container
 from app.core.flags import require_flag
+from app.domain.db.executor import InMemorySqlExecutor
 from app.domain.ingestion.models import IngestionJob, IngestionStatus
 from app.main import app
 
@@ -125,6 +127,106 @@ def test_chat_stream_document_question_without_evidence_refuses_with_empty_citat
         app.dependency_overrides.clear()
 
 
+def test_chat_stream_routes_order_question_to_db_with_table_and_safe_citations():
+    container = _container_with_db()
+    _enable_chat(container)
+    try:
+        response = client.post(
+            "/api/chat",
+            json={"message": "订单 RD0792504250068 详情", "stream": True},
+        )
+
+        assert response.status_code == 200
+        events = _sse_events(response.text)
+        route = next(event for event in events if event["type"] == "route")
+        table = next(event for event in events if event["type"] == "table")
+        citations = next(event for event in events if event["type"] == "citations")
+        answer = "".join(event["content"] for event in events if event["type"] == "answer_delta")
+
+        assert route["route"] == "db"
+        assert route["flags"]["reason_codes"] == ["DB_ORDER_ID_FOUND"]
+        assert table["rows"] == [
+            ["RD0792504250068", "PP", "T700", "1000", "客户A", "5", "2026-06-01"]
+        ]
+        assert "查到 1 条记录" in answer
+        assert citations["items"]
+        assert all(set(item) == _CITATION_KEYS for item in citations["items"])
+        assert citations["items"][0]["source_type"] == "db_row"
+        assert "RD0792504250068" in citations["items"][0]["preview_text"]
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_chat_non_stream_db_question_buffers_table_and_citations():
+    container = _container_with_db()
+    _enable_chat(container)
+    try:
+        response = client.post(
+            "/api/chat",
+            json={"message": "订单 RD0792504250068 详情", "stream": False},
+        )
+
+        assert response.status_code == 200
+        body = response.json()
+        assert body["route"] == "db"
+        assert body["table"]["rows"][0][0] == "RD0792504250068"
+        assert body["citations"][0]["source_type"] == "db_row"
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_chat_stream_db_intent_without_slot_refuses_without_querying():
+    container = Container()
+    container.db_service = DbService(_ExplodingSqlExecutor())
+    _enable_chat(container)
+    try:
+        response = client.post(
+            "/api/chat",
+            json={"message": "订单详情", "stream": True},
+        )
+
+        assert response.status_code == 200
+        events = _sse_events(response.text)
+        route = next(event for event in events if event["type"] == "route")
+        citations = next(event for event in events if event["type"] == "citations")
+        answer = "".join(event["content"] for event in events if event["type"] == "answer_delta")
+
+        assert route["route"] == "db"
+        assert route["flags"]["reason_codes"] == ["DB_INTENT_MISSING_SLOT"]
+        assert "缺少查询条件" in answer
+        assert citations["items"] == []
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_chat_stream_hybrid_runs_doc_and_db_paths(tmp_path):
+    container = _container_with_xlsx(tmp_path)
+    container.db_service = _db_service_with_order_row()
+    _enable_chat(container)
+    try:
+        response = client.post(
+            "/api/chat",
+            json={
+                "message": "订单 RD0792504250068 里新创碳谷生产什么型号？",
+                "kb_id": "kb1",
+                "stream": True,
+            },
+        )
+
+        assert response.status_code == 200
+        events = _sse_events(response.text)
+        route = next(event for event in events if event["type"] == "route")
+        citations = next(event for event in events if event["type"] == "citations")
+
+        assert route["route"] == "hybrid"
+        assert "HYBRID_DOC_AND_DB" in route["flags"]["reason_codes"]
+        assert any(event["type"] == "retrieval" for event in events)
+        assert any(event["type"] == "table" for event in events)
+        assert {item["source_type"] for item in citations["items"]} >= {"table_fact", "db_row"}
+    finally:
+        app.dependency_overrides.clear()
+
+
 def test_chat_non_stream_document_question_buffers_same_contract(tmp_path):
     container = _container_with_xlsx(tmp_path)
     _enable_chat(container)
@@ -151,6 +253,30 @@ def test_chat_non_stream_document_question_buffers_same_contract(tmp_path):
 def _enable_chat(container: Container) -> None:
     app.dependency_overrides[require_flag("chat_api")] = lambda: None
     app.dependency_overrides[get_container] = lambda: container
+
+
+def _container_with_db() -> Container:
+    container = Container()
+    container.db_service = _db_service_with_order_row()
+    return container
+
+
+def _db_service_with_order_row() -> DbService:
+    return DbService(
+        InMemorySqlExecutor(
+            {
+                (
+                    "order_info",
+                    "RD0792504250068",
+                ): [["RD0792504250068", "PP", "T700", "1000", "客户A", "5", "2026-06-01"]]
+            }
+        )
+    )
+
+
+class _ExplodingSqlExecutor:
+    def execute(self, _query):
+        raise AssertionError("missing-slot DB query must not execute SQL")
 
 
 def _container_with_xlsx(tmp_path) -> Container:

@@ -1,9 +1,15 @@
 <script setup lang="ts">
+import { computed } from "vue";
 import type { TraceState } from "@/stores/chat";
 
-defineProps<{
+const props = defineProps<{
   trace: TraceState;
 }>();
+
+const reasonCodes = computed(() => {
+  const value = props.trace.route?.flags?.reason_codes;
+  return Array.isArray(value) ? value.map(String) : [];
+});
 </script>
 
 <template>
@@ -25,6 +31,10 @@ defineProps<{
       <div>
         <dt>route</dt>
         <dd>{{ trace.route?.route || "-" }}</dd>
+      </div>
+      <div>
+        <dt>reason_codes</dt>
+        <dd>{{ reasonCodes.length ? reasonCodes.join(", ") : "-" }}</dd>
       </div>
       <div>
         <dt>retrieval</dt>

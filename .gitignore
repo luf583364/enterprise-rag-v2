@@ -1,6 +1,7 @@
 # env / secrets
 .env
 *.env.local
+apps/api/config/application.local.yaml
 
 # python
 __pycache__/

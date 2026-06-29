@@ -18,9 +18,20 @@ DbQueryType = Literal["order_info", "brand_info", "order_by_brand", "unknown"]
 
 # order number, e.g. RD0792504250068 (V1 RD\d{8,16}) — never overridden by model
 _ORDER_RE = re.compile(r"RD\d{8,16}", re.IGNORECASE)
-# minimal brand/牌号 token; Codex refines for CJK 牌号 (E4) + adds LLM fallback
-_BRAND_RE = re.compile(r"\b[A-Z]{1,4}[-]?\d{2,5}[A-Z]?\b")
+# Product model / brand tokens. Order numbers stay above this guard and win.
+_BRAND_KEYWORD_RE = re.compile(
+    r"(?:\u724c\u53f7|\u4ea7\u54c1\u724c\u53f7|\u5546\u54c1\u724c\u53f7|"
+    r"\u578b\u53f7|\u4ea7\u54c1\u578b\u53f7)[:\uff1a\s]*"
+    r"(?P<brand>[\u4e00-\u9fffA-Z]{1,8}[-\uff0d]?\d{1,6}[A-Z]?)",
+    re.IGNORECASE,
+)
+_BRAND_RE = re.compile(
+    r"(?<![A-Za-z0-9])(?:[A-Z]{1,4}|[\u4e00-\u9fff]{1,6})[-\uff0d]?"
+    r"\d{2,5}[A-Z]?(?![A-Za-z0-9])",
+    re.IGNORECASE,
+)
 _ORDER_KEYWORDS = ("订单", "提货", "配送", "客户")
+_BRAND_KEYWORDS = ("牌号", "产品牌号", "商品牌号", "型号", "产品型号", "库存")
 
 
 class DbSlots(BaseModel):
@@ -48,9 +59,10 @@ def extract_slots(query: str) -> DbSlots:
             filters=[("订单号", order)],
         )
 
-    brand_match = _BRAND_RE.search(text)
+    brand_match = _BRAND_KEYWORD_RE.search(text) or _BRAND_RE.search(text)
     if brand_match:
-        brand = brand_match.group(0).upper()
+        brand = (brand_match.groupdict().get("brand") or brand_match.group(0)).upper()
+        brand = brand.replace("－", "-")
         wants_orders = any(k in text for k in _ORDER_KEYWORDS)
         return DbSlots(
             raw_query=text,
@@ -58,5 +70,10 @@ def extract_slots(query: str) -> DbSlots:
             query_type="order_by_brand" if wants_orders else "brand_info",
             filters=[("商品牌号", brand)],
         )
+
+    if any(k in text for k in _ORDER_KEYWORDS):
+        return DbSlots(raw_query=text, query_type="order_info")
+    if any(k in text for k in _BRAND_KEYWORDS):
+        return DbSlots(raw_query=text, query_type="brand_info")
 
     return DbSlots(raw_query=text, query_type="unknown")

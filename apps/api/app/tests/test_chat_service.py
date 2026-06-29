@@ -53,6 +53,14 @@ def test_clarify_route_skips_citations():
     assert any(isinstance(e, AnswerDeltaEvent) for e in events)
 
 
+def test_greeting_routes_to_chat():
+    events = _collect(ChatRequest(message="你好", stream=True))
+
+    route_event = next(e for e in events if isinstance(e, RouteEvent))
+    assert route_event.route == "chat"
+    assert any(isinstance(e, CitationsEvent) for e in events)
+
+
 def test_non_stream_buffers_same_orchestration():
     request = ChatRequest(message="complete question", stream=False)
     response = asyncio.run(run_chat(request))

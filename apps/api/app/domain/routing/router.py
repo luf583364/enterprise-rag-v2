@@ -34,11 +34,12 @@ def decide_route(
     slots: DbSlots,
     dialogue_act: str,
 ) -> RouteDecision:
-    if dialogue_act == "clarify":
-        return RouteDecision(route="clarify", reason_codes=["CLARIFY_DIALOGUE_ACT"])
-
     has_db_slot = slots.has_valid_slot
+    has_db_intent = slots.query_type != "unknown"
     has_doc = bool(kb_id)
+
+    if dialogue_act == "clarify" and not has_db_intent:
+        return RouteDecision(route="clarify", reason_codes=["CLARIFY_DIALOGUE_ACT"])
 
     if has_db_slot and has_doc:
         return RouteDecision(
@@ -46,6 +47,8 @@ def decide_route(
         )
     if has_db_slot:
         return RouteDecision(route="db", reason_codes=_db_reason(slots))
+    if has_db_intent and not has_doc:
+        return RouteDecision(route="db", reason_codes=["DB_INTENT_MISSING_SLOT"])
     if has_doc:
         return RouteDecision(route="doc", reason_codes=["DOC_KB_BOUND"])
     return RouteDecision(route="chat", reason_codes=["CHAT_FALLBACK_NO_SLOT_NO_KB"])

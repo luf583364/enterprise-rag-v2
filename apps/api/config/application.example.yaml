@@ -1,0 +1,309 @@
+version: 1
+
+app:
+  env: dev
+  host: 127.0.0.1
+  port: 5100
+  reload: false
+
+api:
+  cors_allow_origins:
+    - http://localhost:5173
+    - http://127.0.0.1:5173
+    - http://localhost:5174
+    - http://127.0.0.1:5174
+  auth:
+    enabled: false
+    api_key: ${API_KEY}
+    protected_paths:
+      - /api/chat
+      - /api/documents
+      - /api/knowledge-bases
+      - /api/admin
+  upload:
+    max_size_mb: 50
+    allowed_extensions:
+      - .pdf
+      - .docx
+      - .xlsx
+      - .txt
+      - .md
+    async_default: true
+  rag:
+    upload_dir: uploads/rag
+    max_size_mb: 50
+    allowed_extensions:
+      - .pdf
+      - .docx
+      - .xlsx
+      - .txt
+      - .md
+  admin:
+    enabled: false
+  query_log:
+    enabled: true
+    sample_rate: 1.0
+    dir: logs/query_log
+    answer_preview_chars: 600
+
+feature_flags:
+  chat_api: false
+  context: false
+  table_facts: false
+  db: false
+  observability: false
+  ui: false
+
+persistence:
+  backend: memory
+  database_url: sqlite:///data/app.db
+
+embedding:
+  provider_order:
+    - zhipu
+    - sentence_transformer
+  zhipu:
+    api_key: ${EMBEDDING_API_KEY}
+    model: embedding-3
+    base_url: https://open.bigmodel.cn/api/paas/v4/embeddings
+    timeout_seconds: 60
+    batch_size: 16
+  sentence_transformer:
+    model_name: ${LOCAL_EMBEDDING_PATH}
+    device: cpu
+    local_files_only: true
+    normalize: true
+
+llm:
+  provider_order:
+    - glm
+    - ollama
+  enable_fallback: true
+  probe_on_start: false
+  probe_timeout: 2
+  glm:
+    api_key: ${GLM_API_KEY}
+    model: glm-4-flash
+    base_url: https://open.bigmodel.cn/api/paas/v4
+    timeout_seconds: 60
+    retry_times: 2
+    retry_delay_seconds: 1.0
+    temperature: 0.05
+    max_chars: 8000
+  ollama:
+    base_url: http://127.0.0.1:11434
+    model: qwen:7b-chat
+    timeout_seconds: 60
+    retry_times: 2
+    retry_delay_seconds: 1.0
+    num_ctx: 4096
+    num_predict: 512
+
+retrieval:
+  chunk_size: 500
+  chunk_overlap: 50
+  retrieval_k: 10
+  k_probe: 2
+  top_collections: 3
+  min_probe_score: 0.01
+  min_evidence_score: 0.005
+  probe_max_workers: 4
+  aggregator:
+    max_docs: 20
+    max_chars: 2000
+  judge:
+    min_support_score: 0.03
+    min_source_diversity: 1
+    max_chars_per_doc: 2000
+  composer:
+    default_citation_limit: 5
+    enable_json_repair: true
+  reranker:
+    enabled: false
+    shadow: true
+    model_path: ${RERANKER_MODEL_PATH}
+    device: auto
+    max_length: 512
+    batch_size: 16
+    top_n: 20
+  query_rewrite:
+    enabled: false
+    shadow: true
+    timeout_seconds: 2.0
+    max_rewrites: 2
+    cache_size: 256
+
+vectorstore:
+  root_dir: data/generated_indexes/vector_doc
+  rebuild: true
+  collection_processor: kb_
+
+knowledge_admin:
+  storage:
+    upload_dir: uploads
+    processed_dir: processed
+    registry_db: data/knowledge_registry.db
+  vector_store:
+    persist_root: vector_doc
+    default_collection: kb_product
+    excel_rag_collection: kb_vendor_spec
+  chunking:
+    chunk_size: 800
+    chunk_overlap: 120
+    separators:
+      - "\n\n"
+      - "\n"
+      - "。"
+      - "."
+    min_chunk_size: 100
+    max_chunk_size: 1200
+  ingest:
+    async_enabled: false
+    save_intermediate: true
+    max_file_size_mb: 100
+  admin:
+    enabled: false
+    api_prefix: /api/admin
+    page_route: /admin/kb
+
+intent:
+  vector_store_dir: data/generated_indexes/intent_vecstore
+  similarity_threshold: 0.45
+  svm_confidence_threshold: 0.75
+  svm_model_path: ${INTENT_SVM_MODEL_PATH}
+  intent_vectorstore_path: ${INTENT_VECTORSTORE_PATH}
+
+router_lora:
+  router_lora_enabled: false
+  router_lora_shadow: true
+  router_lora_override_chat: true
+  router_lora_override_doc: true
+  router_lora_override_db: false
+  router_lora_override_hybrid: false
+  router_lora_timeout_seconds: 1.5
+  router_lora_require_guard: true
+  router_lora_skip_strong_rule: true
+
+docs:
+  docs_config: []
+
+databases:
+  business_db_1:
+    enabled: false
+    driver: mysql+pymysql
+    host: ${BUSINESS_DB_1_HOST}
+    port: 3306
+    database: ${BUSINESS_DB_1_NAME}
+    user: ${BUSINESS_DB_1_USER}
+    password: ${BUSINESS_DB_1_PASSWORD}
+    charset: utf8mb4
+    pool_size: 5
+    query_timeout: 60
+    connect_timeout: 5
+    read_timeout: 30
+    write_timeout: 30
+    require_non_root: true
+    readonly: true
+
+  business_db_2:
+    enabled: false
+    driver: mysql+pymysql
+    host: ${BUSINESS_DB_2_HOST}
+    port: 3306
+    database: ${BUSINESS_DB_2_NAME}
+    user: ${BUSINESS_DB_2_USER}
+    password: ${BUSINESS_DB_2_PASSWORD}
+    charset: utf8mb4
+    pool_size: 5
+    query_timeout: 60
+    connect_timeout: 5
+    read_timeout: 30
+    write_timeout: 30
+    require_non_root: true
+    readonly: true
+
+governed_query:
+  default_role: system
+  catalog:
+    - id: order_detail
+      query_type: order_info
+      db_slot: business_db_1
+      description: 查询指定订单详情
+      required_slots:
+        - order_no
+      optional_slots: []
+      roles:
+        - system
+        - admin
+        - sales
+        - logistics
+      max_rows: 1
+      sql: |
+        SELECT `订单号`,`商品分类`,`商品牌号`,`销售价格`,`客户名称`,`配送量(吨)`,`提货时间`
+        FROM testlink
+        WHERE `订单号` = :order_no
+        LIMIT 1
+      result_fields:
+        - 订单号
+        - 商品分类
+        - 商品牌号
+        - 销售价格
+        - 客户名称
+        - 配送量(吨)
+        - 提货时间
+      sensitive_fields: []
+
+    - id: product_info
+      query_type: brand_info
+      db_slot: business_db_1
+      description: 查询指定商品牌号信息
+      required_slots:
+        - brand_number
+      optional_slots: []
+      roles:
+        - system
+        - admin
+        - sales
+        - logistics
+      max_rows: 10
+      sql: |
+        SELECT `商品牌号`,`商品分类`,`销售价格`,`库存数量`,`产地`,`规格`,`质量等级`
+        FROM products
+        WHERE `商品牌号` = :brand_number
+        LIMIT 10
+      result_fields:
+        - 商品牌号
+        - 商品分类
+        - 销售价格
+        - 库存数量
+        - 产地
+        - 规格
+        - 质量等级
+      sensitive_fields: []
+
+    - id: orders_by_brand
+      query_type: order_by_brand
+      db_slot: business_db_1
+      description: 查询指定商品牌号最近订单
+      required_slots:
+        - brand_number
+      optional_slots: []
+      roles:
+        - system
+        - admin
+        - sales
+        - logistics
+      max_rows: 10
+      sql: |
+        SELECT `订单号`,`客户名称`,`配送量(吨)`,`提货时间`
+        FROM testlink
+        WHERE `商品牌号` = :brand_number
+        ORDER BY `提货时间` DESC
+        LIMIT 10
+      result_fields:
+        - 订单号
+        - 客户名称
+        - 配送量(吨)
+        - 提货时间
+      sensitive_fields: []
+

@@ -12,6 +12,8 @@ dependencies = [
     # Runtime dependency required by FastAPI for multipart UploadFile/Form parsing.
     "python-multipart>=0.0.9",
     "sqlalchemy>=2.0",
+    # Runtime DBAPI driver for SQLAlchemy's mysql+pymysql executor.
+    "PyMySQL>=1.1",
     "alembic>=1.13",
     "openpyxl>=3.1",
     "python-docx>=1.1",

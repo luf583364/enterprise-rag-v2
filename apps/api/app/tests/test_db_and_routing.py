@@ -19,10 +19,25 @@ def test_extract_order_number_slot():
     assert slots.has_valid_slot is True
 
 
+def test_extract_cjk_brand_number_slot():
+    slots = extract_slots("查询商品牌号中简ZT7H的库存")
+
+    assert slots.brand_number == "中简ZT7H"
+    assert slots.query_type == "brand_info"
+    assert slots.has_valid_slot is True
+
+
 def test_no_slot_query_has_no_valid_slot():
     slots = extract_slots("随便问问碳纤维")
     assert slots.has_valid_slot is False
     assert slots.query_type == "unknown"
+
+
+def test_db_intent_without_slot_is_marked_but_not_valid_slot():
+    slots = extract_slots("订单详情")
+
+    assert slots.has_valid_slot is False
+    assert slots.query_type == "order_info"
 
 
 # --- builder: parameterized + guard --------------------------------------------
@@ -85,6 +100,18 @@ def test_router_doc_when_kb_no_slot():
     assert decision.reason_codes == ["DOC_KB_BOUND"]
 
 
+def test_router_doc_kb_wins_over_missing_slot_db_intent():
+    decision = decide_route(
+        "新创碳谷生产什么型号",
+        kb_id="kb1",
+        slots=extract_slots("新创碳谷生产什么型号"),
+        dialogue_act="new_question",
+    )
+
+    assert decision.route == "doc"
+    assert decision.reason_codes == ["DOC_KB_BOUND"]
+
+
 def test_router_clarify_and_chat_fallback():
     clarify = decide_route("它呢", kb_id=None, slots=extract_slots("它呢"), dialogue_act="clarify")
     assert clarify.route == "clarify"
@@ -93,3 +120,12 @@ def test_router_clarify_and_chat_fallback():
     )
     assert chat.route == "chat"
     assert chat.reason_codes == ["CHAT_FALLBACK_NO_SLOT_NO_KB"]
+
+
+def test_router_db_intent_without_slot_routes_to_db_guard():
+    decision = decide_route(
+        "订单详情", kb_id=None, slots=extract_slots("订单详情"), dialogue_act="new_question"
+    )
+
+    assert decision.route == "db"
+    assert decision.reason_codes == ["DB_INTENT_MISSING_SLOT"]
