@@ -46,6 +46,9 @@ every derived index** (vectors, chunks, table-fact index, caches).
   audited along real V1 call chains): `docs/migration/v1_v2_capability_ledger.md`
 - Experimentable RAG boundaries (limited pluggability for the future data
   platform — model/param/eval swaps): `docs/architecture/experimentable_rag_boundaries.md`
+- **System operating guide** (the owner's "how it actually works" manual —
+  real runtime data flow for ingestion + query, every decision point, what's
+  live vs stub/seam): `docs/architecture/system_operating_guide.md`
 
 ## The 10 iron laws (inherited from V1, paid for in real incidents)
 
