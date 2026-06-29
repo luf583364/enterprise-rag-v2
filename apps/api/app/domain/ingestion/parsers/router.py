@@ -11,6 +11,7 @@ from __future__ import annotations
 from app.domain.ingestion.parsers.base import DocumentParser
 from app.domain.ingestion.parsers.docx_parser import DocxParserReal
 from app.domain.ingestion.parsers.pdf_parser import PdfTextParser
+from app.domain.ingestion.parsers.text_parser import TextParser
 from app.domain.ingestion.parsers.xlsx_parser import XlsxParser
 
 
@@ -22,11 +23,16 @@ class ParserRouter:
     def __init__(self, parsers: list[DocumentParser] | None = None) -> None:
         # Text-first default parsers only. Structured/OCR PDF parsers are future
         # opt-in paths until their parse() implementations exist.
-        self._parsers = parsers or [
-            XlsxParser(),
-            DocxParserReal(),
-            PdfTextParser(),
-        ]
+        self._parsers = (
+            parsers
+            if parsers is not None
+            else [
+                XlsxParser(),
+                DocxParserReal(),
+                PdfTextParser(),
+                TextParser(),
+            ]
+        )
 
     def select(self, content_type: str, file_name: str) -> DocumentParser:
         for parser in self._parsers:

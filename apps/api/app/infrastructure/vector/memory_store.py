@@ -1,17 +1,22 @@
-"""In-memory VectorStore for dev/tests (P2 dispatch item 4).
+"""In-memory VectorStore for dev/tests.
 
-Deterministic lexical-overlap scoring — NO embeddings, NO Chroma/Qdrant. This
-exists so the ingestion/retrieval plumbing is testable without the heavy vector
-backends (and without re-introducing the V1 chromadb version-mixing footgun).
-Real `ChromaStore` / `QdrantStore` implementing the same `VectorStore` interface
-land with the real ingestion run; swapping them in must not require any domain
-change. `where` filtering is applied *before* scoring (structured filter
-outranks similarity)."""
+When an embedding provider is configured this store ranks by cosine similarity
+over real embedding vectors. Without one it keeps the deterministic lexical
+fallback so tests/dev can run without cloud credentials or a local model.
+Persistent Chroma/Qdrant stores land in the separate vector persistence task.
+`where` filtering is applied before scoring so structured filters outrank
+similarity.
+"""
 
 from __future__ import annotations
 
 from typing import Any
 
+from app.infrastructure.embedding.base import (
+    EmbeddingProvider,
+    cosine_similarity,
+    ensure_embedding_count,
+)
 from app.infrastructure.vector.base import ScoredRecord, VectorRecord, VectorStore
 
 
@@ -34,13 +39,25 @@ def _matches(metadata: dict[str, Any], where: dict[str, Any] | None) -> bool:
 
 
 class InMemoryVectorStore(VectorStore):
-    def __init__(self) -> None:
+    def __init__(self, embedder: EmbeddingProvider | None = None) -> None:
+        self._embedder = embedder
         self._collections: dict[str, dict[str, VectorRecord]] = {}
+        self._embeddings: dict[str, dict[str, list[float]]] = {}
 
     def upsert(self, collection: str, records: list[VectorRecord]) -> None:
         bucket = self._collections.setdefault(collection, {})
+        texts = [record.text for record in records]
+        vectors = self._embedder.embed_documents(texts) if self._embedder and records else []
+        if self._embedder and records:
+            ensure_embedding_count(texts, vectors, provider="vector_store")
+
         for record in records:
             bucket[record.id] = record  # idempotent on re-index
+
+        if vectors:
+            embedding_bucket = self._embeddings.setdefault(collection, {})
+            for record, vector in zip(records, vectors, strict=True):
+                embedding_bucket[record.id] = vector
 
     def query(
         self,
@@ -50,22 +67,61 @@ class InMemoryVectorStore(VectorStore):
         top_k: int = 5,
         where: dict[str, Any] | None = None,
     ) -> list[ScoredRecord]:
-        bucket = self._collections.get(collection, {})
-        scored = [
-            ScoredRecord(record=r, score=_overlap_score(text, r.text))
-            for r in bucket.values()
-            if _matches(r.metadata, where)
-        ]
-        scored = [s for s in scored if s.score > 0]
-        scored.sort(key=lambda s: s.score, reverse=True)
-        return scored[:top_k]
+        if self._embedder is not None:
+            return self._query_by_embedding(collection, text, top_k=top_k, where=where)
+        return self._query_by_lexical(collection, text, top_k=top_k, where=where)
 
     def delete_by_file(self, collection: str, file_id: str) -> int:
         bucket = self._collections.get(collection, {})
-        to_drop = [rid for rid, r in bucket.items() if r.metadata.get("file_id") == file_id]
+        embedding_bucket = self._embeddings.get(collection, {})
+        to_drop = [
+            rid for rid, record in bucket.items() if record.metadata.get("file_id") == file_id
+        ]
         for rid in to_drop:
             del bucket[rid]
+            embedding_bucket.pop(rid, None)
         return len(to_drop)
 
     def count(self, collection: str) -> int:
         return len(self._collections.get(collection, {}))
+
+    def _query_by_lexical(
+        self,
+        collection: str,
+        text: str,
+        *,
+        top_k: int,
+        where: dict[str, Any] | None,
+    ) -> list[ScoredRecord]:
+        bucket = self._collections.get(collection, {})
+        scored = [
+            ScoredRecord(record=record, score=_overlap_score(text, record.text))
+            for record in bucket.values()
+            if _matches(record.metadata, where)
+        ]
+        scored = [item for item in scored if item.score > 0]
+        scored.sort(key=lambda item: item.score, reverse=True)
+        return scored[:top_k]
+
+    def _query_by_embedding(
+        self,
+        collection: str,
+        text: str,
+        *,
+        top_k: int,
+        where: dict[str, Any] | None,
+    ) -> list[ScoredRecord]:
+        bucket = self._collections.get(collection, {})
+        embedding_bucket = self._embeddings.get(collection, {})
+        query_vector = self._embedder.embed_query(text) if self._embedder else []
+        scored = [
+            ScoredRecord(
+                record=record,
+                score=cosine_similarity(query_vector, embedding_bucket.get(record.id, [])),
+            )
+            for record in bucket.values()
+            if _matches(record.metadata, where) and record.id in embedding_bucket
+        ]
+        scored = [item for item in scored if item.score > 0]
+        scored.sort(key=lambda item: item.score, reverse=True)
+        return scored[:top_k]

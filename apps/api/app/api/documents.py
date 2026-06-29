@@ -1,19 +1,19 @@
-"""Document ingestion + table-fact read routes (P2 dispatch item 2),
-gated by FF_V2_TABLE_FACTS.
+"""Document ingestion + table-fact read routes gated by FF_V2_TABLE_FACTS.
 
 `GET .../table-facts?company=` is the D5 read path: it returns rows for exactly
 that company, or an empty list (which the answer layer renders as "not found",
-never a fabrication — TF02/TF08). Upload runs the ingestion state machine; until
-real parsers land (dispatch item 3 + human item 1) an upload lands the job in
-`failed` at the parse step, which is the honest current state."""
+never a fabrication). Upload accepts multipart file bytes, validates them,
+stores the raw source file, then ingests from the saved path.
+"""
 
 from __future__ import annotations
 
 import uuid
 
-from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel
+from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 
+from app.api import upload_security
+from app.api.upload_security import UploadRejected
 from app.application.container import Container, get_container
 from app.core.flags import require_flag
 from app.domain.ingestion.models import IngestionJob
@@ -22,30 +22,36 @@ from app.domain.table_facts.models import TableFact
 router = APIRouter(tags=["documents"], dependencies=[Depends(require_flag("table_facts"))])
 
 
-class UploadRequest(BaseModel):
-    file_name: str
-    content_type: str
-    # P2: bytes-less placeholder. The real upload accepts multipart; here we just
-    # register a job so the state machine + status route are exercisable.
-    doc_company: str | None = None
-
-
 @router.post("/api/knowledge-bases/{kb_id}/documents", response_model=IngestionJob)
-def upload_document(
-    kb_id: str, req: UploadRequest, container: Container = Depends(get_container)
+async def upload_document(
+    kb_id: str,
+    file: UploadFile = File(...),
+    doc_company: str | None = Form(default=None),
+    container: Container = Depends(get_container),
 ) -> IngestionJob:
     if container.kb_registry.get(kb_id) is None:
         raise HTTPException(status_code=404, detail=f"unknown kb: {kb_id}")
+
+    content = await file.read(upload_security.MAX_UPLOAD_BYTES + 1)
+    try:
+        validation = upload_security.validate_upload(file.filename, file.content_type, content)
+    except UploadRejected as exc:
+        raise HTTPException(
+            status_code=exc.status_code,
+            detail={"code": exc.code, "message": exc.message},
+        ) from None
+
     file_id = uuid.uuid4().hex
+    path = container.file_store.save(kb_id, file_id, content, suffix=validation.suffix)
     job = IngestionJob(
         job_id=uuid.uuid4().hex,
         kb_id=kb_id,
         file_id=file_id,
-        file_name=req.file_name,
-        content_type=req.content_type,
+        file_name=validation.file_name,
+        content_type=validation.content_type,
     )
     container.jobs[job.job_id] = job
-    result = container.ingestion_service.ingest(job, path="", doc_company=req.doc_company)
+    result = container.ingestion_service.ingest(job, path=str(path), doc_company=doc_company)
     return result.job
 
 

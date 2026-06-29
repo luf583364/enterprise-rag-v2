@@ -19,18 +19,56 @@ def test_where_filter_runs_before_similarity():
         [
             VectorRecord(
                 id="1",
-                text="新创碳谷 型号 XC-12",
+                text="Xinchuang model XC-12",
                 metadata={"kb_id": "kb1", "chunk_type": "table_row"},
             ),
             VectorRecord(
                 id="2",
-                text="新创碳谷 型号 XC-12",
+                text="Xinchuang model XC-12",
                 metadata={"kb_id": "kb2", "chunk_type": "table_row"},
             ),
         ],
     )
-    hits = store.query("c", "新创碳谷 型号 XC-12", where={"kb_id": "kb1"})
-    assert [h.record.id for h in hits] == ["1"]  # kb2 filtered out before scoring
+    hits = store.query("c", "Xinchuang model XC-12", where={"kb_id": "kb1"})
+    assert [hit.record.id for hit in hits] == ["1"]
+
+
+def test_embedding_store_ranks_semantic_hit_over_lexical_overlap():
+    records = [
+        VectorRecord(
+            id="semantic",
+            text="ZT7 tensile modulus specification",
+            metadata={"kb_id": "kb1"},
+        ),
+        VectorRecord(
+            id="lexical",
+            text="carbon fiber unrelated boilerplate",
+            metadata={"kb_id": "kb1"},
+        ),
+    ]
+
+    lexical_store = InMemoryVectorStore()
+    lexical_store.upsert("c", records)
+    assert lexical_store.query("c", "carbon fiber", top_k=1)[0].record.id == "lexical"
+
+    embedding_store = InMemoryVectorStore(embedder=_FakeEmbeddingProvider())
+    embedding_store.upsert("c", records)
+    assert embedding_store.query("c", "carbon fiber", top_k=1)[0].record.id == "semantic"
+
+
+def test_embedding_store_still_filters_where_before_similarity():
+    store = InMemoryVectorStore(embedder=_FakeEmbeddingProvider())
+    store.upsert(
+        "c",
+        [
+            VectorRecord(id="semantic", text="ZT7 tensile modulus", metadata={"kb_id": "kb1"}),
+            VectorRecord(id="fallback", text="generic carbon fiber", metadata={"kb_id": "kb2"}),
+        ],
+    )
+
+    hits = store.query("c", "carbon fiber", where={"kb_id": "kb2"})
+
+    assert [hit.record.id for hit in hits] == ["fallback"]
 
 
 def test_delete_by_file_is_scoped():
@@ -59,19 +97,37 @@ def test_chunker_emits_prose_and_row_level_table_chunks():
         file_id="f1",
         file_name="a.docx",
         content_type="x",
-        blocks=[ParsedBlock(block_id="b1", text="碳纤维是一种材料。")],
+        blocks=[ParsedBlock(block_id="b1", text="Carbon fiber is a material.")],
         tables=[
             ParsedTable(
                 table_id="t1",
                 page=3,
-                headers=["公司", "型号"],
-                rows=[ParsedTableRow(row_id="r1", cells={"公司": "新创碳谷", "型号": "XC-12"})],
+                headers=["company", "model"],
+                rows=[
+                    ParsedTableRow(row_id="r1", cells={"company": "Xinchuang", "model": "XC-12"})
+                ],
             )
         ],
     )
     records = chunk_document(doc, kb_id="kb1")
-    kinds = {r.metadata["chunk_type"] for r in records}
+    kinds = {record.metadata["chunk_type"] for record in records}
     assert kinds == {"prose", "table_row"}
-    table_chunk = next(r for r in records if r.metadata["chunk_type"] == "table_row")
+    table_chunk = next(record for record in records if record.metadata["chunk_type"] == "table_row")
     assert table_chunk.metadata["row_id"] == "r1"
     assert table_chunk.metadata["schema_version"] == CHUNK_METADATA_SCHEMA_VERSION
+
+
+class _FakeEmbeddingProvider:
+    def embed_documents(self, texts: list[str]) -> list[list[float]]:
+        return [self._vector(text) for text in texts]
+
+    def embed_query(self, text: str) -> list[float]:
+        return self._vector(text)
+
+    def _vector(self, text: str) -> list[float]:
+        lowered = text.lower()
+        if "zt7" in lowered or lowered == "carbon fiber":
+            return [1.0, 0.0]
+        if "generic" in lowered:
+            return [0.5, 0.0]
+        return [0.0, 1.0]

@@ -37,6 +37,16 @@ class Settings(BaseSettings):
     api_port: int = 5100
     api_key: str = "change_me"
     cors_origins: str = "http://127.0.0.1:5173,http://localhost:5173"
+    # Embedding defaults: owner decided cloud Zhipu/GLM primary, local ST fallback.
+    embedding_zhipu_api_key: str = ""
+    embedding_zhipu_model: str = "embedding-3"
+    embedding_zhipu_base_url: str = "https://open.bigmodel.cn/api/paas/v4/embeddings"
+    embedding_timeout_seconds: int = 60
+    embedding_batch_size: int = 16
+    embedding_local_model_name: str = ""
+    embedding_local_device: str = "cpu"
+    embedding_local_files_only: bool = True
+    embedding_normalize: bool = True
 
     @property
     def cors_origin_list(self) -> list[str]:

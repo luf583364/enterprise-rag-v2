@@ -136,4 +136,4 @@ def test_ingest_lands_failed_on_parse_error():
 
 def test_router_raises_on_unsupported():
     with pytest.raises(UnsupportedDocument):
-        ParserRouter(parsers=[]).select("text/plain", "a.txt")
+        ParserRouter(parsers=[]).select("application/x-msdownload", "a.exe")

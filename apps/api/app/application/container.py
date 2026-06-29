@@ -12,12 +12,15 @@ from functools import lru_cache
 
 from app.application.ingestion_service import IngestionService
 from app.application.mapping_resolution_service import MappingResolutionService
+from app.core.config import get_settings
 from app.domain.ingestion.models import IngestionJob
 from app.domain.ingestion.parsers.router import ParserRouter
 from app.domain.knowledge_base.registry import InMemoryKnowledgeRegistry
 from app.domain.table_facts.registry import InMemoryMappingRegistry
 from app.domain.table_facts.repository import InMemoryTableFactRepository
 from app.domain.table_facts.review_store import InMemoryReviewStore
+from app.infrastructure.embedding.factory import build_embedding_provider
+from app.infrastructure.storage.file_store import FileStore
 from app.infrastructure.vector.memory_store import InMemoryVectorStore
 
 _COLLECTION = "kb_default"
@@ -25,10 +28,13 @@ _COLLECTION = "kb_default"
 
 class Container:
     def __init__(self) -> None:
+        settings = get_settings()
+        self.embedding_provider = build_embedding_provider(settings)
         self.kb_registry = InMemoryKnowledgeRegistry()
-        self.vector_store = InMemoryVectorStore()
+        self.vector_store = InMemoryVectorStore(embedder=self.embedding_provider)
         self.table_fact_repo = InMemoryTableFactRepository()
         self.parser_router = ParserRouter()
+        self.file_store = FileStore()
         self.mapping_registry = InMemoryMappingRegistry()
         self.review_store = InMemoryReviewStore()
         self.mapping_resolution = MappingResolutionService(self.mapping_registry, self.review_store)
