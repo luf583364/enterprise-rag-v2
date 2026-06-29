@@ -44,9 +44,10 @@ in `api_app.py::create_app`.
 | V1 能力 | V1 证据 | V2 当前状态 | V2 目标 | 归属阶段 | 必须 | 验收标准 | 风险/备注 |
 |---|---|---|---|---|---|---|---|
 | 普通文档 RAG | `doc_retriever.py`→`doc_qa_service.py`→`evidence*`→`answer_composer.py`→`answer_quality_policy.py` | **部分实现** | 已实现 | **P3** | 是 | 检索→证据→作答带引用 | ✅ 端到端接进 `/api/chat`(planner table_fact优先→vector回退→grounded答案→citations白名单,commit `fc30442`);待:两阶段路由、live rerank、answer_quality_policy(主题一致/范围限定) |
-| 数据库问答 | `db_qa.py`(PooledDB)、`db_router.py` | **未实现** | 已实现 | **P3** | 是 | 槽位查询、列裁剪、缺字段降级 | |
+| 数据库问答 | `db_qa.py`(PooledDB)、`db_router.py` | **部分实现** | 已实现 | **P3** | 是 | 槽位查询、列裁剪、缺字段降级 | ✅ Governed NL2Query(声明式 Query Catalog→Access Policy→参数化→Result Policy 限行/脱敏),commit `91497bc`;owner 已定敏感字段=客户名称/销售价格;**待 owner 真 schema**(testdb/testlink 是测试库,真库不同);柔性查询见下行 |
+| **DB 柔性查询(动态字段/客户名 LIKE/聚合统计)** | `db_qa.py:306-393`(flexible mode、`客户名称 LIKE`、客户+吨数聚合) | **未实现(暂缓)** | 已实现(重表述为 catalog 条目) | **P3 余量** | 是 | 以参数化 catalog 条目复刻动态选字段/模糊客户搜/聚合统计 | **owner 已定(2026-06-29):记账暂缓**,治理批故意只保留 3 固定模板;P5 影子对比前必须补齐(否则非超集) |
 | 普通对话 | `chat_qa.py` | **仅stub** | 已实现 | **P3** | 是 | 真 LLM 对话 | 当前占位字符串 |
-| hybrid 路由 | `hybrid_qa_service.py` | **未实现** | 已实现 | **P3** | 是 | doc+db 子问题合并带引用 | |
+| hybrid 路由 | `hybrid_qa_service.py` | **部分实现** | 已实现 | **P3** | 是 | doc+db 子问题合并带引用 | ✅ `_run_hybrid_answer` doc+db 都跑、证据合并,commit `91497bc`;待:子问题分解、复杂编排 |
 | clarify | `routing_policy.py`、`input_handler` | 部分实现 | 已实现 | P3 | 是 | 缺槽位澄清不臆测 | resolver 已出 clarify |
 | 上下文历史(每会话隔离) | `main.py::_resolve_context_for_request`、`context_resolver.py` | **部分实现** | 已实现 | **P3** | 是 | 每会话历史存储+隔离 | resolver 是无状态规则,无会话存储 |
 | query rewrite | `query_rewriter.py::extract_strong_entities` | 部分实现 | 已实现 | P3 | 是 | 追问/代词改写,保留槽位词 | resolver 做了有限改写 |
@@ -60,13 +61,13 @@ in `api_app.py::create_app`.
 
 | V1 能力 | V1 证据 | V2 当前状态 | V2 目标 | 归属阶段 | 必须 | 验收标准 | 风险/备注 |
 |---|---|---|---|---|---|---|---|
-| intent/route 分类 | `input_handler.py::analyze_route`、`intent_router.py`、`routing_policy.py` | **仅stub** | 已实现 | **P3** | 是 | 两阶段域路由 + reason_codes | 当前仅 chat/clarify 桩 |
+| intent/route 分类 | `input_handler.py::analyze_route`、`intent_router.py`、`routing_policy.py` | **部分实现** | 已实现 | **P3** | 是 | 两阶段域路由 + reason_codes | ✅ `decide_route` doc/db/hybrid/clarify/chat + reason_codes(DB_INTENT_MISSING_SLOT 等),commit `91497bc`;待 LoRA shadow 挂接 |
 | LoRA router | `router_lora_policy.py`、`router_output_guard.py`、`inference_service.py`(shadow) | **复用 V1(不重建)** | 复用 V1 | P3/P4 wire | 否 | P3 路由建好后挂 V1 adapter + 冻结 I/O 契约,保持 shadow | **owner 已定(2026-06-26):不重建、直接复用**;沿用 `router_model_io_contract_v1.md`,iron law #5 永远 shadow,非超集阻塞 |
 | 规则兜底 | `routing_policy.py`、`router_time_guard.py` | 部分实现 | 已实现 | P3 | 是 | 时间/订单号/槽位硬规则 | resolver 有部分 |
-| SQL/DB 查询 | `db_qa.py`、`db_param_service.py` | **未实现** | 已实现 | **P3** | 是 | intent_to_slots→sql→DTO | |
+| SQL/DB 查询 | `db_qa.py`、`db_param_service.py` | **部分实现** | 已实现 | **P3** | 是 | intent_to_slots→sql→DTO | ✅ slots→catalog→参数化 SqlQuery→DbResultDTO,commit `91497bc`;**自由 SQL 故意不做**(Stage4 受控 T2SQL 暂不做) |
 | 实体提取 | `param_extractor.py`、`query_rewriter.py` | 部分实现 | 已实现 | P3 | 是 | 订单号/品牌/客户/指标 | 表格 alias 已有 |
-| DB 权限/白名单 | `db_qa.py` require_non_root、连接白名单 | **未实现** | 已实现 | **P3** | 是 | 禁 root、参数化、无全表扫 | 安全 |
-| MySQL 连接管理 | `db_qa.py::PooledDB` 连接池 | **未实现** | 已实现 | **P3** | 是 | SQLAlchemy 连接池+超时 | |
+| DB 权限/白名单 | `db_qa.py` require_non_root、连接白名单 | **已实现** | 已实现 | **P3** | 是 | 禁 root、参数化、无全表扫 | ✅ catalog 白名单(禁 SELECT */DML/DDL/;)+ `%s` 绑定 + no_db_slots 守卫 + require_non_root(V2 收紧,V1 为 false),commit `91497bc`;角色权限是已建未承重接缝(待 P4 鉴权) |
+| MySQL 连接管理 | `db_qa.py::PooledDB` 连接池 | **已实现** | 已实现 | **P3** | 是 | SQLAlchemy 连接池+超时 | ✅ `MySqlSqlExecutor`(SQLAlchemy pool_pre_ping+超时)+ DB-slot 路由,commit `91497bc`;运行时只读 V2 统一 config,不读 V1 database.yaml |
 
 ## D. 可观测与飞轮
 

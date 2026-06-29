@@ -120,13 +120,30 @@ following can be delegated to Claude/Codex — they are real business semantics:
 | **DB schema registry** (which tables/columns may be exposed) | `catalog[].sql` `FROM`/columns + `databases.*` | `testlink`, `products` on `business_db_1` |
 | **Real DB connection** | `databases.business_db_*` (env) | `enabled: false`, `${ENV}` unset |
 
-Open questions for the owner before Stage 2:
-- `客户名称`/phone/price — which of these are sensitive and must be masked or
-  role-gated? (seed masks nothing.)
-- Are `max_rows` ceilings right (order_detail=1, brand=10)?
-- Do `testlink`/`products` table+column names match the real business DB, or do
-  they need a schema registry mapping like the table-fact pipeline?
-- Which roles may run which query — is `sales` allowed to see customer names?
+### Owner decisions recorded 2026-06-29
+
+Grounded against V1's real behavior (`demo/db_qa.py:127-393`, `database.yaml`):
+V1 ran the same 3 templates **plus** a flexible mode (dynamic field selection,
+`客户名称 LIKE` fuzzy customer search, customer+tonnage aggregation); V1 did
+**no** masking and had **no** role concept; V1 used `testdb`/`testlink`/`products`
+with `require_non_root: false`.
+
+| Question | Owner decision | Action |
+|---|---|---|
+| **Sensitive fields** | Mask **客户名称 (PII)** + **销售价格 (commercial)** | `sensitive_fields` to be set on the queries exposing them (order_detail: both; product_info: 销售价格; orders_by_brand: 客户名称), once the catalog file settles — see collision note below |
+| **Roles** | **Keep all-open, defer to P4 auth** | No change; Stage 2 stays a built-but-not-load-bearing seam |
+| **Real DB schema** | **Real DB differs** from `testdb`/`testlink`/`products` (those are test data) | Catalog table/column names are placeholders; owner to supply real `db/table/column` → then rewrite catalog SQL + add a schema registry |
+| **V1 flexible queries** | **Record in capability ledger, defer** | Logged in `../migration/v1_v2_capability_ledger.md` (DB 柔性查询 row); must be re-expressed as parameterized catalog entries before the P5 shadow comparison or V2 is not a superset |
+
+> ⚠️ **Config-file collision (2026-06-29):** a parallel V1→V2 config-unification
+> batch (`config_autofill.py`, `fill_v2_config_from_v1.py`, embedding/llm factory
+> refactor) is actively rewriting `apps/api/config/application.example.yaml` —
+> it restructured the file and is re-genericizing catalog columns/table names
+> toward placeholders (matching the "real schema differs" decision). The
+> sensitive-field decision above must land wherever that batch settles the
+> catalog; it was **not** applied to the live YAML here to avoid racing the
+> concurrent writer. Reconcile when that batch is committed: the catalog must not
+> be silently dropped, and `sensitive_fields` for 客户名称/销售价格 must be present.
 
 > Maintenance: when Stage 2/3 land, update §5 (live/stub table) of
 > `system_operating_guide.md` and the staged-plan checkboxes above.
