@@ -1,0 +1,172 @@
+"""GLM primary + Ollama fallback implementation of the Generator protocol."""
+
+from __future__ import annotations
+
+import json
+import logging
+import time
+import urllib.error
+import urllib.request
+from dataclasses import dataclass
+from typing import Any
+
+from app.domain.generation.generator import Generator
+from app.domain.retrieval.evidence import EvidencePack
+
+logger = logging.getLogger(__name__)
+
+
+class LLMGenerationError(RuntimeError):
+    """Raised when a concrete LLM provider cannot produce a response."""
+
+
+@dataclass(frozen=True)
+class GLMConfig:
+    api_key: str
+    model: str = "glm-4-flash"
+    base_url: str = "https://open.bigmodel.cn/api/paas/v4"
+    timeout_seconds: int = 60
+    retry_times: int = 2
+    retry_delay_seconds: float = 1.0
+    temperature: float = 0.05
+    max_tokens: int = 512
+    max_chars: int = 8000
+
+
+@dataclass(frozen=True)
+class OllamaConfig:
+    model: str = "qwen:7b-chat"
+    base_url: str = "http://127.0.0.1:11434"
+    timeout_seconds: int = 60
+    retry_times: int = 2
+    retry_delay_seconds: float = 1.0
+    temperature: float = 0.05
+    num_ctx: int = 4096
+    num_predict: int = 512
+    max_chars: int = 8000
+
+
+class GLMGenerator:
+    def __init__(self, config: GLMConfig) -> None:
+        if not config.api_key.strip():
+            raise ValueError("GLM api key is required")
+        self._config = config
+
+    def generate(self, prompt: str, evidence: EvidencePack) -> str:
+        del evidence
+        last_error: Exception | None = None
+        attempts = max(1, self._config.retry_times + 1)
+        for attempt in range(attempts):
+            try:
+                return self._request(prompt)
+            except Exception as exc:
+                last_error = exc
+                if attempt < attempts - 1:
+                    time.sleep(self._config.retry_delay_seconds)
+        raise LLMGenerationError(f"glm generation failed: {last_error}") from last_error
+
+    def _request(self, prompt: str) -> str:
+        url = f"{self._config.base_url.rstrip('/')}/chat/completions"
+        body = {
+            "model": self._config.model,
+            "messages": [{"role": "user", "content": _shrink(prompt, self._config.max_chars)}],
+            "temperature": self._config.temperature,
+            "max_tokens": self._config.max_tokens,
+            "stream": False,
+        }
+        request = urllib.request.Request(
+            url,
+            data=json.dumps(body, ensure_ascii=False).encode("utf-8"),
+            headers={
+                "Authorization": f"Bearer {self._config.api_key}",
+                "Content-Type": "application/json",
+            },
+            method="POST",
+        )
+        try:
+            with urllib.request.urlopen(request, timeout=self._config.timeout_seconds) as response:
+                payload = json.loads(response.read().decode("utf-8"))
+        except (OSError, urllib.error.HTTPError, json.JSONDecodeError) as exc:
+            raise LLMGenerationError(str(exc)) from exc
+        return _extract_glm_text(payload)
+
+
+class OllamaGenerator:
+    def __init__(self, config: OllamaConfig) -> None:
+        self._config = config
+
+    def generate(self, prompt: str, evidence: EvidencePack) -> str:
+        del evidence
+        last_error: Exception | None = None
+        attempts = max(1, self._config.retry_times + 1)
+        for attempt in range(attempts):
+            try:
+                return self._request(prompt)
+            except Exception as exc:
+                last_error = exc
+                if attempt < attempts - 1:
+                    time.sleep(self._config.retry_delay_seconds)
+        raise LLMGenerationError(f"ollama generation failed: {last_error}") from last_error
+
+    def _request(self, prompt: str) -> str:
+        url = f"{self._config.base_url.rstrip('/')}/api/generate"
+        body = {
+            "model": self._config.model,
+            "prompt": _shrink(prompt, self._config.max_chars),
+            "stream": False,
+            "options": {
+                "temperature": self._config.temperature,
+                "num_ctx": self._config.num_ctx,
+                "num_predict": self._config.num_predict,
+            },
+        }
+        request = urllib.request.Request(
+            url,
+            data=json.dumps(body, ensure_ascii=False).encode("utf-8"),
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        try:
+            with urllib.request.urlopen(request, timeout=self._config.timeout_seconds) as response:
+                payload = json.loads(response.read().decode("utf-8"))
+        except (OSError, urllib.error.HTTPError, json.JSONDecodeError) as exc:
+            raise LLMGenerationError(str(exc)) from exc
+        text = payload.get("response") if isinstance(payload, dict) else ""
+        if not isinstance(text, str):
+            raise LLMGenerationError("ollama response missing text")
+        return text
+
+
+class FallbackGenerator:
+    def __init__(self, primary: Generator, fallback: Generator) -> None:
+        self._primary = primary
+        self._fallback = fallback
+
+    def generate(self, prompt: str, evidence: EvidencePack) -> str:
+        try:
+            return self._primary.generate(prompt, evidence)
+        except Exception as exc:
+            logger.warning("LLM primary failed; falling back to secondary provider: %s", exc)
+            return self._fallback.generate(prompt, evidence)
+
+
+def _extract_glm_text(payload: dict[str, Any]) -> str:
+    choices = payload.get("choices") if isinstance(payload, dict) else None
+    if not choices or not isinstance(choices, list):
+        raise LLMGenerationError("glm response missing choices")
+    first = choices[0] if isinstance(choices[0], dict) else {}
+    message = first.get("message") if isinstance(first, dict) else {}
+    content = message.get("content") if isinstance(message, dict) else ""
+    if isinstance(content, str):
+        return content
+    if isinstance(content, list):
+        return "".join(str(item.get("text") or item.get("content") or "") for item in content)
+    raise LLMGenerationError("glm response missing text")
+
+
+def _shrink(prompt: str, max_chars: int) -> str:
+    text = str(prompt or "")
+    if max_chars <= 0 or len(text) <= max_chars:
+        return text
+    head_len = int(max_chars * 0.3)
+    return f"{text[:head_len]}\n...\n{text[-(max_chars - head_len) :]}"

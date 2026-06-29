@@ -3,7 +3,7 @@ import { defineConfigWithVueTs, vueTsConfigs } from "@vue/eslint-config-typescri
 
 export default defineConfigWithVueTs(
   {
-    ignores: ["dist", "coverage"],
+    ignores: ["dist", "coverage", "**/*.timestamp-*.mjs"],
   },
   pluginVue.configs["flat/recommended"],
   vueTsConfigs.recommended,

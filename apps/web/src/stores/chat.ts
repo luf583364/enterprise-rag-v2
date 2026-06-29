@@ -40,6 +40,7 @@ const DEFAULT_SESSION_ID = "default";
 
 export const useChatStore = defineStore("chat", () => {
   const sessionId = ref(DEFAULT_SESSION_ID);
+  const kbId = ref("kb1");
   const messages = ref<ChatMessage[]>([]);
   const trace = ref<TraceState>(emptyTrace(DEFAULT_SESSION_ID));
   const isStreaming = ref(false);
@@ -85,6 +86,7 @@ export const useChatStore = defineStore("chat", () => {
         {
           message,
           session_id: sessionId.value,
+          kb_id: kbId.value.trim() || null,
           history: toHistory(messages.value.slice(0, -2)),
           stream: true,
         },
@@ -203,6 +205,7 @@ export const useChatStore = defineStore("chat", () => {
 
   return {
     sessionId,
+    kbId,
     messages,
     trace,
     isStreaming,

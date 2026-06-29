@@ -1,10 +1,26 @@
-from fastapi.testclient import TestClient
 from fastapi import HTTPException, status
+from fastapi.testclient import TestClient
+from openpyxl import Workbook
 
+from app.application.container import Container, get_container
 from app.core.flags import require_flag
+from app.domain.ingestion.models import IngestionJob, IngestionStatus
 from app.main import app
 
 client = TestClient(app)
+
+XLSX_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+_CITATION_KEYS = {
+    "citation_id",
+    "source_type",
+    "file_id",
+    "file_name",
+    "page",
+    "table_id",
+    "score",
+    "source_span",
+    "preview_text",
+}
 
 
 def test_chat_disabled_returns_503_when_flag_is_off():
@@ -45,3 +61,133 @@ def test_chat_non_stream_enabled_returns_json_response():
         assert body["answer"]
     finally:
         app.dependency_overrides.clear()
+
+
+def test_chat_stream_routes_document_question_to_rag_with_safe_citations(tmp_path):
+    container = _container_with_xlsx(tmp_path)
+    _enable_chat(container)
+    try:
+        response = client.post(
+            "/api/chat",
+            json={
+                "message": "新创碳谷生产什么型号的碳纤维？",
+                "kb_id": "kb1",
+                "stream": True,
+            },
+        )
+
+        assert response.status_code == 200
+        events = _sse_events(response.text)
+        assert [event["type"] for event in events[:4]] == ["start", "context", "route", "retrieval"]
+        route = next(event for event in events if event["type"] == "route")
+        retrieval = next(event for event in events if event["type"] == "retrieval")
+        citations = next(event for event in events if event["type"] == "citations")
+        answer = "".join(event["content"] for event in events if event["type"] == "answer_delta")
+
+        assert route["route"] == "doc"
+        assert retrieval["table_fact_hits"] == 1
+        assert retrieval["vector_hits"] >= 0
+        assert "新创碳谷" in answer
+        assert "XC-12" in answer
+        assert "宝武碳业" not in answer
+        assert "BW-24" not in answer
+        assert citations["items"]
+        for item in citations["items"]:
+            assert set(item) == _CITATION_KEYS
+            assert item["source_type"] in {"table_fact", "chunk"}
+            assert "local" not in str(item).lower()
+        assert "宝武碳业" not in " ".join(
+            str(item.get("preview_text")) for item in citations["items"]
+        )
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_chat_stream_document_question_without_evidence_refuses_with_empty_citations():
+    container = Container()
+    container.kb_registry.create("kb1", "Carbon KB")
+    _enable_chat(container)
+    try:
+        response = client.post(
+            "/api/chat",
+            json={"message": "不存在企业生产什么型号？", "kb_id": "kb1", "stream": True},
+        )
+
+        assert response.status_code == 200
+        events = _sse_events(response.text)
+        answer = "".join(event["content"] for event in events if event["type"] == "answer_delta")
+        citations = next(event for event in events if event["type"] == "citations")
+
+        assert next(event for event in events if event["type"] == "route")["route"] == "doc"
+        assert "未在知识库中找到" in answer
+        assert citations["items"] == []
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_chat_non_stream_document_question_buffers_same_contract(tmp_path):
+    container = _container_with_xlsx(tmp_path)
+    _enable_chat(container)
+    try:
+        response = client.post(
+            "/api/chat",
+            json={
+                "message": "新创碳谷生产什么型号的碳纤维？",
+                "kb_id": "kb1",
+                "stream": False,
+            },
+        )
+
+        assert response.status_code == 200
+        body = response.json()
+        assert body["route"] == "doc"
+        assert "XC-12" in body["answer"]
+        assert body["citations"]
+        assert all(set(item) == _CITATION_KEYS for item in body["citations"])
+    finally:
+        app.dependency_overrides.clear()
+
+
+def _enable_chat(container: Container) -> None:
+    app.dependency_overrides[require_flag("chat_api")] = lambda: None
+    app.dependency_overrides[get_container] = lambda: container
+
+
+def _container_with_xlsx(tmp_path) -> Container:
+    container = Container()
+    container.kb_registry.create("kb1", "Carbon KB")
+    path = tmp_path / "multi.xlsx"
+    workbook = Workbook()
+    sheet = workbook.active
+    sheet.title = "Products"
+    sheet.append(["company", "model", "spec"])
+    sheet.append(["新创碳谷", "XC-12", "12K"])
+    sheet.append(["宝武碳业", "BW-24", "24K"])
+    workbook.save(path)
+    result = container.ingestion_service.ingest(
+        IngestionJob(
+            job_id="j1",
+            kb_id="kb1",
+            file_id="f1",
+            file_name="multi.xlsx",
+            content_type=XLSX_TYPE,
+        ),
+        str(path),
+    )
+    assert result.job.status is IngestionStatus.ready
+    assert result.fact_count == 2
+    return container
+
+
+def _sse_events(body: str) -> list[dict]:
+    import json
+
+    events = []
+    for block in body.strip().split("\n\n"):
+        data = None
+        for line in block.splitlines():
+            if line.startswith("data:"):
+                data = line.removeprefix("data:").strip()
+        if data:
+            events.append(json.loads(data))
+    return events

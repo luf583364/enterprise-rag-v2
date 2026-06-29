@@ -14,10 +14,15 @@ defineProps<{
     </header>
     <ol v-if="citations.length" class="citation-list">
       <li v-for="item in citations" :key="item.citation_id" class="citation">
-        <strong>{{ item.file_name || item.source_type }}</strong>
+        <strong>{{ item.file_name || item.file_id || item.source_type }}</strong>
+        <span>{{ item.source_type }}</span>
         <span v-if="item.page">p.{{ item.page }}</span>
         <span v-if="item.table_id">table {{ item.table_id }}</span>
-        <p>{{ item.preview_text || item.source_span || item.citation_id }}</p>
+        <span v-if="item.source_span">{{ item.source_span }}</span>
+        <span v-if="item.score !== null && item.score !== undefined">
+          score {{ item.score.toFixed(4) }}
+        </span>
+        <p>{{ item.preview_text || item.citation_id }}</p>
       </li>
     </ol>
     <p v-else class="empty">暂无引用</p>

@@ -11,16 +11,20 @@ from __future__ import annotations
 from functools import lru_cache
 from pathlib import Path
 
+from app.application.answer_service import AnswerService
 from app.application.ingestion_service import IngestionService
 from app.application.mapping_resolution_service import MappingResolutionService
+from app.application.retrieval_service import RetrievalService
 from app.core.config import get_settings
 from app.domain.ingestion.models import IngestionJob
 from app.domain.ingestion.parsers.router import ParserRouter
 from app.domain.knowledge_base.registry import InMemoryKnowledgeRegistry
+from app.domain.retrieval.planner import RetrievalPlanner
 from app.domain.table_facts.registry import InMemoryMappingRegistry, MappingRegistry
 from app.domain.table_facts.repository import InMemoryTableFactRepository, TableFactRepository
 from app.domain.table_facts.review_store import InMemoryReviewStore, ReviewStore
 from app.infrastructure.embedding.factory import build_embedding_provider
+from app.infrastructure.llm.factory import build_llm_generator
 from app.infrastructure.storage.file_store import FileStore
 from app.infrastructure.vector.memory_store import InMemoryVectorStore
 
@@ -66,6 +70,12 @@ class Container:
             settings.persistence_backend, settings.database_url
         )
         self.mapping_resolution = MappingResolutionService(self.mapping_registry, self.review_store)
+        self.retrieval_planner = RetrievalPlanner(
+            self.table_fact_repo, self.vector_store, collection=_COLLECTION
+        )
+        self.retrieval_service = RetrievalService(self.retrieval_planner)
+        self.generator = build_llm_generator(settings)
+        self.answer_service = AnswerService(self.retrieval_service, generator=self.generator)
         self.jobs: dict[str, IngestionJob] = {}
         # TM-1: tables are auto-inferred; high-confidence → facts, low → review
         # queue / kept as text. No column is ever guessed (D5 discipline).

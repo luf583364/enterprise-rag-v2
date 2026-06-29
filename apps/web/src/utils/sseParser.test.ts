@@ -24,6 +24,23 @@ describe("SseParser", () => {
     ).toThrow(SseContractError);
   });
 
+  it("parses retrieval and citations events by explicit event name", () => {
+    const parser = new SseParser();
+
+    const events = parser.feed(
+      'event: start\ndata: {"type":"start","request_id":"r1","session_id":"s1","timestamp":"t"}\n\n' +
+        'event: retrieval\ndata: {"type":"retrieval","planner":"table_fact_first_vector_fallback","table_fact_hits":1,"vector_hits":2,"rerank_hits":0}\n\n' +
+        'event: citations\ndata: {"type":"citations","items":[{"citation_id":"c1","source_type":"table_fact","file_id":"f1","preview_text":"source"}]}\n\n',
+    );
+
+    expect(events.map((event) => event.type)).toEqual(["start", "retrieval", "citations"]);
+    expect(events[1]).toMatchObject({ type: "retrieval", table_fact_hits: 1, vector_hits: 2 });
+    expect(events[2]).toMatchObject({
+      type: "citations",
+      items: [{ citation_id: "c1", source_type: "table_fact" }],
+    });
+  });
+
   it("rejects answer_delta after error", () => {
     const parser = new SseParser();
 

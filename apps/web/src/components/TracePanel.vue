@@ -32,7 +32,7 @@ defineProps<{
           <span v-if="trace.retrieval">
             {{ trace.retrieval.planner }} · T{{ trace.retrieval.table_fact_hits }} · V{{
               trace.retrieval.vector_hits
-            }}
+            }} · R{{ trace.retrieval.rerank_hits }}
           </span>
           <span v-else>-</span>
         </dd>

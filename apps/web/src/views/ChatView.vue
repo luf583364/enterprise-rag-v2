@@ -21,6 +21,10 @@ async function submit(): Promise<void> {
   <section class="chat-shell">
     <aside class="sessions">
       <h1>enterprise-rag-v2</h1>
+      <label class="kb-field">
+        <span>kb_id</span>
+        <input v-model="chat.kbId" type="text" autocomplete="off">
+      </label>
       <button class="session session--active" type="button">default</button>
     </aside>
 
@@ -69,6 +73,23 @@ h1 {
   margin: 0 0 1rem;
   color: #172033;
   font-size: 0.98rem;
+}
+
+.kb-field {
+  display: grid;
+  gap: 0.35rem;
+  margin-bottom: 0.9rem;
+  color: #596579;
+  font-size: 0.78rem;
+}
+
+.kb-field input {
+  min-width: 0;
+  border: 1px solid #c9d2df;
+  border-radius: 8px;
+  padding: 0.55rem 0.65rem;
+  color: #172033;
+  font: inherit;
 }
 
 .session {
@@ -128,7 +149,8 @@ textarea {
   line-height: 1.45;
 }
 
-textarea:focus {
+textarea:focus,
+.kb-field input:focus {
   border-color: #385f71;
   outline: 2px solid rgba(56, 95, 113, 0.18);
 }
