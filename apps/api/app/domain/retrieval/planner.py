@@ -1,0 +1,91 @@
+"""Retrieval planner (P3): structured table-facts first, vector as fallback.
+
+The plan order encodes the C-row / D5 layering: a "company → models" question is
+answered from the exact `TableFactRepository` (never vector-similar to another
+company), and vector chunk retrieval supplements/falls back. Company detection is
+deterministic — an exact substring match against the companies that actually
+exist in the table-fact store — never an LLM guess and never a fabricated
+company. Pure orchestration over the existing repo + vector store; no business
+semantics invented here.
+"""
+
+from __future__ import annotations
+
+from app.domain.retrieval.evidence import EvidenceItem, EvidencePack
+from app.domain.table_facts.models import TableFact
+from app.domain.table_facts.repository import TableFactRepository
+from app.infrastructure.vector.base import ScoredRecord, VectorStore
+
+
+class RetrievalPlanner:
+    def __init__(
+        self, table_fact_repo: TableFactRepository, vector_store: VectorStore, *, collection: str
+    ) -> None:
+        self._repo = table_fact_repo
+        self._vector = vector_store
+        self._collection = collection
+
+    def plan(
+        self, query: str, kb_id: str, *, company: str | None = None, top_k: int = 5
+    ) -> EvidencePack:
+        detected = company or self._detect_company(query, kb_id)
+
+        items: list[EvidenceItem] = []
+        table_fact_hits = 0
+        if detected:
+            facts = self._repo.query_by_company(kb_id, detected)
+            items.extend(_evidence_from_fact(f) for f in facts)
+            table_fact_hits = len(facts)
+
+        scored = self._vector.query(self._collection, query, top_k=top_k, where={"kb_id": kb_id})
+        items.extend(_evidence_from_chunk(s) for s in scored)
+
+        return EvidencePack(
+            query=query,
+            items=items,
+            table_fact_hits=table_fact_hits,
+            vector_hits=len(scored),
+            detected_company=detected,
+        )
+
+    def _detect_company(self, query: str, kb_id: str) -> str | None:
+        companies = {f.company for f in self._repo.all(kb_id) if f.company}
+        # longest match first so "宝武碳业" wins over a substring "宝武"
+        for company in sorted(companies, key=len, reverse=True):
+            if company in query:
+                return company
+        return None
+
+
+def _evidence_from_fact(fact: TableFact) -> EvidenceItem:
+    spec = "; ".join(f"{k}={v}" for k, v in fact.specification.items())
+    text = "; ".join(p for p in (fact.company, fact.product_model, spec) if p)
+    return EvidenceItem(
+        text=text,
+        score=fact.confidence,
+        source_type="table_fact",
+        kb_id=fact.kb_id,
+        file_id=fact.file_id,
+        page=fact.page,
+        sheet_name=fact.sheet_name,
+        table_id=fact.table_id,
+        row_id=fact.row_id,
+        source_span=fact.source_span,
+    )
+
+
+def _evidence_from_chunk(scored: ScoredRecord) -> EvidenceItem:
+    meta = scored.record.metadata
+    return EvidenceItem(
+        text=scored.record.text,
+        score=scored.score,
+        source_type="chunk",
+        kb_id=str(meta.get("kb_id", "")),
+        file_id=str(meta.get("file_id", "")),
+        file_name=meta.get("file_name"),
+        page=meta.get("page"),
+        sheet_name=meta.get("sheet_name"),
+        table_id=meta.get("table_id"),
+        row_id=meta.get("row_id"),
+        source_span=meta.get("source_span"),
+    )
