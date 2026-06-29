@@ -8,6 +8,7 @@ from __future__ import annotations
 from functools import lru_cache
 from pathlib import Path
 
+from pydantic import AliasChoices, Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 # repo root = enterprise-rag-v2/ (this file is apps/api/app/core/config.py)
@@ -30,23 +31,38 @@ class FeatureFlags(BaseSettings):
 
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_file=_REPO_ROOT / ".env", extra="ignore")
+    model_config = SettingsConfigDict(
+        env_file=_REPO_ROOT / ".env", extra="ignore", populate_by_name=True
+    )
 
     app_env: str = "dev"
     api_host: str = "127.0.0.1"
     api_port: int = 5100
     api_key: str = "change_me"
     cors_origins: str = "http://127.0.0.1:5173,http://localhost:5173"
-    # Embedding defaults: owner decided cloud Zhipu/GLM primary, local ST fallback.
-    embedding_zhipu_api_key: str = ""
-    embedding_zhipu_model: str = "embedding-3"
+    # Embedding: cloud Zhipu/GLM primary + local ST fallback. The env names are
+    # reused verbatim from V1 (EMBEDDING_API_KEY / LOCAL_EMBEDDING_PATH) so an
+    # existing V1 .env binds directly — see config/embedding.yaml in the V1 repo.
+    embedding_zhipu_api_key: str = Field(
+        "", validation_alias=AliasChoices("EMBEDDING_API_KEY", "EMBEDDING_ZHIPU_API_KEY")
+    )
+    embedding_zhipu_model: str = Field(
+        "embedding-3", validation_alias=AliasChoices("EMBEDDING_MODEL", "EMBEDDING_ZHIPU_MODEL")
+    )
     embedding_zhipu_base_url: str = "https://open.bigmodel.cn/api/paas/v4/embeddings"
     embedding_timeout_seconds: int = 60
     embedding_batch_size: int = 16
-    embedding_local_model_name: str = ""
+    embedding_local_model_name: str = Field(
+        "", validation_alias=AliasChoices("LOCAL_EMBEDDING_PATH", "EMBEDDING_LOCAL_MODEL_NAME")
+    )
     embedding_local_device: str = "cpu"
     embedding_local_files_only: bool = True
     embedding_normalize: bool = True
+    # App-state persistence (registry / review queue / table facts). Default
+    # in-memory keeps tests fast; set persistence_backend=sqlite in .env for a
+    # durable store that survives restarts.
+    persistence_backend: str = "memory"
+    database_url: str = f"sqlite:///{(_REPO_ROOT / 'data' / 'app.db').as_posix()}"
 
     @property
     def cors_origin_list(self) -> list[str]:

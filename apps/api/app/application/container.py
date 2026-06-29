@@ -9,6 +9,7 @@ with explicit, injectable dependencies instead of class-attribute caches."""
 from __future__ import annotations
 
 from functools import lru_cache
+from pathlib import Path
 
 from app.application.ingestion_service import IngestionService
 from app.application.mapping_resolution_service import MappingResolutionService
@@ -16,14 +17,41 @@ from app.core.config import get_settings
 from app.domain.ingestion.models import IngestionJob
 from app.domain.ingestion.parsers.router import ParserRouter
 from app.domain.knowledge_base.registry import InMemoryKnowledgeRegistry
-from app.domain.table_facts.registry import InMemoryMappingRegistry
-from app.domain.table_facts.repository import InMemoryTableFactRepository
-from app.domain.table_facts.review_store import InMemoryReviewStore
+from app.domain.table_facts.registry import InMemoryMappingRegistry, MappingRegistry
+from app.domain.table_facts.repository import InMemoryTableFactRepository, TableFactRepository
+from app.domain.table_facts.review_store import InMemoryReviewStore, ReviewStore
 from app.infrastructure.embedding.factory import build_embedding_provider
 from app.infrastructure.storage.file_store import FileStore
 from app.infrastructure.vector.memory_store import InMemoryVectorStore
 
 _COLLECTION = "kb_default"
+
+
+def build_persistence_repos(
+    backend: str, database_url: str
+) -> tuple[MappingRegistry, ReviewStore, TableFactRepository]:
+    """Pick in-memory or SQLite-backed repos by config. SQLite makes the
+    learn-once-apply-many registry + extracted facts survive a restart; memory
+    (the default) keeps tests fast."""
+    if backend == "sqlite":
+        from app.infrastructure.persistence.db import init_db, make_engine, make_session_factory
+        from app.infrastructure.persistence.sqlite_repos import (
+            SqliteMappingRegistry,
+            SqliteReviewStore,
+            SqliteTableFactRepository,
+        )
+
+        if database_url.startswith("sqlite:///"):
+            Path(database_url[len("sqlite:///") :]).parent.mkdir(parents=True, exist_ok=True)
+        engine = make_engine(database_url)
+        init_db(engine)
+        session_factory = make_session_factory(engine)
+        return (
+            SqliteMappingRegistry(session_factory),
+            SqliteReviewStore(session_factory),
+            SqliteTableFactRepository(session_factory),
+        )
+    return InMemoryMappingRegistry(), InMemoryReviewStore(), InMemoryTableFactRepository()
 
 
 class Container:
@@ -32,11 +60,11 @@ class Container:
         self.embedding_provider = build_embedding_provider(settings)
         self.kb_registry = InMemoryKnowledgeRegistry()
         self.vector_store = InMemoryVectorStore(embedder=self.embedding_provider)
-        self.table_fact_repo = InMemoryTableFactRepository()
         self.parser_router = ParserRouter()
         self.file_store = FileStore()
-        self.mapping_registry = InMemoryMappingRegistry()
-        self.review_store = InMemoryReviewStore()
+        self.mapping_registry, self.review_store, self.table_fact_repo = build_persistence_repos(
+            settings.persistence_backend, settings.database_url
+        )
         self.mapping_resolution = MappingResolutionService(self.mapping_registry, self.review_store)
         self.jobs: dict[str, IngestionJob] = {}
         # TM-1: tables are auto-inferred; high-confidence → facts, low → review
