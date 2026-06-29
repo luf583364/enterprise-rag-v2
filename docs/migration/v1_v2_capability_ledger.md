@@ -43,7 +43,7 @@ in `api_app.py::create_app`.
 
 | V1 能力 | V1 证据 | V2 当前状态 | V2 目标 | 归属阶段 | 必须 | 验收标准 | 风险/备注 |
 |---|---|---|---|---|---|---|---|
-| 普通文档 RAG | `doc_retriever.py`→`doc_qa_service.py`→`evidence*`→`answer_composer.py`→`answer_quality_policy.py` | **未实现** | 已实现 | **P3** | 是 | 检索→证据→作答带引用 | 核心,P3 主体 |
+| 普通文档 RAG | `doc_retriever.py`→`doc_qa_service.py`→`evidence*`→`answer_composer.py`→`answer_quality_policy.py` | **部分实现** | 已实现 | **P3** | 是 | 检索→证据→作答带引用 | ✅ 端到端接进 `/api/chat`(planner table_fact优先→vector回退→grounded答案→citations白名单,commit `fc30442`);待:两阶段路由、live rerank、answer_quality_policy(主题一致/范围限定) |
 | 数据库问答 | `db_qa.py`(PooledDB)、`db_router.py` | **未实现** | 已实现 | **P3** | 是 | 槽位查询、列裁剪、缺字段降级 | |
 | 普通对话 | `chat_qa.py` | **仅stub** | 已实现 | **P3** | 是 | 真 LLM 对话 | 当前占位字符串 |
 | hybrid 路由 | `hybrid_qa_service.py` | **未实现** | 已实现 | **P3** | 是 | doc+db 子问题合并带引用 | |
@@ -51,8 +51,8 @@ in `api_app.py::create_app`.
 | 上下文历史(每会话隔离) | `main.py::_resolve_context_for_request`、`context_resolver.py` | **部分实现** | 已实现 | **P3** | 是 | 每会话历史存储+隔离 | resolver 是无状态规则,无会话存储 |
 | query rewrite | `query_rewriter.py::extract_strong_entities` | 部分实现 | 已实现 | P3 | 是 | 追问/代词改写,保留槽位词 | resolver 做了有限改写 |
 | rerank | `reranker.py::CrossEncoderReranker`(bge-reranker,shadow) | **未实现** | 已实现 | **P3** | 是 | live rerank + 预热 | C1 |
-| prompt 模板 | `evidence_prompt.py / evidence_prompt_v2.py` | **未实现** | 已实现 | **P3** | 是 | grounded prompt 禁泛化 | |
-| 模型调用/fallback/timeout/retry | `llm_executor.py::LLMExecutor`(GLM+Ollama fallback,timeout,retry) | **未实现** | 已实现 | **P3** | 是 | 主+备模型、超时、重试 | **整个 LLM 层未接** |
+| prompt 模板 | `evidence_prompt.py / evidence_prompt_v2.py` | **部分实现** | 已实现 | **P3** | 是 | grounded prompt 禁泛化 | ✅ `grounded_prompt`(只依据证据/禁编造/缺则拒答),版本化待定 |
+| 模型调用/fallback/timeout/retry | `llm_executor.py::LLMExecutor`(GLM+Ollama fallback,timeout,retry) | **部分实现** | 已实现 | **P3** | 是 | 主+备模型、超时、重试 | ✅ `infrastructure/llm` GLM 主+Ollama 兜底已建,config/V1 .env 激活;无 key 走 ExtractiveGenerator 确定性兜底 |
 | 流式 SSE | `main.py::process_query_stream`、`api_routes.py::_chat_stream` | 已实现 | 已实现(优化) | P1 done | 是 | 冻结事件契约+时序不变量 | ✅ 超 V1 |
 | 引用与来源展示 | `api_routes.py::sanitize_citations / build_safe_trace` | **部分实现** | 已实现 | **P4** | 是 | 单一 CitationItem 端到端 | model 有,UI/链路 P4 |
 
@@ -116,10 +116,11 @@ in `api_app.py::create_app`.
 - 待决策:0
 - 明确不迁移/复用:2 — **LoRA router(复用 V1)**、**query rewrite flywheel(暂缓)**
 
-**当前结论:V2 仍不是 V1 超集**,但摄入侧(上传/解析/文本证据/持久化雏形/embedding 雏形)已大幅补齐。主要缺口转移到**答案侧(P3)+ 观测/UI(P4)**。
+**当前结论:V2 仍不是 V1 超集**,但**摄入侧 + 文档 RAG 答案主链已打通**(上传→解析→文本/表格证据→检索→grounded 答案→引用)。主要缺口转移到**DB 问答 / 两阶段路由 / 观测飞轮 / KB管理UI(P3 余 + P4)**。
 
-**最阻塞 V1 超集的前 10 项(更新)**:① 普通文档 RAG(检索+证据+作答,P3);② LLM 调用层接入(chat 仍占位,P3);③ 真实向量库持久化(chroma/qdrant,生产仍内存);④ embedding 实激活(配 .env key/模型 + 装 ST extra);⑤ 数据库问答 + MySQL(P3);⑥ rerank(P3);⑦ 上下文/会话历史存储(P3);⑧ query log + bad case + 飞轮(P4);⑨ KB 管理 UI + 文件生命周期 + 鉴权(P4);⑩ PDF 表格 + OCR(TM-3)。
-> 已出清:真实文件上传+安全✅、TXT/MD✅、embedding 层已建✅(待激活)、registry/审核/事实 SQLite 持久化✅(待接线)。
+**最阻塞 V1 超集的前 10 项(更新)**:① 数据库问答 + MySQL + 白名单(P3);② 两阶段域路由 + reason_codes(P3,现在只接了 doc 一条);③ 真实向量库持久化(chroma/qdrant,生产仍内存);④ hybrid 路由(P3);⑤ live rerank + 预热(P3);⑥ 上下文/会话历史存储(P3);⑦ answer_quality_policy(主题一致/范围限定/核验,P3);⑧ query log + bad case + 飞轮(P4);⑨ KB 管理 UI + 文件生命周期 + 鉴权(P4);⑩ PDF 表格 + OCR(TM-3)。
+> 已出清:文件上传+安全✅、TXT/MD✅、**文档 RAG 端到端✅(commit `fc30442`)**、**LLM 层 GLM+Ollama✅(config 激活)**、grounded prompt✅、citation 白名单✅、embedding 层✅(配 V1 key 即激活)、SQLite 持久化✅(已接 container)。
+> ⚠️ **运行时耦合**:`v1_config.py` 运行时读 V1 仓的 yaml/.env(复用 V1 已批准的 provider/model/key),硬路径 `E:\...\demo`(可 `V1_BASELINE_ROOT` 覆盖)。**P5 退役 V1 前必须把这些值迁进 V2 自己的 .env**,否则 V2 不能脱离 V1 文件系统独立运行。
 
 **宣布"V2 = V1 超集"的硬门槛**:
 1. 上表每个"必须达 V1 等价 = 是"的行 → 状态 `已实现`;
