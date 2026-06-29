@@ -22,18 +22,18 @@ in `api_app.py::create_app`.
 
 | V1 能力 | V1 证据 (file::entry) | V2 当前状态 | V2 目标 | 归属阶段 | 必须达 V1 等价 | 验收标准 | 风险/备注 |
 |---|---|---|---|---|---|---|---|
-| 文件上传(收字节/落盘) | `api_routes.py /api/upload`、`upload_ingest.py`、`upload_jobs.py` | **仅stub** | 已实现 | **P2** | 是 | 真 multipart 收字节→落盘→job 跑通 | 当前 `documents.py` 无字节、`path=""` |
-| 文件校验/大小/类型/安全 | `upload_security.py` | **未实现** | 已实现 | **P2** | 是 | 拒非法类型/超限/危险文件,可审计 | 安全门,不能漏 |
+| 文件上传(收字节/落盘) | `api_routes.py /api/upload`、`upload_ingest.py`、`upload_jobs.py` | **已实现** | 已实现 | P2 done | 是 | 真 multipart 收字节→落盘→job 跑通 | ✅ commit `1ac001c`(`documents.py` multipart + FileStore) |
+| 文件校验/大小/类型/安全 | `upload_security.py` | **已实现** | 已实现 | P2 done | 是 | 拒非法类型/超限/危险文件,可审计 | ✅ 阈值标 owner 待确认 |
 | DOCX 解析(正文+表) | `document_processing/parsers/docx_parser.py`→`doc_processor` | 已实现 | 已实现 | P2 done | 是 | DocxParserReal 产 blocks+tables | ✅ |
 | XLSX 解析 | `parsers/spreadsheet_parser.py`、`excel_rag_text.py` | 已实现 | 已实现 | P2 done | 是 | XlsxParser 产 raw_matrix+merged | ✅ |
 | **PDF 文本解析** | `parsers/native_pdf_parser.py`→`doc_processor._pdf_extract_with_pymupdf/pdfplumber/pypdf` | **部分实现(进行中)** | 已实现 | **P2.5** | 是 | 文本型 PDF 按页出 blocks+source_span | 进行中 |
 | **PDF 表格抽取** | `doc_processor._pdf_table_docs_with_pdfplumber` | **未实现** | 已实现 | **TM-3** | 是 | PDF 内表格成可检索证据 | V1 有,易被漏 |
 | **扫描 PDF / OCR** | `parsers/scanned_pdf_parser.py`→`doc_processor._pdf_extract_with_rapidocr`(RapidOCR) | **未实现** | 已实现 | **TM-3** | 是 | 扫描件 OCR 出文本(P2.5 先标 needs_ocr) | **V1 有 OCR**,此前误判为无 |
-| TXT/MD 解析 | `parsers/txt_md_parser.py` | **未实现** | 已实现 | **P2.5** | 是 | 纯文本/Markdown 进 blocks | 轻,易补 |
+| TXT/MD 解析 | `parsers/txt_md_parser.py` | **已实现** | 已实现 | P2.5 done | 是 | 纯文本/Markdown 进 blocks | ✅ `text_parser.py` |
 | 文本切分(chunk) | `document_processing/chunker.py` | 已实现 | 已实现 | P2 done | 是 | chunk_document 行级+prose | ✅ |
 | 低质量 chunk 入闸 | `document_processing/chunk_quality.py` | 已实现 | 已实现 | P2 done | 是 | filter_low_quality | ✅ (C4) |
-| **向量化(embedding 模型)** | `embedding_provider.py::LocalSentenceTransformerEmbeddings / ZhipuEmbeddings` | **未实现** | 已实现 | **P2/P3** | 是 | 真 embedding(云+本地 fallback) | 当前是词面玩具,**最大缺口之一** |
-| **向量库/collection 管理** | `knowledge_base/vector_store.py`、`main.py::_ChromaVectorStore`(Chroma 持久化+词面回退) | **部分实现** | 已实现 | **P2** | 是 | chroma/qdrant 落地+持久化 | 当前仅 InMemoryVectorStore |
+| **向量化(embedding 模型)** | `embedding_provider.py::LocalSentenceTransformerEmbeddings / ZhipuEmbeddings` | **部分实现** | 已实现 | P2 | 是 | 真 embedding(云+本地 fallback) | ✅ 已建 `infrastructure/embedding`(Zhipu 云主 + ST 本地兜底,config 激活);**待 owner 配 .env key/模型**;ST 为可选 extra 未装 |
+| **向量库/collection 管理** | `knowledge_base/vector_store.py`、`main.py::_ChromaVectorStore`(Chroma 持久化+词面回退) | **部分实现** | 已实现 | **P2** | 是 | chroma/qdrant 落地+持久化 | 已加 embedder seam(cosine);**chroma/qdrant 持久化仍未接**,生产仍内存 |
 | 知识库 CRUD | `admin/knowledge_controller.py /api/admin/kb/*`、`knowledge_base/registry.py` | **部分实现** | 已实现 | **P2/P4** | 是 | KB create/list/get/delete + 绑定 | V2 仅 create/list(内存) |
 | 文件启停/删除/预览/下载 | `admin_routes.py /api/admin/files/{id}/{enable,download,chunks,reprocess,quality}` | **未实现** | 已实现 | **P4** | 是 | 文件级生命周期管理 | KB 管理 UI 一并 |
 | 向量集合管理/检索测试/清库 | `admin_routes.py /api/admin/vector/*`、`/vector-db/clear` | **未实现** | 已实现 | **P4** | 是 | collection 统计/search_test/clear | 运维入口 |
@@ -91,7 +91,7 @@ in `api_app.py::create_app`.
 | 配置管理 | `config/config_loader.py` + 多 YAML | 已实现 | 已实现(优化) | P0 done | 是 | 类型化 settings + flags | ✅ 超 V1 |
 | 错误处理 | `api_responses.py::error_response` | 部分实现 | 已实现 | P4 | 是 | 统一可机读错误 | |
 | 健康检查 | `main.py /health /ready` | 已实现 | 已实现 | P0 done | 是 | /healthz /readyz | ✅ |
-| 数据持久化 | Chroma `vector_doc/`、`data/knowledge_registry.db`、MySQL、query log | **未实现** | 已实现 | **P2/P4** | 是 | 向量/registry/审核/事实落盘 | **全内存,重启即丢,G1** |
+| 数据持久化 | Chroma `vector_doc/`、`data/knowledge_registry.db`、MySQL、query log | **部分实现** | 已实现 | **P2/P4** | 是 | 向量/registry/审核/事实落盘 | ✅ registry/审核/TableFact 的 SQLite 实现已建+测(`infrastructure/persistence`,commit `757d4ec`,重启不丢);**待接进 container**;向量库落盘仍未接 |
 | 备份/registry | `collection_registry.py`、`vector_doc_backup_*` | **未实现** | 已实现 | P5 | 是 | 迁移备份+回滚 | |
 
 ## V2 新增能力(V1 没有,V2 增强项)
@@ -108,17 +108,18 @@ in `api_app.py::create_app`.
 
 ## 统计与硬门槛
 
-**能力计数(约)**:5 域,~50 项能力。
-- 已实现:~9（含优化超 V1 的 5 项）
-- 部分实现:~12
-- 仅stub:~3（上传、对话、route 分类）
-- 未实现:~22
-- 待决策:0（已清空）
-- 明确不迁移/复用:2 — **LoRA router(复用 V1,不重建)**、**query rewrite flywheel(暂缓,需要时再加)**，owner 2026-06-26 决定，均非超集阻塞
+**能力计数(约,更新于 2026-06-26 commit `757d4ec` 后)**:5 域,~50 项能力。
+- 已实现:~14（上传/安全/TXT-MD/DOCX/XLSX/PDF文本/chunk/质量闸/SSE/config/health + 优化超 V1 的项）
+- 部分实现:~13（embedding 已建待 config、向量库 seam、持久化 SQLite 待接线、KB CRUD、上下文、引用、Trace…）
+- 仅stub:~1（普通对话——chat 占位字符串待接 LLM）
+- 未实现:~16（文档RAG/DB问答/hybrid/rerank/LLM层/会话历史/query log/bad case/飞轮/KB管理UI/鉴权/PDF表格/OCR…）
+- 待决策:0
+- 明确不迁移/复用:2 — **LoRA router(复用 V1)**、**query rewrite flywheel(暂缓)**
 
-**当前结论:V2 不是 V1 超集。** 距离超集差 ~22 项未实现 + ~12 项部分实现的必达能力。
+**当前结论:V2 仍不是 V1 超集**,但摄入侧(上传/解析/文本证据/持久化雏形/embedding 雏形)已大幅补齐。主要缺口转移到**答案侧(P3)+ 观测/UI(P4)**。
 
-**最阻塞 V1 超集的前 10 项**:① 真实文件上传 + 安全校验;② 真实 embedding 模型;③ 真实向量库持久化(chroma/qdrant);④ 普通文档 RAG(检索+证据+作答);⑤ LLM 调用层(fallback/timeout/retry);⑥ 数据库问答 + MySQL 连接;⑦ rerank;⑧ 上下文/会话历史存储;⑨ query log + bad case + 飞轮;⑩ PDF 文本/表格/OCR 全链。
+**最阻塞 V1 超集的前 10 项(更新)**:① 普通文档 RAG(检索+证据+作答,P3);② LLM 调用层接入(chat 仍占位,P3);③ 真实向量库持久化(chroma/qdrant,生产仍内存);④ embedding 实激活(配 .env key/模型 + 装 ST extra);⑤ 数据库问答 + MySQL(P3);⑥ rerank(P3);⑦ 上下文/会话历史存储(P3);⑧ query log + bad case + 飞轮(P4);⑨ KB 管理 UI + 文件生命周期 + 鉴权(P4);⑩ PDF 表格 + OCR(TM-3)。
+> 已出清:真实文件上传+安全✅、TXT/MD✅、embedding 层已建✅(待激活)、registry/审核/事实 SQLite 持久化✅(待接线)。
 
 **宣布"V2 = V1 超集"的硬门槛**:
 1. 上表每个"必须达 V1 等价 = 是"的行 → 状态 `已实现`;
