@@ -1,0 +1,110 @@
+"""SQLite persistence (G1): registry / review / facts survive a restart."""
+
+from pathlib import Path
+
+from app.domain.table_facts.models import (
+    ApprovedMapping,
+    TableFact,
+    TableInferenceResult,
+    TableSchemaMappingCandidate,
+)
+from app.domain.table_facts.review_store import PendingReview
+from app.infrastructure.persistence.db import init_db, make_engine, make_session_factory
+from app.infrastructure.persistence.sqlite_repos import (
+    SqliteMappingRegistry,
+    SqliteReviewStore,
+    SqliteTableFactRepository,
+)
+
+
+def _session_factory(db_path: Path):
+    engine = make_engine(f"sqlite:///{db_path}")
+    init_db(engine)
+    return make_session_factory(engine)
+
+
+def _candidate() -> TableSchemaMappingCandidate:
+    return TableSchemaMappingCandidate(
+        company_source="column", company_column="企业名称", product_model_column="型号"
+    )
+
+
+def _fact(fact_id: str, company: str, model: str) -> TableFact:
+    return TableFact(
+        fact_id=fact_id,
+        kb_id="kb1",
+        file_id="f1",
+        table_id="t1",
+        row_id=fact_id,
+        company=company,
+        company_source="column",
+        product_model=model,
+        specification={"规格": "12K"},
+    )
+
+
+def test_approved_mapping_survives_restart_and_counts_hits(tmp_path: Path):
+    db = tmp_path / "state.db"
+    registry = SqliteMappingRegistry(_session_factory(db))
+    registry.save(
+        ApprovedMapping(
+            mapping_id="m1", parser_family="xlsx", signature_hash="sig1", candidate=_candidate()
+        )
+    )
+
+    # reopen a fresh engine on the same file — simulates a process restart
+    registry2 = SqliteMappingRegistry(_session_factory(db))
+    got = registry2.get("sig1", "xlsx")
+    assert got is not None
+    assert got.candidate.product_model_column == "型号"
+    assert got.hit_count == 1  # hit was persisted
+    assert registry2.get("sig1", "xlsx").hit_count == 2
+    assert [m.signature_hash for m in registry2.list_active()] == ["sig1"]
+    assert registry2.get("nope", "xlsx") is None
+
+
+def test_review_queue_survives_restart_and_dedups_by_signature(tmp_path: Path):
+    db = tmp_path / "state.db"
+    store = SqliteReviewStore(_session_factory(db))
+    result = TableInferenceResult(
+        table_id="t1", decision="needs_review", candidate=_candidate(), signature_hash="sig1"
+    )
+    item = PendingReview(
+        signature_hash="sig1",
+        parser_family="xlsx",
+        table_id="t1",
+        decision="needs_review",
+        result=result,
+        sample_headers=["企业名称", "型号"],
+    )
+    store.enqueue(item)
+    store.enqueue(item)  # same shape again → occurrences++, not re-queued
+
+    store2 = SqliteReviewStore(_session_factory(db))
+    pending = store2.list_pending()
+    assert len(pending) == 1
+    assert pending[0].occurrences == 2
+    assert pending[0].sample_headers == ["企业名称", "型号"]
+    resolved = store2.resolve("sig1")
+    assert resolved is not None
+    assert store2.list_pending() == []
+
+
+def test_table_facts_survive_restart_with_d5_isolation_and_idempotency(tmp_path: Path):
+    db = tmp_path / "state.db"
+    repo = SqliteTableFactRepository(_session_factory(db))
+    repo.add_many(
+        [
+            _fact("f1:t1:r1", "新创碳谷", "XC-12"),
+            _fact("f1:t1:r2", "宝武碳业", "T700"),
+        ]
+    )
+    repo.add_many([_fact("f1:t1:r1", "新创碳谷", "XC-12")])  # idempotent re-index
+
+    repo2 = SqliteTableFactRepository(_session_factory(db))
+    assert len(repo2.all("kb1")) == 2  # no dirty duplicate
+    models = {f.product_model for f in repo2.query_by_company("kb1", "新创碳谷")}
+    assert models == {"XC-12"}  # D5: never leaks 宝武碳业 over the persisted store
+    assert repo2.query_by_company("kb1", "某不存在企业") == []
+    assert repo2.delete_by_file("f1") == 2
+    assert repo2.all("kb1") == []
