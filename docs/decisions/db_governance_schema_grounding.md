@@ -81,6 +81,44 @@ fields (DISPATCHREMARK, CHECKOPINION, PRODUCTREMARK, REMARK), all `*CODE`
 (PROVINCECODE/CITYCODE/COUNTYCODE/PORTCODE/HOUSE*CODE), PORTNAME, QRCODE, BATCHNO,
 SENDERQQ, EXPFREIGHT, STPAYFEE, STPAYSTATE, SENDDATE.
 
+## 1.3 Enum / code dictionaries (owner business truth — applied at Result DTO layer)
+
+Status columns store integer codes, not labels. The code→label map is **applied
+at the Result DTO / formatting layer** (declarative dict keyed by table.column),
+**never** baked into catalog SQL — so labels can change without touching SQL, and
+the raw code still flows for logic. The answer layer renders the label.
+
+**`OR_ORDER.ORDERSTATE` — owner-provided 2026-06-30 (from system enum):**
+
+| code | label | | code | label |
+|---|---|---|---|---|
+| -1 | 交易取消(确认未通过) | | 4 | 已定流向 |
+| 0 | 待确认 | | 5 | 已完结 |
+| 1 | 签约中 | | 6 | 交易取消 |
+| 2 | 待付款 | | 7 | 订单锁定 |
+| 3 | 待定流向 | | | |
+
+(Sanity-checks vs live data: 5=已完结 is dominant ≈36,661; -1 rare ≈5. ✓)
+
+**Still owner-TBD** (catalog returns raw code until provided): `OR_ORDER.PAYSTATE`
+(0/4/5/6), `OR_ORDER.ORDERTYPE`, `OR_ORDER.RETURNSTATE`, `OR_ORDER.ORDERSIGNSTATE`;
+`EP_EXPRESSORDER.STATE` (-1..9), `PAYSTATE`, `TRANSTYPE`, `VEHICLETYPE`.
+
+Proposed registry shape for Codex (seed in config, extend as owner supplies more):
+```yaml
+enum_labels:
+  OR_ORDER.ORDERSTATE:
+    "-1": 交易取消(确认未通过)
+    "0": 待确认
+    "1": 签约中
+    "2": 待付款
+    "3": 待定流向
+    "4": 已定流向
+    "5": 已完结
+    "6": 交易取消
+    "7": 订单锁定
+```
+
 ## 2. Query Catalog seed (real Oracle, replaces the placeholder catalog)
 
 Oracle 11g has **no `LIMIT`** — use `ROWNUM`. Two slots: `sales_db`, `express_db`.
@@ -185,12 +223,18 @@ governed_query:
    creds come from `application.local.yaml` only.
 8. **Result Policy** — already masks `sensitive_fields` + caps rows; nothing new,
    the seed now populates `sensitive_fields` (phones/amounts/freight).
-9. **Access Policy** — stays all-open (`roles` include all) until P4 auth threads
+9. **Enum label mapping (Result DTO layer)** — add a declarative `enum_labels`
+   registry (config, keyed `TABLE.COLUMN` → {code: label}; seed = §1.3
+   `OR_ORDER.ORDERSTATE`). Apply it in `result_policy`/formatter **after** masking:
+   for a mapped column, attach the label (e.g. return both raw code and
+   `*_label`, or render label in the answer layer). Never put the map in SQL.
+   Unmapped codes pass through raw. Extend as the owner supplies more enums.
+10. **Access Policy** — stays all-open (`roles` include all) until P4 auth threads
    a real `role` from the request (owner decision 2026-06-29). Keep the seam.
-10. **Audit (Stage 3, with P4 observability)** — emit per attempt: query_id,
+11. **Audit (Stage 3, with P4 observability)** — emit per attempt: query_id,
     db_slot, query_type, slot keys (not raw PII values — hash/omit), row count,
     allow/deny + reason, latency. One structured sink shared with the P4 flywheel.
-11. **Tests** — `test_db_and_routing.py`: RD→sales_order_detail, EP→
+12. **Tests** — `test_db_and_routing.py`: RD→sales_order_detail, EP→
     express_order_detail, RD+物流keyword→express_by_order, sensitive masking on
     CELLPHONE/amounts, Oracle bind conversion (`:p0`) via a fake executor.
 
