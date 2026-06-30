@@ -103,16 +103,16 @@ the raw code still flows for logic. The answer layer renders the label.
 **Owner-provided + live-verified 2026-06-30** (distributions cross-checked):
 - `OR_ORDER.ORDERTYPE` (EnumOrderType): 1 长约客户订单 / 2 零售订单 / 3 竞拍订单 /
   4 核心销售订单 / 5 团购订单. ✓ data {1:21790,2:15226,3:682,4:268,5:176}.
-- `OR_ORDER.PAYSTATE`: data is **{0,4,5,6}** → matches **EnumMoneyPayState**, NOT
-  the 3-value EnumOrderPayState(0待支付/1支付失败/2已支付) the owner pasted (that
-  one has no 4/5/6). Using EnumMoneyPayState below. ⚠️ **owner: confirm.**
+- `OR_ORDER.PAYSTATE`: **left RAW — owner deferred 2026-06-30.** Data {0,4,5,6}
+  doesn't match the pasted EnumOrderPayState(0/1/2); not mapping until owner confirms.
 - `EP_EXPRESSORDER.STATE` (EnumExpressOrderState): see map below. ✓ 8 已完结 dominant.
 - `EP_EXPRESSORDER.PAYSTATE` (EnumMoneyPayState): ✓ data {0,2,3,4,5,6}, 4 已支付 dominant.
 - `EP_EXPRESSORDER.TRANSTYPE` (EnumTransMode): 0 公路运输 / 1 多式联运. ✓ {0:156123,1:22896}.
 
 **Still raw (no clean map):** `EP_EXPRESSORDER.VEHICLETYPE` — dirty data
 (`V1001..V1005` + literal `'cartype'` ~61k + blank/null); leave raw or owner
-supplies the vehicle-code dict. Other unmapped: `OR_ORDER.RETURNSTATE`/`ORDERSIGNSTATE`.
+supplies the vehicle-code dict. Other unmapped: `OR_ORDER.PAYSTATE` (owner-deferred),
+`OR_ORDER.RETURNSTATE`/`ORDERSIGNSTATE`.
 
 Registry seed for Codex (config; extend as owner supplies more):
 ```yaml
@@ -133,14 +133,8 @@ enum_labels:
     "3": 竞拍订单
     "4": 核心销售订单
     "5": 团购订单
-  OR_ORDER.PAYSTATE: &money_pay_state   # EnumMoneyPayState (owner: confirm vs EnumOrderPayState)
-    "0": 未支付
-    "1": 支付失败
-    "2": 已冻结
-    "3": 已解冻
-    "4": 已支付
-    "5": 已退还
-    "6": 待银行确认
+  # OR_ORDER.PAYSTATE: owner-deferred — left raw (pasted EnumOrderPayState 0/1/2
+  #   doesn't match live data {0,4,5,6}); add here once owner confirms the enum.
   EP_EXPRESSORDER.STATE:
     "-2": 待卖家调配
     "-1": 已锁定
@@ -154,7 +148,14 @@ enum_labels:
     "7": 已送达
     "8": 已完结
     "9": 已作废
-  EP_EXPRESSORDER.PAYSTATE: *money_pay_state
+  EP_EXPRESSORDER.PAYSTATE:        # EnumMoneyPayState (verified)
+    "0": 未支付
+    "1": 支付失败
+    "2": 已冻结
+    "3": 已解冻
+    "4": 已支付
+    "5": 已退还
+    "6": 待银行确认
   EP_EXPRESSORDER.TRANSTYPE:
     "0": 公路运输
     "1": 多式联运
