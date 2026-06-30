@@ -34,9 +34,9 @@ in `api_app.py::create_app`.
 | 低质量 chunk 入闸 | `document_processing/chunk_quality.py` | 已实现 | 已实现 | P2 done | 是 | filter_low_quality | ✅ (C4) |
 | **向量化(embedding 模型)** | `embedding_provider.py::LocalSentenceTransformerEmbeddings / ZhipuEmbeddings` | **部分实现** | 已实现 | P2 | 是 | 真 embedding(云+本地 fallback) | ✅ 已建 `infrastructure/embedding`(Zhipu 云主 + ST 本地兜底,config 激活);**待 owner 配 .env key/模型**;ST 为可选 extra 未装 |
 | **向量库/collection 管理** | `knowledge_base/vector_store.py`、`main.py::_ChromaVectorStore`(Chroma 持久化+词面回退) | **部分实现** | 已实现 | **P2** | 是 | chroma/qdrant 落地+持久化 | 已加 embedder seam(cosine);**chroma/qdrant 持久化仍未接**,生产仍内存 |
-| 知识库 CRUD | `admin/knowledge_controller.py /api/admin/kb/*`、`knowledge_base/registry.py` | **部分实现** | 已实现 | **P2/P4** | 是 | KB create/list/get/delete + 绑定 | V2 仅 create/list(内存) |
-| 文件启停/删除/预览/下载 | `admin_routes.py /api/admin/files/{id}/{enable,download,chunks,reprocess,quality}` | **未实现** | 已实现 | **P4** | 是 | 文件级生命周期管理 | KB 管理 UI 一并 |
-| 向量集合管理/检索测试/清库 | `admin_routes.py /api/admin/vector/*`、`/vector-db/clear` | **未实现** | 已实现 | **P4** | 是 | collection 统计/search_test/clear | 运维入口 |
+| 知识库 CRUD | `admin/knowledge_controller.py /api/admin/kb/*`、`knowledge_base/registry.py` | **已实现** | 已实现 | **P2/P4** | 是 | KB create/list/get/delete + 绑定 | ✅ P4-C `/api/admin/kb`(list/create/delete 级联),commit `4f4728f` |
+| 文件启停/删除/预览/下载 | `admin_routes.py /api/admin/files/{id}/{enable,download,chunks,reprocess,quality}` | **已实现** | 已实现 | **P4** | 是 | 文件级生命周期管理 | ✅ P4-C 启停(停用排除检索)/删(级联)/下载(StreamingResponse,无路径泄漏)/重处理/chunks+质量,commit `4f4728f` |
+| 向量集合管理/检索测试/清库 | `admin_routes.py /api/admin/vector/*`、`/vector-db/clear` | **部分实现** | 已实现 | **P4** | 是 | collection 统计/search_test/clear | ✅ P4-C collection 统计 + 清库(带 audit),commit `4f4728f`;search_test 留后续 |
 | 多知识库隔离 | `knowledge_base/registry.py` kb_id→collection | 部分实现 | 已实现 | P2 | 是 | kb 过滤先于相似度 | metadata 已带 kb_id |
 
 ## B. 问答与模型
@@ -86,9 +86,9 @@ in `api_app.py::create_app`.
 
 | V1 能力 | V1 证据 | V2 当前状态 | V2 目标 | 归属阶段 | 必须 | 验收标准 | 风险/备注 |
 |---|---|---|---|---|---|---|---|
-| API key 鉴权 | `api_security.py::register_api_key_auth`(X-API-Key, compare_digest, 401) | **部分实现** | 已实现 | **P4** | 是 | 受保护路径鉴权 | V2 有 flag gating,无 key auth |
-| 管理端鉴权 | `config/knowledge_admin.yaml` + api_security | **未实现** | 已实现 | **P4** | 是 | admin 路由鉴权 | |
-| 脱敏边界 | `api_routes.py::sanitize_citations / build_safe_trace` | 部分实现 | 已实现 | P4 | 是 | 内部 meta 不泄绝对路径/全字段 | events.py 已白名单 |
+| API key 鉴权 | `api_security.py::register_api_key_auth`(X-API-Key, compare_digest, 401) | **已实现** | 已实现 | **P4** | 是 | 受保护路径鉴权 | ✅ P4-B `require_api_key`(compare_digest,拒空/change_me)+ `resolve_role`,commit `12f8ece` |
+| 管理端鉴权 | `config/knowledge_admin.yaml` + api_security | **已实现** | 已实现 | **P4** | 是 | admin 路由鉴权 | ✅ P4-C `/api/admin/*` 全挂 `require_api_key`+`FF_V2_UI`,commit `4f4728f` |
+| 脱敏边界 | `api_routes.py::sanitize_citations / build_safe_trace` | **已实现** | 已实现 | P4 | 是 | 内部 meta 不泄绝对路径/全字段 | ✅ 引用白名单 + DB 结果按 result_fields 投影 + 下载无路径 + 观测脱手机号/路径,commit `12f8ece`/`4f4728f`;泄漏测试守住 |
 | 配置管理 | `config/config_loader.py` + 多 YAML | 已实现 | 已实现(优化) | P0 done | 是 | 类型化 settings + flags | ✅ 超 V1 |
 | 错误处理 | `api_responses.py::error_response` | 部分实现 | 已实现 | P4 | 是 | 统一可机读错误 | |
 | 健康检查 | `main.py /health /ready` | 已实现 | 已实现 | P0 done | 是 | /healthz /readyz | ✅ |
