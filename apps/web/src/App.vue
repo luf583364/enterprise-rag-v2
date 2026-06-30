@@ -1,13 +1,15 @@
 <script setup lang="ts">
-// Phase 0 shell. Three-pane chat layout (left sessions / center chat /
-// right evidence+trace) is a P1/P4 deliverable; this is just the frame.
+// App shell with top-nav. Chat (/) + KB management (/admin, P4-C, FF_V2_UI).
 </script>
 
 <template>
   <div class="app">
     <header class="topbar">
       <strong>enterprise-rag-v2</strong>
-      <span class="tag">Phase 0 skeleton</span>
+      <nav class="nav">
+        <RouterLink to="/">对话</RouterLink>
+        <RouterLink to="/admin">知识库管理</RouterLink>
+      </nav>
     </header>
     <main class="content">
       <RouterView />
@@ -29,12 +31,18 @@ body {
   padding: 0.75rem 1rem;
   border-bottom: 1px solid #e5e5e5;
 }
-.tag {
-  font-size: 0.75rem;
-  color: #666;
-  border: 1px solid #ddd;
-  border-radius: 999px;
-  padding: 0.1rem 0.6rem;
+.nav {
+  display: flex;
+  gap: 1rem;
+  font-size: 0.85rem;
+}
+.nav a {
+  color: #596579;
+  text-decoration: none;
+}
+.nav a.router-link-active {
+  color: #2f6df6;
+  font-weight: 600;
 }
 .content {
   padding: 1.5rem;

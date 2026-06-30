@@ -94,14 +94,36 @@ entry's `roles` → `access_denied`); sensitive-boundary leak test.
 
 **Unacceptable:** any admin route without auth; any absolute-path / internal-id leak.
 
-## P4-C contracts (next increment — outline)
+## P4-C contracts — KB management (skeleton landed; Codex implements bodies)
 
-Backend admin routes (`/api/admin/files/*`, `/api/admin/vector/*`, gated +
-authed): KB CRUD, file enable/disable/delete/preview/download, collection
-stats/clear (vs V1 `admin_routes.py`). Frontend three-column KB-management UI
-(`FF_V2_UI`): KB list / file list+lifecycle / trace+log inspector. Single
-`CitationItem` end-to-end (iron law #9). SSE/DTO changes update all five iron-law
-#10 files.
+Claude shipped the **skeleton** (route + DTO + auth surface final, UI three-column
+shell wired, gates green); **Codex fills the 501 bodies + rich UI**. Modeled on V1
+`admin/knowledge_controller.py` + `admin_static/kb_admin.html`, rebuilt typed.
+
+**Backend (`app/api/admin.py`, gated `FF_V2_UI` + `require_api_key`):**
+- Wired (real): `GET /api/admin/kb` (list + per-kb file counts), `POST /api/admin/kb`,
+  `GET /api/admin/kb/{kb}/files`, `GET /api/admin/files/{id}`, `GET /api/admin/summary`.
+- **501 TODO(codex)** (signature + DTO final): `DELETE /kb/{kb}` (cascade),
+  `POST /files/{id}/enable`, `DELETE /files/{id}` (FileStore + vector delete_by_file),
+  `GET /files/{id}/download` (stream bytes, **no abs path in response**),
+  `POST /files/{id}/reprocess` (IngestionService re-run), `GET /vector/collections`
+  + `POST /vector/clear` (VectorStore stats/clear, audit the clear).
+- DTOs: `app/schemas/admin.py` (`AdminKb`/`AdminFile`/`AdminSummary`/`ActionResult`).
+  `AdminFile.enabled` is a TODO seam (no real enable-state tracked yet).
+
+**Frontend (Vue 3, `FF_V2_UI`):** `views/AdminView.vue` (three columns: KB ·
+files · detail) + `components/admin/{KbColumn,FileColumn,DetailColumn}.vue` +
+`api/admin.ts` (typed, sends `X-API-Key`) + `stores/admin.ts` (Pinia; key in
+sessionStorage, never the repo) + `/admin` route + nav. `types/admin.ts` mirrors
+the backend DTO (iron law #10 — keep in sync).
+
+**Codex tasks:** (1) implement the 501 bodies above against FileStore /
+IngestionService / VectorStore; (2) `DetailColumn` chunks/quality + query-log &
+audit trace inspector (read `/api/observability`); (3) wire `AdminFile.enabled` to
+a real per-file flag that excludes disabled files from retrieval; (4) tests for
+each new body. **Unacceptable:** any admin route without auth; absolute-path /
+internal-id leak; `CitationItem` field loss (iron law #9); silent SSE/DTO change
+without updating all five iron-law #10 files.
 
 > Owner business truth still pending: role→query/field matrix (P4-B), bad-case
 > labels (human-approved only), status-enum labels already partly supplied.
