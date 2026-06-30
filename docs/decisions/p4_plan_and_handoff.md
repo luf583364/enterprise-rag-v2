@@ -60,15 +60,39 @@ Do them in order. A is greenfield-safe; C's admin routes depend on B's auth.
 green); no PII/paths in logs; sink off by default; DB audit emitted for every
 governed query attempt (ok/denied/error); promote blocked on isolation overlap.
 
-## P4-B contracts (next increment — outline)
+## P4-B contracts (auth + Access-Policy role threading)
 
-API-key auth dependency (`app/api/auth.py`): `require_api_key` FastAPI dep reading
-`X-API-Key` vs `API_KEY` env; applied to all `/api/admin/*` + observability
-mutations. Sensitive boundary: reuse the citation whitelist; assert no absolute
-paths/kb_id/row_id ever leave the API. Thread the authenticated principal's
-`role` into `chat_service` → `db_service.query(role=…)` so the Access Policy seam
-becomes load-bearing (owner supplies the role→catalog/field matrix). Unacceptable:
-any admin route without auth, any absolute-path leak.
+**Auth dependency (`app/api/auth.py`):** `require_api_key(x_api_key: Header, settings)`
+— constant-time compare (`secrets.compare_digest`) of `X-API-Key` vs
+`Settings.api_key`; **reject empty or the `change_me` placeholder** (an unset key
+never grants access) → 401. Applied to **all `/api/admin/*`** (P4-C routes) and
+the observability **`promote`** mutation (replace its P4-B TODO). `/api/chat`
+stays open (public).
+
+**Principal/role resolution (single seam — `app/api/auth.py::resolve_role`):**
+`resolve_role(x_api_key, settings) -> str`: a valid key → `settings.admin_role`
+(new setting, default `"admin"`); otherwise → `governed_query.default_role`
+(`"system"`). One function so real user-auth can replace it later without
+touching chat/db code.
+
+**Role threading (make the Access Policy seam load-bearing):** thread
+`role: str | None` through `run_chat_stream(role=…)` → `_run_db_answer(role=…)`
+→ `db_service.query(role=role)`. The chat route resolves it via `resolve_role`
+from the optional `X-API-Key`. `enforce_query_policy` already checks
+`catalog_item.roles`; once a real role flows, an entry whose `roles` excludes the
+caller returns `access_denied`. **Owner business truth:** the role→catalog-entry
+(and later role→field) matrix — owner fills each catalog `roles` list (currently
+all-open).
+
+**Sensitive boundary:** reuse the citation whitelist (`api/citations.py`); add a
+regression test asserting no absolute path / `kb_id` / `row_id` / raw DB column
+beyond `result_fields` ever leaves via citations or DB results.
+
+**Tests:** 401 on missing/bad/placeholder key + 200 on valid key (protected
+route); `promote` requires a key; role threading (a role not in a catalog
+entry's `roles` → `access_denied`); sensitive-boundary leak test.
+
+**Unacceptable:** any admin route without auth; any absolute-path / internal-id leak.
 
 ## P4-C contracts (next increment — outline)
 

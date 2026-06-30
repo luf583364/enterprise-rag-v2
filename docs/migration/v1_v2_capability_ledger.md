@@ -73,11 +73,11 @@ in `api_app.py::create_app`.
 
 | V1 能力 | V1 证据 | V2 当前状态 | V2 目标 | 归属阶段 | 必须 | 验收标准 | 风险/备注 |
 |---|---|---|---|---|---|---|---|
-| query log | `query_event_log.py`、`query_event_schema.py` | **未实现** | 已实现 | **P4** | 是 | span 级 + schema_version + request_id | H |
+| query log | `query_event_log.py`、`query_event_schema.py` | **部分实现** | 已实现 | **P4** | 是 | span 级 + schema_version + request_id | ✅ P4-A `QueryLogRecord`(request_id+schema_version+latency+route+命中数,answer_preview 脱手机号/路径)在 `DoneEvent` 后 fire-and-forget 写 `JsonlSink`,热路径外、契约不动,commit `eee3562`;**DB Audit**(`AuditRecord` 每查询 ok/denied/error、slot 只记列名不记 PII)同批;前端 trace UI 留 P4-C |
 | Trace | `app_observability.py::RequestContextMiddleware`、`request_context.py` | 部分实现 | 已实现 | P4 | 是 | request_id 前后端贯通 | logging.py 占位 |
-| bad case | `observability/service.py`、`/api/admin/observability/bad-cases/*` | **未实现** | 已实现 | **P4** | 是 | 导出/写入/删除/train-preview | H2 |
+| bad case | `observability/service.py`、`/api/admin/observability/bad-cases/*` | **部分实现** | 已实现 | **P4** | 是 | 导出/写入/删除/train-preview | ✅ P4-A `BadCaseStore` pending 队列 + 只读 API(list/promote),commit `eee3562`;导出/删除/train-preview UI 留 P4-C |
 | 人工审核(bad/pending) | `/observability/pending-cases/{detail,update}` | 部分实现 | 已实现 | P4 | 是 | pending → 人工 → 转正 | 表格映射审核已有,不同对象 |
-| pending case / promote | `query_flywheel.py`、`router_flywheel.py`、`eval_flywheel.py` | **未实现** | 已实现 | **P4** | 是 | 导出+按 split 分流+隔离校验 | 继承冻结eval纪律 |
+| pending case / promote | `query_flywheel.py`、`router_flywheel.py`、`eval_flywheel.py` | **部分实现** | 已实现 | **P4** | 是 | 导出+按 split 分流+隔离校验 | ✅ P4-A promote 跑隔离门(`assert_isolated`:精确/归一 + literal Jaccard≥0.8 BLOCK,铁律#3),人工触发、离线不碰 live path,commit `eee3562`;待:真 frozen-eval 源接入 + split 分流 + 持久化 |
 | 离线评估 | `Scripts/rag_eval.py`、`eval_flywheel.py` | 部分实现 | 已实现 | P4 | 是 | 表驱动回归 + faithfulness | 回归骨架已有 |
 | reranker shadow | `reranker.py` shadow 配置 | **未实现** | 已实现 | P3/P4 | 否(诊断用) | shadow 指标记录 | |
 | query rewrite flywheel | `query_rewrite_flywheel.py` | **明确不迁移(暂缓)** | 不迁移 | — | 否 | — | **owner 已定(2026-06-26):暂时不要,需要时再加**;非超集阻塞 |
