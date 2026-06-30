@@ -75,6 +75,7 @@ async def run_chat_stream(
     answer_service: AnswerService | None = None,
     db_service: DbService | None = None,
     observability_sink: ObservabilitySink | None = None,
+    role: str | None = None,
 ) -> AsyncIterator[BaseModel]:
     request_id = str(uuid.uuid4())
     started = time.monotonic()
@@ -124,6 +125,7 @@ async def run_chat_stream(
                 db_service=db_service,
                 request_id=request_id,
                 query_log=query_log,
+                role=role,
             ):
                 query_log.observe(event)
                 yield event
@@ -135,6 +137,7 @@ async def run_chat_stream(
                 db_service=db_service,
                 request_id=request_id,
                 query_log=query_log,
+                role=role,
             ):
                 query_log.observe(event)
                 yield event
@@ -241,10 +244,11 @@ async def _run_db_answer(
     db_service: DbService | None,
     request_id: str = "",
     query_log: _QueryLogState | None = None,
+    role: str | None = None,
 ) -> AsyncIterator[BaseModel]:
     if db_service is None:
         raise RuntimeError("db service is not configured")
-    result = db_service.query(query, request_id=request_id or None)
+    result = db_service.query(query, role=role, request_id=request_id or None)
     if query_log is not None:
         query_log.db_query_id = str(result.query_meta.get("query_id") or "") or None
         query_log.refused = bool(result.warnings or not result.rows)
@@ -263,6 +267,7 @@ async def _run_hybrid_answer(
     db_service: DbService | None,
     request_id: str = "",
     query_log: _QueryLogState | None = None,
+    role: str | None = None,
 ) -> AsyncIterator[BaseModel]:
     if answer_service is None:
         raise RuntimeError("answer service is not configured")
@@ -274,7 +279,11 @@ async def _run_hybrid_answer(
         request.kb_id or "",
         company=resolution.entities.get("company"),
     )
-    db_result = db_service.query(resolution.standalone_query, request_id=request_id or None)
+    db_result = db_service.query(
+        resolution.standalone_query,
+        role=role,
+        request_id=request_id or None,
+    )
     if query_log is not None:
         query_log.refused = doc_result.refused and bool(db_result.warnings or not db_result.rows)
         query_log.db_query_id = str(db_result.query_meta.get("query_id") or "") or None
@@ -356,6 +365,7 @@ async def run_chat(
     answer_service: AnswerService | None = None,
     db_service: DbService | None = None,
     observability_sink: ObservabilitySink | None = None,
+    role: str | None = None,
 ) -> ChatResponse:
     answer_parts: list[str] = []
     citations = []
@@ -367,6 +377,7 @@ async def run_chat(
         answer_service=answer_service,
         db_service=db_service,
         observability_sink=observability_sink,
+        role=role,
     ):
         if isinstance(event, AnswerDeltaEvent):
             answer_parts.append(event.content)

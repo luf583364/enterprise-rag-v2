@@ -8,6 +8,7 @@ from app.application.chat_service import run_chat_stream
 from app.application.container import Container, get_container
 from app.application.db_service import DbService
 from app.core.app_config import AppConfig, GovernedQueryConfig, QueryCatalogItemConfig
+from app.core.config import Settings, get_settings
 from app.core.flags import require_flag
 from app.domain.db.catalog import build_query_catalog
 from app.domain.db.executor import InMemorySqlExecutor, SqlExecutionError
@@ -20,6 +21,7 @@ from app.schemas.events import DoneEvent
 client = TestClient(app)
 
 _ORDER = "RD0792504250068"
+_API_KEY = "obs-test-key"
 
 
 def test_obs01_query_log_is_written_after_done_without_sse_contract_change(tmp_path: Path):
@@ -103,7 +105,10 @@ def test_obs03_badcase_promote_blocks_overlap_and_api_lists_records(tmp_path: Pa
     try:
         queries = client.get("/api/observability/queries").json()
         badcases = client.get("/api/observability/badcases?status=pending").json()
-        promoted = client.post(f"/api/observability/badcases/{badcase.case_id}/promote")
+        promoted = client.post(
+            f"/api/observability/badcases/{badcase.case_id}/promote",
+            headers={"X-API-Key": _API_KEY},
+        )
 
         assert queries[0]["request_id"] == "r1"
         assert badcases[0]["case_id"] == badcase.case_id
@@ -188,3 +193,6 @@ def _enable_observability(container: Container) -> None:
     app.dependency_overrides[require_flag("observability")] = lambda: None
     app.dependency_overrides[require_flag("chat_api")] = _disabled_chat
     app.dependency_overrides[get_container] = lambda: container
+    app.dependency_overrides[get_settings] = lambda: Settings(
+        api_key=_API_KEY, admin_role="admin", _env_file=None
+    )

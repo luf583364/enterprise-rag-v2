@@ -16,7 +16,8 @@ from app.domain.db.sql_builder import SqlQuery
 def format_result(
     query: SqlQuery, rows: list[list], *, requested_fields: list[str] | None = None
 ) -> DbResultDTO:
-    deduped = _dedupe(rows)
+    projected = _project_rows(rows, len(query.columns))
+    deduped = _dedupe(projected)
     missing = [f for f in (requested_fields or []) if f not in query.columns]
     warnings: list[str] = []
     if not deduped:
@@ -44,3 +45,7 @@ def _dedupe(rows: list[list]) -> list[list]:
         seen.add(key)
         out.append(list(row))
     return out
+
+
+def _project_rows(rows: list[list], column_count: int) -> list[list]:
+    return [list(row[:column_count]) for row in rows]

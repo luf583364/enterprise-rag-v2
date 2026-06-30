@@ -12,6 +12,7 @@ from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 
+from app.api.auth import require_api_key
 from app.application.container import Container, get_container
 from app.core.flags import require_flag
 from app.domain.observability.badcase import IsolationBlocked
@@ -62,9 +63,8 @@ def list_badcases(
     ]
 
 
-@router.post("/badcases/{case_id}/promote")
+@router.post("/badcases/{case_id}/promote", dependencies=[Depends(require_api_key)])
 def promote_badcase(case_id: str, container: Container = Depends(get_container)) -> dict[str, Any]:
-    # TODO(P4-B): add require_api_key/role check before this mutation is exposed to admins.
     try:
         promoted = container.badcase_store.promote(
             case_id, frozen_eval_texts=_load_frozen_eval_inputs()

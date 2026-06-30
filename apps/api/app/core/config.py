@@ -39,6 +39,7 @@ class Settings(BaseSettings):
     api_host: str = "127.0.0.1"
     api_port: int = 5100
     api_key: str = "change_me"
+    admin_role: str = "admin"
     cors_origins: str = "http://127.0.0.1:5173,http://localhost:5173"
     # Embedding: cloud Zhipu/GLM primary + local ST fallback. The env names are
     # reused verbatim from V1 (EMBEDDING_API_KEY / LOCAL_EMBEDDING_PATH) so an
