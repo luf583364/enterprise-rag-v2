@@ -68,6 +68,13 @@ class Settings(BaseSettings):
     # FF_V2_OBSERVABILITY=true. The directory contains no secrets or raw DB slot
     # values; records are sanitized before writing.
     observability_log_dir: str = (_REPO_ROOT / "logs" / "query_log").as_posix()
+    # TM-3 advanced PDF (heavy deps, off by default — text-first + the needs_ocr
+    # terminal state stay the default). Set a provider AND install the matching
+    # optional extra to enable: ocr_provider=rapidocr (pip install -e .[ocr]),
+    # pdf_table_provider=pdfplumber (pip install -e .[pdf_tables]). Empty = off.
+    ocr_provider: str = ""
+    pdf_table_provider: str = ""
+    ocr_lang: str = "ch"
 
     @property
     def cors_origin_list(self) -> list[str]:

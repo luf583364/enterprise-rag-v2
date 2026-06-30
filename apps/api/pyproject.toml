@@ -27,6 +27,14 @@ dependencies = [
 embedding = [
     "sentence-transformers>=2.7",
 ]
+# TM-3 advanced PDF (heavy, opt-in). Enable a provider in Settings AND install
+# the matching extra; otherwise ingestion stays text-first + needs_ocr.
+pdf_tables = [
+    "pdfplumber>=0.11",
+]
+ocr = [
+    "rapidocr-onnxruntime>=1.3",
+]
 dev = [
     "pytest>=8.0",
     "httpx>=0.27",

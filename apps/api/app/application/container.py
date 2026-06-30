@@ -20,7 +20,7 @@ from app.core.app_config import get_app_config
 from app.core.config import get_settings
 from app.domain.db.catalog import build_query_catalog
 from app.domain.ingestion.models import IngestionJob
-from app.domain.ingestion.parsers.router import ParserRouter
+from app.infrastructure.ocr.factory import build_parser_router
 from app.domain.knowledge_base.registry import InMemoryKnowledgeRegistry
 from app.domain.observability.badcase import BadCaseStore
 from app.domain.retrieval.planner import RetrievalPlanner
@@ -73,7 +73,7 @@ class Container:
         self.embedding_provider = build_embedding_provider(settings, app_config)
         self.kb_registry = InMemoryKnowledgeRegistry()
         self.vector_store = InMemoryVectorStore(embedder=self.embedding_provider)
-        self.parser_router = ParserRouter()
+        self.parser_router = build_parser_router(settings)
         self.file_store = FileStore()
         self.mapping_registry, self.review_store, self.table_fact_repo = build_persistence_repos(
             settings.persistence_backend, settings.database_url
