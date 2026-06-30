@@ -132,7 +132,7 @@ with `require_non_root: false`.
 |---|---|---|
 | **Sensitive fields** | Mask **客户名称 (PII)** + **销售价格 (commercial)** | `sensitive_fields` to be set on the queries exposing them (order_detail: both; product_info: 销售价格; orders_by_brand: 客户名称), once the catalog file settles — see collision note below |
 | **Roles** | **Keep all-open, defer to P4 auth** | No change; Stage 2 stays a built-but-not-load-bearing seam |
-| **Real DB schema** | **Real DB differs** from `testdb`/`testlink`/`products` (those are test data) | Catalog table/column names are placeholders; owner to supply real `db/table/column` → then rewrite catalog SQL + add a schema registry |
+| **Real DB schema** | **Resolved 2026-06-30**: real DBs are **Oracle 11.2** — sales `DISSUSER.OR_ORDER` (order# `RD…`), express `EXPUSER.EP_EXPRESSORDER` (运单# `EP…`). Not the old testlink/products. | Curated exposable columns + real Oracle Query Catalog seed + Codex build list in **[db_governance_schema_grounding.md](db_governance_schema_grounding.md)**. Status-enum labels + role matrix still owner-TBD |
 | **V1 flexible queries** | **Record in capability ledger, defer** | Logged in `../migration/v1_v2_capability_ledger.md` (DB 柔性查询 row); must be re-expressed as parameterized catalog entries before the P5 shadow comparison or V2 is not a superset |
 
 > ⚠️ **Config-file collision (2026-06-29):** a parallel V1→V2 config-unification
