@@ -26,6 +26,7 @@ class SqlQuery(BaseModel):
     db_slot: str = ""
     result_limit: int = 20
     sensitive_fields: list[str] = Field(default_factory=list)
+    enum_labels: dict[str, dict[str, str]] = Field(default_factory=dict)
 
 
 def build_query(slots: DbSlots, catalog: QueryCatalog | None = None) -> SqlQuery | None:
@@ -54,6 +55,7 @@ def build_query(slots: DbSlots, catalog: QueryCatalog | None = None) -> SqlQuery
         db_slot=item.db_slot,
         result_limit=item.max_rows,
         sensitive_fields=list(item.sensitive_fields),
+        enum_labels=item.enum_labels,
     )
 
 
@@ -61,6 +63,10 @@ def _slot_params(slots: DbSlots) -> dict[str, str]:
     params: dict[str, str] = {}
     if slots.order_number:
         params["order_no"] = slots.order_number
+        params["ORDERNUM"] = slots.order_number
+    if slots.express_no:
+        params["express_no"] = slots.express_no
+        params["EXPRESSNUM"] = slots.express_no
     if slots.brand_number:
         params["brand_number"] = slots.brand_number
         params["product_model"] = slots.brand_number

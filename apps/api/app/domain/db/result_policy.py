@@ -26,6 +26,8 @@ def apply_result_policy(result: DbResultDTO, query: SqlQuery) -> DbResultDTO:
             for row in rows
         ]
 
+    columns, rows = _apply_enum_labels(columns, rows, query)
+
     return DbResultDTO(
         columns=columns,
         rows=rows,
@@ -38,3 +40,50 @@ def apply_result_policy(result: DbResultDTO, query: SqlQuery) -> DbResultDTO:
             "result_limit": query.result_limit,
         },
     )
+
+
+def _apply_enum_labels(
+    columns: list[str], rows: list[list], query: SqlQuery
+) -> tuple[list[str], list[list]]:
+    if not query.enum_labels or not rows:
+        return columns, rows
+
+    additions: list[tuple[int, str, dict[str, str]]] = []
+    for index, column in enumerate(columns):
+        labels = _labels_for_column(column, query)
+        if labels:
+            additions.append((index, f"{column}_label", labels))
+    if not additions:
+        return columns, rows
+
+    labeled_columns = list(columns) + [label_column for _index, label_column, _labels in additions]
+    labeled_rows: list[list] = []
+    for row in rows:
+        out = list(row)
+        for index, _label_column, labels in additions:
+            raw = row[index] if index < len(row) else ""
+            out.append(_enum_label(raw, labels))
+        labeled_rows.append(out)
+    return labeled_columns, labeled_rows
+
+
+def _labels_for_column(column: str, query: SqlQuery) -> dict[str, str] | None:
+    normalized = column.upper()
+    if normalized in query.enum_labels:
+        return query.enum_labels[normalized]
+
+    sql_upper = query.sql.upper()
+    candidates = [
+        labels
+        for key, labels in query.enum_labels.items()
+        if key.endswith(f".{normalized}") and key.split(".", 1)[0] in sql_upper
+    ]
+    if len(candidates) == 1:
+        return candidates[0]
+    return None
+
+
+def _enum_label(value, labels: dict[str, str]):
+    if value == _MASK:
+        return _MASK
+    return labels.get(str(value), value)

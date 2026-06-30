@@ -188,15 +188,18 @@ docs:
   docs_config: []
 
 databases:
-  business_db_1:
+  sales_db:
     enabled: false
-    driver: mysql+pymysql
-    host: ${BUSINESS_DB_1_HOST}
-    port: 3306
-    database: ${BUSINESS_DB_1_NAME}
-    user: ${BUSINESS_DB_1_USER}
-    password: ${BUSINESS_DB_1_PASSWORD}
-    charset: utf8mb4
+    driver: oracle+oracledb
+    host: ${SALES_DB_HOST}
+    port: 1521
+    database: ${SALES_DB_SERVICE_NAME}
+    service_name: ${SALES_DB_SERVICE_NAME}
+    sid: ${SALES_DB_SID}
+    dsn: ${SALES_DB_DSN}
+    user: ${SALES_DB_USER}
+    password: ${SALES_DB_PASSWORD}
+    charset: AL32UTF8
     pool_size: 5
     query_timeout: 60
     connect_timeout: 5
@@ -204,16 +207,20 @@ databases:
     write_timeout: 30
     require_non_root: true
     readonly: true
+    oracle_client_lib_dir: ${ORACLE_CLIENT_LIB_DIR}
 
-  business_db_2:
+  express_db:
     enabled: false
-    driver: mysql+pymysql
-    host: ${BUSINESS_DB_2_HOST}
-    port: 3306
-    database: ${BUSINESS_DB_2_NAME}
-    user: ${BUSINESS_DB_2_USER}
-    password: ${BUSINESS_DB_2_PASSWORD}
-    charset: utf8mb4
+    driver: oracle+oracledb
+    host: ${EXPRESS_DB_HOST}
+    port: 1521
+    database: ${EXPRESS_DB_SERVICE_NAME}
+    service_name: ${EXPRESS_DB_SERVICE_NAME}
+    sid: ${EXPRESS_DB_SID}
+    dsn: ${EXPRESS_DB_DSN}
+    user: ${EXPRESS_DB_USER}
+    password: ${EXPRESS_DB_PASSWORD}
+    charset: AL32UTF8
     pool_size: 5
     query_timeout: 60
     connect_timeout: 5
@@ -221,14 +228,57 @@ databases:
     write_timeout: 30
     require_non_root: true
     readonly: true
+    oracle_client_lib_dir: ${ORACLE_CLIENT_LIB_DIR}
+
+enum_labels:
+  OR_ORDER.ORDERSTATE:
+    "-1": 交易取消(确认未通过)
+    "0": 待确认
+    "1": 签约中
+    "2": 待付款
+    "3": 待定流向
+    "4": 已定流向
+    "5": 已完结
+    "6": 交易取消
+    "7": 订单锁定
+  OR_ORDER.ORDERTYPE:
+    "1": 长约客户订单
+    "2": 零售订单
+    "3": 竞拍订单
+    "4": 核心销售订单
+    "5": 团购订单
+  EP_EXPRESSORDER.STATE:
+    "-2": 待卖家调配
+    "-1": 已锁定
+    "0": 待定向
+    "1": 待分配
+    "2": 待接单
+    "3": 待调配
+    "4": 待审核
+    "5": 待提货
+    "6": 运输中
+    "7": 已送达
+    "8": 已完结
+    "9": 已作废
+  EP_EXPRESSORDER.PAYSTATE:
+    "0": 未支付
+    "1": 支付失败
+    "2": 已冻结
+    "3": 已解冻
+    "4": 已支付
+    "5": 已退款
+    "6": 待银行确认
+  EP_EXPRESSORDER.TRANSTYPE:
+    "0": 公路运输
+    "1": 多式联运
 
 governed_query:
   default_role: system
   catalog:
-    - id: order_detail
-      query_type: order_info
-      db_slot: business_db_1
-      description: 查询指定订单详情
+    - id: sales_order_detail
+      query_type: sales_order
+      db_slot: sales_db
+      description: Query sales order details by RD order number.
       required_slots:
         - order_no
       optional_slots: []
@@ -239,71 +289,110 @@ governed_query:
         - logistics
       max_rows: 1
       sql: |
-        SELECT `订单号`,`商品分类`,`商品牌号`,`销售价格`,`客户名称`,`配送量(吨)`,`提货时间`
-        FROM testlink
-        WHERE `订单号` = :order_no
-        LIMIT 1
+        SELECT ORDERNUM, ORDERSTATE, ORDERTYPE, ORDERDATE, PAYSTATE, PAYDATE,
+               FINISHDATE, USERNAME, BUYCOMPANYNAME, SHOPNAME, SELLERCOMPANYNAME,
+               SHIPTO, CELLPHONE, TOTALAMOUNT, REALTOTALPRICE,
+               ESTIMATEDSENDDATESTART, ESTIMATEDSENDDATEEND
+        FROM DISSUSER.OR_ORDER
+        WHERE ORDERNUM = :order_no AND ROWNUM <= 1
       result_fields:
-        - 订单号
-        - 商品分类
-        - 商品牌号
-        - 销售价格
-        - 客户名称
-        - 配送量(吨)
-        - 提货时间
-      sensitive_fields: []
+        - ORDERNUM
+        - ORDERSTATE
+        - ORDERTYPE
+        - ORDERDATE
+        - PAYSTATE
+        - PAYDATE
+        - FINISHDATE
+        - USERNAME
+        - BUYCOMPANYNAME
+        - SHOPNAME
+        - SELLERCOMPANYNAME
+        - SHIPTO
+        - CELLPHONE
+        - TOTALAMOUNT
+        - REALTOTALPRICE
+        - ESTIMATEDSENDDATESTART
+        - ESTIMATEDSENDDATEEND
+      sensitive_fields:
+        - CELLPHONE
+        - TOTALAMOUNT
+        - REALTOTALPRICE
 
-    - id: product_info
-      query_type: brand_info
-      db_slot: business_db_1
-      description: 查询指定商品牌号信息
+    - id: express_order_detail
+      query_type: express_order
+      db_slot: express_db
+      description: Query express order details by EP express number.
       required_slots:
-        - brand_number
+        - express_no
       optional_slots: []
       roles:
         - system
         - admin
         - sales
         - logistics
-      max_rows: 10
+      max_rows: 1
       sql: |
-        SELECT `商品牌号`,`商品分类`,`销售价格`,`库存数量`,`产地`,`规格`,`质量等级`
-        FROM products
-        WHERE `商品牌号` = :brand_number
-        LIMIT 10
+        SELECT EXPRESSNUM, ORDERNUMS, STATE, ADDTIME, DISPATCHTIME, PICKDATE,
+               SCHEDDATE, DELIVERYTIME, FINISHTIME, TRANSPORTTONNE, PRODUCTS,
+               CATEGORIENAMES, TRANSTYPE, VEHICLETYPE, EXPCOMPANY,
+               PROVINCENAME, CITYNAME, COUNTYNAME, SHIPTO, CELLPHONE, FREIGHT
+        FROM EXPUSER.EP_EXPRESSORDER
+        WHERE EXPRESSNUM = :express_no AND ROWNUM <= 1
       result_fields:
-        - 商品牌号
-        - 商品分类
-        - 销售价格
-        - 库存数量
-        - 产地
-        - 规格
-        - 质量等级
-      sensitive_fields: []
+        - EXPRESSNUM
+        - ORDERNUMS
+        - STATE
+        - ADDTIME
+        - DISPATCHTIME
+        - PICKDATE
+        - SCHEDDATE
+        - DELIVERYTIME
+        - FINISHTIME
+        - TRANSPORTTONNE
+        - PRODUCTS
+        - CATEGORIENAMES
+        - TRANSTYPE
+        - VEHICLETYPE
+        - EXPCOMPANY
+        - PROVINCENAME
+        - CITYNAME
+        - COUNTYNAME
+        - SHIPTO
+        - CELLPHONE
+        - FREIGHT
+      sensitive_fields:
+        - CELLPHONE
+        - FREIGHT
 
-    - id: orders_by_brand
-      query_type: order_by_brand
-      db_slot: business_db_1
-      description: 查询指定商品牌号最近订单
+    - id: express_by_sales_order
+      query_type: express_by_order
+      db_slot: express_db
+      description: Query express orders linked to an RD sales order number.
       required_slots:
-        - brand_number
+        - order_no
       optional_slots: []
       roles:
         - system
         - admin
         - sales
         - logistics
-      max_rows: 10
+      max_rows: 20
       sql: |
-        SELECT `订单号`,`客户名称`,`配送量(吨)`,`提货时间`
-        FROM testlink
-        WHERE `商品牌号` = :brand_number
-        ORDER BY `提货时间` DESC
-        LIMIT 10
+        SELECT * FROM (
+          SELECT EXPRESSNUM, ORDERNUMS, STATE, ADDTIME, DELIVERYTIME,
+                 TRANSPORTTONNE, EXPCOMPANY, PROVINCENAME, CITYNAME
+          FROM EXPUSER.EP_EXPRESSORDER
+          WHERE ORDERNUMS = :order_no
+          ORDER BY ADDTIME DESC
+        ) WHERE ROWNUM <= 20
       result_fields:
-        - 订单号
-        - 客户名称
-        - 配送量(吨)
-        - 提货时间
+        - EXPRESSNUM
+        - ORDERNUMS
+        - STATE
+        - ADDTIME
+        - DELIVERYTIME
+        - TRANSPORTTONNE
+        - EXPCOMPANY
+        - PROVINCENAME
+        - CITYNAME
       sensitive_fields: []
-

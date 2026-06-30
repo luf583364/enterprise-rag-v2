@@ -4,7 +4,9 @@ from openpyxl import Workbook
 
 from app.application.db_service import DbService
 from app.application.container import Container, get_container
+from app.core.app_config import AppConfig, GovernedQueryConfig, QueryCatalogItemConfig
 from app.core.flags import require_flag
+from app.domain.db.catalog import QueryCatalog, build_query_catalog
 from app.domain.db.executor import InMemorySqlExecutor
 from app.domain.ingestion.models import IngestionJob, IngestionStatus
 from app.main import app
@@ -133,7 +135,7 @@ def test_chat_stream_routes_order_question_to_db_with_table_and_safe_citations()
     try:
         response = client.post(
             "/api/chat",
-            json={"message": "订单 RD0792504250068 详情", "stream": True},
+            json={"message": "\u8ba2\u5355 RD0792504250068 \u8be6\u60c5", "stream": True},
         )
 
         assert response.status_code == 200
@@ -163,7 +165,7 @@ def test_chat_non_stream_db_question_buffers_table_and_citations():
     try:
         response = client.post(
             "/api/chat",
-            json={"message": "订单 RD0792504250068 详情", "stream": False},
+            json={"message": "\u8ba2\u5355 RD0792504250068 \u8be6\u60c5", "stream": False},
         )
 
         assert response.status_code == 200
@@ -182,7 +184,7 @@ def test_chat_stream_db_intent_without_slot_refuses_without_querying():
     try:
         response = client.post(
             "/api/chat",
-            json={"message": "订单详情", "stream": True},
+            json={"message": "\u8ba2\u5355\u8be6\u60c5", "stream": True},
         )
 
         assert response.status_code == 200
@@ -207,7 +209,7 @@ def test_chat_stream_hybrid_runs_doc_and_db_paths(tmp_path):
         response = client.post(
             "/api/chat",
             json={
-                "message": "订单 RD0792504250068 里新创碳谷生产什么型号？",
+                "message": "\u8ba2\u5355 RD0792504250068 \u91cc\u65b0\u521b\u78b3\u8c37\u751f\u4ea7\u4ec0\u4e48\u578b\u53f7\uff1f",
                 "kb_id": "kb1",
                 "stream": True,
             },
@@ -266,10 +268,44 @@ def _db_service_with_order_row() -> DbService:
         InMemorySqlExecutor(
             {
                 (
-                    "order_info",
+                    "sales_order",
                     "RD0792504250068",
                 ): [["RD0792504250068", "PP", "T700", "1000", "客户A", "5", "2026-06-01"]]
             }
+        ),
+        catalog=_db_test_catalog(),
+    )
+
+
+def _db_test_catalog() -> QueryCatalog:
+    return build_query_catalog(
+        AppConfig(
+            governed_query=GovernedQueryConfig(
+                catalog=[
+                    QueryCatalogItemConfig(
+                        id="sales_order_detail",
+                        query_type="sales_order",
+                        db_slot="sales_db",
+                        required_slots=["order_no"],
+                        roles=["system"],
+                        max_rows=1,
+                        sql=(
+                            "SELECT ORDERNUM, CATEGORY, PRODUCT_MODEL, PRICE, CUSTOMER_NAME, "
+                            "QUANTITY, PICKUP_TIME FROM DISSUSER.OR_ORDER "
+                            "WHERE ORDERNUM = :order_no AND ROWNUM <= 1"
+                        ),
+                        result_fields=[
+                            "ORDERNUM",
+                            "CATEGORY",
+                            "PRODUCT_MODEL",
+                            "PRICE",
+                            "CUSTOMER_NAME",
+                            "QUANTITY",
+                            "PICKUP_TIME",
+                        ],
+                    )
+                ]
+            )
         )
     )
 

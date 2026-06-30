@@ -47,3 +47,36 @@ def test_db_factory_test_env_uses_in_memory_executor():
     )
 
     assert executor.execute(query) == []
+
+
+def test_db_factory_routes_oracle_slot_by_driver(monkeypatch):
+    created = []
+
+    class _FakeOracleExecutor:
+        def execute(self, _query):
+            return [["ok"]]
+
+    def fake_build_oracle(config):
+        created.append(config)
+        return _FakeOracleExecutor()
+
+    monkeypatch.setattr("app.infrastructure.db.factory._build_oracle_executor", fake_build_oracle)
+    settings = Settings(app_env="dev")
+    config = AppConfig(
+        databases={
+            "business_db_1": DatabaseSlotConfig(
+                enabled=True,
+                driver="oracle+oracledb",
+                host="127.0.0.1",
+                port=1521,
+                service_name="ORCLPDB1",
+                user="readonly",
+            )
+        }
+    )
+
+    executor = build_sql_executor(settings, config)
+    query = SqlQuery(sql="SELECT 1 FROM dual", db_slot="business_db_1", query_type="order_info")
+
+    assert executor.execute(query) == [["ok"]]
+    assert created and created[0].driver == "oracle+oracledb"

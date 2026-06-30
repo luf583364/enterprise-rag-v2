@@ -66,7 +66,7 @@ class Container:
     def __init__(self) -> None:
         settings = get_settings()
         app_config = get_app_config()
-        self.embedding_provider = build_embedding_provider(settings)
+        self.embedding_provider = build_embedding_provider(settings, app_config)
         self.kb_registry = InMemoryKnowledgeRegistry()
         self.vector_store = InMemoryVectorStore(embedder=self.embedding_provider)
         self.parser_router = ParserRouter()
@@ -79,7 +79,7 @@ class Container:
             self.table_fact_repo, self.vector_store, collection=_COLLECTION
         )
         self.retrieval_service = RetrievalService(self.retrieval_planner)
-        self.generator = build_llm_generator(settings)
+        self.generator = build_llm_generator(settings, app_config)
         self.answer_service = AnswerService(self.retrieval_service, generator=self.generator)
         self.sql_executor = build_sql_executor(settings, app_config)
         self.query_catalog = build_query_catalog(app_config)

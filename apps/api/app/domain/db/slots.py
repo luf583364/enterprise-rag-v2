@@ -1,10 +1,7 @@
-"""DB slot extraction (P3, fix package 五 — splits V1's `_parse_flexible_query`).
+"""Deterministic DB slot extraction for governed queries.
 
-The slot guard in DTO form: `has_valid_slot` is False unless a real filter was
-found (order number / brand). The DB service refuses (`no_db_slots`) when False,
-never a full-table scan (V1's db_query_guard). Order-number extraction is the
-clean deterministic case (`RD\\d{8,16}`); robust CJK 牌号 extraction + an LLM
-fallback are the Codex/seam part (承接 E4) — this layer never guesses a value.
+Business identifiers are hard guards (iron law #5): order/express numbers are
+never overridden by model output and never interpolated into SQL.
 """
 
 from __future__ import annotations
@@ -14,11 +11,26 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-DbQueryType = Literal["order_info", "brand_info", "order_by_brand", "unknown"]
+DbQueryType = Literal[
+    "sales_order",
+    "express_order",
+    "express_by_order",
+    "order_info",
+    "brand_info",
+    "order_by_brand",
+    "unknown",
+]
 
-# order number, e.g. RD0792504250068 (V1 RD\d{8,16}) — never overridden by model
-_ORDER_RE = re.compile(r"RD\d{8,16}", re.IGNORECASE)
-# Product model / brand tokens. Order numbers stay above this guard and win.
+_ORDER_RE = re.compile(r"(?:RD|EP)\d{8,16}", re.IGNORECASE)
+_LOGISTICS_KEYWORDS = (
+    "\u7269\u6d41",  # logistics
+    "\u8fd0\u5355",  # express waybill
+    "\u53d1\u8d27",  # shipment
+    "\u5230\u54ea",  # where is it
+    "\u627f\u8fd0",  # carrier
+)
+
+# V1 MySQL seam only. Do not map brand/model queries to the Oracle order tables.
 _BRAND_KEYWORD_RE = re.compile(
     r"(?:\u724c\u53f7|\u4ea7\u54c1\u724c\u53f7|\u5546\u54c1\u724c\u53f7|"
     r"\u578b\u53f7|\u4ea7\u54c1\u578b\u53f7)[:\uff1a\s]*"
@@ -30,16 +42,28 @@ _BRAND_RE = re.compile(
     r"\d{2,5}[A-Z]?(?![A-Za-z0-9])",
     re.IGNORECASE,
 )
-_ORDER_KEYWORDS = ("订单", "提货", "配送", "客户")
-_BRAND_KEYWORDS = ("牌号", "产品牌号", "商品牌号", "型号", "产品型号", "库存")
+_ORDER_KEYWORDS = (
+    "\u8ba2\u5355",
+    "\u63d0\u8d27",
+    "\u914d\u9001",
+    "\u5ba2\u6237",
+)
+_BRAND_KEYWORDS = (
+    "\u724c\u53f7",
+    "\u4ea7\u54c1\u724c\u53f7",
+    "\u5546\u54c1\u724c\u53f7",
+    "\u578b\u53f7",
+    "\u4ea7\u54c1\u578b\u53f7",
+    "\u5e93\u5b58",
+)
 
 
 class DbSlots(BaseModel):
     raw_query: str
     order_number: str | None = None
+    express_no: str | None = None
     brand_number: str | None = None
     query_type: DbQueryType = "unknown"
-    # (column, value) — parameterized; the SQL builder binds these, never f-strings
     filters: list[tuple[str, str]] = Field(default_factory=list)
 
     @property
@@ -51,29 +75,51 @@ def extract_slots(query: str) -> DbSlots:
     text = query.strip()
     order_match = _ORDER_RE.search(text)
     if order_match:
-        order = order_match.group(0).upper()
+        identifier = order_match.group(0).upper()
+        if identifier.startswith("EP"):
+            return DbSlots(
+                raw_query=text,
+                express_no=identifier,
+                query_type="express_order",
+                filters=[("EXPRESSNUM", identifier)],
+            )
+
+        if _has_logistics_intent(text):
+            return DbSlots(
+                raw_query=text,
+                order_number=identifier,
+                query_type="express_by_order",
+                filters=[("ORDERNUMS", identifier)],
+            )
+
         return DbSlots(
             raw_query=text,
-            order_number=order,
-            query_type="order_info",
-            filters=[("订单号", order)],
+            order_number=identifier,
+            query_type="sales_order",
+            filters=[("ORDERNUM", identifier)],
         )
 
     brand_match = _BRAND_KEYWORD_RE.search(text) or _BRAND_RE.search(text)
     if brand_match:
         brand = (brand_match.groupdict().get("brand") or brand_match.group(0)).upper()
-        brand = brand.replace("－", "-")
-        wants_orders = any(k in text for k in _ORDER_KEYWORDS)
+        brand = brand.replace("\uff0d", "-")
+        wants_orders = any(keyword in text for keyword in _ORDER_KEYWORDS)
         return DbSlots(
             raw_query=text,
             brand_number=brand,
             query_type="order_by_brand" if wants_orders else "brand_info",
-            filters=[("商品牌号", brand)],
+            filters=[("brand_number", brand)],
         )
 
-    if any(k in text for k in _ORDER_KEYWORDS):
-        return DbSlots(raw_query=text, query_type="order_info")
-    if any(k in text for k in _BRAND_KEYWORDS):
+    if any(keyword in text for keyword in _LOGISTICS_KEYWORDS):
+        return DbSlots(raw_query=text, query_type="express_order")
+    if any(keyword in text for keyword in _ORDER_KEYWORDS):
+        return DbSlots(raw_query=text, query_type="sales_order")
+    if any(keyword in text for keyword in _BRAND_KEYWORDS):
         return DbSlots(raw_query=text, query_type="brand_info")
 
     return DbSlots(raw_query=text, query_type="unknown")
+
+
+def _has_logistics_intent(text: str) -> bool:
+    return any(keyword in text for keyword in _LOGISTICS_KEYWORDS)

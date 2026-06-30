@@ -55,6 +55,8 @@ def decide_route(
 
 
 def _db_reason(slots: DbSlots) -> list[str]:
+    if slots.express_no:
+        return ["DB_EXPRESS_ID_FOUND"]
     if slots.order_number:
         return ["DB_ORDER_ID_FOUND"]
     if slots.brand_number:

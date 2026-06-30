@@ -14,21 +14,26 @@ from pathlib import Path
 from typing import Any, Literal
 
 import yaml
+from dotenv import dotenv_values
 from pydantic import BaseModel, Field
 
 _REPO_ROOT = Path(__file__).resolve().parents[4]
 _API_CONFIG_DIR = _REPO_ROOT / "apps" / "api" / "config"
 _EXAMPLE_CONFIG = _API_CONFIG_DIR / "application.example.yaml"
 _LOCAL_CONFIG = _API_CONFIG_DIR / "application.local.yaml"
+_DOTENV = _REPO_ROOT / ".env"
 _ENV_PATTERN = re.compile(r"\$\{([A-Z0-9_]+)\}")
 
 
 class DatabaseSlotConfig(BaseModel):
     enabled: bool = False
-    driver: Literal["mysql+pymysql"] = "mysql+pymysql"
+    driver: Literal["mysql+pymysql", "oracle+oracledb"] = "mysql+pymysql"
     host: str = ""
     port: int = 3306
     database: str = ""
+    service_name: str = ""
+    sid: str = ""
+    dsn: str = ""
     user: str = ""
     password: str = ""
     charset: str = "utf8mb4"
@@ -39,9 +44,15 @@ class DatabaseSlotConfig(BaseModel):
     write_timeout: int = 30
     require_non_root: bool = True
     readonly: bool = True
+    oracle_client_lib_dir: str = ""
 
     @property
     def is_complete(self) -> bool:
+        if self.driver == "oracle+oracledb":
+            return bool(
+                self.user
+                and (self.dsn or (self.host and (self.service_name or self.sid or self.database)))
+            )
         return bool(self.host and self.user and self.database)
 
 
@@ -79,6 +90,7 @@ class AppConfig(BaseModel):
     router_lora: dict[str, Any] = Field(default_factory=dict)
     docs: dict[str, Any] = Field(default_factory=dict)
     databases: dict[str, DatabaseSlotConfig] = Field(default_factory=dict)
+    enum_labels: dict[str, dict[str, str]] = Field(default_factory=dict)
     governed_query: GovernedQueryConfig = Field(default_factory=GovernedQueryConfig)
 
 
@@ -87,7 +99,7 @@ def load_app_config(path: Path | str | None = None) -> AppConfig:
     override = Path(path) if path else _runtime_config_path()
     if override and override.exists():
         data = _deep_merge(data, _read_yaml(override))
-    return AppConfig.model_validate(_expand_env(data))
+    return AppConfig.model_validate(_expand_env(data, _env_values()))
 
 
 @lru_cache
@@ -121,11 +133,21 @@ def _deep_merge(base: dict[str, Any], override: dict[str, Any]) -> dict[str, Any
     return merged
 
 
-def _expand_env(value: Any) -> Any:
+def _env_values() -> dict[str, str]:
+    values = {
+        key: str(value)
+        for key, value in dotenv_values(_DOTENV).items()
+        if key and value is not None
+    }
+    values.update(os.environ)
+    return values
+
+
+def _expand_env(value: Any, env: dict[str, str]) -> Any:
     if isinstance(value, dict):
-        return {key: _expand_env(item) for key, item in value.items()}
+        return {key: _expand_env(item, env) for key, item in value.items()}
     if isinstance(value, list):
-        return [_expand_env(item) for item in value]
+        return [_expand_env(item, env) for item in value]
     if isinstance(value, str):
-        return _ENV_PATTERN.sub(lambda match: os.getenv(match.group(1), ""), value)
+        return _ENV_PATTERN.sub(lambda match: env.get(match.group(1), ""), value)
     return value
