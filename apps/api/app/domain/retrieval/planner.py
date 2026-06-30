@@ -37,7 +37,12 @@ class RetrievalPlanner:
             items.extend(_evidence_from_fact(f) for f in facts)
             table_fact_hits = len(facts)
 
-        scored = self._vector.query(self._collection, query, top_k=top_k, where={"kb_id": kb_id})
+        scored = self._vector.query(
+            self._collection,
+            query,
+            top_k=top_k,
+            where={"kb_id": kb_id, "enabled": True},
+        )
         items.extend(_evidence_from_chunk(s) for s in scored)
 
         return EvidencePack(

@@ -43,6 +43,7 @@ async def upload_document(
 
     file_id = uuid.uuid4().hex
     path = container.file_store.save(kb_id, file_id, content, suffix=validation.suffix)
+    container.file_store.set_enabled(kb_id, file_id, True)
     job = IngestionJob(
         job_id=uuid.uuid4().hex,
         kb_id=kb_id,
@@ -52,6 +53,8 @@ async def upload_document(
     )
     container.jobs[job.job_id] = job
     result = container.ingestion_service.ingest(job, path=str(path), doc_company=doc_company)
+    if result.quality_stats is not None:
+        container.file_quality_stats[file_id] = result.quality_stats
     return result.job
 
 

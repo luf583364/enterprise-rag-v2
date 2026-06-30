@@ -2,7 +2,7 @@
 
 Skeleton: KB list/create/get + per-KB file list/detail + summary are wired to the
 in-memory registry/jobs. File lifecycle (enable/disable/delete/download/reprocess)
-and vector ops return 501 with a TODO — Codex implements them against the existing
+and vector ops are implemented against the existing
 FileStore / IngestionService / VectorStore. The route + DTO + auth surface is final.
 
 Iron law #9/#10: results never leak absolute paths / internal ids beyond the DTO.
@@ -10,18 +10,28 @@ Iron law #9/#10: results never leak absolute paths / internal ids beyond the DTO
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, HTTPException, status
+import uuid
+from io import BytesIO
+from urllib.parse import quote
+
+from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi.responses import StreamingResponse
 
 from app.api.auth import require_api_key
 from app.application.container import Container, get_container
 from app.core.flags import require_flag
+from app.domain.ingestion.models import IngestionJob
 from app.domain.knowledge_base.registry import DuplicateKnowledgeBase
+from app.domain.observability.models import AuditRecord
 from app.schemas.admin import (
     ActionResult,
+    AdminChunk,
     AdminFile,
     AdminKb,
     AdminSummary,
+    CollectionStat,
     CreateKbRequest,
+    FileChunksResponse,
 )
 
 router = APIRouter(
@@ -31,26 +41,22 @@ router = APIRouter(
 )
 
 
-def _not_implemented(what: str) -> HTTPException:
-    return HTTPException(
-        status_code=status.HTTP_501_NOT_IMPLEMENTED,
-        detail=f"not_implemented: {what} (P4-C TODO codex)",
-    )
-
-
 def _files_for_kb(container: Container, kb_id: str) -> list[AdminFile]:
-    return [
-        AdminFile(
-            file_id=job.file_id,
-            kb_id=job.kb_id,
-            filename=job.file_name,
-            content_type=job.content_type,
-            status=job.status.value,
-            error=job.error,
-        )
-        for job in container.jobs.values()
-        if job.kb_id == kb_id
-    ]
+    return [_admin_file(container, job) for job in container.jobs.values() if job.kb_id == kb_id]
+
+
+def _admin_file(container: Container, job: IngestionJob) -> AdminFile:
+    enabled = container.file_store.is_enabled(job.kb_id, job.file_id, default=job.enabled)
+    job.enabled = enabled
+    return AdminFile(
+        file_id=job.file_id,
+        kb_id=job.kb_id,
+        filename=job.file_name,
+        content_type=job.content_type,
+        status=job.status.value,
+        enabled=enabled,
+        error=job.error,
+    )
 
 
 # ---- KB CRUD -------------------------------------------------------------
@@ -77,9 +83,30 @@ def create_kb(req: CreateKbRequest, container: Container = Depends(get_container
 
 
 @router.delete("/kb/{kb_id}", response_model=ActionResult)
-def delete_kb(kb_id: str) -> ActionResult:
-    # TODO(codex): registry.delete + cascade (vectors/jobs) behind a confirm.
-    raise _not_implemented(f"delete kb {kb_id}")
+def delete_kb(kb_id: str, container: Container = Depends(get_container)) -> ActionResult:
+    if container.kb_registry.get(kb_id) is None:
+        raise HTTPException(status_code=404, detail="kb not found")
+    jobs = [job for job in container.jobs.values() if job.kb_id == kb_id]
+    vector_deleted = 0
+    facts_deleted = 0
+    raw_deleted = 0
+    for job in jobs:
+        vector_deleted += container.vector_store.delete_by_file(container.collection, job.file_id)
+        facts_deleted += container.table_fact_repo.delete_by_file(job.file_id)
+        raw_deleted += int(container.file_store.delete(job.kb_id, job.file_id))
+        container.file_quality_stats.pop(job.file_id, None)
+        container.jobs.pop(job.job_id, None)
+    raw_deleted += container.file_store.delete_kb(kb_id)
+    container.kb_registry.delete(kb_id)
+    return ActionResult(
+        detail=f"deleted kb {kb_id}",
+        fields={
+            "jobs_deleted": str(len(jobs)),
+            "vectors_deleted": str(vector_deleted),
+            "facts_deleted": str(facts_deleted),
+            "raw_files_deleted": str(raw_deleted),
+        },
+    )
 
 
 # ---- Files (lifecycle) ---------------------------------------------------
@@ -94,56 +121,125 @@ def list_files(kb_id: str, container: Container = Depends(get_container)) -> lis
 
 @router.get("/files/{file_id}", response_model=AdminFile)
 def get_file(file_id: str, container: Container = Depends(get_container)) -> AdminFile:
-    for job in container.jobs.values():
-        if job.file_id == file_id:
-            return AdminFile(
-                file_id=job.file_id,
-                kb_id=job.kb_id,
-                filename=job.file_name,
-                content_type=job.content_type,
-                status=job.status.value,
-                error=job.error,
-            )
-    raise HTTPException(status_code=404, detail="file not found")
+    return _admin_file(container, _job_by_file(container, file_id))
 
 
 @router.post("/files/{file_id}/enable", response_model=ActionResult)
-def enable_file(file_id: str, enabled: bool = True) -> ActionResult:
-    # TODO(codex): persist enabled flag; disabled files excluded from retrieval.
-    raise _not_implemented(f"set enabled={enabled} for file {file_id}")
+def enable_file(
+    file_id: str,
+    enabled: bool = True,
+    container: Container = Depends(get_container),
+) -> ActionResult:
+    job = _job_by_file(container, file_id)
+    if enabled:
+        container.file_store.set_enabled(job.kb_id, file_id, True)
+        result = _reprocess_job(container, job, enabled=True)
+        return ActionResult(
+            detail=f"enabled and reprocessed file {file_id}",
+            fields={
+                "status": result.job.status.value,
+                "chunk_count": str(result.chunk_count),
+                "fact_count": str(result.fact_count),
+            },
+        )
+    job.enabled = False
+    container.file_store.set_enabled(job.kb_id, file_id, False)
+    vectors_deleted = container.vector_store.delete_by_file(container.collection, file_id)
+    facts_deleted = container.table_fact_repo.delete_by_file(file_id)
+    return ActionResult(
+        detail=f"disabled file {file_id}",
+        fields={"vectors_deleted": str(vectors_deleted), "facts_deleted": str(facts_deleted)},
+    )
 
 
 @router.delete("/files/{file_id}", response_model=ActionResult)
-def delete_file(file_id: str) -> ActionResult:
-    # TODO(codex): FileStore delete + vector delete_by_file (idempotent).
-    raise _not_implemented(f"delete file {file_id}")
+def delete_file(file_id: str, container: Container = Depends(get_container)) -> ActionResult:
+    job = _job_by_file(container, file_id)
+    vectors_deleted = container.vector_store.delete_by_file(container.collection, file_id)
+    facts_deleted = container.table_fact_repo.delete_by_file(file_id)
+    raw_deleted = container.file_store.delete(job.kb_id, file_id)
+    container.file_quality_stats.pop(file_id, None)
+    container.jobs.pop(job.job_id, None)
+    return ActionResult(
+        detail=f"deleted file {file_id}",
+        fields={
+            "vectors_deleted": str(vectors_deleted),
+            "facts_deleted": str(facts_deleted),
+            "raw_deleted": str(raw_deleted).lower(),
+        },
+    )
 
 
 @router.get("/files/{file_id}/download")
-def download_file(file_id: str) -> None:
-    # TODO(codex): stream raw bytes from FileStore (no absolute path in response).
-    raise _not_implemented(f"download file {file_id}")
+def download_file(file_id: str, container: Container = Depends(get_container)) -> StreamingResponse:
+    job = _job_by_file(container, file_id)
+    data = container.file_store.read(job.kb_id, file_id)
+    if data is None:
+        raise HTTPException(status_code=404, detail="raw file not found")
+    filename = quote(job.file_name, safe="")
+    return StreamingResponse(
+        BytesIO(data),
+        media_type=job.content_type or "application/octet-stream",
+        headers={"Content-Disposition": f"attachment; filename*=UTF-8''{filename}"},
+    )
 
 
 @router.post("/files/{file_id}/reprocess", response_model=ActionResult)
-def reprocess_file(file_id: str) -> ActionResult:
-    # TODO(codex): re-run IngestionService.ingest (delete-by-file then rebuild).
-    raise _not_implemented(f"reprocess file {file_id}")
+def reprocess_file(file_id: str, container: Container = Depends(get_container)) -> ActionResult:
+    job = _job_by_file(container, file_id)
+    result = _reprocess_job(container, job, enabled=job.enabled)
+    return ActionResult(
+        detail=f"reprocessed file {file_id}",
+        fields={
+            "status": result.job.status.value,
+            "chunk_count": str(result.chunk_count),
+            "fact_count": str(result.fact_count),
+        },
+    )
+
+
+@router.get("/files/{file_id}/chunks", response_model=FileChunksResponse)
+def file_chunks(file_id: str, container: Container = Depends(get_container)) -> FileChunksResponse:
+    _job_by_file(container, file_id)
+    records = container.vector_store.list_by_file(container.collection, file_id)
+    return FileChunksResponse(
+        file_id=file_id,
+        chunks=[
+            AdminChunk(
+                chunk_id=record.id,
+                text_preview=" ".join(record.text.split())[:240],
+                chunk_type=str(record.metadata.get("chunk_type") or ""),
+                page=record.metadata.get("page"),
+                source_span=record.metadata.get("source_span"),
+            )
+            for record in records
+        ],
+        quality_stats=container.file_quality_stats.get(file_id, {}),
+    )
 
 
 # ---- Vector / collections ------------------------------------------------
 
 
-@router.get("/vector/collections")
-def vector_collections() -> None:
-    # TODO(codex): VectorStore collection stats (counts per kb collection).
-    raise _not_implemented("vector collection stats")
+@router.get("/vector/collections", response_model=list[CollectionStat])
+def vector_collections(container: Container = Depends(get_container)) -> list[CollectionStat]:
+    return [
+        CollectionStat(collection=collection, vector_count=count)
+        for collection, count in sorted(container.vector_store.collections().items())
+    ]
 
 
 @router.post("/vector/clear", response_model=ActionResult)
-def vector_clear() -> ActionResult:
-    # TODO(codex): clear/rebuild collection (ops action, audit it).
-    raise _not_implemented("vector clear")
+def vector_clear(
+    collection: str | None = Query(default=None),
+    container: Container = Depends(get_container),
+) -> ActionResult:
+    deleted = container.vector_store.clear(collection)
+    _record_vector_clear_audit(container, deleted, collection)
+    return ActionResult(
+        detail="cleared vector collection" if collection else "cleared all vector collections",
+        fields={"collection": collection or "*", "vectors_deleted": str(deleted)},
+    )
 
 
 # ---- Summary -------------------------------------------------------------
@@ -155,5 +251,54 @@ def summary(container: Container = Depends(get_container)) -> AdminSummary:
     return AdminSummary(
         kb_count=len(kb_ids),
         file_count=len(container.jobs),
-        collection_count=len(kb_ids),  # TODO(codex): real collection count from VectorStore
+        collection_count=len(container.vector_store.collections()),
     )
+
+
+def _job_by_file(container: Container, file_id: str) -> IngestionJob:
+    for job in container.jobs.values():
+        if job.file_id == file_id:
+            return job
+    raise HTTPException(status_code=404, detail="file not found")
+
+
+def _reprocess_job(container: Container, job: IngestionJob, *, enabled: bool):
+    path = container.file_store.path_for_file(job.kb_id, job.file_id)
+    if path is None:
+        raise HTTPException(status_code=404, detail="raw file not found")
+    container.vector_store.delete_by_file(container.collection, job.file_id)
+    container.table_fact_repo.delete_by_file(job.file_id)
+    container.file_quality_stats.pop(job.file_id, None)
+    fresh = IngestionJob(
+        job_id=job.job_id,
+        kb_id=job.kb_id,
+        file_id=job.file_id,
+        file_name=job.file_name,
+        content_type=job.content_type,
+        enabled=enabled,
+    )
+    container.file_store.set_enabled(job.kb_id, job.file_id, enabled)
+    container.jobs[job.job_id] = fresh
+    result = container.ingestion_service.ingest(fresh, path=str(path))
+    if result.quality_stats is not None:
+        container.file_quality_stats[job.file_id] = result.quality_stats
+    return result
+
+
+def _record_vector_clear_audit(container: Container, deleted: int, collection: str | None) -> None:
+    try:
+        container.observability_sink.record_audit(
+            AuditRecord(
+                request_id=str(uuid.uuid4()),
+                db_slot="vector",
+                query_id="vector_clear",
+                query_type="admin_vector_clear",
+                slot_keys=["collection"] if collection else [],
+                row_count=deleted,
+                outcome="ok",
+                reason="admin_clear",
+                latency_ms=0,
+            )
+        )
+    except Exception:
+        return None

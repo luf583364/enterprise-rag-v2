@@ -6,7 +6,14 @@ import { defineStore } from "pinia";
 import { computed, ref } from "vue";
 
 import { adminApi } from "@/api/admin";
-import type { AdminFile, AdminKb } from "@/types/admin";
+import type {
+  AdminFile,
+  AdminKb,
+  AuditRecord,
+  CollectionStat,
+  FileChunksResponse,
+  QueryLogRecord,
+} from "@/types/admin";
 
 const _API_KEY_STORAGE = "v2_admin_api_key";
 
@@ -14,10 +21,15 @@ export const useAdminStore = defineStore("admin", () => {
   const apiKey = ref(sessionStorage.getItem(_API_KEY_STORAGE) ?? "");
   const kbs = ref<AdminKb[]>([]);
   const files = ref<AdminFile[]>([]);
+  const fileChunks = ref<FileChunksResponse | null>(null);
+  const queryLogs = ref<QueryLogRecord[]>([]);
+  const auditLogs = ref<AuditRecord[]>([]);
+  const collections = ref<CollectionStat[]>([]);
   const selectedKbId = ref<string | null>(null);
   const selectedFileId = ref<string | null>(null);
   const error = ref<string | null>(null);
   const loading = ref(false);
+  const detailLoading = ref(false);
 
   const selectedFile = computed<AdminFile | null>(
     () => files.value.find((file) => file.file_id === selectedFileId.value) ?? null,
@@ -31,19 +43,70 @@ export const useAdminStore = defineStore("admin", () => {
   async function loadKbs(): Promise<void> {
     await run(async () => {
       kbs.value = await adminApi.listKbs(apiKey.value);
+      collections.value = await adminApi.vectorCollections(apiKey.value);
     });
   }
 
   async function selectKb(kbId: string): Promise<void> {
     selectedKbId.value = kbId;
     selectedFileId.value = null;
+    fileChunks.value = null;
     await run(async () => {
       files.value = await adminApi.listFiles(apiKey.value, kbId);
     });
   }
 
-  function selectFile(fileId: string): void {
+  async function selectFile(fileId: string): Promise<void> {
     selectedFileId.value = fileId;
+    await loadFileDetail(fileId);
+  }
+
+  async function loadFileDetail(fileId: string): Promise<void> {
+    detailLoading.value = true;
+    error.value = null;
+    try {
+      const [chunks, queries, audit, vectorStats] = await Promise.all([
+        adminApi.fileChunks(apiKey.value, fileId),
+        adminApi.queryLogs(apiKey.value),
+        adminApi.auditLogs(apiKey.value),
+        adminApi.vectorCollections(apiKey.value),
+      ]);
+      fileChunks.value = chunks;
+      queryLogs.value = queries;
+      auditLogs.value = audit;
+      collections.value = vectorStats;
+    } catch (caught) {
+      error.value = caught instanceof Error ? caught.message : String(caught);
+    } finally {
+      detailLoading.value = false;
+    }
+  }
+
+  async function refreshTrace(): Promise<void> {
+    await run(async () => {
+      const [queries, audit, vectorStats] = await Promise.all([
+        adminApi.queryLogs(apiKey.value),
+        adminApi.auditLogs(apiKey.value),
+        adminApi.vectorCollections(apiKey.value),
+      ]);
+      queryLogs.value = queries;
+      auditLogs.value = audit;
+      collections.value = vectorStats;
+    });
+  }
+
+  async function refreshFiles(): Promise<void> {
+    if (!selectedKbId.value) {
+      return;
+    }
+    await selectKb(selectedKbId.value);
+  }
+
+  async function clearVectors(): Promise<void> {
+    await run(async () => {
+      await adminApi.clearVectors(apiKey.value);
+      collections.value = await adminApi.vectorCollections(apiKey.value);
+    });
   }
 
   async function run(action: () => Promise<void>): Promise<void> {
@@ -62,14 +125,23 @@ export const useAdminStore = defineStore("admin", () => {
     apiKey,
     kbs,
     files,
+    fileChunks,
+    queryLogs,
+    auditLogs,
+    collections,
     selectedKbId,
     selectedFileId,
     selectedFile,
     error,
     loading,
+    detailLoading,
     setApiKey,
     loadKbs,
     selectKb,
     selectFile,
+    loadFileDetail,
+    refreshTrace,
+    refreshFiles,
+    clearVectors,
   };
 });

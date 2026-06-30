@@ -82,6 +82,7 @@ class Container:
         self.retrieval_planner = RetrievalPlanner(
             self.table_fact_repo, self.vector_store, collection=_COLLECTION
         )
+        self.collection = _COLLECTION
         self.retrieval_service = RetrievalService(self.retrieval_planner)
         self.generator = build_llm_generator(settings, app_config)
         self.answer_service = AnswerService(self.retrieval_service, generator=self.generator)
@@ -94,6 +95,7 @@ class Container:
             observability_sink=self.observability_sink,
         )
         self.jobs: dict[str, IngestionJob] = {}
+        self.file_quality_stats: dict[str, dict[str, int]] = {}
         # TM-1: tables are auto-inferred; high-confidence → facts, low → review
         # queue / kept as text. No column is ever guessed (D5 discipline).
         self.ingestion_service = IngestionService(

@@ -36,3 +36,6 @@ class InMemoryKnowledgeRegistry:
 
     def list(self) -> list[KnowledgeBase]:
         return list(self._kbs.values())
+
+    def delete(self, kb_id: str) -> bool:
+        return self._kbs.pop(kb_id, None) is not None

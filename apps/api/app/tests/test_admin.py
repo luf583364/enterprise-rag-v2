@@ -3,6 +3,10 @@ from fastapi.testclient import TestClient
 from app.application.container import Container, get_container
 from app.core.config import Settings, get_settings
 from app.core.flags import require_flag
+from app.domain.ingestion.models import IngestionJob, IngestionStatus
+from app.domain.table_facts.models import TableFact
+from app.infrastructure.observability.jsonl_sink import JsonlSink
+from app.infrastructure.storage.file_store import FileStore
 from app.main import app
 
 client = TestClient(app)
@@ -52,16 +56,132 @@ def test_admin_kb_create_list_and_files_roundtrip():
         app.dependency_overrides.clear()
 
 
-def test_admin_unimplemented_mutations_return_501():
-    container = Container()
+def test_admin_file_lifecycle_download_chunks_and_reprocess(tmp_path):
+    container = _container_with_text_file(tmp_path)
     _enable_admin(container, api_key=_SECRET)
     headers = {"X-API-Key": _SECRET}
     try:
-        assert client.delete("/api/admin/kb/kb1", headers=headers).status_code == 501
-        assert client.post("/api/admin/files/f1/reprocess", headers=headers).status_code == 501
-        assert client.post("/api/admin/vector/clear", headers=headers).status_code == 501
+        files = client.get("/api/admin/kb/kb1/files", headers=headers).json()
+        assert files[0]["enabled"] is True
+
+        chunks = client.get("/api/admin/files/f1/chunks", headers=headers).json()
+        assert chunks["file_id"] == "f1"
+        assert chunks["chunks"]
+        assert chunks["quality_stats"]["kept"] >= 1
+
+        downloaded = client.get("/api/admin/files/f1/download", headers=headers)
+        assert downloaded.status_code == 200
+        assert downloaded.content.startswith(b"admin lifecycle")
+        assert str(tmp_path) not in str(downloaded.headers)
+
+        container.table_fact_repo.add_many([_table_fact("f1")])
+        assert container.table_fact_repo.all("kb1")
+
+        disabled = client.post(
+            "/api/admin/files/f1/enable?enabled=false",
+            headers=headers,
+        )
+        assert disabled.status_code == 200
+        assert container.jobs["j1"].enabled is False
+        assert container.file_store.is_enabled("kb1", "f1") is False
+        assert container.vector_store.count(container.collection) == 0
+        assert container.table_fact_repo.all("kb1") == []
+
+        disabled_reprocess = client.post("/api/admin/files/f1/reprocess", headers=headers)
+        assert disabled_reprocess.status_code == 200
+        assert container.jobs["j1"].enabled is False
+        assert container.table_fact_repo.all("kb1") == []
+        assert all(
+            record.metadata["enabled"] is False
+            for record in container.vector_store.list_by_file(container.collection, "f1")
+        )
+
+        enabled = client.post("/api/admin/files/f1/enable?enabled=true", headers=headers)
+        assert enabled.status_code == 200
+        assert container.jobs["j1"].enabled is True
+        assert container.file_store.is_enabled("kb1", "f1") is True
+        assert container.vector_store.count(container.collection) >= 1
+
+        reprocessed = client.post("/api/admin/files/f1/reprocess", headers=headers)
+        assert reprocessed.status_code == 200
+        assert reprocessed.json()["fields"]["status"] == IngestionStatus.ready.value
+
+        deleted = client.delete("/api/admin/files/f1", headers=headers)
+        assert deleted.status_code == 200
+        assert "j1" not in container.jobs
+        assert not container.file_store.exists("kb1", "f1", suffix=".txt")
     finally:
         app.dependency_overrides.clear()
+
+
+def test_admin_delete_kb_cascades_jobs_vectors_and_raw_files(tmp_path):
+    container = _container_with_text_file(tmp_path)
+    _enable_admin(container, api_key=_SECRET)
+    headers = {"X-API-Key": _SECRET}
+    try:
+        deleted = client.delete("/api/admin/kb/kb1", headers=headers)
+
+        assert deleted.status_code == 200
+        assert container.kb_registry.get("kb1") is None
+        assert container.jobs == {}
+        assert container.vector_store.count(container.collection) == 0
+        assert not container.file_store.exists("kb1", "f1", suffix=".txt")
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_admin_vector_collections_and_clear_writes_audit(tmp_path):
+    container = _container_with_text_file(tmp_path)
+    container.observability_sink = JsonlSink(tmp_path / "logs")
+    _enable_admin(container, api_key=_SECRET)
+    headers = {"X-API-Key": _SECRET}
+    try:
+        collections = client.get("/api/admin/vector/collections", headers=headers)
+        assert collections.status_code == 200
+        assert collections.json()[0]["vector_count"] >= 1
+
+        cleared = client.post("/api/admin/vector/clear", headers=headers)
+        assert cleared.status_code == 200
+        assert container.vector_store.count(container.collection) == 0
+        audit = container.observability_sink.read_audit()
+        assert audit[-1].query_id == "vector_clear"
+        assert audit[-1].outcome == "ok"
+    finally:
+        app.dependency_overrides.clear()
+
+
+def _container_with_text_file(tmp_path) -> Container:
+    container = Container()
+    container.file_store = FileStore(tmp_path / "raw")
+    container.kb_registry.create("kb1", "KB One")
+    text = b"admin lifecycle chunk text for retrieval and quality preview"
+    path = container.file_store.save("kb1", "f1", text, suffix=".txt")
+    job = IngestionJob(
+        job_id="j1",
+        kb_id="kb1",
+        file_id="f1",
+        file_name="source.txt",
+        content_type="text/plain",
+    )
+    container.jobs[job.job_id] = job
+    result = container.ingestion_service.ingest(job, str(path))
+    assert result.job.status is IngestionStatus.ready
+    assert result.quality_stats is not None
+    container.file_quality_stats[job.file_id] = result.quality_stats
+    return container
+
+
+def _table_fact(file_id: str) -> TableFact:
+    return TableFact(
+        fact_id=f"{file_id}:row1",
+        kb_id="kb1",
+        file_id=file_id,
+        table_id="t1",
+        row_id="row1",
+        company="新创碳谷",
+        product_model="T700",
+        row_text="新创碳谷 T700",
+    )
 
 
 def _enable_admin(container: Container, *, api_key: str) -> None:

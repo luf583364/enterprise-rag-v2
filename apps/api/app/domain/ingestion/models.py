@@ -55,6 +55,7 @@ class IngestionJob(BaseModel):
     file_name: str
     content_type: str
     status: IngestionStatus = IngestionStatus.uploaded
+    enabled: bool = True
     error: str | None = None
     created_at: datetime = Field(default_factory=_now)
     updated_at: datetime = Field(default_factory=_now)

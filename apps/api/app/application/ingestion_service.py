@@ -111,9 +111,14 @@ class IngestionService:
 
             # Idempotent rebuild: drop this file's prior derived rows first.
             self._vector_store.delete_by_file(self._collection, job.file_id)
+            for record in kept_records:
+                record.metadata["enabled"] = job.enabled
             self._vector_store.upsert(self._collection, kept_records)
             self._table_fact_repo.delete_by_file(job.file_id)
-            self._table_fact_repo.add_many(facts)
+            if job.enabled:
+                self._table_fact_repo.add_many(facts)
+            else:
+                facts = []
             job.transition_to(IngestionStatus.indexed)
 
             job.transition_to(IngestionStatus.ready)

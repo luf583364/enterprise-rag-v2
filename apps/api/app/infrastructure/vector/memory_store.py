@@ -35,7 +35,12 @@ def _overlap_score(query: str, text: str) -> float:
 def _matches(metadata: dict[str, Any], where: dict[str, Any] | None) -> bool:
     if not where:
         return True
-    return all(metadata.get(k) == v for k, v in where.items())
+    for key, value in where.items():
+        if key == "enabled" and value is True and key not in metadata:
+            continue
+        if metadata.get(key) != value:
+            return False
+    return True
 
 
 class InMemoryVectorStore(VectorStore):
@@ -84,6 +89,27 @@ class InMemoryVectorStore(VectorStore):
 
     def count(self, collection: str) -> int:
         return len(self._collections.get(collection, {}))
+
+    def list_by_file(self, collection: str, file_id: str) -> list[VectorRecord]:
+        return [
+            record
+            for record in self._collections.get(collection, {}).values()
+            if record.metadata.get("file_id") == file_id
+        ]
+
+    def collections(self) -> dict[str, int]:
+        return {name: len(records) for name, records in self._collections.items()}
+
+    def clear(self, collection: str | None = None) -> int:
+        if collection:
+            count = len(self._collections.get(collection, {}))
+            self._collections.pop(collection, None)
+            self._embeddings.pop(collection, None)
+            return count
+        count = sum(len(records) for records in self._collections.values())
+        self._collections.clear()
+        self._embeddings.clear()
+        return count
 
     def _query_by_lexical(
         self,

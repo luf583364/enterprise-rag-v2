@@ -35,6 +35,20 @@ class CollectionStat(BaseModel):
     vector_count: int = 0
 
 
+class AdminChunk(BaseModel):
+    chunk_id: str
+    text_preview: str
+    chunk_type: str = ""
+    page: int | None = None
+    source_span: str | None = None
+
+
+class FileChunksResponse(BaseModel):
+    file_id: str
+    chunks: list[AdminChunk] = Field(default_factory=list)
+    quality_stats: dict[str, int] = Field(default_factory=dict)
+
+
 class AdminSummary(BaseModel):
     kb_count: int = 0
     file_count: int = 0
