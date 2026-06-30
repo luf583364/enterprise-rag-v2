@@ -10,6 +10,7 @@ from __future__ import annotations
 import time
 import uuid
 from collections.abc import AsyncIterator
+from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from typing import Any
 
@@ -22,6 +23,8 @@ from app.domain.context.models import ContextResolution
 from app.domain.context.resolver import resolve_context
 from app.domain.db.models import DbResultDTO
 from app.domain.db.slots import extract_slots
+from app.domain.observability.models import QueryLogRecord
+from app.domain.observability.sink import NullSink, ObservabilitySink
 from app.domain.routing.router import RouteDecision, decide_route
 from app.schemas.chat import ChatRequest, ChatResponse
 from app.schemas.events import (
@@ -71,9 +74,12 @@ async def run_chat_stream(
     *,
     answer_service: AnswerService | None = None,
     db_service: DbService | None = None,
+    observability_sink: ObservabilitySink | None = None,
 ) -> AsyncIterator[BaseModel]:
     request_id = str(uuid.uuid4())
     started = time.monotonic()
+    sink = observability_sink or NullSink()
+    query_log = _QueryLogState(kb_id=request.kb_id)
     yield StartEvent(
         request_id=request_id,
         session_id=request.session_id,
@@ -85,6 +91,7 @@ async def run_chat_stream(
         yield _to_context_event(resolution)
 
         slots = extract_slots(resolution.standalone_query)
+        query_log.query_type = slots.query_type
         decision = decide_route(
             resolution.standalone_query,
             kb_id=request.kb_id,
@@ -96,14 +103,29 @@ async def run_chat_stream(
             reason=";".join(decision.reason_codes),
             flags=_route_flags(decision, request),
         )
+        query_log.route = decision.route
+        query_log.reason_codes = list(decision.reason_codes)
 
         if decision.route == "clarify":
+            query_log.refused = True
             yield AnswerDeltaEvent(content="需要更多信息才能回答，请补充你想追问的对象。")
         elif decision.route == "doc":
-            async for event in _run_doc_answer(resolution, request, answer_service=answer_service):
+            async for event in _run_doc_answer(
+                resolution,
+                request,
+                answer_service=answer_service,
+                query_log=query_log,
+            ):
+                query_log.observe(event)
                 yield event
         elif decision.route == "db":
-            async for event in _run_db_answer(resolution.standalone_query, db_service=db_service):
+            async for event in _run_db_answer(
+                resolution.standalone_query,
+                db_service=db_service,
+                request_id=request_id,
+                query_log=query_log,
+            ):
+                query_log.observe(event)
                 yield event
         elif decision.route == "hybrid":
             async for event in _run_hybrid_answer(
@@ -111,17 +133,76 @@ async def run_chat_stream(
                 request,
                 answer_service=answer_service,
                 db_service=db_service,
+                request_id=request_id,
+                query_log=query_log,
             ):
+                query_log.observe(event)
                 yield event
         else:
-            yield RetrievalEvent(planner="p1_stub", table_fact_hits=0, vector_hits=0, rerank_hits=0)
+            event = RetrievalEvent(
+                planner="p1_stub", table_fact_hits=0, vector_hits=0, rerank_hits=0
+            )
+            query_log.observe(event)
+            yield event
             async for chunk in _generate_reply(resolution):
-                yield AnswerDeltaEvent(content=chunk)
+                event = AnswerDeltaEvent(content=chunk)
+                query_log.observe(event)
+                yield event
             yield CitationsEvent(items=[])
     except Exception as exc:  # pragma: no cover - exact failure source varies by phase
+        query_log.refused = True
         yield ErrorEvent(code="chat_pipeline_error", message=str(exc))
 
-    yield DoneEvent(request_id=request_id, latency_ms=int((time.monotonic() - started) * 1000))
+    done_event = DoneEvent(
+        request_id=request_id, latency_ms=int((time.monotonic() - started) * 1000)
+    )
+    yield done_event
+    _record_query_after_done(sink, query_log.to_record(request_id, done_event.latency_ms))
+
+
+@dataclass
+class _QueryLogState:
+    kb_id: str | None = None
+    route: str = ""
+    query_type: str = "unknown"
+    db_query_id: str | None = None
+    table_fact_hits: int = 0
+    vector_hits: int = 0
+    rerank_hits: int = 0
+    refused: bool = False
+    reason_codes: list[str] = field(default_factory=list)
+    answer_parts: list[str] = field(default_factory=list)
+
+    def observe(self, event: BaseModel) -> None:
+        if isinstance(event, RetrievalEvent):
+            self.table_fact_hits = event.table_fact_hits
+            self.vector_hits = event.vector_hits
+            self.rerank_hits = event.rerank_hits
+        elif isinstance(event, AnswerDeltaEvent):
+            self.answer_parts.append(event.content)
+
+    def to_record(self, request_id: str, latency_ms: int) -> QueryLogRecord:
+        return QueryLogRecord(
+            request_id=request_id,
+            route=self.route,
+            query_type=self.query_type,
+            kb_id=self.kb_id,
+            db_query_id=self.db_query_id,
+            latency_ms=latency_ms,
+            table_fact_hits=self.table_fact_hits,
+            vector_hits=self.vector_hits,
+            rerank_hits=self.rerank_hits,
+            refused=self.refused,
+            reason_codes=self.reason_codes,
+            answer_preview="".join(self.answer_parts),
+        )
+
+
+def _record_query_after_done(sink: ObservabilitySink, record: QueryLogRecord) -> None:
+    try:
+        sink.record_query(record)
+    except Exception:
+        return None
 
 
 def _route_flags(decision: RouteDecision, request: ChatRequest) -> dict[str, Any]:
@@ -136,6 +217,7 @@ async def _run_doc_answer(
     request: ChatRequest,
     *,
     answer_service: AnswerService | None,
+    query_log: _QueryLogState | None = None,
 ) -> AsyncIterator[BaseModel]:
     if answer_service is None:
         raise RuntimeError("answer service is not configured")
@@ -144,6 +226,8 @@ async def _run_doc_answer(
         request.kb_id or "",
         company=resolution.entities.get("company"),
     )
+    if query_log is not None:
+        query_log.refused = result.refused
     yield _retrieval_event_from_answer(result)
     async for chunk in _stream_text(_wire_answer(result)):
         yield AnswerDeltaEvent(content=chunk)
@@ -151,10 +235,19 @@ async def _run_doc_answer(
     yield CitationsEvent(items=citations)
 
 
-async def _run_db_answer(query: str, *, db_service: DbService | None) -> AsyncIterator[BaseModel]:
+async def _run_db_answer(
+    query: str,
+    *,
+    db_service: DbService | None,
+    request_id: str = "",
+    query_log: _QueryLogState | None = None,
+) -> AsyncIterator[BaseModel]:
     if db_service is None:
         raise RuntimeError("db service is not configured")
-    result = db_service.query(query)
+    result = db_service.query(query, request_id=request_id or None)
+    if query_log is not None:
+        query_log.db_query_id = str(result.query_meta.get("query_id") or "") or None
+        query_log.refused = bool(result.warnings or not result.rows)
     if result.rows:
         yield _table_event_from_db(result)
     async for chunk in _stream_text(_db_answer_text(result)):
@@ -168,6 +261,8 @@ async def _run_hybrid_answer(
     *,
     answer_service: AnswerService | None,
     db_service: DbService | None,
+    request_id: str = "",
+    query_log: _QueryLogState | None = None,
 ) -> AsyncIterator[BaseModel]:
     if answer_service is None:
         raise RuntimeError("answer service is not configured")
@@ -179,7 +274,10 @@ async def _run_hybrid_answer(
         request.kb_id or "",
         company=resolution.entities.get("company"),
     )
-    db_result = db_service.query(resolution.standalone_query)
+    db_result = db_service.query(resolution.standalone_query, request_id=request_id or None)
+    if query_log is not None:
+        query_log.refused = doc_result.refused and bool(db_result.warnings or not db_result.rows)
+        query_log.db_query_id = str(db_result.query_meta.get("query_id") or "") or None
 
     yield _retrieval_event_from_answer(doc_result)
     if db_result.rows:
@@ -257,6 +355,7 @@ async def run_chat(
     *,
     answer_service: AnswerService | None = None,
     db_service: DbService | None = None,
+    observability_sink: ObservabilitySink | None = None,
 ) -> ChatResponse:
     answer_parts: list[str] = []
     citations = []
@@ -264,7 +363,10 @@ async def run_chat(
     route = ""
     request_id = ""
     async for event in run_chat_stream(
-        request, answer_service=answer_service, db_service=db_service
+        request,
+        answer_service=answer_service,
+        db_service=db_service,
+        observability_sink=observability_sink,
     ):
         if isinstance(event, AnswerDeltaEvent):
             answer_parts.append(event.content)

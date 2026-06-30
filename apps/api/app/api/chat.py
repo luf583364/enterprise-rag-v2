@@ -24,10 +24,12 @@ async def chat(request: ChatRequest, container: Container = Depends(get_containe
                 request,
                 answer_service=container.answer_service,
                 db_service=container.db_service,
+                observability_sink=container.observability_sink,
             )
         )
     return await run_chat(
         request,
         answer_service=container.answer_service,
         db_service=container.db_service,
+        observability_sink=container.observability_sink,
     )

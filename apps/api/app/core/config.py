@@ -63,6 +63,10 @@ class Settings(BaseSettings):
     # durable store that survives restarts.
     persistence_backend: str = "memory"
     database_url: str = f"sqlite:///{(_REPO_ROOT / 'data' / 'app.db').as_posix()}"
+    # P4-A observability is append-only JSONL and stays off unless
+    # FF_V2_OBSERVABILITY=true. The directory contains no secrets or raw DB slot
+    # values; records are sanitized before writing.
+    observability_log_dir: str = (_REPO_ROOT / "logs" / "query_log").as_posix()
 
     @property
     def cors_origin_list(self) -> list[str]:

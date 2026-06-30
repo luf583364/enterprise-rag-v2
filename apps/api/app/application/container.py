@@ -22,6 +22,7 @@ from app.domain.db.catalog import build_query_catalog
 from app.domain.ingestion.models import IngestionJob
 from app.domain.ingestion.parsers.router import ParserRouter
 from app.domain.knowledge_base.registry import InMemoryKnowledgeRegistry
+from app.domain.observability.badcase import BadCaseStore
 from app.domain.retrieval.planner import RetrievalPlanner
 from app.domain.table_facts.registry import InMemoryMappingRegistry, MappingRegistry
 from app.domain.table_facts.repository import InMemoryTableFactRepository, TableFactRepository
@@ -29,6 +30,7 @@ from app.domain.table_facts.review_store import InMemoryReviewStore, ReviewStore
 from app.infrastructure.embedding.factory import build_embedding_provider
 from app.infrastructure.db.factory import build_sql_executor
 from app.infrastructure.llm.factory import build_llm_generator
+from app.infrastructure.observability.factory import build_observability_sink
 from app.infrastructure.storage.file_store import FileStore
 from app.infrastructure.vector.memory_store import InMemoryVectorStore
 
@@ -66,6 +68,8 @@ class Container:
     def __init__(self) -> None:
         settings = get_settings()
         app_config = get_app_config()
+        self.observability_sink = build_observability_sink(settings)
+        self.badcase_store = BadCaseStore()
         self.embedding_provider = build_embedding_provider(settings, app_config)
         self.kb_registry = InMemoryKnowledgeRegistry()
         self.vector_store = InMemoryVectorStore(embedder=self.embedding_provider)
@@ -87,6 +91,7 @@ class Container:
             self.sql_executor,
             catalog=self.query_catalog,
             default_role=app_config.governed_query.default_role,
+            observability_sink=self.observability_sink,
         )
         self.jobs: dict[str, IngestionJob] = {}
         # TM-1: tables are auto-inferred; high-confidence → facts, low → review
