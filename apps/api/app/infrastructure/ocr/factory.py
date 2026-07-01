@@ -32,10 +32,11 @@ def build_ocr_engine(settings: Settings) -> OcrEngine | None:
     if provider == "rapidocr":
         try:
             from app.infrastructure.ocr.rapidocr_engine import RapidOcrEngine  # noqa: I001
+
+            return RapidOcrEngine(lang=settings.ocr_lang)
         except ImportError:
             logger.warning("ocr_provider=rapidocr but engine/deps missing; OCR disabled")
             return None
-        return RapidOcrEngine(lang=settings.ocr_lang)
     logger.warning("unknown ocr_provider=%r; OCR disabled", provider)
     return None
 
@@ -47,10 +48,11 @@ def build_pdf_table_extractor(settings: Settings) -> PdfTableExtractor | None:
     if provider == "pdfplumber":
         try:
             from app.infrastructure.ocr.pdfplumber_extractor import PdfplumberTableExtractor
+
+            return PdfplumberTableExtractor()
         except ImportError:
             logger.warning("pdf_table_provider=pdfplumber but deps missing; table extract disabled")
             return None
-        return PdfplumberTableExtractor()
     logger.warning("unknown pdf_table_provider=%r; table extract disabled", provider)
     return None
 

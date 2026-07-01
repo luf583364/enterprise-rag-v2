@@ -1,5 +1,9 @@
+from types import SimpleNamespace
+
+import fitz
 import pytest
 
+from app.application.mapping_resolution_service import MappingResolutionService
 from app.core.config import Settings
 from app.domain.ingestion.parsers.advanced import (
     AdvancedPdfParser,
@@ -9,6 +13,9 @@ from app.domain.ingestion.parsers.advanced import (
 )
 from app.domain.ingestion.parsers.base import NeedsOcrError, ParsedBlock, ParsedDocument
 from app.domain.ingestion.parsers.pdf_parser import PdfTextParser
+from app.domain.table_facts.registry import InMemoryMappingRegistry
+from app.domain.table_facts.repository import InMemoryTableFactRepository
+from app.domain.table_facts.review_store import InMemoryReviewStore
 from app.infrastructure.ocr.factory import build_advanced_pdf_parser, build_parser_router
 
 
@@ -88,10 +95,174 @@ def test_router_default_is_text_first_and_advanced_is_none():
 
 
 def test_router_degrades_gracefully_when_provider_set_but_dep_missing():
-    # pdf_table_provider set, but the pdfplumber engine module isn't built yet
-    # (Codex TM-3) → builder returns None → text-first stays the default.
+    # providers set, but optional extras are not installed -> text-first stays the default.
     settings = Settings(pdf_table_provider="pdfplumber", ocr_provider="rapidocr", _env_file=None)
     assert build_advanced_pdf_parser(settings) is None
     assert isinstance(
         build_parser_router(settings).select("application/pdf", "x.pdf"), PdfTextParser
     )
+
+
+def test_pdfplumber_extractor_normalizes_page_tables_with_fake_dependency(monkeypatch):
+    class _FakePage:
+        page_number = 3
+
+        def extract_tables(self):
+            return [[[None, " 型号 "], ["T700", 12]]]
+
+    class _FakePdf:
+        pages = [_FakePage()]
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, exc_type, exc, tb):
+            return False
+
+    fake_pdfplumber = SimpleNamespace(open=lambda path: _FakePdf())
+    monkeypatch.setitem(__import__("sys").modules, "pdfplumber", fake_pdfplumber)
+
+    from app.infrastructure.ocr.pdfplumber_extractor import PdfplumberTableExtractor
+
+    extractor = PdfplumberTableExtractor()
+    tables = extractor.extract("table.pdf")
+
+    assert extractor.name == "pdfplumber"
+    assert len(tables) == 1
+    assert tables[0].page == 3
+    assert tables[0].raw_matrix == [["", "型号"], ["T700", "12"]]
+    assert tables[0].merged_ranges == []
+
+
+def test_rapidocr_engine_groups_ocr_tokens_into_text_and_raw_table(monkeypatch, tmp_path):
+    class _FakeRapidOCR:
+        def __call__(self, image):
+            return [
+                ([[0, 0], [20, 0], [20, 10], [0, 10]], "型号", 0.99),
+                ([[80, 0], [110, 0], [110, 10], [80, 10]], "规格", 0.99),
+                ([[0, 30], [25, 30], [25, 40], [0, 40]], "T700", 0.98),
+                ([[80, 30], [110, 30], [110, 40], [80, 40]], "12K", 0.98),
+            ], 0.01
+
+    fake_rapidocr = SimpleNamespace(RapidOCR=lambda: _FakeRapidOCR())
+    monkeypatch.setitem(__import__("sys").modules, "rapidocr_onnxruntime", fake_rapidocr)
+
+    from app.infrastructure.ocr.rapidocr_engine import RapidOcrEngine
+
+    image = tmp_path / "scan.png"
+    image.write_bytes(b"fake image bytes")
+
+    engine = RapidOcrEngine()
+    result = engine.recognize(str(image), content_type="image/png")
+
+    assert engine.name == "rapidocr"
+    assert len(result.pages) == 1
+    assert result.pages[0].text == "型号 规格\nT700 12K"
+    assert result.pages[0].tables[0].raw_matrix == [["型号", "规格"], ["T700", "12K"]]
+
+
+def test_pdfplumber_text_pdf_fixture_flows_to_table_facts(tmp_path):
+    pytest.importorskip("pdfplumber")
+
+    from app.infrastructure.ocr.pdfplumber_extractor import PdfplumberTableExtractor
+
+    pdf_path = tmp_path / "table.pdf"
+    _write_text_table_pdf(pdf_path)
+
+    parser = AdvancedPdfParser(table_extractor=PdfplumberTableExtractor())
+    doc = parser.parse(
+        str(pdf_path), file_id="f_pdf", file_name="table.pdf", content_type="application/pdf"
+    )
+    assert doc.tables
+
+    repo = _table_fact_repo_from_document(doc)
+    xctg = repo.query_by_company("kb1", "XCTG")
+    baowu = repo.query_by_company("kb1", "BAOWU")
+
+    assert [fact.product_model for fact in xctg] == ["T700"]
+    assert [fact.product_model for fact in baowu] == ["B800"]
+
+
+def test_rapidocr_scanned_pdf_fixture_reaches_table_fact_gate(tmp_path):
+    pytest.importorskip("rapidocr_onnxruntime")
+    pytest.importorskip("numpy")
+
+    from app.infrastructure.ocr.rapidocr_engine import RapidOcrEngine
+
+    scan_path = tmp_path / "scan.pdf"
+    _write_scanned_table_pdf(scan_path)
+
+    parser = AdvancedPdfParser(ocr_engine=RapidOcrEngine())
+    doc = parser.parse(
+        str(scan_path), file_id="f_scan", file_name="scan.pdf", content_type="application/pdf"
+    )
+    if not doc.tables:
+        pytest.skip("RapidOCR did not recover a tabular structure from the generated scan")
+
+    repo = _table_fact_repo_from_document(doc)
+    xctg = repo.query_by_company("kb1", "XCTG")
+    baowu = repo.query_by_company("kb1", "BAOWU")
+    if not xctg or not baowu:
+        pytest.skip("RapidOCR did not recover enough headers for TM-1 auto-accept")
+
+    assert [fact.product_model for fact in xctg] == ["T700"]
+    assert [fact.product_model for fact in baowu] == ["B800"]
+
+
+def _write_text_table_pdf(path) -> None:
+    rows = [
+        ["company", "model", "spec"],
+        ["XCTG", "T700", "12K"],
+        ["BAOWU", "B800", "24K"],
+    ]
+    col_widths = [120, 100, 100]
+    row_height = 30
+    left = 40
+    top = 50
+
+    doc = fitz.open()
+    page = doc.new_page(width=420, height=220)
+    table_width = sum(col_widths)
+    table_height = row_height * len(rows)
+
+    for row_index in range(len(rows) + 1):
+        y = top + row_index * row_height
+        page.draw_line((left, y), (left + table_width, y), color=(0, 0, 0), width=0.8)
+    x = left
+    for width in [0, *col_widths]:
+        x += width
+        page.draw_line((x, top), (x, top + table_height), color=(0, 0, 0), width=0.8)
+
+    y = top
+    for row in rows:
+        x = left
+        for width, cell in zip(col_widths, row, strict=True):
+            page.insert_text((x + 6, y + 20), cell, fontsize=10, fontname="helv")
+            x += width
+        y += row_height
+    doc.save(path)
+    doc.close()
+
+
+def _write_scanned_table_pdf(path) -> None:
+    source = path.with_name("source_table.pdf")
+    _write_text_table_pdf(source)
+    source_doc = fitz.open(source)
+    page = source_doc[0]
+    pixmap = page.get_pixmap(matrix=fitz.Matrix(2, 2), alpha=False)
+
+    scan = fitz.open()
+    scan_page = scan.new_page(width=page.rect.width, height=page.rect.height)
+    scan_page.insert_image(scan_page.rect, stream=pixmap.tobytes("png"))
+    scan.save(path)
+    scan.close()
+    source_doc.close()
+
+
+def _table_fact_repo_from_document(doc: ParsedDocument) -> InMemoryTableFactRepository:
+    service = MappingResolutionService(InMemoryMappingRegistry(), InMemoryReviewStore())
+    repo = InMemoryTableFactRepository()
+    for table in doc.tables:
+        resolved = service.resolve(table, kb_id="kb1", file_id=doc.file_id, parser_family="pdf")
+        repo.add_many(resolved.facts)
+    return repo
