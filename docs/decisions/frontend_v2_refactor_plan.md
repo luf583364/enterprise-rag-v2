@@ -19,6 +19,17 @@ rail (brand + nav + session history + user/key) + main pane.
 | **Chat** | App.vue + ChatContainer/MessageList/MessageBubble/CitationBadges/EvidenceDrawer/ThinkingTrace/InputWrapper/Sidebar | `/` | **open** (chat is public) |
 | **Knowledge** | KnowledgeCenter + KB sidebar/upload/file-table/detail-dialog/log/create | `/knowledge` | **API key** (admin) |
 | **Observability** | ObservabilityConsole + Overview/Metric/Distribution/Donut/RequestTable/Flywheel/BadCaseWorkbench | `/observability` | **API key** |
+| **数据中台 / Control console** | (V1 has none — new) the platform-vision top layer (统一控制台/数据中台) | `/console` | **API key** |
+
+**数据中台 (control console) — reserve the nav slot now, fill in P6+.** The target
+architecture's top layer manages the control-plane objects from
+[platform_vision_p6plus.md](platform_vision_p6plus.md): Pipeline **Releases**
+(list/diff/activate/rollback), **Experiments** + **Datasets**, **Query Catalog** +
+**Policy** + **DataSource** registry, and the KB/Index version tree. Most of these
+back-ends land in P6–P10, so the console ships as a **shell + section stubs now**
+(each section = "P6+ TODO" placeholder wired to a typed api client), so the IA and
+left-rail don't need re-architecting later. Knowledge + Observability are the two
+sections that already have real backends (P4); the rest are stubs until their phase.
 
 **Auth conflict → new V2 design.** V1 has a full username/password `LoginView`
 gating everything. V2's backend (P4-B) is **API-key + open chat**: keep chat
@@ -67,6 +78,14 @@ Wire to `/api/admin/*` (P4-C) + `/api/knowledge-bases`.
 log), `AuditTable.vue`, `BadCaseWorkbench.vue` (promote gated by isolation).
 Wire to `/api/observability/*` (P4-A) + future P6+ trace/evidence.
 
+**数据中台 / Control console (`views/ConsoleView.vue` — new shell, stubs):** a
+left section-nav + `<RouterView>` for `/console/*`: `ReleasesPanel.vue`
+(list/diff/activate/rollback), `ExperimentsPanel.vue`, `DatasetsPanel.vue`,
+`QueryCatalogPanel.vue`, `PolicyPanel.vue`, `DataSourcePanel.vue`, `IndexTreePanel.vue`.
+Only KB + Observability have real backends today; each other panel is a typed
+"P6+ TODO" stub reading a `stores/console.ts` client — so the console's IA is
+final and P6–P10 just fills panels, no re-layout.
+
 ## 4. Design system
 
 Adopt V1's tokens as `src/styles/tokens.css` (`:root`): brand `#1f4a85`
@@ -85,8 +104,15 @@ lucide) — pick one, typed. Enterprise, restrained, light; dark mode optional l
    dialog on `/api/admin/*`.
 5. Observability: the console (overview/donut/log tables/bad-case workbench) on
    `/api/observability/*`.
-6. Keep the 7 vitest unit tests green; add component tests for new stores; Playwright
+6. 数据中台/Console: `ConsoleView` shell + nested `/console/*` section-nav +
+   typed "P6+ TODO" panel stubs (Releases/Experiments/Datasets/Catalog/Policy/
+   DataSource/IndexTree) + `stores/console.ts`. Ship the shell now; panels fill in P6–P10.
+7. Keep the 7 vitest unit tests green; add component tests for new stores; Playwright
    E2E lands with the P5 CI (`ci-web`/`ci-e2e`).
+8. **Use the UI-design skill** (visualize/show_widget or your equivalent) to design
+   each area before implementing — produce a mockup for Knowledge, Observability,
+   and the 数据中台 console (Chat is already designed in this session), matching the
+   V1 enterprise-blue tokens; get owner sign-off on layout, then build.
 
 **Hard constraints:** never modify V1 (`E:\VsCodeWorkStation\ai-chat-vue`); TS
 strict, no `any`; single `CitationItem[]` end-to-end (#9); no silent SSE/DTO
