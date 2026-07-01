@@ -94,11 +94,14 @@ RequestContext (immutable per request): request_id, trace_id, session_id,
 - **Do not now build** (source doc §19 + here): full Release state machine,
   multi-tenant RBAC, Kafka/ClickHouse, multi-agent, unbacked eval frameworks.
 
-## 6. Open ratification points (owner)
+## 6. Ratification (owner decided 2026-07-01)
 
-1. Numbering: **P6–P11** (recommended) vs a separate PV track vs doc's P0–P6.
-2. P6 Release depth: **light auto-snapshot** (recommended) vs full state machine now.
-3. When to start: after P5 (recommended) — confirm P5 scope (shadow-compare +
-   V1 cutover + `v1_config` decoupling) is the gate.
-4. Business truths still owner-only: role→query/field matrix, data classification
-   per source, secret storage choice, which external platform (if any) in P11.
+1. **Numbering: P6–P11**, continuing after V2's existing phases. ✅ ratified.
+2. **P6 Release: light auto-snapshot** (config snapshot + manifest_hash), not the
+   full state machine. ✅ ratified.
+3. **Start after P5.** ✅ ratified. Immediate order: **finish P4 → run P5**, then P6.
+4. **P11 external platform: none yet** — owner will pick a similar platform to
+   fork/customize (二开) later; the Trace Export Projector + adapter interface is
+   built platform-agnostic so the target can be chosen at P11 time.
+5. Still owner-only business truths: role→query/field matrix, per-source data
+   classification, secret storage choice.

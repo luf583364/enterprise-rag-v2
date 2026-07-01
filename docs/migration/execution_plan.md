@@ -15,6 +15,14 @@
 | P3 | 检索规划 + DB 严格 DTO + 回答稳定 | `RT01–08`、`DB01–06` | E1–E5, A4/A5/A7/A8, B1–B3 | `FF_V2_DB` | ⬜ |
 | P4 | 引用统一 + 观测飞轮 + 回归门禁 + 三栏 UI | `OBS01–03`、`UI01–03`、全量 P0=100%/P1≥95% | I2/I3, H1–H3, A9/A10, F2/F3 | `FF_V2_OBSERVABILITY` `FF_V2_UI` | ⬜ |
 | P5 | 灰度与发布 | 影子对比 V1 不退化、回滚 5–10min | 全部（防退化） | 全部 flag 切量 | ⬜ |
+| P6 | 可复现脊柱（最小 Release + manifest_hash + 索引版本命名 collection） | 每条 Trace 可定位 release/index/prompt/model/代码版本 | — | — | ⬜ 平台愿景 |
+| P7 | 可靠 Trace/Evidence/Audit（Outbox+worker、持久 Evidence Store、Core/Restricted 分层） | 必达类事件零丢、证据可复查 | — | — | ⬜ |
+| P8 | KB/索引版本化（Corpus/Document/Chunk/Index Version + Build Job + Validation） | 重建后召回变化可解释 | — | — | ⬜ |
+| P9 | DB 治理硬化（DataSource Registry+SecretProvider、行级策略、role→字段矩阵） | 越权/字段泄露被回归守护 | — | — | ⬜ |
+| P10 | 实验与发布治理（Dataset/Experiment/Release 审批/shadow/canary/rollback） | 每次优化可量化+安全上线 | — | — | ⬜ |
+| P11 | 外部观测适配（Trace Export Projector + LangSmith/Phoenix/OTel，平台无关） | 脱敏投影、外部不可用不影响回答 | — | — | ⬜ 增强项 |
+
+> **P6–P11 = 平台愿景**（owner 目标架构 re-base，2026-07-01 拍板：接 V2 编号、P6 轻量 Release、P5 之后做、外部平台暂无待选二开）。完整设计、优化建议与契约见 [../decisions/platform_vision_p6plus.md](../decisions/platform_vision_p6plus.md)。**P5 之前不动 P6+。**
 
 依赖（硬串行）：`SSE 契约/Schema → Chat+Context → 文档处理→Table Fact/Vector → Retrieval Planner→DB DTO → 引用/观测/门禁 → 灰度`。Hybrid 编排不抢跑，P3 末/P4 接回。
 
