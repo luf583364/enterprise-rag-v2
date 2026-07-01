@@ -18,18 +18,20 @@ rail (brand + nav + session history + user/key) + main pane.
 |---|---|---|---|
 | **Chat** | App.vue + ChatContainer/MessageList/MessageBubble/CitationBadges/EvidenceDrawer/ThinkingTrace/InputWrapper/Sidebar | `/` | **open** (chat is public) |
 | **Knowledge** | KnowledgeCenter + KB sidebar/upload/file-table/detail-dialog/log/create | `/knowledge` | **API key** (admin) |
-| **Observability** | ObservabilityConsole + Overview/Metric/Distribution/Donut/RequestTable/Flywheel/BadCaseWorkbench | `/observability` | **API key** |
-| **数据中台 / Control console** | (V1 has none — new) the platform-vision top layer (统一控制台/数据中台) | `/console` | **API key** |
+| **数据中台 (data platform / console)** | **ObservabilityConsole** (its own left rail) — Overview + flywheel entry cards, **BadCaseWorkbench** (per-target attribution taxonomy + dataset split + sample_weight + transfer-to-flywheel + promote), RequestLogTable, Router/Retrieval eval + FlywheelTabs, trace/result/delete modals | `/console` | **API key** |
 
-**数据中台 (control console) — reserve the nav slot now, fill in P6+.** The target
-architecture's top layer manages the control-plane objects from
-[platform_vision_p6plus.md](platform_vision_p6plus.md): Pipeline **Releases**
-(list/diff/activate/rollback), **Experiments** + **Datasets**, **Query Catalog** +
-**Policy** + **DataSource** registry, and the KB/Index version tree. Most of these
-back-ends land in P6–P10, so the console ships as a **shell + section stubs now**
-(each section = "P6+ TODO" placeholder wired to a typed api client), so the IA and
-left-rail don't need re-architecting later. Knowledge + Observability are the two
-sections that already have real backends (P4); the rest are stubs until their phase.
+**数据中台 = V1's ObservabilityConsole (it already exists and is rich — corrected).**
+Not a thin new page: V1 ships a mature observability + flywheel + bad-case
+console. V2's `/console` **faithfully references it**, wired to the V2 backend that
+exists (P4-A query log / audit / bad-case + the flywheel export/promote scripts).
+The per-target attribution taxonomy (retrieval: `missing_docs`/`low_rank`/
+`chunk_issue`/`table_parse_issue`/`wrong_collection`…; db: `wrong_sql_type`/
+`missing_slot`/`wrong_result_scope`/`db_no_rows`…) + dataset `split` + `sample_weight`
+are **owner business truth carried from V1** — reuse them.
+**P6+ extends the same console** with added sections (Pipeline **Releases**
+list/diff/activate/rollback, **Experiments**/**Datasets**, **Query Catalog**/
+**Policy**/**DataSource** registry, KB/Index version tree). Those panels land in
+P6–P10 as typed "TODO" stubs so the console IA is final now — no re-layout later.
 
 **Auth conflict → new V2 design.** V1 has a full username/password `LoginView`
 gating everything. V2's backend (P4-B) is **API-key + open chat**: keep chat
@@ -73,18 +75,19 @@ V2 has no upload UI yet), `FileTable.vue` (adapt FileColumn), `FileDetailDrawer.
 (adapt DetailColumn: chunks/quality + status badge + process log), `KbCreateDialog.vue`.
 Wire to `/api/admin/*` (P4-C) + `/api/knowledge-bases`.
 
-**Observability (`views/ObservabilityView.vue` — all new):** `OverviewPanel.vue`
-(metric cards), `RouteDistribution.vue` (donut), `RequestLogTable.vue` (query
-log), `AuditTable.vue`, `BadCaseWorkbench.vue` (promote gated by isolation).
-Wire to `/api/observability/*` (P4-A) + future P6+ trace/evidence.
-
-**数据中台 / Control console (`views/ConsoleView.vue` — new shell, stubs):** a
-left section-nav + `<RouterView>` for `/console/*`: `ReleasesPanel.vue`
-(list/diff/activate/rollback), `ExperimentsPanel.vue`, `DatasetsPanel.vue`,
-`QueryCatalogPanel.vue`, `PolicyPanel.vue`, `DataSourcePanel.vue`, `IndexTreePanel.vue`.
-Only KB + Observability have real backends today; each other panel is a typed
-"P6+ TODO" stub reading a `stores/console.ts` client — so the console's IA is
-final and P6–P10 just fills panels, no re-layout.
+**数据中台 (`views/ConsoleView.vue` — its own left rail, references V1's
+ObservabilityConsole):** section-nav + `<RouterView>` for `/console/*`.
+Sections with a **real V2 backend today (P4)** — build faithfully from V1:
+- `OverviewPanel.vue` (metric cards + flywheel entry cards),
+- `BadCaseWorkbench.vue` (V1's rich workbench: per-target attribution taxonomy,
+  dataset `split` + `sample_weight`, transfer-to-flywheel, **promote gated by the
+  isolation门**) → `/api/observability/badcases` + the flywheel scripts,
+- `RequestLogTable.vue` + `AuditTable.vue` → `/api/observability/{queries,audit}`,
+- `RouteDistribution.vue` (donut), trace/result/delete modals.
+Sections **reserved for P6–P10 as typed "TODO" stubs** (`stores/console.ts`):
+`ReleasesPanel` (list/diff/activate/rollback), `ExperimentsPanel`, `DatasetsPanel`,
+`QueryCatalogPanel`, `PolicyPanel`, `DataSourcePanel`, `IndexTreePanel`. Ship the
+shell + P4 sections now; the IA is final so P6–P10 just fills panels, no re-layout.
 
 ## 4. Design system
 
@@ -96,22 +99,25 @@ lucide) — pick one, typed. Enterprise, restrained, light; dark mode optional l
 
 ## 5. Codex task list (build after P5, inside this plan)
 
-1. `styles/tokens.css` + `AppShell.vue` + vue-router 3 routes + `stores/auth.ts`.
+1. `styles/tokens.css` + `AppShell.vue` + vue-router 4 routes (`/` `/knowledge`
+   `/console`) + `stores/auth.ts`.
 2. `stores/sessions.ts` + `SessionRail.vue` (session CRUD + history isolation guard).
 3. Chat: evolve ChatView into ChatThread + adapt bubbles; `CitationBadges`/
    `EvidenceDrawer` from one `CitationItem[]`; `ChatInput` (KB picker + upload).
 4. Knowledge: `KnowledgeView` + upload panel + file table/detail drawer + create
    dialog on `/api/admin/*`.
-5. Observability: the console (overview/donut/log tables/bad-case workbench) on
-   `/api/observability/*`.
-6. 数据中台/Console: `ConsoleView` shell + nested `/console/*` section-nav +
-   typed "P6+ TODO" panel stubs (Releases/Experiments/Datasets/Catalog/Policy/
-   DataSource/IndexTree) + `stores/console.ts`. Ship the shell now; panels fill in P6–P10.
-7. Keep the 7 vitest unit tests green; add component tests for new stores; Playwright
+5. 数据中台 (`/console`): `ConsoleView` (own left rail) faithfully rebuilding V1's
+   ObservabilityConsole — Overview + flywheel entries, BadCaseWorkbench (attribution
+   taxonomy + split/sample_weight + promote-isolation), RequestLog/Audit tables,
+   route donut, trace/result/delete modals — on `/api/observability/*` + flywheel
+   scripts. Reserve the P6–P10 panels (Releases/Experiments/Datasets/Catalog/Policy/
+   DataSource/IndexTree) as typed "TODO" stubs (`stores/console.ts`) — shell now,
+   panels later.
+6. Keep the 7 vitest unit tests green; add component tests for new stores; Playwright
    E2E lands with the P5 CI (`ci-web`/`ci-e2e`).
-8. **Use the UI-design skill** (visualize/show_widget or your equivalent) to design
-   each area before implementing — produce a mockup for Knowledge, Observability,
-   and the 数据中台 console (Chat is already designed in this session), matching the
+7. **Use the UI-design skill** (visualize/show_widget or your equivalent) to design
+   each area before implementing — produce a mockup for Knowledge and the 数据中台
+   console (Chat is already designed in this session), matching the
    V1 enterprise-blue tokens; get owner sign-off on layout, then build.
 
 **Hard constraints:** never modify V1 (`E:\VsCodeWorkStation\ai-chat-vue`); TS
