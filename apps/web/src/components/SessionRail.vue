@@ -41,7 +41,9 @@ const emit = defineEmits<{
 <style scoped>
 .session-rail {
   display: grid;
+  align-content: start;
   gap: var(--sp-2);
+  min-height: 0;
 }
 
 .rail-head {
@@ -67,7 +69,9 @@ const emit = defineEmits<{
 
 .session-list {
   display: grid;
+  align-content: start;
   gap: 6px;
+  overflow-y: auto;
 }
 
 .session-item {
@@ -100,7 +104,7 @@ const emit = defineEmits<{
 
 .session-item span {
   font-size: 13px;
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .session-item small {

@@ -1,43 +1,61 @@
 :root {
-  --c-brand: #1f4a85;
-  --c-brand-hover: #163a6b;
-  --c-brand-soft: #eaf0fa;
   --c-bg: #f5f7fa;
   --c-surface: #ffffff;
+  --c-surface-2: #f9fafb;
+  --c-surface-hover: #f1f3f6;
+  --c-brand: #1f4a85;
+  --c-brand-hover: #163a6b;
+  --c-brand-deep: #0f2747;
+  --c-brand-soft: #eaf0fa;
+  --c-brand-link: #1f6feb;
   --c-surface-soft: #fbfcfe;
   --c-border: #e2e6ed;
-  --c-border-strong: #c8d2df;
+  --c-border-strong: #c9d1dc;
   --c-text: #182135;
-  --c-text-muted: #5a667a;
+  --c-text-sub: #5a667a;
+  --c-text-muted: #8794a8;
   --c-text-subtle: #8794a8;
-  --c-success: #176b41;
-  --c-success-soft: #e8f5ed;
-  --c-warning: #a9670f;
-  --c-warning-soft: #fff5df;
-  --c-danger: #a33b2f;
-  --c-danger-soft: #f8e7e4;
+  --c-success: #157a4a;
+  --c-success-bg: #e3f5ea;
+  --c-success-soft: #e3f5ea;
+  --c-warning: #8c5410;
+  --c-warning-bg: #fef5e1;
+  --c-warning-soft: #fef5e1;
+  --c-danger: #b3261e;
+  --c-danger-bg: #fce8e6;
+  --c-danger-soft: #fce8e6;
   --c-info: #2368a2;
   --c-info-soft: #e8f2fb;
+  --c-info-bg: #eaf0fa;
+
+  --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
+    "Microsoft YaHei", "Hiragino Sans GB", "Helvetica Neue", sans-serif;
+  --font-mono: ui-monospace, "SF Mono", "Cascadia Mono", Consolas, monospace;
 
   --sidebar-w: 232px;
-  --r-sm: 5px;
-  --r-md: 8px;
+  --sidebar-w-collapsed: 64px;
+  --topbar-h: 56px;
+  --r-sm: 4px;
+  --r-md: 6px;
+  --r-lg: 10px;
+  --r-pill: 999px;
   --sp-1: 4px;
   --sp-2: 8px;
   --sp-3: 12px;
   --sp-4: 16px;
   --sp-5: 20px;
   --sp-6: 24px;
-  --shadow-card: 0 8px 24px rgba(24, 33, 53, 0.06);
+  --sp-8: 32px;
+  --sh-1: 0 1px 2px rgba(15, 23, 42, 0.04);
+  --sh-2: 0 4px 12px rgba(15, 23, 42, 0.08);
+  --sh-3: 0 12px 28px rgba(15, 23, 42, 0.16);
+  --shadow-card: var(--sh-2);
 
   color: var(--c-text);
   background: var(--c-bg);
-  font-family:
-    system-ui,
-    -apple-system,
-    BlinkMacSystemFont,
-    "Segoe UI",
-    sans-serif;
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
 }
 
 * {
@@ -47,6 +65,7 @@
 body {
   margin: 0;
   min-width: 320px;
+  font: 400 13px/1.55 var(--font-sans);
   background: var(--c-bg);
 }
 
@@ -66,7 +85,12 @@ button:disabled {
 }
 
 a {
-  color: inherit;
+  color: var(--c-brand-link);
+  text-decoration: none;
+}
+
+a:hover {
+  text-decoration: underline;
 }
 
 .sr-only {

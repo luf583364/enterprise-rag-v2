@@ -1,25 +1,33 @@
 <script setup lang="ts">
-import { computed, watch } from "vue";
-import { RouterLink, RouterView, useRoute } from "vue-router";
+import { computed, ref, watch } from "vue";
+import { RouterView, useRoute, useRouter } from "vue-router";
 
-import SessionRail from "@/components/SessionRail.vue";
 import { useAuthStore } from "@/stores/auth";
 import { useChatStore } from "@/stores/chat";
 import { useSessionsStore } from "@/stores/sessions";
 
 const auth = useAuthStore();
 const chat = useChatStore();
-const sessions = useSessionsStore();
 const route = useRoute();
+const router = useRouter();
+const sessions = useSessionsStore();
 
-const navItems = [
-  { to: "/", label: "Chat", hint: "Document + DB QA" },
-  { to: "/knowledge", label: "Knowledge", hint: "KB and files" },
-  { to: "/console", label: "Console", hint: "Observability + flywheel" },
-] as const;
+const collapsed = ref(false);
+const searchText = ref("");
 
-const isChatRoute = computed(() => route.path === "/");
-const keyState = computed(() => (auth.hasUsableApiKey ? "API key ready" : "Admin key required"));
+const currentView = computed<"chat" | "kb" | "observability">(() => {
+  if (route.path.startsWith("/knowledge")) return "kb";
+  if (route.path.startsWith("/console")) return "observability";
+  return "chat";
+});
+const showGlobalSidebar = computed(() => currentView.value !== "observability");
+const filteredSessions = computed(() => {
+  const keyword = searchText.value.trim().toLowerCase();
+  if (!keyword) return sessions.sessions;
+  return sessions.sessions.filter((session) => session.title.toLowerCase().includes(keyword));
+});
+const displayUserName = computed(() => (auth.hasUsableApiKey ? "API Key 已配置" : "未配置 API Key"));
+const avatarLetter = computed(() => (auth.hasUsableApiKey ? "A" : "D"));
 
 watch(
   () => sessions.activeSessionId,
@@ -29,64 +37,138 @@ watch(
   { immediate: true },
 );
 
-function createSession(): void {
-  const session = sessions.createSession();
-  chat.selectSession(session.id);
+async function openChat(): Promise<void> {
+  await router.push("/");
 }
 
-function selectSession(sessionId: string): void {
+async function openKnowledge(): Promise<void> {
+  await router.push("/knowledge");
+}
+
+async function openConsole(): Promise<void> {
+  await router.push("/console");
+}
+
+async function createNewSession(): Promise<void> {
+  const session = sessions.createSession();
+  chat.selectSession(session.id);
+  await router.push("/");
+}
+
+async function switchSession(sessionId: string): Promise<void> {
   if (sessions.selectSession(sessionId, chat.isStreaming)) {
     chat.selectSession(sessionId);
+    await router.push("/");
   }
+}
+
+function deleteSession(sessionId: string): void {
+  sessions.deleteSession(sessionId, chat.isStreaming);
 }
 </script>
 
 <template>
-  <div class="app-shell">
-    <aside class="app-sidebar">
-      <div class="brand">
-        <strong>Enterprise RAG</strong>
-        <span>V2 control plane</span>
+  <div
+    class="app-shell"
+    :class="{ 'sidebar-collapsed': collapsed, 'obs-mode': currentView === 'observability' }"
+  >
+    <aside v-if="showGlobalSidebar" class="sidebar" :class="{ collapsed }">
+      <div class="brand-row">
+        <button class="brand-mark" type="button" title="新对话" @click="createNewSession">DHE</button>
+        <div class="brand-copy">
+          <strong class="brand-name">企业智能知识助手</strong>
+          <span class="brand-subtitle">知识库问答与业务数据查询</span>
+        </div>
+        <button
+          class="collapse-btn"
+          type="button"
+          :title="collapsed ? '展开侧边栏' : '折叠侧边栏'"
+          @click="collapsed = !collapsed"
+        >
+          {{ collapsed ? "›" : "‹" }}
+        </button>
       </div>
 
-      <nav class="primary-nav" aria-label="Main navigation">
-        <RouterLink
-          v-for="item in navItems"
-          :key="item.to"
-          :to="item.to"
-          class="nav-item"
-          :class="{ active: route.path === item.to || route.path.startsWith(`${item.to}/`) }"
+      <div class="search-box">
+        <span aria-hidden="true">⌕</span>
+        <input v-model="searchText" type="search" placeholder="搜索对话">
+      </div>
+
+      <nav class="menu-section">
+        <p class="section-label">应用</p>
+        <button
+          class="menu-item"
+          :class="{ active: currentView === 'chat' }"
+          type="button"
+          @click="openChat"
         >
-          <span>{{ item.label }}</span>
-          <small>{{ item.hint }}</small>
-        </RouterLink>
+          <span class="item-icon">□</span>
+          <span class="item-text">智能问答</span>
+        </button>
+        <button
+          class="menu-item"
+          :class="{ active: currentView === 'kb' }"
+          type="button"
+          @click="openKnowledge"
+        >
+          <span class="item-icon">▣</span>
+          <span class="item-text">知识库管理</span>
+        </button>
+        <button
+          class="menu-item"
+          :class="{ active: currentView === 'observability' }"
+          type="button"
+          @click="openConsole"
+        >
+          <span class="item-icon">◇</span>
+          <span class="item-text">运行观测</span>
+        </button>
       </nav>
 
-      <SessionRail
-        v-if="isChatRoute"
-        :sessions="sessions.sessions"
-        :active-session-id="sessions.activeSessionId"
-        :locked="chat.isStreaming"
-        @create="createSession"
-        @select="selectSession"
-        @remove="sessions.deleteSession($event, chat.isStreaming)"
-      />
+      <section class="recent-section">
+        <div class="section-head">
+          <p class="section-label">最近会话</p>
+          <button class="mini-action" type="button" title="新建对话" @click="createNewSession">+</button>
+        </div>
+        <div class="session-list">
+          <button
+            v-for="session in filteredSessions"
+            :key="session.id"
+            class="session-item"
+            :class="{ active: session.id === sessions.activeSessionId && currentView === 'chat' }"
+            type="button"
+            @click="switchSession(session.id)"
+          >
+            <span class="session-icon">○</span>
+            <span class="session-title">{{ session.title || "新对话" }}</span>
+            <span class="delete-btn" title="删除会话" @click.stop="deleteSession(session.id)">×</span>
+          </button>
+          <div v-if="!filteredSessions.length" class="empty-tip">暂无会话</div>
+        </div>
+      </section>
 
-      <div class="key-panel">
-        <label for="api-key">X-API-Key</label>
-        <input
-          id="api-key"
-          :value="auth.apiKey"
-          type="password"
-          autocomplete="off"
-          placeholder="Required for admin routes"
-          @input="auth.setApiKey(($event.target as HTMLInputElement).value)"
-        >
-        <div class="key-state" :class="{ ready: auth.hasUsableApiKey }">{{ keyState }}</div>
-      </div>
+      <footer class="sidebar-footer">
+        <label v-if="!collapsed" class="api-key-row">
+          <span>X-API-Key</span>
+          <input
+            :value="auth.apiKey"
+            type="password"
+            autocomplete="off"
+            placeholder="管理/观测需要"
+            @input="auth.setApiKey(($event.target as HTMLInputElement).value)"
+          >
+        </label>
+        <div class="user-row" :class="{ collapsed }">
+          <div class="user-avatar" :title="displayUserName">{{ avatarLetter }}</div>
+          <div v-if="!collapsed" class="user-info">
+            <strong>{{ displayUserName }}</strong>
+            <span>{{ auth.hasUsableApiKey ? "管理员" : "演示账号" }}</span>
+          </div>
+        </div>
+      </footer>
     </aside>
 
-    <main class="app-main">
+    <main class="main-panel">
       <RouterView />
     </main>
   </div>
@@ -94,120 +176,356 @@ function selectSession(sessionId: string): void {
 
 <style scoped>
 .app-shell {
-  display: grid;
-  grid-template-columns: var(--sidebar-w) minmax(0, 1fr);
   min-height: 100vh;
   background: var(--c-bg);
 }
 
-.app-sidebar {
-  position: sticky;
-  top: 0;
-  display: grid;
-  grid-template-rows: auto auto minmax(0, 1fr) auto;
-  gap: var(--sp-4);
+.sidebar {
+  position: fixed;
+  inset: 0 auto 0 0;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: var(--sidebar-w);
   height: 100vh;
   border-right: 1px solid var(--c-border);
   background: var(--c-surface);
-  padding: var(--sp-4);
+  padding: 14px 10px 12px;
+  transition: width 0.18s ease;
 }
 
-.brand {
-  display: grid;
-  gap: 3px;
-  min-height: 52px;
-  align-content: center;
+.sidebar.collapsed {
+  align-items: center;
+  width: var(--sidebar-w-collapsed);
+  padding: 14px 6px 12px;
 }
 
-.brand strong {
-  color: var(--c-brand);
-  font-size: 17px;
+.main-panel {
+  min-width: 0;
+  min-height: 100vh;
+  margin-left: var(--sidebar-w);
+  transition: margin-left 0.18s ease;
 }
 
-.brand span {
-  color: var(--c-text-subtle);
+.sidebar-collapsed .main-panel {
+  margin-left: var(--sidebar-w-collapsed);
+}
+
+.obs-mode .main-panel {
+  margin-left: 0;
+}
+
+.brand-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 4px;
+}
+
+.brand-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 40px;
+  height: 32px;
+  border: 1px solid var(--c-brand);
+  border-radius: var(--r-md);
+  background: var(--c-brand);
+  color: #fff;
   font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.8px;
 }
 
-.primary-nav {
-  display: grid;
-  gap: 7px;
+.brand-mark:hover {
+  background: var(--c-brand-hover);
 }
 
-.nav-item {
+.brand-copy {
+  flex: 1;
+  min-width: 0;
   display: grid;
   gap: 2px;
-  min-height: 52px;
-  border-radius: var(--r-md);
+}
+
+.brand-name,
+.brand-subtitle {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.brand-name {
+  color: var(--c-text);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.brand-subtitle {
   color: var(--c-text-muted);
-  padding: 8px 10px;
-  text-decoration: none;
-}
-
-.nav-item:hover,
-.nav-item.active {
-  background: var(--c-brand-soft);
-  color: var(--c-brand);
-}
-
-.nav-item span {
-  font-size: 14px;
-  font-weight: 800;
-}
-
-.nav-item small {
-  color: var(--c-text-subtle);
   font-size: 11px;
 }
 
-.key-panel {
-  display: grid;
-  gap: 7px;
-  border-top: 1px solid var(--c-border);
-  padding-top: var(--sp-4);
+.collapse-btn,
+.mini-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: var(--c-text-muted);
+  font-size: 14px;
 }
 
-.key-panel label {
-  color: var(--c-text-subtle);
+.collapse-btn:hover,
+.mini-action:hover {
+  background: var(--c-surface-hover);
+  color: var(--c-text);
+}
+
+.search-box {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  border: 1px solid var(--c-border);
+  border-radius: var(--r-md);
+  background: var(--c-surface-2);
+  color: var(--c-text-muted);
+  padding: 0 10px;
+}
+
+.search-box:focus-within {
+  border-color: var(--c-brand);
+  background: var(--c-surface);
+  box-shadow: 0 0 0 2px rgba(31, 74, 133, 0.1);
+}
+
+.search-box input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--c-text);
+  font-size: 12px;
+}
+
+.menu-section,
+.recent-section {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-right: 2px;
+}
+
+.section-label {
+  margin: 8px 8px 4px;
+  color: var(--c-text-muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.4px;
+  text-transform: uppercase;
+}
+
+.menu-item,
+.session-item {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  min-height: 32px;
+  border: 0;
+  border-radius: var(--r-md);
+  background: transparent;
+  color: var(--c-text-sub);
+  padding: 0 10px;
+  text-align: left;
+  font-size: 13px;
+}
+
+.menu-item:hover,
+.session-item:hover {
+  background: var(--c-surface-hover);
+  color: var(--c-text);
+}
+
+.menu-item.active {
+  background: var(--c-brand-soft);
+  color: var(--c-brand);
+  font-weight: 600;
+}
+
+.session-item.active {
+  background: var(--c-surface-hover);
+  color: var(--c-text);
+}
+
+.item-icon,
+.session-icon {
+  flex: none;
+  width: 18px;
+  display: inline-flex;
+  justify-content: center;
+}
+
+.item-text,
+.session-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.recent-section {
+  flex: 1;
+  min-height: 0;
+  border-top: 1px solid var(--c-border);
+  padding-top: 4px;
+}
+
+.session-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+
+.delete-btn {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: var(--r-sm);
+  color: var(--c-text-muted);
+  opacity: 0;
+}
+
+.session-item:hover .delete-btn {
+  opacity: 1;
+}
+
+.delete-btn:hover {
+  background: var(--c-danger-bg);
+  color: var(--c-danger);
+}
+
+.empty-tip {
+  padding: 8px 10px;
+  color: var(--c-text-muted);
+  font-size: 12px;
+}
+
+.sidebar-footer {
+  display: grid;
+  gap: 8px;
+  border-top: 1px solid var(--c-border);
+  padding-top: 10px;
+}
+
+.api-key-row {
+  display: grid;
+  gap: 5px;
+  padding: 0 8px;
+  color: var(--c-text-muted);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.api-key-row input {
+  min-width: 0;
+  height: 30px;
+  border: 1px solid var(--c-border);
+  border-radius: var(--r-sm);
+  background: var(--c-surface-2);
+  padding: 0 8px;
+  font-size: 12px;
+}
+
+.api-key-row input:focus {
+  border-color: var(--c-brand);
+  outline: 2px solid rgba(31, 74, 133, 0.1);
+}
+
+.user-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border-radius: var(--r-md);
+  padding: 6px 8px;
+}
+
+.user-row:hover {
+  background: var(--c-surface-hover);
+}
+
+.user-avatar {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  background: var(--c-brand-soft);
+  color: var(--c-brand);
   font-size: 12px;
   font-weight: 700;
 }
 
-.key-panel input {
+.user-info {
+  flex: 1;
   min-width: 0;
-  border: 1px solid var(--c-border-strong);
-  border-radius: var(--r-sm);
-  padding: 8px 9px;
+  display: grid;
+  gap: 1px;
 }
 
-.key-panel input:focus {
-  border-color: var(--c-brand);
-  outline: 2px solid rgba(31, 74, 133, 0.15);
+.user-info strong,
+.user-info span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.key-state {
-  color: var(--c-warning);
+.user-info strong {
+  color: var(--c-text);
   font-size: 12px;
+  font-weight: 600;
 }
 
-.key-state.ready {
-  color: var(--c-success);
+.user-info span {
+  color: var(--c-text-muted);
+  font-size: 11px;
 }
 
-.app-main {
-  min-width: 0;
-  min-height: 100vh;
+.sidebar.collapsed .brand-copy,
+.sidebar.collapsed .collapse-btn,
+.sidebar.collapsed .search-box input,
+.sidebar.collapsed .section-label,
+.sidebar.collapsed .item-text,
+.sidebar.collapsed .session-title,
+.sidebar.collapsed .delete-btn {
+  display: none;
 }
 
-@media (max-width: 880px) {
-  .app-shell {
-    grid-template-columns: 1fr;
-  }
-
-  .app-sidebar {
-    position: static;
-    height: auto;
-    grid-template-rows: auto;
-  }
+.sidebar.collapsed .search-box,
+.sidebar.collapsed .menu-item,
+.sidebar.collapsed .session-item {
+  justify-content: center;
+  width: 42px;
+  padding: 0;
 }
 </style>
