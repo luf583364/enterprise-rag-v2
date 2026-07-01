@@ -1,5 +1,6 @@
 import { createRouter, createWebHistory } from "vue-router";
 import ChatView from "@/views/ChatView.vue";
+import { consoleRoutes } from "@/modules/console/routes";
 
 export const router = createRouter({
   history: createWebHistory(),
@@ -15,7 +16,8 @@ export const router = createRouter({
       name: "console",
       component: () => import("@/views/ConsoleView.vue"),
     },
-    { path: "/admin", redirect: "/knowledge" },
+    // AI data-platform console (deep-blue admin shell). See modules/console.
+    ...consoleRoutes,
     { path: "/observability", redirect: "/console" },
   ],
 });
