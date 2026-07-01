@@ -37,62 +37,75 @@ const deltaClass = computed(() => (props.deltaUp ? "up" : "down"));
 .metric {
   display: flex;
   align-items: flex-start;
+  min-height: 108px;
   gap: 12px;
-  min-height: 120px;
-  padding: 16px 18px;
+  padding: 15px 16px;
   background: var(--console-card-bg);
   border: 1px solid var(--console-border);
   border-radius: var(--console-card-radius);
 }
+
 .ic {
   display: flex;
+  flex: none;
   align-items: center;
   justify-content: center;
-  width: 40px;
-  height: 40px;
+  width: 38px;
+  height: 38px;
   border-radius: 10px;
-  flex: none;
 }
+
 .tone-blue .ic {
-  background: var(--console-primary-soft);
   color: var(--console-primary);
+  background: var(--console-primary-soft);
 }
+
 .tone-success .ic {
-  background: var(--console-success-soft);
   color: var(--console-success);
+  background: var(--console-success-soft);
 }
+
 .tone-warning .ic {
-  background: var(--console-warning-soft);
   color: var(--console-warning);
+  background: var(--console-warning-soft);
 }
+
 .tone-danger .ic {
-  background: var(--console-danger-soft);
   color: var(--console-danger);
+  background: var(--console-danger-soft);
 }
+
 .tone-purple .ic {
-  background: var(--console-purple-soft);
   color: var(--console-purple);
+  background: var(--console-purple-soft);
 }
+
 .body {
   min-width: 0;
 }
+
 .label {
   color: var(--console-text-secondary);
   font-size: 13px;
 }
+
 .value {
   margin-top: 4px;
   color: var(--console-text-primary);
-  font-size: 26px;
+  font-size: 24px;
   font-weight: 600;
+  white-space: nowrap;
 }
+
 .delta {
-  margin-top: 6px;
+  margin-top: 5px;
   font-size: 12px;
 }
+
 .delta.up {
   color: var(--console-success);
 }
+
 .delta.down {
   color: var(--console-danger);
 }

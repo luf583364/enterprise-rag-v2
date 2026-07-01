@@ -17,7 +17,7 @@ const searchText = ref("");
 
 const currentView = computed<"chat" | "kb" | "observability">(() => {
   if (route.path.startsWith("/knowledge")) return "kb";
-  if (route.path.startsWith("/console")) return "observability";
+  if (route.path.startsWith("/console") || route.path.startsWith("/admin")) return "observability";
   return "chat";
 });
 const showGlobalSidebar = computed(() => currentView.value !== "observability");

@@ -1,7 +1,12 @@
 import { defineStore } from "pinia";
 import { computed, ref } from "vue";
 
-import { observabilityApi } from "@/api/observability";
+import {
+  getAuditLogs,
+  getBadCases,
+  getTraceQueries,
+  promoteBadCase,
+} from "@/modules/console/api";
 import { useAuthStore } from "@/stores/auth";
 import type {
   AuditRecord,
@@ -177,9 +182,9 @@ export const useConsoleStore = defineStore("console", () => {
     error.value = null;
     try {
       const [nextQueries, nextAudit, nextBadcases] = await Promise.all([
-        observabilityApi.queries(auth.apiKey),
-        observabilityApi.audit(auth.apiKey),
-        observabilityApi.badcases(auth.apiKey),
+        getTraceQueries(),
+        getAuditLogs(),
+        getBadCases(),
       ]);
       queries.value = nextQueries;
       audit.value = nextAudit;
@@ -199,7 +204,7 @@ export const useConsoleStore = defineStore("console", () => {
     promoting.value = caseId;
     error.value = null;
     try {
-      const promoted = await observabilityApi.promoteBadcase(auth.apiKey, caseId);
+      const promoted = await promoteBadCase(caseId);
       badcases.value = badcases.value.map((item) => (item.case_id === caseId ? promoted : item));
     } catch (caught) {
       error.value = caught instanceof Error ? caught.message : String(caught);

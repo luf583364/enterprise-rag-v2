@@ -8,6 +8,8 @@ import { allNavItems } from "@/modules/console/nav";
 // renders the unified PlaceholderPage until its phase (backend contract pending).
 const REAL_PAGES: Record<string, () => Promise<RouteComponent>> = {
   "/admin/overview": () => import("@/modules/console/pages/OverviewPage.vue"),
+  "/admin/traces": () => import("@/modules/console/pages/TracesPage.vue"),
+  "/admin/bad-cases": () => import("@/modules/console/pages/BadCasesPage.vue"),
   "/admin/model-experiments": () => import("@/modules/console/pages/ModelExperimentsPage.vue"),
   "/admin/retrieval-analysis": () => import("@/modules/console/pages/RetrievalAnalysisPage.vue"),
 };

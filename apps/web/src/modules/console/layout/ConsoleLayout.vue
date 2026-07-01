@@ -23,7 +23,7 @@ function unlock(): void {
   <div class="ai-console">
     <!-- Admin gate: the console + its /api/admin & /api/observability calls need
          a valid X-API-Key (backend require_api_key). No key → key-entry screen. -->
-    <div v-if="!auth.hasUsableApiKey" class="gate">
+    <div v-if="!mock && !auth.hasUsableApiKey" class="gate">
       <form class="gate-card" @submit.prevent="unlock">
         <h1>AI 企业知识与数据平台</h1>
         <p>控制台需要管理员 API Key（X-API-Key）</p>

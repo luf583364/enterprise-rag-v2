@@ -11,14 +11,16 @@
     "lint": "eslint . --ext .vue,.ts"
   },
   "dependencies": {
+    "echarts": "^6.1.0",
     "pinia": "^2.1.7",
     "vue": "^3.4.0",
+    "vue-echarts": "^8.0.1",
     "vue-router": "^4.3.0"
   },
   "devDependencies": {
     "@vitejs/plugin-vue": "^5.0.0",
-    "@vue/test-utils": "^2.4.0",
     "@vue/eslint-config-typescript": "^14.0.0",
+    "@vue/test-utils": "^2.4.0",
     "eslint": "^9.18.0",
     "eslint-plugin-vue": "^9.32.0",
     "prettier": "^3.4.2",

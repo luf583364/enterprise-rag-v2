@@ -1,0 +1,116 @@
+import type { AuditRecord, BadCaseRecord, BadCaseStatus, QueryLogRecord } from "@/types/observability";
+
+import { consoleFetchJson } from "@/modules/console/api/client";
+import { modelExperimentsMock } from "@/modules/console/api/mock/modelExperiments";
+import { auditLogsMock, badCasesMock, queryLogsMock } from "@/modules/console/api/mock/observability";
+import { retrievalAnalysisMock } from "@/modules/console/api/mock/retrievalAnalysis";
+import type {
+  ModelExperimentRunRequest,
+  ModelExperimentsPayload,
+  RetrievalAnalysisPayload,
+  RetrievalFilters,
+} from "@/modules/console/api/types";
+import { ConsoleApiError } from "@/modules/console/api/types";
+
+const useMock = import.meta.env.VITE_AI_CONSOLE_MOCK === "true";
+let badCaseState = [...badCasesMock];
+
+async function delay<T>(payload: T): Promise<T> {
+  await new Promise((resolve) => window.setTimeout(resolve, 260));
+  return payload;
+}
+
+export async function getModelExperiments(): Promise<ModelExperimentsPayload> {
+  if (useMock) {
+    return delay(modelExperimentsMock);
+  }
+
+  return consoleFetchJson<ModelExperimentsPayload>("/api/admin/model-experiments");
+}
+
+export async function runModelExperiment(
+  payload: ModelExperimentRunRequest,
+): Promise<ModelExperimentsPayload> {
+  if (useMock) {
+    return delay(modelExperimentsMock);
+  }
+
+  return consoleFetchJson<ModelExperimentsPayload>("/api/admin/model-experiments/run", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function getRetrievalAnalysis(): Promise<RetrievalAnalysisPayload> {
+  if (useMock) {
+    return delay(retrievalAnalysisMock);
+  }
+
+  return consoleFetchJson<RetrievalAnalysisPayload>("/api/admin/retrieval-analysis");
+}
+
+export async function generateRetrievalAnalysis(
+  filters: RetrievalFilters,
+): Promise<RetrievalAnalysisPayload> {
+  if (useMock) {
+    return delay({
+      ...retrievalAnalysisMock,
+      filters,
+    });
+  }
+
+  return consoleFetchJson<RetrievalAnalysisPayload>("/api/admin/retrieval-analysis/generate", {
+    method: "POST",
+    body: JSON.stringify(filters),
+  });
+}
+
+export async function getTraceQueries(limit = 200): Promise<QueryLogRecord[]> {
+  if (useMock) {
+    return delay(queryLogsMock.slice(0, limit));
+  }
+
+  return consoleFetchJson<QueryLogRecord[]>(`/api/observability/queries?limit=${limit}`);
+}
+
+export async function getAuditLogs(limit = 200): Promise<AuditRecord[]> {
+  if (useMock) {
+    return delay(auditLogsMock.slice(0, limit));
+  }
+
+  return consoleFetchJson<AuditRecord[]>(`/api/observability/audit?limit=${limit}`);
+}
+
+export async function getBadCases(status?: BadCaseStatus): Promise<BadCaseRecord[]> {
+  if (useMock) {
+    const cases = status ? badCaseState.filter((record) => record.status === status) : badCaseState;
+    return delay(cases);
+  }
+
+  const query = status ? `?status=${status}` : "";
+  return consoleFetchJson<BadCaseRecord[]>(`/api/observability/badcases${query}`);
+}
+
+export async function promoteBadCase(caseId: string): Promise<BadCaseRecord> {
+  if (useMock) {
+    const promoted = badCaseState.find((record) => record.case_id === caseId);
+    if (!promoted) {
+      throw new ConsoleApiError("error", "Bad case 不存在。", 404);
+    }
+    const next: BadCaseRecord = {
+      ...promoted,
+      status: "promoted",
+      promoted_at: new Date().toISOString(),
+    };
+    badCaseState = badCaseState.map((record) => (record.case_id === caseId ? next : record));
+    return delay(next);
+  }
+
+  return consoleFetchJson<BadCaseRecord>(`/api/observability/badcases/${caseId}/promote`, {
+    method: "POST",
+  });
+}
+
+export function isConsoleApiError(error: unknown): error is ConsoleApiError {
+  return error instanceof ConsoleApiError;
+}
