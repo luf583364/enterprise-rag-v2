@@ -75,10 +75,18 @@ class Settings(BaseSettings):
     ocr_provider: str = ""
     pdf_table_provider: str = ""
     ocr_lang: str = "ch"
+    # P5 gray release: sticky per-session cutover to V2. whitelist wins; else a
+    # deterministic hash(session_id) % 100 < percentage. 0 = nobody (shadow only).
+    gray_release_percentage: int = 0
+    gray_release_whitelist: str = ""
 
     @property
     def cors_origin_list(self) -> list[str]:
         return [o.strip() for o in self.cors_origins.split(",") if o.strip()]
+
+    @property
+    def gray_release_session_whitelist(self) -> list[str]:
+        return [s.strip() for s in self.gray_release_whitelist.split(",") if s.strip()]
 
     @property
     def flags(self) -> FeatureFlags:

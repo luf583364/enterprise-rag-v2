@@ -1,0 +1,31 @@
+# P5 production compose skeleton. Codex: fill images/build, env_file, volumes,
+# and the real DB/vector services. Secrets come from env_file, never committed.
+version: "3.9"
+
+services:
+  api:
+    build: { context: ../../apps/api }
+    env_file: [../../.env]
+    ports: ["5100:5100"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:5100/healthz').status==200 else 1)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    profiles: ["v2"]
+
+  web:
+    build: { context: ../../apps/web }
+    ports: ["5173:5173"]
+    depends_on: [api]
+    profiles: ["v2"]
+
+  nginx:
+    image: nginx:1.27-alpine
+    volumes: ["../nginx/v2.conf:/etc/nginx/conf.d/default.conf:ro"]
+    ports: ["80:80"]
+    depends_on: [api, web]
+    profiles: ["v2"]
+
+# `docker compose --profile v2 up -d`. Rollback: stop this stack, bring V1 back
+# (kept as cold standby, tag v1-baseline).
