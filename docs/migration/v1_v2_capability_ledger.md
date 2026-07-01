@@ -27,8 +27,8 @@ in `api_app.py::create_app`.
 | DOCX 解析(正文+表) | `document_processing/parsers/docx_parser.py`→`doc_processor` | 已实现 | 已实现 | P2 done | 是 | DocxParserReal 产 blocks+tables | ✅ |
 | XLSX 解析 | `parsers/spreadsheet_parser.py`、`excel_rag_text.py` | 已实现 | 已实现 | P2 done | 是 | XlsxParser 产 raw_matrix+merged | ✅ |
 | **PDF 文本解析** | `parsers/native_pdf_parser.py`→`doc_processor._pdf_extract_with_pymupdf/pdfplumber/pypdf` | **部分实现(进行中)** | 已实现 | **P2.5** | 是 | 文本型 PDF 按页出 blocks+source_span | 进行中 |
-| **PDF 表格抽取** | `doc_processor._pdf_table_docs_with_pdfplumber` | **未实现** | 已实现 | **TM-3** | 是 | PDF 内表格成可检索证据 | V1 有,易被漏 |
-| **扫描 PDF / OCR** | `parsers/scanned_pdf_parser.py`→`doc_processor._pdf_extract_with_rapidocr`(RapidOCR) | **未实现** | 已实现 | **TM-3** | 是 | 扫描件 OCR 出文本(P2.5 先标 needs_ocr) | **V1 有 OCR**,此前误判为无 |
+| **PDF 表格抽取** | `doc_processor._pdf_table_docs_with_pdfplumber` | **已实现** | 已实现 | **TM-3** | 是 | PDF 内表格成可检索证据 | ✅ `AdvancedPdfParser`+`PdfplumberTableExtractor`→RawTable→TM-1 映射,seam 默认关(`.[pdf_tables]`),commit `a2e96fd`/`696a77a` |
+| **扫描 PDF / OCR** | `parsers/scanned_pdf_parser.py`→`doc_processor._pdf_extract_with_rapidocr`(RapidOCR) | **已实现** | 已实现 | **TM-3** | 是 | 扫描件 OCR 出文本(P2.5 先标 needs_ocr) | ✅ `RapidOcrEngine`(PyMuPDF 栅格化+RapidOCR,行分组+保守表启发式),seam 默认关(`.[ocr]`),commit `696a77a` |
 | TXT/MD 解析 | `parsers/txt_md_parser.py` | **已实现** | 已实现 | P2.5 done | 是 | 纯文本/Markdown 进 blocks | ✅ `text_parser.py` |
 | 文本切分(chunk) | `document_processing/chunker.py` | 已实现 | 已实现 | P2 done | 是 | chunk_document 行级+prose | ✅ |
 | 低质量 chunk 入闸 | `document_processing/chunk_quality.py` | 已实现 | 已实现 | P2 done | 是 | filter_low_quality | ✅ (C4) |
