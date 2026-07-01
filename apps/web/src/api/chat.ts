@@ -2,6 +2,7 @@ import type { ChatEvent, ChatRequest, ChatResponse } from "@/types/events";
 import { SseParser } from "@/utils/sseParser";
 
 export interface StreamChatOptions {
+  apiKey?: string;
   signal?: AbortSignal;
   onEvent: (event: ChatEvent) => void;
 }
@@ -12,6 +13,7 @@ export async function streamChat(request: ChatRequest, options: StreamChatOption
     headers: {
       Accept: "text/event-stream",
       "Content-Type": "application/json",
+      ...(options.apiKey ? { "X-API-Key": options.apiKey } : {}),
     },
     body: JSON.stringify({ ...request, stream: true }),
     signal: options.signal,

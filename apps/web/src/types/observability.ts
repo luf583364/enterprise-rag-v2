@@ -1,0 +1,81 @@
+export type JsonPrimitive = string | number | boolean | null;
+export type JsonValue = JsonPrimitive | JsonValue[] | { [key: string]: JsonValue };
+
+export interface QueryLogRecord {
+  request_id: string;
+  ts: string;
+  route: string;
+  query_type: string;
+  kb_id: string | null;
+  db_query_id: string | null;
+  latency_ms: number;
+  table_fact_hits: number;
+  vector_hits: number;
+  rerank_hits: number;
+  refused: boolean;
+  reason_codes: string[];
+  answer_preview: string;
+  schema_version: number;
+}
+
+export interface AuditRecord {
+  request_id: string;
+  ts: string;
+  db_slot: string;
+  query_id: string;
+  query_type: string;
+  slot_keys: string[];
+  row_count: number;
+  outcome: "ok" | "denied" | "error";
+  reason: string;
+  latency_ms: number;
+  schema_version: number;
+}
+
+export type BadCaseStatus = "pending" | "promoted";
+
+export interface BadCaseRecord {
+  case_id: string;
+  status: BadCaseStatus;
+  query: string;
+  label: string;
+  metadata: Record<string, JsonValue>;
+  created_at: string;
+  promoted_at: string | null;
+  schema_version: number;
+}
+
+export interface DonutItem {
+  label: string;
+  value: number;
+  color: string;
+}
+
+export interface OverviewMetric {
+  label: string;
+  value: string;
+  sub: string;
+  tone: "neutral" | "success" | "warning" | "danger" | "info";
+}
+
+export type ConsoleSection =
+  | "overview"
+  | "queries"
+  | "audit"
+  | "badcases"
+  | "track-b"
+  | "releases"
+  | "experiments"
+  | "datasets"
+  | "query-catalog"
+  | "policy"
+  | "data-sources"
+  | "index-tree";
+
+export interface ConsoleStub {
+  id: ConsoleSection;
+  title: string;
+  phase: string;
+  description: string;
+  backendReady: boolean;
+}

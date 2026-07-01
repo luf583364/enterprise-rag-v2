@@ -6,6 +6,7 @@ import { defineStore } from "pinia";
 import { computed, ref } from "vue";
 
 import { adminApi } from "@/api/admin";
+import { useAuthStore } from "@/stores/auth";
 import type {
   AdminFile,
   AdminKb,
@@ -15,10 +16,9 @@ import type {
   QueryLogRecord,
 } from "@/types/admin";
 
-const _API_KEY_STORAGE = "v2_admin_api_key";
-
 export const useAdminStore = defineStore("admin", () => {
-  const apiKey = ref(sessionStorage.getItem(_API_KEY_STORAGE) ?? "");
+  const auth = useAuthStore();
+  const apiKey = computed(() => auth.apiKey);
   const kbs = ref<AdminKb[]>([]);
   const files = ref<AdminFile[]>([]);
   const fileChunks = ref<FileChunksResponse | null>(null);
@@ -30,14 +30,14 @@ export const useAdminStore = defineStore("admin", () => {
   const error = ref<string | null>(null);
   const loading = ref(false);
   const detailLoading = ref(false);
+  const uploading = ref(false);
 
   const selectedFile = computed<AdminFile | null>(
     () => files.value.find((file) => file.file_id === selectedFileId.value) ?? null,
   );
 
   function setApiKey(value: string): void {
-    apiKey.value = value;
-    sessionStorage.setItem(_API_KEY_STORAGE, value);
+    auth.setApiKey(value);
   }
 
   async function loadKbs(): Promise<void> {
@@ -109,6 +109,23 @@ export const useAdminStore = defineStore("admin", () => {
     });
   }
 
+  async function uploadDocument(file: File, docCompany: string): Promise<void> {
+    if (!selectedKbId.value) {
+      error.value = "Select a knowledge base before uploading.";
+      return;
+    }
+    uploading.value = true;
+    error.value = null;
+    try {
+      await adminApi.uploadDocument(apiKey.value, selectedKbId.value, file, docCompany);
+      await selectKb(selectedKbId.value);
+    } catch (caught) {
+      error.value = caught instanceof Error ? caught.message : String(caught);
+    } finally {
+      uploading.value = false;
+    }
+  }
+
   async function run(action: () => Promise<void>): Promise<void> {
     loading.value = true;
     error.value = null;
@@ -135,6 +152,7 @@ export const useAdminStore = defineStore("admin", () => {
     error,
     loading,
     detailLoading,
+    uploading,
     setApiKey,
     loadKbs,
     selectKb,
@@ -143,5 +161,6 @@ export const useAdminStore = defineStore("admin", () => {
     refreshTrace,
     refreshFiles,
     clearVectors,
+    uploadDocument,
   };
 });

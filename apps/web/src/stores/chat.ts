@@ -1,6 +1,7 @@
 import { defineStore } from "pinia";
 import { computed, ref } from "vue";
 import { streamChat } from "@/api/chat";
+import { useAuthStore } from "@/stores/auth";
 import type {
   ChatEvent,
   ChatTurn,
@@ -39,30 +40,46 @@ export interface TraceState {
 const DEFAULT_SESSION_ID = "default";
 
 export const useChatStore = defineStore("chat", () => {
+  const auth = useAuthStore();
   const sessionId = ref(DEFAULT_SESSION_ID);
   const kbId = ref("kb1");
-  const messages = ref<ChatMessage[]>([]);
+  const messagesBySession = ref<Record<string, ChatMessage[]>>({ [DEFAULT_SESSION_ID]: [] });
+  const messages = computed(() => currentMessages());
   const trace = ref<TraceState>(emptyTrace(DEFAULT_SESSION_ID));
   const isStreaming = ref(false);
   const inputLocked = computed(() => isStreaming.value);
 
   let activeAssistantId: string | null = null;
+  let activeStreamSessionId: string | null = null;
   let abortController: AbortController | null = null;
 
+  function selectSession(targetSessionId: string): boolean {
+    ensureSession(targetSessionId);
+    if (isStreaming.value && targetSessionId !== activeStreamSessionId) {
+      return false;
+    }
+    sessionId.value = targetSessionId;
+    trace.value = emptyTrace(targetSessionId);
+    activeAssistantId = null;
+    return true;
+  }
+
   function beginTurn(targetSessionId: string, content: string): void {
+    ensureSession(targetSessionId);
     sessionId.value = targetSessionId;
     trace.value = emptyTrace(targetSessionId);
     isStreaming.value = true;
     activeAssistantId = newMessageId("assistant");
+    activeStreamSessionId = targetSessionId;
 
-    messages.value.push({
+    currentMessages().push({
       id: newMessageId("user"),
       role: "user",
       content,
       citations: [],
       status: "complete",
     });
-    messages.value.push({
+    currentMessages().push({
       id: activeAssistantId,
       role: "assistant",
       content: "",
@@ -87,10 +104,11 @@ export const useChatStore = defineStore("chat", () => {
           message,
           session_id: sessionId.value,
           kb_id: kbId.value.trim() || null,
-          history: toHistory(messages.value.slice(0, -2)),
+          history: toHistory(currentMessages().slice(0, -2)),
           stream: true,
         },
         {
+          apiKey: auth.normalizedApiKey,
           signal: abortController.signal,
           onEvent: applyEvent,
         },
@@ -113,6 +131,7 @@ export const useChatStore = defineStore("chat", () => {
     }
     isStreaming.value = false;
     activeAssistantId = null;
+    activeStreamSessionId = null;
   }
 
   function applyEvent(event: ChatEvent): void {
@@ -194,22 +213,37 @@ export const useChatStore = defineStore("chat", () => {
     }
     isStreaming.value = false;
     activeAssistantId = null;
+    activeStreamSessionId = null;
   }
 
   function activeAssistant(): ChatMessage | null {
     if (!activeAssistantId) {
       return latestAssistant();
     }
-    return messages.value.find((message) => message.id === activeAssistantId) ?? null;
+    const targetSessionId = activeStreamSessionId ?? sessionId.value;
+    return messagesBySession.value[targetSessionId]?.find((message) => message.id === activeAssistantId) ?? null;
+  }
+
+  function ensureSession(targetSessionId: string): void {
+    if (!messagesBySession.value[targetSessionId]) {
+      messagesBySession.value[targetSessionId] = [];
+    }
+  }
+
+  function currentMessages(): ChatMessage[] {
+    ensureSession(sessionId.value);
+    return messagesBySession.value[sessionId.value];
   }
 
   return {
     sessionId,
     kbId,
     messages,
+    messagesBySession,
     trace,
     isStreaming,
     inputLocked,
+    selectSession,
     beginTurn,
     sendMessage,
     abortStream,

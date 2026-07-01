@@ -10,6 +10,7 @@ import type {
   AuditRecord,
   CollectionStat,
   FileChunksResponse,
+  IngestionJob,
   QueryLogRecord,
 } from "@/types/admin";
 
@@ -50,6 +51,28 @@ async function downloadBlob(url: string, apiKey: string): Promise<Blob> {
   return await res.blob();
 }
 
+async function uploadMultipart(
+  url: string,
+  apiKey: string,
+  file: File,
+  docCompany: string,
+): Promise<IngestionJob> {
+  const form = new FormData();
+  form.set("file", file);
+  if (docCompany) {
+    form.set("doc_company", docCompany);
+  }
+  const res = await fetch(url, {
+    method: "POST",
+    headers: headers(apiKey),
+    body: form,
+  });
+  if (!res.ok) {
+    throw new Error(`${res.status} ${await res.text()}`);
+  }
+  return (await res.json()) as IngestionJob;
+}
+
 export const adminApi = {
   listKbs: (apiKey: string) => getJson<AdminKb[]>("/api/admin/kb", apiKey),
   createKb: (apiKey: string, kb: { kb_id: string; name: string }) =>
@@ -77,4 +100,6 @@ export const adminApi = {
     send<ActionResult>(`/api/admin/files/${fileId}/reprocess`, "POST", apiKey),
   downloadFile: (apiKey: string, fileId: string) =>
     downloadBlob(`/api/admin/files/${fileId}/download`, apiKey),
+  uploadDocument: (apiKey: string, kbId: string, file: File, docCompany: string) =>
+    uploadMultipart(`/api/knowledge-bases/${kbId}/documents`, apiKey, file, docCompany),
 };

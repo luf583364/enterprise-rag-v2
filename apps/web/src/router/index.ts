@@ -5,7 +5,17 @@ export const router = createRouter({
   history: createWebHistory(),
   routes: [
     { path: "/", name: "chat", component: ChatView },
-    // P4-C: KB management (three-column admin). Lazy so the chat bundle stays lean.
-    { path: "/admin", name: "admin", component: () => import("@/views/AdminView.vue") },
+    {
+      path: "/knowledge",
+      name: "knowledge",
+      component: () => import("@/views/KnowledgeView.vue"),
+    },
+    {
+      path: "/console",
+      name: "console",
+      component: () => import("@/views/ConsoleView.vue"),
+    },
+    { path: "/admin", redirect: "/knowledge" },
+    { path: "/observability", redirect: "/console" },
   ],
 });
