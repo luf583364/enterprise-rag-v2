@@ -11,13 +11,10 @@ export const router = createRouter({
       name: "knowledge",
       component: () => import("@/views/KnowledgeView.vue"),
     },
-    {
-      path: "/console",
-      name: "console",
-      component: () => import("@/views/ConsoleView.vue"),
-    },
     // AI data-platform console (deep-blue admin shell). See modules/console.
+    // The old /console + /observability now fold into the unified /admin console.
     ...consoleRoutes,
-    { path: "/observability", redirect: "/console" },
+    { path: "/console", redirect: "/admin/overview" },
+    { path: "/observability", redirect: "/admin/overview" },
   ],
 });

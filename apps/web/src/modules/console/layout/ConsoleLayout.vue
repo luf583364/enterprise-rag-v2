@@ -4,15 +4,35 @@ import { RouterView } from "vue-router";
 
 import ConsoleSidebar from "@/modules/console/layout/ConsoleSidebar.vue";
 import ConsoleTopbar from "@/modules/console/layout/ConsoleTopbar.vue";
+import { useAuthStore } from "@/stores/auth";
 import "@/modules/console/styles/console.css";
 
 const collapsed = ref(false);
+const auth = useAuthStore();
+const keyDraft = ref("");
 const mock = import.meta.env.VITE_AI_CONSOLE_MOCK === "true";
+
+function unlock(): void {
+  if (keyDraft.value.trim()) {
+    auth.setApiKey(keyDraft.value.trim());
+  }
+}
 </script>
 
 <template>
   <div class="ai-console">
-    <div class="shell">
+    <!-- Admin gate: the console + its /api/admin & /api/observability calls need
+         a valid X-API-Key (backend require_api_key). No key → key-entry screen. -->
+    <div v-if="!auth.hasUsableApiKey" class="gate">
+      <form class="gate-card" @submit.prevent="unlock">
+        <h1>AI 企业知识与数据平台</h1>
+        <p>控制台需要管理员 API Key（X-API-Key）</p>
+        <input v-model="keyDraft" type="password" placeholder="输入 API Key" autocomplete="off">
+        <button type="submit" :disabled="!keyDraft.trim()">进入控制台</button>
+      </form>
+    </div>
+
+    <div v-else class="shell">
       <ConsoleSidebar :collapsed="collapsed" @toggle="collapsed = !collapsed" />
       <div class="main">
         <ConsoleTopbar />
@@ -46,5 +66,49 @@ const mock = import.meta.env.VITE_AI_CONSOLE_MOCK === "true";
   color: var(--console-warning);
   font-size: 12px;
   border-bottom: 1px solid var(--console-border);
+}
+.gate {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 100vh;
+  background: var(--console-rail-bg);
+}
+.gate-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 340px;
+  padding: 32px;
+  background: var(--console-card-bg);
+  border-radius: 14px;
+}
+.gate-card h1 {
+  margin: 0;
+  font-size: 18px;
+  color: var(--console-text-primary);
+}
+.gate-card p {
+  margin: 0;
+  color: var(--console-text-secondary);
+  font-size: 13px;
+}
+.gate-card input {
+  height: 40px;
+  padding: 0 12px;
+  border: 1px solid var(--console-border-strong);
+  border-radius: 8px;
+  font-size: 14px;
+}
+.gate-card button {
+  height: 40px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--console-primary);
+  color: #fff;
+  font-size: 14px;
+}
+.gate-card button:disabled {
+  background: var(--console-border-strong);
 }
 </style>
