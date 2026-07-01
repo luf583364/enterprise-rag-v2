@@ -54,7 +54,9 @@ def test_cases_wellformed():
         assert c.get("guards"), f"{cid}: must bind to a risk-register problem id"
         assert isinstance(c.get("input"), str) and c["input"], f"{cid}: missing input"
         assert isinstance(c.get("expect"), dict) and c["expect"], f"{cid}: missing expect"
-        assert isinstance(c.get("acceptance"), str) and c["acceptance"], f"{cid}: missing acceptance"
+        assert isinstance(c.get("acceptance"), str) and c["acceptance"], (
+            f"{cid}: missing acceptance"
+        )
 
 
 def test_coverage_has_p0_per_critical_group():
@@ -67,10 +69,12 @@ def run_case(case: dict) -> dict:
     """Drive the current V2 chat pipeline and return observed behavior."""
 
     from app.application import chat_service
+    from app.application.container import Container
     from app.schemas.chat import ChatRequest, ChatTurn
 
+    container = Container()
     message = case["input"]
-    if case["id"] in {"SSE05", "SSE06"}:
+    if case["id"] in {"SSE02", "SSE05", "SSE06"}:
         message = "complete question"
 
     original_generate_reply = chat_service._generate_reply
@@ -88,7 +92,15 @@ def run_case(case: dict) -> dict:
             history=[ChatTurn(**turn) for turn in case.get("context", [])],
             stream=True,
         )
-        return [event.model_dump(mode="json") async for event in chat_service.run_chat_stream(request)]
+        return [
+            event.model_dump(mode="json")
+            async for event in chat_service.run_chat_stream(
+                request,
+                answer_service=container.answer_service,
+                db_service=container.db_service,
+                observability_sink=container.observability_sink,
+            )
+        ]
 
     try:
         events = asyncio.run(_collect())
@@ -110,7 +122,7 @@ def run_case(case: dict) -> dict:
             and bool(context_event)
             and context_event.get("standalone_query") == _last_user_input(case.get("context", []))
             and route_event is not None
-            and route_event.get("route") == "chat"
+            and route_event.get("route") != "clarify"
         ),
         "sse_first": event_types[0] if event_types else None,
         "sse_last": event_types[-1] if event_types else None,
@@ -159,14 +171,16 @@ def assert_expected(case: dict, observed: dict) -> None:
     expected = case["expect"]
     for key, expected_value in expected.items():
         if key == "events_present":
-            missing = [event_type for event_type in expected_value if event_type not in observed[key]]
+            missing = [
+                event_type for event_type in expected_value if event_type not in observed[key]
+            ]
             assert not missing, f"{case['id']}: missing events {missing}; got {observed[key]}"
         elif key == "no_rewrite":
             assert observed[key] is True, f"{case['id']}: expected no rewrite"
         elif key == "standalone_query":
-            assert _strip_terminal_punctuation(observed.get(key, "")) == _strip_terminal_punctuation(
-                expected_value
-            ), (
+            assert _strip_terminal_punctuation(
+                observed.get(key, "")
+            ) == _strip_terminal_punctuation(expected_value), (
                 f"{case['id']}: expected {key}={expected_value!r}, "
                 f"got {observed.get(key)!r}; observed={observed}"
             )

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import CitationBadges from "@/components/CitationBadges.vue";
 import type { ChatMessage } from "@/stores/chat";
 
 defineProps<{
@@ -30,6 +31,7 @@ defineProps<{
         </tbody>
       </table>
     </div>
+    <CitationBadges v-if="message.role === 'assistant'" :citations="message.citations" />
   </article>
 </template>
 

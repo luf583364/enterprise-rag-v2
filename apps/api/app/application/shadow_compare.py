@@ -8,6 +8,8 @@ copy, does not reply to the user) are ops/Codex seams (P5 dispatch item 3).
 
 from __future__ import annotations
 
+from pathlib import Path
+
 from pydantic import BaseModel, Field
 
 
@@ -82,3 +84,58 @@ def summarize(comparisons: list[ShadowComparison]) -> ShadowReport:
         citation_loss=sum(1 for c in comparisons if c.citation_delta < 0),
         passed=not regressed,
     )
+
+
+def write_markdown_report(comparisons: list[ShadowComparison], path: Path | str) -> None:
+    """Persist the P5 V1/V2 shadow comparison report in docs/release shape."""
+
+    target = Path(path)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    report = summarize(comparisons)
+    rows = [
+        "# V1 -> V2 shadow comparison report (P5)",
+        "",
+        "> Populated from `shadow_compare.summarize()` over mirrored traffic. "
+        "The cutover gate is **no regression** (`passed: true`).",
+        "",
+        "## Summary (per shadow run)",
+        "| metric | value |",
+        "|---|---|",
+        f"| total requests | {report.total} |",
+        f"| regressed | {report.regressed} (gate: 0) |",
+        f"| route mismatch | {report.route_mismatch} |",
+        f"| citation loss (v2 < v1) | {report.citation_loss} |",
+        f"| passed | {str(report.passed).lower()} |",
+        "",
+        "## Regressions (must be empty to cut over)",
+        "| request_id | query | reason(s) | v1 route | v2 route | citation delta | latency delta |",
+        "|---|---|---|---|---|---|---|",
+    ]
+    regressions = [comparison for comparison in comparisons if comparison.regressed]
+    if regressions:
+        rows.extend(_regression_row(comparison) for comparison in regressions)
+    else:
+        rows.append("| - | - | - | - | - | - | - |")
+    rows.extend(
+        [
+            "",
+            "Regression = route mismatch, v2 lost citations, v2 refused where v1 answered, "
+            "or v2 slower beyond the latency threshold.",
+            "",
+        ]
+    )
+    target.write_text("\n".join(rows), encoding="utf-8")
+
+
+def _regression_row(comparison: ShadowComparison) -> str:
+    v1_route = comparison.v1.route if comparison.v1 else "-"
+    return (
+        f"| {comparison.request_id} | {_cell(comparison.query)} | "
+        f"{_cell('; '.join(comparison.reasons))} | {v1_route or '-'} | "
+        f"{comparison.v2.route or '-'} | {comparison.citation_delta} | "
+        f"{comparison.latency_delta_ms} |"
+    )
+
+
+def _cell(value: str) -> str:
+    return value.replace("|", "\\|").replace("\n", " ")

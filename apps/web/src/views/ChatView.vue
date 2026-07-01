@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
-import CitationDrawer from "@/components/CitationDrawer.vue";
+import EvidenceDrawer from "@/components/EvidenceDrawer.vue";
 import MessageBubble from "@/components/MessageBubble.vue";
 import TracePanel from "@/components/TracePanel.vue";
 import { useChatStore } from "@/stores/chat";
@@ -48,7 +48,7 @@ async function submit(): Promise<void> {
     </main>
 
     <aside class="side-panel">
-      <CitationDrawer :citations="citations" />
+      <EvidenceDrawer :citations="citations" />
       <TracePanel :trace="chat.trace" />
     </aside>
   </section>
