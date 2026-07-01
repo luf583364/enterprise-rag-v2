@@ -76,18 +76,34 @@ V2 has no upload UI yet), `FileTable.vue` (adapt FileColumn), `FileDetailDrawer.
 Wire to `/api/admin/*` (P4-C) + `/api/knowledge-bases`.
 
 **数据中台 (`views/ConsoleView.vue` — its own left rail, references V1's
-ObservabilityConsole):** section-nav + `<RouterView>` for `/console/*`.
-Sections with a **real V2 backend today (P4)** — build faithfully from V1:
-- `OverviewPanel.vue` (metric cards + flywheel entry cards),
-- `BadCaseWorkbench.vue` (V1's rich workbench: per-target attribution taxonomy,
-  dataset `split` + `sample_weight`, transfer-to-flywheel, **promote gated by the
-  isolation门**) → `/api/observability/badcases` + the flywheel scripts,
-- `RequestLogTable.vue` + `AuditTable.vue` → `/api/observability/{queries,audit}`,
-- `RouteDistribution.vue` (donut), trace/result/delete modals.
-Sections **reserved for P6–P10 as typed "TODO" stubs** (`stores/console.ts`):
-`ReleasesPanel` (list/diff/activate/rollback), `ExperimentsPanel`, `DatasetsPanel`,
+ObservabilityConsole):** section-nav + `<RouterView>` for `/console/*`. Keep V1's
+layout; rebuild in TS on V2 contracts. **Owner decision 2026-07-01: Track A now +
+V1-rich features as backend-gated stubs (no fake UI).**
+
+**Track A — build faithfully now (V2 backend exists, P4-A):**
+- `RequestLogTable.vue` + `AuditTable.vue` → `/api/observability/{queries,audit}`
+  (QueryLogRecord / AuditRecord).
+- `BadCasePanel.vue` — list + **promote gated by the isolation门** →
+  `/api/observability/badcases` + the flywheel scripts. (The *basic* workbench only.)
+- `RouteDistribution.vue` (donut) + `OverviewPanel.vue` (metric cards) — aggregate
+  client-side from the query/audit logs (no summary endpoint yet).
+
+**Track B — V1-rich, V2 backend can't support yet → typed "TODO" stub, gated on
+backend:** BadCaseWorkbench's **per-target attribution taxonomy** (retrieval:
+missing_docs/low_rank/chunk_issue/table_parse_issue/wrong_collection…; db:
+wrong_sql_type/missing_slot/wrong_result_scope/db_no_rows…), **dataset `split` +
+`sample_weight`**, **multi-flywheel** transfer (Router/Retrieval/DB/Rerank),
+**KPI summary** (success/citation-coverage/policy-deny rates), Router/Retrieval
+**eval reports**, span-level **trace detail**. These need backend extensions —
+extend `BadCaseRecord` (target/attribution/split/weight), add a summary/metrics
+endpoint, add the span model — folded into a **P4 observability
+extension / P6–P7 (Span, observability maturity) / P10 (experiments)**. Reuse V1's
+taxonomy + split/weight semantics verbatim (owner business truth) when the backend lands.
+
+**Reserved P6–P10 panels (typed stubs, `stores/console.ts`):** `ReleasesPanel`
+(list/diff/activate/rollback), `ExperimentsPanel`, `DatasetsPanel`,
 `QueryCatalogPanel`, `PolicyPanel`, `DataSourcePanel`, `IndexTreePanel`. Ship the
-shell + P4 sections now; the IA is final so P6–P10 just fills panels, no re-layout.
+shell + Track A now; the IA is final so later phases just fill panels, no re-layout.
 
 ## 4. Design system
 
