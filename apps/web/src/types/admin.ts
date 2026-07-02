@@ -58,4 +58,9 @@ export interface IngestionJob {
   content_type: string;
   status: string;
   error: string | null;
+  // P1-1 async pipeline mirror (apps/api app/domain/ingestion/models.py):
+  // stage echoes the working status; progress walks 0→100. Both stay at
+  // defaults on the synchronous path.
+  stage?: string | null;
+  progress?: number;
 }

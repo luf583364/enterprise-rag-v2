@@ -57,6 +57,12 @@ class IngestionJob(BaseModel):
     status: IngestionStatus = IngestionStatus.uploaded
     enabled: bool = True
     error: str | None = None
+    # P1-1 async pipeline (additive, mirrored in apps/web/src/types/admin.ts):
+    # stage echoes the working status while progress walks 0→100; both stay at
+    # their defaults on the synchronous path so existing consumers see no
+    # behavioral change until async upload lands.
+    stage: str | None = None
+    progress: int = 0
     created_at: datetime = Field(default_factory=_now)
     updated_at: datetime = Field(default_factory=_now)
 

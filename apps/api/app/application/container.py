@@ -19,7 +19,6 @@ from app.application.retrieval_service import RetrievalService
 from app.core.app_config import get_app_config
 from app.core.config import get_settings
 from app.domain.db.catalog import build_query_catalog
-from app.domain.ingestion.models import IngestionJob
 from app.infrastructure.ocr.factory import build_parser_router
 from app.domain.knowledge_base.registry import InMemoryKnowledgeRegistry
 from app.domain.observability.badcase import BadCaseStore
@@ -37,25 +36,32 @@ from app.infrastructure.vector.memory_store import InMemoryVectorStore
 _COLLECTION = "kb_default"
 
 
+def make_state_session_factory(database_url: str):
+    """One engine/session-factory for the whole app-state store (mappings,
+    facts, and — P0-1 — KB registry, jobs, vectors, bad cases, sessions)."""
+    from app.infrastructure.persistence.db import init_db, make_engine, make_session_factory
+
+    if database_url.startswith("sqlite:///"):
+        Path(database_url[len("sqlite:///") :]).parent.mkdir(parents=True, exist_ok=True)
+    engine = make_engine(database_url)
+    init_db(engine)
+    return make_session_factory(engine)
+
+
 def build_persistence_repos(
-    backend: str, database_url: str
+    backend: str, database_url: str, session_factory=None
 ) -> tuple[MappingRegistry, ReviewStore, TableFactRepository]:
     """Pick in-memory or SQLite-backed repos by config. SQLite makes the
     learn-once-apply-many registry + extracted facts survive a restart; memory
     (the default) keeps tests fast."""
     if backend == "sqlite":
-        from app.infrastructure.persistence.db import init_db, make_engine, make_session_factory
         from app.infrastructure.persistence.sqlite_repos import (
             SqliteMappingRegistry,
             SqliteReviewStore,
             SqliteTableFactRepository,
         )
 
-        if database_url.startswith("sqlite:///"):
-            Path(database_url[len("sqlite:///") :]).parent.mkdir(parents=True, exist_ok=True)
-        engine = make_engine(database_url)
-        init_db(engine)
-        session_factory = make_session_factory(engine)
+        session_factory = session_factory or make_state_session_factory(database_url)
         return (
             SqliteMappingRegistry(session_factory),
             SqliteReviewStore(session_factory),
@@ -69,14 +75,44 @@ class Container:
         settings = get_settings()
         app_config = get_app_config()
         self.observability_sink = build_observability_sink(settings)
-        self.badcase_store = BadCaseStore()
         self.embedding_provider = build_embedding_provider(settings, app_config)
-        self.kb_registry = InMemoryKnowledgeRegistry()
-        self.vector_store = InMemoryVectorStore(embedder=self.embedding_provider)
         self.parser_router = build_parser_router(settings)
         self.file_store = FileStore()
+
+        # P0-1 (plan doc): persistence_backend=sqlite swaps EVERY app-state
+        # store to the durable implementations behind unchanged interfaces —
+        # KB registry, vector store, jobs/quality (dict-compatible), bad
+        # cases, plus the existing mapping/review/fact repos. Memory stays
+        # the default so tests run without a database. The sqlite classes
+        # are skeletons until Codex lands P0-1; flipping the flag before
+        # that raises NotImplementedError by design (loud, not silent).
+        if settings.persistence_backend == "sqlite":
+            from app.infrastructure.persistence.sqlite_badcase import SqliteBadCaseStore
+            from app.infrastructure.persistence.sqlite_registry import (
+                SqliteIngestionJobStore,
+                SqliteKnowledgeRegistry,
+                SqliteQualityStatsStore,
+            )
+            from app.infrastructure.vector.sqlite_store import SqliteVectorStore
+
+            session_factory = make_state_session_factory(settings.database_url)
+            self.state_sessions = session_factory
+            self.kb_registry = SqliteKnowledgeRegistry(session_factory)
+            self.vector_store = SqliteVectorStore(session_factory, embedder=self.embedding_provider)
+            self.badcase_store = SqliteBadCaseStore(session_factory)
+            self.jobs = SqliteIngestionJobStore(session_factory)
+            self.file_quality_stats = SqliteQualityStatsStore(session_factory)
+        else:
+            session_factory = None
+            self.state_sessions = None
+            self.kb_registry = InMemoryKnowledgeRegistry()
+            self.vector_store = InMemoryVectorStore(embedder=self.embedding_provider)
+            self.badcase_store = BadCaseStore()
+            self.jobs = {}
+            self.file_quality_stats = {}
+
         self.mapping_registry, self.review_store, self.table_fact_repo = build_persistence_repos(
-            settings.persistence_backend, settings.database_url
+            settings.persistence_backend, settings.database_url, session_factory
         )
         self.mapping_resolution = MappingResolutionService(self.mapping_registry, self.review_store)
         self.retrieval_planner = RetrievalPlanner(
@@ -94,8 +130,6 @@ class Container:
             default_role=app_config.governed_query.default_role,
             observability_sink=self.observability_sink,
         )
-        self.jobs: dict[str, IngestionJob] = {}
-        self.file_quality_stats: dict[str, dict[str, int]] = {}
         # TM-1: tables are auto-inferred; high-confidence → facts, low → review
         # queue / kept as text. No column is ever guessed (D5 discipline).
         self.ingestion_service = IngestionService(

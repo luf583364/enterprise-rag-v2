@@ -1,0 +1,271 @@
+"""Console (/api/admin) payload contracts — P0/P3/P4 alignment.
+
+Contract owner: Claude. These pydantic models MIRROR the already-built
+frontend types in apps/web/src/modules/console/api/types.ts — the frontend
+shipped first, so its field names are the contract. JSON is camelCase (the TS
+side), Python stays snake_case via the alias generator; FastAPI serializes
+by alias by default, so routes just declare response_model and return these.
+
+Any change here is a contract change: update the TS mirror + mock data +
+this file + the route + the gate test together (iron law #4 — no silent
+contract drift).
+"""
+
+from __future__ import annotations
+
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, Field
+from pydantic.alias_generators import to_camel
+
+from app.domain.observability.badcase import BadCaseRecord
+from app.domain.observability.models import QueryLogRecord
+
+
+class CamelModel(BaseModel):
+    model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True)
+
+
+# --- shared -----------------------------------------------------------------
+
+RunStatus = Literal["completed", "running", "failed"]
+IndexStatus = Literal["ready", "active", "building", "failed"]
+KpiTone = Literal["blue", "success", "warning", "danger", "purple"]
+
+
+class EvidenceItem(CamelModel):
+    id: str
+    source: str
+    score: float
+    preview: str
+
+
+class FailureSample(CamelModel):
+    id: str
+    query: str
+    reason: str
+    expected: str
+    actual: str
+    evidence: list[EvidenceItem] = Field(default_factory=list)
+
+
+class KpiItem(CamelModel):
+    """TS `RetrievalKpi` — also reused by the overview metrics row."""
+
+    id: str
+    label: str
+    value: str
+    delta: str
+    delta_up: bool
+    tone: KpiTone
+    icon: str
+
+
+# --- P0-3: GET /api/admin/overview -------------------------------------------
+
+
+class OverviewTrendPoint(CamelModel):
+    date: str
+    requests: int
+    p95: int
+
+
+class OverviewRouteShare(CamelModel):
+    route: str  # doc|db|hybrid|clarify|chat
+    label: str
+    value: int  # percentage 0-100
+
+
+class OverviewKbHealth(CamelModel):
+    kb_id: str
+    name: str
+    status: Literal["healthy", "degraded", "stale"]
+    file_count: int
+    index_note: str
+
+
+class OverviewPayload(CamelModel):
+    metrics: list[KpiItem]
+    trend: list[OverviewTrendPoint]
+    route_share: list[OverviewRouteShare]
+    # QueryLogRecord/BadCaseRecord are snake_case on the wire today (the
+    # traces/bad-cases pages already consume them raw) — keep them as-is.
+    anomalies: list[QueryLogRecord]
+    pending_bad_cases: list[BadCaseRecord] = Field(alias="pendingBadCases")
+    kb_health: list[OverviewKbHealth]
+
+
+# --- P3-1: model experiments --------------------------------------------------
+
+
+class NamedOption(CamelModel):
+    id: str
+    name: str
+    summary: str
+
+
+class IndexOption(NamedOption):
+    status: IndexStatus
+
+
+class DatasetOption(CamelModel):
+    id: str
+    name: str
+    size: int
+    summary: str
+
+
+class ModelExperimentOptions(CamelModel):
+    datasets: list[DatasetOption]
+    indexes: list[IndexOption]
+    baselines: list[NamedOption]
+
+
+class ExperimentCandidate(CamelModel):
+    id: str
+    name: str
+    summary: str
+    status: RunStatus
+    route_acc: float
+    recall5: float
+    recall10: float
+    mrr: float
+    ndcg: float
+    citation: float
+    unsupported: float
+    p95: float
+
+
+class ExperimentRun(CamelModel):
+    id: str
+    name: str
+    dataset_id: str
+    dataset: str
+    baseline_id: str
+    index_id: str
+    status: RunStatus
+    created_at: str
+    summary: str
+    candidates: list[ExperimentCandidate]
+    failures: list[FailureSample]
+
+
+class TrendPoint(CamelModel):
+    date: str
+    route_acc: float
+    recall5: float
+    p95: float
+    unsupported: float
+
+
+class ModelExperimentsPayload(CamelModel):
+    options: ModelExperimentOptions
+    experiments: list[ExperimentRun]
+    trend: list[TrendPoint]
+
+
+class ModelExperimentRunRequest(CamelModel):
+    dataset_id: str
+    index_id: str
+    baseline_id: str
+    router_mode: str
+    top_k: int
+    reranker: str
+    generator_model: str
+
+
+# --- P3-2: retrieval analysis -------------------------------------------------
+
+
+class RetrievalFilters(CamelModel):
+    dataset_id: str
+    kb_id: str
+    index_id: str
+    strategy: str
+    reranker: str
+    model: str
+    time_range: str
+    cluster_id: str
+
+
+class RetrievalConfigResult(CamelModel):
+    id: str
+    name: str
+    description: str
+    recall5: float
+    recall10: float
+    mrr: float
+    ndcg: float
+    citation: float
+    unsupported: float
+    p95: float
+
+
+class QueryCluster(CamelModel):
+    id: str
+    name: str
+    total: int
+    fail_rate: float
+    top_reason: str
+
+
+class FunnelStep(CamelModel):
+    name: str
+    count: int
+    loss_rate: float
+
+
+class RetrievalAnalysisPayload(CamelModel):
+    filters: RetrievalFilters
+    kpis: list[KpiItem]
+    config_results: list[RetrievalConfigResult]
+    top_configs: list[RetrievalConfigResult]
+    clusters: list[QueryCluster]
+    funnel: list[FunnelStep]
+    failures: list[FailureSample]
+
+
+# --- P3-3: releases / datasets (frontend pages are placeholders — these
+# minimal contracts are the starting point, extend with the page build) -------
+
+
+class ReleaseInfo(CamelModel):
+    release_id: str
+    created_at: str
+    manifest_hash: str
+    active: bool
+    notes: str = ""
+
+
+class DatasetInfo(CamelModel):
+    dataset_id: str
+    name: str
+    kind: Literal["frozen_eval", "train"]
+    size: int
+    created_at: str
+    summary: str = ""
+
+
+# --- P4: governance read models ----------------------------------------------
+
+
+class QueryCatalogEntry(CamelModel):
+    query_id: str
+    query_type: str
+    description: str = ""
+    required_slots: list[str] = Field(default_factory=list)
+    allowed_roles: list[str] = Field(default_factory=list)
+    datasource: str = ""
+
+
+class DatasourceInfo(CamelModel):
+    name: str
+    dialect: str  # mysql|oracle
+    host_masked: str
+    status: Literal["configured", "unreachable", "disabled"]
+
+
+class ExportRequest(CamelModel):
+    kind: Literal["badcases", "queries", "audit"]
+    fmt: Literal["jsonl", "csv"] = "jsonl"
+    limit: int = 1000

@@ -63,6 +63,55 @@ def list_badcases(
     ]
 
 
+# --- P2 skeletons (docs/decisions/p0_p4_alignment_plan.md) --------------------
+# Contract owner: Claude; implementation: Codex. 501 until the P2 gate flips.
+
+
+def _p2_not_implemented(item: str) -> HTTPException:
+    return HTTPException(
+        status_code=501,
+        detail={"code": "not_implemented", "phase": item, "message": f"{item} pending (plan doc)"},
+    )
+
+
+@router.get("/queries/{request_id}")
+def query_detail(request_id: str, container: Container = Depends(get_container)) -> dict[str, Any]:
+    """P2-1: full trace detail for one request — the QueryLogRecord plus any
+    audit rows sharing the request_id. 404 when the id is not in the sink
+    window. (Span-level events stay out of scope until the sink records them;
+    do not fabricate spans from aggregates — the frontend already derives its
+    display timeline client-side.)"""
+    raise _p2_not_implemented("P2-1")
+
+
+@router.get("/bad-candidates")
+def bad_candidates(
+    limit: int = Query(default=50, ge=1, le=500),
+    container: Container = Depends(get_container),
+) -> list[dict[str, Any]]:
+    """P2-2: auto-screen recent queries for bad-case candidates (V1 semantics):
+    refused==True, or zero retrieval hits on doc/hybrid routes, or
+    latency_ms > 5000. Returns QueryLogRecord dicts + a `candidate_reason`
+    field. Read-only — capture into the store stays a human action."""
+    raise _p2_not_implemented("P2-2")
+
+
+@router.get("/router-report")
+def router_report(container: Container = Depends(get_container)) -> dict[str, Any]:
+    """P2-3: route distribution + refusal rate + per-route p50/p95 over the
+    sink window, grouped by day. Pure aggregation of read_queries."""
+    raise _p2_not_implemented("P2-3")
+
+
+@router.post("/badcases/{case_id}/reject", dependencies=[Depends(require_api_key)])
+def reject_badcase(case_id: str, container: Container = Depends(get_container)) -> dict[str, Any]:
+    """P2-4: mark a pending case rejected (terminal). Requires extending
+    BadCaseRecord.status with "rejected" — a contract change: update the
+    domain model + web types/observability.ts + mock + this route + gate test
+    together (iron law #4)."""
+    raise _p2_not_implemented("P2-4")
+
+
 @router.post("/badcases/{case_id}/promote", dependencies=[Depends(require_api_key)])
 def promote_badcase(case_id: str, container: Container = Depends(get_container)) -> dict[str, Any]:
     try:

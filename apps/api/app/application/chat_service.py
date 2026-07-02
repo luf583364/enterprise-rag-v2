@@ -53,15 +53,36 @@ def _to_context_event(resolution: ContextResolution) -> ContextEvent:
     )
 
 
-async def _generate_reply(resolution: ContextResolution) -> AsyncIterator[str]:
-    """P1 placeholder for non-document and non-DB chat."""
+async def _generate_reply(
+    resolution: ContextResolution,
+    *,
+    generator: Any | None = None,
+    history: list[Any] | None = None,
+) -> AsyncIterator[str]:
+    """Plain-LLM chat for the `chat` fallback route — this is what the
+    /dialogue page rides on (P0-2, plan doc). Seam is wired; Codex implements
+    the generator branch:
 
-    stub = (
-        f"[P1 placeholder] dialogue_act={resolution.dialogue_act}; "
-        f"standalone_query={resolution.standalone_query}"
-    )
-    for start in range(0, len(stub), 18):
-        yield stub[start : start + 18]
+    - Build a plain conversational prompt from `history` (last N turns,
+      role-tagged) + resolution.standalone_query. NO retrieval, NO citations,
+      NO db — this route must never touch the knowledge or DB paths.
+    - Call generator.generate(prompt, EMPTY_EVIDENCE) in a thread
+      (anyio.to_thread.run_sync) — the Generator protocol is sync.
+    - Yield the text in ~64-char chunks (reuse _stream_text).
+    - On generator exception: yield a graceful degraded reply, do not raise
+      (the SSE error event is reserved for pipeline failures, not LLM
+      hiccups — mirror how doc-route refusals read).
+    """
+
+    if generator is None:
+        stub = (
+            f"[P1 placeholder] dialogue_act={resolution.dialogue_act}; "
+            f"standalone_query={resolution.standalone_query}"
+        )
+        for start in range(0, len(stub), 18):
+            yield stub[start : start + 18]
+        return
+    raise NotImplementedError("P0-2: Codex implements (docstring above)")
 
 
 async def _stream_text(text: str, *, chunk_size: int = 64) -> AsyncIterator[str]:
@@ -76,6 +97,7 @@ async def run_chat_stream(
     db_service: DbService | None = None,
     observability_sink: ObservabilitySink | None = None,
     role: str | None = None,
+    generator: Any | None = None,
 ) -> AsyncIterator[BaseModel]:
     request_id = str(uuid.uuid4())
     started = time.monotonic()
@@ -147,7 +169,9 @@ async def run_chat_stream(
             )
             query_log.observe(event)
             yield event
-            async for chunk in _generate_reply(resolution):
+            async for chunk in _generate_reply(
+                resolution, generator=generator, history=list(request.history)
+            ):
                 event = AnswerDeltaEvent(content=chunk)
                 query_log.observe(event)
                 yield event
@@ -366,6 +390,7 @@ async def run_chat(
     db_service: DbService | None = None,
     observability_sink: ObservabilitySink | None = None,
     role: str | None = None,
+    generator: Any | None = None,
 ) -> ChatResponse:
     answer_parts: list[str] = []
     citations = []
@@ -378,6 +403,7 @@ async def run_chat(
         db_service=db_service,
         observability_sink=observability_sink,
         role=role,
+        generator=generator,
     ):
         if isinstance(event, AnswerDeltaEvent):
             answer_parts.append(event.content)

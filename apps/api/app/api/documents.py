@@ -66,6 +66,19 @@ def get_job(job_id: str, container: Container = Depends(get_container)) -> Inges
     return job
 
 
+@router.get("/api/documents/{job_id}/logs")
+def get_job_logs(job_id: str, container: Container = Depends(get_container)) -> list[dict]:
+    """P1-1 (plan doc): per-stage ingest logs for the upload progress UI.
+    Backed by SqliteIngestionJobStore.read_logs; the in-memory dict has no
+    logs, so this stays 501 until the P1 gate flips. Codex: after the async
+    pipeline lands, return [{ts, stage, message}] oldest→newest, 404 for an
+    unknown job_id."""
+    raise HTTPException(
+        status_code=501,
+        detail={"code": "not_implemented", "phase": "P1-1", "message": "P1-1 pending (plan doc)"},
+    )
+
+
 @router.get("/api/knowledge-bases/{kb_id}/table-facts", response_model=list[TableFact])
 def query_table_facts(
     kb_id: str, company: str, container: Container = Depends(get_container)
