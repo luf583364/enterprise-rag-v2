@@ -1,0 +1,189 @@
+<script setup lang="ts">
+import { computed, ref, watch } from "vue";
+
+import ChatContainer from "@/components/ChatContainer.vue";
+import SessionRail from "@/components/SessionRail.vue";
+import DialogueComposer from "@/components/dialogue/DialogueComposer.vue";
+import { useDialogueStore } from "@/stores/dialogue";
+import { useSessionsStore } from "@/stores/sessions";
+
+const dialogue = useDialogueStore();
+const sessions = useSessionsStore();
+const draft = ref("");
+
+const dialogueSessions = computed(() => sessions.sessionsByType("dialogue"));
+const hasMessages = computed(() => dialogue.messages.length > 0);
+
+watch(
+  () => sessions.activeDialogueSessionId,
+  (sessionId) => {
+    dialogue.selectSession(sessionId);
+  },
+  { immediate: true },
+);
+
+function createNewSession(): void {
+  const session = sessions.createSession("dialogue");
+  dialogue.selectSession(session.id);
+  draft.value = "";
+}
+
+function selectSession(sessionId: string): void {
+  if (sessions.selectSession(sessionId, dialogue.isStreaming)) {
+    dialogue.selectSession(sessionId);
+    draft.value = "";
+  }
+}
+
+function deleteSession(sessionId: string): void {
+  sessions.deleteSession(sessionId, dialogue.isStreaming);
+}
+
+function useExample(prompt: string): void {
+  draft.value = prompt;
+}
+
+async function submit(message: string): Promise<void> {
+  const active = sessions.activeSessionFor("dialogue");
+  if (!hasMessages.value && active.title.startsWith("智能对话 ")) {
+    sessions.renameSession(active.id, message.slice(0, 24));
+  }
+  await dialogue.sendMessage(message);
+}
+
+const examples = [
+  "帮我把这段内容整理成会议纪要",
+  "解释一下这段代码的核心逻辑",
+  "给我 5 个产品发布会标题方向",
+  "把这段文字改写得更正式一些",
+];
+</script>
+
+<template>
+  <section class="dialogue-page">
+    <SessionRail
+      title="智能对话"
+      description="普通大模型对话"
+      create-label="新建智能对话"
+      :sessions="dialogueSessions"
+      :active-session-id="sessions.activeDialogueSessionId"
+      :locked="dialogue.inputLocked"
+      @create="createNewSession"
+      @select="selectSession"
+      @remove="deleteSession"
+    />
+
+    <main class="dialogue-main">
+      <ChatContainer v-if="hasMessages" :messages="dialogue.messages" />
+      <section v-else class="agentos-empty">
+        <div class="empty-card">
+          <p class="eyebrow">AgentOS</p>
+          <h1>智能对话</h1>
+          <p class="subtitle">
+            用于写作、解释、头脑风暴、整理内容与开发辅助。该页面不会自动调用知识库或数据库。
+          </p>
+          <div class="example-grid">
+            <button v-for="item in examples" :key="item" type="button" @click="useExample(item)">
+              {{ item }}
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <DialogueComposer v-model="draft" :disabled="dialogue.inputLocked" @send-message="submit" />
+    </main>
+  </section>
+</template>
+
+<style scoped>
+.dialogue-page {
+  display: grid;
+  grid-template-columns: 230px minmax(0, 1fr);
+  min-height: 100vh;
+  background: #f7f5ef;
+}
+
+.dialogue-main {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.agentos-empty {
+  flex: 1;
+  display: grid;
+  place-items: center;
+  padding: 48px;
+}
+
+.empty-card {
+  width: min(100%, 760px);
+  display: grid;
+  justify-items: center;
+  gap: 18px;
+  text-align: center;
+}
+
+.eyebrow {
+  margin: 0;
+  color: #2f6d55;
+  font-size: 13px;
+  font-weight: 800;
+}
+
+h1 {
+  margin: 0;
+  color: #242621;
+  font-size: 38px;
+  font-weight: 800;
+  line-height: 1.2;
+}
+
+.subtitle {
+  max-width: 640px;
+  margin: 0;
+  color: #6f6f66;
+  font-size: 15px;
+  line-height: 1.7;
+}
+
+.example-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  width: min(100%, 680px);
+  margin-top: 8px;
+}
+
+.example-grid button {
+  min-height: 58px;
+  border: 1px solid rgba(31, 35, 32, 0.1);
+  border-radius: 14px;
+  background: #fffefa;
+  color: #30322d;
+  padding: 0 16px;
+  font-size: 14px;
+  font-weight: 700;
+  text-align: left;
+}
+
+.example-grid button:hover {
+  border-color: rgba(47, 123, 93, 0.22);
+  background: #edf6f1;
+}
+
+@media (max-width: 900px) {
+  .dialogue-page {
+    grid-template-columns: 1fr;
+  }
+
+  .dialogue-page :deep(.session-rail) {
+    display: none;
+  }
+
+  .example-grid {
+    grid-template-columns: 1fr;
+  }
+}
+</style>

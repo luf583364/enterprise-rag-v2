@@ -37,7 +37,7 @@ const trendOption = computed<EChartsCoreOption>(() => {
 // Fixed semantic color per route — kept independent of ChartPanel's default
 // series palette so the mapping stays stable regardless of data order.
 const ROUTE_COLORS: Record<string, string> = {
-  doc: "#1f7a63", // 文档检索 — ink green
+  doc: "#2f6d55", // 文档检索 — ink green
   db: "#5f7e9a", // 数据库查询 — gray blue
   hybrid: "#d59b2a", // 混合路由 — amber
   clarify: "#8b7ba8", // 澄清追问 — gray purple

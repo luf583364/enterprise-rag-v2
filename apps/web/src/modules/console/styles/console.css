@@ -9,9 +9,9 @@
   --console-section-gap: 16px;
   --console-card-radius: 10px;
 
-  --console-primary: #1f7a63;
-  --console-primary-soft: #e8f4ef;
-  --console-primary-active: #17604e;
+  --console-primary: #2f6d55;
+  --console-primary-soft: #e8f2ee;
+  --console-primary-active: #255a46;
   --console-success: #2f8f6b;
   --console-success-soft: #eaf5f0;
   --console-warning: #d59b2a;
@@ -39,9 +39,9 @@
   /* warm workspace rail — same family as the page canvas, one step lighter
      than the content area so it reads as a distinct panel without going dark. */
   --console-rail-bg: #fbfaf5;
-  --console-rail-bg-active: #e8f4ef;
+  --console-rail-bg-active: #e8f2ee;
   --console-rail-text: #6f6a60;
-  --console-rail-text-active: #1f7a63;
+  --console-rail-text-active: #2f6d55;
   --console-rail-text-muted: #9c978d;
   --console-rail-group: #9c978d;
   --console-rail-border: #e8e3d8;

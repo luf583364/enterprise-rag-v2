@@ -3,8 +3,11 @@ import { computed, onMounted, ref, watch } from "vue";
 import { useRouter } from "vue-router";
 
 import { adminApi } from "@/api/admin";
-import ChatComposer from "@/components/ChatComposer.vue";
 import ChatContainer from "@/components/ChatContainer.vue";
+import ChatEvidencePanel from "@/components/chat-home/ChatEvidencePanel.vue";
+import ChatInputPanel from "@/components/chat-home/ChatInputPanel.vue";
+import KnowledgeContextBar from "@/components/chat-home/KnowledgeContextBar.vue";
+import SessionRail from "@/components/SessionRail.vue";
 import { useAuthStore } from "@/stores/auth";
 import { useChatStore } from "@/stores/chat";
 import { useSessionsStore } from "@/stores/sessions";
@@ -15,6 +18,7 @@ const chat = useChatStore();
 const sessions = useSessionsStore();
 const router = useRouter();
 
+const draft = ref("");
 const knowledgeBases = ref<AdminKb[]>([]);
 const knowledgePickerOpen = ref(false);
 const knowledgeLoading = ref(false);
@@ -25,7 +29,9 @@ const uploadFeedback = ref<{ type: "info" | "success" | "error" | ""; text: stri
   text: "",
 });
 
+const qaSessions = computed(() => sessions.sessionsByType("qa"));
 const hasMessages = computed(() => chat.messages.length > 0);
+const latestAssistant = computed(() => chat.latestAssistant());
 const selectedKnowledge = computed(
   () => knowledgeBases.value.find((kb) => kb.kb_id === chat.kbId.trim()) ?? null,
 );
@@ -35,11 +41,8 @@ const knowledgeStatusTitle = computed(() =>
   hasBoundKnowledge.value ? selectedKnowledgeName.value : "未绑定知识库",
 );
 const knowledgeStatusSubtitle = computed(() => {
-  if (!hasBoundKnowledge.value) return "文档问答前请先选择知识库";
-  const fileCount = selectedKnowledge.value?.file_count;
-  return fileCount === undefined
-    ? "当前知识库可用于文档问答 · 已连接"
-    : `当前知识库可用于文档问答 · ${fileCount} files`;
+  if (!hasBoundKnowledge.value) return "文档问答前请先选择知识库。";
+  return "已连接 / 可用于文档问答";
 });
 const uploadDisabled = computed(() => !hasBoundKnowledge.value || !auth.hasUsableApiKey);
 const uploadDisabledReason = computed(() => {
@@ -48,16 +51,17 @@ const uploadDisabledReason = computed(() => {
   return "";
 });
 
-const exampleQuestions = [
-  "GQ35碳纤维的拉伸强度是多少？",
-  "RD7702504270054什么时候提货？",
-  "资料中是否说明东华能源在月球设有 PP 生产基地？",
-  "东华能源有几个生产基地？",
-];
-
 onMounted(() => {
   if (auth.hasUsableApiKey) void loadKnowledgeBases();
 });
+
+watch(
+  () => sessions.activeQaSessionId,
+  (sessionId) => {
+    chat.selectSession(sessionId);
+  },
+  { immediate: true },
+);
 
 watch(
   () => auth.apiKey,
@@ -100,21 +104,29 @@ function clearKnowledgeBinding(): void {
 }
 
 async function submit(message: string): Promise<void> {
-  const title = sessions.activeSession.title;
-  if (!hasMessages.value && (title === "Default" || title.startsWith("Session "))) {
-    sessions.renameSession(sessions.activeSessionId, message.slice(0, 24));
+  const active = sessions.activeSessionFor("qa");
+  const title = active.title;
+  if (!hasMessages.value && (title === "Default" || title.startsWith("Session ") || title.startsWith("智能问答 "))) {
+    sessions.renameSession(active.id, message.slice(0, 24));
   }
   await chat.sendMessage(message);
 }
 
-async function sendExampleQuestion(question: string): Promise<void> {
-  if (chat.isStreaming) return;
-  await submit(question);
+function createNewSession(): void {
+  const session = sessions.createSession("qa");
+  chat.selectSession(session.id);
+  draft.value = "";
 }
 
-function createNewSession(): void {
-  const session = sessions.createSession();
-  chat.selectSession(session.id);
+function selectSession(sessionId: string): void {
+  if (sessions.selectSession(sessionId, chat.isStreaming)) {
+    chat.selectSession(sessionId);
+    draft.value = "";
+  }
+}
+
+function deleteSession(sessionId: string): void {
+  sessions.deleteSession(sessionId, chat.isStreaming);
 }
 
 async function handleUploadFile(payload: { file: File }): Promise<void> {
@@ -160,298 +172,160 @@ function setUploadFeedback(type: "info" | "success" | "error", text: string): vo
 
 <template>
   <section class="chat-page" :class="{ 'has-messages': hasMessages }">
-    <header class="chat-statusbar" :class="{ bound: hasBoundKnowledge }">
-      <div class="status-left">
-        <span class="status-dot" :class="{ active: hasBoundKnowledge }" aria-hidden="true" />
-        <div class="status-copy">
-          <strong>{{ knowledgeStatusTitle }}</strong>
-          <span>{{ uploadFeedback.text || knowledgeStatusSubtitle }}</span>
-        </div>
-      </div>
-      <div class="status-right">
-        <button v-if="hasBoundKnowledge" class="status-link" type="button" @click="clearKnowledgeBinding">
-          清除绑定
-        </button>
-        <button class="status-action" type="button" @click="openKnowledgePicker">
-          {{ hasBoundKnowledge ? "切换知识库" : "选择知识库" }}
-        </button>
-        <button class="status-link" type="button" @click="router.push('/knowledge')">知识库管理</button>
-      </div>
-    </header>
+    <SessionRail
+      title="智能问答"
+      description="知识库与业务查询"
+      create-label="新建智能问答"
+      :sessions="qaSessions"
+      :active-session-id="sessions.activeQaSessionId"
+      :locked="chat.inputLocked"
+      @create="createNewSession"
+      @select="selectSession"
+      @remove="deleteSession"
+    />
 
-    <div v-if="!hasMessages" class="welcome-stage">
-      <div class="welcome-copy">
-        <h1 class="welcome-title">企业知识与业务数据，一处查询</h1>
-        <p class="welcome-subtitle">基于文档依据与业务数据，为企业查询提供可追溯的智能回答。</p>
-      </div>
-
-      <div class="example-grid" aria-label="示例问题">
-        <button
-          v-for="item in exampleQuestions"
-          :key="item"
-          class="example-card"
-          type="button"
-          :disabled="chat.isStreaming"
-          @click="sendExampleQuestion(item)"
-        >
-          {{ item }}
-        </button>
-      </div>
-
-      <ChatComposer
-        :disabled="chat.inputLocked"
-        :has-messages="false"
-        :knowledge-name="selectedKnowledgeName"
-        :knowledge-bases="knowledgeBases"
-        :selected-knowledge-id="chat.kbId"
-        :knowledge-picker-open="knowledgePickerOpen"
-        :knowledge-loading="knowledgeLoading"
-        :knowledge-error="knowledgeError"
-        :upload-disabled="uploadDisabled"
-        :upload-disabled-reason="uploadDisabledReason"
-        :uploading="uploading"
-        @send-message="submit"
-        @upload-file="handleUploadFile"
-        @open-knowledge-picker="openKnowledgePicker"
-        @select-knowledge="bindKnowledge"
-        @close-knowledge-picker="knowledgePickerOpen = false"
-        @clear-knowledge="clearKnowledgeBinding"
-        @new-chat="createNewSession"
+    <div class="qa-main">
+      <KnowledgeContextBar
+        :bound="hasBoundKnowledge"
+        :title="knowledgeStatusTitle"
+        :subtitle="knowledgeStatusSubtitle"
+        :feedback="uploadFeedback.text"
+        @clear="clearKnowledgeBinding"
+        @switch-kb="openKnowledgePicker"
+        @open-knowledge="router.push('/knowledge')"
       />
+
+      <div class="chat-workspace">
+        <main class="conversation-pane">
+          <ChatContainer v-if="hasMessages" :messages="chat.messages" />
+          <section v-else class="empty-conversation">
+            <div class="empty-mark">DHE</div>
+            <p>当前会话暂无消息。可提问产品参数、订单状态、工艺风险或型号对比。</p>
+          </section>
+          <ChatInputPanel
+            v-model="draft"
+            :disabled="chat.inputLocked"
+            :has-messages="true"
+            :knowledge-name="selectedKnowledgeName"
+            :knowledge-bases="knowledgeBases"
+            :selected-knowledge-id="chat.kbId"
+            :knowledge-picker-open="knowledgePickerOpen"
+            :knowledge-loading="knowledgeLoading"
+            :knowledge-error="knowledgeError"
+            :upload-disabled="uploadDisabled"
+            :upload-disabled-reason="uploadDisabledReason"
+            :uploading="uploading"
+            @send-message="submit"
+            @upload-file="handleUploadFile"
+            @open-knowledge-picker="openKnowledgePicker"
+            @select-knowledge="bindKnowledge"
+            @close-knowledge-picker="knowledgePickerOpen = false"
+            @clear-knowledge="clearKnowledgeBinding"
+            @new-chat="createNewSession"
+          />
+        </main>
+
+        <ChatEvidencePanel
+          class="evidence-column"
+          :bound="hasBoundKnowledge"
+          :knowledge-name="selectedKnowledgeName"
+          :file-count="selectedKnowledge?.file_count"
+          :trace="chat.trace"
+          :latest-assistant="latestAssistant"
+          :is-streaming="chat.isStreaming"
+        />
+      </div>
     </div>
-
-    <template v-else>
-      <ChatContainer :messages="chat.messages" />
-
-      <ChatComposer
-        :disabled="chat.inputLocked"
-        :has-messages="true"
-        :knowledge-name="selectedKnowledgeName"
-        :knowledge-bases="knowledgeBases"
-        :selected-knowledge-id="chat.kbId"
-        :knowledge-picker-open="knowledgePickerOpen"
-        :knowledge-loading="knowledgeLoading"
-        :knowledge-error="knowledgeError"
-        :upload-disabled="uploadDisabled"
-        :upload-disabled-reason="uploadDisabledReason"
-        :uploading="uploading"
-        @send-message="submit"
-        @upload-file="handleUploadFile"
-        @open-knowledge-picker="openKnowledgePicker"
-        @select-knowledge="bindKnowledge"
-        @close-knowledge-picker="knowledgePickerOpen = false"
-        @clear-knowledge="clearKnowledgeBinding"
-        @new-chat="createNewSession"
-      />
-    </template>
   </section>
 </template>
 
 <style scoped>
 .chat-page {
   position: relative;
-  display: flex;
-  flex-direction: column;
-  min-height: 100vh;
-  background: var(--c-bg);
-}
-
-.chat-statusbar {
-  flex: none;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 14px;
-  min-height: var(--topbar-h);
-  border-bottom: 1px solid var(--c-border);
-  background: var(--c-surface);
-  padding: 10px 24px;
-  z-index: 3;
-}
-
-.status-left {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-width: 0;
-}
-
-.status-dot {
-  flex: none;
-  width: 8px;
-  height: 8px;
-  border-radius: var(--r-pill);
-  background: var(--c-warning);
-  box-shadow: 0 0 0 3px rgba(140, 84, 16, 0.14);
-}
-
-.status-dot.active {
-  background: var(--c-success);
-  box-shadow: 0 0 0 3px rgba(21, 122, 74, 0.14);
-}
-
-.status-copy {
-  min-width: 0;
   display: grid;
-  gap: 1px;
+  grid-template-columns: 230px minmax(0, 1fr);
+  min-height: 100vh;
+  background: #f7f5ef;
 }
 
-.status-copy strong,
-.status-copy span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.status-copy strong {
-  color: var(--c-text);
-  font-size: 14px;
-  font-weight: 600;
-}
-
-.status-copy span {
-  color: var(--c-text-sub);
-  font-size: 12px;
-}
-
-.status-right {
-  display: flex;
-  align-items: center;
-  gap: var(--sp-2);
-}
-
-.status-link,
-.status-action {
-  height: 30px;
-  border-radius: var(--r-md);
-  padding: 0 12px;
-  font-size: 12px;
-  font-weight: 600;
-}
-
-.status-link {
-  border: 0;
-  background: transparent;
-  color: var(--c-text-muted);
-}
-
-.status-link:hover {
-  background: var(--c-surface-hover);
-  color: var(--c-text-sub);
-}
-
-.status-action {
-  border: 1px solid var(--c-brand);
-  background: var(--c-brand);
-  color: #fff;
-}
-
-.status-action:hover {
-  border-color: var(--c-brand-hover);
-  background: var(--c-brand-hover);
-}
-
-.chat-statusbar.bound .status-action {
-  background: var(--c-surface);
-  color: var(--c-brand);
-}
-
-.chat-statusbar.bound .status-action:hover {
-  background: var(--c-brand-soft);
-}
-
-.welcome-stage {
-  flex: 1;
+.qa-main {
+  min-width: 0;
   min-height: 0;
   display: flex;
   flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 24px;
-  padding: 6vh 32px 8vh;
 }
 
-.welcome-copy {
-  max-width: 720px;
-  text-align: center;
+.chat-workspace {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 316px;
+  gap: 14px;
+  padding: 14px;
 }
 
-.welcome-title {
-  margin: 0;
-  color: var(--c-text);
-  font-size: 28px;
-  font-weight: 700;
-  line-height: 1.35;
-}
-
-.welcome-subtitle {
-  margin: 10px 0 0;
-  color: var(--c-text-sub);
-  font-size: 14px;
-  line-height: 1.6;
-}
-
-.example-grid {
+.conversation-pane {
+  min-width: 0;
+  min-height: 0;
   display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 8px 10px;
-  width: min(900px, 100%);
-}
-
-.example-card {
-  flex: 0 0 auto;
-  max-width: 100%;
-  height: 36px;
-  border: 1px solid var(--c-border);
-  border-radius: var(--r-pill);
-  background: var(--c-surface);
-  color: var(--c-text-sub);
-  padding: 0 16px;
+  flex-direction: column;
+  border: 1px solid rgba(31, 35, 32, 0.06);
+  border-radius: 18px;
+  background:
+    radial-gradient(circle at 50% 0%, rgba(238, 233, 220, 0.52), transparent 36%),
+    rgba(255, 255, 252, 0.86);
+  box-shadow: 0 20px 50px rgba(36, 35, 31, 0.05);
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: 13px;
 }
 
-.example-card:hover:not(:disabled) {
-  border-color: var(--c-brand);
-  background: var(--c-brand-soft);
-  color: var(--c-brand);
+.empty-conversation {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  place-content: start center;
+  justify-items: center;
+  gap: 12px;
+  color: #8a887e;
+  padding: 210px 24px 24px;
 }
 
-.example-card:disabled {
-  opacity: 0.55;
+.empty-mark {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 14px;
+  background: #1f211d;
+  color: #fffdf8;
+  font-size: 12px;
+  font-weight: 800;
 }
 
-.has-messages {
-  background: var(--c-surface);
+.empty-conversation p {
+  margin: 0;
+  font-size: 14px;
+}
+
+.evidence-column {
+  min-height: 0;
 }
 
 @media (max-width: 900px) {
-  .chat-statusbar {
-    align-items: flex-start;
-    flex-direction: column;
-    padding: 10px 14px;
+  .chat-page {
+    grid-template-columns: 1fr;
   }
 
-  .status-right {
-    flex-wrap: wrap;
-    justify-content: flex-end;
-    width: 100%;
+  .chat-page :deep(.session-rail) {
+    display: none;
   }
 
-  .welcome-stage {
-    align-items: stretch;
-    padding: 5vh 14px 8vh;
+  .chat-workspace {
+    grid-template-columns: 1fr;
+    padding: 10px;
   }
 
-  .welcome-title {
-    font-size: 22px;
-  }
-
-  .example-grid {
-    justify-content: flex-start;
+  .evidence-column {
+    display: none;
   }
 }
 </style>

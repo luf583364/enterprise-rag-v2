@@ -88,15 +88,15 @@ function scrollToBottom(behavior: ScrollBehavior = "smooth"): void {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  background: var(--c-bg);
+  background: transparent;
 }
 
 .message-list {
   display: grid;
-  gap: 14px;
-  max-width: 960px;
+  gap: 16px;
+  max-width: 880px;
   margin: 0 auto;
-  padding: 20px 24px 28px;
+  padding: 34px 34px 26px;
 }
 
 .scroll-anchor {
@@ -114,18 +114,18 @@ function scrollToBottom(behavior: ScrollBehavior = "smooth"): void {
   justify-content: center;
   min-height: 36px;
   margin: 0 24px 18px auto;
-  border: 1px solid rgba(31, 74, 133, 0.18);
+  border: 1px solid rgba(47, 123, 93, 0.2);
   border-radius: var(--r-pill);
-  background: rgba(255, 255, 255, 0.94);
-  color: var(--c-brand);
-  box-shadow: var(--sh-2);
+  background: rgba(255, 254, 250, 0.94);
+  color: #2f6d55;
+  box-shadow: 0 8px 22px rgba(36, 35, 31, 0.08);
   padding: 0 14px;
   font-size: 13px;
   font-weight: 700;
 }
 
 .scroll-bottom-btn:hover {
-  background: var(--c-brand-soft);
+  background: #edf6f1;
 }
 
 @media (max-width: 900px) {

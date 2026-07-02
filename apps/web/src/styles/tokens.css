@@ -1,32 +1,32 @@
 :root {
-  --c-bg: #f5f7fa;
+  --c-bg: #f7f5ef;
   --c-surface: #ffffff;
-  --c-surface-2: #f9fafb;
-  --c-surface-hover: #f1f3f6;
-  --c-brand: #1f4a85;
-  --c-brand-hover: #163a6b;
-  --c-brand-deep: #0f2747;
-  --c-brand-soft: #eaf0fa;
-  --c-brand-link: #1f6feb;
-  --c-surface-soft: #fbfcfe;
-  --c-border: #e2e6ed;
-  --c-border-strong: #c9d1dc;
-  --c-text: #182135;
-  --c-text-sub: #5a667a;
-  --c-text-muted: #8794a8;
-  --c-text-subtle: #8794a8;
-  --c-success: #157a4a;
-  --c-success-bg: #e3f5ea;
-  --c-success-soft: #e3f5ea;
-  --c-warning: #8c5410;
-  --c-warning-bg: #fef5e1;
-  --c-warning-soft: #fef5e1;
-  --c-danger: #b3261e;
-  --c-danger-bg: #fce8e6;
-  --c-danger-soft: #fce8e6;
-  --c-info: #2368a2;
-  --c-info-soft: #e8f2fb;
-  --c-info-bg: #eaf0fa;
+  --c-surface-2: #f1efe8;
+  --c-surface-hover: #f1efe8;
+  --c-brand: #2f6d55;
+  --c-brand-hover: #255a46;
+  --c-brand-deep: #1c4636;
+  --c-brand-soft: #e8f2ee;
+  --c-brand-link: #2f6d55;
+  --c-surface-soft: #fffefa;
+  --c-border: #e8e3d8;
+  --c-border-strong: #d9d2c1;
+  --c-text: #242621;
+  --c-text-sub: #6f6f66;
+  --c-text-muted: #8b897f;
+  --c-text-subtle: #8b897f;
+  --c-success: #2f8f6b;
+  --c-success-bg: #eaf5f0;
+  --c-success-soft: #eaf5f0;
+  --c-warning: #9b6b24;
+  --c-warning-bg: #faf1de;
+  --c-warning-soft: #faf1de;
+  --c-danger: #9f3f32;
+  --c-danger-bg: #f5e9e6;
+  --c-danger-soft: #f5e9e6;
+  --c-info: #5f7e9a;
+  --c-info-soft: #eaeff3;
+  --c-info-bg: #eaeff3;
 
   --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
     "Microsoft YaHei", "Hiragino Sans GB", "Helvetica Neue", sans-serif;
@@ -65,7 +65,7 @@
 body {
   margin: 0;
   min-width: 320px;
-  font: 400 13px/1.55 var(--font-sans);
+  font: 400 14px/1.55 var(--font-sans);
   background: var(--c-bg);
 }
 

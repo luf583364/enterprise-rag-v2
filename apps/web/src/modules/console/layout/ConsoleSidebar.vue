@@ -46,6 +46,9 @@ function isActive(to: string): boolean {
 
 <style scoped>
 .rail {
+  position: sticky;
+  top: 0;
+  flex: none;
   display: flex;
   flex-direction: column;
   width: var(--console-sidebar-width);

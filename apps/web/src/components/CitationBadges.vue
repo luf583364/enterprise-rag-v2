@@ -33,18 +33,18 @@ defineProps<{
   display: inline-flex;
   align-items: center;
   min-height: 1.5rem;
-  border: 1px solid #c9d2df;
-  border-radius: 999px;
-  background: #f7f9fb;
-  color: #385f71;
+  border: 1px solid #dedbd2;
+  border-radius: 8px;
+  background: #fbfaf6;
+  color: #555951;
   padding: 0 0.55rem;
   font-size: 0.74rem;
   line-height: 1;
 }
 
 .citation-badges__count {
-  border-color: #385f71;
-  background: #385f71;
+  border-color: #2f6d55;
+  background: #2f6d55;
   color: #ffffff;
 }
 </style>

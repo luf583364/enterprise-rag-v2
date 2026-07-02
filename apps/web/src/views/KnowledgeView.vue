@@ -16,6 +16,7 @@ const router = useRouter();
 
 const newKbId = ref("");
 const newKbName = ref("");
+const kbSearch = ref("");
 const docCompany = ref("");
 const uploadInputRef = ref<HTMLInputElement | null>(null);
 const dragging = ref(false);
@@ -27,7 +28,15 @@ const selectedKb = computed(
 );
 const selectedFile = computed(() => store.selectedFile);
 const qualityRows = computed(() => Object.entries(store.fileChunks?.quality_stats ?? {}));
-const filteredKbs = computed(() => store.kbs);
+const filteredKbs = computed(() => {
+  const keyword = kbSearch.value.trim().toLowerCase();
+  if (!keyword) return store.kbs;
+  return store.kbs.filter((kb) => {
+    const name = kb.name?.toLowerCase() ?? "";
+    const id = kb.kb_id.toLowerCase();
+    return name.includes(keyword) || id.includes(keyword);
+  });
+});
 
 onMounted(() => {
   restoreSidebarWidth();
@@ -77,7 +86,7 @@ async function removeKb(kb: AdminKb): Promise<void> {
 function bindSelectedKbToChat(): void {
   if (!selectedKb.value) return;
   chat.kbId = selectedKb.value.kb_id;
-  void router.push("/");
+  void router.push("/qa");
 }
 
 function openUploadPicker(): void {
@@ -217,21 +226,21 @@ function clampSidebarWidth(value: number): number {
   <section class="knowledge-page">
     <header class="kb-header">
       <div class="title-block">
-        <h1>Knowledge Base</h1>
-        <p>创建知识库并上传文件，处理完成后可返回聊天页面基于文件内容提问。</p>
+        <h1>知识库管理</h1>
+        <p>管理企业知识库、上传文件并查看解析状态。</p>
       </div>
       <div class="header-actions">
         <button class="ghost-btn" type="button" :disabled="store.loading" @click="refreshAll">
           <AppIcon name="refresh" :size="14" />
-          <span>{{ store.loading ? "Refreshing" : "Refresh" }}</span>
+          <span>{{ store.loading ? "刷新中" : "刷新" }}</span>
         </button>
         <button class="primary-btn" type="button" @click="newKbId ? createKb() : undefined">
           <AppIcon name="plus" :size="14" />
-          <span>New Knowledge Base</span>
+          <span>新建知识库</span>
         </button>
-        <button class="ghost-btn" type="button" @click="router.push('/')">
+        <button class="ghost-btn" type="button" @click="router.push('/qa')">
           <AppIcon name="message" :size="14" />
-          <span>Go To Chat</span>
+          <span>进入智能问答</span>
         </button>
       </div>
     </header>
@@ -248,11 +257,16 @@ function clampSidebarWidth(value: number): number {
       <aside class="kb-sidebar">
         <div class="sidebar-head">
           <div>
-            <h2>Knowledge Bases</h2>
+            <h2>知识库列表</h2>
             <p>{{ filteredKbs.length }} / {{ store.kbs.length }}</p>
           </div>
-          <span>{{ store.kbs.length }}</span>
+          <span>{{ filteredKbs.length }} / {{ store.kbs.length }}</span>
         </div>
+
+        <label class="kb-search">
+          <AppIcon name="search" :size="16" />
+          <input v-model="kbSearch" type="search" placeholder="搜索知识库...">
+        </label>
 
         <div class="kb-list">
           <article
@@ -268,24 +282,28 @@ function clampSidebarWidth(value: number): number {
             <div class="kb-card-header">
               <div class="kb-title-wrap">
                 <div class="kb-name" :title="kb.name">{{ kb.name || "Untitled knowledge base" }}</div>
-                <div class="kb-desc" :title="kb.kb_id">{{ kb.kb_id }} · {{ kb.file_count }} files</div>
+                <div class="kb-desc" :title="kb.kb_id">{{ kb.kb_id }} · {{ kb.file_count }} 个文件</div>
               </div>
-              <button class="kb-delete-btn" type="button" title="Delete knowledge base" @click.stop="removeKb(kb)">
+              <button class="kb-delete-btn" type="button" title="删除知识库" @click.stop="removeKb(kb)">
                 <AppIcon name="trash" :size="15" />
+                <span>删除</span>
               </button>
             </div>
           </article>
 
           <div v-if="!filteredKbs.length" class="empty-state">
-            <strong>No knowledge bases</strong>
-            <p>Create one to start uploading files.</p>
+            <strong>未找到知识库</strong>
+            <p>调整关键词，或在右侧新建知识库。</p>
           </div>
         </div>
 
         <form class="kb-create" @submit.prevent="createKb">
           <input v-model="newKbId" placeholder="kb_id">
           <input v-model="newKbName" placeholder="名称（可选）">
-          <button type="submit">Create</button>
+          <button type="submit">
+            <AppIcon name="plus" :size="14" />
+            新建
+          </button>
         </form>
       </aside>
 
@@ -304,18 +322,29 @@ function clampSidebarWidth(value: number): number {
               <h2>{{ selectedKb.name }}</h2>
               <p>
                 <span :title="selectedKb.kb_id">{{ shortId(selectedKb.kb_id) }}</span>
-                <span> · {{ selectedKb.file_count }} files</span>
-                <span v-if="store.collections.length"> · {{ store.collections.length }} collections</span>
+                <span> · active</span>
+                <span> · {{ selectedKb.file_count }} 个文件</span>
               </p>
             </div>
             <div class="detail-actions">
-              <button type="button" @click="bindSelectedKbToChat">绑定到聊天</button>
+              <button class="ghost-btn" type="button" :disabled="store.loading" @click="refreshAll">
+                <AppIcon name="refresh" :size="14" />
+                <span>刷新</span>
+              </button>
+              <button class="primary-btn" type="button" :disabled="!newKbId.trim()" @click="newKbId ? createKb() : undefined">
+                <AppIcon name="plus" :size="14" />
+                <span>新建知识库</span>
+              </button>
+              <button class="ghost-btn" type="button" @click="bindSelectedKbToChat">
+                <AppIcon name="messageCircle" :size="14" />
+                <span>前往智能问答</span>
+              </button>
             </div>
           </div>
 
           <div class="info-strip">
             <span><AppIcon name="info" :size="14" /></span>
-            <p>文件上传后会进入解析、切分、向量化流程；完成后即可返回聊天页面基于该知识库提问。</p>
+            <p>文件上传后会自动进入解析、切分、向量化流程；完成后即可在智能问答中使用该知识库。</p>
           </div>
 
           <section
@@ -336,39 +365,42 @@ function clampSidebarWidth(value: number): number {
             <button class="upload-area" type="button" :disabled="!store.selectedKbId || store.uploading" @click="openUploadPicker">
               <span class="upload-icon"><AppIcon name="upload" :size="42" /></span>
               <strong class="upload-title">
-                <template v-if="store.uploading">Uploading and processing...</template>
+                <template v-if="store.uploading">正在上传并进入处理流程...</template>
                 <template v-else>
-                  <span>Drop a file here, or </span>
-                  <span class="upload-link">click to upload</span>
+                  <span>将文件拖拽到此处，或 </span>
+                  <span class="upload-link">点击上传</span>
                 </template>
               </strong>
             </button>
             <div class="upload-meta">
-              <p>Supports txt, md, pdf, doc, docx, xls, xlsx, csv. Single file limit follows backend config.</p>
-              <input v-model="docCompany" type="text" placeholder="doc_company optional">
+              <p>支持格式：txt、md、pdf、doc、docx、xls、xlsx、csv。单文件大小限制遵循后端配置。</p>
+              <input v-model="docCompany" type="text" placeholder="来源公司（可选）">
             </div>
           </section>
 
           <section class="file-section">
             <div class="file-head">
               <div>
-                <h3>Uploaded Files</h3>
-                <p>{{ store.files.length }} files</p>
+                <h3>已上传文件</h3>
+                <p>{{ store.files.length }} 个文件</p>
               </div>
-              <button type="button" @click="store.refreshFiles">Refresh</button>
+              <button type="button" @click="store.refreshFiles">
+                <AppIcon name="refresh" :size="14" />
+                刷新
+              </button>
             </div>
 
             <div class="table-wrap">
               <table>
                 <thead>
                   <tr>
-                    <th class="file-col">File</th>
-                    <th class="enable-col">Enable</th>
+                    <th class="file-col">文件</th>
+                    <th class="enable-col">启用</th>
                     <th class="chunks-col">Chunks</th>
-                    <th class="type-col">Type</th>
-                    <th class="status-col">Status</th>
-                    <th class="progress-col">Progress</th>
-                    <th class="action-col">Action</th>
+                    <th class="type-col">信息</th>
+                    <th class="status-col">状态</th>
+                    <th class="progress-col">进度</th>
+                    <th class="action-col">操作</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -396,9 +428,14 @@ function clampSidebarWidth(value: number): number {
                       </button>
                     </td>
                     <td class="chunks-cell">{{ file.file_id === store.selectedFileId ? store.fileChunks?.chunks.length ?? "-" : "-" }}</td>
-                    <td class="type-cell">{{ fileType(file) }}</td>
+                    <td class="type-cell">
+                      <span>{{ fileType(file) }}</span>
+                      <small :title="file.content_type">{{ file.content_type || "-" }}</small>
+                    </td>
                     <td class="status-cell">
-                      <span class="status" :class="statusClass(file.status)">{{ file.status }}</span>
+                      <span class="status" :class="file.enabled ? statusClass(file.status) : 'neutral'">
+                        {{ file.enabled ? file.status : "disabled" }}
+                      </span>
                       <small v-if="file.error" class="error-text" :title="file.error">{{ file.error }}</small>
                     </td>
                     <td class="progress-cell">
@@ -423,7 +460,7 @@ function clampSidebarWidth(value: number): number {
                     </td>
                   </tr>
                   <tr v-if="!store.files.length">
-                    <td class="empty-row" colspan="7">No uploaded files yet.</td>
+                    <td class="empty-row" colspan="7">当前知识库暂无上传文件。</td>
                   </tr>
                 </tbody>
               </table>
@@ -457,8 +494,19 @@ function clampSidebarWidth(value: number): number {
         </section>
 
         <section v-else class="empty-detail">
-          <h2>选择或创建一个知识库</h2>
-          <p>创建知识库后上传文件，解析完成即可返回聊天页面进行 RAG 问答。</p>
+          <div class="empty-detail-card">
+            <span class="empty-icon"><AppIcon name="book" :size="34" /></span>
+            <h2>选择或创建一个知识库</h2>
+            <p>创建知识库后上传文件，解析完成即可在智能问答中使用。</p>
+            <div class="empty-actions">
+              <input v-model="newKbId" placeholder="kb_id">
+              <input v-model="newKbName" placeholder="名称（可选）">
+              <button class="primary-btn" type="button" :disabled="!newKbId.trim()" @click="newKbId ? createKb() : undefined">
+                <AppIcon name="plus" :size="14" />
+                新建知识库
+              </button>
+            </div>
+          </div>
         </section>
       </main>
     </div>
@@ -1243,6 +1291,597 @@ tbody tr.disabled .file-name {
 :global(body.kb-resizing) {
   cursor: col-resize;
   user-select: none;
+}
+
+/* Productized knowledge-management workbench override. Scoped to this view only. */
+.knowledge-page {
+  --kb-canvas: #f7f4ed;
+  --kb-surface: #fffefa;
+  --kb-surface-soft: #f4f1ea;
+  --kb-ink: #171916;
+  --kb-body: #3e403b;
+  --kb-muted: #73756f;
+  --kb-line: rgba(42, 45, 39, 0.11);
+  --kb-line-strong: rgba(44, 103, 82, 0.34);
+  --kb-green: #136f5a;
+  --kb-green-hover: #0f5f4c;
+  --kb-green-soft: #e7f1ec;
+  --kb-amber: #9b6a1b;
+  --kb-amber-soft: #fff5dc;
+  --kb-red: #b2463e;
+  --kb-red-soft: #fbe9e6;
+  --kb-shadow: 0 18px 46px rgba(44, 42, 35, 0.08);
+
+  min-height: 100vh;
+  background:
+    radial-gradient(circle at 38% -10%, rgba(255, 255, 255, 0.88), transparent 28%),
+    var(--kb-canvas);
+  color: var(--kb-ink);
+  padding: 16px 18px 18px;
+}
+
+.kb-header {
+  display: none;
+}
+
+.notice {
+  margin: 0 0 12px;
+  border-color: var(--kb-line);
+  background: var(--kb-surface);
+  color: var(--kb-body);
+  box-shadow: none;
+}
+
+.knowledge-body {
+  display: grid;
+  grid-template-columns: minmax(280px, 300px) minmax(0, 1fr);
+  gap: 12px;
+  min-height: calc(100vh - 34px);
+  max-height: calc(100vh - 34px);
+  margin-top: 0;
+  overflow: hidden;
+}
+
+.knowledge-resizer {
+  display: none;
+}
+
+.kb-sidebar,
+.kb-detail-card,
+.empty-detail {
+  border: 1px solid var(--kb-line);
+  border-radius: 12px;
+  background: rgba(255, 254, 250, 0.92);
+  box-shadow: var(--kb-shadow);
+}
+
+.kb-sidebar {
+  width: 100%;
+  max-width: none;
+  flex: none;
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+  overflow: hidden;
+}
+
+.sidebar-head {
+  min-height: 70px;
+  border-bottom: 0;
+  padding: 18px 20px 10px;
+}
+
+.sidebar-head h2 {
+  color: var(--kb-ink);
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.sidebar-head p {
+  color: var(--kb-muted);
+  font-size: 13px;
+}
+
+.sidebar-head > span {
+  min-width: 46px;
+  height: 28px;
+  border: 1px solid var(--kb-line);
+  border-radius: 999px;
+  background: var(--kb-green-soft);
+  color: var(--kb-ink);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.kb-search {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  height: 42px;
+  margin: 6px 18px 12px;
+  border: 1px solid var(--kb-line);
+  border-radius: 9px;
+  background: var(--kb-surface);
+  color: var(--kb-muted);
+  padding: 0 12px;
+}
+
+.kb-search:focus-within {
+  border-color: var(--kb-line-strong);
+  box-shadow: 0 0 0 3px rgba(19, 111, 90, 0.08);
+}
+
+.kb-search input {
+  min-width: 0;
+  width: 100%;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--kb-ink);
+  font-size: 14px;
+}
+
+.kb-search input::placeholder {
+  color: #9a9b95;
+}
+
+.kb-list {
+  align-content: start;
+  max-height: none;
+  padding: 8px 18px 16px;
+  gap: 10px;
+}
+
+.kb-card {
+  min-height: 78px;
+  border: 1px solid var(--kb-line);
+  border-radius: 10px;
+  background: rgba(255, 254, 250, 0.76);
+  padding: 15px 14px;
+  transition: transform 0.14s ease, border-color 0.14s ease, background 0.14s ease;
+}
+
+.kb-card:hover {
+  transform: translateY(-1px);
+  border-color: rgba(19, 111, 90, 0.26);
+  background: #fbfcf8;
+}
+
+.kb-card.active {
+  border-color: var(--kb-line-strong);
+  background: linear-gradient(135deg, rgba(231, 241, 236, 0.92), rgba(255, 254, 250, 0.96));
+  box-shadow: inset 0 0 0 1px rgba(19, 111, 90, 0.08);
+}
+
+.kb-card-header {
+  align-items: center;
+}
+
+.kb-title-wrap {
+  gap: 7px;
+}
+
+.kb-name {
+  color: var(--kb-ink);
+  font-size: 15px;
+  font-weight: 750;
+}
+
+.kb-desc {
+  color: var(--kb-muted);
+  font-size: 13px;
+}
+
+.kb-delete-btn {
+  width: auto;
+  min-width: 48px;
+  height: 30px;
+  gap: 4px;
+  border: 0;
+  border-radius: 8px;
+  color: var(--kb-red);
+  font-size: 12px;
+  opacity: 0.72;
+}
+
+.kb-delete-btn:hover {
+  background: var(--kb-red-soft);
+  opacity: 1;
+}
+
+.kb-create {
+  grid-template-columns: 1fr;
+  gap: 8px;
+  border-top: 1px solid var(--kb-line);
+  background: rgba(244, 241, 234, 0.42);
+  padding: 14px 18px 18px;
+}
+
+.kb-create input,
+.upload-meta input {
+  height: 36px;
+  border-color: var(--kb-line);
+  border-radius: 8px;
+  background: var(--kb-surface);
+  color: var(--kb-ink);
+  font-size: 13px;
+}
+
+.kb-create button {
+  height: 36px;
+  border-color: var(--kb-green);
+  background: var(--kb-green);
+  color: #fffefa;
+  font-size: 13px;
+}
+
+.detail-panel {
+  min-width: 0;
+  overflow: hidden;
+}
+
+.kb-detail-card {
+  height: 100%;
+  min-height: 0;
+  gap: 18px;
+  padding: 24px 26px 26px;
+}
+
+.detail-title-row {
+  min-height: 54px;
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+
+.detail-title h2 {
+  color: var(--kb-ink);
+  font-size: 31px;
+  font-weight: 750;
+  line-height: 1.18;
+}
+
+.detail-title p {
+  margin-top: 10px;
+  color: var(--kb-body);
+  font-size: 14px;
+}
+
+.detail-actions {
+  gap: 10px;
+}
+
+.primary-btn,
+.ghost-btn,
+.detail-actions button {
+  height: 40px;
+  border-radius: 9px;
+  padding: 0 15px;
+  font-size: 14px;
+  font-weight: 650;
+}
+
+.primary-btn,
+.detail-actions .primary-btn {
+  border-color: var(--kb-green);
+  background: var(--kb-green);
+  color: #fffefa;
+  box-shadow: 0 10px 18px rgba(19, 111, 90, 0.15);
+}
+
+.primary-btn:hover,
+.detail-actions .primary-btn:hover {
+  border-color: var(--kb-green-hover);
+  background: var(--kb-green-hover);
+}
+
+.primary-btn:disabled,
+.detail-actions .primary-btn:disabled {
+  border-color: var(--kb-line);
+  background: #d8d6ce;
+  color: #74756f;
+  box-shadow: none;
+  cursor: not-allowed;
+}
+
+.ghost-btn,
+.detail-actions .ghost-btn {
+  border-color: var(--kb-line);
+  background: rgba(255, 254, 250, 0.76);
+  color: var(--kb-body);
+}
+
+.ghost-btn:hover,
+.detail-actions .ghost-btn:hover {
+  border-color: rgba(19, 111, 90, 0.26);
+  background: var(--kb-green-soft);
+  color: var(--kb-green);
+}
+
+.info-strip {
+  min-height: 48px;
+  border-color: rgba(19, 111, 90, 0.16);
+  border-radius: 9px;
+  background: linear-gradient(180deg, rgba(231, 241, 236, 0.74), rgba(255, 254, 250, 0.94));
+  color: var(--kb-green);
+  padding: 11px 14px;
+  font-size: 14px;
+}
+
+.info-strip p {
+  color: var(--kb-green);
+  font-size: 14px;
+}
+
+.upload-area {
+  height: 184px;
+  border: 1px dashed rgba(58, 85, 75, 0.28);
+  border-radius: 10px;
+  background: rgba(250, 249, 245, 0.78);
+  color: var(--kb-body);
+}
+
+.upload-panel.dragging .upload-area {
+  border-color: var(--kb-green);
+  box-shadow: 0 0 0 4px rgba(19, 111, 90, 0.1);
+}
+
+.upload-area:hover:not(:disabled) {
+  border-color: rgba(19, 111, 90, 0.42);
+  background: #fffefa;
+}
+
+.upload-icon {
+  color: #727b75;
+}
+
+.upload-title {
+  color: var(--kb-ink);
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.upload-link {
+  color: var(--kb-green);
+  text-decoration: none;
+}
+
+.upload-meta {
+  margin-top: 10px;
+}
+
+.upload-meta p {
+  color: var(--kb-muted);
+  font-size: 13px;
+}
+
+.file-section {
+  gap: 12px;
+}
+
+.file-head h3 {
+  color: var(--kb-ink);
+  font-size: 20px;
+  font-weight: 750;
+}
+
+.file-head p {
+  color: var(--kb-muted);
+  font-size: 13px;
+}
+
+.file-head button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  border-color: var(--kb-line);
+  border-radius: 9px;
+  background: var(--kb-surface);
+  color: var(--kb-body);
+  padding: 0 12px;
+  font-size: 13px;
+}
+
+.table-wrap {
+  border-color: var(--kb-line);
+  border-radius: 10px;
+  background: var(--kb-surface);
+}
+
+table {
+  min-width: 940px;
+  font-size: 13px;
+}
+
+th,
+td {
+  height: 58px;
+  border-bottom-color: var(--kb-line);
+  color: var(--kb-body);
+  padding: 0 12px;
+}
+
+th {
+  background: #fffefa;
+  color: var(--kb-ink);
+  font-size: 13px;
+}
+
+tbody tr:hover,
+tbody tr.active {
+  background: rgba(231, 241, 236, 0.38);
+}
+
+.file-name {
+  color: var(--kb-ink);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.file-cell small,
+.type-cell small {
+  display: block;
+  margin-top: 4px;
+  color: var(--kb-muted);
+  font-size: 12px;
+}
+
+.type-cell span {
+  display: block;
+  color: var(--kb-body);
+  font-weight: 650;
+}
+
+.enable-switch {
+  width: 38px;
+  height: 22px;
+  background: #d4d3cc;
+}
+
+.enable-switch span {
+  width: 16px;
+  height: 16px;
+}
+
+.enable-switch.on {
+  background: #15a089;
+}
+
+.enable-switch.on span {
+  transform: translateX(16px);
+}
+
+.status {
+  height: 26px;
+  max-width: 128px;
+  border-radius: 999px;
+  font-size: 12px;
+}
+
+.status.success {
+  background: #dff5e8;
+  color: #14734e;
+}
+
+.status.warning {
+  background: var(--kb-amber-soft);
+  color: var(--kb-amber);
+}
+
+.status.danger {
+  background: var(--kb-red-soft);
+  color: var(--kb-red);
+}
+
+.status.neutral {
+  background: #eceae3;
+  color: #767871;
+}
+
+.progress-track {
+  height: 5px;
+  background: #eceae3;
+}
+
+.progress-track span {
+  background: linear-gradient(90deg, #18a98e, #4bb69f);
+}
+
+.action-cell {
+  gap: 5px;
+}
+
+.icon-action {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  color: #777a74;
+}
+
+.icon-action:hover {
+  background: var(--kb-green-soft);
+  color: var(--kb-green);
+}
+
+.icon-action.danger:hover {
+  background: var(--kb-red-soft);
+  color: var(--kb-red);
+}
+
+.file-detail-inline {
+  max-height: 210px;
+  border-color: var(--kb-line);
+  border-radius: 10px;
+  background: rgba(255, 254, 250, 0.8);
+}
+
+.chunk-list li,
+.quality-grid div {
+  border-color: var(--kb-line);
+  background: rgba(244, 241, 234, 0.56);
+}
+
+.empty-state,
+.empty-detail {
+  color: var(--kb-muted);
+}
+
+.empty-detail {
+  display: grid;
+  place-items: center;
+  padding: 48px;
+}
+
+.empty-detail-card {
+  display: grid;
+  justify-items: center;
+  width: min(420px, 100%);
+  text-align: center;
+}
+
+.empty-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 62px;
+  height: 62px;
+  border: 1px solid var(--kb-line);
+  border-radius: 18px;
+  background: var(--kb-green-soft);
+  color: var(--kb-green);
+}
+
+.empty-detail h2 {
+  margin: 18px 0 0;
+  color: var(--kb-ink);
+  font-size: 24px;
+  line-height: 1.25;
+}
+
+.empty-detail p {
+  max-width: 360px;
+  margin: 10px 0 0;
+  color: var(--kb-muted);
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.empty-actions {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 10px;
+  width: 100%;
+  margin-top: 24px;
+}
+
+.empty-actions input {
+  height: 40px;
+  border: 1px solid var(--kb-line);
+  border-radius: 9px;
+  background: var(--kb-surface);
+  color: var(--kb-ink);
+  padding: 0 12px;
+  font-size: 14px;
 }
 
 @media (max-width: 980px) {

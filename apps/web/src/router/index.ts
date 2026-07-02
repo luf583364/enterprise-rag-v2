@@ -1,11 +1,14 @@
 import { createRouter, createWebHistory } from "vue-router";
 import ChatView from "@/views/ChatView.vue";
+import DialogueView from "@/views/DialogueView.vue";
 import { consoleRoutes } from "@/modules/console/routes";
 
 export const router = createRouter({
   history: createWebHistory(),
   routes: [
-    { path: "/", name: "chat", component: ChatView },
+    { path: "/", redirect: "/dialogue" },
+    { path: "/dialogue", name: "dialogue", component: DialogueView },
+    { path: "/qa", name: "qa", component: ChatView },
     {
       path: "/knowledge",
       name: "knowledge",

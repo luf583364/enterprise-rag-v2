@@ -1,45 +1,38 @@
 <script setup lang="ts">
-import { computed, ref, watch } from "vue";
+import { computed, ref } from "vue";
 import { RouterView, useRoute, useRouter } from "vue-router";
 
 import AppIcon from "@/components/AppIcon.vue";
 import { useAuthStore } from "@/stores/auth";
-import { useChatStore } from "@/stores/chat";
-import { useSessionsStore } from "@/stores/sessions";
 
 const auth = useAuthStore();
-const chat = useChatStore();
 const route = useRoute();
 const router = useRouter();
-const sessions = useSessionsStore();
 
 const collapsed = ref(false);
-const searchText = ref("");
 
-const currentView = computed<"chat" | "kb" | "observability">(() => {
+type MainView = "home" | "dialogue" | "qa" | "kb" | "files" | "observability" | "governance";
+
+const currentView = computed<MainView>(() => {
+  if (route.path.startsWith("/dialogue")) return "dialogue";
+  if (route.path.startsWith("/qa")) return "qa";
   if (route.path.startsWith("/knowledge")) return "kb";
   if (route.path.startsWith("/console") || route.path.startsWith("/admin")) return "observability";
-  return "chat";
+  return "home";
 });
-const showGlobalSidebar = computed(() => currentView.value !== "observability");
-const filteredSessions = computed(() => {
-  const keyword = searchText.value.trim().toLowerCase();
-  if (!keyword) return sessions.sessions;
-  return sessions.sessions.filter((session) => session.title.toLowerCase().includes(keyword));
-});
-const displayUserName = computed(() => (auth.hasUsableApiKey ? "API Key 已配置" : "未配置 API Key"));
+const displayUserName = computed(() => (auth.hasUsableApiKey ? "账户已授权" : "演示环境"));
 const avatarLetter = computed(() => (auth.hasUsableApiKey ? "A" : "D"));
 
-watch(
-  () => sessions.activeSessionId,
-  (sessionId) => {
-    chat.selectSession(sessionId);
-  },
-  { immediate: true },
-);
+async function openHome(): Promise<void> {
+  await router.push("/dialogue");
+}
 
-async function openChat(): Promise<void> {
-  await router.push("/");
+async function openDialogue(): Promise<void> {
+  await router.push("/dialogue");
+}
+
+async function openQa(): Promise<void> {
+  await router.push("/qa");
 }
 
 async function openKnowledge(): Promise<void> {
@@ -49,23 +42,6 @@ async function openKnowledge(): Promise<void> {
 async function openConsole(): Promise<void> {
   await router.push("/admin/overview");
 }
-
-async function createNewSession(): Promise<void> {
-  const session = sessions.createSession();
-  chat.selectSession(session.id);
-  await router.push("/");
-}
-
-async function switchSession(sessionId: string): Promise<void> {
-  if (sessions.selectSession(sessionId, chat.isStreaming)) {
-    chat.selectSession(sessionId);
-    await router.push("/");
-  }
-}
-
-function deleteSession(sessionId: string): void {
-  sessions.deleteSession(sessionId, chat.isStreaming);
-}
 </script>
 
 <template>
@@ -73,9 +49,9 @@ function deleteSession(sessionId: string): void {
     class="app-shell"
     :class="{ 'sidebar-collapsed': collapsed, 'obs-mode': currentView === 'observability' }"
   >
-    <aside v-if="showGlobalSidebar" class="sidebar" :class="{ collapsed }">
+    <aside class="sidebar" :class="{ collapsed }">
       <div class="brand-row">
-        <button class="brand-mark" type="button" title="新对话" @click="createNewSession">DHE</button>
+        <button class="brand-mark" type="button" title="首页" @click="openHome">DHE</button>
         <div class="brand-copy">
           <strong class="brand-name">企业智能知识助手</strong>
           <span class="brand-subtitle">知识库问答与业务数据查询</span>
@@ -90,20 +66,24 @@ function deleteSession(sessionId: string): void {
         </button>
       </div>
 
-      <div class="search-box">
-        <AppIcon name="search" :size="14" />
-        <input v-model="searchText" type="search" placeholder="搜索对话">
-      </div>
-
       <nav class="menu-section">
-        <p class="section-label">应用</p>
-        <button class="menu-item" :class="{ active: currentView === 'chat' }" type="button" @click="openChat">
-          <span class="item-icon"><AppIcon name="message" /></span>
-          <span class="item-text">智能问答</span>
+        <button class="menu-item home-item" :class="{ active: currentView === 'home' }" type="button" @click="openHome">
+          <span class="item-icon"><AppIcon name="home" /></span>
+          <span class="item-text">首页</span>
         </button>
+
+        <p class="section-label">工作区</p>
         <button class="menu-item" :class="{ active: currentView === 'kb' }" type="button" @click="openKnowledge">
-          <span class="item-icon"><AppIcon name="folder" /></span>
+          <span class="item-icon"><AppIcon name="book" /></span>
           <span class="item-text">知识库管理</span>
+        </button>
+        <button class="menu-item" :class="{ active: currentView === 'dialogue' }" type="button" @click="openDialogue">
+          <span class="item-icon"><AppIcon name="message" /></span>
+          <span class="item-text">智能对话</span>
+        </button>
+        <button class="menu-item" :class="{ active: currentView === 'qa' }" type="button" @click="openQa">
+          <span class="item-icon"><AppIcon name="messageCircle" /></span>
+          <span class="item-text">智能问答</span>
         </button>
         <button
           class="menu-item"
@@ -114,42 +94,30 @@ function deleteSession(sessionId: string): void {
           <span class="item-icon"><AppIcon name="activity" /></span>
           <span class="item-text">运行观测</span>
         </button>
-      </nav>
 
-      <section class="recent-section">
-        <div class="section-head">
-          <p class="section-label">最近会话</p>
-          <button class="mini-action" type="button" title="新建对话" @click="createNewSession">
-            <AppIcon name="plus" :size="14" />
-          </button>
-        </div>
-        <div class="session-list">
-          <button
-            v-for="session in filteredSessions"
-            :key="session.id"
-            class="session-item"
-            :class="{ active: session.id === sessions.activeSessionId && currentView === 'chat' }"
-            type="button"
-            @click="switchSession(session.id)"
-          >
-            <span class="session-icon"><AppIcon name="messageCircle" :size="14" /></span>
-            <span class="session-title">{{ session.title || "新对话" }}</span>
-            <span class="delete-btn" title="删除会话" @click.stop="deleteSession(session.id)">
-              <AppIcon name="trash" :size="13" />
-            </span>
-          </button>
-          <div v-if="!filteredSessions.length" class="empty-tip">暂无会话</div>
-        </div>
-      </section>
+        <p class="section-label">治理</p>
+        <button class="menu-item" type="button" @click="openConsole">
+          <span class="item-icon"><AppIcon name="database" /></span>
+          <span class="item-text">数据字典</span>
+        </button>
+        <button class="menu-item" type="button" @click="openConsole">
+          <span class="item-icon"><AppIcon name="settings" /></span>
+          <span class="item-text">模型配置</span>
+        </button>
+        <button class="menu-item" type="button" @click="openHome">
+          <span class="item-icon"><AppIcon name="user" /></span>
+          <span class="item-text">个人中心</span>
+        </button>
+      </nav>
 
       <footer class="sidebar-footer">
         <label v-if="!collapsed" class="api-key-row">
-          <span>X-API-Key</span>
+          <span>账户 / 环境</span>
           <input
             :value="auth.apiKey"
             type="password"
             autocomplete="off"
-            placeholder="管理/观测需要"
+            placeholder="可选管理密钥"
             @input="auth.setApiKey(($event.target as HTMLInputElement).value)"
           >
         </label>
@@ -157,7 +125,7 @@ function deleteSession(sessionId: string): void {
           <div class="user-avatar" :title="displayUserName">{{ avatarLetter }}</div>
           <div v-if="!collapsed" class="user-info">
             <strong>{{ displayUserName }}</strong>
-            <span>{{ auth.hasUsableApiKey ? "管理账号" : "演示账号" }}</span>
+            <span>{{ auth.hasUsableApiKey ? "管理能力可用" : "基础查询视图" }}</span>
           </div>
         </div>
       </footer>
@@ -171,70 +139,78 @@ function deleteSession(sessionId: string): void {
 
 <style scoped>
 .app-shell {
+  --chat-sidebar-w: 252px;
+  --chat-sidebar-collapsed: 64px;
+  --side-ink: #242621;
+  --side-muted: #77776f;
+  --side-soft: #f1efe8;
+  --side-line: rgba(31, 35, 32, 0.09);
+  --green: #2f6d55;
+  --green-soft: #e8f2ee;
+
   min-height: 100vh;
-  background: var(--c-bg);
+  display: flex;
+  align-items: stretch;
+  background: #f7f5ef;
 }
 
 .sidebar {
-  position: fixed;
-  inset: 0 auto 0 0;
+  position: sticky;
+  top: 0;
   z-index: 10;
+  flex: 0 0 var(--chat-sidebar-w);
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  width: var(--sidebar-w);
+  gap: 14px;
+  width: var(--chat-sidebar-w);
   height: 100vh;
-  border-right: 1px solid var(--c-border);
-  background: var(--c-surface);
-  padding: 14px 10px 12px;
-  transition: width 0.18s ease;
+  border-right: 1px solid var(--side-line);
+  background: rgba(255, 254, 250, 0.94);
+  color: var(--side-ink);
+  padding: 18px 12px 14px;
+  box-shadow: 12px 0 34px rgba(36, 35, 31, 0.04);
+  transition: flex-basis 0.18s ease, width 0.18s ease;
 }
 
 .sidebar.collapsed {
+  flex-basis: var(--chat-sidebar-collapsed);
   align-items: center;
-  width: var(--sidebar-w-collapsed);
-  padding: 14px 6px 12px;
+  width: var(--chat-sidebar-collapsed);
+  padding: 16px 8px 14px;
 }
 
 .main-panel {
+  flex: 1;
   min-width: 0;
   min-height: 100vh;
-  margin-left: var(--sidebar-w);
-  transition: margin-left 0.18s ease;
-}
-
-.sidebar-collapsed .main-panel {
-  margin-left: var(--sidebar-w-collapsed);
-}
-
-.obs-mode .main-panel {
-  margin-left: 0;
 }
 
 .brand-row {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 0 4px;
+  min-height: 48px;
+  padding: 0 2px;
 }
 
 .brand-mark {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 40px;
-  height: 32px;
-  border: 1px solid var(--c-brand);
-  border-radius: var(--r-md);
-  background: var(--c-brand);
-  color: #fff;
+  min-width: 42px;
+  height: 36px;
+  border: 1px solid #242621;
+  border-radius: 12px;
+  background: #1f211d;
+  color: #fffdf8;
   font-size: 12px;
   font-weight: 800;
-  letter-spacing: 0.8px;
+  letter-spacing: 0;
+  box-shadow: 0 10px 24px rgba(36, 35, 31, 0.1);
 }
 
 .brand-mark:hover {
-  background: var(--c-brand-hover);
+  background: #2c2e29;
 }
 
 .brand-copy {
@@ -253,121 +229,79 @@ function deleteSession(sessionId: string): void {
 }
 
 .brand-name {
-  color: var(--c-text);
-  font-size: 13px;
-  font-weight: 600;
+  color: var(--side-ink);
+  font-size: 15px;
+  font-weight: 800;
 }
 
 .brand-subtitle {
-  color: var(--c-text-muted);
-  font-size: 11px;
+  color: var(--side-muted);
+  font-size: 12px;
 }
 
-.collapse-btn,
-.mini-action {
+.collapse-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   width: 24px;
   height: 24px;
   border: 0;
-  border-radius: var(--r-sm);
+  border-radius: 7px;
   background: transparent;
-  color: var(--c-text-muted);
+  color: var(--side-muted);
 }
 
-.collapse-btn:hover,
-.mini-action:hover {
-  background: var(--c-surface-hover);
-  color: var(--c-text);
+.collapse-btn:hover {
+  background: var(--side-soft);
+  color: var(--side-ink);
 }
 
-.search-box {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  height: 32px;
-  border: 1px solid var(--c-border);
-  border-radius: var(--r-md);
-  background: var(--c-surface-2);
-  color: var(--c-text-muted);
-  padding: 0 10px;
-}
-
-.search-box:focus-within {
-  border-color: var(--c-brand);
-  background: var(--c-surface);
-  box-shadow: 0 0 0 2px rgba(31, 74, 133, 0.1);
-}
-
-.search-box input {
-  flex: 1;
-  min-width: 0;
-  border: 0;
-  outline: 0;
-  background: transparent;
-  color: var(--c-text);
-  font-size: 12px;
-}
-
-.menu-section,
-.recent-section {
+.menu-section {
   display: flex;
   flex-direction: column;
-  gap: 2px;
-}
-
-.section-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding-right: 2px;
+  gap: 4px;
+  flex: 1;
 }
 
 .section-label {
-  margin: 8px 8px 4px;
-  color: var(--c-text-muted);
+  margin: 12px 8px 7px;
+  color: #8d897f;
   font-size: 11px;
   font-weight: 600;
-  letter-spacing: 0.4px;
+  letter-spacing: 0;
   text-transform: uppercase;
 }
 
-.menu-item,
-.session-item {
+.menu-item {
   display: flex;
   align-items: center;
   gap: 9px;
   width: 100%;
-  min-height: 32px;
+  min-height: 40px;
   border: 0;
-  border-radius: var(--r-md);
+  border-radius: 8px;
   background: transparent;
-  color: var(--c-text-sub);
+  color: #3f423b;
   padding: 0 10px;
   text-align: left;
-  font-size: 13px;
+  font-size: 14px;
 }
 
-.menu-item:hover,
-.session-item:hover {
-  background: var(--c-surface-hover);
-  color: var(--c-text);
+.menu-item:hover {
+  background: #f1efe8;
+  color: #1f211d;
 }
 
 .menu-item.active {
-  background: var(--c-brand-soft);
-  color: var(--c-brand);
-  font-weight: 600;
+  background: linear-gradient(90deg, #e9eee9, #f3f1ea);
+  color: #20231f;
+  font-weight: 800;
+  box-shadow:
+    inset 3px 0 0 var(--green),
+    inset 0 0 0 1px rgba(31, 35, 32, 0.04);
 }
 
-.session-item.active {
-  background: var(--c-surface-hover);
-  color: var(--c-text);
-}
-
-.item-icon,
-.session-icon {
+.item-icon {
   flex: none;
   width: 18px;
   display: inline-flex;
@@ -375,8 +309,7 @@ function deleteSession(sessionId: string): void {
   color: currentColor;
 }
 
-.item-text,
-.session-title {
+.item-text {
   flex: 1;
   min-width: 0;
   overflow: hidden;
@@ -384,88 +317,50 @@ function deleteSession(sessionId: string): void {
   white-space: nowrap;
 }
 
-.recent-section {
-  flex: 1;
-  min-height: 0;
-  border-top: 1px solid var(--c-border);
-  padding-top: 4px;
-}
-
-.session-list {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-  padding-right: 2px;
-}
-
-.delete-btn {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 22px;
-  height: 22px;
-  border-radius: var(--r-sm);
-  color: var(--c-text-muted);
-  opacity: 0;
-}
-
-.session-item:hover .delete-btn {
-  opacity: 1;
-}
-
-.delete-btn:hover {
-  background: var(--c-danger-bg);
-  color: var(--c-danger);
-}
-
-.empty-tip {
-  padding: 8px 10px;
-  color: var(--c-text-muted);
-  font-size: 12px;
-}
-
 .sidebar-footer {
   display: grid;
   gap: 8px;
-  border-top: 1px solid var(--c-border);
-  padding-top: 10px;
+  border-top: 1px solid var(--side-line);
+  padding-top: 12px;
 }
 
 .api-key-row {
   display: grid;
-  gap: 5px;
+  gap: 6px;
   padding: 0 8px;
-  color: var(--c-text-muted);
+  color: #9a968c;
   font-size: 11px;
   font-weight: 600;
 }
 
 .api-key-row input {
   min-width: 0;
-  height: 30px;
-  border: 1px solid var(--c-border);
-  border-radius: var(--r-sm);
-  background: var(--c-surface-2);
+  height: 28px;
+  border: 1px solid var(--side-line);
+  border-radius: 7px;
+  background: #f7f5ef;
+  color: #555951;
   padding: 0 8px;
   font-size: 12px;
+  opacity: 0.72;
 }
 
 .api-key-row input:focus {
-  border-color: var(--c-brand);
-  outline: 2px solid rgba(31, 74, 133, 0.1);
+  border-color: rgba(47, 123, 93, 0.36);
+  outline: 3px solid rgba(47, 123, 93, 0.1);
+  opacity: 1;
 }
 
 .user-row {
   display: flex;
   align-items: center;
   gap: 8px;
-  border-radius: var(--r-md);
-  padding: 6px 8px;
+  border-radius: 8px;
+  padding: 5px 8px;
 }
 
 .user-row:hover {
-  background: var(--c-surface-hover);
+  background: #f1efe8;
 }
 
 .user-avatar {
@@ -474,9 +369,9 @@ function deleteSession(sessionId: string): void {
   place-items: center;
   width: 28px;
   height: 28px;
-  border-radius: var(--r-pill);
-  background: var(--c-brand-soft);
-  color: var(--c-brand);
+  border-radius: 999px;
+  background: #1f211d;
+  color: #fffdf8;
   font-size: 12px;
   font-weight: 700;
 }
@@ -496,38 +391,60 @@ function deleteSession(sessionId: string): void {
 }
 
 .user-info strong {
-  color: var(--c-text);
+  color: var(--side-ink);
   font-size: 12px;
-  font-weight: 600;
+  font-weight: 700;
 }
 
 .user-info span {
-  color: var(--c-text-muted);
+  color: var(--side-muted);
   font-size: 11px;
 }
 
 .sidebar.collapsed .brand-copy,
-.sidebar.collapsed .collapse-btn,
-.sidebar.collapsed .search-box input,
 .sidebar.collapsed .section-label,
-.sidebar.collapsed .item-text,
-.sidebar.collapsed .session-title,
-.sidebar.collapsed .delete-btn {
+.sidebar.collapsed .item-text {
   display: none;
 }
 
-.sidebar.collapsed .search-box,
-.sidebar.collapsed .menu-item,
-.sidebar.collapsed .session-item {
+/* Keep the collapse toggle visible and reachable when collapsed — it's the
+   only way back to the expanded rail. Stack it under the brand mark instead
+   of beside it so both fit inside the narrow collapsed width. */
+.sidebar.collapsed .brand-row {
+  flex-direction: column;
+  gap: 8px;
+}
+
+.sidebar.collapsed .menu-item {
   justify-content: center;
   width: 42px;
   padding: 0;
 }
 
-@media (max-width: 900px) {
-  .main-panel,
-  .sidebar-collapsed .main-panel {
-    margin-left: var(--sidebar-w-collapsed);
+/* 1100–1439px: give the QA/dialogue three-column workspace room by
+   auto-narrowing the primary rail to icons-only, independent of the user's
+   own collapsed/expanded choice (which still applies above 1439px). */
+@media (max-width: 1439px) {
+  .sidebar:not(.collapsed) {
+    flex-basis: var(--chat-sidebar-collapsed);
+    width: var(--chat-sidebar-collapsed);
+    align-items: center;
+    padding: 16px 8px 14px;
+  }
+
+  .sidebar:not(.collapsed) .brand-copy,
+  .sidebar:not(.collapsed) .collapse-btn,
+  .sidebar:not(.collapsed) .section-label,
+  .sidebar:not(.collapsed) .item-text,
+  .sidebar:not(.collapsed) .api-key-row,
+  .sidebar:not(.collapsed) .user-info {
+    display: none;
+  }
+
+  .sidebar:not(.collapsed) .menu-item {
+    justify-content: center;
+    width: 42px;
+    padding: 0;
   }
 }
 </style>

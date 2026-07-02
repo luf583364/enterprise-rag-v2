@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { nextTick, onBeforeUnmount, onMounted, ref } from "vue";
+import { nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 
 import AppIcon from "@/components/AppIcon.vue";
 import type { AdminKb } from "@/types/admin";
 
 const props = withDefaults(
   defineProps<{
+    modelValue?: string;
     disabled?: boolean;
     hasMessages?: boolean;
     knowledgeName?: string;
@@ -19,6 +20,7 @@ const props = withDefaults(
     uploading?: boolean;
   }>(),
   {
+    modelValue: "",
     disabled: false,
     hasMessages: false,
     knowledgeName: "",
@@ -34,6 +36,7 @@ const props = withDefaults(
 );
 
 const emit = defineEmits<{
+  "update:modelValue": [value: string];
   sendMessage: [message: string];
   uploadFile: [payload: { file: File }];
   openKnowledgePicker: [];
@@ -43,25 +46,34 @@ const emit = defineEmits<{
   newChat: [];
 }>();
 
-const draft = ref("");
 const textareaRef = ref<HTMLTextAreaElement | null>(null);
 const fileInputRef = ref<HTMLInputElement | null>(null);
 const pickerWrapRef = ref<HTMLElement | null>(null);
+
+watch(
+  () => props.modelValue,
+  () => autoResize(),
+);
+
+function updateDraft(value: string): void {
+  emit("update:modelValue", value);
+  autoResize();
+}
 
 function autoResize(): void {
   void nextTick(() => {
     const el = textareaRef.value;
     if (!el) return;
     el.style.height = "auto";
-    el.style.height = `${Math.min(el.scrollHeight, props.hasMessages ? 130 : 150)}px`;
+    el.style.height = `${Math.min(el.scrollHeight, props.hasMessages ? 126 : 142)}px`;
   });
 }
 
 function submit(): void {
-  const value = draft.value.trim();
+  const value = props.modelValue.trim();
   if (!value || props.disabled) return;
   emit("sendMessage", value);
-  draft.value = "";
+  emit("update:modelValue", "");
   autoResize();
 }
 
@@ -106,13 +118,13 @@ onBeforeUnmount(() => {
 
 <template>
   <footer class="composer-wrap" :class="{ compact: hasMessages }">
-    <form class="composer-card" @submit.prevent="submit">
+    <form class="composer-card" :class="{ compact: hasMessages }" @submit.prevent="submit">
       <textarea
         ref="textareaRef"
-        v-model="draft"
+        :value="modelValue"
         :disabled="disabled"
         placeholder="输入资料问题、订单查询或继续追问..."
-        @input="autoResize"
+        @input="updateDraft(($event.target as HTMLTextAreaElement).value)"
         @keydown="onKeydown"
       />
 
@@ -177,7 +189,7 @@ onBeforeUnmount(() => {
                       <AppIcon name="book" />
                     </span>
                     <span class="kb-picker-text">
-                      <strong>{{ kb.name || '未命名知识库' }}</strong>
+                      <strong>{{ kb.name || "未命名知识库" }}</strong>
                       <small>{{ kb.kb_id }} · {{ kb.file_count }} files</small>
                     </span>
                     <span v-if="kb.kb_id === selectedKnowledgeId" class="kb-check" aria-label="已选中">
@@ -194,77 +206,81 @@ onBeforeUnmount(() => {
           <button class="icon-btn new-chat-btn" type="button" title="新对话" @click="emit('newChat')">
             <AppIcon name="plus" />
           </button>
-          <button class="send-btn" type="submit" :disabled="disabled || !draft.trim()" title="发送 (Enter)">
+          <button class="send-btn" type="submit" :disabled="disabled || !modelValue.trim()" title="发送 (Enter)">
             <AppIcon name="send" :size="14" />
             <span>发送</span>
           </button>
         </div>
       </div>
+
+      <p class="composer-hint">回答将基于当前绑定知识库与授权业务数据生成。</p>
     </form>
   </footer>
 </template>
 
 <style scoped>
 .composer-wrap {
-  width: min(820px, calc(100% - 48px));
-  margin: 0 auto;
+  width: 100%;
 }
 
 .composer-wrap.compact {
   flex: none;
-  width: 100%;
-  border-top: 1px solid var(--c-border);
-  background: var(--c-surface);
-  padding: 14px 24px 16px;
+  border-top: 0;
+  background: transparent;
+  padding: 12px 32px 28px;
 }
 
 .composer-card {
   width: 100%;
-  max-width: 820px;
+  min-height: 168px;
+  border: 1px solid rgba(31, 35, 32, 0.13);
+  border-radius: 14px;
+  background: #fffefa;
+  box-shadow: 0 18px 44px rgba(36, 35, 31, 0.08);
+  padding: 18px 20px 14px;
+}
+
+.composer-wrap.compact .composer-card {
+  max-width: none;
+  min-height: 108px;
   margin: 0 auto;
-  border: 1px solid var(--c-border);
-  border-radius: var(--r-lg);
-  background: var(--c-surface);
-  box-shadow: var(--sh-1);
-  padding: 12px 14px;
 }
 
 .composer-card:focus-within {
-  border-color: var(--c-brand);
-  box-shadow: 0 0 0 3px rgba(31, 74, 133, 0.1);
+  border-color: #2f7b5d;
+  box-shadow: 0 0 0 3px rgba(47, 123, 93, 0.12);
 }
 
 textarea {
   width: 100%;
-  min-height: 60px;
-  max-height: 150px;
+  min-height: 92px;
+  max-height: 142px;
   border: 0;
   outline: none;
   resize: none;
   background: transparent;
-  color: var(--c-text);
-  padding: 4px 2px 8px;
+  color: #242621;
+  padding: 0 0 14px;
   font-family: inherit;
-  font-size: 14px;
+  font-size: 16px;
   line-height: 1.65;
 }
 
 .compact textarea {
-  min-height: 44px;
+  min-height: 46px;
 }
 
 textarea::placeholder {
-  color: var(--c-text-muted);
+  color: #a7a39a;
 }
 
 .tool-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
-  border-top: 1px solid var(--c-border);
-  margin-top: 4px;
-  padding-top: 10px;
+  gap: 12px;
+  border-top: 1px solid rgba(31, 35, 32, 0.09);
+  padding-top: 12px;
 }
 
 .tool-left,
@@ -288,23 +304,24 @@ textarea::placeholder {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  height: 28px;
-  border: 1px solid var(--c-border);
-  border-radius: var(--r-md);
-  background: var(--c-surface);
-  color: var(--c-text-sub);
-  font-size: 12px;
+  height: 30px;
+  border: 1px solid #e3e0d8;
+  border-radius: 8px;
+  background: #fffefa;
+  color: #555951;
+  font-size: 13px;
 }
 
 .icon-btn {
-  width: 28px;
+  width: 34px;
+  height: 34px;
 }
 
 .icon-btn:hover:not(:disabled),
 .kb-trigger:hover {
-  border-color: var(--c-border-strong);
-  background: var(--c-surface-hover);
-  color: var(--c-text);
+  border-color: #b9cfc2;
+  background: #f2f7f4;
+  color: #242621;
 }
 
 .icon-btn:disabled {
@@ -312,16 +329,17 @@ textarea::placeholder {
 }
 
 .kb-trigger {
-  gap: 5px;
+  gap: 6px;
   max-width: 240px;
+  height: 34px;
   padding: 0 10px;
 }
 
 .kb-trigger.active {
-  border-color: var(--c-brand);
-  background: var(--c-brand-soft);
-  color: var(--c-brand);
-  font-weight: 600;
+  border-color: #c8ddd1;
+  background: #edf6f1;
+  color: #2f6d55;
+  font-weight: 700;
 }
 
 .kb-trigger-text {
@@ -346,32 +364,32 @@ textarea::placeholder {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 24px;
-  height: 28px;
-  border: 1px solid var(--c-border);
+  width: 26px;
+  height: 34px;
+  border: 1px solid #e3e0d8;
   border-left: 0;
-  border-radius: 0 var(--r-md) var(--r-md) 0;
+  border-radius: 0 8px 8px 0;
   margin-left: -1px;
-  background: var(--c-surface);
-  color: var(--c-text-muted);
+  background: #ffffff;
+  color: #98a2b3;
 }
 
 .clear-kb-btn:hover {
-  border-color: var(--c-danger-bg);
-  background: var(--c-danger-bg);
-  color: var(--c-danger);
+  border-color: #fee2e2;
+  background: #fef2f2;
+  color: #dc2626;
 }
 
 .knowledge-popover {
   position: absolute;
   left: 0;
-  bottom: 36px;
+  bottom: 38px;
   z-index: 30;
   width: min(360px, calc(100vw - 80px));
-  border: 1px solid var(--c-border);
-  border-radius: var(--r-lg);
-  background: var(--c-surface);
-  box-shadow: var(--sh-3);
+  border: 1px solid #e7e3dc;
+  border-radius: 12px;
+  background: #ffffff;
+  box-shadow: 0 18px 36px rgba(11, 31, 58, 0.14);
   overflow: hidden;
 }
 
@@ -381,15 +399,15 @@ textarea::placeholder {
   justify-content: space-between;
   gap: 12px;
   height: 42px;
-  border-bottom: 1px solid var(--c-border);
-  background: var(--c-surface-2);
+  border-bottom: 1px solid #eef1f6;
+  background: #faf9f5;
   padding: 0 14px;
 }
 
 .popover-head strong {
-  color: var(--c-text);
+  color: #172033;
   font-size: 13px;
-  font-weight: 600;
+  font-weight: 700;
 }
 
 .popover-head button {
@@ -398,16 +416,15 @@ textarea::placeholder {
   gap: 4px;
   height: 24px;
   border: 0;
-  border-radius: var(--r-sm);
+  border-radius: 6px;
   background: transparent;
-  color: var(--c-text-muted);
+  color: #667085;
   padding: 0 8px;
   font-size: 12px;
 }
 
 .popover-head button:hover {
-  background: var(--c-surface-hover);
-  color: var(--c-text-sub);
+  background: #f0f4fb;
 }
 
 .kb-picker-list {
@@ -423,18 +440,18 @@ textarea::placeholder {
   width: 100%;
   min-height: 46px;
   border: 0;
-  border-radius: var(--r-md);
+  border-radius: 8px;
   background: transparent;
   padding: 8px 10px;
   text-align: left;
 }
 
 .kb-picker-item:hover {
-  background: var(--c-surface-hover);
+  background: #f8fbff;
 }
 
 .kb-picker-item.selected {
-  background: var(--c-brand-soft);
+  background: #eaf2ff;
 }
 
 .kb-picker-icon {
@@ -444,14 +461,14 @@ textarea::placeholder {
   justify-content: center;
   width: 28px;
   height: 28px;
-  border-radius: var(--r-md);
-  background: var(--c-surface-2);
-  color: var(--c-text-sub);
+  border-radius: 8px;
+  background: #f1f5f9;
+  color: #667085;
 }
 
 .selected .kb-picker-icon {
-  background: var(--c-brand);
-  color: #fff;
+  background: #2563eb;
+  color: #ffffff;
 }
 
 .kb-picker-text {
@@ -469,13 +486,13 @@ textarea::placeholder {
 }
 
 .kb-picker-text strong {
-  color: var(--c-text);
+  color: #172033;
   font-size: 13px;
-  font-weight: 600;
+  font-weight: 700;
 }
 
 .kb-picker-text small {
-  color: var(--c-text-muted);
+  color: #98a2b3;
   font-size: 11px;
 }
 
@@ -486,63 +503,58 @@ textarea::placeholder {
   justify-content: center;
   width: 22px;
   height: 22px;
-  color: var(--c-brand);
+  color: #2563eb;
 }
 
 .picker-state {
   margin: 0;
   padding: 18px 12px;
-  color: var(--c-text-muted);
+  color: #98a2b3;
   font-size: 13px;
   text-align: center;
 }
 
 .picker-state.error {
-  color: var(--c-danger);
+  color: #dc2626;
 }
 
 .new-chat-btn {
-  color: var(--c-brand);
+  color: #2f6d55;
 }
 
 .new-chat-btn:hover {
-  border-color: var(--c-brand);
-  background: var(--c-brand-soft);
-  color: var(--c-brand);
+  border-color: #b9cfc2;
+  background: #edf6f1;
 }
 
 .send-btn {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  height: 30px;
+  height: 38px;
   border: 0;
-  border-radius: var(--r-md);
-  background: var(--c-brand);
-  color: #fff;
-  padding: 0 14px;
-  font-size: 12px;
-  font-weight: 600;
+  border-radius: 8px;
+  background: #0f8f72;
+  color: #ffffff;
+  padding: 0 18px;
+  font-size: 14px;
+  font-weight: 800;
 }
 
 .send-btn:hover:not(:disabled) {
-  background: var(--c-brand-hover);
+  background: #087960;
 }
 
 .send-btn:disabled {
-  background: var(--c-border-strong);
-  color: rgba(255, 255, 255, 0.85);
+  background: #d7dce5;
+  color: rgba(255, 255, 255, 0.86);
 }
 
-@media (max-width: 900px) {
-  .composer-wrap {
-    width: calc(100vw - var(--sidebar-w-collapsed) - 28px);
-  }
-
-  .composer-wrap.compact {
-    width: 100%;
-    padding: 12px;
-  }
+.composer-hint {
+  margin: 9px 0 0;
+  color: #8b897f;
+  font-size: 13px;
+  text-align: center;
 }
 
 @media (max-width: 520px) {
@@ -560,7 +572,7 @@ textarea::placeholder {
   }
 
   .send-btn {
-    width: 32px;
+    width: 34px;
     justify-content: center;
     padding: 0;
   }

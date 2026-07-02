@@ -56,7 +56,7 @@ const emit = defineEmits<{ chartClick: [payload: unknown] }>();
 // color), then muted gray-blue / amber / gray-purple / brick-red / sage as
 // supporting series colors. Matches --console-* token values (ECharts renders
 // to canvas, so these can't be read from CSS custom properties at draw time).
-const palette = ["#1f7a63", "#5f7e9a", "#d59b2a", "#8b7ba8", "#c85c4a", "#7a9b8e"];
+const palette = ["#2f6d55", "#5f7e9a", "#d59b2a", "#8b7ba8", "#c85c4a", "#7a9b8e"];
 
 const chartOption = computed<EChartsCoreOption>(() => ({
   color: palette,

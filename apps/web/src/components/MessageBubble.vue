@@ -37,34 +37,40 @@ defineProps<{
 
 <style scoped>
 .message {
-  border: 1px solid #d8dde6;
-  border-radius: 8px;
-  padding: 0.85rem 1rem;
-  background: #ffffff;
+  max-width: 86%;
+  border: 1px solid rgba(31, 35, 32, 0.1);
+  border-radius: 16px;
+  background: #fffefa;
+  box-shadow: 0 10px 26px rgba(36, 35, 31, 0.05);
+  padding: 14px 16px;
 }
 
 .message--user {
-  margin-left: 12%;
-  border-color: #c7d2fe;
-  background: #f8fbff;
+  justify-self: end;
+  max-width: 68%;
+  border-color: rgba(47, 123, 93, 0.08);
+  background: #e8f2ee;
+  box-shadow: none;
 }
 
 .message--assistant {
-  margin-right: 12%;
+  justify-self: start;
+  margin-right: 6%;
 }
 
 .message__meta {
   display: flex;
   justify-content: space-between;
   gap: 0.75rem;
-  margin-bottom: 0.4rem;
-  color: #596579;
-  font-size: 0.78rem;
+  margin-bottom: 0.5rem;
+  color: #76766d;
+  font-size: 12px;
 }
 
 .message__content {
   margin: 0;
-  color: #172033;
+  color: #2a2c27;
+  font-size: 14px;
   line-height: 1.65;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -89,6 +95,6 @@ td {
 }
 
 th {
-  background: #f4f6f8;
+  background: #f7f5ef;
 }
 </style>

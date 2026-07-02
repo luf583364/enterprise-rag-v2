@@ -21,23 +21,27 @@ function unlock(): void {
 
 <template>
   <div class="ai-console">
-    <!-- Admin gate: the console + its /api/admin & /api/observability calls need
-         a valid X-API-Key (backend require_api_key). No key → key-entry screen. -->
-    <div v-if="!mock && !auth.hasUsableApiKey" class="gate">
-      <form class="gate-card" @submit.prevent="unlock">
-        <h1>AI 企业知识与数据平台</h1>
-        <p>控制台需要管理员 API Key（X-API-Key）</p>
-        <input v-model="keyDraft" type="password" placeholder="输入 API Key" autocomplete="off">
-        <button type="submit" :disabled="!keyDraft.trim()">进入控制台</button>
-      </form>
-    </div>
-
-    <div v-else class="shell">
+    <!-- Runs inside the same AppShell as every other module: AppShell's
+         PrimarySidebar stays visible and reachable here, ConsoleSidebar is
+         the module's own WorkspaceSidebar (Trace/Bad Case/experiments/etc). -->
+    <div class="shell">
       <ConsoleSidebar :collapsed="collapsed" @toggle="collapsed = !collapsed" />
       <div class="main">
         <ConsoleTopbar />
         <div v-if="mock" class="mock-banner">演示数据：当前结果未连接真实后端。</div>
-        <main class="content"><RouterView /></main>
+
+        <!-- Admin gate: the console + its /api/admin & /api/observability calls
+             need a valid X-API-Key (backend require_api_key). No key → key-entry
+             screen, scoped to the content area so navigation stays usable. -->
+        <div v-if="!mock && !auth.hasUsableApiKey" class="gate">
+          <form class="gate-card" @submit.prevent="unlock">
+            <h1>AI 企业知识与数据平台</h1>
+            <p>控制台需要管理员 API Key（X-API-Key）</p>
+            <input v-model="keyDraft" type="password" placeholder="输入 API Key" autocomplete="off">
+            <button type="submit" :disabled="!keyDraft.trim()">进入控制台</button>
+          </form>
+        </div>
+        <main v-else class="content"><RouterView /></main>
       </div>
     </div>
   </div>
@@ -69,9 +73,10 @@ function unlock(): void {
 }
 .gate {
   display: flex;
+  flex: 1;
   align-items: center;
   justify-content: center;
-  min-height: 100vh;
+  min-height: 480px;
   background: var(--console-page-bg);
 }
 .gate-card {
