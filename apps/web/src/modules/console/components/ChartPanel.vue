@@ -52,13 +52,17 @@ const props = withDefaults(
 
 const emit = defineEmits<{ chartClick: [payload: unknown] }>();
 
-const palette = ["#2563eb", "#16a34a", "#f59e0b", "#7c5cfc", "#ef4444", "#06b6d4"];
+// Low-saturation warm palette — ink green first (the console's one brand
+// color), then muted gray-blue / amber / gray-purple / brick-red / sage as
+// supporting series colors. Matches --console-* token values (ECharts renders
+// to canvas, so these can't be read from CSS custom properties at draw time).
+const palette = ["#1f7a63", "#5f7e9a", "#d59b2a", "#8b7ba8", "#c85c4a", "#7a9b8e"];
 
 const chartOption = computed<EChartsCoreOption>(() => ({
   color: palette,
   backgroundColor: "transparent",
   textStyle: {
-    color: "#172033",
+    color: "#1f1f1a",
     fontFamily: "system-ui, -apple-system, Segoe UI, sans-serif",
   },
   grid: {
@@ -72,28 +76,28 @@ const chartOption = computed<EChartsCoreOption>(() => ({
     trigger: "axis",
     confine: true,
     backgroundColor: "rgba(255,255,255,0.98)",
-    borderColor: "#d3dced",
+    borderColor: "#d9d2c1",
     borderWidth: 1,
-    textStyle: { color: "#172033", fontSize: 12 },
-    extraCssText: "box-shadow:0 8px 24px rgba(15,23,42,.12);border-radius:8px;",
+    textStyle: { color: "#1f1f1a", fontSize: 12 },
+    extraCssText: "box-shadow:0 8px 24px rgba(31,31,26,.12);border-radius:8px;",
   },
   legend: {
     top: 0,
     right: 0,
     itemWidth: 10,
     itemHeight: 10,
-    textStyle: { color: "#667085", fontSize: 12 },
+    textStyle: { color: "#6f6a60", fontSize: 12 },
   },
   xAxis: {
-    axisLabel: { color: "#667085", fontSize: 11 },
-    axisLine: { lineStyle: { color: "#d3dced" } },
+    axisLabel: { color: "#6f6a60", fontSize: 11 },
+    axisLine: { lineStyle: { color: "#d9d2c1" } },
     axisTick: { show: false },
   },
   yAxis: {
     name: props.unit,
-    nameTextStyle: { color: "#98a2b3", fontSize: 11, align: "right" },
-    axisLabel: { color: "#667085", fontSize: 11 },
-    splitLine: { lineStyle: { color: "#eef2f7" } },
+    nameTextStyle: { color: "#9c978d", fontSize: 11, align: "right" },
+    axisLabel: { color: "#6f6a60", fontSize: 11 },
+    splitLine: { lineStyle: { color: "#efe9dc" } },
   },
   ...props.option,
 }));
@@ -130,6 +134,11 @@ function onChartClick(payload: unknown): void {
   border: 1px solid var(--console-border);
   border-radius: var(--console-card-radius);
   padding: 14px 16px 12px;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.chart-panel:hover {
+  border-color: var(--console-border-strong);
+  box-shadow: 0 2px 10px rgba(31, 31, 26, 0.05);
 }
 
 .chart-head {

@@ -43,6 +43,11 @@ const deltaClass = computed(() => (props.deltaUp ? "up" : "down"));
   background: var(--console-card-bg);
   border: 1px solid var(--console-border);
   border-radius: var(--console-card-radius);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.metric:hover {
+  border-color: var(--console-border-strong);
+  box-shadow: 0 2px 10px rgba(31, 31, 26, 0.05);
 }
 
 .ic {

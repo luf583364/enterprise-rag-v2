@@ -1,6 +1,7 @@
-/* AI console design tokens — matches the reference renders (deep-blue rail,
-   white topbar, light page bg, restrained cards). Scoped under .ai-console so it
-   never leaks into the existing chat/knowledge surfaces. */
+/* AI console design tokens — unified with the chat/knowledge product language:
+   warm-white canvas, black-gray text, low-saturation ink green as the sole
+   brand/action color. Scoped under .ai-console so it never leaks into the
+   existing chat/knowledge surfaces (which carry their own token set). */
 .ai-console {
   --console-sidebar-width: 232px;
   --console-topbar-height: 60px;
@@ -8,31 +9,42 @@
   --console-section-gap: 16px;
   --console-card-radius: 10px;
 
-  --console-primary: #2563eb;
-  --console-primary-soft: #e8effd;
-  --console-success: #16a34a;
-  --console-success-soft: #e7f6ec;
-  --console-warning: #f59e0b;
-  --console-warning-soft: #fdf3e0;
-  --console-danger: #ef4444;
-  --console-danger-soft: #fdeaea;
-  --console-purple: #7c5cfc;
-  --console-purple-soft: #efeafe;
+  --console-primary: #1f7a63;
+  --console-primary-soft: #e8f4ef;
+  --console-primary-active: #17604e;
+  --console-success: #2f8f6b;
+  --console-success-soft: #eaf5f0;
+  --console-warning: #d59b2a;
+  --console-warning-soft: #faf1de;
+  --console-danger: #c85c4a;
+  --console-danger-soft: #f8e9e5;
+  --console-info: #5f7e9a;
+  --console-info-soft: #eaeff3;
+  /* legacy alias: "purple" tone now resolves to the same soft blue-gray as
+     info — kept so MetricCard's existing tone="purple" call sites still work. */
+  --console-purple: #5f7e9a;
+  --console-purple-soft: #eaeff3;
 
-  --console-text-primary: #172033;
-  --console-text-secondary: #667085;
-  --console-text-muted: #98a2b3;
-  --console-border: #e7edf5;
-  --console-border-strong: #d3dced;
-  --console-page-bg: #f7f9fc;
+  --console-neutral: #6f6a60;
+  --console-neutral-soft: #efebe2;
+
+  --console-text-primary: #1f1f1a;
+  --console-text-secondary: #6f6a60;
+  --console-text-muted: #9c978d;
+  --console-border: #e8e3d8;
+  --console-border-strong: #d9d2c1;
+  --console-page-bg: #f7f5ef;
   --console-card-bg: #ffffff;
 
-  /* deep-blue navigation rail */
-  --console-rail-bg: #0f1e3d;
-  --console-rail-bg-active: #2563eb;
-  --console-rail-text: #c4cfe3;
-  --console-rail-text-muted: #7183a6;
-  --console-rail-group: #5f7099;
+  /* warm workspace rail — same family as the page canvas, one step lighter
+     than the content area so it reads as a distinct panel without going dark. */
+  --console-rail-bg: #fbfaf5;
+  --console-rail-bg-active: #e8f4ef;
+  --console-rail-text: #6f6a60;
+  --console-rail-text-active: #1f7a63;
+  --console-rail-text-muted: #9c978d;
+  --console-rail-group: #9c978d;
+  --console-rail-border: #e8e3d8;
 
   color: var(--console-text-primary);
   background: var(--console-page-bg);

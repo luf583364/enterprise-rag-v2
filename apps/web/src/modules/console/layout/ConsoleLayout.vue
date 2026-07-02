@@ -72,7 +72,7 @@ function unlock(): void {
   align-items: center;
   justify-content: center;
   min-height: 100vh;
-  background: var(--console-rail-bg);
+  background: var(--console-page-bg);
 }
 .gate-card {
   display: flex;
@@ -81,7 +81,9 @@ function unlock(): void {
   width: 340px;
   padding: 32px;
   background: var(--console-card-bg);
+  border: 1px solid var(--console-border);
   border-radius: 14px;
+  box-shadow: 0 4px 20px rgba(31, 31, 26, 0.06);
 }
 .gate-card h1 {
   margin: 0;

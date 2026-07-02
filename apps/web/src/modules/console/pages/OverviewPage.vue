@@ -34,9 +34,19 @@ const trendOption = computed<EChartsCoreOption>(() => {
   };
 });
 
+// Fixed semantic color per route — kept independent of ChartPanel's default
+// series palette so the mapping stays stable regardless of data order.
+const ROUTE_COLORS: Record<string, string> = {
+  doc: "#1f7a63", // 文档检索 — ink green
+  db: "#5f7e9a", // 数据库查询 — gray blue
+  hybrid: "#d59b2a", // 混合路由 — amber
+  clarify: "#8b7ba8", // 澄清追问 — gray purple
+};
+
 const routeOption = computed<EChartsCoreOption>(() => {
   const items = payload.value?.routeShare ?? [];
   return {
+    color: items.map((item) => ROUTE_COLORS[item.route] ?? "#9c978d"),
     tooltip: { trigger: "item", formatter: "{b}：{c}%" },
     legend: { bottom: 0, left: "center" },
     series: [
@@ -76,7 +86,7 @@ function formatTime(value: string): string {
 
 <template>
   <div>
-    <ConsolePageHeader crumb="工作台" title="总览">
+    <ConsolePageHeader crumb="工作台" title="总览" subtitle="查看平台请求、检索与问题处理的整体运行情况。">
       <template #actions>
         <StatusBadge tone="info">演示数据</StatusBadge>
         <button type="button" class="ghost" @click="loadPage">刷新</button>
@@ -192,6 +202,11 @@ function formatTime(value: string): string {
   border: 1px solid var(--console-border);
   border-radius: var(--console-card-radius);
   padding: 16px 18px;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.row-3 .panel:hover {
+  border-color: var(--console-border-strong);
+  box-shadow: 0 2px 10px rgba(31, 31, 26, 0.06);
 }
 .panel-head {
   display: flex;

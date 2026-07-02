@@ -16,7 +16,7 @@ function isActive(to: string): boolean {
 <template>
   <aside class="rail" :class="{ collapsed }">
     <div class="brand">
-      <span class="brand-logo" aria-hidden="true"><ConsoleIcon name="box" :size="18" /></span>
+      <span class="brand-logo" aria-hidden="true"><ConsoleIcon name="brand" :size="18" /></span>
       <span v-if="!collapsed" class="brand-text">AI 企业知识与数据平台</span>
     </div>
 
@@ -38,7 +38,7 @@ function isActive(to: string): boolean {
     </nav>
 
     <button type="button" class="collapse" @click="emit('toggle')">
-      <ConsoleIcon name="list" :size="16" />
+      <ConsoleIcon :name="collapsed ? 'panel-open' : 'panel-close'" :size="16" />
       <span v-if="!collapsed">收起侧边栏</span>
     </button>
   </aside>
@@ -52,6 +52,7 @@ function isActive(to: string): boolean {
   height: 100vh;
   background: var(--console-rail-bg);
   color: var(--console-rail-text);
+  border-right: 1px solid var(--console-rail-border);
   overflow: hidden;
 }
 .rail.collapsed {
@@ -63,11 +64,12 @@ function isActive(to: string): boolean {
   gap: 9px;
   min-height: var(--console-topbar-height);
   padding: 0 16px;
-  color: #fff;
+  color: var(--console-text-primary);
+  border-bottom: 1px solid var(--console-rail-border);
 }
 .brand-logo {
   display: flex;
-  color: #6ea8ff;
+  color: var(--console-primary);
 }
 .brand-text {
   font-size: 14px;
@@ -87,7 +89,9 @@ function isActive(to: string): boolean {
   padding: 0 8px;
   color: var(--console-rail-group);
   font-size: 11px;
+  font-weight: 600;
   letter-spacing: 0.04em;
+  text-transform: uppercase;
 }
 .nav-item {
   display: flex;
@@ -101,12 +105,13 @@ function isActive(to: string): boolean {
   text-decoration: none;
 }
 .nav-item:hover {
-  background: rgba(255, 255, 255, 0.06);
-  color: #fff;
+  background: var(--console-page-bg);
+  color: var(--console-text-primary);
 }
 .nav-item.active {
   background: var(--console-rail-bg-active);
-  color: #fff;
+  color: var(--console-rail-text-active);
+  font-weight: 600;
 }
 .nav-icon {
   display: flex;
@@ -124,12 +129,12 @@ function isActive(to: string): boolean {
   height: 42px;
   padding: 0 16px;
   border: 0;
-  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  border-top: 1px solid var(--console-rail-border);
   background: transparent;
   color: var(--console-rail-text-muted);
   font-size: 12px;
 }
 .collapse:hover {
-  color: #fff;
+  color: var(--console-text-primary);
 }
 </style>

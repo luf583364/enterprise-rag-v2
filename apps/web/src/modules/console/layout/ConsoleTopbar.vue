@@ -10,7 +10,7 @@ const envs = ["生产", "预发布", "测试"];
 <template>
   <header class="topbar">
     <label class="env">
-      <ConsoleIcon name="box" :size="15" />
+      <ConsoleIcon name="layers" :size="15" />
       <select v-model="env">
         <option v-for="item in envs" :key="item" :value="item">{{ item }}</option>
       </select>
@@ -24,10 +24,10 @@ const envs = ["生产", "预发布", "测试"];
 
     <div class="tools">
       <button type="button" class="icon-btn" title="通知">
-        <ConsoleIcon name="scroll" :size="17" />
+        <ConsoleIcon name="bell" :size="17" />
         <span class="dot">12</span>
       </button>
-      <button type="button" class="icon-btn" title="帮助"><ConsoleIcon name="list" :size="17" /></button>
+      <button type="button" class="icon-btn" title="帮助"><ConsoleIcon name="help" :size="17" /></button>
       <div class="user"><span class="avatar">A</span><span class="uname">admin</span></div>
     </div>
   </header>

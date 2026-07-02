@@ -20,8 +20,8 @@ withDefaults(
   white-space: nowrap;
 }
 .tone-neutral {
-  background: #eef1f6;
-  color: #667085;
+  background: var(--console-neutral-soft);
+  color: var(--console-neutral);
 }
 .tone-info {
   background: var(--console-primary-soft);
