@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from "vue";
-import { BarChart, FunnelChart, LineChart, ScatterChart } from "echarts/charts";
+import { BarChart, FunnelChart, LineChart, PieChart, ScatterChart } from "echarts/charts";
 import {
   DatasetComponent,
   GridComponent,
@@ -10,6 +10,7 @@ import {
 } from "echarts/components";
 import { use } from "echarts/core";
 import type { EChartsCoreOption } from "echarts/core";
+import { LegacyGridContainLabel } from "echarts/features";
 import { CanvasRenderer } from "echarts/renderers";
 import VChart from "vue-echarts";
 
@@ -17,6 +18,7 @@ use([
   BarChart,
   FunnelChart,
   LineChart,
+  PieChart,
   ScatterChart,
   DatasetComponent,
   GridComponent,
@@ -24,6 +26,7 @@ use([
   TitleComponent,
   TooltipComponent,
   CanvasRenderer,
+  LegacyGridContainLabel,
 ]);
 
 const props = withDefaults(

@@ -3,10 +3,12 @@ import type { AuditRecord, BadCaseRecord, BadCaseStatus, QueryLogRecord } from "
 import { consoleFetchJson } from "@/modules/console/api/client";
 import { modelExperimentsMock } from "@/modules/console/api/mock/modelExperiments";
 import { auditLogsMock, badCasesMock, queryLogsMock } from "@/modules/console/api/mock/observability";
+import { overviewMock } from "@/modules/console/api/mock/overview";
 import { retrievalAnalysisMock } from "@/modules/console/api/mock/retrievalAnalysis";
 import type {
   ModelExperimentRunRequest,
   ModelExperimentsPayload,
+  OverviewPayload,
   RetrievalAnalysisPayload,
   RetrievalFilters,
 } from "@/modules/console/api/types";
@@ -18,6 +20,14 @@ let badCaseState = [...badCasesMock];
 async function delay<T>(payload: T): Promise<T> {
   await new Promise((resolve) => window.setTimeout(resolve, 260));
   return payload;
+}
+
+export async function getOverview(): Promise<OverviewPayload> {
+  if (useMock) {
+    return delay(overviewMock);
+  }
+
+  return consoleFetchJson<OverviewPayload>("/api/admin/overview");
 }
 
 export async function getModelExperiments(): Promise<ModelExperimentsPayload> {

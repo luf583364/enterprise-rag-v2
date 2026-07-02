@@ -21,6 +21,9 @@ dist/
 .vite/
 *.log
 
+# runtime-generated observability output (local dev backend)
+/logs/
+
 # generated / data (raw assets are tracked via DVC/manual, indexes are rebuilt)
 data/generated_indexes/
 data/legacy_backup/

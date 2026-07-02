@@ -1,3 +1,5 @@
+import type { BadCaseRecord, QueryLogRecord } from "@/types/observability";
+
 export type PageState = "loading" | "ready" | "empty" | "error" | "permission-denied";
 
 export type RunStatus = "completed" | "running" | "failed";
@@ -151,6 +153,37 @@ export interface RetrievalAnalysisPayload {
   clusters: QueryCluster[];
   funnel: FunnelStep[];
   failures: FailureSample[];
+}
+
+export interface OverviewTrendPoint {
+  date: string;
+  requests: number;
+  p95: number;
+}
+
+export interface OverviewRouteShare {
+  route: string;
+  label: string;
+  value: number;
+}
+
+export type KbHealthStatus = "healthy" | "degraded" | "stale";
+
+export interface OverviewKbHealth {
+  kbId: string;
+  name: string;
+  status: KbHealthStatus;
+  fileCount: number;
+  indexNote: string;
+}
+
+export interface OverviewPayload {
+  metrics: RetrievalKpi[];
+  trend: OverviewTrendPoint[];
+  routeShare: OverviewRouteShare[];
+  anomalies: QueryLogRecord[];
+  pendingBadCases: BadCaseRecord[];
+  kbHealth: OverviewKbHealth[];
 }
 
 export type ConsoleApiErrorKind = "permission-denied" | "empty" | "error";

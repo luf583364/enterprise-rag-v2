@@ -2,6 +2,7 @@
 
 ## Blocking
 
+- `GET /api/admin/overview`: workbench KPI/trend/route-share/anomaly/kb-health aggregate for the console landing page.
 - `GET /api/admin/model-experiments`: model experiment list, options, trend, failure samples.
 - `POST /api/admin/model-experiments/run`: run a candidate experiment without mutating online Release.
 - Dataset registry and frozen eval set metadata for AI Console experiment pages.

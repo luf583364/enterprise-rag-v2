@@ -1,56 +1,171 @@
 <script setup lang="ts">
+import { computed, onMounted, ref } from "vue";
+import type { EChartsCoreOption } from "echarts/core";
+
+import { getOverview, isConsoleApiError } from "@/modules/console/api";
+import type { OverviewPayload, PageState } from "@/modules/console/api/types";
+import ChartPanel from "@/modules/console/components/ChartPanel.vue";
 import ConsolePageHeader from "@/modules/console/components/ConsolePageHeader.vue";
 import MetricCard from "@/modules/console/components/MetricCard.vue";
 import StatusBadge from "@/modules/console/components/StatusBadge.vue";
 
-// Static sample figures — replaced by /api/observability aggregation later.
-const metrics = [
-  { icon: "route", label: "今日请求", value: "1,284", delta: "8.2%", up: true, tone: "blue" },
-  { icon: "gauge", label: "成功率", value: "98.2%", delta: "0.6%", up: true, tone: "success" },
-  { icon: "flask", label: "p95 延迟", value: "1.9s", delta: "3.2%", up: false, tone: "purple" },
-  { icon: "bug", label: "待处理 Bad Case", value: "132", delta: "12", up: false, tone: "warning" },
-  { icon: "shield", label: "权限拒绝", value: "3", delta: "1", up: false, tone: "danger" },
-] as const;
+const payload = ref<OverviewPayload | null>(null);
+const pageState = ref<PageState>("loading");
+const errorMessage = ref("");
+
+const trendOption = computed<EChartsCoreOption>(() => {
+  const points = payload.value?.trend ?? [];
+  return {
+    xAxis: { type: "category", data: points.map((item) => item.date) },
+    yAxis: [
+      { type: "value", name: "请求" },
+      { type: "value", name: "ms" },
+    ],
+    series: [
+      { name: "请求数", type: "bar", data: points.map((item) => item.requests) },
+      {
+        name: "p95 延迟",
+        type: "line",
+        yAxisIndex: 1,
+        smooth: true,
+        data: points.map((item) => item.p95),
+      },
+    ],
+  };
+});
+
+const routeOption = computed<EChartsCoreOption>(() => {
+  const items = payload.value?.routeShare ?? [];
+  return {
+    tooltip: { trigger: "item", formatter: "{b}：{c}%" },
+    legend: { bottom: 0, left: "center" },
+    series: [
+      {
+        name: "Route 分布",
+        type: "pie",
+        radius: ["44%", "70%"],
+        center: ["50%", "42%"],
+        itemStyle: { borderColor: "#fff", borderWidth: 2 },
+        label: { formatter: "{b}\n{c}%", fontSize: 11 },
+        data: items.map((item) => ({ name: item.label, value: item.value })),
+      },
+    ],
+  };
+});
+
+onMounted(() => {
+  void loadPage();
+});
+
+async function loadPage(): Promise<void> {
+  pageState.value = "loading";
+  errorMessage.value = "";
+  try {
+    payload.value = await getOverview();
+    pageState.value = "ready";
+  } catch (error) {
+    pageState.value = isConsoleApiError(error) && error.kind === "permission-denied" ? "permission-denied" : "error";
+    errorMessage.value = error instanceof Error ? error.message : "加载总览数据失败。";
+  }
+}
+
+function formatTime(value: string): string {
+  return value.slice(0, 19).replace("T", " ");
+}
 </script>
 
 <template>
   <div>
     <ConsolePageHeader crumb="工作台" title="总览">
-      <template #actions><StatusBadge tone="info">演示数据</StatusBadge></template>
+      <template #actions>
+        <StatusBadge tone="info">演示数据</StatusBadge>
+        <button type="button" class="ghost" @click="loadPage">刷新</button>
+      </template>
     </ConsolePageHeader>
 
-    <section class="kpis">
-      <MetricCard
-        v-for="m in metrics"
-        :key="m.label"
-        :icon="m.icon"
-        :label="m.label"
-        :value="m.value"
-        :delta="`较昨日 ${m.delta}`"
-        :delta-up="m.up"
-        :tone="m.tone"
-      />
+    <section v-if="pageState === 'loading'" class="state-panel">加载总览数据...</section>
+    <section v-else-if="pageState === 'permission-denied'" class="state-panel danger">
+      {{ errorMessage || "无权限查看总览，请检查 API Key。" }}
+    </section>
+    <section v-else-if="pageState === 'error'" class="state-panel danger">
+      {{ errorMessage || "加载总览数据失败。" }}
+      <button type="button" class="ghost" @click="loadPage">重试</button>
     </section>
 
-    <section class="row-2">
-      <article class="panel"><h3>请求趋势</h3><div class="chart-stub">图表接入中（ECharts）</div></article>
-      <article class="panel"><h3>Route 分布</h3><div class="chart-stub">图表接入中（ECharts）</div></article>
-    </section>
+    <template v-else-if="payload">
+      <section class="kpis">
+        <MetricCard
+          v-for="m in payload.metrics"
+          :key="m.id"
+          :icon="m.icon"
+          :label="m.label"
+          :value="m.value"
+          :delta="m.delta"
+          :delta-up="m.deltaUp"
+          :tone="m.tone"
+        />
+      </section>
 
-    <section class="row-3">
-      <article class="panel">
-        <h3>异常 Trace</h3>
-        <p class="muted">接入 /api/observability/queries 后展示最近异常请求。</p>
-      </article>
-      <article class="panel">
-        <h3>待处理 Bad Case</h3>
-        <p class="muted">接入 /api/observability/badcases 后展示待复核队列。</p>
-      </article>
-      <article class="panel">
-        <h3>知识库健康度</h3>
-        <p class="muted">接入 /api/admin/summary 后展示 KB / 索引状态。</p>
-      </article>
-    </section>
+      <section class="row-2">
+        <ChartPanel title="请求趋势" subtitle="最近 7 天" unit="请求 / ms" :option="trendOption" :height="240" />
+        <ChartPanel title="Route 分布" subtitle="最近 7 天占比" :option="routeOption" :height="240" />
+      </section>
+
+      <section class="row-3">
+        <article class="panel">
+          <header class="panel-head">
+            <h3>异常 Trace</h3>
+            <RouterLink to="/admin/traces">查看全部</RouterLink>
+          </header>
+          <ul v-if="payload.anomalies.length" class="mini-list">
+            <li v-for="item in payload.anomalies.slice(0, 4)" :key="item.request_id">
+              <div class="mini-row">
+                <span class="route-pill">{{ item.route }}</span>
+                <span class="mini-title">{{ item.refused ? "已拒答" : `${item.latency_ms} ms` }}</span>
+              </div>
+              <p>{{ item.answer_preview }}</p>
+              <time>{{ formatTime(item.ts) }}</time>
+            </li>
+          </ul>
+          <p v-else class="muted">近期没有异常请求。</p>
+        </article>
+
+        <article class="panel">
+          <header class="panel-head">
+            <h3>待处理 Bad Case</h3>
+            <RouterLink to="/admin/bad-cases">查看全部</RouterLink>
+          </header>
+          <ul v-if="payload.pendingBadCases.length" class="mini-list">
+            <li v-for="item in payload.pendingBadCases.slice(0, 4)" :key="item.case_id">
+              <div class="mini-row">
+                <span class="route-pill">{{ item.label }}</span>
+              </div>
+              <p>{{ item.query }}</p>
+              <time>{{ formatTime(item.created_at) }}</time>
+            </li>
+          </ul>
+          <p v-else class="muted">暂无待复核 Bad Case。</p>
+        </article>
+
+        <article class="panel">
+          <header class="panel-head">
+            <h3>知识库健康度</h3>
+            <RouterLink to="/knowledge">管理知识库</RouterLink>
+          </header>
+          <ul class="mini-list kb-list">
+            <li v-for="kb in payload.kbHealth" :key="kb.kbId">
+              <div class="mini-row">
+                <span class="mini-title">{{ kb.name }}</span>
+                <StatusBadge :tone="kb.status === 'healthy' ? 'success' : kb.status === 'degraded' ? 'warning' : 'danger'">
+                  {{ kb.status === "healthy" ? "健康" : kb.status === "degraded" ? "待关注" : "过期" }}
+                </StatusBadge>
+              </div>
+              <p>{{ kb.fileCount }} 个文件 · {{ kb.indexNote }}</p>
+            </li>
+          </ul>
+        </article>
+      </section>
+    </template>
   </div>
 </template>
 
@@ -63,7 +178,7 @@ const metrics = [
 }
 .row-2 {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: 1.4fr 1fr;
   gap: 12px;
   margin-bottom: var(--console-section-gap);
 }
@@ -78,21 +193,107 @@ const metrics = [
   border-radius: var(--console-card-radius);
   padding: 16px 18px;
 }
-.panel h3 {
-  margin: 0 0 12px;
+.panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+.panel-head h3 {
+  margin: 0;
   font-size: 14px;
   font-weight: 600;
   color: var(--console-text-primary);
 }
-.chart-stub {
+.panel-head a {
+  color: var(--console-primary);
+  font-size: 12px;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.panel-head a:hover {
+  text-decoration: underline;
+}
+.state-panel {
   display: flex;
   align-items: center;
-  justify-content: center;
-  height: 220px;
-  border: 1px dashed var(--console-border-strong);
-  border-radius: 8px;
-  color: var(--console-text-muted);
+  gap: 10px;
+  border: 1px solid var(--console-border);
+  border-radius: var(--console-card-radius);
+  background: var(--console-card-bg);
+  color: var(--console-text-secondary);
+  padding: 32px;
   font-size: 13px;
+}
+.state-panel.danger {
+  border-color: var(--console-danger-soft);
+  color: var(--console-danger);
+}
+.ghost {
+  height: 28px;
+  border: 1px solid var(--console-border);
+  border-radius: 6px;
+  background: var(--console-card-bg);
+  color: var(--console-text-secondary);
+  padding: 0 10px;
+  font-size: 12px;
+}
+.ghost:hover {
+  background: var(--console-primary-soft);
+  color: var(--console-primary);
+}
+.mini-list {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.mini-list li {
+  border: 1px solid var(--console-border);
+  border-radius: 8px;
+  padding: 8px 10px;
+}
+.mini-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.mini-title {
+  color: var(--console-text-primary);
+  font-size: 12px;
+  font-weight: 600;
+}
+.route-pill {
+  display: inline-flex;
+  align-items: center;
+  height: 18px;
+  border-radius: 999px;
+  background: var(--console-primary-soft);
+  color: var(--console-primary);
+  padding: 0 8px;
+  font-size: 11px;
+  font-weight: 600;
+}
+.mini-list p {
+  margin: 6px 0 0;
+  overflow: hidden;
+  color: var(--console-text-secondary);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+}
+.mini-list time {
+  display: block;
+  margin-top: 4px;
+  color: var(--console-text-muted);
+  font-size: 11px;
+}
+.kb-list .mini-row {
+  gap: 10px;
 }
 .muted {
   margin: 0;
@@ -103,6 +304,10 @@ const metrics = [
 @media (max-width: 1200px) {
   .kpis {
     grid-template-columns: repeat(2, 1fr);
+  }
+  .row-2,
+  .row-3 {
+    grid-template-columns: 1fr;
   }
 }
 </style>
