@@ -61,7 +61,6 @@ def test_memory_default_keeps_container_working() -> None:
 # --- acceptance spec (Codex: implement, then remove skip) ---------------------
 
 
-@pytest.mark.skip(reason="P0-1 Codex: sqlite persistence survives a new engine instance")
 def test_p0_1_kb_and_vectors_survive_restart(tmp_path) -> None:
     """Build the sqlite stores against a temp DB, create a KB + upsert two
     vector records + capture a bad case; then build a SECOND set of stores
@@ -101,7 +100,6 @@ def test_p0_1_kb_and_vectors_survive_restart(tmp_path) -> None:
     assert SqliteBadCaseStore(sessions2).list(status="pending")
 
 
-@pytest.mark.skip(reason="P0-2 Codex: chat fallback route answers via the real generator")
 def test_p0_2_chat_route_uses_generator(monkeypatch: pytest.MonkeyPatch) -> None:
     """run_chat with no kb_id and no DB slots takes the `chat` route; with a
     generator wired the answer must come from generator.generate — not the
@@ -127,7 +125,6 @@ def test_p0_2_chat_route_uses_generator(monkeypatch: pytest.MonkeyPatch) -> None
     assert "[P1 placeholder]" not in response.answer
 
 
-@pytest.mark.skip(reason="P0-3 Codex: overview aggregates real sink/kb data")
 def test_p0_3_overview_shape(monkeypatch: pytest.MonkeyPatch) -> None:
     """With FF_V2_UI + key, /api/admin/overview returns 200 matching
     OverviewPayload: exactly 5 metrics with the fixed ids

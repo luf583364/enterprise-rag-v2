@@ -20,11 +20,18 @@ Design notes (from V1's proven knowledge_registry.db):
 
 from __future__ import annotations
 
+from datetime import datetime, timezone
 from typing import Any
 
 from app.domain.ingestion.models import IngestionJob
-from app.domain.knowledge_base.registry import KnowledgeBase
+from app.domain.knowledge_base.registry import DuplicateKnowledgeBase, KnowledgeBase
 from app.infrastructure.persistence.db import SessionFactory
+from app.infrastructure.persistence.tables import IngestLogRow, IngestionJobRow, KnowledgeBaseRow
+from sqlalchemy import delete, func, select
+
+
+def _now_iso() -> str:
+    return datetime.now(timezone.utc).isoformat()
 
 
 class SqliteKnowledgeRegistry:
@@ -37,19 +44,55 @@ class SqliteKnowledgeRegistry:
         """Insert KnowledgeBaseRow (status=active, collection_name=f"kb_{kb_id}").
         Raise DuplicateKnowledgeBase when a non-deleted row exists; re-creating
         over a soft-deleted row reactivates it."""
-        raise NotImplementedError("P0-1: Codex implements (see plan doc)")
+        with self._sessions() as session:
+            row = session.get(KnowledgeBaseRow, kb_id)
+            if row is not None and row.status != "deleted":
+                raise DuplicateKnowledgeBase(kb_id)
+            if row is None:
+                row = KnowledgeBaseRow(
+                    kb_id=kb_id,
+                    name=name,
+                    collection_name=f"kb_{kb_id}",
+                    status="active",
+                    created_at=_now_iso(),
+                )
+                session.add(row)
+            else:
+                row.name = name
+                row.collection_name = f"kb_{kb_id}"
+                row.status = "active"
+                if not row.created_at:
+                    row.created_at = _now_iso()
+            session.commit()
+            return _to_kb(row)
 
     def get(self, kb_id: str) -> KnowledgeBase | None:
         """Return the KB when present and status != 'deleted', else None."""
-        raise NotImplementedError("P0-1: Codex implements")
+        with self._sessions() as session:
+            row = session.get(KnowledgeBaseRow, kb_id)
+            if row is None or row.status == "deleted":
+                return None
+            return _to_kb(row)
 
     def list(self) -> list[KnowledgeBase]:
         """All non-deleted KBs ordered by created_at."""
-        raise NotImplementedError("P0-1: Codex implements")
+        with self._sessions() as session:
+            rows = session.scalars(
+                select(KnowledgeBaseRow)
+                .where(KnowledgeBaseRow.status != "deleted")
+                .order_by(KnowledgeBaseRow.created_at, KnowledgeBaseRow.kb_id)
+            ).all()
+            return [_to_kb(row) for row in rows]
 
     def delete(self, kb_id: str) -> bool:
         """Soft-delete (status='deleted'). False when absent/already deleted."""
-        raise NotImplementedError("P0-1: Codex implements")
+        with self._sessions() as session:
+            row = session.get(KnowledgeBaseRow, kb_id)
+            if row is None or row.status == "deleted":
+                return False
+            row.status = "deleted"
+            session.commit()
+            return True
 
 
 class SqliteIngestionJobStore:
@@ -62,34 +105,74 @@ class SqliteIngestionJobStore:
         """Upsert IngestionJobRow by job_id (status enum → value, timestamps
         ISO). file_id uniqueness: replacing a file's job row on reprocess is
         an upsert keyed by job_id — old rows for the same file are removed."""
-        raise NotImplementedError("P0-1: Codex implements")
+        with self._sessions() as session:
+            old_rows = session.scalars(
+                select(IngestionJobRow).where(
+                    IngestionJobRow.file_id == job.file_id,
+                    IngestionJobRow.job_id != job_id,
+                )
+            ).all()
+            for old in old_rows:
+                session.execute(delete(IngestLogRow).where(IngestLogRow.job_id == old.job_id))
+                session.delete(old)
+
+            row = session.get(IngestionJobRow, job_id)
+            if row is None:
+                row = IngestionJobRow(job_id=job_id)
+                session.add(row)
+            _write_job(row, job)
+            session.commit()
 
     def get(self, job_id: str, default: IngestionJob | None = None) -> IngestionJob | None:
-        raise NotImplementedError("P0-1: Codex implements")
+        with self._sessions() as session:
+            row = session.get(IngestionJobRow, job_id)
+            return _to_job(row) if row is not None else default
 
     def values(self) -> list[IngestionJob]:
         """All jobs ordered by created_at (drives file lists + summary)."""
-        raise NotImplementedError("P0-1: Codex implements")
+        with self._sessions() as session:
+            rows = session.scalars(
+                select(IngestionJobRow).order_by(IngestionJobRow.created_at, IngestionJobRow.job_id)
+            ).all()
+            return [_to_job(row) for row in rows]
 
     def pop(self, job_id: str, default: IngestionJob | None = None) -> IngestionJob | None:
         """Delete the row (and its ingest_logs), returning the job or default."""
-        raise NotImplementedError("P0-1: Codex implements")
+        with self._sessions() as session:
+            row = session.get(IngestionJobRow, job_id)
+            if row is None:
+                return default
+            job = _to_job(row)
+            session.execute(delete(IngestLogRow).where(IngestLogRow.job_id == job_id))
+            session.delete(row)
+            session.commit()
+            return job
 
     def __len__(self) -> int:
-        raise NotImplementedError("P0-1: Codex implements")
+        with self._sessions() as session:
+            return int(session.scalar(select(func.count()).select_from(IngestionJobRow)) or 0)
 
     def __contains__(self, job_id: str) -> bool:
-        raise NotImplementedError("P0-1: Codex implements")
+        return self.get(job_id) is not None
 
     # --- P1-1 async pipeline additions ---------------------------------------
 
     def append_log(self, job_id: str, stage: str, message: str) -> None:
         """Insert an IngestLogRow (ts=now ISO)."""
-        raise NotImplementedError("P1-1: Codex implements")
+        with self._sessions() as session:
+            session.add(IngestLogRow(job_id=job_id, ts=_now_iso(), stage=stage, message=message))
+            session.commit()
 
     def read_logs(self, job_id: str, *, limit: int = 200) -> list[dict[str, str]]:
         """[{ts, stage, message}] oldest→newest for GET /api/documents/{id}/logs."""
-        raise NotImplementedError("P1-1: Codex implements")
+        with self._sessions() as session:
+            rows = session.scalars(
+                select(IngestLogRow)
+                .where(IngestLogRow.job_id == job_id)
+                .order_by(IngestLogRow.id)
+                .limit(limit)
+            ).all()
+            return [{"ts": row.ts, "stage": row.stage, "message": row.message} for row in rows]
 
 
 class SqliteQualityStatsStore:
@@ -100,10 +183,71 @@ class SqliteQualityStatsStore:
         self._sessions = session_factory
 
     def __setitem__(self, file_id: str, stats: dict[str, int]) -> None:
-        raise NotImplementedError("P0-1: Codex implements")
+        with self._sessions() as session:
+            row = _get_job_by_file_id(session, file_id)
+            if row is None:
+                return
+            row.quality_stats_json = dict(stats)
+            session.commit()
 
     def get(self, file_id: str, default: Any = None) -> dict[str, int] | Any:
-        raise NotImplementedError("P0-1: Codex implements")
+        with self._sessions() as session:
+            row = _get_job_by_file_id(session, file_id)
+            if row is None or row.quality_stats_json is None:
+                return default
+            return dict(row.quality_stats_json)
 
     def pop(self, file_id: str, default: Any = None) -> dict[str, int] | Any:
-        raise NotImplementedError("P0-1: Codex implements")
+        with self._sessions() as session:
+            row = _get_job_by_file_id(session, file_id)
+            if row is None or row.quality_stats_json is None:
+                return default
+            stats = dict(row.quality_stats_json)
+            row.quality_stats_json = None
+            session.commit()
+            return stats
+
+
+def _to_kb(row: KnowledgeBaseRow) -> KnowledgeBase:
+    return KnowledgeBase(
+        kb_id=row.kb_id,
+        name=row.name,
+        collection_name=row.collection_name,
+    )
+
+
+def _to_job(row: IngestionJobRow) -> IngestionJob:
+    return IngestionJob(
+        job_id=row.job_id,
+        kb_id=row.kb_id,
+        file_id=row.file_id,
+        file_name=row.file_name,
+        content_type=row.content_type,
+        status=row.status,
+        enabled=row.enabled,
+        error=row.error,
+        stage=row.stage,
+        progress=row.progress,
+        created_at=row.created_at,
+        updated_at=row.updated_at,
+    )
+
+
+def _write_job(row: IngestionJobRow, job: IngestionJob) -> None:
+    row.kb_id = job.kb_id
+    row.file_id = job.file_id
+    row.file_name = job.file_name
+    row.content_type = job.content_type
+    row.status = job.status.value
+    row.enabled = job.enabled
+    row.stage = job.stage
+    row.progress = job.progress
+    row.error = job.error
+    row.created_at = job.created_at.isoformat()
+    row.updated_at = job.updated_at.isoformat()
+
+
+def _get_job_by_file_id(session: Any, file_id: str) -> IngestionJobRow | None:
+    return session.scalars(
+        select(IngestionJobRow).where(IngestionJobRow.file_id == file_id)
+    ).first()

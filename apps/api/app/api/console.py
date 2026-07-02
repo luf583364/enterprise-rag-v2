@@ -18,6 +18,7 @@ from fastapi import APIRouter, Depends, HTTPException
 
 from app.api.auth import require_api_key
 from app.application.container import Container, get_container
+from app.application.overview_service import OverviewService
 from app.core.flags import require_flag
 from app.schemas.console import (
     DatasetInfo,
@@ -61,7 +62,13 @@ def overview(container: Container = Depends(get_container)) -> OverviewPayload:
     - anomalies: refused or slow (>2s) recent queries;
     - pending_bad_cases: badcase_store.list(status="pending");
     - kb_health: kb_registry.list() + per-KB file/vector counts."""
-    raise _not_implemented("P0-3")
+    return OverviewService(
+        container.observability_sink,
+        container.badcase_store,
+        container.kb_registry,
+        container.jobs,
+        container.vector_store,
+    ).build()
 
 
 # --- P3-1 ---------------------------------------------------------------------

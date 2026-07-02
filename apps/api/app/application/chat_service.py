@@ -14,6 +14,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from typing import Any
 
+import anyio
 from pydantic import BaseModel
 
 from app.api.citations import citation_items_from_evidence
@@ -23,6 +24,7 @@ from app.domain.context.models import ContextResolution
 from app.domain.context.resolver import resolve_context
 from app.domain.db.models import DbResultDTO
 from app.domain.db.slots import extract_slots
+from app.domain.retrieval.evidence import EvidencePack
 from app.domain.observability.models import QueryLogRecord
 from app.domain.observability.sink import NullSink, ObservabilitySink
 from app.domain.routing.router import RouteDecision, decide_route
@@ -74,20 +76,45 @@ async def _generate_reply(
       hiccups — mirror how doc-route refusals read).
     """
 
+    prompt = _plain_chat_prompt(resolution, history or [])
+    evidence = EvidencePack(query=resolution.standalone_query, items=[])
     if generator is None:
-        stub = (
-            f"[P1 placeholder] dialogue_act={resolution.dialogue_act}; "
-            f"standalone_query={resolution.standalone_query}"
+        text = (
+            f"当前普通智能对话模型未配置，已收到你的问题：{resolution.standalone_query}。"
+            "本次未调用知识库或数据库；请配置模型后获取完整回答。"
         )
-        for start in range(0, len(stub), 18):
-            yield stub[start : start + 18]
-        return
-    raise NotImplementedError("P0-2: Codex implements (docstring above)")
+    else:
+        try:
+            text = await anyio.to_thread.run_sync(generator.generate, prompt, evidence)
+        except Exception:
+            text = "当前模型服务暂时不可用，请稍后再试。"
+    async for chunk in _stream_text(str(text), chunk_size=64):
+        yield chunk
 
 
 async def _stream_text(text: str, *, chunk_size: int = 64) -> AsyncIterator[str]:
     for start in range(0, len(text), chunk_size):
         yield text[start : start + chunk_size]
+
+
+def _plain_chat_prompt(resolution: ContextResolution, history: list[Any]) -> str:
+    turns: list[str] = []
+    for turn in history[-8:]:
+        role = _turn_value(turn, "role") or "user"
+        content = _turn_value(turn, "content")
+        if content:
+            turns.append(f"{role}: {content}")
+    turns.append(f"user: {resolution.standalone_query}")
+    return (
+        "你是企业智能知识助手的普通智能对话模式。"
+        "不要调用知识库、数据库或引用来源；仅根据用户输入进行通用对话。\n" + "\n".join(turns)
+    )
+
+
+def _turn_value(turn: Any, key: str) -> str:
+    if isinstance(turn, dict):
+        return str(turn.get(key) or "")
+    return str(getattr(turn, key, "") or "")
 
 
 async def run_chat_stream(

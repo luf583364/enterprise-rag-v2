@@ -28,9 +28,14 @@ from __future__ import annotations
 
 from typing import Any
 
+from sqlalchemy import delete, func, select
+
 from app.infrastructure.embedding.base import EmbeddingProvider
+from app.infrastructure.embedding.base import cosine_similarity, ensure_embedding_count
 from app.infrastructure.persistence.db import SessionFactory
+from app.infrastructure.persistence.tables import VectorRecordRow
 from app.infrastructure.vector.base import ScoredRecord, VectorRecord, VectorStore
+from app.infrastructure.vector.memory_store import _matches, _overlap_score
 
 
 class SqliteVectorStore(VectorStore):
@@ -41,7 +46,31 @@ class SqliteVectorStore(VectorStore):
         self._embedder = embedder
 
     def upsert(self, collection: str, records: list[VectorRecord]) -> None:
-        raise NotImplementedError("P0-1: Codex implements (see module docstring)")
+        texts = [record.text for record in records]
+        vectors = self._embedder.embed_documents(texts) if self._embedder and records else []
+        if self._embedder and records:
+            ensure_embedding_count(texts, vectors, provider="vector_store")
+
+        with self._sessions() as session:
+            for index, record in enumerate(records):
+                row = session.get(VectorRecordRow, (collection, record.id))
+                embedding = vectors[index] if vectors else None
+                if row is None:
+                    row = VectorRecordRow(
+                        collection=collection,
+                        record_id=record.id,
+                        file_id=_file_id(record.metadata),
+                        text=record.text,
+                        metadata_json=dict(record.metadata),
+                        embedding_json=embedding,
+                    )
+                    session.add(row)
+                else:
+                    row.file_id = _file_id(record.metadata)
+                    row.text = record.text
+                    row.metadata_json = dict(record.metadata)
+                    row.embedding_json = embedding
+            session.commit()
 
     def query(
         self,
@@ -51,19 +80,123 @@ class SqliteVectorStore(VectorStore):
         top_k: int = 5,
         where: dict[str, Any] | None = None,
     ) -> list[ScoredRecord]:
-        raise NotImplementedError("P0-1: Codex implements")
+        if top_k <= 0:
+            return []
+        if self._embedder is not None:
+            return self._query_by_embedding(collection, text, top_k=top_k, where=where)
+        return self._query_by_lexical(collection, text, top_k=top_k, where=where)
 
     def delete_by_file(self, collection: str, file_id: str) -> int:
-        raise NotImplementedError("P0-1: Codex implements")
+        with self._sessions() as session:
+            result = session.execute(
+                delete(VectorRecordRow).where(
+                    VectorRecordRow.collection == collection,
+                    VectorRecordRow.file_id == file_id,
+                )
+            )
+            session.commit()
+            return int(result.rowcount or 0)
 
     def count(self, collection: str) -> int:
-        raise NotImplementedError("P0-1: Codex implements")
+        with self._sessions() as session:
+            return int(
+                session.scalar(
+                    select(func.count())
+                    .select_from(VectorRecordRow)
+                    .where(VectorRecordRow.collection == collection)
+                )
+                or 0
+            )
 
     def list_by_file(self, collection: str, file_id: str) -> list[VectorRecord]:
-        raise NotImplementedError("P0-1: Codex implements")
+        with self._sessions() as session:
+            rows = session.scalars(
+                select(VectorRecordRow)
+                .where(
+                    VectorRecordRow.collection == collection,
+                    VectorRecordRow.file_id == file_id,
+                )
+                .order_by(VectorRecordRow.record_id)
+            ).all()
+            return [_to_record(row) for row in rows]
 
     def collections(self) -> dict[str, int]:
-        raise NotImplementedError("P0-1: Codex implements")
+        with self._sessions() as session:
+            rows = session.execute(
+                select(VectorRecordRow.collection, func.count()).group_by(
+                    VectorRecordRow.collection
+                )
+            ).all()
+            return {str(collection): int(count) for collection, count in rows}
 
     def clear(self, collection: str | None = None) -> int:
-        raise NotImplementedError("P0-1: Codex implements")
+        with self._sessions() as session:
+            statement = delete(VectorRecordRow)
+            if collection is not None:
+                statement = statement.where(VectorRecordRow.collection == collection)
+            result = session.execute(statement)
+            session.commit()
+            return int(result.rowcount or 0)
+
+    def _query_by_lexical(
+        self,
+        collection: str,
+        text: str,
+        *,
+        top_k: int,
+        where: dict[str, Any] | None,
+    ) -> list[ScoredRecord]:
+        with self._sessions() as session:
+            rows = session.scalars(
+                select(VectorRecordRow)
+                .where(VectorRecordRow.collection == collection)
+                .order_by(VectorRecordRow.record_id)
+            ).all()
+        scored = [
+            ScoredRecord(record=_to_record(row), score=_overlap_score(text, row.text))
+            for row in rows
+            if _matches(row.metadata_json or {}, where)
+        ]
+        scored = [item for item in scored if item.score > 0]
+        scored.sort(key=lambda item: item.score, reverse=True)
+        return scored[:top_k]
+
+    def _query_by_embedding(
+        self,
+        collection: str,
+        text: str,
+        *,
+        top_k: int,
+        where: dict[str, Any] | None,
+    ) -> list[ScoredRecord]:
+        query_vector = self._embedder.embed_query(text) if self._embedder else []
+        with self._sessions() as session:
+            rows = session.scalars(
+                select(VectorRecordRow)
+                .where(VectorRecordRow.collection == collection)
+                .order_by(VectorRecordRow.record_id)
+            ).all()
+        scored = [
+            ScoredRecord(
+                record=_to_record(row),
+                score=cosine_similarity(query_vector, row.embedding_json or []),
+            )
+            for row in rows
+            if row.embedding_json is not None and _matches(row.metadata_json or {}, where)
+        ]
+        scored = [item for item in scored if item.score > 0]
+        scored.sort(key=lambda item: item.score, reverse=True)
+        return scored[:top_k]
+
+
+def _file_id(metadata: dict[str, Any]) -> str | None:
+    value = metadata.get("file_id")
+    return str(value) if value is not None else None
+
+
+def _to_record(row: VectorRecordRow) -> VectorRecord:
+    return VectorRecord(
+        id=row.record_id,
+        text=row.text,
+        metadata=dict(row.metadata_json or {}),
+    )

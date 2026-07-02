@@ -84,3 +84,4 @@
 - 每阶段收尾产出 `docs/reports/p{N}_report.md`：做了什么/契约改动清单/Gate 执行记录（原样贴命令输出）/遗留问题。Claude 按报告+代码复核后提交该阶段（Codex 不提交、不 push）。
 - 卡壳规则：同一问题尝试 3 次未过 → 写入 `docs/reports/BLOCKERS.md`（现象/已试方案/怀疑根因），跳到该阶段内其他任务；阶段内全部被卡才停下等 Claude。**禁止**为过 Gate 弱化断言、跳过测试、伪造数据。
 - Gate 测试只许去 skip，不许改断言；认为断言本身错了 → 写进 BLOCKERS.md 由 Claude 裁决。
+- **裁决 2026-07-02（P0 复核时）**：体内只有 `raise AssertionError("spec placeholder — Codex replaces with the real flow")` 的门测试（P1/P2/P3 各若干），属于框架把"规格"写在 docstring、把"可执行体"留白的情况——对这类测试，Codex **允许且必须**用实现 docstring 全部要求的真实测试流替换占位体；docstring 本身是契约，不得删除或弱化其中任何一条要求；有可执行断言体的测试（如 test_gate_p0 全部）仍然只许去 skip。

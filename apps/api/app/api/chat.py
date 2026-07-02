@@ -23,11 +23,6 @@ async def chat(
     container: Container = Depends(get_container),
     role: str = Depends(resolve_role),
 ) -> ChatResponse:
-    # P0-2 (plan doc): pass generator=container.generator once
-    # chat_service._generate_reply's generator branch is implemented — that
-    # single wiring change lights up the /dialogue plain-LLM route. Wiring it
-    # before the implementation would 500 the chat-fallback route, so the
-    # placeholder stays until the P0 gate flips.
     if request.stream:
         return chat_event_stream(
             run_chat_stream(
@@ -36,6 +31,7 @@ async def chat(
                 db_service=container.db_service,
                 observability_sink=container.observability_sink,
                 role=role,
+                generator=container.generator,
             )
         )
     return await run_chat(
@@ -44,4 +40,5 @@ async def chat(
         db_service=container.db_service,
         observability_sink=container.observability_sink,
         role=role,
+        generator=container.generator,
     )

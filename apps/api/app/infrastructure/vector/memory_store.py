@@ -29,7 +29,12 @@ def _overlap_score(query: str, text: str) -> float:
     if not q or not t:
         # fall back to substring containment for CJK / unspaced text
         return 1.0 if query and query in text else 0.0
-    return len(q & t) / len(q)
+    score = len(q & t) / len(q)
+    if score == 0.0 and query and query in text:
+        return 1.0
+    if score == 0.0 and any(qt in tt or tt in qt for qt in q for tt in t):
+        return 1.0 / len(q)
+    return score
 
 
 def _matches(metadata: dict[str, Any], where: dict[str, Any] | None) -> bool:

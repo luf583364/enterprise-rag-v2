@@ -24,11 +24,16 @@ dist/
 # runtime-generated observability output (local dev backend)
 /logs/
 
+# manual-validation artifacts (phase reports reference them; contents stay local)
+/tmp/
+
 # generated / data (raw assets are tracked via DVC/manual, indexes are rebuilt)
 data/generated_indexes/
 data/legacy_backup/
 data/raw_documents/*
 !data/raw_documents/.gitkeep
+data/.raw_documents_file_state.json
+data/app.db
 
 # os / editor
 .DS_Store
