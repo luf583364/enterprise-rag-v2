@@ -17,13 +17,13 @@ defineProps<{ crumb?: string; title: string; subtitle?: string }>();
 
 <style scoped>
 .page-header {
-  margin-bottom: var(--console-section-gap);
+  margin-bottom: 18px;
 }
 .row {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: 18px;
 }
 .titles {
   display: flex;
@@ -33,22 +33,27 @@ defineProps<{ crumb?: string; title: string; subtitle?: string }>();
 }
 .crumb {
   color: var(--console-text-muted);
-  font-size: 15px;
+  font-size: 13px;
 }
 h1 {
   margin: 0;
-  font-size: 18px;
-  font-weight: 600;
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1.2;
   color: var(--console-text-primary);
 }
 .subtitle {
-  margin: 6px 0 0;
+  max-width: 760px;
+  margin: 8px 0 0;
   color: var(--console-text-secondary);
-  font-size: 13px;
+  font-size: 14px;
+  line-height: 1.6;
 }
 .actions {
   display: flex;
   align-items: center;
   gap: 10px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
 }
 </style>

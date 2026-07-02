@@ -18,6 +18,7 @@ const props = withDefaults(
     uploadDisabled?: boolean;
     uploadDisabledReason?: string;
     uploading?: boolean;
+    placeholder?: string;
   }>(),
   {
     modelValue: "",
@@ -32,6 +33,7 @@ const props = withDefaults(
     uploadDisabled: false,
     uploadDisabledReason: "",
     uploading: false,
+    placeholder: "输入资料问题、订单查询或继续追问...",
   },
 );
 
@@ -123,7 +125,7 @@ onBeforeUnmount(() => {
         ref="textareaRef"
         :value="modelValue"
         :disabled="disabled"
-        placeholder="输入资料问题、订单查询或继续追问..."
+        :placeholder="placeholder"
         @input="updateDraft(($event.target as HTMLTextAreaElement).value)"
         @keydown="onKeydown"
       />
@@ -149,7 +151,7 @@ onBeforeUnmount(() => {
           </button>
 
           <div ref="pickerWrapRef" class="knowledge-picker-wrap">
-            <span v-if="knowledgeName" class="knowledge-pill" :title="`当前知识库：${knowledgeName}`">
+            <span v-if="knowledgeName && selectedKnowledgeId" class="knowledge-pill" :title="`当前知识库：${knowledgeName}`">
               <button class="kb-trigger active" type="button" @click.stop="emit('openKnowledgePicker')">
                 <AppIcon name="book" :size="14" />
                 <span class="kb-trigger-text">{{ knowledgeName }}</span>
@@ -160,7 +162,7 @@ onBeforeUnmount(() => {
             </span>
             <button v-else class="kb-trigger" type="button" title="选择知识库" @click.stop="emit('openKnowledgePicker')">
               <AppIcon name="book" :size="14" />
-              <span class="kb-trigger-text">知识库</span>
+              <span class="kb-trigger-text">{{ knowledgeName || "知识库" }}</span>
             </button>
 
             <section v-if="knowledgePickerOpen" class="knowledge-popover" @click.stop>
@@ -232,7 +234,7 @@ onBeforeUnmount(() => {
 
 .composer-card {
   width: 100%;
-  min-height: 168px;
+  min-height: 136px;
   border: 1px solid rgba(31, 35, 32, 0.13);
   border-radius: 14px;
   background: #fffefa;
@@ -253,7 +255,7 @@ onBeforeUnmount(() => {
 
 textarea {
   width: 100%;
-  min-height: 92px;
+  min-height: 62px;
   max-height: 142px;
   border: 0;
   outline: none;

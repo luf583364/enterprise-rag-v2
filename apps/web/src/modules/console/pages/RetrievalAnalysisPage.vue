@@ -44,9 +44,38 @@ const filters = ref<RetrievalFilters>({
   clusterId: "all",
 });
 
+const bestConfig = computed(() => {
+  const configs = payload.value?.configResults ?? [];
+  return [...configs].sort((a, b) => scoreConfig(b) - scoreConfig(a))[0] ?? null;
+});
+
+const lowestLatencyConfig = computed(() => {
+  const configs = payload.value?.configResults ?? [];
+  return [...configs].sort((a, b) => a.p95 - b.p95)[0] ?? null;
+});
+
+const worstCluster = computed(() => {
+  const clusters = payload.value?.clusters ?? [];
+  return [...clusters].sort((a, b) => b.failRate - a.failRate)[0] ?? null;
+});
+
+const biggestFunnelLoss = computed(() => {
+  const steps = payload.value?.funnel ?? [];
+  return [...steps].sort((a, b) => b.lossRate - a.lossRate)[0] ?? null;
+});
+
+const decisionText = computed(() => {
+  const config = bestConfig.value;
+  if (!config) {
+    return "生成分析后查看推荐配置。";
+  }
+  return `${config.name} 综合表现最好：Recall@5 ${formatPercent(config.recall5)}，Citation ${formatPercent(config.citation)}，P95 ${config.p95} ms。`;
+});
+
 const configCompareOption = computed<EChartsCoreOption>(() => {
   const configs = payload.value?.configResults ?? [];
   return {
+    grid: { top: 44, right: 48, bottom: 42, left: 42, containLabel: true },
     tooltip: { trigger: "axis" },
     xAxis: {
       type: "category",
@@ -64,15 +93,16 @@ const configCompareOption = computed<EChartsCoreOption>(() => {
         data: configs.map((item) => item.recall5),
       },
       {
-        name: "Recall@10",
-        type: "bar",
-        data: configs.map((item) => item.recall10),
-      },
-      {
         name: "Citation",
         type: "line",
         smooth: true,
         data: configs.map((item) => item.citation),
+      },
+      {
+        name: "Unsupported",
+        type: "line",
+        smooth: true,
+        data: configs.map((item) => item.unsupported),
       },
       {
         name: "P95",
@@ -93,6 +123,7 @@ const scatterOption = computed<EChartsCoreOption>(() => {
   }));
 
   return {
+    grid: { top: 32, right: 24, bottom: 40, left: 46, containLabel: true },
     tooltip: {
       trigger: "item",
       formatter: (params: { data?: ScatterDatum }) => {
@@ -109,7 +140,7 @@ const scatterOption = computed<EChartsCoreOption>(() => {
       {
         name: "configs",
         type: "scatter",
-        symbolSize: 16,
+        symbolSize: 18,
         data,
       },
     ],
@@ -128,15 +159,15 @@ const funnelOption = computed<EChartsCoreOption>(() => {
       {
         name: "质量漏斗",
         type: "funnel",
-        left: "8%",
-        top: 8,
-        bottom: 8,
-        width: "84%",
+        left: "6%",
+        top: 10,
+        bottom: 10,
+        width: "88%",
         minSize: "30%",
         maxSize: "100%",
         label: {
           formatter: "{b}: {c}",
-          color: "#172033",
+          color: "#1f1f1a",
           fontSize: 12,
         },
         itemStyle: {
@@ -228,6 +259,10 @@ function extractConfigId(payloadValue: unknown): string | null {
   return typeof configId === "string" ? configId : null;
 }
 
+function scoreConfig(config: RetrievalConfigResult): number {
+  return config.recall5 * 3 + config.recall10 + config.citation * 2 + config.mrr - config.unsupported * 3 - config.p95 / 5000;
+}
+
 function formatPercent(value: number): string {
   return `${(value * 100).toFixed(1)}%`;
 }
@@ -235,7 +270,11 @@ function formatPercent(value: number): string {
 
 <template>
   <div>
-    <ConsolePageHeader crumb="分析与优化" title="检索效果分析">
+    <ConsolePageHeader
+      crumb="分析与优化"
+      title="检索质量决策"
+      subtitle="从配置比较、延迟代价、失败簇和引用漏斗判断问题出在检索、重排还是引用生成。"
+    >
       <template #actions>
         <StatusBadge v-if="isGenerating" tone="warning">生成中，旧结果保留</StatusBadge>
         <button type="button" class="primary" :disabled="isGenerating" @click="runAnalysis">
@@ -244,70 +283,46 @@ function formatPercent(value: number): string {
       </template>
     </ConsolePageHeader>
 
-    <section class="panel filters">
-      <label>
-        数据集
-        <select v-model="filters.datasetId">
-          <option value="frozen-v2-behavior">Frozen V2 behavior</option>
-          <option value="table-fact-d5">TableFact D5 isolation</option>
-          <option value="db-governance">Governed NL2Query</option>
-        </select>
-      </label>
-      <label>
-        知识库
-        <select v-model="filters.kbId">
-          <option value="enterprise-default">enterprise-default</option>
-          <option value="carbon-materials">carbon-materials</option>
-        </select>
-      </label>
-      <label>
-        索引版本
-        <select v-model="filters.indexId">
-          <option value="idx-2026-06-30-ready">idx-2026-06-30-ready</option>
-          <option value="idx-2026-06-29-active">idx-2026-06-29-active</option>
-        </select>
-      </label>
-      <label>
-        检索策略
-        <select v-model="filters.strategy">
-          <option value="hybrid">hybrid</option>
-          <option value="table-first">table-first</option>
-          <option value="vector-only">vector-only</option>
-        </select>
-      </label>
-      <label>
-        Reranker
-        <select v-model="filters.reranker">
-          <option value="bge-reranker">bge-reranker</option>
-          <option value="none">disabled</option>
-        </select>
-      </label>
-      <label>
-        模型
-        <select v-model="filters.model">
-          <option value="glm-main">GLM main</option>
-          <option value="ollama-fallback">Ollama fallback</option>
-          <option value="extractive">Extractive</option>
-        </select>
-      </label>
-      <label>
-        时间范围
-        <select v-model="filters.timeRange">
-          <option value="last-24h">最近 24 小时</option>
-          <option value="last-7d">最近 7 天</option>
-          <option value="last-30d">最近 30 天</option>
-        </select>
-      </label>
-      <label>
-        Query Cluster
-        <select v-model="filters.clusterId">
-          <option value="all">全部</option>
-          <option value="cluster-table-company">多公司表格型号</option>
-          <option value="cluster-follow-up">多轮追问</option>
-          <option value="cluster-db-express">订单物流反查</option>
-          <option value="cluster-scan-pdf">扫描 PDF</option>
-        </select>
-      </label>
+    <section class="panel filter-card">
+      <div>
+        <strong>分析上下文</strong>
+        <span>{{ filters.datasetId }} · {{ filters.kbId }} · {{ filters.indexId }}</span>
+      </div>
+      <div class="filter-grid">
+        <label>
+          检索策略
+          <select v-model="filters.strategy">
+            <option value="hybrid">hybrid</option>
+            <option value="table-first">table-first</option>
+            <option value="vector-only">vector-only</option>
+          </select>
+        </label>
+        <label>
+          Reranker
+          <select v-model="filters.reranker">
+            <option value="bge-reranker">bge-reranker</option>
+            <option value="none">disabled</option>
+          </select>
+        </label>
+        <label>
+          模型
+          <select v-model="filters.model">
+            <option value="glm-main">GLM main</option>
+            <option value="ollama-fallback">Ollama fallback</option>
+            <option value="extractive">Extractive</option>
+          </select>
+        </label>
+        <label>
+          Query Cluster
+          <select v-model="filters.clusterId">
+            <option value="all">全部</option>
+            <option value="cluster-table-company">多公司表格型号</option>
+            <option value="cluster-follow-up">多轮追问</option>
+            <option value="cluster-db-express">订单物流反查</option>
+            <option value="cluster-scan-pdf">扫描 PDF</option>
+          </select>
+        </label>
+      </div>
     </section>
 
     <section v-if="pageState === 'loading'" class="state-panel">加载检索分析数据...</section>
@@ -324,6 +339,31 @@ function formatPercent(value: number): string {
     </section>
 
     <template v-else>
+      <section class="decision-card panel">
+        <div class="decision-main">
+          <StatusBadge tone="success">推荐配置</StatusBadge>
+          <h2>{{ bestConfig?.name ?? "-" }}</h2>
+          <p>{{ decisionText }}</p>
+        </div>
+        <div class="decision-facts">
+          <article>
+            <span>最低延迟</span>
+            <strong>{{ lowestLatencyConfig?.name ?? "-" }}</strong>
+            <small>{{ lowestLatencyConfig ? `${lowestLatencyConfig.p95} ms P95` : "-" }}</small>
+          </article>
+          <article>
+            <span>失败集中</span>
+            <strong>{{ worstCluster?.name ?? "-" }}</strong>
+            <small>{{ worstCluster ? `${formatPercent(worstCluster.failRate)} · ${worstCluster.topReason}` : "-" }}</small>
+          </article>
+          <article>
+            <span>最大漏斗损失</span>
+            <strong>{{ biggestFunnelLoss?.name ?? "-" }}</strong>
+            <small>{{ biggestFunnelLoss ? formatPercent(biggestFunnelLoss.lossRate) : "-" }}</small>
+          </article>
+        </div>
+      </section>
+
       <section class="kpis">
         <MetricCard
           v-for="kpi in payload?.kpis"
@@ -337,33 +377,50 @@ function formatPercent(value: number): string {
         />
       </section>
 
-      <div class="mid-grid">
-        <ChartPanel
-          title="不同配置检索效果对比"
-          subtitle="Recall / Citation / P95 同屏对比"
-          unit="score / ms"
-          :height="286"
-          :option="configCompareOption"
-        />
-        <ChartPanel
-          title="准确率 - 延迟权衡"
-          subtitle="点击散点查看配置详情"
-          unit="Recall@5 / ms"
-          :height="286"
-          :option="scatterOption"
-          @chart-click="openScatterConfig"
-        />
+      <div class="quality-grid">
         <section class="panel ranking-panel">
           <div class="panel-title">
-            <h3>Top 配置 / Query Cluster</h3>
-            <span>高失败率簇高亮</span>
+            <div>
+              <h3>配置排名</h3>
+              <p>综合 Recall、Citation、Unsupported 与 P95 派生排序</p>
+            </div>
           </div>
           <ol class="config-rank">
             <li v-for="config in payload?.topConfigs" :key="config.id">
-              <strong>{{ config.name }}</strong>
-              <span>Recall@5 {{ formatPercent(config.recall5) }} · P95 {{ config.p95 }} ms</span>
+              <button type="button" @click="selectedConfig = config">
+                <strong>{{ config.name }}</strong>
+                <span>Recall@5 {{ formatPercent(config.recall5) }} · P95 {{ config.p95 }} ms</span>
+              </button>
             </li>
           </ol>
+        </section>
+
+        <ChartPanel
+          title="配置效果对比"
+          subtitle="Recall / Citation / Unsupported / P95 同屏对比"
+          unit="score / ms"
+          :height="300"
+          :option="configCompareOption"
+        />
+
+        <ChartPanel
+          title="准确率 - 延迟代价"
+          subtitle="点击散点查看配置详情"
+          unit="Recall@5 / ms"
+          :height="300"
+          :option="scatterOption"
+          @chart-click="openScatterConfig"
+        />
+      </div>
+
+      <div class="diagnosis-grid">
+        <section class="panel cluster-panel">
+          <div class="panel-title">
+            <div>
+              <h3>失败 Query 集中区</h3>
+              <p>用于判断问题集中在检索还是引用。</p>
+            </div>
+          </div>
           <div class="cluster-list">
             <article
               v-for="cluster in payload?.clusters"
@@ -378,9 +435,7 @@ function formatPercent(value: number): string {
             </article>
           </div>
         </section>
-      </div>
 
-      <div class="bottom-grid">
         <ChartPanel
           title="检索质量漏斗"
           subtitle="各环节流失率"
@@ -388,10 +443,13 @@ function formatPercent(value: number): string {
           :height="292"
           :option="funnelOption"
         />
+
         <section class="panel failures-panel">
           <div class="panel-title">
-            <h3>代表性失败案例</h3>
-            <span>Top 5 + 证据抽屉</span>
+            <div>
+              <h3>代表性失败案例</h3>
+              <p>点击查看 Evidence 抽屉</p>
+            </div>
           </div>
           <ol class="failure-list">
             <li v-for="sample in payload?.failures.slice(0, 5)" :key="sample.id">
@@ -456,28 +514,60 @@ function formatPercent(value: number): string {
 </template>
 
 <style scoped>
-.filters {
-  display: grid;
-  grid-template-columns: repeat(8, minmax(120px, 1fr));
-  gap: 10px;
-  margin-bottom: var(--console-section-gap);
-  padding: 14px 16px;
+.panel {
+  min-width: 0;
+  padding: 17px 18px;
+  background: var(--console-card-bg);
+  border: 1px solid var(--console-border);
+  border-radius: var(--console-card-radius);
+  box-shadow: var(--console-card-shadow-soft);
 }
 
-.filters label {
+.filter-card {
   display: grid;
-  gap: 5px;
+  grid-template-columns: 290px minmax(0, 1fr);
+  gap: 16px;
+  align-items: end;
+  margin-bottom: var(--console-section-gap);
+  box-shadow: none;
+}
+
+.filter-card strong,
+.filter-card span {
+  display: block;
+}
+
+.filter-card strong {
+  font-size: 16px;
+}
+
+.filter-card span {
+  margin-top: 6px;
   color: var(--console-text-secondary);
-  font-size: 12px;
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.filter-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+
+label {
+  display: grid;
+  gap: 7px;
+  color: var(--console-text-secondary);
+  font-size: 13px;
 }
 
 select {
-  height: 32px;
-  padding: 0 9px;
+  height: 36px;
+  padding: 0 10px;
   color: var(--console-text-primary);
   background: #fff;
   border: 1px solid var(--console-border-strong);
-  border-radius: 7px;
+  border-radius: 9px;
 }
 
 .state-panel {
@@ -496,58 +586,109 @@ select {
   color: var(--console-danger);
 }
 
+.decision-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 480px;
+  gap: 22px;
+  align-items: center;
+  margin-bottom: var(--console-section-gap);
+  padding: 22px 24px;
+}
+
+.decision-main h2 {
+  margin: 12px 0 8px;
+  font-size: 28px;
+}
+
+.decision-main p {
+  margin: 0;
+  color: var(--console-text-secondary);
+  font-size: 15px;
+  line-height: 1.6;
+}
+
+.decision-facts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.decision-facts article {
+  min-height: 104px;
+  padding: 13px;
+  background: #fbfaf5;
+  border: 1px solid var(--console-border);
+  border-radius: 12px;
+}
+
+.decision-facts span,
+.decision-facts small {
+  color: var(--console-text-secondary);
+  font-size: 12px;
+}
+
+.decision-facts strong {
+  display: block;
+  margin: 7px 0 5px;
+  overflow: hidden;
+  color: var(--console-text-primary);
+  font-size: 15px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.decision-facts small {
+  display: block;
+  line-height: 1.4;
+}
+
 .kpis {
   display: grid;
   grid-template-columns: repeat(6, 1fr);
-  gap: 12px;
+  gap: 14px;
   margin-bottom: var(--console-section-gap);
 }
 
-.mid-grid {
+.quality-grid,
+.diagnosis-grid {
   display: grid;
-  grid-template-columns: minmax(360px, 1fr) minmax(360px, 1fr) 360px;
-  gap: 12px;
+  gap: 14px;
   margin-bottom: var(--console-section-gap);
 }
 
-.bottom-grid {
-  display: grid;
-  grid-template-columns: minmax(420px, 0.9fr) minmax(520px, 1.1fr);
-  gap: 12px;
+.quality-grid {
+  grid-template-columns: 290px minmax(0, 1fr) minmax(0, 1fr);
 }
 
-.panel {
-  min-width: 0;
-  padding: 15px 16px;
-  background: var(--console-card-bg);
-  border: 1px solid var(--console-border);
-  border-radius: var(--console-card-radius);
+.diagnosis-grid {
+  grid-template-columns: 310px minmax(0, 0.95fr) minmax(0, 1.05fr);
 }
 
 .panel-title {
   display: flex;
-  align-items: baseline;
+  align-items: flex-start;
   justify-content: space-between;
-  gap: 10px;
-  margin-bottom: 12px;
+  gap: 12px;
+  margin-bottom: 14px;
 }
 
 .panel-title h3 {
   margin: 0;
-  font-size: 14px;
-  font-weight: 600;
+  font-size: 17px;
+  font-weight: 700;
 }
 
-.panel-title span {
+.panel-title p {
+  margin: 4px 0 0;
   color: var(--console-text-muted);
-  font-size: 12px;
+  font-size: 13px;
 }
 
 .primary,
 .ghost {
-  height: 34px;
-  padding: 0 14px;
-  border-radius: 8px;
+  height: 36px;
+  padding: 0 15px;
+  border-radius: 9px;
   font-size: 13px;
 }
 
@@ -570,24 +711,30 @@ select {
 
 .ghost.compact {
   flex: none;
-  height: 28px;
+  height: 30px;
   padding: 0 10px;
   font-size: 12px;
 }
 
 .config-rank {
   display: grid;
-  gap: 8px;
-  margin: 0 0 12px;
+  gap: 9px;
+  margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.config-rank li {
-  padding: 10px;
-  background: #f8fbff;
+.config-rank button {
+  width: 100%;
+  padding: 12px;
+  text-align: left;
+  background: #fbfaf5;
   border: 1px solid var(--console-border);
-  border-radius: 9px;
+  border-radius: 11px;
+}
+
+.config-rank button:hover {
+  border-color: var(--console-border-strong);
 }
 
 .config-rank strong,
@@ -596,7 +743,7 @@ select {
   display: block;
   overflow: hidden;
   color: var(--console-text-primary);
-  font-size: 12px;
+  font-size: 14px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -604,57 +751,49 @@ select {
 .config-rank span,
 .cluster-list span,
 .failure-list span {
+  display: block;
+  margin-top: 5px;
   color: var(--console-text-secondary);
-  font-size: 11px;
+  font-size: 12px;
+  line-height: 1.45;
 }
 
-.cluster-list {
-  display: grid;
-  gap: 8px;
-}
-
-.cluster-list article {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 10px;
-  align-items: center;
-  padding: 10px;
-  border: 1px solid var(--console-border);
-  border-radius: 9px;
-}
-
-.cluster-list article.warning {
-  border-color: #f8d99c;
-  background: #fffaf1;
-}
-
-.cluster-list article.danger {
-  border-color: #f2b5b5;
-  background: #fff5f5;
-}
-
-.cluster-list b {
-  color: var(--console-danger);
-  font-size: 13px;
-}
-
+.cluster-list,
 .failure-list {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 9px;
   margin: 0;
   padding: 0;
+}
+
+.failure-list {
   list-style: none;
 }
 
+.cluster-list article,
 .failure-list li {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   gap: 10px;
   align-items: center;
-  padding: 10px;
+  padding: 12px;
   border: 1px solid var(--console-border);
-  border-radius: 9px;
+  border-radius: 11px;
+}
+
+.cluster-list article.warning {
+  border-color: #e3c989;
+  background: #fffaf1;
+}
+
+.cluster-list article.danger {
+  border-color: #e3aaa0;
+  background: #fff5f2;
+}
+
+.cluster-list b {
+  color: var(--console-danger);
+  font-size: 14px;
 }
 
 .drawer-mask {
@@ -663,7 +802,7 @@ select {
   z-index: 80;
   display: flex;
   justify-content: flex-end;
-  background: rgba(15, 23, 42, 0.26);
+  background: rgba(31, 31, 26, 0.24);
 }
 
 .config-drawer {
@@ -673,7 +812,7 @@ select {
   height: 100vh;
   background: #fff;
   border-left: 1px solid var(--console-border);
-  box-shadow: -20px 0 48px rgba(15, 23, 42, 0.16);
+  box-shadow: -20px 0 48px rgba(31, 31, 26, 0.16);
 }
 
 .config-drawer header {
@@ -695,7 +834,7 @@ select {
 
 .config-drawer h2 {
   margin: 4px 0 0;
-  font-size: 16px;
+  font-size: 18px;
 }
 
 .config-drawer header button {
@@ -740,22 +879,24 @@ select {
 .config-drawer dd {
   margin: 0;
   color: var(--console-text-primary);
-  font-size: 12px;
-  font-weight: 600;
+  font-size: 13px;
+  font-weight: 700;
 }
 
 @media (max-width: 1280px) {
-  .filters {
-    grid-template-columns: repeat(4, 1fr);
+  .filter-card,
+  .decision-card,
+  .quality-grid,
+  .diagnosis-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .filter-grid {
+    grid-template-columns: repeat(2, 1fr);
   }
 
   .kpis {
     grid-template-columns: repeat(3, 1fr);
-  }
-
-  .mid-grid,
-  .bottom-grid {
-    grid-template-columns: 1fr;
   }
 }
 </style>

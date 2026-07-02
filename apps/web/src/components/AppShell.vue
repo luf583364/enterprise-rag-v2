@@ -1,8 +1,19 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
 import { RouterView, useRoute, useRouter } from "vue-router";
+import {
+  Activity,
+  BookOpen,
+  ChevronLeft,
+  ChevronRight,
+  CircleUser,
+  Database,
+  House,
+  MessageCircle,
+  MessageSquare,
+  Settings,
+} from "@lucide/vue";
 
-import AppIcon from "@/components/AppIcon.vue";
 import { useAuthStore } from "@/stores/auth";
 
 const auth = useAuthStore();
@@ -28,7 +39,7 @@ const displayUserName = computed(() => (auth.hasUsableApiKey ? "账户已授权"
 const avatarLetter = computed(() => (auth.hasUsableApiKey ? "A" : "D"));
 
 async function openHome(): Promise<void> {
-  await router.push("/dialogue");
+  await router.push("/");
 }
 
 async function openDialogue(): Promise<void> {
@@ -58,7 +69,7 @@ async function openConsole(): Promise<void> {
         <button class="brand-mark" type="button" title="首页" @click="openHome">DHE</button>
         <div class="brand-copy">
           <strong class="brand-name">企业智能知识助手</strong>
-          <span class="brand-subtitle">知识库问答与业务数据查询</span>
+          <span class="brand-subtitle">知识驱动 · 智能决策</span>
         </div>
         <button
           class="collapse-btn"
@@ -66,27 +77,28 @@ async function openConsole(): Promise<void> {
           :title="collapsed ? '展开侧边栏' : '折叠侧边栏'"
           @click="collapsed = !collapsed"
         >
-          <AppIcon :name="collapsed ? 'chevronRight' : 'chevronLeft'" :size="15" />
+          <ChevronRight v-if="collapsed" :size="15" />
+          <ChevronLeft v-else :size="15" />
         </button>
       </div>
 
       <nav class="menu-section">
         <button class="menu-item home-item" :class="{ active: currentView === 'home' }" type="button" @click="openHome">
-          <span class="item-icon"><AppIcon name="home" /></span>
+          <span class="item-icon"><House :size="16" /></span>
           <span class="item-text">首页</span>
         </button>
 
         <p class="section-label">工作区</p>
         <button class="menu-item" :class="{ active: currentView === 'kb' }" type="button" @click="openKnowledge">
-          <span class="item-icon"><AppIcon name="book" /></span>
+          <span class="item-icon"><BookOpen :size="16" /></span>
           <span class="item-text">知识库管理</span>
         </button>
         <button class="menu-item" :class="{ active: currentView === 'dialogue' }" type="button" @click="openDialogue">
-          <span class="item-icon"><AppIcon name="message" /></span>
+          <span class="item-icon"><MessageSquare :size="16" /></span>
           <span class="item-text">智能对话</span>
         </button>
         <button class="menu-item" :class="{ active: currentView === 'qa' }" type="button" @click="openQa">
-          <span class="item-icon"><AppIcon name="messageCircle" /></span>
+          <span class="item-icon"><MessageCircle :size="16" /></span>
           <span class="item-text">智能问答</span>
         </button>
         <button
@@ -95,21 +107,21 @@ async function openConsole(): Promise<void> {
           type="button"
           @click="openConsole"
         >
-          <span class="item-icon"><AppIcon name="activity" /></span>
+          <span class="item-icon"><Activity :size="16" /></span>
           <span class="item-text">运行观测</span>
         </button>
 
         <p class="section-label">治理</p>
         <button class="menu-item" type="button" @click="openConsole">
-          <span class="item-icon"><AppIcon name="database" /></span>
+          <span class="item-icon"><Database :size="16" /></span>
           <span class="item-text">数据字典</span>
         </button>
         <button class="menu-item" type="button" @click="openConsole">
-          <span class="item-icon"><AppIcon name="settings" /></span>
+          <span class="item-icon"><Settings :size="16" /></span>
           <span class="item-text">模型配置</span>
         </button>
         <button class="menu-item" type="button" @click="openHome">
-          <span class="item-icon"><AppIcon name="user" /></span>
+          <span class="item-icon"><CircleUser :size="16" /></span>
           <span class="item-text">个人中心</span>
         </button>
       </nav>
@@ -143,7 +155,7 @@ async function openConsole(): Promise<void> {
 
 <style scoped>
 .app-shell {
-  --chat-sidebar-w: 252px;
+  --chat-sidebar-w: 265px;
   --chat-sidebar-collapsed: 64px;
   --side-ink: #242621;
   --side-muted: #77776f;
@@ -171,7 +183,7 @@ async function openConsole(): Promise<void> {
   border-right: 1px solid var(--side-line);
   background: rgba(255, 254, 250, 0.94);
   color: var(--side-ink);
-  padding: 18px 12px 14px;
+  padding: 20px 12px 14px;
   box-shadow: 12px 0 34px rgba(36, 35, 31, 0.04);
   transition: flex-basis 0.18s ease, width 0.18s ease;
 }
@@ -201,10 +213,10 @@ async function openConsole(): Promise<void> {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 42px;
-  height: 36px;
+  min-width: 44px;
+  height: 44px;
   border: 1px solid #242621;
-  border-radius: 12px;
+  border-radius: 13px;
   background: #1f211d;
   color: #fffdf8;
   font-size: 12px;
@@ -425,9 +437,8 @@ async function openConsole(): Promise<void> {
   padding: 0;
 }
 
-/* 1100–1439px: give the QA/dialogue three-column workspace room by
-   auto-narrowing the primary rail to icons-only, independent of the user's
-   own collapsed/expanded choice (which still applies above 1439px). */
+/* 1100–1439px: give the QA three-column workspace room by auto-narrowing
+   the primary rail to icons-only. Full navigation stays at 1440px+. */
 @media (max-width: 1439px) {
   .sidebar:not(.collapsed) {
     flex-basis: var(--chat-sidebar-collapsed);

@@ -189,6 +189,15 @@ export const useChatStore = defineStore("chat", () => {
     });
   }
 
+  function deleteSessionData(targetSessionId: string, nextSessionId: string): void {
+    delete messagesBySession.value[targetSessionId];
+    sessionId.value = nextSessionId;
+    ensureSession(nextSessionId);
+    trace.value = emptyTrace(nextSessionId);
+    activeAssistantId = null;
+    activeStreamSessionId = null;
+  }
+
   function applyClientError(error: unknown): void {
     trace.value.error = error instanceof Error ? error.message : String(error);
     const assistant = activeAssistant();
@@ -261,6 +270,7 @@ export const useChatStore = defineStore("chat", () => {
     applyEvent,
     latestAssistant,
     appendAssistantNotice,
+    deleteSessionData,
   };
 });
 

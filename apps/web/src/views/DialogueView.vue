@@ -36,7 +36,18 @@ function selectSession(sessionId: string): void {
 }
 
 function deleteSession(sessionId: string): void {
-  sessions.deleteSession(sessionId, dialogue.isStreaming);
+  const result = sessions.deleteSession(sessionId, dialogue.isStreaming);
+  if (!result.deleted || !result.nextSessionId) {
+    return;
+  }
+  dialogue.deleteSessionData(result.sessionId, result.nextSessionId);
+  if (result.deletedWasActive) {
+    draft.value = "";
+  }
+}
+
+function renameSession(sessionId: string, title: string): void {
+  sessions.renameSession(sessionId, title);
 }
 
 function useExample(prompt: string): void {
@@ -70,11 +81,15 @@ const examples = [
       :locked="dialogue.inputLocked"
       @create="createNewSession"
       @select="selectSession"
+      @rename="renameSession"
       @remove="deleteSession"
     />
 
     <main class="dialogue-main">
-      <ChatContainer v-if="hasMessages" :messages="dialogue.messages" />
+      <template v-if="hasMessages">
+        <ChatContainer :messages="dialogue.messages" />
+        <DialogueComposer v-model="draft" :disabled="dialogue.inputLocked" @send-message="submit" />
+      </template>
       <section v-else class="agentos-empty">
         <div class="empty-card">
           <p class="eyebrow">AgentOS</p>
@@ -88,9 +103,13 @@ const examples = [
             </button>
           </div>
         </div>
+        <DialogueComposer
+          v-model="draft"
+          class="empty-dialogue-composer"
+          :disabled="dialogue.inputLocked"
+          @send-message="submit"
+        />
       </section>
-
-      <DialogueComposer v-model="draft" :disabled="dialogue.inputLocked" @send-message="submit" />
     </main>
   </section>
 </template>
@@ -113,7 +132,9 @@ const examples = [
 .agentos-empty {
   flex: 1;
   display: grid;
-  place-items: center;
+  align-content: center;
+  justify-items: center;
+  gap: 28px;
   padding: 48px;
 }
 
@@ -171,6 +192,15 @@ h1 {
 .example-grid button:hover {
   border-color: rgba(47, 123, 93, 0.22);
   background: #edf6f1;
+}
+
+.empty-dialogue-composer {
+  width: min(100%, 860px);
+  padding: 0;
+}
+
+.empty-dialogue-composer :deep(.composer-card) {
+  width: 100%;
 }
 
 @media (max-width: 900px) {

@@ -1,9 +1,22 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import { useRouter } from "vue-router";
+import {
+  BookOpen,
+  Download,
+  Eye,
+  Info,
+  MessageCircle,
+  MessageSquare,
+  Plus,
+  RefreshCw,
+  RotateCw,
+  Search,
+  Trash2,
+  Upload,
+} from "@lucide/vue";
 
 import { adminApi } from "@/api/admin";
-import AppIcon from "@/components/AppIcon.vue";
 import { useAdminStore } from "@/stores/admin";
 import { useAuthStore } from "@/stores/auth";
 import { useChatStore } from "@/stores/chat";
@@ -28,6 +41,7 @@ const selectedKb = computed(
 );
 const selectedFile = computed(() => store.selectedFile);
 const qualityRows = computed(() => Object.entries(store.fileChunks?.quality_stats ?? {}));
+const displayError = computed(() => formatAdminError(store.error));
 const filteredKbs = computed(() => {
   const keyword = kbSearch.value.trim().toLowerCase();
   if (!keyword) return store.kbs;
@@ -184,6 +198,15 @@ function progressValue(file: AdminFile): number | null {
   return null;
 }
 
+function formatAdminError(value: string | null): string | null {
+  if (!value) return null;
+  const featureMatch = value.match(/feature disabled:\s*([A-Z0-9_]+)/i);
+  if (featureMatch) {
+    return `知识库管理能力暂未启用：${featureMatch[1]}`;
+  }
+  return value.replace(/^\d+\s*/, "");
+}
+
 function restoreSidebarWidth(): void {
   const raw = window.localStorage.getItem("knowledge_sidebar_width");
   const saved = Number(raw);
@@ -231,22 +254,22 @@ function clampSidebarWidth(value: number): number {
       </div>
       <div class="header-actions">
         <button class="ghost-btn" type="button" :disabled="store.loading" @click="refreshAll">
-          <AppIcon name="refresh" :size="14" />
+          <RefreshCw :size="14" />
           <span>{{ store.loading ? "刷新中" : "刷新" }}</span>
         </button>
         <button class="primary-btn" type="button" @click="newKbId ? createKb() : undefined">
-          <AppIcon name="plus" :size="14" />
+          <Plus :size="14" />
           <span>新建知识库</span>
         </button>
         <button class="ghost-btn" type="button" @click="router.push('/qa')">
-          <AppIcon name="message" :size="14" />
+          <MessageSquare :size="14" />
           <span>进入智能问答</span>
         </button>
       </div>
     </header>
 
     <p v-if="!auth.hasUsableApiKey" class="notice">请先在左侧栏填写有效 X-API-Key，再管理知识库。</p>
-    <p v-else-if="store.error" class="notice danger">{{ store.error }}</p>
+    <p v-else-if="displayError" class="notice danger">{{ displayError }}</p>
 
     <div
       v-if="auth.hasUsableApiKey"
@@ -264,7 +287,7 @@ function clampSidebarWidth(value: number): number {
         </div>
 
         <label class="kb-search">
-          <AppIcon name="search" :size="16" />
+          <Search :size="16" />
           <input v-model="kbSearch" type="search" placeholder="搜索知识库...">
         </label>
 
@@ -285,7 +308,7 @@ function clampSidebarWidth(value: number): number {
                 <div class="kb-desc" :title="kb.kb_id">{{ kb.kb_id }} · {{ kb.file_count }} 个文件</div>
               </div>
               <button class="kb-delete-btn" type="button" title="删除知识库" @click.stop="removeKb(kb)">
-                <AppIcon name="trash" :size="15" />
+                <Trash2 :size="15" />
                 <span>删除</span>
               </button>
             </div>
@@ -301,7 +324,7 @@ function clampSidebarWidth(value: number): number {
           <input v-model="newKbId" placeholder="kb_id">
           <input v-model="newKbName" placeholder="名称（可选）">
           <button type="submit">
-            <AppIcon name="plus" :size="14" />
+            <Plus :size="14" />
             新建
           </button>
         </form>
@@ -328,22 +351,22 @@ function clampSidebarWidth(value: number): number {
             </div>
             <div class="detail-actions">
               <button class="ghost-btn" type="button" :disabled="store.loading" @click="refreshAll">
-                <AppIcon name="refresh" :size="14" />
+                <RefreshCw :size="14" />
                 <span>刷新</span>
               </button>
               <button class="primary-btn" type="button" :disabled="!newKbId.trim()" @click="newKbId ? createKb() : undefined">
-                <AppIcon name="plus" :size="14" />
+                <Plus :size="14" />
                 <span>新建知识库</span>
               </button>
               <button class="ghost-btn" type="button" @click="bindSelectedKbToChat">
-                <AppIcon name="messageCircle" :size="14" />
+                <MessageCircle :size="14" />
                 <span>前往智能问答</span>
               </button>
             </div>
           </div>
 
           <div class="info-strip">
-            <span><AppIcon name="info" :size="14" /></span>
+            <span><Info :size="14" /></span>
             <p>文件上传后会自动进入解析、切分、向量化流程；完成后即可在智能问答中使用该知识库。</p>
           </div>
 
@@ -363,7 +386,7 @@ function clampSidebarWidth(value: number): number {
               @change="onFileSelected"
             >
             <button class="upload-area" type="button" :disabled="!store.selectedKbId || store.uploading" @click="openUploadPicker">
-              <span class="upload-icon"><AppIcon name="upload" :size="42" /></span>
+              <span class="upload-icon"><Upload :size="42" /></span>
               <strong class="upload-title">
                 <template v-if="store.uploading">正在上传并进入处理流程...</template>
                 <template v-else>
@@ -385,7 +408,7 @@ function clampSidebarWidth(value: number): number {
                 <p>{{ store.files.length }} 个文件</p>
               </div>
               <button type="button" @click="store.refreshFiles">
-                <AppIcon name="refresh" :size="14" />
+                <RefreshCw :size="14" />
                 刷新
               </button>
             </div>
@@ -446,16 +469,16 @@ function clampSidebarWidth(value: number): number {
                     </td>
                     <td class="action-cell" @click.stop>
                       <button class="icon-action" type="button" title="查看 chunks" @click="store.selectFile(file.file_id)">
-                        <AppIcon name="eye" />
+                        <Eye :size="16" />
                       </button>
                       <button class="icon-action" type="button" title="下载原文件" @click="download(file)">
-                        <AppIcon name="download" />
+                        <Download :size="16" />
                       </button>
                       <button class="icon-action" type="button" title="重新处理" @click="reprocess(file)">
-                        <AppIcon name="refresh" />
+                        <RotateCw :size="16" />
                       </button>
                       <button class="icon-action danger" type="button" title="删除文件和向量" @click="remove(file)">
-                        <AppIcon name="trash" />
+                        <Trash2 :size="16" />
                       </button>
                     </td>
                   </tr>
@@ -495,14 +518,14 @@ function clampSidebarWidth(value: number): number {
 
         <section v-else class="empty-detail">
           <div class="empty-detail-card">
-            <span class="empty-icon"><AppIcon name="book" :size="34" /></span>
+            <span class="empty-icon"><BookOpen :size="34" /></span>
             <h2>选择或创建一个知识库</h2>
             <p>创建知识库后上传文件，解析完成即可在智能问答中使用。</p>
             <div class="empty-actions">
               <input v-model="newKbId" placeholder="kb_id">
               <input v-model="newKbName" placeholder="名称（可选）">
               <button class="primary-btn" type="button" :disabled="!newKbId.trim()" @click="newKbId ? createKb() : undefined">
-                <AppIcon name="plus" :size="14" />
+                <Plus :size="14" />
                 新建知识库
               </button>
             </div>

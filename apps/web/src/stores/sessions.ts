@@ -10,24 +10,19 @@ export interface ChatSession {
 
 export type SessionType = "dialogue" | "qa";
 
+export interface DeleteSessionResult {
+  deleted: boolean;
+  sessionId: string;
+  type: SessionType | null;
+  nextSessionId: string | null;
+  deletedWasActive: boolean;
+}
+
 const DEFAULT_QA_SESSION_ID = "default";
 const DEFAULT_DIALOGUE_SESSION_ID = "dialogue-default";
 
 export const useSessionsStore = defineStore("sessions", () => {
-  const sessions = ref<ChatSession[]>([
-    {
-      id: DEFAULT_QA_SESSION_ID,
-      title: "Default",
-      createdAt: new Date(0).toISOString(),
-      type: "qa",
-    },
-    {
-      id: DEFAULT_DIALOGUE_SESSION_ID,
-      title: "普通对话",
-      createdAt: new Date(0).toISOString(),
-      type: "dialogue",
-    },
-  ]);
+  const sessions = ref<ChatSession[]>([defaultSession("qa"), defaultSession("dialogue")]);
   const activeSessionIds = ref<Record<SessionType, string>>({
     dialogue: DEFAULT_DIALOGUE_SESSION_ID,
     qa: DEFAULT_QA_SESSION_ID,
@@ -73,32 +68,58 @@ export const useSessionsStore = defineStore("sessions", () => {
     return true;
   }
 
-  function renameSession(sessionId: string, title: string): void {
+  function renameSession(sessionId: string, title: string): boolean {
     const session = sessions.value.find((item) => item.id === sessionId);
-    if (session) {
-      session.title = title.trim() || session.title;
-    }
-  }
-
-  function deleteSession(sessionId: string, locked: boolean): boolean {
-    const session = sessions.value.find((item) => item.id === sessionId);
-    if (
-      locked ||
-      !session ||
-      sessionId === DEFAULT_QA_SESSION_ID ||
-      sessionId === DEFAULT_DIALOGUE_SESSION_ID
-    ) {
+    const nextTitle = title.trim();
+    if (!session || !nextTitle) {
       return false;
     }
-    sessions.value = sessions.value.filter((session) => session.id !== sessionId);
-    if (activeSessionIds.value[session.type] === sessionId) {
-      activeSessionIds.value[session.type] = sessionsByType(session.type)[0]?.id ?? defaultSessionId(session.type);
-    }
+    session.title = nextTitle;
     return true;
   }
 
-  function defaultSessionId(type: SessionType): string {
-    return type === "dialogue" ? DEFAULT_DIALOGUE_SESSION_ID : DEFAULT_QA_SESSION_ID;
+  function deleteSession(sessionId: string, locked: boolean): DeleteSessionResult {
+    const session = sessions.value.find((item) => item.id === sessionId);
+    if (locked || !session) {
+      return {
+        deleted: false,
+        sessionId,
+        type: session?.type ?? null,
+        nextSessionId: null,
+        deletedWasActive: false,
+      };
+    }
+
+    const type = session.type;
+    const typedSessions = sessionsByType(type);
+    const typedIndex = typedSessions.findIndex((item) => item.id === sessionId);
+    const deletedWasActive = activeSessionIds.value[type] === sessionId;
+    const remainingTypedSessions = typedSessions.filter((item) => item.id !== sessionId);
+    let nextSession = deletedWasActive
+      ? remainingTypedSessions[Math.min(typedIndex, remainingTypedSessions.length - 1)] ?? null
+      : sessions.value.find((item) => item.id === activeSessionIds.value[type] && item.type === type) ?? null;
+
+    sessions.value = sessions.value.filter((item) => item.id !== sessionId);
+
+    if (!nextSession) {
+      nextSession = defaultSession(type);
+      sessions.value.unshift(nextSession);
+    }
+
+    if (
+      deletedWasActive ||
+      !sessions.value.some((item) => item.id === activeSessionIds.value[type] && item.type === type)
+    ) {
+      activeSessionIds.value[type] = nextSession.id;
+    }
+
+    return {
+      deleted: true,
+      sessionId,
+      type,
+      nextSessionId: activeSessionIds.value[type],
+      deletedWasActive,
+    };
   }
 
   return {
@@ -115,3 +136,12 @@ export const useSessionsStore = defineStore("sessions", () => {
     deleteSession,
   };
 });
+
+function defaultSession(type: SessionType): ChatSession {
+  return {
+    id: type === "dialogue" ? DEFAULT_DIALOGUE_SESSION_ID : DEFAULT_QA_SESSION_ID,
+    title: type === "dialogue" ? "普通对话" : "Default",
+    createdAt: new Date(0).toISOString(),
+    type,
+  };
+}

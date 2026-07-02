@@ -69,6 +69,33 @@ const noHitCount = computed(
     ).length,
 );
 
+const anomalyRecords = computed(() => {
+  const latencies = records.value.map((record) => record.latency_ms).filter(Number.isFinite).sort((a, b) => a - b);
+  const p75 = latencies.length ? latencies[Math.min(latencies.length - 1, Math.ceil(latencies.length * 0.75) - 1)] : 0;
+  return records.value
+    .filter(
+      (record) =>
+        record.refused ||
+        record.table_fact_hits + record.vector_hits + record.rerank_hits === 0 ||
+        record.latency_ms >= p75,
+    )
+    .slice(0, 12);
+});
+
+const selectedSeverity = computed(() => {
+  const record = selectedRecord.value;
+  if (!record) {
+    return { tone: "neutral" as const, label: "未选择", reason: "选择请求后查看诊断。" };
+  }
+  if (record.refused) {
+    return { tone: "warning" as const, label: "需要复核", reason: "该请求进入 refused / clarify 路径。" };
+  }
+  if (record.table_fact_hits + record.vector_hits + record.rerank_hits === 0) {
+    return { tone: "danger" as const, label: "无检索命中", reason: "TableFact、Vector 与 Rerank 命中数均为 0。" };
+  }
+  return { tone: "success" as const, label: "链路完成", reason: "请求链路具备可诊断的检索和回答摘要。" };
+});
+
 const spanSteps = computed<SpanStep[]>(() => {
   const record = selectedRecord.value;
   if (!record) {
@@ -150,7 +177,11 @@ function formatTime(value: string): string {
 
 <template>
   <div>
-    <ConsolePageHeader crumb="工作台" title="线上 Trace">
+    <ConsolePageHeader
+      crumb="工作台"
+      title="线上 Trace 诊断"
+      subtitle="按请求追踪路由、检索、证据与模型回答摘要，优先定位异常请求和链路断点。"
+    >
       <template #actions>
         <StatusBadge tone="info">Track A</StatusBadge>
         <button type="button" class="ghost" @click="loadPage">刷新</button>
@@ -176,9 +207,35 @@ function formatTime(value: string): string {
         <MetricCard icon="search" label="No retrieval hits" :value="noHitCount" tone="danger" />
       </section>
 
+      <section class="diagnostic-hero panel">
+        <div class="hero-main">
+          <StatusBadge :tone="selectedSeverity.tone">{{ selectedSeverity.label }}</StatusBadge>
+          <h2>{{ selectedRecord?.answer_preview || "选择请求查看诊断摘要" }}</h2>
+          <p>{{ selectedSeverity.reason }}</p>
+        </div>
+        <div v-if="selectedRecord" class="hero-facts">
+          <div>
+            <span>Route</span>
+            <strong>{{ selectedRecord.route }}</strong>
+          </div>
+          <div>
+            <span>Query Type</span>
+            <strong>{{ selectedRecord.query_type }}</strong>
+          </div>
+          <div>
+            <span>Latency</span>
+            <strong>{{ selectedRecord.latency_ms }} ms</strong>
+          </div>
+          <div>
+            <span>Hits</span>
+            <strong>T{{ selectedRecord.table_fact_hits }} / V{{ selectedRecord.vector_hits }} / R{{ selectedRecord.rerank_hits }}</strong>
+          </div>
+        </div>
+      </section>
+
       <section class="filters panel">
         <label>
-          搜索
+          搜索请求
           <input v-model="search" type="search" placeholder="request_id / route / answer preview">
         </label>
         <label>
@@ -190,12 +247,51 @@ function formatTime(value: string): string {
         </label>
       </section>
 
-      <div class="trace-layout">
-        <section class="panel table-panel">
+      <div class="trace-workbench">
+        <section class="panel request-panel">
           <div class="panel-title">
-            <h3>请求日志</h3>
-            <span>{{ filteredRecords.length }} records</span>
+            <div>
+              <h3>异常请求队列</h3>
+              <p>{{ anomalyRecords.length }} 条优先诊断记录</p>
+            </div>
           </div>
+          <div class="request-list">
+            <button
+              v-for="record in anomalyRecords"
+              :key="record.request_id"
+              type="button"
+              class="request-row"
+              :class="{ active: selectedRecord?.request_id === record.request_id }"
+              @click="selectRecord(record)"
+            >
+              <div>
+                <strong>{{ record.answer_preview || record.request_id }}</strong>
+                <span>{{ formatTime(record.ts) }} · {{ record.route }} · {{ record.query_type }}</span>
+              </div>
+              <b>{{ record.latency_ms }} ms</b>
+            </button>
+          </div>
+        </section>
+
+        <section class="panel span-panel">
+          <div class="panel-title">
+            <div>
+              <h3>请求链路</h3>
+              <p v-if="selectedRecord" class="mono">{{ selectedRecord.request_id }}</p>
+            </div>
+            <StatusBadge v-if="selectedRecord" :tone="selectedSeverity.tone">{{ selectedRecord.schema_version }}</StatusBadge>
+          </div>
+
+          <ol class="timeline">
+            <li v-for="span in spanSteps" :key="span.name" :class="span.status">
+              <div>
+                <b>{{ span.name }}</b>
+                <span>{{ span.note }}</span>
+              </div>
+              <strong>{{ span.duration }}</strong>
+            </li>
+          </ol>
+
           <div class="table-wrap">
             <table>
               <thead>
@@ -203,10 +299,8 @@ function formatTime(value: string): string {
                   <th>Time</th>
                   <th>Request</th>
                   <th>Route</th>
-                  <th>Type</th>
                   <th>Hits</th>
                   <th>Latency</th>
-                  <th>Preview</th>
                 </tr>
               </thead>
               <tbody>
@@ -219,59 +313,46 @@ function formatTime(value: string): string {
                   <td>{{ formatTime(record.ts) }}</td>
                   <td class="mono">{{ record.request_id }}</td>
                   <td><span class="route-pill">{{ record.route }}</span></td>
-                  <td>{{ record.query_type }}</td>
                   <td>T{{ record.table_fact_hits }} / V{{ record.vector_hits }} / R{{ record.rerank_hits }}</td>
                   <td>{{ record.latency_ms }} ms</td>
-                  <td class="preview">{{ record.answer_preview || "-" }}</td>
                 </tr>
               </tbody>
             </table>
           </div>
         </section>
 
-        <aside class="panel detail-panel">
+        <aside class="panel evidence-panel">
           <div class="panel-title">
-            <h3>Trace 详情</h3>
-            <span>Span 时间线占位</span>
+            <div>
+              <h3>Evidence 与模型摘要</h3>
+              <p>来自 Query Log 的可用字段</p>
+            </div>
           </div>
-          <template v-if="selectedRecord">
-            <dl class="summary">
-              <div>
-                <dt>request_id</dt>
-                <dd class="mono">{{ selectedRecord.request_id }}</dd>
-              </div>
-              <div>
-                <dt>reason_codes</dt>
-                <dd>{{ selectedRecord.reason_codes.join(", ") || "-" }}</dd>
-              </div>
-              <div>
-                <dt>schema</dt>
-                <dd>v{{ selectedRecord.schema_version }}</dd>
-              </div>
-            </dl>
 
-            <ol class="timeline">
-              <li v-for="span in spanSteps" :key="span.name" :class="span.status">
-                <b>{{ span.name }}</b>
-                <span>{{ span.duration }}</span>
-                <p>{{ span.note }}</p>
-              </li>
-            </ol>
+          <dl v-if="selectedRecord" class="summary">
+            <div>
+              <dt>reason_codes</dt>
+              <dd>{{ selectedRecord.reason_codes.join(", ") || "-" }}</dd>
+            </div>
+            <div>
+              <dt>refused</dt>
+              <dd>{{ selectedRecord.refused ? "yes" : "no" }}</dd>
+            </div>
+            <div>
+              <dt>schema</dt>
+              <dd>v{{ selectedRecord.schema_version }}</dd>
+            </div>
+          </dl>
 
-            <div class="panel-title nested">
-              <h3>Evidence Top 3</h3>
-              <span>当前由日志字段派生</span>
-            </div>
-            <div class="evidence-list">
-              <article v-for="item in evidenceRows" :key="item.title">
-                <div>
-                  <strong>{{ item.title }}</strong>
-                  <span>{{ item.score }}</span>
-                </div>
-                <p>{{ item.preview }}</p>
-              </article>
-            </div>
-          </template>
+          <div class="evidence-list">
+            <article v-for="item in evidenceRows" :key="item.title">
+              <div>
+                <strong>{{ item.title }}</strong>
+                <span>{{ item.score }}</span>
+              </div>
+              <p>{{ item.preview }}</p>
+            </article>
+          </div>
         </aside>
       </div>
     </template>
@@ -298,69 +379,223 @@ function formatTime(value: string): string {
 .kpis {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
-  gap: 12px;
+  gap: 14px;
   margin-bottom: var(--console-section-gap);
 }
 
 .panel {
   min-width: 0;
-  padding: 15px 16px;
+  padding: 17px 18px;
   background: var(--console-card-bg);
   border: 1px solid var(--console-border);
   border-radius: var(--console-card-radius);
+  box-shadow: var(--console-card-shadow-soft);
 }
 
-.filters {
+.diagnostic-hero {
   display: grid;
-  grid-template-columns: minmax(260px, 1fr) 180px;
-  gap: 12px;
+  grid-template-columns: minmax(0, 1fr) 370px;
+  gap: 22px;
+  align-items: center;
   margin-bottom: var(--console-section-gap);
 }
 
-label {
-  display: grid;
-  gap: 5px;
-  color: var(--console-text-secondary);
-  font-size: 12px;
+.hero-main h2 {
+  margin: 12px 0 8px;
+  font-size: 24px;
+  line-height: 1.45;
 }
 
-input,
-select {
-  height: 32px;
-  padding: 0 9px;
-  color: var(--console-text-primary);
-  background: #fff;
-  border: 1px solid var(--console-border-strong);
-  border-radius: 7px;
-}
-
-.trace-layout {
-  display: grid;
-  grid-template-columns: minmax(640px, 1fr) 380px;
-  gap: 12px;
-}
-
-.panel-title {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 10px;
-  margin-bottom: 12px;
-}
-
-.panel-title h3 {
+.hero-main p {
   margin: 0;
+  color: var(--console-text-secondary);
   font-size: 14px;
-  font-weight: 600;
 }
 
-.panel-title span {
+.hero-facts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.hero-facts div {
+  padding: 12px;
+  background: #fbfaf5;
+  border: 1px solid var(--console-border);
+  border-radius: 11px;
+}
+
+.hero-facts span {
+  display: block;
   color: var(--console-text-muted);
   font-size: 12px;
 }
 
-.table-wrap {
+.hero-facts strong {
+  display: block;
+  margin-top: 6px;
+  overflow: hidden;
+  color: var(--console-text-primary);
+  font-size: 15px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.filters {
+  display: grid;
+  grid-template-columns: minmax(260px, 1fr) 220px;
+  gap: 12px;
+  margin-bottom: var(--console-section-gap);
+  box-shadow: none;
+}
+
+label {
+  display: grid;
+  gap: 7px;
+  color: var(--console-text-secondary);
+  font-size: 13px;
+}
+
+input,
+select {
+  height: 36px;
+  padding: 0 10px;
+  color: var(--console-text-primary);
+  background: #fff;
+  border: 1px solid var(--console-border-strong);
+  border-radius: 9px;
+}
+
+.trace-workbench {
+  display: grid;
+  grid-template-columns: 290px minmax(0, 1fr) 300px;
+  gap: 14px;
+  align-items: start;
+}
+
+.panel-title {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.panel-title h3 {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.panel-title p {
+  margin: 4px 0 0;
+  color: var(--console-text-muted);
+  font-size: 13px;
+}
+
+.request-list {
+  display: grid;
+  gap: 10px;
+  max-height: calc(100vh - 408px);
   overflow: auto;
+}
+
+.request-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 12px;
+  width: 100%;
+  padding: 13px;
+  text-align: left;
+  background: #fff;
+  border: 1px solid var(--console-border);
+  border-radius: 11px;
+  transition: transform 0.15s ease, border-color 0.15s ease, background 0.15s ease;
+}
+
+.request-row:hover {
+  transform: translateY(-1px);
+  background: #fbfaf5;
+  border-color: var(--console-border-strong);
+}
+
+.request-row.active {
+  background: var(--console-primary-soft);
+  border-color: rgba(47, 109, 85, 0.48);
+}
+
+.request-row strong {
+  display: block;
+  overflow: hidden;
+  color: var(--console-text-primary);
+  font-size: 14px;
+  line-height: 1.45;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.request-row span {
+  display: block;
+  margin-top: 5px;
+  color: var(--console-text-muted);
+  font-size: 12px;
+}
+
+.request-row b {
+  color: var(--console-primary);
+  font-size: 13px;
+}
+
+.timeline {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 10px;
+  margin: 0 0 16px;
+  padding: 0;
+  list-style: none;
+}
+
+.timeline li {
+  min-height: 120px;
+  padding: 13px;
+  border: 1px solid var(--console-border);
+  border-top: 4px solid var(--console-success);
+  border-radius: 12px;
+}
+
+.timeline li.warn {
+  border-top-color: var(--console-warning);
+  background: #fffaf1;
+}
+
+.timeline b,
+.timeline strong {
+  display: block;
+}
+
+.timeline b {
+  font-size: 14px;
+}
+
+.timeline span {
+  display: block;
+  margin-top: 7px;
+  color: var(--console-text-secondary);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.timeline strong {
+  margin-top: 12px;
+  color: var(--console-primary);
+  font-size: 15px;
+}
+
+.table-wrap {
+  max-height: 300px;
+  overflow: auto;
+  border: 1px solid var(--console-border);
+  border-radius: 11px;
 }
 
 table {
@@ -368,30 +603,6 @@ table {
   border-collapse: collapse;
   font-size: 12px;
   table-layout: fixed;
-}
-
-th:nth-child(1) {
-  width: 70px;
-}
-
-th:nth-child(2) {
-  width: 170px;
-}
-
-th:nth-child(3) {
-  width: 74px;
-}
-
-th:nth-child(4) {
-  width: 108px;
-}
-
-th:nth-child(5) {
-  width: 78px;
-}
-
-th:nth-child(6) {
-  width: 76px;
 }
 
 th,
@@ -404,7 +615,7 @@ td {
 
 th {
   color: var(--console-text-secondary);
-  background: #f6f8fc;
+  background: #fbfaf5;
 }
 
 tbody tr {
@@ -413,27 +624,19 @@ tbody tr {
 
 tbody tr:hover,
 tbody tr.active {
-  background: #f8fbff;
+  background: var(--console-primary-soft);
 }
 
 .mono {
-  max-width: 170px;
   overflow: hidden;
   font-family: "Cascadia Mono", Consolas, monospace;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.preview {
-  max-width: 320px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 .route-pill {
   display: inline-flex;
-  padding: 2px 8px;
+  padding: 3px 8px;
   color: var(--console-primary);
   background: var(--console-primary-soft);
   border-radius: 999px;
@@ -441,8 +644,7 @@ tbody tr.active {
   font-weight: 700;
 }
 
-.detail-panel {
-  align-self: start;
+.evidence-panel {
   position: sticky;
   top: 12px;
 }
@@ -452,14 +654,14 @@ tbody tr.active {
   gap: 8px;
   margin: 0 0 14px;
   padding: 12px;
-  background: #f8fbff;
+  background: #fbfaf5;
   border: 1px solid var(--console-border);
-  border-radius: 9px;
+  border-radius: 11px;
 }
 
 .summary div {
   display: grid;
-  grid-template-columns: 92px minmax(0, 1fr);
+  grid-template-columns: 96px minmax(0, 1fr);
   gap: 10px;
 }
 
@@ -471,72 +673,18 @@ dt {
 dd {
   margin: 0;
   color: var(--console-text-primary);
-  font-size: 12px;
-}
-
-.timeline {
-  display: grid;
-  gap: 10px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.timeline li {
-  position: relative;
-  display: grid;
-  grid-template-columns: 86px 68px;
-  gap: 4px 10px;
-  padding: 10px 10px 10px 16px;
-  border: 1px solid var(--console-border);
-  border-radius: 9px;
-}
-
-.timeline li::before {
-  content: "";
-  position: absolute;
-  top: 12px;
-  bottom: 12px;
-  left: 7px;
-  width: 3px;
-  border-radius: 999px;
-  background: var(--console-success);
-}
-
-.timeline li.warn::before {
-  background: var(--console-warning);
-}
-
-.timeline b {
-  font-size: 12px;
-}
-
-.timeline span {
-  color: var(--console-text-secondary);
-  font-size: 12px;
-  text-align: right;
-}
-
-.timeline p {
-  grid-column: 1 / -1;
-  margin: 0;
-  color: var(--console-text-muted);
-  font-size: 12px;
-}
-
-.nested {
-  margin-top: 16px;
+  font-size: 13px;
 }
 
 .evidence-list {
   display: grid;
-  gap: 9px;
+  gap: 10px;
 }
 
 .evidence-list article {
-  padding: 10px;
+  padding: 13px;
   border: 1px solid var(--console-border);
-  border-radius: 9px;
+  border-radius: 11px;
 }
 
 .evidence-list div {
@@ -547,29 +695,29 @@ dd {
 }
 
 .evidence-list strong {
-  font-size: 12px;
+  font-size: 14px;
 }
 
 .evidence-list span {
   color: var(--console-primary);
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 700;
 }
 
 .evidence-list p {
-  margin: 6px 0 0;
+  margin: 7px 0 0;
   color: var(--console-text-secondary);
-  font-size: 12px;
-  line-height: 1.45;
+  font-size: 13px;
+  line-height: 1.5;
 }
 
 .ghost {
-  height: 34px;
-  padding: 0 14px;
+  height: 36px;
+  padding: 0 15px;
   color: var(--console-text-secondary);
   background: #fff;
   border: 1px solid var(--console-border-strong);
-  border-radius: 8px;
+  border-radius: 9px;
   font-size: 13px;
 }
 
@@ -578,8 +726,14 @@ dd {
     grid-template-columns: repeat(2, 1fr);
   }
 
-  .trace-layout {
+  .diagnostic-hero,
+  .trace-workbench,
+  .timeline {
     grid-template-columns: 1fr;
+  }
+
+  .evidence-panel {
+    position: static;
   }
 }
 </style>
