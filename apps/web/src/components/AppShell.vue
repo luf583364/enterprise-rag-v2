@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { computed, ref, watch } from "vue";
 import { RouterView, useRoute, useRouter } from "vue-router";
 
 import AppIcon from "@/components/AppIcon.vue";
@@ -9,7 +9,11 @@ const auth = useAuthStore();
 const route = useRoute();
 const router = useRouter();
 
-const collapsed = ref(false);
+const SIDEBAR_COLLAPSED_KEY = "app_primary_sidebar_collapsed";
+const collapsed = ref(window.localStorage.getItem(SIDEBAR_COLLAPSED_KEY) === "true");
+watch(collapsed, (value) => {
+  window.localStorage.setItem(SIDEBAR_COLLAPSED_KEY, String(value));
+});
 
 type MainView = "home" | "dialogue" | "qa" | "kb" | "files" | "observability" | "governance";
 
