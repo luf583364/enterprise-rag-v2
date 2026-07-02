@@ -178,6 +178,17 @@ export const useChatStore = defineStore("chat", () => {
     return [...messages.value].reverse().find((message) => message.role === "assistant") ?? null;
   }
 
+  function appendAssistantNotice(content: string, status: MessageStatus = "complete"): void {
+    currentMessages().push({
+      id: newMessageId("assistant"),
+      role: "assistant",
+      content,
+      citations: [],
+      table: null,
+      status,
+    });
+  }
+
   function applyClientError(error: unknown): void {
     trace.value.error = error instanceof Error ? error.message : String(error);
     const assistant = activeAssistant();
@@ -249,6 +260,7 @@ export const useChatStore = defineStore("chat", () => {
     abortStream,
     applyEvent,
     latestAssistant,
+    appendAssistantNotice,
   };
 });
 

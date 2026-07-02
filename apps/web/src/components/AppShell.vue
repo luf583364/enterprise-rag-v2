@@ -2,6 +2,7 @@
 import { computed, ref, watch } from "vue";
 import { RouterView, useRoute, useRouter } from "vue-router";
 
+import AppIcon from "@/components/AppIcon.vue";
 import { useAuthStore } from "@/stores/auth";
 import { useChatStore } from "@/stores/chat";
 import { useSessionsStore } from "@/stores/sessions";
@@ -46,7 +47,7 @@ async function openKnowledge(): Promise<void> {
 }
 
 async function openConsole(): Promise<void> {
-  await router.push("/console");
+  await router.push("/admin/overview");
 }
 
 async function createNewSession(): Promise<void> {
@@ -85,33 +86,23 @@ function deleteSession(sessionId: string): void {
           :title="collapsed ? '展开侧边栏' : '折叠侧边栏'"
           @click="collapsed = !collapsed"
         >
-          {{ collapsed ? "›" : "‹" }}
+          <AppIcon :name="collapsed ? 'chevronRight' : 'chevronLeft'" :size="15" />
         </button>
       </div>
 
       <div class="search-box">
-        <span aria-hidden="true">⌕</span>
+        <AppIcon name="search" :size="14" />
         <input v-model="searchText" type="search" placeholder="搜索对话">
       </div>
 
       <nav class="menu-section">
         <p class="section-label">应用</p>
-        <button
-          class="menu-item"
-          :class="{ active: currentView === 'chat' }"
-          type="button"
-          @click="openChat"
-        >
-          <span class="item-icon">□</span>
+        <button class="menu-item" :class="{ active: currentView === 'chat' }" type="button" @click="openChat">
+          <span class="item-icon"><AppIcon name="message" /></span>
           <span class="item-text">智能问答</span>
         </button>
-        <button
-          class="menu-item"
-          :class="{ active: currentView === 'kb' }"
-          type="button"
-          @click="openKnowledge"
-        >
-          <span class="item-icon">▣</span>
+        <button class="menu-item" :class="{ active: currentView === 'kb' }" type="button" @click="openKnowledge">
+          <span class="item-icon"><AppIcon name="folder" /></span>
           <span class="item-text">知识库管理</span>
         </button>
         <button
@@ -120,7 +111,7 @@ function deleteSession(sessionId: string): void {
           type="button"
           @click="openConsole"
         >
-          <span class="item-icon">◇</span>
+          <span class="item-icon"><AppIcon name="activity" /></span>
           <span class="item-text">运行观测</span>
         </button>
       </nav>
@@ -128,7 +119,9 @@ function deleteSession(sessionId: string): void {
       <section class="recent-section">
         <div class="section-head">
           <p class="section-label">最近会话</p>
-          <button class="mini-action" type="button" title="新建对话" @click="createNewSession">+</button>
+          <button class="mini-action" type="button" title="新建对话" @click="createNewSession">
+            <AppIcon name="plus" :size="14" />
+          </button>
         </div>
         <div class="session-list">
           <button
@@ -139,9 +132,11 @@ function deleteSession(sessionId: string): void {
             type="button"
             @click="switchSession(session.id)"
           >
-            <span class="session-icon">○</span>
+            <span class="session-icon"><AppIcon name="messageCircle" :size="14" /></span>
             <span class="session-title">{{ session.title || "新对话" }}</span>
-            <span class="delete-btn" title="删除会话" @click.stop="deleteSession(session.id)">×</span>
+            <span class="delete-btn" title="删除会话" @click.stop="deleteSession(session.id)">
+              <AppIcon name="trash" :size="13" />
+            </span>
           </button>
           <div v-if="!filteredSessions.length" class="empty-tip">暂无会话</div>
         </div>
@@ -162,7 +157,7 @@ function deleteSession(sessionId: string): void {
           <div class="user-avatar" :title="displayUserName">{{ avatarLetter }}</div>
           <div v-if="!collapsed" class="user-info">
             <strong>{{ displayUserName }}</strong>
-            <span>{{ auth.hasUsableApiKey ? "管理员" : "演示账号" }}</span>
+            <span>{{ auth.hasUsableApiKey ? "管理账号" : "演示账号" }}</span>
           </div>
         </div>
       </footer>
@@ -279,7 +274,6 @@ function deleteSession(sessionId: string): void {
   border-radius: var(--r-sm);
   background: transparent;
   color: var(--c-text-muted);
-  font-size: 14px;
 }
 
 .collapse-btn:hover,
@@ -378,6 +372,7 @@ function deleteSession(sessionId: string): void {
   width: 18px;
   display: inline-flex;
   justify-content: center;
+  color: currentColor;
 }
 
 .item-text,
@@ -479,7 +474,7 @@ function deleteSession(sessionId: string): void {
   place-items: center;
   width: 28px;
   height: 28px;
-  border-radius: 999px;
+  border-radius: var(--r-pill);
   background: var(--c-brand-soft);
   color: var(--c-brand);
   font-size: 12px;
@@ -527,5 +522,12 @@ function deleteSession(sessionId: string): void {
   justify-content: center;
   width: 42px;
   padding: 0;
+}
+
+@media (max-width: 900px) {
+  .main-panel,
+  .sidebar-collapsed .main-panel {
+    margin-left: var(--sidebar-w-collapsed);
+  }
 }
 </style>
