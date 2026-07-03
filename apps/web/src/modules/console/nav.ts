@@ -29,11 +29,11 @@ export const navGroups: NavGroup[] = [
   {
     title: "知识与资源",
     items: [
-      { label: "数据源", to: "/admin/datasources", icon: "database" },
+      { label: "数据源", to: "/admin/datasources", icon: "database", ready: true },
       { label: "知识库", to: "/admin/knowledge-bases", icon: "book" },
       { label: "文档与版本", to: "/admin/documents", icon: "file" },
       { label: "索引版本", to: "/admin/indexes", icon: "box" },
-      { label: "Query Catalog", to: "/admin/query-catalog", icon: "list" },
+      { label: "Query Catalog", to: "/admin/query-catalog", icon: "list", ready: true },
     ],
   },
   {

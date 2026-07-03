@@ -1,0 +1,159 @@
+<script setup lang="ts">
+import { onMounted, ref } from "vue";
+
+import { getDatasources, isConsoleApiError } from "@/modules/console/api";
+import type { DatasourceInfo, DatasourceStatus, PageState } from "@/modules/console/api/types";
+import ConsolePageHeader from "@/modules/console/components/ConsolePageHeader.vue";
+import StatusBadge from "@/modules/console/components/StatusBadge.vue";
+
+const sources = ref<DatasourceInfo[]>([]);
+const pageState = ref<PageState>("loading");
+const errorMessage = ref("");
+
+onMounted(() => {
+  void loadPage();
+});
+
+async function loadPage(): Promise<void> {
+  pageState.value = "loading";
+  errorMessage.value = "";
+  try {
+    sources.value = await getDatasources();
+    pageState.value = sources.value.length ? "ready" : "empty";
+  } catch (error) {
+    pageState.value = isConsoleApiError(error) && error.kind === "permission-denied" ? "permission-denied" : "error";
+    errorMessage.value = error instanceof Error ? error.message : "加载数据源失败。";
+  }
+}
+
+function statusTone(status: DatasourceStatus): "success" | "warning" | "neutral" {
+  if (status === "configured") return "success";
+  if (status === "unreachable") return "warning";
+  return "neutral";
+}
+
+function statusLabel(status: DatasourceStatus): string {
+  if (status === "configured") return "已配置";
+  if (status === "unreachable") return "配置不完整";
+  return "已禁用";
+}
+</script>
+
+<template>
+  <div>
+    <ConsolePageHeader
+      crumb="知识与资源"
+      title="数据源"
+      subtitle="治理查询依赖的数据库连接配置只读视图。主机做了脱敏，密码等凭据永远不会出现在这里。"
+    >
+      <template #actions>
+        <StatusBadge tone="info">只读</StatusBadge>
+        <button type="button" class="ghost" @click="loadPage">刷新</button>
+      </template>
+    </ConsolePageHeader>
+
+    <section v-if="pageState === 'loading'" class="state-panel">加载数据源...</section>
+    <section v-else-if="pageState === 'permission-denied'" class="state-panel">
+      API key 已失效，请重新输入。
+    </section>
+    <section v-else-if="pageState === 'error'" class="state-panel error">
+      <strong>数据源接口不可用</strong>
+      <span>{{ errorMessage }}</span>
+      <button type="button" class="ghost" @click="loadPage">重试</button>
+    </section>
+    <section v-else-if="pageState === 'empty'" class="state-panel">当前配置未声明任何数据源。</section>
+
+    <section v-else class="panel">
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>名称</th>
+              <th>方言</th>
+              <th>主机（脱敏）</th>
+              <th>状态</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="source in sources" :key="source.name">
+              <td class="mono">{{ source.name }}</td>
+              <td>{{ source.dialect }}</td>
+              <td class="mono">{{ source.hostMasked || "-" }}</td>
+              <td><StatusBadge :tone="statusTone(source.status)">{{ statusLabel(source.status) }}</StatusBadge></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+</template>
+
+<style scoped>
+.state-panel {
+  display: grid;
+  gap: 10px;
+  place-items: center;
+  min-height: 360px;
+  padding: 28px;
+  color: var(--console-text-secondary);
+  background: var(--console-card-bg);
+  border: 1px solid var(--console-border);
+  border-radius: var(--console-card-radius);
+}
+
+.state-panel.error {
+  color: var(--console-danger);
+}
+
+.panel {
+  padding: 17px 18px;
+  background: var(--console-card-bg);
+  border: 1px solid var(--console-border);
+  border-radius: var(--console-card-radius);
+  box-shadow: var(--console-card-shadow-soft);
+}
+
+.table-wrap {
+  overflow: auto;
+  border: 1px solid var(--console-border);
+  border-radius: 11px;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  table-layout: fixed;
+}
+
+th,
+td {
+  padding: 11px 12px;
+  text-align: left;
+  border-bottom: 1px solid var(--console-border);
+  vertical-align: top;
+}
+
+th {
+  color: var(--console-text-secondary);
+  background: #fbfaf5;
+}
+
+tbody tr:hover {
+  background: var(--console-primary-soft);
+}
+
+.mono {
+  font-family: "Cascadia Mono", Consolas, monospace;
+}
+
+.ghost {
+  height: 36px;
+  padding: 0 15px;
+  color: var(--console-text-secondary);
+  background: #fff;
+  border: 1px solid var(--console-border-strong);
+  border-radius: 9px;
+  font-size: 13px;
+}
+</style>

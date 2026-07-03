@@ -14,15 +14,16 @@ when VITE_AI_CONSOLE_MOCK=false.
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Response
 
 from app.api.auth import require_api_key
-from app.application import release_service
+from app.application import governance_service, release_service
 from app.application.container import Container, get_container
 from app.application.experiment_service import ExperimentService
 from app.application.experiment_service import list_datasets as list_frozen_datasets
 from app.application.overview_service import OverviewService
 from app.application.retrieval_analysis_service import RetrievalAnalysisService
+from app.core.app_config import AppConfig, get_app_config
 from app.core.config import Settings, get_settings
 from app.core.flags import require_flag
 from app.schemas.console import (
@@ -140,17 +141,26 @@ def list_datasets() -> list[DatasetInfo]:
 def query_catalog(container: Container = Depends(get_container)) -> list[QueryCatalogEntry]:
     """Read-only projection of container.query_catalog — no mutation endpoint;
     catalog changes stay config-reviewed (iron law #3 territory)."""
-    raise _not_implemented("P4-1")
+    return governance_service.query_catalog_entries(container.query_catalog)
 
 
 @router.get("/datasources", response_model=list[DatasourceInfo])
-def datasources(container: Container = Depends(get_container)) -> list[DatasourceInfo]:
+def datasources(app_config: AppConfig = Depends(get_app_config)) -> list[DatasourceInfo]:
     """From app_config governed-query datasources. Hosts masked, no secrets."""
-    raise _not_implemented("P4-1")
+    return governance_service.datasource_infos(app_config)
 
 
 @router.post("/exports")
-def export_data(req: ExportRequest, container: Container = Depends(get_container)) -> dict:
+def export_data(req: ExportRequest, container: Container = Depends(get_container)) -> Response:
     """Bundle badcases/queries/audit into a downloadable artifact. Sanitized:
-    answer previews only, no raw slot values (same rules as the JSONL sink)."""
-    raise _not_implemented("P4-2")
+    answer previews only, no raw slot values (same rules as the JSONL sink) —
+    inherited for free since the export sources are already-sanitized records
+    (application/governance_service.py)."""
+    content, media_type, filename = governance_service.build_export(
+        req, badcase_store=container.badcase_store, observability_sink=container.observability_sink
+    )
+    return Response(
+        content=content,
+        media_type=media_type,
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )

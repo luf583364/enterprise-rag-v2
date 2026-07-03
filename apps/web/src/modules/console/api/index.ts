@@ -1,6 +1,7 @@
 import type { AuditRecord, BadCaseRecord, BadCaseStatus, QueryLogRecord } from "@/types/observability";
 
 import { consoleFetchJson } from "@/modules/console/api/client";
+import { datasourcesMock, queryCatalogMock } from "@/modules/console/api/mock/governance";
 import { modelExperimentsMock } from "@/modules/console/api/mock/modelExperiments";
 import {
   auditLogsMock,
@@ -12,9 +13,11 @@ import { overviewMock } from "@/modules/console/api/mock/overview";
 import { retrievalAnalysisMock } from "@/modules/console/api/mock/retrievalAnalysis";
 import type {
   BadCandidate,
+  DatasourceInfo,
   ModelExperimentRunRequest,
   ModelExperimentsPayload,
   OverviewPayload,
+  QueryCatalogEntry,
   QueryDetail,
   RetrievalAnalysisPayload,
   RetrievalFilters,
@@ -111,6 +114,22 @@ export async function getBadCandidates(limit = 50): Promise<BadCandidate[]> {
   }
 
   return consoleFetchJson<BadCandidate[]>(`/api/observability/bad-candidates?limit=${limit}`);
+}
+
+export async function getQueryCatalog(): Promise<QueryCatalogEntry[]> {
+  if (useMock) {
+    return delay(queryCatalogMock);
+  }
+
+  return consoleFetchJson<QueryCatalogEntry[]>("/api/admin/query-catalog");
+}
+
+export async function getDatasources(): Promise<DatasourceInfo[]> {
+  if (useMock) {
+    return delay(datasourcesMock);
+  }
+
+  return consoleFetchJson<DatasourceInfo[]>("/api/admin/datasources");
 }
 
 export async function getAuditLogs(limit = 200): Promise<AuditRecord[]> {

@@ -200,6 +200,25 @@ export interface BadCandidate extends QueryLogRecord {
   candidate_reason: BadCandidateReason;
 }
 
+// P4-1: governance read views — pure projections, no mutation endpoint.
+export interface QueryCatalogEntry {
+  queryId: string;
+  queryType: string;
+  description: string;
+  requiredSlots: string[];
+  allowedRoles: string[];
+  datasource: string;
+}
+
+export type DatasourceStatus = "configured" | "unreachable" | "disabled";
+
+export interface DatasourceInfo {
+  name: string;
+  dialect: string;
+  hostMasked: string;
+  status: DatasourceStatus;
+}
+
 export type ConsoleApiErrorKind = "permission-denied" | "empty" | "error";
 
 export class ConsoleApiError extends Error {

@@ -1,13 +1,16 @@
 """P3 gate — 实验/检索分析/Release (plan doc §P3). Same rules as test_gate_p0.
 
-P4 note: the P4 endpoints (query-catalog / datasources / exports) are gated by
-test_p4_endpoints_locked below graduating from 501 to real assertions — P4 is
-small enough that its spec lives in the plan doc rather than a fourth file.
+P4 note: the P4 endpoints (query-catalog / datasources / exports) are covered
+by test_p4_1_query_catalog_and_datasources and
+test_p4_2_exports_are_downloadable_and_sanitized below (graduated from the
+{200, 501} pin to real assertions per the plan doc's P4 Gate) — P4 is small
+enough that its spec lives in the plan doc rather than a fourth file.
 """
 
 from __future__ import annotations
 
 import importlib.util
+import json
 from pathlib import Path
 
 import pytest
@@ -46,11 +49,62 @@ def test_p3_endpoints_locked(monkeypatch: pytest.MonkeyPatch, path: str) -> None
     assert response.status_code in {200, 501}
 
 
-@pytest.mark.parametrize("path", ["/api/admin/query-catalog", "/api/admin/datasources"])
-def test_p4_endpoints_locked(monkeypatch: pytest.MonkeyPatch, path: str) -> None:
+def test_p4_1_query_catalog_and_datasources(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Real assertions (plan doc P4 Gate — supersedes the {200, 501} pin):
+    both routes return real, non-fabricated projections of container-owned
+    objects, with no secrets ever on the wire."""
     _admin_env(monkeypatch)
-    response = client.get(path, headers=API_KEY_HEADERS)
-    assert response.status_code in {200, 501}
+
+    catalog_response = client.get("/api/admin/query-catalog", headers=API_KEY_HEADERS)
+    assert catalog_response.status_code == 200
+    entries = catalog_response.json()
+    assert entries, "expected at least one catalog entry from the example config"
+    assert {"queryId", "queryType", "datasource", "requiredSlots"} <= entries[0].keys()
+
+    datasources_response = client.get("/api/admin/datasources", headers=API_KEY_HEADERS)
+    assert datasources_response.status_code == 200
+    sources = datasources_response.json()
+    assert sources, "expected at least one datasource from the example config"
+    assert "password" not in json.dumps(sources).lower()
+    for source in sources:
+        assert source["status"] in {"configured", "unreachable", "disabled"}
+        assert source["hostMasked"] == "" or "*" in source["hostMasked"]
+
+
+def test_p4_2_exports_are_downloadable_and_sanitized(monkeypatch: pytest.MonkeyPatch) -> None:
+    """POST /exports returns a real, non-empty, downloadable file per kind;
+    content is exactly the already-sanitized sink/store records."""
+    _admin_env(monkeypatch)
+    from app.application.container import Container, get_container
+    from app.domain.observability.badcase import BadCaseStore
+
+    container = Container()
+    container.badcase_store = BadCaseStore()
+    container.badcase_store.capture_pending("gate export case", label="gate")
+
+    app.dependency_overrides[get_container] = lambda: container
+    try:
+        jsonl = client.post(
+            "/api/admin/exports",
+            headers=API_KEY_HEADERS,
+            json={"kind": "badcases", "fmt": "jsonl", "limit": 100},
+        )
+        assert jsonl.status_code == 200
+        assert jsonl.headers["content-disposition"] == 'attachment; filename="badcases.jsonl"'
+        assert "gate export case" in jsonl.text
+        assert jsonl.text.strip()
+
+        csv_export = client.post(
+            "/api/admin/exports",
+            headers=API_KEY_HEADERS,
+            json={"kind": "badcases", "fmt": "csv", "limit": 100},
+        )
+        assert csv_export.status_code == 200
+        assert csv_export.headers["content-disposition"] == 'attachment; filename="badcases.csv"'
+        assert "gate export case" in csv_export.text
+        assert csv_export.text.splitlines()[0].startswith("case_id,")
+    finally:
+        app.dependency_overrides.clear()
 
 
 # --- acceptance spec ----------------------------------------------------------

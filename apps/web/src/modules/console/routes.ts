@@ -12,6 +12,8 @@ const REAL_PAGES: Record<string, () => Promise<RouteComponent>> = {
   "/admin/bad-cases": () => import("@/modules/console/pages/BadCasesPage.vue"),
   "/admin/model-experiments": () => import("@/modules/console/pages/ModelExperimentsPage.vue"),
   "/admin/retrieval-analysis": () => import("@/modules/console/pages/RetrievalAnalysisPage.vue"),
+  "/admin/query-catalog": () => import("@/modules/console/pages/QueryCatalogPage.vue"),
+  "/admin/datasources": () => import("@/modules/console/pages/DatasourcesPage.vue"),
 };
 
 const children: RouteRecordRaw[] = allNavItems.map((item) => ({
