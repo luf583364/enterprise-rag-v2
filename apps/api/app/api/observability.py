@@ -69,14 +69,18 @@ def list_badcases(
     ]
 
 
-# --- P2 skeletons (docs/decisions/p0_p4_alignment_plan.md) --------------------
-# Contract owner: Claude; implementation: Codex. 501 until the P2 gate flips.
+# --- phase skeletons ----------------------------------------------------------
+# Contract owner: Claude; implementation: Codex. 501 until the phase gate flips.
 
 
-def _p2_not_implemented(item: str) -> HTTPException:
+def _not_implemented(phase: str) -> HTTPException:
     return HTTPException(
         status_code=501,
-        detail={"code": "not_implemented", "phase": item, "message": f"{item} pending (plan doc)"},
+        detail={
+            "code": "not_implemented",
+            "phase": phase,
+            "message": f"{phase} pending (plan doc)",
+        },
     )
 
 
@@ -175,6 +179,38 @@ def promote_badcase(case_id: str, container: Container = Depends(get_container))
             },
         ) from exc
     return promoted.model_dump(mode="json")
+
+
+# --- P7/P11 skeletons (docs/decisions/p7_p11_execution_plan.md) -----------------
+
+
+@router.get("/evidence/{request_id}")
+def evidence_detail(
+    request_id: str, container: Container = Depends(get_container)
+) -> dict[str, Any]:
+    """P7-2: the persisted evidence pack for one request — what the model
+    actually saw, with content_hash/result_hash. 404 unknown request_id.
+    P7-3 restricted split applies: without a valid API key,
+    `standalone_query` and each item's `preview_text` read "[restricted]"."""
+    raise _not_implemented("P7-2")
+
+
+@router.get("/spans/{request_id}")
+def spans_for_request(
+    request_id: str, container: Container = Depends(get_container)
+) -> list[dict[str, Any]]:
+    """P7-4: real execution-time spans for one request (trace_id ==
+    request_id), start-ordered. Empty list when the request predates span
+    recording; 404 is NOT used here (spans are optional enrichment, not the
+    record of truth — that's the query log)."""
+    raise _not_implemented("P7-4")
+
+
+@router.get("/export-health")
+def export_health(container: Container = Depends(get_container)) -> dict[str, Any]:
+    """P11-2: adapter name, last delivery time, failure count, and whether
+    the HMAC key is present (boolean only — NEVER echo key material)."""
+    raise _not_implemented("P11-2")
 
 
 def _read_queries(container: Container, *, limit: int) -> list[QueryLogRecord]:

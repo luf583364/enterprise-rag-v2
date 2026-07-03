@@ -169,3 +169,81 @@ class ExperimentRunRow(Base):
     run_id: Mapped[str] = mapped_column(String(64), primary_key=True)
     created_at: Mapped[str] = mapped_column(String(64), index=True)
     payload_json: Mapped[dict[str, Any]] = mapped_column(JSON)
+
+
+# ---------------------------------------------------------------------------
+# P7–P11 rows (docs/decisions/p7_p11_execution_plan.md). Additive; init_db
+# create_all picks them up. Iron law #10: absence of any of these degrades
+# gracefully (no outbox → direct sink write, no index version → kb_default).
+# ---------------------------------------------------------------------------
+
+
+class OutboxRow(Base):
+    """P7-1: durable queue for the must-not-lose record class ONLY (db audit,
+    policy deny, release ops, admin ops, external export — iron law #9).
+    Enqueue commits before the response returns; a drain worker delivers to
+    the sink and marks the row. Undelivered rows are never pruned."""
+
+    __tablename__ = "observability_outbox"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    kind: Mapped[str] = mapped_column(String(32), index=True)  # audit|release_op|trace_export
+    payload_json: Mapped[dict[str, Any]] = mapped_column(JSON)
+    created_at: Mapped[str] = mapped_column(String(64), default="")
+    attempts: Mapped[int] = mapped_column(Integer, default=0)
+    delivered_at: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
+    last_error: Mapped[str | None] = mapped_column(Text, nullable=True)
+
+
+class EvidenceRow(Base):
+    """P7-2: what the model actually saw for one request. One pack per
+    request_id; items are CitationItem-shaped (whitelisted preview text, never
+    raw paths). content_hash = sha256 over ordered evidence preview texts,
+    result_hash = sha256 over the final answer text — the post-hoc "did the
+    answer change because evidence changed?" join."""
+
+    __tablename__ = "evidence_packs"
+
+    request_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    release_id: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
+    kb_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    standalone_query: Mapped[str] = mapped_column(Text, default="")
+    content_hash: Mapped[str] = mapped_column(String(80), default="")
+    result_hash: Mapped[str] = mapped_column(String(80), default="")
+    items_json: Mapped[list[Any]] = mapped_column(JSON, default=list)
+    created_at: Mapped[str] = mapped_column(String(64), default="", index=True)
+
+
+class IndexVersionRow(Base):
+    """P8: one immutable index build for one KB. Rebuild = new row + new
+    collection (kb_{kb_id}_v{n}), never an overwrite; exactly one row per KB
+    has status='active'. KBs with no rows resolve to legacy kb_default."""
+
+    __tablename__ = "index_versions"
+
+    index_id: Mapped[str] = mapped_column(String(96), primary_key=True)  # {kb_id}-v{n}
+    kb_id: Mapped[str] = mapped_column(String(64), index=True)
+    version: Mapped[int] = mapped_column(Integer)
+    collection: Mapped[str] = mapped_column(String(128))
+    status: Mapped[str] = mapped_column(String(16), index=True)  # building|ready|active|retired
+    embedding_fingerprint: Mapped[str] = mapped_column(String(80), default="")
+    chunk_count: Mapped[int] = mapped_column(Integer, default=0)
+    validation_json: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
+    created_at: Mapped[str] = mapped_column(String(64), default="")
+    activated_at: Mapped[str | None] = mapped_column(String(64), nullable=True)
+
+
+class DatasetVersionRow(Base):
+    """P10-1: content-addressed dataset versions. Registering identical bytes
+    is idempotent (same sha256 → same version); the frozen behavior set is
+    registered as frozen-v2-behavior@v1 at startup."""
+
+    __tablename__ = "dataset_versions"
+
+    version_id: Mapped[str] = mapped_column(String(96), primary_key=True)  # {dataset_id}@v{n}
+    dataset_id: Mapped[str] = mapped_column(String(64), index=True)
+    content_sha256: Mapped[str] = mapped_column(String(80), index=True)
+    path: Mapped[str] = mapped_column(Text, default="")
+    size: Mapped[int] = mapped_column(Integer, default=0)
+    annotated_count: Mapped[int] = mapped_column(Integer, default=0)  # cases with relevant_ids
+    created_at: Mapped[str] = mapped_column(String(64), default="")

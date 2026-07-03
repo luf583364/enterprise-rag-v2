@@ -1,0 +1,44 @@
+"""P7-4: Span model — real execution-time stage records, OTel-compatible naming.
+
+These are recorded AT execution time around the chat pipeline's existing stage
+boundaries (context / route / retrieval / answer) — never fabricated from
+aggregates after the fact (the P2 review explicitly banned synthesizing spans
+from latency splits; that ban stands, this is the real thing replacing it).
+
+Naming law (OTel-compatible so a future exporter maps 1:1):
+- trace_id == the request_id the SSE contract already emits (one trace per
+  request; no separate id space).
+- span names are dot-namespaced stage names: chat.context, chat.route,
+  chat.retrieval, chat.answer, db.query. New stages follow the same pattern.
+- attributes carry ONLY sanitized aggregates (counts, route codes, booleans)
+  — never query text, answer text, or slot values. The restricted-class free
+  text lives in the query log / evidence store behind the P7-3 key gate;
+  spans stay core-class by construction so they can always be exported.
+
+Fire-and-forget like the query log (iron law #9: spans are NOT outbox class).
+"""
+
+from __future__ import annotations
+
+import uuid
+from pydantic import BaseModel, Field
+
+SPAN_SCHEMA_VERSION = 1
+
+
+def new_span_id() -> str:
+    return uuid.uuid4().hex[:16]
+
+
+class SpanRecord(BaseModel):
+    trace_id: str  # == request_id
+    span_id: str = Field(default_factory=new_span_id)
+    parent_span_id: str | None = None
+    name: str  # chat.context | chat.route | chat.retrieval | chat.answer | db.query
+    start_ts: str  # UTC ISO
+    end_ts: str
+    duration_ms: int = 0
+    status: str = "ok"  # ok | error
+    attributes: dict[str, str | int | bool] = Field(default_factory=dict)
+    release_id: str | None = None
+    schema_version: int = SPAN_SCHEMA_VERSION
