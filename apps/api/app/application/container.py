@@ -20,6 +20,7 @@ from app.core.app_config import get_app_config
 from app.core.config import get_settings
 from app.domain.db.catalog import build_query_catalog
 from app.infrastructure.ocr.factory import build_parser_router
+from app.infrastructure.persistence.experiment_store import InMemoryExperimentStore
 from app.domain.ingestion.job_store import InMemoryIngestionJobStore
 from app.domain.knowledge_base.registry import InMemoryKnowledgeRegistry
 from app.domain.observability.badcase import BadCaseStore
@@ -88,6 +89,7 @@ class Container:
         # are skeletons until Codex lands P0-1; flipping the flag before
         # that raises NotImplementedError by design (loud, not silent).
         if settings.persistence_backend == "sqlite":
+            from app.infrastructure.persistence.experiment_store import SqliteExperimentStore
             from app.infrastructure.persistence.sqlite_badcase import SqliteBadCaseStore
             from app.infrastructure.persistence.sqlite_registry import (
                 SqliteIngestionJobStore,
@@ -103,6 +105,7 @@ class Container:
             self.badcase_store = SqliteBadCaseStore(session_factory)
             self.jobs = SqliteIngestionJobStore(session_factory)
             self.file_quality_stats = SqliteQualityStatsStore(session_factory)
+            self.experiment_store = SqliteExperimentStore(session_factory)
         else:
             session_factory = None
             self.state_sessions = None
@@ -111,6 +114,7 @@ class Container:
             self.badcase_store = BadCaseStore()
             self.jobs = InMemoryIngestionJobStore()
             self.file_quality_stats = {}
+            self.experiment_store = InMemoryExperimentStore()
 
         self.mapping_registry, self.review_store, self.table_fact_repo = build_persistence_repos(
             settings.persistence_backend, settings.database_url, session_factory

@@ -155,3 +155,17 @@ class MessageRow(Base):
     citations_json: Mapped[list[Any] | None] = mapped_column(JSON, nullable=True)
     request_id: Mapped[str | None] = mapped_column(String(64), nullable=True)  # → trace lookup
     created_at: Mapped[str] = mapped_column(String(64), default="")
+
+
+class ExperimentRunRow(Base):
+    """P3-1: one offline run of the frozen dataset against a config. The run
+    itself is a pydantic `schemas.console.ExperimentRun` — stored as JSON since
+    candidates/failures are nested and this table only needs to be queryable
+    by run_id/created_at, not by individual metric (iron law #5: this table is
+    written only by the offline experiment path, never by the live chat path)."""
+
+    __tablename__ = "experiment_runs"
+
+    run_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    created_at: Mapped[str] = mapped_column(String(64), index=True)
+    payload_json: Mapped[dict[str, Any]] = mapped_column(JSON)

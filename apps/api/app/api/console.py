@@ -17,8 +17,13 @@ from __future__ import annotations
 from fastapi import APIRouter, Depends, HTTPException
 
 from app.api.auth import require_api_key
+from app.application import release_service
 from app.application.container import Container, get_container
+from app.application.experiment_service import ExperimentService
+from app.application.experiment_service import list_datasets as list_frozen_datasets
 from app.application.overview_service import OverviewService
+from app.application.retrieval_analysis_service import RetrievalAnalysisService
+from app.core.config import Settings, get_settings
 from app.core.flags import require_flag
 from app.schemas.console import (
     DatasetInfo,
@@ -76,7 +81,7 @@ def overview(container: Container = Depends(get_container)) -> OverviewPayload:
 
 @router.get("/model-experiments", response_model=ModelExperimentsPayload)
 def model_experiments(container: Container = Depends(get_container)) -> ModelExperimentsPayload:
-    raise _not_implemented("P3-1")
+    return ExperimentService(container.experiment_store).payload(container.kb_registry)
 
 
 @router.post("/model-experiments/run", response_model=ModelExperimentsPayload)
@@ -84,8 +89,13 @@ def run_model_experiment(
     req: ModelExperimentRunRequest, container: Container = Depends(get_container)
 ) -> ModelExperimentsPayload:
     """Run candidates against a frozen dataset + config. MUST NOT mutate any
-    live path (iron law #5: offline flywheel never touches serving)."""
-    raise _not_implemented("P3-1")
+    live path (iron law #5: offline flywheel never touches serving) — the
+    actual run builds its own throwaway Container + NullSink internally
+    (application/experiment_service.py); `container` here is only used for
+    the experiment_store (durable bookkeeping) and the KB list for options."""
+    service = ExperimentService(container.experiment_store)
+    service.run(req)
+    return service.payload(container.kb_registry)
 
 
 # --- P3-2 ---------------------------------------------------------------------
@@ -93,29 +103,34 @@ def run_model_experiment(
 
 @router.get("/retrieval-analysis", response_model=RetrievalAnalysisPayload)
 def retrieval_analysis(container: Container = Depends(get_container)) -> RetrievalAnalysisPayload:
-    raise _not_implemented("P3-2")
+    return RetrievalAnalysisService(
+        container.experiment_store, container.observability_sink
+    ).build()
 
 
 @router.post("/retrieval-analysis/generate", response_model=RetrievalAnalysisPayload)
 def generate_retrieval_analysis(
     filters: RetrievalFilters, container: Container = Depends(get_container)
 ) -> RetrievalAnalysisPayload:
-    raise _not_implemented("P3-2")
+    return RetrievalAnalysisService(
+        container.experiment_store, container.observability_sink
+    ).generate(filters)
 
 
 # --- P3-3 ---------------------------------------------------------------------
 
 
 @router.get("/releases", response_model=list[ReleaseInfo])
-def list_releases(container: Container = Depends(get_container)) -> list[ReleaseInfo]:
+def list_releases(settings: Settings = Depends(get_settings)) -> list[ReleaseInfo]:
     """Read-only light-snapshot Release list (owner-ratified model). Creation
-    is NOT exposed over HTTP in P3 — snapshots come from the release script."""
-    raise _not_implemented("P3-3")
+    is NOT exposed over HTTP in P3 — snapshots come from scripts/release/
+    snapshot.py; this only reads and hash-verifies its output."""
+    return release_service.list_releases(settings.release_manifest_dir)
 
 
 @router.get("/datasets", response_model=list[DatasetInfo])
-def list_datasets(container: Container = Depends(get_container)) -> list[DatasetInfo]:
-    raise _not_implemented("P3-3")
+def list_datasets() -> list[DatasetInfo]:
+    return list_frozen_datasets()
 
 
 # --- P4 -----------------------------------------------------------------------
