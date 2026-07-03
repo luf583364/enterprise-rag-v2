@@ -1,15 +1,22 @@
-"""P3-3: release snapshot (plan doc §P3-3).
+"""P3-3/P6: release snapshot (plan docs §P3-3 + platform_vision_p6plus §7).
 
 Produces a manifest fingerprinting the running config + query catalog +
-current index state, so `GET /api/admin/releases` has something real to
-read. This script is the *only* way a release manifest is created — there is
-no HTTP write route (release promotion stays a reviewed, out-of-band action,
+current index state + (P6) git commit, prompt version, and the configured
+model stack, so `GET /api/admin/releases` has something real to read and the
+live request path has a release_id to stamp onto every Trace/Audit record.
+This script is the *only* way a release manifest is created — there is no
+HTTP write route (release promotion stays a reviewed, out-of-band action,
 run by a human or CI step).
 
 `config_hash` deliberately excludes the `databases` block (real DB
 credentials live there) — hashing wouldn't leak the password itself, but
 excluding it removes any temptation to dictionary-attack a low-entropy
 password against the published hash. Everything else is non-secret shape.
+
+`index_map` is a per-KB *placeholder proxy* (hash of kb_id + collection +
+vector count), not a real index version — real per-KB index versioning is
+P8's job; this field is shaped so P8 can swap real version ids in without
+another manifest-format change.
 """
 
 from __future__ import annotations
@@ -17,6 +24,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import subprocess
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
@@ -38,9 +46,12 @@ def _sha256(payload: str) -> str:
 
 def build_manifest(*, notes: str = "") -> dict[str, Any]:
     _ensure_api_import_path()
+    from app.application.release_service import compute_manifest_hash
     from app.core.app_config import get_app_config
+    from app.core.config import get_settings
 
     app_config = get_app_config()
+    settings = get_settings()
 
     config_hash = _sha256(app_config.model_dump_json(exclude={"databases"}))
     catalog_hash = _sha256(
@@ -50,34 +61,70 @@ def build_manifest(*, notes: str = "") -> dict[str, Any]:
             ensure_ascii=False,
         )
     )
-    index_fingerprint = _index_fingerprint()
 
-    release_id = f"rel-{datetime.now(timezone.utc).strftime('%Y%m%d-%H%M%S')}"
-    return {
-        "release_id": release_id,
+    manifest: dict[str, Any] = {
+        "release_id": f"rel-{datetime.now(timezone.utc).strftime('%Y%m%d-%H%M%S')}",
         "created_at": datetime.now(timezone.utc).isoformat(),
         "config_hash": config_hash,
         "catalog_hash": catalog_hash,
-        "index_fingerprint": index_fingerprint,
-        "manifest_hash": _sha256(config_hash + catalog_hash + index_fingerprint),
+        "index_map": _index_map(),
+        "git_commit": _git_commit(),
+        "prompt_version": settings.prompt_version,
+        "model": _model_stack(app_config, settings),
         "active": True,
         "notes": notes,
     }
+    manifest["manifest_hash"] = compute_manifest_hash(manifest)
+    return manifest
 
 
-def _index_fingerprint() -> str:
-    """Count-based fingerprint of KB/vector state — no raw chunk text ever
-    enters this script, only (kb_id, vector_count) pairs."""
+def _git_commit() -> str:
+    try:
+        result = subprocess.run(
+            ["git", "rev-parse", "HEAD"],
+            cwd=_REPO_ROOT,
+            capture_output=True,
+            text=True,
+            timeout=10,
+        )
+        return result.stdout.strip() if result.returncode == 0 else ""
+    except OSError:
+        return ""
+
+
+def _model_stack(app_config: Any, settings: Any) -> dict[str, str]:
+    """The configured (not probed) model stack. `reranker` is honestly "none"
+    — NoopReranker is the only reranker wired up today."""
+    glm = app_config.llm.get("glm", {}) if isinstance(app_config.llm, dict) else {}
+    has_llm_key = bool(str(glm.get("api_key") or "").strip())
+    if settings.embedding_zhipu_api_key:
+        embedding = settings.embedding_zhipu_model
+    else:
+        embedding = settings.embedding_local_model_name or "none"
+    return {
+        "llm": str(glm.get("model") or "glm-4-flash") if has_llm_key else "none",
+        "embedding": embedding,
+        "reranker": "none",
+    }
+
+
+def _index_map() -> dict[str, str]:
+    """Per-KB placeholder fingerprint (see module docstring). No raw chunk
+    text ever enters this script — only (kb_id, collection, count)."""
     _ensure_api_import_path()
     from app.application.container import Container
 
     try:
         container = Container()
         kbs = sorted(container.kb_registry.list(), key=lambda kb: kb.kb_id)
-        parts = [f"{kb.kb_id}:{container.vector_store.count(kb.collection_name)}" for kb in kbs]
+        return {
+            kb.kb_id: _sha256(
+                f"{kb.kb_id}:{kb.collection_name}:{container.vector_store.count(kb.collection_name)}"
+            )
+            for kb in kbs
+        }
     except Exception:
-        parts = []
-    return _sha256("|".join(parts))
+        return {}
 
 
 def write_manifest(manifest: dict[str, Any], manifest_dir: Path) -> Path:

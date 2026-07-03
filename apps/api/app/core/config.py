@@ -71,6 +71,10 @@ class Settings(BaseSettings):
     # P3-3: release manifests (scripts/release/snapshot.py writes here; GET
     # /api/admin/releases only ever reads). No secrets — hashes only.
     release_manifest_dir: str = (_REPO_ROOT / "data" / "releases").as_posix()
+    # P6: config-driven prompt label recorded in release manifests. There is
+    # no real prompt-versioning system yet (out of scope until one exists);
+    # the owner bumps this string when prompts change materially.
+    prompt_version: str = "unversioned"
     # TM-3 advanced PDF (heavy deps, off by default — text-first + the needs_ocr
     # terminal state stay the default). Set a provider AND install the matching
     # optional extra to enable: ocr_provider=rapidocr (pip install -e .[ocr]),

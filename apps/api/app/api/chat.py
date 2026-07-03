@@ -32,6 +32,7 @@ async def chat(
                 observability_sink=container.observability_sink,
                 role=role,
                 generator=container.generator,
+                release_id=container.release_id,
             )
         )
     return await run_chat(
@@ -41,4 +42,5 @@ async def chat(
         observability_sink=container.observability_sink,
         role=role,
         generator=container.generator,
+        release_id=container.release_id,
     )

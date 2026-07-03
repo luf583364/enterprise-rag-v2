@@ -30,11 +30,13 @@ class DbService:
         catalog: QueryCatalog | None = None,
         default_role: str = "system",
         observability_sink: ObservabilitySink | None = None,
+        release_id: str | None = None,
     ) -> None:
         self._executor = executor
         self._catalog = catalog or build_query_catalog()
         self._default_role = default_role
         self._observability_sink = observability_sink or NullSink()
+        self._release_id = release_id
 
     def query(
         self,
@@ -147,6 +149,10 @@ class DbService:
         return protected
 
     def _record_audit(self, record: AuditRecord) -> None:
+        # P6: every audit row carries the pipeline release it ran under; one
+        # stamping point covers all four construction sites in query().
+        if record.release_id is None:
+            record.release_id = self._release_id
         try:
             self._observability_sink.record_audit(record)
         except Exception:

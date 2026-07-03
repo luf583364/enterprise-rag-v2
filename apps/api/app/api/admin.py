@@ -300,6 +300,7 @@ def _record_vector_clear_audit(container: Container, deleted: int, collection: s
                 outcome="ok",
                 reason="admin_clear",
                 latency_ms=0,
+                release_id=container.release_id,
             )
         )
     except Exception:

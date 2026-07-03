@@ -116,6 +116,13 @@ class Container:
             self.file_quality_stats = {}
             self.experiment_store = InMemoryExperimentStore()
 
+        # P6 reproducibility spine: pin the release that was active at process
+        # start; every QueryLogRecord/AuditRecord this process writes carries
+        # it. None when no snapshot exists (fresh dev env) — nothing breaks.
+        from app.application.release_service import current_release_id
+
+        self.release_id = current_release_id(settings.release_manifest_dir)
+
         self.mapping_registry, self.review_store, self.table_fact_repo = build_persistence_repos(
             settings.persistence_backend, settings.database_url, session_factory
         )
@@ -134,6 +141,7 @@ class Container:
             catalog=self.query_catalog,
             default_role=app_config.governed_query.default_role,
             observability_sink=self.observability_sink,
+            release_id=self.release_id,
         )
         # TM-1: tables are auto-inferred; high-confidence → facts, low → review
         # queue / kept as text. No column is ever guessed (D5 discipline).

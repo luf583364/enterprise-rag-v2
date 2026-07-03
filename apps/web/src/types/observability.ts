@@ -8,6 +8,10 @@ export interface QueryLogRecord {
   query_type: string;
   kb_id: string | null;
   db_query_id: string | null;
+  // P6 reproducibility spine (apps/api app/domain/observability/models.py):
+  // the pipeline release the request ran under. Optional: mocks and pre-P6
+  // records don't carry it.
+  release_id?: string | null;
   latency_ms: number;
   table_fact_hits: number;
   vector_hits: number;
@@ -23,6 +27,7 @@ export interface AuditRecord {
   ts: string;
   db_slot: string;
   query_id: string;
+  release_id?: string | null; // P6: see QueryLogRecord.release_id
   query_type: string;
   slot_keys: string[];
   row_count: number;

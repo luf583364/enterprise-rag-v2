@@ -105,3 +105,101 @@ RequestContext (immutable per request): request_id, trace_id, session_id,
    built platform-agnostic so the target can be chosen at P11 time.
 5. Still owner-only business truths: role→query/field matrix, per-source data
    classification, secret storage choice.
+
+## 7. Reconciliation update (Claude, 2026-07-03, before starting P6)
+
+Between this doc (2026-07-01) and now, the user redirected priority to a
+**separate P0–P4 alignment plan** (`p0_p4_alignment_plan.md`) that reused the
+same phase numbers for different scope (make the already-built frontend
+actually work end to end) — P6–P11 stayed parked per the user's own
+instruction at the time. That plan is now fully shipped (all gates green, all
+phases live-validated and committed — see `docs/reports/p0_report.md` through
+`p4_report.md`). Before writing any P6 code, re-verified the three things this
+doc's sequencing law and keystone section assumed:
+
+**a) "Finish V2 P5 first" — the tooling exists, was never run, and turns out not
+to matter for P6.** `app/core/gray_release.py` + `app/application/shadow_compare.py`
++ `scripts/maintenance/smoke_test.py` are real and fully tested (7/7 pass), but
+`route_to_v2()` is never called from any live route — no gray-release cutover
+has ever actually happened, and no `v1_v2_comparison.md` report exists anywhere.
+The reason the sequencing law wanted P5 done first was specifically to force
+**"config is self-contained, no V1 reads"** before building an immutable-release
+model on top of it. Checked that directly: `app/infrastructure/v1_config.py`
+(`load_v1_section`/`load_v1_env`, read V1's YAML/`.env` at runtime) has **zero
+call sites anywhere in the app** — not imported by anything, not even its own
+tests exist. It's dead code. `app/core/config_autofill.py` reads V1's config
+tree too, but only from its own test and its own docstring says so: *"This is a
+migration helper, not runtime coupling. Runtime still reads only the unified V2
+application config."* **Conclusion: the coupling the sequencing law was
+protecting against doesn't exist in the running app.** V2's config is already
+self-contained. Nothing blocks P6 on this axis. (`v1_config.py` being fully dead
+is worth deleting as small housekeeping, tracked as a note in P6's report, not a
+prerequisite.)
+
+**b) P6's keystone ("PipelineRelease": config snapshot + manifest_hash) is
+half-built already, via P3-3, not from P6 — same underlying gap, different name.**
+P3-3 (`scripts/release/snapshot.py` + `GET /api/admin/releases`) already produces
+exactly the "auto-snapshot dev release" this doc's §2 proposal 3 asked for:
+`release_id`, `created_at`, a `config_hash` (config minus secrets), a
+`catalog_hash`, an `index_fingerprint`, a combined `manifest_hash`, and an
+`active` flag with "exactly one active" enforced. Field-by-field against this
+doc's §4 sketch:
+
+| Sketch field | P3-3 has it? | Gap |
+|---|---|---|
+| `release_id` | ✅ (different id format, cosmetic) | — |
+| `created_at` | ✅ | — |
+| `config_manifest_hash` | 🟡 as `config_hash`, scoped narrower (excludes `databases` deliberately) | rename/document, not a real gap |
+| `git_commit` | ❌ | real gap — add |
+| `index_map: {kb_id: index_version}` | 🟡 as one opaque combined `index_fingerprint` over all KBs | real gap — needs a per-KB breakdown; see (c) |
+| `prompt_version` | ❌ (no prompt-versioning concept exists anywhere in V2 yet) | real gap — add as a single config-driven string, not a real versioning system (that's out of scope) |
+| `model: {llm, embedding, reranker}` | ❌ (baked into `config_hash` opaquely, not surfaced) | real gap — surface explicitly (`settings.embedding_zhipu_model`, the LLM generator's configured model, `"none"` for reranker — `NoopReranker` is genuinely the only reranker wired up today, so say so honestly) |
+| **Stamping `release_id` onto every Trace/Audit record** (§4 `RequestContext`) | ❌ — P3-3 is a pure offline snapshot, never touched by the live request path | **this is the actual core of "reproducibility spine," not the manifest file itself** |
+
+The real, non-duplicative P6 work is: (1) extend the manifest with the four
+missing fields above, (2) add a `current_release_id()` accessor the live
+request path can cheaply read, (3) stamp it onto `QueryLogRecord`/`AuditRecord`
+as a new optional field (additive — doesn't touch the frozen SSE contract,
+same precedent as every field P1/P2 already added to those two models).
+(1) alone without (2)+(3) would just be "a nicer file nobody reads."
+
+**c) "Index-versioned collections" is bigger than "small change" — the
+prerequisite it assumes doesn't exist yet, so it doesn't belong in a *light* P6.**
+Checked `domain/knowledge_base/registry.py`: a `KnowledgeBase` already declares
+`collection_name = f"kb_{kb_id}"` — looks like per-KB collections were the
+original intent. But `application/container.py` never uses it: ingestion and
+retrieval both hardcode a single shared `_COLLECTION = "kb_default"` for every
+KB, differentiated only by a `kb_id` metadata filter at query time. So
+"index-versioned collections" is actually two gaps stacked: the base per-KB
+routing was never wired, and there's no version identifier to append even if it
+were. Properly fixing this touches the ingestion pipeline, `RetrievalPlanner`,
+and the `VectorStore` protocol — real, valuable, but not "light," and it's
+already correctly slotted as P8's job ("KB / index versioning") in this doc's
+own §3 table. **Recommendation: leave it to P8; P6's `index_map` field uses a
+lightweight proxy (per-KB vector-count hash, not a real index_version) and says
+so in its own field description, so it's honest about being a placeholder for
+what P8 will make real** — same honesty pattern as P3's Recall/MRR/nDCG
+placeholders.
+
+### Updated P6 scope (supersedes §3's P6 row for this pass)
+
+1. Extend the release manifest (`scripts/release/snapshot.py` +
+   `application/release_service.py` + `ReleaseInfo` schema): add `git_commit`,
+   `prompt_version`, `model {llm, embedding, reranker}`, reshape
+   `index_fingerprint` → `index_map: {kb_id: hash}` (still a placeholder proxy,
+   documented as such — real per-KB index versioning is P8).
+2. `current_release_id()` — reads the active manifest (cached, cheap), used by
+   the live request path.
+3. Stamp `release_id` onto `QueryLogRecord` and `AuditRecord` (new optional
+   field, additive, mirrors iron law #2's mirror checklist — TS types + gate
+   tests updated together). SSE wire contract untouched.
+4. Delete the dead `app/infrastructure/v1_config.py` (zero call sites, confirmed
+   above) as housekeeping — noted in the P6 report, not hidden in an unrelated
+   diff.
+5. **Not doing in P6** (unchanged from this doc's §5): full Release state
+   machine, index-versioned collections (→ P8), Trace Outbox/Span model (→ P7),
+   anything requiring the "run P5 live shadow-compare" gate (shown above to be
+   moot for this specific keystone).
+
+Pending owner confirmation before writing code (same protocol as every prior
+phase kickoff this project has used).

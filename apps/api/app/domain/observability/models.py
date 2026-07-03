@@ -38,6 +38,10 @@ class QueryLogRecord(BaseModel):
     query_type: str
     kb_id: str | None = None
     db_query_id: str | None = None
+    # P6 reproducibility spine: the pipeline release this request ran under
+    # (None when no release snapshot exists — e.g. fresh dev environments).
+    # Additive; schema_version stays 1 for optional-field additions.
+    release_id: str | None = None
     latency_ms: int
     table_fact_hits: int = 0
     vector_hits: int = 0
@@ -58,6 +62,7 @@ class AuditRecord(BaseModel):
     ts: str = Field(default_factory=utc_now_iso)
     db_slot: str
     query_id: str
+    release_id: str | None = None  # P6: see QueryLogRecord.release_id
     query_type: str
     slot_keys: list[str] = Field(default_factory=list)
     row_count: int = 0

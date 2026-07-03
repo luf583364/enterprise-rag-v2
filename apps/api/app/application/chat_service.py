@@ -125,11 +125,12 @@ async def run_chat_stream(
     observability_sink: ObservabilitySink | None = None,
     role: str | None = None,
     generator: Any | None = None,
+    release_id: str | None = None,
 ) -> AsyncIterator[BaseModel]:
     request_id = str(uuid.uuid4())
     started = time.monotonic()
     sink = observability_sink or NullSink()
-    query_log = _QueryLogState(kb_id=request.kb_id)
+    query_log = _QueryLogState(kb_id=request.kb_id, release_id=release_id)
     yield StartEvent(
         request_id=request_id,
         session_id=request.session_id,
@@ -217,6 +218,7 @@ async def run_chat_stream(
 @dataclass
 class _QueryLogState:
     kb_id: str | None = None
+    release_id: str | None = None
     route: str = ""
     query_type: str = "unknown"
     db_query_id: str | None = None
@@ -241,6 +243,7 @@ class _QueryLogState:
             route=self.route,
             query_type=self.query_type,
             kb_id=self.kb_id,
+            release_id=self.release_id,
             db_query_id=self.db_query_id,
             latency_ms=latency_ms,
             table_fact_hits=self.table_fact_hits,
@@ -418,6 +421,7 @@ async def run_chat(
     observability_sink: ObservabilitySink | None = None,
     role: str | None = None,
     generator: Any | None = None,
+    release_id: str | None = None,
 ) -> ChatResponse:
     answer_parts: list[str] = []
     citations = []
@@ -431,6 +435,7 @@ async def run_chat(
         observability_sink=observability_sink,
         role=role,
         generator=generator,
+        release_id=release_id,
     ):
         if isinstance(event, AnswerDeltaEvent):
             answer_parts.append(event.content)
