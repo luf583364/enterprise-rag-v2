@@ -1,4 +1,4 @@
-import type { BadCaseRecord, QueryLogRecord } from "@/types/observability";
+import type { AuditRecord, BadCaseRecord, QueryLogRecord } from "@/types/observability";
 
 export type PageState = "loading" | "ready" | "empty" | "error" | "permission-denied";
 
@@ -184,6 +184,20 @@ export interface OverviewPayload {
   anomalies: QueryLogRecord[];
   pendingBadCases: BadCaseRecord[];
   kbHealth: OverviewKbHealth[];
+}
+
+// P2-1: query + its joined audit rows (GET /api/observability/queries/{id}).
+export interface QueryDetail {
+  query: QueryLogRecord;
+  audit: AuditRecord[];
+}
+
+// P2-2: auto-screened bad-case candidate (read-only; capturing into the
+// BadCase queue stays a human action outside this endpoint).
+export type BadCandidateReason = "refused" | "no_hits" | "slow";
+
+export interface BadCandidate extends QueryLogRecord {
+  candidate_reason: BadCandidateReason;
 }
 
 export type ConsoleApiErrorKind = "permission-denied" | "empty" | "error";

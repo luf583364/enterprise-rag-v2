@@ -30,9 +30,18 @@ class IsolationBlocked(Exception):
         self.score = score
 
 
+class BadCaseNotPending(Exception):
+    """A case already promoted or rejected cannot transition again (P2-4)."""
+
+    def __init__(self, case_id: str, current_status: str) -> None:
+        super().__init__(f"badcase {case_id} is {current_status}, not pending")
+        self.case_id = case_id
+        self.current_status = current_status
+
+
 class BadCaseRecord(BaseModel):
     case_id: str
-    status: Literal["pending", "promoted"] = "pending"
+    status: Literal["pending", "promoted", "rejected"] = "pending"
     query: str
     label: str = ""
     metadata: dict[str, Any] = Field(default_factory=dict)
@@ -67,6 +76,8 @@ class BadCaseStore:
 
     def promote(self, case_id: str, *, frozen_eval_texts: list[str]) -> BadCaseRecord:
         record = self._cases[case_id]
+        if record.status != "pending":
+            raise BadCaseNotPending(case_id, record.status)
         assert_isolated(record.query, frozen_eval_texts)
         promoted = record.model_copy(
             update={
@@ -76,6 +87,15 @@ class BadCaseStore:
         )
         self._cases[case_id] = promoted
         return promoted
+
+    def reject(self, case_id: str) -> BadCaseRecord:
+        """Terminal, no isolation check (rejecting never touches frozen eval)."""
+        record = self._cases[case_id]
+        if record.status != "pending":
+            raise BadCaseNotPending(case_id, record.status)
+        rejected = record.model_copy(update={"status": "rejected"})
+        self._cases[case_id] = rejected
+        return rejected
 
 
 def assert_isolated(candidate: str, frozen_eval_texts: list[str]) -> None:

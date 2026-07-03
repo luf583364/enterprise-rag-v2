@@ -7,6 +7,7 @@ TODO where the API-key dependency will be attached.
 from __future__ import annotations
 
 import json
+import math
 from pathlib import Path
 from typing import Any, Literal
 
@@ -15,10 +16,15 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from app.api.auth import require_api_key
 from app.application.container import Container, get_container
 from app.core.flags import require_flag
-from app.domain.observability.badcase import IsolationBlocked
+from app.domain.observability.badcase import BadCaseNotPending, IsolationBlocked
+from app.domain.observability.models import AuditRecord, QueryLogRecord
 
 _REPO_ROOT = Path(__file__).resolve().parents[4]
 _FROZEN_EVAL = _REPO_ROOT / "tests" / "evaluation" / "regression_cases_v2.jsonl"
+
+# P2-2: candidate screening thresholds (V1 semantics — see plan doc).
+_CANDIDATE_LATENCY_MS = 5000
+_HIT_SENSITIVE_ROUTES = {"doc", "hybrid"}
 
 router = APIRouter(
     prefix="/api/observability",
@@ -81,7 +87,17 @@ def query_detail(request_id: str, container: Container = Depends(get_container))
     window. (Span-level events stay out of scope until the sink records them;
     do not fabricate spans from aggregates — the frontend already derives its
     display timeline client-side.)"""
-    raise _p2_not_implemented("P2-1")
+    queries = _read_queries(container, limit=1000)
+    query = next((record for record in queries if record.request_id == request_id), None)
+    if query is None:
+        raise HTTPException(status_code=404, detail=f"unknown request_id: {request_id}")
+    audit = [
+        record for record in _read_audit(container, limit=1000) if record.request_id == request_id
+    ]
+    return {
+        "query": query.model_dump(mode="json"),
+        "audit": [record.model_dump(mode="json") for record in audit],
+    }
 
 
 @router.get("/bad-candidates")
@@ -93,23 +109,45 @@ def bad_candidates(
     refused==True, or zero retrieval hits on doc/hybrid routes, or
     latency_ms > 5000. Returns QueryLogRecord dicts + a `candidate_reason`
     field. Read-only — capture into the store stays a human action."""
-    raise _p2_not_implemented("P2-2")
+    candidates: list[dict[str, Any]] = []
+    for record in _read_queries(container, limit=1000):
+        reason = _candidate_reason(record)
+        if reason is None:
+            continue
+        payload = record.model_dump(mode="json")
+        payload["candidate_reason"] = reason
+        candidates.append(payload)
+    candidates.reverse()  # newest-first review queue
+    return candidates[:limit]
 
 
 @router.get("/router-report")
 def router_report(container: Container = Depends(get_container)) -> dict[str, Any]:
     """P2-3: route distribution + refusal rate + per-route p50/p95 over the
     sink window, grouped by day. Pure aggregation of read_queries."""
-    raise _p2_not_implemented("P2-3")
+    records = _read_queries(container, limit=2000)
+    return {
+        "routes": _route_distribution(records),
+        "days": _daily_breakdown(records),
+    }
 
 
 @router.post("/badcases/{case_id}/reject", dependencies=[Depends(require_api_key)])
 def reject_badcase(case_id: str, container: Container = Depends(get_container)) -> dict[str, Any]:
-    """P2-4: mark a pending case rejected (terminal). Requires extending
-    BadCaseRecord.status with "rejected" — a contract change: update the
-    domain model + web types/observability.ts + mock + this route + gate test
-    together (iron law #4)."""
-    raise _p2_not_implemented("P2-4")
+    """P2-4: mark a pending case rejected (terminal). No isolation check —
+    rejecting never touches the frozen eval set."""
+    try:
+        rejected = container.badcase_store.reject(case_id)
+    except KeyError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="badcase not found"
+        ) from exc
+    except BadCaseNotPending as exc:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={"code": "not_pending", "message": str(exc), "status": exc.current_status},
+        ) from exc
+    return rejected.model_dump(mode="json")
 
 
 @router.post("/badcases/{case_id}/promote", dependencies=[Depends(require_api_key)])
@@ -122,6 +160,11 @@ def promote_badcase(case_id: str, container: Container = Depends(get_container))
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND, detail="badcase not found"
         ) from exc
+    except BadCaseNotPending as exc:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={"code": "not_pending", "message": str(exc), "status": exc.current_status},
+        ) from exc
     except IsolationBlocked as exc:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
@@ -132,6 +175,81 @@ def promote_badcase(case_id: str, container: Container = Depends(get_container))
             },
         ) from exc
     return promoted.model_dump(mode="json")
+
+
+def _read_queries(container: Container, *, limit: int) -> list[QueryLogRecord]:
+    sink = container.observability_sink
+    reader = getattr(sink, "read_queries", None)
+    if reader is None:
+        return []
+    return list(reader(limit=limit))
+
+
+def _read_audit(container: Container, *, limit: int) -> list[AuditRecord]:
+    sink = container.observability_sink
+    reader = getattr(sink, "read_audit", None)
+    if reader is None:
+        return []
+    return list(reader(limit=limit))
+
+
+def _candidate_reason(record: QueryLogRecord) -> str | None:
+    if record.refused:
+        return "refused"
+    total_hits = record.table_fact_hits + record.vector_hits + record.rerank_hits
+    if record.route in _HIT_SENSITIVE_ROUTES and total_hits == 0:
+        return "no_hits"
+    if record.latency_ms > _CANDIDATE_LATENCY_MS:
+        return "slow"
+    return None
+
+
+def _route_distribution(records: list[QueryLogRecord]) -> list[dict[str, Any]]:
+    by_route: dict[str, list[QueryLogRecord]] = {}
+    for record in records:
+        by_route.setdefault(record.route, []).append(record)
+    total = len(records)
+    result: list[dict[str, Any]] = []
+    for route in sorted(by_route):
+        items = by_route[route]
+        latencies = sorted(item.latency_ms for item in items)
+        refused_count = sum(1 for item in items if item.refused)
+        result.append(
+            {
+                "route": route,
+                "count": len(items),
+                "share": round(len(items) / total, 4) if total else 0.0,
+                "refusal_rate": round(refused_count / len(items), 4) if items else 0.0,
+                "p50_ms": _percentile(latencies, 0.5),
+                "p95_ms": _percentile(latencies, 0.95),
+            }
+        )
+    return result
+
+
+def _daily_breakdown(records: list[QueryLogRecord]) -> list[dict[str, Any]]:
+    by_day: dict[str, list[QueryLogRecord]] = {}
+    for record in records:
+        by_day.setdefault(record.ts[:10], []).append(record)
+    result: list[dict[str, Any]] = []
+    for day in sorted(by_day):
+        items = by_day[day]
+        refused_count = sum(1 for item in items if item.refused)
+        result.append(
+            {
+                "date": day,
+                "count": len(items),
+                "refusal_rate": round(refused_count / len(items), 4) if items else 0.0,
+            }
+        )
+    return result
+
+
+def _percentile(sorted_values: list[int], fraction: float) -> int:
+    if not sorted_values:
+        return 0
+    index = max(math.ceil(len(sorted_values) * fraction) - 1, 0)
+    return int(sorted_values[index])
 
 
 def _load_frozen_eval_inputs() -> list[str]:

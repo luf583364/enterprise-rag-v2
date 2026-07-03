@@ -32,7 +32,7 @@ export interface AuditRecord {
   schema_version: number;
 }
 
-export type BadCaseStatus = "pending" | "promoted";
+export type BadCaseStatus = "pending" | "promoted" | "rejected";
 
 export interface BadCaseRecord {
   case_id: string;

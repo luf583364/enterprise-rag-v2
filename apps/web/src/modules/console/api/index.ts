@@ -2,13 +2,20 @@ import type { AuditRecord, BadCaseRecord, BadCaseStatus, QueryLogRecord } from "
 
 import { consoleFetchJson } from "@/modules/console/api/client";
 import { modelExperimentsMock } from "@/modules/console/api/mock/modelExperiments";
-import { auditLogsMock, badCasesMock, queryLogsMock } from "@/modules/console/api/mock/observability";
+import {
+  auditLogsMock,
+  badCandidatesMock,
+  badCasesMock,
+  queryLogsMock,
+} from "@/modules/console/api/mock/observability";
 import { overviewMock } from "@/modules/console/api/mock/overview";
 import { retrievalAnalysisMock } from "@/modules/console/api/mock/retrievalAnalysis";
 import type {
+  BadCandidate,
   ModelExperimentRunRequest,
   ModelExperimentsPayload,
   OverviewPayload,
+  QueryDetail,
   RetrievalAnalysisPayload,
   RetrievalFilters,
 } from "@/modules/console/api/types";
@@ -83,6 +90,29 @@ export async function getTraceQueries(limit = 200): Promise<QueryLogRecord[]> {
   return consoleFetchJson<QueryLogRecord[]>(`/api/observability/queries?limit=${limit}`);
 }
 
+export async function getQueryDetail(requestId: string): Promise<QueryDetail> {
+  if (useMock) {
+    const query = queryLogsMock.find((record) => record.request_id === requestId);
+    if (!query) {
+      throw new ConsoleApiError("error", "Trace 详情不存在。", 404);
+    }
+    return delay({
+      query,
+      audit: auditLogsMock.filter((record) => record.request_id === requestId),
+    });
+  }
+
+  return consoleFetchJson<QueryDetail>(`/api/observability/queries/${requestId}`);
+}
+
+export async function getBadCandidates(limit = 50): Promise<BadCandidate[]> {
+  if (useMock) {
+    return delay(badCandidatesMock.slice(0, limit));
+  }
+
+  return consoleFetchJson<BadCandidate[]>(`/api/observability/bad-candidates?limit=${limit}`);
+}
+
 export async function getAuditLogs(limit = 200): Promise<AuditRecord[]> {
   if (useMock) {
     return delay(auditLogsMock.slice(0, limit));
@@ -117,6 +147,25 @@ export async function promoteBadCase(caseId: string): Promise<BadCaseRecord> {
   }
 
   return consoleFetchJson<BadCaseRecord>(`/api/observability/badcases/${caseId}/promote`, {
+    method: "POST",
+  });
+}
+
+export async function rejectBadCase(caseId: string): Promise<BadCaseRecord> {
+  if (useMock) {
+    const target = badCaseState.find((record) => record.case_id === caseId);
+    if (!target) {
+      throw new ConsoleApiError("error", "Bad case 不存在。", 404);
+    }
+    if (target.status !== "pending") {
+      throw new ConsoleApiError("error", "该 Bad Case 已不是 pending 状态。", 409);
+    }
+    const next: BadCaseRecord = { ...target, status: "rejected" };
+    badCaseState = badCaseState.map((record) => (record.case_id === caseId ? next : record));
+    return delay(next);
+  }
+
+  return consoleFetchJson<BadCaseRecord>(`/api/observability/badcases/${caseId}/reject`, {
     method: "POST",
   });
 }

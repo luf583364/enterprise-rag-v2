@@ -17,7 +17,7 @@ from datetime import datetime, timezone
 
 from sqlalchemy import select
 
-from app.domain.observability.badcase import BadCaseRecord, assert_isolated
+from app.domain.observability.badcase import BadCaseNotPending, BadCaseRecord, assert_isolated
 from app.infrastructure.persistence.db import SessionFactory
 from app.infrastructure.persistence.tables import BadCaseRow
 
@@ -70,14 +70,30 @@ class SqliteBadCaseStore:
     def promote(self, case_id: str, *, frozen_eval_texts: list[str]) -> BadCaseRecord:
         """assert_isolated first (IsolationBlocked propagates untouched), then
         flip status→promoted + set promoted_at. KeyError when case_id absent
-        (matches in-memory store, which the route maps to 404)."""
+        (matches in-memory store, which the route maps to 404); BadCaseNotPending
+        when the case already left the pending state (route maps to 409)."""
         with self._sessions() as session:
             row = session.get(BadCaseRow, case_id)
             if row is None:
                 raise KeyError(case_id)
+            if row.status != "pending":
+                raise BadCaseNotPending(case_id, row.status)
             assert_isolated(row.query, frozen_eval_texts)
             row.status = "promoted"
             row.promoted_at = _now_iso()
+            session.commit()
+            return _to_record(row)
+
+    def reject(self, case_id: str) -> BadCaseRecord:
+        """Terminal, no isolation check. KeyError when case_id absent;
+        BadCaseNotPending when already promoted/rejected."""
+        with self._sessions() as session:
+            row = session.get(BadCaseRow, case_id)
+            if row is None:
+                raise KeyError(case_id)
+            if row.status != "pending":
+                raise BadCaseNotPending(case_id, row.status)
+            row.status = "rejected"
             session.commit()
             return _to_record(row)
 

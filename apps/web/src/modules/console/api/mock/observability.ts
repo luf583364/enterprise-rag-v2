@@ -1,5 +1,7 @@
 import type { AuditRecord, BadCaseRecord, QueryLogRecord } from "@/types/observability";
 
+import type { BadCandidate } from "@/modules/console/api/types";
+
 export const queryLogsMock: QueryLogRecord[] = [
   {
     request_id: "02e7cbed-7fd3-4455-816b-c3173375f69f",
@@ -167,5 +169,60 @@ export const badCasesMock: BadCaseRecord[] = [
     created_at: "2026-06-30T15:12:00Z",
     promoted_at: "2026-06-30T16:10:00Z",
     schema_version: 1,
+  },
+];
+
+// P2-2: auto-screened candidates — read-only, not yet captured into the queue above.
+export const badCandidatesMock: BadCandidate[] = [
+  {
+    request_id: "cand-refused-01",
+    ts: "2026-07-02T08:12:03Z",
+    route: "clarify",
+    query_type: "chat",
+    kb_id: "enterprise-default",
+    db_query_id: null,
+    latency_ms: 38,
+    table_fact_hits: 0,
+    vector_hits: 0,
+    rerank_hits: 0,
+    refused: true,
+    reason_codes: ["missing_subject"],
+    answer_preview: "需要更多信息才能回答，请补充你想追问的对象。",
+    schema_version: 1,
+    candidate_reason: "refused",
+  },
+  {
+    request_id: "cand-nohits-02",
+    ts: "2026-07-02T08:40:51Z",
+    route: "doc",
+    query_type: "pdf_text",
+    kb_id: "enterprise-default",
+    db_query_id: null,
+    latency_ms: 610,
+    table_fact_hits: 0,
+    vector_hits: 0,
+    rerank_hits: 0,
+    refused: false,
+    reason_codes: ["pdf_text"],
+    answer_preview: "未在当前知识库中找到相关证据。",
+    schema_version: 1,
+    candidate_reason: "no_hits",
+  },
+  {
+    request_id: "cand-slow-03",
+    ts: "2026-07-02T09:05:27Z",
+    route: "hybrid",
+    query_type: "doc_db",
+    kb_id: "enterprise-default",
+    db_query_id: "sales_order",
+    latency_ms: 6420,
+    table_fact_hits: 1,
+    vector_hits: 5,
+    rerank_hits: 4,
+    refused: false,
+    reason_codes: ["doc_keyword", "db_slot_detected"],
+    answer_preview: "先返回订单状态，再补充知识库中的提货限制说明（本次响应偏慢）。",
+    schema_version: 1,
+    candidate_reason: "slow",
   },
 ];
