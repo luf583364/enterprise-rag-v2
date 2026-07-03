@@ -56,6 +56,8 @@ def _admin_file(container: Container, job: IngestionJob) -> AdminFile:
         status=job.status.value,
         enabled=enabled,
         error=job.error,
+        stage=job.stage,
+        progress=job.progress,
     )
 
 

@@ -13,6 +13,8 @@ runs on vector chunks only, never on table-facts.
 
 from __future__ import annotations
 
+from typing import Callable
+
 from pydantic import BaseModel
 
 from app.application.mapping_resolution_service import MappingResolutionService
@@ -70,17 +72,32 @@ class IngestionService:
         self._mapping_resolution = mapping_resolution
 
     def ingest(
-        self, job: IngestionJob, path: str, *, doc_company: str | None = None
+        self,
+        job: IngestionJob,
+        path: str,
+        *,
+        doc_company: str | None = None,
+        on_stage: Callable[[IngestionJob], None] | None = None,
     ) -> IngestionResult:
+        """`on_stage` (P1-1) fires after every status transition below, so an
+        async caller can mirror stage/progress into the durable job store and
+        append a log line — the sync path (on_stage=None) is unchanged."""
         warnings: list[str] = []
+
+        def _report() -> None:
+            if on_stage is not None:
+                on_stage(job)
+
         try:
             job.transition_to(IngestionStatus.parsing)
+            _report()
             parser = self._parser_router.select(job.content_type, job.file_name)
             doc = parser.parse(
                 path, file_id=job.file_id, file_name=job.file_name, content_type=job.content_type
             )
 
             job.transition_to(IngestionStatus.chunked)
+            _report()
             # Real XLSX/DOCX parsers emit raw_matrix with rows=[]; preprocess
             # before rendering text evidence so table knowledge cannot vanish
             # when TableFact inference falls back or waits for review.
@@ -103,6 +120,7 @@ class IngestionService:
 
             if not kept_records:
                 job.fail("NO_TEXT_EVIDENCE: parser produced no retrievable prose or table text")
+                _report()
                 return IngestionResult(
                     job=job,
                     warnings=warnings + [job.error or "NO_TEXT_EVIDENCE"],
@@ -120,8 +138,10 @@ class IngestionService:
             else:
                 facts = []
             job.transition_to(IngestionStatus.indexed)
+            _report()
 
             job.transition_to(IngestionStatus.ready)
+            _report()
             return IngestionResult(
                 job=job,
                 chunk_count=len(kept_records),
@@ -132,9 +152,11 @@ class IngestionService:
             )
         except NeedsOcrError as exc:
             job.needs_ocr(str(exc))
+            _report()
             return IngestionResult(job=job, warnings=warnings + [str(exc)])
         except Exception as exc:
             job.fail(str(exc))
+            _report()
             return IngestionResult(job=job, warnings=warnings + [str(exc)])
 
     def _build_facts(

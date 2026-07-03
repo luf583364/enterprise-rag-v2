@@ -13,8 +13,12 @@ import type {
   AuditRecord,
   CollectionStat,
   FileChunksResponse,
+  IngestionJob,
   QueryLogRecord,
 } from "@/types/admin";
+
+// P1-1: terminal IngestionStatus values — polling stops here, progress=100.
+const TERMINAL_JOB_STATUSES = new Set(["ready", "failed", "needs_ocr"]);
 
 export const useAdminStore = defineStore("admin", () => {
   const auth = useAuthStore();
@@ -117,13 +121,49 @@ export const useAdminStore = defineStore("admin", () => {
     uploading.value = true;
     error.value = null;
     try {
-      await adminApi.uploadDocument(apiKey.value, selectedKbId.value, file, docCompany);
+      const job = await adminApi.uploadDocument(apiKey.value, selectedKbId.value, file, docCompany);
       await selectKb(selectedKbId.value);
+      // Async pipeline (P1-1): don't block the dropzone on the full ingest —
+      // poll in the background and patch the file row's progress in place.
+      void pollJobUntilDone(job.job_id);
     } catch (caught) {
       error.value = caught instanceof Error ? caught.message : String(caught);
     } finally {
       uploading.value = false;
     }
+  }
+
+  async function pollJobUntilDone(jobId: string, intervalMs = 900, maxAttempts = 200): Promise<void> {
+    for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
+      await sleep(intervalMs);
+      let job: IngestionJob;
+      try {
+        job = await adminApi.getJob(apiKey.value, jobId);
+      } catch {
+        return; // best-effort polling: stop quietly on a network/404 error
+      }
+      patchFileFromJob(job);
+      if (TERMINAL_JOB_STATUSES.has(job.status)) {
+        if (selectedFileId.value === job.file_id) {
+          await loadFileDetail(job.file_id);
+        }
+        return;
+      }
+    }
+  }
+
+  function patchFileFromJob(job: IngestionJob): void {
+    const index = files.value.findIndex((file) => file.file_id === job.file_id);
+    if (index === -1) {
+      return;
+    }
+    files.value[index] = {
+      ...files.value[index],
+      status: job.status,
+      error: job.error,
+      stage: job.stage,
+      progress: job.progress,
+    };
   }
 
   async function run(action: () => Promise<void>): Promise<void> {
@@ -164,3 +204,7 @@ export const useAdminStore = defineStore("admin", () => {
     uploadDocument,
   };
 });
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}

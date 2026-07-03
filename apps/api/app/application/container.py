@@ -20,6 +20,7 @@ from app.core.app_config import get_app_config
 from app.core.config import get_settings
 from app.domain.db.catalog import build_query_catalog
 from app.infrastructure.ocr.factory import build_parser_router
+from app.domain.ingestion.job_store import InMemoryIngestionJobStore
 from app.domain.knowledge_base.registry import InMemoryKnowledgeRegistry
 from app.domain.observability.badcase import BadCaseStore
 from app.domain.retrieval.planner import RetrievalPlanner
@@ -108,7 +109,7 @@ class Container:
             self.kb_registry = InMemoryKnowledgeRegistry()
             self.vector_store = InMemoryVectorStore(embedder=self.embedding_provider)
             self.badcase_store = BadCaseStore()
-            self.jobs = {}
+            self.jobs = InMemoryIngestionJobStore()
             self.file_quality_stats = {}
 
         self.mapping_registry, self.review_store, self.table_fact_repo = build_persistence_repos(

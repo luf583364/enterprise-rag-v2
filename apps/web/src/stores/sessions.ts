@@ -1,5 +1,7 @@
 import { defineStore } from "pinia";
 import { computed, ref } from "vue";
+import { sessionsApi } from "@/api/sessions";
+import type { SessionDTO } from "@/types/sessions";
 
 export interface ChatSession {
   id: string;
@@ -28,6 +30,7 @@ export const useSessionsStore = defineStore("sessions", () => {
     qa: DEFAULT_QA_SESSION_ID,
   });
   const activeSessionId = computed(() => activeSessionIds.value.qa);
+  let hydrationStarted = false;
 
   const activeSession = computed(() =>
     sessions.value.find((session) => session.id === activeSessionId.value) ?? sessionsByType("qa")[0],
@@ -56,7 +59,37 @@ export const useSessionsStore = defineStore("sessions", () => {
     };
     sessions.value.unshift(next);
     activeSessionIds.value[type] = next.id;
+    // API-first + local fallback (P1-2 plan doc): the local session is
+    // already usable; mirroring to the server is best-effort and must never
+    // block or fail the local create (backend 501 / offline both silent).
+    void sessionsApi
+      .create({ session_id: next.id, session_type: next.type, title: next.title })
+      .catch(() => {});
     return next;
+  }
+
+  /** Hydrate the local session list from the server once per app load. Silently
+   * keeps the local-only defaults when the backend 501s or is unreachable. */
+  async function ensureHydrated(): Promise<void> {
+    if (hydrationStarted) {
+      return;
+    }
+    hydrationStarted = true;
+    try {
+      const remote = await sessionsApi.list();
+      if (remote.length === 0) {
+        return;
+      }
+      sessions.value = remote.map(toChatSession);
+      for (const type of ["dialogue", "qa"] as SessionType[]) {
+        const newest = sessionsByType(type)[0];
+        if (newest) {
+          activeSessionIds.value[type] = newest.id;
+        }
+      }
+    } catch {
+      // backend 501 or offline — keep the local-only default sessions
+    }
   }
 
   function selectSession(sessionId: string, locked: boolean): boolean {
@@ -75,6 +108,7 @@ export const useSessionsStore = defineStore("sessions", () => {
       return false;
     }
     session.title = nextTitle;
+    void sessionsApi.rename(sessionId, { title: nextTitle }).catch(() => {});
     return true;
   }
 
@@ -89,6 +123,8 @@ export const useSessionsStore = defineStore("sessions", () => {
         deletedWasActive: false,
       };
     }
+
+    void sessionsApi.remove(sessionId).catch(() => {});
 
     const type = session.type;
     const typedSessions = sessionsByType(type);
@@ -134,6 +170,7 @@ export const useSessionsStore = defineStore("sessions", () => {
     selectSession,
     renameSession,
     deleteSession,
+    ensureHydrated,
   };
 });
 
@@ -143,5 +180,14 @@ function defaultSession(type: SessionType): ChatSession {
     title: type === "dialogue" ? "普通对话" : "Default",
     createdAt: new Date(0).toISOString(),
     type,
+  };
+}
+
+function toChatSession(dto: SessionDTO): ChatSession {
+  return {
+    id: dto.session_id,
+    title: dto.title,
+    createdAt: dto.created_at,
+    type: dto.session_type,
   };
 }

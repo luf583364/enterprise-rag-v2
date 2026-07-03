@@ -23,6 +23,10 @@ class SessionDTO(BaseModel):
 class CreateSessionRequest(BaseModel):
     session_type: SessionType
     title: str = ""
+    # Optional client-supplied id: the frontend is the id authority (it must
+    # work fully offline-local), the server just mirrors whatever id the
+    # client already uses. Falls back to a server-generated id when absent.
+    session_id: str | None = None
 
 
 class RenameSessionRequest(BaseModel):

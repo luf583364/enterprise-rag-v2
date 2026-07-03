@@ -56,11 +56,15 @@ async function uploadMultipart(
   apiKey: string,
   file: File,
   docCompany: string,
+  asyncMode: boolean,
 ): Promise<IngestionJob> {
   const form = new FormData();
   form.set("file", file);
   if (docCompany) {
     form.set("doc_company", docCompany);
+  }
+  if (asyncMode) {
+    form.set("async_mode", "true");
   }
   const res = await fetch(url, {
     method: "POST",
@@ -100,6 +104,12 @@ export const adminApi = {
     send<ActionResult>(`/api/admin/files/${fileId}/reprocess`, "POST", apiKey),
   downloadFile: (apiKey: string, fileId: string) =>
     downloadBlob(`/api/admin/files/${fileId}/download`, apiKey),
-  uploadDocument: (apiKey: string, kbId: string, file: File, docCompany: string) =>
-    uploadMultipart(`/api/knowledge-bases/${kbId}/documents`, apiKey, file, docCompany),
+  uploadDocument: (apiKey: string, kbId: string, file: File, docCompany: string, asyncMode = true) =>
+    uploadMultipart(`/api/knowledge-bases/${kbId}/documents`, apiKey, file, docCompany, asyncMode),
+
+  // P1-1: async upload polling (documents.py — no API key required server-side,
+  // but sending it is harmless and keeps one auth convention on the client).
+  getJob: (apiKey: string, jobId: string) => getJson<IngestionJob>(`/api/documents/${jobId}`, apiKey),
+  getJobLogs: (apiKey: string, jobId: string) =>
+    getJson<{ ts: string; stage: string; message: string }[]>(`/api/documents/${jobId}/logs`, apiKey),
 };

@@ -1,6 +1,7 @@
 import { defineStore } from "pinia";
 import { computed, ref } from "vue";
 import { streamChat } from "@/api/chat";
+import { sessionsApi } from "@/api/sessions";
 import { useAuthStore } from "@/stores/auth";
 import type {
   ChatEvent,
@@ -12,6 +13,7 @@ import type {
   TableEvent,
   WarningEvent,
 } from "@/types/events";
+import type { MessageDTO } from "@/types/sessions";
 
 export type MessageRole = "user" | "assistant";
 export type MessageStatus = "streaming" | "complete" | "error";
@@ -52,6 +54,7 @@ export const useChatStore = defineStore("chat", () => {
   let activeAssistantId: string | null = null;
   let activeStreamSessionId: string | null = null;
   let abortController: AbortController | null = null;
+  const hydratedSessions = new Set<string>();
 
   function selectSession(targetSessionId: string): boolean {
     ensureSession(targetSessionId);
@@ -61,7 +64,44 @@ export const useChatStore = defineStore("chat", () => {
     sessionId.value = targetSessionId;
     trace.value = emptyTrace(targetSessionId);
     activeAssistantId = null;
+    void hydrateMessages(targetSessionId);
     return true;
+  }
+
+  /** Best-effort load of server-persisted history (P1-2) — only fills in when
+   * this session has no local messages yet, never clobbers in-flight state. */
+  async function hydrateMessages(targetSessionId: string): Promise<void> {
+    if (hydratedSessions.has(targetSessionId)) {
+      return;
+    }
+    hydratedSessions.add(targetSessionId);
+    if ((messagesBySession.value[targetSessionId]?.length ?? 0) > 0) {
+      return;
+    }
+    try {
+      const remote = await sessionsApi.listMessages(targetSessionId);
+      if (remote.length > 0 && (messagesBySession.value[targetSessionId]?.length ?? 0) === 0) {
+        messagesBySession.value[targetSessionId] = remote.map(toChatMessage);
+      }
+    } catch {
+      // backend 501 / offline / unknown session — stay on local-only history
+    }
+  }
+
+  async function persistMessage(
+    targetSessionId: string,
+    message: { role: MessageRole; content: string; citations?: CitationItem[]; requestId?: string },
+  ): Promise<void> {
+    try {
+      await sessionsApi.appendMessage(targetSessionId, {
+        role: message.role,
+        content: message.content,
+        citations: message.citations,
+        request_id: message.requestId,
+      });
+    } catch {
+      // best-effort durability — chat must never block or error on this
+    }
   }
 
   function beginTurn(targetSessionId: string, content: string): void {
@@ -79,6 +119,9 @@ export const useChatStore = defineStore("chat", () => {
       citations: [],
       status: "complete",
     });
+    hydratedSessions.add(targetSessionId);
+    void persistMessage(targetSessionId, { role: "user", content });
+
     currentMessages().push({
       id: activeAssistantId,
       role: "assistant",
@@ -225,10 +268,19 @@ export const useChatStore = defineStore("chat", () => {
 
   function sealAssistant(status: MessageStatus): void {
     const assistant = activeAssistant();
+    const targetSessionId = activeStreamSessionId ?? sessionId.value;
     if (assistant) {
       assistant.status = status;
       if (!assistant.content && status === "complete") {
         assistant.content = "已完成，但没有生成可展示内容。";
+      }
+      if (status === "complete") {
+        void persistMessage(targetSessionId, {
+          role: "assistant",
+          content: assistant.content,
+          citations: assistant.citations,
+          requestId: assistant.requestId,
+        });
       }
     }
     isStreaming.value = false;
@@ -295,4 +347,15 @@ function toHistory(messages: ChatMessage[]): ChatTurn[] {
 
 function newMessageId(prefix: MessageRole): string {
   return `${prefix}-${crypto.randomUUID()}`;
+}
+
+function toChatMessage(dto: MessageDTO): ChatMessage {
+  return {
+    id: dto.message_id,
+    role: dto.role,
+    content: dto.content,
+    requestId: dto.request_id ?? undefined,
+    status: "complete",
+    citations: dto.citations ?? [],
+  };
 }
