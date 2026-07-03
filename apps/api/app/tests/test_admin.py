@@ -63,6 +63,7 @@ def test_admin_file_lifecycle_download_chunks_and_reprocess(tmp_path):
     try:
         files = client.get("/api/admin/kb/kb1/files", headers=headers).json()
         assert files[0]["enabled"] is True
+        assert files[0]["chunk_count"] >= 1
 
         chunks = client.get("/api/admin/files/f1/chunks", headers=headers).json()
         assert chunks["file_id"] == "f1"

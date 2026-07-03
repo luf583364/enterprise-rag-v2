@@ -109,20 +109,19 @@ def _model_stack(app_config: Any, settings: Any) -> dict[str, str]:
 
 
 def _index_map() -> dict[str, str]:
-    """Per-KB placeholder fingerprint (see module docstring). No raw chunk
-    text ever enters this script — only (kb_id, collection, count)."""
+    """Per-KB active index version ids; legacy KBs use the explicit marker."""
     _ensure_api_import_path()
     from app.application.container import Container
 
     try:
         container = Container()
         kbs = sorted(container.kb_registry.list(), key=lambda kb: kb.kb_id)
-        return {
-            kb.kb_id: _sha256(
-                f"{kb.kb_id}:{kb.collection_name}:{container.vector_store.count(kb.collection_name)}"
-            )
-            for kb in kbs
-        }
+        registry = getattr(container, "index_registry", None)
+        result: dict[str, str] = {}
+        for kb in kbs:
+            active = registry.active_version(kb.kb_id) if registry is not None else None
+            result[kb.kb_id] = str(active["index_id"]) if active is not None else "legacy"
+        return result
     except Exception:
         return {}
 

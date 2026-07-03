@@ -1,34 +1,26 @@
-"""P8: per-KB index versions (skeleton — Codex implements, signatures frozen).
-
-Background (P6 reconciliation §7c): `KnowledgeBase.collection_name` was never
-consumed — ingestion and retrieval both hardcode the shared "kb_default"
-collection and rely on metadata filters. P8-0 fixes the routing seam
-(RetrievalPlanner gains a collection_resolver; write paths resolve through
-this registry), P8-1 makes versions first-class.
+"""P8: per-KB index versions.
 
 Versioning laws:
-- A rebuild is a NEW version with a NEW collection — an existing collection
-  is never overwritten (that's what makes "why did recall change after the
-  rebuild" answerable, and what makes rollback free).
-- Exactly one `active` version per KB. `active_collection` falls back to
-  LEGACY_COLLECTION for KBs with no version rows, so pre-P8 data keeps
-  working with zero migration (read-time compatibility, no backfill script).
-- Retired versions keep their rows AND their collections (rollback assets);
-  physical cleanup is a deliberate later action, not part of activate.
+- rebuild creates a new version and a new collection;
+- exactly one active version per KB;
+- KBs with no version rows fall back to the legacy shared collection.
 """
 
 from __future__ import annotations
 
 from typing import Any
 
+from sqlalchemy import func, select
+
+from app.domain.observability.models import utc_now_iso
 from app.infrastructure.persistence.db import SessionFactory
+from app.infrastructure.persistence.tables import IndexVersionRow
 
 LEGACY_COLLECTION = "kb_default"
 
 
 def collection_name(kb_id: str, version: int) -> str:
-    """Naming law: kb_{kb_id}_v{n}. Pinned by the P8 gate — exporters,
-    manifests, and debugging all rely on this being predictable."""
+    """Naming law: kb_{kb_id}_v{n}."""
     return f"kb_{kb_id}_v{version}"
 
 
@@ -37,30 +29,100 @@ class IndexVersionRegistry:
         self._sessions = session_factory
 
     def create_version(self, kb_id: str, *, embedding_fingerprint: str = "") -> dict[str, Any]:
-        """Next version number for this kb (max existing + 1, starting at 1),
-        status='building', collection per collection_name(). Returns the row
-        as a dict {index_id, kb_id, version, collection, status, ...}."""
-        raise NotImplementedError("P8-1 Codex")
+        """Create the next building version for a KB and return it as a dict."""
+        with self._sessions() as session:
+            latest = session.scalar(
+                select(func.max(IndexVersionRow.version)).where(IndexVersionRow.kb_id == kb_id)
+            )
+            version = int(latest or 0) + 1
+            row = IndexVersionRow(
+                index_id=f"{kb_id}-v{version}",
+                kb_id=kb_id,
+                version=version,
+                collection=collection_name(kb_id, version),
+                status="building",
+                embedding_fingerprint=embedding_fingerprint,
+                chunk_count=0,
+                validation_json=None,
+                created_at=utc_now_iso(),
+                activated_at=None,
+            )
+            session.add(row)
+            session.commit()
+            return _row_dict(row)
 
     def mark_ready(
         self, index_id: str, *, chunk_count: int, validation: dict[str, Any] | None = None
     ) -> None:
-        """building → ready, persist chunk_count + validation report JSON.
-        KeyError for unknown index_id; ValueError for illegal transition."""
-        raise NotImplementedError("P8-1 Codex")
+        """Move a building version to ready and persist its validation report."""
+        with self._sessions() as session:
+            row = session.get(IndexVersionRow, index_id)
+            if row is None:
+                raise KeyError(index_id)
+            if row.status != "building":
+                raise ValueError(f"cannot mark {row.status} index ready")
+            row.status = "ready"
+            row.chunk_count = int(chunk_count)
+            row.validation_json = validation
+            session.commit()
 
     def activate(self, index_id: str) -> None:
-        """ready → active, atomically retiring the previously active version
-        of the SAME kb (exactly-one-active invariant). Sets activated_at.
-        KeyError unknown; ValueError when status isn't 'ready'."""
-        raise NotImplementedError("P8-1 Codex")
+        """Activate a ready version and retire any prior active version for the KB."""
+        with self._sessions() as session:
+            row = session.get(IndexVersionRow, index_id)
+            if row is None:
+                raise KeyError(index_id)
+            if row.status != "ready":
+                raise ValueError(f"cannot activate {row.status} index")
+            active_rows = session.scalars(
+                select(IndexVersionRow).where(
+                    IndexVersionRow.kb_id == row.kb_id,
+                    IndexVersionRow.status == "active",
+                )
+            ).all()
+            for active in active_rows:
+                active.status = "retired"
+            row.status = "active"
+            row.activated_at = utc_now_iso()
+            session.commit()
 
     def active_collection(self, kb_id: str) -> str:
-        """The active version's collection, or LEGACY_COLLECTION when this KB
-        has no version rows (pre-P8 data). This is the resolver the read/write
-        paths inject into RetrievalPlanner (P8-0)."""
-        raise NotImplementedError("P8-0 Codex")
+        """Return active collection for the KB, or kb_default for legacy KBs."""
+        active = self.active_version(kb_id)
+        return str(active["collection"]) if active is not None else LEGACY_COLLECTION
 
     def list(self, kb_id: str) -> list[dict[str, Any]]:
         """All versions for a KB, newest first."""
-        raise NotImplementedError("P8-1 Codex")
+        with self._sessions() as session:
+            rows = session.scalars(
+                select(IndexVersionRow)
+                .where(IndexVersionRow.kb_id == kb_id)
+                .order_by(IndexVersionRow.version.desc())
+            ).all()
+            return [_row_dict(row) for row in rows]
+
+    def active_version(self, kb_id: str) -> dict[str, Any] | None:
+        """Return the active version row, or None when this is a legacy KB."""
+        with self._sessions() as session:
+            row = session.scalars(
+                select(IndexVersionRow)
+                .where(IndexVersionRow.kb_id == kb_id, IndexVersionRow.status == "active")
+                .order_by(IndexVersionRow.version.desc())
+                .limit(1)
+            ).first()
+            return _row_dict(row) if row is not None else None
+
+
+def _row_dict(row: IndexVersionRow) -> dict[str, Any]:
+    return {
+        "index_id": row.index_id,
+        "kb_id": row.kb_id,
+        "version": row.version,
+        "collection": row.collection,
+        "status": row.status,
+        "embedding_fingerprint": row.embedding_fingerprint,
+        "chunk_count": row.chunk_count,
+        "validation_json": row.validation_json,
+        "created_at": row.created_at,
+        "activated_at": row.activated_at,
+    }

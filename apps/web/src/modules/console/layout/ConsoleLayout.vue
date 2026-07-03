@@ -4,6 +4,7 @@ import { RouterView } from "vue-router";
 
 import ConsoleSidebar from "@/modules/console/layout/ConsoleSidebar.vue";
 import ConsoleTopbar from "@/modules/console/layout/ConsoleTopbar.vue";
+import { useResizableRail } from "@/composables/useResizableRail";
 import { useAuthStore } from "@/stores/auth";
 import "@/modules/console/styles/console.css";
 
@@ -11,6 +12,13 @@ const collapsed = ref(false);
 const auth = useAuthStore();
 const keyDraft = ref("");
 const mock = import.meta.env.VITE_AI_CONSOLE_MOCK === "true";
+const workspaceRail = useResizableRail({
+  storageKey: "app_workspace_sidebar_width",
+  cssVar: "--workspace-sidebar-w",
+  defaultWidth: 300,
+  minWidth: 220,
+  maxWidth: 460,
+});
 
 function unlock(): void {
   if (keyDraft.value.trim()) {
@@ -20,12 +28,20 @@ function unlock(): void {
 </script>
 
 <template>
-  <div class="ai-console">
+  <div class="ai-console" :style="workspaceRail.style.value">
     <!-- Runs inside the same AppShell as every other module: AppShell's
          PrimarySidebar stays visible and reachable here, ConsoleSidebar is
          the module's own WorkspaceSidebar (Trace/Bad Case/experiments/etc). -->
     <div class="shell">
       <ConsoleSidebar :collapsed="collapsed" @toggle="collapsed = !collapsed" />
+      <div
+        v-if="!collapsed"
+        class="console-rail-resizer"
+        role="separator"
+        aria-orientation="vertical"
+        title="拖拽调整运行观测侧边栏宽度"
+        @pointerdown="workspaceRail.startResize"
+      />
       <div class="main">
         <ConsoleTopbar />
         <div v-if="mock" class="mock-banner">演示数据：当前结果未连接真实后端。</div>
@@ -50,18 +66,43 @@ function unlock(): void {
 <style scoped>
 .shell {
   display: flex;
-  min-height: 100vh;
+  height: 100vh;
+  min-height: 0;
   background: var(--console-page-bg);
+  overflow: hidden;
+}
+.console-rail-resizer {
+  position: relative;
+  z-index: 3;
+  flex: 0 0 8px;
+  width: 8px;
+  cursor: col-resize;
+}
+.console-rail-resizer::after {
+  content: "";
+  position: absolute;
+  top: 12px;
+  bottom: 12px;
+  left: 3px;
+  width: 2px;
+  border-radius: 999px;
+  background: transparent;
+}
+.console-rail-resizer:hover::after {
+  background: rgba(47, 109, 85, 0.34);
 }
 .main {
   display: flex;
   flex-direction: column;
   flex: 1;
   min-width: 0;
+  min-height: 0;
 }
 .content {
   flex: 1;
   min-width: 0;
+  min-height: 0;
+  overflow: auto;
   padding: var(--console-page-padding);
 }
 .mock-banner {

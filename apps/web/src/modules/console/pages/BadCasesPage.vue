@@ -2,8 +2,8 @@
 import { computed, onMounted, ref, watch } from "vue";
 import type { BadCaseRecord, BadCaseStatus, JsonValue } from "@/types/observability";
 
-import { getBadCases, isConsoleApiError, promoteBadCase } from "@/modules/console/api";
-import type { PageState } from "@/modules/console/api/types";
+import { getBadCandidates, getBadCases, isConsoleApiError, promoteBadCase, rejectBadCase } from "@/modules/console/api";
+import type { BadCandidate, PageState } from "@/modules/console/api/types";
 import ConsolePageHeader from "@/modules/console/components/ConsolePageHeader.vue";
 import StatusBadge from "@/modules/console/components/StatusBadge.vue";
 
@@ -14,6 +14,15 @@ const selectedCaseId = ref<string | null>(null);
 const statusFilter = ref<BadCaseStatus | "all">("pending");
 const promoting = ref(false);
 const promoteMessage = ref("");
+const rejecting = ref(false);
+
+// P2-2: "候选" tab — auto-screened candidates, read-only, separate from the
+// human-curated queue above (capturing a candidate into the queue is a
+// manual/offline action, out of scope for this endpoint).
+const activeTab = ref<"queue" | "candidates">("queue");
+const candidates = ref<BadCandidate[]>([]);
+const candidatesState = ref<PageState>("loading");
+const candidatesLoaded = ref(false);
 
 const reviewForm = ref({
   label: "",
@@ -121,6 +130,50 @@ async function promoteSelected(): Promise<void> {
   }
 }
 
+async function rejectSelected(): Promise<void> {
+  const record = selectedCase.value;
+  if (!record || record.status !== "pending" || rejecting.value) {
+    return;
+  }
+  rejecting.value = true;
+  promoteMessage.value = "";
+  try {
+    const rejected = await rejectBadCase(record.case_id);
+    records.value = records.value.map((item) => (item.case_id === rejected.case_id ? rejected : item));
+    selectedCaseId.value = rejected.case_id;
+    promoteMessage.value = "已标记为 rejected，不进入训练集。";
+  } catch (error) {
+    promoteMessage.value = error instanceof Error ? error.message : "reject 失败。";
+  } finally {
+    rejecting.value = false;
+  }
+}
+
+function switchTab(tab: "queue" | "candidates"): void {
+  activeTab.value = tab;
+  if (tab === "candidates" && !candidatesLoaded.value) {
+    void loadCandidates();
+  }
+}
+
+async function loadCandidates(): Promise<void> {
+  candidatesLoaded.value = true;
+  candidatesState.value = "loading";
+  try {
+    candidates.value = await getBadCandidates();
+    candidatesState.value = candidates.value.length ? "ready" : "empty";
+  } catch (error) {
+    candidatesState.value =
+      isConsoleApiError(error) && error.kind === "permission-denied" ? "permission-denied" : "error";
+  }
+}
+
+function candidateReasonLabel(reason: BadCandidate["candidate_reason"]): string {
+  if (reason === "refused") return "refused / clarify";
+  if (reason === "no_hits") return "无检索命中";
+  return "响应延迟 > 5s";
+}
+
 function statusTone(status: BadCaseStatus): "success" | "warning" {
   return status === "promoted" ? "success" : "warning";
 }
@@ -201,35 +254,71 @@ function inferRootCause(record: BadCaseRecord): string {
 
       <div class="workbench">
         <section class="panel queue-panel">
-          <div class="panel-title">
-            <div>
-              <h3>问题队列</h3>
-              <p>{{ visibleRecords.length }} 条记录</p>
-            </div>
-            <select v-model="statusFilter" aria-label="Bad Case 状态筛选">
-              <option value="pending">pending</option>
-              <option value="promoted">promoted</option>
-              <option value="all">all</option>
-            </select>
+          <div class="tab-switch" role="tablist" aria-label="Bad Case 视图切换">
+            <button type="button" :class="{ active: activeTab === 'queue' }" @click="switchTab('queue')">
+              队列
+            </button>
+            <button type="button" :class="{ active: activeTab === 'candidates' }" @click="switchTab('candidates')">
+              候选
+            </button>
           </div>
 
-          <div class="case-list">
-            <button
-              v-for="record in visibleRecords"
-              :key="record.case_id"
-              type="button"
-              class="case-row"
-              :class="{ active: selectedCase?.case_id === record.case_id }"
-              @click="selectCase(record)"
-            >
-              <span class="case-status-dot" :class="record.status" />
+          <div v-if="activeTab === 'queue'">
+            <div class="panel-title">
               <div>
-                <strong>{{ record.query }}</strong>
-                <small>{{ record.label || "unlabeled" }} · {{ formatTime(record.created_at) }}</small>
+                <h3>问题队列</h3>
+                <p>{{ visibleRecords.length }} 条记录</p>
               </div>
-              <StatusBadge :tone="statusTone(record.status)">{{ record.status }}</StatusBadge>
-            </button>
-            <div v-if="!visibleRecords.length" class="empty-inline">当前筛选下没有记录。</div>
+              <select v-model="statusFilter" aria-label="Bad Case 状态筛选">
+                <option value="pending">pending</option>
+                <option value="promoted">promoted</option>
+                <option value="all">all</option>
+              </select>
+            </div>
+
+            <div class="case-list">
+              <button
+                v-for="record in visibleRecords"
+                :key="record.case_id"
+                type="button"
+                class="case-row"
+                :class="{ active: selectedCase?.case_id === record.case_id }"
+                @click="selectCase(record)"
+              >
+                <span class="case-status-dot" :class="record.status" />
+                <div>
+                  <strong>{{ record.query }}</strong>
+                  <small>{{ record.label || "unlabeled" }} · {{ formatTime(record.created_at) }}</small>
+                </div>
+                <StatusBadge :tone="statusTone(record.status)">{{ record.status }}</StatusBadge>
+              </button>
+              <div v-if="!visibleRecords.length" class="empty-inline">当前筛选下没有记录。</div>
+            </div>
+          </div>
+
+          <div v-else>
+            <div class="panel-title">
+              <div>
+                <h3>候选（自动筛选）</h3>
+                <p>{{ candidates.length }} 条候选，尚未进入队列</p>
+              </div>
+            </div>
+
+            <div class="case-list">
+              <div v-if="candidatesState === 'loading'" class="empty-inline">加载候选中...</div>
+              <div v-else-if="candidatesState === 'error'" class="empty-inline">候选接口不可用。</div>
+              <template v-else>
+                <article v-for="item in candidates" :key="item.request_id" class="case-row">
+                  <span class="case-status-dot" />
+                  <div>
+                    <strong>{{ item.answer_preview || item.request_id }}</strong>
+                    <small>{{ candidateReasonLabel(item.candidate_reason) }} · {{ formatTime(item.ts) }}</small>
+                  </div>
+                  <StatusBadge tone="warning">{{ item.candidate_reason }}</StatusBadge>
+                </article>
+                <div v-if="!candidates.length" class="empty-inline">当前没有自动筛选出的候选。</div>
+              </template>
+            </div>
           </div>
         </section>
 
@@ -291,14 +380,24 @@ function inferRootCause(record: BadCaseRecord): string {
                 <strong>下一步动作</strong>
                 <span>{{ nextActionText }}</span>
               </div>
-              <button
-                type="button"
-                class="primary"
-                :disabled="selectedCase.status !== 'pending' || promoting"
-                @click="promoteSelected"
-              >
-                {{ promoting ? "Promoting..." : "Promote with isolation gate" }}
-              </button>
+              <div class="action-buttons">
+                <button
+                  type="button"
+                  class="ghost"
+                  :disabled="selectedCase.status !== 'pending' || rejecting || promoting"
+                  @click="rejectSelected"
+                >
+                  {{ rejecting ? "Rejecting..." : "Reject" }}
+                </button>
+                <button
+                  type="button"
+                  class="primary"
+                  :disabled="selectedCase.status !== 'pending' || promoting || rejecting"
+                  @click="promoteSelected"
+                >
+                  {{ promoting ? "Promoting..." : "Promote with isolation gate" }}
+                </button>
+              </div>
             </div>
             <p v-if="promoteMessage" class="promote-message">{{ promoteMessage }}</p>
           </template>
@@ -356,8 +455,8 @@ function inferRootCause(record: BadCaseRecord): string {
 
 .case-hero {
   display: grid;
-  grid-template-columns: 180px 180px minmax(0, 1fr);
-  gap: 14px;
+  grid-template-columns: minmax(150px, 180px) minmax(150px, 180px) minmax(0, 1fr);
+  gap: var(--console-section-gap);
   margin-bottom: var(--console-section-gap);
 }
 
@@ -398,8 +497,8 @@ function inferRootCause(record: BadCaseRecord): string {
 
 .workbench {
   display: grid;
-  grid-template-columns: 290px minmax(0, 1fr) 300px;
-  gap: 14px;
+  grid-template-columns: minmax(260px, 310px) minmax(0, 1fr) minmax(280px, 340px);
+  gap: var(--console-section-gap);
   align-items: start;
 }
 
@@ -459,7 +558,7 @@ label {
 .case-list {
   display: grid;
   gap: 10px;
-  max-height: calc(100vh - 292px);
+  max-height: calc(100vh - 280px);
   overflow: auto;
   padding-right: 2px;
 }
@@ -607,6 +706,35 @@ dd {
   line-height: 1.45;
 }
 
+.action-buttons {
+  display: flex;
+  flex: none;
+  gap: 10px;
+}
+
+.tab-switch {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 14px;
+}
+
+.tab-switch button {
+  height: 30px;
+  padding: 0 12px;
+  color: var(--console-text-secondary);
+  background: #fff;
+  border: 1px solid var(--console-border);
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.tab-switch button.active {
+  color: var(--console-primary);
+  background: var(--console-primary-soft);
+  border-color: rgba(47, 109, 85, 0.48);
+}
+
 .primary,
 .ghost {
   height: 36px;
@@ -714,6 +842,53 @@ dd {
 
   .diagnosis-panel {
     position: static;
+  }
+}
+
+@media (max-width: 1500px) {
+  .case-hero {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .case-hero .wide {
+    grid-column: 1 / -1;
+  }
+
+  .workbench {
+    grid-template-columns: minmax(250px, 300px) minmax(0, 1fr);
+  }
+
+  .case-head {
+    grid-template-columns: 1fr;
+  }
+
+  .case-list {
+    max-height: 420px;
+  }
+
+  .diagnosis-panel {
+    grid-column: 1 / -1;
+    position: static;
+  }
+}
+
+@media (max-width: 1280px) {
+  .case-hero,
+  .workbench,
+  .case-head,
+  .review-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .diagnosis-panel {
+    grid-column: auto;
+    position: static;
+  }
+}
+
+@media (min-width: 1680px) {
+  .workbench {
+    grid-template-columns: minmax(290px, 340px) minmax(0, 1fr) minmax(320px, 380px);
   }
 }
 </style>

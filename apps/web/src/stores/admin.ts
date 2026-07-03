@@ -76,6 +76,7 @@ export const useAdminStore = defineStore("admin", () => {
         adminApi.vectorCollections(apiKey.value),
       ]);
       fileChunks.value = chunks;
+      patchFileChunkCount(fileId, chunks.chunks.length);
       queryLogs.value = queries;
       auditLogs.value = audit;
       collections.value = vectorStats;
@@ -144,6 +145,13 @@ export const useAdminStore = defineStore("admin", () => {
       }
       patchFileFromJob(job);
       if (TERMINAL_JOB_STATUSES.has(job.status)) {
+        if (selectedKbId.value === job.kb_id) {
+          try {
+            files.value = await adminApi.listFiles(apiKey.value, job.kb_id);
+          } catch {
+            return;
+          }
+        }
         if (selectedFileId.value === job.file_id) {
           await loadFileDetail(job.file_id);
         }
@@ -163,6 +171,17 @@ export const useAdminStore = defineStore("admin", () => {
       error: job.error,
       stage: job.stage,
       progress: job.progress,
+    };
+  }
+
+  function patchFileChunkCount(fileId: string, chunkCount: number): void {
+    const index = files.value.findIndex((file) => file.file_id === fileId);
+    if (index === -1) {
+      return;
+    }
+    files.value[index] = {
+      ...files.value[index],
+      chunk_count: chunkCount,
     };
   }
 

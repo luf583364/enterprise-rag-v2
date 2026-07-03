@@ -13,7 +13,7 @@ runs on vector chunks only, never on table-facts.
 
 from __future__ import annotations
 
-from typing import Callable
+from collections.abc import Callable
 
 from pydantic import BaseModel
 
@@ -63,12 +63,14 @@ class IngestionService:
         table_fact_repo: TableFactRepository,
         *,
         collection: str,
+        collection_resolver: Callable[[str | None], str] | None = None,
         mapping_resolution: MappingResolutionService | None = None,
     ) -> None:
         self._parser_router = parser_router
         self._vector_store = vector_store
         self._table_fact_repo = table_fact_repo
         self._collection = collection
+        self._collection_resolver = collection_resolver
         self._mapping_resolution = mapping_resolution
 
     def ingest(
@@ -77,6 +79,7 @@ class IngestionService:
         path: str,
         *,
         doc_company: str | None = None,
+        collection: str | None = None,
         on_stage: Callable[[IngestionJob], None] | None = None,
     ) -> IngestionResult:
         """`on_stage` (P1-1) fires after every status transition below, so an
@@ -127,11 +130,12 @@ class IngestionService:
                     quality_stats=quality_stats.to_dict(),
                 )
 
+            target_collection = collection or self._resolve_collection(job.kb_id)
             # Idempotent rebuild: drop this file's prior derived rows first.
-            self._vector_store.delete_by_file(self._collection, job.file_id)
+            self._vector_store.delete_by_file(target_collection, job.file_id)
             for record in kept_records:
                 record.metadata["enabled"] = job.enabled
-            self._vector_store.upsert(self._collection, kept_records)
+            self._vector_store.upsert(target_collection, kept_records)
             self._table_fact_repo.delete_by_file(job.file_id)
             if job.enabled:
                 self._table_fact_repo.add_many(facts)
@@ -158,6 +162,14 @@ class IngestionService:
             job.fail(str(exc))
             _report()
             return IngestionResult(job=job, warnings=warnings + [str(exc)])
+
+    def collection_for_kb(self, kb_id: str | None) -> str:
+        return self._resolve_collection(kb_id)
+
+    def _resolve_collection(self, kb_id: str | None) -> str:
+        if self._collection_resolver is None:
+            return self._collection
+        return self._collection_resolver(kb_id)
 
     def _build_facts(
         self,

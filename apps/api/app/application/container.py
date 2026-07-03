@@ -15,6 +15,7 @@ from app.application.answer_service import AnswerService
 from app.application.db_service import DbService
 from app.application.ingestion_service import IngestionService
 from app.application.mapping_resolution_service import MappingResolutionService
+from app.application.outbox_worker import drain
 from app.application.retrieval_service import RetrievalService
 from app.core.app_config import get_app_config
 from app.core.config import get_settings
@@ -97,9 +98,16 @@ class Container:
                 SqliteQualityStatsStore,
             )
             from app.infrastructure.vector.sqlite_store import SqliteVectorStore
+            from app.domain.knowledge_base.index_registry import IndexVersionRegistry
 
             session_factory = make_state_session_factory(settings.database_url)
             self.state_sessions = session_factory
+            from app.infrastructure.observability.evidence_store import SqliteEvidenceStore
+            from app.infrastructure.observability.outbox import SqliteOutboxStore
+
+            self.outbox = SqliteOutboxStore(session_factory)
+            self.evidence_store = SqliteEvidenceStore(session_factory)
+            self.index_registry = IndexVersionRegistry(session_factory)
             self.kb_registry = SqliteKnowledgeRegistry(session_factory)
             self.vector_store = SqliteVectorStore(session_factory, embedder=self.embedding_provider)
             self.badcase_store = SqliteBadCaseStore(session_factory)
@@ -109,6 +117,9 @@ class Container:
         else:
             session_factory = None
             self.state_sessions = None
+            self.outbox = None
+            self.evidence_store = None
+            self.index_registry = None
             self.kb_registry = InMemoryKnowledgeRegistry()
             self.vector_store = InMemoryVectorStore(embedder=self.embedding_provider)
             self.badcase_store = BadCaseStore()
@@ -128,7 +139,10 @@ class Container:
         )
         self.mapping_resolution = MappingResolutionService(self.mapping_registry, self.review_store)
         self.retrieval_planner = RetrievalPlanner(
-            self.table_fact_repo, self.vector_store, collection=_COLLECTION
+            self.table_fact_repo,
+            self.vector_store,
+            collection=_COLLECTION,
+            collection_resolver=self.collection_for_kb,
         )
         self.collection = _COLLECTION
         self.retrieval_service = RetrievalService(self.retrieval_planner)
@@ -142,7 +156,10 @@ class Container:
             default_role=app_config.governed_query.default_role,
             observability_sink=self.observability_sink,
             release_id=self.release_id,
+            outbox=self.outbox,
         )
+        if self.outbox is not None:
+            drain(self.outbox, self.observability_sink, batch=100)
         # TM-1: tables are auto-inferred; high-confidence → facts, low → review
         # queue / kept as text. No column is ever guessed (D5 discipline).
         self.ingestion_service = IngestionService(
@@ -150,8 +167,14 @@ class Container:
             self.vector_store,
             self.table_fact_repo,
             collection=_COLLECTION,
+            collection_resolver=self.collection_for_kb,
             mapping_resolution=self.mapping_resolution,
         )
+
+    def collection_for_kb(self, kb_id: str | None) -> str:
+        if self.index_registry is None or not kb_id:
+            return _COLLECTION
+        return self.index_registry.active_collection(kb_id)
 
 
 @lru_cache

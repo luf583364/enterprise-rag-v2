@@ -9,6 +9,7 @@ import ChatEvidencePanel from "@/components/chat-home/ChatEvidencePanel.vue";
 import ChatInputPanel from "@/components/chat-home/ChatInputPanel.vue";
 import KnowledgeContextBar from "@/components/chat-home/KnowledgeContextBar.vue";
 import SessionRail from "@/components/SessionRail.vue";
+import { useResizableRail } from "@/composables/useResizableRail";
 import { useAuthStore } from "@/stores/auth";
 import { useChatStore } from "@/stores/chat";
 import { useSessionsStore } from "@/stores/sessions";
@@ -24,6 +25,13 @@ const router = useRouter();
 // by default; opened via the toolbar triggers below.
 const evidenceDrawerOpen = ref(false);
 const sessionDrawerOpen = ref(false);
+const workspaceRail = useResizableRail({
+  storageKey: "app_workspace_sidebar_width",
+  cssVar: "--workspace-sidebar-w",
+  defaultWidth: 300,
+  minWidth: 220,
+  maxWidth: 460,
+});
 
 const draft = ref("");
 const knowledgeBases = ref<AdminKb[]>([]);
@@ -225,7 +233,7 @@ function openEmptyKnowledgeAction(): void {
 </script>
 
 <template>
-  <section class="chat-page" :class="{ 'has-messages': hasMessages }">
+  <section class="chat-page" :class="{ 'has-messages': hasMessages }" :style="workspaceRail.style.value">
     <div class="session-backdrop" :class="{ open: sessionDrawerOpen }" @click="sessionDrawerOpen = false" />
     <div class="session-dock" :class="{ 'drawer-open': sessionDrawerOpen }">
       <SessionRail
@@ -241,6 +249,13 @@ function openEmptyKnowledgeAction(): void {
         @remove="deleteSession"
       />
     </div>
+    <div
+      class="workspace-rail-resizer"
+      role="separator"
+      aria-orientation="vertical"
+      title="拖拽调整会话侧边栏宽度"
+      @pointerdown="workspaceRail.startResize"
+    />
 
     <div class="qa-main">
       <KnowledgeContextBar
@@ -408,9 +423,33 @@ function openEmptyKnowledgeAction(): void {
 .chat-page {
   position: relative;
   display: grid;
-  grid-template-columns: 230px minmax(0, 1fr);
-  min-height: 100vh;
+  grid-template-columns: var(--workspace-sidebar-w, 300px) 8px minmax(0, 1fr);
+  height: 100vh;
+  min-height: 0;
   background: #f7f5ef;
+  overflow: hidden;
+}
+
+.workspace-rail-resizer {
+  position: relative;
+  z-index: 3;
+  width: 8px;
+  cursor: col-resize;
+}
+
+.workspace-rail-resizer::after {
+  content: "";
+  position: absolute;
+  top: 12px;
+  bottom: 12px;
+  left: 3px;
+  width: 2px;
+  border-radius: 999px;
+  background: transparent;
+}
+
+.workspace-rail-resizer:hover::after {
+  background: rgba(47, 109, 85, 0.34);
 }
 
 .session-dock {
@@ -429,9 +468,9 @@ function openEmptyKnowledgeAction(): void {
   flex: 1;
   min-height: 0;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 316px;
-  gap: 14px;
-  padding: 14px;
+  grid-template-columns: minmax(0, 1fr) minmax(300px, 340px);
+  gap: 16px;
+  padding: 16px;
 }
 
 .workspace-toolbar {
@@ -541,15 +580,17 @@ function openEmptyKnowledgeAction(): void {
   position: relative;
   flex: 1;
   min-height: 0;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
   overflow: auto;
-  padding: 20px 28px 40px;
+  padding: clamp(20px, 2.2vw, 38px) var(--workspace-pad-x) 40px;
 }
 
 .empty-toolbar {
   display: flex;
   justify-content: flex-end;
   gap: 10px;
-  width: min(960px, 100%);
+  width: min(var(--chat-start-width, 1180px), 100%);
   margin: 0 auto;
 }
 
@@ -592,29 +633,30 @@ function openEmptyKnowledgeAction(): void {
 }
 
 .empty-guide {
-  width: min(960px, 100%);
+  width: min(var(--chat-start-width, 1180px), 100%);
   margin: 0 auto;
-  padding-top: 58px;
+  align-self: center;
+  padding-block: clamp(24px, 5vh, 64px);
 }
 
 .empty-guide h1 {
-  max-width: 820px;
-  margin: 0 auto;
+  max-width: 900px;
+  margin: 0;
   color: #171916;
   font-size: 40px;
   font-weight: 760;
   line-height: 1.16;
   letter-spacing: 0;
-  text-align: center;
+  text-align: left;
 }
 
 .empty-lead {
   max-width: 760px;
-  margin: 12px auto 0;
+  margin: 12px 0 0;
   color: #6f716b;
   font-size: 16px;
   line-height: 1.7;
-  text-align: center;
+  text-align: left;
 }
 
 .empty-kb-card {
@@ -690,7 +732,7 @@ function openEmptyKnowledgeAction(): void {
 .example-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 12px;
+  gap: 14px;
   margin-top: 24px;
 }
 
@@ -786,6 +828,13 @@ function openEmptyKnowledgeAction(): void {
   display: block;
   width: 100%;
   margin: 26px auto 0;
+}
+
+@media (min-width: 1680px) {
+  .chat-workspace {
+    grid-template-columns: minmax(0, 1fr) minmax(320px, 380px);
+    padding: 20px;
+  }
 }
 
 .empty-workspace .empty-evidence-backdrop {
@@ -909,6 +958,10 @@ function openEmptyKnowledgeAction(): void {
     grid-template-columns: minmax(0, 1fr);
   }
 
+  .workspace-rail-resizer {
+    display: none;
+  }
+
   .session-trigger {
     display: inline-flex;
   }
@@ -959,7 +1012,7 @@ function openEmptyKnowledgeAction(): void {
   }
 
   .empty-guide {
-    padding-top: 64px;
+    padding-block: 48px;
   }
 }
 
@@ -1002,7 +1055,7 @@ function openEmptyKnowledgeAction(): void {
   }
 
   .empty-guide {
-    padding-top: 38px;
+    padding-block: 28px;
   }
 
   .empty-guide h1 {

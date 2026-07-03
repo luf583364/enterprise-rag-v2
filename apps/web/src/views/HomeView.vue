@@ -261,7 +261,7 @@ function navigateTo(path: string): void {
   min-height: 100vh;
   background: var(--dashboard-bg);
   color: var(--dashboard-text-primary);
-  font-family: Inter, "Microsoft YaHei", "PingFang SC", "HarmonyOS Sans", system-ui, sans-serif;
+  font-family: var(--font-sans);
 }
 
 .home-topbar {
@@ -310,15 +310,17 @@ function navigateTo(path: string): void {
 .home-content {
   box-sizing: border-box;
   width: 100%;
-  max-width: none;
+  display: grid;
+  grid-template-rows: auto;
+  gap: 14px;
   margin: 0;
-  padding: 34px clamp(32px, 3.2vw, 72px) 32px;
+  padding: var(--workspace-pad-y) var(--workspace-pad-x) 56px;
 }
 
 .welcome-block {
   display: grid;
   gap: 6px;
-  margin-bottom: 14px;
+  margin-bottom: 0;
 }
 
 .welcome-block h1 {
@@ -350,7 +352,7 @@ function navigateTo(path: string): void {
   min-height: 105px;
   border-radius: 13px;
   padding: 15px 18px;
-  margin-bottom: 18px;
+  margin-bottom: 0;
 }
 
 .ask-placeholder {
@@ -416,7 +418,7 @@ function navigateTo(path: string): void {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 18px;
-  margin-bottom: 14px;
+  margin-bottom: 0;
 }
 
 .feature-card {
@@ -511,7 +513,7 @@ function navigateTo(path: string): void {
 .system-card {
   border-radius: 13px;
   padding: 12px 16px;
-  margin-bottom: 14px;
+  margin-bottom: 0;
 }
 
 .system-card .section-head {
@@ -611,10 +613,11 @@ function navigateTo(path: string): void {
   display: grid;
   grid-template-columns: 1.04fr 0.98fr 1.18fr;
   gap: 18px;
+  align-items: start;
 }
 
 .list-card {
-  min-height: 252px;
+  min-height: 0;
   border-radius: 13px;
   overflow: hidden;
 }
@@ -773,7 +776,7 @@ function navigateTo(path: string): void {
 @media (max-width: 1439px) {
   .home-content {
     width: 100%;
-    padding: 32px 32px 42px;
+    padding: 28px 28px 40px;
   }
 
   .feature-grid,

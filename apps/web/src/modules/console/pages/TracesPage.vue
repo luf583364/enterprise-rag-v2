@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from "vue";
-import type { QueryLogRecord } from "@/types/observability";
+import type { AuditRecord, QueryLogRecord } from "@/types/observability";
 
-import { getTraceQueries, isConsoleApiError } from "@/modules/console/api";
+import { getQueryDetail, getTraceQueries, isConsoleApiError } from "@/modules/console/api";
 import type { PageState } from "@/modules/console/api/types";
 import ConsolePageHeader from "@/modules/console/components/ConsolePageHeader.vue";
 import MetricCard from "@/modules/console/components/MetricCard.vue";
@@ -27,6 +27,10 @@ const errorMessage = ref("");
 const search = ref("");
 const routeFilter = ref("all");
 const selectedRequestId = ref<string | null>(null);
+// P2-1: detail endpoint join — the audit rows sharing this request_id.
+// Client-side aggregates above stay as-is; this is additive real evidence.
+const relatedAudit = ref<AuditRecord[]>([]);
+const detailLoading = ref(false);
 
 const selectedRecord = computed(
   () => records.value.find((record) => record.request_id === selectedRequestId.value) ?? null,
@@ -160,6 +164,9 @@ async function loadPage(): Promise<void> {
     records.value = await getTraceQueries(200);
     selectedRequestId.value = records.value[0]?.request_id ?? null;
     pageState.value = records.value.length ? "ready" : "empty";
+    if (selectedRequestId.value) {
+      void loadDetail(selectedRequestId.value);
+    }
   } catch (error) {
     pageState.value = isConsoleApiError(error) && error.kind === "permission-denied" ? "permission-denied" : "error";
     errorMessage.value = error instanceof Error ? error.message : "加载 Trace 失败。";
@@ -168,6 +175,19 @@ async function loadPage(): Promise<void> {
 
 function selectRecord(record: QueryLogRecord): void {
   selectedRequestId.value = record.request_id;
+  void loadDetail(record.request_id);
+}
+
+async function loadDetail(requestId: string): Promise<void> {
+  detailLoading.value = true;
+  try {
+    const detail = await getQueryDetail(requestId);
+    relatedAudit.value = detail.audit;
+  } catch {
+    relatedAudit.value = [];
+  } finally {
+    detailLoading.value = false;
+  }
 }
 
 function formatTime(value: string): string {
@@ -353,6 +373,23 @@ function formatTime(value: string): string {
               <p>{{ item.preview }}</p>
             </article>
           </div>
+
+          <div class="panel-title">
+            <div>
+              <h3>关联 DB 审计</h3>
+              <p>{{ detailLoading ? "加载中..." : `${relatedAudit.length} 条同 request_id 审计记录` }}</p>
+            </div>
+          </div>
+          <div class="evidence-list">
+            <article v-for="row in relatedAudit" :key="`${row.db_slot}-${row.query_id}-${row.ts}`">
+              <div>
+                <strong>{{ row.db_slot }} · {{ row.query_id }}</strong>
+                <span>{{ row.outcome }}</span>
+              </div>
+              <p>{{ row.reason }} · {{ row.row_count }} 行 · {{ row.latency_ms }} ms</p>
+            </article>
+            <p v-if="!detailLoading && !relatedAudit.length" class="mono">无关联审计记录。</p>
+          </div>
         </aside>
       </div>
     </template>
@@ -378,8 +415,8 @@ function formatTime(value: string): string {
 
 .kpis {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 14px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--console-section-gap);
   margin-bottom: var(--console-section-gap);
 }
 
@@ -394,8 +431,8 @@ function formatTime(value: string): string {
 
 .diagnostic-hero {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 370px;
-  gap: 22px;
+  grid-template-columns: minmax(0, 1fr) minmax(360px, 440px);
+  gap: var(--console-section-gap-lg);
   align-items: center;
   margin-bottom: var(--console-section-gap);
 }
@@ -443,7 +480,7 @@ function formatTime(value: string): string {
 
 .filters {
   display: grid;
-  grid-template-columns: minmax(260px, 1fr) 220px;
+  grid-template-columns: minmax(0, 1fr) minmax(180px, 220px);
   gap: 12px;
   margin-bottom: var(--console-section-gap);
   box-shadow: none;
@@ -468,8 +505,8 @@ select {
 
 .trace-workbench {
   display: grid;
-  grid-template-columns: 290px minmax(0, 1fr) 300px;
-  gap: 14px;
+  grid-template-columns: minmax(250px, 300px) minmax(0, 1fr) minmax(280px, 340px);
+  gap: var(--console-section-gap);
   align-items: start;
 }
 
@@ -496,7 +533,7 @@ select {
 .request-list {
   display: grid;
   gap: 10px;
-  max-height: calc(100vh - 408px);
+  max-height: calc(100vh - 390px);
   overflow: auto;
 }
 
@@ -734,6 +771,53 @@ dd {
 
   .evidence-panel {
     position: static;
+  }
+}
+
+@media (max-width: 1500px) {
+  .diagnostic-hero {
+    grid-template-columns: 1fr;
+  }
+
+  .trace-workbench {
+    grid-template-columns: minmax(250px, 300px) minmax(0, 1fr);
+  }
+
+  .timeline {
+    grid-template-columns: repeat(5, minmax(132px, 1fr));
+    overflow-x: auto;
+  }
+
+  .request-list {
+    max-height: 420px;
+  }
+
+  .evidence-panel {
+    grid-column: 1 / -1;
+    position: static;
+  }
+}
+
+@media (max-width: 1280px) {
+  .diagnostic-hero,
+  .trace-workbench,
+  .timeline {
+    grid-template-columns: 1fr;
+  }
+
+  .evidence-panel {
+    grid-column: auto;
+    position: static;
+  }
+}
+
+@media (min-width: 1680px) {
+  .trace-workbench {
+    grid-template-columns: minmax(280px, 330px) minmax(0, 1fr) minmax(320px, 380px);
+  }
+
+  .table-wrap {
+    max-height: 360px;
   }
 }
 </style>

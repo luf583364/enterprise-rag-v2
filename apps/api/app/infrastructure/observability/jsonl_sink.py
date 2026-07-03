@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Any
 
 from app.domain.observability.models import AuditRecord, QueryLogRecord
+from app.domain.observability.span import SpanRecord
 
 
 class JsonlSink:
@@ -17,12 +18,16 @@ class JsonlSink:
         self._lock = threading.Lock()
         self._queries_path = self._log_dir / "queries.jsonl"
         self._audit_path = self._log_dir / "audit.jsonl"
+        self._spans_path = self._log_dir / "spans.jsonl"
 
     def record_query(self, record: QueryLogRecord) -> None:
         self._append(self._queries_path, record.model_dump(mode="json"))
 
     def record_audit(self, record: AuditRecord) -> None:
         self._append(self._audit_path, record.model_dump(mode="json"))
+
+    def record_span(self, record: SpanRecord) -> None:
+        self._append(self._spans_path, record.model_dump(mode="json"))
 
     def read_queries(self, *, limit: int = 100, since: str | None = None) -> list[QueryLogRecord]:
         records = [
@@ -34,6 +39,13 @@ class JsonlSink:
 
     def read_audit(self, *, limit: int = 100) -> list[AuditRecord]:
         records = [AuditRecord.model_validate(item) for item in self._read_tail(self._audit_path)]
+        return records[-_normalize_limit(limit) :]
+
+    def read_spans(self, request_id: str | None = None, *, limit: int = 1000) -> list[SpanRecord]:
+        records = [SpanRecord.model_validate(item) for item in self._read_tail(self._spans_path)]
+        if request_id is not None:
+            records = [record for record in records if record.trace_id == request_id]
+        records.sort(key=lambda record: record.start_ts)
         return records[-_normalize_limit(limit) :]
 
     def _append(self, path: Path, payload: dict[str, Any]) -> None:

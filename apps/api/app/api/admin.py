@@ -18,6 +18,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from fastapi.responses import StreamingResponse
 
 from app.api.auth import require_api_key
+from app.application.outbox_worker import drain
 from app.application.container import Container, get_container
 from app.core.flags import require_flag
 from app.domain.ingestion.models import IngestionJob
@@ -48,6 +49,8 @@ def _files_for_kb(container: Container, kb_id: str) -> list[AdminFile]:
 def _admin_file(container: Container, job: IngestionJob) -> AdminFile:
     enabled = container.file_store.is_enabled(job.kb_id, job.file_id, default=job.enabled)
     job.enabled = enabled
+    collection = _collection_for_kb(container, job.kb_id)
+    chunk_count = len(container.vector_store.list_by_file(collection, job.file_id))
     return AdminFile(
         file_id=job.file_id,
         kb_id=job.kb_id,
@@ -56,6 +59,7 @@ def _admin_file(container: Container, job: IngestionJob) -> AdminFile:
         status=job.status.value,
         enabled=enabled,
         error=job.error,
+        chunk_count=chunk_count,
         stage=job.stage,
         progress=job.progress,
     )
@@ -93,7 +97,8 @@ def delete_kb(kb_id: str, container: Container = Depends(get_container)) -> Acti
     facts_deleted = 0
     raw_deleted = 0
     for job in jobs:
-        vector_deleted += container.vector_store.delete_by_file(container.collection, job.file_id)
+        collection = _collection_for_kb(container, job.kb_id)
+        vector_deleted += container.vector_store.delete_by_file(collection, job.file_id)
         facts_deleted += container.table_fact_repo.delete_by_file(job.file_id)
         raw_deleted += int(container.file_store.delete(job.kb_id, job.file_id))
         container.file_quality_stats.pop(job.file_id, None)
@@ -146,7 +151,9 @@ def enable_file(
         )
     job.enabled = False
     container.file_store.set_enabled(job.kb_id, file_id, False)
-    vectors_deleted = container.vector_store.delete_by_file(container.collection, file_id)
+    vectors_deleted = container.vector_store.delete_by_file(
+        _collection_for_kb(container, job.kb_id), file_id
+    )
     facts_deleted = container.table_fact_repo.delete_by_file(file_id)
     return ActionResult(
         detail=f"disabled file {file_id}",
@@ -157,7 +164,9 @@ def enable_file(
 @router.delete("/files/{file_id}", response_model=ActionResult)
 def delete_file(file_id: str, container: Container = Depends(get_container)) -> ActionResult:
     job = _job_by_file(container, file_id)
-    vectors_deleted = container.vector_store.delete_by_file(container.collection, file_id)
+    vectors_deleted = container.vector_store.delete_by_file(
+        _collection_for_kb(container, job.kb_id), file_id
+    )
     facts_deleted = container.table_fact_repo.delete_by_file(file_id)
     raw_deleted = container.file_store.delete(job.kb_id, file_id)
     container.file_quality_stats.pop(file_id, None)
@@ -203,7 +212,8 @@ def reprocess_file(file_id: str, container: Container = Depends(get_container)) 
 @router.get("/files/{file_id}/chunks", response_model=FileChunksResponse)
 def file_chunks(file_id: str, container: Container = Depends(get_container)) -> FileChunksResponse:
     _job_by_file(container, file_id)
-    records = container.vector_store.list_by_file(container.collection, file_id)
+    job = _job_by_file(container, file_id)
+    records = container.vector_store.list_by_file(_collection_for_kb(container, job.kb_id), file_id)
     return FileChunksResponse(
         file_id=file_id,
         chunks=[
@@ -268,7 +278,7 @@ def _reprocess_job(container: Container, job: IngestionJob, *, enabled: bool):
     path = container.file_store.path_for_file(job.kb_id, job.file_id)
     if path is None:
         raise HTTPException(status_code=404, detail="raw file not found")
-    container.vector_store.delete_by_file(container.collection, job.file_id)
+    container.vector_store.delete_by_file(_collection_for_kb(container, job.kb_id), job.file_id)
     container.table_fact_repo.delete_by_file(job.file_id)
     container.file_quality_stats.pop(job.file_id, None)
     fresh = IngestionJob(
@@ -287,21 +297,35 @@ def _reprocess_job(container: Container, job: IngestionJob, *, enabled: bool):
     return result
 
 
+def _collection_for_kb(container: Container, kb_id: str | None) -> str:
+    resolver = getattr(container, "collection_for_kb", None)
+    if resolver is not None:
+        return str(resolver(kb_id))
+    return container.collection
+
+
 def _record_vector_clear_audit(container: Container, deleted: int, collection: str | None) -> None:
+    record = AuditRecord(
+        request_id=str(uuid.uuid4()),
+        db_slot="vector",
+        query_id="vector_clear",
+        query_type="admin_vector_clear",
+        slot_keys=["collection"] if collection else [],
+        row_count=deleted,
+        outcome="ok",
+        reason="admin_clear",
+        latency_ms=0,
+        release_id=container.release_id,
+    )
+    outbox = getattr(container, "outbox", None)
+    if outbox is not None:
+        try:
+            outbox.enqueue("audit", record.model_dump(mode="json"))
+            drain(outbox, container.observability_sink, batch=10)
+        except Exception:
+            return None
+        return None
     try:
-        container.observability_sink.record_audit(
-            AuditRecord(
-                request_id=str(uuid.uuid4()),
-                db_slot="vector",
-                query_id="vector_clear",
-                query_type="admin_vector_clear",
-                slot_keys=["collection"] if collection else [],
-                row_count=deleted,
-                outcome="ok",
-                reason="admin_clear",
-                latency_ms=0,
-                release_id=container.release_id,
-            )
-        )
+        container.observability_sink.record_audit(record)
     except Exception:
         return None

@@ -117,8 +117,8 @@ function formatTime(value: string): string {
       </section>
 
       <section class="row-2">
-        <ChartPanel title="请求趋势" subtitle="最近 7 天" unit="请求 / ms" :option="trendOption" :height="240" />
-        <ChartPanel title="Route 分布" subtitle="最近 7 天占比" :option="routeOption" :height="240" />
+        <ChartPanel title="请求趋势" subtitle="最近 7 天" unit="请求 / ms" :option="trendOption" :height="268" />
+        <ChartPanel title="Route 分布" subtitle="最近 7 天占比" :option="routeOption" :height="252" />
       </section>
 
       <section class="row-3">
@@ -182,26 +182,27 @@ function formatTime(value: string): string {
 <style scoped>
 .kpis {
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
-  gap: 12px;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: var(--console-section-gap);
   margin-bottom: var(--console-section-gap);
 }
 .row-2 {
   display: grid;
-  grid-template-columns: 1.4fr 1fr;
-  gap: 12px;
+  grid-template-columns: minmax(0, 1.55fr) minmax(420px, 0.95fr);
+  gap: var(--console-section-gap);
   margin-bottom: var(--console-section-gap);
 }
 .row-3 {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 12px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--console-section-gap);
+  align-items: start;
 }
 .panel {
   background: var(--console-card-bg);
   border: 1px solid var(--console-border);
   border-radius: var(--console-card-radius);
-  padding: 16px 18px;
+  padding: 17px 18px;
   transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
 .row-3 .panel:hover {
@@ -269,6 +270,7 @@ function formatTime(value: string): string {
 .mini-list li {
   border: 1px solid var(--console-border);
   border-radius: 8px;
+  background: #fbfaf5;
   padding: 8px 10px;
 }
 .mini-row {
@@ -323,6 +325,16 @@ function formatTime(value: string): string {
   .row-2,
   .row-3 {
     grid-template-columns: 1fr;
+  }
+}
+
+@media (min-width: 1680px) {
+  .row-2 {
+    grid-template-columns: minmax(0, 1.7fr) minmax(460px, 0.9fr);
+  }
+
+  .panel {
+    padding: 18px 20px;
   }
 }
 </style>

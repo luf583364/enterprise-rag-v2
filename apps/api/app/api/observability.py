@@ -13,8 +13,9 @@ from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 
-from app.api.auth import require_api_key
+from app.api.auth import require_api_key, resolve_role
 from app.application.container import Container, get_container
+from app.core.config import get_settings
 from app.core.flags import require_flag
 from app.domain.observability.badcase import BadCaseNotPending, IsolationBlocked
 from app.domain.observability.models import AuditRecord, QueryLogRecord
@@ -38,12 +39,13 @@ def list_queries(
     limit: int = Query(default=100, ge=1, le=1000),
     since: str | None = None,
     container: Container = Depends(get_container),
+    role: str = Depends(resolve_role),
 ) -> list[dict[str, Any]]:
     sink = container.observability_sink
     if not hasattr(sink, "read_queries"):
         return []
     return [
-        record.model_dump(mode="json") for record in sink.read_queries(limit=limit, since=since)
+        _query_payload(record, role=role) for record in sink.read_queries(limit=limit, since=since)
     ]
 
 
@@ -85,7 +87,11 @@ def _not_implemented(phase: str) -> HTTPException:
 
 
 @router.get("/queries/{request_id}")
-def query_detail(request_id: str, container: Container = Depends(get_container)) -> dict[str, Any]:
+def query_detail(
+    request_id: str,
+    container: Container = Depends(get_container),
+    role: str = Depends(resolve_role),
+) -> dict[str, Any]:
     """P2-1: full trace detail for one request — the QueryLogRecord plus any
     audit rows sharing the request_id. 404 when the id is not in the sink
     window. (Span-level events stay out of scope until the sink records them;
@@ -99,7 +105,7 @@ def query_detail(request_id: str, container: Container = Depends(get_container))
         record for record in _read_audit(container, limit=1000) if record.request_id == request_id
     ]
     return {
-        "query": query.model_dump(mode="json"),
+        "query": _query_payload(query, role=role),
         "audit": [record.model_dump(mode="json") for record in audit],
     }
 
@@ -186,13 +192,21 @@ def promote_badcase(case_id: str, container: Container = Depends(get_container))
 
 @router.get("/evidence/{request_id}")
 def evidence_detail(
-    request_id: str, container: Container = Depends(get_container)
+    request_id: str,
+    container: Container = Depends(get_container),
+    role: str = Depends(resolve_role),
 ) -> dict[str, Any]:
     """P7-2: the persisted evidence pack for one request — what the model
     actually saw, with content_hash/result_hash. 404 unknown request_id.
     P7-3 restricted split applies: without a valid API key,
     `standalone_query` and each item's `preview_text` read "[restricted]"."""
-    raise _not_implemented("P7-2")
+    store = getattr(container, "evidence_store", None)
+    if store is None:
+        raise HTTPException(status_code=404, detail=f"unknown request_id: {request_id}")
+    pack = store.get(request_id)
+    if pack is None:
+        raise HTTPException(status_code=404, detail=f"unknown request_id: {request_id}")
+    return _evidence_payload(pack, role=role)
 
 
 @router.get("/spans/{request_id}")
@@ -203,7 +217,11 @@ def spans_for_request(
     request_id), start-ordered. Empty list when the request predates span
     recording; 404 is NOT used here (spans are optional enrichment, not the
     record of truth — that's the query log)."""
-    raise _not_implemented("P7-4")
+    sink = container.observability_sink
+    reader = getattr(sink, "read_spans", None)
+    if reader is None:
+        return []
+    return [record.model_dump(mode="json") for record in reader(request_id)]
 
 
 @router.get("/export-health")
@@ -227,6 +245,29 @@ def _read_audit(container: Container, *, limit: int) -> list[AuditRecord]:
     if reader is None:
         return []
     return list(reader(limit=limit))
+
+
+def _is_admin(role: str) -> bool:
+    return role == get_settings().admin_role
+
+
+def _query_payload(record: QueryLogRecord, *, role: str) -> dict[str, Any]:
+    payload = record.model_dump(mode="json")
+    if not _is_admin(role):
+        payload["answer_preview"] = "[restricted]"
+    return payload
+
+
+def _evidence_payload(pack: dict[str, Any], *, role: str) -> dict[str, Any]:
+    payload = dict(pack)
+    payload["items"] = [dict(item) for item in pack.get("items", [])]
+    if _is_admin(role):
+        return payload
+    payload["standalone_query"] = "[restricted]"
+    for item in payload["items"]:
+        if "preview_text" in item:
+            item["preview_text"] = "[restricted]"
+    return payload
 
 
 def _candidate_reason(record: QueryLogRecord) -> str | None:

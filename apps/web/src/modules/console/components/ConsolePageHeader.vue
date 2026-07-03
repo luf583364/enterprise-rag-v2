@@ -17,7 +17,7 @@ defineProps<{ crumb?: string; title: string; subtitle?: string }>();
 
 <style scoped>
 .page-header {
-  margin-bottom: 18px;
+  margin-bottom: var(--console-section-gap);
 }
 .row {
   display: flex;
@@ -37,13 +37,13 @@ defineProps<{ crumb?: string; title: string; subtitle?: string }>();
 }
 h1 {
   margin: 0;
-  font-size: 24px;
-  font-weight: 700;
+  font-size: 26px;
+  font-weight: 760;
   line-height: 1.2;
   color: var(--console-text-primary);
 }
 .subtitle {
-  max-width: 760px;
+  max-width: 980px;
   margin: 8px 0 0;
   color: var(--console-text-secondary);
   font-size: 14px;

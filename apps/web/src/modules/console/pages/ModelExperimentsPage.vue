@@ -537,8 +537,8 @@ function statusTone(status: RunStatus): "success" | "warning" | "danger" | "neut
 
 .decision-card {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 300px;
-  gap: 22px;
+  grid-template-columns: minmax(0, 1fr) minmax(280px, 360px);
+  gap: var(--console-section-gap-lg);
   align-items: center;
   margin-bottom: var(--console-section-gap);
   padding: 22px 24px;
@@ -593,16 +593,16 @@ function statusTone(status: RunStatus): "success" | "warning" | "danger" | "neut
 
 .experiment-workbench {
   display: grid;
-  grid-template-columns: 270px minmax(0, 1fr) 300px;
-  gap: 14px;
+  grid-template-columns: minmax(250px, 300px) minmax(0, 1fr) minmax(280px, 340px);
+  gap: var(--console-section-gap);
   align-items: start;
   margin-bottom: var(--console-section-gap);
 }
 
 .analysis-grid {
   display: grid;
-  grid-template-columns: minmax(430px, 0.85fr) minmax(520px, 1.15fr);
-  gap: 14px;
+  grid-template-columns: minmax(420px, 0.85fr) minmax(520px, 1.15fr);
+  gap: var(--console-section-gap);
 }
 
 .panel-title {
@@ -878,6 +878,48 @@ input {
   .analysis-grid,
   .candidate-picker {
     grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 1500px) {
+  .decision-card,
+  .analysis-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .experiment-workbench {
+    grid-template-columns: minmax(250px, 300px) minmax(0, 1fr);
+  }
+
+  .config-panel {
+    grid-column: 1 / -1;
+  }
+
+  .candidate-picker {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 1280px) {
+  .decision-card,
+  .experiment-workbench,
+  .analysis-grid,
+  .candidate-picker {
+    grid-template-columns: 1fr;
+  }
+
+  .config-panel {
+    grid-column: auto;
+  }
+}
+
+@media (min-width: 1680px) {
+  .experiment-workbench {
+    grid-template-columns: minmax(280px, 330px) minmax(0, 1fr) minmax(320px, 380px);
+  }
+
+  .analysis-grid {
+    grid-template-columns: minmax(480px, 0.9fr) minmax(640px, 1.1fr);
   }
 }
 </style>

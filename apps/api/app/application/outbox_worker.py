@@ -11,6 +11,8 @@ from __future__ import annotations
 
 from typing import Any
 
+from app.domain.observability.models import AuditRecord
+
 
 def drain(outbox: Any, sink: Any, *, batch: int = 100) -> int:
     """Deliver up to `batch` pending rows. Dispatch by kind:
@@ -22,4 +24,23 @@ def drain(outbox: Any, sink: Any, *, batch: int = 100) -> int:
     Unknown kind → KeyError (never silently drop a must-not-lose row).
     Per-row try/except: delivery failure → mark_failed, continue with the
     rest. Returns the number of rows successfully delivered."""
-    raise NotImplementedError("P7-1 Codex")
+    delivered = 0
+    for row in outbox.pending(limit=batch):
+        row_id = int(row["id"])
+        try:
+            _deliver(row["kind"], row["payload"], sink)
+        except Exception as exc:
+            outbox.mark_failed(row_id, str(exc))
+            continue
+        outbox.mark_delivered(row_id)
+        delivered += 1
+    return delivered
+
+
+def _deliver(kind: str, payload: dict[str, Any], sink: Any) -> None:
+    if kind in {"audit", "release_op"}:
+        sink.record_audit(AuditRecord.model_validate(payload))
+        return
+    if kind == "trace_export":
+        raise KeyError("trace_export adapter is not wired until P11")
+    raise KeyError(f"unknown outbox kind: {kind}")

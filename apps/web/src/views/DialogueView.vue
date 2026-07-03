@@ -4,12 +4,20 @@ import { computed, ref, watch } from "vue";
 import ChatContainer from "@/components/ChatContainer.vue";
 import SessionRail from "@/components/SessionRail.vue";
 import DialogueComposer from "@/components/dialogue/DialogueComposer.vue";
+import { useResizableRail } from "@/composables/useResizableRail";
 import { useDialogueStore } from "@/stores/dialogue";
 import { useSessionsStore } from "@/stores/sessions";
 
 const dialogue = useDialogueStore();
 const sessions = useSessionsStore();
 const draft = ref("");
+const workspaceRail = useResizableRail({
+  storageKey: "app_workspace_sidebar_width",
+  cssVar: "--workspace-sidebar-w",
+  defaultWidth: 300,
+  minWidth: 220,
+  maxWidth: 460,
+});
 
 const dialogueSessions = computed(() => sessions.sessionsByType("dialogue"));
 const hasMessages = computed(() => dialogue.messages.length > 0);
@@ -71,7 +79,7 @@ const examples = [
 </script>
 
 <template>
-  <section class="dialogue-page">
+  <section class="dialogue-page" :style="workspaceRail.style.value">
     <SessionRail
       title="智能对话"
       description="普通大模型对话"
@@ -83,6 +91,13 @@ const examples = [
       @select="selectSession"
       @rename="renameSession"
       @remove="deleteSession"
+    />
+    <div
+      class="workspace-rail-resizer"
+      role="separator"
+      aria-orientation="vertical"
+      title="拖拽调整会话侧边栏宽度"
+      @pointerdown="workspaceRail.startResize"
     />
 
     <main class="dialogue-main">
@@ -117,9 +132,33 @@ const examples = [
 <style scoped>
 .dialogue-page {
   display: grid;
-  grid-template-columns: 230px minmax(0, 1fr);
-  min-height: 100vh;
+  grid-template-columns: var(--workspace-sidebar-w, 300px) 8px minmax(0, 1fr);
+  height: 100vh;
+  min-height: 0;
   background: #f7f5ef;
+  overflow: hidden;
+}
+
+.workspace-rail-resizer {
+  position: relative;
+  z-index: 3;
+  width: 8px;
+  cursor: col-resize;
+}
+
+.workspace-rail-resizer::after {
+  content: "";
+  position: absolute;
+  top: 12px;
+  bottom: 12px;
+  left: 3px;
+  width: 2px;
+  border-radius: 999px;
+  background: transparent;
+}
+
+.workspace-rail-resizer:hover::after {
+  background: rgba(47, 109, 85, 0.34);
 }
 
 .dialogue-main {
@@ -133,17 +172,19 @@ const examples = [
   flex: 1;
   display: grid;
   align-content: center;
-  justify-items: center;
-  gap: 28px;
-  padding: 48px;
+  justify-items: stretch;
+  gap: clamp(18px, 3vh, 30px);
+  overflow: auto;
+  padding: clamp(20px, 2.2vw, 38px) var(--workspace-pad-x) 40px;
 }
 
 .empty-card {
-  width: min(100%, 760px);
+  width: min(100%, var(--chat-start-width, 1180px));
   display: grid;
-  justify-items: center;
+  justify-items: start;
   gap: 18px;
-  text-align: center;
+  margin: 0 auto;
+  text-align: left;
 }
 
 .eyebrow {
@@ -162,7 +203,7 @@ h1 {
 }
 
 .subtitle {
-  max-width: 640px;
+  max-width: 760px;
   margin: 0;
   color: #6f6f66;
   font-size: 15px;
@@ -171,9 +212,9 @@ h1 {
 
 .example-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 12px;
-  width: min(100%, 680px);
+  width: 100%;
   margin-top: 8px;
 }
 
@@ -195,8 +236,15 @@ h1 {
 }
 
 .empty-dialogue-composer {
-  width: min(100%, 860px);
+  width: min(100%, var(--chat-start-width, 1180px));
+  margin: 0 auto;
   padding: 0;
+}
+
+@media (max-width: 1439px) {
+  .example-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 .empty-dialogue-composer :deep(.composer-card) {
@@ -206,6 +254,10 @@ h1 {
 @media (max-width: 900px) {
   .dialogue-page {
     grid-template-columns: 1fr;
+  }
+
+  .workspace-rail-resizer {
+    display: none;
   }
 
   .dialogue-page :deep(.session-rail) {

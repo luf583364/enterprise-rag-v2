@@ -20,6 +20,7 @@ from app.domain.db.slots import extract_slots
 from app.domain.db.sql_builder import build_query
 from app.domain.observability.models import AuditRecord
 from app.domain.observability.sink import NullSink, ObservabilitySink
+from app.application.outbox_worker import drain
 
 
 class DbService:
@@ -31,12 +32,14 @@ class DbService:
         default_role: str = "system",
         observability_sink: ObservabilitySink | None = None,
         release_id: str | None = None,
+        outbox: object | None = None,
     ) -> None:
         self._executor = executor
         self._catalog = catalog or build_query_catalog()
         self._default_role = default_role
         self._observability_sink = observability_sink or NullSink()
         self._release_id = release_id
+        self._outbox = outbox
 
     def query(
         self,
@@ -153,6 +156,13 @@ class DbService:
         # stamping point covers all four construction sites in query().
         if record.release_id is None:
             record.release_id = self._release_id
+        if self._outbox is not None:
+            try:
+                self._outbox.enqueue("audit", record.model_dump(mode="json"))
+                drain(self._outbox, self._observability_sink, batch=10)
+            except Exception:
+                return None
+            return None
         try:
             self._observability_sink.record_audit(record)
         except Exception:

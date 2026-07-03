@@ -525,8 +525,8 @@ function formatPercent(value: number): string {
 
 .filter-card {
   display: grid;
-  grid-template-columns: 290px minmax(0, 1fr);
-  gap: 16px;
+  grid-template-columns: minmax(260px, 320px) minmax(0, 1fr);
+  gap: var(--console-section-gap);
   align-items: end;
   margin-bottom: var(--console-section-gap);
   box-shadow: none;
@@ -551,7 +551,7 @@ function formatPercent(value: number): string {
 .filter-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 10px;
+  gap: 12px;
 }
 
 label {
@@ -588,8 +588,8 @@ select {
 
 .decision-card {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 480px;
-  gap: 22px;
+  grid-template-columns: minmax(0, 1fr) minmax(420px, 520px);
+  gap: var(--console-section-gap-lg);
   align-items: center;
   margin-bottom: var(--console-section-gap);
   padding: 22px 24px;
@@ -644,8 +644,8 @@ select {
 
 .kpis {
   display: grid;
-  grid-template-columns: repeat(6, 1fr);
-  gap: 14px;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: var(--console-section-gap);
   margin-bottom: var(--console-section-gap);
 }
 
@@ -657,11 +657,11 @@ select {
 }
 
 .quality-grid {
-  grid-template-columns: 290px minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-columns: minmax(260px, 320px) minmax(0, 1fr) minmax(0, 1fr);
 }
 
 .diagnosis-grid {
-  grid-template-columns: 310px minmax(0, 0.95fr) minmax(0, 1.05fr);
+  grid-template-columns: minmax(280px, 340px) minmax(0, 0.95fr) minmax(0, 1.05fr);
 }
 
 .panel-title {
@@ -897,6 +897,66 @@ select {
 
   .kpis {
     grid-template-columns: repeat(3, 1fr);
+  }
+}
+
+@media (max-width: 1500px) {
+  .filter-card,
+  .decision-card {
+    grid-template-columns: 1fr;
+  }
+
+  .quality-grid {
+    grid-template-columns: minmax(250px, 300px) minmax(0, 1fr);
+  }
+
+  .quality-grid > :last-child {
+    grid-column: 1 / -1;
+  }
+
+  .diagnosis-grid {
+    grid-template-columns: minmax(280px, 340px) minmax(0, 1fr);
+  }
+
+  .diagnosis-grid > :last-child {
+    grid-column: 1 / -1;
+  }
+
+  .filter-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .decision-facts {
+    grid-template-columns: repeat(3, minmax(160px, 1fr));
+    overflow-x: auto;
+  }
+
+  .kpis {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 1280px) {
+  .filter-card,
+  .decision-card,
+  .quality-grid,
+  .diagnosis-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .quality-grid > :last-child,
+  .diagnosis-grid > :last-child {
+    grid-column: auto;
+  }
+}
+
+@media (min-width: 1680px) {
+  .quality-grid {
+    grid-template-columns: minmax(300px, 360px) minmax(0, 1fr) minmax(0, 1fr);
+  }
+
+  .diagnosis-grid {
+    grid-template-columns: minmax(320px, 380px) minmax(0, 1fr) minmax(0, 1fr);
   }
 }
 </style>

@@ -24,9 +24,10 @@ from app.domain.context.models import ContextResolution
 from app.domain.context.resolver import resolve_context
 from app.domain.db.models import DbResultDTO
 from app.domain.db.slots import extract_slots
-from app.domain.retrieval.evidence import EvidencePack
-from app.domain.observability.models import QueryLogRecord
+from app.domain.observability.models import QueryLogRecord, utc_now_iso
 from app.domain.observability.sink import NullSink, ObservabilitySink
+from app.domain.observability.span import SpanRecord
+from app.domain.retrieval.evidence import EvidencePack
 from app.domain.routing.router import RouteDecision, decide_route
 from app.schemas.chat import ChatRequest, ChatResponse
 from app.schemas.events import (
@@ -126,6 +127,7 @@ async def run_chat_stream(
     role: str | None = None,
     generator: Any | None = None,
     release_id: str | None = None,
+    evidence_store: Any | None = None,
 ) -> AsyncIterator[BaseModel]:
     request_id = str(uuid.uuid4())
     started = time.monotonic()
@@ -138,9 +140,24 @@ async def run_chat_stream(
     )
 
     try:
+        span_started, span_start_ts = _start_span()
         resolution = resolve_context(request.message, request.history)
+        _finish_span(
+            sink,
+            request_id=request_id,
+            name="chat.context",
+            start_ts=span_start_ts,
+            started=span_started,
+            attributes={
+                "history_turns": len(request.history),
+                "has_kb": bool(request.kb_id),
+                "dialogue_act": resolution.dialogue_act,
+            },
+            release_id=release_id,
+        )
         yield _to_context_event(resolution)
 
+        span_started, span_start_ts = _start_span()
         slots = extract_slots(resolution.standalone_query)
         query_log.query_type = slots.query_type
         decision = decide_route(
@@ -149,6 +166,19 @@ async def run_chat_stream(
             slots=slots,
             dialogue_act=resolution.dialogue_act,
         )
+        _finish_span(
+            sink,
+            request_id=request_id,
+            name="chat.route",
+            start_ts=span_start_ts,
+            started=span_started,
+            attributes={
+                "route": decision.route,
+                "reason_count": len(decision.reason_codes),
+                "has_valid_db_slot": slots.has_valid_slot,
+            },
+            release_id=release_id,
+        )
         yield RouteEvent(
             route=decision.route,
             reason=";".join(decision.reason_codes),
@@ -156,6 +186,7 @@ async def run_chat_stream(
         )
         query_log.route = decision.route
         query_log.reason_codes = list(decision.reason_codes)
+        answer_started, answer_start_ts = _start_span()
 
         if decision.route == "clarify":
             query_log.refused = True
@@ -166,6 +197,9 @@ async def run_chat_stream(
                 request,
                 answer_service=answer_service,
                 query_log=query_log,
+                span_sink=sink,
+                request_id=request_id,
+                release_id=release_id,
             ):
                 query_log.observe(event)
                 yield event
@@ -176,6 +210,8 @@ async def run_chat_stream(
                 request_id=request_id,
                 query_log=query_log,
                 role=role,
+                span_sink=sink,
+                release_id=release_id,
             ):
                 query_log.observe(event)
                 yield event
@@ -188,6 +224,8 @@ async def run_chat_stream(
                 request_id=request_id,
                 query_log=query_log,
                 role=role,
+                span_sink=sink,
+                release_id=release_id,
             ):
                 query_log.observe(event)
                 yield event
@@ -204,6 +242,18 @@ async def run_chat_stream(
                 query_log.observe(event)
                 yield event
             yield CitationsEvent(items=[])
+        _finish_span(
+            sink,
+            request_id=request_id,
+            name="chat.answer",
+            start_ts=answer_start_ts,
+            started=answer_started,
+            attributes={
+                "chunks": len(query_log.answer_parts),
+                "refused": query_log.refused,
+            },
+            release_id=release_id,
+        )
     except Exception as exc:  # pragma: no cover - exact failure source varies by phase
         query_log.refused = True
         yield ErrorEvent(code="chat_pipeline_error", message=str(exc))
@@ -212,6 +262,14 @@ async def run_chat_stream(
         request_id=request_id, latency_ms=int((time.monotonic() - started) * 1000)
     )
     yield done_event
+    _save_evidence_after_done(
+        evidence_store,
+        request_id=request_id,
+        release_id=release_id,
+        kb_id=request.kb_id,
+        standalone_query=resolution.standalone_query if "resolution" in locals() else "",
+        query_log=query_log,
+    )
     _record_query_after_done(sink, query_log.to_record(request_id, done_event.latency_ms))
 
 
@@ -228,6 +286,7 @@ class _QueryLogState:
     refused: bool = False
     reason_codes: list[str] = field(default_factory=list)
     answer_parts: list[str] = field(default_factory=list)
+    citation_items: list[CitationItem] = field(default_factory=list)
 
     def observe(self, event: BaseModel) -> None:
         if isinstance(event, RetrievalEvent):
@@ -236,6 +295,8 @@ class _QueryLogState:
             self.rerank_hits = event.rerank_hits
         elif isinstance(event, AnswerDeltaEvent):
             self.answer_parts.append(event.content)
+        elif isinstance(event, CitationsEvent):
+            self.citation_items = list(event.items)
 
     def to_record(self, request_id: str, latency_ms: int) -> QueryLogRecord:
         return QueryLogRecord(
@@ -262,6 +323,68 @@ def _record_query_after_done(sink: ObservabilitySink, record: QueryLogRecord) ->
         return None
 
 
+def _start_span() -> tuple[float, str]:
+    return time.monotonic(), utc_now_iso()
+
+
+def _finish_span(
+    sink: ObservabilitySink,
+    *,
+    request_id: str,
+    name: str,
+    start_ts: str,
+    started: float,
+    attributes: dict[str, str | int | bool] | None = None,
+    release_id: str | None = None,
+    status: str = "ok",
+) -> None:
+    writer = getattr(sink, "record_span", None)
+    if writer is None:
+        return None
+    try:
+        writer(
+            SpanRecord(
+                trace_id=request_id,
+                name=name,
+                start_ts=start_ts,
+                end_ts=utc_now_iso(),
+                duration_ms=max(int((time.monotonic() - started) * 1000), 0),
+                status=status,
+                attributes=attributes or {},
+                release_id=release_id,
+            )
+        )
+    except Exception:
+        return None
+
+
+def _save_evidence_after_done(
+    evidence_store: Any | None,
+    *,
+    request_id: str,
+    release_id: str | None,
+    kb_id: str | None,
+    standalone_query: str,
+    query_log: _QueryLogState,
+) -> None:
+    if evidence_store is None or not query_log.citation_items:
+        return None
+    source_types = {item.source_type for item in query_log.citation_items}
+    if source_types.isdisjoint({"chunk", "table_fact"}):
+        return None
+    try:
+        evidence_store.save(
+            request_id=request_id,
+            release_id=release_id,
+            kb_id=kb_id,
+            standalone_query=standalone_query,
+            items=[item.model_dump(mode="json") for item in query_log.citation_items],
+            answer_text="".join(query_log.answer_parts),
+        )
+    except Exception:
+        return None
+
+
 def _route_flags(decision: RouteDecision, request: ChatRequest) -> dict[str, Any]:
     flags: dict[str, Any] = {"reason_codes": list(decision.reason_codes)}
     if request.kb_id:
@@ -275,13 +398,44 @@ async def _run_doc_answer(
     *,
     answer_service: AnswerService | None,
     query_log: _QueryLogState | None = None,
+    span_sink: Any | None = None,
+    request_id: str = "",
+    release_id: str | None = None,
 ) -> AsyncIterator[BaseModel]:
     if answer_service is None:
         raise RuntimeError("answer service is not configured")
-    result = answer_service.answer(
-        resolution.standalone_query,
-        request.kb_id or "",
-        company=resolution.entities.get("company"),
+    span_started, span_start_ts = _start_span()
+    try:
+        result = answer_service.answer(
+            resolution.standalone_query,
+            request.kb_id or "",
+            company=resolution.entities.get("company"),
+        )
+    except Exception:
+        _finish_span(
+            span_sink,
+            request_id=request_id,
+            name="chat.retrieval",
+            start_ts=span_start_ts,
+            started=span_started,
+            attributes={"status": "error"},
+            release_id=release_id,
+            status="error",
+        )
+        raise
+    _finish_span(
+        span_sink,
+        request_id=request_id,
+        name="chat.retrieval",
+        start_ts=span_start_ts,
+        started=span_started,
+        attributes={
+            "table_fact_hits": result.evidence.table_fact_hits,
+            "vector_hits": result.evidence.vector_hits,
+            "rerank_hits": len(result.evidence.items) if result.evidence.reranked else 0,
+            "refused": result.refused,
+        },
+        release_id=release_id,
     )
     if query_log is not None:
         query_log.refused = result.refused
@@ -299,10 +453,38 @@ async def _run_db_answer(
     request_id: str = "",
     query_log: _QueryLogState | None = None,
     role: str | None = None,
+    span_sink: Any | None = None,
+    release_id: str | None = None,
 ) -> AsyncIterator[BaseModel]:
     if db_service is None:
         raise RuntimeError("db service is not configured")
-    result = db_service.query(query, role=role, request_id=request_id or None)
+    span_started, span_start_ts = _start_span()
+    try:
+        result = db_service.query(query, role=role, request_id=request_id or None)
+    except Exception:
+        _finish_span(
+            span_sink,
+            request_id=request_id,
+            name="db.query",
+            start_ts=span_start_ts,
+            started=span_started,
+            attributes={"status": "error"},
+            release_id=release_id,
+            status="error",
+        )
+        raise
+    _finish_span(
+        span_sink,
+        request_id=request_id,
+        name="db.query",
+        start_ts=span_start_ts,
+        started=span_started,
+        attributes={
+            "row_count": len(result.rows),
+            "warning_count": len(result.warnings),
+        },
+        release_id=release_id,
+    )
     if query_log is not None:
         query_log.db_query_id = str(result.query_meta.get("query_id") or "") or None
         query_log.refused = bool(result.warnings or not result.rows)
@@ -322,21 +504,78 @@ async def _run_hybrid_answer(
     request_id: str = "",
     query_log: _QueryLogState | None = None,
     role: str | None = None,
+    span_sink: Any | None = None,
+    release_id: str | None = None,
 ) -> AsyncIterator[BaseModel]:
     if answer_service is None:
         raise RuntimeError("answer service is not configured")
     if db_service is None:
         raise RuntimeError("db service is not configured")
 
-    doc_result = answer_service.answer(
-        resolution.standalone_query,
-        request.kb_id or "",
-        company=resolution.entities.get("company"),
+    span_started, span_start_ts = _start_span()
+    try:
+        doc_result = answer_service.answer(
+            resolution.standalone_query,
+            request.kb_id or "",
+            company=resolution.entities.get("company"),
+        )
+    except Exception:
+        _finish_span(
+            span_sink,
+            request_id=request_id,
+            name="chat.retrieval",
+            start_ts=span_start_ts,
+            started=span_started,
+            attributes={"status": "error"},
+            release_id=release_id,
+            status="error",
+        )
+        raise
+    _finish_span(
+        span_sink,
+        request_id=request_id,
+        name="chat.retrieval",
+        start_ts=span_start_ts,
+        started=span_started,
+        attributes={
+            "table_fact_hits": doc_result.evidence.table_fact_hits,
+            "vector_hits": doc_result.evidence.vector_hits,
+            "rerank_hits": len(doc_result.evidence.items) if doc_result.evidence.reranked else 0,
+            "refused": doc_result.refused,
+        },
+        release_id=release_id,
     )
-    db_result = db_service.query(
-        resolution.standalone_query,
-        role=role,
-        request_id=request_id or None,
+
+    span_started, span_start_ts = _start_span()
+    try:
+        db_result = db_service.query(
+            resolution.standalone_query,
+            role=role,
+            request_id=request_id or None,
+        )
+    except Exception:
+        _finish_span(
+            span_sink,
+            request_id=request_id,
+            name="db.query",
+            start_ts=span_start_ts,
+            started=span_started,
+            attributes={"status": "error"},
+            release_id=release_id,
+            status="error",
+        )
+        raise
+    _finish_span(
+        span_sink,
+        request_id=request_id,
+        name="db.query",
+        start_ts=span_start_ts,
+        started=span_started,
+        attributes={
+            "row_count": len(db_result.rows),
+            "warning_count": len(db_result.warnings),
+        },
+        release_id=release_id,
     )
     if query_log is not None:
         query_log.refused = doc_result.refused and bool(db_result.warnings or not db_result.rows)
@@ -422,6 +661,7 @@ async def run_chat(
     role: str | None = None,
     generator: Any | None = None,
     release_id: str | None = None,
+    evidence_store: Any | None = None,
 ) -> ChatResponse:
     answer_parts: list[str] = []
     citations = []
@@ -436,6 +676,7 @@ async def run_chat(
         role=role,
         generator=generator,
         release_id=release_id,
+        evidence_store=evidence_store,
     ):
         if isinstance(event, AnswerDeltaEvent):
             answer_parts.append(event.content)

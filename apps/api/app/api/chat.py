@@ -33,6 +33,7 @@ async def chat(
                 role=role,
                 generator=container.generator,
                 release_id=container.release_id,
+                evidence_store=getattr(container, "evidence_store", None),
             )
         )
     return await run_chat(
@@ -43,4 +44,5 @@ async def chat(
         role=role,
         generator=container.generator,
         release_id=container.release_id,
+        evidence_store=getattr(container, "evidence_store", None),
     )

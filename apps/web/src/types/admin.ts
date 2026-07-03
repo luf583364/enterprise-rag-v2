@@ -17,6 +17,7 @@ export interface AdminFile {
   status: string;
   enabled: boolean;
   error: string | null;
+  chunk_count: number;
   // P1-1 async pipeline mirror (apps/api app/schemas/admin.py AdminFile).
   stage?: string | null;
   progress?: number;

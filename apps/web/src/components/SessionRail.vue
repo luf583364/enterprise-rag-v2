@@ -142,7 +142,7 @@ onBeforeUnmount(() => {
   flex-direction: column;
   gap: 14px;
   min-height: 0;
-  width: 230px;
+  width: 100%;
   border-right: 1px solid rgba(31, 35, 32, 0.08);
   background: rgba(255, 254, 250, 0.78);
   padding: 18px 12px 14px;

@@ -68,6 +68,7 @@ class Settings(BaseSettings):
     # FF_V2_OBSERVABILITY=true. The directory contains no secrets or raw DB slot
     # values; records are sanitized before writing.
     observability_log_dir: str = (_REPO_ROOT / "logs" / "query_log").as_posix()
+    observability_retention_days: int = 30
     # P3-3: release manifests (scripts/release/snapshot.py writes here; GET
     # /api/admin/releases only ever reads). No secrets — hashes only.
     release_manifest_dir: str = (_REPO_ROOT / "data" / "releases").as_posix()

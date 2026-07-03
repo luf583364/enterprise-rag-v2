@@ -133,7 +133,7 @@ function onChartClick(payload: unknown): void {
   background: var(--console-card-bg);
   border: 1px solid var(--console-border);
   border-radius: var(--console-card-radius);
-  padding: 16px 18px 14px;
+  padding: 17px 18px 15px;
   transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
 .chart-panel:hover {
@@ -167,7 +167,7 @@ p {
 
 .chart-body {
   min-width: 0;
-  margin-top: 8px;
+  margin-top: 10px;
 }
 
 .chart {

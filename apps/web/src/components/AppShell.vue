@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { RouterView, useRoute, useRouter } from "vue-router";
 import {
   Activity,
@@ -15,15 +15,43 @@ import {
 } from "@lucide/vue";
 
 import { useAuthStore } from "@/stores/auth";
+import { useChatStore } from "@/stores/chat";
+import { useResizableRail } from "@/composables/useResizableRail";
+import { useDialogueStore } from "@/stores/dialogue";
+import { useSessionsStore } from "@/stores/sessions";
 
 const auth = useAuthStore();
 const route = useRoute();
 const router = useRouter();
+const sessionsStore = useSessionsStore();
+const chatStore = useChatStore();
+const dialogueStore = useDialogueStore();
 
 const SIDEBAR_COLLAPSED_KEY = "app_primary_sidebar_collapsed";
+const PRIMARY_WIDTH_KEY = "app_primary_sidebar_width";
+const PRIMARY_COLLAPSE_THRESHOLD = 150;
+const PRIMARY_MAX_WIDTH = 320;
 const collapsed = ref(window.localStorage.getItem(SIDEBAR_COLLAPSED_KEY) === "true");
+const primarySidebarWidth = ref(readPrimarySidebarWidth());
+const workspaceRail = useResizableRail({
+  storageKey: "app_workspace_sidebar_width",
+  cssVar: "--workspace-sidebar-w",
+  defaultWidth: 300,
+  minWidth: 220,
+  maxWidth: 460,
+});
 watch(collapsed, (value) => {
   window.localStorage.setItem(SIDEBAR_COLLAPSED_KEY, String(value));
+});
+
+// P1-2: pull server-persisted sessions in once per app load, then point the
+// two chat pools at whichever session ends up active (local default unless
+// the server had real history) so their messages hydrate too.
+onMounted(() => {
+  void sessionsStore.ensureHydrated().then(() => {
+    chatStore.selectSession(sessionsStore.activeQaSessionId);
+    dialogueStore.selectSession(sessionsStore.activeDialogueSessionId);
+  });
 });
 
 type MainView = "home" | "dialogue" | "qa" | "kb" | "files" | "observability" | "governance";
@@ -37,6 +65,57 @@ const currentView = computed<MainView>(() => {
 });
 const displayUserName = computed(() => (auth.hasUsableApiKey ? "账户已授权" : "演示环境"));
 const avatarLetter = computed(() => (auth.hasUsableApiKey ? "A" : "D"));
+const appShellStyle = computed(() => ({
+  "--primary-sidebar-w": `${primarySidebarWidth.value}px`,
+  ...workspaceRail.style.value,
+}));
+
+let removePrimaryResizeListeners: (() => void) | null = null;
+
+function readPrimarySidebarWidth(): number {
+  const value = Number(window.localStorage.getItem(PRIMARY_WIDTH_KEY));
+  return Number.isFinite(value) && value > 0 ? Math.min(Math.round(value), PRIMARY_MAX_WIDTH) : 232;
+}
+
+function cleanupPrimaryResize(): void {
+  removePrimaryResizeListeners?.();
+  removePrimaryResizeListeners = null;
+  document.body.classList.remove("is-resizing-rail");
+}
+
+function startPrimaryResize(event: PointerEvent): void {
+  event.preventDefault();
+  cleanupPrimaryResize();
+
+  const startX = event.clientX;
+  const startWidth = primarySidebarWidth.value;
+  document.body.classList.add("is-resizing-rail");
+
+  const onMove = (moveEvent: PointerEvent) => {
+    const nextWidth = Math.round(startWidth + moveEvent.clientX - startX);
+    if (nextWidth <= PRIMARY_COLLAPSE_THRESHOLD) {
+      collapsed.value = true;
+      return;
+    }
+    collapsed.value = false;
+    primarySidebarWidth.value = Math.min(nextWidth, PRIMARY_MAX_WIDTH);
+  };
+  const onUp = () => {
+    if (!collapsed.value) {
+      window.localStorage.setItem(PRIMARY_WIDTH_KEY, String(primarySidebarWidth.value));
+    }
+    cleanupPrimaryResize();
+  };
+
+  window.addEventListener("pointermove", onMove);
+  window.addEventListener("pointerup", onUp, { once: true });
+  removePrimaryResizeListeners = () => {
+    window.removeEventListener("pointermove", onMove);
+    window.removeEventListener("pointerup", onUp);
+  };
+}
+
+onBeforeUnmount(cleanupPrimaryResize);
 
 async function openHome(): Promise<void> {
   await router.push("/");
@@ -63,6 +142,7 @@ async function openConsole(): Promise<void> {
   <div
     class="app-shell"
     :class="{ 'sidebar-collapsed': collapsed, 'obs-mode': currentView === 'observability' }"
+    :style="appShellStyle"
   >
     <aside class="sidebar" :class="{ collapsed }">
       <div class="brand-row">
@@ -146,6 +226,14 @@ async function openConsole(): Promise<void> {
         </div>
       </footer>
     </aside>
+    <div
+      v-if="!collapsed"
+      class="primary-rail-resizer"
+      role="separator"
+      aria-orientation="vertical"
+      title="拖拽调整一级侧边栏宽度"
+      @pointerdown="startPrimaryResize"
+    />
 
     <main class="main-panel">
       <RouterView />
@@ -155,7 +243,7 @@ async function openConsole(): Promise<void> {
 
 <style scoped>
 .app-shell {
-  --chat-sidebar-w: 265px;
+  --chat-sidebar-w: var(--primary-sidebar-w, var(--sidebar-w));
   --chat-sidebar-collapsed: 64px;
   --side-ink: #242621;
   --side-muted: #77776f;
@@ -165,9 +253,11 @@ async function openConsole(): Promise<void> {
   --green-soft: #e8f2ee;
 
   min-height: 100vh;
+  height: 100vh;
   display: flex;
   align-items: stretch;
   background: #f7f5ef;
+  overflow: hidden;
 }
 
 .sidebar {
@@ -188,6 +278,31 @@ async function openConsole(): Promise<void> {
   transition: flex-basis 0.18s ease, width 0.18s ease;
 }
 
+.primary-rail-resizer {
+  position: relative;
+  z-index: 11;
+  flex: 0 0 8px;
+  width: 8px;
+  height: 100vh;
+  margin-left: -4px;
+  cursor: col-resize;
+}
+
+.primary-rail-resizer::after {
+  content: "";
+  position: absolute;
+  top: 12px;
+  bottom: 12px;
+  left: 3px;
+  width: 2px;
+  border-radius: 999px;
+  background: transparent;
+}
+
+.primary-rail-resizer:hover::after {
+  background: rgba(47, 109, 85, 0.34);
+}
+
 .sidebar.collapsed {
   flex-basis: var(--chat-sidebar-collapsed);
   align-items: center;
@@ -198,7 +313,12 @@ async function openConsole(): Promise<void> {
 .main-panel {
   flex: 1;
   min-width: 0;
-  min-height: 100vh;
+  height: 100vh;
+  min-height: 0;
+  overflow: auto;
+  background:
+    radial-gradient(circle at 52% -16%, rgba(255, 255, 255, 0.86), transparent 30%),
+    var(--c-bg);
 }
 
 .brand-row {
@@ -439,7 +559,7 @@ async function openConsole(): Promise<void> {
 
 /* 1100–1439px: give the QA three-column workspace room by auto-narrowing
    the primary rail to icons-only. Full navigation stays at 1440px+. */
-@media (max-width: 1439px) {
+@media (max-width: 1099px) {
   .sidebar:not(.collapsed) {
     flex-basis: var(--chat-sidebar-collapsed);
     width: var(--chat-sidebar-collapsed);

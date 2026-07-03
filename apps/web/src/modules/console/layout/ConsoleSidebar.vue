@@ -59,7 +59,7 @@ function isActive(to: string): boolean {
   overflow: hidden;
 }
 .rail.collapsed {
-  width: 60px;
+  width: var(--workspace-sidebar-w-collapsed, 60px);
 }
 .brand {
   display: flex;
@@ -82,7 +82,7 @@ function isActive(to: string): boolean {
 .nav {
   flex: 1;
   overflow-y: auto;
-  padding: 8px 10px;
+  padding: 10px 10px;
 }
 .nav-group + .nav-group {
   margin-top: 14px;
@@ -100,7 +100,7 @@ function isActive(to: string): boolean {
   display: flex;
   align-items: center;
   gap: 10px;
-  height: 38px;
+  height: 36px;
   padding: 0 10px;
   border-radius: 8px;
   color: var(--console-rail-text);

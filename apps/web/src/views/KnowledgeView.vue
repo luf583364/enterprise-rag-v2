@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from "vue";
+import { computed, onMounted, ref } from "vue";
 import { useRouter } from "vue-router";
 import {
   BookOpen,
@@ -17,6 +17,7 @@ import {
 } from "@lucide/vue";
 
 import { adminApi } from "@/api/admin";
+import { useResizableRail } from "@/composables/useResizableRail";
 import { useAdminStore } from "@/stores/admin";
 import { useAuthStore } from "@/stores/auth";
 import { useChatStore } from "@/stores/chat";
@@ -26,6 +27,13 @@ const auth = useAuthStore();
 const chat = useChatStore();
 const store = useAdminStore();
 const router = useRouter();
+const workspaceRail = useResizableRail({
+  storageKey: "app_workspace_sidebar_width",
+  cssVar: "--workspace-sidebar-w",
+  defaultWidth: 300,
+  minWidth: 220,
+  maxWidth: 460,
+});
 
 const newKbId = ref("");
 const newKbName = ref("");
@@ -33,8 +41,6 @@ const kbSearch = ref("");
 const docCompany = ref("");
 const uploadInputRef = ref<HTMLInputElement | null>(null);
 const dragging = ref(false);
-const knowledgeBodyRef = ref<HTMLElement | null>(null);
-const sidebarWidth = ref(300);
 
 const selectedKb = computed(
   () => store.kbs.find((kb) => kb.kb_id === store.selectedKbId) ?? null,
@@ -53,13 +59,7 @@ const filteredKbs = computed(() => {
 });
 
 onMounted(() => {
-  restoreSidebarWidth();
   if (auth.hasUsableApiKey) void refreshAll();
-});
-
-onBeforeUnmount(() => {
-  removeResizeListeners();
-  document.body.classList.remove("kb-resizing");
 });
 
 async function refreshAll(): Promise<void> {
@@ -190,9 +190,14 @@ function fileType(file: AdminFile): string {
   return suffix || fromContentType || "unknown";
 }
 
+const TERMINAL_STATUSES = new Set(["ready", "failed", "needs_ocr"]);
+
 function progressValue(file: AdminFile): number | null {
   const normalized = file.status.toLowerCase();
-  if (normalized.includes("complete") || normalized.includes("ready") || normalized.includes("indexed")) return 100;
+  if (TERMINAL_STATUSES.has(normalized)) return 100;
+  // Real P1-1 async progress when the job reported one; otherwise a coarse
+  // guess for the (still synchronous by default) reprocess path.
+  if (typeof file.progress === "number" && file.progress > 0) return file.progress;
   if (normalized.includes("fail") || normalized.includes("error")) return 100;
   if (normalized.includes("pending") || normalized.includes("process")) return 45;
   return null;
@@ -207,42 +212,6 @@ function formatAdminError(value: string | null): string | null {
   return value.replace(/^\d+\s*/, "");
 }
 
-function restoreSidebarWidth(): void {
-  const raw = window.localStorage.getItem("knowledge_sidebar_width");
-  const saved = Number(raw);
-  sidebarWidth.value = Number.isFinite(saved) ? clampSidebarWidth(saved) : 300;
-}
-
-function startResize(event: MouseEvent): void {
-  event.preventDefault();
-  document.body.classList.add("kb-resizing");
-  window.addEventListener("mousemove", resizeSidebar);
-  window.addEventListener("mouseup", stopResize);
-}
-
-function resizeSidebar(event: MouseEvent): void {
-  const rect = knowledgeBodyRef.value?.getBoundingClientRect();
-  if (!rect) return;
-  sidebarWidth.value = clampSidebarWidth(event.clientX - rect.left);
-}
-
-function stopResize(): void {
-  sidebarWidth.value = clampSidebarWidth(sidebarWidth.value);
-  window.localStorage.setItem("knowledge_sidebar_width", String(sidebarWidth.value));
-  document.body.classList.remove("kb-resizing");
-  removeResizeListeners();
-}
-
-function removeResizeListeners(): void {
-  window.removeEventListener("mousemove", resizeSidebar);
-  window.removeEventListener("mouseup", stopResize);
-}
-
-function clampSidebarWidth(value: number): number {
-  const pageWidth = knowledgeBodyRef.value?.clientWidth || window.innerWidth;
-  const max = Math.min(380, Math.floor(pageWidth * 0.42));
-  return Math.max(260, Math.min(max, Math.round(value)));
-}
 </script>
 
 <template>
@@ -273,9 +242,8 @@ function clampSidebarWidth(value: number): number {
 
     <div
       v-if="auth.hasUsableApiKey"
-      ref="knowledgeBodyRef"
       class="knowledge-body"
-      :style="{ '--knowledge-sidebar-width': `${sidebarWidth}px` }"
+      :style="workspaceRail.style.value"
     >
       <aside class="kb-sidebar">
         <div class="sidebar-head">
@@ -320,7 +288,7 @@ function clampSidebarWidth(value: number): number {
           </div>
         </div>
 
-        <form class="kb-create" @submit.prevent="createKb">
+        <form v-if="selectedKb || store.kbs.length" class="kb-create" @submit.prevent="createKb">
           <input v-model="newKbId" placeholder="kb_id">
           <input v-model="newKbName" placeholder="名称（可选）">
           <button type="submit">
@@ -335,7 +303,7 @@ function clampSidebarWidth(value: number): number {
         role="separator"
         aria-orientation="vertical"
         title="拖拽调整知识库列表宽度"
-        @mousedown="startResize"
+        @pointerdown="workspaceRail.startResize"
       />
 
       <main class="detail-panel">
@@ -413,106 +381,113 @@ function clampSidebarWidth(value: number): number {
               </button>
             </div>
 
-            <div class="table-wrap">
-              <table>
-                <thead>
-                  <tr>
-                    <th class="file-col">文件</th>
-                    <th class="enable-col">启用</th>
-                    <th class="chunks-col">Chunks</th>
-                    <th class="type-col">信息</th>
-                    <th class="status-col">状态</th>
-                    <th class="progress-col">进度</th>
-                    <th class="action-col">操作</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr
-                    v-for="file in store.files"
-                    :key="file.file_id"
-                    :class="{ active: file.file_id === store.selectedFileId, disabled: !file.enabled }"
-                    @click="store.selectFile(file.file_id)"
-                  >
-                    <td class="file-cell">
-                      <span class="file-name" :title="file.filename">{{ file.filename }}</span>
-                      <small :title="file.file_id">{{ shortId(file.file_id) }}</small>
-                    </td>
-                    <td class="enable-cell">
-                      <button
-                        class="enable-switch"
-                        type="button"
-                        role="switch"
-                        :aria-checked="file.enabled"
-                        :class="{ on: file.enabled }"
-                        :title="file.enabled ? '禁用文件检索' : '启用文件检索'"
-                        @click.stop="toggleEnabled(file)"
-                      >
-                        <span />
-                      </button>
-                    </td>
-                    <td class="chunks-cell">{{ file.file_id === store.selectedFileId ? store.fileChunks?.chunks.length ?? "-" : "-" }}</td>
-                    <td class="type-cell">
-                      <span>{{ fileType(file) }}</span>
-                      <small :title="file.content_type">{{ file.content_type || "-" }}</small>
-                    </td>
-                    <td class="status-cell">
-                      <span class="status" :class="file.enabled ? statusClass(file.status) : 'neutral'">
-                        {{ file.enabled ? file.status : "disabled" }}
-                      </span>
-                      <small v-if="file.error" class="error-text" :title="file.error">{{ file.error }}</small>
-                    </td>
-                    <td class="progress-cell">
-                      <div v-if="progressValue(file) !== null" class="progress-track">
-                        <span :style="{ width: `${progressValue(file)}%` }" />
-                      </div>
-                      <span v-else class="progress-empty">-</span>
-                    </td>
-                    <td class="action-cell" @click.stop>
-                      <button class="icon-action" type="button" title="查看 chunks" @click="store.selectFile(file.file_id)">
-                        <Eye :size="16" />
-                      </button>
-                      <button class="icon-action" type="button" title="下载原文件" @click="download(file)">
-                        <Download :size="16" />
-                      </button>
-                      <button class="icon-action" type="button" title="重新处理" @click="reprocess(file)">
-                        <RotateCw :size="16" />
-                      </button>
-                      <button class="icon-action danger" type="button" title="删除文件和向量" @click="remove(file)">
-                        <Trash2 :size="16" />
-                      </button>
-                    </td>
-                  </tr>
-                  <tr v-if="!store.files.length">
-                    <td class="empty-row" colspan="7">当前知识库暂无上传文件。</td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-          </section>
-
-          <section v-if="selectedFile" class="file-detail-inline">
-            <header>
-              <div>
-                <h3>{{ selectedFile.filename }}</h3>
-                <p>{{ selectedFile.file_id }}</p>
+            <div class="file-workspace" :class="{ 'has-detail': selectedFile }">
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th class="file-col">文件</th>
+                      <th class="enable-col">启用</th>
+                      <th class="chunks-col">Chunks</th>
+                      <th class="type-col">信息</th>
+                      <th class="status-col">状态</th>
+                      <th class="progress-col">进度</th>
+                      <th class="action-col">操作</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr
+                      v-for="file in store.files"
+                      :key="file.file_id"
+                      :class="{ active: file.file_id === store.selectedFileId, disabled: !file.enabled }"
+                      @click="store.selectFile(file.file_id)"
+                    >
+                      <td class="file-cell">
+                        <span class="file-name" :title="file.filename">{{ file.filename }}</span>
+                        <small :title="file.file_id">{{ shortId(file.file_id) }}</small>
+                      </td>
+                      <td class="enable-cell">
+                        <button
+                          class="enable-switch"
+                          type="button"
+                          role="switch"
+                          :aria-checked="file.enabled"
+                          :class="{ on: file.enabled }"
+                          :title="file.enabled ? '禁用文件检索' : '启用文件检索'"
+                          @click.stop="toggleEnabled(file)"
+                        >
+                          <span />
+                        </button>
+                      </td>
+                      <td class="chunks-cell">{{ file.chunk_count ?? "-" }}</td>
+                      <td class="type-cell">
+                        <span>{{ fileType(file) }}</span>
+                        <small :title="file.content_type">{{ file.content_type || "-" }}</small>
+                      </td>
+                      <td class="status-cell">
+                        <span class="status" :class="file.enabled ? statusClass(file.status) : 'neutral'">
+                          {{ file.enabled ? file.status : "disabled" }}
+                        </span>
+                        <small v-if="file.error" class="error-text" :title="file.error">{{ file.error }}</small>
+                      </td>
+                      <td class="progress-cell">
+                        <div v-if="progressValue(file) !== null" class="progress-track">
+                          <span :style="{ width: `${progressValue(file)}%` }" />
+                        </div>
+                        <span v-else class="progress-empty">-</span>
+                      </td>
+                      <td class="action-cell" @click.stop>
+                        <button class="icon-action" type="button" title="查看 chunks" @click="store.selectFile(file.file_id)">
+                          <Eye :size="16" />
+                        </button>
+                        <button class="icon-action" type="button" title="下载原文件" @click="download(file)">
+                          <Download :size="16" />
+                        </button>
+                        <button class="icon-action" type="button" title="重新处理" @click="reprocess(file)">
+                          <RotateCw :size="16" />
+                        </button>
+                        <button class="icon-action danger" type="button" title="删除文件和向量" @click="remove(file)">
+                          <Trash2 :size="16" />
+                        </button>
+                      </td>
+                    </tr>
+                    <tr v-if="!store.files.length">
+                      <td class="empty-row" colspan="7">当前知识库暂无上传文件。</td>
+                    </tr>
+                  </tbody>
+                </table>
               </div>
-              <span class="status" :class="statusClass(selectedFile.status)">{{ selectedFile.status }}</span>
-            </header>
 
-            <div v-if="qualityRows.length" class="quality-grid">
-              <div v-for="[key, value] in qualityRows" :key="key">
-                <span>{{ key }}</span>
-                <strong>{{ value }}</strong>
-              </div>
+              <aside v-if="selectedFile" class="file-detail-inline">
+                <header>
+                  <div>
+                    <h3>{{ selectedFile.filename }}</h3>
+                    <p>{{ selectedFile.file_id }}</p>
+                  </div>
+                  <span class="status" :class="statusClass(selectedFile.status)">{{ selectedFile.status }}</span>
+                </header>
+
+                <div class="chunk-summary">
+                  <span>Chunks</span>
+                  <strong>{{ store.fileChunks?.chunks.length ?? selectedFile.chunk_count ?? 0 }}</strong>
+                </div>
+
+                <div v-if="qualityRows.length" class="quality-grid">
+                  <div v-for="[key, value] in qualityRows" :key="key">
+                    <span>{{ key }}</span>
+                    <strong>{{ value }}</strong>
+                  </div>
+                </div>
+
+                <ol v-if="store.fileChunks?.chunks.length" class="chunk-list">
+                  <li v-for="chunk in store.fileChunks.chunks" :key="chunk.chunk_id">
+                    <strong>{{ chunk.chunk_type || "chunk" }} · {{ chunk.source_span || "-" }}</strong>
+                    <p>{{ chunk.text_preview }}</p>
+                  </li>
+                </ol>
+                <p v-else class="empty">暂无 chunks 详情</p>
+              </aside>
             </div>
-
-            <ol v-if="store.fileChunks?.chunks.length" class="chunk-list">
-              <li v-for="chunk in store.fileChunks.chunks.slice(0, 6)" :key="chunk.chunk_id">
-                <strong>{{ chunk.chunk_type || "chunk" }} · {{ chunk.source_span || "-" }}</strong>
-                <p>{{ chunk.text_preview }}</p>
-              </li>
-            </ol>
-            <p v-else class="empty">暂无 chunks 详情</p>
           </section>
         </section>
 
@@ -962,6 +937,17 @@ function clampSidebarWidth(value: number): number {
   gap: 8px;
 }
 
+.file-workspace {
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+
+.file-workspace.has-detail {
+  grid-template-columns: minmax(0, 1fr) minmax(360px, 420px);
+}
+
 .file-head {
   display: flex;
   align-items: center;
@@ -1003,6 +989,10 @@ table {
   border-collapse: collapse;
   table-layout: fixed;
   font-size: 13px;
+}
+
+.file-workspace.has-detail table {
+  min-width: 900px;
 }
 
 th,
@@ -1200,8 +1190,7 @@ tbody tr.disabled .file-name {
 }
 
 .file-detail-inline {
-  flex: none;
-  max-height: 260px;
+  min-height: 0;
   overflow: auto;
   border: 1px solid var(--c-border);
   border-radius: var(--r-lg);
@@ -1228,6 +1217,26 @@ tbody tr.disabled .file-name {
   margin: 4px 0 0;
   color: var(--c-text-muted);
   font-size: 12px;
+}
+
+.chunk-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  border-bottom: 1px solid var(--c-border);
+  padding: 12px 14px;
+}
+
+.chunk-summary span {
+  color: var(--c-text-muted);
+  font-size: 12px;
+}
+
+.chunk-summary strong {
+  color: var(--c-text);
+  font-size: 24px;
+  line-height: 1;
 }
 
 .quality-grid {
@@ -1336,11 +1345,13 @@ tbody tr.disabled .file-name {
   --kb-shadow: 0 18px 46px rgba(44, 42, 35, 0.08);
 
   min-height: 100vh;
+  height: 100vh;
   background:
     radial-gradient(circle at 38% -10%, rgba(255, 255, 255, 0.88), transparent 28%),
     var(--kb-canvas);
   color: var(--kb-ink);
-  padding: 16px 18px 18px;
+  padding: var(--workspace-pad-y) var(--workspace-pad-x);
+  overflow: hidden;
 }
 
 .kb-header {
@@ -1357,23 +1368,41 @@ tbody tr.disabled .file-name {
 
 .knowledge-body {
   display: grid;
-  grid-template-columns: minmax(280px, 300px) minmax(0, 1fr);
-  gap: 12px;
-  min-height: calc(100vh - 34px);
-  max-height: calc(100vh - 34px);
+  grid-template-columns: var(--workspace-sidebar-w, 300px) 8px minmax(0, 1fr);
+  gap: var(--workspace-gap);
+  width: 100%;
+  min-height: calc(100vh - (var(--workspace-pad-y) * 2));
+  max-height: calc(100vh - (var(--workspace-pad-y) * 2));
   margin-top: 0;
   overflow: hidden;
 }
 
 .knowledge-resizer {
-  display: none;
+  position: relative;
+  display: block;
+  width: 8px;
+  cursor: col-resize;
+}
+
+.knowledge-resizer::after {
+  content: "";
+  position: absolute;
+  top: 12px;
+  bottom: 12px;
+  left: 3px;
+  width: 2px;
+  border-radius: 999px;
+  background: transparent;
+}
+
+.knowledge-resizer:hover::after {
+  background: rgba(47, 109, 85, 0.34);
 }
 
 .kb-sidebar,
-.kb-detail-card,
-.empty-detail {
+.kb-detail-card {
   border: 1px solid var(--kb-line);
-  border-radius: 12px;
+  border-radius: var(--r-lg);
   background: rgba(255, 254, 250, 0.92);
   box-shadow: var(--kb-shadow);
 }
@@ -1546,27 +1575,27 @@ tbody tr.disabled .file-name {
 .kb-detail-card {
   height: 100%;
   min-height: 0;
-  gap: 18px;
-  padding: 24px 26px 26px;
+  gap: 12px;
+  padding: 16px 18px 14px;
 }
 
 .detail-title-row {
-  min-height: 54px;
-  border-bottom: 0;
-  padding-bottom: 0;
+  min-height: 48px;
+  border-bottom: 1px solid var(--kb-line);
+  padding-bottom: 10px;
 }
 
 .detail-title h2 {
   color: var(--kb-ink);
-  font-size: 31px;
+  font-size: 22px;
   font-weight: 750;
   line-height: 1.18;
 }
 
 .detail-title p {
-  margin-top: 10px;
+  margin-top: 5px;
   color: var(--kb-body);
-  font-size: 14px;
+  font-size: 12px;
 }
 
 .detail-actions {
@@ -1576,10 +1605,10 @@ tbody tr.disabled .file-name {
 .primary-btn,
 .ghost-btn,
 .detail-actions button {
-  height: 40px;
+  height: 34px;
   border-radius: 9px;
-  padding: 0 15px;
-  font-size: 14px;
+  padding: 0 12px;
+  font-size: 13px;
   font-weight: 650;
 }
 
@@ -1621,25 +1650,25 @@ tbody tr.disabled .file-name {
 }
 
 .info-strip {
-  min-height: 48px;
-  border-color: rgba(19, 111, 90, 0.16);
-  border-radius: 9px;
-  background: linear-gradient(180deg, rgba(231, 241, 236, 0.74), rgba(255, 254, 250, 0.94));
-  color: var(--kb-green);
-  padding: 11px 14px;
-  font-size: 14px;
+  min-height: 36px;
+  border-color: #bfdbfe;
+  border-radius: 6px;
+  background: #eff6ff;
+  color: #315f8f;
+  padding: 8px 12px;
+  font-size: 13px;
 }
 
 .info-strip p {
-  color: var(--kb-green);
-  font-size: 14px;
+  color: #315f8f;
+  font-size: 13px;
 }
 
 .upload-area {
-  height: 184px;
-  border: 1px dashed rgba(58, 85, 75, 0.28);
-  border-radius: 10px;
-  background: rgba(250, 249, 245, 0.78);
+  height: 128px;
+  border: 1px dashed #bfdbfe;
+  border-radius: 6px;
+  background: #f8fbff;
   color: var(--kb-body);
 }
 
@@ -1659,7 +1688,7 @@ tbody tr.disabled .file-name {
 
 .upload-title {
   color: var(--kb-ink);
-  font-size: 16px;
+  font-size: 14px;
   font-weight: 600;
 }
 
@@ -1670,15 +1699,32 @@ tbody tr.disabled .file-name {
 
 .upload-meta {
   margin-top: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
 }
 
 .upload-meta p {
   color: var(--kb-muted);
   font-size: 13px;
+  margin: 0;
+}
+
+.upload-meta input {
+  flex: 0 0 260px;
 }
 
 .file-section {
-  gap: 12px;
+  gap: 8px;
+}
+
+.file-workspace {
+  min-height: 0;
+}
+
+.file-workspace.has-detail {
+  grid-template-columns: minmax(0, 1fr) minmax(380px, 440px);
 }
 
 .file-head h3 {
@@ -1712,13 +1758,17 @@ tbody tr.disabled .file-name {
 }
 
 table {
-  min-width: 940px;
+  min-width: 1100px;
   font-size: 13px;
+}
+
+.file-workspace.has-detail table {
+  min-width: 920px;
 }
 
 th,
 td {
-  height: 58px;
+  height: 50px;
   border-bottom-color: var(--kb-line);
   color: var(--kb-body);
   padding: 0 12px;
@@ -1832,10 +1882,19 @@ tbody tr.active {
 }
 
 .file-detail-inline {
-  max-height: 210px;
+  height: 100%;
+  max-height: none;
   border-color: var(--kb-line);
   border-radius: 10px;
   background: rgba(255, 254, 250, 0.8);
+}
+
+.chunk-summary {
+  border-bottom-color: var(--kb-line);
+}
+
+.chunk-summary strong {
+  color: var(--kb-green);
 }
 
 .chunk-list li,
@@ -1851,15 +1910,28 @@ tbody tr.active {
 
 .empty-detail {
   display: grid;
-  place-items: center;
-  padding: 48px;
+  align-content: center;
+  justify-items: center;
+  min-height: 100%;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  padding: clamp(40px, 6vh, 72px);
 }
 
 .empty-detail-card {
   display: grid;
-  justify-items: center;
-  width: min(420px, 100%);
-  text-align: center;
+  grid-template-columns: 72px minmax(0, 1fr);
+  column-gap: 22px;
+  row-gap: 10px;
+  align-items: start;
+  width: min(860px, 100%);
+  border: 1px solid var(--kb-line);
+  border-radius: 16px;
+  background: rgba(255, 254, 250, 0.94);
+  box-shadow: var(--kb-shadow);
+  padding: 30px 32px;
+  text-align: left;
 }
 
 .empty-icon {
@@ -1875,15 +1947,16 @@ tbody tr.active {
 }
 
 .empty-detail h2 {
-  margin: 18px 0 0;
+  margin: 2px 0 0;
   color: var(--kb-ink);
   font-size: 24px;
   line-height: 1.25;
 }
 
 .empty-detail p {
-  max-width: 360px;
+  max-width: 520px;
   margin: 10px 0 0;
+  grid-column: 2;
   color: var(--kb-muted);
   font-size: 14px;
   line-height: 1.6;
@@ -1891,10 +1964,11 @@ tbody tr.active {
 
 .empty-actions {
   display: grid;
-  grid-template-columns: 1fr;
-  gap: 10px;
+  grid-column: 2;
+  grid-template-columns: minmax(180px, 240px) minmax(180px, 240px) auto;
+  gap: 12px;
   width: 100%;
-  margin-top: 24px;
+  margin-top: 18px;
 }
 
 .empty-actions input {
@@ -1913,7 +1987,7 @@ tbody tr.active {
   }
 
   .knowledge-body {
-    flex-direction: column;
+    grid-template-columns: 1fr;
     max-height: none;
     overflow: visible;
   }
@@ -1930,6 +2004,20 @@ tbody tr.active {
 
   .kb-list {
     max-height: 300px;
+  }
+
+  .file-workspace.has-detail {
+    grid-template-columns: 1fr;
+  }
+
+  .file-detail-inline {
+    min-height: 360px;
+  }
+}
+
+@media (min-width: 1680px) {
+  .knowledge-body {
+    gap: var(--workspace-gap-lg);
   }
 }
 

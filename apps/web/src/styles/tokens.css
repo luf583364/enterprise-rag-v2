@@ -34,7 +34,21 @@
 
   --sidebar-w: 232px;
   --sidebar-w-collapsed: 64px;
+  --workspace-sidebar-w: 300px;
+  --workspace-sidebar-w-collapsed: 60px;
   --topbar-h: 56px;
+  --workspace-max: 1880px;
+  --workspace-wide: 1680px;
+  --workspace-readable: 1280px;
+  --workspace-pad-x: clamp(24px, 2.6vw, 48px);
+  --workspace-pad-y: clamp(20px, 2vw, 34px);
+  --workspace-gap: 16px;
+  --workspace-gap-lg: 20px;
+  --panel-border: 1px solid rgba(42, 45, 39, 0.1);
+  --panel-bg: rgba(255, 254, 250, 0.94);
+  --panel-bg-soft: rgba(244, 241, 234, 0.68);
+  --panel-shadow: 0 14px 38px rgba(44, 42, 35, 0.055);
+  --panel-shadow-soft: 0 8px 24px rgba(44, 42, 35, 0.04);
   --r-sm: 4px;
   --r-md: 6px;
   --r-lg: 10px;
@@ -69,11 +83,38 @@ body {
   background: var(--c-bg);
 }
 
+body.is-resizing-rail {
+  cursor: col-resize;
+  user-select: none;
+}
+
+#app {
+  min-height: 100vh;
+}
+
 button,
 input,
 textarea,
 select {
   font: inherit;
+}
+
+button,
+input,
+textarea,
+select,
+a {
+  transition:
+    background-color 0.16s ease,
+    border-color 0.16s ease,
+    color 0.16s ease,
+    box-shadow 0.16s ease,
+    transform 0.16s ease;
+}
+
+:focus-visible {
+  outline: 3px solid rgba(47, 109, 85, 0.18);
+  outline-offset: 2px;
 }
 
 button {

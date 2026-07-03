@@ -37,9 +37,9 @@ const deltaClass = computed(() => (props.deltaUp ? "up" : "down"));
 .metric {
   display: flex;
   align-items: flex-start;
-  min-height: 104px;
+  min-height: 96px;
   gap: 12px;
-  padding: 16px;
+  padding: 15px 16px;
   background: var(--console-card-bg);
   border: 1px solid var(--console-border);
   border-radius: var(--console-card-radius);
@@ -98,10 +98,11 @@ const deltaClass = computed(() => (props.deltaUp ? "up" : "down"));
 .value {
   margin-top: 7px;
   color: var(--console-text-primary);
-  font-size: 26px;
-  font-weight: 700;
+  font-size: 27px;
+  font-weight: 760;
   line-height: 1.1;
   white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }
 
 .delta {

@@ -11,6 +11,8 @@ semantics invented here.
 
 from __future__ import annotations
 
+from collections.abc import Callable
+
 from app.domain.retrieval.evidence import EvidenceItem, EvidencePack
 from app.domain.table_facts.models import TableFact
 from app.domain.table_facts.repository import TableFactRepository
@@ -19,11 +21,17 @@ from app.infrastructure.vector.base import ScoredRecord, VectorStore
 
 class RetrievalPlanner:
     def __init__(
-        self, table_fact_repo: TableFactRepository, vector_store: VectorStore, *, collection: str
+        self,
+        table_fact_repo: TableFactRepository,
+        vector_store: VectorStore,
+        *,
+        collection: str,
+        collection_resolver: Callable[[str | None], str] | None = None,
     ) -> None:
         self._repo = table_fact_repo
         self._vector = vector_store
         self._collection = collection
+        self._collection_resolver = collection_resolver
 
     def plan(
         self, query: str, kb_id: str, *, company: str | None = None, top_k: int = 5
@@ -38,7 +46,7 @@ class RetrievalPlanner:
             table_fact_hits = len(facts)
 
         scored = self._vector.query(
-            self._collection,
+            self._resolve_collection(kb_id),
             query,
             top_k=top_k,
             where={"kb_id": kb_id, "enabled": True},
@@ -60,6 +68,11 @@ class RetrievalPlanner:
             if company in query:
                 return company
         return None
+
+    def _resolve_collection(self, kb_id: str | None) -> str:
+        if self._collection_resolver is None:
+            return self._collection
+        return self._collection_resolver(kb_id)
 
 
 def _evidence_from_fact(fact: TableFact) -> EvidenceItem:

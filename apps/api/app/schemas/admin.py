@@ -28,6 +28,7 @@ class AdminFile(BaseModel):
     status: str = "uploaded"  # IngestionStatus value
     enabled: bool = True  # TODO(codex): track real enable/disable state
     error: str | None = None
+    chunk_count: int = 0
     stage: str | None = None  # P1-1: async upload progress mirror
     progress: int = 0
 
