@@ -9,11 +9,17 @@ from app.core.config import Settings
 from app.domain.db.executor import InMemorySqlExecutor, RoutingSqlExecutor, SqlExecutor
 from app.infrastructure.db.mysql_executor import MySqlConfig, MySqlSqlExecutor
 from app.infrastructure.db.oracle_executor import OracleConfig, OracleSqlExecutor
+from app.infrastructure.secrets import EnvSecretProvider, SecretProvider
 
 logger = logging.getLogger(__name__)
 
 
-def build_sql_executor(settings: Settings, app_config: AppConfig | None = None) -> SqlExecutor:
+def build_sql_executor(
+    settings: Settings,
+    app_config: AppConfig | None = None,
+    *,
+    secret_provider: SecretProvider | None = None,
+) -> SqlExecutor:
     """Return a DB-slot routing executor.
 
     Runtime never reads V1 database.yaml. DB connections are sourced only from
@@ -24,6 +30,7 @@ def build_sql_executor(settings: Settings, app_config: AppConfig | None = None) 
         return InMemorySqlExecutor()
 
     config = app_config or get_app_config()
+    provider = secret_provider or EnvSecretProvider()
     executors: dict[str, SqlExecutor] = {}
     for slot, database in config.databases.items():
         if not database.enabled:
@@ -31,8 +38,19 @@ def build_sql_executor(settings: Settings, app_config: AppConfig | None = None) 
         if not database.is_complete:
             logger.warning("database slot %s enabled but incomplete; skipping", slot)
             continue
-        executors[slot] = _build_executor(database)
+        executors[slot] = _build_executor(_resolve_database_password(database, provider))
     return RoutingSqlExecutor(executors)
+
+
+def _resolve_database_password(
+    config: DatabaseSlotConfig, secret_provider: SecretProvider
+) -> DatabaseSlotConfig:
+    if not config.password:
+        return config
+    resolved = secret_provider.get(config.password)
+    if resolved is None:
+        return config
+    return config.model_copy(update={"password": resolved})
 
 
 def _build_executor(config: DatabaseSlotConfig) -> SqlExecutor:

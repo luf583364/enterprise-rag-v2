@@ -53,7 +53,8 @@ class DbService:
         started = time.monotonic()
         slots = extract_slots(user_input)
         catalog_item = self._catalog.match(slots)
-        sql_query = build_query(slots, self._catalog)
+        active_role = role or self._default_role
+        sql_query = build_query(slots, self._catalog, role=active_role)
         if sql_query is None or catalog_item is None:
             result = DbResultDTO(
                 warnings=["no_db_slots"],
@@ -79,7 +80,6 @@ class DbService:
             )
             return result
 
-        active_role = role or self._default_role
         try:
             enforce_query_policy(catalog_item, role=active_role)
         except QueryPolicyError as exc:

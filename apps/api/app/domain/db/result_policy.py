@@ -26,6 +26,12 @@ def apply_result_policy(result: DbResultDTO, query: SqlQuery) -> DbResultDTO:
             for row in rows
         ]
 
+    if query.allowed_fields:
+        allowed = set(query.allowed_fields)
+        keep_indexes = [index for index, column in enumerate(columns) if column in allowed]
+        columns = [columns[index] for index in keep_indexes]
+        rows = [[row[index] for index in keep_indexes if index < len(row)] for row in rows]
+
     columns, rows = _apply_enum_labels(columns, rows, query)
 
     return DbResultDTO(

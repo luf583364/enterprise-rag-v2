@@ -287,6 +287,15 @@ governed_query:
         - admin
         - sales
         - logistics
+      # P9 optional governance examples (owner-reviewed before enabling):
+      # row_filters:
+      #   sales: "SELLERCOMPANYNAME = :company_name"
+      # role_fields:
+      #   logistics:
+      #     - ORDERNUM
+      #     - ORDERSTATE
+      #     - ESTIMATEDSENDDATESTART
+      #     - ESTIMATEDSENDDATEEND
       max_rows: 1
       sql: |
         SELECT ORDERNUM, ORDERSTATE, ORDERTYPE, ORDERDATE, PAYSTATE, PAYDATE,

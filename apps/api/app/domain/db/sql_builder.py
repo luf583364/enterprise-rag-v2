@@ -26,10 +26,13 @@ class SqlQuery(BaseModel):
     db_slot: str = ""
     result_limit: int = 20
     sensitive_fields: list[str] = Field(default_factory=list)
+    allowed_fields: list[str] = Field(default_factory=list)
     enum_labels: dict[str, dict[str, str]] = Field(default_factory=dict)
 
 
-def build_query(slots: DbSlots, catalog: QueryCatalog | None = None) -> SqlQuery | None:
+def build_query(
+    slots: DbSlots, catalog: QueryCatalog | None = None, *, role: str | None = None
+) -> SqlQuery | None:
     if not slots.has_valid_slot:
         return None  # never an unfiltered scan
     active_catalog = catalog or build_query_catalog()
@@ -41,11 +44,17 @@ def build_query(slots: DbSlots, catalog: QueryCatalog | None = None) -> SqlQuery
     if any(slot not in params_by_name for slot in item.required_slots):
         return None
 
-    bound = _bind_catalog_sql(item.sql, params_by_name)
+    sql = item.sql
+    row_filter = item.row_filters.get(role or "") if role else None
+    if row_filter:
+        sql = _and_row_filter(sql, row_filter)
+
+    bound = _bind_catalog_sql(sql, params_by_name)
     if bound is None:
         return None
 
     sql, params = bound
+    allowed_fields = list(item.role_fields.get(role or (), ())) if role else []
     return SqlQuery(
         sql=sql,
         params=params,
@@ -55,6 +64,7 @@ def build_query(slots: DbSlots, catalog: QueryCatalog | None = None) -> SqlQuery
         db_slot=item.db_slot,
         result_limit=item.max_rows,
         sensitive_fields=list(item.sensitive_fields),
+        allowed_fields=allowed_fields,
         enum_labels=item.enum_labels,
     )
 
@@ -91,6 +101,11 @@ def _bind_catalog_sql(
     except _MissingParam:
         return None
     return bound_sql, tuple(ordered_params)
+
+
+def _and_row_filter(sql: str, fragment: str) -> str:
+    connector = " AND " if re.search(r"\bwhere\b", sql, re.IGNORECASE) else " WHERE "
+    return f"{sql.strip()}{connector}({fragment.strip()})"
 
 
 class _MissingParam(Exception):

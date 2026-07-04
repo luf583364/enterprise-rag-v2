@@ -33,6 +33,7 @@ from app.infrastructure.embedding.factory import build_embedding_provider
 from app.infrastructure.db.factory import build_sql_executor
 from app.infrastructure.llm.factory import build_llm_generator
 from app.infrastructure.observability.factory import build_observability_sink
+from app.infrastructure.secrets import EnvSecretProvider
 from app.infrastructure.storage.file_store import FileStore
 from app.infrastructure.vector.memory_store import InMemoryVectorStore
 
@@ -81,6 +82,7 @@ class Container:
         self.embedding_provider = build_embedding_provider(settings, app_config)
         self.parser_router = build_parser_router(settings)
         self.file_store = FileStore()
+        self.secret_provider = EnvSecretProvider()
 
         # P0-1 (plan doc): persistence_backend=sqlite swaps EVERY app-state
         # store to the durable implementations behind unchanged interfaces —
@@ -148,7 +150,9 @@ class Container:
         self.retrieval_service = RetrievalService(self.retrieval_planner)
         self.generator = build_llm_generator(settings, app_config)
         self.answer_service = AnswerService(self.retrieval_service, generator=self.generator)
-        self.sql_executor = build_sql_executor(settings, app_config)
+        self.sql_executor = build_sql_executor(
+            settings, app_config, secret_provider=self.secret_provider
+        )
         self.query_catalog = build_query_catalog(app_config)
         self.db_service = DbService(
             self.sql_executor,

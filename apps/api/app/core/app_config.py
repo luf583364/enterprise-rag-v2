@@ -68,6 +68,8 @@ class QueryCatalogItemConfig(BaseModel):
     sql: str
     result_fields: list[str] = Field(default_factory=list)
     sensitive_fields: list[str] = Field(default_factory=list)
+    row_filters: dict[str, str] = Field(default_factory=dict)
+    role_fields: dict[str, list[str]] = Field(default_factory=dict)
 
 
 class GovernedQueryConfig(BaseModel):

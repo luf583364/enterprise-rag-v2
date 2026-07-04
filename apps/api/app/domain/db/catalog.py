@@ -35,6 +35,8 @@ class QueryCatalogItem:
     sql: str
     result_fields: tuple[str, ...]
     sensitive_fields: tuple[str, ...]
+    row_filters: dict[str, str]
+    role_fields: dict[str, tuple[str, ...]]
     enum_labels: dict[str, dict[str, str]]
 
 
@@ -72,6 +74,8 @@ def _item_from_config(item: QueryCatalogItemConfig, config: AppConfig) -> QueryC
         sql=item.sql.strip(),
         result_fields=tuple(item.result_fields),
         sensitive_fields=tuple(item.sensitive_fields),
+        row_filters={role: fragment.strip() for role, fragment in item.row_filters.items()},
+        role_fields={role: tuple(fields) for role, fields in item.role_fields.items()},
         enum_labels={key.upper(): value for key, value in config.enum_labels.items()},
     )
 
@@ -113,3 +117,32 @@ def _validate_catalog_sql(item: QueryCatalogItemConfig, config: AppConfig) -> No
     missing = [slot for slot in item.required_slots if f":{slot}" not in sql]
     if missing:
         raise ValueError(f"catalog query missing required placeholders {missing}: {item.id}")
+    _validate_declared_placeholders(sql, item, item.id)
+    for role, fragment in item.row_filters.items():
+        _validate_row_filter(role, fragment, item)
+    result_field_set = set(item.result_fields)
+    for role, fields in item.role_fields.items():
+        unknown = [field for field in fields if field not in result_field_set]
+        if unknown:
+            raise ValueError(
+                f"catalog role_fields reference unknown fields {unknown}: {item.id}/{role}"
+            )
+
+
+def _validate_row_filter(role: str, fragment: str, item: QueryCatalogItemConfig) -> None:
+    fragment = fragment.strip()
+    if not fragment:
+        raise ValueError(f"catalog row_filter must not be empty: {item.id}/{role}")
+    if ";" in fragment:
+        raise ValueError(f"catalog row_filter must not contain semicolons: {item.id}/{role}")
+    if _FORBIDDEN_SQL_RE.search(fragment):
+        raise ValueError(f"catalog row_filter contains forbidden SQL verb: {item.id}/{role}")
+    _validate_declared_placeholders(fragment, item, f"{item.id}/{role}")
+
+
+def _validate_declared_placeholders(sql: str, item: QueryCatalogItemConfig, label: str) -> None:
+    declared = set(item.required_slots) | set(item.optional_slots)
+    placeholders = set(re.findall(r":([A-Za-z_][A-Za-z0-9_]*)", sql))
+    undeclared = sorted(placeholders - declared)
+    if undeclared:
+        raise ValueError(f"catalog SQL references undeclared placeholders {undeclared}: {label}")
