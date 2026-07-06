@@ -86,4 +86,37 @@
   截断点（grep `[-8:]` 归零、`request.history` 只在入口与 span 出现）；G3 是否真断言了
   doc 路由（不只 chat 路由）；扩词对 resolver 行为的影响是否被 G2/G4 显式覆盖。
 
+## 6. Codex 启动提示词（复制整段直接投喂）
+
+```text
+你是 Codex，在仓库 E:\TraeWorkStation\enterprise-rag-v2 内工作。先读 AGENTS.md（治理规则），
+再读 docs/decisions/chat_memory_window_plan.md——它是本次唯一规格（2026-07-06 Claude 拟定、
+业主已批）。任务：实现规格 §3 的 M1-M3，让 §4 的 G1-G5 全绿。
+
+硬性纪律（违反任何一条 = 交付作废）：
+1. 只改四类文件：app/domain/context/window.py（新建）、resolver.py（仅 _GREETING_RE 一行扩词，
+   其余分支语义一个字不动）、chat_service.py（入口接线 + 删 [-8:] 切片 + span 记账）、测试文件。
+   其余一律不碰——尤其 schemas/chat.py、schemas/events.py（SSE 契约，铁律 #10 五文件清单
+   一个都不该被触发）、apps/web 全部（另一会话正在改 chat.ts/dialogue.ts）。
+2. 工作区存在另一会话的未提交改动：不要动、不要"顺手修复"、不要 checkout/revert 任何
+   不是你写的东西。
+3. 全程禁止 git add / commit / push。做完留在工作区，Claude 复核后提交（P9 交接模式）。
+4. 测试：cd apps\api 后 .venv\Scripts\python.exe -m pytest app\tests -q。
+   conftest.py 已钉死测试 env——严禁通过改根目录 .env 来"修"测试。
+5. 自检（Claude 复核会跑同样检查，先自己过）：
+   a. 全仓 grep 只存在一份寒暄正则（resolver.py 的 _GREETING_RE），window.py 必须 import 它，
+      禁止复制值或另写变体；_MIN_COMPLETE_QUESTION_LEN 同理。
+   b. chat_service.py 里 grep "[-8:]" 归零。
+   c. run_chat_stream 内 request.history 仅出现两处：入口窗口化、span 的 history_turns_raw。
+6. G3 必须同时覆盖两条路由：chat 路由（假 generator 捕获 prompt，断言恰含 5 个有效轮 + 当前
+   问题，寒暄轮与第 6 老轮缺席）与 doc 路由（monkeypatch 断言 resolve_context 收到的是
+   窗口化历史）。
+7. 冻结评测集只读（铁律 #3）：G4 只跑不改；若有回归，修你的实现，不改用例。
+8. select_memory_window 是纯函数：无 IO、不修改入参、返回新 list；边界语义严格按 §3-M2 的
+   5 条（孤儿 assistant 丢弃、结尾孤儿 user 自成轮并同样受跳过规则约束、全寒暄返回 []）。
+
+交付报告（纯文本）：改动文件清单、G1-G5 逐条证据（测试名+结果行）、三项自检 grep 的原始输出、
+未决问题清单（若有）。
+```
+
 —— 拟定：Claude（2026-07-06，基于业主当日决策）。状态：待 Codex 实现。

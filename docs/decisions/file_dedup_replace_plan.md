@@ -98,4 +98,37 @@
   完整（尤其 table_facts 核实结论要写进 PR 说明）；alembic env 是否真读 Settings；镜像文件
   是否同 PR；测试是否真的断言"零重嵌入"。
 
+## 6. Codex 启动提示词（复制整段直接投喂）
+
+```text
+你是 Codex，在仓库 E:\TraeWorkStation\enterprise-rag-v2 内工作。先读 AGENTS.md（治理规则），
+再读 docs/decisions/file_dedup_replace_plan.md——它是本次唯一规格（2026-07-06 Claude 拟定、
+业主已批）。任务：完整实现规格 §3 的 D0-D3，并让 §4 验收门 1-7 全绿。
+
+硬性纪律（违反任何一条 = 交付作废）：
+1. 只改规格 §5"可改"清单内的文件；"不可改"清单（KnowledgeView.vue、任何 apps/web 组件、
+   chat 路径、ingest() 语义、admin.py）绝对不碰。新端点全部放 documents.py。
+2. 工作区存在另一会话的未提交改动（apps/web 多处、apps/api 的 admin.py/chat.py/config.py 等）：
+   不要动它们、不要"顺手修复"、不要 checkout/revert 任何不是你写的东西。唯一交集：
+   apps/web/src/types/admin.ts 也有他人未提交改动，而 D0 需要你给 IngestionJob 的 TS 镜像
+   追加一个可选字段——只做纯追加（字段名与文件内现有命名风格一致），不重排、不重格式化其余部分。
+3. 全程禁止 git add / commit / push。做完留在工作区，Claude 复核后提交（P9 交接模式）。
+4. 后端测试：cd apps\api 后 .venv\Scripts\python.exe -m pytest app\tests -q。
+   conftest.py 已钉死测试 env（APP_ENV=test、FF 全 false）——严禁通过改根目录 .env 来"修"测试。
+5. data\app.db 是已灌好的演示数据库（KB pdf + 3 文件 + 9 条实验记录），严禁删除/清空/在其上
+   试验迁移。Alembic 两条路径（空库 upgrade head / 存量库 stamp+upgrade）一律在 pytest 里用
+   tmp_path 临时库验证；真实 data\app.db 的迁移由 Claude 复核时执行。
+6. 哈希判重谓词只能有一个实现点（find_by_content_hash，两个 store 各自实现同一签名）；
+   409 响应形状照 §3-D1 冻结的字段，不增不减。
+7. 遇到规格没写死、且猜错会返工的业务语义（例如 table_facts 是否冗余存 file_name 的核实结论）：
+   把核实过程与结论写进交付报告；真正的歧义列问题清单，不要自行发明语义。
+
+实现顺序：D0（alembic 引导 + content_hash 列 + 模型/映射/TS 镜像）→ D1（判重）→ D2（改名）→
+D3（替换）。每步跑对应 gate 测试；最后全量 pytest + （因 admin.ts 变更）cd apps\web 后
+npm test 与 npx vue-tsc -b。
+
+交付报告（纯文本）：改动文件清单（新增/修改分列）、§4 每个 gate 的证据（测试名+结果行）、
+alembic revision id 与两条验证路径输出、table_facts 核实结论、未决问题清单（若有）。
+```
+
 —— 拟定：Claude（2026-07-06，基于业主当日决策）。状态：待 Codex 实现。
