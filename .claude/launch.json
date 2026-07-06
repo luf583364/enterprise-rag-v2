@@ -1,6 +1,7 @@
 {
   "version": "0.0.1",
   "configurations": [
-    { "name": "web", "runtimeExecutable": "npm", "runtimeArgs": ["run", "dev"], "port": 5173, "cwd": "apps/web" }
+    { "name": "web", "runtimeExecutable": "npm", "runtimeArgs": ["run", "dev"], "port": 5173, "cwd": "apps/web" },
+    { "name": "api", "runtimeExecutable": ".venv/Scripts/uvicorn.exe", "runtimeArgs": ["app.main:app", "--host", "127.0.0.1", "--port", "5100"], "port": 5100, "cwd": "apps/api" }
   ]
 }

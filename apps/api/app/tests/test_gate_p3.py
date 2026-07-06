@@ -114,8 +114,10 @@ def test_p3_1_experiment_run_is_offline(monkeypatch: pytest.MonkeyPatch) -> None
     """POST /model-experiments/run returns ModelExperimentsPayload (camelCase
     keys: routeAcc, datasetId...) with the new run first in `experiments`.
     MUST be provably offline: monkeypatch the live retrieval/db services to
-    raise if touched — the run reads only the frozen dataset + its own
-    pipeline copies (iron law #5)."""
+    raise if touched — the behavioral track reads only the frozen dataset +
+    its own pipeline copies (iron law #5). The IR track (owner-requested)
+    reads live.retrieval_planner directly — a pure read, deliberately NOT
+    the guarded retrieval_service/db_service objects pinned here."""
     _admin_env(monkeypatch)
     from app.application.container import Container, get_container
 

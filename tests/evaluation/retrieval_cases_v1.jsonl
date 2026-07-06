@@ -1,0 +1,10 @@
+{"id": "rc01", "group": "report_market", "query": "2024年全球碳纤维市场总需求量是多少千吨？", "kb_id": "pdf", "relevant_files": ["2503282024年全球碳纤维复合材料市场报告.pdf", "2503282024年全球碳纤维复合材料市场报告.docx"], "note": "报告 §2.2：总量 156.10 千吨"}
+{"id": "rc02", "group": "report_market", "query": "全球碳纤维需求中风电叶片应用占比多少？", "kb_id": "pdf", "relevant_files": ["2503282024年全球碳纤维复合材料市场报告.pdf", "2503282024年全球碳纤维复合材料市场报告.docx"], "note": "报告 §2.2：风电叶片 44.00 千吨 28.2%"}
+{"id": "rc03", "group": "report_market", "query": "全球碳纤维运行产能中中国大陆占比多少？", "kb_id": "pdf", "relevant_files": ["2503282024年全球碳纤维复合材料市场报告.pdf", "2503282024年全球碳纤维复合材料市场报告.docx"], "note": "报告 §3.2：中国大陆 150.10 千吨 48.6%"}
+{"id": "rc04", "group": "report_market", "query": "中国碳纤维需求里体育休闲应用有多少吨？", "kb_id": "pdf", "relevant_files": ["2503282024年全球碳纤维复合材料市场报告.pdf", "2503282024年全球碳纤维复合材料市场报告.docx"], "note": "报告 §4.2：体育休闲 25,500 吨 30.3%"}
+{"id": "rc05", "group": "report_market", "query": "按美元计算全球碳纤维市场中航空航天军工占多大份额？", "kb_id": "pdf", "relevant_files": ["2503282024年全球碳纤维复合材料市场报告.pdf", "2503282024年全球碳纤维复合材料市场报告.docx"], "note": "报告 §2.3：航空航天军工 2,112 百万美元 49.0%"}
+{"id": "rc06", "group": "benchmark_spec", "query": "东丽T300碳纤维的拉伸强度是多少MPa？", "kb_id": "pdf", "relevant_files": ["AAA碳纤维性能对标.xlsx"], "note": "日本东丽表：T300 1K 拉伸强度 3530 MPa"}
+{"id": "rc07", "group": "benchmark_spec", "query": "中复神鹰SYT45的拉伸模量是多少GPa？", "kb_id": "pdf", "relevant_files": ["AAA碳纤维性能对标.xlsx"], "note": "中复神鹰表：SYT45 拉伸模量 220 GPa"}
+{"id": "rc08", "group": "benchmark_spec", "query": "赫氏HexTow AS4的线密度是多少？", "kb_id": "pdf", "relevant_files": ["AAA碳纤维性能对标.xlsx"], "note": "赫氏Hexcel表：AS4 3K 线密度 210 g/km"}
+{"id": "rc09", "group": "benchmark_spec", "query": "新创碳谷NTC4124-25K的体密度是多少？", "kb_id": "pdf", "relevant_files": ["AAA碳纤维性能对标.xlsx"], "note": "新创碳谷表：NTC4124-25K 体密度 1.8 g/cm3"}
+{"id": "rc10", "group": "benchmark_spec", "query": "帝人HTA40碳纤维的拉伸强度和伸度分别是多少？", "kb_id": "pdf", "relevant_files": ["AAA碳纤维性能对标.xlsx"], "note": "帝人Teijin表：HTA40 1K 拉伸强度 4100 MPa"}

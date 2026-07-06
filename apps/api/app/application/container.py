@@ -33,6 +33,7 @@ from app.infrastructure.embedding.factory import build_embedding_provider
 from app.infrastructure.db.factory import build_sql_executor
 from app.infrastructure.llm.factory import build_llm_generator
 from app.infrastructure.observability.factory import build_observability_sink
+from app.infrastructure.rerank.factory import build_reranker, reranker_config
 from app.infrastructure.secrets import EnvSecretProvider
 from app.infrastructure.storage.file_store import FileStore
 from app.infrastructure.vector.memory_store import InMemoryVectorStore
@@ -147,7 +148,18 @@ class Container:
             collection_resolver=self.collection_for_kb,
         )
         self.collection = _COLLECTION
-        self.retrieval_service = RetrievalService(self.retrieval_planner)
+        # Reranker (retrieval.reranker config): built when enabled + model
+        # present, None otherwise. shadow=true keeps it OFF the live chat path
+        # (experiment platform only); shadow=false attaches it live (V1's
+        # live/shadow semantics, honored verbatim from the migrated config).
+        self.reranker = build_reranker(settings, app_config)
+        live_reranker = (
+            self.reranker
+            if self.reranker is not None
+            and not bool(reranker_config(app_config).get("shadow", True))
+            else None
+        )
+        self.retrieval_service = RetrievalService(self.retrieval_planner, reranker=live_reranker)
         self.generator = build_llm_generator(settings, app_config)
         self.answer_service = AnswerService(self.retrieval_service, generator=self.generator)
         self.sql_executor = build_sql_executor(

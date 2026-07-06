@@ -1,21 +1,30 @@
-"""P3-1: offline experiment runner (plan doc §P3-1).
+"""P3-1: offline experiment runner (plan doc §P3-1) + real IR metrics.
 
-Reads tests/evaluation/regression_cases_v2.jsonl and drives each case through
-a FRESH, throwaway Container() + chat_service.run_chat_stream — never the
-request-scoped container the route received via dependency injection, and
-never the live observability sink (forced to NullSink here regardless of
-FF_V2_OBSERVABILITY), so a run can never pollute live query/audit logs or
-touch anything the route's injected container owns (iron law #5).
+Two evaluation tracks per run:
 
-Metrics honesty: Route Acc, P95, Citation rate, and Unsupported rate are
-computed from real pipeline output. Recall@5, Recall@10, MRR, and nDCG are
-information-retrieval metrics that require per-query relevance judgments
-(which chunk/fact ids are actually relevant to each query) — the frozen
-dataset only has behavioral assertions (route, dialogue_act, ...), not that.
-Fabricating plausible-looking numbers for them would be worse than not having
-them, so they are populated as 0.0 placeholders here (ratified with the user
-2026-07-03 — see docs/reports/p3_report.md). Real values need either an
-extended dataset with relevance judgments or a different benchmark.
+1. Behavioral (frozen regression_cases_v2.jsonl): each case drives a FRESH,
+   throwaway Container() + chat_service.run_chat_stream — never the
+   request-scoped container's services, never the live observability sink
+   (forced to NullSink regardless of FF_V2_OBSERVABILITY). Produces Route Acc,
+   P95, Citation, Unsupported. Iron law #5 (offline never pollutes serving
+   logs / never mutates live state) unchanged.
+
+2. Retrieval IR (retrieval_cases_v1.jsonl, relevance-annotated by file_name):
+   READ-ONLY retrieval against the live container's planner — the explicit
+   "run against a specific KB's real content" capability the P3 report
+   deferred, now owner-requested. Under the default memory backend this is
+   the only place the uploaded corpus exists, so a throwaway Container would
+   see zero files by construction. Retrieval writes nothing (no sink, no
+   store mutation); `req.top_k` and `req.reranker` are threaded for real —
+   the run genuinely retrieves with the requested depth and reranker, so
+   different configs produce different Recall@5/10, MRR, nDCG@10.
+
+Metrics honesty (updated from the 2026-07-03 ratified 0.0-placeholder ruling):
+IR fields are now computed from real relevance judgments when the annotated
+dataset exists and a live container is provided; they fall back to 0.0 (and
+the summary says so) when either is absent — still never fabricated.
+`router_mode` remains a display label: there is exactly one deterministic
+router today, no second mode to switch to.
 """
 
 from __future__ import annotations
@@ -29,8 +38,12 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
+from dataclasses import dataclass, field
+
 from app.application import chat_service
 from app.application.container import Container
+from app.application.retrieval_service import RetrievalService
+from app.domain.evaluation.ir_metrics import doc_recall_at_k, mrr, ndcg_at_k
 from app.domain.observability.sink import NullSink
 from app.schemas.chat import ChatRequest, ChatTurn
 from app.schemas.console import (
@@ -50,15 +63,26 @@ from app.schemas.console import (
 _REPO_ROOT = Path(__file__).resolve().parents[4]
 FROZEN_DATASET_PATH = _REPO_ROOT / "tests" / "evaluation" / "regression_cases_v2.jsonl"
 FROZEN_DATASET_ID = "frozen-v2-behavior"
+RETRIEVAL_DATASET_PATH = _REPO_ROOT / "tests" / "evaluation" / "retrieval_cases_v1.jsonl"
+RETRIEVAL_DATASET_ID = "retrieval-v1-files"
 BASELINE_ID = "baseline-v2-current"
 _HIT_SENSITIVE_ROUTES = {"doc", "hybrid"}
+_NO_RERANK_VALUES = {"", "none", "noop", "disabled"}
 
 
 def load_frozen_cases() -> list[dict[str, Any]]:
-    if not FROZEN_DATASET_PATH.exists():
+    return _load_jsonl(FROZEN_DATASET_PATH)
+
+
+def load_retrieval_cases() -> list[dict[str, Any]]:
+    return _load_jsonl(RETRIEVAL_DATASET_PATH)
+
+
+def _load_jsonl(path: Path) -> list[dict[str, Any]]:
+    if not path.exists():
         return []
     cases: list[dict[str, Any]] = []
-    for line in FROZEN_DATASET_PATH.read_text(encoding="utf-8").splitlines():
+    for line in path.read_text(encoding="utf-8").splitlines():
         line = line.strip()
         if line:
             cases.append(json.loads(line))
@@ -66,22 +90,36 @@ def load_frozen_cases() -> list[dict[str, Any]]:
 
 
 def list_datasets() -> list[DatasetInfo]:
-    cases = load_frozen_cases()
-    if not cases:
-        return []
-    created_at = datetime.fromtimestamp(
-        FROZEN_DATASET_PATH.stat().st_mtime, tz=timezone.utc
-    ).isoformat()
-    return [
-        DatasetInfo(
-            dataset_id=FROZEN_DATASET_ID,
-            name="Frozen V2 behavior set",
-            kind="frozen_eval",
-            size=len(cases),
-            created_at=created_at,
-            summary="regression_cases_v2.jsonl — routing/context/SSE 行为回归集。",
+    datasets: list[DatasetInfo] = []
+    frozen = load_frozen_cases()
+    if frozen:
+        datasets.append(
+            DatasetInfo(
+                dataset_id=FROZEN_DATASET_ID,
+                name="Frozen V2 behavior set",
+                kind="frozen_eval",
+                size=len(frozen),
+                created_at=_file_created_at(FROZEN_DATASET_PATH),
+                summary="regression_cases_v2.jsonl — routing/context/SSE 行为回归集。",
+            )
         )
-    ]
+    retrieval = load_retrieval_cases()
+    if retrieval:
+        datasets.append(
+            DatasetInfo(
+                dataset_id=RETRIEVAL_DATASET_ID,
+                name="Retrieval IR set (3-file corpus)",
+                kind="frozen_eval",
+                size=len(retrieval),
+                created_at=_file_created_at(RETRIEVAL_DATASET_PATH),
+                summary="retrieval_cases_v1.jsonl — 基于真实 3 文件语料的相关性标注检索集。",
+            )
+        )
+    return datasets
+
+
+def _file_created_at(path: Path) -> str:
+    return datetime.fromtimestamp(path.stat().st_mtime, tz=timezone.utc).isoformat()
 
 
 class ExperimentService:
@@ -93,15 +131,26 @@ class ExperimentService:
             kbs = list(kb_registry.list())
         except Exception:
             kbs = []
-        return ModelExperimentOptions(
-            datasets=[
+        dataset_options = [
+            DatasetOption(
+                id=FROZEN_DATASET_ID,
+                name="Frozen V2 behavior set",
+                size=len(load_frozen_cases()),
+                summary="regression_cases_v2.jsonl — routing/context/SSE 行为回归集。",
+            )
+        ]
+        retrieval_cases = load_retrieval_cases()
+        if retrieval_cases:
+            dataset_options.append(
                 DatasetOption(
-                    id=FROZEN_DATASET_ID,
-                    name="Frozen V2 behavior set",
-                    size=len(load_frozen_cases()),
-                    summary="regression_cases_v2.jsonl — routing/context/SSE 行为回归集。",
+                    id=RETRIEVAL_DATASET_ID,
+                    name="Retrieval IR set (3-file corpus)",
+                    size=len(retrieval_cases),
+                    summary="retrieval_cases_v1.jsonl — 相关性标注检索集，驱动 Recall/MRR/nDCG 真值。",
                 )
-            ],
+            )
+        return ModelExperimentOptions(
+            datasets=dataset_options,
             indexes=[
                 IndexOption(
                     id=kb.kb_id,
@@ -150,7 +199,7 @@ class ExperimentService:
             trend=self.trend(),
         )
 
-    def run(self, req: ModelExperimentRunRequest) -> ExperimentRun:
+    def run(self, req: ModelExperimentRunRequest, *, live: Any | None = None) -> ExperimentRun:
         cases = load_frozen_cases()
         offline = Container()
         offline.observability_sink = NullSink()  # never write to live query/audit logs
@@ -198,38 +247,173 @@ class ExperimentService:
         unsupported_rate = 1.0 - citation_rate if retrieval_total else 0.0
         p95 = _percentile(sorted(latencies_ms), 0.95)
 
+        ir = _run_retrieval_eval(req, live)
+        failures = failures + ir.failures
+
         candidate = ExperimentCandidate(
             id=f"cand-{uuid.uuid4().hex[:8]}",
-            name=req.baseline_id,
-            summary=f"router_mode={req.router_mode}, top_k={req.top_k}, reranker={req.reranker}",
+            name=f"top_k={req.top_k} · {ir.reranker_label}",
+            summary=(
+                f"router_mode={req.router_mode}, top_k={req.top_k}, "
+                f"reranker={ir.reranker_label}; {ir.summary}"
+            ),
             status="completed",
             route_acc=route_acc,
-            recall5=0.0,
-            recall10=0.0,
-            mrr=0.0,
-            ndcg=0.0,
+            recall5=ir.recall5,
+            recall10=ir.recall10,
+            mrr=ir.mrr,
+            ndcg=ir.ndcg,
             citation=citation_rate,
             unsupported=unsupported_rate,
             p95=p95,
         )
         run = ExperimentRun(
             id=f"exp-{uuid.uuid4().hex[:10]}",
-            name=f"{req.router_mode} · top_k={req.top_k}",
+            name=f"{req.router_mode} · top_k={req.top_k} · {ir.reranker_label}",
             dataset_id=req.dataset_id,
-            dataset="Frozen V2 behavior set",
+            dataset="Frozen V2 behavior set + Retrieval IR set",
             baseline_id=req.baseline_id,
             index_id=req.index_id,
             status="completed",
             created_at=_now_iso(),
-            summary=(
-                f"{len(cases)} 条冻结用例；route_acc={route_acc:.3f}，"
-                f"citation={citation_rate:.3f}，p95={p95:.0f}ms。"
-            ),
+            summary=(f"{len(cases)} 条行为用例 route_acc={route_acc:.3f}；{ir.summary}"),
             candidates=[candidate],
             failures=failures[:5],
         )
         self._store.add(run)
         return run
+
+
+@dataclass
+class _IrResult:
+    recall5: float = 0.0
+    recall10: float = 0.0
+    mrr: float = 0.0
+    ndcg: float = 0.0
+    reranker_label: str = "none"
+    summary: str = "IR: 未评估（无标注数据集或无 live 语料）"
+    failures: list[FailureSample] = field(default_factory=list)
+
+
+def _run_retrieval_eval(req: ModelExperimentRunRequest, live: Any | None) -> _IrResult:
+    """Read-only IR evaluation against the live container's retrieval stack.
+
+    Never mutates live state and never touches any sink — `retrieve()` is a
+    pure read over the vector store. `live=None` (e.g. legacy callers/tests)
+    degrades to zeros with an honest summary, not fabricated numbers.
+    """
+    cases = load_retrieval_cases()
+    planner = getattr(live, "retrieval_planner", None) if live is not None else None
+    if not cases or planner is None:
+        return _IrResult()
+
+    reranker, reranker_label = _resolve_reranker(req.reranker, live)
+    service = RetrievalService(planner, reranker=reranker)
+    file_names = _file_name_index(live)
+    kb_ids = _live_kb_ids(live)
+    top_k = max(1, int(req.top_k))
+
+    recalls5: list[float] = []
+    recalls10: list[float] = []
+    mrrs: list[float] = []
+    ndcgs: list[float] = []
+    retrieve_ms: list[float] = []
+    failures: list[FailureSample] = []
+
+    for case in cases:
+        kb_id = _resolve_kb(case, req, kb_ids)
+        relevant = [str(name) for name in case.get("relevant_files", [])]
+        start = time.monotonic()
+        pack = service.retrieve(str(case.get("query") or ""), kb_id, top_k=top_k)
+        retrieve_ms.append((time.monotonic() - start) * 1000)
+        ranked = [file_names.get(item.file_id) or item.file_name or "" for item in pack.items]
+        recalls5.append(doc_recall_at_k(ranked, relevant, 5))
+        recalls10.append(doc_recall_at_k(ranked, relevant, 10))
+        mrrs.append(mrr(ranked, relevant))
+        ndcgs.append(ndcg_at_k(ranked, relevant, 10))
+        if recalls10[-1] == 0.0:
+            failures.append(
+                FailureSample(
+                    id=f"ir-{case.get('id', uuid.uuid4().hex[:6])}",
+                    query=str(case.get("query") or ""),
+                    reason="retrieval_miss",
+                    expected=f"files={relevant}",
+                    actual=f"top files={_unique_head(ranked, 3)}",
+                    evidence=[],
+                )
+            )
+
+    avg_ms = sum(retrieve_ms) / len(retrieve_ms) if retrieve_ms else 0.0
+    return _IrResult(
+        recall5=_avg(recalls5),
+        recall10=_avg(recalls10),
+        mrr=_avg(mrrs),
+        ndcg=_avg(ndcgs),
+        reranker_label=reranker_label,
+        summary=(
+            f"IR: {len(cases)} 条标注用例，recall@5={_avg(recalls5):.3f}，"
+            f"recall@10={_avg(recalls10):.3f}，mrr={_avg(mrrs):.3f}，"
+            f"ndcg@10={_avg(ndcgs):.3f}，avg_retrieve={avg_ms:.0f}ms"
+        ),
+        failures=failures,
+    )
+
+
+def _resolve_reranker(requested: str, live: Any) -> tuple[Any, str]:
+    """Map the form's reranker choice onto the container's real reranker.
+
+    "none"/"noop"/"disabled" → no reranking; anything else asks for the
+    configured cross-encoder — when it isn't available the run proceeds
+    without reranking and the label says so (visible, not silent)."""
+    choice = str(requested or "").strip().lower()
+    if choice in _NO_RERANK_VALUES:
+        return None, "none"
+    reranker = getattr(live, "reranker", None)
+    if reranker is None:
+        return None, f"{choice}(unavailable→none)"
+    return reranker, "bge-reranker-v2-m3"
+
+
+def _file_name_index(live: Any) -> dict[str, str]:
+    jobs = getattr(live, "jobs", None)
+    if jobs is None:
+        return {}
+    try:
+        return {job.file_id: job.file_name for job in jobs.values()}
+    except Exception:
+        return {}
+
+
+def _live_kb_ids(live: Any) -> set[str]:
+    registry = getattr(live, "kb_registry", None)
+    if registry is None:
+        return set()
+    try:
+        return {kb.kb_id for kb in registry.list()}
+    except Exception:
+        return set()
+
+
+def _resolve_kb(case: dict[str, Any], req: ModelExperimentRunRequest, kb_ids: set[str]) -> str:
+    """Case-level kb_id wins; if it doesn't exist in this deployment but the
+    form's index choice does, follow the form (keeps the dataset portable
+    across re-created KBs)."""
+    case_kb = str(case.get("kb_id") or "")
+    if case_kb and (not kb_ids or case_kb in kb_ids):
+        return case_kb
+    if req.index_id and req.index_id in kb_ids:
+        return req.index_id
+    return case_kb or req.index_id
+
+
+def _unique_head(names: list[str], limit: int) -> list[str]:
+    seen: list[str] = []
+    for name in names:
+        if name and name not in seen:
+            seen.append(name)
+        if len(seen) >= limit:
+            break
+    return seen
 
 
 async def _run_case(case: dict[str, Any], container: Container) -> list[dict[str, Any]]:

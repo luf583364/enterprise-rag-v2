@@ -93,8 +93,10 @@ def _git_commit() -> str:
 
 
 def _model_stack(app_config: Any, settings: Any) -> dict[str, str]:
-    """The configured (not probed) model stack. `reranker` is honestly "none"
-    — NoopReranker is the only reranker wired up today."""
+    """The configured (not probed) model stack. `reranker` reflects the
+    retrieval.reranker config block: the model directory name when enabled and
+    present on disk, "none" otherwise (same graceful-absence rule as the
+    factory in app/infrastructure/rerank/factory.py)."""
     glm = app_config.llm.get("glm", {}) if isinstance(app_config.llm, dict) else {}
     has_llm_key = bool(str(glm.get("api_key") or "").strip())
     if settings.embedding_zhipu_api_key:
@@ -104,8 +106,19 @@ def _model_stack(app_config: Any, settings: Any) -> dict[str, str]:
     return {
         "llm": str(glm.get("model") or "glm-4-flash") if has_llm_key else "none",
         "embedding": embedding,
-        "reranker": "none",
+        "reranker": _reranker_name(app_config),
     }
+
+
+def _reranker_name(app_config: Any) -> str:
+    retrieval = app_config.retrieval if isinstance(app_config.retrieval, dict) else {}
+    cfg = retrieval.get("reranker") if isinstance(retrieval, dict) else None
+    if not isinstance(cfg, dict) or not cfg.get("enabled", False):
+        return "none"
+    model_path = str(cfg.get("model_path") or "").strip()
+    if not model_path or not Path(model_path).exists():
+        return "none"
+    return Path(model_path).name
 
 
 def _index_map() -> dict[str, str]:

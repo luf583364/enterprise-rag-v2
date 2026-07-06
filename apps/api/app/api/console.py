@@ -89,13 +89,15 @@ def model_experiments(container: Container = Depends(get_container)) -> ModelExp
 def run_model_experiment(
     req: ModelExperimentRunRequest, container: Container = Depends(get_container)
 ) -> ModelExperimentsPayload:
-    """Run candidates against a frozen dataset + config. MUST NOT mutate any
-    live path (iron law #5: offline flywheel never touches serving) — the
-    actual run builds its own throwaway Container + NullSink internally
-    (application/experiment_service.py); `container` here is only used for
-    the experiment_store (durable bookkeeping) and the KB list for options."""
+    """Run candidates against the frozen behavior set + the IR-annotated
+    retrieval set. MUST NOT mutate any live path (iron law #5) — the
+    behavioral track builds its own throwaway Container + NullSink; the IR
+    track READS the live container's retrieval stack (planner/reranker/jobs)
+    because under the memory backend that is the only place the uploaded
+    corpus exists — retrieval is a pure read, nothing is written or logged
+    (application/experiment_service.py owns both tracks)."""
     service = ExperimentService(container.experiment_store)
-    service.run(req)
+    service.run(req, live=container)
     return service.payload(container.kb_registry)
 
 
