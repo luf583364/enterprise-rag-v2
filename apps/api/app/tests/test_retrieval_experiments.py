@@ -185,3 +185,67 @@ def test_no_live_container_degrades_to_zero_metrics(monkeypatch, tmp_path):
     assert candidate.recall5 == 0.0
     assert candidate.mrr == 0.0
     assert "未评估" in candidate.summary
+
+
+# --- retrieval-analysis KPI passthrough ------------------------------------------
+
+
+def _stored_run(run_id: str, created_at: str, recall5: float, ndcg: float):
+    from app.schemas.console import ExperimentCandidate, ExperimentRun
+
+    return ExperimentRun(
+        id=run_id,
+        name=run_id,
+        dataset_id="retrieval-v1-files",
+        dataset="d",
+        baseline_id="b",
+        index_id="kb",
+        status="completed",
+        created_at=created_at,
+        summary="s",
+        candidates=[
+            ExperimentCandidate(
+                id=f"{run_id}-c",
+                name="c",
+                summary="s",
+                status="completed",
+                route_acc=1.0,
+                recall5=recall5,
+                recall10=recall5,
+                mrr=recall5,
+                ndcg=ndcg,
+                citation=1.0,
+                unsupported=0.0,
+                p95=100.0,
+            )
+        ],
+        failures=[],
+    )
+
+
+def test_analysis_kpis_surface_newest_run_with_delta():
+    from app.application.retrieval_analysis_service import RetrievalAnalysisService
+
+    store = SimpleNamespace(
+        list=lambda: [  # newest-first, matching both store implementations
+            _stored_run("exp-new", "2026-07-06T02:00:00+00:00", recall5=0.95, ndcg=0.881),
+            _stored_run("exp-old", "2026-07-06T01:00:00+00:00", recall5=1.0, ndcg=0.719),
+        ]
+    )
+    kpis = {k.id: k for k in RetrievalAnalysisService(store, SimpleNamespace()).build().kpis}
+
+    assert kpis["recall5"].value == "95.0%"
+    assert kpis["recall5"].delta == "-5.0pp"
+    assert kpis["recall5"].delta_up is False
+    assert kpis["ndcg"].value == "0.881"
+    assert kpis["ndcg"].delta == "+0.162"
+    assert kpis["ndcg"].delta_up is True
+
+
+def test_analysis_kpis_stay_na_with_empty_store():
+    from app.application.retrieval_analysis_service import RetrievalAnalysisService
+
+    store = SimpleNamespace(list=lambda: [])
+    payload = RetrievalAnalysisService(store, SimpleNamespace()).build()
+    ir = [k for k in payload.kpis if k.id in {"recall5", "recall10", "mrr", "ndcg"}]
+    assert all(k.value == "—" and k.delta == "—" for k in ir)

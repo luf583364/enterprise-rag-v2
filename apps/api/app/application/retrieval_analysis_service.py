@@ -7,11 +7,13 @@ Two honest data sources, never fabricated:
 - `funnel`/`clusters`/rest of `kpis`: the observability sink's real recent
   query window (same source as P2-3's router-report), read-only.
 
-Recall@5/10, MRR, nDCG stay 0.0/"—" placeholders here too — see
-experiment_service's module docstring for why (no relevance-judgment ground
-truth exists yet). `/generate` only differs from the plain GET in that it
-echoes the caller's filters back verbatim instead of the default set — it
-never computes a config that wasn't actually evaluated.
+Recall@5/10, MRR, nDCG@10 KPI cards surface the newest stored experiment run
+(experiment_service computes them for real since the relevance-annotated
+retrieval set landed); `delta` compares against the run before it. With no
+runs in the store they stay "—" — still never fabricated. `/generate` only
+differs from the plain GET in that it echoes the caller's filters back
+verbatim instead of the default set — it never computes a config that wasn't
+actually evaluated.
 """
 
 from __future__ import annotations
@@ -23,6 +25,7 @@ from typing import Any
 from app.application.experiment_service import load_frozen_cases
 from app.domain.observability.models import QueryLogRecord
 from app.schemas.console import (
+    ExperimentRun,
     FailureSample,
     FunnelStep,
     KpiItem,
@@ -45,11 +48,13 @@ _DEFAULT_FILTERS = RetrievalFilters(
     cluster_id="all",
 )
 
-_NA_KPI_IDS = {
-    "recall5": ("Recall@5", "gauge", "blue"),
-    "recall10": ("Recall@10", "gauge", "success"),
-    "mrr": ("MRR", "flask", "purple"),
-    "ndcg": ("nDCG@10", "route", "warning"),
+# id → (label, icon, tone, shown-as-percentage). Ids double as the metric
+# attribute name on ExperimentCandidate, which is what makes them fillable.
+_IR_KPI_DEFS = {
+    "recall5": ("Recall@5", "gauge", "blue", True),
+    "recall10": ("Recall@10", "gauge", "success", True),
+    "mrr": ("MRR", "flask", "purple", False),
+    "ndcg": ("nDCG@10", "route", "warning", False),
 }
 
 
@@ -66,15 +71,16 @@ class RetrievalAnalysisService:
 
     def _payload(self, filters: RetrievalFilters) -> RetrievalAnalysisPayload:
         records = _read_queries(self._sink)
-        config_results = _config_results(self._store)
+        runs = list(self._store.list())  # newest-first (both store impls)
+        config_results = _config_results(runs)
         return RetrievalAnalysisPayload(
             filters=filters,
-            kpis=_kpis(records, config_results),
+            kpis=_kpis(records, runs),
             config_results=config_results,
             top_configs=sorted(config_results, key=lambda c: c.citation, reverse=True)[:3],
-            clusters=_clusters(self._store),
+            clusters=_clusters(runs),
             funnel=_funnel(records),
-            failures=_latest_failures(self._store),
+            failures=_latest_failures(runs),
         )
 
 
@@ -85,9 +91,9 @@ def _read_queries(sink: Any) -> list[QueryLogRecord]:
     return list(reader(limit=2000))
 
 
-def _config_results(store: Any) -> list[RetrievalConfigResult]:
+def _config_results(runs: list[ExperimentRun]) -> list[RetrievalConfigResult]:
     results: list[RetrievalConfigResult] = []
-    for run in store.list():
+    for run in runs:
         for candidate in run.candidates:
             results.append(
                 RetrievalConfigResult(
@@ -106,13 +112,18 @@ def _config_results(store: Any) -> list[RetrievalConfigResult]:
     return results
 
 
-def _kpis(
-    records: list[QueryLogRecord], config_results: list[RetrievalConfigResult]
-) -> list[KpiItem]:
-    kpis = [
-        KpiItem(id=kpi_id, label=label, value="—", delta="—", delta_up=True, tone=tone, icon=icon)
-        for kpi_id, (label, icon, tone) in _NA_KPI_IDS.items()
-    ]
+def _kpis(records: list[QueryLogRecord], runs: list[ExperimentRun]) -> list[KpiItem]:
+    latest = runs[0].candidates if runs else []
+    previous = runs[1].candidates if len(runs) > 1 else []
+    kpis = []
+    for kpi_id, (label, icon, tone, percent) in _IR_KPI_DEFS.items():
+        value, delta, delta_up = _ir_kpi_value(kpi_id, latest, previous, percent=percent)
+        kpis.append(
+            KpiItem(
+                id=kpi_id, label=label, value=value, delta=delta, delta_up=delta_up,
+                tone=tone, icon=icon,
+            )
+        )
     citation_rate = _citation_rate(records)
     kpis.append(
         KpiItem(
@@ -138,6 +149,26 @@ def _kpis(
         )
     )
     return kpis
+
+
+def _ir_kpi_value(
+    kpi_id: str, latest: list[Any], previous: list[Any], *, percent: bool
+) -> tuple[str, str, bool]:
+    """Newest run's average as the card value, delta vs the run before it.
+    No stored runs → "—" (the pre-experiment state), never an invented number."""
+    if not latest:
+        return "—", "—", True
+    current = _mean([getattr(c, kpi_id) for c in latest])
+    value = f"{current * 100:.1f}%" if percent else f"{current:.3f}"
+    if not previous:
+        return value, "—", True
+    diff = current - _mean([getattr(c, kpi_id) for c in previous])
+    delta = f"{diff * 100:+.1f}pp" if percent else f"{diff:+.3f}"
+    return value, delta, diff >= 0
+
+
+def _mean(values: list[float]) -> float:
+    return sum(values) / len(values) if values else 0.0
 
 
 def _citation_rate(records: list[QueryLogRecord]) -> float:
@@ -176,13 +207,13 @@ def _funnel(records: list[QueryLogRecord]) -> list[FunnelStep]:
     return funnel
 
 
-def _clusters(store: Any) -> list[QueryCluster]:
+def _clusters(runs: list[ExperimentRun]) -> list[QueryCluster]:
     cases = load_frozen_cases()
     by_group: dict[str, list[dict[str, Any]]] = {}
     for case in cases:
         by_group.setdefault(case["group"], []).append(case)
 
-    failures = _latest_failures(store)
+    failures = _latest_failures(runs)
     failed_case_ids = {f.id.removeprefix("fail-") for f in failures if f.id.startswith("fail-")}
     failure_reasons = Counter(f.reason for f in failures)
 
@@ -205,8 +236,7 @@ def _clusters(store: Any) -> list[QueryCluster]:
     return clusters
 
 
-def _latest_failures(store: Any) -> list[FailureSample]:
-    runs = store.list()
+def _latest_failures(runs: list[ExperimentRun]) -> list[FailureSample]:
     return list(runs[0].failures) if runs else []
 
 
