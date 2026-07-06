@@ -1,0 +1,474 @@
+[
+    {
+        "id":  "exp-3f6b8c5daa",
+        "name":  "two-stage Â· top_k=30 Â· bge-reranker-v2-m3",
+        "datasetId":  "retrieval-v1-files",
+        "dataset":  "Frozen V2 behavior set + Retrieval IR set",
+        "baselineId":  "baseline-v2-current",
+        "indexId":  "pdf",
+        "status":  "completed",
+        "createdAt":  "2026-07-06T07:27:39.704535+00:00",
+        "summary":  "41 æ¡è¡ä¸ºç¨ä¾ route_acc=0.625ï¼IR: 10 æ¡æ æ³¨ç¨ä¾ï¼recall@5=0.950ï¼recall@10=1.000ï¼mrr=1.000ï¼ndcg@10=1.000ï¼avg_retrieve=8498ms",
+        "candidates":  [
+                           {
+                               "id":  "cand-6a8e8b0a",
+                               "name":  "top_k=30 Â· bge-reranker-v2-m3",
+                               "summary":  "router_mode=two-stage, top_k=30, reranker=bge-reranker-v2-m3; IR: 10 æ¡æ æ³¨ç¨ä¾ï¼recall@5=0.950ï¼recall@10=1.000ï¼mrr=1.000ï¼ndcg@10=1.000ï¼avg_retrieve=8498ms",
+                               "status":  "completed",
+                               "routeAcc":  0.625,
+                               "recall5":  0.95,
+                               "recall10":  1.0,
+                               "mrr":  1.0,
+                               "ndcg":  1.0,
+                               "citation":  0.0,
+                               "unsupported":  0.0,
+                               "p95":  26203.0
+                           }
+                       ],
+        "failures":  [
+                         {
+                             "id":  "fail-RT01",
+                             "query":  "æ°åç¢³è°·çäº§ä»ä¹åå·çç¢³çº¤ç»´ï¼",
+                             "reason":  "route_miss",
+                             "expected":  "route=doc",
+                             "actual":  "route=db",
+                             "evidence":  [
+
+                                          ]
+                         },
+                         {
+                             "id":  "fail-RT04",
+                             "query":  "è¿ä¸ªè®¢åå¯¹åºçäº§åçå·å¨ææ¡£éæä»ä¹è¯´æï¼",
+                             "reason":  "route_miss",
+                             "expected":  "route=hybrid",
+                             "actual":  "route=db",
+                             "evidence":  [
+
+                                          ]
+                         },
+                         {
+                             "id":  "fail-RT05",
+                             "query":  "åæä»½çè®¢åé",
+                             "reason":  "route_miss",
+                             "expected":  "route=clarify",
+                             "actual":  "route=db",
+                             "evidence":  [
+
+                                          ]
+                         }
+                     ]
+    },
+    {
+        "id":  "exp-f55100cb09",
+        "name":  "two-stage Â· top_k=30 Â· bge-reranker-v2-m3",
+        "datasetId":  "retrieval-v1-files",
+        "dataset":  "Frozen V2 behavior set + Retrieval IR set",
+        "baselineId":  "baseline-v2-current",
+        "indexId":  "pdf",
+        "status":  "completed",
+        "createdAt":  "2026-07-06T07:21:38.523623+00:00",
+        "summary":  "41 æ¡è¡ä¸ºç¨ä¾ route_acc=0.625ï¼IR: 10 æ¡æ æ³¨ç¨ä¾ï¼recall@5=0.950ï¼recall@10=1.000ï¼mrr=1.000ï¼ndcg@10=1.000ï¼avg_retrieve=5706ms",
+        "candidates":  [
+                           {
+                               "id":  "cand-d6bd1d2a",
+                               "name":  "top_k=30 Â· bge-reranker-v2-m3",
+                               "summary":  "router_mode=two-stage, top_k=30, reranker=bge-reranker-v2-m3; IR: 10 æ¡æ æ³¨ç¨ä¾ï¼recall@5=0.950ï¼recall@10=1.000ï¼mrr=1.000ï¼ndcg@10=1.000ï¼avg_retrieve=5706ms",
+                               "status":  "completed",
+                               "routeAcc":  0.625,
+                               "recall5":  0.95,
+                               "recall10":  1.0,
+                               "mrr":  1.0,
+                               "ndcg":  1.0,
+                               "citation":  0.0,
+                               "unsupported":  0.0,
+                               "p95":  21047.0
+                           }
+                       ],
+        "failures":  [
+                         {
+                             "id":  "fail-RT01",
+                             "query":  "æ°åç¢³è°·çäº§ä»ä¹åå·çç¢³çº¤ç»´ï¼",
+                             "reason":  "route_miss",
+                             "expected":  "route=doc",
+                             "actual":  "route=db",
+                             "evidence":  [
+
+                                          ]
+                         },
+                         {
+                             "id":  "fail-RT04",
+                             "query":  "è¿ä¸ªè®¢åå¯¹åºçäº§åçå·å¨ææ¡£éæä»ä¹è¯´æï¼",
+                             "reason":  "route_miss",
+                             "expected":  "route=hybrid",
+                             "actual":  "route=db",
+                             "evidence":  [
+
+                                          ]
+                         },
+                         {
+                             "id":  "fail-RT05",
+                             "query":  "åæä»½çè®¢åé",
+                             "reason":  "route_miss",
+                             "expected":  "route=clarify",
+                             "actual":  "route=db",
+                             "evidence":  [
+
+                                          ]
+                         }
+                     ]
+    },
+    {
+        "id":  "exp-3537eacbd7",
+        "name":  "two-stage Â· top_k=10 Â· bge-reranker-v2-m3",
+        "datasetId":  "retrieval-v1-files",
+        "dataset":  "Frozen V2 behavior set + Retrieval IR set",
+        "baselineId":  "baseline-v2-current",
+        "indexId":  "pdf",
+        "status":  "completed",
+        "createdAt":  "2026-07-06T07:17:00.578527+00:00",
+        "summary":  "41 æ¡è¡ä¸ºç¨ä¾ route_acc=0.625ï¼IR: 10 æ¡æ æ³¨ç¨ä¾ï¼recall@5=0.950ï¼recall@10=1.000ï¼mrr=1.000ï¼ndcg@10=1.000ï¼avg_retrieve=3942ms",
+        "candidates":  [
+                           {
+                               "id":  "cand-8dcb3cf8",
+                               "name":  "top_k=10 Â· bge-reranker-v2-m3",
+                               "summary":  "router_mode=two-stage, top_k=10, reranker=bge-reranker-v2-m3; IR: 10 æ¡æ æ³¨ç¨ä¾ï¼recall@5=0.950ï¼recall@10=1.000ï¼mrr=1.000ï¼ndcg@10=1.000ï¼avg_retrieve=3942ms",
+                               "status":  "completed",
+                               "routeAcc":  0.625,
+                               "recall5":  0.95,
+                               "recall10":  1.0,
+                               "mrr":  1.0,
+                               "ndcg":  1.0,
+                               "citation":  0.0,
+                               "unsupported":  0.0,
+                               "p95":  15515.0
+                           }
+                       ],
+        "failures":  [
+                         {
+                             "id":  "fail-RT01",
+                             "query":  "æ°åç¢³è°·çäº§ä»ä¹åå·çç¢³çº¤ç»´ï¼",
+                             "reason":  "route_miss",
+                             "expected":  "route=doc",
+                             "actual":  "route=db",
+                             "evidence":  [
+
+                                          ]
+                         },
+                         {
+                             "id":  "fail-RT04",
+                             "query":  "è¿ä¸ªè®¢åå¯¹åºçäº§åçå·å¨ææ¡£éæä»ä¹è¯´æï¼",
+                             "reason":  "route_miss",
+                             "expected":  "route=hybrid",
+                             "actual":  "route=db",
+                             "evidence":  [
+
+                                          ]
+                         },
+                         {
+                             "id":  "fail-RT05",
+                             "query":  "åæä»½çè®¢åé",
+                             "reason":  "route_miss",
+                             "expected":  "route=clarify",
+                             "actual":  "route=db",
+                             "evidence":  [
+
+                                          ]
+                         }
+                     ]
+    },
+    {
+        "id":  "exp-194b701933",
+        "name":  "two-stage Â· top_k=10 Â· bge-reranker-v2-m3",
+        "datasetId":  "retrieval-v1-files",
+        "dataset":  "Frozen V2 behavior set + Retrieval IR set",
+        "baselineId":  "baseline-v2-current",
+        "indexId":  "pdf",
+        "status":  "completed",
+        "createdAt":  "2026-07-06T07:13:14.328008+00:00",
+        "summary":  "41 æ¡è¡ä¸ºç¨ä¾ route_acc=0.625ï¼IR: 10 æ¡æ æ³¨ç¨ä¾ï¼recall@5=0.950ï¼recall@10=1.000ï¼mrr=1.000ï¼ndcg@10=1.000ï¼avg_retrieve=3061ms",
+        "candidates":  [
+                           {
+                               "id":  "cand-6439b926",
+                               "name":  "top_k=10 Â· bge-reranker-v2-m3",
+                               "summary":  "router_mode=two-stage, top_k=10, reranker=bge-reranker-v2-m3; IR: 10 æ¡æ æ³¨ç¨ä¾ï¼recall@5=0.950ï¼recall@10=1.000ï¼mrr=1.000ï¼ndcg@10=1.000ï¼avg_retrieve=3061ms",
+                               "status":  "completed",
+                               "routeAcc":  0.625,
+                               "recall5":  0.95,
+                               "recall10":  1.0,
+                               "mrr":  1.0,
+                               "ndcg":  1.0,
+                               "citation":  0.0,
+                               "unsupported":  0.0,
+                               "p95":  17859.0
+                           }
+                       ],
+        "failures":  [
+                         {
+                             "id":  "fail-RT01",
+                             "query":  "æ°åç¢³è°·çäº§ä»ä¹åå·çç¢³çº¤ç»´ï¼",
+                             "reason":  "route_miss",
+                             "expected":  "route=doc",
+                             "actual":  "route=db",
+                             "evidence":  [
+
+                                          ]
+                         },
+                         {
+                             "id":  "fail-RT04",
+                             "query":  "è¿ä¸ªè®¢åå¯¹åºçäº§åçå·å¨ææ¡£éæä»ä¹è¯´æï¼",
+                             "reason":  "route_miss",
+                             "expected":  "route=hybrid",
+                             "actual":  "route=db",
+                             "evidence":  [
+
+                                          ]
+                         },
+                         {
+                             "id":  "fail-RT05",
+                             "query":  "åæä»½çè®¢åé",
+                             "reason":  "route_miss",
+                             "expected":  "route=clarify",
+                             "actual":  "route=db",
+                             "evidence":  [
+
+                                          ]
+                         }
+                     ]
+    },
+    {
+        "id":  "exp-f31bca0202",
+        "name":  "two-stage Â· top_k=10 Â· none",
+        "datasetId":  "retrieval-v1-files",
+        "dataset":  "Frozen V2 behavior set + Retrieval IR set",
+        "baselineId":  "baseline-v2-current",
+        "indexId":  "pdf",
+        "status":  "completed",
+        "createdAt":  "2026-07-06T07:09:16.645555+00:00",
+        "summary":  "41 æ¡è¡ä¸ºç¨ä¾ route_acc=0.625ï¼IR: 10 æ¡æ æ³¨ç¨ä¾ï¼recall@5=1.000ï¼recall@10=1.000ï¼mrr=1.000ï¼ndcg@10=1.000ï¼avg_retrieve=420ms",
+        "candidates":  [
+                           {
+                               "id":  "cand-7d4eaf1d",
+                               "name":  "top_k=10 Â· none",
+                               "summary":  "router_mode=two-stage, top_k=10, reranker=none; IR: 10 æ¡æ æ³¨ç¨ä¾ï¼recall@5=1.000ï¼recall@10=1.000ï¼mrr=1.000ï¼ndcg@10=1.000ï¼avg_retrieve=420ms",
+                               "status":  "completed",
+                               "routeAcc":  0.625,
+                               "recall5":  1.0,
+                               "recall10":  1.0,
+                               "mrr":  1.0,
+                               "ndcg":  1.0,
+                               "citation":  0.0,
+                               "unsupported":  0.0,
+                               "p95":  22110.0
+                           }
+                       ],
+        "failures":  [
+                         {
+                             "id":  "fail-RT01",
+                             "query":  "æ°åç¢³è°·çäº§ä»ä¹åå·çç¢³çº¤ç»´ï¼",
+                             "reason":  "route_miss",
+                             "expected":  "route=doc",
+                             "actual":  "route=db",
+                             "evidence":  [
+
+                                          ]
+                         },
+                         {
+                             "id":  "fail-RT04",
+                             "query":  "è¿ä¸ªè®¢åå¯¹åºçäº§åçå·å¨ææ¡£éæä»ä¹è¯´æï¼",
+                             "reason":  "route_miss",
+                             "expected":  "route=hybrid",
+                             "actual":  "route=db",
+                             "evidence":  [
+
+                                          ]
+                         },
+                         {
+                             "id":  "fail-RT05",
+                             "query":  "åæä»½çè®¢åé",
+                             "reason":  "route_miss",
+                             "expected":  "route=clarify",
+                             "actual":  "route=db",
+                             "evidence":  [
+
+                                          ]
+                         }
+                     ]
+    },
+    {
+        "id":  "exp-168794925f",
+        "name":  "two-stage Â· top_k=10 Â· none",
+        "datasetId":  "retrieval-v1-files",
+        "dataset":  "Frozen V2 behavior set + Retrieval IR set",
+        "baselineId":  "baseline-v2-current",
+        "indexId":  "pdf",
+        "status":  "completed",
+        "createdAt":  "2026-07-06T07:05:29.165867+00:00",
+        "summary":  "41 æ¡è¡ä¸ºç¨ä¾ route_acc=0.625ï¼IR: 10 æ¡æ æ³¨ç¨ä¾ï¼recall@5=1.000ï¼recall@10=1.000ï¼mrr=1.000ï¼ndcg@10=1.000ï¼avg_retrieve=417ms",
+        "candidates":  [
+                           {
+                               "id":  "cand-889bcb76",
+                               "name":  "top_k=10 Â· none",
+                               "summary":  "router_mode=two-stage, top_k=10, reranker=none; IR: 10 æ¡æ æ³¨ç¨ä¾ï¼recall@5=1.000ï¼recall@10=1.000ï¼mrr=1.000ï¼ndcg@10=1.000ï¼avg_retrieve=417ms",
+                               "status":  "completed",
+                               "routeAcc":  0.625,
+                               "recall5":  1.0,
+                               "recall10":  1.0,
+                               "mrr":  1.0,
+                               "ndcg":  1.0,
+                               "citation":  0.0,
+                               "unsupported":  0.0,
+                               "p95":  15125.0
+                           }
+                       ],
+        "failures":  [
+                         {
+                             "id":  "fail-RT01",
+                             "query":  "æ°åç¢³è°·çäº§ä»ä¹åå·çç¢³çº¤ç»´ï¼",
+                             "reason":  "route_miss",
+                             "expected":  "route=doc",
+                             "actual":  "route=db",
+                             "evidence":  [
+
+                                          ]
+                         },
+                         {
+                             "id":  "fail-RT04",
+                             "query":  "è¿ä¸ªè®¢åå¯¹åºçäº§åçå·å¨ææ¡£éæä»ä¹è¯´æï¼",
+                             "reason":  "route_miss",
+                             "expected":  "route=hybrid",
+                             "actual":  "route=db",
+                             "evidence":  [
+
+                                          ]
+                         },
+                         {
+                             "id":  "fail-RT05",
+                             "query":  "åæä»½çè®¢åé",
+                             "reason":  "route_miss",
+                             "expected":  "route=clarify",
+                             "actual":  "route=db",
+                             "evidence":  [
+
+                                          ]
+                         }
+                     ]
+    },
+    {
+        "id":  "exp-524d0c8bfe",
+        "name":  "two-stage Â· top_k=5 Â· none",
+        "datasetId":  "retrieval-v1-files",
+        "dataset":  "Frozen V2 behavior set + Retrieval IR set",
+        "baselineId":  "baseline-v2-current",
+        "indexId":  "pdf",
+        "status":  "completed",
+        "createdAt":  "2026-07-06T07:02:23.648428+00:00",
+        "summary":  "41 æ¡è¡ä¸ºç¨ä¾ route_acc=0.625ï¼IR: 10 æ¡æ æ³¨ç¨ä¾ï¼recall@5=1.000ï¼recall@10=1.000ï¼mrr=1.000ï¼ndcg@10=0.719ï¼avg_retrieve=536ms",
+        "candidates":  [
+                           {
+                               "id":  "cand-4796826a",
+                               "name":  "top_k=5 Â· none",
+                               "summary":  "router_mode=two-stage, top_k=5, reranker=none; IR: 10 æ¡æ æ³¨ç¨ä¾ï¼recall@5=1.000ï¼recall@10=1.000ï¼mrr=1.000ï¼ndcg@10=0.719ï¼avg_retrieve=536ms",
+                               "status":  "completed",
+                               "routeAcc":  0.625,
+                               "recall5":  1.0,
+                               "recall10":  1.0,
+                               "mrr":  1.0,
+                               "ndcg":  0.7191452602654772,
+                               "citation":  0.0,
+                               "unsupported":  0.0,
+                               "p95":  19719.0
+                           }
+                       ],
+        "failures":  [
+                         {
+                             "id":  "fail-RT01",
+                             "query":  "æ°åç¢³è°·çäº§ä»ä¹åå·çç¢³çº¤ç»´ï¼",
+                             "reason":  "route_miss",
+                             "expected":  "route=doc",
+                             "actual":  "route=db",
+                             "evidence":  [
+
+                                          ]
+                         },
+                         {
+                             "id":  "fail-RT04",
+                             "query":  "è¿ä¸ªè®¢åå¯¹åºçäº§åçå·å¨ææ¡£éæä»ä¹è¯´æï¼",
+                             "reason":  "route_miss",
+                             "expected":  "route=hybrid",
+                             "actual":  "route=db",
+                             "evidence":  [
+
+                                          ]
+                         },
+                         {
+                             "id":  "fail-RT05",
+                             "query":  "åæä»½çè®¢åé",
+                             "reason":  "route_miss",
+                             "expected":  "route=clarify",
+                             "actual":  "route=db",
+                             "evidence":  [
+
+                                          ]
+                         }
+                     ]
+    },
+    {
+        "id":  "exp-b8921c785c",
+        "name":  "two-stage Â· top_k=5 Â· none",
+        "datasetId":  "retrieval-v1-files",
+        "dataset":  "Frozen V2 behavior set + Retrieval IR set",
+        "baselineId":  "baseline-v2-current",
+        "indexId":  "pdf",
+        "status":  "completed",
+        "createdAt":  "2026-07-06T06:58:53.083209+00:00",
+        "summary":  "41 æ¡è¡ä¸ºç¨ä¾ route_acc=0.625ï¼IR: 10 æ¡æ æ³¨ç¨ä¾ï¼recall@5=1.000ï¼recall@10=1.000ï¼mrr=1.000ï¼ndcg@10=0.719ï¼avg_retrieve=464ms",
+        "candidates":  [
+                           {
+                               "id":  "cand-16b0f27d",
+                               "name":  "top_k=5 Â· none",
+                               "summary":  "router_mode=two-stage, top_k=5, reranker=none; IR: 10 æ¡æ æ³¨ç¨ä¾ï¼recall@5=1.000ï¼recall@10=1.000ï¼mrr=1.000ï¼ndcg@10=0.719ï¼avg_retrieve=464ms",
+                               "status":  "completed",
+                               "routeAcc":  0.625,
+                               "recall5":  1.0,
+                               "recall10":  1.0,
+                               "mrr":  1.0,
+                               "ndcg":  0.7191452602654772,
+                               "citation":  0.0,
+                               "unsupported":  0.0,
+                               "p95":  18500.0
+                           }
+                       ],
+        "failures":  [
+                         {
+                             "id":  "fail-RT01",
+                             "query":  "æ°åç¢³è°·çäº§ä»ä¹åå·çç¢³çº¤ç»´ï¼",
+                             "reason":  "route_miss",
+                             "expected":  "route=doc",
+                             "actual":  "route=db",
+                             "evidence":  [
+
+                                          ]
+                         },
+                         {
+                             "id":  "fail-RT04",
+                             "query":  "è¿ä¸ªè®¢åå¯¹åºçäº§åçå·å¨ææ¡£éæä»ä¹è¯´æï¼",
+                             "reason":  "route_miss",
+                             "expected":  "route=hybrid",
+                             "actual":  "route=db",
+                             "evidence":  [
+
+                                          ]
+                         },
+                         {
+                             "id":  "fail-RT05",
+                             "query":  "åæä»½çè®¢åé",
+                             "reason":  "route_miss",
+                             "expected":  "route=clarify",
+                             "actual":  "route=db",
+                             "evidence":  [
+
+                                          ]
+                         }
+                     ]
+    }
+]
