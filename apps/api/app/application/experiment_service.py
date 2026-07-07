@@ -42,7 +42,9 @@ from dataclasses import dataclass, field
 
 from app.application import chat_service
 from app.application.container import Container
+from app.application.db_service import DbService
 from app.application.retrieval_service import RetrievalService
+from app.core.app_config import get_app_config
 from app.domain.evaluation.ir_metrics import doc_recall_at_k, mrr, ndcg_at_k
 from app.domain.observability.sink import NullSink
 from app.schemas.chat import ChatRequest, ChatTurn
@@ -201,8 +203,7 @@ class ExperimentService:
 
     def run(self, req: ModelExperimentRunRequest, *, live: Any | None = None) -> ExperimentRun:
         cases = load_frozen_cases()
-        offline = Container()
-        offline.observability_sink = NullSink()  # never write to live query/audit logs
+        offline = _offline_container()
 
         latencies_ms: list[float] = []
         route_correct = 0
@@ -282,6 +283,29 @@ class ExperimentService:
         )
         self._store.add(run)
         return run
+
+
+def _offline_container() -> Container:
+    """Iron law #5: the behavioral track must never write live observability.
+
+    Swapping `observability_sink` alone is NOT enough — Container.__init__ has
+    already handed the real sink AND the outbox to DbService, so behavioral db
+    cases were leaking audit rows into the live audit.jsonl/outbox through that
+    captured reference (caught by the 2026-07-07 full-system smoke run). The
+    db_service is rebuilt here with dead-end observability so every audit path
+    inside the offline run terminates in a NullSink and no outbox.
+    """
+    offline = Container()
+    offline.observability_sink = NullSink()  # query log / spans / evidence
+    offline.db_service = DbService(
+        offline.sql_executor,
+        catalog=offline.query_catalog,
+        default_role=get_app_config().governed_query.default_role,
+        observability_sink=NullSink(),
+        release_id=None,
+        outbox=None,
+    )
+    return offline
 
 
 @dataclass

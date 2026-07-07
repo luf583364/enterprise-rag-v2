@@ -14,6 +14,7 @@ from typing import Any
 from sqlalchemy import create_engine
 from sqlalchemy.engine import Engine
 
+from app.domain.db.executor import SqlExecutionError
 from app.domain.db.sql_builder import SqlQuery
 
 _POSITIONAL_BIND_RE = re.compile(r"%s")
@@ -66,9 +67,16 @@ class OracleSqlExecutor:
 
     def execute(self, query: SqlQuery) -> list[list[Any]]:
         sql, params = _to_oracle_binds(query.sql, query.params)
-        with self._engine.connect() as connection:
-            result = connection.exec_driver_sql(sql, params)
-            return [list(row) for row in result.fetchall()]
+        # Driver/engine failures must surface as SqlExecutionError — that is the
+        # only exception type db_service's error branch (and its audit) catches.
+        try:
+            with self._engine.connect() as connection:
+                result = connection.exec_driver_sql(sql, params)
+                return [list(row) for row in result.fetchall()]
+        except SqlExecutionError:
+            raise
+        except Exception as exc:
+            raise SqlExecutionError("oracle_execution_failed", str(exc)) from exc
 
 
 def _resolve_dsn(config: OracleConfig) -> str:

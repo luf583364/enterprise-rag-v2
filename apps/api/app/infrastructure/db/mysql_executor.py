@@ -13,6 +13,7 @@ from typing import Any
 from sqlalchemy import create_engine
 from sqlalchemy.engine import URL, Engine
 
+from app.domain.db.executor import SqlExecutionError
 from app.domain.db.sql_builder import SqlQuery
 
 
@@ -63,6 +64,13 @@ class MySqlSqlExecutor:
         )
 
     def execute(self, query: SqlQuery) -> list[list[Any]]:
-        with self._engine.connect() as connection:
-            result = connection.exec_driver_sql(query.sql, query.params)
-            return [list(row) for row in result.fetchall()]
+        # Same contract as the Oracle adapter: only SqlExecutionError may escape,
+        # so db_service's error branch (and its audit) always runs.
+        try:
+            with self._engine.connect() as connection:
+                result = connection.exec_driver_sql(query.sql, query.params)
+                return [list(row) for row in result.fetchall()]
+        except SqlExecutionError:
+            raise
+        except Exception as exc:
+            raise SqlExecutionError("mysql_execution_failed", str(exc)) from exc

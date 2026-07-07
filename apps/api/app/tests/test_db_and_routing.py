@@ -308,3 +308,76 @@ def _test_catalog() -> QueryCatalog:
             )
         )
     )
+
+
+class _BoomExecutor:
+    """Deliberately violates the executor contract (raises a bare RuntimeError)."""
+
+    def execute(self, query):
+        raise RuntimeError("driver exploded outside the SqlExecutionError contract")
+
+
+class _SpySink:
+    def __init__(self):
+        self.audits = []
+
+    def record_audit(self, record):
+        self.audits.append(record)
+
+
+def test_db_service_audits_unwrapped_executor_failure():
+    """Audit boundary (2026-07-07 smoke finding): a driver exception that is NOT
+    SqlExecutionError must still produce an error audit and a refusal-shaped
+    result — never a zero-trace pipeline crash."""
+    sink = _SpySink()
+    service = DbService(_BoomExecutor(), observability_sink=sink)
+
+    result = service.query(f"订单 {_ORDER} 详情", role="system", request_id="req-boom")
+
+    assert result.warnings == ["executor_failure"]
+    assert result.rows == []
+    assert len(sink.audits) == 1
+    audit = sink.audits[0]
+    assert audit.request_id == "req-boom"
+    assert audit.outcome == "error"
+    assert audit.reason == "executor_failure"
+    assert audit.query_id == "sales_order_detail"
+    assert audit.slot_keys == ["order_no"]
+    assert _ORDER not in "".join(audit.slot_keys)  # keys only, never values
+
+
+def test_oracle_executor_wraps_driver_exceptions():
+    import pytest
+
+    from app.domain.db.executor import SqlExecutionError
+    from app.infrastructure.db.oracle_executor import OracleConfig, OracleSqlExecutor
+
+    class _BoomEngine:
+        def connect(self):
+            raise RuntimeError("no route to host")
+
+    executor = OracleSqlExecutor(
+        OracleConfig(host="h", user="u", service_name="s"), engine=_BoomEngine()
+    )
+    with pytest.raises(SqlExecutionError) as err:
+        executor.execute(SqlQuery(sql="SELECT 1 FROM DUAL WHERE A = %s", params=("x",)))
+    assert err.value.code == "oracle_execution_failed"
+
+
+def test_mysql_executor_wraps_driver_exceptions():
+    import pytest
+
+    from app.domain.db.executor import SqlExecutionError
+    from app.infrastructure.db.mysql_executor import MySqlConfig, MySqlSqlExecutor
+
+    class _BoomEngine:
+        def connect(self):
+            raise RuntimeError("connection refused")
+
+    executor = MySqlSqlExecutor(
+        MySqlConfig(host="h", port=3306, user="u", password="p", database="d"),
+        engine=_BoomEngine(),
+    )
+    with pytest.raises(SqlExecutionError) as err:
+        executor.execute(SqlQuery(sql="SELECT 1 WHERE A = %s", params=("x",)))
+    assert err.value.code == "mysql_execution_failed"

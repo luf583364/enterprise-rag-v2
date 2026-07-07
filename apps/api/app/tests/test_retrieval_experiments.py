@@ -249,3 +249,17 @@ def test_analysis_kpis_stay_na_with_empty_store():
     payload = RetrievalAnalysisService(store, SimpleNamespace()).build()
     ir = [k for k in payload.kpis if k.id in {"recall5", "recall10", "mrr", "ndcg"}]
     assert all(k.value == "—" and k.delta == "—" for k in ir)
+
+
+def test_offline_container_audit_paths_are_dead_ends():
+    """Iron law #5 pin (2026-07-07 smoke finding): the behavioral track's
+    throwaway container must not hold ANY live observability reference —
+    including the sink+outbox that Container.__init__ hands to DbService."""
+    from app.application.experiment_service import _offline_container
+    from app.domain.observability.sink import NullSink
+
+    offline = _offline_container()
+
+    assert isinstance(offline.observability_sink, NullSink)
+    assert isinstance(offline.db_service._observability_sink, NullSink)
+    assert offline.db_service._outbox is None

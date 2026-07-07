@@ -7,6 +7,7 @@ not part of this service.
 
 from __future__ import annotations
 
+import logging
 import time
 import uuid
 
@@ -21,6 +22,8 @@ from app.domain.db.sql_builder import build_query
 from app.domain.observability.models import AuditRecord
 from app.domain.observability.sink import NullSink, ObservabilitySink
 from app.application.outbox_worker import drain
+
+logger = logging.getLogger(__name__)
 
 
 class DbService:
@@ -129,6 +132,36 @@ class DbService:
                     row_count=0,
                     outcome="error",
                     reason=exc.code,
+                    latency_ms=_elapsed_ms(started),
+                )
+            )
+            return result
+        except Exception:
+            # Audit boundary: executors are contractually limited to
+            # SqlExecutionError, but a driver bug must never become a
+            # zero-trace failure (2026-07-07 smoke run: an unwrapped Oracle
+            # connect error bypassed the audit entirely and surfaced as a
+            # pipeline error). Log the stack, audit, degrade to a refusal.
+            logger.exception("sql executor raised outside the SqlExecutionError contract")
+            result = DbResultDTO(
+                warnings=["executor_failure"],
+                query_meta={
+                    "reason": "executor_failure",
+                    "query_type": slots.query_type,
+                    "query_id": sql_query.query_id,
+                    "db_slot": sql_query.db_slot,
+                },
+            )
+            self._record_audit(
+                AuditRecord(
+                    request_id=audit_request_id,
+                    db_slot=sql_query.db_slot,
+                    query_id=sql_query.query_id,
+                    query_type=slots.query_type,
+                    slot_keys=list(catalog_item.required_slots),
+                    row_count=0,
+                    outcome="error",
+                    reason="executor_failure",
                     latency_ms=_elapsed_ms(started),
                 )
             )
