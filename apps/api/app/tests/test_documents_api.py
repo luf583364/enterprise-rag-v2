@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 from io import BytesIO
 from pathlib import Path
 
@@ -10,10 +11,14 @@ from fastapi.testclient import TestClient
 from openpyxl import Workbook
 
 from app.api import upload_security
+from app.application.ingestion_service import IngestionService
 from app.application.container import Container, get_container
 from app.core.flags import require_flag
+from app.domain.ingestion.models import IngestionJob, IngestionStatus
+from app.domain.retrieval.planner import RetrievalPlanner
 from app.domain.table_facts.models import TableFact
 from app.infrastructure.storage.file_store import FileStore
+from app.infrastructure.vector.memory_store import InMemoryVectorStore
 from app.main import app
 
 client = TestClient(app)
@@ -185,6 +190,189 @@ def test_upload_rejects_path_traversal_filename_without_saving(tmp_path: Path):
         app.dependency_overrides.clear()
 
 
+def test_upload_duplicate_same_kb_returns_409_without_new_artifacts(tmp_path: Path):
+    container, upload_root = _container_with_upload_root(tmp_path)
+    spy = SpyEmbedder()
+    _install_vector_store(container, InMemoryVectorStore(embedder=spy))
+    _enable(container)
+    try:
+        container.kb_registry.create("kb1", "Carbon KB")
+        payload = _text_bytes("duplicate-alpha")
+
+        first = _post_file("alpha.txt", payload, "text/plain")
+        assert first.status_code == 200
+        first_body = first.json()
+        assert first_body["content_hash"] == _sha256(payload)
+        job_count = len(container.jobs)
+        vector_count = container.vector_store.count(COLLECTION)
+        embed_calls = spy.document_calls
+        stored_files = _stored_files(upload_root)
+
+        duplicate = _post_file("renamed-alpha.txt", payload, "text/plain")
+
+        assert duplicate.status_code == 409
+        assert duplicate.json()["detail"] == {
+            "code": "duplicate_content",
+            "message": "该内容已存在于文件 alpha.txt",
+            "existing_file_id": first_body["file_id"],
+            "existing_file_name": "alpha.txt",
+        }
+        assert len(container.jobs) == job_count
+        assert container.vector_store.count(COLLECTION) == vector_count
+        assert spy.document_calls == embed_calls
+        assert _stored_files(upload_root) == stored_files
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_upload_duplicate_bytes_allowed_in_different_kb(tmp_path: Path):
+    container, _upload_root = _container_with_upload_root(tmp_path)
+    _enable(container)
+    try:
+        container.kb_registry.create("kb1", "Carbon KB")
+        container.kb_registry.create("kb2", "Another KB")
+        payload = _text_bytes("cross-kb-allowed")
+
+        assert _post_file("same.txt", payload, "text/plain").status_code == 200
+        response = _post_file_to("kb2", "same-again.txt", payload, "text/plain")
+
+        assert response.status_code == 200
+        assert response.json()["kb_id"] == "kb2"
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_failed_job_content_hash_does_not_block_retry(tmp_path: Path):
+    container, _upload_root = _container_with_upload_root(tmp_path)
+    _enable(container)
+    try:
+        container.kb_registry.create("kb1", "Carbon KB")
+        payload = _text_bytes("retry-after-failed")
+        container.jobs["failed-job"] = IngestionJob(
+            job_id="failed-job",
+            kb_id="kb1",
+            file_id="failed-file",
+            file_name="failed.txt",
+            content_type="text/plain",
+            status=IngestionStatus.failed,
+            error="prior parse failed",
+            content_hash=_sha256(payload),
+        )
+
+        response = _post_file("retry.txt", payload, "text/plain")
+
+        assert response.status_code == 200
+        assert response.json()["file_id"] != "failed-file"
+        assert response.json()["content_hash"] == _sha256(payload)
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_rename_file_updates_job_and_vector_metadata_without_reembedding(tmp_path: Path):
+    container, _upload_root = _container_with_upload_root(tmp_path)
+    spy = SpyEmbedder()
+    _install_vector_store(container, InMemoryVectorStore(embedder=spy))
+    _enable(container)
+    try:
+        container.kb_registry.create("kb1", "Carbon KB")
+        response = _post_file("before.txt", _text_bytes("rename-marker"), "text/plain")
+        assert response.status_code == 200
+        body = response.json()
+        embed_calls = spy.document_calls
+
+        renamed = client.patch(
+            f"/api/knowledge-bases/kb1/files/{body['file_id']}",
+            json={"file_name": "after.txt"},
+        )
+
+        assert renamed.status_code == 200
+        assert renamed.json()["file_name"] == "after.txt"
+        assert container.jobs[body["job_id"]].file_name == "after.txt"
+        records = container.vector_store.list_by_file(COLLECTION, body["file_id"])
+        assert records
+        assert {record.metadata["file_name"] for record in records} == {"after.txt"}
+        assert spy.document_calls == embed_calls
+        evidence = container.retrieval_planner.plan("rename-marker", "kb1").items
+        assert any(item.file_name == "after.txt" for item in evidence)
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_rename_file_validates_body_and_unknown_file(tmp_path: Path):
+    container, _upload_root = _container_with_upload_root(tmp_path)
+    _enable(container)
+    try:
+        container.kb_registry.create("kb1", "Carbon KB")
+
+        missing = client.patch(
+            "/api/knowledge-bases/kb1/files/missing-file",
+            json={"file_name": "new.txt"},
+        )
+        empty = client.patch(
+            "/api/knowledge-bases/kb1/files/missing-file",
+            json={"file_name": ""},
+        )
+        too_long = client.patch(
+            "/api/knowledge-bases/kb1/files/missing-file",
+            json={"file_name": f"{'a' * 513}.txt"},
+        )
+
+        assert missing.status_code == 404
+        assert empty.status_code == 422
+        assert too_long.status_code == 422
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_replace_file_reuses_identity_clears_old_chunks_and_supports_async(tmp_path: Path):
+    container, upload_root = _container_with_upload_root(tmp_path)
+    _enable(container)
+    try:
+        container.kb_registry.create("kb1", "Carbon KB")
+        old_payload = _text_bytes("old-marker")
+        new_payload = _text_bytes("new-marker")
+        third_payload = _text_bytes("async-marker")
+
+        first = _post_file("original.txt", old_payload, "text/plain")
+        assert first.status_code == 200
+        first_body = first.json()
+        file_id = first_body["file_id"]
+        job_id = first_body["job_id"]
+        assert _records_for_file(container, file_id)
+
+        replaced = _replace_file(file_id, "incoming.txt", new_payload)
+
+        assert replaced.status_code == 200
+        replaced_body = replaced.json()
+        assert replaced_body["job_id"] == job_id
+        assert replaced_body["file_id"] == file_id
+        assert replaced_body["file_name"] == "original.txt"
+        assert replaced_body["content_hash"] == _sha256(new_payload)
+        assert replaced_body["content_hash"] != first_body["content_hash"]
+        texts = [record.text for record in _records_for_file(container, file_id)]
+        assert any("new-marker" in text for text in texts)
+        assert all("old-marker" not in text for text in texts)
+        assert len(_stored_files(upload_root)) == 1
+
+        same_content = _replace_file(file_id, "same.txt", new_payload)
+        assert same_content.status_code == 409
+        assert same_content.json()["detail"] == {
+            "code": "duplicate_content",
+            "message": "内容与现有文件一致，无需替换",
+            "existing_file_id": file_id,
+            "existing_file_name": "original.txt",
+        }
+
+        queued = _replace_file(file_id, "async.txt", third_payload, async_mode=True)
+        assert queued.status_code == 200
+        polled = client.get(f"/api/documents/{job_id}")
+        assert polled.status_code == 200
+        assert polled.json()["status"] == "ready"
+        assert polled.json()["content_hash"] == _sha256(third_payload)
+    finally:
+        app.dependency_overrides.clear()
+
+
 def test_table_facts_query_isolates_company_over_http():
     container = Container()
     _enable(container)
@@ -237,9 +425,21 @@ def _container_with_upload_root(tmp_path: Path) -> tuple[Container, Path]:
 
 
 def _post_file(file_name: str, data: bytes, content_type: str):
+    return _post_file_to("kb1", file_name, data, content_type)
+
+
+def _post_file_to(kb_id: str, file_name: str, data: bytes, content_type: str):
     return client.post(
-        "/api/knowledge-bases/kb1/documents",
+        f"/api/knowledge-bases/{kb_id}/documents",
         files={"file": (file_name, data, content_type)},
+    )
+
+
+def _replace_file(file_id: str, file_name: str, data: bytes, *, async_mode: bool = False):
+    return client.post(
+        f"/api/knowledge-bases/kb1/files/{file_id}/replace",
+        files={"file": (file_name, data, "text/plain")},
+        data={"async_mode": "true" if async_mode else "false"},
     )
 
 
@@ -251,6 +451,54 @@ def _stored_files(root: Path) -> list[Path]:
 
 def _records(container: Container):
     return list(container.vector_store._collections.get(COLLECTION, {}).values())
+
+
+def _records_for_file(container: Container, file_id: str):
+    return container.vector_store.list_by_file(COLLECTION, file_id)
+
+
+def _text_bytes(marker: str) -> bytes:
+    text = (
+        f"{marker} evidence paragraph has enough searchable text for deterministic "
+        "chunking and retrieval in the document route."
+    )
+    return text.encode("utf-8")
+
+
+def _sha256(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
+
+
+class SpyEmbedder:
+    def __init__(self) -> None:
+        self.document_calls = 0
+        self.query_calls = 0
+
+    def embed_documents(self, texts: list[str]) -> list[list[float]]:
+        self.document_calls += 1
+        return [[1.0] for _text in texts]
+
+    def embed_query(self, text: str) -> list[float]:
+        self.query_calls += 1
+        return [1.0]
+
+
+def _install_vector_store(container: Container, vector_store: InMemoryVectorStore) -> None:
+    container.vector_store = vector_store
+    container.ingestion_service = IngestionService(
+        container.parser_router,
+        container.vector_store,
+        container.table_fact_repo,
+        collection=COLLECTION,
+        collection_resolver=container.collection_for_kb,
+        mapping_resolution=container.mapping_resolution,
+    )
+    container.retrieval_planner = RetrievalPlanner(
+        container.table_fact_repo,
+        container.vector_store,
+        collection=COLLECTION,
+        collection_resolver=container.collection_for_kb,
+    )
 
 
 def _multi_company_xlsx_bytes() -> bytes:

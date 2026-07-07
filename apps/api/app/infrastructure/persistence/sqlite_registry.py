@@ -23,7 +23,7 @@ from __future__ import annotations
 from datetime import datetime, timezone
 from typing import Any
 
-from app.domain.ingestion.models import IngestionJob
+from app.domain.ingestion.models import IngestionJob, IngestionStatus
 from app.domain.knowledge_base.registry import DuplicateKnowledgeBase, KnowledgeBase
 from app.infrastructure.persistence.db import SessionFactory
 from app.infrastructure.persistence.tables import IngestLogRow, IngestionJobRow, KnowledgeBaseRow
@@ -174,6 +174,19 @@ class SqliteIngestionJobStore:
             ).all()
             return [{"ts": row.ts, "stage": row.stage, "message": row.message} for row in rows]
 
+    def find_by_content_hash(self, kb_id: str, content_hash: str) -> IngestionJob | None:
+        with self._sessions() as session:
+            row = session.scalars(
+                select(IngestionJobRow)
+                .where(
+                    IngestionJobRow.kb_id == kb_id,
+                    IngestionJobRow.content_hash == content_hash,
+                    IngestionJobRow.status != IngestionStatus.failed.value,
+                )
+                .order_by(IngestionJobRow.created_at, IngestionJobRow.job_id)
+            ).first()
+            return _to_job(row) if row is not None else None
+
 
 class SqliteQualityStatsStore:
     """Dict-compatible durable replacement for `container.file_quality_stats`
@@ -209,10 +222,13 @@ class SqliteQualityStatsStore:
 
 
 def _to_kb(row: KnowledgeBaseRow) -> KnowledgeBase:
+    created_at = row.created_at or None
     return KnowledgeBase(
         kb_id=row.kb_id,
         name=row.name,
         collection_name=row.collection_name,
+        created_at=created_at,
+        updated_at=created_at,
     )
 
 
@@ -223,6 +239,7 @@ def _to_job(row: IngestionJobRow) -> IngestionJob:
         file_id=row.file_id,
         file_name=row.file_name,
         content_type=row.content_type,
+        content_hash=row.content_hash,
         status=row.status,
         enabled=row.enabled,
         error=row.error,
@@ -238,6 +255,7 @@ def _write_job(row: IngestionJobRow, job: IngestionJob) -> None:
     row.file_id = job.file_id
     row.file_name = job.file_name
     row.content_type = job.content_type
+    row.content_hash = job.content_hash
     row.status = job.status.value
     row.enabled = job.enabled
     row.stage = job.stage

@@ -97,6 +97,21 @@ class SqliteVectorStore(VectorStore):
             session.commit()
             return int(result.rowcount or 0)
 
+    def update_file_name(self, collection: str, file_id: str, file_name: str) -> int:
+        with self._sessions() as session:
+            rows = session.scalars(
+                select(VectorRecordRow).where(
+                    VectorRecordRow.collection == collection,
+                    VectorRecordRow.file_id == file_id,
+                )
+            ).all()
+            for row in rows:
+                metadata = dict(row.metadata_json or {})
+                metadata["file_name"] = file_name
+                row.metadata_json = metadata
+            session.commit()
+            return len(rows)
+
     def count(self, collection: str) -> int:
         with self._sessions() as session:
             return int(

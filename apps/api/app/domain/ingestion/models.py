@@ -24,6 +24,23 @@ class IngestionStatus(str, Enum):
     failed = "failed"
 
 
+# P1-1 progress contract: terminal states always reach 100 and working states
+# expose visible intermediate steps for pollers and admin file tables.
+INGESTION_STAGE_PROGRESS: dict[IngestionStatus, int] = {
+    IngestionStatus.uploaded: 5,
+    IngestionStatus.parsing: 25,
+    IngestionStatus.chunked: 50,
+    IngestionStatus.indexed: 80,
+    IngestionStatus.ready: 100,
+    IngestionStatus.needs_ocr: 100,
+    IngestionStatus.failed: 100,
+}
+
+
+def progress_for_status(status: IngestionStatus) -> int:
+    return INGESTION_STAGE_PROGRESS[status]
+
+
 # Single source of allowed forward transitions; `failed` is reachable from any
 # non-terminal working state and is itself terminal.
 _ALLOWED: dict[IngestionStatus, set[IngestionStatus]] = {
@@ -54,6 +71,7 @@ class IngestionJob(BaseModel):
     file_id: str
     file_name: str
     content_type: str
+    content_hash: str | None = None
     status: IngestionStatus = IngestionStatus.uploaded
     enabled: bool = True
     error: str | None = None
@@ -66,6 +84,12 @@ class IngestionJob(BaseModel):
     created_at: datetime = Field(default_factory=_now)
     updated_at: datetime = Field(default_factory=_now)
 
+    def model_post_init(self, __context: object) -> None:
+        if self.stage is None:
+            self.stage = self.status.value
+        if self.progress <= 0:
+            self.progress = progress_for_status(self.status)
+
     def can_transition_to(self, target: IngestionStatus) -> bool:
         return target in _ALLOWED[self.status]
 
@@ -73,6 +97,8 @@ class IngestionJob(BaseModel):
         if not self.can_transition_to(target):
             raise IllegalTransition(f"{self.status.value} → {target.value} not allowed")
         self.status = target
+        self.stage = target.value
+        self.progress = progress_for_status(target)
         self.error = (
             error if target in {IngestionStatus.failed, IngestionStatus.needs_ocr} else None
         )

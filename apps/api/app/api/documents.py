@@ -8,7 +8,9 @@ stores the raw source file, then ingests from the saved path.
 
 from __future__ import annotations
 
+import hashlib
 import uuid
+from datetime import datetime, timezone
 
 from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, HTTPException, UploadFile
 
@@ -16,22 +18,11 @@ from app.api import upload_security
 from app.api.upload_security import UploadRejected
 from app.application.container import Container, get_container
 from app.core.flags import require_flag
-from app.domain.ingestion.models import IngestionJob, IngestionStatus
+from app.domain.ingestion.models import IngestionJob, IngestionStatus, progress_for_status
 from app.domain.table_facts.models import TableFact
+from app.schemas.documents import RenameFileRequest
 
 router = APIRouter(tags=["documents"], dependencies=[Depends(require_flag("table_facts"))])
-
-# P1-1: progress a poller can trust to reach 100 on every terminal state
-# (ready/failed/needs_ocr), not just the happy path.
-_STAGE_PROGRESS: dict[IngestionStatus, int] = {
-    IngestionStatus.uploaded: 5,
-    IngestionStatus.parsing: 25,
-    IngestionStatus.chunked: 50,
-    IngestionStatus.indexed: 80,
-    IngestionStatus.ready: 100,
-    IngestionStatus.needs_ocr: 100,
-    IngestionStatus.failed: 100,
-}
 
 _STAGE_MESSAGES: dict[IngestionStatus, str] = {
     IngestionStatus.uploaded: "file received, queued for processing",
@@ -65,6 +56,11 @@ async def upload_document(
             detail={"code": exc.code, "message": exc.message},
         ) from None
 
+    content_hash = _sha256(content)
+    duplicate = container.jobs.find_by_content_hash(kb_id, content_hash)
+    if duplicate is not None:
+        raise _duplicate_content(duplicate)
+
     file_id = uuid.uuid4().hex
     path = container.file_store.save(kb_id, file_id, content, suffix=validation.suffix)
     container.file_store.set_enabled(kb_id, file_id, True)
@@ -74,23 +70,110 @@ async def upload_document(
         file_id=file_id,
         file_name=validation.file_name,
         content_type=validation.content_type,
+        content_hash=content_hash,
     )
 
+    return _start_ingest(container, job, str(path), doc_company, async_mode, background_tasks)
+
+
+@router.patch("/api/knowledge-bases/{kb_id}/files/{file_id}", response_model=IngestionJob)
+def rename_file(
+    kb_id: str,
+    file_id: str,
+    request: RenameFileRequest,
+    container: Container = Depends(get_container),
+) -> IngestionJob:
+    job = _job_by_file(container, kb_id, file_id)
+    if job is None:
+        raise HTTPException(status_code=404, detail=f"unknown file: {file_id}")
+
+    updated = job.model_copy(
+        update={
+            "file_name": request.file_name,
+            "updated_at": datetime.now(timezone.utc),
+        }
+    )
+    container.jobs[updated.job_id] = updated
+    collection = container.ingestion_service.collection_for_kb(kb_id)
+    container.vector_store.update_file_name(collection, file_id, request.file_name)
+    return updated
+
+
+@router.post(
+    "/api/knowledge-bases/{kb_id}/files/{file_id}/replace",
+    response_model=IngestionJob,
+)
+async def replace_file(
+    kb_id: str,
+    file_id: str,
+    background_tasks: BackgroundTasks,
+    file: UploadFile = File(...),
+    doc_company: str | None = Form(default=None),
+    async_mode: bool = Form(default=False),
+    container: Container = Depends(get_container),
+) -> IngestionJob:
+    current = _job_by_file(container, kb_id, file_id)
+    if current is None:
+        raise HTTPException(status_code=404, detail=f"unknown file: {file_id}")
+
+    content = await file.read(upload_security.MAX_UPLOAD_BYTES + 1)
+    try:
+        validation = upload_security.validate_upload(file.filename, file.content_type, content)
+    except UploadRejected as exc:
+        raise HTTPException(
+            status_code=exc.status_code,
+            detail={"code": exc.code, "message": exc.message},
+        ) from None
+
+    content_hash = _sha256(content)
+    if current.content_hash == content_hash:
+        raise _duplicate_content(current, message="内容与现有文件一致，无需替换")
+
+    collection = container.ingestion_service.collection_for_kb(kb_id)
+    container.vector_store.delete_by_file(collection, file_id)
+    container.table_fact_repo.delete_by_file(file_id)
+    container.file_quality_stats.pop(file_id, None)
+    enabled = current.enabled
+    container.file_store.delete(kb_id, file_id)
+    path = container.file_store.save(kb_id, file_id, content, suffix=validation.suffix)
+    container.file_store.set_enabled(kb_id, file_id, enabled)
+
+    job = IngestionJob(
+        job_id=current.job_id,
+        kb_id=kb_id,
+        file_id=file_id,
+        file_name=current.file_name,
+        content_type=validation.content_type,
+        content_hash=content_hash,
+        enabled=enabled,
+        created_at=current.created_at,
+    )
+    return _start_ingest(container, job, str(path), doc_company, async_mode, background_tasks)
+
+
+def _start_ingest(
+    container: Container,
+    job: IngestionJob,
+    path: str,
+    doc_company: str | None,
+    async_mode: bool,
+    background_tasks: BackgroundTasks,
+) -> IngestionJob:
     if async_mode:
         # Return immediately with the pre-pipeline job; BackgroundTasks runs
         # ingest() after the response is sent (P1-1 plan doc). The frontend
         # polls GET .../documents/{job_id} until status is terminal.
         job.stage = job.status.value
-        job.progress = _STAGE_PROGRESS[job.status]
+        job.progress = progress_for_status(job.status)
         container.jobs[job.job_id] = job
         container.jobs.append_log(job.job_id, job.status.value, _STAGE_MESSAGES[job.status])
-        background_tasks.add_task(_run_async_ingest, container, job, str(path), doc_company)
+        background_tasks.add_task(_run_async_ingest, container, job, path, doc_company)
         return job
 
     container.jobs[job.job_id] = job
-    result = container.ingestion_service.ingest(job, path=str(path), doc_company=doc_company)
+    result = container.ingestion_service.ingest(job, path=path, doc_company=doc_company)
     if result.quality_stats is not None:
-        container.file_quality_stats[file_id] = result.quality_stats
+        container.file_quality_stats[job.file_id] = result.quality_stats
     return result.job
 
 
@@ -99,7 +182,7 @@ def _run_async_ingest(
 ) -> None:
     def _report(current: IngestionJob) -> None:
         current.stage = current.status.value
-        current.progress = _STAGE_PROGRESS.get(current.status, current.progress)
+        current.progress = progress_for_status(current.status)
         container.jobs[current.job_id] = current
         container.jobs.append_log(
             current.job_id,
@@ -112,6 +195,31 @@ def _run_async_ingest(
     )
     if result.quality_stats is not None:
         container.file_quality_stats[job.file_id] = result.quality_stats
+
+
+def _sha256(content: bytes) -> str:
+    return hashlib.sha256(content).hexdigest()
+
+
+def _duplicate_content(
+    existing: IngestionJob, *, message: str | None = None
+) -> HTTPException:
+    return HTTPException(
+        status_code=409,
+        detail={
+            "code": "duplicate_content",
+            "message": message or f"该内容已存在于文件 {existing.file_name}",
+            "existing_file_id": existing.file_id,
+            "existing_file_name": existing.file_name,
+        },
+    )
+
+
+def _job_by_file(container: Container, kb_id: str, file_id: str) -> IngestionJob | None:
+    for job in container.jobs.values():
+        if job.kb_id == kb_id and job.file_id == file_id:
+            return job
+    return None
 
 
 @router.get("/api/documents/{job_id}", response_model=IngestionJob)

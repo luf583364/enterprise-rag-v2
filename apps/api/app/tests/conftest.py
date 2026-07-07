@@ -21,6 +21,8 @@ import pytest
 @pytest.fixture(autouse=True)
 def _hermetic_env(monkeypatch: pytest.MonkeyPatch):
     monkeypatch.setenv("APP_ENV", "test")  # never build a real LLM generator in tests
+    monkeypatch.setenv("PERSISTENCE_BACKEND", "memory")  # never touch data/app.db in tests
+    monkeypatch.setenv("DATABASE_URL", "sqlite:///:memory:")
     for flag in ("CHAT_API", "CONTEXT", "TABLE_FACTS", "DB", "OBSERVABILITY", "UI"):
         monkeypatch.setenv(f"FF_V2_{flag}", "false")
 

@@ -92,6 +92,14 @@ class InMemoryVectorStore(VectorStore):
             embedding_bucket.pop(rid, None)
         return len(to_drop)
 
+    def update_file_name(self, collection: str, file_id: str, file_name: str) -> int:
+        updated = 0
+        for record in self._collections.get(collection, {}).values():
+            if record.metadata.get("file_id") == file_id:
+                record.metadata["file_name"] = file_name
+                updated += 1
+        return updated
+
     def count(self, collection: str) -> int:
         return len(self._collections.get(collection, {}))
 

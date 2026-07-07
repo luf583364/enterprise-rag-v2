@@ -43,6 +43,9 @@ class VectorStore(ABC):
     def delete_by_file(self, collection: str, file_id: str) -> int: ...
 
     @abstractmethod
+    def update_file_name(self, collection: str, file_id: str, file_name: str) -> int: ...
+
+    @abstractmethod
     def count(self, collection: str) -> int: ...
 
     @abstractmethod

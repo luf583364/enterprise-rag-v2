@@ -84,6 +84,7 @@ class IngestionJobRow(Base):
     file_id: Mapped[str] = mapped_column(String(64), index=True, unique=True)
     file_name: Mapped[str] = mapped_column(String(512))
     content_type: Mapped[str] = mapped_column(String(128), default="")
+    content_hash: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
     status: Mapped[str] = mapped_column(String(32), index=True)  # IngestionStatus values
     enabled: Mapped[bool] = mapped_column(Boolean, default=True)
     stage: Mapped[str | None] = mapped_column(String(32), nullable=True)  # P1 async progress

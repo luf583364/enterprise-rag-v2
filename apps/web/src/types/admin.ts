@@ -7,6 +7,8 @@ export interface AdminKb {
   kb_id: string;
   name: string;
   file_count: number;
+  created_at?: string | null;
+  updated_at?: string | null;
 }
 
 export interface AdminFile {
@@ -21,6 +23,9 @@ export interface AdminFile {
   // P1-1 async pipeline mirror (apps/api app/schemas/admin.py AdminFile).
   stage?: string | null;
   progress?: number;
+  uploaded_at?: string | null;
+  created_at?: string | null;
+  updated_at?: string | null;
 }
 
 export interface AdminSummary {
@@ -60,6 +65,7 @@ export interface IngestionJob {
   file_id: string;
   file_name: string;
   content_type: string;
+  content_hash?: string | null;
   status: string;
   error: string | null;
   // P1-1 async pipeline mirror (apps/api app/domain/ingestion/models.py):
@@ -67,4 +73,6 @@ export interface IngestionJob {
   // defaults on the synchronous path.
   stage?: string | null;
   progress?: number;
+  created_at?: string | null;
+  updated_at?: string | null;
 }

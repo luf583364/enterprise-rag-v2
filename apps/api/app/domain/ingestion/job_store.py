@@ -10,7 +10,7 @@ from __future__ import annotations
 from datetime import datetime, timezone
 from typing import Any
 
-from app.domain.ingestion.models import IngestionJob
+from app.domain.ingestion.models import IngestionJob, IngestionStatus
 
 
 class InMemoryIngestionJobStore(dict[str, IngestionJob]):
@@ -29,6 +29,16 @@ class InMemoryIngestionJobStore(dict[str, IngestionJob]):
 
     def read_logs(self, job_id: str, *, limit: int = 200) -> list[dict[str, str]]:
         return list(self._logs.get(job_id, []))[:limit]
+
+    def find_by_content_hash(self, kb_id: str, content_hash: str) -> IngestionJob | None:
+        for job in self.values():
+            if (
+                job.kb_id == kb_id
+                and job.content_hash == content_hash
+                and job.status != IngestionStatus.failed
+            ):
+                return job
+        return None
 
     def pop(self, job_id: str, default: Any = None) -> IngestionJob | Any:
         self._logs.pop(job_id, None)

@@ -2,6 +2,13 @@
 
 from pathlib import Path
 
+import pytest
+from alembic import command
+from alembic.config import Config
+from sqlalchemy import Boolean, Column, Integer, JSON, MetaData, String, Table, Text, inspect, text
+
+from app.domain.ingestion.job_store import InMemoryIngestionJobStore
+from app.domain.ingestion.models import IngestionJob, IngestionStatus
 from app.domain.table_facts.models import (
     ApprovedMapping,
     TableFact,
@@ -15,6 +22,10 @@ from app.infrastructure.persistence.sqlite_repos import (
     SqliteReviewStore,
     SqliteTableFactRepository,
 )
+from app.infrastructure.persistence.sqlite_registry import SqliteIngestionJobStore
+from app.infrastructure.vector.base import VectorRecord
+from app.infrastructure.vector.memory_store import InMemoryVectorStore
+from app.infrastructure.vector.sqlite_store import SqliteVectorStore
 
 
 def _session_factory(db_path: Path):
@@ -108,3 +119,175 @@ def test_table_facts_survive_restart_with_d5_isolation_and_idempotency(tmp_path:
     assert repo2.query_by_company("kb1", "某不存在企业") == []
     assert repo2.delete_by_file("f1") == 2
     assert repo2.all("kb1") == []
+
+
+@pytest.mark.parametrize("backend", ["memory", "sqlite"])
+def test_ingestion_job_store_finds_non_failed_jobs_by_content_hash(
+    backend: str, tmp_path: Path
+):
+    store = _job_store(backend, tmp_path)
+    store["failed"] = IngestionJob(
+        job_id="failed",
+        kb_id="kb1",
+        file_id="f-failed",
+        file_name="failed.txt",
+        content_type="text/plain",
+        status=IngestionStatus.failed,
+        content_hash="hash-a",
+    )
+    store["match"] = IngestionJob(
+        job_id="match",
+        kb_id="kb1",
+        file_id="f-match",
+        file_name="match.txt",
+        content_type="text/plain",
+        content_hash="hash-a",
+    )
+    store["other-kb"] = IngestionJob(
+        job_id="other-kb",
+        kb_id="kb2",
+        file_id="f-other-kb",
+        file_name="other.txt",
+        content_type="text/plain",
+        content_hash="hash-a",
+    )
+    store["needs-ocr"] = IngestionJob(
+        job_id="needs-ocr",
+        kb_id="kb1",
+        file_id="f-ocr",
+        file_name="ocr.pdf",
+        content_type="application/pdf",
+        status=IngestionStatus.needs_ocr,
+        content_hash="hash-ocr",
+    )
+
+    found = store.find_by_content_hash("kb1", "hash-a")
+
+    assert found is not None
+    assert found.job_id == "match"
+    assert store.find_by_content_hash("kb2", "hash-a").job_id == "other-kb"
+    assert store.find_by_content_hash("kb1", "hash-ocr").job_id == "needs-ocr"
+    assert store.find_by_content_hash("kb1", "hash-missing") is None
+
+
+@pytest.mark.parametrize("backend", ["memory", "sqlite"])
+def test_ingestion_job_store_ignores_failed_duplicate_content_hash(
+    backend: str, tmp_path: Path
+):
+    store = _job_store(backend, tmp_path)
+    store["failed"] = IngestionJob(
+        job_id="failed",
+        kb_id="kb1",
+        file_id="f-failed",
+        file_name="failed.txt",
+        content_type="text/plain",
+        status=IngestionStatus.failed,
+        content_hash="hash-failed-only",
+    )
+
+    assert store.find_by_content_hash("kb1", "hash-failed-only") is None
+
+
+@pytest.mark.parametrize("backend", ["memory", "sqlite"])
+def test_vector_store_updates_file_name_metadata(backend: str, tmp_path: Path):
+    store = _vector_store(backend, tmp_path)
+    store.upsert(
+        "kb_default",
+        [
+            VectorRecord(
+                id="r1",
+                text="alpha record text",
+                metadata={"kb_id": "kb1", "file_id": "f1", "file_name": "old.txt"},
+            ),
+            VectorRecord(
+                id="r2",
+                text="beta record text",
+                metadata={"kb_id": "kb1", "file_id": "f2", "file_name": "other.txt"},
+            ),
+        ],
+    )
+
+    updated = store.update_file_name("kb_default", "f1", "new.txt")
+
+    assert updated == 1
+    assert store.list_by_file("kb_default", "f1")[0].metadata["file_name"] == "new.txt"
+    assert store.list_by_file("kb_default", "f2")[0].metadata["file_name"] == "other.txt"
+
+
+def test_alembic_empty_database_upgrade_head_adds_content_hash(tmp_path: Path):
+    db_path = tmp_path / "empty.db"
+    cfg = _alembic_config(db_path)
+
+    command.upgrade(cfg, "head")
+
+    assert _has_content_hash(db_path)
+    assert _alembic_version(db_path) == "20260706_0001"
+
+
+def test_alembic_existing_baseline_stamp_upgrade_adds_content_hash(tmp_path: Path):
+    db_path = tmp_path / "existing.db"
+    _create_legacy_ingestion_jobs_table(db_path)
+    cfg = _alembic_config(db_path)
+
+    command.stamp(cfg, "20260706_0000")
+    command.upgrade(cfg, "head")
+
+    assert _has_content_hash(db_path)
+    assert _alembic_version(db_path) == "20260706_0001"
+
+
+def _job_store(backend: str, tmp_path: Path):
+    if backend == "memory":
+        return InMemoryIngestionJobStore()
+    return SqliteIngestionJobStore(_session_factory(tmp_path / f"{backend}.db"))
+
+
+def _vector_store(backend: str, tmp_path: Path):
+    if backend == "memory":
+        return InMemoryVectorStore()
+    return SqliteVectorStore(_session_factory(tmp_path / f"vector-{backend}.db"))
+
+
+def _alembic_config(db_path: Path) -> Config:
+    cfg = Config()
+    script_location = Path(__file__).resolve().parents[2] / "alembic"
+    cfg.set_main_option("script_location", str(script_location))
+    cfg.set_main_option("sqlalchemy.url", f"sqlite:///{db_path.as_posix()}")
+    return cfg
+
+
+def _has_content_hash(db_path: Path) -> bool:
+    engine = make_engine(f"sqlite:///{db_path}")
+    inspector = inspect(engine)
+    columns = {column["name"] for column in inspector.get_columns("ingestion_jobs")}
+    indexes = {index["name"] for index in inspector.get_indexes("ingestion_jobs")}
+    return "content_hash" in columns and "ix_ingestion_jobs_content_hash" in indexes
+
+
+def _alembic_version(db_path: Path) -> str:
+    engine = make_engine(f"sqlite:///{db_path}")
+    with engine.connect() as connection:
+        return str(connection.execute(text("select version_num from alembic_version")).scalar_one())
+
+
+def _create_legacy_ingestion_jobs_table(db_path: Path) -> None:
+    engine = make_engine(f"sqlite:///{db_path}")
+    metadata = MetaData()
+    Table(
+        "ingestion_jobs",
+        metadata,
+        Column("job_id", String(64), primary_key=True),
+        Column("kb_id", String(64), nullable=False),
+        Column("file_id", String(64), nullable=False, unique=True),
+        Column("file_name", String(512), nullable=False),
+        Column("content_type", String(128), default=""),
+        Column("status", String(32), nullable=False),
+        Column("enabled", Boolean, default=True),
+        Column("stage", String(32), nullable=True),
+        Column("progress", Integer, default=0),
+        Column("error", Text, nullable=True),
+        Column("quality_stats_json", JSON, nullable=True),
+        Column("created_at", String(64), default=""),
+        Column("updated_at", String(64), default=""),
+    )
+    metadata.create_all(engine)
