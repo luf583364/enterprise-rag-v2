@@ -16,7 +16,7 @@ _FOLLOWUP_SHORT_RE = re.compile(r"^(?P<entity>[\u4e00-\u9fa5A-Za-z0-9]{1,20})呢
 _ENTITY_PREFIX_RE = re.compile(
     r"^(?P<entity>[\u4e00-\u9fa5A-Za-z0-9]{2,12}?)(生产|制造|有|的|提供|经营|销售)"
 )
-_GREETING_RE = re.compile(r"^(你好|您好|hello|hi)$", re.IGNORECASE)
+_GREETING_RE = re.compile(r"^(你好|您好|hello|hi|哈喽|嗨|hey|在吗|在不在|你好呀|您好呀|hello there)$", re.IGNORECASE)
 
 _MIN_COMPLETE_QUESTION_LEN = 6
 

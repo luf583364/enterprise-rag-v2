@@ -70,6 +70,14 @@ def test_greeting_routes_as_chat_intent_not_clarify():
     assert res.must_cite is False
 
 
+def test_expanded_greeting_routes_as_chat_intent_not_clarify():
+    res = resolve_context("在吗", [])
+    assert res.dialogue_act == "new_question"
+    assert res.standalone_query == "在吗"
+    assert res.must_retrieve is False
+    assert res.must_cite is False
+
+
 def test_continue_reuses_last_substantive_user_query():
     history = [
         ChatTurn(role="user", content="某客户4月份的订单量"),

@@ -22,6 +22,7 @@ from app.application.answer_service import AnswerResult, AnswerService
 from app.application.db_service import DbService
 from app.domain.context.models import ContextResolution
 from app.domain.context.resolver import resolve_context
+from app.domain.context.window import select_memory_window
 from app.domain.db.models import DbResultDTO
 from app.domain.db.slots import extract_slots
 from app.domain.observability.models import QueryLogRecord, utc_now_iso
@@ -100,7 +101,7 @@ async def _stream_text(text: str, *, chunk_size: int = 64) -> AsyncIterator[str]
 
 def _plain_chat_prompt(resolution: ContextResolution, history: list[Any]) -> str:
     turns: list[str] = []
-    for turn in history[-8:]:
+    for turn in history:
         role = _turn_value(turn, "role") or "user"
         content = _turn_value(turn, "content")
         if content:
@@ -141,7 +142,8 @@ async def run_chat_stream(
 
     try:
         span_started, span_start_ts = _start_span()
-        resolution = resolve_context(request.message, request.history)
+        history = select_memory_window(request.history)
+        resolution = resolve_context(request.message, history)
         _finish_span(
             sink,
             request_id=request_id,
@@ -149,7 +151,8 @@ async def run_chat_stream(
             start_ts=span_start_ts,
             started=span_started,
             attributes={
-                "history_turns": len(request.history),
+                "history_turns": len(history),
+                "history_turns_raw": len(request.history),
                 "has_kb": bool(request.kb_id),
                 "dialogue_act": resolution.dialogue_act,
             },
@@ -236,7 +239,7 @@ async def run_chat_stream(
             query_log.observe(event)
             yield event
             async for chunk in _generate_reply(
-                resolution, generator=generator, history=list(request.history)
+                resolution, generator=generator, history=history
             ):
                 event = AnswerDeltaEvent(content=chunk)
                 query_log.observe(event)
