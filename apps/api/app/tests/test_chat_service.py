@@ -63,6 +63,33 @@ def test_greeting_routes_to_chat():
     assert any(isinstance(e, CitationsEvent) for e in events)
 
 
+def test_greeting_with_kb_routes_to_chat_without_retrieval():
+    """Bound KB must not drag greetings into the doc route — the resolver's
+    must_retrieve=False now reaches the router (CHAT_GREETING_NO_RETRIEVAL)."""
+
+    async def _run():
+        return [
+            event
+            async for event in run_chat_stream(
+                ChatRequest(message="你好啊", kb_id="kb1", stream=True),
+                answer_service=_BoomAnswerService(),
+            )
+        ]
+
+    events = asyncio.run(_run())
+
+    route_event = next(e for e in events if isinstance(e, RouteEvent))
+    assert route_event.route == "chat"
+    assert "CHAT_GREETING_NO_RETRIEVAL" in route_event.reason
+    citations = next(e for e in events if isinstance(e, CitationsEvent))
+    assert citations.items == []
+
+
+class _BoomAnswerService:
+    def answer(self, *args, **kwargs):
+        raise AssertionError("retrieval must not run for greetings")
+
+
 def test_non_stream_buffers_same_orchestration():
     request = ChatRequest(message="complete question", stream=False)
     response = asyncio.run(run_chat(request))

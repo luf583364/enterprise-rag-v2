@@ -33,6 +33,7 @@ def decide_route(
     kb_id: str | None,
     slots: DbSlots,
     dialogue_act: str,
+    must_retrieve: bool = True,
 ) -> RouteDecision:
     has_db_slot = slots.has_valid_slot
     has_db_intent = slots.query_type != "unknown"
@@ -49,6 +50,12 @@ def decide_route(
         return RouteDecision(route="db", reason_codes=_db_reason(slots))
     if has_db_intent and not has_doc:
         return RouteDecision(route="db", reason_codes=["DB_INTENT_MISSING_SLOT"])
+    # Resolver-declared no-retrieval turns (today: exact-match greetings) stay
+    # conversational even with a KB bound — retrieving top-k neighbours for
+    # "你好" only manufactures meaningless citations. Placed after the slot
+    # checks so business slots still outrank everything (iron law #5).
+    if not must_retrieve:
+        return RouteDecision(route="chat", reason_codes=["CHAT_GREETING_NO_RETRIEVAL"])
     if has_doc:
         return RouteDecision(route="doc", reason_codes=["DOC_KB_BOUND"])
     return RouteDecision(route="chat", reason_codes=["CHAT_FALLBACK_NO_SLOT_NO_KB"])

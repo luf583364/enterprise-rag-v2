@@ -228,6 +228,38 @@ def test_router_db_intent_without_slot_routes_to_db_guard():
     assert decision.reason_codes == ["DB_INTENT_MISSING_SLOT"]
 
 
+def test_router_greeting_stays_chat_even_with_kb():
+    """Resolver-declared no-retrieval turns (greetings) must not become doc
+    just because a KB is bound - retrieving neighbours for a greeting only
+    manufactures meaningless citations."""
+    query = "\u4f60\u597d\u554a"
+    decision = decide_route(
+        query,
+        kb_id="kb1",
+        slots=extract_slots(query),
+        dialogue_act="new_question",
+        must_retrieve=False,
+    )
+
+    assert decision.route == "chat"
+    assert decision.reason_codes == ["CHAT_GREETING_NO_RETRIEVAL"]
+
+
+def test_router_db_slot_outranks_greeting_short_circuit():
+    """Iron law #5: a business slot wins even if the resolver said
+    no-retrieval - the greeting branch sits after the slot checks."""
+    decision = decide_route(
+        _ORDER,
+        kb_id="kb1",
+        slots=extract_slots(_ORDER),
+        dialogue_act="new_question",
+        must_retrieve=False,
+    )
+
+    assert decision.route == "hybrid"
+    assert "DB_ORDER_ID_FOUND" in decision.reason_codes
+
+
 def _test_catalog() -> QueryCatalog:
     return build_query_catalog(
         AppConfig(

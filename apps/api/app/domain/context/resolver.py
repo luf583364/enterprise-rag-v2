@@ -16,7 +16,17 @@ _FOLLOWUP_SHORT_RE = re.compile(r"^(?P<entity>[\u4e00-\u9fa5A-Za-z0-9]{1,20})呢
 _ENTITY_PREFIX_RE = re.compile(
     r"^(?P<entity>[\u4e00-\u9fa5A-Za-z0-9]{2,12}?)(生产|制造|有|的|提供|经营|销售)"
 )
-_GREETING_RE = re.compile(r"^(你好|您好|hello|hi|哈喽|嗨|hey|在吗|在不在|你好呀|您好呀|hello there)$", re.IGNORECASE)
+# Single smalltalk predicate (iron law #2): drives the resolver greeting branch,
+# the router's no-retrieval short-circuit AND the memory-window round skip
+# (domain/context/window.py imports it). Group 1 tolerates one tone particle +
+# one trailing punctuation mark ("你好啊", "hi!"); group 2 covers 在吗/在不在
+# with optional 你 prefix ("你在吗?"). Anchored full-match so "你好厉害" and
+# other substantive sentences never qualify.
+_GREETING_RE = re.compile(
+    r"^(你好|您好|哈喽|嗨|hello|hi|hey|hello there)[啊呀哟嘛吗]?[！!。.？?～~]?$"
+    r"|^你?(在吗|在不在)[？?！!]?$",
+    re.IGNORECASE,
+)
 
 _MIN_COMPLETE_QUESTION_LEN = 6
 

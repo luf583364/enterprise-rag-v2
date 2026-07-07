@@ -168,6 +168,7 @@ async def run_chat_stream(
             kb_id=request.kb_id,
             slots=slots,
             dialogue_act=resolution.dialogue_act,
+            must_retrieve=resolution.must_retrieve,
         )
         _finish_span(
             sink,

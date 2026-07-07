@@ -90,6 +90,11 @@ def test_select_memory_window_empty_or_all_greetings_returns_empty():
                 ChatTurn(role="user", content="你好"),
                 ChatTurn(role="assistant", content="hi"),
                 ChatTurn(role="user", content="在吗"),
+                ChatTurn(role="assistant", content="in"),
+                # widened-predicate variants (2026-07-07) skip too
+                ChatTurn(role="user", content="你好啊"),
+                ChatTurn(role="assistant", content="hello"),
+                ChatTurn(role="user", content="你在吗?"),
             ]
         )
         == []

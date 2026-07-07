@@ -78,6 +78,21 @@ def test_expanded_greeting_routes_as_chat_intent_not_clarify():
     assert res.must_cite is False
 
 
+def test_greeting_variants_with_particles_and_punctuation_are_greetings():
+    # 2026-07-07 screenshot case: colloquial variants must not fall into the
+    # short-stub clarify fallback.
+    for text in ("你好啊", "你在吗?", "你好！", "您好呀", "你在不在", "Hello!", "哈喽～"):
+        res = resolve_context(text, [])
+        assert res.dialogue_act == "new_question", text
+        assert res.must_retrieve is False, text
+
+
+def test_substantive_sentence_starting_with_greeting_word_is_not_greeting():
+    res = resolve_context("在吗这个型号有货吗", [])
+    assert res.dialogue_act == "new_question"
+    assert res.must_retrieve is True  # full-match anchor keeps real questions retrieving
+
+
 def test_continue_reuses_last_substantive_user_query():
     history = [
         ChatTurn(role="user", content="某客户4月份的订单量"),
