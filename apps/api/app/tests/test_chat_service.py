@@ -238,6 +238,174 @@ class _MappedAnswerService:
         return AnswerResult(answer=text, evidence=_evidence_pack(query, text), refused=False)
 
 
+class _RecordingAnswerService:
+    """Captures the exact retrieval queries the pipeline hands over."""
+
+    def __init__(self) -> None:
+        self.queries: list[str] = []
+
+    def answer(self, query: str, kb_id: str, *, company: str | None = None) -> AnswerResult:
+        self.queries.append(query)
+        return AnswerResult(answer="回答。", evidence=_evidence_pack(query, "证据"), refused=False)
+
+
+class _FakeRewriter:
+    """Records rewrite calls; returns a fixed rewrite / None / raises."""
+
+    def __init__(self, result: str | None | Exception = None) -> None:
+        self._result = result
+        self.calls: list[str] = []
+
+    def rewrite(self, query: str, history: list) -> str | None:
+        self.calls.append(query)
+        if isinstance(self._result, Exception):
+            raise self._result
+        return self._result
+
+
+_TORAY_HISTORY = [
+    ChatTurn(role="user", content="日本东丽主要生产哪些产品"),
+    ChatTurn(role="assistant", content="日本东丽主要生产T300-T1100, M30-M60。"),
+]
+
+
+def _run_with_rewriter(message: str, rewriter, history=None, answer_service=None):
+    async def _run():
+        return [
+            event
+            async for event in run_chat_stream(
+                ChatRequest(
+                    message=message,
+                    kb_id="kb1",
+                    history=history or [],
+                    stream=True,
+                ),
+                answer_service=answer_service,
+                query_rewriter=rewriter,
+            )
+        ]
+
+    return asyncio.run(_run())
+
+
+def test_llm_rewriter_recovers_lost_topic():
+    # 2026-07-08 screenshot: "在建产能有多少" matches no deterministic follow-up
+    # rule, so only the LLM rewriter can restore the 日本东丽 topic.
+    rewriter = _FakeRewriter("日本东丽在建产能有多少")
+    answers = _RecordingAnswerService()
+    events = _run_with_rewriter(
+        "在建产能有多少", rewriter, history=_TORAY_HISTORY, answer_service=answers
+    )
+
+    assert rewriter.calls == ["在建产能有多少"]
+    assert answers.queries == ["日本东丽在建产能有多少"]
+    context = next(e for e in events if isinstance(e, ContextEvent))
+    assert context.dialogue_act == "follow_up"
+    assert context.standalone_query == "日本东丽在建产能有多少"
+    assert context.inherits_previous_turn is True
+
+
+def test_llm_rewriter_skipped_when_rules_already_inherit():
+    rewriter = _FakeRewriter("不应被调用")
+    answers = _RecordingAnswerService()
+    history = [
+        ChatTurn(role="user", content="永成新材生产哪些型号的碳纤维产品"),
+        ChatTurn(role="assistant", content="YC7/YC8 系列。"),
+    ]
+    _run_with_rewriter("分别有哪些型号", rewriter, history=history, answer_service=answers)
+
+    assert rewriter.calls == []  # deterministic ladder already inherited
+    assert any("永成新材" in query for query in answers.queries)
+
+
+def test_llm_rewriter_skipped_for_explicit_db_slot():
+    # An explicit order number must never be sent to the LLM for rewriting
+    # (iron law #5) — the raw slot routes straight to db.
+    rewriter = _FakeRewriter("不应被调用")
+    events = _run_with_rewriter(
+        "查一下订单RD1731801090025的信息", rewriter, history=_TORAY_HISTORY
+    )
+
+    assert rewriter.calls == []
+    route = next(e for e in events if isinstance(e, RouteEvent))
+    assert route.route in ("db", "hybrid")  # kb bound + slot → hybrid; slot still wins
+
+
+def test_llm_rewriter_skipped_without_history():
+    rewriter = _FakeRewriter("不应被调用")
+    answers = _RecordingAnswerService()
+    _run_with_rewriter("在建产能有多少", rewriter, history=[], answer_service=answers)
+
+    assert rewriter.calls == []
+    assert answers.queries == ["在建产能有多少"]
+
+
+class _FailingDbService:
+    """Executor/connection failure surfaced the db_service way: warning code,
+    zero rows (the 2026-07-09 oracle_execution_failed screenshot)."""
+
+    def query(self, query: str, *, role=None, request_id=None):
+        from app.domain.db.models import DbResultDTO
+
+        return DbResultDTO(warnings=["oracle_execution_failed"], query_meta={"query_id": "q1"})
+
+
+class _NetworkFailingDbService:
+    """Oracle thick client loaded, but the listener port is not reachable."""
+
+    def query(self, query: str, *, role=None, request_id=None):
+        from app.domain.db.models import DbResultDTO
+
+        return DbResultDTO(warnings=["oracle_network_unreachable"], query_meta={"query_id": "q1"})
+
+
+def test_db_execution_failure_not_reported_as_no_match():
+    async def _run():
+        return [
+            event
+            async for event in run_chat_stream(
+                ChatRequest(message="查一下订单RD1731801090025的相关信息", stream=True),
+                db_service=_FailingDbService(),
+            )
+        ]
+
+    events = asyncio.run(_run())
+    answer = "".join(e.content for e in events if isinstance(e, AnswerDeltaEvent))
+
+    assert "未查到匹配记录" not in answer  # a dead connection must not claim "no match"
+    assert "数据库查询失败" in answer
+
+
+def test_db_network_failure_reports_listener_layer():
+    async def _run():
+        return [
+            event
+            async for event in run_chat_stream(
+                ChatRequest(message="查一下订单RD1731801090025的相关信息", stream=True),
+                db_service=_NetworkFailingDbService(),
+            )
+        ]
+
+    events = asyncio.run(_run())
+    answer = "".join(e.content for e in events if isinstance(e, AnswerDeltaEvent))
+
+    assert "未查到匹配记录" not in answer
+    assert "数据库监听端口不可达" in answer
+
+
+def test_llm_rewriter_failure_falls_back_to_original_query():
+    rewriter = _FakeRewriter(RuntimeError("llm down"))
+    answers = _RecordingAnswerService()
+    events = _run_with_rewriter(
+        "在建产能有多少", rewriter, history=_TORAY_HISTORY, answer_service=answers
+    )
+
+    assert answers.queries == ["在建产能有多少"]  # degraded, not broken
+    assert not any(isinstance(e, ErrorEvent) for e in events)
+    context = next(e for e in events if isinstance(e, ContextEvent))
+    assert context.inherits_previous_turn is False
+
+
 class _EmptyAnswerService:
     """Evidence exists but generation returns empty text (the screenshot bug)."""
 
@@ -342,6 +510,104 @@ def test_model_grade_enumeration_renders_full_table():
     assert "永成新材" in answer
     citations = next(e for e in events if isinstance(e, CitationsEvent))
     assert len(citations.items) == 4
+
+
+class _SpecTableAnswerService:
+    """Empty generation over table-fact evidence carrying 型号/规格 in row_text."""
+
+    _ROWS = [
+        ("SCF35", "60K"),
+        ("SCF35", "120K"),
+        ("SCF35S", "3K"),
+        ("SCF35S", "12K"),
+        ("SCF35S", "24K"),
+        ("SCF35S", "48K"),
+        ("SCF35S", "60K"),
+        ("SCF35S", "96K"),
+        ("SCF35S", "120K"),
+        ("SCF40S", "3K"),
+        ("SCF40S", "12K"),
+        ("SCF40S", "24K"),
+        ("SCF40S", "48K"),
+        ("SCF40S", "60K"),
+        ("SCF40S", "96K"),
+        ("SCF40S", "120K"),
+        ("SCF45S", "12K"),
+        ("SCF45S", "24K"),
+        ("SCF45S", "48K"),
+        ("SCF45S", "60K"),
+        ("SCF45S", "96K"),
+        ("SCF45S", "120K"),
+        ("SCF45M", "48K"),
+        ("SCF45M", "60K"),
+        ("SCF45M", "96K"),
+        ("SCF45M", "120K"),
+        ("SCF50S", "12K"),
+        ("SCF50S", "24K"),
+        ("SCF50S", "48K"),
+        ("SCF50S", "60K"),
+        ("SCF50S", "96K"),
+        ("SCF50S", "120K"),
+        ("SCF50M", "24K"),
+        ("SCF50M", "48K"),
+        ("SCF50M", "60K"),
+        ("SCF50M", "120K"),
+        ("SCF55M", "12K"),
+        ("SCF55M", "16K"),
+        ("SCF55ML", "24K"),
+        ("SCF40H35", "12K"),
+        ("SCF40HL35", "24K"),
+        ("SCF40JL", "12K"),
+        ("SCF40JL", "24K"),
+        ("SCF35J", "12K"),
+        ("SCF40J", "12K"),
+        ("SCF40X", "12K"),
+        ("SCF46J", "12K"),
+    ]
+
+    def answer(self, query: str, kb_id: str, *, company: str | None = None) -> AnswerResult:
+        items = [
+            EvidenceItem(
+                text=f"上海石化; 型号={model}; 规格={spec}; 拉伸强度 MPa=3500",
+                score=0.9,
+                source_type="table_fact",
+                kb_id="kb1",
+                file_id="f1",
+                source_span=f"row:{model}:{spec}",
+            )
+            for model, spec in self._ROWS
+        ]
+        return AnswerResult(
+            answer="",
+            evidence=EvidencePack(query=query, items=items, table_fact_hits=len(items)),
+            refused=False,
+        )
+
+
+def test_model_spec_enumeration_renders_complete_table():
+    async def _run():
+        return [
+            event
+            async for event in run_chat_stream(
+                ChatRequest(
+                    message="上海石化生产多少种型号的碳纤维产品，分别有哪些型号和规格啊？",
+                    kb_id="kb1",
+                    stream=True,
+                ),
+                answer_service=_SpecTableAnswerService(),
+            )
+        ]
+
+    events = asyncio.run(_run())
+    answer = "".join(e.content for e in events if isinstance(e, AnswerDeltaEvent))
+
+    assert "上海石化共 16 种型号" in answer
+    assert "| 型号 | 规格 |" in answer
+    assert "| SCF35 | 60K、120K |" in answer
+    assert "| SCF46J | 12K |" in answer
+    assert "\n4" not in answer.rstrip()
+    citations = next(e for e in events if isinstance(e, CitationsEvent))
+    assert len(citations.items) == 47
 
 
 def test_model_grade_enumeration_skips_decomposition():

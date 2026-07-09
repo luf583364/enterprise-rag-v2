@@ -11,6 +11,7 @@ from app.api.auth import resolve_role
 from app.application.chat_service import run_chat, run_chat_stream
 from app.application.container import Container, get_container
 from app.application.sse import chat_event_stream
+from app.core.config import Settings, get_settings
 from app.core.flags import require_flag
 from app.schemas.chat import ChatRequest, ChatResponse
 
@@ -22,8 +23,9 @@ async def chat(
     request: ChatRequest,
     container: Container = Depends(get_container),
     role: str = Depends(resolve_role),
+    settings: Settings = Depends(get_settings),
 ) -> ChatResponse:
-    if request.stream:
+    if _should_stream_response(request.stream, settings):
         return chat_event_stream(
             run_chat_stream(
                 request,
@@ -32,8 +34,11 @@ async def chat(
                 observability_sink=container.observability_sink,
                 role=role,
                 generator=container.generator,
+                question_decomposer=getattr(container, "question_decomposer", None),
+                query_rewriter=getattr(container, "query_rewriter", None),
                 release_id=container.release_id,
                 evidence_store=getattr(container, "evidence_store", None),
+                emit_retrieval_progress=True,
             )
         )
     return await run_chat(
@@ -43,6 +48,17 @@ async def chat(
         observability_sink=container.observability_sink,
         role=role,
         generator=container.generator,
+        question_decomposer=getattr(container, "question_decomposer", None),
+        query_rewriter=getattr(container, "query_rewriter", None),
         release_id=container.release_id,
         evidence_store=getattr(container, "evidence_store", None),
     )
+
+
+def _should_stream_response(requested_stream: bool, settings: Settings) -> bool:
+    mode = settings.normalized_chat_response_mode
+    if mode == "stream":
+        return True
+    if mode == "non_stream":
+        return False
+    return requested_stream

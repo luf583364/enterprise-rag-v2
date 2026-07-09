@@ -41,6 +41,9 @@ class Settings(BaseSettings):
     api_key: str = "change_me"
     admin_role: str = "admin"
     cors_origins: str = "http://127.0.0.1:5173,http://localhost:5173"
+    # Chat transport mode:
+    # auto = honor request.stream; stream = force SSE; non_stream = force JSON.
+    chat_response_mode: str = "auto"
     # Embedding: cloud Zhipu/GLM primary + local ST fallback. The env names are
     # reused verbatim from V1 (EMBEDDING_API_KEY / LOCAL_EMBEDDING_PATH) so an
     # existing V1 .env binds directly — see config/embedding.yaml in the V1 repo.
@@ -91,6 +94,19 @@ class Settings(BaseSettings):
     @property
     def cors_origin_list(self) -> list[str]:
         return [o.strip() for o in self.cors_origins.split(",") if o.strip()]
+
+    @property
+    def normalized_chat_response_mode(self) -> str:
+        value = self.chat_response_mode.strip().lower().replace("-", "_")
+        if value in {"", "auto", "client", "request"}:
+            return "auto"
+        if value in {"stream", "streaming", "sse", "true", "1", "on"}:
+            return "stream"
+        if value in {"non_stream", "nonstream", "json", "false", "0", "off"}:
+            return "non_stream"
+        raise ValueError(
+            "CHAT_RESPONSE_MODE must be auto, stream, or non_stream"
+        )
 
     @property
     def gray_release_session_whitelist(self) -> list[str]:

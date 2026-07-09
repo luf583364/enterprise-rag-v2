@@ -5,6 +5,7 @@ from __future__ import annotations
 from app.core.app_config import AppConfig, get_app_config
 from app.core.config import Settings
 from app.domain.context.decomposer import LlmQuestionDecomposer, QuestionDecomposer
+from app.domain.context.rewriter import LlmQueryRewriter, QueryRewriter
 from app.domain.generation.generator import Generator
 from app.infrastructure.llm.generator import (
     FallbackGenerator,
@@ -60,6 +61,33 @@ def build_question_decomposer(
     if generator is None:
         return None
     return LlmQuestionDecomposer(generator)
+
+
+def build_query_rewriter(
+    settings: Settings, app_config: AppConfig | None = None
+) -> QueryRewriter | None:
+    """Return a GLM-backed follow-up query rewriter when configured.
+
+    Uses a *small/fast* model (`rewrite_model`, default glm-4-flash) with a short
+    timeout and tight output budget — the rewrite is one short line, and it sits
+    on the latency-critical chat path. Returns None in test env or when GLM is
+    not configured, in which case the deterministic resolver rules stand alone.
+    """
+
+    if settings.app_env == "test":
+        return None
+    cfg = (app_config or get_app_config()).llm
+    provider_order = [str(item).lower() for item in cfg.get("provider_order", [])]
+    if "glm" not in provider_order:
+        return None
+    glm_cfg = dict(cfg.get("glm", {}))
+    glm_cfg["model"] = str(glm_cfg.get("rewrite_model") or "glm-4-flash")
+    glm_cfg["max_tokens"] = int(glm_cfg.get("rewrite_max_tokens") or 256)
+    glm_cfg["timeout_seconds"] = int(glm_cfg.get("rewrite_timeout_seconds") or 15)
+    generator = _build_glm(glm_cfg)
+    if generator is None:
+        return None
+    return LlmQueryRewriter(generator)
 
 
 def _build_glm(cfg: dict) -> Generator | None:

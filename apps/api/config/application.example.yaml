@@ -86,6 +86,10 @@ llm:
     model: ${GLM_MODEL}
     # Stronger model used only to split a compound turn into sub-questions.
     decompose_model: glm-4.5
+    # Small/fast model that folds the 5-round memory window into a standalone
+    # query when the deterministic follow-up rules don't match ("在建产能有多少"
+    # after a 日本东丽 turn). Short timeout + tiny output; falls back to rules.
+    rewrite_model: glm-4-flash
     base_url: https://open.bigmodel.cn/api/paas/v4
     timeout_seconds: 60
     retry_times: 2

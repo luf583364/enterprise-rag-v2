@@ -22,6 +22,7 @@ from app.api.citations import citation_items_from_evidence
 from app.application.answer_service import AnswerResult, AnswerService, AnswerStream
 from app.application.db_service import DbService
 from app.domain.context.decomposer import QuestionDecomposer, looks_multi_question
+from app.domain.context.rewriter import QueryRewriter
 from app.domain.context.models import ContextResolution
 from app.domain.context.resolver import resolve_context
 from app.domain.context.window import select_memory_window
@@ -49,6 +50,8 @@ from app.schemas.events import (
 _REFUSAL_TEXT = "未在知识库中找到相关信息。"
 _DB_NO_SLOT_TEXT = "缺少查询条件，请提供订单号或商品牌号。"
 _DB_NO_ROWS_TEXT = "未查到匹配记录。"
+_DB_EXEC_FAILED_TEXT = "数据库查询失败（连接或执行错误），请稍后重试；若持续出现请联系管理员检查数据库连接。"
+_DB_NETWORK_FAILED_TEXT = "数据库监听端口不可达或连接被拒绝，请确认内网/VPN、Oracle Listener、防火墙或白名单后重试。"
 _RETRIEVAL_PROGRESS_TEXT = "正在检索知识库并整理回答，请稍候...\n\n"
 
 
@@ -164,6 +167,7 @@ async def run_chat_stream(
     role: str | None = None,
     generator: Any | None = None,
     question_decomposer: QuestionDecomposer | None = None,
+    query_rewriter: QueryRewriter | None = None,
     release_id: str | None = None,
     evidence_store: Any | None = None,
     emit_retrieval_progress: bool | None = None,
@@ -185,6 +189,11 @@ async def run_chat_stream(
         span_started, span_start_ts = _start_span()
         history = select_memory_window(request.history)
         resolution = resolve_context(request.message, history)
+        rewrite_source = "rules" if resolution.inherited_context else "none"
+        rewritten = await _rewrite_with_context(query_rewriter, resolution, history)
+        if rewritten is not None:
+            resolution = rewritten
+            rewrite_source = "llm"
         query_log.standalone_query = resolution.standalone_query
         _finish_span(
             sink,
@@ -197,6 +206,7 @@ async def run_chat_stream(
                 "history_turns_raw": len(request.history),
                 "has_kb": bool(request.kb_id),
                 "dialogue_act": resolution.dialogue_act,
+                "rewrite": rewrite_source,
             },
             release_id=release_id,
         )
@@ -590,43 +600,67 @@ def _evidence_summary(items: Any, *, max_items: int = 6) -> str:
     return "根据知识库证据整理：\n" + "\n".join(f"- {text}" for text in texts[:max_items])
 
 
-_ENUM_INTENT_RE = re.compile(r"(哪些|哪几|列出|所有|全部|都有|分别|有没有|几种|几款|包含)")
+_ENUM_INTENT_RE = re.compile(r"(哪些|哪几|列出|所有|全部|都有|分别|有没有|多少种|多少款|几种|几款|包含)")
+_COUNT_INTENT_RE = re.compile(r"(多少种|多少款|几种|几款)")
 _MODEL_GRADE_FOCUS_RE = re.compile(r"(型号|牌号|系列|产品)")
-_SPEC_FOCUS_RE = re.compile(
-    r"(拉伸强度|弹性模量|模量|线密度|密度|伸度|规格|价格|报价|参数|性能|尺寸|材质)"
+_SPEC_DETAIL_FOCUS_RE = re.compile(
+    r"(拉伸强度|弹性模量|模量|线密度|密度|伸度|价格|报价|参数|性能|尺寸|材质)"
 )
+_SPEC_COLUMN_RE = re.compile(r"规格")
+_GRADE_COLUMN_RE = re.compile(r"牌号")
 
 
 def _wants_model_grade_enumeration(query: str) -> bool:
-    """A "list the 型号/牌号 of a company" question — best answered by the full
+    """A "list the 型号/牌号/规格 of a company" question — best answered by the full
     aggregated table, not the LLM (which grabbed partial rows). Excluded when the
     turn focuses on a specific spec column (那类问题交给生成模型逐条回答)."""
 
     return bool(
         _MODEL_GRADE_FOCUS_RE.search(query)
         and _ENUM_INTENT_RE.search(query)
-        and not _SPEC_FOCUS_RE.search(query)
+        and not _SPEC_DETAIL_FOCUS_RE.search(query)
     )
 
 
 def _model_grade_answer(query: str, items: Any) -> str | None:
-    """Deterministic, complete 型号→牌号 answer as a markdown table (rendered as a
+    """Deterministic, complete 型号→牌号/规格 answer as a markdown table (rendered as a
     real table on the client). Returns None when the evidence has no parseable
     型号, so callers fall back to the generator/extractive path."""
 
-    groups = _group_models_and_grades(items)
+    groups = _group_models_and_fields(items)
     if not groups:
         return None
-    has_grades = any(groups.values())
-    if has_grades:
-        rows = ["| 型号 | 牌号 |", "| --- | --- |"]
-        for model, grades in groups.items():
-            rows.append(f"| {model} | {'、'.join(grades) if grades else '-'} |")
+    wants_specs = bool(_SPEC_COLUMN_RE.search(query))
+    wants_grades = bool(_GRADE_COLUMN_RE.search(query))
+    has_specs = any(fields["规格"] for fields in groups.values())
+    has_grades = any(fields["牌号"] for fields in groups.values())
+    columns = ["型号"]
+    if wants_grades and has_grades:
+        columns.append("牌号")
+    if wants_specs and has_specs:
+        columns.append("规格")
+    if len(columns) == 1 and has_grades:
+        columns.append("牌号")
+    rows = [
+        "| " + " | ".join(columns) + " |",
+        "| " + " | ".join("---" for _ in columns) + " |",
+    ]
+    for model, fields in groups.items():
+        values = [model]
+        if "牌号" in columns:
+            values.append("、".join(fields["牌号"]) if fields["牌号"] else "-")
+        if "规格" in columns:
+            values.append("、".join(fields["规格"]) if fields["规格"] else "-")
+        rows.append("| " + " | ".join(values) + " |")
+    label = "及对应规格" if "规格" in columns and "牌号" not in columns else "及对应牌号"
+    if "规格" in columns and "牌号" in columns:
+        label = "及对应牌号、规格"
+    if _COUNT_INTENT_RE.search(query):
+        subject = f"共 {len(groups)} 种型号，型号{label}如下："
     else:
-        rows = ["| 型号 |", "| --- |", *(f"| {model} |" for model in groups)]
+        subject = f"型号{label}如下："
     company = _company_from_items(items)
-    lead = f"{company}碳纤维产品的型号及对应牌号如下：" if company else "型号及对应牌号如下："
-    del query
+    lead = f"{company}{subject}" if company else subject
     return f"{lead}\n\n" + "\n".join(rows)
 
 
@@ -652,7 +686,13 @@ def _parse_kv_fields(text: str) -> dict[str, str]:
 def _group_models_and_grades(items: Any) -> dict[str, list[str]]:
     """Group table-fact evidence by 型号 and collect distinct 牌号 (order-preserving)."""
 
-    groups: dict[str, list[str]] = {}
+    return {model: fields["牌号"] for model, fields in _group_models_and_fields(items).items()}
+
+
+def _group_models_and_fields(items: Any) -> dict[str, dict[str, list[str]]]:
+    """Group table-fact evidence by 型号 and collect distinct 牌号/规格."""
+
+    groups: dict[str, dict[str, list[str]]] = {}
     for item in items:
         if getattr(item, "source_type", "") != "table_fact":
             continue
@@ -660,11 +700,63 @@ def _group_models_and_grades(items: Any) -> dict[str, list[str]]:
         model = fields.get("型号")
         if not model:
             continue
-        grades = groups.setdefault(model, [])
-        grade = fields.get("牌号")
-        if grade and grade not in grades:
-            grades.append(grade)
+        entry = groups.setdefault(model, {"牌号": [], "规格": []})
+        for key in ("牌号", "规格"):
+            value = fields.get(key)
+            if value and value not in entry[key]:
+                entry[key].append(value)
     return groups
+
+
+async def _rewrite_with_context(
+    rewriter: QueryRewriter | None,
+    resolution: ContextResolution,
+    history: list[Any],
+) -> ContextResolution | None:
+    """LLM fallback for follow-up shapes the deterministic ladder missed.
+
+    The regex ladder stays the fast path; this only fires for the residual
+    "classified new_question, but history exists" case — the exact hole where
+    "在建产能有多少" lost its 日本东丽 topic. Guards: no-retrieval turns stay
+    conversational, and a raw query already carrying a valid DB slot is never
+    rewritten (iron law #5 — an explicit order number must not be mangled).
+    Returns the rewritten resolution, or None to keep the rules' verdict."""
+
+    if rewriter is None or not history:
+        return None
+    if resolution.dialogue_act != "new_question" or resolution.inherited_context is not None:
+        return None
+    if not resolution.must_retrieve:
+        return None
+    if extract_slots(resolution.standalone_query).has_valid_slot:
+        return None
+    try:
+        rewritten = await anyio.to_thread.run_sync(
+            rewriter.rewrite, resolution.standalone_query, history
+        )
+    except Exception:
+        return None
+    if not rewritten or not str(rewritten).strip():
+        return None
+    rewritten_query = str(rewritten).strip()
+    if rewritten_query == resolution.standalone_query:
+        return None
+    previous = next(
+        (
+            turn.content.strip()
+            for turn in reversed(history)
+            if getattr(turn, "role", "") == "user" and turn.content.strip()
+        ),
+        "",
+    )
+    return ContextResolution(
+        dialogue_act="follow_up",
+        standalone_query=rewritten_query,
+        entities=resolution.entities,
+        must_retrieve=True,
+        must_cite=True,
+        inherited_context={"previous_query": previous, "rewriter": "llm"},
+    )
 
 
 async def _decompose_if_multi(
@@ -889,9 +981,28 @@ def _db_answer_text(result: DbResultDTO) -> str:
         return "当前权限不允许执行该查询。"
     if "no_db_slots" in result.warnings:
         return _DB_NO_SLOT_TEXT
+    # Executor/connection failures (oracle_execution_failed / mysql_execution_failed /
+    # executor_failure) must NOT masquerade as an empty result — "未查到匹配记录"
+    # told the user the order doesn't exist when the DB was simply unreachable
+    # (2026-07-09 screenshot; audit rows carried outcome=error all along).
+    if _has_network_failure(result.warnings):
+        return _DB_NETWORK_FAILED_TEXT
+    if _has_execution_failure(result.warnings):
+        return _DB_EXEC_FAILED_TEXT
     if not result.rows:
         return _DB_NO_ROWS_TEXT
     return f"查到 {len(result.rows)} 条记录。"
+
+
+def _has_network_failure(warnings: list[str]) -> bool:
+    return any(warning.endswith("network_unreachable") for warning in warnings)
+
+
+def _has_execution_failure(warnings: list[str]) -> bool:
+    return any(
+        warning == "executor_failure" or warning.endswith("execution_failed")
+        for warning in warnings
+    )
 
 
 def _table_event_from_db(result: DbResultDTO) -> TableEvent:
@@ -932,6 +1043,7 @@ async def run_chat(
     role: str | None = None,
     generator: Any | None = None,
     question_decomposer: QuestionDecomposer | None = None,
+    query_rewriter: QueryRewriter | None = None,
     release_id: str | None = None,
     evidence_store: Any | None = None,
 ) -> ChatResponse:
@@ -948,6 +1060,7 @@ async def run_chat(
         role=role,
         generator=generator,
         question_decomposer=question_decomposer,
+        query_rewriter=query_rewriter,
         release_id=release_id,
         evidence_store=evidence_store,
         emit_retrieval_progress=False,
