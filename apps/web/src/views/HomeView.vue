@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { computed, onMounted, ref } from "vue";
 import { useRouter } from "vue-router";
 import {
   Activity,
@@ -23,7 +24,27 @@ import {
   TriangleAlert,
 } from "@lucide/vue";
 
+import { getOverview } from "@/modules/console/api";
+import type { OverviewPayload } from "@/modules/console/api/types";
+
 const router = useRouter();
+
+// 系统概览 KPIs are driven by the real /api/admin/overview payload; the static
+// list below is the graceful fallback when the endpoint is unreachable (no API
+// key / not authorized), so the dashboard still renders.
+const overview = ref<OverviewPayload | null>(null);
+
+onMounted(() => {
+  void loadOverview();
+});
+
+async function loadOverview(): Promise<void> {
+  try {
+    overview.value = await getOverview();
+  } catch {
+    overview.value = null;
+  }
+}
 
 const quickCommands = [
   { label: "销售数据查询", icon: Database },
@@ -63,13 +84,71 @@ const featureCards = [
   },
 ];
 
-const kpis = [
-  { label: "知识库数量", value: "12", delta: "较昨日 ↑ 2", icon: Layers3, tone: "green" },
-  { label: "文件数", value: "268", delta: "较昨日 ↑ 18", icon: FileText, tone: "blue" },
-  { label: "今日问答量", value: "143", delta: "较昨日 ↑ 21", icon: MessageCircle, tone: "orange" },
-  { label: "平均响应时间", value: "1.8s", delta: "较昨日 ↓ -0.3s", icon: Clock3, tone: "purple" },
-  { label: "待审核 Bad Case", value: "26", delta: "较昨日 ↑ 6", icon: ShieldAlert, tone: "red" },
+const fallbackKpis = [
+  { label: "知识库数量", value: "—", delta: "", icon: Layers3, tone: "green" },
+  { label: "文件数", value: "—", delta: "", icon: FileText, tone: "blue" },
+  { label: "今日问答量", value: "—", delta: "", icon: MessageCircle, tone: "orange" },
+  { label: "平均响应时间", value: "—", delta: "", icon: Clock3, tone: "purple" },
+  { label: "待审核 Bad Case", value: "—", delta: "", icon: ShieldAlert, tone: "red" },
 ];
+
+const kpis = computed(() => {
+  const data = overview.value;
+  if (!data) {
+    return fallbackKpis;
+  }
+  const trend = data.trend;
+  const today = trend[trend.length - 1];
+  const prev = trend.length > 1 ? trend[trend.length - 2] : undefined;
+  const kbCount = data.kbHealth.length;
+  const fileCount = data.kbHealth.reduce((sum, kb) => sum + kb.fileCount, 0);
+  const badcase = data.metrics.find((metric) => metric.id === "badcase");
+  return [
+    { label: "知识库数量", value: kbCount > 0 ? String(kbCount) : "—", delta: "", icon: Layers3, tone: "green" },
+    { label: "文件数", value: kbCount > 0 ? String(fileCount) : "—", delta: "", icon: FileText, tone: "blue" },
+    {
+      label: "今日问答量",
+      value: String(today?.requests ?? 0),
+      delta: countDelta(today?.requests ?? 0, prev?.requests),
+      icon: MessageCircle,
+      tone: "orange",
+    },
+    {
+      label: "平均响应时间",
+      value: formatSeconds(today?.avg ?? 0),
+      delta: secondsDelta(today?.avg ?? 0, prev?.avg),
+      icon: Clock3,
+      tone: "purple",
+    },
+    { label: "待审核 Bad Case", value: badcase?.value ?? "0", delta: "", icon: ShieldAlert, tone: "red" },
+  ];
+});
+
+function formatSeconds(ms: number): string {
+  return `${(ms / 1000).toFixed(1)}s`;
+}
+
+function countDelta(current: number, previous?: number): string {
+  if (previous === undefined) {
+    return "";
+  }
+  const diff = current - previous;
+  if (diff === 0) {
+    return "较昨日 持平";
+  }
+  return `较昨日 ${diff > 0 ? "↑" : "↓"} ${Math.abs(diff)}`;
+}
+
+function secondsDelta(currentMs: number, previousMs?: number): string {
+  if (previousMs === undefined) {
+    return "";
+  }
+  const diff = (currentMs - previousMs) / 1000;
+  if (Math.abs(diff) < 0.05) {
+    return "较昨日 持平";
+  }
+  return `较昨日 ${diff > 0 ? "↑" : "↓"} ${Math.abs(diff).toFixed(1)}s`;
+}
 
 const recentSessions = [
   { title: "上季度产品线销售趋势如何？", desc: "查询 2024 年 Q1 各产品线的销售额、同比与环比...", time: "10:23", icon: MessageCircle, tone: "green" },
@@ -430,13 +509,42 @@ function navigateTo(path: string): void {
   border-radius: 13px;
   padding: 24px 42px 22px 20px;
   text-align: left;
-  transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease;
+  overflow: hidden;
+  transition:
+    transform 0.2s ease,
+    box-shadow 0.2s ease,
+    border-color 0.2s ease,
+    background 0.2s ease;
 }
 
-.feature-card:hover {
-  transform: translateY(-1px);
-  border-color: rgba(47, 118, 109, 0.22);
-  box-shadow: var(--dashboard-shadow-card);
+.feature-card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(135deg, rgba(47, 109, 85, 0.08), transparent 42%);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s ease;
+}
+
+.feature-card:hover,
+.feature-card:focus-visible {
+  transform: translateY(-6px);
+  border-color: rgba(47, 118, 109, 0.42);
+  background: #fffefa;
+  box-shadow: 0 18px 40px rgba(36, 35, 31, 0.13);
+  outline: none;
+}
+
+.feature-card:hover::before,
+.feature-card:focus-visible::before {
+  opacity: 1;
+}
+
+.feature-card:active {
+  transform: translateY(-2px);
+  box-shadow: 0 10px 22px rgba(36, 35, 31, 0.1);
 }
 
 .feature-icon {
@@ -445,6 +553,16 @@ function navigateTo(path: string): void {
   width: 52px;
   height: 52px;
   border-radius: 9999px;
+  transition:
+    transform 0.2s ease,
+    box-shadow 0.2s ease,
+    background-color 0.2s ease;
+}
+
+.feature-card:hover .feature-icon,
+.feature-card:focus-visible .feature-icon {
+  transform: scale(1.08);
+  box-shadow: 0 10px 24px rgba(36, 35, 31, 0.12);
 }
 
 .feature-copy {
@@ -479,6 +597,20 @@ function navigateTo(path: string): void {
   border: 1px solid #d6d9d3;
   border-radius: 9999px;
   color: #6e736d;
+  background: #fffefa;
+  transition:
+    transform 0.2s ease,
+    border-color 0.2s ease,
+    color 0.2s ease,
+    background-color 0.2s ease;
+}
+
+.feature-card:hover .card-arrow,
+.feature-card:focus-visible .card-arrow {
+  transform: translateX(5px);
+  border-color: rgba(47, 109, 85, 0.34);
+  background: var(--dashboard-primary);
+  color: #fff;
 }
 
 .tone-green .feature-icon,
@@ -562,6 +694,19 @@ function navigateTo(path: string): void {
   border-radius: 12px;
   background: var(--dashboard-surface);
   padding: 10px 22px;
+  transition:
+    transform 0.2s ease,
+    box-shadow 0.2s ease,
+    border-color 0.2s ease,
+    background 0.2s ease;
+}
+
+.kpi-card:hover,
+.kpi-card:focus-within {
+  transform: translateY(-4px);
+  border-color: rgba(47, 118, 109, 0.35);
+  background: #fffefa;
+  box-shadow: 0 14px 30px rgba(36, 35, 31, 0.11);
 }
 
 .kpi-icon {
@@ -571,6 +716,13 @@ function navigateTo(path: string): void {
   width: 42px;
   height: 42px;
   border-radius: 9999px;
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.kpi-card:hover .kpi-icon,
+.kpi-card:focus-within .kpi-icon {
+  transform: scale(1.1);
+  box-shadow: 0 8px 18px rgba(36, 35, 31, 0.1);
 }
 
 .kpi-card div {

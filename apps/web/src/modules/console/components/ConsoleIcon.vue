@@ -8,6 +8,7 @@ import {
   ChevronLeft,
   ChevronRight,
   CircleHelp,
+  CircleUserRound,
   Database,
   FileText,
   FlaskConical,
@@ -24,6 +25,7 @@ import {
   Search,
   Settings,
   Shield,
+  TableProperties,
   Upload,
 } from "@lucide/vue";
 
@@ -39,6 +41,7 @@ const ICONS: Record<string, unknown> = {
   flask: FlaskConical,
   rocket: Rocket,
   database: Database,
+  dictionary: TableProperties,
   book: Book,
   file: FileText,
   box: Box,
@@ -49,6 +52,7 @@ const ICONS: Record<string, unknown> = {
   scroll: ScrollText,
   upload: Upload,
   settings: Settings,
+  user: CircleUserRound,
   bell: Bell,
   help: CircleHelp,
   brand: LayoutDashboard,

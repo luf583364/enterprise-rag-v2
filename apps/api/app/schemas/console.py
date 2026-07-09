@@ -68,6 +68,7 @@ class OverviewTrendPoint(CamelModel):
     date: str
     requests: int
     p95: int
+    avg: int  # mean latency_ms that day (0 on empty days)
 
 
 class OverviewRouteShare(CamelModel):

@@ -159,6 +159,7 @@ export interface OverviewTrendPoint {
   date: string;
   requests: number;
   p95: number;
+  avg: number;
 }
 
 export interface OverviewRouteShare {
@@ -198,6 +199,20 @@ export type BadCandidateReason = "refused" | "no_hits" | "slow";
 
 export interface BadCandidate extends QueryLogRecord {
   candidate_reason: BadCandidateReason;
+}
+
+export interface BadCandidateCapturePayload {
+  label: string;
+  target_module: string;
+  expected_answer?: string;
+  note?: string;
+}
+
+export interface BadCaseReviewPayload {
+  label?: string;
+  target_module?: string;
+  expected_answer?: string;
+  note?: string;
 }
 
 // P4-1: governance read views — pure projections, no mutation endpoint.

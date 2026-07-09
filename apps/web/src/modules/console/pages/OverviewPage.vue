@@ -30,6 +30,13 @@ const trendOption = computed<EChartsCoreOption>(() => {
         smooth: true,
         data: points.map((item) => item.p95),
       },
+      {
+        name: "平均延迟",
+        type: "line",
+        yAxisIndex: 1,
+        smooth: true,
+        data: points.map((item) => item.avg),
+      },
     ],
   };
 });
@@ -199,6 +206,7 @@ function formatTime(value: string): string {
   align-items: start;
 }
 .panel {
+  min-width: 0;
   background: var(--console-card-bg);
   border: 1px solid var(--console-border);
   border-radius: var(--console-card-radius);
@@ -263,11 +271,14 @@ function formatTime(value: string): string {
 .mini-list {
   display: grid;
   gap: 10px;
+  min-width: 0;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 .mini-list li {
+  min-width: 0;
+  overflow: hidden;
   border: 1px solid var(--console-border);
   border-radius: 8px;
   background: #fbfaf5;
@@ -278,14 +289,20 @@ function formatTime(value: string): string {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+  min-width: 0;
 }
 .mini-title {
+  min-width: 0;
+  overflow: hidden;
   color: var(--console-text-primary);
   font-size: 12px;
   font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .route-pill {
   display: inline-flex;
+  flex: none;
   align-items: center;
   height: 18px;
   border-radius: 999px;
@@ -296,12 +313,15 @@ function formatTime(value: string): string {
   font-weight: 600;
 }
 .mini-list p {
+  display: -webkit-box;
   margin: 6px 0 0;
   overflow: hidden;
   color: var(--console-text-secondary);
-  text-overflow: ellipsis;
-  white-space: nowrap;
   font-size: 12px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
 }
 .mini-list time {
   display: block;

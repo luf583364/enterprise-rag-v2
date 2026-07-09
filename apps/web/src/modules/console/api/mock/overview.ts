@@ -2,13 +2,13 @@ import { badCasesMock, queryLogsMock } from "@/modules/console/api/mock/observab
 import type { OverviewKbHealth, OverviewPayload, OverviewRouteShare, OverviewTrendPoint } from "@/modules/console/api/types";
 
 const trend: OverviewTrendPoint[] = [
-  { date: "06-26", requests: 962, p95: 2140 },
-  { date: "06-27", requests: 1024, p95: 2080 },
-  { date: "06-28", requests: 889, p95: 2250 },
-  { date: "06-29", requests: 1150, p95: 1990 },
-  { date: "06-30", requests: 1198, p95: 1940 },
-  { date: "07-01", requests: 1246, p95: 1910 },
-  { date: "07-02", requests: 1284, p95: 1900 },
+  { date: "06-26", requests: 962, p95: 2140, avg: 1180 },
+  { date: "06-27", requests: 1024, p95: 2080, avg: 1150 },
+  { date: "06-28", requests: 889, p95: 2250, avg: 1240 },
+  { date: "06-29", requests: 1150, p95: 1990, avg: 1090 },
+  { date: "06-30", requests: 1198, p95: 1940, avg: 1060 },
+  { date: "07-01", requests: 1246, p95: 1910, avg: 1030 },
+  { date: "07-02", requests: 1284, p95: 1900, avg: 1010 },
 ];
 
 const routeShare: OverviewRouteShare[] = [

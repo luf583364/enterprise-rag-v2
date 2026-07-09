@@ -60,6 +60,20 @@ def test_planner_detects_company_and_table_fact_is_first_and_isolated():
     assert pack.items[0].source_span == "p7:r1"  # citation provenance survives
 
 
+def test_table_fact_evidence_includes_row_text_grade():
+    # row_text carries 牌号, which product_model/specification drop. The evidence
+    # text must surface it so 牌号 questions are answerable.
+    repo = InMemoryTableFactRepository()
+    fact = _fact("r1", "永成新材", "YC7系列")
+    fact.row_text = "型号=YC7系列; 牌号=YC7S; 规格=12K; 拉伸强度 MPa=4900"
+    repo.add_many([fact])
+    planner = RetrievalPlanner(repo, InMemoryVectorStore(), collection=_COLLECTION)
+    pack = planner.plan("永成新材生产什么型号", "kb1")
+    text = pack.items[0].text
+    assert "牌号=YC7S" in text
+    assert "永成新材" in text
+
+
 def test_planner_without_company_uses_vector_only():
     pack = _planner().plan("碳纤维 型号", "kb1")
     assert pack.detected_company is None
@@ -85,6 +99,27 @@ def test_answer_service_refuses_without_evidence():
     assert "未在知识库中找到" in result.answer
 
 
+def test_answer_service_streams_generator_tokens():
+    generator = _StreamingGenerator()
+    service = AnswerService(RetrievalService(_planner()), generator=generator)
+
+    result = service.stream_answer("新创碳谷生产什么型号", "kb1")
+
+    assert result.refused is False
+    assert list(result.chunks) == ["第", "一", "段"]
+    assert generator.prompt and "新创碳谷生产什么型号" in generator.prompt
+
+
+def test_answer_service_stream_falls_back_to_sync_generate():
+    generator = _SyncOnlyGenerator()
+    service = AnswerService(RetrievalService(_planner()), generator=generator)  # type: ignore[arg-type]
+
+    result = service.stream_answer("新创碳谷生产什么型号", "kb1")
+
+    assert result.refused is False
+    assert "".join(result.chunks) == "同步回答"
+
+
 def test_grounded_prompt_forbids_fabrication_and_lists_evidence():
     pack = _planner().plan("新创碳谷生产什么型号", "kb1")
     prompt = build_grounded_prompt("新创碳谷生产什么型号", pack)
@@ -97,3 +132,23 @@ def test_db_result_dto_missing_fields_and_empty():
     dto = DbResultDTO(columns=["order_no"], rows=[], missing_fields=["production_base"])
     assert dto.is_empty is True
     assert dto.missing_fields == ["production_base"]
+
+
+class _StreamingGenerator:
+    def __init__(self) -> None:
+        self.prompt: str | None = None
+
+    def generate(self, prompt, _evidence):
+        self.prompt = prompt
+        return "同步回答"
+
+    def stream_generate(self, prompt, _evidence):
+        self.prompt = prompt
+        yield "第"
+        yield "一"
+        yield "段"
+
+
+class _SyncOnlyGenerator:
+    def generate(self, _prompt, _evidence):
+        return "同步回答"

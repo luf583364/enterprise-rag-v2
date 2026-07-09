@@ -7,6 +7,7 @@ event sequence and maps internal results to public DTOs.
 
 from __future__ import annotations
 
+import re
 import time
 import uuid
 from collections.abc import AsyncIterator
@@ -18,8 +19,9 @@ import anyio
 from pydantic import BaseModel
 
 from app.api.citations import citation_items_from_evidence
-from app.application.answer_service import AnswerResult, AnswerService
+from app.application.answer_service import AnswerResult, AnswerService, AnswerStream
 from app.application.db_service import DbService
+from app.domain.context.decomposer import QuestionDecomposer, looks_multi_question
 from app.domain.context.models import ContextResolution
 from app.domain.context.resolver import resolve_context
 from app.domain.context.window import select_memory_window
@@ -47,6 +49,7 @@ from app.schemas.events import (
 _REFUSAL_TEXT = "未在知识库中找到相关信息。"
 _DB_NO_SLOT_TEXT = "缺少查询条件，请提供订单号或商品牌号。"
 _DB_NO_ROWS_TEXT = "未查到匹配记录。"
+_RETRIEVAL_PROGRESS_TEXT = "正在检索知识库并整理回答，请稍候...\n\n"
 
 
 def _to_context_event(resolution: ContextResolution) -> ContextEvent:
@@ -119,6 +122,39 @@ def _turn_value(turn: Any, key: str) -> str:
     return str(getattr(turn, key, "") or "")
 
 
+async def _generate_reply(
+    resolution: ContextResolution,
+    *,
+    generator: Any | None = None,
+    history: list[Any] | None = None,
+) -> AsyncIterator[str]:
+    """Plain LLM chat for the `chat` route: no retrieval, citations, or DB."""
+
+    prompt = _plain_chat_prompt(resolution, history or [])
+    evidence = EvidencePack(query=resolution.standalone_query, items=[])
+    if generator is None:
+        text = (
+            f"当前普通智能对话模型未配置，已收到你的问题：{resolution.standalone_query}。"
+            "本次未调用知识库或数据库；请配置模型后获取完整回答。"
+        )
+        async for chunk in _stream_text(text, chunk_size=64):
+            yield chunk
+        return
+    try:
+        stream_generate = getattr(generator, "stream_generate", None)
+        if callable(stream_generate):
+            for chunk in stream_generate(prompt, evidence):
+                if chunk:
+                    yield str(chunk)
+                    await anyio.lowlevel.checkpoint()
+            return
+        text = await anyio.to_thread.run_sync(generator.generate, prompt, evidence)
+    except Exception:
+        text = "当前模型服务暂时不可用，请稍后再试。"
+    async for chunk in _stream_text(str(text), chunk_size=64):
+        yield chunk
+
+
 async def run_chat_stream(
     request: ChatRequest,
     *,
@@ -127,13 +163,18 @@ async def run_chat_stream(
     observability_sink: ObservabilitySink | None = None,
     role: str | None = None,
     generator: Any | None = None,
+    question_decomposer: QuestionDecomposer | None = None,
     release_id: str | None = None,
     evidence_store: Any | None = None,
+    emit_retrieval_progress: bool | None = None,
 ) -> AsyncIterator[BaseModel]:
     request_id = str(uuid.uuid4())
     started = time.monotonic()
     sink = observability_sink or NullSink()
     query_log = _QueryLogState(kb_id=request.kb_id, release_id=release_id)
+    show_retrieval_progress = (
+        request.stream if emit_retrieval_progress is None else emit_retrieval_progress
+    )
     yield StartEvent(
         request_id=request_id,
         session_id=request.session_id,
@@ -144,6 +185,7 @@ async def run_chat_stream(
         span_started, span_start_ts = _start_span()
         history = select_memory_window(request.history)
         resolution = resolve_context(request.message, history)
+        query_log.standalone_query = resolution.standalone_query
         _finish_span(
             sink,
             request_id=request_id,
@@ -196,10 +238,16 @@ async def run_chat_stream(
             query_log.refused = True
             yield AnswerDeltaEvent(content="需要更多信息才能回答，请补充你想追问的对象。")
         elif decision.route == "doc":
+            if show_retrieval_progress:
+                yield AnswerDeltaEvent(content=_RETRIEVAL_PROGRESS_TEXT)
+            sub_queries = await _decompose_if_multi(
+                question_decomposer, resolution.standalone_query
+            )
             async for event in _run_doc_answer(
                 resolution,
                 request,
                 answer_service=answer_service,
+                sub_queries=sub_queries,
                 query_log=query_log,
                 span_sink=sink,
                 request_id=request_id,
@@ -220,6 +268,8 @@ async def run_chat_stream(
                 query_log.observe(event)
                 yield event
         elif decision.route == "hybrid":
+            if show_retrieval_progress:
+                yield AnswerDeltaEvent(content=_RETRIEVAL_PROGRESS_TEXT)
             async for event in _run_hybrid_answer(
                 resolution,
                 request,
@@ -289,6 +339,7 @@ class _QueryLogState:
     rerank_hits: int = 0
     refused: bool = False
     reason_codes: list[str] = field(default_factory=list)
+    standalone_query: str = ""
     answer_parts: list[str] = field(default_factory=list)
     citation_items: list[CitationItem] = field(default_factory=list)
 
@@ -316,6 +367,7 @@ class _QueryLogState:
             rerank_hits=self.rerank_hits,
             refused=self.refused,
             reason_codes=self.reason_codes,
+            standalone_query=self.standalone_query,
             answer_preview="".join(self.answer_parts),
         )
 
@@ -401,6 +453,7 @@ async def _run_doc_answer(
     request: ChatRequest,
     *,
     answer_service: AnswerService | None,
+    sub_queries: list[str] | None = None,
     query_log: _QueryLogState | None = None,
     span_sink: Any | None = None,
     request_id: str = "",
@@ -408,13 +461,20 @@ async def _run_doc_answer(
 ) -> AsyncIterator[BaseModel]:
     if answer_service is None:
         raise RuntimeError("answer service is not configured")
+    queries = [q for q in (sub_queries or [resolution.standalone_query]) if q.strip()]
+    if not queries:
+        queries = [resolution.standalone_query]
+    labeled = len(queries) > 1
+    company = resolution.entities.get("company")
+
     span_started, span_start_ts = _start_span()
     try:
-        result = answer_service.answer(
-            resolution.standalone_query,
-            request.kb_id or "",
-            company=resolution.entities.get("company"),
-        )
+        results = [
+            _stream_answer_from_service(
+                answer_service, query, request.kb_id or "", company=company
+            )
+            for query in queries
+        ]
     except Exception:
         _finish_span(
             span_sink,
@@ -427,6 +487,10 @@ async def _run_doc_answer(
             status="error",
         )
         raise
+    total_table = sum(r.evidence.table_fact_hits for r in results)
+    total_vector = sum(r.evidence.vector_hits for r in results)
+    rerank_hits = sum(len(r.evidence.items) if r.evidence.reranked else 0 for r in results)
+    all_refused = all(r.refused for r in results)
     _finish_span(
         span_sink,
         request_id=request_id,
@@ -434,20 +498,196 @@ async def _run_doc_answer(
         start_ts=span_start_ts,
         started=span_started,
         attributes={
-            "table_fact_hits": result.evidence.table_fact_hits,
-            "vector_hits": result.evidence.vector_hits,
-            "rerank_hits": len(result.evidence.items) if result.evidence.reranked else 0,
-            "refused": result.refused,
+            "table_fact_hits": total_table,
+            "vector_hits": total_vector,
+            "rerank_hits": rerank_hits,
+            "refused": all_refused,
+            "sub_questions": len(queries),
         },
         release_id=release_id,
     )
     if query_log is not None:
-        query_log.refused = result.refused
-    yield _retrieval_event_from_answer(result)
-    async for chunk in _stream_text(_wire_answer(result)):
-        yield AnswerDeltaEvent(content=chunk)
-    citations = [] if result.refused else citation_items_from_evidence(result.evidence.items)
-    yield CitationsEvent(items=citations)
+        query_log.refused = all_refused
+
+    yield RetrievalEvent(
+        planner="table_fact_first_vector_fallback",
+        table_fact_hits=total_table,
+        vector_hits=total_vector,
+        rerank_hits=rerank_hits,
+    )
+
+    merged: list[CitationItem] = []
+    seen_keys: set[tuple[Any, ...]] = set()
+    for index, (query, result) in enumerate(zip(queries, results, strict=False), start=1):
+        if labeled:
+            prefix = ("\n\n" if index > 1 else "") + f"问题{index}：{query}\n"
+            yield AnswerDeltaEvent(content=prefix)
+        # Structured-aggregation questions ("有哪些型号/牌号") are answered
+        # deterministically from the FULL table-fact set — the LLM only grabbed
+        # partial rows and drifted off-topic. This guarantees complete coverage
+        # and renders as a real table on the client (markdown table).
+        aggregated = (
+            _model_grade_answer(query, result.evidence.items)
+            if not result.refused and _wants_model_grade_enumeration(query)
+            else None
+        )
+        if aggregated:
+            yield AnswerDeltaEvent(content=aggregated)
+        else:
+            produced = False
+            async for chunk in _iter_answer_chunks(result.chunks):
+                if chunk.strip():
+                    produced = True
+                yield AnswerDeltaEvent(content=chunk)
+            if not produced and not result.refused:
+                fallback = _evidence_summary(result.evidence.items)
+                if fallback:
+                    yield AnswerDeltaEvent(content=fallback)
+        if not result.refused:
+            for item in citation_items_from_evidence(result.evidence.items):
+                # citation_id is list-local (c1, c2, ...), so dedup by content
+                # across sub-questions and re-number globally below.
+                key = (
+                    item.source_type,
+                    item.file_id,
+                    item.table_id,
+                    item.page,
+                    item.source_span,
+                    item.preview_text,
+                )
+                if key in seen_keys:
+                    continue
+                seen_keys.add(key)
+                merged.append(item)
+    all_citations = [
+        item.model_copy(update={"citation_id": f"c{position}"})
+        for position, item in enumerate(merged, start=1)
+    ]
+    yield CitationsEvent(items=all_citations)
+
+
+async def _iter_answer_chunks(chunks: Any) -> AsyncIterator[str]:
+    for chunk in chunks:
+        if chunk:
+            yield str(chunk)
+            await anyio.lowlevel.checkpoint()
+
+
+def _evidence_summary(items: Any, *, max_items: int = 6) -> str:
+    """Extractive fallback when the generator returns empty text despite evidence.
+
+    Prevents the "检索到证据但回答为空" state (frontend "暂无可展示文本") by
+    composing an answer from the retrieved evidence itself. For structured
+    table-fact evidence it emits a complete 型号→牌号 markdown table rather than a
+    raw dump of a few rows."""
+
+    table = _model_grade_answer("有哪些型号和牌号", items)
+    if table:
+        return table
+    texts = [str(item.text).strip() for item in items if str(getattr(item, "text", "")).strip()]
+    if not texts:
+        return ""
+    return "根据知识库证据整理：\n" + "\n".join(f"- {text}" for text in texts[:max_items])
+
+
+_ENUM_INTENT_RE = re.compile(r"(哪些|哪几|列出|所有|全部|都有|分别|有没有|几种|几款|包含)")
+_MODEL_GRADE_FOCUS_RE = re.compile(r"(型号|牌号|系列|产品)")
+_SPEC_FOCUS_RE = re.compile(
+    r"(拉伸强度|弹性模量|模量|线密度|密度|伸度|规格|价格|报价|参数|性能|尺寸|材质)"
+)
+
+
+def _wants_model_grade_enumeration(query: str) -> bool:
+    """A "list the 型号/牌号 of a company" question — best answered by the full
+    aggregated table, not the LLM (which grabbed partial rows). Excluded when the
+    turn focuses on a specific spec column (那类问题交给生成模型逐条回答)."""
+
+    return bool(
+        _MODEL_GRADE_FOCUS_RE.search(query)
+        and _ENUM_INTENT_RE.search(query)
+        and not _SPEC_FOCUS_RE.search(query)
+    )
+
+
+def _model_grade_answer(query: str, items: Any) -> str | None:
+    """Deterministic, complete 型号→牌号 answer as a markdown table (rendered as a
+    real table on the client). Returns None when the evidence has no parseable
+    型号, so callers fall back to the generator/extractive path."""
+
+    groups = _group_models_and_grades(items)
+    if not groups:
+        return None
+    has_grades = any(groups.values())
+    if has_grades:
+        rows = ["| 型号 | 牌号 |", "| --- | --- |"]
+        for model, grades in groups.items():
+            rows.append(f"| {model} | {'、'.join(grades) if grades else '-'} |")
+    else:
+        rows = ["| 型号 |", "| --- |", *(f"| {model} |" for model in groups)]
+    company = _company_from_items(items)
+    lead = f"{company}碳纤维产品的型号及对应牌号如下：" if company else "型号及对应牌号如下："
+    del query
+    return f"{lead}\n\n" + "\n".join(rows)
+
+
+def _company_from_items(items: Any) -> str:
+    for item in items:
+        if getattr(item, "source_type", "") != "table_fact":
+            continue
+        head = str(getattr(item, "text", "")).split(";")[0].strip()
+        if head and "=" not in head:
+            return head
+    return ""
+
+
+def _parse_kv_fields(text: str) -> dict[str, str]:
+    fields: dict[str, str] = {}
+    for part in text.split(";"):
+        if "=" in part:
+            key, _, value = part.partition("=")
+            fields[key.strip()] = value.strip()
+    return fields
+
+
+def _group_models_and_grades(items: Any) -> dict[str, list[str]]:
+    """Group table-fact evidence by 型号 and collect distinct 牌号 (order-preserving)."""
+
+    groups: dict[str, list[str]] = {}
+    for item in items:
+        if getattr(item, "source_type", "") != "table_fact":
+            continue
+        fields = _parse_kv_fields(str(getattr(item, "text", "")))
+        model = fields.get("型号")
+        if not model:
+            continue
+        grades = groups.setdefault(model, [])
+        grade = fields.get("牌号")
+        if grade and grade not in grades:
+            grades.append(grade)
+    return groups
+
+
+async def _decompose_if_multi(
+    decomposer: QuestionDecomposer | None, query: str
+) -> list[str]:
+    """Split a compound turn into standalone sub-questions (doc route only).
+
+    Deterministic gate first (`looks_multi_question`) so simple turns never pay
+    for an LLM call; the decomposer runs in a thread since GLM I/O is blocking.
+    Any failure degrades to the single-question path."""
+
+    # A 型号/牌号 enumeration is answered wholesale by one aggregated table, so
+    # splitting "…型号…，…牌号…" would only duplicate the same table twice.
+    if _wants_model_grade_enumeration(query):
+        return [query]
+    if decomposer is None or not looks_multi_question(query):
+        return [query]
+    try:
+        sub_queries = await anyio.to_thread.run_sync(decomposer.decompose, query)
+    except Exception:
+        return [query]
+    cleaned = [str(item).strip() for item in sub_queries if str(item).strip()]
+    return cleaned if len(cleaned) > 1 else [query]
 
 
 async def _run_db_answer(
@@ -518,7 +758,8 @@ async def _run_hybrid_answer(
 
     span_started, span_start_ts = _start_span()
     try:
-        doc_result = answer_service.answer(
+        doc_result = _stream_answer_from_service(
+            answer_service,
             resolution.standalone_query,
             request.kb_id or "",
             company=resolution.entities.get("company"),
@@ -589,8 +830,9 @@ async def _run_hybrid_answer(
     if db_result.rows:
         yield _table_event_from_db(db_result)
 
-    parts = [_wire_answer(doc_result), _db_answer_text(db_result)]
-    async for chunk in _stream_text("\n".join(part for part in parts if part)):
+    async for event in _answer_events_from_chunks(doc_result.chunks):
+        yield event
+    async for chunk in _stream_text(_db_answer_text(db_result)):
         yield AnswerDeltaEvent(content=chunk)
 
     citations = (
@@ -600,7 +842,32 @@ async def _run_hybrid_answer(
     yield CitationsEvent(items=citations)
 
 
-def _retrieval_event_from_answer(result: AnswerResult) -> RetrievalEvent:
+async def _answer_events_from_chunks(chunks: Any) -> AsyncIterator[AnswerDeltaEvent]:
+    for chunk in chunks:
+        if chunk:
+            yield AnswerDeltaEvent(content=str(chunk))
+            await anyio.lowlevel.checkpoint()
+
+
+def _stream_answer_from_service(
+    answer_service: Any,
+    query: str,
+    kb_id: str,
+    *,
+    company: str | None = None,
+) -> AnswerStream:
+    stream_answer = getattr(answer_service, "stream_answer", None)
+    if callable(stream_answer):
+        return stream_answer(query, kb_id, company=company)
+    result = answer_service.answer(query, kb_id, company=company)
+    return AnswerStream(
+        evidence=result.evidence,
+        chunks=iter([_wire_answer(result)]),
+        refused=result.refused,
+    )
+
+
+def _retrieval_event_from_answer(result: AnswerResult | AnswerStream) -> RetrievalEvent:
     return RetrievalEvent(
         planner="table_fact_first_vector_fallback",
         table_fact_hits=result.evidence.table_fact_hits,
@@ -664,6 +931,7 @@ async def run_chat(
     observability_sink: ObservabilitySink | None = None,
     role: str | None = None,
     generator: Any | None = None,
+    question_decomposer: QuestionDecomposer | None = None,
     release_id: str | None = None,
     evidence_store: Any | None = None,
 ) -> ChatResponse:
@@ -679,8 +947,10 @@ async def run_chat(
         observability_sink=observability_sink,
         role=role,
         generator=generator,
+        question_decomposer=question_decomposer,
         release_id=release_id,
         evidence_store=evidence_store,
+        emit_retrieval_progress=False,
     ):
         if isinstance(event, AnswerDeltaEvent):
             answer_parts.append(event.content)

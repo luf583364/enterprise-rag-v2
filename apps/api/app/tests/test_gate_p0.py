@@ -87,7 +87,13 @@ def test_p0_1_kb_and_vectors_survive_restart(tmp_path) -> None:
             VectorRecord(id="r2", text="生产基地位于宁波", metadata={"file_id": "f1"}),
         ],
     )
-    SqliteBadCaseStore(sessions).capture_pending(query="为什么没有召回?", label="no_hit")
+    badcase_store = SqliteBadCaseStore(sessions)
+    badcase = badcase_store.capture_pending(query="为什么没有召回?", label="no_hit")
+    badcase_store.update_review(
+        badcase.case_id,
+        label="retrieval_no_hits",
+        metadata={"target_module": "retrieval", "expected_answer": "应该召回知识库证据"},
+    )
     job_store = SqliteIngestionJobStore(sessions)
     assert len(job_store) == 0
 
@@ -97,7 +103,11 @@ def test_p0_1_kb_and_vectors_survive_restart(tmp_path) -> None:
     store2 = SqliteVectorStore(sessions2)
     assert store2.count("kb_kb1") == 2
     assert store2.query("kb_kb1", "拉伸强度", top_k=1)
-    assert SqliteBadCaseStore(sessions2).list(status="pending")
+    pending = SqliteBadCaseStore(sessions2).list(status="pending")
+    assert pending
+    assert pending[0].label == "retrieval_no_hits"
+    assert pending[0].metadata["target_module"] == "retrieval"
+    assert pending[0].metadata["expected_answer"] == "应该召回知识库证据"
 
 
 def test_p0_2_chat_route_uses_generator(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -142,5 +152,6 @@ def test_p0_3_overview_shape(monkeypatch: pytest.MonkeyPatch) -> None:
         "denied",
     ]
     assert len(payload["trend"]) == 7
+    assert all({"date", "requests", "p95", "avg"} <= point.keys() for point in payload["trend"])
     share = payload["routeShare"]
     assert share == [] or sum(item["value"] for item in share) == 100

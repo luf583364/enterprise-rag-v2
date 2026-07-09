@@ -76,8 +76,15 @@ class RetrievalPlanner:
 
 
 def _evidence_from_fact(fact: TableFact) -> EvidenceItem:
-    spec = "; ".join(f"{k}={v}" for k, v in fact.specification.items())
-    text = "; ".join(p for p in (fact.company, fact.product_model, spec) if p)
+    # row_text carries the *complete* row (型号 + 牌号 + all spec columns);
+    # product_model/specification alone drop 牌号, which then never reaches the
+    # generator or the citation preview. Prefer row_text; fall back to the
+    # assembled form only when a fact predates row_text capture.
+    if fact.row_text.strip():
+        text = "; ".join(p for p in (fact.company, fact.row_text.strip()) if p)
+    else:
+        spec = "; ".join(f"{k}={v}" for k, v in fact.specification.items())
+        text = "; ".join(p for p in (fact.company, fact.product_model, spec) if p)
     return EvidenceItem(
         text=text,
         score=fact.confidence,

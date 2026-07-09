@@ -30,6 +30,54 @@ _GREETING_RE = re.compile(
 
 _MIN_COMPLETE_QUESTION_LEN = 6
 
+# Subject-less continuation follow-ups (2026-07-08 screenshot bug). A terse turn
+# like "分别有哪些型号" is grammatically a question but carries no subject of its
+# own, so it must inherit the previous substantive turn's topic — otherwise
+# retrieval runs on a topic-less string and returns off-topic chunks with an
+# empty answer. Detection is two-pronged and deterministic (no LLM rewrite,
+# matching this module's design). See `_is_subjectless_followup`.
+_SUBJECT_PREDICATE_RE = re.compile(
+    r"[一-龥A-Za-z0-9]{2,12}(生产|制造|提供|经营|销售|研发|出品|供应|包含|包括)"
+)
+_INTERROGATIVE_RE = re.compile(r"(哪些|哪几|哪个|哪种|什么|多少|几种|几款|几个)")
+_ATTRIBUTE_RE = re.compile(
+    r"(型号|规格|牌号|参数|价格|报价|性能|尺寸|材质|颜色|产地|厂家|品牌"
+    r"|系列|种类|类型|款式|指标|库存)"
+)
+_CONTINUATION_CUE_RE = re.compile(
+    r"^(分别|那些|那|还有|另外|其他|其它|以及|具体|详细|再|又|也|顺便|接着)"
+)
+_SUBJECTLESS_START_RE = re.compile(
+    r"^(有没有|有|是|都有|都是|哪些|哪几|哪个|哪种|什么|多少|几种|几款|几个"
+    r"|型号|规格|牌号|参数|价格|报价|性能|尺寸|材质|品牌|系列|种类|类型|款式)"
+)
+_MAX_SUBJECTLESS_LEN = 12
+_STYLE_FOLLOWUP_RE = re.compile(
+    r"^(?:请)?(?:(?:再|重新)?(?:简单|简要|简短|概要|概括|通俗)?"
+    r"(?:介绍|说明|概述|讲讲|说说|总结|梳理)(?:一下|下)?(?:吧|呢|呗)?|"
+    r"(?:简单点|说简单点|通俗一点|简短一点)(?:吧|呢|呗)?)[。！？?]*$"
+)
+_INTRO_TOPIC_RE = re.compile(
+    r"^(?:请)?(?:简单|简要|简短|详细)?(?:介绍|说明|概述|讲讲|说说)"
+    r"(?:一下|下)?(?P<topic>.+?)[。！？?]*$"
+)
+
+
+def _is_subjectless_followup(query: str) -> bool:
+    if _SUBJECT_PREDICATE_RE.search(query):  # self-contained → never inherit
+        return False
+    has_question = bool(_INTERROGATIVE_RE.search(query))
+    has_attr = bool(_ATTRIBUTE_RE.search(query))
+    if _CONTINUATION_CUE_RE.match(query) and (has_question or has_attr):
+        return True  # Prong A: leading continuation cue
+    if (
+        _SUBJECTLESS_START_RE.match(query)
+        and has_question
+        and len(query) <= _MAX_SUBJECTLESS_LEN
+    ):
+        return True  # Prong B: bare interrogative/attribute opener, no subject
+    return False
+
 
 def resolve_context(query: str, history: list[ChatTurn]) -> ContextResolution:
     query = query.strip()
@@ -84,8 +132,12 @@ def resolve_context(query: str, history: list[ChatTurn]) -> ContextResolution:
             inherited_context=None,
         )
 
+    # "X呢" entity-substitution only when X is a real subject/company. A
+    # subjectless fragment like "分别有哪些牌号呢" must NOT be spliced in as an
+    # entity (it produced a garbled standalone_query); let it fall through to the
+    # subject-less follow-up branch below, which inherits the prior topic instead.
     followup_match = _FOLLOWUP_SHORT_RE.match(query)
-    if followup_match:
+    if followup_match and not _is_subjectless_followup(followup_match.group("entity")):
         if not last_substantive_user_turn:
             return ContextResolution(
                 dialogue_act="clarify",
@@ -99,6 +151,30 @@ def resolve_context(query: str, history: list[ChatTurn]) -> ContextResolution:
             dialogue_act="follow_up",
             standalone_query=_substitute_entity(last_substantive_user_turn, entity),
             entities={"company": entity},
+            must_retrieve=True,
+            must_cite=True,
+            inherited_context={"previous_query": last_substantive_user_turn},
+        )
+
+    if last_substantive_user_turn and _is_subjectless_followup(query):
+        company_match = _ENTITY_PREFIX_RE.match(last_substantive_user_turn)
+        company = company_match.group("entity") if company_match else None
+        return ContextResolution(
+            dialogue_act="follow_up",
+            standalone_query=f"{last_substantive_user_turn} {query}",
+            entities={"company": company} if company else {},
+            must_retrieve=True,
+            must_cite=True,
+            inherited_context={"previous_query": last_substantive_user_turn},
+        )
+
+    if last_substantive_user_turn and _STYLE_FOLLOWUP_RE.match(query):
+        company_match = _ENTITY_PREFIX_RE.match(last_substantive_user_turn)
+        company = company_match.group("entity") if company_match else None
+        return ContextResolution(
+            dialogue_act="follow_up",
+            standalone_query=_rewrite_style_followup(last_substantive_user_turn, query),
+            entities={"company": company} if company else {},
             must_retrieve=True,
             must_cite=True,
             inherited_context={"previous_query": last_substantive_user_turn},
@@ -149,3 +225,12 @@ def _substitute_entity(previous_query: str, new_entity: str) -> str:
     if not match:
         return f"{new_entity}{previous_query}"
     return new_entity + previous_query[match.end("entity") :]
+
+
+def _rewrite_style_followup(previous_query: str, query: str) -> str:
+    intro_match = _INTRO_TOPIC_RE.match(previous_query)
+    if intro_match:
+        topic = intro_match.group("topic").strip()
+        if topic:
+            return f"{query.strip('。！？? ')}{topic}"
+    return f"{previous_query} {query}"

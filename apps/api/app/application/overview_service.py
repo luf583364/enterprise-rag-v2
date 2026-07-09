@@ -114,14 +114,7 @@ class OverviewService:
                     icon="shield-alert",
                 ),
             ],
-            trend=[
-                OverviewTrendPoint(
-                    date=day.isoformat(),
-                    requests=len(_records_on(queries, day)),
-                    p95=_p95([record.latency_ms for record in _records_on(queries, day)]),
-                )
-                for day in trend_days
-            ],
+            trend=[_trend_point(queries, day) for day in trend_days],
             route_share=_route_share(_records_between(queries, trend_days[0], trend_days[-1])),
             anomalies=_anomalies(queries),
             pending_bad_cases=pending_bad_cases[:10],
@@ -238,12 +231,29 @@ def _success_rate(records: list[QueryLogRecord]) -> float:
     return success / len(records) * 100
 
 
+def _trend_point(queries: list[QueryLogRecord], day: date) -> OverviewTrendPoint:
+    day_records = _records_on(queries, day)
+    latencies = [record.latency_ms for record in day_records]
+    return OverviewTrendPoint(
+        date=day.isoformat(),
+        requests=len(day_records),
+        p95=_p95(latencies),
+        avg=_avg(latencies),
+    )
+
+
 def _p95(values: list[int]) -> int:
     if not values:
         return 0
     ordered = sorted(values)
     index = max(math.ceil(len(ordered) * 0.95) - 1, 0)
     return int(ordered[index])
+
+
+def _avg(values: list[int]) -> int:
+    if not values:
+        return 0
+    return int(round(sum(values) / len(values)))
 
 
 def _delta(current: int, previous: int) -> str:

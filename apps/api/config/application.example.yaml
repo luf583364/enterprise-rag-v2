@@ -83,12 +83,15 @@ llm:
   probe_timeout: 2
   glm:
     api_key: ${GLM_API_KEY}
-    model: glm-4-flash
+    model: ${GLM_MODEL}
+    # Stronger model used only to split a compound turn into sub-questions.
+    decompose_model: glm-4.5
     base_url: https://open.bigmodel.cn/api/paas/v4
     timeout_seconds: 60
     retry_times: 2
     retry_delay_seconds: 1.0
     temperature: 0.05
+    max_tokens: 1500
     max_chars: 8000
   ollama:
     base_url: http://127.0.0.1:11434

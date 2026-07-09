@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from app.core.app_config import AppConfig, get_app_config
 from app.core.config import Settings
+from app.domain.context.decomposer import LlmQuestionDecomposer, QuestionDecomposer
 from app.domain.generation.generator import Generator
 from app.infrastructure.llm.generator import (
     FallbackGenerator,
@@ -34,6 +35,31 @@ def build_llm_generator(
     if fallback:
         return FallbackGenerator(primary, fallback)
     return primary
+
+
+def build_question_decomposer(
+    settings: Settings, app_config: AppConfig | None = None
+) -> QuestionDecomposer | None:
+    """Return a GLM-backed multi-question decomposer when configured.
+
+    Uses a (typically stronger) model than the answer generator — `decompose_model`
+    under the glm config, default glm-4.5 — so compound-question splitting is
+    reliable. Returns None in test env or when GLM is not configured, in which case
+    chat_service keeps the single-question path.
+    """
+
+    if settings.app_env == "test":
+        return None
+    cfg = (app_config or get_app_config()).llm
+    provider_order = [str(item).lower() for item in cfg.get("provider_order", [])]
+    if "glm" not in provider_order:
+        return None
+    glm_cfg = dict(cfg.get("glm", {}))
+    glm_cfg["model"] = str(glm_cfg.get("decompose_model") or "glm-4.5")
+    generator = _build_glm(glm_cfg)
+    if generator is None:
+        return None
+    return LlmQuestionDecomposer(generator)
 
 
 def _build_glm(cfg: dict) -> Generator | None:

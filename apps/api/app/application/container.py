@@ -31,7 +31,7 @@ from app.domain.table_facts.repository import InMemoryTableFactRepository, Table
 from app.domain.table_facts.review_store import InMemoryReviewStore, ReviewStore
 from app.infrastructure.embedding.factory import build_embedding_provider
 from app.infrastructure.db.factory import build_sql_executor
-from app.infrastructure.llm.factory import build_llm_generator
+from app.infrastructure.llm.factory import build_llm_generator, build_question_decomposer
 from app.infrastructure.observability.factory import build_observability_sink
 from app.infrastructure.rerank.factory import build_reranker, reranker_config
 from app.infrastructure.secrets import EnvSecretProvider
@@ -161,6 +161,7 @@ class Container:
         )
         self.retrieval_service = RetrievalService(self.retrieval_planner, reranker=live_reranker)
         self.generator = build_llm_generator(settings, app_config)
+        self.question_decomposer = build_question_decomposer(settings, app_config)
         self.answer_service = AnswerService(self.retrieval_service, generator=self.generator)
         self.sql_executor = build_sql_executor(
             settings, app_config, secret_provider=self.secret_provider
