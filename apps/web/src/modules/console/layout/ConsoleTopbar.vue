@@ -1,10 +1,20 @@
 <script setup lang="ts">
 import { ref } from "vue";
+import { useRouter } from "vue-router";
 
 import ConsoleIcon from "@/modules/console/components/ConsoleIcon.vue";
 
+const router = useRouter();
 const env = ref("生产");
 const envs = ["生产", "预发布", "测试"];
+
+async function openSettings(): Promise<void> {
+  await router.push("/admin/settings");
+}
+
+async function openProfile(): Promise<void> {
+  await router.push("/admin/profile");
+}
 </script>
 
 <template>
@@ -27,8 +37,12 @@ const envs = ["生产", "预发布", "测试"];
         <ConsoleIcon name="bell" :size="17" />
         <span class="dot">12</span>
       </button>
-      <button type="button" class="icon-btn" title="帮助"><ConsoleIcon name="help" :size="17" /></button>
-      <div class="user"><span class="avatar">A</span><span class="uname">admin</span></div>
+      <button type="button" class="icon-btn" title="系统设置" @click="openSettings">
+        <ConsoleIcon name="settings" :size="17" />
+      </button>
+      <button type="button" class="user" title="个人中心" @click="openProfile">
+        <span class="avatar">A</span><span class="uname">admin</span>
+      </button>
     </div>
   </header>
 </template>
@@ -122,6 +136,14 @@ const envs = ["生产", "预发布", "测试"];
   display: flex;
   align-items: center;
   gap: 7px;
+  height: 34px;
+  padding: 0 4px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+}
+.user:hover {
+  background: var(--console-page-bg);
 }
 .avatar {
   display: flex;

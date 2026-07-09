@@ -1,12 +1,11 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import { computed, onBeforeUnmount, ref, watch } from "vue";
 import { RouterView, useRoute, useRouter } from "vue-router";
 import {
   Activity,
   BookOpen,
   ChevronLeft,
   ChevronRight,
-  CircleUser,
   Database,
   House,
   MessageCircle,
@@ -44,31 +43,41 @@ watch(collapsed, (value) => {
   window.localStorage.setItem(SIDEBAR_COLLAPSED_KEY, String(value));
 });
 
-// P1-2: pull server-persisted sessions in once per app load, then point the
-// two chat pools at whichever session ends up active (local default unless
-// the server had real history) so their messages hydrate too.
-onMounted(() => {
-  void sessionsStore.ensureHydrated().then(() => {
-    chatStore.selectSession(sessionsStore.activeQaSessionId);
-    dialogueStore.selectSession(sessionsStore.activeDialogueSessionId);
-  });
-});
-
-type MainView = "home" | "dialogue" | "qa" | "kb" | "files" | "observability" | "governance";
+type MainView = "home" | "dialogue" | "qa" | "kb" | "files" | "observability" | "dictionary" | "model";
 
 const currentView = computed<MainView>(() => {
   if (route.path.startsWith("/dialogue")) return "dialogue";
   if (route.path.startsWith("/qa")) return "qa";
   if (route.path.startsWith("/knowledge")) return "kb";
+  if (route.path.startsWith("/admin/dictionaries")) return "dictionary";
+  if (route.path.startsWith("/admin/model-config")) return "model";
   if (route.path.startsWith("/console") || route.path.startsWith("/admin")) return "observability";
   return "home";
 });
+const isAuthRoute = computed(() => route.meta.layout === "auth");
 const displayUserName = computed(() => (auth.hasUsableApiKey ? "账户已授权" : "演示环境"));
 const avatarLetter = computed(() => (auth.hasUsableApiKey ? "A" : "D"));
 const appShellStyle = computed(() => ({
   "--primary-sidebar-w": `${primarySidebarWidth.value}px`,
   ...workspaceRail.style.value,
 }));
+
+// P1-2: pull server-persisted sessions in once per app load, then point the
+// two chat pools at whichever session ends up active. Auth-only pages skip
+// this because the session API is workspace state and may be stubbed as 501.
+watch(
+  isAuthRoute,
+  (authOnly) => {
+    if (authOnly) {
+      return;
+    }
+    void sessionsStore.ensureHydrated().then(() => {
+      chatStore.selectSession(sessionsStore.activeQaSessionId);
+      dialogueStore.selectSession(sessionsStore.activeDialogueSessionId);
+    });
+  },
+  { immediate: true },
+);
 
 let removePrimaryResizeListeners: (() => void) | null = null;
 
@@ -136,10 +145,23 @@ async function openKnowledge(): Promise<void> {
 async function openConsole(): Promise<void> {
   await router.push("/admin/overview");
 }
+
+async function openDictionary(): Promise<void> {
+  await router.push("/admin/dictionaries");
+}
+
+async function openModelConfig(): Promise<void> {
+  await router.push("/admin/model-config");
+}
 </script>
 
 <template>
+  <main v-if="isAuthRoute" class="auth-panel">
+    <RouterView />
+  </main>
+
   <div
+    v-else
     class="app-shell"
     :class="{ 'sidebar-collapsed': collapsed, 'obs-mode': currentView === 'observability' }"
     :style="appShellStyle"
@@ -192,17 +214,13 @@ async function openConsole(): Promise<void> {
         </button>
 
         <p class="section-label">治理</p>
-        <button class="menu-item" type="button" @click="openConsole">
+        <button class="menu-item" :class="{ active: currentView === 'dictionary' }" type="button" @click="openDictionary">
           <span class="item-icon"><Database :size="16" /></span>
           <span class="item-text">数据字典</span>
         </button>
-        <button class="menu-item" type="button" @click="openConsole">
+        <button class="menu-item" :class="{ active: currentView === 'model' }" type="button" @click="openModelConfig">
           <span class="item-icon"><Settings :size="16" /></span>
           <span class="item-text">模型配置</span>
-        </button>
-        <button class="menu-item" type="button" @click="openHome">
-          <span class="item-icon"><CircleUser :size="16" /></span>
-          <span class="item-text">个人中心</span>
         </button>
       </nav>
 
@@ -242,6 +260,11 @@ async function openConsole(): Promise<void> {
 </template>
 
 <style scoped>
+.auth-panel {
+  min-height: 100vh;
+  background: var(--c-bg);
+}
+
 .app-shell {
   --chat-sidebar-w: var(--primary-sidebar-w, var(--sidebar-w));
   --chat-sidebar-collapsed: 64px;
