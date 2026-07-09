@@ -7,6 +7,7 @@ import logging
 import time
 import urllib.error
 import urllib.request
+from collections.abc import Iterator
 from dataclasses import dataclass
 from typing import Any
 
@@ -31,6 +32,11 @@ class GLMConfig:
     temperature: float = 0.05
     max_tokens: int = 512
     max_chars: int = 8000
+    # GLM-4.5+/GLM-5.x are thinking models: left on, reasoning_content is streamed
+    # (and ignored by our delta parser) while still consuming max_tokens, which
+    # truncated grounded answers mid-sentence. "" = don't send the param;
+    # "disabled"/"enabled" = send {"thinking": {"type": ...}}.
+    thinking_type: str = ""
 
 
 @dataclass(frozen=True)
@@ -65,6 +71,20 @@ class GLMGenerator:
                     time.sleep(self._config.retry_delay_seconds)
         raise LLMGenerationError(f"glm generation failed: {last_error}") from last_error
 
+    def stream_generate(self, prompt: str, evidence: EvidencePack) -> Iterator[str]:
+        del evidence
+        last_error: Exception | None = None
+        attempts = max(1, self._config.retry_times + 1)
+        for attempt in range(attempts):
+            try:
+                yield from self._stream_request(prompt)
+                return
+            except Exception as exc:
+                last_error = exc
+                if attempt < attempts - 1:
+                    time.sleep(self._config.retry_delay_seconds)
+        raise LLMGenerationError(f"glm stream generation failed: {last_error}") from last_error
+
     def _request(self, prompt: str) -> str:
         url = f"{self._config.base_url.rstrip('/')}/chat/completions"
         body = {
@@ -74,6 +94,7 @@ class GLMGenerator:
             "max_tokens": self._config.max_tokens,
             "stream": False,
         }
+        _apply_thinking(body, self._config.thinking_type)
         request = urllib.request.Request(
             url,
             data=json.dumps(body, ensure_ascii=False).encode("utf-8"),
@@ -89,6 +110,35 @@ class GLMGenerator:
         except (OSError, urllib.error.HTTPError, json.JSONDecodeError) as exc:
             raise LLMGenerationError(str(exc)) from exc
         return _extract_glm_text(payload)
+
+    def _stream_request(self, prompt: str) -> Iterator[str]:
+        url = f"{self._config.base_url.rstrip('/')}/chat/completions"
+        body = {
+            "model": self._config.model,
+            "messages": [{"role": "user", "content": _shrink(prompt, self._config.max_chars)}],
+            "temperature": self._config.temperature,
+            "max_tokens": self._config.max_tokens,
+            "stream": True,
+        }
+        _apply_thinking(body, self._config.thinking_type)
+        request = urllib.request.Request(
+            url,
+            data=json.dumps(body, ensure_ascii=False).encode("utf-8"),
+            headers={
+                "Authorization": f"Bearer {self._config.api_key}",
+                "Content-Type": "application/json",
+                "Accept": "text/event-stream",
+            },
+            method="POST",
+        )
+        try:
+            with urllib.request.urlopen(request, timeout=self._config.timeout_seconds) as response:
+                for payload in _iter_sse_json_payloads(response):
+                    text = _extract_glm_delta_text(payload)
+                    if text:
+                        yield text
+        except (OSError, urllib.error.HTTPError, json.JSONDecodeError) as exc:
+            raise LLMGenerationError(str(exc)) from exc
 
 
 class OllamaGenerator:
@@ -136,6 +186,53 @@ class OllamaGenerator:
             raise LLMGenerationError("ollama response missing text")
         return text
 
+    def stream_generate(self, prompt: str, evidence: EvidencePack) -> Iterator[str]:
+        del evidence
+        last_error: Exception | None = None
+        attempts = max(1, self._config.retry_times + 1)
+        for attempt in range(attempts):
+            try:
+                yield from self._stream_request(prompt)
+                return
+            except Exception as exc:
+                last_error = exc
+                if attempt < attempts - 1:
+                    time.sleep(self._config.retry_delay_seconds)
+        raise LLMGenerationError(f"ollama stream generation failed: {last_error}") from last_error
+
+    def _stream_request(self, prompt: str) -> Iterator[str]:
+        url = f"{self._config.base_url.rstrip('/')}/api/generate"
+        body = {
+            "model": self._config.model,
+            "prompt": _shrink(prompt, self._config.max_chars),
+            "stream": True,
+            "options": {
+                "temperature": self._config.temperature,
+                "num_ctx": self._config.num_ctx,
+                "num_predict": self._config.num_predict,
+            },
+        }
+        request = urllib.request.Request(
+            url,
+            data=json.dumps(body, ensure_ascii=False).encode("utf-8"),
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        try:
+            with urllib.request.urlopen(request, timeout=self._config.timeout_seconds) as response:
+                for raw_line in response:
+                    line = raw_line.decode("utf-8").strip()
+                    if not line:
+                        continue
+                    payload = json.loads(line)
+                    text = payload.get("response") if isinstance(payload, dict) else ""
+                    if isinstance(text, str) and text:
+                        yield text
+                    if isinstance(payload, dict) and payload.get("done"):
+                        return
+        except (OSError, urllib.error.HTTPError, json.JSONDecodeError) as exc:
+            raise LLMGenerationError(str(exc)) from exc
+
 
 class FallbackGenerator:
     def __init__(self, primary: Generator, fallback: Generator) -> None:
@@ -148,6 +245,13 @@ class FallbackGenerator:
         except Exception as exc:
             logger.warning("LLM primary failed; falling back to secondary provider: %s", exc)
             return self._fallback.generate(prompt, evidence)
+
+    def stream_generate(self, prompt: str, evidence: EvidencePack) -> Iterator[str]:
+        try:
+            yield from self._primary.stream_generate(prompt, evidence)
+        except Exception as exc:
+            logger.warning("LLM primary stream failed; falling back to secondary provider: %s", exc)
+            yield from self._fallback.stream_generate(prompt, evidence)
 
 
 def _extract_glm_text(payload: dict[str, Any]) -> str:
@@ -162,6 +266,44 @@ def _extract_glm_text(payload: dict[str, Any]) -> str:
     if isinstance(content, list):
         return "".join(str(item.get("text") or item.get("content") or "") for item in content)
     raise LLMGenerationError("glm response missing text")
+
+
+def _extract_glm_delta_text(payload: dict[str, Any]) -> str:
+    choices = payload.get("choices") if isinstance(payload, dict) else None
+    if not choices or not isinstance(choices, list):
+        return ""
+    first = choices[0] if isinstance(choices[0], dict) else {}
+    delta = first.get("delta") if isinstance(first, dict) else {}
+    content = delta.get("content") if isinstance(delta, dict) else ""
+    if isinstance(content, str):
+        return content
+    if isinstance(content, list):
+        return "".join(str(item.get("text") or item.get("content") or "") for item in content)
+    return ""
+
+
+def _iter_sse_json_payloads(response: Any) -> Iterator[dict[str, Any]]:
+    for raw_line in response:
+        line = raw_line.decode("utf-8").strip()
+        if not line or line.startswith(":"):
+            continue
+        if not line.startswith("data:"):
+            continue
+        data = line[5:].strip()
+        if data == "[DONE]":
+            return
+        payload = json.loads(data)
+        if isinstance(payload, dict):
+            yield payload
+
+
+def _apply_thinking(body: dict[str, Any], thinking_type: str) -> None:
+    """Toggle GLM thinking mode. Grounded answers set "disabled" so reasoning
+    tokens don't silently consume max_tokens and truncate the visible answer."""
+
+    normalized = (thinking_type or "").strip().lower()
+    if normalized in {"disabled", "enabled"}:
+        body["thinking"] = {"type": normalized}
 
 
 def _shrink(prompt: str, max_chars: int) -> str:

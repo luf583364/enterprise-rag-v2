@@ -95,8 +95,12 @@ llm:
     retry_times: 2
     retry_delay_seconds: 1.0
     temperature: 0.05
-    max_tokens: 1500
+    max_tokens: 2048
     max_chars: 8000
+    # GLM-5.x/4.5 think by default: hidden reasoning_content burns the token
+    # budget and truncates the visible answer mid-sentence. Disable for grounded
+    # Q&A — see docs/learning note 2026-07-09.
+    thinking_type: disabled
   ollama:
     base_url: http://127.0.0.1:11434
     model: qwen:7b-chat

@@ -105,6 +105,7 @@ def _build_glm(cfg: dict) -> Generator | None:
             temperature=float(cfg.get("temperature") or 0.05),
             max_tokens=int(cfg.get("max_tokens") or cfg.get("num_predict") or 512),
             max_chars=int(cfg.get("max_chars") or 8000),
+            thinking_type=str(cfg.get("thinking_type") or ""),
         )
     )
 
