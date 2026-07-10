@@ -82,6 +82,25 @@ def test_coverage_selector_does_not_force_weak_sources() -> None:
     assert {item.file_id for item in result.items} == {"a"}
 
 
+def test_coverage_uses_vector_score_after_reranker_replaces_display_score() -> None:
+    items = [
+        _item("a", -1.0),
+        _item("b", -2.0),
+        _item("c", -3.0),
+    ]
+    vector_scores = [1.0, 0.8, 0.7]
+    items = [
+        item.model_copy(update={"retrieval_score": vector_score})
+        for item, vector_score in zip(items, vector_scores, strict=True)
+    ]
+
+    result = CoverageSelector(min_evidence_score=0.1).for_context(
+        items, _policy().for_query("介绍一下东华能源")
+    )
+
+    assert {item.file_id for item in result.items} == {"a", "b", "c"}
+
+
 def test_single_fact_keeps_relevance_order() -> None:
     items = [_item("a", 0.9), _item("b", 0.8), _item("c", 0.7)]
 

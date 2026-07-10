@@ -123,7 +123,9 @@ class CoverageSelector:
         if source_coverage:
             threshold = _source_threshold(items, self._min_evidence_score)
             allowed_sources = {
-                _source_key(item) for item in items if item.score >= threshold
+                _source_key(item)
+                for item in items
+                if _eligibility_score(item) >= threshold
             }
             if items:
                 allowed_sources.add(_source_key(items[0]))
@@ -160,8 +162,12 @@ def source_count(items: list[EvidenceItem]) -> int:
 
 
 def _source_threshold(items: list[EvidenceItem], min_score: float) -> float:
-    top_score = max((item.score for item in items), default=0.0)
+    top_score = max((_eligibility_score(item) for item in items), default=0.0)
     return max(min_score, top_score * _NEW_SOURCE_SCORE_RATIO)
+
+
+def _eligibility_score(item: EvidenceItem) -> float:
+    return item.retrieval_score if item.retrieval_score is not None else item.score
 
 
 def _source_key(item: EvidenceItem) -> str:

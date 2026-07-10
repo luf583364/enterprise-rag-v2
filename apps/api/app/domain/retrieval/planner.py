@@ -88,6 +88,7 @@ def _evidence_from_fact(fact: TableFact) -> EvidenceItem:
     return EvidenceItem(
         text=text,
         score=fact.confidence,
+        retrieval_score=fact.confidence,
         source_type="table_fact",
         kb_id=fact.kb_id,
         file_id=fact.file_id,
@@ -104,6 +105,7 @@ def _evidence_from_chunk(scored: ScoredRecord) -> EvidenceItem:
     return EvidenceItem(
         text=scored.record.text,
         score=scored.score,
+        retrieval_score=scored.score,
         source_type="chunk",
         kb_id=str(meta.get("kb_id", "")),
         file_id=str(meta.get("file_id", "")),

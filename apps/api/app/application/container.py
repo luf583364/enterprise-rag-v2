@@ -30,7 +30,7 @@ from app.domain.table_facts.registry import InMemoryMappingRegistry, MappingRegi
 from app.domain.table_facts.repository import InMemoryTableFactRepository, TableFactRepository
 from app.domain.table_facts.review_store import InMemoryReviewStore, ReviewStore
 from app.infrastructure.embedding.factory import build_embedding_provider
-from app.infrastructure.embedding.base import embedding_fingerprint
+from app.infrastructure.embedding.base import EmbeddingError, embedding_fingerprint
 from app.infrastructure.db.factory import build_sql_executor
 from app.infrastructure.llm.factory import (
     build_llm_generator,
@@ -87,6 +87,9 @@ class Container:
         self.observability_sink = build_observability_sink(settings)
         self.embedding_provider = build_embedding_provider(settings, app_config)
         self.embedding_fingerprint = embedding_fingerprint(self.embedding_provider)
+        self.embedding_required = bool(app_config.embedding.get("require_provider", False)) and (
+            settings.app_env != "test"
+        )
         self.parser_router = build_parser_router(settings)
         self.file_store = FileStore()
         self.secret_provider = EnvSecretProvider()
@@ -178,7 +181,13 @@ class Container:
         self.generator = build_llm_generator(settings, app_config)
         self.question_decomposer = build_question_decomposer(settings, app_config)
         self.query_rewriter = build_query_rewriter(settings, app_config)
-        self.answer_service = AnswerService(self.retrieval_service, generator=self.generator)
+        self.answer_service = AnswerService(
+            self.retrieval_service,
+            generator=self.generator,
+            generation_config=app_config.generation,
+            context_config=app_config.context,
+            query_policy=app_config.query_policy,
+        )
         self.sql_executor = build_sql_executor(
             settings, app_config, secret_provider=self.secret_provider
         )
@@ -205,6 +214,11 @@ class Container:
         )
 
     def collection_for_kb(self, kb_id: str | None) -> str:
+        if self.embedding_required and self.embedding_provider is None:
+            raise EmbeddingError(
+                "智谱 embedding-3 未配置；请检查 EMBEDDING_API_KEY，"
+                "系统已禁止使用本地 embedding 静默回退。"
+            )
         if self.index_registry is None or not kb_id:
             return _COLLECTION
         self.index_registry.assert_embedding_compatible(kb_id, self.embedding_fingerprint)

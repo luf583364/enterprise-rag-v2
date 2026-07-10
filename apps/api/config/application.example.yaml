@@ -59,6 +59,8 @@ persistence:
   database_url: sqlite:///data/app.db
 
 embedding:
+  allow_fallback: false
+  require_provider: true
   provider_order:
     - zhipu
     - sentence_transformer
@@ -96,7 +98,9 @@ llm:
     retry_delay_seconds: 1.0
     temperature: 0.05
     max_tokens: 2048
-    max_chars: 8000
+    # Token budgets (context + generation) are the real control; this is only
+    # a character-level safety net for extreme prompts.
+    max_chars: 65536
     # GLM-5.x/4.5 think by default: hidden reasoning_content burns the token
     # budget and truncates the visible answer mid-sentence. Disable for grounded
     # Q&A — see docs/learning note 2026-07-09.
@@ -170,7 +174,7 @@ query_policy:
   parameter: {candidate_k: 15, rerank_top_n: 8, context_top_n: 4, max_context_tokens: 6000, max_output_tokens: 1024, strategy: one_shot}
   source: {candidate_k: 15, rerank_top_n: 10, context_top_n: 5, max_context_tokens: 6000, max_output_tokens: 1536, strategy: one_shot}
   method: {candidate_k: 20, rerank_top_n: 12, context_top_n: 6, max_context_tokens: 10000, max_output_tokens: 2048, strategy: one_shot}
-  introduction: {candidate_k: 30, rerank_top_n: 20, context_top_n: 8, max_context_tokens: 12000, max_output_tokens: 6144, strategy: one_shot}
+  introduction: {candidate_k: 30, rerank_top_n: 20, context_top_n: 10, max_context_tokens: 12000, max_output_tokens: 6144, strategy: one_shot}
   comparison: {candidate_k: 40, rerank_top_n: 24, context_top_n: 10, max_context_tokens: 16000, max_output_tokens: 6144, strategy: one_shot}
   list: {candidate_k: 40, rerank_top_n: 30, context_top_n: 30, max_context_tokens: 16000, max_output_tokens: 4096, strategy: one_shot}
   table_aggregation: {candidate_k: 40, rerank_top_n: 30, context_top_n: 30, max_context_tokens: 16000, max_output_tokens: 4096, strategy: one_shot}

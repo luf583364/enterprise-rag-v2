@@ -58,26 +58,53 @@ class GLMGenerator:
             raise ValueError("GLM api key is required")
         self._config = config
 
-    def generate(self, prompt: str, evidence: EvidencePack) -> str:
+    def generate(
+        self,
+        prompt: str,
+        evidence: EvidencePack,
+        *,
+        max_tokens: int | None = None,
+        usage_sink: dict | None = None,
+    ) -> str:
         del evidence
         last_error: Exception | None = None
         attempts = max(1, self._config.retry_times + 1)
         for attempt in range(attempts):
+            attempt_usage: dict | None = {} if isinstance(usage_sink, dict) else None
             try:
-                return self._request(prompt)
+                text = self._request(
+                    prompt,
+                    max_tokens=max_tokens,
+                    usage_sink=attempt_usage,
+                )
+                _merge_usage(usage_sink, attempt_usage)
+                return text
             except Exception as exc:
                 last_error = exc
                 if attempt < attempts - 1:
                     time.sleep(self._config.retry_delay_seconds)
         raise LLMGenerationError(f"glm generation failed: {last_error}") from last_error
 
-    def stream_generate(self, prompt: str, evidence: EvidencePack) -> Iterator[str]:
+    def stream_generate(
+        self,
+        prompt: str,
+        evidence: EvidencePack,
+        *,
+        max_tokens: int | None = None,
+        usage_sink: dict | None = None,
+    ) -> Iterator[str]:
         del evidence
         last_error: Exception | None = None
         attempts = max(1, self._config.retry_times + 1)
         for attempt in range(attempts):
+            attempt_usage: dict | None = {} if isinstance(usage_sink, dict) else None
             try:
-                yield from self._stream_request(prompt)
+                yield from self._stream_request(
+                    prompt,
+                    max_tokens=max_tokens,
+                    usage_sink=attempt_usage,
+                )
+                _merge_usage(usage_sink, attempt_usage)
                 return
             except Exception as exc:
                 last_error = exc
@@ -85,13 +112,19 @@ class GLMGenerator:
                     time.sleep(self._config.retry_delay_seconds)
         raise LLMGenerationError(f"glm stream generation failed: {last_error}") from last_error
 
-    def _request(self, prompt: str) -> str:
+    def _request(
+        self,
+        prompt: str,
+        *,
+        max_tokens: int | None = None,
+        usage_sink: dict | None = None,
+    ) -> str:
         url = f"{self._config.base_url.rstrip('/')}/chat/completions"
         body = {
             "model": self._config.model,
             "messages": [{"role": "user", "content": _shrink(prompt, self._config.max_chars)}],
             "temperature": self._config.temperature,
-            "max_tokens": self._config.max_tokens,
+            "max_tokens": max_tokens if max_tokens is not None else self._config.max_tokens,
             "stream": False,
         }
         _apply_thinking(body, self._config.thinking_type)
@@ -109,15 +142,22 @@ class GLMGenerator:
                 payload = json.loads(response.read().decode("utf-8"))
         except (OSError, urllib.error.HTTPError, json.JSONDecodeError) as exc:
             raise LLMGenerationError(str(exc)) from exc
+        _observe_glm_payload(payload, usage_sink, model=self._config.model)
         return _extract_glm_text(payload)
 
-    def _stream_request(self, prompt: str) -> Iterator[str]:
+    def _stream_request(
+        self,
+        prompt: str,
+        *,
+        max_tokens: int | None = None,
+        usage_sink: dict | None = None,
+    ) -> Iterator[str]:
         url = f"{self._config.base_url.rstrip('/')}/chat/completions"
         body = {
             "model": self._config.model,
             "messages": [{"role": "user", "content": _shrink(prompt, self._config.max_chars)}],
             "temperature": self._config.temperature,
-            "max_tokens": self._config.max_tokens,
+            "max_tokens": max_tokens if max_tokens is not None else self._config.max_tokens,
             "stream": True,
         }
         _apply_thinking(body, self._config.thinking_type)
@@ -134,6 +174,7 @@ class GLMGenerator:
         try:
             with urllib.request.urlopen(request, timeout=self._config.timeout_seconds) as response:
                 for payload in _iter_sse_json_payloads(response):
+                    _observe_glm_payload(payload, usage_sink, model=self._config.model)
                     text = _extract_glm_delta_text(payload)
                     if text:
                         yield text
@@ -145,20 +186,40 @@ class OllamaGenerator:
     def __init__(self, config: OllamaConfig) -> None:
         self._config = config
 
-    def generate(self, prompt: str, evidence: EvidencePack) -> str:
+    def generate(
+        self,
+        prompt: str,
+        evidence: EvidencePack,
+        *,
+        max_tokens: int | None = None,
+        usage_sink: dict | None = None,
+    ) -> str:
         del evidence
         last_error: Exception | None = None
         attempts = max(1, self._config.retry_times + 1)
         for attempt in range(attempts):
+            attempt_usage: dict | None = {} if isinstance(usage_sink, dict) else None
             try:
-                return self._request(prompt)
+                text = self._request(
+                    prompt,
+                    max_tokens=max_tokens,
+                    usage_sink=attempt_usage,
+                )
+                _merge_usage(usage_sink, attempt_usage)
+                return text
             except Exception as exc:
                 last_error = exc
                 if attempt < attempts - 1:
                     time.sleep(self._config.retry_delay_seconds)
         raise LLMGenerationError(f"ollama generation failed: {last_error}") from last_error
 
-    def _request(self, prompt: str) -> str:
+    def _request(
+        self,
+        prompt: str,
+        *,
+        max_tokens: int | None = None,
+        usage_sink: dict | None = None,
+    ) -> str:
         url = f"{self._config.base_url.rstrip('/')}/api/generate"
         body = {
             "model": self._config.model,
@@ -167,7 +228,9 @@ class OllamaGenerator:
             "options": {
                 "temperature": self._config.temperature,
                 "num_ctx": self._config.num_ctx,
-                "num_predict": self._config.num_predict,
+                "num_predict": (
+                    max_tokens if max_tokens is not None else self._config.num_predict
+                ),
             },
         }
         request = urllib.request.Request(
@@ -181,18 +244,32 @@ class OllamaGenerator:
                 payload = json.loads(response.read().decode("utf-8"))
         except (OSError, urllib.error.HTTPError, json.JSONDecodeError) as exc:
             raise LLMGenerationError(str(exc)) from exc
+        _observe_ollama_payload(payload, usage_sink, model=self._config.model)
         text = payload.get("response") if isinstance(payload, dict) else ""
         if not isinstance(text, str):
             raise LLMGenerationError("ollama response missing text")
         return text
 
-    def stream_generate(self, prompt: str, evidence: EvidencePack) -> Iterator[str]:
+    def stream_generate(
+        self,
+        prompt: str,
+        evidence: EvidencePack,
+        *,
+        max_tokens: int | None = None,
+        usage_sink: dict | None = None,
+    ) -> Iterator[str]:
         del evidence
         last_error: Exception | None = None
         attempts = max(1, self._config.retry_times + 1)
         for attempt in range(attempts):
+            attempt_usage: dict | None = {} if isinstance(usage_sink, dict) else None
             try:
-                yield from self._stream_request(prompt)
+                yield from self._stream_request(
+                    prompt,
+                    max_tokens=max_tokens,
+                    usage_sink=attempt_usage,
+                )
+                _merge_usage(usage_sink, attempt_usage)
                 return
             except Exception as exc:
                 last_error = exc
@@ -200,7 +277,13 @@ class OllamaGenerator:
                     time.sleep(self._config.retry_delay_seconds)
         raise LLMGenerationError(f"ollama stream generation failed: {last_error}") from last_error
 
-    def _stream_request(self, prompt: str) -> Iterator[str]:
+    def _stream_request(
+        self,
+        prompt: str,
+        *,
+        max_tokens: int | None = None,
+        usage_sink: dict | None = None,
+    ) -> Iterator[str]:
         url = f"{self._config.base_url.rstrip('/')}/api/generate"
         body = {
             "model": self._config.model,
@@ -209,7 +292,9 @@ class OllamaGenerator:
             "options": {
                 "temperature": self._config.temperature,
                 "num_ctx": self._config.num_ctx,
-                "num_predict": self._config.num_predict,
+                "num_predict": (
+                    max_tokens if max_tokens is not None else self._config.num_predict
+                ),
             },
         }
         request = urllib.request.Request(
@@ -225,6 +310,7 @@ class OllamaGenerator:
                     if not line:
                         continue
                     payload = json.loads(line)
+                    _observe_ollama_payload(payload, usage_sink, model=self._config.model)
                     text = payload.get("response") if isinstance(payload, dict) else ""
                     if isinstance(text, str) and text:
                         yield text
@@ -239,19 +325,147 @@ class FallbackGenerator:
         self._primary = primary
         self._fallback = fallback
 
-    def generate(self, prompt: str, evidence: EvidencePack) -> str:
+    def generate(
+        self,
+        prompt: str,
+        evidence: EvidencePack,
+        *,
+        max_tokens: int | None = None,
+        usage_sink: dict | None = None,
+    ) -> str:
         try:
-            return self._primary.generate(prompt, evidence)
+            if max_tokens is None and usage_sink is None:
+                return self._primary.generate(prompt, evidence)
+            return self._primary.generate(
+                prompt,
+                evidence,
+                max_tokens=max_tokens,
+                usage_sink=usage_sink,
+            )
         except Exception as exc:
             logger.warning("LLM primary failed; falling back to secondary provider: %s", exc)
-            return self._fallback.generate(prompt, evidence)
+            if max_tokens is None and usage_sink is None:
+                return self._fallback.generate(prompt, evidence)
+            return self._fallback.generate(
+                prompt,
+                evidence,
+                max_tokens=max_tokens,
+                usage_sink=usage_sink,
+            )
 
-    def stream_generate(self, prompt: str, evidence: EvidencePack) -> Iterator[str]:
+    def stream_generate(
+        self,
+        prompt: str,
+        evidence: EvidencePack,
+        *,
+        max_tokens: int | None = None,
+        usage_sink: dict | None = None,
+    ) -> Iterator[str]:
         try:
-            yield from self._primary.stream_generate(prompt, evidence)
+            if max_tokens is None and usage_sink is None:
+                yield from self._primary.stream_generate(prompt, evidence)
+                return
+            yield from self._primary.stream_generate(
+                prompt,
+                evidence,
+                max_tokens=max_tokens,
+                usage_sink=usage_sink,
+            )
         except Exception as exc:
             logger.warning("LLM primary stream failed; falling back to secondary provider: %s", exc)
-            yield from self._fallback.stream_generate(prompt, evidence)
+            if max_tokens is None and usage_sink is None:
+                yield from self._fallback.stream_generate(prompt, evidence)
+                return
+            yield from self._fallback.stream_generate(
+                prompt,
+                evidence,
+                max_tokens=max_tokens,
+                usage_sink=usage_sink,
+            )
+
+
+def _observe_glm_payload(
+    payload: Any,
+    usage_sink: dict | None,
+    *,
+    model: str,
+) -> None:
+    if not isinstance(usage_sink, dict) or not isinstance(payload, dict):
+        return
+    try:
+        update: dict[str, Any] = {}
+        choices = payload.get("choices")
+        if isinstance(choices, list) and choices and isinstance(choices[0], dict):
+            finish_reason = choices[0].get("finish_reason")
+            if isinstance(finish_reason, str) and finish_reason:
+                update["finish_reason"] = finish_reason
+        usage = payload.get("usage")
+        if isinstance(usage, dict):
+            _copy_nonnegative_int(usage, "prompt_tokens", update)
+            _copy_nonnegative_int(usage, "completion_tokens", update)
+            details = usage.get("completion_tokens_details")
+            reasoning_tokens = 0
+            if isinstance(details, dict):
+                candidate = _nonnegative_int(details.get("reasoning_tokens"))
+                if candidate is not None:
+                    reasoning_tokens = candidate
+            update["reasoning_tokens"] = reasoning_tokens
+        if update:
+            update["model"] = model
+            usage_sink.update(update)
+    except Exception:
+        return
+
+
+def _observe_ollama_payload(
+    payload: Any,
+    usage_sink: dict | None,
+    *,
+    model: str,
+) -> None:
+    if not isinstance(usage_sink, dict) or not isinstance(payload, dict):
+        return
+    try:
+        update: dict[str, Any] = {}
+        prompt_tokens = _nonnegative_int(payload.get("prompt_eval_count"))
+        completion_tokens = _nonnegative_int(payload.get("eval_count"))
+        finish_reason = payload.get("done_reason")
+        if prompt_tokens is not None:
+            update["prompt_tokens"] = prompt_tokens
+        if completion_tokens is not None:
+            update["completion_tokens"] = completion_tokens
+        if isinstance(finish_reason, str) and finish_reason:
+            update["finish_reason"] = finish_reason
+        if update:
+            update["model"] = model
+            usage_sink.update(update)
+    except Exception:
+        return
+
+
+def _copy_nonnegative_int(source: dict[str, Any], key: str, target: dict[str, Any]) -> None:
+    value = _nonnegative_int(source.get(key))
+    if value is not None:
+        target[key] = value
+
+
+def _nonnegative_int(value: Any) -> int | None:
+    if isinstance(value, bool):
+        return None
+    try:
+        parsed = int(value)
+    except (TypeError, ValueError, OverflowError):
+        return None
+    return parsed if parsed >= 0 else None
+
+
+def _merge_usage(usage_sink: dict | None, attempt_usage: dict | None) -> None:
+    if not isinstance(usage_sink, dict) or not isinstance(attempt_usage, dict):
+        return
+    try:
+        usage_sink.update(attempt_usage)
+    except Exception:
+        return
 
 
 def _extract_glm_text(payload: dict[str, Any]) -> str:

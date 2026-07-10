@@ -27,6 +27,106 @@ def test_glm_generator_streams_sse_delta_tokens(monkeypatch):
     assert chunks == ["你", "好"]
 
 
+def test_glm_stream_captures_usage_finish_reason_and_request_budget(monkeypatch):
+    captured: dict = {}
+    response = _LineResponse(
+        [
+            b'data: {"choices":[{"delta":{"content":"answer"}}]}\n\n',
+            b'data: {"usage":{"prompt_tokens":120,"completion_tokens":64,'
+            b'"completion_tokens_details":{"reasoning_tokens":8}},'
+            b'"choices":[{"delta":{},"finish_reason":"length"}]}\n\n',
+            b"data: [DONE]\n\n",
+        ]
+    )
+
+    def fake_urlopen(request, timeout):
+        captured["body"] = json.loads(request.data.decode("utf-8"))
+        return response
+
+    monkeypatch.setattr("urllib.request.urlopen", fake_urlopen)
+    generator = GLMGenerator(
+        GLMConfig(
+            api_key="test-key",
+            model="glm-test",
+            base_url="http://glm.test",
+            retry_times=0,
+            max_tokens=512,
+        )
+    )
+    usage: dict = {"existing": "preserved"}
+
+    chunks = list(
+        generator.stream_generate(
+            "prompt",
+            EvidencePack(query="q"),
+            max_tokens=123,
+            usage_sink=usage,
+        )
+    )
+
+    assert chunks == ["answer"]
+    assert captured["body"]["max_tokens"] == 123
+    assert usage == {
+        "existing": "preserved",
+        "prompt_tokens": 120,
+        "completion_tokens": 64,
+        "reasoning_tokens": 8,
+        "finish_reason": "length",
+        "model": "glm-test",
+    }
+
+
+def test_glm_stream_uses_config_budget_when_request_budget_is_omitted(monkeypatch):
+    captured: dict = {}
+
+    def fake_urlopen(request, timeout):
+        captured["body"] = json.loads(request.data.decode("utf-8"))
+        return _LineResponse([b"data: [DONE]\n\n"])
+
+    monkeypatch.setattr("urllib.request.urlopen", fake_urlopen)
+    generator = GLMGenerator(
+        GLMConfig(
+            api_key="test-key",
+            base_url="http://glm.test",
+            retry_times=0,
+            max_tokens=777,
+        )
+    )
+
+    list(generator.stream_generate("prompt", EvidencePack(query="q")))
+
+    assert captured["body"] == {
+        "model": "glm-4-flash",
+        "messages": [{"role": "user", "content": "prompt"}],
+        "temperature": 0.05,
+        "max_tokens": 777,
+        "stream": True,
+    }
+
+
+def test_glm_stream_captures_stop_and_ignores_malformed_usage(monkeypatch):
+    response = _LineResponse(
+        [
+            b'data: {"usage":"invalid","choices":[{"delta":{"content":"ok"},'
+            b'"finish_reason":"stop"}]}\n\n',
+            b"data: [DONE]\n\n",
+        ]
+    )
+
+    monkeypatch.setattr("urllib.request.urlopen", lambda request, timeout: response)
+    generator = GLMGenerator(
+        GLMConfig(api_key="test-key", base_url="http://glm.test", retry_times=0)
+    )
+    usage: dict = {}
+
+    chunks = list(
+        generator.stream_generate("prompt", EvidencePack(query="q"), usage_sink=usage)
+    )
+
+    assert chunks == ["ok"]
+    assert usage == {"finish_reason": "stop", "model": "glm-4-flash"}
+
+
 def test_glm_thinking_disabled_is_sent_in_request(monkeypatch):
     # glm-5.1 thinks by default; hidden reasoning burns max_tokens and truncated
     # the visible answer. thinking_type="disabled" must reach the request body.
@@ -78,6 +178,45 @@ def test_ollama_generator_streams_jsonl_tokens(monkeypatch):
     chunks = list(generator.stream_generate("prompt", EvidencePack(query="q")))
 
     assert chunks == ["你", "好"]
+
+
+def test_ollama_stream_captures_best_effort_usage_and_budget(monkeypatch):
+    captured: dict = {}
+    response = _LineResponse(
+        [
+            b'{"response":"ok","done":false}\n',
+            b'{"response":"","done":true,"done_reason":"stop",'
+            b'"prompt_eval_count":12,"eval_count":7}\n',
+        ]
+    )
+
+    def fake_urlopen(request, timeout):
+        captured["body"] = json.loads(request.data.decode("utf-8"))
+        return response
+
+    monkeypatch.setattr("urllib.request.urlopen", fake_urlopen)
+    generator = OllamaGenerator(
+        OllamaConfig(model="ollama-test", base_url="http://ollama.test", retry_times=0)
+    )
+    usage: dict = {}
+
+    chunks = list(
+        generator.stream_generate(
+            "prompt",
+            EvidencePack(query="q"),
+            max_tokens=321,
+            usage_sink=usage,
+        )
+    )
+
+    assert chunks == ["ok"]
+    assert captured["body"]["options"]["num_predict"] == 321
+    assert usage == {
+        "prompt_tokens": 12,
+        "completion_tokens": 7,
+        "finish_reason": "stop",
+        "model": "ollama-test",
+    }
 
 
 class _LineResponse:

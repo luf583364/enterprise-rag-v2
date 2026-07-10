@@ -262,6 +262,7 @@ async def run_chat_stream(
                 answer_service=answer_service,
                 sub_queries=sub_queries,
                 query_log=query_log,
+                query_type=query_class.query_type,
                 span_sink=sink,
                 request_id=request_id,
                 release_id=release_id,
@@ -290,6 +291,7 @@ async def run_chat_stream(
                 db_service=db_service,
                 request_id=request_id,
                 query_log=query_log,
+                query_type=query_class.query_type,
                 role=role,
                 span_sink=sink,
                 release_id=release_id,
@@ -318,6 +320,11 @@ async def run_chat_stream(
             attributes={
                 "chunks": len(query_log.answer_parts),
                 "refused": query_log.refused,
+                "max_output_tokens": query_log.max_output_tokens,
+                "prompt_tokens": query_log.prompt_tokens,
+                "completion_tokens": query_log.completion_tokens,
+                "reasoning_tokens": query_log.reasoning_tokens,
+                "finish_reason": query_log.finish_reason,
             },
             release_id=release_id,
         )
@@ -361,6 +368,11 @@ class _QueryLogState:
     context_dropped_count: int = 0
     context_tokens: int = 0
     context_selection_mode: str = ""
+    max_output_tokens: int = 0
+    prompt_tokens: int = 0
+    completion_tokens: int = 0
+    reasoning_tokens: int = 0
+    finish_reason: str = ""
     refused: bool = False
     reason_codes: list[str] = field(default_factory=list)
     standalone_query: str = ""
@@ -400,6 +412,11 @@ class _QueryLogState:
             context_dropped_count=self.context_dropped_count,
             context_tokens=self.context_tokens,
             context_selection_mode=self.context_selection_mode,
+            max_output_tokens=self.max_output_tokens,
+            prompt_tokens=self.prompt_tokens,
+            completion_tokens=self.completion_tokens,
+            reasoning_tokens=self.reasoning_tokens,
+            finish_reason=self.finish_reason,
             refused=self.refused,
             reason_codes=self.reason_codes,
             standalone_query=self.standalone_query,
@@ -423,6 +440,35 @@ def _observe_retrieval_diagnostics(
     query_log.context_selection_mode = (
         next(iter(modes)) if len(modes) == 1 else "multi_query" if modes else ""
     )
+
+
+def _observe_answer_usage(query_log: _QueryLogState | None, result: AnswerStream) -> None:
+    if query_log is None:
+        return
+    query_log.max_output_tokens = max(
+        query_log.max_output_tokens,
+        _nonnegative_int(result.max_output_tokens),
+    )
+    usage = result.usage
+    if not isinstance(usage, dict):
+        return
+    query_log.prompt_tokens += _nonnegative_int(usage.get("prompt_tokens"))
+    query_log.completion_tokens += _nonnegative_int(usage.get("completion_tokens"))
+    query_log.reasoning_tokens += _nonnegative_int(usage.get("reasoning_tokens"))
+    finish_reason = usage.get("finish_reason")
+    if isinstance(finish_reason, str) and finish_reason:
+        if finish_reason == "length" or query_log.finish_reason != "length":
+            query_log.finish_reason = finish_reason
+
+
+def _nonnegative_int(value: Any) -> int:
+    if isinstance(value, bool):
+        return 0
+    try:
+        parsed = int(value)
+    except (TypeError, ValueError, OverflowError):
+        return 0
+    return max(parsed, 0)
 
 
 def _retrieval_diagnostic_attributes(packs: list[EvidencePack]) -> dict[str, Any]:
@@ -532,6 +578,7 @@ async def _run_doc_answer(
     answer_service: AnswerService | None,
     sub_queries: list[str] | None = None,
     query_log: _QueryLogState | None = None,
+    query_type: str = "unknown",
     span_sink: Any | None = None,
     request_id: str = "",
     release_id: str | None = None,
@@ -548,7 +595,11 @@ async def _run_doc_answer(
     try:
         results = [
             _stream_answer_from_service(
-                answer_service, query, request.kb_id or "", company=company
+                answer_service,
+                query,
+                request.kb_id or "",
+                company=company,
+                query_type=query_type,
             )
             for query in queries
         ]
@@ -627,6 +678,7 @@ async def _run_doc_answer(
                 fallback = _evidence_summary(result.evidence.items)
                 if fallback:
                     yield AnswerDeltaEvent(content=fallback)
+            _observe_answer_usage(query_log, result)
         if not result.refused:
             for item in citation_items_from_evidence(result.evidence.items):
                 # citation_id is list-local (c1, c2, ...), so dedup by content
@@ -896,6 +948,7 @@ async def _run_hybrid_answer(
     db_service: DbService | None,
     request_id: str = "",
     query_log: _QueryLogState | None = None,
+    query_type: str = "unknown",
     role: str | None = None,
     span_sink: Any | None = None,
     release_id: str | None = None,
@@ -912,6 +965,7 @@ async def _run_hybrid_answer(
             resolution.standalone_query,
             request.kb_id or "",
             company=resolution.entities.get("company"),
+            query_type=query_type,
         )
     except Exception:
         _finish_span(
@@ -983,6 +1037,7 @@ async def _run_hybrid_answer(
 
     async for event in _answer_events_from_chunks(doc_result.chunks):
         yield event
+    _observe_answer_usage(query_log, doc_result)
     async for chunk in _stream_text(_db_answer_text(db_result)):
         yield AnswerDeltaEvent(content=chunk)
 
@@ -1006,11 +1061,23 @@ def _stream_answer_from_service(
     kb_id: str,
     *,
     company: str | None = None,
+    query_type: str = "unknown",
 ) -> AnswerStream:
     stream_answer = getattr(answer_service, "stream_answer", None)
     if callable(stream_answer):
-        return stream_answer(query, kb_id, company=company)
-    result = answer_service.answer(query, kb_id, company=company)
+        try:
+            return stream_answer(query, kb_id, company=company, query_type=query_type)
+        except TypeError:
+            return stream_answer(query, kb_id, company=company)
+    try:
+        result = answer_service.answer(
+            query,
+            kb_id,
+            company=company,
+            query_type=query_type,
+        )
+    except TypeError:
+        result = answer_service.answer(query, kb_id, company=company)
     return AnswerStream(
         evidence=result.evidence,
         chunks=iter([_wire_answer(result)]),

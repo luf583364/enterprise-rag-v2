@@ -3,7 +3,7 @@ from pathlib import Path
 
 from fastapi.testclient import TestClient
 
-from app.application.answer_service import AnswerStream
+from app.application.answer_service import AnswerService, AnswerStream
 from app.application.chat_service import run_chat_stream
 from app.application.container import Container, get_container
 from app.core.flags import require_flag
@@ -111,6 +111,194 @@ class _FixedDbService:
             rows=[["RD1731801090025", "5"]],
             query_meta={"query_type": "sales_order", "query_id": "sales_order_detail"},
         )
+
+
+class _OneEvidenceRetrieval:
+    def retrieve(self, query: str, kb_id: str, *, company: str | None = None) -> EvidencePack:
+        del company
+        return EvidencePack(
+            query=query,
+            items=[
+                EvidenceItem(
+                    text="预算测试证据",
+                    score=0.9,
+                    source_type="chunk",
+                    kb_id=kb_id,
+                    file_id="budget-doc",
+                )
+            ],
+            vector_hits=1,
+        )
+
+
+class _BudgetAwareGenerator:
+    def __init__(self) -> None:
+        self.kwargs: dict = {}
+
+    def stream_generate(self, _prompt, _evidence, **kwargs):
+        self.kwargs = kwargs
+        yield "预算回答"
+
+
+class _LegacyStreamingGenerator:
+    def stream_generate(self, _prompt, _evidence):
+        yield "旧生成器回答"
+
+
+class _NoConfigGenerator:
+    def __init__(self) -> None:
+        self.kwargs: dict | None = None
+
+    def stream_generate(self, _prompt, _evidence, **kwargs):
+        self.kwargs = kwargs
+        yield "无配置回答"
+
+
+def _budgeted_answer_service(generator) -> AnswerService:
+    return AnswerService(
+        _OneEvidenceRetrieval(),  # type: ignore[arg-type]
+        generator=generator,
+        generation_config={"default_max_tokens": 4096, "hard_max_tokens": 16384},
+        context_config={"model_context_limit": 128000, "safety_margin_tokens": 2000},
+        query_policy={"summary": {"max_output_tokens": 8192}},
+    )
+
+
+def test_answer_service_passes_summary_budget_to_stream_generator() -> None:
+    generator = _BudgetAwareGenerator()
+    result = _budgeted_answer_service(generator).stream_answer(
+        "总结资料",
+        "kb1",
+        query_type="summary",
+    )
+
+    assert list(result.chunks) == ["预算回答"]
+    assert generator.kwargs["max_tokens"] == 8192
+    assert generator.kwargs["usage_sink"] is result.usage
+    assert result.max_output_tokens == 8192
+    assert result.prompt_tokens_estimate > 0
+
+
+def test_answer_service_typeerror_falls_back_for_legacy_stream_generator() -> None:
+    result = _budgeted_answer_service(_LegacyStreamingGenerator()).stream_answer(
+        "总结资料",
+        "kb1",
+        query_type="summary",
+    )
+
+    assert list(result.chunks) == ["旧生成器回答"]
+
+
+def test_answer_service_without_budget_config_preserves_no_kwargs_call() -> None:
+    generator = _NoConfigGenerator()
+    service = AnswerService(_OneEvidenceRetrieval(), generator=generator)  # type: ignore[arg-type]
+
+    result = service.stream_answer("总结资料", "kb1", query_type="summary")
+
+    assert list(result.chunks) == ["无配置回答"]
+    assert generator.kwargs == {}
+    assert result.max_output_tokens == 0
+    assert result.usage == {}
+
+
+class _UsageDocAnswerService:
+    def stream_answer(
+        self,
+        query: str,
+        kb_id: str,
+        *,
+        company: str | None = None,
+        query_type: str = "unknown",
+    ) -> AnswerStream:
+        del company
+        assert query_type == "introduction"
+        usage: dict = {}
+        evidence = EvidencePack(
+            query=query,
+            items=[
+                EvidenceItem(
+                    text="东华能源观测证据",
+                    score=0.9,
+                    source_type="chunk",
+                    kb_id=kb_id,
+                    file_id="usage-doc",
+                    file_name="usage.txt",
+                )
+            ],
+            vector_hits=1,
+        )
+
+        def chunks():
+            yield "观测回答"
+            usage.update(
+                prompt_tokens=120,
+                completion_tokens=64,
+                reasoning_tokens=8,
+                finish_reason="length",
+            )
+
+        return AnswerStream(
+            evidence=evidence,
+            chunks=chunks(),
+            max_output_tokens=8192,
+            prompt_tokens_estimate=100,
+            usage=usage,
+        )
+
+
+def test_chat_observability_records_consumed_usage_and_preserves_sse_sequence(
+    tmp_path: Path,
+) -> None:
+    sink = JsonlSink(tmp_path)
+    events = _run_events(
+        ChatRequest(message="介绍一下东华能源", kb_id="kb1", stream=True),
+        answer_service=_UsageDocAnswerService(),
+        observability_sink=sink,
+    )
+
+    record = sink.read_queries()[0]
+    answer_span = next(span for span in sink.read_spans() if span.name == "chat.answer")
+    assert record.max_output_tokens == 8192
+    assert record.prompt_tokens == 120
+    assert record.completion_tokens == 64
+    assert record.reasoning_tokens == 8
+    assert record.finish_reason == "length"
+    assert answer_span.attributes["max_output_tokens"] == 8192
+    assert answer_span.attributes["prompt_tokens"] == 120
+    assert answer_span.attributes["completion_tokens"] == 64
+    assert answer_span.attributes["reasoning_tokens"] == 8
+    assert answer_span.attributes["finish_reason"] == "length"
+    assert [event.type for event in events] == [
+        "start",
+        "context",
+        "route",
+        "retrieval",
+        "answer_delta",
+        "citations",
+        "done",
+    ]
+
+
+def test_db_route_does_not_fabricate_generation_usage(tmp_path: Path) -> None:
+    sink = JsonlSink(tmp_path)
+    _run_events(
+        ChatRequest(message="查一下订单RD1731801090025的相关信息", stream=True),
+        db_service=_FixedDbService(),
+        observability_sink=sink,
+    )
+
+    record = sink.read_queries()[0]
+    answer_span = next(span for span in sink.read_spans() if span.name == "chat.answer")
+    assert record.max_output_tokens == 0
+    assert record.prompt_tokens == 0
+    assert record.completion_tokens == 0
+    assert record.reasoning_tokens == 0
+    assert record.finish_reason == ""
+    assert answer_span.attributes["max_output_tokens"] == 0
+    assert answer_span.attributes["prompt_tokens"] == 0
+    assert answer_span.attributes["completion_tokens"] == 0
+    assert answer_span.attributes["reasoning_tokens"] == 0
+    assert answer_span.attributes["finish_reason"] == ""
 
 
 def test_foundation_wiring_preserves_doc_answer_route_and_citations_contract() -> None:

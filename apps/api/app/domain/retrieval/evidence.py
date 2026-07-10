@@ -19,6 +19,7 @@ EvidenceSource = Literal["table_fact", "chunk"]
 class EvidenceItem(BaseModel):
     text: str
     score: float = 0.0
+    retrieval_score: float | None = None
     source_type: EvidenceSource
     kb_id: str
     file_id: str
