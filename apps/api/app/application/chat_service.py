@@ -64,43 +64,6 @@ def _to_context_event(resolution: ContextResolution) -> ContextEvent:
     )
 
 
-async def _generate_reply(
-    resolution: ContextResolution,
-    *,
-    generator: Any | None = None,
-    history: list[Any] | None = None,
-) -> AsyncIterator[str]:
-    """Plain-LLM chat for the `chat` fallback route — this is what the
-    /dialogue page rides on (P0-2, plan doc). Seam is wired; Codex implements
-    the generator branch:
-
-    - Build a plain conversational prompt from `history` (last N turns,
-      role-tagged) + resolution.standalone_query. NO retrieval, NO citations,
-      NO db — this route must never touch the knowledge or DB paths.
-    - Call generator.generate(prompt, EMPTY_EVIDENCE) in a thread
-      (anyio.to_thread.run_sync) — the Generator protocol is sync.
-    - Yield the text in ~64-char chunks (reuse _stream_text).
-    - On generator exception: yield a graceful degraded reply, do not raise
-      (the SSE error event is reserved for pipeline failures, not LLM
-      hiccups — mirror how doc-route refusals read).
-    """
-
-    prompt = _plain_chat_prompt(resolution, history or [])
-    evidence = EvidencePack(query=resolution.standalone_query, items=[])
-    if generator is None:
-        text = (
-            f"当前普通智能对话模型未配置，已收到你的问题：{resolution.standalone_query}。"
-            "本次未调用知识库或数据库；请配置模型后获取完整回答。"
-        )
-    else:
-        try:
-            text = await anyio.to_thread.run_sync(generator.generate, prompt, evidence)
-        except Exception:
-            text = "当前模型服务暂时不可用，请稍后再试。"
-    async for chunk in _stream_text(str(text), chunk_size=64):
-        yield chunk
-
-
 async def _stream_text(text: str, *, chunk_size: int = 64) -> AsyncIterator[str]:
     for start in range(0, len(text), chunk_size):
         yield text[start : start + chunk_size]
