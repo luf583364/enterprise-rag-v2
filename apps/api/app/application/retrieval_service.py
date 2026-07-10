@@ -8,9 +8,13 @@ seam). Kept separate from answering so retrieval can be evaluated on its own
 
 from __future__ import annotations
 
+from typing import Any, Mapping
+
 from app.domain.retrieval.evidence import EvidencePack
 from app.domain.retrieval.planner import RetrievalPlanner
+from app.domain.retrieval.policy import RetrievalPolicy
 from app.domain.retrieval.rerank import NoopReranker, Reranker
+from app.domain.retrieval.selection import CoverageSelector, source_count
 
 
 class RetrievalService:
@@ -19,17 +23,66 @@ class RetrievalService:
         planner: RetrievalPlanner,
         reranker: Reranker | None = None,
         default_top_k: int = 5,
+        query_policy: Mapping[str, Any] | None = None,
+        context_config: Mapping[str, Any] | None = None,
+        min_evidence_score: float = 0.0,
+        embedding_fingerprint: str = "",
     ) -> None:
         self._planner = planner
         self._reranker = reranker or NoopReranker()
         self._default_top_k = max(1, int(default_top_k))
+        context = context_config or {}
+        self._policy = (
+            RetrievalPolicy(
+                query_policy,
+                default_candidate_k=self._default_top_k,
+                default_context_top_n=int(context.get("default_top_n") or self._default_top_k),
+                default_max_context_tokens=int(context.get("max_context_tokens") or 16000),
+            )
+            if query_policy is not None
+            else None
+        )
+        self._selector = CoverageSelector(min_evidence_score=min_evidence_score)
+        self._embedding_fingerprint = embedding_fingerprint
 
     def retrieve(
         self, query: str, kb_id: str, *, company: str | None = None, top_k: int | None = None
     ) -> EvidencePack:
-        effective_top_k = self._default_top_k if top_k is None else max(1, int(top_k))
+        if top_k is not None or self._policy is None:
+            effective_top_k = self._default_top_k if top_k is None else max(1, int(top_k))
+            pack = self._planner.plan(query, kb_id, company=company, top_k=effective_top_k)
+            reranked = self._reranker.rerank(query, pack.items)
+            pack.items = reranked
+            pack.reranked = not isinstance(self._reranker, NoopReranker)
+            pack.embedding_fingerprint = self._embedding_fingerprint
+            return pack
+
+        budget = self._policy.for_query(query)
+        effective_top_k = budget.candidate_k
         pack = self._planner.plan(query, kb_id, company=company, top_k=effective_top_k)
-        reranked = self._reranker.rerank(query, pack.items)
-        pack.items = reranked
+        retrieved = list(pack.items)
+        rerank_input = self._selector.for_rerank(retrieved, budget)
+        rerank_candidates = getattr(self._reranker, "rerank_candidates", None)
+        reranked = (
+            rerank_candidates(query, rerank_input.items)
+            if callable(rerank_candidates)
+            else self._reranker.rerank(query, rerank_input.items)
+        )
+        selected = self._selector.for_context(reranked, budget)
+        pack.items = selected.items
         pack.reranked = not isinstance(self._reranker, NoopReranker)
+        pack.candidate_k = budget.candidate_k
+        pack.retrieved_count = len(retrieved)
+        pack.rerank_top_n = budget.rerank_top_n
+        pack.rerank_input_count = len(rerank_input.items)
+        pack.rerank_output_count = len(reranked)
+        pack.context_default_top_n = budget.context_top_n
+        pack.context_selected_count = len(selected.items)
+        pack.context_dropped_count = max(0, len(reranked) - len(selected.items))
+        pack.context_tokens = selected.tokens
+        pack.context_selection_mode = budget.selection_mode
+        pack.candidate_source_count = source_count(retrieved)
+        pack.selected_source_count = selected.source_count
+        pack.max_chunks_per_source = selected.max_per_source
+        pack.embedding_fingerprint = self._embedding_fingerprint
         return pack

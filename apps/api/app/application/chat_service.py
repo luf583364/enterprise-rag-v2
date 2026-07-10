@@ -351,6 +351,16 @@ class _QueryLogState:
     table_fact_hits: int = 0
     vector_hits: int = 0
     rerank_hits: int = 0
+    candidate_k: int = 0
+    retrieved_count: int = 0
+    rerank_top_n: int = 0
+    rerank_input_count: int = 0
+    rerank_output_count: int = 0
+    context_default_top_n: int = 0
+    context_selected_count: int = 0
+    context_dropped_count: int = 0
+    context_tokens: int = 0
+    context_selection_mode: str = ""
     refused: bool = False
     reason_codes: list[str] = field(default_factory=list)
     standalone_query: str = ""
@@ -380,11 +390,63 @@ class _QueryLogState:
             table_fact_hits=self.table_fact_hits,
             vector_hits=self.vector_hits,
             rerank_hits=self.rerank_hits,
+            candidate_k=self.candidate_k,
+            retrieved_count=self.retrieved_count,
+            rerank_top_n=self.rerank_top_n,
+            rerank_input_count=self.rerank_input_count,
+            rerank_output_count=self.rerank_output_count,
+            context_default_top_n=self.context_default_top_n,
+            context_selected_count=self.context_selected_count,
+            context_dropped_count=self.context_dropped_count,
+            context_tokens=self.context_tokens,
+            context_selection_mode=self.context_selection_mode,
             refused=self.refused,
             reason_codes=self.reason_codes,
             standalone_query=self.standalone_query,
             answer_preview="".join(self.answer_parts),
         )
+
+
+def _observe_retrieval_diagnostics(
+    query_log: _QueryLogState, packs: list[EvidencePack]
+) -> None:
+    query_log.candidate_k = sum(pack.candidate_k for pack in packs)
+    query_log.retrieved_count = sum(pack.retrieved_count for pack in packs)
+    query_log.rerank_top_n = sum(pack.rerank_top_n for pack in packs)
+    query_log.rerank_input_count = sum(pack.rerank_input_count for pack in packs)
+    query_log.rerank_output_count = sum(pack.rerank_output_count for pack in packs)
+    query_log.context_default_top_n = sum(pack.context_default_top_n for pack in packs)
+    query_log.context_selected_count = sum(pack.context_selected_count for pack in packs)
+    query_log.context_dropped_count = sum(pack.context_dropped_count for pack in packs)
+    query_log.context_tokens = sum(pack.context_tokens for pack in packs)
+    modes = {pack.context_selection_mode for pack in packs if pack.context_selection_mode}
+    query_log.context_selection_mode = (
+        next(iter(modes)) if len(modes) == 1 else "multi_query" if modes else ""
+    )
+
+
+def _retrieval_diagnostic_attributes(packs: list[EvidencePack]) -> dict[str, Any]:
+    fingerprints = {
+        pack.embedding_fingerprint for pack in packs if pack.embedding_fingerprint
+    }
+    return {
+        "candidate_k": sum(pack.candidate_k for pack in packs),
+        "retrieved_count": sum(pack.retrieved_count for pack in packs),
+        "rerank_input_count": sum(pack.rerank_input_count for pack in packs),
+        "rerank_output_count": sum(pack.rerank_output_count for pack in packs),
+        "context_selected_count": sum(pack.context_selected_count for pack in packs),
+        "context_tokens": sum(pack.context_tokens for pack in packs),
+        "candidate_source_count": sum(pack.candidate_source_count for pack in packs),
+        "selected_source_count": sum(pack.selected_source_count for pack in packs),
+        "max_chunks_per_source": max(
+            (pack.max_chunks_per_source for pack in packs), default=0
+        ),
+        "embedding_fingerprint": (
+            next(iter(fingerprints))
+            if len(fingerprints) == 1
+            else "multiple" if fingerprints else ""
+        ),
+    }
 
 
 def _record_query_after_done(sink: ObservabilitySink, record: QueryLogRecord) -> None:
@@ -506,6 +568,9 @@ async def _run_doc_answer(
     total_vector = sum(r.evidence.vector_hits for r in results)
     rerank_hits = sum(len(r.evidence.items) if r.evidence.reranked else 0 for r in results)
     all_refused = all(r.refused for r in results)
+    diagnostic_attributes = _retrieval_diagnostic_attributes(
+        [result.evidence for result in results]
+    )
     _finish_span(
         span_sink,
         request_id=request_id,
@@ -518,11 +583,15 @@ async def _run_doc_answer(
             "rerank_hits": rerank_hits,
             "refused": all_refused,
             "sub_questions": len(queries),
+            **diagnostic_attributes,
         },
         release_id=release_id,
     )
     if query_log is not None:
         query_log.refused = all_refused
+        _observe_retrieval_diagnostics(
+            query_log, [result.evidence for result in results]
+        )
 
     yield RetrievalEvent(
         planner="table_fact_first_vector_fallback",
@@ -867,6 +936,7 @@ async def _run_hybrid_answer(
             "vector_hits": doc_result.evidence.vector_hits,
             "rerank_hits": len(doc_result.evidence.items) if doc_result.evidence.reranked else 0,
             "refused": doc_result.refused,
+            **_retrieval_diagnostic_attributes([doc_result.evidence]),
         },
         release_id=release_id,
     )
@@ -905,6 +975,7 @@ async def _run_hybrid_answer(
     if query_log is not None:
         query_log.refused = doc_result.refused and bool(db_result.warnings or not db_result.rows)
         query_log.db_query_id = str(db_result.query_meta.get("query_id") or "") or None
+        _observe_retrieval_diagnostics(query_log, [doc_result.evidence])
 
     yield _retrieval_event_from_answer(doc_result)
     if db_result.rows:

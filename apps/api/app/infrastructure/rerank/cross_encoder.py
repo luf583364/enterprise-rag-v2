@@ -34,9 +34,21 @@ class CrossEncoderReranker:
         self._scorer = scorer  # injectable for tests; lazily built otherwise
 
     def rerank(self, query: str, items: list[EvidenceItem]) -> list[EvidenceItem]:
+        return self._rerank_head(query, items, max(1, self._config.top_n))
+
+    def rerank_candidates(
+        self, query: str, items: list[EvidenceItem]
+    ) -> list[EvidenceItem]:
+        """Rerank an already policy-bounded candidate list in full."""
+
+        return self._rerank_head(query, items, len(items))
+
+    def _rerank_head(
+        self, query: str, items: list[EvidenceItem], top_n: int
+    ) -> list[EvidenceItem]:
         if not items:
             return items
-        head = items[: max(1, self._config.top_n)]
+        head = items[: max(1, top_n)]
         tail = items[len(head) :]
         try:
             scorer = self._scorer or self._load_scorer()

@@ -99,6 +99,15 @@ def test_answer_service_refuses_without_evidence():
     assert "未在知识库中找到" in result.answer
 
 
+def test_retrieval_service_uses_configured_default_top_k():
+    planner = _CapturingPlanner()
+    service = RetrievalService(planner, default_top_k=10)  # type: ignore[arg-type]
+
+    service.retrieve("产品参数", "kb1")
+
+    assert planner.seen_top_k == 10
+
+
 def test_answer_service_streams_generator_tokens():
     generator = _StreamingGenerator()
     service = AnswerService(RetrievalService(_planner()), generator=generator)
@@ -152,3 +161,12 @@ class _StreamingGenerator:
 class _SyncOnlyGenerator:
     def generate(self, _prompt, _evidence):
         return "同步回答"
+
+
+class _CapturingPlanner:
+    def __init__(self) -> None:
+        self.seen_top_k: int | None = None
+
+    def plan(self, _query, _kb_id, *, company=None, top_k=5):
+        self.seen_top_k = top_k
+        return _planner().plan("新创碳谷生产什么型号?", "kb1", company=company, top_k=top_k)

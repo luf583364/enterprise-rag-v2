@@ -37,3 +37,17 @@ class EvidencePack(BaseModel):
     vector_hits: int = 0
     reranked: bool = False
     detected_company: str | None = None
+    candidate_k: int = 0
+    retrieved_count: int = 0
+    rerank_top_n: int = 0
+    rerank_input_count: int = 0
+    rerank_output_count: int = 0
+    context_default_top_n: int = 0
+    context_selected_count: int = 0
+    context_dropped_count: int = 0
+    context_tokens: int = 0
+    context_selection_mode: str = ""
+    candidate_source_count: int = 0
+    selected_source_count: int = 0
+    max_chunks_per_source: int = 0
+    embedding_fingerprint: str = ""

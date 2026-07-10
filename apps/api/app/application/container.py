@@ -30,6 +30,7 @@ from app.domain.table_facts.registry import InMemoryMappingRegistry, MappingRegi
 from app.domain.table_facts.repository import InMemoryTableFactRepository, TableFactRepository
 from app.domain.table_facts.review_store import InMemoryReviewStore, ReviewStore
 from app.infrastructure.embedding.factory import build_embedding_provider
+from app.infrastructure.embedding.base import embedding_fingerprint
 from app.infrastructure.db.factory import build_sql_executor
 from app.infrastructure.llm.factory import (
     build_llm_generator,
@@ -85,6 +86,7 @@ class Container:
         app_config = get_app_config()
         self.observability_sink = build_observability_sink(settings)
         self.embedding_provider = build_embedding_provider(settings, app_config)
+        self.embedding_fingerprint = embedding_fingerprint(self.embedding_provider)
         self.parser_router = build_parser_router(settings)
         self.file_store = FileStore()
         self.secret_provider = EnvSecretProvider()
@@ -168,6 +170,10 @@ class Container:
             self.retrieval_planner,
             reranker=live_reranker,
             default_top_k=retrieval_top_k,
+            query_policy=app_config.query_policy,
+            context_config=app_config.context,
+            min_evidence_score=float(app_config.retrieval.get("min_evidence_score") or 0.0),
+            embedding_fingerprint=self.embedding_fingerprint,
         )
         self.generator = build_llm_generator(settings, app_config)
         self.question_decomposer = build_question_decomposer(settings, app_config)
@@ -194,14 +200,22 @@ class Container:
             self.vector_store,
             self.table_fact_repo,
             collection=_COLLECTION,
-            collection_resolver=self.collection_for_kb,
+            collection_resolver=self.ingestion_collection_for_kb,
             mapping_resolution=self.mapping_resolution,
         )
 
     def collection_for_kb(self, kb_id: str | None) -> str:
         if self.index_registry is None or not kb_id:
             return _COLLECTION
+        self.index_registry.assert_embedding_compatible(kb_id, self.embedding_fingerprint)
         return self.index_registry.active_collection(kb_id)
+
+    def ingestion_collection_for_kb(self, kb_id: str | None) -> str:
+        if self.index_registry is None or not kb_id:
+            return _COLLECTION
+        from app.domain.knowledge_base.index_registry import staging_collection_name
+
+        return staging_collection_name(kb_id)
 
 
 @lru_cache
