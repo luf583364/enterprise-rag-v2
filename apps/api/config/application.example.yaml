@@ -144,6 +144,47 @@ retrieval:
     max_rewrites: 2
     cache_size: 256
 
+context:
+  adaptive: true
+  default_top_n: 10
+  max_top_n: 30
+  max_context_tokens: 16000
+  output_reserve_tokens: 4096
+  safety_margin_tokens: 2000
+  model_context_limit: 128000
+
+generation:
+  default_max_tokens: 4096
+  long_answer_max_tokens: 8192
+  hard_max_tokens: 16384
+
+working_memory:
+  max_effective_turns: 5
+  adaptive_selection: true
+  max_memory_tokens: 4000
+  summary_threshold_tokens: 800
+  long_answer_summary_threshold_tokens: 2000
+
+query_policy:
+  single_fact: {candidate_k: 15, rerank_top_n: 8, context_top_n: 4, max_context_tokens: 6000, max_output_tokens: 1024, strategy: one_shot}
+  parameter: {candidate_k: 15, rerank_top_n: 8, context_top_n: 4, max_context_tokens: 6000, max_output_tokens: 1024, strategy: one_shot}
+  source: {candidate_k: 15, rerank_top_n: 10, context_top_n: 5, max_context_tokens: 6000, max_output_tokens: 1536, strategy: one_shot}
+  method: {candidate_k: 20, rerank_top_n: 12, context_top_n: 6, max_context_tokens: 10000, max_output_tokens: 2048, strategy: one_shot}
+  introduction: {candidate_k: 30, rerank_top_n: 20, context_top_n: 8, max_context_tokens: 12000, max_output_tokens: 6144, strategy: one_shot}
+  comparison: {candidate_k: 40, rerank_top_n: 24, context_top_n: 10, max_context_tokens: 16000, max_output_tokens: 6144, strategy: one_shot}
+  list: {candidate_k: 40, rerank_top_n: 30, context_top_n: 30, max_context_tokens: 16000, max_output_tokens: 4096, strategy: one_shot}
+  table_aggregation: {candidate_k: 40, rerank_top_n: 30, context_top_n: 30, max_context_tokens: 16000, max_output_tokens: 4096, strategy: one_shot}
+  summary: {candidate_k: 50, rerank_top_n: 40, context_top_n: 15, max_context_tokens: 20000, max_output_tokens: 8192, strategy: one_shot}
+  reason_risk: {candidate_k: 20, rerank_top_n: 12, context_top_n: 8, max_context_tokens: 10000, max_output_tokens: 2048, strategy: one_shot}
+  unknown: {candidate_k: 20, rerank_top_n: 12, context_top_n: 8, max_context_tokens: 10000, max_output_tokens: 2048, strategy: one_shot}
+
+answer_strategy:
+  summary_export_row_threshold: 30
+  map_reduce_enabled: false
+  map_reduce_context_token_threshold: 24000
+  map_token_budget: 2048
+  reduce_token_budget: 4096
+
 vectorstore:
   root_dir: data/generated_indexes/vector_doc
   rebuild: true

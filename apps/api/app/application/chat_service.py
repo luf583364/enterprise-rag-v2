@@ -31,6 +31,7 @@ from app.domain.db.slots import extract_slots
 from app.domain.observability.models import QueryLogRecord, utc_now_iso
 from app.domain.observability.sink import NullSink, ObservabilitySink
 from app.domain.observability.span import SpanRecord
+from app.domain.query.classifier import _wants_model_grade_enumeration, classify_query
 from app.domain.retrieval.evidence import EvidencePack
 from app.domain.routing.router import RouteDecision, decide_route
 from app.schemas.chat import ChatRequest, ChatResponse
@@ -215,6 +216,8 @@ async def run_chat_stream(
         span_started, span_start_ts = _start_span()
         slots = extract_slots(resolution.standalone_query)
         query_log.query_type = slots.query_type
+        query_class = classify_query(resolution.standalone_query, slots=slots)
+        query_log.semantic_query_type = query_class.query_type
         decision = decide_route(
             resolution.standalone_query,
             kb_id=request.kb_id,
@@ -343,6 +346,7 @@ class _QueryLogState:
     release_id: str | None = None
     route: str = ""
     query_type: str = "unknown"
+    semantic_query_type: str = ""
     db_query_id: str | None = None
     table_fact_hits: int = 0
     vector_hits: int = 0
@@ -368,6 +372,7 @@ class _QueryLogState:
             request_id=request_id,
             route=self.route,
             query_type=self.query_type,
+            semantic_query_type=self.semantic_query_type,
             kb_id=self.kb_id,
             release_id=self.release_id,
             db_query_id=self.db_query_id,
@@ -600,26 +605,9 @@ def _evidence_summary(items: Any, *, max_items: int = 6) -> str:
     return "根据知识库证据整理：\n" + "\n".join(f"- {text}" for text in texts[:max_items])
 
 
-_ENUM_INTENT_RE = re.compile(r"(哪些|哪几|列出|所有|全部|都有|分别|有没有|多少种|多少款|几种|几款|包含)")
 _COUNT_INTENT_RE = re.compile(r"(多少种|多少款|几种|几款)")
-_MODEL_GRADE_FOCUS_RE = re.compile(r"(型号|牌号|系列|产品)")
-_SPEC_DETAIL_FOCUS_RE = re.compile(
-    r"(拉伸强度|弹性模量|模量|线密度|密度|伸度|价格|报价|参数|性能|尺寸|材质)"
-)
 _SPEC_COLUMN_RE = re.compile(r"规格")
 _GRADE_COLUMN_RE = re.compile(r"牌号")
-
-
-def _wants_model_grade_enumeration(query: str) -> bool:
-    """A "list the 型号/牌号/规格 of a company" question — best answered by the full
-    aggregated table, not the LLM (which grabbed partial rows). Excluded when the
-    turn focuses on a specific spec column (那类问题交给生成模型逐条回答)."""
-
-    return bool(
-        _MODEL_GRADE_FOCUS_RE.search(query)
-        and _ENUM_INTENT_RE.search(query)
-        and not _SPEC_DETAIL_FOCUS_RE.search(query)
-    )
 
 
 def _model_grade_answer(query: str, items: Any) -> str | None:

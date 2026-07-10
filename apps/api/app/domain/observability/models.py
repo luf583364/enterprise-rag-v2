@@ -13,6 +13,7 @@ from typing import Literal
 from pydantic import BaseModel, Field, field_validator
 
 SCHEMA_VERSION = 1
+QUERY_LOG_SCHEMA_VERSION = 2
 ANSWER_PREVIEW_CHARS = 240
 
 _PHONE_RE = re.compile(r"(?<!\d)1[3-9]\d{9}(?!\d)")
@@ -40,16 +41,42 @@ class QueryLogRecord(BaseModel):
     db_query_id: str | None = None
     # P6 reproducibility spine: the pipeline release this request ran under
     # (None when no release snapshot exists — e.g. fresh dev environments).
-    # Additive; schema_version stays 1 for optional-field additions.
     release_id: str | None = None
     latency_ms: int
     table_fact_hits: int = 0
     vector_hits: int = 0
     rerank_hits: int = 0
+    semantic_query_type: str = ""
+    working_memory_total_turns: int = 0
+    working_memory_selected_turns: int = 0
+    working_memory_selection_mode: str = ""
+    working_memory_tokens: int = 0
+    candidate_k: int = 0
+    retrieved_count: int = 0
+    rerank_top_n: int = 0
+    rerank_input_count: int = 0
+    rerank_output_count: int = 0
+    context_default_top_n: int = 0
+    context_selected_count: int = 0
+    context_dropped_count: int = 0
+    context_tokens: int = 0
+    context_selection_mode: str = ""
+    max_output_tokens: int = 0
+    prompt_tokens: int = 0
+    completion_tokens: int = 0
+    reasoning_tokens: int = 0
+    finish_reason: str = ""
+    answer_strategy: str = ""
     refused: bool = False
     reason_codes: list[str] = Field(default_factory=list)
+    standalone_query: str = ""
     answer_preview: str = ""
-    schema_version: int = SCHEMA_VERSION
+    schema_version: int = QUERY_LOG_SCHEMA_VERSION
+
+    @field_validator("standalone_query")
+    @classmethod
+    def _sanitize_query(cls, value: str) -> str:
+        return sanitize_answer_preview(value, max_chars=1000)
 
     @field_validator("answer_preview")
     @classmethod
