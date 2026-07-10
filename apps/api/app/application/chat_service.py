@@ -10,7 +10,7 @@ from __future__ import annotations
 import re
 import time
 import uuid
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Mapping
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from typing import Any
@@ -21,10 +21,12 @@ from pydantic import BaseModel
 from app.api.citations import citation_items_from_evidence
 from app.application.answer_service import AnswerResult, AnswerService, AnswerStream
 from app.application.db_service import DbService
+from app.core.app_config import get_app_config
 from app.domain.context.decomposer import QuestionDecomposer, looks_multi_question
 from app.domain.context.rewriter import QueryRewriter
 from app.domain.context.models import ContextResolution
 from app.domain.context.resolver import resolve_context
+from app.domain.context.working_memory import select_working_memory
 from app.domain.context.window import select_memory_window
 from app.domain.db.models import DbResultDTO
 from app.domain.db.slots import extract_slots
@@ -187,11 +189,42 @@ async def run_chat_stream(
     )
 
     try:
+        memory_config = _working_memory_config()
+        history = select_memory_window(
+            request.history,
+            max_rounds=_memory_rounds(memory_config),
+        )
+        memory_started, memory_start_ts = _start_span()
+        selection = select_working_memory(
+            request.message,
+            history,
+            config=memory_config,
+        )
+        memory = selection.selected_turns
+        query_log.working_memory_total_turns = selection.total_turns
+        query_log.working_memory_selected_turns = selection.selected_count
+        query_log.working_memory_selection_mode = selection.selection_mode
+        query_log.working_memory_tokens = selection.memory_tokens
+        _finish_span(
+            sink,
+            request_id=request_id,
+            name="chat.memory",
+            start_ts=memory_start_ts,
+            started=memory_started,
+            attributes={
+                "total_turns": selection.total_turns,
+                "selected_turns": selection.selected_count,
+                "selection_mode": selection.selection_mode,
+                "memory_tokens": selection.memory_tokens,
+                "relevance_reason": selection.relevance_reason,
+            },
+            release_id=release_id,
+        )
+
         span_started, span_start_ts = _start_span()
-        history = select_memory_window(request.history)
-        resolution = resolve_context(request.message, history)
+        resolution = resolve_context(request.message, memory)
         rewrite_source = "rules" if resolution.inherited_context else "none"
-        rewritten = await _rewrite_with_context(query_rewriter, resolution, history)
+        rewritten = await _rewrite_with_context(query_rewriter, resolution, memory)
         if rewritten is not None:
             resolution = rewritten
             rewrite_source = "llm"
@@ -305,7 +338,7 @@ async def run_chat_stream(
             query_log.observe(event)
             yield event
             async for chunk in _generate_reply(
-                resolution, generator=generator, history=history
+                resolution, generator=generator, history=memory
             ):
                 event = AnswerDeltaEvent(content=chunk)
                 query_log.observe(event)
@@ -354,6 +387,10 @@ class _QueryLogState:
     route: str = ""
     query_type: str = "unknown"
     semantic_query_type: str = ""
+    working_memory_total_turns: int = 0
+    working_memory_selected_turns: int = 0
+    working_memory_selection_mode: str = ""
+    working_memory_tokens: int = 0
     db_query_id: str | None = None
     table_fact_hits: int = 0
     vector_hits: int = 0
@@ -395,6 +432,10 @@ class _QueryLogState:
             route=self.route,
             query_type=self.query_type,
             semantic_query_type=self.semantic_query_type,
+            working_memory_total_turns=self.working_memory_total_turns,
+            working_memory_selected_turns=self.working_memory_selected_turns,
+            working_memory_selection_mode=self.working_memory_selection_mode,
+            working_memory_tokens=self.working_memory_tokens,
             kb_id=self.kb_id,
             release_id=self.release_id,
             db_query_id=self.db_query_id,
@@ -500,6 +541,24 @@ def _record_query_after_done(sink: ObservabilitySink, record: QueryLogRecord) ->
         sink.record_query(record)
     except Exception:
         return None
+
+
+def _working_memory_config() -> Mapping[str, Any]:
+    try:
+        return get_app_config().working_memory
+    except Exception:
+        return {}
+
+
+def _memory_rounds(config: Mapping[str, Any]) -> int:
+    value = config.get("max_effective_turns", 5)
+    if isinstance(value, bool):
+        return 5
+    try:
+        parsed = int(value)
+    except (TypeError, ValueError, OverflowError):
+        return 5
+    return parsed if parsed > 0 else 5
 
 
 def _start_span() -> tuple[float, str]:
