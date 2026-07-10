@@ -30,10 +30,11 @@ from app.domain.context.working_memory import select_working_memory
 from app.domain.context.window import select_memory_window
 from app.domain.db.models import DbResultDTO
 from app.domain.db.slots import extract_slots
+from app.domain.generation.strategy import decide_answer_strategy
 from app.domain.observability.models import QueryLogRecord, utc_now_iso
 from app.domain.observability.sink import NullSink, ObservabilitySink
 from app.domain.observability.span import SpanRecord
-from app.domain.query.classifier import _wants_model_grade_enumeration, classify_query
+from app.domain.query.classifier import QueryClass, _wants_model_grade_enumeration, classify_query
 from app.domain.retrieval.evidence import EvidencePack
 from app.domain.routing.router import RouteDecision, decide_route
 from app.schemas.chat import ChatRequest, ChatResponse
@@ -295,6 +296,7 @@ async def run_chat_stream(
                 answer_service=answer_service,
                 sub_queries=sub_queries,
                 query_log=query_log,
+                query_class=query_class,
                 query_type=query_class.query_type,
                 span_sink=sink,
                 request_id=request_id,
@@ -324,6 +326,7 @@ async def run_chat_stream(
                 db_service=db_service,
                 request_id=request_id,
                 query_log=query_log,
+                query_class=query_class,
                 query_type=query_class.query_type,
                 role=role,
                 span_sink=sink,
@@ -358,6 +361,7 @@ async def run_chat_stream(
                 "completion_tokens": query_log.completion_tokens,
                 "reasoning_tokens": query_log.reasoning_tokens,
                 "finish_reason": query_log.finish_reason,
+                "answer_strategy": query_log.answer_strategy,
             },
             release_id=release_id,
         )
@@ -410,6 +414,7 @@ class _QueryLogState:
     completion_tokens: int = 0
     reasoning_tokens: int = 0
     finish_reason: str = ""
+    answer_strategy: str = ""
     refused: bool = False
     reason_codes: list[str] = field(default_factory=list)
     standalone_query: str = ""
@@ -458,6 +463,7 @@ class _QueryLogState:
             completion_tokens=self.completion_tokens,
             reasoning_tokens=self.reasoning_tokens,
             finish_reason=self.finish_reason,
+            answer_strategy=self.answer_strategy,
             refused=self.refused,
             reason_codes=self.reason_codes,
             standalone_query=self.standalone_query,
@@ -550,6 +556,13 @@ def _working_memory_config() -> Mapping[str, Any]:
         return {}
 
 
+def _answer_strategy_config() -> Mapping[str, Any]:
+    try:
+        return get_app_config().answer_strategy
+    except Exception:
+        return {}
+
+
 def _memory_rounds(config: Mapping[str, Any]) -> int:
     value = config.get("max_effective_turns", 5)
     if isinstance(value, bool):
@@ -637,6 +650,7 @@ async def _run_doc_answer(
     answer_service: AnswerService | None,
     sub_queries: list[str] | None = None,
     query_log: _QueryLogState | None = None,
+    query_class: QueryClass,
     query_type: str = "unknown",
     span_sink: Any | None = None,
     request_id: str = "",
@@ -712,19 +726,29 @@ async def _run_doc_answer(
 
     merged: list[CitationItem] = []
     seen_keys: set[tuple[Any, ...]] = set()
+    strategy_config = _answer_strategy_config()
     for index, (query, result) in enumerate(zip(queries, results, strict=False), start=1):
         if labeled:
             prefix = ("\n\n" if index > 1 else "") + f"问题{index}：{query}\n"
             yield AnswerDeltaEvent(content=prefix)
+        strategy = decide_answer_strategy(
+            query_class,
+            result.evidence.items,
+            config=strategy_config,
+        )
+        if query_log is not None:
+            if strategy.strategy == "summary_export" or not query_log.answer_strategy:
+                query_log.answer_strategy = strategy.strategy
         # Structured-aggregation questions ("有哪些型号/牌号") are answered
         # deterministically from the FULL table-fact set — the LLM only grabbed
         # partial rows and drifted off-topic. This guarantees complete coverage
         # and renders as a real table on the client (markdown table).
-        aggregated = (
-            _model_grade_answer(query, result.evidence.items)
-            if not result.refused and _wants_model_grade_enumeration(query)
-            else None
-        )
+        aggregated = None
+        if not result.refused:
+            if strategy.strategy == "summary_export":
+                aggregated = _summary_export_answer(query, result.evidence.items)
+            elif _wants_model_grade_enumeration(query):
+                aggregated = _model_grade_answer(query, result.evidence.items)
         if aggregated:
             yield AnswerDeltaEvent(content=aggregated)
         else:
@@ -830,6 +854,28 @@ def _model_grade_answer(query: str, items: Any) -> str | None:
     company = _company_from_items(items)
     lead = f"{company}{subject}" if company else subject
     return f"{lead}\n\n" + "\n".join(rows)
+
+
+def _summary_export_answer(query: str, items: Any, *, preview_rows: int = 20) -> str:
+    table_items = [
+        item for item in items if getattr(item, "source_type", "") == "table_fact"
+    ]
+    groups = _group_models_and_fields(table_items)
+    company = _company_from_items(table_items)
+    preview_limit = max(int(preview_rows), 1)
+    preview_items = table_items[:preview_limit]
+    preview_groups = _group_models_and_fields(preview_items)
+    preview_answer = _model_grade_answer(query, preview_items)
+    preview_table = preview_answer.partition("\n\n")[2] if preview_answer else ""
+    lead = (
+        f"{company}相关结构化记录共 {len(table_items)} 条，覆盖 {len(groups)} 个型号。"
+        f"以下为前 {len(preview_groups)} 行预览："
+    )
+    parts = [lead]
+    if preview_table:
+        parts.extend(["", preview_table])
+    parts.extend(["", "结果较多，以上仅为预览；完整结果请使用管理台导出功能获取。"])
+    return "\n".join(parts)
 
 
 def _company_from_items(items: Any) -> str:
@@ -1007,6 +1053,7 @@ async def _run_hybrid_answer(
     db_service: DbService | None,
     request_id: str = "",
     query_log: _QueryLogState | None = None,
+    query_class: QueryClass,
     query_type: str = "unknown",
     role: str | None = None,
     span_sink: Any | None = None,
@@ -1090,13 +1137,29 @@ async def _run_hybrid_answer(
         query_log.db_query_id = str(db_result.query_meta.get("query_id") or "") or None
         _observe_retrieval_diagnostics(query_log, [doc_result.evidence])
 
+    strategy = decide_answer_strategy(
+        query_class,
+        doc_result.evidence.items,
+        config=_answer_strategy_config(),
+    )
+    if query_log is not None:
+        query_log.answer_strategy = strategy.strategy
+
     yield _retrieval_event_from_answer(doc_result)
     if db_result.rows:
         yield _table_event_from_db(db_result)
 
-    async for event in _answer_events_from_chunks(doc_result.chunks):
-        yield event
-    _observe_answer_usage(query_log, doc_result)
+    if strategy.strategy == "summary_export" and not doc_result.refused:
+        yield AnswerDeltaEvent(
+            content=_summary_export_answer(
+                resolution.standalone_query,
+                doc_result.evidence.items,
+            )
+        )
+    else:
+        async for event in _answer_events_from_chunks(doc_result.chunks):
+            yield event
+        _observe_answer_usage(query_log, doc_result)
     async for chunk in _stream_text(_db_answer_text(db_result)):
         yield AnswerDeltaEvent(content=chunk)
 

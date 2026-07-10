@@ -183,7 +183,8 @@ query_policy:
   unknown: {candidate_k: 20, rerank_top_n: 12, context_top_n: 8, max_context_tokens: 10000, max_output_tokens: 2048, strategy: one_shot}
 
 answer_strategy:
-  summary_export_row_threshold: 30
+  # 上海石化 47 行完整表格是业主验收过的必保场景；阈值必须 > 47
+  summary_export_row_threshold: 100
   map_reduce_enabled: false
   map_reduce_context_token_threshold: 24000
   map_token_budget: 2048
