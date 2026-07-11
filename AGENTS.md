@@ -110,3 +110,30 @@ tasks + gate per phase). A phase advances only when its regression gate is green
 New capabilities are guarded by flags: `FF_V2_CHAT_API`, `FF_V2_CONTEXT`,
 `FF_V2_TABLE_FACTS`, `FF_V2_DB`, `FF_V2_OBSERVABILITY`, `FF_V2_UI`. Old behavior
 is not removed until the rollout checklist completes.
+
+## Branching & release strategy
+
+**Trunk-based.** `main` is always deployable — every commit on it must pass the
+review gates above before landing (this has been the de facto practice since
+P0; this section makes it explicit). There is no long-lived `develop` branch.
+
+- **Everyday work** (bug fixes, single-module features, doc updates): commit
+  directly to `main`, following the review gates.
+- **Larger or riskier changesets** (a new subsystem, a multi-file architecture
+  pass): work on a short-lived branch — `feature/<name>` or, for a staged
+  multi-part effort like the answer-budget architecture, `batch/<name>` — with
+  a decision doc under `docs/decisions/` as the spec. Merge to `main` (fast-
+  forward or squash) once the review gates pass, then delete the branch. Don't
+  let one live more than a few days; rebase on `main` if it does.
+- **Releases are tags, not branches.** Cut `vMAJOR.MINOR.PATCH` (SemVer;
+  pre-1.0 minor bumps may carry breaking changes) as an **annotated** tag on
+  `main` once `CHANGELOG.md` and the two `version` fields
+  (`apps/api/pyproject.toml`, `apps/web/package.json`, kept in lockstep) are
+  updated. No dedicated `release/*` branch is needed at this stage — introduce
+  one only if two versions must be patched in parallel.
+- **Hotfixes** against an already-tagged release: branch from the tag
+  (`hotfix/<name>`), fix, tag a new patch version, then merge the branch back
+  into `main` so the fix isn't lost on the next release.
+- Delete merged branches promptly — a stray branch with an unmerged fix is
+  exactly the kind of thing that gets lost (see `git branch -a` before cutting
+  a release and reconcile anything dangling).

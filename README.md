@@ -1,13 +1,34 @@
 # enterprise-rag-v2
 
-V2 of the enterprise AI customer-service / RAG backend. Clean rebuild of V1
+**v0.1.0** · Enterprise AI customer-service / RAG platform. Clean rebuild of V1
 (`E:/TraeWorkStation/AICustomerService/demo`, frozen at tag `v1-baseline`).
 
 - **Governance & rules:** [AGENTS.md](AGENTS.md) — read first.
+- **Changelog:** [CHANGELOG.md](CHANGELOG.md) — what's in each release.
 - **Plan & problem inventory:** Obsidian `东华能源智能客服与知识库管理系统/V2版本_1.md`
   (整合计划 + 三方分工) and `V2版本_2.md` (实战问题统计 + 修复包).
-- **Status:** Phase 0 skeleton. Backend health check + frontend shell run; the
-  chat pipeline, retrieval, DB and observability are stubs filled in P1–P4.
+- **Status:** phases P0–P9 landed, plus a 5-batch answer-quality architecture
+  pass (token/retrieval budgets, working-memory selection, answer strategies).
+  Chat pipeline, ingestion, DB governance, observability, and the admin console
+  are all live; see [CHANGELOG.md](CHANGELOG.md) for the full breakdown and
+  known limitations.
+
+## What's here
+
+- **Chat**: SSE-streamed multi-turn Q&A over documents and governed business
+  data, with deterministic context resolution, an LLM follow-up rewriter,
+  compound-question decomposition, and query-type-aware retrieval/output
+  budgets (see "Answer-quality architecture" in the changelog).
+- **Knowledge base**: async document ingestion (PDF/DOCX/XLSX/TXT/MD, optional
+  OCR), a table-fact index for structured spec/model data, per-KB index
+  versioning.
+- **Governed DB access**: natural-language-to-query over a fixed catalog —
+  no free-text SQL reaches the database, every query is audited.
+- **Observability & governance**: query trace, execution spans, a bad-case
+  review loop feeding a frozen regression set, offline experiments with real
+  IR metrics, release snapshots with reproducible `release_id` stamping.
+- **Admin console**: overview KPIs, live trace, bad-case review, model
+  experiments, retrieval analysis, release management, governance views.
 
 ## Layout
 
