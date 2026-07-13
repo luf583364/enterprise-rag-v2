@@ -24,6 +24,11 @@ dist/
 # runtime-generated observability output (local dev backend)
 /logs/
 
+# local agent/browser validation artifacts
+/.claude/settings.local.json
+/.codex-screens/
+/.tmp/
+
 # manual-validation artifacts (phase reports reference them; contents stay local)
 /tmp/
 
@@ -34,6 +39,8 @@ data/raw_documents/*
 !data/raw_documents/.gitkeep
 data/.raw_documents_file_state.json
 data/app.db
+data/smoke_db.db
+data/smoke_releases/
 
 # os / editor
 .DS_Store

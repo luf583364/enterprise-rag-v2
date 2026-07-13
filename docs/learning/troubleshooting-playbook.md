@@ -15,3 +15,64 @@
 - Verification: P1 manual validation completed CJK payload requests using this method.
 - Next check first: when only Chinese request bodies fail on Windows, retry with `--data-binary @file.json` before debugging backend parsing.
 - Related: `docs/reports/p1_report.md`
+
+## 2026-07-06 Tests inherited root .env and touched the real SQLite demo DB
+
+- Observation: document API tests unexpectedly returned duplicate KB conflicts and used `SqliteKnowledgeRegistry` during a test run.
+- Root cause: `conftest.py` pinned `APP_ENV=test` and FF flags, but did not override `PERSISTENCE_BACKEND` / `DATABASE_URL`, so root `.env` could still route tests to `data/app.db`.
+- Fix: in `apps/api/app/tests/conftest.py`, force `PERSISTENCE_BACKEND=memory` and `DATABASE_URL=sqlite:///:memory:` for every test.
+- Verification: D0-D3 focused tests reached `28 passed`; backend full suite reached `250 passed, 8 skipped`.
+- Next check first: when test state leaks across cases or KB creation is unexpectedly duplicate, inspect persistence backend and database URL before changing application code.
+- Related: `apps/api/app/tests/conftest.py` / `apps/api/app/tests/test_documents_api.py`
+
+## 2026-07-07 Database exception bypasses audit recording
+
+- Phenomenon: Full-system smoke test on a fresh DB ran 70 PASS / 2 FAIL; one failure was a real defect: when a database query hit a real connection failure (not a handled business error), the system returned a refusal but wrote no audit row. No trace, latency 16ms, then the query disappeared.
+- Root cause: Real Oracle/MySQL executors let raw driver exceptions escape. `db_service.execute()` only caught `SqlExecutionError`, so a live driver.connect() failure bypassed `_record_audit()` entirely. InMemory executor never raised driver exceptions, so this latent defect was invisible in unit tests.
+- Fix: Two layers—executors wrap any driver exception into `SqlExecutionError` (oracle_execution_failed / mysql_execution_failed); db_service adds a final audit-boundary except block that logs the stack, writes outcome=error reason=executor_failure, and returns standard refusal text.
+- Verification: Same order query after fix writes audit row (outcome=error, reason=oracle_execution_failed, slot_keys=[order_no], release_id stamped) and returns real refusal text. Smoke verify-restart: 7/7 PASS.
+- Next check first: If a query returns a refusal but audit.jsonl has no row for it, check if executors are catching all driver exceptions (Oracle socket timeout? MySQL auth failure?). If audit is empty for a failed query, the problem is audit-boundary bypass, not business logic.
+- Related: `apps/api/app/application/db_service.py` / `apps/api/app/infrastructure/db/oracle_executor.py` / `apps/api/app/infrastructure/db/mysql_executor.py` / `apps/api/app/tests/test_db_and_routing.py`
+
+## 2026-07-07 Offline experiment behavioral tracks pollute live audit logs
+
+- Phenomenon: Full-system smoke test showed 36 of 37 audit rows in the live audit.jsonl belonged to experiment runs (offline behavioral tracking). The live system had no pollution gate; experiments and production audits shared the same outbox and logger.
+- Root cause: `ExperimentService.run_offline()` swapped the sink to `NullSink` AFTER `Container.__init__()` had already handed the real sink and outbox to `DbService`. The container initialization happened before "offline mode" was known, so the real sink was already in flight in DbService.
+- Fix: New `_offline_container()` method rebuilds the entire service layer with `NullSink` and `outbox=None`, so every offline audit path (db_service.execute → audit record → outbox) is a dead end. The real sink is never handed to offline db_service.
+- Verification: Full experiment run leaves audit.jsonl byte-identical (38 -> 38 lines). Smoke verify-restart: 7/7 PASS. No pollution.
+- Next check first: If live audit.jsonl contains rows you did not expect, grep for `experiment` in the code path. Check if the audit sink was set *after* the service was initialized. Audit isolation must be structural (rebuild the container), not syntactic (swap a flag).
+- Related: `apps/api/app/application/experiment_service.py` / `apps/api/app/tests/test_retrieval_experiments.py`
+
+## 2026-07-08 Multi-turn follow-up loses topic — evidence found but answer is empty or off-topic
+
+- Phenomenon: A terse follow-up ("分别有哪些型号") after a substantive turn returned an empty/wrong answer with citations still attached. A first fix (topic inheritance in `resolve_context`) was applied and verified with unit tests, but the user reported it was still broken on the next similar question ("分别有哪些牌号").
+- Root cause: three independent bottlenecks in the same pipeline, not one — (1) `resolve_context` only inherited topic for four narrow regex patterns; a subject-less follow-up fell through to `new_question` with no inheritance; (2) once topic inheritance was fixed, the retrieval evidence builder (`planner.py._evidence_from_fact`) assembled text from `company+product_model+specification` and silently dropped `row_text`, the only field carrying the "牌号" the user actually asked about; (3) the LLM intermittently generated empty text for table-heavy grounded prompts regardless of (1)/(2), a wrong-inputs symptom that superficially looked identical to a wrong-retrieval symptom.
+- Fix: layered — deterministic subject-less-follow-up detector in the resolver (folds prior topic + company into the query); prefer `row_text` in evidence assembly; add a deterministic table-aggregation path in `chat_service.py` that answers "list model/grade" questions directly from full evidence instead of trusting the generator.
+- Verification: new resolver unit tests (screenshot case + variants + a regression guard for self-contained questions); cross-checked evidence assembly and the aggregated answer against the real `data/app.db` table facts, output matched the source spreadsheet exactly.
+- Next check first: when a multi-turn answer is empty/wrong but citations exist, don't assume it's one bug — check independently whether (a) `standalone_query` actually contains the prior topic, (b) the evidence text actually contains the field being asked about, and (c) the generator's raw output for that exact grounded prompt is non-empty. A "second fix that doesn't work" after a real first fix is often bottleneck #2 or #3, not a failed #1.
+- Related: `apps/api/app/domain/context/resolver.py` / `apps/api/app/domain/retrieval/planner.py` / `apps/api/app/application/chat_service.py` / `apps/api/app/tests/test_context_resolver.py`
+
+## 2026-07-09 GLM thinking mode silently eats max_tokens and truncates the answer
+
+- Phenomenon: grounded doc answers cut off mid-sentence ("介绍一下东华能源" stopped at ~150 chars) after a ~35s wait; retrieval was correct (route=doc, right docs cited), not refused, no error. User suspected top_k / retrieval.
+- Root cause: `GLM_MODEL=glm-5.1` is a thinking model. It streams `reasoning_content` (thinking) that our SSE delta parser (`_extract_glm_delta_text`) ignores — but those reasoning tokens still count against `max_tokens`. On an open-ended answer, thinking consumed most of the 1500-token budget and the visible answer hit the cap mid-content. The 35s was the thinking time.
+- Diagnosis method (do this, don't guess): fire a live A/B with the configured key+model, measuring reasoning_content chars vs content chars vs finish_reason. Prompt "用200字介绍北京", max_tokens=1500: thinking ON → 23.3s, reasoning=1605, content=200; `thinking:{type:disabled}` → 11.1s, reasoning=0, content=252. The tell in the query log: truncation length varied per request (151 vs 240 chars) ⇒ dynamic budget drain, not a fixed max_tokens cutoff (which truncates at a constant token count) and not a stream drop (that would raise).
+- Fix: `GLMConfig.thinking_type` + `_apply_thinking(body, type)` sending `{"thinking":{"type":"disabled"}}`; set `thinking_type: disabled` + `max_tokens 1500→2048` on the glm config. NOT just raising max_tokens (that keeps the 35s think). Verified end-to-end: same query 35s/~150 chars truncated → 22s/1292 chars ending in 。
+- Next check first: answer short/slow/mid-sentence with retrieval fine → check if the model is a reasoning/thinking model and whether reasoning_content is present; measure its token share before touching max_tokens or top_k. `thinking:disabled` is accepted by glm-5.1 and glm-4-flash. Requires backend restart.
+- Related: `apps/api/app/infrastructure/llm/generator.py` (`_apply_thinking`, `_extract_glm_delta_text`) / `factory.py` / `config/application.local.yaml` / `app/tests/test_llm_streaming.py`
+
+## 2026-07-09 Oracle thin-mode incompatibility masquerades as "未查到匹配记录"
+
+- Phenomenon: every order query (route=db, slot extracted correctly) returned "未查到匹配记录" as if the order didn't exist. But the audit log showed `outcome=error, reason=oracle_execution_failed` for the same requests — never a zero-row success.
+- Root cause (two layers): (1) the dev Oracle servers (diss2 / dheexp) are too old for python-oracledb *thin* mode — connect fails with `DPY-3010`; thick mode needs an Instant Client dir via `oracle_client_lib_dir`, which was unset. (2) `chat_service._db_answer_text` had no branch for executor-failure warning codes, so `oracle_execution_failed` fell through to the empty-rows text — a connection failure shown as "no data".
+- Fix: `_has_execution_failure(warnings)` → honest "数据库查询失败（连接或执行错误）…" instead of the no-rows text; added `oracle_client_lib_dir: ${ORACLE_CLIENT_LIB_DIR}` to both DB slots (empty=thin, set=thick). Display half verified by test; thick-mode connect needs a user-side Instant Client download.
+- Next check first: order query says "未查到匹配记录" → grep `logs/query_log/audit.jsonl` for that request's `reason`. `oracle_execution_failed`/`*_execution_failed` = the DB never executed (connection/driver), NOT an empty result; check thin-vs-thick and DPY error codes before suspecting the data.
+- Related: `apps/api/app/application/chat_service.py` (`_db_answer_text`, `_has_execution_failure`) / `apps/api/app/infrastructure/db/oracle_executor.py` / `config/application.local.yaml`
+## 2026-07-10｜Reranker 覆写 score 导致覆盖阈值语义漂移
+
+- 现象：来源覆盖选择使用相对分数门槛时，接入 cross-encoder 后候选来源可能被异常放大或过滤，排序本身看似正常。
+- 根因：reranker 把 `EvidenceItem.score` 从原始检索相似度覆写为 logit；CoverageSelector 又把同一字段当原始相关度做覆盖资格判断，一个字段承担了两个分数语义。
+- 修复：新增并保留 `retrieval_score`；覆盖资格使用原始检索分数，最终排序继续使用 rerank 后的 `score`。
+- 验证：Batch 3 的 retrieval coverage 专项与全量 API 回归通过，提交 `e2e1033`。
+- 下次优先检查：接入新 reranker 后若来源覆盖变化，先核对分数字段是否被覆写，以及阈值比较使用的是哪一阶段的分数。
+- 关联：`domain/retrieval/evidence.py` / `planner.py` / `selection.py` / `test_retrieval_coverage.py`

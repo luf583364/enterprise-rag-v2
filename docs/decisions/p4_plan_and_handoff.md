@@ -25,6 +25,7 @@ Do them in order. A is greenfield-safe; C's admin routes depend on B's auth.
 - `QueryLogRecord`: `request_id`, `ts` (UTC iso), `route`, `query_type`,
   `kb_id|None`, `db_query_id|None`, `latency_ms`, `table_fact_hits`,
   `vector_hits`, `rerank_hits`, `refused: bool`, `reason_codes: list[str]`,
+  `standalone_query: str` (sanitized; legacy rows may be empty),
   `answer_preview: str` (≤ configurable chars, **no raw evidence dump**),
   `schema_version: int`.
 - `AuditRecord` (DB governance Stage 3): `request_id`, `ts`, `db_slot`,
@@ -55,6 +56,13 @@ Do them in order. A is greenfield-safe; C's admin routes depend on B's auth.
 - `GET /api/observability/badcases?status=pending|promoted`.
 - `POST /api/observability/badcases/{id}/promote` (human action; runs isolation
   check; **this one needs auth — depends on P4-B**, leave behind the flag + a TODO).
+- `POST /api/observability/bad-candidates/{request_id}/capture` (API-key
+  protected): human captures an auto-screened candidate into the pending
+  bad-case queue with `label`, `target_module`, optional `expected_answer`, and
+  optional `note`; duplicate captures are idempotent by `source_request_id`.
+- `PATCH /api/observability/badcases/{id}/review` (API-key protected): human
+  saves pending-case review metadata before promote/reject; terminal cases are
+  immutable.
 
 **Acceptance:** OBS01–03 cases; live SSE timing/contract unchanged (regression
 green); no PII/paths in logs; sink off by default; DB audit emitted for every
