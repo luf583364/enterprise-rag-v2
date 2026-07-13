@@ -20,6 +20,7 @@ from pydantic import BaseModel
 
 from app.api.citations import citation_items_from_evidence
 from app.application.answer_service import AnswerResult, AnswerService, AnswerStream
+from app.application.business_service import BusinessService
 from app.application.db_service import DbService
 from app.core.app_config import get_app_config
 from app.domain.context.decomposer import QuestionDecomposer, looks_multi_question
@@ -143,7 +144,14 @@ async def run_chat_stream(
     release_id: str | None = None,
     evidence_store: Any | None = None,
     emit_retrieval_progress: bool | None = None,
+    business_service: BusinessService | None = None,
 ) -> AsyncIterator[BaseModel]:
+    if request.workspace_mode == "business":
+        service = business_service or BusinessService(generator=generator)
+        async for event in service.stream(request):
+            yield event
+        return
+
     request_id = str(uuid.uuid4())
     started = time.monotonic()
     sink = observability_sink or NullSink()

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from pydantic import BaseModel, Field
 
+from app.domain.workspace.models import WorkspaceMode
 from app.schemas.events import CitationItem
 
 
@@ -19,6 +20,7 @@ class ChatRequest(BaseModel):
     collection_name: str | None = None
     history: list[ChatTurn] = Field(default_factory=list)
     stream: bool = True
+    workspace_mode: WorkspaceMode = "knowledge"
 
 
 class ChatResponse(BaseModel):

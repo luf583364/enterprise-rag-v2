@@ -58,6 +58,21 @@ persistence:
   backend: memory
   database_url: sqlite:///data/app.db
 
+# Batch 2 semantic-layer fixture only. No Analytics runtime path reads this
+# setting yet; production Oracle mapping remains explicitly disabled.
+analytics:
+  enabled: true
+  smoke_db_path: data/sales_smoke.db
+  production_source_binding_enabled: false
+  narrative_mode: template
+  narrative_banned_terms:
+    - "导致"
+    - "原因是"
+    - "必须"
+    - "建议立即"
+    - "预测"
+    - "风险很高"
+
 embedding:
   allow_fallback: false
   require_provider: true

@@ -1,0 +1,75 @@
+{
+  "dataset": {
+    "reference_month": "2025-12",
+    "status_filter": "completed",
+    "seed": 20260713,
+    "decimal_serialization": "string"
+  },
+  "golden_questions": [
+    {
+      "id": "current_month_sales_amount",
+      "query": "SELECT printf('%.2f', SUM(sales_amount)) FROM sales_orders WHERE substr(sale_date, 1, 7) = '2025-12' AND order_status = 'completed'",
+      "expected": [["33775.89"]]
+    },
+    {
+      "id": "current_month_order_count",
+      "query": "SELECT CAST(COUNT(DISTINCT order_id) AS TEXT) FROM sales_orders WHERE substr(sale_date, 1, 7) = '2025-12' AND order_status = 'completed'",
+      "expected": [["7"]]
+    },
+    {
+      "id": "last_12_month_sales_trend",
+      "query": "SELECT substr(sale_date, 1, 7), printf('%.2f', SUM(sales_amount)) FROM sales_orders WHERE sale_date >= '2025-01-01' AND sale_date < '2026-01-01' AND order_status = 'completed' GROUP BY 1 ORDER BY 1",
+      "expected": [["2025-01", "27887.51"], ["2025-02", "30897.46"], ["2025-03", "21018.93"], ["2025-04", "26874.07"], ["2025-05", "24755.52"], ["2025-06", "27685.94"], ["2025-07", "37923.30"], ["2025-08", "22087.71"], ["2025-09", "32689.00"], ["2025-10", "23646.78"], ["2025-11", "26844.39"], ["2025-12", "33775.89"]]
+    },
+    {
+      "id": "current_month_yoy_percent",
+      "query": "SELECT printf('%.2f', (SUM(CASE WHEN substr(sale_date, 1, 7) = '2025-12' THEN sales_amount END) / SUM(CASE WHEN substr(sale_date, 1, 7) = '2024-12' THEN sales_amount END) - 1) * 100) FROM sales_orders WHERE substr(sale_date, 1, 7) IN ('2024-12', '2025-12') AND order_status = 'completed'",
+      "expected": [["8.16"]]
+    },
+    {
+      "id": "current_month_mom_percent",
+      "query": "SELECT printf('%.2f', (SUM(CASE WHEN substr(sale_date, 1, 7) = '2025-12' THEN sales_amount END) / SUM(CASE WHEN substr(sale_date, 1, 7) = '2025-11' THEN sales_amount END) - 1) * 100) FROM sales_orders WHERE substr(sale_date, 1, 7) IN ('2025-11', '2025-12') AND order_status = 'completed'",
+      "expected": [["25.82"]]
+    },
+    {
+      "id": "top_10_customers",
+      "query": "SELECT customer_id, customer_name, printf('%.2f', SUM(sales_amount)) FROM sales_orders WHERE order_status = 'completed' GROUP BY customer_id, customer_name ORDER BY SUM(sales_amount) DESC, customer_id LIMIT 10",
+      "expected": [["C010", "Customer 10", "35087.18"], ["C020", "Customer 20", "32093.49"], ["C014", "Customer 14", "31801.86"], ["C007", "Customer 07", "31599.14"], ["C018", "Customer 18", "31027.06"], ["C022", "Customer 22", "30716.06"], ["C005", "Customer 05", "30651.29"], ["C016", "Customer 16", "28923.21"], ["C006", "Customer 06", "28219.23"], ["C021", "Customer 21", "28207.39"]]
+    },
+    {
+      "id": "current_month_regional_sales_share",
+      "query": "SELECT region, printf('%.2f', SUM(sales_amount)), printf('%.2f', SUM(sales_amount) * 100 / (SELECT SUM(sales_amount) FROM sales_orders WHERE substr(sale_date, 1, 7) = '2025-12' AND order_status = 'completed')) FROM sales_orders WHERE substr(sale_date, 1, 7) = '2025-12' AND order_status = 'completed' GROUP BY region ORDER BY region",
+      "expected": [["East", "11726.80", "34.72"], ["North", "5877.12", "17.40"], ["South", "9359.57", "27.71"], ["West", "6812.40", "20.17"]]
+    },
+    {
+      "id": "largest_month_over_month_product_decline",
+      "query": "WITH monthly AS (SELECT product_id, product_name, substr(sale_date, 1, 7) AS month, SUM(sales_amount) AS amount FROM sales_orders WHERE order_status = 'completed' AND substr(sale_date, 1, 7) IN ('2025-11', '2025-12') GROUP BY product_id, product_name, month), paired AS (SELECT product_id, product_name, SUM(CASE WHEN month = '2025-11' THEN amount ELSE 0 END) AS november_amount, SUM(CASE WHEN month = '2025-12' THEN amount ELSE 0 END) AS december_amount FROM monthly GROUP BY product_id, product_name) SELECT product_id, product_name, printf('%.2f', november_amount), printf('%.2f', december_amount), printf('%.2f', december_amount - november_amount) FROM paired ORDER BY december_amount - november_amount ASC, product_id LIMIT 1",
+      "expected": [["P300", "Resin A", "11448.28", "0.00", "-11448.28"]]
+    },
+    {
+      "id": "unknown_region_sales_share",
+      "query": "SELECT COALESCE(region, '未知区域'), printf('%.2f', SUM(sales_amount)), printf('%.2f', SUM(sales_amount) * 100 / (SELECT SUM(sales_amount) FROM sales_orders WHERE order_status = 'completed')) FROM sales_orders WHERE order_status = 'completed' AND region IS NULL GROUP BY COALESCE(region, '未知区域')",
+      "expected": [["未知区域", "8603.64", "1.33"]]
+    },
+    {
+      "id": "sales_quantity_grouped_by_unit",
+      "query": "SELECT quantity_unit, printf('%.3f', SUM(quantity)) FROM sales_orders WHERE order_status = 'completed' AND quantity IS NOT NULL AND quantity_unit IS NOT NULL GROUP BY quantity_unit ORDER BY quantity_unit",
+      "expected": [["piece", "1426.000"], ["ton", "2528.000"]]
+    },
+    {
+      "id": "quantity_rows_excluded_for_missing_unit",
+      "query": "SELECT CAST(COUNT(*) AS TEXT) FROM sales_orders WHERE order_status = 'completed' AND quantity IS NOT NULL AND quantity_unit IS NULL",
+      "expected": [["6"]]
+    }
+  ],
+  "negative_cases": [
+    {
+      "id": "cross_unit_quantity_without_conversion",
+      "input": {
+        "quantity_units": ["ton", "piece"],
+        "conversion_table_ref": null
+      },
+      "expected_error": "cross-unit quantity aggregation requires a conversion table"
+    }
+  ]
+}

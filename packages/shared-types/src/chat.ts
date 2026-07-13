@@ -13,6 +13,7 @@ export interface ChatRequest {
   collection_name?: string | null;
   history?: ChatTurn[];
   stream?: boolean;
+  workspace_mode?: "knowledge" | "business";
 }
 
 export interface ChatResponse {

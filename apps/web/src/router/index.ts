@@ -14,6 +14,11 @@ export const router = createRouter({
     { path: "/dialogue", name: "dialogue", component: DialogueView },
     { path: "/qa", name: "qa", component: ChatView },
     {
+      path: "/business",
+      name: "business",
+      component: () => import("@/views/BusinessView.vue"),
+    },
+    {
       path: "/knowledge",
       name: "knowledge",
       component: () => import("@/views/KnowledgeView.vue"),

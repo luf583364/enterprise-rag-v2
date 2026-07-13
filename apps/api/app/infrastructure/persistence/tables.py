@@ -141,6 +141,9 @@ class SessionRow(Base):
 
     session_id: Mapped[str] = mapped_column(String(64), primary_key=True)
     session_type: Mapped[str] = mapped_column(String(16), index=True)  # dialogue|qa
+    workspace_mode: Mapped[str] = mapped_column(
+        String(16), default="knowledge", server_default="knowledge"
+    )
     title: Mapped[str] = mapped_column(String(256), default="")
     created_at: Mapped[str] = mapped_column(String(64), default="")
     updated_at: Mapped[str] = mapped_column(String(64), default="")
@@ -151,6 +154,9 @@ class MessageRow(Base):
 
     message_id: Mapped[str] = mapped_column(String(64), primary_key=True)
     session_id: Mapped[str] = mapped_column(String(64), index=True)
+    workspace_mode: Mapped[str] = mapped_column(
+        String(16), default="knowledge", server_default="knowledge"
+    )
     role: Mapped[str] = mapped_column(String(16))  # user|assistant
     content: Mapped[str] = mapped_column(Text, default="")
     citations_json: Mapped[list[Any] | None] = mapped_column(JSON, nullable=True)

@@ -12,6 +12,7 @@ from functools import lru_cache
 from pathlib import Path
 
 from app.application.answer_service import AnswerService
+from app.application.business_service import BusinessService
 from app.application.db_service import DbService
 from app.application.ingestion_service import IngestionService
 from app.application.mapping_resolution_service import MappingResolutionService
@@ -200,6 +201,7 @@ class Container:
             release_id=self.release_id,
             outbox=self.outbox,
         )
+        self.business_service = BusinessService(generator=self.generator)
         if self.outbox is not None:
             drain(self.outbox, self.observability_sink, batch=100)
         # TM-1: tables are auto-inferred; high-confidence → facts, low → review

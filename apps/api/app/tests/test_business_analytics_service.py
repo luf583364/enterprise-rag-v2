@@ -1,0 +1,142 @@
+from __future__ import annotations
+
+import asyncio
+from pathlib import Path
+from types import SimpleNamespace
+
+from fastapi.testclient import TestClient
+
+from app.api.auth import resolve_role
+from app.application.business_service import (
+    BusinessAnalyticsRequest,
+    BusinessService,
+)
+from app.application.container import get_container
+from app.core.flags import require_flag
+from app.domain.analytics.narrative import CAUSAL_BOUNDARY_MESSAGE, SECTION_LABELS
+from app.domain.observability.models import AuditRecord
+from app.main import create_app
+from app.schemas.chat import ChatRequest
+from app.schemas.events import AnswerDeltaEvent, TableEvent
+from scripts.seed_sales_smoke_db import seed_sales_smoke_db
+
+
+class _AuditSink:
+    def __init__(self) -> None:
+        self.audits: list[AuditRecord] = []
+
+    def record_audit(self, record: AuditRecord) -> None:
+        self.audits.append(record)
+
+    def record_query(self, _record) -> None:
+        return None
+
+    def record_span(self, _record) -> None:
+        return None
+
+
+def _service(tmp_path: Path, *, sink: _AuditSink | None = None) -> BusinessService:
+    database_path = tmp_path / "sales_smoke.db"
+    seed_sales_smoke_db(database_path)
+    return BusinessService(database_path=database_path, observability_sink=sink)
+
+
+def test_role_policy_changes_returned_fields_and_denied_access_is_audited(tmp_path: Path):
+    sink = _AuditSink()
+    service = _service(tmp_path, sink=sink)
+    request = BusinessAnalyticsRequest(message="本月销售额和订单数")
+
+    admin = asyncio.run(service.analyze(request, role="admin", request_id="admin-request"))
+    viewer = asyncio.run(service.analyze(request, role="viewer", request_id="viewer-request"))
+    guest = asyncio.run(service.analyze(request, role="guest", request_id="guest-request"))
+
+    assert admin.result is not None
+    assert [item["metric_id"] for item in admin.result.kpis] == [
+        "sales_amount_total",
+        "order_count",
+    ]
+    assert viewer.result is not None
+    assert [item["metric_id"] for item in viewer.result.kpis] == ["order_count"]
+    assert viewer.result.tables[0]["columns"] == ["order_count"]
+    assert viewer.warnings == ["field_access_filtered"]
+    assert guest.result is None
+    assert guest.warnings == ["access_denied"]
+    denied = next(record for record in sink.audits if record.request_id == "guest-request")
+    assert denied.outcome == "denied"
+    assert denied.reason.startswith("access_denied:")
+    assert denied.slot_keys == []
+
+
+def test_causal_question_returns_frozen_text_without_llm_or_structured_result(tmp_path: Path):
+    response = asyncio.run(
+        _service(tmp_path).analyze(BusinessAnalyticsRequest(message="为什么销量下降"), role="admin")
+    )
+
+    assert response.result is None
+    assert response.narrative == CAUSAL_BOUNDARY_MESSAGE
+    assert response.decision.reason == "causal_question_boundary"
+
+
+def test_business_lookup_uses_governed_query_and_viewer_does_not_receive_price(tmp_path: Path):
+    service = _service(tmp_path)
+
+    async def collect():
+        return [
+            event
+            async for event in service.stream(
+                ChatRequest(
+                    message="查询订单 SM2024010001",
+                    workspace_mode="business",
+                ),
+                role="viewer",
+            )
+        ]
+
+    events = asyncio.run(collect())
+    table = next(event for event in events if isinstance(event, TableEvent))
+
+    assert table.columns == ["order_id", "sale_date", "order_status", "company_id"]
+    assert table.rows[0][0] == "SM2024010001"
+    assert "sales_amount" not in table.columns
+
+
+def test_business_analytics_route_returns_decimal_strings_and_fixed_sections(
+    tmp_path: Path, monkeypatch
+):
+    service = _service(tmp_path)
+    monkeypatch.setattr("app.api.chat._business_service", lambda _container: service)
+    app = create_app()
+    app.dependency_overrides[get_container] = lambda: SimpleNamespace()
+    app.dependency_overrides[resolve_role] = lambda: "admin"
+    app.dependency_overrides[require_flag("chat_api")] = lambda: None
+
+    with TestClient(app) as client:
+        response = client.post(
+            "/api/business/analytics",
+            json={"message": "本月销售额", "narrative_mode": "template"},
+        )
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["result"]["kpis"][0]["value"] == "33775.89"
+    assert all(f"【{label}】" in body["narrative"] for label in SECTION_LABELS)
+
+
+def test_business_sse_analysis_emits_structured_table_without_not_ready_warning(tmp_path: Path):
+    service = _service(tmp_path)
+
+    async def collect():
+        return [
+            event
+            async for event in service.stream(
+                ChatRequest(message="本月销售额", workspace_mode="business"),
+                role="admin",
+            )
+        ]
+
+    events = asyncio.run(collect())
+
+    assert any(isinstance(event, TableEvent) for event in events)
+    answer = "".join(event.content for event in events if isinstance(event, AnswerDeltaEvent))
+    assert "【核心指标】" in answer
+    assert "尚未开放" not in answer

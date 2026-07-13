@@ -41,6 +41,7 @@ data/.raw_documents_file_state.json
 data/app.db
 data/smoke_db.db
 data/smoke_releases/
+apps/api/data/sales_smoke.db
 
 # os / editor
 .DS_Store

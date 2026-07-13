@@ -1,0 +1,91 @@
+{
+  "appUrl": "http://127.0.0.1:5173",
+  "facts": {
+    "hasKpi": true,
+    "hasTable": true,
+    "hasSource": true,
+    "hasChartCanvas": true,
+    "recommendedTriggered": true
+  },
+  "uiCases": [
+    {
+      "id": "sales_amount",
+      "question": "本月销售额是多少？",
+      "expected": [
+        "¥33,775.89"
+      ]
+    },
+    {
+      "id": "order_count",
+      "question": "本月订单数是多少？",
+      "expected": [
+        "订单数",
+        "7"
+      ]
+    },
+    {
+      "id": "trend",
+      "question": "查看最近12个月销售额趋势",
+      "expected": [
+        "2025-01",
+        "27887.51"
+      ]
+    },
+    {
+      "id": "yoy",
+      "question": "本月销售额同比如何？",
+      "expected": [
+        "8.16%"
+      ]
+    },
+    {
+      "id": "mom",
+      "question": "本月销售额环比如何？",
+      "expected": [
+        "25.82%"
+      ]
+    },
+    {
+      "id": "top_customers",
+      "question": "销售额 Top 10 客户有哪些？",
+      "expected": [
+        "C010",
+        "35087.18"
+      ]
+    },
+    {
+      "id": "regional_share",
+      "question": "本月各区域销售额占比",
+      "expected": [
+        "East",
+        "11726.80",
+        "34.72"
+      ]
+    },
+    {
+      "id": "product_decline",
+      "question": "环比下降最多的产品",
+      "expected": [
+        "P300",
+        "-11448.28"
+      ]
+    }
+  ],
+  "regression": {
+    "qa": {
+      "path": "/qa",
+      "hasInvalidKey": false,
+      "hasErrorBanner": false
+    },
+    "dialogue": {
+      "path": "/dialogue",
+      "hasInvalidKey": false,
+      "hasErrorBanner": false
+    },
+    "knowledge": {
+      "path": "/knowledge",
+      "hasInvalidKey": false,
+      "hasErrorBanner": false
+    }
+  }
+}
