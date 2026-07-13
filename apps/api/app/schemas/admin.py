@@ -6,6 +6,8 @@ mutation bodies are defined here so Codex implements against a frozen contract.
 
 from __future__ import annotations
 
+from datetime import datetime
+
 from pydantic import BaseModel, Field
 
 
@@ -13,6 +15,8 @@ class AdminKb(BaseModel):
     kb_id: str
     name: str
     file_count: int = 0
+    created_at: datetime | None = None
+    updated_at: datetime | None = None
 
 
 class CreateKbRequest(BaseModel):
@@ -31,6 +35,9 @@ class AdminFile(BaseModel):
     chunk_count: int = 0
     stage: str | None = None  # P1-1: async upload progress mirror
     progress: int = 0
+    uploaded_at: datetime | None = None
+    created_at: datetime | None = None
+    updated_at: datetime | None = None
 
 
 class CollectionStat(BaseModel):

@@ -49,6 +49,10 @@ class ZhipuEmbeddingProvider:
             raise ValueError("ZHIPU embedding api key is required")
         self._config = config
 
+    @property
+    def fingerprint(self) -> str:
+        return f"zhipu:{self._config.model}"
+
     def embed_documents(self, texts: list[str]) -> list[list[float]]:
         clean_texts = [str(text or "") for text in texts]
         if not clean_texts:
@@ -112,6 +116,11 @@ class SentenceTransformerEmbeddingProvider:
         self._config = config
         self._model = None
 
+    @property
+    def fingerprint(self) -> str:
+        normalized = "normalized" if self._config.normalize_embeddings else "raw"
+        return f"sentence-transformer:{self._config.model_name}:{normalized}"
+
     def embed_documents(self, texts: list[str]) -> list[list[float]]:
         clean_texts = [str(text or "") for text in texts]
         if not clean_texts:
@@ -153,6 +162,12 @@ class FallbackEmbeddingProvider:
     def __init__(self, primary: EmbeddingProvider, fallback: EmbeddingProvider) -> None:
         self._primary = primary
         self._fallback = fallback
+
+    @property
+    def fingerprint(self) -> str:
+        primary = getattr(self._primary, "fingerprint", "unknown")
+        fallback = getattr(self._fallback, "fingerprint", "unknown")
+        return f"fallback:{primary}|{fallback}"
 
     def embed_documents(self, texts: list[str]) -> list[list[float]]:
         try:

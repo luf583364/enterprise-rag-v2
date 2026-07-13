@@ -74,6 +74,26 @@ class BadCaseStore:
             records = [record for record in records if record.status == status]
         return records
 
+    def update_review(
+        self,
+        case_id: str,
+        *,
+        label: str | None = None,
+        metadata: dict[str, Any] | None = None,
+    ) -> BadCaseRecord:
+        record = self._cases[case_id]
+        if record.status != "pending":
+            raise BadCaseNotPending(case_id, record.status)
+        next_metadata = dict(record.metadata)
+        if metadata:
+            next_metadata.update(metadata)
+        update: dict[str, Any] = {"metadata": next_metadata}
+        if label is not None:
+            update["label"] = label
+        reviewed = record.model_copy(update=update)
+        self._cases[case_id] = reviewed
+        return reviewed
+
     def promote(self, case_id: str, *, frozen_eval_texts: list[str]) -> BadCaseRecord:
         record = self._cases[case_id]
         if record.status != "pending":

@@ -44,9 +44,26 @@ def test_obs01_query_log_is_written_after_done_without_sse_contract_change(tmp_p
     record = records[0]
     assert record.request_id == events[-1].request_id
     assert record.route == "chat"
+    assert record.standalone_query == "complete question"
     assert record.latency_ms == events[-1].latency_ms
-    assert record.schema_version == 1
+    assert record.schema_version == 2
     assert "evidence" not in record.answer_preview.lower()
+
+
+def test_query_log_record_accepts_legacy_rows_without_standalone_query():
+    from app.domain.observability.models import QueryLogRecord
+
+    record = QueryLogRecord.model_validate(
+        {
+            "request_id": "legacy-r1",
+            "route": "chat",
+            "query_type": "chat",
+            "latency_ms": 1,
+            "answer_preview": "ok",
+        }
+    )
+
+    assert record.standalone_query == ""
 
 
 def test_obs02_db_audit_records_slot_keys_without_raw_pii(tmp_path: Path):

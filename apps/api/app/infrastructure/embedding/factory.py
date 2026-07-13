@@ -29,7 +29,13 @@ def build_embedding_provider(
         if "sentence_transformer" in provider_order
         else None
     )
-    if primary and fallback:
+    allow_fallback = bool(cfg.get("allow_fallback", True))
+    if not allow_fallback:
+        if provider_order and provider_order[0] == "zhipu":
+            return primary
+        if provider_order and provider_order[0] == "sentence_transformer":
+            return fallback
+    if primary and fallback and allow_fallback:
         return FallbackEmbeddingProvider(primary, fallback)
     return primary or fallback
 

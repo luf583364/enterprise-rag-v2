@@ -5,6 +5,7 @@ from openpyxl import Workbook
 from app.application.db_service import DbService
 from app.application.container import Container, get_container
 from app.core.app_config import AppConfig, GovernedQueryConfig, QueryCatalogItemConfig
+from app.core.config import Settings, get_settings
 from app.core.flags import require_flag
 from app.domain.db.catalog import QueryCatalog, build_query_catalog
 from app.domain.db.executor import InMemorySqlExecutor
@@ -67,6 +68,34 @@ def test_chat_non_stream_enabled_returns_json_response():
         app.dependency_overrides.clear()
 
 
+def test_chat_response_mode_non_stream_overrides_stream_request():
+    app.dependency_overrides[require_flag("chat_api")] = lambda: None
+    app.dependency_overrides[get_settings] = lambda: Settings(
+        chat_response_mode="non_stream", _env_file=None
+    )
+    try:
+        response = client.post("/api/chat", json={"message": "complete question", "stream": True})
+        assert response.status_code == 200
+        assert response.headers["content-type"].startswith("application/json")
+        assert response.json()["route"] == "chat"
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_chat_response_mode_stream_overrides_non_stream_request():
+    app.dependency_overrides[require_flag("chat_api")] = lambda: None
+    app.dependency_overrides[get_settings] = lambda: Settings(
+        chat_response_mode="stream", _env_file=None
+    )
+    try:
+        response = client.post("/api/chat", json={"message": "complete question", "stream": False})
+        assert response.status_code == 200
+        assert response.headers["content-type"].startswith("text/event-stream")
+        assert "event: answer_delta" in response.text
+    finally:
+        app.dependency_overrides.clear()
+
+
 def test_chat_stream_routes_document_question_to_rag_with_safe_citations(tmp_path):
     container = _container_with_xlsx(tmp_path)
     _enable_chat(container)
@@ -82,7 +111,14 @@ def test_chat_stream_routes_document_question_to_rag_with_safe_citations(tmp_pat
 
         assert response.status_code == 200
         events = _sse_events(response.text)
-        assert [event["type"] for event in events[:4]] == ["start", "context", "route", "retrieval"]
+        assert [event["type"] for event in events[:5]] == [
+            "start",
+            "context",
+            "route",
+            "answer_delta",
+            "retrieval",
+        ]
+        assert "正在检索知识库" in events[3]["content"]
         route = next(event for event in events if event["type"] == "route")
         retrieval = next(event for event in events if event["type"] == "retrieval")
         citations = next(event for event in events if event["type"] == "citations")

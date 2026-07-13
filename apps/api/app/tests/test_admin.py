@@ -1,3 +1,6 @@
+from datetime import datetime
+from unittest.mock import patch
+
 from fastapi.testclient import TestClient
 
 from app.application.container import Container, get_container
@@ -18,7 +21,7 @@ def test_admin_requires_flag_then_api_key():
     # flag off → 503 (feature disabled), regardless of key.
     assert client.get("/api/admin/kb").status_code == 503
 
-    container = Container()
+    container = _test_container()
     _enable_admin(container, api_key=_SECRET)
     try:
         assert client.get("/api/admin/kb").status_code == 401  # flag on, no key
@@ -31,7 +34,7 @@ def test_admin_requires_flag_then_api_key():
 
 
 def test_admin_kb_create_list_and_files_roundtrip():
-    container = Container()
+    container = _test_container()
     _enable_admin(container, api_key=_SECRET)
     headers = {"X-API-Key": _SECRET}
     try:
@@ -40,9 +43,13 @@ def test_admin_kb_create_list_and_files_roundtrip():
         )
         assert created.status_code == 201
         assert created.json()["kb_id"] == "kb1"
+        assert created.json()["created_at"]
+        assert created.json()["updated_at"]
 
         kbs = client.get("/api/admin/kb", headers=headers).json()
         assert [kb["kb_id"] for kb in kbs] == ["kb1"]
+        assert kbs[0]["created_at"] == created.json()["created_at"]
+        assert kbs[0]["updated_at"]
 
         files = client.get("/api/admin/kb/kb1/files", headers=headers)
         assert files.status_code == 200
@@ -56,6 +63,23 @@ def test_admin_kb_create_list_and_files_roundtrip():
         app.dependency_overrides.clear()
 
 
+def test_admin_kb_created_at_falls_back_to_first_file_upload_for_legacy_rows(tmp_path):
+    container = _container_with_text_file(tmp_path)
+    kb = container.kb_registry.get("kb1")
+    assert kb is not None
+    kb.created_at = None
+    kb.updated_at = None
+    _enable_admin(container, api_key=_SECRET)
+    headers = {"X-API-Key": _SECRET}
+    try:
+        kbs = client.get("/api/admin/kb", headers=headers).json()
+
+        assert _parse_iso(kbs[0]["created_at"]) == container.jobs["j1"].created_at
+        assert _parse_iso(kbs[0]["updated_at"]) == container.jobs["j1"].created_at
+    finally:
+        app.dependency_overrides.clear()
+
+
 def test_admin_file_lifecycle_download_chunks_and_reprocess(tmp_path):
     container = _container_with_text_file(tmp_path)
     _enable_admin(container, api_key=_SECRET)
@@ -64,6 +88,13 @@ def test_admin_file_lifecycle_download_chunks_and_reprocess(tmp_path):
         files = client.get("/api/admin/kb/kb1/files", headers=headers).json()
         assert files[0]["enabled"] is True
         assert files[0]["chunk_count"] >= 1
+        assert files[0]["status"] == IngestionStatus.ready.value
+        assert files[0]["stage"] == IngestionStatus.ready.value
+        assert files[0]["progress"] == 100
+        assert files[0]["uploaded_at"]
+        assert files[0]["created_at"] == files[0]["uploaded_at"]
+        assert files[0]["updated_at"]
+        uploaded_at = files[0]["uploaded_at"]
 
         chunks = client.get("/api/admin/files/f1/chunks", headers=headers).json()
         assert chunks["file_id"] == "f1"
@@ -106,6 +137,13 @@ def test_admin_file_lifecycle_download_chunks_and_reprocess(tmp_path):
         reprocessed = client.post("/api/admin/files/f1/reprocess", headers=headers)
         assert reprocessed.status_code == 200
         assert reprocessed.json()["fields"]["status"] == IngestionStatus.ready.value
+        files_after_reprocess = client.get("/api/admin/kb/kb1/files", headers=headers).json()
+        assert files_after_reprocess[0]["uploaded_at"] == uploaded_at
+        assert files_after_reprocess[0]["created_at"] == uploaded_at
+        assert files_after_reprocess[0]["updated_at"]
+        assert files_after_reprocess[0]["status"] == IngestionStatus.ready.value
+        assert files_after_reprocess[0]["stage"] == IngestionStatus.ready.value
+        assert files_after_reprocess[0]["progress"] == 100
 
         deleted = client.delete("/api/admin/files/f1", headers=headers)
         assert deleted.status_code == 200
@@ -152,7 +190,7 @@ def test_admin_vector_collections_and_clear_writes_audit(tmp_path):
 
 
 def _container_with_text_file(tmp_path) -> Container:
-    container = Container()
+    container = _test_container()
     container.file_store = FileStore(tmp_path / "raw")
     container.kb_registry.create("kb1", "KB One")
     text = b"admin lifecycle chunk text for retrieval and quality preview"
@@ -189,5 +227,20 @@ def _enable_admin(container: Container, *, api_key: str) -> None:
     app.dependency_overrides[require_flag("ui")] = lambda: None
     app.dependency_overrides[get_container] = lambda: container
     app.dependency_overrides[get_settings] = lambda: Settings(
-        api_key=api_key, admin_role="admin", _env_file=None
+        api_key=api_key, admin_role="admin", persistence_backend="memory", _env_file=None
     )
+
+
+def _test_container() -> Container:
+    settings = Settings(
+        api_key=_SECRET,
+        admin_role="admin",
+        persistence_backend="memory",
+        _env_file=None,
+    )
+    with patch("app.application.container.get_settings", return_value=settings):
+        return Container()
+
+
+def _parse_iso(value: str) -> datetime:
+    return datetime.fromisoformat(value.replace("Z", "+00:00"))

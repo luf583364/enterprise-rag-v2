@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
+from pydantic import BaseModel, Field, field_validator
 
 from app.api.auth import require_api_key, resolve_role
 from app.application.container import Container, get_container
@@ -32,6 +33,30 @@ router = APIRouter(
     tags=["observability"],
     dependencies=[Depends(require_flag("observability"))],
 )
+
+
+class BadCandidateCaptureRequest(BaseModel):
+    label: str = Field(min_length=1, max_length=120)
+    target_module: str = Field(min_length=1, max_length=120)
+    expected_answer: str = Field(default="", max_length=4000)
+    note: str = Field(default="", max_length=4000)
+
+    @field_validator("label", "target_module", "expected_answer", "note", mode="before")
+    @classmethod
+    def _strip_string(cls, value: Any) -> str:
+        return "" if value is None else str(value).strip()
+
+
+class BadCaseReviewRequest(BaseModel):
+    label: str | None = Field(default=None, max_length=120)
+    target_module: str | None = Field(default=None, max_length=120)
+    expected_answer: str | None = Field(default=None, max_length=4000)
+    note: str | None = Field(default=None, max_length=4000)
+
+    @field_validator("label", "target_module", "expected_answer", "note", mode="before")
+    @classmethod
+    def _strip_optional_string(cls, value: Any) -> str | None:
+        return None if value is None else str(value).strip()
 
 
 @router.get("/queries")
@@ -114,6 +139,7 @@ def query_detail(
 def bad_candidates(
     limit: int = Query(default=50, ge=1, le=500),
     container: Container = Depends(get_container),
+    role: str = Depends(resolve_role),
 ) -> list[dict[str, Any]]:
     """P2-2: auto-screen recent queries for bad-case candidates (V1 semantics):
     refused==True, or zero retrieval hits on doc/hybrid routes, or
@@ -124,11 +150,38 @@ def bad_candidates(
         reason = _candidate_reason(record)
         if reason is None:
             continue
-        payload = record.model_dump(mode="json")
+        payload = _query_payload(record, role=role)
         payload["candidate_reason"] = reason
         candidates.append(payload)
     candidates.reverse()  # newest-first review queue
     return candidates[:limit]
+
+
+@router.post("/bad-candidates/{request_id}/capture", dependencies=[Depends(require_api_key)])
+def capture_bad_candidate(
+    request_id: str,
+    payload: BadCandidateCaptureRequest,
+    container: Container = Depends(get_container),
+) -> dict[str, Any]:
+    queries = _read_queries(container, limit=1000)
+    record = next((item for item in queries if item.request_id == request_id), None)
+    if record is None:
+        raise HTTPException(status_code=404, detail=f"unknown request_id: {request_id}")
+    reason = _candidate_reason(record)
+    if reason is None:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={"code": "not_candidate", "message": "request is not a bad-case candidate"},
+        )
+    existing = _find_captured_badcase(container.badcase_store, request_id)
+    if existing is not None:
+        return existing.model_dump(mode="json")
+    captured = container.badcase_store.capture_pending(
+        query=_badcase_query(record),
+        label=payload.label,
+        metadata=_capture_metadata(record, reason=reason, payload=payload),
+    )
+    return captured.model_dump(mode="json")
 
 
 @router.get("/router-report")
@@ -158,6 +211,30 @@ def reject_badcase(case_id: str, container: Container = Depends(get_container)) 
             detail={"code": "not_pending", "message": str(exc), "status": exc.current_status},
         ) from exc
     return rejected.model_dump(mode="json")
+
+
+@router.patch("/badcases/{case_id}/review", dependencies=[Depends(require_api_key)])
+def update_badcase_review(
+    case_id: str,
+    payload: BadCaseReviewRequest,
+    container: Container = Depends(get_container),
+) -> dict[str, Any]:
+    try:
+        reviewed = container.badcase_store.update_review(
+            case_id,
+            label=payload.label,
+            metadata=_review_metadata(payload),
+        )
+    except KeyError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="badcase not found"
+        ) from exc
+    except BadCaseNotPending as exc:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={"code": "not_pending", "message": str(exc), "status": exc.current_status},
+        ) from exc
+    return reviewed.model_dump(mode="json")
 
 
 @router.post("/badcases/{case_id}/promote", dependencies=[Depends(require_api_key)])
@@ -255,6 +332,7 @@ def _query_payload(record: QueryLogRecord, *, role: str) -> dict[str, Any]:
     payload = record.model_dump(mode="json")
     if not _is_admin(role):
         payload["answer_preview"] = "[restricted]"
+        payload["standalone_query"] = "[restricted]"
     return payload
 
 
@@ -279,6 +357,54 @@ def _candidate_reason(record: QueryLogRecord) -> str | None:
     if record.latency_ms > _CANDIDATE_LATENCY_MS:
         return "slow"
     return None
+
+
+def _find_captured_badcase(store: Any, request_id: str) -> Any | None:
+    for record in store.list():
+        if record.metadata.get("source_request_id") == request_id:
+            return record
+    return None
+
+
+def _badcase_query(record: QueryLogRecord) -> str:
+    return record.standalone_query.strip() or record.answer_preview.strip() or record.request_id
+
+
+def _capture_metadata(
+    record: QueryLogRecord,
+    *,
+    reason: str,
+    payload: BadCandidateCaptureRequest,
+) -> dict[str, Any]:
+    metadata = {
+        "source_request_id": record.request_id,
+        "candidate_reason": reason,
+        "route": record.route,
+        "query_type": record.query_type,
+        "kb_id": record.kb_id,
+        "db_query_id": record.db_query_id,
+        "latency_ms": record.latency_ms,
+        "table_fact_hits": record.table_fact_hits,
+        "vector_hits": record.vector_hits,
+        "rerank_hits": record.rerank_hits,
+        "refused": record.refused,
+        "reason_codes": list(record.reason_codes),
+        "answer_preview": record.answer_preview,
+        "query_missing_from_log": not bool(record.standalone_query.strip()),
+    }
+    metadata.update(_review_metadata(payload))
+    return metadata
+
+
+def _review_metadata(payload: BadCandidateCaptureRequest | BadCaseReviewRequest) -> dict[str, Any]:
+    metadata: dict[str, Any] = {}
+    if payload.target_module is not None:
+        metadata["target_module"] = payload.target_module
+    if payload.expected_answer is not None:
+        metadata["expected_answer"] = payload.expected_answer
+    if payload.note is not None:
+        metadata["review_note"] = payload.note
+    return metadata
 
 
 def _route_distribution(records: list[QueryLogRecord]) -> list[dict[str, Any]]:

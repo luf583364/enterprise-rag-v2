@@ -346,3 +346,57 @@ def test_hybrid_route_applies_summary_export_without_losing_db_contract(tmp_path
     assert any(isinstance(event, TableEvent) for event in events)
     assert len(citations.items) == 151
     assert sink.read_queries()[0].answer_strategy == "summary_export"
+
+
+def test_map_reduce_gate_disabled_preserves_batch5_summary_decision() -> None:
+    long_context = _items(1, source_type="chunk")
+    long_context[0].text = "超" * 66667  # estimator: 50,001 tokens
+
+    decisions = [
+        decide_answer_strategy(
+            _query_class("summary"),
+            long_context,
+            config=config,
+        )
+        for config in (None, {}, {"map_reduce_enabled": False})
+    ]
+
+    assert {decision.strategy for decision in decisions} == {"one_shot"}
+
+
+def test_map_reduce_gate_enabled_for_summary_strictly_over_threshold() -> None:
+    items = _items(1, source_type="chunk")
+    items[0].text = "超长总结证据" * 100
+
+    decision = decide_answer_strategy(
+        _query_class("summary"),
+        items,
+        config={
+            "map_reduce_enabled": True,
+            "map_reduce_context_token_threshold": 100,
+        },
+    )
+
+    assert decision.strategy == "map_reduce"
+    assert decision.reason == "context_over_map_reduce_threshold"
+    assert decision.context_tokens > 100
+
+
+def test_map_reduce_equal_threshold_and_non_summary_do_not_trigger() -> None:
+    items = _items(1, source_type="chunk")
+    items[0].text = "A" * 400  # estimator: exactly 100 tokens
+    config = {
+        "map_reduce_enabled": True,
+        "map_reduce_context_token_threshold": 100,
+    }
+
+    at_threshold = decide_answer_strategy(_query_class("summary"), items, config=config)
+    wrong_type = decide_answer_strategy(
+        _query_class("introduction"),
+        items,
+        config={**config, "map_reduce_context_token_threshold": 10},
+    )
+
+    assert at_threshold.context_tokens == 100
+    assert at_threshold.strategy == "one_shot"
+    assert wrong_type.strategy == "one_shot"

@@ -22,6 +22,7 @@ from app.application.outbox_worker import drain
 from app.application.container import Container, get_container
 from app.core.flags import require_flag
 from app.domain.ingestion.models import IngestionJob
+from app.domain.knowledge_base.registry import KnowledgeBase
 from app.domain.knowledge_base.registry import DuplicateKnowledgeBase
 from app.domain.observability.models import AuditRecord
 from app.schemas.admin import (
@@ -46,6 +47,18 @@ def _files_for_kb(container: Container, kb_id: str) -> list[AdminFile]:
     return [_admin_file(container, job) for job in container.jobs.values() if job.kb_id == kb_id]
 
 
+def _admin_kb(container: Container, kb: KnowledgeBase, counts: dict[str, int] | None = None) -> AdminKb:
+    created_at = kb.created_at or _first_job_created_at(container, kb.kb_id)
+    updated_at = kb.updated_at or created_at
+    return AdminKb(
+        kb_id=kb.kb_id,
+        name=kb.name,
+        file_count=(counts or {}).get(kb.kb_id, 0),
+        created_at=created_at,
+        updated_at=updated_at,
+    )
+
+
 def _admin_file(container: Container, job: IngestionJob) -> AdminFile:
     enabled = container.file_store.is_enabled(job.kb_id, job.file_id, default=job.enabled)
     job.enabled = enabled
@@ -62,6 +75,9 @@ def _admin_file(container: Container, job: IngestionJob) -> AdminFile:
         chunk_count=chunk_count,
         stage=job.stage,
         progress=job.progress,
+        uploaded_at=job.created_at,
+        created_at=job.created_at,
+        updated_at=job.updated_at,
     )
 
 
@@ -74,7 +90,7 @@ def list_kbs(container: Container = Depends(get_container)) -> list[AdminKb]:
     for job in container.jobs.values():
         counts[job.kb_id] = counts.get(job.kb_id, 0) + 1
     return [
-        AdminKb(kb_id=kb.kb_id, name=kb.name, file_count=counts.get(kb.kb_id, 0))
+        _admin_kb(container, kb, counts)
         for kb in container.kb_registry.list()
     ]
 
@@ -85,7 +101,7 @@ def create_kb(req: CreateKbRequest, container: Container = Depends(get_container
         kb = container.kb_registry.create(req.kb_id, req.name)
     except DuplicateKnowledgeBase as exc:
         raise HTTPException(status_code=409, detail=f"kb already exists: {exc}") from None
-    return AdminKb(kb_id=kb.kb_id, name=kb.name, file_count=0)
+    return _admin_kb(container, kb)
 
 
 @router.delete("/kb/{kb_id}", response_model=ActionResult)
@@ -288,6 +304,7 @@ def _reprocess_job(container: Container, job: IngestionJob, *, enabled: bool):
         file_name=job.file_name,
         content_type=job.content_type,
         enabled=enabled,
+        created_at=job.created_at,
     )
     container.file_store.set_enabled(job.kb_id, job.file_id, enabled)
     container.jobs[job.job_id] = fresh
@@ -302,6 +319,11 @@ def _collection_for_kb(container: Container, kb_id: str | None) -> str:
     if resolver is not None:
         return str(resolver(kb_id))
     return container.collection
+
+
+def _first_job_created_at(container: Container, kb_id: str):
+    created_at = [job.created_at for job in container.jobs.values() if job.kb_id == kb_id]
+    return min(created_at) if created_at else None
 
 
 def _record_vector_clear_audit(container: Container, deleted: int, collection: str | None) -> None:

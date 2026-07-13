@@ -30,6 +30,11 @@ from app.domain.context.working_memory import select_working_memory
 from app.domain.context.window import select_memory_window
 from app.domain.db.models import DbResultDTO
 from app.domain.db.slots import extract_slots
+from app.domain.generation.map_reduce import (
+    MapReduceConfig,
+    MapReduceResult,
+    run_map_reduce,
+)
 from app.domain.generation.strategy import decide_answer_strategy
 from app.domain.observability.models import QueryLogRecord, utc_now_iso
 from app.domain.observability.sink import NullSink, ObservabilitySink
@@ -298,6 +303,7 @@ async def run_chat_stream(
                 query_log=query_log,
                 query_class=query_class,
                 query_type=query_class.query_type,
+                generator=generator,
                 span_sink=sink,
                 request_id=request_id,
                 release_id=release_id,
@@ -328,6 +334,7 @@ async def run_chat_stream(
                 query_log=query_log,
                 query_class=query_class,
                 query_type=query_class.query_type,
+                generator=generator,
                 role=role,
                 span_sink=sink,
                 release_id=release_id,
@@ -362,6 +369,14 @@ async def run_chat_stream(
                 "reasoning_tokens": query_log.reasoning_tokens,
                 "finish_reason": query_log.finish_reason,
                 "answer_strategy": query_log.answer_strategy,
+                **(
+                    {
+                        "map_groups": query_log.map_groups,
+                        "map_partials": query_log.map_partials,
+                    }
+                    if query_log.answer_strategy.startswith("map_reduce")
+                    else {}
+                ),
             },
             release_id=release_id,
         )
@@ -415,6 +430,8 @@ class _QueryLogState:
     reasoning_tokens: int = 0
     finish_reason: str = ""
     answer_strategy: str = ""
+    map_groups: int = 0
+    map_partials: int = 0
     refused: bool = False
     reason_codes: list[str] = field(default_factory=list)
     standalone_query: str = ""
@@ -563,6 +580,13 @@ def _answer_strategy_config() -> Mapping[str, Any]:
         return {}
 
 
+def _generation_config() -> Mapping[str, Any]:
+    try:
+        return get_app_config().generation
+    except Exception:
+        return {}
+
+
 def _memory_rounds(config: Mapping[str, Any]) -> int:
     value = config.get("max_effective_turns", 5)
     if isinstance(value, bool):
@@ -652,6 +676,7 @@ async def _run_doc_answer(
     query_log: _QueryLogState | None = None,
     query_class: QueryClass,
     query_type: str = "unknown",
+    generator: Any | None = None,
     span_sink: Any | None = None,
     request_id: str = "",
     release_id: str | None = None,
@@ -736,7 +761,23 @@ async def _run_doc_answer(
             result.evidence.items,
             config=strategy_config,
         )
-        if query_log is not None:
+        map_result: MapReduceResult | None = None
+        if strategy.strategy == "map_reduce" and not result.refused:
+            map_result = await _run_map_reduce_answer(
+                query,
+                result.evidence.items,
+                generator or getattr(answer_service, "_generator", None),
+                config=_map_reduce_config(strategy_config),
+            )
+            if query_log is not None:
+                query_log.map_groups += map_result.map_groups
+                query_log.map_partials += map_result.partials
+                if map_result.degraded:
+                    if query_log.answer_strategy != "map_reduce":
+                        query_log.answer_strategy = "map_reduce_degraded"
+                else:
+                    query_log.answer_strategy = "map_reduce"
+        elif query_log is not None:
             if strategy.strategy == "summary_export" or not query_log.answer_strategy:
                 query_log.answer_strategy = strategy.strategy
         # Structured-aggregation questions ("有哪些型号/牌号") are answered
@@ -745,7 +786,9 @@ async def _run_doc_answer(
         # and renders as a real table on the client (markdown table).
         aggregated = None
         if not result.refused:
-            if strategy.strategy == "summary_export":
+            if map_result is not None and not map_result.degraded:
+                aggregated = map_result.text
+            elif strategy.strategy == "summary_export":
                 aggregated = _summary_export_answer(query, result.evidence.items)
             elif _wants_model_grade_enumeration(query):
                 aggregated = _model_grade_answer(query, result.evidence.items)
@@ -876,6 +919,67 @@ def _summary_export_answer(query: str, items: Any, *, preview_rows: int = 20) ->
         parts.extend(["", preview_table])
     parts.extend(["", "结果较多，以上仅为预览；完整结果请使用管理台导出功能获取。"])
     return "\n".join(parts)
+
+
+async def _run_map_reduce_answer(
+    query: str,
+    items: list[Any],
+    generator: Any | None,
+    *,
+    config: MapReduceConfig,
+) -> MapReduceResult:
+    empty_pack = EvidencePack(query=query, items=[])
+
+    def execute() -> MapReduceResult:
+        def generate(prompt: str) -> str:
+            if generator is None:
+                raise RuntimeError("map-reduce generator is not configured")
+            max_tokens = (
+                config.map_max_output_tokens
+                if prompt.startswith("[MAP]")
+                else config.reduce_max_output_tokens
+            )
+            return str(
+                generator.generate(
+                    prompt,
+                    empty_pack,
+                    max_tokens=max_tokens,
+                    usage_sink=None,
+                )
+            )
+
+        return run_map_reduce(query, items, generate, config=config)
+
+    return await anyio.to_thread.run_sync(execute)
+
+
+def _map_reduce_config(config: Mapping[str, Any]) -> MapReduceConfig:
+    generation = _generation_config()
+    return MapReduceConfig(
+        map_token_budget=_positive_config_int(config.get("map_token_budget"), 2048),
+        reduce_token_budget=_positive_config_int(
+            config.get("reduce_token_budget"),
+            4096,
+        ),
+        map_max_output_tokens=_positive_config_int(
+            config.get("map_max_output_tokens"),
+            512,
+        ),
+        reduce_max_output_tokens=_positive_config_int(
+            config.get("reduce_max_output_tokens"),
+            _positive_config_int(generation.get("long_answer_max_tokens"), 8192),
+        ),
+    )
+
+
+def _positive_config_int(value: Any, default: int) -> int:
+    if isinstance(value, bool):
+        return default
+    try:
+        parsed = int(value)
+    except (TypeError, ValueError, OverflowError):
+        return default
+    return parsed if parsed > 0 else default
 
 
 def _company_from_items(items: Any) -> str:
@@ -1055,6 +1159,7 @@ async def _run_hybrid_answer(
     query_log: _QueryLogState | None = None,
     query_class: QueryClass,
     query_type: str = "unknown",
+    generator: Any | None = None,
     role: str | None = None,
     span_sink: Any | None = None,
     release_id: str | None = None,
@@ -1142,14 +1247,30 @@ async def _run_hybrid_answer(
         doc_result.evidence.items,
         config=_answer_strategy_config(),
     )
-    if query_log is not None:
+    map_result: MapReduceResult | None = None
+    if strategy.strategy == "map_reduce" and not doc_result.refused:
+        map_result = await _run_map_reduce_answer(
+            resolution.standalone_query,
+            doc_result.evidence.items,
+            generator or getattr(answer_service, "_generator", None),
+            config=_map_reduce_config(_answer_strategy_config()),
+        )
+    if query_log is not None and map_result is not None:
+        query_log.map_groups += map_result.map_groups
+        query_log.map_partials += map_result.partials
+        query_log.answer_strategy = (
+            "map_reduce_degraded" if map_result.degraded else "map_reduce"
+        )
+    elif query_log is not None:
         query_log.answer_strategy = strategy.strategy
 
     yield _retrieval_event_from_answer(doc_result)
     if db_result.rows:
         yield _table_event_from_db(db_result)
 
-    if strategy.strategy == "summary_export" and not doc_result.refused:
+    if map_result is not None and not map_result.degraded:
+        yield AnswerDeltaEvent(content=map_result.text)
+    elif strategy.strategy == "summary_export" and not doc_result.refused:
         yield AnswerDeltaEvent(
             content=_summary_export_answer(
                 resolution.standalone_query,

@@ -18,6 +18,21 @@ from app.domain.db.executor import SqlExecutionError
 from app.domain.db.sql_builder import SqlQuery
 
 _POSITIONAL_BIND_RE = re.compile(r"%s")
+_ORACLE_NETWORK_ERROR_MARKERS = (
+    "ORA-12170",
+    "ORA-12514",
+    "ORA-12535",
+    "ORA-12541",
+    "ORA-12545",
+    "ORA-12546",
+    "ORA-12547",
+    "ORA-12560",
+    "DPY-6001",
+    "DPY-6005",
+    "TNS:PERMISSION DENIED",
+    "TNS:NO LISTENER",
+    "TNS:OPERATION TIMED OUT",
+)
 
 
 @dataclass(frozen=True)
@@ -76,7 +91,7 @@ class OracleSqlExecutor:
         except SqlExecutionError:
             raise
         except Exception as exc:
-            raise SqlExecutionError("oracle_execution_failed", str(exc)) from exc
+            raise SqlExecutionError(_classify_oracle_error(exc), str(exc)) from exc
 
 
 def _resolve_dsn(config: OracleConfig) -> str:
@@ -86,6 +101,13 @@ def _resolve_dsn(config: OracleConfig) -> str:
     if service:
         return f"{config.host}:{config.port}/{service}"
     return f"{config.host}:{config.port}:{config.sid}"
+
+
+def _classify_oracle_error(exc: Exception) -> str:
+    message = str(exc).upper()
+    if any(marker in message for marker in _ORACLE_NETWORK_ERROR_MARKERS):
+        return "oracle_network_unreachable"
+    return "oracle_execution_failed"
 
 
 _ORACLE_CLIENT_INITIALIZED = False

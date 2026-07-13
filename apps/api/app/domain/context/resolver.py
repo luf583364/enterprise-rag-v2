@@ -11,7 +11,17 @@ _VERIFY_RE = re.compile(r"(你确定吗|确定吗|真的吗|是这样吗|没错�
 _CORRECTION_PREFIX_RE = re.compile(
     r"^(不是[，, ]?|我说的是|我是说|纠正一下[：:，, ]?|你说错了[，, ]?|搞错了[，, ]?)"
 )
-_CONTINUE_RE = re.compile(r"^(继续查|继续查啊|继续查询|继续看|接着查|接着看|继续)$")
+_RETRY_RE = re.compile(
+    r"^(?:请)?(?:"
+    r"(?P<retry_action>"
+    r"(?:重新|再|继续|接着)(?:查(?:询)?|检索|搜索|找|看)"
+    r"(?:一下|一遍|下)?(?:资料|信息|内容)?"
+    r"|继续"
+    r")[啊吧呢]?"
+    r"(?:[：:，,\s]+|(?=(?P<joined_payload>介绍|说明|概述|讲讲|说说|查询|查找)))?"
+    r"(?P<payload>.*?)"
+    r")[。！？?]*$"
+)
 _FOLLOWUP_SHORT_RE = re.compile(r"^(?P<entity>[\u4e00-\u9fa5A-Za-z0-9]{1,20})呢[？?]?$")
 _ENTITY_PREFIX_RE = re.compile(
     r"^(?P<entity>[\u4e00-\u9fa5A-Za-z0-9]{2,12}?)(生产|制造|有|的|提供|经营|销售)"
@@ -106,7 +116,19 @@ def resolve_context(query: str, history: list[ChatTurn]) -> ContextResolution:
             else None,
         )
 
-    if _CONTINUE_RE.match(query):
+    retry_match = _RETRY_RE.match(query)
+    if retry_match:
+        retry_query = _retry_payload(retry_match)
+        if retry_query:
+            return ContextResolution(
+                dialogue_act="follow_up",
+                standalone_query=retry_query,
+                must_retrieve=True,
+                must_cite=True,
+                inherited_context={"previous_query": last_substantive_user_turn}
+                if last_substantive_user_turn
+                else None,
+            )
         if not last_substantive_user_turn:
             return ContextResolution(
                 dialogue_act="clarify",
@@ -214,10 +236,17 @@ def _last_substantive_user_message(history: list[ChatTurn]) -> str | None:
             continue
         if _VERIFY_RE.search(content):
             continue
-        if _CONTINUE_RE.match(content):
+        if _GREETING_RE.match(content):
+            continue
+        if _RETRY_RE.match(content):
             continue
         return content
     return None
+
+
+def _retry_payload(match: re.Match[str]) -> str:
+    payload = (match.group("payload") or "").strip("：:，,。！？? ")
+    return payload
 
 
 def _substitute_entity(previous_query: str, new_entity: str) -> str:

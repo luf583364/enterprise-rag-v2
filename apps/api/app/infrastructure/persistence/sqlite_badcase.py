@@ -31,7 +31,7 @@ class SqliteBadCaseStore:
         self._sessions = session_factory
 
     def capture_pending(
-        self, *, query: str, label: str = "", metadata: dict | None = None
+        self, query: str, *, label: str = "", metadata: dict | None = None
     ) -> BadCaseRecord:
         """Insert a pending BadCaseRow (uuid case_id, created_at now, status
         pending). Return the pydantic record — same shape as the in-memory
@@ -66,6 +66,28 @@ class SqliteBadCaseStore:
                 statement = statement.where(BadCaseRow.status == status)
             rows = session.scalars(statement.order_by(BadCaseRow.created_at.desc())).all()
             return [_to_record(row) for row in rows]
+
+    def update_review(
+        self,
+        case_id: str,
+        *,
+        label: str | None = None,
+        metadata: dict | None = None,
+    ) -> BadCaseRecord:
+        with self._sessions() as session:
+            row = session.get(BadCaseRow, case_id)
+            if row is None:
+                raise KeyError(case_id)
+            if row.status != "pending":
+                raise BadCaseNotPending(case_id, row.status)
+            if label is not None:
+                row.label = label
+            if metadata:
+                next_metadata = dict(row.metadata_json or {})
+                next_metadata.update(metadata)
+                row.metadata_json = next_metadata
+            session.commit()
+            return _to_record(row)
 
     def promote(self, case_id: str, *, frozen_eval_texts: list[str]) -> BadCaseRecord:
         """assert_isolated first (IsolationBlocked propagates untouched), then

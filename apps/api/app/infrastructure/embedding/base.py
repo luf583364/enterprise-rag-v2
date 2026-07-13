@@ -17,6 +17,15 @@ class EmbeddingProvider(Protocol):
     def embed_query(self, text: str) -> list[float]: ...
 
 
+def embedding_fingerprint(provider: EmbeddingProvider | None) -> str:
+    """Return a stable, secret-free identity for vectors produced by a provider."""
+
+    if provider is None:
+        return ""
+    value = getattr(provider, "fingerprint", "")
+    return str(value or "").strip()
+
+
 def cosine_similarity(left: list[float], right: list[float]) -> float:
     if not left or not right or len(left) != len(right):
         return 0.0

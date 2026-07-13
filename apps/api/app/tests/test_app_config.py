@@ -1,7 +1,23 @@
 from pathlib import Path
 
+import yaml
+
 from app.core import app_config
 from app.core.app_config import get_app_config, load_app_config
+
+_QUERY_POLICY_KEYS = {
+    "single_fact",
+    "parameter",
+    "source",
+    "method",
+    "introduction",
+    "comparison",
+    "list",
+    "table_aggregation",
+    "summary",
+    "reason_risk",
+    "unknown",
+}
 
 
 def test_example_config_has_two_database_slots_and_catalog(tmp_path: Path):
@@ -77,3 +93,33 @@ databases:
 
     assert config.databases["sales_db"].user == "readonly"
     assert config.databases["sales_db"].password == "secret"
+
+
+def test_answer_budget_config_blocks_are_directly_readable(monkeypatch) -> None:
+    monkeypatch.delenv("V2_CONFIG_FILE", raising=False)
+    get_app_config.cache_clear()
+
+    try:
+        config = get_app_config()
+        assert config.context["max_context_tokens"] == 16000
+        assert config.generation["hard_max_tokens"] == 16384
+        assert config.working_memory["max_effective_turns"] == 5
+        assert config.query_policy["single_fact"]["candidate_k"] == 15
+        assert config.answer_strategy["map_reduce_enabled"] is False
+    finally:
+        get_app_config.cache_clear()
+
+
+def test_example_and_local_query_policy_keys_match() -> None:
+    config_dir = Path(__file__).resolve().parents[2] / "config"
+    documents = []
+    for name in ("application.example.yaml", "application.local.yaml"):
+        document = yaml.safe_load((config_dir / name).read_text(encoding="utf-8"))
+        assert isinstance(document, dict)
+        documents.append(document)
+
+    assert set(documents[0]["query_policy"]) == _QUERY_POLICY_KEYS
+    assert set(documents[1]["query_policy"]) == _QUERY_POLICY_KEYS
+    assert set(documents[0]["query_policy"]) == set(documents[1]["query_policy"])
+    for block in ("context", "generation", "working_memory", "query_policy", "answer_strategy"):
+        assert documents[0][block] == documents[1][block]

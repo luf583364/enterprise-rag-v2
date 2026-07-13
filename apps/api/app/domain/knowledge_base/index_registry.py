@@ -19,9 +19,17 @@ from app.infrastructure.persistence.tables import IndexVersionRow
 LEGACY_COLLECTION = "kb_default"
 
 
+class EmbeddingFingerprintMismatch(RuntimeError):
+    pass
+
+
 def collection_name(kb_id: str, version: int) -> str:
     """Naming law: kb_{kb_id}_v{n}."""
     return f"kb_{kb_id}_v{version}"
+
+
+def staging_collection_name(kb_id: str) -> str:
+    return f"kb_{kb_id}_staging"
 
 
 class IndexVersionRegistry:
@@ -90,6 +98,25 @@ class IndexVersionRegistry:
         """Return active collection for the KB, or kb_default for legacy KBs."""
         active = self.active_version(kb_id)
         return str(active["collection"]) if active is not None else LEGACY_COLLECTION
+
+    def assert_embedding_compatible(self, kb_id: str, current_fingerprint: str) -> None:
+        """Reject querying a version produced by another embedding space.
+
+        Legacy versions with an empty fingerprint stay readable. Every newly
+        rebuilt version is fingerprinted by the controlled rebuild command.
+        """
+
+        active = self.active_version(kb_id)
+        if active is None:
+            return
+        expected = str(active.get("embedding_fingerprint") or "")
+        if not expected:
+            return
+        if expected != current_fingerprint:
+            raise EmbeddingFingerprintMismatch(
+                "活动索引的 embedding fingerprint 与当前提供方不一致；"
+                "请使用当前 embedding 配置重建并激活索引。"
+            )
 
     def list(self, kb_id: str) -> list[dict[str, Any]]:
         """All versions for a KB, newest first."""

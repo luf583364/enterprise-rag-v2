@@ -305,7 +305,14 @@ def test_p7_4_spans_recorded_at_stage_boundaries(tmp_path: Path) -> None:
     spans = sink.read_spans(response.request_id)
     assert len(spans) >= 3
     names = {span.name for span in spans}
-    assert names <= {"chat.context", "chat.route", "chat.retrieval", "chat.answer", "db.query"}
+    assert names <= {
+        "chat.memory",
+        "chat.context",
+        "chat.route",
+        "chat.retrieval",
+        "chat.answer",
+        "db.query",
+    }
     assert {"chat.context", "chat.route"} <= names
     assert [span.start_ts for span in spans] == sorted(span.start_ts for span in spans)
     for span in spans:

@@ -7,13 +7,21 @@ is; the D5 work is in table_facts/."""
 
 from __future__ import annotations
 
+from datetime import datetime, timezone
+
 from pydantic import BaseModel
+
+
+def _now() -> datetime:
+    return datetime.now(timezone.utc)
 
 
 class KnowledgeBase(BaseModel):
     kb_id: str
     name: str
     collection_name: str
+    created_at: datetime | None = None
+    updated_at: datetime | None = None
 
 
 class DuplicateKnowledgeBase(ValueError):
@@ -27,7 +35,14 @@ class InMemoryKnowledgeRegistry:
     def create(self, kb_id: str, name: str) -> KnowledgeBase:
         if kb_id in self._kbs:
             raise DuplicateKnowledgeBase(kb_id)
-        kb = KnowledgeBase(kb_id=kb_id, name=name, collection_name=f"kb_{kb_id}")
+        now = _now()
+        kb = KnowledgeBase(
+            kb_id=kb_id,
+            name=name,
+            collection_name=f"kb_{kb_id}",
+            created_at=now,
+            updated_at=now,
+        )
         self._kbs[kb_id] = kb
         return kb
 

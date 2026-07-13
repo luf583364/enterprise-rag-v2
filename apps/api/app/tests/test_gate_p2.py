@@ -152,6 +152,144 @@ def test_p2_2_bad_candidates(tmp_path, monkeypatch: pytest.MonkeyPatch) -> None:
         app.dependency_overrides.clear()
 
 
+def test_p2_2_bad_candidate_capture_to_queue(tmp_path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from app.application.container import Container, get_container
+    from app.core.config import Settings, get_settings
+    from app.domain.observability.badcase import BadCaseStore
+    from app.domain.observability.models import QueryLogRecord
+    from app.infrastructure.observability.jsonl_sink import JsonlSink
+
+    sink = JsonlSink(tmp_path)
+    sink.record_query(
+        QueryLogRecord(
+            request_id="candidate-r1",
+            route="clarify",
+            query_type="chat",
+            kb_id="kb1",
+            latency_ms=80,
+            refused=True,
+            reason_codes=["missing_subject"],
+            standalone_query="你好啊",
+            answer_preview="需要更多信息才能回答",
+        )
+    )
+    sink.record_query(
+        QueryLogRecord(
+            request_id="healthy-r1",
+            route="doc",
+            query_type="pdf_text",
+            latency_ms=120,
+            vector_hits=2,
+            standalone_query="碳纤维报告有哪些内容？",
+            answer_preview="ok",
+        )
+    )
+
+    container = Container()
+    container.observability_sink = sink
+    container.badcase_store = BadCaseStore()
+    _obs_env(monkeypatch)
+    app.dependency_overrides[get_container] = lambda: container
+    app.dependency_overrides[get_settings] = lambda: Settings(
+        api_key="p2-gate-secret", admin_role="admin", _env_file=None
+    )
+    headers = {"X-API-Key": "p2-gate-secret"}
+    body = {
+        "label": "context_resolution",
+        "target_module": "context_resolution",
+        "expected_answer": "",
+        "note": "greeting should not clarify",
+    }
+    try:
+        captured = client.post(
+            "/api/observability/bad-candidates/candidate-r1/capture",
+            headers=headers,
+            json=body,
+        )
+        assert captured.status_code == 200
+        record = captured.json()
+        assert record["query"] == "你好啊"
+        assert record["label"] == "context_resolution"
+        assert record["metadata"]["source_request_id"] == "candidate-r1"
+        assert record["metadata"]["candidate_reason"] == "refused"
+        assert record["metadata"]["target_module"] == "context_resolution"
+        assert record["metadata"]["review_note"] == "greeting should not clarify"
+
+        duplicated = client.post(
+            "/api/observability/bad-candidates/candidate-r1/capture",
+            headers=headers,
+            json=body,
+        )
+        assert duplicated.status_code == 200
+        assert duplicated.json()["case_id"] == record["case_id"]
+        assert len(container.badcase_store.list(status="pending")) == 1
+
+        not_candidate = client.post(
+            "/api/observability/bad-candidates/healthy-r1/capture",
+            headers=headers,
+            json=body,
+        )
+        assert not_candidate.status_code == 409
+        assert not_candidate.json()["detail"]["code"] == "not_candidate"
+
+        unknown = client.post(
+            "/api/observability/bad-candidates/unknown-r1/capture",
+            headers=headers,
+            json=body,
+        )
+        assert unknown.status_code == 404
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_p2_2_badcase_review_patch_and_terminal_status(monkeypatch: pytest.MonkeyPatch) -> None:
+    from app.application.container import Container, get_container
+    from app.core.config import Settings, get_settings
+    from app.domain.observability.badcase import BadCaseStore
+
+    store = BadCaseStore()
+    case = store.capture_pending("a query never in the frozen eval set", label="unlabeled")
+    container = Container()
+    container.badcase_store = store
+    _obs_env(monkeypatch)
+    app.dependency_overrides[get_container] = lambda: container
+    app.dependency_overrides[get_settings] = lambda: Settings(
+        api_key="p2-gate-secret", admin_role="admin", _env_file=None
+    )
+    headers = {"X-API-Key": "p2-gate-secret"}
+    try:
+        reviewed = client.patch(
+            f"/api/observability/badcases/{case.case_id}/review",
+            headers=headers,
+            json={
+                "label": "retrieval_no_hits",
+                "target_module": "retrieval",
+                "expected_answer": "应该返回知识库证据",
+                "note": "manual review",
+            },
+        )
+        assert reviewed.status_code == 200
+        body = reviewed.json()
+        assert body["label"] == "retrieval_no_hits"
+        assert body["metadata"]["target_module"] == "retrieval"
+        assert body["metadata"]["expected_answer"] == "应该返回知识库证据"
+
+        rejected = client.post(
+            f"/api/observability/badcases/{case.case_id}/reject", headers=headers
+        )
+        assert rejected.status_code == 200
+
+        conflict = client.patch(
+            f"/api/observability/badcases/{case.case_id}/review",
+            headers=headers,
+            json={"note": "too late"},
+        )
+        assert conflict.status_code == 409
+        assert conflict.json()["detail"]["code"] == "not_pending"
+    finally:
+        app.dependency_overrides.clear()
+
+
 def test_p2_4_reject_badcase(monkeypatch: pytest.MonkeyPatch) -> None:
     """capture → POST /badcases/{id}/reject (with key) → status=rejected,
     excluded from status=pending listing; promote on a rejected case 409s.
