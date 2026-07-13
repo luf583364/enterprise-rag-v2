@@ -130,21 +130,31 @@ answer_strategy:           # 新
 不新增重复概念：输出/上下文上限只在 `generation`+`context`；检索广度只在 `retrieval`+`query_policy`；
 死配置 `aggregator/judge/composer` 不扩展、不复用。
 
-## 5. 批次总览（每批独立工单 + Claude 验收门）
+## 5. 批次总览（每批独立工单 + Claude 验收门）—— 全部 6 批已完成（2026-07-10）
 
-1. **Batch 1 地基**：TokenEstimator、QueryClassifier、配置块、QueryLog 新字段（schema_version=2），
-   分类结果写 `semantic_query_type`。**不改检索/生成行为**。
-2. **Batch 2 检索预算 + 覆盖选择**：candidate_k 过取、RetrievalPolicy、CoverageSelector、ContextBudget。
-3. **Batch 3 输出预算 + usage/finish_reason 观测**：动态 max_output_tokens（钳制）、按请求穿参、
-   捕获 GLM usage/finish_reason 进 Trace。
-4. **Batch 4 工作记忆选择 + 摘要**：WorkingMemorySelector + 分级 WorkingMemorySummary。
-5. **Batch 5 答案策略路由**：one_shot / summary_export（摘要+导出指引）。
-6. **Batch 6 map-reduce**：flag 门控、默认关闭，保留 citation lineage，出错退回 one_shot。
+1. ✅ **Batch 1 地基**：TokenEstimator、QueryClassifier、配置块、QueryLog 新字段（schema_version=2），
+   分类结果写 `semantic_query_type`。**不改检索/生成行为**。（`3e898ad`）
+2. ✅ **Batch 2 检索预算 + 覆盖选择**：candidate_k 过取、RetrievalPolicy、CoverageSelector、ContextBudget。
+   真实数据验证：上海石化 47 行表格不再被固定 top-10 截断。（`2a92649`）
+3. ✅ **Batch 3 输出预算 + usage/finish_reason 观测**：动态 max_output_tokens（钳制）、按请求穿参、
+   捕获 GLM usage/finish_reason 进 Trace。实弹验证 `finish_reason=length` 可观测。（`e2e1033`）
+4. ✅ **Batch 4 工作记忆选择 + 摘要**：WorkingMemorySelector + 分级压缩，五个必测场景（entity/pronoun/
+   继承/话题切换/长答案压缩）全部live验证通过，rewriter 继承回归零破坏。（`74581b2`）
+5. ✅ **Batch 5 答案策略路由**：one_shot / summary_export，真实数据回归钉——47 行上海石化仍走
+   one_shot 完整表格，150 行合成集触发 summary_export。（`70d7a7b`）
+6. ✅ **Batch 6 map-reduce**：flag 门控、默认关闭（`map_reduce_enabled=false`），保留 citation
+   lineage，出错退回 one_shot。落地于 2026-07-10 的批量整合提交（`4bb15c1`/`253bc1d`/`2f567ef`），
+   Claude 验收后补了两处收尾修复：`map_groups`/`map_partials` 原本只进 span、没进持久化的
+   `QueryLogRecord`（已补齐两个字段并接线）；顺带清理了一处已存在多个提交的死代码（重复的
+   `_generate_reply` 定义，第一份从未被 Python 绑定，Batch 3 起就已经是死代码）。
 
-## 6. 硬边界（所有批次都不得破坏）
+全部 6 批合入后端全量测试 **429 passed, 8 skipped**，ruff 全绿。`v0.1.0` 标签（`5782bda`）标记在
+Batch 5 落地之后、Batch 6 之前——Batch 6 已随后续提交进入 main，将计入下一个版本号。
+
+## 6. 硬边界（所有批次都不得破坏）—— 全部保持完整
 
 SSE 事件契约、`CitationItem` 契约、sessions/message 持久化、P7 audit/evidence/span/outbox、P8 索引版本、
 P9 DB 治理、离线实验隔离、GLM `thinking_type=disabled` 修复、greeting/clarify/db/doc/hybrid 路由、
 resolver 各分支 + 无主语追问修复 + 拆解、前端协议。除非该批工单显式点名，一律不碰。
 
-—— Claude 拟定（2026-07-09，业主已批）。状态：Batch 1 待 Codex 实现。
+—— Claude 拟定（2026-07-09，业主已批）。状态：**已完成**（2026-07-10，Batch 6 验收 + 收尾）。

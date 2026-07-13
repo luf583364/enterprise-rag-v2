@@ -67,6 +67,8 @@ class QueryLogRecord(BaseModel):
     reasoning_tokens: int = 0
     finish_reason: str = ""
     answer_strategy: str = ""
+    map_groups: int = 0
+    map_partials: int = 0
     refused: bool = False
     reason_codes: list[str] = Field(default_factory=list)
     standalone_query: str = ""
