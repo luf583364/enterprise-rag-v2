@@ -3,6 +3,7 @@ import { computed, ref } from "vue";
 import { streamChat } from "@/api/chat";
 import { sessionsApi } from "@/api/sessions";
 import { useAuthStore } from "@/stores/auth";
+import { useSettingsStore } from "@/stores/settings";
 import type {
   ChatEvent,
   ChatTurn,
@@ -14,9 +15,11 @@ import type {
   WarningEvent,
 } from "@/types/events";
 import type { MessageDTO } from "@/types/sessions";
+import { createTypewriter, type TypewriterHandle } from "@/utils/typewriter";
 
 export type MessageRole = "user" | "assistant";
 export type MessageStatus = "streaming" | "complete" | "error";
+export type MessageActivity = "retrieving";
 
 export interface ChatMessage {
   id: string;
@@ -24,6 +27,8 @@ export interface ChatMessage {
   content: string;
   requestId?: string;
   status?: MessageStatus;
+  activity?: MessageActivity;
+  traceSnapshot?: TraceState | null;
   citations: CitationItem[];
   table?: TableEvent | null;
 }
@@ -31,6 +36,7 @@ export interface ChatMessage {
 export interface TraceState {
   requestId: string;
   sessionId: string;
+  startedAt: number | null;
   context: ContextEvent | null;
   route: RouteEvent | null;
   retrieval: RetrievalEvent | null;
@@ -40,9 +46,11 @@ export interface TraceState {
 }
 
 const DEFAULT_SESSION_ID = "default";
+const RETRIEVAL_PROGRESS_PREFIX = "正在检索知识库并整理回答";
 
 export const useChatStore = defineStore("chat", () => {
   const auth = useAuthStore();
+  const settings = useSettingsStore();
   const sessionId = ref(DEFAULT_SESSION_ID);
   const kbId = ref("kb1");
   const messagesBySession = ref<Record<string, ChatMessage[]>>({ [DEFAULT_SESSION_ID]: [] });
@@ -54,6 +62,7 @@ export const useChatStore = defineStore("chat", () => {
   let activeAssistantId: string | null = null;
   let activeStreamSessionId: string | null = null;
   let abortController: AbortController | null = null;
+  let typewriter: TypewriterHandle | null = null;
   const hydratedSessions = new Set<string>();
 
   function selectSession(targetSessionId: string): boolean {
@@ -108,9 +117,13 @@ export const useChatStore = defineStore("chat", () => {
     ensureSession(targetSessionId);
     sessionId.value = targetSessionId;
     trace.value = emptyTrace(targetSessionId);
+    trace.value.startedAt = Date.now();
     isStreaming.value = true;
     activeAssistantId = newMessageId("assistant");
     activeStreamSessionId = targetSessionId;
+    typewriter = settings.streamingOutputEnabled
+      ? createTypewriter((text) => appendAssistantContent(text))
+      : null;
 
     currentMessages().push({
       id: newMessageId("user"),
@@ -129,6 +142,7 @@ export const useChatStore = defineStore("chat", () => {
       citations: [],
       table: null,
       status: "streaming",
+      traceSnapshot: cloneTrace(trace.value),
     });
   }
 
@@ -165,6 +179,8 @@ export const useChatStore = defineStore("chat", () => {
 
   function abortStream(): void {
     abortController?.abort();
+    typewriter?.finish();
+    typewriter = null;
     const assistant = activeAssistant();
     if (assistant && assistant.status === "streaming") {
       assistant.status = "error";
@@ -182,36 +198,57 @@ export const useChatStore = defineStore("chat", () => {
       case "start":
         trace.value.requestId = event.request_id;
         trace.value.sessionId = event.session_id;
+        trace.value.startedAt = trace.value.startedAt ?? Date.now();
         patchAssistant({ requestId: event.request_id });
+        syncAssistantTrace();
         break;
       case "context":
         trace.value.context = event;
+        syncAssistantTrace();
         break;
       case "route":
         trace.value.route = event;
+        syncAssistantTrace();
         break;
       case "retrieval":
         trace.value.retrieval = event;
+        syncAssistantTrace();
         break;
       case "answer_delta":
-        appendAssistantContent(event.content);
+        if (isRetrievalProgressDelta(event.content)) {
+          patchAssistant({ activity: "retrieving" });
+          break;
+        }
+        patchAssistant({ activity: undefined });
+        if (typewriter) {
+          typewriter.push(event.content);
+        } else {
+          appendAssistantContent(event.content);
+        }
         break;
       case "table":
-        patchAssistant({ table: event });
+        patchAssistant({ table: event, activity: undefined });
         break;
       case "citations":
         patchAssistant({ citations: event.items });
         break;
       case "warning":
         trace.value.warnings.push(event);
+        syncAssistantTrace();
         break;
       case "error":
+        typewriter?.finish();
+        typewriter = null;
         trace.value.error = `${event.code}: ${event.message}`;
+        syncAssistantTrace();
         sealAssistant("error");
         break;
       case "done":
+        typewriter?.finish();
+        typewriter = null;
         trace.value.requestId = event.request_id;
         trace.value.latencyMs = event.latency_ms;
+        syncAssistantTrace();
         sealAssistant("complete");
         break;
     }
@@ -229,6 +266,7 @@ export const useChatStore = defineStore("chat", () => {
       citations: [],
       table: null,
       status,
+      traceSnapshot: null,
     });
   }
 
@@ -242,6 +280,8 @@ export const useChatStore = defineStore("chat", () => {
   }
 
   function applyClientError(error: unknown): void {
+    typewriter?.finish();
+    typewriter = null;
     trace.value.error = error instanceof Error ? error.message : String(error);
     const assistant = activeAssistant();
     if (assistant && !assistant.content) {
@@ -255,6 +295,7 @@ export const useChatStore = defineStore("chat", () => {
     if (!assistant || assistant.status !== "streaming") {
       return;
     }
+    assistant.activity = undefined;
     assistant.content += content;
   }
 
@@ -266,12 +307,19 @@ export const useChatStore = defineStore("chat", () => {
     Object.assign(assistant, patch);
   }
 
+  function syncAssistantTrace(): void {
+    patchAssistant({ traceSnapshot: cloneTrace(trace.value) });
+  }
+
   function sealAssistant(status: MessageStatus): void {
     const assistant = activeAssistant();
     const targetSessionId = activeStreamSessionId ?? sessionId.value;
     if (assistant) {
       assistant.status = status;
-      if (!assistant.content && status === "complete") {
+      assistant.activity = undefined;
+      assistant.traceSnapshot = cloneTrace(trace.value);
+      const hasStructuredResult = Boolean(assistant.table || assistant.citations.length);
+      if (!assistant.content && status === "complete" && !hasStructuredResult) {
         assistant.content = "已完成，但没有生成可展示内容。";
       }
       if (status === "complete") {
@@ -330,6 +378,7 @@ function emptyTrace(sessionId: string): TraceState {
   return {
     requestId: "",
     sessionId,
+    startedAt: null,
     context: null,
     route: null,
     retrieval: null,
@@ -337,6 +386,25 @@ function emptyTrace(sessionId: string): TraceState {
     error: "",
     latencyMs: null,
   };
+}
+
+function cloneTrace(source: TraceState): TraceState {
+  return {
+    ...source,
+    context: source.context ? { ...source.context } : null,
+    route: source.route
+      ? {
+          ...source.route,
+          flags: { ...source.route.flags },
+        }
+      : null,
+    retrieval: source.retrieval ? { ...source.retrieval } : null,
+    warnings: source.warnings.map((warning) => ({ ...warning })),
+  };
+}
+
+function isRetrievalProgressDelta(content: string): boolean {
+  return content.trim().startsWith(RETRIEVAL_PROGRESS_PREFIX);
 }
 
 function toHistory(messages: ChatMessage[]): ChatTurn[] {

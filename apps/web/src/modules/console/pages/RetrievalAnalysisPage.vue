@@ -64,12 +64,31 @@ const biggestFunnelLoss = computed(() => {
   return [...steps].sort((a, b) => b.lossRate - a.lossRate)[0] ?? null;
 });
 
+const localizedKpis = computed(() =>
+  (payload.value?.kpis ?? []).map((kpi) => ({
+    ...kpi,
+    label: metricLabel(kpi.label),
+  })),
+);
+
+const funnelRows = computed(() => {
+  const steps = payload.value?.funnel ?? [];
+  const maxCount = Math.max(...steps.map((step) => step.count), 1);
+  return steps.map((step, index) => ({
+    ...step,
+    label: funnelStepLabel(step.name),
+    description: funnelStepDescription(step.name),
+    width: Math.max(10, Math.round((step.count / maxCount) * 100)),
+    isLast: index === steps.length - 1,
+  }));
+});
+
 const decisionText = computed(() => {
   const config = bestConfig.value;
   if (!config) {
     return "生成分析后查看推荐配置。";
   }
-  return `${config.name} 综合表现最好：Recall@5 ${formatPercent(config.recall5)}，Citation ${formatPercent(config.citation)}，P95 ${config.p95} ms。`;
+  return `${config.name} 综合表现最好：前 5 召回 ${formatPercent(config.recall5)}，引用正确率 ${formatPercent(config.citation)}，P95 延迟 ${config.p95} ms。`;
 });
 
 const configCompareOption = computed<EChartsCoreOption>(() => {
@@ -88,24 +107,24 @@ const configCompareOption = computed<EChartsCoreOption>(() => {
     ],
     series: [
       {
-        name: "Recall@5",
+        name: "前 5 召回",
         type: "bar",
         data: configs.map((item) => item.recall5),
       },
       {
-        name: "Citation",
+        name: "引用正确率",
         type: "line",
         smooth: true,
         data: configs.map((item) => item.citation),
       },
       {
-        name: "Unsupported",
+        name: "无依据回答率",
         type: "line",
         smooth: true,
         data: configs.map((item) => item.unsupported),
       },
       {
-        name: "P95",
+        name: "P95 延迟",
         type: "line",
         yAxisIndex: 1,
         smooth: true,
@@ -131,53 +150,17 @@ const scatterOption = computed<EChartsCoreOption>(() => {
         if (!item) {
           return "";
         }
-        return `${item.name}<br/>P95: ${item.value[0]} ms<br/>Recall@5: ${(item.value[1] * 100).toFixed(1)}%`;
+        return `${item.name}<br/>P95 延迟：${item.value[0]} ms<br/>前 5 召回：${(item.value[1] * 100).toFixed(1)}%`;
       },
     },
-    xAxis: { type: "value", name: "P95 ms" },
-    yAxis: { type: "value", name: "Recall@5", min: 0.72, max: 0.86 },
+    xAxis: { type: "value", name: "P95 延迟 ms" },
+    yAxis: { type: "value", name: "前 5 召回", min: 0.72, max: 0.86 },
     series: [
       {
-        name: "configs",
+        name: "配置",
         type: "scatter",
         symbolSize: 18,
         data,
-      },
-    ],
-  };
-});
-
-const funnelOption = computed<EChartsCoreOption>(() => {
-  const steps = payload.value?.funnel ?? [];
-  return {
-    tooltip: {
-      trigger: "item",
-      formatter: (params: { name?: string; value?: number }) =>
-        `${params.name ?? ""}<br/>样本数：${params.value ?? 0}`,
-    },
-    series: [
-      {
-        name: "质量漏斗",
-        type: "funnel",
-        left: "6%",
-        top: 10,
-        bottom: 10,
-        width: "88%",
-        minSize: "30%",
-        maxSize: "100%",
-        label: {
-          formatter: "{b}: {c}",
-          color: "#1f1f1a",
-          fontSize: 12,
-        },
-        itemStyle: {
-          borderColor: "#fff",
-          borderWidth: 1,
-        },
-        data: steps.map((item) => ({
-          name: `${item.name} · loss ${(item.lossRate * 100).toFixed(1)}%`,
-          value: item.count,
-        })),
       },
     ],
   };
@@ -263,6 +246,57 @@ function scoreConfig(config: RetrievalConfigResult): number {
   return config.recall5 * 3 + config.recall10 + config.citation * 2 + config.mrr - config.unsupported * 3 - config.p95 / 5000;
 }
 
+function metricLabel(value: string): string {
+  const labels: Record<string, string> = {
+    "Recall@5": "前 5 召回率",
+    "Recall@10": "前 10 召回率",
+    MRR: "平均倒数排名",
+    "nDCG@10": "前 10 排序质量",
+    "Citation Correct": "引用正确率",
+    "P95 Latency": "P95 延迟",
+    Citation: "引用正确率",
+    Unsupported: "无依据回答率",
+    P95: "P95 延迟",
+  };
+  return labels[value] ?? value;
+}
+
+function reasonLabel(value: string): string {
+  const labels: Record<string, string> = {
+    context_resolution: "上下文继承失败",
+    evidence_mismatch: "证据不匹配",
+    ocr_missing: "扫描件缺少 OCR",
+    route_miss: "路由未命中",
+    db_slot: "业务槽位缺失",
+    semantic_gap: "语义理解偏差",
+  };
+  return labels[value] ?? value;
+}
+
+function funnelStepLabel(value: string): string {
+  const labels: Record<string, string> = {
+    Queries: "查询进入",
+    Routed: "完成路由",
+    "TopK Hit": "命中 TopK",
+    Reranked: "重排保留",
+    Cited: "引用生成",
+    Correct: "答案正确",
+  };
+  return labels[value] ?? value;
+}
+
+function funnelStepDescription(value: string): string {
+  const labels: Record<string, string> = {
+    Queries: "进入评测样本池的查询总量",
+    Routed: "成功分配到检索或业务查询路径",
+    "TopK Hit": "候选证据进入前 K 结果",
+    Reranked: "重排后仍保留关键证据",
+    Cited: "回答中生成可追溯引用",
+    Correct: "最终答案通过人工或规则验收",
+  };
+  return labels[value] ?? "该环节的保留样本数";
+}
+
 function formatPercent(value: number): string {
   return `${(value * 100).toFixed(1)}%`;
 }
@@ -273,7 +307,7 @@ function formatPercent(value: number): string {
     <ConsolePageHeader
       crumb="分析与优化"
       title="检索质量决策"
-      subtitle="从配置比较、延迟代价、失败簇和引用漏斗判断问题出在检索、重排还是引用生成。"
+      subtitle="从配置比较、延迟代价、失败簇和质量链路判断问题出在检索、重排还是引用生成。"
     >
       <template #actions>
         <StatusBadge v-if="isGenerating" tone="warning">生成中，旧结果保留</StatusBadge>
@@ -292,28 +326,28 @@ function formatPercent(value: number): string {
         <label>
           检索策略
           <select v-model="filters.strategy">
-            <option value="hybrid">hybrid</option>
-            <option value="table-first">table-first</option>
-            <option value="vector-only">vector-only</option>
+            <option value="hybrid">混合检索</option>
+            <option value="table-first">表格优先</option>
+            <option value="vector-only">仅向量检索</option>
           </select>
         </label>
         <label>
-          Reranker
+          重排器
           <select v-model="filters.reranker">
-            <option value="bge-reranker">bge-reranker</option>
-            <option value="none">disabled</option>
+            <option value="bge-reranker">BGE 重排器</option>
+            <option value="none">关闭重排</option>
           </select>
         </label>
         <label>
           模型
           <select v-model="filters.model">
-            <option value="glm-main">GLM main</option>
-            <option value="ollama-fallback">Ollama fallback</option>
-            <option value="extractive">Extractive</option>
+            <option value="glm-main">GLM 主模型</option>
+            <option value="ollama-fallback">Ollama 兜底</option>
+            <option value="extractive">抽取式回答</option>
           </select>
         </label>
         <label>
-          Query Cluster
+          问题簇
           <select v-model="filters.clusterId">
             <option value="all">全部</option>
             <option value="cluster-table-company">多公司表格型号</option>
@@ -354,11 +388,11 @@ function formatPercent(value: number): string {
           <article>
             <span>失败集中</span>
             <strong>{{ worstCluster?.name ?? "-" }}</strong>
-            <small>{{ worstCluster ? `${formatPercent(worstCluster.failRate)} · ${worstCluster.topReason}` : "-" }}</small>
+            <small>{{ worstCluster ? `${formatPercent(worstCluster.failRate)} · ${reasonLabel(worstCluster.topReason)}` : "-" }}</small>
           </article>
           <article>
-            <span>最大漏斗损失</span>
-            <strong>{{ biggestFunnelLoss?.name ?? "-" }}</strong>
+            <span>最大链路损失</span>
+            <strong>{{ biggestFunnelLoss ? funnelStepLabel(biggestFunnelLoss.name) : "-" }}</strong>
             <small>{{ biggestFunnelLoss ? formatPercent(biggestFunnelLoss.lossRate) : "-" }}</small>
           </article>
         </div>
@@ -366,7 +400,7 @@ function formatPercent(value: number): string {
 
       <section class="kpis">
         <MetricCard
-          v-for="kpi in payload?.kpis"
+          v-for="kpi in localizedKpis"
           :key="kpi.id"
           :icon="kpi.icon"
           :label="kpi.label"
@@ -382,14 +416,14 @@ function formatPercent(value: number): string {
           <div class="panel-title">
             <div>
               <h3>配置排名</h3>
-              <p>综合 Recall、Citation、Unsupported 与 P95 派生排序</p>
+              <p>综合召回率、引用正确率、无依据回答率与延迟派生排序</p>
             </div>
           </div>
           <ol class="config-rank">
             <li v-for="config in payload?.topConfigs" :key="config.id">
               <button type="button" @click="selectedConfig = config">
                 <strong>{{ config.name }}</strong>
-                <span>Recall@5 {{ formatPercent(config.recall5) }} · P95 {{ config.p95 }} ms</span>
+                <span>前 5 召回 {{ formatPercent(config.recall5) }} · P95 延迟 {{ config.p95 }} ms</span>
               </button>
             </li>
           </ol>
@@ -397,8 +431,8 @@ function formatPercent(value: number): string {
 
         <ChartPanel
           title="配置效果对比"
-          subtitle="Recall / Citation / Unsupported / P95 同屏对比"
-          unit="score / ms"
+          subtitle="召回率 / 引用正确率 / 无依据回答率 / P95 延迟同屏对比"
+          unit="得分 / 毫秒"
           :height="300"
           :option="configCompareOption"
         />
@@ -406,7 +440,7 @@ function formatPercent(value: number): string {
         <ChartPanel
           title="准确率 - 延迟代价"
           subtitle="点击散点查看配置详情"
-          unit="Recall@5 / ms"
+          unit="前 5 召回 / 毫秒"
           :height="300"
           :option="scatterOption"
           @chart-click="openScatterConfig"
@@ -429,20 +463,40 @@ function formatPercent(value: number): string {
             >
               <div>
                 <strong>{{ cluster.name }}</strong>
-                <span>{{ cluster.total }} queries · {{ cluster.topReason }}</span>
+                <span>{{ cluster.total }} 条查询 · {{ reasonLabel(cluster.topReason) }}</span>
               </div>
               <b>{{ formatPercent(cluster.failRate) }}</b>
             </article>
           </div>
         </section>
 
-        <ChartPanel
-          title="检索质量漏斗"
-          subtitle="各环节流失率"
-          unit="count"
-          :height="292"
-          :option="funnelOption"
-        />
+        <section class="panel quality-flow-panel">
+          <div class="panel-title">
+            <div>
+              <h3>检索质量链路</h3>
+              <p>用阶段保留量和流失率展示问题从哪里开始放大。</p>
+            </div>
+          </div>
+          <ol class="quality-flow">
+            <li v-for="step in funnelRows" :key="step.name" :class="{ final: step.isLast }">
+              <div class="flow-main">
+                <span class="flow-dot" />
+                <div>
+                  <strong>{{ step.label }}</strong>
+                  <small>{{ step.description }}</small>
+                </div>
+                <b>{{ step.count }}</b>
+              </div>
+              <div class="flow-bar">
+                <i :style="{ width: `${step.width}%` }" />
+              </div>
+              <div class="flow-meta">
+                <span>保留样本 {{ step.count }}</span>
+                <span>本环节流失 {{ formatPercent(step.lossRate) }}</span>
+              </div>
+            </li>
+          </ol>
+        </section>
 
         <section class="panel failures-panel">
           <div class="panel-title">
@@ -455,7 +509,7 @@ function formatPercent(value: number): string {
             <li v-for="sample in payload?.failures.slice(0, 5)" :key="sample.id">
               <div>
                 <strong>{{ sample.query }}</strong>
-                <span>{{ sample.reason }}</span>
+                <span>{{ reasonLabel(sample.reason) }}</span>
               </div>
               <button type="button" class="ghost compact" @click="openEvidence(sample)">证据</button>
             </li>
@@ -468,7 +522,7 @@ function formatPercent(value: number): string {
       <aside class="config-drawer">
         <header>
           <div>
-            <span>Configuration</span>
+            <span>配置详情</span>
             <h2>{{ selectedConfig.name }}</h2>
           </div>
           <button type="button" @click="closeConfigDrawer">关闭</button>
@@ -477,31 +531,31 @@ function formatPercent(value: number): string {
           <p>{{ selectedConfig.description }}</p>
           <dl>
             <div>
-              <dt>Recall@5</dt>
+              <dt>前 5 召回</dt>
               <dd>{{ formatPercent(selectedConfig.recall5) }}</dd>
             </div>
             <div>
-              <dt>Recall@10</dt>
+              <dt>前 10 召回</dt>
               <dd>{{ formatPercent(selectedConfig.recall10) }}</dd>
             </div>
             <div>
-              <dt>MRR</dt>
+              <dt>平均倒数排名</dt>
               <dd>{{ selectedConfig.mrr.toFixed(3) }}</dd>
             </div>
             <div>
-              <dt>nDCG</dt>
+              <dt>排序质量</dt>
               <dd>{{ selectedConfig.ndcg.toFixed(3) }}</dd>
             </div>
             <div>
-              <dt>Citation</dt>
+              <dt>引用正确率</dt>
               <dd>{{ formatPercent(selectedConfig.citation) }}</dd>
             </div>
             <div>
-              <dt>Unsupported</dt>
+              <dt>无依据回答率</dt>
               <dd>{{ formatPercent(selectedConfig.unsupported) }}</dd>
             </div>
             <div>
-              <dt>P95</dt>
+              <dt>P95 延迟</dt>
               <dd>{{ selectedConfig.p95 }} ms</dd>
             </div>
           </dl>
@@ -794,6 +848,89 @@ select {
 .cluster-list b {
   color: var(--console-danger);
   font-size: 14px;
+}
+
+.quality-flow-panel {
+  min-height: 100%;
+}
+
+.quality-flow {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.quality-flow li {
+  display: grid;
+  gap: 8px;
+  border: 1px solid var(--console-border);
+  border-radius: 12px;
+  background: #fbfaf5;
+  padding: 12px;
+}
+
+.quality-flow li.final {
+  border-color: rgba(47, 109, 85, 0.24);
+  background: #f3faf6;
+}
+
+.flow-main {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: center;
+}
+
+.flow-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 999px;
+  background: var(--console-primary);
+  box-shadow: 0 0 0 5px rgba(47, 109, 85, 0.12);
+}
+
+.flow-main strong,
+.flow-main small {
+  display: block;
+  min-width: 0;
+}
+
+.flow-main strong {
+  color: var(--console-text-primary);
+  font-size: 14px;
+}
+
+.flow-main small,
+.flow-meta {
+  color: var(--console-text-muted);
+  font-size: 12px;
+}
+
+.flow-main b {
+  color: var(--console-text-primary);
+  font-size: 18px;
+}
+
+.flow-bar {
+  height: 8px;
+  border-radius: 999px;
+  background: #eee8da;
+  overflow: hidden;
+}
+
+.flow-bar i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #2f6d55, #83ad9b);
+}
+
+.flow-meta {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
 }
 
 .drawer-mask {

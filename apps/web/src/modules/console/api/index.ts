@@ -13,6 +13,8 @@ import { overviewMock } from "@/modules/console/api/mock/overview";
 import { retrievalAnalysisMock } from "@/modules/console/api/mock/retrievalAnalysis";
 import type {
   BadCandidate,
+  BadCandidateCapturePayload,
+  BadCaseReviewPayload,
   DatasourceInfo,
   ModelExperimentRunRequest,
   ModelExperimentsPayload,
@@ -116,6 +118,59 @@ export async function getBadCandidates(limit = 50): Promise<BadCandidate[]> {
   return consoleFetchJson<BadCandidate[]>(`/api/observability/bad-candidates?limit=${limit}`);
 }
 
+export async function captureBadCandidate(
+  requestId: string,
+  payload: BadCandidateCapturePayload,
+): Promise<BadCaseRecord> {
+  if (useMock) {
+    const existing = badCaseState.find((record) => record.metadata.source_request_id === requestId);
+    if (existing) {
+      return delay(existing);
+    }
+    const candidate = badCandidatesMock.find((record) => record.request_id === requestId);
+    if (!candidate) {
+      throw new ConsoleApiError("error", "Bad case candidate 不存在。", 404);
+    }
+    const next: BadCaseRecord = {
+      case_id: `bc-${requestId}`,
+      status: "pending",
+      query: candidate.standalone_query || candidate.answer_preview || candidate.request_id,
+      label: payload.label,
+      metadata: {
+        source_request_id: candidate.request_id,
+        candidate_reason: candidate.candidate_reason,
+        route: candidate.route,
+        query_type: candidate.query_type,
+        kb_id: candidate.kb_id,
+        db_query_id: candidate.db_query_id,
+        latency_ms: candidate.latency_ms,
+        table_fact_hits: candidate.table_fact_hits,
+        vector_hits: candidate.vector_hits,
+        rerank_hits: candidate.rerank_hits,
+        refused: candidate.refused,
+        reason_codes: candidate.reason_codes,
+        answer_preview: candidate.answer_preview,
+        target_module: payload.target_module,
+        expected_answer: payload.expected_answer ?? "",
+        review_note: payload.note ?? "",
+      },
+      created_at: new Date().toISOString(),
+      promoted_at: null,
+      schema_version: 1,
+    };
+    badCaseState = [next, ...badCaseState];
+    return delay(next);
+  }
+
+  return consoleFetchJson<BadCaseRecord>(
+    `/api/observability/bad-candidates/${encodeURIComponent(requestId)}/capture`,
+    {
+      method: "POST",
+      body: JSON.stringify(payload),
+    },
+  );
+}
+
 export async function getQueryCatalog(): Promise<QueryCatalogEntry[]> {
   if (useMock) {
     return delay(queryCatalogMock);
@@ -148,6 +203,38 @@ export async function getBadCases(status?: BadCaseStatus): Promise<BadCaseRecord
 
   const query = status ? `?status=${status}` : "";
   return consoleFetchJson<BadCaseRecord[]>(`/api/observability/badcases${query}`);
+}
+
+export async function updateBadCaseReview(
+  caseId: string,
+  payload: BadCaseReviewPayload,
+): Promise<BadCaseRecord> {
+  if (useMock) {
+    const target = badCaseState.find((record) => record.case_id === caseId);
+    if (!target) {
+      throw new ConsoleApiError("error", "Bad case 不存在。", 404);
+    }
+    if (target.status !== "pending") {
+      throw new ConsoleApiError("error", "该 Bad Case 已不是 pending 状态。", 409);
+    }
+    const next: BadCaseRecord = {
+      ...target,
+      label: payload.label ?? target.label,
+      metadata: {
+        ...target.metadata,
+        ...(payload.target_module !== undefined ? { target_module: payload.target_module } : {}),
+        ...(payload.expected_answer !== undefined ? { expected_answer: payload.expected_answer } : {}),
+        ...(payload.note !== undefined ? { review_note: payload.note } : {}),
+      },
+    };
+    badCaseState = badCaseState.map((record) => (record.case_id === caseId ? next : record));
+    return delay(next);
+  }
+
+  return consoleFetchJson<BadCaseRecord>(`/api/observability/badcases/${encodeURIComponent(caseId)}/review`, {
+    method: "PATCH",
+    body: JSON.stringify(payload),
+  });
 }
 
 export async function promoteBadCase(caseId: string): Promise<BadCaseRecord> {

@@ -1,43 +1,188 @@
 <script setup lang="ts">
-import CitationBadges from "@/components/CitationBadges.vue";
-import type { ChatMessage } from "@/stores/chat";
+import { computed, onBeforeUnmount, ref, watch } from "vue";
 
-defineProps<{
+import CitationBadges from "@/components/CitationBadges.vue";
+import DynamicResultTable from "@/components/DynamicResultTable.vue";
+import type { ChatMessage } from "@/stores/chat";
+import type { CitationItem } from "@/types/events";
+
+const props = defineProps<{
   message: ChatMessage;
 }>();
+
+const emit = defineEmits<{
+  openCitationSource: [payload: { citation: CitationItem; message: ChatMessage }];
+}>();
+
+const elapsedMs = ref(0);
+let thinkingStartedAt = Date.now();
+let timer: ReturnType<typeof setInterval> | null = null;
+
+const isThinking = computed(() => props.message.role === "assistant" && props.message.status === "streaming");
+const thinkingSeconds = computed(() => Math.max(0, elapsedMs.value / 1000).toFixed(1));
+const contentBlocks = computed(() => parseMarkdownTables(props.message.content));
+const hasRenderableContent = computed(() =>
+  contentBlocks.value.some((block) => block.type === "table" || block.content.trim().length > 0),
+);
+const showRetrievalActivity = computed(
+  () =>
+    props.message.role === "assistant" &&
+    props.message.status === "streaming" &&
+    props.message.activity === "retrieving" &&
+    !hasRenderableContent.value &&
+    !props.message.table,
+);
+
+watch(
+  isThinking,
+  (active) => {
+    stopTimer();
+    elapsedMs.value = 0;
+    if (!active) {
+      return;
+    }
+    thinkingStartedAt = Date.now();
+    timer = setInterval(() => {
+      elapsedMs.value = Date.now() - thinkingStartedAt;
+    }, 100);
+  },
+  { immediate: true },
+);
+
+onBeforeUnmount(stopTimer);
+
+function stopTimer(): void {
+  if (!timer) {
+    return;
+  }
+  clearInterval(timer);
+  timer = null;
+}
+
+interface TextBlock {
+  type: "text";
+  content: string;
+}
+
+interface TableBlock {
+  type: "table";
+  columns: string[];
+  rows: string[][];
+}
+
+type ContentBlock = TextBlock | TableBlock;
+
+function parseMarkdownTables(content: string): ContentBlock[] {
+  const lines = content.split(/\r?\n/);
+  const blocks: ContentBlock[] = [];
+  let textBuffer: string[] = [];
+  let index = 0;
+
+  const flushText = () => {
+    const text = textBuffer.join("\n").trim();
+    if (text) {
+      blocks.push({ type: "text", content: text });
+    }
+    textBuffer = [];
+  };
+
+  while (index < lines.length) {
+    if (isMarkdownTableStart(lines, index)) {
+      flushText();
+      const columns = splitTableRow(lines[index]);
+      index += 2;
+      const rows: string[][] = [];
+      while (index < lines.length && isPipeRow(lines[index])) {
+        rows.push(splitTableRow(lines[index]));
+        index += 1;
+      }
+      blocks.push({ type: "table", columns, rows });
+      continue;
+    }
+    textBuffer.push(lines[index]);
+    index += 1;
+  }
+
+  flushText();
+  return blocks;
+}
+
+function isMarkdownTableStart(lines: string[], index: number): boolean {
+  return isPipeRow(lines[index]) && index + 1 < lines.length && isSeparatorRow(lines[index + 1]);
+}
+
+function isPipeRow(line: string): boolean {
+  return line.trim().includes("|");
+}
+
+function isSeparatorRow(line: string): boolean {
+  const cells = splitTableRow(line);
+  return cells.length > 0 && cells.every((cell) => /^:?-{3,}:?$/.test(cell.trim()));
+}
+
+function splitTableRow(line: string): string[] {
+  return line
+    .trim()
+    .replace(/^\|/, "")
+    .replace(/\|$/, "")
+    .split("|")
+    .map((cell) => cell.trim());
+}
 </script>
 
 <template>
   <article class="message" :class="`message--${message.role}`">
     <header class="message__meta">
       <span>{{ message.role === "user" ? "用户" : "助手" }}</span>
-      <span v-if="message.status === 'streaming'">生成中</span>
+      <span v-if="isThinking" class="thinking-chip">
+        <i aria-hidden="true" />
+        思考中 {{ thinkingSeconds }}s
+      </span>
       <span v-else-if="message.status === 'error'">失败</span>
       <span v-else-if="message.citations.length">{{ message.citations.length }} 条引用</span>
     </header>
-    <p class="message__content">{{ message.content || " " }}</p>
-    <div v-if="message.table" class="message__table">
-      <strong>{{ message.table.table_name || "表格结果" }}</strong>
-      <table>
-        <thead>
-          <tr>
-            <th v-for="column in message.table.columns" :key="column">{{ column }}</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr v-for="(row, rowIndex) in message.table.rows" :key="rowIndex">
-            <td v-for="(cell, cellIndex) in row" :key="cellIndex">{{ cell }}</td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
-    <CitationBadges v-if="message.role === 'assistant'" :citations="message.citations" />
+
+    <template v-if="hasRenderableContent">
+      <template v-for="(block, index) in contentBlocks" :key="index">
+        <p v-if="block.type === 'text'" class="message__content">{{ block.content }}</p>
+        <DynamicResultTable
+          v-else
+          title="表格结果"
+          :columns="block.columns"
+          :rows="block.rows"
+        />
+      </template>
+    </template>
+    <p v-else-if="showRetrievalActivity" class="message__activity" aria-live="polite">
+      正在检索知识库并整理回答，请稍等
+      <span class="wave-dots" aria-hidden="true">
+        <span>.</span>
+        <span>.</span>
+        <span>.</span>
+      </span>
+    </p>
+    <p v-else-if="!message.table && message.status !== 'streaming'" class="message__content message__content--muted">
+      暂无可展示文本。
+    </p>
+
+    <DynamicResultTable
+      v-if="message.table"
+      :title="message.table.table_name || '结构化查询结果'"
+      :columns="message.table.columns"
+      :rows="message.table.rows"
+    />
+
+    <CitationBadges
+      v-if="message.role === 'assistant'"
+      :citations="message.citations"
+      @open-source="emit('openCitationSource', { citation: $event, message })"
+    />
   </article>
 </template>
 
 <style scoped>
 .message {
-  max-width: 86%;
+  max-width: min(88%, 1120px);
   border: 1px solid rgba(31, 35, 32, 0.1);
   border-radius: 16px;
   background: #fffefa;
@@ -47,7 +192,7 @@ defineProps<{
 
 .message--user {
   justify-self: end;
-  max-width: 68%;
+  max-width: min(72%, 860px);
   border-color: rgba(47, 123, 93, 0.08);
   background: #e8f2ee;
   box-shadow: none;
@@ -55,16 +200,47 @@ defineProps<{
 
 .message--assistant {
   justify-self: start;
-  margin-right: 6%;
+  width: fit-content;
+  min-width: min(560px, 100%);
+  margin-right: 2%;
 }
 
 .message__meta {
   display: flex;
+  align-items: center;
   justify-content: space-between;
   gap: 0.75rem;
   margin-bottom: 0.5rem;
   color: #76766d;
   font-size: 12px;
+}
+
+.thinking-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.38rem;
+  min-height: 1.45rem;
+  border-radius: 999px;
+  background: #edf6f1;
+  color: #2f6d55;
+  padding: 0 0.55rem;
+  font-size: 0.72rem;
+  font-weight: 750;
+}
+
+.thinking-chip i {
+  width: 0.72rem;
+  height: 0.72rem;
+  border: 2px solid rgba(47, 109, 85, 0.22);
+  border-top-color: #2f6d55;
+  border-radius: 999px;
+  animation: thinking-spin 0.78s linear infinite;
+}
+
+@keyframes thinking-spin {
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 .message__content {
@@ -76,25 +252,68 @@ defineProps<{
   overflow-wrap: anywhere;
 }
 
-.message__table {
+.message__content + .message__content {
   margin-top: 0.75rem;
-  overflow-x: auto;
 }
 
-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 0.85rem;
+.message__content--muted {
+  color: #8a887e;
 }
 
-th,
-td {
-  border: 1px solid #d8dde6;
-  padding: 0.4rem 0.5rem;
-  text-align: left;
+.message__activity {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.08rem;
+  margin: 0;
+  color: #2f3f36;
+  font-size: 14px;
+  line-height: 1.65;
+  white-space: nowrap;
 }
 
-th {
-  background: #f7f5ef;
+.wave-dots {
+  display: inline-flex;
+  width: 1.1rem;
+  justify-content: space-between;
+  color: #2f7b5d;
+  font-weight: 800;
+}
+
+.wave-dots span {
+  display: inline-block;
+  animation: dot-wave 1.05s ease-in-out infinite;
+}
+
+.wave-dots span:nth-child(2) {
+  animation-delay: 0.14s;
+}
+
+.wave-dots span:nth-child(3) {
+  animation-delay: 0.28s;
+}
+
+@keyframes dot-wave {
+  0%,
+  60%,
+  100% {
+    opacity: 0.35;
+    transform: translateY(0);
+  }
+
+  30% {
+    opacity: 1;
+    transform: translateY(-0.18rem);
+  }
+}
+
+@media (max-width: 900px) {
+  .message,
+  .message--user {
+    max-width: 100%;
+  }
+
+  .message--assistant {
+    min-width: 0;
+  }
 }
 </style>

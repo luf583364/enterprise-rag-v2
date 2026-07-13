@@ -5,6 +5,7 @@ import {
   DatasetComponent,
   GridComponent,
   LegendComponent,
+  MarkLineComponent,
   TitleComponent,
   TooltipComponent,
 } from "echarts/components";
@@ -23,6 +24,7 @@ use([
   DatasetComponent,
   GridComponent,
   LegendComponent,
+  MarkLineComponent,
   TitleComponent,
   TooltipComponent,
   CanvasRenderer,
@@ -83,7 +85,7 @@ const chartOption = computed<EChartsCoreOption>(() => ({
   },
   legend: {
     top: 0,
-    right: 0,
+    right: 76,
     itemWidth: 10,
     itemHeight: 10,
     textStyle: { color: "#6f6a60", fontSize: 12 },

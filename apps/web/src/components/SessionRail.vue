@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import { MoreHorizontal, Pencil, Plus, Trash2 } from "@lucide/vue";
 import type { ChatSession } from "@/stores/sessions";
 
@@ -22,14 +22,48 @@ const emit = defineEmits<{
 }>();
 
 const railRef = ref<HTMLElement | null>(null);
+const menuRef = ref<HTMLElement | null>(null);
 const openMenuSessionId = ref<string | null>(null);
+const menuPosition = ref({ top: 0, left: 0 });
+const openMenuSession = computed(() => props.sessions.find((session) => session.id === openMenuSessionId.value) ?? null);
 
-function toggleMenu(sessionId: string): void {
-  openMenuSessionId.value = openMenuSessionId.value === sessionId ? null : sessionId;
+function toggleMenu(sessionId: string, event: Event): void {
+  if (openMenuSessionId.value === sessionId) {
+    closeMenu();
+    return;
+  }
+
+  openMenuSessionId.value = sessionId;
+  const anchor = event.currentTarget as HTMLElement | null;
+  if (anchor) {
+    positionMenu(anchor);
+  }
+}
+
+function closeMenu(): void {
+  openMenuSessionId.value = null;
+}
+
+function positionMenu(anchor: HTMLElement): void {
+  const rect = anchor.getBoundingClientRect();
+  const menuWidth = 176;
+  const menuHeight = 92;
+  const gap = 8;
+  const left = Math.min(window.innerWidth - menuWidth - gap, Math.max(gap, rect.right - menuWidth));
+  let top = rect.bottom + gap;
+
+  if (top + menuHeight > window.innerHeight - gap) {
+    top = rect.top - menuHeight - gap;
+  }
+
+  menuPosition.value = {
+    top: Math.max(gap, top),
+    left,
+  };
 }
 
 function requestRename(session: ChatSession): void {
-  openMenuSessionId.value = null;
+  closeMenu();
   const nextTitle = window.prompt("重命名会话", session.title);
   if (nextTitle === null) {
     return;
@@ -37,13 +71,25 @@ function requestRename(session: ChatSession): void {
   emit("rename", session.id, nextTitle);
 }
 
+function requestRenameOpenSession(): void {
+  if (openMenuSession.value) {
+    requestRename(openMenuSession.value);
+  }
+}
+
 function requestDelete(session: ChatSession): void {
-  openMenuSessionId.value = null;
+  closeMenu();
   const confirmed = window.confirm(`确定删除会话“${session.title}”吗？此操作不会影响其他模块的会话。`);
   if (!confirmed) {
     return;
   }
   emit("remove", session.id);
+}
+
+function requestDeleteOpenSession(): void {
+  if (openMenuSession.value) {
+    requestDelete(openMenuSession.value);
+  }
 }
 
 function formatSessionTime(session: ChatSession): string {
@@ -62,18 +108,22 @@ function formatSessionTime(session: ChatSession): string {
 
 function onDocumentPointerDown(event: PointerEvent): void {
   const target = event.target as Node | null;
-  if (!target || railRef.value?.contains(target)) {
+  if (!target || railRef.value?.contains(target) || menuRef.value?.contains(target)) {
     return;
   }
-  openMenuSessionId.value = null;
+  closeMenu();
 }
 
 onMounted(() => {
   document.addEventListener("pointerdown", onDocumentPointerDown);
+  window.addEventListener("resize", closeMenu);
+  window.addEventListener("scroll", closeMenu, true);
 });
 
 onBeforeUnmount(() => {
   document.removeEventListener("pointerdown", onDocumentPointerDown);
+  window.removeEventListener("resize", closeMenu);
+  window.removeEventListener("scroll", closeMenu, true);
 });
 </script>
 
@@ -113,27 +163,35 @@ onBeforeUnmount(() => {
             :disabled="locked"
             aria-label="更多会话操作"
             :aria-expanded="openMenuSessionId === session.id"
-            @click.stop="toggleMenu(session.id)"
+            @click.stop="toggleMenu(session.id, $event)"
           >
             <MoreHorizontal :size="16" />
           </button>
-
-          <div v-if="openMenuSessionId === session.id" class="session-menu" @click.stop>
-            <button type="button" @click="requestRename(session)">
-              <Pencil :size="14" />
-              <span>重命名会话</span>
-            </button>
-            <button type="button" class="danger" @click="requestDelete(session)">
-              <Trash2 :size="14" />
-              <span>删除会话</span>
-            </button>
-          </div>
         </div>
       </article>
     </div>
 
     <p v-if="locked" class="lock-note">正在生成，暂时不能切换会话。</p>
   </section>
+
+  <Teleport to="body">
+    <div
+      v-if="openMenuSession"
+      ref="menuRef"
+      class="session-menu"
+      :style="{ top: `${menuPosition.top}px`, left: `${menuPosition.left}px` }"
+      @click.stop
+    >
+      <button type="button" @click="requestRenameOpenSession">
+        <Pencil :size="14" />
+        <span>重命名会话</span>
+      </button>
+      <button type="button" class="danger" @click="requestDeleteOpenSession">
+        <Trash2 :size="14" />
+        <span>删除会话</span>
+      </button>
+    </div>
+  </Teleport>
 </template>
 
 <style scoped>
@@ -192,6 +250,7 @@ onBeforeUnmount(() => {
 .session-list {
   flex: 1;
   min-height: 0;
+  overflow-x: hidden;
   overflow-y: auto;
   display: grid;
   align-content: start;
@@ -202,6 +261,7 @@ onBeforeUnmount(() => {
   position: relative;
   display: block;
   width: 100%;
+  min-width: 0;
   min-height: 58px;
   border: 1px solid transparent;
   border-radius: 12px;
@@ -216,6 +276,11 @@ onBeforeUnmount(() => {
   border-color: rgba(47, 123, 93, 0.12);
   background: #e8f2ee;
   color: #243d32;
+}
+
+.session-item.menu-open {
+  z-index: 3;
+  box-shadow: 0 10px 22px rgba(31, 35, 32, 0.08);
 }
 
 .session-main {
@@ -288,22 +353,27 @@ onBeforeUnmount(() => {
   color: #2f6d55;
 }
 
-.session-menu {
-  position: static;
+:global(.session-menu) {
+  position: fixed;
+  z-index: 1000;
   display: grid;
   gap: 4px;
-  margin: -2px 8px 8px;
+  width: 176px;
   padding: 6px;
-  border: 1px solid rgba(31, 35, 32, 0.1);
+  border: 1px solid rgba(31, 35, 32, 0.12);
   border-radius: 10px;
-  background: rgba(255, 254, 250, 0.9);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.72);
+  background: rgba(255, 254, 250, 0.98);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.72),
+    0 14px 28px rgba(31, 35, 32, 0.16);
 }
 
-.session-menu button {
+:global(.session-menu button) {
   display: flex;
   align-items: center;
   gap: 8px;
+  width: 100%;
+  min-width: 0;
   min-height: 34px;
   border: 0;
   border-radius: 8px;
@@ -315,15 +385,21 @@ onBeforeUnmount(() => {
   text-align: left;
 }
 
-.session-menu button:hover {
+:global(.session-menu button span) {
+  min-width: 0;
+  overflow: visible;
+  white-space: nowrap;
+}
+
+:global(.session-menu button:hover) {
   background: #edf6f1;
 }
 
-.session-menu button.danger {
+:global(.session-menu button.danger) {
   color: #a95549;
 }
 
-.session-menu button.danger:hover {
+:global(.session-menu button.danger:hover) {
   background: #f8ebe7;
   color: #8f3e35;
 }

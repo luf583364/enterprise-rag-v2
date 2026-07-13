@@ -13,7 +13,9 @@ import { useResizableRail } from "@/composables/useResizableRail";
 import { useAuthStore } from "@/stores/auth";
 import { useChatStore } from "@/stores/chat";
 import { useSessionsStore } from "@/stores/sessions";
+import type { ChatMessage } from "@/stores/chat";
 import type { AdminKb, IngestionJob } from "@/types/admin";
+import type { CitationItem } from "@/types/events";
 
 const auth = useAuthStore();
 const chat = useChatStore();
@@ -25,6 +27,8 @@ const router = useRouter();
 // by default; opened via the toolbar triggers below.
 const evidenceDrawerOpen = ref(false);
 const sessionDrawerOpen = ref(false);
+const selectedCitationId = ref<string | null>(null);
+const selectedEvidenceMessageId = ref<string | null>(null);
 const workspaceRail = useResizableRail({
   storageKey: "app_workspace_sidebar_width",
   cssVar: "--workspace-sidebar-w",
@@ -65,7 +69,24 @@ const exampleQuestions = [
 const qaSessions = computed(() => sessions.sessionsByType("qa"));
 const hasMessages = computed(() => chat.messages.length > 0);
 const latestAssistant = computed(() => chat.latestAssistant());
-const citationCount = computed(() => latestAssistant.value?.citations.length ?? 0);
+const evidenceAssistant = computed(() => {
+  if (!selectedEvidenceMessageId.value) {
+    return latestAssistant.value;
+  }
+  return (
+    chat.messages.find(
+      (message) => message.id === selectedEvidenceMessageId.value && message.role === "assistant",
+    ) ?? latestAssistant.value
+  );
+});
+const evidenceTrace = computed(() => evidenceAssistant.value?.traceSnapshot ?? chat.trace);
+const evidenceIsStreaming = computed(
+  () => chat.isStreaming && evidenceAssistant.value?.status === "streaming",
+);
+const citationCount = computed(() => {
+  const citations = latestAssistant.value?.citations ?? [];
+  return new Set(citations.map(citationSourceKey)).size;
+});
 const selectedKnowledge = computed(
   () => knowledgeBases.value.find((kb) => kb.kb_id === chat.kbId.trim()) ?? null,
 );
@@ -93,8 +114,19 @@ watch(
   () => sessions.activeQaSessionId,
   (sessionId) => {
     chat.selectSession(sessionId);
+    evidenceDrawerOpen.value = false;
+    selectedCitationId.value = null;
+    selectedEvidenceMessageId.value = null;
   },
   { immediate: true },
+);
+
+watch(
+  () => latestAssistant.value?.id,
+  () => {
+    selectedCitationId.value = null;
+    selectedEvidenceMessageId.value = null;
+  },
 );
 
 watch(
@@ -143,6 +175,9 @@ async function submit(message: string): Promise<void> {
   if (!hasMessages.value && (title === "Default" || title.startsWith("Session ") || title.startsWith("智能问答 "))) {
     sessions.renameSession(active.id, message.slice(0, 24));
   }
+  evidenceDrawerOpen.value = false;
+  selectedCitationId.value = null;
+  selectedEvidenceMessageId.value = null;
   await chat.sendMessage(message);
 }
 
@@ -230,6 +265,22 @@ function openEmptyKnowledgeAction(): void {
   }
   void openKnowledgePicker();
 }
+
+function openEvidencePanel(): void {
+  selectedCitationId.value = null;
+  selectedEvidenceMessageId.value = null;
+  evidenceDrawerOpen.value = true;
+}
+
+function openCitationSource(payload: { citation: CitationItem; message: ChatMessage }): void {
+  selectedEvidenceMessageId.value = payload.message.id;
+  selectedCitationId.value = payload.citation.citation_id;
+  evidenceDrawerOpen.value = true;
+}
+
+function citationSourceKey(item: CitationItem): string {
+  return item.file_name || item.table_id || item.file_id || item.source_type || item.citation_id;
+}
 </script>
 
 <template>
@@ -268,147 +319,153 @@ function openEmptyKnowledgeAction(): void {
         @open-knowledge="router.push('/knowledge')"
       />
 
-      <div v-if="hasMessages" class="chat-workspace">
-        <div class="workspace-toolbar">
-          <button class="toolbar-btn session-trigger" type="button" @click="sessionDrawerOpen = true">
-            <List :size="14" />
-            <span>会话列表</span>
-          </button>
-          <button class="toolbar-btn evidence-trigger" type="button" @click="evidenceDrawerOpen = true">
-            <Search :size="14" />
-            <span>检索证据 / 引用来源</span>
-            <span v-if="citationCount" class="toolbar-badge">{{ citationCount }}</span>
-          </button>
-        </div>
-
-        <main class="conversation-pane">
-          <ChatContainer v-if="hasMessages" :messages="chat.messages" />
-          <section v-else class="empty-conversation">
-            <div class="empty-mark">DHE</div>
-            <p>当前会话暂无消息。可提问产品参数、订单状态、工艺风险或型号对比。</p>
-          </section>
-          <ChatInputPanel
-            v-model="draft"
-            :disabled="chat.inputLocked"
-            :has-messages="true"
-            :knowledge-name="selectedKnowledgeName"
-            :knowledge-bases="knowledgeBases"
-            :selected-knowledge-id="chat.kbId"
-            :knowledge-picker-open="knowledgePickerOpen"
-            :knowledge-loading="knowledgeLoading"
-            :knowledge-error="knowledgeError"
-            :upload-disabled="uploadDisabled"
-            :upload-disabled-reason="uploadDisabledReason"
-            :uploading="uploading"
-            @send-message="submit"
-            @upload-file="handleUploadFile"
-            @open-knowledge-picker="openKnowledgePicker"
-            @select-knowledge="bindKnowledge"
-            @close-knowledge-picker="knowledgePickerOpen = false"
-            @clear-knowledge="clearKnowledgeBinding"
-            @new-chat="createNewSession"
-          />
-        </main>
-
-        <div class="evidence-backdrop" :class="{ open: evidenceDrawerOpen }" @click="evidenceDrawerOpen = false" />
-        <aside class="evidence-column" :class="{ 'drawer-open': evidenceDrawerOpen }">
-          <button class="drawer-close" type="button" title="关闭" @click="evidenceDrawerOpen = false">×</button>
-          <ChatEvidencePanel
-            :bound="hasBoundKnowledge"
-            :knowledge-name="selectedKnowledgeName"
-            :file-count="selectedKnowledge?.file_count"
-            :trace="chat.trace"
-            :latest-assistant="latestAssistant"
-            :is-streaming="chat.isStreaming"
-          />
-        </aside>
-      </div>
-
-      <div v-else class="empty-workspace">
-        <div class="empty-toolbar">
-          <button class="toolbar-btn session-trigger" type="button" @click="sessionDrawerOpen = true">
-            <List :size="14" />
-            <span>会话列表</span>
-          </button>
-          <button class="knowledge-summary-btn" type="button" @click="evidenceDrawerOpen = true">
-            <span class="summary-dot" :class="{ active: hasBoundKnowledge }" />
-            <span>知识库：{{ hasBoundKnowledge ? selectedKnowledgeName : "未绑定" }}</span>
-            <strong>{{ hasBoundKnowledge ? "已连接" : "选择知识库" }}</strong>
-            <ChevronRight :size="14" />
-          </button>
-        </div>
-
-        <main class="empty-guide" aria-label="智能问答业务引导">
-          <h1>企业知识与业务数据，一处查询</h1>
-          <p class="empty-lead">可查询产品参数、订单状态、工艺风险、型号对比及知识库内容。</p>
-
-          <button class="empty-kb-card" type="button" @click="openEmptyKnowledgeAction">
-            <span class="kb-icon"><BookOpen :size="20" /></span>
-            <span class="kb-card-copy">
-              <strong>{{ hasBoundKnowledge ? selectedKnowledgeName : "未绑定知识库" }}</strong>
-              <small>{{ hasBoundKnowledge ? "已连接 · 用于文档问答" : "选择或创建知识库后，即可开始基于企业文档与业务数据的智能问答。" }}</small>
-            </span>
-            <span class="kb-card-action">{{ hasBoundKnowledge ? "查看知识库上下文" : "选择知识库" }}</span>
-          </button>
-
-          <section class="example-grid" aria-label="业务示例问题">
-            <div class="example-heading">
-              <strong>你可以问</strong>
-              <span>{{ hasBoundKnowledge ? "当前知识库可直接提问" : "以下为绑定知识库后的能力预览" }}</span>
-            </div>
-            <button
-              v-for="item in exampleQuestions"
-              :key="item.title"
-              class="example-card"
-              type="button"
-              :disabled="!hasBoundKnowledge"
-              @click="useExampleQuestion(item.title)"
-            >
-              <span class="example-icon"><Database :size="17" /></span>
-              <strong>{{ item.title }}</strong>
-              <small>{{ item.description }}</small>
-              <em v-if="!hasBoundKnowledge">绑定知识库后可用</em>
+      <Transition name="chat-focus">
+        <div v-if="hasMessages" key="chat" class="chat-workspace">
+          <div class="workspace-toolbar">
+            <button class="toolbar-btn session-trigger" type="button" @click="sessionDrawerOpen = true">
+              <List :size="14" />
+              <span>会话列表</span>
             </button>
-          </section>
+            <button class="toolbar-btn evidence-trigger" type="button" @click="openEvidencePanel">
+              <Search :size="14" />
+              <span>检索证据 / 引用来源</span>
+              <span v-if="citationCount" class="toolbar-badge">{{ citationCount }}</span>
+            </button>
+          </div>
 
-          <ChatInputPanel
-            v-model="draft"
-            class="empty-composer"
-            :disabled="chat.inputLocked || !hasBoundKnowledge"
-            :has-messages="false"
-            :placeholder="hasBoundKnowledge ? '输入问题，Enter 发送，Shift + Enter 换行...' : '选择知识库后即可输入问题...'"
-            :knowledge-name="hasBoundKnowledge ? selectedKnowledgeName : '未选择知识库'"
-            :knowledge-bases="knowledgeBases"
-            :selected-knowledge-id="chat.kbId"
-            :knowledge-picker-open="knowledgePickerOpen"
-            :knowledge-loading="knowledgeLoading"
-            :knowledge-error="knowledgeError"
-            :upload-disabled="uploadDisabled"
-            :upload-disabled-reason="uploadDisabledReason"
-            :uploading="uploading"
-            @send-message="submit"
-            @upload-file="handleUploadFile"
-            @open-knowledge-picker="openKnowledgePicker"
-            @select-knowledge="bindKnowledge"
-            @close-knowledge-picker="knowledgePickerOpen = false"
-            @clear-knowledge="clearKnowledgeBinding"
-            @new-chat="createNewSession"
-          />
-        </main>
+          <main class="conversation-pane">
+            <ChatContainer v-if="hasMessages" :messages="chat.messages" @open-citation-source="openCitationSource" />
+            <section v-else class="empty-conversation">
+              <div class="empty-mark">DHE</div>
+              <p>当前会话暂无消息。可提问产品参数、订单状态、工艺风险或型号对比。</p>
+            </section>
+            <ChatInputPanel
+              v-model="draft"
+              :disabled="chat.inputLocked"
+              :has-messages="true"
+              :knowledge-name="selectedKnowledgeName"
+              :knowledge-bases="knowledgeBases"
+              :selected-knowledge-id="chat.kbId"
+              :knowledge-picker-open="knowledgePickerOpen"
+              :knowledge-loading="knowledgeLoading"
+              :knowledge-error="knowledgeError"
+              :upload-disabled="uploadDisabled"
+              :upload-disabled-reason="uploadDisabledReason"
+              :uploading="uploading"
+              @send-message="submit"
+              @upload-file="handleUploadFile"
+              @open-knowledge-picker="openKnowledgePicker"
+              @select-knowledge="bindKnowledge"
+              @close-knowledge-picker="knowledgePickerOpen = false"
+              @clear-knowledge="clearKnowledgeBinding"
+              @new-chat="createNewSession"
+            />
+          </main>
 
-        <div class="evidence-backdrop empty-evidence-backdrop" :class="{ open: evidenceDrawerOpen }" @click="evidenceDrawerOpen = false" />
-        <aside class="evidence-column empty-evidence-drawer" :class="{ 'drawer-open': evidenceDrawerOpen }">
-          <button class="drawer-close" type="button" title="关闭" @click="evidenceDrawerOpen = false">×</button>
-          <ChatEvidencePanel
-            :bound="hasBoundKnowledge"
-            :knowledge-name="selectedKnowledgeName"
-            :file-count="selectedKnowledge?.file_count"
-            :trace="chat.trace"
-            :latest-assistant="latestAssistant"
-            :is-streaming="chat.isStreaming"
-          />
-        </aside>
-      </div>
+          <div class="evidence-backdrop" :class="{ open: evidenceDrawerOpen }" @click="evidenceDrawerOpen = false" />
+          <aside class="evidence-column" :class="{ 'drawer-open': evidenceDrawerOpen }">
+            <button class="drawer-close" type="button" title="关闭" @click="evidenceDrawerOpen = false">×</button>
+            <ChatEvidencePanel
+              :bound="hasBoundKnowledge"
+              :knowledge-name="selectedKnowledgeName"
+              :file-count="selectedKnowledge?.file_count"
+              :trace="evidenceTrace"
+              :latest-assistant="evidenceAssistant"
+              :is-streaming="evidenceIsStreaming"
+              :selected-citation-id="selectedCitationId"
+            />
+          </aside>
+        </div>
+      </Transition>
+
+      <Transition name="empty-focus">
+        <div v-if="!hasMessages" key="empty" class="empty-workspace">
+          <div class="empty-toolbar">
+            <button class="toolbar-btn session-trigger" type="button" @click="sessionDrawerOpen = true">
+              <List :size="14" />
+              <span>会话列表</span>
+            </button>
+            <button class="knowledge-summary-btn" type="button" @click="evidenceDrawerOpen = true">
+              <span class="summary-dot" :class="{ active: hasBoundKnowledge }" />
+              <span>知识库：{{ hasBoundKnowledge ? selectedKnowledgeName : "未绑定" }}</span>
+              <strong>{{ hasBoundKnowledge ? "已连接" : "选择知识库" }}</strong>
+              <ChevronRight :size="14" />
+            </button>
+          </div>
+
+          <main class="empty-guide" aria-label="智能问答业务引导">
+            <h1>企业知识与业务数据，一处查询</h1>
+            <p class="empty-lead">可查询产品参数、订单状态、工艺风险、型号对比及知识库内容。</p>
+
+            <button class="empty-kb-card" type="button" @click="openEmptyKnowledgeAction">
+              <span class="kb-icon"><BookOpen :size="20" /></span>
+              <span class="kb-card-copy">
+                <strong>{{ hasBoundKnowledge ? selectedKnowledgeName : "未绑定知识库" }}</strong>
+                <small>{{ hasBoundKnowledge ? "已连接 · 用于文档问答" : "选择或创建知识库后，即可开始基于企业文档与业务数据的智能问答。" }}</small>
+              </span>
+              <span class="kb-card-action">{{ hasBoundKnowledge ? "查看知识库上下文" : "选择知识库" }}</span>
+            </button>
+
+            <section class="example-grid" aria-label="业务示例问题">
+              <div class="example-heading">
+                <strong>你可以问</strong>
+                <span>{{ hasBoundKnowledge ? "当前知识库可直接提问" : "以下为绑定知识库后的能力预览" }}</span>
+              </div>
+              <button
+                v-for="item in exampleQuestions"
+                :key="item.title"
+                class="example-card"
+                type="button"
+                :disabled="!hasBoundKnowledge"
+                @click="useExampleQuestion(item.title)"
+              >
+                <span class="example-icon"><Database :size="17" /></span>
+                <strong>{{ item.title }}</strong>
+                <small>{{ item.description }}</small>
+                <em v-if="!hasBoundKnowledge">绑定知识库后可用</em>
+              </button>
+            </section>
+
+            <ChatInputPanel
+              v-model="draft"
+              class="empty-composer"
+              :disabled="chat.inputLocked || !hasBoundKnowledge"
+              :has-messages="false"
+              :placeholder="hasBoundKnowledge ? '输入问题，Enter 发送，Shift + Enter 换行...' : '选择知识库后即可输入问题...'"
+              :knowledge-name="hasBoundKnowledge ? selectedKnowledgeName : '未选择知识库'"
+              :knowledge-bases="knowledgeBases"
+              :selected-knowledge-id="chat.kbId"
+              :knowledge-picker-open="knowledgePickerOpen"
+              :knowledge-loading="knowledgeLoading"
+              :knowledge-error="knowledgeError"
+              :upload-disabled="uploadDisabled"
+              :upload-disabled-reason="uploadDisabledReason"
+              :uploading="uploading"
+              @send-message="submit"
+              @upload-file="handleUploadFile"
+              @open-knowledge-picker="openKnowledgePicker"
+              @select-knowledge="bindKnowledge"
+              @close-knowledge-picker="knowledgePickerOpen = false"
+              @clear-knowledge="clearKnowledgeBinding"
+              @new-chat="createNewSession"
+            />
+          </main>
+
+          <div class="evidence-backdrop empty-evidence-backdrop" :class="{ open: evidenceDrawerOpen }" @click="evidenceDrawerOpen = false" />
+          <aside class="evidence-column empty-evidence-drawer" :class="{ 'drawer-open': evidenceDrawerOpen }">
+            <button class="drawer-close" type="button" title="关闭" @click="evidenceDrawerOpen = false">×</button>
+            <ChatEvidencePanel
+              :bound="hasBoundKnowledge"
+              :knowledge-name="selectedKnowledgeName"
+              :file-count="selectedKnowledge?.file_count"
+              :trace="evidenceTrace"
+              :latest-assistant="evidenceAssistant"
+              :is-streaming="evidenceIsStreaming"
+              :selected-citation-id="selectedCitationId"
+            />
+          </aside>
+        </div>
+      </Transition>
     </div>
   </section>
 </template>
@@ -457,10 +514,195 @@ function openEmptyKnowledgeAction(): void {
 }
 
 .qa-main {
+  position: relative;
   min-width: 0;
   min-height: 0;
   display: flex;
   flex-direction: column;
+  overflow: hidden;
+  isolation: isolate;
+}
+
+.chat-focus-enter-active,
+.chat-focus-leave-active,
+.empty-focus-enter-active,
+.empty-focus-leave-active {
+  will-change: opacity, transform, filter;
+}
+
+.chat-focus-enter-active {
+  transition:
+    opacity 320ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 320ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.chat-focus-enter-from {
+  opacity: 0;
+  transform: translateY(14px);
+}
+
+.chat-focus-enter-to {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.chat-focus-leave-active {
+  transition:
+    opacity 180ms ease,
+    transform 180ms ease;
+}
+
+.chat-focus-leave-to {
+  opacity: 0;
+  transform: translateY(8px);
+}
+
+.chat-focus-enter-active .conversation-pane {
+  animation: conversation-pane-dock 360ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.chat-focus-enter-active :deep(.composer-card) {
+  animation: composer-focus-dock 560ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.empty-focus-enter-active {
+  transition:
+    opacity 240ms ease,
+    transform 240ms ease;
+}
+
+.empty-focus-enter-from {
+  opacity: 0;
+  transform: translateY(10px);
+}
+
+.empty-focus-leave-active {
+  position: absolute;
+  top: 64px;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 4;
+  pointer-events: none;
+  transform-origin: center 58%;
+  transition:
+    opacity 260ms ease,
+    transform 260ms ease;
+}
+
+.empty-focus-leave-to {
+  opacity: 0;
+  transform: translateY(-10px);
+}
+
+.empty-focus-leave-active .empty-kb-card,
+.empty-focus-leave-active .example-grid {
+  animation: empty-hints-collapse 260ms ease both;
+}
+
+.empty-focus-leave-active .empty-guide h1,
+.empty-focus-leave-active .empty-lead {
+  animation: empty-title-lift 260ms ease both;
+}
+
+.empty-focus-leave-active :deep(.composer-card) {
+  animation: empty-composer-dock 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes empty-hints-collapse {
+  0% {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+
+  100% {
+    opacity: 0;
+    transform: scale(0.98) translateY(-8px);
+  }
+}
+
+@keyframes empty-title-lift {
+  0% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+
+  100% {
+    opacity: 0;
+    transform: translateY(-10px);
+  }
+}
+
+@keyframes empty-composer-dock {
+  0% {
+    opacity: 1;
+    transform: translateY(0);
+    box-shadow: 0 18px 44px rgba(36, 35, 31, 0.08);
+  }
+
+  100% {
+    opacity: 0;
+    transform: translateY(32px);
+    box-shadow: 0 12px 24px rgba(36, 35, 31, 0.03);
+  }
+}
+
+@keyframes conversation-pane-dock {
+  0% {
+    opacity: 0;
+    transform: translateY(12px);
+    box-shadow: 0 12px 28px rgba(36, 35, 31, 0.03);
+  }
+
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+    box-shadow: 0 20px 50px rgba(36, 35, 31, 0.05);
+  }
+}
+
+@keyframes composer-focus-dock {
+  0% {
+    opacity: 0;
+    transform: translateY(34px);
+    border-color: rgba(47, 123, 93, 0.08);
+    box-shadow: 0 12px 24px rgba(36, 35, 31, 0.03);
+  }
+
+  54% {
+    opacity: 1;
+    transform: translateY(0);
+    border-color: rgba(47, 123, 93, 0.34);
+    box-shadow:
+      0 0 0 2px rgba(47, 123, 93, 0.1),
+      0 18px 42px rgba(36, 35, 31, 0.08);
+  }
+
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+    border-color: rgba(31, 35, 32, 0.13);
+    box-shadow: 0 18px 44px rgba(36, 35, 31, 0.08);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chat-focus-enter-active,
+  .chat-focus-leave-active,
+  .empty-focus-enter-active,
+  .empty-focus-leave-active {
+    transition: none;
+  }
+
+  .chat-focus-enter-active .conversation-pane,
+  .chat-focus-enter-active :deep(.composer-card),
+  .empty-focus-leave-active .empty-kb-card,
+  .empty-focus-leave-active .example-grid,
+  .empty-focus-leave-active .empty-guide h1,
+  .empty-focus-leave-active .empty-lead,
+  .empty-focus-leave-active :deep(.composer-card) {
+    animation: none;
+  }
 }
 
 .chat-workspace {
@@ -468,15 +710,17 @@ function openEmptyKnowledgeAction(): void {
   flex: 1;
   min-height: 0;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(300px, 340px);
-  gap: 16px;
-  padding: 16px;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 8px;
+  padding: 8px clamp(10px, 1.1vw, 18px) clamp(12px, 1.2vw, 20px);
 }
 
 .workspace-toolbar {
-  display: none;
+  display: flex;
   grid-column: 1 / -1;
   align-items: center;
+  justify-content: flex-end;
   gap: 8px;
 }
 
@@ -518,12 +762,13 @@ function openEmptyKnowledgeAction(): void {
 }
 
 .evidence-trigger {
-  display: none;
+  display: inline-flex;
 }
 
 .conversation-pane {
   min-width: 0;
   min-height: 0;
+  height: 100%;
   display: flex;
   flex-direction: column;
   border: 1px solid rgba(31, 35, 32, 0.06);
@@ -564,16 +809,57 @@ function openEmptyKnowledgeAction(): void {
 }
 
 .evidence-column {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 40;
+  width: min(430px, 92vw);
   min-height: 0;
+  padding: 16px;
+  background: #f7f5ef;
+  box-shadow: -16px 0 42px rgba(36, 35, 31, 0.16);
+  transform: translateX(100%);
+  transition: transform 0.22s ease;
+  overflow-y: auto;
+}
+
+.evidence-column.drawer-open {
+  transform: translateX(0);
 }
 
 .drawer-close {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  margin-bottom: 8px;
+  border: 1px solid rgba(31, 35, 32, 0.12);
+  border-radius: 8px;
+  background: #fffefa;
+  color: #3f423b;
+  font-size: 16px;
+  line-height: 1;
+}
+
+.session-backdrop {
   display: none;
 }
 
-.session-backdrop,
 .evidence-backdrop {
-  display: none;
+  display: block;
+  position: fixed;
+  inset: 0;
+  z-index: 39;
+  background: rgba(20, 20, 17, 0.28);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s ease;
+}
+
+.evidence-backdrop.open {
+  opacity: 1;
+  pointer-events: auto;
 }
 
 .empty-workspace {
@@ -832,8 +1118,7 @@ function openEmptyKnowledgeAction(): void {
 
 @media (min-width: 1680px) {
   .chat-workspace {
-    grid-template-columns: minmax(0, 1fr) minmax(320px, 380px);
-    padding: 20px;
+    padding: 10px 22px 22px;
   }
 }
 
@@ -889,65 +1174,12 @@ function openEmptyKnowledgeAction(): void {
 /* 1100-1439px: evidence column becomes a right-side drawer, session rail
    stays a normal column (per spec). Chat area gets the freed-up width. */
 @media (max-width: 1439px) {
-  .workspace-toolbar {
-    display: flex;
-  }
-
-  .evidence-trigger {
-    display: inline-flex;
-  }
-
   .chat-workspace {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .evidence-backdrop {
-    display: block;
-    position: fixed;
-    inset: 0;
-    z-index: 39;
-    background: rgba(20, 20, 17, 0.28);
-    opacity: 0;
-    pointer-events: none;
-    transition: opacity 0.2s ease;
-  }
-
-  .evidence-backdrop.open {
-    opacity: 1;
-    pointer-events: auto;
-  }
-
   .evidence-column {
-    position: fixed;
-    top: 0;
-    right: 0;
-    bottom: 0;
-    z-index: 40;
     width: min(400px, 92vw);
-    padding: 16px;
-    background: #f7f5ef;
-    box-shadow: -12px 0 34px rgba(36, 35, 31, 0.14);
-    transform: translateX(100%);
-    transition: transform 0.22s ease;
-    overflow-y: auto;
-  }
-
-  .evidence-column.drawer-open {
-    transform: translateX(0);
-  }
-
-  .drawer-close {
-    display: grid;
-    place-items: center;
-    width: 28px;
-    height: 28px;
-    margin-bottom: 8px;
-    border: 1px solid rgba(31, 35, 32, 0.12);
-    border-radius: 8px;
-    background: #fffefa;
-    color: #3f423b;
-    font-size: 16px;
-    line-height: 1;
   }
 }
 

@@ -3,9 +3,14 @@ import { nextTick, ref, watch } from "vue";
 
 import MessageBubble from "@/components/MessageBubble.vue";
 import type { ChatMessage } from "@/stores/chat";
+import type { CitationItem } from "@/types/events";
 
 const props = defineProps<{
   messages: ChatMessage[];
+}>();
+
+const emit = defineEmits<{
+  openCitationSource: [payload: { citation: CitationItem; message: ChatMessage }];
 }>();
 
 const scrollRef = ref<HTMLElement | null>(null);
@@ -68,7 +73,12 @@ function scrollToBottom(behavior: ScrollBehavior = "smooth"): void {
 <template>
   <section ref="scrollRef" class="chat-scroll" @scroll="onScroll">
     <div class="message-list">
-      <MessageBubble v-for="message in messages" :key="message.id" :message="message" />
+      <MessageBubble
+        v-for="message in messages"
+        :key="message.id"
+        :message="message"
+        @open-citation-source="emit('openCitationSource', $event)"
+      />
     </div>
     <div ref="bottomAnchorRef" class="scroll-anchor" aria-hidden="true" />
     <button
@@ -94,9 +104,9 @@ function scrollToBottom(behavior: ScrollBehavior = "smooth"): void {
 .message-list {
   display: grid;
   gap: 16px;
-  max-width: 880px;
+  width: min(100%, clamp(1080px, 86vw, 1580px));
   margin: 0 auto;
-  padding: 34px 34px 26px;
+  padding: 14px clamp(18px, 1.8vw, 34px) 24px;
 }
 
 .scroll-anchor {
@@ -130,7 +140,7 @@ function scrollToBottom(behavior: ScrollBehavior = "smooth"): void {
 
 @media (max-width: 900px) {
   .message-list {
-    padding: 16px 14px 24px;
+    padding: 12px 12px 24px;
   }
 
   .scroll-bottom-btn {

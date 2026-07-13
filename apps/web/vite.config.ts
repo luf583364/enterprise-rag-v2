@@ -14,6 +14,7 @@ export default defineConfig({
   server: {
     host: "127.0.0.1",
     port: 5173,
+    open: "/login",
     proxy: {
       "/api": "http://127.0.0.1:5100",
     },

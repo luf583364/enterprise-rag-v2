@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { ref } from "vue";
-import { RouterView } from "vue-router";
+import { computed, ref } from "vue";
+import { RouterView, useRoute } from "vue-router";
 
 import ConsoleSidebar from "@/modules/console/layout/ConsoleSidebar.vue";
 import ConsoleTopbar from "@/modules/console/layout/ConsoleTopbar.vue";
@@ -9,9 +9,11 @@ import { useAuthStore } from "@/stores/auth";
 import "@/modules/console/styles/console.css";
 
 const collapsed = ref(false);
+const route = useRoute();
 const auth = useAuthStore();
 const keyDraft = ref("");
 const mock = import.meta.env.VITE_AI_CONSOLE_MOCK === "true";
+const hideWorkspaceSidebar = computed(() => route.meta.hideConsoleSidebar === true);
 const workspaceRail = useResizableRail({
   storageKey: "app_workspace_sidebar_width",
   cssVar: "--workspace-sidebar-w",
@@ -33,9 +35,13 @@ function unlock(): void {
          PrimarySidebar stays visible and reachable here, ConsoleSidebar is
          the module's own WorkspaceSidebar (Trace/Bad Case/experiments/etc). -->
     <div class="shell">
-      <ConsoleSidebar :collapsed="collapsed" @toggle="collapsed = !collapsed" />
+      <ConsoleSidebar
+        v-if="!hideWorkspaceSidebar"
+        :collapsed="collapsed"
+        @toggle="collapsed = !collapsed"
+      />
       <div
-        v-if="!collapsed"
+        v-if="!hideWorkspaceSidebar && !collapsed"
         class="console-rail-resizer"
         role="separator"
         aria-orientation="vertical"

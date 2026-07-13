@@ -22,6 +22,10 @@ export async function streamChat(request: ChatRequest, options: StreamChatOption
   if (!response.ok) {
     throw new Error(await response.text());
   }
+  if (isJsonResponse(response)) {
+    emitJsonChatResponse(request, (await response.json()) as ChatResponse, options.onEvent);
+    return;
+  }
   if (!response.body) {
     throw new Error("Chat stream response has no body");
   }
@@ -57,5 +61,114 @@ export async function postChat(request: ChatRequest): Promise<ChatResponse> {
   if (!response.ok) {
     throw new Error(await response.text());
   }
+  if (isEventStreamResponse(response)) {
+    return chatResponseFromEvents(parseSseText(await response.text()));
+  }
   return (await response.json()) as ChatResponse;
+}
+
+function isJsonResponse(response: Response): boolean {
+  return response.headers.get("content-type")?.includes("application/json") ?? false;
+}
+
+function isEventStreamResponse(response: Response): boolean {
+  return response.headers.get("content-type")?.includes("text/event-stream") ?? false;
+}
+
+function emitJsonChatResponse(
+  request: ChatRequest,
+  response: ChatResponse,
+  onEvent: (event: ChatEvent) => void,
+): void {
+  for (const event of eventsFromChatResponse(request, response)) {
+    onEvent(event);
+  }
+}
+
+function eventsFromChatResponse(request: ChatRequest, response: ChatResponse): ChatEvent[] {
+  const requestId = response.request_id || `client-${Date.now()}`;
+  const events: ChatEvent[] = [
+    {
+      type: "start",
+      request_id: requestId,
+      session_id: request.session_id ?? "default",
+      timestamp: new Date().toISOString(),
+    },
+  ];
+
+  if (response.route) {
+    events.push({
+      type: "route",
+      route: response.route,
+      reason: "non_stream_response",
+      flags: {},
+    });
+  }
+
+  const table = tableEventFromResponse(response.table);
+  if (table) {
+    events.push(table);
+  }
+
+  if (response.answer) {
+    events.push({ type: "answer_delta", content: response.answer });
+  }
+  events.push({ type: "citations", items: response.citations ?? [] });
+  events.push({ type: "done", request_id: requestId, latency_ms: 0 });
+  return events;
+}
+
+function tableEventFromResponse(table: unknown): ChatEvent | null {
+  if (!table || typeof table !== "object") {
+    return null;
+  }
+  const record = table as Record<string, unknown>;
+  if (!Array.isArray(record.columns) || !Array.isArray(record.rows)) {
+    return null;
+  }
+  return {
+    type: "table",
+    columns: record.columns.map(String),
+    rows: record.rows as unknown[][],
+    table_name: typeof record.table_name === "string" ? record.table_name : null,
+  };
+}
+
+function parseSseText(text: string): ChatEvent[] {
+  const parser = new SseParser();
+  return [...parser.feed(text), ...parser.finish()];
+}
+
+function chatResponseFromEvents(events: ChatEvent[]): ChatResponse {
+  let route: ChatResponse["route"] = "";
+  let table: unknown | null = null;
+  let requestId = "";
+  const answerParts: string[] = [];
+  let citations: ChatResponse["citations"] = [];
+
+  for (const event of events) {
+    if (event.type === "route") {
+      route = event.route;
+    } else if (event.type === "table") {
+      table = {
+        columns: event.columns,
+        rows: event.rows,
+        table_name: event.table_name ?? null,
+      };
+    } else if (event.type === "answer_delta") {
+      answerParts.push(event.content);
+    } else if (event.type === "citations") {
+      citations = event.items;
+    } else if (event.type === "done") {
+      requestId = event.request_id;
+    }
+  }
+
+  return {
+    answer: answerParts.join(""),
+    table,
+    route,
+    citations,
+    request_id: requestId,
+  };
 }

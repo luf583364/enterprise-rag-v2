@@ -35,6 +35,7 @@ const deltaClass = computed(() => (props.deltaUp ? "up" : "down"));
 
 <style scoped>
 .metric {
+  position: relative;
   display: flex;
   align-items: flex-start;
   min-height: 96px;
@@ -43,11 +44,33 @@ const deltaClass = computed(() => (props.deltaUp ? "up" : "down"));
   background: var(--console-card-bg);
   border: 1px solid var(--console-border);
   border-radius: var(--console-card-radius);
-  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  overflow: hidden;
+  transition:
+    transform 0.2s ease,
+    border-color 0.2s ease,
+    box-shadow 0.2s ease,
+    background 0.2s ease;
 }
+
+.metric::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(135deg, rgba(47, 109, 85, 0.08), transparent 46%);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s ease;
+}
+
 .metric:hover {
-  border-color: var(--console-border-strong);
-  box-shadow: var(--console-card-shadow-soft);
+  transform: translateY(-5px);
+  border-color: rgba(47, 109, 85, 0.42);
+  background: #fffefa;
+  box-shadow: 0 16px 34px rgba(31, 31, 26, 0.12);
+}
+
+.metric:hover::before {
+  opacity: 1;
 }
 
 .ic {
@@ -58,6 +81,12 @@ const deltaClass = computed(() => (props.deltaUp ? "up" : "down"));
   width: 38px;
   height: 38px;
   border-radius: 10px;
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.metric:hover .ic {
+  transform: scale(1.08);
+  box-shadow: 0 9px 20px rgba(31, 31, 26, 0.1);
 }
 
 .tone-blue .ic {
@@ -103,6 +132,12 @@ const deltaClass = computed(() => (props.deltaUp ? "up" : "down"));
   line-height: 1.1;
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
+  transition: color 0.2s ease, transform 0.2s ease;
+}
+
+.metric:hover .value {
+  color: var(--console-primary);
+  transform: translateX(1px);
 }
 
 .delta {

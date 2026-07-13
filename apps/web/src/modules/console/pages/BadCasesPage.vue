@@ -2,7 +2,15 @@
 import { computed, onMounted, ref, watch } from "vue";
 import type { BadCaseRecord, BadCaseStatus, JsonValue } from "@/types/observability";
 
-import { getBadCandidates, getBadCases, isConsoleApiError, promoteBadCase, rejectBadCase } from "@/modules/console/api";
+import {
+  captureBadCandidate,
+  getBadCandidates,
+  getBadCases,
+  isConsoleApiError,
+  promoteBadCase,
+  rejectBadCase,
+  updateBadCaseReview,
+} from "@/modules/console/api";
 import type { BadCandidate, PageState } from "@/modules/console/api/types";
 import ConsolePageHeader from "@/modules/console/components/ConsolePageHeader.vue";
 import StatusBadge from "@/modules/console/components/StatusBadge.vue";
@@ -15,19 +23,28 @@ const statusFilter = ref<BadCaseStatus | "all">("pending");
 const promoting = ref(false);
 const promoteMessage = ref("");
 const rejecting = ref(false);
+const savingReview = ref(false);
 
-// P2-2: "候选" tab — auto-screened candidates, read-only, separate from the
-// human-curated queue above (capturing a candidate into the queue is a
-// manual/offline action, out of scope for this endpoint).
 const activeTab = ref<"queue" | "candidates">("queue");
 const candidates = ref<BadCandidate[]>([]);
 const candidatesState = ref<PageState>("loading");
 const candidatesLoaded = ref(false);
+const captureCandidate = ref<BadCandidate | null>(null);
+const captureError = ref("");
+const capturingCandidate = ref(false);
 
 const reviewForm = ref({
   label: "",
   disposition: "promote",
   rootCause: "context_resolution",
+  expectedAnswer: "",
+  note: "",
+});
+
+const captureForm = ref({
+  label: "",
+  targetModule: "context_resolution",
+  expectedAnswer: "",
   note: "",
 });
 
@@ -44,6 +61,18 @@ const selectedCase = computed(
 
 const pendingCount = computed(() => records.value.filter((record) => record.status === "pending").length);
 const promotedCount = computed(() => records.value.filter((record) => record.status === "promoted").length);
+const capturedRequestIds = computed(
+  () =>
+    new Set(
+      records.value
+        .map((record) => metadataString(record.metadata.source_request_id))
+        .filter((value): value is string => Boolean(value)),
+    ),
+);
+const canPromoteSelected = computed(() => {
+  const record = selectedCase.value;
+  return Boolean(record && record.status === "pending" && reviewForm.value.expectedAnswer.trim());
+});
 
 const metadataRows = computed(() => {
   const record = selectedCase.value;
@@ -84,7 +113,9 @@ watch(
       return;
     }
     reviewForm.value.label = record.label;
-    reviewForm.value.rootCause = inferRootCause(record);
+    reviewForm.value.rootCause = metadataString(record.metadata.target_module) || inferRootCause(record);
+    reviewForm.value.expectedAnswer = metadataString(record.metadata.expected_answer);
+    reviewForm.value.note = metadataString(record.metadata.review_note);
     promoteMessage.value = "";
   },
   { immediate: true },
@@ -100,7 +131,7 @@ async function loadPage(): Promise<void> {
   try {
     records.value = await getBadCases();
     selectedCaseId.value = visibleRecords.value[0]?.case_id ?? records.value[0]?.case_id ?? null;
-    pageState.value = records.value.length ? "ready" : "empty";
+    pageState.value = "ready";
   } catch (error) {
     pageState.value = isConsoleApiError(error) && error.kind === "permission-denied" ? "permission-denied" : "error";
     errorMessage.value = error instanceof Error ? error.message : "加载 Bad Case 失败。";
@@ -116,11 +147,16 @@ async function promoteSelected(): Promise<void> {
   if (!record || record.status !== "pending" || promoting.value) {
     return;
   }
+  if (!reviewForm.value.expectedAnswer.trim()) {
+    promoteMessage.value = "Promote 前必须先填写并保存正确结果。";
+    return;
+  }
   promoting.value = true;
   promoteMessage.value = "";
   try {
+    await saveReview({ silent: true });
     const promoted = await promoteBadCase(record.case_id);
-    records.value = records.value.map((item) => (item.case_id === promoted.case_id ? promoted : item));
+    upsertRecord(promoted);
     selectedCaseId.value = promoted.case_id;
     promoteMessage.value = "已通过后端隔离门并提升为 train 候选。";
   } catch (error) {
@@ -138,8 +174,9 @@ async function rejectSelected(): Promise<void> {
   rejecting.value = true;
   promoteMessage.value = "";
   try {
+    await saveReview({ silent: true });
     const rejected = await rejectBadCase(record.case_id);
-    records.value = records.value.map((item) => (item.case_id === rejected.case_id ? rejected : item));
+    upsertRecord(rejected);
     selectedCaseId.value = rejected.case_id;
     promoteMessage.value = "已标记为 rejected，不进入训练集。";
   } catch (error) {
@@ -149,11 +186,111 @@ async function rejectSelected(): Promise<void> {
   }
 }
 
+async function saveReview(options: { silent?: boolean } = {}): Promise<BadCaseRecord | null> {
+  const record = selectedCase.value;
+  if (!record || record.status !== "pending" || savingReview.value) {
+    return record;
+  }
+  savingReview.value = true;
+  if (!options.silent) {
+    promoteMessage.value = "";
+  }
+  try {
+    const reviewed = await updateBadCaseReview(record.case_id, {
+      label: reviewForm.value.label,
+      target_module: reviewForm.value.rootCause,
+      expected_answer: reviewForm.value.expectedAnswer,
+      note: reviewForm.value.note,
+    });
+    upsertRecord(reviewed);
+    selectedCaseId.value = reviewed.case_id;
+    if (!options.silent) {
+      promoteMessage.value = "人工标注已保存。";
+    }
+    return reviewed;
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "保存人工标注失败。";
+    if (!options.silent) {
+      promoteMessage.value = message;
+    }
+    throw error;
+  } finally {
+    savingReview.value = false;
+  }
+}
+
 function switchTab(tab: "queue" | "candidates"): void {
   activeTab.value = tab;
   if (tab === "candidates" && !candidatesLoaded.value) {
     void loadCandidates();
   }
+}
+
+function openCaptureCandidate(candidate: BadCandidate): void {
+  captureCandidate.value = candidate;
+  captureError.value = "";
+  captureForm.value = {
+    label: defaultCandidateLabel(candidate),
+    targetModule: defaultCandidateTargetModule(candidate),
+    expectedAnswer: "",
+    note: candidateReasonLabel(candidate.candidate_reason),
+  };
+}
+
+function closeCaptureDialog(): void {
+  if (capturingCandidate.value) {
+    return;
+  }
+  captureCandidate.value = null;
+  captureError.value = "";
+}
+
+async function submitCandidateCapture(): Promise<void> {
+  const candidate = captureCandidate.value;
+  if (!candidate || capturingCandidate.value || isCandidateCaptured(candidate)) {
+    return;
+  }
+  capturingCandidate.value = true;
+  captureError.value = "";
+  try {
+    const captured = await captureBadCandidate(candidate.request_id, {
+      label: captureForm.value.label,
+      target_module: captureForm.value.targetModule,
+      expected_answer: captureForm.value.expectedAnswer,
+      note: captureForm.value.note,
+    });
+    upsertRecord(captured);
+    selectedCaseId.value = captured.case_id;
+    activeTab.value = "queue";
+    pageState.value = "ready";
+    promoteMessage.value = "已收入 Bad Case 队列，继续补充正确结果后再 promote 或 reject。";
+    captureCandidate.value = null;
+  } catch (error) {
+    captureError.value = error instanceof Error ? error.message : "收入队列失败。";
+  } finally {
+    capturingCandidate.value = false;
+  }
+}
+
+function isCandidateCaptured(candidate: BadCandidate): boolean {
+  return capturedRequestIds.value.has(candidate.request_id);
+}
+
+function candidateTitle(candidate: BadCandidate): string {
+  return candidate.standalone_query || candidate.answer_preview || candidate.request_id;
+}
+
+function defaultCandidateLabel(candidate: BadCandidate): string {
+  if (candidate.candidate_reason === "refused") return "context_resolution";
+  if (candidate.candidate_reason === "no_hits") return "retrieval_no_hits";
+  return "latency";
+}
+
+function defaultCandidateTargetModule(candidate: BadCandidate): string {
+  if (candidate.candidate_reason === "no_hits") return "retrieval";
+  if (candidate.candidate_reason === "slow") return "performance";
+  if (candidate.route === "db") return "db";
+  return "context_resolution";
 }
 
 async function loadCandidates(): Promise<void> {
@@ -189,8 +326,21 @@ function stringifyJson(value: JsonValue): string {
   return JSON.stringify(value);
 }
 
+function metadataString(value: JsonValue | undefined): string {
+  return typeof value === "string" ? value : "";
+}
+
+function upsertRecord(record: BadCaseRecord): void {
+  const index = records.value.findIndex((item) => item.case_id === record.case_id);
+  if (index === -1) {
+    records.value = [record, ...records.value];
+    return;
+  }
+  records.value = records.value.map((item) => (item.case_id === record.case_id ? record : item));
+}
+
 function inferRootCause(record: BadCaseRecord): string {
-  const reason = `${record.label} ${String(record.metadata.top_reason ?? "")}`;
+  const reason = `${record.label} ${String(record.metadata.top_reason ?? "")} ${String(record.metadata.target_module ?? "")}`;
   if (reason.includes("context")) {
     return "context_resolution";
   }
@@ -311,10 +461,20 @@ function inferRootCause(record: BadCaseRecord): string {
                 <article v-for="item in candidates" :key="item.request_id" class="case-row">
                   <span class="case-status-dot" />
                   <div>
-                    <strong>{{ item.answer_preview || item.request_id }}</strong>
+                    <strong>{{ candidateTitle(item) }}</strong>
                     <small>{{ candidateReasonLabel(item.candidate_reason) }} · {{ formatTime(item.ts) }}</small>
                   </div>
-                  <StatusBadge tone="warning">{{ item.candidate_reason }}</StatusBadge>
+                  <div class="candidate-actions">
+                    <StatusBadge tone="warning">{{ item.candidate_reason }}</StatusBadge>
+                    <button
+                      type="button"
+                      class="ghost compact"
+                      :disabled="isCandidateCaptured(item)"
+                      @click="openCaptureCandidate(item)"
+                    >
+                      {{ isCandidateCaptured(item) ? "已收入" : "收入队列" }}
+                    </button>
+                  </div>
                 </article>
                 <div v-if="!candidates.length" class="empty-inline">当前没有自动筛选出的候选。</div>
               </template>
@@ -366,8 +526,15 @@ function inferRootCause(record: BadCaseRecord): string {
                   <option value="evidence_mapping">Evidence / Company mapping</option>
                   <option value="slot_extraction">Slot extraction</option>
                   <option value="ingestion_ocr">Ingestion / OCR</option>
+                  <option value="retrieval">Retrieval</option>
+                  <option value="performance">Performance</option>
+                  <option value="db">DB / Governed Query</option>
                   <option value="other">Other</option>
                 </select>
+              </label>
+              <label class="span-2">
+                正确结果
+                <textarea v-model="reviewForm.expectedAnswer" rows="4" placeholder="写下希望系统给出的正确回答或关键判定。Promote 前必须填写。" />
               </label>
               <label class="span-2">
                 复核备注
@@ -384,7 +551,15 @@ function inferRootCause(record: BadCaseRecord): string {
                 <button
                   type="button"
                   class="ghost"
-                  :disabled="selectedCase.status !== 'pending' || rejecting || promoting"
+                  :disabled="selectedCase.status !== 'pending' || savingReview || rejecting || promoting"
+                  @click="saveReview()"
+                >
+                  {{ savingReview ? "Saving..." : "保存标注" }}
+                </button>
+                <button
+                  type="button"
+                  class="ghost"
+                  :disabled="selectedCase.status !== 'pending' || savingReview || rejecting || promoting"
                   @click="rejectSelected"
                 >
                   {{ rejecting ? "Rejecting..." : "Reject" }}
@@ -392,7 +567,7 @@ function inferRootCause(record: BadCaseRecord): string {
                 <button
                   type="button"
                   class="primary"
-                  :disabled="selectedCase.status !== 'pending' || promoting || rejecting"
+                  :disabled="!canPromoteSelected || savingReview || promoting || rejecting"
                   @click="promoteSelected"
                 >
                   {{ promoting ? "Promoting..." : "Promote with isolation gate" }}
@@ -432,6 +607,59 @@ function inferRootCause(record: BadCaseRecord): string {
           </template>
         </aside>
       </div>
+
+      <div v-if="captureCandidate" class="capture-backdrop" role="dialog" aria-modal="true">
+        <section class="capture-modal">
+          <div class="panel-title">
+            <div>
+              <h3>收入 Bad Case 队列</h3>
+              <p>{{ candidateTitle(captureCandidate) }}</p>
+            </div>
+            <button type="button" class="ghost compact" @click="closeCaptureDialog">关闭</button>
+          </div>
+
+          <div class="capture-grid">
+            <label>
+              问题类型
+              <input v-model="captureForm.label" type="text">
+            </label>
+            <label>
+              目标模块
+              <select v-model="captureForm.targetModule">
+                <option value="context_resolution">Context Resolution</option>
+                <option value="retrieval">Retrieval</option>
+                <option value="evidence_mapping">Evidence / Company mapping</option>
+                <option value="slot_extraction">Slot extraction</option>
+                <option value="ingestion_ocr">Ingestion / OCR</option>
+                <option value="performance">Performance</option>
+                <option value="db">DB / Governed Query</option>
+                <option value="other">Other</option>
+              </select>
+            </label>
+            <label class="span-2">
+              正确结果
+              <textarea v-model="captureForm.expectedAnswer" rows="4" placeholder="可先留空，进入队列后 promote 前再补齐。" />
+            </label>
+            <label class="span-2">
+              备注
+              <textarea v-model="captureForm.note" rows="3" />
+            </label>
+          </div>
+
+          <p v-if="captureError" class="form-error">{{ captureError }}</p>
+          <div class="modal-actions">
+            <button type="button" class="ghost" @click="closeCaptureDialog">取消</button>
+            <button
+              type="button"
+              class="primary"
+              :disabled="capturingCandidate || !captureForm.label.trim() || !captureForm.targetModule.trim()"
+              @click="submitCandidateCapture"
+            >
+              {{ capturingCandidate ? "Capturing..." : "收入队列" }}
+            </button>
+          </div>
+        </section>
+      </div>
     </template>
   </div>
 </template>
@@ -469,8 +697,40 @@ function inferRootCause(record: BadCaseRecord): string {
 }
 
 .case-hero article {
+  position: relative;
   min-height: 112px;
   padding: 17px 18px;
+  overflow: hidden;
+  transition:
+    transform 0.2s ease,
+    border-color 0.2s ease,
+    box-shadow 0.2s ease,
+    background 0.2s ease;
+}
+
+.case-hero article::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(135deg, rgba(47, 109, 85, 0.08), transparent 48%);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s ease;
+}
+
+.case-hero article:hover {
+  transform: translateY(-5px);
+  border-color: rgba(47, 109, 85, 0.42);
+  background: #fffefa;
+  box-shadow: 0 16px 34px rgba(31, 31, 26, 0.12);
+}
+
+.case-hero article:hover::before {
+  opacity: 1;
+}
+
+.case-hero article:hover strong {
+  color: var(--console-primary);
 }
 
 .case-hero span,
@@ -574,13 +834,18 @@ label {
   background: #fff;
   border: 1px solid var(--console-border);
   border-radius: 11px;
-  transition: transform 0.15s ease, border-color 0.15s ease, background 0.15s ease;
+  transition:
+    transform 0.2s ease,
+    border-color 0.2s ease,
+    background 0.2s ease,
+    box-shadow 0.2s ease;
 }
 
 .case-row:hover {
-  transform: translateY(-1px);
-  border-color: var(--console-border-strong);
-  background: #fbfaf5;
+  transform: translateY(-4px);
+  border-color: rgba(47, 109, 85, 0.38);
+  background: #fffefa;
+  box-shadow: 0 12px 26px rgba(31, 31, 26, 0.1);
 }
 
 .case-row.active {
@@ -612,6 +877,12 @@ label {
   margin-top: 5px;
   color: var(--console-text-muted);
   font-size: 12px;
+}
+
+.candidate-actions {
+  display: grid;
+  justify-items: end;
+  gap: 8px;
 }
 
 .case-head {
@@ -759,6 +1030,57 @@ dd {
   color: var(--console-text-secondary);
   background: #fff;
   border: 1px solid var(--console-border-strong);
+}
+
+.ghost.compact {
+  height: 30px;
+  padding: 0 11px;
+  font-size: 12px;
+}
+
+.ghost:disabled {
+  cursor: not-allowed;
+  opacity: 0.58;
+}
+
+.capture-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: rgba(26, 29, 27, 0.32);
+}
+
+.capture-modal {
+  width: min(680px, calc(100vw - 48px));
+  max-height: calc(100vh - 64px);
+  overflow: auto;
+  padding: 20px;
+  background: var(--console-card-bg);
+  border: 1px solid var(--console-border);
+  border-radius: var(--console-card-radius);
+  box-shadow: 0 24px 60px rgba(31, 31, 26, 0.22);
+}
+
+.capture-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 16px;
+}
+
+.form-error {
+  margin: 12px 0 0;
+  color: var(--console-danger);
+  font-size: 13px;
 }
 
 .promote-message {

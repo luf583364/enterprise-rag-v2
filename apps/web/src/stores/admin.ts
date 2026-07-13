@@ -46,8 +46,12 @@ export const useAdminStore = defineStore("admin", () => {
 
   async function loadKbs(): Promise<void> {
     await run(async () => {
-      kbs.value = await adminApi.listKbs(apiKey.value);
-      collections.value = await adminApi.vectorCollections(apiKey.value);
+      const [loadedKbs, vectorStats] = await Promise.all([
+        adminApi.listKbs(apiKey.value),
+        adminApi.vectorCollections(apiKey.value),
+      ]);
+      kbs.value = await hydrateKbTimesFromFiles(loadedKbs);
+      collections.value = vectorStats;
     });
   }
 
@@ -185,6 +189,44 @@ export const useAdminStore = defineStore("admin", () => {
     };
   }
 
+  async function hydrateKbTimesFromFiles(loadedKbs: AdminKb[]): Promise<AdminKb[]> {
+    const missingTimeKbs = loadedKbs.filter(
+      (kb) => !kb.created_at && !kb.updated_at && kb.file_count > 0,
+    );
+    if (missingTimeKbs.length === 0) {
+      return loadedKbs;
+    }
+
+    const timestampsByKb = new Map<string, { created_at?: string; updated_at?: string }>();
+    await Promise.all(
+      missingTimeKbs.map(async (kb) => {
+        try {
+          const kbFiles = await adminApi.listFiles(apiKey.value, kb.kb_id);
+          const created_at = pickBoundaryTimestamp(kbFiles, "created", "min");
+          const updated_at = pickBoundaryTimestamp(kbFiles, "updated", "max");
+          if (created_at || updated_at) {
+            timestampsByKb.set(kb.kb_id, { created_at, updated_at });
+          }
+        } catch {
+          // Best-effort fallback: the KB list should still render if one file
+          // list request fails.
+        }
+      }),
+    );
+
+    return loadedKbs.map((kb) => {
+      const timestamps = timestampsByKb.get(kb.kb_id);
+      if (!timestamps) {
+        return kb;
+      }
+      return {
+        ...kb,
+        created_at: kb.created_at ?? timestamps.created_at ?? timestamps.updated_at,
+        updated_at: kb.updated_at ?? timestamps.updated_at ?? timestamps.created_at,
+      };
+    });
+  }
+
   async function run(action: () => Promise<void>): Promise<void> {
     loading.value = true;
     error.value = null;
@@ -226,4 +268,31 @@ export const useAdminStore = defineStore("admin", () => {
 
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function pickBoundaryTimestamp(
+  files: AdminFile[],
+  source: "created" | "updated",
+  boundary: "max" | "min",
+): string | undefined {
+  const timestamps = files
+    .map((file) =>
+      source === "created"
+        ? file.uploaded_at ?? file.created_at ?? file.updated_at
+        : file.updated_at ?? file.uploaded_at ?? file.created_at,
+    )
+    .filter((value): value is string => Boolean(value));
+  if (timestamps.length === 0) {
+    return undefined;
+  }
+  return timestamps.reduce((selected, current) => {
+    const selectedTime = Date.parse(selected);
+    const currentTime = Date.parse(current);
+    if (Number.isNaN(selectedTime) || Number.isNaN(currentTime)) {
+      return boundary === "min" ? selected : current;
+    }
+    return boundary === "min"
+      ? currentTime < selectedTime ? current : selected
+      : currentTime > selectedTime ? current : selected;
+  });
 }

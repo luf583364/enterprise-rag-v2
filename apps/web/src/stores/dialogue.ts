@@ -4,13 +4,16 @@ import { streamChat } from "@/api/chat";
 import { sessionsApi } from "@/api/sessions";
 import { useAuthStore } from "@/stores/auth";
 import type { ChatMessage } from "@/stores/chat";
+import { useSettingsStore } from "@/stores/settings";
 import type { ChatEvent, ChatTurn } from "@/types/events";
 import type { MessageDTO } from "@/types/sessions";
+import { createTypewriter, type TypewriterHandle } from "@/utils/typewriter";
 
 const DEFAULT_DIALOGUE_SESSION_ID = "dialogue-default";
 
 export const useDialogueStore = defineStore("dialogue", () => {
   const auth = useAuthStore();
+  const settings = useSettingsStore();
   const sessionId = ref(DEFAULT_DIALOGUE_SESSION_ID);
   const messagesBySession = ref<Record<string, ChatMessage[]>>({ [DEFAULT_DIALOGUE_SESSION_ID]: [] });
   const isStreaming = ref(false);
@@ -19,6 +22,7 @@ export const useDialogueStore = defineStore("dialogue", () => {
   let activeAssistantId: string | null = null;
   let activeStreamSessionId: string | null = null;
   let abortController: AbortController | null = null;
+  let typewriter: TypewriterHandle | null = null;
   const hydratedSessions = new Set<string>();
 
   function selectSession(targetSessionId: string): boolean {
@@ -74,6 +78,9 @@ export const useDialogueStore = defineStore("dialogue", () => {
     isStreaming.value = true;
     activeAssistantId = newMessageId("assistant");
     activeStreamSessionId = sessionId.value;
+    typewriter = settings.streamingOutputEnabled
+      ? createTypewriter((text) => appendAssistantContent(text))
+      : null;
     current.push({
       id: newMessageId("user"),
       role: "user",
@@ -117,7 +124,11 @@ export const useDialogueStore = defineStore("dialogue", () => {
   function applyEvent(event: ChatEvent): void {
     switch (event.type) {
       case "answer_delta":
-        appendAssistantContent(event.content);
+        if (typewriter) {
+          typewriter.push(event.content);
+        } else {
+          appendAssistantContent(event.content);
+        }
         break;
       case "table":
         patchAssistant({ table: event });
@@ -126,10 +137,14 @@ export const useDialogueStore = defineStore("dialogue", () => {
         patchAssistant({ citations: event.items });
         break;
       case "error":
+        typewriter?.finish();
+        typewriter = null;
         patchAssistant({ content: event.message });
         sealAssistant("error");
         break;
       case "done":
+        typewriter?.finish();
+        typewriter = null;
         patchAssistant({ requestId: event.request_id });
         sealAssistant("complete");
         break;
@@ -203,6 +218,8 @@ export const useDialogueStore = defineStore("dialogue", () => {
   }
 
   function applyClientError(error: unknown): void {
+    typewriter?.finish();
+    typewriter = null;
     const assistant = activeAssistant();
     if (assistant && !assistant.content) {
       assistant.content = error instanceof Error ? error.message : "请求失败，请稍后重试。";

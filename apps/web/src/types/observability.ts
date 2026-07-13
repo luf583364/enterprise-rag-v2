@@ -12,6 +12,7 @@ export interface QueryLogRecord {
   // the pipeline release the request ran under. Optional: mocks and pre-P6
   // records don't carry it.
   release_id?: string | null;
+  standalone_query?: string;
   latency_ms: number;
   table_fact_hits: number;
   vector_hits: number;

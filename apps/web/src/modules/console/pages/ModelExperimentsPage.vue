@@ -535,6 +535,18 @@ function statusTone(status: RunStatus): "success" | "warning" | "danger" | "neut
   box-shadow: var(--console-card-shadow-soft);
 }
 
+.runs-panel,
+.compare-panel {
+  transition: border-color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease;
+}
+
+.runs-panel:hover,
+.compare-panel:hover {
+  transform: translateY(-2px);
+  border-color: rgba(47, 109, 85, 0.28);
+  box-shadow: 0 14px 32px rgba(31, 31, 26, 0.09);
+}
+
 .decision-card {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(280px, 360px);
@@ -634,13 +646,30 @@ function statusTone(status: RunStatus): "success" | "warning" | "danger" | "neut
 
 .experiment-row,
 .candidate-picker button {
+  position: relative;
   width: 100%;
   padding: 13px;
   text-align: left;
   background: #fff;
   border: 1px solid var(--console-border);
   border-radius: 11px;
-  transition: transform 0.15s ease, border-color 0.15s ease, background 0.15s ease;
+  overflow: hidden;
+  transition:
+    transform 0.2s ease,
+    border-color 0.2s ease,
+    background 0.2s ease,
+    box-shadow 0.2s ease;
+}
+
+.experiment-row::before,
+.candidate-picker button::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(135deg, rgba(47, 109, 85, 0.08), transparent 48%);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s ease;
 }
 
 .experiment-row {
@@ -651,9 +680,20 @@ function statusTone(status: RunStatus): "success" | "warning" | "danger" | "neut
 
 .experiment-row:hover,
 .candidate-picker button:hover {
-  transform: translateY(-1px);
-  background: #fbfaf5;
-  border-color: var(--console-border-strong);
+  transform: translateY(-4px);
+  background: #fffefa;
+  border-color: rgba(47, 109, 85, 0.38);
+  box-shadow: 0 12px 26px rgba(31, 31, 26, 0.1);
+}
+
+.experiment-row:hover::before,
+.candidate-picker button:hover::before {
+  opacity: 1;
+}
+
+.experiment-row:hover strong,
+.candidate-picker button:hover span {
+  color: var(--console-primary);
 }
 
 .experiment-row.active,
@@ -722,6 +762,12 @@ function statusTone(status: RunStatus): "success" | "warning" | "danger" | "neut
 
 .metric-line {
   font-size: 13px;
+  transition: background 0.18s ease, box-shadow 0.18s ease;
+}
+
+.metric-line:hover {
+  background: #fffefa;
+  box-shadow: inset 4px 0 0 rgba(47, 109, 85, 0.34);
 }
 
 .metric-line span:first-child {

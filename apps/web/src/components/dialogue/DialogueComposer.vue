@@ -2,6 +2,7 @@
 import { nextTick, ref, watch } from "vue";
 
 import AppIcon from "@/components/AppIcon.vue";
+import StreamingOutputToggle from "@/components/StreamingOutputToggle.vue";
 
 const props = withDefaults(
   defineProps<{
@@ -69,10 +70,13 @@ function onKeydown(event: KeyboardEvent): void {
       />
       <div class="composer-bottom">
         <p>智能对话不会调用知识库和数据库。</p>
-        <button class="send-btn" type="submit" :disabled="disabled || !modelValue.trim()">
-          <AppIcon name="send" :size="14" />
-          <span>发送</span>
-        </button>
+        <div class="composer-bottom-actions">
+          <StreamingOutputToggle />
+          <button class="send-btn" type="submit" :disabled="disabled || !modelValue.trim()">
+            <AppIcon name="send" :size="14" />
+            <span>发送</span>
+          </button>
+        </div>
       </div>
     </form>
   </footer>
@@ -131,6 +135,13 @@ textarea::placeholder {
   margin: 0;
   color: #8b897f;
   font-size: 13px;
+}
+
+.composer-bottom-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
 }
 
 .send-btn {

@@ -2,6 +2,7 @@
 import { nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 
 import AppIcon from "@/components/AppIcon.vue";
+import StreamingOutputToggle from "@/components/StreamingOutputToggle.vue";
 import type { AdminKb } from "@/types/admin";
 
 const props = withDefaults(
@@ -150,6 +151,8 @@ onBeforeUnmount(() => {
             <AppIcon name="paperclip" />
           </button>
 
+          <StreamingOutputToggle />
+
           <div ref="pickerWrapRef" class="knowledge-picker-wrap">
             <span v-if="knowledgeName && selectedKnowledgeId" class="knowledge-pill" :title="`当前知识库：${knowledgeName}`">
               <button class="kb-trigger active" type="button" @click.stop="emit('openKnowledgePicker')">
@@ -229,7 +232,7 @@ onBeforeUnmount(() => {
   flex: none;
   border-top: 0;
   background: transparent;
-  padding: 12px 32px 28px;
+  padding: 10px clamp(16px, 3vw, 32px) 24px;
 }
 
 .composer-card {
@@ -243,7 +246,8 @@ onBeforeUnmount(() => {
 }
 
 .composer-wrap.compact .composer-card {
-  max-width: none;
+  width: min(100%, 1040px);
+  max-width: 1040px;
   min-height: 108px;
   margin: 0 auto;
 }

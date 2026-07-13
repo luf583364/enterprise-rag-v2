@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from "vue";
+import { computed, onBeforeUnmount, ref, watch } from "vue";
 
 import AppIcon from "@/components/AppIcon.vue";
 import type { ChatMessage, TraceState } from "@/stores/chat";
@@ -12,19 +12,39 @@ const props = defineProps<{
   trace: TraceState;
   latestAssistant: ChatMessage | null;
   isStreaming: boolean;
+  selectedCitationId?: string | null;
 }>();
 
+interface CitationSourceGroup {
+  key: string;
+  title: string;
+  meta: string;
+  count: number;
+  items: CitationItem[];
+}
+
+const now = ref(Date.now());
+let timer: ReturnType<typeof setInterval> | null = null;
 const citations = computed<CitationItem[]>(() => props.latestAssistant?.citations ?? []);
 const hasTrace = computed(() =>
   Boolean(
     props.trace.requestId ||
+      props.trace.startedAt ||
       props.trace.context ||
       props.trace.route ||
       props.trace.retrieval ||
-      props.trace.latencyMs ||
+      props.trace.latencyMs !== null ||
       props.trace.error,
   ),
 );
+const retrievalTotal = computed(() => {
+  if (!props.trace.retrieval) return 0;
+  return (
+    props.trace.retrieval.vector_hits +
+    props.trace.retrieval.table_fact_hits +
+    props.trace.retrieval.rerank_hits
+  );
+});
 const retrievalSummary = computed(() => {
   if (!props.trace.retrieval) return "";
   const parts = [
@@ -56,9 +76,113 @@ const steps = computed(() => [
     active: props.isStreaming || props.latestAssistant?.status === "streaming",
   },
 ]);
+const runningSeconds = computed(() => {
+  if (!props.isStreaming || !props.trace.startedAt) {
+    return "";
+  }
+  return `${Math.max(0, (now.value - props.trace.startedAt) / 1000).toFixed(1)}s`;
+});
+const finalLatency = computed(() =>
+  props.trace.latencyMs !== null ? `${(props.trace.latencyMs / 1000).toFixed(2)}s` : "",
+);
+const processStatus = computed(() => {
+  if (props.trace.error || props.latestAssistant?.status === "error") {
+    return { label: "失败", tone: "error" };
+  }
+  if (props.isStreaming || props.latestAssistant?.status === "streaming") {
+    return { label: "进行中", tone: "active" };
+  }
+  if (props.trace.latencyMs !== null || props.latestAssistant?.status === "complete") {
+    return { label: "已完成", tone: "done" };
+  }
+  return { label: "等待", tone: "idle" };
+});
+const badCaseHint = computed(() => {
+  const content = props.latestAssistant?.content ?? "";
+  const looksLikeNoAnswer = /未在知识库中找到|未找到|暂无相关|没有找到|引用来源：无/.test(content);
+  if (props.trace.error || props.latestAssistant?.status === "error") {
+    return "建议收入 Bad Case：执行错误，需要排查接口、数据库或检索链路。";
+  }
+  if (looksLikeNoAnswer && retrievalTotal.value > 0) {
+    return "建议收入 Bad Case：检索有召回，但答案仍未命中或证据未覆盖。";
+  }
+  if (looksLikeNoAnswer && props.latestAssistant?.status === "complete") {
+    return "建议人工判断：可能是知识库缺口，也可能是召回失败。";
+  }
+  return "";
+});
+const sourceGroups = computed<CitationSourceGroup[]>(() => {
+  const groups = new Map<string, CitationSourceGroup>();
+  for (const item of citations.value) {
+    const key = sourceKey(item);
+    const existing = groups.get(key);
+    if (existing) {
+      existing.items.push(item);
+      existing.count += 1;
+      continue;
+    }
+    groups.set(key, {
+      key,
+      title: sourceTitle(item),
+      meta: sourceMeta(item),
+      count: 1,
+      items: [item],
+    });
+  }
+  return [...groups.values()];
+});
+const activeSourceGroup = computed(() => {
+  if (!props.selectedCitationId) {
+    return null;
+  }
+  return sourceGroups.value.find((group) =>
+    group.items.some((item) => item.citation_id === props.selectedCitationId),
+  ) ?? null;
+});
+
+watch(
+  () => [props.isStreaming, props.trace.startedAt] as const,
+  ([streaming, startedAt]) => {
+    stopTimer();
+    if (!streaming || !startedAt) {
+      return;
+    }
+    now.value = Date.now();
+    timer = setInterval(() => {
+      now.value = Date.now();
+    }, 100);
+  },
+  { immediate: true },
+);
+
+onBeforeUnmount(stopTimer);
+
+function stopTimer(): void {
+  if (!timer) {
+    return;
+  }
+  clearInterval(timer);
+  timer = null;
+}
+
+function sourceKey(item: CitationItem): string {
+  return item.file_name || item.table_id || item.file_id || item.source_type || item.citation_id;
+}
 
 function sourceTitle(item: CitationItem): string {
-  return item.file_name || item.table_id || item.file_id || item.citation_id;
+  if (item.file_name) {
+    return item.file_name;
+  }
+  if (item.table_id) {
+    return `表格 ${item.table_id}`;
+  }
+  if (item.source_type === "table_fact") {
+    return "表格事实";
+  }
+  if (item.file_id) {
+    return `文档 ${item.file_id.slice(0, 8)}...`;
+  }
+  return item.source_type || item.citation_id;
 }
 
 function sourceMeta(item: CitationItem): string {
@@ -78,7 +202,6 @@ function sourceMeta(item: CitationItem): string {
         <span class="collapse-text">收起</span>
       </header>
       <div class="kb-context">
-        <span class="kb-token">{{ bound ? knowledgeName.slice(0, 3) : "--" }}</span>
         <div class="kb-copy">
           <strong>{{ bound ? knowledgeName : "未绑定知识库" }}</strong>
           <span>{{ bound ? "可用于文档问答与业务查询" : "请选择知识库后开始查询" }}</span>
@@ -109,16 +232,41 @@ function sourceMeta(item: CitationItem): string {
     <section class="evidence-card">
       <header class="panel-head">
         <h2>本次检索过程</h2>
-        <span v-if="trace.latencyMs !== null" class="latency">{{ (trace.latencyMs / 1000).toFixed(2) }}s</span>
+        <span class="process-head-meta">
+          <span class="status-pill" :class="`status-pill--${processStatus.tone}`">{{ processStatus.label }}</span>
+          <span v-if="runningSeconds" class="latency active">思考 {{ runningSeconds }}</span>
+          <span v-else-if="finalLatency" class="latency">{{ finalLatency }}</span>
+        </span>
       </header>
       <div v-if="hasTrace" class="step-list">
         <div v-for="step in steps" :key="step.label" class="step-row" :class="{ done: step.done, active: step.active }">
-          <span class="step-icon"><AppIcon name="check" :size="13" /></span>
+          <span class="step-icon">
+            <AppIcon v-if="step.done" name="check" :size="13" />
+            <i v-else-if="step.active" class="spinner" aria-hidden="true" />
+            <i v-else class="wait-dot" aria-hidden="true" />
+          </span>
           <span>{{ step.label }}</span>
           <small>{{ step.done ? "完成" : step.active ? "进行中" : "等待" }}</small>
         </div>
-        <p v-if="trace.route" class="trace-note">路由：{{ trace.route.route }}</p>
-        <p v-if="retrievalSummary" class="trace-note">{{ retrievalSummary }}</p>
+        <dl class="trace-grid">
+          <div v-if="finalLatency || runningSeconds">
+            <dt>处理时间</dt>
+            <dd>{{ finalLatency || runningSeconds }}</dd>
+          </div>
+          <div v-if="trace.route">
+            <dt>路由</dt>
+            <dd>{{ trace.route.route }}</dd>
+          </div>
+          <div v-if="retrievalSummary">
+            <dt>召回状态</dt>
+            <dd>{{ retrievalSummary }}</dd>
+          </div>
+          <div v-if="trace.requestId">
+            <dt>请求ID</dt>
+            <dd>{{ trace.requestId }}</dd>
+          </div>
+        </dl>
+        <p v-if="badCaseHint" class="badcase-hint">{{ badCaseHint }}</p>
         <p v-if="trace.error" class="trace-error">{{ trace.error }}</p>
       </div>
       <p v-else class="empty-state">等待本次检索。</p>
@@ -126,15 +274,27 @@ function sourceMeta(item: CitationItem): string {
 
     <section class="evidence-card sources-card">
       <header class="panel-head">
-        <h2>引用来源（{{ citations.length }}）</h2>
+        <h2>引用来源（{{ sourceGroups.length }}）</h2>
       </header>
-      <div v-if="citations.length" class="source-list">
-        <article v-for="(item, index) in citations" :key="item.citation_id" class="source-row">
+      <div v-if="sourceGroups.length" class="source-list">
+        <article
+          v-for="(group, index) in sourceGroups"
+          :key="group.key"
+          class="source-row"
+          :class="{ active: activeSourceGroup?.key === group.key }"
+        >
           <span class="source-index">{{ index + 1 }}</span>
           <div>
-            <strong>{{ sourceTitle(item) }}</strong>
-            <small v-if="sourceMeta(item)">{{ sourceMeta(item) }}</small>
-            <p v-if="item.preview_text">{{ item.preview_text }}</p>
+            <strong>{{ group.title }}</strong>
+            <small>{{ group.count }} 个引用<template v-if="group.meta"> · {{ group.meta }}</template></small>
+            <div v-if="activeSourceGroup?.key === group.key" class="source-detail-list">
+              <p v-for="item in group.items" :key="item.citation_id">
+                <b>{{ item.citation_id }}</b>
+                <span v-if="sourceMeta(item)">{{ sourceMeta(item) }}</span>
+                {{ item.preview_text || "暂无片段预览。" }}
+              </p>
+            </div>
+            <p v-else-if="group.items[0]?.preview_text">{{ group.items[0].preview_text }}</p>
           </div>
         </article>
       </div>
@@ -184,26 +344,63 @@ function sourceMeta(item: CitationItem): string {
   font-size: 12px;
 }
 
+.process-head-meta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 7px;
+  min-width: 0;
+}
+
+.status-pill {
+  display: inline-flex;
+  align-items: center;
+  min-height: 22px;
+  border-radius: 999px;
+  padding: 0 9px;
+  font-size: 12px;
+  font-weight: 750;
+}
+
+.status-pill--done {
+  background: #e4f2ea;
+  color: #2f7b5d;
+}
+
+.status-pill--active {
+  background: #edf6f1;
+  color: #2f6d55;
+}
+
+.status-pill--error {
+  background: #fae8e5;
+  color: #a4463a;
+}
+
+.status-pill--idle {
+  background: #f1efe9;
+  color: #77776f;
+}
+
+.latency.active {
+  display: inline-flex;
+  align-items: center;
+  min-height: 22px;
+  border-radius: 999px;
+  background: #edf6f1;
+  color: #2f6d55;
+  padding: 0 9px;
+  font-weight: 750;
+}
+
 .kb-context {
   display: grid;
-  grid-template-columns: 38px minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr) auto;
   gap: 12px;
   align-items: center;
   border-radius: 14px;
   background: #fbfaf6;
   padding: 12px;
-}
-
-.kb-token {
-  display: grid;
-  place-items: center;
-  width: 38px;
-  height: 38px;
-  border-radius: 12px;
-  background: #e5eee7;
-  color: #2f6d55;
-  font-size: 14px;
-  font-weight: 800;
 }
 
 .kb-copy {
@@ -308,15 +505,44 @@ function sourceMeta(item: CitationItem): string {
   color: #2f6d55;
 }
 
-.step-row.done .step-icon,
-.step-row.active .step-icon {
+.step-row.done .step-icon {
   background: #e1f0e7;
   color: #2f7b5d;
 }
 
+.step-row.active .step-icon {
+  background: #e8f2ee;
+  color: #2f7b5d;
+  box-shadow: 0 0 0 4px rgba(47, 109, 85, 0.1);
+}
+
+.spinner {
+  width: 12px;
+  height: 12px;
+  border: 2px solid rgba(47, 109, 85, 0.2);
+  border-top-color: #2f6d55;
+  border-radius: 999px;
+  animation: retrieval-spin 0.75s linear infinite;
+}
+
+.wait-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: currentColor;
+  opacity: 0.55;
+}
+
+@keyframes retrieval-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
 .trace-note,
 .trace-error,
-.empty-state {
+.empty-state,
+.badcase-hint {
   margin: 4px 0 0;
   color: #7b7b72;
   font-size: 12px;
@@ -325,6 +551,44 @@ function sourceMeta(item: CitationItem): string {
 
 .trace-error {
   color: #a4463a;
+}
+
+.trace-grid {
+  display: grid;
+  gap: 8px;
+  margin: 4px 0 0;
+  padding-top: 4px;
+}
+
+.trace-grid div {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr);
+  gap: 8px;
+  align-items: baseline;
+}
+
+.trace-grid dt {
+  color: #8a887e;
+  font-size: 12px;
+}
+
+.trace-grid dd {
+  min-width: 0;
+  margin: 0;
+  color: #3f423b;
+  font-size: 12px;
+  font-weight: 650;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.badcase-hint {
+  border: 1px solid rgba(190, 125, 44, 0.18);
+  border-radius: 10px;
+  background: #fff6e8;
+  color: #9a5d16;
+  padding: 8px 10px;
 }
 
 .source-list {
@@ -336,6 +600,15 @@ function sourceMeta(item: CitationItem): string {
   display: grid;
   grid-template-columns: 22px minmax(0, 1fr);
   gap: 10px;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  padding: 8px 6px;
+  transition: border-color 0.16s ease, background 0.16s ease;
+}
+
+.source-row.active {
+  border-color: rgba(47, 109, 85, 0.22);
+  background: #f4faf7;
 }
 
 .source-index {
@@ -365,5 +638,35 @@ function sourceMeta(item: CitationItem): string {
   color: #7b7b72;
   font-size: 12px;
   line-height: 1.55;
+}
+
+.source-detail-list {
+  display: grid;
+  gap: 7px;
+  margin-top: 9px;
+}
+
+.source-detail-list p {
+  margin: 0;
+  border: 1px solid rgba(31, 35, 32, 0.08);
+  border-radius: 10px;
+  background: #fffefa;
+  padding: 9px 10px;
+}
+
+.source-detail-list b,
+.source-detail-list span {
+  display: block;
+}
+
+.source-detail-list b {
+  color: #2f6d55;
+  font-size: 12px;
+}
+
+.source-detail-list span {
+  margin: 2px 0 4px;
+  color: #8b887d;
+  font-size: 11px;
 }
 </style>
