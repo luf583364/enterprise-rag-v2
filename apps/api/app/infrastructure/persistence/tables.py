@@ -164,6 +164,49 @@ class MessageRow(Base):
     created_at: Mapped[str] = mapped_column(String(64), default="")
 
 
+class ReportJobRow(Base):
+    """Durable on-demand report job; intentionally separate from ingestion_jobs."""
+
+    __tablename__ = "report_jobs"
+
+    job_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    report_request_json: Mapped[dict[str, Any]] = mapped_column(JSON)
+    status: Mapped[str] = mapped_column(String(16), index=True)
+    report_id: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
+    error: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[str] = mapped_column(String(64))
+    updated_at: Mapped[str] = mapped_column(String(64))
+
+
+class ReportSnapshotRow(Base):
+    """Immutable report content; only is_latest may change after insertion."""
+
+    __tablename__ = "report_snapshots"
+
+    report_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    report_type: Mapped[str] = mapped_column(String(64), index=True)
+    period_type: Mapped[str] = mapped_column(String(16), index=True)
+    period_start: Mapped[str] = mapped_column(String(10), index=True)
+    period_end: Mapped[str] = mapped_column(String(10), index=True)
+    data_as_of: Mapped[str] = mapped_column(String(64))
+    template_id: Mapped[str] = mapped_column(String(64))
+    template_version: Mapped[str] = mapped_column(String(32))
+    metrics_snapshot_json: Mapped[list[Any]] = mapped_column(JSON)
+    charts_snapshot_json: Mapped[list[Any]] = mapped_column(JSON)
+    tables_snapshot_json: Mapped[list[Any]] = mapped_column(JSON)
+    narrative: Mapped[str] = mapped_column(Text)
+    source_query_ids_json: Mapped[list[Any]] = mapped_column(JSON)
+    release_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    workspace_mode: Mapped[str] = mapped_column(String(16), default="business")
+    created_at: Mapped[str] = mapped_column(String(64), index=True)
+    created_by: Mapped[str] = mapped_column(String(128))
+    created_by_role: Mapped[str] = mapped_column(String(64))
+    status: Mapped[str] = mapped_column(String(16), default="ready")
+    export_artifacts_json: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
+    content_hash: Mapped[str] = mapped_column(String(64), index=True)
+    is_latest: Mapped[bool] = mapped_column(Boolean, default=True, index=True)
+
+
 class ExperimentRunRow(Base):
     """P3-1: one offline run of the frozen dataset against a config. The run
     itself is a pydantic `schemas.console.ExperimentRun` — stored as JSON since

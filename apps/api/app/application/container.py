@@ -17,6 +17,7 @@ from app.application.db_service import DbService
 from app.application.ingestion_service import IngestionService
 from app.application.mapping_resolution_service import MappingResolutionService
 from app.application.outbox_worker import drain
+from app.application.report_service import ReportService, SmokeAnalyticsPlanExecutor
 from app.application.retrieval_service import RetrievalService
 from app.core.app_config import get_app_config
 from app.core.config import get_settings
@@ -202,6 +203,15 @@ class Container:
             outbox=self.outbox,
         )
         self.business_service = BusinessService(generator=self.generator)
+        report_sessions = session_factory or make_state_session_factory(settings.database_url)
+        from app.infrastructure.persistence.sqlite_report_store import SqliteReportStore
+
+        self.report_store = SqliteReportStore(report_sessions)
+        self.report_service = ReportService(
+            self.report_store,
+            analytics=SmokeAnalyticsPlanExecutor(),
+            release_id=self.release_id,
+        )
         if self.outbox is not None:
             drain(self.outbox, self.observability_sink, batch=100)
         # TM-1: tables are auto-inferred; high-confidence → facts, low → review

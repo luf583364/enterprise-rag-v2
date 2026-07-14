@@ -221,7 +221,7 @@ def test_alembic_empty_database_upgrade_head_adds_content_hash(tmp_path: Path):
     command.upgrade(cfg, "head")
 
     assert _has_content_hash(db_path)
-    assert _alembic_version(db_path) == "20260713_0002"
+    assert _alembic_version(db_path) == "20260714_0003"
 
 
 def test_alembic_existing_baseline_stamp_upgrade_adds_content_hash(tmp_path: Path):
@@ -233,7 +233,7 @@ def test_alembic_existing_baseline_stamp_upgrade_adds_content_hash(tmp_path: Pat
     command.upgrade(cfg, "head")
 
     assert _has_content_hash(db_path)
-    assert _alembic_version(db_path) == "20260713_0002"
+    assert _alembic_version(db_path) == "20260714_0003"
 
 
 def _job_store(backend: str, tmp_path: Path):

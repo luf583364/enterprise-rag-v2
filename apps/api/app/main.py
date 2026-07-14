@@ -15,6 +15,7 @@ from app.api.health import router as health_router
 from app.api.knowledge_bases import router as knowledge_bases_router
 from app.api.mappings import router as mappings_router
 from app.api.observability import router as observability_router
+from app.api.reports import router as reports_router
 from app.api.sessions import router as sessions_router
 from app.core.config import get_settings
 from app.core.logging import setup_logging
@@ -40,6 +41,7 @@ def create_app() -> FastAPI:
     app.include_router(documents_router)
     app.include_router(mappings_router)
     app.include_router(observability_router)
+    app.include_router(reports_router)
     app.include_router(admin_router)
     app.include_router(console_router)
     return app
