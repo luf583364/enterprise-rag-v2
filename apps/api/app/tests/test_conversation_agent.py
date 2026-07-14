@@ -1,0 +1,103 @@
+from app.domain.context.agent import ConversationQueryAgent
+from app.domain.context.query_plan import MemoryTarget, QueryPlan
+from app.schemas.chat import ChatTurn
+
+
+class _Planner:
+    def __init__(self, plan: QueryPlan | None | Exception) -> None:
+        self.plan_result = plan
+        self.calls = 0
+
+    def plan(self, query: str, history: list[ChatTurn]) -> QueryPlan | None:
+        self.calls += 1
+        if isinstance(self.plan_result, Exception):
+            raise self.plan_result
+        return self.plan_result
+
+
+def _history() -> list[ChatTurn]:
+    return [
+        ChatTurn(role="user", content="介绍一下日本东丽"),
+        ChatTurn(role="assistant", content="日本东丽生产碳纤维。"),
+    ]
+
+
+def test_agent_rules_cover_standalone_recent_recall_and_ambiguous():
+    agent = ConversationQueryAgent()
+
+    standalone = agent.plan("东华能源的退货政策是什么？", [], [])
+    recent = agent.plan("宝武碳业呢？", _history(), _history())
+    recall = agent.plan("我第一个问题是什么？", _history(), _history())
+    ambiguous = agent.plan("它呢？", _history(), _history())
+
+    assert (standalone.relation_type, standalone.action, standalone.rule_hit) == (
+        "standalone",
+        "pass_through",
+        "resolver_standalone",
+    )
+    assert (recent.relation_type, recent.action) == ("recent_context_followup", "rewrite")
+    assert (recall.relation_type, recall.action, recall.history_scope) == (
+        "history_recall",
+        "memory_read",
+        "full",
+    )
+    assert (ambiguous.relation_type, ambiguous.action) == ("ambiguous", "clarify")
+
+
+def test_agent_uses_one_structured_llm_verdict_for_distant_followup():
+    verdict = QueryPlan(
+        raw_query="placeholder",
+        action="rewrite",
+        relation_type="distant_context_followup",
+        effective_query="早期产品有哪些型号",
+        history_scope="full",
+        confidence=0.9,
+        reason_tags=["llm_called"],
+    )
+    planner = _Planner(verdict)
+    history = _history() * 4
+
+    plan = ConversationQueryAgent(planner).plan(
+        "我最开始问的那个产品有哪些型号", history, history[-2:]
+    )
+
+    assert planner.calls == 1
+    assert plan.relation_type == "distant_context_followup"
+    assert plan.effective_query == "早期产品有哪些型号"
+
+
+def test_agent_llm_failure_keeps_complete_question_but_clarifies_pronoun_and_db_slot_wins():
+    planner = _Planner(RuntimeError("timeout"))
+    agent = ConversationQueryAgent(planner)
+
+    complete = agent.plan("东华能源的退货政策是什么？", _history(), _history())
+    pronoun = agent.plan("它的产能是多少？", _history(), _history())
+    db_slot = agent.plan("查询订单 RD1731801090025 的状态", _history(), _history())
+    db_intent = agent.plan("订单详情", _history(), _history())
+
+    assert complete.action == "pass_through"
+    assert complete.rule_hit == "llm_fallback_standalone"
+    assert complete.reason_tags == ["llm_called", "llm_failed"]
+    assert pronoun.action == "clarify"
+    assert db_slot.action == "pass_through"
+    assert db_slot.rule_hit == "valid_db_slot"
+    assert db_intent.action == "pass_through"
+    assert db_intent.rule_hit == "db_intent"
+    assert planner.calls == 2
+
+
+def test_agent_accepts_memory_read_verdict_only_when_contract_is_valid():
+    verdict = QueryPlan(
+        raw_query="placeholder",
+        action="memory_read",
+        relation_type="history_recall",
+        history_scope="full",
+        router_required=False,
+        execution_mode="conversation_history",
+        memory_target=MemoryTarget(role="user", selector="first"),
+        confidence=0.9,
+        reason_tags=["llm_called"],
+    )
+    plan = ConversationQueryAgent(_Planner(verdict)).plan("请回忆之前内容", _history(), _history())
+
+    assert plan.action == "memory_read"

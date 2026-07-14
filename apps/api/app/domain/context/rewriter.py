@@ -30,6 +30,7 @@ import json
 from typing import Protocol, runtime_checkable
 
 from app.domain.context.resolver import _SUBJECT_PREDICATE_RE
+from app.domain.context.query_plan import QueryPlan
 from app.domain.generation.generator import Generator
 from app.domain.retrieval.evidence import EvidencePack
 from app.schemas.chat import ChatTurn
@@ -62,8 +63,35 @@ _REWRITE_SYSTEM = (
     "JSON："
 )
 
+_QUERY_PLAN_SYSTEM = (
+    "你是企业知识问答的受约束查询判官。给定历史和当前输入，只输出一个 JSON 对象，"
+    "不回答问题、不虚构事实。字段必须为 relation_type、action、effective_query、history_scope、"
+    "router_required、execution_mode、memory_target、confidence、reason_tags。\n"
+    "枚举：relation_type=standalone/recent_context_followup/history_recall/"
+    "distant_context_followup/ambiguous；action=pass_through/rewrite/memory_read/clarify。\n"
+    "完整新问题必须 action=pass_through 且 effective_query 保留原句；依赖历史但可消解时 action=rewrite，"
+    "effective_query 补齐主体；无法消解时 action=clarify；只有明确询问会话历史时才 memory_read。\n"
+    "rewrite 必须有非空 effective_query；memory_read 必须 scope=full、router_required=false、"
+    "execution_mode=conversation_history，并提供 memory_target；clarify 必须 router_required=false、"
+    "execution_mode=clarification。confidence 取 0 到 1。\n"
+    "示例：历史在问日本东丽，当前输入“在建产能有多少”时，输出"
+    '{"relation_type":"recent_context_followup","action":"rewrite",'
+    '"effective_query":"日本东丽在建产能有多少","history_scope":"recent",'
+    '"router_required":true,"execution_mode":"normal","memory_target":null,'
+    '"confidence":0.95,"reason_tags":["subject_omitted"]}。\n'
+    "对话历史（从旧到新）：\n{history}\n当前输入：{query}\nJSON："
+)
+
 
 def build_rewrite_prompt(query: str, history: list[ChatTurn]) -> str:
+    return _build_prompt(_REWRITE_SYSTEM, query, history)
+
+
+def build_query_plan_prompt(query: str, history: list[ChatTurn]) -> str:
+    return _build_prompt(_QUERY_PLAN_SYSTEM, query, history)
+
+
+def _build_prompt(system: str, query: str, history: list[ChatTurn]) -> str:
     lines: list[str] = []
     total = 0
     for turn in history:
@@ -77,7 +105,7 @@ def build_rewrite_prompt(query: str, history: list[ChatTurn]) -> str:
         if total > _MAX_HISTORY_CHARS:
             break
         lines.append(line)
-    return _REWRITE_SYSTEM.replace("{history}", "\n".join(lines)).replace("{query}", query)
+    return system.replace("{history}", "\n".join(lines)).replace("{query}", query)
 
 
 def parse_rewrite(raw: str, *, original: str) -> str | None:
@@ -98,6 +126,41 @@ def parse_rewrite(raw: str, *, original: str) -> str | None:
     if not rewritten or rewritten == original.strip():
         return None
     return rewritten[:_MAX_REWRITTEN_CHARS]
+
+
+def parse_query_plan(raw: str, *, original: str) -> QueryPlan | None:
+    """Strictly parse the structured verdict, retaining old JSON as a fallback."""
+
+    text = (raw or "").strip()
+    start, end = text.find("{"), text.rfind("}")
+    if start == -1 or end <= start:
+        return None
+    try:
+        parsed = json.loads(text[start : end + 1])
+    except (json.JSONDecodeError, ValueError):
+        return None
+    if not isinstance(parsed, dict):
+        return None
+    try:
+        plan = QueryPlan.model_validate({**parsed, "raw_query": original.strip()})
+    except (TypeError, ValueError):
+        rewritten = parse_rewrite(raw, original=original)
+        if rewritten is None:
+            return None
+        return QueryPlan(
+            raw_query=original.strip(),
+            action="rewrite",
+            relation_type="recent_context_followup",
+            effective_query=rewritten,
+            history_scope="recent",
+            rule_hit=None,
+            reason_tags=["legacy_rewrite_output"],
+        )
+    if plan.action in {"pass_through", "rewrite"} and not (plan.effective_query or "").strip():
+        return None
+    if plan.confidence < 0.6:
+        return None
+    return plan
 
 
 class LlmQueryRewriter:
@@ -122,3 +185,13 @@ class LlmQueryRewriter:
         except Exception:
             return None
         return parse_rewrite(str(raw), original=query)
+
+    def plan(self, query: str, history: list[ChatTurn]) -> QueryPlan | None:
+        if not history or _SUBJECT_PREDICATE_RE.search(query):
+            return None
+        evidence = EvidencePack(query=query, items=[])
+        try:
+            raw = self._generator.generate(build_query_plan_prompt(query, history), evidence)
+        except Exception:
+            return None
+        return parse_query_plan(str(raw), original=query)

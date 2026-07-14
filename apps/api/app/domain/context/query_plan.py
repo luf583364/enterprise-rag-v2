@@ -1,0 +1,124 @@
+"""Contracts and deterministic rules for conversation query planning."""
+
+from __future__ import annotations
+
+import re
+from typing import Literal
+
+from pydantic import BaseModel, Field, model_validator
+
+from app.schemas.chat import ChatTurn
+
+QueryAction = Literal["pass_through", "rewrite", "memory_read", "clarify"]
+RelationType = Literal[
+    "standalone",
+    "recent_context_followup",
+    "history_recall",
+    "distant_context_followup",
+    "ambiguous",
+]
+
+_HISTORY_RECALL_RE = re.compile(
+    r"(?:第(?:一|1)个问题|最开始(?:问|提)(?:的)?(?:问题)?|上(?:一|个)问题|刚才(?:问|提)(?:的)?(?:问题)?|"
+    r"你刚才回答了什么|我都问过什么|第(?P<ordinal>\d+)个问题)"
+)
+_ASSISTANT_RECALL_RE = re.compile(r"你刚才回答了什么")
+
+
+class MemoryTarget(BaseModel):
+    role: Literal["user", "assistant", "either"]
+    selector: Literal["previous", "first", "ordinal", "latest_matching"]
+    ordinal: int | None = None
+    semantic_hint: str | None = None
+
+    @model_validator(mode="after")
+    def validate_selector_fields(self) -> MemoryTarget:
+        if self.selector == "ordinal" and (self.ordinal is None or self.ordinal < 1):
+            raise ValueError("ordinal selector requires a positive ordinal")
+        if self.selector != "ordinal" and self.ordinal is not None:
+            raise ValueError("ordinal is only valid with the ordinal selector")
+        if self.selector == "latest_matching" and not (self.semantic_hint or "").strip():
+            raise ValueError("latest_matching selector requires semantic_hint")
+        return self
+
+
+class QueryPlan(BaseModel):
+    raw_query: str
+    action: QueryAction
+    relation_type: RelationType
+    effective_query: str | None = None
+    history_scope: Literal["none", "recent", "full"]
+    router_required: bool = True
+    execution_mode: Literal["normal", "conversation_history", "clarification"] = "normal"
+    memory_target: MemoryTarget | None = None
+    confidence: float = Field(ge=0.0, le=1.0, default=1.0)
+    rule_hit: str | None = None
+    reason_tags: list[str] = Field(default_factory=list)
+
+    @model_validator(mode="after")
+    def validate_action_contract(self) -> QueryPlan:
+        if self.action == "rewrite" and not (self.effective_query or "").strip():
+            raise ValueError("rewrite requires effective_query")
+        if self.action in {"pass_through", "rewrite"} and (
+            not self.router_required or self.execution_mode != "normal"
+        ):
+            raise ValueError("routable actions require router in normal mode")
+        if self.action == "memory_read":
+            if self.relation_type != "history_recall" or self.history_scope != "full":
+                raise ValueError("memory_read requires full history_recall")
+            if self.router_required or self.execution_mode != "conversation_history":
+                raise ValueError("memory_read must bypass router in conversation_history mode")
+            if self.memory_target is None:
+                raise ValueError("memory_read requires memory_target")
+        elif self.memory_target is not None:
+            raise ValueError("memory_target is only valid for memory_read")
+        if self.action == "clarify" and (
+            self.router_required or self.execution_mode != "clarification"
+        ):
+            raise ValueError("clarify must bypass router in clarification mode")
+        return self
+
+
+def history_recall_plan(query: str, history: list[ChatTurn]) -> QueryPlan | None:
+    """Recognize high-confidence questions about the conversation itself.
+
+    ``history`` is intentionally accepted to make the full-history dependency
+    explicit at the call site. Matching does not inspect it because missing
+    history is handled by the deterministic executor's fixed response.
+    """
+
+    del history
+    text = query.strip()
+    if "最开始" in text and "那个" in text:
+        return None
+    match = _HISTORY_RECALL_RE.search(text)
+    if not match:
+        return None
+    if _ASSISTANT_RECALL_RE.search(text):
+        target = MemoryTarget(role="assistant", selector="previous")
+        rule_hit = "history_recall_previous_assistant"
+    elif match.group("ordinal"):
+        target = MemoryTarget(role="user", selector="ordinal", ordinal=int(match.group("ordinal")))
+        rule_hit = "history_recall_ordinal_user"
+    elif "第一个" in text or "第1个" in text or "最开始" in text:
+        target = MemoryTarget(role="user", selector="first")
+        rule_hit = "history_recall_first_user"
+    elif "我都问过" in text:
+        # The current executor deliberately does not summarize a list. Treat a
+        # broad recall as the latest user message while preserving a raw quote.
+        target = MemoryTarget(role="user", selector="previous")
+        rule_hit = "history_recall_previous_user"
+    else:
+        target = MemoryTarget(role="user", selector="previous")
+        rule_hit = "history_recall_previous_user"
+    return QueryPlan(
+        raw_query=text,
+        action="memory_read",
+        relation_type="history_recall",
+        history_scope="full",
+        router_required=False,
+        execution_mode="conversation_history",
+        memory_target=target,
+        rule_hit=rule_hit,
+        reason_tags=["CHAT_HISTORY_RECALL"],
+    )

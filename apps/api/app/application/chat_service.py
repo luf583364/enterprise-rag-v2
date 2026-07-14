@@ -24,6 +24,8 @@ from app.application.business_service import BusinessService
 from app.application.db_service import DbService
 from app.core.app_config import get_app_config
 from app.domain.context.decomposer import QuestionDecomposer, looks_multi_question
+from app.domain.context.agent import ConversationQueryAgent
+from app.domain.context.history_executor import ConversationHistoryExecutor
 from app.domain.context.rewriter import QueryRewriter
 from app.domain.context.models import ContextResolution
 from app.domain.context.resolver import resolve_context
@@ -60,8 +62,12 @@ from app.schemas.events import (
 _REFUSAL_TEXT = "未在知识库中找到相关信息。"
 _DB_NO_SLOT_TEXT = "缺少查询条件，请提供订单号或商品牌号。"
 _DB_NO_ROWS_TEXT = "未查到匹配记录。"
-_DB_EXEC_FAILED_TEXT = "数据库查询失败（连接或执行错误），请稍后重试；若持续出现请联系管理员检查数据库连接。"
-_DB_NETWORK_FAILED_TEXT = "数据库监听端口不可达或连接被拒绝，请确认内网/VPN、Oracle Listener、防火墙或白名单后重试。"
+_DB_EXEC_FAILED_TEXT = (
+    "数据库查询失败（连接或执行错误），请稍后重试；若持续出现请联系管理员检查数据库连接。"
+)
+_DB_NETWORK_FAILED_TEXT = (
+    "数据库监听端口不可达或连接被拒绝，请确认内网/VPN、Oracle Listener、防火墙或白名单后重试。"
+)
 _RETRIEVAL_PROGRESS_TEXT = "正在检索知识库并整理回答，请稍候...\n\n"
 
 
@@ -96,6 +102,28 @@ def _turn_value(turn: Any, key: str) -> str:
     if isinstance(turn, dict):
         return str(turn.get(key) or "")
     return str(getattr(turn, key, "") or "")
+
+
+def _selected_turn_indices(full_history: list[Any], selected: list[Any]) -> str:
+    used: set[int] = set()
+    indices: list[int] = []
+    for selected_turn in selected:
+        selected_role = _turn_value(selected_turn, "role")
+        selected_content = _turn_value(selected_turn, "content")
+        match = next(
+            (
+                index
+                for index, turn in enumerate(full_history)
+                if index not in used
+                and _turn_value(turn, "role") == selected_role
+                and _turn_value(turn, "content") == selected_content
+            ),
+            None,
+        )
+        if match is not None:
+            used.add(match)
+            indices.append(match)
+    return ",".join(map(str, indices))
 
 
 async def _generate_reply(
@@ -141,6 +169,7 @@ async def run_chat_stream(
     generator: Any | None = None,
     question_decomposer: QuestionDecomposer | None = None,
     query_rewriter: QueryRewriter | None = None,
+    query_agent: ConversationQueryAgent | None = None,
     release_id: str | None = None,
     evidence_store: Any | None = None,
     emit_retrieval_progress: bool | None = None,
@@ -198,38 +227,265 @@ async def run_chat_stream(
             release_id=release_id,
         )
 
-        span_started, span_start_ts = _start_span()
-        resolution = resolve_context(request.message, memory)
-        rewrite_source = "rules" if resolution.inherited_context else "none"
-        rewritten = await _rewrite_with_context(query_rewriter, resolution, memory)
-        if rewritten is not None:
-            resolution = rewritten
-            rewrite_source = "llm"
+        agent = query_agent or ConversationQueryAgent(query_rewriter, resolver=resolve_context)
+        context_started, context_start_ts = _start_span()
+        plan = await anyio.to_thread.run_sync(
+            agent.plan, request.message, request.history, history, memory
+        )
+        selected_turn_indices = _selected_turn_indices(request.history, memory)
+        planned_indices = next(
+            (
+                tag.removeprefix("selected_turn_indices=")
+                for tag in plan.reason_tags
+                if tag.startswith("selected_turn_indices=")
+            ),
+            selected_turn_indices,
+        )
+        if plan.action == "memory_read":
+            resolution = ContextResolution(
+                dialogue_act="follow_up",
+                standalone_query=request.message.strip(),
+                must_retrieve=False,
+                must_cite=False,
+                inherited_context={"history_recall": True},
+            )
+            history_executor = ConversationHistoryExecutor()
+            planned_indices = ",".join(
+                map(
+                    str,
+                    history_executor.selected_turn_indices(
+                        plan=plan,
+                        full_history=request.history,
+                        current_query=request.message,
+                    ),
+                )
+            )
+            query_log.standalone_query = resolution.standalone_query
+            _finish_span(
+                sink,
+                request_id=request_id,
+                name="chat.context",
+                start_ts=context_start_ts,
+                started=context_started,
+                attributes={
+                    "turn_kind": plan.relation_type,
+                    "query_action": plan.action,
+                    "history_scope": plan.history_scope,
+                    "rule_hit": plan.rule_hit or "",
+                    "llm_called": False,
+                    "llm_confidence": f"{plan.confidence:.3f}",
+                    "history_turn_count": len(request.history),
+                    "recent_memory_turn_count": len(history),
+                    "selected_turn_indices": planned_indices,
+                    "reason_tags": ",".join(plan.reason_tags),
+                },
+                release_id=release_id,
+            )
+            yield _to_context_event(resolution)
+            flags = {
+                "reason_codes": ["CHAT_HISTORY_RECALL"],
+                "execution_mode": "conversation_history",
+                "retrieval_skipped": True,
+                "router_required": False,
+            }
+            if request.kb_id:
+                flags["kb_id"] = request.kb_id
+            route_started, route_start_ts = _start_span()
+            _finish_span(
+                sink,
+                request_id=request_id,
+                name="chat.route",
+                start_ts=route_start_ts,
+                started=route_started,
+                attributes={
+                    "route": "chat",
+                    "execution_mode": "conversation_history",
+                    "retrieval_skipped": True,
+                    "router_required": False,
+                },
+                release_id=release_id,
+            )
+            yield RouteEvent(route="chat", reason="CHAT_HISTORY_RECALL", flags=flags)
+            query_log.route = "chat"
+            query_log.reason_codes = ["CHAT_HISTORY_RECALL"]
+            event = RetrievalEvent(
+                planner="p1_stub", table_fact_hits=0, vector_hits=0, rerank_hits=0
+            )
+            query_log.observe(event)
+            yield event
+            answer_started, answer_start_ts = _start_span()
+            reply = history_executor.execute(
+                plan=plan,
+                full_history=request.history,
+                current_query=request.message,
+            )
+            event = AnswerDeltaEvent(content=reply)
+            query_log.observe(event)
+            yield event
+            yield CitationsEvent(items=[])
+            _finish_span(
+                sink,
+                request_id=request_id,
+                name="chat.answer",
+                start_ts=answer_start_ts,
+                started=answer_started,
+                attributes={"chunks": 1, "refused": False},
+                release_id=release_id,
+            )
+            done_event = DoneEvent(
+                request_id=request_id, latency_ms=int((time.monotonic() - started) * 1000)
+            )
+            yield done_event
+            _save_evidence_after_done(
+                evidence_store,
+                request_id=request_id,
+                release_id=release_id,
+                kb_id=request.kb_id,
+                standalone_query=resolution.standalone_query,
+                query_log=query_log,
+            )
+            _record_query_after_done(sink, query_log.to_record(request_id, done_event.latency_ms))
+            return
+
+        if plan.action == "clarify":
+            resolution = ContextResolution(
+                dialogue_act="clarify",
+                standalone_query=plan.raw_query,
+                must_retrieve=False,
+                must_cite=False,
+            )
+            query_log.standalone_query = resolution.standalone_query
+            _finish_span(
+                sink,
+                request_id=request_id,
+                name="chat.context",
+                start_ts=context_start_ts,
+                started=context_started,
+                attributes={
+                    "turn_kind": plan.relation_type,
+                    "query_action": plan.action,
+                    "history_scope": plan.history_scope,
+                    "rule_hit": plan.rule_hit or "",
+                    "llm_called": "llm_called" in plan.reason_tags,
+                    "llm_confidence": f"{plan.confidence:.3f}",
+                    "history_turn_count": len(request.history),
+                    "recent_memory_turn_count": len(history),
+                    "selected_turn_indices": planned_indices,
+                    "reason_tags": ",".join(plan.reason_tags),
+                },
+                release_id=release_id,
+            )
+            yield _to_context_event(resolution)
+            flags = {
+                "reason_codes": ["CLARIFY_QUERY_PLAN"],
+                "execution_mode": "clarification",
+                "retrieval_skipped": True,
+                "router_required": False,
+            }
+            if request.kb_id:
+                flags["kb_id"] = request.kb_id
+            route_started, route_start_ts = _start_span()
+            _finish_span(
+                sink,
+                request_id=request_id,
+                name="chat.route",
+                start_ts=route_start_ts,
+                started=route_started,
+                attributes={
+                    "route": "clarify",
+                    "execution_mode": "clarification",
+                    "retrieval_skipped": True,
+                    "router_required": False,
+                },
+                release_id=release_id,
+            )
+            yield RouteEvent(route="clarify", reason="CLARIFY_QUERY_PLAN", flags=flags)
+            query_log.route = "clarify"
+            query_log.reason_codes = ["CLARIFY_QUERY_PLAN"]
+            query_log.refused = True
+            answer_started, answer_start_ts = _start_span()
+            event = AnswerDeltaEvent(content="需要更多信息才能回答，请补充你想追问的对象。")
+            query_log.observe(event)
+            yield event
+            _finish_span(
+                sink,
+                request_id=request_id,
+                name="chat.answer",
+                start_ts=answer_start_ts,
+                started=answer_started,
+                attributes={"chunks": 1, "refused": True},
+                release_id=release_id,
+            )
+            done_event = DoneEvent(
+                request_id=request_id, latency_ms=int((time.monotonic() - started) * 1000)
+            )
+            yield done_event
+            _record_query_after_done(sink, query_log.to_record(request_id, done_event.latency_ms))
+            return
+
+        router_query = plan.effective_query or plan.raw_query
+        inherited = plan.action == "rewrite"
+        base_resolution = ContextResolution(
+            dialogue_act="new_question",
+            standalone_query=router_query,
+            must_retrieve="no_retrieval" not in plan.reason_tags,
+            must_cite="no_retrieval" not in plan.reason_tags,
+        )
+        resolution = ContextResolution(
+            dialogue_act=(
+                "clarify"
+                if plan.action == "clarify"
+                else "follow_up"
+                if inherited
+                else "new_question"
+            ),
+            standalone_query=router_query,
+            entities=base_resolution.entities,
+            must_retrieve=base_resolution.must_retrieve if not inherited else True,
+            must_cite=base_resolution.must_cite if not inherited else True,
+            inherited_context={"query_plan": plan.relation_type} if inherited else None,
+        )
         query_log.standalone_query = resolution.standalone_query
         _finish_span(
             sink,
             request_id=request_id,
             name="chat.context",
-            start_ts=span_start_ts,
-            started=span_started,
+            start_ts=context_start_ts,
+            started=context_started,
             attributes={
                 "history_turns": len(history),
                 "history_turns_raw": len(request.history),
                 "has_kb": bool(request.kb_id),
                 "dialogue_act": resolution.dialogue_act,
-                "rewrite": rewrite_source,
+                "rewrite": (
+                    "llm"
+                    if plan.action == "rewrite" and "llm_called" in plan.reason_tags
+                    else "rules"
+                    if plan.action == "rewrite"
+                    else "none"
+                ),
+                "turn_kind": plan.relation_type,
+                "query_action": plan.action,
+                "history_scope": plan.history_scope,
+                "rule_hit": plan.rule_hit or "",
+                "llm_called": "llm_called" in plan.reason_tags or plan.rule_hit is None,
+                "llm_confidence": f"{plan.confidence:.3f}",
+                "history_turn_count": len(request.history),
+                "recent_memory_turn_count": len(history),
+                "selected_turn_indices": planned_indices,
+                "reason_tags": ",".join(plan.reason_tags),
             },
             release_id=release_id,
         )
         yield _to_context_event(resolution)
 
         span_started, span_start_ts = _start_span()
-        slots = extract_slots(resolution.standalone_query)
+        slots = extract_slots(router_query)
         query_log.query_type = slots.query_type
-        query_class = classify_query(resolution.standalone_query, slots=slots)
+        query_class = classify_query(router_query, slots=slots)
         query_log.semantic_query_type = query_class.query_type
         decision = decide_route(
-            resolution.standalone_query,
+            router_query,
             kb_id=request.kb_id,
             slots=slots,
             dialogue_act=resolution.dialogue_act,
@@ -245,13 +501,21 @@ async def run_chat_stream(
                 "route": decision.route,
                 "reason_count": len(decision.reason_codes),
                 "has_valid_db_slot": slots.has_valid_slot,
+                "execution_mode": plan.execution_mode,
+                "retrieval_skipped": False,
+                "router_required": plan.router_required,
             },
             release_id=release_id,
         )
         yield RouteEvent(
             route=decision.route,
             reason=";".join(decision.reason_codes),
-            flags=_route_flags(decision, request),
+            flags={
+                **_route_flags(decision, request),
+                "execution_mode": plan.execution_mode,
+                "retrieval_skipped": False,
+                "router_required": plan.router_required,
+            },
         )
         query_log.route = decision.route
         query_log.reason_codes = list(decision.reason_codes)
@@ -318,9 +582,7 @@ async def run_chat_stream(
             )
             query_log.observe(event)
             yield event
-            async for chunk in _generate_reply(
-                resolution, generator=generator, history=memory
-            ):
+            async for chunk in _generate_reply(resolution, generator=generator, history=memory):
                 event = AnswerDeltaEvent(content=chunk)
                 query_log.observe(event)
                 yield event
@@ -461,9 +723,7 @@ class _QueryLogState:
         )
 
 
-def _observe_retrieval_diagnostics(
-    query_log: _QueryLogState, packs: list[EvidencePack]
-) -> None:
+def _observe_retrieval_diagnostics(query_log: _QueryLogState, packs: list[EvidencePack]) -> None:
     query_log.candidate_k = sum(pack.candidate_k for pack in packs)
     query_log.retrieved_count = sum(pack.retrieved_count for pack in packs)
     query_log.rerank_top_n = sum(pack.rerank_top_n for pack in packs)
@@ -509,9 +769,7 @@ def _nonnegative_int(value: Any) -> int:
 
 
 def _retrieval_diagnostic_attributes(packs: list[EvidencePack]) -> dict[str, Any]:
-    fingerprints = {
-        pack.embedding_fingerprint for pack in packs if pack.embedding_fingerprint
-    }
+    fingerprints = {pack.embedding_fingerprint for pack in packs if pack.embedding_fingerprint}
     return {
         "candidate_k": sum(pack.candidate_k for pack in packs),
         "retrieved_count": sum(pack.retrieved_count for pack in packs),
@@ -521,13 +779,13 @@ def _retrieval_diagnostic_attributes(packs: list[EvidencePack]) -> dict[str, Any
         "context_tokens": sum(pack.context_tokens for pack in packs),
         "candidate_source_count": sum(pack.candidate_source_count for pack in packs),
         "selected_source_count": sum(pack.selected_source_count for pack in packs),
-        "max_chunks_per_source": max(
-            (pack.max_chunks_per_source for pack in packs), default=0
-        ),
+        "max_chunks_per_source": max((pack.max_chunks_per_source for pack in packs), default=0),
         "embedding_fingerprint": (
             next(iter(fingerprints))
             if len(fingerprints) == 1
-            else "multiple" if fingerprints else ""
+            else "multiple"
+            if fingerprints
+            else ""
         ),
     }
 
@@ -711,9 +969,7 @@ async def _run_doc_answer(
     )
     if query_log is not None:
         query_log.refused = all_refused
-        _observe_retrieval_diagnostics(
-            query_log, [result.evidence for result in results]
-        )
+        _observe_retrieval_diagnostics(query_log, [result.evidence for result in results])
 
     yield RetrievalEvent(
         planner="table_fact_first_vector_fallback",
@@ -873,9 +1129,7 @@ def _model_grade_answer(query: str, items: Any) -> str | None:
 
 
 def _summary_export_answer(query: str, items: Any, *, preview_rows: int = 20) -> str:
-    table_items = [
-        item for item in items if getattr(item, "source_type", "") == "table_fact"
-    ]
+    table_items = [item for item in items if getattr(item, "source_type", "") == "table_fact"]
     groups = _group_models_and_fields(table_items)
     company = _company_from_items(table_items)
     preview_limit = max(int(preview_rows), 1)
@@ -1050,9 +1304,7 @@ async def _rewrite_with_context(
     )
 
 
-async def _decompose_if_multi(
-    decomposer: QuestionDecomposer | None, query: str
-) -> list[str]:
+async def _decompose_if_multi(decomposer: QuestionDecomposer | None, query: str) -> list[str]:
     """Split a compound turn into standalone sub-questions (doc route only).
 
     Deterministic gate first (`looks_multi_question`) so simple turns never pay
@@ -1231,9 +1483,7 @@ async def _run_hybrid_answer(
     if query_log is not None and map_result is not None:
         query_log.map_groups += map_result.map_groups
         query_log.map_partials += map_result.partials
-        query_log.answer_strategy = (
-            "map_reduce_degraded" if map_result.degraded else "map_reduce"
-        )
+        query_log.answer_strategy = "map_reduce_degraded" if map_result.degraded else "map_reduce"
     elif query_log is not None:
         query_log.answer_strategy = strategy.strategy
 
