@@ -76,3 +76,29 @@
 - 验证：Batch 3 的 retrieval coverage 专项与全量 API 回归通过，提交 `e2e1033`。
 - 下次优先检查：接入新 reranker 后若来源覆盖变化，先核对分数字段是否被覆写，以及阈值比较使用的是哪一阶段的分数。
 - 关联：`domain/retrieval/evidence.py` / `planner.py` / `selection.py` / `test_retrieval_coverage.py`
+## 2026-07-14—远距离历史追问不能只依赖最近窗口
+
+- 现象：用户询问“第一个问题是什么”“上一个问题问了什么”时，早期轮次滑出最近五轮窗口，回答为空、错误或被误路由到检索。
+- 根因：元问题未被 resolver/rewriter/router 作为独立意图处理；普通对话窗口本身并不保存全量会话。
+- 修复：由 `ConversationQueryAgent` 生成 `QueryPlan`，history recall 交给 `ConversationHistoryExecutor` 在全量 `request.history` 中按 first/previous/ordinal 定位，并显式跳过 router/retrieval。
+- 验证：`test_history_recall_uses_full_history_and_skips_router_and_retrieval` 等回归通过；真实服务三类元问题返回原始历史文本、零检索命中和空 citations。
+- 下次优先检查：多轮回答异常时，先区分是“历史记录定位”还是“需要事实检索”；前者不应送入 RAG。
+- 关联：`apps/api/app/domain/context/history_executor.py` / `apps/api/app/domain/context/agent.py` / `apps/api/app/tests/test_history_executor.py`
+
+## 2026-07-15｜登录路由空白：异步认证探测异常中断导航
+
+- 现象：浏览器已进入 `/login`，主框架正常，但登录正文完全空白。
+- 根因：异步路由守卫等待 `auth.initialize()`；`/api/auth/me` 网络异常被继续抛出，导航未完成，登录组件没有挂载。
+- 修复：会话探测失败转为“未登录 + 可见连接错误”，初始化 Promise 正常完成；真实登录动作仍保留错误抛出。
+- 验证：新增网络失败回归测试；前端全量测试、typecheck、ESLint 和 build 通过，后续截图显示登录表单已恢复。
+- 下次优先检查：URL 正确但路由正文不渲染时，先检查异步 `beforeEach` Promise 是否 rejected，不要先猜 CSS。
+- 关联：`apps/web/src/stores/auth.ts` / `apps/web/src/stores/auth.test.ts` / `apps/web/src/router/index.ts`
+
+## 2026-07-15｜登录 HTTP 500：create_all 已建表但 Alembic 版本滞后
+
+- 现象：正确/错误密码都返回 HTTP 500；`/api/auth/me` 的未登录 401 正常。
+- 根因：真实 `app.db` 的 Alembic 版本停在 0001，但 ORM 已读取 0010 的用户字段；`create_all()` 建出了部分新表，却不会为已有 `users` 表补列，形成半升级结构。
+- 修复：先用 SQLite backup API 备份并 `quick_check`，将 0003–0005 改为可跳过已有对象，再完整执行 Alembic 到 0010。
+- 验证：用户/Workspace/报告/知识元数据字段齐全，数据库 `quick_check=ok`；不存在账号登录返回 401，管理员记录启用且失败次数未增加。
+- 下次优先检查：ORM 登录或查询突然 500 且模型刚加字段时，先对比 `alembic_version`、`PRAGMA table_info` 和模型，不要用 `create_all()` 代替迁移。
+- 关联：`apps/api/alembic/versions/20260714_0003_report_service.py` 至 `20260715_0010_user_profile_fields.py` / `data/backups/app_pre_alembic_0010_20260715_194447.db`

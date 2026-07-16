@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, ref, watch } from "vue";
 
 import CitationBadges from "@/components/CitationBadges.vue";
 import DynamicResultTable from "@/components/DynamicResultTable.vue";
+import BusinessMessageRenderer from "@/components/business/BusinessMessageRenderer.vue";
 import type { ChatMessage } from "@/stores/chat";
 import type { CitationItem } from "@/types/events";
 
@@ -12,13 +13,21 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   openCitationSource: [payload: { citation: CitationItem; message: ChatMessage }];
+  openProcessing: [message: ChatMessage];
+  businessPrompt: [message: string];
 }>();
 
 const elapsedMs = ref(0);
 let thinkingStartedAt = Date.now();
 let timer: ReturnType<typeof setInterval> | null = null;
 
-const isThinking = computed(() => props.message.role === "assistant" && props.message.status === "streaming");
+const isThinking = computed(
+  () =>
+    props.message.role === "assistant" &&
+    props.message.status === "streaming" &&
+    !hasRenderableContent.value &&
+    !props.message.table,
+);
 const thinkingSeconds = computed(() => Math.max(0, elapsedMs.value / 1000).toFixed(1));
 const contentBlocks = computed(() => parseMarkdownTables(props.message.content));
 const hasRenderableContent = computed(() =>
@@ -131,26 +140,36 @@ function splitTableRow(line: string): string[] {
 </script>
 
 <template>
-  <article class="message" :class="`message--${message.role}`">
+  <article
+    class="message"
+    :class="[`message--${message.role}`, { 'message--business': message.business }]"
+  >
     <header class="message__meta">
       <span>{{ message.role === "user" ? "用户" : "助手" }}</span>
-      <span v-if="isThinking" class="thinking-chip">
+      <button
+        v-if="isThinking"
+        type="button"
+        class="thinking-chip"
+        title="查看本次处理过程"
+        @click="emit('openProcessing', message)"
+      >
         <i aria-hidden="true" />
         思考中 {{ thinkingSeconds }}s
-      </span>
+      </button>
       <span v-else-if="message.status === 'error'">失败</span>
       <span v-else-if="message.citations.length">{{ message.citations.length }} 条引用</span>
     </header>
 
-    <template v-if="hasRenderableContent">
+    <BusinessMessageRenderer
+      v-if="message.business && message.status !== 'streaming'"
+      :payload="message.business"
+      @prompt="emit('businessPrompt', $event)"
+    />
+
+    <template v-else-if="hasRenderableContent">
       <template v-for="(block, index) in contentBlocks" :key="index">
         <p v-if="block.type === 'text'" class="message__content">{{ block.content }}</p>
-        <DynamicResultTable
-          v-else
-          title="表格结果"
-          :columns="block.columns"
-          :rows="block.rows"
-        />
+        <DynamicResultTable v-else title="表格结果" :columns="block.columns" :rows="block.rows" />
       </template>
     </template>
     <p v-else-if="showRetrievalActivity" class="message__activity" aria-live="polite">
@@ -161,7 +180,10 @@ function splitTableRow(line: string): string[] {
         <span>.</span>
       </span>
     </p>
-    <p v-else-if="!message.table && message.status !== 'streaming'" class="message__content message__content--muted">
+    <p
+      v-else-if="!message.table && message.status !== 'streaming'"
+      class="message__content message__content--muted"
+    >
       暂无可展示文本。
     </p>
 
@@ -205,10 +227,18 @@ function splitTableRow(line: string): string[] {
   margin-right: 2%;
 }
 
+.message--business {
+  width: min(100%, 1120px);
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  padding: 0;
+}
+
 .message__meta {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-start;
   gap: 0.75rem;
   margin-bottom: 0.5rem;
   color: #76766d;
@@ -220,12 +250,24 @@ function splitTableRow(line: string): string[] {
   align-items: center;
   gap: 0.38rem;
   min-height: 1.45rem;
+  border: 0;
   border-radius: 999px;
   background: #edf6f1;
   color: #2f6d55;
+  cursor: pointer;
   padding: 0 0.55rem;
   font-size: 0.72rem;
   font-weight: 750;
+}
+
+.thinking-chip:hover,
+.thinking-chip:focus-visible {
+  background: #dceee4;
+  outline: none;
+}
+
+.thinking-chip:focus-visible {
+  box-shadow: 0 0 0 3px rgba(47, 109, 85, 0.2);
 }
 
 .thinking-chip i {

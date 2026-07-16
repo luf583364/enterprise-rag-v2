@@ -31,6 +31,7 @@ const selectedRequestId = ref<string | null>(null);
 // Client-side aggregates above stay as-is; this is additive real evidence.
 const relatedAudit = ref<AuditRecord[]>([]);
 const detailLoading = ref(false);
+const MAX_ANOMALY_ROWS = 8;
 
 const selectedRecord = computed(
   () => records.value.find((record) => record.request_id === selectedRequestId.value) ?? null,
@@ -82,8 +83,7 @@ const anomalyRecords = computed(() => {
         record.refused ||
         record.table_fact_hits + record.vector_hits + record.rerank_hits === 0 ||
         record.latency_ms >= p75,
-    )
-    .slice(0, 12);
+    );
 });
 
 const selectedSeverity = computed(() => {
@@ -161,7 +161,7 @@ async function loadPage(): Promise<void> {
   pageState.value = "loading";
   errorMessage.value = "";
   try {
-    records.value = await getTraceQueries(200);
+    records.value = (await getTraceQueries(200)).sort((left, right) => right.ts.localeCompare(left.ts));
     selectedRequestId.value = records.value[0]?.request_id ?? null;
     pageState.value = records.value.length ? "ready" : "empty";
     if (selectedRequestId.value) {
@@ -191,7 +191,14 @@ async function loadDetail(requestId: string): Promise<void> {
 }
 
 function formatTime(value: string): string {
-  return value.slice(0, 19).replace("T", " ");
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) {
+    return value.slice(0, 19).replace("T", " ");
+  }
+  return `${date.toLocaleString("zh-CN", {
+    timeZone: "Asia/Shanghai",
+    hour12: false,
+  })}（北京时间）`;
 }
 </script>
 
@@ -210,7 +217,7 @@ function formatTime(value: string): string {
 
     <section v-if="pageState === 'loading'" class="state-panel">加载线上 Trace...</section>
     <section v-else-if="pageState === 'permission-denied'" class="state-panel">
-      API key 已失效，请重新输入。
+      登录会话已失效，请重新登录。
     </section>
     <section v-else-if="pageState === 'error'" class="state-panel error">
       <strong>Trace 接口不可用</strong>
@@ -272,7 +279,7 @@ function formatTime(value: string): string {
           <div class="panel-title">
             <div>
               <h3>异常请求队列</h3>
-              <p>{{ anomalyRecords.length }} 条优先诊断记录</p>
+              <p>显示 {{ Math.min(anomalyRecords.length, MAX_ANOMALY_ROWS) }} 条，可滚动查看 {{ anomalyRecords.length }} 条</p>
             </div>
           </div>
           <div class="request-list">
@@ -504,10 +511,28 @@ select {
 }
 
 .trace-workbench {
+  --trace-request-card-height: 74px;
+  --trace-request-card-gap: 10px;
+  --trace-request-list-height: 662px;
+  --trace-panel-height: 760px;
   display: grid;
-  grid-template-columns: minmax(250px, 300px) minmax(0, 1fr) minmax(280px, 340px);
+  grid-template-columns: minmax(220px, 250px) minmax(0, 1fr) minmax(270px, 320px);
   gap: var(--console-section-gap);
   align-items: start;
+  min-height: 0;
+}
+
+.request-panel,
+.span-panel,
+.evidence-panel {
+  box-sizing: border-box;
+  height: var(--trace-panel-height);
+}
+
+.request-panel,
+.span-panel {
+  display: flex;
+  flex-direction: column;
 }
 
 .panel-title {
@@ -532,17 +557,22 @@ select {
 
 .request-list {
   display: grid;
-  gap: 10px;
-  max-height: calc(100vh - 390px);
-  overflow: auto;
+  grid-auto-rows: var(--trace-request-card-height);
+  flex: 0 0 auto;
+  gap: var(--trace-request-card-gap);
+  height: var(--trace-request-list-height);
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
 }
 
 .request-row {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   gap: 12px;
+  min-height: var(--trace-request-card-height);
   width: 100%;
-  padding: 13px;
+  padding: 10px 12px;
   text-align: left;
   background: #fff;
   border: 1px solid var(--console-border);
@@ -593,8 +623,8 @@ select {
 }
 
 .timeline li {
-  min-height: 120px;
-  padding: 13px;
+  min-height: 98px;
+  padding: 10px;
   border: 1px solid var(--console-border);
   border-top: 4px solid var(--console-success);
   border-radius: 12px;
@@ -616,20 +646,23 @@ select {
 
 .timeline span {
   display: block;
-  margin-top: 7px;
+  margin-top: 5px;
   color: var(--console-text-secondary);
   font-size: 12px;
   line-height: 1.45;
 }
 
 .timeline strong {
-  margin-top: 12px;
+  margin-top: 8px;
   color: var(--console-primary);
   font-size: 15px;
 }
 
 .table-wrap {
-  max-height: 300px;
+  flex: 1 1 auto;
+  height: auto;
+  min-height: 0;
+  margin-block: 0;
   overflow: auto;
   border: 1px solid var(--console-border);
   border-radius: 11px;
@@ -638,13 +671,13 @@ select {
 table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 12px;
+  font-size: 13px;
   table-layout: fixed;
 }
 
 th,
 td {
-  padding: 10px 11px;
+  padding: 11px 13px;
   text-align: left;
   border-bottom: 1px solid var(--console-border);
   vertical-align: top;
@@ -682,8 +715,7 @@ tbody tr.active {
 }
 
 .evidence-panel {
-  position: sticky;
-  top: 12px;
+  overflow-y: auto;
 }
 
 .summary {
@@ -772,6 +804,22 @@ dd {
   .evidence-panel {
     position: static;
   }
+
+  .request-panel,
+  .span-panel,
+  .evidence-panel {
+    height: auto;
+    min-height: 0;
+  }
+
+  .request-list {
+    overflow: visible;
+  }
+
+  .table-wrap {
+    height: min(344px, 55vh);
+    margin-block: 0;
+  }
 }
 
 @media (max-width: 1500px) {
@@ -789,7 +837,7 @@ dd {
   }
 
   .request-list {
-    max-height: 420px;
+    max-height: none;
   }
 
   .evidence-panel {
@@ -816,8 +864,5 @@ dd {
     grid-template-columns: minmax(280px, 330px) minmax(0, 1fr) minmax(320px, 380px);
   }
 
-  .table-wrap {
-    max-height: 360px;
-  }
 }
 </style>

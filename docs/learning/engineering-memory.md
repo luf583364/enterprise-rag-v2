@@ -287,3 +287,186 @@
 
 ### 60 秒面试表达
 > 我把一个固定 Top-K、固定输出长度的企业 RAG 管线拆成六个依赖有序的预算层：先做确定性语义分类，再按问题类型分配候选和上下文预算，用来源覆盖选择避免单文件霸榜；随后把输出 token、真实 usage 和 finish_reason 贯穿到观测层，再加入故障安全的工作记忆选择。对于 100 条以上结构化结果，我们输出确定性摘要和预览；对于超长总结，提供默认关闭的 Map-Reduce，所有同步模型调用在线程执行，失败自动回退 one-shot，引用仍严格对应 selected evidence。最终 434 个测试全量回归，且默认关闭时保持协议和行为兼容。
+
+## 2026-07-13｜Business Workspace 分批交接：计划制定、业主纠偏重构、Batch 1-4 独立复核与精确提交
+
+### 解决的问题
+- 需要在不影响现有 Knowledge Workspace 的前提下新增 Business Workspace（数据查询/描述性分析/报表），团队采用"Codex 实现、Claude 复核提交"分工，必须有可执行、可验收、依赖有序的分批计划，且每批复核不能只信 Codex 自己的阶段报告。
+- 计划制定时对生产数据源的初步审计得出"OR_ORDER 表没有数量/产品/区域字段"的误判，业主纠正后需要在不推翻已批准设计的前提下做最小、精确、全局一致的修订。
+
+### 做了什么
+- 只读审计 + 3 个并行 Explore 子代理交叉核实，产出 8 份计划文档（00 主计划 30 节 + 01-07 号 Batch 工单），每份工单末尾附可直接粘给 Codex 的执行提示词，冻结"Codex 完成后停止、Claude 独立复核后精确提交"的交接协议。
+- 业主指出"数据实际存在，是应用访问链路未开放"后，把问题定义从"没有生产数据源"改写为 Database Analytics Readiness（访问限制八层清单），Batch 2 轨道 B 从"可执行 Adapter 骨架"改成"纯审计 + 纯契约"（`SalesSourceBinding`，无 DB driver import），删除可执行 `sales_adapter.py` 设计。
+- 复核 Batch 1-4 时不采信阶段报告的"全绿"结论：3 个并行子代理分别核对每批 diff 是否越出工单允许清单、SSE/citation 等冻结契约是否被破坏；自己独立重跑全量 pytest / ruff / vue-tsc / eslint / vitest / build；对"33 个文件 ruff format 不过与本批无关"的说法，用 `git show HEAD:<path>` 逐个还原到提交前状态实测验证，而不是采信文字描述。
+- `container.py`、`test_persistence_sqlite.py` 被本批和另一并发会话同时改动、内容纠缠：用 `git hash-object -w` 构造"HEAD + 只含本批那几行"的目标内容，`git update-index --cacheinfo` 直接把这个 blob 写入暂存区，全程不碰 working tree，把两条工作线精确分离后再提交。
+- 复核中发现一处跨批次交互产生的死代码：Batch 3 给 `chat.py` 加的 `workspace_mode` 拦截比 Batch 1 写在 `chat_service.py` 内部的同类分支更早触发，导致后者对真实 API 不可达，只被两个直调测试维持；未当场顺手改，用 `spawn_task` 派发为独立后台任务。
+
+### 为什么这样设计
+- "Codex 实现、Claude 独立复核提交"要求复核方对"全绿"结论保持怀疑，只有能重新推导出证据的结论才可信；直接采信阶段报告等于放弃复核的意义。
+- 用 git 底层命令而不是补丁或整文件 add：两文件的改动在同一处上下文里物理纠缠，补丁法依赖上下文匹配容易失败，重建目标 blob 再挂进索引不依赖这一点，且不改动 working tree，并发会话的工作不会丢失。
+- 发现的死代码没有当场修——它牵涉判断"哪条分支才是权威实现"和改写另一批次已验收的测试，属于需要显式决策的架构问题，不是可以顺手带过的清理。
+
+### 核心链路 / 关键文件
+- `docs/plans/business-workspace/00_master_plan.md`：总纲，含 Owner Decision Matrix、Metric/Dimension Registry、Batch 依赖图。
+- `docs/plans/business-workspace/02_sales_semantic_layer.md`：轨道 A（Canonical Sales Model + Smoke Dataset）与轨道 B（纯审计 + 纯契约）解耦设计。
+- `apps/api/app/application/business_service.py`、`apps/api/app/domain/analytics/`：Business Capability Router、Analytics Planner、Governed Query Builder、Statistical Analyzer、Narrative Generator。
+- `apps/api/app/application/chat_service.py` / `apps/api/app/api/chat.py`：workspace_mode 分发的两个入口，及复核中发现的分支覆盖关系。
+
+### 验证证据
+- 测试：独立重跑全量 `pytest -q` 通过（与 Codex 自报的 481 passed, 8 skipped 一致）；`ruff check` 全绿；前端 `vue-tsc`/`eslint`/`vitest`（18 files/58 tests）/`build` 全部独立重跑通过。
+- Gate：并行子代理逐条核实 SQL 注入防护（复用 `catalog.py._validate_catalog_sql` 而非重写）、Decimal 全程无 float 参与运算、narrative 数字篡改回退纯模板、权限差异化 + denied audit 记录。
+- 提交：`5c85320`，72 文件 8756 行新增，精确排除约 15 个并发会话文件，`git status` 复核确认并发文件未被污染。
+
+### 我必须理解的技术点
+- 复核 AI 生成代码时，"阶段报告说 X"和"X 为真"是两件事，尤其是"这个 Gate 例外与本批无关"这类免责声明，必须用可复现的命令验证，不能只读文字。
+- `git hash-object -w` + `git update-index --cacheinfo` 可以在不碰 working tree、不依赖 `git apply` 上下文匹配的情况下把"目标提交内容"和"当前工作区内容"完全解耦——处理"同一文件被两条不相关工作线同时改动"比补丁更可靠。
+- 跨批次的死代码不一定在单批复核时能发现——分支覆盖关系是批次之间的交互效应，必须在全部批次都到位后再检查一次组合后的控制流，不能假设"每批各自测试通过"就等于"组合起来行为正确"。
+
+### 当前边界与风险
+- Batch 5（Report Service）疑似已经开工（工作区出现 `domain/reporting/`、`test_period_resolver.py` 等文件），但还没有正式工单确认和阶段报告，尚未复核。
+- 工作区里另有一套完全不同命名的"business.*"对话侧组件（挂在 `/dialogue` 而不是 `/business` 路由），来源不明，与已提交的 Batch 1-4 方案是否冲突还未查清。
+- 死代码清理任务已派发但结果未验证。
+
+### 60 秒面试表达
+> 我们采用"Codex 实现、Claude 独立复核提交"的分工：Codex 按工单交付四个批次并写阶段报告，我不直接采信"全绿"结论，而是用三个并行子代理逐条核对 diff 边界和冻结契约，自己独立重跑全部测试和 lint。复核中发现两个文件被这一批和另一个并发会话同时改动、内容纠缠，我用 git 底层的 hash-object/update-index 手工构造出"只含本批改动"的 blob 直接写入暂存区，不触碰工作区，把两条工作线精确分离后再提交。还发现一个只有在全部四批叠加后才会暴露的死代码——后面批次加的更早拦截让前面批次写的分支变成不可达，这种跨批次交互的问题是分批复核最容易漏掉的一类，需要在收尾时单独走一遍组合后的控制流。
+## 2026-07-14—报告快照与对话查询规划
+
+### 解决的问题
+- 报告生成需要可复核、可持久化的结果边界；对话中的“第一个问题是什么”“刚才问了什么”等元问题会因只保留最近五轮而失效。
+
+### 做了什么
+- 交付 `ReportService`：以 `ReportSnapshot`、内容哈希和 SQLite 表保存不可变报告，周期解析和模板注册与分析执行分离。
+- 交付 `ConversationQueryAgent`：先执行订单号等确定性槽位护栏，再输出唯一 `QueryPlan`；`ConversationHistoryExecutor` 从全量 history 做纯 Python 定位，history recall 不调用路由、检索或回答模型。
+
+### 为什么这样设计
+- 报告以快照而不是重新计算的分析请求为导出/审计边界，避免后续数据或口径变化改写历史结果。
+- 元问题的答案就在会话记录中，走 RAG 会引入无关证据和伪引用；而普通追问仍需要沿用已有 resolver/router，不能被元问题分支吞掉。
+
+### 核心链路 / 关键文件
+- `apps/api/app/application/report_service.py`：报告生成与快照服务。
+- `apps/api/app/domain/reporting/`：周期、模板与快照契约。
+- `apps/api/app/domain/context/{agent,query_plan,history_executor}.py`：约束式规划与历史定位。
+- `apps/api/app/application/chat_service.py`：将 QueryPlan 接入既有 chat 执行链。
+
+### 验证证据
+- 报告服务提交 `89c5975`；对话规划提交 `375206b`。
+- 对话规划阶段全量后端回归：`524 passed, 8 skipped`；真实服务元问题复测为零检索命中、空 citations。
+
+### 我必须理解的技术点
+- 单一 `effective_query` 必须是 slots、分类、router 和执行链的共同输入，不能让各层各自重写问题。
+- 历史元问答与 RAG 的正确边界是“记录定位”而非“语义检索”。
+
+### 当前边界与风险
+- 服务端会话尚未成为 source of truth，`request.history` 仍由客户端提供；后续持久化需要引入稳定 turn ID。
+- 真实 Oracle 数据源不可达不影响本次规划验证，但不构成生产数据源可用性的证明。
+
+### 60 秒面试表达
+> 我把报告能力设计为不可变快照，而不是每次导出重新跑分析；同时把多轮对话改造成受约束的 QueryPlan。订单号等确定性业务槽位始终优先，只有历史元问题才从全量会话做纯定位并跳过 RAG，因此既解决远距离回忆，又不会引入伪引用或改变普通问答的路由语义。
+
+## 2026-07-15｜可信描述性分析与产品范围 RAG 证据主链
+
+### 解决的问题
+
+- 原 Business Workspace 更像固定问法验证页：时间表达、比较、动态图表、多轮、明细和导出没有形成统一的受治理链路。
+- 产品知识可以被检索，但缺少销售产品与知识文档的可靠身份桥梁，存在跨产品串证据和把背景冒充原因的风险。
+
+### 做了什么
+
+- 用 48 条冻结问题和直接 SQL 真值定义受支持/澄清/拒绝边界，支持年、半年、季度、月、日期范围、同比、环比、趋势、Top N、明细和有限多轮。
+- 规则优先；LLM 只输出封闭语义 JSON 候选，规则与候选统一经过注册表、权限、时间、预算和 SQL 校验。
+- Decimal 确定性统计区分零值、缺失、空桶和无数据；`PresentationSpec` 根据结果形状选择一张主图和一个主表。
+- 页面、明细和 Markdown/HTML/CSV/XLSX 统一读取包含计划、来源版本、口径、trace 和 hash 的不可变快照。
+- 增加版本化产品身份与产品知识注册表；只允许 enabled 的精确绑定，每次最多检索一次，并在向量评分前限定 `kb_id + product_master_id + active`。
+- 知识证据继续使用 `CitationItem`，独立展示并固定声明“不构成因果证明”；无绑定、无证据或异常只降级 T0。
+
+### 为什么这样设计
+
+- “可自由提问”必须限定在已批准指标、维度和时间组合内；通用 NL2SQL 会绕过业务口径、权限和资源边界。
+- 图表可靠性来自少量确定性模板，而不是让 LLM 临时设计页面或由前端重新计算业务数字。
+- 产品 RAG 的关键不是多检索，而是先确认身份、范围和文档状态；只有精确范围检索才能让引用可审计。
+- 快照必须同时冻结数据事实和知识证据，否则旧报告会随数据库或知识库变化而失去可解释性。
+
+### 核心链路 / 关键文件
+
+- `apps/api/app/domain/analytics/{planner,time_model,statistical,presentation,conversation_context}.py`：受治理计划、统计、展示和有限多轮。
+- `apps/api/app/application/business_service.py`：确定性分析与增强编排。
+- `apps/api/app/domain/analytics/{product_identity,product_knowledge_binding,enrichment}.py`：产品绑定和 T1 证据。
+- `apps/api/app/domain/retrieval/{planner,metadata}.py`：检索前范围过滤。
+- `apps/api/app/domain/reporting/snapshot.py`：不可变事实/证据快照。
+- `apps/web/src/components/business/AnalysisMessageCard.vue`：组合展示，不二次计算事实。
+
+### 验证证据
+
+- 冻结计划 48/48；年度、月/季趋势、同比、环比和无数据事实与 LF_CESHI 只读 SQL 对拍。
+- 第一阶段：后端 `624 passed, 8 skipped`；前端 `26 files / 93 tests`；LF 8 问探针全部通过。
+- 第二阶段：后端 `634 passed, 8 skipped`；前端 `26 files / 94 tests`；产品范围、跨产品隔离、T0 降级和清空向量后的旧快照回放全部通过。
+- 完整 Business Workspace smoke 的黄金问题、报告、四种导出和 enrichment 五步 PASS。
+
+### 我必须理解的技术点
+
+- LLM 候选不是可执行计划；只有服务端重新校验并绑定版本/权限后的计划才可执行。
+- 平均订单金额必须是 `SUM / COUNT(DISTINCT)`；金额和变化率不能由前端浮点二次计算。
+- T0 数据事实、T1 知识背景和未来 T2/T3/T4 必须是可选、分区、可降级的累积章节。
+- 引用正确性依赖产品身份、知识库、有效状态和快照版本四个边界同时成立。
+
+### 当前边界与风险
+
+- LF_CESHI 产品和区域字段为空，客户/渠道语义未确认；当前不能声称真实产品分析已完成。
+- enrichment 默认关闭，启用前还需要真实产品主数据、文档元数据、角色密级矩阵和引用题库。
+- 生产 Oracle/MySQL、真实并发 SLA 和三名目标用户盲测未完成。
+
+### 60 秒面试表达
+
+> 我把固定问法式销售分析改造成受治理的对话分析：先用冻结题库和直接 SQL 真值约束语义，再由规则优先、受限 JSON LLM 兜底生成计划，所有数值用 Decimal 和受控 SQL 计算，展示层只从少量稳定模板中选择一张主图。随后在同一结果和快照上叠加产品范围 RAG：产品必须经过精确主数据绑定，检索在评分前限定知识库、产品和有效状态，知识背景与数据事实严格分区，失败只降级 T0。页面、明细、报告和导出都读取同一不可变快照，因此数据或知识库变化不会改写旧报告。
+
+## 2026-07-15｜数据库身份系统与统一双引擎对话路由
+
+### 解决的问题
+
+- 浏览器依赖 API Key，缺少真实人员、角色、会话撤销和管理员人员管理；前端同时存在 RAG 与经营分析两个问答入口，用户必须自己判断引擎。
+
+### 做了什么
+
+- 新增 `users / auth_sessions / user_preferences / user_activity_log`，使用 scrypt 密码哈希和只保存 SHA-256 token digest 的服务端会话。
+- 登录使用 HttpOnly、SameSite=Lax Cookie；实现失败锁定、改密/重置/停用撤销会话、软删除、最后管理员和禁止自停用保护。
+- 实现管理员人员 CRUD、个人资料、会话管理、默认知识库/分页/流式偏好和账户活动记录；前端不存密码或 session token。
+- 新增顶层路由：显式偏好 > 强规则 > 一次受约束 LLM > 澄清，标签固定为 knowledge/analytics/hybrid/clarify。
+- 单引擎继续走既有 RAG Chat 或 Analytics API；Hybrid 使用“确定性分析 → 产品绑定 → 知识证据”的固定 DAG。
+- 用 `workspace_trace_id` 关联路由、Query Log、Audit 和 Span；只记录结构化标签和耗时，不记录思维链或敏感正文。
+- `/dialogue` 成为统一入口，并提供“自动/经营数据/企业知识”与后端知识库单选范围。
+
+### 为什么这样设计
+
+- 身份数据与客户业务数据库解耦，才能先在 SQLite 验证、以后通过同一 SQLAlchemy/Alembic 契约切换 MySQL。
+- 顶层路由只决定能力，不复制两个引擎的内部规划；这样统一入口不会降低单引擎质量，也避免自由 Agent 绕过治理。
+- 强规则覆盖高确定性业务信号，LLM 只处理歧义且输出封闭候选，兼顾速度、安全与未来路由数据飞轮。
+
+### 核心链路 / 关键文件
+
+- `apps/api/app/domain/identity/`、`application/identity_service.py`、`infrastructure/persistence/identity_store.py`：身份与会话主链。
+- `apps/api/app/api/{auth,identity}.py`、`alembic/versions/20260715_0007` 至 `0010`：API 与数据库演进。
+- `apps/api/app/domain/workspace/intent_router.py`、`application/workspace_routing_service.py`：顶层决策和 Trace。
+- `apps/api/app/api/workspace_routing.py`、`packages/shared-types/src/workspace-routing.ts`：前后端契约。
+- `apps/web/src/{stores/dialogue.ts,views/DialogueView.vue,components/dialogue/DialogueComposer.vue}`：统一入口和知识范围。
+
+### 验证证据
+
+- 顶层路由、fallback、trace 与 API 目标测试 20 项通过；强规则 10,000 次平均 0.0031 ms、P95 0.0034 ms。
+- 路由检查点前端 `30 files / 102 tests`，typecheck 和 build 通过；最终前端回归记录 109 tests passed。
+- 身份模块最终定向回归 `41 passed`；真实 SQLite 升级到 Alembic `0010`，完整性检查为 `ok`，登录探测从 500 恢复为 401。
+
+### 我必须理解的技术点
+
+- `create_all()` 不会升级已有表；身份模型、Alembic head 和真实部署库版本必须一起发布和检查。
+- 路由日志需要支持纠错数据飞轮，但日志不是思维链仓库；应保存标签、原因、版本、置信度、耗时和人工修正。
+- 用户明确选择知识库时必须原样传递 `kb_id`；“不绑定”不能被静默替换为硬编码默认库。
+
+### 当前边界与风险
+
+- 2026-07-15 末未重新跑最终合并态后端全量，只完成身份定向测试、迁移检查和接口探针。
+- 正确管理员密码的浏览器登录仍需业主确认；截图中暴露的密码应轮换。
+- 行级权限、多租户和正式 MySQL 身份库仍属于上线前批次。
+
+### 60 秒面试表达
+
+> 我把 API Key 演示登录升级为数据库身份系统：密码使用 scrypt，浏览器只拿 HttpOnly Cookie，数据库只保存 token digest，并实现锁定、会话撤销、最后管理员保护、人员管理和账户审计。同时把 RAG 与经营分析统一到一个对话入口，顶层采用显式偏好、强规则、一次受约束 LLM、最终澄清的决策链；两个引擎内部保持不变，混合问题只走固定 DAG。所有决策通过 trace ID 关联查询和审计，既保留单引擎质量，又为后续路由数据飞轮提供可治理样本。

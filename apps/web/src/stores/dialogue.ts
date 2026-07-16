@@ -1,34 +1,51 @@
 import { defineStore } from "pinia";
 import { computed, ref } from "vue";
-import { streamChat } from "@/api/chat";
+import { runBusinessTurn } from "@/api/business";
 import { sessionsApi } from "@/api/sessions";
 import { useAuthStore } from "@/stores/auth";
-import type { ChatMessage } from "@/stores/chat";
+import type { ChatMessage, TraceState } from "@/stores/chat";
 import { useSettingsStore } from "@/stores/settings";
-import type { ChatEvent, ChatTurn } from "@/types/events";
+import type { ChatEvent, ChatTurn, RouteEvent } from "@/types/events";
 import type { MessageDTO } from "@/types/sessions";
 import { createTypewriter, type TypewriterHandle } from "@/utils/typewriter";
+import type { BusinessExecutionStatus, BusinessMessagePayload } from "@shared/business";
+import type { RoutingPreference, WorkspaceRouteResponse } from "@shared/workspace-routing";
 
 const DEFAULT_DIALOGUE_SESSION_ID = "dialogue-default";
+const RETRIEVAL_PROGRESS_PREFIX = "正在检索知识库并整理回答";
 
 export const useDialogueStore = defineStore("dialogue", () => {
   const auth = useAuthStore();
   const settings = useSettingsStore();
   const sessionId = ref(DEFAULT_DIALOGUE_SESSION_ID);
-  const messagesBySession = ref<Record<string, ChatMessage[]>>({ [DEFAULT_DIALOGUE_SESSION_ID]: [] });
+  const routingPreference = ref<RoutingPreference>("auto");
+  const kbId = ref("");
+  const knowledgeBaseSelectionInitialized = ref(false);
+  const messagesBySession = ref<Record<string, ChatMessage[]>>({
+    [DEFAULT_DIALOGUE_SESSION_ID]: [],
+  });
   const isStreaming = ref(false);
+  const trace = ref<TraceState>(emptyTrace(DEFAULT_DIALOGUE_SESSION_ID));
   const inputLocked = computed(() => isStreaming.value);
   const messages = computed(() => currentMessages());
+  const latestBusinessPayload = computed<BusinessMessagePayload | null>(() => {
+    const assistant = [...messages.value]
+      .reverse()
+      .find((message) => message.role === "assistant" && message.business);
+    return assistant?.business ?? null;
+  });
   let activeAssistantId: string | null = null;
   let activeStreamSessionId: string | null = null;
   let abortController: AbortController | null = null;
   let typewriter: TypewriterHandle | null = null;
+  let answerStarted = false;
   const hydratedSessions = new Set<string>();
 
   function selectSession(targetSessionId: string): boolean {
     ensureSession(targetSessionId);
     if (isStreaming.value) return false;
     sessionId.value = targetSessionId;
+    trace.value = emptyTrace(targetSessionId);
     activeAssistantId = null;
     void hydrateMessages(targetSessionId);
     return true;
@@ -75,11 +92,16 @@ export const useDialogueStore = defineStore("dialogue", () => {
 
     abortController = new AbortController();
     const current = currentMessages();
+    const targetSessionId = sessionId.value;
+    trace.value = emptyTrace(targetSessionId);
+    trace.value.startedAt = Date.now();
     isStreaming.value = true;
     activeAssistantId = newMessageId("assistant");
-    activeStreamSessionId = sessionId.value;
+    activeStreamSessionId = targetSessionId;
+    answerStarted = false;
+    typewriter?.cancel();
     typewriter = settings.streamingOutputEnabled
-      ? createTypewriter((text) => appendAssistantContent(text))
+      ? createTypewriter((text) => appendBusinessAnswer(text))
       : null;
     current.push({
       id: newMessageId("user"),
@@ -88,8 +110,8 @@ export const useDialogueStore = defineStore("dialogue", () => {
       citations: [],
       status: "complete",
     });
-    hydratedSessions.add(activeStreamSessionId);
-    void persistMessage(activeStreamSessionId, { role: "user", content: message });
+    hydratedSessions.add(targetSessionId);
+    void persistMessage(targetSessionId, { role: "user", content: message });
     current.push({
       id: activeAssistantId,
       role: "assistant",
@@ -97,59 +119,43 @@ export const useDialogueStore = defineStore("dialogue", () => {
       citations: [],
       table: null,
       status: "streaming",
+      business: pendingPayload("submitting"),
+      traceSnapshot: cloneTrace(trace.value),
     });
 
     try {
-      await streamChat(
+      const result = await runBusinessTurn(
         {
           message,
-          session_id: sessionId.value,
-          kb_id: null,
+          sessionId: targetSessionId,
           history: toHistory(current.slice(0, -2)),
-          stream: true,
+          routingPreference: routingPreference.value,
+          kbId: kbId.value.trim() || null,
         },
         {
           apiKey: auth.normalizedApiKey,
           signal: abortController.signal,
-          onEvent: applyEvent,
+          onStatus: updatePendingStatus,
+          onAnswerDelta: receiveAnswerDelta,
+          onChatEvent: applyChatEvent,
+          onWorkspaceRoute: applyWorkspaceRoute,
         },
       );
+      typewriter?.finish();
+      typewriter = null;
+      finalizeTrace(result);
+      patchAssistant({
+        content: result.text,
+        requestId: result.diagnostics.request_id || undefined,
+        business: result,
+        citations: result.citations ?? [],
+        traceSnapshot: cloneTrace(trace.value),
+      });
+      sealAssistant(result.status === "failed" ? "error" : "complete");
     } catch (error) {
       applyClientError(error);
     } finally {
       abortController = null;
-    }
-  }
-
-  function applyEvent(event: ChatEvent): void {
-    switch (event.type) {
-      case "answer_delta":
-        if (typewriter) {
-          typewriter.push(event.content);
-        } else {
-          appendAssistantContent(event.content);
-        }
-        break;
-      case "table":
-        patchAssistant({ table: event });
-        break;
-      case "citations":
-        patchAssistant({ citations: event.items });
-        break;
-      case "error":
-        typewriter?.finish();
-        typewriter = null;
-        patchAssistant({ content: event.message });
-        sealAssistant("error");
-        break;
-      case "done":
-        typewriter?.finish();
-        typewriter = null;
-        patchAssistant({ requestId: event.request_id });
-        sealAssistant("complete");
-        break;
-      default:
-        break;
     }
   }
 
@@ -163,6 +169,7 @@ export const useDialogueStore = defineStore("dialogue", () => {
     delete messagesBySession.value[targetSessionId];
     sessionId.value = nextSessionId;
     ensureSession(nextSessionId);
+    trace.value = emptyTrace(nextSessionId);
     activeAssistantId = null;
     activeStreamSessionId = null;
   }
@@ -177,15 +184,11 @@ export const useDialogueStore = defineStore("dialogue", () => {
       return null;
     }
     const targetSessionId = activeStreamSessionId ?? sessionId.value;
-    return messagesBySession.value[targetSessionId]?.find((message) => message.id === activeAssistantId) ?? null;
-  }
-
-  function appendAssistantContent(content: string): void {
-    const assistant = activeAssistant();
-    if (!assistant || assistant.status !== "streaming") {
-      return;
-    }
-    assistant.content += content;
+    return (
+      messagesBySession.value[targetSessionId]?.find(
+        (message) => message.id === activeAssistantId,
+      ) ?? null
+    );
   }
 
   function patchAssistant(patch: Partial<ChatMessage>): void {
@@ -201,6 +204,8 @@ export const useDialogueStore = defineStore("dialogue", () => {
     const targetSessionId = activeStreamSessionId ?? sessionId.value;
     if (assistant) {
       assistant.status = status;
+      assistant.activity = undefined;
+      assistant.traceSnapshot = cloneTrace(trace.value);
       if (!assistant.content && status === "complete") {
         assistant.content = "已完成，但没有生成可展示内容。";
       }
@@ -213,28 +218,162 @@ export const useDialogueStore = defineStore("dialogue", () => {
       }
     }
     isStreaming.value = false;
+    typewriter?.cancel();
+    typewriter = null;
+    answerStarted = false;
     activeAssistantId = null;
     activeStreamSessionId = null;
   }
 
   function applyClientError(error: unknown): void {
-    typewriter?.finish();
+    typewriter?.cancel();
     typewriter = null;
     const assistant = activeAssistant();
-    if (assistant && !assistant.content) {
+    trace.value.error = error instanceof Error ? error.message : String(error);
+    if (assistant) {
       assistant.content = error instanceof Error ? error.message : "请求失败，请稍后重试。";
+      assistant.business = failedPayload(assistant.content);
     }
     sealAssistant("error");
   }
 
+  function updatePendingStatus(status: BusinessExecutionStatus): void {
+    const assistant = activeAssistant();
+    if (!assistant?.business || answerStarted) return;
+    assistant.business.status = status;
+    assistant.business.text = pendingText(status);
+  }
+
+  function receiveAnswerDelta(content: string): void {
+    if (isRetrievalProgressDelta(content)) {
+      return;
+    }
+    patchAssistant({ activity: undefined });
+    if (!settings.streamingOutputEnabled) return;
+    typewriter?.push(content);
+  }
+
+  function appendBusinessAnswer(content: string): void {
+    const assistant = activeAssistant();
+    if (!assistant?.business || assistant.status !== "streaming") return;
+    if (!answerStarted) {
+      assistant.business.text = "";
+      assistant.content = "";
+      answerStarted = true;
+    }
+    assistant.business.text += content;
+    assistant.content = assistant.business.text;
+  }
+
+  /**
+   * The knowledge engine already emits a frozen, auditable SSE trace.  Keep
+   * that event sequence intact and only project it into the dialogue message
+   * so the drawer never invents a progress step.
+   */
+  function applyChatEvent(event: ChatEvent): void {
+    switch (event.type) {
+      case "start":
+        trace.value.requestId = event.request_id;
+        trace.value.sessionId = event.session_id;
+        trace.value.startedAt = trace.value.startedAt ?? Date.now();
+        patchAssistant({ requestId: event.request_id });
+        break;
+      case "context":
+        trace.value.context = event;
+        break;
+      case "route":
+        trace.value.route = event;
+        break;
+      case "retrieval":
+        trace.value.retrieval = event;
+        break;
+      case "answer_delta":
+        if (isRetrievalProgressDelta(event.content)) {
+          patchAssistant({ activity: "retrieving" });
+        }
+        break;
+      case "table":
+        patchAssistant({ table: event, activity: undefined });
+        break;
+      case "citations":
+        patchAssistant({ citations: event.items });
+        break;
+      case "warning":
+        trace.value.warnings.push(event);
+        break;
+      case "error":
+        trace.value.error = `${event.code}: ${event.message}`;
+        break;
+      case "done":
+        trace.value.requestId = event.request_id;
+        trace.value.latencyMs = event.latency_ms;
+        break;
+    }
+    syncAssistantTrace();
+  }
+
+  function applyWorkspaceRoute(routing: WorkspaceRouteResponse): void {
+    trace.value.requestId = trace.value.requestId || routing.trace_id;
+    trace.value.route = {
+      type: "route",
+      route: workspaceRouteName(routing.decision.route),
+      reason: routing.decision.reason_codes.join(", "),
+      flags: {
+        workspace_route: routing.decision.route,
+        decision_source: routing.decision.decision_source,
+        fallback_used: routing.decision.fallback_used,
+      },
+    };
+    syncAssistantTrace();
+  }
+
+  function finalizeTrace(result: BusinessMessagePayload): void {
+    if (result.diagnostics.request_id) {
+      trace.value.requestId = result.diagnostics.request_id;
+    }
+    if (trace.value.latencyMs === null) {
+      trace.value.latencyMs = result.diagnostics.latency_ms;
+    }
+    if (result.status === "failed" && !trace.value.error) {
+      trace.value.error = result.diagnostics.error_code ?? result.text;
+    }
+    syncAssistantTrace();
+  }
+
+  function syncAssistantTrace(): void {
+    patchAssistant({ traceSnapshot: cloneTrace(trace.value) });
+  }
+
+  function setRoutingPreference(preference: RoutingPreference): void {
+    routingPreference.value = preference;
+  }
+
+  function setKnowledgeBase(value: string): void {
+    kbId.value = value.trim();
+    knowledgeBaseSelectionInitialized.value = true;
+  }
+
+  function initializeKnowledgeBase(value: string): void {
+    if (knowledgeBaseSelectionInitialized.value) return;
+    kbId.value = value.trim();
+    knowledgeBaseSelectionInitialized.value = true;
+  }
+
   return {
     sessionId,
+    routingPreference,
+    kbId,
     messages,
     messagesBySession,
+    latestBusinessPayload,
+    trace,
     isStreaming,
     inputLocked,
     selectSession,
     sendMessage,
+    setRoutingPreference,
+    setKnowledgeBase,
+    initializeKnowledgeBase,
     deleteSessionData,
   };
 });
@@ -249,6 +388,40 @@ function newMessageId(role: "user" | "assistant"): string {
   return `${role}-${crypto.randomUUID()}`;
 }
 
+function emptyTrace(sessionId: string): TraceState {
+  return {
+    requestId: "",
+    sessionId,
+    startedAt: null,
+    context: null,
+    route: null,
+    retrieval: null,
+    warnings: [],
+    error: "",
+    latencyMs: null,
+  };
+}
+
+function cloneTrace(source: TraceState): TraceState {
+  return {
+    ...source,
+    context: source.context ? { ...source.context } : null,
+    route: source.route ? { ...source.route, flags: { ...source.route.flags } } : null,
+    retrieval: source.retrieval ? { ...source.retrieval } : null,
+    warnings: source.warnings.map((warning) => ({ ...warning })),
+  };
+}
+
+function workspaceRouteName(route: WorkspaceRouteResponse["decision"]["route"]): RouteEvent["route"] {
+  if (route === "knowledge") return "doc";
+  if (route === "analytics") return "db";
+  return route;
+}
+
+function isRetrievalProgressDelta(content: string): boolean {
+  return content.trim().startsWith(RETRIEVAL_PROGRESS_PREFIX);
+}
+
 function toChatMessage(dto: MessageDTO): ChatMessage {
   return {
     id: dto.message_id,
@@ -258,4 +431,45 @@ function toChatMessage(dto: MessageDTO): ChatMessage {
     status: "complete",
     citations: dto.citations ?? [],
   };
+}
+
+function pendingPayload(status: BusinessExecutionStatus): BusinessMessagePayload {
+  return {
+    kind: "text",
+    capability: "general_chat",
+    status,
+    text: pendingText(status),
+    decision: null,
+    analytics: null,
+    lookup: null,
+    source: {
+      source_profile: "unknown",
+      freshness: "等待后端响应",
+      data_as_of: null,
+      limitations: ["生产销售分析数据源尚未启用。"],
+      production_binding_enabled: false,
+    },
+    diagnostics: {
+      request_id: "",
+      endpoint: "/api/business/analytics",
+      http_status: null,
+      latency_ms: 0,
+      error_code: null,
+    },
+    raw_response: null,
+  };
+}
+
+function failedPayload(message: string): BusinessMessagePayload {
+  const payload = pendingPayload("failed");
+  payload.text = message;
+  payload.diagnostics.error_code = "client_error";
+  return payload;
+}
+
+function pendingText(status: BusinessExecutionStatus): string {
+  if (status === "submitting") return "正在提交业务问题…";
+  if (status === "planning") return "正在识别业务能力并生成分析计划…";
+  if (status === "querying") return "正在执行受治理查询与确定性计算…";
+  return "正在处理…";
 }

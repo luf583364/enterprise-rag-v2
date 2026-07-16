@@ -5,6 +5,7 @@ from fastapi import HTTPException, status
 from fastapi.testclient import TestClient
 
 from app.application.chat_service import run_chat_stream
+from app.application.answer_service import AnswerStream
 from app.application.container import Container, get_container
 from app.application.db_service import DbService
 from app.core.app_config import AppConfig, GovernedQueryConfig, QueryCatalogItemConfig
@@ -13,6 +14,8 @@ from app.core.flags import require_flag
 from app.domain.db.catalog import build_query_catalog
 from app.domain.db.executor import InMemorySqlExecutor, SqlExecutionError
 from app.domain.observability.badcase import BadCaseStore, IsolationBlocked
+from app.domain.observability.models import EVIDENCE_ANSWER_CONTRADICTION, QueryLogRecord
+from app.domain.retrieval.evidence import EvidenceItem, EvidencePack
 from app.infrastructure.observability.jsonl_sink import JsonlSink
 from app.main import app
 from app.schemas.chat import ChatRequest
@@ -51,8 +54,6 @@ def test_obs01_query_log_is_written_after_done_without_sse_contract_change(tmp_p
 
 
 def test_query_log_record_accepts_legacy_rows_without_standalone_query():
-    from app.domain.observability.models import QueryLogRecord
-
     record = QueryLogRecord.model_validate(
         {
             "request_id": "legacy-r1",
@@ -152,6 +153,53 @@ def test_badcase_store_blocks_exact_or_high_jaccard_overlap():
             raise AssertionError("overlapping bad-case promotion must be blocked")
 
 
+def test_evidence_answer_conflict_is_auto_captured_as_pending_review(tmp_path: Path):
+    sink = JsonlSink(tmp_path)
+    store = BadCaseStore()
+
+    async def _run() -> None:
+        async for _event in run_chat_stream(
+            ChatRequest(message="介绍一下东华能源", kb_id="kb1", stream=True),
+            answer_service=_ConflictAnswerService(),
+            observability_sink=sink,
+            badcase_store=store,
+            emit_retrieval_progress=False,
+        ):
+            pass
+
+    asyncio.run(_run())
+
+    record = sink.read_queries()[0]
+    pending = store.list(status="pending")
+    assert EVIDENCE_ANSWER_CONTRADICTION in record.reason_codes
+    assert len(pending) == 1
+    assert pending[0].label == "evidence_answer_conflict"
+    assert pending[0].metadata["source_request_id"] == record.request_id
+    assert pending[0].metadata["requires_human_review"] is True
+
+
+class _ConflictAnswerService:
+    def stream_answer(self, query, kb_id, **_kwargs):
+        evidence = EvidencePack(
+            query=query,
+            items=[
+                EvidenceItem(
+                    text="东华能源拥有三大生产基地。",
+                    score=0.9,
+                    source_type="chunk",
+                    kb_id=kb_id,
+                    file_id="file-1",
+                )
+            ],
+            vector_hits=1,
+        )
+        return AnswerStream(
+            evidence=evidence,
+            chunks=iter(["根据知识库证据，东华能源拥有三大生产基地。"]),
+            evidence_answer_conflict=True,
+        )
+
+
 def _sales_catalog():
     return build_query_catalog(
         AppConfig(
@@ -177,8 +225,6 @@ def _sales_catalog():
 
 
 def _query_record(**overrides):
-    from app.domain.observability.models import QueryLogRecord
-
     data = {
         "request_id": "r0",
         "route": "chat",

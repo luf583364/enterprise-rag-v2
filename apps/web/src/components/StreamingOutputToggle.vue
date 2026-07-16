@@ -2,6 +2,8 @@
 import AppIcon from "@/components/AppIcon.vue";
 import { useSettingsStore } from "@/stores/settings";
 
+withDefaults(defineProps<{ disabled?: boolean }>(), { disabled: false });
+
 const settings = useSettingsStore();
 </script>
 
@@ -10,7 +12,12 @@ const settings = useSettingsStore();
     type="button"
     class="streaming-toggle"
     :class="{ active: settings.streamingOutputEnabled }"
-    :title="settings.streamingOutputEnabled ? '流式输出：开启（逐字显示回答）' : '流式输出：关闭（一次性显示回答）'"
+    :disabled="disabled"
+    :title="
+      settings.streamingOutputEnabled
+        ? '流式输出：开启（逐字显示回答）'
+        : '流式输出：关闭（一次性显示回答）'
+    "
     @click="settings.toggleStreamingOutput()"
   >
     <AppIcon name="activity" :size="14" />
@@ -40,6 +47,11 @@ const settings = useSettingsStore();
   border-color: #b9cfc2;
   background: #f2f7f4;
   color: #242621;
+}
+
+.streaming-toggle:disabled {
+  cursor: not-allowed;
+  opacity: 0.56;
 }
 
 .streaming-toggle.active {

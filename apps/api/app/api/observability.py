@@ -19,7 +19,11 @@ from app.application.container import Container, get_container
 from app.core.config import get_settings
 from app.core.flags import require_flag
 from app.domain.observability.badcase import BadCaseNotPending, IsolationBlocked
-from app.domain.observability.models import AuditRecord, QueryLogRecord
+from app.domain.observability.models import (
+    EVIDENCE_ANSWER_CONTRADICTION,
+    AuditRecord,
+    QueryLogRecord,
+)
 
 _REPO_ROOT = Path(__file__).resolve().parents[4]
 _FROZEN_EVAL = _REPO_ROOT / "tests" / "evaluation" / "regression_cases_v2.jsonl"
@@ -69,9 +73,9 @@ def list_queries(
     sink = container.observability_sink
     if not hasattr(sink, "read_queries"):
         return []
-    return [
-        _query_payload(record, role=role) for record in sink.read_queries(limit=limit, since=since)
-    ]
+    records = list(sink.read_queries(limit=limit, since=since))
+    records.sort(key=lambda record: record.ts, reverse=True)
+    return [_query_payload(record, role=role) for record in records]
 
 
 @router.get("/audit")
@@ -153,7 +157,6 @@ def bad_candidates(
         payload = _query_payload(record, role=role)
         payload["candidate_reason"] = reason
         candidates.append(payload)
-    candidates.reverse()  # newest-first review queue
     return candidates[:limit]
 
 
@@ -313,7 +316,7 @@ def _read_queries(container: Container, *, limit: int) -> list[QueryLogRecord]:
     reader = getattr(sink, "read_queries", None)
     if reader is None:
         return []
-    return list(reader(limit=limit))
+    return sorted(reader(limit=limit), key=lambda record: record.ts, reverse=True)
 
 
 def _read_audit(container: Container, *, limit: int) -> list[AuditRecord]:
@@ -349,6 +352,8 @@ def _evidence_payload(pack: dict[str, Any], *, role: str) -> dict[str, Any]:
 
 
 def _candidate_reason(record: QueryLogRecord) -> str | None:
+    if EVIDENCE_ANSWER_CONTRADICTION in record.reason_codes:
+        return "evidence_answer_conflict"
     if record.refused:
         return "refused"
     total_hits = record.table_fact_hits + record.vector_hits + record.rerank_hits

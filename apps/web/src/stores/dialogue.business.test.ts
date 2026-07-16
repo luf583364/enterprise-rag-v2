@@ -1,0 +1,237 @@
+import { createPinia, setActivePinia } from "pinia";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import type { BusinessMessagePayload } from "@shared/business";
+import type { WorkspaceRouteResponse } from "@shared/workspace-routing";
+import type { ChatEvent } from "@/types/events";
+
+const { runBusinessTurn } = vi.hoisted(() => ({ runBusinessTurn: vi.fn() }));
+
+vi.mock("@/api/business", () => ({ runBusinessTurn }));
+vi.mock("@/api/sessions", () => ({
+  sessionsApi: {
+    listMessages: vi.fn(async () => []),
+    appendMessage: vi.fn(async () => null),
+  },
+}));
+
+import { useDialogueStore } from "./dialogue";
+
+describe("dialogue business result isolation", () => {
+  beforeEach(() => {
+    setActivePinia(createPinia());
+    runBusinessTurn.mockReset();
+    runBusinessTurn.mockImplementation(async ({ sessionId }: { sessionId: string }) =>
+      payload(sessionId),
+    );
+  });
+
+  it("keeps structured results isolated when sessions switch", async () => {
+    const store = useDialogueStore();
+    store.selectSession("business-s1");
+    await store.sendMessage("本月销售额");
+    expect(store.latestBusinessPayload?.text).toBe("business-s1-result");
+
+    expect(store.selectSession("business-s2")).toBe(true);
+    expect(store.latestBusinessPayload).toBeNull();
+    await store.sendMessage("本月订单数");
+    expect(store.latestBusinessPayload?.text).toBe("business-s2-result");
+
+    expect(store.selectSession("business-s1")).toBe(true);
+    expect(store.latestBusinessPayload?.text).toBe("business-s1-result");
+    expect(store.messagesBySession["business-s2"][1].business?.text).toBe("business-s2-result");
+  });
+
+  it("always releases the input lock after a failed result", async () => {
+    runBusinessTurn.mockResolvedValueOnce({ ...payload("s1"), status: "failed" });
+    const store = useDialogueStore();
+    store.selectSession("s1");
+
+    await store.sendMessage("触发异常");
+
+    expect(store.isStreaming).toBe(false);
+    expect(store.inputLocked).toBe(false);
+    expect(store.messages[1].status).toBe("error");
+  });
+
+  it("renders immediate pending feedback and applies streamed knowledge deltas", async () => {
+    vi.useFakeTimers();
+    let resolveTurn: ((value: BusinessMessagePayload) => void) | undefined;
+    let emitDelta: ((content: string) => void) | undefined;
+    runBusinessTurn.mockImplementationOnce(
+      async (
+        _request: unknown,
+        options: {
+          onStatus?: (status: "planning") => void;
+          onAnswerDelta?: (content: string) => void;
+        },
+      ) => {
+        options.onStatus?.("planning");
+        emitDelta = options.onAnswerDelta;
+        return await new Promise<BusinessMessagePayload>((resolve) => {
+          resolveTurn = resolve;
+        });
+      },
+    );
+    const store = useDialogueStore();
+
+    const request = store.sendMessage("产品说明书中的安装步骤是什么？");
+    await Promise.resolve();
+
+    expect(store.messages[0].content).toBe("产品说明书中的安装步骤是什么？");
+    expect(store.messages[1].business?.text).toContain("正在识别业务能力");
+    expect(store.inputLocked).toBe(true);
+
+    emitDelta?.("根据产品说明书，先连接电源。");
+    vi.advanceTimersByTime(40);
+    expect(store.messages[1].business?.text).toContain("根据产品");
+
+    resolveTurn?.(payload("dialogue-default"));
+    await request;
+    expect(store.inputLocked).toBe(false);
+    vi.useRealTimers();
+  });
+
+  it("projects only actual routing and SSE events into the assistant trace", async () => {
+    let resolveTurn: ((value: BusinessMessagePayload) => void) | undefined;
+    runBusinessTurn.mockImplementationOnce(
+      async (
+        _request: unknown,
+        options: {
+          onWorkspaceRoute?: (routing: WorkspaceRouteResponse) => void;
+          onChatEvent?: (event: ChatEvent) => void;
+        },
+      ) => {
+        options.onWorkspaceRoute?.({
+          trace_id: "workspace-1",
+          decision: {
+            route: "knowledge",
+            decision_source: "rule",
+            confidence: 1,
+            reason_codes: ["KNOWLEDGE_SCOPE"],
+            fallback_used: false,
+            rule_version: "v1",
+            hybrid_plan: null,
+          },
+        });
+        options.onChatEvent?.({
+          type: "start",
+          request_id: "request-1",
+          session_id: "dialogue-default",
+          timestamp: "2026-07-16T00:00:00Z",
+        });
+        options.onChatEvent?.({
+          type: "context",
+          dialogue_act: "new_question",
+          standalone_query: "产品怎么安装",
+          inherits_previous_turn: false,
+        });
+        options.onChatEvent?.({
+          type: "route",
+          route: "doc",
+          reason: "knowledge_scope",
+          flags: {},
+        });
+        options.onChatEvent?.({
+          type: "retrieval",
+          planner: "hybrid",
+          table_fact_hits: 0,
+          vector_hits: 3,
+          rerank_hits: 2,
+        });
+        options.onChatEvent?.({
+          type: "answer_delta",
+          content: "正在检索知识库并整理回答，请稍等",
+        });
+        return await new Promise<BusinessMessagePayload>((resolve) => {
+          resolveTurn = resolve;
+        });
+      },
+    );
+    const store = useDialogueStore();
+
+    const pending = store.sendMessage("产品怎么安装");
+    await Promise.resolve();
+
+    const streaming = store.messages[1];
+    expect(streaming.activity).toBe("retrieving");
+    expect(streaming.traceSnapshot).toMatchObject({
+      requestId: "request-1",
+      route: { route: "doc" },
+      retrieval: { vector_hits: 3, rerank_hits: 2 },
+    });
+
+    resolveTurn?.(payload("dialogue-default"));
+    await pending;
+
+    expect(store.messages[1].activity).toBeUndefined();
+    expect(store.messages[1].traceSnapshot?.latencyMs).toBe(1);
+    expect(store.messages[1].status).toBe("complete");
+  });
+
+  it("passes the selected routing preference to the backend orchestrator", async () => {
+    const store = useDialogueStore();
+    store.setRoutingPreference("knowledge");
+
+    await store.sendMessage("分析2020年销售额");
+
+    expect(runBusinessTurn).toHaveBeenCalledWith(
+      expect.objectContaining({ routingPreference: "knowledge" }),
+      expect.any(Object),
+    );
+  });
+
+  it("passes the selected knowledge base and respects an explicit unbound choice", async () => {
+    const store = useDialogueStore();
+    store.setRoutingPreference("knowledge");
+    store.kbId = "product-manuals";
+
+    await store.sendMessage("产品如何安装？");
+    expect(runBusinessTurn).toHaveBeenLastCalledWith(
+      expect.objectContaining({ kbId: "product-manuals" }),
+      expect.any(Object),
+    );
+
+    store.kbId = "";
+    await store.sendMessage("不检索知识库");
+    expect(runBusinessTurn).toHaveBeenLastCalledWith(
+      expect.objectContaining({ kbId: null }),
+      expect.any(Object),
+    );
+  });
+
+  it("does not overwrite a user's explicit unbound choice during later initialization", () => {
+    const store = useDialogueStore();
+    store.setKnowledgeBase("");
+    store.initializeKnowledgeBase("account-default");
+
+    expect(store.kbId).toBe("");
+  });
+});
+
+function payload(sessionId: string): BusinessMessagePayload {
+  return {
+    kind: "text",
+    capability: "general_chat",
+    status: "success",
+    text: `${sessionId}-result`,
+    decision: null,
+    analytics: null,
+    lookup: null,
+    source: {
+      source_profile: "unknown",
+      freshness: "不涉及结构化数据查询",
+      data_as_of: null,
+      limitations: [],
+      production_binding_enabled: false,
+    },
+    diagnostics: {
+      request_id: `${sessionId}-request`,
+      endpoint: "/api/chat",
+      http_status: 200,
+      latency_ms: 1,
+      error_code: null,
+    },
+    raw_response: {},
+  };
+}

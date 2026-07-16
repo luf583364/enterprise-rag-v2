@@ -1,16 +1,34 @@
 <script setup lang="ts">
-import { computed, ref, watch } from "vue";
+import { computed, onMounted, ref, watch } from "vue";
+import { useRoute, useRouter } from "vue-router";
 
 import ChatContainer from "@/components/ChatContainer.vue";
 import SessionRail from "@/components/SessionRail.vue";
+import ChatEvidencePanel from "@/components/chat-home/ChatEvidencePanel.vue";
 import DialogueComposer from "@/components/dialogue/DialogueComposer.vue";
+import DialogueWorkspaceSettings from "@/components/dialogue/DialogueWorkspaceSettings.vue";
+import { requestAnalyticsCapabilities } from "@/api/business";
+import { listKnowledgeBases, type KnowledgeBaseSummary } from "@/api/knowledgeBases";
+import { identityApi } from "@/api/identity";
 import { useResizableRail } from "@/composables/useResizableRail";
 import { useDialogueStore } from "@/stores/dialogue";
+import { useAuthStore } from "@/stores/auth";
+import type { ChatMessage, TraceState } from "@/stores/chat";
 import { useSessionsStore } from "@/stores/sessions";
+import type { CitationItem } from "@/types/events";
 
 const dialogue = useDialogueStore();
+const auth = useAuthStore();
 const sessions = useSessionsStore();
+const route = useRoute();
+const router = useRouter();
 const draft = ref("");
+const knowledgeBases = ref<KnowledgeBaseSummary[]>([]);
+const knowledgeBasesLoading = ref(true);
+const knowledgeBasesError = ref("");
+const evidenceDrawerOpen = ref(false);
+const selectedCitationId = ref<string | null>(null);
+const selectedEvidenceMessageId = ref<string | null>(null);
 const workspaceRail = useResizableRail({
   storageKey: "app_workspace_sidebar_width",
   cssVar: "--workspace-sidebar-w",
@@ -21,11 +39,42 @@ const workspaceRail = useResizableRail({
 
 const dialogueSessions = computed(() => sessions.sessionsByType("dialogue"));
 const hasMessages = computed(() => dialogue.messages.length > 0);
+const latestAssistant = computed<ChatMessage | null>(
+  () => [...dialogue.messages].reverse().find((message) => message.role === "assistant") ?? null,
+);
+const evidenceAssistant = computed<ChatMessage | null>(() => {
+  if (!selectedEvidenceMessageId.value) return latestAssistant.value;
+  return (
+    dialogue.messages.find(
+      (message) => message.id === selectedEvidenceMessageId.value && message.role === "assistant",
+    ) ?? latestAssistant.value
+  );
+});
+const selectedKnowledgeName = computed(
+  () => knowledgeBases.value.find((kb) => kb.kb_id === dialogue.kbId)?.name ?? "企业知识库",
+);
+const evidenceTrace = computed<TraceState>(
+  () => evidenceAssistant.value?.traceSnapshot ?? dialogue.trace,
+);
+const composerHint = computed(() => {
+  if (dialogue.routingPreference === "analytics") {
+    return "当前使用经营数据引擎；查询过程与结果来源会显示在回答中。";
+  }
+  if (dialogue.routingPreference === "knowledge") {
+    return dialogue.kbId
+      ? "当前使用企业知识引擎，并检索左侧选择的知识库。"
+      : "当前使用企业知识引擎，但本次未绑定知识库。";
+  }
+  return "系统会先判断问题应查询经营数据还是企业知识。";
+});
 
 watch(
   () => sessions.activeDialogueSessionId,
   (sessionId) => {
     dialogue.selectSession(sessionId);
+    evidenceDrawerOpen.value = false;
+    selectedCitationId.value = null;
+    selectedEvidenceMessageId.value = null;
   },
   { immediate: true },
 );
@@ -62,28 +111,83 @@ function useExample(prompt: string): void {
   draft.value = prompt;
 }
 
+function consumeHomeQuestion(): void {
+  const query = typeof route.query.q === "string" ? route.query.q.trim() : "";
+  if (!query || dialogue.isStreaming) return;
+  draft.value = query;
+  const remainingQuery = { ...route.query };
+  delete remainingQuery.q;
+  void router.replace({ query: remainingQuery });
+}
+
 async function submit(message: string): Promise<void> {
   const active = sessions.activeSessionFor("dialogue");
   if (!hasMessages.value && active.title.startsWith("智能对话 ")) {
     sessions.renameSession(active.id, message.slice(0, 24));
   }
+  evidenceDrawerOpen.value = false;
+  selectedCitationId.value = null;
+  selectedEvidenceMessageId.value = null;
   await dialogue.sendMessage(message);
 }
 
-const examples = [
-  "帮我把这段内容整理成会议纪要",
-  "解释一下这段代码的核心逻辑",
-  "给我 5 个产品发布会标题方向",
-  "把这段文字改写得更正式一些",
-];
+function openCitationSource(payload: { citation: CitationItem; message: ChatMessage }): void {
+  selectedCitationId.value = payload.citation.citation_id;
+  selectedEvidenceMessageId.value = payload.message.id;
+  evidenceDrawerOpen.value = true;
+}
+
+function openProcessing(message: ChatMessage): void {
+  selectedCitationId.value = null;
+  selectedEvidenceMessageId.value = message.id;
+  evidenceDrawerOpen.value = true;
+}
+
+const examples = ref<string[]>([]);
+
+onMounted(async () => {
+  consumeHomeQuestion();
+  let preferredKnowledgeBaseId: string | null = null;
+  try {
+    const preferences = await identityApi.getOwnPreferences();
+    preferredKnowledgeBaseId = preferences.default_kb_id;
+  } catch {
+    // Keep the compatibility default when preferences are unavailable.
+  }
+  try {
+    knowledgeBases.value = await listKnowledgeBases();
+    const availableIds = new Set(knowledgeBases.value.map((kb) => kb.kb_id));
+    const currentId = dialogue.kbId.trim();
+    if (currentId && availableIds.has(currentId)) {
+      dialogue.initializeKnowledgeBase(currentId);
+    } else if (preferredKnowledgeBaseId && availableIds.has(preferredKnowledgeBaseId)) {
+      dialogue.initializeKnowledgeBase(preferredKnowledgeBaseId);
+    } else {
+      dialogue.initializeKnowledgeBase(knowledgeBases.value[0]?.kb_id ?? "");
+    }
+  } catch (error) {
+    knowledgeBasesError.value = error instanceof Error ? error.message : "知识库列表加载失败";
+    if (preferredKnowledgeBaseId) {
+      dialogue.initializeKnowledgeBase(preferredKnowledgeBaseId);
+    }
+  } finally {
+    knowledgeBasesLoading.value = false;
+  }
+  try {
+    const capabilities = await requestAnalyticsCapabilities({ apiKey: auth.normalizedApiKey });
+    examples.value = capabilities.recommended_questions;
+  } catch {
+    examples.value = [];
+  }
+});
 </script>
 
 <template>
   <section class="dialogue-page" :style="workspaceRail.style.value">
     <SessionRail
       title="智能对话"
-      description="普通大模型对话"
-      create-label="新建智能对话"
+      description="业务查询与描述性分析"
+      create-label="新建业务对话"
       :sessions="dialogueSessions"
       :active-session-id="sessions.activeDialogueSessionId"
       :locked="dialogue.inputLocked"
@@ -91,7 +195,20 @@ const examples = [
       @select="selectSession"
       @rename="renameSession"
       @remove="deleteSession"
-    />
+    >
+      <template #controls>
+        <DialogueWorkspaceSettings
+          :routing-preference="dialogue.routingPreference"
+          :knowledge-bases="knowledgeBases"
+          :knowledge-base-id="dialogue.kbId"
+          :knowledge-bases-loading="knowledgeBasesLoading"
+          :knowledge-bases-error="knowledgeBasesError"
+          :disabled="dialogue.inputLocked"
+          @update:routing-preference="dialogue.setRoutingPreference"
+          @update:knowledge-base-id="dialogue.setKnowledgeBase"
+        />
+      </template>
+    </SessionRail>
     <div
       class="workspace-rail-resizer"
       role="separator"
@@ -102,16 +219,39 @@ const examples = [
 
     <main class="dialogue-main">
       <template v-if="hasMessages">
-        <ChatContainer :messages="dialogue.messages" />
-        <DialogueComposer v-model="draft" :disabled="dialogue.inputLocked" @send-message="submit" />
+        <ChatContainer
+          :messages="dialogue.messages"
+          @business-prompt="submit"
+          @open-citation-source="openCitationSource"
+          @open-processing="openProcessing"
+        />
+        <DialogueComposer
+          v-model="draft"
+          :disabled="dialogue.inputLocked"
+          :busy="dialogue.isStreaming"
+          placeholder="输入订单号、销售指标或其他业务问题..."
+          :hint="composerHint"
+          @send-message="submit"
+        />
       </template>
       <section v-else class="agentos-empty">
         <div class="empty-card">
-          <p class="eyebrow">AgentOS</p>
-          <h1>智能对话</h1>
+          <p class="eyebrow">Business Workspace · Validation</p>
+          <h1>从一个业务问题开始</h1>
           <p class="subtitle">
-            用于写作、解释、头脑风暴、整理内容与开发辅助。该页面不会自动调用知识库或数据库。
+            支持订单精确查询、销售描述性分析与普通对话。结果会按问题动态呈现，不预设固定经营看板。
           </p>
+          <div class="source-state" aria-label="当前数据源状态">
+            <div>
+              <span>source_profile</span>
+              <strong>由后端响应决定</strong>
+            </div>
+            <div>
+              <span>freshness</span>
+              <strong>提交问题后显示</strong>
+            </div>
+            <p>当前来源与限制以每次分析响应中的数据源说明为准。</p>
+          </div>
           <div class="example-grid">
             <button v-for="item in examples" :key="item" type="button" @click="useExample(item)">
               {{ item }}
@@ -122,15 +262,44 @@ const examples = [
           v-model="draft"
           class="empty-dialogue-composer"
           :disabled="dialogue.inputLocked"
+          :busy="dialogue.isStreaming"
+          placeholder="输入订单号、销售指标或其他业务问题..."
+          :hint="composerHint"
           @send-message="submit"
         />
       </section>
     </main>
+
+    <div
+      class="evidence-backdrop"
+      :class="{ open: evidenceDrawerOpen }"
+      @click="evidenceDrawerOpen = false"
+    />
+    <aside class="evidence-column" :class="{ 'drawer-open': evidenceDrawerOpen }">
+      <button
+        class="drawer-close"
+        type="button"
+        title="关闭引用来源"
+        @click="evidenceDrawerOpen = false"
+      >
+        ×
+      </button>
+      <ChatEvidencePanel
+        compact
+        :bound="Boolean(dialogue.kbId)"
+        :knowledge-name="selectedKnowledgeName"
+        :trace="evidenceTrace"
+        :latest-assistant="evidenceAssistant"
+        :is-streaming="dialogue.isStreaming"
+        :selected-citation-id="selectedCitationId"
+      />
+    </aside>
   </section>
 </template>
 
 <style scoped>
 .dialogue-page {
+  position: relative;
   display: grid;
   grid-template-columns: var(--workspace-sidebar-w, 300px) 8px minmax(0, 1fr);
   height: 100vh;
@@ -212,10 +381,45 @@ h1 {
 
 .example-grid {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 12px;
   width: 100%;
   margin-top: 8px;
+}
+
+.source-state {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 180px));
+  gap: 10px;
+  width: 100%;
+  border: 1px solid var(--c-border);
+  border-radius: 14px;
+  background: rgba(255, 254, 250, 0.78);
+  padding: 14px;
+}
+
+.source-state > div {
+  display: grid;
+  gap: 2px;
+}
+
+.source-state span {
+  color: var(--c-text-muted);
+  font: 10px/1.4 var(--font-mono);
+}
+
+.source-state strong {
+  color: var(--c-text);
+  font-size: 12px;
+}
+
+.source-state p {
+  grid-column: 1 / -1;
+  margin: 3px 0 0;
+  border-top: 1px solid var(--c-border);
+  color: var(--c-warning);
+  padding-top: 9px;
+  font-size: 12px;
 }
 
 .example-grid button {
@@ -247,6 +451,55 @@ h1 {
   }
 }
 
+.evidence-column {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 40;
+  width: min(430px, 92vw);
+  min-height: 0;
+  overflow-y: auto;
+  background: #f7f5ef;
+  box-shadow: -16px 0 42px rgba(36, 35, 31, 0.16);
+  padding: 16px;
+  transform: translateX(100%);
+  transition: transform 0.22s ease;
+}
+
+.evidence-column.drawer-open {
+  transform: translateX(0);
+}
+
+.drawer-close {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  margin-bottom: 8px;
+  border: 1px solid rgba(31, 35, 32, 0.12);
+  border-radius: 8px;
+  background: #fffefa;
+  color: #3f423b;
+  font-size: 16px;
+  line-height: 1;
+}
+
+.evidence-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 39;
+  background: rgba(20, 20, 17, 0.28);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s ease;
+}
+
+.evidence-backdrop.open {
+  opacity: 1;
+  pointer-events: auto;
+}
+
 .empty-dialogue-composer :deep(.composer-card) {
   width: 100%;
 }
@@ -266,6 +519,14 @@ h1 {
 
   .example-grid {
     grid-template-columns: 1fr;
+  }
+
+  .source-state {
+    grid-template-columns: 1fr;
+  }
+
+  .source-state p {
+    grid-column: auto;
   }
 }
 </style>

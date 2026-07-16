@@ -19,7 +19,12 @@ import anyio
 from pydantic import BaseModel
 
 from app.api.citations import citation_items_from_evidence
-from app.application.answer_service import AnswerResult, AnswerService, AnswerStream
+from app.application.answer_service import (
+    AnswerResult,
+    AnswerService,
+    AnswerStream,
+    has_evidence_answer_conflict,
+)
 from app.application.business_service import BusinessService
 from app.application.db_service import DbService
 from app.core.app_config import get_app_config
@@ -39,7 +44,11 @@ from app.domain.generation.map_reduce import (
     run_map_reduce,
 )
 from app.domain.generation.strategy import decide_answer_strategy
-from app.domain.observability.models import QueryLogRecord, utc_now_iso
+from app.domain.observability.models import (
+    EVIDENCE_ANSWER_CONTRADICTION,
+    QueryLogRecord,
+    utc_now_iso,
+)
 from app.domain.observability.sink import NullSink, ObservabilitySink
 from app.domain.observability.span import SpanRecord
 from app.domain.query.classifier import QueryClass, _wants_model_grade_enumeration, classify_query
@@ -172,6 +181,7 @@ async def run_chat_stream(
     query_agent: ConversationQueryAgent | None = None,
     release_id: str | None = None,
     evidence_store: Any | None = None,
+    badcase_store: Any | None = None,
     emit_retrieval_progress: bool | None = None,
     business_service: BusinessService | None = None,
 ) -> AsyncIterator[BaseModel]:
@@ -184,7 +194,11 @@ async def run_chat_stream(
     request_id = str(uuid.uuid4())
     started = time.monotonic()
     sink = observability_sink or NullSink()
-    query_log = _QueryLogState(kb_id=request.kb_id, release_id=release_id)
+    query_log = _QueryLogState(
+        kb_id=request.kb_id,
+        release_id=release_id,
+        workspace_trace_id=(str(request.routing_trace_id) if request.routing_trace_id else None),
+    )
     show_retrieval_progress = (
         request.stream if emit_retrieval_progress is None else emit_retrieval_progress
     )
@@ -629,13 +643,16 @@ async def run_chat_stream(
         standalone_query=resolution.standalone_query if "resolution" in locals() else "",
         query_log=query_log,
     )
-    _record_query_after_done(sink, query_log.to_record(request_id, done_event.latency_ms))
+    query_record = query_log.to_record(request_id, done_event.latency_ms)
+    _record_query_after_done(sink, query_record)
+    _capture_evidence_answer_conflict(badcase_store, query_record)
 
 
 @dataclass
 class _QueryLogState:
     kb_id: str | None = None
     release_id: str | None = None
+    workspace_trace_id: str | None = None
     route: str = ""
     query_type: str = "unknown"
     semantic_query_type: str = ""
@@ -684,6 +701,7 @@ class _QueryLogState:
     def to_record(self, request_id: str, latency_ms: int) -> QueryLogRecord:
         return QueryLogRecord(
             request_id=request_id,
+            workspace_trace_id=self.workspace_trace_id,
             route=self.route,
             query_type=self.query_type,
             semantic_query_type=self.semantic_query_type,
@@ -795,6 +813,39 @@ def _record_query_after_done(sink: ObservabilitySink, record: QueryLogRecord) ->
         sink.record_query(record)
     except Exception:
         return None
+
+
+def _capture_evidence_answer_conflict(store: Any | None, record: QueryLogRecord) -> None:
+    """Persist a detected conflict as pending owner review, never training data."""
+
+    if store is None or EVIDENCE_ANSWER_CONTRADICTION not in record.reason_codes:
+        return None
+    try:
+        for existing in store.list():
+            if existing.metadata.get("source_request_id") == record.request_id:
+                return None
+        store.capture_pending(
+            record.standalone_query.strip() or record.request_id,
+            label="evidence_answer_conflict",
+            metadata={
+                "source_request_id": record.request_id,
+                "candidate_reason": "evidence_answer_conflict",
+                "route": record.route,
+                "query_type": record.query_type,
+                "kb_id": record.kb_id,
+                "latency_ms": record.latency_ms,
+                "table_fact_hits": record.table_fact_hits,
+                "vector_hits": record.vector_hits,
+                "rerank_hits": record.rerank_hits,
+                "reason_codes": list(record.reason_codes),
+                "answer_preview": record.answer_preview,
+                "auto_detected": True,
+                "requires_human_review": True,
+            },
+        )
+    except Exception:
+        return None
+    return None
 
 
 def _working_memory_config() -> Mapping[str, Any]:
@@ -1022,6 +1073,11 @@ async def _run_doc_answer(
             elif _wants_model_grade_enumeration(query):
                 aggregated = _model_grade_answer(query, result.evidence.items)
         if aggregated:
+            if has_evidence_answer_conflict(aggregated):
+                if query_log is not None:
+                    if EVIDENCE_ANSWER_CONTRADICTION not in query_log.reason_codes:
+                        query_log.reason_codes.append(EVIDENCE_ANSWER_CONTRADICTION)
+                aggregated = _evidence_summary(result.evidence.items)
             yield AnswerDeltaEvent(content=aggregated)
         else:
             produced = False
@@ -1034,6 +1090,9 @@ async def _run_doc_answer(
                 if fallback:
                     yield AnswerDeltaEvent(content=fallback)
             _observe_answer_usage(query_log, result)
+            if result.evidence_answer_conflict and query_log is not None:
+                if EVIDENCE_ANSWER_CONTRADICTION not in query_log.reason_codes:
+                    query_log.reason_codes.append(EVIDENCE_ANSWER_CONTRADICTION)
         if not result.refused:
             for item in citation_items_from_evidence(result.evidence.items):
                 # citation_id is list-local (c1, c2, ...), so dedup by content
@@ -1638,6 +1697,7 @@ async def run_chat(
     query_rewriter: QueryRewriter | None = None,
     release_id: str | None = None,
     evidence_store: Any | None = None,
+    badcase_store: Any | None = None,
 ) -> ChatResponse:
     answer_parts: list[str] = []
     citations = []
@@ -1655,6 +1715,7 @@ async def run_chat(
         query_rewriter=query_rewriter,
         release_id=release_id,
         evidence_store=evidence_store,
+        badcase_store=badcase_store,
         emit_retrieval_progress=False,
     ):
         if isinstance(event, AnswerDeltaEvent):

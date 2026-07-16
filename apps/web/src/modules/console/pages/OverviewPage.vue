@@ -95,14 +95,14 @@ function formatTime(value: string): string {
   <div>
     <ConsolePageHeader crumb="工作台" title="总览" subtitle="查看平台请求、检索与问题处理的整体运行情况。">
       <template #actions>
-        <StatusBadge tone="info">演示数据</StatusBadge>
+        <StatusBadge tone="success">运行数据</StatusBadge>
         <button type="button" class="ghost" @click="loadPage">刷新</button>
       </template>
     </ConsolePageHeader>
 
     <section v-if="pageState === 'loading'" class="state-panel">加载总览数据...</section>
     <section v-else-if="pageState === 'permission-denied'" class="state-panel danger">
-      {{ errorMessage || "无权限查看总览，请检查 API Key。" }}
+      {{ errorMessage || "当前账号无权限查看总览。" }}
     </section>
     <section v-else-if="pageState === 'error'" class="state-panel danger">
       {{ errorMessage || "加载总览数据失败。" }}

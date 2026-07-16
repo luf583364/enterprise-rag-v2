@@ -15,6 +15,7 @@ from pydantic import BaseModel, Field, field_validator
 SCHEMA_VERSION = 1
 QUERY_LOG_SCHEMA_VERSION = 2
 ANSWER_PREVIEW_CHARS = 240
+EVIDENCE_ANSWER_CONTRADICTION = "EVIDENCE_ANSWER_CONTRADICTION"
 
 _PHONE_RE = re.compile(r"(?<!\d)1[3-9]\d{9}(?!\d)")
 _WINDOWS_ABS_PATH_RE = re.compile(r"[A-Za-z]:\\[^\s\"']+")
@@ -34,6 +35,7 @@ def sanitize_answer_preview(text: str, *, max_chars: int = ANSWER_PREVIEW_CHARS)
 
 class QueryLogRecord(BaseModel):
     request_id: str
+    workspace_trace_id: str | None = None
     ts: str = Field(default_factory=utc_now_iso)
     route: str
     query_type: str
@@ -88,10 +90,12 @@ class QueryLogRecord(BaseModel):
 
 class AuditRecord(BaseModel):
     request_id: str
+    workspace_trace_id: str | None = None
     ts: str = Field(default_factory=utc_now_iso)
     db_slot: str
     query_id: str
     release_id: str | None = None  # P6: see QueryLogRecord.release_id
+    source_version: str | None = None
     query_type: str
     slot_keys: list[str] = Field(default_factory=list)
     row_count: int = 0

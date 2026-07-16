@@ -4,18 +4,13 @@ import { useRouter } from "vue-router";
 import {
   Activity,
   BarChart3,
-  Bell,
   BookOpen,
-  Building2,
-  ChevronDown,
   ChevronRight,
-  CircleHelp,
   Clock3,
   Database,
   FileText,
   Info,
   Layers3,
-  Maximize2,
   MessageCircle,
   MessageSquare,
   PackageCheck,
@@ -26,8 +21,13 @@ import {
 
 import { getOverview } from "@/modules/console/api";
 import type { OverviewPayload } from "@/modules/console/api/types";
+import { useAuthStore } from "@/stores/auth";
+import { useSessionsStore } from "@/stores/sessions";
 
 const router = useRouter();
+const auth = useAuthStore();
+const sessions = useSessionsStore();
+const quickQuestion = ref("");
 
 // 系统概览 KPIs are driven by the real /api/admin/overview payload; the static
 // list below is the graceful fallback when the endpoint is unreachable (no API
@@ -46,20 +46,13 @@ async function loadOverview(): Promise<void> {
   }
 }
 
-const quickCommands = [
-  { label: "销售数据查询", icon: Database },
-  { label: "产品手册问答", icon: BookOpen },
-  { label: "制度政策解读", icon: TriangleAlert },
-  { label: "报表生成", icon: BarChart3 },
-];
-
 const featureCards = [
   {
-    title: "智能问答",
-    desc: "基于企业知识库的智能问答\n快速获取准确的答案与建议",
+    title: "智能对话",
+    desc: "统一访问企业知识与经营数据\n自动选择合适的处理引擎",
     icon: MessageCircle,
     tone: "green",
-    to: "/qa",
+    to: "/dialogue",
   },
   {
     title: "知识库管理",
@@ -73,7 +66,7 @@ const featureCards = [
     desc: "连接业务数据源\n进行多维查询与分析",
     icon: Database,
     tone: "orange",
-    to: "/qa",
+    to: "/dialogue",
   },
   {
     title: "运行观测",
@@ -150,27 +143,89 @@ function secondsDelta(currentMs: number, previousMs?: number): string {
   return `较昨日 ${diff > 0 ? "↑" : "↓"} ${Math.abs(diff).toFixed(1)}s`;
 }
 
-const recentSessions = [
-  { title: "上季度产品线销售趋势如何？", desc: "查询 2024 年 Q1 各产品线的销售额、同比与环比...", time: "10:23", icon: MessageCircle, tone: "green" },
-  { title: "如何申请新增供应商？", desc: "查询供应商准入流程与所需材料清单", time: "昨天 16:45", icon: FileText, tone: "blue" },
-  { title: "公司差旅报销政策有哪些要点？", desc: "差旅标准、报销范围及注意事项", time: "昨天 09:12", icon: FileText, tone: "orange" },
-];
+const displayName = computed(() => auth.user?.display_name || auth.user?.username || "用户");
 
-const recentKbs = [
-  { name: "产品手册库", desc: "文档数 128  |  最后更新 2024-05-20 14:30", icon: BookOpen, tone: "green" },
-  { name: "销售数据知识库", desc: "文档数 86  |  最后更新 2024-05-20 10:15", icon: BarChart3, tone: "blue" },
-  { name: "制度文档库", desc: "文档数 54  |  最后更新 2024-05-19 17:22", icon: Building2, tone: "orange" },
-];
+const recentSessions = computed(() =>
+  sessions
+    .sessionsByType("dialogue")
+    .filter((session) => new Date(session.createdAt).getTime() > 0)
+    .slice(0, 3)
+    .map((session, index) => ({
+      ...session,
+      desc: "智能对话会话",
+      time: formatSessionTime(session.createdAt),
+      icon: index === 0 ? MessageCircle : FileText,
+      tone: index === 0 ? "green" : "blue",
+    })),
+);
 
-const systemItems = [
-  { title: "模型服务正常", desc: "大模型服务运行正常", value: "正常", tone: "green", icon: PackageCheck },
-  { title: "向量检索正常", desc: "检索服务运行正常", value: "正常", tone: "green", icon: PackageCheck },
-  { title: "待处理质量问题", desc: "6 条 Bad Case 待审核", value: "6 条", tone: "orange", icon: TriangleAlert },
-  { title: "知识库待启用", desc: "1 个知识库待发布启用", value: "1 个", tone: "blue", icon: Info },
-];
+const recentKbs = computed(() =>
+  (overview.value?.kbHealth ?? []).slice(0, 3).map((kb, index) => ({
+    ...kb,
+    desc: `${kb.fileCount} 个文件 · ${kb.indexNote || "暂无索引说明"}`,
+    icon: index === 0 ? BookOpen : BarChart3,
+    tone: kb.status === "healthy" ? "green" : kb.status === "degraded" ? "orange" : "blue",
+  })),
+);
+
+const systemItems = computed(() => {
+  const data = overview.value;
+  if (!data) return [];
+
+  const healthyCount = data.kbHealth.filter((item) => item.status === "healthy").length;
+  const indexedCount = data.kbHealth.length;
+  const pendingCount = data.pendingBadCases.length;
+  const requestCount = data.trend.reduce((sum, item) => sum + item.requests, 0);
+  const healthTone = healthyCount === indexedCount ? "green" : indexedCount ? "orange" : "blue";
+
+  return [
+    {
+      title: "知识库索引状态",
+      desc: indexedCount ? `${healthyCount}/${indexedCount} 个知识库索引健康` : "当前没有可展示的知识库索引",
+      value: indexedCount ? `${healthyCount}/${indexedCount}` : "—",
+      tone: healthTone,
+      icon: healthyCount === indexedCount && indexedCount ? PackageCheck : Info,
+    },
+    {
+      title: "待处理 Bad Case",
+      desc: pendingCount ? "需要人工复核后才能进入优化闭环" : "当前没有待处理的 Bad Case",
+      value: `${pendingCount} 条`,
+      tone: pendingCount ? "orange" : "green",
+      icon: pendingCount ? TriangleAlert : PackageCheck,
+    },
+    {
+      title: "近 7 日请求",
+      desc: "基于已记录的运行 Trace 统计",
+      value: `${requestCount} 次`,
+      tone: "blue",
+      icon: Activity,
+    },
+  ];
+});
+
+function formatSessionTime(value: string): string {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "时间未知";
+  return date.toLocaleString("zh-CN", {
+    timeZone: "Asia/Shanghai",
+    month: "numeric",
+    day: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  });
+}
 
 function navigateTo(path: string): void {
   void router.push(path);
+}
+
+function openDialogue(question = quickQuestion.value): void {
+  const query = question.trim();
+  void router.push({
+    path: "/dialogue",
+    query: query ? { q: query } : undefined,
+  });
 }
 </script>
 
@@ -179,43 +234,38 @@ function navigateTo(path: string): void {
     <header class="home-topbar">
       <div />
       <div class="top-actions" aria-label="首页工具">
-        <button class="icon-action has-badge" type="button" title="通知">
-          <Bell :size="21" />
-          <span>6</span>
-        </button>
-        <button class="icon-action" type="button" title="帮助">
-          <CircleHelp :size="21" />
-        </button>
-        <button class="icon-action" type="button" title="全屏">
-          <Maximize2 :size="20" />
-        </button>
+        <span class="live-source">运行数据</span>
       </div>
     </header>
 
     <div class="home-content">
       <section class="welcome-block">
-        <h1>您好，Admin <span aria-hidden="true">👋</span></h1>
+        <h1>您好，{{ displayName }} <span aria-hidden="true">👋</span></h1>
         <p>欢迎使用企业智能知识助手，基于企业知识与大模型能力，助力高效问答与经营分析。</p>
       </section>
 
-      <section class="ask-panel" aria-label="快速提问">
-        <div class="ask-placeholder">
+      <form class="ask-panel" aria-label="快速提问" @submit.prevent="openDialogue()">
+        <label class="ask-field">
           <MessageSquare :size="18" />
-          <span>请输入问题或使用快捷指令，例如：查询上季度销售趋势</span>
-        </div>
+          <textarea
+            v-model="quickQuestion"
+            rows="1"
+            placeholder="输入问题后将在智能对话中处理，例如：查询上季度销售趋势"
+            aria-label="输入问题"
+            @keydown.enter.exact.prevent="openDialogue()"
+          />
+        </label>
         <div class="ask-footer">
-          <div class="command-row">
-            <button v-for="item in quickCommands" :key="item.label" class="command-chip" type="button">
-              <component :is="item.icon" :size="15" />
-              <span>{{ item.label }}</span>
-            </button>
+          <div class="ask-status">
+            <span v-if="overview">统计数据来自当前登录账号可访问的运行记录。</span>
+            <span v-else>运行统计暂不可用；仍可进入智能对话发起问题。</span>
           </div>
-          <button class="send-btn" type="button" @click="navigateTo('/qa')">
+          <button class="send-btn" type="submit">
             <SendHorizontal :size="15" />
-            <span>回车 发送</span>
+            <span>进入对话</span>
           </button>
         </div>
-      </section>
+      </form>
 
       <section class="feature-grid" aria-label="核心功能">
         <button
@@ -238,10 +288,7 @@ function navigateTo(path: string): void {
       <section class="system-card">
         <div class="section-head">
           <h2>系统概览</h2>
-          <button class="ghost-filter" type="button">
-            <span>今日</span>
-            <ChevronDown :size="14" />
-          </button>
+          <span class="section-note">近 7 日运行记录</span>
         </div>
         <div class="kpi-grid">
           <article v-for="item in kpis" :key="item.label" class="kpi-card" :class="`tone-${item.tone}`">
@@ -261,8 +308,8 @@ function navigateTo(path: string): void {
             <h2>最近会话</h2>
             <button class="text-link" type="button" @click="navigateTo('/dialogue')">查看更多</button>
           </div>
-          <div class="list-stack">
-            <button v-for="item in recentSessions" :key="item.title" class="list-row" type="button" @click="navigateTo('/qa')">
+          <div v-if="recentSessions.length" class="list-stack">
+            <button v-for="item in recentSessions" :key="item.id" class="list-row" type="button" @click="navigateTo('/dialogue')">
               <span class="row-icon" :class="`tone-${item.tone}`"><component :is="item.icon" :size="21" /></span>
               <span class="row-copy">
                 <strong>{{ item.title }}</strong>
@@ -271,6 +318,7 @@ function navigateTo(path: string): void {
               <time>{{ item.time }}</time>
             </button>
           </div>
+          <p v-else class="empty-list">还没有可展示的真实会话记录。</p>
           <button class="card-bottom-link" type="button" @click="navigateTo('/dialogue')">
             查看全部会话 <ChevronRight :size="15" />
           </button>
@@ -278,12 +326,12 @@ function navigateTo(path: string): void {
 
         <article class="list-card">
           <div class="section-head compact">
-            <h2>最近访问知识库</h2>
+            <h2>已接入知识库</h2>
             <button class="text-link arrow-link" type="button" @click="navigateTo('/knowledge')">
               查看更多 <ChevronRight :size="13" />
             </button>
           </div>
-          <div class="list-stack">
+          <div v-if="recentKbs.length" class="list-stack">
             <button v-for="item in recentKbs" :key="item.name" class="list-row kb-row" type="button" @click="navigateTo('/knowledge')">
               <span class="row-icon" :class="`tone-${item.tone}`"><component :is="item.icon" :size="21" /></span>
               <span class="row-copy">
@@ -292,6 +340,7 @@ function navigateTo(path: string): void {
               </span>
             </button>
           </div>
+          <p v-else class="empty-list">暂无可展示的知识库运行数据。</p>
           <button class="card-bottom-link" type="button" @click="navigateTo('/knowledge')">
             查看全部知识库 <ChevronRight :size="15" />
           </button>
@@ -302,7 +351,7 @@ function navigateTo(path: string): void {
             <h2>系统状态 / 待处理事项</h2>
             <button class="text-link" type="button" @click="navigateTo('/admin/overview')">查看全部</button>
           </div>
-          <div class="status-stack">
+          <div v-if="systemItems.length" class="status-stack">
             <button v-for="item in systemItems" :key="item.title" class="status-row" type="button" @click="navigateTo('/admin/overview')">
               <span class="status-icon" :class="`tone-${item.tone}`"><component :is="item.icon" :size="20" /></span>
               <span class="row-copy">
@@ -313,6 +362,7 @@ function navigateTo(path: string): void {
               <ChevronRight class="muted-chevron" :size="16" />
             </button>
           </div>
+          <p v-else class="empty-list">运行状态暂不可用，请检查后端服务和登录权限。</p>
         </article>
       </section>
     </div>
@@ -359,31 +409,10 @@ function navigateTo(path: string): void {
   gap: 24px;
 }
 
-.icon-action {
-  position: relative;
-  display: inline-grid;
-  place-items: center;
-  width: 24px;
-  height: 24px;
-  border: 0;
-  background: transparent;
-  color: #151716;
-  padding: 0;
-}
-
-.icon-action span {
-  position: absolute;
-  top: -8px;
-  right: -8px;
-  display: grid;
-  place-items: center;
-  min-width: 16px;
-  height: 16px;
-  border-radius: 9999px;
-  background: #db4b4b;
-  color: #fff;
-  font-size: 10px;
-  font-weight: 700;
+.live-source {
+  color: var(--dashboard-primary);
+  font-size: 12px;
+  font-weight: 750;
 }
 
 .home-content {
@@ -434,17 +463,35 @@ function navigateTo(path: string): void {
   margin-bottom: 0;
 }
 
-.ask-placeholder {
+.ask-field {
   display: flex;
   align-items: center;
   gap: 10px;
   min-height: 27px;
   color: #a4a6a0;
-  font-size: 14px;
 }
 
-.ask-placeholder svg {
+.ask-field svg {
+  flex: none;
   color: #b7bab4;
+}
+
+.ask-field textarea {
+  width: 100%;
+  min-height: 27px;
+  resize: vertical;
+  color: var(--dashboard-text-primary);
+  background: transparent;
+  border: 0;
+  outline: 0;
+  font: inherit;
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.ask-field textarea::placeholder {
+  color: #a4a6a0;
+  opacity: 1;
 }
 
 .ask-footer {
@@ -455,13 +502,6 @@ function navigateTo(path: string): void {
   margin-top: 16px;
 }
 
-.command-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
-}
-
-.command-chip,
 .send-btn,
 .ghost-filter {
   display: inline-flex;
@@ -474,23 +514,19 @@ function navigateTo(path: string): void {
   font-weight: 650;
 }
 
-.command-chip {
-  gap: 7px;
-  height: 32px;
-  border-radius: 8px;
-  padding: 0 13px;
-}
-
-.command-chip svg {
-  color: #60655f;
-}
-
 .send-btn {
   gap: 8px;
   height: 38px;
   min-width: 112px;
   border-radius: 8px;
-  color: #aaaea8;
+  color: var(--dashboard-primary);
+  cursor: pointer;
+}
+
+.ask-status {
+  color: var(--dashboard-text-secondary);
+  font-size: 12px;
+  line-height: 1.5;
 }
 
 .feature-grid {
@@ -668,6 +704,11 @@ function navigateTo(path: string): void {
   letter-spacing: 0;
 }
 
+.section-note {
+  color: var(--dashboard-text-secondary);
+  font-size: 12px;
+}
+
 .ghost-filter {
   gap: 8px;
   height: 32px;
@@ -798,6 +839,15 @@ function navigateTo(path: string): void {
 
 .list-stack {
   padding: 10px 18px 0;
+}
+
+.empty-list {
+  min-height: 118px;
+  margin: 0;
+  padding: 22px 18px;
+  color: var(--dashboard-text-secondary);
+  font-size: 13px;
+  line-height: 1.6;
 }
 
 .list-row,

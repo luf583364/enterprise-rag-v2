@@ -2,16 +2,21 @@
 import { nextTick, ref, watch } from "vue";
 
 import AppIcon from "@/components/AppIcon.vue";
-import StreamingOutputToggle from "@/components/StreamingOutputToggle.vue";
 
 const props = withDefaults(
   defineProps<{
     modelValue?: string;
     disabled?: boolean;
+    busy?: boolean;
+    placeholder?: string;
+    hint?: string;
   }>(),
   {
     modelValue: "",
     disabled: false,
+    busy: false,
+    placeholder: "输入你的问题，支持写作、解释、头脑风暴或整理内容...",
+    hint: "智能对话不会调用知识库和数据库。",
   },
 );
 
@@ -43,7 +48,7 @@ function autoResize(): void {
 
 function submit(): void {
   const value = props.modelValue.trim();
-  if (!value || props.disabled) return;
+  if (!value || props.disabled || props.busy) return;
   emit("sendMessage", value);
   emit("update:modelValue", "");
   autoResize();
@@ -64,17 +69,21 @@ function onKeydown(event: KeyboardEvent): void {
         ref="textareaRef"
         :value="modelValue"
         :disabled="disabled"
-        placeholder="输入你的问题，支持写作、解释、头脑风暴或整理内容..."
+        :placeholder="placeholder"
         @input="updateDraft(($event.target as HTMLTextAreaElement).value)"
         @keydown="onKeydown"
       />
       <div class="composer-bottom">
-        <p>智能对话不会调用知识库和数据库。</p>
+        <p>{{ hint }}</p>
         <div class="composer-bottom-actions">
-          <StreamingOutputToggle />
-          <button class="send-btn" type="submit" :disabled="disabled || !modelValue.trim()">
-            <AppIcon name="send" :size="14" />
-            <span>发送</span>
+          <button
+            class="send-btn"
+            type="submit"
+            :class="{ busy }"
+            :disabled="disabled || busy || !modelValue.trim()"
+          >
+            <AppIcon :name="busy ? 'activity' : 'send'" :size="14" />
+            <span>{{ busy ? "处理中" : "发送" }}</span>
           </button>
         </div>
       </div>
@@ -164,5 +173,40 @@ textarea::placeholder {
 
 .send-btn:disabled {
   background: #cfd4cf;
+}
+
+.send-btn.busy svg {
+  animation: send-pulse 1.1s ease-in-out infinite;
+}
+
+@keyframes send-pulse {
+  50% {
+    opacity: 0.42;
+  }
+}
+
+@media (max-width: 640px) {
+  .dialogue-composer {
+    padding: 10px 10px 16px;
+  }
+
+  .composer-card {
+    padding: 14px 14px 12px;
+  }
+
+  .composer-bottom {
+    align-items: stretch;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .composer-bottom p {
+    line-height: 1.55;
+  }
+
+  .composer-bottom-actions {
+    justify-content: flex-end;
+    flex-wrap: wrap;
+  }
 }
 </style>

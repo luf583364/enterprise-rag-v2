@@ -7,6 +7,7 @@ without waiting for a full completion first.
 
 from __future__ import annotations
 
+import re
 from collections.abc import Iterator, Mapping
 from dataclasses import dataclass, field
 from typing import Any
@@ -26,6 +27,10 @@ class AnswerResult(BaseModel):
     refused: bool = False
     usage: dict = Field(default_factory=dict)
     max_output_tokens: int = 0
+    # This stays inside the application layer; it is deliberately not added to
+    # the frozen SSE contract.  Callers use it to preserve a reviewable trace
+    # when a model contradicts evidence that was actually retrieved.
+    evidence_answer_conflict: bool = False
 
 
 @dataclass
@@ -36,6 +41,7 @@ class AnswerStream:
     max_output_tokens: int = 0
     prompt_tokens_estimate: int = 0
     usage: dict = field(default_factory=dict)
+    evidence_answer_conflict: bool = False
 
 
 class AnswerService:
@@ -75,12 +81,14 @@ class AnswerService:
             budget=budget,
             usage_sink=usage,
         )
+        evidence_answer_conflict = has_evidence_answer_conflict(text)
         return AnswerResult(
-            answer=text,
+            answer=_evidence_fallback(pack) if evidence_answer_conflict else text,
             evidence=pack,
             refused=False,
             usage=usage,
             max_output_tokens=budget.max_output_tokens if budget else 0,
+            evidence_answer_conflict=evidence_answer_conflict,
         )
 
     def stream_answer(
@@ -101,20 +109,26 @@ class AnswerService:
         prompt = build_grounded_prompt(query, pack)
         budget = self._budget(query_type=query_type, prompt=prompt)
         usage: dict = {}
-        return AnswerStream(
+        stream = AnswerStream(
             evidence=pack,
-            chunks=_stream_generator_text(
+            chunks=iter(()),
+            refused=False,
+            max_output_tokens=budget.max_output_tokens if budget else 0,
+            prompt_tokens_estimate=budget.prompt_tokens_estimate if budget else 0,
+            usage=usage,
+        )
+        stream.chunks = _validated_stream(
+            _stream_generator_text(
                 self._generator,
                 prompt,
                 pack,
                 budget=budget,
                 usage_sink=usage,
             ),
-            refused=False,
-            max_output_tokens=budget.max_output_tokens if budget else 0,
-            prompt_tokens_estimate=budget.prompt_tokens_estimate if budget else 0,
-            usage=usage,
+            pack,
+            stream,
         )
+        return stream
 
     def _budget(self, *, query_type: str, prompt: str) -> GenerationBudget | None:
         if (
@@ -184,3 +198,44 @@ def _stream_generator_text(
 def _chunk_text(text: str, *, chunk_size: int = 64) -> Iterator[str]:
     for start in range(0, len(text), chunk_size):
         yield text[start : start + chunk_size]
+
+
+# A model may ignore the grounded prompt and declare that no information was
+# found even though retrieval produced evidence.  Those phrases are a direct
+# contradiction, not a legitimate refusal.  Detecting this deterministic class
+# of error prevents the UI from showing a false negative while retaining the
+# cited evidence for review.
+_EVIDENCE_ANSWER_CONFLICT_RE = re.compile(
+    r"(?:未在知识库中找到|知识库中(?:没有|未找到)(?:相关|对应)|未找到(?:相关|对应)(?:信息|内容)|"
+    r"无法(?:从|依据).{0,24}(?:知识库|资料|证据).{0,24}(?:回答|确定|提供)|"
+    r"没有(?:提供|包含).{0,24}(?:信息|内容))"
+)
+
+
+def has_evidence_answer_conflict(text: str) -> bool:
+    return bool(_EVIDENCE_ANSWER_CONFLICT_RE.search(text.replace("\n", "")))
+
+
+def _evidence_fallback(pack: EvidencePack) -> str:
+    return ExtractiveGenerator().generate("", pack)
+
+
+def _validated_stream(
+    chunks: Iterator[str], evidence: EvidencePack, stream: AnswerStream
+) -> Iterator[str]:
+    """Validate a generated completion before it becomes visible to a user.
+
+    A response is buffered only through this evidence-consistency boundary. If
+    it claims no evidence exists while evidence does exist, it is replaced by a
+    deterministic extractive answer.  This deliberately trades token-by-token
+    delivery for a hard safety guarantee in that path; the surrounding SSE
+    progress events continue to show retrieval and generation progress.
+    """
+
+    generated = [str(chunk) for chunk in chunks if chunk]
+    text = "".join(generated)
+    if has_evidence_answer_conflict(text):
+        stream.evidence_answer_conflict = True
+        yield from _chunk_text(_evidence_fallback(evidence))
+        return
+    yield from generated

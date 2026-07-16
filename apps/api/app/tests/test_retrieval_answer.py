@@ -82,6 +82,34 @@ def test_planner_without_company_uses_vector_only():
     assert pack.vector_hits >= 1
 
 
+def test_planner_excludes_disabled_file_facts_and_vectors_without_deleting_them():
+    repo = InMemoryTableFactRepository()
+    repo.add_many([_fact("r1", "新创碳谷", "XC-12")])
+    store = InMemoryVectorStore()
+    store.upsert(
+        _COLLECTION,
+        [
+            VectorRecord(
+                id="c1",
+                text="新创碳谷 碳纤维 型号 XC-12",
+                metadata={"kb_id": "kb1", "file_id": "f1", "enabled": False},
+            )
+        ],
+    )
+    planner = RetrievalPlanner(
+        repo,
+        store,
+        collection=_COLLECTION,
+        is_file_enabled=lambda _kb_id, file_id: file_id != "f1",
+    )
+
+    pack = planner.plan("新创碳谷生产什么型号", "kb1")
+
+    assert pack.items == []
+    assert store.list_by_file(_COLLECTION, "f1")
+    assert repo.all("kb1")
+
+
 def test_answer_service_extractive_grounds_in_evidence():
     service = AnswerService(RetrievalService(_planner()))
     result = service.answer("新创碳谷生产什么型号", "kb1")
@@ -129,6 +157,17 @@ def test_answer_service_stream_falls_back_to_sync_generate():
     assert "".join(result.chunks) == "同步回答"
 
 
+def test_answer_service_replaces_false_no_answer_when_evidence_exists():
+    service = AnswerService(RetrievalService(_planner()), generator=_FalseNoAnswerGenerator())
+
+    result = service.stream_answer("新创碳谷生产什么型号", "kb1")
+
+    answer = "".join(result.chunks)
+    assert result.evidence_answer_conflict is True
+    assert "未在知识库中找到" not in answer
+    assert "XC-12" in answer
+
+
 def test_grounded_prompt_forbids_fabrication_and_lists_evidence():
     pack = _planner().plan("新创碳谷生产什么型号", "kb1")
     prompt = build_grounded_prompt("新创碳谷生产什么型号", pack)
@@ -161,6 +200,15 @@ class _StreamingGenerator:
 class _SyncOnlyGenerator:
     def generate(self, _prompt, _evidence):
         return "同步回答"
+
+
+class _FalseNoAnswerGenerator:
+    def generate(self, _prompt, _evidence):
+        return "未在知识库中找到相关信息。"
+
+    def stream_generate(self, _prompt, _evidence):
+        yield "未在知识库中"
+        yield "找到相关信息。"
 
 
 class _CapturingPlanner:

@@ -19,6 +19,7 @@ import type {
   ModelExperimentRunRequest,
   ModelExperimentsPayload,
   OverviewPayload,
+  PoliciesPayload,
   QueryCatalogEntry,
   QueryDetail,
   RetrievalAnalysisPayload,
@@ -26,7 +27,9 @@ import type {
 } from "@/modules/console/api/types";
 import { ConsoleApiError } from "@/modules/console/api/types";
 
-const useMock = import.meta.env.VITE_AI_CONSOLE_MOCK === "true";
+// The operations console is an audit surface, not a demo.  Runtime builds must
+// read the API-backed records; mock payloads remain available only to tests.
+const useMock = import.meta.env.MODE === "test" && import.meta.env.VITE_AI_CONSOLE_MOCK === "true";
 let badCaseState = [...badCasesMock];
 
 async function delay<T>(payload: T): Promise<T> {
@@ -177,6 +180,10 @@ export async function getQueryCatalog(): Promise<QueryCatalogEntry[]> {
   }
 
   return consoleFetchJson<QueryCatalogEntry[]>("/api/admin/query-catalog");
+}
+
+export async function getPolicies(): Promise<PoliciesPayload> {
+  return consoleFetchJson<PoliciesPayload>("/api/admin/policies");
 }
 
 export async function getDatasources(): Promise<DatasourceInfo[]> {

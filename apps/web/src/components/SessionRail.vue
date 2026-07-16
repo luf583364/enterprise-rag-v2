@@ -3,16 +3,19 @@ import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import { MoreHorizontal, Pencil, Plus, Trash2 } from "@lucide/vue";
 import type { ChatSession } from "@/stores/sessions";
 
-const props = withDefaults(defineProps<{
-  sessions: ChatSession[];
-  activeSessionId: string;
-  locked: boolean;
-  title: string;
-  description: string;
-  createLabel?: string;
-}>(), {
-  createLabel: "新建对话",
-});
+const props = withDefaults(
+  defineProps<{
+    sessions: ChatSession[];
+    activeSessionId: string;
+    locked: boolean;
+    title: string;
+    description: string;
+    createLabel?: string;
+  }>(),
+  {
+    createLabel: "新建对话",
+  },
+);
 
 const emit = defineEmits<{
   create: [];
@@ -25,7 +28,9 @@ const railRef = ref<HTMLElement | null>(null);
 const menuRef = ref<HTMLElement | null>(null);
 const openMenuSessionId = ref<string | null>(null);
 const menuPosition = ref({ top: 0, left: 0 });
-const openMenuSession = computed(() => props.sessions.find((session) => session.id === openMenuSessionId.value) ?? null);
+const openMenuSession = computed(
+  () => props.sessions.find((session) => session.id === openMenuSessionId.value) ?? null,
+);
 
 function toggleMenu(sessionId: string, event: Event): void {
   if (openMenuSessionId.value === sessionId) {
@@ -79,7 +84,9 @@ function requestRenameOpenSession(): void {
 
 function requestDelete(session: ChatSession): void {
   closeMenu();
-  const confirmed = window.confirm(`确定删除会话“${session.title}”吗？此操作不会影响其他模块的会话。`);
+  const confirmed = window.confirm(
+    `确定删除会话“${session.title}”吗？此操作不会影响其他模块的会话。`,
+  );
   if (!confirmed) {
     return;
   }
@@ -139,12 +146,19 @@ onBeforeUnmount(() => {
       </button>
     </div>
 
+    <div v-if="$slots.controls" class="rail-controls">
+      <slot name="controls" />
+    </div>
+
     <div class="session-list">
       <article
         v-for="session in props.sessions"
         :key="session.id"
         class="session-item"
-        :class="{ active: session.id === activeSessionId, 'menu-open': openMenuSessionId === session.id }"
+        :class="{
+          active: session.id === activeSessionId,
+          'menu-open': openMenuSessionId === session.id,
+        }"
       >
         <button
           type="button"
@@ -247,6 +261,11 @@ onBeforeUnmount(() => {
   background: #edf6f1;
 }
 
+.rail-controls {
+  flex: none;
+  min-width: 0;
+}
+
 .session-list {
   flex: 1;
   min-height: 0;
@@ -267,7 +286,9 @@ onBeforeUnmount(() => {
   border-radius: 12px;
   background: transparent;
   color: #555951;
-  transition: border-color 0.14s ease, background 0.14s ease;
+  transition:
+    border-color 0.14s ease,
+    background 0.14s ease;
 }
 
 .session-item:hover,
@@ -337,7 +358,10 @@ onBeforeUnmount(() => {
   color: #667066;
   opacity: 0;
   transform: translateX(2px);
-  transition: opacity 0.14s ease, transform 0.14s ease, background 0.14s ease;
+  transition:
+    opacity 0.14s ease,
+    transform 0.14s ease,
+    background 0.14s ease;
 }
 
 .session-item:hover .more-btn,

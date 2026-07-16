@@ -11,6 +11,8 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   openCitationSource: [payload: { citation: CitationItem; message: ChatMessage }];
+  openProcessing: [message: ChatMessage];
+  businessPrompt: [message: string];
 }>();
 
 const scrollRef = ref<HTMLElement | null>(null);
@@ -78,6 +80,8 @@ function scrollToBottom(behavior: ScrollBehavior = "smooth"): void {
         :key="message.id"
         :message="message"
         @open-citation-source="emit('openCitationSource', $event)"
+        @open-processing="emit('openProcessing', $event)"
+        @business-prompt="emit('businessPrompt', $event)"
       />
     </div>
     <div ref="bottomAnchorRef" class="scroll-anchor" aria-hidden="true" />
@@ -104,7 +108,7 @@ function scrollToBottom(behavior: ScrollBehavior = "smooth"): void {
 .message-list {
   display: grid;
   gap: 16px;
-  width: min(100%, clamp(1080px, 86vw, 1580px));
+  width: min(100%, 1040px);
   margin: 0 auto;
   padding: 14px clamp(18px, 1.8vw, 34px) 24px;
 }
