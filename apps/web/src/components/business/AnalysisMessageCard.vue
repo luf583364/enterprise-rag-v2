@@ -1,13 +1,27 @@
 <script setup lang="ts">
-import { computed } from "vue";
-import { Clock3, Database, Download, ShieldCheck } from "@lucide/vue";
+import { computed, ref } from "vue";
+import { BookOpen, Clock3, Database, Download, Eye, ShieldCheck } from "@lucide/vue";
 import type { EChartsCoreOption } from "echarts/core";
 
 import DynamicResultTable from "@/components/DynamicResultTable.vue";
+import AnalysisEvidenceTrace from "@/components/business/AnalysisEvidenceTrace.vue";
+import ReportPreviewDrawer from "@/components/business/ReportPreviewDrawer.vue";
+import { freezeAnalysisReport, requestAnalysisDetails } from "@/api/business";
+import {
+  createReportExport,
+  downloadReportExport,
+  getReportPreview,
+  getReportPreviewHtml,
+  type ReportPreviewModel,
+  type ReportSnapshotSummary,
+} from "@/api/reportExport";
 import ChartPanel from "@/modules/console/components/ChartPanel.vue";
 import MetricCard from "@/modules/console/components/MetricCard.vue";
+import { useAuthStore } from "@/stores/auth";
+import type { CitationItem } from "@/types/events";
 import type {
   AnalysisTable,
+  AnalysisDetailPage,
   AnalyticsKpi,
   BusinessAnalyticsResponse,
   ChartPayload,
@@ -21,14 +35,57 @@ const props = withDefaults(
   { response: null, loading: false },
 );
 
-const emit = defineEmits<{ export: [] }>();
+const detailPage = ref<AnalysisDetailPage | null>(null);
+const detailLoading = ref(false);
+const detailError = ref("");
+const detailModalOpen = ref(false);
+const exportStatus = ref("");
+const exportLoading = ref(false);
+const frozenReport = ref<ReportSnapshotSummary | null>(null);
+const reportPreview = ref<ReportPreviewModel | null>(null);
+const reportPreviewHtml = ref("");
+const reportPreviewError = ref("");
+const reportPreviewOpen = ref(false);
+const reportPreviewStatus = ref<"idle" | "loading" | "ready" | "failed">("idle");
+let frozenReportRequest: Promise<ReportSnapshotSummary> | null = null;
+const DETAIL_PAGE_SIZE = 20;
 
 const result = computed(() => props.response?.result ?? null);
-const visualCharts = computed(() =>
-  (result.value?.charts ?? [])
-    .map((chart, index) => ({ chart, table: result.value?.tables[index] }))
-    .filter(({ chart }) => chart.chart_type !== "table"),
-);
+const knowledgeEnrichment = computed(() => result.value?.knowledge_enrichment ?? null);
+const presentation = computed(() => result.value?.presentation ?? null);
+const primaryTable = computed(() => {
+  const tables = result.value?.tables ?? [];
+  const index = presentation.value?.primary_table_index;
+  return index === null || index === undefined ? (tables[0] ?? null) : (tables[index] ?? null);
+});
+const primaryChart = computed(() => {
+  const spec = presentation.value;
+  if (spec?.primary_chart === "none") return null;
+  if (spec?.primary_chart === "comparison_bar") {
+    return { kind: "comparison_bar" as const, chart: null, table: primaryTable.value };
+  }
+  if (spec) {
+    const chart =
+      (spec.primary_chart_index === null
+        ? null
+        : result.value?.charts[spec.primary_chart_index ?? -1]) ??
+      result.value?.charts.find((candidate) => candidate.chart_type === spec.primary_chart) ??
+      result.value?.charts.find((candidate) => candidate.chart_type !== "table") ??
+      null;
+    return chart ? { kind: spec.primary_chart, chart, table: primaryTable.value } : null;
+  }
+  const chart = result.value?.charts.find((candidate) => candidate.chart_type !== "table");
+  if (!chart || chart.chart_type === "table") return null;
+  return { kind: chart.chart_type, chart, table: primaryTable.value };
+});
+const detailPageNumber = computed(() => {
+  if (!detailPage.value) return 1;
+  return Math.floor(detailPage.value.offset / DETAIL_PAGE_SIZE) + 1;
+});
+const detailPageCount = computed(() => {
+  if (!detailPage.value) return 1;
+  return Math.max(1, Math.ceil(detailPage.value.total_rows / DETAIL_PAGE_SIZE));
+});
 
 const METRIC_LABELS: Record<string, string> = {
   sales_amount_total: "销售额",
@@ -56,6 +113,7 @@ function metricTone(metricId: string): "blue" | "success" | "warning" | "purple"
 }
 
 function kpiValue(kpi: AnalyticsKpi): string {
+  if (kpi.value === null) return "—";
   const formatted = formatDecimalString(kpi.value);
   if (kpi.metric_id === "sales_amount_total" || kpi.metric_id === "avg_order_value") {
     return `¥${formatted}`;
@@ -82,19 +140,43 @@ function formatDecimalString(value: string): string {
   return `${sign}${grouped}${decimal === undefined ? "" : `.${decimal}`}`;
 }
 
-function chartTitle(chart: ChartPayload, table?: AnalysisTable): string {
+function chartTitle(chart: ChartPayload | null, table?: AnalysisTable | null): string {
+  if (presentation.value?.title) return presentation.value.title;
   if (table?.title) return table.title;
-  return chart.chart_type === "line"
+  return chart?.chart_type === "line"
     ? "时间趋势"
-    : chart.chart_type === "pie"
+    : chart?.chart_type === "pie"
       ? "占比分布"
       : "排名分析";
 }
 
-function chartOption(chart: ChartPayload, table?: AnalysisTable): EChartsCoreOption {
-  if (chart.chart_type === "line") return lineOption(chart);
-  if (chart.chart_type === "pie") return pieOption(table);
+function chartOption(
+  kind: "line" | "bar" | "pie" | "comparison_bar",
+  chart: ChartPayload | null,
+  table?: AnalysisTable | null,
+): EChartsCoreOption {
+  if (kind === "comparison_bar") return comparisonOption();
+  if (kind === "line" && chart) return lineOption(chart);
+  if (kind === "pie") return pieOption(table ?? undefined);
   return barOption(table);
+}
+
+function comparisonOption(): EChartsCoreOption {
+  const metricId = presentation.value?.primary_metric_id;
+  const kpi = result.value?.kpis.find((item) => item.metric_id === metricId);
+  const labels = presentation.value?.comparison_labels ?? ["对比期间", "当前期间"];
+  return {
+    xAxis: { type: "category", data: labels },
+    yAxis: { type: "value" },
+    series: [
+      {
+        name: metricLabel(metricId ?? "指标"),
+        type: "bar",
+        barMaxWidth: 46,
+        data: [kpi?.previous_value ?? null, kpi?.value ?? null],
+      },
+    ],
+  };
 }
 
 function lineOption(chart: ChartPayload): EChartsCoreOption {
@@ -120,7 +202,7 @@ function lineOption(chart: ChartPayload): EChartsCoreOption {
   };
 }
 
-function barOption(table?: AnalysisTable): EChartsCoreOption {
+function barOption(table?: AnalysisTable | null): EChartsCoreOption {
   const rows = table?.rows ?? [];
   return {
     xAxis: {
@@ -188,6 +270,122 @@ function dateTimeLabel(value: string): string {
         timeZone: "Asia/Shanghai",
       }).format(parsed);
 }
+
+function planRangeLabel(): string {
+  const range = props.response?.decision.plan?.time_range;
+  if (!range) return "待补充统计范围";
+  return `${range.start} 至 ${range.end}`;
+}
+
+function citationTitle(citation: CitationItem): string {
+  return citation.file_name || citation.table_id || citation.file_id || citation.citation_id;
+}
+
+async function loadDetailPage(offset = 0): Promise<void> {
+  const detail = props.response?.detail;
+  if (!detail || detailLoading.value) return;
+  const auth = useAuthStore();
+  if (!auth.isAuthenticated) {
+    detailError.value = "登录会话已失效，请重新登录后查看明细。";
+    return;
+  }
+  detailLoading.value = true;
+  detailError.value = "";
+  try {
+    detailPage.value = await requestAnalysisDetails(detail.detail_id, {
+      apiKey: auth.normalizedApiKey,
+      offset,
+      limit: DETAIL_PAGE_SIZE,
+    });
+  } catch (error) {
+    detailError.value = error instanceof Error ? error.message : "明细加载失败。";
+  } finally {
+    detailLoading.value = false;
+  }
+}
+
+async function openDetailModal(): Promise<void> {
+  detailModalOpen.value = true;
+  if (!detailPage.value) {
+    await loadDetailPage(0);
+  }
+}
+
+function closeDetailModal(): void {
+  if (!detailLoading.value) {
+    detailModalOpen.value = false;
+  }
+}
+
+async function exportAnalysis(): Promise<void> {
+  const detail = props.response?.detail;
+  if (!detail || exportLoading.value) return;
+  const auth = useAuthStore();
+  if (!auth.isAuthenticated) {
+    exportStatus.value = "登录会话已失效，请重新登录后导出。";
+    return;
+  }
+  exportLoading.value = true;
+  exportStatus.value = "正在固化分析快照...";
+  try {
+    const report = await ensureFrozenReport();
+    exportStatus.value = "正在生成 XLSX...";
+    const artifact = await createReportExport(report, "xlsx", {
+      headers: auth.authHeaders(),
+    });
+    await downloadReportExport(artifact, { headers: auth.authHeaders() });
+    exportStatus.value = "导出已完成。";
+  } catch (error) {
+    exportStatus.value = error instanceof Error ? error.message : "导出失败。";
+  } finally {
+    exportLoading.value = false;
+  }
+}
+
+async function ensureFrozenReport(): Promise<ReportSnapshotSummary> {
+  if (frozenReport.value) return frozenReport.value;
+  if (frozenReportRequest) return frozenReportRequest;
+  const detail = props.response?.detail;
+  if (!detail) throw new Error("当前分析没有可固化的冻结明细。");
+  const auth = useAuthStore();
+  if (!auth.isAuthenticated) throw new Error("登录会话已失效，请重新登录后重试。");
+
+  frozenReportRequest = freezeAnalysisReport(detail.detail_id, {
+    apiKey: auth.normalizedApiKey,
+  });
+  try {
+    frozenReport.value = await frozenReportRequest;
+    return frozenReport.value;
+  } finally {
+    frozenReportRequest = null;
+  }
+}
+
+async function openReportPreview(): Promise<void> {
+  if (reportPreviewStatus.value === "loading") return;
+  reportPreviewOpen.value = true;
+  reportPreviewStatus.value = "loading";
+  reportPreviewError.value = "";
+  const auth = useAuthStore();
+  try {
+    const report = await ensureFrozenReport();
+    const options = { headers: auth.authHeaders() };
+    const [model, html] = await Promise.all([
+      getReportPreview(report.report_id, options),
+      getReportPreviewHtml(report.report_id, options),
+    ]);
+    reportPreview.value = model;
+    reportPreviewHtml.value = html;
+    reportPreviewStatus.value = "ready";
+  } catch (error) {
+    reportPreviewError.value = error instanceof Error ? error.message : "报告预览失败。";
+    reportPreviewStatus.value = "failed";
+  }
+}
+
+function closeReportPreview(): void {
+  reportPreviewOpen.value = false;
+}
 </script>
 
 <template>
@@ -207,14 +405,20 @@ function dateTimeLabel(value: string): string {
       <header class="analysis-card__head">
         <div>
           <p class="analysis-card__eyebrow"><ShieldCheck :size="14" /> 确定性分析</p>
-          <h2>分析结果</h2>
+          <h2>{{ presentation?.title ?? "分析结果" }}</h2>
         </div>
         <span v-if="props.response.fallback_used" class="analysis-card__badge">模板已回退</span>
       </header>
 
-      <p class="analysis-card__narrative">{{ props.response.narrative }}</p>
+      <div v-if="result" class="analysis-card__context">
+        <span>{{ planRangeLabel() }}</span>
+        <span>{{ props.response.source.source_name }}</span>
+      </div>
 
-      <div v-if="result?.kpis.length" class="analysis-card__metrics">
+      <div
+        v-if="result?.kpis.length && presentation?.show_kpis !== false"
+        class="analysis-card__metrics"
+      >
         <MetricCard
           v-for="kpi in result.kpis"
           :key="kpi.metric_id"
@@ -227,28 +431,72 @@ function dateTimeLabel(value: string): string {
         />
       </div>
 
-      <div v-if="visualCharts.length" class="analysis-card__charts">
+      <div v-if="primaryChart" class="analysis-card__charts">
         <ChartPanel
-          v-for="({ chart, table }, index) in visualCharts"
-          :key="`${chart.chart_type}-${index}`"
-          :title="chartTitle(chart, table)"
+          :title="chartTitle(primaryChart.chart, primaryChart.table)"
           :subtitle="`${result?.row_count ?? 0} 条有效记录`"
           :time-range="result ? dateTimeLabel(result.data_as_of) : ''"
-          :option="chartOption(chart, table)"
-          :empty="(table?.rows.length ?? 0) === 0"
+          :option="chartOption(primaryChart.kind, primaryChart.chart, primaryChart.table)"
+          :empty="(primaryChart.table?.rows.length ?? 0) === 0"
           :height="280"
         />
       </div>
 
-      <div v-if="result?.tables.length" class="analysis-card__tables">
+      <div v-if="result" class="analysis-card__summary">
+        <p>{{ presentation?.summary ?? "本次结果由受治理查询确定性计算。" }}</p>
+        <details v-if="props.response.narrative">
+          <summary>查看完整分析说明</summary>
+          <p class="analysis-card__narrative">{{ props.response.narrative }}</p>
+        </details>
+      </div>
+
+      <AnalysisEvidenceTrace v-if="result?.analysis_trace" :trace="result.analysis_trace" />
+
+      <div v-if="primaryTable" class="analysis-card__tables">
         <DynamicResultTable
-          v-for="(table, index) in result.tables"
-          :key="`${table.title ?? 'table'}-${index}`"
-          :title="table.title ?? '分析明细'"
-          :columns="table.columns"
-          :rows="table.rows"
+          :title="primaryTable.title ?? '分析明细'"
+          :columns="primaryTable.columns"
+          :rows="primaryTable.rows"
         />
       </div>
+
+      <section v-if="props.response.detail" class="analysis-card__details">
+        <div class="analysis-card__details-head">
+          <div>
+            <strong>范围内明细</strong>
+            <small>{{ props.response.detail.total_rows }} 条 · 仅显示权限允许字段</small>
+          </div>
+          <button
+            type="button"
+            :disabled="detailLoading"
+            @click="openDetailModal"
+          >
+            {{ detailLoading ? "加载中..." : "查看明细" }}
+          </button>
+        </div>
+      </section>
+
+      <aside
+        v-if="knowledgeEnrichment"
+        class="analysis-card__knowledge"
+        aria-label="知识库背景信息"
+      >
+        <header>
+          <span><BookOpen :size="18" /> 知识库背景</span>
+          <small>{{ knowledgeEnrichment.citations.length }} 条引用</small>
+        </header>
+        <p class="analysis-card__disclaimer">{{ knowledgeEnrichment.disclaimer }}</p>
+        <p class="analysis-card__knowledge-status">{{ knowledgeEnrichment.message }}</p>
+        <ul v-if="knowledgeEnrichment.citations.length">
+          <li v-for="citation in knowledgeEnrichment.citations" :key="citation.citation_id">
+            <div>
+              <b>{{ citationTitle(citation) }}</b>
+              <small v-if="citation.page">第 {{ citation.page }} 页</small>
+            </div>
+            <p v-if="citation.preview_text">{{ citation.preview_text }}</p>
+          </li>
+        </ul>
+      </aside>
 
       <footer v-if="result" class="analysis-card__meta">
         <div>
@@ -257,8 +505,97 @@ function dateTimeLabel(value: string): string {
             <Database :size="15" /> 数据来源 {{ result.source_query_ids.length }} 项受治理查询
           </span>
         </div>
-        <button type="button" @click="emit('export')"><Download :size="16" /> 导出</button>
+        <div class="analysis-card__export-action">
+          <small v-if="exportStatus">{{ exportStatus }}</small>
+          <button
+            type="button"
+            :disabled="!props.response.detail || reportPreviewStatus === 'loading'"
+            @click="openReportPreview"
+          >
+            <Eye :size="16" />
+            {{ reportPreviewStatus === "loading" ? "预览生成中..." : "预览正式报告" }}
+          </button>
+          <button
+            type="button"
+            :disabled="!props.response.detail || exportLoading"
+            @click="exportAnalysis"
+          >
+            <Download :size="16" /> {{ exportLoading ? "导出中..." : "导出 XLSX" }}
+          </button>
+        </div>
       </footer>
+
+      <Teleport to="body">
+        <div
+          v-if="detailModalOpen"
+          class="analysis-detail-modal-backdrop"
+          @click.self="closeDetailModal"
+        >
+          <section
+            class="analysis-detail-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="analysis-detail-modal-title"
+          >
+            <header class="analysis-detail-modal__head">
+              <div>
+                <p>范围内明细</p>
+                <h3 id="analysis-detail-modal-title">全部可访问数据</h3>
+                <span>{{ detailPage?.total_rows ?? props.response.detail?.total_rows ?? 0 }} 条记录 · 每页 20 条</span>
+              </div>
+              <button type="button" title="关闭明细" :disabled="detailLoading" @click="closeDetailModal">×</button>
+            </header>
+
+            <p v-if="detailError" class="analysis-card__details-error">{{ detailError }}</p>
+            <div v-else-if="detailLoading && !detailPage" class="analysis-detail-modal__loading">
+              正在加载第 1 页明细…
+            </div>
+            <template v-else-if="detailPage">
+              <DynamicResultTable
+                :title="`明细记录 · 第 ${detailPageNumber} / ${detailPageCount} 页`"
+                :columns="detailPage.columns"
+                :rows="detailPage.rows"
+              />
+              <footer class="analysis-card__pager">
+                <button
+                  type="button"
+                  :disabled="detailLoading || detailPage.offset === 0"
+                  @click="loadDetailPage(Math.max(0, detailPage.offset - DETAIL_PAGE_SIZE))"
+                >
+                  上一页
+                </button>
+                <span>
+                  第 {{ detailPageNumber }} / {{ detailPageCount }} 页 · 显示
+                  {{ detailPage.offset + 1 }}–{{
+                    Math.min(detailPage.offset + detailPage.rows.length, detailPage.total_rows)
+                  }} / {{ detailPage.total_rows }} 条
+                </span>
+                <button
+                  type="button"
+                  :disabled="
+                    detailLoading || detailPage.offset + detailPage.rows.length >= detailPage.total_rows
+                  "
+                  @click="loadDetailPage(detailPage.offset + DETAIL_PAGE_SIZE)"
+                >
+                  {{ detailLoading ? "加载中…" : "下一页" }}
+                </button>
+              </footer>
+            </template>
+          </section>
+        </div>
+      </Teleport>
+
+      <ReportPreviewDrawer
+        :open="reportPreviewOpen"
+        :status="reportPreviewStatus"
+        :html="reportPreviewHtml"
+        :error="reportPreviewError"
+        :report-title="reportPreview?.report.title"
+        :period-label="reportPreview?.report.period_label"
+        :data-as-of="reportPreview?.data_as_of"
+        @close="closeReportPreview"
+        @retry="openReportPreview"
+      />
     </template>
   </section>
 </template>
@@ -289,6 +626,19 @@ function dateTimeLabel(value: string): string {
 .analysis-card__narrative,
 .analysis-card__loading-copy p {
   margin: 0;
+}
+
+.analysis-card__context {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  color: var(--c-text-sub);
+  font-size: 12px;
+}
+
+.analysis-card__context span + span::before {
+  content: "·";
+  margin-right: 16px;
 }
 
 .analysis-card__eyebrow {
@@ -324,6 +674,38 @@ function dateTimeLabel(value: string): string {
   white-space: pre-line;
 }
 
+.analysis-card__summary {
+  border: 1px solid var(--c-border);
+  border-radius: 12px;
+  background: rgba(47, 109, 85, 0.035);
+  padding: 12px 14px;
+}
+
+.analysis-card__summary > p,
+.analysis-card__summary details p {
+  margin: 0;
+}
+
+.analysis-card__summary > p {
+  line-height: 1.65;
+}
+
+.analysis-card__summary details {
+  margin-top: 8px;
+}
+
+.analysis-card__summary summary {
+  width: fit-content;
+  cursor: pointer;
+  color: var(--c-brand);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.analysis-card__summary details .analysis-card__narrative {
+  margin-top: 10px;
+}
+
 .analysis-card__metrics {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
@@ -339,6 +721,219 @@ function dateTimeLabel(value: string): string {
 .analysis-card__tables {
   display: grid;
   gap: 12px;
+}
+
+.analysis-card__details {
+  display: grid;
+  gap: 10px;
+  border-top: 1px solid var(--c-border);
+  padding-top: 14px;
+}
+
+.analysis-card__details-head,
+.analysis-card__pager {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.analysis-card__details-head > div {
+  display: grid;
+  gap: 2px;
+}
+
+.analysis-card__details-head small,
+.analysis-card__pager,
+.analysis-card__details-error {
+  color: var(--c-text-sub);
+  font-size: 12px;
+}
+
+.analysis-card__details-head button,
+.analysis-card__pager button {
+  border: 1px solid var(--c-border-strong);
+  border-radius: 8px;
+  background: #fff;
+  padding: 7px 11px;
+  color: var(--c-text);
+  font-weight: 700;
+}
+
+.analysis-card__details-head button:disabled,
+.analysis-card__pager button:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
+.analysis-card__details-error {
+  margin: 0;
+  color: var(--c-danger);
+}
+
+.analysis-detail-modal-backdrop {
+  position: fixed;
+  z-index: 80;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: rgba(27, 31, 27, 0.42);
+  padding: 28px;
+}
+
+.analysis-detail-modal {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: 16px;
+  width: min(1240px, 94vw);
+  max-height: min(780px, 88vh);
+  overflow: hidden;
+  border: 1px solid rgba(47, 109, 85, 0.18);
+  border-radius: 18px;
+  background: #fffefa;
+  box-shadow: 0 24px 68px rgba(22, 28, 23, 0.26);
+  padding: 22px;
+}
+
+.analysis-detail-modal__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 18px;
+  border-bottom: 1px solid var(--c-border);
+  padding-bottom: 14px;
+}
+
+.analysis-detail-modal__head p,
+.analysis-detail-modal__head h3,
+.analysis-detail-modal__head span {
+  margin: 0;
+}
+
+.analysis-detail-modal__head p {
+  color: var(--c-brand);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+}
+
+.analysis-detail-modal__head h3 {
+  margin-top: 3px;
+  color: var(--c-text);
+  font-size: 21px;
+}
+
+.analysis-detail-modal__head span {
+  display: block;
+  margin-top: 5px;
+  color: var(--c-text-sub);
+  font-size: 12px;
+}
+
+.analysis-detail-modal__head button {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: 1px solid var(--c-border-strong);
+  border-radius: 9px;
+  background: #fff;
+  color: var(--c-text-sub);
+  font-size: 22px;
+  line-height: 1;
+}
+
+.analysis-detail-modal__head button:hover:not(:disabled) {
+  border-color: var(--c-brand);
+  color: var(--c-brand);
+}
+
+.analysis-detail-modal__loading {
+  display: grid;
+  min-height: 240px;
+  place-items: center;
+  color: var(--c-text-sub);
+  font-size: 14px;
+}
+
+.analysis-detail-modal :deep(.result-table) {
+  max-height: 100%;
+  margin: 0;
+}
+
+.analysis-detail-modal :deep(.result-table__scroll) {
+  max-height: min(510px, 56vh);
+  overflow: auto;
+}
+
+.analysis-detail-modal .analysis-card__pager {
+  border-top: 1px solid var(--c-border);
+  padding-top: 14px;
+}
+
+.analysis-card__knowledge {
+  display: grid;
+  gap: 10px;
+  border: 1px solid rgba(47, 109, 85, 0.25);
+  border-radius: 14px;
+  background: linear-gradient(135deg, rgba(47, 109, 85, 0.08), rgba(47, 109, 85, 0.02));
+  padding: 15px 16px;
+}
+
+.analysis-card__knowledge > header,
+.analysis-card__knowledge > header span,
+.analysis-card__knowledge li > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.analysis-card__knowledge > header span {
+  justify-content: flex-start;
+  color: var(--c-brand);
+  font-weight: 800;
+}
+
+.analysis-card__knowledge small {
+  color: var(--c-text-sub);
+  font-size: 11px;
+}
+
+.analysis-card__disclaimer {
+  margin: 0;
+  color: var(--c-text-sub);
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.analysis-card__knowledge-status {
+  margin: 0;
+  color: var(--c-text);
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.analysis-card__knowledge ul {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.analysis-card__knowledge li {
+  display: grid;
+  gap: 5px;
+  border-top: 1px solid rgba(47, 109, 85, 0.16);
+  padding-top: 9px;
+}
+
+.analysis-card__knowledge li p {
+  margin: 0;
+  color: var(--c-text-sub);
+  font-size: 12px;
+  line-height: 1.55;
 }
 
 .analysis-card__meta {
@@ -378,6 +973,17 @@ function dateTimeLabel(value: string): string {
   color: var(--c-brand);
 }
 
+.analysis-card__export-action {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.analysis-card__export-action small {
+  color: var(--c-text-sub);
+  font-size: 11px;
+}
+
 .analysis-card__loading-copy {
   justify-content: flex-start;
 }
@@ -415,6 +1021,27 @@ function dateTimeLabel(value: string): string {
 
   .analysis-card__meta button {
     justify-content: center;
+    width: 100%;
+  }
+
+  .analysis-detail-modal-backdrop {
+    align-items: end;
+    padding: 10px;
+  }
+
+  .analysis-detail-modal {
+    width: 100%;
+    max-height: 92vh;
+    border-radius: 16px;
+    padding: 16px;
+  }
+
+  .analysis-card__pager {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .analysis-card__pager button {
     width: 100%;
   }
 }

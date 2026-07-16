@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; font-src 'none'; script-src 'none'; connect-src 'none'; frame-ancestors 'self'; base-uri 'none'; form-action 'none'">
+    <title>{{ model.report.title }}</title>
+    <style>{{ report_css }}
+      @media print { {{ report_print_css }} }
+    </style>
+  </head>
+  <body>
+    <main class="report-shell">
+      <header class="report-cover">
+        <div>
+          <p class="eyebrow">BUSINESS ANALYSIS · FROZEN SNAPSHOT</p>
+          <h1>{{ model.report.title }}</h1>
+          <p class="subtitle">{{ model.report.subtitle }}</p>
+        </div>
+        <dl class="cover-meta">
+          <div><dt>统计周期</dt><dd>{{ model.report.period_label }}</dd></div>
+          <div><dt>数据截止</dt><dd>{{ model.report.data_as_of }}</dd></div>
+          <div><dt>数据来源</dt><dd>{{ model.report.source_name }}</dd></div>
+        </dl>
+      </header>
+
+      {% if kpis %}
+      <section class="section-block" aria-labelledby="kpi-title">
+        <div class="section-heading"><span>01</span><h2 id="kpi-title">核心指标</h2></div>
+        <div class="kpi-grid">
+          {% for kpi in kpis %}
+          <article class="kpi-card">
+            <p>{{ kpi.label }}</p>
+            <strong>{{ kpi.display_value }}{% if kpi.unit %}<small>{{ kpi.unit }}</small>{% endif %}</strong>
+            {% if kpi.comparison_rate %}<span>对比 {{ kpi.comparison_rate }}%</span>{% endif %}
+          </article>
+          {% endfor %}
+        </div>
+      </section>
+      {% endif %}
+
+      {% if charts %}
+      <section class="section-block" aria-labelledby="chart-title">
+        <div class="section-heading"><span>02</span><h2 id="chart-title">主要图表</h2></div>
+        <div class="chart-grid">
+          {% for chart in charts %}
+          <article class="chart-card">
+            <h3>{{ chart.title }}</h3>
+            {% if chart.data_uri %}
+              <img src="{{ chart.data_uri }}" alt="{{ chart.title }}静态图表">
+            {% else %}
+              <p class="notice">{{ chart.warning }}</p>
+              {% if chart.fallback_table %}
+                <div class="table-scroll">
+                  <table>
+                    <thead><tr>{% for column in chart.fallback_table.columns %}<th>{{ column }}</th>{% endfor %}</tr></thead>
+                    <tbody>{% for row in chart.fallback_table.rows[:20] %}<tr>{% for cell in row %}<td>{{ cell if cell is not none else '—' }}</td>{% endfor %}</tr>{% endfor %}</tbody>
+                  </table>
+                </div>
+              {% endif %}
+            {% endif %}
+            {% if chart.data_uri and chart.warning %}<p class="chart-note">{{ chart.warning }}</p>{% endif %}
+          </article>
+          {% endfor %}
+        </div>
+      </section>
+      {% endif %}
+
+      <section class="section-block" aria-labelledby="narrative-title">
+        <div class="section-heading"><span>03</span><h2 id="narrative-title">分析摘要</h2></div>
+        <div class="narrative">{{ model.executive_summary.narrative }}</div>
+      </section>
+
+      {% if tables %}
+      <section class="section-block" aria-labelledby="table-title">
+        <div class="section-heading"><span>04</span><h2 id="table-title">业务数据表</h2></div>
+        {% for table in tables %}
+        <article class="data-table">
+          <header><h3>{{ table.title }}</h3><span>{{ table.total_rows }} 行</span></header>
+          <div class="table-scroll">
+            <table>
+              <thead><tr>{% for column in table.columns %}<th>{{ column }}</th>{% endfor %}</tr></thead>
+              <tbody>{% for row in table.rows[:50] %}<tr>{% for cell in row %}<td>{{ cell if cell is not none else '—' }}</td>{% endfor %}</tr>{% endfor %}</tbody>
+            </table>
+          </div>
+        </article>
+        {% endfor %}
+      </section>
+      {% endif %}
+
+      <section class="section-block" aria-labelledby="detail-title">
+        <div class="section-heading"><span>05</span><h2 id="detail-title">冻结明细</h2></div>
+        {% if model.detail.available %}
+          <p class="section-caption">预览 {{ detail_rows|length }} / {{ model.detail.frozen_row_count }} 行；完整明细请使用受权限控制的分页接口。</p>
+          <div class="table-scroll detail-table">
+            <table>
+              <thead><tr>{% for column in model.detail.columns %}<th>{{ column }}</th>{% endfor %}</tr></thead>
+              <tbody>{% for row in detail_rows %}<tr>{% for cell in row %}<td>{{ cell if cell is not none else '—' }}</td>{% endfor %}</tr>{% endfor %}</tbody>
+            </table>
+          </div>
+        {% else %}
+          <p class="notice">当前快照未冻结明细，预览与导出不会重新查询数据源补齐。</p>
+        {% endif %}
+      </section>
+
+      {% if model.executive_summary.limitations %}
+      <section class="section-block limitations" aria-labelledby="limit-title">
+        <div class="section-heading"><span>06</span><h2 id="limit-title">限制说明</h2></div>
+        <ul>{% for item in model.executive_summary.limitations %}<li>{{ item }}</li>{% endfor %}</ul>
+      </section>
+      {% endif %}
+
+      <footer class="report-footer">
+        <div><span>Snapshot</span><code>{{ model.report.snapshot_content_hash }}</code></div>
+        <div><span>Render</span><code>{{ model.render_input_hash }}</code></div>
+        <p>{{ model.template_id }} / {{ model.template_version }} · {{ model.renderer_version }}</p>
+      </footer>
+    </main>
+  </body>
+</html>

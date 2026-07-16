@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from sqlalchemy import JSON, Boolean, Integer, String, Text
+from sqlalchemy import JSON, Boolean, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.infrastructure.persistence.db import Base
@@ -85,6 +85,7 @@ class IngestionJobRow(Base):
     file_name: Mapped[str] = mapped_column(String(512))
     content_type: Mapped[str] = mapped_column(String(128), default="")
     content_hash: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
+    knowledge_metadata_json: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
     status: Mapped[str] = mapped_column(String(32), index=True)  # IngestionStatus values
     enabled: Mapped[bool] = mapped_column(Boolean, default=True)
     stage: Mapped[str | None] = mapped_column(String(32), nullable=True)  # P1 async progress
@@ -164,6 +165,90 @@ class MessageRow(Base):
     created_at: Mapped[str] = mapped_column(String(64), default="")
 
 
+class UserRow(Base):
+    """Human identity persisted independently of the selected business data source."""
+
+    __tablename__ = "users"
+    __table_args__ = (UniqueConstraint("username", name="uq_users_username"),)
+
+    user_id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    username: Mapped[str] = mapped_column(String(64), index=True)
+    display_name: Mapped[str] = mapped_column(String(128))
+    email: Mapped[str | None] = mapped_column(String(254), nullable=True)
+    department: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    phone: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    position: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    timezone: Mapped[str] = mapped_column(String(64), default="Asia/Shanghai")
+    language: Mapped[str] = mapped_column(String(16), default="zh-CN")
+    role: Mapped[str] = mapped_column(String(32), index=True)
+    password_hash: Mapped[str] = mapped_column(String(512))
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True, index=True)
+    must_change_password: Mapped[bool] = mapped_column(Boolean, default=True)
+    failed_login_count: Mapped[int] = mapped_column(Integer, default=0)
+    locked_until: Mapped[Any | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    last_login_at: Mapped[Any | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[Any] = mapped_column(DateTime(timezone=True))
+    updated_at: Mapped[Any] = mapped_column(DateTime(timezone=True))
+    created_by: Mapped[str | None] = mapped_column(String(36), nullable=True)
+
+
+class UserActivityRow(Base):
+    """Account-level action trail (sign-in, password, profile, admin user CRUD).
+
+    Deliberately separate from `AuditRecord`, which audits governed database
+    queries: the two have different subjects (a user vs a query), different
+    retention needs and different readers. `detail` is a short human label —
+    credentials and payloads must never be written here."""
+
+    __tablename__ = "user_activity_log"
+
+    activity_id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    user_id: Mapped[str] = mapped_column(String(36), index=True)
+    username: Mapped[str] = mapped_column(String(64), default="")
+    action: Mapped[str] = mapped_column(String(48), index=True)
+    module: Mapped[str] = mapped_column(String(32))
+    outcome: Mapped[str] = mapped_column(String(16), index=True)
+    detail: Mapped[str] = mapped_column(String(256), default="")
+    ip_address: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    created_at: Mapped[Any] = mapped_column(DateTime(timezone=True), index=True)
+
+
+class UserPreferenceRow(Base):
+    """Account-level UI preferences; one row per user, written on first save.
+
+    Only preferences that map to real behaviour live here — a toggle without a
+    consumer would be a decorative lie."""
+
+    __tablename__ = "user_preferences"
+
+    user_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("users.user_id", ondelete="CASCADE"), primary_key=True
+    )
+    default_kb_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    page_size: Mapped[int] = mapped_column(Integer, default=20)
+    streaming_output: Mapped[bool] = mapped_column(Boolean, default=True)
+    updated_at: Mapped[Any] = mapped_column(DateTime(timezone=True))
+
+
+class AuthSessionRow(Base):
+    """Server-side browser session; only the SHA-256 token digest is stored."""
+
+    __tablename__ = "auth_sessions"
+    __table_args__ = (UniqueConstraint("token_hash", name="uq_auth_sessions_token_hash"),)
+
+    session_id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    token_hash: Mapped[str] = mapped_column(String(64), index=True)
+    user_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("users.user_id", ondelete="CASCADE"), index=True
+    )
+    created_at: Mapped[Any] = mapped_column(DateTime(timezone=True))
+    expires_at: Mapped[Any] = mapped_column(DateTime(timezone=True), index=True)
+    last_seen_at: Mapped[Any] = mapped_column(DateTime(timezone=True))
+    revoked_at: Mapped[Any | None] = mapped_column(
+        DateTime(timezone=True), nullable=True, index=True
+    )
+
+
 class ReportJobRow(Base):
     """Durable on-demand report job; intentionally separate from ingestion_jobs."""
 
@@ -196,6 +281,11 @@ class ReportSnapshotRow(Base):
     tables_snapshot_json: Mapped[list[Any]] = mapped_column(JSON)
     narrative: Mapped[str] = mapped_column(Text)
     source_query_ids_json: Mapped[list[Any]] = mapped_column(JSON)
+    plans_snapshot_json: Mapped[list[Any]] = mapped_column(JSON, default=list)
+    detail_projection_json: Mapped[list[Any]] = mapped_column(JSON, default=list)
+    source_snapshot_json: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
+    metric_versions_json: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
+    trace_id: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
     release_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
     workspace_mode: Mapped[str] = mapped_column(String(16), default="business")
     created_at: Mapped[str] = mapped_column(String(64), index=True)
@@ -205,6 +295,33 @@ class ReportSnapshotRow(Base):
     export_artifacts_json: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
     content_hash: Mapped[str] = mapped_column(String(64), index=True)
     is_latest: Mapped[bool] = mapped_column(Boolean, default=True, index=True)
+
+
+class ExportArtifactRow(Base):
+    """One durable record per business report export attempt."""
+
+    __tablename__ = "report_export_artifacts"
+
+    artifact_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    report_id: Mapped[str] = mapped_column(String(64), index=True)
+    format: Mapped[str] = mapped_column(String(16), index=True)
+    file_path: Mapped[str] = mapped_column(Text, default="")
+    file_size_bytes: Mapped[int] = mapped_column(Integer, default=0)
+    content_hash: Mapped[str] = mapped_column(String(64), index=True)
+    created_at: Mapped[str] = mapped_column(String(64), index=True)
+    created_by: Mapped[str] = mapped_column(String(128))
+    row_count: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    status: Mapped[str] = mapped_column(String(16), index=True)
+    snapshot_content_hash: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    render_input_hash: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    template_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    template_version: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    renderer_version: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    artifact_sha256: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    media_type: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    byte_size: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    artifact_rendered_at: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    artifact_requested_by: Mapped[str | None] = mapped_column(String(128), nullable=True)
 
 
 class ExperimentRunRow(Base):

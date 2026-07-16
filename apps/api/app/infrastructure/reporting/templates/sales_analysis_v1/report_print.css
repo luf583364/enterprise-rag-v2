@@ -1,0 +1,6 @@
+@page { size: A4 portrait; margin: 14mm; }
+body { background: #fff; }
+.report-shell { width: 100%; margin: 0; border: 0; box-shadow: none; }
+.report-cover, .section-block, .chart-card, .data-table { break-inside: avoid; }
+.table-scroll { overflow: visible; }
+.report-footer { print-color-adjust: exact; -webkit-print-color-adjust: exact; }

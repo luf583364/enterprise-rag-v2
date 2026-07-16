@@ -42,6 +42,12 @@ data/app.db
 data/smoke_db.db
 data/smoke_releases/
 apps/api/data/sales_smoke.db
+apps/api/data/lf_ceshi_analytics.db
+apps/api/data/report_exports/
+data/backups/
+
+# local agent execution plans (canonical plans live under docs/plans/)
+.planning/
 
 # os / editor
 .DS_Store

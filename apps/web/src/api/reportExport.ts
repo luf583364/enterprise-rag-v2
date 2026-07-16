@@ -1,0 +1,228 @@
+export type ReportExportFormat = "markdown" | "html" | "csv" | "xlsx" | "pdf";
+
+export interface ReportSnapshotSummary {
+  report_id: string;
+  report_type: string;
+  period_type: "day" | "week" | "month" | "quarter" | "half_year" | "year" | "custom";
+  period_start: string;
+  period_end: string;
+  data_as_of: string;
+  created_at: string;
+  created_by: string;
+  created_by_role: string;
+  status: "ready";
+  content_hash: string;
+  is_latest: boolean;
+}
+
+export interface ReportExportArtifact {
+  artifact_id: string;
+  report_id: string;
+  format: ReportExportFormat;
+  file_size_bytes: number;
+  content_hash: string;
+  created_at: string;
+  created_by: string;
+  row_count: number | null;
+  status: "ready" | "denied" | "failed";
+  snapshot_content_hash?: string | null;
+  render_input_hash?: string | null;
+  template_id?: string | null;
+  template_version?: string | null;
+  renderer_version?: string | null;
+  artifact_sha256?: string | null;
+  media_type?: string | null;
+  byte_size?: number | null;
+  artifact_rendered_at?: string | null;
+  artifact_requested_by?: string | null;
+}
+
+export interface ReportPreviewHeader {
+  report_id: string;
+  title: string;
+  subtitle: string;
+  report_type: string;
+  period_label: string;
+  period_start: string;
+  period_end: string;
+  data_as_of: string;
+  source_name: string;
+  source_version: string;
+  snapshot_content_hash: string;
+  trace_id: string | null;
+  report_created_at: string;
+  report_created_by: string;
+  report_created_by_role: string;
+}
+
+export interface ReportPreviewKpi {
+  metric_id: string;
+  label: string;
+  raw_decimal_string: string | null;
+  display_value: string;
+  unit: string | null;
+  comparison_value: string | null;
+  comparison_rate: string | null;
+  status: string;
+}
+
+export interface ReportPreviewChartSeries {
+  name: string;
+  decimal_values: string[];
+  display_values: string[];
+}
+
+export interface ReportPreviewChart {
+  chart_id: string;
+  title: string;
+  chart_type: "line" | "bar" | "pie" | "table";
+  labels: string[];
+  series: ReportPreviewChartSeries[];
+  unit: string | null;
+  x_axis_label: string | null;
+  y_axis_label: string | null;
+  render_warning: string | null;
+}
+
+export interface ReportPreviewTable {
+  table_id: string;
+  title: string;
+  columns: string[];
+  rows: unknown[][];
+  total_rows: number;
+  is_detail: boolean;
+  render_warning: string | null;
+}
+
+export interface ReportPreviewModel {
+  schema_version: number;
+  template_id: string;
+  template_version: string;
+  renderer_version: string;
+  render_input_hash: string;
+  report: ReportPreviewHeader;
+  executive_summary: { narrative: string; limitations: string[] };
+  kpis: ReportPreviewKpi[];
+  charts: ReportPreviewChart[];
+  tables: ReportPreviewTable[];
+  detail: {
+    available: boolean;
+    unavailable_reason: string | null;
+    frozen_row_count: number;
+    columns: string[];
+    preview_rows: unknown[][];
+  };
+  data_as_of: string;
+  source: Record<string, unknown>;
+  limitations: string[];
+}
+
+export interface ReportExportOptions {
+  headers?: HeadersInit;
+  signal?: AbortSignal;
+}
+
+export class ReportExportApiError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+  ) {
+    super(message);
+    this.name = "ReportExportApiError";
+  }
+}
+
+export async function listReportSnapshots(
+  options: ReportExportOptions = {},
+): Promise<ReportSnapshotSummary[]> {
+  const response = await fetch("/api/reports", {
+    headers: { Accept: "application/json", ...options.headers },
+    signal: options.signal,
+  });
+  return parseJson<ReportSnapshotSummary[]>(response);
+}
+
+export async function createReportExport(
+  report: ReportSnapshotSummary,
+  format: Exclude<ReportExportFormat, "pdf">,
+  options: ReportExportOptions = {},
+): Promise<ReportExportArtifact> {
+  const response = await fetch(`/api/reports/${encodeURIComponent(report.report_id)}/export`, {
+    method: "POST",
+    headers: {
+      Accept: "application/json",
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+    body: JSON.stringify({ format, role: report.created_by_role, created_by: report.created_by }),
+    signal: options.signal,
+  });
+  return parseJson<ReportExportArtifact>(response);
+}
+
+export async function getReportPreview(
+  reportId: string,
+  options: ReportExportOptions = {},
+): Promise<ReportPreviewModel> {
+  const response = await fetch(`/api/reports/${encodeURIComponent(reportId)}/preview`, {
+    headers: { Accept: "application/json", ...options.headers },
+    signal: options.signal,
+  });
+  return parseJson<ReportPreviewModel>(response);
+}
+
+export async function getReportPreviewHtml(
+  reportId: string,
+  options: ReportExportOptions = {},
+): Promise<string> {
+  const response = await fetch(`/api/reports/${encodeURIComponent(reportId)}/preview.html`, {
+    headers: { Accept: "text/html", ...options.headers },
+    signal: options.signal,
+  });
+  if (!response.ok)
+    throw new ReportExportApiError(await responseMessage(response), response.status);
+  return response.text();
+}
+
+export async function downloadReportExport(
+  artifact: ReportExportArtifact,
+  options: ReportExportOptions = {},
+): Promise<void> {
+  const response = await fetch(
+    `/api/reports/${encodeURIComponent(artifact.report_id)}/export/${encodeURIComponent(artifact.artifact_id)}/download`,
+    { headers: options.headers, signal: options.signal },
+  );
+  if (!response.ok)
+    throw new ReportExportApiError(await responseMessage(response), response.status);
+  const blobUrl = URL.createObjectURL(await response.blob());
+  const anchor = document.createElement("a");
+  anchor.href = blobUrl;
+  anchor.download =
+    dispositionFilename(response.headers.get("content-disposition")) ?? "业务报告导出";
+  anchor.click();
+  URL.revokeObjectURL(blobUrl);
+}
+
+async function parseJson<T>(response: Response): Promise<T> {
+  if (!response.ok)
+    throw new ReportExportApiError(await responseMessage(response), response.status);
+  return (await response.json()) as T;
+}
+
+async function responseMessage(response: Response): Promise<string> {
+  const body = await response.text();
+  if (!body) return `导出请求失败（HTTP ${response.status}）`;
+  try {
+    const parsed = JSON.parse(body) as { detail?: unknown };
+    return typeof parsed.detail === "string" ? parsed.detail : body;
+  } catch {
+    return body;
+  }
+}
+
+function dispositionFilename(value: string | null): string | null {
+  if (!value) return null;
+  const encoded = /filename\*=utf-8''([^;]+)/i.exec(value)?.[1];
+  if (encoded) return decodeURIComponent(encoded);
+  return /filename="?([^";]+)"?/i.exec(value)?.[1] ?? null;
+}

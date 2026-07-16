@@ -122,9 +122,7 @@ def test_table_facts_survive_restart_with_d5_isolation_and_idempotency(tmp_path:
 
 
 @pytest.mark.parametrize("backend", ["memory", "sqlite"])
-def test_ingestion_job_store_finds_non_failed_jobs_by_content_hash(
-    backend: str, tmp_path: Path
-):
+def test_ingestion_job_store_finds_non_failed_jobs_by_content_hash(backend: str, tmp_path: Path):
     store = _job_store(backend, tmp_path)
     store["failed"] = IngestionJob(
         job_id="failed",
@@ -142,6 +140,7 @@ def test_ingestion_job_store_finds_non_failed_jobs_by_content_hash(
         file_name="match.txt",
         content_type="text/plain",
         content_hash="hash-a",
+        knowledge_metadata={"product_master_id": "pm-a"},
     )
     store["other-kb"] = IngestionJob(
         job_id="other-kb",
@@ -165,15 +164,14 @@ def test_ingestion_job_store_finds_non_failed_jobs_by_content_hash(
 
     assert found is not None
     assert found.job_id == "match"
+    assert found.knowledge_metadata == {"product_master_id": "pm-a"}
     assert store.find_by_content_hash("kb2", "hash-a").job_id == "other-kb"
     assert store.find_by_content_hash("kb1", "hash-ocr").job_id == "needs-ocr"
     assert store.find_by_content_hash("kb1", "hash-missing") is None
 
 
 @pytest.mark.parametrize("backend", ["memory", "sqlite"])
-def test_ingestion_job_store_ignores_failed_duplicate_content_hash(
-    backend: str, tmp_path: Path
-):
+def test_ingestion_job_store_ignores_failed_duplicate_content_hash(backend: str, tmp_path: Path):
     store = _job_store(backend, tmp_path)
     store["failed"] = IngestionJob(
         job_id="failed",
@@ -214,6 +212,35 @@ def test_vector_store_updates_file_name_metadata(backend: str, tmp_path: Path):
     assert store.list_by_file("kb_default", "f2")[0].metadata["file_name"] == "other.txt"
 
 
+@pytest.mark.parametrize("backend", ["memory", "sqlite"])
+def test_vector_store_updates_file_enabled_metadata_without_deleting_records(
+    backend: str, tmp_path: Path
+):
+    store = _vector_store(backend, tmp_path)
+    store.upsert(
+        "kb_default",
+        [
+            VectorRecord(
+                id="r1",
+                text="alpha record text",
+                metadata={"kb_id": "kb1", "file_id": "f1", "enabled": True},
+            ),
+            VectorRecord(
+                id="r2",
+                text="beta record text",
+                metadata={"kb_id": "kb1", "file_id": "f2", "enabled": True},
+            ),
+        ],
+    )
+
+    updated = store.set_file_enabled("kb_default", "f1", False)
+
+    assert updated == 1
+    assert store.count("kb_default") == 2
+    assert store.list_by_file("kb_default", "f1")[0].metadata["enabled"] is False
+    assert store.list_by_file("kb_default", "f2")[0].metadata["enabled"] is True
+
+
 def test_alembic_empty_database_upgrade_head_adds_content_hash(tmp_path: Path):
     db_path = tmp_path / "empty.db"
     cfg = _alembic_config(db_path)
@@ -221,7 +248,12 @@ def test_alembic_empty_database_upgrade_head_adds_content_hash(tmp_path: Path):
     command.upgrade(cfg, "head")
 
     assert _has_content_hash(db_path)
-    assert _alembic_version(db_path) == "20260714_0003"
+    assert _has_knowledge_metadata(db_path)
+    assert _has_identity_tables(db_path)
+    assert _has_user_preferences(db_path)
+    assert _has_user_activity_log(db_path)
+    assert _has_report_artifact_provenance(db_path)
+    assert _alembic_version(db_path) == "20260716_0011"
 
 
 def test_alembic_existing_baseline_stamp_upgrade_adds_content_hash(tmp_path: Path):
@@ -233,7 +265,22 @@ def test_alembic_existing_baseline_stamp_upgrade_adds_content_hash(tmp_path: Pat
     command.upgrade(cfg, "head")
 
     assert _has_content_hash(db_path)
-    assert _alembic_version(db_path) == "20260714_0003"
+    assert _has_knowledge_metadata(db_path)
+    assert _has_identity_tables(db_path)
+    assert _has_report_artifact_provenance(db_path)
+    assert _alembic_version(db_path) == "20260716_0011"
+
+
+def test_report_artifact_provenance_migration_downgrade_and_upgrade(tmp_path: Path):
+    db_path = tmp_path / "artifact-provenance.db"
+    cfg = _alembic_config(db_path)
+    command.upgrade(cfg, "head")
+
+    assert _has_report_artifact_provenance(db_path)
+    command.downgrade(cfg, "20260715_0010")
+    assert not _has_report_artifact_provenance(db_path)
+    command.upgrade(cfg, "head")
+    assert _has_report_artifact_provenance(db_path)
 
 
 def _job_store(backend: str, tmp_path: Path):
@@ -262,6 +309,65 @@ def _has_content_hash(db_path: Path) -> bool:
     columns = {column["name"] for column in inspector.get_columns("ingestion_jobs")}
     indexes = {index["name"] for index in inspector.get_indexes("ingestion_jobs")}
     return "content_hash" in columns and "ix_ingestion_jobs_content_hash" in indexes
+
+
+def _has_knowledge_metadata(db_path: Path) -> bool:
+    engine = make_engine(f"sqlite:///{db_path}")
+    inspector = inspect(engine)
+    columns = {column["name"] for column in inspector.get_columns("ingestion_jobs")}
+    return "knowledge_metadata_json" in columns
+
+
+def _has_user_activity_log(db_path: Path) -> bool:
+    engine = make_engine(f"sqlite:///{db_path}")
+    inspector = inspect(engine)
+    if "user_activity_log" not in set(inspector.get_table_names()):
+        return False
+    columns = {column["name"] for column in inspector.get_columns("user_activity_log")}
+    return {"user_id", "action", "module", "outcome", "ip_address"}.issubset(columns)
+
+
+def _has_user_preferences(db_path: Path) -> bool:
+    engine = make_engine(f"sqlite:///{db_path}")
+    inspector = inspect(engine)
+    if "user_preferences" not in set(inspector.get_table_names()):
+        return False
+    columns = {column["name"] for column in inspector.get_columns("user_preferences")}
+    return {"user_id", "default_kb_id", "page_size", "streaming_output"}.issubset(columns)
+
+
+def _has_report_artifact_provenance(db_path: Path) -> bool:
+    engine = make_engine(f"sqlite:///{db_path}")
+    inspector = inspect(engine)
+    if "report_export_artifacts" not in set(inspector.get_table_names()):
+        return False
+    columns = {column["name"] for column in inspector.get_columns("report_export_artifacts")}
+    return {
+        "snapshot_content_hash",
+        "render_input_hash",
+        "template_id",
+        "template_version",
+        "renderer_version",
+        "artifact_sha256",
+        "media_type",
+        "byte_size",
+        "artifact_rendered_at",
+        "artifact_requested_by",
+    }.issubset(columns)
+
+
+def _has_identity_tables(db_path: Path) -> bool:
+    engine = make_engine(f"sqlite:///{db_path}")
+    inspector = inspect(engine)
+    tables = set(inspector.get_table_names())
+    user_columns = {column["name"] for column in inspector.get_columns("users")}
+    session_columns = {column["name"] for column in inspector.get_columns("auth_sessions")}
+    return (
+        {"users", "auth_sessions"}.issubset(tables)
+        and {"username", "password_hash", "role", "is_active"}.issubset(user_columns)
+        and {"phone", "position", "timezone", "language"}.issubset(user_columns)
+        and {"token_hash", "user_id", "expires_at", "revoked_at"}.issubset(session_columns)
+    )
 
 
 def _alembic_version(db_path: Path) -> str:

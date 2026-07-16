@@ -18,15 +18,22 @@ from app.application.ingestion_service import IngestionService
 from app.application.mapping_resolution_service import MappingResolutionService
 from app.application.outbox_worker import drain
 from app.application.report_service import ReportService, SmokeAnalyticsPlanExecutor
+from app.application.report_render_service import ReportRenderService
 from app.application.retrieval_service import RetrievalService
+from app.application.workspace_routing_service import WorkspaceRoutingService
 from app.core.app_config import get_app_config
 from app.core.config import get_settings
 from app.domain.db.catalog import build_query_catalog
 from app.infrastructure.ocr.factory import build_parser_router
 from app.infrastructure.persistence.experiment_store import InMemoryExperimentStore
+from app.infrastructure.reporting.html_renderer import HtmlReportRenderer
 from app.domain.ingestion.job_store import InMemoryIngestionJobStore
 from app.domain.knowledge_base.registry import InMemoryKnowledgeRegistry
 from app.domain.observability.badcase import BadCaseStore
+from app.domain.analytics.product_knowledge_binding import (
+    ProductKnowledgeRegistry,
+    resolve_registry_path,
+)
 from app.domain.retrieval.planner import RetrievalPlanner
 from app.domain.table_facts.registry import InMemoryMappingRegistry, MappingRegistry
 from app.domain.table_facts.repository import InMemoryTableFactRepository, TableFactRepository
@@ -38,6 +45,7 @@ from app.infrastructure.llm.factory import (
     build_llm_generator,
     build_query_rewriter,
     build_question_decomposer,
+    build_workspace_intent_fallback,
 )
 from app.infrastructure.observability.factory import build_observability_sink
 from app.infrastructure.rerank.factory import build_reranker, reranker_config
@@ -157,6 +165,7 @@ class Container:
             self.vector_store,
             collection=_COLLECTION,
             collection_resolver=self.collection_for_kb,
+            is_file_enabled=lambda kb_id, file_id: self.file_store.is_enabled(kb_id, file_id),
         )
         self.collection = _COLLECTION
         # Reranker (retrieval.reranker config): built when enabled + model
@@ -183,6 +192,22 @@ class Container:
         self.generator = build_llm_generator(settings, app_config)
         self.question_decomposer = build_question_decomposer(settings, app_config)
         self.query_rewriter = build_query_rewriter(settings, app_config)
+        workspace_routing_config = app_config.workspace_routing
+        from app.domain.workspace.intent_router import WorkspaceIntentRouter
+
+        self.workspace_routing_service = WorkspaceRoutingService(
+            WorkspaceIntentRouter(
+                fallback=build_workspace_intent_fallback(settings, app_config),
+                fallback_confidence_threshold=float(
+                    workspace_routing_config.get("llm_min_confidence") or 0.80
+                ),
+            ),
+            observability_sink=self.observability_sink,
+            release_id=self.release_id,
+            fallback_timeout_seconds=float(
+                workspace_routing_config.get("llm_timeout_seconds") or 3.0
+            ),
+        )
         self.answer_service = AnswerService(
             self.retrieval_service,
             generator=self.generator,
@@ -202,16 +227,38 @@ class Container:
             release_id=self.release_id,
             outbox=self.outbox,
         )
-        self.business_service = BusinessService(generator=self.generator)
+        business_analytics_db = _business_analytics_db_path(app_config.analytics)
+        product_registry_path = resolve_registry_path(
+            app_config.analytics.get("product_knowledge_bindings_path"),
+            repo_root=Path(__file__).resolve().parents[4],
+        )
+        product_registry = ProductKnowledgeRegistry.from_yaml(product_registry_path)
+        self.business_service = BusinessService(
+            generator=self.generator,
+            database_path=business_analytics_db,
+            observability_sink=self.observability_sink,
+            release_id=self.release_id,
+            retrieval_service=self.retrieval_service,
+            enrichment_config=app_config.analytics.get("enrichment", {}),
+            product_registry=product_registry,
+            source_profile=str(app_config.analytics.get("source_profile") or "smoke"),
+            source_name=str(app_config.analytics.get("source_name") or "Sales Smoke Dataset"),
+            source_limitations=list(app_config.analytics.get("source_limitations") or []),
+        )
         report_sessions = session_factory or make_state_session_factory(settings.database_url)
         from app.infrastructure.persistence.sqlite_report_store import SqliteReportStore
 
         self.report_store = SqliteReportStore(report_sessions)
         self.report_service = ReportService(
             self.report_store,
-            analytics=SmokeAnalyticsPlanExecutor(),
+            analytics=SmokeAnalyticsPlanExecutor(business_analytics_db),
             release_id=self.release_id,
+            source_profile=str(app_config.analytics.get("source_profile") or "smoke"),
+            source_name=str(app_config.analytics.get("source_name") or "Sales Smoke Dataset"),
+            source_limitations=list(app_config.analytics.get("source_limitations") or []),
         )
+        self.report_render_service = ReportRenderService()
+        self.report_html_renderer = HtmlReportRenderer()
         if self.outbox is not None:
             drain(self.outbox, self.observability_sink, batch=100)
         # TM-1: tables are auto-inferred; high-confidence → facts, low → review
@@ -247,3 +294,13 @@ class Container:
 @lru_cache
 def get_container() -> Container:
     return Container()
+
+
+def _business_analytics_db_path(analytics_config: dict) -> Path:
+    configured = str(analytics_config.get("database_path") or "").strip()
+    if not configured:
+        return Path(__file__).resolve().parents[2] / "data" / "sales_smoke.db"
+    path = Path(configured)
+    if path.is_absolute():
+        return path
+    return Path(__file__).resolve().parents[4] / path
