@@ -8,13 +8,12 @@ import {
   ChevronRight,
   Database,
   House,
-  MessageCircle,
   MessageSquare,
+  LogOut,
   Settings,
 } from "@lucide/vue";
 
 import { useAuthStore } from "@/stores/auth";
-import { useChatStore } from "@/stores/chat";
 import { useResizableRail } from "@/composables/useResizableRail";
 import { useDialogueStore } from "@/stores/dialogue";
 import { useSessionsStore } from "@/stores/sessions";
@@ -23,7 +22,6 @@ const auth = useAuthStore();
 const route = useRoute();
 const router = useRouter();
 const sessionsStore = useSessionsStore();
-const chatStore = useChatStore();
 const dialogueStore = useDialogueStore();
 
 const SIDEBAR_COLLAPSED_KEY = "app_primary_sidebar_collapsed";
@@ -43,11 +41,10 @@ watch(collapsed, (value) => {
   window.localStorage.setItem(SIDEBAR_COLLAPSED_KEY, String(value));
 });
 
-type MainView = "home" | "dialogue" | "qa" | "kb" | "files" | "observability" | "dictionary" | "model";
+type MainView = "home" | "dialogue" | "kb" | "files" | "observability" | "dictionary" | "model";
 
 const currentView = computed<MainView>(() => {
   if (route.path.startsWith("/dialogue")) return "dialogue";
-  if (route.path.startsWith("/qa")) return "qa";
   if (route.path.startsWith("/knowledge")) return "kb";
   if (route.path.startsWith("/admin/dictionaries")) return "dictionary";
   if (route.path.startsWith("/admin/model-config")) return "model";
@@ -55,15 +52,15 @@ const currentView = computed<MainView>(() => {
   return "home";
 });
 const isAuthRoute = computed(() => route.meta.layout === "auth");
-const displayUserName = computed(() => (auth.hasUsableApiKey ? "账户已授权" : "演示环境"));
-const avatarLetter = computed(() => (auth.hasUsableApiKey ? "A" : "D"));
+const displayUserName = computed(() => auth.user?.display_name || auth.user?.username || "未登录");
+const avatarLetter = computed(() => displayUserName.value.slice(0, 1).toUpperCase());
 const appShellStyle = computed(() => ({
   "--primary-sidebar-w": `${primarySidebarWidth.value}px`,
   ...workspaceRail.style.value,
 }));
 
 // P1-2: pull server-persisted sessions in once per app load, then point the
-// two chat pools at whichever session ends up active. Auth-only pages skip
+// unified dialogue pool at whichever session ends up active. Auth-only pages skip
 // this because the session API is workspace state and may be stubbed as 501.
 watch(
   isAuthRoute,
@@ -72,7 +69,6 @@ watch(
       return;
     }
     void sessionsStore.ensureHydrated().then(() => {
-      chatStore.selectSession(sessionsStore.activeQaSessionId);
       dialogueStore.selectSession(sessionsStore.activeDialogueSessionId);
     });
   },
@@ -134,10 +130,6 @@ async function openDialogue(): Promise<void> {
   await router.push("/dialogue");
 }
 
-async function openQa(): Promise<void> {
-  await router.push("/qa");
-}
-
 async function openKnowledge(): Promise<void> {
   await router.push("/knowledge");
 }
@@ -152,6 +144,11 @@ async function openDictionary(): Promise<void> {
 
 async function openModelConfig(): Promise<void> {
   await router.push("/admin/model-config");
+}
+
+async function signOut(): Promise<void> {
+  await auth.logout();
+  await router.replace("/login");
 }
 </script>
 
@@ -199,10 +196,6 @@ async function openModelConfig(): Promise<void> {
           <span class="item-icon"><MessageSquare :size="16" /></span>
           <span class="item-text">智能对话</span>
         </button>
-        <button class="menu-item" :class="{ active: currentView === 'qa' }" type="button" @click="openQa">
-          <span class="item-icon"><MessageCircle :size="16" /></span>
-          <span class="item-text">智能问答</span>
-        </button>
         <button
           class="menu-item"
           :class="{ active: currentView === 'observability' }"
@@ -225,22 +218,13 @@ async function openModelConfig(): Promise<void> {
       </nav>
 
       <footer class="sidebar-footer">
-        <label v-if="!collapsed" class="api-key-row">
-          <span>账户 / 环境</span>
-          <input
-            :value="auth.apiKey"
-            type="password"
-            autocomplete="off"
-            placeholder="可选管理密钥"
-            @input="auth.setApiKey(($event.target as HTMLInputElement).value)"
-          >
-        </label>
         <div class="user-row" :class="{ collapsed }">
           <div class="user-avatar" :title="displayUserName">{{ avatarLetter }}</div>
           <div v-if="!collapsed" class="user-info">
             <strong>{{ displayUserName }}</strong>
-            <span>{{ auth.hasUsableApiKey ? "管理能力可用" : "基础查询视图" }}</span>
+            <span>{{ auth.user?.department || ({ admin: "系统管理员", analyst: "分析人员", viewer: "只读用户" }[auth.user?.role ?? "viewer"]) }}</span>
           </div>
+          <button v-if="!collapsed" class="sign-out" type="button" title="退出登录" @click="signOut"><LogOut :size="14" /></button>
         </div>
       </footer>
     </aside>
@@ -540,6 +524,23 @@ async function openModelConfig(): Promise<void> {
   min-width: 0;
   display: grid;
   gap: 1px;
+}
+
+.sign-out {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--side-muted);
+}
+
+.sign-out:hover {
+  background: #fffdf8;
+  color: #9f493c;
 }
 
 .user-info strong,

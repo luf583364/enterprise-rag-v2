@@ -1,24 +1,5 @@
-// Console left-nav structure — matches the reference renders. Grouped, ordered.
-// `ready: true` = has a real page this iteration; others render the unified
-// placeholder until their phase. Keep in sync with routes.ts.
-//
-// 数字字典 / 模型配置 / 个人中心 are deliberately NOT listed here even though
-// their routes exist (routes.ts registers them as hidden routes) — they
-// already have a first-level entry point in AppShell.vue's rail (数据字典 /
-// 模型配置), and 个人中心 is reached via the topbar avatar (ConsoleTopbar.vue),
-// so listing them again here would just duplicate those entry points.
-
-export interface NavItem {
-  label: string;
-  to: string;
-  icon: string;
-  ready?: boolean;
-}
-
-export interface NavGroup {
-  title: string;
-  items: NavItem[];
-}
+export interface NavItem { label: string; to: string; icon: string; ready?: boolean; }
+export interface NavGroup { title: string; items: NavItem[]; }
 
 export const navGroups: NavGroup[] = [
   {
@@ -53,6 +34,7 @@ export const navGroups: NavGroup[] = [
   {
     title: "治理与安全",
     items: [
+      { label: "人员管理", to: "/admin/users", icon: "users", ready: true },
       { label: "权限策略", to: "/admin/policies", icon: "shield", ready: true },
       { label: "审计日志", to: "/admin/audit", icon: "scroll", ready: true },
       { label: "外部导出", to: "/admin/exports", icon: "upload", ready: true },

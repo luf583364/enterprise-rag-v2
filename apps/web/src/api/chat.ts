@@ -7,7 +7,24 @@ export interface StreamChatOptions {
   onEvent: (event: ChatEvent) => void;
 }
 
-export async function streamChat(request: ChatRequest, options: StreamChatOptions): Promise<void> {
+export interface StreamChatResult {
+  status: number;
+}
+
+export class ChatApiError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+  ) {
+    super(message);
+    this.name = "ChatApiError";
+  }
+}
+
+export async function streamChat(
+  request: ChatRequest,
+  options: StreamChatOptions,
+): Promise<StreamChatResult> {
   const response = await fetch("/api/chat", {
     method: "POST",
     headers: {
@@ -20,11 +37,11 @@ export async function streamChat(request: ChatRequest, options: StreamChatOption
   });
 
   if (!response.ok) {
-    throw new Error(await response.text());
+    throw new ChatApiError(await response.text(), response.status);
   }
   if (isJsonResponse(response)) {
     emitJsonChatResponse(request, (await response.json()) as ChatResponse, options.onEvent);
-    return;
+    return { status: response.status };
   }
   if (!response.body) {
     throw new Error("Chat stream response has no body");
@@ -40,7 +57,7 @@ export async function streamChat(request: ChatRequest, options: StreamChatOption
       for (const event of parser.finish()) {
         options.onEvent(event);
       }
-      return;
+      return { status: response.status };
     }
     const chunk = decoder.decode(value, { stream: true });
     for (const event of parser.feed(chunk)) {

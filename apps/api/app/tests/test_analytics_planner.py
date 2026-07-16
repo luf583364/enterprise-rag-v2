@@ -1,16 +1,22 @@
 from __future__ import annotations
 
+import json
 from datetime import date
+from pathlib import Path
 
 import pytest
 
 from app.domain.analytics.planner import (
     AnalysisType,
-    AnalyticsPlanError,
     AnalyticsPlanner,
     AnalyticsQueryPlan,
 )
-from app.domain.analytics.time_model import TimeRange
+from app.domain.analytics.time_model import TimeGranularity, TimeRange
+
+QUESTION_CASE_FIXTURE_PATH = (
+    Path(__file__).resolve().parent / "fixtures" / "analytics_question_cases.json"
+)
+QUESTION_CASES = json.loads(QUESTION_CASE_FIXTURE_PATH.read_text(encoding="utf-8"))["cases"]
 
 
 @pytest.mark.parametrize(
@@ -35,6 +41,13 @@ def test_rule_planner_covers_frozen_descriptive_question_types(
     assert decision.plan.analysis_type == analysis_type
     assert decision.plan.metric_ids == metrics
     assert decision.plan.dimension_ids == dimensions
+
+
+def test_explicit_quarterly_phrase_is_not_downgraded_to_monthly():
+    decision = AnalyticsPlanner().decide("按季度分析2019年订单数趋势", role="admin")
+
+    assert decision.plan is not None
+    assert decision.plan.granularity == TimeGranularity.quarter
 
 
 def test_causal_question_is_stopped_before_llm_or_query_planning():
@@ -73,8 +86,10 @@ def test_llm_fallback_uses_same_status_validation_as_rule_path():
         environment="production", llm_fallback=lambda _question: pending_plan
     )
 
-    with pytest.raises(AnalyticsPlanError, match="not production-ready"):
-        planner.decide("请看一下业务情况", role="admin")
+    decision = planner.decide("请看一下业务情况", role="admin")
+
+    assert decision.plan is None
+    assert decision.reason == "semantic_candidate_rejected"
 
 
 def test_llm_fallback_valid_plan_also_passes_governed_sql_validation(monkeypatch):
@@ -99,3 +114,38 @@ def test_llm_fallback_valid_plan_also_passes_governed_sql_validation(monkeypatch
 
     assert decision.confidence == "llm_fallback"
     assert validated == ["llm-valid"]
+
+
+@pytest.mark.parametrize("case", QUESTION_CASES, ids=lambda case: case["id"])
+def test_stage1_planner_matches_frozen_question_cases(case):
+    planner = AnalyticsPlanner(
+        reference_date=date(2020, 4, 2),
+        environment="validation_snapshot",
+    )
+    decision = planner.decide(case["question"], role="admin")
+
+    if case["expect"] != "plan":
+        assert decision.plan is None
+        assert decision.reason == case["reason"]
+        return
+
+    expected = case["expected_plan"]
+    assert decision.capability == "descriptive_analytics"
+    assert decision.plan is not None
+    assert decision.plan.analysis_type.value == expected["analysis_type"]
+    assert decision.plan.metric_ids == expected["metric_ids"]
+    assert decision.plan.dimension_ids == expected["dimension_ids"]
+    assert decision.plan.time_range.period_type == expected["period_type"]
+    assert decision.plan.time_range.start.isoformat() == expected["start"]
+    assert decision.plan.time_range.end.isoformat() == expected["end"]
+    assert decision.plan.comparison.value == expected["comparison"]
+    assert getattr(decision.plan, "granularity", None) == expected["granularity"]
+    assert decision.plan.top_n == expected["top_n"]
+
+    comparison_range = getattr(decision.plan, "comparison_time_range", None)
+    if "comparison_start" not in expected:
+        assert comparison_range is None
+    else:
+        assert comparison_range is not None
+        assert comparison_range.start.isoformat() == expected["comparison_start"]
+        assert comparison_range.end.isoformat() == expected["comparison_end"]

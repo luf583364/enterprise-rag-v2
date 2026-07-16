@@ -9,6 +9,7 @@ stores the raw source file, then ingests from the saved path.
 from __future__ import annotations
 
 import hashlib
+import json
 import uuid
 from datetime import datetime, timezone
 
@@ -19,6 +20,7 @@ from app.api.upload_security import UploadRejected
 from app.application.container import Container, get_container
 from app.core.flags import require_flag
 from app.domain.ingestion.models import IngestionJob, IngestionStatus, progress_for_status
+from app.domain.retrieval.metadata import ProductKnowledgeMetadata
 from app.domain.table_facts.models import TableFact
 from app.schemas.documents import RenameFileRequest
 
@@ -41,6 +43,7 @@ async def upload_document(
     background_tasks: BackgroundTasks,
     file: UploadFile = File(...),
     doc_company: str | None = Form(default=None),
+    knowledge_metadata_json: str | None = Form(default=None),
     async_mode: bool = Form(default=False),
     container: Container = Depends(get_container),
 ) -> IngestionJob:
@@ -71,6 +74,7 @@ async def upload_document(
         file_name=validation.file_name,
         content_type=validation.content_type,
         content_hash=content_hash,
+        knowledge_metadata=_knowledge_metadata(knowledge_metadata_json),
     )
 
     return _start_ingest(container, job, str(path), doc_company, async_mode, background_tasks)
@@ -109,6 +113,7 @@ async def replace_file(
     background_tasks: BackgroundTasks,
     file: UploadFile = File(...),
     doc_company: str | None = Form(default=None),
+    knowledge_metadata_json: str | None = Form(default=None),
     async_mode: bool = Form(default=False),
     container: Container = Depends(get_container),
 ) -> IngestionJob:
@@ -145,6 +150,11 @@ async def replace_file(
         file_name=current.file_name,
         content_type=validation.content_type,
         content_hash=content_hash,
+        knowledge_metadata=(
+            _knowledge_metadata(knowledge_metadata_json)
+            if knowledge_metadata_json is not None
+            else dict(current.knowledge_metadata)
+        ),
         enabled=enabled,
         created_at=current.created_at,
     )
@@ -201,9 +211,25 @@ def _sha256(content: bytes) -> str:
     return hashlib.sha256(content).hexdigest()
 
 
-def _duplicate_content(
-    existing: IngestionJob, *, message: str | None = None
-) -> HTTPException:
+def _knowledge_metadata(value: str | None) -> dict:
+    if value is None or not value.strip():
+        return {}
+    try:
+        payload = json.loads(value)
+        if not isinstance(payload, dict):
+            raise ValueError("knowledge metadata must be a JSON object")
+        return ProductKnowledgeMetadata.model_validate(payload).model_dump(mode="json")
+    except (json.JSONDecodeError, ValueError) as exc:
+        raise HTTPException(
+            status_code=422,
+            detail={
+                "code": "invalid_product_knowledge_metadata",
+                "message": str(exc),
+            },
+        ) from None
+
+
+def _duplicate_content(existing: IngestionJob, *, message: str | None = None) -> HTTPException:
     return HTTPException(
         status_code=409,
         detail={
@@ -243,4 +269,8 @@ def get_job_logs(job_id: str, container: Container = Depends(get_container)) -> 
 def query_table_facts(
     kb_id: str, company: str, container: Container = Depends(get_container)
 ) -> list[TableFact]:
-    return container.table_fact_repo.query_by_company(kb_id, company)
+    return [
+        fact
+        for fact in container.table_fact_repo.query_by_company(kb_id, company)
+        if container.file_store.is_enabled(fact.kb_id, fact.file_id)
+    ]

@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import sqlite3
 from datetime import date, datetime, timezone
+from decimal import Decimal, ROUND_HALF_UP
 from pathlib import Path
 
 from app.domain.analytics.planner import AnalyticsQueryPlan
@@ -18,6 +19,10 @@ FIXTURE_PATH = (
     / "sales_smoke"
     / "golden_questions.json"
 )
+QUESTION_CASE_FIXTURE_PATH = (
+    Path(__file__).resolve().parent / "fixtures" / "analytics_question_cases.json"
+)
+LF_CESHI_DATABASE_PATH = Path(__file__).resolve().parents[2] / "data" / "lf_ceshi_analytics.db"
 
 
 def _plan(plan_id: str, **updates) -> AnalyticsQueryPlan:
@@ -137,3 +142,147 @@ def test_all_structured_analytics_results_match_batch2_sql_expected_facts(tmp_pa
     }
 
     assert actual == expected
+
+
+def test_stage1_question_fixture_has_frozen_coverage_and_unique_ids():
+    fixture = json.loads(QUESTION_CASE_FIXTURE_PATH.read_text(encoding="utf-8"))
+    cases = fixture["cases"]
+
+    assert len(cases) >= 40
+    assert len({case["id"] for case in cases}) == len(cases)
+    assert sum(case["expect"] == "plan" for case in cases) >= 30
+    assert sum(case["expect"] == "clarify" for case in cases) >= 6
+    assert {case["reason"] for case in cases if case["expect"] == "boundary"} == {
+        "causal_question_boundary",
+        "forecast_question_boundary",
+    }
+
+    questions = "\n".join(case["question"] for case in cases)
+    for required_expression in (
+        "第一季度",
+        "上半年",
+        "每月",
+        "各季度",
+        "同比",
+        "环比",
+        "对比",
+        "最近6个月",
+        "明细",
+        "为什么",
+        "预测",
+        "SELECT *",
+    ):
+        assert required_expression in questions
+
+
+def test_stage1_lf_ceshi_expected_facts_match_direct_readonly_sql():
+    fixture = json.loads(QUESTION_CASE_FIXTURE_PATH.read_text(encoding="utf-8"))
+    source = fixture["source"]
+
+    assert LF_CESHI_DATABASE_PATH.exists()
+    assert source["profile"] == "validation_snapshot"
+    assert source["validity_predicate"] == "order_status = 'completed'"
+
+    uri = f"file:{LF_CESHI_DATABASE_PATH.as_posix()}?mode=ro"
+    with sqlite3.connect(uri, uri=True) as connection:
+        actual_range = connection.execute(
+            "SELECT MIN(sale_date), MAX(sale_date) FROM sales_orders"
+        ).fetchone()
+        assert list(actual_range) == [source["data_start"], source["data_end"]]
+        valid_data_end = connection.execute(
+            "SELECT MAX(sale_date) FROM sales_orders WHERE order_status = 'completed'"
+        ).fetchone()[0]
+        assert valid_data_end == source["valid_data_end"] == source["reference_date"]
+
+        for fact_id, expected in fixture["expected_facts"].items():
+            if "rows" in expected:
+                actual = _direct_trend_rows(
+                    connection,
+                    start=expected["time_range"][0],
+                    end=expected["time_range"][1],
+                    granularity=expected["granularity"],
+                )
+                assert actual == expected["rows"], fact_id
+                continue
+
+            actual = _direct_total_fact(
+                connection,
+                start=expected["time_range"][0],
+                end=expected["time_range"][1],
+            )
+            for key in ("sales_amount_total", "order_count", "avg_order_value"):
+                assert actual[key] == expected[key], f"{fact_id}:{key}"
+            if "row_count" in expected:
+                assert actual["row_count"] == expected["row_count"], fact_id
+
+
+def _direct_total_fact(
+    connection: sqlite3.Connection,
+    *,
+    start: str,
+    end: str,
+) -> dict[str, str | int | None]:
+    row = connection.execute(
+        """
+        SELECT
+            SUM(CAST(sales_amount AS NUMERIC)),
+            COUNT(DISTINCT order_id),
+            COUNT(*)
+        FROM sales_orders
+        WHERE order_status = 'completed'
+          AND sale_date BETWEEN ? AND ?
+        """,
+        (start, end),
+    ).fetchone()
+    amount = Decimal(str(row[0] or 0)).quantize(Decimal("0.01"))
+    order_count = int(row[1])
+    average = (
+        (amount / Decimal(order_count)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+        if order_count
+        else None
+    )
+    return {
+        "sales_amount_total": format(amount, ".2f"),
+        "order_count": str(order_count),
+        "avg_order_value": format(average, ".2f") if average is not None else None,
+        "row_count": int(row[2]),
+    }
+
+
+def _direct_trend_rows(
+    connection: sqlite3.Connection,
+    *,
+    start: str,
+    end: str,
+    granularity: str,
+) -> list[list[str]]:
+    expressions = {
+        "month": "substr(sale_date, 1, 7)",
+        "quarter": (
+            "substr(sale_date, 1, 4) || '-Q' || "
+            "CAST(((CAST(substr(sale_date, 6, 2) AS INTEGER) - 1) / 3 + 1) AS INTEGER)"
+        ),
+    }
+    expression = expressions[granularity]
+    rows = connection.execute(
+        f"""
+        SELECT
+            {expression} AS period,
+            SUM(CAST(sales_amount AS NUMERIC)) AS sales_amount_total,
+            COUNT(DISTINCT order_id) AS order_count
+        FROM sales_orders
+        WHERE order_status = 'completed'
+          AND sale_date BETWEEN ? AND ?
+        GROUP BY {expression}
+        ORDER BY period
+        """,
+        (start, end),
+    ).fetchall()
+    return [
+        [
+            str(period),
+            format(Decimal(str(amount)).quantize(Decimal("0.01")), ".2f"),
+            str(order_count),
+        ]
+        for period, amount, order_count in rows
+    ]

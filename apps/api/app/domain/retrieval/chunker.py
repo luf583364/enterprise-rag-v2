@@ -9,14 +9,23 @@ across rebuilds."""
 from __future__ import annotations
 
 from app.domain.ingestion.parsers.base import ParsedDocument
-from app.domain.retrieval.metadata import build_chunk_metadata
+from app.domain.retrieval.metadata import ProductKnowledgeMetadata, build_chunk_metadata
 from app.infrastructure.vector.base import VectorRecord
 
 DEFAULT_MAX_CHARS = 600
+# Embedding-3 accepts at most 3,072 tokens per input. Character count is not a
+# token count, but 2,000 characters is a conservative provider-agnostic guard
+# for Chinese table cells (where a character can approach a token). Prose is
+# already chunked at 600 chars; this additionally protects table-to-text rows.
+MAX_EMBEDDING_RECORD_CHARS = 2_000
 
 
 def chunk_document(
-    doc: ParsedDocument, kb_id: str, *, max_chars: int = DEFAULT_MAX_CHARS
+    doc: ParsedDocument,
+    kb_id: str,
+    *,
+    max_chars: int = DEFAULT_MAX_CHARS,
+    knowledge_metadata: ProductKnowledgeMetadata | dict | None = None,
 ) -> list[VectorRecord]:
     records: list[VectorRecord] = []
 
@@ -43,6 +52,7 @@ def chunk_document(
                     page=getattr(first_block, "page", None),
                     block_id=getattr(first_block, "block_id", None),
                     source_span=getattr(first_block, "source_span", None),
+                    knowledge_metadata=knowledge_metadata,
                 ),
             )
         )
@@ -77,10 +87,43 @@ def chunk_document(
                         table_id=table.table_id,
                         row_id=row.row_id,
                         source_span=row.source_span,
+                        knowledge_metadata=knowledge_metadata,
                     ),
                 )
             )
     return records
+
+
+def split_records_for_embedding(
+    records: list[VectorRecord], *, max_chars: int = MAX_EMBEDDING_RECORD_CHARS
+) -> list[VectorRecord]:
+    """Split oversized evidence without losing its source provenance.
+
+    Table-text records are assembled after prose chunking and can contain a
+    very large spreadsheet/DOCX cell. They must be split before embedding so a
+    single valid source row cannot exceed a cloud provider's input limit.
+    """
+    if max_chars < 1:
+        raise ValueError("max_chars must be positive")
+
+    split_records: list[VectorRecord] = []
+    for record in records:
+        parts = _split_text(record.text, max_chars)
+        if len(parts) == 1:
+            split_records.append(record)
+            continue
+        for index, text in enumerate(parts):
+            metadata = dict(record.metadata)
+            metadata["chunk_part"] = index + 1
+            metadata["chunk_parts"] = len(parts)
+            split_records.append(
+                VectorRecord(
+                    id=f"{record.id}:part:{index + 1}",
+                    text=text,
+                    metadata=metadata,
+                )
+            )
+    return split_records
 
 
 def _source_type(content_type: str, file_name: str):
@@ -103,3 +146,23 @@ def _crosses_page_boundary(buffer: list[tuple[str, object]], block) -> bool:
         return False
     buffered_page = getattr(buffer[0][1], "page", None)
     return buffered_page is not None and buffered_page != current_page
+
+
+def _split_text(text: str, max_chars: int) -> list[str]:
+    if len(text) <= max_chars:
+        return [text]
+
+    parts: list[str] = []
+    remaining = text
+    separators = "\n;；。！？，, "
+    while len(remaining) > max_chars:
+        boundary = max_chars
+        nearby_break = max(
+            remaining.rfind(separator, max_chars // 2, max_chars) for separator in separators
+        )
+        if nearby_break >= max_chars // 2:
+            boundary = nearby_break + 1
+        parts.append(remaining[:boundary])
+        remaining = remaining[boundary:]
+    parts.append(remaining)
+    return parts

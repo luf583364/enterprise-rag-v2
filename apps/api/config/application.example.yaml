@@ -64,6 +64,12 @@ analytics:
   enabled: true
   smoke_db_path: data/sales_smoke.db
   production_source_binding_enabled: false
+  product_knowledge_bindings_path: apps/api/config/product_knowledge_bindings.example.yaml
+  enrichment:
+    enabled: false
+    max_citations: 3
+    trigger_dimensions:
+      - product
   narrative_mode: template
   narrative_banned_terms:
     - "导致"
@@ -72,6 +78,18 @@ analytics:
     - "建议立即"
     - "预测"
     - "风险很高"
+
+# Unified dialogue top-level router. Strong rules always run first. The LLM
+# gets one strict JSON-only classification call only when no strong rule wins.
+workspace_routing:
+  enabled: true
+  rule_version: workspace-intent-rules-v1
+  llm_fallback_enabled: true
+  llm_model: glm-4-flash
+  llm_timeout_seconds: 3
+  llm_max_tokens: 192
+  llm_min_confidence: 0.80
+  sanitized_query_retention_days: 30
 
 embedding:
   allow_fallback: false

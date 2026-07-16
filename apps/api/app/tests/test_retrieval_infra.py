@@ -6,7 +6,7 @@ from app.domain.ingestion.parsers.base import (
     ParsedTable,
     ParsedTableRow,
 )
-from app.domain.retrieval.chunker import chunk_document
+from app.domain.retrieval.chunker import MAX_EMBEDDING_RECORD_CHARS, chunk_document, split_records_for_embedding
 from app.domain.retrieval.metadata import CHUNK_METADATA_SCHEMA_VERSION
 from app.infrastructure.vector.base import VectorRecord
 from app.infrastructure.vector.memory_store import InMemoryVectorStore
@@ -115,6 +115,24 @@ def test_chunker_emits_prose_and_row_level_table_chunks():
     table_chunk = next(record for record in records if record.metadata["chunk_type"] == "table_row")
     assert table_chunk.metadata["row_id"] == "r1"
     assert table_chunk.metadata["schema_version"] == CHUNK_METADATA_SCHEMA_VERSION
+
+
+def test_split_records_for_embedding_preserves_long_table_row_provenance_and_text():
+    source = "description=" + "甲" * (MAX_EMBEDDING_RECORD_CHARS * 2 + 50)
+    record = VectorRecord(
+        id="f1:t1:table_text:r1",
+        text=source,
+        metadata={"file_id": "f1", "table_id": "t1", "row_id": "r1", "chunk_type": "table_text"},
+    )
+
+    records = split_records_for_embedding([record])
+
+    assert len(records) == 3
+    assert "".join(item.text for item in records) == source
+    assert all(len(item.text) <= MAX_EMBEDDING_RECORD_CHARS for item in records)
+    assert [item.metadata["chunk_part"] for item in records] == [1, 2, 3]
+    assert all(item.metadata["chunk_parts"] == 3 for item in records)
+    assert all(item.metadata["table_id"] == "t1" and item.metadata["row_id"] == "r1" for item in records)
 
 
 class _FakeEmbeddingProvider:

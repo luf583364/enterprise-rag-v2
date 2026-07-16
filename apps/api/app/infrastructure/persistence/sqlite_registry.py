@@ -240,6 +240,7 @@ def _to_job(row: IngestionJobRow) -> IngestionJob:
         file_name=row.file_name,
         content_type=row.content_type,
         content_hash=row.content_hash,
+        knowledge_metadata=row.knowledge_metadata_json or {},
         status=row.status,
         enabled=row.enabled,
         error=row.error,
@@ -256,6 +257,7 @@ def _write_job(row: IngestionJobRow, job: IngestionJob) -> None:
     row.file_name = job.file_name
     row.content_type = job.content_type
     row.content_hash = job.content_hash
+    row.knowledge_metadata_json = dict(job.knowledge_metadata)
     row.status = job.status.value
     row.enabled = job.enabled
     row.stage = job.stage

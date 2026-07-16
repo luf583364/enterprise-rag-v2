@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from uuid import UUID
+
 from pydantic import BaseModel, Field
 
 from app.domain.workspace.models import WorkspaceMode
@@ -21,6 +23,7 @@ class ChatRequest(BaseModel):
     history: list[ChatTurn] = Field(default_factory=list)
     stream: bool = True
     workspace_mode: WorkspaceMode = "knowledge"
+    routing_trace_id: UUID | None = None
 
 
 class ChatResponse(BaseModel):

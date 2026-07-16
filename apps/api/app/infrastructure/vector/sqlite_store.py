@@ -112,6 +112,21 @@ class SqliteVectorStore(VectorStore):
             session.commit()
             return len(rows)
 
+    def set_file_enabled(self, collection: str, file_id: str, enabled: bool) -> int:
+        with self._sessions() as session:
+            rows = session.scalars(
+                select(VectorRecordRow).where(
+                    VectorRecordRow.collection == collection,
+                    VectorRecordRow.file_id == file_id,
+                )
+            ).all()
+            for row in rows:
+                metadata = dict(row.metadata_json or {})
+                metadata["enabled"] = enabled
+                row.metadata_json = metadata
+            session.commit()
+            return len(rows)
+
     def count(self, collection: str) -> int:
         with self._sessions() as session:
             return int(

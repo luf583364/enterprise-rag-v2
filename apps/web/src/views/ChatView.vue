@@ -101,7 +101,7 @@ const knowledgeStatusSubtitle = computed(() => {
 });
 const uploadDisabled = computed(() => !hasBoundKnowledge.value || !auth.hasUsableApiKey);
 const uploadDisabledReason = computed(() => {
-  if (!auth.hasUsableApiKey) return "请先在侧边栏填写 X-API-Key";
+  if (!auth.hasUsableApiKey) return "当前账号没有知识库上传权限";
   if (!hasBoundKnowledge.value) return "请先选择知识库";
   return "";
 });
@@ -153,7 +153,7 @@ async function loadKnowledgeBases(): Promise<void> {
 async function openKnowledgePicker(): Promise<void> {
   knowledgePickerOpen.value = true;
   if (!auth.hasUsableApiKey) {
-    knowledgeError.value = "请先在侧边栏填写 X-API-Key";
+    knowledgeError.value = "当前账号没有知识库管理权限";
     return;
   }
   await loadKnowledgeBases();
@@ -218,7 +218,7 @@ async function handleUploadFile(payload: { file: File }): Promise<void> {
   if (uploading.value) return;
   const kbId = chat.kbId.trim();
   if (!auth.hasUsableApiKey) {
-    setUploadFeedback("error", "请先在侧边栏填写 X-API-Key");
+    setUploadFeedback("error", "当前账号没有知识库上传权限");
     return;
   }
   if (!kbId) {

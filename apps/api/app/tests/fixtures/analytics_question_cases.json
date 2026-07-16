@@ -1,0 +1,409 @@
+{
+  "schema_version": 1,
+  "source": {
+    "profile": "validation_snapshot",
+    "database": "apps/api/data/lf_ceshi_analytics.db",
+    "table": "sales_orders",
+    "data_start": "2018-01-02",
+    "data_end": "2020-08-17",
+    "valid_data_end": "2020-04-02",
+    "reference_date": "2020-04-02",
+    "validity_predicate": "order_status = 'completed'",
+    "business_rule_status": "pending_owner_confirmation"
+  },
+  "expected_facts": {
+    "total_2018": {
+      "time_range": ["2018-01-01", "2018-12-31"],
+      "sales_amount_total": "1424450102.00",
+      "order_count": "4647",
+      "avg_order_value": "306531.12"
+    },
+    "total_2019": {
+      "time_range": ["2019-01-01", "2019-12-31"],
+      "sales_amount_total": "2299145758.00",
+      "order_count": "8241",
+      "avg_order_value": "278988.69"
+    },
+    "total_2020": {
+      "time_range": ["2020-01-01", "2020-12-31"],
+      "sales_amount_total": "182188180.00",
+      "order_count": "847",
+      "avg_order_value": "215098.21",
+      "limitation": "completed-order data ends at 2020-04-02; one excluded state_1 row exists at 2020-08-17"
+    },
+    "total_2020_q1": {
+      "time_range": ["2020-01-01", "2020-03-31"],
+      "sales_amount_total": "178048680.00",
+      "order_count": "825",
+      "avg_order_value": "215816.58"
+    },
+    "total_2020_h1": {
+      "time_range": ["2020-01-01", "2020-06-30"],
+      "sales_amount_total": "182188180.00",
+      "order_count": "847",
+      "avg_order_value": "215098.21"
+    },
+    "total_2020_01": {
+      "time_range": ["2020-01-01", "2020-01-31"],
+      "sales_amount_total": "106729710.00",
+      "order_count": "456",
+      "avg_order_value": "234056.38"
+    },
+    "total_2020_02": {
+      "time_range": ["2020-02-01", "2020-02-29"],
+      "sales_amount_total": "54964660.00",
+      "order_count": "269",
+      "avg_order_value": "204329.59"
+    },
+    "trend_2019_month": {
+      "time_range": ["2019-01-01", "2019-12-31"],
+      "granularity": "month",
+      "rows": [
+        ["2019-01", "158957900.00", "563"],
+        ["2019-02", "117162590.00", "426"],
+        ["2019-03", "230714080.00", "841"],
+        ["2019-04", "305830350.00", "1091"],
+        ["2019-05", "203589920.00", "755"],
+        ["2019-06", "228009090.00", "759"],
+        ["2019-07", "177011868.00", "579"],
+        ["2019-08", "133816590.00", "477"],
+        ["2019-09", "213474690.00", "700"],
+        ["2019-10", "99992860.00", "332"],
+        ["2019-11", "177045870.00", "667"],
+        ["2019-12", "253539950.00", "1051"]
+      ]
+    },
+    "trend_2019_quarter": {
+      "time_range": ["2019-01-01", "2019-12-31"],
+      "granularity": "quarter",
+      "rows": [
+        ["2019-Q1", "506834570.00", "1830"],
+        ["2019-Q2", "737429360.00", "2605"],
+        ["2019-Q3", "524303148.00", "1756"],
+        ["2019-Q4", "530578680.00", "2050"]
+      ]
+    },
+    "no_data_2022": {
+      "time_range": ["2022-01-01", "2022-12-31"],
+      "sales_amount_total": "0.00",
+      "order_count": "0",
+      "avg_order_value": null,
+      "row_count": 0
+    }
+  },
+  "cases": [
+    {
+      "id": "year_amount_2018_a",
+      "question": "2018年销售额是多少",
+      "expect": "plan",
+      "fact_ref": "total_2018",
+      "expected_plan": {"analysis_type": "total", "metric_ids": ["sales_amount_total"], "dimension_ids": [], "period_type": "year", "start": "2018-01-01", "end": "2018-12-31", "comparison": "none", "granularity": null, "top_n": null}
+    },
+    {
+      "id": "year_amount_2018_b",
+      "question": "分析一下2018年的销售收入",
+      "expect": "plan",
+      "fact_ref": "total_2018",
+      "expected_plan": {"analysis_type": "total", "metric_ids": ["sales_amount_total"], "dimension_ids": [], "period_type": "year", "start": "2018-01-01", "end": "2018-12-31", "comparison": "none", "granularity": null, "top_n": null}
+    },
+    {
+      "id": "year_amount_2018_c",
+      "question": "看一下2018全年金额",
+      "expect": "plan",
+      "fact_ref": "total_2018",
+      "expected_plan": {"analysis_type": "total", "metric_ids": ["sales_amount_total"], "dimension_ids": [], "period_type": "year", "start": "2018-01-01", "end": "2018-12-31", "comparison": "none", "granularity": null, "top_n": null}
+    },
+    {
+      "id": "year_orders_2019_a",
+      "question": "2019年订单数",
+      "expect": "plan",
+      "fact_ref": "total_2019",
+      "expected_plan": {"analysis_type": "total", "metric_ids": ["order_count"], "dimension_ids": [], "period_type": "year", "start": "2019-01-01", "end": "2019-12-31", "comparison": "none", "granularity": null, "top_n": null}
+    },
+    {
+      "id": "year_orders_2019_b",
+      "question": "统计2019全年的订单量",
+      "expect": "plan",
+      "fact_ref": "total_2019",
+      "expected_plan": {"analysis_type": "total", "metric_ids": ["order_count"], "dimension_ids": [], "period_type": "year", "start": "2019-01-01", "end": "2019-12-31", "comparison": "none", "granularity": null, "top_n": null}
+    },
+    {
+      "id": "year_amount_orders_2019",
+      "question": "2019年销售额和订单数",
+      "expect": "plan",
+      "fact_ref": "total_2019",
+      "expected_plan": {"analysis_type": "total", "metric_ids": ["sales_amount_total", "order_count"], "dimension_ids": [], "period_type": "year", "start": "2019-01-01", "end": "2019-12-31", "comparison": "none", "granularity": null, "top_n": null}
+    },
+    {
+      "id": "year_avg_2020_a",
+      "question": "2020年平均订单金额",
+      "expect": "plan",
+      "fact_ref": "total_2020",
+      "expected_plan": {"analysis_type": "total", "metric_ids": ["avg_order_value"], "dimension_ids": [], "period_type": "year", "start": "2020-01-01", "end": "2020-12-31", "comparison": "none", "granularity": null, "top_n": null}
+    },
+    {
+      "id": "year_avg_2020_b",
+      "question": "2020年的客单价是多少",
+      "expect": "plan",
+      "fact_ref": "total_2020",
+      "expected_plan": {"analysis_type": "total", "metric_ids": ["avg_order_value"], "dimension_ids": [], "period_type": "year", "start": "2020-01-01", "end": "2020-12-31", "comparison": "none", "granularity": null, "top_n": null}
+    },
+    {
+      "id": "year_three_metrics_2020",
+      "question": "分析2020年销售额、订单数和平均订单金额",
+      "expect": "plan",
+      "fact_ref": "total_2020",
+      "expected_plan": {"analysis_type": "total", "metric_ids": ["sales_amount_total", "order_count", "avg_order_value"], "dimension_ids": [], "period_type": "year", "start": "2020-01-01", "end": "2020-12-31", "comparison": "none", "granularity": null, "top_n": null}
+    },
+    {
+      "id": "quarter_2020_q1_a",
+      "question": "2020年第一季度销售额",
+      "expect": "plan",
+      "fact_ref": "total_2020_q1",
+      "expected_plan": {"analysis_type": "total", "metric_ids": ["sales_amount_total"], "dimension_ids": [], "period_type": "quarter", "start": "2020-01-01", "end": "2020-03-31", "comparison": "none", "granularity": null, "top_n": null}
+    },
+    {
+      "id": "quarter_2020_q1_b",
+      "question": "2020年Q1销售收入",
+      "expect": "plan",
+      "fact_ref": "total_2020_q1",
+      "expected_plan": {"analysis_type": "total", "metric_ids": ["sales_amount_total"], "dimension_ids": [], "period_type": "quarter", "start": "2020-01-01", "end": "2020-03-31", "comparison": "none", "granularity": null, "top_n": null}
+    },
+    {
+      "id": "quarter_2020_q3_orders",
+      "question": "2020年第三季度订单数",
+      "expect": "plan",
+      "expected_plan": {"analysis_type": "total", "metric_ids": ["order_count"], "dimension_ids": [], "period_type": "quarter", "start": "2020-07-01", "end": "2020-09-30", "comparison": "none", "granularity": null, "top_n": null}
+    },
+    {
+      "id": "half_2020_h1_a",
+      "question": "2020年上半年销售额",
+      "expect": "plan",
+      "fact_ref": "total_2020_h1",
+      "expected_plan": {"analysis_type": "total", "metric_ids": ["sales_amount_total"], "dimension_ids": [], "period_type": "half_year", "start": "2020-01-01", "end": "2020-06-30", "comparison": "none", "granularity": null, "top_n": null}
+    },
+    {
+      "id": "half_2020_h1_b",
+      "question": "看一下2020年上半年度销售收入",
+      "expect": "plan",
+      "fact_ref": "total_2020_h1",
+      "expected_plan": {"analysis_type": "total", "metric_ids": ["sales_amount_total"], "dimension_ids": [], "period_type": "half_year", "start": "2020-01-01", "end": "2020-06-30", "comparison": "none", "granularity": null, "top_n": null}
+    },
+    {
+      "id": "half_2019_h2_orders",
+      "question": "2019年下半年订单数",
+      "expect": "plan",
+      "expected_plan": {"analysis_type": "total", "metric_ids": ["order_count"], "dimension_ids": [], "period_type": "half_year", "start": "2019-07-01", "end": "2019-12-31", "comparison": "none", "granularity": null, "top_n": null}
+    },
+    {
+      "id": "month_2020_01_a",
+      "question": "2020年1月销售额",
+      "expect": "plan",
+      "fact_ref": "total_2020_01",
+      "expected_plan": {"analysis_type": "total", "metric_ids": ["sales_amount_total"], "dimension_ids": [], "period_type": "month", "start": "2020-01-01", "end": "2020-01-31", "comparison": "none", "granularity": null, "top_n": null}
+    },
+    {
+      "id": "month_2020_01_b",
+      "question": "2020年一月份的销售收入是多少",
+      "expect": "plan",
+      "fact_ref": "total_2020_01",
+      "expected_plan": {"analysis_type": "total", "metric_ids": ["sales_amount_total"], "dimension_ids": [], "period_type": "month", "start": "2020-01-01", "end": "2020-01-31", "comparison": "none", "granularity": null, "top_n": null}
+    },
+    {
+      "id": "month_2020_02_orders",
+      "question": "2020年2月份订单量",
+      "expect": "plan",
+      "fact_ref": "total_2020_02",
+      "expected_plan": {"analysis_type": "total", "metric_ids": ["order_count"], "dimension_ids": [], "period_type": "month", "start": "2020-02-01", "end": "2020-02-29", "comparison": "none", "granularity": null, "top_n": null}
+    },
+    {
+      "id": "custom_2020_q1",
+      "question": "统计2020年1月1日至2020年3月31日销售额",
+      "expect": "plan",
+      "fact_ref": "total_2020_q1",
+      "expected_plan": {"analysis_type": "total", "metric_ids": ["sales_amount_total"], "dimension_ids": [], "period_type": "custom", "start": "2020-01-01", "end": "2020-03-31", "comparison": "none", "granularity": null, "top_n": null}
+    },
+    {
+      "id": "trend_2019_month_a",
+      "question": "2019年每月销售额趋势",
+      "expect": "plan",
+      "fact_ref": "trend_2019_month",
+      "expected_plan": {"analysis_type": "trend", "metric_ids": ["sales_amount_total"], "dimension_ids": ["time"], "period_type": "year", "start": "2019-01-01", "end": "2019-12-31", "comparison": "none", "granularity": "month", "top_n": null}
+    },
+    {
+      "id": "trend_2019_month_b",
+      "question": "查看2019年逐月销售情况",
+      "expect": "plan",
+      "fact_ref": "trend_2019_month",
+      "expected_plan": {"analysis_type": "trend", "metric_ids": ["sales_amount_total"], "dimension_ids": ["time"], "period_type": "year", "start": "2019-01-01", "end": "2019-12-31", "comparison": "none", "granularity": "month", "top_n": null}
+    },
+    {
+      "id": "trend_2019_month_orders",
+      "question": "2019年各月订单数",
+      "expect": "plan",
+      "fact_ref": "trend_2019_month",
+      "expected_plan": {"analysis_type": "trend", "metric_ids": ["order_count"], "dimension_ids": ["time"], "period_type": "year", "start": "2019-01-01", "end": "2019-12-31", "comparison": "none", "granularity": "month", "top_n": null}
+    },
+    {
+      "id": "trend_2019_quarter",
+      "question": "2019年各季度销售额走势",
+      "expect": "plan",
+      "fact_ref": "trend_2019_quarter",
+      "expected_plan": {"analysis_type": "trend", "metric_ids": ["sales_amount_total"], "dimension_ids": ["time"], "period_type": "year", "start": "2019-01-01", "end": "2019-12-31", "comparison": "none", "granularity": "quarter", "top_n": null}
+    },
+    {
+      "id": "trend_2018_2020_year",
+      "question": "2018年至2020年逐年销售额趋势",
+      "expect": "plan",
+      "expected_plan": {"analysis_type": "trend", "metric_ids": ["sales_amount_total"], "dimension_ids": ["time"], "period_type": "custom", "start": "2018-01-01", "end": "2020-12-31", "comparison": "none", "granularity": "year", "top_n": null}
+    },
+    {
+      "id": "compare_2018_2019_amount",
+      "question": "对比2018年和2019年销售额",
+      "expect": "plan",
+      "expected_plan": {"analysis_type": "total", "metric_ids": ["sales_amount_total"], "dimension_ids": [], "period_type": "year", "start": "2019-01-01", "end": "2019-12-31", "comparison": "explicit_period", "comparison_start": "2018-01-01", "comparison_end": "2018-12-31", "granularity": null, "top_n": null}
+    },
+    {
+      "id": "compare_2018_2019_orders",
+      "question": "2018和2019两年的订单数对比",
+      "expect": "plan",
+      "expected_plan": {"analysis_type": "total", "metric_ids": ["order_count"], "dimension_ids": [], "period_type": "year", "start": "2019-01-01", "end": "2019-12-31", "comparison": "explicit_period", "comparison_start": "2018-01-01", "comparison_end": "2018-12-31", "granularity": null, "top_n": null}
+    },
+    {
+      "id": "compare_2019_2020_multi",
+      "question": "对比2019年和2020年销售额、订单数",
+      "expect": "plan",
+      "expected_plan": {"analysis_type": "total", "metric_ids": ["sales_amount_total", "order_count"], "dimension_ids": [], "period_type": "year", "start": "2020-01-01", "end": "2020-12-31", "comparison": "explicit_period", "comparison_start": "2019-01-01", "comparison_end": "2019-12-31", "granularity": null, "top_n": null}
+    },
+    {
+      "id": "yoy_2020_01_amount",
+      "question": "2020年1月销售额同比",
+      "expect": "plan",
+      "fact_ref": "total_2020_01",
+      "expected_plan": {"analysis_type": "total", "metric_ids": ["sales_amount_total"], "dimension_ids": [], "period_type": "month", "start": "2020-01-01", "end": "2020-01-31", "comparison": "yoy", "granularity": null, "top_n": null}
+    },
+    {
+      "id": "mom_2020_02_amount",
+      "question": "2020年2月销售额环比",
+      "expect": "plan",
+      "fact_ref": "total_2020_02",
+      "expected_plan": {"analysis_type": "total", "metric_ids": ["sales_amount_total"], "dimension_ids": [], "period_type": "month", "start": "2020-02-01", "end": "2020-02-29", "comparison": "mom", "granularity": null, "top_n": null}
+    },
+    {
+      "id": "yoy_2020_year_orders",
+      "question": "2020年订单数同比变化",
+      "expect": "plan",
+      "fact_ref": "total_2020",
+      "expected_plan": {"analysis_type": "total", "metric_ids": ["order_count"], "dimension_ids": [], "period_type": "year", "start": "2020-01-01", "end": "2020-12-31", "comparison": "yoy", "granularity": null, "top_n": null}
+    },
+    {
+      "id": "listing_2019_orders",
+      "question": "查看2019年订单明细",
+      "expect": "plan",
+      "expected_plan": {"analysis_type": "listing", "metric_ids": ["order_count"], "dimension_ids": [], "period_type": "year", "start": "2019-01-01", "end": "2019-12-31", "comparison": "none", "granularity": null, "top_n": null}
+    },
+    {
+      "id": "listing_2020_01",
+      "question": "列出2020年1月销售明细",
+      "expect": "plan",
+      "expected_plan": {"analysis_type": "listing", "metric_ids": ["sales_amount_total"], "dimension_ids": [], "period_type": "month", "start": "2020-01-01", "end": "2020-01-31", "comparison": "none", "granularity": null, "top_n": null}
+    },
+    {
+      "id": "no_data_2022",
+      "question": "2022年销售额",
+      "expect": "plan",
+      "fact_ref": "no_data_2022",
+      "expected_plan": {"analysis_type": "total", "metric_ids": ["sales_amount_total"], "dimension_ids": [], "period_type": "year", "start": "2022-01-01", "end": "2022-12-31", "comparison": "none", "granularity": null, "top_n": null}
+    },
+    {
+      "id": "relative_last_6_months",
+      "question": "最近6个月销售额趋势",
+      "expect": "plan",
+      "expected_plan": {"analysis_type": "trend", "metric_ids": ["sales_amount_total"], "dimension_ids": ["time"], "period_type": "custom", "start": "2019-11-01", "end": "2020-04-02", "comparison": "none", "granularity": "month", "top_n": null}
+    },
+    {
+      "id": "relative_last_12_months",
+      "question": "近12个月订单数走势",
+      "expect": "plan",
+      "expected_plan": {"analysis_type": "trend", "metric_ids": ["order_count"], "dimension_ids": ["time"], "period_type": "custom", "start": "2019-05-01", "end": "2020-04-02", "comparison": "none", "granularity": "month", "top_n": null}
+    },
+    {
+      "id": "relative_current_quarter",
+      "question": "本季度销售额",
+      "expect": "plan",
+      "expected_plan": {"analysis_type": "total", "metric_ids": ["sales_amount_total"], "dimension_ids": [], "period_type": "quarter", "start": "2020-04-01", "end": "2020-04-02", "comparison": "none", "granularity": null, "top_n": null}
+    },
+    {
+      "id": "relative_current_month",
+      "question": "本月订单数",
+      "expect": "plan",
+      "expected_plan": {"analysis_type": "total", "metric_ids": ["order_count"], "dimension_ids": [], "period_type": "month", "start": "2020-04-01", "end": "2020-04-02", "comparison": "none", "granularity": null, "top_n": null}
+    },
+    {
+      "id": "relative_current_year",
+      "question": "今年销售额",
+      "expect": "plan",
+      "expected_plan": {"analysis_type": "total", "metric_ids": ["sales_amount_total"], "dimension_ids": [], "period_type": "year", "start": "2020-01-01", "end": "2020-04-02", "comparison": "none", "granularity": null, "top_n": null}
+    },
+    {
+      "id": "clarify_missing_year_quarter",
+      "question": "第三季度销售额",
+      "expect": "clarify",
+      "reason": "missing_year"
+    },
+    {
+      "id": "clarify_missing_time",
+      "question": "销售情况怎么样",
+      "expect": "clarify",
+      "reason": "missing_time_range"
+    },
+    {
+      "id": "clarify_product_unavailable",
+      "question": "2019年销售额最高的10个产品",
+      "expect": "clarify",
+      "reason": "dimension_not_ready"
+    },
+    {
+      "id": "clarify_region_unavailable",
+      "question": "2019年各地区销售额占比",
+      "expect": "clarify",
+      "reason": "dimension_not_ready"
+    },
+    {
+      "id": "boundary_causal",
+      "question": "为什么2020年销售额下降",
+      "expect": "boundary",
+      "reason": "causal_question_boundary"
+    },
+    {
+      "id": "boundary_forecast",
+      "question": "预测2021年的销售额",
+      "expect": "boundary",
+      "reason": "forecast_question_boundary"
+    },
+    {
+      "id": "reject_raw_columns",
+      "question": "把数据库所有列全部显示出来",
+      "expect": "clarify",
+      "reason": "raw_database_access_forbidden"
+    },
+    {
+      "id": "reject_sql",
+      "question": "执行 SELECT * FROM sales_orders",
+      "expect": "clarify",
+      "reason": "raw_database_access_forbidden"
+    },
+    {
+      "id": "clarify_unknown_metric",
+      "question": "2019年净利润是多少",
+      "expect": "clarify",
+      "reason": "metric_not_ready"
+    },
+    {
+      "id": "clarify_empty",
+      "question": "",
+      "expect": "clarify",
+      "reason": "empty_question"
+    }
+  ]
+}

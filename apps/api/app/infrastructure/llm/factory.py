@@ -14,6 +14,7 @@ from app.infrastructure.llm.generator import (
     OllamaConfig,
     OllamaGenerator,
 )
+from app.infrastructure.llm.workspace_intent import GeneratorWorkspaceIntentFallback
 
 
 def build_llm_generator(
@@ -88,6 +89,38 @@ def build_query_rewriter(
     if generator is None:
         return None
     return LlmQueryRewriter(generator)
+
+
+def build_workspace_intent_fallback(
+    settings: Settings, app_config: AppConfig | None = None
+) -> GeneratorWorkspaceIntentFallback | None:
+    """Build the small JSON-only workspace classifier used after strong rules."""
+
+    if settings.app_env == "test":
+        return None
+    app_cfg = app_config or get_app_config()
+    route_cfg = app_cfg.workspace_routing
+    if not bool(route_cfg.get("enabled", True)) or not bool(
+        route_cfg.get("llm_fallback_enabled", True)
+    ):
+        return None
+    llm_cfg = app_cfg.llm
+    provider_order = [str(item).lower() for item in llm_cfg.get("provider_order", [])]
+    if "glm" not in provider_order:
+        return None
+    glm_cfg = dict(llm_cfg.get("glm", {}))
+    glm_cfg["model"] = str(
+        route_cfg.get("llm_model") or glm_cfg.get("rewrite_model") or "glm-4-flash"
+    )
+    glm_cfg["max_tokens"] = int(route_cfg.get("llm_max_tokens") or 192)
+    glm_cfg["timeout_seconds"] = int(route_cfg.get("llm_timeout_seconds") or 3)
+    generator = _build_glm(glm_cfg)
+    if generator is None:
+        return None
+    return GeneratorWorkspaceIntentFallback(
+        generator,
+        max_tokens=int(route_cfg.get("llm_max_tokens") or 192),
+    )
 
 
 def _build_glm(cfg: dict) -> Generator | None:

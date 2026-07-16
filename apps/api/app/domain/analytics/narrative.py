@@ -58,8 +58,9 @@ class NarrativeGenerator:
         plan: AnalyticsQueryPlan,
         *,
         mode: NarrativeMode = "template",
+        source_name: str = "Sales Smoke Dataset",
     ) -> NarrativeOutcome:
-        template = render_template(result, plan)
+        template = render_template(result, plan, source_name=source_name)
         if mode == "template" or self._llm is None:
             return NarrativeOutcome(
                 text=template,
@@ -89,7 +90,12 @@ class NarrativeGenerator:
         )
 
 
-def render_template(result: StructuredAnalysisResult, plan: AnalyticsQueryPlan) -> str:
+def render_template(
+    result: StructuredAnalysisResult,
+    plan: AnalyticsQueryPlan,
+    *,
+    source_name: str = "Sales Smoke Dataset",
+) -> str:
     facts = result.narrative_facts
     data_range = facts["data_range"]
     kpi_text = (
@@ -100,7 +106,7 @@ def render_template(result: StructuredAnalysisResult, plan: AnalyticsQueryPlan) 
     ranking_text = _table_preview(result)
     change_text = _change_text(result)
     limitations = (
-        f"Smoke Dataset 验收数据；未知客户 {facts['unknown_customer_rows']} 行，"
+        f"{source_name}；未知客户 {facts['unknown_customer_rows']} 行，"
         f"未知产品 {facts['unknown_product_rows']} 行，未知区域 {facts['unknown_region_rows']} 行，"
         f"数量有值但单位缺失 {facts['quantity_missing_unit_rows']} 行。"
     )
@@ -112,7 +118,7 @@ def render_template(result: StructuredAnalysisResult, plan: AnalyticsQueryPlan) 
             f"【排名和分布】{ranking_text}",
             f"【数据变化描述】{change_text}",
             f"【数据截止时间】{result.data_as_of.isoformat()}",
-            f"【数据来源】{', '.join(result.source_query_ids)}；仅使用受治理的 Smoke 查询结果。",
+            f"【数据来源】{', '.join(result.source_query_ids)}；仅使用受治理的 {source_name} 查询结果。",
             f"【限制说明】{limitations}",
         )
     )

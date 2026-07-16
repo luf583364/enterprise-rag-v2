@@ -3,6 +3,8 @@
 from typing import Literal, TypeAlias
 
 WorkspaceMode: TypeAlias = Literal["knowledge", "business"]
+WorkspaceRoute: TypeAlias = Literal["knowledge", "analytics", "hybrid", "clarify"]
+RoutingPreference: TypeAlias = Literal["auto", "knowledge", "analytics"]
 BusinessCapability: TypeAlias = Literal[
     "business_lookup",
     "descriptive_analytics",

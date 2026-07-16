@@ -225,6 +225,48 @@ export interface QueryCatalogEntry {
   datasource: string;
 }
 
+export interface PolicyRoleSummary {
+  role: string;
+  label: string;
+  userCount: number;
+  activeUserCount: number;
+  allowedQueryCount: number;
+  restrictedFieldCount: number;
+  isBuiltin: boolean;
+}
+
+export interface RowFilterPolicy {
+  queryId: string;
+  queryType: string;
+  datasource: string;
+  column: string;
+  expression: string;
+}
+
+export interface FieldPolicy {
+  queryId: string;
+  datasource: string;
+  field: string;
+  kind: "masked" | "role_restricted";
+  roles: string[];
+}
+
+export interface PolicyOverview {
+  roleCount: number;
+  policyCount: number;
+  protectedDatasourceCount: number;
+  deniedRecentCount: number;
+  deniedWindowDays: number;
+}
+
+export interface PoliciesPayload {
+  overview: PolicyOverview;
+  roles: PolicyRoleSummary[];
+  rowFilters: RowFilterPolicy[];
+  fieldPolicies: FieldPolicy[];
+  datasources: DatasourceInfo[];
+}
+
 export type DatasourceStatus = "configured" | "unreachable" | "disabled";
 
 export interface DatasourceInfo {

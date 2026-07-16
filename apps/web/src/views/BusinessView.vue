@@ -71,8 +71,7 @@ onBeforeUnmount(() => {
         <p>面向销售事实的描述性分析。每个数字来自受治理查询，并保留数据截止时间与来源。</p>
       </div>
       <nav aria-label="工作区导航">
-        <RouterLink to="/qa">智能问答</RouterLink>
-        <RouterLink to="/dialogue">通用对话</RouterLink>
+        <RouterLink to="/dialogue">智能对话</RouterLink>
         <RouterLink to="/knowledge">知识库</RouterLink>
         <RouterLink class="is-current" to="/business">业务分析</RouterLink>
       </nav>
@@ -130,7 +129,7 @@ onBeforeUnmount(() => {
           <ArrowUp :size="19" />
         </button>
       </div>
-      <p>Ctrl / ⌘ + Enter 发送 · 当前验证数据源：Sales Smoke Dataset</p>
+      <p>Ctrl / ⌘ + Enter 发送 · 当前数据源以后端分析响应为准</p>
     </form>
 
     <div v-if="exportNotice" class="business-toast" role="status">

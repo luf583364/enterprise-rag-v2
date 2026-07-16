@@ -361,7 +361,7 @@ function formatPercent(value: number): string {
 
     <section v-if="pageState === 'loading'" class="state-panel">加载检索分析数据...</section>
     <section v-else-if="pageState === 'permission-denied'" class="state-panel">
-      当前 API key 无权访问检索分析。
+      当前账号无权访问检索分析。
     </section>
     <section v-else-if="pageState === 'error'" class="state-panel error">
       <strong>检索分析接口不可用</strong>

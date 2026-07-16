@@ -11,6 +11,7 @@ from __future__ import annotations
 
 from sqlalchemy import Engine, create_engine
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
+from sqlalchemy.pool import StaticPool
 
 SessionFactory = sessionmaker[Session]
 
@@ -23,7 +24,8 @@ def make_engine(database_url: str) -> Engine:
     # check_same_thread is relaxed for SQLite so the lru_cache'd container can be
     # shared across request threads; writes are short and serialized by SQLite.
     connect_args = {"check_same_thread": False} if database_url.startswith("sqlite") else {}
-    return create_engine(database_url, future=True, connect_args=connect_args)
+    options = {"poolclass": StaticPool} if database_url == "sqlite:///:memory:" else {}
+    return create_engine(database_url, future=True, connect_args=connect_args, **options)
 
 
 def make_session_factory(engine: Engine) -> SessionFactory:

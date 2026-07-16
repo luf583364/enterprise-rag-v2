@@ -66,6 +66,7 @@ export interface IngestionJob {
   file_name: string;
   content_type: string;
   content_hash?: string | null;
+  knowledge_metadata?: Record<string, unknown>;
   status: string;
   error: string | null;
   // P1-1 async pipeline mirror (apps/api app/domain/ingestion/models.py):

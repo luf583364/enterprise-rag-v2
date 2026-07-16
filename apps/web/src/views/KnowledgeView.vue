@@ -19,7 +19,7 @@ import {
 import { adminApi } from "@/api/admin";
 import { useAdminStore } from "@/stores/admin";
 import { useAuthStore } from "@/stores/auth";
-import { useChatStore } from "@/stores/chat";
+import { useDialogueStore } from "@/stores/dialogue";
 import type { AdminFile, AdminKb, IngestionJob } from "@/types/admin";
 import { formatAdminFileUploadTime, formatAdminKbCreatedTime } from "@/utils/adminFileFormat";
 import {
@@ -56,7 +56,7 @@ interface KnowledgeSpace extends AdminKb {
 }
 
 const auth = useAuthStore();
-const chat = useChatStore();
+const dialogue = useDialogueStore();
 const store = useAdminStore();
 const router = useRouter();
 
@@ -206,10 +206,10 @@ async function removeKb(kb: AdminKb): Promise<void> {
   }
 }
 
-function bindSelectedKbToChat(): void {
+function bindSelectedKbToDialogue(): void {
   if (!selectedKb.value) return;
-  chat.kbId = selectedKb.value.kb_id;
-  void router.push("/qa");
+  dialogue.setKnowledgeBase(selectedKb.value.kb_id);
+  void router.push("/dialogue");
 }
 
 function openUploadPicker(): void {
@@ -272,13 +272,31 @@ async function lifecycle(action: () => Promise<unknown>): Promise<void> {
   try {
     await action();
     const selected = store.selectedFileId;
-    if (store.selectedKbId) await store.selectKb(store.selectedKbId);
+    if (store.selectedKbId) {
+      await store.selectKb(store.selectedKbId);
+      syncTaskJobsFromFiles();
+    }
     if (selected && store.files.some((file) => file.file_id === selected)) {
       await store.selectFile(selected);
     }
   } catch (caught) {
     store.error = caught instanceof Error ? caught.message : String(caught);
   }
+}
+
+function syncTaskJobsFromFiles(): void {
+  const filesById = new Map(store.files.map((file) => [file.file_id, file]));
+  activeJobs.value = activeJobs.value.map((job) => {
+    const file = filesById.get(job.file_id);
+    if (!file) return job;
+    return {
+      ...job,
+      status: file.status,
+      error: file.error,
+      stage: file.stage,
+      progress: file.progress,
+    };
+  });
 }
 
 function toggleEnabled(file: AdminFile): void {
@@ -405,7 +423,7 @@ function sleep(ms: number): Promise<void> {
 <template>
   <section class="knowledge-page">
     <p v-if="!auth.hasUsableApiKey" class="notice">
-      请先在左侧栏填写有效 X-API-Key，再管理知识库。
+      当前账号没有知识库管理权限，请联系管理员调整角色。
     </p>
     <p v-else-if="displayError" class="notice danger">{{ displayError }}</p>
 
@@ -489,9 +507,9 @@ function sleep(ms: number): Promise<void> {
             <RefreshCw :size="15" />
             刷新
           </button>
-          <button class="primary-btn" type="button" @click="bindSelectedKbToChat">
+          <button class="primary-btn" type="button" @click="bindSelectedKbToDialogue">
             <MessageCircle :size="15" />
-            进入问答
+            进入智能对话
           </button>
         </div>
       </header>

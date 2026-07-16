@@ -22,12 +22,17 @@ export async function consoleFetchJson<T>(path: string, init?: RequestInit): Pro
 
   const response = await fetch(path, {
     ...init,
+    credentials: "include",
     headers: mergeHeaders(init?.headers, init?.body instanceof FormData ? false : true),
   });
 
-  if (response.status === 401 || response.status === 403) {
-    useAuthStore().clearApiKey();
-    throw new ConsoleApiError("permission-denied", "API key 已失效，请重新输入。", response.status);
+  if (response.status === 401) {
+    useAuthStore().clearSession();
+    throw new ConsoleApiError("permission-denied", "登录会话已失效，请重新登录。", response.status);
+  }
+
+  if (response.status === 403) {
+    throw new ConsoleApiError("permission-denied", "当前账号没有执行此操作的权限。", response.status);
   }
 
   if (response.status === 404) {

@@ -26,6 +26,12 @@ const SUCCESS_RESPONSE: BusinessAnalyticsResponse = {
   narrative_mode: "template",
   fallback_used: false,
   warnings: [],
+  source: {
+    source_profile: "smoke",
+    source_name: "Sales Smoke Dataset",
+    production_binding_enabled: false,
+    limitations: ["测试数据"],
+  },
 };
 
 function jsonResponse(body: unknown): Response {

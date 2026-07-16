@@ -1,0 +1,5 @@
+# Copy this file outside version control, fill it with owner-approved values,
+# and point analytics.product_knowledge_bindings_path at that file.
+# The example is intentionally empty: sample identities must never become
+# accidental production business semantics.
+products: []

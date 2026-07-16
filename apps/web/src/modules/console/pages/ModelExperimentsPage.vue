@@ -304,7 +304,7 @@ function statusTone(status: RunStatus): "success" | "warning" | "danger" | "neut
 
     <section v-if="pageState === 'loading'" class="state-panel">加载模型实验数据...</section>
     <section v-else-if="pageState === 'permission-denied'" class="state-panel">
-      当前 API key 无权访问模型实验，请在控制台配置有效密钥。
+      当前账号无权访问模型实验，请联系管理员调整角色。
     </section>
     <section v-else-if="pageState === 'error'" class="state-panel error">
       <strong>模型实验接口不可用</strong>

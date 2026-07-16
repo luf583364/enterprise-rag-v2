@@ -66,6 +66,7 @@ def test_time_contract_uses_frozen_timezone_and_comparison_values():
         "previous_period",
         "yoy",
         "mom",
+        "explicit_period",
     }
     with pytest.raises(ValueError):
         TimeRange(

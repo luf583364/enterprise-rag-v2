@@ -116,23 +116,30 @@ def test_admin_file_lifecycle_download_chunks_and_reprocess(tmp_path):
         assert disabled.status_code == 200
         assert container.jobs["j1"].enabled is False
         assert container.file_store.is_enabled("kb1", "f1") is False
-        assert container.vector_store.count(container.collection) == 0
-        assert container.table_fact_repo.all("kb1") == []
-
-        disabled_reprocess = client.post("/api/admin/files/f1/reprocess", headers=headers)
-        assert disabled_reprocess.status_code == 200
-        assert container.jobs["j1"].enabled is False
-        assert container.table_fact_repo.all("kb1") == []
+        assert disabled.json()["fields"]["vectors_updated"] == str(files[0]["chunk_count"])
+        assert container.vector_store.count(container.collection) == files[0]["chunk_count"]
+        assert container.table_fact_repo.all("kb1")
         assert all(
             record.metadata["enabled"] is False
             for record in container.vector_store.list_by_file(container.collection, "f1")
         )
+        disabled_pack = container.retrieval_planner.plan("新创碳谷生产什么型号", "kb1")
+        assert disabled_pack.table_fact_hits == 0
+        assert container.retrieval_planner.plan("admin lifecycle", "kb1").vector_hits == 0
 
         enabled = client.post("/api/admin/files/f1/enable?enabled=true", headers=headers)
         assert enabled.status_code == 200
         assert container.jobs["j1"].enabled is True
         assert container.file_store.is_enabled("kb1", "f1") is True
-        assert container.vector_store.count(container.collection) >= 1
+        assert enabled.json()["fields"]["vectors_updated"] == str(files[0]["chunk_count"])
+        assert container.vector_store.count(container.collection) == files[0]["chunk_count"]
+        assert all(
+            record.metadata["enabled"] is True
+            for record in container.vector_store.list_by_file(container.collection, "f1")
+        )
+        enabled_pack = container.retrieval_planner.plan("新创碳谷生产什么型号", "kb1")
+        assert enabled_pack.table_fact_hits == 1
+        assert container.retrieval_planner.plan("admin lifecycle", "kb1").vector_hits >= 1
 
         reprocessed = client.post("/api/admin/files/f1/reprocess", headers=headers)
         assert reprocessed.status_code == 200
@@ -185,6 +192,36 @@ def test_admin_vector_collections_and_clear_writes_audit(tmp_path):
         audit = container.observability_sink.read_audit()
         assert audit[-1].query_id == "vector_clear"
         assert audit[-1].outcome == "ok"
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_admin_file_uses_staging_records_for_chunk_count_and_lifecycle(tmp_path):
+    container = _container_with_text_file(tmp_path)
+    staging_collection = "kb_kb1_staging"
+    source_records = container.vector_store.list_by_file(container.collection, "f1")
+    container.vector_store.delete_by_file(container.collection, "f1")
+    container.vector_store.upsert(staging_collection, source_records)
+    container.ingestion_service._collection_resolver = lambda _kb_id: staging_collection
+    _enable_admin(container, api_key=_SECRET)
+    headers = {"X-API-Key": _SECRET}
+    try:
+        files = client.get("/api/admin/kb/kb1/files", headers=headers).json()
+        assert files[0]["chunk_count"] == len(source_records)
+
+        chunks = client.get("/api/admin/files/f1/chunks", headers=headers).json()
+        assert len(chunks["chunks"]) == len(source_records)
+
+        disabled = client.post("/api/admin/files/f1/enable?enabled=false", headers=headers)
+        assert disabled.status_code == 200
+        assert all(
+            record.metadata["enabled"] is False
+            for record in container.vector_store.list_by_file(staging_collection, "f1")
+        )
+
+        deleted = client.delete("/api/admin/files/f1", headers=headers)
+        assert deleted.status_code == 200
+        assert container.vector_store.list_by_file(staging_collection, "f1") == []
     finally:
         app.dependency_overrides.clear()
 

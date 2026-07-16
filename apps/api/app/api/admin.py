@@ -47,7 +47,9 @@ def _files_for_kb(container: Container, kb_id: str) -> list[AdminFile]:
     return [_admin_file(container, job) for job in container.jobs.values() if job.kb_id == kb_id]
 
 
-def _admin_kb(container: Container, kb: KnowledgeBase, counts: dict[str, int] | None = None) -> AdminKb:
+def _admin_kb(
+    container: Container, kb: KnowledgeBase, counts: dict[str, int] | None = None
+) -> AdminKb:
     created_at = kb.created_at or _first_job_created_at(container, kb.kb_id)
     updated_at = kb.updated_at or created_at
     return AdminKb(
@@ -62,8 +64,7 @@ def _admin_kb(container: Container, kb: KnowledgeBase, counts: dict[str, int] | 
 def _admin_file(container: Container, job: IngestionJob) -> AdminFile:
     enabled = container.file_store.is_enabled(job.kb_id, job.file_id, default=job.enabled)
     job.enabled = enabled
-    collection = _collection_for_kb(container, job.kb_id)
-    chunk_count = len(container.vector_store.list_by_file(collection, job.file_id))
+    chunk_count = len(_records_for_file(container, job))
     return AdminFile(
         file_id=job.file_id,
         kb_id=job.kb_id,
@@ -89,10 +90,7 @@ def list_kbs(container: Container = Depends(get_container)) -> list[AdminKb]:
     counts: dict[str, int] = {}
     for job in container.jobs.values():
         counts[job.kb_id] = counts.get(job.kb_id, 0) + 1
-    return [
-        _admin_kb(container, kb, counts)
-        for kb in container.kb_registry.list()
-    ]
+    return [_admin_kb(container, kb, counts) for kb in container.kb_registry.list()]
 
 
 @router.post("/kb", response_model=AdminKb, status_code=status.HTTP_201_CREATED)
@@ -113,8 +111,7 @@ def delete_kb(kb_id: str, container: Container = Depends(get_container)) -> Acti
     facts_deleted = 0
     raw_deleted = 0
     for job in jobs:
-        collection = _collection_for_kb(container, job.kb_id)
-        vector_deleted += container.vector_store.delete_by_file(collection, job.file_id)
+        vector_deleted += _delete_file_vectors(container, job)
         facts_deleted += container.table_fact_repo.delete_by_file(job.file_id)
         raw_deleted += int(container.file_store.delete(job.kb_id, job.file_id))
         container.file_quality_stats.pop(job.file_id, None)
@@ -154,35 +151,31 @@ def enable_file(
     container: Container = Depends(get_container),
 ) -> ActionResult:
     job = _job_by_file(container, file_id)
-    if enabled:
-        container.file_store.set_enabled(job.kb_id, file_id, True)
-        result = _reprocess_job(container, job, enabled=True)
-        return ActionResult(
-            detail=f"enabled and reprocessed file {file_id}",
-            fields={
-                "status": result.job.status.value,
-                "chunk_count": str(result.chunk_count),
-                "fact_count": str(result.fact_count),
-            },
-        )
-    job.enabled = False
-    container.file_store.set_enabled(job.kb_id, file_id, False)
-    vectors_deleted = container.vector_store.delete_by_file(
-        _collection_for_kb(container, job.kb_id), file_id
+    # The switch controls whether the existing derived records participate in
+    # retrieval. It must not turn a reversible preference into a destructive
+    # delete/re-ingest cycle; only DELETE /files/{file_id} removes artifacts.
+    job.enabled = enabled
+    container.file_store.set_enabled(job.kb_id, file_id, enabled)
+    container.jobs[job.job_id] = job
+    vectors_updated = sum(
+        container.vector_store.set_file_enabled(collection, file_id, enabled)
+        for collection in _collections_for_file(container, job)
     )
-    facts_deleted = container.table_fact_repo.delete_by_file(file_id)
     return ActionResult(
-        detail=f"disabled file {file_id}",
-        fields={"vectors_deleted": str(vectors_deleted), "facts_deleted": str(facts_deleted)},
+        detail=f"{'enabled' if enabled else 'disabled'} file {file_id}",
+        fields={
+            "enabled": str(enabled).lower(),
+            "vectors_updated": str(vectors_updated),
+            "status": job.status.value,
+            "progress": str(job.progress),
+        },
     )
 
 
 @router.delete("/files/{file_id}", response_model=ActionResult)
 def delete_file(file_id: str, container: Container = Depends(get_container)) -> ActionResult:
     job = _job_by_file(container, file_id)
-    vectors_deleted = container.vector_store.delete_by_file(
-        _collection_for_kb(container, job.kb_id), file_id
-    )
+    vectors_deleted = _delete_file_vectors(container, job)
     facts_deleted = container.table_fact_repo.delete_by_file(file_id)
     raw_deleted = container.file_store.delete(job.kb_id, file_id)
     container.file_quality_stats.pop(file_id, None)
@@ -229,7 +222,7 @@ def reprocess_file(file_id: str, container: Container = Depends(get_container)) 
 def file_chunks(file_id: str, container: Container = Depends(get_container)) -> FileChunksResponse:
     _job_by_file(container, file_id)
     job = _job_by_file(container, file_id)
-    records = container.vector_store.list_by_file(_collection_for_kb(container, job.kb_id), file_id)
+    records = _records_for_file(container, job)
     return FileChunksResponse(
         file_id=file_id,
         chunks=[
@@ -294,7 +287,7 @@ def _reprocess_job(container: Container, job: IngestionJob, *, enabled: bool):
     path = container.file_store.path_for_file(job.kb_id, job.file_id)
     if path is None:
         raise HTTPException(status_code=404, detail="raw file not found")
-    container.vector_store.delete_by_file(_collection_for_kb(container, job.kb_id), job.file_id)
+    _delete_file_vectors(container, job)
     container.table_fact_repo.delete_by_file(job.file_id)
     container.file_quality_stats.pop(job.file_id, None)
     fresh = IngestionJob(
@@ -303,6 +296,8 @@ def _reprocess_job(container: Container, job: IngestionJob, *, enabled: bool):
         file_id=job.file_id,
         file_name=job.file_name,
         content_type=job.content_type,
+        content_hash=job.content_hash,
+        knowledge_metadata=dict(job.knowledge_metadata),
         enabled=enabled,
         created_at=job.created_at,
     )
@@ -319,6 +314,51 @@ def _collection_for_kb(container: Container, kb_id: str | None) -> str:
     if resolver is not None:
         return str(resolver(kb_id))
     return container.collection
+
+
+def _ingestion_collection_for_kb(container: Container, kb_id: str | None) -> str:
+    """The collection that receives direct file ingestion (normally staging)."""
+    service = getattr(container, "ingestion_service", None)
+    resolver = getattr(service, "collection_for_kb", None)
+    if callable(resolver):
+        return str(resolver(kb_id))
+    return _collection_for_kb(container, kb_id)
+
+
+def _collections_for_file(container: Container, job: IngestionJob) -> list[str]:
+    """All known collections containing this file, staging first.
+
+    Direct uploads land in a KB staging collection while completed index
+    versions live in the active collection. Management operations must inspect
+    both, otherwise a ready upload renders with zero chunks and lifecycle
+    actions leave stale vector records behind.
+    """
+    candidates = dict.fromkeys(
+        (
+            _ingestion_collection_for_kb(container, job.kb_id),
+            _collection_for_kb(container, job.kb_id),
+        )
+    )
+    return [
+        collection
+        for collection in candidates
+        if container.vector_store.list_by_file(collection, job.file_id)
+    ]
+
+
+def _records_for_file(container: Container, job: IngestionJob):
+    """Return one authoritative file view, preferring its latest staging copy."""
+    collections = _collections_for_file(container, job)
+    if not collections:
+        return []
+    return container.vector_store.list_by_file(collections[0], job.file_id)
+
+
+def _delete_file_vectors(container: Container, job: IngestionJob) -> int:
+    return sum(
+        container.vector_store.delete_by_file(collection, job.file_id)
+        for collection in _collections_for_file(container, job)
+    )
 
 
 def _first_job_created_at(container: Container, kb_id: str):

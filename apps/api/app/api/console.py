@@ -14,11 +14,14 @@ when VITE_AI_CONSOLE_MOCK=false.
 
 from __future__ import annotations
 
+from typing import Any
+
 from fastapi import APIRouter, Depends, HTTPException, Response
 
-from app.api.auth import require_api_key
+from app.api.auth import get_identity_service, require_admin, require_api_key
 from app.application import governance_service, release_service
 from app.application.container import Container, get_container
+from app.application.identity_service import IdentityService
 from app.application.experiment_service import ExperimentService
 from app.application.experiment_service import list_datasets as list_frozen_datasets
 from app.application.overview_service import OverviewService
@@ -26,7 +29,9 @@ from app.application.retrieval_analysis_service import RetrievalAnalysisService
 from app.core.app_config import AppConfig, get_app_config
 from app.core.config import Settings, get_settings
 from app.core.flags import require_flag
+from app.domain.identity.models import IdentityPrincipal
 from app.schemas.console import (
+    PoliciesPayload,
     DatasetInfo,
     DatasourceInfo,
     ExportRequest,
@@ -144,6 +149,36 @@ def query_catalog(container: Container = Depends(get_container)) -> list[QueryCa
     """Read-only projection of container.query_catalog — no mutation endpoint;
     catalog changes stay config-reviewed (iron law #3 territory)."""
     return governance_service.query_catalog_entries(container.query_catalog)
+
+
+@router.get("/policies", response_model=PoliciesPayload)
+def policies(
+    container: Container = Depends(get_container),
+    app_config: AppConfig = Depends(get_app_config),
+    identity_service: IdentityService = Depends(get_identity_service),
+    principal: IdentityPrincipal = Depends(require_admin),
+) -> PoliciesPayload:
+    """Read-only projection of the enforced governance policies. Admin-only:
+    it enumerates row-filter expressions and restricted field names, which is
+    exactly the map an attacker would want. No mutation endpoint — catalog
+    changes stay config-reviewed."""
+
+    return governance_service.policies_payload(
+        container.query_catalog,
+        app_config,
+        users=identity_service.list_users(actor=principal),
+        audit_records=_read_audit(container),
+    )
+
+
+def _read_audit(container: Container) -> list[Any]:
+    reader = getattr(container.observability_sink, "read_audit", None)
+    if not callable(reader):
+        return []
+    try:
+        return list(reader(limit=2000))
+    except Exception:  # pragma: no cover - sink-dependent
+        return []
 
 
 @router.get("/datasources", response_model=list[DatasourceInfo])

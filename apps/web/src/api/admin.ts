@@ -1,6 +1,5 @@
-// Admin API client (P4-C). Every call carries the X-API-Key header; admin
-// routes are gated by require_api_key on the server. Calls stay within the
-// frozen P4-C admin contract.
+// Admin API client (P4-C). Browser requests use the HttpOnly session cookie.
+// The optional header remains only for deployment-tool compatibility.
 
 import type {
   ActionResult,
@@ -19,7 +18,7 @@ function headers(apiKey: string): HeadersInit {
 }
 
 async function getJson<T>(url: string, apiKey: string): Promise<T> {
-  const res = await fetch(url, { headers: headers(apiKey) });
+  const res = await fetch(url, { headers: headers(apiKey), credentials: "include" });
   if (!res.ok) {
     throw new Error(`${res.status} ${await res.text()}`);
   }
@@ -34,6 +33,7 @@ async function send<T>(
 ): Promise<T> {
   const res = await fetch(url, {
     method,
+    credentials: "include",
     headers: { ...headers(apiKey), "Content-Type": "application/json" },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
@@ -44,7 +44,7 @@ async function send<T>(
 }
 
 async function downloadBlob(url: string, apiKey: string): Promise<Blob> {
-  const res = await fetch(url, { headers: headers(apiKey) });
+  const res = await fetch(url, { headers: headers(apiKey), credentials: "include" });
   if (!res.ok) {
     throw new Error(`${res.status} ${await res.text()}`);
   }
@@ -68,6 +68,7 @@ async function uploadMultipart(
   }
   const res = await fetch(url, {
     method: "POST",
+    credentials: "include",
     headers: headers(apiKey),
     body: form,
   });
@@ -107,8 +108,7 @@ export const adminApi = {
   uploadDocument: (apiKey: string, kbId: string, file: File, docCompany: string, asyncMode = true) =>
     uploadMultipart(`/api/knowledge-bases/${kbId}/documents`, apiKey, file, docCompany, asyncMode),
 
-  // P1-1: async upload polling (documents.py — no API key required server-side,
-  // but sending it is harmless and keeps one auth convention on the client).
+  // P1-1: async upload polling (documents.py is not admin-gated server-side).
   getJob: (apiKey: string, jobId: string) => getJson<IngestionJob>(`/api/documents/${jobId}`, apiKey),
   getJobLogs: (apiKey: string, jobId: string) =>
     getJson<{ ts: string; stage: string; message: string }[]>(`/api/documents/${jobId}/logs`, apiKey),

@@ -1,5 +1,5 @@
-// P4-C admin store. Holds the three-column selection state + the API key the
-// admin pastes in (persisted to sessionStorage, never to the repo). Actions wrap
+// P4-C admin store. Holds the three-column selection state. The apiKey getter is
+// a temporary compatibility seam; browser authentication uses an HttpOnly cookie. Actions wrap
 // the admin API and surface errors (including 501s) for the UI to render.
 
 import { defineStore } from "pinia";

@@ -3,24 +3,28 @@
 from __future__ import annotations
 
 from collections import defaultdict
-from datetime import datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal, ROUND_HALF_UP
 from typing import Any, Literal
 
 from pydantic import BaseModel, field_validator
 
+from app.domain.analytics.analysis_trace import AnalysisTrace
 from app.domain.analytics.dimension_registry import (
     UNKNOWN_CUSTOMER,
     UNKNOWN_PRODUCT,
     UNKNOWN_REGION,
 )
+from app.domain.analytics.enrichment import KnowledgeEnrichment
 from app.domain.analytics.metric_registry import metric_by_id
 from app.domain.analytics.planner import (
     AnalysisType,
     AnalyticsQueryPlan,
     comparison_time_range,
 )
+from app.domain.analytics.presentation import PresentationSpec, build_presentation
 from app.domain.analytics.sales_model import CanonicalSalesRecord, QuantityAggregationScope
+from app.domain.analytics.time_model import TimeGranularity
 from app.domain.db.models import DbResultDTO
 from app.domain.db.result_policy import apply_result_policy
 from app.domain.db.sql_builder import SqlQuery
@@ -45,6 +49,9 @@ class StructuredAnalysisResult(BaseModel):
     row_count: int
     source_query_ids: list[str]
     narrative_facts: dict[str, Any]
+    presentation: PresentationSpec | None = None
+    knowledge_enrichment: KnowledgeEnrichment | None = None
+    analysis_trace: AnalysisTrace | None = None
 
     @field_validator("kpis", "tables", "narrative_facts", mode="before")
     @classmethod
@@ -62,6 +69,8 @@ def analyze_rows(
     generated_at: datetime | None = None,
     data_as_of: datetime | None = None,
 ) -> StructuredAnalysisResult:
+    timestamp = generated_at or datetime.now(timezone.utc)
+    as_of = data_as_of or timestamp
     records = [CanonicalSalesRecord.model_validate(dict(zip(columns, row))) for row in rows]
     current = _records_in_range(records, plan.time_range.start, plan.time_range.end)
     comparison = comparison_time_range(plan)
@@ -74,7 +83,11 @@ def analyze_rows(
     if plan.analysis_type == AnalysisType.total:
         kpis, tables, charts = _total_result(plan, current, previous)
     elif plan.analysis_type == AnalysisType.trend:
-        kpis, tables, charts = _trend_result(plan, current)
+        kpis, tables, charts = _trend_result(
+            plan,
+            current,
+            data_cutoff=min(plan.time_range.end, as_of.date()),
+        )
     elif plan.analysis_type == AnalysisType.ranking:
         kpis, tables, charts = _ranking_result(plan, current, previous)
     elif plan.analysis_type in {AnalysisType.distribution, AnalysisType.contribution}:
@@ -82,8 +95,12 @@ def analyze_rows(
     else:
         kpis, tables, charts = _listing_result(plan, current)
 
-    timestamp = generated_at or datetime.now(timezone.utc)
-    as_of = data_as_of or timestamp
+    missing_time_buckets = sum(
+        any(value is None for value in row[1:])
+        for table in tables
+        if table.get("columns", [None])[0] == "period"
+        for row in table.get("rows", [])
+    )
     facts = {
         "data_range": {
             "start": plan.time_range.start.isoformat(),
@@ -94,6 +111,8 @@ def analyze_rows(
         "tables": tables,
         "data_as_of": as_of.isoformat(),
         "source_query_ids": [source_query_id],
+        "result_state": "no_data" if not current else "ok",
+        "missing_time_buckets": missing_time_buckets,
         "unknown_customer_rows": sum(record.customer_name is None for record in current),
         "unknown_product_rows": sum(record.product_name is None for record in current),
         "unknown_region_rows": sum(record.region is None for record in current),
@@ -101,7 +120,7 @@ def analyze_rows(
             record.quantity is not None and record.quantity_unit is None for record in current
         ),
     }
-    return StructuredAnalysisResult(
+    result = StructuredAnalysisResult(
         plan_id=plan.plan_id,
         generated_at=timestamp,
         data_as_of=as_of,
@@ -112,6 +131,7 @@ def analyze_rows(
         source_query_ids=[source_query_id],
         narrative_facts=facts,
     )
+    return result.model_copy(update={"presentation": build_presentation(plan, result)})
 
 
 def apply_structured_result_policy(
@@ -173,18 +193,30 @@ def _total_result(
     kpis: list[dict[str, Any]] = []
     row: list[Any] = []
     for metric_id in plan.metric_ids:
-        value = _metric_value(metric_id, current)
+        value = _display_metric_value(metric_id, current)
         item: dict[str, Any] = {"metric_id": metric_id, "value": value}
-        if previous:
-            previous_value = _metric_value(metric_id, previous)
-            delta = _quantize_for_metric(metric_id, value - previous_value)
+        if value is None:
+            item["missing_reason"] = "no_matching_rows"
+        if plan.comparison.value != "none":
+            previous_value = _display_metric_value(metric_id, previous)
+            delta = (
+                _quantize_for_metric(metric_id, value - previous_value)
+                if value is not None and previous_value is not None
+                else None
+            )
             item.update(
                 {
                     "previous_value": previous_value,
                     "delta": delta,
-                    "delta_pct": _percent_change(value, previous_value),
+                    "delta_pct": (
+                        _percent_change(value, previous_value)
+                        if value is not None and previous_value is not None
+                        else None
+                    ),
                 }
             )
+            if previous_value is None:
+                item["previous_missing_reason"] = "no_matching_rows"
         kpis.append(item)
         row.append(value)
     table = {"columns": list(plan.metric_ids), "rows": [row], "title": "核心指标"}
@@ -192,14 +224,24 @@ def _total_result(
 
 
 def _trend_result(
-    plan: AnalyticsQueryPlan, current: list[CanonicalSalesRecord]
+    plan: AnalyticsQueryPlan,
+    current: list[CanonicalSalesRecord],
+    *,
+    data_cutoff: date,
 ) -> tuple[list[dict[str, Any]], list[dict[str, Any]], list[ChartPayload]]:
+    granularity = plan.granularity or TimeGranularity.month
     periods: dict[str, list[CanonicalSalesRecord]] = defaultdict(list)
     for record in current:
-        periods[record.sale_date.strftime("%Y-%m")].append(record)
+        periods[_period_key(record.sale_date, granularity)].append(record)
     rows = [
-        [period, *[_metric_value(metric_id, periods[period]) for metric_id in plan.metric_ids]]
-        for period in sorted(periods)
+        [
+            period,
+            *[
+                _metric_value(metric_id, periods[period]) if periods.get(period) else None
+                for metric_id in plan.metric_ids
+            ],
+        ]
+        for period in _period_sequence(plan.time_range.start, data_cutoff, granularity)
     ]
     kpis = [
         {"metric_id": metric_id, "value": _metric_value(metric_id, current)}
@@ -342,6 +384,68 @@ def _metric_value(metric_id: str, records: list[CanonicalSalesRecord]) -> Decima
             _QUANTITY_QUANTUM
         )
     raise ValueError(f"unsupported metric: {metric_id}")
+
+
+def _display_metric_value(
+    metric_id: str,
+    records: list[CanonicalSalesRecord],
+) -> Decimal | None:
+    if metric_id == "avg_order_value" and not records:
+        return None
+    return _metric_value(metric_id, records)
+
+
+def _period_key(value: date, granularity: TimeGranularity) -> str:
+    if granularity == TimeGranularity.day:
+        return value.isoformat()
+    if granularity == TimeGranularity.week:
+        iso_year, iso_week, _ = value.isocalendar()
+        return f"{iso_year}-W{iso_week:02d}"
+    if granularity == TimeGranularity.quarter:
+        return f"{value.year}-Q{((value.month - 1) // 3) + 1}"
+    if granularity == TimeGranularity.year:
+        return str(value.year)
+    return value.strftime("%Y-%m")
+
+
+def _period_sequence(start: date, end: date, granularity: TimeGranularity) -> list[str]:
+    if end < start:
+        return []
+    values: list[str] = []
+    if granularity == TimeGranularity.day:
+        current = start
+        while current <= end:
+            values.append(_period_key(current, granularity))
+            current += timedelta(days=1)
+        return values
+    if granularity == TimeGranularity.week:
+        current = start - timedelta(days=start.weekday())
+        while current <= end:
+            values.append(_period_key(current, granularity))
+            current += timedelta(days=7)
+        return values
+    if granularity == TimeGranularity.year:
+        return [str(year) for year in range(start.year, end.year + 1)]
+    if granularity == TimeGranularity.quarter:
+        year = start.year
+        quarter = (start.month - 1) // 3 + 1
+        end_marker = (end.year, (end.month - 1) // 3 + 1)
+        while (year, quarter) <= end_marker:
+            values.append(f"{year}-Q{quarter}")
+            quarter += 1
+            if quarter == 5:
+                year += 1
+                quarter = 1
+        return values
+
+    year, month = start.year, start.month
+    while (year, month) <= (end.year, end.month):
+        values.append(f"{year}-{month:02d}")
+        month += 1
+        if month == 13:
+            year += 1
+            month = 1
+    return values
 
 
 def _records_in_range(records, start, end) -> list[CanonicalSalesRecord]:

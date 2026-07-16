@@ -111,6 +111,13 @@ def build_analytics_query(plan: AnalyticsQueryPlan) -> SqlQuery:
         parameter_name = f"filter_{index}"
         predicates.append(f"{source_field} = :{parameter_name}")
         params[parameter_name] = value
+    if plan.source_product_ids:
+        product_parameters: list[str] = []
+        for index, product_id in enumerate(plan.source_product_ids):
+            parameter_name = f"source_product_{index}"
+            product_parameters.append(f":{parameter_name}")
+            params[parameter_name] = product_id
+        predicates.append(f"product_id IN ({', '.join(product_parameters)})")
 
     template = (
         f"SELECT {', '.join(_RAW_COLUMNS)} FROM sales_orders "

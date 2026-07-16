@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Protocol
 
 from app.domain.analytics.narrative import render_template
+from app.domain.analytics.metric_registry import metric_by_id
 from app.domain.analytics.planner import AnalyticsQueryPlan
 from app.domain.analytics.query_builder import build_analytics_query, restrict_plan_for_role
 from app.domain.analytics.statistical import (
@@ -16,11 +17,13 @@ from app.domain.analytics.statistical import (
     analyze_rows,
     apply_structured_result_policy,
 )
+from app.domain.analytics.source_version import file_source_version
 from app.domain.reporting.period_resolver import resolve_period
 from app.domain.reporting.snapshot import (
     ReportJob,
     ReportRequest,
     ReportSnapshot,
+    report_governance_snapshot,
     snapshot_content_hash,
 )
 from app.domain.reporting.template_registry import ReportTemplateRegistry
@@ -45,6 +48,10 @@ class SmokeAnalyticsPlanExecutor:
 
     def __init__(self, database_path: Path | str = DEFAULT_SMOKE_DB) -> None:
         self._database_path = Path(database_path).resolve()
+
+    @property
+    def source_version(self) -> str:
+        return file_source_version(self._database_path)
 
     def execute(
         self,
@@ -79,12 +86,18 @@ class ReportService:
         templates: ReportTemplateRegistry | None = None,
         release_id: str | None = None,
         clock=None,
+        source_profile: str = "smoke",
+        source_name: str = "Sales Smoke Dataset",
+        source_limitations: list[str] | None = None,
     ) -> None:
         self._store = store
         self._analytics = analytics or SmokeAnalyticsPlanExecutor()
         self._templates = templates or ReportTemplateRegistry()
         self._release_id = release_id
         self._clock = clock or (lambda: datetime.now(SHANGHAI))
+        self._source_profile = source_profile
+        self._source_name = source_name
+        self._source_limitations = list(source_limitations or [])
 
     def create_job(self, request: ReportRequest) -> ReportJob:
         now = self._now()
@@ -133,8 +146,16 @@ class ReportService:
         tables: list[dict] = []
         narratives: list[str] = []
         source_query_ids: list[str] = []
+        plans_snapshot: list[dict] = []
+        detail_projection: list[dict] = []
+        metric_versions: dict[str, str] = {}
+        trace_id = f"report-trace-{uuid.uuid4()}"
 
         for spec in template.plans:
+            if self._source_profile == "validation_snapshot" and any(
+                dimension != "time" for dimension in spec.dimension_ids
+            ):
+                continue
             plan = AnalyticsQueryPlan(
                 plan_id=f"{report_id}:{spec.section_id}",
                 analysis_type=spec.analysis_type,
@@ -150,6 +171,15 @@ class ReportService:
                 role=request.requested_by_role,
                 data_as_of=data_as_of,
             )
+            plans_snapshot.append(plan.model_dump(mode="json"))
+            detail_projection.append(
+                {"section_id": spec.section_id, "items": result.model_dump(mode="json")["tables"]}
+            )
+            for metric_id in spec.metric_ids:
+                definition = metric_by_id(metric_id)
+                metric_versions[metric_id] = (
+                    f"{definition.status}:{definition.owner_decision_ref or 'unconfirmed'}"
+                )
             metrics.append(
                 {"section_id": spec.section_id, "items": result.model_dump(mode="json")["kpis"]}
             )
@@ -163,7 +193,6 @@ class ReportService:
             source_query_ids.extend(result.source_query_ids)
 
         narrative_text = "\n\n".join(narratives)
-        content_hash = snapshot_content_hash(metrics, charts, tables, narrative_text)
         snapshot = ReportSnapshot(
             report_id=report_id,
             report_type=request.report_type,
@@ -178,11 +207,107 @@ class ReportService:
             tables_snapshot=tables,
             narrative=narrative_text,
             source_query_ids=list(dict.fromkeys(source_query_ids)),
+            plans_snapshot=plans_snapshot,
+            detail_projection=detail_projection,
+            source_snapshot={
+                "source_profile": self._source_profile,
+                "source_name": self._source_name,
+                "source_version": getattr(self._analytics, "source_version", "unknown"),
+                "data_as_of": data_as_of.isoformat(),
+                "limitations": self._source_limitations,
+            },
+            metric_versions=metric_versions,
+            trace_id=trace_id,
             release_id=self._release_id,
             created_at=data_as_of,
             created_by=request.requested_by,
             created_by_role=request.requested_by_role,
-            content_hash=content_hash,
+            content_hash="pending",
+        )
+        content_hash = snapshot_content_hash(
+            metrics,
+            charts,
+            tables,
+            narrative_text,
+            report_governance_snapshot(snapshot),
+        )
+        snapshot = snapshot.model_copy(update={"content_hash": content_hash})
+        return self._store.save_snapshot(snapshot)
+
+    def freeze_analysis(self, payload, *, created_by: str = "api-user") -> ReportSnapshot:
+        """Persist one already-computed analysis; never execute its plan again."""
+
+        created_at = self._now()
+        result_json = payload.result.model_dump(mode="json")
+        plan_json = payload.plan.model_dump(mode="json")
+        metrics = [{"section_id": "analysis", "items": result_json["kpis"]}]
+        charts = [{"section_id": "analysis", "items": result_json["charts"]}]
+        tables = [
+            {"section_id": "analysis", "items": result_json["tables"]},
+            {
+                "section_id": "details",
+                "items": [
+                    {
+                        "title": "范围内明细",
+                        "columns": payload.detail.columns,
+                        "rows": payload.detail.rows,
+                    }
+                ],
+            },
+        ]
+        metric_versions: dict[str, str] = {}
+        for metric_id in payload.plan.metric_ids:
+            definition = metric_by_id(metric_id)
+            metric_versions[metric_id] = (
+                f"{definition.status}:{definition.owner_decision_ref or 'unconfirmed'}"
+            )
+        snapshot = ReportSnapshot(
+            report_id=f"report-{uuid.uuid4()}",
+            report_type="analysis_result",
+            period_type=payload.plan.time_range.period_type,
+            period_start=payload.plan.time_range.start,
+            period_end=payload.plan.time_range.end,
+            data_as_of=payload.result.data_as_of,
+            template_id="analysis_result",
+            template_version="1.0",
+            metrics_snapshot=metrics,
+            charts_snapshot=charts,
+            tables_snapshot=tables,
+            narrative=payload.narrative,
+            source_query_ids=payload.result.source_query_ids,
+            plans_snapshot=[plan_json],
+            detail_projection=[
+                {
+                    "columns": payload.detail.columns,
+                    "rows": payload.detail.rows,
+                    "total_rows": payload.detail.total_rows,
+                }
+            ],
+            source_snapshot={
+                **payload.source.model_dump(mode="json"),
+                "source_version": payload.detail.source_version,
+                "data_as_of": payload.result.data_as_of.isoformat(),
+                "knowledge_enrichment": result_json.get("knowledge_enrichment"),
+                "analysis_trace": result_json.get("analysis_trace"),
+            },
+            metric_versions=metric_versions,
+            trace_id=payload.trace_id,
+            release_id=self._release_id,
+            created_at=created_at,
+            created_by=created_by,
+            created_by_role=payload.role,
+            content_hash="pending",
+        )
+        snapshot = snapshot.model_copy(
+            update={
+                "content_hash": snapshot_content_hash(
+                    metrics,
+                    charts,
+                    tables,
+                    payload.narrative,
+                    report_governance_snapshot(snapshot),
+                )
+            }
         )
         return self._store.save_snapshot(snapshot)
 

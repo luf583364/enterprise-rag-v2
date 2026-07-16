@@ -40,6 +40,11 @@ class Settings(BaseSettings):
     api_port: int = 5100
     api_key: str = "change_me"
     admin_role: str = "admin"
+    auth_cookie_name: str = "v2_session"
+    auth_cookie_secure: bool = False
+    auth_session_ttl_seconds: int = 12 * 60 * 60
+    auth_max_login_attempts: int = 5
+    auth_lockout_seconds: int = 15 * 60
     cors_origins: str = "http://127.0.0.1:5173,http://localhost:5173"
     # Chat transport mode:
     # auto = honor request.stream; stream = force SSE; non_stream = force JSON.

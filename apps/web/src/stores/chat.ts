@@ -16,6 +16,7 @@ import type {
 } from "@/types/events";
 import type { MessageDTO } from "@/types/sessions";
 import { createTypewriter, type TypewriterHandle } from "@/utils/typewriter";
+import type { BusinessMessagePayload } from "@shared/business";
 
 export type MessageRole = "user" | "assistant";
 export type MessageStatus = "streaming" | "complete" | "error";
@@ -31,6 +32,7 @@ export interface ChatMessage {
   traceSnapshot?: TraceState | null;
   citations: CitationItem[];
   table?: TableEvent | null;
+  business?: BusinessMessagePayload | null;
 }
 
 export interface TraceState {

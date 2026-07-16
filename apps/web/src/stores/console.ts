@@ -175,7 +175,7 @@ export const useConsoleStore = defineStore("console", () => {
 
   async function refresh(): Promise<void> {
     if (!auth.hasUsableApiKey) {
-      error.value = "Paste a valid X-API-Key in the left sidebar.";
+    error.value = "当前登录会话没有执行该操作的权限。";
       return;
     }
     loading.value = true;
@@ -198,7 +198,7 @@ export const useConsoleStore = defineStore("console", () => {
 
   async function promote(caseId: string): Promise<void> {
     if (!auth.hasUsableApiKey) {
-      error.value = "Promote requires X-API-Key.";
+    error.value = "当前账号没有提升 Bad Case 的权限。";
       return;
     }
     promoting.value = caseId;

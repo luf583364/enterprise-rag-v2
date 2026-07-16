@@ -5,6 +5,12 @@ export interface AnalyticsRequestOptions {
   signal?: AbortSignal;
 }
 
+export interface AnalyticsRequestResult {
+  data: BusinessAnalyticsResponse;
+  status: number;
+  requestId: string;
+}
+
 export class AnalyticsApiError extends Error {
   constructor(
     message: string,
@@ -19,6 +25,13 @@ export async function requestAnalytics(
   request: BusinessAnalyticsRequest,
   options: AnalyticsRequestOptions = {},
 ): Promise<BusinessAnalyticsResponse> {
+  return (await requestAnalyticsDetailed(request, options)).data;
+}
+
+export async function requestAnalyticsDetailed(
+  request: BusinessAnalyticsRequest,
+  options: AnalyticsRequestOptions = {},
+): Promise<AnalyticsRequestResult> {
   const response = await fetch("/api/business/analytics", {
     method: "POST",
     headers: {
@@ -33,7 +46,11 @@ export async function requestAnalytics(
   if (!response.ok) {
     throw new AnalyticsApiError(await responseText(response), response.status);
   }
-  return (await response.json()) as BusinessAnalyticsResponse;
+  return {
+    data: (await response.json()) as BusinessAnalyticsResponse,
+    status: response.status,
+    requestId: response.headers.get("x-request-id") ?? "",
+  };
 }
 
 async function responseText(response: Response): Promise<string> {

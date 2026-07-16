@@ -20,14 +20,25 @@ from __future__ import annotations
 
 import csv
 import io
+from datetime import UTC, datetime, timedelta
 import json
 from typing import Any
 
 from app.core.app_config import AppConfig
 from app.domain.db.catalog import QueryCatalog
-from app.schemas.console import DatasourceInfo, ExportRequest, QueryCatalogEntry
+from app.schemas.console import (
+    DatasourceInfo,
+    ExportRequest,
+    FieldPolicy,
+    PoliciesPayload,
+    PolicyOverview,
+    PolicyRoleSummary,
+    QueryCatalogEntry,
+    RowFilterPolicy,
+)
 
 _DIALECTS = {"mysql+pymysql": "mysql", "oracle+oracledb": "oracle"}
+_ROLE_LABELS = {"admin": "管理员", "analyst": "分析人员", "viewer": "只读用户"}
 
 
 def query_catalog_entries(catalog: QueryCatalog) -> list[QueryCatalogEntry]:
@@ -42,6 +53,114 @@ def query_catalog_entries(catalog: QueryCatalog) -> list[QueryCatalogEntry]:
         )
         for item in catalog.all()
     ]
+
+
+def policies_payload(
+    catalog: QueryCatalog,
+    app_config: AppConfig,
+    *,
+    users: list[Any] | None = None,
+    audit_records: list[Any] | None = None,
+    window_days: int = 7,
+    now: datetime | None = None,
+) -> PoliciesPayload:
+    """Read-only projection of the policies that are actually enforced.
+
+    Everything here is derived from the governed-query catalog the container
+    already built and from real audit rows — this view never invents a policy
+    and has no mutation endpoint (catalog edits stay config-reviewed).
+
+    Row-filter *expressions* and field *names* are governance metadata and are
+    safe to show; the runtime slot *values* they compare against are not, and
+    never reach this payload."""
+
+    items = list(catalog.all())
+    row_filters = [
+        RowFilterPolicy(
+            query_id=item.id,
+            query_type=str(item.query_type),
+            datasource=item.db_slot,
+            column=column,
+            expression=expression,
+        )
+        for item in items
+        for column, expression in sorted(item.row_filters.items())
+    ]
+
+    field_policies = [
+        FieldPolicy(query_id=item.id, datasource=item.db_slot, field=field, kind="masked")
+        for item in items
+        for field in sorted(item.sensitive_fields)
+    ]
+    for item in items:
+        restricted: dict[str, list[str]] = {}
+        for role, fields in item.role_fields.items():
+            for field in fields:
+                restricted.setdefault(field, []).append(role)
+        field_policies.extend(
+            FieldPolicy(
+                query_id=item.id,
+                datasource=item.db_slot,
+                field=field,
+                kind="role_restricted",
+                roles=sorted(roles),
+            )
+            for field, roles in sorted(restricted.items())
+        )
+
+    stored_users = list(users or [])
+    roles: list[PolicyRoleSummary] = []
+    for role, label in _ROLE_LABELS.items():
+        matching = [user for user in stored_users if _role_value(getattr(user, "role", "")) == role]
+        roles.append(
+            PolicyRoleSummary(
+                role=role,
+                label=label,
+                user_count=len(matching),
+                active_user_count=sum(1 for user in matching if getattr(user, "is_active", False)),
+                allowed_query_count=sum(1 for item in items if role in item.roles),
+                restricted_field_count=sum(len(item.role_fields.get(role, ())) for item in items),
+            )
+        )
+
+    cutoff = _utc(now) - timedelta(days=window_days)
+    denied = 0
+    for record in audit_records or []:
+        if str(getattr(record, "outcome", "")) != "denied":
+            continue
+        timestamp = _parse_ts(getattr(record, "ts", ""))
+        if timestamp is None or timestamp >= cutoff:
+            denied += 1
+
+    return PoliciesPayload(
+        overview=PolicyOverview(
+            role_count=len(roles),
+            policy_count=len(row_filters) + len(field_policies),
+            protected_datasource_count=len({item.db_slot for item in items}),
+            denied_recent_count=denied,
+            denied_window_days=window_days,
+        ),
+        roles=roles,
+        row_filters=row_filters,
+        field_policies=field_policies,
+        datasources=datasource_infos(app_config),
+    )
+
+
+def _role_value(role: Any) -> str:
+    return str(getattr(role, "value", role) or "")
+
+
+def _utc(value: datetime | None) -> datetime:
+    return value.astimezone(UTC) if value else datetime.now(UTC)
+
+
+def _parse_ts(value: Any) -> datetime | None:
+    try:
+        parsed = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+    except (TypeError, ValueError):
+        return None
+    return parsed if parsed.tzinfo else parsed.replace(tzinfo=UTC)
 
 
 def datasource_infos(app_config: AppConfig) -> list[DatasourceInfo]:

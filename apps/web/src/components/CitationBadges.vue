@@ -11,34 +11,56 @@ const emit = defineEmits<{
   openSource: [citation: CitationItem];
 }>();
 
+const MAX_VISIBLE_PAGES = 4;
+
 interface CitationSourceGroup {
   key: string;
   title: string;
   count: number;
   first: CitationItem;
-  pages: string;
+  pages: number[];
+  pagesLabel: string;
+  pagesTitle: string;
 }
 
 const sourceGroups = computed<CitationSourceGroup[]>(() => {
-  const groups = new Map<string, CitationSourceGroup>();
+  const groups = new Map<string, { key: string; title: string; count: number; first: CitationItem; pages: number[] }>();
   for (const item of props.citations) {
     const key = sourceKey(item);
     const existing = groups.get(key);
     if (existing) {
       existing.count += 1;
-      existing.pages = pagesLabel(existing.pages, item.page);
+      addPage(existing.pages, item.page);
       continue;
     }
-    groups.set(key, {
-      key,
-      title: sourceTitle(item),
-      count: 1,
-      first: item,
-      pages: pagesLabel("", item.page),
-    });
+    const pages: number[] = [];
+    addPage(pages, item.page);
+    groups.set(key, { key, title: sourceTitle(item), count: 1, first: item, pages });
   }
-  return [...groups.values()];
+  return [...groups.values()].map((group) => ({
+    ...group,
+    pagesLabel: formatPages(group.pages, MAX_VISIBLE_PAGES),
+    pagesTitle: group.pages.map((page) => `p.${page}`).join(" / "),
+  }));
 });
+
+function addPage(pages: number[], page?: number | null): void {
+  if (page && !pages.includes(page)) {
+    pages.push(page);
+  }
+}
+
+function formatPages(pages: number[], limit: number): string {
+  if (!pages.length) {
+    return "";
+  }
+  const visible = pages
+    .slice(0, limit)
+    .map((page) => `p.${page}`)
+    .join(" / ");
+  const remaining = pages.length - limit;
+  return remaining > 0 ? `${visible} 等${pages.length}页` : visible;
+}
 
 function sourceKey(item: CitationItem): string {
   return item.file_name || item.table_id || item.file_id || item.source_type || item.citation_id;
@@ -60,16 +82,6 @@ function sourceTitle(item: CitationItem): string {
   return item.source_type || item.citation_id;
 }
 
-function pagesLabel(current: string, page?: number | null): string {
-  if (!page) {
-    return current;
-  }
-  const label = `p.${page}`;
-  if (!current) {
-    return label;
-  }
-  return current.split(" / ").includes(label) ? current : `${current} / ${label}`;
-}
 </script>
 
 <template>
@@ -80,11 +92,11 @@ function pagesLabel(current: string, page?: number | null): string {
       :key="group.key"
       type="button"
       class="citation-badges__item"
-      :title="group.title"
+      :title="group.pagesTitle ? `${group.title} · ${group.pagesTitle}` : group.title"
       @click="emit('openSource', group.first)"
     >
       <span>{{ group.title }}</span>
-      <small v-if="group.pages">{{ group.pages }}</small>
+      <small v-if="group.pagesLabel">{{ group.pagesLabel }}</small>
       <strong>{{ group.count }}</strong>
     </button>
   </div>
@@ -140,8 +152,12 @@ function pagesLabel(current: string, page?: number | null): string {
 
 .citation-badges__item small {
   flex: none;
+  max-width: 8.5rem;
+  overflow: hidden;
   color: #8b887d;
   font-size: 0.68rem;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
 .citation-badges__item strong {

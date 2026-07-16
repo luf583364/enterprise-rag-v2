@@ -8,7 +8,7 @@ when TableFact inference falls back or waits for review.
 from __future__ import annotations
 
 from app.domain.ingestion.parsers.base import ParsedTable
-from app.domain.retrieval.metadata import build_chunk_metadata
+from app.domain.retrieval.metadata import ProductKnowledgeMetadata, build_chunk_metadata
 from app.infrastructure.vector.base import VectorRecord
 
 
@@ -18,6 +18,7 @@ def render_table_text_records(
     kb_id: str,
     file_id: str,
     file_name: str,
+    knowledge_metadata: ProductKnowledgeMetadata | dict | None = None,
 ) -> list[VectorRecord]:
     if not table.rows:
         return []
@@ -53,6 +54,7 @@ def render_table_text_records(
                     table_id=table.table_id,
                     row_id=row.row_id,
                     source_span=row.source_span,
+                    knowledge_metadata=knowledge_metadata,
                 ),
             )
         )

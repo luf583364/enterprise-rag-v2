@@ -46,6 +46,9 @@ class VectorStore(ABC):
     def update_file_name(self, collection: str, file_id: str, file_name: str) -> int: ...
 
     @abstractmethod
+    def set_file_enabled(self, collection: str, file_id: str, enabled: bool) -> int: ...
+
+    @abstractmethod
     def count(self, collection: str) -> int: ...
 
     @abstractmethod

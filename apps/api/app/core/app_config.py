@@ -83,6 +83,8 @@ class AppConfig(BaseModel):
     api: dict[str, Any] = Field(default_factory=dict)
     feature_flags: dict[str, bool] = Field(default_factory=dict)
     persistence: dict[str, Any] = Field(default_factory=dict)
+    analytics: dict[str, Any] = Field(default_factory=dict)
+    workspace_routing: dict[str, Any] = Field(default_factory=dict)
     embedding: dict[str, Any] = Field(default_factory=dict)
     llm: dict[str, Any] = Field(default_factory=dict)
     retrieval: dict[str, Any] = Field(default_factory=dict)

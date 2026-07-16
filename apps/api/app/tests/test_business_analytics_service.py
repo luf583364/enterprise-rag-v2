@@ -101,12 +101,11 @@ def test_business_lookup_uses_governed_query_and_viewer_does_not_receive_price(t
 
 
 def test_business_analytics_route_returns_decimal_strings_and_fixed_sections(
-    tmp_path: Path, monkeypatch
+    tmp_path: Path,
 ):
     service = _service(tmp_path)
-    monkeypatch.setattr("app.api.chat._business_service", lambda _container: service)
     app = create_app()
-    app.dependency_overrides[get_container] = lambda: SimpleNamespace()
+    app.dependency_overrides[get_container] = lambda: SimpleNamespace(business_service=service)
     app.dependency_overrides[resolve_role] = lambda: "admin"
     app.dependency_overrides[require_flag("chat_api")] = lambda: None
 
@@ -140,3 +139,42 @@ def test_business_sse_analysis_emits_structured_table_without_not_ready_warning(
     answer = "".join(event.content for event in events if isinstance(event, AnswerDeltaEvent))
     assert "【核心指标】" in answer
     assert "尚未开放" not in answer
+
+
+def test_validation_snapshot_relative_time_uses_latest_completed_row_not_wall_clock():
+    database_path = Path(__file__).resolve().parents[2] / "data" / "lf_ceshi_analytics.db"
+    service = BusinessService(
+        database_path=database_path,
+        source_profile="validation_snapshot",
+        source_name="LF_CESHI validation snapshot",
+    )
+
+    response = asyncio.run(
+        service.analyze(BusinessAnalyticsRequest(message="今年销售额"), role="admin")
+    )
+
+    assert response.decision.plan is not None
+    assert response.decision.plan.time_range.start.isoformat() == "2020-01-01"
+    assert response.decision.plan.time_range.end.isoformat() == "2020-04-02"
+    assert response.result is not None
+    assert str(response.result.kpis[0]["value"]) == "182188180.00"
+
+
+def test_validation_snapshot_rejects_dimension_with_no_usable_source_data():
+    database_path = Path(__file__).resolve().parents[2] / "data" / "lf_ceshi_analytics.db"
+    service = BusinessService(
+        database_path=database_path,
+        source_profile="validation_snapshot",
+        source_name="LF_CESHI validation snapshot",
+    )
+
+    response = asyncio.run(
+        service.analyze(
+            BusinessAnalyticsRequest(message="2019年销售额最高的10个产品"),
+            role="admin",
+        )
+    )
+
+    assert response.result is None
+    assert response.decision.reason == "dimension_not_ready"
+    assert response.warnings == ["analytics_plan_missing"]

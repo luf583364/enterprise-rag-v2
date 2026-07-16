@@ -26,7 +26,8 @@ from app.domain.ingestion.parsers.base import (
     SourceType,
 )
 from app.domain.ingestion.parsers.router import ParserRouter
-from app.domain.retrieval.chunker import chunk_document
+from app.domain.retrieval.chunker import chunk_document, split_records_for_embedding
+from app.domain.retrieval.metadata import ProductKnowledgeMetadata
 from app.domain.retrieval.quality import filter_low_quality
 from app.domain.retrieval.table_text_renderer import render_table_text_records
 from app.domain.table_facts.models import TableFact
@@ -107,7 +108,16 @@ class IngestionService:
             preprocessed_tables = [preprocess_table(table) for table in doc.tables]
             preprocessed_doc = doc.model_copy(update={"tables": preprocessed_tables})
             prose_doc = preprocessed_doc.model_copy(update={"tables": []})
-            records = chunk_document(prose_doc, job.kb_id)
+            knowledge_metadata = (
+                ProductKnowledgeMetadata.model_validate(job.knowledge_metadata)
+                if job.knowledge_metadata
+                else None
+            )
+            records = chunk_document(
+                prose_doc,
+                job.kb_id,
+                knowledge_metadata=knowledge_metadata,
+            )
             for table in preprocessed_tables:
                 records.extend(
                     render_table_text_records(
@@ -115,9 +125,11 @@ class IngestionService:
                         kb_id=job.kb_id,
                         file_id=job.file_id,
                         file_name=job.file_name,
+                        knowledge_metadata=knowledge_metadata,
                     )
                 )
             kept_records, quality_stats = filter_low_quality(records)
+            kept_records = split_records_for_embedding(kept_records)
 
             facts, review_count = self._build_facts(preprocessed_doc, job, doc_company, warnings)
 
@@ -137,10 +149,10 @@ class IngestionService:
                 record.metadata["enabled"] = job.enabled
             self._vector_store.upsert(target_collection, kept_records)
             self._table_fact_repo.delete_by_file(job.file_id)
-            if job.enabled:
-                self._table_fact_repo.add_many(facts)
-            else:
-                facts = []
+            # Retrieval enablement is a reversible state on the file, not a
+            # request to discard derived facts. The retrieval planner applies
+            # the same file-state gate to facts and vector chunks.
+            self._table_fact_repo.add_many(facts)
             job.transition_to(IngestionStatus.indexed)
             _report()
 

@@ -1,5 +1,5 @@
 import { createRouter, createWebHistory } from "vue-router";
-import ChatView from "@/views/ChatView.vue";
+
 import DialogueView from "@/views/DialogueView.vue";
 import HomeView from "@/views/HomeView.vue";
 import LoginView from "@/views/LoginView.vue";
@@ -10,36 +10,39 @@ export const router = createRouter({
   history: createWebHistory(),
   routes: [
     { path: "/login", name: "login", component: LoginView, meta: { layout: "auth" } },
+    {
+      path: "/change-password",
+      name: "change-password",
+      component: () => import("@/views/ChangePasswordView.vue"),
+      meta: { layout: "auth" },
+    },
     { path: "/", name: "home", component: HomeView },
     { path: "/dialogue", name: "dialogue", component: DialogueView },
-    { path: "/qa", name: "qa", component: ChatView },
-    {
-      path: "/business",
-      name: "business",
-      component: () => import("@/views/BusinessView.vue"),
-    },
-    {
-      path: "/knowledge",
-      name: "knowledge",
-      component: () => import("@/views/KnowledgeView.vue"),
-    },
-    // AI data-platform console (deep-blue admin shell). See modules/console.
-    // The old /console + /observability now fold into the unified /admin console.
+    { path: "/qa", redirect: "/dialogue" },
+    { path: "/business", name: "business", component: () => import("@/views/BusinessView.vue") },
+    { path: "/knowledge", name: "knowledge", component: () => import("@/views/KnowledgeView.vue") },
     ...consoleRoutes,
     { path: "/console", redirect: "/admin/overview" },
     { path: "/observability", redirect: "/admin/overview" },
   ],
 });
 
-router.beforeEach((to) => {
+router.beforeEach(async (to) => {
   const auth = useAuthStore();
-  const isLogin = to.name === "login";
+  await auth.initialize();
 
-  if (isLogin) return true;
-  if (auth.hasUsableApiKey) return true;
-
-  return {
-    path: "/login",
-    query: { redirect: to.fullPath },
-  };
+  if (to.name === "login") {
+    if (!auth.isAuthenticated) return true;
+    return auth.user?.must_change_password ? "/change-password" : "/";
+  }
+  if (!auth.isAuthenticated) {
+    return { path: "/login", query: { redirect: to.fullPath } };
+  }
+  if (auth.user?.must_change_password && to.name !== "change-password") {
+    return "/change-password";
+  }
+  if (to.meta.requiresAdmin === true && !auth.isAdmin) {
+    return "/";
+  }
+  return true;
 });

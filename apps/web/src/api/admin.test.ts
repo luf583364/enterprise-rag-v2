@@ -15,6 +15,7 @@ describe("admin api", () => {
 
     expect(fetchMock).toHaveBeenCalledWith("/api/admin/files/file-1/enable?enabled=false", {
       method: "POST",
+      credentials: "include",
       headers: { "X-API-Key": "secret-key", "Content-Type": "application/json" },
       body: undefined,
     });

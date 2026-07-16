@@ -14,6 +14,7 @@ export interface ChatRequest {
   history?: ChatTurn[];
   stream?: boolean;
   workspace_mode?: "knowledge" | "business";
+  routing_trace_id?: string | null;
 }
 
 export interface ChatResponse {

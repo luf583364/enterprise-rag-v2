@@ -54,7 +54,7 @@ function statusLabel(status: DatasourceStatus): string {
 
     <section v-if="pageState === 'loading'" class="state-panel">加载数据源...</section>
     <section v-else-if="pageState === 'permission-denied'" class="state-panel">
-      API key 已失效，请重新输入。
+      登录会话已失效，请重新登录。
     </section>
     <section v-else-if="pageState === 'error'" class="state-panel error">
       <strong>数据源接口不可用</strong>

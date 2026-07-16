@@ -33,7 +33,7 @@ class ReportJob(BaseModel):
 class ReportSnapshot(BaseModel):
     report_id: str
     report_type: str
-    period_type: ReportPeriod
+    period_type: ReportPeriod | Literal["custom"]
     period_start: date
     period_end: date
     data_as_of: datetime
@@ -44,6 +44,11 @@ class ReportSnapshot(BaseModel):
     tables_snapshot: list[dict[str, Any]]
     narrative: str
     source_query_ids: list[str]
+    plans_snapshot: list[dict[str, Any]] = Field(default_factory=list)
+    detail_projection: list[dict[str, Any]] = Field(default_factory=list)
+    source_snapshot: dict[str, Any] = Field(default_factory=dict)
+    metric_versions: dict[str, str] = Field(default_factory=dict)
+    trace_id: str | None = None
     release_id: str | None = None
     workspace_mode: Literal["business"] = "business"
     created_at: datetime
@@ -60,6 +65,7 @@ def snapshot_content_hash(
     charts_snapshot: list[dict[str, Any]],
     tables_snapshot: list[dict[str, Any]],
     narrative: str,
+    governance_snapshot: dict[str, Any] | None = None,
 ) -> str:
     payload = {
         "metrics_snapshot": metrics_snapshot,
@@ -67,6 +73,8 @@ def snapshot_content_hash(
         "tables_snapshot": tables_snapshot,
         "narrative": narrative,
     }
+    if governance_snapshot:
+        payload["governance_snapshot"] = governance_snapshot
     encoded = json.dumps(
         payload,
         ensure_ascii=False,
@@ -75,3 +83,14 @@ def snapshot_content_hash(
         default=str,
     ).encode("utf-8")
     return hashlib.sha256(encoded).hexdigest()
+
+
+def report_governance_snapshot(snapshot: ReportSnapshot) -> dict[str, Any]:
+    payload = {
+        "plans_snapshot": snapshot.plans_snapshot,
+        "detail_projection": snapshot.detail_projection,
+        "source_snapshot": snapshot.source_snapshot,
+        "metric_versions": snapshot.metric_versions,
+        "trace_id": snapshot.trace_id,
+    }
+    return payload if any(value for value in payload.values()) else {}

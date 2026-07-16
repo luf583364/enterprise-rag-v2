@@ -47,4 +47,10 @@ describe("KnowledgeView ingestion progress", () => {
   it("animates progress changes in the task center", () => {
     expect(source).toContain("transition: width 0.28s ease;");
   });
+
+  it("refreshes cached task rows from the persisted file after a lifecycle action", () => {
+    expect(source).toContain("syncTaskJobsFromFiles");
+    expect(source).toContain("status: file.status");
+    expect(source).toContain("progress: file.progress");
+  });
 });

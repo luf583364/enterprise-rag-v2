@@ -1,0 +1,121 @@
+{
+  "appUrl": "http://127.0.0.1:5174",
+  "cases": [
+    {
+      "id": "kpi",
+      "query": "2025年12月销售额是多少？",
+      "expected": [
+        "¥33,775.89",
+        "Smoke · 测试数据"
+      ],
+      "status": "success",
+      "requestId": "后端未返回",
+      "endpoint": "/api/business/analytics",
+      "contextVisible": true
+    },
+    {
+      "id": "trend",
+      "query": "查看最近12个月销售额趋势",
+      "expected": [
+        "2025-01",
+        "27887.51"
+      ],
+      "status": "success",
+      "requestId": "后端未返回",
+      "endpoint": "/api/business/analytics",
+      "contextVisible": true
+    },
+    {
+      "id": "ranking",
+      "query": "销售额最高的10个客户",
+      "expected": [
+        "C010",
+        "35087.18"
+      ],
+      "status": "success",
+      "requestId": "后端未返回",
+      "endpoint": "/api/business/analytics",
+      "contextVisible": true
+    },
+    {
+      "id": "distribution",
+      "query": "查看各区域销售占比",
+      "expected": [
+        "East",
+        "11726.80",
+        "34.72"
+      ],
+      "status": "success",
+      "requestId": "后端未返回",
+      "endpoint": "/api/business/analytics",
+      "contextVisible": true
+    },
+    {
+      "id": "lookup",
+      "query": "查一下订单 SM2024010001",
+      "expected": [
+        "订单查询",
+        "SM2024010001"
+      ],
+      "status": "success",
+      "requestId": "4a4dc332-b0c5-4b33-9631-a4a47adce18e",
+      "endpoint": "/api/chat",
+      "contextVisible": true
+    },
+    {
+      "id": "causal",
+      "query": "为什么销售额下降？",
+      "expected": [
+        "不对变化原因作因果判断"
+      ],
+      "status": "success",
+      "requestId": "后端未返回",
+      "endpoint": "/api/business/analytics",
+      "contextVisible": true
+    },
+    {
+      "id": "no_data",
+      "query": "查一下订单 RD1731801090025",
+      "expected": [
+        "未查询到数据"
+      ],
+      "status": "no_data",
+      "requestId": "76f6bd27-d861-416c-a68d-3aba1374328f",
+      "endpoint": "/api/chat",
+      "contextVisible": true
+    },
+    {
+      "id": "capability",
+      "query": "生成销售月报",
+      "expected": [
+        "能力尚未开放"
+      ],
+      "status": "capability_not_ready",
+      "requestId": "0ccee309-9eb4-4d52-9371-223703b420b6",
+      "endpoint": "/api/chat",
+      "contextVisible": true
+    },
+    {
+      "id": "source_unavailable",
+      "query": "全部销售数量是多少？",
+      "expected": [
+        "数据源暂不可用"
+      ],
+      "status": "source_unavailable",
+      "requestId": "后端未返回",
+      "endpoint": "/api/business/analytics",
+      "contextVisible": true
+    }
+  ],
+  "diagnostics": {
+    "panelCount": 9,
+    "hasEndpoint": false,
+    "hasHttp": false,
+    "hasRawResponse": true,
+    "localStorageBusinessKeys": []
+  },
+  "qaRegression": {
+    "path": "/qa",
+    "hasChatPage": true
+  }
+}

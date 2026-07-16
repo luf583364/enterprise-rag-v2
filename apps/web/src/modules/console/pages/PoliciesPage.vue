@@ -1,25 +1,89 @@
 <script setup lang="ts">
+import { computed, onMounted, ref } from "vue";
+
+import { getPolicies, isConsoleApiError } from "@/modules/console/api";
+import type { PageState, PoliciesPayload, PolicyRoleSummary } from "@/modules/console/api/types";
 import ConsolePageHeader from "@/modules/console/components/ConsolePageHeader.vue";
 import MetricCard from "@/modules/console/components/MetricCard.vue";
 import StatusBadge from "@/modules/console/components/StatusBadge.vue";
 
-const roles = [
-  { name: "管理员", type: "内置", count: "4 个策略" },
-  { name: "业务用户", type: "内置", count: "3 个策略" },
-  { name: "访客", type: "内置", count: "2 个策略" },
-  { name: "审计员", type: "内置", count: "3 个策略" },
-];
+const payload = ref<PoliciesPayload | null>(null);
+const pageState = ref<PageState>("loading");
+const errorMessage = ref("");
+const selectedRole = ref("");
+const roleSearch = ref("");
 
-const modules = ["知识库", "数据源", "数据集", "文档与版本", "查询服务", "导出", "系统管理"];
-const permissions = [
-  { name: "权限说明", cells: ["查看/管理知识库", "连接/管理数据源", "查看/创建数据集", "查看/管理版本", "发起/查看查询", "导出数据", "平台配置管理"] },
-  { name: "查看", cells: ["allow", "allow", "allow", "allow", "allow", "allow", "allow"] },
-  { name: "创建", cells: ["allow", "allow", "allow", "allow", "allow", "allow", "deny"] },
-  { name: "编辑", cells: ["allow", "allow", "allow", "allow", "allow", "allow", "deny"] },
-  { name: "删除", cells: ["partial", "partial", "partial", "partial", "deny", "deny", "deny"] },
-  { name: "导出", cells: ["allow", "allow", "partial", "partial", "partial", "partial", "deny"] },
-  { name: "管理权限", cells: ["partial", "partial", "partial", "partial", "partial", "partial", "allow"] },
-];
+const roles = computed(() => payload.value?.roles ?? []);
+const visibleRoles = computed(() => {
+  const keyword = roleSearch.value.trim().toLowerCase();
+  if (!keyword) return roles.value;
+  return roles.value.filter(
+    (role) => role.label.toLowerCase().includes(keyword) || role.role.includes(keyword),
+  );
+});
+const activeRole = computed<PolicyRoleSummary | null>(
+  () => roles.value.find((role) => role.role === selectedRole.value) ?? roles.value[0] ?? null,
+);
+
+// The enforced model is per-governed-query, not a module x operation grid:
+// one row per catalog entry, carrying the row/field rules that actually apply
+// to the selected role.
+const roleMatrix = computed(() => {
+  const current = activeRole.value;
+  const data = payload.value;
+  if (!current || !data) return [];
+  const queryIds = [
+    ...new Set([
+      ...data.rowFilters.map((item) => item.queryId),
+      ...data.fieldPolicies.map((item) => item.queryId),
+    ]),
+  ];
+  return queryIds.map((queryId) => {
+    const rowFilter = data.rowFilters.find(
+      (item) => item.queryId === queryId && item.column === current.role,
+    );
+    const restricted = data.fieldPolicies.filter(
+      (item) =>
+        item.queryId === queryId &&
+        item.kind === "role_restricted" &&
+        item.roles.includes(current.role),
+    );
+    const masked = data.fieldPolicies.filter(
+      (item) => item.queryId === queryId && item.kind === "masked",
+    );
+    const datasource =
+      data.rowFilters.find((item) => item.queryId === queryId)?.datasource ??
+      data.fieldPolicies.find((item) => item.queryId === queryId)?.datasource ??
+      "";
+    return {
+      queryId,
+      datasource,
+      rowFilter: rowFilter?.expression ?? "",
+      restrictedFields: restricted.map((item) => item.field),
+      maskedFields: masked.map((item) => item.field),
+    };
+  });
+});
+
+const maskedFields = computed(() =>
+  (payload.value?.fieldPolicies ?? []).filter((item) => item.kind === "masked"),
+);
+
+onMounted(load);
+
+async function load(): Promise<void> {
+  pageState.value = "loading";
+  errorMessage.value = "";
+  try {
+    payload.value = await getPolicies();
+    selectedRole.value = payload.value.roles[0]?.role ?? "";
+    pageState.value = payload.value.roles.length ? "ready" : "empty";
+  } catch (error) {
+    pageState.value =
+      isConsoleApiError(error) && error.kind === "permission-denied" ? "permission-denied" : "error";
+    errorMessage.value = error instanceof Error ? error.message : "加载权限策略失败。";
+  }
+}
 </script>
 
 <template>
@@ -30,110 +94,180 @@ const permissions = [
       subtitle="通过角色与策略管理数据访问权限，支持细粒度控制到数据行与字段级别，保障数据安全合规。"
     >
       <template #actions>
-        <button class="ghost-btn" type="button">查看审计</button>
-        <button class="primary-btn" type="button">新增策略 +</button>
+        <button class="ghost-btn" type="button" @click="load">刷新</button>
       </template>
     </ConsolePageHeader>
 
-    <section class="metric-grid">
-      <MetricCard icon="user" label="角色数" value="4" delta="较上周 1" tone="success" />
-      <MetricCard icon="file" label="策略数" value="12" delta="较上周 2" tone="blue" />
-      <MetricCard icon="shield" label="受保护数据源" value="8" delta="较上月 1" tone="success" />
-      <MetricCard icon="bug" label="本周拒绝次数" value="23" delta="较上周 -18.9%" tone="danger" />
+    <section v-if="pageState === 'loading'" class="state-panel">加载权限策略...</section>
+    <section v-else-if="pageState === 'permission-denied'" class="state-panel">
+      仅管理员可查看权限策略。
+    </section>
+    <section v-else-if="pageState === 'error'" class="state-panel error">
+      <strong>权限策略接口不可用</strong>
+      <span>{{ errorMessage }}</span>
+      <button class="ghost-btn" type="button" @click="load">重试</button>
     </section>
 
-    <section class="matrix-layout">
-      <aside class="panel role-list">
-        <header>
-          <strong>角色列表</strong>
-          <button type="button">＋</button>
-        </header>
-        <input placeholder="搜索角色">
-        <button
-          v-for="(role, index) in roles"
-          :key="role.name"
-          class="role-item"
-          :class="{ active: index === 0 }"
-          type="button"
-        >
-          <span class="avatar">♙</span>
-          <span><b>{{ role.name }}</b><small>{{ role.count }}</small></span>
-          <StatusBadge tone="success">{{ role.type }}</StatusBadge>
-        </button>
-      </aside>
+    <template v-else-if="payload">
+      <section class="metric-grid">
+        <MetricCard
+          icon="user"
+          label="角色数"
+          :value="String(payload.overview.roleCount)"
+          delta="内置角色，由代码强制"
+          tone="success"
+        />
+        <MetricCard
+          icon="file"
+          label="策略数"
+          :value="String(payload.overview.policyCount)"
+          delta="行过滤 + 字段规则"
+          tone="blue"
+        />
+        <MetricCard
+          icon="shield"
+          label="受保护数据源"
+          :value="String(payload.overview.protectedDatasourceCount)"
+          delta="受管查询目录覆盖"
+          tone="success"
+        />
+        <MetricCard
+          icon="bug"
+          label="拒绝次数"
+          :value="String(payload.overview.deniedRecentCount)"
+          :delta="`近 ${payload.overview.deniedWindowDays} 天审计`"
+          tone="danger"
+        />
+      </section>
 
-      <main class="panel matrix-panel">
-        <header>
-          <div>
-            <h3>管理员 <StatusBadge tone="neutral">内置角色</StatusBadge></h3>
-            <p>拥有平台全部权限，可管理角色、数据源、知识库及系统配置。</p>
+      <section class="matrix-layout">
+        <aside class="panel role-list">
+          <header>
+            <strong>角色列表</strong>
+          </header>
+          <input v-model="roleSearch" placeholder="搜索角色">
+          <button
+            v-for="role in visibleRoles"
+            :key="role.role"
+            class="role-item"
+            :class="{ active: activeRole?.role === role.role }"
+            type="button"
+            @click="selectedRole = role.role"
+          >
+            <span class="avatar">{{ role.label.slice(0, 1) }}</span>
+            <span>
+              <b>{{ role.label }}</b>
+              <small>{{ role.allowedQueryCount }} 个可执行查询 · {{ role.activeUserCount }} 人在用</small>
+            </span>
+            <StatusBadge tone="success">内置</StatusBadge>
+          </button>
+          <p v-if="!visibleRoles.length" class="empty-hint">没有匹配的角色。</p>
+        </aside>
+
+        <main v-if="activeRole" class="panel matrix-panel">
+          <header>
+            <div>
+              <h3>{{ activeRole.label }} <StatusBadge tone="neutral">内置角色</StatusBadge></h3>
+              <p>
+                共 {{ activeRole.userCount }} 个账号（{{ activeRole.activeUserCount }} 个启用），
+                可执行 {{ activeRole.allowedQueryCount }} 个受管查询，
+                受 {{ activeRole.restrictedFieldCount }} 项字段限制。
+              </p>
+            </div>
+          </header>
+          <div class="legend">
+            角色由代码强制（内置三角色），此处为只读投影；受管查询目录的变更走配置评审。
           </div>
-          <div class="actions">
-            <button class="ghost-btn" type="button">编辑角色</button>
-            <button class="primary-btn" type="button">保存修改</button>
+          <div class="table-wrap">
+            <table v-if="roleMatrix.length">
+              <thead>
+                <tr>
+                  <th>受管查询</th><th>数据源</th><th>行级过滤</th><th>字段限制</th><th>脱敏字段</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="row in roleMatrix" :key="row.queryId">
+                  <td>{{ row.queryId }}</td>
+                  <td>{{ row.datasource || "-" }}</td>
+                  <td>
+                    <code v-if="row.rowFilter">{{ row.rowFilter }}</code>
+                    <span v-else class="mark allow">✓ 无限制</span>
+                  </td>
+                  <td>
+                    <span v-if="row.restrictedFields.length" class="mark partial">
+                      仅 {{ row.restrictedFields.join("、") }}
+                    </span>
+                    <span v-else class="mark allow">✓ 全部字段</span>
+                  </td>
+                  <td>
+                    <span v-if="row.maskedFields.length" class="mark partial">
+                      {{ row.maskedFields.join("、") }}
+                    </span>
+                    <span v-else>-</span>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+            <p v-else class="empty-hint">当前受管查询目录未配置行级或字段级策略。</p>
           </div>
-        </header>
-        <div class="legend"><span class="ok">✓</span> 全部允许 <span class="mid">−</span> 部分允许 <span class="no">×</span> 全部拒绝</div>
-        <div class="table-wrap">
-          <table>
-            <thead>
-              <tr><th>模块</th><th v-for="module in modules" :key="module">{{ module }}</th></tr>
-            </thead>
+        </main>
+      </section>
+
+      <section class="policy-cards">
+        <article class="panel">
+          <header><h3>数据行过滤策略</h3></header>
+          <template v-if="payload.rowFilters.length">
+            <div
+              v-for="item in payload.rowFilters"
+              :key="`${item.queryId}-${item.column}`"
+              class="filter-item"
+            >
+              <div class="tag-row">
+                <b>{{ item.queryId }}</b>
+                <StatusBadge tone="success">生效中</StatusBadge>
+                <span>角色 {{ item.column }}</span>
+              </div>
+              <pre>{{ item.expression }}</pre>
+              <p>适用数据源　<span>{{ item.datasource }}</span></p>
+            </div>
+          </template>
+          <p v-else class="empty-hint">受管查询目录当前未启用行过滤策略。</p>
+        </article>
+
+        <article class="panel">
+          <header><h3>字段脱敏策略</h3></header>
+          <table v-if="maskedFields.length">
             <tbody>
-              <tr v-for="row in permissions" :key="row.name">
-                <td>{{ row.name }}</td>
-                <td v-for="(cell, index) in row.cells" :key="`${row.name}-${index}`">
-                  <template v-if="row.name === '权限说明'">{{ cell }}</template>
-                  <span v-else class="mark" :class="cell">{{ cell === "allow" ? "✓" : cell === "partial" ? "−" : "×" }}</span>
-                </td>
+              <tr v-for="item in maskedFields" :key="`${item.queryId}-${item.field}`">
+                <td>{{ item.field }}</td>
+                <td>结果脱敏</td>
+                <td>{{ item.queryId }}</td>
               </tr>
             </tbody>
           </table>
-        </div>
-      </main>
-    </section>
+          <p v-else class="empty-hint">受管查询目录当前未标记敏感字段。</p>
+        </article>
 
-    <section class="policy-cards">
-      <article class="panel">
-        <header><h3>数据行过滤策略</h3><button type="button">＋ 新增</button></header>
-        <div class="tag-row"><b>默认策略</b><StatusBadge tone="success">生效中</StatusBadge><span>优先级 1</span></div>
-        <pre>region IN ('华东', '华南')
-AND tenant_id = CURRENT_USER_TENANT()</pre>
-        <p>适用数据源　<span>客户数据源</span><span>销售数据源</span><span>+3</span></p>
-      </article>
+        <article class="panel">
+          <header><h3>受保护数据源</h3></header>
+          <p v-for="item in payload.datasources" :key="item.name" class="access">
+            <span>✓</span> {{ item.name }} <b>{{ item.dialect }} · {{ item.status }}</b>
+          </p>
+          <p v-if="!payload.datasources.length" class="empty-hint">未配置受管数据源。</p>
+        </article>
 
-      <article class="panel">
-        <header><h3>字段脱敏策略</h3><button type="button">＋ 新增</button></header>
-        <table>
-          <tbody>
-            <tr><td>mobile</td><td>手机号脱敏</td><td>138****5678</td></tr>
-            <tr><td>email</td><td>邮箱脱敏</td><td>a***@example.com</td></tr>
-            <tr><td>id_card</td><td>身份证脱敏</td><td>370***********1234</td></tr>
-            <tr><td>salary</td><td>数值区间化</td><td>10K~20K</td></tr>
-          </tbody>
-        </table>
-      </article>
-
-      <article class="panel">
-        <header><h3>可访问知识库</h3><button type="button">＋ 添加</button></header>
-        <p class="access"><span>✓</span> 产品知识库 <b>完整访问</b></p>
-        <p class="access"><span>✓</span> 销售知识库 <b>完整访问</b></p>
-        <p class="access"><span>✓</span> 财务知识库 <b>只读</b></p>
-        <p class="access"><span>✓</span> 人事知识库 <b>只读</b></p>
-        <select><option>未授权知识库 (2)</option></select>
-      </article>
-
-      <article class="panel">
-        <header><h3>审计范围</h3><button type="button">＋ 编辑</button></header>
-        <dl>
-          <dt>操作类型</dt><dd>全部操作</dd>
-          <dt>数据范围</dt><dd>所有可访问数据源</dd>
-          <dt>保留时长</dt><dd>180 天</dd>
-          <dt>实时告警</dt><dd>已启用</dd>
-          <dt>接收人</dt><dd><span>A</span><span>L</span><span>+2</span></dd>
-        </dl>
-      </article>
-    </section>
+        <article class="panel">
+          <header><h3>可访问知识库 / 审计范围</h3></header>
+          <p class="empty-hint">
+            按角色划分知识库访问范围、以及可配置的审计留存与告警，都需要新的后端能力（知识库 ACL
+            表、审计保留策略），当前未接入，不展示未生效的配置。
+          </p>
+          <div class="tag-row">
+            <StatusBadge tone="info">接入中</StatusBadge>
+          </div>
+        </article>
+      </section>
+    </template>
   </div>
 </template>
 

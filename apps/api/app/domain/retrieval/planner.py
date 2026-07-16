@@ -27,29 +27,43 @@ class RetrievalPlanner:
         *,
         collection: str,
         collection_resolver: Callable[[str | None], str] | None = None,
+        is_file_enabled: Callable[[str, str], bool] | None = None,
     ) -> None:
         self._repo = table_fact_repo
         self._vector = vector_store
         self._collection = collection
         self._collection_resolver = collection_resolver
+        self._is_file_enabled = is_file_enabled or (lambda _kb_id, _file_id: True)
 
     def plan(
-        self, query: str, kb_id: str, *, company: str | None = None, top_k: int = 5
+        self,
+        query: str,
+        kb_id: str,
+        *,
+        company: str | None = None,
+        top_k: int = 5,
+        metadata_filter: dict[str, object] | None = None,
     ) -> EvidencePack:
         detected = company or self._detect_company(query, kb_id)
 
         items: list[EvidenceItem] = []
         table_fact_hits = 0
-        if detected:
-            facts = self._repo.query_by_company(kb_id, detected)
+        if detected and not metadata_filter:
+            facts = [
+                fact
+                for fact in self._repo.query_by_company(kb_id, detected)
+                if self._is_file_enabled(fact.kb_id, fact.file_id)
+            ]
             items.extend(_evidence_from_fact(f) for f in facts)
             table_fact_hits = len(facts)
 
+        where: dict[str, object] = {"kb_id": kb_id, "enabled": True}
+        where.update(_validated_metadata_filter(metadata_filter))
         scored = self._vector.query(
             self._resolve_collection(kb_id),
             query,
             top_k=top_k,
-            where={"kb_id": kb_id, "enabled": True},
+            where=where,
         )
         items.extend(_evidence_from_chunk(s) for s in scored)
 
@@ -62,7 +76,11 @@ class RetrievalPlanner:
         )
 
     def _detect_company(self, query: str, kb_id: str) -> str | None:
-        companies = {f.company for f in self._repo.all(kb_id) if f.company}
+        companies = {
+            fact.company
+            for fact in self._repo.all(kb_id)
+            if fact.company and self._is_file_enabled(fact.kb_id, fact.file_id)
+        }
         # longest match first so "宝武碳业" wins over a substring "宝武"
         for company in sorted(companies, key=len, reverse=True):
             if company in query:
@@ -73,6 +91,22 @@ class RetrievalPlanner:
         if self._collection_resolver is None:
             return self._collection
         return self._collection_resolver(kb_id)
+
+
+_ALLOWED_METADATA_FILTERS = {
+    "product_master_id",
+    "document_validity_status",
+    "confidentiality_level",
+}
+
+
+def _validated_metadata_filter(value: dict[str, object] | None) -> dict[str, object]:
+    if not value:
+        return {}
+    unknown = set(value) - _ALLOWED_METADATA_FILTERS
+    if unknown:
+        raise ValueError(f"unsupported retrieval metadata filters: {sorted(unknown)}")
+    return {key: item for key, item in value.items() if item is not None}
 
 
 def _evidence_from_fact(fact: TableFact) -> EvidenceItem:

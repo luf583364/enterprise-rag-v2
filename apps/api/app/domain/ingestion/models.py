@@ -11,6 +11,8 @@ from __future__ import annotations
 from datetime import datetime, timezone
 from enum import Enum
 
+from typing import Any
+
 from pydantic import BaseModel, Field
 
 
@@ -72,6 +74,7 @@ class IngestionJob(BaseModel):
     file_name: str
     content_type: str
     content_hash: str | None = None
+    knowledge_metadata: dict[str, Any] = Field(default_factory=dict)
     status: IngestionStatus = IngestionStatus.uploaded
     enabled: bool = True
     error: str | None = None

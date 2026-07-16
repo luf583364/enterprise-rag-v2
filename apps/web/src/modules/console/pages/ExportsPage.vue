@@ -1,151 +1,678 @@
 <script setup lang="ts">
+import { computed, onMounted, ref } from "vue";
+import {
+  AlertCircle,
+  CheckCircle2,
+  Code2,
+  Download,
+  FileSpreadsheet,
+  FileText,
+  LoaderCircle,
+  RefreshCw,
+  ShieldCheck,
+  Table2,
+} from "@lucide/vue";
+
+import {
+  createReportExport,
+  downloadReportExport,
+  listReportSnapshots,
+  type ReportExportFormat,
+  type ReportSnapshotSummary,
+} from "@/api/reportExport";
 import ConsolePageHeader from "@/modules/console/components/ConsolePageHeader.vue";
 import MetricCard from "@/modules/console/components/MetricCard.vue";
 import StatusBadge from "@/modules/console/components/StatusBadge.vue";
+import { useAuthStore } from "@/stores/auth";
 
-const tasks = [
-  { id: "EXP-20250521-0001", dataset: "财务报表数据集", format: "CSV", target: "s3://exports/finance/2025-05-21/", owner: "admin", time: "2025-05-21 10:23:45", progress: 68, status: "进行中" },
-  { id: "EXP-20250521-0002", dataset: "人力资源数据集", format: "JSONL", target: "s3://exports/hr/2025-05-20/", owner: "admin", time: "2025-05-20 18:41:12", progress: 100, status: "已完成" },
-  { id: "EXP-20250520-0005", dataset: "销售合同数据集", format: "XLSX", target: "oss://exports/sales/2025-05-20/", owner: "zhangsan", time: "2025-05-20 15:32:08", progress: 100, status: "已完成" },
-  { id: "EXP-20250520-0004", dataset: "客户信息数据集", format: "CSV", target: "s3://exports/customer/2025-05-20/", owner: "lisi", time: "2025-05-20 11:05:27", progress: 100, status: "失败" },
-  { id: "EXP-20250519-0003", dataset: "产品文档数据集", format: "JSONL", target: "s3://exports/product/2025-05-19/", owner: "admin", time: "2025-05-19 21:17:09", progress: 100, status: "已完成" },
-  { id: "EXP-20250519-0001", dataset: "项目管理数据集", format: "CSV", target: "oss://exports/pm/2025-05-19/", owner: "wangwu", time: "2025-05-19 09:48:56", progress: 100, status: "已完成" },
+type AvailableFormat = Exclude<ReportExportFormat, "pdf">;
+
+const auth = useAuthStore();
+const reports = ref<ReportSnapshotSummary[]>([]);
+const selectedReportId = ref("");
+const selectedFormat = ref<AvailableFormat>("xlsx");
+const loading = ref(false);
+const exporting = ref(false);
+const errorMessage = ref("");
+const successMessage = ref("");
+
+const formats: Array<{
+  value: AvailableFormat;
+  label: string;
+  description: string;
+  icon: typeof FileText;
+}> = [
+  { value: "markdown", label: "Markdown", description: "适合归档与协作编辑", icon: FileText },
+  { value: "html", label: "HTML", description: "保留完整网页预览", icon: Code2 },
+  { value: "csv", label: "CSV", description: "逐字段核对快照明细", icon: Table2 },
+  { value: "xlsx", label: "XLSX", description: "按实际章节生成多 Sheet", icon: FileSpreadsheet },
 ];
+
+const selectedReport = computed(
+  () => reports.value.find((report) => report.report_id === selectedReportId.value) ?? null,
+);
+const latestCount = computed(() => reports.value.filter((report) => report.is_latest).length);
+const roleCount = computed(
+  () => new Set(reports.value.map((report) => report.created_by_role)).size,
+);
+
+onMounted(loadReports);
+
+async function loadReports(): Promise<void> {
+  loading.value = true;
+  errorMessage.value = "";
+  try {
+    reports.value = await listReportSnapshots({ headers: auth.authHeaders() });
+    if (!reports.value.some((report) => report.report_id === selectedReportId.value)) {
+      selectedReportId.value = reports.value[0]?.report_id ?? "";
+    }
+  } catch (error) {
+    errorMessage.value = error instanceof Error ? error.message : "报告快照加载失败";
+  } finally {
+    loading.value = false;
+  }
+}
+
+async function runExport(): Promise<void> {
+  if (!selectedReport.value || exporting.value) return;
+  exporting.value = true;
+  errorMessage.value = "";
+  successMessage.value = "";
+  try {
+    const artifact = await createReportExport(selectedReport.value, selectedFormat.value, {
+      headers: auth.authHeaders(),
+    });
+    await downloadReportExport(artifact, { headers: auth.authHeaders() });
+    successMessage.value = `${formatLabel(selectedFormat.value)} 已生成并开始下载`;
+  } catch (error) {
+    errorMessage.value = error instanceof Error ? error.message : "导出失败，请稍后重试";
+  } finally {
+    exporting.value = false;
+  }
+}
+
+function formatLabel(value: AvailableFormat): string {
+  return formats.find((item) => item.value === value)?.label ?? value;
+}
+
+function periodLabel(report: ReportSnapshotSummary): string {
+  const periodNames: Record<ReportSnapshotSummary["period_type"], string> = {
+    day: "日报",
+    week: "周报",
+    month: "月报",
+    quarter: "季报",
+    half_year: "半年报",
+    year: "年报",
+    custom: "自定义范围",
+  };
+  return `${periodNames[report.period_type]} · ${report.period_start} 至 ${report.period_end}`;
+}
+
+function shortHash(value: string): string {
+  return value.length > 14 ? `${value.slice(0, 10)}…${value.slice(-4)}` : value;
+}
 </script>
 
 <template>
   <div class="exports-page">
-    <ConsolePageHeader crumb="工作台" title="外部导出" subtitle="按合规策略导出评测、训练与业务数据，支持脱敏、审计与下载追踪。" />
+    <ConsolePageHeader
+      crumb="业务工作台"
+      title="报告快照导出"
+      subtitle="从已定稿的报告快照生成 Markdown、HTML、CSV 或 XLSX；导出不会重新查询业务数据库。"
+    />
 
     <section class="metric-grid">
-      <MetricCard icon="file" label="导出任务总数" value="128" delta="较昨日 +12" tone="blue" />
-      <MetricCard icon="bell" label="进行中" value="3" delta="较昨日 -1" tone="purple" />
-      <MetricCard icon="shield" label="已完成" value="112" delta="较昨日 +10" tone="success" />
-      <MetricCard icon="bug" label="失败数" value="13" delta="较昨日 +2" :delta-up="false" tone="danger" />
+      <MetricCard
+        icon="file"
+        label="可导出报告"
+        :value="reports.length"
+        delta="来自真实报告快照"
+        tone="blue"
+      />
+      <MetricCard
+        icon="shield"
+        label="最新版本"
+        :value="latestCount"
+        delta="旧版本仍可追溯"
+        tone="success"
+      />
+      <MetricCard
+        icon="users"
+        label="角色范围"
+        :value="roleCount"
+        delta="导出时二次校验"
+        tone="purple"
+      />
+      <MetricCard icon="download" label="支持格式" value="4" delta="PDF 暂不支持" tone="warning" />
     </section>
 
-    <section class="top-grid">
-      <article class="panel create-card">
-        <h3>创建导出任务</h3>
-        <div class="form-grid">
-          <label>数据来源 <select><option>请选择数据集</option></select></label>
-          <label>导出格式
-            <span class="segmented"><button class="active" type="button">CSV</button><button type="button">JSONL</button><button type="button">XLSX</button></span>
-          </label>
-          <label>包含字段 <span class="field-pick"><input placeholder="选择要导出的字段"><button type="button">预览字段</button></span></label>
-          <label>时间范围 <span class="field-pick"><input placeholder="开始日期"><input placeholder="结束日期"></span></label>
-          <label>脱敏级别 <select><option>中度脱敏（推荐）</option></select></label>
-          <label>过滤条件（可选）<input placeholder="添加过滤条件，如：doc_type = '报告'"></label>
+    <section class="workspace-grid">
+      <article class="panel export-builder">
+        <header class="panel-heading">
+          <div>
+            <span class="eyebrow">ON-DEMAND EXPORT</span>
+            <h3>创建快照导出</h3>
+            <p>所有内容直接取自 ReportSnapshot，生成前会重新校验内容哈希。</p>
+          </div>
+          <button
+            class="icon-button"
+            type="button"
+            :disabled="loading"
+            title="刷新报告列表"
+            @click="loadReports"
+          >
+            <RefreshCw :size="17" :class="{ spinning: loading }" />
+            <span>刷新</span>
+          </button>
+        </header>
+
+        <div v-if="loading && reports.length === 0" class="state-box">
+          <LoaderCircle class="spinning" :size="24" />
+          <b>正在读取报告快照</b>
+          <span>只读取已定稿内容，不触发分析查询。</span>
         </div>
-        <footer>
-          <button class="plain" type="button">⌄ 高级选项</button>
-          <button class="primary-btn" type="button">创建导出任务 ›</button>
-        </footer>
+
+        <div v-else-if="reports.length === 0" class="state-box empty">
+          <FileText :size="28" />
+          <b>暂无可导出的报告</b>
+          <span>请先在业务工作台生成一份报告快照。</span>
+        </div>
+
+        <template v-else>
+          <label class="field-label" for="report-select">报告快照</label>
+          <select id="report-select" v-model="selectedReportId" class="report-select">
+            <option v-for="report in reports" :key="report.report_id" :value="report.report_id">
+              {{ periodLabel(report) }} · {{ report.created_by }}
+            </option>
+          </select>
+
+          <div v-if="selectedReport" class="snapshot-card">
+            <div>
+              <span class="snapshot-title">销售经营报告</span>
+              <strong>{{ periodLabel(selectedReport) }}</strong>
+            </div>
+            <dl>
+              <div>
+                <dt>快照 ID</dt>
+                <dd>{{ selectedReport.report_id }}</dd>
+              </div>
+              <div>
+                <dt>数据截止</dt>
+                <dd>{{ new Date(selectedReport.data_as_of).toLocaleString("zh-CN") }}</dd>
+              </div>
+              <div>
+                <dt>生成角色</dt>
+                <dd>{{ selectedReport.created_by_role }}</dd>
+              </div>
+              <div>
+                <dt>内容哈希</dt>
+                <dd class="mono">{{ shortHash(selectedReport.content_hash) }}</dd>
+              </div>
+            </dl>
+          </div>
+
+          <div class="format-heading">
+            <div>
+              <span class="field-label">导出格式</span><small>选择交付场景对应的格式</small>
+            </div>
+            <StatusBadge tone="success">快照只读</StatusBadge>
+          </div>
+          <div class="format-grid">
+            <button
+              v-for="format in formats"
+              :key="format.value"
+              class="format-option"
+              :class="{ active: selectedFormat === format.value }"
+              type="button"
+              @click="selectedFormat = format.value"
+            >
+              <component :is="format.icon" :size="20" />
+              <span><b>{{ format.label }}</b><small>{{ format.description }}</small></span>
+              <CheckCircle2 v-if="selectedFormat === format.value" class="check" :size="18" />
+            </button>
+          </div>
+
+          <div v-if="errorMessage" class="notice error">
+            <AlertCircle :size="18" />{{ errorMessage }}
+          </div>
+          <div v-if="successMessage" class="notice success">
+            <CheckCircle2 :size="18" />{{ successMessage }}
+          </div>
+
+          <footer class="builder-footer">
+            <p><ShieldCheck :size="17" />权限、行数、文件大小和一致性校验会在服务端执行并审计。</p>
+            <button
+              class="primary-btn"
+              type="button"
+              :disabled="!selectedReport || exporting"
+              @click="runExport"
+            >
+              <LoaderCircle v-if="exporting" class="spinning" :size="17" />
+              <Download v-else :size="17" />
+              {{ exporting ? "正在生成…" : `导出 ${formatLabel(selectedFormat)}` }}
+            </button>
+          </footer>
+        </template>
       </article>
 
-      <aside class="panel rules">
-        <h3>合规说明 / 导出规则</h3>
-        <section><b>最小必要原则</b><p>仅导出业务必需的数据，默认不包含向量、嵌入、索引等内部数据。</p></section>
-        <section><b>脱敏与权限控制</b><p>导出前进行字段级脱敏处理，并校验数据访问权限。</p></section>
-        <section><b>审计可追溯</b><p>导出行为记录审计日志，包含导出内容、操作人、时间与目标。</p></section>
-        <section><b>使用限制</b><p>导出文件仅限授权用途，禁止二次分发用于模型训练等场景。</p></section>
-        <button class="ghost-btn" type="button">查看详细文档 ↗</button>
+      <aside class="panel safeguards">
+        <span class="eyebrow">EXPORT SAFEGUARDS</span>
+        <h3>导出边界</h3>
+        <div class="guard-item">
+          <ShieldCheck :size="19" />
+          <div>
+            <b>角色范围匹配</b>
+            <p>请求角色必须与报告生成角色一致，拒绝记录也会进入审计 Outbox。</p>
+          </div>
+        </div>
+        <div class="guard-item">
+          <CheckCircle2 :size="19" />
+          <div>
+            <b>内容一致性</b>
+            <p>导出前复算快照哈希，发现内容变化立即拒绝，不生成文件。</p>
+          </div>
+        </div>
+        <div class="guard-item">
+          <Table2 :size="19" />
+          <div>
+            <b>硬上限保护</b>
+            <p>超过最大行数或文件大小会明确提示缩小范围，不做静默截断。</p>
+          </div>
+        </div>
+        <div class="guard-note">
+          <AlertCircle :size="17" /><span>PDF 已后置。本批不引入 PDF 依赖，也不会生成 PDF 文件。</span>
+        </div>
       </aside>
     </section>
 
-    <section class="panel table-panel">
-      <header>
-        <h3>导出任务列表</h3>
-        <div><select><option>全部状态</option></select><button type="button">刷新</button><button type="button">导出记录</button></div>
+    <section class="panel history-panel">
+      <header class="panel-heading">
+        <div>
+          <span class="eyebrow">SNAPSHOT HISTORY</span>
+          <h3>可用报告快照</h3>
+        </div>
+        <span class="count">共 {{ reports.length }} 份</span>
       </header>
       <div class="table-wrap">
         <table>
           <thead>
-            <tr><th>任务ID</th><th>数据集</th><th>导出格式</th><th>目标对象</th><th>创建人</th><th>创建时间</th><th>进度</th><th>状态</th><th>下载</th><th>操作</th></tr>
+            <tr>
+              <th>报告周期</th>
+              <th>生成者</th>
+              <th>角色范围</th>
+              <th>数据截止</th>
+              <th>快照哈希</th>
+              <th>版本</th>
+            </tr>
           </thead>
           <tbody>
-            <tr v-for="task in tasks" :key="task.id">
-              <td class="mono">{{ task.id }}</td>
-              <td>{{ task.dataset }}</td>
-              <td>{{ task.format }}</td>
-              <td class="target">{{ task.target }}</td>
-              <td>{{ task.owner }}</td>
-              <td>{{ task.time }}</td>
-              <td><span class="progress"><i :style="{ width: `${task.progress}%` }" /></span> {{ task.progress }}%</td>
+            <tr
+              v-for="report in reports"
+              :key="report.report_id"
+              :class="{ selected: report.report_id === selectedReportId }"
+              @click="selectedReportId = report.report_id"
+            >
               <td>
-                <StatusBadge :tone="task.status === '已完成' ? 'success' : task.status === '失败' ? 'danger' : 'info'">
-                  {{ task.status }}
+                <b>{{ periodLabel(report) }}</b><small class="row-id">{{ report.report_id }}</small>
+              </td>
+              <td>{{ report.created_by }}</td>
+              <td>{{ report.created_by_role }}</td>
+              <td>{{ new Date(report.data_as_of).toLocaleString("zh-CN") }}</td>
+              <td class="mono">{{ shortHash(report.content_hash) }}</td>
+              <td>
+                <StatusBadge :tone="report.is_latest ? 'success' : 'neutral'">
+                  {{
+                    report.is_latest ? "最新" : "历史"
+                  }}
                 </StatusBadge>
               </td>
-              <td class="link">{{ task.status === "已完成" ? "下载" : "—" }}</td>
-              <td class="link">{{ task.status === "失败" ? "重试" : task.status === "进行中" ? "取消" : "详情" }}</td>
             </tr>
           </tbody>
         </table>
       </div>
-      <footer>共 128 条 <span>‹</span><b>1</b><span>2</span><span>3</span><span>4</span><span>5</span><span>...</span><span>13</span><span>›</span><select><option>10 条/页</option></select></footer>
     </section>
   </div>
 </template>
 
 <style scoped>
-.exports-page { display: grid; gap: var(--console-section-gap); }
-.metric-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--console-section-gap); }
-.top-grid { display: grid; grid-template-columns: minmax(0, 1fr) 330px; gap: var(--console-section-gap); align-items: start; }
+.exports-page {
+  display: grid;
+  gap: var(--console-section-gap);
+}
+.metric-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--console-section-gap);
+}
+.workspace-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 340px;
+  gap: var(--console-section-gap);
+  align-items: start;
+}
 .panel {
+  min-width: 0;
+  padding: 18px;
   background: var(--console-card-bg);
   border: 1px solid var(--console-border);
   border-radius: var(--console-card-radius);
   box-shadow: var(--console-card-shadow-soft);
-  padding: 16px;
-  min-width: 0;
 }
-h3 { margin: 0 0 14px; font-size: 17px; }
-.form-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px 22px; }
-label { display: grid; gap: 8px; color: var(--console-text-secondary); font-size: 12px; font-weight: 650; }
-input, select {
-  height: 36px;
-  border: 1px solid var(--console-border);
-  border-radius: 8px;
-  padding: 0 11px;
-  background: #fffefa;
+.panel-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 18px;
 }
-.segmented, .field-pick { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 0; }
-.segmented button, .field-pick button {
-  height: 36px;
-  border: 1px solid var(--console-border);
-  background: #fffefa;
-  font-weight: 700;
+.panel-heading h3,
+.safeguards h3 {
+  margin: 3px 0 4px;
+  font-size: 18px;
+  color: var(--console-text-primary);
 }
-.segmented .active { border-color: var(--console-primary); color: var(--console-primary); box-shadow: inset 0 0 0 1px var(--console-primary); }
-.create-card footer { display: flex; justify-content: space-between; align-items: center; margin-top: 22px; padding-top: 16px; border-top: 1px solid var(--console-border); }
-.plain { border: 0; background: transparent; color: var(--console-text-primary); }
-.primary-btn, .ghost-btn, .table-panel button {
-  height: 36px;
-  border-radius: 8px;
+.panel-heading p,
+.guard-item p {
+  margin: 0;
+  color: var(--console-text-secondary);
+  line-height: 1.55;
+}
+.eyebrow {
+  color: var(--console-primary);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+}
+.icon-button,
+.primary-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  height: 38px;
   padding: 0 14px;
+  border-radius: 8px;
+  font-weight: 750;
+  cursor: pointer;
+}
+.icon-button {
+  color: var(--console-text-primary);
+  background: #fffefa;
   border: 1px solid var(--console-border);
+}
+.primary-btn {
+  min-width: 154px;
+  color: #fff;
+  background: var(--console-primary);
+  border: 1px solid var(--console-primary);
+}
+button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+.field-label {
+  display: block;
+  margin-bottom: 8px;
+  color: var(--console-text-secondary);
+  font-size: 12px;
   font-weight: 750;
 }
-.primary-btn { color: white; background: var(--console-primary); border-color: var(--console-primary); }
-.ghost-btn, .table-panel button { background: #fffefa; color: var(--console-text-primary); }
-.rules section { padding: 12px 0; border-bottom: 1px solid var(--console-border); }
-.rules p { margin: 5px 0 0; color: var(--console-text-secondary); line-height: 1.55; }
-.table-panel header { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
-.table-panel header div { display: flex; gap: 8px; }
-.table-wrap { overflow-x: auto; }
-table { width: 100%; border-collapse: collapse; font-size: 13px; }
-th, td { padding: 13px 12px; border-bottom: 1px solid var(--console-border); text-align: left; white-space: nowrap; }
-thead { background: #faf8f2; color: var(--console-text-secondary); }
-.mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
-.target { max-width: 260px; overflow: hidden; text-overflow: ellipsis; }
-.progress { display: inline-block; width: 76px; height: 6px; margin-right: 8px; border-radius: 999px; background: var(--console-neutral-soft); vertical-align: middle; overflow: hidden; }
-.progress i { display: block; height: 100%; border-radius: inherit; background: var(--console-primary); }
-.link { color: var(--console-primary); font-weight: 750; }
-.table-panel footer { display: flex; align-items: center; gap: 12px; padding-top: 14px; color: var(--console-text-secondary); }
-.table-panel footer b, .table-panel footer span { display: grid; place-items: center; min-width: 28px; height: 28px; border: 1px solid var(--console-border); border-radius: 7px; }
-.table-panel footer b { color: var(--console-primary); border-color: var(--console-primary); }
-@media (max-width: 1320px) {
-  .metric-grid, .top-grid, .form-grid { grid-template-columns: 1fr; }
+.report-select {
+  width: 100%;
+  height: 42px;
+  padding: 0 12px;
+  color: var(--console-text-primary);
+  background: #fffefa;
+  border: 1px solid var(--console-border);
+  border-radius: 9px;
+}
+.snapshot-card {
+  display: grid;
+  grid-template-columns: minmax(180px, 0.7fr) 1.3fr;
+  gap: 20px;
+  margin: 14px 0 20px;
+  padding: 16px;
+  background: linear-gradient(135deg, rgba(47, 109, 85, 0.09), rgba(47, 109, 85, 0.02));
+  border: 1px solid rgba(47, 109, 85, 0.22);
+  border-radius: 10px;
+}
+.snapshot-title {
+  display: block;
+  margin-bottom: 5px;
+  color: var(--console-primary);
+  font-size: 12px;
+  font-weight: 750;
+}
+.snapshot-card strong {
+  font-size: 16px;
+}
+.snapshot-card dl {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 18px;
+  margin: 0;
+}
+.snapshot-card dl div {
+  min-width: 0;
+}
+.snapshot-card dt {
+  color: var(--console-text-secondary);
+  font-size: 11px;
+}
+.snapshot-card dd {
+  margin: 3px 0 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+}
+.format-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 9px;
+}
+.format-heading .field-label {
+  margin: 0;
+}
+.format-heading small {
+  color: var(--console-text-secondary);
+}
+.format-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.format-option {
+  position: relative;
+  display: grid;
+  grid-template-columns: 24px 1fr 20px;
+  align-items: center;
+  gap: 10px;
+  min-height: 66px;
+  padding: 11px 12px;
+  text-align: left;
+  color: var(--console-text-primary);
+  background: #fffefa;
+  border: 1px solid var(--console-border);
+  border-radius: 9px;
+  cursor: pointer;
+}
+.format-option:hover {
+  border-color: rgba(47, 109, 85, 0.45);
+}
+.format-option.active {
+  color: var(--console-primary);
+  border-color: var(--console-primary);
+  box-shadow: inset 0 0 0 1px var(--console-primary);
+}
+.format-option span {
+  display: grid;
+  gap: 3px;
+}
+.format-option small {
+  color: var(--console-text-secondary);
+  font-size: 11px;
+}
+.check {
+  justify-self: end;
+}
+.builder-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px solid var(--console-border);
+}
+.builder-footer p {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0;
+  color: var(--console-text-secondary);
+  font-size: 12px;
+}
+.safeguards {
+  position: sticky;
+  top: 16px;
+}
+.guard-item {
+  display: grid;
+  grid-template-columns: 22px 1fr;
+  gap: 10px;
+  padding: 15px 0;
+  border-bottom: 1px solid var(--console-border);
+}
+.guard-item > svg {
+  color: var(--console-primary);
+}
+.guard-item b {
+  font-size: 13px;
+}
+.guard-item p {
+  margin-top: 4px;
+  font-size: 12px;
+}
+.guard-note,
+.notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-top: 15px;
+  padding: 11px 12px;
+  border-radius: 8px;
+  font-size: 12px;
+  line-height: 1.5;
+}
+.guard-note {
+  color: #8a651e;
+  background: #fff7df;
+  border: 1px solid #ead9a9;
+}
+.notice.error {
+  color: #a33a34;
+  background: #fff1ef;
+  border: 1px solid #edc0bc;
+}
+.notice.success {
+  color: #176d5c;
+  background: #edf8f5;
+  border: 1px solid #b9ded4;
+}
+.state-box {
+  display: grid;
+  place-items: center;
+  gap: 7px;
+  min-height: 250px;
+  color: var(--console-primary);
+  border: 1px dashed var(--console-border);
+  border-radius: 10px;
+}
+.state-box span {
+  color: var(--console-text-secondary);
+}
+.history-panel .panel-heading {
+  align-items: center;
+}
+.count {
+  color: var(--console-text-secondary);
+  font-size: 12px;
+}
+.table-wrap {
+  overflow-x: auto;
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+th,
+td {
+  padding: 13px 12px;
+  text-align: left;
+  white-space: nowrap;
+  border-bottom: 1px solid var(--console-border);
+}
+thead {
+  color: var(--console-text-secondary);
+  background: #faf8f2;
+}
+tbody tr {
+  cursor: pointer;
+}
+tbody tr:hover,
+tbody tr.selected {
+  background: rgba(47, 109, 85, 0.055);
+}
+.row-id {
+  display: block;
+  max-width: 250px;
+  margin-top: 4px;
+  overflow: hidden;
+  color: var(--console-text-secondary);
+  text-overflow: ellipsis;
+}
+.mono {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+.spinning {
+  animation: spin 0.9s linear infinite;
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (max-width: 1200px) {
+  .workspace-grid {
+    grid-template-columns: 1fr;
+  }
+  .safeguards {
+    position: static;
+  }
+}
+@media (max-width: 860px) {
+  .metric-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .snapshot-card {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 620px) {
+  .metric-grid,
+  .format-grid,
+  .snapshot-card dl {
+    grid-template-columns: 1fr;
+  }
+  .builder-footer {
+    align-items: stretch;
+    flex-direction: column;
+  }
+  .primary-btn {
+    width: 100%;
+  }
 }
 </style>

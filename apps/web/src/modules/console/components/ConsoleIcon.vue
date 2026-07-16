@@ -27,6 +27,7 @@ import {
   Shield,
   TableProperties,
   Upload,
+  UsersRound,
 } from "@lucide/vue";
 
 const props = withDefaults(defineProps<{ name: string; size?: number }>(), { size: 18 });
@@ -53,6 +54,7 @@ const ICONS: Record<string, unknown> = {
   upload: Upload,
   settings: Settings,
   user: CircleUserRound,
+  users: UsersRound,
   bell: Bell,
   help: CircleHelp,
   brand: LayoutDashboard,

@@ -11,6 +11,7 @@ from app.domain.ingestion.parsers.base import (
     ParsedTableRow,
 )
 from app.domain.ingestion.parsers.router import ParserRouter, UnsupportedDocument
+from app.domain.retrieval.chunker import MAX_EMBEDDING_RECORD_CHARS
 from app.domain.table_facts.registry import InMemoryMappingRegistry
 from app.domain.table_facts.repository import InMemoryTableFactRepository
 from app.domain.table_facts.review_store import InMemoryReviewStore
@@ -132,6 +133,51 @@ def test_ingest_lands_failed_on_parse_error():
     result = svc.ingest(_job(), path="")
     assert result.job.status is IngestionStatus.failed
     assert "parse exploded" in result.job.error
+
+
+def test_ingest_splits_oversized_table_text_before_embedding():
+    class _LongTableParser:
+        def supports(self, *_args, **_kwargs) -> bool:
+            return True
+
+        def parse(self, _path, *, file_id, file_name, content_type) -> ParsedDocument:
+            return ParsedDocument(
+                file_id=file_id,
+                file_name=file_name,
+                content_type=content_type,
+                tables=[
+                    ParsedTable(
+                        table_id="t-long",
+                        headers=["description"],
+                        rows=[ParsedTableRow(row_id="r1", cells={"description": "甲" * 4_500})],
+                    )
+                ],
+            )
+
+    class _BoundedEmbedder:
+        def embed_documents(self, texts: list[str]) -> list[list[float]]:
+            assert max(len(text) for text in texts) <= MAX_EMBEDDING_RECORD_CHARS
+            return [[1.0] for _text in texts]
+
+        def embed_query(self, _text: str) -> list[float]:
+            return [1.0]
+
+    vector_store = InMemoryVectorStore(embedder=_BoundedEmbedder())
+    service = IngestionService(
+        ParserRouter(parsers=[_LongTableParser()]),
+        vector_store,
+        InMemoryTableFactRepository(),
+        collection="kb_default",
+        mapping_resolution=MappingResolutionService(InMemoryMappingRegistry(), InMemoryReviewStore()),
+    )
+
+    result = service.ingest(_job(), path="")
+
+    assert result.job.status is IngestionStatus.ready
+    records = list(vector_store._collections["kb_default"].values())
+    assert len(records) == 3
+    assert all(len(record.text) <= MAX_EMBEDDING_RECORD_CHARS for record in records)
+    assert {record.metadata["row_id"] for record in records} == {"r1"}
 
 
 def test_router_raises_on_unsupported():

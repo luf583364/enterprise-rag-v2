@@ -100,6 +100,14 @@ class InMemoryVectorStore(VectorStore):
                 updated += 1
         return updated
 
+    def set_file_enabled(self, collection: str, file_id: str, enabled: bool) -> int:
+        updated = 0
+        for record in self._collections.get(collection, {}).values():
+            if record.metadata.get("file_id") == file_id:
+                record.metadata["enabled"] = enabled
+                updated += 1
+        return updated
+
     def count(self, collection: str) -> int:
         return len(self._collections.get(collection, {}))
 

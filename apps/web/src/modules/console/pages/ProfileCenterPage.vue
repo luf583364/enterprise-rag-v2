@@ -1,25 +1,275 @@
 <script setup lang="ts">
+import { computed, onMounted, reactive, ref } from "vue";
+
+import { adminApi } from "@/api/admin";
+import { identityApi, IdentityApiError } from "@/api/identity";
 import ConsolePageHeader from "@/modules/console/components/ConsolePageHeader.vue";
 import MetricCard from "@/modules/console/components/MetricCard.vue";
 import StatusBadge from "@/modules/console/components/StatusBadge.vue";
+import { useAuthStore } from "@/stores/auth";
+import type { AdminKb } from "@/types/admin";
+import type {
+  IdentitySession,
+  IdentityUser,
+  UserActivity,
+  UserPreferences,
+} from "@/types/identity";
 
-const operations = [
-  ["登录系统", "用户认证", "2026-07-08 10:24:31", "成功", "10.10.12.8"],
-  ["查询知识库：企业知识库", "智能对话", "2026-07-08 10:23:18", "成功", "10.10.12.8"],
-  ["上传文档：产品规格书 v2.1.pdf", "知识库管理", "2026-07-08 09:58:42", "成功", "10.10.12.8"],
-  ["创建数据集：产品碳价数据集", "数据集", "2026-07-07 17:14:09", "成功", "10.10.12.8"],
-  ["修改用户角色：user_zhang", "权限管理", "2026-07-07 16:01:33", "成功", "10.10.12.8"],
-  ["导出查询结果", "数据管理", "2026-07-07 15:42:27", "成功", "10.10.12.8"],
-];
+const ROLE_LABELS: Record<string, string> = {
+  admin: "超级管理员",
+  analyst: "分析人员",
+  viewer: "只读用户",
+};
 
-const notifyItems = ["站内消息通知", "邮件通知", "操作完成通知", "安全警报通知"];
-const securityItems = [
-  ["修改密码", "定期更新密码有助于保护账户安全", "修改密码"],
-  ["二步验证 (2FA)", "为账户增加二次验证，登录更安全", "toggle"],
-  ["登录保护", "检测到异常登录时，发送邮件通知", "toggle"],
-  ["API Key 管理", "管理您的 API Key，用于第三方集成", "管理 API Key"],
-  ["会话管理", "查看并管理已登录的设备与会话", "管理会话"],
-];
+const auth = useAuthStore();
+const user = ref<IdentityUser | null>(null);
+const loading = ref(true);
+const loadError = ref("");
+
+const profileForm = reactive({
+  display_name: "",
+  email: "",
+  department: "",
+  phone: "",
+  position: "",
+  timezone: "Asia/Shanghai",
+  language: "zh-CN",
+});
+const savingProfile = ref(false);
+const profileMessage = ref("");
+const profileError = ref("");
+
+const activity = ref<UserActivity[]>([]);
+const activityError = ref("");
+
+const preferences = ref<UserPreferences | null>(null);
+const knowledgeBases = ref<AdminKb[]>([]);
+const savingPreference = ref("");
+const preferencesError = ref("");
+
+const sessions = ref<IdentitySession[]>([]);
+const sessionsError = ref("");
+const sessionBusy = ref("");
+
+const passwordForm = reactive({ current: "", next: "", confirm: "" });
+const changingPassword = ref(false);
+const passwordMessage = ref("");
+const passwordError = ref("");
+const passwordOpen = ref(false);
+
+const roleLabel = computed(() => (user.value ? ROLE_LABELS[user.value.role] ?? user.value.role : "-"));
+const accountStatus = computed(() => {
+  if (!user.value) return { text: "-", ok: false };
+  if (!user.value.is_active) return { text: "已停用", ok: false };
+  if (user.value.locked_until) return { text: "临时锁定", ok: false };
+  return { text: "正常", ok: true };
+});
+const profileDirty = computed(
+  () =>
+    Boolean(user.value) &&
+    (profileForm.display_name !== (user.value?.display_name ?? "") ||
+      profileForm.email !== (user.value?.email ?? "") ||
+      profileForm.department !== (user.value?.department ?? "") ||
+      profileForm.phone !== (user.value?.phone ?? "") ||
+      profileForm.position !== (user.value?.position ?? "") ||
+      profileForm.timezone !== (user.value?.timezone ?? "Asia/Shanghai") ||
+      profileForm.language !== (user.value?.language ?? "zh-CN")),
+);
+const otherSessionCount = computed(() => sessions.value.filter((item) => !item.is_current).length);
+const canSubmitPassword = computed(
+  () =>
+    passwordForm.current.length > 0 &&
+    passwordForm.next.length >= 10 &&
+    passwordForm.next === passwordForm.confirm,
+);
+
+onMounted(load);
+
+async function load(): Promise<void> {
+  loading.value = true;
+  loadError.value = "";
+  try {
+    const current = await identityApi.me();
+    applyUser(current);
+    await Promise.all([loadSessions(), loadPreferences(), loadKnowledgeBases(), loadActivity()]);
+  } catch (error) {
+    loadError.value = error instanceof Error ? error.message : "加载账号信息失败。";
+  } finally {
+    loading.value = false;
+  }
+}
+
+async function loadActivity(): Promise<void> {
+  activityError.value = "";
+  try {
+    activity.value = await identityApi.listOwnActivity(20);
+  } catch (error) {
+    activity.value = [];
+    activityError.value = error instanceof Error ? error.message : "加载操作记录失败。";
+  }
+}
+
+async function loadPreferences(): Promise<void> {
+  preferencesError.value = "";
+  try {
+    preferences.value = await identityApi.getOwnPreferences();
+  } catch (error) {
+    preferencesError.value = error instanceof Error ? error.message : "加载偏好设置失败。";
+  }
+}
+
+async function loadKnowledgeBases(): Promise<void> {
+  // The default-KB picker needs real options; an empty list degrades the select
+  // to "不设置" rather than inventing knowledge bases that do not exist.
+  try {
+    knowledgeBases.value = await adminApi.listKbs(auth.normalizedApiKey);
+  } catch {
+    knowledgeBases.value = [];
+  }
+}
+
+async function savePreference(field: string, value: unknown): Promise<void> {
+  if (savingPreference.value) return;
+  savingPreference.value = field;
+  preferencesError.value = "";
+  try {
+    preferences.value = await identityApi.updateOwnPreferences({ [field]: value });
+    await loadActivity();
+  } catch (error) {
+    preferencesError.value = error instanceof Error ? error.message : "保存偏好设置失败。";
+    await loadPreferences();
+  } finally {
+    savingPreference.value = "";
+  }
+}
+
+async function loadSessions(): Promise<void> {
+  sessionsError.value = "";
+  try {
+    sessions.value = await identityApi.listOwnSessions();
+  } catch (error) {
+    sessions.value = [];
+    sessionsError.value = error instanceof Error ? error.message : "加载登录会话失败。";
+  }
+}
+
+async function revokeSession(session: IdentitySession): Promise<void> {
+  if (sessionBusy.value) return;
+  sessionBusy.value = session.session_id;
+  try {
+    await identityApi.revokeOwnSession(session.session_id);
+    if (session.is_current) {
+      auth.clearSession();
+      return;
+    }
+    await loadSessions();
+  } catch (error) {
+    sessionsError.value = error instanceof Error ? error.message : "注销会话失败。";
+  } finally {
+    sessionBusy.value = "";
+  }
+}
+
+async function revokeOtherSessions(): Promise<void> {
+  if (sessionBusy.value || otherSessionCount.value === 0) return;
+  sessionBusy.value = "others";
+  try {
+    await identityApi.revokeOtherSessions();
+    await loadSessions();
+  } catch (error) {
+    sessionsError.value = error instanceof Error ? error.message : "注销其他会话失败。";
+  } finally {
+    sessionBusy.value = "";
+  }
+}
+
+function applyUser(next: IdentityUser): void {
+  user.value = next;
+  profileForm.display_name = next.display_name;
+  profileForm.email = next.email ?? "";
+  profileForm.department = next.department ?? "";
+  profileForm.phone = next.phone ?? "";
+  profileForm.position = next.position ?? "";
+  profileForm.timezone = next.timezone;
+  profileForm.language = next.language;
+}
+
+async function saveProfile(): Promise<void> {
+  if (!profileDirty.value || savingProfile.value) return;
+  savingProfile.value = true;
+  profileMessage.value = "";
+  profileError.value = "";
+  try {
+    const updated = await identityApi.updateOwnProfile({
+      display_name: profileForm.display_name.trim(),
+      email: profileForm.email.trim() || null,
+      department: profileForm.department.trim() || null,
+      phone: profileForm.phone.trim() || null,
+      position: profileForm.position.trim() || null,
+      timezone: profileForm.timezone,
+      language: profileForm.language,
+    });
+    applyUser(updated);
+    await auth.initialize(true);
+    await loadActivity();
+    profileMessage.value = "资料已保存。";
+  } catch (error) {
+    profileError.value =
+      error instanceof IdentityApiError && error.status === 403
+        ? "该字段不允许自助修改，请联系管理员。"
+        : error instanceof Error
+          ? error.message
+          : "保存失败。";
+  } finally {
+    savingProfile.value = false;
+  }
+}
+
+function resetProfile(): void {
+  if (user.value) applyUser(user.value);
+  profileMessage.value = "";
+  profileError.value = "";
+}
+
+function togglePasswordForm(): void {
+  passwordOpen.value = !passwordOpen.value;
+  passwordMessage.value = "";
+  passwordError.value = "";
+  passwordForm.current = "";
+  passwordForm.next = "";
+  passwordForm.confirm = "";
+}
+
+async function submitPassword(): Promise<void> {
+  if (!canSubmitPassword.value || changingPassword.value) return;
+  changingPassword.value = true;
+  passwordMessage.value = "";
+  passwordError.value = "";
+  try {
+    await identityApi.changePassword(passwordForm.current, passwordForm.next);
+    // The backend revokes every session on success, so this tab is signed out
+    // too — tell the user before the next request 401s on them.
+    passwordMessage.value = "密码已修改，所有会话已失效，请重新登录。";
+    passwordForm.current = "";
+    passwordForm.next = "";
+    passwordForm.confirm = "";
+    auth.clearSession();
+  } catch (error) {
+    passwordError.value =
+      error instanceof IdentityApiError && error.status === 401
+        ? "当前密码不正确。"
+        : error instanceof Error
+          ? error.message
+          : "修改密码失败。";
+  } finally {
+    changingPassword.value = false;
+  }
+}
+
+function formatTime(value: string | null): string {
+  if (!value) return "从未登录";
+  return value.slice(0, 19).replace("T", " ");
+}
 </script>
 
 <template>
@@ -29,107 +279,255 @@ const securityItems = [
       subtitle="管理您的个人信息、账号安全、偏好设置与通知设置。"
     />
 
-    <section class="profile-hero">
-      <div class="avatar-block">
-        <div class="avatar">A</div>
-        <StatusBadge tone="success">在线</StatusBadge>
-      </div>
-      <div class="profile-copy">
-        <div>
-          <h2>admin <StatusBadge tone="info">知识管理员</StatusBadge></h2>
-        </div>
-        <dl>
-          <div><dt>角色</dt><dd>超级管理员</dd></div>
-          <div><dt>部门</dt><dd>技术部 / 平台组</dd></div>
-          <div><dt>邮箱</dt><dd>admin@dhe.com</dd></div>
-          <div><dt>最后登录时间</dt><dd>2026-07-08 10:24:31 ｜ 中国标准时间 (UTC+8)</dd></div>
-          <div><dt>账号状态</dt><dd class="ok">正常</dd></div>
-        </dl>
-      </div>
-      <button class="ghost-btn" type="button">编辑资料</button>
+    <section v-if="loading" class="state-panel">加载账号信息...</section>
+    <section v-else-if="loadError" class="state-panel error">
+      <strong>账号信息加载失败</strong>
+      <span>{{ loadError }}</span>
+      <button class="ghost-btn" type="button" @click="load">重试</button>
     </section>
 
-    <section class="metric-grid">
-      <MetricCard icon="database" label="已绑定设备" value="6" delta="查看与管理设备" tone="success" />
-      <MetricCard icon="gauge" label="最近操作" value="28" delta="7 天内操作记录" tone="blue" />
-      <MetricCard icon="bell" label="通知未读" value="12" delta="查看全部通知" tone="warning" />
-      <MetricCard icon="shield" label="权限组数量" value="5" delta="查看权限组" tone="purple" />
-    </section>
+    <template v-else-if="user">
+      <section
+        v-if="user.must_change_password"
+        class="state-panel warn"
+      >
+        <strong>请尽快修改初始密码</strong>
+        <span>该账号仍在使用管理员设置的初始密码，修改后方可保障账号安全。</span>
+      </section>
+
+      <section class="profile-hero">
+        <div class="avatar-block">
+          <div class="avatar">{{ user.display_name.slice(0, 1) }}</div>
+          <StatusBadge tone="success">在线</StatusBadge>
+        </div>
+        <div class="profile-copy">
+          <div>
+            <h2>{{ user.username }} <StatusBadge tone="info">{{ roleLabel }}</StatusBadge></h2>
+          </div>
+          <dl>
+            <div><dt>姓名</dt><dd>{{ user.display_name }}</dd></div>
+            <div><dt>部门</dt><dd>{{ user.department || "未设置部门" }}</dd></div>
+            <div><dt>邮箱</dt><dd>{{ user.email || "未设置邮箱" }}</dd></div>
+            <div><dt>最后登录时间</dt><dd>{{ formatTime(user.last_login_at) }}</dd></div>
+            <div>
+              <dt>账号状态</dt>
+              <dd :class="{ ok: accountStatus.ok }">{{ accountStatus.text }}</dd>
+            </div>
+          </dl>
+        </div>
+      </section>
+
+      <section class="metric-grid">
+        <MetricCard icon="shield" label="账号角色" :value="roleLabel" :delta="`账号 ID ${user.user_id.slice(0, 8)}`" tone="purple" />
+        <MetricCard icon="gauge" label="账号状态" :value="accountStatus.text" :delta="user.is_active ? '启用中' : '已停用'" :tone="accountStatus.ok ? 'success' : 'warning'" />
+        <MetricCard icon="bell" label="登录失败次数" :value="String(user.failed_login_count)" delta="连续失败将临时锁定" :tone="user.failed_login_count > 0 ? 'warning' : 'blue'" />
+        <MetricCard icon="database" label="账号创建时间" :value="formatTime(user.created_at).slice(0, 10)" delta="由管理员创建" tone="blue" />
+      </section>
 
     <section class="settings-grid">
       <article class="settings-card profile-form">
         <h3>基本资料</h3>
-        <label><span>用户名</span><input value="admin" disabled></label>
-        <label><span>姓名</span><input value="系统管理员"></label>
-        <label><span>手机号</span><input value="138****5678"></label>
-        <label><span>邮箱</span><input value="admin@dhe.com"></label>
-        <label><span>职位</span><input value="平台负责人"></label>
-        <label><span>部门</span><input value="技术部 / 平台组"></label>
-        <label><span>时区</span><select><option>(UTC+08:00) 北京、重庆、香港特别行政区、乌鲁木齐</option></select></label>
-        <label><span>语言</span><select><option>简体中文</option></select></label>
-        <button class="save-btn" type="button">保存更改</button>
+        <label><span>用户名</span><input :value="user.username" disabled></label>
+        <label><span>角色</span><input :value="roleLabel" disabled></label>
+        <label><span>姓名</span><input v-model="profileForm.display_name" maxlength="128"></label>
+        <label><span>手机号</span><input v-model="profileForm.phone" maxlength="32" placeholder="13800000000"></label>
+        <label><span>邮箱</span><input v-model="profileForm.email" type="email" maxlength="254" placeholder="name@company.com"></label>
+        <label><span>职位</span><input v-model="profileForm.position" maxlength="128" placeholder="平台负责人"></label>
+        <label><span>部门</span><input v-model="profileForm.department" maxlength="128" placeholder="技术部 / 平台组"></label>
+        <label>
+          <span>时区</span>
+          <select v-model="profileForm.timezone">
+            <option value="Asia/Shanghai">(UTC+08:00) 北京、重庆、香港特别行政区、乌鲁木齐</option>
+            <option value="Asia/Tokyo">(UTC+09:00) 东京、首尔</option>
+            <option value="Asia/Singapore">(UTC+08:00) 新加坡</option>
+            <option value="Europe/London">(UTC+00:00) 伦敦</option>
+            <option value="America/New_York">(UTC-05:00) 纽约</option>
+            <option value="UTC">(UTC+00:00) 协调世界时</option>
+          </select>
+        </label>
+        <label>
+          <span>语言</span>
+          <select v-model="profileForm.language">
+            <option value="zh-CN">简体中文</option>
+            <option value="en-US">English</option>
+          </select>
+        </label>
+        <p class="form-hint">用户名与角色由管理员维护，如需变更请在人员管理中处理。</p>
+        <p v-if="profileMessage" class="form-ok">{{ profileMessage }}</p>
+        <p v-if="profileError" class="form-error">{{ profileError }}</p>
+        <div class="form-actions">
+          <button
+            v-if="profileDirty"
+            class="ghost-btn"
+            type="button"
+            :disabled="savingProfile"
+            @click="resetProfile"
+          >
+            撤销
+          </button>
+          <button
+            class="save-btn"
+            type="button"
+            :disabled="!profileDirty || savingProfile"
+            @click="saveProfile"
+          >
+            {{ savingProfile ? "保存中..." : "保存更改" }}
+          </button>
+        </div>
       </article>
 
       <article class="settings-card">
         <h3>安全设置</h3>
-        <div v-for="item in securityItems" :key="item[0]" class="setting-row">
+        <div class="setting-row">
           <div>
-            <strong>{{ item[0] }}</strong>
-            <p>{{ item[1] }}</p>
+            <strong>修改密码</strong>
+            <p>定期更新密码有助于保护账户安全</p>
           </div>
-          <button v-if="item[2] !== 'toggle'" class="ghost-btn" type="button">{{ item[2] }}</button>
-          <span v-else class="switch on" aria-hidden="true" />
+          <button class="ghost-btn" type="button" @click="togglePasswordForm">
+            {{ passwordOpen ? "取消" : "修改密码" }}
+          </button>
         </div>
+
+        <div v-if="passwordOpen" class="password-form">
+          <label><span>当前密码</span><input v-model="passwordForm.current" type="password" autocomplete="current-password"></label>
+          <label><span>新密码</span><input v-model="passwordForm.next" type="password" autocomplete="new-password" placeholder="至少 10 位"></label>
+          <label><span>确认新密码</span><input v-model="passwordForm.confirm" type="password" autocomplete="new-password"></label>
+          <p v-if="passwordForm.next && passwordForm.next.length < 10" class="form-hint">新密码至少 10 位。</p>
+          <p v-else-if="passwordForm.confirm && passwordForm.next !== passwordForm.confirm" class="form-hint">两次输入的新密码不一致。</p>
+          <p class="form-hint">修改成功后当前会话与其他设备会话将全部失效，需要重新登录。</p>
+          <p v-if="passwordMessage" class="form-ok">{{ passwordMessage }}</p>
+          <p v-if="passwordError" class="form-error">{{ passwordError }}</p>
+          <button
+            class="save-btn"
+            type="button"
+            :disabled="!canSubmitPassword || changingPassword"
+            @click="submitPassword"
+          >
+            {{ changingPassword ? "提交中..." : "确认修改" }}
+          </button>
+        </div>
+
+        <div class="setting-row">
+          <div>
+            <strong>登录会话</strong>
+            <p>共 {{ sessions.length }} 个有效会话；密码修改后全部失效</p>
+          </div>
+          <button
+            class="ghost-btn"
+            type="button"
+            :disabled="otherSessionCount === 0 || sessionBusy !== ''"
+            @click="revokeOtherSessions"
+          >
+            {{ sessionBusy === "others" ? "注销中..." : `注销其他 ${otherSessionCount} 个` }}
+          </button>
+        </div>
+
+        <p v-if="sessionsError" class="form-error">{{ sessionsError }}</p>
+
+        <ul class="session-list">
+          <li v-for="item in sessions" :key="item.session_id">
+            <div>
+              <strong>
+                {{ item.is_current ? "当前会话" : `会话 ${item.session_id.slice(0, 8)}` }}
+                <StatusBadge v-if="item.is_current" tone="success">本机</StatusBadge>
+              </strong>
+              <p>
+                登录于 {{ formatTime(item.created_at) }} ·
+                最近活跃 {{ formatTime(item.last_seen_at) }} ·
+                过期于 {{ formatTime(item.expires_at) }}
+              </p>
+            </div>
+            <button
+              class="ghost-btn"
+              type="button"
+              :disabled="sessionBusy !== ''"
+              @click="revokeSession(item)"
+            >
+              {{ sessionBusy === item.session_id ? "注销中..." : item.is_current ? "退出登录" : "注销" }}
+            </button>
+          </li>
+          <li v-if="!sessions.length && !sessionsError" class="session-empty">暂无有效会话记录。</li>
+        </ul>
       </article>
 
-      <article class="settings-card">
+      <article v-if="preferences" class="settings-card">
         <h3>偏好设置</h3>
-        <label><span>默认工作台</span><select><option>总览</option></select></label>
-        <label><span>默认知识库</span><select><option>企业知识库</option></select></label>
-        <label><span>每页显示数量</span><select><option>20 条</option></select></label>
+        <label>
+          <span>默认知识库</span>
+          <select
+            :value="preferences.default_kb_id ?? ''"
+            :disabled="savingPreference !== ''"
+            @change="savePreference('default_kb_id', ($event.target as HTMLSelectElement).value || null)"
+          >
+            <option value="">不设置</option>
+            <option v-for="kb in knowledgeBases" :key="kb.kb_id" :value="kb.kb_id">
+              {{ kb.name }}
+            </option>
+          </select>
+        </label>
+        <label>
+          <span>每页显示数量</span>
+          <select
+            :value="String(preferences.page_size)"
+            :disabled="savingPreference !== ''"
+            @change="savePreference('page_size', Number(($event.target as HTMLSelectElement).value))"
+          >
+            <option v-for="size in [10, 20, 50, 100]" :key="size" :value="String(size)">
+              {{ size }} 条
+            </option>
+          </select>
+        </label>
         <div class="setting-row">
-          <div><strong>深色模式</strong><p>切换界面为深色主题</p></div>
-          <span class="switch" aria-hidden="true" />
+          <div>
+            <strong>SSE 流式输出</strong>
+            <p>启用 SSE 流式输出，获得更快响应</p>
+          </div>
+          <button
+            class="switch-btn"
+            type="button"
+            role="switch"
+            :aria-checked="preferences.streaming_output"
+            :disabled="savingPreference !== ''"
+            @click="savePreference('streaming_output', !preferences.streaming_output)"
+          >
+            <span class="switch" :class="{ on: preferences.streaming_output }" aria-hidden="true" />
+          </button>
         </div>
-        <div class="setting-row">
-          <div><strong>SSE 流式输出</strong><p>启用 SSE 流式输出，获得更快响应</p></div>
-          <span class="switch on" aria-hidden="true" />
-        </div>
-        <div class="setting-row">
-          <div><strong>自动保存对话</strong><p>对话内容自动保存到历史记录</p></div>
-          <span class="switch on" aria-hidden="true" />
-        </div>
+        <p v-if="preferencesError" class="form-error">{{ preferencesError }}</p>
+        <p v-else-if="preferences.updated_at" class="form-hint">
+          偏好已保存于 {{ formatTime(preferences.updated_at) }}，随账号生效。
+        </p>
+        <p v-else class="form-hint">偏好尚未保存过，当前为系统默认值。</p>
       </article>
     </section>
 
     <section class="lower-grid">
-      <article class="settings-card">
-        <h3>通知设置</h3>
-        <div v-for="item in notifyItems" :key="item" class="setting-row">
-          <div><strong>{{ item }}</strong><p>接收对应的系统活动与消息</p></div>
-          <span class="switch on" aria-hidden="true" />
-        </div>
-      </article>
-
       <article class="settings-card operation-card">
         <header>
           <h3>最近操作记录</h3>
-          <a href="#">查看全部</a>
+          <button class="ghost-btn" type="button" @click="loadActivity">刷新</button>
         </header>
-        <table>
-          <thead><tr><th>操作内容</th><th>模块</th><th>时间</th><th>结果</th><th>IP 地址</th></tr></thead>
+        <p v-if="activityError" class="form-error">{{ activityError }}</p>
+        <table v-else-if="activity.length">
+          <thead>
+            <tr><th>操作内容</th><th>模块</th><th>时间</th><th>结果</th><th>IP 地址</th></tr>
+          </thead>
           <tbody>
-            <tr v-for="row in operations" :key="row[0] + row[2]">
-              <td>{{ row[0] }}</td>
-              <td>{{ row[1] }}</td>
-              <td>{{ row[2] }}</td>
-              <td class="ok">{{ row[3] }}</td>
-              <td>{{ row[4] }}</td>
+            <tr v-for="row in activity" :key="row.activity_id">
+              <td>{{ row.detail || row.action }}</td>
+              <td>{{ row.module }}</td>
+              <td>{{ formatTime(row.created_at) }}</td>
+              <td :class="row.outcome === 'ok' ? 'ok' : 'denied'">
+                {{ row.outcome === "ok" ? "成功" : "拒绝" }}
+              </td>
+              <td>{{ row.ip_address || "-" }}</td>
             </tr>
           </tbody>
         </table>
+        <p v-else class="form-hint">暂无操作记录。</p>
       </article>
-    </section>
+      </section>
+    </template>
   </div>
 </template>
 
@@ -212,6 +610,10 @@ dd {
   color: var(--console-success);
 }
 
+.denied {
+  color: var(--console-danger);
+}
+
 .ghost-btn,
 .save-btn {
   height: 34px;
@@ -229,6 +631,125 @@ dd {
   background: var(--console-primary);
   color: #fff;
   justify-self: center;
+}
+
+.ghost-btn:disabled,
+.save-btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.state-panel {
+  display: grid;
+  gap: 8px;
+  place-items: center;
+  padding: 24px;
+  color: var(--console-text-secondary);
+  background: var(--console-card-bg);
+  border: 1px solid var(--console-border);
+  border-radius: var(--console-card-radius);
+  text-align: center;
+}
+
+.state-panel.error {
+  color: var(--console-danger);
+}
+
+.state-panel.warn {
+  color: #8a5a00;
+  background: #fffaf1;
+  border-color: #e3c989;
+}
+
+.form-actions {
+  display: flex;
+  gap: 10px;
+  justify-content: center;
+}
+
+.form-actions .save-btn {
+  width: auto;
+  min-width: 160px;
+}
+
+.form-hint {
+  margin: 0;
+  color: var(--console-text-muted);
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+.form-ok {
+  margin: 0;
+  color: var(--console-success);
+  font-size: 13px;
+}
+
+.form-error {
+  margin: 0;
+  color: var(--console-danger);
+  font-size: 13px;
+}
+
+.switch-btn {
+  padding: 0;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.switch-btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.session-list {
+  display: grid;
+  gap: 8px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.session-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  background: #fbfaf5;
+  border: 1px solid var(--console-border);
+  border-radius: 10px;
+}
+
+.session-list strong {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--console-text-primary);
+  font-size: 13px;
+}
+
+.session-list p {
+  margin: 4px 0 0;
+  color: var(--console-text-muted);
+  font-size: 12px;
+}
+
+.session-empty {
+  justify-content: center;
+  color: var(--console-text-muted);
+  font-size: 13px;
+}
+
+.password-form {
+  display: grid;
+  gap: 10px;
+  margin-top: 12px;
+  padding: 14px;
+  background: #fbfaf5;
+  border: 1px solid var(--console-border);
+  border-radius: 10px;
 }
 
 .metric-grid {

@@ -8,8 +8,11 @@ describe("frontend startup route", () => {
     expect(viteConfigSource).toContain('open: "/login"');
   });
 
-  it("keeps /login as a visible page even when an API key already exists", () => {
-    expect(routerSource).toContain("if (isLogin) return true;");
-    expect(routerSource).not.toContain('return safeRedirect(to.query.redirect) ?? "/";');
+  it("restores the database session and redirects authenticated users away from login", () => {
+    expect(routerSource).toContain("await auth.initialize()");
+    expect(routerSource).toContain('if (to.name === "login")');
+    expect(routerSource).toContain("if (!auth.isAuthenticated) return true");
+    expect(routerSource).toContain('auth.user?.must_change_password ? "/change-password" : "/"');
+    expect(routerSource).not.toContain("hasUsableApiKey");
   });
 });

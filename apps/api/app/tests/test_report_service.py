@@ -25,11 +25,23 @@ def test_generate_snapshot_and_content_hash(tmp_path):
     assert snapshot.data_as_of.tzinfo is not None
     assert snapshot.data_as_of.utcoffset() == timedelta(hours=8)
     assert snapshot.metrics_snapshot[0]["items"][0]["value"] == "33775.89"
+    assert snapshot.plans_snapshot
+    assert snapshot.detail_projection
+    assert snapshot.source_snapshot["source_version"].startswith("sales_smoke.db:sha256:")
+    assert snapshot.metric_versions["sales_amount_total"].startswith("ready:")
+    assert snapshot.trace_id.startswith("report-trace-")
     assert snapshot.content_hash == snapshot_content_hash(
         snapshot.metrics_snapshot,
         snapshot.charts_snapshot,
         snapshot.tables_snapshot,
         snapshot.narrative,
+        {
+            "plans_snapshot": snapshot.plans_snapshot,
+            "detail_projection": snapshot.detail_projection,
+            "source_snapshot": snapshot.source_snapshot,
+            "metric_versions": snapshot.metric_versions,
+            "trace_id": snapshot.trace_id,
+        },
     )
 
 

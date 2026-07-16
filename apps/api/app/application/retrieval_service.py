@@ -46,11 +46,23 @@ class RetrievalService:
         self._embedding_fingerprint = embedding_fingerprint
 
     def retrieve(
-        self, query: str, kb_id: str, *, company: str | None = None, top_k: int | None = None
+        self,
+        query: str,
+        kb_id: str,
+        *,
+        company: str | None = None,
+        top_k: int | None = None,
+        metadata_filter: dict[str, object] | None = None,
     ) -> EvidencePack:
         if top_k is not None or self._policy is None:
             effective_top_k = self._default_top_k if top_k is None else max(1, int(top_k))
-            pack = self._planner.plan(query, kb_id, company=company, top_k=effective_top_k)
+            pack = self._plan(
+                query,
+                kb_id,
+                company=company,
+                top_k=effective_top_k,
+                metadata_filter=metadata_filter,
+            )
             reranked = self._reranker.rerank(query, pack.items)
             pack.items = reranked
             pack.reranked = not isinstance(self._reranker, NoopReranker)
@@ -59,7 +71,13 @@ class RetrievalService:
 
         budget = self._policy.for_query(query)
         effective_top_k = budget.candidate_k
-        pack = self._planner.plan(query, kb_id, company=company, top_k=effective_top_k)
+        pack = self._plan(
+            query,
+            kb_id,
+            company=company,
+            top_k=effective_top_k,
+            metadata_filter=metadata_filter,
+        )
         retrieved = list(pack.items)
         rerank_input = self._selector.for_rerank(retrieved, budget)
         rerank_candidates = getattr(self._reranker, "rerank_candidates", None)
@@ -86,3 +104,27 @@ class RetrievalService:
         pack.max_chunks_per_source = selected.max_per_source
         pack.embedding_fingerprint = self._embedding_fingerprint
         return pack
+
+    def _plan(
+        self,
+        query: str,
+        kb_id: str,
+        *,
+        company: str | None,
+        top_k: int,
+        metadata_filter: dict[str, object] | None,
+    ) -> EvidencePack:
+        if metadata_filter is None:
+            return self._planner.plan(
+                query,
+                kb_id,
+                company=company,
+                top_k=top_k,
+            )
+        return self._planner.plan(
+            query,
+            kb_id,
+            company=company,
+            top_k=top_k,
+            metadata_filter=metadata_filter,
+        )

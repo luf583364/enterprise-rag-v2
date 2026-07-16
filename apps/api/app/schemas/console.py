@@ -259,6 +259,48 @@ class QueryCatalogEntry(CamelModel):
     datasource: str = ""
 
 
+class PolicyRoleSummary(CamelModel):
+    role: str
+    label: str
+    user_count: int = 0
+    active_user_count: int = 0
+    allowed_query_count: int = 0
+    restricted_field_count: int = 0
+    is_builtin: bool = True
+
+
+class RowFilterPolicy(CamelModel):
+    query_id: str
+    query_type: str = ""
+    datasource: str = ""
+    column: str
+    expression: str
+
+
+class FieldPolicy(CamelModel):
+    query_id: str
+    datasource: str = ""
+    field: str
+    kind: str  # masked | role_restricted
+    roles: list[str] = Field(default_factory=list)
+
+
+class PolicyOverview(CamelModel):
+    role_count: int = 0
+    policy_count: int = 0
+    protected_datasource_count: int = 0
+    denied_recent_count: int = 0
+    denied_window_days: int = 7
+
+
+class PoliciesPayload(CamelModel):
+    overview: PolicyOverview
+    roles: list[PolicyRoleSummary] = Field(default_factory=list)
+    row_filters: list[RowFilterPolicy] = Field(default_factory=list)
+    field_policies: list[FieldPolicy] = Field(default_factory=list)
+    datasources: list["DatasourceInfo"] = Field(default_factory=list)
+
+
 class DatasourceInfo(CamelModel):
     name: str
     dialect: str  # mysql|oracle

@@ -1,7 +1,6 @@
-from fastapi import HTTPException, status
 from fastapi.testclient import TestClient
 
-from app.api.auth import require_api_key, resolve_role
+from app.api.auth import _is_valid_api_key
 from app.application.container import Container, get_container
 from app.application.db_service import DbService
 from app.core.app_config import AppConfig, GovernedQueryConfig, QueryCatalogItemConfig
@@ -24,25 +23,18 @@ _INTERNAL_VALUES = [
 ]
 
 
-def test_require_api_key_rejects_missing_bad_and_placeholder_keys():
+def test_legacy_api_key_rejects_missing_bad_and_placeholder_keys():
     configured = Settings(api_key=_SECRET, _env_file=None)
     placeholder = Settings(api_key="change_me", _env_file=None)
 
     for supplied, settings in [("", configured), ("wrong", configured), (_SECRET, placeholder)]:
-        try:
-            require_api_key(supplied, settings)
-        except HTTPException as exc:
-            assert exc.status_code == status.HTTP_401_UNAUTHORIZED
-        else:  # pragma: no cover - explicit failure reads better.
-            raise AssertionError("invalid API key must be rejected")
+        assert _is_valid_api_key(supplied, settings) is False
 
 
-def test_require_api_key_accepts_valid_key_and_resolve_role_uses_single_seam():
+def test_legacy_api_key_accepts_valid_key():
     settings = Settings(api_key=_SECRET, admin_role="admin", _env_file=None)
 
-    assert require_api_key(_SECRET, settings) is None
-    assert resolve_role(_SECRET, settings) == "admin"
-    assert resolve_role("", settings) == "system"
+    assert _is_valid_api_key(_SECRET, settings) is True
 
 
 def test_observability_promote_requires_api_key_and_accepts_valid_key(monkeypatch):

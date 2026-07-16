@@ -1,0 +1,58 @@
+import { h } from "vue";
+import { renderToString } from "vue/server-renderer";
+import { describe, expect, it } from "vitest";
+
+import CitationBadges from "./CitationBadges.vue";
+import type { CitationItem } from "@/types/events";
+
+function citation(page: number, overrides: Partial<CitationItem> = {}): CitationItem {
+  return {
+    citation_id: `c${page}`,
+    source_type: "chunk",
+    file_name: "2503282024年全球碳纤维复合材料市场报告.pdf",
+    page,
+    ...overrides,
+  };
+}
+
+describe("CitationBadges", () => {
+  it("caps a single source's page list instead of listing every page", async () => {
+    const citations = Array.from({ length: 26 }, (_, index) => citation(index + 1));
+
+    const html = await renderToString(h(CitationBadges, { citations }));
+    const visiblePages = html.match(/<small[^>]*>([^<]*)<\/small>/)?.[1];
+
+    expect(html).toContain("26 条引用");
+    // Only the first 4 pages are rendered inline, followed by a count suffix —
+    // not all 26 "p.N" labels concatenated into one unbounded pill. The full
+    // list still lives in the title attribute for hover, so scope this
+    // assertion to the visible <small> text rather than the whole markup.
+    expect(visiblePages).toBe("p.1 / p.2 / p.3 / p.4 等26页");
+    expect(visiblePages).not.toContain("p.5");
+    // The hover tooltip keeps the complete, uncapped list.
+    expect(html).toContain('title="2503282024年全球碳纤维复合材料市场报告.pdf · p.1 / p.2');
+    expect(html).toContain('p.26"');
+  });
+
+  it("leaves short page lists untouched", async () => {
+    const citations = [citation(3), citation(7)];
+
+    const html = await renderToString(h(CitationBadges, { citations }));
+
+    expect(html).toContain("p.3 / p.7");
+    expect(html).not.toContain("等");
+  });
+
+  it("groups distinct sources into separate badges", async () => {
+    const citations = [
+      citation(1),
+      citation(2),
+      citation(1, { citation_id: "d1", file_name: "另一份文档.pdf" }),
+    ];
+
+    const html = await renderToString(h(CitationBadges, { citations }));
+
+    expect(html).toContain("2503282024年全球碳纤维复合材料市场报告.pdf");
+    expect(html).toContain("另一份文档.pdf");
+  });
+});
