@@ -198,9 +198,7 @@ def test_doc_route_emits_visible_progress_before_retrieval_result():
 
     events = asyncio.run(_run())
     route_index = next(i for i, event in enumerate(events) if isinstance(event, RouteEvent))
-    retrieval_index = next(
-        i for i, event in enumerate(events) if isinstance(event, RetrievalEvent)
-    )
+    retrieval_index = next(i for i, event in enumerate(events) if isinstance(event, RetrievalEvent))
     progress = events[route_index + 1]
 
     assert isinstance(progress, AnswerDeltaEvent)
@@ -322,9 +320,7 @@ def test_llm_rewriter_skipped_for_explicit_db_slot():
     # An explicit order number must never be sent to the LLM for rewriting
     # (iron law #5) — the raw slot routes straight to db.
     rewriter = _FakeRewriter("不应被调用")
-    events = _run_with_rewriter(
-        "查一下订单RD1731801090025的信息", rewriter, history=_TORAY_HISTORY
-    )
+    events = _run_with_rewriter("查一下订单RD1731801090025的信息", rewriter, history=_TORAY_HISTORY)
 
     assert rewriter.calls == []
     route = next(e for e in events if isinstance(e, RouteEvent))
@@ -410,9 +406,7 @@ class _EmptyAnswerService:
     """Evidence exists but generation returns empty text (the screenshot bug)."""
 
     def answer(self, query: str, kb_id: str, *, company: str | None = None) -> AnswerResult:
-        return AnswerResult(
-            answer="", evidence=_evidence_pack(query, "证据片段A"), refused=False
-        )
+        return AnswerResult(answer="", evidence=_evidence_pack(query, "证据片段A"), refused=False)
 
 
 def test_multi_question_produces_labeled_sections_and_merged_citations():

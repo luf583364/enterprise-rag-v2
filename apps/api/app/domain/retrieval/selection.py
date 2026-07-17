@@ -24,9 +24,7 @@ class CoverageSelector:
     def __init__(self, *, min_evidence_score: float = 0.0) -> None:
         self._min_evidence_score = max(0.0, float(min_evidence_score))
 
-    def for_rerank(
-        self, items: list[EvidenceItem], budget: RetrievalBudget
-    ) -> SelectionResult:
+    def for_rerank(self, items: list[EvidenceItem], budget: RetrievalBudget) -> SelectionResult:
         if budget.preserves_all_table_facts:
             return self._with_complete_table_facts(
                 items,
@@ -43,9 +41,7 @@ class CoverageSelector:
             source_coverage=budget.selection_mode == "adaptive_source_coverage",
         )
 
-    def for_context(
-        self, items: list[EvidenceItem], budget: RetrievalBudget
-    ) -> SelectionResult:
+    def for_context(self, items: list[EvidenceItem], budget: RetrievalBudget) -> SelectionResult:
         if budget.preserves_all_table_facts:
             return self._with_complete_table_facts(
                 items,
@@ -123,9 +119,7 @@ class CoverageSelector:
         if source_coverage:
             threshold = _source_threshold(items, self._min_evidence_score)
             allowed_sources = {
-                _source_key(item)
-                for item in items
-                if _eligibility_score(item) >= threshold
+                _source_key(item) for item in items if _eligibility_score(item) >= threshold
             }
             if items:
                 allowed_sources.add(_source_key(items[0]))

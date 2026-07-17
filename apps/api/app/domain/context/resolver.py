@@ -80,11 +80,7 @@ def _is_subjectless_followup(query: str) -> bool:
     has_attr = bool(_ATTRIBUTE_RE.search(query))
     if _CONTINUATION_CUE_RE.match(query) and (has_question or has_attr):
         return True  # Prong A: leading continuation cue
-    if (
-        _SUBJECTLESS_START_RE.match(query)
-        and has_question
-        and len(query) <= _MAX_SUBJECTLESS_LEN
-    ):
+    if _SUBJECTLESS_START_RE.match(query) and has_question and len(query) <= _MAX_SUBJECTLESS_LEN:
         return True  # Prong B: bare interrogative/attribute opener, no subject
     return False
 

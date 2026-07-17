@@ -48,9 +48,7 @@ class RetrievalPolicy:
 
         candidate_k = _positive(configured.get("candidate_k"), self._default_candidate_k)
         rerank_top_n = _positive(configured.get("rerank_top_n"), candidate_k)
-        context_top_n = _positive(
-            configured.get("context_top_n"), self._default_context_top_n
-        )
+        context_top_n = _positive(configured.get("context_top_n"), self._default_context_top_n)
         max_context_tokens = _positive(
             configured.get("max_context_tokens"), self._default_max_context_tokens
         )

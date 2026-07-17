@@ -108,8 +108,7 @@ def test_router_is_fail_safe_when_evidence_iteration_raises() -> None:
 
 def test_batch5_router_never_returns_map_reduce() -> None:
     decisions = [
-        decide_answer_strategy(_query_class("list"), _items(count))
-        for count in range(0, 250, 7)
+        decide_answer_strategy(_query_class("list"), _items(count)) for count in range(0, 250, 7)
     ]
 
     assert {decision.strategy for decision in decisions} <= {
@@ -164,10 +163,7 @@ def _run_structured_events(
 def _structured_items(count: int, *, company: str = "上海石化") -> list[EvidenceItem]:
     return [
         EvidenceItem(
-            text=(
-                f"{company};型号=SCF{index:03d};牌号=GRADE-{index:03d};"
-                f"规格={index + 1}K"
-            ),
+            text=(f"{company};型号=SCF{index:03d};牌号=GRADE-{index:03d};规格={index + 1}K"),
             score=1.0 - (index / 1000),
             source_type="table_fact",
             kb_id="kb1",
@@ -204,9 +200,7 @@ def test_summary_export_records_strategy_span_and_preserves_contract(tmp_path) -
         items,
         sink=sink,
     )
-    answer = "".join(
-        event.content for event in events if isinstance(event, AnswerDeltaEvent)
-    )
+    answer = "".join(event.content for event in events if isinstance(event, AnswerDeltaEvent))
     citations = next(event for event in events if isinstance(event, CitationsEvent))
     record = sink.read_queries()[0]
     answer_span = next(span for span in sink.read_spans() if span.name == "chat.answer")
@@ -271,9 +265,7 @@ def test_owner_47_row_table_remains_complete_one_shot(tmp_path) -> None:
         items,
         sink=sink,
     )
-    answer = "".join(
-        event.content for event in events if isinstance(event, AnswerDeltaEvent)
-    )
+    answer = "".join(event.content for event in events if isinstance(event, AnswerDeltaEvent))
 
     assert "| 型号 | 规格 |" in answer
     assert "共 16 种型号" in answer
@@ -322,9 +314,7 @@ def test_hybrid_route_applies_summary_export_without_losing_db_contract(tmp_path
             event
             async for event in run_chat_stream(
                 ChatRequest(
-                    message=(
-                        "查一下订单RD1731801090025，并列出上海石化所有型号和规格"
-                    ),
+                    message=("查一下订单RD1731801090025，并列出上海石化所有型号和规格"),
                     kb_id="kb1",
                     stream=True,
                 ),
@@ -335,9 +325,7 @@ def test_hybrid_route_applies_summary_export_without_losing_db_contract(tmp_path
         ]
 
     events = asyncio.run(collect())
-    answer = "".join(
-        event.content for event in events if isinstance(event, AnswerDeltaEvent)
-    )
+    answer = "".join(event.content for event in events if isinstance(event, AnswerDeltaEvent))
     route = next(event for event in events if isinstance(event, RouteEvent))
     citations = next(event for event in events if isinstance(event, CitationsEvent))
 

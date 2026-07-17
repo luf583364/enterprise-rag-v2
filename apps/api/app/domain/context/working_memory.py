@@ -20,12 +20,8 @@ _TOPIC_SWITCH_RE = re.compile(r"^(换个话题|换个问题|另外问|不聊这�
 _PRONOUNS = ("它", "它们", "他们", "这些", "那些", "上面", "上述", "前面")
 _COMPANY_MARKERS = ("能源", "新材", "材料", "石化", "碳谷", "集团", "公司", "东丽")
 _ENTITY_TRAILING_MODIFIERS = ("主要", "目前", "现在", "已经", "现有", "相关", "具体")
-_IDENTIFIER_RE = re.compile(
-    r"(?:RD|EP)\d{8,16}|[A-Z]{2,4}\d[A-Za-z0-9_-]*"
-)
-_LABELED_IDENTIFIER_RE = re.compile(
-    r"(?:型号|牌号)[：:=\s]*([A-Za-z0-9][A-Za-z0-9_-]*)"
-)
+_IDENTIFIER_RE = re.compile(r"(?:RD|EP)\d{8,16}|[A-Z]{2,4}\d[A-Za-z0-9_-]*")
+_LABELED_IDENTIFIER_RE = re.compile(r"(?:型号|牌号)[：:=\s]*([A-Za-z0-9][A-Za-z0-9_-]*)")
 _SENTENCE_END_RE = re.compile(r"[。！？!?\n]")
 
 _DEFAULT_SUMMARY_THRESHOLD = 800
@@ -177,9 +173,7 @@ def _clean_entity(entity: str) -> str:
     return cleaned
 
 
-def _compress_rounds(
-    rounds: list[_MemoryRound], config: Mapping[str, Any]
-) -> list[_MemoryRound]:
+def _compress_rounds(rounds: list[_MemoryRound], config: Mapping[str, Any]) -> list[_MemoryRound]:
     summary_threshold = _positive(
         config.get("summary_threshold_tokens"), _DEFAULT_SUMMARY_THRESHOLD
     )
@@ -187,9 +181,7 @@ def _compress_rounds(
         config.get("long_answer_summary_threshold_tokens"),
         _DEFAULT_LONG_SUMMARY_THRESHOLD,
     )
-    max_memory_tokens = _positive(
-        config.get("max_memory_tokens"), _DEFAULT_MAX_MEMORY_TOKENS
-    )
+    max_memory_tokens = _positive(config.get("max_memory_tokens"), _DEFAULT_MAX_MEMORY_TOKENS)
     compressed = [
         _compress_round(
             memory_round,

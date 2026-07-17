@@ -123,9 +123,7 @@ def test_rebuild_fails_before_version_creation_when_raw_file_is_missing(tmp_path
 def test_active_index_rejects_embedding_fingerprint_mismatch(tmp_path: Path) -> None:
     sessions = make_state_session_factory(f"sqlite:///{tmp_path / 'state.db'}")
     registry = IndexVersionRegistry(sessions)
-    version = registry.create_version(
-        "test-database", embedding_fingerprint="zhipu:embedding-3"
-    )
+    version = registry.create_version("test-database", embedding_fingerprint="zhipu:embedding-3")
     registry.mark_ready(version["index_id"], chunk_count=1)
     registry.activate(version["index_id"])
 
@@ -146,7 +144,9 @@ def test_sqlite_evidence_hash_survives_store_restart(tmp_path: Path) -> None:
         answer_text="固定回答",
     )
     first = store.get("req-1")
-    restarted = SqliteEvidenceStore(make_state_session_factory(f"sqlite:///{tmp_path / 'state.db'}"))
+    restarted = SqliteEvidenceStore(
+        make_state_session_factory(f"sqlite:///{tmp_path / 'state.db'}")
+    )
 
     assert first is not None
     assert restarted.get("req-1")["content_hash"] == first["content_hash"]

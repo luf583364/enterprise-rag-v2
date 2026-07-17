@@ -70,9 +70,7 @@ class _RecordingAnswerService:
     def __init__(self) -> None:
         self.queries: list[str] = []
 
-    def stream_answer(
-        self, query: str, kb_id: str, *, company: str | None = None
-    ) -> AnswerStream:
+    def stream_answer(self, query: str, kb_id: str, *, company: str | None = None) -> AnswerStream:
         del company
         self.queries.append(query)
         evidence = EvidencePack(

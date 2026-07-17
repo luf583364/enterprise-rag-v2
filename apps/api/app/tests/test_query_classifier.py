@@ -78,7 +78,7 @@ def test_compound_flag_reuses_decomposer_predicate(query: str) -> None:
 @pytest.mark.parametrize(
     "query",
     [
-        "介绍一下东华能源和永成新材",   # 和 is a connector here, not a comparison
+        "介绍一下东华能源和永成新材",  # 和 is a connector here, not a comparison
         "东华能源和永成新材的公司简介",
     ],
 )

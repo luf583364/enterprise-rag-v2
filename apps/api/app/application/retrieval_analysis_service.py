@@ -120,8 +120,13 @@ def _kpis(records: list[QueryLogRecord], runs: list[ExperimentRun]) -> list[KpiI
         value, delta, delta_up = _ir_kpi_value(kpi_id, latest, previous, percent=percent)
         kpis.append(
             KpiItem(
-                id=kpi_id, label=label, value=value, delta=delta, delta_up=delta_up,
-                tone=tone, icon=icon,
+                id=kpi_id,
+                label=label,
+                value=value,
+                delta=delta,
+                delta_up=delta_up,
+                tone=tone,
+                icon=icon,
             )
         )
     citation_rate = _citation_rate(records)

@@ -228,9 +228,7 @@ class OllamaGenerator:
             "options": {
                 "temperature": self._config.temperature,
                 "num_ctx": self._config.num_ctx,
-                "num_predict": (
-                    max_tokens if max_tokens is not None else self._config.num_predict
-                ),
+                "num_predict": (max_tokens if max_tokens is not None else self._config.num_predict),
             },
         }
         request = urllib.request.Request(
@@ -292,9 +290,7 @@ class OllamaGenerator:
             "options": {
                 "temperature": self._config.temperature,
                 "num_ctx": self._config.num_ctx,
-                "num_predict": (
-                    max_tokens if max_tokens is not None else self._config.num_predict
-                ),
+                "num_predict": (max_tokens if max_tokens is not None else self._config.num_predict),
             },
         }
         request = urllib.request.Request(

@@ -128,9 +128,7 @@ def _collect_events(
 
 
 def _answer(events: list) -> str:
-    return "".join(
-        event.content for event in events if isinstance(event, AnswerDeltaEvent)
-    )
+    return "".join(event.content for event in events if isinstance(event, AnswerDeltaEvent))
 
 
 def test_default_disabled_preserves_batch5_answer_and_sse_sequence(

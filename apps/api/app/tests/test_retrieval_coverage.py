@@ -104,9 +104,7 @@ def test_coverage_uses_vector_score_after_reranker_replaces_display_score() -> N
 def test_single_fact_keeps_relevance_order() -> None:
     items = [_item("a", 0.9), _item("b", 0.8), _item("c", 0.7)]
 
-    result = CoverageSelector().for_context(
-        items, _policy().for_query("东华能源成立于哪一年")
-    )
+    result = CoverageSelector().for_context(items, _policy().for_query("东华能源成立于哪一年"))
 
     assert result.items == items
 
@@ -124,9 +122,7 @@ def test_table_aggregation_never_drops_table_fact_rows() -> None:
         for index in range(35)
     ]
 
-    result = CoverageSelector().for_context(
-        facts, _policy().for_query("东华能源有哪些产品型号")
-    )
+    result = CoverageSelector().for_context(facts, _policy().for_query("东华能源有哪些产品型号"))
 
     assert result.items == facts
 

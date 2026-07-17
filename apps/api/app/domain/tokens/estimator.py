@@ -21,10 +21,7 @@ def estimate_tokens(text: str) -> int:
         return 0
     cjk_chars = sum(1 for char in text if _is_cjk_or_fullwidth(char))
     other_chars = sum(1 for char in text if not _is_cjk_or_fullwidth(char))
-    estimate = (
-        cjk_chars * _CJK_TOKENS_PER_CHAR
-        + other_chars * _OTHER_TOKENS_PER_CHAR
-    )
+    estimate = cjk_chars * _CJK_TOKENS_PER_CHAR + other_chars * _OTHER_TOKENS_PER_CHAR
     return max(1, math.ceil(estimate))
 
 

@@ -32,9 +32,7 @@ class IndexRebuildService:
 
     def rebuild(self, kb_id: str, *, embedding_fingerprint: str | None = None) -> dict[str, Any]:
         fingerprint = (
-            self._embedding_fingerprint
-            if embedding_fingerprint is None
-            else embedding_fingerprint
+            self._embedding_fingerprint if embedding_fingerprint is None else embedding_fingerprint
         )
         enabled_jobs = [job for job in self._jobs.values() if job.kb_id == kb_id and job.enabled]
         if not enabled_jobs:

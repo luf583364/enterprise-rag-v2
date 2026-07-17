@@ -130,9 +130,7 @@ def _generate_nonempty(
 
 
 def _map_prompt(query: str, evidence: list[str]) -> str:
-    numbered = "\n".join(
-        f"[{index}] {text}" for index, text in enumerate(evidence, start=1)
-    )
+    numbered = "\n".join(f"[{index}] {text}" for index, text in enumerate(evidence, start=1))
     return (
         "[MAP]\n"
         "请就以下证据针对用户问题抽取关键要点。只依据证据，不虚构；保留精确标识符。\n"
@@ -142,9 +140,7 @@ def _map_prompt(query: str, evidence: list[str]) -> str:
 
 
 def _reduce_prompt(query: str, partials: list[str]) -> str:
-    numbered = "\n".join(
-        f"[{index}] {text}" for index, text in enumerate(partials, start=1)
-    )
+    numbered = "\n".join(f"[{index}] {text}" for index, text in enumerate(partials, start=1))
     return (
         "[REDUCE]\n"
         "请综合以下要点，针对用户问题形成完整、准确且不重复的最终回答。"

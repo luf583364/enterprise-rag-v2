@@ -168,7 +168,9 @@ def test_ingest_splits_oversized_table_text_before_embedding():
         vector_store,
         InMemoryTableFactRepository(),
         collection="kb_default",
-        mapping_resolution=MappingResolutionService(InMemoryMappingRegistry(), InMemoryReviewStore()),
+        mapping_resolution=MappingResolutionService(
+            InMemoryMappingRegistry(), InMemoryReviewStore()
+        ),
     )
 
     result = service.ingest(_job(), path="")

@@ -119,9 +119,7 @@ def test_glm_stream_captures_stop_and_ignores_malformed_usage(monkeypatch):
     )
     usage: dict = {}
 
-    chunks = list(
-        generator.stream_generate("prompt", EvidencePack(query="q"), usage_sink=usage)
-    )
+    chunks = list(generator.stream_generate("prompt", EvidencePack(query="q"), usage_sink=usage))
 
     assert chunks == ["ok"]
     assert usage == {"finish_reason": "stop", "model": "glm-4-flash"}
@@ -138,7 +136,9 @@ def test_glm_thinking_disabled_is_sent_in_request(monkeypatch):
 
     monkeypatch.setattr("urllib.request.urlopen", fake_urlopen)
     generator = GLMGenerator(
-        GLMConfig(api_key="k", model="glm-5.1", base_url="http://glm.test", thinking_type="disabled")
+        GLMConfig(
+            api_key="k", model="glm-5.1", base_url="http://glm.test", thinking_type="disabled"
+        )
     )
     list(generator.stream_generate("prompt", EvidencePack(query="q")))
     assert captured["body"]["thinking"] == {"type": "disabled"}
@@ -152,7 +152,9 @@ def test_glm_thinking_omitted_when_unset(monkeypatch):
         return _LineResponse([b"data: [DONE]\n\n"])
 
     monkeypatch.setattr("urllib.request.urlopen", fake_urlopen)
-    generator = GLMGenerator(GLMConfig(api_key="k", model="glm-4-flash", base_url="http://glm.test"))
+    generator = GLMGenerator(
+        GLMConfig(api_key="k", model="glm-4-flash", base_url="http://glm.test")
+    )
     list(generator.stream_generate("prompt", EvidencePack(query="q")))
     assert "thinking" not in captured["body"]  # non-thinking models get no param
 

@@ -36,7 +36,9 @@ class QueryClass(BaseModel):
 # Shared with chat_service: this is the sole structured model/grade enumeration
 # predicate. Keep its semantics unchanged so classification cannot drift from the
 # deterministic answer path.
-_ENUM_INTENT_RE = re.compile(r"(哪些|哪几|列出|所有|全部|都有|分别|有没有|多少种|多少款|几种|几款|包含)")
+_ENUM_INTENT_RE = re.compile(
+    r"(哪些|哪几|列出|所有|全部|都有|分别|有没有|多少种|多少款|几种|几款|包含)"
+)
 _MODEL_GRADE_FOCUS_RE = re.compile(r"(型号|牌号|系列|产品)")
 _SPEC_DETAIL_FOCUS_RE = re.compile(
     r"(拉伸强度|弹性模量|模量|线密度|密度|伸度|价格|报价|参数|性能|尺寸|材质)"

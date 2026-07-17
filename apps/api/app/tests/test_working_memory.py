@@ -73,9 +73,7 @@ def test_self_contained_new_subject_is_topic_switch() -> None:
 
 def test_long_latest_round_is_compressed_with_identifiers_preserved() -> None:
     long_answer = (
-        "日本东丽长答案开始。"
-        + "中" * 10670
-        + " 型号YC8S，牌号QZ6026，订单RD1731801090025。"
+        "日本东丽长答案开始。" + "中" * 10670 + " 型号YC8S，牌号QZ6026，订单RD1731801090025。"
     )
     history = _round("日本东丽的在建产能有多少", long_answer)
 

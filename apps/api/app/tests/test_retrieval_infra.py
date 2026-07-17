@@ -6,7 +6,11 @@ from app.domain.ingestion.parsers.base import (
     ParsedTable,
     ParsedTableRow,
 )
-from app.domain.retrieval.chunker import MAX_EMBEDDING_RECORD_CHARS, chunk_document, split_records_for_embedding
+from app.domain.retrieval.chunker import (
+    MAX_EMBEDDING_RECORD_CHARS,
+    chunk_document,
+    split_records_for_embedding,
+)
 from app.domain.retrieval.metadata import CHUNK_METADATA_SCHEMA_VERSION
 from app.infrastructure.vector.base import VectorRecord
 from app.infrastructure.vector.memory_store import InMemoryVectorStore
@@ -132,7 +136,9 @@ def test_split_records_for_embedding_preserves_long_table_row_provenance_and_tex
     assert all(len(item.text) <= MAX_EMBEDDING_RECORD_CHARS for item in records)
     assert [item.metadata["chunk_part"] for item in records] == [1, 2, 3]
     assert all(item.metadata["chunk_parts"] == 3 for item in records)
-    assert all(item.metadata["table_id"] == "t1" and item.metadata["row_id"] == "r1" for item in records)
+    assert all(
+        item.metadata["table_id"] == "t1" and item.metadata["row_id"] == "r1" for item in records
+    )
 
 
 class _FakeEmbeddingProvider:

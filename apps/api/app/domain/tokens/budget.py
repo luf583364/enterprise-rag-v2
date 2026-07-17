@@ -34,19 +34,13 @@ def build_generation_budget(
 
     policy = query_policy.get(query_type)
     policy_mapping = policy if isinstance(policy, Mapping) else {}
-    default_output = _positive(
-        generation.get("default_max_tokens"), _DEFAULT_MAX_OUTPUT_TOKENS
-    )
+    default_output = _positive(generation.get("default_max_tokens"), _DEFAULT_MAX_OUTPUT_TOKENS)
     desired = _positive(policy_mapping.get("max_output_tokens"), default_output)
-    hard_max = _positive(
-        generation.get("hard_max_tokens"), _DEFAULT_HARD_MAX_TOKENS
-    )
+    hard_max = _positive(generation.get("hard_max_tokens"), _DEFAULT_HARD_MAX_TOKENS)
     model_context_limit = _positive(
         context.get("model_context_limit"), _DEFAULT_MODEL_CONTEXT_LIMIT
     )
-    safety_margin = _positive(
-        context.get("safety_margin_tokens"), _DEFAULT_SAFETY_MARGIN_TOKENS
-    )
+    safety_margin = _positive(context.get("safety_margin_tokens"), _DEFAULT_SAFETY_MARGIN_TOKENS)
     prompt_estimate = estimate_tokens(prompt)
     available = model_context_limit - prompt_estimate - safety_margin
     max_output = max(_MIN_OUTPUT_TOKENS, min(desired, hard_max, available))

@@ -39,9 +39,7 @@ def decide_answer_strategy(
     """
 
     try:
-        structured_row_count = sum(
-            1 for item in items if item.source_type == "table_fact"
-        )
+        structured_row_count = sum(1 for item in items if item.source_type == "table_fact")
         context_tokens = 0
         if _map_reduce_enabled(config):
             context_tokens = sum(estimate_tokens(item.text) for item in items)
@@ -57,8 +55,7 @@ def decide_answer_strategy(
                 )
         threshold = _summary_export_row_threshold(config)
         is_structured_query = (
-            query_class.is_table_aggregation
-            or query_class.query_type in _STRUCTURED_QUERY_TYPES
+            query_class.is_table_aggregation or query_class.query_type in _STRUCTURED_QUERY_TYPES
         )
         if is_structured_query and structured_row_count > threshold:
             return AnswerStrategyDecision(
