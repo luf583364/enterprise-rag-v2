@@ -4,6 +4,59 @@ All notable changes to this project are documented here. Format loosely follows
 [Keep a Changelog](https://keepachangelog.com/); versioning follows
 [SemVer](https://semver.org/) (pre-1.0: breaking changes may land on any minor bump).
 
+## [0.2.0] — 2026-07-17
+
+Second tagged release. This release turns the V2 retrieval foundation into a
+private-deployment business workspace that combines governed enterprise
+knowledge retrieval, deterministic descriptive analytics, immutable business
+reports, and an operator-facing observability console.
+
+### Unified workspace and governed analytics
+- Consolidated knowledge retrieval, governed business analytics, and ordinary
+  dialogue behind one workspace with deterministic routing first and a bounded
+  LLM fallback.
+- Added session-aware query planning, history recall, explicit workspace mode,
+  selectable knowledge bases, and hybrid knowledge/data answer paths.
+- Added the sales semantic layer, deterministic descriptive analytics, golden
+  validation cases, Decimal-preserving API contracts, and real LF_CESHI
+  validation-snapshot support without enabling a default production DB path.
+- Added structured KPI, chart, table, detail-pagination, narrative, evidence,
+  and processing-stage output for business questions.
+
+### Identity, frontend, and operations
+- Replaced API-key-only entry with username/password sessions, first-admin
+  bootstrap, user administration, lockout controls, and SQLite-backed identity
+  persistence ready for a later MySQL adapter.
+- Refined the unified dialogue layout, streaming/thinking feedback, citation
+  drawer, processing trace, knowledge-base controls, report preview, and
+  administrator console views.
+- Connected overview, live trace, bad-case, knowledge-health, and audit views
+  to persisted runtime data and improved trace ordering and bounded scrolling.
+
+### Report service and export rendering
+- Added six-period report generation, immutable versioned ReportSnapshot
+  persistence, report preview contracts, and governed snapshot access.
+- Added Markdown, HTML, CSV, and business-oriented multi-sheet XLSX exports
+  generated only from frozen snapshot content.
+- Added formal HTML/CSS report templates with KPI, chart, table, narrative, and
+  paginated detail sections sharing one ReportRenderModel.
+- Added feature-gated asynchronous PDF export through Playwright Chromium with
+  SQLite artifact states, idempotent reuse, atomic persistence, hash checks,
+  network isolation, timeout/concurrency/size limits, audit records, health
+  checks, frontend polling, retries, and download support.
+- PDF remains disabled by default and requires explicitly provisioned Chromium;
+  application startup never downloads browser binaries.
+
+### Reliability and release readiness
+- Completed retrieval reliability, answer-budget, map-reduce persistence, and
+  answer-strategy workflows while preserving the frozen SSE and citation
+  contracts.
+- Expanded backend, frontend, migration, renderer, permission, persistence,
+  smoke, and regression coverage, including a real Chromium 2019-vs-2020
+  HTML/PDF/XLSX consistency run.
+- Added deployment, architecture, implementation-report, engineering-memory,
+  troubleshooting, and next-stage operating-analysis-agent planning documents.
+
 ## [0.1.0] — 2026-07-10
 
 First tagged release. Clean rebuild of V1 (`AICustomerService/demo`, frozen at
