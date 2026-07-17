@@ -470,3 +470,108 @@
 ### 60 秒面试表达
 
 > 我把 API Key 演示登录升级为数据库身份系统：密码使用 scrypt，浏览器只拿 HttpOnly Cookie，数据库只保存 token digest，并实现锁定、会话撤销、最后管理员保护、人员管理和账户审计。同时把 RAG 与经营分析统一到一个对话入口，顶层采用显式偏好、强规则、一次受约束 LLM、最终澄清的决策链；两个引擎内部保持不变，混合问题只走固定 DAG。所有决策通过 trace ID 关联查询和审计，既保留单引擎质量，又为后续路由数据飞轮提供可治理样本。
+
+## 2026-07-16｜冻结报告统一渲染模型与安全 HTML 预览
+
+### 解决的问题
+
+- 报告 Preview 和各导出格式直接理解 `ReportSnapshot`/JSON 结构，导致布局、业务语义和格式实现耦合；HTML 仍是调试型 JSON 展开，无法形成正式、可追溯且安全的企业报告。
+- 报告接口曾依赖客户端角色/创建者字段，无法可靠隔离同角色不同用户；Artifact 也缺少模板、渲染输入和最终字节的完整追溯。
+
+### 做了什么
+
+- 建立纯构建链 `ReportSnapshot -> ReportRenderModel -> PreviewModel / HtmlReportRenderer`；Builder/Renderer 不访问 SQL、Analytics Executor、LLM 或 RAG，也不修改 Snapshot。
+- 用服务端 `IdentityPrincipal` 和 `ReportAccessPolicy` 统一保护任务、详情、预览、导出和下载；同角色不同用户隔离，管理员可审计访问。
+- 增加 Snapshot/Render Input/Artifact 三层 Hash 和 Alembic 0011 provenance 字段，下载时校验最终文件完整性。
+- 固定 `sales_analysis_v1` 白名单模板，使用 Jinja 自动转义、StrictUndefined、离线 CSS、SVG/PNG、严格 CSP 和 sandbox iframe；图表失败降级冻结表。
+- 前端分析卡片复用同一冻结报告提供正式 HTML 预览和导出入口，明细预览硬限制 20 行。
+
+### 为什么这样设计
+
+- Snapshot 负责不可变事实，RenderModel 负责稳定业务展示语义，Renderer 只负责格式；这样未来增加正式 XLSX/PDF 时不需要重新解释数据库和分析计划。
+- 权限必须依据服务端身份，Hash 必须分层，否则“事实未变”“模板未变”“文件未损坏”三种不同结论无法被独立证明。
+- HTML 安全需要模板转义、资源策略、SVG 清洗和浏览器隔离同时存在，任一单点都不能代替完整防线。
+
+### 核心链路 / 关键文件
+
+- `apps/api/app/application/report_render_model_builder.py`：从冻结快照构建统一渲染语义。
+- `apps/api/app/domain/reporting/render_model.py`：KPI、图表、表格、明细和 lineage 契约。
+- `apps/api/app/application/report_access_policy.py`：稳定用户归属策略。
+- `apps/api/app/infrastructure/reporting/{template_loader,chart_renderer,html_renderer}.py`：受控模板、静态图表和正式 HTML。
+- `apps/api/app/api/reports.py`：安全 Preview、Export、Download 与 Audit/Outbox。
+- `apps/web/src/components/business/ReportPreviewDrawer.vue`：sandbox HTML 预览。
+
+### 验证证据
+
+- R1 专项 30 passed；R2 HTML 专项 8 passed；报告域回归 31 passed。
+- 后端全量 721 passed / 8 skipped；Ruff lint 全绿；前端 36 files / 118 tests、typecheck、build 全绿。
+- Owner 访问 Preview/Export/Download 为 200；同角色其他用户为 403；25 行快照只预览前 20 行；HTML Artifact 下载字节与落盘内容一致。
+- Wheel 确认包含模板/CSS；恶意 Narrative/SVG 仅作为转义文本或被拒绝，不形成脚本或外部资源节点。
+
+### 我必须理解的技术点
+
+- 三层 Hash 的输入和证明对象不同，模板升级不能改变 Snapshot Hash。
+- Decimal 业务值在模型/API 中保持字符串；图表显示副本转 float 不能写回事实模型。
+- iframe `sandbox=""`、CSP、SVG 清洗和 Jinja escape 分别防不同攻击面。
+
+### 当前边界与风险
+
+- 正式业务 XLSX 属于 R3，PDF/Playwright/Chromium 尚未实现。
+- Linux 私有化镜像需要显式提供批准中文字体；HTML 明细预览目前上限为 20 行。
+- 全仓仍有 29 个历史 Ruff format 基线文件和 195 条非 R2 ESLint warning，未混入本批处理。
+
+### 60 秒面试表达
+
+> 我把报告导出从“每种格式直接展开 Snapshot JSON”重构成三层：不可变 Snapshot 保存事实，统一 RenderModel 固化 KPI、图表、表格和 lineage，Renderer 只做 HTML/XLSX 等格式适配。报告权限统一改用服务端用户身份，同角色不同用户隔离；同时引入 Snapshot、Render Input、Artifact 三层 Hash。HTML 采用白名单 Jinja 模板、自动转义、离线 SVG/PNG、严格 CSP 和 sandbox iframe，Renderer 不查数据库、不调用 LLM，失败只降级冻结表。最终专项和全量回归通过，Preview 与下载 Artifact 可逐字节追溯。
+
+## 2026-07-16｜统一对话实时处理链与证据冲突回流
+
+### 解决的问题
+
+- RAG 与经营分析虽然已有统一入口和顶层路由，但消息、处理阶段、引用抽屉和耗时没有形成同一条实时链，用户无法判断系统真正执行到哪一步。
+- Retriever 已命中文档时，模型仍可能回答“未在知识库中找到”；旧治理规则既会把错误答案展示给用户，也不会将这种证据冲突识别为 Bad Case。
+
+### 做了什么
+
+- 将知识路径现有 SSE 事件和经营分析结构化状态写入消息级 Trace Snapshot；处理胶囊在执行中即可打开抽屉，阶段、耗时、路由、命中和引用随真实事件同步。
+- 将查询方式、知识库和流式输出放入左侧会话设置；对话消息改为同列上下布局，引用只在点击胶囊后打开抽屉，并移除普通用户的原始响应入口。
+- 首页接入真实 `/api/admin/overview`，Trace/Bad Case 列表按最新优先展示；Trace 工作台使用固定 8 卡片滚动视口。
+- 增加确定性 Evidence/Answer 冲突检测：模型错误否认时回退 extractive answer，Query Log 写 `EVIDENCE_ANSWER_CONTRADICTION`，并自动捕获为 Pending Bad Case 等待人工复核。
+
+### 为什么这样设计
+
+- 处理进度只能来自已有 SSE/结构化状态，不能用定时器伪造后端步骤；Trace 必须绑定到具体消息，才能在完成后继续审计。
+- Prompt 约束不能保证模型服从，证据边界还需要输出后的确定性校验；但自动发现的 bad case 只能进入 pending，不能越过人工审核污染训练集。
+- 冲突路径在输出前缓冲，是用少量流式体验换取“不向用户展示与证据直接矛盾的答案”的安全取舍。
+
+### 核心链路 / 关键文件
+
+- `apps/api/app/application/answer_service.py`：回答证据冲突检测与 extractive fallback。
+- `apps/api/app/application/chat_service.py`：reason code、Query Log 和 Pending Bad Case 捕获。
+- `apps/api/app/api/observability.py`：最新优先 Query Log 与冲突候选原因。
+- `apps/web/src/stores/dialogue.ts`：统一消息、SSE、业务状态和 Trace Snapshot。
+- `apps/web/src/views/DialogueView.vue`、`ChatEvidencePanel.vue`：对话布局和实时 Evidence/Trace 抽屉。
+- `apps/web/src/views/HomeView.vue`、`TracesPage.vue`：真实运行数据和诊断工作台。
+
+### 验证证据
+
+- `test_answer_service_replaces_false_no_answer_when_evidence_exists` 验证有 Evidence 时不再展示错误“未找到”。
+- `test_evidence_answer_conflict_is_auto_captured_as_pending_review` 验证原因码和 Pending Bad Case。
+- 新增 BusinessMessageRenderer、Dialogue Store/View、Composer、Workspace Settings、Evidence Panel 和 MessageBubble 测试；前端全量 118 tests 通过。
+- 后端全量 721 passed / 8 skipped，前端 typecheck 与生产构建通过。
+
+### 我必须理解的技术点
+
+- citations 存在不等于答案与证据一致；Evidence、Answer 和治理标签需要分别检查。
+- Trace 日志保存决策标签、阶段和耗时，不保存模型思维链。
+- 自动 Bad Case 发现与训练数据晋升必须分离，pending 状态是人工治理边界。
+
+### 当前边界与风险
+
+- 当前冲突检测只覆盖确定性“有证据却否认存在”的表达，不是通用事实核验器。
+- 首页真实数据依赖 Overview API；接口失败时只提供可见降级，不代表真实业务指标为零。
+- 顶层路由到下游 Query Log 的跨链追踪已加入 `workspace_trace_id`，仍需用真实多引擎问题持续验证关联完整性。
+
+### 60 秒面试表达
+
+> 我把两个引擎的统一入口补成了真正可诊断的对话链：RAG 继续使用冻结 SSE，经营分析使用结构化状态，前端把它们统一绑定到每条助手消息的 Trace Snapshot，用户在处理中就能看到真实阶段和耗时，完成后仍可通过引用抽屉复核。更关键的是，我处理了一个跨层可靠性缺陷——检索明明有证据，模型却说没找到。系统现在会确定性识别这种冲突、回退到证据提取答案、写入 Query Log 原因码，并自动送入 Pending Bad Case，而不是直接污染训练集。

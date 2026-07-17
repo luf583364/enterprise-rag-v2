@@ -102,3 +102,12 @@
 - 验证：用户/Workspace/报告/知识元数据字段齐全，数据库 `quick_check=ok`；不存在账号登录返回 401，管理员记录启用且失败次数未增加。
 - 下次优先检查：ORM 登录或查询突然 500 且模型刚加字段时，先对比 `alembic_version`、`PRAGMA table_info` 和模型，不要用 `create_all()` 代替迁移。
 - 关联：`apps/api/alembic/versions/20260714_0003_report_service.py` 至 `20260715_0010_user_profile_fields.py` / `data/backups/app_pre_alembic_0010_20260715_194447.db`
+
+## 2026-07-16｜检索命中但模型声称未找到，且 Bad Case 漏收集
+
+- 现象：知识库检索已返回相关文档和引用，回答却显示“未在知识库中找到”；管理端 Pending Bad Case 仍为空。
+- 根因：grounded prompt 不能保证模型服从；旧候选规则只识别拒绝、零命中、截断等状态，没有 Evidence/Answer 矛盾原因码，错误答案和治理回流同时漏检。
+- 修复：确定性识别“有 Evidence 却否认存在”，输出前回退 extractive answer；Query Log 写 `EVIDENCE_ANSWER_CONTRADICTION`，ChatService 自动捕获为 pending `evidence_answer_conflict`，必须人工审核。
+- 验证：`test_answer_service_replaces_false_no_answer_when_evidence_exists`、`test_evidence_answer_conflict_is_auto_captured_as_pending_review` 通过；后端全量 721 passed / 8 skipped。
+- 下次优先检查：出现“未找到”但页面有引用时，依次核对 EvidencePack、原始模型文本、Query Log `reason_codes` 和 Pending BadCaseStore，不要先调 Top-K 或补特殊问句。
+- 关联：`apps/api/app/application/answer_service.py` / `chat_service.py` / `api/observability.py` / `test_retrieval_answer.py` / `test_observability.py`
