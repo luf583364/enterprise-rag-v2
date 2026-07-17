@@ -10,9 +10,11 @@ import { freezeAnalysisReport, requestAnalysisDetails } from "@/api/business";
 import {
   createReportExport,
   downloadReportExport,
+  getReportExportStatus,
   getReportPreview,
   getReportPreviewHtml,
   type ReportPreviewModel,
+  type ReportExportArtifact,
   type ReportSnapshotSummary,
 } from "@/api/reportExport";
 import ChartPanel from "@/modules/console/components/ChartPanel.vue";
@@ -41,6 +43,7 @@ const detailError = ref("");
 const detailModalOpen = ref(false);
 const exportStatus = ref("");
 const exportLoading = ref(false);
+const pdfExportStatus = ref<"idle" | "queued" | "running" | "ready" | "failed">("idle");
 const frozenReport = ref<ReportSnapshotSummary | null>(null);
 const reportPreview = ref<ReportPreviewModel | null>(null);
 const reportPreviewHtml = ref("");
@@ -86,6 +89,15 @@ const detailPageCount = computed(() => {
   if (!detailPage.value) return 1;
   return Math.max(1, Math.ceil(detailPage.value.total_rows / DETAIL_PAGE_SIZE));
 });
+const detailNextDisabled = computed(
+  () =>
+    detailLoading.value ||
+    !detailPage.value ||
+    detailPage.value.offset + detailPage.value.rows.length >= detailPage.value.total_rows,
+);
+const pdfExportBusy = computed(
+  () => pdfExportStatus.value === "queued" || pdfExportStatus.value === "running",
+);
 
 const METRIC_LABELS: Record<string, string> = {
   sales_amount_total: "销售额",
@@ -329,17 +341,80 @@ async function exportAnalysis(): Promise<void> {
   exportStatus.value = "正在固化分析快照...";
   try {
     const report = await ensureFrozenReport();
-    exportStatus.value = "正在生成 XLSX...";
+    exportStatus.value = "正在生成正式业务 XLSX...";
     const artifact = await createReportExport(report, "xlsx", {
       headers: auth.authHeaders(),
     });
     await downloadReportExport(artifact, { headers: auth.authHeaders() });
-    exportStatus.value = "导出已完成。";
+    exportStatus.value = "正式业务 XLSX 已生成并下载。";
   } catch (error) {
     exportStatus.value = error instanceof Error ? error.message : "导出失败。";
   } finally {
     exportLoading.value = false;
   }
+}
+
+async function exportPdf(): Promise<void> {
+  const detail = props.response?.detail;
+  if (!detail || pdfExportStatus.value === "queued" || pdfExportStatus.value === "running") return;
+  const auth = useAuthStore();
+  if (!auth.isAuthenticated) {
+    exportStatus.value = "登录会话已失效，请重新登录后导出。";
+    return;
+  }
+  pdfExportStatus.value = "queued";
+  exportStatus.value = "正在固化分析快照...";
+  try {
+    const report = await ensureFrozenReport();
+    const options = { headers: auth.authHeaders() };
+    exportStatus.value = "PDF 已进入生成队列...";
+    let artifact = await createReportExport(report, "pdf", options);
+    pdfExportStatus.value =
+      artifact.status === "queued" || artifact.status === "running"
+        ? artifact.status
+        : artifact.status === "ready"
+          ? "ready"
+          : "failed";
+    if (artifact.status !== "ready") {
+      artifact = await waitForPdfArtifact(artifact, options);
+    }
+    await downloadReportExport(artifact, options);
+    pdfExportStatus.value = "ready";
+    exportStatus.value = "正式 PDF 已生成并下载。";
+  } catch (error) {
+    pdfExportStatus.value = "failed";
+    exportStatus.value = error instanceof Error ? error.message : "PDF 导出失败，请稍后重试。";
+  }
+}
+
+async function waitForPdfArtifact(
+  initial: ReportExportArtifact,
+  options: { headers: HeadersInit },
+): Promise<ReportExportArtifact> {
+  let artifact = initial;
+  for (let attempt = 0; attempt < 80; attempt += 1) {
+    if (artifact.status === "ready") return artifact;
+    if (artifact.status === "failed" || artifact.status === "denied") {
+      throw new Error(artifact.error_message ?? "PDF 生成失败，请稍后重试。");
+    }
+    pdfExportStatus.value = artifact.status === "queued" ? "queued" : "running";
+    exportStatus.value = artifact.status === "queued" ? "PDF 排队中..." : "正在生成正式 PDF...";
+    await delay(750);
+    artifact = await getReportExportStatus(artifact.report_id, artifact.artifact_id, options);
+  }
+  throw new Error("PDF 生成超时，请稍后重试。已生成的任务仍可从导出中心查看。");
+}
+
+function delay(milliseconds: number): Promise<void> {
+  return new Promise((resolve) => window.setTimeout(resolve, milliseconds));
+}
+
+function pdfButtonLabel(): string {
+  if (pdfExportStatus.value === "queued") return "PDF 排队中...";
+  if (pdfExportStatus.value === "running") return "PDF 生成中...";
+  if (pdfExportStatus.value === "failed") return "重试 PDF";
+  if (pdfExportStatus.value === "ready") return "重新下载 PDF";
+  return "导出正式 PDF";
 }
 
 async function ensureFrozenReport(): Promise<ReportSnapshotSummary> {
@@ -466,11 +541,7 @@ function closeReportPreview(): void {
             <strong>范围内明细</strong>
             <small>{{ props.response.detail.total_rows }} 条 · 仅显示权限允许字段</small>
           </div>
-          <button
-            type="button"
-            :disabled="detailLoading"
-            @click="openDetailModal"
-          >
+          <button type="button" :disabled="detailLoading" @click="openDetailModal">
             {{ detailLoading ? "加载中..." : "查看明细" }}
           </button>
         </div>
@@ -520,7 +591,14 @@ function closeReportPreview(): void {
             :disabled="!props.response.detail || exportLoading"
             @click="exportAnalysis"
           >
-            <Download :size="16" /> {{ exportLoading ? "导出中..." : "导出 XLSX" }}
+            <Download :size="16" /> {{ exportLoading ? "导出中..." : "导出正式 XLSX" }}
+          </button>
+          <button
+            type="button"
+            :disabled="!props.response.detail || pdfExportBusy"
+            @click="exportPdf"
+          >
+            <Download :size="16" /> {{ pdfButtonLabel() }}
           </button>
         </div>
       </footer>
@@ -541,9 +619,19 @@ function closeReportPreview(): void {
               <div>
                 <p>范围内明细</p>
                 <h3 id="analysis-detail-modal-title">全部可访问数据</h3>
-                <span>{{ detailPage?.total_rows ?? props.response.detail?.total_rows ?? 0 }} 条记录 · 每页 20 条</span>
+                <span>
+                  {{ detailPage?.total_rows ?? props.response.detail?.total_rows ?? 0 }} 条记录 · 每页
+                  20 条
+                </span>
               </div>
-              <button type="button" title="关闭明细" :disabled="detailLoading" @click="closeDetailModal">×</button>
+              <button
+                type="button"
+                title="关闭明细"
+                :disabled="detailLoading"
+                @click="closeDetailModal"
+              >
+                ×
+              </button>
             </header>
 
             <p v-if="detailError" class="analysis-card__details-error">{{ detailError }}</p>
@@ -568,13 +656,12 @@ function closeReportPreview(): void {
                   第 {{ detailPageNumber }} / {{ detailPageCount }} 页 · 显示
                   {{ detailPage.offset + 1 }}–{{
                     Math.min(detailPage.offset + detailPage.rows.length, detailPage.total_rows)
-                  }} / {{ detailPage.total_rows }} 条
+                  }}
+                  / {{ detailPage.total_rows }} 条
                 </span>
                 <button
                   type="button"
-                  :disabled="
-                    detailLoading || detailPage.offset + detailPage.rows.length >= detailPage.total_rows
-                  "
+                  :disabled="detailNextDisabled"
                   @click="loadDetailPage(detailPage.offset + DETAIL_PAGE_SIZE)"
                 >
                   {{ detailLoading ? "加载中…" : "下一页" }}

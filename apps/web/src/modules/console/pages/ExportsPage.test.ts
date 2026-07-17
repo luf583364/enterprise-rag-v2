@@ -15,11 +15,11 @@ describe("ExportsPage", () => {
     expect(source).toContain("errorMessage");
   });
 
-  it("offers only the four supported formats and marks PDF as postponed", () => {
-    for (const format of ["markdown", "html", "csv", "xlsx"]) {
+  it("offers five snapshot formats and polls durable PDF status", () => {
+    for (const format of ["markdown", "html", "csv", "xlsx", "pdf"]) {
       expect(source).toContain(`value: "${format}"`);
     }
-    expect(source).not.toContain('value: "pdf"');
-    expect(source).toContain("PDF 已后置");
+    expect(source).toContain("getReportExportStatus");
+    expect(source).toContain("PDF 已进入生成队列");
   });
 });

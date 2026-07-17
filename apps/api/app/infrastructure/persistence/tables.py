@@ -301,6 +301,9 @@ class ExportArtifactRow(Base):
     """One durable record per business report export attempt."""
 
     __tablename__ = "report_export_artifacts"
+    __table_args__ = (
+        UniqueConstraint("idempotency_key", name="uq_report_export_artifact_idempotency"),
+    )
 
     artifact_id: Mapped[str] = mapped_column(String(64), primary_key=True)
     report_id: Mapped[str] = mapped_column(String(64), index=True)
@@ -322,6 +325,8 @@ class ExportArtifactRow(Base):
     byte_size: Mapped[int | None] = mapped_column(Integer, nullable=True)
     artifact_rendered_at: Mapped[str | None] = mapped_column(String(64), nullable=True)
     artifact_requested_by: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    idempotency_key: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    error_message: Mapped[str | None] = mapped_column(Text, nullable=True)
 
 
 class ExperimentRunRow(Base):

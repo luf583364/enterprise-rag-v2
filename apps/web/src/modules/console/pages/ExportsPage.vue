@@ -16,7 +16,9 @@ import {
 import {
   createReportExport,
   downloadReportExport,
+  getReportExportStatus,
   listReportSnapshots,
+  type ReportExportArtifact,
   type ReportExportFormat,
   type ReportSnapshotSummary,
 } from "@/api/reportExport";
@@ -25,7 +27,7 @@ import MetricCard from "@/modules/console/components/MetricCard.vue";
 import StatusBadge from "@/modules/console/components/StatusBadge.vue";
 import { useAuthStore } from "@/stores/auth";
 
-type AvailableFormat = Exclude<ReportExportFormat, "pdf">;
+type AvailableFormat = ReportExportFormat;
 
 const auth = useAuthStore();
 const reports = ref<ReportSnapshotSummary[]>([]);
@@ -46,6 +48,7 @@ const formats: Array<{
   { value: "html", label: "HTML", description: "保留完整网页预览", icon: Code2 },
   { value: "csv", label: "CSV", description: "逐字段核对快照明细", icon: Table2 },
   { value: "xlsx", label: "XLSX", description: "按实际章节生成多 Sheet", icon: FileSpreadsheet },
+  { value: "pdf", label: "PDF", description: "后台生成可打印正式报告", icon: FileText },
 ];
 
 const selectedReport = computed(
@@ -79,9 +82,14 @@ async function runExport(): Promise<void> {
   errorMessage.value = "";
   successMessage.value = "";
   try {
-    const artifact = await createReportExport(selectedReport.value, selectedFormat.value, {
+    const options = {
       headers: auth.authHeaders(),
-    });
+    };
+    let artifact = await createReportExport(selectedReport.value, selectedFormat.value, options);
+    if (selectedFormat.value === "pdf" && artifact.status !== "ready") {
+      successMessage.value = "PDF 已进入生成队列，请稍候...";
+      artifact = await waitForArtifact(artifact, options);
+    }
     await downloadReportExport(artifact, { headers: auth.authHeaders() });
     successMessage.value = `${formatLabel(selectedFormat.value)} 已生成并开始下载`;
   } catch (error) {
@@ -89,6 +97,22 @@ async function runExport(): Promise<void> {
   } finally {
     exporting.value = false;
   }
+}
+
+async function waitForArtifact(
+  initial: ReportExportArtifact,
+  options: { headers: HeadersInit },
+): Promise<ReportExportArtifact> {
+  let artifact = initial;
+  for (let attempt = 0; attempt < 80; attempt += 1) {
+    if (artifact.status === "ready") return artifact;
+    if (artifact.status === "failed" || artifact.status === "denied") {
+      throw new Error(artifact.error_message ?? "PDF 生成失败，请稍后重试");
+    }
+    await new Promise((resolve) => window.setTimeout(resolve, 750));
+    artifact = await getReportExportStatus(artifact.report_id, artifact.artifact_id, options);
+  }
+  throw new Error("PDF 生成超时，请稍后重试");
 }
 
 function formatLabel(value: AvailableFormat): string {
@@ -118,7 +142,7 @@ function shortHash(value: string): string {
     <ConsolePageHeader
       crumb="业务工作台"
       title="报告快照导出"
-      subtitle="从已定稿的报告快照生成 Markdown、HTML、CSV 或 XLSX；导出不会重新查询业务数据库。"
+      subtitle="从已定稿的报告快照生成 Markdown、HTML、CSV、XLSX 或 PDF；导出不会重新查询业务数据库。"
     />
 
     <section class="metric-grid">
@@ -143,7 +167,7 @@ function shortHash(value: string): string {
         delta="导出时二次校验"
         tone="purple"
       />
-      <MetricCard icon="download" label="支持格式" value="4" delta="PDF 暂不支持" tone="warning" />
+      <MetricCard icon="download" label="支持格式" value="5" delta="PDF 后台生成" tone="warning" />
     </section>
 
     <section class="workspace-grid">
@@ -227,7 +251,10 @@ function shortHash(value: string): string {
               @click="selectedFormat = format.value"
             >
               <component :is="format.icon" :size="20" />
-              <span><b>{{ format.label }}</b><small>{{ format.description }}</small></span>
+              <span>
+                <b>{{ format.label }}</b>
+                <small>{{ format.description }}</small>
+              </span>
               <CheckCircle2 v-if="selectedFormat === format.value" class="check" :size="18" />
             </button>
           </div>
@@ -280,7 +307,9 @@ function shortHash(value: string): string {
           </div>
         </div>
         <div class="guard-note">
-          <AlertCircle :size="17" /><span>PDF 已后置。本批不引入 PDF 依赖，也不会生成 PDF 文件。</span>
+          <AlertCircle :size="17" /><span>
+            PDF 在后台隔离生成；若服务端未启用或 Chromium 健康检查失败，会明确提示且不影响其他格式。
+          </span>
         </div>
       </aside>
     </section>
@@ -313,7 +342,8 @@ function shortHash(value: string): string {
               @click="selectedReportId = report.report_id"
             >
               <td>
-                <b>{{ periodLabel(report) }}</b><small class="row-id">{{ report.report_id }}</small>
+                <b>{{ periodLabel(report) }}</b>
+                <small class="row-id">{{ report.report_id }}</small>
               </td>
               <td>{{ report.created_by }}</td>
               <td>{{ report.created_by_role }}</td>
@@ -321,9 +351,7 @@ function shortHash(value: string): string {
               <td class="mono">{{ shortHash(report.content_hash) }}</td>
               <td>
                 <StatusBadge :tone="report.is_latest ? 'success' : 'neutral'">
-                  {{
-                    report.is_latest ? "最新" : "历史"
-                  }}
+                  {{ report.is_latest ? "最新" : "历史" }}
                 </StatusBadge>
               </td>
             </tr>

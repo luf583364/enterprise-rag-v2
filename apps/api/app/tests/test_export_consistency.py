@@ -45,7 +45,7 @@ def test_api_rejects_tampered_hash_and_pdf_with_audit_no_artifact(tmp_path):
         )
 
     assert pdf.status_code == 400
-    assert "暂不支持" in pdf.json()["detail"]
+    assert "未启用" in pdf.json()["detail"]
     assert tampered.status_code == 409
     assert "一致性校验失败" in tampered.json()["detail"]
     with sessions() as session:
@@ -53,7 +53,7 @@ def test_api_rejects_tampered_hash_and_pdf_with_audit_no_artifact(tmp_path):
     audits = [item["payload"] for item in outbox.pending()]
     assert [item["reason"] for item in audits] == [
         "format:pdf",
-        "format_not_supported",
+        "pdf_feature_disabled",
         "format:csv",
         "snapshot_hash_mismatch",
     ]

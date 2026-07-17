@@ -27,6 +27,7 @@ from app.domain.db.catalog import build_query_catalog
 from app.infrastructure.ocr.factory import build_parser_router
 from app.infrastructure.persistence.experiment_store import InMemoryExperimentStore
 from app.infrastructure.reporting.html_renderer import HtmlReportRenderer
+from app.infrastructure.reporting.pdf_renderer import PdfReportRenderer
 from app.domain.ingestion.job_store import InMemoryIngestionJobStore
 from app.domain.knowledge_base.registry import InMemoryKnowledgeRegistry
 from app.domain.observability.badcase import BadCaseStore
@@ -259,6 +260,16 @@ class Container:
         )
         self.report_render_service = ReportRenderService()
         self.report_html_renderer = HtmlReportRenderer()
+        self.report_pdf_enabled = settings.flags.report_pdf
+        self.report_pdf_timeout_seconds = settings.report_pdf_timeout_seconds
+        self.report_pdf_max_concurrency = settings.report_pdf_max_concurrency
+        self.report_pdf_max_detail_rows = settings.report_pdf_max_detail_rows
+        self.report_pdf_max_file_size_bytes = settings.report_pdf_max_file_size_bytes
+        self.report_pdf_renderer = PdfReportRenderer(
+            timeout_seconds=settings.report_pdf_timeout_seconds,
+            max_concurrency=settings.report_pdf_max_concurrency,
+            max_file_size_bytes=settings.report_pdf_max_file_size_bytes,
+        )
         if self.outbox is not None:
             drain(self.outbox, self.observability_sink, batch=100)
         # TM-1: tables are auto-inferred; high-confidence → facts, low → review

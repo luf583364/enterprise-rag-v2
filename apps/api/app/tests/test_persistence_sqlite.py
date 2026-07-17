@@ -253,7 +253,8 @@ def test_alembic_empty_database_upgrade_head_adds_content_hash(tmp_path: Path):
     assert _has_user_preferences(db_path)
     assert _has_user_activity_log(db_path)
     assert _has_report_artifact_provenance(db_path)
-    assert _alembic_version(db_path) == "20260716_0011"
+    assert _has_report_pdf_artifact_state(db_path)
+    assert _alembic_version(db_path) == "20260717_0012"
 
 
 def test_alembic_existing_baseline_stamp_upgrade_adds_content_hash(tmp_path: Path):
@@ -268,7 +269,8 @@ def test_alembic_existing_baseline_stamp_upgrade_adds_content_hash(tmp_path: Pat
     assert _has_knowledge_metadata(db_path)
     assert _has_identity_tables(db_path)
     assert _has_report_artifact_provenance(db_path)
-    assert _alembic_version(db_path) == "20260716_0011"
+    assert _has_report_pdf_artifact_state(db_path)
+    assert _alembic_version(db_path) == "20260717_0012"
 
 
 def test_report_artifact_provenance_migration_downgrade_and_upgrade(tmp_path: Path):
@@ -354,6 +356,18 @@ def _has_report_artifact_provenance(db_path: Path) -> bool:
         "artifact_rendered_at",
         "artifact_requested_by",
     }.issubset(columns)
+
+
+def _has_report_pdf_artifact_state(db_path: Path) -> bool:
+    engine = make_engine(f"sqlite:///{db_path}")
+    inspector = inspect(engine)
+    if "report_export_artifacts" not in set(inspector.get_table_names()):
+        return False
+    columns = {column["name"] for column in inspector.get_columns("report_export_artifacts")}
+    indexes = {index["name"] for index in inspector.get_indexes("report_export_artifacts")}
+    return {"idempotency_key", "error_message"}.issubset(columns) and (
+        "uq_report_export_artifact_idempotency" in indexes
+    )
 
 
 def _has_identity_tables(db_path: Path) -> bool:

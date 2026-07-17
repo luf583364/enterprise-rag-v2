@@ -24,7 +24,7 @@ export interface ReportExportArtifact {
   created_at: string;
   created_by: string;
   row_count: number | null;
-  status: "ready" | "denied" | "failed";
+  status: "queued" | "running" | "ready" | "denied" | "failed";
   snapshot_content_hash?: string | null;
   render_input_hash?: string | null;
   template_id?: string | null;
@@ -35,6 +35,7 @@ export interface ReportExportArtifact {
   byte_size?: number | null;
   artifact_rendered_at?: string | null;
   artifact_requested_by?: string | null;
+  error_message?: string | null;
 }
 
 export interface ReportPreviewHeader {
@@ -144,7 +145,7 @@ export async function listReportSnapshots(
 
 export async function createReportExport(
   report: ReportSnapshotSummary,
-  format: Exclude<ReportExportFormat, "pdf">,
+  format: ReportExportFormat,
   options: ReportExportOptions = {},
 ): Promise<ReportExportArtifact> {
   const response = await fetch(`/api/reports/${encodeURIComponent(report.report_id)}/export`, {
@@ -157,6 +158,21 @@ export async function createReportExport(
     body: JSON.stringify({ format, role: report.created_by_role, created_by: report.created_by }),
     signal: options.signal,
   });
+  return parseJson<ReportExportArtifact>(response);
+}
+
+export async function getReportExportStatus(
+  reportId: string,
+  artifactId: string,
+  options: ReportExportOptions = {},
+): Promise<ReportExportArtifact> {
+  const response = await fetch(
+    `/api/reports/${encodeURIComponent(reportId)}/export/${encodeURIComponent(artifactId)}`,
+    {
+      headers: { Accept: "application/json", ...options.headers },
+      signal: options.signal,
+    },
+  );
   return parseJson<ReportExportArtifact>(response);
 }
 

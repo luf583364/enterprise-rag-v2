@@ -5,6 +5,7 @@ import {
   downloadReportExport,
   getReportPreview,
   getReportPreviewHtml,
+  getReportExportStatus,
   listReportSnapshots,
   type ReportExportArtifact,
   type ReportSnapshotSummary,
@@ -42,13 +43,15 @@ describe("report snapshot export api", () => {
     const revokeObjectURL = vi.fn();
     vi.stubGlobal(
       "fetch",
-      vi.fn(async () =>
-        new Response(new Blob(["销售额,33775.89"]), {
-          status: 200,
-          headers: {
-            "Content-Disposition": "attachment; filename*=utf-8''%E9%94%80%E5%94%AE%E6%9C%88%E6%8A%A5.csv",
-          },
-        }),
+      vi.fn(
+        async () =>
+          new Response(new Blob(["销售额,33775.89"]), {
+            status: 200,
+            headers: {
+              "Content-Disposition":
+                "attachment; filename*=utf-8''%E9%94%80%E5%94%AE%E6%9C%88%E6%8A%A5.csv",
+            },
+          }),
       ),
     );
     vi.stubGlobal("URL", {
@@ -63,6 +66,23 @@ describe("report snapshot export api", () => {
 
     expect(click).toHaveBeenCalledOnce();
     expect(revokeObjectURL).toHaveBeenCalledWith("blob:report-export");
+  });
+
+  it("polls the durable PDF artifact status", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => jsonResponse({ ...artifact, status: "running" })),
+    );
+
+    const status = await getReportExportStatus(report.report_id, "artifact-pdf", {
+      headers: { "X-API-Key": "secret" },
+    });
+
+    expect(status.status).toBe("running");
+    expect(fetch).toHaveBeenCalledWith(
+      "/api/reports/report-%E4%B8%AD%E6%96%87/export/artifact-pdf",
+      expect.objectContaining({ headers: { Accept: "application/json", "X-API-Key": "secret" } }),
+    );
   });
 
   it("loads the bounded preview model and controlled HTML document", async () => {
@@ -86,12 +106,8 @@ describe("report snapshot export api", () => {
 
     expect(model.detail.preview_rows).toHaveLength(1);
     expect(html).toContain("正式报告");
-    expect(fetchMock.mock.calls[0][0]).toBe(
-      "/api/reports/report-%E4%B8%AD%E6%96%87/preview",
-    );
-    expect(fetchMock.mock.calls[1][0]).toBe(
-      "/api/reports/report-%E4%B8%AD%E6%96%87/preview.html",
-    );
+    expect(fetchMock.mock.calls[0][0]).toBe("/api/reports/report-%E4%B8%AD%E6%96%87/preview");
+    expect(fetchMock.mock.calls[1][0]).toBe("/api/reports/report-%E4%B8%AD%E6%96%87/preview.html");
     expect(fetchMock.mock.calls[1][1].headers).toEqual({
       Accept: "text/html",
       "X-API-Key": "secret",

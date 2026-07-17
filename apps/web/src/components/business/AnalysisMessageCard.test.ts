@@ -106,7 +106,8 @@ describe("AnalysisMessageCard", () => {
     expect(html).toContain("11726.80");
     expect(html).toContain("数据截止");
     expect(html).toContain("数据来源 1 项受治理查询");
-    expect(html).toContain("导出 XLSX");
+    expect(html).toContain("导出正式 XLSX");
+    expect(html).toContain("导出正式 PDF");
     expect(html).toContain("查看明细");
     expect(html).toContain("7 条 · 仅显示权限允许字段");
   });

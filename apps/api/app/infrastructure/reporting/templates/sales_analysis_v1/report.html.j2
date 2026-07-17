@@ -91,7 +91,7 @@
       <section class="section-block" aria-labelledby="detail-title">
         <div class="section-heading"><span>05</span><h2 id="detail-title">冻结明细</h2></div>
         {% if model.detail.available %}
-          <p class="section-caption">预览 {{ detail_rows|length }} / {{ model.detail.frozen_row_count }} 行；完整明细请使用受权限控制的分页接口。</p>
+          <p class="section-caption">{{ detail_caption }}</p>
           <div class="table-scroll detail-table">
             <table>
               <thead><tr>{% for column in model.detail.columns %}<th>{{ column }}</th>{% endfor %}</tr></thead>

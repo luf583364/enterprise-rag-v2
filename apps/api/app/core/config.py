@@ -28,6 +28,7 @@ class FeatureFlags(BaseSettings):
     db: bool = False
     observability: bool = False
     ui: bool = False
+    report_pdf: bool = False
 
 
 class Settings(BaseSettings):
@@ -95,6 +96,12 @@ class Settings(BaseSettings):
     # deterministic hash(session_id) % 100 < percentage. 0 = nobody (shadow only).
     gray_release_percentage: int = 0
     gray_release_whitelist: str = ""
+    # R4 formal PDF export. Browser binaries are provisioned explicitly by
+    # deployment tooling; application startup never downloads Chromium.
+    report_pdf_timeout_seconds: float = 45.0
+    report_pdf_max_concurrency: int = 2
+    report_pdf_max_detail_rows: int = 10_000
+    report_pdf_max_file_size_bytes: int = 25 * 1024 * 1024
 
     @property
     def cors_origin_list(self) -> list[str]:
@@ -109,9 +116,7 @@ class Settings(BaseSettings):
             return "stream"
         if value in {"non_stream", "nonstream", "json", "false", "0", "off"}:
             return "non_stream"
-        raise ValueError(
-            "CHAT_RESPONSE_MODE must be auto, stream, or non_stream"
-        )
+        raise ValueError("CHAT_RESPONSE_MODE must be auto, stream, or non_stream")
 
     @property
     def gray_release_session_whitelist(self) -> list[str]:
