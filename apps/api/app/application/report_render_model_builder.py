@@ -29,7 +29,7 @@ from app.domain.reporting.template_models import (
 )
 
 RENDER_MODEL_SCHEMA_VERSION = 1
-REPORT_RENDERER_VERSION = "report-renderer-2.0.0"
+REPORT_RENDERER_VERSION = "report-renderer-2.1.0"
 
 
 class ReportRenderHashMismatch(ValueError):

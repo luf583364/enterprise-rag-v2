@@ -6,6 +6,7 @@ import type { EChartsCoreOption } from "echarts/core";
 import DynamicResultTable from "@/components/DynamicResultTable.vue";
 import AnalysisEvidenceTrace from "@/components/business/AnalysisEvidenceTrace.vue";
 import ReportPreviewDrawer from "@/components/business/ReportPreviewDrawer.vue";
+import ReportInsightCard from "@/components/business/ReportInsightCard.vue";
 import { freezeAnalysisReport, requestAnalysisDetails } from "@/api/business";
 import {
   createReportExport,
@@ -36,6 +37,7 @@ const props = withDefaults(
   }>(),
   { response: null, loading: false },
 );
+const emit = defineEmits<{ prompt: [message: string] }>();
 
 const detailPage = ref<AnalysisDetailPage | null>(null);
 const detailLoading = ref(false);
@@ -50,6 +52,7 @@ const reportPreviewHtml = ref("");
 const reportPreviewError = ref("");
 const reportPreviewOpen = ref(false);
 const reportPreviewStatus = ref<"idle" | "loading" | "ready" | "failed">("idle");
+const reportSummaryStatus = ref<"idle" | "loading" | "ready" | "failed">("idle");
 let frozenReportRequest: Promise<ReportSnapshotSummary> | null = null;
 const DETAIL_PAGE_SIZE = 20;
 
@@ -446,7 +449,7 @@ async function openReportPreview(): Promise<void> {
     const report = await ensureFrozenReport();
     const options = { headers: auth.authHeaders() };
     const [model, html] = await Promise.all([
-      getReportPreview(report.report_id, options),
+      reportPreview.value ? Promise.resolve(reportPreview.value) : getReportPreview(report.report_id, options),
       getReportPreviewHtml(report.report_id, options),
     ]);
     reportPreview.value = model;
@@ -455,6 +458,26 @@ async function openReportPreview(): Promise<void> {
   } catch (error) {
     reportPreviewError.value = error instanceof Error ? error.message : "报告预览失败。";
     reportPreviewStatus.value = "failed";
+  }
+}
+
+async function generateReportSummary(): Promise<void> {
+  if (reportSummaryStatus.value === "loading" || reportPreview.value) return;
+  const auth = useAuthStore();
+  if (!auth.isAuthenticated) {
+    exportStatus.value = "登录会话已失效，请重新登录后生成报告。";
+    return;
+  }
+  reportSummaryStatus.value = "loading";
+  exportStatus.value = "正在冻结分析快照并整理报告概要...";
+  try {
+    const report = await ensureFrozenReport();
+    reportPreview.value = await getReportPreview(report.report_id, { headers: auth.authHeaders() });
+    reportSummaryStatus.value = "ready";
+    exportStatus.value = "销售分析报告已基于冻结快照生成。";
+  } catch (error) {
+    reportSummaryStatus.value = "failed";
+    exportStatus.value = error instanceof Error ? error.message : "报告生成失败。";
   }
 }
 
@@ -569,6 +592,16 @@ function closeReportPreview(): void {
         </ul>
       </aside>
 
+      <ReportInsightCard
+        v-if="reportPreview"
+        :preview="reportPreview"
+        :source-query-count="result?.source_query_ids.length ?? 0"
+        :knowledge-available="Boolean(knowledgeEnrichment?.citations.length)"
+        @open-report="openReportPreview"
+        @open-detail="openDetailModal"
+        @prompt="emit('prompt', $event)"
+      />
+
       <footer v-if="result" class="analysis-card__meta">
         <div>
           <span><Clock3 :size="15" /> 数据截止 {{ dateTimeLabel(result.data_as_of) }}</span>
@@ -580,11 +613,17 @@ function closeReportPreview(): void {
           <small v-if="exportStatus">{{ exportStatus }}</small>
           <button
             type="button"
-            :disabled="!props.response.detail || reportPreviewStatus === 'loading'"
-            @click="openReportPreview"
+            :disabled="!props.response.detail || reportSummaryStatus === 'loading' || reportPreviewStatus === 'loading'"
+            @click="reportPreview ? openReportPreview() : generateReportSummary()"
           >
             <Eye :size="16" />
-            {{ reportPreviewStatus === "loading" ? "预览生成中..." : "预览正式报告" }}
+            {{
+              reportSummaryStatus === "loading" || reportPreviewStatus === "loading"
+                ? "报告生成中..."
+                : reportPreview
+                  ? "查看正式报告"
+                  : "生成正式报告"
+            }}
           </button>
           <button
             type="button"

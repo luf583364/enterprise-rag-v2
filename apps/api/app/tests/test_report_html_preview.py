@@ -34,6 +34,142 @@ def test_packaged_template_renders_formal_offline_html_without_json_paths():
     assert ReportTemplateLoader().template_exists("sales_analysis_v1", "report.html.j2")
 
 
+def test_formal_template_skips_unavailable_analysis_pages_without_empty_placeholders():
+    snapshot = sample_snapshot().model_copy(
+        update={
+            "metrics_snapshot": [],
+            "charts_snapshot": [],
+            "tables_snapshot": [],
+            "content_hash": "pending",
+        }
+    )
+    snapshot = snapshot.model_copy(
+        update={
+            "content_hash": snapshot_content_hash(
+                snapshot.metrics_snapshot,
+                snapshot.charts_snapshot,
+                snapshot.tables_snapshot,
+                snapshot.narrative,
+                report_governance_snapshot(snapshot),
+            )
+        }
+    )
+
+    model = ReportRenderService().build(snapshot)
+    html = HtmlReportRenderer().render(model).decode("utf-8")
+
+    assert model.template_version == "2.1.0"
+    # Executive summary, methodology and lineage remain; KPI/trend/dimension
+    # and detail pages are omitted rather than rendered as decorative blanks.
+    assert html.count('class="report-page') == 3
+    assert "产品组合" not in html
+    assert "客户与区域" not in html
+    assert "明细附录" not in html
+
+
+def test_formal_template_expands_from_frozen_sections_without_inventing_pages():
+    snapshot = sample_snapshot()
+    charts = [
+        *snapshot.charts_snapshot,
+        {
+            "section_id": "product",
+            "items": [
+                {
+                    "title": "产品销售结构",
+                    "chart_type": "bar",
+                    "series": [{"data": [["产品 A", "20.00"], ["产品 B", "10.00"]]}],
+                }
+            ],
+        },
+        {
+            "section_id": "customer_region",
+            "items": [
+                {
+                    "title": "客户区域分布",
+                    "chart_type": "bar",
+                    "series": [{"data": [["华东", "15.00"], ["华南", "15.00"]]}],
+                }
+            ],
+        },
+    ]
+    tables = [
+        *snapshot.tables_snapshot,
+        {
+            "section_id": "product",
+            "items": [
+                {
+                    "title": "产品销售结构",
+                    "columns": ["产品", "sales_amount_total"],
+                    "rows": [["产品 A", "20.00"], ["产品 B", "10.00"]],
+                }
+            ],
+        },
+        {
+            "section_id": "customer_region",
+            "items": [
+                {
+                    "title": "客户区域分布",
+                    "columns": ["区域", "sales_amount_total"],
+                    "rows": [["华东", "15.00"], ["华南", "15.00"]],
+                }
+            ],
+        },
+        {
+            "section_id": "details",
+            "items": [
+                {
+                    "title": "订单明细",
+                    "columns": ["order_id", "amount"],
+                    "rows": [["SO-1", "20.00"]],
+                }
+            ],
+        },
+    ]
+    source = {
+        "source_name": "frozen-sales",
+        "anomaly_observations": [
+            {"label": "结构偏离", "fact": "产品 A 占比发生变化。", "evidence": "product-0"}
+        ],
+        "management_follow_ups": [
+            {
+                "priority": "中",
+                "fact": "产品 A 占比发生变化。",
+                "evidence": "product-0",
+                "confirmation": "请业务确认产品结构变化的业务背景。",
+            }
+        ],
+    }
+    expanded = snapshot.model_copy(
+        update={
+            "charts_snapshot": charts,
+            "tables_snapshot": tables,
+            "source_snapshot": source,
+            "content_hash": "pending",
+        }
+    )
+    expanded = expanded.model_copy(
+        update={
+            "content_hash": snapshot_content_hash(
+                expanded.metrics_snapshot,
+                expanded.charts_snapshot,
+                expanded.tables_snapshot,
+                expanded.narrative,
+                report_governance_snapshot(expanded),
+            )
+        }
+    )
+
+    html = HtmlReportRenderer().render(ReportRenderService().build(expanded)).decode("utf-8")
+
+    assert "产品组合" in html
+    assert "客户与区域" in html
+    assert "异常观察" in html
+    assert "管理层后续关注" in html
+    assert "明细附录" in html
+    assert "产品 A 占比发生变化。" in html
+    assert html.count('class="report-page') == 10
+
+
 def test_template_escapes_snapshot_text_and_does_not_trust_svg_like_input():
     snapshot = sample_snapshot().model_copy(
         update={
@@ -227,8 +363,8 @@ def test_preview_html_is_authorized_audited_csp_protected_and_detail_limited(tmp
     assert owner.headers["content-type"].startswith("text/html")
     assert owner.headers["content-security-policy"].startswith("default-src 'none'")
     assert owner.headers["cache-control"] == "no-store"
-    assert "order-019" in owner.text
-    assert "order-020" not in owner.text
+    assert "order-009" in owner.text
+    assert "order-010" not in owner.text
     assert denied.status_code == 403
     assert [item["payload"]["query_type"] for item in outbox.pending()] == [
         "report.preview",

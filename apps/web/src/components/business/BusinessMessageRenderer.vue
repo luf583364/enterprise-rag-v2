@@ -56,6 +56,7 @@ const showStatusCard = computed(() =>
     <AnalysisMessageCard
       v-else-if="payload.kind === 'analytics' && payload.analytics"
       :response="payload.analytics"
+      @prompt="emit('prompt', $event)"
     />
 
     <template v-else-if="payload.kind === 'lookup' && payload.lookup">

@@ -16,9 +16,57 @@ from app.infrastructure.reporting.template_loader import ReportTemplateLoader
 @dataclass(frozen=True)
 class HtmlChartView:
     title: str
+    chart_type: str
     data_uri: str | None
     warning: str | None
     fallback_table: RenderTable | None
+
+
+@dataclass(frozen=True)
+class HtmlDimensionSection:
+    """A report page assembled only from already-frozen chart/table labels."""
+
+    key: str
+    title: str
+    subtitle: str
+    charts: tuple[HtmlChartView, ...]
+    tables: tuple[RenderTable, ...]
+
+
+@dataclass(frozen=True)
+class HtmlObservation:
+    label: str
+    fact: str
+    evidence: str
+
+
+@dataclass(frozen=True)
+class HtmlFollowUp:
+    priority: str
+    fact: str
+    evidence: str
+    confirmation: str
+
+
+@dataclass(frozen=True)
+class HtmlNarrativeView:
+    """Presentation-only page plan.
+
+    The view is deliberately derived from ``ReportRenderModel`` rather than a
+    query service.  It makes page presence explicit so a report never pads a
+    missing product/customer/region section with a decorative empty page.
+    """
+
+    primary_kpis: tuple[Any, ...]
+    supporting_kpis: tuple[Any, ...]
+    change_facts: tuple[str, ...]
+    trend_charts: tuple[HtmlChartView, ...]
+    dimension_sections: tuple[HtmlDimensionSection, ...]
+    observations: tuple[HtmlObservation, ...]
+    follow_ups: tuple[HtmlFollowUp, ...]
+    source_query_ids: tuple[str, ...]
+    page_numbers: dict[str, int]
+    page_count: int
 
 
 class HtmlReportRenderer:
@@ -52,8 +100,14 @@ class HtmlReportRenderer:
             raise ValueError("PDF detail limit must be non-negative")
         if model.detail.frozen_row_count > max_detail_rows:
             raise ValueError("PDF 明细行数超过上限，请缩小范围后重试")
-        rows = model.detail.rows
-        caption = f"冻结明细 {len(rows)} 行；内容来自不可变报告快照。"
+        # A formal PDF is a decision document, not a second full-detail
+        # export. Keep the immutable full detail in the XLSX artifact and use
+        # a stable ten-row preview so the dedicated detail page remains A4.
+        rows = model.detail.rows[:10]
+        caption = (
+            f"正式报表预览 {len(rows)} / {model.detail.frozen_row_count} 行；"
+            "完整冻结明细请使用受权限控制的 XLSX 导出。"
+        )
         return self._render(model, detail_rows=rows, detail_caption=caption)
 
     def _render(
@@ -77,11 +131,15 @@ class HtmlReportRenderer:
             self._chart_view(spec, tables_by_id.get(spec.chart_id))
             for spec in model.charts[: definition.max_primary_charts]
         ]
+        view = _narrative_view(
+            model,
+            chart_views=chart_views,
+            tables=tuple(table for table in model.tables if not table.is_detail),
+            max_kpis=definition.max_kpis,
+        )
         document = template.render(
             model=model,
-            kpis=model.kpis[: definition.max_kpis],
-            charts=chart_views,
-            tables=[table for table in model.tables if not table.is_detail],
+            view=view,
             detail_rows=detail_rows,
             detail_caption=detail_caption,
             report_css=Markup(self._loader.read_text(model.template_id, "report.css")),
@@ -99,13 +157,206 @@ class HtmlReportRenderer:
         except Exception:
             return HtmlChartView(
                 title=spec.title,
+                chart_type=spec.chart_type,
                 data_uri=None,
                 warning="图表暂不可用，已保留冻结数据表",
                 fallback_table=fallback_table,
             )
         return HtmlChartView(
             title=spec.title,
+            chart_type=spec.chart_type,
             data_uri=data_uri,
             warning=spec.render_warning,
             fallback_table=fallback_table,
         )
+
+
+def _narrative_view(
+    model: ReportRenderModel,
+    *,
+    chart_views: list[HtmlChartView],
+    tables: tuple[RenderTable, ...],
+    max_kpis: int,
+) -> HtmlNarrativeView:
+    """Make the report page plan without inferring new business facts.
+
+    We only use labels, warning fields, and optional frozen observation/follow
+    up fields already present in the snapshot governance metadata.  In
+    particular, a missing product or region field is not guessed from data
+    values and it cannot create a page or a conclusion by itself.
+    """
+
+    kpis = tuple(model.kpis[:max_kpis])
+    primary_kpis = kpis[:4]
+    supporting_kpis = kpis[4:]
+    changes = tuple(_comparison_fact(kpi) for kpi in kpis if _comparison_fact(kpi))
+    trend_charts = tuple(chart for chart in chart_views if _chart_kind(chart) == "line")
+    structural_charts = tuple(
+        chart for chart in chart_views if _chart_kind(chart) in {"bar", "pie"}
+    )
+    dimension_sections = _dimension_sections(structural_charts, tables)
+    observations = _observations(model, chart_views, tables)
+    follow_ups = _follow_ups(model)
+
+    keys = ["executive"]
+    if kpis:
+        keys.append("kpis")
+    if trend_charts:
+        keys.append("momentum")
+    keys.extend(section.key for section in dimension_sections)
+    if observations:
+        keys.append("observations")
+    if follow_ups:
+        keys.append("followups")
+    if model.detail.available:
+        keys.append("detail")
+    keys.extend(("methodology", "lineage"))
+    page_numbers = {key: index for index, key in enumerate(keys, start=1)}
+
+    return HtmlNarrativeView(
+        primary_kpis=primary_kpis,
+        supporting_kpis=supporting_kpis,
+        change_facts=changes,
+        trend_charts=trend_charts,
+        dimension_sections=dimension_sections,
+        observations=observations,
+        follow_ups=follow_ups,
+        source_query_ids=tuple(model.lineage.source_query_ids),
+        page_numbers=page_numbers,
+        page_count=len(keys),
+    )
+
+
+def _chart_kind(chart: HtmlChartView) -> str:
+    return chart.chart_type
+
+
+def _comparison_fact(kpi: Any) -> str | None:
+    if kpi.comparison_rate is not None:
+        return f"{kpi.label}：本期 {kpi.display_value}{_unit(kpi)}，相对比较期变化 {kpi.comparison_rate}%。"
+    if kpi.comparison_value is not None:
+        return f"{kpi.label}：本期 {kpi.display_value}{_unit(kpi)}，比较值 {kpi.comparison_value}。"
+    return None
+
+
+def _unit(kpi: Any) -> str:
+    return f" {kpi.unit}" if kpi.unit else ""
+
+
+def _dimension_sections(
+    charts: tuple[HtmlChartView, ...],
+    tables: tuple[RenderTable, ...],
+) -> tuple[HtmlDimensionSection, ...]:
+    """Group pages by the names supplied by the frozen snapshot.
+
+    These token checks are purely presentational labels.  They do not unlock a
+    field, select a data source, or derive a new dimension.
+    """
+
+    groups = (
+        (
+            "product",
+            "产品组合",
+            "仅展示本次快照中已授权的产品相关序列与汇总表。",
+            ("产品", "product"),
+        ),
+        (
+            "customer_region",
+            "客户与区域",
+            "仅展示本次快照中已授权的客户或区域相关序列与汇总表。",
+            ("客户", "customer", "区域", "region"),
+        ),
+        ("structure", "结构与分布", "仅展示本次快照中冻结的分布、排名或结构数据。", ()),
+    )
+    remaining_charts = list(charts)
+    remaining_tables = list(tables)
+    sections: list[HtmlDimensionSection] = []
+    for key, title, subtitle, tokens in groups:
+        if tokens:
+            selected_charts = tuple(
+                chart for chart in remaining_charts if _label_matches(chart.title, tokens)
+            )
+            selected_tables = tuple(
+                table for table in remaining_tables if _label_matches(table.title, tokens)
+            )
+            remaining_charts = [chart for chart in remaining_charts if chart not in selected_charts]
+            remaining_tables = [table for table in remaining_tables if table not in selected_tables]
+        else:
+            selected_charts = tuple(remaining_charts)
+            selected_tables = tuple(remaining_tables)
+        if selected_charts or selected_tables:
+            sections.append(
+                HtmlDimensionSection(
+                    key=key,
+                    title=title,
+                    subtitle=subtitle,
+                    charts=selected_charts[:2],
+                    tables=selected_tables[:2],
+                )
+            )
+    return tuple(sections)
+
+
+def _label_matches(label: str, tokens: tuple[str, ...]) -> bool:
+    lowered = label.lower()
+    return any(token.lower() in lowered for token in tokens)
+
+
+def _observations(
+    model: ReportRenderModel,
+    charts: list[HtmlChartView],
+    tables: tuple[RenderTable, ...],
+) -> tuple[HtmlObservation, ...]:
+    raw = model.lineage.source_snapshot.get("anomaly_observations")
+    items: list[HtmlObservation] = []
+    if isinstance(raw, list):
+        for index, item in enumerate(raw, start=1):
+            if isinstance(item, dict) and item.get("fact"):
+                items.append(
+                    HtmlObservation(
+                        label=str(item.get("label") or f"观察 {index}"),
+                        fact=str(item["fact"]),
+                        evidence=str(item.get("evidence") or "快照已记录的观察"),
+                    )
+                )
+    for chart in charts:
+        if chart.warning:
+            items.append(
+                HtmlObservation(
+                    label="图表渲染提示",
+                    fact=chart.warning,
+                    evidence=f"冻结图表：{chart.title}",
+                )
+            )
+    for table in tables:
+        if table.render_warning:
+            items.append(
+                HtmlObservation(
+                    label="表格数据提示",
+                    fact=table.render_warning,
+                    evidence=f"冻结表：{table.title}",
+                )
+            )
+    return tuple(items[:6])
+
+
+def _follow_ups(model: ReportRenderModel) -> tuple[HtmlFollowUp, ...]:
+    raw = model.lineage.source_snapshot.get("management_follow_ups")
+    if not isinstance(raw, list):
+        return ()
+    result: list[HtmlFollowUp] = []
+    for item in raw:
+        if not isinstance(item, dict) or not item.get("fact") or not item.get("confirmation"):
+            continue
+        priority = str(item.get("priority") or "待确认")
+        if priority not in {"高", "中", "低", "待确认"}:
+            priority = "待确认"
+        result.append(
+            HtmlFollowUp(
+                priority=priority,
+                fact=str(item["fact"]),
+                evidence=str(item.get("evidence") or "快照已记录的事实"),
+                confirmation=str(item["confirmation"]),
+            )
+        )
+    return tuple(result[:8])

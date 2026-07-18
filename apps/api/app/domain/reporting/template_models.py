@@ -20,13 +20,26 @@ class ReportTemplateDefinition(BaseModel):
 
 SALES_ANALYSIS_V1 = ReportTemplateDefinition(
     template_id="sales_analysis_v1",
-    template_version="1.0.0",
+    # A visual-template change is part of the immutable render input.  Bump
+    # this version so existing artifacts are never silently reused after the
+    # six-page formal layout changes.
+    template_version="2.1.0",
     supported_report_types=("sales_summary", "analysis_result"),
     page_size="A4",
     orientation="portrait",
-    max_kpis=5,
-    max_primary_charts=1,
-    section_order=("header", "kpis", "charts", "narrative", "tables", "detail", "lineage"),
+    max_kpis=6,
+    max_primary_charts=6,
+    section_order=(
+        "executive_summary",
+        "kpis",
+        "sales_momentum",
+        "dimension_analysis",
+        "anomaly_observations",
+        "management_follow_up",
+        "detail_appendix",
+        "scope_and_methodology",
+        "lineage",
+    ),
 )
 
 
