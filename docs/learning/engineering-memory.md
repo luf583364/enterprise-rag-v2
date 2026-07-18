@@ -575,3 +575,168 @@
 ### 60 秒面试表达
 
 > 我把两个引擎的统一入口补成了真正可诊断的对话链：RAG 继续使用冻结 SSE，经营分析使用结构化状态，前端把它们统一绑定到每条助手消息的 Trace Snapshot，用户在处理中就能看到真实阶段和耗时，完成后仍可通过引用抽屉复核。更关键的是，我处理了一个跨层可靠性缺陷——检索明明有证据，模型却说没找到。系统现在会确定性识别这种冲突、回退到证据提取答案、写入 Query Log 原因码，并自动送入 Pending Bad Case，而不是直接污染训练集。
+
+## 2026-07-17｜正式报表的多格式渲染与发布完整性
+
+### 解决的问题
+
+- XLSX 仍按 JSON 路径展开，业务阅读体验与 HTML Preview 脱节；PDF 还没有受控渲染、异步状态、文件完整性和部署健康链路。
+- “文件生成成功”容易被误当成“可以发布”：标签、CI、后续修复提交之间若不对齐，发布版本的真实边界会被掩盖。
+
+### 做了什么
+
+- R3 将正式业务 XLSX 改为只消费冻结的 `ReportRenderModel`，把业务摘要、图表、冻结明细与追溯信息按固定结构渲染；不重新解释快照 JSON，更不重新查数据。
+- R4 固定 PDF 管线为 `ReportSnapshot -> ReportRenderModel -> Jinja HTML/CSS -> Playwright Chromium -> 校验 -> SHA-256 -> 原子移动`，并以 feature flag、资源阻断、临时目录、文件校验和限额守住边界。
+- Artifact 使用 SQLite 状态与幂等键，覆盖 `queued/running/ready/failed/denied`、重试、文件 SHA、所有权检查和 Audit/Outbox；PDF 失败不影响 HTML/XLSX。
+- 形成真实 Chromium smoke：HTML/PDF/XLSX 的关键销售数值一致，PDF 中文标题和关键数字可提取。
+- 发布准备提交创建 `v0.2.0`，但复盘时明确识别出标签早于后续 E2E/格式修复提交，不能把“标签存在”误作“修复已属于该发布”。
+
+### 为什么这样设计
+
+- 冻结事实、展示语义和文件格式必须分层，才能保证同一报告在页面、XLSX、PDF 间一致，同时让模板升级不改写历史事实。
+- 异步导出是用户可见状态机，不是单个 HTTP 请求；幂等与哈希保证重试不重复生成、损坏文件不被静默复用。
+- 发布标签是精确的 Git 指针。CI 修复发生在标签之后时，必须重跑并确认版本策略，不能用“main 后来修好了”替代对标签本身的验证。
+
+### 验证证据
+
+- R4 后端全量 `742 passed / 8 skipped`；R4 前端 `36 files / 119 tests`、类型检查和生产构建通过；真实 Chromium health 和跨格式 smoke 通过。
+- R3 的 WPS 人工打开仍待具备客户端的环境补证；全仓历史 Ruff/ESLint 基线问题未混入功能改动。
+
+### 我必须理解的技术点
+
+- `snapshot_content_hash`、`render_input_hash`、`artifact_sha256` 分别覆盖事实、渲染输入与最终字节，任何一个失败都应定位到不同层，而非笼统叫“导出失败”。
+- `BackgroundTasks + SQLite` 适合当前单进程范围；强杀后的运行中任务不能假装自动恢复，必须保留状态并允许受控重试。
+- 私有化 PDF 交付还依赖浏览器二进制与中文字体；本机 Windows 成功不能证明 Linux 镜像成功。
+
+## 2026-07-18｜RAGFlow 式会话动作的渐进兼容
+
+### 解决的问题
+
+- “你答得准确吗”“答案不全”“还记得我刚刚问的什么吗”并非普通知识问题；继续增加句式正则会让记忆、核验、纠错和重新检索互相混淆。
+
+### 做了什么
+
+- 保留现有会话历史、`ConversationContextTool`、工作记忆、路由和 SSE，只在 `QueryPlan` 增加 `new/continue/recall/verify/correct/clarify` 封闭动作。
+- 回忆动作只读服务器会话原文；核验/纠错强制重放上一条用户问题，不能使用模型自由改写的查询。
+- 用户纠错只进入 Pending Bad Case；不会直接修改提示词、索引或训练集。
+- 通过 `FF_V2_SHARED_CONTEXT_TOOL` 与 `FF_V2_CONVERSATION_MEMORY_ACTIONS` 双开关灰度和回退。
+
+### 为什么这样设计
+
+- “对话原文”“当前工作记忆”“知识库事实”“跨会话长期记忆”是不同数据层；历史回忆不应被伪装成 RAG 检索。
+- LLM 只负责规则未命中时的封闭分类，最终查询、权限和记忆内容仍由确定性代码控制。
+
+### 核心链路 / 关键文件
+
+- `apps/api/app/domain/context/query_plan.py`：封闭 conversation action 契约。
+- `apps/api/app/domain/context/{agent,resolver,rewriter}.py`：动作识别和历史查询绑定。
+- `docs/decisions/2026-07-18-conversation-context-actions.md`：边界、回退和非目标。
+
+### 验证证据
+
+- 对话动作、QueryPlan、兼容性和 Chat API 测试进入当日全量后端回归；`test_chat_memory_compatibility.py` 通过。
+- 全量后端为 `814 passed / 39 skipped / 1 failed`；CTX05 仍把核验问题判为 clarify，根因待确认，因此不能声明整体 Gate 全绿。
+
+### 我必须理解的技术点
+
+- 记忆动作识别和记忆存储是两个问题；本阶段只加动作，不新增跨会话记忆库。
+- 核验上一答案不是让模型评价自己，而是重新执行上一条服务器历史问题，并比较受治理结果。
+
+### 当前边界与风险
+
+- 跨会话用户记忆、保留期、删除权、租户隔离和敏感信息治理尚未设计完成。
+- CTX05 回归仍需确认中文 fixture/动作分类的真实根因。
+
+### 60 秒面试表达
+
+> 我没有为了“记住刚才说过什么”再建一套向量记忆，而是在既有 QueryPlan 中加入封闭会话动作。回忆直接读取服务器会话原文；核验和纠错重放上一条真实用户问题，LLM 只能在规则未命中时做结构化分类，不能决定查询、权限或记忆内容。纠错只进入待审核 Bad Case，并由双 feature flag 灰度，所以既获得 RAGFlow 式的分层上下文，又不推翻现有 RAG/SSE 架构。
+
+## 2026-07-18｜受治理分析从执行计划到 Verified Analysis Snapshot
+
+### 解决的问题
+
+- 已验证的分析计划仍缺少受预算约束的执行器、证据成熟度门禁、数值 Claim 回指和不可变交付对象；直接让工具结果进入回答会扩大权限、时效和幻觉风险。
+
+### 做了什么
+
+- `PlanExecutor` 按 DAG 依赖调度现有分析、业务查询和知识检索服务，所有结果进入统一 Envelope；失败、超时和预算耗尽显式化。
+- `EvidenceAssembler` 检查来源版本、权限、实体、期间、时效和内容 Hash，不拼接不兼容事实。
+- `EvidenceSufficiencyJudge` 与 `DeltaReplanner` 只补缺失 requirement；ClaimVerifier 要求每个数字精确回指证据。
+- `VerifiedSnapshotBuilder` 冻结 verified claims、evidence refs 和受控 KPI/chart/table；Delivery 层和报告层只读 VAS。
+- 报告任务没有 Verified Snapshot 时固定拒绝；`generate_from_verified_snapshot()` 不重新执行分析计划。
+
+### 为什么这样设计
+
+- 工具调用成功不等于证据充分，证据充分也不等于 Claim 已验证；每一层必须有独立可测试的拒绝边界。
+- 最小增量计划减少重复查询和源库压力；VAS 让 inline、报告和导出共享同一份已验证事实。
+
+### 核心链路 / 关键文件
+
+- `apps/api/app/application/{plan_executor,agent_tools,evidence_assembler}.py`：执行和证据装配。
+- `apps/api/app/domain/agent_run/`：计划、证据、充分性、Claim、VAS 和交付契约。
+- `apps/api/app/application/{verified_snapshot_builder,delivery_planner,inline_presentation_builder,answer_composer}.py`：VAS-only 交付。
+- `docs/reports/operating-analysis-agent/{03_execution_evidence_gate,04_judge_claim_snapshot_gate}.md`：门禁证据。
+
+### 验证证据
+
+- 03 Gate `32 passed`；04 Gate `37 passed`；两次 `git diff --check` 通过。
+- 组件由 feature flag 保护且未接入 live chat，原 RAG/SSE/QueryLog 行为未切换。
+
+### 我必须理解的技术点
+
+- Evidence Bundle 必须携带实体、期间、权限和 `data_as_of`；只有内容相似度不够。
+- Claim 的每一个数值都要指向 evidence item；因果措辞不能从描述性事实中自动升级。
+- VAS 是已验证分析交付对象，`ReportSnapshot` 是报告冻结对象；二者可以投影，但不能通过重查数据补齐。
+
+### 当前边界与风险
+
+- Knowledge Evidence 暂无权威 `data_as_of`，当前会被 Evidence Assembler 排除。
+- VAS ReportJob 暂存进程内；未增加 `verified_snapshot_id` migration 前不具备跨重启恢复能力。
+- 03/04 尚未接入 live chat，也未连接客户生产库。
+
+### 60 秒面试表达
+
+> 我把分析 Agent 从“LLM 调工具”拆成受治理流水线：先验证 ExecutionPlan，再由预算控制的 DAG Executor 调用既有服务；工具结果经过权限、实体、期间、时效和版本校验组成 Evidence Bundle。Judge 只允许最小增量补证，ClaimVerifier 要求所有数字精确引用证据，最后冻结为带 Hash 的 VAS。对话、报告和导出只读 VAS，既避免重算漂移，也让每个拒绝点可审计、可回滚。
+
+## 2026-07-18｜冻结快照驱动的管理层叙事报告
+
+### 解决的问题
+
+- 原正式报告更接近调试型数据面板，缺少“结果—变化—关注—证据—口径”的管理层阅读顺序；缺失维度容易留下空白页面，对话中也没有稳定的报告概要交付卡。
+
+### 做了什么
+
+- 将 `sales_analysis_v1` 升级为 2.1.0 动态模板：执行摘要、KPI、销售动量、可用维度、异常、待确认事项、明细、口径和 lineage 按冻结内容生成并重排页码。
+- 页面、PDF 和对话报告卡只读取 `ReportSnapshot/ReportRenderModel`；不重新查库、计算 KPI 或补齐未授权字段。
+- 新增 `ReportInsightCard`，展示冻结版本、期间、数据截止、KPI、快照叙述、限制和按内容开放的后续问题入口。
+- 正式报告只在用户显式生成冻结快照后出现；HTML/PDF 同源，完整明细仍由 XLSX 承载。
+
+### 为什么这样设计
+
+- 管理层先需要结论和边界，再决定是否下钻；报告模板应稳定，数据槽位和条件页应动态。
+- AI 解释必须受快照和证据约束；“异常”不能升级成原因，“待确认事项”不能伪装成经营建议。
+
+### 核心链路 / 关键文件
+
+- `apps/api/app/infrastructure/reporting/html_renderer.py`：冻结模型到叙事页面视图。
+- `apps/api/app/infrastructure/reporting/templates/sales_analysis_v1/{report.html.j2,report.css}`：正式管理层模板。
+- `apps/web/src/components/business/{ReportInsightCard,AnalysisMessageCard,BusinessMessageRenderer}.vue`：对话报告交付。
+
+### 验证证据
+
+- 报告域 `47 passed`；无维度快照生成 3 个必要页，完整冻结样本生成标准 10 页。
+- 前端目标测试 23 passed；全量 123 tests、typecheck 和 build 通过；相关 Ruff、ESLint 和 `git diff --check` 通过。
+
+### 我必须理解的技术点
+
+- “动态模板”是条件渲染已有数据，不是由模型临时发明页面或指标。
+- HTML/PDF 可以共享视觉模板，但 XLSX 应继续保持业务 Sheet 和可筛选明细，而不是模拟 A4 页面。
+
+### 当前边界与风险
+
+- 最新 2.1.0 模板尚缺真实浏览器、PDF逐页、中文字体和 WPS XLSX 人工验收证据。
+- 12 页扩展版只有在产品、客户、区域和数据质量索引均有可靠冻结数据时才应出现，不能为页数强行填充。
+
+### 60 秒面试表达
+
+> 我把报告从卡片堆叠改造成管理层叙事模板，但事实边界没有变：所有页面、PDF、XLSX 和对话摘要都只读冻结 Snapshot/RenderModel。模板根据实际 KPI、趋势、产品、客户、区域、异常和明细动态生成，不存在的维度直接跳页；异常只描述现象，后续关注只列证据和待业务确认。这样既有稳定版式，又避免为了填满十页而编造数据。

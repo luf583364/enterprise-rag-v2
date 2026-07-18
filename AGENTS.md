@@ -107,9 +107,43 @@ tasks + gate per phase). A phase advances only when its regression gate is green
 
 ## Feature flags
 
-New capabilities are guarded by flags: `FF_V2_CHAT_API`, `FF_V2_CONTEXT`,
-`FF_V2_TABLE_FACTS`, `FF_V2_DB`, `FF_V2_OBSERVABILITY`, `FF_V2_UI`. Old behavior
-is not removed until the rollout checklist completes.
+### Mandatory configuration standard for every new capability
+
+Every agent **must read this section before implementing or enabling a new
+runtime capability**. A capability is not complete merely because its code and
+tests exist; its rollout configuration must be complete and auditable too.
+
+For every new runtime capability:
+
+1. Add a typed, default-`False` field to `FeatureFlags` in
+   `apps/api/app/core/config.py`. Use an `FF_V2_*` environment variable name.
+2. Add the switch to the repository-root `.env`, set it to the locally intended
+   state (the owner's current full-verification environment uses `true`), and
+   place a clear **Chinese comment immediately above it** explaining its purpose,
+   dependencies, data-access boundary, and rollback effect. `.env` is the
+   runtime source of truth; do not rely on an invisible code default.
+3. Add the same switch to `.env.example` with a Chinese purpose/dependency
+   comment and a safe default of `false`. Never put credentials or customer
+   connection values in `.env.example`.
+4. Mirror the complete switch set in both
+   `apps/api/config/application.local.yaml` (local verification intent) and
+   `apps/api/config/application.example.yaml` (safe defaults). YAML is an audit
+   mirror only; changing it alone must not silently enable a capability.
+5. Wire the switch into a real runtime boundary. A flag that is only displayed
+   by `/health`, or exists only in configuration without guarding behavior, is
+   incomplete. Turning it off must preserve the previous working path, logs,
+   SSE contracts, and data controls.
+6. Add tests covering at least: default-off, intended local-on configuration,
+   enabled behavior, and disabled rollback/compatibility behavior. Verify that
+   the flag names in `FeatureFlags`, `.env.example`, and both YAML mirrors stay
+   synchronized.
+7. In the completion handoff, state the switch name, current `.env` value,
+   prerequisites, restart requirement, rollback method, and tests run.
+
+Do not use feature flags to bypass RBAC, source/entity bindings, row/field
+policies, read-only database enforcement, evidence verification, or any other
+data-control boundary. Old behavior is not removed until the rollout checklist
+completes and the human owner approves cutover.
 
 ## Branching & release strategy
 
