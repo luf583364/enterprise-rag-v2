@@ -7,9 +7,13 @@ import re
 from app.domain.context.models import ContextResolution
 from app.schemas.chat import ChatTurn
 
-_VERIFY_RE = re.compile(r"(你确定吗|确定吗|真的吗|是这样吗|没错吧|对吗)[？?]?$")
+_VERIFY_RE = re.compile(
+    r"(?:你确定吗|确定吗|真的吗|是这样吗|没错吧|对吗|"
+    r"你答(?:得|的)?准确吗|答案(?:准确|正确)吗|这个答案(?:准确|正确)吗)[？?]?$"
+)
 _CORRECTION_PREFIX_RE = re.compile(
-    r"^(不是[，, ]?|我说的是|我是说|纠正一下[：:，, ]?|你说错了[，, ]?|搞错了[，, ]?)"
+    r"^(?:不是[，, ]?|我说的是|我是说|纠正一下[：:，, ]?|你说错了[，, ]?|搞错了|"
+    r"答案(?:不正确|不对|不准确)|回答(?:不正确|不对|不准确))[，, ]?"
 )
 _RETRY_RE = re.compile(
     r"^(?:请)?(?:"

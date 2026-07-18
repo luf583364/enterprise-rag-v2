@@ -5,6 +5,7 @@ from app.application.answer_service import AnswerResult
 from app.domain.context.agent import ConversationQueryAgent
 from app.domain.context.query_plan import QueryPlan
 from app.domain.observability.models import AuditRecord, QueryLogRecord
+from app.domain.observability.badcase import BadCaseStore
 from app.domain.observability.span import SpanRecord
 from app.domain.retrieval.evidence import EvidencePack
 from app.schemas.chat import ChatRequest, ChatTurn
@@ -244,3 +245,32 @@ def test_history_recall_observability_attributes_are_persistable_scalars():
     assert context_span.attributes["selected_turn_indices"] == "0"
     assert context_span.attributes["history_scope"] == "full"
     assert route_span.attributes["retrieval_skipped"] is True
+
+
+def test_correction_retrieves_the_previous_question_and_enters_badcase_review_queue():
+    answers = _CapturingAnswerService()
+    badcases = BadCaseStore()
+    history = [
+        ChatTurn(role="user", content="日本东丽有哪些主要产品？"),
+        ChatTurn(role="assistant", content="此前回答。"),
+    ]
+
+    async def run() -> list:
+        return [
+            event
+            async for event in run_chat_stream(
+                ChatRequest(message="答案不正确", kb_id="kb1", history=history),
+                answer_service=answers,
+                badcase_store=badcases,
+            )
+        ]
+
+    events = asyncio.run(run())
+    context = next(event for event in events if isinstance(event, ContextEvent))
+
+    assert context.dialogue_act == "correction"
+    assert answers.queries == ["日本东丽有哪些主要产品？"]
+    records = badcases.list(status="pending")
+    assert len(records) == 1
+    assert records[0].label == "user_reported_incorrect_answer"
+    assert records[0].metadata["feedback"] == "答案不正确"

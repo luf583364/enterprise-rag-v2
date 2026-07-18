@@ -43,7 +43,7 @@ def test_workspace_route_api_returns_backend_owned_decision_and_trace():
     assert sink.queries[0].request_id == body["trace_id"]
 
 
-def test_workspace_route_api_honors_manual_preference():
+def test_workspace_route_api_falls_back_from_manual_knowledge_to_analytics_for_metrics():
     service = WorkspaceRoutingService(WorkspaceIntentRouter())
     app.dependency_overrides[require_flag("chat_api")] = lambda: None
     app.dependency_overrides[get_container] = lambda: SimpleNamespace(
@@ -61,8 +61,12 @@ def test_workspace_route_api_honors_manual_preference():
         app.dependency_overrides.clear()
 
     assert response.status_code == 200
-    assert response.json()["decision"]["route"] == "knowledge"
-    assert response.json()["decision"]["reason_codes"] == ["USER_KNOWLEDGE_OVERRIDE"]
+    assert response.json()["decision"]["route"] == "analytics"
+    assert response.json()["decision"]["decision_source"] == "rule"
+    assert response.json()["decision"]["reason_codes"] == [
+        "ANALYTICS_SIGNAL_OVERRIDES_KNOWLEDGE_PREFERENCE",
+        "ANALYTICS_METRIC_SIGNAL",
+    ]
 
 
 class _Sink:

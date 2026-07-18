@@ -2,8 +2,10 @@ import json
 
 import pytest
 
-from app.domain.context.query_plan import MemoryTarget, QueryPlan
+from app.domain.context.agent import ConversationQueryAgent
+from app.domain.context.query_plan import MemoryTarget, QueryPlan, history_recall_plan
 from app.domain.context.rewriter import parse_query_plan
+from app.schemas.chat import ChatTurn
 
 
 def test_query_plan_rejects_invalid_action_combinations():
@@ -135,6 +137,25 @@ def test_structured_parser_rejects_bad_json_low_confidence_and_missing_effective
         )
         is None
     )
+
+
+def test_recent_user_history_recall_bypasses_retrieval_for_ganggang_wording():
+    history = [
+        ChatTurn(role="user", content="介绍一下东华能源"),
+        ChatTurn(role="assistant", content="东华能源是一家能源化工企业。"),
+    ]
+
+    plan = history_recall_plan("刚刚我问的什么问题？", history)
+    assert plan is not None
+    assert plan.action == "memory_read"
+    assert plan.memory_target is not None
+    assert plan.memory_target.role == "user"
+    assert plan.memory_target.selector == "previous"
+
+    agent_plan = ConversationQueryAgent().plan("刚刚我问的什么问题？", history, history)
+    assert agent_plan.action == "memory_read"
+    assert agent_plan.router_required is False
+    assert agent_plan.execution_mode == "conversation_history"
     assert (
         parse_query_plan(
             json.dumps(
@@ -149,3 +170,13 @@ def test_structured_parser_rejects_bad_json_low_confidence_and_missing_effective
         )
         is None
     )
+
+
+def test_recent_user_history_recall_accepts_natural_language_memory_question():
+    history = [ChatTurn(role="user", content="介绍一下东华能源")]
+
+    plan = history_recall_plan("你还记得我刚刚问的是什么啊？", history)
+
+    assert plan is not None
+    assert plan.action == "memory_read"
+    assert plan.conversation_action == "recall_user"

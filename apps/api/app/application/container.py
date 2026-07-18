@@ -14,10 +14,15 @@ from pathlib import Path
 from app.application.answer_service import AnswerService
 from app.application.business_service import BusinessService
 from app.application.db_service import DbService
+from app.application.delivery_planner import DeliveryPlanner
+from app.application.evidence_assembler import EvidenceAssembler
 from app.application.ingestion_service import IngestionService
 from app.application.mapping_resolution_service import MappingResolutionService
+from app.application.operating_analysis_service import OperatingAnalysisService
 from app.application.outbox_worker import drain
+from app.application.plan_executor import PlanExecutor
 from app.application.report_service import ReportService, SmokeAnalyticsPlanExecutor
+from app.application.verified_snapshot_builder import VerifiedSnapshotBuilder
 from app.application.report_render_service import ReportRenderService
 from app.application.retrieval_service import RetrievalService
 from app.application.workspace_routing_service import WorkspaceRoutingService
@@ -35,6 +40,14 @@ from app.domain.analytics.product_knowledge_binding import (
     ProductKnowledgeRegistry,
     resolve_registry_path,
 )
+from app.domain.agent_run.registry import AgentRunRegistry
+from app.domain.agent_run.execution_plan import ExecutionPlanCompiler
+from app.domain.agent_run.claim_verifier import ClaimBuilder, ClaimVerifier
+from app.domain.agent_run.delta_replanner import DeltaReplanner
+from app.domain.agent_run.planning import AgentAnalysisPlanner
+from app.domain.agent_run.router import MainHierarchicalRouter
+from app.domain.agent_run.sufficiency import EvidenceSufficiencyJudge
+from app.domain.context.rewriter import LlmSemanticUnderstander
 from app.domain.retrieval.planner import RetrievalPlanner
 from app.domain.table_facts.registry import InMemoryMappingRegistry, MappingRegistry
 from app.domain.table_facts.repository import InMemoryTableFactRepository, TableFactRepository
@@ -191,23 +204,46 @@ class Container:
             embedding_fingerprint=self.embedding_fingerprint,
         )
         self.generator = build_llm_generator(settings, app_config)
+        agent_run_registry_path = Path(
+            app_config.agent_run.get("registry_path")
+            or Path(__file__).resolve().parents[2] / "config" / "agent_run_registry.example.yaml"
+        )
+        if not agent_run_registry_path.is_absolute():
+            agent_run_registry_path = Path(__file__).resolve().parents[2] / agent_run_registry_path
+        self.agent_run_registry = AgentRunRegistry.from_yaml(agent_run_registry_path)
+        # Batch 02 creates only the deterministic compiler seam. It is not
+        # connected to the live chat path until its feature-flagged executor
+        # and evidence gates are implemented in later batches.
+        self.agent_analysis_planner = AgentAnalysisPlanner()
+        self.execution_plan_compiler = ExecutionPlanCompiler()
+        self.semantic_understander = (
+            LlmSemanticUnderstander(self.generator) if self.generator is not None else None
+        )
         self.question_decomposer = build_question_decomposer(settings, app_config)
         self.query_rewriter = build_query_rewriter(settings, app_config)
         workspace_routing_config = app_config.workspace_routing
         from app.domain.workspace.intent_router import WorkspaceIntentRouter
 
-        self.workspace_routing_service = WorkspaceRoutingService(
-            WorkspaceIntentRouter(
-                fallback=build_workspace_intent_fallback(settings, app_config),
-                fallback_confidence_threshold=float(
-                    workspace_routing_config.get("llm_min_confidence") or 0.80
-                ),
+        legacy_intent_router = WorkspaceIntentRouter(
+            fallback=build_workspace_intent_fallback(settings, app_config),
+            fallback_confidence_threshold=float(
+                workspace_routing_config.get("llm_min_confidence") or 0.80
             ),
+        )
+        self.workspace_routing_service = WorkspaceRoutingService(
+            legacy_intent_router,
             observability_sink=self.observability_sink,
             release_id=self.release_id,
             fallback_timeout_seconds=float(
                 workspace_routing_config.get("llm_timeout_seconds") or 3.0
             ),
+        )
+        self.main_hierarchical_router = MainHierarchicalRouter(legacy_intent_router)
+        self.operating_analysis_service = OperatingAnalysisService(
+            registry=self.agent_run_registry,
+            legacy_router=legacy_intent_router,
+            planner=self.agent_analysis_planner,
+            compiler=self.execution_plan_compiler,
         )
         self.answer_service = AnswerService(
             self.retrieval_service,
@@ -246,6 +282,27 @@ class Container:
             source_name=str(app_config.analytics.get("source_name") or "Sales Smoke Dataset"),
             source_limitations=list(app_config.analytics.get("source_limitations") or []),
         )
+        from app.application.agent_tools import (
+            BusinessLookupTool,
+            DescriptiveAnalyticsTool,
+            KnowledgeSearchTool,
+            ReportGenerateTool,
+        )
+
+        self.plan_executor = PlanExecutor(
+            [
+                DescriptiveAnalyticsTool(self.business_service),
+                BusinessLookupTool(self.db_service),
+                KnowledgeSearchTool(self.retrieval_service),
+                ReportGenerateTool(),
+            ]
+        )
+        self.evidence_assembler = EvidenceAssembler()
+        self.evidence_sufficiency_judge = EvidenceSufficiencyJudge()
+        self.delta_replanner = DeltaReplanner()
+        self.claim_builder = ClaimBuilder()
+        self.claim_verifier = ClaimVerifier()
+        self.verified_snapshot_builder = VerifiedSnapshotBuilder()
         report_sessions = session_factory or make_state_session_factory(settings.database_url)
         from app.infrastructure.persistence.sqlite_report_store import SqliteReportStore
 
@@ -258,6 +315,7 @@ class Container:
             source_name=str(app_config.analytics.get("source_name") or "Sales Smoke Dataset"),
             source_limitations=list(app_config.analytics.get("source_limitations") or []),
         )
+        self.delivery_planner = DeliveryPlanner(report_service=self.report_service)
         self.report_render_service = ReportRenderService()
         self.report_html_renderer = HtmlReportRenderer()
         self.report_pdf_enabled = settings.flags.report_pdf

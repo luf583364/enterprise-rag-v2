@@ -65,20 +65,37 @@ _REWRITE_SYSTEM = (
 
 _QUERY_PLAN_SYSTEM = (
     "你是企业知识问答的受约束查询判官。给定历史和当前输入，只输出一个 JSON 对象，"
-    "不回答问题、不虚构事实。字段必须为 relation_type、action、effective_query、history_scope、"
+    "不回答问题、不虚构事实。字段必须为 relation_type、action、conversation_action、effective_query、history_scope、"
     "router_required、execution_mode、memory_target、confidence、reason_tags。\n"
+    "conversation_action 只能是 new_question/continue_topic/recall_user/recall_assistant/"
+    "verify_previous_answer/correct_previous_answer/clarify。"
     "枚举：relation_type=standalone/recent_context_followup/history_recall/"
     "distant_context_followup/ambiguous；action=pass_through/rewrite/memory_read/clarify。\n"
-    "完整新问题必须 action=pass_through 且 effective_query 保留原句；依赖历史但可消解时 action=rewrite，"
+    "完整新问题必须 action=pass_through、conversation_action=new_question 且 effective_query 保留原句；"
+    "追问必须 conversation_action=continue_topic；用户问答案是否准确时必须"
+    "conversation_action=verify_previous_answer；用户表示答案不正确时必须"
+    "conversation_action=correct_previous_answer。后两者 action=rewrite，effective_query 必须是"
+    "历史中上一条完整用户问题，不能改写或补造事实。依赖历史但可消解时 action=rewrite，"
     "effective_query 补齐主体；无法消解时 action=clarify；只有明确询问会话历史时才 memory_read。\n"
     "rewrite 必须有非空 effective_query；memory_read 必须 scope=full、router_required=false、"
     "execution_mode=conversation_history，并提供 memory_target；clarify 必须 router_required=false、"
     "execution_mode=clarification。confidence 取 0 到 1。\n"
     "示例：历史在问日本东丽，当前输入“在建产能有多少”时，输出"
     '{"relation_type":"recent_context_followup","action":"rewrite",'
+    '"conversation_action":"continue_topic",'
     '"effective_query":"日本东丽在建产能有多少","history_scope":"recent",'
     '"router_required":true,"execution_mode":"normal","memory_target":null,'
     '"confidence":0.95,"reason_tags":["subject_omitted"]}。\n'
+    "对话历史（从旧到新）：\n{history}\n当前输入：{query}\nJSON："
+)
+
+_UNDERSTANDING_SYSTEM = (
+    "你是企业分析助手的语义理解器。只输出 JSON，不回答问题。"
+    "仅输出 workspace_candidate、task_candidate、capability_candidates、entity_mentions、"
+    "time_expression、desired_output、deliverable_spec、missing_information、confidence。"
+    "不得输出 SQL、表名、列名、连接、角色、权限、工具参数或结论。"
+    "workspace_candidate 只能是 knowledge/business/hybrid/general_chat/clarify；"
+    "desired_output 只能是 answer/analysis/report。"
     "对话历史（从旧到新）：\n{history}\n当前输入：{query}\nJSON："
 )
 
@@ -89,6 +106,10 @@ def build_rewrite_prompt(query: str, history: list[ChatTurn]) -> str:
 
 def build_query_plan_prompt(query: str, history: list[ChatTurn]) -> str:
     return _build_prompt(_QUERY_PLAN_SYSTEM, query, history)
+
+
+def build_understanding_prompt(query: str, history: list[ChatTurn]) -> str:
+    return _build_prompt(_UNDERSTANDING_SYSTEM, query, history)
 
 
 def _build_prompt(system: str, query: str, history: list[ChatTurn]) -> str:
@@ -195,3 +216,14 @@ class LlmQueryRewriter:
         except Exception:
             return None
         return parse_query_plan(str(raw), original=query)
+
+
+class LlmSemanticUnderstander:
+    """Use the existing generator seam for the non-executable understanding DTO."""
+
+    def __init__(self, generator: Generator) -> None:
+        self._generator = generator
+
+    def generate(self, query: str, memory: list[ChatTurn]) -> str:
+        evidence = EvidencePack(query=query, items=[])
+        return str(self._generator.generate(build_understanding_prompt(query, memory), evidence))

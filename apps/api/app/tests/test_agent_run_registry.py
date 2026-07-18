@@ -1,0 +1,86 @@
+from pathlib import Path
+
+from app.domain.agent_run.registry import AgentRunRegistry
+
+
+def test_smoke_registry_enables_only_approved_sources_and_capabilities(tmp_path: Path) -> None:
+    path = tmp_path / "agent_run.yaml"
+    path.write_text(
+        """
+roles:
+  viewer:
+    capabilities: [knowledge_search, descriptive_analytics]
+    data_policy: {allow_detail: false, allow_export_detail: false}
+  analyst:
+    capabilities: [knowledge_search, business_lookup, descriptive_analytics, report_generation, export_report]
+    data_policy: {allow_detail: true, allow_export_detail: false}
+  admin:
+    capabilities: [knowledge_search, business_lookup, descriptive_analytics, report_generation, export_report, audit_console, badcase_review, mapping_config, source_binding_config]
+    data_policy: {allow_detail: false, allow_export_detail: false}
+sources:
+  - source_id: kb_default
+    source_type: knowledge
+    status: enabled
+  - source_id: sales_smoke
+    source_type: analytics
+    status: enabled
+  - source_id: customer_sales_prod
+    source_type: analytics
+    status: draft
+entities:
+  - entity_id: company-toray
+    entity_type: company
+    canonical_name: 日本东丽
+    aliases: [东丽, Toray]
+    source_ids: {sales_smoke: toray}
+    status: enabled
+""",
+        encoding="utf-8",
+    )
+
+    registry = AgentRunRegistry.from_yaml(path)
+
+    assert registry.authorization_for("viewer").allowed_capabilities == {
+        "knowledge_search",
+        "descriptive_analytics",
+    }
+    assert "business_lookup" not in registry.authorization_for("viewer").allowed_capabilities
+    assert registry.analytics_binding("business") is not None
+    assert registry.analytics_binding("business").binding_id == "sales_smoke"
+    assert registry.knowledge_source_id() == "kb_default"
+    assert registry.resolve(["东丽"])[0].entity_id == "company-toray"
+
+
+def test_registry_fails_closed_for_unknown_role_draft_source_and_entity_alias_collision(
+    tmp_path: Path,
+) -> None:
+    path = tmp_path / "agent_run.yaml"
+    path.write_text(
+        """
+roles: {}
+sources:
+  - source_id: customer_sales_prod
+    source_type: analytics
+    status: draft
+entities:
+  - entity_id: company-a
+    entity_type: company
+    canonical_name: 公司A
+    aliases: [同名]
+    source_ids: {}
+    status: enabled
+  - entity_id: company-b
+    entity_type: company
+    canonical_name: 公司B
+    aliases: [同名]
+    source_ids: {}
+    status: draft
+""",
+        encoding="utf-8",
+    )
+
+    registry = AgentRunRegistry.from_yaml(path)
+
+    assert registry.authorization_for("unknown").allowed_capabilities == set()
+    assert registry.analytics_binding("business") is None
+    assert registry.resolve(["同名"]) == []

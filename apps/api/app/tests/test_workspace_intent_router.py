@@ -6,16 +6,28 @@ from app.domain.workspace.intent_router import (
 )
 
 
-def test_explicit_engine_preference_is_never_overridden():
+def test_manual_knowledge_preference_falls_back_for_strong_business_metric_request():
     router = WorkspaceIntentRouter()
 
     knowledge = router.resolve("分析2020年销售额", preference="knowledge")
     analytics = router.resolve("产品说明书怎么安装", preference="analytics")
 
-    assert knowledge.route == "knowledge"
-    assert knowledge.reason_codes == ["USER_KNOWLEDGE_OVERRIDE"]
+    assert knowledge.route == "analytics"
+    assert knowledge.decision_source == "rule"
+    assert knowledge.reason_codes == [
+        "ANALYTICS_SIGNAL_OVERRIDES_KNOWLEDGE_PREFERENCE",
+        "ANALYTICS_METRIC_SIGNAL",
+    ]
     assert analytics.route == "analytics"
     assert analytics.reason_codes == ["USER_ANALYTICS_OVERRIDE"]
+
+
+def test_manual_knowledge_preference_is_preserved_for_document_question():
+    decision = WorkspaceIntentRouter().resolve("产品说明书怎么安装", preference="knowledge")
+
+    assert decision.route == "knowledge"
+    assert decision.decision_source == "manual"
+    assert decision.reason_codes == ["USER_KNOWLEDGE_OVERRIDE"]
 
 
 def test_strong_business_metrics_route_to_analytics_without_fallback():

@@ -1,0 +1,127 @@
+"""Thread-safe, data-free execution budgets for one precompiled AgentRun plan."""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+from threading import Lock
+from time import monotonic
+from uuid import uuid4
+
+from pydantic import BaseModel, ConfigDict, Field
+
+from app.domain.agent_run.planning import AgentExecutionBudget, ToolName
+
+
+class BudgetExceededError(RuntimeError):
+    """The plan has reached a terminal scheduling limit; callers must not retry implicitly."""
+
+
+class BudgetReservation(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    reservation_id: str = Field(default_factory=lambda: str(uuid4()))
+    tool_name: ToolName
+    reserved_at_ms: int
+
+
+class ExecutionBudgetSnapshot(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    total_calls: int
+    calls_by_tool: dict[ToolName, int]
+    elapsed_ms: int
+    state: str
+    reason_code: str | None = None
+
+
+class ExecutionBudgetController:
+    """Reserve calls before dispatch and make every terminal decision explicit.
+
+    It deliberately stores only tool categories, counts, and monotonic timing;
+    query text, arguments, results, and customer data remain outside this object.
+    """
+
+    def __init__(
+        self,
+        budget: AgentExecutionBudget,
+        *,
+        now_ms: Callable[[], int] | None = None,
+    ) -> None:
+        self._budget = budget
+        self._now_ms = now_ms or _monotonic_ms
+        self._started_at_ms = self._now_ms()
+        self._lock = Lock()
+        self._state = "active"
+        self._reason_code: str | None = None
+        self._calls_by_tool: dict[ToolName, int] = {}
+        self._reservations: set[str] = set()
+        self._completed: set[str] = set()
+
+    def reserve(self, tool_name: ToolName) -> BudgetReservation:
+        with self._lock:
+            self._assert_active()
+            self._assert_within_elapsed()
+            total_calls = sum(self._calls_by_tool.values())
+            if total_calls >= self._budget.max_calls:
+                self._limit("TOTAL_CALL_LIMIT_EXHAUSTED")
+                raise BudgetExceededError("total call limit exhausted")
+            tool_calls = self._calls_by_tool.get(tool_name, 0)
+            tool_limit = self._budget.max_calls_by_tool.get(tool_name)
+            if tool_limit is not None and tool_calls >= tool_limit:
+                raise BudgetExceededError(f"tool call limit exhausted: {tool_name}")
+
+            reservation = BudgetReservation(tool_name=tool_name, reserved_at_ms=self._now_ms())
+            self._calls_by_tool[tool_name] = tool_calls + 1
+            self._reservations.add(reservation.reservation_id)
+            return reservation
+
+    def complete(self, reservation: BudgetReservation) -> ExecutionBudgetSnapshot:
+        with self._lock:
+            if reservation.reservation_id not in self._reservations:
+                raise BudgetExceededError("unknown reservation")
+            if reservation.reservation_id in self._completed:
+                raise BudgetExceededError("reservation already completed")
+            self._assert_active()
+            self._assert_within_elapsed()
+            self._completed.add(reservation.reservation_id)
+            return self._snapshot_unlocked()
+
+    def cancel(self, reason_code: str = "CANCELLED") -> ExecutionBudgetSnapshot:
+        with self._lock:
+            if self._state == "active":
+                self._state = "cancelled"
+                self._reason_code = reason_code
+            return self._snapshot_unlocked()
+
+    def snapshot(self) -> ExecutionBudgetSnapshot:
+        with self._lock:
+            return self._snapshot_unlocked()
+
+    def _assert_active(self) -> None:
+        if self._state != "active":
+            raise BudgetExceededError(self._reason_code or self._state.upper())
+
+    def _assert_within_elapsed(self) -> None:
+        if self._elapsed_ms() >= self._budget.max_elapsed_ms:
+            self._limit("ELAPSED_BUDGET_EXHAUSTED")
+            raise BudgetExceededError("elapsed budget exhausted")
+
+    def _limit(self, reason_code: str) -> None:
+        self._state = "limited"
+        self._reason_code = reason_code
+
+    def _elapsed_ms(self) -> int:
+        return max(0, self._now_ms() - self._started_at_ms)
+
+    def _snapshot_unlocked(self) -> ExecutionBudgetSnapshot:
+        return ExecutionBudgetSnapshot(
+            total_calls=sum(self._calls_by_tool.values()),
+            calls_by_tool=dict(self._calls_by_tool),
+            elapsed_ms=self._elapsed_ms(),
+            state=self._state,
+            reason_code=self._reason_code,
+        )
+
+
+def _monotonic_ms() -> int:
+    return int(monotonic() * 1000)

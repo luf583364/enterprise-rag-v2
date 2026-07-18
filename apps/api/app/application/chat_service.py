@@ -28,12 +28,16 @@ from app.application.answer_service import (
 from app.application.business_service import BusinessService
 from app.application.db_service import DbService
 from app.core.app_config import get_app_config
+from app.core.config import get_settings
+from app.domain.agent_run.models import AgentRunEnvelope, ContextPacket
 from app.domain.context.decomposer import QuestionDecomposer, looks_multi_question
 from app.domain.context.agent import ConversationQueryAgent
 from app.domain.context.history_executor import ConversationHistoryExecutor
+from app.domain.context.rag_adapter import RagConversationContextAdapter
 from app.domain.context.rewriter import QueryRewriter
 from app.domain.context.models import ContextResolution
 from app.domain.context.resolver import resolve_context
+from app.domain.context.tool import ConversationContextTool
 from app.domain.context.working_memory import select_working_memory
 from app.domain.context.window import select_memory_window
 from app.domain.db.models import DbResultDTO
@@ -86,6 +90,27 @@ def _to_context_event(resolution: ContextResolution) -> ContextEvent:
         standalone_query=resolution.standalone_query,
         inherits_previous_turn=resolution.inherited_context is not None,
     )
+
+
+def _dialogue_act_for_plan(plan: Any, *, inherited: bool) -> str:
+    """Translate the internal context action into the frozen SSE vocabulary."""
+
+    action = str(getattr(plan, "conversation_action", "new_question"))
+    reason_tags = set(getattr(plan, "reason_tags", []) or [])
+    if action == "verify_previous_answer":
+        return "verify_previous_answer"
+    if action == "correct_previous_answer":
+        return "correction"
+    # Preserve the user's feedback intent in the frozen ContextEvent even when
+    # execution must clarify because the transcript has no user question that
+    # can be safely replayed.  This does not grant permission to route or query.
+    if "verify_previous_answer" in reason_tags:
+        return "verify_previous_answer"
+    if "correction" in reason_tags:
+        return "correction"
+    if action == "clarify":
+        return "clarify"
+    return "follow_up" if inherited else "new_question"
 
 
 async def _stream_text(text: str, *, chunk_size: int = 64) -> AsyncIterator[str]:
@@ -185,14 +210,51 @@ async def run_chat_stream(
     emit_retrieval_progress: bool | None = None,
     business_service: BusinessService | None = None,
 ) -> AsyncIterator[BaseModel]:
+    # Two explicit gates make the new top-level memory composition reversible
+    # without altering the legacy RAG memory path.
+    shared_context_enabled = (
+        _shared_context_tool_enabled() and _conversation_memory_actions_enabled()
+    )
+    context_request_id = str(uuid.uuid4()) if shared_context_enabled else None
+    shared_started = (
+        time.monotonic()
+        if shared_context_enabled and request.workspace_mode != "business"
+        else None
+    )
+    shared_memory_span = _start_span() if shared_started is not None else None
+    shared_packet: ContextPacket | None = None
+    if shared_context_enabled:
+        context_agent = query_agent or ConversationQueryAgent(
+            query_rewriter, resolver=resolve_context
+        )
+        context_tool = ConversationContextTool(
+            query_agent=context_agent,
+            memory_config=_working_memory_config(),
+        )
+        envelope = AgentRunEnvelope(
+            request_id=context_request_id or str(uuid.uuid4()),
+            session_id=request.session_id,
+            workspace_mode=request.workspace_mode,
+            raw_query=request.message,
+            release_id=release_id,
+        )
+        shared_packet = await anyio.to_thread.run_sync(
+            lambda: context_tool.build_packet(envelope=envelope, full_history=request.history)
+        )
+
     if request.workspace_mode == "business":
         service = business_service or BusinessService(generator=generator)
-        async for event in service.stream(request):
+        stream = (
+            service.stream(request, context_packet=shared_packet)
+            if shared_packet is not None
+            else service.stream(request)
+        )
+        async for event in stream:
             yield event
         return
 
-    request_id = str(uuid.uuid4())
-    started = time.monotonic()
+    request_id = context_request_id or str(uuid.uuid4())
+    started = shared_started or time.monotonic()
     sink = observability_sink or NullSink()
     query_log = _QueryLogState(
         kb_id=request.kb_id,
@@ -209,22 +271,39 @@ async def run_chat_stream(
     )
 
     try:
-        memory_config = _working_memory_config()
-        history = select_memory_window(
-            request.history,
-            max_rounds=_memory_rounds(memory_config),
-        )
-        memory_started, memory_start_ts = _start_span()
-        selection = select_working_memory(
-            request.message,
-            history,
-            config=memory_config,
-        )
-        memory = selection.selected_turns
-        query_log.working_memory_total_turns = selection.total_turns
-        query_log.working_memory_selected_turns = selection.selected_count
-        query_log.working_memory_selection_mode = selection.selection_mode
-        query_log.working_memory_tokens = selection.memory_tokens
+        memory_started, memory_start_ts = shared_memory_span or _start_span()
+        if shared_packet is not None:
+            rag_context = RagConversationContextAdapter().adapt(shared_packet)
+            history = rag_context.recent_window
+            memory = rag_context.selected_turns
+            plan = rag_context.query_plan
+            memory_total_turns = shared_packet.total_turns
+            memory_selected_turns = shared_packet.selected_count
+            memory_selection_mode = shared_packet.selection_mode
+            memory_tokens = shared_packet.memory_tokens
+            memory_relevance_reason = shared_packet.relevance_reason
+        else:
+            memory_config = _working_memory_config()
+            history = select_memory_window(
+                request.history,
+                max_rounds=_memory_rounds(memory_config),
+            )
+            selection = select_working_memory(
+                request.message,
+                history,
+                config=memory_config,
+            )
+            memory = selection.selected_turns
+            memory_total_turns = selection.total_turns
+            memory_selected_turns = selection.selected_count
+            memory_selection_mode = selection.selection_mode
+            memory_tokens = selection.memory_tokens
+            memory_relevance_reason = selection.relevance_reason
+
+        query_log.working_memory_total_turns = memory_total_turns
+        query_log.working_memory_selected_turns = memory_selected_turns
+        query_log.working_memory_selection_mode = memory_selection_mode
+        query_log.working_memory_tokens = memory_tokens
         _finish_span(
             sink,
             request_id=request_id,
@@ -232,20 +311,21 @@ async def run_chat_stream(
             start_ts=memory_start_ts,
             started=memory_started,
             attributes={
-                "total_turns": selection.total_turns,
-                "selected_turns": selection.selected_count,
-                "selection_mode": selection.selection_mode,
-                "memory_tokens": selection.memory_tokens,
-                "relevance_reason": selection.relevance_reason,
+                "total_turns": memory_total_turns,
+                "selected_turns": memory_selected_turns,
+                "selection_mode": memory_selection_mode,
+                "memory_tokens": memory_tokens,
+                "relevance_reason": memory_relevance_reason,
             },
             release_id=release_id,
         )
 
-        agent = query_agent or ConversationQueryAgent(query_rewriter, resolver=resolve_context)
         context_started, context_start_ts = _start_span()
-        plan = await anyio.to_thread.run_sync(
-            agent.plan, request.message, request.history, history, memory
-        )
+        if shared_packet is None:
+            agent = query_agent or ConversationQueryAgent(query_rewriter, resolver=resolve_context)
+            plan = await anyio.to_thread.run_sync(
+                agent.plan, request.message, request.history, history, memory
+            )
         selected_turn_indices = _selected_turn_indices(request.history, memory)
         planned_indices = next(
             (
@@ -363,7 +443,7 @@ async def run_chat_stream(
 
         if plan.action == "clarify":
             resolution = ContextResolution(
-                dialogue_act="clarify",
+                dialogue_act=_dialogue_act_for_plan(plan, inherited=False),
                 standalone_query=plan.raw_query,
                 must_retrieve=False,
                 must_cite=False,
@@ -446,13 +526,7 @@ async def run_chat_stream(
             must_cite="no_retrieval" not in plan.reason_tags,
         )
         resolution = ContextResolution(
-            dialogue_act=(
-                "clarify"
-                if plan.action == "clarify"
-                else "follow_up"
-                if inherited
-                else "new_question"
-            ),
+            dialogue_act=_dialogue_act_for_plan(plan, inherited=inherited),
             standalone_query=router_query,
             entities=base_resolution.entities,
             must_retrieve=base_resolution.must_retrieve if not inherited else True,
@@ -480,6 +554,7 @@ async def run_chat_stream(
                 ),
                 "turn_kind": plan.relation_type,
                 "query_action": plan.action,
+                "conversation_action": plan.conversation_action,
                 "history_scope": plan.history_scope,
                 "rule_hit": plan.rule_hit or "",
                 "llm_called": "llm_called" in plan.reason_tags or plan.rule_hit is None,
@@ -645,6 +720,12 @@ async def run_chat_stream(
     )
     query_record = query_log.to_record(request_id, done_event.latency_ms)
     _record_query_after_done(sink, query_record)
+    _capture_user_correction(
+        badcase_store,
+        request=request,
+        plan=plan if "plan" in locals() else None,
+        record=query_record,
+    )
     _capture_evidence_answer_conflict(badcase_store, query_record)
 
 
@@ -848,11 +929,69 @@ def _capture_evidence_answer_conflict(store: Any | None, record: QueryLogRecord)
     return None
 
 
+def _capture_user_correction(
+    store: Any | None,
+    *,
+    request: ChatRequest,
+    plan: Any | None,
+    record: QueryLogRecord,
+) -> None:
+    """Record explicit answer correction as review-only flywheel input.
+
+    A user's correction is a signal, not a truth label.  It enters the
+    existing pending Bad Case queue and remains outside every live retrieval,
+    prompt, and training path until a human reviews it.
+    """
+
+    if store is None or getattr(plan, "conversation_action", "") != "correct_previous_answer":
+        return None
+    try:
+        for existing in store.list():
+            if existing.metadata.get("source_request_id") == record.request_id:
+                return None
+        store.capture_pending(
+            record.standalone_query.strip() or request.message.strip() or record.request_id,
+            label="user_reported_incorrect_answer",
+            metadata={
+                "source_request_id": record.request_id,
+                "feedback": request.message.strip()[:1000],
+                "route": record.route,
+                "query_type": record.query_type,
+                "kb_id": record.kb_id,
+                "latency_ms": record.latency_ms,
+                "answer_preview": record.answer_preview,
+                "auto_detected": False,
+                "requires_human_review": True,
+            },
+        )
+    except Exception:
+        return None
+    return None
+
+
 def _working_memory_config() -> Mapping[str, Any]:
     try:
         return get_app_config().working_memory
     except Exception:
         return {}
+
+
+def _shared_context_tool_enabled() -> bool:
+    """Read the new rollout flag defensively so an old test settings stub works."""
+
+    try:
+        return bool(getattr(get_settings().flags, "shared_context_tool", False))
+    except Exception:
+        return False
+
+
+def _conversation_memory_actions_enabled() -> bool:
+    """Keep RAGFlow-style memory actions independently reversible."""
+
+    try:
+        return bool(getattr(get_settings().flags, "conversation_memory_actions", False))
+    except Exception:
+        return False
 
 
 def _answer_strategy_config() -> Mapping[str, Any]:

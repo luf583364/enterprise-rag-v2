@@ -134,16 +134,26 @@ class WorkspaceIntentRouter:
         *,
         preference: RoutingPreference = "auto",
     ) -> WorkspaceRouteDecision:
-        if preference == "knowledge":
-            return _decision("knowledge", "manual", 1.0, ["USER_KNOWLEDGE_OVERRIDE"])
-        if preference == "analytics":
-            return _decision("analytics", "manual", 1.0, ["USER_ANALYTICS_OVERRIDE"])
-
         normalized = query.strip().lower()
         if not normalized:
             return _clarify(["EMPTY_QUERY"])
 
         analytics_reasons = _analytics_reasons(normalized)
+        if preference == "knowledge":
+            # A selected knowledge base is still respected for document
+            # questions, but it must not turn a clear metric request into an
+            # ungrounded RAG answer.
+            if analytics_reasons:
+                return _decision(
+                    "analytics",
+                    "rule",
+                    0.99,
+                    ["ANALYTICS_SIGNAL_OVERRIDES_KNOWLEDGE_PREFERENCE", *analytics_reasons],
+                )
+            return _decision("knowledge", "manual", 1.0, ["USER_KNOWLEDGE_OVERRIDE"])
+        if preference == "analytics":
+            return _decision("analytics", "manual", 1.0, ["USER_ANALYTICS_OVERRIDE"])
+
         knowledge_reasons = _knowledge_reasons(normalized)
         if (
             analytics_reasons

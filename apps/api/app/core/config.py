@@ -24,6 +24,28 @@ class FeatureFlags(BaseSettings):
 
     chat_api: bool = False
     context: bool = False
+    # Shared top-level conversation context. Kept separate from the existing
+    # context flag so the RAG compatibility rollout can be reversed alone.
+    shared_context_tool: bool = False
+    # RAGFlow-style conversation-memory actions (recall / verification /
+    # correction) are additionally gated. Turning this off returns to the
+    # pre-shared-context RAG chain without changing its memory, logs, or SSE.
+    conversation_memory_actions: bool = False
+    # Batch 02 compiler/controller seam. It remains disabled until a later
+    # orchestrator wires signed plans into the chat path.
+    agent_run_planner: bool = False
+    # Batch 03 scheduler and tool-envelope boundary. It stays isolated from
+    # the live chat path until Evidence verification is available.
+    executor: bool = False
+    # Batch 03 Evidence Bundle assembly. Individual tools cannot expose an
+    # answer; this flag only enables the verified internal hand-off.
+    evidence_bundle: bool = False
+    # Batch 04 deterministic sufficiency and bounded delta-replan seam.
+    evidence_judge: bool = False
+    # Batch 04 claim verification and immutable verified analysis snapshot.
+    verified_snapshot: bool = False
+    # Batch 04 VAS-only inline/report delivery planning.
+    agent_run_delivery: bool = False
     table_facts: bool = False
     db: bool = False
     observability: bool = False

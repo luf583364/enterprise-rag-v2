@@ -49,10 +49,24 @@ api:
 feature_flags:
   chat_api: false
   context: false
+  shared_context_tool: false
+  conversation_memory_actions: false
+  agent_run_planner: false
+  executor: false
+  evidence_bundle: false
+  evidence_judge: false
+  verified_snapshot: false
+  agent_run_delivery: false
   table_facts: false
   db: false
   observability: false
   ui: false
+  report_pdf: false
+
+agent_run:
+  # Smoke-only registry. Override this path in a private deployment after
+  # owner approval; do not point it at customer production bindings by default.
+  registry_path: config/agent_run_registry.example.yaml
 
 persistence:
   backend: memory

@@ -18,6 +18,8 @@ from app.domain.analytics.statistical import (
     apply_structured_result_policy,
 )
 from app.domain.analytics.source_version import file_source_version
+from app.domain.agent_run.delivery import VerifiedReportJob
+from app.domain.agent_run.snapshot import VerifiedAnalysisSnapshot
 from app.domain.reporting.period_resolver import resolve_period
 from app.domain.reporting.snapshot import (
     ReportJob,
@@ -98,6 +100,106 @@ class ReportService:
         self._source_profile = source_profile
         self._source_name = source_name
         self._source_limitations = list(source_limitations or [])
+        # The legacy ReportJob table has no verified_snapshot_id column. Keep
+        # this short-lived hand-off in memory until a separately reviewed
+        # Alembic migration introduces durable VAS report jobs.
+        self._verified_jobs: dict[str, tuple[VerifiedReportJob, VerifiedAnalysisSnapshot, str]] = {}
+
+    def create_verified_job(
+        self,
+        snapshot: VerifiedAnalysisSnapshot,
+        *,
+        report_type: str = "analysis_result",
+    ) -> VerifiedReportJob:
+        job = VerifiedReportJob(
+            verified_snapshot_id=snapshot.verified_snapshot_id, status="pending"
+        )
+        self._verified_jobs[job.job_id] = (job, snapshot, report_type)
+        return job
+
+    def run_verified_job(
+        self,
+        job_id: str,
+        *,
+        created_by: str = "system",
+        created_by_role: str = "system",
+    ) -> VerifiedReportJob:
+        job, snapshot, report_type = self._verified_jobs[job_id]
+        running = job.model_copy(update={"status": "running"})
+        self._verified_jobs[job_id] = (running, snapshot, report_type)
+        try:
+            report = self.generate_from_verified_snapshot(
+                snapshot,
+                report_type=report_type,
+                created_by=created_by,
+                created_by_role=created_by_role,
+            )
+        except Exception as exc:
+            failed = running.model_copy(update={"status": "failed", "error": str(exc)[:1000]})
+            self._verified_jobs[job_id] = (failed, snapshot, report_type)
+            return failed
+        succeeded = running.model_copy(
+            update={"status": "succeeded", "report_id": report.report_id}
+        )
+        self._verified_jobs[job_id] = (succeeded, snapshot, report_type)
+        return succeeded
+
+    def generate_from_verified_snapshot(
+        self,
+        snapshot: VerifiedAnalysisSnapshot,
+        *,
+        report_type: str,
+        created_by: str,
+        created_by_role: str,
+    ) -> ReportSnapshot:
+        """Persist a report projection without invoking AnalyticsPlanExecutor."""
+
+        created_at = self._now()
+        metrics = [{"section_id": "verified_analysis", "items": snapshot.kpis}]
+        charts = [{"section_id": "verified_analysis", "items": snapshot.chart_specs}]
+        tables = [{"section_id": "verified_analysis", "items": snapshot.table_previews}]
+        narrative = "\n".join(claim.text for claim in snapshot.verified_claims)
+        report = ReportSnapshot(
+            report_id=f"report-{uuid.uuid4()}",
+            report_type=report_type,
+            period_type="custom",
+            period_start=min(
+                claim.period_start for claim in snapshot.verified_claims if claim.period_start
+            ),
+            period_end=max(
+                claim.period_end for claim in snapshot.verified_claims if claim.period_end
+            ),
+            data_as_of=snapshot.data_as_of,
+            template_id="verified_analysis_snapshot",
+            template_version=snapshot.version,
+            metrics_snapshot=metrics,
+            charts_snapshot=charts,
+            tables_snapshot=tables,
+            narrative=narrative,
+            source_query_ids=[],
+            source_snapshot={
+                "verified_snapshot_id": snapshot.verified_snapshot_id,
+                "verified_snapshot_hash": snapshot.content_hash,
+                "data_as_of": snapshot.data_as_of.isoformat(),
+            },
+            created_at=created_at,
+            created_by=created_by,
+            created_by_role=created_by_role,
+            content_hash="pending",
+        )
+        return self._store.save_snapshot(
+            report.model_copy(
+                update={
+                    "content_hash": snapshot_content_hash(
+                        metrics,
+                        charts,
+                        tables,
+                        narrative,
+                        report_governance_snapshot(report),
+                    )
+                }
+            )
+        )
 
     def create_job(self, request: ReportRequest) -> ReportJob:
         now = self._now()

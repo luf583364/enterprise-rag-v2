@@ -1,0 +1,87 @@
+"""Untrusted semantic interpretation for an AgentRun.
+
+The LLM may only fill this candidate DTO. It cannot select a source, assign a
+role, form a database query, or produce an executable tool invocation.
+"""
+
+from __future__ import annotations
+
+import json
+from typing import Literal, Protocol
+
+from pydantic import BaseModel, ConfigDict, Field
+
+from app.domain.agent_run.models import ContextPacket
+
+
+class DeliverableSpec(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    response_mode: Literal["answer_only", "inline_analysis", "report_only", "analysis_and_report"]
+    inline_components: list[
+        Literal["summary", "kpi", "chart", "table_preview", "citations", "limitations"]
+    ] = Field(default_factory=list)
+    report_mode: Literal["none", "offer", "auto"] = "none"
+    report_type: str | None = None
+    report_detail: Literal["summary", "full"] = "summary"
+    export_formats: list[Literal["pdf", "xlsx"]] = Field(default_factory=list)
+
+
+class UnderstandingCandidate(BaseModel):
+    """Strict, non-executable candidate emitted by semantic understanding."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    workspace_candidate: Literal["knowledge", "business", "hybrid", "general_chat", "clarify"]
+    task_candidate: str
+    capability_candidates: list[str] = Field(default_factory=list, max_length=8)
+    entity_mentions: list[str] = Field(default_factory=list, max_length=16)
+    time_expression: str | None = None
+    desired_output: Literal["answer", "analysis", "report"] = "answer"
+    deliverable_spec: DeliverableSpec
+    missing_information: list[str] = Field(default_factory=list, max_length=8)
+    confidence: float = Field(ge=0.0, le=1.0)
+
+    @classmethod
+    def empty(cls) -> "UnderstandingCandidate":
+        return cls(
+            workspace_candidate="clarify",
+            task_candidate="unknown",
+            deliverable_spec=DeliverableSpec(response_mode="answer_only"),
+            missing_information=["semantic_understanding_unavailable"],
+            confidence=0.0,
+        )
+
+
+class SemanticUnderstander(Protocol):
+    def generate(self, query: str, memory: list) -> str: ...
+
+
+class SemanticUnderstanding:
+    """Fail-safe adapter around the existing LLM generator seam."""
+
+    def __init__(self, understander: SemanticUnderstander | None = None) -> None:
+        self._understander = understander
+
+    def understand(self, packet: ContextPacket) -> UnderstandingCandidate:
+        if self._understander is None:
+            return UnderstandingCandidate.empty()
+        try:
+            raw = self._understander.generate(packet.effective_query, packet.selected_turns)
+        except Exception:
+            return UnderstandingCandidate.empty()
+        return parse_understanding_candidate(raw)
+
+
+def parse_understanding_candidate(raw: str) -> UnderstandingCandidate:
+    """Parse exactly one candidate object; malformed/low-confidence is empty."""
+
+    text = str(raw or "").strip()
+    start, end = text.find("{"), text.rfind("}")
+    if start == -1 or end <= start:
+        return UnderstandingCandidate.empty()
+    try:
+        candidate = UnderstandingCandidate.model_validate(json.loads(text[start : end + 1]))
+    except (TypeError, ValueError, json.JSONDecodeError):
+        return UnderstandingCandidate.empty()
+    return candidate if candidate.confidence >= 0.6 else UnderstandingCandidate.empty()

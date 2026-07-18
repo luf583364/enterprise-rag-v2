@@ -54,7 +54,40 @@ class ConversationQueryAgent:
         if resolution.dialogue_act == "clarify":
             if slots.query_type != "unknown":
                 return self._pass_through(raw_query, rule_hit="db_intent")
+            # A short feedback turn (for example, "答案不正确") is not a
+            # malformed request. Give the constrained JSON planner one chance
+            # to classify it against the recent transcript before clarifying.
+            llm_plan = self._plan_with_llm(raw_query, recent_memory)
+            if llm_plan is not None:
+                return self._normalize_feedback_plan(llm_plan, recent_memory)
             return self._clarify(raw_query, rule_hit="resolver_clarify")
+        if resolution.dialogue_act in {"verify_previous_answer", "correction"}:
+            previous_query = str(
+                (resolution.inherited_context or {}).get("previous_query") or ""
+            ).strip()
+            if not previous_query:
+                return self._clarify(
+                    raw_query,
+                    rule_hit="feedback_without_previous_question",
+                    reason_tags=[
+                        resolution.dialogue_act,
+                        "feedback_without_previous_question",
+                    ],
+                )
+            return QueryPlan(
+                raw_query=raw_query,
+                action="rewrite",
+                relation_type="recent_context_followup",
+                effective_query=previous_query,
+                history_scope="recent",
+                conversation_action=(
+                    "verify_previous_answer"
+                    if resolution.dialogue_act == "verify_previous_answer"
+                    else "correct_previous_answer"
+                ),
+                rule_hit="resolver_answer_feedback",
+                reason_tags=[resolution.dialogue_act],
+            )
         if resolution.inherited_context is not None:
             return QueryPlan(
                 raw_query=raw_query,
@@ -62,6 +95,7 @@ class ConversationQueryAgent:
                 relation_type="recent_context_followup",
                 effective_query=resolution.standalone_query,
                 history_scope="recent",
+                conversation_action="continue_topic",
                 rule_hit="resolver_context",
                 reason_tags=[resolution.dialogue_act],
             )
@@ -86,7 +120,7 @@ class ConversationQueryAgent:
                     "selected_turn_indices=" + ",".join(map(str, selected_indices)),
                 ]
                 llm_plan = llm_plan.model_copy(update={"reason_tags": tags})
-            return llm_plan
+            return self._normalize_feedback_plan(llm_plan, recent_memory)
         fallback_tags = ["llm_called", "llm_failed"] if self._rewriter is not None else []
         if _CONTEXT_DEPENDENT_RE.search(raw_query):
             return self._clarify(
@@ -126,6 +160,51 @@ class ConversationQueryAgent:
             rule_hit=None,
             reason_tags=["llm_called", "legacy_rewrite_output"],
         )
+
+    @staticmethod
+    def _normalize_feedback_plan(plan: QueryPlan, history: list[ChatTurn]) -> QueryPlan:
+        """Bind LLM-classified feedback to transcript text, never LLM text.
+
+        The model may classify a turn as verification/correction, but the
+        previous question used for retrieval is always read from this session's
+        transcript. This preserves the existing planner/executor boundary.
+        """
+
+        if plan.conversation_action not in {
+            "verify_previous_answer",
+            "correct_previous_answer",
+        }:
+            return plan
+        previous_query = ConversationQueryAgent._latest_user_question(history)
+        if not previous_query:
+            return ConversationQueryAgent._clarify(
+                plan.raw_query,
+                rule_hit="feedback_without_previous_question",
+                reason_tags=[*plan.reason_tags, "feedback_without_history"],
+            )
+        tags = list(dict.fromkeys([*plan.reason_tags, plan.conversation_action]))
+        return plan.model_copy(
+            update={
+                "action": "rewrite",
+                "relation_type": "recent_context_followup",
+                "effective_query": previous_query,
+                "history_scope": "recent",
+                "router_required": True,
+                "execution_mode": "normal",
+                "memory_target": None,
+                "reason_tags": tags,
+            }
+        )
+
+    @staticmethod
+    def _latest_user_question(history: list[ChatTurn]) -> str | None:
+        for turn in reversed(history):
+            if turn.role != "user":
+                continue
+            content = turn.content.strip()
+            if content:
+                return content
+        return None
 
     @staticmethod
     def _pass_through(

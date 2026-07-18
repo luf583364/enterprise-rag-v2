@@ -98,6 +98,7 @@ class AppConfig(BaseModel):
     working_memory: dict[str, Any] = Field(default_factory=dict)
     query_policy: dict[str, Any] = Field(default_factory=dict)
     answer_strategy: dict[str, Any] = Field(default_factory=dict)
+    agent_run: dict[str, Any] = Field(default_factory=dict)
     databases: dict[str, DatabaseSlotConfig] = Field(default_factory=dict)
     enum_labels: dict[str, dict[str, str]] = Field(default_factory=dict)
     governed_query: GovernedQueryConfig = Field(default_factory=GovernedQueryConfig)

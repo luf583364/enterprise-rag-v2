@@ -101,3 +101,46 @@ def test_agent_accepts_memory_read_verdict_only_when_contract_is_valid():
     plan = ConversationQueryAgent(_Planner(verdict)).plan("请回忆之前内容", _history(), _history())
 
     assert plan.action == "memory_read"
+
+
+def test_agent_uses_the_transcript_for_verification_and_correction_feedback():
+    history = _history()
+    agent = ConversationQueryAgent()
+
+    verify = agent.plan("你答的准确吗？", history, history)
+    correction = agent.plan("答案不正确", history, history)
+
+    assert verify.conversation_action == "verify_previous_answer"
+    assert verify.effective_query == "介绍一下日本东丽"
+    assert correction.conversation_action == "correct_previous_answer"
+    assert correction.effective_query == "介绍一下日本东丽"
+    assert correction.action == "rewrite"
+
+
+def test_agent_preserves_verification_intent_when_no_user_question_can_be_replayed():
+    history = [ChatTurn(role="assistant", content="上一轮结论")]
+
+    plan = ConversationQueryAgent().plan("你确定吗？", history, history)
+
+    assert plan.action == "clarify"
+    assert plan.conversation_action == "clarify"
+    assert plan.rule_hit == "feedback_without_previous_question"
+    assert "verify_previous_answer" in plan.reason_tags
+
+
+def test_agent_binds_llm_feedback_to_the_previous_user_question():
+    verdict = QueryPlan(
+        raw_query="placeholder",
+        action="rewrite",
+        relation_type="recent_context_followup",
+        effective_query="模型不能决定这段文本",
+        history_scope="recent",
+        conversation_action="correct_previous_answer",
+        confidence=0.9,
+    )
+
+    plan = ConversationQueryAgent(_Planner(verdict)).plan("这个答案不对", _history(), _history())
+
+    assert plan.conversation_action == "correct_previous_answer"
+    assert plan.effective_query == "介绍一下日本东丽"
+    assert "correct_previous_answer" in plan.reason_tags

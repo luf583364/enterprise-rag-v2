@@ -319,8 +319,15 @@ class BusinessService:
         )
 
     async def stream(
-        self, request: ChatRequest, *, role: str = "system"
+        self,
+        request: ChatRequest,
+        *,
+        role: str = "system",
+        context_packet: Any | None = None,
     ) -> AsyncIterator[BaseModel]:
+        # Batch 1 only transports the shared packet across the workspace
+        # boundary. Business planning consumes it in the next Batch 1 task.
+        del context_packet
         request_id = str(uuid.uuid4())
         workspace_trace_id = str(request.routing_trace_id) if request.routing_trace_id else None
         started = time.monotonic()
