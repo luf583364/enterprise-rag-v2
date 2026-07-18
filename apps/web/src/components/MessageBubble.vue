@@ -33,6 +33,10 @@ const contentBlocks = computed(() => parseMarkdownTables(props.message.content))
 const hasRenderableContent = computed(() =>
   contentBlocks.value.some((block) => block.type === "table" || block.content.trim().length > 0),
 );
+const usesBusinessRenderer = computed(
+  () =>
+    props.message.business?.kind === "analytics" || props.message.business?.kind === "lookup",
+);
 const showRetrievalActivity = computed(
   () =>
     props.message.role === "assistant" &&
@@ -142,7 +146,7 @@ function splitTableRow(line: string): string[] {
 <template>
   <article
     class="message"
-    :class="[`message--${message.role}`, { 'message--business': message.business }]"
+    :class="[`message--${message.role}`, { 'message--business': usesBusinessRenderer }]"
   >
     <header class="message__meta">
       <span>{{ message.role === "user" ? "用户" : "助手" }}</span>
@@ -161,7 +165,7 @@ function splitTableRow(line: string): string[] {
     </header>
 
     <BusinessMessageRenderer
-      v-if="message.business && message.status !== 'streaming'"
+      v-if="usesBusinessRenderer && message.business && message.status !== 'streaming'"
       :payload="message.business"
       @prompt="emit('businessPrompt', $event)"
     />

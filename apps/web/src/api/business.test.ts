@@ -89,6 +89,37 @@ describe("business api orchestration", () => {
     expect(requestBody.routing_trace_id).toBe("workspace-route-1");
   });
 
+  it("keeps retrieval progress transient instead of persisting it in the final answer", async () => {
+    const fetchMock = routedFetch(
+      async () =>
+        sseResponse([
+          event("start", {
+            type: "start",
+            request_id: "knowledge-progress-1",
+            session_id: "s1",
+            timestamp: "2026-07-17T00:00:00Z",
+          }),
+          event("answer_delta", {
+            type: "answer_delta",
+            content:
+              "\u6b63\u5728\u68c0\u7d22\u77e5\u8bc6\u5e93\u5e76\u6574\u7406\u56de\u7b54\uff0c\u8bf7\u7a0d\u5019...",
+          }),
+          event("answer_delta", { type: "answer_delta", content: "final answer" }),
+          event("done", { type: "done", request_id: "knowledge-progress-1", latency_ms: 12 }),
+        ]),
+      "knowledge",
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    const answerDeltas: string[] = [];
+    const result = await runBusinessTurn(turn("document question"), {
+      onAnswerDelta: (content) => answerDeltas.push(content),
+    });
+
+    expect(answerDeltas).toEqual(["final answer"]);
+    expect(result.text).toBe("final answer");
+  });
+
   it("preserves an explicit no-knowledge-base choice instead of falling back to kb1", async () => {
     const fetchMock = routedFetch(
       async () =>

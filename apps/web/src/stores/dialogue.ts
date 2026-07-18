@@ -12,6 +12,10 @@ import type { BusinessExecutionStatus, BusinessMessagePayload } from "@shared/bu
 import type { RoutingPreference, WorkspaceRouteResponse } from "@shared/workspace-routing";
 
 const DEFAULT_DIALOGUE_SESSION_ID = "dialogue-default";
+// Keep this in sync with WorkspaceRouteRequest.history (max_length=20).
+// Older turns remain stored and visible; only the bounded context window is
+// sent to the routing and engine APIs.
+const MAX_ROUTING_HISTORY_TURNS = 20;
 const RETRIEVAL_PROGRESS_PREFIX = "正在检索知识库并整理回答";
 
 export const useDialogueStore = defineStore("dialogue", () => {
@@ -141,7 +145,10 @@ export const useDialogueStore = defineStore("dialogue", () => {
           onWorkspaceRoute: applyWorkspaceRoute,
         },
       );
-      typewriter?.finish();
+      // The server may finish its SSE response before the client-side
+      // typewriter has revealed its buffered answer.  Drain it at the selected
+      // pace so a complete response does not visually jump in all at once.
+      await typewriter?.drain();
       typewriter = null;
       finalizeTrace(result);
       patchAssistant({
@@ -381,7 +388,8 @@ export const useDialogueStore = defineStore("dialogue", () => {
 function toHistory(messages: ChatMessage[]): ChatTurn[] {
   return messages
     .filter((message) => message.content)
-    .map((message) => ({ role: message.role, content: message.content }));
+    .map((message) => ({ role: message.role, content: message.content }))
+    .slice(-MAX_ROUTING_HISTORY_TURNS);
 }
 
 function newMessageId(role: "user" | "assistant"): string {

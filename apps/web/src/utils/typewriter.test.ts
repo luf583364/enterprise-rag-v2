@@ -41,6 +41,29 @@ describe("createTypewriter", () => {
     expect(revealed.join("")).toBe("abcdef");
   });
 
+  it("drain() preserves the configured reveal pace until the buffer is empty", async () => {
+    const revealed: string[] = [];
+    const typewriter = createTypewriter((text) => revealed.push(text), {
+      charsPerTick: 2,
+      intervalMs: 10,
+    });
+
+    typewriter.push("hello");
+    let drained = false;
+    const completion = typewriter.drain().then(() => {
+      drained = true;
+    });
+
+    await vi.advanceTimersByTimeAsync(10);
+    expect(revealed.join("")).toBe("he");
+    expect(drained).toBe(false);
+
+    await vi.advanceTimersByTimeAsync(20);
+    await completion;
+    expect(revealed.join("")).toBe("hello");
+    expect(drained).toBe(true);
+  });
+
   it("finish() flushes the remaining buffer immediately and stops the timer", () => {
     const revealed: string[] = [];
     const typewriter = createTypewriter((text) => revealed.push(text), {

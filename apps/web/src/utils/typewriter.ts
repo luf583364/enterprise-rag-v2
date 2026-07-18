@@ -1,5 +1,7 @@
 export interface TypewriterHandle {
   push(chunk: string): void;
+  /** Wait until all buffered text has been revealed at the configured pace. */
+  drain(): Promise<void>;
   finish(): void;
   cancel(): void;
 }
@@ -30,6 +32,13 @@ export function createTypewriter(
 
   let queue = "";
   let timer: ReturnType<typeof setInterval> | null = null;
+  let drainWaiters: Array<() => void> = [];
+
+  function resolveDrainWaiters(): void {
+    const waiters = drainWaiters;
+    drainWaiters = [];
+    for (const resolve of waiters) resolve();
+  }
 
   function stopTimer(): void {
     if (timer !== null) {
@@ -46,6 +55,10 @@ export function createTypewriter(
     const next = queue.slice(0, charsPerTick);
     queue = queue.slice(charsPerTick);
     onReveal(next);
+    if (!queue) {
+      stopTimer();
+      resolveDrainWaiters();
+    }
   }
 
   function ensureTimer(): void {
@@ -60,6 +73,14 @@ export function createTypewriter(
       queue += chunk;
       ensureTimer();
     },
+    drain(): Promise<void> {
+      if (!queue) {
+        stopTimer();
+        return Promise.resolve();
+      }
+      ensureTimer();
+      return new Promise((resolve) => drainWaiters.push(resolve));
+    },
     finish(): void {
       stopTimer();
       if (queue) {
@@ -67,10 +88,12 @@ export function createTypewriter(
         queue = "";
         onReveal(remaining);
       }
+      resolveDrainWaiters();
     },
     cancel(): void {
       stopTimer();
       queue = "";
+      resolveDrainWaiters();
     },
   };
 }

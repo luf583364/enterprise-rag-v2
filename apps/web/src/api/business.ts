@@ -24,6 +24,7 @@ import type { RoutingPreference, WorkspaceRouteResponse } from "@shared/workspac
 const ANALYTICS_ENDPOINT = "/api/business/analytics" as const;
 const CHAT_ENDPOINT = "/api/chat" as const;
 const ROUTING_ENDPOINT = "/api/workspace/route" as const;
+const RETRIEVAL_PROGRESS_PREFIX = "正在检索知识库并整理回答";
 const ORDER_ID_RE = /\b(?:SM\d{10,}|RD\d{8,16})\b/i;
 const REPORT_RE = /(月报|周报|报表|报告|report)/i;
 
@@ -224,8 +225,10 @@ async function runChatTurn(
           options.onChatEvent?.(event);
           if (event.type === "start") requestId = event.request_id;
           if (event.type === "answer_delta") {
-            answerParts.push(event.content);
-            options.onAnswerDelta?.(event.content);
+            if (!isRetrievalProgressDelta(event.content)) {
+              answerParts.push(event.content);
+              options.onAnswerDelta?.(event.content);
+            }
           }
           if (event.type === "table") tables.push(event);
           if (event.type === "warning") warnings.push(event);
@@ -273,6 +276,10 @@ async function runChatTurn(
   } catch (error) {
     return withWorkspaceRoute(failurePayload(error, CHAT_ENDPOINT, startedAt), routing);
   }
+}
+
+function isRetrievalProgressDelta(content: string): boolean {
+  return content.trim().startsWith(RETRIEVAL_PROGRESS_PREFIX);
 }
 
 function chatCapability(message: string, table: TableEvent | null): BusinessCapability {

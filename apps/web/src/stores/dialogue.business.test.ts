@@ -87,6 +87,7 @@ describe("dialogue business result isolation", () => {
     expect(store.messages[1].business?.text).toContain("根据产品");
 
     resolveTurn?.(payload("dialogue-default"));
+    await vi.runAllTimersAsync();
     await request;
     expect(store.inputLocked).toBe(false);
     vi.useRealTimers();
@@ -177,6 +178,29 @@ describe("dialogue business result isolation", () => {
 
     expect(runBusinessTurn).toHaveBeenCalledWith(
       expect.objectContaining({ routingPreference: "knowledge" }),
+      expect.any(Object),
+    );
+  });
+
+  it("bounds persisted session history to the workspace routing contract", async () => {
+    const store = useDialogueStore();
+    store.messagesBySession[store.sessionId] = Array.from({ length: 24 }, (_, index) => ({
+      id: `history-${index}`,
+      role: index % 2 === 0 ? ("user" as const) : ("assistant" as const),
+      content: `turn-${index}`,
+      citations: [],
+      status: "complete" as const,
+    }));
+
+    await store.sendMessage("latest-turn");
+
+    expect(runBusinessTurn).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        history: Array.from({ length: 20 }, (_, index) => ({
+          role: (index + 4) % 2 === 0 ? "user" : "assistant",
+          content: `turn-${index + 4}`,
+        })),
+      }),
       expect.any(Object),
     );
   });
