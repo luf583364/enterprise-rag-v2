@@ -184,9 +184,7 @@ def upgrade() -> None:
         sa.Column("created_at", sa.String(64), nullable=False),
     )
     op.create_index("ix_dataset_versions_dataset_id", "dataset_versions", ["dataset_id"])
-    op.create_index(
-        "ix_dataset_versions_content_sha256", "dataset_versions", ["content_sha256"]
-    )
+    op.create_index("ix_dataset_versions_content_sha256", "dataset_versions", ["content_sha256"])
 
 
 def downgrade() -> None:
