@@ -92,7 +92,10 @@ _QUERY_PLAN_SYSTEM = (
 _UNDERSTANDING_SYSTEM = (
     "你是企业分析助手的语义理解器。只输出 JSON，不回答问题。"
     "仅输出 workspace_candidate、task_candidate、capability_candidates、entity_mentions、"
-    "time_expression、desired_output、deliverable_spec、missing_information、confidence。"
+    "time_expression、goal_candidates、desired_output、deliverable_spec、missing_information、confidence。"
+    "goal_candidates 中每项只允许 candidate_id、ordinal、goal_type、objective、standalone_query、"
+    "entity_mentions、time_expression、slot_candidates、depends_on_candidate_ids、confidence；"
+    "slot_candidates 每项只允许 slot_type 和 value。"
     "不得输出 SQL、表名、列名、连接、角色、权限、工具参数或结论。"
     "workspace_candidate 只能是 knowledge/business/hybrid/general_chat/clarify；"
     "desired_output 只能是 answer/analysis/report。"

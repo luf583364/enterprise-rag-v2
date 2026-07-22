@@ -170,6 +170,19 @@ def test_fixed_zhipu_config_disables_local_fallback() -> None:
     assert staging_collection_name("test-database") == "kb_test-database_staging"
 
 
+def test_legacy_upload_is_query_visible_until_versioned_index_exists(tmp_path: Path) -> None:
+    sessions = make_state_session_factory(f"sqlite:///{tmp_path / 'state.db'}")
+    registry = IndexVersionRegistry(sessions)
+
+    assert registry.ingestion_collection("kb1") == "kb_default"
+
+    version = registry.create_version("kb1", embedding_fingerprint="zhipu:embedding-3")
+    registry.mark_ready(version["index_id"], chunk_count=1)
+    registry.activate(version["index_id"])
+
+    assert registry.ingestion_collection("kb1") == "kb_kb1_staging"
+
+
 def test_fixed_zhipu_config_does_not_select_local_when_key_is_missing() -> None:
     settings = Settings(app_env="dev", _env_file=None)
     config = AppConfig(

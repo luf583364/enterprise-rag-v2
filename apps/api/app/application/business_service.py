@@ -248,16 +248,24 @@ class BusinessService:
         source_name: str = "Sales Smoke Dataset",
         source_limitations: list[str] | None = None,
         query_budget: QueryBudget | None = None,
+        compact_date_range_enabled: bool = False,
+        relative_time_enabled: bool = False,
+        source_reference_date: date | None = None,
     ) -> None:
         self._generator = generator
         self._database_path = Path(database_path).resolve()
         self._sink = observability_sink or NullSink()
         self._release_id = release_id
-        self._source_reference_date = _source_reference_date(self._database_path)
+        self._source_reference_date = source_reference_date or resolve_source_reference_date(
+            self._database_path
+        )
+        self._relative_time_enabled = relative_time_enabled
         planner_environment: Literal["smoke", "validation_snapshot"] = source_profile
         self._planner = planner or AnalyticsPlanner(
             reference_date=self._source_reference_date,
             environment=planner_environment,
+            compact_date_range_enabled=compact_date_range_enabled,
+            relative_time_enabled=relative_time_enabled,
         )
         self._router = BusinessCapabilityRouter()
         self._narrative = NarrativeGenerator(narrative_llm or self._generator_callable())
@@ -310,10 +318,23 @@ class BusinessService:
             f"{year}年第一季度订单数是多少？",
             f"对比{max(year - 1, 1)}年和{year}年{metric_phrase}",
         ]
+        time_expressions = ["年", "半年", "季度", "月", "最近N个月", "自定义日期范围"]
+        if self._relative_time_enabled:
+            time_expressions.extend(
+                [
+                    "今天/昨天",
+                    "本周/上周",
+                    "本月/上个月",
+                    "本季度/上季度",
+                    "去年/前年",
+                    "过去N天/月/年",
+                ]
+            )
+            questions.append("生成上个月销售报表")
         return AnalyticsCapabilitiesResponse(
             metric_ids=metrics,
             dimension_ids=dimensions,
-            time_expressions=["年", "半年", "季度", "月", "最近N个月", "自定义日期范围"],
+            time_expressions=time_expressions,
             recommended_questions=questions,
             source=self._source,
         )
@@ -324,11 +345,12 @@ class BusinessService:
         *,
         role: str = "system",
         context_packet: Any | None = None,
+        request_id: str | None = None,
     ) -> AsyncIterator[BaseModel]:
         # Batch 1 only transports the shared packet across the workspace
         # boundary. Business planning consumes it in the next Batch 1 task.
         del context_packet
-        request_id = str(uuid.uuid4())
+        request_id = request_id or str(uuid.uuid4())
         workspace_trace_id = str(request.routing_trace_id) if request.routing_trace_id else None
         started = time.monotonic()
         yield StartEvent(
@@ -408,6 +430,7 @@ class BusinessService:
                 request.message,
                 previous_plan=previous.plan if previous else None,
                 reference_date=self._source_reference_date,
+                relative_time_enabled=self._relative_time_enabled,
             )
             if resolution.plan is not None:
                 derived = resolution.plan.model_copy(
@@ -1020,7 +1043,7 @@ def _utc_now_iso() -> str:
     return datetime.now(timezone.utc).isoformat()
 
 
-def _source_reference_date(database_path: Path) -> date:
+def resolve_source_reference_date(database_path: Path) -> date:
     """Resolve relative periods from the latest valid source row, not today."""
 
     uri = f"file:{database_path.as_posix()}?mode=ro"

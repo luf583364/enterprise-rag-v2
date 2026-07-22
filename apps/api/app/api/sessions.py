@@ -1,37 +1,48 @@
-"""Server-side session/message persistence (P1-2).
+"""Conversation session persistence with a reversible ownership boundary.
 
-Design decisions already made — do not relitigate in implementation:
-- The chat pipeline stays stateless: /api/chat continues to receive history[]
-  from the client. These endpoints are a durable mirror, written by the
-  frontend after each exchange — NOT a second source of truth injected into
-  the pipeline. (Single-writer rule keeps SSE replay/debugging deterministic.)
-- No user accounts yet: sessions are global to the deployment (single-operator
-  MVP; multi-user lands with real auth, explicitly out of scope).
-- Gated by FF_V2_CHAT_API — same surface as the chat these sessions belong to.
-- Durable only under PERSISTENCE_BACKEND=sqlite (container.state_sessions is
-  the shared SessionFactory set up in P0-1). Under the default in-memory
-  backend there is nothing durable to mirror into, so these routes 501 and
-  the frontend falls back to local-only sessions (P1-2 plan doc).
+Flag off exposes only legacy rows whose ``owner_actor_id`` is NULL. Flag on
+requires a server-authenticated principal and exposes only that actor's rows.
+Owned data therefore never becomes global during rollback. QR-02 does not read
+this store from the chat context path; memory cutover belongs to QR-03.
 """
 
 from __future__ import annotations
 
-import uuid
-from datetime import datetime, timezone
+from collections.abc import Callable
+from typing import TypeVar
 
-from fastapi import APIRouter, Depends, HTTPException
-from sqlalchemy import delete, select
+from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request, status
 
+from app.api.auth import get_identity_service, optional_authenticated_or_api_key
 from app.application.container import Container, get_container
+from app.application.session_message_service import SessionMessageService
+from app.application.server_memory_service import (
+    ServerMemoryConfigurationError,
+    effective_server_memory_mode,
+)
+from app.core.config import Settings, get_settings
 from app.core.flags import require_flag
-from app.infrastructure.persistence.db import SessionFactory
-from app.infrastructure.persistence.tables import MessageRow, SessionRow
+from app.domain.context.session_store import (
+    AppendedConversationMessage,
+    IdempotencyConflict,
+    OwnedMessageInputRequired,
+    SessionIdUnavailable,
+    SessionNotFound,
+    SessionRevisionConflict,
+    StoredConversationMessage,
+    StoredConversationSession,
+)
+from app.domain.identity.models import IdentityPrincipal
+from app.infrastructure.persistence.sqlite_session_message_store import (
+    SqliteSessionMessageStore,
+)
 from app.schemas.sessions import (
     AppendMessageRequest,
     CreateSessionRequest,
     MessageDTO,
     RenameSessionRequest,
     SessionDTO,
+    SessionMemoryCapabilityDTO,
     SessionType,
 )
 
@@ -41,148 +52,229 @@ router = APIRouter(
     dependencies=[Depends(require_flag("chat_api"))],
 )
 
-
-def _now_iso() -> str:
-    return datetime.now(timezone.utc).isoformat()
+T = TypeVar("T")
 
 
-def _sessions_or_501(container: Container) -> SessionFactory:
-    if container.state_sessions is None:
+def resolve_session_principal(
+    request: Request,
+    x_api_key: str = Header(default="", alias="X-API-Key"),
+    settings: Settings = Depends(get_settings),
+) -> IdentityPrincipal | None:
+    """Authenticate only on the owned path; flag-off keeps its old dependencies."""
+
+    if not settings.flags.server_session_memory:
+        return None
+    identity_service = get_identity_service(settings)
+    return optional_authenticated_or_api_key(
+        request=request,
+        x_api_key=x_api_key,
+        settings=settings,
+        identity_service=identity_service,
+    )
+
+
+def get_session_message_service(
+    container: Container = Depends(get_container),
+    settings: Settings = Depends(get_settings),
+    principal: IdentityPrincipal | None = Depends(resolve_session_principal),
+) -> SessionMessageService:
+    owned_mode = settings.flags.server_session_memory
+    if owned_mode and principal is None:
         raise HTTPException(
-            status_code=501,
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="authentication required",
+        )
+
+    store = getattr(container, "session_message_store", None)
+    # Existing tests and deployment seams may inject only state_sessions. Keep
+    # that dependency-injection shape while routing every operation through the
+    # new store/service boundary.
+    if store is None and getattr(container, "state_sessions", None) is not None:
+        store = SqliteSessionMessageStore(container.state_sessions)
+    if store is None:
+        raise HTTPException(
+            status_code=status.HTTP_501_NOT_IMPLEMENTED,
             detail={
                 "code": "persistence_unavailable",
-                "phase": "P1-2",
+                "phase": "QR-02",
                 "message": "server-side sessions require PERSISTENCE_BACKEND=sqlite",
             },
         )
-    return container.state_sessions
+    return SessionMessageService(
+        store,
+        owned_mode=owned_mode,
+        actor_id=principal.user_id if principal is not None else None,
+    )
 
 
-def _to_session_dto(row: SessionRow) -> SessionDTO:
+def _to_session_dto(record: StoredConversationSession) -> SessionDTO:
     return SessionDTO(
-        session_id=row.session_id,
-        session_type=row.session_type,  # type: ignore[arg-type]
-        title=row.title,
-        created_at=row.created_at,
-        updated_at=row.updated_at,
+        session_id=record.session_id,
+        session_type=record.session_type,
+        title=record.title,
+        message_revision=record.message_revision,
+        created_at=record.created_at,
+        updated_at=record.updated_at,
     )
 
 
-def _to_message_dto(row: MessageRow) -> MessageDTO:
+def _to_message_dto(
+    record: StoredConversationMessage,
+    *,
+    session_revision: int | None = None,
+    idempotent_replay: bool = False,
+) -> MessageDTO:
     return MessageDTO(
-        message_id=row.message_id,
-        session_id=row.session_id,
-        role=row.role,  # type: ignore[arg-type]
-        content=row.content,
-        citations=row.citations_json,
-        request_id=row.request_id,
-        created_at=row.created_at,
+        message_id=record.message_id,
+        session_id=record.session_id,
+        role=record.role,
+        content=record.content,
+        citations=record.citations,
+        request_id=record.request_id,
+        ordinal=record.ordinal,
+        session_revision=session_revision,
+        idempotent_replay=idempotent_replay,
+        delivery_status=record.delivery_status,
+        error_code=record.error_code,
+        created_at=record.created_at,
     )
+
+
+def _to_append_dto(result: AppendedConversationMessage) -> MessageDTO:
+    return _to_message_dto(
+        result.message,
+        session_revision=result.session_revision,
+        idempotent_replay=result.idempotent_replay,
+    )
+
+
+def _run(operation: Callable[[], T]) -> T:
+    try:
+        return operation()
+    except SessionNotFound as exc:
+        raise HTTPException(status_code=404, detail="session not found") from exc
+    except SessionIdUnavailable as exc:
+        raise HTTPException(status_code=409, detail="session id unavailable") from exc
+    except IdempotencyConflict as exc:
+        raise HTTPException(status_code=409, detail="idempotency key payload conflict") from exc
+    except SessionRevisionConflict as exc:
+        raise HTTPException(
+            status_code=409,
+            detail={
+                "code": "session_revision_conflict",
+                "expected_revision": exc.expected_revision,
+                "current_revision": exc.current_revision,
+            },
+        ) from exc
+    except OwnedMessageInputRequired as exc:
+        raise HTTPException(
+            status_code=422,
+            detail={
+                "code": "owned_message_input_required",
+                "required_fields": ["idempotency_key", "expected_revision"],
+            },
+        ) from exc
 
 
 @router.get("", response_model=list[SessionDTO])
 def list_sessions(
-    session_type: SessionType | None = None, container: Container = Depends(get_container)
+    session_type: SessionType | None = None,
+    service: SessionMessageService = Depends(get_session_message_service),
 ) -> list[SessionDTO]:
-    """Newest-updated first; optional type filter (the two rails query their
-    own pool: /dialogue lists dialogue, /qa lists qa)."""
-    sessions = _sessions_or_501(container)
-    with sessions() as session:
-        stmt = select(SessionRow).order_by(SessionRow.updated_at.desc())
-        if session_type is not None:
-            stmt = stmt.where(SessionRow.session_type == session_type)
-        rows = session.scalars(stmt).all()
-        return [_to_session_dto(row) for row in rows]
+    return [_to_session_dto(item) for item in service.list_sessions(session_type)]
 
 
 @router.post("", response_model=SessionDTO, status_code=201)
 def create_session(
-    req: CreateSessionRequest, container: Container = Depends(get_container)
+    req: CreateSessionRequest,
+    service: SessionMessageService = Depends(get_session_message_service),
 ) -> SessionDTO:
-    sessions = _sessions_or_501(container)
-    with sessions() as session:
-        now = _now_iso()
-        row = SessionRow(
-            session_id=req.session_id or uuid.uuid4().hex,
-            session_type=req.session_type,
-            title=req.title,
-            created_at=now,
-            updated_at=now,
+    return _to_session_dto(
+        _run(
+            lambda: service.create_session(
+                session_type=req.session_type,
+                title=req.title,
+                session_id=req.session_id,
+            )
         )
-        session.add(row)
-        session.commit()
-        return _to_session_dto(row)
+    )
 
 
 @router.patch("/{session_id}", response_model=SessionDTO)
 def rename_session(
-    session_id: str, req: RenameSessionRequest, container: Container = Depends(get_container)
+    session_id: str,
+    req: RenameSessionRequest,
+    service: SessionMessageService = Depends(get_session_message_service),
 ) -> SessionDTO:
-    sessions = _sessions_or_501(container)
-    with sessions() as session:
-        row = session.get(SessionRow, session_id)
-        if row is None:
-            raise HTTPException(status_code=404, detail="session not found")
-        row.title = req.title
-        row.updated_at = _now_iso()
-        session.commit()
-        return _to_session_dto(row)
+    return _to_session_dto(_run(lambda: service.rename_session(session_id, req.title)))
 
 
 @router.delete("/{session_id}", status_code=204)
-def delete_session(session_id: str, container: Container = Depends(get_container)) -> None:
-    """Hard-delete session + its messages (local-tool scale; soft-delete is
-    not warranted until there are users to protect from each other)."""
-    sessions = _sessions_or_501(container)
-    with sessions() as session:
-        row = session.get(SessionRow, session_id)
-        if row is None:
-            raise HTTPException(status_code=404, detail="session not found")
-        session.execute(delete(MessageRow).where(MessageRow.session_id == session_id))
-        session.delete(row)
-        session.commit()
+def delete_session(
+    session_id: str,
+    service: SessionMessageService = Depends(get_session_message_service),
+) -> None:
+    _run(lambda: service.delete_session(session_id))
 
 
 @router.get("/{session_id}/messages", response_model=list[MessageDTO])
 def list_messages(
-    session_id: str, limit: int = 200, container: Container = Depends(get_container)
+    session_id: str,
+    limit: int = Query(default=200, ge=1, le=500),
+    service: SessionMessageService = Depends(get_session_message_service),
 ) -> list[MessageDTO]:
-    """Oldest→newest (render order). 404 when the session is unknown."""
-    sessions = _sessions_or_501(container)
-    with sessions() as session:
-        if session.get(SessionRow, session_id) is None:
-            raise HTTPException(status_code=404, detail="session not found")
-        rows = session.scalars(
-            select(MessageRow)
-            .where(MessageRow.session_id == session_id)
-            .order_by(MessageRow.created_at, MessageRow.message_id)
-            .limit(limit)
-        ).all()
-        return [_to_message_dto(row) for row in rows]
+    return [
+        _to_message_dto(item)
+        for item in _run(lambda: service.list_messages(session_id, limit=limit))
+    ]
+
+
+@router.get("/{session_id}/memory-capability", response_model=SessionMemoryCapabilityDTO)
+def memory_capability(
+    session_id: str,
+    service: SessionMessageService = Depends(get_session_message_service),
+    settings: Settings = Depends(get_settings),
+) -> SessionMemoryCapabilityDTO:
+    try:
+        mode = effective_server_memory_mode(settings)
+    except ServerMemoryConfigurationError as exc:
+        raise HTTPException(status_code=503, detail="server memory configuration invalid") from exc
+    if mode == "disabled":
+        _run(lambda: service.list_messages(session_id, limit=1))
+        revision = service.current_revision(session_id)
+        active = False
+    else:
+        state = _run(lambda: service.turn_state(session_id))
+        revision = state.session_revision
+        active = state.active
+    return SessionMemoryCapabilityDTO(
+        session_id=session_id,
+        enabled=mode != "disabled",
+        mode=mode,
+        session_revision=revision,
+        turn_state="in_progress" if active else "ready",
+        client_history_required=mode != "primary",
+        client_message_writes_allowed=mode != "primary",
+        expected_revision_required=mode == "primary",
+    )
 
 
 @router.post("/{session_id}/messages", response_model=MessageDTO, status_code=201)
 def append_message(
-    session_id: str, req: AppendMessageRequest, container: Container = Depends(get_container)
+    session_id: str,
+    req: AppendMessageRequest,
+    service: SessionMessageService = Depends(get_session_message_service),
 ) -> MessageDTO:
-    """Also bumps the session's updated_at (drives list ordering)."""
-    sessions = _sessions_or_501(container)
-    with sessions() as session:
-        session_row = session.get(SessionRow, session_id)
-        if session_row is None:
-            raise HTTPException(status_code=404, detail="session not found")
-        now = _now_iso()
-        row = MessageRow(
-            message_id=uuid.uuid4().hex,
-            session_id=session_id,
-            role=req.role,
-            content=req.content,
-            citations_json=req.citations,
-            request_id=req.request_id,
-            created_at=now,
+    return _to_append_dto(
+        _run(
+            lambda: service.append_message(
+                session_id,
+                role=req.role,
+                content=req.content,
+                citations=req.citations,
+                request_id=req.request_id,
+                idempotency_key=req.idempotency_key,
+                expected_revision=req.expected_revision,
+            )
         )
-        session.add(row)
-        session_row.updated_at = now
-        session.commit()
-        return _to_message_dto(row)
+    )

@@ -96,6 +96,95 @@ class OverviewPayload(CamelModel):
     kb_health: list[OverviewKbHealth]
 
 
+# --- Live knowledge-base runtime snapshot -----------------------------------
+
+KnowledgeBaseRuntimeHealth = Literal["healthy", "indexing", "degraded", "empty"]
+KnowledgeBaseDocumentState = Literal[
+    "active",
+    "staged_only",
+    "multi_collection",
+    "missing",
+    "processing",
+    "failed",
+]
+
+
+class KnowledgeBaseCollectionStat(CamelModel):
+    collection: str
+    chunk_count: int
+    roles: list[str] = Field(default_factory=list)
+
+
+class KnowledgeBaseRuntimeDocument(CamelModel):
+    job_id: str
+    file_id: str
+    filename: str
+    content_type: str
+    content_hash: str | None = None
+    status: str
+    stage: str | None = None
+    progress: int
+    enabled: bool
+    error: str | None = None
+    created_at: str
+    updated_at: str
+    active_chunk_count: int
+    stored_chunk_count: int
+    unique_chunk_count: int
+    collection_stats: list[KnowledgeBaseCollectionStat] = Field(default_factory=list)
+    data_state: KnowledgeBaseDocumentState
+    retrievable: bool
+
+
+class KnowledgeBaseRuntimeIndex(CamelModel):
+    index_id: str
+    version: int
+    collection: str
+    status: str
+    chunk_count: int
+    embedding_fingerprint: str
+    created_at: str
+    activated_at: str | None = None
+
+
+class KnowledgeBaseRuntimeItem(CamelModel):
+    kb_id: str
+    name: str
+    registry_collection: str
+    active_collection: str
+    staging_collection: str
+    health: KnowledgeBaseRuntimeHealth
+    health_note: str
+    file_count: int
+    ready_file_count: int
+    processing_file_count: int
+    attention_file_count: int
+    active_chunk_count: int
+    stored_chunk_count: int
+    unique_chunk_count: int
+    created_at: str | None = None
+    updated_at: str | None = None
+    documents: list[KnowledgeBaseRuntimeDocument] = Field(default_factory=list)
+    indexes: list[KnowledgeBaseRuntimeIndex] = Field(default_factory=list)
+
+
+class KnowledgeBaseRuntimeKpis(CamelModel):
+    total_knowledge_bases: int
+    healthy_knowledge_bases: int
+    indexing_knowledge_bases: int
+    attention_documents: int
+
+
+class KnowledgeBaseRuntimeSnapshot(CamelModel):
+    generated_at: str
+    source: Literal["runtime_state"] = "runtime_state"
+    persistence_backend: str
+    embedding_model: str
+    embedding_fingerprint: str
+    kpis: KnowledgeBaseRuntimeKpis
+    knowledge_bases: list[KnowledgeBaseRuntimeItem] = Field(default_factory=list)
+
+
 # --- P3-1: model experiments --------------------------------------------------
 
 

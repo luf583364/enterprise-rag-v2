@@ -1,6 +1,7 @@
 import { defineStore } from "pinia";
 import { computed, ref } from "vue";
 import { sessionsApi } from "@/api/sessions";
+import { useAuthStore } from "@/stores/auth";
 import type { SessionDTO } from "@/types/sessions";
 
 export interface ChatSession {
@@ -24,6 +25,7 @@ const DEFAULT_QA_SESSION_ID = "default";
 const DEFAULT_DIALOGUE_SESSION_ID = "dialogue-default";
 
 export const useSessionsStore = defineStore("sessions", () => {
+  const auth = useAuthStore();
   const sessions = ref<ChatSession[]>([defaultSession("qa"), defaultSession("dialogue")]);
   const activeSessionIds = ref<Record<SessionType, string>>({
     dialogue: DEFAULT_DIALOGUE_SESSION_ID,
@@ -63,7 +65,10 @@ export const useSessionsStore = defineStore("sessions", () => {
     // already usable; mirroring to the server is best-effort and must never
     // block or fail the local create (backend 501 / offline both silent).
     void sessionsApi
-      .create({ session_id: next.id, session_type: next.type, title: next.title })
+      .create(
+        { session_id: next.id, session_type: next.type, title: next.title },
+        auth.normalizedApiKey,
+      )
       .catch(() => {});
     return next;
   }
@@ -76,7 +81,7 @@ export const useSessionsStore = defineStore("sessions", () => {
     }
     hydrationStarted = true;
     try {
-      const remote = await sessionsApi.list();
+      const remote = await sessionsApi.list(undefined, auth.normalizedApiKey);
       if (remote.length === 0) {
         return;
       }
@@ -108,7 +113,9 @@ export const useSessionsStore = defineStore("sessions", () => {
       return false;
     }
     session.title = nextTitle;
-    void sessionsApi.rename(sessionId, { title: nextTitle }).catch(() => {});
+    void sessionsApi
+      .rename(sessionId, { title: nextTitle }, auth.normalizedApiKey)
+      .catch(() => {});
     return true;
   }
 
@@ -124,7 +131,7 @@ export const useSessionsStore = defineStore("sessions", () => {
       };
     }
 
-    void sessionsApi.remove(sessionId).catch(() => {});
+    void sessionsApi.remove(sessionId, auth.normalizedApiKey).catch(() => {});
 
     const type = session.type;
     const typedSessions = sessionsByType(type);

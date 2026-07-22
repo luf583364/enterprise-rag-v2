@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import calendar
 import re
-from datetime import date
+from datetime import date, timedelta
 from enum import Enum
 from typing import Literal
 
@@ -57,6 +57,11 @@ _FULL_DATE_RANGE_RE = re.compile(
     r"(?:到|至|[-~])\s*"
     r"((?:19|20)\d{2})\s*年\s*(\d{1,2})\s*月\s*(\d{1,2})\s*日?"
 )
+_SAME_YEAR_DATE_RANGE_RE = re.compile(
+    r"((?:19|20)\d{2})\s*年\s*(\d{1,2})\s*月\s*(\d{1,2})\s*(?:日|号)?\s*"
+    r"(?:到|至|[-~])\s*"
+    r"(\d{1,2})\s*月\s*(\d{1,2})\s*(?:日|号)?"
+)
 _YEAR_RANGE_RE = re.compile(r"((?:19|20)\d{2})\s*年?\s*(?:到|至|[-~])\s*((?:19|20)\d{2})\s*年?")
 _QUARTER_RE = re.compile(
     r"((?:19|20)\d{2})\s*年?\s*(?:第\s*)?([一二三四1-4])\s*(?:季度|季)|"
@@ -67,6 +72,9 @@ _MONTH_RE = re.compile(
 )
 _HALF_YEAR_RE = re.compile(r"((?:19|20)\d{2})\s*年?\s*(上|下)\s*半(?:年|年度)")
 _RECENT_MONTHS_RE = re.compile(r"(?:最近|近)\s*(\d{1,2})\s*个?月")
+_RELATIVE_COUNT_RE = re.compile(
+    r"(?:最近|近|过去)\s*([一二三四五六七八九十百\d]{1,4})\s*个?\s*(天|日|周|月|年)"
+)
 
 _CHINESE_MONTHS = {
     "一": 1,
@@ -83,9 +91,45 @@ _CHINESE_MONTHS = {
     "十二": 12,
 }
 _QUARTERS = {"一": 1, "二": 2, "三": 3, "四": 4}
+_CHINESE_NUMBERS = {
+    "一": 1,
+    "二": 2,
+    "三": 3,
+    "四": 4,
+    "五": 5,
+    "六": 6,
+    "七": 7,
+    "八": 8,
+    "九": 9,
+    "十": 10,
+    "十一": 11,
+    "十二": 12,
+}
+_RELATIVE_PERIOD_TOKENS = (
+    "今天",
+    "昨天",
+    "本周",
+    "上周",
+    "本月",
+    "上月",
+    "上个月",
+    "本季度",
+    "上季度",
+    "今年",
+    "本年",
+    "去年",
+    "前年",
+    "去年同期",
+)
 
 
-def resolve_time_expression(text: str, *, reference_date: date) -> TimeResolution:
+def resolve_time_expression(
+    text: str,
+    *,
+    reference_date: date,
+    compact_same_year_ranges: bool = False,
+    relative_periods: bool = False,
+) -> TimeResolution:
     """Parse only approved deterministic period forms.
 
     The reference date is the governed source cutoff, never wall-clock today.
@@ -104,6 +148,22 @@ def resolve_time_expression(text: str, *, reference_date: date) -> TimeResolutio
             time_range=TimeRange(period_type="custom", start=start, end=end),
             granularity=granularity,
         )
+
+    same_year_range = _SAME_YEAR_DATE_RANGE_RE.search(normalized)
+    if same_year_range and compact_same_year_ranges:
+        year = int(same_year_range.group(1))
+        start = _safe_date(year, int(same_year_range.group(2)), int(same_year_range.group(3)))
+        end = _safe_date(year, int(same_year_range.group(4)), int(same_year_range.group(5)))
+        if end < start:
+            start, end = end, start
+        return TimeResolution(
+            time_range=TimeRange(period_type="custom", start=start, end=end),
+            granularity=granularity,
+        )
+    if same_year_range:
+        # Fail closed while the capability is disabled. Falling through to the
+        # generic year parser would silently widen 03-05..03-10 to all of 2020.
+        return TimeResolution(granularity=granularity, missing_slots=["time_range"])
 
     years = [int(value) for value in _YEAR_RE.findall(normalized)]
     if _is_explicit_comparison(normalized) and len(years) >= 2:
@@ -142,6 +202,16 @@ def resolve_time_expression(text: str, *, reference_date: date) -> TimeResolutio
             ),
             granularity=granularity,
         )
+
+    if relative_periods:
+        relative = _resolve_relative_period(
+            normalized,
+            reference_date=reference_date,
+            granularity=granularity,
+        )
+        if relative is not None:
+            return relative
+
     if (
         any(token in normalized for token in ("季度", "q1", "q2", "q3", "q4"))
         and "本季度" not in normalized
@@ -220,6 +290,13 @@ def resolve_time_expression(text: str, *, reference_date: date) -> TimeResolutio
     return TimeResolution(granularity=granularity, missing_slots=["time_range"])
 
 
+def contains_relative_period_expression(text: str) -> bool:
+    normalized = text.strip()
+    return any(token in normalized for token in _RELATIVE_PERIOD_TOKENS) or bool(
+        _RELATIVE_COUNT_RE.search(normalized)
+    )
+
+
 def _requested_granularity(text: str) -> TimeGranularity | None:
     if any(token in text for token in ("按月", "逐月", "每月", "各月", "月度")):
         return TimeGranularity.month
@@ -241,6 +318,179 @@ def _is_explicit_comparison(text: str) -> bool:
 
 def _year_range(year: int) -> TimeRange:
     return TimeRange(period_type="year", start=date(year, 1, 1), end=date(year, 12, 31))
+
+
+def _resolve_relative_period(
+    text: str,
+    *,
+    reference_date: date,
+    granularity: TimeGranularity | None,
+) -> TimeResolution | None:
+    """Resolve approved relative periods against a governed source cutoff."""
+
+    if "去年同期" in text:
+        shifted_end = _shift_year(reference_date, -1)
+        previous = TimeRange(
+            period_type="custom",
+            start=date(shifted_end.year, 1, 1),
+            end=shifted_end,
+        )
+        if any(token in text for token in ("今年", "本年", "同比", "对比", "比较")):
+            return TimeResolution(
+                time_range=TimeRange(
+                    period_type="custom",
+                    start=date(reference_date.year, 1, 1),
+                    end=reference_date,
+                ),
+                comparison_time_range=previous,
+                granularity=granularity,
+            )
+        return TimeResolution(time_range=previous, granularity=granularity)
+
+    if "前年" in text:
+        return TimeResolution(
+            time_range=_year_range(reference_date.year - 2),
+            granularity=granularity,
+        )
+    if "去年" in text:
+        return TimeResolution(
+            time_range=_year_range(reference_date.year - 1),
+            granularity=granularity,
+        )
+    if any(token in text for token in ("今年", "本年")):
+        return TimeResolution(
+            time_range=TimeRange(
+                period_type="year",
+                start=date(reference_date.year, 1, 1),
+                end=reference_date,
+            ),
+            granularity=granularity,
+        )
+
+    if any(token in text for token in ("上个月", "上月")):
+        previous_month = _shift_month(reference_date.replace(day=1), -1)
+        return TimeResolution(
+            time_range=_calendar_month(previous_month.year, previous_month.month),
+            granularity=granularity,
+        )
+    if "本月" in text:
+        return TimeResolution(
+            time_range=TimeRange(
+                period_type="month",
+                start=reference_date.replace(day=1),
+                end=reference_date,
+            ),
+            granularity=granularity,
+        )
+
+    if "上季度" in text:
+        current_start_month = ((reference_date.month - 1) // 3) * 3 + 1
+        previous_anchor = _shift_month(date(reference_date.year, current_start_month, 1), -1)
+        return TimeResolution(
+            time_range=_calendar_quarter(previous_anchor.year, previous_anchor.month),
+            granularity=granularity,
+        )
+    if "本季度" in text:
+        start_month = ((reference_date.month - 1) // 3) * 3 + 1
+        return TimeResolution(
+            time_range=TimeRange(
+                period_type="quarter",
+                start=date(reference_date.year, start_month, 1),
+                end=reference_date,
+            ),
+            granularity=granularity,
+        )
+
+    if "上周" in text:
+        current_week_start = reference_date - timedelta(days=reference_date.weekday())
+        start = current_week_start - timedelta(days=7)
+        return TimeResolution(
+            time_range=TimeRange(period_type="week", start=start, end=start + timedelta(days=6)),
+            granularity=granularity,
+        )
+    if "本周" in text:
+        return TimeResolution(
+            time_range=TimeRange(
+                period_type="week",
+                start=reference_date - timedelta(days=reference_date.weekday()),
+                end=reference_date,
+            ),
+            granularity=granularity,
+        )
+    if "昨天" in text:
+        target = reference_date - timedelta(days=1)
+        return TimeResolution(
+            time_range=TimeRange(period_type="day", start=target, end=target),
+            granularity=granularity,
+        )
+    if "今天" in text:
+        return TimeResolution(
+            time_range=TimeRange(period_type="day", start=reference_date, end=reference_date),
+            granularity=granularity,
+        )
+
+    count_match = _RELATIVE_COUNT_RE.search(text)
+    if count_match:
+        count = max(1, min(_parse_positive_count(count_match.group(1)), 3660))
+        unit = count_match.group(2)
+        if unit in {"天", "日"}:
+            start = reference_date - timedelta(days=count - 1)
+            range_granularity = granularity or TimeGranularity.day
+        elif unit == "周":
+            start = reference_date - timedelta(days=count * 7 - 1)
+            range_granularity = granularity or TimeGranularity.week
+        elif unit == "月":
+            count = min(count, 120)
+            start = _shift_month(reference_date.replace(day=1), -(count - 1))
+            range_granularity = granularity or TimeGranularity.month
+        else:
+            count = min(count, 20)
+            start = date(reference_date.year - count + 1, 1, 1)
+            range_granularity = granularity or TimeGranularity.year
+        return TimeResolution(
+            time_range=TimeRange(period_type="custom", start=start, end=reference_date),
+            granularity=range_granularity,
+        )
+    return None
+
+
+def _calendar_month(year: int, month: int) -> TimeRange:
+    return TimeRange(
+        period_type="month",
+        start=date(year, month, 1),
+        end=date(year, month, calendar.monthrange(year, month)[1]),
+    )
+
+
+def _calendar_quarter(year: int, month: int) -> TimeRange:
+    start_month = ((month - 1) // 3) * 3 + 1
+    end_month = start_month + 2
+    return TimeRange(
+        period_type="quarter",
+        start=date(year, start_month, 1),
+        end=date(year, end_month, calendar.monthrange(year, end_month)[1]),
+    )
+
+
+def _shift_year(value: date, years: int) -> date:
+    target_year = value.year + years
+    day = min(value.day, calendar.monthrange(target_year, value.month)[1])
+    return date(target_year, value.month, day)
+
+
+def _parse_positive_count(value: str) -> int:
+    if value.isdigit():
+        return int(value)
+    if value in _CHINESE_NUMBERS:
+        return _CHINESE_NUMBERS[value]
+    if value.startswith("十") and len(value) == 2:
+        return 10 + _CHINESE_NUMBERS[value[1]]
+    if value.endswith("十") and len(value) == 2:
+        return _CHINESE_NUMBERS[value[0]] * 10
+    if "十" in value and len(value) == 3:
+        tens, ones = value.split("十", 1)
+        return _CHINESE_NUMBERS[tens] * 10 + _CHINESE_NUMBERS[ones]
+    raise ValueError("unsupported relative period count")
 
 
 def _safe_date(year: int, month: int, day: int) -> date:

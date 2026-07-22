@@ -27,6 +27,7 @@ def test_job_logs_contract_locked(monkeypatch: pytest.MonkeyPatch) -> None:
 
 def test_sessions_contract_locked(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("FF_V2_CHAT_API", "true")
+    monkeypatch.setenv("FF_V2_SERVER_SESSION_MEMORY", "false")
     from app.core import config
 
     config.get_settings.cache_clear()
@@ -99,6 +100,7 @@ def test_p1_2_sessions_roundtrip(tmp_path, monkeypatch: pytest.MonkeyPatch) -> N
     delete (204, messages gone), and verify rows survive a fresh session
     factory over the same DB file (restart contract)."""
     monkeypatch.setenv("FF_V2_CHAT_API", "true")
+    monkeypatch.setenv("FF_V2_SERVER_SESSION_MEMORY", "false")
     from app.core import config
 
     config.get_settings.cache_clear()

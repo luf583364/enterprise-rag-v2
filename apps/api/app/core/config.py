@@ -7,8 +7,9 @@ from __future__ import annotations
 
 from functools import lru_cache
 from pathlib import Path
+from typing import Literal
 
-from pydantic import AliasChoices, Field
+from pydantic import AliasChoices, Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 # repo root = enterprise-rag-v2/ (this file is apps/api/app/core/config.py)
@@ -31,6 +32,9 @@ class FeatureFlags(BaseSettings):
     # correction) are additionally gated. Turning this off returns to the
     # pre-shared-context RAG chain without changing its memory, logs, or SSE.
     conversation_memory_actions: bool = False
+    # Actor-owned, revisioned, idempotent server session persistence. This is
+    # only the storage foundation in QR-02; QR-03 controls memory read cutover.
+    server_session_memory: bool = False
     # Batch 02 compiler/controller seam. It remains disabled until a later
     # orchestrator wires signed plans into the chat path.
     agent_run_planner: bool = False
@@ -47,9 +51,52 @@ class FeatureFlags(BaseSettings):
     # Batch 04 VAS-only inline/report delivery planning.
     agent_run_delivery: bool = False
     table_facts: bool = False
+    # Exact model/grade/standard identifiers supplement semantic retrieval.
+    # Off restores the previous vector-only candidate ordering.
+    identifier_hybrid_retrieval: bool = False
     db: bool = False
+    # Deterministic answer-facing table labels, formats and progressive reveal
+    # metadata. It runs only after DB result policy; off emits the legacy table.
+    table_presentation_v1: bool = False
+    # Exact-name, parameterized waybill lookup. It is independently reversible
+    # and never enables arbitrary filters or free-form SQL.
+    driver_waybill_lookup_v1: bool = False
+    # Same-year compact Chinese date ranges and the bounded "销售数据" alias.
+    # Disabled mode refuses the new form instead of widening it to a year.
+    compact_date_range_v1: bool = False
+    # Source-cutoff-relative periods shared by top routing, analytics and
+    # report-from-analysis delivery. No wall-clock fallback is permitted.
+    relative_time_v1: bool = False
     observability: bool = False
+    # QR-04 typed parent-child lineage. Requires the observability sink; it
+    # records only bounded schema/hash/ref/count/reason/status/duration fields.
+    trace_lineage: bool = False
+    # QR-05 encrypted, actor-projected replay capture. Requires SQLite and a
+    # separately supplied REPLAY_ENCRYPTION_KEY; it never bypasses read audit.
+    restricted_replay: bool = False
+    # QR-06 trusted ingress envelope. Requires authenticated identity,
+    # actor-owned sessions, an active verified release, and frozen registries.
+    # Turning it off restores the existing ChatRequest entry path unchanged.
+    query_envelope_v1: bool = False
+    # QR-08 governed semantic Goal construction. It consumes the one shared
+    # ContextPacket and stops before Execution; off preserves the old router.
+    goal_routing_v1: bool = False
+    # QR-08 request-scoped authorization intersection. It may only narrow
+    # Goals/resources and cannot bypass role, source, row or field policies.
+    authorized_scope_grant: bool = False
+    # QR-09 actor/session-bound, expiring and bounded clarification state.
+    # Off preserves the existing stateless clarification behavior.
+    pending_route_state: bool = False
+    # QR-10 observes RoutePlan outcomes without affecting legacy execution.
+    route_plan_shadow: bool = False
+    # QR-11 makes a validated RoutePlan authoritative at the Execution seam.
+    # Off is the one-switch rollback to the existing router and execution path.
+    route_plan_v1: bool = False
     ui: bool = False
+    # Read-only, database-backed knowledge-base operations snapshot. It never
+    # grants retrieval scope or mutates an index; off makes the console fail
+    # closed instead of falling back to demonstration data.
+    kb_runtime_console: bool = False
     report_pdf: bool = False
 
 
@@ -95,6 +142,21 @@ class Settings(BaseSettings):
     # durable store that survives restarts.
     persistence_backend: str = "memory"
     database_url: str = f"sqlite:///{(_REPO_ROOT / 'data' / 'app.db').as_posix()}"
+    # QR-03 is inert unless the feature flag is also enabled. Shadow compares
+    # safe projections while keeping client history authoritative; primary
+    # makes the owned server session the only context source and writer.
+    server_session_memory_mode: Literal["disabled", "shadow", "primary"] = "disabled"
+    session_memory_max_turns: int = Field(default=40, ge=2, le=500)
+    session_memory_max_tokens: int = Field(default=4000, ge=128, le=128_000)
+    session_memory_turn_lease_seconds: int = Field(default=300, ge=30, le=3600)
+    # QR-09 bounded clarification. The feature flag is the runtime gate; these
+    # values are inert when it is disabled.
+    pending_route_max_attempts: int = Field(default=2, ge=1, le=5)
+    pending_route_ttl_seconds: int = Field(default=600, ge=30, le=86_400)
+    # QR-05 encrypted replay lifetime. The encryption key intentionally is not
+    # a Settings field so settings dumps/health responses cannot disclose it.
+    replay_retention_days: int = Field(default=7, ge=1, le=365)
+    replay_encryption_key: SecretStr = Field(default=SecretStr(""), exclude=True)
     # P4-A observability is append-only JSONL and stays off unless
     # FF_V2_OBSERVABILITY=true. The directory contains no secrets or raw DB slot
     # values; records are sanitized before writing.
@@ -110,7 +172,8 @@ class Settings(BaseSettings):
     # TM-3 advanced PDF (heavy deps, off by default — text-first + the needs_ocr
     # terminal state stay the default). Set a provider AND install the matching
     # optional extra to enable: ocr_provider=rapidocr (pip install -e .[ocr]),
-    # pdf_table_provider=pdfplumber (pip install -e .[pdf_tables]). Empty = off.
+    # pdf_table_provider=pymupdf uses the core dependency; pdfplumber needs
+    # pip install -e .[pdf_tables]. Empty = off.
     ocr_provider: str = ""
     pdf_table_provider: str = ""
     ocr_lang: str = "ch"

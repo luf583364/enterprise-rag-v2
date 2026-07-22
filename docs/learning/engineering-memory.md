@@ -740,3 +740,219 @@
 ### 60 秒面试表达
 
 > 我把报告从卡片堆叠改造成管理层叙事模板，但事实边界没有变：所有页面、PDF、XLSX 和对话摘要都只读冻结 Snapshot/RenderModel。模板根据实际 KPI、趋势、产品、客户、区域、异常和明细动态生成，不存在的维度直接跳页；异常只描述现象，后续关注只列证据和待业务确认。这样既有稳定版式，又避免为了填满十页而编造数据。
+
+## 2026-07-20｜Query Routing QR-01～QR-08 可信主干
+
+### 解决的问题
+
+- 原产品的用户输入、客户端历史、旧 doc/db/hybrid/chat 路由和执行路径耦合，难以在客户数据库接入前证明身份可信、权限不扩张、记忆唯一和全链可审计。
+- RAG、经营分析和报告如果继续分别扩展，会产生多条编排链、双记忆、重复引用映射和客户定制分叉。
+
+### 做了什么
+
+- 冻结 `Query Routing -> Execution -> Evidence -> Analysis` 四层主链和不可绕过控制面，客户差异只允许进入 Runtime Data Profile、来源绑定和 adapter。
+- QR-01 冻结 QueryEnvelope/RoutePlan/Goal/Scope 合同；QR-02/03 建立 actor-owned 服务端会话、revision、幂等单写和短期记忆 Shadow/Primary 迁移。
+- QR-04/05 建立安全 Trace lineage 与 AES-256-GCM Restricted Replay，普通 Trace 无载荷，受限读取强制能力、purpose 和持久审计。
+- QR-06 将认证身份、owned session、release 和六类运行版本冻结为服务端 QueryEnvelope，再无损适配旧聊天链。
+- QR-07/08 建立客户无关 Goal Registry、纯 RoutePlanValidator、LLM 多 Goal 候选、确定性槽位冲突处理和请求级 AuthorizedScopeGrant。
+- 所有新增能力按统一配置标准落入 typed 默认关闭字段、根 `.env` 中文注释、example 安全默认、YAML 镜像、真实运行边界和启停回归。
+
+### 为什么这样设计
+
+- 靠近 query 的位置需要 LLM 理解非固定表达，但模型只能产候选；订单号、时间、实体、注册表和授权交集必须由确定性代码控制。
+- 记忆只在 Query Routing 读取一次，避免 Retrieval/Analysis 看到不同上下文；QueryEnvelope 固定信任和版本，RoutePlan 固定目标，ExecutionPlan 才固定工具和 DAG。
+- 普通 Trace 与 Replay 分层，既能日常定位阶段/原因，又不把 query、历史或客户数据行写入低门槛日志。
+- 新主干先作为可调用内部边界，后续先 Shadow 再切流，确保关闭 flag 后现有 RAG、业务查询、引用、日志和 SSE 原样可用。
+
+### 核心链路 / 关键文件
+
+- `docs/decisions/2026-07-20-four-layer-ragflow-capability-alignment.md`：四层职责、RAGFlow 能力取舍和客户 adapter 原则。
+- `apps/api/app/domain/query_routing/query_envelope.py`：服务端可信输入合同。
+- `apps/api/app/domain/query_routing/route_plan.py`：Goal/Scope/disposition 输出合同。
+- `apps/api/app/application/server_memory_service.py`：顶层短期记忆 Shadow/Primary 和服务端单写。
+- `apps/api/app/domain/observability/lineage.py`：无敏感载荷的有序 Trace。
+- `apps/api/app/domain/observability/replay.py`：受限 Replay 投影、schema 和读取合同。
+- `apps/api/app/application/goal_routing_service.py`：LLM 候选到受治理 Goal/Scope 的内部边界。
+- `apps/api/app/application/authorized_scope_service.py`：角色、Goal、来源、实体、资源与行列策略交集。
+- `apps/api/app/domain/query_routing/scope_grant.py`：不可变、可哈希、重试不可扩张的授权快照。
+
+### 验证证据
+
+- 测试：后端全量 `975 passed, 39 skipped`；前端 38 个文件、`125 passed`；QR-08 收尾专项 `45 passed`。
+- Gate：QR-07 已由 owner 进入 QR-08 的决定确认；QR-08 自动化和文档收尾完成，等待 owner 对角色/来源/partial/denied 的人工 Gate。
+- 接口 / 页面 / 重启验证：前端生产构建通过；未连接客户生产库，未切换 RoutePlan 主路径；两个 QR-08 开关写入本地 `.env=true`，修改后仍需重启 API 生效。
+
+### 我必须理解的技术点
+
+- `requested_resources` 不是授权；只有服务端 Grant 能进入后续执行控制面。
+- LLM Goal dependency 是业务语义依赖，不是工具顺序；single/composite DAG 仍只归 Execution。
+- Grant 的 identity/version/requested goals 不可变，授权集合、outcome 和 expiry 在重试中只能保持或收窄。
+- candidate 明文不进普通 Trace；Replay v3 的 candidate 权限与 query/history/Envelope 权限彼此独立。
+- Container 中存在服务不等于已切主路径，必须区分“内部可调用”“Shadow”“Primary”。
+
+### 当前边界与风险
+
+- QR-09 PendingRouteState、QR-10 Shadow、QR-11 主路径和 QR-12 客户冻结门尚未实施。
+- 当前仅 Smoke 来源；`customer_sales_prod` 为 draft，实体注册表为空，真实客户字段/策略/adapter 未确认。
+- 工作树包含大量未提交改动；正式合并前必须按合同、记忆、观测、入口、Goal/Scope 分批审查。
+
+### 60 秒面试表达
+
+> 我们没有直接重写现有 RAG，而是先建立一条可回滚的可信 Query Routing 主干。客户端请求先被转成服务端 QueryEnvelope，身份、会话 revision、release 和数据 profile 都不可伪造；短期记忆只读一次。LLM 只生成多 Goal 候选，订单号、时间和实体由确定性 resolver 覆盖冲突，再通过 Goal Registry 与角色、来源、实体、行列策略取交集生成不可扩张的 ScopeGrant。普通 Trace 只存 hash/ref/reason，敏感候选进入先授权投影再 AES-GCM 加密的 Replay。新服务先内部验证、再 Shadow、最后 Gate 切流，所以客户适配只换 adapter，不需要复制主干，也不会破坏现有 RAG、引用和 SSE。
+
+## 2026-07-21｜Query Routing QR-09～QR-12：从受控澄清到可回滚切流
+
+### 解决的问题
+
+- QR-01～QR-08 已能生成可信 Envelope、Goal 和 ScopeGrant，但缺少跨轮澄清状态、对旧 Router 的真实比较、到现有 Execution 的受控切换以及客户试点前冻结门。
+- 如果直接用新 RoutePlan 替换旧路由，一旦模型失败、复合 Goal 无法无损表达或授权过期，就可能静默回退到未授权旧执行。
+
+### 做了什么
+
+- QR-09 建立 actor/session 隔离、有 TTL/次数上限的 PendingRouteState；token 只存 hash，continuation 生成新 revision 并重新校验 Grant。
+- QR-10 建立 RoutePlan Shadow 和安全 comparison，仅记录 Goal/scope/reason/latency/hash/ref，不保存 query、history、SQL 或客户行。
+- QR-11 通过 `LegacyExecutionIntentAdapter` 把已验证 Goal 无损映射到现有 `doc/db/hybrid/chat/business` 执行接缝；无法无损表达、非 proceed 或 Grant 不匹配全部 fail closed。
+- QR-12 建立冻结 route eval、离线 pilot gate、配置/中文注释审计、试点清单和反向回滚顺序。
+- 三个运行开关 `FF_V2_PENDING_ROUTE_STATE`、`FF_V2_ROUTE_PLAN_SHADOW`、`FF_V2_ROUTE_PLAN_V1` 均有本地 true、example false、YAML 镜像和真实启停边界。
+
+### 为什么这样设计
+
+- 澄清状态是路由计划的受治理 continuation，不是无界聊天记忆；每轮都必须保持 lineage 并重新确认权限没有扩大。
+- Shadow 先证明新旧差异和性能，再由 owner 签阈值；没有连续实际样本时，自动门禁必须返回 INCOMPLETE。
+- 主切换只替换 Query Routing 到 Execution 的 typed seam，不重写成熟 RAG/DB/analytics 工具，缩小回归面并保留一步回滚。
+- 主 RoutePlan 构建失败不能静默执行旧路径，否则 fail closed 的授权边界会被旧 Router 绕过。
+
+### 核心链路 / 关键文件
+
+- `apps/api/app/infrastructure/persistence/sqlite_pending_route_store.py`：Pending 安全状态与 actor/session 隔离。
+- `apps/api/app/application/route_clarification_service.py`：最多两轮澄清、resume/new-query 决策和 revision lineage。
+- `apps/api/app/application/route_plan_shadow_compare.py`：安全的新旧路由比较记录。
+- `apps/api/app/application/legacy_execution_intent_adapter.py`：RoutePlan 到旧执行意图的无损映射。
+- `scripts/smoke/query_routing_pilot_gate.py`：不接客户连接器的离线配置、产物和 comparison 门禁。
+- `docs/migration/query_routing_pilot_checklist.md`：Owner Gate、Shadow/性能门和回滚检查表。
+
+### 验证证据
+
+- 测试：Pending、clarification resume、Shadow、cutover、rollback、冻结 eval 和 pilot gate 定向测试通过。
+- Gate：24 个配置键镜像、6 个根 `.env` QR 主开关、中文注释和必要产物 PASS；无实际 comparison，因此自动门禁为 INCOMPLETE、Owner Gate 为 PENDING。
+- 接口 / 页面 / 重启验证：SQLite 持久化并创建真实 session 后，session message 返回 201、chat 返回 200；未连接客户数据库。
+
+### 我必须理解的技术点
+
+- Shadow on/main off：旧 Router 权威；main on：有效 RoutePlan 权威；release manifest 只固定 provenance，不会启动服务或创建会话。
+- Pending continuation 必须重新授权，旧 GrantRef 只是引用，不能作为永久权限。
+- `clarify/reject` 的正确行为是工具零调用和兼容终止事件，不是“先查再说没条件”。
+- rollback 只能恢复旧功能路径，不能关闭认证、行列策略、只读数据库、Evidence 验证、审计或 Trace。
+
+### 当前边界与风险
+
+- 缺少连续 RoutePlan Shadow 实际样本、owner 差异阈值、真实 LLM p50/p95 和完整反向回滚演练，不能批准客户试点。
+- 当前本地开关依赖 SQLite、认证、active release 和注册表；修改 `.env` 后必须重启 API。
+
+### 60 秒面试表达
+
+> 我把新路由从“能生成计划”推进到“能安全切流”。澄清不是无限对话，而是 actor/session 隔离、有 TTL 和最多两轮的 PendingRouteState，每次续接都重新验 Grant。新 RoutePlan 先在 Shadow 中和旧 Router 比较，只写安全 hash/ref/reason；主切换时再通过 typed adapter 无损映射到成熟的 doc/db/hybrid/chat/business 执行链。任何非 proceed、授权不一致或无法无损复合都在工具前 fail closed。最后用冻结评测、配置审计和 pilot gate 阻止没有真实 Shadow 样本的版本进入客户试点，并保留一个开关恢复旧 Router。
+
+## 2026-07-21｜受治理结构化数据交付与统一时间语义
+
+### 解决的问题
+
+- 数据库查询虽然已有权限、限行和脱敏，但前端同时渲染临时原始表与最终证据表，字段是物理列名，结果一次性出现，用户无法获得稳定可读的业务交付。
+- 显式日期、去年/前年/上个月等相对时间如果在分析和报告各解析一次，会产生周期漂移，也无法针对同一 source cutoff 重放。
+
+### 做了什么
+
+- 在 `apply_result_policy` 之后增加可选 Table Presentation，只消费已授权 `DbResultDTO`；Catalog 决定标题、中文字段、枚举替换和确定性格式。
+- 前端选定唯一 answer-facing 表格，先渲染表壳，再按有界批次 reveal 已接收行；明确它不是数据库 cursor/network streaming。
+- 建立显式任意日期区间、受治理相对时间和司机运单实体查询，不为示例日期或某个司机写特殊条件。
+- Query Routing、描述性分析、追问和报表共同消费同一 `TimeRange`；报表冻结已验证分析及其 period，不再次解析 query 或重查另一周期。
+- 新增 `FF_V2_TABLE_PRESENTATION_V1`、`FF_V2_DRIVER_WAYBILL_LOOKUP_V1`、`FF_V2_COMPACT_DATE_RANGE_V1`、`FF_V2_RELATIVE_TIME_V1`，支持独立回滚。
+
+### 为什么这样设计
+
+- 业务字段和枚举属于后端 Catalog 与数据治理，不能复制到前端或交给 LLM 猜，否则会发生语义漂移和脱敏旁路。
+- 展示层只能删除/重命名/格式化已批准字段，不能增加列、行或数据源；缺少元数据时回到旧受治理表格。
+- 相对时间必须绑定数据源 reference date，不能依赖客户端/服务器墙上时钟；这样同一 release/source cutoff 才可复现。
+- 真流式游标需要新的事务、取消、背压和 SSE row-batch 合同，应与纯展示节奏分开治理。
+
+### 核心链路 / 关键文件
+
+- `apps/api/app/domain/db/table_presentation.py`：已授权结果到 answer-facing 表格的确定性投影。
+- `apps/api/app/domain/generation/evidence_table.py`：Evidence 结果的结构化表格输出。
+- `apps/api/app/domain/analytics/time_model.py`：显式与相对时间的单一确定性来源。
+- `apps/api/app/domain/db/catalog.py`：字段、实体、格式与司机运单查询的受治理语义。
+- `apps/web/src/components/DynamicResultTable.vue`：唯一表格渲染和有界渐进 reveal。
+- `docs/decisions/2026-07-21-shared-relative-time-report-v1.md`：分析/报表共用 period 与快照边界。
+
+### 验证证据
+
+- 测试：table presentation、evidence/performance table、显式区间、relative time、driver waybill 和前端 DynamicResultTable 专项通过。
+- Gate：本地开关为 true，typed/example 默认 false，YAML 镜像与中文用途/依赖/回滚说明已同步。
+- 接口 / 页面 / 重启验证：实际订单查询只保留最终结构化表格；前端全量 39 文件、134 tests 与生产 build 通过。
+
+### 我必须理解的技术点
+
+- 先 policy、后 presentation；presentation 绝不能重新取数或还原已脱敏值。
+- `TimeRange` 只解析周期，不选择指标、来源、字段或 SQL，也不能扩大 ScopeGrant。
+- 报表复用的是 verified analysis snapshot，不是再次执行用户 query。
+- 渐进 reveal 是兼容旧 TableEvent 的 UI 能力；真网络流式必须另立版本化合同。
+
+### 当前边界与风险
+
+- 客户字段中文名、枚举、财务日历和 metric binding 必须 owner 审核；当前公历规则不能代表客户会计周期。
+- 结果规模扩大前仍需设计 row-batch SSE、取消、背压与游标生命周期。
+
+### 60 秒面试表达
+
+> 我们先把数据库结果通过行列策略、限行和脱敏，再进入可选的 Table Presentation；标题、中文字段、枚举和格式都来自后端 Catalog，前端只渲染唯一的最终表格并分批 reveal，关闭开关即可回到旧事件。时间方面，显式区间、上个月、去年、前年和滚动窗口统一解析成绑定 source cutoff 的 TimeRange，分析和报表共享它，报表只冻结 verified snapshot，不重复解析或重查。这样同时解决了可读性、重复展示、时间漂移和审计重放问题，又没有把 UI 渐进显示冒充成数据库流式游标。
+
+## 2026-07-21｜真实知识库运行态快照控制台
+
+### 解决的问题
+
+- 管理页的知识库数量、状态和 Chunk 数曾是样例或单一活动集合投影，无法解释“任务已解析但 Chunk=0”、staging 有数据或同一文件跨集合重复存储。
+- 前端分别调用多个接口会看到不同时点的数据，并可能自行推导 retrievable，形成新的事实源。
+
+### 做了什么
+
+- 建立只读 `GET /api/admin/knowledge-bases/runtime`，在后端同一快照中聚合知识库注册表、摄取任务、受管向量集合和索引版本。
+- 定义 active/stored/unique/collectionStats 四类计数，以及 active、staged_only、multi_collection、missing、processing、failed 状态。
+- `retrievable` 由后端统一判定：文件启用、任务 ready 且活动集合 Chunk > 0；前端禁止覆盖。
+- 未配置的 owner/tag/description/business version 明确显示空值，不用 mock 填满页面。
+- 接入真实数据后恢复原管理页 KPI、左列表、右详情/文档表格、桌面等高双栏和双列表分页，仅替换数据源和状态语义。
+- 新增 `FF_V2_KB_RUNTIME_CONSOLE`，关闭返回 503，前端不回退静态样例。
+
+### 为什么这样设计
+
+- job 状态、物理存储、活动索引和可检索性是不同事实；管理面必须表达索引生命周期，不能用一个“切片数”代替。
+- 一致快照和后端 owned derivation 避免浏览器用多个时点/多套规则拼出错误状态。
+- 控制台只读，不做索引激活、集合清理或检索，避免观测页面变成绕过治理的运维入口。
+
+### 核心链路 / 关键文件
+
+- `apps/api/app/application/knowledge_base_runtime_service.py`：多数据源只读聚合与运行态派生。
+- `apps/api/app/schemas/console.py`：版本化 runtime snapshot DTO。
+- `apps/api/app/api/console.py`：管理认证与 feature flag 边界。
+- `apps/web/src/modules/console/pages/KnowledgeBasesPage.vue`：原布局上的真实数据、状态与分页。
+- `docs/api/knowledge_base_runtime_snapshot_v1.md`：计数、状态、空值和安全语义。
+
+### 验证证据
+
+- 测试：后端专项 5 passed、管理端相关回归 24 passed；前端专项 4 passed、全量 134 passed；typecheck/build、定向 ESLint/Ruff 通过。
+- Gate：接口同时要求 UI flag、runtime console flag 和管理认证；关闭时 503，不允许 mock fallback。
+- 接口 / 页面 / 重启验证：TestClient 200，目标文件 active=13、stored=26、unique=13，页面展示真实 processing/multi-collection 事实。
+
+### 我必须理解的技术点
+
+- `activeChunkCount` 回答当前检索能看到多少；`storedChunkCount` 回答物理共存多少；`uniqueChunkCount` 回答去重后有多少事实单元。
+- job ready 不等于 active，staging 有 Chunk 不等于 retrievable，同一 Chunk 跨集合副本也不能重复计入 unique。
+- 管理页是观测投影，不应自动清 staging、激活版本或修改任务状态。
+
+### 当前边界与风险
+
+- 目标文件仍有 active/staging 双份物理 Chunk；必须通过正式索引生命周期决定清理，不能手工删行。
+- 最终布局已通过自动化与 build，但仍待用户截图级视觉验收；后端全量 Gate 受缺失 analytics DB 快照阻塞。
+
+### 60 秒面试表达
+
+> 一个 DOCX 显示“任务已解析、Chunk=0”时，我没有只改前端数字，而是只读核对 job、active index、staging 和物理向量，发现数据先只在 staging，重处理后又同时存在 active/staging。于是建立后端一致的 KnowledgeBaseRuntimeSnapshot，分别报告 active、stored、unique 和 collection role，并由后端统一判定 retrievable。前端保留原管理页布局，只填真实数据，关闭 flag 就明确 503 而不是回退 mock。这样控制台能诚实显示索引生命周期和重复副本，但自身不修改数据。

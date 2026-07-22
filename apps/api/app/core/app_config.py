@@ -15,7 +15,7 @@ from typing import Any, Literal
 
 import yaml
 from dotenv import dotenv_values
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 _REPO_ROOT = Path(__file__).resolve().parents[4]
 _API_CONFIG_DIR = _REPO_ROOT / "apps" / "api" / "config"
@@ -70,11 +70,24 @@ class QueryCatalogItemConfig(BaseModel):
     sensitive_fields: list[str] = Field(default_factory=list)
     row_filters: dict[str, str] = Field(default_factory=dict)
     role_fields: dict[str, list[str]] = Field(default_factory=dict)
+    presentation_title: str = ""
+    field_labels: dict[str, str] = Field(default_factory=dict)
+    field_formats: dict[str, Literal["text", "date", "datetime", "decimal_2"]] = Field(
+        default_factory=dict
+    )
 
 
 class GovernedQueryConfig(BaseModel):
     default_role: str = "system"
     catalog: list[QueryCatalogItemConfig] = Field(default_factory=list)
+
+
+class GoalRegistryConfig(BaseModel):
+    """Location of the customer-agnostic semantic Goal registry."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    registry_path: str = "config/goal_registry.example.yaml"
 
 
 class AppConfig(BaseModel):
@@ -99,6 +112,7 @@ class AppConfig(BaseModel):
     query_policy: dict[str, Any] = Field(default_factory=dict)
     answer_strategy: dict[str, Any] = Field(default_factory=dict)
     agent_run: dict[str, Any] = Field(default_factory=dict)
+    goal_registry: GoalRegistryConfig = Field(default_factory=GoalRegistryConfig)
     databases: dict[str, DatabaseSlotConfig] = Field(default_factory=dict)
     enum_labels: dict[str, dict[str, str]] = Field(default_factory=dict)
     governed_query: GovernedQueryConfig = Field(default_factory=GovernedQueryConfig)

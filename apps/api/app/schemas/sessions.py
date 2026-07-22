@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from typing import Any, Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 SessionType = Literal["dialogue", "qa"]
 
@@ -16,6 +16,7 @@ class SessionDTO(BaseModel):
     session_id: str
     session_type: SessionType
     title: str = ""
+    message_revision: int = 0
     created_at: str
     updated_at: str
 
@@ -40,6 +41,11 @@ class MessageDTO(BaseModel):
     content: str
     citations: list[dict[str, Any]] | None = None  # CitationItem dicts (frozen shape)
     request_id: str | None = None  # joins a message to its observability trace
+    ordinal: int | None = None
+    session_revision: int | None = None
+    idempotent_replay: bool = False
+    delivery_status: Literal["pending", "complete", "failed"] | None = None
+    error_code: str | None = None
     created_at: str
 
 
@@ -48,3 +54,19 @@ class AppendMessageRequest(BaseModel):
     content: str
     citations: list[dict[str, Any]] | None = None
     request_id: str | None = None
+    # Supplying both fields selects strict idempotent/optimistic writes. Omitting
+    # both keeps pre-QR-02 clients writable through an actor-scoped, atomic
+    # compatibility path. Supplying only one is rejected.
+    idempotency_key: str | None = Field(default=None, max_length=128)
+    expected_revision: int | None = Field(default=None, ge=0)
+
+
+class SessionMemoryCapabilityDTO(BaseModel):
+    session_id: str
+    enabled: bool
+    mode: Literal["disabled", "shadow", "primary"]
+    session_revision: int
+    turn_state: Literal["ready", "in_progress"]
+    client_history_required: bool
+    client_message_writes_allowed: bool
+    expected_revision_required: bool

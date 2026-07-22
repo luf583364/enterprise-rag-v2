@@ -3,6 +3,8 @@ import { renderToString } from "vue/server-renderer";
 import { describe, expect, it } from "vitest";
 
 import DynamicResultTable from "./DynamicResultTable.vue";
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 
 describe("DynamicResultTable", () => {
   it("renders arbitrary columns, rows, empty values and long objects", async () => {
@@ -33,5 +35,35 @@ describe("DynamicResultTable", () => {
     );
 
     expect(html).toContain("暂无结构化数据");
+  });
+
+  it("implements bounded progressive row reveal with accessible status", () => {
+    const source = readFileSync(
+      fileURLToPath(new URL("./DynamicResultTable.vue", import.meta.url)),
+      "utf8",
+    );
+
+    expect(source).toContain(':aria-busy="isRevealing"');
+    expect(source).toContain("visibleRowCount.value + Math.max(1, props.rowBatchSize)");
+    expect(source).toContain("}, 90);");
+    expect(source).toContain("@media (prefers-reduced-motion: reduce)");
+  });
+
+  it("wraps complete cell content and exposes an accessible bottom scrollbar", () => {
+    const source = readFileSync(
+      fileURLToPath(new URL("./DynamicResultTable.vue", import.meta.url)),
+      "utf8",
+    );
+    const cellRule = source.match(/\ntd \{\n  color:([\s\S]*?)\n\}/)?.[1] ?? "";
+
+    expect(source).toContain('tabindex="0"');
+    expect(source).toContain('aria-label="表格内容，可横向滚动查看所有列"');
+    expect(source).toContain("overflow-x: auto");
+    expect(source).toContain("scrollbar-gutter: stable");
+    expect(source).toContain(".result-table__scroll::-webkit-scrollbar");
+    expect(source).toContain("overflow-wrap: anywhere");
+    expect(cellRule).toContain("white-space: pre-wrap");
+    expect(cellRule).not.toContain("text-overflow: ellipsis");
+    expect(cellRule).not.toContain("overflow: hidden");
   });
 });

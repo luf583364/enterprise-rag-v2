@@ -51,6 +51,7 @@ feature_flags:
   context: false
   shared_context_tool: false
   conversation_memory_actions: false
+  server_session_memory: false
   agent_run_planner: false
   executor: false
   evidence_bundle: false
@@ -58,15 +59,51 @@ feature_flags:
   verified_snapshot: false
   agent_run_delivery: false
   table_facts: false
+  identifier_hybrid_retrieval: false
   db: false
+  table_presentation_v1: false
+  driver_waybill_lookup_v1: false
+  compact_date_range_v1: false
+  relative_time_v1: false
   observability: false
+  trace_lineage: false
+  restricted_replay: false
+  query_envelope_v1: false
+  goal_routing_v1: false
+  authorized_scope_grant: false
+  pending_route_state: false
+  route_plan_shadow: false
+  route_plan_v1: false
   ui: false
+  # 知识库运行态只读快照；依赖持久化注册表/任务/向量/索引版本，安全模板默认关闭。
+  kb_runtime_console: false
   report_pdf: false
 
 agent_run:
   # Smoke-only registry. Override this path in a private deployment after
   # owner approval; do not point it at customer production bindings by default.
   registry_path: config/agent_run_registry.example.yaml
+
+goal_registry:
+  # QR-07 语义目标注册表；仅含客户无关的目标、证据类型和阻塞槽位定义。
+  registry_path: config/goal_registry.example.yaml
+
+server_session_memory:
+  # 审计镜像；真正运行值只从根目录 .env 读取，功能开关关闭时本段不生效。
+  mode: shadow
+  max_turns: 40
+  max_tokens: 4000
+  turn_lease_seconds: 300
+
+# 安全模板默认关闭；密钥只允许由部署环境提供，不得写入本文件。
+restricted_replay:
+  retention_days: 7
+  key_source: environment_only
+
+pending_route_state:
+  # 安全模板默认关闭；运行值仅从根 .env 读取。
+  max_attempts: 2
+  ttl_seconds: 600
 
 persistence:
   backend: memory
@@ -351,6 +388,14 @@ enum_labels:
     "3": 竞拍订单
     "4": 核心销售订单
     "5": 团购订单
+  OR_ORDER.PAYSTATE:
+    "0": 未支付
+    "1": 支付失败
+    "2": 已冻结
+    "3": 已解冻
+    "4": 已支付
+    "5": 已退款
+    "6": 待银行确认
   EP_EXPRESSORDER.STATE:
     "-2": 待卖家调配
     "-1": 已锁定
@@ -430,6 +475,33 @@ governed_query:
         - CELLPHONE
         - TOTALAMOUNT
         - REALTOTALPRICE
+      presentation_title: 销售订单明细
+      field_labels:
+        ORDERNUM: 订单号
+        ORDERSTATE: 订单状态
+        ORDERTYPE: 订单类型
+        ORDERDATE: 下单时间
+        PAYSTATE: 支付状态
+        PAYDATE: 支付时间
+        FINISHDATE: 完成时间
+        USERNAME: 用户
+        BUYCOMPANYNAME: 采购企业
+        SHOPNAME: 店铺
+        SELLERCOMPANYNAME: 销售企业
+        SHIPTO: 收货地址
+        CELLPHONE: 联系电话
+        TOTALAMOUNT: 订单总额
+        REALTOTALPRICE: 实付金额
+        ESTIMATEDSENDDATESTART: 预计发货开始
+        ESTIMATEDSENDDATEEND: 预计发货结束
+      field_formats:
+        ORDERDATE: datetime
+        PAYDATE: datetime
+        FINISHDATE: datetime
+        ESTIMATEDSENDDATESTART: datetime
+        ESTIMATEDSENDDATEEND: datetime
+        TOTALAMOUNT: decimal_2
+        REALTOTALPRICE: decimal_2
 
     - id: express_order_detail
       query_type: express_order
@@ -476,6 +548,38 @@ governed_query:
       sensitive_fields:
         - CELLPHONE
         - FREIGHT
+      presentation_title: 运单明细
+      field_labels:
+        EXPRESSNUM: 运单号
+        ORDERNUMS: 关联订单号
+        STATE: 运单状态
+        ADDTIME: 创建时间
+        DISPATCHTIME: 派车时间
+        PICKDATE: 提货时间
+        SCHEDDATE: 计划时间
+        DELIVERYTIME: 送达时间
+        FINISHTIME: 完成时间
+        TRANSPORTTONNE: 运输吨数
+        PRODUCTS: 产品
+        CATEGORIENAMES: 产品类别
+        TRANSTYPE: 运输方式
+        VEHICLETYPE: 车辆类型
+        EXPCOMPANY: 承运商
+        PROVINCENAME: 省份
+        CITYNAME: 城市
+        COUNTYNAME: 区县
+        SHIPTO: 目的地
+        CELLPHONE: 联系电话
+        FREIGHT: 运费
+      field_formats:
+        ADDTIME: datetime
+        DISPATCHTIME: datetime
+        PICKDATE: datetime
+        SCHEDDATE: datetime
+        DELIVERYTIME: datetime
+        FINISHTIME: datetime
+        TRANSPORTTONNE: decimal_2
+        FREIGHT: decimal_2
 
     - id: express_by_sales_order
       query_type: express_by_order
@@ -508,4 +612,76 @@ governed_query:
         - EXPCOMPANY
         - PROVINCENAME
         - CITYNAME
+      presentation_title: 订单关联运单
+      field_labels:
+        EXPRESSNUM: 运单号
+        ORDERNUMS: 关联订单号
+        STATE: 运单状态
+        ADDTIME: 创建时间
+        DELIVERYTIME: 送达时间
+        TRANSPORTTONNE: 运输吨数
+        EXPCOMPANY: 承运商
+        PROVINCENAME: 省份
+        CITYNAME: 城市
+      field_formats:
+        ADDTIME: datetime
+        DELIVERYTIME: datetime
+        TRANSPORTTONNE: decimal_2
+
+    - id: express_by_driver
+      query_type: express_by_driver
+      db_slot: express_db
+      description: Query recent waybill records by exact driver name.
+      required_slots:
+        - driver_name
+      optional_slots: []
+      roles:
+        - system
+        - admin
+        - logistics
+      max_rows: 50
+      sql: |
+        SELECT * FROM (
+          SELECT EXPRESSNUM, ORDERNUMS, STATE, ADDTIME, DISPATCHTIME,
+                 DELIVERYTIME, FINISHTIME, DRIVERNAME, DRIVERCARNUMBER,
+                 EXPCOMPANY, PROVINCENAME, CITYNAME, SHIPTO
+          FROM EXPUSER.EP_EXPRESSORDER
+          WHERE DRIVERNAME = :driver_name
+          ORDER BY ADDTIME DESC
+        ) WHERE ROWNUM <= 50
+      result_fields:
+        - EXPRESSNUM
+        - ORDERNUMS
+        - STATE
+        - ADDTIME
+        - DISPATCHTIME
+        - DELIVERYTIME
+        - FINISHTIME
+        - DRIVERNAME
+        - DRIVERCARNUMBER
+        - EXPCOMPANY
+        - PROVINCENAME
+        - CITYNAME
+        - SHIPTO
+      sensitive_fields: []
+      presentation_title: 司机姓名匹配的运单记录
+      field_labels:
+        EXPRESSNUM: 运单号
+        ORDERNUMS: 关联订单号
+        STATE: 运单状态
+        ADDTIME: 创建时间
+        DISPATCHTIME: 派车时间
+        DELIVERYTIME: 送达时间
+        FINISHTIME: 完成时间
+        DRIVERNAME: 司机姓名
+        DRIVERCARNUMBER: 车牌号
+        EXPCOMPANY: 承运商
+        PROVINCENAME: 省份
+        CITYNAME: 城市
+        SHIPTO: 目的地
+      field_formats:
+        ADDTIME: datetime
+        DISPATCHTIME: datetime
+        DELIVERYTIME: datetime
+        FINISHTIME: datetime
       sensitive_fields: []

@@ -22,6 +22,7 @@ from app.api.auth import get_identity_service, require_admin, require_api_key
 from app.application import governance_service, release_service
 from app.application.container import Container, get_container
 from app.application.identity_service import IdentityService
+from app.application.knowledge_base_runtime_service import KnowledgeBaseRuntimeService
 from app.application.experiment_service import ExperimentService
 from app.application.experiment_service import list_datasets as list_frozen_datasets
 from app.application.overview_service import OverviewService
@@ -37,6 +38,7 @@ from app.schemas.console import (
     ExportRequest,
     ModelExperimentRunRequest,
     ModelExperimentsPayload,
+    KnowledgeBaseRuntimeSnapshot,
     OverviewPayload,
     QueryCatalogEntry,
     ReleaseInfo,
@@ -79,6 +81,29 @@ def overview(container: Container = Depends(get_container)) -> OverviewPayload:
         container.kb_registry,
         container.jobs,
         container.vector_store,
+    ).build()
+
+
+@router.get(
+    "/knowledge-bases/runtime",
+    response_model=KnowledgeBaseRuntimeSnapshot,
+    dependencies=[Depends(require_flag("kb_runtime_console"))],
+)
+def knowledge_base_runtime(
+    container: Container = Depends(get_container),
+    settings: Settings = Depends(get_settings),
+) -> KnowledgeBaseRuntimeSnapshot:
+    """One backend-owned snapshot; the frontend must not re-derive health."""
+
+    return KnowledgeBaseRuntimeService(
+        kb_registry=container.kb_registry,
+        job_store=container.jobs,
+        vector_store=container.vector_store,
+        index_registry=container.index_registry,
+        default_collection=container.collection,
+        persistence_backend=settings.persistence_backend,
+        embedding_model=settings.embedding_zhipu_model,
+        embedding_fingerprint=container.embedding_fingerprint,
     ).build()
 
 

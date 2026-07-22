@@ -1,0 +1,34 @@
+# ADR: PendingRouteState v1
+
+## Status
+
+Implemented behind `FF_V2_PENDING_ROUTE_STATE`; owner pilot gate pending.
+
+## Context
+
+Query Routing must ask for missing blocking information without guessing and
+must safely continue on the next request. Storing a full query, history, model
+candidate, or reusable authorization would create an unnecessary sensitive
+second memory store.
+
+## Decision
+
+- Persist only actor/session/request/trace references, immutable RoutePlan
+  revision references, safe slot/requirement references, ScopeIntent, optional
+  Grant reference, attempt counters, expiry, status, and a resume-token hash.
+- Bind resume to both actor and conversation session. Use constant-time hash
+  comparison and expose the plaintext token only in the immediate response.
+- Expire after the configured TTL and allow at most two clarification rounds.
+- Re-run Goal resolution and authorization for every new request. A prior Grant
+  reference is evidence of lineage, never authority for the new request.
+- Each continuation creates a new RoutePlan revision; old plans/states are not
+  mutated into a different semantic decision.
+- Use Alembic revision `20260721_0016`; `0015` was already allocated to
+  Restricted Replay when this package was implemented.
+
+## Failure and rollback
+
+Unauthorized, expired, closed, tampered, and missing states share a bounded
+unavailable error. Clarification never invokes a data tool. Turning the flag
+off stops new PendingRouteState use and returns to the existing clarification
+behavior without deleting stored audit state or changing RAG/SSE/log contracts.

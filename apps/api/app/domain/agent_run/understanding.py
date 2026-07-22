@@ -9,7 +9,7 @@ from __future__ import annotations
 import json
 from typing import Literal, Protocol
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from app.domain.agent_run.models import ContextPacket
 
@@ -27,6 +27,32 @@ class DeliverableSpec(BaseModel):
     export_formats: list[Literal["pdf", "xlsx"]] = Field(default_factory=list)
 
 
+class SlotCandidate(BaseModel):
+    """Untrusted semantic slot candidate; never an authoritative slot value."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    slot_type: Literal["business_identifier", "time_scope", "entity", "comparison_basis"]
+    value: str = Field(min_length=1, max_length=512)
+
+
+class GoalUnderstandingCandidate(BaseModel):
+    """One untrusted user-outcome candidate emitted by the understanding model."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    candidate_id: str = Field(pattern=r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
+    ordinal: int = Field(ge=1, le=32)
+    goal_type: str = Field(pattern=r"^[a-z][a-z0-9_]*(?:\.[a-z][a-z0-9_]*)+$")
+    objective: str = Field(min_length=1, max_length=1_000)
+    standalone_query: str = Field(min_length=1, max_length=16_000)
+    entity_mentions: tuple[str, ...] = Field(default_factory=tuple, max_length=16)
+    time_expression: str | None = Field(default=None, max_length=256)
+    slot_candidates: tuple[SlotCandidate, ...] = Field(default_factory=tuple, max_length=16)
+    depends_on_candidate_ids: tuple[str, ...] = Field(default_factory=tuple, max_length=16)
+    confidence: float = Field(ge=0.0, le=1.0)
+
+
 class UnderstandingCandidate(BaseModel):
     """Strict, non-executable candidate emitted by semantic understanding."""
 
@@ -37,10 +63,38 @@ class UnderstandingCandidate(BaseModel):
     capability_candidates: list[str] = Field(default_factory=list, max_length=8)
     entity_mentions: list[str] = Field(default_factory=list, max_length=16)
     time_expression: str | None = None
+    goal_candidates: tuple[GoalUnderstandingCandidate, ...] = Field(
+        default_factory=tuple,
+        max_length=32,
+    )
     desired_output: Literal["answer", "analysis", "report"] = "answer"
     deliverable_spec: DeliverableSpec
     missing_information: list[str] = Field(default_factory=list, max_length=8)
     confidence: float = Field(ge=0.0, le=1.0)
+
+    @model_validator(mode="after")
+    def _goal_candidates_form_a_stable_dag(self) -> "UnderstandingCandidate":
+        if not self.goal_candidates:
+            return self
+        candidate_ids = [item.candidate_id for item in self.goal_candidates]
+        if len(candidate_ids) != len(set(candidate_ids)):
+            raise ValueError("goal candidate ids must be unique")
+        ordinals = [item.ordinal for item in self.goal_candidates]
+        if ordinals != list(range(1, len(self.goal_candidates) + 1)):
+            raise ValueError("goal candidate ordinals must be contiguous")
+        known = set(candidate_ids)
+        ordinal_by_id = {
+            item.candidate_id: item.ordinal for item in self.goal_candidates
+        }
+        for item in self.goal_candidates:
+            if set(item.depends_on_candidate_ids) - known:
+                raise ValueError("goal candidate dependency must be local")
+            if any(
+                ordinal_by_id[dependency_id] >= item.ordinal
+                for dependency_id in item.depends_on_candidate_ids
+            ):
+                raise ValueError("goal candidate dependency must precede dependent goal")
+        return self
 
     @classmethod
     def empty(cls) -> "UnderstandingCandidate":

@@ -26,7 +26,7 @@ from app.domain.ingestion.parsers.base import (
     ParsedDocument,
     ParsedTable,
 )
-from app.domain.ingestion.parsers.pdf_parser import PdfTextParser
+from app.domain.ingestion.parsers.pdf_parser import PDF_LOW_QUALITY_BLOCK_KIND, PdfTextParser
 
 _PDF_TYPES = {"application/pdf"}
 _IMAGE_EXTS = (".png", ".jpg", ".jpeg", ".tif", ".tiff", ".bmp")
@@ -58,7 +58,14 @@ class OcrEngine(Protocol):
 
     name: str
 
-    def recognize(self, path: str, *, content_type: str, lang: str = "ch") -> OcrResult: ...
+    def recognize(
+        self,
+        path: str,
+        *,
+        content_type: str,
+        lang: str = "ch",
+        pages: set[int] | None = None,
+    ) -> OcrResult: ...
 
 
 @runtime_checkable
@@ -104,6 +111,19 @@ class AdvancedPdfParser:
                 if self._ocr is None:
                     raise
                 return self._ocr_parse(path, file_id, file_name, content_type)
+            low_quality_pages = {
+                block.page
+                for block in doc.blocks
+                if block.kind == PDF_LOW_QUALITY_BLOCK_KIND and block.page is not None
+            }
+            if self._ocr is not None and low_quality_pages:
+                ocr_result = self._ocr.recognize(
+                    path,
+                    content_type=content_type,
+                    lang=self._lang,
+                    pages=low_quality_pages,
+                )
+                doc = _replace_low_quality_blocks(doc, ocr_result, file_id=file_id)
             if self._tables is not None:
                 doc.tables.extend(_to_parsed_tables(self._tables.extract(path), self._tables.name))
             return doc
@@ -117,7 +137,7 @@ class AdvancedPdfParser:
         self, path: str, file_id: str, file_name: str, content_type: str
     ) -> ParsedDocument:
         assert self._ocr is not None
-        result = self._ocr.recognize(path, content_type=content_type, lang=self._lang)
+        result = self._ocr.recognize(path, content_type=content_type, lang=self._lang, pages=None)
         blocks: list[ParsedBlock] = []
         tables: list[ParsedTable] = []
         for page in result.pages:
@@ -141,6 +161,28 @@ class AdvancedPdfParser:
             blocks=blocks,
             tables=tables,
         )
+
+
+def _replace_low_quality_blocks(
+    doc: ParsedDocument, result: OcrResult, *, file_id: str
+) -> ParsedDocument:
+    ocr_text_by_page = {page.page: page.text.strip() for page in result.pages if page.text.strip()}
+    blocks: list[ParsedBlock] = []
+    for block in doc.blocks:
+        if block.kind != PDF_LOW_QUALITY_BLOCK_KIND or block.page not in ocr_text_by_page:
+            blocks.append(block)
+            continue
+        assert block.page is not None
+        blocks.append(
+            ParsedBlock(
+                block_id=f"{file_id}-ocr-p{block.page}",
+                kind="ocr_text",
+                text=ocr_text_by_page[block.page],
+                page=block.page,
+                source_span=f"page:{block.page}",
+            )
+        )
+    return doc.model_copy(update={"blocks": blocks})
 
 
 def _to_parsed_tables(

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { computed, onMounted, ref } from "vue";
 import { BookOpen, Clock3, Database, Download, Eye, ShieldCheck } from "@lucide/vue";
 import type { EChartsCoreOption } from "echarts/core";
 
@@ -34,8 +34,9 @@ const props = withDefaults(
   defineProps<{
     response?: BusinessAnalyticsResponse | null;
     loading?: boolean;
+    autoGenerateReport?: boolean;
   }>(),
-  { response: null, loading: false },
+  { response: null, loading: false, autoGenerateReport: false },
 );
 const emit = defineEmits<{ prompt: [message: string] }>();
 
@@ -480,6 +481,12 @@ async function generateReportSummary(): Promise<void> {
     exportStatus.value = error instanceof Error ? error.message : "报告生成失败。";
   }
 }
+
+onMounted(() => {
+  if (props.autoGenerateReport && props.response?.result && props.response.detail) {
+    void generateReportSummary();
+  }
+});
 
 function closeReportPreview(): void {
   reportPreviewOpen.value = false;

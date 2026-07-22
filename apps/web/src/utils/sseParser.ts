@@ -78,6 +78,9 @@ export class SseParser {
         `SSE event name ${block.eventName} does not match payload type ${payload.type}`,
       );
     }
+    if (payload.type === "table") {
+      validateTablePresentation(payload);
+    }
     this.enforceSequence(payload);
     return payload;
   }
@@ -100,6 +103,22 @@ export class SseParser {
     if (event.type === "done") {
       this.seenDone = true;
     }
+  }
+}
+
+function validateTablePresentation(event: Extract<ChatEvent, { type: "table" }>): void {
+  const meta = event.presentation;
+  if (meta === null || meta === undefined) return;
+  if (meta.version !== "table-presentation.v1") {
+    throw new SseContractError(`Unsupported table presentation version: ${meta.version}`);
+  }
+  if (
+    typeof meta.progressive_reveal !== "boolean" ||
+    !Number.isInteger(meta.row_batch_size) ||
+    meta.row_batch_size < 1 ||
+    meta.row_batch_size > 100
+  ) {
+    throw new SseContractError("Invalid table presentation metadata");
   }
 }
 

@@ -22,5 +22,12 @@ describe("MessageBubble retrieval activity", () => {
     expect(source).toContain(
       "usesBusinessRenderer && message.business && message.status !== 'streaming'",
     );
+    expect(source).toContain('v-if="message.table && !usesBusinessRenderer"');
+    expect(source).toContain(
+      ':progressive="message.table.presentation?.progressive_reveal ?? false"',
+    );
+    expect(source).toContain(
+      ':row-batch-size="message.table.presentation?.row_batch_size ?? 1"',
+    );
   });
 });

@@ -40,6 +40,17 @@ class VectorStore(ABC):
     ) -> list[ScoredRecord]: ...
 
     @abstractmethod
+    def query_identifiers(
+        self,
+        collection: str,
+        text: str,
+        *,
+        top_k: int = 5,
+        where: dict[str, Any] | None = None,
+    ) -> list[ScoredRecord]:
+        """Return exact generic identifier matches without provider semantics."""
+
+    @abstractmethod
     def delete_by_file(self, collection: str, file_id: str) -> int: ...
 
     @abstractmethod

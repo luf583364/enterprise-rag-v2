@@ -1,0 +1,122 @@
+"""Build the immutable QueryEnvelope exclusively from trusted server context."""
+
+from __future__ import annotations
+
+from datetime import UTC, datetime
+from typing import Protocol
+
+from app.domain.context.session_store import SessionNotFound
+from app.domain.identity.models import IdentityPrincipal
+from app.domain.query_routing.query_envelope import (
+    ActorContext,
+    ConversationContext,
+    DeliveryPreference,
+    QueryEnvelope,
+    QueryInput,
+    ReplayPolicy,
+    RequestContext,
+    RequestedResources,
+    RuntimeSnapshot,
+)
+from app.schemas.chat_ingress import ChatIngressRequest
+
+IDENTITY_CONTEXT_VERSION = "identity.v1"
+
+
+class OwnedSessionRevisionSource(Protocol):
+    def current_revision(self, session_id: str) -> int: ...
+
+
+class QueryEnvelopeAuthenticationRequired(PermissionError):
+    pass
+
+
+class QueryEnvelopeSessionDenied(PermissionError):
+    pass
+
+
+class QueryEnvelopeService:
+    """No HTTP/session/database implementation leaks across this boundary."""
+
+    def __init__(
+        self,
+        *,
+        locale: str = "zh-CN",
+        timezone: str = "Asia/Shanghai",
+        identity_version: str = IDENTITY_CONTEXT_VERSION,
+    ) -> None:
+        self._locale = locale
+        self._timezone = timezone
+        self._identity_version = identity_version
+
+    def build(
+        self,
+        ingress: ChatIngressRequest,
+        *,
+        principal: IdentityPrincipal | None,
+        session_revisions: OwnedSessionRevisionSource | None,
+        runtime_snapshot: RuntimeSnapshot,
+        request_id: str,
+        root_span_id: str,
+        restricted_snapshot_enabled: bool,
+        received_at: datetime | None = None,
+    ) -> QueryEnvelope:
+        if principal is None:
+            raise QueryEnvelopeAuthenticationRequired(
+                "QueryEnvelope requires a server-authenticated principal"
+            )
+        if session_revisions is None:
+            raise QueryEnvelopeSessionDenied(
+                "QueryEnvelope requires an actor-owned session revision source"
+            )
+        try:
+            revision = session_revisions.current_revision(
+                ingress.conversation_session_id
+            )
+        except SessionNotFound as exc:
+            # Ownership mismatch and absence intentionally share one result.
+            raise QueryEnvelopeSessionDenied(
+                "conversation session is unavailable to this actor"
+            ) from exc
+
+        return QueryEnvelope(
+            request_context=RequestContext(
+                request_id=request_id,
+                trace_id=request_id,
+                root_span_id=root_span_id,
+                received_at=received_at or datetime.now(UTC),
+                client_correlation_id=ingress.client_correlation_id,
+            ),
+            actor_context=ActorContext(
+                actor_id=principal.user_id,
+                role=principal.role.value,
+                department=principal.department,
+                auth_session_id=principal.session_id,
+                identity_version=self._identity_version,
+            ),
+            conversation_context=ConversationContext(
+                conversation_session_id=ingress.conversation_session_id,
+                message_store_revision=revision,
+            ),
+            query_input=QueryInput(
+                raw_query=ingress.message,
+                locale=self._locale,
+                timezone=self._timezone,
+            ),
+            workspace_preference=ingress.workspace_preference,
+            requested_resources=RequestedResources(
+                knowledge_base_ids=ingress.requested_resources.knowledge_base_ids,
+                document_ids=ingress.requested_resources.document_ids,
+                attachment_refs=ingress.requested_resources.attachment_refs,
+            ),
+            delivery_preference=DeliveryPreference(
+                mode=ingress.delivery_preference.mode,
+                stream=ingress.delivery_preference.stream,
+                export_formats=ingress.delivery_preference.export_formats,
+            ),
+            runtime_snapshot=runtime_snapshot,
+            replay_policy=ReplayPolicy(
+                trace_detail_level="standard",
+                restricted_snapshot_enabled=restricted_snapshot_enabled,
+            ),
+        )

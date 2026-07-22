@@ -49,6 +49,146 @@ every derived index** (vectors, chunks, table-fact index, caches).
 - **System operating guide** (the owner's "how it actually works" manual —
   real runtime data flow for ingestion + query, every decision point, what's
   live vs stub/seam): `docs/architecture/system_operating_guide.md`
+- **Four-layer runtime + RAGFlow capability alignment** (owner-approved layer
+  boundaries, capability decisions, failure rules, and contract-design order):
+  `docs/decisions/2026-07-20-four-layer-ragflow-capability-alignment.md`
+- **QueryEnvelope v1 contract** (approved client/server trust boundary,
+  authoritative server memory, requested-resource semantics, and trace/replay
+  requirements): `docs/api/query_envelope_v1.md`
+- **QueryEnvelope v1 runtime decision** (QR-06 builder/provider/legacy-adapter
+  boundary, fail-closed prerequisites, replay projection, and rollback):
+  `docs/decisions/2026-07-20-query-envelope-runtime-v1.md`
+- **RoutePlan v1 contract** (approved disposition/Goal semantics, deterministic
+  validation, authorized scope, bounded clarification, and routing trace):
+  `docs/api/route_plan_v1.md`
+- **Restricted Replay v1** (authorization-before-encryption, AES-GCM storage,
+  capability-gated reads, mandatory audit, retention, and rollback):
+  `docs/decisions/2026-07-20-restricted-replay-v1.md`
+
+## Four-layer modular runtime architecture
+
+The owner-approved target runtime is a four-layer main chain:
+
+`Query Routing -> Execution -> Evidence -> Analysis`
+
+This is a mandatory boundary for all new runtime capabilities. Existing code
+may be migrated incrementally behind feature flags, but no new feature may add
+a second orchestration chain or silently couple two layers together. RAG,
+business lookup, descriptive analytics, report generation, and future tools
+must join the same main chain through typed extension points.
+
+### Layer ownership
+
+1. **Query Routing layer（用户 Query 路由层）**
+   - Owns request normalization, the single shared short-term-memory read,
+     semantic understanding, deterministic slot resolution, clarification,
+     intent classification, and top-level route selection.
+   - Produces a typed route/request plan; it does not retrieve documents,
+     execute SQL, call business tools, assemble evidence, or generate the
+     final answer.
+   - Short-term memory is used once here. Retrieval and downstream analysis
+     modules must consume the resulting context packet and must not maintain a
+     second independent conversation-memory mechanism.
+   - LLMs may interpret natural-language queries, but deterministic business
+     slots, authorization results, and governed bindings cannot be overridden
+     by model output.
+
+2. **Execution layer（中间执行层）**
+   - Owns single-versus-composite planning, DAG/step dependencies, execution
+     budgets, plan validation, scheduling, timeouts, retries, cancellation, and
+     invocation of registered capabilities/tools.
+   - RAG retrieval, governed business lookup, descriptive analytics, and other
+     data operations are execution capabilities, not alternate top-level
+     pipelines.
+   - Produces typed `ToolResultEnvelope`-style results with provenance and
+     policy outcomes. It must not compose final narrative answers or fabricate
+     citations.
+   - A tool may access only the scope granted to that call. A retry or delta
+     replan may change the method or query but must never broaden tenant, role,
+     source, entity, row, or field scope.
+
+3. **Evidence layer（Evidence 证据层）**
+   - Owns normalization of tool results, deduplication, provenance retention,
+     source/version binding, conflict detection, coverage calculation,
+     evidence sufficiency, limitations, and evidence-safe citation references.
+   - Converts heterogeneous tool output into one governed evidence contract;
+     raw backend rows, unrestricted metadata, credentials, and internal policy
+     details must not leak into answer-facing DTOs.
+   - Produces an evidence bundle plus a typed sufficiency decision. It does not
+     write the final management interpretation or report.
+   - If evidence is insufficient, it may issue a bounded typed requirement to
+     the Execution layer; it may not call a tool directly or expand data scope.
+
+4. **Analysis layer（最终分析与交付层）**
+   - Owns calculations over approved evidence, candidate claims, claim-to-
+     evidence verification, interpretation, limitations, answer composition,
+     report composition, and final delivery shapes.
+   - Every factual claim and material number must resolve to evidence IDs or be
+     removed/refused. The layer must distinguish facts, calculations,
+     inferences, and recommendations.
+   - It consumes evidence and cannot query a database, vector store, or tool
+     directly. Missing evidence returns a typed replan/refusal outcome through
+     the orchestrator rather than creating a hidden retrieval path.
+
+### Cross-cutting control plane（不可插拔绕过的数据控制面）
+
+Authentication, RBAC, capability allowlists, source/entity bindings, row and
+field policies, read-only database enforcement, runtime-data-profile isolation,
+execution budgets, audit, trace, release/index provenance, and evidence verification are
+cross-cutting mandatory controls. They are not optional plugins and no feature
+flag may bypass them. Every layer transition must preserve `request_id`,
+`trace_id`, actor/workspace identity, runtime data-profile binding, authorized
+scope, and `release_id` or equivalent version provenance.
+
+### Contract-first extension points
+
+- Layers communicate only through typed DTOs/protocols published in the
+  repository contract sources. They must not import another layer's concrete
+  infrastructure implementation or reach into its database/session/global
+  state.
+- The canonical boundary concepts are: query/request envelope -> route plan ->
+  execution plan -> tool result envelopes -> evidence bundle and sufficiency
+  decision -> verified analysis result. Exact schemas and versions belong in
+  `docs/api/`, `packages/shared-types/`, and an ADR under `docs/decisions/`.
+- Every extension point must define: stable capability ID, owning layer,
+  interface version, typed input/output, dependencies, data-access scope,
+  timeout/budget, failure semantics, observability fields, feature flag, and
+  rollback behavior.
+- Implementations are selected through a registry/factory or dependency
+  injection behind a protocol. Core orchestration depends on the protocol,
+  never on a provider-specific implementation.
+- A new branch capability must attach at one declared extension point. If it
+  needs to change two layer contracts, the change requires an ADR and explicit
+  owner review; hidden cross-layer callbacks and circular dependencies are
+  forbidden.
+- Optional-module failure must be explicit and deterministic: fail closed for
+  authorization/data-control/evidence-verification failures; otherwise use the
+  documented fallback or return a typed degraded/refusal outcome. Silent
+  fallback is forbidden.
+- RAG is intentionally decomposed across the four layers: query understanding
+  belongs to Query Routing, retrieval belongs to Execution, retrieval results
+  are governed in Evidence, and grounded answer composition belongs to
+  Analysis. Do not rebuild a monolithic RAG service that owns all four stages.
+
+### Modularity acceptance gate
+
+A runtime capability is not complete until it has:
+
+1. An owner-approved layer assignment and one declared extension point.
+2. Versioned typed contracts and contract/compatibility tests.
+3. Unit tests with adjacent layers replaced by fakes, proving that the module
+   can be changed or disabled without changing unrelated modules.
+4. Enabled-path, disabled-path, timeout/failure, rollback, audit, and data-
+   isolation tests; composite capabilities also require DAG partial-failure
+   tests.
+5. No hidden memory store, direct cross-layer database access, unbounded retry,
+   provider-specific DTO leakage, or duplicate citation mapping.
+6. A real runtime feature-flag boundary following the mandatory configuration
+   standard below. Adding code without the complete `.env` and mirror
+   configuration is incomplete.
+7. Updated operating-guide and architecture-decision documentation showing
+   where the module attaches, which contracts it consumes/emits, and how it is
+   safely removed or replaced.
 
 ## The 10 iron laws (inherited from V1, paid for in real incidents)
 

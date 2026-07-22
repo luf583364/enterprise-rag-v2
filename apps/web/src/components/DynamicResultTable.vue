@@ -1,11 +1,62 @@
 <script setup lang="ts">
+import { computed, onBeforeUnmount, ref, watch } from "vue";
+
 const props = withDefaults(defineProps<{
   title?: string | null;
   columns: string[];
   rows: unknown[][];
+  progressive?: boolean;
+  rowBatchSize?: number;
 }>(), {
   title: null,
+  progressive: false,
+  rowBatchSize: 1,
 });
+
+const visibleRowCount = ref(props.progressive ? 0 : props.rows.length);
+let revealTimer: ReturnType<typeof setTimeout> | null = null;
+const visibleRows = computed(() => props.rows.slice(0, visibleRowCount.value));
+const isRevealing = computed(
+  () => props.progressive && visibleRowCount.value < props.rows.length,
+);
+
+watch(
+  () => [props.rows, props.progressive, props.rowBatchSize] as const,
+  () => startReveal(),
+  { deep: true },
+);
+
+onBeforeUnmount(clearRevealTimer);
+
+function startReveal(): void {
+  clearRevealTimer();
+  if (!props.progressive || typeof window === "undefined") {
+    visibleRowCount.value = props.rows.length;
+    return;
+  }
+  visibleRowCount.value = 0;
+  scheduleNextBatch();
+}
+
+function scheduleNextBatch(): void {
+  if (visibleRowCount.value >= props.rows.length) return;
+  revealTimer = setTimeout(() => {
+    visibleRowCount.value = Math.min(
+      props.rows.length,
+      visibleRowCount.value + Math.max(1, props.rowBatchSize),
+    );
+    scheduleNextBatch();
+  }, 90);
+}
+
+function clearRevealTimer(): void {
+  if (revealTimer !== null) {
+    clearTimeout(revealTimer);
+    revealTimer = null;
+  }
+}
+
+startReveal();
 
 function cellText(value: unknown): string {
   if (value === null || value === undefined || value === "") {
@@ -19,12 +70,16 @@ function cellText(value: unknown): string {
 </script>
 
 <template>
-  <section class="result-table" aria-label="结构化查询结果">
+  <section class="result-table" aria-label="结构化查询结果" :aria-busy="isRevealing">
     <header v-if="props.title" class="result-table__head">
       <strong>{{ props.title }}</strong>
-      <span>{{ props.rows.length }} 行</span>
+      <span>{{ isRevealing ? `${visibleRowCount}/${props.rows.length}` : props.rows.length }} 行</span>
     </header>
-    <div class="result-table__scroll">
+    <div
+      class="result-table__scroll"
+      tabindex="0"
+      aria-label="表格内容，可横向滚动查看所有列"
+    >
       <table>
         <thead>
           <tr>
@@ -34,10 +89,15 @@ function cellText(value: unknown): string {
           </tr>
         </thead>
         <tbody>
-          <tr v-if="props.rows.length === 0">
+          <tr v-if="props.rows.length === 0 && !isRevealing">
             <td :colspan="Math.max(props.columns.length, 1)" class="empty-cell">暂无结构化数据</td>
           </tr>
-          <tr v-for="(row, rowIndex) in props.rows" v-else :key="rowIndex">
+          <tr
+            v-for="(row, rowIndex) in visibleRows"
+            v-else
+            :key="rowIndex"
+            class="result-table__row"
+          >
             <td
               v-for="(column, columnIndex) in props.columns"
               :key="`${rowIndex}-${column}`"
@@ -65,7 +125,7 @@ function cellText(value: unknown): string {
 
 .result-table__head {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
   gap: 12px;
   border-bottom: 1px solid rgba(31, 35, 32, 0.08);
@@ -75,12 +135,12 @@ function cellText(value: unknown): string {
 
 .result-table__head strong {
   min-width: 0;
-  overflow: hidden;
   color: #242621;
   font-size: 13px;
   font-weight: 800;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  white-space: normal;
 }
 
 .result-table__head span {
@@ -93,22 +153,50 @@ function cellText(value: unknown): string {
 .result-table__scroll {
   max-width: 100%;
   overflow-x: auto;
+  overflow-y: hidden;
+  padding-bottom: 2px;
+  overscroll-behavior-inline: contain;
+  scrollbar-color: var(--c-text-muted) var(--c-surface-2);
+  scrollbar-gutter: stable;
+  scrollbar-width: auto;
+}
+
+.result-table__scroll::-webkit-scrollbar {
+  height: 14px;
+}
+
+.result-table__scroll::-webkit-scrollbar-track {
+  border-top: 1px solid var(--c-border);
+  background: var(--c-surface-2);
+}
+
+.result-table__scroll::-webkit-scrollbar-thumb {
+  border: 3px solid var(--c-surface-2);
+  border-radius: 999px;
+  background: var(--c-text-muted);
+}
+
+.result-table__scroll::-webkit-scrollbar-thumb:hover {
+  background: var(--c-text-sub);
 }
 
 table {
-  width: 100%;
-  min-width: max-content;
+  width: max-content;
+  min-width: 100%;
   border-collapse: collapse;
   font-size: 13px;
 }
 
 th,
 td {
-  max-width: 260px;
+  min-width: 140px;
+  max-width: 360px;
   border-bottom: 1px solid rgba(31, 35, 32, 0.08);
   padding: 9px 11px;
   text-align: left;
   vertical-align: top;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 th {
@@ -118,15 +206,14 @@ th {
   background: #f4f2eb;
   color: #555951;
   font-weight: 800;
-  white-space: nowrap;
+  line-height: 1.45;
+  white-space: normal;
 }
 
 td {
   color: #2a2c27;
   line-height: 1.55;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  white-space: pre-wrap;
 }
 
 tbody tr:hover td {
@@ -137,6 +224,27 @@ tbody tr:last-child td {
   border-bottom: 0;
 }
 
+.result-table__row {
+  animation: table-row-reveal 180ms ease-out both;
+}
+
+@keyframes table-row-reveal {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .result-table__row {
+    animation: none;
+  }
+}
+
 .empty-cell {
   color: #8a887e;
   text-align: center;
@@ -145,7 +253,8 @@ tbody tr:last-child td {
 @media (max-width: 720px) {
   th,
   td {
-    max-width: 190px;
+    min-width: 124px;
+    max-width: 280px;
     padding: 8px 9px;
     font-size: 12px;
   }

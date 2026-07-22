@@ -1,784 +1,361 @@
 <script setup lang="ts">
-import { computed, ref } from "vue";
-import type { EChartsCoreOption } from "echarts/core";
+import { computed, onMounted, ref, watch } from "vue";
+import { useRouter } from "vue-router";
 
-import ChartPanel from "@/modules/console/components/ChartPanel.vue";
 import ConsoleIcon from "@/modules/console/components/ConsoleIcon.vue";
 import ConsolePageHeader from "@/modules/console/components/ConsolePageHeader.vue";
 import StatusBadge from "@/modules/console/components/StatusBadge.vue";
+import { getKnowledgeBaseRuntime, isConsoleApiError } from "@/modules/console/api";
+import type {
+  KnowledgeBaseDocumentState,
+  KnowledgeBaseRuntimeHealth,
+  KnowledgeBaseRuntimeItem,
+  KnowledgeBaseRuntimeSnapshot,
+  PageState,
+} from "@/modules/console/api/types";
 
-// 展示用静态数据（未接后端）。
-type KbStatus = "正常" | "索引中" | "停用";
-
-interface Kb {
-  id: string;
-  name: string;
-  category: string;
-  status: KbStatus;
-  files: number;
-  chunks: number;
-  updated: string;
-  tags: string[];
-}
-
-interface DocRow {
-  name: string;
-  type: string;
-  version: string;
-  status: string;
-  chunks: number;
-  updated: string;
-  icon: string;
-}
-
-const kpis = [
-  { icon: "book", tone: "blue", label: "知识库总数", value: "12", sub: "较昨日 ↑ 2", subUp: true },
-  { icon: "gauge", tone: "success", label: "正常运行", value: "9", sub: "75%", subUp: null },
-  { icon: "user", tone: "info", label: "索引中", value: "2", sub: "16.7%", subUp: null },
-  { icon: "file", tone: "danger", label: "待处理文档", value: "156", sub: "较昨日 ↓ 12", subUp: false },
-];
-
-const kbs: Kb[] = [
-  { id: "kb_68f2a7c5e3b7f", name: "产品文档知识库", category: "产品", status: "正常", files: 128, chunks: 86432, updated: "2025-05-28 14:30", tags: ["产品文档", "用户手册"] },
-  { id: "kb_tech_9a2", name: "技术方案知识库", category: "技术", status: "索引中", files: 96, chunks: 45672, updated: "2025-05-28 10:15", tags: ["技术方案", "架构设计"] },
-  { id: "kb_svc_3c1", name: "售后服务知识库", category: "服务", status: "正常", files: 62, chunks: 28341, updated: "2025-05-27 16:45", tags: ["售后", "常见问题"] },
-  { id: "kb_mkt_7b4", name: "市场资料知识库", category: "市场", status: "停用", files: 38, chunks: 12894, updated: "2025-05-20 09:12", tags: ["市场", "营销"] },
-  { id: "kb_rd_5e8", name: "研发规范知识库", category: "研发", status: "索引中", files: 74, chunks: 33210, updated: "2025-05-28 11:05", tags: ["研发", "规范", "流程"] },
-];
-
-const selectedId = ref(kbs[0].id);
-const selected = computed(() => kbs.find((kb) => kb.id === selectedId.value) ?? kbs[0]);
+const router = useRouter();
+const pageState = ref<PageState>("loading");
+const errorMessage = ref("");
+const snapshot = ref<KnowledgeBaseRuntimeSnapshot | null>(null);
+const selectedId = ref("");
 const search = ref("");
-const visibleKbs = computed(() =>
-  kbs.filter((kb) => !search.value || kb.name.includes(search.value) || kb.tags.some((t) => t.includes(search.value))),
-);
-
-const docs: DocRow[] = [
-  { name: "产品用户手册（v2.3）.pdf", type: "PDF", version: "v2.3", status: "已索引", chunks: 3245, updated: "2025-05-28 14:28", icon: "file" },
-  { name: "产品功能说明书.docx", type: "Word", version: "v1.8", status: "已索引", chunks: 2156, updated: "2025-05-28 14:20", icon: "file" },
-  { name: "产品配置指南.md", type: "Markdown", version: "v1.5", status: "已索引", chunks: 1864, updated: "2025-05-28 13:55", icon: "file" },
-  { name: "常见问题 FAQ.xlsx", type: "Excel", version: "v1.2", status: "已索引", chunks: 986, updated: "2025-05-28 13:10", icon: "file" },
-  { name: "快速入门指南.pdf", type: "PDF", version: "v1.1", status: "已索引", chunks: 1234, updated: "2025-05-28 12:45", icon: "file" },
-];
-
+const statusFilter = ref("all");
+const documentSearch = ref("");
+const documentStateFilter = ref("all");
+const knowledgeBasePage = ref(1);
+const knowledgeBasePageSize = ref(10);
+const documentPage = ref(1);
+const documentPageSize = ref(10);
 const activeTab = ref("文档列表");
 const tabs = ["文档列表", "索引版本", "检索测试", "变更记录"];
 
-const healthOption = computed<EChartsCoreOption>(() => ({
-  grid: { top: 10, right: 10, bottom: 24, left: 34, containLabel: true },
-  tooltip: { trigger: "axis", formatter: "{b}<br/>命中率 {c}%" },
-  xAxis: { type: "category", boundaryGap: false, data: ["05-22", "05-23", "05-24", "05-25", "05-26", "05-27", "05-28"] },
-  yAxis: { type: "value", min: 0, max: 100, axisLabel: { formatter: "{value}%" } },
-  series: [
-    {
-      type: "line",
-      smooth: true,
-      symbol: "circle",
-      symbolSize: 5,
-      data: [72, 74, 71, 76, 75, 79, 78.6],
-      lineStyle: { width: 2 },
-      areaStyle: { color: "rgba(47,109,85,0.12)" },
-    },
-  ],
-}));
+const knowledgeBases = computed(() => snapshot.value?.knowledgeBases ?? []);
+const selected = computed<KnowledgeBaseRuntimeItem | null>(() =>
+  knowledgeBases.value.find((kb) => kb.kbId === selectedId.value) ?? knowledgeBases.value[0] ?? null,
+);
+const filteredKnowledgeBases = computed(() =>
+  knowledgeBases.value.filter((kb) => {
+    const matchesText = !search.value || kb.name.includes(search.value) || kb.kbId.includes(search.value);
+    const matchesStatus = statusFilter.value === "all" || kb.health === statusFilter.value;
+    return matchesText && matchesStatus;
+  }),
+);
+const knowledgeBasePageCount = computed(() => pageCount(filteredKnowledgeBases.value.length, knowledgeBasePageSize.value));
+const pagedKnowledgeBases = computed(() => paginate(filteredKnowledgeBases.value, knowledgeBasePage.value, knowledgeBasePageSize.value));
+const filteredDocuments = computed(() =>
+  (selected.value?.documents ?? []).filter((doc) => {
+    const matchesText = !documentSearch.value || doc.filename.includes(documentSearch.value) || doc.fileId.includes(documentSearch.value);
+    const matchesState = documentStateFilter.value === "all" || doc.dataState === documentStateFilter.value;
+    return matchesText && matchesState;
+  }),
+);
+const documentPageCount = computed(() => pageCount(filteredDocuments.value.length, documentPageSize.value));
+const pagedDocuments = computed(() => paginate(filteredDocuments.value, documentPage.value, documentPageSize.value));
+const kpis = computed(() => {
+  const values = snapshot.value?.kpis;
+  return [
+    { icon: "book", tone: "blue", label: "知识库总数", value: values?.totalKnowledgeBases ?? 0, sub: "后端注册表" },
+    { icon: "gauge", tone: "success", label: "正常运行", value: values?.healthyKnowledgeBases ?? 0, sub: "活动索引可用" },
+    { icon: "user", tone: "info", label: "索引中", value: values?.indexingKnowledgeBases ?? 0, sub: "任务实时状态" },
+    { icon: "file", tone: "danger", label: "需处理文档", value: values?.attentionDocuments ?? 0, sub: "失败、缺失或仅暂存" },
+  ];
+});
+const activeCoverage = computed(() => {
+  if (!selected.value?.readyFileCount) return 0;
+  const activeReady = selected.value.documents.filter((doc) => doc.status === "ready" && doc.activeChunkCount > 0).length;
+  return Math.round((activeReady / selected.value.readyFileCount) * 1000) / 10;
+});
+const activeIndex = computed(() => selected.value?.indexes.find((index) => index.status === "active") ?? null);
 
-function statusTone(status: KbStatus): "success" | "info" | "neutral" {
-  if (status === "正常") return "success";
-  if (status === "索引中") return "info";
+async function loadRuntime(): Promise<void> {
+  pageState.value = "loading";
+  errorMessage.value = "";
+  try {
+    const payload = await getKnowledgeBaseRuntime();
+    snapshot.value = payload;
+    if (!payload.knowledgeBases.some((kb) => kb.kbId === selectedId.value)) {
+      selectedId.value = payload.knowledgeBases[0]?.kbId ?? "";
+    }
+    pageState.value = payload.knowledgeBases.length ? "ready" : "empty";
+  } catch (error) {
+    errorMessage.value = error instanceof Error ? error.message : "知识库运行态加载失败。";
+    pageState.value = isConsoleApiError(error) && error.kind === "permission-denied" ? "permission-denied" : "error";
+  }
+}
+
+function healthLabel(status: KnowledgeBaseRuntimeHealth): string {
+  return { healthy: "正常", indexing: "索引中", degraded: "需处理", empty: "空库" }[status];
+}
+
+function healthTone(status: KnowledgeBaseRuntimeHealth): "success" | "info" | "warning" | "neutral" {
+  if (status === "healthy") return "success";
+  if (status === "indexing") return "info";
+  if (status === "degraded") return "warning";
   return "neutral";
 }
+
+function stateLabel(state: KnowledgeBaseDocumentState): string {
+  return {
+    active: "活动可检索",
+    staged_only: "仅暂存",
+    multi_collection: "多集合存储",
+    missing: "切片缺失",
+    processing: "处理中",
+    failed: "处理失败",
+  }[state];
+}
+
+function stateTone(state: KnowledgeBaseDocumentState): "success" | "info" | "warning" | "danger" | "neutral" {
+  if (state === "active") return "success";
+  if (state === "processing") return "info";
+  if (state === "failed") return "danger";
+  if (["staged_only", "missing"].includes(state)) return "warning";
+  return "neutral";
+}
+
+function documentType(contentType: string, filename: string): string {
+  const suffix = filename.split(".").pop()?.toUpperCase();
+  if (suffix) return suffix;
+  return contentType || "未知";
+}
+
+function formatTime(value: string | null): string {
+  if (!value) return "暂无数据";
+  const parsed = new Date(value);
+  return Number.isNaN(parsed.getTime()) ? value : parsed.toLocaleString("zh-CN", { hour12: false });
+}
+
+function goToKnowledgeManagement(): void {
+  void router.push("/knowledge");
+}
+
+function pageCount(total: number, size: number): number {
+  return Math.max(1, Math.ceil(total / size));
+}
+
+function paginate<T>(items: T[], page: number, size: number): T[] {
+  const start = (page - 1) * size;
+  return items.slice(start, start + size);
+}
+
+function pageNumbers(total: number, current: number): Array<number | "ellipsis"> {
+  if (total <= 5) return Array.from({ length: total }, (_, index) => index + 1);
+  const values = new Set([1, total, current - 1, current, current + 1]);
+  const sorted = [...values].filter((page) => page >= 1 && page <= total).sort((a, b) => a - b);
+  const result: Array<number | "ellipsis"> = [];
+  sorted.forEach((page, index) => {
+    if (index > 0 && page - sorted[index - 1] > 1) result.push("ellipsis");
+    result.push(page);
+  });
+  return result;
+}
+
+function selectKnowledgeBase(kbId: string): void {
+  selectedId.value = kbId;
+  documentPage.value = 1;
+}
+
+watch([search, statusFilter, knowledgeBasePageSize], () => {
+  knowledgeBasePage.value = 1;
+});
+watch([documentSearch, documentStateFilter, documentPageSize], () => {
+  documentPage.value = 1;
+});
+watch(knowledgeBasePageCount, (total) => {
+  knowledgeBasePage.value = Math.min(knowledgeBasePage.value, total);
+});
+watch(documentPageCount, (total) => {
+  documentPage.value = Math.min(documentPage.value, total);
+});
+
+onMounted(loadRuntime);
 </script>
 
 <template>
   <div>
     <ConsolePageHeader crumb="工作台" title="知识库">
       <template #actions>
-        <button type="button" class="primary"><ConsoleIcon name="book" :size="15" /> 新建知识库</button>
-        <button type="button" class="ghost"><ConsoleIcon name="upload" :size="15" /> 导入文档</button>
-        <button type="button" class="ghost"><ConsoleIcon name="gauge" :size="15" /> 健康检查</button>
+        <button type="button" class="primary" @click="goToKnowledgeManagement"><ConsoleIcon name="book" :size="15" /> 新建知识库</button>
+        <button type="button" class="ghost" @click="goToKnowledgeManagement"><ConsoleIcon name="upload" :size="15" /> 导入文档</button>
+        <button type="button" class="ghost" :disabled="pageState === 'loading'" @click="loadRuntime"><ConsoleIcon name="gauge" :size="15" /> 刷新运行态</button>
       </template>
     </ConsolePageHeader>
 
-    <section class="kpis">
-      <article v-for="item in kpis" :key="item.label" class="kpi" :class="`tone-${item.tone}`">
-        <span class="kpi-ic"><ConsoleIcon :name="item.icon" :size="20" /></span>
-        <div>
-          <div class="kpi-label">{{ item.label }}</div>
-          <div class="kpi-value">{{ item.value }}</div>
-          <div class="kpi-sub" :class="item.subUp === null ? 'neutral' : item.subUp ? 'up' : 'down'">
-            <template v-if="item.subUp !== null">{{ item.subUp ? "↑" : "↓" }} </template>{{ item.sub }}
-          </div>
-        </div>
-      </article>
+    <section v-if="pageState === 'loading'" class="state-panel">正在从后端读取知识库运行态...</section>
+    <section v-else-if="pageState === 'permission-denied' || pageState === 'error'" class="state-panel error-state">
+      <strong>知识库运行态不可用</strong>
+      <span>{{ errorMessage }}</span>
+      <button type="button" class="ghost" @click="loadRuntime">重新加载</button>
+    </section>
+    <section v-else-if="pageState === 'empty'" class="state-panel">
+      <strong>后端注册表中暂无知识库</strong>
+      <span>当前页面没有使用任何演示数据。</span>
     </section>
 
-    <div class="main-grid">
-      <section class="panel list-panel">
-        <div class="panel-title"><h3>知识库列表</h3></div>
-        <div class="list-filters">
-          <div class="search"><ConsoleIcon name="search" :size="15" /><input v-model="search" placeholder="搜索知识库名称、标签..."></div>
-          <select><option>全部状态</option><option>正常</option><option>索引中</option><option>停用</option></select>
-        </div>
-        <div class="kb-list">
-          <button
-            v-for="kb in visibleKbs"
-            :key="kb.id"
-            type="button"
-            class="kb-card"
-            :class="{ active: kb.id === selectedId }"
-            @click="selectedId = kb.id"
-          >
-            <div class="kb-card-head">
-              <ConsoleIcon name="book" :size="16" />
-              <strong>{{ kb.name }}</strong>
-              <span class="tag">{{ kb.category }}</span>
-              <span class="kb-status" :class="statusTone(kb.status)">● {{ kb.status }}</span>
-            </div>
-            <div class="kb-card-stats">
-              <div><span>文件数</span><b>{{ kb.files }}</b></div>
-              <div><span>Chunk 数</span><b>{{ kb.chunks.toLocaleString() }}</b></div>
-              <div><span>更新时间</span><b>{{ kb.updated.slice(0, 10) }}</b></div>
-              <div class="kb-tags"><span>标签</span><b>{{ kb.tags.join("、") }}</b></div>
-            </div>
-          </button>
-        </div>
-        <footer class="list-foot">
-          <span>共 12 项</span>
-          <div class="pager">
-            <button type="button" class="pg">‹</button>
-            <button type="button" class="pg active">1</button>
-            <button type="button" class="pg">2</button>
-            <button type="button" class="pg">›</button>
-            <select><option>10 条/页</option></select>
+    <template v-else-if="snapshot && selected">
+      <section class="kpis">
+        <article v-for="item in kpis" :key="item.label" class="kpi" :class="`tone-${item.tone}`">
+          <span class="kpi-ic"><ConsoleIcon :name="item.icon" :size="20" /></span>
+          <div>
+            <div class="kpi-label">{{ item.label }}</div>
+            <div class="kpi-value">{{ item.value }}</div>
+            <div class="kpi-sub neutral">{{ item.sub }}</div>
           </div>
-        </footer>
+        </article>
       </section>
 
-      <section class="panel detail-panel">
-        <div class="detail-head">
-          <div class="detail-title">
-            <h2>{{ selected.name }}</h2>
-            <StatusBadge :tone="statusTone(selected.status)">{{ selected.status }}</StatusBadge>
+      <div class="main-grid">
+        <section class="panel list-panel">
+          <div class="panel-title"><h3>知识库列表</h3></div>
+          <div class="list-filters">
+            <div class="search"><ConsoleIcon name="search" :size="15" /><input v-model="search" placeholder="搜索名称或真实 ID..."></div>
+            <select v-model="statusFilter">
+              <option value="all">全部状态</option><option value="healthy">正常</option><option value="indexing">索引中</option><option value="degraded">需处理</option><option value="empty">空库</option>
+            </select>
           </div>
-          <span class="kb-id">知识库 ID: {{ selected.id }} <ConsoleIcon name="list" :size="13" /></span>
-        </div>
+          <div class="kb-list">
+            <button v-for="kb in pagedKnowledgeBases" :key="kb.kbId" type="button" class="kb-card" :class="{ active: kb.kbId === selectedId }" @click="selectKnowledgeBase(kb.kbId)">
+              <div class="kb-card-head">
+                <ConsoleIcon name="book" :size="16" /><strong>{{ kb.name }}</strong>
+                <span class="kb-status" :class="healthTone(kb.health)">● {{ healthLabel(kb.health) }}</span>
+              </div>
+              <div class="kb-card-stats">
+                <div><span>文件数</span><b>{{ kb.fileCount }}</b></div>
+                <div><span>活动 Chunk</span><b>{{ kb.activeChunkCount.toLocaleString() }}</b></div>
+                <div><span>存储 Chunk</span><b>{{ kb.storedChunkCount.toLocaleString() }}</b></div>
+                <div class="kb-tags"><span>更新时间</span><b>{{ formatTime(kb.updatedAt) }}</b></div>
+              </div>
+            </button>
+          </div>
+          <div v-if="!filteredKnowledgeBases.length" class="inline-empty">没有符合筛选条件的真实知识库。</div>
+          <footer class="list-foot panel-pagination">
+            <span>共 {{ filteredKnowledgeBases.length }} 项</span>
+            <div class="pager" aria-label="知识库分页">
+              <button type="button" class="pg" :disabled="knowledgeBasePage === 1" aria-label="上一页" @click="knowledgeBasePage--">‹</button>
+              <template v-for="(page, index) in pageNumbers(knowledgeBasePageCount, knowledgeBasePage)" :key="`${page}-${index}`">
+                <span v-if="page === 'ellipsis'" class="ellipsis">…</span>
+                <button v-else type="button" class="pg" :class="{ active: page === knowledgeBasePage }" :aria-current="page === knowledgeBasePage ? 'page' : undefined" @click="knowledgeBasePage = page">{{ page }}</button>
+              </template>
+              <button type="button" class="pg" :disabled="knowledgeBasePage === knowledgeBasePageCount" aria-label="下一页" @click="knowledgeBasePage++">›</button>
+              <select v-model.number="knowledgeBasePageSize" aria-label="知识库每页条数"><option :value="5">5 条/页</option><option :value="10">10 条/页</option></select>
+            </div>
+          </footer>
+        </section>
 
-        <div class="detail-cols">
-          <div class="detail-main">
-            <div class="field"><span class="fl">用途</span><p>存储和检索公司产品相关的说明文档、用户手册、操作指南等，支撑智能问答与产品咨询场景。</p></div>
-            <div class="meta-grid">
-              <div><span>负责人</span><b>👤 张三</b></div>
-              <div><span>引用次数</span><b>12,458</b></div>
-              <div><span>健康状态</span><b class="ok">♡ 良好</b></div>
-              <div><span>创建时间</span><b>2025-04-15 11:20</b></div>
-              <div><span>更新时间</span><b>2025-05-28 14:30</b></div>
-            </div>
-            <div class="field">
-              <span class="fl">标签</span>
-              <div class="tag-row"><span class="tag soft">产品文档</span><span class="tag soft">用户手册</span><span class="tag soft ghosted">+</span></div>
-            </div>
-            <div class="field"><span class="fl">描述</span><p>包含产品功能介绍、使用指南、配置说明、FAQ 内容，面向内部与外部用户。</p></div>
-            <div class="config-grid">
-              <div><span>嵌入模型</span><b>text-embedding-3-large</b></div>
-              <div><span>检索配置</span><b>混合检索（向量 + 关键词）</b></div>
-              <div><span>索引版本</span><b>v3.2.1 <a>查看详情</a></b></div>
-              <div><span>数据源</span><b>产品文档库、Confluence、企业网盘 <a>查看详情</a></b></div>
-            </div>
+        <section class="panel detail-panel">
+          <div class="detail-head">
+            <div class="detail-title"><h2>{{ selected.name }}</h2><StatusBadge :tone="healthTone(selected.health)">{{ healthLabel(selected.health) }}</StatusBadge></div>
+            <span class="kb-id">知识库 ID: {{ selected.kbId }}</span>
           </div>
 
-          <aside class="health-card">
-            <div class="health-head">
-              <span>检索健康度（近 7 天）</span>
-              <StatusBadge tone="success">良好</StatusBadge>
+          <div class="detail-cols">
+            <div class="detail-main">
+              <div class="field"><span class="fl">用途</span><p>未配置：当前知识库注册表没有用途字段，页面不会补造。</p></div>
+              <div class="meta-grid">
+                <div><span>负责人</span><b>未配置</b></div>
+                <div><span>活动可检索文件</span><b>{{ selected.documents.filter((doc) => doc.retrievable).length }}</b></div>
+                <div><span>健康状态</span><b>{{ selected.healthNote }}</b></div>
+                <div><span>创建时间</span><b>{{ formatTime(selected.createdAt) }}</b></div>
+                <div><span>更新时间</span><b>{{ formatTime(selected.updatedAt) }}</b></div>
+              </div>
+              <div class="field"><span class="fl">标签</span><div class="tag-row"><span class="tag soft">未配置</span></div></div>
+              <div class="field"><span class="fl">描述</span><p>未配置：数据库当前没有知识库描述字段。</p></div>
+              <div class="config-grid">
+                <div><span>嵌入模型</span><b>{{ snapshot.embeddingModel || "未配置" }}</b></div>
+                <div><span>活动检索集合</span><b>{{ selected.activeCollection }}</b></div>
+                <div><span>索引版本</span><b>{{ activeIndex ? `v${activeIndex.version} · ${activeIndex.indexId}` : "Legacy（无活动版本记录）" }}</b></div>
+                <div><span>注册集合 / 暂存集合</span><b>{{ selected.registryCollection }} / {{ selected.stagingCollection }}</b></div>
+                <div><span>运行态数据源</span><b>{{ snapshot.persistenceBackend }}</b></div>
+                <div><span>快照时间</span><b>{{ formatTime(snapshot.generatedAt) }}</b></div>
+              </div>
             </div>
-            <div class="health-stat">
-              <span>平均 Top-1 命中率</span>
-              <div class="health-value">78.6% <em class="up">↑ 5.3%</em></div>
-            </div>
-            <ChartPanel title="" :option="healthOption" :height="140" class="bare" />
-          </aside>
-        </div>
 
-        <div class="tabs">
-          <button
-            v-for="tab in tabs"
-            :key="tab"
-            type="button"
-            :class="{ active: tab === activeTab }"
-            @click="activeTab = tab"
-          >
-            {{ tab }}
-          </button>
-        </div>
-
-        <div class="doc-filters">
-          <div class="search flex1"><ConsoleIcon name="search" :size="15" /><input placeholder="搜索文档名称..."></div>
-          <select><option>类型: 全部</option></select>
-          <select><option>状态: 全部</option></select>
-          <button type="button" class="icon-btn"><ConsoleIcon name="route" :size="15" /></button>
-        </div>
-
-        <div class="table-scroll">
-          <table>
-            <thead>
-              <tr><th class="left">文档名</th><th class="left">类型</th><th class="left">版本</th><th class="left">状态</th><th>Chunks</th><th class="left">最后更新</th><th class="left">操作</th></tr>
-            </thead>
-            <tbody>
-              <tr v-for="doc in docs" :key="doc.name">
-                <td class="left"><a class="doc-name"><ConsoleIcon name="file" :size="14" /> {{ doc.name }}</a></td>
-                <td class="left muted">{{ doc.type }}</td>
-                <td class="left"><span class="tag">{{ doc.version }}</span></td>
-                <td class="left"><span class="ok-dot">●</span> {{ doc.status }}</td>
-                <td class="num">{{ doc.chunks.toLocaleString() }}</td>
-                <td class="left muted nowrap">{{ doc.updated }}</td>
-                <td class="left ops"><a>预览</a><a>详情</a><a>更多 ▾</a></td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-        <footer class="list-foot">
-          <span>共 128 项</span>
-          <div class="pager">
-            <button type="button" class="pg">‹</button>
-            <button type="button" class="pg active">1</button>
-            <button type="button" class="pg">2</button>
-            <button type="button" class="pg">3</button>
-            <button type="button" class="pg">…</button>
-            <button type="button" class="pg">13</button>
-            <button type="button" class="pg">›</button>
-            <select><option>10 条/页</option></select>
+            <aside class="health-card">
+              <div class="health-head"><span>活动索引覆盖</span><StatusBadge :tone="healthTone(selected.health)">{{ healthLabel(selected.health) }}</StatusBadge></div>
+              <div class="health-stat"><span>已完成文档中存在活动 Chunk 的比例</span><div class="health-value">{{ activeCoverage }}%</div></div>
+              <div class="health-facts">
+                <div><span>活动 Chunk</span><b>{{ selected.activeChunkCount.toLocaleString() }}</b></div>
+                <div><span>物理存储 Chunk</span><b>{{ selected.storedChunkCount.toLocaleString() }}</b></div>
+                <div><span>唯一 Chunk</span><b>{{ selected.uniqueChunkCount.toLocaleString() }}</b></div>
+                <div><span>处理中</span><b>{{ selected.processingFileCount }}</b></div>
+                <div><span>需处理</span><b>{{ selected.attentionFileCount }}</b></div>
+                <div><span>文件总数</span><b>{{ selected.fileCount }}</b></div>
+              </div>
+            </aside>
           </div>
-        </footer>
-      </section>
-    </div>
+
+          <div class="tabs"><button v-for="tab in tabs" :key="tab" type="button" :class="{ active: tab === activeTab }" @click="activeTab = tab">{{ tab }}</button></div>
+
+          <template v-if="activeTab === '文档列表'">
+            <div class="doc-filters">
+              <div class="search flex1"><ConsoleIcon name="search" :size="15" /><input v-model="documentSearch" placeholder="搜索文档名称或文件 ID..."></div>
+              <select v-model="documentStateFilter"><option value="all">状态: 全部</option><option value="active">活动可检索</option><option value="staged_only">仅暂存</option><option value="multi_collection">多集合</option><option value="missing">切片缺失</option><option value="processing">处理中</option><option value="failed">失败</option></select>
+            </div>
+            <div class="table-scroll">
+              <table>
+                <thead><tr><th class="left">文档名</th><th class="left">类型</th><th class="left">任务状态</th><th class="left">数据状态</th><th>活动 / 存储 Chunk</th><th class="left">最后更新</th><th class="left">错误</th></tr></thead>
+                <tbody>
+                  <tr v-for="doc in pagedDocuments" :key="doc.fileId">
+                    <td class="left"><span class="doc-name"><ConsoleIcon name="file" :size="14" /> {{ doc.filename }}</span><small class="row-id">{{ doc.fileId }}</small></td>
+                    <td class="left muted">{{ documentType(doc.contentType, doc.filename) }}</td>
+                    <td class="left">{{ doc.status }} · {{ doc.progress }}%</td>
+                    <td class="left"><StatusBadge :tone="stateTone(doc.dataState)">{{ stateLabel(doc.dataState) }}</StatusBadge></td>
+                    <td class="num">{{ doc.activeChunkCount.toLocaleString() }} / {{ doc.storedChunkCount.toLocaleString() }}</td>
+                    <td class="left muted nowrap">{{ formatTime(doc.updatedAt) }}</td>
+                    <td class="left error-text">{{ doc.error || "-" }}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <div v-if="!filteredDocuments.length" class="inline-empty">当前筛选下没有真实文档记录。</div>
+            <footer class="list-foot">
+              <span>共 {{ filteredDocuments.length }} 项</span>
+              <div class="pager" aria-label="文档分页">
+                <button type="button" class="pg" :disabled="documentPage === 1" aria-label="上一页" @click="documentPage--">‹</button>
+                <template v-for="(page, index) in pageNumbers(documentPageCount, documentPage)" :key="`${page}-${index}`">
+                  <span v-if="page === 'ellipsis'" class="ellipsis">…</span>
+                  <button v-else type="button" class="pg" :class="{ active: page === documentPage }" :aria-current="page === documentPage ? 'page' : undefined" @click="documentPage = page">{{ page }}</button>
+                </template>
+                <button type="button" class="pg" :disabled="documentPage === documentPageCount" aria-label="下一页" @click="documentPage++">›</button>
+                <select v-model.number="documentPageSize" aria-label="文档每页条数"><option :value="5">5 条/页</option><option :value="10">10 条/页</option><option :value="20">20 条/页</option></select>
+              </div>
+            </footer>
+          </template>
+
+          <template v-else-if="activeTab === '索引版本'">
+            <div v-if="selected.indexes.length" class="table-scroll">
+              <table><thead><tr><th class="left">索引 ID</th><th>版本</th><th class="left">集合</th><th class="left">状态</th><th>登记 Chunk</th><th class="left">激活时间</th></tr></thead><tbody><tr v-for="index in selected.indexes" :key="index.indexId"><td class="left">{{ index.indexId }}</td><td>{{ index.version }}</td><td class="left">{{ index.collection }}</td><td class="left">{{ index.status }}</td><td>{{ index.chunkCount }}</td><td class="left">{{ formatTime(index.activatedAt) }}</td></tr></tbody></table>
+            </div>
+            <div v-else class="inline-empty">数据库中没有该知识库的索引版本记录，当前使用 Legacy 活动集合。</div>
+          </template>
+          <div v-else-if="activeTab === '检索测试'" class="inline-empty">本页没有伪造检索指标；请到“检索测试”模块运行真实测试。</div>
+          <div v-else class="inline-empty">数据库尚未记录知识库级变更日志，因此这里不生成示例记录。</div>
+        </section>
+      </div>
+    </template>
   </div>
 </template>
 
 <style scoped>
-.panel {
-  min-width: 0;
-  background: var(--console-card-bg);
-  border: 1px solid var(--console-border);
-  border-radius: var(--console-card-radius);
-  box-shadow: var(--console-card-shadow-soft);
-  padding: 16px 18px;
-}
-
-.kpis {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: var(--console-section-gap);
-  margin-bottom: var(--console-section-gap);
-}
-.kpi {
-  display: flex;
-  gap: 12px;
-  padding: 16px 18px;
-  background: var(--console-card-bg);
-  border: 1px solid var(--console-border);
-  border-radius: var(--console-card-radius);
-  box-shadow: var(--console-card-shadow-soft);
-}
-.kpi-ic {
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: 40px;
-  height: 40px;
-  border-radius: 12px;
-}
-.tone-blue .kpi-ic {
-  color: var(--console-primary);
-  background: var(--console-primary-soft);
-}
-.tone-success .kpi-ic {
-  color: var(--console-success);
-  background: var(--console-success-soft);
-}
-.tone-info .kpi-ic {
-  color: var(--console-info);
-  background: var(--console-info-soft);
-}
-.tone-danger .kpi-ic {
-  color: var(--console-danger);
-  background: var(--console-danger-soft);
-}
-.kpi-label {
-  color: var(--console-text-secondary);
-  font-size: 13px;
-}
-.kpi-value {
-  margin: 6px 0 4px;
-  color: var(--console-text-primary);
-  font-size: 26px;
-  font-weight: 780;
-}
-.kpi-sub {
-  font-size: 12px;
-}
-.kpi-sub.up {
-  color: var(--console-success);
-}
-.kpi-sub.down {
-  color: var(--console-danger);
-}
-.kpi-sub.neutral {
-  color: var(--console-text-muted);
-}
-
-.main-grid {
-  display: grid;
-  grid-template-columns: minmax(320px, 400px) minmax(0, 1fr);
-  gap: var(--console-section-gap);
-  align-items: start;
-}
-
-.panel-title {
-  margin-bottom: 14px;
-}
-.panel-title h3 {
-  margin: 0;
-  font-size: 17px;
-  font-weight: 700;
-}
-.list-filters,
-.doc-filters {
-  display: flex;
-  gap: 10px;
-  margin-bottom: 14px;
-}
-.search {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex: 1;
-  height: 36px;
-  padding: 0 10px;
-  border: 1px solid var(--console-border-strong);
-  border-radius: 8px;
-  background: #fff;
-  color: var(--console-text-muted);
-}
-.search input {
-  flex: 1;
-  border: 0;
-  outline: none;
-  background: transparent;
-  color: var(--console-text-primary);
-  font-size: 13px;
-}
-.flex1 {
-  flex: 1;
-}
-
-.kb-list {
-  display: grid;
-  gap: 12px;
-}
-.kb-card {
-  width: 100%;
-  padding: 13px 14px;
-  text-align: left;
-  background: #fff;
-  border: 1px solid var(--console-border);
-  border-radius: 11px;
-  cursor: pointer;
-  transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
-}
-.kb-card:hover {
-  transform: translateY(-3px);
-  border-color: rgba(47, 109, 85, 0.38);
-  box-shadow: 0 12px 26px rgba(31, 31, 26, 0.09);
-}
-.kb-card.active {
-  border-color: rgba(47, 109, 85, 0.55);
-  background: var(--console-primary-soft);
-}
-.kb-card-head {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  color: var(--console-primary);
-}
-.kb-card-head strong {
-  color: var(--console-text-primary);
-  font-size: 14px;
-}
-.kb-status {
-  margin-left: auto;
-  font-size: 12px;
-}
-.kb-status.success {
-  color: var(--console-success);
-}
-.kb-status.info {
-  color: var(--console-info);
-}
-.kb-status.neutral {
-  color: var(--console-text-muted);
-}
-.kb-card-stats {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 8px 12px;
-  margin-top: 12px;
-}
-.kb-card-stats > div {
-  display: grid;
-  gap: 2px;
-}
-.kb-card-stats span {
-  color: var(--console-text-muted);
-  font-size: 11px;
-}
-.kb-card-stats b {
-  color: var(--console-text-secondary);
-  font-size: 13px;
-  font-weight: 600;
-}
-.kb-tags {
-  grid-column: 1 / -1;
-}
-
-.detail-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  flex-wrap: wrap;
-  padding-bottom: 14px;
-  border-bottom: 1px solid var(--console-border);
-}
-.detail-title {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-.detail-title h2 {
-  margin: 0;
-  font-size: 20px;
-  font-weight: 780;
-}
-.kb-id {
-  color: var(--console-text-muted);
-  font-size: 12px;
-}
-
-.detail-cols {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(280px, 320px);
-  gap: 20px;
-  padding: 16px 0;
-  border-bottom: 1px solid var(--console-border);
-}
-.field {
-  margin-bottom: 14px;
-}
-.fl {
-  display: block;
-  margin-bottom: 6px;
-  color: var(--console-text-muted);
-  font-size: 12px;
-}
-.field p {
-  margin: 0;
-  color: var(--console-text-secondary);
-  font-size: 13px;
-  line-height: 1.6;
-}
-.meta-grid {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 14px;
-  margin-bottom: 14px;
-}
-.meta-grid > div {
-  display: grid;
-  gap: 4px;
-}
-.meta-grid span {
-  color: var(--console-text-muted);
-  font-size: 12px;
-}
-.meta-grid b {
-  color: var(--console-text-primary);
-  font-size: 13px;
-  font-weight: 600;
-}
-.meta-grid b.ok {
-  color: var(--console-success);
-}
-.tag-row {
-  display: flex;
-  gap: 8px;
-}
-.config-grid {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 14px;
-}
-.config-grid > div {
-  display: grid;
-  gap: 4px;
-}
-.config-grid span {
-  color: var(--console-text-muted);
-  font-size: 12px;
-}
-.config-grid b {
-  color: var(--console-text-primary);
-  font-size: 13px;
-  font-weight: 600;
-}
-.config-grid a,
-.ops a,
-.doc-name {
-  color: var(--console-primary);
-  cursor: pointer;
-}
-
-.health-card {
-  padding: 14px;
-  background: #fbfaf5;
-  border: 1px solid var(--console-border);
-  border-radius: 12px;
-}
-.health-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  color: var(--console-text-secondary);
-  font-size: 13px;
-  font-weight: 600;
-}
-.health-stat {
-  margin: 12px 0;
-}
-.health-stat > span {
-  color: var(--console-text-muted);
-  font-size: 12px;
-}
-.health-value {
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
-  margin-top: 4px;
-  color: var(--console-text-primary);
-  font-size: 24px;
-  font-weight: 780;
-}
-.health-value em {
-  font-size: 13px;
-  font-weight: 600;
-  font-style: normal;
-}
-.up {
-  color: var(--console-success);
-}
-
-.tabs {
-  display: flex;
-  gap: 22px;
-  margin: 16px 0 14px;
-  border-bottom: 1px solid var(--console-border);
-}
-.tabs button {
-  position: relative;
-  padding: 0 0 12px;
-  border: 0;
-  background: transparent;
-  color: var(--console-text-secondary);
-  font-size: 14px;
-  font-weight: 600;
-  cursor: pointer;
-}
-.tabs button.active {
-  color: var(--console-primary);
-}
-.tabs button.active::after {
-  content: "";
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: -1px;
-  height: 2px;
-  background: var(--console-primary);
-}
-
-.table-scroll {
-  overflow-x: auto;
-}
-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 13px;
-}
-thead th {
-  padding: 11px 10px;
-  color: var(--console-text-secondary);
-  font-weight: 600;
-  text-align: right;
-  white-space: nowrap;
-  border-bottom: 1px solid var(--console-border);
-}
-thead th.left {
-  text-align: left;
-}
-tbody td {
-  padding: 12px 10px;
-  text-align: right;
-  border-bottom: 1px solid var(--console-border);
-  color: var(--console-text-primary);
-}
-tbody td.left {
-  text-align: left;
-}
-tbody tr:hover td {
-  background: #fbfaf5;
-}
-tbody tr:last-child td {
-  border-bottom: 0;
-}
-.num {
-  font-variant-numeric: tabular-nums;
-}
-.muted {
-  color: var(--console-text-secondary);
-}
-.nowrap {
-  white-space: nowrap;
-}
-.doc-name {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-weight: 600;
-}
-.ok-dot {
-  color: var(--console-success);
-  font-size: 10px;
-}
-.ops {
-  display: flex;
-  gap: 12px;
-}
-.tag {
-  display: inline-flex;
-  align-items: center;
-  height: 22px;
-  padding: 0 9px;
-  border-radius: 6px;
-  background: var(--console-neutral-soft);
-  color: var(--console-text-secondary);
-  font-size: 12px;
-}
-.tag.soft {
-  background: var(--console-primary-soft);
-  color: var(--console-primary);
-}
-.tag.ghosted {
-  background: transparent;
-  border: 1px dashed var(--console-border-strong);
-  color: var(--console-text-muted);
-}
-
-.list-foot {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  flex-wrap: wrap;
-  margin-top: 14px;
-  color: var(--console-text-secondary);
-  font-size: 13px;
-}
-.pager {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-.pg {
-  min-width: 30px;
-  height: 30px;
-  padding: 0 8px;
-  border: 1px solid var(--console-border);
-  border-radius: 7px;
-  background: #fff;
-  color: var(--console-text-secondary);
-  cursor: pointer;
-}
-.pg.active {
-  border-color: var(--console-primary);
-  background: var(--console-primary-soft);
-  color: var(--console-primary);
-  font-weight: 700;
-}
-
-.icon-btn {
-  display: inline-grid;
-  place-items: center;
-  width: 36px;
-  height: 36px;
-  border: 1px solid var(--console-border-strong);
-  border-radius: 8px;
-  background: #fff;
-  color: var(--console-text-secondary);
-  cursor: pointer;
-}
-select {
-  height: 36px;
-  padding: 0 10px;
-  border: 1px solid var(--console-border-strong);
-  border-radius: 8px;
-  background: #fff;
-  color: var(--console-text-primary);
-  font-size: 13px;
-}
-.bare {
-  border: 0;
-  box-shadow: none;
-  padding: 0;
-  background: transparent;
-}
-:deep(.bare .chart-head) {
-  display: none;
-}
-.primary,
-.ghost {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 34px;
-  padding: 0 14px;
-  border-radius: 8px;
-  font-size: 13px;
-  font-weight: 650;
-  cursor: pointer;
-}
-.primary {
-  color: #fff;
-  background: var(--console-primary);
-  border: 0;
-}
-.ghost {
-  color: var(--console-text-secondary);
-  background: #fff;
-  border: 1px solid var(--console-border-strong);
-}
-
-@media (max-width: 1400px) {
-  .kpis {
-    grid-template-columns: repeat(2, 1fr);
-  }
-  .main-grid,
-  .detail-cols {
-    grid-template-columns: 1fr;
-  }
-}
-@media (max-width: 900px) {
-  .meta-grid,
-  .config-grid {
-    grid-template-columns: 1fr;
-  }
-}
+.panel { min-width: 0; background: var(--console-card-bg); border: 1px solid var(--console-border); border-radius: var(--console-card-radius); box-shadow: var(--console-card-shadow-soft); padding: 16px 18px; }
+.state-panel { display: grid; gap: 10px; justify-items: start; padding: 28px; background: var(--console-card-bg); border: 1px solid var(--console-border); border-radius: var(--console-card-radius); color: var(--console-text-secondary); }
+.error-state { border-color: rgba(184, 66, 54, 0.28); }
+.kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--console-section-gap); margin-bottom: var(--console-section-gap); }
+.kpi { display: flex; gap: 12px; padding: 16px 18px; background: var(--console-card-bg); border: 1px solid var(--console-border); border-radius: var(--console-card-radius); box-shadow: var(--console-card-shadow-soft); }
+.kpi-ic { display: grid; flex: none; place-items: center; width: 40px; height: 40px; border-radius: 12px; }
+.tone-blue .kpi-ic { color: var(--console-primary); background: var(--console-primary-soft); }.tone-success .kpi-ic { color: var(--console-success); background: var(--console-success-soft); }.tone-info .kpi-ic { color: var(--console-info); background: var(--console-info-soft); }.tone-danger .kpi-ic { color: var(--console-danger); background: var(--console-danger-soft); }
+.kpi-label { color: var(--console-text-secondary); font-size: 13px; }.kpi-value { margin: 6px 0 4px; color: var(--console-text-primary); font-size: 26px; font-weight: 780; }.kpi-sub { font-size: 12px; }.kpi-sub.neutral { color: var(--console-text-muted); }
+.main-grid { display: grid; grid-template-columns: minmax(320px, 400px) minmax(0, 1fr); gap: var(--console-section-gap); align-items: stretch; }.list-panel { display: flex; flex-direction: column; min-height: 760px; }.detail-panel { min-height: 760px; }.panel-title { margin-bottom: 14px; }.panel-title h3 { margin: 0; font-size: 17px; font-weight: 700; }
+.list-filters,.doc-filters { display: flex; gap: 10px; margin-bottom: 14px; }.search { display: flex; align-items: center; gap: 8px; flex: 1; height: 36px; padding: 0 10px; border: 1px solid var(--console-border-strong); border-radius: 8px; background: #fff; color: var(--console-text-muted); }.search input { flex: 1; border: 0; outline: none; background: transparent; color: var(--console-text-primary); font-size: 13px; }.flex1 { flex: 1; }
+.kb-list { display: grid; gap: 12px; }.kb-card { width: 100%; padding: 13px 14px; text-align: left; background: #fff; border: 1px solid var(--console-border); border-radius: 11px; cursor: pointer; transition: transform .18s ease,border-color .18s ease,box-shadow .18s ease; }.kb-card:hover { transform: translateY(-2px); border-color: rgba(47,109,85,.38); box-shadow: 0 12px 26px rgba(31,31,26,.09); }.kb-card.active { border-color: rgba(47,109,85,.55); background: var(--console-primary-soft); }.kb-card-head { display: flex; align-items: center; gap: 8px; color: var(--console-primary); }.kb-card-head strong { color: var(--console-text-primary); font-size: 14px; }.kb-status { margin-left: auto; font-size: 12px; }.kb-status.success { color: var(--console-success); }.kb-status.info { color: var(--console-info); }.kb-status.warning { color: #b37400; }.kb-status.neutral { color: var(--console-text-muted); }
+.kb-card-stats { display: grid; grid-template-columns: repeat(3,1fr); gap: 8px 12px; margin-top: 12px; }.kb-card-stats>div { display: grid; gap: 2px; }.kb-card-stats span { color: var(--console-text-muted); font-size: 11px; }.kb-card-stats b { color: var(--console-text-secondary); font-size: 13px; font-weight: 600; }.kb-tags { grid-column: 1/-1; }
+.detail-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding-bottom: 14px; border-bottom: 1px solid var(--console-border); }.detail-title { display: flex; align-items: center; gap: 10px; }.detail-title h2 { margin: 0; font-size: 20px; font-weight: 780; }.kb-id { color: var(--console-text-muted); font-size: 12px; }
+.detail-cols { display: grid; grid-template-columns: minmax(0,1fr) minmax(280px,320px); gap: 20px; padding: 16px 0; border-bottom: 1px solid var(--console-border); }.field { margin-bottom: 14px; }.fl { display: block; margin-bottom: 6px; color: var(--console-text-muted); font-size: 12px; }.field p { margin: 0; color: var(--console-text-secondary); font-size: 13px; line-height: 1.6; }.meta-grid { display: grid; grid-template-columns: repeat(3,1fr); gap: 14px; margin-bottom: 14px; }.meta-grid>div,.config-grid>div { display: grid; gap: 4px; }.meta-grid span,.config-grid span { color: var(--console-text-muted); font-size: 12px; }.meta-grid b,.config-grid b { color: var(--console-text-primary); font-size: 13px; font-weight: 600; }.config-grid { display: grid; grid-template-columns: repeat(2,1fr); gap: 14px; }.tag-row { display: flex; gap: 8px; }.tag { display: inline-flex; align-items: center; height: 22px; padding: 0 9px; border-radius: 6px; background: var(--console-neutral-soft); color: var(--console-text-secondary); font-size: 12px; }.tag.soft { background: var(--console-primary-soft); color: var(--console-primary); }
+.health-card { padding: 14px; background: #fbfaf5; border: 1px solid var(--console-border); border-radius: 12px; }.health-head { display: flex; align-items: center; justify-content: space-between; color: var(--console-text-secondary); font-size: 13px; font-weight: 600; }.health-stat { margin: 12px 0; }.health-stat>span { color: var(--console-text-muted); font-size: 12px; }.health-value { margin-top: 4px; color: var(--console-text-primary); font-size: 24px; font-weight: 780; }.health-facts { display: grid; grid-template-columns: repeat(2,1fr); gap: 10px; }.health-facts div { display: grid; gap: 3px; padding: 8px; background: #fff; border-radius: 8px; }.health-facts span { color: var(--console-text-muted); font-size: 11px; }.health-facts b { font-size: 14px; }
+.tabs { display: flex; gap: 22px; margin: 16px 0 14px; border-bottom: 1px solid var(--console-border); }.tabs button { position: relative; padding: 0 0 12px; border: 0; background: transparent; color: var(--console-text-secondary); font-size: 14px; font-weight: 600; cursor: pointer; }.tabs button.active { color: var(--console-primary); }.tabs button.active::after { content:""; position:absolute; left:0; right:0; bottom:-1px; height:2px; background:var(--console-primary); }
+.table-scroll { overflow-x: auto; }table { width:100%; border-collapse:collapse; font-size:13px; }thead th { padding:11px 10px; color:var(--console-text-secondary); font-weight:600; text-align:right; white-space:nowrap; border-bottom:1px solid var(--console-border); }thead th.left { text-align:left; }tbody td { padding:12px 10px; text-align:right; border-bottom:1px solid var(--console-border); color:var(--console-text-primary); vertical-align:top; }tbody td.left { text-align:left; }tbody tr:hover td { background:#fbfaf5; }.num { font-variant-numeric:tabular-nums; }.muted { color:var(--console-text-secondary); }.nowrap { white-space:nowrap; }.doc-name { display:inline-flex; align-items:center; gap:6px; color:var(--console-primary); font-weight:600; }.row-id { display:block; margin-top:4px; color:var(--console-text-muted); max-width:260px; overflow:hidden; text-overflow:ellipsis; }.error-text { max-width:220px; color:var(--console-danger); word-break:break-word; }
+.inline-empty { padding:24px; text-align:center; color:var(--console-text-muted); background:#fbfaf5; border-radius:10px; }.list-foot { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; margin-top:14px; color:var(--console-text-secondary); font-size:13px; }.panel-pagination { margin-top:auto; padding-top:14px; }.pager { display:flex; align-items:center; gap:6px; }.pg { min-width:30px; height:30px; padding:0 8px; border:1px solid var(--console-border); border-radius:7px; background:#fff; color:var(--console-text-secondary); cursor:pointer; }.pg:hover:not(:disabled) { border-color:var(--console-primary); color:var(--console-primary); }.pg.active { border-color:var(--console-primary); background:var(--console-primary-soft); color:var(--console-primary); font-weight:700; }.pg:disabled { opacity:.42; cursor:not-allowed; }.ellipsis { display:inline-grid; place-items:center; min-width:22px; color:var(--console-text-muted); }
+select { height:36px; padding:0 10px; border:1px solid var(--console-border-strong); border-radius:8px; background:#fff; color:var(--console-text-primary); font-size:13px; }.primary,.ghost { display:inline-flex; align-items:center; gap:6px; height:34px; padding:0 14px; border-radius:8px; font-size:13px; font-weight:650; cursor:pointer; }.primary { color:#fff; background:var(--console-primary); border:0; }.ghost { color:var(--console-text-secondary); background:#fff; border:1px solid var(--console-border-strong); }.ghost:disabled { opacity:.55; cursor:not-allowed; }
+@media (max-width:1400px){.kpis{grid-template-columns:repeat(2,1fr)}.main-grid,.detail-cols{grid-template-columns:1fr}.main-grid{align-items:start}.list-panel,.detail-panel{width:100%;min-height:0}.panel-pagination{margin-top:14px}}@media (max-width:900px){.meta-grid,.config-grid{grid-template-columns:1fr}.pager{width:100%;overflow-x:auto;padding-bottom:2px}}
 </style>

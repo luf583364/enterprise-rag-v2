@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { h } from "vue";
 import { renderToString } from "vue/server-renderer";
 import { describe, expect, it, vi } from "vitest";
@@ -117,6 +119,17 @@ describe("AnalysisMessageCard", () => {
 
     expect(html).toContain("正在计算分析结果");
     expect(html).toContain("加载图表数据...");
+  });
+
+  it("auto-freezes the verified analysis only for an explicit report request", () => {
+    const source = readFileSync(
+      fileURLToPath(new URL("./AnalysisMessageCard.vue", import.meta.url)),
+      "utf8",
+    );
+
+    expect(source).toContain("autoGenerateReport?: boolean");
+    expect(source).toContain("props.autoGenerateReport && props.response?.result");
+    expect(source).toContain("void generateReportSummary()");
   });
 
   it("renders bounded T1 product evidence and a public analysis trace", async () => {

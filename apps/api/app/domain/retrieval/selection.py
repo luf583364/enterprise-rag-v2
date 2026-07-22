@@ -6,6 +6,7 @@ from collections import Counter
 from dataclasses import dataclass
 
 from app.domain.retrieval.evidence import EvidenceItem
+from app.domain.retrieval.identifiers import extract_identifiers, identifier_match_fraction
 from app.domain.retrieval.policy import RetrievalBudget
 from app.domain.tokens.estimator import estimate_tokens
 
@@ -57,6 +58,48 @@ class CoverageSelector:
             max_per_source=budget.max_per_source,
             source_coverage=budget.selection_mode == "adaptive_source_coverage",
         )
+
+    def with_complete_identifier_rows(
+        self,
+        query: str,
+        candidates: list[EvidenceItem],
+        selected: SelectionResult,
+        budget: RetrievalBudget,
+    ) -> SelectionResult:
+        """Keep all bounded structured rows that exactly match query identifiers.
+
+        ``context_top_n`` is a relevance default, not permission to truncate a
+        logical table group.  The hard token budget still applies.
+        """
+
+        if not extract_identifiers(query):
+            return selected
+        exact_rows = [
+            item
+            for item in candidates
+            if item.table_id
+            and item.row_id
+            and identifier_match_fraction(query, item.text) >= 1.0
+        ]
+        selected_keys = {_item_key(item) for item in selected.items}
+        if all(_item_key(item) in selected_keys for item in exact_rows):
+            return selected
+
+        ordered = [*exact_rows, *selected.items]
+        kept: list[EvidenceItem] = []
+        seen: set[tuple[str, ...]] = set()
+        used_tokens = 0
+        for item in ordered:
+            key = _item_key(item)
+            if key in seen:
+                continue
+            cost = estimate_tokens(item.text)
+            if used_tokens + cost > budget.max_context_tokens:
+                continue
+            seen.add(key)
+            kept.append(item)
+            used_tokens += cost
+        return _result(kept)
 
     def _with_complete_table_facts(
         self,
@@ -168,6 +211,17 @@ def _source_key(item: EvidenceItem) -> str:
     if item.file_id:
         return item.file_id
     return f"{item.source_type}:{item.table_id or item.source_span or 'unknown'}"
+
+
+def _item_key(item: EvidenceItem) -> tuple[str, ...]:
+    return (
+        item.source_type,
+        item.file_id,
+        item.table_id or "",
+        item.row_id or "",
+        item.source_span or "",
+        item.text,
+    )
 
 
 def _result(items: list[EvidenceItem]) -> SelectionResult:

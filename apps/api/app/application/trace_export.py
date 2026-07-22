@@ -16,6 +16,11 @@ DISABLED (project() returns None for every record, export-health reports
 degraded). It never falls back to a bare hash and never exports hash-policy
 fields unhashed — a missing key silently weakening the redaction is the exact
 failure mode this law exists to prevent.
+
+QR-04 boundary: typed lineage is validated by ``SpanRecord`` and
+``LineageProjection`` before it reaches a sink. This P11 export seam must consume
+that validated span representation later; it must never accept a second raw
+query/history payload or recreate lineage from query-log free text.
 """
 
 from __future__ import annotations

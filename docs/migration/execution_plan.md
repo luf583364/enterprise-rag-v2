@@ -24,6 +24,14 @@
 
 > **P6–P11 = 平台愿景**（owner 目标架构 re-base，2026-07-01 拍板：接 V2 编号、P6 轻量 Release、P5 之后做、外部平台暂无待选二开）。完整设计、优化建议与契约见 [../decisions/platform_vision_p6plus.md](../decisions/platform_vision_p6plus.md)。**P5 之前不动 P6+。**
 
+### Query Routing 纵向实施段（QR-01～QR-12）
+
+`QueryEnvelope → Goal/ScopeGrant → RoutePlan → LegacyExecutionIntentAdapter` 是四层架构
+第一层及其 Execution 兼容接缝的独立纵向实施段。QR-09～QR-11 已完成代码和定向测试，
+QR-12 离线门禁已建立；这不改变上表 P0～P5 的人工 Phase Gate，也不授权客户数据库连接。
+客户试点前必须按 [query_routing_pilot_checklist.md](query_routing_pilot_checklist.md)
+完成 Shadow 样本、全量回归、数据策略和回滚人工签字。
+
 依赖（硬串行）：`SSE 契约/Schema → Chat+Context → 文档处理→Table Fact/Vector → Retrieval Planner→DB DTO → 引用/观测/门禁 → 灰度`。Hybrid 编排不抢跑，P3 末/P4 接回。
 
 ---

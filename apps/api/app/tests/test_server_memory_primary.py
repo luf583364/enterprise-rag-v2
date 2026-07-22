@@ -1,0 +1,407 @@
+from pathlib import Path
+from types import SimpleNamespace
+from datetime import UTC, datetime, timedelta
+import asyncio
+
+import pytest
+from fastapi.testclient import TestClient
+
+from app.api.chat import resolve_chat_memory_principal
+from app.api.sessions import resolve_session_principal
+from app.api.auth import resolve_role
+from app.application.container import get_container
+from app.application.session_message_service import SessionMessageService
+from app.application.server_memory_service import ServerMemoryService
+from app.core.config import Settings, get_settings
+from app.core.flags import require_flag
+from app.domain.context.session_store import SessionTurnInProgress
+from app.domain.identity.models import IdentityPrincipal, UserRole
+from app.infrastructure.persistence.db import init_db, make_engine, make_session_factory
+from app.infrastructure.persistence.sqlite_session_message_store import (
+    SqliteSessionMessageStore,
+)
+from app.main import app
+from app.schemas.chat import ChatRequest
+from app.schemas.events import (
+    AnswerDeltaEvent,
+    CitationItem,
+    CitationsEvent,
+    DoneEvent,
+    ErrorEvent,
+    StartEvent,
+)
+
+client = TestClient(app)
+
+
+def _service(tmp_path: Path) -> SessionMessageService:
+    engine = make_engine(f"sqlite:///{(tmp_path / 'primary-memory.db').as_posix()}")
+    init_db(engine)
+    return SessionMessageService(
+        SqliteSessionMessageStore(make_session_factory(engine)),
+        owned_mode=True,
+        actor_id="actor-a",
+    )
+
+
+def test_primary_turn_is_single_writer_and_context_excludes_pending_user(tmp_path: Path) -> None:
+    service = _service(tmp_path)
+    service.create_session(session_type="qa", title="QA", session_id="session-1")
+
+    started = service.begin_turn(
+        "session-1",
+        correlation_id="correlation-1",
+        role="user",
+        content="介绍 T300",
+        expected_revision=0,
+        lease_seconds=300,
+    )
+
+    assert started.session_revision == 1
+    assert started.context_history == []
+    assert started.user_message.delivery_status == "pending"
+    with pytest.raises(SessionTurnInProgress):
+        service.begin_turn(
+            "session-1",
+            correlation_id="correlation-2",
+            role="user",
+            content="并发问题",
+            expected_revision=1,
+            lease_seconds=300,
+        )
+
+    completed = service.complete_turn(
+        "session-1",
+        correlation_id="correlation-1",
+        content="T300 是碳纤维产品",
+        citations=None,
+        request_id="request-1",
+        expected_revision=1,
+    )
+
+    assert completed.session_revision == 2
+    assert completed.message.delivery_status == "complete"
+    assert [turn.content for turn in service.context_history("session-1")] == [
+        "介绍 T300",
+        "T300 是碳纤维产品",
+    ]
+
+
+def test_failed_turn_is_explicit_and_same_correlation_can_retry_without_duplicate_user(
+    tmp_path: Path,
+) -> None:
+    service = _service(tmp_path)
+    service.create_session(session_type="qa", title="QA", session_id="session-1")
+    service.begin_turn(
+        "session-1",
+        correlation_id="correlation-1",
+        role="user",
+        content="介绍 T300",
+        expected_revision=0,
+        lease_seconds=300,
+    )
+
+    assert service.fail_turn(
+        "session-1",
+        correlation_id="correlation-1",
+        error_code="generation_failed",
+    )
+    failed = service.list_messages("session-1")[0]
+    assert failed.delivery_status == "failed"
+    assert failed.error_code == "generation_failed"
+    assert service.context_history("session-1") == []
+
+    retried = service.begin_turn(
+        "session-1",
+        correlation_id="correlation-1",
+        role="user",
+        content="介绍 T300",
+        expected_revision=1,
+        lease_seconds=300,
+    )
+
+    assert retried.idempotent_retry is True
+    assert retried.session_revision == 1
+    assert len(service.list_messages("session-1")) == 1
+    service.complete_turn(
+        "session-1",
+        correlation_id="correlation-1",
+        content="重试成功",
+        citations=None,
+        request_id="request-2",
+        expected_revision=1,
+    )
+    assert service.current_revision("session-1") == 2
+
+
+def test_expired_turn_lease_is_failed_before_a_new_writer_is_admitted(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    service = _service(tmp_path)
+    service.create_session(session_type="qa", title="QA", session_id="session-1")
+    service.begin_turn(
+        "session-1",
+        correlation_id="expired-correlation",
+        role="user",
+        content="expired question",
+        expected_revision=0,
+        lease_seconds=300,
+    )
+    monkeypatch.setattr(
+        "app.infrastructure.persistence.sqlite_session_message_store._now_iso",
+        lambda: "2100-01-01T00:00:00+00:00",
+    )
+
+    started = service.begin_turn(
+        "session-1",
+        correlation_id="replacement-correlation",
+        role="user",
+        content="replacement question",
+        expected_revision=1,
+        lease_seconds=1,
+    )
+
+    messages = service.list_messages("session-1")
+    assert started.session_revision == 2
+    assert [(item.delivery_status, item.error_code) for item in messages] == [
+        ("failed", "turn_lease_expired"),
+        ("pending", None),
+    ]
+    assert service.turn_state("session-1").active is True
+
+
+def test_primary_chat_api_ignores_client_history_and_persists_one_complete_round(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _enable_memory_flags(monkeypatch)
+    engine = make_engine(f"sqlite:///{(tmp_path / 'primary-api.db').as_posix()}")
+    init_db(engine)
+    store = SqliteSessionMessageStore(make_session_factory(engine))
+    sessions = SessionMessageService(store, owned_mode=True, actor_id="actor-a")
+    sessions.create_session(session_type="qa", title="QA", session_id="session-1")
+    generator = _CapturingGenerator()
+    settings = Settings(server_session_memory_mode="primary", _env_file=None)
+
+    app.dependency_overrides[require_flag("chat_api")] = lambda: None
+    app.dependency_overrides[get_container] = lambda: _container(store, generator)
+    app.dependency_overrides[get_settings] = lambda: settings
+    app.dependency_overrides[resolve_chat_memory_principal] = lambda: _principal("actor-a")
+    app.dependency_overrides[resolve_session_principal] = lambda: _principal("actor-a")
+    app.dependency_overrides[resolve_role] = lambda: "analyst"
+    try:
+        response = client.post(
+            "/api/chat",
+            json={
+                "message": "first question",
+                "session_id": "session-1",
+                "history": [{"role": "user", "content": "UNTRUSTED CLIENT HISTORY"}],
+                "stream": False,
+                "client_correlation_id": "correlation-1",
+                "expected_session_revision": 0,
+            },
+        )
+        capability = client.get("/api/sessions/session-1/memory-capability")
+    finally:
+        app.dependency_overrides.clear()
+
+    assert response.status_code == 200
+    assert capability.status_code == 200
+    assert capability.json() == {
+        "session_id": "session-1",
+        "enabled": True,
+        "mode": "primary",
+        "session_revision": 2,
+        "turn_state": "ready",
+        "client_history_required": False,
+        "client_message_writes_allowed": False,
+        "expected_revision_required": True,
+    }
+    assert "UNTRUSTED CLIENT HISTORY" not in (generator.prompt or "")
+    messages = sessions.list_messages("session-1")
+    assert [(item.role, item.delivery_status) for item in messages] == [
+        ("user", "complete"),
+        ("assistant", "complete"),
+    ]
+    assert [item.content for item in messages] == ["first question", "server answer"]
+    assert sessions.current_revision("session-1") == 2
+
+
+def test_primary_chat_api_rejects_second_writer_before_sse(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _enable_memory_flags(monkeypatch)
+    engine = make_engine(f"sqlite:///{(tmp_path / 'primary-conflict.db').as_posix()}")
+    init_db(engine)
+    store = SqliteSessionMessageStore(make_session_factory(engine))
+    sessions = SessionMessageService(store, owned_mode=True, actor_id="actor-a")
+    sessions.create_session(session_type="qa", title="QA", session_id="session-1")
+    sessions.begin_turn(
+        "session-1",
+        correlation_id="active-correlation",
+        role="user",
+        content="active question",
+        expected_revision=0,
+        lease_seconds=300,
+    )
+    settings = Settings(server_session_memory_mode="primary", _env_file=None)
+
+    app.dependency_overrides[require_flag("chat_api")] = lambda: None
+    app.dependency_overrides[get_container] = lambda: _container(store, _CapturingGenerator())
+    app.dependency_overrides[get_settings] = lambda: settings
+    app.dependency_overrides[resolve_chat_memory_principal] = lambda: _principal("actor-a")
+    app.dependency_overrides[resolve_role] = lambda: "analyst"
+    try:
+        response = client.post(
+            "/api/chat",
+            json={
+                "message": "concurrent question",
+                "session_id": "session-1",
+                "stream": True,
+                "client_correlation_id": "correlation-2",
+                "expected_session_revision": 1,
+            },
+        )
+    finally:
+        app.dependency_overrides.clear()
+
+    assert response.status_code == 409
+    assert response.headers["content-type"].startswith("application/json")
+    assert response.json()["detail"]["code"] == "session_turn_in_progress"
+    assert len(sessions.list_messages("session-1")) == 1
+
+
+def test_primary_stream_error_marks_user_failed_and_does_not_create_assistant(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _enable_memory_flags(monkeypatch)
+    service = _service(tmp_path)
+    service.create_session(session_type="qa", title="QA", session_id="session-1")
+    memory = ServerMemoryService(
+        service,
+        Settings(server_session_memory_mode="primary", _env_file=None),
+    )
+    prepared = memory.prepare(
+        ChatRequest(
+            message="failing question",
+            session_id="session-1",
+            client_correlation_id="correlation-failed",
+            expected_session_revision=0,
+        )
+    )
+
+    async def failed_events():
+        yield StartEvent(request_id="request-failed", session_id="session-1", timestamp="now")
+        yield ErrorEvent(code="chat_pipeline_error", message="failed")
+        yield DoneEvent(request_id="request-failed", latency_ms=1)
+
+    async def collect():
+        return [
+            event
+            async for event in memory.wrap_stream(
+                failed_events(),
+                prepared,
+                retrieval_progress_text="progress",
+            )
+        ]
+
+    events = asyncio.run(collect())
+
+    assert [event.type for event in events] == ["start", "error", "done"]
+    messages = service.list_messages("session-1")
+    assert len(messages) == 1
+    assert messages[0].delivery_status == "failed"
+    assert messages[0].error_code == "chat_pipeline_error"
+    assert service.turn_state("session-1").active is False
+
+
+def test_primary_stream_persists_canonical_citations_for_history_reload(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _enable_memory_flags(monkeypatch)
+    service = _service(tmp_path)
+    service.create_session(session_type="qa", title="QA", session_id="session-1")
+    memory = ServerMemoryService(
+        service,
+        Settings(server_session_memory_mode="primary", _env_file=None),
+    )
+    prepared = memory.prepare(
+        ChatRequest(
+            message="GM3035 的性能指标",
+            session_id="session-1",
+            client_correlation_id="correlation-citations",
+            expected_session_revision=0,
+        )
+    )
+    citation = CitationItem(
+        citation_id="c1",
+        source_type="chunk",
+        file_id="file-1",
+        file_name="GB_T_26752-2020.pdf",
+        page=7,
+        preview_text="GM3035 性能指标",
+    )
+
+    async def cited_events():
+        yield StartEvent(request_id="request-citations", session_id="session-1", timestamp="now")
+        yield AnswerDeltaEvent(content="GM3035 的性能指标如下")
+        yield CitationsEvent(items=[citation])
+        yield DoneEvent(request_id="request-citations", latency_ms=1)
+
+    async def collect():
+        return [
+            event
+            async for event in memory.wrap_stream(
+                cited_events(),
+                prepared,
+                retrieval_progress_text="progress",
+            )
+        ]
+
+    asyncio.run(collect())
+
+    assistant = service.list_messages("session-1")[-1]
+    assert assistant.role == "assistant"
+    assert assistant.request_id == "request-citations"
+    assert assistant.citations == [citation.model_dump(mode="json")]
+
+
+class _CapturingGenerator:
+    def __init__(self) -> None:
+        self.prompt: str | None = None
+
+    def generate(self, prompt, _evidence):
+        self.prompt = prompt
+        return "server answer"
+
+
+def _container(store, generator):
+    return SimpleNamespace(
+        session_message_store=store,
+        answer_service=None,
+        db_service=None,
+        observability_sink=None,
+        generator=generator,
+        release_id=None,
+        evidence_store=None,
+        badcase_store=None,
+    )
+
+
+def _principal(user_id: str) -> IdentityPrincipal:
+    return IdentityPrincipal(
+        user_id=user_id,
+        username=user_id,
+        display_name=user_id,
+        email=None,
+        department=None,
+        role=UserRole.ANALYST,
+        must_change_password=False,
+        session_id=f"auth-{user_id}",
+        expires_at=datetime.now(UTC) + timedelta(hours=1),
+    )
+
+
+def _enable_memory_flags(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("FF_V2_SERVER_SESSION_MEMORY", "true")
+    monkeypatch.setenv("FF_V2_SHARED_CONTEXT_TOOL", "true")
+    monkeypatch.setenv("FF_V2_CONVERSATION_MEMORY_ACTIONS", "true")

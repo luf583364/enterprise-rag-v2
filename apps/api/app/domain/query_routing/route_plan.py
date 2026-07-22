@@ -1,0 +1,265 @@
+"""Immutable semantic output contract for the Query Routing layer.
+
+This module deliberately contains no tool, connector, SQL, retrieval, model,
+or scheduling fields. Execution owns those decisions downstream.
+"""
+
+from __future__ import annotations
+
+from datetime import datetime
+from typing import Literal
+
+from pydantic import Field, field_validator, model_validator
+
+from app.domain.query_routing.query_envelope import (
+    ContractId,
+    ContractModel,
+    DeliveryPreference,
+    NonEmptyStr,
+    RequestedResources,
+)
+from app.domain.query_routing.goal_registry import EvidenceKind, GoalDomain
+
+ROUTE_PLAN_SCHEMA_VERSION = "route-plan.v1"
+
+
+class RequestRef(ContractModel):
+    request_id: ContractId
+    trace_id: ContractId
+    query_envelope_hash: str = Field(pattern=r"^[0-9a-f]{64}$")
+    context_packet_id: ContractId
+    context_packet_revision: int = Field(ge=0)
+
+    @model_validator(mode="after")
+    def _request_id_is_trace_id(self) -> "RequestRef":
+        if self.request_id != self.trace_id:
+            raise ValueError("request_id must equal trace_id during compatibility rollout")
+        return self
+
+
+class QueryResolution(ContractModel):
+    effective_query: NonEmptyStr
+    dialogue_act: NonEmptyStr
+    conversation_action: NonEmptyStr
+    relation_type: NonEmptyStr
+    memory_selection_ref: ContractId | None = None
+
+
+class EvidenceRequirement(ContractModel):
+    requirement_id: ContractId
+    evidence_kind: EvidenceKind
+    subject_refs: tuple[ContractId, ...] = Field(default_factory=tuple, max_length=64)
+    time_scope: NonEmptyStr | None = None
+    freshness_requirement: NonEmptyStr | None = None
+    granularity: NonEmptyStr | None = None
+    required: bool = True
+    must_cite: bool = True
+
+
+class GoalSpec(ContractModel):
+    goal_id: ContractId
+    ordinal: int = Field(ge=1)
+    domain: GoalDomain
+    goal_type: NonEmptyStr
+    objective: NonEmptyStr
+    standalone_query: NonEmptyStr
+    entity_refs: tuple[ContractId, ...] = Field(default_factory=tuple, max_length=64)
+    resolved_slot_refs: tuple[ContractId, ...] = Field(default_factory=tuple, max_length=64)
+    evidence_requirements: tuple[EvidenceRequirement, ...] = Field(
+        default_factory=tuple,
+        max_length=32,
+    )
+    depends_on_goal_ids: tuple[ContractId, ...] = Field(default_factory=tuple, max_length=32)
+    confidence: float = Field(ge=0.0, le=1.0)
+    reason_codes: tuple[NonEmptyStr, ...] = Field(default_factory=tuple, max_length=32)
+
+
+class ScopeIntent(ContractModel):
+    requested_resource_refs: RequestedResources = Field(default_factory=RequestedResources)
+    inferred_entity_refs: tuple[ContractId, ...] = Field(default_factory=tuple, max_length=64)
+    time_scope: NonEmptyStr | None = None
+    metadata_filter_candidates: tuple[NonEmptyStr, ...] = Field(
+        default_factory=tuple,
+        max_length=32,
+    )
+    derivation: Literal["explicit_user_selection", "deterministic_slot", "llm_candidate"]
+
+
+class AuthorizedScopeGrantRef(ContractModel):
+    grant_id: ContractId
+    grant_version: NonEmptyStr
+    grant_hash: str = Field(pattern=r"^[0-9a-f]{64}$")
+    expires_at: datetime
+
+    @field_validator("expires_at")
+    @classmethod
+    def _expires_at_is_aware(cls, value: datetime) -> datetime:
+        if value.tzinfo is None or value.utcoffset() is None:
+            raise ValueError("expires_at must be timezone-aware")
+        return value
+
+
+class RouteScope(ContractModel):
+    scope_intent: ScopeIntent
+    authorized_scope_grant_ref: AuthorizedScopeGrantRef | None = None
+    scope_outcome: Literal["full", "partial", "denied"]
+    limitation_codes: tuple[NonEmptyStr, ...] = Field(default_factory=tuple, max_length=32)
+
+    @model_validator(mode="after")
+    def _partial_scope_has_limitation(self) -> "RouteScope":
+        if self.scope_outcome == "partial" and not self.limitation_codes:
+            raise ValueError("partial scope requires limitation codes")
+        return self
+
+
+class PolicySummary(ContractModel):
+    semantic_confidence: float = Field(ge=0.0, le=1.0)
+    deterministic_rule_hits: tuple[NonEmptyStr, ...] = Field(default_factory=tuple, max_length=64)
+    candidate_conflicts: tuple[NonEmptyStr, ...] = Field(default_factory=tuple, max_length=64)
+    missing_requirements: tuple[NonEmptyStr, ...] = Field(default_factory=tuple, max_length=32)
+    authorization_reason_codes: tuple[NonEmptyStr, ...] = Field(
+        default_factory=tuple,
+        max_length=32,
+    )
+    goal_registry_version: NonEmptyStr
+    slot_schema_version: NonEmptyStr
+    policy_snapshot_version: NonEmptyStr
+
+
+class ClarificationRequest(ContractModel):
+    clarification_id: ContractId
+    pending_route_state_ref: ContractId
+    missing_requirements: tuple[NonEmptyStr, ...] = Field(min_length=1, max_length=32)
+    safe_question: NonEmptyStr
+    safe_options: tuple[NonEmptyStr, ...] = Field(default_factory=tuple, max_length=16)
+    attempt: int = Field(ge=1)
+    max_attempts: int = Field(ge=1)
+    expires_at: datetime
+    resume_token: NonEmptyStr
+
+    @field_validator("expires_at")
+    @classmethod
+    def _expires_at_is_aware(cls, value: datetime) -> datetime:
+        if value.tzinfo is None or value.utcoffset() is None:
+            raise ValueError("expires_at must be timezone-aware")
+        return value
+
+    @model_validator(mode="after")
+    def _attempt_is_bounded(self) -> "ClarificationRequest":
+        if self.attempt > self.max_attempts:
+            raise ValueError("clarification attempt cannot exceed max_attempts")
+        return self
+
+
+class RejectionDecision(ContractModel):
+    rejection_code: NonEmptyStr
+    safe_message_key: NonEmptyStr
+    retryable: bool
+    audit_ref: ContractId
+    internal_reason_ref: ContractId
+
+
+class RoutePlanLineage(ContractModel):
+    caused_by_trace_id: ContractId | None = None
+    resumes_pending_state_id: ContractId | None = None
+    previous_route_plan_id: ContractId | None = None
+    previous_route_plan_revision: int | None = Field(default=None, ge=1)
+
+    @model_validator(mode="after")
+    def _previous_revision_reference_is_complete(self) -> "RoutePlanLineage":
+        has_id = self.previous_route_plan_id is not None
+        has_revision = self.previous_route_plan_revision is not None
+        if has_id != has_revision:
+            raise ValueError("previous route plan id and revision must be provided together")
+        return self
+
+
+class RoutePlan(ContractModel):
+    schema_version: Literal[ROUTE_PLAN_SCHEMA_VERSION] = ROUTE_PLAN_SCHEMA_VERSION
+    route_plan_id: ContractId
+    revision: int = Field(ge=1)
+    disposition: Literal["proceed", "clarify", "reject"]
+    request_ref: RequestRef
+    query_resolution: QueryResolution
+    goals: tuple[GoalSpec, ...] = Field(default_factory=tuple, max_length=32)
+    scope: RouteScope
+    delivery_intent: DeliveryPreference
+    policy_summary: PolicySummary
+    clarification: ClarificationRequest | None = None
+    rejection: RejectionDecision | None = None
+    lineage: RoutePlanLineage = Field(default_factory=RoutePlanLineage)
+
+    @model_validator(mode="after")
+    def _validate_contract_invariants(self) -> "RoutePlan":
+        self._validate_goal_graph()
+        has_previous = self.lineage.previous_route_plan_id is not None
+        if self.revision == 1 and has_previous:
+            raise ValueError("first route plan revision cannot reference a previous revision")
+        if self.revision > 1 and not has_previous:
+            raise ValueError("later route plan revisions require previous revision lineage")
+
+        if self.disposition == "proceed":
+            if not self.goals:
+                raise ValueError("proceed requires at least one goal")
+            if self.scope.authorized_scope_grant_ref is None:
+                raise ValueError("proceed requires an authorized scope grant")
+            if self.scope.scope_outcome not in {"full", "partial"}:
+                raise ValueError("proceed scope must be full or partial")
+            if self.clarification is not None or self.rejection is not None:
+                raise ValueError("proceed cannot include clarification or rejection")
+            if self.policy_summary.missing_requirements:
+                raise ValueError("proceed cannot include blocking missing requirements")
+        elif self.disposition == "clarify":
+            if self.clarification is None:
+                raise ValueError("clarify requires a clarification payload")
+            if self.rejection is not None:
+                raise ValueError("clarify cannot include rejection")
+            if not self.policy_summary.missing_requirements:
+                raise ValueError("clarify requires blocking missing requirements")
+            if (
+                self.clarification.missing_requirements
+                != self.policy_summary.missing_requirements
+            ):
+                raise ValueError("clarification requirements must match policy requirements")
+        else:
+            if self.rejection is None:
+                raise ValueError("reject requires a rejection payload")
+            if self.clarification is not None:
+                raise ValueError("reject cannot include clarification")
+        return self
+
+    def _validate_goal_graph(self) -> None:
+        goal_ids = [goal.goal_id for goal in self.goals]
+        if len(goal_ids) != len(set(goal_ids)):
+            raise ValueError("goal ids must be unique")
+
+        ordinals = [goal.ordinal for goal in self.goals]
+        if len(ordinals) != len(set(ordinals)):
+            raise ValueError("goal ordinals must be unique")
+        if ordinals != sorted(ordinals):
+            raise ValueError("goals must be ordered by ordinal")
+
+        known = set(goal_ids)
+        dependencies: dict[str, tuple[str, ...]] = {}
+        for goal in self.goals:
+            unknown = set(goal.depends_on_goal_ids) - known
+            if unknown:
+                raise ValueError(f"goal {goal.goal_id} depends on unknown goal")
+            dependencies[goal.goal_id] = goal.depends_on_goal_ids
+
+        visiting: set[str] = set()
+        visited: set[str] = set()
+
+        def visit(goal_id: str) -> None:
+            if goal_id in visiting:
+                raise ValueError("goal dependency graph must be acyclic")
+            if goal_id in visited:
+                return
+            visiting.add(goal_id)
+            for dependency_id in dependencies[goal_id]:
+                visit(dependency_id)
+            visiting.remove(goal_id)
+            visited.add(goal_id)
+
+        for goal_id in goal_ids:
+            visit(goal_id)

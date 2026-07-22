@@ -99,6 +99,19 @@ class IndexVersionRegistry:
         active = self.active_version(kb_id)
         return str(active["collection"]) if active is not None else LEGACY_COLLECTION
 
+    def ingestion_collection(self, kb_id: str) -> str:
+        """Choose a query-visible target until versioned publishing is enabled.
+
+        Legacy KBs have no activatable index row, so writing them to staging
+        would make a ``ready`` upload permanently invisible to retrieval. Once
+        a KB owns an active immutable version, direct uploads remain isolated
+        in staging until the governed rebuild/activation workflow publishes it.
+        """
+
+        if self.active_version(kb_id) is None:
+            return LEGACY_COLLECTION
+        return staging_collection_name(kb_id)
+
     def assert_embedding_compatible(self, kb_id: str, current_fingerprint: str) -> None:
         """Reject querying a version produced by another embedding space.
 

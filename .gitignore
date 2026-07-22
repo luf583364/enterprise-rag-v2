@@ -11,6 +11,12 @@ venv/
 .pytest_cache/
 .pytest_local_tmp/
 .pytest_local_tmp_run_*/
+.pytest_local_tmp_*/
+**/.pytest_local_tmp_*/
+.pytest_codex_*/
+**/.pytest_codex_*/
+.pytest-*/
+**/.pytest-*/
 .mypy_cache/
 .ruff_cache/
 *.egg-info/
@@ -41,6 +47,7 @@ data/.raw_documents_file_state.json
 data/app.db
 data/smoke_db.db
 data/smoke_releases/
+data/releases/
 apps/api/data/sales_smoke.db
 apps/api/data/lf_ceshi_analytics.db
 apps/api/data/report_exports/

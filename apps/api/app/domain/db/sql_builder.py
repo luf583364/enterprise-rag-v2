@@ -12,6 +12,7 @@ import re
 from pydantic import BaseModel, Field
 
 from app.domain.db.catalog import QueryCatalog, build_query_catalog
+from app.domain.db.models import DbPresentationSpec
 from app.domain.db.slots import DbQueryType, DbSlots
 
 _PARAM_RE = re.compile(r":([A-Za-z_][A-Za-z0-9_]*)")
@@ -28,6 +29,7 @@ class SqlQuery(BaseModel):
     sensitive_fields: list[str] = Field(default_factory=list)
     allowed_fields: list[str] = Field(default_factory=list)
     enum_labels: dict[str, dict[str, str]] = Field(default_factory=dict)
+    presentation: DbPresentationSpec | None = None
 
 
 def build_query(
@@ -66,6 +68,11 @@ def build_query(
         sensitive_fields=list(item.sensitive_fields),
         allowed_fields=allowed_fields,
         enum_labels=item.enum_labels,
+        presentation=DbPresentationSpec(
+            title=item.presentation_title or None,
+            field_labels=item.field_labels,
+            field_formats=item.field_formats,
+        ),
     )
 
 
@@ -80,6 +87,8 @@ def _slot_params(slots: DbSlots) -> dict[str, str]:
     if slots.brand_number:
         params["brand_number"] = slots.brand_number
         params["product_model"] = slots.brand_number
+    if slots.driver_name:
+        params["driver_name"] = slots.driver_name
     return params
 
 

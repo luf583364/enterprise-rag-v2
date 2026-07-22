@@ -68,4 +68,6 @@ def _db_reason(slots: DbSlots) -> list[str]:
         return ["DB_ORDER_ID_FOUND"]
     if slots.brand_number:
         return ["DB_BRAND_FOUND"]
+    if slots.driver_name:
+        return ["DB_DRIVER_NAME_FOUND"]
     return ["DB_SLOT_FOUND"]

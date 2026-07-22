@@ -69,6 +69,13 @@ export interface TableEvent {
   columns: string[];
   rows: unknown[][];
   table_name?: string | null;
+  presentation?: TablePresentationMeta | null;
+}
+
+export interface TablePresentationMeta {
+  version: "table-presentation.v1";
+  progressive_reveal: boolean;
+  row_batch_size: number;
 }
 export interface CitationsEvent {
   type: "citations";

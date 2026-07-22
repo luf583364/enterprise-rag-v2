@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+import hashlib
 from datetime import date
 from typing import Literal, Protocol
 
@@ -11,6 +12,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from app.domain.agent_run.models import ContextPacket
 from app.domain.agent_run.understanding import UnderstandingCandidate
 from app.domain.analytics.time_model import TimeRange, resolve_time_expression
+from app.domain.db.slots import extract_slots
 
 
 class EntityReference(BaseModel):
@@ -46,6 +48,9 @@ class ResolvedUnderstanding(BaseModel):
     source_binding: SourceBindingReference | None = None
     evaluation_frame: EvaluationFrame | None = None
     missing_slots: list[str] = Field(default_factory=list)
+    resolved_slot_refs: list[str] = Field(default_factory=list)
+    deterministic_rule_hits: list[str] = Field(default_factory=list)
+    candidate_conflicts: list[str] = Field(default_factory=list)
 
 
 class ApprovedEntityRegistry(Protocol):
@@ -80,23 +85,103 @@ class DeterministicResolver:
         entity_registry: ApprovedEntityRegistry | None = None,
         source_binding_registry: ApprovedSourceBindingRegistry | None = None,
         reference_date: date,
+        relative_time_enabled: bool = False,
     ) -> None:
         self._entity_registry = entity_registry or EmptyEntityRegistry()
         self._source_binding_registry = source_binding_registry or EmptySourceBindingRegistry()
         self._reference_date = reference_date
+        self._relative_time_enabled = relative_time_enabled
 
     def resolve(
         self, candidate: UnderstandingCandidate, packet: ContextPacket
     ) -> ResolvedUnderstanding:
         missing: list[str] = []
-        entity_refs = self._entity_registry.resolve(candidate.entity_mentions)
-        if candidate.entity_mentions and not entity_refs:
+        rule_hits: list[str] = []
+        conflicts: list[str] = []
+        resolved_slot_refs: list[str] = []
+
+        query_entity_refs = self._entity_registry.resolve([packet.effective_query])
+        candidate_mentions = list(
+            dict.fromkeys(
+                [
+                    *candidate.entity_mentions,
+                    *(
+                        mention
+                        for goal in candidate.goal_candidates
+                        for mention in goal.entity_mentions
+                    ),
+                ]
+            )
+        )
+        candidate_entity_refs = self._entity_registry.resolve(candidate_mentions)
+        entity_refs = query_entity_refs or candidate_entity_refs
+        if query_entity_refs:
+            rule_hits.append("ENTITY_REGISTRY_MATCH")
+            if candidate_mentions and {item.entity_id for item in query_entity_refs} != {
+                item.entity_id for item in candidate_entity_refs
+            }:
+                conflicts.append("ENTITY_CANDIDATE_OVERRIDDEN")
+        if candidate_mentions and not entity_refs:
             missing.append("entity")
 
-        time_resolution = resolve_time_expression(
-            candidate.time_expression or "", reference_date=self._reference_date
+        query_time_resolution = resolve_time_expression(
+            packet.effective_query,
+            reference_date=self._reference_date,
+            relative_periods=self._relative_time_enabled,
         )
+        candidate_time_expression = _candidate_time_expression(candidate)
+        candidate_time_resolution = resolve_time_expression(
+            candidate_time_expression,
+            reference_date=self._reference_date,
+            relative_periods=self._relative_time_enabled,
+        )
+        time_resolution = (
+            query_time_resolution
+            if query_time_resolution.time_range is not None
+            else candidate_time_resolution
+        )
+        if query_time_resolution.time_range is not None:
+            rule_hits.append("TIME_EXPRESSION_DETERMINISTIC")
+            if (
+                candidate_time_resolution.time_range is not None
+                and candidate_time_resolution.time_range != query_time_resolution.time_range
+            ):
+                conflicts.append("TIME_CANDIDATE_OVERRIDDEN")
         missing.extend(time_resolution.missing_slots)
+        if time_resolution.time_range is not None:
+            resolved_slot_refs.append(
+                _slot_ref(
+                    "time_scope",
+                    f"{time_resolution.time_range.start.isoformat()}:{time_resolution.time_range.end.isoformat()}",
+                )
+            )
+
+        db_slots = extract_slots(packet.effective_query)
+        business_identifier = (
+            db_slots.order_number
+            or db_slots.express_no
+            or db_slots.brand_number
+            or db_slots.driver_name
+        )
+        candidate_identifiers = {
+            slot.value
+            for goal in candidate.goal_candidates
+            for slot in goal.slot_candidates
+            if slot.slot_type == "business_identifier"
+        }
+        if business_identifier:
+            rule_hits.append("BUSINESS_IDENTIFIER_DETERMINISTIC")
+            resolved_slot_refs.append(_slot_ref("business_identifier", business_identifier))
+            if candidate_identifiers and candidate_identifiers != {business_identifier}:
+                conflicts.append("BUSINESS_IDENTIFIER_CANDIDATE_OVERRIDDEN")
+
+        if (
+            time_resolution.comparison_time_range is not None
+            or "同比" in packet.effective_query
+            or "环比" in packet.effective_query
+        ):
+            rule_hits.append("COMPARISON_BASIS_DETERMINISTIC")
+            resolved_slot_refs.append(_slot_ref("comparison_basis", packet.effective_query))
 
         source_binding = None
         if candidate.workspace_candidate in {"business", "hybrid"}:
@@ -118,7 +203,24 @@ class DeterministicResolver:
             source_binding=source_binding,
             evaluation_frame=evaluation_frame,
             missing_slots=list(dict.fromkeys(missing)),
+            resolved_slot_refs=list(dict.fromkeys(resolved_slot_refs)),
+            deterministic_rule_hits=list(dict.fromkeys(rule_hits)),
+            candidate_conflicts=list(dict.fromkeys(conflicts)),
         )
+
+
+def _candidate_time_expression(candidate: UnderstandingCandidate) -> str:
+    if candidate.time_expression:
+        return candidate.time_expression
+    return next(
+        (item.time_expression for item in candidate.goal_candidates if item.time_expression),
+        "",
+    )
+
+
+def _slot_ref(slot_type: str, value: str) -> str:
+    digest = hashlib.sha256(value.encode("utf-8")).hexdigest()[:24]
+    return f"slot:{slot_type}:{digest}"
 
 
 def _evaluation_frame(

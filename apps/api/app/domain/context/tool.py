@@ -30,7 +30,11 @@ class ConversationContextTool:
         self._memory_config = memory_config or {}
 
     def build_packet(
-        self, *, envelope: AgentRunEnvelope, full_history: list[ChatTurn]
+        self,
+        *,
+        envelope: AgentRunEnvelope,
+        full_history: list[ChatTurn],
+        query_plan: QueryPlan | None = None,
     ) -> ContextPacket:
         recent_window = self._window_selector(
             full_history,
@@ -41,7 +45,7 @@ class ConversationContextTool:
             recent_window,
             config=self._memory_config,
         )
-        plan: QueryPlan = self._query_agent.plan(
+        plan = query_plan or self._query_agent.plan(
             envelope.raw_query,
             full_history,
             recent_window,

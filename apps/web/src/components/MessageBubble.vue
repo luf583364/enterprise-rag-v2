@@ -192,10 +192,12 @@ function splitTableRow(line: string): string[] {
     </p>
 
     <DynamicResultTable
-      v-if="message.table"
+      v-if="message.table && !usesBusinessRenderer"
       :title="message.table.table_name || '结构化查询结果'"
       :columns="message.table.columns"
       :rows="message.table.rows"
+      :progressive="message.table.presentation?.progressive_reveal ?? false"
+      :row-batch-size="message.table.presentation?.row_batch_size ?? 1"
     />
 
     <CitationBadges

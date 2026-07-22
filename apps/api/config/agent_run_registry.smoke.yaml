@@ -1,0 +1,35 @@
+# 本地 Smoke 角色能力与数据来源绑定。这里仅登记已由 owner 选择用于验证的资源。
+# 不允许通配或自动发现；新增客户/知识库必须逐项审核并替换独立注册表。
+roles:
+  viewer:
+    capabilities: [knowledge_search, descriptive_analytics]
+    data_policy: {allow_detail: false, allow_export_detail: false}
+    row_policy_refs: [row-policy:viewer-smoke-v1]
+    field_policy_refs: [field-policy:viewer-smoke-v1]
+  analyst:
+    capabilities: [knowledge_search, business_lookup, descriptive_analytics, report_generation, export_report]
+    data_policy: {allow_detail: true, allow_export_detail: false}
+    row_policy_refs: [row-policy:analyst-smoke-v1]
+    field_policy_refs: [field-policy:analyst-smoke-v1]
+  admin:
+    capabilities: [knowledge_search, business_lookup, descriptive_analytics, report_generation, export_report, audit_console, badcase_review, mapping_config, source_binding_config]
+    data_policy: {allow_detail: false, allow_export_detail: false}
+    row_policy_refs: [row-policy:admin-smoke-v1]
+    field_policy_refs: [field-policy:admin-smoke-v1]
+
+sources:
+  - source_id: kb_default
+    source_type: knowledge
+    status: enabled
+    # kb_default 是合同样例；pdf 是当前本地界面中“测试”知识库的真实 ID。
+    knowledge_base_ids: [kb_default, pdf]
+    document_ids: []
+    attachment_refs: []
+  - source_id: sales_smoke
+    source_type: analytics
+    status: enabled
+  - source_id: customer_sales_prod
+    source_type: analytics
+    status: draft
+
+entities: []

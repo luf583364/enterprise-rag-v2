@@ -48,12 +48,14 @@ class OperatingAnalysisService:
         legacy_router: WorkspaceIntentRouter,
         planner: AgentAnalysisPlanner | None = None,
         compiler: ExecutionPlanCompiler | None = None,
+        relative_time_enabled: bool = False,
     ) -> None:
         self._registry = registry
         self._policy = UnderstandingPolicy()
         self._router = MainHierarchicalRouter(legacy_router)
         self._planner = planner or AgentAnalysisPlanner()
         self._compiler = compiler or ExecutionPlanCompiler()
+        self._relative_time_enabled = relative_time_enabled
 
     def prepare(
         self,
@@ -75,6 +77,7 @@ class OperatingAnalysisService:
             entity_registry=self._registry,
             source_binding_registry=_RegistrySourceBindingAdapter(self._registry),
             reference_date=reference_date,
+            relative_time_enabled=self._relative_time_enabled,
         )
         resolved = resolver.resolve(candidate, packet)
         authorization = self._registry.authorization_for(role)

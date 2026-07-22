@@ -15,6 +15,7 @@ from app.domain.retrieval.planner import RetrievalPlanner
 from app.domain.retrieval.policy import RetrievalPolicy
 from app.domain.retrieval.rerank import NoopReranker, Reranker
 from app.domain.retrieval.selection import CoverageSelector, source_count
+from app.domain.retrieval.identifiers import prioritize_identifier_matches
 
 
 class RetrievalService:
@@ -27,6 +28,7 @@ class RetrievalService:
         context_config: Mapping[str, Any] | None = None,
         min_evidence_score: float = 0.0,
         embedding_fingerprint: str = "",
+        identifier_hybrid_enabled: bool = False,
     ) -> None:
         self._planner = planner
         self._reranker = reranker or NoopReranker()
@@ -44,6 +46,7 @@ class RetrievalService:
         )
         self._selector = CoverageSelector(min_evidence_score=min_evidence_score)
         self._embedding_fingerprint = embedding_fingerprint
+        self._identifier_hybrid_enabled = identifier_hybrid_enabled
 
     def retrieve(
         self,
@@ -64,6 +67,12 @@ class RetrievalService:
                 metadata_filter=metadata_filter,
             )
             reranked = self._reranker.rerank(query, pack.items)
+            if self._identifier_hybrid_enabled:
+                reranked = prioritize_identifier_matches(
+                    query,
+                    reranked,
+                    text_of=lambda item: item.text,
+                )
             pack.items = reranked
             pack.reranked = not isinstance(self._reranker, NoopReranker)
             pack.embedding_fingerprint = self._embedding_fingerprint
@@ -80,13 +89,36 @@ class RetrievalService:
         )
         retrieved = list(pack.items)
         rerank_input = self._selector.for_rerank(retrieved, budget)
+        if self._identifier_hybrid_enabled:
+            rerank_input = self._selector.with_complete_identifier_rows(
+                query,
+                retrieved,
+                rerank_input,
+                budget,
+            )
         rerank_candidates = getattr(self._reranker, "rerank_candidates", None)
         reranked = (
             rerank_candidates(query, rerank_input.items)
             if callable(rerank_candidates)
             else self._reranker.rerank(query, rerank_input.items)
         )
+        if self._identifier_hybrid_enabled:
+            reranked = prioritize_identifier_matches(
+                query,
+                reranked,
+                text_of=lambda item: item.text,
+            )
         selected = self._selector.for_context(reranked, budget)
+        identifier_rows_completed = False
+        if self._identifier_hybrid_enabled:
+            completed = self._selector.with_complete_identifier_rows(
+                query,
+                reranked,
+                selected,
+                budget,
+            )
+            identifier_rows_completed = len(completed.items) > len(selected.items)
+            selected = completed
         pack.items = selected.items
         pack.reranked = not isinstance(self._reranker, NoopReranker)
         pack.candidate_k = budget.candidate_k
@@ -98,7 +130,9 @@ class RetrievalService:
         pack.context_selected_count = len(selected.items)
         pack.context_dropped_count = max(0, len(reranked) - len(selected.items))
         pack.context_tokens = selected.tokens
-        pack.context_selection_mode = budget.selection_mode
+        pack.context_selection_mode = (
+            "identifier_complete_rows" if identifier_rows_completed else budget.selection_mode
+        )
         pack.candidate_source_count = source_count(retrieved)
         pack.selected_source_count = selected.source_count
         pack.max_chunks_per_source = selected.max_per_source

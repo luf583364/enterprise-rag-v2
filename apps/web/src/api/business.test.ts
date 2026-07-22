@@ -269,6 +269,39 @@ describe("business api orchestration", () => {
     expect(result.diagnostics.error_code).toBe("capability_not_ready");
   });
 
+  it("keeps a resolved relative-period report on the verified analysis path", async () => {
+    vi.stubGlobal(
+      "fetch",
+      routedFetch(async (input) => {
+        if (input === "/api/business/analytics") {
+          const response = analyticsResponse();
+          response.decision.plan!.time_range = {
+            period_type: "month",
+            start: "2020-03-01",
+            end: "2020-03-31",
+            timezone: "Asia/Shanghai",
+          };
+          return new Response(JSON.stringify(response), {
+            status: 200,
+            headers: { "Content-Type": "application/json" },
+          });
+        }
+        throw new Error(`unexpected request: ${String(input)}`);
+      }),
+    );
+
+    const result = await runBusinessTurn(turn("生成上个月销售报表"));
+
+    expect(result.kind).toBe("analytics");
+    expect(result.capability).toBe("report_generation");
+    expect(result.decision?.plan?.time_range).toEqual({
+      period_type: "month",
+      start: "2020-03-01",
+      end: "2020-03-31",
+      timezone: "Asia/Shanghai",
+    });
+  });
+
   it("does not present permission denial as no_data", async () => {
     vi.stubGlobal(
       "fetch",

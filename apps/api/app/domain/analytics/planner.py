@@ -28,6 +28,7 @@ from app.domain.analytics.time_model import (
     ComparisonType,
     TimeGranularity,
     TimeRange,
+    contains_relative_period_expression,
     resolve_time_expression,
 )
 from app.domain.workspace.models import BusinessCapability
@@ -221,6 +222,7 @@ _DISTRIBUTION_ALIASES = ("占比", "分布")
 _RAW_ACCESS_PATTERNS = ("select *", "from sales_orders", "数据库所有列", "全部列")
 _FORECAST_ALIASES = ("预测", "预估未来", "预计明年", "未来销售")
 _UNREADY_METRIC_ALIASES = ("净利润", "毛利率", "利润率", "库存周转")
+_REPORT_REQUEST_ALIASES = ("报表", "报告", "月报", "周报", "季报", "年报", "report")
 _VALIDATION_READY_DIMENSIONS = {"time"}
 
 
@@ -231,10 +233,14 @@ class AnalyticsPlanner:
         reference_date: date = date(2025, 12, 31),
         environment: AnalyticsEnvironment = "smoke",
         llm_fallback: PlanFallback | None = None,
+        compact_date_range_enabled: bool = False,
+        relative_time_enabled: bool = False,
     ) -> None:
         self._reference_date = reference_date
         self._environment = environment
         self._llm_fallback = llm_fallback
+        self._compact_date_range_enabled = compact_date_range_enabled
+        self._relative_time_enabled = relative_time_enabled
 
     def decide(self, question: str, *, role: str) -> AnalyticsRouterDecision:
         normalized = question.strip().lower()
@@ -299,6 +305,7 @@ class AnalyticsPlanner:
                 reference_date=self._reference_date,
                 requested_by_role=role,
                 plan_id=_plan_id(question),
+                relative_time_enabled=self._relative_time_enabled,
             )
             return AnalyticsQueryPlan.model_validate(payload)
         return AnalyticsQueryPlan.model_validate(fallback)
@@ -343,14 +350,27 @@ class AnalyticsPlanner:
         *,
         role: str,
     ) -> tuple[AnalyticsQueryPlan | None, str | None]:
-        if not _has_analytics_signal(normalized):
+        if (
+            not _has_analytics_signal(normalized)
+            and not (self._compact_date_range_enabled and "销售数据" in normalized)
+            and not (
+                self._relative_time_enabled and _has_token(normalized, _REPORT_REQUEST_ALIASES)
+            )
+        ):
             return None, None
 
         metrics = _metric_ids(normalized)
         analysis_type = _analysis_type(normalized)
         dimensions = _dimension_ids(normalized, analysis_type)
-        resolution = resolve_time_expression(normalized, reference_date=self._reference_date)
+        resolution = resolve_time_expression(
+            normalized,
+            reference_date=self._reference_date,
+            compact_same_year_ranges=self._compact_date_range_enabled,
+            relative_periods=self._relative_time_enabled,
+        )
         if resolution.missing_slots:
+            if contains_relative_period_expression(normalized) and not self._relative_time_enabled:
+                return None, "missing_time_range"
             if self._environment == "smoke":
                 resolution = _legacy_smoke_time_resolution(
                     normalized,

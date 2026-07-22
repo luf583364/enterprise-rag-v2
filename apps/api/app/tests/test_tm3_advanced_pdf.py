@@ -16,7 +16,11 @@ from app.domain.ingestion.parsers.pdf_parser import PdfTextParser
 from app.domain.table_facts.registry import InMemoryMappingRegistry
 from app.domain.table_facts.repository import InMemoryTableFactRepository
 from app.domain.table_facts.review_store import InMemoryReviewStore
-from app.infrastructure.ocr.factory import build_advanced_pdf_parser, build_parser_router
+from app.infrastructure.ocr.factory import (
+    build_advanced_pdf_parser,
+    build_parser_router,
+    build_pdf_table_extractor,
+)
 
 
 class _FakeTextParser:
@@ -43,7 +47,18 @@ class _FakeExtractor:
 class _FakeOcr:
     name = "fake_ocr"
 
-    def recognize(self, path: str, *, content_type: str, lang: str = "ch") -> OcrResult:
+    def __init__(self) -> None:
+        self.requested_pages: set[int] | None = None
+
+    def recognize(
+        self,
+        path: str,
+        *,
+        content_type: str,
+        lang: str = "ch",
+        pages: set[int] | None = None,
+    ) -> OcrResult:
+        self.requested_pages = pages
         return OcrResult(
             pages=[OcrPage(page=1, text="扫描文本", tables=[RawTable(raw_matrix=[["a", "b"]])])]
         )
@@ -86,6 +101,36 @@ def test_advanced_without_ocr_keeps_needs_ocr_terminal():
         parser.parse("scan.pdf", file_id="f1", file_name="scan.pdf", content_type="application/pdf")
 
 
+def test_advanced_replaces_only_low_quality_pages_with_targeted_ocr():
+    text_doc = ParsedDocument(
+        file_id="f1",
+        file_name="mixed.pdf",
+        content_type="application/pdf",
+        blocks=[
+            ParsedBlock(
+                block_id="p1",
+                kind="pdf_text_low_quality",
+                text="broken embedded text",
+                page=1,
+            ),
+            ParsedBlock(block_id="p2", text="第二页原生文本", page=2),
+        ],
+    )
+    ocr = _FakeOcr()
+    parser = AdvancedPdfParser(ocr_engine=ocr, text_parser=_FakeTextParser(text_doc))
+
+    out = parser.parse(
+        "mixed.pdf", file_id="f1", file_name="mixed.pdf", content_type="application/pdf"
+    )
+
+    assert ocr.requested_pages == {1}
+    assert [(block.page, block.kind, block.text) for block in out.blocks] == [
+        (1, "ocr_text", "扫描文本"),
+        (2, "paragraph", "第二页原生文本"),
+    ]
+    assert out.tables == []
+
+
 def test_router_default_is_text_first_and_advanced_is_none():
     settings = Settings(_env_file=None)
     assert build_advanced_pdf_parser(settings) is None
@@ -94,8 +139,10 @@ def test_router_default_is_text_first_and_advanced_is_none():
     )
 
 
-def test_router_degrades_gracefully_when_provider_set_but_dep_missing():
+def test_router_degrades_gracefully_when_provider_set_but_dep_missing(monkeypatch):
     # providers set, but optional extras are not installed -> text-first stays the default.
+    monkeypatch.setitem(__import__("sys").modules, "rapidocr_onnxruntime", None)
+    monkeypatch.setitem(__import__("sys").modules, "pdfplumber", None)
     settings = Settings(pdf_table_provider="pdfplumber", ocr_provider="rapidocr", _env_file=None)
     assert build_advanced_pdf_parser(settings) is None
     assert isinstance(
@@ -132,6 +179,47 @@ def test_pdfplumber_extractor_normalizes_page_tables_with_fake_dependency(monkey
     assert tables[0].page == 3
     assert tables[0].raw_matrix == [["", "型号"], ["T700", "12"]]
     assert tables[0].merged_ranges == []
+
+
+def test_pymupdf_extractor_uses_core_dependency_and_detects_text_table(tmp_path):
+    from app.infrastructure.ocr.pymupdf_extractor import PymupdfTableExtractor
+
+    pdf_path = tmp_path / "table.pdf"
+    _write_text_table_pdf(pdf_path)
+
+    extractor = PymupdfTableExtractor()
+    tables = extractor.extract(str(pdf_path))
+
+    assert extractor.name == "pymupdf"
+    assert len(tables) == 1
+    assert tables[0].page == 1
+    assert tables[0].raw_matrix[0] == ["company", "model", "spec"]
+    assert tables[0].raw_matrix[1] == ["XCTG", "T700", "12K"]
+
+
+def test_pymupdf_merge_inference_preserves_vertical_merged_cells():
+    from app.infrastructure.ocr.pymupdf_extractor import _infer_merged_ranges
+
+    rows = [
+        SimpleNamespace(cells=[(0, 0, 50, 10), (50, 0, 100, 10)]),
+        SimpleNamespace(cells=[(0, 10, 50, 30), (50, 10, 100, 20)]),
+        SimpleNamespace(cells=[None, (50, 20, 100, 30)]),
+    ]
+
+    merges = _infer_merged_ranges(rows)
+
+    assert [merge.model_dump() for merge in merges] == [
+        {"row_start": 1, "row_end": 2, "col_start": 0, "col_end": 0}
+    ]
+
+
+def test_pymupdf_provider_is_available_without_optional_pdf_extra():
+    extractor = build_pdf_table_extractor(
+        Settings(pdf_table_provider="pymupdf", _env_file=None)
+    )
+
+    assert extractor is not None
+    assert extractor.name == "pymupdf"
 
 
 def test_rapidocr_engine_groups_ocr_tokens_into_text_and_raw_table(monkeypatch, tmp_path):

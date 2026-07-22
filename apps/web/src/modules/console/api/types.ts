@@ -187,6 +187,89 @@ export interface OverviewPayload {
   kbHealth: OverviewKbHealth[];
 }
 
+export type KnowledgeBaseRuntimeHealth = "healthy" | "indexing" | "degraded" | "empty";
+export type KnowledgeBaseDocumentState =
+  | "active"
+  | "staged_only"
+  | "multi_collection"
+  | "missing"
+  | "processing"
+  | "failed";
+
+export interface KnowledgeBaseCollectionStat {
+  collection: string;
+  chunkCount: number;
+  roles: string[];
+}
+
+export interface KnowledgeBaseRuntimeDocument {
+  jobId: string;
+  fileId: string;
+  filename: string;
+  contentType: string;
+  contentHash: string | null;
+  status: string;
+  stage: string | null;
+  progress: number;
+  enabled: boolean;
+  error: string | null;
+  createdAt: string;
+  updatedAt: string;
+  activeChunkCount: number;
+  storedChunkCount: number;
+  uniqueChunkCount: number;
+  collectionStats: KnowledgeBaseCollectionStat[];
+  dataState: KnowledgeBaseDocumentState;
+  retrievable: boolean;
+}
+
+export interface KnowledgeBaseRuntimeIndex {
+  indexId: string;
+  version: number;
+  collection: string;
+  status: string;
+  chunkCount: number;
+  embeddingFingerprint: string;
+  createdAt: string;
+  activatedAt: string | null;
+}
+
+export interface KnowledgeBaseRuntimeItem {
+  kbId: string;
+  name: string;
+  registryCollection: string;
+  activeCollection: string;
+  stagingCollection: string;
+  health: KnowledgeBaseRuntimeHealth;
+  healthNote: string;
+  fileCount: number;
+  readyFileCount: number;
+  processingFileCount: number;
+  attentionFileCount: number;
+  activeChunkCount: number;
+  storedChunkCount: number;
+  uniqueChunkCount: number;
+  createdAt: string | null;
+  updatedAt: string | null;
+  documents: KnowledgeBaseRuntimeDocument[];
+  indexes: KnowledgeBaseRuntimeIndex[];
+}
+
+export interface KnowledgeBaseRuntimeSnapshot {
+  generatedAt: string;
+  source: "runtime_state";
+  persistenceBackend: string;
+  embeddingModel: string;
+  embeddingFingerprint: string;
+  kpis: {
+    totalKnowledgeBases: number;
+    healthyKnowledgeBases: number;
+    indexingKnowledgeBases: number;
+    attentionDocuments: number;
+  };
+  knowledgeBases: KnowledgeBaseRuntimeItem[];
+}
+
 // P2-1: query + its joined audit rows (GET /api/observability/queries/{id}).
 export interface QueryDetail {
   query: QueryLogRecord;

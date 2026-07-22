@@ -38,6 +38,9 @@ class QueryCatalogItem:
     row_filters: dict[str, str]
     role_fields: dict[str, tuple[str, ...]]
     enum_labels: dict[str, dict[str, str]]
+    presentation_title: str
+    field_labels: dict[str, str]
+    field_formats: dict[str, str]
 
 
 class QueryCatalog:
@@ -77,6 +80,9 @@ def _item_from_config(item: QueryCatalogItemConfig, config: AppConfig) -> QueryC
         row_filters={role: fragment.strip() for role, fragment in item.row_filters.items()},
         role_fields={role: tuple(fields) for role, fields in item.role_fields.items()},
         enum_labels={key.upper(): value for key, value in config.enum_labels.items()},
+        presentation_title=item.presentation_title.strip(),
+        field_labels={key.upper(): value for key, value in item.field_labels.items()},
+        field_formats={key.upper(): value for key, value in item.field_formats.items()},
     )
 
 
@@ -85,6 +91,7 @@ def _coerce_query_type(value: str) -> DbQueryType:
         "sales_order",
         "express_order",
         "express_by_order",
+        "express_by_driver",
         "order_info",
         "brand_info",
         "order_by_brand",
@@ -121,6 +128,17 @@ def _validate_catalog_sql(item: QueryCatalogItemConfig, config: AppConfig) -> No
     for role, fragment in item.row_filters.items():
         _validate_row_filter(role, fragment, item)
     result_field_set = set(item.result_fields)
+    normalized_result_fields = {field.upper() for field in item.result_fields}
+    unknown_presentation_fields = sorted(
+        ({field.upper() for field in item.field_labels}
+         | {field.upper() for field in item.field_formats})
+        - normalized_result_fields
+    )
+    if unknown_presentation_fields:
+        raise ValueError(
+            "catalog presentation references unknown fields "
+            f"{unknown_presentation_fields}: {item.id}"
+        )
     for role, fields in item.role_fields.items():
         unknown = [field for field in fields if field not in result_field_set]
         if unknown:

@@ -1,4 +1,6 @@
 import { h } from "vue";
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { renderToString } from "vue/server-renderer";
 import { describe, expect, it, vi } from "vitest";
 
@@ -11,6 +13,16 @@ vi.mock("vue-echarts", () => ({
 }));
 
 describe("BusinessMessageRenderer", () => {
+  it("marks explicit report requests for automatic frozen-report generation", () => {
+    const source = readFileSync(
+      fileURLToPath(new URL("./BusinessMessageRenderer.vue", import.meta.url)),
+      "utf8",
+    );
+    expect(source).toContain(
+      ':auto-generate-report="payload.capability === \'report_generation\'"',
+    );
+  });
+
   it("renders a single KPI from the exact Decimal string", async () => {
     const payload = analyticsPayload({
       kpis: [{ metric_id: "sales_amount_total", value: "123456789012345.67" }],

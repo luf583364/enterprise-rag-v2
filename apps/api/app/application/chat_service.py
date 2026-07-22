@@ -27,12 +27,24 @@ from app.application.answer_service import (
 )
 from app.application.business_service import BusinessService
 from app.application.db_service import DbService
+from app.application.legacy_execution_intent_adapter import (
+    LegacyExecutionIntent,
+    LegacyExecutionIntentAdapter,
+    LegacyExecutionIntentDenied,
+)
+from app.application.replay_service import ReplayCaptureContext, ReplayCaptureService
+from app.application.route_plan_service import RoutePlanService, RoutePlanningResult
+from app.application.route_plan_shadow_compare import RoutePlanShadowCompare
 from app.core.app_config import get_app_config
 from app.core.config import get_settings
 from app.domain.agent_run.models import AgentRunEnvelope, ContextPacket
 from app.domain.context.decomposer import QuestionDecomposer, looks_multi_question
 from app.domain.context.agent import ConversationQueryAgent
 from app.domain.context.history_executor import ConversationHistoryExecutor
+from app.domain.context.memory_comparison import (
+    MemoryPacketComparison,
+    compare_memory_packets,
+)
 from app.domain.context.rag_adapter import RagConversationContextAdapter
 from app.domain.context.rewriter import QueryRewriter
 from app.domain.context.models import ContextResolution
@@ -41,6 +53,7 @@ from app.domain.context.tool import ConversationContextTool
 from app.domain.context.working_memory import select_working_memory
 from app.domain.context.window import select_memory_window
 from app.domain.db.models import DbResultDTO
+from app.domain.db.table_presentation import present_db_result
 from app.domain.db.slots import extract_slots
 from app.domain.generation.map_reduce import (
     MapReduceConfig,
@@ -48,13 +61,26 @@ from app.domain.generation.map_reduce import (
     run_map_reduce,
 )
 from app.domain.generation.strategy import decide_answer_strategy
+from app.domain.generation.structured_answers import render_structured_answer
 from app.domain.observability.models import (
     EVIDENCE_ANSWER_CONTRADICTION,
     QueryLogRecord,
     utc_now_iso,
 )
+from app.domain.observability.lineage import (
+    LineageProjection,
+    LineageStage,
+    TraceLineageRecorder,
+)
 from app.domain.observability.sink import NullSink, ObservabilitySink
+from app.domain.observability.replay import (
+    ReplayCaptureInput,
+    ReplaySnapshotMetadata,
+    ReplayTurn,
+)
 from app.domain.observability.span import SpanRecord
+from app.domain.query_routing.hashing import canonical_sha256
+from app.domain.query_routing.query_envelope import QueryEnvelope
 from app.domain.query.classifier import QueryClass, _wants_model_grade_enumeration, classify_query
 from app.domain.retrieval.evidence import EvidencePack
 from app.domain.routing.router import RouteDecision, decide_route
@@ -70,6 +96,7 @@ from app.schemas.events import (
     RouteEvent,
     StartEvent,
     TableEvent,
+    TablePresentationMeta,
 )
 
 _REFUSAL_TEXT = "未在知识库中找到相关信息。"
@@ -81,7 +108,10 @@ _DB_EXEC_FAILED_TEXT = (
 _DB_NETWORK_FAILED_TEXT = (
     "数据库监听端口不可达或连接被拒绝，请确认内网/VPN、Oracle Listener、防火墙或白名单后重试。"
 )
-_RETRIEVAL_PROGRESS_TEXT = "正在检索知识库并整理回答，请稍候...\n\n"
+RETRIEVAL_PROGRESS_TEXT = "正在检索知识库并整理回答，请稍候...\n\n"
+# Backward-compatible import alias for existing regression fixtures. The
+# public constant above remains the single deciding value.
+_RETRIEVAL_PROGRESS_TEXT = RETRIEVAL_PROGRESS_TEXT
 
 
 def _to_context_event(resolution: ContextResolution) -> ContextEvent:
@@ -209,13 +239,99 @@ async def run_chat_stream(
     badcase_store: Any | None = None,
     emit_retrieval_progress: bool | None = None,
     business_service: BusinessService | None = None,
+    shadow_history: list[Any] | None = None,
+    memory_config_override: Mapping[str, Any] | None = None,
+    replay_capture_service: ReplayCaptureService | None = None,
+    replay_capture_context: ReplayCaptureContext | None = None,
+    query_envelope: QueryEnvelope | None = None,
+    request_id_override: str | None = None,
+    root_span_id: str | None = None,
+    route_plan_service: RoutePlanService | None = None,
+    route_plan_shadow_compare: RoutePlanShadowCompare | None = None,
+    legacy_execution_intent_adapter: LegacyExecutionIntentAdapter | None = None,
 ) -> AsyncIterator[BaseModel]:
+    envelope_request_id = (
+        query_envelope.request_context.request_id if query_envelope is not None else None
+    )
+    if request_id_override and envelope_request_id and request_id_override != envelope_request_id:
+        raise ValueError("request_id override must match QueryEnvelope")
+    request_id = request_id_override or envelope_request_id or str(uuid.uuid4())
+    if query_envelope is not None:
+        envelope_release_id = query_envelope.runtime_snapshot.release_id
+        if release_id is not None and release_id != envelope_release_id:
+            raise ValueError("release_id must match QueryEnvelope runtime snapshot")
+        release_id = envelope_release_id
+        root_span_id = query_envelope.request_context.root_span_id
+    sink = observability_sink or NullSink()
+    lineage = TraceLineageRecorder(
+        sink,
+        request_id=request_id,
+        release_id=release_id,
+        enabled=_trace_lineage_enabled(),
+        root_span_id=root_span_id,
+    )
+    _record_lineage(
+        lineage,
+        "request.received",
+        LineageProjection(schema="request", reason="STARTED"),
+    )
+    if role is not None:
+        _record_lineage(
+            lineage,
+            "identity.resolved",
+            LineageProjection(schema="identity", reason="IDENTITY_RESOLVED", count=1),
+        )
+    if query_envelope is not None:
+        _record_lineage(
+            lineage,
+            "session.validated",
+            LineageProjection(
+                schema="session",
+                count=query_envelope.conversation_context.message_store_revision,
+                reason="SESSION_VALIDATED",
+            ),
+        )
+    if release_id is not None:
+        runtime_hash = (
+            canonical_sha256(query_envelope.runtime_snapshot)
+            if query_envelope is not None
+            else None
+        )
+        _record_lineage(
+            lineage,
+            "runtime.snapshot.bound",
+            LineageProjection(
+                schema="runtime_snapshot",
+                hash=(f"sha256:{runtime_hash}" if runtime_hash is not None else None),
+                ref=(f"runtime:{runtime_hash[:32]}" if runtime_hash is not None else None),
+                reason="RELEASE_BOUND",
+                count=(6 if query_envelope is not None else 1),
+            ),
+        )
+    if query_envelope is not None:
+        envelope_hash = canonical_sha256(query_envelope)
+        resources = query_envelope.requested_resources
+        _record_lineage(
+            lineage,
+            "query.envelope.created",
+            LineageProjection(
+                schema="query_envelope",
+                hash=f"sha256:{envelope_hash}",
+                ref=f"envelope:{envelope_hash[:32]}",
+                count=(
+                    len(resources.knowledge_base_ids)
+                    + len(resources.document_ids)
+                    + len(resources.attachment_refs)
+                ),
+                reason="QUERY_ENVELOPE_CREATED",
+            ),
+        )
+
     # Two explicit gates make the new top-level memory composition reversible
     # without altering the legacy RAG memory path.
     shared_context_enabled = (
         _shared_context_tool_enabled() and _conversation_memory_actions_enabled()
     )
-    context_request_id = str(uuid.uuid4()) if shared_context_enabled else None
     shared_started = (
         time.monotonic()
         if shared_context_enabled and request.workspace_mode != "business"
@@ -223,39 +339,237 @@ async def run_chat_stream(
     )
     shared_memory_span = _start_span() if shared_started is not None else None
     shared_packet: ContextPacket | None = None
+    memory_comparison: MemoryPacketComparison | None = None
     if shared_context_enabled:
         context_agent = query_agent or ConversationQueryAgent(
             query_rewriter, resolver=resolve_context
         )
+        memory_config = dict(_working_memory_config())
+        memory_config.update(memory_config_override or {})
         context_tool = ConversationContextTool(
             query_agent=context_agent,
-            memory_config=_working_memory_config(),
+            memory_config=memory_config,
         )
         envelope = AgentRunEnvelope(
-            request_id=context_request_id or str(uuid.uuid4()),
+            request_id=request_id,
             session_id=request.session_id,
             workspace_mode=request.workspace_mode,
             raw_query=request.message,
             release_id=release_id,
         )
-        shared_packet = await anyio.to_thread.run_sync(
-            lambda: context_tool.build_packet(envelope=envelope, full_history=request.history)
+        try:
+            shared_packet = await anyio.to_thread.run_sync(
+                lambda: context_tool.build_packet(envelope=envelope, full_history=request.history)
+            )
+        except Exception:
+            _record_lineage(
+                lineage,
+                "context.packet.created",
+                LineageProjection(
+                    schema="context_packet",
+                    reason="STAGE_FAILED",
+                    status="error",
+                ),
+            )
+            raise
+        _record_lineage(
+            lineage,
+            "context.packet.created",
+            LineageProjection(
+                schema="context_packet",
+                ref=f"context:{shared_packet.context_packet_id}",
+                count=shared_packet.selected_count,
+                reason="CONTEXT_BUILT",
+            ),
         )
+        if route_plan_service is None:
+            _record_lineage(
+                lineage,
+                "understanding.candidate.created",
+                LineageProjection(
+                    schema="understanding_candidate",
+                    ref=f"action:{shared_packet.query_plan.action}",
+                    reason="UNDERSTANDING_RESOLVED",
+                ),
+            )
+        if shadow_history is not None:
+            shadow_packet = await anyio.to_thread.run_sync(
+                lambda: context_tool.build_packet(
+                    envelope=envelope,
+                    full_history=shadow_history,
+                    query_plan=shared_packet.query_plan,
+                )
+            )
+            memory_comparison = compare_memory_packets(shared_packet, shadow_packet)
 
-    if request.workspace_mode == "business":
+    route_planning: RoutePlanningResult | None = None
+    route_plan_failure_code: str | None = None
+    route_plan_latency_ms = 0
+    execution_intent: LegacyExecutionIntent | None = None
+    if route_plan_service is not None:
+        if query_envelope is None or shared_packet is None:
+            route_plan_failure_code = "ROUTE_PLAN_PREREQUISITE_MISSING"
+        else:
+            route_plan_started = time.monotonic()
+            try:
+                route_planning = await anyio.to_thread.run_sync(
+                    lambda: route_plan_service.plan(
+                        packet=shared_packet,
+                        envelope=query_envelope,
+                        lineage=lineage,
+                    )
+                )
+            except Exception:
+                route_plan_failure_code = "ROUTE_PLAN_BUILD_FAILED"
+            finally:
+                route_plan_latency_ms = int(
+                    (time.monotonic() - route_plan_started) * 1000
+                )
+
+        if legacy_execution_intent_adapter is not None:
+            if route_planning is None or route_planning.status != "planned" or (
+                route_planning.plan is None
+            ):
+                async for event in _route_plan_terminal_events(
+                    request=request,
+                    request_id=request_id,
+                    started=time.monotonic(),
+                    disposition="reject",
+                    message="当前请求无法通过受治理路由校验，请稍后重试。",
+                    reason=route_plan_failure_code or "ROUTE_PLAN_UNAVAILABLE",
+                ):
+                    yield event
+                _compare_route_plan_safely(
+                    comparator=route_plan_shadow_compare,
+                    lineage=lineage,
+                    request_id=request_id,
+                    release_id=release_id,
+                    legacy_route_label=_legacy_route_preview(request, shared_packet),
+                    route_planning=route_planning,
+                    legacy_latency_ms=0,
+                    new_latency_ms=route_plan_latency_ms,
+                    failure_code=route_plan_failure_code or "ROUTE_PLAN_UNAVAILABLE",
+                )
+                return
+            plan_result = route_planning.plan
+            if plan_result.disposition in {"clarify", "reject"}:
+                message = (
+                    plan_result.clarification.safe_question
+                    if plan_result.clarification is not None
+                    else "当前授权范围无法完成该请求。"
+                )
+                async for event in _route_plan_terminal_events(
+                    request=request,
+                    request_id=request_id,
+                    started=time.monotonic(),
+                    disposition=plan_result.disposition,
+                    message=message,
+                    reason=f"ROUTE_PLAN_{plan_result.disposition.upper()}",
+                ):
+                    yield event
+                _compare_route_plan_safely(
+                    comparator=route_plan_shadow_compare,
+                    lineage=lineage,
+                    request_id=request_id,
+                    release_id=release_id,
+                    legacy_route_label=_legacy_route_preview(request, shared_packet),
+                    route_planning=route_planning,
+                    legacy_latency_ms=0,
+                    new_latency_ms=route_plan_latency_ms,
+                )
+                return
+            try:
+                execution_intent = legacy_execution_intent_adapter.adapt(
+                    plan=plan_result,
+                    grant=route_planning.grant,
+                )
+            except LegacyExecutionIntentDenied as exc:
+                async for event in _route_plan_terminal_events(
+                    request=request,
+                    request_id=request_id,
+                    started=time.monotonic(),
+                    disposition="reject",
+                    message="当前请求无法进入受治理执行范围。",
+                    reason=exc.code,
+                ):
+                    yield event
+                _compare_route_plan_safely(
+                    comparator=route_plan_shadow_compare,
+                    lineage=lineage,
+                    request_id=request_id,
+                    release_id=release_id,
+                    legacy_route_label=_legacy_route_preview(request, shared_packet),
+                    route_planning=route_planning,
+                    legacy_latency_ms=0,
+                    new_latency_ms=route_plan_latency_ms,
+                    failure_code=exc.code,
+                )
+                return
+
+    if (execution_intent is not None and execution_intent.route == "business") or (
+        execution_intent is None and request.workspace_mode == "business"
+    ):
         service = business_service or BusinessService(generator=generator)
-        stream = (
-            service.stream(request, context_packet=shared_packet)
-            if shared_packet is not None
-            else service.stream(request)
-        )
-        async for event in stream:
-            yield event
+        try:
+            _compare_route_plan_safely(
+                comparator=route_plan_shadow_compare,
+                lineage=lineage,
+                request_id=request_id,
+                release_id=release_id,
+                legacy_route_label="business",
+                route_planning=route_planning,
+                legacy_latency_ms=0,
+                new_latency_ms=route_plan_latency_ms,
+                failure_code=route_plan_failure_code,
+            )
+            replay = await _capture_replay_snapshot(
+                replay_capture_service,
+                replay_capture_context,
+                request_id=request_id,
+                route_ref="business",
+                effective_query=(
+                    shared_packet.effective_query if shared_packet is not None else request.message
+                ),
+                selected_history=(
+                    shared_packet.selected_turns if shared_packet is not None else []
+                ),
+                context_packet=shared_packet,
+                release_id=release_id,
+                query_envelope=query_envelope,
+            )
+            _record_replay_lineage(lineage, replay)
+            stream = service.stream(
+                request,
+                role=role or "system",
+                context_packet=shared_packet,
+                request_id=request_id,
+            )
+            async for event in stream:
+                yield event
+            _record_lineage(
+                lineage,
+                "legacy.execution.adapted",
+                LineageProjection(
+                    schema="legacy_execution",
+                    ref="execution:business",
+                    reason="LEGACY_ADAPTED",
+                ),
+            )
+        except Exception:
+            _record_lineage(
+                lineage,
+                "legacy.execution.adapted",
+                LineageProjection(
+                    schema="legacy_execution",
+                    ref="execution:business",
+                    reason="STAGE_FAILED",
+                    status="error",
+                ),
+            )
+            raise
         return
 
-    request_id = context_request_id or str(uuid.uuid4())
     started = shared_started or time.monotonic()
-    sink = observability_sink or NullSink()
     query_log = _QueryLogState(
         kb_id=request.kb_id,
         release_id=release_id,
@@ -304,19 +618,31 @@ async def run_chat_stream(
         query_log.working_memory_selected_turns = memory_selected_turns
         query_log.working_memory_selection_mode = memory_selection_mode
         query_log.working_memory_tokens = memory_tokens
+        memory_attributes: dict[str, Any] = {
+            "total_turns": memory_total_turns,
+            "selected_turns": memory_selected_turns,
+            "selection_mode": memory_selection_mode,
+            "memory_tokens": memory_tokens,
+            "relevance_reason": memory_relevance_reason,
+        }
+        if memory_comparison is not None:
+            memory_attributes.update(
+                {
+                    "server_memory_status": memory_comparison.status,
+                    "server_memory_reason_codes": ",".join(memory_comparison.reason_codes),
+                    "client_memory_hash": memory_comparison.client.selected_hash,
+                    "server_memory_hash": memory_comparison.server.selected_hash,
+                    "client_memory_turns": memory_comparison.client.selected_turn_count,
+                    "server_memory_turns": memory_comparison.server.selected_turn_count,
+                }
+            )
         _finish_span(
             sink,
             request_id=request_id,
             name="chat.memory",
             start_ts=memory_start_ts,
             started=memory_started,
-            attributes={
-                "total_turns": memory_total_turns,
-                "selected_turns": memory_selected_turns,
-                "selection_mode": memory_selection_mode,
-                "memory_tokens": memory_tokens,
-                "relevance_reason": memory_relevance_reason,
-            },
+            attributes=memory_attributes,
             release_id=release_id,
         )
 
@@ -325,6 +651,15 @@ async def run_chat_stream(
             agent = query_agent or ConversationQueryAgent(query_rewriter, resolver=resolve_context)
             plan = await anyio.to_thread.run_sync(
                 agent.plan, request.message, request.history, history, memory
+            )
+            _record_lineage(
+                lineage,
+                "understanding.candidate.created",
+                LineageProjection(
+                    schema="understanding_candidate",
+                    ref=f"action:{plan.action}",
+                    reason="UNDERSTANDING_RESOLVED",
+                ),
             )
         selected_turn_indices = _selected_turn_indices(request.history, memory)
         planned_indices = next(
@@ -385,6 +720,16 @@ async def run_chat_stream(
             if request.kb_id:
                 flags["kb_id"] = request.kb_id
             route_started, route_start_ts = _start_span()
+            _record_lineage(
+                lineage,
+                "route.plan.created",
+                LineageProjection(
+                    schema="route_plan",
+                    ref="route:chat",
+                    count=1,
+                    reason="ROUTE_PLANNED",
+                ),
+            )
             _finish_span(
                 sink,
                 request_id=request_id,
@@ -402,6 +747,29 @@ async def run_chat_stream(
             yield RouteEvent(route="chat", reason="CHAT_HISTORY_RECALL", flags=flags)
             query_log.route = "chat"
             query_log.reason_codes = ["CHAT_HISTORY_RECALL"]
+            _compare_route_plan_safely(
+                comparator=route_plan_shadow_compare,
+                lineage=lineage,
+                request_id=request_id,
+                release_id=release_id,
+                legacy_route_label="chat",
+                route_planning=route_planning,
+                legacy_latency_ms=0,
+                new_latency_ms=route_plan_latency_ms,
+                failure_code=route_plan_failure_code,
+            )
+            replay = await _capture_replay_snapshot(
+                replay_capture_service,
+                replay_capture_context,
+                request_id=request_id,
+                route_ref="chat",
+                effective_query=resolution.standalone_query,
+                selected_history=memory,
+                context_packet=shared_packet,
+                release_id=release_id,
+                query_envelope=query_envelope,
+            )
+            _record_replay_lineage(lineage, replay)
             event = RetrievalEvent(
                 planner="p1_stub", table_fact_hits=0, vector_hits=0, rerank_hits=0
             )
@@ -439,6 +807,15 @@ async def run_chat_stream(
                 query_log=query_log,
             )
             _record_query_after_done(sink, query_log.to_record(request_id, done_event.latency_ms))
+            _record_lineage(
+                lineage,
+                "legacy.execution.adapted",
+                LineageProjection(
+                    schema="legacy_execution",
+                    ref="execution:chat",
+                    reason="LEGACY_ADAPTED",
+                ),
+            )
             return
 
         if plan.action == "clarify":
@@ -479,6 +856,16 @@ async def run_chat_stream(
             if request.kb_id:
                 flags["kb_id"] = request.kb_id
             route_started, route_start_ts = _start_span()
+            _record_lineage(
+                lineage,
+                "route.plan.created",
+                LineageProjection(
+                    schema="route_plan",
+                    ref="route:clarify",
+                    count=1,
+                    reason="ROUTE_PLANNED",
+                ),
+            )
             _finish_span(
                 sink,
                 request_id=request_id,
@@ -497,6 +884,29 @@ async def run_chat_stream(
             query_log.route = "clarify"
             query_log.reason_codes = ["CLARIFY_QUERY_PLAN"]
             query_log.refused = True
+            _compare_route_plan_safely(
+                comparator=route_plan_shadow_compare,
+                lineage=lineage,
+                request_id=request_id,
+                release_id=release_id,
+                legacy_route_label="clarify",
+                route_planning=route_planning,
+                legacy_latency_ms=0,
+                new_latency_ms=route_plan_latency_ms,
+                failure_code=route_plan_failure_code,
+            )
+            replay = await _capture_replay_snapshot(
+                replay_capture_service,
+                replay_capture_context,
+                request_id=request_id,
+                route_ref="clarify",
+                effective_query=resolution.standalone_query,
+                selected_history=memory,
+                context_packet=shared_packet,
+                release_id=release_id,
+                query_envelope=query_envelope,
+            )
+            _record_replay_lineage(lineage, replay)
             answer_started, answer_start_ts = _start_span()
             event = AnswerDeltaEvent(content="需要更多信息才能回答，请补充你想追问的对象。")
             query_log.observe(event)
@@ -515,6 +925,15 @@ async def run_chat_stream(
             )
             yield done_event
             _record_query_after_done(sink, query_log.to_record(request_id, done_event.latency_ms))
+            _record_lineage(
+                lineage,
+                "legacy.execution.adapted",
+                LineageProjection(
+                    schema="legacy_execution",
+                    ref="execution:clarify",
+                    reason="LEGACY_ADAPTED",
+                ),
+            )
             return
 
         router_query = plan.effective_query or plan.raw_query
@@ -570,16 +989,57 @@ async def run_chat_stream(
 
         span_started, span_start_ts = _start_span()
         slots = extract_slots(router_query)
+        _record_lineage(
+            lineage,
+            "slots.resolved",
+            LineageProjection(
+                schema="resolved_slots",
+                count=len(slots.filters),
+                reason="SLOTS_RESOLVED",
+            ),
+        )
         query_log.query_type = slots.query_type
         query_class = classify_query(router_query, slots=slots)
         query_log.semantic_query_type = query_class.query_type
-        decision = decide_route(
+        legacy_route_started = time.monotonic()
+        legacy_decision = decide_route(
             router_query,
             kb_id=request.kb_id,
             slots=slots,
             dialogue_act=resolution.dialogue_act,
             must_retrieve=resolution.must_retrieve,
         )
+        legacy_route_latency_ms = int((time.monotonic() - legacy_route_started) * 1000)
+        decision = (
+            RouteDecision(
+                route=execution_intent.route,
+                reason_codes=list(execution_intent.reason_codes),
+            )
+            if execution_intent is not None
+            else legacy_decision
+        )
+        _compare_route_plan_safely(
+            comparator=route_plan_shadow_compare,
+            lineage=lineage,
+            request_id=request_id,
+            release_id=release_id,
+            legacy_route_label=legacy_decision.route,
+            route_planning=route_planning,
+            legacy_latency_ms=legacy_route_latency_ms,
+            new_latency_ms=route_plan_latency_ms,
+            failure_code=route_plan_failure_code,
+        )
+        if route_plan_service is None:
+            _record_lineage(
+                lineage,
+                "route.plan.created",
+                LineageProjection(
+                    schema="route_plan",
+                    ref=f"route:{decision.route}",
+                    count=len(decision.reason_codes),
+                    reason="ROUTE_PLANNED",
+                ),
+            )
         _finish_span(
             sink,
             request_id=request_id,
@@ -608,6 +1068,18 @@ async def run_chat_stream(
         )
         query_log.route = decision.route
         query_log.reason_codes = list(decision.reason_codes)
+        replay = await _capture_replay_snapshot(
+            replay_capture_service,
+            replay_capture_context,
+            request_id=request_id,
+            route_ref=decision.route,
+            effective_query=resolution.standalone_query,
+            selected_history=memory,
+            context_packet=shared_packet,
+            release_id=release_id,
+            query_envelope=query_envelope,
+        )
+        _record_replay_lineage(lineage, replay)
         answer_started, answer_start_ts = _start_span()
 
         if decision.route == "clarify":
@@ -615,7 +1087,7 @@ async def run_chat_stream(
             yield AnswerDeltaEvent(content="需要更多信息才能回答，请补充你想追问的对象。")
         elif decision.route == "doc":
             if show_retrieval_progress:
-                yield AnswerDeltaEvent(content=_RETRIEVAL_PROGRESS_TEXT)
+                yield AnswerDeltaEvent(content=RETRIEVAL_PROGRESS_TEXT)
             sub_queries = await _decompose_if_multi(
                 question_decomposer, resolution.standalone_query
             )
@@ -648,7 +1120,7 @@ async def run_chat_stream(
                 yield event
         elif decision.route == "hybrid":
             if show_retrieval_progress:
-                yield AnswerDeltaEvent(content=_RETRIEVAL_PROGRESS_TEXT)
+                yield AnswerDeltaEvent(content=RETRIEVAL_PROGRESS_TEXT)
             async for event in _run_hybrid_answer(
                 resolution,
                 request,
@@ -702,8 +1174,26 @@ async def run_chat_stream(
             },
             release_id=release_id,
         )
+        _record_lineage(
+            lineage,
+            "legacy.execution.adapted",
+            LineageProjection(
+                schema="legacy_execution",
+                ref=f"execution:{decision.route}",
+                reason="LEGACY_ADAPTED",
+            ),
+        )
     except Exception as exc:  # pragma: no cover - exact failure source varies by phase
         query_log.refused = True
+        _record_lineage(
+            lineage,
+            "legacy.execution.adapted",
+            LineageProjection(
+                schema="legacy_execution",
+                reason="STAGE_FAILED",
+                status="error",
+            ),
+        )
         yield ErrorEvent(code="chat_pipeline_error", message=str(exc))
 
     done_event = DoneEvent(
@@ -994,6 +1484,205 @@ def _conversation_memory_actions_enabled() -> bool:
         return False
 
 
+def _trace_lineage_enabled() -> bool:
+    """QR-04 requires both the base sink and the typed lineage rollout flag."""
+
+    try:
+        flags = get_settings().flags
+        return bool(
+            getattr(flags, "observability", False)
+            and getattr(flags, "trace_lineage", False)
+        )
+    except Exception:
+        return False
+
+
+def _record_lineage(
+    recorder: TraceLineageRecorder,
+    stage: LineageStage,
+    projection: LineageProjection,
+) -> None:
+    try:
+        recorder.record(stage, projection)
+    except Exception:
+        # Trace is control-plane telemetry and must never alter route or answer.
+        return None
+
+
+async def _route_plan_terminal_events(
+    *,
+    request: ChatRequest,
+    request_id: str,
+    started: float,
+    disposition: str,
+    message: str,
+    reason: str,
+) -> AsyncIterator[BaseModel]:
+    """Return an SSE-compatible refusal without invoking any data tool."""
+
+    yield StartEvent(
+        request_id=request_id,
+        session_id=request.session_id,
+        timestamp=datetime.now(timezone.utc).isoformat(),
+    )
+    yield RouteEvent(
+        route="clarify",
+        reason=reason,
+        flags={
+            "route_plan_disposition": disposition,
+            "retrieval_skipped": True,
+            "execution_skipped": True,
+            "reason_codes": [reason],
+        },
+    )
+    yield RetrievalEvent(planner="route_plan_guard", table_fact_hits=0, vector_hits=0)
+    yield AnswerDeltaEvent(content=message)
+    yield CitationsEvent(items=[])
+    yield DoneEvent(
+        request_id=request_id,
+        latency_ms=int((time.monotonic() - started) * 1000),
+    )
+
+
+def _legacy_route_preview(request: ChatRequest, packet: ContextPacket | None) -> str:
+    """Pure old-router preview for comparison; never invokes execution."""
+
+    if request.workspace_mode == "business":
+        return "business"
+    if packet is None:
+        return "chat"
+    plan = packet.query_plan
+    if plan.action == "memory_read":
+        return "chat"
+    if plan.action == "clarify":
+        return "clarify"
+    query = plan.effective_query or plan.raw_query
+    slots = extract_slots(query)
+    return decide_route(
+        query,
+        kb_id=request.kb_id,
+        slots=slots,
+        dialogue_act=("follow_up" if plan.action == "rewrite" else "new_question"),
+        must_retrieve="no_retrieval" not in plan.reason_tags,
+    ).route
+
+
+def _compare_route_plan_safely(
+    *,
+    comparator: RoutePlanShadowCompare | None,
+    lineage: TraceLineageRecorder,
+    request_id: str,
+    release_id: str | None,
+    legacy_route_label: str,
+    route_planning: RoutePlanningResult | None,
+    legacy_latency_ms: int,
+    new_latency_ms: int,
+    failure_code: str | None = None,
+) -> None:
+    if comparator is None:
+        return
+    try:
+        record = comparator.compare(
+            request_id=request_id,
+            trace_id=request_id,
+            release_id=release_id or "unreleased",
+            legacy_route_label=legacy_route_label,
+            plan=(route_planning.plan if route_planning is not None else None),
+            legacy_latency_ms=legacy_latency_ms,
+            new_latency_ms=new_latency_ms,
+            failure_code=failure_code,
+        )
+        _record_lineage(
+            lineage,
+            "route.shadow.compared",
+            LineageProjection(
+                schema="route_shadow_comparison",
+                ref=record.comparison_id,
+                hash=f"sha256:{record.content_hash}",
+                count=record.goal_count,
+                reason="SHADOW_COMPARED",
+                status="ok",
+                duration_ms=new_latency_ms,
+            ),
+        )
+    except Exception:
+        _record_lineage(
+            lineage,
+            "route.shadow.compared",
+            LineageProjection(
+                schema="route_shadow_comparison",
+                reason="STAGE_FAILED",
+                status="error",
+                duration_ms=new_latency_ms,
+            ),
+        )
+
+
+async def _capture_replay_snapshot(
+    service: ReplayCaptureService | None,
+    context: ReplayCaptureContext | None,
+    *,
+    request_id: str,
+    route_ref: str,
+    effective_query: str,
+    selected_history: list[Any],
+    context_packet: ContextPacket | None,
+    release_id: str | None,
+    query_envelope: QueryEnvelope | None,
+) -> ReplaySnapshotMetadata | None:
+    if service is None or context is None:
+        return None
+    turns = [
+        ReplayTurn(role=role, content=str(turn.content))
+        for turn in selected_history
+        if (role := str(turn.role)) in {"user", "assistant"} and str(turn.content)
+    ]
+    source = ReplayCaptureInput(
+        effective_query=effective_query,
+        selected_history=turns,
+        route_ref=route_ref,
+        context_packet_ref=(
+            context_packet.context_packet_id if context_packet is not None else None
+        ),
+        release_id=release_id,
+        query_envelope=query_envelope,
+    )
+    return await anyio.to_thread.run_sync(
+        lambda: service.capture(
+            source,
+            request_id=request_id,
+            trace_id=request_id,
+            context=context,
+        )
+    )
+
+
+def _record_replay_lineage(
+    recorder: TraceLineageRecorder,
+    metadata: ReplaySnapshotMetadata | None,
+) -> None:
+    if metadata is None:
+        return
+    _record_lineage(
+        recorder,
+        "replay.snapshot.created",
+        LineageProjection(
+            schema="replay_snapshot",
+            version=metadata.schema_version,
+            hash=metadata.content_hash,
+            ref=metadata.snapshot_ref,
+            count=_retention_days(metadata),
+            reason="RESTRICTED_REPLAY_CAPTURED",
+        ),
+    )
+
+
+def _retention_days(metadata: ReplaySnapshotMetadata) -> int:
+    created = datetime.fromisoformat(metadata.created_at)
+    expires = datetime.fromisoformat(metadata.expires_at)
+    return max(0, (expires - created).days)
+
+
 def _answer_strategy_config() -> Mapping[str, Any]:
     try:
         return get_app_config().answer_strategy
@@ -1205,8 +1894,13 @@ async def _run_doc_answer(
         # and renders as a real table on the client (markdown table).
         aggregated = None
         if not result.refused:
+            structured_answer = render_structured_answer(query, result.evidence.items)
             if map_result is not None and not map_result.degraded:
                 aggregated = map_result.text
+            elif structured_answer is not None:
+                aggregated = structured_answer.text
+                if query_log is not None:
+                    query_log.answer_strategy = structured_answer.strategy_id
             elif strategy.strategy == "summary_export":
                 aggregated = _summary_export_answer(query, result.evidence.items)
             elif _wants_model_grade_enumeration(query):
@@ -1689,8 +2383,18 @@ async def _run_hybrid_answer(
     if db_result.rows:
         yield _table_event_from_db(db_result)
 
+    structured_answer = None
+    if not doc_result.refused:
+        structured_answer = render_structured_answer(
+            resolution.standalone_query,
+            doc_result.evidence.items,
+        )
     if map_result is not None and not map_result.degraded:
         yield AnswerDeltaEvent(content=map_result.text)
+    elif structured_answer is not None:
+        yield AnswerDeltaEvent(content=structured_answer.text)
+        if query_log is not None:
+            query_log.answer_strategy = structured_answer.strategy_id
     elif strategy.strategy == "summary_export" and not doc_result.refused:
         yield AnswerDeltaEvent(
             content=_summary_export_answer(
@@ -1771,6 +2475,8 @@ def _db_answer_text(result: DbResultDTO) -> str:
         return "当前权限不允许执行该查询。"
     if "no_db_slots" in result.warnings:
         return _DB_NO_SLOT_TEXT
+    if "driver_waybill_lookup_disabled" in result.warnings:
+        return "司机运单查询能力尚未启用。"
     # Executor/connection failures (oracle_execution_failed / mysql_execution_failed /
     # executor_failure) must NOT masquerade as an empty result — "未查到匹配记录"
     # told the user the order doesn't exist when the DB was simply unreachable
@@ -1795,7 +2501,23 @@ def _has_execution_failure(warnings: list[str]) -> bool:
     )
 
 
-def _table_event_from_db(result: DbResultDTO) -> TableEvent:
+def _table_event_from_db(
+    result: DbResultDTO, *, presentation_enabled: bool | None = None
+) -> TableEvent:
+    enabled = (
+        get_settings().flags.table_presentation_v1
+        if presentation_enabled is None
+        else presentation_enabled
+    )
+    if enabled:
+        presented = present_db_result(result)
+        return TableEvent(
+            columns=presented.columns,
+            rows=presented.rows,
+            table_name=presented.title
+            or str(result.query_meta.get("query_type") or "db_result"),
+            presentation=TablePresentationMeta(),
+        )
     return TableEvent(
         columns=result.columns,
         rows=result.rows,
@@ -1838,25 +2560,31 @@ async def run_chat(
     evidence_store: Any | None = None,
     badcase_store: Any | None = None,
 ) -> ChatResponse:
+    return await chat_response_from_stream(
+        run_chat_stream(
+            request,
+            answer_service=answer_service,
+            db_service=db_service,
+            observability_sink=observability_sink,
+            role=role,
+            generator=generator,
+            question_decomposer=question_decomposer,
+            query_rewriter=query_rewriter,
+            release_id=release_id,
+            evidence_store=evidence_store,
+            badcase_store=badcase_store,
+            emit_retrieval_progress=False,
+        )
+    )
+
+
+async def chat_response_from_stream(events: AsyncIterator[BaseModel]) -> ChatResponse:
     answer_parts: list[str] = []
     citations = []
     table = None
     route = ""
     request_id = ""
-    async for event in run_chat_stream(
-        request,
-        answer_service=answer_service,
-        db_service=db_service,
-        observability_sink=observability_sink,
-        role=role,
-        generator=generator,
-        question_decomposer=question_decomposer,
-        query_rewriter=query_rewriter,
-        release_id=release_id,
-        evidence_store=evidence_store,
-        badcase_store=badcase_store,
-        emit_retrieval_progress=False,
-    ):
+    async for event in events:
         if isinstance(event, AnswerDeltaEvent):
             answer_parts.append(event.content)
         elif isinstance(event, RouteEvent):

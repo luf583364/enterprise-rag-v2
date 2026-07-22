@@ -1,0 +1,533 @@
+"""Governed semantic-goal routing inside the Query Routing layer.
+
+This service stops at GoalSpec, ScopeIntent and AuthorizedScopeGrant. It does
+not create an ExecutionPlan, select tools, retrieve data or compose an answer.
+"""
+
+from __future__ import annotations
+
+import hashlib
+from collections.abc import Callable
+from datetime import date, datetime
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, Field, model_validator
+
+from app.application.authorized_scope_service import AuthorizedScopeService
+from app.domain.agent_run.models import ContextPacket
+from app.domain.agent_run.registry import AgentRunRegistry
+from app.domain.agent_run.resolver import DeterministicResolver, ResolvedUnderstanding
+from app.domain.agent_run.understanding import (
+    DeliverableSpec,
+    GoalUnderstandingCandidate,
+    SemanticUnderstanding,
+    SlotCandidate,
+    UnderstandingCandidate,
+)
+from app.domain.db.slots import extract_slots
+from app.domain.observability.lineage import LineageProjection, TraceLineageRecorder
+from app.domain.query_routing.goal_registry import GoalDefinition, GoalRegistry
+from app.domain.query_routing.hashing import canonical_sha256
+from app.domain.query_routing.query_envelope import QueryEnvelope
+from app.domain.query_routing.routing_preference import (
+    RoutingPreferenceDecision,
+    RoutingPreferencePolicy,
+    SelectionAwareRoutingPolicy,
+)
+from app.domain.query_routing.route_plan import EvidenceRequirement, GoalSpec, ScopeIntent
+from app.domain.query_routing.scope_grant import AuthorizedScopeGrant
+
+
+class GoalRoutingResult(BaseModel):
+    """Internal QR-08 result; RoutePlan composition remains a later boundary."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    status: Literal["disabled", "proceed", "clarify", "reject"]
+    candidate: UnderstandingCandidate | None = None
+    resolved: ResolvedUnderstanding | None = None
+    goals: tuple[GoalSpec, ...] = Field(default_factory=tuple, max_length=32)
+    scope_intent: ScopeIntent | None = None
+    grant: AuthorizedScopeGrant | None = None
+    reason_codes: tuple[str, ...] = Field(default_factory=tuple, max_length=32)
+    missing_requirements: tuple[str, ...] = Field(default_factory=tuple, max_length=32)
+
+    @model_validator(mode="after")
+    def _validate_result_shape(self) -> "GoalRoutingResult":
+        if self.status == "disabled" and any(
+            (self.candidate, self.resolved, self.goals, self.scope_intent, self.grant)
+        ):
+            raise ValueError("disabled routing cannot expose partial routing state")
+        if self.status == "proceed":
+            if not self.goals or self.scope_intent is None or self.grant is None:
+                raise ValueError("proceed requires goals, scope intent and scope grant")
+            if self.grant.scope_outcome not in {"full", "partial"}:
+                raise ValueError("proceed requires full or partial authorization")
+            if self.missing_requirements:
+                raise ValueError("proceed cannot contain blocking requirements")
+        if self.status == "clarify" and not self.missing_requirements:
+            raise ValueError("clarify requires a missing requirement")
+        if self.status == "reject":
+            if self.grant is None or self.grant.scope_outcome != "denied":
+                raise ValueError("reject requires a denied scope grant")
+        return self
+
+
+class GoalRoutingService:
+    """Turn one top-level context packet into governed semantic goals and scope."""
+
+    def __init__(
+        self,
+        *,
+        goal_registry: GoalRegistry,
+        agent_registry: AgentRunRegistry,
+        semantic_understanding: SemanticUnderstanding,
+        reference_date: date,
+        goal_routing_enabled: bool,
+        authorized_scope_enabled: bool,
+        relative_time_enabled: bool = False,
+        clock: Callable[[], datetime],
+        grant_id_factory: Callable[[], str],
+        routing_preference_policy: RoutingPreferencePolicy | None = None,
+    ) -> None:
+        self._goal_registry = goal_registry
+        self._agent_registry = agent_registry
+        self._understanding = semantic_understanding
+        self._resolver = DeterministicResolver(
+            entity_registry=agent_registry,
+            source_binding_registry=_SourceBindingAdapter(agent_registry),
+            reference_date=reference_date,
+            relative_time_enabled=relative_time_enabled,
+        )
+        self._scope_service = AuthorizedScopeService(agent_registry)
+        self._goal_routing_enabled = goal_routing_enabled
+        self._authorized_scope_enabled = authorized_scope_enabled
+        self._clock = clock
+        self._grant_id_factory = grant_id_factory
+        self._routing_preference_policy = routing_preference_policy or SelectionAwareRoutingPolicy()
+
+    def route(
+        self,
+        *,
+        packet: ContextPacket,
+        envelope: QueryEnvelope,
+        lineage: TraceLineageRecorder | None = None,
+    ) -> GoalRoutingResult:
+        if not self._goal_routing_enabled:
+            return GoalRoutingResult(
+                status="disabled",
+                reason_codes=("GOAL_ROUTING_DISABLED",),
+            )
+
+        preference = self._routing_preference_policy.decide(
+            packet=packet,
+            envelope=envelope,
+        )
+        candidate = self._understanding.understand(packet)
+        fallback_reason: tuple[str, ...] = ()
+        preference_reason = tuple(filter(None, (preference.reason_code,)))
+        if preference.constraint == "business_identifier":
+            had_semantic_candidate = bool(candidate.goal_candidates)
+            candidate = _business_identifier_candidate(
+                packet.effective_query,
+                preference.business_identifier or "",
+            )
+            fallback_reason = (
+                "DETERMINISTIC_GOAL_OVERRIDE"
+                if had_semantic_candidate
+                else "DETERMINISTIC_GOAL_FALLBACK",
+            )
+        elif preference.constraint == "knowledge" and _candidate_requests_business(
+            candidate,
+            self._goal_registry,
+        ):
+            candidate = _knowledge_candidate(packet.effective_query)
+            preference_reason = (
+                *preference_reason,
+                "EXPLICIT_KNOWLEDGE_GOAL_OVERRIDE",
+            )
+        if not candidate.goal_candidates:
+            fallback_candidate = _deterministic_fallback(packet, envelope, preference)
+            if fallback_candidate is None:
+                _record_candidate(lineage, candidate)
+                return GoalRoutingResult(
+                    status="clarify",
+                    reason_codes=("SEMANTIC_CANDIDATE_UNAVAILABLE",),
+                    missing_requirements=("semantic_understanding",),
+                )
+            candidate = fallback_candidate
+            fallback_reason = ("DETERMINISTIC_GOAL_FALLBACK",)
+
+        _record_candidate(lineage, candidate)
+        resolved = self._resolver.resolve(candidate, packet)
+        _record_resolved(lineage, resolved)
+        if "entity" in resolved.missing_slots:
+            return GoalRoutingResult(
+                status="clarify",
+                candidate=candidate,
+                resolved=resolved,
+                reason_codes=("GOAL_REQUIREMENT_UNRESOLVED",),
+                missing_requirements=("entity",),
+            )
+        goal_build = self._build_goals(
+            request_id=envelope.request_context.request_id,
+            candidate=candidate,
+            resolved=resolved,
+        )
+        if isinstance(goal_build, tuple) and goal_build and isinstance(goal_build[0], str):
+            return GoalRoutingResult(
+                status="clarify",
+                candidate=candidate,
+                resolved=resolved,
+                reason_codes=("GOAL_REQUIREMENT_UNRESOLVED",),
+                missing_requirements=goal_build,
+            )
+        goals = goal_build
+        if not goals:
+            return GoalRoutingResult(
+                status="clarify",
+                candidate=candidate,
+                resolved=resolved,
+                reason_codes=("SEMANTIC_CANDIDATE_UNAVAILABLE",),
+                missing_requirements=("registered_goal",),
+            )
+
+        scope_intent = _scope_intent(envelope, resolved)
+        if not self._authorized_scope_enabled:
+            return GoalRoutingResult(
+                status="clarify",
+                candidate=candidate,
+                resolved=resolved,
+                goals=goals,
+                scope_intent=scope_intent,
+                reason_codes=("AUTHORIZED_SCOPE_DISABLED",),
+                missing_requirements=("authorized_scope",),
+            )
+
+        grant = self._scope_service.authorize(
+            envelope=envelope,
+            goal_types=tuple(goal.goal_type for goal in goals),
+            resolved=resolved,
+            grant_id=self._grant_id_factory(),
+            issued_at=self._clock(),
+        )
+        _record_grant(lineage, grant)
+        if grant.scope_outcome == "denied":
+            return GoalRoutingResult(
+                status="reject",
+                candidate=candidate,
+                resolved=resolved,
+                goals=goals,
+                scope_intent=scope_intent,
+                grant=grant,
+                reason_codes=grant.denied_reason_codes,
+            )
+        return GoalRoutingResult(
+            status="proceed",
+            candidate=candidate,
+            resolved=resolved,
+            goals=goals,
+            scope_intent=scope_intent,
+            grant=grant,
+            reason_codes=tuple(
+                dict.fromkeys(
+                    [
+                        *fallback_reason,
+                        *preference_reason,
+                        *resolved.deterministic_rule_hits,
+                        *resolved.candidate_conflicts,
+                        *grant.limitation_codes,
+                    ]
+                )
+            ),
+        )
+
+    def _build_goals(
+        self,
+        *,
+        request_id: str,
+        candidate: UnderstandingCandidate,
+        resolved: ResolvedUnderstanding,
+    ) -> tuple[GoalSpec, ...] | tuple[str, ...]:
+        definitions: dict[str, GoalDefinition] = {}
+        for item in candidate.goal_candidates:
+            if item.confidence < 0.6:
+                return ("semantic_understanding",)
+            try:
+                definitions[item.candidate_id] = self._goal_registry.require(item.goal_type)
+            except KeyError:
+                return ("registered_goal",)
+
+        available_slot_types = {
+            ref.split(":", maxsplit=2)[1]
+            for ref in resolved.resolved_slot_refs
+            if ref.startswith("slot:") and ref.count(":") == 2
+        }
+        missing = tuple(
+            dict.fromkeys(
+                slot_type
+                for item in candidate.goal_candidates
+                for slot_type in definitions[item.candidate_id].blocking_slot_types
+                if slot_type not in available_slot_types
+            )
+        )
+        if missing:
+            return missing
+
+        goal_ids = {
+            item.candidate_id: _stable_id("goal", request_id, item.candidate_id)
+            for item in candidate.goal_candidates
+        }
+        time_scope = _time_scope(resolved)
+        goals: list[GoalSpec] = []
+        for item in candidate.goal_candidates:
+            definition = definitions[item.candidate_id]
+            requirements = tuple(
+                EvidenceRequirement(
+                    requirement_id=_stable_id(
+                        "evidence-requirement",
+                        goal_ids[item.candidate_id],
+                        evidence_kind,
+                    ),
+                    evidence_kind=evidence_kind,
+                    subject_refs=tuple(entity.entity_id for entity in resolved.entity_refs),
+                    time_scope=time_scope,
+                )
+                for evidence_kind in definition.required_evidence_kinds
+            )
+            relevant_slots = tuple(
+                ref
+                for ref in resolved.resolved_slot_refs
+                if ref.split(":", maxsplit=2)[1] in definition.blocking_slot_types
+            )
+            goals.append(
+                GoalSpec(
+                    goal_id=goal_ids[item.candidate_id],
+                    ordinal=item.ordinal,
+                    domain=definition.domain,
+                    goal_type=item.goal_type,
+                    objective=item.objective,
+                    standalone_query=item.standalone_query,
+                    entity_refs=tuple(entity.entity_id for entity in resolved.entity_refs),
+                    resolved_slot_refs=relevant_slots,
+                    evidence_requirements=requirements,
+                    depends_on_goal_ids=tuple(
+                        goal_ids[dependency_id] for dependency_id in item.depends_on_candidate_ids
+                    ),
+                    confidence=item.confidence,
+                    reason_codes=tuple(
+                        dict.fromkeys(
+                            [
+                                *resolved.deterministic_rule_hits,
+                                *resolved.candidate_conflicts,
+                            ]
+                        )
+                    ),
+                )
+            )
+        return tuple(goals)
+
+
+class _SourceBindingAdapter:
+    def __init__(self, registry: AgentRunRegistry) -> None:
+        self._registry = registry
+
+    def resolve(self, workspace: str):
+        return self._registry.analytics_binding(workspace)
+
+
+def _deterministic_fallback(
+    packet: ContextPacket,
+    envelope: QueryEnvelope,
+    preference: RoutingPreferenceDecision,
+) -> UnderstandingCandidate | None:
+    if packet.query_plan.action == "memory_read":
+        return _fallback_candidate(
+            goal_type="conversation.history_recall",
+            objective="Recall selected conversation history",
+            query=packet.effective_query,
+            workspace="knowledge",
+        )
+    if preference.constraint == "knowledge":
+        return _knowledge_candidate(packet.effective_query)
+    if preference.constraint == "business_identifier":
+        return _business_identifier_candidate(
+            packet.effective_query,
+            preference.business_identifier or "",
+        )
+
+    slots = extract_slots(packet.effective_query)
+    business_identifier = (
+        slots.order_number or slots.express_no or slots.brand_number or slots.driver_name
+    )
+    if not business_identifier:
+        requested = envelope.requested_resources
+        explicit_knowledge_scope = envelope.workspace_preference == "knowledge" or bool(
+            requested.knowledge_base_ids or requested.document_ids or requested.attachment_refs
+        )
+        if not explicit_knowledge_scope:
+            return None
+        return _knowledge_candidate(packet.effective_query)
+    return _business_identifier_candidate(packet.effective_query, business_identifier)
+
+
+def _knowledge_candidate(query: str) -> UnderstandingCandidate:
+    return _fallback_candidate(
+        goal_type="knowledge.question_answer",
+        objective="Answer from the explicitly selected governed knowledge scope",
+        query=query,
+        workspace="knowledge",
+    )
+
+
+def _business_identifier_candidate(
+    query: str,
+    business_identifier: str,
+) -> UnderstandingCandidate:
+    return _fallback_candidate(
+        goal_type="business.order.lookup",
+        objective="Look up the explicitly identified business record",
+        query=query,
+        workspace="business",
+        slot=SlotCandidate(
+            slot_type="business_identifier",
+            value=business_identifier,
+        ),
+    )
+
+
+def _candidate_requests_business(
+    candidate: UnderstandingCandidate,
+    registry: GoalRegistry,
+) -> bool:
+    if candidate.workspace_candidate in {"business", "hybrid"}:
+        return True
+    for goal in candidate.goal_candidates:
+        try:
+            if registry.require(goal.goal_type).domain == "business":
+                return True
+        except KeyError:
+            continue
+    return False
+
+
+def _fallback_candidate(
+    *,
+    goal_type: str,
+    objective: str,
+    query: str,
+    workspace: Literal["knowledge", "business"],
+    slot: SlotCandidate | None = None,
+) -> UnderstandingCandidate:
+    return UnderstandingCandidate(
+        workspace_candidate=workspace,
+        task_candidate=goal_type,
+        capability_candidates=[],
+        goal_candidates=(
+            GoalUnderstandingCandidate(
+                candidate_id="deterministic-fallback",
+                ordinal=1,
+                goal_type=goal_type,
+                objective=objective,
+                standalone_query=query,
+                slot_candidates=(slot,) if slot else (),
+                confidence=1.0,
+            ),
+        ),
+        desired_output="answer",
+        deliverable_spec=DeliverableSpec(response_mode="answer_only"),
+        confidence=1.0,
+    )
+
+
+def _scope_intent(envelope: QueryEnvelope, resolved: ResolvedUnderstanding) -> ScopeIntent:
+    requested = envelope.requested_resources
+    explicitly_selected = bool(
+        requested.knowledge_base_ids or requested.document_ids or requested.attachment_refs
+    )
+    derivation: Literal["explicit_user_selection", "deterministic_slot", "llm_candidate"] = (
+        "explicit_user_selection"
+        if explicitly_selected
+        else "deterministic_slot"
+        if resolved.resolved_slot_refs
+        else "llm_candidate"
+    )
+    return ScopeIntent(
+        requested_resource_refs=requested,
+        inferred_entity_refs=tuple(entity.entity_id for entity in resolved.entity_refs),
+        time_scope=_time_scope(resolved),
+        metadata_filter_candidates=(),
+        derivation=derivation,
+    )
+
+
+def _time_scope(resolved: ResolvedUnderstanding) -> str | None:
+    if resolved.time_range is None:
+        return None
+    return f"{resolved.time_range.start.isoformat()}/{resolved.time_range.end.isoformat()}"
+
+
+def _stable_id(prefix: str, *values: str) -> str:
+    digest = hashlib.sha256("\x1f".join(values).encode("utf-8")).hexdigest()[:24]
+    return f"{prefix}:{digest}"
+
+
+def _record_candidate(
+    lineage: TraceLineageRecorder | None,
+    candidate: UnderstandingCandidate,
+) -> None:
+    if lineage is None:
+        return
+    lineage.record(
+        "understanding.candidate.created",
+        LineageProjection(
+            schema="understanding_candidate",
+            hash=f"sha256:{canonical_sha256(candidate)}",
+            count=len(candidate.goal_candidates),
+            reason="UNDERSTANDING_RESOLVED",
+        ),
+    )
+
+
+def _record_resolved(
+    lineage: TraceLineageRecorder | None,
+    resolved: ResolvedUnderstanding,
+) -> None:
+    if lineage is None:
+        return
+    safe_projection = {
+        "resolved_slot_refs": sorted(resolved.resolved_slot_refs),
+        "deterministic_rule_hits": sorted(resolved.deterministic_rule_hits),
+        "candidate_conflicts": sorted(resolved.candidate_conflicts),
+        "entity_count": len(resolved.entity_refs),
+    }
+    lineage.record(
+        "slots.resolved",
+        LineageProjection(
+            schema="resolved_slots",
+            hash=f"sha256:{canonical_sha256(safe_projection)}",
+            count=len(resolved.resolved_slot_refs),
+            reason="SLOTS_RESOLVED",
+        ),
+    )
+
+
+def _record_grant(
+    lineage: TraceLineageRecorder | None,
+    grant: AuthorizedScopeGrant,
+) -> None:
+    if lineage is None:
+        return
+    lineage.record(
+        "scope.authorized",
+        LineageProjection(
+            schema="authorized_scope",
+            hash=f"sha256:{grant.grant_hash}",
+            ref=f"scope:{grant.grant_hash[:24]}",
+            count=len(grant.authorized_goal_types),
+            reason="SCOPE_AUTHORIZED",
+            # A policy denial is a valid routing outcome, not a failed stage.
+            # The final RoutePlan/Comparison records carry the disposition.
+            status="ok",
+        ),
+    )

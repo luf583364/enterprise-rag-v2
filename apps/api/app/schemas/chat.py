@@ -24,6 +24,10 @@ class ChatRequest(BaseModel):
     stream: bool = True
     workspace_mode: WorkspaceMode = "knowledge"
     routing_trace_id: UUID | None = None
+    # Client-generated retry correlation only. The server remains authoritative
+    # for request_id/trace_id and binds this value to the owned session.
+    client_correlation_id: str | None = Field(default=None, min_length=1, max_length=64)
+    expected_session_revision: int | None = Field(default=None, ge=0)
 
 
 class ChatResponse(BaseModel):

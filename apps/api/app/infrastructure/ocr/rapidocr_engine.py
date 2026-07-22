@@ -42,7 +42,7 @@ class _OcrToken:
 class RapidOcrEngine:
     name = "rapidocr"
 
-    def __init__(self, *, lang: str = "ch", dpi: int = 200, ocr: Any | None = None) -> None:
+    def __init__(self, *, lang: str = "ch", dpi: int = 300, ocr: Any | None = None) -> None:
         self._lang = lang
         self._dpi = dpi
         if ocr is None:
@@ -50,22 +50,35 @@ class RapidOcrEngine:
             ocr = rapidocr.RapidOCR()
         self._ocr = ocr
 
-    def recognize(self, path: str, *, content_type: str, lang: str = "ch") -> OcrResult:
+    def recognize(
+        self,
+        path: str,
+        *,
+        content_type: str,
+        lang: str = "ch",
+        pages: set[int] | None = None,
+    ) -> OcrResult:
         effective_lang = lang or self._lang
         del effective_lang  # RapidOCR model language is selected by installed model/config.
         if _is_pdf(path, content_type):
-            return OcrResult(pages=self._recognize_pdf(path))
+            return OcrResult(pages=self._recognize_pdf(path, pages=pages))
         return OcrResult(pages=[self._recognize_image(path, page_number=1)])
 
-    def _recognize_pdf(self, path: str) -> list[OcrPage]:
+    def _recognize_pdf(
+        self, path: str, *, pages: set[int] | None = None
+    ) -> list[OcrPage]:
         fitz = import_module("fitz")
         zoom = self._dpi / 72
-        pages: list[OcrPage] = []
+        ocr_pages: list[OcrPage] = []
         with fitz.open(path) as document:
             for index, page in enumerate(document, start=1):
+                if pages is not None and index not in pages:
+                    continue
                 pixmap = page.get_pixmap(matrix=fitz.Matrix(zoom, zoom), alpha=False)
-                pages.append(self._recognize_image(_pixmap_to_array(pixmap), page_number=index))
-        return pages
+                ocr_pages.append(
+                    self._recognize_image(_pixmap_to_array(pixmap), page_number=index)
+                )
+        return ocr_pages
 
     def _recognize_image(self, image: Any, *, page_number: int) -> OcrPage:
         tokens = _normalize_ocr_output(self._ocr(image))

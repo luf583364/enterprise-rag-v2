@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Callable
+from dataclasses import dataclass
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -35,7 +36,6 @@ _ANALYTICS_TOKENS = (
     "占比",
     "贡献度",
     "统计",
-    "分析",
     "top",
     "月报",
     "周报",
@@ -47,6 +47,12 @@ _TIME_TOKENS = (
     "去年",
     "本月",
     "上月",
+    "上个月",
+    "前年",
+    "本周",
+    "上周",
+    "本季度",
+    "上季度",
     "季度",
     "半年",
     "近一年",
@@ -59,6 +65,9 @@ _KNOWLEDGE_TOKENS = (
     "手册",
     "技术参数",
     "产品参数",
+    "性能指标",
+    "性能参数",
+    "技术指标",
     "规格",
     "安装步骤",
     "操作方法",
@@ -69,9 +78,21 @@ _KNOWLEDGE_TOKENS = (
     "制度",
     "政策",
     "工艺说明",
+    "技术路线",
 )
 _HYBRID_CONNECTORS = ("结合", "根据", "同时", "并结合", "综合")
 _GENERAL_DIALOGUE_TOKENS = ("你好", "您好", "谢谢", "润色", "改写", "翻译")
+
+
+@dataclass(frozen=True)
+class WorkspaceSignalPolicy:
+    """Replaceable deterministic signals for the top-level workspace router."""
+
+    analytics_tokens: tuple[str, ...] = _ANALYTICS_TOKENS
+    knowledge_tokens: tuple[str, ...] = _KNOWLEDGE_TOKENS
+    time_tokens: tuple[str, ...] = _TIME_TOKENS
+    hybrid_connectors: tuple[str, ...] = _HYBRID_CONNECTORS
+    general_dialogue_tokens: tuple[str, ...] = _GENERAL_DIALOGUE_TOKENS
 
 
 class HybridTask(BaseModel):
@@ -124,9 +145,11 @@ class WorkspaceIntentRouter:
         fallback: IntentFallback | None = None,
         *,
         fallback_confidence_threshold: float = FALLBACK_CONFIDENCE_THRESHOLD,
+        signals: WorkspaceSignalPolicy | None = None,
     ) -> None:
         self._fallback = fallback
         self._fallback_confidence_threshold = fallback_confidence_threshold
+        self._signals = signals or WorkspaceSignalPolicy()
 
     def resolve(
         self,
@@ -138,7 +161,7 @@ class WorkspaceIntentRouter:
         if not normalized:
             return _clarify(["EMPTY_QUERY"])
 
-        analytics_reasons = _analytics_reasons(normalized)
+        analytics_reasons = _analytics_reasons(normalized, self._signals)
         if preference == "knowledge":
             # A selected knowledge base is still respected for document
             # questions, but it must not turn a clear metric request into an
@@ -154,11 +177,11 @@ class WorkspaceIntentRouter:
         if preference == "analytics":
             return _decision("analytics", "manual", 1.0, ["USER_ANALYTICS_OVERRIDE"])
 
-        knowledge_reasons = _knowledge_reasons(normalized)
+        knowledge_reasons = _knowledge_reasons(normalized, self._signals)
         if (
             analytics_reasons
             and knowledge_reasons
-            and any(token in normalized for token in _HYBRID_CONNECTORS)
+            and any(token in normalized for token in self._signals.hybrid_connectors)
         ):
             return _decision(
                 "hybrid",
@@ -171,7 +194,7 @@ class WorkspaceIntentRouter:
             return _decision("analytics", "rule", 0.99, analytics_reasons)
         if knowledge_reasons:
             return _decision("knowledge", "rule", 0.99, knowledge_reasons)
-        if any(token in normalized for token in _GENERAL_DIALOGUE_TOKENS):
+        if any(token in normalized for token in self._signals.general_dialogue_tokens):
             return _decision("knowledge", "rule", 0.99, ["GENERAL_CONVERSATION_SIGNAL"])
         return self._fallback_or_clarify(query)
 
@@ -196,20 +219,24 @@ class WorkspaceIntentRouter:
         )
 
 
-def _analytics_reasons(query: str) -> list[str]:
+def _analytics_reasons(query: str, signals: WorkspaceSignalPolicy) -> list[str]:
     if _ORDER_ID_RE.search(query):
         return ["BUSINESS_IDENTIFIER_SIGNAL"]
-    if any(token in query for token in _ANALYTICS_TOKENS):
+    if (any(token in query for token in signals.time_tokens) or _YEAR_RE.search(query)) and any(
+        token in query for token in ("报表", "报告", "月报", "周报", "季报", "年报")
+    ):
+        return ["ANALYTICS_REPORT_PERIOD_SIGNAL"]
+    if any(token in query for token in signals.analytics_tokens):
         return ["ANALYTICS_METRIC_SIGNAL"]
-    if (any(token in query for token in _TIME_TOKENS) or _YEAR_RE.search(query)) and any(
+    if (any(token in query for token in signals.time_tokens) or _YEAR_RE.search(query)) and any(
         token in query for token in ("销售", "订单", "营收", "出货")
     ):
         return ["ANALYTICS_TIME_SERIES_SIGNAL"]
     return []
 
 
-def _knowledge_reasons(query: str) -> list[str]:
-    if any(token in query for token in _KNOWLEDGE_TOKENS):
+def _knowledge_reasons(query: str, signals: WorkspaceSignalPolicy) -> list[str]:
+    if any(token in query for token in signals.knowledge_tokens):
         return ["KNOWLEDGE_DOCUMENT_SIGNAL"]
     return []
 

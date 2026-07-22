@@ -35,6 +35,7 @@ from app.infrastructure.embedding.base import cosine_similarity, ensure_embeddin
 from app.infrastructure.persistence.db import SessionFactory
 from app.infrastructure.persistence.tables import VectorRecordRow
 from app.infrastructure.vector.base import ScoredRecord, VectorRecord, VectorStore
+from app.domain.retrieval.identifiers import identifier_match_fraction
 from app.infrastructure.vector.memory_store import _matches, _overlap_score
 
 
@@ -85,6 +86,31 @@ class SqliteVectorStore(VectorStore):
         if self._embedder is not None:
             return self._query_by_embedding(collection, text, top_k=top_k, where=where)
         return self._query_by_lexical(collection, text, top_k=top_k, where=where)
+
+    def query_identifiers(
+        self,
+        collection: str,
+        text: str,
+        *,
+        top_k: int = 5,
+        where: dict[str, Any] | None = None,
+    ) -> list[ScoredRecord]:
+        if top_k <= 0:
+            return []
+        with self._sessions() as session:
+            rows = session.scalars(
+                select(VectorRecordRow)
+                .where(VectorRecordRow.collection == collection)
+                .order_by(VectorRecordRow.record_id)
+            ).all()
+        scored = [
+            ScoredRecord(record=_to_record(row), score=1.0 + identifier_match_fraction(text, row.text))
+            for row in rows
+            if _matches(row.metadata_json or {}, where)
+            and identifier_match_fraction(text, row.text) > 0
+        ]
+        scored.sort(key=lambda item: (-item.score, item.record.id))
+        return scored[:top_k]
 
     def delete_by_file(self, collection: str, file_id: str) -> int:
         with self._sessions() as session:

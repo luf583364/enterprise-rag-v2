@@ -17,6 +17,7 @@ from pydantic import BaseModel, Field
 from app.application.retrieval_service import RetrievalService
 from app.domain.generation.generator import ExtractiveGenerator, Generator
 from app.domain.generation.grounded_prompt import build_grounded_prompt
+from app.domain.retrieval.identifiers import extract_identifiers, identifier_match_fraction
 from app.domain.retrieval.evidence import EvidencePack
 from app.domain.tokens.budget import GenerationBudget, build_generation_budget
 
@@ -217,7 +218,45 @@ def has_evidence_answer_conflict(text: str) -> bool:
 
 
 def _evidence_fallback(pack: EvidencePack) -> str:
-    return ExtractiveGenerator().generate("", pack)
+    identifiers = extract_identifiers(pack.query)
+    matching = [item for item in pack.items if identifier_match_fraction(pack.query, item.text) > 0]
+    if identifiers and matching:
+        labels = "、".join(identifiers)
+        excerpts = [
+            _bounded_identifier_excerpt(item.text, identifiers)
+            for item in matching[:2]
+        ]
+        excerpts = [excerpt for excerpt in excerpts if excerpt]
+        suffix = "\n" + "\n".join(f"- {excerpt}" for excerpt in excerpts) if excerpts else ""
+        return (
+            f"自动生成结果与知识库证据不一致，暂时不能给出可靠结论。"
+            f"以下是与 {labels} 直接匹配的核对片段：{suffix}"
+        )
+    if pack.items:
+        excerpt = _bounded_identifier_excerpt(pack.items[0].text, ())
+        return (
+            "检索到了相关资料，但自动生成结果与知识库证据不一致，暂时不能可靠作答。"
+            f"以下仅展示最相关的核对片段：\n- {excerpt}"
+        )
+    return "自动生成结果与知识库证据不一致，暂时不能可靠作答。"
+
+
+def _bounded_identifier_excerpt(
+    text: str, identifiers: tuple[str, ...], *, max_chars: int = 240
+) -> str:
+    compact = " ".join(str(text).split())
+    if not compact:
+        return ""
+    normalized = compact.upper()
+    positions = [normalized.find(identifier) for identifier in identifiers]
+    positions = [position for position in positions if position >= 0]
+    start = max(0, min(positions, default=0) - 40)
+    excerpt = compact[start : start + max_chars]
+    if start > 0:
+        excerpt = "…" + excerpt
+    if start + max_chars < len(compact):
+        excerpt += "…"
+    return excerpt
 
 
 def _validated_stream(

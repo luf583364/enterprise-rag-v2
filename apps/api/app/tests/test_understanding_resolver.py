@@ -8,7 +8,9 @@ from app.domain.agent_run.resolver import (
 )
 from app.domain.agent_run.understanding import (
     DeliverableSpec,
+    GoalUnderstandingCandidate,
     SemanticUnderstanding,
+    SlotCandidate,
     UnderstandingCandidate,
 )
 from app.domain.context.query_plan import QueryPlan
@@ -102,6 +104,110 @@ def test_semantic_understanding_accepts_only_schema_and_never_tool_parameters() 
     assert candidate.workspace_candidate == "business"
     assert candidate.deliverable_spec.response_mode == "inline_analysis"
     assert not hasattr(candidate, "sql")
+
+
+def test_semantic_understanding_accepts_bounded_multi_goal_candidates() -> None:
+    candidate = SemanticUnderstanding(
+        _Understander(
+            """{"workspace_candidate":"business","task_candidate":"composite","""
+            """"capability_candidates":[],"entity_mentions":[],"time_expression":null,"""
+            """"goal_candidates":[{"candidate_id":"goal-1","ordinal":1,"""
+            """"goal_type":"business.descriptive_analysis","objective":"分析销售额","""
+            """"standalone_query":"分析东丽2020年销售额","entity_mentions":["东丽"],"""
+            """"time_expression":"2020年","slot_candidates":[],"""
+            """"depends_on_candidate_ids":[],"confidence":0.92}],"""
+            """"desired_output":"analysis","deliverable_spec":{"response_mode":"inline_analysis"},"""
+            """"missing_information":[],"confidence":0.92}"""
+        )
+    ).understand(_packet("换一种说法，帮我看看东丽2020年卖得怎么样"))
+
+    assert candidate.goal_candidates[0].goal_type == "business.descriptive_analysis"
+    assert candidate.goal_candidates[0].standalone_query == "分析东丽2020年销售额"
+
+
+def test_deterministic_order_and_time_override_conflicting_model_slots() -> None:
+    candidate = UnderstandingCandidate(
+        workspace_candidate="business",
+        task_candidate="order_and_analysis",
+        capability_candidates=["business_lookup"],
+        entity_mentions=[],
+        time_expression="2021年",
+        goal_candidates=[
+            GoalUnderstandingCandidate(
+                candidate_id="goal-1",
+                ordinal=1,
+                goal_type="business.order.lookup",
+                objective="查询订单",
+                standalone_query="查询订单",
+                time_expression="2021年",
+                slot_candidates=[
+                    SlotCandidate(slot_type="business_identifier", value="EP99999999")
+                ],
+                confidence=0.95,
+            )
+        ],
+        desired_output="answer",
+        deliverable_spec=DeliverableSpec(response_mode="answer_only"),
+        confidence=0.95,
+    )
+
+    resolved = DeterministicResolver(
+        entity_registry=_Entities(),
+        source_binding_registry=_Bindings(),
+        reference_date=date(2022, 12, 31),
+    ).resolve(candidate, _packet("查询2020年订单 RD12345678"))
+
+    assert resolved.time_range is not None
+    assert resolved.time_range.start == date(2020, 1, 1)
+    assert "TIME_CANDIDATE_OVERRIDDEN" in resolved.candidate_conflicts
+    assert "BUSINESS_IDENTIFIER_CANDIDATE_OVERRIDDEN" in resolved.candidate_conflicts
+    assert "BUSINESS_IDENTIFIER_DETERMINISTIC" in resolved.deterministic_rule_hits
+    assert any(ref.startswith("slot:business_identifier:") for ref in resolved.resolved_slot_refs)
+    assert all("RD12345678" not in ref and "EP99999999" not in ref for ref in resolved.resolved_slot_refs)
+
+
+class _ConflictingEntities:
+    def resolve(self, mentions: list[str]) -> list[EntityReference]:
+        resolved: list[EntityReference] = []
+        for mention in mentions:
+            if "东丽" in mention:
+                resolved.append(
+                    EntityReference(
+                        entity_id="company-toray",
+                        display_name="日本东丽",
+                        entity_type="company",
+                    )
+                )
+            if mention == "西丽":
+                resolved.append(
+                    EntityReference(
+                        entity_id="company-west",
+                        display_name="西丽",
+                        entity_type="company",
+                    )
+                )
+        return resolved
+
+
+def test_registry_entity_from_query_overrides_conflicting_model_mention() -> None:
+    candidate = UnderstandingCandidate(
+        workspace_candidate="business",
+        task_candidate="sales_analysis",
+        entity_mentions=["西丽"],
+        time_expression="2020年",
+        desired_output="analysis",
+        deliverable_spec=DeliverableSpec(response_mode="inline_analysis"),
+        confidence=0.95,
+    )
+
+    resolved = DeterministicResolver(
+        entity_registry=_ConflictingEntities(),
+        source_binding_registry=_Bindings(),
+        reference_date=date(2022, 12, 31),
+    ).resolve(candidate, _packet("分析东丽2020年销售额"))
+
+    assert [item.entity_id for item in resolved.entity_refs] == ["company-toray"]
+    assert "ENTITY_CANDIDATE_OVERRIDDEN" in resolved.candidate_conflicts
 
 
 def test_deterministic_resolver_uses_only_approved_entity_time_and_binding() -> None:

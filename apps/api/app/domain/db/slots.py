@@ -15,6 +15,7 @@ DbQueryType = Literal[
     "sales_order",
     "express_order",
     "express_by_order",
+    "express_by_driver",
     "order_info",
     "brand_info",
     "order_by_brand",
@@ -22,6 +23,12 @@ DbQueryType = Literal[
 ]
 
 _ORDER_RE = re.compile(r"(?:RD|EP)\d{8,16}", re.IGNORECASE)
+_DRIVER_NAME_RE = re.compile(
+    r"司机(?:姓名)?(?:为|是|叫|[:：])?\s*"
+    r"(?P<driver_name>[A-Za-z\u4e00-\u9fff·]{2,40}?)"
+    r"(?=的?(?:运单|运输|配送|记录)|[，,\s]|$)",
+    re.IGNORECASE,
+)
 _LOGISTICS_KEYWORDS = (
     "\u7269\u6d41",  # logistics
     "\u8fd0\u5355",  # express waybill
@@ -63,6 +70,7 @@ class DbSlots(BaseModel):
     order_number: str | None = None
     express_no: str | None = None
     brand_number: str | None = None
+    driver_name: str | None = None
     query_type: DbQueryType = "unknown"
     filters: list[tuple[str, str]] = Field(default_factory=list)
 
@@ -98,6 +106,18 @@ def extract_slots(query: str) -> DbSlots:
             query_type="sales_order",
             filters=[("ORDERNUM", identifier)],
         )
+
+    driver_match = _DRIVER_NAME_RE.search(text)
+    if driver_match:
+        driver_name = driver_match.group("driver_name").strip()
+        return DbSlots(
+            raw_query=text,
+            driver_name=driver_name,
+            query_type="express_by_driver",
+            filters=[("DRIVERNAME", driver_name)],
+        )
+    if "司机" in text:
+        return DbSlots(raw_query=text, query_type="express_by_driver")
 
     brand_match = _BRAND_KEYWORD_RE.search(text) or _BRAND_RE.search(text)
     if brand_match:

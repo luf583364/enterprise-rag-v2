@@ -28,12 +28,14 @@ class RetrievalPlanner:
         collection: str,
         collection_resolver: Callable[[str | None], str] | None = None,
         is_file_enabled: Callable[[str, str], bool] | None = None,
+        identifier_hybrid_enabled: bool = False,
     ) -> None:
         self._repo = table_fact_repo
         self._vector = vector_store
         self._collection = collection
         self._collection_resolver = collection_resolver
         self._is_file_enabled = is_file_enabled or (lambda _kb_id, _file_id: True)
+        self._identifier_hybrid_enabled = identifier_hybrid_enabled
 
     def plan(
         self,
@@ -59,12 +61,21 @@ class RetrievalPlanner:
 
         where: dict[str, object] = {"kb_id": kb_id, "enabled": True}
         where.update(_validated_metadata_filter(metadata_filter))
+        resolved_collection = self._resolve_collection(kb_id)
         scored = self._vector.query(
-            self._resolve_collection(kb_id),
+            resolved_collection,
             query,
             top_k=top_k,
             where=where,
         )
+        if self._identifier_hybrid_enabled:
+            exact = self._vector.query_identifiers(
+                resolved_collection,
+                query,
+                top_k=top_k,
+                where=where,
+            )
+            scored = _merge_scored(exact, scored, top_k=top_k)
         items.extend(_evidence_from_chunk(s) for s in scored)
 
         return EvidencePack(
@@ -91,6 +102,21 @@ class RetrievalPlanner:
         if self._collection_resolver is None:
             return self._collection
         return self._collection_resolver(kb_id)
+
+
+def _merge_scored(
+    preferred: list[ScoredRecord], semantic: list[ScoredRecord], *, top_k: int
+) -> list[ScoredRecord]:
+    merged: list[ScoredRecord] = []
+    seen: set[str] = set()
+    for item in [*preferred, *semantic]:
+        if item.record.id in seen:
+            continue
+        seen.add(item.record.id)
+        merged.append(item)
+        if len(merged) >= top_k:
+            break
+    return merged
 
 
 _ALLOWED_METADATA_FILTERS = {

@@ -7,7 +7,7 @@ from openpyxl import Workbook
 from app.application.ingestion_service import IngestionService
 from app.application.mapping_resolution_service import MappingResolutionService
 from app.domain.ingestion.models import IngestionJob, IngestionStatus
-from app.domain.ingestion.parsers.pdf_parser import PdfTextParser
+from app.domain.ingestion.parsers.pdf_parser import PdfTextParser, _extract_page_text
 from app.domain.ingestion.parsers.router import ParserRouter
 from app.domain.table_facts.registry import InMemoryMappingRegistry
 from app.domain.table_facts.repository import InMemoryTableFactRepository
@@ -17,6 +17,77 @@ from app.infrastructure.vector.memory_store import InMemoryVectorStore
 PDF_TYPE = "application/pdf"
 DOCX_TYPE = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
 XLSX_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+
+
+class _BrokenFontPage:
+    def get_texttrace(self):
+        return [
+            {
+                "font": "BrokenIdentityFont",
+                "chars": [
+                    (ord("犌"), 72),
+                    (ord("犅"), 67),
+                    (ord("犜"), 85),
+                ],
+            }
+        ]
+
+    def get_text(self, output: str, *, sort: bool = False):
+        assert output == "dict"
+        assert sort is True
+        return {
+            "blocks": [
+                {
+                    "lines": [
+                        {
+                            "spans": [
+                                {
+                                    "font": "BrokenIdentityFont",
+                                    "text": "犌犅／犜２６７５２",
+                                }
+                            ]
+                        }
+                    ]
+                }
+            ]
+        }
+
+
+class _UnmappedFontPage:
+    def get_texttrace(self):
+        return [
+            {
+                "font": "MissingToUnicodeFont",
+                "chars": [(0xFFFD, glyph_id) for glyph_id in range(1, 9)],
+            }
+        ]
+
+    def get_text(self, output: str, *, sort: bool = False):
+        assert output == "dict"
+        assert sort is True
+        return {
+            "blocks": [
+                {
+                    "lines": [
+                        {"spans": [{"font": "MissingToUnicodeFont", "text": "!\"#$%&'("}]}
+                    ]
+                }
+            ]
+        }
+
+
+def test_pdf_text_repairs_identity_font_ascii_and_fullwidth_forms():
+    text, is_low_quality = _extract_page_text(_BrokenFontPage())
+
+    assert text == "GB/T26752"
+    assert is_low_quality is False
+
+
+def test_pdf_text_marks_missing_tounicode_page_for_ocr():
+    text, is_low_quality = _extract_page_text(_UnmappedFontPage())
+
+    assert text
+    assert is_low_quality is True
 
 
 def test_text_pdf_uses_text_parser_and_indexes_page_provenance(tmp_path: Path):

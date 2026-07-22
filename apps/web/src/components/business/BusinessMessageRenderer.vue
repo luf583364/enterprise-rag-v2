@@ -56,6 +56,7 @@ const showStatusCard = computed(() =>
     <AnalysisMessageCard
       v-else-if="payload.kind === 'analytics' && payload.analytics"
       :response="payload.analytics"
+      :auto-generate-report="payload.capability === 'report_generation'"
       @prompt="emit('prompt', $event)"
     />
 
@@ -65,6 +66,8 @@ const showStatusCard = computed(() =>
         :title="payload.lookup.table_name ?? '精确业务查询'"
         :columns="payload.lookup.columns"
         :rows="payload.lookup.rows"
+        :progressive="payload.lookup.presentation?.progressive_reveal ?? false"
+        :row-batch-size="payload.lookup.presentation?.row_batch_size ?? 1"
       />
       <p class="business-message__meta">
         {{ payload.lookup.rows.length }} 条结果 · {{ payload.source.source_profile }} 数据源

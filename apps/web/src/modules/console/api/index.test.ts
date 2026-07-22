@@ -1,7 +1,7 @@
 import { createPinia, setActivePinia } from "pinia";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { captureBadCandidate, updateBadCaseReview } from "@/modules/console/api";
+import { captureBadCandidate, getKnowledgeBaseRuntime, updateBadCaseReview } from "@/modules/console/api";
 import { useAuthStore } from "@/stores/auth";
 
 describe("console observability api", () => {
@@ -88,6 +88,40 @@ describe("console observability api", () => {
           "Content-Type": "application/json",
           "X-API-Key": "console-secret",
         }),
+      }),
+    );
+  });
+
+  it("loads the database-backed knowledge-base runtime snapshot", async () => {
+    const fetchMock = vi.fn(
+      async () =>
+        new Response(
+          JSON.stringify({
+            generatedAt: "2026-07-21T12:00:00Z",
+            source: "runtime_state",
+            persistenceBackend: "sqlite",
+            embeddingModel: "embedding-3",
+            embeddingFingerprint: "fp",
+            kpis: {
+              totalKnowledgeBases: 1,
+              healthyKnowledgeBases: 0,
+              indexingKnowledgeBases: 0,
+              attentionDocuments: 1,
+            },
+            knowledgeBases: [],
+          }),
+        ),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(getKnowledgeBaseRuntime()).resolves.toEqual(
+      expect.objectContaining({ source: "runtime_state", persistenceBackend: "sqlite" }),
+    );
+    expect(fetchMock).toHaveBeenCalledWith(
+      "/api/admin/knowledge-bases/runtime",
+      expect.objectContaining({
+        credentials: "include",
+        headers: expect.objectContaining({ "X-API-Key": "console-secret" }),
       }),
     );
   });

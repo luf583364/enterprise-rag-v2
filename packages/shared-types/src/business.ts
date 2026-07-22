@@ -4,7 +4,7 @@ import type {
   BusinessAnalyticsResponse,
   StructuredAnalysisResult,
 } from "./analytics";
-import type { CitationItem } from "./events";
+import type { CitationItem, TablePresentationMeta } from "./events";
 import type { WorkspaceRoute } from "./workspace-routing";
 
 export type BusinessCapability =
@@ -55,6 +55,7 @@ export interface BusinessLookupResult {
   columns: string[];
   rows: unknown[][];
   table_name: string | null;
+  presentation?: TablePresentationMeta | null;
 }
 
 export interface BusinessMessagePayload {

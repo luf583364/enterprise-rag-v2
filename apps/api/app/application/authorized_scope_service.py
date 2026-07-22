@@ -1,0 +1,278 @@
+"""Request-scoped authorization intersection for semantic Goals."""
+
+from __future__ import annotations
+
+from datetime import datetime, timedelta
+
+from app.domain.agent_run.policy import GOAL_CAPABILITY_REQUIREMENTS
+from app.domain.agent_run.registry import AgentRunRegistry, RolePolicy, SourceRegistration
+from app.domain.agent_run.resolver import ResolvedUnderstanding
+from app.domain.query_routing.query_envelope import QueryEnvelope, RequestedResources
+from app.domain.query_routing.scope_grant import AuthorizedScopeGrant
+
+_BUSINESS_DATA_GOALS = frozenset(
+    {
+        "business.order.lookup",
+        "business.descriptive_analysis",
+        "business.comparison",
+    }
+)
+
+
+class AuthorizedScopeService:
+    """Intersect trusted identity, registries, resolved bindings and user requests."""
+
+    def __init__(self, registry: AgentRunRegistry, *, ttl_seconds: int = 300) -> None:
+        if ttl_seconds <= 0:
+            raise ValueError("scope grant ttl must be positive")
+        self._registry = registry
+        self._ttl_seconds = ttl_seconds
+
+    def authorize(
+        self,
+        *,
+        envelope: QueryEnvelope,
+        goal_types: tuple[str, ...],
+        resolved: ResolvedUnderstanding,
+        grant_id: str,
+        issued_at: datetime,
+    ) -> AuthorizedScopeGrant:
+        requested_goals = tuple(sorted(set(goal_types)))
+        if not requested_goals:
+            raise ValueError("authorization requires at least one requested goal")
+
+        role_policy = self._registry.role_policy(envelope.actor_context.role)
+        resource_scope = self._knowledge_resource_scope(envelope.requested_resources)
+        authorized_goals: set[str] = set()
+        authorized_capabilities: set[str] = set()
+        authorized_sources: set[str] = set()
+        authorized_entities: set[str] = set()
+        entity_limited = False
+        uses_policy_refs = False
+        knowledge_goal_requested = "knowledge.question_answer" in requested_goals
+
+        for goal_type in requested_goals:
+            required_capabilities = GOAL_CAPABILITY_REQUIREMENTS.get(goal_type)
+            if required_capabilities is None or role_policy is None:
+                continue
+            if not required_capabilities.issubset(role_policy.capabilities):
+                continue
+
+            goal_sources: set[str] = set()
+            goal_entities: set[str] = set()
+            if goal_type == "knowledge.question_answer":
+                if not resource_scope.goal_available:
+                    continue
+                goal_sources.update(resource_scope.source_ids)
+            elif goal_type in _BUSINESS_DATA_GOALS:
+                business_scope = self._business_scope(resolved, role_policy)
+                if not business_scope.goal_available:
+                    continue
+                goal_sources.update(business_scope.source_ids)
+                goal_entities.update(business_scope.entity_ids)
+                entity_limited = entity_limited or business_scope.limited
+                uses_policy_refs = True
+
+            authorized_goals.add(goal_type)
+            authorized_capabilities.update(required_capabilities)
+            authorized_sources.update(goal_sources)
+            authorized_entities.update(goal_entities)
+
+        limitations: set[str] = set()
+        if authorized_goals != set(requested_goals):
+            limitations.add("AUTHORIZED_GOALS_LIMITED")
+        if (knowledge_goal_requested and resource_scope.limited) or entity_limited:
+            limitations.add("REQUESTED_RESOURCES_LIMITED")
+
+        if not authorized_goals:
+            outcome = "denied"
+            authorized_capabilities.clear()
+            authorized_sources.clear()
+            authorized_entities.clear()
+            knowledge_base_ids: tuple[str, ...] = ()
+            document_ids: tuple[str, ...] = ()
+            attachment_refs: tuple[str, ...] = ()
+            row_policy_refs: tuple[str, ...] = ()
+            field_policy_refs: tuple[str, ...] = ()
+            limitation_codes: tuple[str, ...] = ()
+            denied_reason_codes = ("SCOPE_NOT_AVAILABLE",)
+        else:
+            outcome = "partial" if limitations else "full"
+            knowledge_goal_authorized = "knowledge.question_answer" in authorized_goals
+            knowledge_base_ids = (
+                resource_scope.knowledge_base_ids if knowledge_goal_authorized else ()
+            )
+            document_ids = resource_scope.document_ids if knowledge_goal_authorized else ()
+            attachment_refs = resource_scope.attachment_refs if knowledge_goal_authorized else ()
+            row_policy_refs = (
+                tuple(sorted(role_policy.row_policy_refs))
+                if uses_policy_refs and role_policy is not None
+                else ()
+            )
+            field_policy_refs = (
+                tuple(sorted(role_policy.field_policy_refs))
+                if uses_policy_refs and role_policy is not None
+                else ()
+            )
+            limitation_codes = tuple(sorted(limitations))
+            denied_reason_codes = ()
+
+        runtime = envelope.runtime_snapshot
+        return AuthorizedScopeGrant(
+            grant_id=grant_id,
+            request_id=envelope.request_context.request_id,
+            trace_id=envelope.request_context.trace_id,
+            actor_id=envelope.actor_context.actor_id,
+            role=envelope.actor_context.role,
+            workspace=_workspace(requested_goals),
+            capability_registry_version=runtime.capability_registry_version,
+            data_profile_version=runtime.data_profile_version,
+            source_binding_version=runtime.source_binding_version,
+            requested_goal_types=requested_goals,
+            authorized_goal_types=tuple(sorted(authorized_goals)),
+            authorized_capability_ids=tuple(sorted(authorized_capabilities)),
+            authorized_source_ids=tuple(sorted(authorized_sources)),
+            authorized_entity_ids=tuple(sorted(authorized_entities)),
+            knowledge_base_ids=knowledge_base_ids,
+            document_ids=document_ids,
+            attachment_refs=attachment_refs,
+            row_policy_refs=row_policy_refs,
+            field_policy_refs=field_policy_refs,
+            scope_outcome=outcome,
+            limitation_codes=limitation_codes,
+            denied_reason_codes=denied_reason_codes,
+            issued_at=issued_at,
+            expires_at=issued_at + timedelta(seconds=self._ttl_seconds),
+        )
+
+    def _knowledge_resource_scope(
+        self,
+        requested: RequestedResources,
+    ) -> "_KnowledgeResourceScope":
+        sources = self._registry.enabled_sources("knowledge")
+        allowed_kbs = set().union(*(source.knowledge_base_ids for source in sources))
+        allowed_documents = set().union(*(source.document_ids for source in sources))
+        allowed_attachments = set().union(*(source.attachment_refs for source in sources))
+        requested_any = bool(
+            requested.knowledge_base_ids or requested.document_ids or requested.attachment_refs
+        )
+        knowledge_base_ids = tuple(sorted(set(requested.knowledge_base_ids) & allowed_kbs))
+        document_ids = tuple(sorted(set(requested.document_ids) & allowed_documents))
+        attachment_refs = tuple(sorted(set(requested.attachment_refs) & allowed_attachments))
+        authorized_any = bool(knowledge_base_ids or document_ids or attachment_refs)
+        limited = (
+            len(knowledge_base_ids) != len(requested.knowledge_base_ids)
+            or len(document_ids) != len(requested.document_ids)
+            or len(attachment_refs) != len(requested.attachment_refs)
+        )
+        source_ids = {
+            source.source_id
+            for source in sources
+            if not requested_any or _source_contains_any(
+                source,
+                knowledge_base_ids=knowledge_base_ids,
+                document_ids=document_ids,
+                attachment_refs=attachment_refs,
+            )
+        }
+        return _KnowledgeResourceScope(
+            goal_available=bool(source_ids) and (not requested_any or authorized_any),
+            source_ids=source_ids,
+            knowledge_base_ids=knowledge_base_ids,
+            document_ids=document_ids,
+            attachment_refs=attachment_refs,
+            limited=limited,
+        )
+
+    def _business_scope(
+        self,
+        resolved: ResolvedUnderstanding,
+        role_policy: RolePolicy,
+    ) -> "_BusinessScope":
+        binding = resolved.source_binding
+        if (
+            binding is None
+            or binding.status != "enabled"
+            or self._registry.enabled_source(binding.binding_id) is None
+            or not role_policy.row_policy_refs
+            or not role_policy.field_policy_refs
+        ):
+            return _BusinessScope(goal_available=False)
+        if not resolved.entity_refs:
+            return _BusinessScope(
+                goal_available=True,
+                source_ids={binding.binding_id},
+            )
+        entity_ids = {
+            entity.entity_id
+            for entity in resolved.entity_refs
+            if self._registry.entity_is_bound_to_source(entity.entity_id, binding.binding_id)
+        }
+        return _BusinessScope(
+            goal_available=bool(entity_ids),
+            source_ids={binding.binding_id} if entity_ids else set(),
+            entity_ids=entity_ids,
+            limited=len(entity_ids) != len(resolved.entity_refs),
+        )
+
+
+class _KnowledgeResourceScope:
+    def __init__(
+        self,
+        *,
+        goal_available: bool,
+        source_ids: set[str],
+        knowledge_base_ids: tuple[str, ...],
+        document_ids: tuple[str, ...],
+        attachment_refs: tuple[str, ...],
+        limited: bool,
+    ) -> None:
+        self.goal_available = goal_available
+        self.source_ids = source_ids
+        self.knowledge_base_ids = knowledge_base_ids
+        self.document_ids = document_ids
+        self.attachment_refs = attachment_refs
+        self.limited = limited
+
+
+class _BusinessScope:
+    def __init__(
+        self,
+        *,
+        goal_available: bool,
+        source_ids: set[str] | None = None,
+        entity_ids: set[str] | None = None,
+        limited: bool = False,
+    ) -> None:
+        self.goal_available = goal_available
+        self.source_ids = source_ids or set()
+        self.entity_ids = entity_ids or set()
+        self.limited = limited
+
+
+def _source_contains_any(
+    source: SourceRegistration,
+    *,
+    knowledge_base_ids: tuple[str, ...],
+    document_ids: tuple[str, ...],
+    attachment_refs: tuple[str, ...],
+) -> bool:
+    return bool(
+        set(knowledge_base_ids) & source.knowledge_base_ids
+        or set(document_ids) & source.document_ids
+        or set(attachment_refs) & source.attachment_refs
+    )
+
+
+def _workspace(goal_types: tuple[str, ...]) -> str:
+    has_knowledge = any(item.startswith("knowledge.") for item in goal_types)
+    has_business = any(
+        item.startswith("business.") or item.startswith("delivery.") for item in goal_types
+    )
+    if has_knowledge and has_business:
+        return "hybrid"
+    if has_business:
+        return "business"
+    if has_knowledge:
+        return "knowledge"
+    return "conversation"

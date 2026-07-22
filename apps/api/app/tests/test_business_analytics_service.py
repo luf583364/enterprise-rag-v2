@@ -160,6 +160,31 @@ def test_validation_snapshot_relative_time_uses_latest_completed_row_not_wall_cl
     assert str(response.result.kpis[0]["value"]) == "182188180.00"
 
 
+def test_validation_snapshot_accepts_owner_compact_sales_date_range():
+    database_path = Path(__file__).resolve().parents[2] / "data" / "lf_ceshi_analytics.db"
+    service = BusinessService(
+        database_path=database_path,
+        source_profile="validation_snapshot",
+        source_name="LF_CESHI validation snapshot",
+        compact_date_range_enabled=True,
+    )
+
+    response = asyncio.run(
+        service.analyze(
+            BusinessAnalyticsRequest(message="查询2020年3月5号-3月10号的销售数据"),
+            role="admin",
+        )
+    )
+
+    assert response.decision.reason == "rule_match"
+    assert response.decision.plan is not None
+    assert response.decision.plan.time_range.start.isoformat() == "2020-03-05"
+    assert response.decision.plan.time_range.end.isoformat() == "2020-03-10"
+    assert response.result is not None
+    assert response.result.kpis[0]["metric_id"] == "sales_amount_total"
+    assert response.result.tables
+
+
 def test_validation_snapshot_rejects_dimension_with_no_usable_source_data():
     database_path = Path(__file__).resolve().parents[2] / "data" / "lf_ceshi_analytics.db"
     service = BusinessService(

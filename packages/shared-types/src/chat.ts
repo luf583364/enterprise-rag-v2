@@ -15,6 +15,8 @@ export interface ChatRequest {
   stream?: boolean;
   workspace_mode?: "knowledge" | "business";
   routing_trace_id?: string | null;
+  client_correlation_id?: string | null;
+  expected_session_revision?: number | null;
 }
 
 export interface ChatResponse {

@@ -10,7 +10,17 @@ from __future__ import annotations
 
 from typing import Any
 
-from sqlalchemy import JSON, Boolean, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint
+from sqlalchemy import (
+    JSON,
+    Boolean,
+    DateTime,
+    ForeignKey,
+    Integer,
+    LargeBinary,
+    String,
+    Text,
+    UniqueConstraint,
+)
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.infrastructure.persistence.db import Base
@@ -135,8 +145,7 @@ class BadCaseRow(Base):
 
 
 class SessionRow(Base):
-    """P1: server-side sessions. session_type separates 智能对话/智能问答 pools
-    (closes docs/migration/frontend_session_type_backend_gap.md)."""
+    """Conversation session; owned and legacy-unowned namespaces never mix."""
 
     __tablename__ = "chat_sessions"
 
@@ -145,6 +154,15 @@ class SessionRow(Base):
     workspace_mode: Mapped[str] = mapped_column(
         String(16), default="knowledge", server_default="knowledge"
     )
+    # Nullable only for pre-QR-02 legacy rows. Owned-mode creation always sets
+    # this server-derived actor ID; it intentionally has no users FK because
+    # the auditable legacy API-key principal is not a persisted user.
+    owner_actor_id: Mapped[str | None] = mapped_column(
+        String(64), nullable=True, index=True
+    )
+    message_revision: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    active_correlation_id: Mapped[str | None] = mapped_column(String(96), nullable=True)
+    active_started_at: Mapped[str | None] = mapped_column(String(64), nullable=True)
     title: Mapped[str] = mapped_column(String(256), default="")
     created_at: Mapped[str] = mapped_column(String(64), default="")
     updated_at: Mapped[str] = mapped_column(String(64), default="")
@@ -152,6 +170,18 @@ class SessionRow(Base):
 
 class MessageRow(Base):
     __tablename__ = "chat_messages"
+    __table_args__ = (
+        UniqueConstraint(
+            "session_id",
+            "ordinal",
+            name="uq_chat_messages_session_ordinal",
+        ),
+        UniqueConstraint(
+            "session_id",
+            "idempotency_key",
+            name="uq_chat_messages_session_idempotency",
+        ),
+    )
 
     message_id: Mapped[str] = mapped_column(String(64), primary_key=True)
     session_id: Mapped[str] = mapped_column(String(64), index=True)
@@ -162,6 +192,11 @@ class MessageRow(Base):
     content: Mapped[str] = mapped_column(Text, default="")
     citations_json: Mapped[list[Any] | None] = mapped_column(JSON, nullable=True)
     request_id: Mapped[str | None] = mapped_column(String(64), nullable=True)  # → trace lookup
+    ordinal: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    idempotency_key: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    actor_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    delivery_status: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    error_code: Mapped[str | None] = mapped_column(String(64), nullable=True)
     created_at: Mapped[str] = mapped_column(String(64), default="")
 
 
@@ -384,6 +419,66 @@ class EvidenceRow(Base):
     result_hash: Mapped[str] = mapped_column(String(80), default="")
     items_json: Mapped[list[Any]] = mapped_column(JSON, default=list)
     created_at: Mapped[str] = mapped_column(String(64), default="", index=True)
+
+
+class RestrictedReplaySnapshotRow(Base):
+    """QR-05 encrypted replay payload plus non-sensitive lookup metadata.
+
+    Plaintext query/history is deliberately absent from this schema. AES-GCM
+    ciphertext and nonce are BLOBs; metadata is bound as authenticated AAD.
+    """
+
+    __tablename__ = "restricted_replay_snapshots"
+
+    snapshot_ref: Mapped[str] = mapped_column(String(80), primary_key=True)
+    request_id: Mapped[str] = mapped_column(String(64), index=True)
+    trace_id: Mapped[str] = mapped_column(String(64), index=True)
+    actor_id: Mapped[str] = mapped_column(String(64), index=True)
+    workspace_id: Mapped[str] = mapped_column(String(64), index=True)
+    schema_version: Mapped[int] = mapped_column(Integer)
+    classification: Mapped[str] = mapped_column(String(24))
+    key_version: Mapped[str] = mapped_column(String(32))
+    content_hash: Mapped[str] = mapped_column(String(80))
+    nonce: Mapped[bytes] = mapped_column(LargeBinary)
+    ciphertext: Mapped[bytes] = mapped_column(LargeBinary)
+    release_id: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
+    created_at: Mapped[str] = mapped_column(String(64), index=True)
+    expires_at: Mapped[str] = mapped_column(String(64), index=True)
+
+
+class RestrictedReplayAccessAuditRow(Base):
+    """Payload-free audit source of truth for restricted replay reads."""
+
+    __tablename__ = "restricted_replay_access_audit"
+
+    audit_id: Mapped[str] = mapped_column(String(80), primary_key=True)
+    snapshot_ref: Mapped[str] = mapped_column(String(80), index=True)
+    actor_id: Mapped[str] = mapped_column(String(64), index=True)
+    purpose: Mapped[str] = mapped_column(String(40), index=True)
+    outcome: Mapped[str] = mapped_column(String(16), index=True)
+    reason_code: Mapped[str] = mapped_column(String(64))
+    created_at: Mapped[str] = mapped_column(String(64), index=True)
+
+
+class PendingRouteStateRow(Base):
+    """Safe QR-09 clarification state; raw query/history never enter this row."""
+
+    __tablename__ = "pending_route_states"
+
+    pending_state_id: Mapped[str] = mapped_column(String(80), primary_key=True)
+    actor_id: Mapped[str] = mapped_column(String(64), index=True)
+    conversation_session_id: Mapped[str] = mapped_column(String(64), index=True)
+    route_plan_id: Mapped[str] = mapped_column(String(80), index=True)
+    route_plan_revision: Mapped[int] = mapped_column(Integer)
+    attempt: Mapped[int] = mapped_column(Integer)
+    max_attempts: Mapped[int] = mapped_column(Integer)
+    status: Mapped[str] = mapped_column(String(16), index=True)
+    state_hash: Mapped[str] = mapped_column(String(64))
+    resume_token_hash: Mapped[str] = mapped_column(String(64))
+    state_json: Mapped[dict[str, Any]] = mapped_column(JSON)
+    created_at: Mapped[str] = mapped_column(String(64), index=True)
+    expires_at: Mapped[str] = mapped_column(String(64), index=True)
+    closed_at: Mapped[str | None] = mapped_column(String(64), nullable=True)
 
 
 class IndexVersionRow(Base):

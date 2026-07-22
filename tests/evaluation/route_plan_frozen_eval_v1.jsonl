@@ -1,0 +1,10 @@
+{"case_id":"knowledge_qa","goal_types":["knowledge.question_answer"],"expected_disposition":"proceed","expected_legacy_route":"doc","scope_outcome":"full"}
+{"case_id":"order_lookup","goal_types":["business.order.lookup"],"expected_disposition":"proceed","expected_legacy_route":"db","scope_outcome":"full"}
+{"case_id":"knowledge_and_order","goal_types":["business.order.lookup","knowledge.question_answer"],"expected_disposition":"proceed","expected_legacy_route":"hybrid","scope_outcome":"full"}
+{"case_id":"descriptive_analysis_partial","goal_types":["business.descriptive_analysis"],"expected_disposition":"proceed","expected_legacy_route":"business","scope_outcome":"partial"}
+{"case_id":"analysis_report","goal_types":["business.descriptive_analysis","delivery.report_request"],"expected_disposition":"proceed","expected_legacy_route":"business","scope_outcome":"full"}
+{"case_id":"social_reply","goal_types":["conversation.social_reply"],"expected_disposition":"proceed","expected_legacy_route":"chat","scope_outcome":"full"}
+{"case_id":"history_recall","goal_types":["conversation.history_recall"],"expected_disposition":"proceed","expected_legacy_route":"chat","scope_outcome":"full"}
+{"case_id":"missing_time_scope","goal_types":["business.descriptive_analysis"],"expected_disposition":"clarify","expected_legacy_route":null,"scope_outcome":"denied"}
+{"case_id":"full_scope_denial","goal_types":["business.descriptive_analysis"],"expected_disposition":"reject","expected_legacy_route":null,"scope_outcome":"denied"}
+{"case_id":"unsupported_composite","goal_types":["conversation.social_reply","knowledge.question_answer"],"expected_disposition":"proceed","expected_legacy_route":"denied","scope_outcome":"full"}

@@ -45,6 +45,7 @@ def apply_result_policy(result: DbResultDTO, query: SqlQuery) -> DbResultDTO:
             "db_slot": query.db_slot,
             "result_limit": query.result_limit,
         },
+        presentation=query.presentation or result.presentation,
     )
 
 

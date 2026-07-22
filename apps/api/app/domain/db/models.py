@@ -15,12 +15,21 @@ from typing import Any
 from pydantic import BaseModel, Field
 
 
+class DbPresentationSpec(BaseModel):
+    """Owner-reviewed display semantics; contains no row values or credentials."""
+
+    title: str | None = None
+    field_labels: dict[str, str] = Field(default_factory=dict)
+    field_formats: dict[str, str] = Field(default_factory=dict)
+
+
 class DbResultDTO(BaseModel):
     columns: list[str] = Field(default_factory=list)
     rows: list[list[Any]] = Field(default_factory=list)
     missing_fields: list[str] = Field(default_factory=list)
     warnings: list[str] = Field(default_factory=list)
     query_meta: dict[str, Any] = Field(default_factory=dict)
+    presentation: DbPresentationSpec | None = None
 
     @property
     def is_empty(self) -> bool:

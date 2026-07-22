@@ -17,6 +17,8 @@ class RolePolicy(BaseModel):
 
     capabilities: set[str] = Field(default_factory=set)
     data_policy: dict[str, bool] = Field(default_factory=dict)
+    row_policy_refs: frozenset[str] = Field(default_factory=frozenset)
+    field_policy_refs: frozenset[str] = Field(default_factory=frozenset)
 
 
 class SourceRegistration(BaseModel):
@@ -25,6 +27,9 @@ class SourceRegistration(BaseModel):
     source_id: str
     source_type: Literal["knowledge", "analytics"]
     status: Literal["draft", "enabled", "disabled"]
+    knowledge_base_ids: frozenset[str] = Field(default_factory=frozenset)
+    document_ids: frozenset[str] = Field(default_factory=frozenset)
+    attachment_refs: frozenset[str] = Field(default_factory=frozenset)
 
 
 class EntityRegistration(BaseModel):
@@ -61,6 +66,34 @@ class AgentRunRegistry(BaseModel):
             allowed_capabilities=set(policy.capabilities) if policy else set(),
         )
 
+    def role_policy(self, role: str) -> RolePolicy | None:
+        return self.roles.get(role)
+
+    def enabled_sources(self, source_type: Literal["knowledge", "analytics"]):
+        return tuple(
+            source
+            for source in self.sources
+            if source.source_type == source_type and source.status == "enabled"
+        )
+
+    def enabled_source(self, source_id: str) -> SourceRegistration | None:
+        return next(
+            (
+                source
+                for source in self.sources
+                if source.source_id == source_id and source.status == "enabled"
+            ),
+            None,
+        )
+
+    def entity_is_bound_to_source(self, entity_id: str, source_id: str) -> bool:
+        return any(
+            entity.entity_id == entity_id
+            and entity.status == "enabled"
+            and source_id in entity.source_ids
+            for entity in self.entities
+        )
+
     def knowledge_source_id(self) -> str | None:
         return next(
             (
@@ -94,14 +127,18 @@ class AgentRunRegistry(BaseModel):
     def resolve(self, mentions: list[str]) -> list[EntityReference]:
         resolved: list[EntityReference] = []
         for mention in mentions:
+            normalized_mention = _normalize(mention)
             matches = [
                 entity
                 for entity in self.entities
-                if _normalize(mention)
-                in {
-                    _normalize(entity.canonical_name),
-                    *(_normalize(item) for item in entity.aliases),
-                }
+                if any(
+                    alias == normalized_mention
+                    or (len(alias) >= 2 and alias in normalized_mention)
+                    for alias in {
+                        _normalize(entity.canonical_name),
+                        *(_normalize(item) for item in entity.aliases),
+                    }
+                )
             ]
             if len(matches) != 1 or matches[0].status != "enabled":
                 continue

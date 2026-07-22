@@ -111,3 +111,39 @@
 - 验证：`test_answer_service_replaces_false_no_answer_when_evidence_exists`、`test_evidence_answer_conflict_is_auto_captured_as_pending_review` 通过；后端全量 721 passed / 8 skipped。
 - 下次优先检查：出现“未找到”但页面有引用时，依次核对 EvidencePack、原始模型文本、Query Log `reason_codes` 和 Pending BadCaseStore，不要先调 Top-K 或补特殊问句。
 - 关联：`apps/api/app/application/answer_service.py` / `chat_service.py` / `api/observability.py` / `test_retrieval_answer.py` / `test_observability.py`
+
+## 2026-07-20｜Windows Pytest 临时目录 ACL 导致 tmp_path 全部 setup 失败
+
+- 现象：Replay/SQLite 测试在业务断言前报 `PermissionError [WinError 5]`，目标为默认 `%TEMP%\pytest-of-<user>` 或遗留 `.pytest-*` 目录；不使用 `tmp_path` 的同组测试正常。
+- 根因：当前受控 Windows 环境对 Pytest 默认临时根和部分遗留测试目录拒绝访问，失败发生在 fixture setup，不是 SQLite、Replay 或业务代码。
+- 修复：把 `--basetemp` 显式指向本次任务已授权、隔离且可写的目录；不要通过删除未知遗留目录或放宽全局 ACL 绕过。
+- 验证：Restricted Replay/Access/Ingress 专项 15 项通过；随后同一策略下后端全量 `975 passed, 39 skipped`。
+- 下次优先检查：大量 `tmp_path` 用例同时 setup 失败时，先看异常路径和权限；若无临时目录用例仍绿，先切换受控 `--basetemp`，再判断业务回归。
+- 关联：`test_restricted_replay_store.py` / `test_replay_access_service.py` / `test_restricted_replay_runtime.py` / QR-08 全量回归记录
+
+## 2026-07-21｜持久化模式与已开启会话能力不匹配导致 404/503
+
+- 现象：改成 `PERSISTENCE_BACKEND=memory` 后，`POST /api/sessions/dialogue-default/messages` 持续 404，随后 `/api/chat` 返回 503/404；生成 release manifest 后仍不恢复。
+- 根因：server session memory、Restricted Replay 和 PendingRouteState 已开启，但 memory 模式不创建 actor-owned SQLite session/replay/pending store；`dialogue-default` 也不是服务端拥有的真实会话。release manifest 只记录 provenance，不负责启动服务或建会话。
+- 修复：恢复 `PERSISTENCE_BACKEND=sqlite`，确认 `DATABASE_URL` 后重启 API，通过会话 API 创建 `session-<uuid>`，再使用该 ID 写消息和聊天。
+- 验证：运行日志由 session 404/chat 503 变为 session message `201 Created`、chat `200 OK`，前端产生真实会话条目。
+- 下次优先检查：session/chat 同时失败时先核对 persistence、server-memory/replay/pending 依赖和 session ownership；不要先创建 release 快照或把 404 当成 RAG 检索失败。
+- 关联：`apps/api/app/application/container.py` / `apps/api/app/api/sessions.py` / `.env` / session-memory 与 rollback tests
+
+## 2026-07-21｜活动/暂存集合语义缺失导致 Chunk 误报为 0
+
+- 现象：文件任务显示 100%/已解析，但文件列表文本切片为 0；任务中心没有失败原因。
+- 根因：旧管理投影只统计活动集合；目标文件的物理 Chunk 最初只在 `kb_pdf_staging`，后续又在 `kb_default` 与 staging 同时存在。job 状态、物理存储、active index 和 retrievable 被错误合并成一个数。
+- 修复：新增只读 runtime snapshot，分别输出 `activeChunkCount`、`storedChunkCount`、`uniqueChunkCount` 和 `collectionStats`，由后端统一派生 staged_only/multi_collection/retrievable。
+- 验证：专项后端 5 passed、管理端回归 24 passed、前端专项 4 passed；TestClient 200 并返回目标文件 active=13、stored=26、unique=13。
+- 下次优先检查：看到 job ready + chunk 0 时，依次核对 active index version、collection role、按 file_id 的物理行和跨集合去重；不要直接判定文件没解析或只改前端数字。
+- 关联：`knowledge_base_runtime_service.py` / `knowledge_base_runtime_snapshot_v1.md` / `test_knowledge_base_runtime_console.py` / `KnowledgeBasesPage.test.ts`
+
+## 2026-07-21｜数据库结果在临时表与最终证据中重复渲染
+
+- 现象：同一订单查询返回一条记录，但页面连续出现两张内容相同的 `sales_order` 表。
+- 根因：执行阶段的 raw/provisional table event 与最终 evidence/result 都被当作 answer-facing 结果渲染，前端缺少唯一投影选择；不是数据库返回了两行。
+- 修复：表格展示统一消费 `apply_result_policy` 后的最终 `DbResultDTO`，Catalog 提供标题/字段/格式；前端只保留最终结构化表，optional presentation 缺失时兼容旧事件。
+- 验证：`test_table_presentation_v1.py`、`test_evidence_table_answer.py`、DynamicResultTable/MessageBubble 相关回归及前端全量 134 tests 通过。
+- 下次优先检查：页面重复但表内 row count 正常时，先按 SSE event/answer projection 追踪是否同一 result_id 被两个 renderer 消费，不要先查 SQL join 或做行去重。
+- 关联：`apps/api/app/domain/db/table_presentation.py` / `domain/generation/evidence_table.py` / `apps/web/src/components/DynamicResultTable.vue`

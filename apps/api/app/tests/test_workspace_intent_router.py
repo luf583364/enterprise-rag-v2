@@ -3,6 +3,7 @@ from __future__ import annotations
 from app.domain.workspace.intent_router import (
     WorkspaceIntentCandidate,
     WorkspaceIntentRouter,
+    WorkspaceSignalPolicy,
 )
 
 
@@ -65,6 +66,29 @@ def test_strong_document_question_routes_to_knowledge_without_fallback():
     assert decision.route == "knowledge"
     assert decision.decision_source == "rule"
     assert "KNOWLEDGE_DOCUMENT_SIGNAL" in decision.reason_codes
+
+
+def test_product_performance_and_technical_route_analysis_are_knowledge_signals():
+    router = WorkspaceIntentRouter()
+
+    performance = router.resolve("聚丙烯腈基碳纤维GQ3522的性能指标")
+    route_analysis = router.resolve("我国碳纤维主要生产厂商技术路线分析")
+
+    assert performance.route == "knowledge"
+    assert performance.reason_codes == ["KNOWLEDGE_DOCUMENT_SIGNAL"]
+    assert route_analysis.route == "knowledge"
+    assert route_analysis.reason_codes == ["KNOWLEDGE_DOCUMENT_SIGNAL"]
+
+
+def test_workspace_signal_policy_is_replaceable_without_router_changes():
+    signals = WorkspaceSignalPolicy(
+        analytics_tokens=("经营洞察",),
+        knowledge_tokens=("检验规则",),
+    )
+    router = WorkspaceIntentRouter(signals=signals)
+
+    assert router.resolve("产品检验规则").route == "knowledge"
+    assert router.resolve("生成经营洞察").route == "analytics"
 
 
 def test_explicit_compound_question_builds_a_governed_hybrid_plan():

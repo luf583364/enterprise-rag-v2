@@ -1,7 +1,7 @@
 import { defineStore } from "pinia";
 import { computed, ref } from "vue";
 import { streamChat } from "@/api/chat";
-import { sessionsApi } from "@/api/sessions";
+import { SessionsApiError, sessionsApi } from "@/api/sessions";
 import { useAuthStore } from "@/stores/auth";
 import { useSettingsStore } from "@/stores/settings";
 import type {
@@ -14,7 +14,7 @@ import type {
   TableEvent,
   WarningEvent,
 } from "@/types/events";
-import type { MessageDTO } from "@/types/sessions";
+import type { MessageDTO, SessionMemoryCapabilityDTO } from "@/types/sessions";
 import { createTypewriter, type TypewriterHandle } from "@/utils/typewriter";
 import type { BusinessMessagePayload } from "@shared/business";
 
@@ -65,6 +65,7 @@ export const useChatStore = defineStore("chat", () => {
   let activeStreamSessionId: string | null = null;
   let abortController: AbortController | null = null;
   let typewriter: TypewriterHandle | null = null;
+  let activeClientMessageWritesAllowed = true;
   const hydratedSessions = new Set<string>();
 
   function selectSession(targetSessionId: string): boolean {
@@ -90,7 +91,7 @@ export const useChatStore = defineStore("chat", () => {
       return;
     }
     try {
-      const remote = await sessionsApi.listMessages(targetSessionId);
+      const remote = await sessionsApi.listMessages(targetSessionId, auth.normalizedApiKey);
       if (remote.length > 0 && (messagesBySession.value[targetSessionId]?.length ?? 0) === 0) {
         messagesBySession.value[targetSessionId] = remote.map(toChatMessage);
       }
@@ -104,18 +105,44 @@ export const useChatStore = defineStore("chat", () => {
     message: { role: MessageRole; content: string; citations?: CitationItem[]; requestId?: string },
   ): Promise<void> {
     try {
-      await sessionsApi.appendMessage(targetSessionId, {
-        role: message.role,
-        content: message.content,
-        citations: message.citations,
-        request_id: message.requestId,
-      });
+      await sessionsApi.appendMessage(
+        targetSessionId,
+        {
+          role: message.role,
+          content: message.content,
+          citations: message.citations,
+          request_id: message.requestId,
+        },
+        auth.normalizedApiKey,
+      );
     } catch {
       // best-effort durability — chat must never block or error on this
     }
   }
 
-  function beginTurn(targetSessionId: string, content: string): void {
+  async function persistCompletedAssistant(
+    targetSessionId: string,
+    assistantMessageId: string,
+  ): Promise<void> {
+    const assistant = messagesBySession.value[targetSessionId]?.find(
+      (message) => message.id === assistantMessageId,
+    );
+    if (!assistant || assistant.role !== "assistant" || assistant.status !== "complete") {
+      return;
+    }
+    await persistMessage(targetSessionId, {
+      role: "assistant",
+      content: assistant.content,
+      citations: [...assistant.citations],
+      requestId: assistant.requestId,
+    });
+  }
+
+  function beginTurn(
+    targetSessionId: string,
+    content: string,
+    options: { persist?: boolean; userMessageId?: string } = {},
+  ): string {
     ensureSession(targetSessionId);
     sessionId.value = targetSessionId;
     trace.value = emptyTrace(targetSessionId);
@@ -123,19 +150,22 @@ export const useChatStore = defineStore("chat", () => {
     isStreaming.value = true;
     activeAssistantId = newMessageId("assistant");
     activeStreamSessionId = targetSessionId;
+    activeClientMessageWritesAllowed = options.persist ?? true;
     typewriter = settings.streamingOutputEnabled
       ? createTypewriter((text) => appendAssistantContent(text))
       : null;
 
     currentMessages().push({
-      id: newMessageId("user"),
+      id: options.userMessageId ?? newMessageId("user"),
       role: "user",
       content,
       citations: [],
       status: "complete",
     });
     hydratedSessions.add(targetSessionId);
-    void persistMessage(targetSessionId, { role: "user", content });
+    if (activeClientMessageWritesAllowed) {
+      void persistMessage(targetSessionId, { role: "user", content });
+    }
 
     currentMessages().push({
       id: activeAssistantId,
@@ -146,6 +176,7 @@ export const useChatStore = defineStore("chat", () => {
       status: "streaming",
       traceSnapshot: cloneTrace(trace.value),
     });
+    return activeAssistantId;
   }
 
   async function sendMessage(content: string): Promise<void> {
@@ -155,16 +186,26 @@ export const useChatStore = defineStore("chat", () => {
     }
 
     abortController = new AbortController();
-    beginTurn(sessionId.value, message);
+    const targetSessionId = sessionId.value;
+    const priorHistory = toHistory(currentMessages());
+    const capability = await resolveMemoryCapability(targetSessionId);
+    const correlationId = `turn-${crypto.randomUUID()}`;
+    const assistantMessageId = beginTurn(targetSessionId, message, {
+      persist: capability.client_message_writes_allowed,
+      userMessageId: `user-${correlationId}`,
+    });
 
     try {
       await streamChat(
         {
           message,
-          session_id: sessionId.value,
+          session_id: targetSessionId,
           kb_id: kbId.value.trim() || null,
-          history: toHistory(currentMessages().slice(0, -2)),
+          history: capability.client_history_required ? priorHistory : undefined,
           stream: true,
+          client_correlation_id: capability.mode === "primary" ? correlationId : undefined,
+          expected_session_revision:
+            capability.mode === "primary" ? capability.session_revision : undefined,
         },
         {
           apiKey: auth.normalizedApiKey,
@@ -172,6 +213,9 @@ export const useChatStore = defineStore("chat", () => {
           onEvent: applyEvent,
         },
       );
+      if (capability.client_message_writes_allowed) {
+        await persistCompletedAssistant(targetSessionId, assistantMessageId);
+      }
     } catch (error) {
       applyClientError(error);
     } finally {
@@ -193,6 +237,7 @@ export const useChatStore = defineStore("chat", () => {
     isStreaming.value = false;
     activeAssistantId = null;
     activeStreamSessionId = null;
+    activeClientMessageWritesAllowed = true;
   }
 
   function applyEvent(event: ChatEvent): void {
@@ -251,7 +296,9 @@ export const useChatStore = defineStore("chat", () => {
         trace.value.requestId = event.request_id;
         trace.value.latencyMs = event.latency_ms;
         syncAssistantTrace();
-        sealAssistant("complete");
+        if (isStreaming.value) {
+          sealAssistant("complete");
+        }
         break;
     }
   }
@@ -315,7 +362,6 @@ export const useChatStore = defineStore("chat", () => {
 
   function sealAssistant(status: MessageStatus): void {
     const assistant = activeAssistant();
-    const targetSessionId = activeStreamSessionId ?? sessionId.value;
     if (assistant) {
       assistant.status = status;
       assistant.activity = undefined;
@@ -324,18 +370,38 @@ export const useChatStore = defineStore("chat", () => {
       if (!assistant.content && status === "complete" && !hasStructuredResult) {
         assistant.content = "已完成，但没有生成可展示内容。";
       }
-      if (status === "complete") {
-        void persistMessage(targetSessionId, {
-          role: "assistant",
-          content: assistant.content,
-          citations: assistant.citations,
-          requestId: assistant.requestId,
-        });
-      }
     }
     isStreaming.value = false;
     activeAssistantId = null;
     activeStreamSessionId = null;
+    activeClientMessageWritesAllowed = true;
+  }
+
+  async function resolveMemoryCapability(
+    targetSessionId: string,
+  ): Promise<SessionMemoryCapabilityDTO> {
+    try {
+      return await sessionsApi.memoryCapability(targetSessionId, auth.normalizedApiKey);
+    } catch (error) {
+      if (error instanceof SessionsApiError && error.status === 404) {
+        try {
+          await sessionsApi.create(
+            { session_id: targetSessionId, session_type: "qa", title: "Default" },
+            auth.normalizedApiKey,
+          );
+        } catch (createError) {
+          if (!(createError instanceof SessionsApiError) || createError.status !== 409) {
+            return disabledMemoryCapability(targetSessionId);
+          }
+        }
+        try {
+          return await sessionsApi.memoryCapability(targetSessionId, auth.normalizedApiKey);
+        } catch {
+          return disabledMemoryCapability(targetSessionId);
+        }
+      }
+      return disabledMemoryCapability(targetSessionId);
+    }
   }
 
   function activeAssistant(): ChatMessage | null {
@@ -427,5 +493,18 @@ function toChatMessage(dto: MessageDTO): ChatMessage {
     requestId: dto.request_id ?? undefined,
     status: "complete",
     citations: dto.citations ?? [],
+  };
+}
+
+function disabledMemoryCapability(sessionId: string): SessionMemoryCapabilityDTO {
+  return {
+    session_id: sessionId,
+    enabled: false,
+    mode: "disabled",
+    session_revision: 0,
+    turn_state: "ready",
+    client_history_required: true,
+    client_message_writes_allowed: true,
+    expected_revision_required: false,
   };
 }

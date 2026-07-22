@@ -31,6 +31,7 @@ def test_example_config_has_two_database_slots_and_catalog(tmp_path: Path):
     assert config.retrieval["retrieval_k"] == 10
     assert config.router_lora["router_lora_shadow"] is True
     assert config.governed_query.default_role == "system"
+    assert config.goal_registry.registry_path == "config/goal_registry.example.yaml"
     assert config.governed_query.catalog
     assert all(item.db_slot in config.databases for item in config.governed_query.catalog)
     assert config.governed_query.catalog[0].sql.startswith("SELECT")

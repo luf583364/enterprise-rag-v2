@@ -8,8 +8,7 @@ from app.domain.context.query_plan import QueryPlan
 from app.domain.workspace.intent_router import WorkspaceIntentRouter
 
 
-def _packet() -> ContextPacket:
-    query = "2020年销售额"
+def _packet(query: str = "2020年销售额") -> ContextPacket:
     return ContextPacket(
         context_packet_id="context-1",
         envelope=AgentRunEnvelope(
@@ -92,13 +91,21 @@ def test_prepare_clarifies_before_compilation_for_denied_or_unresolved_inputs() 
     assert unresolved.resolved.missing_slots == ["entity"]
 
 
-def test_prepare_requires_a_caller_supplied_governed_reference_date_and_time() -> None:
-    prepared = _service().prepare(
-        packet=_packet(),
+def test_prepare_requires_query_or_candidate_time_under_governed_reference_date() -> None:
+    missing = _service().prepare(
+        packet=_packet("销售额"),
+        candidate=_candidate(time_expression=None),
+        role="analyst",
+        reference_date=date(2020, 12, 31),
+    )
+    deterministic = _service().prepare(
+        packet=_packet("2020年销售额"),
         candidate=_candidate(time_expression=None),
         role="analyst",
         reference_date=date(2020, 12, 31),
     )
 
-    assert prepared.status == "clarify"
-    assert prepared.resolved.missing_slots == ["time_range"]
+    assert missing.status == "clarify"
+    assert missing.resolved.missing_slots == ["time_range"]
+    assert deterministic.status == "ready"
+    assert "TIME_EXPRESSION_DETERMINISTIC" in deterministic.resolved.deterministic_rule_hits

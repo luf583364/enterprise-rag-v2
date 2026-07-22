@@ -49,6 +49,7 @@ entities:
     assert registry.analytics_binding("business").binding_id == "sales_smoke"
     assert registry.knowledge_source_id() == "kb_default"
     assert registry.resolve(["东丽"])[0].entity_id == "company-toray"
+    assert registry.resolve(["请分析日本东丽2020年的销售额"])[0].entity_id == "company-toray"
 
 
 def test_registry_fails_closed_for_unknown_role_draft_source_and_entity_alias_collision(
@@ -84,3 +85,14 @@ entities:
     assert registry.authorization_for("unknown").allowed_capabilities == set()
     assert registry.analytics_binding("business") is None
     assert registry.resolve(["同名"]) == []
+
+
+def test_committed_smoke_registry_binds_only_owner_approved_local_kb() -> None:
+    config_dir = Path(__file__).resolve().parents[2] / "config"
+    registry = AgentRunRegistry.from_yaml(config_dir / "agent_run_registry.smoke.yaml")
+
+    source = registry.enabled_source("kb_default")
+
+    assert source is not None
+    assert source.knowledge_base_ids == {"kb_default", "pdf"}
+    assert "kb1" not in source.knowledge_base_ids

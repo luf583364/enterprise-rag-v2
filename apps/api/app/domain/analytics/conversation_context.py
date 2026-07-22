@@ -27,6 +27,7 @@ def resolve_follow_up(
     *,
     previous_plan: AnalyticsQueryPlan | None,
     reference_date: date,
+    relative_time_enabled: bool = False,
 ) -> ContextResolution:
     """Resolve only approved short follow-ups; unrelated text never inherits."""
 
@@ -43,7 +44,11 @@ def resolve_follow_up(
         updates["metric_ids"] = metric_ids
         inherited.extend(["time_range", "filters", "dimensions"])
 
-    time_resolution = resolve_time_expression(normalized, reference_date=reference_date)
+    time_resolution = resolve_time_expression(
+        normalized,
+        reference_date=reference_date,
+        relative_periods=relative_time_enabled,
+    )
     if not time_resolution.missing_slots:
         updates.update(
             {

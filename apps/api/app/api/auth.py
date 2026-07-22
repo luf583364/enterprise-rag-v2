@@ -75,14 +75,33 @@ def require_authenticated_or_api_key(
 ) -> IdentityPrincipal:
     """Resolve one server-authenticated identity, preserving the legacy admin seam."""
 
-    principal = identity_service.authenticate(request.cookies.get(settings.auth_cookie_name))
+    principal = _authenticated_or_api_key_principal(
+        request=request,
+        x_api_key=x_api_key,
+        settings=settings,
+        identity_service=identity_service,
+    )
     if principal is not None:
         return principal
-    if _is_valid_api_key(x_api_key, settings):
-        return _legacy_admin_principal(settings)
     raise HTTPException(
         status_code=status.HTTP_401_UNAUTHORIZED,
         detail="authentication required",
+    )
+
+
+def optional_authenticated_or_api_key(
+    request: Request,
+    x_api_key: str = Header(default="", alias="X-API-Key"),
+    settings: Settings = Depends(get_settings),
+    identity_service: IdentityService = Depends(get_identity_service),
+) -> IdentityPrincipal | None:
+    """Resolve a trusted principal without forcing legacy flag-off routes closed."""
+
+    return _authenticated_or_api_key_principal(
+        request=request,
+        x_api_key=x_api_key,
+        settings=settings,
+        identity_service=identity_service,
     )
 
 
@@ -138,6 +157,21 @@ def _is_valid_api_key(x_api_key: str, settings: Settings) -> bool:
 
 def _normalize_key(value: str) -> str:
     return str(value or "").strip()
+
+
+def _authenticated_or_api_key_principal(
+    *,
+    request: Request,
+    x_api_key: str,
+    settings: Settings,
+    identity_service: IdentityService,
+) -> IdentityPrincipal | None:
+    principal = identity_service.authenticate(request.cookies.get(settings.auth_cookie_name))
+    if principal is not None:
+        return principal
+    if _is_valid_api_key(x_api_key, settings):
+        return _legacy_admin_principal(settings)
+    return None
 
 
 def _legacy_admin_principal(settings: Settings) -> IdentityPrincipal:

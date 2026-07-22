@@ -1,0 +1,464 @@
+# RoutePlan v1 contract design
+
+## Status
+
+Owner-approved on 2026-07-20. Together with `query_envelope_v1.md`, this
+document freezes both sides of the Query Routing layer. QR-09 through QR-11
+now implement the runtime contract behind reversible feature flags. This does
+not approve customer traffic: frozen evaluation, shadow evidence, data-policy
+review, and the QR-12 owner gate remain mandatory before a pilot.
+
+## Purpose
+
+`RoutePlan` is the immutable, policy-approved semantic output of Query Routing.
+It states whether processing may continue, which atomic user goals must be
+satisfied, how those goals depend on one another, what evidence they require,
+and which authorized scope is available.
+
+It never chooses tools, SQL, retrieval strategies, connectors, execution mode,
+or DAG steps. Those decisions belong exclusively to Execution.
+
+## Replaced semantics
+
+The target contract does not use `doc`, `db`, `hybrid`, or `chat` as formal
+top-level routes. Those values prematurely select execution sources and cannot
+scale to a modular capability registry.
+
+The formal top-level decision is:
+
+```text
+proceed | clarify | reject
+```
+
+User meaning is represented by one or more semantic `GoalSpec` values.
+
+## Generation boundary
+
+```text
+QueryEnvelope
+  -> ContextPacket
+  -> LLM UnderstandingCandidate (untrusted)
+  -> deterministic slot/entity/time resolver
+  -> Goal Registry validation
+  -> scope and authorization policy
+  -> immutable RoutePlan
+```
+
+LLM output is never a formal RoutePlan. The LLM may propose goals, semantic
+dependencies, entities, time intent, and delivery intent. It cannot select a
+tool/source, grant authorization, create executable input, override protected
+business slots, or invent missing identifiers.
+
+## Contract shape
+
+```text
+RoutePlan
+|- schema_version
+|- route_plan_id
+|- revision
+|- disposition: proceed | clarify | reject
+|- request_ref
+|  |- request_id
+|  |- trace_id
+|  |- query_envelope_hash
+|  |- context_packet_id
+|  `- context_packet_revision
+|- query_resolution
+|  |- effective_query
+|  |- dialogue_act
+|  |- conversation_action
+|  |- relation_type
+|  `- memory_selection_ref
+|- goals[]
+|- scope
+|  |- scope_intent
+|  |- authorized_scope_grant_ref
+|  |- scope_outcome: full | partial | denied
+|  `- limitation_codes[]
+|- delivery_intent
+|- policy_summary
+|- clarification?
+|- rejection?
+`- lineage
+```
+
+The model is frozen and rejects unknown fields.
+
+## GoalSpec
+
+```text
+GoalSpec
+|- goal_id
+|- ordinal
+|- domain: knowledge | business | conversation
+|- goal_type
+|- objective
+|- standalone_query
+|- entity_refs[]
+|- resolved_slot_refs[]
+|- evidence_requirements[]
+|- depends_on_goal_ids[]
+|- confidence
+`- reason_codes[]
+```
+
+### Goal invariants
+
+1. A Goal describes an atomic user outcome, not a tool call or execution step.
+2. `goal_type` comes from a versioned Goal Registry and is distinct from an
+   Execution capability ID.
+3. `depends_on_goal_ids` describes business-semantic dependency only. It cannot
+   declare scheduling order, tool order, or implementation steps.
+4. Goal dependencies must be acyclic and must reference Goals in the same
+   RoutePlan revision.
+5. Deterministically resolved business identifiers and slots outrank model
+   candidates.
+6. Tool IDs, connector types, SQL, physical tables/fields, top-k, model names,
+   retrieval weights, and execution parameters are forbidden.
+
+### Governed Goal Registry validation
+
+Before a RoutePlan can cross into Execution, the pure QR-07 validator applies
+the customer-independent registry loaded from
+`apps/api/config/goal_registry.example.yaml`:
+
+- `policy_summary.goal_registry_version` must exactly match the loaded registry;
+- every Goal type must be registered and its `domain` must match the definition;
+- evidence kinds must be allowed and every registry-required kind must have a
+  `required=true` EvidenceRequirement;
+- ordinals are contiguous from 1 and form a stable topological order, so every
+  dependency precedes its dependent Goal;
+- a governed blocking slot is resolved only by an opaque typed reference with
+  shape `slot:<slot_type>:<reference>`. Query text or model output alone is not
+  proof that a deterministic slot was resolved;
+- unresolved blocking slots require `clarify` and must be present in
+  `PolicySummary.missing_requirements`; they cannot enter a `proceed` plan.
+
+The registry contains no capability/tool IDs, SQL, physical schemas, customer
+names, source bindings, connectors, model choices, or retrieval parameters.
+Those remain downstream or in the mandatory control plane.
+
+Example semantic types:
+
+```text
+business.shipment.status
+knowledge.policy.interpretation
+business.anomaly.assessment
+conversation.social_reply
+conversation.history_recall
+```
+
+These are not capability IDs. Execution may satisfy the same Goal type with a
+different registered capability or customer adapter without changing this
+contract.
+
+## EvidenceRequirement
+
+```text
+EvidenceRequirement
+|- requirement_id
+|- evidence_kind
+|  |- business_record
+|  |- governed_document
+|  |- aggregate_metric
+|  |- comparison_baseline
+|  `- conversation_context
+|- subject_refs[]
+|- time_scope?
+|- freshness_requirement?
+|- granularity?
+|- required
+`- must_cite
+```
+
+An evidence requirement describes what must be proven, not how to retrieve it.
+Knowledge-base IDs, source bindings, tool IDs, queries, and physical fields do
+not belong here.
+
+## ScopeIntent and AuthorizedScopeGrant
+
+### ScopeIntent
+
+```text
+ScopeIntent
+|- requested_resource_refs
+|  |- knowledge_base_ids[]
+|  |- document_ids[]
+|  `- attachment_refs[]
+|- inferred_entity_refs[]
+|- time_scope?
+|- metadata_filter_candidates[]
+`- derivation: explicit_user_selection | deterministic_slot | llm_candidate
+```
+
+`ScopeIntent` remains untrusted semantic intent.
+
+### AuthorizedScopeGrant
+
+The control plane creates an immutable, request-scoped grant:
+
+```text
+AuthorizedScopeGrant
+|- grant_id
+|- grant_version
+|- grant_hash
+|- request_id / trace_id
+|- actor_id / role / workspace
+|- capability_registry_version
+|- data_profile_version
+|- source_binding_version
+|- requested_goal_types[]
+|- authorized_goal_types[]
+|- authorized_capability_ids[]
+|- authorized_source_ids[]
+|- authorized_entity_ids[]
+|- knowledge_base_ids[] / document_ids[] / attachment_refs[]
+|- row_policy_refs[]
+|- field_policy_refs[]
+|- scope_outcome: full | partial | denied
+|- limitation_codes[]
+|- denied_reason_codes[]
+|- issued_at / expires_at
+`- parent_grant_hash?
+```
+
+RoutePlan carries a safe reference and outcome, not credentials, physical
+schema, or executable policy. Execution resolves and verifies `grant_id +
+grant_hash`. Retry and delta replan may only preserve or narrow the grant.
+
+QR-08 constructs this grant by intersecting trusted role policy, the independent
+Goal-to-capability policy map, enabled source/entity bindings, requested
+resources, and row/field policy references. The model cannot populate any grant
+field. A denied grant clears every authorized resource dimension and exposes
+only the generic `SCOPE_NOT_AVAILABLE` code.
+
+### Partial-scope behavior
+
+- A partially authorized request may proceed with only permitted resources.
+- Final delivery must disclose that the analysis used a limited authorized
+  scope.
+- User-facing output cannot reveal whether a denied resource exists or why a
+  particular hidden resource was denied.
+- If no requested resource is authorized, the disposition is `reject` with a
+  safe generic reason code.
+
+## PolicySummary
+
+```text
+PolicySummary
+|- semantic_confidence
+|- deterministic_rule_hits[]
+|- candidate_conflicts[]
+|- missing_requirements[]
+|- authorization_reason_codes[]
+|- goal_registry_version
+|- slot_schema_version
+`- policy_snapshot_version
+```
+
+Ordinary trace stores safe reason codes, rule names, field names, counts, and
+confidence. Candidate contents and restricted interpretation snapshots belong
+in the Replay Store.
+
+## Disposition invariants
+
+### proceed
+
+`proceed` requires:
+
+- at least one valid Goal;
+- an acyclic semantic dependency graph;
+- registered Goal types;
+- complete blocking slots/requirements;
+- `scope_outcome` equal to `full` or `partial`;
+- a valid AuthorizedScopeGrant reference;
+- no clarification or rejection payload.
+
+Only a `proceed` RoutePlan can enter Execution.
+
+### clarify
+
+`clarify` requires:
+
+- a `ClarificationRequest`;
+- a server-side PendingRouteState;
+- at least one blocking missing requirement;
+- no ExecutionPlan or data-tool invocation.
+
+### reject
+
+`reject` requires a safe `RejectionDecision`. It cannot produce an
+ExecutionPlan or reveal denied resource existence.
+
+```text
+RejectionDecision
+|- rejection_code
+|- safe_message_key
+|- retryable
+|- audit_ref
+`- internal_reason_ref
+```
+
+Internal details remain in restricted Audit/Replay storage.
+
+## Clarification and resume
+
+```text
+ClarificationRequest
+|- clarification_id
+|- pending_route_state_ref
+|- missing_requirements[]
+|- safe_question
+|- safe_options[]
+|- attempt
+|- max_attempts
+|- expires_at
+`- resume_token
+```
+
+`missing_requirements` is policy-derived. An LLM may phrase `safe_question` but
+cannot add, remove, or change required fields.
+
+Server-side state:
+
+```text
+PendingRouteState
+|- pending_state_id
+|- actor_id
+|- conversation_session_id
+|- original_request_id / original_trace_id
+|- route_plan_id / revision
+|- unresolved_goals[]
+|- resolved_slots
+|- missing_requirements[]
+|- scope_intent
+|- authorized_scope_grant_ref
+|- created_at / expires_at
+`- state_hash
+```
+
+A clarification response creates a new QueryEnvelope and a new immutable
+RoutePlan revision. It revalidates slots and authorization. It never mutates
+the earlier revision. The customer-pilot default is at most two clarification
+rounds; expiration, a genuinely new question, or exhausted attempts closes the
+pending state.
+
+Cross-request causality is preserved with:
+
+```text
+caused_by_trace_id
+resumes_pending_state_id
+previous_route_plan_id
+previous_route_plan_revision
+```
+
+## LLM failure and confidence policy
+
+- A high-confidence deterministic path may produce `proceed` when the LLM is
+  unavailable or malformed.
+- Without high-confidence deterministic evidence, the disposition is
+  `clarify`.
+- Explicit authorization/policy denial produces `reject`.
+- Permanent fallback to guessed `doc/db/hybrid` routing is forbidden.
+- The legacy router may remain behind migration/shadow flags only until the
+  rollout gate is approved.
+
+## Immutability and versioning
+
+- RoutePlan is immutable.
+- Clarification creates a new revision.
+- Shadow output creates a separate comparison record and never overwrites the
+  formal RoutePlan.
+- Each revision preserves its QueryEnvelope hash, ContextPacket reference,
+  policy/registry/slot versions, ScopeGrant hash, and lineage.
+- Execution verifies both the RoutePlan hash and ScopeGrant hash.
+
+## Trace requirements
+
+The following spans are required under the request trace:
+
+```text
+context.packet.loaded
+semantic.candidate.created
+deterministic.slots.resolved
+candidate.conflict.detected (when applicable)
+goals.built
+goals.validated
+goal.dependencies.validated
+scope.intent.created
+scope.authorization.completed
+route.policy.decided
+route.plan.created
+route.plan.approved | route.plan.clarified | route.plan.rejected
+```
+
+Every span has input/output snapshot references and hashes, status, reason
+codes, schema/config/release versions, and parent/child causality. Restricted
+payloads remain in Replay Store; replay reads are audited.
+
+## Migration and shadow comparison
+
+The current router continues serving the old path until the owner approves
+cutover. RoutePlan v1 first runs in shadow:
+
+```text
+legacy formal result + RoutePlan v1 shadow result -> RouterComparisonRecord
+```
+
+The comparison record may map new semantic Goals to old route labels for
+evaluation only. Old route labels never enter the RoutePlan contract.
+
+Cutover must preserve existing RAG behavior, business-slot priority, logs,
+citations, SSE contracts, and rollback.
+
+## Runtime flags
+
+These names are implemented in the typed settings, root `.env`, safe template,
+both YAML audit mirrors, runtime boundaries, and rollback tests:
+
+```text
+FF_V2_ROUTE_PLAN_V1
+FF_V2_GOAL_ROUTING_V1
+FF_V2_AUTHORIZED_SCOPE_GRANT
+FF_V2_PENDING_ROUTE_STATE
+FF_V2_ROUTE_PLAN_SHADOW
+```
+
+The safe code/template default is `false`; the owner's local verification
+profile may set them to `true`. `FF_V2_ROUTE_PLAN_V1=false` restores the legacy
+router as authoritative. `FF_V2_ROUTE_PLAN_SHADOW=true` may continue producing
+safe comparisons during that rollback, but it cannot affect the answer.
+
+## Required tests before rollout
+
+- all three dispositions enforce their invariants;
+- formal RoutePlan rejects tool/source/execution fields;
+- Goal types are registry-validated and dependencies are acyclic;
+- deterministic slots outrank conflicting model candidates;
+- LLM failure proceeds only on a high-confidence deterministic path;
+- requested resources cannot expand AuthorizedScopeGrant;
+- partial grants disclose safe limitations without resource-existence leakage;
+- full denial never invokes Execution;
+- grant/hash/expiry mismatch fails closed;
+- clarification is actor/session-bound, expires, and creates a new revision;
+- clarification rounds are bounded;
+- shadow comparison cannot mutate or control the formal route;
+- trace/replay/audit causality is complete and restricted payloads are absent
+  from ordinary spans;
+- all five feature flags cover default-off, local-on, enabled, disabled, and
+  rollback behavior.
+
+## Existing types to reuse or adapt
+
+- `apps/api/app/domain/agent_run/models.py::ContextPacket`
+- `apps/api/app/domain/agent_run/understanding.py::UnderstandingCandidate`
+- `apps/api/app/domain/agent_run/policy.py::UnderstandingPolicyDecision`
+- `apps/api/app/domain/context/query_plan.py::QueryPlan`
+- `apps/api/app/domain/routing/router.py::RouteDecision` (legacy adapter only)
+- `apps/api/app/domain/observability/span.py::SpanRecord`
+- `apps/api/app/domain/observability/models.py::AuditRecord`
+
+## Related contracts
+
+- `docs/api/query_envelope_v1.md`
+- `docs/decisions/2026-07-20-four-layer-ragflow-capability-alignment.md`

@@ -32,6 +32,7 @@ def format_result(
             "query_id": query.query_id,
             "db_slot": query.db_slot,
         },
+        presentation=query.presentation,
     )
 
 

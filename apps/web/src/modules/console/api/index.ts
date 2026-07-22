@@ -18,6 +18,7 @@ import type {
   DatasourceInfo,
   ModelExperimentRunRequest,
   ModelExperimentsPayload,
+  KnowledgeBaseRuntimeSnapshot,
   OverviewPayload,
   PoliciesPayload,
   QueryCatalogEntry,
@@ -43,6 +44,10 @@ export async function getOverview(): Promise<OverviewPayload> {
   }
 
   return consoleFetchJson<OverviewPayload>("/api/admin/overview");
+}
+
+export async function getKnowledgeBaseRuntime(): Promise<KnowledgeBaseRuntimeSnapshot> {
+  return consoleFetchJson<KnowledgeBaseRuntimeSnapshot>("/api/admin/knowledge-bases/runtime");
 }
 
 export async function getModelExperiments(): Promise<ModelExperimentsPayload> {

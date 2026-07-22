@@ -18,15 +18,25 @@ from __future__ import annotations
 import pytest
 
 
+@pytest.fixture
+def anyio_backend() -> str:
+    """The API runtime and declared dev dependencies support asyncio only."""
+
+    return "asyncio"
+
+
 @pytest.fixture(autouse=True)
 def _hermetic_env(monkeypatch: pytest.MonkeyPatch):
     monkeypatch.setenv("APP_ENV", "test")  # never build a real LLM generator in tests
     monkeypatch.setenv("PERSISTENCE_BACKEND", "memory")  # never touch data/app.db in tests
     monkeypatch.setenv("DATABASE_URL", "sqlite:///:memory:")
-    for flag in ("CHAT_API", "CONTEXT", "TABLE_FACTS", "DB", "OBSERVABILITY", "UI"):
-        monkeypatch.setenv(f"FF_V2_{flag}", "false")
-
     from app.core import config
+    from app.core.config import FeatureFlags
+
+    # Keep this future-proof: every typed runtime flag is default-off in the
+    # hermetic suite, including newly added rollout boundaries.
+    for field_name in FeatureFlags.model_fields:
+        monkeypatch.setenv(f"FF_V2_{field_name.upper()}", "false")
 
     config.get_settings.cache_clear()
     yield

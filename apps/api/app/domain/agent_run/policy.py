@@ -11,6 +11,20 @@ from app.domain.agent_run.resolver import ResolvedUnderstanding
 from app.domain.db.slots import extract_slots
 
 
+# Authorization capabilities are policy concepts, not execution tool IDs. This
+# mapping stays outside the Goal Registry so semantic outcomes remain decoupled
+# from authorization and execution implementation choices.
+GOAL_CAPABILITY_REQUIREMENTS: dict[str, frozenset[str]] = {
+    "knowledge.question_answer": frozenset({"knowledge_search"}),
+    "business.order.lookup": frozenset({"business_lookup"}),
+    "business.descriptive_analysis": frozenset({"descriptive_analytics"}),
+    "business.comparison": frozenset({"descriptive_analytics"}),
+    "conversation.social_reply": frozenset(),
+    "conversation.history_recall": frozenset(),
+    "delivery.report_request": frozenset({"report_generation"}),
+}
+
+
 class AuthorizationContext(BaseModel):
     """Server-derived authorization input; LLM output never populates this."""
 
@@ -33,6 +47,9 @@ class UnderstandingPolicyDecision(BaseModel):
 class UnderstandingPolicy:
     """Apply workspace, authorization, resolution and slot gates in fixed order."""
 
+    def __init__(self, *, strict_model_failure: bool = False) -> None:
+        self._strict_model_failure = strict_model_failure
+
     def decide(
         self,
         *,
@@ -51,6 +68,14 @@ class UnderstandingPolicy:
 
         candidate = resolved.candidate
         if candidate.confidence < 0.6 or candidate.workspace_candidate == "clarify":
+            if self._strict_model_failure:
+                return UnderstandingPolicyDecision(
+                    action="clarify",
+                    workspace="clarify",
+                    execution_policy="clarification",
+                    reason_codes=["SEMANTIC_CANDIDATE_UNAVAILABLE"],
+                    missing_slots=["semantic_understanding"],
+                )
             return UnderstandingPolicyDecision(
                 action="fallback",
                 workspace="clarify",

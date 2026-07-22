@@ -24,6 +24,12 @@ _POLICY = {
         "context_top_n": 4,
         "max_context_tokens": 6000,
     },
+    "parameter": {
+        "candidate_k": 15,
+        "rerank_top_n": 8,
+        "context_top_n": 4,
+        "max_context_tokens": 6000,
+    },
     "table_aggregation": {
         "candidate_k": 40,
         "rerank_top_n": 30,
@@ -164,6 +170,36 @@ def test_retrieval_service_applies_policy_and_records_diagnostics() -> None:
     assert pack.selected_source_count == 3
     assert pack.context_selected_count == len(pack.items)
     assert pack.context_tokens > 0
+
+
+def test_identifier_rows_remain_complete_beyond_default_context_top_n() -> None:
+    rows = [
+        EvidenceItem(
+            text=f"headers: 型号 / 规格\nrow: 型号=QM4040; 规格={spec}",
+            score=1.0 - index * 0.01,
+            source_type="chunk",
+            kb_id="pdf",
+            file_id="f-pdf",
+            table_id="p7-t0",
+            row_id=f"r{index}",
+        )
+        for index, spec in enumerate(("1K", "3K", "6K", "12K", "24K", "48K"))
+    ]
+    planner = _CapturingPlanner(rows)
+    service = RetrievalService(
+        planner,  # type: ignore[arg-type]
+        default_top_k=10,
+        query_policy=_POLICY,
+        context_config={"default_top_n": 4, "max_context_tokens": 6000},
+        identifier_hybrid_enabled=True,
+    )
+
+    pack = service.retrieve("QM4040的性能指标", "pdf")
+
+    assert len(pack.items) == 6
+    assert {item.row_id for item in pack.items} == {f"r{index}" for index in range(6)}
+    assert pack.context_default_top_n == 4
+    assert pack.context_selection_mode == "identifier_complete_rows"
 
 
 class _DiagnosticAnswerService:

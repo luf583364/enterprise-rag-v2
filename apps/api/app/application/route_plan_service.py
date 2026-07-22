@@ -1,0 +1,344 @@
+"""Compose and validate immutable RoutePlan revisions from QR-08 results."""
+
+from __future__ import annotations
+
+import hashlib
+from collections.abc import Callable
+from datetime import datetime
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict
+
+from app.application.goal_routing_service import GoalRoutingResult, GoalRoutingService
+from app.application.route_clarification_service import (
+    IssuedPendingRouteState,
+    RouteClarificationService,
+)
+from app.domain.agent_run.models import ContextPacket
+from app.domain.observability.lineage import LineageProjection, TraceLineageRecorder
+from app.domain.query_routing.hashing import canonical_sha256
+from app.domain.query_routing.pending_state import PendingRouteState
+from app.domain.query_routing.query_envelope import QueryEnvelope, RequestedResources
+from app.domain.query_routing.route_plan import (
+    ClarificationRequest,
+    PolicySummary,
+    QueryResolution,
+    RejectionDecision,
+    RequestRef,
+    RoutePlan,
+    RoutePlanLineage,
+    RouteScope,
+    ScopeIntent,
+)
+from app.domain.query_routing.route_plan_validator import RoutePlanValidator
+from app.domain.query_routing.scope_grant import AuthorizedScopeGrant
+
+
+class RoutePlanningResult(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True, arbitrary_types_allowed=True)
+
+    status: Literal["disabled", "planned", "failed"]
+    plan: RoutePlan | None = None
+    grant: AuthorizedScopeGrant | None = None
+    pending_state: PendingRouteState | None = None
+    reason_codes: tuple[str, ...] = ()
+
+
+class RoutePlanService:
+    """The only QR-08 result -> RoutePlan composition boundary."""
+
+    def __init__(
+        self,
+        *,
+        goal_routing: GoalRoutingService,
+        validator: RoutePlanValidator,
+        clarification: RouteClarificationService | None,
+        pending_enabled: bool,
+        clock: Callable[[], datetime],
+    ) -> None:
+        self._goal_routing = goal_routing
+        self._validator = validator
+        self._clarification = clarification
+        self._pending_enabled = pending_enabled
+        self._clock = clock
+
+    def plan(
+        self,
+        *,
+        packet: ContextPacket,
+        envelope: QueryEnvelope,
+        lineage: TraceLineageRecorder | None = None,
+    ) -> RoutePlanningResult:
+        now = self._clock()
+        previous = (
+            self._clarification.pending_for_packet(
+                envelope=envelope,
+                packet=packet,
+                now=now,
+            )
+            if self._pending_enabled and self._clarification is not None
+            else None
+        )
+        routed = self._goal_routing.route(packet=packet, envelope=envelope, lineage=lineage)
+        if routed.status == "disabled":
+            return RoutePlanningResult(status="disabled", reason_codes=routed.reason_codes)
+
+        route_plan_id = (
+            previous.route_plan_id
+            if previous is not None
+            else _stable_id("route-plan", envelope.request_context.request_id)
+        )
+        revision = previous.route_plan_revision + 1 if previous is not None else 1
+        lineage_ref = RoutePlanLineage(
+            caused_by_trace_id=(previous.original_trace_id if previous is not None else None),
+            resumes_pending_state_id=(previous.pending_state_id if previous is not None else None),
+            previous_route_plan_id=(previous.route_plan_id if previous is not None else None),
+            previous_route_plan_revision=(
+                previous.route_plan_revision if previous is not None else None
+            ),
+        )
+
+        if routed.status == "clarify" and previous is not None and (
+            previous.attempt >= previous.max_attempts
+        ):
+            self._clarification.close(
+                previous,
+                reason="CLARIFICATION_ATTEMPTS_EXHAUSTED",
+            )
+            plan = self._build_plan(
+                route_plan_id=route_plan_id,
+                revision=revision,
+                packet=packet,
+                envelope=envelope,
+                routed=routed,
+                disposition="reject",
+                lineage_ref=lineage_ref,
+                rejection_code="CLARIFICATION_ATTEMPTS_EXHAUSTED",
+            )
+            return self._validated(plan, routed.grant, None, lineage)
+
+        issued: IssuedPendingRouteState | None = None
+        if routed.status == "clarify":
+            if not self._pending_enabled or self._clarification is None:
+                return RoutePlanningResult(
+                    status="failed",
+                    reason_codes=("PENDING_ROUTE_STATE_DISABLED",),
+                )
+            scope_intent = routed.scope_intent or _default_scope_intent(envelope)
+            resolved_refs = (
+                tuple(routed.resolved.resolved_slot_refs) if routed.resolved is not None else ()
+            )
+            unresolved_goals = (
+                tuple(item.goal_type for item in routed.candidate.goal_candidates)
+                if routed.candidate is not None
+                else ()
+            )
+            if previous is None:
+                issued = self._clarification.open(
+                    envelope=envelope,
+                    route_plan_id=route_plan_id,
+                    route_plan_revision=revision,
+                    unresolved_goal_types=unresolved_goals,
+                    resolved_slot_refs=resolved_refs,
+                    missing_requirements=routed.missing_requirements,
+                    scope_intent=scope_intent,
+                    grant_ref=routed.grant.to_ref() if routed.grant is not None else None,
+                    now=now,
+                )
+            else:
+                issued = self._clarification.advance(
+                    previous,
+                    route_plan_revision=revision,
+                    missing_requirements=routed.missing_requirements,
+                    resolved_slot_refs=resolved_refs,
+                    scope_intent=scope_intent,
+                    grant_ref=routed.grant.to_ref() if routed.grant is not None else None,
+                )
+
+        plan = self._build_plan(
+            route_plan_id=route_plan_id,
+            revision=revision,
+            packet=packet,
+            envelope=envelope,
+            routed=routed,
+            disposition=routed.status,
+            lineage_ref=lineage_ref,
+            issued=issued,
+        )
+        if previous is not None and routed.status in {"proceed", "reject"}:
+            self._clarification.close(
+                previous,
+                reason=(
+                    "CLARIFICATION_RESOLVED"
+                    if routed.status == "proceed"
+                    else "CLARIFICATION_REJECTED"
+                ),
+            )
+        return self._validated(
+            plan,
+            routed.grant,
+            issued.state if issued is not None else None,
+            lineage,
+        )
+
+    def _build_plan(
+        self,
+        *,
+        route_plan_id: str,
+        revision: int,
+        packet: ContextPacket,
+        envelope: QueryEnvelope,
+        routed: GoalRoutingResult,
+        disposition: Literal["proceed", "clarify", "reject"],
+        lineage_ref: RoutePlanLineage,
+        issued: IssuedPendingRouteState | None = None,
+        rejection_code: str | None = None,
+    ) -> RoutePlan:
+        grant_ref = routed.grant.to_ref() if routed.grant is not None else None
+        scope_outcome = routed.grant.scope_outcome if routed.grant is not None else "denied"
+        limitations = routed.grant.limitation_codes if routed.grant is not None else ()
+        clarification = None
+        rejection = None
+        if disposition == "clarify":
+            if issued is None:
+                raise ValueError("clarify requires issued pending state")
+            clarification = ClarificationRequest(
+                clarification_id=_stable_id(
+                    "clarification",
+                    issued.state.pending_state_id,
+                    str(issued.state.attempt),
+                ),
+                pending_route_state_ref=issued.state.pending_state_id,
+                missing_requirements=routed.missing_requirements,
+                safe_question=_safe_question(routed.missing_requirements),
+                safe_options=(),
+                attempt=issued.state.attempt,
+                max_attempts=issued.state.max_attempts,
+                expires_at=issued.state.expires_at,
+                resume_token=issued.resume_token,
+            )
+        elif disposition == "reject":
+            code = rejection_code or "SCOPE_NOT_AVAILABLE"
+            rejection = RejectionDecision(
+                rejection_code=code,
+                safe_message_key=(
+                    "route.clarification.exhausted"
+                    if code == "CLARIFICATION_ATTEMPTS_EXHAUSTED"
+                    else "route.scope.not_available"
+                ),
+                retryable=False,
+                audit_ref=_stable_id("audit", envelope.request_context.request_id, code),
+                internal_reason_ref=_stable_id(
+                    "reason",
+                    envelope.request_context.request_id,
+                    code,
+                ),
+            )
+
+        resolved = routed.resolved
+        return RoutePlan(
+            route_plan_id=route_plan_id,
+            revision=revision,
+            disposition=disposition,
+            request_ref=RequestRef(
+                request_id=envelope.request_context.request_id,
+                trace_id=envelope.request_context.trace_id,
+                query_envelope_hash=canonical_sha256(envelope),
+                context_packet_id=packet.context_packet_id,
+                context_packet_revision=envelope.conversation_context.message_store_revision,
+            ),
+            query_resolution=QueryResolution(
+                effective_query=packet.effective_query,
+                dialogue_act=packet.query_plan.relation_type,
+                conversation_action=packet.query_plan.conversation_action,
+                relation_type=packet.query_plan.relation_type,
+                memory_selection_ref=packet.context_packet_id,
+            ),
+            goals=routed.goals,
+            scope=RouteScope(
+                scope_intent=routed.scope_intent or _default_scope_intent(envelope),
+                authorized_scope_grant_ref=grant_ref,
+                scope_outcome=scope_outcome,
+                limitation_codes=limitations,
+            ),
+            delivery_intent=envelope.delivery_preference,
+            policy_summary=PolicySummary(
+                semantic_confidence=(
+                    routed.candidate.confidence if routed.candidate is not None else 0.0
+                ),
+                deterministic_rule_hits=(
+                    tuple(resolved.deterministic_rule_hits) if resolved is not None else ()
+                ),
+                candidate_conflicts=(
+                    tuple(resolved.candidate_conflicts) if resolved is not None else ()
+                ),
+                missing_requirements=(
+                    routed.missing_requirements if disposition == "clarify" else ()
+                ),
+                authorization_reason_codes=routed.reason_codes,
+                goal_registry_version=self._validator.registry_version,
+                slot_schema_version="deterministic-slots.v1",
+                policy_snapshot_version=envelope.runtime_snapshot.configuration_version,
+            ),
+            clarification=clarification,
+            rejection=rejection,
+            lineage=lineage_ref,
+        )
+
+    def _validated(
+        self,
+        plan: RoutePlan,
+        grant: AuthorizedScopeGrant | None,
+        pending: PendingRouteState | None,
+        lineage: TraceLineageRecorder | None,
+    ) -> RoutePlanningResult:
+        validated = self._validator.validate(plan)
+        if lineage is not None:
+            plan_hash = canonical_sha256(validated)
+            lineage.record(
+                "route.plan.created",
+                LineageProjection(
+                    schema="route_plan",
+                    ref=validated.route_plan_id,
+                    hash=f"sha256:{plan_hash}",
+                    count=len(validated.goals),
+                    reason="ROUTE_PLANNED",
+                    status="ok",
+                ),
+            )
+        return RoutePlanningResult(
+            status="planned",
+            plan=validated,
+            grant=grant,
+            pending_state=pending,
+            reason_codes=tuple(dict.fromkeys(plan.policy_summary.authorization_reason_codes)),
+        )
+
+
+def _default_scope_intent(envelope: QueryEnvelope) -> ScopeIntent:
+    requested = envelope.requested_resources
+    explicit = bool(
+        requested.knowledge_base_ids or requested.document_ids or requested.attachment_refs
+    )
+    return ScopeIntent(
+        requested_resource_refs=requested or RequestedResources(),
+        derivation="explicit_user_selection" if explicit else "llm_candidate",
+    )
+
+
+def _safe_question(missing: tuple[str, ...]) -> str:
+    fields = set(missing)
+    if "time_scope" in fields or "time_range" in fields:
+        return "请补充需要分析的时间范围。"
+    if "comparison_basis" in fields:
+        return "请补充需要采用的比较基准。"
+    if "business_identifier" in fields:
+        return "请补充完整的业务标识。"
+    if "entity" in fields:
+        return "请明确需要分析的对象。"
+    return "请补充完成本次请求所需的关键信息。"
+
+
+def _stable_id(prefix: str, *values: str) -> str:
+    digest = hashlib.sha256("\x1f".join(values).encode("utf-8")).hexdigest()[:24]
+    return f"{prefix}:{digest}"

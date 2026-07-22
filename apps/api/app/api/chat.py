@@ -5,10 +5,18 @@ hand-rolled non-stream path to drift out of sync (risk F5)."""
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
-from pydantic import BaseModel
+import uuid
 
-from app.api.auth import require_api_key, require_authenticated_or_api_key, resolve_role
+from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request, status
+from pydantic import BaseModel, ValidationError
+
+from app.api.auth import (
+    get_identity_service,
+    optional_authenticated_or_api_key,
+    require_api_key,
+    require_authenticated_or_api_key,
+    resolve_role,
+)
 from app.application.business_service import (
     AnalysisDetailPage,
     AnalyticsCapabilitiesResponse,
@@ -16,14 +24,41 @@ from app.application.business_service import (
     BusinessAnalyticsResponse,
     BusinessService,
 )
-from app.application.chat_service import run_chat, run_chat_stream
+from app.application.chat_service import (
+    RETRIEVAL_PROGRESS_TEXT,
+    chat_response_from_stream,
+    run_chat_stream,
+)
 from app.application.container import Container, get_container
+from app.application.legacy_chat_ingress_adapter import LegacyChatAdapterUnsupported
+from app.application.query_envelope_service import (
+    QueryEnvelopeAuthenticationRequired,
+    QueryEnvelopeSessionDenied,
+)
+from app.application.runtime_snapshot_provider import RuntimeSnapshotUnavailable
+from app.application.server_memory_service import (
+    ServerMemoryConfigurationError,
+    ServerMemoryRequestInvalid,
+    ServerMemoryService,
+    effective_server_memory_mode,
+)
+from app.application.session_message_service import SessionMessageService
+from app.application.replay_service import ReplayCaptureContext
 from app.application.sse import chat_event_stream
 from app.core.config import Settings, get_settings
 from app.core.flags import require_flag
 from app.schemas.chat import ChatRequest, ChatResponse
 from app.domain.reporting.snapshot import ReportSnapshot
 from app.domain.identity.models import IdentityPrincipal
+from app.domain.observability.replay import ReplayProjectionPolicy
+from app.domain.observability.span import new_span_id
+from app.domain.context.session_store import (
+    IdempotencyConflict,
+    SessionNotFound,
+    SessionRevisionConflict,
+    SessionTurnInProgress,
+    SessionTurnStateConflict,
+)
 
 router = APIRouter(tags=["chat"], dependencies=[Depends(require_flag("chat_api"))])
 
@@ -32,37 +67,131 @@ class FreezeAnalysisRequest(BaseModel):
     created_by: str = "api-user"
 
 
+def resolve_chat_memory_principal(
+    request: Request,
+    x_api_key: str = Header(default="", alias="X-API-Key"),
+    settings: Settings = Depends(get_settings),
+) -> IdentityPrincipal | None:
+    try:
+        mode = effective_server_memory_mode(settings)
+    except ServerMemoryConfigurationError as exc:
+        raise HTTPException(status_code=503, detail="server memory configuration invalid") from exc
+    if mode == "disabled" and not _query_envelope_enabled(settings):
+        return None
+    return optional_authenticated_or_api_key(
+        request=request,
+        x_api_key=x_api_key,
+        settings=settings,
+        identity_service=get_identity_service(settings),
+    )
+
+
 @router.post("/api/chat", response_model=None)
 async def chat(
     request: ChatRequest,
     container: Container = Depends(get_container),
     role: str = Depends(resolve_role),
     settings: Settings = Depends(get_settings),
+    principal: IdentityPrincipal | None = Depends(resolve_chat_memory_principal),
 ) -> ChatResponse:
-    if request.workspace_mode == "business":
-        service = _business_service(container)
-        if _should_stream_response(request.stream, settings):
-            return chat_event_stream(service.stream(request, role=role))
-        return await service.chat_response(request, role=role)
-    if _should_stream_response(request.stream, settings):
-        return chat_event_stream(
-            run_chat_stream(
-                request,
-                answer_service=container.answer_service,
-                db_service=container.db_service,
-                observability_sink=container.observability_sink,
-                role=role,
-                generator=container.generator,
-                question_decomposer=getattr(container, "question_decomposer", None),
-                query_rewriter=getattr(container, "query_rewriter", None),
-                release_id=container.release_id,
-                evidence_store=getattr(container, "evidence_store", None),
-                badcase_store=getattr(container, "badcase_store", None),
-                emit_retrieval_progress=True,
+    query_envelope_enabled = _query_envelope_enabled(settings)
+    if (
+        getattr(container, "replay_capture_service", None) is not None
+        or query_envelope_enabled
+    ) and principal is None:
+        # Replay cannot invent an actor or store an unowned request. The
+        # disabled path retains the legacy unauthenticated compatibility seam.
+        raise HTTPException(status_code=401, detail="trusted query ingress requires authentication")
+    owned_sessions = (
+        _owned_session_service(container, principal)
+        if principal is not None
+        and (query_envelope_enabled or effective_server_memory_mode(settings) != "disabled")
+        else None
+    )
+    query_envelope = None
+    request_id_override = None
+    root_span_id = None
+    if query_envelope_enabled:
+        request_id_override = str(uuid.uuid4())
+        root_span_id = new_span_id()
+        try:
+            ingress = container.legacy_chat_ingress_adapter.to_ingress(request)
+            runtime_snapshot = container.runtime_snapshot_provider.freeze()
+            query_envelope = container.query_envelope_service.build(
+                ingress,
+                principal=principal,
+                session_revisions=owned_sessions,
+                runtime_snapshot=runtime_snapshot,
+                request_id=request_id_override,
+                root_span_id=root_span_id,
+                restricted_snapshot_enabled=(
+                    getattr(container, "replay_capture_service", None) is not None
+                ),
             )
-        )
-    return await run_chat(
-        request,
+        except QueryEnvelopeAuthenticationRequired as exc:
+            raise HTTPException(status_code=401, detail="authentication required") from exc
+        except QueryEnvelopeSessionDenied as exc:
+            raise HTTPException(status_code=404, detail="session not found") from exc
+        except RuntimeSnapshotUnavailable as exc:
+            raise HTTPException(
+                status_code=503,
+                detail={"code": "runtime_snapshot_unavailable"},
+            ) from exc
+        except ValidationError as exc:
+            raise HTTPException(
+                status_code=422,
+                detail={"code": "chat_ingress_invalid"},
+            ) from exc
+
+    memory = _server_memory_service(
+        container,
+        settings,
+        principal,
+        sessions=owned_sessions,
+    )
+    try:
+        prepared = memory.prepare(request) if memory is not None else None
+    except SessionNotFound as exc:
+        raise HTTPException(status_code=404, detail="session not found") from exc
+    except SessionRevisionConflict as exc:
+        raise HTTPException(
+            status_code=409,
+            detail={
+                "code": "session_revision_conflict",
+                "expected_revision": exc.expected_revision,
+                "current_revision": exc.current_revision,
+            },
+        ) from exc
+    except SessionTurnInProgress as exc:
+        raise HTTPException(status_code=409, detail={"code": "session_turn_in_progress"}) from exc
+    except (SessionTurnStateConflict, IdempotencyConflict) as exc:
+        raise HTTPException(status_code=409, detail={"code": "session_turn_conflict"}) from exc
+    except ServerMemoryRequestInvalid as exc:
+        raise HTTPException(
+            status_code=422,
+            detail={
+                "code": "server_memory_request_invalid",
+                "required_fields": [
+                    "client_correlation_id",
+                    "expected_session_revision",
+                ],
+            },
+        ) from exc
+
+    effective_request = prepared.request if prepared is not None else request
+    if query_envelope is not None:
+        try:
+            effective_request = container.legacy_chat_ingress_adapter.to_legacy(
+                query_envelope,
+                compatibility_request=effective_request,
+            )
+        except LegacyChatAdapterUnsupported as exc:
+            raise HTTPException(
+                status_code=422,
+                detail={"code": "legacy_chat_adapter_unsupported"},
+            ) from exc
+    events = run_chat_stream(
+        effective_request,
         answer_service=container.answer_service,
         db_service=container.db_service,
         observability_sink=container.observability_sink,
@@ -73,7 +202,85 @@ async def chat(
         release_id=container.release_id,
         evidence_store=getattr(container, "evidence_store", None),
         badcase_store=getattr(container, "badcase_store", None),
+        emit_retrieval_progress=True,
+        business_service=getattr(container, "business_service", None),
+        shadow_history=prepared.shadow_history if prepared is not None else None,
+        memory_config_override={"max_memory_tokens": settings.session_memory_max_tokens},
+        replay_capture_service=getattr(container, "replay_capture_service", None),
+        replay_capture_context=(
+            ReplayCaptureContext(
+                actor_id=principal.user_id,
+                workspace_id=str(request.workspace_mode),
+                policy=ReplayProjectionPolicy(
+                    visible_fields=(
+                        {"query", "history", "query_envelope"}
+                        if query_envelope is not None
+                        else {"query", "history"}
+                    ),
+                    max_history_turns=min(settings.session_memory_max_turns, 100),
+                ),
+            )
+            if principal is not None
+            else None
+        ),
+        query_envelope=query_envelope,
+        request_id_override=request_id_override,
+        root_span_id=root_span_id,
+        route_plan_service=getattr(container, "route_plan_service", None),
+        route_plan_shadow_compare=getattr(container, "route_plan_shadow_compare", None),
+        legacy_execution_intent_adapter=getattr(
+            container,
+            "legacy_execution_intent_adapter",
+            None,
+        ),
     )
+    if memory is not None and prepared is not None:
+        events = memory.wrap_stream(
+            events,
+            prepared,
+            retrieval_progress_text=RETRIEVAL_PROGRESS_TEXT,
+        )
+    if _should_stream_response(request.stream, settings):
+        return chat_event_stream(events)
+    return await chat_response_from_stream(events)
+
+
+def _server_memory_service(
+    container: Container,
+    settings: Settings,
+    principal: IdentityPrincipal | None,
+    sessions: SessionMessageService | None = None,
+) -> ServerMemoryService | None:
+    try:
+        mode = effective_server_memory_mode(settings)
+    except ServerMemoryConfigurationError as exc:
+        raise HTTPException(status_code=503, detail="server memory configuration invalid") from exc
+    if mode == "disabled":
+        return None
+    if principal is None:
+        if mode == "shadow":
+            # Shadow is observational only. An unauthenticated legacy request
+            # stays on its old client-history path and never reads owned data.
+            return None
+        raise HTTPException(status_code=401, detail="authentication required")
+    sessions = sessions or _owned_session_service(container, principal)
+    return ServerMemoryService(sessions, settings)
+
+
+def _owned_session_service(
+    container: Container,
+    principal: IdentityPrincipal | None,
+) -> SessionMessageService:
+    if principal is None:
+        raise HTTPException(status_code=401, detail="authentication required")
+    store = getattr(container, "session_message_store", None)
+    if store is None:
+        raise HTTPException(status_code=501, detail="server-side sessions require SQLite")
+    return SessionMessageService(store, owned_mode=True, actor_id=principal.user_id)
+
+
+def _query_envelope_enabled(settings: Settings) -> bool:
+    return bool(getattr(settings.flags, "query_envelope_v1", False))
 
 
 @router.post("/api/business/analytics", response_model=BusinessAnalyticsResponse)

@@ -51,6 +51,29 @@ describe("SseParser", () => {
     ).toThrow("answer_delta emitted after error");
   });
 
+  it("preserves optional governed table presentation metadata", () => {
+    const parser = new SseParser();
+    const events = parser.feed(
+      'event: start\ndata: {"type":"start","request_id":"r1","session_id":"s1","timestamp":"t"}\n\n' +
+        'event: table\ndata: {"type":"table","columns":["订单号"],"rows":[["RD1"]],"presentation":{"version":"table-presentation.v1","progressive_reveal":true,"row_batch_size":1}}\n\n',
+    );
+
+    expect(events[1]).toMatchObject({
+      type: "table",
+      presentation: { version: "table-presentation.v1", progressive_reveal: true },
+    });
+  });
+
+  it("rejects unsupported table presentation metadata", () => {
+    const parser = new SseParser();
+    expect(() =>
+      parser.feed(
+        'event: start\ndata: {"type":"start","request_id":"r1","session_id":"s1","timestamp":"t"}\n\n' +
+          'event: table\ndata: {"type":"table","columns":[],"rows":[],"presentation":{"version":"unknown","progressive_reveal":true,"row_batch_size":0}}\n\n',
+      ),
+    ).toThrow("Unsupported table presentation version");
+  });
+
   it("rejects events after done", () => {
     const parser = new SseParser();
 

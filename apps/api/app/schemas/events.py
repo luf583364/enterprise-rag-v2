@@ -86,11 +86,18 @@ class AnswerDeltaEvent(BaseModel):
     content: str
 
 
+class TablePresentationMeta(BaseModel):
+    version: Literal["table-presentation.v1"] = "table-presentation.v1"
+    progressive_reveal: bool = True
+    row_batch_size: int = Field(default=1, ge=1, le=100)
+
+
 class TableEvent(BaseModel):
     type: Literal[EventType.table] = EventType.table
     columns: list[str]
     rows: list[list[Any]]
     table_name: str | None = None
+    presentation: TablePresentationMeta | None = None
 
 
 class CitationsEvent(BaseModel):

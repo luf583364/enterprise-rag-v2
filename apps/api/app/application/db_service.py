@@ -36,6 +36,7 @@ class DbService:
         observability_sink: ObservabilitySink | None = None,
         release_id: str | None = None,
         outbox: object | None = None,
+        driver_waybill_lookup_enabled: bool = False,
     ) -> None:
         self._executor = executor
         self._catalog = catalog or build_query_catalog()
@@ -43,6 +44,7 @@ class DbService:
         self._observability_sink = observability_sink or NullSink()
         self._release_id = release_id
         self._outbox = outbox
+        self._driver_waybill_lookup_enabled = driver_waybill_lookup_enabled
 
     def query(
         self,
@@ -57,6 +59,30 @@ class DbService:
         slots = extract_slots(user_input)
         catalog_item = self._catalog.match(slots)
         active_role = role or self._default_role
+        if slots.query_type == "express_by_driver" and not self._driver_waybill_lookup_enabled:
+            result = DbResultDTO(
+                warnings=["driver_waybill_lookup_disabled"],
+                query_meta={
+                    "reason": "driver_waybill_lookup_disabled",
+                    "query_type": slots.query_type,
+                    "query_id": catalog_item.id if catalog_item else "",
+                    "db_slot": catalog_item.db_slot if catalog_item else "",
+                },
+            )
+            self._record_audit(
+                AuditRecord(
+                    request_id=audit_request_id,
+                    db_slot=catalog_item.db_slot if catalog_item else "",
+                    query_id=catalog_item.id if catalog_item else "",
+                    query_type=slots.query_type,
+                    slot_keys=["driver_name"] if slots.driver_name else [],
+                    row_count=0,
+                    outcome="denied",
+                    reason="driver_waybill_lookup_disabled",
+                    latency_ms=_elapsed_ms(started),
+                )
+            )
+            return result
         sql_query = build_query(slots, self._catalog, role=active_role)
         if sql_query is None or catalog_item is None:
             result = DbResultDTO(

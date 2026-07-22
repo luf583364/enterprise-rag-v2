@@ -1,9 +1,8 @@
 """Build TM-3 advanced-PDF parsers + the parser router from Settings.
 
-Both engines are config seams: a provider must be set AND its optional extra
-installed, else the builder returns None and ingestion keeps the text-first +
-needs_ocr default unchanged. Real engine impls (RapidOcrEngine /
-PdfplumberTableExtractor) are Codex's TM-3 work; this layer only wires them.
+Both engines are config seams. PyMuPDF table extraction uses the core PDF
+dependency; pdfplumber and OCR remain optional extras. If a configured provider
+is unavailable, ingestion keeps the text-first + needs_ocr default unchanged.
 """
 
 from __future__ import annotations
@@ -45,6 +44,14 @@ def build_pdf_table_extractor(settings: Settings) -> PdfTableExtractor | None:
     provider = settings.pdf_table_provider.strip().lower()
     if not provider:
         return None
+    if provider == "pymupdf":
+        try:
+            from app.infrastructure.ocr.pymupdf_extractor import PymupdfTableExtractor
+
+            return PymupdfTableExtractor()
+        except ImportError:
+            logger.warning("pdf_table_provider=pymupdf but dependency missing; table extract disabled")
+            return None
     if provider == "pdfplumber":
         try:
             from app.infrastructure.ocr.pdfplumber_extractor import PdfplumberTableExtractor

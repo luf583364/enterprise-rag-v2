@@ -21,7 +21,9 @@ Fire-and-forget like the query log (iron law #9: spans are NOT outbox class).
 from __future__ import annotations
 
 import uuid
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
+
+from app.domain.observability.models import TraceStatus
 
 SPAN_SCHEMA_VERSION = 1
 
@@ -38,7 +40,25 @@ class SpanRecord(BaseModel):
     start_ts: str  # UTC ISO
     end_ts: str
     duration_ms: int = 0
-    status: str = "ok"  # ok | error
+    status: TraceStatus = "ok"
     attributes: dict[str, str | int | bool] = Field(default_factory=dict)
     release_id: str | None = None
     schema_version: int = SPAN_SCHEMA_VERSION
+
+    @model_validator(mode="after")
+    def _validate_lineage_attributes(self) -> "SpanRecord":
+        # Legacy spans intentionally retain their existing aggregate contract.
+        # New QR-04 lineage spans get an additional fail-closed validator so a
+        # caller cannot bypass TraceLineageRecorder and persist arbitrary data.
+        from app.domain.observability.lineage import LINEAGE_STAGE_ORDER, LineageProjection
+
+        if self.name not in LINEAGE_STAGE_ORDER:
+            return self
+        LineageProjection.model_validate(
+            {
+                **self.attributes,
+                "status": self.status,
+                "duration_ms": self.duration_ms,
+            }
+        )
+        return self

@@ -1,19 +1,211 @@
-"""Port for conversation history sources.
+"""Ports and immutable records for conversation session persistence.
 
-The current HTTP request history is deliberately an adapter, rather than a
-second persistence source. A server-side session store can implement this port
-later without changing context selection.
+The request-history adapter remains the legacy source until QR-03. The owned
+store added in QR-02 is a data-control foundation only; it is not read by the
+chat context path yet.
 """
 
 from __future__ import annotations
 
-from typing import Protocol
+from dataclasses import dataclass
+from typing import Any, Literal, Protocol
 
 from app.schemas.chat import ChatTurn
+
+SessionType = Literal["dialogue", "qa"]
+MessageRole = Literal["user", "assistant"]
+
+
+@dataclass(frozen=True, slots=True)
+class StoredConversationSession:
+    session_id: str
+    session_type: SessionType
+    title: str
+    owner_actor_id: str | None
+    message_revision: int
+    created_at: str
+    updated_at: str
+
+
+@dataclass(frozen=True, slots=True)
+class StoredConversationMessage:
+    message_id: str
+    session_id: str
+    role: MessageRole
+    content: str
+    citations: list[dict[str, Any]] | None
+    request_id: str | None
+    ordinal: int | None
+    actor_id: str | None
+    idempotency_key: str | None
+    delivery_status: str | None
+    error_code: str | None
+    created_at: str
+
+
+@dataclass(frozen=True, slots=True)
+class AppendedConversationMessage:
+    message: StoredConversationMessage
+    session_revision: int
+    idempotent_replay: bool = False
+
+
+@dataclass(frozen=True, slots=True)
+class StartedConversationTurn:
+    user_message: StoredConversationMessage
+    context_history: list[ChatTurn]
+    session_revision: int
+    idempotent_retry: bool = False
+
+
+@dataclass(frozen=True, slots=True)
+class ConversationTurnState:
+    session_revision: int
+    active: bool
+    active_started_at: str | None
+
+
+class SessionNotFound(LookupError):
+    """The session is absent from the caller's actor/legacy namespace."""
+
+
+class SessionIdUnavailable(ValueError):
+    """A requested session ID cannot be created without leaking its owner."""
+
+
+class SessionRevisionConflict(RuntimeError):
+    def __init__(self, *, expected_revision: int, current_revision: int) -> None:
+        self.expected_revision = expected_revision
+        self.current_revision = current_revision
+        super().__init__(
+            f"session revision conflict: expected {expected_revision}, current {current_revision}"
+        )
+
+
+class IdempotencyConflict(RuntimeError):
+    """An idempotency key was already used with a different payload."""
+
+
+class OwnedMessageInputRequired(ValueError):
+    """Strict owned writes cannot provide only one concurrency field."""
+
+
+class SessionTurnInProgress(RuntimeError):
+    """A durable turn lease prevents a second writer for this session."""
+
+
+class SessionTurnStateConflict(RuntimeError):
+    """The caller no longer owns the active server-side turn."""
 
 
 class SessionMessageStore(Protocol):
     def read(self, *, session_id: str | None) -> list[ChatTurn]: ...
+
+    def read_owned(self, *, session_id: str, actor_id: str) -> list[ChatTurn]: ...
+
+    def current_revision(self, *, session_id: str, actor_id: str) -> int: ...
+
+    def append(
+        self,
+        *,
+        session_id: str,
+        actor_id: str,
+        role: MessageRole,
+        content: str,
+        citations: list[dict[str, Any]] | None,
+        request_id: str | None,
+        idempotency_key: str,
+        expected_revision: int,
+    ) -> AppendedConversationMessage: ...
+
+    def append_owned_compat(
+        self,
+        *,
+        session_id: str,
+        actor_id: str,
+        role: MessageRole,
+        content: str,
+        citations: list[dict[str, Any]] | None,
+        request_id: str | None,
+    ) -> AppendedConversationMessage: ...
+
+
+class SessionPersistenceStore(SessionMessageStore, Protocol):
+    def list_sessions(
+        self, *, actor_id: str | None, session_type: SessionType | None = None
+    ) -> list[StoredConversationSession]: ...
+
+    def create_session(
+        self,
+        *,
+        actor_id: str | None,
+        session_type: SessionType,
+        title: str,
+        session_id: str | None,
+    ) -> StoredConversationSession: ...
+
+    def rename_session(
+        self, *, session_id: str, actor_id: str | None, title: str
+    ) -> StoredConversationSession: ...
+
+    def delete_session(self, *, session_id: str, actor_id: str | None) -> None: ...
+
+    def list_messages(
+        self, *, session_id: str, actor_id: str | None, limit: int
+    ) -> list[StoredConversationMessage]: ...
+
+    def append_legacy(
+        self,
+        *,
+        session_id: str,
+        role: MessageRole,
+        content: str,
+        citations: list[dict[str, Any]] | None,
+        request_id: str | None,
+    ) -> AppendedConversationMessage: ...
+
+    def turn_state(self, *, session_id: str, actor_id: str) -> ConversationTurnState: ...
+
+    def context_history(
+        self,
+        *,
+        session_id: str,
+        actor_id: str,
+        limit: int,
+    ) -> list[ChatTurn]: ...
+
+    def begin_turn(
+        self,
+        *,
+        session_id: str,
+        actor_id: str,
+        correlation_id: str,
+        content: str,
+        expected_revision: int,
+        lease_seconds: int,
+        history_limit: int,
+    ) -> StartedConversationTurn: ...
+
+    def complete_turn(
+        self,
+        *,
+        session_id: str,
+        actor_id: str,
+        correlation_id: str,
+        content: str,
+        citations: list[dict[str, Any]] | None,
+        request_id: str | None,
+        expected_revision: int,
+    ) -> AppendedConversationMessage: ...
+
+    def fail_turn(
+        self,
+        *,
+        session_id: str,
+        actor_id: str,
+        correlation_id: str,
+        error_code: str,
+    ) -> bool: ...
 
 
 class RequestHistorySessionStore:

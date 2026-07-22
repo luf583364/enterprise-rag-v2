@@ -8,6 +8,7 @@ export interface SessionDTO {
   session_id: string;
   session_type: ServerSessionType;
   title: string;
+  message_revision: number;
   created_at: string;
   updated_at: string;
 }
@@ -29,6 +30,11 @@ export interface MessageDTO {
   content: string;
   citations: CitationItem[] | null;
   request_id: string | null;
+  ordinal: number | null;
+  session_revision: number | null;
+  idempotent_replay: boolean;
+  delivery_status: "pending" | "complete" | "failed" | null;
+  error_code: string | null;
   created_at: string;
 }
 
@@ -37,4 +43,17 @@ export interface AppendMessageRequest {
   content: string;
   citations?: CitationItem[] | null;
   request_id?: string | null;
+  idempotency_key?: string | null;
+  expected_revision?: number | null;
+}
+
+export interface SessionMemoryCapabilityDTO {
+  session_id: string;
+  enabled: boolean;
+  mode: "disabled" | "shadow" | "primary";
+  session_revision: number;
+  turn_state: "ready" | "in_progress";
+  client_history_required: boolean;
+  client_message_writes_allowed: boolean;
+  expected_revision_required: boolean;
 }

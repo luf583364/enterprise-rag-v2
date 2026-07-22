@@ -166,6 +166,8 @@ def test_answer_service_replaces_false_no_answer_when_evidence_exists():
     assert result.evidence_answer_conflict is True
     assert "未在知识库中找到" not in answer
     assert "XC-12" in answer
+    assert len(answer) < 500
+    assert "自动生成结果与知识库证据不一致" in answer
 
 
 def test_grounded_prompt_forbids_fabrication_and_lists_evidence():

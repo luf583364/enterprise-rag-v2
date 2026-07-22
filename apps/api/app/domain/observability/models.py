@@ -16,6 +16,7 @@ SCHEMA_VERSION = 1
 QUERY_LOG_SCHEMA_VERSION = 2
 ANSWER_PREVIEW_CHARS = 240
 EVIDENCE_ANSWER_CONTRADICTION = "EVIDENCE_ANSWER_CONTRADICTION"
+TraceStatus = Literal["ok", "error", "denied", "skipped"]
 
 _PHONE_RE = re.compile(r"(?<!\d)1[3-9]\d{9}(?!\d)")
 _WINDOWS_ABS_PATH_RE = re.compile(r"[A-Za-z]:\\[^\s\"']+")

@@ -7,13 +7,26 @@ import type {
   MessageDTO,
   RenameSessionRequest,
   ServerSessionType,
+  SessionMemoryCapabilityDTO,
   SessionDTO,
 } from "@/types/sessions";
 
-async function getJson<T>(url: string): Promise<T> {
-  const res = await fetch(url);
+export class SessionsApiError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+  ) {
+    super(message);
+    this.name = "SessionsApiError";
+  }
+}
+
+async function getJson<T>(url: string, apiKey?: string): Promise<T> {
+  const res = await fetch(url, {
+    headers: apiKey ? { "X-API-Key": apiKey } : undefined,
+  });
   if (!res.ok) {
-    throw new Error(`${res.status} ${await res.text()}`);
+    throw new SessionsApiError(await res.text(), res.status);
   }
   return (await res.json()) as T;
 }
@@ -22,28 +35,41 @@ async function send<T>(
   url: string,
   method: "POST" | "PATCH" | "DELETE",
   body?: unknown,
+  apiKey?: string,
 ): Promise<T> {
   const res = await fetch(url, {
     method,
-    headers: body === undefined ? undefined : { "Content-Type": "application/json" },
+    headers: {
+      ...(body === undefined ? {} : { "Content-Type": "application/json" }),
+      ...(apiKey ? { "X-API-Key": apiKey } : {}),
+    },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   if (!res.ok) {
-    throw new Error(`${res.status} ${await res.text()}`);
+    throw new SessionsApiError(await res.text(), res.status);
   }
   return res.status === 204 ? (undefined as T) : ((await res.json()) as T);
 }
 
 export const sessionsApi = {
-  list: (sessionType?: ServerSessionType) =>
+  list: (sessionType?: ServerSessionType, apiKey?: string) =>
     getJson<SessionDTO[]>(
       sessionType ? `/api/sessions?session_type=${sessionType}` : "/api/sessions",
+      apiKey,
     ),
-  create: (req: CreateSessionRequest) => send<SessionDTO>("/api/sessions", "POST", req),
-  rename: (sessionId: string, req: RenameSessionRequest) =>
-    send<SessionDTO>(`/api/sessions/${sessionId}`, "PATCH", req),
-  remove: (sessionId: string) => send<void>(`/api/sessions/${sessionId}`, "DELETE"),
-  listMessages: (sessionId: string) => getJson<MessageDTO[]>(`/api/sessions/${sessionId}/messages`),
-  appendMessage: (sessionId: string, req: AppendMessageRequest) =>
-    send<MessageDTO>(`/api/sessions/${sessionId}/messages`, "POST", req),
+  create: (req: CreateSessionRequest, apiKey?: string) =>
+    send<SessionDTO>("/api/sessions", "POST", req, apiKey),
+  rename: (sessionId: string, req: RenameSessionRequest, apiKey?: string) =>
+    send<SessionDTO>(`/api/sessions/${sessionId}`, "PATCH", req, apiKey),
+  remove: (sessionId: string, apiKey?: string) =>
+    send<void>(`/api/sessions/${sessionId}`, "DELETE", undefined, apiKey),
+  listMessages: (sessionId: string, apiKey?: string) =>
+    getJson<MessageDTO[]>(`/api/sessions/${sessionId}/messages`, apiKey),
+  appendMessage: (sessionId: string, req: AppendMessageRequest, apiKey?: string) =>
+    send<MessageDTO>(`/api/sessions/${sessionId}/messages`, "POST", req, apiKey),
+  memoryCapability: (sessionId: string, apiKey?: string) =>
+    getJson<SessionMemoryCapabilityDTO>(
+      `/api/sessions/${sessionId}/memory-capability`,
+      apiKey,
+    ),
 };

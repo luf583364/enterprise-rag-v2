@@ -111,10 +111,14 @@ def test_shared_context_is_passed_to_business_before_workspace_execution(monkeyp
         def __init__(self) -> None:
             self.packet = None
 
-        async def stream(self, _request, *, context_packet=None):
+        async def stream(
+            self, _request, *, role="system", context_packet=None, request_id=None
+        ):
+            del role
             self.packet = context_packet
-            yield StartEvent(request_id="business-1", session_id="default", timestamp="now")
-            yield DoneEvent(request_id="business-1", latency_ms=1)
+            request_id = request_id or "business-1"
+            yield StartEvent(request_id=request_id, session_id="default", timestamp="now")
+            yield DoneEvent(request_id=request_id, latency_ms=1)
 
     service = _BusinessService()
     monkeypatch.setattr(
@@ -169,10 +173,14 @@ def test_disabled_memory_actions_keep_business_on_the_legacy_context_path(monkey
         def __init__(self) -> None:
             self.packet = "not-called"
 
-        async def stream(self, _request, *, context_packet=None):
+        async def stream(
+            self, _request, *, role="system", context_packet=None, request_id=None
+        ):
+            del role
             self.packet = context_packet
-            yield StartEvent(request_id="business-legacy", session_id="default", timestamp="now")
-            yield DoneEvent(request_id="business-legacy", latency_ms=1)
+            request_id = request_id or "business-legacy"
+            yield StartEvent(request_id=request_id, session_id="default", timestamp="now")
+            yield DoneEvent(request_id=request_id, latency_ms=1)
 
     service = _BusinessService()
     monkeypatch.setattr(

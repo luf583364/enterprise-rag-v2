@@ -254,7 +254,8 @@ def test_alembic_empty_database_upgrade_head_adds_content_hash(tmp_path: Path):
     assert _has_user_activity_log(db_path)
     assert _has_report_artifact_provenance(db_path)
     assert _has_report_pdf_artifact_state(db_path)
-    assert _alembic_version(db_path) == "20260717_0012"
+    assert _has_owned_session_messages(db_path)
+    assert _alembic_version(db_path) == "20260721_0016"
 
 
 def test_alembic_existing_baseline_stamp_upgrade_adds_content_hash(tmp_path: Path):
@@ -270,7 +271,7 @@ def test_alembic_existing_baseline_stamp_upgrade_adds_content_hash(tmp_path: Pat
     assert _has_identity_tables(db_path)
     assert _has_report_artifact_provenance(db_path)
     assert _has_report_pdf_artifact_state(db_path)
-    assert _alembic_version(db_path) == "20260717_0012"
+    assert _alembic_version(db_path) == "20260721_0016"
 
 
 def test_report_artifact_provenance_migration_downgrade_and_upgrade(tmp_path: Path):
@@ -367,6 +368,33 @@ def _has_report_pdf_artifact_state(db_path: Path) -> bool:
     indexes = {index["name"] for index in inspector.get_indexes("report_export_artifacts")}
     return {"idempotency_key", "error_message"}.issubset(columns) and (
         "uq_report_export_artifact_idempotency" in indexes
+    )
+
+
+def _has_owned_session_messages(db_path: Path) -> bool:
+    engine = make_engine(f"sqlite:///{db_path}")
+    inspector = inspect(engine)
+    session_columns = {column["name"] for column in inspector.get_columns("chat_sessions")}
+    message_columns = {column["name"] for column in inspector.get_columns("chat_messages")}
+    message_indexes = {index["name"] for index in inspector.get_indexes("chat_messages")}
+    return (
+        {
+            "owner_actor_id",
+            "message_revision",
+            "active_correlation_id",
+            "active_started_at",
+        }.issubset(session_columns)
+        and {
+            "ordinal",
+            "idempotency_key",
+            "actor_id",
+            "delivery_status",
+            "error_code",
+        }.issubset(message_columns)
+        and {
+            "uq_chat_messages_session_ordinal",
+            "uq_chat_messages_session_idempotency",
+        }.issubset(message_indexes)
     )
 
 

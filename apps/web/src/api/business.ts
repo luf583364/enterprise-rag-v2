@@ -170,10 +170,14 @@ async function runAnalyticsTurn(
     }
 
     const responseStatus = statusFromWarnings(data.warnings, Boolean(data.result));
+    const capability =
+      REPORT_RE.test(request.message) && data.result
+        ? "report_generation"
+        : data.decision.capability;
     return withWorkspaceRoute(
       {
         kind: data.result ? "analytics" : "text",
-        capability: data.decision.capability,
+        capability,
         status: responseStatus,
         text: data.narrative,
         decision: data.decision,
@@ -253,7 +257,12 @@ async function runChatTurn(
         decision: null,
         analytics: null,
         lookup: table
-          ? { columns: table.columns, rows: table.rows, table_name: table.table_name ?? null }
+          ? {
+              columns: table.columns,
+              rows: table.rows,
+              table_name: table.table_name ?? null,
+              presentation: table.presentation ?? null,
+            }
           : null,
         source:
           workspaceMode === "knowledge"

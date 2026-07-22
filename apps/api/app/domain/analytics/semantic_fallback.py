@@ -54,6 +54,7 @@ def candidate_to_plan_payload(
     reference_date: date,
     requested_by_role: str,
     plan_id: str,
+    relative_time_enabled: bool = False,
 ) -> dict:
     """Resolve candidate time through the deterministic parser.
 
@@ -63,7 +64,11 @@ def candidate_to_plan_payload(
 
     from app.domain.analytics.time_model import resolve_time_expression
 
-    resolution = resolve_time_expression(candidate.time_expression, reference_date=reference_date)
+    resolution = resolve_time_expression(
+        candidate.time_expression,
+        reference_date=reference_date,
+        relative_periods=relative_time_enabled,
+    )
     if resolution.time_range is None or resolution.missing_slots:
         raise ValueError(
             "semantic candidate has unresolved time: " + ",".join(resolution.missing_slots)
