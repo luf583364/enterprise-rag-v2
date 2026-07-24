@@ -6,6 +6,7 @@ from app.domain.tokens.budget import build_generation_budget
 QUERY_POLICY = {
     "single_fact": {"max_output_tokens": 1024},
     "summary": {"max_output_tokens": 8192},
+    "analysis": {"max_output_tokens": 8192},
 }
 GENERATION = {"default_max_tokens": 4096, "hard_max_tokens": 16384}
 CONTEXT = {"model_context_limit": 128000, "safety_margin_tokens": 2000}
@@ -24,7 +25,20 @@ def _budget(query_type: str, prompt: str = "问题"):
 def test_generation_budget_uses_query_policy_and_default() -> None:
     assert _budget("single_fact").max_output_tokens == 1024
     assert _budget("summary").max_output_tokens == 8192
+    assert _budget("analysis").max_output_tokens == 8192
     assert _budget("missing").max_output_tokens == 4096
+
+
+def test_generation_budget_reserves_one_bounded_continuation_after_length() -> None:
+    analysis = _budget("analysis")
+    single_fact = _budget("single_fact")
+
+    assert analysis.continuation_output_tokens == 8192
+    assert single_fact.continuation_output_tokens == 1024
+    assert (
+        analysis.max_output_tokens + analysis.continuation_output_tokens
+        <= GENERATION["hard_max_tokens"]
+    )
 
 
 def test_generation_budget_clamps_long_prompt_and_hard_max() -> None:

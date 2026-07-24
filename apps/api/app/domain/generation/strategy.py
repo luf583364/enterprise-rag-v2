@@ -43,10 +43,10 @@ def decide_answer_strategy(
         context_tokens = 0
         if _map_reduce_enabled(config):
             context_tokens = sum(estimate_tokens(item.text) for item in items)
-            if (
-                query_class.query_type == "summary"
-                and context_tokens > _map_reduce_context_token_threshold(config)
-            ):
+            if query_class.query_type in {
+                "summary",
+                "analysis",
+            } and context_tokens > _map_reduce_context_token_threshold(config):
                 return AnswerStrategyDecision(
                     strategy="map_reduce",
                     reason="context_over_map_reduce_threshold",

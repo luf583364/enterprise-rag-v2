@@ -87,7 +87,7 @@ class PerformanceMatrix:
 
 
 def render_performance_indicator_answer(query: str, items: Iterable[Any]) -> str | None:
-    """Render a complete model performance matrix from one evidence item.
+    """Render complete single-model or multi-model performance matrices.
 
     Returning ``None`` is intentional and means the existing generation path
     should remain in control.
@@ -99,17 +99,23 @@ def render_performance_indicator_answer(query: str, items: Iterable[Any]) -> str
     if not targets:
         return None
     materialized = tuple(items)
+    matrices: list[PerformanceMatrix] = []
     for target in targets:
         matrix = _parse_structured_matrix(materialized, target)
-        if matrix is not None:
-            return _render_matrix(matrix)
-    for item in materialized:
-        text = str(getattr(item, "text", "") or "")
-        for target in targets:
-            matrix = _parse_matrix(text, target)
-            if matrix is not None:
-                return _render_matrix(matrix)
-    return None
+        if matrix is None:
+            for item in materialized:
+                text = str(getattr(item, "text", "") or "")
+                matrix = _parse_matrix(text, target)
+                if matrix is not None:
+                    break
+        # A comparison is only safe when every requested target is covered.
+        # Returning a partial first-target table would falsely satisfy the turn.
+        if matrix is None:
+            return None
+        matrices.append(matrix)
+    if len(matrices) == 1:
+        return _render_matrix(matrices[0])
+    return _render_comparison(tuple(matrices))
 
 
 def is_performance_indicator_query(query: str) -> bool:
@@ -326,4 +332,65 @@ def _render_matrix(matrix: PerformanceMatrix) -> str:
     if matrix.other_requirements:
         lines.extend(["", "其他理化性能要求：", ""])
         lines.extend(f"- {requirement}" for requirement in matrix.other_requirements)
+    return "\n".join(lines)
+
+
+def _render_comparison(matrices: tuple[PerformanceMatrix, ...]) -> str:
+    labels = list(dict.fromkeys(matrix.table_label for matrix in matrices))
+    lines = [
+        f"根据知识库{'、'.join(labels)}，各型号性能指标对比如下：",
+        "",
+        "| 型号 | 丝束规格与线密度 (g/km) | 拉伸强度 (MPa) | "
+        "拉伸弹性模量 (GPa) | 断裂伸长率 (%) | 密度 (g/cm³) | 含碳量 (%) |",
+        "| --- | --- | --- | --- | --- | --- | --- |",
+    ]
+    for matrix in matrices:
+        strands = "；".join(f"{row.strand_spec}: {row.linear_density}" for row in matrix.rows)
+        lines.append(
+            f"| {matrix.model} | {strands} | {matrix.tensile_strength} | "
+            f"{matrix.tensile_modulus} | {matrix.elongation} | {matrix.density} | "
+            f"{matrix.carbon_content} |"
+        )
+
+    dimensions = (
+        ("拉伸强度", "tensile_strength"),
+        ("拉伸弹性模量", "tensile_modulus"),
+        ("断裂伸长率", "elongation"),
+        ("密度", "density"),
+        ("含碳量", "carbon_content"),
+    )
+    differences = [
+        (
+            label,
+            tuple(str(getattr(matrix, field)) for matrix in matrices),
+        )
+        for label, field in dimensions
+        if len({str(getattr(matrix, field)) for matrix in matrices}) > 1
+    ]
+    strand_signatures = {
+        tuple((row.strand_spec, row.linear_density) for row in matrix.rows) for matrix in matrices
+    }
+    if differences or len(strand_signatures) > 1:
+        lines.extend(["", "主要差异：", ""])
+        for label, values in differences:
+            lines.append(
+                f"- {label}："
+                + "；".join(
+                    f"{matrix.model}={value}"
+                    for matrix, value in zip(matrices, values, strict=True)
+                )
+            )
+        if len(strand_signatures) > 1:
+            lines.append(
+                "- 丝束规格与线密度："
+                + "；".join(
+                    f"{matrix.model}="
+                    + "、".join(
+                        f"{row.strand_spec}({row.linear_density})" for row in matrix.rows
+                    )
+                    for matrix in matrices
+                )
+            )
+    else:
+        lines.extend(["", "上述证据中的各项性能指标一致。"])
     return "\n".join(lines)

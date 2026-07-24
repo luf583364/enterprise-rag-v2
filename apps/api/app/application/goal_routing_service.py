@@ -7,6 +7,7 @@ not create an ExecutionPlan, select tools, retrieve data or compose an answer.
 from __future__ import annotations
 
 import hashlib
+import re
 from collections.abc import Callable
 from datetime import date, datetime, timedelta, timezone, tzinfo
 from typing import Literal
@@ -46,6 +47,9 @@ _FIXED_OFFSET_TIMEZONES: dict[str, tzinfo] = {
     "Asia/Singapore": timezone(timedelta(hours=8), name="Asia/Singapore"),
     "Asia/Tokyo": timezone(timedelta(hours=9), name="Asia/Tokyo"),
 }
+_COMPOSITE_INTENT_RE = re.compile(
+    r"(?:并且|同时|以及|并(?=(?:解释|说明|分析|总结|生成|查询|检索|对比)))"
+)
 
 
 class _RequestTimezoneUnavailable(ValueError):
@@ -99,6 +103,7 @@ class GoalRoutingService:
         reference_date: date,
         goal_routing_enabled: bool,
         authorized_scope_enabled: bool,
+        compact_date_range_enabled: bool = False,
         relative_time_enabled: bool = False,
         clock: Callable[[], datetime],
         grant_id_factory: Callable[[], str],
@@ -109,12 +114,14 @@ class GoalRoutingService:
         self._agent_registry = agent_registry
         self._understanding = semantic_understanding
         self._source_reference_date = reference_date
+        self._compact_date_range_enabled = compact_date_range_enabled
         self._relative_time_enabled = relative_time_enabled
         self._source_binding_registry = _SourceBindingAdapter(agent_registry)
         self._resolver = DeterministicResolver(
             entity_registry=agent_registry,
             source_binding_registry=self._source_binding_registry,
             reference_date=reference_date,
+            compact_date_range_enabled=compact_date_range_enabled,
             relative_time_enabled=relative_time_enabled,
         )
         self._scope_service = AuthorizedScopeService(
@@ -148,16 +155,16 @@ class GoalRoutingService:
         fallback_reason: tuple[str, ...] = ()
         preference_reason = tuple(filter(None, (preference.reason_code,)))
         if preference.constraint == "business_identifier":
-            had_semantic_candidate = bool(candidate.goal_candidates)
-            candidate = _business_identifier_candidate(
-                packet.effective_query,
-                preference.business_identifier or "",
-            )
-            fallback_reason = (
-                "DETERMINISTIC_GOAL_OVERRIDE"
-                if had_semantic_candidate
-                else "DETERMINISTIC_GOAL_FALLBACK",
-            )
+            if candidate.goal_candidates or not _has_unresolved_composite_intent(
+                packet.effective_query
+            ):
+                candidate, constraint_reason = _apply_business_identifier_constraint(
+                    candidate=candidate,
+                    query=packet.effective_query,
+                    business_identifier=preference.business_identifier or "",
+                    registry=self._goal_registry,
+                )
+                fallback_reason = (constraint_reason,)
         elif preference.constraint == "knowledge" and _candidate_requests_business(
             candidate,
             self._goal_registry,
@@ -199,6 +206,7 @@ class GoalRoutingService:
                 entity_registry=self._agent_registry,
                 source_binding_registry=self._source_binding_registry,
                 reference_date=time_reference_date,
+                compact_date_range_enabled=self._compact_date_range_enabled,
                 relative_time_enabled=self._relative_time_enabled,
             )
         resolved = resolver.resolve(candidate, packet)
@@ -407,6 +415,8 @@ def _deterministic_fallback(
     if preference.constraint == "knowledge":
         return _knowledge_candidate(packet.effective_query)
     if preference.constraint == "business_identifier":
+        if _has_unresolved_composite_intent(packet.effective_query):
+            return None
         return _business_identifier_candidate(
             packet.effective_query,
             preference.business_identifier or "",
@@ -425,6 +435,18 @@ def _deterministic_fallback(
             return None
         return _knowledge_candidate(packet.effective_query)
     return _business_identifier_candidate(packet.effective_query, business_identifier)
+
+
+def _has_unresolved_composite_intent(query: str) -> bool:
+    """Return whether a deterministic slot covers only part of the request.
+
+    A governed identifier proves which business record is in scope, but it
+    cannot prove what a second coordinated clause is asking the execution
+    layer to do. When semantic understanding is unavailable, executing only
+    the identifier lookup would be a silent partial success.
+    """
+
+    return bool(_COMPOSITE_INTENT_RE.search(query))
 
 
 def _knowledge_candidate(query: str) -> UnderstandingCandidate:
@@ -449,6 +471,102 @@ def _business_identifier_candidate(
             slot_type="business_identifier",
             value=business_identifier,
         ),
+    )
+
+
+def _apply_business_identifier_constraint(
+    *,
+    candidate: UnderstandingCandidate,
+    query: str,
+    business_identifier: str,
+    registry: GoalRegistry,
+) -> tuple[UnderstandingCandidate, str]:
+    """Protect the deterministic slot without discarding semantic goals.
+
+    The identifier is authoritative, but it is not a top-level route. Compound
+    requests may still contain knowledge, analysis or delivery goals. Replacing
+    the complete semantic candidate here silently downgraded those requests to
+    a single order lookup.
+    """
+
+    if not candidate.goal_candidates:
+        return (
+            _business_identifier_candidate(query, business_identifier),
+            "DETERMINISTIC_GOAL_FALLBACK",
+        )
+
+    protected_slot = SlotCandidate(
+        slot_type="business_identifier",
+        value=business_identifier,
+    )
+    goals = list(candidate.goal_candidates)
+    order_goal_index = next(
+        (
+            index
+            for index, goal in enumerate(goals)
+            if goal.goal_type == "business.order.lookup"
+        ),
+        None,
+    )
+    if order_goal_index is not None:
+        order_goal = goals[order_goal_index]
+        goals[order_goal_index] = order_goal.model_copy(
+            update={
+                "slot_candidates": (
+                    protected_slot,
+                    *(
+                        slot
+                        for slot in order_goal.slot_candidates
+                        if slot.slot_type != "business_identifier"
+                    ),
+                )
+            }
+        )
+        reason = "DETERMINISTIC_SLOT_CONSTRAINED"
+    else:
+        candidate_id = "deterministic-business-identifier"
+        existing_ids = {goal.candidate_id for goal in goals}
+        suffix = 2
+        while candidate_id in existing_ids:
+            candidate_id = f"deterministic-business-identifier-{suffix}"
+            suffix += 1
+        goals = [
+            GoalUnderstandingCandidate(
+                candidate_id=candidate_id,
+                ordinal=1,
+                goal_type="business.order.lookup",
+                objective="Look up the explicitly identified business record",
+                standalone_query=query,
+                slot_candidates=(protected_slot,),
+                confidence=1.0,
+            ),
+            *[
+                goal.model_copy(update={"ordinal": goal.ordinal + 1})
+                for goal in goals
+            ],
+        ]
+        reason = "DETERMINISTIC_GOAL_AUGMENTED"
+
+    domains: set[str] = set()
+    for goal in goals:
+        try:
+            domains.add(registry.require(goal.goal_type).domain)
+        except KeyError:
+            continue
+    workspace = candidate.workspace_candidate
+    if "business" in domains and "knowledge" in domains:
+        workspace = "hybrid"
+    elif domains == {"business"}:
+        workspace = "business"
+
+    return (
+        candidate.model_copy(
+            update={
+                "workspace_candidate": workspace,
+                "goal_candidates": tuple(goals),
+            }
+        ),
+        reason,
     )
 
 

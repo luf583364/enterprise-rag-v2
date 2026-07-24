@@ -71,6 +71,9 @@ _STYLE_FOLLOWUP_RE = re.compile(
     r"(?:介绍|说明|概述|讲讲|说说|总结|梳理)(?:一下|下)?(?:吧|呢|呗)?|"
     r"(?:简单点|说简单点|通俗一点|简短一点)(?:吧|呢|呗)?)[。！？?]*$"
 )
+_REFERENCE_FOLLOWUP_RE = re.compile(
+    r"(?:该|此|这个|上述)(?:订单|产品|记录|对象|方案|标准)"
+)
 _INTRO_TOPIC_RE = re.compile(
     r"^(?:请)?(?:简单|简要|简短|详细)?(?:介绍|说明|概述|讲讲|说说)"
     r"(?:一下|下)?(?P<topic>.+?)[。！？?]*$"
@@ -197,6 +200,15 @@ def resolve_context(query: str, history: list[ChatTurn]) -> ContextResolution:
             dialogue_act="follow_up",
             standalone_query=_rewrite_style_followup(last_substantive_user_turn, query),
             entities={"company": company} if company else {},
+            must_retrieve=True,
+            must_cite=True,
+            inherited_context={"previous_query": last_substantive_user_turn},
+        )
+
+    if last_substantive_user_turn and _REFERENCE_FOLLOWUP_RE.search(query):
+        return ContextResolution(
+            dialogue_act="follow_up",
+            standalone_query=f"{last_substantive_user_turn}；{query}",
             must_retrieve=True,
             must_cite=True,
             inherited_context={"previous_query": last_substantive_user_turn},

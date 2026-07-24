@@ -15,6 +15,7 @@ _QUERY_POLICY_KEYS = {
     "list",
     "table_aggregation",
     "summary",
+    "analysis",
     "reason_risk",
     "unknown",
 }
@@ -106,6 +107,7 @@ def test_answer_budget_config_blocks_are_directly_readable(monkeypatch) -> None:
         assert config.generation["hard_max_tokens"] == 16384
         assert config.working_memory["max_effective_turns"] == 5
         assert config.query_policy["single_fact"]["candidate_k"] == 15
+        assert config.query_policy["analysis"]["max_output_tokens"] == 8192
         assert config.answer_strategy["map_reduce_enabled"] is False
     finally:
         get_app_config.cache_clear()

@@ -562,3 +562,36 @@ Markdown 默认旧路径会把整篇文件作为一个 `paragraph`，只在嵌�
 不会在查询时动态改写。关闭开关并重启 API 即恢复旧 `TextParser` 与旧切片器；
 目标字符数和重叠字符数由根 `.env` 的 `MARKDOWN_CHUNK_TARGET_CHARS`、
 `MARKDOWN_CHUNK_OVERLAP_CHARS` 调整。
+# Analysis Shadow 与 Routing Directive（AN-04/AN-05，2026-07-24）
+
+当 `FF_V2_ANALYSIS_SHADOW_V1=true` 时，EE-13 在同一次授权能力结果上完成
+Evidence 标准化、治理和充分性判定后，将请求内的
+`GovernedEvidenceBundle + EvidenceSufficiencyDecision` 交给被动 Analysis
+协调器。协调器依次运行 Handoff、Candidate、Verification 和 Snapshot，结果只
+写入管理员对照 Store，不改变 Legacy 答案、引用或 SSE。
+
+管理员可在“运行观测 -> 线上 Trace -> Analysis Shadow”查看阶段状态、Evidence
+覆盖、Verified Claims、比较矩阵、限制和 Evidence ID 绑定；页面还会按同一
+`request_id` 读取已有的安全 Query Log `answer_preview`，并与 Shadow 验证输出
+并排显示。两类记录保留期不同，旧预览缺失时只显示不可用，不影响 Shadow 审计。
+
+`FF_V2_ANALYSIS_DIRECTIVE_V1=true` 后，Routing 在不修改冻结
+`RoutePlan v1` 的前提下发布邻接的 `AnalysisDirectiveDecision v1` 与请求内
+`AnalysisDirective v1`。Directive 固定分析类型、受治理对象、维度选择策略、
+时间范围、输出形态、完整性策略和预算引用；它不读取 Evidence、不调用数据源或
+模型。正式 decision 为 `clarify` 或 `rejected` 时禁止降级到旧推断。
+
+通用比较请求使用 `shared_available` 维度策略，Analysis 只能在已准入的类型化
+Evidence 中求所有请求对象的共同维度，不得添加对象、重新解析原始问题或发起
+隐藏检索。旧 Routing 没有产生 decision 时才允许使用明确标记的
+`legacy_fallback`。管理员页面同时展示 Directive 来源、对象、维度策略、
+Evidence 实际维度、缺失项和最终验证结果，用于区分 Routing、Evidence 与
+Analysis 缺口。
+
+未来 LangGraph 节点只包装现有框架无关服务。checkpoint 只保存
+`analysis-directive-state.v1` 的 ref/hash/count/reason 安全投影，完整
+Directive 和 Evidence 仍停留在请求内受控制品边界。关闭
+`FF_V2_ANALYSIS_DIRECTIVE_V1` 并重启 API 即恢复 AN-04 的显式兼容 fallback；
+Legacy 答案、引用、SSE、RoutePlan 和数据控制均不改变。详细合同与架构审计见
+`docs/api/analysis_directive_v1.md` 和
+`docs/architecture/current_runtime_architecture_2026-07-24.md`。

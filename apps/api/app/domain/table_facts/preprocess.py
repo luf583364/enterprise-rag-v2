@@ -42,7 +42,14 @@ def preprocess_table(table: ParsedTable) -> ParsedTable:
         if r in title_rows or _is_blank_row(matrix[r]):
             continue
         cells = {headers[c]: matrix[r][c] for c in range(ncols) if headers[c]}
-        rows.append(ParsedTableRow(row_id=f"r{r}", cells=cells, source_span=f"{span_prefix}:r{r}"))
+        rows.append(
+            ParsedTableRow(
+                row_id=f"r{r}",
+                cells=cells,
+                source_span=f"{span_prefix}:r{r}",
+                page=table.page,
+            )
+        )
 
     return table.model_copy(
         update={

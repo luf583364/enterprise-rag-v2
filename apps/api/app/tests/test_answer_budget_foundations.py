@@ -82,6 +82,13 @@ def test_chat_api_persists_semantic_query_type_from_classifier(tmp_path: Path) -
         app.dependency_overrides.clear()
 
 
+def test_technical_route_analysis_uses_broad_analysis_budget_class() -> None:
+    query_class = classify_query("我国碳纤维主要生产厂商技术路线分析")
+
+    assert query_class.query_type == "analysis"
+    assert query_class.is_multi_entity is False
+
+
 class _FixedDocAnswerService:
     def stream_answer(self, query: str, kb_id: str, *, company: str | None = None) -> AnswerStream:
         del company
@@ -153,6 +160,48 @@ class _LegacyStreamingGenerator:
         yield "旧生成器回答"
 
 
+class _LengthThenStopGenerator:
+    def __init__(self) -> None:
+        self.calls: list[tuple[str, int]] = []
+
+    def stream_generate(
+        self,
+        prompt,
+        _evidence,
+        *,
+        max_tokens: int,
+        usage_sink: dict,
+    ):
+        self.calls.append((prompt, max_tokens))
+        if len(self.calls) == 1:
+            usage_sink.update(
+                prompt_tokens=100,
+                completion_tokens=max_tokens,
+                finish_reason="length",
+            )
+            yield "第一段尚未完成。"
+            return
+        usage_sink.update(
+            prompt_tokens=120,
+            completion_tokens=256,
+            finish_reason="stop",
+        )
+        yield "第二段完成结论。"
+
+
+class _AlwaysLengthGenerator:
+    def stream_generate(
+        self,
+        _prompt,
+        _evidence,
+        *,
+        max_tokens: int,
+        usage_sink: dict,
+    ):
+        usage_sink.update(completion_tokens=max_tokens, finish_reason="length")
+        yield "仍未完成。"
+
+
 class _NoConfigGenerator:
     def __init__(self) -> None:
         self.kwargs: dict | None = None
@@ -172,6 +221,16 @@ def _budgeted_answer_service(generator) -> AnswerService:
     )
 
 
+def _analysis_answer_service(generator) -> AnswerService:
+    return AnswerService(
+        _OneEvidenceRetrieval(),  # type: ignore[arg-type]
+        generator=generator,
+        generation_config={"default_max_tokens": 4096, "hard_max_tokens": 16384},
+        context_config={"model_context_limit": 128000, "safety_margin_tokens": 2000},
+        query_policy={"analysis": {"max_output_tokens": 8192}},
+    )
+
+
 def test_answer_service_passes_summary_budget_to_stream_generator() -> None:
     generator = _BudgetAwareGenerator()
     result = _budgeted_answer_service(generator).stream_answer(
@@ -185,6 +244,42 @@ def test_answer_service_passes_summary_budget_to_stream_generator() -> None:
     assert generator.kwargs["usage_sink"] is result.usage
     assert result.max_output_tokens == 8192
     assert result.prompt_tokens_estimate > 0
+
+
+def test_answer_service_continues_once_when_provider_reports_length() -> None:
+    generator = _LengthThenStopGenerator()
+    result = _analysis_answer_service(generator).stream_answer(
+        "分析技术路线",
+        "kb1",
+        query_type="analysis",
+    )
+
+    answer = "".join(result.chunks)
+
+    assert answer == "第一段尚未完成。\n第二段完成结论。"
+    assert [max_tokens for _prompt, max_tokens in generator.calls] == [8192, 8192]
+    assert "上一段回答因输出长度上限中止" in generator.calls[1][0]
+    assert result.usage["prompt_tokens"] == 220
+    assert result.usage["completion_tokens"] == 8448
+    assert result.usage["finish_reason"] == "stop"
+    assert result.usage["initial_finish_reason"] == "length"
+    assert result.usage["continuation_count"] == 1
+
+
+def test_answer_service_exposes_notice_when_bounded_continuation_is_still_truncated() -> None:
+    result = _analysis_answer_service(_AlwaysLengthGenerator()).stream_answer(
+        "分析技术路线",
+        "kb1",
+        query_type="analysis",
+    )
+
+    answer = "".join(result.chunks)
+
+    assert answer.count("仍未完成。") == 2
+    assert "回答已达到系统安全输出上限" in answer
+    assert result.usage["continuation_count"] == 1
+    assert result.usage["truncation_unresolved"] is True
+    assert result.usage["finish_reason"] == "length"
 
 
 def test_answer_service_typeerror_falls_back_for_legacy_stream_generator() -> None:

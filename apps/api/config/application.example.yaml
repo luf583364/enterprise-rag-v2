@@ -74,6 +74,10 @@ feature_flags:
   execution_evidence_comparison: false
   # EE-13 被动 Shadow；依赖可信路由、Comparison/Trace 和非生产档案，模板默认关闭且不得二次访问数据源或记忆。
   execution_evidence_shadow: false
+  # AN-04 Analysis 被动 Shadow；依赖 EE-13/SQLite/Observability，仅消费治理后 Evidence；模板默认关闭。
+  analysis_shadow_v1: false
+  # AN-05 Routing 正式 AnalysisDirective；依赖 QueryEnvelope/GoalRouting/RoutePlan，只发布语义意图和安全引用，不读取 Evidence；安全模板默认关闭。
+  analysis_directive_v1: false
   # QR-06 可信请求信封；依赖认证会话和运行版本，只冻结安全引用且不访问客户库；关闭后使用旧入口。
   query_envelope_v1: false
   # QR-08 语义目标路由；依赖唯一上下文、Goal 注册表和确定性槽位，不调用数据工具；关闭后使用旧路由。
@@ -123,6 +127,13 @@ execution_evidence_shadow:
   capabilities: []
   # 生产/客户 DB 槽位严禁加入；默认空集合会在 Adapter 前拒绝 DB 结果。
   safe_db_slots: []
+
+analysis_shadow:
+  # 安全模板只声明预算；真正开关和值来自根 .env。
+  retention_days: 30
+  max_claims: 256
+  max_comparison_cells: 4096
+  max_duration_ms: 15000
 
 pending_route_state:
   # 安全模板默认关闭；运行值仅从根 .env 读取。
@@ -292,6 +303,7 @@ query_policy:
   list: {candidate_k: 40, rerank_top_n: 30, context_top_n: 30, max_context_tokens: 16000, max_output_tokens: 4096, strategy: one_shot}
   table_aggregation: {candidate_k: 40, rerank_top_n: 30, context_top_n: 30, max_context_tokens: 16000, max_output_tokens: 4096, strategy: one_shot}
   summary: {candidate_k: 50, rerank_top_n: 40, context_top_n: 15, max_context_tokens: 20000, max_output_tokens: 8192, strategy: one_shot}
+  analysis: {candidate_k: 50, rerank_top_n: 40, context_top_n: 20, max_context_tokens: 24000, max_output_tokens: 8192, strategy: one_shot}
   reason_risk: {candidate_k: 20, rerank_top_n: 12, context_top_n: 8, max_context_tokens: 10000, max_output_tokens: 2048, strategy: one_shot}
   unknown: {candidate_k: 20, rerank_top_n: 12, context_top_n: 8, max_context_tokens: 10000, max_output_tokens: 2048, strategy: one_shot}
 

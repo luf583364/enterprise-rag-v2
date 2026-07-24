@@ -30,6 +30,12 @@ _POLICY = {
         "context_top_n": 4,
         "max_context_tokens": 6000,
     },
+    "comparison": {
+        "candidate_k": 40,
+        "rerank_top_n": 24,
+        "context_top_n": 4,
+        "max_context_tokens": 16000,
+    },
     "table_aggregation": {
         "candidate_k": 40,
         "rerank_top_n": 30,
@@ -199,6 +205,51 @@ def test_identifier_rows_remain_complete_beyond_default_context_top_n() -> None:
     assert len(pack.items) == 6
     assert {item.row_id for item in pack.items} == {f"r{index}" for index in range(6)}
     assert pack.context_default_top_n == 4
+    assert pack.context_selection_mode == "identifier_complete_rows"
+
+
+def test_multi_identifier_comparison_completes_rows_for_each_target() -> None:
+    rows = [
+        EvidenceItem(
+            text=(
+                "headers: 型号 / 规格 / 拉伸强度\n"
+                f"row: 型号={model}; 规格={spec}; 拉伸强度={strength}"
+            ),
+            score=1.0 - index * 0.01,
+            source_type="chunk",
+            kb_id="pdf",
+            file_id="standard",
+            table_id="performance-table",
+            row_id=f"{model}-{spec}",
+        )
+        for index, (model, spec, strength) in enumerate(
+            [
+                ("GQ3522", "1K", "3500"),
+                ("GQ3522", "3K", "3500"),
+                ("GQ3522", "6K", "3500"),
+                ("GM3035", "1K", "3000"),
+                ("GM3035", "3K", "3000"),
+                ("GM3035", "6K", "3000"),
+            ]
+        )
+    ]
+    service = RetrievalService(
+        _CapturingPlanner(rows),  # type: ignore[arg-type]
+        default_top_k=10,
+        query_policy=_POLICY,
+        context_config={"default_top_n": 4, "max_context_tokens": 16000},
+        identifier_hybrid_enabled=True,
+    )
+
+    pack = service.retrieve("对比GQ3522和GM3035的性能指标", "pdf")
+
+    assert len(pack.items) == 6
+    assert {
+        identifier
+        for item in pack.items
+        for identifier in ("GQ3522", "GM3035")
+        if identifier in item.text
+    } == {"GQ3522", "GM3035"}
     assert pack.context_selection_mode == "identifier_complete_rows"
 
 

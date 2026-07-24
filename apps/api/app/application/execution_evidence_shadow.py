@@ -23,6 +23,7 @@ from app.application.legacy_capability_projector import (
 )
 from app.application.single_invocation_bridge import SingleInvocationBridge
 from app.domain.agent_run.evidence import EvidenceRequirementSpec
+from app.domain.agent_run.evidence import GovernedEvidenceBundle
 from app.domain.agent_run.execution_plan import ExecutionNode, ExecutionPlan
 from app.domain.agent_run.execution_result import (
     BudgetUsage,
@@ -50,6 +51,7 @@ from app.domain.agent_run.execution_result import (
 )
 from app.domain.agent_run.models import ContextPacket
 from app.domain.agent_run.sufficiency import (
+    EvidenceSufficiencyDecision,
     EvidenceSufficiencyJudge,
     SufficiencyEvaluationContext,
 )
@@ -61,6 +63,7 @@ from app.domain.observability.execution_evidence_comparison import (
     ComparisonSideProjection,
     EvidenceGovernanceProjection,
     ExecutionEvidenceComparisonInput,
+    ExecutionEvidenceComparisonRecord,
 )
 from app.domain.observability.execution_evidence_trace import (
     ExecutionEvidenceTraceRecorder,
@@ -68,6 +71,10 @@ from app.domain.observability.execution_evidence_trace import (
 from app.domain.observability.sink import NullSink, ObservabilitySink
 from app.domain.query_routing.hashing import canonical_sha256
 from app.domain.query_routing.query_envelope import QueryEnvelope
+from app.domain.query_routing.analysis_directive import (
+    AnalysisDirective,
+    AnalysisDirectiveDecision,
+)
 from app.domain.query_routing.route_plan import RoutePlan
 from app.domain.query_routing.scope_grant import AuthorizedScopeGrant
 
@@ -80,6 +87,16 @@ class CapturedCapabilityResult:
     result: LegacyCapabilityResult
     duration_ms: int
     completed_at: datetime
+
+
+@dataclass(frozen=True)
+class ExecutionEvidenceShadowRunResult:
+    """Request-local artifacts for the next passive Shadow stage."""
+
+    comparison_record: ExecutionEvidenceComparisonRecord | None
+    evidence: GovernedEvidenceBundle
+    sufficiency: EvidenceSufficiencyDecision
+    legacy_projection: LegacyCapabilityProjection
 
 
 def capture_capability_result(
@@ -143,9 +160,12 @@ class ExecutionEvidenceShadow:
         route_plan: RoutePlan | None,
         grant: AuthorizedScopeGrant | None,
         context_packet: ContextPacket | None,
+        analysis_directive: AnalysisDirective | None = None,
+        analysis_directive_decision: AnalysisDirectiveDecision | None = None,
     ):
         """Never raises into the Legacy response path."""
 
+        del analysis_directive, analysis_directive_decision
         try:
             return self.observe(
                 observation,
@@ -158,6 +178,24 @@ class ExecutionEvidenceShadow:
             return None
 
     def observe(
+        self,
+        observation: CapturedCapabilityResult,
+        *,
+        envelope: QueryEnvelope | None,
+        route_plan: RoutePlan | None,
+        grant: AuthorizedScopeGrant | None,
+        context_packet: ContextPacket | None,
+    ):
+        result = self.run(
+            observation,
+            envelope=envelope,
+            route_plan=route_plan,
+            grant=grant,
+            context_packet=context_packet,
+        )
+        return result.comparison_record if result is not None else None
+
+    def run(
         self,
         observation: CapturedCapabilityResult,
         *,
@@ -370,7 +408,16 @@ class ExecutionEvidenceShadow:
             graph_hash=graph.graph_hash,
             created_at=datetime.now(UTC),
         )
-        return self._comparison.record_best_effort(comparison, graph=graph)
+        comparison_record = self._comparison.record_best_effort(
+            comparison,
+            graph=graph,
+        )
+        return ExecutionEvidenceShadowRunResult(
+            comparison_record=comparison_record,
+            evidence=bundle,
+            sufficiency=decision,
+            legacy_projection=legacy,
+        )
 
 
 @dataclass(frozen=True)

@@ -144,3 +144,22 @@ def test_agent_binds_llm_feedback_to_the_previous_user_question():
     assert plan.conversation_action == "correct_previous_answer"
     assert plan.effective_query == "介绍一下日本东丽"
     assert "correct_previous_answer" in plan.reason_tags
+
+
+def test_agent_resolves_governed_business_reference_from_previous_turn() -> None:
+    history = [
+        ChatTurn(role="user", content="查询订单RD3601803140042"),
+        ChatTurn(role="assistant", content="查到 1 条记录。"),
+    ]
+
+    plan = ConversationQueryAgent().plan(
+        "查询订单并解释该产品对应的技术标准",
+        history,
+        history,
+    )
+
+    assert plan.action == "rewrite"
+    assert plan.conversation_action == "continue_topic"
+    assert plan.rule_hit == "resolver_context"
+    assert "RD3601803140042" in plan.effective_query
+    assert "解释该产品对应的技术标准" in plan.effective_query

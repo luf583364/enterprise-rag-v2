@@ -6,7 +6,7 @@ from collections import Counter
 from dataclasses import dataclass
 
 from app.domain.retrieval.evidence import EvidenceItem
-from app.domain.retrieval.identifiers import extract_identifiers, identifier_match_fraction
+from app.domain.retrieval.identifiers import extract_identifiers, matched_identifiers
 from app.domain.retrieval.policy import RetrievalBudget
 from app.domain.tokens.estimator import estimate_tokens
 
@@ -74,13 +74,16 @@ class CoverageSelector:
 
         if not extract_identifiers(query):
             return selected
-        exact_rows = [
-            item
-            for item in candidates
-            if item.table_id
-            and item.row_id
-            and identifier_match_fraction(query, item.text) >= 1.0
-        ]
+        identifiers = extract_identifiers(query)
+        rows_by_identifier: dict[str, list[EvidenceItem]] = {
+            identifier: [] for identifier in identifiers
+        }
+        for item in candidates:
+            if not item.table_id or not item.row_id:
+                continue
+            for identifier in matched_identifiers(query, item.text):
+                rows_by_identifier[identifier].append(item)
+        exact_rows = _identifier_coverage_order(rows_by_identifier)
         selected_keys = {_item_key(item) for item in selected.items}
         if all(_item_key(item) in selected_keys for item in exact_rows):
             return selected
@@ -222,6 +225,20 @@ def _item_key(item: EvidenceItem) -> tuple[str, ...]:
         item.source_span or "",
         item.text,
     )
+
+
+def _identifier_coverage_order(
+    rows_by_identifier: dict[str, list[EvidenceItem]],
+) -> list[EvidenceItem]:
+    """Put one row per target first, then preserve complete target row groups."""
+
+    ordered: list[EvidenceItem] = []
+    for rows in rows_by_identifier.values():
+        if rows:
+            ordered.append(rows[0])
+    for rows in rows_by_identifier.values():
+        ordered.extend(rows[1:])
+    return ordered
 
 
 def _result(items: list[EvidenceItem]) -> SelectionResult:

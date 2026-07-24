@@ -19,6 +19,7 @@ SemanticQueryType = Literal[
     "list",
     "table_aggregation",
     "summary",
+    "analysis",
     "reason_risk",
     "unknown",
 ]
@@ -50,6 +51,7 @@ _SPEC_DETAIL_FOCUS_RE = re.compile(
 _COMPARISON_RE = re.compile(r"(比较|对比|相比|谁更|谁的.*更|哪个更|区别|差异)", re.I)
 _LIST_RE = re.compile(r"(全部|所有|分别|各自|哪些|列出|完整|都有哪些)")
 _SUMMARY_RE = re.compile(r"(总结|概括|综述|汇总|整体情况|概览)")
+_ANALYSIS_RE = re.compile(r"(分析|研判|评估|技术路线|竞争格局|竞争态势|优劣势|发展格局|产业格局)")
 _SOURCE_RE = re.compile(r"(来源|出处|依据|引用|参考|哪里来|哪来的)")
 _METHOD_RE = re.compile(r"(怎么|如何|怎样|方法|步骤|流程|操作)")
 _REASON_RISK_RE = re.compile(r"(为什么|为何|原因|风险|隐患|问题在哪)")
@@ -92,6 +94,8 @@ def classify_query(query: str, *, slots: Any | None = None) -> QueryClass:
         query_type = "list"
     elif signals := _matches(_SUMMARY_RE, text):
         query_type = "summary"
+    elif signals := _matches(_ANALYSIS_RE, text):
+        query_type = "analysis"
     elif signals := _matches(_SOURCE_RE, text):
         query_type = "source"
     elif signals := _matches(_METHOD_RE, text):

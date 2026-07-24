@@ -34,6 +34,43 @@ def test_resolves_same_year_compact_range_with_ri_and_zhi() -> None:
     assert resolved.time_range.end == date(2020, 3, 10)
 
 
+def test_resolves_same_month_compact_range_without_repeating_month() -> None:
+    resolved = resolve_time_expression(
+        "总结当前知识库7月20号-22号三天的内容",
+        reference_date=date(2026, 7, 24),
+        compact_same_year_ranges=True,
+    )
+
+    assert resolved.time_range is not None
+    assert resolved.time_range.period_type == "custom"
+    assert resolved.time_range.start == date(2026, 7, 20)
+    assert resolved.time_range.end == date(2026, 7, 22)
+    assert resolved.missing_slots == []
+
+
+def test_resolves_explicit_year_same_month_compact_range() -> None:
+    resolved = resolve_time_expression(
+        "总结2026年7月20日至22日的内容",
+        reference_date=date(2020, 4, 2),
+        compact_same_year_ranges=True,
+    )
+
+    assert resolved.time_range is not None
+    assert resolved.time_range.start == date(2026, 7, 20)
+    assert resolved.time_range.end == date(2026, 7, 22)
+
+
+def test_disabled_same_month_compact_range_fails_closed() -> None:
+    resolved = resolve_time_expression(
+        "总结当前知识库7月20号-22号三天的内容",
+        reference_date=date(2026, 7, 24),
+        compact_same_year_ranges=False,
+    )
+
+    assert resolved.time_range is None
+    assert resolved.missing_slots == ["time_range"]
+
+
 def test_disabled_compact_range_fails_closed_instead_of_widening_to_year() -> None:
     resolved = resolve_time_expression(
         "2020年3月5号-3月10号销售额",

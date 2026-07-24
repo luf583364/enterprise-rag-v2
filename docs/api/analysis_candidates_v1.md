@@ -1,0 +1,97 @@
+# Analysis Candidates v1
+
+状态：Batch 3 合同与确定性 Structural Strategy 已实现；尚未接入权威聊天主链。
+
+## 1. 目的
+
+Analysis Strategy 不直接产生“可信答案”，只产生等待验证的候选：
+
+```text
+AnalysisInputV1
+-> AnalysisStrategyPort
+-> AnalysisCandidateSetV1
+```
+
+Candidate Set 不能被 Delivery、报告或前端直接消费，必须先经过
+`ClaimVerifierV2`。
+
+## 2. Candidate Set
+
+```text
+AnalysisCandidateSetV1
+  candidate_set_id
+  analysis_input_ref/hash
+  strategy_ref
+  outcome
+  claims[]
+  comparison_matrices[]
+  calculations[]
+  budget_usage
+  limitations[]
+  reason_codes[]
+```
+
+Outcome：
+
+- `ready`
+- `ready_with_limitations`
+- `budget_exceeded`
+- `unsupported`
+
+`budget_exceeded` 和 `unsupported` 禁止携带部分 Claim、Matrix 或 Calculation，
+防止静默截断后继续生成看似完整的答案。
+
+## 3. Candidate Claim
+
+候选验证模式：
+
+- `exact_scalar`
+- `exact_excerpt`
+- `comparison_cell`
+- `registered_calculation`
+- `semantic_entailment`
+- `premise_bound_interpretation`
+
+Strategy 只能声明需要哪种验证，不能自行把 Candidate 标记为 Verified。
+
+## 4. Comparison Matrix
+
+对比 Strategy 必须先构造完整：
+
+```text
+requested subject_refs × requested dimension_ids
+```
+
+Cell 状态：
+
+| 状态 | 含义 |
+|---|---|
+| `supported` | 一个主体和维度有明确值及 Evidence |
+| `missing` | 没有值 |
+| `conflicted` | 同一主体和维度存在多个不同值 |
+| `ambiguous_subject` | Evidence 同时绑定多个主体，无法证明值属于哪个主体 |
+
+单个值绑定多个主体时，不得把该值复制到所有主体。Verifier 会把
+`ambiguous_subject` 转换为带明确原因的 verified missing cell。
+
+## 5. Budget
+
+`AnalysisBudgetUsageV1` 同时记录 required 和 produced 数量。Candidate Set
+校验实际 Claim/Cell 数量与 usage 一致。
+
+超过 `AnalysisBudget.max_claims` 或 `max_comparison_cells` 时：
+
+- outcome 为 `budget_exceeded`；
+- produced 数量为零；
+- 不返回部分结构；
+- 后续状态投影返回 Analysis Input，而不是进入 Delivery。
+
+`max_output_tokens` 属于后续 Delivery 预算；本合同不生成最终文本。
+
+## 6. LangGraph 边界
+
+Candidate Set 包含业务 Claim 和 Matrix，因此是请求生命周期内载荷，不进入普通
+checkpoint。普通图状态只保存 Candidate Set ArtifactRef/hash 和安全计数。
+
+领域合同禁止导入 LangGraph、LangChain、FastAPI、SQLAlchemy、Application 或
+Infrastructure。

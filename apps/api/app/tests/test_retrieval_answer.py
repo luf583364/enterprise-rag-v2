@@ -269,6 +269,26 @@ def test_answer_service_replaces_false_no_answer_when_evidence_exists():
     assert "自动生成结果与知识库证据不一致" in answer
 
 
+def test_partial_coverage_limitation_is_not_treated_as_global_evidence_conflict():
+    class _PartialCoverageGenerator:
+        def stream_generate(self, _prompt, _evidence):
+            yield "已检索到并总结了2026-07-22的内容。"
+            yield "知识库没有提供2026-07-23和2026-07-24的内容，因此这两天无法总结。"
+
+    service = AnswerService(
+        RetrievalService(_planner()),
+        generator=_PartialCoverageGenerator(),  # type: ignore[arg-type]
+    )
+
+    result = service.stream_answer("新创碳谷生产什么型号", "kb1")
+    answer = "".join(result.chunks)
+
+    assert result.evidence_answer_conflict is False
+    assert "2026-07-22" in answer
+    assert "2026-07-23" in answer
+    assert "自动生成结果与知识库证据不一致" not in answer
+
+
 def test_grounded_prompt_forbids_fabrication_and_lists_evidence():
     pack = _planner().plan("新创碳谷生产什么型号", "kb1")
     prompt = build_grounded_prompt("新创碳谷生产什么型号", pack)

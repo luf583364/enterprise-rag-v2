@@ -64,6 +64,13 @@ _CHINESE_DATE_RE = re.compile(
     r"((?:19|20)\d{2})\s*年\s*(\d{1,2})\s*月\s*(\d{1,2})\s*(?:日|号)?"
 )
 _MONTH_DAY_RE = re.compile(r"(?<!\d)(\d{1,2})\s*月\s*(\d{1,2})\s*(?:日|号)")
+_SAME_MONTH_DATE_RANGE_RE = re.compile(
+    r"(?:(?P<year>(?:19|20)\d{2})\s*年\s*)?"
+    r"(?P<month>\d{1,2})\s*月\s*"
+    r"(?P<start_day>\d{1,2})\s*(?:日|号)?\s*"
+    r"(?:到|至|-|~|—|–)\s*"
+    r"(?P<end_day>\d{1,2})\s*(?:日|号)?"
+)
 _SAME_YEAR_DATE_RANGE_RE = re.compile(
     r"((?:19|20)\d{2})\s*年\s*(\d{1,2})\s*月\s*(\d{1,2})\s*(?:日|号)?\s*"
     r"(?:到|至|[-~])\s*"
@@ -173,6 +180,23 @@ def resolve_time_expression(
     if same_year_range:
         # Fail closed while the capability is disabled. Falling through to the
         # generic year parser would silently widen 03-05..03-10 to all of 2020.
+        return TimeResolution(granularity=granularity, missing_slots=["time_range"])
+
+    same_month_range = _SAME_MONTH_DATE_RANGE_RE.search(normalized)
+    if same_month_range and compact_same_year_ranges:
+        year = int(same_month_range.group("year") or reference_date.year)
+        month = int(same_month_range.group("month"))
+        start = _safe_date(year, month, int(same_month_range.group("start_day")))
+        end = _safe_date(year, month, int(same_month_range.group("end_day")))
+        if end < start:
+            start, end = end, start
+        return TimeResolution(
+            time_range=TimeRange(period_type="custom", start=start, end=end),
+            granularity=granularity,
+        )
+    if same_month_range:
+        # Do not degrade the first month/day token to a single-day query while
+        # the compact-range capability is disabled.
         return TimeResolution(granularity=granularity, missing_slots=["time_range"])
 
     explicit_date = _ISO_DATE_RE.search(normalized) or _CHINESE_DATE_RE.search(

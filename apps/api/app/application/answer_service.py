@@ -232,18 +232,94 @@ def _stream_generator_text(
             yield from stream_generate(prompt, pack)
             return
         try:
-            yield from stream_generate(
+            # Preserve the original public sink identity for provider adapters
+            # and existing callers; continuation attempts use a separate sink
+            # and are merged into this one afterwards.
+            first_usage = usage_sink
+            first_chunks: list[str] = []
+            for chunk in stream_generate(
                 prompt,
                 pack,
                 max_tokens=budget.max_output_tokens,
-                usage_sink=usage_sink,
-            )
+                usage_sink=first_usage,
+            ):
+                if not chunk:
+                    continue
+                text = str(chunk)
+                first_chunks.append(text)
+                yield text
+            if not _is_length_finish(first_usage):
+                return
+            if budget.continuation_output_tokens > 0:
+                continuation_usage: dict = {}
+                continuation_chunks = [
+                    str(chunk)
+                    for chunk in stream_generate(
+                        _continuation_prompt(prompt, "".join(first_chunks)),
+                        pack,
+                        max_tokens=budget.continuation_output_tokens,
+                        usage_sink=continuation_usage,
+                    )
+                    if chunk
+                ]
+                usage_sink["initial_finish_reason"] = "length"
+                usage_sink["continuation_count"] = 1
+                _merge_generation_usage(usage_sink, continuation_usage)
+                if continuation_chunks:
+                    yield "\n"
+                    yield from continuation_chunks
+                if _is_length_finish(continuation_usage):
+                    usage_sink["truncation_unresolved"] = True
+                    yield _truncation_notice()
+            else:
+                usage_sink["truncation_unresolved"] = True
+                yield _truncation_notice()
+            return
         except TypeError:
             yield from stream_generate(prompt, pack)
         return
     yield from _chunk_text(
         _generate_text(generator, prompt, pack, budget=budget, usage_sink=usage_sink)
     )
+
+
+def _continuation_prompt(prompt: str, partial_answer: str) -> str:
+    bounded_partial = partial_answer[-12000:]
+    return (
+        f"{prompt}\n\n"
+        "上一段回答因输出长度上限中止。请只续写尚未完成的内容，不要重复已经给出的段落，"
+        "并确保最终结论完整。\n"
+        f"上一段回答末尾：\n{bounded_partial}\n"
+        "续写："
+    )
+
+
+def _is_length_finish(usage: Mapping[str, Any]) -> bool:
+    return str(usage.get("finish_reason") or "").lower() in {
+        "length",
+        "max_tokens",
+    }
+
+
+def _truncation_notice() -> str:
+    return "\n\n（回答已达到系统安全输出上限，仍有未展开内容；请缩小分析范围或继续追问。）"
+
+
+def _merge_generation_usage(target: dict, update: Mapping[str, Any]) -> None:
+    for key in ("prompt_tokens", "completion_tokens", "reasoning_tokens"):
+        value = update.get(key)
+        if isinstance(value, bool):
+            continue
+        try:
+            parsed = int(value)
+        except (TypeError, ValueError, OverflowError):
+            continue
+        if parsed >= 0:
+            target[key] = int(target.get(key) or 0) + parsed
+    for key in ("finish_reason", "model"):
+        value = update.get(key)
+        if isinstance(value, str) and value:
+            target[key] = value
 
 
 def _chunk_text(text: str, *, chunk_size: int = 64) -> Iterator[str]:
@@ -257,9 +333,12 @@ def _chunk_text(text: str, *, chunk_size: int = 64) -> Iterator[str]:
 # of error prevents the UI from showing a false negative while retaining the
 # cited evidence for review.
 _EVIDENCE_ANSWER_CONFLICT_RE = re.compile(
-    r"(?:未在知识库中找到|知识库中(?:没有|未找到)(?:相关|对应)|未找到(?:相关|对应)(?:信息|内容)|"
-    r"无法(?:从|依据).{0,24}(?:知识库|资料|证据).{0,24}(?:回答|确定|提供)|"
-    r"没有(?:提供|包含).{0,24}(?:信息|内容))"
+    r"^\s*(?:抱歉[，,：:\s]*)?(?:"
+    r"未在知识库中找到|"
+    r"知识库中(?:没有|未找到)(?:相关|对应)|"
+    r"未找到(?:相关|对应)(?:信息|内容)|"
+    r"无法(?:从|依据).{0,24}(?:知识库|资料|证据).{0,24}(?:回答|确定|提供)"
+    r")"
 )
 
 

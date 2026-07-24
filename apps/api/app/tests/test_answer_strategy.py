@@ -370,6 +370,22 @@ def test_map_reduce_gate_enabled_for_summary_strictly_over_threshold() -> None:
     assert decision.context_tokens > 100
 
 
+def test_map_reduce_gate_can_cover_broad_analysis_when_enabled() -> None:
+    items = _items(1, source_type="chunk")
+    items[0].text = "超长技术路线证据" * 100
+
+    decision = decide_answer_strategy(
+        _query_class("analysis"),
+        items,
+        config={
+            "map_reduce_enabled": True,
+            "map_reduce_context_token_threshold": 100,
+        },
+    )
+
+    assert decision.strategy == "map_reduce"
+
+
 def test_map_reduce_equal_threshold_and_non_summary_do_not_trigger() -> None:
     items = _items(1, source_type="chunk")
     items[0].text = "A" * 400  # estimator: exactly 100 tokens

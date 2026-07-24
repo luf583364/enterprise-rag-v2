@@ -7,7 +7,7 @@ from typing import Any, Mapping
 
 from app.domain.query.classifier import SemanticQueryType, classify_query
 
-_BROAD_QUERY_TYPES = {"introduction", "list", "summary"}
+_BROAD_QUERY_TYPES = {"introduction", "list", "summary", "analysis"}
 
 
 @dataclass(frozen=True)

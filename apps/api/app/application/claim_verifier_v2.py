@@ -1,0 +1,600 @@
+"""Deterministic verification of Analysis candidates against governed Evidence."""
+
+from __future__ import annotations
+
+from collections.abc import Iterable
+
+from app.domain.agent_run.analysis import AnalysisInputV1
+from app.domain.agent_run.analysis_candidates import (
+    AnalysisCandidateSetV1,
+    CandidateCalculationV1,
+    CandidateClaimV1,
+    CandidateComparisonCellV1,
+)
+from app.domain.agent_run.analysis_strategy_ports import (
+    CalculationVerifierPort,
+    SemanticEntailmentVerifierPort,
+)
+from app.domain.agent_run.analysis_verification import AnalysisVerificationResultV2
+from app.domain.agent_run.claims import (
+    CalculationLineageV2,
+    ClaimRejectionV2,
+    ComparisonCellV2,
+    ComparisonMatrixV2,
+    EvidenceReferenceV2,
+    VerifiedClaimV2,
+)
+from app.domain.agent_run.evidence import GovernedEvidenceItem
+from app.domain.agent_run.execution_result import ArtifactRef
+from app.domain.evidence.candidates import (
+    BusinessRecordContent,
+    DocumentSupportContent,
+    MetricObservationContent,
+)
+from app.domain.query_routing.hashing import canonical_sha256
+
+
+class ClaimVerifierV2:
+    def __init__(
+        self,
+        *,
+        semantic_verifier: SemanticEntailmentVerifierPort | None = None,
+        calculation_verifier: CalculationVerifierPort | None = None,
+    ) -> None:
+        self._semantic_verifier = semantic_verifier
+        self._calculation_verifier = calculation_verifier
+
+    def verify(
+        self,
+        analysis_input: AnalysisInputV1,
+        candidates: AnalysisCandidateSetV1,
+    ) -> AnalysisVerificationResultV2:
+        _validate_candidate_binding(analysis_input, candidates)
+        if candidates.outcome == "budget_exceeded":
+            return _terminal_result(
+                analysis_input,
+                candidates,
+                outcome="budget_exceeded",
+                reason_codes=candidates.reason_codes,
+            )
+        if candidates.outcome == "unsupported":
+            return _terminal_result(
+                analysis_input,
+                candidates,
+                outcome="refused",
+                reason_codes=candidates.reason_codes,
+            )
+
+        evidence = {item.evidence_id: item for item in analysis_input.evidence.items}
+        matrices, matrix_rejections = _verify_matrices(candidates, evidence)
+        calculations, calculation_rejections = self._verify_calculations(
+            candidates.calculations,
+            evidence,
+            analysis_input.evidence,
+        )
+        verified: list[VerifiedClaimV2] = []
+        rejected: list[ClaimRejectionV2] = [
+            *matrix_rejections,
+            *calculation_rejections,
+        ]
+        pending_interpretations: list[CandidateClaimV1] = []
+        matrix_by_id = {matrix.matrix_id: matrix for matrix in matrices}
+        calculation_ids = {item.calculation_id for item in calculations}
+
+        for claim in candidates.claims:
+            if claim.verification_mode == "premise_bound_interpretation":
+                pending_interpretations.append(claim)
+                continue
+            accepted, reason_code, refs = self._verify_claim(
+                claim,
+                evidence,
+                analysis_input.evidence,
+                matrix_by_id=matrix_by_id,
+                calculation_ids=calculation_ids,
+            )
+            if accepted:
+                verified.append(
+                    _verified_claim(
+                        claim,
+                        refs,
+                        reason_code=reason_code,
+                    )
+                )
+            else:
+                rejected.append(_rejection(claim, reason_code))
+
+        verified_by_id = {claim.claim_id: claim for claim in verified}
+        for claim in pending_interpretations:
+            premises = tuple(
+                verified_by_id[premise_id]
+                for premise_id in claim.premise_claim_ids
+                if premise_id in verified_by_id
+            )
+            if len(premises) != len(claim.premise_claim_ids):
+                rejected.append(_rejection(claim, "ANALYSIS_PREMISE_NOT_VERIFIED"))
+                continue
+            refs = _unique_evidence_refs(
+                reference for premise in premises for reference in premise.evidence_refs
+            )
+            verified_claim = _verified_claim(
+                claim,
+                refs,
+                reason_code="ANALYSIS_INTERPRETATION_PREMISES_VERIFIED",
+            )
+            verified.append(verified_claim)
+            verified_by_id[verified_claim.claim_id] = verified_claim
+
+        used_evidence_ids = {
+            reference.evidence_id for claim in verified for reference in claim.evidence_refs
+        }
+        for matrix in matrices:
+            used_evidence_ids.update(
+                evidence_id for cell in matrix.cells for evidence_id in cell.evidence_ids
+            )
+        for calculation in calculations:
+            used_evidence_ids.update(calculation.input_evidence_ids)
+        evidence_refs = tuple(
+            _evidence_ref(evidence[evidence_id])
+            for evidence_id in sorted(used_evidence_ids)
+            if evidence_id in evidence
+        )
+        limitations = list(candidates.limitations)
+        if rejected:
+            limitations.append("ANALYSIS_CANDIDATE_CLAIMS_REJECTED")
+        if any(cell.status != "supported" for matrix in matrices for cell in matrix.cells):
+            limitations.append("ANALYSIS_COMPARISON_HAS_UNRESOLVED_CELLS")
+        data_as_of = _data_as_of(
+            evidence[evidence_id] for evidence_id in used_evidence_ids if evidence_id in evidence
+        )
+        if data_as_of is None:
+            limitations.append("ANALYSIS_DATA_AS_OF_UNKNOWN")
+        limitations = list(dict.fromkeys(limitations))
+
+        has_output = bool(verified or matrices)
+        outcome = (
+            "refused"
+            if not has_output
+            else "verified_with_limitations"
+            if limitations
+            else "verified"
+        )
+        reasons = (
+            ("ANALYSIS_VERIFICATION_REFUSED",)
+            if outcome == "refused"
+            else (
+                ("ANALYSIS_VERIFIED_WITH_LIMITATIONS",) if limitations else ("ANALYSIS_VERIFIED",)
+            )
+        )
+        return _build_result(
+            analysis_input,
+            candidates,
+            outcome=outcome,
+            verified_claims=tuple(verified) if has_output else (),
+            rejected_claims=tuple(rejected),
+            comparison_matrices=matrices if has_output else (),
+            calculations=calculations if has_output else (),
+            evidence_refs=evidence_refs if has_output else (),
+            limitations=tuple(limitations) if has_output else (),
+            reason_codes=reasons,
+            data_as_of=data_as_of if has_output else None,
+        )
+
+    def _verify_claim(
+        self,
+        claim: CandidateClaimV1,
+        evidence: dict[str, GovernedEvidenceItem],
+        bundle,
+        *,
+        matrix_by_id: dict[str, ComparisonMatrixV2],
+        calculation_ids: set[str],
+    ) -> tuple[bool, str, tuple[EvidenceReferenceV2, ...]]:
+        referenced = tuple(
+            evidence[evidence_id] for evidence_id in claim.evidence_ids if evidence_id in evidence
+        )
+        if len(referenced) != len(claim.evidence_ids):
+            return False, "ANALYSIS_EVIDENCE_REFERENCE_MISSING", ()
+        refs = tuple(_evidence_ref(item) for item in referenced)
+        if claim.verification_mode == "exact_scalar":
+            supported = any(_exact_scalar_supported(claim, item) for item in referenced)
+            return (
+                supported,
+                (
+                    "ANALYSIS_EXACT_SCALAR_VERIFIED"
+                    if supported
+                    else "ANALYSIS_SCALAR_OR_SCOPE_NOT_BACKED"
+                ),
+                refs if supported else (),
+            )
+        if claim.verification_mode == "exact_excerpt":
+            supported = any(_exact_excerpt_supported(claim, item) for item in referenced)
+            return (
+                supported,
+                (
+                    "ANALYSIS_EXACT_EXCERPT_VERIFIED"
+                    if supported
+                    else "ANALYSIS_EXCERPT_OR_SCOPE_NOT_BACKED"
+                ),
+                refs if supported else (),
+            )
+        if claim.verification_mode == "comparison_cell":
+            matrix = matrix_by_id.get(claim.comparison_matrix_ref or "")
+            if matrix is None:
+                return False, "ANALYSIS_COMPARISON_MATRIX_NOT_VERIFIED", ()
+            matrix_ids = {evidence_id for cell in matrix.cells for evidence_id in cell.evidence_ids}
+            return (
+                True,
+                "ANALYSIS_COMPARISON_MATRIX_VERIFIED",
+                tuple(_evidence_ref(evidence[item_id]) for item_id in sorted(matrix_ids)),
+            )
+        if claim.verification_mode == "registered_calculation":
+            supported = claim.calculation_ref in calculation_ids
+            return (
+                supported,
+                (
+                    "ANALYSIS_REGISTERED_CALCULATION_VERIFIED"
+                    if supported
+                    else "ANALYSIS_CALCULATION_NOT_VERIFIED"
+                ),
+                refs if supported else (),
+            )
+        if claim.verification_mode == "semantic_entailment":
+            if self._semantic_verifier is None:
+                return False, "ANALYSIS_SEMANTIC_VERIFIER_UNAVAILABLE", ()
+            decision = self._semantic_verifier.verify(claim, bundle)
+            if not set(decision.evidence_ids) <= set(claim.evidence_ids):
+                return False, "ANALYSIS_SEMANTIC_VERIFIER_SCOPE_MISMATCH", ()
+            return (
+                decision.outcome == "supported",
+                decision.reason_code,
+                refs if decision.outcome == "supported" else (),
+            )
+        return False, "ANALYSIS_VERIFICATION_MODE_UNSUPPORTED", ()
+
+    def _verify_calculations(
+        self,
+        candidates: tuple[CandidateCalculationV1, ...],
+        evidence: dict[str, GovernedEvidenceItem],
+        bundle,
+    ) -> tuple[tuple[CalculationLineageV2, ...], list[ClaimRejectionV2]]:
+        verified: list[CalculationLineageV2] = []
+        rejected: list[ClaimRejectionV2] = []
+        for calculation in candidates:
+            if not set(calculation.input_evidence_ids) <= set(evidence):
+                rejected.append(
+                    ClaimRejectionV2(
+                        claim_id=f"calculation:{calculation.calculation_id}",
+                        statement_kind="calculation",
+                        text=calculation.formula_id,
+                        reason_code="ANALYSIS_CALCULATION_EVIDENCE_MISSING",
+                        evidence_ids=calculation.input_evidence_ids,
+                    )
+                )
+                continue
+            if self._calculation_verifier is None:
+                rejected.append(
+                    ClaimRejectionV2(
+                        claim_id=f"calculation:{calculation.calculation_id}",
+                        statement_kind="calculation",
+                        text=calculation.formula_id,
+                        reason_code="ANALYSIS_CALCULATION_VERIFIER_UNAVAILABLE",
+                        evidence_ids=calculation.input_evidence_ids,
+                    )
+                )
+                continue
+            decision = self._calculation_verifier.verify(
+                calculation,
+                bundle,
+            )
+            if decision.outcome != "supported":
+                rejected.append(
+                    ClaimRejectionV2(
+                        claim_id=f"calculation:{calculation.calculation_id}",
+                        statement_kind="calculation",
+                        text=calculation.formula_id,
+                        reason_code=decision.reason_code,
+                        evidence_ids=calculation.input_evidence_ids,
+                    )
+                )
+                continue
+            verified.append(
+                CalculationLineageV2(
+                    calculation_id=calculation.calculation_id,
+                    formula_id=calculation.formula_id,
+                    input_evidence_ids=calculation.input_evidence_ids,
+                    result=calculation.result,
+                    unit=calculation.unit,
+                )
+            )
+        return tuple(verified), rejected
+
+
+def _verify_matrices(
+    candidates: AnalysisCandidateSetV1,
+    evidence: dict[str, GovernedEvidenceItem],
+) -> tuple[tuple[ComparisonMatrixV2, ...], list[ClaimRejectionV2]]:
+    matrices: list[ComparisonMatrixV2] = []
+    rejected: list[ClaimRejectionV2] = []
+    for matrix in candidates.comparison_matrices:
+        cells: list[ComparisonCellV2] = []
+        valid = True
+        for cell in matrix.cells:
+            verified_cell = _verify_matrix_cell(cell, evidence)
+            if verified_cell is None:
+                valid = False
+                rejected.append(
+                    ClaimRejectionV2(
+                        claim_id=(
+                            f"matrix:{matrix.matrix_id}:{cell.subject_ref}:{cell.dimension_id}"
+                        ),
+                        statement_kind="comparison",
+                        text=f"{cell.subject_ref}/{cell.dimension_id}",
+                        reason_code="ANALYSIS_COMPARISON_CELL_NOT_BACKED",
+                        evidence_ids=cell.evidence_ids,
+                    )
+                )
+            else:
+                cells.append(verified_cell)
+        if valid:
+            matrices.append(
+                ComparisonMatrixV2(
+                    matrix_id=matrix.matrix_id,
+                    subject_refs=matrix.subject_refs,
+                    dimension_ids=matrix.dimension_ids,
+                    cells=tuple(cells),
+                )
+            )
+    return tuple(matrices), rejected
+
+
+def _verify_matrix_cell(
+    cell: CandidateComparisonCellV1,
+    evidence: dict[str, GovernedEvidenceItem],
+) -> ComparisonCellV2 | None:
+    if not set(cell.evidence_ids) <= set(evidence):
+        return None
+    if cell.status == "missing":
+        return ComparisonCellV2(
+            subject_ref=cell.subject_ref,
+            dimension_id=cell.dimension_id,
+            status="missing",
+            reason_code=cell.reason_code,
+        )
+    if cell.status == "ambiguous_subject":
+        if not all(
+            cell.subject_ref in evidence[item_id].candidate.subject_refs
+            and len(evidence[item_id].candidate.subject_refs) > 1
+            for item_id in cell.evidence_ids
+        ):
+            return None
+        return ComparisonCellV2(
+            subject_ref=cell.subject_ref,
+            dimension_id=cell.dimension_id,
+            status="missing",
+            reason_code="ANALYSIS_AMBIGUOUS_SUBJECT_BINDING",
+        )
+    observations = [
+        (item_id, value, unit)
+        for item_id in cell.evidence_ids
+        for value, unit in _subject_dimension_values(
+            evidence[item_id],
+            cell.subject_ref,
+            cell.dimension_id,
+        )
+    ]
+    if cell.status == "supported":
+        if not any(value == cell.value and unit == cell.unit for _, value, unit in observations):
+            return None
+        return ComparisonCellV2(
+            subject_ref=cell.subject_ref,
+            dimension_id=cell.dimension_id,
+            value=cell.value,
+            unit=cell.unit,
+            status="supported",
+            evidence_ids=cell.evidence_ids,
+        )
+    distinct = {canonical_sha256({"value": value, "unit": unit}) for _, value, unit in observations}
+    if len(distinct) < 2:
+        return None
+    return ComparisonCellV2(
+        subject_ref=cell.subject_ref,
+        dimension_id=cell.dimension_id,
+        status="conflicted",
+        evidence_ids=cell.evidence_ids,
+        reason_code=cell.reason_code,
+    )
+
+
+def _subject_dimension_values(
+    item: GovernedEvidenceItem,
+    subject_ref: str,
+    dimension_id: str,
+) -> tuple[tuple[object, str | None], ...]:
+    candidate = item.candidate
+    if candidate.subject_refs != (subject_ref,):
+        return ()
+    content = candidate.content
+    if isinstance(content, MetricObservationContent) and content.metric_id == dimension_id:
+        return ((content.value, content.unit),)
+    if isinstance(content, BusinessRecordContent) and dimension_id in content.values:
+        return ((content.values[dimension_id], None),)
+    return ()
+
+
+def _exact_scalar_supported(
+    claim: CandidateClaimV1,
+    item: GovernedEvidenceItem,
+) -> bool:
+    if not _scope_matches(claim, item):
+        return False
+    content = item.candidate.content
+    if isinstance(content, MetricObservationContent):
+        return (
+            content.metric_id == claim.metric_id
+            and content.value == claim.asserted_value
+            and content.unit == claim.unit
+        )
+    if isinstance(content, BusinessRecordContent):
+        return (
+            claim.metric_id in content.values
+            and content.values[claim.metric_id] == claim.asserted_value
+            and claim.unit is None
+        )
+    return False
+
+
+def _exact_excerpt_supported(
+    claim: CandidateClaimV1,
+    item: GovernedEvidenceItem,
+) -> bool:
+    return (
+        _scope_matches(claim, item)
+        and isinstance(item.candidate.content, DocumentSupportContent)
+        and claim.text in item.candidate.content.text
+    )
+
+
+def _scope_matches(claim: CandidateClaimV1, item: GovernedEvidenceItem) -> bool:
+    candidate = item.candidate
+    return (
+        claim.scope.subject_refs == candidate.subject_refs
+        and claim.scope.entity_refs == candidate.entity_refs
+        and claim.scope.period_start == candidate.temporal_scope.period_start
+        and claim.scope.period_end == candidate.temporal_scope.period_end
+        and claim.scope.data_as_of == candidate.freshness.data_as_of
+    )
+
+
+def _verified_claim(
+    claim: CandidateClaimV1,
+    evidence_refs: tuple[EvidenceReferenceV2, ...],
+    *,
+    reason_code: str,
+) -> VerifiedClaimV2:
+    return VerifiedClaimV2(
+        claim_id=claim.claim_id,
+        statement_kind=claim.statement_kind,
+        text=claim.text,
+        scope=claim.scope,
+        evidence_refs=evidence_refs,
+        calculation_ref=claim.calculation_ref,
+        comparison_matrix_ref=claim.comparison_matrix_ref,
+        premise_claim_ids=claim.premise_claim_ids,
+        verification_reason_code=reason_code,
+    )
+
+
+def _rejection(claim: CandidateClaimV1, reason_code: str) -> ClaimRejectionV2:
+    return ClaimRejectionV2(
+        claim_id=claim.claim_id,
+        statement_kind=claim.statement_kind,
+        text=claim.text,
+        reason_code=reason_code,
+        evidence_ids=claim.evidence_ids,
+    )
+
+
+def _evidence_ref(item: GovernedEvidenceItem) -> EvidenceReferenceV2:
+    return EvidenceReferenceV2(
+        evidence_id=item.evidence_id,
+        evidence_hash=item.evidence_hash,
+        requirement_id=item.candidate.requirement_binding.requirement_id,
+    )
+
+
+def _unique_evidence_refs(
+    refs: Iterable[EvidenceReferenceV2],
+) -> tuple[EvidenceReferenceV2, ...]:
+    by_id = {reference.evidence_id: reference for reference in refs}
+    return tuple(by_id[evidence_id] for evidence_id in sorted(by_id))
+
+
+def _data_as_of(items: Iterable[GovernedEvidenceItem]):
+    known = [
+        item.candidate.freshness.data_as_of
+        for item in items
+        if item.candidate.freshness.data_as_of is not None
+    ]
+    return min(known) if known else None
+
+
+def _validate_candidate_binding(
+    analysis_input: AnalysisInputV1,
+    candidates: AnalysisCandidateSetV1,
+) -> None:
+    if candidates.analysis_input_ref != ArtifactRef(
+        artifact_id=analysis_input.analysis_input_id,
+        revision=1,
+        artifact_hash=analysis_input.analysis_input_hash,
+    ):
+        raise ValueError("Analysis Candidate Set input ref mismatch")
+    if candidates.analysis_input_hash != analysis_input.analysis_input_hash:
+        raise ValueError("Analysis Candidate Set input hash mismatch")
+
+
+def _terminal_result(
+    analysis_input: AnalysisInputV1,
+    candidates: AnalysisCandidateSetV1,
+    *,
+    outcome: str,
+    reason_codes: tuple[str, ...],
+) -> AnalysisVerificationResultV2:
+    return _build_result(
+        analysis_input,
+        candidates,
+        outcome=outcome,
+        reason_codes=reason_codes,
+    )
+
+
+def _build_result(
+    analysis_input: AnalysisInputV1,
+    candidates: AnalysisCandidateSetV1,
+    *,
+    outcome: str,
+    verified_claims: tuple[VerifiedClaimV2, ...] = (),
+    rejected_claims: tuple[ClaimRejectionV2, ...] = (),
+    comparison_matrices: tuple[ComparisonMatrixV2, ...] = (),
+    calculations: tuple[CalculationLineageV2, ...] = (),
+    evidence_refs: tuple[EvidenceReferenceV2, ...] = (),
+    limitations: tuple[str, ...] = (),
+    reason_codes: tuple[str, ...],
+    data_as_of=None,
+) -> AnalysisVerificationResultV2:
+    fingerprint = canonical_sha256(
+        {
+            "analysis_input_hash": analysis_input.analysis_input_hash,
+            "candidate_set_hash": candidates.candidate_set_hash,
+            "outcome": outcome,
+            "verified_claims": [item.model_dump(mode="json") for item in verified_claims],
+            "rejected_claims": [item.model_dump(mode="json") for item in rejected_claims],
+            "matrices": [item.model_dump(mode="json") for item in comparison_matrices],
+            "calculations": [item.model_dump(mode="json") for item in calculations],
+            "limitations": limitations,
+            "reason_codes": reason_codes,
+            "data_as_of": data_as_of.isoformat() if data_as_of is not None else None,
+        }
+    )
+    return AnalysisVerificationResultV2(
+        verification_result_id=f"analysis-verification-{fingerprint[:24]}",
+        analysis_input_ref=ArtifactRef(
+            artifact_id=analysis_input.analysis_input_id,
+            revision=1,
+            artifact_hash=analysis_input.analysis_input_hash,
+        ),
+        analysis_input_hash=analysis_input.analysis_input_hash,
+        candidate_set_ref=ArtifactRef(
+            artifact_id=candidates.candidate_set_id,
+            revision=1,
+            artifact_hash=candidates.candidate_set_hash,
+        ),
+        candidate_set_hash=candidates.candidate_set_hash,
+        outcome=outcome,
+        verified_claims=verified_claims,
+        rejected_claims=rejected_claims,
+        comparison_matrices=comparison_matrices,
+        calculations=calculations,
+        evidence_refs=evidence_refs,
+        limitations=limitations,
+        reason_codes=reason_codes,
+        data_as_of=data_as_of,
+    )

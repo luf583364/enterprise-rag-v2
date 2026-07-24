@@ -49,6 +49,7 @@ class ParsedTableRow(BaseModel):
     row_id: str
     cells: dict[str, str]
     source_span: str | None = None
+    page: int | None = None
 
 
 class ParsedTable(BaseModel):

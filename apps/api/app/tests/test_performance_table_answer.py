@@ -155,6 +155,76 @@ def test_continuation_table_uses_structured_rows_without_same_page_title():
     assert "未提供" not in answer
 
 
+def test_multi_model_performance_query_renders_a_real_comparison():
+    gq_rows = [
+        _structured_row(
+            "GQ3522",
+            spec,
+            linear,
+            "3500~<4500",
+            "220~<260",
+            "≥1.5",
+            "1.78±0.02",
+            "≥91",
+            row_id=f"gq-{index}",
+        )
+        for index, (spec, linear) in enumerate(
+            (("1K", "66±3"), ("3K", "198±6")),
+            start=1,
+        )
+    ]
+    gm_rows = [
+        _structured_row(
+            "GM3035",
+            spec,
+            linear,
+            "3000~<3500",
+            "350~<400",
+            "≥0.8",
+            "1.81±0.02",
+            "≥98",
+            row_id=f"gm-{index}",
+        )
+        for index, (spec, linear) in enumerate(
+            (("1K", "61±3"), ("3K", "182±6")),
+            start=1,
+        )
+    ]
+
+    answer = render_performance_indicator_answer(
+        "对比GQ3522和GM3035两个型号的性能指标",
+        [*gq_rows, *gm_rows],
+    )
+
+    assert answer is not None
+    assert "| 型号 | 丝束规格与线密度 (g/km) |" in answer
+    assert "| GQ3522 | 1K: 66±3；3K: 198±6 | 3500~<4500 | 220~<260 |" in answer
+    assert "| GM3035 | 1K: 61±3；3K: 182±6 | 3000~<3500 | 350~<400 |" in answer
+    assert "主要差异" in answer
+    assert "拉伸强度：GQ3522=3500~<4500；GM3035=3000~<3500" in answer
+
+
+def test_multi_model_performance_query_never_returns_a_partial_first_target():
+    answer = render_performance_indicator_answer(
+        "对比GQ3522和GM3035两个型号的性能指标",
+        [
+            _structured_row(
+                "GQ3522",
+                "3K",
+                "198±6",
+                "3500~<4500",
+                "220~<260",
+                "≥1.5",
+                "1.78±0.02",
+                "≥91",
+                row_id="gq-only",
+            )
+        ],
+    )
+
+    assert answer is None
+
+
 def test_legacy_continuation_prose_renders_when_model_block_is_self_contained():
     page_text = _PAGE_TEXT.replace("表2 性能指标", "表2(续)").replace(
         "GQ3522", "GM3035"

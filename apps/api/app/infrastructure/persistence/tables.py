@@ -484,6 +484,24 @@ class ExecutionEvidenceComparisonRow(Base):
     expires_at: Mapped[str] = mapped_column(String(64), index=True)
 
 
+class AnalysisShadowComparisonRow(Base):
+    """Admin-only Evidence -> Analysis Shadow comparison."""
+
+    __tablename__ = "analysis_shadow_comparisons"
+
+    comparison_id: Mapped[str] = mapped_column(String(80), primary_key=True)
+    request_id: Mapped[str] = mapped_column(String(64), index=True)
+    trace_id: Mapped[str] = mapped_column(String(64), index=True)
+    agent_run_id: Mapped[str] = mapped_column(String(80), index=True)
+    analysis_kind: Mapped[str | None] = mapped_column(String(40), nullable=True, index=True)
+    capability_id: Mapped[str] = mapped_column(String(80), index=True)
+    verdict: Mapped[str] = mapped_column(String(48), index=True)
+    record_hash: Mapped[str] = mapped_column(String(80))
+    record_json: Mapped[dict[str, Any]] = mapped_column(JSON)
+    created_at: Mapped[str] = mapped_column(String(64), index=True)
+    expires_at: Mapped[str] = mapped_column(String(64), index=True)
+
+
 class PendingRouteStateRow(Base):
     """Safe QR-09 clarification state; raw query/history never enter this row."""
 

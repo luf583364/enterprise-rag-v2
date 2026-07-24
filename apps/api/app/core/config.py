@@ -108,6 +108,14 @@ class FeatureFlags(BaseSettings):
     # EE-13 passively translates the one already-authorized Legacy result into
     # Evidence v1. It never invokes a source or reads conversation memory.
     execution_evidence_shadow: bool = False
+    # AN-04 consumes the EE-13 governed Bundle in a passive Analysis Shadow and
+    # writes an admin-safe comparison. It never replaces Legacy delivery or
+    # invokes a source/model; off removes the Analysis observer and read API.
+    analysis_shadow_v1: bool = False
+    # AN-05 publishes a framework-neutral AnalysisDirective from governed
+    # RoutePlan semantics. It never reads Evidence or changes Legacy delivery;
+    # off removes the adjacent Routing artifact and keeps the AN-04 fallback.
+    analysis_directive_v1: bool = False
     ui: bool = False
     # Read-only, database-backed knowledge-base operations snapshot. It never
     # grants retrieval scope or mutates an index; off makes the console fail
@@ -180,6 +188,14 @@ class Settings(BaseSettings):
     # EE-11 ordinary comparison summaries contain only safe hashes/counts.
     execution_evidence_comparison_retention_days: int = Field(
         default=30, ge=1, le=365
+    )
+    analysis_shadow_retention_days: int = Field(default=30, ge=1, le=365)
+    analysis_shadow_max_claims: int = Field(default=256, ge=1, le=1024)
+    analysis_shadow_max_comparison_cells: int = Field(
+        default=4096, ge=1, le=16_384
+    )
+    analysis_shadow_max_duration_ms: int = Field(
+        default=15_000, ge=1, le=3_600_000
     )
     # EE-13 hard allowlist. Empty means no capability may enter Shadow even
     # when the feature switch is enabled.

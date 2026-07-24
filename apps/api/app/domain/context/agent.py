@@ -11,7 +11,10 @@ from app.domain.db.slots import extract_slots
 from app.schemas.chat import ChatTurn
 
 _AMBIGUOUS_PRONOUN_RE = re.compile(r"^(?:它|它们|那个|这个)呢?[？?]?$|^(?:它|它们|那个|这个)[？?]$")
-_CONTEXT_DEPENDENT_RE = re.compile(r"(?:它|它们|那个|这个|上述|上面|前面|继续|刚才|上个)")
+_CONTEXT_DEPENDENT_RE = re.compile(
+    r"(?:它|它们|那个|这个|该(?:订单|产品|记录|对象)|此(?:订单|产品|记录|对象)|"
+    r"上述|上面|前面|继续|刚才|上个)"
+)
 _DISTANT_FOLLOWUP_RE = re.compile(r"(?:最开始|第一个).*(?:那个|产品|公司|问题)")
 _META_PHRASES = ("我最开始问的", "我第一个问的", "那个", "哪些", "什么", "请问")
 

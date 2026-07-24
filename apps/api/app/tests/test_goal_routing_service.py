@@ -138,6 +138,7 @@ def _service(
     scope_enabled: bool = True,
     agent_registry_name: str = "agent_run_registry.example.yaml",
     reference_date: date = date(2026, 7, 20),
+    compact_date_range_enabled: bool = False,
     relative_time_enabled: bool = False,
 ):
     goal_registry, agent_registry = _registries(agent_registry_name)
@@ -146,6 +147,7 @@ def _service(
         agent_registry=agent_registry,
         semantic_understanding=SemanticUnderstanding(model),
         reference_date=reference_date,
+        compact_date_range_enabled=compact_date_range_enabled,
         relative_time_enabled=relative_time_enabled,
         goal_routing_enabled=goal_enabled,
         authorized_scope_enabled=scope_enabled,
@@ -358,6 +360,50 @@ def test_knowledge_time_scope_uses_request_date_not_business_source_cutoff(
     assert result.scope_intent.time_scope == expected_scope
     assert result.goals[0].evidence_requirements[0].time_scope == expected_scope
     assert "KNOWLEDGE_REQUEST_TIME_REFERENCE" in result.reason_codes
+
+
+def test_same_month_compact_range_reaches_knowledge_scope_end_to_end() -> None:
+    query = "总结当前知识库7月20号-22号三天的内容"
+    resources = RequestedResources(knowledge_base_ids=("pdf",))
+    envelope = _envelope(
+        query,
+        workspace_preference="knowledge",
+        requested_resources=resources,
+    )
+    envelope = envelope.model_copy(
+        update={
+            "request_context": envelope.request_context.model_copy(
+                update={
+                    "received_at": datetime(
+                        2026,
+                        7,
+                        24,
+                        3,
+                        46,
+                        tzinfo=UTC,
+                    )
+                }
+            )
+        }
+    )
+
+    result = _service(
+        _Model(TimeoutError("timeout")),
+        agent_registry_name="agent_run_registry.smoke.yaml",
+        reference_date=date(2020, 4, 2),
+        compact_date_range_enabled=True,
+        relative_time_enabled=True,
+    ).route(
+        packet=_packet(query, workspace_mode="knowledge"),
+        envelope=envelope,
+    )
+
+    assert result.status == "proceed"
+    assert result.scope_intent is not None
+    assert result.scope_intent.time_scope == "2026-07-20/2026-07-22"
+    assert result.goals[0].evidence_requirements[0].time_scope == (
+        "2026-07-20/2026-07-22"
+    )
 
 
 def test_yesterday_knowledge_query_builds_governed_route_plan_end_to_end() -> None:
@@ -604,6 +650,103 @@ def test_deterministic_business_identifier_outranks_explicit_knowledge_scope() -
     assert intent.workspace == "business"
     assert intent.knowledge_base_ids == ()
     assert "KNOWLEDGE_RESOURCE_INTENT_NOT_APPLICABLE" in intent.reason_codes
+
+
+def test_model_failure_does_not_silently_drop_second_compound_goal() -> None:
+    model = _Model(TimeoutError("timeout"))
+    query = "查询订单RD3601803140042并解释该产品对应的技术标准"
+
+    result = _service(model).route(
+        packet=_packet(query, workspace_mode="knowledge"),
+        envelope=_envelope(
+            query,
+            workspace_preference="knowledge",
+            requested_resources=RequestedResources(
+                knowledge_base_ids=("kb_default",)
+            ),
+        ),
+    )
+
+    assert result.status == "clarify"
+    assert result.goals == ()
+    assert result.reason_codes == ("SEMANTIC_CANDIDATE_UNAVAILABLE",)
+    assert result.missing_requirements == ("semantic_understanding",)
+
+
+def test_business_identifier_constrains_slot_without_dropping_knowledge_goal() -> None:
+    query = "查询订单RD3601803140042并解释该产品对应的技术标准"
+    semantic_response = {
+        "workspace_candidate": "knowledge",
+        "task_candidate": "knowledge.question_answer",
+        "capability_candidates": [],
+        "entity_mentions": [],
+        "time_expression": None,
+        "goal_candidates": [
+            {
+                "candidate_id": "technical-standard",
+                "ordinal": 1,
+                "goal_type": "knowledge.question_answer",
+                "objective": "解释订单产品对应的技术标准",
+                "standalone_query": query,
+                "entity_mentions": [],
+                "time_expression": None,
+                "slot_candidates": [],
+                "depends_on_candidate_ids": [],
+                "confidence": 0.95,
+            }
+        ],
+        "desired_output": "answer",
+        "deliverable_spec": {
+            "response_mode": "answer_only",
+            "report_mode": "none",
+        },
+        "missing_information": [],
+        "confidence": 0.95,
+    }
+    envelope = _envelope(
+        query,
+        workspace_preference="knowledge",
+        requested_resources=RequestedResources(knowledge_base_ids=("kb_default",)),
+    )
+
+    result = _service(_Model(semantic_response)).route(
+        packet=_packet(query, workspace_mode="knowledge"),
+        envelope=envelope,
+    )
+
+    assert result.status == "proceed"
+    assert [goal.goal_type for goal in result.goals] == [
+        "business.order.lookup",
+        "knowledge.question_answer",
+    ]
+    assert len(result.goals[0].resolved_slot_refs) == 1
+    assert result.goals[0].resolved_slot_refs[0].startswith(
+        "slot:business_identifier:"
+    )
+    assert "RD3601803140042" not in result.goals[0].resolved_slot_refs[0]
+    assert "DETERMINISTIC_GOAL_AUGMENTED" in result.reason_codes
+
+    goal_registry, _ = _registries()
+    planned = RoutePlanService(
+        goal_routing=_service(_Model(semantic_response)),
+        validator=RoutePlanValidator(goal_registry),
+        clarification=None,
+        pending_enabled=False,
+        clock=lambda: NOW,
+    ).plan(
+        packet=_packet(query, workspace_mode="knowledge"),
+        envelope=envelope,
+    )
+    assert planned.plan is not None
+    intent = LegacyExecutionIntentAdapter(
+        RoutePlanValidator(goal_registry),
+        clock=lambda: NOW,
+    ).adapt(
+        plan=planned.plan,
+        grant=planned.grant,
+        envelope=envelope,
+    )
+    assert intent.route == "hybrid"
 
 
 def test_full_authorization_denial_returns_safe_reject() -> None:

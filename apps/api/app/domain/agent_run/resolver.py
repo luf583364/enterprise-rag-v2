@@ -85,11 +85,13 @@ class DeterministicResolver:
         entity_registry: ApprovedEntityRegistry | None = None,
         source_binding_registry: ApprovedSourceBindingRegistry | None = None,
         reference_date: date,
+        compact_date_range_enabled: bool = False,
         relative_time_enabled: bool = False,
     ) -> None:
         self._entity_registry = entity_registry or EmptyEntityRegistry()
         self._source_binding_registry = source_binding_registry or EmptySourceBindingRegistry()
         self._reference_date = reference_date
+        self._compact_date_range_enabled = compact_date_range_enabled
         self._relative_time_enabled = relative_time_enabled
 
     def resolve(
@@ -129,12 +131,14 @@ class DeterministicResolver:
         query_time_resolution = resolve_time_expression(
             packet.effective_query,
             reference_date=self._reference_date,
+            compact_same_year_ranges=self._compact_date_range_enabled,
             relative_periods=self._relative_time_enabled,
         )
         candidate_time_expression = _candidate_time_expression(candidate)
         candidate_time_resolution = resolve_time_expression(
             candidate_time_expression,
             reference_date=self._reference_date,
+            compact_same_year_ranges=self._compact_date_range_enabled,
             relative_periods=self._relative_time_enabled,
         )
         time_resolution = (

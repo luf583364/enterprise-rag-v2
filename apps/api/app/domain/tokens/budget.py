@@ -20,6 +20,7 @@ class GenerationBudget:
     max_output_tokens: int
     prompt_tokens_estimate: int
     clamped: bool
+    continuation_output_tokens: int
 
 
 def build_generation_budget(
@@ -44,10 +45,16 @@ def build_generation_budget(
     prompt_estimate = estimate_tokens(prompt)
     available = model_context_limit - prompt_estimate - safety_margin
     max_output = max(_MIN_OUTPUT_TOKENS, min(desired, hard_max, available))
+    total_output_limit = max(_MIN_OUTPUT_TOKENS, min(hard_max, available))
+    continuation_output = max(
+        0,
+        min(max_output, total_output_limit - max_output),
+    )
     return GenerationBudget(
         max_output_tokens=max_output,
         prompt_tokens_estimate=prompt_estimate,
         clamped=max_output < desired,
+        continuation_output_tokens=continuation_output,
     )
 
 

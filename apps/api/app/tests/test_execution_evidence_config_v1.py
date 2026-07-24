@@ -7,6 +7,7 @@ import pytest
 import yaml
 
 from app.application.container import (
+    build_analysis_shadow_comparison_runtime,
     build_execution_evidence_comparison_runtime,
     build_execution_evidence_shadow_runtime,
     validate_query_routing_runtime_dependencies,
@@ -25,6 +26,10 @@ _FLAG_ENV = "FF_V2_EXECUTION_EVIDENCE_COMPARISON"
 _FLAG_FIELD = "execution_evidence_comparison"
 _SHADOW_FLAG_ENV = "FF_V2_EXECUTION_EVIDENCE_SHADOW"
 _SHADOW_FLAG_FIELD = "execution_evidence_shadow"
+_ANALYSIS_SHADOW_FLAG_ENV = "FF_V2_ANALYSIS_SHADOW_V1"
+_ANALYSIS_SHADOW_FLAG_FIELD = "analysis_shadow_v1"
+_ANALYSIS_DIRECTIVE_FLAG_ENV = "FF_V2_ANALYSIS_DIRECTIVE_V1"
+_ANALYSIS_DIRECTIVE_FLAG_FIELD = "analysis_directive_v1"
 _SHADOW_ALLOWLIST = (
     "business_lookup,knowledge_search,descriptive_analytics"
 )
@@ -36,15 +41,26 @@ def test_comparison_flag_defaults_off_and_retention_defaults_30_days() -> None:
 
     assert flags.execution_evidence_comparison is False
     assert flags.execution_evidence_shadow is False
+    assert flags.analysis_shadow_v1 is False
+    assert flags.analysis_directive_v1 is False
     assert settings.execution_evidence_comparison_retention_days == 30
     assert settings.execution_evidence_shadow_capabilities == ""
     assert settings.execution_evidence_shadow_safe_db_slots == ""
+    assert settings.analysis_shadow_retention_days == 30
+    assert settings.analysis_shadow_max_claims == 256
+    assert settings.analysis_shadow_max_comparison_cells == 4096
+    assert settings.analysis_shadow_max_duration_ms == 15_000
 
 
 def test_local_intended_flag_can_be_enabled_explicitly(monkeypatch) -> None:
     monkeypatch.setenv(_FLAG_ENV, "true")
+    monkeypatch.setenv(_ANALYSIS_SHADOW_FLAG_ENV, "true")
+    monkeypatch.setenv(_ANALYSIS_DIRECTIVE_FLAG_ENV, "true")
 
-    assert FeatureFlags(_env_file=None).execution_evidence_comparison is True
+    flags = FeatureFlags(_env_file=None)
+    assert flags.execution_evidence_comparison is True
+    assert flags.analysis_shadow_v1 is True
+    assert flags.analysis_directive_v1 is True
 
 
 def test_enabled_comparison_requires_sqlite_observability_and_trace() -> None:
@@ -114,6 +130,62 @@ def test_enabled_shadow_requires_the_complete_trusted_runtime() -> None:
         )
     with pytest.raises(RuntimeError, match="requires SQLite"):
         validate_query_routing_runtime_dependencies(safe, persistence_backend="memory")
+
+
+def test_analysis_shadow_requires_governed_shadow_route_and_observability() -> None:
+    safe = FeatureFlags(
+        _env_file=None,
+        analysis_shadow_v1=True,
+        authorized_scope_grant=True,
+        conversation_memory_actions=True,
+        execution_evidence_comparison=True,
+        execution_evidence_shadow=True,
+        goal_routing_v1=True,
+        observability=True,
+        pending_route_state=True,
+        query_envelope_v1=True,
+        route_plan_v1=True,
+        shared_context_tool=True,
+        trace_lineage=True,
+    )
+    validate_query_routing_runtime_dependencies(safe, persistence_backend="sqlite")
+
+    for missing in (
+        "execution_evidence_shadow",
+        "execution_evidence_comparison",
+        "observability",
+        "route_plan_v1",
+        "trace_lineage",
+    ):
+        with pytest.raises(RuntimeError):
+            validate_query_routing_runtime_dependencies(
+                safe.model_copy(update={missing: False}),
+                persistence_backend="sqlite",
+            )
+    with pytest.raises(RuntimeError, match="requires SQLite"):
+        validate_query_routing_runtime_dependencies(safe, persistence_backend="memory")
+
+
+def test_analysis_directive_requires_the_trusted_routing_runtime() -> None:
+    safe = FeatureFlags(
+        _env_file=None,
+        analysis_directive_v1=True,
+        authorized_scope_grant=True,
+        conversation_memory_actions=True,
+        goal_routing_v1=True,
+        pending_route_state=True,
+        query_envelope_v1=True,
+        route_plan_v1=True,
+        shared_context_tool=True,
+    )
+    validate_query_routing_runtime_dependencies(safe, persistence_backend="sqlite")
+
+    for missing in ("goal_routing_v1", "query_envelope_v1", "route_plan_v1"):
+        with pytest.raises(RuntimeError):
+            validate_query_routing_runtime_dependencies(
+                safe.model_copy(update={missing: False}),
+                persistence_backend="sqlite",
+            )
 
 
 def test_shadow_runtime_builder_is_real_disabled_and_non_production_only() -> None:
@@ -189,6 +261,19 @@ def test_container_runtime_builder_has_real_enabled_and_disabled_boundaries(
     assert store is not None
     assert service is not None
 
+    analysis_store, analysis_service = build_analysis_shadow_comparison_runtime(
+        enabled=False,
+        session_factory=None,
+    )
+    assert analysis_store is None
+    assert analysis_service is None
+    analysis_store, analysis_service = build_analysis_shadow_comparison_runtime(
+        enabled=True,
+        session_factory=make_session_factory(engine),
+    )
+    assert analysis_store is not None
+    assert analysis_service is not None
+
 
 def test_flag_and_retention_are_synchronized_across_all_config_surfaces() -> None:
     root_env = (_ROOT / ".env").read_text(encoding="utf-8")
@@ -202,18 +287,34 @@ def test_flag_and_retention_are_synchronized_across_all_config_surfaces() -> Non
 
     assert f"{_FLAG_ENV}=true" in root_env
     assert f"{_SHADOW_FLAG_ENV}=true" in root_env
+    assert f"{_ANALYSIS_SHADOW_FLAG_ENV}=true" in root_env
+    assert f"{_ANALYSIS_DIRECTIVE_FLAG_ENV}=true" in root_env
     assert f"EXECUTION_EVIDENCE_SHADOW_CAPABILITIES={_SHADOW_ALLOWLIST}" in root_env
     assert "EXECUTION_EVIDENCE_SHADOW_SAFE_DB_SLOTS=" in root_env
     assert "EXECUTION_EVIDENCE_COMPARISON_RETENTION_DAYS=30" in root_env
+    assert "ANALYSIS_SHADOW_RETENTION_DAYS=30" in root_env
+    assert "ANALYSIS_SHADOW_MAX_CLAIMS=256" in root_env
+    assert "ANALYSIS_SHADOW_MAX_COMPARISON_CELLS=4096" in root_env
+    assert "ANALYSIS_SHADOW_MAX_DURATION_MS=15000" in root_env
     assert f"{_FLAG_ENV}=false" in example_env
     assert f"{_SHADOW_FLAG_ENV}=false" in example_env
+    assert f"{_ANALYSIS_SHADOW_FLAG_ENV}=false" in example_env
+    assert f"{_ANALYSIS_DIRECTIVE_FLAG_ENV}=false" in example_env
     assert "EXECUTION_EVIDENCE_SHADOW_CAPABILITIES=" in example_env
     assert "EXECUTION_EVIDENCE_SHADOW_SAFE_DB_SLOTS=" in example_env
     assert "EXECUTION_EVIDENCE_COMPARISON_RETENTION_DAYS=30" in example_env
+    assert "ANALYSIS_SHADOW_RETENTION_DAYS=30" in example_env
+    assert "ANALYSIS_SHADOW_MAX_CLAIMS=256" in example_env
+    assert "ANALYSIS_SHADOW_MAX_COMPARISON_CELLS=4096" in example_env
+    assert "ANALYSIS_SHADOW_MAX_DURATION_MS=15000" in example_env
     assert local_yaml["feature_flags"][_FLAG_FIELD] is True
     assert local_yaml["feature_flags"][_SHADOW_FLAG_FIELD] is True
+    assert local_yaml["feature_flags"][_ANALYSIS_SHADOW_FLAG_FIELD] is True
+    assert local_yaml["feature_flags"][_ANALYSIS_DIRECTIVE_FLAG_FIELD] is True
     assert example_yaml["feature_flags"][_FLAG_FIELD] is False
     assert example_yaml["feature_flags"][_SHADOW_FLAG_FIELD] is False
+    assert example_yaml["feature_flags"][_ANALYSIS_SHADOW_FLAG_FIELD] is False
+    assert example_yaml["feature_flags"][_ANALYSIS_DIRECTIVE_FLAG_FIELD] is False
     assert local_yaml[_FLAG_FIELD]["retention_days"] == 30
     assert example_yaml[_FLAG_FIELD]["retention_days"] == 30
     assert local_yaml[_SHADOW_FLAG_FIELD]["capabilities"] == [
@@ -224,3 +325,8 @@ def test_flag_and_retention_are_synchronized_across_all_config_surfaces() -> Non
     assert example_yaml[_SHADOW_FLAG_FIELD]["capabilities"] == []
     assert local_yaml[_SHADOW_FLAG_FIELD]["safe_db_slots"] == []
     assert example_yaml[_SHADOW_FLAG_FIELD]["safe_db_slots"] == []
+    assert local_yaml["analysis_shadow"]["retention_days"] == 30
+    assert local_yaml["analysis_shadow"]["max_claims"] == 256
+    assert local_yaml["analysis_shadow"]["max_comparison_cells"] == 4096
+    assert local_yaml["analysis_shadow"]["max_duration_ms"] == 15_000
+    assert example_yaml["analysis_shadow"] == local_yaml["analysis_shadow"]

@@ -26,6 +26,7 @@ from app.domain.ingestion.parsers.base import (
     SourceType,
 )
 from app.domain.ingestion.parsers.router import ParserRouter
+from app.domain.ingestion.table_continuation import link_continued_tables
 from app.domain.retrieval.chunker import (
     DEFAULT_MAX_CHARS,
     chunk_document,
@@ -125,7 +126,10 @@ class IngestionService:
             # Real XLSX/DOCX parsers emit raw_matrix with rows=[]; preprocess
             # before rendering text evidence so table knowledge cannot vanish
             # when TableFact inference falls back or waits for review.
-            preprocessed_tables = [preprocess_table(table) for table in doc.tables]
+            preprocessed_tables = link_continued_tables(
+                [preprocess_table(table) for table in doc.tables],
+                doc.blocks,
+            )
             preprocessed_doc = doc.model_copy(update={"tables": preprocessed_tables})
             prose_doc = preprocessed_doc.model_copy(update={"tables": []})
             knowledge_metadata = (

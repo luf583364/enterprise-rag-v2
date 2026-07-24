@@ -49,7 +49,7 @@ def render_table_text_records(
                     file_name=file_name,
                     chunk_type="table_text",
                     source_type=ctx.source_type if ctx else None,
-                    page=table.page,
+                    page=row.page if row.page is not None else table.page,
                     sheet_name=ctx.sheet_name if ctx else None,
                     table_id=table.table_id,
                     row_id=row.row_id,

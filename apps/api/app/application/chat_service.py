@@ -1538,6 +1538,14 @@ def _observe_answer_usage(query_log: _QueryLogState | None, result: AnswerStream
     query_log.prompt_tokens += _nonnegative_int(usage.get("prompt_tokens"))
     query_log.completion_tokens += _nonnegative_int(usage.get("completion_tokens"))
     query_log.reasoning_tokens += _nonnegative_int(usage.get("reasoning_tokens"))
+    if _nonnegative_int(usage.get("continuation_count")) > 0:
+        reason = "ANSWER_CONTINUED_AFTER_LENGTH"
+        if reason not in query_log.reason_codes:
+            query_log.reason_codes.append(reason)
+    if usage.get("truncation_unresolved") is True:
+        reason = "ANSWER_OUTPUT_LIMIT_REACHED"
+        if reason not in query_log.reason_codes:
+            query_log.reason_codes.append(reason)
     finish_reason = usage.get("finish_reason")
     if isinstance(finish_reason, str) and finish_reason:
         if finish_reason == "length" or query_log.finish_reason != "length":
@@ -1609,6 +1617,10 @@ def _record_execution_evidence_shadow_safely(
                 route_plan=plan,
                 grant=grant,
                 context_packet=context_packet,
+                analysis_directive=route_planning.analysis_directive,
+                analysis_directive_decision=(
+                    route_planning.analysis_directive_decision
+                ),
             )
     except Exception:
         # Shadow is observational. A broken adapter/test double must not alter

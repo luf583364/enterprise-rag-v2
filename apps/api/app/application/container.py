@@ -145,6 +145,19 @@ def validate_query_routing_runtime_dependencies(
         raise RuntimeError("RoutePlan main path requires bounded pending route state")
     if flags.route_plan_shadow and not flags.observability:
         raise RuntimeError("RoutePlan shadow requires observability")
+    if flags.analysis_directive_v1:
+        directive_requirements = {
+            "goal_routing_v1": flags.goal_routing_v1,
+            "query_envelope_v1": flags.query_envelope_v1,
+            "route_plan_v1": flags.route_plan_v1,
+        }
+        missing = sorted(
+            name for name, enabled in directive_requirements.items() if not enabled
+        )
+        if missing:
+            raise RuntimeError(
+                "Analysis Directive missing dependencies: " + ",".join(missing)
+            )
 
     if flags.dynamic_kb_scope_catalog:
         catalog_requirements = {
@@ -192,6 +205,25 @@ def validate_query_routing_runtime_dependencies(
             )
         if persistence_backend != "sqlite":
             raise RuntimeError("Execution/Evidence Shadow requires SQLite persistence")
+    if flags.analysis_shadow_v1:
+        analysis_shadow_requirements = {
+            "execution_evidence_shadow": flags.execution_evidence_shadow,
+            "execution_evidence_comparison": flags.execution_evidence_comparison,
+            "observability": flags.observability,
+            "route_plan_v1": flags.route_plan_v1,
+            "trace_lineage": flags.trace_lineage,
+        }
+        missing = sorted(
+            name
+            for name, enabled in analysis_shadow_requirements.items()
+            if not enabled
+        )
+        if missing:
+            raise RuntimeError(
+                "Analysis Shadow missing dependencies: " + ",".join(missing)
+            )
+        if persistence_backend != "sqlite":
+            raise RuntimeError("Analysis Shadow requires SQLite persistence")
 
 
 class Container:
@@ -300,6 +332,13 @@ class Container:
             session_factory=session_factory,
             replay_access=self.replay_access_service,
             retention_days=settings.execution_evidence_comparison_retention_days,
+        )
+        (
+            self.analysis_shadow_comparison_store,
+            self.analysis_shadow_comparison_service,
+        ) = build_analysis_shadow_comparison_runtime(
+            enabled=settings.flags.analysis_shadow_v1,
+            session_factory=session_factory,
         )
 
         self.pending_route_store = None
@@ -419,6 +458,7 @@ class Container:
             reference_date=business_reference_date,
             goal_routing_enabled=settings.flags.goal_routing_v1,
             authorized_scope_enabled=settings.flags.authorized_scope_grant,
+            compact_date_range_enabled=settings.flags.compact_date_range_v1,
             relative_time_enabled=settings.flags.relative_time_v1,
             clock=lambda: datetime.now(UTC),
             grant_id_factory=lambda: f"grant:{uuid4().hex}",
@@ -444,6 +484,7 @@ class Container:
                 clarification=route_plan_clarification,
                 pending_enabled=route_plan_pending_enabled,
                 clock=lambda: datetime.now(UTC),
+                analysis_directive_enabled=settings.flags.analysis_directive_v1,
             )
         if settings.flags.route_plan_shadow:
             from app.application.route_plan_shadow_compare import RoutePlanShadowCompare
@@ -563,6 +604,29 @@ class Container:
             ),
             observability_sink=self.observability_sink,
         )
+        if settings.flags.analysis_shadow_v1:
+            if (
+                self.execution_evidence_shadow is None
+                or self.analysis_shadow_comparison_service is None
+            ):
+                raise RuntimeError(
+                    "Analysis Shadow requires Execution/Evidence Shadow and Store"
+                )
+            from app.application.analysis_passive_shadow import AnalysisPassiveShadow
+            from app.application.analysis_shadow_runner import AnalysisShadowRunner
+
+            self.execution_evidence_shadow = AnalysisPassiveShadow(
+                execution_evidence_shadow=self.execution_evidence_shadow,
+                runner=AnalysisShadowRunner(
+                    retention_days=settings.analysis_shadow_retention_days,
+                    max_claims=settings.analysis_shadow_max_claims,
+                    max_comparison_cells=(
+                        settings.analysis_shadow_max_comparison_cells
+                    ),
+                    max_duration_ms=settings.analysis_shadow_max_duration_ms,
+                ),
+                comparison_service=self.analysis_shadow_comparison_service,
+            )
         self.evidence_sufficiency_judge = EvidenceSufficiencyJudge()
         self.delta_replanner = DeltaReplanner()
         self.claim_builder = ClaimBuilder()
@@ -686,6 +750,28 @@ def build_execution_evidence_comparison_runtime(
         replay_access=replay_access,
         retention_days=retention_days,
     )
+
+
+def build_analysis_shadow_comparison_runtime(
+    *,
+    enabled: bool,
+    session_factory,
+) -> tuple[object | None, object | None]:
+    if not enabled:
+        return None, None
+    if session_factory is None:
+        raise RuntimeError(
+            "Analysis Shadow comparison requires an available SQLite session factory"
+        )
+    from app.application.analysis_shadow_comparison_service import (
+        AnalysisShadowComparisonService,
+    )
+    from app.infrastructure.persistence.sqlite_analysis_shadow_store import (
+        SqliteAnalysisShadowComparisonStore,
+    )
+
+    store = SqliteAnalysisShadowComparisonStore(session_factory)
+    return store, AnalysisShadowComparisonService(store)
 
 
 def build_execution_evidence_shadow_runtime(

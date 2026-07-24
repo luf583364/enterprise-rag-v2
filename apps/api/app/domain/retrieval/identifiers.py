@@ -48,9 +48,22 @@ def identifier_match_fraction(query: str, text: str) -> float:
     identifiers = extract_identifiers(query)
     if not identifiers:
         return 0.0
+    return len(matched_identifiers(query, text)) / len(identifiers)
+
+
+def matched_identifiers(query: str, text: str) -> tuple[str, ...]:
+    """Return each query identifier independently evidenced by ``text``.
+
+    A comparison row normally contains one target, not every target in the
+    question.  Keeping this projection separate prevents multi-entity coverage
+    from being mistaken for an all-identifiers-in-one-row predicate.
+    """
+
+    identifiers = extract_identifiers(query)
+    if not identifiers:
+        return ()
     normalized_text = normalize_identifier(text)
-    matched = sum(identifier in normalized_text for identifier in identifiers)
-    return matched / len(identifiers)
+    return tuple(identifier for identifier in identifiers if identifier in normalized_text)
 
 
 def prioritize_identifier_matches(query: str, items: Iterable[T], *, text_of) -> list[T]:

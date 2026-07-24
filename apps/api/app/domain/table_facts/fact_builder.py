@@ -42,7 +42,7 @@ def build_table_facts(
                 kb_id=kb_id,
                 file_id=file_id,
                 table_id=table.table_id,
-                page=table.page,
+                page=row.page if row.page is not None else table.page,
                 sheet_name=sheet,
                 row_id=row.row_id,
                 company=company,
