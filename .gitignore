@@ -34,6 +34,8 @@ dist/
 /.claude/settings.local.json
 /.codex-screens/
 /.tmp/
+**/.tmp/
+**/test-results/
 
 # manual-validation artifacts (phase reports reference them; contents stay local)
 /tmp/
