@@ -31,7 +31,6 @@ from __future__ import annotations
 import argparse
 import json
 import os
-import re
 import sqlite3
 import subprocess
 import sys
@@ -540,7 +539,7 @@ def phase_p6(r: Reporter, state: dict) -> None:
     case_c = store.capture_pending(query="冒烟废弃样本-仅用于拒绝流转", label="smoke_reject", metadata={"source": "smoke"})
     state["promoted_case"], state["frozen_case"], state["rejected_case"] = case_a.case_id, case_b.case_id, case_c.case_id
     r.check("P6 capture via store (HTTP gap noted)", "P6", True,
-            f"captured 3 pending; HTTP capture endpoint remains an open work order")
+            "captured 3 pending; HTTP capture endpoint remains an open work order")
 
     status, pending = api("/api/observability/badcases?status=pending")
     ids = {c.get("case_id") for c in pending} if isinstance(pending, list) else set()
@@ -639,7 +638,6 @@ def phase_p10(r: Reporter, state: dict) -> None:
     svc = IndexRebuildService(registry=c.index_registry, ingestion_service=c.ingestion_service,
                               vector_store=c.vector_store, jobs=c.jobs, file_store=c.file_store)
     rep1 = svc.rebuild(KB_MAIN)
-    v1 = rep1.get("index_id") or rep1.get("version", {}).get("index_id") or ""
     rows = db_query("SELECT index_id, status, collection, chunk_count FROM index_versions WHERE kb_id = ?", (KB_MAIN,))
     ready = [row for row in rows if row[1] == "ready"]
     r.check("P10 rebuild -> ready v1", "P10", len(ready) == 1 and ready[0][3] > 0, f"rows={rows} report_keys={sorted(rep1)}")
@@ -650,7 +648,7 @@ def phase_p10(r: Reporter, state: dict) -> None:
             f"{v1_collection}={new_count} kb_default={old_default}")
 
     c.index_registry.activate(v1_id)
-    rep2 = svc.rebuild(KB_MAIN)
+    svc.rebuild(KB_MAIN)
     rows = db_query("SELECT index_id, status FROM index_versions WHERE kb_id = ? ORDER BY index_id", (KB_MAIN,))
     v2_id = next((row[0] for row in rows if row[1] == "ready"), None)
     if v2_id:
