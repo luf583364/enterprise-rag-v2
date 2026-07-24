@@ -1089,3 +1089,50 @@
 ### 60 秒面试表达
 
 > 今天这组问题表面上分别是时间、路由、数据库来源、Trace 状态和 UI 布局，但核心是跨层事实没有按合同传递。相对时间必须进执行过滤，不能只让模型解释；business-only 查询不能被旧 KB 选择残留拦截；analytics 预检不能截停精确业务 lookup；数据库来源不能让前端猜，必须通过脱敏的 TableSourceMeta 从 SSE 合同传递；Trace 过程面板也要按 route 使用真实完成信号，而不是把 RAG retrieval 当成所有路径的状态机。最终修复覆盖后端 schema、shared types、前端 parser、业务渲染和回归测试，避免只针对某个问句或截图打补丁。
+
+## 2026-07-24 Evidence 到 Analysis 合同、被动 Shadow 与后续 LangGraph 边界
+
+### 解决的问题
+- Execution/Evidence 已经有受治理 Bundle，但 Analysis 仍缺少正式入口；如果继续让最终回答直接消费检索结果，就无法统一 Claim 校验、比较矩阵、局部证据限制和未来 LangGraph 状态边界。
+
+### 做了什么
+- 冻结 `AnalysisInput v1`、`AnalysisHandoff v1`、`AnalysisDirective v1`、`AnalysisCandidates v1`、`AnalysisVerification v2`、`VerifiedAnalysisSnapshot v2` 等合同。
+- 让 `RoutePlanService` 在不改变 `RoutePlan v1` 序列化和 hash 的前提下，发布邻接的 `AnalysisDirectiveDecision` 与请求内 `AnalysisDirective`。
+- 建立 Analysis Passive Shadow：只消费同一次已授权 Execution/Evidence Shadow 结果，不查数据源、不调用模型、不替换现网答案。
+- 新增 Analysis Shadow comparison store/API/UI 和 SQLite migration，用于管理端观察新 Analysis 链路。
+
+### 为什么这样设计
+- Routing 负责用户意图和分析目标，Evidence 负责证据治理，Analysis 负责验证后的 Claim 和交付前快照；任何一层都不该从另一层的内部格式里反推语义。
+- RoutePlan v1 已经是兼容合同，不能为了 Analysis 改 hash；Directive 作为邻接制品发布，开关关闭后旧链路完全保留。
+- Shadow 必须复用同一次 Legacy/Execution 结果，才能避免二次查库、二次授权、二次检索带来的数据访问和性能污染。
+- LangGraph 后续只应编排这些合同对象和安全投影，不应把数据库行、Evidence 文本或 provider 私有对象写入普通 checkpoint。
+
+### 核心链路 / 关键文件
+- `docs/api/analysis_input_v1.md`：Evidence 到 Analysis 的正式输入合同。
+- `docs/api/analysis_handoff_v1.md`：Handoff 请求、结果、状态投影与幂等规则。
+- `docs/api/analysis_directive_v1.md`：Routing 发布给 Analysis 的意图和维度选择合同。
+- `docs/api/verified_analysis_snapshot_v2.md`：最终 Verified Snapshot v2 闭合合同。
+- `apps/api/app/application/route_plan_service.py`：RoutePlan 邻接 Directive 发布边界。
+- `apps/api/app/application/analysis_shadow_runner.py`：被动 Analysis Shadow runner。
+- `apps/api/app/application/analysis_passive_shadow.py`：接入 EE-13 结果的被动观察器。
+- `apps/web/src/modules/console/pages/AnalysisShadowComparisonPage.vue`：管理端对比视图。
+
+### 验证证据
+- 基线收口报告记录：后端 `1147 passed, 7 skipped`，evaluation `50 passed, 31 skipped`，前端 `175 passed`，typecheck/build、ruff、Alembic 临时库均通过。
+- Analysis/Execution gate 类 focused 测试记录：`38 passed`。
+- 配置专项测试：`19 passed`。
+- 当前仍未进入人工冒烟和 Owner Gate；Analysis Shadow 不是权威答案路径。
+
+### 我必须理解的技术点
+- `AnalysisDirectiveDecision=clarify/rejected` 时必须停止，不能退回 legacy 猜测；只有没有正式 decision 的旧兼容路径才能标记为 `legacy_fallback`。
+- Comparison matrix 必须是完整网格，缺失维度是 `missing` 单元格，不是输出时丢列。
+- Verified Snapshot 的每个事实、计算、比较和推断都必须回指 Evidence；无法回指就不能进入最终快照。
+- 未来 LangGraph 节点应该包装现有纯服务，并在图状态里只保存 ref/hash/status/reason，而不是完整 Evidence 或客户数据。
+
+### 当前边界与风险
+- 用户可见答案仍由 Legacy AnswerService/BusinessService/DbService 产生；新 Analysis 只在管理端 Shadow 中观察。
+- ExecutionPlan 还没有成为唯一调度入口，订单 lookup 后再查产品标准这类依赖式 DAG 尚未完成。
+- Owner 还没有批准最低真实样本量和对比阈值，不能切主链。
+
+### 60 秒面试表达
+> 我把 Evidence 到 Analysis 的边界从“下游直接吃检索结果并让模型写答案”改成版本化合同：Routing 发布 AnalysisDirective，Evidence 交付 GovernedEvidenceBundle 和 sufficiency decision，Analysis 只基于这些输入生成闭合的 Verified Snapshot v2。为了不影响现网，我先做被动 Shadow，复用同一次已授权结果，不二次查库、不调用模型、不替换答案，只在管理端存安全 comparison。这样后续迁移 LangGraph 时，图节点只需要编排合同和 ref/hash 状态，核心 Evidence/Claim 校验不重写。

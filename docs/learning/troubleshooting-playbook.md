@@ -209,3 +209,21 @@
 - 验证：Trace 抽屉 focused `5 passed`；前端全量 `174 passed`。
 - 下次优先检查：过程面板异常时先核对 route 类型和 SSE 事件种类，不要把 UI “等待”直接解释成后端未执行。
 - 关联：`apps/web/src/components/chat-home/ChatEvidencePanel.vue` / `apps/web/src/components/chat-home/ChatEvidencePanel.test.ts`
+
+## 2026-07-24 复合请求被确定性业务槽位吞成单一订单查询
+
+- 现象：用户问“查询订单 RD3601803140042 并解释该产品对应的技术标准”，系统只返回订单表，技术标准目标消失。
+- 根因：`GoalRoutingService` 在识别到业务标识后用 deterministic order lookup 替换了整个 semantic candidate；确定性槽位优先级被误实现为“覆盖全部用户意图”。
+- 修复：业务标识只约束或补充 `business.order.lookup` goal；若语义不可用且 query 明显含复合意图，则拒绝静默部分执行并澄清。
+- 验证：`test_goal_routing_service.py` 覆盖保留 knowledge goal 和复合意图澄清；聊天兼容相关组合回归通过。
+- 下次优先检查：凡是“查 A 并解释/分析/总结 B”只完成了第一段，先看 RoutePlan goals 是否被 deterministic fallback 覆盖。
+- 关联：`apps/api/app/application/goal_routing_service.py` / `apps/api/app/domain/context/resolver.py`
+
+## 2026-07-24 局部证据限制被误判为全局无答案
+
+- 现象：答案里提到“没有提供某部分内容”时，被 Evidence/Answer conflict 捕获为“有证据却说没找到”，触发错误兜底或 Bad Case。
+- 根因：冲突正则不区分全局拒答和局部 limitation，宽泛匹配任意位置的“没有提供/包含信息”。
+- 修复：冲突检测只匹配回答开头的全局否定；prompt 明确要求先回答已覆盖部分，再列未覆盖范围。
+- 验证：`test_retrieval_answer.py` 增加 partial coverage 不触发全局 conflict 的回归。
+- 下次优先检查：看到“未找到”类 Bad Case 时先判断否定是全局答案结论，还是某个字段/日期/范围的局部限制。
+- 关联：`apps/api/app/application/answer_service.py` / `apps/api/app/domain/generation/grounded_prompt.py`
