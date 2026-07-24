@@ -8,6 +8,7 @@ import ConsolePageHeader from "@/modules/console/components/ConsolePageHeader.vu
 import MetricCard from "@/modules/console/components/MetricCard.vue";
 import StatusBadge from "@/modules/console/components/StatusBadge.vue";
 import ExecutionEvidenceComparisonPage from "@/modules/console/pages/ExecutionEvidenceComparisonPage.vue";
+import AnalysisShadowComparisonPage from "@/modules/console/pages/AnalysisShadowComparisonPage.vue";
 
 interface SpanStep {
   name: string;
@@ -23,7 +24,7 @@ interface EvidenceRow {
 }
 
 const records = ref<QueryLogRecord[]>([]);
-const activeView = ref<"diagnostics" | "comparison">("diagnostics");
+const activeView = ref<"diagnostics" | "comparison" | "analysis-shadow">("diagnostics");
 const pageState = ref<PageState>("loading");
 const errorMessage = ref("");
 const search = ref("");
@@ -220,9 +221,11 @@ function formatTime(value: string): string {
     <nav class="trace-view-tabs" aria-label="线上 Trace 视图">
       <button type="button" :class="{ active: activeView === 'diagnostics' }" @click="activeView = 'diagnostics'">请求诊断</button>
       <button type="button" :class="{ active: activeView === 'comparison' }" @click="activeView = 'comparison'">能力对比</button>
+      <button type="button" :class="{ active: activeView === 'analysis-shadow' }" @click="activeView = 'analysis-shadow'">Analysis Shadow</button>
     </nav>
 
     <ExecutionEvidenceComparisonPage v-if="activeView === 'comparison'" />
+    <AnalysisShadowComparisonPage v-if="activeView === 'analysis-shadow'" />
     <section v-if="activeView === 'diagnostics' && pageState === 'loading'" class="state-panel">加载线上 Trace...</section>
     <section v-else-if="pageState === 'permission-denied'" class="state-panel">
       登录会话已失效，请重新登录。

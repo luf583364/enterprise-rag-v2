@@ -35,6 +35,12 @@ import type {
   OrchestrationGraphView,
   ReplayAccessPurpose,
 } from "@shared/execution-evidence-comparison";
+import type {
+  AnalysisShadowComparisonPage,
+  AnalysisShadowComparisonQuery,
+  AnalysisShadowComparisonRecord,
+  AnalysisShadowComparisonSummary,
+} from "@shared/analysis-shadow-comparison";
 import { ConsoleApiError } from "@/modules/console/api/types";
 import type { ComparisonCoverageResponse } from "@/modules/console/api/types";
 
@@ -129,6 +135,34 @@ export async function getQueryDetail(requestId: string): Promise<QueryDetail> {
 }
 
 const comparisonBasePath = "/api/admin/execution-evidence-comparisons";
+const analysisShadowBasePath = "/api/admin/analysis-shadow-comparisons";
+
+export async function getAnalysisShadowSummary(): Promise<AnalysisShadowComparisonSummary> {
+  return consoleFetchJson<AnalysisShadowComparisonSummary>(`${analysisShadowBasePath}/summary`);
+}
+
+export async function getAnalysisShadowComparisons(
+  query: AnalysisShadowComparisonQuery,
+): Promise<AnalysisShadowComparisonPage> {
+  const params = new URLSearchParams({
+    page: String(query.page),
+    page_size: String(query.pageSize),
+  });
+  if (query.verdict) params.set("verdict", query.verdict);
+  if (query.analysisKind) params.set("analysis_kind", query.analysisKind);
+  if (query.capabilityId?.trim()) params.set("capability_id", query.capabilityId.trim());
+  return consoleFetchJson<AnalysisShadowComparisonPage>(
+    `${analysisShadowBasePath}?${params.toString()}`,
+  );
+}
+
+export async function getAnalysisShadowDetail(
+  comparisonId: string,
+): Promise<AnalysisShadowComparisonRecord> {
+  return consoleFetchJson<AnalysisShadowComparisonRecord>(
+    `${analysisShadowBasePath}/${encodeURIComponent(comparisonId)}`,
+  );
+}
 
 export async function getExecutionEvidenceComparisonSummary(): Promise<ExecutionEvidenceComparisonSummary> {
   return consoleFetchJson<ExecutionEvidenceComparisonSummary>(`${comparisonBasePath}/summary`);
