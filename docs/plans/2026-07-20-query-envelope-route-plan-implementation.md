@@ -10,6 +10,10 @@
 
 **执行状态（2026-07-21）：** QR-09、QR-10、QR-11 的代码、配置、迁移和定向回归已完成；QR-12 的离线门禁、冻结样本和试点清单已建立。所有 Owner Gate 仍为“待审”，未连接客户数据库，也未批准客户流量。计划原列的 `0015_pending_route_state` 因 `0015` 已被 Restricted Replay 占用，实际迁移使用 `20260721_0016_pending_route_state.py`，保证 Alembic revision 唯一。
 
+> 2026-07-24 基线说明：本计划中的部分旧测试文件已由 owner 手工退役。下面的
+> 历史任务描述保留，但执行验证应使用当前完整门禁和
+> `docs/migration/2026-07-24-deleted-test-retirement.md` 中列出的替代覆盖。
+
 ---
 
 ## 1. 计划边界
@@ -282,7 +286,7 @@ flag=true + mode=primary
 工作目录 `apps/api`：
 
 ```bash
-pytest app/tests/test_server_memory_shadow.py app/tests/test_server_memory_primary.py app/tests/test_chat_memory_compatibility.py app/tests/test_chat_memory_window_api.py app/tests/test_rag_context_adapter.py
+pytest app/tests/test_server_memory_shadow.py app/tests/test_server_memory_primary.py app/tests/test_chat_memory_compatibility.py app/tests/test_query_envelope_service.py app/tests/test_retrieval_answer.py
 ```
 
 工作目录仓库根：
@@ -350,7 +354,7 @@ legacy.execution.adapted
 **验证命令（工作目录 `apps/api`）：**
 
 ```bash
-pytest app/tests/test_trace_lineage_v1.py app/tests/test_trace_data_safety.py app/tests/test_observability.py app/tests/test_workspace_routing_trace.py
+pytest app/tests/test_trace_lineage_v1.py app/tests/test_trace_data_safety.py app/tests/test_restricted_replay_runtime.py app/tests/test_route_plan_shadow.py
 ```
 
 **Gate QR-04：** 一次请求的所有已执行阶段可按 trace 重建顺序；敏感值扫描为零；关闭开关后旧日志测试全绿。
@@ -637,7 +641,7 @@ pytest app/tests/test_goal_routing_service.py app/tests/test_authorized_scope_gr
 **验证命令（工作目录 `apps/api`）：**
 
 ```bash
-pytest app/tests/test_pending_route_state_v1.py app/tests/test_route_clarification_resume.py app/tests/test_pending_clarification.py
+pytest app/tests/test_pending_route_state_v1.py app/tests/test_route_clarification_resume.py app/tests/test_route_plan_shadow.py app/tests/test_route_plan_cutover.py app/tests/test_route_plan_rollback.py
 alembic upgrade head
 ```
 
@@ -656,6 +660,7 @@ alembic upgrade head
 - `apps/api/app/application/route_plan_service.py`
 - `apps/api/app/application/route_plan_shadow_compare.py`
 - `apps/api/app/domain/query_routing/comparison.py`
+- `apps/api/app/infrastructure/persistence/non_persisting_pending_route_store.py`
 - `apps/api/app/tests/test_route_plan_shadow.py`
 - `tests/evaluation/test_route_plan_frozen_eval.py`
 
@@ -689,6 +694,9 @@ comparison outcome/reason codes
 3. 写固定样本：知识问答、订单号、时间缺失、多个目标、上下文承接、partial scope、full deny、社交对话。
 4. 输出按 reason code 聚合的 comparison report，不输出用户原文。
 5. 将发现的系统性差异先加入 bad-case/frozen eval，不写 query 特判。
+6. Shadow-only 澄清使用不落库 Pending provider，证明观察路径不会创建在线状态。
+7. comparator 与 adapter 共用唯一 Goal 集映射；unsupported composite 必须显式 mismatch。
+8. pilot gate 对每行执行完整 Pydantic 契约校验，只统计有效记录并聚合 outcome/reason code。
 
 **验证命令：**
 
@@ -704,7 +712,9 @@ pytest app/tests/test_route_plan_shadow.py app/tests/test_chat_api.py app/tests/
 pytest tests/evaluation/test_route_plan_frozen_eval.py
 ```
 
-**Gate QR-10：** 连续冻结评测达到 owner 指定阈值；所有差异可按 trace 回放；现有回答、citations、SSE、延迟预算无不可接受回归。未签字不得进入 QR-11。
+**Gate QR-10：** 工程整改和自动回归完成不等于放量 Gate 通过。连续真实 Smoke 样本达到
+owner 指定阈值、所有差异可按 trace 回放，且现有回答、citations、SSE、延迟预算无不可接受
+回归后，才可由 owner 签字；当前没有本地连续 comparison 样本，Gate 保持 PENDING。
 
 **建议提交：** `feat(query-routing): shadow compare immutable route plans`
 
@@ -731,7 +741,11 @@ pytest tests/evaluation/test_route_plan_frozen_eval.py
 - 只有 `proceed` 可进入 adapter。
 - adapter 位于 Execution 边界，临时把 Goal/ScopeGrant 解析为现有执行意图；RoutePlan 本身仍不出现 `doc/db/hybrid/chat`。
 - `clarify` 和 `reject` 不得调用 RAG、数据库或分析工具。
-- adapter 每次调用前重新验证 `grant_id + grant_hash + expiry`。
+- adapter 每次调用前都将 RoutePlan 绑定到当前 `QueryEnvelope`，重新验证 envelope hash、
+  request/trace、actor/role、运行版本，以及 Grant 的 ID/hash/version/生效期。
+- Goal 必须与 Grant 精确相等；所需能力、实体、显式资源、scope outcome/limitations 必须
+  完整落在授权投影内。兼容意图必须保留 workspace/release/profile/source/policy 引用。
+- adapter 的受控拒绝或未预期异常都必须 fail closed，工具零调用，且不得偷偷回退旧 Router。
 - 旧 Router 在主路径开启后只做 shadow/rollback，不能覆盖 RoutePlan。
 
 **TDD 步骤：**
@@ -741,6 +755,13 @@ pytest tests/evaluation/test_route_plan_frozen_eval.py
 3. 写 scope grant 篡改、过期、重试扩大范围测试。
 4. 写 `FF_V2_ROUTE_PLAN_V1=false` 一键回滚测试，确认旧 Router、RAG memory、日志、citations、SSE 完整恢复。
 5. 写主路径开启时旧 Router 决策不同也不能覆盖新 RoutePlan 的测试。
+6. 写 envelope/actor/role/runtime/resource/scope 投影漂移、adapter outage、精确终态 SSE 和
+   同 trace 单次 lineage 测试。
+
+**复核结果（2026-07-22）：** QR-11 的临时兼容接缝已按上述边界加固。定向 QR-11
+回归 54 项通过；Query Routing、Chat、容器、冻结评测和 pilot gate 相邻回归 192 项通过。
+本结论只证明兼容接缝的工程门禁，不代表 QR-10 comparison 阈值或 QR-12 客户试点 Owner
+Gate 已批准，也不把现有旧执行器宣称为新的 Execution 主链。
 
 **验证命令：**
 
@@ -790,6 +811,13 @@ npm --prefix apps/web run build
 **客户数据库接入条件：**
 
 本 Gate 通过仍不代表自动连接客户生产库。只有 owner 书面确认后，才进入 Customer Data Adapter/RuntimeDataProfile 的下一计划；客户差异只能修改 adapter 和 profile 绑定，不能修改 Query Routing、Execution、Evidence 或 Analysis 的核心处理逻辑。
+
+**复核状态（2026-07-22）：** 自动门禁已完成系统性加固，Backend 1050 collected /
+1042 passed / 8 skipped / 0 failed，Frontend 138 passed，生产构建通过。冻结评测加入
+canonical SHA-256；配置门加入完整名称、严格布尔值、重复项和治理注释；RoutePlan 依赖
+在 provider 构造前 fail closed。当前没有本地 comparison 和 owner 最小样本量，真实性能、
+逐步重启回滚、环境连接审计及 Owner Gate 也未完成，因此 pilot 仍为 `INCOMPLETE`，不是
+客户试点批准。
 
 **建议提交：** `docs(query-routing): freeze customer pilot readiness gate`
 

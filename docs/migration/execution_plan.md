@@ -27,8 +27,9 @@
 ### Query Routing 纵向实施段（QR-01～QR-12）
 
 `QueryEnvelope → Goal/ScopeGrant → RoutePlan → LegacyExecutionIntentAdapter` 是四层架构
-第一层及其 Execution 兼容接缝的独立纵向实施段。QR-09～QR-11 已完成代码和定向测试，
-QR-12 离线门禁已建立；这不改变上表 P0～P5 的人工 Phase Gate，也不授权客户数据库连接。
+第一层及其 Execution 兼容接缝的独立纵向实施段。QR-09～QR-11 已完成复核整改；QR-12
+离线门禁已加固并完成本地全量回归，但 comparison、真实性能、重启回滚和 Owner Gate
+仍为 `PENDING`。这不改变上表 P0～P5 的人工 Phase Gate，也不授权客户数据库连接。
 客户试点前必须按 [query_routing_pilot_checklist.md](query_routing_pilot_checklist.md)
 完成 Shadow 样本、全量回归、数据策略和回滚人工签字。
 
@@ -121,7 +122,10 @@ QR-12 离线门禁已建立；这不改变上表 P0～P5 的人工 Phase Gate，
 - Table Fact（D5 核心）：`app/domain/table_facts/{models,indexer,repository}.py`——映射声明式、精确企业过滤、行级 source_span 可溯源
 - 检索基建：`app/domain/retrieval/{chunker,metadata}.py`、`app/infrastructure/vector/{base,memory_store}.py`
 - KB + 路由：`app/domain/knowledge_base/registry.py`、`app/api/{documents,knowledge_bases}.py`（挂 `FF_V2_TABLE_FACTS`，默认 503）
-- 测试：`test_table_facts.py`（D5 不串企，含 over-HTTP）、`test_ingestion.py`（状态机+编排+失败落 failed）、`test_retrieval_infra.py`、`test_documents_api.py`——24 个新增后端用例
+- 测试：`test_docx_parser.py` / `test_ingestion_fixtures.py` / `test_persistence_sqlite.py`
+  （D5 不串企）、`test_ingestion.py`（状态机+编排+失败落 failed）、
+  `test_retrieval_infra.py`、`test_documents_api.py`。旧测试文件退役记录见
+  `2026-07-24-deleted-test-retirement.md`。
 - **两处明确边界（不替人工/Codex 拍板）**：① 真实 DOCX/PDF 解析器体（重依赖 + 表结构语义）；② 不熟悉表形的"列→字段映射"推断（指纹/fixtures 由人工确认）。无映射时 `IngestionService` 记 warning 跳过 table-fact，**绝不猜列**。
 
 ---
@@ -171,3 +175,16 @@ QR-12 离线门禁已建立；这不改变上表 P0～P5 的人工 Phase Gate，
 - 标签：`v1-baseline` → 每 Phase 出口 `v2-pX-demo` → `v2.0.0-rc1` → `v2.0.0`。
 - 分支（轻量 GitHub Flow + 发布分支）：`main`（受保护）/ `release/v2-pX` / `feat/*` / `fix/*` / `ai/claude/*` / `ai/codex/*`。AI 提交经人工审后并入 `release/*` 或 `main`。
 - 人工必须把关的最小节点：P0→P1 契约冻结 → P1 dialogue_act 语义 → P2 表格不串企业 → P3 DB 字段口径与订单复现 → P4 引用一一对应与黄金集 → P5 灰度审批与 RC 验收。
+# Execution → Evidence EE-01～EE-14 独立整改段（2026-07-22）
+
+该整改段不改变本文件 P0～P5 的人工 Phase Gate，也不代表已获客户试点或权威流量批准。
+
+| 批次 | 状态 | 说明 |
+|---|---|---|
+| EE-01～EE-13 | code_ready / shadow_running | 合同、Adapter、Evidence 治理、Trace、Comparison、前端工作台和被动 Shadow 已落地；仍需复核工作区全部历史改动 |
+| EE-14 自动门禁 | INCOMPLETE | 配置/工件/冻结 SHA 通过；本机 Comparison 样本为 0，Owner 最低样本量未提供 |
+| EE-14 Owner Gate | PENDING | 必须按 DB→RAG→Analytics→Single→Composite→Partial→Delta→Isolation→Trace→Frontend→Rollback 人工验收 |
+| 权威 Execution→Evidence V1 | OFF / unavailable | 本阶段禁止自动打开 |
+| LangGraph / 客户生产库 / Evidence→Analysis | OUT OF SCOPE | 需要后续独立计划与 Owner 批准 |
+
+自动门禁：`scripts/smoke/execution_evidence_pilot_gate.py`；人工清单：`docs/migration/execution_evidence_pilot_checklist.md`；当前报告：`docs/reports/execution-evidence/14_owner_gate.md`。

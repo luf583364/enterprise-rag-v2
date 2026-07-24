@@ -147,3 +147,65 @@
 - 验证：`test_table_presentation_v1.py`、`test_evidence_table_answer.py`、DynamicResultTable/MessageBubble 相关回归及前端全量 134 tests 通过。
 - 下次优先检查：页面重复但表内 row count 正常时，先按 SSE event/answer projection 追踪是否同一 result_id 被两个 renderer 消费，不要先查 SQL join 或做行去重。
 - 关联：`apps/api/app/domain/db/table_presentation.py` / `domain/generation/evidence_table.py` / `apps/web/src/components/DynamicResultTable.vue`
+
+## 2026-07-22｜Chunk 已生成但摄取任务仍停在 uploaded / 5%
+
+- 现象：文件已有 active Chunk，任务中心也像是执行完成，但持久化记录和管理页仍显示 `uploaded / 5%`。
+- 根因：同步流程先把初始 job 写入 SQLite，后续只更新另一份内存 job；执行器返回的最终 `result.job` 没有回写。异步路径也缺少统一的最终幂等收口。
+- 修复：同步和异步路径都持久化 final job；增加默认 dry-run 的 reconciliation，只处理超过宽限期、无 error/failure 且已有 active Chunk 的 stale 工作态，staging-only 不改成 ready，并追加审计记录。
+- 验证：`test_ingestion_status_reconciliation.py` 3 个用例通过，并纳入最终后端全量 `1158 passed`。
+- 下次优先检查：先对比初始 job、执行器返回的 final job、SQLite 当前记录和 active/staging Chunk；不要只改前端进度，也不要把 staging-only 当成可检索完成。
+- 关联：`apps/api/app/application/ingestion_status_reconciliation.py` / `scripts/migration/reconcile_ingestion_statuses.py` / `docs/plans/2026-07-22-ingestion-status-reconciliation-design.md`
+
+## 2026-07-22｜实时表格正常但刷新会话后结构化结果消失
+
+- 现象：本轮 SSE/页面能显示数据库表格，刷新或重新进入会话后只剩文本，表格消失。
+- 根因：SSE 和 Pinia 保存的是瞬时展示状态；durable message 只保存 text/citations/request id，没有保存最终结构化结果。
+- 修复：消息增加 nullable、版本化的 `structured_result`，使用有序 typed blocks 保存最终水合快照；实时流、当前页面状态和持久化恢复各自承担单一职责。
+- 验证：相关 session/store/chat 用例纳入最终后端全量回归；旧消息因字段可空保持兼容。
+- 下次优先检查：确认 final message 写入与读取是否都携带相同合同版本的 structured blocks；不要用重放 SSE 或前端缓存代替持久化。
+- 关联：`docs/api/message_structured_result_v1.md` / `apps/api/alembic/versions/20260722_0017_message_structured_result.py` / `docs/plans/2026-07-22-structured-message-persistence-design.md`
+## 2026-07-23 相对时间问答命中文档日期错误
+
+- 现象：用户问“昨天的知识总结”，回答却引用 `2026-07-20` 等相似旧文档。
+- 根因：相对时间只在理解/回答层被解释，没有稳定进入知识检索过滤；文件名日期没有作为执行层约束。
+- 修复：新增知识检索时间范围解析，检索前按文件名日期受控过滤；目标日期无文档时 fail-closed。
+- 验证：相对时间知识检索 focused `51 passed in 10.71s`。
+- 下次优先检查：看 Trace 中 reference date、period_start/period_end、retrieval filter 和命中文件名，而不是先怀疑系统时钟。
+- 关联：`apps/api/app/domain/retrieval/time_scope.py` / `apps/api/app/application/retrieval_service.py` / `apps/api/app/tests/test_retrieval_answer.py`
+
+## 2026-07-23 Windows 缺少 tzdata 导致 RoutePlan 构建失败
+
+- 现象：后端日志抛 `ZoneInfoNotFoundError: No time zone found with key Asia/Shanghai`，前端显示“当前请求无法通过受治理路由校验”。
+- 根因：Windows Python 环境缺少 IANA timezone 数据包 `tzdata`；路由规划在 `_time_reference_date` 取用户时区时崩溃。
+- 修复：补齐 `tzdata` 依赖并增加 timezone fallback，避免环境缺失变成业务路由失败。
+- 验证：重启后 route plan 不再因 `Asia/Shanghai` 抛异常；相关路由/时间回归通过。
+- 下次优先检查：Windows 上出现时区相关 RoutePlan build failed 时，先检查 `tzdata` 和 ZoneInfo fallback。
+- 关联：`apps/api/pyproject.toml` / `apps/api/app/application/goal_routing_service.py`
+
+## 2026-07-23 旧知识库选择残留拦截 business-only 查询
+
+- 现象：精确订单号查询被拒绝为“无法进入受治理执行范围”，即使用户切到经营数据。
+- 根因：legacy execution intent adapter 把旧 KB 选择当作必须满足的资源 intent，拿它校验 business route grant，产生 `SCOPE_GRANT_RESOURCE_MISMATCH`。
+- 修复：资源 intent equality 继续用于审计；KB/doc/attachment grant 子集校验只在 knowledge question answering 被请求时执行，business-only 目标忽略无关知识选择。
+- 验证：精确订单号 + 旧 KB 选择可进入 db route；相关 routing 组合 `77 passed`。
+- 下次优先检查：route=db 但执行前被拒绝时，核对 selected KB、requested capabilities、ScopeGrant 和 legacy adapter reason code。
+- 关联：`apps/api/app/application/legacy_execution_intent_adapter.py` / `apps/api/app/tests/test_goal_routing_service.py`
+
+## 2026-07-23 Analytics 预检截停精确业务查询
+
+- 现象：切到经营数据后，精确订单查询仍提示“请补充业务问题”，没有进入 `/api/chat` 的 db route。
+- 根因：前端 `runAnalyticsTurn` 把 analytics service 的 `general_chat/no_analytics_signal` 澄清建议当成权威终态，没有 handoff 到 governed chat。
+- 修复：analytics response 仅在 `descriptive_analytics` 和 `clarify` 时权威；`general_chat/business_lookup/report_generation` 等继续转交主链路。
+- 验证：前端 business 相关测试覆盖 exact order + stale KB + analytics preflight handoff。
+- 下次优先检查：经营数据无结果时先看浏览器是否真的发了 `/api/chat`，还是被 workspace analytics probe 截停。
+- 关联：`apps/web/src/api/business.ts` / `apps/web/src/api/business.test.ts`
+
+## 2026-07-23 DB 路由 Trace 步骤一直显示“数据查询：等待”
+
+- 现象：DB 查询已经返回表格和答案，但 Trace 抽屉中“数据查询”步骤仍显示等待。
+- 根因：前端用 `trace.retrieval` 判断第三步完成，这只适合 doc/RAG；DB route 的完成信号是 table/done 或非流式终态。
+- 修复：ChatEvidencePanel 按 route 建模执行状态；DB 使用 table/done/terminal latency，doc 继续使用 retrieval，失败态明确显示失败。
+- 验证：Trace 抽屉 focused `5 passed`；前端全量 `174 passed`。
+- 下次优先检查：过程面板异常时先核对 route 类型和 SSE 事件种类，不要把 UI “等待”直接解释成后端未执行。
+- 关联：`apps/web/src/components/chat-home/ChatEvidencePanel.vue` / `apps/web/src/components/chat-home/ChatEvidencePanel.test.ts`

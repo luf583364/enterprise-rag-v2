@@ -6,12 +6,14 @@
 > QR-01～QR-12 的逐项操作、预期结果和开关组合见
 > [完整验证计划](../plans/2026-07-21-query-routing-qr01-qr12-verification-plan.md)。
 
-## 当前结论（2026-07-21）
+## 当前结论（2026-07-22）
 
-- QR-09～QR-11：实现和定向回归完成。
-- QR-12：离线门禁脚本、冻结样本、配置审计和本检查表已建立。
+- QR-09～QR-11：实现、复核整改和定向回归完成。
+- QR-12：离线门禁已加固；Backend 为 1050 collected / 1042 passed / 8 skipped /
+  0 failed，Frontend 为 138 passed，生产构建通过。
 - 客户数据库访问：未发生。
 - RoutePlan Shadow 连续样本：当前缺失，因此比较阈值不能签字。
+- 真实性能、逐步重启回滚和环境连接审计：仍待隔离 Smoke 证据。
 - Owner Gate：待审。当前状态不是“客户试点已批准”。
 
 ## 一、自动门禁
@@ -20,13 +22,15 @@
 
 ```powershell
 & .\apps\api\.venv\Scripts\python.exe scripts\smoke\query_routing_pilot_gate.py
+# owner 明确样本量后才可增加：--minimum-comparison-records <正整数>
 & .\apps\api\.venv\Scripts\python.exe -m pytest
 npm --prefix apps/web test
 npm --prefix apps/web run build
 ```
 
-离线门禁报告写入 `.tmp/query_routing_pilot/`。脚本只检查配置名称、必要产物和可选的
-安全 comparison JSONL，不读取 DSN、密钥、Replay 明文或客户数据。退出码 `0` 表示
+离线门禁报告写入 `.tmp/query_routing_pilot/`。脚本检查完整配置名称/布尔值/重复项/中文
+注释、冻结 hash、本地验证快照结构和安全 comparison JSONL；SQLite 快照只以只读模式
+读取表名与计数，不读取业务行，也不读取 DSN、密钥或 Replay 明文。退出码 `0` 表示
 自动项通过，`1` 表示失败，`2` 表示缺少 Shadow 样本等必要证据而尚不完整；`2` 不能
 作为客户试点通过处理。
 

@@ -285,77 +285,88 @@ npm --prefix apps/web run build
 
 | ID | 级别 | 操作/输入 | 预期结果 | 自动证据 | 结果 |
 |---|---|---|---|---|---|
-| QR09-01 | P0 | 创建 PendingRouteState | 只存安全引用、attempt、TTL、scope/grant ref；无 query/history | `test_pending_route_state_v1.py` | □ |
-| QR09-02 | P0 | 检查 resume token 存储 | 明文 token 不落盘，只存 SHA-256；常量时间比较 | 同上 | □ |
-| QR09-03 | P0 | actor/session 不匹配或 token 篡改 | 统一 unavailable，不能区分状态是否存在 | 同上 | □ |
-| QR09-04 | P0 | now >= expires_at | 状态 expired/unavailable | 同上 | □ |
-| QR09-05 | P0 | 第一次缺时间→回答“2026年” | 恢复同一 plan id，生成 revision 2 | `test_route_plan_shadow.py`、clarification resume | □ |
-| QR09-06 | P0 | 第二次仍缺关键条件 | revision 3 reject，`CLARIFICATION_ATTEMPTS_EXHAUSTED` | `test_route_plan_shadow.py` | □ |
-| QR09-07 | P0 | Pending 时间问题后输入“公司的差旅制度是什么” | 识别为新问题，关闭旧 Pending | `test_route_clarification_resume.py` | □ |
-| QR09-08 | P0 | continuation 产生新请求 | previous revision/caused_by_trace/pending ref 完整，旧计划 hash 不变 | route plan 测试 | □ |
-| QR09-09 | P0 | continuation 时旧 Grant 已过期或新请求扩大范围 | 必须重新授权；旧 GrantRef 不能作为权限 | Grant + cutover 测试 | □ |
-| QR09-10 | P0 | `clarify` 主链 | RAG/DB/business 工具调用数均为 0；SSE retrieval guard 为 0 hit | `test_route_plan_cutover.py` | □ |
-| QR09-11 | P1 | `FF_V2_PENDING_ROUTE_STATE=false` | 不创建状态，恢复旧澄清行为，不删既有记录 | rollback/config 测试 | □ |
-| QR09-12 | P0 | 0016 migration upgrade/downgrade | pending 表正确新增/删除，0015 Replay 不受损 | migration roundtrip | □ |
+| QR09-01 | P0 | 创建 PendingRouteState | 只存安全引用、attempt、TTL、scope/grant ref；无 query/history | `test_pending_route_state_v1.py` | PASS |
+| QR09-02 | P0 | 检查 resume token 存储 | 明文 token 不落盘，只存 SHA-256；常量时间比较 | 同上 | PASS |
+| QR09-03 | P0 | actor/session 不匹配或 token 篡改 | 统一 unavailable，不能区分状态是否存在 | 同上 | PASS |
+| QR09-04 | P0 | now >= expires_at | 状态 expired/unavailable | 同上 | PASS |
+| QR09-05 | P0 | 第一次缺时间→回答“2026年” | 恢复同一 plan id，生成 revision 2 | `test_route_plan_shadow.py`、clarification resume | PASS |
+| QR09-06 | P0 | 第二次仍缺关键条件 | revision 3 reject，`CLARIFICATION_ATTEMPTS_EXHAUSTED` | `test_route_plan_shadow.py` | PASS |
+| QR09-07 | P0 | Pending 时间问题后输入“公司的差旅制度是什么” | 识别为新问题，关闭旧 Pending | `test_route_clarification_resume.py` | PASS |
+| QR09-08 | P0 | continuation 产生新请求 | previous revision/caused_by_trace/pending ref 完整，旧计划 hash 不变 | route plan 测试 | PASS |
+| QR09-09 | P0 | continuation 时旧 Grant 已过期或新请求扩大范围 | 必须重新授权；旧 GrantRef 不能作为权限 | Grant + cutover 测试 | PASS |
+| QR09-10 | P0 | `clarify` 主链 | RAG/DB/business 工具调用数均为 0；SSE retrieval guard 为 0 hit | `test_route_plan_cutover.py` | PASS |
+| QR09-11 | P1 | `FF_V2_PENDING_ROUTE_STATE=false` | 不创建状态，恢复旧澄清行为，不删既有记录 | rollback/config 测试 | PASS |
+| QR09-12 | P0 | 0016 migration upgrade/downgrade | pending 表正确新增/删除，0015 Replay 不受损 | migration roundtrip | PASS |
+
+2026-07-22 复核证据：QR-09 核心回归 29 项通过，扩展到 RoutePlan/Chat 相邻契约共 94 项通过；前端全量 138 项通过；Vue TypeScript 生产构建通过。Owner Gate 仍由项目负责人决定。
 
 ## 13. QR-10 RoutePlan Shadow 用例
 
 | ID | 级别 | 操作/输入 | 预期结果 | 自动证据 | 结果 |
 |---|---|---|---|---|---|
-| QR10-01 | P0 | Shadow on、main off | 完整生成 RoutePlan，但执行仍由旧 Router 决定 | `test_route_plan_rollback.py` | □ |
-| QR10-02 | P0 | 新 RoutePlan 服务抛错 | 用户仍得到旧 route/answer；记录 degraded | `test_route_plan_cutover.py` | □ |
-| QR10-03 | P0 | comparison store 抛错 | 不影响旧 answer/citation/SSE；记录失败 lineage | 同上 | □ |
-| QR10-04 | P0 | 正常 comparison | 同 request/trace，记录 legacy label、disposition、Goal、scope、latency/outcome | `test_route_plan_shadow.py` | □ |
-| QR10-05 | P0 | 检查 JSONL | 不含 query/history/candidate payload/SQL/DSN/token/customer row | shadow + pilot gate 测试 | □ |
-| QR10-06 | P0 | 10 类冻结样本 | knowledge/order/hybrid/analysis/report/social/history/clarify/deny/unsupported 全覆盖 | `test_route_plan_frozen_eval.py` | □ |
-| QR10-07 | P1 | 同一冻结集反复运行 | 只按 reason code 聚合；不写 query 特判 | comparison report | □ |
-| QR10-08 | P1 | 收集 Shadow latency | 分别记录 legacy/new latency；不能用总请求时间替代 | JSONL/report | □ |
-| QR10-09 | Owner | 审 mismatch/degraded | 每条可按 trace 回放；系统性缺陷先进入 bad-case/frozen eval | owner 记录 | □ |
-| QR10-10 | Owner | 连续样本达到 owner 自定阈值 | 才允许 QR-10 Gate PASS；没有样本必须 BLOCKED | pilot gate report | □ |
+| QR10-01 | P0 | Shadow on、main off | 完整生成 RoutePlan，但执行仍由旧 Router 决定 | `test_route_plan_rollback.py` | PASS |
+| QR10-02 | P0 | 新 RoutePlan 服务抛错 | 用户仍得到旧 route/answer；记录 degraded | `test_route_plan_cutover.py` | PASS |
+| QR10-03 | P0 | comparison store 抛错 | 不影响旧 answer/citation/SSE；记录失败 lineage | 同上 | PASS |
+| QR10-04 | P0 | 正常 comparison | 同 request/trace，记录 legacy label、disposition、Goal、scope、latency/outcome | `test_route_plan_shadow.py` | PASS |
+| QR10-05 | P0 | 检查 JSONL | 不含 query/history/candidate payload/SQL/DSN/token/customer row | shadow + pilot gate 测试 | PASS |
+| QR10-06 | P0 | 10 类冻结样本 | knowledge/order/hybrid/analysis/report/social/history/clarify/deny/unsupported 全覆盖 | `test_route_plan_frozen_eval.py` | PASS |
+| QR10-07 | P1 | 同一冻结集反复运行 | 只按 reason code 聚合；不写 query 特判 | comparison report | PASS |
+| QR10-08 | P1 | 收集 Shadow latency | 分别记录 legacy/new latency；不能用总请求时间替代 | JSONL/report | PASS |
+| QR10-09 | Owner | 审 mismatch/degraded | 每条可按 trace 回放；系统性缺陷先进入 bad-case/frozen eval | owner 记录 | PENDING |
+| QR10-10 | Owner | 连续样本达到 owner 自定阈值 | 才允许 QR-10 Gate PASS；没有样本保持 INCOMPLETE/PENDING | pilot gate report | PENDING |
+
+2026-07-22 复核整改：Shadow-only 澄清改为不落库 Pending provider；Shadow/Execution
+共用唯一 Goal 集映射；comparison 门禁改为完整契约校验并聚合稳定 reason code。自动化证据
+117 项 RoutePlan/Chat/门禁相邻回归已通过；QR10-09/10 因暂无本地连续真实 comparison
+样本，仍等待 owner 审核，不得据此放量。
 
 ## 14. QR-11 RoutePlan 主路径与旧执行兼容用例
 
 | ID | 级别 | 操作/输入 | 预期结果 | 自动证据 | 结果 |
 |---|---|---|---|---|---|
-| QR11-01 | P0 | `knowledge.question_answer` | adapter 映射 `doc` | frozen eval/cutover 测试 | □ |
-| QR11-02 | P0 | `business.order.lookup` | 映射 `db` | frozen eval | □ |
-| QR11-03 | P0 | knowledge + order | 映射 `hybrid`，两 Goal 均保留 | frozen eval | □ |
-| QR11-04 | P0 | descriptive/comparison/report 合法组合 | 映射 `business` | frozen eval | □ |
-| QR11-05 | P0 | social/history | 映射 `chat`，不触发数据工具 | frozen eval | □ |
-| QR11-06 | P0 | unknown Goal 或 social+knowledge 等无法无损复合 | fail closed，不能丢一个 Goal 继续 | frozen eval/adapter 测试 | □ |
-| QR11-07 | P0 | plan 非 proceed、无 Grant、GrantRef 不匹配 | adapter 拒绝 | `test_route_plan_cutover.py` | □ |
-| QR11-08 | P0 | Grant 过期、request/trace/Goal 集不匹配 | adapter 拒绝，不回退旧执行 | 同上 | □ |
-| QR11-09 | P0 | 旧 Router 判断 chat，但有效 RoutePlan 为 knowledge | 最终 route 为 `doc`，旧结果不能覆盖 | cutover 测试 | □ |
-| QR11-10 | P0 | RoutePlan clarify/reject | 工具零调用；返回兼容 SSE start→route→retrieval(0)→answer→citations→done | cutover 测试 | □ |
-| QR11-11 | P0 | 主 RoutePlan 构建失败 | fail closed；不能偷偷回旧 Router 执行未授权请求 | chat/cutover 测试 | □ |
-| QR11-12 | P0 | `FF_V2_ROUTE_PLAN_V1=false` | 旧 Router、RAG memory、answer、citation、SSE、日志恢复 | `test_route_plan_rollback.py` | □ |
-| QR11-13 | P1 | main off、shadow on | 旧执行可用，同时继续安全 comparison | rollback 测试 | □ |
-| QR11-14 | P0 | 完整 Trace | route plan 与 legacy execution adapter 同 trace，各阶段只记一次 | lineage + chat tests | □ |
+| QR11-01 | P0 | `knowledge.question_answer` | adapter 映射 `doc` | frozen eval/cutover 测试 | PASS |
+| QR11-02 | P0 | `business.order.lookup` | 映射 `db` | frozen eval | PASS |
+| QR11-03 | P0 | knowledge + order | 映射 `hybrid`，两 Goal 均保留 | frozen eval | PASS |
+| QR11-04 | P0 | descriptive/comparison/report 合法组合 | 映射 `business` | frozen eval | PASS |
+| QR11-05 | P0 | social/history | 映射 `chat`，不触发数据工具 | frozen eval | PASS |
+| QR11-06 | P0 | unknown Goal 或 social+knowledge 等无法无损复合 | fail closed，不能丢一个 Goal 继续 | frozen eval/adapter 测试 | PASS |
+| QR11-07 | P0 | plan 非 proceed、无 Grant、GrantRef 不匹配 | adapter 拒绝 | `test_route_plan_cutover.py` | PASS |
+| QR11-08 | P0 | Grant 过期、request/trace/Goal 集不匹配 | adapter 拒绝，不回退旧执行 | 同上 | PASS |
+| QR11-09 | P0 | 旧 Router 判断 chat，但有效 RoutePlan 为 knowledge | 最终 route 为 `doc`，旧结果不能覆盖 | cutover 测试 | PASS |
+| QR11-10 | P0 | RoutePlan clarify/reject | 工具零调用；返回兼容 SSE start→route→retrieval(0)→answer→citations→done | cutover 测试 | PASS |
+| QR11-11 | P0 | 主 RoutePlan 构建失败 | fail closed；不能偷偷回旧 Router 执行未授权请求 | chat/cutover 测试 | PASS |
+| QR11-12 | P0 | `FF_V2_ROUTE_PLAN_V1=false` | 旧 Router、RAG memory、answer、citation、SSE、日志恢复 | `test_route_plan_rollback.py` | PASS |
+| QR11-13 | P1 | main off、shadow on | 旧执行可用，同时继续安全 comparison | rollback 测试 | PASS |
+| QR11-14 | P0 | 完整 Trace | route plan 与 legacy execution adapter 同 trace，各阶段只记一次 | lineage + chat tests | PASS |
+
+**2026-07-22 自动证据：** QR-11 定向 54 项通过；Query Routing、Chat、容器、冻结评测
+及 pilot gate 相邻回归 192 项通过。QR-10 comparison 阈值与 QR-12 Owner Gate 仍保持
+`PENDING`，不得将本节 PASS 解读为客户流量放行。
 
 ## 15. QR-12 客户试点前冻结门用例
 
 | ID | 级别 | 操作/输入 | 预期结果 | 证据 | 结果 |
 |---|---|---|---|---|---|
-| QR12-01 | P0 | Backend 全量 pytest | 全绿；当前基线 1000 pass/39 skip | pytest 输出 | □ |
-| QR12-02 | P0 | Frontend Vitest | 全绿；当前基线 125 pass | Vitest 输出 | □ |
-| QR12-03 | P0 | Vue TypeScript production build | build PASS；chunk warning 单独记录但不冒充失败 | Vite 输出 | □ |
-| QR12-04 | P0 | 冻结 route plan eval | 10 类用例全绿，数据集无用户/客户 payload | evaluation 输出 | □ |
-| QR12-05 | P0 | 配置同步审计 | FeatureFlags、`.env`、`.env.example`、两 YAML 名称完全一致 | pilot gate | □ |
-| QR12-06 | P0 | 配置默认值 | typed/template 默认 false；本地验证 true；非布尔参数一致 | config tests | □ |
-| QR12-07 | P0 | 中文注释审计 | 所有新增开关/参数均有用途、依赖、数据边界、关闭回滚 | config tests + review | □ |
-| QR12-08 | P0 | 普通 Trace/comparison 数据扫描 | 禁止敏感载荷为零 | safety/pilot report | □ |
-| QR12-09 | P0 | Replay 数据扫描与读取 | 磁盘无明文；读授权/审计完整 | replay tests | □ |
-| QR12-10 | P1 | 性能采样 | 分别记录 memory、semantic LLM、resolver、ScopeGrant、RoutePlan 的 p50/p95 | 性能报告 | □ |
-| QR12-11 | P1 | LLM timeout/坏 JSON | 确定性订单可继续，其余 clarify | 故障报告 | □ |
-| QR12-12 | P1 | Replay 不可用 | 不泄明文；按策略 fail closed/关闭后回答仍可用 | 故障报告 | □ |
-| QR12-13 | P0 | session revision conflict | 工具前冲突，可按 trace 定位 | 故障报告 | □ |
-| QR12-14 | P0 | registry/release/data profile/source binding 缺失 | 工具前 fail closed | 故障报告 | □ |
-| QR12-15 | P0 | scope deny | 不调用工具、不泄露隐藏资源 | 故障报告 | □ |
-| QR12-16 | P0 | comparison store 不可写 | Shadow degraded，回答不变 | 故障报告 | □ |
-| QR12-17 | P0 | 反向逐级回滚 | 每一步旧 RAG/citation/SSE/log 仍通过 | 回滚记录 | □ |
-| QR12-18 | Owner | 审 Goal/能力/数据绑定/policy/partial/report | 全部签字前 pilot 保持 PENDING | Owner Gate 表 | □ |
-| QR12-19 | P0 | 运行 pilot gate 无 comparison | 必须 `INCOMPLETE`/exit 2，不能误报 PASS | gate JSON/MD | □ |
-| QR12-20 | P0 | 检查网络与数据库审计 | `customer_database_accessed=false`，无客户连接日志 | gate + 环境审计 | □ |
+| QR12-01 | P0 | Backend 全量 pytest | 全绿；动态基线 1050 collected | pytest 输出 | PASS（1042 passed/8 skipped） |
+| QR12-02 | P0 | Frontend Vitest | 全绿；动态基线 138 pass | Vitest 输出 | PASS |
+| QR12-03 | P0 | Vue TypeScript production build | build PASS；chunk warning 单独记录但不冒充失败 | Vite 输出 | PASS（847.81 kB warning） |
+| QR12-04 | P0 | 冻结 route plan eval | 10 类用例全绿，数据集无用户/客户 payload | evaluation 输出 | PASS（含 canonical hash） |
+| QR12-05 | P0 | 配置同步审计 | FeatureFlags、`.env`、`.env.example`、两 YAML 名称完全一致 | pilot gate | PASS（30/30） |
+| QR12-06 | P0 | 配置默认值 | QR typed/template 默认 false；本地验证 true；仅严格布尔 | config tests | PASS |
+| QR12-07 | P0 | 中文注释审计 | 所有 QR 开关均有依赖、数据边界、关闭回滚 | config tests + review | PASS |
+| QR12-08 | P0 | 普通 Trace/comparison 数据扫描 | 禁止敏感载荷为零 | safety/pilot report | PARTIAL（合同测试通过，运行样本待采） |
+| QR12-09 | P0 | Replay 数据扫描与读取 | 磁盘无明文；读授权/审计完整 | replay tests | PASS（隔离临时库） |
+| QR12-10 | P1 | 性能采样 | 分别记录 memory、semantic LLM、resolver、ScopeGrant、RoutePlan 的 p50/p95 | 性能报告 | PENDING（不得用 fake 冒充） |
+| QR12-11 | P1 | LLM timeout/坏 JSON | 确定性订单可继续，其余 clarify | 故障报告 | PASS（自动故障测试） |
+| QR12-12 | P1 | Replay 不可用 | 不泄明文；按策略 fail closed/关闭后回答仍可用 | 故障报告 | PASS（自动故障测试） |
+| QR12-13 | P0 | session revision conflict | 工具前冲突，可按 trace 定位 | 故障报告 | PASS（自动故障测试） |
+| QR12-14 | P0 | registry/release/data profile/source binding 缺失 | 工具前 fail closed | 故障报告 | PASS（含启动前依赖矩阵） |
+| QR12-15 | P0 | scope deny | 不调用工具、不泄露隐藏资源 | 故障报告 | PASS（自动故障测试） |
+| QR12-16 | P0 | comparison store 不可写 | Shadow degraded，回答不变 | 故障报告 | PASS（自动故障测试） |
+| QR12-17 | P0 | 反向逐级回滚 | 每一步旧 RAG/citation/SSE/log 仍通过 | 回滚记录 | PARTIAL（自动回滚通过，逐步重启待演练） |
+| QR12-18 | Owner | 审 Goal/能力/数据绑定/policy/partial/report | 全部签字前 pilot 保持 PENDING | Owner Gate 表 | PENDING |
+| QR12-19 | P0 | 运行 pilot gate 无 comparison/最小样本量 | 必须 `INCOMPLETE`/exit 2，不能误报 PASS | gate JSON/MD | PASS |
+| QR12-20 | P0 | 检查网络与数据库审计 | `customer_database_accessed=false`，无客户连接日志 | gate + 环境审计 | PARTIAL（离线门禁为 false，环境审计待签） |
 
 ### 15.1 性能记录模板
 
@@ -387,8 +398,8 @@ npm --prefix apps/web run build
 | CFG-08 Shadow | Shadow=true，Main=false | comparison 记录，旧 Router 权威 | □ |
 | CFG-09 Main | Shadow=true，Main=true | RoutePlan 权威；旧 Router 只比较 | □ |
 | CFG-10 主开关回滚 | Main 从 true→false，其他保持 | 一步恢复旧 Router；Shadow 可继续 | □ |
-| CFG-11 前置依赖缺失 | Main=true，但关闭 Envelope/Goal/Grant/Context/Pending 任一 | Container 启动 fail closed，明确依赖错误 | □ |
-| CFG-12 Shadow 无观测 | Shadow=true、Observability=false | Container fail closed，不静默丢 comparison | □ |
+| CFG-11 前置依赖缺失 | Main=true，但关闭 Envelope/Goal/Grant/Context/Pending 任一 | Container 在 provider 构造前 fail closed，明确依赖错误 | PASS |
+| CFG-12 Shadow 无观测 | Shadow=true、Observability=false | Container 在 provider 构造前 fail closed，不静默丢 comparison | PASS |
 
 ## 17. 反向回滚演练
 

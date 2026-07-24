@@ -87,12 +87,12 @@ class EvaluationFrame(BaseModel):
 - Modify: `packages/shared-types/src/events.ts`
 - Modify: `apps/web/src/types/events.ts`
 - Modify: `apps/web/src/utils/sseParser.ts`
-- Test: `apps/api/app/tests/test_understanding_resolver.py`, `apps/api/app/tests/test_pending_clarification.py`, `apps/web/src/utils/sseParser.test.ts`
+- Test: `apps/api/app/tests/test_understanding_resolver.py`, `apps/api/app/tests/test_pending_route_state_v1.py`, `apps/api/app/tests/test_route_clarification_resume.py`, `apps/web/src/utils/sseParser.test.ts`
 
 1. 写失败测试：自由表述、别名、相对时间、追问、模糊问题、LLM 超时/坏 JSON/低置信度，以及“只画图/分析并提供报告/明确生成报告”；模型输出不得直接改变权限或执行。
 2. 复用既有 LLM seam 实现一次 `understand()`；严格 Pydantic 解析，失败返回空候选而非编造。
 3. 实现 `DeterministicResolver`：canonical entity、time/period、source binding 和 `EvaluationFrame` 只从已批准 registry 得出；“卖得好坏”必须声明环比/同比/目标等基准，没有目标不得产生“经营优秀”语义。
-4. 实现 `PendingClarificationState`，保存缺失项和原 AgentRun，不保存原始敏感工具结果；用户补充后在同一 run/session 继续。
+4. 复用 QR-09 的规范 `PendingRouteState`：每轮澄清生成不可变修订，只保存安全引用、缺失项、actor/session 绑定和 token 摘要，不保存原始查询、历史或敏感工具结果；客户端显式提交一次性续问凭据后，在同一 session 延续 route plan lineage。
 5. 若 SSE 合同有变更，五处同步并运行事件回归。
 
 ## Task 3: Understanding Policy、主层级路由与 RouterInputSnapshot

@@ -956,3 +956,136 @@
 ### 60 秒面试表达
 
 > 一个 DOCX 显示“任务已解析、Chunk=0”时，我没有只改前端数字，而是只读核对 job、active index、staging 和物理向量，发现数据先只在 staging，重处理后又同时存在 active/staging。于是建立后端一致的 KnowledgeBaseRuntimeSnapshot，分别报告 active、stored、unique 和 collection role，并由后端统一判定 retrievable。前端保留原管理页布局，只填真实数据，关闭 flag 就明确 503 而不是回退 mock。这样控制台能诚实显示索引生命周期和重复副本，但自身不修改数据。
+
+## 2026-07-22｜Execution → Evidence 中立合同、单次执行 Shadow 与可审计门禁
+
+### 解决的问题
+
+- Evidence 直接读取不同 Executor 的 `rows/metrics/chunks`，导致数据库、RAG、Analytics、调度器或客户 Adapter 一变化，下游就连锁修改。
+- 若新旧能力各自执行一次，Shadow 会重复访问客户数据、扩大授权与延迟，并使对比样本失真。
+- 只有代码、配置和页面而没有真实样本时，系统容易把“技术可运行”误判成“客户试点可批准”。
+
+### 做了什么
+
+- 冻结 `AgentRunState v1`、`ToolResultEnvelope v1`、`ExecutionResultBatch v1` 和 Evidence 输入合同；DB、Analytics、RAG 分别由 Adapter 转成中立 payload。
+- 通过 `EvidenceIngressPort` 和 Normalizer Registry 建立 Evidence 唯一入口，入口完成 policy、provenance、classification、freshness 和合同版本校验。
+- 建立 evidence dedup/conflict/coverage、充分性判断和最多一次、不得扩权的 `EvidenceRequirementDelta`。
+- 用 `SingleInvocationBridge` 复用同一份已授权 Legacy 结果生成新旧投影；Comparison 只保存安全差异、hash、reason、lineage 和 timing。
+- 建立 Comparison API/UI、DAG Graph、Restricted detail 审计与 EE14 离线 Gate；无样本或无 owner 阈值时明确返回 INCOMPLETE/PENDING。
+
+### 为什么这样设计
+
+- 经常变化的调度器、工具协议、数据库和客户 Adapter 留在边缘；Evidence、Judge、Claim 和交付核心只依赖稳定合同。
+- 当前 Service 将来迁移 LangGraph 时只需替换 Runtime/NodeResult Adapter，不要求 Evidence 理解 LangGraph 内部状态。
+- Shadow 必须单次执行，才能同时满足数据可控、性能可比和不重复读取记忆。
+
+### 核心链路 / 关键产物
+
+- `docs/api/agent_run_state_v1.md` 及 Execution/Evidence 合同文档。
+- `docs/decisions/2026-07-22-execution-evidence-runtime-v1.md`。
+- `scripts/quality/run_execution_evidence_baseline.py`。
+- `scripts/smoke/execution_evidence_pilot_gate.py`。
+- `docs/reports/execution-evidence/14_owner_gate.md`。
+- `docs/learning/2026-07-22-execution-evidence-refactor-explained.md`。
+
+### 验证证据
+
+- 冻结基线 `38 passed`；EE14 focused `14 passed`。
+- 后端全量 `1158 passed, 39 skipped`；Evaluation `50 passed, 31 skipped`。
+- EE14 检查点的前端全量 `147 passed`，production build 通过。
+- Comparison 样本仍为 0，因此自动 Gate 为 INCOMPLETE、Owner Gate 为 PENDING；未连接客户生产库。
+
+### 当前边界与风险
+
+- 当前只到 passive Shadow，尚未切权威主链；安全 DB slots 为空。
+- 最后一次完整前端 Gate 不覆盖随后被打断的顶部栏迁移半成品。
+- 共享工作树仍有大量未提交变化和 39 个被删除测试文件，正式提交前必须逐项复核。
+
+### 60 秒面试表达
+
+> 我把 Execution 和 Evidence 之间从“下游理解每种执行器内部格式”改成“每个执行器主动适配版本化中立合同”。DB、Analytics、RAG 的一次已授权结果由 Adapter 转成统一 Envelope，再经过唯一 EvidenceIngressPort 做策略、来源、时效和分类校验。Shadow 不重复查库，而是用 SingleInvocationBridge 对同一结果做双投影；Comparison 只存安全差异和 lineage。这样未来换 LangGraph、MCP 或客户 Oracle 主要新增边缘 Adapter，核心 Evidence/Claim 不重写。门禁在真实样本为零时明确返回 INCOMPLETE，所以技术回归绿色也不会被误报成客户试点已批准。
+
+## 2026-07-22｜实时对象不等于持久化事实：消息与摄取都要保存最终快照
+
+### 解决的问题
+
+- SSE 中表格正常，但刷新会话后结构化结果消失，因为 durable message 只保存文本和引用。
+- 摄取已产生 Chunk，任务对象在内存中也已完成，但 SQLite 仍保留首次写入的 `uploaded / 5%`。
+
+### 做了什么
+
+- 为消息增加可空、版本化、有序 typed blocks 的 `structured_result`，由最终水合快照负责跨刷新恢复。
+- 同步摄取持久化执行器返回的 final job；异步摄取保留阶段写入，并追加最终幂等回写。
+- 增加默认 dry-run 的 reconciliation 工具，只修复超出宽限期、无失败且已有 active Chunk 的 stale 状态，staging-only 不误标 ready。
+
+### 为什么这样设计
+
+- SSE、Pinia、内存 job 是瞬时视图，数据库中的最终快照才是刷新、重启和审计后的事实来源。
+- 修复脚本必须保守、可预览、可审计，不能为了让页面“变绿”而覆盖真实失败或索引生命周期。
+
+### 验证与边界
+
+- reconciliation 专项在最终后端全量中 `3 passed`；消息持久化相关用例纳入最终全量回归。
+- 旧消息通过 nullable JSON 兼容；状态修复不处理 staging-only、error 或 failure 记录。
+
+### 60 秒面试表达
+
+> 我处理了两个表面不同但本质相同的问题：实时页面有结构化表但刷新丢失，以及 Chunk 已完成但任务仍显示 5%。根因都是“实时对象被误当作持久化事实”。我让消息保存版本化 structured result 最终快照，让摄取路径把执行器返回的 final job 幂等回写；历史脏状态则用默认 dry-run、带宽限期和 active-Chunk 条件的修复工具处理。这样既能跨刷新恢复，也不会把真实失败或 staging 数据伪装成 ready。
+## 2026-07-23 受治理路由、证据来源与前端状态机联调闭环
+
+### 解决的问题
+
+- 用户连续反馈“昨天知识总结仍不准”“切换经营数据仍无结果”“数据库结果没有数据源”“Trace 数据查询一直等待”“Bad Case 页面窗口不等长”。这些不是同一个 bug，但都暴露了同一类工程问题：跨层合同和前端状态映射没有完全对应真实数据流。
+
+### 做了什么
+
+- 把相对时间从回答层解释推进到检索执行层过滤，支持今天、昨天、前天、本周、上周、本月、上月、最近 N 天和显式日期，并避免标准号等数字被误识别成日期。
+- 补齐 Windows Python `tzdata` 依赖和 timezone fallback，避免 `ZoneInfo("Asia/Shanghai")` 在 RoutePlan build 阶段崩溃。
+- 修复 legacy execution intent adapter 的跨模式 scope 校验：business-only 目标不再被旧知识库选择残留拦截，KB/doc/attachment 子集校验只在知识问答 capability 被请求时执行。
+- 修复前端 analytics 预检边界：只有 descriptive analytics 和 clarify 才能作为权威终态，精确 lookup/general_chat/business_lookup 必须继续 handoff 到 governed chat/business route。
+- 新增安全的 `TableSourceMeta` 并按 SSE 合同同步后端 schema、shared types、前端 types、parser 和测试，让数据库结果显示真实 source name，而不是由前端猜测。
+- 修复 Trace 抽屉状态机：DB route 用 table/done/terminal latency 判断执行完成，doc route 继续用 retrieval，失败态不再显示为永久等待。
+- 修复 Bad Case 工作台三栏布局：桌面三列共享工作区高度，滚动发生在 panel 内部；窄屏恢复自然高度。
+
+### 为什么这样设计
+
+- Query Routing、Execution、Evidence、Analysis/Frontend 的边界必须靠合同传递事实，不能让后续层“猜”前面发生了什么。前端显示 source、Trace 步骤、业务 handoff 都必须消费明确事件或 route 状态。
+- 资源授权应由 capability 驱动。用户切换模式时，旧 KB 选择可以保留为界面状态和审计线索，但不能参与 business-only grant 的硬拒绝。
+- 相对时间不是文案问题，是执行计划的一部分；如果它不进入检索过滤，模型仍会在相似旧文档上生成看似合理但日期错误的答案。
+- UI 状态机不能把 RAG 的 retrieval 事件当成所有 route 的完成信号；DB、doc、analytics 将来还会继续分化，必须按 route/capability 建模。
+
+### 核心链路 / 关键文件
+
+- `apps/api/app/domain/retrieval/time_scope.py`：知识检索时间范围解析。
+- `apps/api/app/application/retrieval_service.py`：消费时间范围并把文件名日期作为结构过滤条件。
+- `apps/api/app/application/legacy_execution_intent_adapter.py`：按 capability 执行资源 scope 校验。
+- `apps/web/src/api/business.ts`：analytics 预检到 governed chat 的 handoff 规则。
+- `apps/api/app/schemas/events.py`、`packages/shared-types/src/events.ts`、`apps/web/src/utils/sseParser.ts`：Table source SSE 合同。
+- `apps/web/src/components/business/BusinessMessageRenderer.vue`：数据库结果来源展示。
+- `apps/web/src/components/chat-home/ChatEvidencePanel.vue`：DB/doc route 的过程状态机。
+- `apps/web/src/modules/console/pages/BadCasesPage.vue`：Bad Case 工作台等高布局。
+
+### 验证证据
+
+- 相对时间知识检索 focused：`51 passed in 10.71s`。
+- 跨模式 business routing 相关组合：`77 passed`。
+- table source 后端相关：`50 passed`；table source 前端 focused：`40 passed`。
+- Trace 抽屉 focused：`5 passed`；前端全量：`174 passed`。
+- Bad Case 页面：`npm run test -- BadCasesPage` -> `4 passed`；`npx eslint src/modules/console/pages/BadCasesPage.vue src/modules/console/pages/BadCasesPage.test.ts` 通过；`npm run build` 通过。
+
+### 我必须理解的技术点
+
+- “路由选对了”不等于“执行能进入”：还要看 grant、legacy adapter、前端 mode、analytics preflight 是否在中途截停。
+- “页面没有数据源”不应该由 UI fallback 解决；source 是 Evidence/Execution 的 provenance，必须从后端安全合同传来。
+- “步骤等待”不一定是后端没结束；也可能是前端用错了 route 的完成信号。
+- Windows 本地运行 Python 时，IANA timezone 依赖不是默认总存在；`Asia/Shanghai` 失败会让看似业务路由的问题变成环境依赖问题。
+
+### 当前边界与风险
+
+- 后端 Python 改动需要 API 重启；当前本地 `reload: false`，仅刷新浏览器不能加载后端修复。
+- Table source metadata 和修正后的 Trace event 只对新请求可靠；旧会话旧消息不会自动补齐。
+- 当前工作树很脏，包含大量并行改动和删除文件，提交前必须按模块拆分复核。
+
+### 60 秒面试表达
+
+> 今天这组问题表面上分别是时间、路由、数据库来源、Trace 状态和 UI 布局，但核心是跨层事实没有按合同传递。相对时间必须进执行过滤，不能只让模型解释；business-only 查询不能被旧 KB 选择残留拦截；analytics 预检不能截停精确业务 lookup；数据库来源不能让前端猜，必须通过脱敏的 TableSourceMeta 从 SSE 合同传递；Trace 过程面板也要按 route 使用真实完成信号，而不是把 RAG retrieval 当成所有路径的状态机。最终修复覆盖后端 schema、shared types、前端 parser、业务渲染和回归测试，避免只针对某个问句或截图打补丁。

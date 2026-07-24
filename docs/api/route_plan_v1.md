@@ -343,6 +343,28 @@ the earlier revision. The customer-pilot default is at most two clarification
 rounds; expiration, a genuinely new question, or exhausted attempts closes the
 pending state.
 
+The immediate route response exposes a one-time continuation credential:
+
+```text
+RouteEvent.clarification / ChatResponse.clarification
+|- pending_route_state_id
+|- resume_token
+|- attempt / max_attempts
+`- expires_at
+```
+
+The next untrusted `ChatRequest` may return only
+`clarification_resume { pending_route_state_id, resume_token }`. Query Routing
+binds that credential to the trusted QueryEnvelope actor/session and compares
+only the token hash. Actor/session text heuristics alone never resume a pending
+chain. Missing, expired, closed, cross-actor/session, or tampered credentials
+share the same fail-closed outcome.
+
+Each successful continuation appends a new PendingRouteState with a new state
+ID and a `previous_pending_state_id`; the earlier `state_json` and `state_hash`
+remain unchanged. Lifecycle columns may mark the earlier row resumed, closed,
+or expired without rewriting its issued snapshot.
+
 Cross-request causality is preserved with:
 
 ```text
