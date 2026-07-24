@@ -1,6 +1,10 @@
 import pytest
 
-from app.domain.agent_run.budget import BudgetExceededError, ExecutionBudgetController
+from app.domain.agent_run.budget import (
+    BudgetExceededError,
+    ExecutionBudgetController,
+    ExecutionCancellation,
+)
 from app.domain.agent_run.planning import AgentExecutionBudget
 
 
@@ -53,3 +57,15 @@ def test_completed_reservation_cannot_be_completed_twice() -> None:
 
     with pytest.raises(BudgetExceededError, match="already completed"):
         controller.complete(reservation)
+
+
+def test_execution_cancellation_is_idempotent_and_first_reason_wins() -> None:
+    cancellation = ExecutionCancellation()
+
+    cancellation.cancel("OWNER_CANCELLED")
+    cancellation.cancel("LATE_TIMEOUT")
+
+    assert cancellation.is_cancelled is True
+    assert cancellation.reason_code == "OWNER_CANCELLED"
+    with pytest.raises(ValueError, match="must not be blank"):
+        ExecutionCancellation().cancel("  ")

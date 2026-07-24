@@ -51,6 +51,12 @@ describe("chat server memory policy", () => {
       });
       options.onEvent({ type: "answer_delta", content: "server answer" });
       options.onEvent({
+        type: "table",
+        table_name: "销售订单明细",
+        columns: ["订单号", "订单状态"],
+        rows: [["RD3601803140042", "已完结"]],
+      });
+      options.onEvent({
         type: "citations",
         items: [
           {
@@ -146,10 +152,24 @@ describe("chat server memory policy", () => {
           page: 2,
         },
       ],
+      structured_result: {
+        version: "message-structured-result.v1",
+        blocks: [
+          {
+            kind: "table",
+            payload: {
+              type: "table",
+              table_name: "销售订单明细",
+              columns: ["订单号", "订单状态"],
+              rows: [["RD3601803140042", "已完结"]],
+            },
+          },
+        ],
+      },
     });
   });
 
-  it("hydrates persisted citation items after selecting a session again", async () => {
+  it("hydrates persisted citations and table after selecting a session again", async () => {
     mocks.listMessages.mockResolvedValue([
       {
         message_id: "assistant-persisted",
@@ -166,6 +186,20 @@ describe("chat server memory policy", () => {
             preview_text: "GM3035 性能指标",
           },
         ],
+        structured_result: {
+          version: "message-structured-result.v1",
+          blocks: [
+            {
+              kind: "table",
+              payload: {
+                type: "table",
+                table_name: "性能指标",
+                columns: ["型号", "拉伸强度"],
+                rows: [["GM3035", "3000~<3500 MPa"]],
+              },
+            },
+          ],
+        },
         request_id: "request-7",
         ordinal: 2,
         session_revision: null,
@@ -187,5 +221,12 @@ describe("chat server memory policy", () => {
         page: 7,
       }),
     ]);
+    expect(store.messages[0].table).toEqual({
+      type: "table",
+      table_name: "性能指标",
+      columns: ["型号", "拉伸强度"],
+      rows: [["GM3035", "3000~<3500 MPa"]],
+      presentation: undefined,
+    });
   });
 });

@@ -148,6 +148,12 @@ class TraceLineageRecorder:
     def request_id(self) -> str:
         return self._request_id
 
+    @property
+    def last_span_id(self) -> str | None:
+        """Safe handoff point for a later Execution graph root."""
+
+        return self._last_span_id
+
     def record(
         self,
         stage: LineageStage,

@@ -11,6 +11,7 @@ from app.application.legacy_chat_ingress_adapter import (
 from app.application.query_envelope_service import QueryEnvelopeService
 from app.domain.identity.models import IdentityPrincipal, UserRole
 from app.domain.query_routing.query_envelope import RuntimeSnapshot
+from app.domain.query_routing.pending_state import PendingRouteResume
 from app.schemas.chat import ChatRequest, ChatTurn
 from app.schemas.chat_ingress import RequestedResourcesInput
 
@@ -27,6 +28,10 @@ def test_legacy_request_roundtrip_preserves_route_inputs_and_client_history_once
         workspace_mode="knowledge",
         client_correlation_id="client-1",
         expected_session_revision=2,
+        clarification_resume=PendingRouteResume(
+            pending_route_state_id="pending-1",
+            resume_token="a" * 32,
+        ),
     )
     ingress = adapter.to_ingress(original)
     envelope = QueryEnvelopeService().build(
@@ -48,6 +53,19 @@ def test_legacy_request_roundtrip_preserves_route_inputs_and_client_history_once
     assert restored.history == original.history
     assert len(restored.history) == 1
     assert restored.expected_session_revision == 2
+    assert ingress.clarification_resume == original.clarification_resume
+    assert restored.clarification_resume == original.clarification_resume
+
+
+def test_chat_request_rejects_short_clarification_tokens() -> None:
+    with pytest.raises(ValueError):
+        ChatRequest(
+            message="2026年",
+            clarification_resume={
+                "pending_route_state_id": "pending-1",
+                "resume_token": "short",
+            },
+        )
 
 
 def test_legacy_adapter_never_silently_drops_unrepresentable_resources() -> None:

@@ -6,6 +6,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.application.knowledge_base_runtime_service import KnowledgeBaseRuntimeService
+from app.application.overview_service import OverviewService
 from app.domain.ingestion.models import IngestionJob, IngestionStatus
 from app.domain.knowledge_base.registry import InMemoryKnowledgeRegistry
 from app.infrastructure.vector.base import VectorRecord
@@ -13,6 +14,19 @@ from app.infrastructure.vector.memory_store import InMemoryVectorStore
 from app.main import app
 
 API_KEY_HEADERS = {"X-API-Key": "test-key-123456"}
+
+
+class _EmptySink:
+    def read_queries(self, *, limit: int) -> list:
+        return []
+
+    def read_audit(self, *, limit: int) -> list:
+        return []
+
+
+class _EmptyBadCaseStore:
+    def list(self, *, status: str) -> list:
+        return []
 
 
 class _NoActiveIndexRegistry:
@@ -64,10 +78,10 @@ def test_runtime_snapshot_exposes_staging_only_chunks_without_calling_them_activ
 
     kb = snapshot.knowledge_bases[0]
     document = kb.documents[0]
-    assert kb.health == "degraded"
+    assert kb.health == "staging_only"
     assert kb.active_chunk_count == 0
     assert kb.stored_chunk_count == 13
-    assert kb.attention_file_count == 1
+    assert kb.attention_file_count == 0
     assert document.data_state == "staged_only"
     assert document.active_chunk_count == 0
     assert document.stored_chunk_count == 13
@@ -105,11 +119,55 @@ def test_runtime_snapshot_deduplicates_chunk_identity_across_collections() -> No
     ).build()
 
     document = snapshot.knowledge_bases[0].documents[0]
+    assert snapshot.knowledge_bases[0].health == "ready"
     assert document.data_state == "multi_collection"
     assert document.active_chunk_count == 2
     assert document.stored_chunk_count == 4
     assert document.unique_chunk_count == 2
     assert document.retrievable is True
+
+
+def test_overview_kb_health_uses_runtime_projection_for_staging_only_vectors() -> None:
+    kbs = InMemoryKnowledgeRegistry()
+    kbs.create("pdf", "测试知识库")
+    vectors = InMemoryVectorStore()
+    job = _ready_job("staged")
+    vectors.upsert(
+        "kb_pdf_staging",
+        [
+            VectorRecord(
+                id="staged:prose:1",
+                text="暂存切片",
+                metadata={"file_id": "staged", "kb_id": "pdf"},
+            )
+        ],
+    )
+    runtime = KnowledgeBaseRuntimeService(
+        kb_registry=kbs,
+        job_store={job.job_id: job},
+        vector_store=vectors,
+        index_registry=_NoActiveIndexRegistry(),
+        default_collection="kb_default",
+        persistence_backend="sqlite",
+        embedding_model="embedding-3",
+        embedding_fingerprint="test-fingerprint",
+    )
+
+    payload = OverviewService(
+        _EmptySink(),
+        _EmptyBadCaseStore(),
+        kbs,
+        {job.job_id: job},
+        vectors,
+        kb_runtime_service=runtime,
+    ).build()
+
+    health = payload.kb_health[0]
+    assert health.status == "staging_only"
+    assert health.can_query is False
+    assert health.active_chunk_count == 0
+    assert health.stored_chunk_count == 1
+    assert "激活" in health.action_hint
 
 
 def _console_env(monkeypatch: pytest.MonkeyPatch, *, runtime: bool) -> None:

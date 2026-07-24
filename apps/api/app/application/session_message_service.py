@@ -120,6 +120,7 @@ class SessionMessageService:
         citations: list[dict[str, Any]] | None,
         request_id: str | None,
         expected_revision: int,
+        structured_result: dict[str, Any] | None = None,
     ) -> AppendedConversationMessage:
         actor_id = self._require_owned_actor()
         return self._store.complete_turn(
@@ -130,6 +131,7 @@ class SessionMessageService:
             citations=citations,
             request_id=request_id,
             expected_revision=expected_revision,
+            structured_result=structured_result,
         )
 
     def fail_turn(
@@ -154,6 +156,7 @@ class SessionMessageService:
         role: MessageRole,
         content: str,
         citations: list[dict[str, Any]] | None = None,
+        structured_result: dict[str, Any] | None = None,
         request_id: str | None = None,
         idempotency_key: str | None = None,
         expected_revision: int | None = None,
@@ -164,6 +167,7 @@ class SessionMessageService:
                 role=role,
                 content=content,
                 citations=citations,
+                structured_result=structured_result,
                 request_id=request_id,
             )
         normalized_key = str(idempotency_key or "").strip()
@@ -174,6 +178,7 @@ class SessionMessageService:
                 role=role,
                 content=content,
                 citations=citations,
+                structured_result=structured_result,
                 request_id=request_id,
             )
         if not normalized_key or expected_revision is None:
@@ -186,6 +191,7 @@ class SessionMessageService:
             role=role,
             content=content,
             citations=citations,
+            structured_result=structured_result,
             request_id=request_id,
             idempotency_key=normalized_key,
             expected_revision=expected_revision,

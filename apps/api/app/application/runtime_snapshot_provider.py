@@ -8,6 +8,11 @@ from app.core.app_config import AppConfig
 from app.domain.agent_run.registry import AgentRunRegistry
 from app.domain.query_routing.hashing import canonical_sha256
 from app.domain.query_routing.query_envelope import RuntimeSnapshot
+from app.domain.query_routing.scope_registry_provider import (
+    ScopeRegistryContext,
+    ScopeRegistryProvider,
+)
+from app.application.knowledge_scope_registry_provider import StaticScopeRegistryProvider
 
 STANDARD_BUSINESS_MODEL_VERSION = "standard-business-model.v1"
 
@@ -25,19 +30,24 @@ class RuntimeSnapshotProvider:
         release_id: str | None,
         app_config: AppConfig,
         registry: AgentRunRegistry,
+        registry_provider: ScopeRegistryProvider | None = None,
         standard_business_model_version: str = STANDARD_BUSINESS_MODEL_VERSION,
     ) -> None:
         self._release_id = str(release_id or "").strip()
         self._app_config = app_config
-        self._registry = registry
+        self._registry_provider = registry_provider or StaticScopeRegistryProvider(registry)
         self._business_model_version = standard_business_model_version.strip()
 
-    def freeze(self) -> RuntimeSnapshot:
+    def freeze(
+        self,
+        context: ScopeRegistryContext | None = None,
+    ) -> RuntimeSnapshot:
         if not self._release_id:
             raise RuntimeSnapshotUnavailable("an active verified release is required")
-        if not self._registry.roles:
+        registry = self._registry_provider.snapshot(context)
+        if not registry.roles:
             raise RuntimeSnapshotUnavailable("capability registry is empty")
-        if not self._registry.sources:
+        if not registry.sources:
             raise RuntimeSnapshotUnavailable("source binding registry is empty")
         if not self._business_model_version:
             raise RuntimeSnapshotUnavailable("standard business model version is required")
@@ -54,7 +64,7 @@ class RuntimeSnapshotProvider:
                 "capability-registry",
                 {
                     role: policy.model_dump(mode="json")
-                    for role, policy in sorted(self._registry.roles.items())
+                    for role, policy in sorted(registry.roles.items())
                 },
             ),
             standard_business_model_version=self._business_model_version,
@@ -69,8 +79,8 @@ class RuntimeSnapshotProvider:
             source_binding_version=_version(
                 "source-binding",
                 {
-                    "sources": [item.model_dump(mode="json") for item in self._registry.sources],
-                    "entities": [item.model_dump(mode="json") for item in self._registry.entities],
+                    "sources": [item.model_dump(mode="json") for item in registry.sources],
+                    "entities": [item.model_dump(mode="json") for item in registry.entities],
                 },
             ),
         )

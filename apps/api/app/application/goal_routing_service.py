@@ -8,8 +8,9 @@ from __future__ import annotations
 
 import hashlib
 from collections.abc import Callable
-from datetime import date, datetime
+from datetime import date, datetime, timedelta, timezone, tzinfo
 from typing import Literal
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
@@ -36,6 +37,19 @@ from app.domain.query_routing.routing_preference import (
 )
 from app.domain.query_routing.route_plan import EvidenceRequirement, GoalSpec, ScopeIntent
 from app.domain.query_routing.scope_grant import AuthorizedScopeGrant
+from app.domain.query_routing.scope_registry_provider import ScopeRegistryProvider
+
+_FIXED_OFFSET_TIMEZONES: dict[str, tzinfo] = {
+    "UTC": timezone.utc,
+    "Etc/UTC": timezone.utc,
+    "Asia/Shanghai": timezone(timedelta(hours=8), name="Asia/Shanghai"),
+    "Asia/Singapore": timezone(timedelta(hours=8), name="Asia/Singapore"),
+    "Asia/Tokyo": timezone(timedelta(hours=9), name="Asia/Tokyo"),
+}
+
+
+class _RequestTimezoneUnavailable(ValueError):
+    """The requested zone cannot be resolved without guessing DST rules."""
 
 
 class GoalRoutingResult(BaseModel):
@@ -89,17 +103,24 @@ class GoalRoutingService:
         clock: Callable[[], datetime],
         grant_id_factory: Callable[[], str],
         routing_preference_policy: RoutingPreferencePolicy | None = None,
+        scope_registry_provider: ScopeRegistryProvider | None = None,
     ) -> None:
         self._goal_registry = goal_registry
         self._agent_registry = agent_registry
         self._understanding = semantic_understanding
+        self._source_reference_date = reference_date
+        self._relative_time_enabled = relative_time_enabled
+        self._source_binding_registry = _SourceBindingAdapter(agent_registry)
         self._resolver = DeterministicResolver(
             entity_registry=agent_registry,
-            source_binding_registry=_SourceBindingAdapter(agent_registry),
+            source_binding_registry=self._source_binding_registry,
             reference_date=reference_date,
             relative_time_enabled=relative_time_enabled,
         )
-        self._scope_service = AuthorizedScopeService(agent_registry)
+        self._scope_service = AuthorizedScopeService(
+            agent_registry,
+            registry_provider=scope_registry_provider,
+        )
         self._goal_routing_enabled = goal_routing_enabled
         self._authorized_scope_enabled = authorized_scope_enabled
         self._clock = clock
@@ -159,7 +180,42 @@ class GoalRoutingService:
             fallback_reason = ("DETERMINISTIC_GOAL_FALLBACK",)
 
         _record_candidate(lineage, candidate)
-        resolved = self._resolver.resolve(candidate, packet)
+        try:
+            time_reference_date, timezone_reason = _time_reference_date(
+                envelope,
+                candidate,
+                source_reference_date=self._source_reference_date,
+            )
+        except _RequestTimezoneUnavailable:
+            return GoalRoutingResult(
+                status="clarify",
+                candidate=candidate,
+                reason_codes=("TIMEZONE_DATA_UNAVAILABLE",),
+                missing_requirements=("timezone",),
+            )
+        resolver = self._resolver
+        if time_reference_date != self._source_reference_date:
+            resolver = DeterministicResolver(
+                entity_registry=self._agent_registry,
+                source_binding_registry=self._source_binding_registry,
+                reference_date=time_reference_date,
+                relative_time_enabled=self._relative_time_enabled,
+            )
+        resolved = resolver.resolve(candidate, packet)
+        if (
+            candidate.workspace_candidate == "knowledge"
+            and resolved.time_range is not None
+            and time_reference_date != self._source_reference_date
+        ):
+            resolved = resolved.model_copy(
+                update={
+                    "deterministic_rule_hits": [
+                        *resolved.deterministic_rule_hits,
+                        "KNOWLEDGE_REQUEST_TIME_REFERENCE",
+                        *([timezone_reason] if timezone_reason is not None else []),
+                    ]
+                }
+            )
         _record_resolved(lineage, resolved)
         if "entity" in resolved.missing_slots:
             return GoalRoutingResult(
@@ -465,6 +521,45 @@ def _time_scope(resolved: ResolvedUnderstanding) -> str | None:
     if resolved.time_range is None:
         return None
     return f"{resolved.time_range.start.isoformat()}/{resolved.time_range.end.isoformat()}"
+
+
+def _time_reference_date(
+    envelope: QueryEnvelope,
+    candidate: UnderstandingCandidate,
+    *,
+    source_reference_date: date,
+) -> tuple[date, str | None]:
+    """Choose the governed clock for the selected semantic domain.
+
+    Business analytics remains relative to the source cutoff. Knowledge
+    documents such as daily notes are relative to the request timestamp in the
+    user's declared timezone; using a business-data cutoff here made "昨天"
+    drift several days behind the actual request.
+    """
+
+    if candidate.workspace_candidate != "knowledge":
+        return source_reference_date, None
+    request_timezone, reason_code = _request_timezone(envelope.query_input.timezone)
+    local_date = envelope.request_context.received_at.astimezone(request_timezone).date()
+    return local_date, reason_code
+
+
+def _request_timezone(name: str) -> tuple[tzinfo, str | None]:
+    """Resolve an IANA zone without letting missing host tzdata crash routing.
+
+    The packaged IANA database is authoritative. A fixed offset is safe only
+    for the small set of configured zones that do not use DST. Other missing
+    zones fail closed so Query Routing can request correction instead of
+    silently calculating the wrong date.
+    """
+
+    try:
+        return ZoneInfo(name), None
+    except ZoneInfoNotFoundError as exc:
+        fallback = _FIXED_OFFSET_TIMEZONES.get(name)
+        if fallback is None:
+            raise _RequestTimezoneUnavailable(name) from exc
+        return fallback, "TIMEZONE_FIXED_OFFSET_FALLBACK"
 
 
 def _stable_id(prefix: str, *values: str) -> str:

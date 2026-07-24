@@ -2,7 +2,11 @@ import json
 from datetime import UTC, date, datetime
 from pathlib import Path
 
+import pytest
+
 from app.application.goal_routing_service import GoalRoutingService
+from app.application.legacy_execution_intent_adapter import LegacyExecutionIntentAdapter
+from app.application.route_plan_service import RoutePlanService
 from app.domain.agent_run.models import AgentRunEnvelope, ContextPacket
 from app.domain.agent_run.registry import AgentRunRegistry
 from app.domain.agent_run.understanding import SemanticUnderstanding
@@ -25,6 +29,7 @@ from app.domain.query_routing.query_envelope import (
     RequestedResources,
     RuntimeSnapshot,
 )
+from app.domain.query_routing.route_plan_validator import RoutePlanValidator
 
 NOW = datetime(2026, 7, 20, 8, 30, tzinfo=UTC)
 
@@ -88,6 +93,7 @@ def _envelope(
     role: str = "analyst",
     workspace_preference: str = "business",
     requested_resources: RequestedResources | None = None,
+    timezone_name: str = "Asia/Shanghai",
 ) -> QueryEnvelope:
     return QueryEnvelope(
         request_context=RequestContext(
@@ -106,7 +112,7 @@ def _envelope(
             conversation_session_id="session-1",
             message_store_revision=1,
         ),
-        query_input=QueryInput(raw_query=query, locale="zh-CN", timezone="Asia/Shanghai"),
+        query_input=QueryInput(raw_query=query, locale="zh-CN", timezone=timezone_name),
         workspace_preference=workspace_preference,
         requested_resources=requested_resources or RequestedResources(),
         delivery_preference=DeliveryPreference(mode="analysis", stream=True),
@@ -131,13 +137,16 @@ def _service(
     goal_enabled: bool = True,
     scope_enabled: bool = True,
     agent_registry_name: str = "agent_run_registry.example.yaml",
+    reference_date: date = date(2026, 7, 20),
+    relative_time_enabled: bool = False,
 ):
     goal_registry, agent_registry = _registries(agent_registry_name)
     return GoalRoutingService(
         goal_registry=goal_registry,
         agent_registry=agent_registry,
         semantic_understanding=SemanticUnderstanding(model),
-        reference_date=date(2026, 7, 20),
+        reference_date=reference_date,
+        relative_time_enabled=relative_time_enabled,
         goal_routing_enabled=goal_enabled,
         authorized_scope_enabled=scope_enabled,
         clock=lambda: NOW,
@@ -310,6 +319,169 @@ def test_model_failure_uses_explicit_governed_knowledge_scope() -> None:
     assert result.grant.knowledge_base_ids == ("pdf",)
 
 
+@pytest.mark.parametrize(
+    ("query", "expected_scope"),
+    [
+        ("今天的知识总结", "2026-07-20/2026-07-20"),
+        ("昨天的知识总结", "2026-07-19/2026-07-19"),
+        ("前天的知识总结", "2026-07-18/2026-07-18"),
+        ("本周的知识总结", "2026-07-20/2026-07-20"),
+        ("上周的知识总结", "2026-07-13/2026-07-19"),
+        ("最近3天的知识总结", "2026-07-18/2026-07-20"),
+        ("2026-07-22的知识总结", "2026-07-22/2026-07-22"),
+        ("2026年7月22日的知识总结", "2026-07-22/2026-07-22"),
+        ("7月22日的知识总结", "2026-07-22/2026-07-22"),
+    ],
+)
+def test_knowledge_time_scope_uses_request_date_not_business_source_cutoff(
+    query: str,
+    expected_scope: str,
+) -> None:
+    resources = RequestedResources(knowledge_base_ids=("pdf",))
+
+    result = _service(
+        _Model(TimeoutError("timeout")),
+        agent_registry_name="agent_run_registry.smoke.yaml",
+        reference_date=date(2026, 7, 18),
+        relative_time_enabled=True,
+    ).route(
+        packet=_packet(query, workspace_mode="knowledge"),
+        envelope=_envelope(
+            query,
+            workspace_preference="knowledge",
+            requested_resources=resources,
+        ),
+    )
+
+    assert result.status == "proceed"
+    assert result.scope_intent is not None
+    assert result.scope_intent.time_scope == expected_scope
+    assert result.goals[0].evidence_requirements[0].time_scope == expected_scope
+    assert "KNOWLEDGE_REQUEST_TIME_REFERENCE" in result.reason_codes
+
+
+def test_yesterday_knowledge_query_builds_governed_route_plan_end_to_end() -> None:
+    query = "\u6628\u5929\u7684\u77e5\u8bc6\u603b\u7ed3"
+    resources = RequestedResources(knowledge_base_ids=("pdf",))
+    goal_registry, _ = _registries("agent_run_registry.smoke.yaml")
+    envelope = _envelope(
+        query,
+        workspace_preference="knowledge",
+        requested_resources=resources,
+    )
+    envelope = envelope.model_copy(
+        update={
+            "request_context": envelope.request_context.model_copy(
+                update={"received_at": datetime(2026, 7, 23, 7, 30, tzinfo=UTC)}
+            )
+        }
+    )
+    goal_routing = _service(
+        _Model(TimeoutError("timeout")),
+        agent_registry_name="agent_run_registry.smoke.yaml",
+        reference_date=date(2020, 4, 2),
+        relative_time_enabled=True,
+    )
+    service = RoutePlanService(
+        goal_routing=goal_routing,
+        validator=RoutePlanValidator(goal_registry),
+        clarification=None,
+        pending_enabled=False,
+        clock=lambda: NOW,
+    )
+
+    result = service.plan(
+        packet=_packet(query, workspace_mode="knowledge"),
+        envelope=envelope,
+    )
+
+    assert result.status == "planned"
+    assert result.plan is not None
+    assert result.plan.disposition == "proceed"
+    assert result.plan.scope.scope_intent.time_scope == "2026-07-22/2026-07-22"
+    assert (
+        result.plan.goals[0].evidence_requirements[0].time_scope
+        == "2026-07-22/2026-07-22"
+    )
+
+
+def test_missing_tzdata_uses_safe_fixed_offset_at_local_date_boundary(
+    monkeypatch,
+) -> None:
+    query = "\u6628\u5929\u7684\u77e5\u8bc6\u603b\u7ed3"
+    resources = RequestedResources(knowledge_base_ids=("pdf",))
+    envelope = _envelope(
+        query,
+        workspace_preference="knowledge",
+        requested_resources=resources,
+    )
+    envelope = envelope.model_copy(
+        update={
+            "request_context": envelope.request_context.model_copy(
+                update={"received_at": datetime(2026, 7, 22, 16, 30, tzinfo=UTC)}
+            )
+        }
+    )
+
+    def missing_zoneinfo(_name: str):
+        from zoneinfo import ZoneInfoNotFoundError
+
+        raise ZoneInfoNotFoundError
+
+    monkeypatch.setattr(
+        "app.application.goal_routing_service.ZoneInfo",
+        missing_zoneinfo,
+    )
+    result = _service(
+        _Model(TimeoutError("timeout")),
+        agent_registry_name="agent_run_registry.smoke.yaml",
+        reference_date=date(2020, 4, 2),
+        relative_time_enabled=True,
+    ).route(
+        packet=_packet(query, workspace_mode="knowledge"),
+        envelope=envelope,
+    )
+
+    assert result.status == "proceed"
+    assert result.scope_intent is not None
+    assert result.scope_intent.time_scope == "2026-07-22/2026-07-22"
+    assert "TIMEZONE_FIXED_OFFSET_FALLBACK" in result.reason_codes
+
+
+def test_missing_tzdata_for_dst_zone_returns_controlled_clarification(
+    monkeypatch,
+) -> None:
+    query = "\u6628\u5929\u7684\u77e5\u8bc6\u603b\u7ed3"
+
+    def missing_zoneinfo(_name: str):
+        from zoneinfo import ZoneInfoNotFoundError
+
+        raise ZoneInfoNotFoundError
+
+    monkeypatch.setattr(
+        "app.application.goal_routing_service.ZoneInfo",
+        missing_zoneinfo,
+    )
+    result = _service(
+        _Model(TimeoutError("timeout")),
+        agent_registry_name="agent_run_registry.smoke.yaml",
+        reference_date=date(2020, 4, 2),
+        relative_time_enabled=True,
+    ).route(
+        packet=_packet(query, workspace_mode="knowledge"),
+        envelope=_envelope(
+            query,
+            workspace_preference="knowledge",
+            requested_resources=RequestedResources(knowledge_base_ids=("pdf",)),
+            timezone_name="America/New_York",
+        ),
+    )
+
+    assert result.status == "clarify"
+    assert result.reason_codes == ("TIMEZONE_DATA_UNAVAILABLE",)
+    assert result.missing_requirements == ("timezone",)
+
+
 def test_explicit_knowledge_overrides_business_analysis_candidate() -> None:
     query = "我国碳纤维主要生产厂商技术路线分析"
     resources = RequestedResources(knowledge_base_ids=("pdf",))
@@ -395,19 +567,43 @@ def test_model_failure_keeps_unregistered_knowledge_scope_denied() -> None:
 
 def test_deterministic_business_identifier_outranks_explicit_knowledge_scope() -> None:
     model = _Model(TimeoutError("timeout"))
-    query = "请查询订单 RD12345678"
-
-    result = _service(model).route(
-        packet=_packet(query, workspace_mode="knowledge"),
-        envelope=_envelope(
-            query,
-            workspace_preference="knowledge",
-            requested_resources=RequestedResources(knowledge_base_ids=("kb_default",)),
-        ),
+    query = "请查询订单 RD3601803140042"
+    packet = _packet(query, workspace_mode="knowledge")
+    envelope = _envelope(
+        query,
+        workspace_preference="knowledge",
+        requested_resources=RequestedResources(knowledge_base_ids=("kb_default",)),
+    )
+    goal_registry, _ = _registries()
+    planned = RoutePlanService(
+        goal_routing=_service(model),
+        validator=RoutePlanValidator(goal_registry),
+        clarification=None,
+        pending_enabled=False,
+        clock=lambda: NOW,
+    ).plan(
+        packet=packet,
+        envelope=envelope,
     )
 
-    assert result.status == "proceed"
-    assert [goal.goal_type for goal in result.goals] == ["business.order.lookup"]
+    assert planned.status == "planned"
+    assert planned.plan is not None
+    assert [goal.goal_type for goal in planned.plan.goals] == [
+        "business.order.lookup"
+    ]
+    intent = LegacyExecutionIntentAdapter(
+        RoutePlanValidator(goal_registry),
+        clock=lambda: NOW,
+    ).adapt(
+        plan=planned.plan,
+        grant=planned.grant,
+        envelope=envelope,
+    )
+
+    assert intent.route == "db"
+    assert intent.workspace == "business"
+    assert intent.knowledge_base_ids == ()
+    assert "KNOWLEDGE_RESOURCE_INTENT_NOT_APPLICABLE" in intent.reason_codes
 
 
 def test_full_authorization_denial_returns_safe_reject() -> None:

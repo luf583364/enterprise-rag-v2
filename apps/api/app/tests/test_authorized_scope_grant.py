@@ -4,7 +4,11 @@ import pytest
 from pydantic import ValidationError
 
 from app.application.authorized_scope_service import AuthorizedScopeService
+from app.application.knowledge_scope_registry_provider import (
+    ActiveKnowledgeScopeRegistryProvider,
+)
 from app.domain.agent_run.registry import AgentRunRegistry
+from app.domain.knowledge_base.registry import InMemoryKnowledgeRegistry
 from app.domain.agent_run.resolver import EntityReference, ResolvedUnderstanding, SourceBindingReference
 from app.domain.agent_run.understanding import DeliverableSpec, UnderstandingCandidate
 from app.domain.query_routing.query_envelope import (
@@ -86,6 +90,17 @@ def test_hash_changes_when_authorized_scope_changes() -> None:
     narrowed = _grant(authorized_entity_ids=())
 
     assert narrowed.grant_hash != grant.grant_hash
+
+
+def test_execution_ref_preserves_hash_outcome_and_expiry_without_full_scope() -> None:
+    grant = _grant()
+    ref = grant.to_execution_ref()
+
+    assert ref.grant_id == grant.grant_id
+    assert ref.grant_hash == grant.grant_hash
+    assert ref.scope_outcome == "full"
+    assert ref.expires_at == grant.expires_at
+    assert "authorized_source_ids" not in ref.model_dump()
 
 
 def test_grant_requires_aware_ordered_expiry_and_matching_request_trace() -> None:
@@ -171,6 +186,25 @@ def test_retry_cannot_change_identity_extend_expiry_or_lose_parent_hash() -> Non
         )
     with pytest.raises(ScopeBroadeningError, match="parent_grant_hash"):
         assert_scope_not_broadened(previous, _grant(grant_id="grant-2"))
+
+
+def test_retry_requires_new_grant_id_and_monotonic_issued_at() -> None:
+    previous = _grant()
+    with pytest.raises(ScopeBroadeningError, match="new grant_id"):
+        assert_scope_not_broadened(
+            previous,
+            _grant(parent_grant_hash=previous.grant_hash),
+        )
+    with pytest.raises(ScopeBroadeningError, match="issued_at backwards"):
+        assert_scope_not_broadened(
+            previous,
+            _grant(
+                grant_id="grant-2",
+                issued_at=previous.issued_at - timedelta(seconds=1),
+                expires_at=previous.expires_at,
+                parent_grant_hash=previous.grant_hash,
+            ),
+        )
 
 
 def _envelope(
@@ -344,6 +378,39 @@ def test_requested_resources_can_only_shrink_and_create_partial_scope() -> None:
     assert grant.limitation_codes == ("REQUESTED_RESOURCES_LIMITED",)
 
 
+def test_omitted_knowledge_resources_use_server_authorized_registry_defaults() -> None:
+    grant = AuthorizedScopeService(_registry()).authorize(
+        envelope=_envelope(role="viewer"),
+        goal_types=("knowledge.question_answer",),
+        resolved=_resolved(),
+        grant_id="grant-knowledge-defaults",
+        issued_at=NOW,
+    )
+
+    assert grant.scope_outcome == "full"
+    assert grant.authorized_source_ids == ("kb_default",)
+    assert grant.knowledge_base_ids == ("kb-default",)
+    assert grant.document_ids == ("doc-public",)
+    assert grant.limitation_codes == ()
+
+
+def test_authorization_uses_an_internal_registry_snapshot() -> None:
+    registry = _registry()
+    service = AuthorizedScopeService(registry)
+    registry.roles["viewer"].capabilities.add("report_generation")
+
+    grant = service.authorize(
+        envelope=_envelope(role="viewer"),
+        goal_types=("delivery.report_request",),
+        resolved=_resolved(),
+        grant_id="grant-registry-snapshot",
+        issued_at=NOW,
+    )
+
+    assert grant.scope_outcome == "denied"
+    assert grant.authorized_capability_ids == ()
+
+
 def test_role_denial_and_entity_binding_denial_use_same_safe_shape() -> None:
     service = AuthorizedScopeService(_registry())
     role_denied = service.authorize(
@@ -402,3 +469,59 @@ def test_unrelated_requested_knowledge_resources_never_expand_business_scope() -
     assert grant.knowledge_base_ids == ()
     assert grant.document_ids == ()
     assert grant.authorized_source_ids == ("sales_smoke",)
+
+
+def test_active_kb_catalog_admits_new_kb_without_mutating_static_registry() -> None:
+    base_registry = _registry()
+    kb_registry = InMemoryKnowledgeRegistry()
+    kb_registry.create("kb-new", "New knowledge base")
+    provider = ActiveKnowledgeScopeRegistryProvider(
+        base_registry=base_registry,
+        knowledge_registry=kb_registry,
+    )
+
+    grant = AuthorizedScopeService(
+        base_registry,
+        registry_provider=provider,
+    ).authorize(
+        envelope=_envelope(
+            role="viewer",
+            requested_resources=RequestedResources(knowledge_base_ids=("kb-new",)),
+        ),
+        goal_types=("knowledge.question_answer",),
+        resolved=_resolved(),
+        grant_id="grant-dynamic-kb",
+        issued_at=NOW,
+    )
+
+    assert grant.scope_outcome == "full"
+    assert grant.knowledge_base_ids == ("kb-new",)
+    assert base_registry.enabled_sources("knowledge")[0].knowledge_base_ids == frozenset(
+        {"kb-default"}
+    )
+
+
+def test_deleted_kb_is_removed_from_next_request_catalog_snapshot() -> None:
+    base_registry = _registry()
+    kb_registry = InMemoryKnowledgeRegistry()
+    kb_registry.create("kb-new", "New knowledge base")
+    provider = ActiveKnowledgeScopeRegistryProvider(
+        base_registry=base_registry,
+        knowledge_registry=kb_registry,
+    )
+    service = AuthorizedScopeService(base_registry, registry_provider=provider)
+    kb_registry.delete("kb-new")
+
+    grant = service.authorize(
+        envelope=_envelope(
+            role="viewer",
+            requested_resources=RequestedResources(knowledge_base_ids=("kb-new",)),
+        ),
+        goal_types=("knowledge.question_answer",),
+        resolved=_resolved(),
+        grant_id="grant-deleted-kb",
+        issued_at=NOW,
+    )
+
+    assert grant.scope_outcome == "denied"
+    assert grant.knowledge_base_ids == ()

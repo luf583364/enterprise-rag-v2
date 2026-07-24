@@ -123,6 +123,8 @@ _ALLOWED_METADATA_FILTERS = {
     "product_master_id",
     "document_validity_status",
     "confidentiality_level",
+    "file_name_contains_any",
+    "document_date_range",
 }
 
 

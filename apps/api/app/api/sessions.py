@@ -130,6 +130,7 @@ def _to_message_dto(
         role=record.role,
         content=record.content,
         citations=record.citations,
+        structured_result=record.structured_result,
         request_id=record.request_id,
         ordinal=record.ordinal,
         session_revision=session_revision,
@@ -272,6 +273,11 @@ def append_message(
                 role=req.role,
                 content=req.content,
                 citations=req.citations,
+                structured_result=(
+                    req.structured_result.model_dump(mode="json")
+                    if req.structured_result is not None
+                    else None
+                ),
                 request_id=req.request_id,
                 idempotency_key=req.idempotency_key,
                 expected_revision=req.expected_revision,

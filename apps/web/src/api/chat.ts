@@ -119,6 +119,7 @@ function eventsFromChatResponse(request: ChatRequest, response: ChatResponse): C
       route: response.route,
       reason: "non_stream_response",
       flags: {},
+      clarification: response.clarification ?? null,
     });
   }
 
@@ -162,10 +163,12 @@ function chatResponseFromEvents(events: ChatEvent[]): ChatResponse {
   let requestId = "";
   const answerParts: string[] = [];
   let citations: ChatResponse["citations"] = [];
+  let clarification: ChatResponse["clarification"] = null;
 
   for (const event of events) {
     if (event.type === "route") {
       route = event.route;
+      clarification = event.clarification ?? null;
     } else if (event.type === "table") {
       table = {
         columns: event.columns,
@@ -187,5 +190,6 @@ function chatResponseFromEvents(events: ChatEvent[]): ChatResponse {
     route,
     citations,
     request_id: requestId,
+    clarification,
   };
 }

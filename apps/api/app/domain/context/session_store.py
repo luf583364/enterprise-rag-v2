@@ -34,6 +34,7 @@ class StoredConversationMessage:
     role: MessageRole
     content: str
     citations: list[dict[str, Any]] | None
+    structured_result: dict[str, Any] | None
     request_id: str | None
     ordinal: int | None
     actor_id: str | None
@@ -116,6 +117,7 @@ class SessionMessageStore(Protocol):
         request_id: str | None,
         idempotency_key: str,
         expected_revision: int,
+        structured_result: dict[str, Any] | None = None,
     ) -> AppendedConversationMessage: ...
 
     def append_owned_compat(
@@ -127,6 +129,7 @@ class SessionMessageStore(Protocol):
         content: str,
         citations: list[dict[str, Any]] | None,
         request_id: str | None,
+        structured_result: dict[str, Any] | None = None,
     ) -> AppendedConversationMessage: ...
 
 
@@ -162,6 +165,7 @@ class SessionPersistenceStore(SessionMessageStore, Protocol):
         content: str,
         citations: list[dict[str, Any]] | None,
         request_id: str | None,
+        structured_result: dict[str, Any] | None = None,
     ) -> AppendedConversationMessage: ...
 
     def turn_state(self, *, session_id: str, actor_id: str) -> ConversationTurnState: ...
@@ -196,6 +200,7 @@ class SessionPersistenceStore(SessionMessageStore, Protocol):
         citations: list[dict[str, Any]] | None,
         request_id: str | None,
         expected_revision: int,
+        structured_result: dict[str, Any] | None = None,
     ) -> AppendedConversationMessage: ...
 
     def fail_turn(

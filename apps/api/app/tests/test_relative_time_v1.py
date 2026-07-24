@@ -22,6 +22,36 @@ REFERENCE_DATE = date(2020, 4, 2)
 
 
 @pytest.mark.parametrize(
+    ("query", "start", "end"),
+    [
+        ("今天的知识总结", date(2020, 4, 2), date(2020, 4, 2)),
+        ("昨天的知识总结", date(2020, 4, 1), date(2020, 4, 1)),
+        ("前天的知识总结", date(2020, 3, 31), date(2020, 3, 31)),
+        ("本周的知识总结", date(2020, 3, 30), date(2020, 4, 2)),
+        ("上周的知识总结", date(2020, 3, 23), date(2020, 3, 29)),
+        ("最近3天的知识总结", date(2020, 3, 31), date(2020, 4, 2)),
+        ("2026-07-22的知识总结", date(2026, 7, 22), date(2026, 7, 22)),
+        ("2026年7月22日的知识总结", date(2026, 7, 22), date(2026, 7, 22)),
+        ("7月22日的知识总结", date(2020, 7, 22), date(2020, 7, 22)),
+    ],
+)
+def test_common_knowledge_time_expressions_resolve_to_one_contract(
+    query: str,
+    start: date,
+    end: date,
+) -> None:
+    resolution = resolve_time_expression(
+        query,
+        reference_date=REFERENCE_DATE,
+        relative_periods=True,
+    )
+
+    assert resolution.time_range is not None
+    assert resolution.time_range.start == start
+    assert resolution.time_range.end == end
+
+
+@pytest.mark.parametrize(
     ("query", "period_type", "start", "end"),
     [
         ("生成上个月销售报表", "month", date(2020, 3, 1), date(2020, 3, 31)),

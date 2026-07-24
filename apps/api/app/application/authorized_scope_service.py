@@ -4,11 +4,18 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta
 
+from app.domain.agent_run.execution_plan import ExecutionPlan
+from app.domain.agent_run.execution_result import RequestRef, RuntimeRef
 from app.domain.agent_run.policy import GOAL_CAPABILITY_REQUIREMENTS
 from app.domain.agent_run.registry import AgentRunRegistry, RolePolicy, SourceRegistration
 from app.domain.agent_run.resolver import ResolvedUnderstanding
 from app.domain.query_routing.query_envelope import QueryEnvelope, RequestedResources
 from app.domain.query_routing.scope_grant import AuthorizedScopeGrant
+from app.domain.query_routing.scope_registry_provider import (
+    ScopeRegistryContext,
+    ScopeRegistryProvider,
+)
+from app.application.knowledge_scope_registry_provider import StaticScopeRegistryProvider
 
 _BUSINESS_DATA_GOALS = frozenset(
     {
@@ -22,10 +29,16 @@ _BUSINESS_DATA_GOALS = frozenset(
 class AuthorizedScopeService:
     """Intersect trusted identity, registries, resolved bindings and user requests."""
 
-    def __init__(self, registry: AgentRunRegistry, *, ttl_seconds: int = 300) -> None:
+    def __init__(
+        self,
+        registry: AgentRunRegistry,
+        *,
+        registry_provider: ScopeRegistryProvider | None = None,
+        ttl_seconds: int = 300,
+    ) -> None:
         if ttl_seconds <= 0:
             raise ValueError("scope grant ttl must be positive")
-        self._registry = registry
+        self._registry_provider = registry_provider or StaticScopeRegistryProvider(registry)
         self._ttl_seconds = ttl_seconds
 
     def authorize(
@@ -41,8 +54,18 @@ class AuthorizedScopeService:
         if not requested_goals:
             raise ValueError("authorization requires at least one requested goal")
 
-        role_policy = self._registry.role_policy(envelope.actor_context.role)
-        resource_scope = self._knowledge_resource_scope(envelope.requested_resources)
+        registry = self._registry_provider.snapshot(
+            ScopeRegistryContext(
+                actor_id=envelope.actor_context.actor_id,
+                role=envelope.actor_context.role,
+                workspace_preference=envelope.workspace_preference,
+            )
+        )
+        role_policy = registry.role_policy(envelope.actor_context.role)
+        resource_scope = self._knowledge_resource_scope(
+            envelope.requested_resources,
+            registry=registry,
+        )
         authorized_goals: set[str] = set()
         authorized_capabilities: set[str] = set()
         authorized_sources: set[str] = set()
@@ -65,7 +88,11 @@ class AuthorizedScopeService:
                     continue
                 goal_sources.update(resource_scope.source_ids)
             elif goal_type in _BUSINESS_DATA_GOALS:
-                business_scope = self._business_scope(resolved, role_policy)
+                business_scope = self._business_scope(
+                    resolved,
+                    role_policy,
+                    registry=registry,
+                )
                 if not business_scope.goal_available:
                     continue
                 goal_sources.update(business_scope.source_ids)
@@ -145,22 +172,67 @@ class AuthorizedScopeService:
             expires_at=issued_at + timedelta(seconds=self._ttl_seconds),
         )
 
+    def bind_execution_plan(
+        self,
+        plan: ExecutionPlan,
+        *,
+        grant: AuthorizedScopeGrant,
+        request_ref: RequestRef,
+        runtime_ref: RuntimeRef,
+        route_plan_id: str,
+        route_plan_revision: int,
+        route_plan_hash: str,
+    ) -> ExecutionPlan:
+        """Bind an approved plan to this exact request grant; never re-authorize by role."""
+
+        from app.application.execution_control_context import bind_execution_plan
+
+        return bind_execution_plan(
+            plan,
+            grant=grant,
+            request_ref=request_ref,
+            runtime_ref=runtime_ref,
+            route_plan_id=route_plan_id,
+            route_plan_revision=route_plan_revision,
+            route_plan_hash=route_plan_hash,
+        )
+
     def _knowledge_resource_scope(
         self,
         requested: RequestedResources,
+        *,
+        registry: AgentRunRegistry,
     ) -> "_KnowledgeResourceScope":
-        sources = self._registry.enabled_sources("knowledge")
+        sources = registry.enabled_sources("knowledge")
         allowed_kbs = set().union(*(source.knowledge_base_ids for source in sources))
         allowed_documents = set().union(*(source.document_ids for source in sources))
         allowed_attachments = set().union(*(source.attachment_refs for source in sources))
         requested_any = bool(
             requested.knowledge_base_ids or requested.document_ids or requested.attachment_refs
         )
-        knowledge_base_ids = tuple(sorted(set(requested.knowledge_base_ids) & allowed_kbs))
-        document_ids = tuple(sorted(set(requested.document_ids) & allowed_documents))
-        attachment_refs = tuple(sorted(set(requested.attachment_refs) & allowed_attachments))
+        knowledge_base_ids = tuple(
+            sorted(
+                set(requested.knowledge_base_ids) & allowed_kbs
+                if requested_any
+                else allowed_kbs
+            )
+        )
+        document_ids = tuple(
+            sorted(
+                set(requested.document_ids) & allowed_documents
+                if requested_any
+                else allowed_documents
+            )
+        )
+        attachment_refs = tuple(
+            sorted(
+                set(requested.attachment_refs) & allowed_attachments
+                if requested_any
+                else allowed_attachments
+            )
+        )
         authorized_any = bool(knowledge_base_ids or document_ids or attachment_refs)
-        limited = (
+        limited = requested_any and (
             len(knowledge_base_ids) != len(requested.knowledge_base_ids)
             or len(document_ids) != len(requested.document_ids)
             or len(attachment_refs) != len(requested.attachment_refs)
@@ -168,7 +240,8 @@ class AuthorizedScopeService:
         source_ids = {
             source.source_id
             for source in sources
-            if not requested_any or _source_contains_any(
+            if not requested_any
+            or _source_contains_any(
                 source,
                 knowledge_base_ids=knowledge_base_ids,
                 document_ids=document_ids,
@@ -188,12 +261,14 @@ class AuthorizedScopeService:
         self,
         resolved: ResolvedUnderstanding,
         role_policy: RolePolicy,
+        *,
+        registry: AgentRunRegistry,
     ) -> "_BusinessScope":
         binding = resolved.source_binding
         if (
             binding is None
             or binding.status != "enabled"
-            or self._registry.enabled_source(binding.binding_id) is None
+            or registry.enabled_source(binding.binding_id) is None
             or not role_policy.row_policy_refs
             or not role_policy.field_policy_refs
         ):
@@ -206,7 +281,7 @@ class AuthorizedScopeService:
         entity_ids = {
             entity.entity_id
             for entity in resolved.entity_refs
-            if self._registry.entity_is_bound_to_source(entity.entity_id, binding.binding_id)
+            if registry.entity_is_bound_to_source(entity.entity_id, binding.binding_id)
         }
         return _BusinessScope(
             goal_available=bool(entity_ids),

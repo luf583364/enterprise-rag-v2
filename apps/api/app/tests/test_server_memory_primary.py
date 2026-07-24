@@ -29,6 +29,7 @@ from app.schemas.events import (
     DoneEvent,
     ErrorEvent,
     StartEvent,
+    TableEvent,
 )
 
 client = TestClient(app)
@@ -314,7 +315,7 @@ def test_primary_stream_error_marks_user_failed_and_does_not_create_assistant(
     assert service.turn_state("session-1").active is False
 
 
-def test_primary_stream_persists_canonical_citations_for_history_reload(
+def test_primary_stream_persists_citations_and_table_for_history_reload(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     _enable_memory_flags(monkeypatch)
@@ -344,6 +345,11 @@ def test_primary_stream_persists_canonical_citations_for_history_reload(
     async def cited_events():
         yield StartEvent(request_id="request-citations", session_id="session-1", timestamp="now")
         yield AnswerDeltaEvent(content="GM3035 的性能指标如下")
+        yield TableEvent(
+            table_name="性能指标",
+            columns=["型号", "拉伸强度"],
+            rows=[["GM3035", "3000~<3500 MPa"]],
+        )
         yield CitationsEvent(items=[citation])
         yield DoneEvent(request_id="request-citations", latency_ms=1)
 
@@ -363,6 +369,22 @@ def test_primary_stream_persists_canonical_citations_for_history_reload(
     assert assistant.role == "assistant"
     assert assistant.request_id == "request-citations"
     assert assistant.citations == [citation.model_dump(mode="json")]
+    assert assistant.structured_result == {
+        "version": "message-structured-result.v1",
+        "blocks": [
+            {
+                "kind": "table",
+                "payload": {
+                    "type": "table",
+                    "columns": ["型号", "拉伸强度"],
+                        "rows": [["GM3035", "3000~<3500 MPa"]],
+                        "table_name": "性能指标",
+                        "presentation": None,
+                        "source": None,
+                    },
+                }
+            ],
+    }
 
 
 class _CapturingGenerator:

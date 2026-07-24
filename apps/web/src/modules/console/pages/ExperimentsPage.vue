@@ -171,7 +171,16 @@ function fmt(value: number): string {
       </div>
       <div class="toolbar-right">
         <span class="date-pill"><ConsoleIcon name="scroll" :size="14" /> 2025-05-22 ~ 2025-05-29</span>
-        <select aria-label="状态筛选"><option>全部状态</option><option>通过</option><option>未通过</option><option>进行中</option></select>
+        <AppSelect
+          :options="[
+            { value: 'all', label: '全部状态' },
+            { value: 'passed', label: '通过' },
+            { value: 'failed', label: '未通过' },
+            { value: 'running', label: '进行中' },
+          ]"
+          size="small"
+          aria-label="状态筛选"
+        />
         <button type="button" class="icon-btn" title="刷新"><ConsoleIcon name="route" :size="15" /></button>
       </div>
     </section>
@@ -219,7 +228,11 @@ function fmt(value: number): string {
         <footer class="table-foot">
           <span>共 38 条</span>
           <div class="pager">
-            <select><option>10 条/页</option><option>20 条/页</option></select>
+            <AppSelect
+              :options="[{ value: 10, label: '10 条/页' }, { value: 20, label: '20 条/页' }]"
+              size="small"
+              aria-label="每页条数"
+            />
             <button type="button" class="pg">‹</button>
             <button type="button" class="pg active">1</button>
             <button type="button" class="pg">2</button>
@@ -257,12 +270,17 @@ function fmt(value: number): string {
           <template #default />
         </ChartPanel>
         <div class="trend-select">
-          <select v-model="trendMetric">
-            <option value="recall5">Recall@5</option>
-            <option value="ndcg">nDCG@5</option>
-            <option value="routeAcc">Route Acc</option>
-            <option value="mrr">MRR</option>
-          </select>
+          <AppSelect
+            v-model="trendMetric"
+            :options="[
+              { value: 'recall5', label: 'Recall@5' },
+              { value: 'ndcg', label: 'nDCG@5' },
+              { value: 'routeAcc', label: 'Route Acc' },
+              { value: 'mrr', label: 'MRR' },
+            ]"
+            size="small"
+            aria-label="趋势指标"
+          />
         </div>
       </aside>
     </div>
@@ -272,11 +290,17 @@ function fmt(value: number): string {
       <section class="panel">
         <div class="panel-title">
           <h3>最近结果对比 <span class="soft">(Top 5)</span></h3>
-          <select v-model="compareMetric" class="inline-select">
-            <option value="ndcg">nDCG@5</option>
-            <option value="recall5">Recall@5</option>
-            <option value="citation">引用准确率</option>
-          </select>
+          <AppSelect
+            v-model="compareMetric"
+            class="inline-select"
+            :options="[
+              { value: 'ndcg', label: 'nDCG@5' },
+              { value: 'recall5', label: 'Recall@5' },
+              { value: 'citation', label: '引用准确率' },
+            ]"
+            size="small"
+            aria-label="对比指标"
+          />
         </div>
         <ChartPanel title="" :option="compareOption" :height="240" class="bare" />
       </section>
@@ -562,7 +586,7 @@ td.muted {
   z-index: 2;
   pointer-events: none;
 }
-.trend-select select {
+.trend-select :deep(.app-select) {
   pointer-events: auto;
   width: auto;
 }

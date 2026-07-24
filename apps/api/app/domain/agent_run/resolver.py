@@ -93,7 +93,9 @@ class DeterministicResolver:
         self._relative_time_enabled = relative_time_enabled
 
     def resolve(
-        self, candidate: UnderstandingCandidate, packet: ContextPacket
+        self,
+        candidate: UnderstandingCandidate,
+        packet: ContextPacket,
     ) -> ResolvedUnderstanding:
         missing: list[str] = []
         rule_hits: list[str] = []

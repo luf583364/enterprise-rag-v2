@@ -26,7 +26,17 @@ import type {
   RetrievalAnalysisPayload,
   RetrievalFilters,
 } from "@/modules/console/api/types";
+import type {
+  ComparisonRestrictedViewResponse,
+  ExecutionEvidenceComparisonPage,
+  ExecutionEvidenceComparisonQuery,
+  ExecutionEvidenceComparisonRecord,
+  ExecutionEvidenceComparisonSummary,
+  OrchestrationGraphView,
+  ReplayAccessPurpose,
+} from "@shared/execution-evidence-comparison";
 import { ConsoleApiError } from "@/modules/console/api/types";
+import type { ComparisonCoverageResponse } from "@/modules/console/api/types";
 
 // The operations console is an audit surface, not a demo.  Runtime builds must
 // read the API-backed records; mock payloads remain available only to tests.
@@ -116,6 +126,58 @@ export async function getQueryDetail(requestId: string): Promise<QueryDetail> {
   }
 
   return consoleFetchJson<QueryDetail>(`/api/observability/queries/${requestId}`);
+}
+
+const comparisonBasePath = "/api/admin/execution-evidence-comparisons";
+
+export async function getExecutionEvidenceComparisonSummary(): Promise<ExecutionEvidenceComparisonSummary> {
+  return consoleFetchJson<ExecutionEvidenceComparisonSummary>(`${comparisonBasePath}/summary`);
+}
+
+export async function getExecutionEvidenceComparisonCoverage(): Promise<ComparisonCoverageResponse> {
+  return consoleFetchJson<ComparisonCoverageResponse>(`${comparisonBasePath}/coverage`);
+}
+
+export async function getExecutionEvidenceComparisons(
+  query: ExecutionEvidenceComparisonQuery,
+): Promise<ExecutionEvidenceComparisonPage> {
+  const params = new URLSearchParams({
+    page: String(query.page),
+    page_size: String(query.pageSize),
+  });
+  if (query.verdict) {
+    params.set("verdict", query.verdict);
+  }
+  if (query.capabilityId?.trim()) {
+    params.set("capability_id", query.capabilityId.trim());
+  }
+  return consoleFetchJson<ExecutionEvidenceComparisonPage>(`${comparisonBasePath}?${params.toString()}`);
+}
+
+export async function getExecutionEvidenceComparisonDetail(
+  comparisonId: string,
+): Promise<ExecutionEvidenceComparisonRecord> {
+  return consoleFetchJson<ExecutionEvidenceComparisonRecord>(
+    `${comparisonBasePath}/${encodeURIComponent(comparisonId)}`,
+  );
+}
+
+export async function getExecutionEvidenceComparisonGraph(
+  comparisonId: string,
+): Promise<OrchestrationGraphView> {
+  return consoleFetchJson<OrchestrationGraphView>(
+    `${comparisonBasePath}/${encodeURIComponent(comparisonId)}/graph`,
+  );
+}
+
+export async function getExecutionEvidenceRestrictedView(
+  comparisonId: string,
+  purpose: ReplayAccessPurpose,
+): Promise<ComparisonRestrictedViewResponse> {
+  const params = new URLSearchParams({ purpose });
+  return consoleFetchJson<ComparisonRestrictedViewResponse>(
+    `${comparisonBasePath}/${encodeURIComponent(comparisonId)}/restricted-view?${params.toString()}`,
+  );
 }
 
 export async function getBadCandidates(limit = 50): Promise<BadCandidate[]> {

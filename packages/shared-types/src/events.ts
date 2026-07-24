@@ -47,11 +47,19 @@ export interface ContextEvent {
   standalone_query: string;
   inherits_previous_turn: boolean;
 }
+export interface RouteClarification {
+  pending_route_state_id: string;
+  resume_token: string;
+  attempt: number;
+  max_attempts: number;
+  expires_at: string;
+}
 export interface RouteEvent {
   type: "route";
   route: RouteName;
   reason: string;
   flags: Record<string, unknown>;
+  clarification?: RouteClarification | null;
 }
 export interface RetrievalEvent {
   type: "retrieval";
@@ -70,12 +78,21 @@ export interface TableEvent {
   rows: unknown[][];
   table_name?: string | null;
   presentation?: TablePresentationMeta | null;
+  source?: TableSourceMeta | null;
 }
 
 export interface TablePresentationMeta {
   version: "table-presentation.v1";
   progressive_reveal: boolean;
   row_batch_size: number;
+}
+
+export interface TableSourceMeta {
+  version: "table-source.v1";
+  source_kind: "database" | "analytics";
+  source_profile: "smoke" | "validation_snapshot" | "production";
+  source_id: string;
+  source_name?: string | null;
 }
 export interface CitationsEvent {
   type: "citations";

@@ -78,6 +78,12 @@ class ParsedBlock(BaseModel):
     text: str = ""
     page: int | None = None
     source_span: str | None = None
+    # Optional structural context. Parsers that understand a hierarchy (for
+    # example Markdown) populate this; legacy/plain-text parsers leave it
+    # empty. Retrieval may use it without branching on a concrete parser.
+    heading_path: list[str] = Field(default_factory=list)
+    line_start: int | None = None
+    line_end: int | None = None
 
 
 class ParsedDocument(BaseModel):

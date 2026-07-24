@@ -197,6 +197,13 @@ describe("business api orchestration", () => {
           columns: ["order_id"],
           rows: [["SM2024010001"]],
           table_name: "订单查询",
+          source: {
+            version: "table-source.v1",
+            source_kind: "database",
+            source_profile: "production",
+            source_id: "sales_db",
+            source_name: "sales_db",
+          },
         }),
         event("answer_delta", { type: "answer_delta", content: "查询到 1 条订单记录。" }),
         event("done", { type: "done", request_id: "lookup-1", latency_ms: 9 }),
@@ -211,8 +218,91 @@ describe("business api orchestration", () => {
     expect(result.lookup?.rows).toEqual([["SM2024010001"]]);
     expect(result.diagnostics.endpoint).toBe("/api/chat");
     expect(result.diagnostics.request_id).toBe("lookup-1");
+    expect(result.source).toMatchObject({
+      source_profile: "production",
+      source_name: "sales_db",
+      production_binding_enabled: true,
+    });
     const requestBody = JSON.parse(String((fetchMock.mock.calls[2][1] as RequestInit).body));
     expect(requestBody.workspace_mode).toBe("business");
+  });
+
+  it("hands non-analytics decisions with stale analytics clarifications to the governed chat route", async () => {
+    const response = analyticsResponse();
+    response.decision = {
+      capability: "general_chat",
+      confidence: "rule",
+      plan: null,
+      reason: "no_analytics_signal",
+    };
+    response.result = null;
+    response.narrative = "请补充您希望处理的业务问题，例如订单、销售统计或报表需求。";
+    response.warnings = ["analytics_plan_missing"];
+    response.clarifications = [
+      {
+        option_id: "latest_year_total",
+        label: "查看最近年度销售额",
+        message: "最近年度销售额是多少？",
+      },
+    ];
+    const fetchMock = routedFetch(async (input: RequestInfo | URL) => {
+      if (input === "/api/business/analytics") {
+        return new Response(JSON.stringify(response), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        });
+      }
+      return sseResponse([
+        event("start", {
+          type: "start",
+          request_id: "lookup-from-business-mode",
+          session_id: "s1",
+          timestamp: "2026-07-23T00:00:00Z",
+        }),
+        event("table", {
+          type: "table",
+          columns: ["order_id"],
+          rows: [["RD3601803140042"]],
+          table_name: "订单查询",
+          source: {
+            version: "table-source.v1",
+            source_kind: "database",
+            source_profile: "production",
+            source_id: "sales_db",
+            source_name: "sales_db",
+          },
+        }),
+        event("answer_delta", { type: "answer_delta", content: "查到 1 条记录。" }),
+        event("done", {
+          type: "done",
+          request_id: "lookup-from-business-mode",
+          latency_ms: 9,
+        }),
+      ]);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const result = await runBusinessTurn({
+      ...turn("查一下订单RD3601803140042的订单信息"),
+      routingPreference: "analytics",
+      kbId: "previously-selected-kb",
+    });
+
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    expect(fetchMock.mock.calls.map(([input]) => input)).toEqual([
+      "/api/workspace/route",
+      "/api/business/analytics",
+      "/api/chat",
+    ]);
+    expect(result.kind).toBe("lookup");
+    expect(result.capability).toBe("business_lookup");
+    expect(result.text).toBe("查到 1 条记录。");
+    expect(result.lookup?.rows).toEqual([["RD3601803140042"]]);
+    expect(result.source.source_name).toBe("sales_db");
+    const requestBody = JSON.parse(String((fetchMock.mock.calls[2][1] as RequestInit).body));
+    expect(requestBody.workspace_mode).toBe("business");
+    expect(requestBody.kb_id).toBeNull();
+    expect(requestBody.routing_trace_id).toBe("workspace-route-1");
   });
 
   it("maps an empty exact lookup to no_data", async () => {

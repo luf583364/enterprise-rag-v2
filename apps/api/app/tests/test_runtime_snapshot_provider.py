@@ -6,8 +6,12 @@ from app.application.runtime_snapshot_provider import (
     RuntimeSnapshotProvider,
     RuntimeSnapshotUnavailable,
 )
+from app.application.knowledge_scope_registry_provider import (
+    ActiveKnowledgeScopeRegistryProvider,
+)
 from app.core.app_config import AppConfig
 from app.domain.agent_run.registry import AgentRunRegistry
+from app.domain.knowledge_base.registry import InMemoryKnowledgeRegistry
 
 
 def test_runtime_snapshot_freezes_six_server_versions_deterministically() -> None:
@@ -88,6 +92,27 @@ def test_capability_and_source_binding_versions_use_separate_projections() -> No
     assert changed_roles.source_binding_version == baseline.source_binding_version
     assert changed_sources.capability_registry_version == baseline.capability_registry_version
     assert changed_sources.source_binding_version != baseline.source_binding_version
+
+
+def test_dynamic_catalog_changes_source_binding_version_not_capability_version() -> None:
+    kb_registry = InMemoryKnowledgeRegistry()
+    registry = _registry()
+    provider = ActiveKnowledgeScopeRegistryProvider(
+        base_registry=registry,
+        knowledge_registry=kb_registry,
+    )
+    runtime = RuntimeSnapshotProvider(
+        release_id="release-1",
+        app_config=_app_config(),
+        registry=registry,
+        registry_provider=provider,
+    )
+    before = runtime.freeze()
+    kb_registry.create("kb-new", "New knowledge base")
+    after = runtime.freeze()
+
+    assert after.capability_registry_version == before.capability_registry_version
+    assert after.source_binding_version != before.source_binding_version
 
 
 def _provider(*, registry: AgentRunRegistry | None = None) -> RuntimeSnapshotProvider:

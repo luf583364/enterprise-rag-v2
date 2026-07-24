@@ -1,6 +1,11 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import { h } from "vue";
+import { renderToString } from "vue/server-renderer";
 import { describe, expect, it } from "vitest";
+
+import type { ChatMessage, TraceState } from "@/stores/chat";
+import ChatEvidencePanel from "./ChatEvidencePanel.vue";
 
 describe("ChatEvidencePanel compact drawer", () => {
   it("keeps the real processing timeline while hiding duplicate knowledge cards", () => {
@@ -14,7 +19,189 @@ describe("ChatEvidencePanel compact drawer", () => {
     expect(source).toContain('<section class="evidence-card">\n      <header class="panel-head">\n        <h2>本次检索过程</h2>');
     expect(source).toContain("处理时间");
     expect(source).toContain("isDatabaseRoute.value ? \"数据查询\" : \"检索召回\"");
-    expect(source).toContain('step.active ? "处理中" : "等待"');
-    expect(source).toContain("props.isStreaming && hasAnswerOutput.value");
+    expect(source).toContain('step.failed ? "失败" : step.active ? "处理中" : "等待"');
+    expect(source).toContain("done: Boolean(props.trace.context)");
+    expect(source).toContain("done: Boolean(props.trace.route)");
+    expect(source).toContain("done: executionDone.value");
+    expect(source).toContain("props.isStreaming && executionDone.value");
+    expect(source).toContain("<dt>路由追踪ID</dt>");
+  });
+
+  it("marks a successful DB execution complete without requiring a retrieval event", async () => {
+    const html = await renderPanel(
+      trace({ route: route("db"), retrieval: null, latencyMs: 6260 }),
+      assistant({
+        status: "complete",
+        content: "查到 1 条记录。",
+        table: {
+          type: "table",
+          columns: ["ORDERNUM"],
+          rows: [["RD3601803140042"]],
+          table_name: "销售订单明细",
+        },
+      }),
+    );
+
+    expect(stepText(html, "数据查询")).toContain("完成");
+    expect(stepText(html, "生成答案")).toContain("完成");
+    expect(stepText(html, "数据查询")).not.toContain("等待");
+  });
+
+  it("marks a completed zero-row DB query complete", async () => {
+    const result = assistant({
+      status: "complete",
+      content: "未查到匹配记录。",
+      table: null,
+    });
+    result.business = {
+      kind: "text",
+      capability: "business_lookup",
+      status: "no_data",
+      text: result.content,
+      decision: null,
+      analytics: null,
+      lookup: null,
+      source: {
+        source_profile: "production",
+        source_name: "sales_db",
+        freshness: "本次受治理查询结果",
+        data_as_of: null,
+        limitations: [],
+        production_binding_enabled: true,
+      },
+      diagnostics: {
+        request_id: "request-db",
+        endpoint: "/api/chat",
+        http_status: 200,
+        latency_ms: 100,
+        error_code: null,
+      },
+      raw_response: null,
+    };
+
+    const html = await renderPanel(
+      trace({ route: route("db"), retrieval: null, latencyMs: 100 }),
+      result,
+    );
+
+    expect(stepText(html, "数据查询")).toContain("完成");
+  });
+
+  it("marks a failed DB execution failed instead of leaving it waiting", async () => {
+    const result = assistant({ status: "complete", content: "数据库暂不可用。", table: null });
+    result.business = {
+      kind: "text",
+      capability: "business_lookup",
+      status: "source_unavailable",
+      text: result.content,
+      decision: null,
+      analytics: null,
+      lookup: null,
+      source: {
+        source_profile: "production",
+        source_name: "sales_db",
+        freshness: "本次受治理查询结果",
+        data_as_of: null,
+        limitations: [],
+        production_binding_enabled: true,
+      },
+      diagnostics: {
+        request_id: "request-db",
+        endpoint: "/api/chat",
+        http_status: 200,
+        latency_ms: 100,
+        error_code: "source_unavailable",
+      },
+      raw_response: null,
+    };
+
+    const html = await renderPanel(
+      trace({ route: route("db"), retrieval: null, latencyMs: 100 }),
+      result,
+    );
+
+    expect(stepText(html, "数据查询")).toContain("失败");
+    expect(stepText(html, "数据查询")).not.toContain("等待");
+  });
+
+  it("keeps document retrieval completion driven by the retrieval event", async () => {
+    const html = await renderPanel(
+      trace({
+        route: route("doc"),
+        retrieval: {
+          type: "retrieval",
+          planner: "hybrid",
+          table_fact_hits: 0,
+          vector_hits: 2,
+          rerank_hits: 1,
+        },
+        latencyMs: 120,
+      }),
+      assistant({ status: "complete", content: "知识回答。", table: null }),
+    );
+
+    expect(stepText(html, "检索召回")).toContain("完成");
+    expect(stepText(html, "生成答案")).toContain("完成");
   });
 });
+
+function trace(patch: Partial<TraceState>): TraceState {
+  return {
+    requestId: "request-1",
+    workspaceTraceId: "workspace-1",
+    sessionId: "session-1",
+    startedAt: 1,
+    context: {
+      type: "context",
+      dialogue_act: "new_question",
+      standalone_query: "query",
+      inherits_previous_turn: false,
+    },
+    route: null,
+    retrieval: null,
+    warnings: [],
+    error: "",
+    latencyMs: null,
+    ...patch,
+  };
+}
+
+function route(routeName: "db" | "doc") {
+  return {
+    type: "route" as const,
+    route: routeName,
+    reason: "test",
+    flags: {},
+  };
+}
+
+function assistant(patch: Partial<ChatMessage>): ChatMessage {
+  return {
+    id: "assistant-1",
+    role: "assistant",
+    content: "",
+    status: "complete",
+    citations: [],
+    table: null,
+    ...patch,
+  };
+}
+
+async function renderPanel(traceState: TraceState, latestAssistant: ChatMessage): Promise<string> {
+  return renderToString(
+    h(ChatEvidencePanel, {
+      bound: true,
+      knowledgeName: "企业知识库",
+      trace: traceState,
+      latestAssistant,
+      isStreaming: false,
+      compact: true,
+    }),
+  );
+}
+
+function stepText(html: string, label: string): string {
+  const start = html.indexOf(`>${label}<`);
+  if (start === -1) return "";
+  return html.slice(start, html.indexOf("</div>", start));
+}

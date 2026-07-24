@@ -3,13 +3,16 @@
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Literal
+from typing import TYPE_CHECKING, Literal
 
 from pydantic import Field, field_validator, model_validator
 
 from app.domain.query_routing.hashing import canonical_sha256
 from app.domain.query_routing.query_envelope import ContractId, ContractModel, NonEmptyStr
 from app.domain.query_routing.route_plan import AuthorizedScopeGrantRef
+
+if TYPE_CHECKING:
+    from app.domain.agent_run.execution_result import ScopeGrantRef
 
 AUTHORIZED_SCOPE_GRANT_SCHEMA_VERSION = "authorized-scope-grant.v1"
 
@@ -131,6 +134,22 @@ class AuthorizedScopeGrant(ContractModel):
             expires_at=self.expires_at,
         )
 
+    def to_execution_ref(self) -> "ScopeGrantRef":
+        """Return the richer neutral ref used at the Execution boundary."""
+
+        from app.domain.agent_run.execution_result import ScopeGrantRef
+
+        if self.scope_outcome == "denied":
+            raise ValueError("denied ScopeGrant cannot bind an execution plan")
+        return ScopeGrantRef(
+            grant_id=self.grant_id,
+            grant_version=self.grant_version,
+            grant_hash=self.grant_hash,
+            scope_outcome=self.scope_outcome,
+            issued_at=self.issued_at,
+            expires_at=self.expires_at,
+        )
+
 
 class ScopeBroadeningError(ValueError):
     """A retry or replan attempted to broaden a previously issued grant."""
@@ -170,8 +189,12 @@ def assert_scope_not_broadened(
     for field in _IDENTITY_FIELDS:
         if getattr(current, field) != getattr(previous, field):
             raise ScopeBroadeningError(f"retry changed immutable field: {field}")
+    if current.grant_id == previous.grant_id:
+        raise ScopeBroadeningError("retry must issue a new grant_id")
     if current.parent_grant_hash != previous.grant_hash:
         raise ScopeBroadeningError("retry parent_grant_hash must reference previous grant")
+    if current.issued_at < previous.issued_at:
+        raise ScopeBroadeningError("retry cannot move issued_at backwards")
     if current.expires_at > previous.expires_at:
         raise ScopeBroadeningError("retry cannot extend expires_at")
     if _OUTCOME_RANK[current.scope_outcome] > _OUTCOME_RANK[previous.scope_outcome]:

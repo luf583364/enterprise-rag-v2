@@ -315,7 +315,11 @@ class _RuntimeProvider:
     def __init__(self) -> None:
         self.calls = 0
 
-    def freeze(self) -> RuntimeSnapshot:
+    def freeze(self, context=None) -> RuntimeSnapshot:
+        assert context is not None
+        assert context.actor_id == "owner-1"
+        assert context.role == "analyst"
+        assert context.workspace_preference == "knowledge"
         self.calls += 1
         return RuntimeSnapshot(
             release_id="release-1",
@@ -328,7 +332,8 @@ class _RuntimeProvider:
 
 
 class _ExplodingRuntimeProvider:
-    def freeze(self) -> RuntimeSnapshot:
+    def freeze(self, context=None) -> RuntimeSnapshot:
+        del context
         raise AssertionError("disabled QueryEnvelope path must not freeze runtime")
 
 

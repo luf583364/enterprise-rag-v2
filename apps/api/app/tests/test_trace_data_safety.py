@@ -8,6 +8,9 @@ from pydantic import ValidationError
 
 from app.application.chat_service import run_chat_stream
 from app.domain.observability.lineage import LineageProjection, TraceLineageRecorder
+from app.domain.observability.execution_evidence_trace import (
+    ExecutionEvidenceSpanProjection,
+)
 from app.domain.observability.span import SpanRecord
 from app.infrastructure.observability.jsonl_sink import JsonlSink
 from app.schemas.chat import ChatRequest
@@ -147,3 +150,49 @@ class _Sink:
 
     def record_audit(self, _record) -> None:
         return None
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("query", "customer phone 13800138000"),
+        ("rows", [["customer-a", "secret-margin"]]),
+        ("sql", "SELECT * FROM customer_orders"),
+        ("provider", "oracle"),
+        ("document_text", "full document content"),
+        ("scope_grant", {"all": True}),
+    ],
+)
+def test_execution_evidence_span_forbids_payload_and_provider_fields(
+    field: str,
+    value,
+) -> None:
+    with pytest.raises(ValidationError, match="Extra inputs are not permitted"):
+        ExecutionEvidenceSpanProjection.model_validate(
+            {
+                "node_kind": "capability_execution",
+                "execution_mode": "initial",
+                "execution_round": 1,
+                "superstep": 0,
+                "attempt": 1,
+                field: value,
+            }
+        )
+
+
+def test_direct_execution_span_construction_cannot_bypass_projection_validation() -> None:
+    with pytest.raises(ValidationError):
+        SpanRecord(
+            trace_id="request-execution-bypass",
+            name="execution.capability",
+            start_ts="2026-07-22T00:00:00+00:00",
+            end_ts="2026-07-22T00:00:00+00:00",
+            attributes={
+                "node_kind": "capability_execution",
+                "execution_mode": "initial",
+                "execution_round": 1,
+                "superstep": 0,
+                "attempt": 1,
+                "rows": [["customer-a", "secret-margin"]],
+            },
+        )

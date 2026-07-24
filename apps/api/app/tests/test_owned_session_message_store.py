@@ -150,6 +150,58 @@ def test_idempotency_payload_conflict_and_revision_conflict_do_not_write(tmp_pat
     assert [item.content for item in service.list_messages("owned-a")] == ["first"]
 
 
+def test_structured_result_roundtrips_and_participates_in_idempotency(tmp_path: Path) -> None:
+    service = _service(tmp_path, actor_id="actor-a", owned_mode=True)
+    service.create_session(session_type="qa", title="A", session_id="owned-a")
+    structured_result = {
+        "version": "message-structured-result.v1",
+        "blocks": [
+            {
+                "kind": "table",
+                "payload": {
+                    "type": "table",
+                    "table_name": "销售订单明细",
+                    "columns": ["订单号", "订单状态"],
+                    "rows": [["RD3601803140042", "已完结"]],
+                },
+            }
+        ],
+    }
+
+    first = service.append_message(
+        "owned-a",
+        role="assistant",
+        content="查到 1 条记录。",
+        structured_result=structured_result,
+        idempotency_key="turn-1-assistant",
+        expected_revision=0,
+    )
+    replay = service.append_message(
+        "owned-a",
+        role="assistant",
+        content="查到 1 条记录。",
+        structured_result=structured_result,
+        idempotency_key="turn-1-assistant",
+        expected_revision=0,
+    )
+
+    assert first.message.structured_result == structured_result
+    assert service.list_messages("owned-a")[0].structured_result == structured_result
+    assert replay.idempotent_replay is True
+    with pytest.raises(IdempotencyConflict):
+        service.append_message(
+            "owned-a",
+            role="assistant",
+            content="查到 1 条记录。",
+            structured_result={
+                **structured_result,
+                "blocks": [{"kind": "table", "payload": {"type": "table", "rows": []}}],
+            },
+            idempotency_key="turn-1-assistant",
+            expected_revision=0,
+        )
+
+
 def test_enabled_api_returns_404_for_every_cross_actor_operation(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -378,6 +430,7 @@ def test_owned_session_migration_roundtrip_preserves_legacy_rows(tmp_path: Path)
         "actor_id",
         "delivery_status",
         "error_code",
+        "structured_result_json",
     }.issubset(message_columns)
     assert {
         "uq_chat_messages_session_ordinal",
@@ -392,24 +445,27 @@ def test_owned_session_migration_roundtrip_preserves_legacy_rows(tmp_path: Path)
         ).one()
         message_row = connection.execute(
             text(
-                "SELECT content, ordinal, idempotency_key, actor_id "
+                "SELECT content, ordinal, idempotency_key, actor_id, structured_result_json "
                 "FROM chat_messages WHERE message_id='message-1'"
             )
         ).one()
     assert tuple(session_row) == ("legacy", None, 0)
-    assert tuple(message_row) == ("hello", None, None, None)
+    assert tuple(message_row) == ("hello", None, None, None, None)
 
     command.downgrade(cfg, "20260717_0012")
     inspector = inspect(engine)
     assert "owner_actor_id" not in {item["name"] for item in inspector.get_columns("chat_sessions")}
     assert "ordinal" not in {item["name"] for item in inspector.get_columns("chat_messages")}
+    assert "structured_result_json" not in {
+        item["name"] for item in inspector.get_columns("chat_messages")
+    }
     with engine.connect() as connection:
         assert connection.execute(
             text("SELECT content FROM chat_messages WHERE message_id='message-1'")
         ).scalar_one() == "hello"
 
     command.upgrade(cfg, "head")
-    assert _alembic_version(engine) == "20260721_0016"
+    assert _alembic_version(engine) == "20260722_0018"
 
 
 def _alembic_config(db_path: Path) -> Config:

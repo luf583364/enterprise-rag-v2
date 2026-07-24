@@ -5,3 +5,11 @@ declare module "*.vue" {
   const component: DefineComponent<{}, {}, any>;
   export default component;
 }
+
+declare module "vue" {
+  export interface GlobalComponents {
+    AppSelect: typeof import("./src/components/ui/AppSelect.vue")["default"];
+  }
+}
+
+export {};

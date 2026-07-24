@@ -6,6 +6,10 @@ import hashlib
 from collections.abc import Callable
 from datetime import datetime
 
+from app.application.legacy_execution_intent_adapter import (
+    LegacyExecutionIntentDenied,
+    legacy_route_for_goal_types,
+)
 from app.domain.query_routing.comparison import (
     RouteComparisonStore,
     RoutePlanComparisonRecord,
@@ -54,11 +58,17 @@ class RoutePlanShadowCompare:
                 created_at=self._clock(),
             )
         else:
-            expected = _evaluation_label(plan)
             fallback = (
                 "DETERMINISTIC_GOAL_FALLBACK" in plan.policy_summary.authorization_reason_codes
             )
-            same = expected == legacy_route_label
+            comparison_failure = failure_code
+            expected: str | None = None
+            if comparison_failure is None:
+                try:
+                    expected = _evaluation_label(plan)
+                except LegacyExecutionIntentDenied as exc:
+                    comparison_failure = exc.code
+            same = comparison_failure is None and expected == legacy_route_label
             record = RoutePlanComparisonRecord(
                 comparison_id=_comparison_id(request_id, plan.route_plan_id),
                 request_id=request_id,
@@ -77,7 +87,9 @@ class RoutePlanShadowCompare:
                 new_latency_ms=new_latency_ms,
                 outcome="match" if same else "mismatch",
                 reason_codes=(
-                    ("ROUTE_PLAN_MATCH",) if same else ("ROUTE_PLAN_LEGACY_LABEL_DIFFERED",)
+                    ("ROUTE_PLAN_MATCH",)
+                    if same
+                    else (comparison_failure or "ROUTE_PLAN_LEGACY_LABEL_DIFFERED",)
                 ),
                 created_at=self._clock(),
             )
@@ -88,20 +100,7 @@ class RoutePlanShadowCompare:
 def _evaluation_label(plan: RoutePlan) -> str:
     if plan.disposition != "proceed":
         return plan.disposition
-    goal_types = {goal.goal_type for goal in plan.goals}
-    has_knowledge = any(item.startswith("knowledge.") for item in goal_types)
-    has_business = any(
-        item.startswith("business.") or item.startswith("delivery.") for item in goal_types
-    )
-    if has_knowledge and has_business:
-        return "hybrid"
-    if "business.order.lookup" in goal_types:
-        return "db"
-    if has_business:
-        return "business"
-    if has_knowledge:
-        return "doc"
-    return "chat"
+    return legacy_route_for_goal_types({goal.goal_type for goal in plan.goals})
 
 
 def _comparison_id(request_id: str, value: str) -> str:

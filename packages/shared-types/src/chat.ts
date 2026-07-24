@@ -6,6 +6,11 @@ export interface ChatTurn {
   content: string;
 }
 
+export interface ClarificationResume {
+  pending_route_state_id: string;
+  resume_token: string;
+}
+
 export interface ChatRequest {
   message: string;
   session_id?: string;
@@ -17,6 +22,7 @@ export interface ChatRequest {
   routing_trace_id?: string | null;
   client_correlation_id?: string | null;
   expected_session_revision?: number | null;
+  clarification_resume?: ClarificationResume | null;
 }
 
 export interface ChatResponse {
@@ -25,4 +31,5 @@ export interface ChatResponse {
   route: RouteName | "";
   citations: CitationItem[];
   request_id: string;
+  clarification?: import("./events").RouteClarification | null;
 }

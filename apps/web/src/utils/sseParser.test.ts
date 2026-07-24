@@ -64,6 +64,35 @@ describe("SseParser", () => {
     });
   });
 
+  it("validates and preserves governed table source metadata", () => {
+    const parser = new SseParser();
+    const events = parser.feed(
+      'event: start\ndata: {"type":"start","request_id":"r1","session_id":"s1","timestamp":"t"}\n\n' +
+        'event: table\ndata: {"type":"table","columns":["order_id"],"rows":[["RD1"]],"source":{"version":"table-source.v1","source_kind":"database","source_profile":"production","source_id":"sales_db","source_name":"sales_db"}}\n\n',
+    );
+
+    expect(events[1]).toMatchObject({
+      type: "table",
+      source: {
+        version: "table-source.v1",
+        source_kind: "database",
+        source_profile: "production",
+        source_id: "sales_db",
+        source_name: "sales_db",
+      },
+    });
+  });
+
+  it("rejects malformed governed table source metadata", () => {
+    const parser = new SseParser();
+    expect(() =>
+      parser.feed(
+        'event: start\ndata: {"type":"start","request_id":"r1","session_id":"s1","timestamp":"t"}\n\n' +
+          'event: table\ndata: {"type":"table","columns":[],"rows":[],"source":{"version":"unknown","source_kind":"database","source_profile":"production","source_id":""}}\n\n',
+      ),
+    ).toThrow("Invalid table source metadata");
+  });
+
   it("rejects unsupported table presentation metadata", () => {
     const parser = new SseParser();
     expect(() =>
@@ -72,6 +101,33 @@ describe("SseParser", () => {
           'event: table\ndata: {"type":"table","columns":[],"rows":[],"presentation":{"version":"unknown","progressive_reveal":true,"row_batch_size":0}}\n\n',
       ),
     ).toThrow("Unsupported table presentation version");
+  });
+
+  it("validates and preserves a QR-09 clarification credential", () => {
+    const parser = new SseParser();
+    const events = parser.feed(
+      'event: start\ndata: {"type":"start","request_id":"r1","session_id":"s1","timestamp":"t"}\n\n' +
+        'event: route\ndata: {"type":"route","route":"clarify","reason":"ROUTE_PLAN_CLARIFY","flags":{},"clarification":{"pending_route_state_id":"pending-1","resume_token":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","attempt":1,"max_attempts":2,"expires_at":"2026-07-22T12:00:00Z"}}\n\n',
+    );
+
+    expect(events[1]).toMatchObject({
+      type: "route",
+      clarification: {
+        pending_route_state_id: "pending-1",
+        attempt: 1,
+        max_attempts: 2,
+      },
+    });
+  });
+
+  it("rejects malformed QR-09 clarification credentials", () => {
+    const parser = new SseParser();
+    expect(() =>
+      parser.feed(
+        'event: start\ndata: {"type":"start","request_id":"r1","session_id":"s1","timestamp":"t"}\n\n' +
+          'event: route\ndata: {"type":"route","route":"clarify","reason":"ROUTE_PLAN_CLARIFY","flags":{},"clarification":{"pending_route_state_id":"pending-1","resume_token":"short","attempt":3,"max_attempts":2,"expires_at":"invalid"}}\n\n',
+      ),
+    ).toThrow("Invalid route clarification credential");
   });
 
   it("rejects events after done", () => {

@@ -52,7 +52,7 @@ def test_query_log_record_serializes_all_defaulted_answer_budget_fields() -> Non
     )
 
     dumped = record.model_dump(mode="json")
-    assert record.schema_version == 2
+    assert record.schema_version == 3
     for field_name, default in _QUERY_LOG_BUDGET_FIELDS.items():
         assert dumped[field_name] == default
 
@@ -114,8 +114,16 @@ class _FixedDbService:
 
 
 class _OneEvidenceRetrieval:
-    def retrieve(self, query: str, kb_id: str, *, company: str | None = None) -> EvidencePack:
-        del company
+    def retrieve(
+        self,
+        query: str,
+        kb_id: str,
+        *,
+        company: str | None = None,
+        period_start=None,
+        period_end=None,
+    ) -> EvidencePack:
+        del company, period_start, period_end
         return EvidencePack(
             query=query,
             items=[

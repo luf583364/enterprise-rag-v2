@@ -20,6 +20,7 @@ const pageState = ref<PageState>("loading");
 const errorMessage = ref("");
 const selectedCaseId = ref<string | null>(null);
 const statusFilter = ref<BadCaseStatus | "all">("pending");
+const categoryFilter = ref<string>("all");
 const promoting = ref(false);
 const promoteMessage = ref("");
 const rejecting = ref(false);
@@ -48,11 +49,53 @@ const captureForm = ref({
   note: "",
 });
 
+const rootCauseOptions = [
+  { value: "routing", label: "路由判断" },
+  { value: "authorization", label: "授权范围" },
+  { value: "context_resolution", label: "上下文解析" },
+  { value: "retrieval", label: "检索召回" },
+  { value: "evidence_mapping", label: "证据治理与映射" },
+  { value: "execution", label: "执行编排" },
+  { value: "analysis", label: "分析生成" },
+  { value: "slot_extraction", label: "业务槽位解析" },
+  { value: "ingestion_ocr", label: "文档解析与 OCR" },
+  { value: "performance", label: "性能与超时" },
+  { value: "db", label: "业务数据查询" },
+  { value: "other", label: "其他" },
+] as const;
+
+const statusOptions = [
+  { value: "pending", label: "待复核" },
+  { value: "promoted", label: "已进入候选" },
+  { value: "rejected", label: "已驳回" },
+  { value: "all", label: "全部状态" },
+] as const;
+
+const knownLabelOptions = [
+  { value: "governed_route_terminal_failure", label: "受治理路由终态异常" },
+  { value: "evidence_answer_conflict", label: "证据与回答冲突" },
+  { value: "context_resolution", label: "上下文解析异常" },
+  { value: "retrieval_no_hits", label: "检索无命中" },
+  { value: "latency", label: "响应超时" },
+] as const;
+
+const reviewLabelOptions = computed(() => labelOptionsWithCurrent(reviewForm.value.label));
+const captureLabelOptions = computed(() => labelOptionsWithCurrent(captureForm.value.label));
+
+const categoryOptions = computed(() => [
+  { value: "all", label: "全部分类" },
+  ...rootCauseOptions.map((option) => ({
+    value: option.value,
+    label: `${option.label}（${records.value.filter((record) => caseCategory(record) === option.value).length}）`,
+  })),
+]);
+
 const visibleRecords = computed(() => {
-  if (statusFilter.value === "all") {
-    return records.value;
-  }
-  return records.value.filter((record) => record.status === statusFilter.value);
+  return records.value.filter(
+    (record) =>
+      (statusFilter.value === "all" || record.status === statusFilter.value) &&
+      (categoryFilter.value === "all" || caseCategory(record) === categoryFilter.value),
+  );
 });
 
 const selectedCase = computed(
@@ -81,7 +124,8 @@ const metadataRows = computed(() => {
   }
   return Object.entries(record.metadata).map(([key, value]) => ({
     key,
-    value: stringifyJson(value),
+    label: metadataLabel(key),
+    value: displayMetadataValue(key, value),
   }));
 });
 
@@ -103,7 +147,7 @@ const nextActionText = computed(() => {
   if (record.status === "promoted") {
     return "该样本已经提升，下一步应在离线评测中观察同类 Query 的回归结果。";
   }
-  return "先确认根因与人工判断，再执行 promote。线上路径不会读取 Bad Case 队列。";
+  return "先确认根因与人工判断，再执行提升。线上路径不会读取问题样本队列。";
 });
 
 watch(
@@ -148,7 +192,7 @@ async function promoteSelected(): Promise<void> {
     return;
   }
   if (!reviewForm.value.expectedAnswer.trim()) {
-    promoteMessage.value = "Promote 前必须先填写并保存正确结果。";
+    promoteMessage.value = "提升前必须先填写并保存正确结果。";
     return;
   }
   promoting.value = true;
@@ -158,9 +202,9 @@ async function promoteSelected(): Promise<void> {
     const promoted = await promoteBadCase(record.case_id);
     upsertRecord(promoted);
     selectedCaseId.value = promoted.case_id;
-    promoteMessage.value = "已通过后端隔离门并提升为 train 候选。";
+    promoteMessage.value = "已通过后端隔离门并提升为训练候选。";
   } catch (error) {
-    promoteMessage.value = error instanceof Error ? error.message : "promote 失败。";
+    promoteMessage.value = error instanceof Error ? error.message : "提升失败。";
   } finally {
     promoting.value = false;
   }
@@ -178,9 +222,9 @@ async function rejectSelected(): Promise<void> {
     const rejected = await rejectBadCase(record.case_id);
     upsertRecord(rejected);
     selectedCaseId.value = rejected.case_id;
-    promoteMessage.value = "已标记为 rejected，不进入训练集。";
+    promoteMessage.value = "已驳回，不进入训练集。";
   } catch (error) {
-    promoteMessage.value = error instanceof Error ? error.message : "reject 失败。";
+    promoteMessage.value = error instanceof Error ? error.message : "驳回失败。";
   } finally {
     rejecting.value = false;
   }
@@ -263,7 +307,7 @@ async function submitCandidateCapture(): Promise<void> {
     selectedCaseId.value = captured.case_id;
     activeTab.value = "queue";
     pageState.value = "ready";
-    promoteMessage.value = "已收入 Bad Case 队列，继续补充正确结果后再 promote 或 reject。";
+    promoteMessage.value = "已收入问题样本队列，补充正确结果后可继续提升或驳回。";
     captureCandidate.value = null;
   } catch (error) {
     captureError.value = error instanceof Error ? error.message : "收入队列失败。";
@@ -281,12 +325,14 @@ function candidateTitle(candidate: BadCandidate): string {
 }
 
 function defaultCandidateLabel(candidate: BadCandidate): string {
+  if (candidate.candidate_reason === "evidence_answer_conflict") return "evidence_answer_conflict";
   if (candidate.candidate_reason === "refused") return "context_resolution";
   if (candidate.candidate_reason === "no_hits") return "retrieval_no_hits";
   return "latency";
 }
 
 function defaultCandidateTargetModule(candidate: BadCandidate): string {
+  if (candidate.candidate_reason === "evidence_answer_conflict") return "evidence_mapping";
   if (candidate.candidate_reason === "no_hits") return "retrieval";
   if (candidate.candidate_reason === "slow") return "performance";
   if (candidate.route === "db") return "db";
@@ -305,14 +351,34 @@ async function loadCandidates(): Promise<void> {
   }
 }
 
-function candidateReasonLabel(reason: BadCandidate["candidate_reason"]): string {
-  if (reason === "refused") return "refused / clarify";
+function candidateReasonLabel(reason: string): string {
+  if (reason === "governed_route_terminal_failure") return "受治理路由终态异常";
+  if (reason === "refused") return "回答拒绝或需要澄清";
   if (reason === "no_hits") return "无检索命中";
-  return "响应延迟 > 5s";
+  if (reason === "evidence_answer_conflict") return "证据与回答冲突";
+  return "响应超过 5 秒";
 }
 
-function statusTone(status: BadCaseStatus): "success" | "warning" {
-  return status === "promoted" ? "success" : "warning";
+function statusTone(status: BadCaseStatus): "success" | "warning" | "danger" {
+  if (status === "promoted") return "success";
+  if (status === "rejected") return "danger";
+  return "warning";
+}
+
+function statusLabel(status: BadCaseStatus): string {
+  return statusOptions.find((option) => option.value === status)?.label ?? status;
+}
+
+function rootCauseLabel(value: string): string {
+  return rootCauseOptions.find((option) => option.value === value)?.label ?? value;
+}
+
+function labelOptionsWithCurrent(current: string): Array<{ value: string; label: string }> {
+  const options: Array<{ value: string; label: string }> = knownLabelOptions.map((option) => ({ ...option }));
+  if (current && !options.some((option) => option.value === current)) {
+    options.push({ value: current, label: "现有问题类型" });
+  }
+  return options;
 }
 
 function formatTime(value: string | null): string {
@@ -330,6 +396,65 @@ function metadataString(value: JsonValue | undefined): string {
   return typeof value === "string" ? value : "";
 }
 
+function metadataLabel(key: string): string {
+  const labels: Record<string, string> = {
+    source_request_id: "来源请求 ID",
+    candidate_reason: "候选原因",
+    target_module: "目标模块",
+    terminal_stage: "终止阶段",
+    disposition: "处理结论",
+    authorization_outcome: "授权结果",
+    route: "路由",
+    query_type: "查询类型",
+    kb_id: "知识库 ID",
+    db_query_id: "业务查询 ID",
+    latency_ms: "耗时（毫秒）",
+    retrieval_invoked: "是否发生检索",
+    execution_invoked: "是否进入执行",
+    table_fact_hits: "表事实命中",
+    vector_hits: "向量命中",
+    rerank_hits: "重排命中",
+    reason_codes: "原因代码",
+    expected_answer: "正确结果",
+    review_note: "复核备注",
+  };
+  return labels[key] ?? key;
+}
+
+function displayMetadataValue(key: string, value: JsonValue): string {
+  if (typeof value !== "string") return stringifyJson(value);
+  if (key === "target_module") return rootCauseLabel(value);
+  if (key === "candidate_reason") {
+    return candidateReasonLabel(value);
+  }
+  const mapped: Record<string, string> = {
+    proceed: "继续执行",
+    clarify: "需要澄清",
+    reject: "拒绝执行",
+    full: "完整授权",
+    partial: "受限授权",
+    denied: "拒绝授权",
+    unavailable: "授权不可用",
+    routing: "路由阶段",
+    authorization: "授权阶段",
+    execution: "执行阶段",
+    evidence: "证据阶段",
+    analysis: "分析阶段",
+    delivery: "交付阶段",
+  };
+  return mapped[value] ?? value;
+}
+
+function caseCategory(record: BadCaseRecord): string {
+  const explicit = metadataString(record.metadata.target_module);
+  if (explicit) return explicit;
+  const terminalStage = metadataString(record.metadata.terminal_stage);
+  if (terminalStage === "routing" || terminalStage === "authorization" || terminalStage === "execution") {
+    return terminalStage;
+  }
+  return inferRootCause(record);
+}
+
 function upsertRecord(record: BadCaseRecord): void {
   const index = records.value.findIndex((item) => item.case_id === record.case_id);
   if (index === -1) {
@@ -343,6 +468,15 @@ function inferRootCause(record: BadCaseRecord): string {
   const reason = `${record.label} ${String(record.metadata.top_reason ?? "")} ${String(record.metadata.target_module ?? "")}`;
   if (reason.includes("context")) {
     return "context_resolution";
+  }
+  if (reason.includes("routing") || reason.includes("route")) {
+    return "routing";
+  }
+  if (reason.includes("authorization") || reason.includes("scope")) {
+    return "authorization";
+  }
+  if (reason.includes("execution")) {
+    return "execution";
   }
   if (reason.includes("company") || reason.includes("evidence")) {
     return "evidence_mapping";
@@ -361,26 +495,26 @@ function inferRootCause(record: BadCaseRecord): string {
   <div>
     <ConsolePageHeader
       crumb="工作台"
-      title="Bad Case 处理工作台"
+      title="问题样本处理工作台"
       subtitle="面向离线飞轮的人审队列：聚焦当前问题、根因判断和进入训练集前的下一步动作。"
     >
       <template #actions>
-        <StatusBadge tone="info">Track A</StatusBadge>
+        <StatusBadge tone="info">离线飞轮</StatusBadge>
         <button type="button" class="ghost" @click="loadPage">刷新</button>
       </template>
     </ConsolePageHeader>
 
-    <section v-if="pageState === 'loading'" class="state-panel">加载 Bad Case 队列...</section>
+    <section v-if="pageState === 'loading'" class="state-panel">加载问题样本队列...</section>
     <section v-else-if="pageState === 'permission-denied'" class="state-panel">
       登录会话已失效，请重新登录。
     </section>
     <section v-else-if="pageState === 'error'" class="state-panel error">
-      <strong>Bad Case 接口不可用</strong>
+      <strong>问题样本接口不可用</strong>
       <span>{{ errorMessage }}</span>
       <button type="button" class="ghost" @click="loadPage">重试</button>
     </section>
     <section v-else-if="pageState === 'empty'" class="state-panel">
-      暂无待处理 Bad Case。
+      暂无待处理问题样本。
     </section>
 
     <template v-else>
@@ -388,12 +522,12 @@ function inferRootCause(record: BadCaseRecord): string {
         <article>
           <span>待人工复核</span>
           <strong>{{ pendingCount }}</strong>
-          <small>pending cases</small>
+          <small>等待人工确认根因与正确结果</small>
         </article>
         <article>
           <span>已进入候选</span>
           <strong>{{ promotedCount }}</strong>
-          <small>promoted cases</small>
+          <small>已通过隔离门，等待离线评测</small>
         </article>
         <article class="wide">
           <span>当前处理建议</span>
@@ -404,7 +538,7 @@ function inferRootCause(record: BadCaseRecord): string {
 
       <div class="workbench">
         <section class="panel queue-panel">
-          <div class="tab-switch" role="tablist" aria-label="Bad Case 视图切换">
+          <div class="tab-switch" role="tablist" aria-label="问题样本视图切换">
             <button type="button" :class="{ active: activeTab === 'queue' }" @click="switchTab('queue')">
               队列
             </button>
@@ -413,17 +547,26 @@ function inferRootCause(record: BadCaseRecord): string {
             </button>
           </div>
 
-          <div v-if="activeTab === 'queue'">
-            <div class="panel-title">
-              <div>
+          <div v-if="activeTab === 'queue'" class="queue-tab-panel">
+            <div class="panel-title queue-panel-title">
+              <div class="queue-heading">
                 <h3>问题队列</h3>
                 <p>{{ visibleRecords.length }} 条记录</p>
               </div>
-              <select v-model="statusFilter" aria-label="Bad Case 状态筛选">
-                <option value="pending">pending</option>
-                <option value="promoted">promoted</option>
-                <option value="all">all</option>
-              </select>
+              <div class="queue-filters">
+                <AppSelect
+                  v-model="categoryFilter"
+                  :options="categoryOptions"
+                  size="small"
+                  aria-label="问题分类筛选"
+                />
+                <AppSelect
+                  v-model="statusFilter"
+                  :options="statusOptions"
+                  size="small"
+                  aria-label="问题状态筛选"
+                />
+              </div>
             </div>
 
             <div class="case-list">
@@ -438,15 +581,15 @@ function inferRootCause(record: BadCaseRecord): string {
                 <span class="case-status-dot" :class="record.status" />
                 <div>
                   <strong>{{ record.query }}</strong>
-                  <small>{{ record.label || "unlabeled" }} · {{ formatTime(record.created_at) }}</small>
+                  <small>{{ rootCauseLabel(caseCategory(record)) }} · {{ formatTime(record.created_at) }}</small>
                 </div>
-                <StatusBadge :tone="statusTone(record.status)">{{ record.status }}</StatusBadge>
+                <StatusBadge :tone="statusTone(record.status)">{{ statusLabel(record.status) }}</StatusBadge>
               </button>
               <div v-if="!visibleRecords.length" class="empty-inline">当前筛选下没有记录。</div>
             </div>
           </div>
 
-          <div v-else>
+          <div v-else class="queue-tab-panel">
             <div class="panel-title">
               <div>
                 <h3>候选（自动筛选）</h3>
@@ -465,7 +608,7 @@ function inferRootCause(record: BadCaseRecord): string {
                     <small>{{ candidateReasonLabel(item.candidate_reason) }} · {{ formatTime(item.ts) }}</small>
                   </div>
                   <div class="candidate-actions">
-                    <StatusBadge tone="warning">{{ item.candidate_reason }}</StatusBadge>
+                    <StatusBadge tone="warning">{{ candidateReasonLabel(item.candidate_reason) }}</StatusBadge>
                     <button
                       type="button"
                       class="ghost compact"
@@ -486,7 +629,7 @@ function inferRootCause(record: BadCaseRecord): string {
           <template v-if="selectedCase">
             <div class="case-head">
               <div>
-                <StatusBadge :tone="statusTone(selectedCase.status)">{{ selectedCase.status }}</StatusBadge>
+                <StatusBadge :tone="statusTone(selectedCase.status)">{{ statusLabel(selectedCase.status) }}</StatusBadge>
                 <h2>{{ selectedCase.query }}</h2>
                 <p>{{ selectedCase.case_id }}</p>
               </div>
@@ -496,7 +639,7 @@ function inferRootCause(record: BadCaseRecord): string {
                   <dd>{{ formatTime(selectedCase.created_at) }}</dd>
                 </div>
                 <div>
-                  <dt>Schema</dt>
+                  <dt>数据结构版本</dt>
                   <dd>v{{ selectedCase.schema_version }}</dd>
                 </div>
                 <div>
@@ -508,33 +651,36 @@ function inferRootCause(record: BadCaseRecord): string {
 
             <div class="review-grid">
               <label>
-                人工标签
-                <input v-model="reviewForm.label" type="text">
+                问题类型
+                <AppSelect
+                  v-model="reviewForm.label"
+                  :options="reviewLabelOptions"
+                  aria-label="问题类型"
+                />
               </label>
               <label>
                 处理方式
-                <select v-model="reviewForm.disposition">
-                  <option value="promote">通过隔离门后提升</option>
-                  <option value="hold">暂缓，等待更多同类样本</option>
-                  <option value="reject">不进入训练集</option>
-                </select>
+                <AppSelect
+                  v-model="reviewForm.disposition"
+                  :options="[
+                    { value: 'promote', label: '通过隔离门后提升' },
+                    { value: 'hold', label: '暂缓，等待更多同类样本' },
+                    { value: 'reject', label: '不进入训练集' },
+                  ]"
+                  aria-label="处理方式"
+                />
               </label>
               <label>
                 根因分类
-                <select v-model="reviewForm.rootCause">
-                  <option value="context_resolution">Context Resolution</option>
-                  <option value="evidence_mapping">Evidence / Company mapping</option>
-                  <option value="slot_extraction">Slot extraction</option>
-                  <option value="ingestion_ocr">Ingestion / OCR</option>
-                  <option value="retrieval">Retrieval</option>
-                  <option value="performance">Performance</option>
-                  <option value="db">DB / Governed Query</option>
-                  <option value="other">Other</option>
-                </select>
+                <AppSelect
+                  v-model="reviewForm.rootCause"
+                  :options="rootCauseOptions"
+                  aria-label="根因分类"
+                />
               </label>
               <label class="span-2">
                 正确结果
-                <textarea v-model="reviewForm.expectedAnswer" rows="4" placeholder="写下希望系统给出的正确回答或关键判定。Promote 前必须填写。" />
+                <textarea v-model="reviewForm.expectedAnswer" rows="4" placeholder="写下希望系统给出的正确回答或关键判定。提升前必须填写。" />
               </label>
               <label class="span-2">
                 复核备注
@@ -554,7 +700,7 @@ function inferRootCause(record: BadCaseRecord): string {
                   :disabled="selectedCase.status !== 'pending' || savingReview || rejecting || promoting"
                   @click="saveReview()"
                 >
-                  {{ savingReview ? "Saving..." : "保存标注" }}
+                  {{ savingReview ? "保存中..." : "保存标注" }}
                 </button>
                 <button
                   type="button"
@@ -562,7 +708,7 @@ function inferRootCause(record: BadCaseRecord): string {
                   :disabled="selectedCase.status !== 'pending' || savingReview || rejecting || promoting"
                   @click="rejectSelected"
                 >
-                  {{ rejecting ? "Rejecting..." : "Reject" }}
+                  {{ rejecting ? "驳回中..." : "驳回" }}
                 </button>
                 <button
                   type="button"
@@ -570,7 +716,7 @@ function inferRootCause(record: BadCaseRecord): string {
                   :disabled="!canPromoteSelected || savingReview || promoting || rejecting"
                   @click="promoteSelected"
                 >
-                  {{ promoting ? "Promoting..." : "Promote with isolation gate" }}
+                  {{ promoting ? "提升中..." : "通过隔离门并提升" }}
                 </button>
               </div>
             </div>
@@ -582,27 +728,27 @@ function inferRootCause(record: BadCaseRecord): string {
           <div class="panel-title">
             <div>
               <h3>根因与证据字段</h3>
-              <p>来自 Bad Case 记录的真实 metadata</p>
+              <p>来自后端问题样本记录的真实元数据</p>
             </div>
           </div>
 
           <template v-if="selectedCase">
             <div class="diagnosis-card">
               <span>当前判断</span>
-              <strong>{{ reviewForm.rootCause }}</strong>
-              <p>这里只记录人审意见，线上查询路径不会读取 Bad Case 队列。</p>
+              <strong>{{ rootCauseLabel(reviewForm.rootCause) }}</strong>
+              <p>这里只记录人审意见，线上查询路径不会读取问题样本队列。</p>
             </div>
 
             <dl class="metadata">
               <div v-for="row in metadataRows" :key="row.key">
-                <dt>{{ row.key }}</dt>
+                <dt :title="row.key">{{ row.label }}</dt>
                 <dd>{{ row.value }}</dd>
               </div>
             </dl>
 
             <div class="backend-gap">
-              <strong>Track B 字段</strong>
-              <p>归因分类法、split、sample_weight、多轮迁移与 KPI 汇总仍依赖后端 DTO，当前前端不伪造数据。</p>
+              <strong>后续治理字段</strong>
+              <p>训练集分区、样本权重、多轮迁移和指标汇总仍由后端契约提供；当前页面不会在前端伪造这些数据。</p>
             </div>
           </template>
         </aside>
@@ -612,7 +758,7 @@ function inferRootCause(record: BadCaseRecord): string {
         <section class="capture-modal">
           <div class="panel-title">
             <div>
-              <h3>收入 Bad Case 队列</h3>
+              <h3>收入问题样本队列</h3>
               <p>{{ candidateTitle(captureCandidate) }}</p>
             </div>
             <button type="button" class="ghost compact" @click="closeCaptureDialog">关闭</button>
@@ -621,24 +767,23 @@ function inferRootCause(record: BadCaseRecord): string {
           <div class="capture-grid">
             <label>
               问题类型
-              <input v-model="captureForm.label" type="text">
+              <AppSelect
+                v-model="captureForm.label"
+                :options="captureLabelOptions"
+                aria-label="问题类型"
+              />
             </label>
             <label>
               目标模块
-              <select v-model="captureForm.targetModule">
-                <option value="context_resolution">Context Resolution</option>
-                <option value="retrieval">Retrieval</option>
-                <option value="evidence_mapping">Evidence / Company mapping</option>
-                <option value="slot_extraction">Slot extraction</option>
-                <option value="ingestion_ocr">Ingestion / OCR</option>
-                <option value="performance">Performance</option>
-                <option value="db">DB / Governed Query</option>
-                <option value="other">Other</option>
-              </select>
+              <AppSelect
+                v-model="captureForm.targetModule"
+                :options="rootCauseOptions"
+                aria-label="目标模块"
+              />
             </label>
             <label class="span-2">
               正确结果
-              <textarea v-model="captureForm.expectedAnswer" rows="4" placeholder="可先留空，进入队列后 promote 前再补齐。" />
+              <textarea v-model="captureForm.expectedAnswer" rows="4" placeholder="可先留空，进入队列后在提升前补齐。" />
             </label>
             <label class="span-2">
               备注
@@ -655,7 +800,7 @@ function inferRootCause(record: BadCaseRecord): string {
               :disabled="capturingCandidate || !captureForm.label.trim() || !captureForm.targetModule.trim()"
               @click="submitCandidateCapture"
             >
-              {{ capturingCandidate ? "Capturing..." : "收入队列" }}
+              {{ capturingCandidate ? "收入中..." : "收入队列" }}
             </button>
           </div>
         </section>
@@ -759,12 +904,36 @@ function inferRootCause(record: BadCaseRecord): string {
   display: grid;
   grid-template-columns: minmax(260px, 310px) minmax(0, 1fr) minmax(280px, 340px);
   gap: var(--console-section-gap);
-  align-items: start;
+  align-items: stretch;
+  --bad-case-workbench-height: max(560px, calc(100vh - 250px));
 }
 
 .panel {
   min-width: 0;
   padding: 17px 18px;
+}
+
+.workbench > .panel {
+  min-height: var(--bad-case-workbench-height);
+  max-height: var(--bad-case-workbench-height);
+}
+
+.queue-panel {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.queue-tab-panel {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  flex-direction: column;
+}
+
+.current-case,
+.diagnosis-panel {
+  overflow: auto;
 }
 
 .panel-title {
@@ -785,6 +954,38 @@ function inferRootCause(record: BadCaseRecord): string {
   margin: 3px 0 0;
   color: var(--console-text-muted);
   font-size: 13px;
+}
+
+.queue-filters {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+}
+
+.queue-panel-title {
+  display: grid;
+  align-items: stretch;
+  gap: 10px;
+}
+
+.queue-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  min-width: 0;
+}
+
+.queue-heading h3 {
+  flex: none;
+  white-space: nowrap;
+}
+
+.queue-heading p {
+  flex: none;
+  margin: 0;
 }
 
 select,
@@ -818,7 +1019,8 @@ label {
 .case-list {
   display: grid;
   gap: 10px;
-  max-height: calc(100vh - 280px);
+  flex: 1;
+  min-height: 0;
   overflow: auto;
   padding-right: 2px;
 }
@@ -1165,6 +1367,12 @@ dd {
   .diagnosis-panel {
     position: static;
   }
+
+  .queue-filters {
+    grid-template-columns: 1fr;
+    width: min(100%, 320px);
+    min-width: 0;
+  }
 }
 
 @media (max-width: 1500px) {
@@ -1185,11 +1393,13 @@ dd {
   }
 
   .case-list {
-    max-height: 420px;
+    max-height: none;
   }
 
   .diagnosis-panel {
     grid-column: 1 / -1;
+    min-height: auto;
+    max-height: none;
     position: static;
   }
 }
@@ -1205,6 +1415,24 @@ dd {
   .diagnosis-panel {
     grid-column: auto;
     position: static;
+  }
+
+  .workbench > .panel {
+    min-height: auto;
+    max-height: none;
+  }
+
+  .queue-panel {
+    overflow: visible;
+  }
+
+  .case-list {
+    max-height: 420px;
+  }
+
+  .current-case,
+  .diagnosis-panel {
+    overflow: visible;
   }
 }
 

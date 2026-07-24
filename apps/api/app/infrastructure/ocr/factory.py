@@ -16,6 +16,7 @@ from app.domain.ingestion.parsers.advanced import (
     PdfTableExtractor,
 )
 from app.domain.ingestion.parsers.docx_parser import DocxParserReal
+from app.domain.ingestion.parsers.markdown_parser import MarkdownParser
 from app.domain.ingestion.parsers.pdf_parser import PdfTextParser
 from app.domain.ingestion.parsers.router import ParserRouter
 from app.domain.ingestion.parsers.text_parser import TextParser
@@ -79,4 +80,8 @@ def build_parser_router(settings: Settings) -> ParserRouter:
     when an OCR engine or table extractor is configured + installed."""
     advanced = build_advanced_pdf_parser(settings)
     pdf_parser = advanced if advanced is not None else PdfTextParser()
-    return ParserRouter([XlsxParser(), DocxParserReal(), pdf_parser, TextParser()])
+    parsers = [XlsxParser(), DocxParserReal(), pdf_parser]
+    if settings.flags.markdown_structural_ingestion:
+        parsers.append(MarkdownParser())
+    parsers.append(TextParser())
+    return ParserRouter(parsers)

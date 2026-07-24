@@ -7,6 +7,7 @@ from app.core.config import FeatureFlags
 _FLAGS = {
     "FF_V2_GOAL_ROUTING_V1": "goal_routing_v1",
     "FF_V2_AUTHORIZED_SCOPE_GRANT": "authorized_scope_grant",
+    "FF_V2_DYNAMIC_KB_SCOPE_CATALOG": "dynamic_kb_scope_catalog",
     "FF_V2_PENDING_ROUTE_STATE": "pending_route_state",
     "FF_V2_ROUTE_PLAN_SHADOW": "route_plan_shadow",
     "FF_V2_ROUTE_PLAN_V1": "route_plan_v1",
@@ -21,6 +22,7 @@ def test_query_routing_flags_default_off(monkeypatch) -> None:
 
     assert flags.goal_routing_v1 is False
     assert flags.authorized_scope_grant is False
+    assert flags.dynamic_kb_scope_catalog is False
     assert flags.pending_route_state is False
     assert flags.route_plan_shadow is False
     assert flags.route_plan_v1 is False

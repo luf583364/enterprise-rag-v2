@@ -170,6 +170,94 @@ describe("dialogue business result isolation", () => {
     expect(store.messages[1].status).toBe("complete");
   });
 
+  it("keeps workspace preflight tracing separate from the chat SSE timeline", async () => {
+    let resolveTurn: ((value: BusinessMessagePayload) => void) | undefined;
+    runBusinessTurn.mockImplementationOnce(
+      async (
+        _request: unknown,
+        options: {
+          onWorkspaceRoute?: (routing: WorkspaceRouteResponse) => void;
+        },
+      ) => {
+        options.onWorkspaceRoute?.({
+          trace_id: "workspace-preflight-1",
+          decision: {
+            route: "knowledge",
+            decision_source: "rule",
+            confidence: 1,
+            reason_codes: ["KNOWLEDGE_SCOPE"],
+            fallback_used: false,
+            rule_version: "v1",
+            hybrid_plan: null,
+          },
+        });
+        return await new Promise<BusinessMessagePayload>((resolve) => {
+          resolveTurn = resolve;
+        });
+      },
+    );
+    const store = useDialogueStore();
+
+    const pending = store.sendMessage("产品怎么安装");
+    await Promise.resolve();
+
+    expect(store.trace.workspaceTraceId).toBe("workspace-preflight-1");
+    expect(store.trace.requestId).toBe("");
+    expect(store.trace.route).toBeNull();
+
+    resolveTurn?.(payload("dialogue-default"));
+    await pending;
+  });
+
+  it("turns a completed zero-hit response into a readable refusal", async () => {
+    runBusinessTurn.mockImplementationOnce(
+      async (
+        _request: unknown,
+        options: {
+          onChatEvent?: (event: ChatEvent) => void;
+        },
+      ) => {
+        options.onChatEvent?.({
+          type: "start",
+          request_id: "empty-request-1",
+          session_id: "dialogue-default",
+          timestamp: "2026-07-23T00:00:00Z",
+        });
+        options.onChatEvent?.({
+          type: "context",
+          dialogue_act: "new_question",
+          standalone_query: "不存在的知识",
+          inherits_previous_turn: false,
+        });
+        options.onChatEvent?.({
+          type: "route",
+          route: "doc",
+          reason: "knowledge_scope",
+          flags: {},
+        });
+        options.onChatEvent?.({
+          type: "retrieval",
+          planner: "hybrid",
+          table_fact_hits: 0,
+          vector_hits: 0,
+          rerank_hits: 0,
+        });
+        options.onChatEvent?.({
+          type: "done",
+          request_id: "empty-request-1",
+          latency_ms: 10,
+        });
+        return { ...payload("dialogue-default"), text: "" };
+      },
+    );
+    const store = useDialogueStore();
+
+    await store.sendMessage("不存在的知识");
+
+    expect(store.messages[1].content).toBe("未在知识库中找到相关信息。");
+    expect(store.messages[1].status).toBe("complete");
+  });
+
   it("passes the selected routing preference to the backend orchestrator", async () => {
     const store = useDialogueStore();
     store.setRoutingPreference("knowledge");

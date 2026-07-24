@@ -6,6 +6,8 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
 
+from app.domain.query_routing.pending_state import PendingRouteResume
+
 CHAT_INGRESS_CONTRACT_VERSION = "chat-ingress.v1"
 
 IngressId = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=256)]
@@ -49,6 +51,9 @@ class ChatIngressRequest(IngressModel):
     )
     delivery_preference: DeliveryPreferenceInput
     client_correlation_id: str | None = Field(default=None, min_length=1, max_length=64)
+    # Untrusted bearer credential. Query Routing validates it against the
+    # trusted actor/session from QueryEnvelope; it never becomes authority.
+    clarification_resume: PendingRouteResume | None = None
     # Deprecated compatibility input. It remains untrusted and is never merged
     # into the actor-owned server transcript by QueryEnvelopeService.
     history: tuple[IngressHistoryTurn, ...] = Field(default_factory=tuple, max_length=100)

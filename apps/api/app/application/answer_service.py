@@ -10,6 +10,7 @@ from __future__ import annotations
 import re
 from collections.abc import Iterator, Mapping
 from dataclasses import dataclass, field
+from datetime import date
 from typing import Any
 
 from pydantic import BaseModel, Field
@@ -68,11 +69,26 @@ class AnswerService:
         *,
         company: str | None = None,
         query_type: str = "unknown",
+        period_start: date | None = None,
+        period_end: date | None = None,
     ) -> AnswerResult:
-        pack = self._retrieval.retrieve(query, kb_id, company=company)
+        pack = self._retrieval.retrieve(
+            query,
+            kb_id,
+            company=company,
+            period_start=period_start,
+            period_end=period_end,
+        )
         if not pack.items:
             return AnswerResult(answer="未在知识库中找到相关信息。", evidence=pack, refused=True)
-        prompt = build_grounded_prompt(query, pack)
+        prompt = build_grounded_prompt(
+            query_with_resolved_period(
+                query,
+                period_start=period_start,
+                period_end=period_end,
+            ),
+            pack,
+        )
         budget = self._budget(query_type=query_type, prompt=prompt)
         usage: dict = {}
         text = _generate_text(
@@ -99,15 +115,30 @@ class AnswerService:
         *,
         company: str | None = None,
         query_type: str = "unknown",
+        period_start: date | None = None,
+        period_end: date | None = None,
     ) -> AnswerStream:
-        pack = self._retrieval.retrieve(query, kb_id, company=company)
+        pack = self._retrieval.retrieve(
+            query,
+            kb_id,
+            company=company,
+            period_start=period_start,
+            period_end=period_end,
+        )
         if not pack.items:
             return AnswerStream(
                 evidence=pack,
                 chunks=iter(["未在知识库中找到相关信息。"]),
                 refused=True,
             )
-        prompt = build_grounded_prompt(query, pack)
+        prompt = build_grounded_prompt(
+            query_with_resolved_period(
+                query,
+                period_start=period_start,
+                period_end=period_end,
+            ),
+            pack,
+        )
         budget = self._budget(query_type=query_type, prompt=prompt)
         usage: dict = {}
         stream = AnswerStream(
@@ -145,6 +176,25 @@ class AnswerService:
             generation=self._generation_config,
             context=self._context_config,
         )
+
+
+def query_with_resolved_period(
+    query: str,
+    *,
+    period_start: date | None,
+    period_end: date | None,
+) -> str:
+    """Expose the governed date resolution to generation without rewriting retrieval."""
+
+    if period_start is None and period_end is None:
+        return query
+    if period_start is None or period_end is None or period_end < period_start:
+        raise ValueError("answer period must be a complete ordered range")
+    if period_start == period_end:
+        resolved = period_start.isoformat()
+    else:
+        resolved = f"{period_start.isoformat()} 至 {period_end.isoformat()}"
+    return f"{query}\n系统已解析的时间范围：{resolved}。回答中的相对日期必须以此范围为准。"
 
 
 def _generate_text(

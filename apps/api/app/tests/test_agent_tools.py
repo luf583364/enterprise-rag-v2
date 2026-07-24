@@ -1,5 +1,6 @@
 import asyncio
 from datetime import UTC, datetime
+from decimal import Decimal
 from types import SimpleNamespace
 
 from app.application.agent_tools import (
@@ -10,23 +11,39 @@ from app.application.agent_tools import (
     ToolExecutionContext,
 )
 from app.domain.agent_run.execution_plan import ExecutionNode
+from app.domain.analytics.statistical import StructuredAnalysisResult
 from app.domain.db.models import DbResultDTO
 from app.domain.retrieval.evidence import EvidenceItem, EvidencePack
+from app.tests._execution_control_fixtures import bound_plan, tool_context
 
 
 def _context() -> ToolExecutionContext:
-    return ToolExecutionContext(
-        agent_run_id="run-1",
-        context_packet_id="packet-1",
-        effective_query="2020年销售额",
-        role="analyst",
-    )
+    nodes = [
+        ExecutionNode(
+            node_id="analytics", tool_name="descriptive_analytics", requirement_ids=["data"]
+        ),
+        ExecutionNode(node_id="lookup", tool_name="business_lookup", requirement_ids=["data"]),
+        ExecutionNode(
+            node_id="knowledge", tool_name="knowledge_search", requirement_ids=["docs"]
+        ),
+        ExecutionNode(
+            node_id="report", tool_name="report_generate", requirement_ids=["snapshot"]
+        ),
+    ]
+    return tool_context(bound_plan(nodes), knowledge_base_id="kb_default")
 
 
 def test_descriptive_analytics_returns_only_governed_result_metadata() -> None:
-    result = SimpleNamespace(
+    result = StructuredAnalysisResult(
+        plan_id="analytics-plan-1",
+        generated_at=datetime(2020, 12, 31, tzinfo=UTC),
         data_as_of=datetime(2020, 12, 31, tzinfo=UTC),
-        model_dump=lambda mode="json": {"tables": [], "kpis": []},
+        kpis=[{"metric_id": "sales_amount_total", "value": Decimal("1.00")}],
+        charts=[],
+        tables=[],
+        row_count=1,
+        source_query_ids=["query-safe-1"],
+        narrative_facts={},
     )
     response = SimpleNamespace(
         result=result,

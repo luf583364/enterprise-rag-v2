@@ -182,6 +182,11 @@ def _start_ingest(
 
     container.jobs[job.job_id] = job
     result = container.ingestion_service.ingest(job, path=path, doc_company=doc_company)
+    # Durable stores materialize a detached copy on ``__setitem__``.  The
+    # ingestion service mutates its job argument, so the terminal state must
+    # be written explicitly after a synchronous run instead of relying on the
+    # in-memory dict behaviour.
+    container.jobs[result.job.job_id] = result.job
     if result.quality_stats is not None:
         container.file_quality_stats[job.file_id] = result.quality_stats
     return result.job
@@ -203,6 +208,9 @@ def _run_async_ingest(
     result = container.ingestion_service.ingest(
         job, path=path, doc_company=doc_company, on_stage=_report
     )
+    # Keep the final write as a defensive invariant even though ``on_stage``
+    # normally persisted the terminal transition already.
+    container.jobs[result.job.job_id] = result.job
     if result.quality_stats is not None:
         container.file_quality_stats[job.file_id] = result.quality_stats
 

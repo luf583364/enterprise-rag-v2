@@ -15,7 +15,11 @@ def _result() -> DbResultDTO:
     return DbResultDTO(
         columns=["ORDERNUM", "ORDERSTATE", "ORDERDATE", "TOTALAMOUNT", "ORDERSTATE_label"],
         rows=[["RD3601803140042", "5", "2018-03-14T15:03:26", "***", "已完成"]],
-        query_meta={"query_type": "sales_order"},
+        query_meta={
+            "query_type": "sales_order",
+            "query_id": "sales_order_detail",
+            "db_slot": "sales_db",
+        },
         presentation=DbPresentationSpec(
             title="销售订单明细",
             field_labels={
@@ -47,6 +51,12 @@ def test_enabled_event_adds_presentation_metadata_without_raw_enum_duplicate() -
     assert event.presentation is not None
     assert event.presentation.version == "table-presentation.v1"
     assert event.presentation.progressive_reveal is True
+    assert event.source is not None
+    assert event.source.version == "table-source.v1"
+    assert event.source.source_kind == "database"
+    assert event.source.source_profile == "production"
+    assert event.source.source_id == "sales_db"
+    assert event.source.source_name == "sales_db"
 
 
 def test_disabled_event_is_exact_legacy_rollback() -> None:
@@ -56,6 +66,8 @@ def test_disabled_event_is_exact_legacy_rollback() -> None:
     assert event.columns == _result().columns
     assert event.rows == _result().rows
     assert event.presentation is None
+    assert event.source is not None
+    assert event.source.source_id == "sales_db"
 
 
 def test_table_presentation_config_default_off_local_on_and_mirrored() -> None:

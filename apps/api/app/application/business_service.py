@@ -73,6 +73,7 @@ from app.schemas.events import (
     DoneEvent,
     StartEvent,
     TableEvent,
+    TableSourceMeta,
     WarningEvent,
 )
 
@@ -346,6 +347,7 @@ class BusinessService:
         role: str = "system",
         context_packet: Any | None = None,
         request_id: str | None = None,
+        capability_result_observer: Callable[[str, Any, int], None] | None = None,
     ) -> AsyncIterator[BaseModel]:
         # Batch 1 only transports the shared packet across the workspace
         # boundary. Business planning consumes it in the next Batch 1 task.
@@ -361,6 +363,7 @@ class BusinessService:
 
         capability = self._router.resolve(request.message)
         if capability == "descriptive_analytics":
+            capability_started = time.monotonic()
             response = await self.analyze(
                 BusinessAnalyticsRequest(
                     message=request.message,
@@ -371,6 +374,15 @@ class BusinessService:
                 role=role,
                 request_id=request_id,
             )
+            if response.result is not None and capability_result_observer is not None:
+                try:
+                    capability_result_observer(
+                        "descriptive_analytics",
+                        response.result,
+                        _elapsed_ms(capability_started),
+                    )
+                except Exception:
+                    pass
             for warning in response.warnings:
                 yield WarningEvent(code=warning, message=_warning_text(warning))
             if response.result is not None:
@@ -379,6 +391,12 @@ class BusinessService:
                         columns=list(table["columns"]),
                         rows=[list(row) for row in table["rows"]],
                         table_name=str(table.get("title") or "分析结果"),
+                        source=TableSourceMeta(
+                            source_kind="analytics",
+                            source_profile=self._source.source_profile,
+                            source_id=self._source.source_profile,
+                            source_name=self._source.source_name,
+                        ),
                     )
             yield AnswerDeltaEvent(content=response.narrative)
         elif capability == "business_lookup":
@@ -387,6 +405,7 @@ class BusinessService:
                 role=role,
                 request_id=request_id,
                 workspace_trace_id=workspace_trace_id,
+                capability_result_observer=capability_result_observer,
             ):
                 yield event
         elif capability == "report_generation":
@@ -800,6 +819,7 @@ class BusinessService:
         role: str,
         request_id: str,
         workspace_trace_id: str | None = None,
+        capability_result_observer: Callable[[str, Any, int], None] | None = None,
     ) -> AsyncIterator[BaseModel]:
         started = time.monotonic()
         match = _ORDER_ID_RE.search(message)
@@ -845,10 +865,29 @@ class BusinessService:
                 latency_ms=_elapsed_ms(started),
             )
         )
+        if capability_result_observer is not None:
+            try:
+                capability_result_observer(
+                    "business_lookup",
+                    result,
+                    _elapsed_ms(started),
+                )
+            except Exception:
+                pass
         if not result.rows:
             yield AnswerDeltaEvent(content="未找到该订单。")
             return
-        yield TableEvent(columns=result.columns, rows=result.rows, table_name="订单查询")
+        yield TableEvent(
+            columns=result.columns,
+            rows=result.rows,
+            table_name="订单查询",
+            source=TableSourceMeta(
+                source_kind="database",
+                source_profile=self._source.source_profile,
+                source_id=str(result.query_meta.get("db_slot") or self._source.source_profile),
+                source_name=self._source.source_name,
+            ),
+        )
         yield AnswerDeltaEvent(content=f"查询到 {len(result.rows)} 条订单记录。")
 
     def _execute_governed_query(self, query: SqlQuery) -> list[list[Any]]:

@@ -16,8 +16,9 @@ describe("KnowledgeBasesPage live runtime", () => {
     expect(source).toContain("pagedKnowledgeBases");
     expect(source).toContain("pagedDocuments");
     expect(source).toContain('class="pager"');
-    expect(source).toContain('v-model.number="knowledgeBasePageSize"');
-    expect(source).toContain('v-model.number="documentPageSize"');
+    expect(source).toContain('v-model="knowledgeBasePageSize"');
+    expect(source).toContain('v-model="documentPageSize"');
+    expect(source).toContain("{ value: 10, label: '10 条/页' }");
     expect(source).toContain("align-items: stretch");
     expect(source).toContain("margin-top:auto");
     expect(source).toContain("未配置：当前知识库注册表没有用途字段");

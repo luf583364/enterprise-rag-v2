@@ -16,6 +16,33 @@ class BudgetExceededError(RuntimeError):
     """The plan has reached a terminal scheduling limit; callers must not retry implicitly."""
 
 
+class ExecutionCancellation:
+    """Thread-safe cooperative cancellation without framework-specific types."""
+
+    def __init__(self) -> None:
+        self._lock = Lock()
+        self._cancelled = False
+        self._reason_code: str | None = None
+
+    def cancel(self, reason_code: str = "EXECUTION_CANCELLED") -> None:
+        if not reason_code.strip():
+            raise ValueError("cancellation reason code must not be blank")
+        with self._lock:
+            if not self._cancelled:
+                self._cancelled = True
+                self._reason_code = reason_code
+
+    @property
+    def is_cancelled(self) -> bool:
+        with self._lock:
+            return self._cancelled
+
+    @property
+    def reason_code(self) -> str | None:
+        with self._lock:
+            return self._reason_code
+
+
 class BudgetReservation(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 

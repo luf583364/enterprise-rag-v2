@@ -85,13 +85,26 @@ async function loadRuntime(): Promise<void> {
 }
 
 function healthLabel(status: KnowledgeBaseRuntimeHealth): string {
-  return { healthy: "正常", indexing: "索引中", degraded: "需处理", empty: "空库" }[status];
+  return {
+    ready: "可检索",
+    partial_ready: "部分可检索",
+    indexing: "处理中",
+    staging_only: "待激活索引",
+    no_vectors: "无向量",
+    index_unavailable: "索引不可用",
+    stale: "待更新",
+    needs_attention: "待处理",
+    empty: "空库",
+    healthy: "可检索",
+    degraded: "待处理",
+  }[status];
 }
 
-function healthTone(status: KnowledgeBaseRuntimeHealth): "success" | "info" | "warning" | "neutral" {
-  if (status === "healthy") return "success";
+function healthTone(status: KnowledgeBaseRuntimeHealth): "success" | "info" | "warning" | "danger" | "neutral" {
+  if (["ready", "stale", "healthy"].includes(status)) return "success";
   if (status === "indexing") return "info";
-  if (status === "degraded") return "warning";
+  if (["partial_ready", "staging_only", "needs_attention", "degraded"].includes(status)) return "warning";
+  if (["no_vectors", "index_unavailable"].includes(status)) return "danger";
   return "neutral";
 }
 
@@ -103,6 +116,7 @@ function stateLabel(state: KnowledgeBaseDocumentState): string {
     missing: "切片缺失",
     processing: "处理中",
     failed: "处理失败",
+    index_unavailable: "索引不可用",
   }[state];
 }
 
@@ -210,9 +224,23 @@ onMounted(loadRuntime);
           <div class="panel-title"><h3>知识库列表</h3></div>
           <div class="list-filters">
             <div class="search"><ConsoleIcon name="search" :size="15" /><input v-model="search" placeholder="搜索名称或真实 ID..."></div>
-            <select v-model="statusFilter">
-              <option value="all">全部状态</option><option value="healthy">正常</option><option value="indexing">索引中</option><option value="degraded">需处理</option><option value="empty">空库</option>
-            </select>
+            <AppSelect
+              v-model="statusFilter"
+              :options="[
+                { value: 'all', label: '全部状态' },
+                { value: 'ready', label: '可检索' },
+                { value: 'partial_ready', label: '部分可检索' },
+                { value: 'indexing', label: '处理中' },
+                { value: 'staging_only', label: '待激活索引' },
+                { value: 'no_vectors', label: '无向量' },
+                { value: 'index_unavailable', label: '索引不可用' },
+                { value: 'stale', label: '待更新' },
+                { value: 'needs_attention', label: '待处理' },
+                { value: 'empty', label: '空库' },
+              ]"
+              size="small"
+              aria-label="知识库状态"
+            />
           </div>
           <div class="kb-list">
             <button v-for="kb in pagedKnowledgeBases" :key="kb.kbId" type="button" class="kb-card" :class="{ active: kb.kbId === selectedId }" @click="selectKnowledgeBase(kb.kbId)">
@@ -238,7 +266,12 @@ onMounted(loadRuntime);
                 <button v-else type="button" class="pg" :class="{ active: page === knowledgeBasePage }" :aria-current="page === knowledgeBasePage ? 'page' : undefined" @click="knowledgeBasePage = page">{{ page }}</button>
               </template>
               <button type="button" class="pg" :disabled="knowledgeBasePage === knowledgeBasePageCount" aria-label="下一页" @click="knowledgeBasePage++">›</button>
-              <select v-model.number="knowledgeBasePageSize" aria-label="知识库每页条数"><option :value="5">5 条/页</option><option :value="10">10 条/页</option></select>
+              <AppSelect
+                v-model="knowledgeBasePageSize"
+                :options="[{ value: 5, label: '5 条/页' }, { value: 10, label: '10 条/页' }]"
+                size="small"
+                aria-label="知识库每页条数"
+              />
             </div>
           </footer>
         </section>
@@ -290,7 +323,20 @@ onMounted(loadRuntime);
           <template v-if="activeTab === '文档列表'">
             <div class="doc-filters">
               <div class="search flex1"><ConsoleIcon name="search" :size="15" /><input v-model="documentSearch" placeholder="搜索文档名称或文件 ID..."></div>
-              <select v-model="documentStateFilter"><option value="all">状态: 全部</option><option value="active">活动可检索</option><option value="staged_only">仅暂存</option><option value="multi_collection">多集合</option><option value="missing">切片缺失</option><option value="processing">处理中</option><option value="failed">失败</option></select>
+              <AppSelect
+                v-model="documentStateFilter"
+                :options="[
+                  { value: 'all', label: '状态: 全部' },
+                  { value: 'active', label: '活动可检索' },
+                  { value: 'staged_only', label: '仅暂存' },
+                  { value: 'multi_collection', label: '多集合' },
+                  { value: 'missing', label: '切片缺失' },
+                  { value: 'processing', label: '处理中' },
+                  { value: 'failed', label: '失败' },
+                ]"
+                size="small"
+                aria-label="文档状态"
+              />
             </div>
             <div class="table-scroll">
               <table>
@@ -318,7 +364,16 @@ onMounted(loadRuntime);
                   <button v-else type="button" class="pg" :class="{ active: page === documentPage }" :aria-current="page === documentPage ? 'page' : undefined" @click="documentPage = page">{{ page }}</button>
                 </template>
                 <button type="button" class="pg" :disabled="documentPage === documentPageCount" aria-label="下一页" @click="documentPage++">›</button>
-                <select v-model.number="documentPageSize" aria-label="文档每页条数"><option :value="5">5 条/页</option><option :value="10">10 条/页</option><option :value="20">20 条/页</option></select>
+                <AppSelect
+                  v-model="documentPageSize"
+                  :options="[
+                    { value: 5, label: '5 条/页' },
+                    { value: 10, label: '10 条/页' },
+                    { value: 20, label: '20 条/页' },
+                  ]"
+                  size="small"
+                  aria-label="文档每页条数"
+                />
               </div>
             </footer>
           </template>

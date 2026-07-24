@@ -30,7 +30,8 @@ _WORKING = {
     IngestionStatus.indexed.value,
 }
 _FAILED = {IngestionStatus.failed.value, IngestionStatus.needs_ocr.value}
-_ATTENTION_STATES = {"failed", "staged_only", "missing"}
+_QUERYABLE_HEALTH = {"ready", "partial_ready", "stale"}
+_ATTENTION_STATES = {"failed", "missing", "index_unavailable"}
 
 
 class KnowledgeBaseRuntimeService:
@@ -65,7 +66,7 @@ class KnowledgeBaseRuntimeService:
             embedding_fingerprint=self._embedding_fingerprint,
             kpis=KnowledgeBaseRuntimeKpis(
                 total_knowledge_bases=len(items),
-                healthy_knowledge_bases=sum(item.health == "healthy" for item in items),
+                healthy_knowledge_bases=sum(item.health in _QUERYABLE_HEALTH for item in items),
                 indexing_knowledge_bases=sum(item.health == "indexing" for item in items),
                 attention_documents=sum(item.attention_file_count for item in items),
             ),
@@ -96,7 +97,11 @@ class KnowledgeBaseRuntimeService:
             for job in kb_jobs
         ]
         documents.sort(key=lambda item: (item.updated_at, item.file_id), reverse=True)
-        health = _health(documents)
+        active_version = next(
+            (version for version in versions if str(version.get("status")) == "active"),
+            None,
+        )
+        health = _health(documents, active_version=active_version)
         latest_update = max((item.updated_at for item in documents), default=None)
         ready_count = sum(item.status == IngestionStatus.ready.value for item in documents)
         processing_count = sum(item.data_state == "processing" for item in documents)
@@ -142,8 +147,13 @@ class KnowledgeBaseRuntimeService:
         registry_collection: str,
     ) -> KnowledgeBaseRuntimeDocument:
         records_by_collection: dict[str, list[Any]] = {}
+        collection_error: str | None = None
         for collection in candidates:
-            records = list(self._vectors.list_by_file(collection, job.file_id))
+            try:
+                records = list(self._vectors.list_by_file(collection, job.file_id))
+            except Exception as exc:  # vector availability is health data, not a page crash.
+                records = []
+                collection_error = str(exc) or exc.__class__.__name__
             if records:
                 records_by_collection[collection] = records
 
@@ -177,6 +187,7 @@ class KnowledgeBaseRuntimeService:
             active_count=active_count,
             stored_count=stored_count,
             collection_count=len(records_by_collection),
+            collection_error=collection_error,
         )
         return KnowledgeBaseRuntimeDocument(
             job_id=job.job_id,
@@ -259,8 +270,15 @@ def _collection_roles(
 
 
 def _document_state(
-    *, status: str, active_count: int, stored_count: int, collection_count: int
+    *,
+    status: str,
+    active_count: int,
+    stored_count: int,
+    collection_count: int,
+    collection_error: str | None = None,
 ) -> str:
+    if collection_error:
+        return "index_unavailable"
     if status in _FAILED:
         return "failed"
     if status in _WORKING:
@@ -274,14 +292,36 @@ def _document_state(
     return "active"
 
 
-def _health(documents: list[KnowledgeBaseRuntimeDocument]) -> str:
-    if any(item.data_state in _ATTENTION_STATES for item in documents):
-        return "degraded"
-    if any(item.data_state == "processing" for item in documents):
-        return "indexing"
-    if not documents or sum(item.active_chunk_count for item in documents) == 0:
+def _health(
+    documents: list[KnowledgeBaseRuntimeDocument],
+    *,
+    active_version: dict[str, Any] | None = None,
+) -> str:
+    if not documents:
         return "empty"
-    return "healthy"
+    if any(item.data_state == "index_unavailable" for item in documents):
+        return "index_unavailable"
+
+    active_chunks = sum(item.active_chunk_count for item in documents)
+    stored_chunks = sum(item.stored_chunk_count for item in documents)
+    has_processing = any(item.data_state == "processing" for item in documents)
+    has_failed = any(item.data_state == "failed" for item in documents)
+    has_attention = any(item.data_state in _ATTENTION_STATES for item in documents)
+    has_staged_only = any(item.data_state == "staged_only" for item in documents)
+
+    if active_chunks > 0:
+        if has_processing or has_failed or has_attention or has_staged_only:
+            return "partial_ready"
+        if _active_index_is_stale(documents, active_version):
+            return "stale"
+        return "ready"
+    if stored_chunks > 0:
+        return "staging_only"
+    if has_failed or has_attention:
+        return "needs_attention"
+    if has_processing:
+        return "indexing"
+    return "no_vectors"
 
 
 def _health_note(
@@ -292,13 +332,45 @@ def _health_note(
     attention_count: int,
     processing_count: int,
 ) -> str:
-    if health == "degraded":
+    if health == "ready":
+        return f"{file_count} 个文件 · 活动 Chunk {active_chunks}"
+    if health == "partial_ready":
+        return f"{file_count} 个文件 · 部分可检索 · 活动 Chunk {active_chunks}"
+    if health == "needs_attention":
         return f"{attention_count} 个文档需处理 · 活动 Chunk {active_chunks}"
     if health == "indexing":
         return f"{processing_count} 个文档处理中 · 活动 Chunk {active_chunks}"
+    if health == "staging_only":
+        return f"{file_count} 个文件 · 索引待激活 · 活动 Chunk {active_chunks}"
+    if health == "no_vectors":
+        return f"{file_count} 个文件 · 暂无可用向量"
+    if health == "index_unavailable":
+        return f"{file_count} 个文件 · 索引服务不可用"
+    if health == "stale":
+        return f"{file_count} 个文件 · 索引待更新 · 活动 Chunk {active_chunks}"
     if health == "empty":
-        return f"{file_count} 个文档 · 暂无活动 Chunk"
-    return f"{file_count} 个文档 · 活动 Chunk {active_chunks}"
+        return f"{file_count} 个文件 · 空知识库"
+    return f"{file_count} 个文件 · 活动 Chunk {active_chunks}"
+
+
+def _active_index_is_stale(
+    documents: list[KnowledgeBaseRuntimeDocument],
+    active_version: dict[str, Any] | None,
+) -> bool:
+    if active_version is None:
+        return False
+    activated_at = _parse_datetime(active_version.get("activated_at"))
+    if activated_at is None:
+        return False
+    document_updates = [
+        parsed
+        for item in documents
+        if (parsed := _parse_datetime(item.updated_at)) is not None
+    ]
+    latest_document_update = max(document_updates, default=None)
+    if latest_document_update is None:
+        return False
+    return latest_document_update > activated_at
 
 
 def _status_value(job: Any) -> str:
@@ -312,3 +384,13 @@ def _iso(value: Any) -> str | None:
     if isinstance(value, datetime):
         return value.isoformat()
     return str(value)
+
+
+def _parse_datetime(value: Any) -> datetime | None:
+    text = _iso(value)
+    if not text:
+        return None
+    try:
+        return datetime.fromisoformat(text.replace("Z", "+00:00"))
+    except ValueError:
+        return None

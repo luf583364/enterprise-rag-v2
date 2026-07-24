@@ -34,6 +34,7 @@ class LegacyChatIngressAdapter:
                 stream=request.stream,
             ),
             client_correlation_id=request.client_correlation_id,
+            clarification_resume=request.clarification_resume,
             history=[
                 IngressHistoryTurn(role=turn.role, content=turn.content)
                 for turn in request.history

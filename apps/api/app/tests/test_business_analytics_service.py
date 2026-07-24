@@ -98,6 +98,11 @@ def test_business_lookup_uses_governed_query_and_viewer_does_not_receive_price(t
     assert table.columns == ["order_id", "sale_date", "order_status", "company_id"]
     assert table.rows[0][0] == "SM2024010001"
     assert "sales_amount" not in table.columns
+    assert table.source is not None
+    assert table.source.source_kind == "database"
+    assert table.source.source_profile == "smoke"
+    assert table.source.source_id == "sales_smoke"
+    assert table.source.source_name == "Sales Smoke Dataset"
 
 
 def test_business_analytics_route_returns_decimal_strings_and_fixed_sections(
@@ -135,7 +140,11 @@ def test_business_sse_analysis_emits_structured_table_without_not_ready_warning(
 
     events = asyncio.run(collect())
 
-    assert any(isinstance(event, TableEvent) for event in events)
+    table = next(event for event in events if isinstance(event, TableEvent))
+    assert table.source is not None
+    assert table.source.source_kind == "analytics"
+    assert table.source.source_profile == "smoke"
+    assert table.source.source_name == "Sales Smoke Dataset"
     answer = "".join(event.content for event in events if isinstance(event, AnswerDeltaEvent))
     assert "【核心指标】" in answer
     assert "尚未开放" not in answer

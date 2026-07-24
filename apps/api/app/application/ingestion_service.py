@@ -26,7 +26,11 @@ from app.domain.ingestion.parsers.base import (
     SourceType,
 )
 from app.domain.ingestion.parsers.router import ParserRouter
-from app.domain.retrieval.chunker import chunk_document, split_records_for_embedding
+from app.domain.retrieval.chunker import (
+    DEFAULT_MAX_CHARS,
+    chunk_document,
+    split_records_for_embedding,
+)
 from app.domain.retrieval.metadata import ProductKnowledgeMetadata
 from app.domain.retrieval.quality import filter_low_quality
 from app.domain.retrieval.table_text_renderer import render_table_text_records
@@ -66,13 +70,29 @@ class IngestionService:
         collection: str,
         collection_resolver: Callable[[str | None], str] | None = None,
         mapping_resolution: MappingResolutionService | None = None,
+        markdown_structural_ingestion: bool = False,
+        markdown_chunk_target_chars: int = 800,
+        markdown_chunk_overlap_chars: int = 80,
     ) -> None:
+        if markdown_chunk_target_chars < 80:
+            raise ValueError("markdown_chunk_target_chars must be at least 80")
+        if (
+            markdown_chunk_overlap_chars < 0
+            or markdown_chunk_overlap_chars >= markdown_chunk_target_chars
+        ):
+            raise ValueError(
+                "markdown_chunk_overlap_chars must be non-negative and smaller "
+                "than markdown_chunk_target_chars"
+            )
         self._parser_router = parser_router
         self._vector_store = vector_store
         self._table_fact_repo = table_fact_repo
         self._collection = collection
         self._collection_resolver = collection_resolver
         self._mapping_resolution = mapping_resolution
+        self._markdown_structural_ingestion = markdown_structural_ingestion
+        self._markdown_chunk_target_chars = markdown_chunk_target_chars
+        self._markdown_chunk_overlap_chars = markdown_chunk_overlap_chars
 
     def ingest(
         self,
@@ -113,9 +133,19 @@ class IngestionService:
                 if job.knowledge_metadata
                 else None
             )
+            use_markdown_structure = self._markdown_structural_ingestion and _is_markdown(
+                job.content_type, job.file_name
+            )
             records = chunk_document(
                 prose_doc,
                 job.kb_id,
+                max_chars=(
+                    self._markdown_chunk_target_chars
+                    if use_markdown_structure
+                    else DEFAULT_MAX_CHARS
+                ),
+                structure_aware=use_markdown_structure,
+                overlap_chars=(self._markdown_chunk_overlap_chars if use_markdown_structure else 0),
                 knowledge_metadata=knowledge_metadata,
             )
             for table in preprocessed_tables:
@@ -216,6 +246,15 @@ class IngestionService:
             elif res.result.decision == "fallback_text":
                 warnings.append(f"table {table.table_id}: low confidence, kept as text (no facts)")
         return facts, review_count
+
+
+def _is_markdown(content_type: str, file_name: str) -> bool:
+    normalized_type = content_type.lower().split(";", 1)[0]
+    return file_name.lower().endswith(".md") or normalized_type in {
+        "text/markdown",
+        "text/x-markdown",
+        "application/x-markdown",
+    }
 
 
 def _with_known_company(table, doc: ParsedDocument, doc_company: str):

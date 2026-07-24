@@ -325,36 +325,52 @@ function formatPercent(value: number): string {
       <div class="filter-grid">
         <label>
           检索策略
-          <select v-model="filters.strategy">
-            <option value="hybrid">混合检索</option>
-            <option value="table-first">表格优先</option>
-            <option value="vector-only">仅向量检索</option>
-          </select>
+          <AppSelect
+            v-model="filters.strategy"
+            :options="[
+              { value: 'hybrid', label: '混合检索' },
+              { value: 'table-first', label: '表格优先' },
+              { value: 'vector-only', label: '仅向量检索' },
+            ]"
+            aria-label="检索策略"
+          />
         </label>
         <label>
           重排器
-          <select v-model="filters.reranker">
-            <option value="bge-reranker">BGE 重排器</option>
-            <option value="none">关闭重排</option>
-          </select>
+          <AppSelect
+            v-model="filters.reranker"
+            :options="[
+              { value: 'bge-reranker', label: 'BGE 重排器' },
+              { value: 'none', label: '关闭重排' },
+            ]"
+            aria-label="重排器"
+          />
         </label>
         <label>
           模型
-          <select v-model="filters.model">
-            <option value="glm-main">GLM 主模型</option>
-            <option value="ollama-fallback">Ollama 兜底</option>
-            <option value="extractive">抽取式回答</option>
-          </select>
+          <AppSelect
+            v-model="filters.model"
+            :options="[
+              { value: 'glm-main', label: 'GLM 主模型' },
+              { value: 'ollama-fallback', label: 'Ollama 兜底' },
+              { value: 'extractive', label: '抽取式回答' },
+            ]"
+            aria-label="模型"
+          />
         </label>
         <label>
           问题簇
-          <select v-model="filters.clusterId">
-            <option value="all">全部</option>
-            <option value="cluster-table-company">多公司表格型号</option>
-            <option value="cluster-follow-up">多轮追问</option>
-            <option value="cluster-db-express">订单物流反查</option>
-            <option value="cluster-scan-pdf">扫描 PDF</option>
-          </select>
+          <AppSelect
+            v-model="filters.clusterId"
+            :options="[
+              { value: 'all', label: '全部' },
+              { value: 'cluster-table-company', label: '多公司表格型号' },
+              { value: 'cluster-follow-up', label: '多轮追问' },
+              { value: 'cluster-db-express', label: '订单物流反查' },
+              { value: 'cluster-scan-pdf', label: '扫描 PDF' },
+            ]"
+            aria-label="问题簇"
+          />
         </label>
       </div>
     </section>

@@ -17,6 +17,7 @@ from app.schemas.events import (
     DoneEvent,
     ErrorEvent,
     StartEvent,
+    TableEvent,
 )
 
 ServerMemoryMode = Literal["disabled", "shadow", "primary"]
@@ -120,6 +121,7 @@ class ServerMemoryService:
 
         answer_parts: list[str] = []
         citations: list[dict] | None = None
+        structured_blocks: list[dict] = []
         request_id: str | None = None
         closed = False
         try:
@@ -131,6 +133,10 @@ class ServerMemoryService:
                         answer_parts.append(event.content)
                 elif isinstance(event, CitationsEvent):
                     citations = [item.model_dump(mode="json") for item in event.items]
+                elif isinstance(event, TableEvent):
+                    structured_blocks.append(
+                        {"kind": "table", "payload": event.model_dump(mode="json")}
+                    )
                 elif isinstance(event, ErrorEvent):
                     self._fail(prepared, error_code=event.code)
                     closed = True
@@ -141,6 +147,14 @@ class ServerMemoryService:
                             correlation_id=prepared.correlation_id or "",
                             content="".join(answer_parts),
                             citations=citations,
+                            structured_result=(
+                                {
+                                    "version": "message-structured-result.v1",
+                                    "blocks": structured_blocks,
+                                }
+                                if structured_blocks
+                                else None
+                            ),
                             request_id=request_id or event.request_id,
                             expected_revision=prepared.user_revision or 0,
                         )

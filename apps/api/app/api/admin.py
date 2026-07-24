@@ -304,6 +304,10 @@ def _reprocess_job(container: Container, job: IngestionJob, *, enabled: bool):
     container.file_store.set_enabled(job.kb_id, job.file_id, enabled)
     container.jobs[job.job_id] = fresh
     result = container.ingestion_service.ingest(fresh, path=str(path))
+    # SQLite job stores persist a detached value.  Reprocessing mutates
+    # ``fresh`` in the ingestion service, so explicitly commit the returned
+    # terminal state instead of leaving the durable row at uploaded/5%.
+    container.jobs[result.job.job_id] = result.job
     if result.quality_stats is not None:
         container.file_quality_stats[job.file_id] = result.quality_stats
     return result

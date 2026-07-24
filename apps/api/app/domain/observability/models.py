@@ -13,7 +13,7 @@ from typing import Literal
 from pydantic import BaseModel, Field, field_validator
 
 SCHEMA_VERSION = 1
-QUERY_LOG_SCHEMA_VERSION = 2
+QUERY_LOG_SCHEMA_VERSION = 3
 ANSWER_PREVIEW_CHARS = 240
 EVIDENCE_ANSWER_CONTRADICTION = "EVIDENCE_ANSWER_CONTRADICTION"
 TraceStatus = Literal["ok", "error", "denied", "skipped"]
@@ -74,6 +74,26 @@ class QueryLogRecord(BaseModel):
     map_partials: int = 0
     refused: bool = False
     reason_codes: list[str] = Field(default_factory=list)
+    # Unified terminal projection across proceed / clarify / reject.  These
+    # fields describe whether downstream stages actually ran; a synthetic
+    # zero-millisecond RetrievalEvent must never be read as real retrieval.
+    disposition: Literal["proceed", "clarify", "reject"] = "proceed"
+    terminal_stage: Literal[
+        "routing",
+        "authorization",
+        "execution",
+        "evidence",
+        "analysis",
+        "delivery",
+    ] = "delivery"
+    authorization_outcome: Literal[
+        "full",
+        "partial",
+        "denied",
+        "unavailable",
+    ] = "unavailable"
+    execution_invoked: bool = False
+    retrieval_invoked: bool = False
     standalone_query: str = ""
     answer_preview: str = ""
     schema_version: int = QUERY_LOG_SCHEMA_VERSION

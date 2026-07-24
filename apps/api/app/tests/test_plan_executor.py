@@ -1,21 +1,45 @@
 import asyncio
 
+import anyio
+
 from app.application.agent_tools import ToolExecutionContext, ToolResultEnvelope
 from app.application.plan_executor import PlanExecutor
+from app.domain.agent_run.budget import ExecutionCancellation
 from app.domain.agent_run.execution_plan import ExecutionNode, ExecutionPlan
+from app.domain.agent_run.execution_result import (
+    AggregateMetric,
+    AggregateMetricsPayload,
+    DocumentExcerpt,
+    DocumentExcerptsPayload,
+)
 from app.domain.agent_run.planning import ToolName
+from app.tests._execution_control_fixtures import NOW, bound_plan, tool_context
 
 
 class _RecordingTool:
-    def __init__(self, tool_name: ToolName, calls: list[str], *, status: str = "ok") -> None:
+    def __init__(
+        self,
+        tool_name: ToolName,
+        calls: list[str],
+        *,
+        status: str = "ok",
+        delay_seconds: float = 0,
+        raises: bool = False,
+    ) -> None:
         self.tool_name = tool_name
         self._calls = calls
         self._status = status
+        self._delay_seconds = delay_seconds
+        self._raises = raises
 
     async def execute(
         self, node: ExecutionNode, context: ToolExecutionContext
     ) -> ToolResultEnvelope:
         self._calls.append(node.node_id)
+        if self._delay_seconds:
+            await anyio.sleep(self._delay_seconds)
+        if self._raises:
+            raise RuntimeError("private customer stack detail")
         return ToolResultEnvelope(
             agent_run_id=context.agent_run_id,
             context_packet_id=context.context_packet_id,
@@ -24,55 +48,73 @@ class _RecordingTool:
             status=self._status,
             source_versions={"test": "v1"},
             permission_scope=context.role,
+            typed_payload=(
+                _typed_payload(node.tool_name) if self._status == "ok" else None
+            ),
         )
 
 
-def _plan(nodes: list[ExecutionNode], *, max_calls: int = 3) -> ExecutionPlan:
-    return ExecutionPlan(
-        shape="single" if len(nodes) == 1 else "composite",
-        nodes=nodes,
-        dependencies={node.node_id: node.depends_on for node in nodes},
-        approved_capabilities=["descriptive_analytics", "knowledge_search"],
-        source_binding_id="sales_smoke",
-        required_evidence_ids=[
-            requirement for node in nodes for requirement in node.requirement_ids
-        ],
-        max_calls=max_calls,
-        max_elapsed_ms=1_000,
+def _typed_payload(tool_name: ToolName):
+    if tool_name == "knowledge_search":
+        return DocumentExcerptsPayload(
+            excerpts=(
+                DocumentExcerpt(
+                    excerpt_id="excerpt-1",
+                    source_type="chunk",
+                    text="approved test evidence",
+                    knowledge_base_id="kb_default",
+                    file_id="file-1",
+                ),
+            )
+        )
+    return AggregateMetricsPayload(
+        metrics=(AggregateMetric(metric_id="orders", value=1, unit="count"),),
+        row_count=1,
     )
 
 
-def _context() -> ToolExecutionContext:
-    return ToolExecutionContext(
-        agent_run_id="run-1",
-        context_packet_id="packet-1",
-        effective_query="2020年销售额",
-        role="analyst",
+def _plan(
+    nodes: list[ExecutionNode], *, max_calls: int = 3, max_elapsed_ms: int = 1000
+) -> ExecutionPlan:
+    return bound_plan(
+        nodes, max_calls=max_calls, max_elapsed_ms=max_elapsed_ms
     )
 
 
-def test_single_plan_calls_only_its_approved_tool() -> None:
+def _context(plan: ExecutionPlan) -> ToolExecutionContext:
+    return tool_context(plan, knowledge_base_id="kb_default")
+
+
+def _executor(tools) -> PlanExecutor:
+    return PlanExecutor(tools, clock=lambda: NOW)
+
+
+def test_single_plan_calls_only_its_approved_tool_and_returns_canonical_batch() -> None:
     calls: list[str] = []
-    executor = PlanExecutor([_RecordingTool("descriptive_analytics", calls)])
+    executor = _executor([_RecordingTool("descriptive_analytics", calls)])
     plan = _plan(
         [
             ExecutionNode(
                 node_id="analytics",
                 tool_name="descriptive_analytics",
                 requirement_ids=["data"],
+                source_ids=("sales_smoke",),
             )
         ]
     )
 
-    result = asyncio.run(executor.execute(plan, _context()))
+    result = asyncio.run(executor.execute(plan, _context(plan)))
 
     assert calls == ["analytics"]
-    assert result.envelopes[0].status == "ok"
+    assert result.results[0].status == "ok"
+    assert result.results[0].payload is not None
+    assert result.results[0].provenance[0].source_id == "sales_smoke"
+    assert result.plan_ref.execution_plan_id == plan.execution_id
 
 
 def test_composite_plan_dispatches_ready_nodes_and_waits_for_dependencies() -> None:
     calls: list[str] = []
-    executor = PlanExecutor(
+    executor = _executor(
         [
             _RecordingTool("descriptive_analytics", calls),
             _RecordingTool("knowledge_search", calls),
@@ -84,31 +126,35 @@ def test_composite_plan_dispatches_ready_nodes_and_waits_for_dependencies() -> N
                 node_id="analytics",
                 tool_name="descriptive_analytics",
                 requirement_ids=["data"],
+                source_ids=("sales_smoke",),
             ),
             ExecutionNode(
                 node_id="knowledge",
                 tool_name="knowledge_search",
                 requirement_ids=["knowledge"],
+                source_ids=("kb_default",),
             ),
             ExecutionNode(
                 node_id="after_analytics",
                 tool_name="knowledge_search",
                 requirement_ids=["follow_up"],
+                source_ids=("kb_default",),
                 depends_on=["analytics"],
             ),
         ]
     )
 
-    result = asyncio.run(executor.execute(plan, _context()))
+    result = asyncio.run(executor.execute(plan, _context(plan)))
 
     assert set(calls[:2]) == {"analytics", "knowledge"}
     assert calls[-1] == "after_analytics"
-    assert [item.status for item in result.envelopes] == ["ok", "ok", "ok"]
+    assert [item.status for item in result.results] == ["ok", "ok", "ok"]
+    assert result.partial is False
 
 
-def test_failed_dependency_and_budget_exhaustion_do_not_trigger_bypass_calls() -> None:
+def test_failed_dependency_is_not_invoked_and_batch_is_not_partial() -> None:
     calls: list[str] = []
-    executor = PlanExecutor(
+    executor = _executor(
         [
             _RecordingTool("descriptive_analytics", calls, status="failed"),
             _RecordingTool("knowledge_search", calls),
@@ -120,19 +166,188 @@ def test_failed_dependency_and_budget_exhaustion_do_not_trigger_bypass_calls() -
                 node_id="analytics",
                 tool_name="descriptive_analytics",
                 requirement_ids=["data"],
+                source_ids=("sales_smoke",),
             ),
             ExecutionNode(
                 node_id="knowledge",
                 tool_name="knowledge_search",
                 requirement_ids=["knowledge"],
+                source_ids=("kb_default",),
                 depends_on=["analytics"],
             ),
         ],
         max_calls=1,
     )
 
-    result = asyncio.run(executor.execute(plan, _context()))
+    result = asyncio.run(executor.execute(plan, _context(plan)))
 
     assert calls == ["analytics"]
-    assert result.envelopes[1].status == "denied"
-    assert result.envelopes[1].error_code == "DEPENDENCY_UNAVAILABLE"
+    assert result.results[1].status == "denied"
+    assert result.results[1].error is not None
+    assert result.results[1].error.code == "DEPENDENCY_UNAVAILABLE"
+    assert result.partial is False
+
+
+def test_call_budget_denies_one_parallel_node_without_bypass() -> None:
+    calls: list[str] = []
+    executor = _executor(
+        [
+            _RecordingTool("descriptive_analytics", calls),
+            _RecordingTool("knowledge_search", calls),
+        ]
+    )
+    plan = _plan(
+        [
+            ExecutionNode(
+                node_id="analytics",
+                tool_name="descriptive_analytics",
+                requirement_ids=["data"],
+                source_ids=("sales_smoke",),
+            ),
+            ExecutionNode(
+                node_id="knowledge",
+                tool_name="knowledge_search",
+                requirement_ids=["knowledge"],
+                source_ids=("kb_default",),
+            ),
+        ],
+        max_calls=1,
+    )
+
+    result = asyncio.run(executor.execute(plan, _context(plan)))
+
+    assert len(calls) == 1
+    assert {item.status for item in result.results} == {"ok", "denied"}
+    assert result.partial is True
+
+
+def test_timeout_is_safe_and_stops_implicit_retry() -> None:
+    calls: list[str] = []
+    executor = _executor(
+        [_RecordingTool("descriptive_analytics", calls, delay_seconds=0.2)]
+    )
+    plan = _plan(
+        [
+            ExecutionNode(
+                node_id="analytics",
+                tool_name="descriptive_analytics",
+                requirement_ids=["data"],
+                source_ids=("sales_smoke",),
+            )
+        ],
+        max_elapsed_ms=100,
+    )
+    context = _context(plan)
+
+    result = asyncio.run(executor.execute(plan, context))
+
+    assert calls == ["analytics"]
+    assert result.results[0].status == "timeout"
+    assert result.results[0].error is not None
+    assert result.results[0].error.code == "TOOL_TIMEOUT"
+
+
+def test_pre_cancelled_run_invokes_no_tools() -> None:
+    calls: list[str] = []
+    executor = _executor([_RecordingTool("descriptive_analytics", calls)])
+    plan = _plan(
+        [
+            ExecutionNode(
+                node_id="analytics",
+                tool_name="descriptive_analytics",
+                requirement_ids=["data"],
+                source_ids=("sales_smoke",),
+            )
+        ]
+    )
+    cancellation = ExecutionCancellation()
+    cancellation.cancel("OWNER_CANCELLED")
+
+    result = asyncio.run(
+        executor.execute(plan, _context(plan), cancellation=cancellation)
+    )
+
+    assert calls == []
+    assert result.results[0].status == "cancelled"
+    assert result.results[0].error is not None
+    assert result.results[0].error.code == "OWNER_CANCELLED"
+
+
+def test_cancellation_during_tool_call_discards_payload_and_stops_success() -> None:
+    calls: list[str] = []
+    executor = _executor(
+        [_RecordingTool("descriptive_analytics", calls, delay_seconds=0.03)]
+    )
+    plan = _plan(
+        [
+            ExecutionNode(
+                node_id="analytics",
+                tool_name="descriptive_analytics",
+                requirement_ids=["data"],
+                source_ids=("sales_smoke",),
+            )
+        ]
+    )
+    cancellation = ExecutionCancellation()
+
+    async def cancel_while_running():
+        task = asyncio.create_task(
+            executor.execute(plan, _context(plan), cancellation=cancellation)
+        )
+        await asyncio.sleep(0.01)
+        cancellation.cancel("OWNER_CANCELLED")
+        return await task
+
+    result = asyncio.run(cancel_while_running())
+
+    assert calls == ["analytics"]
+    assert result.results[0].status == "cancelled"
+    assert result.results[0].payload is None
+    assert result.results[0].error is not None
+    assert result.results[0].error.code == "OWNER_CANCELLED"
+
+
+def test_unexpected_tool_error_never_leaks_internal_exception_text() -> None:
+    calls: list[str] = []
+    executor = _executor(
+        [_RecordingTool("descriptive_analytics", calls, raises=True)]
+    )
+    plan = _plan(
+        [
+            ExecutionNode(
+                node_id="analytics",
+                tool_name="descriptive_analytics",
+                requirement_ids=["data"],
+                source_ids=("sales_smoke",),
+            )
+        ]
+    )
+
+    result = asyncio.run(executor.execute(plan, _context(plan)))
+    serialized = result.model_dump_json()
+
+    assert result.results[0].status == "failed"
+    assert result.results[0].error is not None
+    assert result.results[0].error.code == "TOOL_EXECUTION_FAILED"
+    assert "private customer stack detail" not in serialized
+
+
+def test_executor_enforces_scope_even_if_tool_omits_its_own_guard() -> None:
+    calls: list[str] = []
+    executor = _executor([_RecordingTool("descriptive_analytics", calls)])
+    node = ExecutionNode(
+        node_id="analytics",
+        tool_name="descriptive_analytics",
+        requirement_ids=["data"],
+        source_ids=("sales_smoke",),
+        entity_refs=("company-allowed",),
+    )
+    plan = bound_plan([node], entities=("company-allowed",))
+    mismatched_context = tool_context(plan, entities=("company-denied",))
+
+    result = asyncio.run(executor.execute(plan, mismatched_context))
+
+    assert calls == []
+    assert result.results[0].status == "denied"
+    assert result.results[0].error is not None
+    assert result.results[0].error.code == "ENTITY_SCOPE_MISMATCH"

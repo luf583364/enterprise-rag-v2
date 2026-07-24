@@ -77,12 +77,34 @@ class OverviewRouteShare(CamelModel):
     value: int  # percentage 0-100
 
 
+KnowledgeBaseIndexHealthStatus = Literal[
+    "ready",
+    "partial_ready",
+    "indexing",
+    "staging_only",
+    "no_vectors",
+    "index_unavailable",
+    "stale",
+    "needs_attention",
+    "empty",
+]
+
+
 class OverviewKbHealth(CamelModel):
     kb_id: str
     name: str
-    status: Literal["healthy", "degraded", "stale"]
+    status: KnowledgeBaseIndexHealthStatus
     file_count: int
     index_note: str
+    can_query: bool = False
+    reason: str = ""
+    action_hint: str | None = None
+    active_chunk_count: int = 0
+    stored_chunk_count: int = 0
+    unique_chunk_count: int = 0
+    active_collection: str | None = None
+    registry_collection: str | None = None
+    staging_collection: str | None = None
 
 
 class OverviewPayload(CamelModel):
@@ -98,7 +120,7 @@ class OverviewPayload(CamelModel):
 
 # --- Live knowledge-base runtime snapshot -----------------------------------
 
-KnowledgeBaseRuntimeHealth = Literal["healthy", "indexing", "degraded", "empty"]
+KnowledgeBaseRuntimeHealth = KnowledgeBaseIndexHealthStatus
 KnowledgeBaseDocumentState = Literal[
     "active",
     "staged_only",
@@ -106,6 +128,7 @@ KnowledgeBaseDocumentState = Literal[
     "missing",
     "processing",
     "failed",
+    "index_unavailable",
 ]
 
 

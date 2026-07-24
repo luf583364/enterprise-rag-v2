@@ -7,6 +7,7 @@ import { useSettingsStore } from "@/stores/settings";
 import type {
   ChatEvent,
   ChatTurn,
+  ClarificationResume,
   CitationItem,
   ContextEvent,
   RetrievalEvent,
@@ -14,7 +15,11 @@ import type {
   TableEvent,
   WarningEvent,
 } from "@/types/events";
-import type { MessageDTO, SessionMemoryCapabilityDTO } from "@/types/sessions";
+import type {
+  MessageDTO,
+  MessageStructuredResultDTO,
+  SessionMemoryCapabilityDTO,
+} from "@/types/sessions";
 import { createTypewriter, type TypewriterHandle } from "@/utils/typewriter";
 import type { BusinessMessagePayload } from "@shared/business";
 
@@ -36,8 +41,9 @@ export interface ChatMessage {
 }
 
 export interface TraceState {
-  requestId: string;
-  sessionId: string;
+    requestId: string;
+    workspaceTraceId: string;
+    sessionId: string;
   startedAt: number | null;
   context: ContextEvent | null;
   route: RouteEvent | null;
@@ -60,6 +66,7 @@ export const useChatStore = defineStore("chat", () => {
   const trace = ref<TraceState>(emptyTrace(DEFAULT_SESSION_ID));
   const isStreaming = ref(false);
   const inputLocked = computed(() => isStreaming.value);
+  const pendingClarificationsBySession = ref<Record<string, ClarificationResume | undefined>>({});
 
   let activeAssistantId: string | null = null;
   let activeStreamSessionId: string | null = null;
@@ -102,7 +109,13 @@ export const useChatStore = defineStore("chat", () => {
 
   async function persistMessage(
     targetSessionId: string,
-    message: { role: MessageRole; content: string; citations?: CitationItem[]; requestId?: string },
+    message: {
+      role: MessageRole;
+      content: string;
+      citations?: CitationItem[];
+      structuredResult?: MessageStructuredResultDTO | null;
+      requestId?: string;
+    },
   ): Promise<void> {
     try {
       await sessionsApi.appendMessage(
@@ -111,6 +124,7 @@ export const useChatStore = defineStore("chat", () => {
           role: message.role,
           content: message.content,
           citations: message.citations,
+          structured_result: message.structuredResult,
           request_id: message.requestId,
         },
         auth.normalizedApiKey,
@@ -134,6 +148,7 @@ export const useChatStore = defineStore("chat", () => {
       role: "assistant",
       content: assistant.content,
       citations: [...assistant.citations],
+      structuredResult: structuredResultFromMessage(assistant),
       requestId: assistant.requestId,
     });
   }
@@ -206,6 +221,7 @@ export const useChatStore = defineStore("chat", () => {
           client_correlation_id: capability.mode === "primary" ? correlationId : undefined,
           expected_session_revision:
             capability.mode === "primary" ? capability.session_revision : undefined,
+          clarification_resume: pendingClarificationsBySession.value[targetSessionId],
         },
         {
           apiKey: auth.normalizedApiKey,
@@ -255,6 +271,16 @@ export const useChatStore = defineStore("chat", () => {
         break;
       case "route":
         trace.value.route = event;
+        if (event.clarification) {
+          const targetSessionId = activeStreamSessionId ?? sessionId.value;
+          pendingClarificationsBySession.value[targetSessionId] = {
+            pending_route_state_id: event.clarification.pending_route_state_id,
+            resume_token: event.clarification.resume_token,
+          };
+        } else {
+          const targetSessionId = activeStreamSessionId ?? sessionId.value;
+          delete pendingClarificationsBySession.value[targetSessionId];
+        }
         syncAssistantTrace();
         break;
       case "retrieval":
@@ -321,6 +347,7 @@ export const useChatStore = defineStore("chat", () => {
 
   function deleteSessionData(targetSessionId: string, nextSessionId: string): void {
     delete messagesBySession.value[targetSessionId];
+    delete pendingClarificationsBySession.value[targetSessionId];
     sessionId.value = nextSessionId;
     ensureSession(nextSessionId);
     trace.value = emptyTrace(nextSessionId);
@@ -431,6 +458,7 @@ export const useChatStore = defineStore("chat", () => {
     trace,
     isStreaming,
     inputLocked,
+    pendingClarificationsBySession,
     selectSession,
     beginTurn,
     sendMessage,
@@ -445,6 +473,7 @@ export const useChatStore = defineStore("chat", () => {
 function emptyTrace(sessionId: string): TraceState {
   return {
     requestId: "",
+    workspaceTraceId: "",
     sessionId,
     startedAt: null,
     context: null,
@@ -464,6 +493,9 @@ function cloneTrace(source: TraceState): TraceState {
       ? {
           ...source.route,
           flags: { ...source.route.flags },
+          clarification: source.route.clarification
+            ? { ...source.route.clarification }
+            : source.route.clarification,
         }
       : null,
     retrieval: source.retrieval ? { ...source.retrieval } : null,
@@ -493,6 +525,76 @@ function toChatMessage(dto: MessageDTO): ChatMessage {
     requestId: dto.request_id ?? undefined,
     status: "complete",
     citations: dto.citations ?? [],
+    table: tableFromStructuredResult(dto.structured_result),
+  };
+}
+
+function structuredResultFromMessage(message: ChatMessage): MessageStructuredResultDTO | null {
+  const blocks: MessageStructuredResultDTO["blocks"] = [];
+  if (message.table) {
+    blocks.push({ kind: "table", payload: message.table });
+  }
+  return blocks.length
+    ? {
+        version: "message-structured-result.v1",
+        blocks,
+      }
+    : null;
+}
+
+function tableFromStructuredResult(
+  result: MessageStructuredResultDTO | null | undefined,
+): TableEvent | null {
+  if (!result || result.version !== "message-structured-result.v1") {
+    return null;
+  }
+  const tableBlock = result.blocks.find((block) => block.kind === "table");
+  return tableEventFromPayload(tableBlock?.payload);
+}
+
+function tableEventFromPayload(payload: unknown): TableEvent | null {
+  if (!payload || typeof payload !== "object") {
+    return null;
+  }
+  const record = payload as Record<string, unknown>;
+  if (
+    record.type !== "table" ||
+    !Array.isArray(record.columns) ||
+    !record.columns.every((column) => typeof column === "string") ||
+    !Array.isArray(record.rows) ||
+    !record.rows.every(Array.isArray)
+  ) {
+    return null;
+  }
+  const tableName =
+    typeof record.table_name === "string" || record.table_name === null
+      ? record.table_name
+      : undefined;
+  return {
+    type: "table",
+    columns: record.columns,
+    rows: record.rows,
+    table_name: tableName,
+    presentation: tablePresentationFromPayload(record.presentation),
+  };
+}
+
+function tablePresentationFromPayload(payload: unknown): TableEvent["presentation"] {
+  if (!payload || typeof payload !== "object") {
+    return undefined;
+  }
+  const record = payload as Record<string, unknown>;
+  if (
+    record.version !== "table-presentation.v1" ||
+    typeof record.progressive_reveal !== "boolean" ||
+    !Number.isInteger(record.row_batch_size)
+  ) {
+    return undefined;
+  }
+  return {
+    version: "table-presentation.v1",
+    progressive_reveal: record.progressive_reveal,
+    row_batch_size: record.row_batch_size as number,
   };
 }
 

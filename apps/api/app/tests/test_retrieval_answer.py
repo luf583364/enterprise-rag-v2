@@ -1,5 +1,7 @@
 """P3 skeleton: planner (table-fact first + vector fallback, D5), answer + refusal."""
 
+from datetime import date
+
 from app.application.answer_service import AnswerService
 from app.application.retrieval_service import RetrievalService
 from app.domain.db.models import DbResultDTO
@@ -134,6 +136,103 @@ def test_retrieval_service_uses_configured_default_top_k():
     service.retrieve("产品参数", "kb1")
 
     assert planner.seen_top_k == 10
+
+
+def test_retrieval_period_filters_daily_notes_without_matching_standard_years():
+    store = InMemoryVectorStore()
+    store.upsert(
+        _COLLECTION,
+        [
+            VectorRecord(
+                id="old-note",
+                text="项目知识总结 路由链路",
+                metadata={
+                    "kb_id": "kb1",
+                    "file_id": "old",
+                    "file_name": "2026-07-20.md",
+                },
+            ),
+            VectorRecord(
+                id="yesterday-note",
+                text="项目知识总结 路由链路",
+                metadata={
+                    "kb_id": "kb1",
+                    "file_id": "yesterday",
+                    "file_name": "2026-07-22.md",
+                },
+            ),
+            VectorRecord(
+                id="formal-date",
+                text="项目知识总结 正式日期元数据",
+                metadata={
+                    "kb_id": "kb1",
+                    "file_id": "formal",
+                    "file_name": "项目复盘.md",
+                    "event_date": "2026-07-22",
+                },
+            ),
+            VectorRecord(
+                id="standard",
+                text="项目知识总结 国家标准",
+                metadata={
+                    "kb_id": "kb1",
+                    "file_id": "standard",
+                    "file_name": "GB-T-26752-2020.md",
+                },
+            ),
+        ],
+    )
+    planner = RetrievalPlanner(
+        InMemoryTableFactRepository(),
+        store,
+        collection=_COLLECTION,
+    )
+
+    pack = RetrievalService(planner).retrieve(
+        "知识总结",
+        "kb1",
+        top_k=10,
+        period_start=date(2026, 7, 22),
+        period_end=date(2026, 7, 22),
+    )
+
+    assert {item.file_id for item in pack.items} == {"yesterday", "formal"}
+
+
+def test_answer_prompt_includes_the_governed_resolved_date():
+    store = InMemoryVectorStore()
+    store.upsert(
+        _COLLECTION,
+        [
+            VectorRecord(
+                id="daily-note",
+                text="昨天的知识总结：完成了知识检索链路修复。",
+                metadata={
+                    "kb_id": "kb1",
+                    "file_id": "daily-note",
+                    "file_name": "2026-07-22.md",
+                },
+            )
+        ],
+    )
+    planner = RetrievalPlanner(
+        InMemoryTableFactRepository(),
+        store,
+        collection=_COLLECTION,
+    )
+    generator = _StreamingGenerator()
+    service = AnswerService(RetrievalService(planner), generator=generator)
+
+    result = service.stream_answer(
+        "昨天的知识总结",
+        "kb1",
+        period_start=date(2026, 7, 22),
+        period_end=date(2026, 7, 22),
+    )
+    list(result.chunks)
+
+    assert generator.prompt is not None
+    assert "系统已解析的时间范围：2026-07-22" in generator.prompt
 
 
 def test_answer_service_streams_generator_tokens():

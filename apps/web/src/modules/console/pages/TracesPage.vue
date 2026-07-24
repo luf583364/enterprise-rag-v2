@@ -7,6 +7,7 @@ import type { PageState } from "@/modules/console/api/types";
 import ConsolePageHeader from "@/modules/console/components/ConsolePageHeader.vue";
 import MetricCard from "@/modules/console/components/MetricCard.vue";
 import StatusBadge from "@/modules/console/components/StatusBadge.vue";
+import ExecutionEvidenceComparisonPage from "@/modules/console/pages/ExecutionEvidenceComparisonPage.vue";
 
 interface SpanStep {
   name: string;
@@ -22,6 +23,7 @@ interface EvidenceRow {
 }
 
 const records = ref<QueryLogRecord[]>([]);
+const activeView = ref<"diagnostics" | "comparison">("diagnostics");
 const pageState = ref<PageState>("loading");
 const errorMessage = ref("");
 const search = ref("");
@@ -215,7 +217,13 @@ function formatTime(value: string): string {
       </template>
     </ConsolePageHeader>
 
-    <section v-if="pageState === 'loading'" class="state-panel">加载线上 Trace...</section>
+    <nav class="trace-view-tabs" aria-label="线上 Trace 视图">
+      <button type="button" :class="{ active: activeView === 'diagnostics' }" @click="activeView = 'diagnostics'">请求诊断</button>
+      <button type="button" :class="{ active: activeView === 'comparison' }" @click="activeView = 'comparison'">能力对比</button>
+    </nav>
+
+    <ExecutionEvidenceComparisonPage v-if="activeView === 'comparison'" />
+    <section v-if="activeView === 'diagnostics' && pageState === 'loading'" class="state-panel">加载线上 Trace...</section>
     <section v-else-if="pageState === 'permission-denied'" class="state-panel">
       登录会话已失效，请重新登录。
     </section>
@@ -226,7 +234,7 @@ function formatTime(value: string): string {
     </section>
     <section v-else-if="pageState === 'empty'" class="state-panel">暂无 Query Log。</section>
 
-    <template v-else>
+    <template v-else-if="activeView === 'diagnostics'">
       <section class="kpis">
         <MetricCard icon="route" label="Requests" :value="records.length" tone="blue" />
         <MetricCard icon="gauge" label="P95 latency" :value="p95Latency" tone="purple" />
@@ -267,10 +275,15 @@ function formatTime(value: string): string {
         </label>
         <label>
           Route
-          <select v-model="routeFilter">
-            <option value="all">全部</option>
-            <option v-for="route in routes" :key="route" :value="route">{{ route }}</option>
-          </select>
+          <AppSelect
+            v-model="routeFilter"
+            :options="[
+              { value: 'all', label: '全部' },
+              ...routes.map((route) => ({ value: route, label: route })),
+            ]"
+            size="small"
+            aria-label="Route"
+          />
         </label>
       </section>
 
@@ -404,6 +417,32 @@ function formatTime(value: string): string {
 </template>
 
 <style scoped>
+.trace-view-tabs {
+  display: flex;
+  gap: 6px;
+  width: max-content;
+  padding: 5px;
+  margin-bottom: var(--console-section-gap);
+  background: var(--console-card-bg);
+  border: 1px solid var(--console-border);
+  border-radius: 9px;
+}
+
+.trace-view-tabs button {
+  min-height: 34px;
+  padding: 0 14px;
+  color: var(--console-text-secondary);
+  background: transparent;
+  border: 0;
+  border-radius: 7px;
+}
+
+.trace-view-tabs button.active {
+  color: var(--console-primary);
+  background: var(--console-primary-soft);
+  font-weight: 700;
+}
+
 .state-panel {
   display: grid;
   gap: 10px;

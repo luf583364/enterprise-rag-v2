@@ -5,6 +5,7 @@ from datetime import UTC, datetime
 from app.application.route_clarification_service import RouteClarificationService
 from app.domain.agent_run.models import AgentRunEnvelope, ContextPacket
 from app.domain.context.query_plan import QueryPlan
+from app.domain.query_routing.pending_state import PendingRouteResume
 from app.infrastructure.persistence.db import init_db, make_engine, make_session_factory
 from app.infrastructure.persistence.sqlite_pending_route_store import SqlitePendingRouteStore
 
@@ -37,6 +38,10 @@ def test_time_answer_resumes_but_a_genuinely_new_question_closes_state(tmp_path)
         service.pending_for_packet(
             envelope=_envelope(),
             packet=_packet("2026年"),
+            continuation=PendingRouteResume(
+                pending_route_state_id=issued.state.pending_state_id,
+                resume_token=issued.resume_token,
+            ),
             now=NOW,
         )
         == issued.state
@@ -45,6 +50,41 @@ def test_time_answer_resumes_but_a_genuinely_new_question_closes_state(tmp_path)
         service.pending_for_packet(
             envelope=_envelope(),
             packet=_packet("公司的差旅制度是什么"),
+            continuation=PendingRouteResume(
+                pending_route_state_id=issued.state.pending_state_id,
+                resume_token=issued.resume_token,
+            ),
+            now=NOW,
+        )
+        is None
+    )
+
+
+def test_clarification_like_text_without_a_resume_credential_does_not_resume(tmp_path) -> None:
+    engine = make_engine(f"sqlite:///{(tmp_path / 'missing-token.db').as_posix()}")
+    init_db(engine)
+    service = RouteClarificationService(
+        SqlitePendingRouteStore(make_session_factory(engine)),
+        token_factory=lambda: "resume-token-value-with-at-least-24-chars",
+        state_id_factory=lambda: "pending-1",
+    )
+    service.open(
+        envelope=_envelope(),
+        route_plan_id="plan-1",
+        route_plan_revision=1,
+        unresolved_goal_types=("business.descriptive_analysis",),
+        resolved_slot_refs=(),
+        missing_requirements=("time_scope",),
+        scope_intent=_scope(),
+        grant_ref=None,
+        now=NOW,
+    )
+
+    assert (
+        service.pending_for_packet(
+            envelope=_envelope(request_id="request-2"),
+            packet=_packet("2026年"),
+            continuation=None,
             now=NOW,
         )
         is None

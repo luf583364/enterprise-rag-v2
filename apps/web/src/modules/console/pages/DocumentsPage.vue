@@ -125,10 +125,10 @@ function statusTone(status: ParseStatus | string): "success" | "info" | "danger"
       <section class="right-col">
         <div class="filters">
           <div class="search"><ConsoleIcon name="search" :size="15" /><input placeholder="搜索文档名称"></div>
-          <div class="labeled"><span>知识库</span><select><option>全部</option></select></div>
-          <div class="labeled"><span>文件类型</span><select><option>全部</option></select></div>
-          <div class="labeled"><span>解析状态</span><select><option>全部</option></select></div>
-          <div class="labeled"><span>负责人</span><select><option>全部</option></select></div>
+          <div class="labeled"><span>知识库</span><AppSelect :options="[{ value: 'all', label: '全部' }]" size="small" aria-label="知识库" /></div>
+          <div class="labeled"><span>文件类型</span><AppSelect :options="[{ value: 'all', label: '全部' }]" size="small" aria-label="文件类型" /></div>
+          <div class="labeled"><span>解析状态</span><AppSelect :options="[{ value: 'all', label: '全部' }]" size="small" aria-label="解析状态" /></div>
+          <div class="labeled"><span>负责人</span><AppSelect :options="[{ value: 'all', label: '全部' }]" size="small" aria-label="负责人" /></div>
           <button type="button" class="icon-btn"><ConsoleIcon name="route" :size="15" /></button>
         </div>
 
@@ -166,7 +166,7 @@ function statusTone(status: ParseStatus | string): "success" | "info" | "danger"
           <footer class="table-foot">
             <span>共 128 条</span>
             <div class="pager">
-              <select><option>10 条/页</option></select>
+              <AppSelect :options="[{ value: 10, label: '10 条/页' }]" size="small" fit aria-label="每页条数" />
               <button type="button" class="pg">‹</button>
               <button type="button" class="pg active">1</button>
               <button type="button" class="pg">2</button>

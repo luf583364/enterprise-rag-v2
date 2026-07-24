@@ -98,11 +98,21 @@ describe("BusinessMessageRenderer", () => {
         rows: [["SM2024010001", "completed"]],
         table_name: "订单查询",
       },
+      source: {
+        source_profile: "production",
+        source_name: "sales_db",
+        freshness: "本次受治理查询结果",
+        data_as_of: null,
+        limitations: [],
+        production_binding_enabled: true,
+      },
       text: "查询到 1 条订单记录。",
     });
 
     expect(html).toContain("订单查询");
     expect(html).toContain("SM2024010001");
+    expect(html).toContain("sales_db 数据源");
+    expect(html).not.toContain("unknown 数据源");
     expect(html).not.toContain("分析结果");
   });
 

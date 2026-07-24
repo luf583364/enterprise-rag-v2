@@ -28,6 +28,16 @@ describe("KnowledgeView chunk preview", () => {
     expect(source).toContain('v-if="showChunkDialog"');
   });
 
+  it("keeps dialog preview data local so closing it does not leave the side panel open", () => {
+    const openChunkDialog = source.match(/async function openChunkDialog[\s\S]*?^}/m)?.[0] ?? "";
+    const closeChunkDialog = source.match(/function closeChunkDialog[\s\S]*?^}/m)?.[0] ?? "";
+
+    expect(openChunkDialog).toContain("adminApi.fileChunks");
+    expect(openChunkDialog).not.toContain("store.selectFile");
+    expect(closeChunkDialog).toContain("chunkDialogFileId.value = null");
+    expect(closeChunkDialog).toContain("chunkDialogChunks.value = null");
+  });
+
   it("keeps the side preview constrained with an internal scroll area", () => {
     expect(source).toContain('class="chunk-card-body"');
     expect(source).toContain(".chunk-card-body");
@@ -52,5 +62,31 @@ describe("KnowledgeView ingestion progress", () => {
     expect(source).toContain("syncTaskJobsFromFiles");
     expect(source).toContain("status: file.status");
     expect(source).toContain("progress: file.progress");
+  });
+});
+
+describe("KnowledgeView batch upload", () => {
+  it("accepts every selected or dropped file instead of only the first one", () => {
+    expect(source).toContain("multiple");
+    expect(source).toContain("Array.from(input.files ?? [])");
+    expect(source).toContain("Array.from(event.dataTransfer?.files ?? [])");
+    expect(source).toContain("startUploadBatch(files)");
+  });
+
+  it("uses bounded concurrency and preserves per-file outcomes", () => {
+    expect(source).toContain('from "@/utils/boundedBatch"');
+    expect(source).toContain("const UPLOAD_CONCURRENCY = 3");
+    expect(source).toContain("mapWithConcurrency(items, UPLOAD_CONCURRENCY");
+    for (const status of ["queued", "uploading", "submitted", "failed"]) {
+      expect(source).toContain(status);
+    }
+    expect(source).toContain("retryFailedUploads");
+  });
+
+  it("renders an accessible upload queue with truthful async wording", () => {
+    expect(source).toContain('class="upload-queue"');
+    expect(source).toContain('aria-live="polite"');
+    expect(source).toContain("已提交处理");
+    expect(source).not.toContain("全部处理完成");
   });
 });

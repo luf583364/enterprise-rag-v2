@@ -3,7 +3,7 @@ import { computed, onMounted, ref } from "vue";
 import type { EChartsCoreOption } from "echarts/core";
 
 import { getOverview, isConsoleApiError } from "@/modules/console/api";
-import type { OverviewPayload, PageState } from "@/modules/console/api/types";
+import type { KbHealthStatus, OverviewPayload, PageState } from "@/modules/console/api/types";
 import ChartPanel from "@/modules/console/components/ChartPanel.vue";
 import ConsolePageHeader from "@/modules/console/components/ConsolePageHeader.vue";
 import MetricCard from "@/modules/console/components/MetricCard.vue";
@@ -89,6 +89,30 @@ async function loadPage(): Promise<void> {
 function formatTime(value: string): string {
   return value.slice(0, 19).replace("T", " ");
 }
+
+function kbHealthLabel(status: KbHealthStatus): string {
+  return {
+    ready: "可检索",
+    partial_ready: "部分可检索",
+    indexing: "处理中",
+    staging_only: "待激活索引",
+    no_vectors: "无向量",
+    index_unavailable: "索引不可用",
+    stale: "待更新",
+    needs_attention: "待处理",
+    empty: "空知识库",
+    healthy: "可检索",
+    degraded: "待处理",
+  }[status];
+}
+
+function kbHealthTone(status: KbHealthStatus): "success" | "info" | "warning" | "danger" | "neutral" {
+  if (["ready", "stale", "healthy"].includes(status)) return "success";
+  if (["partial_ready", "staging_only", "needs_attention", "degraded"].includes(status)) return "warning";
+  if (status === "indexing") return "info";
+  if (["no_vectors", "index_unavailable"].includes(status)) return "danger";
+  return "neutral";
+}
 </script>
 
 <template>
@@ -173,8 +197,8 @@ function formatTime(value: string): string {
             <li v-for="kb in payload.kbHealth" :key="kb.kbId">
               <div class="mini-row">
                 <span class="mini-title">{{ kb.name }}</span>
-                <StatusBadge :tone="kb.status === 'healthy' ? 'success' : kb.status === 'degraded' ? 'warning' : 'danger'">
-                  {{ kb.status === "healthy" ? "健康" : kb.status === "degraded" ? "待关注" : "过期" }}
+                <StatusBadge :tone="kbHealthTone(kb.status)">
+                  {{ kbHealthLabel(kb.status) }}
                 </StatusBadge>
               </div>
               <p>{{ kb.fileCount }} 个文件 · {{ kb.indexNote }}</p>

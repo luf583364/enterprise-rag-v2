@@ -1,6 +1,6 @@
 import asyncio
 
-from app.application.answer_service import AnswerResult
+from app.application.answer_service import AnswerResult, AnswerStream
 from app.application.chat_service import run_chat, run_chat_stream
 from app.domain.retrieval.evidence import EvidenceItem, EvidencePack
 from app.schemas.chat import ChatRequest, ChatTurn
@@ -409,6 +409,24 @@ class _EmptyAnswerService:
         return AnswerResult(answer="", evidence=_evidence_pack(query, "证据片段A"), refused=False)
 
 
+class _EmptyRefusalStreamService:
+    """A compatible provider may refuse without yielding a text chunk."""
+
+    def stream_answer(
+        self,
+        query: str,
+        kb_id: str,
+        *,
+        company: str | None = None,
+        query_type: str = "unknown",
+    ) -> AnswerStream:
+        return AnswerStream(
+            evidence=EvidencePack(query=query, items=[]),
+            chunks=iter(()),
+            refused=True,
+        )
+
+
 def test_multi_question_produces_labeled_sections_and_merged_citations():
     async def _run():
         return [
@@ -452,6 +470,24 @@ def test_empty_generation_falls_back_to_evidence_summary():
     assert "证据片段A" in answer
     citations = next(e for e in events if isinstance(e, CitationsEvent))
     assert len(citations.items) == 1
+
+
+def test_empty_refusal_stream_emits_displayable_refusal_text():
+    async def _run():
+        return [
+            event
+            async for event in run_chat_stream(
+                ChatRequest(message="不存在的知识", kb_id="kb1", stream=True),
+                answer_service=_EmptyRefusalStreamService(),
+            )
+        ]
+
+    events = asyncio.run(_run())
+    answer = "".join(e.content for e in events if isinstance(e, AnswerDeltaEvent))
+
+    assert "未在知识库中找到相关信息" in answer
+    citations = next(e for e in events if isinstance(e, CitationsEvent))
+    assert citations.items == []
 
 
 class _GradeTableAnswerService:

@@ -15,6 +15,7 @@ from app.application.ingestion_service import IngestionService
 from app.application.container import Container, get_container
 from app.core.flags import require_flag
 from app.domain.ingestion.models import IngestionJob, IngestionStatus
+from app.domain.ingestion.job_store import InMemoryIngestionJobStore
 from app.domain.retrieval.planner import RetrievalPlanner
 from app.domain.table_facts.models import TableFact
 from app.infrastructure.storage.file_store import FileStore
@@ -108,6 +109,26 @@ def test_upload_text_pdf_indexes_page_provenance(tmp_path: Path):
         assert {record.metadata["source_span"] for record in records} == {"page:1", "page:2"}
         assert all(record.metadata["source_type"] == "pdf" for record in records)
         assert len(_stored_files(upload_root)) == 1
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_sync_upload_persists_terminal_state_to_copying_job_store(tmp_path: Path):
+    container, _upload_root = _container_with_upload_root(tmp_path)
+    container.jobs = _CopyingJobStore()
+    _enable(container)
+    try:
+        container.kb_registry.create("kb1", "Carbon KB")
+
+        response = _post_file("durable.txt", _text_bytes("durable-status"), "text/plain")
+
+        assert response.status_code == 200
+        body = response.json()
+        stored = container.jobs.get(body["job_id"])
+        assert stored is not None
+        assert stored.status is IngestionStatus.ready
+        assert stored.stage == IngestionStatus.ready.value
+        assert stored.progress == 100
     finally:
         app.dependency_overrides.clear()
 
@@ -481,6 +502,13 @@ class SpyEmbedder:
     def embed_query(self, text: str) -> list[float]:
         self.query_calls += 1
         return [1.0]
+
+
+class _CopyingJobStore(InMemoryIngestionJobStore):
+    """Models durable stores, which do not retain the caller's object identity."""
+
+    def __setitem__(self, job_id: str, job: IngestionJob) -> None:
+        super().__setitem__(job_id, job.model_copy(deep=True))
 
 
 def _install_vector_store(container: Container, vector_store: InMemoryVectorStore) -> None:

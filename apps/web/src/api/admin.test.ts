@@ -20,4 +20,22 @@ describe("admin api", () => {
       body: undefined,
     });
   });
+
+  it("keeps the upload contract single-file and asynchronous for batch reuse", async () => {
+    const fetchMock = vi.fn(async () => new Response(JSON.stringify({ job_id: "job-1" })));
+    vi.stubGlobal("fetch", fetchMock);
+    const file = new File(["hello"], "one.md", { type: "text/markdown" });
+
+    await adminApi.uploadDocument("secret-key", "kb-1", file, "东华能源");
+
+    expect(fetchMock).toHaveBeenCalledOnce();
+    const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe("/api/knowledge-bases/kb-1/documents");
+    expect(init.method).toBe("POST");
+    expect(init.body).toBeInstanceOf(FormData);
+    const form = init.body as FormData;
+    expect(form.get("file")).toBe(file);
+    expect(form.get("doc_company")).toBe("东华能源");
+    expect(form.get("async_mode")).toBe("true");
+  });
 });

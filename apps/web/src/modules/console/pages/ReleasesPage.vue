@@ -140,7 +140,7 @@ function statusTone(status: ReleaseStatus): "success" | "info" | "neutral" {
         <footer class="table-foot">
           <span>共 12 条</span>
           <div class="pager">
-            <select><option>10 条/页</option></select>
+            <AppSelect :options="[{ value: 10, label: '10 条/页' }]" size="small" fit aria-label="每页条数" />
             <button type="button" class="pg">‹</button>
             <button type="button" class="pg active">1</button>
             <button type="button" class="pg">2</button>

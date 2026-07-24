@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from typing import Any, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 SessionType = Literal["dialogue", "qa"]
 
@@ -34,12 +34,27 @@ class RenameSessionRequest(BaseModel):
     title: str
 
 
+class StructuredResultBlockDTO(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    kind: str = Field(min_length=1, max_length=64, pattern=r"^[a-z][a-z0-9_-]*$")
+    payload: dict[str, Any]
+
+
+class MessageStructuredResultDTO(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    version: Literal["message-structured-result.v1"]
+    blocks: list[StructuredResultBlockDTO] = Field(default_factory=list, max_length=16)
+
+
 class MessageDTO(BaseModel):
     message_id: str
     session_id: str
     role: Literal["user", "assistant"]
     content: str
     citations: list[dict[str, Any]] | None = None  # CitationItem dicts (frozen shape)
+    structured_result: MessageStructuredResultDTO | None = None
     request_id: str | None = None  # joins a message to its observability trace
     ordinal: int | None = None
     session_revision: int | None = None
@@ -53,6 +68,7 @@ class AppendMessageRequest(BaseModel):
     role: Literal["user", "assistant"]
     content: str
     citations: list[dict[str, Any]] | None = None
+    structured_result: MessageStructuredResultDTO | None = None
     request_id: str | None = None
     # Supplying both fields selects strict idempotent/optimistic writes. Omitting
     # both keeps pre-QR-02 clients writable through an actor-scoped, atomic

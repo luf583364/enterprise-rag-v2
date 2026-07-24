@@ -4,6 +4,8 @@ import { computed } from "vue";
 import type { KnowledgeBaseSummary } from "@/api/knowledgeBases";
 import AppIcon from "@/components/AppIcon.vue";
 import StreamingOutputToggle from "@/components/StreamingOutputToggle.vue";
+import AppSelect from "@/components/ui/AppSelect.vue";
+import type { AppSelectOption, AppSelectValue } from "@/components/ui/select";
 import type { RoutingPreference } from "@shared/workspace-routing";
 
 const props = withDefaults(
@@ -33,12 +35,27 @@ const routeDescription = computed(() => {
   return "由路由器判断经营数据或企业知识";
 });
 
-function updateRoutingPreference(event: Event): void {
-  emit("update:routingPreference", (event.target as HTMLSelectElement).value as RoutingPreference);
+const routingOptions: readonly AppSelectOption[] = [
+  { value: "auto", label: "自动判断" },
+  { value: "analytics", label: "经营数据" },
+  { value: "knowledge", label: "企业知识" },
+];
+
+const knowledgeBaseOptions = computed<readonly AppSelectOption[]>(() => [
+  {
+    value: "",
+    label: props.knowledgeBasesLoading ? "正在加载知识库…" : "不绑定知识库",
+    disabled: props.knowledgeBasesLoading,
+  },
+  ...props.knowledgeBases.map((kb) => ({ value: kb.kb_id, label: kb.name })),
+]);
+
+function updateRoutingPreference(value: AppSelectValue): void {
+  emit("update:routingPreference", value as RoutingPreference);
 }
 
-function updateKnowledgeBase(event: Event): void {
-  emit("update:knowledgeBaseId", (event.target as HTMLSelectElement).value);
+function updateKnowledgeBase(value: AppSelectValue): void {
+  emit("update:knowledgeBaseId", String(value));
 }
 </script>
 
@@ -57,17 +74,14 @@ function updateKnowledgeBase(event: Event): void {
         <AppIcon name="activity" :size="14" />
         查询方式
       </span>
-      <select
+      <AppSelect
         class="workspace-select"
-        :value="routingPreference"
+        :model-value="routingPreference"
+        :options="routingOptions"
         :disabled="disabled"
         aria-label="查询方式"
-        @change="updateRoutingPreference"
-      >
-        <option value="auto">自动判断</option>
-        <option value="analytics">经营数据</option>
-        <option value="knowledge">企业知识</option>
-      </select>
+        @update:model-value="updateRoutingPreference"
+      />
       <small>{{ routeDescription }}</small>
     </label>
 
@@ -76,19 +90,14 @@ function updateKnowledgeBase(event: Event): void {
         <AppIcon name="book" :size="14" />
         知识范围
       </span>
-      <select
+      <AppSelect
         class="workspace-select"
-        :value="knowledgeBaseId"
+        :model-value="knowledgeBaseId"
+        :options="knowledgeBaseOptions"
         :disabled="disabled || knowledgeBasesLoading"
         aria-label="知识范围"
-        @change="updateKnowledgeBase"
-      >
-        <option v-if="knowledgeBasesLoading" value="">正在加载知识库…</option>
-        <option v-else value="">不绑定知识库</option>
-        <option v-for="kb in knowledgeBases" :key="kb.kb_id" :value="kb.kb_id">
-          {{ kb.name }}
-        </option>
-      </select>
+        @update:model-value="updateKnowledgeBase"
+      />
       <small v-if="knowledgeBasesError" class="field-error">{{ knowledgeBasesError }}</small>
       <small v-else>仅检索本次选择的已启用知识库</small>
     </label>
@@ -164,22 +173,12 @@ header span,
 
 .workspace-select {
   width: 100%;
-  min-height: 40px;
-  border: 1px solid rgba(31, 35, 32, 0.12);
-  background-color: #f8f8f4;
-  color: #2f342f;
-  padding-left: 11px;
+}
+
+.workspace-select :deep(.app-select__trigger) {
+  background: #fdfdfa;
   font-size: 12px;
   font-weight: 750;
-}
-
-.workspace-select:hover:not(:disabled) {
-  border-color: rgba(47, 109, 85, 0.32);
-  background-color: #ffffff;
-}
-
-.workspace-select:focus-visible {
-  border-color: #2f6d55;
 }
 
 .field-error {

@@ -64,12 +64,14 @@ class OverviewService:
         kb_registry: Any,
         job_store: Any,
         vector_store: Any,
+        kb_runtime_service: Any | None = None,
     ) -> None:
         self._sink = sink
         self._badcases = badcase_store
         self._kbs = kb_registry
         self._jobs = job_store
         self._vectors = vector_store
+        self._kb_runtime = kb_runtime_service
 
     def build(self) -> OverviewPayload:
         queries = _read_queries(self._sink)
@@ -118,7 +120,12 @@ class OverviewService:
             route_share=_route_share(_records_between(queries, trend_days[0], trend_days[-1])),
             anomalies=_anomalies(queries),
             pending_bad_cases=pending_bad_cases[:10],
-            kb_health=_kb_health(self._kbs, self._jobs, self._vectors),
+            kb_health=_kb_health(
+                self._kbs,
+                self._jobs,
+                self._vectors,
+                runtime_service=self._kb_runtime,
+            ),
         )
 
 
@@ -300,7 +307,20 @@ def _anomalies(records: list[QueryLogRecord]) -> list[QueryLogRecord]:
     return anomalies[:10]
 
 
-def _kb_health(kb_registry: Any, job_store: Any, vector_store: Any) -> list[OverviewKbHealth]:
+def _kb_health(
+    kb_registry: Any,
+    job_store: Any,
+    vector_store: Any,
+    *,
+    runtime_service: Any | None = None,
+) -> list[OverviewKbHealth]:
+    if runtime_service is not None:
+        try:
+            snapshot = runtime_service.build()
+            return [_overview_health_from_runtime(item) for item in snapshot.knowledge_bases]
+        except Exception:
+            pass
+
     try:
         kbs = kb_registry.list()
     except Exception:
@@ -321,9 +341,37 @@ def _kb_health(kb_registry: Any, job_store: Any, vector_store: Any) -> list[Over
                 status=_kb_status(kb_jobs, vector_count),
                 file_count=len(kb_jobs),
                 index_note=_index_note(kb_jobs),
+                can_query=vector_count > 0 and not _has_failed_job(kb_jobs),
+                reason=_fallback_reason(kb_jobs, vector_count),
+                action_hint=_fallback_action_hint(kb_jobs, vector_count),
+                active_chunk_count=vector_count,
+                stored_chunk_count=vector_count,
+                unique_chunk_count=vector_count,
+                active_collection=kb.collection_name,
+                registry_collection=kb.collection_name,
             )
         )
     return health
+
+
+def _overview_health_from_runtime(item: Any) -> OverviewKbHealth:
+    status = str(getattr(item, "health", "empty"))
+    return OverviewKbHealth(
+        kb_id=item.kb_id,
+        name=item.name,
+        status=status,
+        file_count=item.file_count,
+        index_note=item.health_note,
+        can_query=status in {"ready", "partial_ready", "stale"},
+        reason=_runtime_reason(status),
+        action_hint=_runtime_action_hint(status),
+        active_chunk_count=item.active_chunk_count,
+        stored_chunk_count=item.stored_chunk_count,
+        unique_chunk_count=item.unique_chunk_count,
+        active_collection=item.active_collection,
+        registry_collection=item.registry_collection,
+        staging_collection=item.staging_collection,
+    )
 
 
 def _vector_count(vector_store: Any, collection_name: str) -> int:
@@ -334,12 +382,53 @@ def _vector_count(vector_store: Any, collection_name: str) -> int:
 
 
 def _kb_status(jobs: list[Any], vector_count: int) -> str:
-    failed = {IngestionStatus.failed.value, IngestionStatus.needs_ocr.value}
-    if any(_status_value(job) in failed for job in jobs):
-        return "degraded"
+    if not jobs:
+        return "empty"
+    if _has_failed_job(jobs):
+        return "needs_attention"
     if vector_count == 0:
-        return "stale"
-    return "healthy"
+        return "no_vectors"
+    return "ready"
+
+
+def _has_failed_job(jobs: list[Any]) -> bool:
+    failed = {IngestionStatus.failed.value, IngestionStatus.needs_ocr.value}
+    return any(_status_value(job) in failed for job in jobs)
+
+
+def _runtime_reason(status: str) -> str:
+    return {
+        "ready": "活动索引可用，可以直接检索。",
+        "partial_ready": "已有活动索引，但部分文件仍需处理或待激活。",
+        "indexing": "仍有文件处于解析或向量化流程。",
+        "staging_only": "向量已写入暂存集合，但尚未激活为查询索引。",
+        "no_vectors": "当前知识库没有可用向量。",
+        "index_unavailable": "向量存储或索引读取异常。",
+        "stale": "活动索引早于最新文件变更，建议重建或激活新索引。",
+        "needs_attention": "存在失败、需 OCR 或缺失切片的文件。",
+        "empty": "知识库还没有文件。",
+    }.get(status, "知识库索引状态未知。")
+
+
+def _runtime_action_hint(status: str) -> str | None:
+    return {
+        "partial_ready": "检查失败文件；必要时重建并激活索引。",
+        "indexing": "等待处理任务完成。",
+        "staging_only": "执行索引激活或重建发布流程。",
+        "no_vectors": "重新解析并向量化知识库文件。",
+        "index_unavailable": "检查向量库连接、集合名称和索引版本。",
+        "stale": "重建并激活最新索引。",
+        "needs_attention": "处理失败文件、OCR 或缺失切片。",
+        "empty": "上传文件后再查询。",
+    }.get(status)
+
+
+def _fallback_reason(jobs: list[Any], vector_count: int) -> str:
+    return _runtime_reason(_kb_status(jobs, vector_count))
+
+
+def _fallback_action_hint(jobs: list[Any], vector_count: int) -> str | None:
+    return _runtime_action_hint(_kb_status(jobs, vector_count))
 
 
 def _index_note(jobs: list[Any]) -> str:

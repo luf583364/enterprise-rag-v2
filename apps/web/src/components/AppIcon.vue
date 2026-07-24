@@ -7,6 +7,7 @@ const PATHS: Record<string, string> = {
   activity: "M22 12h-4l-3 8-6-16-3 8H2",
   book: "M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2V5zM19 3v16",
   check: "M20 6 9 17l-5-5",
+  chevronDown: "M6 9l6 6 6-6",
   chevronLeft: "M15 18 9 12l6-6",
   chevronRight: "M9 18l6-6-6-6",
   database: "M12 3c4.5 0 8 1.3 8 3s-3.5 3-8 3-8-1.3-8-3 3.5-3 8-3zM4 6v12c0 1.7 3.5 3 8 3s8-1.3 8-3V6",

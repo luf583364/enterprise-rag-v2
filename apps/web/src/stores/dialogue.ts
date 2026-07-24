@@ -5,7 +5,7 @@ import { sessionsApi } from "@/api/sessions";
 import { useAuthStore } from "@/stores/auth";
 import type { ChatMessage, TraceState } from "@/stores/chat";
 import { useSettingsStore } from "@/stores/settings";
-import type { ChatEvent, ChatTurn, RouteEvent } from "@/types/events";
+import type { ChatEvent, ChatTurn } from "@/types/events";
 import type { MessageDTO } from "@/types/sessions";
 import { createTypewriter, type TypewriterHandle } from "@/utils/typewriter";
 import type { BusinessExecutionStatus, BusinessMessagePayload } from "@shared/business";
@@ -214,7 +214,7 @@ export const useDialogueStore = defineStore("dialogue", () => {
       assistant.activity = undefined;
       assistant.traceSnapshot = cloneTrace(trace.value);
       if (!assistant.content && status === "complete") {
-        assistant.content = "已完成，但没有生成可展示内容。";
+        assistant.content = emptyCompletionText(trace.value);
       }
       if (status === "complete") {
         void persistMessage(targetSessionId, {
@@ -320,17 +320,10 @@ export const useDialogueStore = defineStore("dialogue", () => {
   }
 
   function applyWorkspaceRoute(routing: WorkspaceRouteResponse): void {
-    trace.value.requestId = trace.value.requestId || routing.trace_id;
-    trace.value.route = {
-      type: "route",
-      route: workspaceRouteName(routing.decision.route),
-      reason: routing.decision.reason_codes.join(", "),
-      flags: {
-        workspace_route: routing.decision.route,
-        decision_source: routing.decision.decision_source,
-        fallback_used: routing.decision.fallback_used,
-      },
-    };
+    // `/api/workspace/route` is a preflight decision with its own trace ID.
+    // It must not masquerade as the `/api/chat` request or its canonical
+    // `route` SSE event in the retrieval timeline.
+    trace.value.workspaceTraceId = routing.trace_id;
     syncAssistantTrace();
   }
 
@@ -399,6 +392,7 @@ function newMessageId(role: "user" | "assistant"): string {
 function emptyTrace(sessionId: string): TraceState {
   return {
     requestId: "",
+    workspaceTraceId: "",
     sessionId,
     startedAt: null,
     context: null,
@@ -420,14 +414,22 @@ function cloneTrace(source: TraceState): TraceState {
   };
 }
 
-function workspaceRouteName(route: WorkspaceRouteResponse["decision"]["route"]): RouteEvent["route"] {
-  if (route === "knowledge") return "doc";
-  if (route === "analytics") return "db";
-  return route;
-}
-
 function isRetrievalProgressDelta(content: string): boolean {
   return content.trim().startsWith(RETRIEVAL_PROGRESS_PREFIX);
+}
+
+function emptyCompletionText(trace: TraceState): string {
+  const retrieval = trace.retrieval;
+  if (
+    retrieval &&
+    retrieval.table_fact_hits === 0 &&
+    retrieval.vector_hits === 0 &&
+    retrieval.rerank_hits === 0
+  ) {
+    return "未在知识库中找到相关信息。";
+  }
+  const requestHint = trace.requestId ? `（请求 ID：${trace.requestId}）` : "";
+  return `请求已完成，但后端未返回答案内容${requestHint}。请联系管理员排查生成链路。`;
 }
 
 function toChatMessage(dto: MessageDTO): ChatMessage {

@@ -61,7 +61,7 @@ def test_live_query_routing_capture_writes_authorized_snapshot_and_safe_lineage(
     assert replay_span.trace_id == row.trace_id
     assert replay_span.attributes == {
         "schema": "replay_snapshot",
-        "version": 3,
+        "version": 4,
         "hash": row.content_hash,
         "ref": row.snapshot_ref,
         "count": 7,

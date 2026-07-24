@@ -31,9 +31,9 @@ const strategies = [
       subtitle="集中管理企业内容各类模型配置、检测与策略，保障模型可用性与统一调用规范。"
     >
       <template #actions>
-        <label>环境 <select><option>生产环境</option></select></label>
-        <label>提供方 <select><option>全部</option></select></label>
-        <label>状态 <select><option>全部</option></select></label>
+        <label>环境 <AppSelect :options="[{ value: 'production', label: '生产环境' }]" size="small" fit aria-label="环境" /></label>
+        <label>提供方 <AppSelect :options="[{ value: 'all', label: '全部' }]" size="small" fit aria-label="提供方" /></label>
+        <label>状态 <AppSelect :options="[{ value: 'all', label: '全部' }]" size="small" fit aria-label="状态" /></label>
         <button class="ghost-btn" type="button">刷新</button>
         <button class="primary-btn" type="button">新配置 +</button>
       </template>
@@ -107,9 +107,9 @@ const strategies = [
           <h3>基本信息</h3>
           <div class="form-grid">
             <label>模型名称 <input value="gpt-4o"></label>
-            <label>用途 <select><option>生成模型</option></select></label>
-            <label>提供方 <select><option>OpenAI</option></select></label>
-            <label>版本 <select><option>v2024-06-20</option></select></label>
+            <label>用途 <AppSelect :options="[{ value: 'generation', label: '生成模型' }]" aria-label="用途" /></label>
+            <label>提供方 <AppSelect :options="[{ value: 'openai', label: 'OpenAI' }]" aria-label="提供方" /></label>
+            <label>版本 <AppSelect :options="[{ value: 'v2024-06-20', label: 'v2024-06-20' }]" aria-label="版本" /></label>
           </div>
           <p>OpenAI 最新旗舰模型，支持文本与多模态输入，128K 上下文。</p>
         </section>
@@ -129,7 +129,7 @@ const strategies = [
         <section>
           <h3>降级与容错</h3>
           <div class="form-grid">
-            <label>降级模型 <select><option>gpt-4o-mini</option></select></label>
+            <label>降级模型 <AppSelect :options="[{ value: 'gpt-4o-mini', label: 'gpt-4o-mini' }]" aria-label="降级模型" /></label>
             <label>重试策略 <input value="最多重试 2 次，间隔 1 秒"></label>
           </div>
         </section>

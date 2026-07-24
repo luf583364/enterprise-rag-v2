@@ -19,6 +19,11 @@ export interface QueryLogRecord {
   rerank_hits: number;
   refused: boolean;
   reason_codes: string[];
+  disposition?: "proceed" | "clarify" | "reject";
+  terminal_stage?: "routing" | "authorization" | "execution" | "evidence" | "analysis" | "delivery";
+  authorization_outcome?: "full" | "partial" | "denied" | "unavailable";
+  execution_invoked?: boolean;
+  retrieval_invoked?: boolean;
   answer_preview: string;
   schema_version: number;
 }

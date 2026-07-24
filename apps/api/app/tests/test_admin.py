@@ -7,6 +7,7 @@ from app.application.container import Container, get_container
 from app.core.config import Settings, get_settings
 from app.core.flags import require_flag
 from app.domain.ingestion.models import IngestionJob, IngestionStatus
+from app.domain.ingestion.job_store import InMemoryIngestionJobStore
 from app.domain.table_facts.models import TableFact
 from app.infrastructure.observability.jsonl_sink import JsonlSink
 from app.infrastructure.storage.file_store import FileStore
@@ -160,6 +161,24 @@ def test_admin_file_lifecycle_download_chunks_and_reprocess(tmp_path):
         app.dependency_overrides.clear()
 
 
+def test_admin_reprocess_persists_terminal_state_to_copying_job_store(tmp_path):
+    container = _container_with_text_file(tmp_path)
+    copied_jobs = _CopyingJobStore()
+    copied_jobs["j1"] = container.jobs["j1"]
+    container.jobs = copied_jobs
+    _enable_admin(container, api_key=_SECRET)
+    headers = {"X-API-Key": _SECRET}
+    try:
+        response = client.post("/api/admin/files/f1/reprocess", headers=headers)
+
+        assert response.status_code == 200
+        assert container.jobs["j1"].status is IngestionStatus.ready
+        assert container.jobs["j1"].stage == IngestionStatus.ready.value
+        assert container.jobs["j1"].progress == 100
+    finally:
+        app.dependency_overrides.clear()
+
+
 def test_admin_delete_kb_cascades_jobs_vectors_and_raw_files(tmp_path):
     container = _container_with_text_file(tmp_path)
     _enable_admin(container, api_key=_SECRET)
@@ -281,3 +300,10 @@ def _test_container() -> Container:
 
 def _parse_iso(value: str) -> datetime:
     return datetime.fromisoformat(value.replace("Z", "+00:00"))
+
+
+class _CopyingJobStore(InMemoryIngestionJobStore):
+    """Models durable stores, which persist values rather than references."""
+
+    def __setitem__(self, job_id: str, job: IngestionJob) -> None:
+        super().__setitem__(job_id, job.model_copy(deep=True))

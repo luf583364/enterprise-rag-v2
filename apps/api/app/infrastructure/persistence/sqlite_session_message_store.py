@@ -254,6 +254,7 @@ class SqliteSessionMessageStore(SessionPersistenceStore):
                 role="user",
                 content=content,
                 citations_json=None,
+                structured_result_json=None,
                 request_id=None,
                 ordinal=next_revision,
                 actor_id=actor_id,
@@ -284,6 +285,7 @@ class SqliteSessionMessageStore(SessionPersistenceStore):
         citations: list[dict[str, Any]] | None,
         request_id: str | None,
         expected_revision: int,
+        structured_result: dict[str, Any] | None = None,
     ) -> AppendedConversationMessage:
         correlation = _correlation(correlation_id)
         assistant_key = f"turn:{correlation}:assistant"
@@ -303,6 +305,7 @@ class SqliteSessionMessageStore(SessionPersistenceStore):
                     content=content,
                     citations=citations,
                     request_id=request_id,
+                    structured_result=structured_result,
                 )
             if session_row.message_revision != expected_revision:
                 raise SessionRevisionConflict(
@@ -346,6 +349,7 @@ class SqliteSessionMessageStore(SessionPersistenceStore):
                 role="assistant",
                 content=content,
                 citations_json=citations,
+                structured_result_json=structured_result,
                 request_id=request_id,
                 ordinal=next_revision,
                 actor_id=actor_id,
@@ -413,6 +417,7 @@ class SqliteSessionMessageStore(SessionPersistenceStore):
         content: str,
         citations: list[dict[str, Any]] | None,
         request_id: str | None,
+        structured_result: dict[str, Any] | None = None,
     ) -> AppendedConversationMessage:
         with self._sessions() as session:
             session_row = _scoped_session(session, session_id=session_id, actor_id=None)
@@ -423,6 +428,7 @@ class SqliteSessionMessageStore(SessionPersistenceStore):
                 role=role,
                 content=content,
                 citations_json=citations,
+                structured_result_json=structured_result,
                 request_id=request_id,
                 ordinal=None,
                 actor_id=None,
@@ -448,6 +454,7 @@ class SqliteSessionMessageStore(SessionPersistenceStore):
         request_id: str | None,
         idempotency_key: str,
         expected_revision: int,
+        structured_result: dict[str, Any] | None = None,
     ) -> AppendedConversationMessage:
         key = idempotency_key.strip()
         with self._sessions() as session:
@@ -462,6 +469,7 @@ class SqliteSessionMessageStore(SessionPersistenceStore):
                     content=content,
                     citations=citations,
                     request_id=request_id,
+                    structured_result=structured_result,
                 )
             if session_row.message_revision != expected_revision:
                 raise SessionRevisionConflict(
@@ -491,6 +499,7 @@ class SqliteSessionMessageStore(SessionPersistenceStore):
                     request_id=request_id,
                     idempotency_key=key,
                     expected_revision=expected_revision,
+                    structured_result=structured_result,
                 )
 
             row = MessageRow(
@@ -499,6 +508,7 @@ class SqliteSessionMessageStore(SessionPersistenceStore):
                 role=role,
                 content=content,
                 citations_json=citations,
+                structured_result_json=structured_result,
                 request_id=request_id,
                 ordinal=next_revision,
                 actor_id=actor_id,
@@ -519,6 +529,7 @@ class SqliteSessionMessageStore(SessionPersistenceStore):
                     request_id=request_id,
                     idempotency_key=key,
                     expected_revision=expected_revision,
+                    structured_result=structured_result,
                 )
             return AppendedConversationMessage(
                 message=_message_record(row),
@@ -534,6 +545,7 @@ class SqliteSessionMessageStore(SessionPersistenceStore):
         content: str,
         citations: list[dict[str, Any]] | None,
         request_id: str | None,
+        structured_result: dict[str, Any] | None = None,
     ) -> AppendedConversationMessage:
         """Keep pre-QR-02 clients writable without weakening actor isolation.
 
@@ -566,6 +578,7 @@ class SqliteSessionMessageStore(SessionPersistenceStore):
                 role=role,
                 content=content,
                 citations_json=citations,
+                structured_result_json=structured_result,
                 request_id=request_id,
                 ordinal=next_revision,
                 actor_id=actor_id,
@@ -590,6 +603,7 @@ class SqliteSessionMessageStore(SessionPersistenceStore):
         request_id: str | None,
         idempotency_key: str,
         expected_revision: int,
+        structured_result: dict[str, Any] | None = None,
     ) -> AppendedConversationMessage:
         with self._sessions() as session:
             session_row = _scoped_session(session, session_id=session_id, actor_id=actor_id)
@@ -607,6 +621,7 @@ class SqliteSessionMessageStore(SessionPersistenceStore):
                     content=content,
                     citations=citations,
                     request_id=request_id,
+                    structured_result=structured_result,
                 )
             raise SessionRevisionConflict(
                 expected_revision=expected_revision,
@@ -724,12 +739,14 @@ def _idempotent_result(
     content: str,
     citations: list[dict[str, Any]] | None,
     request_id: str | None,
+    structured_result: dict[str, Any] | None = None,
 ) -> AppendedConversationMessage:
     if (
         row.actor_id != actor_id
         or row.role != role
         or row.content != content
         or row.citations_json != citations
+        or row.structured_result_json != structured_result
         or row.request_id != request_id
     ):
         raise IdempotencyConflict("idempotency key payload conflict")
@@ -759,6 +776,7 @@ def _message_record(row: MessageRow) -> StoredConversationMessage:
         role=row.role,  # type: ignore[arg-type]
         content=row.content,
         citations=row.citations_json,
+        structured_result=row.structured_result_json,
         request_id=row.request_id,
         ordinal=row.ordinal,
         actor_id=row.actor_id,

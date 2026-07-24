@@ -8,15 +8,34 @@ from typing import Any, Literal, Protocol
 from uuid import uuid4
 
 import anyio
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from app.application.business_service import BusinessAnalyticsRequest
+from app.application.execution_control_context import (
+    ExecutionControlContext,
+    ExecutionScopeViolation,
+)
+from app.application.tool_payload_adapters import (
+    analytics_result_to_aggregate_metrics,
+    db_result_to_business_records,
+    evidence_pack_to_document_excerpts,
+)
 from app.domain.agent_run.execution_plan import ExecutionNode
+from app.domain.agent_run.execution_result import (
+    ToolPayload,
+    ToolResultEnvelope as ToolResultEnvelopeV1,
+)
 from app.domain.agent_run.planning import ToolName
 from app.domain.db.models import DbResultDTO
 from app.domain.retrieval.evidence import EvidencePack
+from app.domain.query_routing.query_envelope import ContractId, NonEmptyStr
 
-ToolResultStatus = Literal["ok", "empty", "denied", "failed", "timeout"]
+ToolResultStatus = Literal["ok", "empty", "denied", "failed", "timeout", "cancelled"]
+
+# Compatibility seam for EE-02～EE-04. The current authoritative executor still
+# returns the legacy projection below; the versioned neutral contract is
+# re-exported here so callers can migrate without importing an application DTO.
+CanonicalToolResultEnvelope = ToolResultEnvelopeV1
 
 
 class ToolExecutionContext(BaseModel):
@@ -24,15 +43,69 @@ class ToolExecutionContext(BaseModel):
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 
-    agent_run_id: str
-    context_packet_id: str
-    effective_query: str
-    role: str
-    session_id: str | None = None
-    knowledge_base_id: str = "kb_default"
-    entity_refs: list[str] = Field(default_factory=list)
+    control: ExecutionControlContext
+    effective_query: NonEmptyStr
+    session_id: ContractId | None = None
+    knowledge_base_id: ContractId | None = None
+    source_ids: tuple[ContractId, ...] = Field(default=(), max_length=1)
+    entity_refs: tuple[ContractId, ...] = ()
+    document_ids: tuple[ContractId, ...] = ()
+    attachment_refs: tuple[ContractId, ...] = ()
     period_start: date | None = None
     period_end: date | None = None
+
+    @field_validator("source_ids", "entity_refs", "document_ids", "attachment_refs")
+    @classmethod
+    def _scope_sets_are_sorted_unique(cls, value: tuple[str, ...]) -> tuple[str, ...]:
+        if value != tuple(sorted(set(value))):
+            raise ValueError("tool execution scope fields must be sorted and unique")
+        return value
+
+    @model_validator(mode="after")
+    def _period_is_ordered(self) -> "ToolExecutionContext":
+        if (
+            self.period_start is not None
+            and self.period_end is not None
+            and self.period_end < self.period_start
+        ):
+            raise ValueError("tool execution period_end cannot precede period_start")
+        return self
+
+    @property
+    def agent_run_id(self) -> str:
+        return self.control.agent_run_id
+
+    @property
+    def context_packet_id(self) -> str:
+        return self.control.context_packet_id
+
+    @property
+    def role(self) -> str:
+        return self.control.role
+
+    def assert_node_authorized(
+        self,
+        node: ExecutionNode,
+        *,
+        at: datetime | None = None,
+    ) -> None:
+        self.control.assert_can_invoke(
+            node,
+            source_ids=self.source_ids,
+            entity_refs=(
+                self.entity_refs
+                if node.tool_name in {"business_lookup", "descriptive_analytics"}
+                else ()
+            ),
+            knowledge_base_ids=(
+                (self.knowledge_base_id,)
+                if node.tool_name == "knowledge_search" and self.knowledge_base_id
+                else ()
+            ),
+            document_ids=self.document_ids,
+            attachment_refs=self.attachment_refs,
+            at=at,
+        )
 
 
 class ToolResultEnvelope(BaseModel):
@@ -53,7 +126,26 @@ class ToolResultEnvelope(BaseModel):
     period_start: date | None = None
     period_end: date | None = None
     payload: dict[str, Any] | None = None
+    typed_payload: ToolPayload | None = None
     error_code: str | None = None
+    duration_ms: int = Field(default=0, ge=0)
+    started_at: datetime | None = None
+    completed_at: datetime | None = None
+
+    @model_validator(mode="after")
+    def _execution_timestamps_are_paired(self) -> "ToolResultEnvelope":
+        if (self.started_at is None) != (self.completed_at is None):
+            raise ValueError("tool execution timestamps must be provided together")
+        for value in (self.started_at, self.completed_at):
+            if value is not None and (value.tzinfo is None or value.utcoffset() is None):
+                raise ValueError("tool execution timestamps must be timezone-aware")
+        if (
+            self.started_at is not None
+            and self.completed_at is not None
+            and self.completed_at < self.started_at
+        ):
+            raise ValueError("tool completed_at cannot precede started_at")
+        return self
 
 
 class AgentTool(Protocol):
@@ -73,6 +165,7 @@ class DescriptiveAnalyticsTool:
     async def execute(
         self, node: ExecutionNode, context: ToolExecutionContext
     ) -> ToolResultEnvelope:
+        context.assert_node_authorized(node)
         response = await _maybe_await(
             self._service.analyze(
                 BusinessAnalyticsRequest(
@@ -96,6 +189,15 @@ class DescriptiveAnalyticsTool:
                 source_versions={"analytics": _detail_source_version(response)},
                 error_code=next(iter(warnings), "ANALYTICS_RESULT_EMPTY").upper(),
             )
+        typed_payload = analytics_result_to_aggregate_metrics(result)
+        if not typed_payload.metrics:
+            return _envelope(
+                node,
+                context,
+                status="empty",
+                source_versions={"analytics": _detail_source_version(response)},
+                data_as_of=result.data_as_of,
+            )
         return _envelope(
             node,
             context,
@@ -107,6 +209,7 @@ class DescriptiveAnalyticsTool:
                 "source": response.source.model_dump(mode="json"),
                 "warnings": list(response.warnings),
             },
+            typed_payload=typed_payload,
         )
 
 
@@ -119,6 +222,7 @@ class BusinessLookupTool:
     async def execute(
         self, node: ExecutionNode, context: ToolExecutionContext
     ) -> ToolResultEnvelope:
+        context.assert_node_authorized(node)
         result: DbResultDTO = await anyio.to_thread.run_sync(
             lambda: self._service.query(
                 context.effective_query,
@@ -152,6 +256,7 @@ class BusinessLookupTool:
                 "rows": [list(row) for row in result.rows],
                 "missing_fields": list(result.missing_fields),
             },
+            typed_payload=db_result_to_business_records(result),
         )
 
 
@@ -164,8 +269,18 @@ class KnowledgeSearchTool:
     async def execute(
         self, node: ExecutionNode, context: ToolExecutionContext
     ) -> ToolResultEnvelope:
+        context.assert_node_authorized(node)
+        if context.knowledge_base_id is None:
+            raise ValueError("knowledge search requires a scope-bound knowledge_base_id")
+        if context.document_ids or context.attachment_refs:
+            raise ExecutionScopeViolation("DOCUMENT_FILTER_NOT_ENFORCED")
         pack: EvidencePack = await anyio.to_thread.run_sync(
-            lambda: self._service.retrieve(context.effective_query, context.knowledge_base_id)
+            lambda: self._service.retrieve(
+                context.effective_query,
+                context.knowledge_base_id,
+                period_start=context.period_start,
+                period_end=context.period_end,
+            )
         )
         if not pack.items:
             return _envelope(
@@ -183,6 +298,10 @@ class KnowledgeSearchTool:
             # freshness timestamp. Evidence assembly must treat this as unknown.
             data_as_of=None,
             payload={"citations": [item.model_dump(mode="json") for item in pack.items]},
+            typed_payload=evidence_pack_to_document_excerpts(
+                pack,
+                expected_knowledge_base_id=context.knowledge_base_id,
+            ),
         )
 
 
@@ -192,6 +311,7 @@ class ReportGenerateTool:
     async def execute(
         self, node: ExecutionNode, context: ToolExecutionContext
     ) -> ToolResultEnvelope:
+        context.assert_node_authorized(node)
         return _envelope(
             node,
             context,
@@ -208,6 +328,7 @@ def _envelope(
     source_versions: dict[str, str] | None = None,
     data_as_of: datetime | None = None,
     payload: dict[str, Any] | None = None,
+    typed_payload: ToolPayload | None = None,
     error_code: str | None = None,
 ) -> ToolResultEnvelope:
     return ToolResultEnvelope(
@@ -219,10 +340,11 @@ def _envelope(
         source_versions=source_versions or {},
         data_as_of=data_as_of,
         permission_scope=context.role,
-        entity_refs=context.entity_refs,
+        entity_refs=list(context.entity_refs),
         period_start=context.period_start,
         period_end=context.period_end,
         payload=payload,
+        typed_payload=typed_payload,
         error_code=error_code,
     )
 

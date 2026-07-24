@@ -39,7 +39,10 @@ const savingProfile = ref(false);
 const profileMessage = ref("");
 const profileError = ref("");
 
+const ACTIVITY_PAGE_SIZE = 10;
+const ACTIVITY_FETCH_LIMIT = 200;
 const activity = ref<UserActivity[]>([]);
+const activityPage = ref(1);
 const activityError = ref("");
 
 const preferences = ref<UserPreferences | null>(null);
@@ -75,6 +78,7 @@ const profileDirty = computed(
       profileForm.timezone !== (user.value?.timezone ?? "Asia/Shanghai") ||
       profileForm.language !== (user.value?.language ?? "zh-CN")),
 );
+const displayTimezone = computed(() => profileForm.timezone || user.value?.timezone || "Asia/Shanghai");
 const otherSessionCount = computed(() => sessions.value.filter((item) => !item.is_current).length);
 const canSubmitPassword = computed(
   () =>
@@ -82,6 +86,13 @@ const canSubmitPassword = computed(
     passwordForm.next.length >= 10 &&
     passwordForm.next === passwordForm.confirm,
 );
+const activityTotalPages = computed(() =>
+  Math.max(1, Math.ceil(activity.value.length / ACTIVITY_PAGE_SIZE)),
+);
+const pagedActivity = computed(() => {
+  const start = (activityPage.value - 1) * ACTIVITY_PAGE_SIZE;
+  return activity.value.slice(start, start + ACTIVITY_PAGE_SIZE);
+});
 
 onMounted(load);
 
@@ -102,9 +113,11 @@ async function load(): Promise<void> {
 async function loadActivity(): Promise<void> {
   activityError.value = "";
   try {
-    activity.value = await identityApi.listOwnActivity(20);
+    activity.value = await identityApi.listOwnActivity(ACTIVITY_FETCH_LIMIT);
+    activityPage.value = 1;
   } catch (error) {
     activity.value = [];
+    activityPage.value = 1;
     activityError.value = error instanceof Error ? error.message : "加载操作记录失败。";
   }
 }
@@ -231,6 +244,13 @@ function resetProfile(): void {
   profileError.value = "";
 }
 
+function changeActivityPage(delta: number): void {
+  activityPage.value = Math.min(
+    activityTotalPages.value,
+    Math.max(1, activityPage.value + delta),
+  );
+}
+
 function togglePasswordForm(): void {
   passwordOpen.value = !passwordOpen.value;
   passwordMessage.value = "";
@@ -268,7 +288,35 @@ async function submitPassword(): Promise<void> {
 
 function formatTime(value: string | null): string {
   if (!value) return "从未登录";
-  return value.slice(0, 19).replace("T", " ");
+  const normalized = value.includes("T") ? value : value.replace(" ", "T");
+  const source = /(Z|[+-]\d{2}:\d{2})$/i.test(normalized) ? normalized : `${normalized}Z`;
+  const date = new Date(source);
+  if (Number.isNaN(date.getTime())) return value.slice(0, 19).replace("T", " ");
+
+  try {
+    return formatDateParts(date, displayTimezone.value);
+  } catch {
+    return formatDateParts(date, "Asia/Shanghai");
+  }
+}
+
+function formatDateParts(date: Date, timeZone: string): string {
+  const parts = Object.fromEntries(
+    new Intl.DateTimeFormat("zh-CN", {
+      timeZone,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit",
+      hourCycle: "h23",
+    })
+      .formatToParts(date)
+      .filter((part) => part.type !== "literal")
+      .map((part) => [part.type, part.value]),
+  );
+  return `${parts.year}-${parts.month}-${parts.day} ${parts.hour}:${parts.minute}:${parts.second}`;
 }
 </script>
 
@@ -336,21 +384,29 @@ function formatTime(value: string | null): string {
         <label><span>部门</span><input v-model="profileForm.department" maxlength="128" placeholder="技术部 / 平台组"></label>
         <label>
           <span>时区</span>
-          <select v-model="profileForm.timezone">
-            <option value="Asia/Shanghai">(UTC+08:00) 北京、重庆、香港特别行政区、乌鲁木齐</option>
-            <option value="Asia/Tokyo">(UTC+09:00) 东京、首尔</option>
-            <option value="Asia/Singapore">(UTC+08:00) 新加坡</option>
-            <option value="Europe/London">(UTC+00:00) 伦敦</option>
-            <option value="America/New_York">(UTC-05:00) 纽约</option>
-            <option value="UTC">(UTC+00:00) 协调世界时</option>
-          </select>
+          <AppSelect
+            v-model="profileForm.timezone"
+            :options="[
+              { value: 'Asia/Shanghai', label: '(UTC+08:00) 北京、重庆、香港特别行政区、乌鲁木齐' },
+              { value: 'Asia/Tokyo', label: '(UTC+09:00) 东京、首尔' },
+              { value: 'Asia/Singapore', label: '(UTC+08:00) 新加坡' },
+              { value: 'Europe/London', label: '(UTC+00:00) 伦敦' },
+              { value: 'America/New_York', label: '(UTC-05:00) 纽约' },
+              { value: 'UTC', label: '(UTC+00:00) 协调世界时' },
+            ]"
+            aria-label="时区"
+          />
         </label>
         <label>
           <span>语言</span>
-          <select v-model="profileForm.language">
-            <option value="zh-CN">简体中文</option>
-            <option value="en-US">English</option>
-          </select>
+          <AppSelect
+            v-model="profileForm.language"
+            :options="[
+              { value: 'zh-CN', label: '简体中文' },
+              { value: 'en-US', label: 'English' },
+            ]"
+            aria-label="语言"
+          />
         </label>
         <p class="form-hint">用户名与角色由管理员维护，如需变更请在人员管理中处理。</p>
         <p v-if="profileMessage" class="form-ok">{{ profileMessage }}</p>
@@ -454,28 +510,26 @@ function formatTime(value: string | null): string {
         <h3>偏好设置</h3>
         <label>
           <span>默认知识库</span>
-          <select
-            :value="preferences.default_kb_id ?? ''"
+          <AppSelect
+            :model-value="preferences.default_kb_id ?? ''"
+            :options="[
+              { value: '', label: '不设置' },
+              ...knowledgeBases.map((kb) => ({ value: kb.kb_id, label: kb.name })),
+            ]"
             :disabled="savingPreference !== ''"
-            @change="savePreference('default_kb_id', ($event.target as HTMLSelectElement).value || null)"
-          >
-            <option value="">不设置</option>
-            <option v-for="kb in knowledgeBases" :key="kb.kb_id" :value="kb.kb_id">
-              {{ kb.name }}
-            </option>
-          </select>
+            aria-label="默认知识库"
+            @update:model-value="savePreference('default_kb_id', String($event) || null)"
+          />
         </label>
         <label>
           <span>每页显示数量</span>
-          <select
-            :value="String(preferences.page_size)"
+          <AppSelect
+            :model-value="preferences.page_size"
+            :options="[10, 20, 50, 100].map((size) => ({ value: size, label: `${size} 条` }))"
             :disabled="savingPreference !== ''"
-            @change="savePreference('page_size', Number(($event.target as HTMLSelectElement).value))"
-          >
-            <option v-for="size in [10, 20, 50, 100]" :key="size" :value="String(size)">
-              {{ size }} 条
-            </option>
-          </select>
+            aria-label="每页显示数量"
+            @update:model-value="savePreference('page_size', Number($event))"
+          />
         </label>
         <div class="setting-row">
           <div>
@@ -504,26 +558,65 @@ function formatTime(value: string | null): string {
     <section class="lower-grid">
       <article class="settings-card operation-card">
         <header>
-          <h3>最近操作记录</h3>
-          <button class="ghost-btn" type="button" @click="loadActivity">刷新</button>
+          <div>
+            <h3>最近操作记录</h3>
+            <p v-if="activity.length" class="operation-summary">
+              每页 10 条，当前显示第 {{ activityPage }} / {{ activityTotalPages }} 页，共 {{ activity.length }} 条
+            </p>
+          </div>
+          <button class="ghost-btn compact-btn" type="button" @click="loadActivity">刷新</button>
         </header>
         <p v-if="activityError" class="form-error">{{ activityError }}</p>
-        <table v-else-if="activity.length">
-          <thead>
-            <tr><th>操作内容</th><th>模块</th><th>时间</th><th>结果</th><th>IP 地址</th></tr>
-          </thead>
-          <tbody>
-            <tr v-for="row in activity" :key="row.activity_id">
-              <td>{{ row.detail || row.action }}</td>
-              <td>{{ row.module }}</td>
-              <td>{{ formatTime(row.created_at) }}</td>
-              <td :class="row.outcome === 'ok' ? 'ok' : 'denied'">
-                {{ row.outcome === "ok" ? "成功" : "拒绝" }}
-              </td>
-              <td>{{ row.ip_address || "-" }}</td>
-            </tr>
-          </tbody>
-        </table>
+        <template v-else-if="activity.length">
+          <table>
+            <colgroup>
+              <col class="activity-detail-col">
+              <col class="activity-module-col">
+              <col class="activity-time-col">
+              <col class="activity-outcome-col">
+              <col class="activity-ip-col">
+            </colgroup>
+            <thead>
+              <tr>
+                <th>操作内容</th>
+                <th>模块</th>
+                <th>时间</th>
+                <th>结果</th>
+                <th>IP 地址</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="row in pagedActivity" :key="row.activity_id">
+                <td>{{ row.detail || row.action }}</td>
+                <td>{{ row.module }}</td>
+                <td class="nowrap-cell">{{ formatTime(row.created_at) }}</td>
+                <td :class="row.outcome === 'ok' ? 'ok' : 'denied'">
+                  {{ row.outcome === "ok" ? "成功" : "拒绝" }}
+                </td>
+                <td class="nowrap-cell">{{ row.ip_address || "-" }}</td>
+              </tr>
+            </tbody>
+          </table>
+          <div v-if="activity.length > ACTIVITY_PAGE_SIZE" class="operation-pagination">
+            <button
+              class="ghost-btn compact-btn"
+              type="button"
+              :disabled="activityPage === 1"
+              @click="changeActivityPage(-1)"
+            >
+              上一页
+            </button>
+            <span>第 {{ activityPage }} / {{ activityTotalPages }} 页</span>
+            <button
+              class="ghost-btn compact-btn"
+              type="button"
+              :disabled="activityPage === activityTotalPages"
+              @click="changeActivityPage(1)"
+            >
+              下一页
+            </button>
+          </div>
+        </template>
         <p v-else class="form-hint">暂无操作记录。</p>
       </article>
       </section>
@@ -616,6 +709,10 @@ dd {
 
 .ghost-btn,
 .save-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
   height: 34px;
   border: 1px solid var(--console-border-strong);
   border-radius: 8px;
@@ -623,6 +720,12 @@ dd {
   color: var(--console-text-primary);
   padding: 0 14px;
   font-weight: 650;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.compact-btn {
+  min-width: 64px;
 }
 
 .save-btn {
@@ -722,6 +825,10 @@ dd {
   border-radius: 10px;
 }
 
+.session-list li > div {
+  min-width: 0;
+}
+
 .session-list strong {
   display: flex;
   align-items: center;
@@ -734,6 +841,11 @@ dd {
   margin: 4px 0 0;
   color: var(--console-text-muted);
   font-size: 12px;
+}
+
+.session-list .ghost-btn {
+  flex: 0 0 auto;
+  min-width: 76px;
 }
 
 .session-empty {
@@ -766,7 +878,7 @@ dd {
 
 .lower-grid {
   display: grid;
-  grid-template-columns: 1fr 2fr;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--console-section-gap);
 }
 
@@ -804,6 +916,14 @@ select {
   justify-content: space-between;
   gap: 16px;
   min-height: 58px;
+}
+
+.setting-row > div {
+  min-width: 0;
+}
+
+.setting-row .ghost-btn {
+  flex: 0 0 auto;
 }
 
 .setting-row + .setting-row {
@@ -853,6 +973,19 @@ select {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+.operation-card header h3 {
+  margin-bottom: 0;
+}
+
+.operation-summary {
+  margin: 5px 0 0;
+  color: var(--console-text-muted);
+  font-size: 12px;
+  line-height: 1.5;
 }
 
 .operation-card a {
@@ -865,6 +998,7 @@ table {
   width: 100%;
   border-collapse: collapse;
   font-size: 13px;
+  table-layout: fixed;
 }
 
 th,
@@ -872,11 +1006,50 @@ td {
   border-bottom: 1px solid var(--console-border);
   padding: 10px 12px;
   text-align: left;
+  vertical-align: middle;
 }
 
 th {
   color: var(--console-text-secondary);
   background: #fbfaf5;
+}
+
+td {
+  overflow-wrap: anywhere;
+}
+
+.activity-detail-col {
+  width: 38%;
+}
+
+.activity-module-col {
+  width: 14%;
+}
+
+.activity-time-col {
+  width: 22%;
+}
+
+.activity-outcome-col {
+  width: 10%;
+}
+
+.activity-ip-col {
+  width: 16%;
+}
+
+.nowrap-cell {
+  white-space: nowrap;
+}
+
+.operation-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 14px;
+  color: var(--console-text-muted);
+  font-size: 12px;
 }
 
 @media (max-width: 1360px) {

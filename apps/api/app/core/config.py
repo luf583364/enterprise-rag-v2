@@ -54,6 +54,10 @@ class FeatureFlags(BaseSettings):
     # Exact model/grade/standard identifiers supplement semantic retrieval.
     # Off restores the previous vector-only candidate ordering.
     identifier_hybrid_retrieval: bool = False
+    # Structure-preserving Markdown parser and chunker. Off restores the
+    # legacy TextParser + block-packing path exactly; existing indexes remain
+    # readable but must be rebuilt to gain the new boundaries.
+    markdown_structural_ingestion: bool = False
     db: bool = False
     # Deterministic answer-facing table labels, formats and progressive reveal
     # metadata. It runs only after DB result policy; off emits the legacy table.
@@ -64,8 +68,9 @@ class FeatureFlags(BaseSettings):
     # Same-year compact Chinese date ranges and the bounded "销售数据" alias.
     # Disabled mode refuses the new form instead of widening it to a year.
     compact_date_range_v1: bool = False
-    # Source-cutoff-relative periods shared by top routing, analytics and
-    # report-from-analysis delivery. No wall-clock fallback is permitted.
+    # Domain-governed relative periods: business analytics/reporting use the
+    # source cutoff, while knowledge documents use the request timestamp in
+    # the declared user timezone. Neither path reads an unbound server clock.
     relative_time_v1: bool = False
     observability: bool = False
     # QR-04 typed parent-child lineage. Requires the observability sink; it
@@ -84,6 +89,10 @@ class FeatureFlags(BaseSettings):
     # QR-08 request-scoped authorization intersection. It may only narrow
     # Goals/resources and cannot bypass role, source, row or field policies.
     authorized_scope_grant: bool = False
+    # Admit active logical knowledge bases into the governed source catalog.
+    # Existing role/request intersections still authorize every request; off
+    # restores the static AgentRun YAML registry exactly.
+    dynamic_kb_scope_catalog: bool = False
     # QR-09 actor/session-bound, expiring and bounded clarification state.
     # Off preserves the existing stateless clarification behavior.
     pending_route_state: bool = False
@@ -92,6 +101,13 @@ class FeatureFlags(BaseSettings):
     # QR-11 makes a validated RoutePlan authoritative at the Execution seam.
     # Off is the one-switch rollback to the existing router and execution path.
     route_plan_v1: bool = False
+    # EE-11 stores and serves payload-free Legacy/V1 comparison projections.
+    # Requires SQLite + Observability + typed Trace. Off stops all new
+    # comparison writes/reads without changing chat, Execution or Evidence.
+    execution_evidence_comparison: bool = False
+    # EE-13 passively translates the one already-authorized Legacy result into
+    # Evidence v1. It never invokes a source or reads conversation memory.
+    execution_evidence_shadow: bool = False
     ui: bool = False
     # Read-only, database-backed knowledge-base operations snapshot. It never
     # grants retrieval scope or mutates an index; off makes the console fail
@@ -137,6 +153,10 @@ class Settings(BaseSettings):
     embedding_local_device: str = "cpu"
     embedding_local_files_only: bool = True
     embedding_normalize: bool = True
+    # Markdown ingestion budget. These values are inert unless the structural
+    # Markdown feature flag is enabled.
+    markdown_chunk_target_chars: int = Field(default=800, ge=200, le=4_000)
+    markdown_chunk_overlap_chars: int = Field(default=80, ge=0, le=1_000)
     # App-state persistence (registry / review queue / table facts). Default
     # in-memory keeps tests fast; set persistence_backend=sqlite in .env for a
     # durable store that survives restarts.
@@ -157,6 +177,16 @@ class Settings(BaseSettings):
     # a Settings field so settings dumps/health responses cannot disclose it.
     replay_retention_days: int = Field(default=7, ge=1, le=365)
     replay_encryption_key: SecretStr = Field(default=SecretStr(""), exclude=True)
+    # EE-11 ordinary comparison summaries contain only safe hashes/counts.
+    execution_evidence_comparison_retention_days: int = Field(
+        default=30, ge=1, le=365
+    )
+    # EE-13 hard allowlist. Empty means no capability may enter Shadow even
+    # when the feature switch is enabled.
+    execution_evidence_shadow_capabilities: str = ""
+    # DB results are ignored unless their governed query_meta.db_slot appears
+    # here. Customer/production slots must never be listed during EE-13.
+    execution_evidence_shadow_safe_db_slots: str = ""
     # P4-A observability is append-only JSONL and stays off unless
     # FF_V2_OBSERVABILITY=true. The directory contains no secrets or raw DB slot
     # values; records are sanitized before writing.

@@ -1,0 +1,233 @@
+"""Fail-closed Evidence admission gate over EE-06 normalized candidates."""
+
+from __future__ import annotations
+
+from datetime import datetime
+
+from pydantic import ValidationError
+
+from app.domain.agent_run.evidence import GovernedEvidenceItem
+from app.domain.evidence.candidates import EvidenceCandidate
+from app.domain.evidence.decisions import (
+    AdmissionOutcome,
+    EvidenceAdmissionAuditRecord,
+    EvidenceAdmissionDecision,
+    EvidenceAdmissionPolicy,
+    EvidenceAdmissionResult,
+)
+from app.domain.evidence.freshness import FreshnessAssessment, assess_freshness
+from app.domain.evidence.ports import EvidenceProcessingResult
+from app.domain.evidence.provenance import ProvenanceAssessment, assess_provenance
+from app.domain.query_routing.hashing import canonical_sha256
+
+
+class EvidenceAdmissionError(ValueError):
+    """Stable boundary failure for malformed processing artifacts."""
+
+    def __init__(self, code: str) -> None:
+        self.code = code
+        super().__init__(code)
+
+
+class EvidenceAdmissionGate:
+    def __init__(self, policy: EvidenceAdmissionPolicy) -> None:
+        self._policy = policy
+
+    def admit(
+        self,
+        processing: EvidenceProcessingResult,
+        *,
+        assessed_at: datetime,
+    ) -> EvidenceAdmissionResult:
+        if assessed_at.tzinfo is None or assessed_at.utcoffset() is None:
+            raise EvidenceAdmissionError("EVIDENCE_ASSESSMENT_TIME_NOT_AWARE")
+        validated = self._validate_processing(processing)
+        items: list[GovernedEvidenceItem] = []
+        decisions: list[EvidenceAdmissionDecision] = []
+        audits: list[EvidenceAdmissionAuditRecord] = []
+        for candidate in validated.candidates:
+            provenance = assess_provenance(
+                candidate,
+                self._policy.provenance_policy,
+                assessed_at=assessed_at,
+            )
+            freshness = assess_freshness(
+                candidate,
+                self._policy.freshness_policy,
+                assessed_at=assessed_at,
+            )
+            outcome, reasons = self._decide(
+                candidate,
+                provenance,
+                freshness,
+                assessed_at=assessed_at,
+            )
+            decision, audit = self._records(
+                validated,
+                candidate,
+                provenance,
+                freshness,
+                outcome=outcome,
+                reasons=reasons,
+                assessed_at=assessed_at,
+            )
+            decisions.append(decision)
+            audits.append(audit)
+            if outcome != "rejected":
+                items.append(
+                    GovernedEvidenceItem(
+                        evidence_id=f"evidence-{decision.decision_id.removeprefix('decision-')}",
+                        candidate=candidate,
+                        admission_decision_ref=decision.decision_id,
+                        admission_decision_hash=decision.decision_hash,
+                        provenance_assessment_ref=provenance.assessment_id,
+                        provenance_assessment_hash=provenance.assessment_hash,
+                        freshness_assessment_ref=freshness.assessment_id,
+                        freshness_assessment_hash=freshness.assessment_hash,
+                        admission_limitation_codes=(
+                            reasons if outcome == "accepted_with_limitation" else ()
+                        ),
+                    )
+                )
+        return EvidenceAdmissionResult(
+            processing_result_hash=validated.result_hash,
+            batch_ref=validated.batch_ref,
+            request_ref=validated.request_ref,
+            plan_ref=validated.plan_ref,
+            scope_grant_ref=validated.scope_grant_ref,
+            runtime_ref=validated.runtime_ref,
+            candidate_ids=tuple(item.candidate_id for item in validated.candidates),
+            items=tuple(items),
+            decisions=tuple(decisions),
+            audit_records=tuple(audits),
+            empty_tool_call_ids=validated.empty_tool_call_ids,
+            non_candidate_tool_call_ids=validated.non_candidate_tool_call_ids,
+        )
+
+    @staticmethod
+    def _validate_processing(
+        processing: EvidenceProcessingResult,
+    ) -> EvidenceProcessingResult:
+        try:
+            return EvidenceProcessingResult.model_validate(processing.model_dump())
+        except ValidationError as exc:
+            raise EvidenceAdmissionError(
+                "MALFORMED_EVIDENCE_PROCESSING_RESULT"
+            ) from exc
+
+    def _decide(
+        self,
+        candidate: EvidenceCandidate,
+        provenance: ProvenanceAssessment,
+        freshness: FreshnessAssessment,
+        *,
+        assessed_at: datetime,
+    ) -> tuple[AdmissionOutcome, tuple[str, ...]]:
+        rejection_reasons: list[str] = []
+        limitation_reasons: list[str] = []
+        if (
+            candidate.runtime_ref.policy_snapshot_version
+            != self._policy.required_policy_snapshot_version
+        ):
+            rejection_reasons.append("EVIDENCE_POLICY_SNAPSHOT_MISMATCH")
+        if candidate.scope_grant_ref.expires_at <= assessed_at:
+            rejection_reasons.append("SCOPE_GRANT_EXPIRED_AT_ADMISSION")
+        if candidate.data_classification == "restricted":
+            rejection_reasons.append("RESTRICTED_EVIDENCE_REQUIRES_RESTRICTED_PATH")
+        elif _classification_rank(candidate.data_classification) > _classification_rank(
+            self._policy.maximum_data_classification
+        ):
+            rejection_reasons.append("EVIDENCE_DATA_CLASSIFICATION_NOT_ALLOWED")
+        if provenance.status == "rejected":
+            rejection_reasons.extend(provenance.reason_codes)
+        if freshness.admission_effect == "reject":
+            rejection_reasons.extend(freshness.reason_codes)
+        elif freshness.admission_effect == "accept_with_limitation":
+            limitation_reasons.extend(freshness.reason_codes)
+        if candidate.warning_codes:
+            limitation_reasons.append("CANDIDATE_WARNINGS_PRESENT")
+            limitation_reasons.extend(candidate.warning_codes)
+        if candidate.limitation_codes:
+            limitation_reasons.append("CANDIDATE_LIMITATIONS_PRESENT")
+            limitation_reasons.extend(candidate.limitation_codes)
+        if rejection_reasons:
+            return "rejected", tuple(dict.fromkeys(rejection_reasons))
+        if limitation_reasons:
+            return "accepted_with_limitation", tuple(
+                dict.fromkeys(limitation_reasons)
+            )
+        return "accepted", ("EVIDENCE_ADMITTED",)
+
+    def _records(
+        self,
+        processing: EvidenceProcessingResult,
+        candidate: EvidenceCandidate,
+        provenance: ProvenanceAssessment,
+        freshness: FreshnessAssessment,
+        *,
+        outcome: AdmissionOutcome,
+        reasons: tuple[str, ...],
+        assessed_at: datetime,
+    ) -> tuple[EvidenceAdmissionDecision, EvidenceAdmissionAuditRecord]:
+        fingerprint = canonical_sha256(
+            {
+                "processing_result_hash": processing.result_hash,
+                "candidate_hash": candidate.candidate_hash,
+                "policy_hash": self._policy.policy_hash,
+                "provenance_hash": provenance.assessment_hash,
+                "freshness_hash": freshness.assessment_hash,
+                "outcome": outcome,
+                "reasons": reasons,
+                "decided_at": assessed_at.isoformat(),
+            }
+        )
+        decision_id = f"decision-{fingerprint[:24]}"
+        audit_id = f"evidence-audit-{fingerprint[24:48]}"
+        decision = EvidenceAdmissionDecision(
+            decision_id=decision_id,
+            candidate_id=candidate.candidate_id,
+            candidate_hash=candidate.candidate_hash,
+            outcome=outcome,
+            reason_codes=reasons,
+            audit_ref=audit_id,
+            provenance_assessment_ref=provenance.assessment_id,
+            provenance_assessment_hash=provenance.assessment_hash,
+            freshness_assessment_ref=freshness.assessment_id,
+            freshness_assessment_hash=freshness.assessment_hash,
+            data_classification=candidate.data_classification,
+            policy_id=self._policy.policy_id,
+            policy_version=self._policy.policy_version,
+            policy_hash=self._policy.policy_hash,
+            decided_at=assessed_at,
+        )
+        audit = EvidenceAdmissionAuditRecord(
+            audit_id=audit_id,
+            decision_id=decision_id,
+            request_id=processing.request_ref.request_id,
+            trace_id=processing.request_ref.trace_id,
+            actor_id=processing.request_ref.actor_id,
+            workspace=processing.request_ref.workspace,
+            batch_ref=processing.batch_ref,
+            candidate_id=candidate.candidate_id,
+            candidate_hash=candidate.candidate_hash,
+            tool_call_id=candidate.tool_call_id,
+            node_id=candidate.node_id,
+            grant_id=processing.scope_grant_ref.grant_id,
+            grant_hash=processing.scope_grant_ref.grant_hash,
+            policy_proof_hash=candidate.policy_proof_hash,
+            policy_snapshot_version=processing.runtime_ref.policy_snapshot_version,
+            release_id=processing.runtime_ref.release_id,
+            data_profile_id=processing.runtime_ref.runtime_data_profile_id,
+            data_profile_version=processing.runtime_ref.runtime_data_profile_version,
+            data_classification=candidate.data_classification,
+            outcome=outcome,
+            reason_codes=reasons,
+            provenance_assessment_hash=provenance.assessment_hash,
+            freshness_assessment_hash=freshness.assessment_hash,
+            decided_at=assessed_at,
+        )
+        return decision, audit
+
+
+def _classification_rank(value: str) -> int:
+    return {"internal": 0, "confidential": 1, "restricted": 2}[value]

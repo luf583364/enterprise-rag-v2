@@ -16,10 +16,11 @@ after error, citations not interleaved into answer_delta.
 from __future__ import annotations
 
 import json
+from datetime import datetime
 from enum import Enum
 from typing import Any, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 
 class EventType(str, Enum):
@@ -66,11 +67,28 @@ class ContextEvent(BaseModel):
     inherits_previous_turn: bool = False
 
 
+class RouteClarificationEvent(BaseModel):
+    pending_route_state_id: str = Field(min_length=1, max_length=128)
+    resume_token: str = Field(min_length=24, max_length=512)
+    attempt: int = Field(ge=1)
+    max_attempts: int = Field(ge=1)
+    expires_at: datetime
+
+    @model_validator(mode="after")
+    def _validate_credential(self) -> "RouteClarificationEvent":
+        if self.attempt > self.max_attempts:
+            raise ValueError("clarification attempt exceeds max_attempts")
+        if self.expires_at.tzinfo is None or self.expires_at.utcoffset() is None:
+            raise ValueError("clarification expiry must be timezone-aware")
+        return self
+
+
 class RouteEvent(BaseModel):
     type: Literal[EventType.route] = EventType.route
     route: Literal["doc", "db", "chat", "hybrid", "clarify"]
     reason: str = ""
     flags: dict[str, Any] = Field(default_factory=dict)
+    clarification: RouteClarificationEvent | None = None
 
 
 class RetrievalEvent(BaseModel):
@@ -92,12 +110,23 @@ class TablePresentationMeta(BaseModel):
     row_batch_size: int = Field(default=1, ge=1, le=100)
 
 
+class TableSourceMeta(BaseModel):
+    """Citation-safe source identity for a structured table result."""
+
+    version: Literal["table-source.v1"] = "table-source.v1"
+    source_kind: Literal["database", "analytics"]
+    source_profile: Literal["smoke", "validation_snapshot", "production"]
+    source_id: str = Field(min_length=1, max_length=128)
+    source_name: str | None = Field(default=None, max_length=256)
+
+
 class TableEvent(BaseModel):
     type: Literal[EventType.table] = EventType.table
     columns: list[str]
     rows: list[list[Any]]
     table_name: str | None = None
     presentation: TablePresentationMeta | None = None
+    source: TableSourceMeta | None = None
 
 
 class CitationsEvent(BaseModel):

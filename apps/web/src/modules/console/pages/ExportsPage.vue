@@ -204,11 +204,16 @@ function shortHash(value: string): string {
 
         <template v-else>
           <label class="field-label" for="report-select">报告快照</label>
-          <select id="report-select" v-model="selectedReportId" class="report-select">
-            <option v-for="report in reports" :key="report.report_id" :value="report.report_id">
-              {{ periodLabel(report) }} · {{ report.created_by }}
-            </option>
-          </select>
+          <AppSelect
+            id="report-select"
+            v-model="selectedReportId"
+            class="report-select"
+            :options="reports.map((report) => ({
+              value: report.report_id,
+              label: `${periodLabel(report)} · ${report.created_by}`,
+            }))"
+            aria-label="报告快照"
+          />
 
           <div v-if="selectedReport" class="snapshot-card">
             <div>

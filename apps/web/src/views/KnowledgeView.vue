@@ -20,8 +20,9 @@ import { adminApi } from "@/api/admin";
 import { useAdminStore } from "@/stores/admin";
 import { useAuthStore } from "@/stores/auth";
 import { useDialogueStore } from "@/stores/dialogue";
-import type { AdminFile, AdminKb, IngestionJob } from "@/types/admin";
+import type { AdminFile, AdminKb, FileChunksResponse, IngestionJob } from "@/types/admin";
 import { formatAdminFileUploadTime, formatAdminKbCreatedTime } from "@/utils/adminFileFormat";
+import { mapWithConcurrency } from "@/utils/boundedBatch";
 import {
   ingestionDisplayStage,
   ingestionDisplayStatus,
@@ -48,6 +49,17 @@ interface TaskRow {
   error: string | null;
 }
 
+type UploadQueueStatus = "queued" | "uploading" | "submitted" | "failed";
+
+interface UploadQueueItem {
+  id: string;
+  file: File;
+  company: string;
+  status: UploadQueueStatus;
+  jobId: string | null;
+  error: string | null;
+}
+
 interface KnowledgeSpace extends AdminKb {
   description: string;
   visibility: "个人" | "公共";
@@ -65,11 +77,16 @@ const newKbName = ref("");
 const docCompany = ref("");
 const uploadInputRef = ref<HTMLInputElement | null>(null);
 const dragging = ref(false);
-const uploading = ref(false);
+const uploadQueue = ref<UploadQueueItem[]>([]);
 const showCreateDialog = ref(false);
 const showChunkDialog = ref(false);
 const chunkDialogFileId = ref<string | null>(null);
+const chunkDialogChunks = ref<FileChunksResponse | null>(null);
+const chunkDialogLoading = ref(false);
+const chunkDialogError = ref<string | null>(null);
 const activeJobs = ref<IngestionJob[]>([]);
+const UPLOAD_CONCURRENCY = 3;
+let uploadSequence = 0;
 
 const demoSpaces: KnowledgeSpace[] = [
   {
@@ -100,7 +117,26 @@ const chunkDialogFile = computed(
   () => store.files.find((file) => file.file_id === chunkDialogFileId.value) ?? selectedFile.value,
 );
 const qualityRows = computed(() => Object.entries(store.fileChunks?.quality_stats ?? {}));
+const chunkDialogQualityRows = computed(() => Object.entries(chunkDialogChunks.value?.quality_stats ?? {}));
 const displayError = computed(() => formatAdminError(store.error));
+const uploading = computed(() =>
+  uploadQueue.value.some((item) => item.status === "queued" || item.status === "uploading"),
+);
+const uploadStats = computed(() => ({
+  total: uploadQueue.value.length,
+  queued: uploadQueue.value.filter((item) => item.status === "queued").length,
+  uploading: uploadQueue.value.filter((item) => item.status === "uploading").length,
+  submitted: uploadQueue.value.filter((item) => item.status === "submitted").length,
+  failed: uploadQueue.value.filter((item) => item.status === "failed").length,
+}));
+const uploadSummary = computed(() => {
+  const stats = uploadStats.value;
+  if (!stats.total) return "";
+  if (uploading.value) {
+    return `已提交 ${stats.submitted} / ${stats.total}，上传中 ${stats.uploading}，等待 ${stats.queued}`;
+  }
+  return `共 ${stats.total} 个，已提交处理 ${stats.submitted} 个，失败 ${stats.failed} 个`;
+});
 
 const knowledgeSpaces = computed<KnowledgeSpace[]>(() => {
   if (store.kbs.length === 0) return demoSpaces;
@@ -219,35 +255,110 @@ function openUploadPicker(): void {
 
 function onFileSelected(event: Event): void {
   const input = event.target as HTMLInputElement;
-  const file = input.files?.[0];
-  if (file) void uploadFile(file);
+  const files = Array.from(input.files ?? []);
+  if (files.length) void startUploadBatch(files);
   input.value = "";
 }
 
 function onDrop(event: DragEvent): void {
   dragging.value = false;
-  const file = event.dataTransfer?.files?.[0];
-  if (file) void uploadFile(file);
+  if (uploading.value) return;
+  const files = Array.from(event.dataTransfer?.files ?? []);
+  if (files.length) void startUploadBatch(files);
 }
 
-async function uploadFile(file: File): Promise<void> {
+function onDragOver(): void {
+  if (!uploading.value) dragging.value = true;
+}
+
+async function startUploadBatch(files: File[]): Promise<void> {
   if (!store.selectedKbId) {
     store.error = "请先选择知识库。";
     return;
   }
-  uploading.value = true;
+  const company = docCompany.value.trim();
+  const items = files.map<UploadQueueItem>((file) => ({
+    id: `upload-${Date.now()}-${uploadSequence += 1}`,
+    file,
+    company,
+    status: "queued",
+    jobId: null,
+    error: null,
+  }));
+  uploadQueue.value = items;
+  await submitUploadItems(items);
+  if (docCompany.value.trim() === company) docCompany.value = "";
+}
+
+async function submitUploadItems(items: UploadQueueItem[]): Promise<void> {
+  const kbId = store.selectedKbId;
+  if (!kbId || !items.length) return;
   store.error = null;
-  try {
-    const job = await adminApi.uploadDocument(store.apiKey, store.selectedKbId, file, docCompany.value.trim());
-    docCompany.value = "";
-    upsertJob(job);
-    await store.selectKb(store.selectedKbId);
-    void pollJobUntilDone(job.job_id);
-  } catch (caught) {
-    store.error = caught instanceof Error ? caught.message : String(caught);
-  } finally {
-    uploading.value = false;
+
+  const results = await mapWithConcurrency(items, UPLOAD_CONCURRENCY, async (item) => {
+    patchUploadItem(item.id, { status: "uploading", error: null });
+    try {
+      const job = await adminApi.uploadDocument(store.apiKey, kbId, item.file, item.company);
+      patchUploadItem(item.id, { status: "submitted", jobId: job.job_id });
+      upsertJob(job);
+      void pollJobUntilDone(job.job_id);
+      return job;
+    } catch (caught) {
+      patchUploadItem(item.id, { status: "failed", error: uploadErrorMessage(caught) });
+      throw caught;
+    }
+  });
+
+  const batchMessages: string[] = [];
+  if (store.selectedKbId === kbId) {
+    try {
+      await store.selectKb(kbId);
+    } catch (caught) {
+      batchMessages.push(`文件已提交，但文件列表刷新失败：${uploadErrorMessage(caught)}`);
+    }
   }
+  const failed = results.filter((result) => result.status === "rejected").length;
+  if (failed) {
+    batchMessages.unshift(`批量上传完成：${items.length - failed} 个文件已提交处理，${failed} 个文件失败。失败原因已保留在上传队列中。`);
+  }
+  store.error = batchMessages.length ? batchMessages.join(" ") : null;
+}
+
+async function retryFailedUploads(): Promise<void> {
+  if (uploading.value) return;
+  const failedItems = uploadQueue.value.filter((item) => item.status === "failed");
+  for (const item of failedItems) patchUploadItem(item.id, { status: "queued", error: null });
+  await submitUploadItems(failedItems);
+}
+
+function clearUploadQueue(): void {
+  if (!uploading.value) uploadQueue.value = [];
+}
+
+function patchUploadItem(id: string, patch: Partial<UploadQueueItem>): void {
+  const item = uploadQueue.value.find((candidate) => candidate.id === id);
+  if (item) Object.assign(item, patch);
+}
+
+function uploadStatusLabel(status: UploadQueueStatus): string {
+  return {
+    queued: "等待上传",
+    uploading: "上传中",
+    submitted: "已提交处理",
+    failed: "上传失败",
+  }[status];
+}
+
+function uploadErrorMessage(caught: unknown): string {
+  const normalized = formatAdminError(caught instanceof Error ? caught.message : String(caught)) ?? "上传失败";
+  try {
+    const payload = JSON.parse(normalized) as { detail?: string | { message?: string } };
+    if (typeof payload.detail === "string") return payload.detail;
+    if (payload.detail?.message) return payload.detail.message;
+  } catch {
+    // Non-JSON errors already contain the most useful safe message.
+  }
+  return normalized;
 }
 
 async function pollJobUntilDone(jobId: string, intervalMs = 500, maxAttempts = 320): Promise<void> {
@@ -303,14 +414,34 @@ function toggleEnabled(file: AdminFile): void {
   void lifecycle(() => adminApi.setEnabled(store.apiKey, file.file_id, !file.enabled));
 }
 
-function openChunkDialog(file: AdminFile): void {
+async function openChunkDialog(file: AdminFile): Promise<void> {
   chunkDialogFileId.value = file.file_id;
   showChunkDialog.value = true;
-  void store.selectFile(file.file_id);
+  chunkDialogChunks.value = null;
+  chunkDialogError.value = null;
+  chunkDialogLoading.value = true;
+  try {
+    const chunks = await adminApi.fileChunks(store.apiKey, file.file_id);
+    if (chunkDialogFileId.value === file.file_id) {
+      chunkDialogChunks.value = chunks;
+    }
+  } catch (caught) {
+    if (chunkDialogFileId.value === file.file_id) {
+      chunkDialogError.value = formatAdminError(caught instanceof Error ? caught.message : String(caught));
+    }
+  } finally {
+    if (chunkDialogFileId.value === file.file_id) {
+      chunkDialogLoading.value = false;
+    }
+  }
 }
 
 function closeChunkDialog(): void {
   showChunkDialog.value = false;
+  chunkDialogFileId.value = null;
+  chunkDialogChunks.value = null;
+  chunkDialogError.value = null;
+  chunkDialogLoading.value = false;
 }
 
 function reprocess(file: AdminFile): void {
@@ -375,6 +506,10 @@ function fileSize(file: AdminFile): string {
   const meta = file as FileWithOptionalMeta;
   const bytes = meta.size_bytes ?? meta.file_size ?? meta.size;
   if (typeof bytes !== "number" || Number.isNaN(bytes)) return "-";
+  return fileBytes(bytes);
+}
+
+function fileBytes(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(2)} KB`;
   return `${(bytes / 1024 / 1024).toFixed(2)} MB`;
@@ -535,8 +670,8 @@ function sleep(ms: number): Promise<void> {
 
       <section
         class="upload-panel"
-        :class="{ dragging, disabled: !store.selectedKbId }"
-        @dragover.prevent="dragging = true"
+        :class="{ dragging, disabled: !store.selectedKbId || uploading }"
+        @dragover.prevent="onDragOver"
         @dragleave.prevent="dragging = false"
         @drop.prevent="onDrop"
       >
@@ -544,19 +679,46 @@ function sleep(ms: number): Promise<void> {
           ref="uploadInputRef"
           class="file-input"
           type="file"
+          multiple
           accept=".txt,.md,.pdf,.doc,.docx,.xls,.xlsx,.csv"
           :disabled="!store.selectedKbId || uploading"
           @change="onFileSelected"
         >
         <button class="upload-area" type="button" :disabled="!store.selectedKbId || uploading" @click="openUploadPicker">
           <span><Upload :size="26" /></span>
-          <strong>{{ uploading ? "正在上传并进入处理流程..." : "拖拽文件到这里，或点击上传" }}</strong>
-          <small>支持 txt、md、pdf、doc、docx、xls、xlsx、csv</small>
+          <strong>{{ uploading ? "正在批量上传并提交处理..." : "拖拽多个文件到这里，或点击批量上传" }}</strong>
+          <small>支持多选；txt、md、pdf、doc、docx、xls、xlsx、csv</small>
         </button>
         <label>
           来源公司
           <input v-model="docCompany" type="text" placeholder="可选">
         </label>
+
+        <section v-if="uploadQueue.length" class="upload-queue" aria-live="polite">
+          <header>
+            <div>
+              <strong>本次上传</strong>
+              <span>{{ uploadSummary }}</span>
+            </div>
+            <div class="queue-actions">
+              <button v-if="uploadStats.failed && !uploading" type="button" @click="retryFailedUploads">
+                重试失败项
+              </button>
+              <button type="button" :disabled="uploading" @click="clearUploadQueue">清空记录</button>
+            </div>
+          </header>
+          <ul>
+            <li v-for="item in uploadQueue" :key="item.id">
+              <FileText :size="17" aria-hidden="true" />
+              <span class="queue-file">
+                <strong :title="item.file.name">{{ item.file.name }}</strong>
+                <small>{{ fileBytes(item.file.size) }}</small>
+              </span>
+              <span class="queue-status" :class="item.status">{{ uploadStatusLabel(item.status) }}</span>
+              <small v-if="item.error" class="queue-error" :title="item.error">{{ item.error }}</small>
+            </li>
+          </ul>
+        </section>
       </section>
 
       <section class="workbench-grid">
@@ -740,7 +902,7 @@ function sleep(ms: number): Promise<void> {
         <div class="chunk-dialog-meta">
           <span>
             <small>切片数</small>
-            <strong>{{ store.fileChunks?.chunks.length ?? chunkDialogFile?.chunk_count ?? 0 }}</strong>
+            <strong>{{ chunkDialogChunks?.chunks.length ?? chunkDialogFile?.chunk_count ?? 0 }}</strong>
           </span>
           <span>
             <small>状态</small>
@@ -749,8 +911,16 @@ function sleep(ms: number): Promise<void> {
         </div>
 
         <div class="chunk-dialog-body">
-          <ol v-if="store.fileChunks?.chunks.length" class="chunk-dialog-list">
-            <li v-for="chunk in store.fileChunks.chunks" :key="chunk.chunk_id">
+          <div v-if="chunkDialogQualityRows.length" class="quality-grid chunk-dialog-quality">
+            <div v-for="[key, value] in chunkDialogQualityRows" :key="key">
+              <span>{{ key }}</span>
+              <strong>{{ value }}</strong>
+            </div>
+          </div>
+          <p v-if="chunkDialogLoading" class="empty-text">正在加载切片详情...</p>
+          <p v-else-if="chunkDialogError" class="empty-text danger-text">{{ chunkDialogError }}</p>
+          <ol v-else-if="chunkDialogChunks?.chunks.length" class="chunk-dialog-list">
+            <li v-for="chunk in chunkDialogChunks.chunks" :key="chunk.chunk_id">
               <strong>{{ chunk.chunk_type || "chunk" }} · {{ chunk.source_span || "-" }}</strong>
               <p>{{ chunk.text_preview }}</p>
             </li>
@@ -1294,6 +1464,10 @@ function sleep(ms: number): Promise<void> {
   list-style: none;
 }
 
+.chunk-dialog-quality {
+  margin: 0 0 12px;
+}
+
 .chunk-dialog-list li {
   border: 1px solid var(--kb-border);
   border-radius: 8px;
@@ -1485,6 +1659,147 @@ function sleep(ms: number): Promise<void> {
   height: auto;
   color: var(--kb-muted);
   font-size: 12px;
+}
+
+.upload-panel.disabled .upload-area {
+  opacity: 0.68;
+}
+
+.upload-queue {
+  grid-column: 1 / -1;
+  min-width: 0;
+  border: 1px solid var(--kb-border);
+  border-radius: 10px;
+  background: var(--kb-surface);
+  padding: 12px;
+}
+
+.upload-queue > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+
+.upload-queue > header > div:first-child {
+  display: grid;
+  gap: 3px;
+}
+
+.upload-queue > header strong {
+  color: var(--kb-text);
+  font-size: 13px;
+}
+
+.upload-queue > header span {
+  color: var(--kb-muted);
+  font-size: 11px;
+}
+
+.queue-actions {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.queue-actions button {
+  min-height: 30px;
+  border: 1px solid var(--kb-border);
+  border-radius: 7px;
+  background: #fff;
+  color: var(--kb-sub);
+  padding: 0 10px;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.queue-actions button:hover:not(:disabled) {
+  border-color: var(--kb-border-strong);
+  background: var(--kb-green-soft);
+  color: var(--kb-green);
+}
+
+.queue-actions button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.upload-queue ul {
+  display: grid;
+  gap: 7px;
+  max-height: 240px;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.upload-queue li {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr) auto;
+  gap: 5px 9px;
+  align-items: center;
+  min-width: 0;
+  border-radius: 8px;
+  background: #f8f7f2;
+  padding: 9px 10px;
+  color: var(--kb-sub);
+}
+
+.queue-file {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.queue-file strong,
+.queue-file small,
+.queue-error {
+  overflow-wrap: anywhere;
+}
+
+.queue-file strong {
+  color: var(--kb-text);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.queue-file small {
+  color: var(--kb-muted);
+  font-size: 10px;
+}
+
+.queue-status {
+  border-radius: 999px;
+  background: var(--kb-surface-soft);
+  color: var(--kb-sub);
+  padding: 4px 8px;
+  font-size: 11px;
+  font-weight: 750;
+  white-space: nowrap;
+}
+
+.queue-status.uploading {
+  background: var(--kb-amber-soft);
+  color: var(--kb-amber);
+}
+
+.queue-status.submitted {
+  background: var(--kb-green-soft);
+  color: var(--kb-green);
+}
+
+.queue-status.failed {
+  background: var(--kb-red-soft);
+  color: var(--kb-red);
+}
+
+.queue-error {
+  grid-column: 2 / -1;
+  color: var(--kb-red);
+  font-size: 11px;
+  line-height: 1.45;
 }
 
 .workbench-grid {
@@ -1785,6 +2100,10 @@ td small {
   line-height: 1.55;
 }
 
+.danger-text {
+  color: var(--kb-red);
+}
+
 .task-table table {
   min-width: 900px;
 }
@@ -1854,6 +2173,11 @@ td small {
 
   .kb-summary {
     grid-template-columns: 1fr;
+  }
+
+  .upload-queue > header {
+    align-items: flex-start;
+    flex-direction: column;
   }
 }
 </style>

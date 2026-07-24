@@ -21,7 +21,7 @@ Fire-and-forget like the query log (iron law #9: spans are NOT outbox class).
 from __future__ import annotations
 
 import uuid
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 from app.domain.observability.models import TraceStatus
 
@@ -36,6 +36,7 @@ class SpanRecord(BaseModel):
     trace_id: str  # == request_id
     span_id: str = Field(default_factory=new_span_id)
     parent_span_id: str | None = None
+    linked_parent_span_ids: tuple[str, ...] = ()
     name: str  # chat.context | chat.route | chat.retrieval | chat.answer | db.query
     start_ts: str  # UTC ISO
     end_ts: str
@@ -45,6 +46,13 @@ class SpanRecord(BaseModel):
     release_id: str | None = None
     schema_version: int = SPAN_SCHEMA_VERSION
 
+    @field_validator("linked_parent_span_ids")
+    @classmethod
+    def _linked_parents_are_unique(cls, value: tuple[str, ...]) -> tuple[str, ...]:
+        if len(value) != len(set(value)):
+            raise ValueError("linked parent span ids must be unique")
+        return value
+
     @model_validator(mode="after")
     def _validate_lineage_attributes(self) -> "SpanRecord":
         # Legacy spans intentionally retain their existing aggregate contract.
@@ -53,7 +61,16 @@ class SpanRecord(BaseModel):
         from app.domain.observability.lineage import LINEAGE_STAGE_ORDER, LineageProjection
 
         if self.name not in LINEAGE_STAGE_ORDER:
+            from app.domain.observability.execution_evidence_trace import (
+                EXECUTION_EVIDENCE_SPAN_NAMES,
+                ExecutionEvidenceSpanProjection,
+            )
+
+            if self.name in EXECUTION_EVIDENCE_SPAN_NAMES:
+                ExecutionEvidenceSpanProjection.model_validate(self.attributes)
             return self
+        if self.linked_parent_span_ids:
+            raise ValueError("linear query lineage cannot carry linked parents")
         LineageProjection.model_validate(
             {
                 **self.attributes,

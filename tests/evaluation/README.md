@@ -44,3 +44,15 @@ $py="E:\TraeWorkStation\.venv\Scripts\python.exe"
 ```
 
 当前预期：2 passed（well-formed + coverage）+ N skipped（behavior，待 P1+ 接线）。
+
+## Execution → Evidence EE-01 冻结门禁
+
+`execution_evidence_frozen_eval_v1.jsonl` 不是训练数据，也不保存真实 query。它冻结四层主链中 Execution → Evidence 改造前必须保持的安全行为，并为每个条目绑定已存在的 pytest node ID。
+
+统一运行：
+
+```powershell
+.\apps\api\.venv\Scripts\python.exe .\scripts\quality\run_execution_evidence_baseline.py
+```
+
+门禁包含：固定文件 hash、严格 schema、敏感内容拒绝、16 个能力形态、单次记忆、来源读取上限、guard node 可解析、训练集 exact/normalized/Jaccard 隔离，以及全部真实行为守卫。更新 catalogue 与固定 hash 必须由 owner 审核。

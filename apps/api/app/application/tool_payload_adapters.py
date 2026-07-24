@@ -1,0 +1,168 @@
+"""Pure, single-pass adapters from governed legacy DTOs to v1 typed payloads."""
+
+from __future__ import annotations
+
+from datetime import date, datetime
+from decimal import Decimal
+from typing import Any
+
+from app.domain.agent_run.execution_result import (
+    AggregateMetric,
+    AggregateMetricsPayload,
+    BusinessRecord,
+    BusinessRecordsPayload,
+    DocumentExcerpt,
+    DocumentExcerptsPayload,
+    ScalarValue,
+)
+from app.domain.db.models import DbResultDTO
+from app.domain.analytics.metric_registry import metric_by_id
+from app.domain.analytics.statistical import StructuredAnalysisResult
+from app.domain.query_routing.hashing import canonical_sha256
+from app.domain.retrieval.evidence import EvidencePack
+
+
+def db_result_to_business_records(result: DbResultDTO) -> BusinessRecordsPayload:
+    """Project already-governed DB rows without querying or inferring new fields."""
+
+    columns = tuple(result.columns)
+    records: list[BusinessRecord] = []
+    for index, row in enumerate(result.rows, start=1):
+        if len(row) != len(columns):
+            raise ValueError("DB row width does not match governed columns")
+        values = {column: _safe_scalar(value) for column, value in zip(columns, row)}
+        row_hash = canonical_sha256(
+            {
+                key: str(value) if isinstance(value, Decimal) else value
+                for key, value in values.items()
+            }
+        )[:16]
+        records.append(
+            BusinessRecord(
+                record_id=f"db-row-{index}-{row_hash}",
+                values=values,
+            )
+        )
+    return BusinessRecordsPayload(
+        columns=columns,
+        records=tuple(records),
+        missing_fields=tuple(result.missing_fields),
+    )
+
+
+def analytics_result_to_aggregate_metrics(
+    result: StructuredAnalysisResult,
+) -> AggregateMetricsPayload:
+    """Copy registered metric outputs; never derive values from tables or narrative."""
+
+    if not isinstance(result, StructuredAnalysisResult):
+        raise TypeError("analytics adapter requires StructuredAnalysisResult")
+    metrics: list[AggregateMetric] = []
+    for item in result.kpis:
+        if not isinstance(item, dict) or not str(item.get("metric_id") or "").strip():
+            raise ValueError("analytics KPI requires a registered metric_id")
+        if "value" not in item:
+            raise ValueError("analytics KPI requires an explicit value")
+        metric_id = str(item["metric_id"])
+        try:
+            definition = metric_by_id(metric_id)
+        except KeyError as exc:
+            raise ValueError("analytics KPI metric_id is not registered") from exc
+        explicit_unit = _optional_text(item.get("unit"))
+        if (
+            definition.unit is not None
+            and explicit_unit is not None
+            and explicit_unit != definition.unit
+        ):
+            raise ValueError("analytics KPI unit conflicts with the metric registry")
+        metrics.append(
+            AggregateMetric(
+                metric_id=metric_id,
+                value=_safe_scalar(item.get("value")),
+                # Unit is registry metadata, not a recalculation. An explicit
+                # result unit wins for metrics whose unit is resolved at run time.
+                unit=explicit_unit or definition.unit,
+                previous_value=_safe_scalar(item.get("previous_value")),
+                delta=_safe_scalar(item.get("delta")),
+                delta_pct=_safe_scalar(item.get("delta_pct")),
+                missing_reason=_optional_text(item.get("missing_reason")),
+                previous_missing_reason=_optional_text(
+                    item.get("previous_missing_reason")
+                ),
+            )
+        )
+    if result.row_count > 0 and not metrics:
+        raise ValueError(
+            "analytics result has rows but no aggregate metrics for aggregate_metrics.v1"
+        )
+    if metrics and not result.source_query_ids:
+        raise ValueError("analytics metrics require source query references")
+    return AggregateMetricsPayload(
+        metrics=tuple(metrics),
+        source_query_refs=tuple(str(item) for item in result.source_query_ids),
+        row_count=result.row_count,
+    )
+
+
+def evidence_pack_to_document_excerpts(
+    pack: EvidencePack,
+    *,
+    expected_knowledge_base_id: str,
+) -> DocumentExcerptsPayload:
+    """Copy citation-safe retrieval fields without re-retrieval or raw metadata."""
+
+    excerpts: list[DocumentExcerpt] = []
+    for index, item in enumerate(pack.items, start=1):
+        if item.kb_id != expected_knowledge_base_id:
+            raise ValueError("retrieval result exceeds the requested knowledge base scope")
+        if not item.text.strip():
+            raise ValueError("retrieval result contains an empty document excerpt")
+        identity = canonical_sha256(
+            {
+                "kb_id": item.kb_id,
+                "file_id": item.file_id,
+                "page": item.page,
+                "source_span": item.source_span,
+                "text": item.text,
+            }
+        )[:16]
+        excerpts.append(
+            DocumentExcerpt(
+                excerpt_id=f"excerpt-{index}-{identity}",
+                source_type=item.source_type,
+                text=item.text,
+                knowledge_base_id=item.kb_id,
+                file_id=item.file_id,
+                file_name=item.file_name,
+                page=item.page,
+                sheet_name=item.sheet_name,
+                table_id=item.table_id,
+                row_id=item.row_id,
+                source_span=item.source_span,
+                # Legacy CitationItem.score is the final ranked score. Preserve
+                # that exact value so dual projections remain comparable.
+                retrieval_score=item.score,
+            )
+        )
+    return DocumentExcerptsPayload(
+        excerpts=tuple(excerpts),
+        embedding_fingerprint=pack.embedding_fingerprint or None,
+    )
+
+
+def _safe_scalar(value: Any) -> ScalarValue:
+    if value is None or isinstance(value, (str, int, float, bool)):
+        return value
+    if isinstance(value, Decimal):
+        # Decimal crosses the JSON/TypeScript boundary as an exact string.
+        return str(value)
+    if isinstance(value, (date, datetime)):
+        return value.isoformat()
+    raise TypeError(f"unsupported governed scalar type: {type(value).__name__}")
+
+
+def _optional_text(value: Any) -> str | None:
+    if value is None:
+        return None
+    text = str(value).strip()
+    return text or None

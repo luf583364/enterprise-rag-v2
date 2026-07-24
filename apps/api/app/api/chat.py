@@ -52,6 +52,7 @@ from app.domain.reporting.snapshot import ReportSnapshot
 from app.domain.identity.models import IdentityPrincipal
 from app.domain.observability.replay import ReplayProjectionPolicy
 from app.domain.observability.span import new_span_id
+from app.domain.query_routing.scope_registry_provider import ScopeRegistryContext
 from app.domain.context.session_store import (
     IdempotencyConflict,
     SessionNotFound,
@@ -116,7 +117,14 @@ async def chat(
         root_span_id = new_span_id()
         try:
             ingress = container.legacy_chat_ingress_adapter.to_ingress(request)
-            runtime_snapshot = container.runtime_snapshot_provider.freeze()
+            assert principal is not None
+            runtime_snapshot = container.runtime_snapshot_provider.freeze(
+                ScopeRegistryContext(
+                    actor_id=principal.user_id,
+                    role=principal.role.value,
+                    workspace_preference=ingress.workspace_preference,
+                )
+            )
             query_envelope = container.query_envelope_service.build(
                 ingress,
                 principal=principal,
@@ -231,6 +239,11 @@ async def chat(
         legacy_execution_intent_adapter=getattr(
             container,
             "legacy_execution_intent_adapter",
+            None,
+        ),
+        execution_evidence_shadow=getattr(
+            container,
+            "execution_evidence_shadow",
             None,
         ),
     )

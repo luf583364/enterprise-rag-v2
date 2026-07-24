@@ -70,7 +70,8 @@ const showStatusCard = computed(() =>
         :row-batch-size="payload.lookup.presentation?.row_batch_size ?? 1"
       />
       <p class="business-message__meta">
-        {{ payload.lookup.rows.length }} 条结果 · {{ payload.source.source_profile }} 数据源
+        {{ payload.lookup.rows.length }} 条结果 ·
+        {{ payload.source.source_name ?? payload.source.source_profile }} 数据源
       </p>
     </template>
 

@@ -66,8 +66,8 @@ const enumValues = [
 
     <section class="filter-row" aria-label="字典筛选">
       <input value="" placeholder="搜索字段编码/名称/说明">
-      <select><option>全部分类</option></select>
-      <select><option>全部状态</option></select>
+      <AppSelect :options="[{ value: 'all', label: '全部分类' }]" size="small" aria-label="分类" />
+      <AppSelect :options="[{ value: 'all', label: '全部状态' }]" size="small" aria-label="状态" />
       <button type="button" class="ghost-btn">重置</button>
     </section>
 

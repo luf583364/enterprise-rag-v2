@@ -23,12 +23,23 @@ export interface RenameSessionRequest {
   title: string;
 }
 
+export interface StructuredResultBlockDTO {
+  kind: string;
+  payload: unknown;
+}
+
+export interface MessageStructuredResultDTO {
+  version: "message-structured-result.v1";
+  blocks: StructuredResultBlockDTO[];
+}
+
 export interface MessageDTO {
   message_id: string;
   session_id: string;
   role: "user" | "assistant";
   content: string;
   citations: CitationItem[] | null;
+  structured_result?: MessageStructuredResultDTO | null;
   request_id: string | null;
   ordinal: number | null;
   session_revision: number | null;
@@ -42,6 +53,7 @@ export interface AppendMessageRequest {
   role: "user" | "assistant";
   content: string;
   citations?: CitationItem[] | null;
+  structured_result?: MessageStructuredResultDTO | null;
   request_id?: string | null;
   idempotency_key?: string | null;
   expected_revision?: number | null;

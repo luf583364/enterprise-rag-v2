@@ -126,8 +126,8 @@ function checkTone(check: string): "success" | "danger" | "neutral" {
         <div class="panel-title">
           <h3>索引版本列表</h3>
           <div class="filters">
-            <div class="labeled"><span>知识库：</span><select><option>全部</option></select></div>
-            <div class="labeled"><span>构建状态：</span><select><option>全部</option></select></div>
+            <div class="labeled"><span>知识库：</span><AppSelect :options="[{ value: 'all', label: '全部' }]" size="small" aria-label="知识库" /></div>
+            <div class="labeled"><span>构建状态：</span><AppSelect :options="[{ value: 'all', label: '全部' }]" size="small" aria-label="构建状态" /></div>
             <div class="search"><ConsoleIcon name="search" :size="14" /><input placeholder="搜索版本号"></div>
             <button type="button" class="icon-btn"><ConsoleIcon name="route" :size="15" /></button>
           </div>
@@ -169,7 +169,7 @@ function checkTone(check: string): "success" | "danger" | "neutral" {
         <footer class="table-foot">
           <span>共 26 条</span>
           <div class="pager">
-            <select><option>10 条/页</option></select>
+            <AppSelect :options="[{ value: 10, label: '10 条/页' }]" size="small" fit aria-label="每页条数" />
             <button type="button" class="pg">‹</button>
             <button type="button" class="pg active">1</button>
             <button type="button" class="pg">2</button>

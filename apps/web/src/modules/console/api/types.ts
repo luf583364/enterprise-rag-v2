@@ -1,4 +1,14 @@
 import type { AuditRecord, BadCaseRecord, QueryLogRecord } from "@/types/observability";
+export type {
+  ComparisonRestrictedViewResponse,
+  ComparisonVerdict,
+  ExecutionEvidenceComparisonPage,
+  ExecutionEvidenceComparisonQuery,
+  ExecutionEvidenceComparisonRecord,
+  ExecutionEvidenceComparisonSummary,
+  OrchestrationGraphView,
+  ReplayAccessPurpose,
+} from "@shared/execution-evidence-comparison";
 
 export type PageState = "loading" | "ready" | "empty" | "error" | "permission-denied";
 
@@ -168,7 +178,18 @@ export interface OverviewRouteShare {
   value: number;
 }
 
-export type KbHealthStatus = "healthy" | "degraded" | "stale";
+export type KbHealthStatus =
+  | "ready"
+  | "partial_ready"
+  | "indexing"
+  | "staging_only"
+  | "no_vectors"
+  | "index_unavailable"
+  | "stale"
+  | "needs_attention"
+  | "empty"
+  | "healthy"
+  | "degraded";
 
 export interface OverviewKbHealth {
   kbId: string;
@@ -176,6 +197,15 @@ export interface OverviewKbHealth {
   status: KbHealthStatus;
   fileCount: number;
   indexNote: string;
+  canQuery?: boolean;
+  reason?: string;
+  actionHint?: string | null;
+  activeChunkCount?: number;
+  storedChunkCount?: number;
+  uniqueChunkCount?: number;
+  activeCollection?: string | null;
+  registryCollection?: string | null;
+  stagingCollection?: string | null;
 }
 
 export interface OverviewPayload {
@@ -187,14 +217,36 @@ export interface OverviewPayload {
   kbHealth: OverviewKbHealth[];
 }
 
-export type KnowledgeBaseRuntimeHealth = "healthy" | "indexing" | "degraded" | "empty";
+export type ComparisonCoverageStageCode =
+  | "received"
+  | "routed"
+  | "authorized"
+  | "executed"
+  | "retrieved"
+  | "compared";
+
+export interface ComparisonCoverageStage {
+  code: ComparisonCoverageStageCode;
+  count: number;
+}
+
+export interface ComparisonCoverageResponse {
+  schema_version: "execution-evidence-coverage.v1";
+  query_log_window: number;
+  comparison_records_total: number;
+  stages: ComparisonCoverageStage[];
+  terminal_dispositions: Record<string, number>;
+}
+
+export type KnowledgeBaseRuntimeHealth = KbHealthStatus;
 export type KnowledgeBaseDocumentState =
   | "active"
   | "staged_only"
   | "multi_collection"
   | "missing"
   | "processing"
-  | "failed";
+  | "failed"
+  | "index_unavailable";
 
 export interface KnowledgeBaseCollectionStat {
   collection: string;
@@ -278,7 +330,11 @@ export interface QueryDetail {
 
 // P2-2: auto-screened bad-case candidate (read-only; capturing into the
 // BadCase queue stays a human action outside this endpoint).
-export type BadCandidateReason = "refused" | "no_hits" | "slow";
+export type BadCandidateReason =
+  | "refused"
+  | "no_hits"
+  | "slow"
+  | "evidence_answer_conflict";
 
 export interface BadCandidate extends QueryLogRecord {
   candidate_reason: BadCandidateReason;

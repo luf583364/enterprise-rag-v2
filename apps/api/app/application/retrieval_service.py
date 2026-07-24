@@ -8,6 +8,7 @@ seam). Kept separate from answering so retrieval can be evaluated on its own
 
 from __future__ import annotations
 
+from datetime import date
 from typing import Any, Mapping
 
 from app.domain.retrieval.evidence import EvidencePack
@@ -56,7 +57,14 @@ class RetrievalService:
         company: str | None = None,
         top_k: int | None = None,
         metadata_filter: dict[str, object] | None = None,
+        period_start: date | None = None,
+        period_end: date | None = None,
     ) -> EvidencePack:
+        effective_metadata_filter = _with_period_filter(
+            metadata_filter,
+            period_start=period_start,
+            period_end=period_end,
+        )
         if top_k is not None or self._policy is None:
             effective_top_k = self._default_top_k if top_k is None else max(1, int(top_k))
             pack = self._plan(
@@ -64,7 +72,7 @@ class RetrievalService:
                 kb_id,
                 company=company,
                 top_k=effective_top_k,
-                metadata_filter=metadata_filter,
+                metadata_filter=effective_metadata_filter,
             )
             reranked = self._reranker.rerank(query, pack.items)
             if self._identifier_hybrid_enabled:
@@ -85,7 +93,7 @@ class RetrievalService:
             kb_id,
             company=company,
             top_k=effective_top_k,
-            metadata_filter=metadata_filter,
+            metadata_filter=effective_metadata_filter,
         )
         retrieved = list(pack.items)
         rerank_input = self._selector.for_rerank(retrieved, budget)
@@ -162,3 +170,25 @@ class RetrievalService:
             top_k=top_k,
             metadata_filter=metadata_filter,
         )
+
+
+def _with_period_filter(
+    metadata_filter: dict[str, object] | None,
+    *,
+    period_start: date | None,
+    period_end: date | None,
+) -> dict[str, object] | None:
+    if period_start is None and period_end is None:
+        return metadata_filter
+    if period_start is None or period_end is None or period_end < period_start:
+        raise ValueError("retrieval period must be a complete ordered range")
+    merged = dict(metadata_filter or {})
+    expected = {
+        "start": period_start.isoformat(),
+        "end": period_end.isoformat(),
+    }
+    existing = merged.get("document_date_range")
+    if existing is not None and existing != expected:
+        raise ValueError("retrieval period conflicts with metadata filter")
+    merged["document_date_range"] = expected
+    return merged

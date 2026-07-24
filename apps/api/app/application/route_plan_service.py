@@ -17,7 +17,11 @@ from app.application.route_clarification_service import (
 from app.domain.agent_run.models import ContextPacket
 from app.domain.observability.lineage import LineageProjection, TraceLineageRecorder
 from app.domain.query_routing.hashing import canonical_sha256
-from app.domain.query_routing.pending_state import PendingRouteState
+from app.domain.query_routing.pending_state import (
+    PendingRouteResume,
+    PendingRouteState,
+    PendingRouteStateUnavailable,
+)
 from app.domain.query_routing.query_envelope import QueryEnvelope, RequestedResources
 from app.domain.query_routing.route_plan import (
     ClarificationRequest,
@@ -67,18 +71,26 @@ class RoutePlanService:
         *,
         packet: ContextPacket,
         envelope: QueryEnvelope,
+        continuation: PendingRouteResume | None = None,
         lineage: TraceLineageRecorder | None = None,
     ) -> RoutePlanningResult:
         now = self._clock()
-        previous = (
-            self._clarification.pending_for_packet(
-                envelope=envelope,
-                packet=packet,
-                now=now,
+        try:
+            previous = (
+                self._clarification.pending_for_packet(
+                    envelope=envelope,
+                    packet=packet,
+                    continuation=continuation,
+                    now=now,
+                )
+                if self._pending_enabled and self._clarification is not None
+                else None
             )
-            if self._pending_enabled and self._clarification is not None
-            else None
-        )
+        except PendingRouteStateUnavailable:
+            return RoutePlanningResult(
+                status="failed",
+                reason_codes=("PENDING_ROUTE_STATE_UNAVAILABLE",),
+            )
         routed = self._goal_routing.route(packet=packet, envelope=envelope, lineage=lineage)
         if routed.status == "disabled":
             return RoutePlanningResult(status="disabled", reason_codes=routed.reason_codes)
@@ -90,7 +102,7 @@ class RoutePlanService:
         )
         revision = previous.route_plan_revision + 1 if previous is not None else 1
         lineage_ref = RoutePlanLineage(
-            caused_by_trace_id=(previous.original_trace_id if previous is not None else None),
+            caused_by_trace_id=(previous.causality_trace_id if previous is not None else None),
             resumes_pending_state_id=(previous.pending_state_id if previous is not None else None),
             previous_route_plan_id=(previous.route_plan_id if previous is not None else None),
             previous_route_plan_revision=(
@@ -104,6 +116,7 @@ class RoutePlanService:
             self._clarification.close(
                 previous,
                 reason="CLARIFICATION_ATTEMPTS_EXHAUSTED",
+                now=now,
             )
             plan = self._build_plan(
                 route_plan_id=route_plan_id,
@@ -148,6 +161,8 @@ class RoutePlanService:
             else:
                 issued = self._clarification.advance(
                     previous,
+                    envelope=envelope,
+                    now=now,
                     route_plan_revision=revision,
                     missing_requirements=routed.missing_requirements,
                     resolved_slot_refs=resolved_refs,
@@ -173,6 +188,7 @@ class RoutePlanService:
                     if routed.status == "proceed"
                     else "CLARIFICATION_REJECTED"
                 ),
+                now=now,
             )
         return self._validated(
             plan,

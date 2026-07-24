@@ -68,7 +68,10 @@ def _not_implemented(phase: str) -> HTTPException:
 
 
 @router.get("/overview", response_model=OverviewPayload)
-def overview(container: Container = Depends(get_container)) -> OverviewPayload:
+def overview(
+    container: Container = Depends(get_container),
+    settings: Settings = Depends(get_settings),
+) -> OverviewPayload:
     """Aggregate the workbench landing page from real data:
     - metrics/trend/route_share: derived from observability sink queries
       (application/overview_service.py owns the aggregation rules);
@@ -81,6 +84,16 @@ def overview(container: Container = Depends(get_container)) -> OverviewPayload:
         container.kb_registry,
         container.jobs,
         container.vector_store,
+        kb_runtime_service=KnowledgeBaseRuntimeService(
+            kb_registry=container.kb_registry,
+            job_store=container.jobs,
+            vector_store=container.vector_store,
+            index_registry=container.index_registry,
+            default_collection=container.collection,
+            persistence_backend=settings.persistence_backend,
+            embedding_model=settings.embedding_zhipu_model,
+            embedding_fingerprint=container.embedding_fingerprint,
+        ),
     ).build()
 
 

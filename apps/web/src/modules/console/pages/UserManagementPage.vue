@@ -124,7 +124,16 @@ function messageFor(caught: unknown): string { return caught instanceof Identity
     <section class="directory">
       <header class="toolbar">
         <label class="search"><Search :size="16" /><input v-model="searchText" placeholder="搜索姓名、账号、部门或邮箱"></label>
-        <select v-model="statusFilter"><option value="all">全部状态</option><option value="active">已启用</option><option value="inactive">已停用</option></select>
+        <AppSelect
+          v-model="statusFilter"
+          :options="[
+            { value: 'all', label: '全部状态' },
+            { value: 'active', label: '已启用' },
+            { value: 'inactive', label: '已停用' },
+          ]"
+          size="small"
+          aria-label="用户状态"
+        />
         <button class="refresh" type="button" :disabled="loading" @click="loadUsers"><RefreshCw :size="15" :class="{ spin: loading }" />刷新</button>
       </header>
 
@@ -153,7 +162,15 @@ function messageFor(caught: unknown): string { return caught instanceof Identity
           <label><span>登录账号</span><input v-model="form.username" :disabled="Boolean(editing)" autocomplete="off" placeholder="例如 zhangsan"></label>
           <label><span>显示姓名</span><input v-model="form.display_name" placeholder="人员真实姓名"></label>
           <label v-if="!editing" class="wide"><span>临时密码</span><input v-model="form.password" type="password" autocomplete="new-password" placeholder="至少 10 位，首次登录必须修改"></label>
-          <label><span>角色</span><select v-model="form.role"><option value="admin">系统管理员</option><option value="analyst">分析人员</option><option value="viewer">只读用户</option></select></label>
+          <label><span>角色</span><AppSelect
+            v-model="form.role"
+            :options="[
+              { value: 'admin', label: '系统管理员' },
+              { value: 'analyst', label: '分析人员' },
+              { value: 'viewer', label: '只读用户' },
+            ]"
+            aria-label="角色"
+          /></label>
           <label><span>部门</span><input v-model="form.department" placeholder="选填"></label>
           <label class="wide"><span>邮箱</span><input v-model="form.email" type="email" placeholder="选填"></label>
         </div>

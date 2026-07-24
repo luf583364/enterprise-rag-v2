@@ -7,26 +7,36 @@ event sequence and maps internal results to public DTOs.
 
 from __future__ import annotations
 
+import logging
 import re
 import time
 import uuid
 from collections.abc import AsyncIterator, Mapping
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
-from typing import Any
+from datetime import date, datetime, timezone
+from typing import Any, Literal
 
 import anyio
 from pydantic import BaseModel
 
-from app.api.citations import citation_items_from_evidence
+from app.api.citations import (
+    citation_items_from_db_result,
+    citation_items_from_evidence,
+)
 from app.application.answer_service import (
     AnswerResult,
     AnswerService,
     AnswerStream,
     has_evidence_answer_conflict,
+    query_with_resolved_period,
 )
 from app.application.business_service import BusinessService
 from app.application.db_service import DbService
+from app.application.execution_evidence_shadow import (
+    CapturedCapabilityResult,
+    ExecutionEvidenceShadow,
+    capture_capability_result,
+)
 from app.application.legacy_execution_intent_adapter import (
     LegacyExecutionIntent,
     LegacyExecutionIntentAdapter,
@@ -81,6 +91,7 @@ from app.domain.observability.replay import (
 from app.domain.observability.span import SpanRecord
 from app.domain.query_routing.hashing import canonical_sha256
 from app.domain.query_routing.query_envelope import QueryEnvelope
+from app.domain.query_routing.route_plan import ClarificationRequest
 from app.domain.query.classifier import QueryClass, _wants_model_grade_enumeration, classify_query
 from app.domain.retrieval.evidence import EvidencePack
 from app.domain.routing.router import RouteDecision, decide_route
@@ -94,10 +105,14 @@ from app.schemas.events import (
     ErrorEvent,
     RetrievalEvent,
     RouteEvent,
+    RouteClarificationEvent,
     StartEvent,
     TableEvent,
     TablePresentationMeta,
+    TableSourceMeta,
 )
+
+logger = logging.getLogger(__name__)
 
 _REFUSAL_TEXT = "未在知识库中找到相关信息。"
 _DB_NO_SLOT_TEXT = "缺少查询条件，请提供订单号或商品牌号。"
@@ -249,7 +264,9 @@ async def run_chat_stream(
     route_plan_service: RoutePlanService | None = None,
     route_plan_shadow_compare: RoutePlanShadowCompare | None = None,
     legacy_execution_intent_adapter: LegacyExecutionIntentAdapter | None = None,
+    execution_evidence_shadow: ExecutionEvidenceShadow | None = None,
 ) -> AsyncIterator[BaseModel]:
+    request_started = time.monotonic()
     envelope_request_id = (
         query_envelope.request_context.request_id if query_envelope is not None else None
     )
@@ -270,6 +287,18 @@ async def run_chat_stream(
         enabled=_trace_lineage_enabled(),
         root_span_id=root_span_id,
     )
+    shadow_observations: list[CapturedCapabilityResult] = []
+
+    def capture_shadow_result(capability_id: str, result: Any, duration_ms: int) -> None:
+        if execution_evidence_shadow is None:
+            return
+        shadow_observations.append(
+            capture_capability_result(
+                capability_id,  # type: ignore[arg-type]
+                result,
+                duration_ms=duration_ms,
+            )
+        )
     _record_lineage(
         lineage,
         "request.received",
@@ -404,6 +433,7 @@ async def run_chat_stream(
 
     route_planning: RoutePlanningResult | None = None
     route_plan_failure_code: str | None = None
+    route_plan_failure_detail: str | None = None
     route_plan_latency_ms = 0
     execution_intent: LegacyExecutionIntent | None = None
     if route_plan_service is not None:
@@ -416,27 +446,52 @@ async def run_chat_stream(
                     lambda: route_plan_service.plan(
                         packet=shared_packet,
                         envelope=query_envelope,
+                        continuation=request.clarification_resume,
                         lineage=lineage,
                     )
                 )
-            except Exception:
-                route_plan_failure_code = "ROUTE_PLAN_BUILD_FAILED"
-            finally:
-                route_plan_latency_ms = int(
-                    (time.monotonic() - route_plan_started) * 1000
+            except Exception as exc:
+                logger.exception(
+                    "governed route plan build failed",
+                    extra={"request_id": request_id},
                 )
+                route_plan_failure_code = "ROUTE_PLAN_BUILD_FAILED"
+                route_plan_failure_detail = (
+                    f"ROUTE_PLAN_EXCEPTION_{type(exc).__name__.upper()}"
+                )
+            finally:
+                route_plan_latency_ms = int((time.monotonic() - route_plan_started) * 1000)
 
         if legacy_execution_intent_adapter is not None:
-            if route_planning is None or route_planning.status != "planned" or (
-                route_planning.plan is None
+            if (
+                route_planning is None
+                or route_planning.status != "planned"
+                or (route_planning.plan is None)
             ):
                 async for event in _route_plan_terminal_events(
                     request=request,
                     request_id=request_id,
-                    started=time.monotonic(),
+                    started=request_started,
                     disposition="reject",
                     message="当前请求无法通过受治理路由校验，请稍后重试。",
                     reason=route_plan_failure_code or "ROUTE_PLAN_UNAVAILABLE",
+                    sink=sink,
+                    badcase_store=badcase_store,
+                    release_id=release_id,
+                    terminal_stage="routing",
+                    authorization_outcome="unavailable",
+                    workspace_trace_id=(
+                        str(request.routing_trace_id) if request.routing_trace_id else None
+                    ),
+                    additional_reason_codes=(
+                        route_planning.reason_codes
+                        if route_planning is not None
+                        else (
+                            (route_plan_failure_detail,)
+                            if route_plan_failure_detail is not None
+                            else ()
+                        )
+                    ),
                 ):
                     yield event
                 _compare_route_plan_safely(
@@ -461,10 +516,22 @@ async def run_chat_stream(
                 async for event in _route_plan_terminal_events(
                     request=request,
                     request_id=request_id,
-                    started=time.monotonic(),
+                    started=request_started,
                     disposition=plan_result.disposition,
                     message=message,
                     reason=f"ROUTE_PLAN_{plan_result.disposition.upper()}",
+                    clarification=plan_result.clarification,
+                    sink=sink,
+                    badcase_store=badcase_store,
+                    release_id=release_id,
+                    terminal_stage=(
+                        "authorization" if plan_result.disposition == "reject" else "routing"
+                    ),
+                    authorization_outcome=plan_result.scope.scope_outcome,
+                    workspace_trace_id=(
+                        str(request.routing_trace_id) if request.routing_trace_id else None
+                    ),
+                    additional_reason_codes=route_planning.reason_codes,
                 ):
                     yield event
                 _compare_route_plan_safely(
@@ -482,15 +549,28 @@ async def run_chat_stream(
                 execution_intent = legacy_execution_intent_adapter.adapt(
                     plan=plan_result,
                     grant=route_planning.grant,
+                    envelope=query_envelope,
                 )
             except LegacyExecutionIntentDenied as exc:
                 async for event in _route_plan_terminal_events(
                     request=request,
                     request_id=request_id,
-                    started=time.monotonic(),
+                    started=request_started,
                     disposition="reject",
                     message="当前请求无法进入受治理执行范围。",
                     reason=exc.code,
+                    sink=sink,
+                    badcase_store=badcase_store,
+                    release_id=release_id,
+                    terminal_stage="execution",
+                    authorization_outcome=(
+                        route_planning.grant.scope_outcome
+                        if route_planning.grant is not None
+                        else "unavailable"
+                    ),
+                    workspace_trace_id=(
+                        str(request.routing_trace_id) if request.routing_trace_id else None
+                    ),
                 ):
                     yield event
                 _compare_route_plan_safely(
@@ -504,8 +584,62 @@ async def run_chat_stream(
                     new_latency_ms=route_plan_latency_ms,
                     failure_code=exc.code,
                 )
+                _record_lineage(
+                    lineage,
+                    "legacy.execution.adapted",
+                    LineageProjection(
+                        schema="legacy_execution",
+                        reason="STAGE_FAILED",
+                        status="denied",
+                    ),
+                )
+                return
+            except Exception:
+                failure_code = "LEGACY_EXECUTION_ADAPTER_FAILED"
+                async for event in _route_plan_terminal_events(
+                    request=request,
+                    request_id=request_id,
+                    started=request_started,
+                    disposition="reject",
+                    message="当前请求无法进入受治理执行范围。",
+                    reason=failure_code,
+                    sink=sink,
+                    badcase_store=badcase_store,
+                    release_id=release_id,
+                    terminal_stage="execution",
+                    authorization_outcome=(
+                        route_planning.grant.scope_outcome
+                        if route_planning.grant is not None
+                        else "unavailable"
+                    ),
+                    workspace_trace_id=(
+                        str(request.routing_trace_id) if request.routing_trace_id else None
+                    ),
+                ):
+                    yield event
+                _compare_route_plan_safely(
+                    comparator=route_plan_shadow_compare,
+                    lineage=lineage,
+                    request_id=request_id,
+                    release_id=release_id,
+                    legacy_route_label=_legacy_route_preview(request, shared_packet),
+                    route_planning=route_planning,
+                    legacy_latency_ms=0,
+                    new_latency_ms=route_plan_latency_ms,
+                    failure_code=failure_code,
+                )
+                _record_lineage(
+                    lineage,
+                    "legacy.execution.adapted",
+                    LineageProjection(
+                        schema="legacy_execution",
+                        reason="STAGE_FAILED",
+                        status="error",
+                    ),
+                )
                 return
 
+    execution_role = execution_intent.role if execution_intent is not None else role
     if (execution_intent is not None and execution_intent.route == "business") or (
         execution_intent is None and request.workspace_mode == "business"
     ):
@@ -538,12 +672,16 @@ async def run_chat_stream(
                 query_envelope=query_envelope,
             )
             _record_replay_lineage(lineage, replay)
-            stream = service.stream(
-                request,
-                role=role or "system",
-                context_packet=shared_packet,
-                request_id=request_id,
-            )
+            business_stream_kwargs = {
+                "role": execution_role or "system",
+                "context_packet": shared_packet,
+                "request_id": request_id,
+            }
+            if execution_evidence_shadow is not None:
+                business_stream_kwargs["capability_result_observer"] = (
+                    capture_shadow_result
+                )
+            stream = service.stream(request, **business_stream_kwargs)
             async for event in stream:
                 yield event
             _record_lineage(
@@ -554,6 +692,13 @@ async def run_chat_stream(
                     ref="execution:business",
                     reason="LEGACY_ADAPTED",
                 ),
+            )
+            _record_execution_evidence_shadow_safely(
+                execution_evidence_shadow,
+                shadow_observations,
+                query_envelope=query_envelope,
+                route_planning=route_planning,
+                context_packet=shared_packet,
             )
         except Exception:
             _record_lineage(
@@ -574,6 +719,11 @@ async def run_chat_stream(
         kb_id=request.kb_id,
         release_id=release_id,
         workspace_trace_id=(str(request.routing_trace_id) if request.routing_trace_id else None),
+        authorization_outcome=(
+            route_planning.grant.scope_outcome
+            if route_planning is not None and route_planning.grant is not None
+            else "unavailable"
+        ),
     )
     show_retrieval_progress = (
         request.stream if emit_retrieval_progress is None else emit_retrieval_progress
@@ -1067,6 +1217,8 @@ async def run_chat_stream(
             },
         )
         query_log.route = decision.route
+        query_log.execution_invoked = decision.route in {"doc", "db", "hybrid"}
+        query_log.retrieval_invoked = decision.route in {"doc", "db", "hybrid"}
         query_log.reason_codes = list(decision.reason_codes)
         replay = await _capture_replay_snapshot(
             replay_capture_service,
@@ -1103,6 +1255,13 @@ async def run_chat_stream(
                 span_sink=sink,
                 request_id=request_id,
                 release_id=release_id,
+                period_start=(
+                    execution_intent.period_start if execution_intent is not None else None
+                ),
+                period_end=(
+                    execution_intent.period_end if execution_intent is not None else None
+                ),
+                capability_result_observer=capture_shadow_result,
             ):
                 query_log.observe(event)
                 yield event
@@ -1112,9 +1271,10 @@ async def run_chat_stream(
                 db_service=db_service,
                 request_id=request_id,
                 query_log=query_log,
-                role=role,
+                role=execution_role,
                 span_sink=sink,
                 release_id=release_id,
+                capability_result_observer=capture_shadow_result,
             ):
                 query_log.observe(event)
                 yield event
@@ -1131,9 +1291,16 @@ async def run_chat_stream(
                 query_class=query_class,
                 query_type=query_class.query_type,
                 generator=generator,
-                role=role,
+                role=execution_role,
                 span_sink=sink,
                 release_id=release_id,
+                period_start=(
+                    execution_intent.period_start if execution_intent is not None else None
+                ),
+                period_end=(
+                    execution_intent.period_end if execution_intent is not None else None
+                ),
+                capability_result_observer=capture_shadow_result,
             ):
                 query_log.observe(event)
                 yield event
@@ -1217,6 +1384,13 @@ async def run_chat_stream(
         record=query_record,
     )
     _capture_evidence_answer_conflict(badcase_store, query_record)
+    _record_execution_evidence_shadow_safely(
+        execution_evidence_shadow,
+        shadow_observations,
+        query_envelope=query_envelope,
+        route_planning=route_planning,
+        context_packet=shared_packet,
+    )
 
 
 @dataclass
@@ -1255,6 +1429,23 @@ class _QueryLogState:
     map_partials: int = 0
     refused: bool = False
     reason_codes: list[str] = field(default_factory=list)
+    disposition: Literal["proceed", "clarify", "reject"] = "proceed"
+    terminal_stage: Literal[
+        "routing",
+        "authorization",
+        "execution",
+        "evidence",
+        "analysis",
+        "delivery",
+    ] = "delivery"
+    authorization_outcome: Literal[
+        "full",
+        "partial",
+        "denied",
+        "unavailable",
+    ] = "unavailable"
+    execution_invoked: bool = False
+    retrieval_invoked: bool = False
     standalone_query: str = ""
     answer_parts: list[str] = field(default_factory=list)
     citation_items: list[CitationItem] = field(default_factory=list)
@@ -1264,6 +1455,7 @@ class _QueryLogState:
             self.table_fact_hits = event.table_fact_hits
             self.vector_hits = event.vector_hits
             self.rerank_hits = event.rerank_hits
+            self.retrieval_invoked = event.planner not in {"p1_stub", "route_plan_guard"}
         elif isinstance(event, AnswerDeltaEvent):
             self.answer_parts.append(event.content)
         elif isinstance(event, CitationsEvent):
@@ -1307,6 +1499,11 @@ class _QueryLogState:
             map_partials=self.map_partials,
             refused=self.refused,
             reason_codes=self.reason_codes,
+            disposition=self.disposition,
+            terminal_stage=self.terminal_stage,
+            authorization_outcome=self.authorization_outcome,
+            execution_invoked=self.execution_invoked,
+            retrieval_invoked=self.retrieval_invoked,
             standalone_query=self.standalone_query,
             answer_preview="".join(self.answer_parts),
         )
@@ -1386,6 +1583,42 @@ def _record_query_after_done(sink: ObservabilitySink, record: QueryLogRecord) ->
         return None
 
 
+def _record_execution_evidence_shadow_safely(
+    shadow: ExecutionEvidenceShadow | None,
+    observations: list[CapturedCapabilityResult],
+    *,
+    query_envelope: QueryEnvelope | None,
+    route_planning: Any | None,
+    context_packet: ContextPacket | None,
+) -> None:
+    """Observe the already-produced result without changing Legacy output."""
+
+    if shadow is None or not observations:
+        return
+    try:
+        if route_planning is None or route_planning.status != "planned":
+            return
+        plan = route_planning.plan
+        grant = route_planning.grant
+        if plan is None or grant is None:
+            return
+        for observation in tuple(observations):
+            shadow.observe_best_effort(
+                observation,
+                envelope=query_envelope,
+                route_plan=plan,
+                grant=grant,
+                context_packet=context_packet,
+            )
+    except Exception:
+        # Shadow is observational. A broken adapter/test double must not alter
+        # the existing answer, citation, SSE or query-log path.
+        return
+    finally:
+        # Request-local object references must not outlive this response.
+        observations.clear()
+
+
 def _capture_evidence_answer_conflict(store: Any | None, record: QueryLogRecord) -> None:
     """Persist a detected conflict as pending owner review, never training data."""
 
@@ -1410,6 +1643,71 @@ def _capture_evidence_answer_conflict(store: Any | None, record: QueryLogRecord)
                 "rerank_hits": record.rerank_hits,
                 "reason_codes": list(record.reason_codes),
                 "answer_preview": record.answer_preview,
+                "auto_detected": True,
+                "requires_human_review": True,
+            },
+        )
+    except Exception:
+        return None
+    return None
+
+
+_SYSTEM_TERMINAL_BADCASE_CODES = frozenset(
+    {
+        "ROUTE_PLAN_BUILD_FAILED",
+        "ROUTE_PLAN_PREREQUISITE_MISSING",
+        "ROUTE_PLAN_UNAVAILABLE",
+        "LEGACY_EXECUTION_ADAPTER_FAILED",
+    }
+)
+
+
+def _capture_system_terminal_badcase(
+    store: Any | None,
+    record: QueryLogRecord,
+) -> None:
+    """Auto-capture runtime/contract failures, never ordinary policy denial.
+
+    A legitimate ``SCOPE_NOT_AVAILABLE`` result remains observable but does
+    not enter the review queue.  Contract-integrity failures and unavailable
+    routing infrastructure are review-worthy system defects.
+    """
+
+    if store is None:
+        return None
+    matched = next(
+        (
+            code
+            for code in record.reason_codes
+            if code in _SYSTEM_TERMINAL_BADCASE_CODES or code.startswith("SCOPE_GRANT_")
+        ),
+        None,
+    )
+    if matched is None:
+        return None
+    try:
+        for existing in store.list():
+            if existing.metadata.get("source_request_id") == record.request_id:
+                return None
+        target_module = "execution" if record.terminal_stage == "execution" else "routing"
+        store.capture_pending(
+            record.standalone_query.strip() or record.request_id,
+            label="governed_route_terminal_failure",
+            metadata={
+                "source_request_id": record.request_id,
+                "candidate_reason": "governed_route_terminal_failure",
+                "target_module": target_module,
+                "terminal_stage": record.terminal_stage,
+                "disposition": record.disposition,
+                "authorization_outcome": record.authorization_outcome,
+                "retrieval_invoked": record.retrieval_invoked,
+                "execution_invoked": record.execution_invoked,
+                "route": record.route,
+                "query_type": record.query_type,
+                "kb_id": record.kb_id,
+                "latency_ms": record.latency_ms,
+                "reason_codes": list(record.reason_codes),
+                "trigger_code": matched,
                 "auto_detected": True,
                 "requires_human_review": True,
             },
@@ -1490,8 +1788,7 @@ def _trace_lineage_enabled() -> bool:
     try:
         flags = get_settings().flags
         return bool(
-            getattr(flags, "observability", False)
-            and getattr(flags, "trace_lineage", False)
+            getattr(flags, "observability", False) and getattr(flags, "trace_lineage", False)
         )
     except Exception:
         return False
@@ -1514,9 +1811,17 @@ async def _route_plan_terminal_events(
     request: ChatRequest,
     request_id: str,
     started: float,
-    disposition: str,
+    disposition: Literal["clarify", "reject"],
     message: str,
     reason: str,
+    clarification: ClarificationRequest | None = None,
+    sink: ObservabilitySink,
+    badcase_store: Any | None,
+    release_id: str | None,
+    terminal_stage: Literal["routing", "authorization", "execution"],
+    authorization_outcome: Literal["full", "partial", "denied", "unavailable"],
+    workspace_trace_id: str | None,
+    additional_reason_codes: tuple[str, ...] = (),
 ) -> AsyncIterator[BaseModel]:
     """Return an SSE-compatible refusal without invoking any data tool."""
 
@@ -1534,14 +1839,47 @@ async def _route_plan_terminal_events(
             "execution_skipped": True,
             "reason_codes": [reason],
         },
+        clarification=(
+            RouteClarificationEvent(
+                pending_route_state_id=clarification.pending_route_state_ref,
+                resume_token=clarification.resume_token,
+                attempt=clarification.attempt,
+                max_attempts=clarification.max_attempts,
+                expires_at=clarification.expires_at,
+            )
+            if clarification is not None
+            else None
+        ),
     )
     yield RetrievalEvent(planner="route_plan_guard", table_fact_hits=0, vector_hits=0)
     yield AnswerDeltaEvent(content=message)
     yield CitationsEvent(items=[])
-    yield DoneEvent(
+    done = DoneEvent(
         request_id=request_id,
         latency_ms=int((time.monotonic() - started) * 1000),
     )
+    yield done
+    reason_codes = list(dict.fromkeys((reason, *additional_reason_codes)))
+    record = QueryLogRecord(
+        request_id=request_id,
+        workspace_trace_id=workspace_trace_id,
+        route="route_guard",
+        query_type="route_terminal",
+        kb_id=request.kb_id,
+        release_id=release_id,
+        latency_ms=done.latency_ms,
+        refused=disposition == "reject",
+        reason_codes=reason_codes,
+        disposition=disposition,
+        terminal_stage=terminal_stage,
+        authorization_outcome=authorization_outcome,
+        execution_invoked=False,
+        retrieval_invoked=False,
+        standalone_query=request.message,
+        answer_preview=message,
+    )
+    _record_query_after_done(sink, record)
+    _capture_system_terminal_badcase(badcase_store, record)
 
 
 def _legacy_route_preview(request: ChatRequest, packet: ContextPacket | None) -> str:
@@ -1790,6 +2128,9 @@ async def _run_doc_answer(
     span_sink: Any | None = None,
     request_id: str = "",
     release_id: str | None = None,
+    period_start: date | None = None,
+    period_end: date | None = None,
+    capability_result_observer: Any | None = None,
 ) -> AsyncIterator[BaseModel]:
     if answer_service is None:
         raise RuntimeError("answer service is not configured")
@@ -1801,16 +2142,25 @@ async def _run_doc_answer(
 
     span_started, span_start_ts = _start_span()
     try:
-        results = [
-            _stream_answer_from_service(
+        results = []
+        for query in queries:
+            capability_started = time.monotonic()
+            result = _stream_answer_from_service(
                 answer_service,
                 query,
                 request.kb_id or "",
                 company=company,
                 query_type=query_type,
+                period_start=period_start,
+                period_end=period_end,
             )
-            for query in queries
-        ]
+            results.append(result)
+            if capability_result_observer is not None:
+                capability_result_observer(
+                    "knowledge_search",
+                    result.evidence,
+                    int((time.monotonic() - capability_started) * 1000),
+                )
     except Exception:
         _finish_span(
             span_sink,
@@ -1861,6 +2211,11 @@ async def _run_doc_answer(
     seen_keys: set[tuple[Any, ...]] = set()
     strategy_config = _answer_strategy_config()
     for index, (query, result) in enumerate(zip(queries, results, strict=False), start=1):
+        generation_query = query_with_resolved_period(
+            query,
+            period_start=period_start,
+            period_end=period_end,
+        )
         if labeled:
             prefix = ("\n\n" if index > 1 else "") + f"问题{index}：{query}\n"
             yield AnswerDeltaEvent(content=prefix)
@@ -1872,7 +2227,7 @@ async def _run_doc_answer(
         map_result: MapReduceResult | None = None
         if strategy.strategy == "map_reduce" and not result.refused:
             map_result = await _run_map_reduce_answer(
-                query,
+                generation_query,
                 result.evidence.items,
                 generator or getattr(answer_service, "_generator", None),
                 config=_map_reduce_config(strategy_config),
@@ -1902,7 +2257,10 @@ async def _run_doc_answer(
                 if query_log is not None:
                     query_log.answer_strategy = structured_answer.strategy_id
             elif strategy.strategy == "summary_export":
-                aggregated = _summary_export_answer(query, result.evidence.items)
+                aggregated = _summary_export_answer(
+                    generation_query,
+                    result.evidence.items,
+                )
             elif _wants_model_grade_enumeration(query):
                 aggregated = _model_grade_answer(query, result.evidence.items)
         if aggregated:
@@ -1918,10 +2276,17 @@ async def _run_doc_answer(
                 if chunk.strip():
                     produced = True
                 yield AnswerDeltaEvent(content=chunk)
-            if not produced and not result.refused:
-                fallback = _evidence_summary(result.evidence.items)
-                if fallback:
-                    yield AnswerDeltaEvent(content=fallback)
+            if not produced:
+                if result.refused:
+                    # A completed refusal is still an answer-facing outcome.
+                    # Providers/adapters may legitimately return an empty
+                    # iterator for a refused result; never let that become a
+                    # successful SSE stream with no displayable answer.
+                    yield AnswerDeltaEvent(content=_REFUSAL_TEXT)
+                else:
+                    fallback = _evidence_summary(result.evidence.items)
+                    if fallback:
+                        yield AnswerDeltaEvent(content=fallback)
             _observe_answer_usage(query_log, result)
             if result.evidence_answer_conflict and query_log is not None:
                 if EVIDENCE_ANSWER_CONTRADICTION not in query_log.reason_codes:
@@ -2226,6 +2591,7 @@ async def _run_db_answer(
     role: str | None = None,
     span_sink: Any | None = None,
     release_id: str | None = None,
+    capability_result_observer: Any | None = None,
 ) -> AsyncIterator[BaseModel]:
     if db_service is None:
         raise RuntimeError("db service is not configured")
@@ -2256,6 +2622,12 @@ async def _run_db_answer(
         },
         release_id=release_id,
     )
+    if capability_result_observer is not None:
+        capability_result_observer(
+            "business_lookup",
+            result,
+            int((time.monotonic() - span_started) * 1000),
+        )
     if query_log is not None:
         query_log.db_query_id = str(result.query_meta.get("query_id") or "") or None
         query_log.refused = bool(result.warnings or not result.rows)
@@ -2263,7 +2635,7 @@ async def _run_db_answer(
         yield _table_event_from_db(result)
     async for chunk in _stream_text(_db_answer_text(result)):
         yield AnswerDeltaEvent(content=chunk)
-    yield CitationsEvent(items=_db_citations_from_result(result))
+    yield CitationsEvent(items=citation_items_from_db_result(result))
 
 
 async def _run_hybrid_answer(
@@ -2280,6 +2652,9 @@ async def _run_hybrid_answer(
     role: str | None = None,
     span_sink: Any | None = None,
     release_id: str | None = None,
+    period_start: date | None = None,
+    period_end: date | None = None,
+    capability_result_observer: Any | None = None,
 ) -> AsyncIterator[BaseModel]:
     if answer_service is None:
         raise RuntimeError("answer service is not configured")
@@ -2294,6 +2669,8 @@ async def _run_hybrid_answer(
             request.kb_id or "",
             company=resolution.entities.get("company"),
             query_type=query_type,
+            period_start=period_start,
+            period_end=period_end,
         )
     except Exception:
         _finish_span(
@@ -2322,6 +2699,12 @@ async def _run_hybrid_answer(
         },
         release_id=release_id,
     )
+    if capability_result_observer is not None:
+        capability_result_observer(
+            "knowledge_search",
+            doc_result.evidence,
+            int((time.monotonic() - span_started) * 1000),
+        )
 
     span_started, span_start_ts = _start_span()
     try:
@@ -2354,6 +2737,12 @@ async def _run_hybrid_answer(
         },
         release_id=release_id,
     )
+    if capability_result_observer is not None:
+        capability_result_observer(
+            "business_lookup",
+            db_result,
+            int((time.monotonic() - span_started) * 1000),
+        )
     if query_log is not None:
         query_log.refused = doc_result.refused and bool(db_result.warnings or not db_result.rows)
         query_log.db_query_id = str(db_result.query_meta.get("query_id") or "") or None
@@ -2412,7 +2801,7 @@ async def _run_hybrid_answer(
     citations = (
         [] if doc_result.refused else citation_items_from_evidence(doc_result.evidence.items)
     )
-    citations.extend(_db_citations_from_result(db_result))
+    citations.extend(citation_items_from_db_result(db_result))
     yield CitationsEvent(items=citations)
 
 
@@ -2430,22 +2819,44 @@ def _stream_answer_from_service(
     *,
     company: str | None = None,
     query_type: str = "unknown",
+    period_start: date | None = None,
+    period_end: date | None = None,
 ) -> AnswerStream:
     stream_answer = getattr(answer_service, "stream_answer", None)
     if callable(stream_answer):
         try:
-            return stream_answer(query, kb_id, company=company, query_type=query_type)
+            return stream_answer(
+                query,
+                kb_id,
+                company=company,
+                query_type=query_type,
+                period_start=period_start,
+                period_end=period_end,
+            )
         except TypeError:
-            return stream_answer(query, kb_id, company=company)
+            try:
+                return stream_answer(query, kb_id, company=company, query_type=query_type)
+            except TypeError:
+                return stream_answer(query, kb_id, company=company)
     try:
         result = answer_service.answer(
             query,
             kb_id,
             company=company,
             query_type=query_type,
+            period_start=period_start,
+            period_end=period_end,
         )
     except TypeError:
-        result = answer_service.answer(query, kb_id, company=company)
+        try:
+            result = answer_service.answer(
+                query,
+                kb_id,
+                company=company,
+                query_type=query_type,
+            )
+        except TypeError:
+            result = answer_service.answer(query, kb_id, company=company)
     return AnswerStream(
         evidence=result.evidence,
         chunks=iter([_wire_answer(result)]),
@@ -2514,36 +2925,29 @@ def _table_event_from_db(
         return TableEvent(
             columns=presented.columns,
             rows=presented.rows,
-            table_name=presented.title
-            or str(result.query_meta.get("query_type") or "db_result"),
+            table_name=presented.title or str(result.query_meta.get("query_type") or "db_result"),
             presentation=TablePresentationMeta(),
+            source=_table_source_from_db(result),
         )
     return TableEvent(
         columns=result.columns,
         rows=result.rows,
         table_name=str(result.query_meta.get("query_type") or "db_result"),
+        source=_table_source_from_db(result),
     )
 
 
-def _db_citations_from_result(result: DbResultDTO) -> list[CitationItem]:
-    if not result.rows:
-        return []
-    query_type = str(result.query_meta.get("query_type") or "db_result")
-    return [
-        CitationItem(
-            citation_id=f"db:{query_type}:{index}",
-            source_type="db_row",
-            source_span=f"row:{index}",
-            preview_text=_row_preview(result.columns, row),
-        )
-        for index, row in enumerate(result.rows, start=1)
-    ]
-
-
-def _row_preview(columns: list[str], row: list[Any]) -> str:
-    parts = [f"{column}={value}" for column, value in zip(columns, row, strict=False)]
-    preview = "; ".join(parts)
-    return preview[:240]
+def _table_source_from_db(result: DbResultDTO) -> TableSourceMeta | None:
+    db_slot = str(result.query_meta.get("db_slot") or "").strip()
+    if not db_slot:
+        return None
+    source_name = str(result.query_meta.get("source_name") or db_slot).strip()
+    return TableSourceMeta(
+        source_kind="database",
+        source_profile="production",
+        source_id=db_slot,
+        source_name=source_name,
+    )
 
 
 async def run_chat(
@@ -2584,11 +2988,13 @@ async def chat_response_from_stream(events: AsyncIterator[BaseModel]) -> ChatRes
     table = None
     route = ""
     request_id = ""
+    clarification = None
     async for event in events:
         if isinstance(event, AnswerDeltaEvent):
             answer_parts.append(event.content)
         elif isinstance(event, RouteEvent):
             route = event.route
+            clarification = event.clarification
         elif isinstance(event, TableEvent):
             table = event.model_dump(mode="json")
         elif isinstance(event, CitationsEvent):
@@ -2601,4 +3007,5 @@ async def chat_response_from_stream(events: AsyncIterator[BaseModel]) -> ChatRes
         route=route,
         citations=citations,
         request_id=request_id,
+        clarification=clarification,
     )

@@ -18,10 +18,10 @@ class JsonlRouteComparisonStore:
 
     def append(self, record: RoutePlanComparisonRecord) -> None:
         payload = record.model_dump(mode="json")
+        line = json.dumps(payload, ensure_ascii=False, separators=(",", ":")) + "\n"
         with self._lock:
             with self._path.open("a", encoding="utf-8", newline="\n") as handle:
-                handle.write(json.dumps(payload, ensure_ascii=False, separators=(",", ":")))
-                handle.write("\n")
+                handle.write(line)
 
     def read(self) -> list[RoutePlanComparisonRecord]:
         if not self._path.exists():

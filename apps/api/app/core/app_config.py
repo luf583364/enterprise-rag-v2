@@ -111,6 +111,7 @@ class AppConfig(BaseModel):
     working_memory: dict[str, Any] = Field(default_factory=dict)
     query_policy: dict[str, Any] = Field(default_factory=dict)
     answer_strategy: dict[str, Any] = Field(default_factory=dict)
+    execution_evidence_shadow: dict[str, Any] = Field(default_factory=dict)
     agent_run: dict[str, Any] = Field(default_factory=dict)
     goal_registry: GoalRegistryConfig = Field(default_factory=GoalRegistryConfig)
     databases: dict[str, DatabaseSlotConfig] = Field(default_factory=dict)

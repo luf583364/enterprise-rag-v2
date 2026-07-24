@@ -30,6 +30,7 @@ const citations = computed<CitationItem[]>(() => props.latestAssistant?.citation
 const hasTrace = computed(() =>
   Boolean(
     props.trace.requestId ||
+    props.trace.workspaceTraceId ||
     props.trace.startedAt ||
     props.trace.context ||
     props.trace.route ||
@@ -59,28 +60,65 @@ const isDatabaseRoute = computed(() => props.trace.route?.route === "db");
 const hasAnswerOutput = computed(() =>
   Boolean(props.latestAssistant?.content.trim() || props.latestAssistant?.table),
 );
+const terminalFailure = computed(
+  () =>
+    Boolean(props.trace.error || props.latestAssistant?.status === "error") ||
+    [
+      "capability_not_ready",
+      "source_binding_not_ready",
+      "permission_denied",
+      "source_unavailable",
+      "failed",
+    ].includes(
+      props.latestAssistant?.business?.status ?? "",
+    ),
+);
+const executionDone = computed(() => {
+  if (terminalFailure.value) return false;
+  if (isDatabaseRoute.value) {
+    return Boolean(
+      props.latestAssistant?.table ||
+        (!props.isStreaming &&
+          props.latestAssistant?.status === "complete" &&
+          props.trace.latencyMs !== null),
+    );
+  }
+  return Boolean(props.trace.retrieval);
+});
+const executionFailed = computed(
+  () => Boolean(props.trace.route) && terminalFailure.value && !executionDone.value,
+);
 const steps = computed(() => [
   {
     label: "理解问题",
-    done: Boolean(
-      props.trace.context || props.trace.route || props.trace.retrieval || props.trace.latencyMs,
-    ),
+    done: Boolean(props.trace.context),
+    failed: false,
     active: props.isStreaming && !props.trace.context,
   },
   {
     label: "查询规划",
-    done: Boolean(props.trace.route || props.trace.retrieval || props.trace.latencyMs),
+    done: Boolean(props.trace.route),
+    failed: false,
     active: props.isStreaming && Boolean(props.trace.context) && !props.trace.route,
   },
   {
     label: isDatabaseRoute.value ? "数据查询" : "检索召回",
-    done: Boolean(props.trace.retrieval || props.trace.latencyMs),
-    active: props.isStreaming && Boolean(props.trace.route) && !props.trace.retrieval,
+    done: executionDone.value,
+    failed: executionFailed.value,
+    active:
+      props.isStreaming &&
+      Boolean(props.trace.route) &&
+      !executionDone.value &&
+      !executionFailed.value,
   },
   {
     label: "生成答案",
-    done: props.latestAssistant?.status === "complete",
-    active: props.isStreaming && hasAnswerOutput.value,
+    done:
+      !terminalFailure.value &&
+      props.latestAssistant?.status === "complete" &&
+      hasAnswerOutput.value,
+    failed: terminalFailure.value,
+    active: props.isStreaming && executionDone.value && !terminalFailure.value,
   },
 ]);
 const runningSeconds = computed(() => {
@@ -93,7 +131,7 @@ const finalLatency = computed(() =>
   props.trace.latencyMs !== null ? `${(props.trace.latencyMs / 1000).toFixed(2)}s` : "",
 );
 const processStatus = computed(() => {
-  if (props.trace.error || props.latestAssistant?.status === "error") {
+  if (terminalFailure.value) {
     return { label: "失败", tone: "error" };
   }
   if (props.isStreaming || props.latestAssistant?.status === "streaming") {
@@ -254,15 +292,18 @@ function sourceMeta(item: CitationItem): string {
           v-for="step in steps"
           :key="step.label"
           class="step-row"
-          :class="{ done: step.done, active: step.active }"
+          :class="{ done: step.done, active: step.active, failed: step.failed }"
         >
           <span class="step-icon">
             <AppIcon v-if="step.done" name="check" :size="13" />
+            <AppIcon v-else-if="step.failed" name="x" :size="13" />
             <i v-else-if="step.active" class="spinner" aria-hidden="true" />
             <i v-else class="wait-dot" aria-hidden="true" />
           </span>
           <span>{{ step.label }}</span>
-          <small>{{ step.done ? "完成" : step.active ? "处理中" : "等待" }}</small>
+          <small>{{
+            step.done ? "完成" : step.failed ? "失败" : step.active ? "处理中" : "等待"
+          }}</small>
         </div>
         <dl class="trace-grid">
           <div v-if="finalLatency || runningSeconds">
@@ -280,6 +321,10 @@ function sourceMeta(item: CitationItem): string {
           <div v-if="trace.requestId">
             <dt>请求ID</dt>
             <dd>{{ trace.requestId }}</dd>
+          </div>
+          <div v-if="trace.workspaceTraceId">
+            <dt>路由追踪ID</dt>
+            <dd>{{ trace.workspaceTraceId }}</dd>
           </div>
         </dl>
         <p v-if="badCaseHint" class="badcase-hint">{{ badCaseHint }}</p>
@@ -521,9 +566,18 @@ function sourceMeta(item: CitationItem): string {
   color: #2f6d55;
 }
 
+.step-row.failed {
+  color: #a84943;
+}
+
 .step-row.done .step-icon {
   background: #e1f0e7;
   color: #2f7b5d;
+}
+
+.step-row.failed .step-icon {
+  background: #f9e7e4;
+  color: #a84943;
 }
 
 .step-row.active .step-icon {

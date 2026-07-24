@@ -80,6 +80,9 @@ export class SseParser {
     }
     if (payload.type === "table") {
       validateTablePresentation(payload);
+      validateTableSource(payload);
+    } else if (payload.type === "route") {
+      validateRouteClarification(payload);
     }
     this.enforceSequence(payload);
     return payload;
@@ -106,6 +109,25 @@ export class SseParser {
   }
 }
 
+function validateRouteClarification(event: Extract<ChatEvent, { type: "route" }>): void {
+  const clarification = event.clarification;
+  if (clarification === null || clarification === undefined) return;
+  if (
+    typeof clarification.pending_route_state_id !== "string" ||
+    !clarification.pending_route_state_id ||
+    typeof clarification.resume_token !== "string" ||
+    clarification.resume_token.length < 24 ||
+    !Number.isInteger(clarification.attempt) ||
+    !Number.isInteger(clarification.max_attempts) ||
+    clarification.attempt < 1 ||
+    clarification.attempt > clarification.max_attempts ||
+    typeof clarification.expires_at !== "string" ||
+    Number.isNaN(Date.parse(clarification.expires_at))
+  ) {
+    throw new SseContractError("Invalid route clarification credential");
+  }
+}
+
 function validateTablePresentation(event: Extract<ChatEvent, { type: "table" }>): void {
   const meta = event.presentation;
   if (meta === null || meta === undefined) return;
@@ -119,6 +141,24 @@ function validateTablePresentation(event: Extract<ChatEvent, { type: "table" }>)
     meta.row_batch_size > 100
   ) {
     throw new SseContractError("Invalid table presentation metadata");
+  }
+}
+
+function validateTableSource(event: Extract<ChatEvent, { type: "table" }>): void {
+  const source = event.source;
+  if (source === null || source === undefined) return;
+  if (
+    source.version !== "table-source.v1" ||
+    !["database", "analytics"].includes(source.source_kind) ||
+    !["smoke", "validation_snapshot", "production"].includes(source.source_profile) ||
+    typeof source.source_id !== "string" ||
+    !source.source_id ||
+    source.source_id.length > 128 ||
+    (source.source_name !== null &&
+      source.source_name !== undefined &&
+      (typeof source.source_name !== "string" || source.source_name.length > 256))
+  ) {
+    throw new SseContractError("Invalid table source metadata");
   }
 }
 

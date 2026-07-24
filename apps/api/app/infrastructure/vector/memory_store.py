@@ -18,6 +18,7 @@ from app.infrastructure.embedding.base import (
     ensure_embedding_count,
 )
 from app.infrastructure.vector.base import ScoredRecord, VectorRecord, VectorStore
+from app.domain.retrieval.document_date import matches_document_date_range
 from app.domain.retrieval.identifiers import identifier_match_fraction
 
 
@@ -42,6 +43,10 @@ def _matches(metadata: dict[str, Any], where: dict[str, Any] | None) -> bool:
     if not where:
         return True
     for key, value in where.items():
+        if key == "document_date_range":
+            if not matches_document_date_range(metadata, value):
+                return False
+            continue
         if key == "enabled" and value is True and key not in metadata:
             continue
         if metadata.get(key) != value:

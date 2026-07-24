@@ -12,6 +12,7 @@ from pydantic import BaseModel, ConfigDict
 from app.domain.agent_run.models import ContextPacket
 from app.domain.db.slots import extract_slots
 from app.domain.query_routing.pending_state import (
+    PendingRouteResume,
     PendingRouteState,
     PendingRouteStateStore,
     PendingRouteStateUnavailable,
@@ -82,6 +83,8 @@ class RouteClarificationService:
             original_trace_id=envelope.request_context.trace_id,
             route_plan_id=route_plan_id,
             route_plan_revision=route_plan_revision,
+            current_request_id=envelope.request_context.request_id,
+            current_trace_id=envelope.request_context.trace_id,
             unresolved_goal_types=tuple(sorted(set(unresolved_goal_types))),
             resolved_slot_refs=tuple(sorted(set(resolved_slot_refs))),
             missing_requirements=tuple(sorted(set(missing_requirements))),
@@ -101,6 +104,7 @@ class RouteClarificationService:
         *,
         envelope: QueryEnvelope,
         packet: ContextPacket,
+        continuation: PendingRouteResume | None,
         now: datetime,
     ) -> PendingRouteState | None:
         state = self._store.find_open(
@@ -109,10 +113,28 @@ class RouteClarificationService:
             now=now,
         )
         if state is None:
+            if continuation is not None:
+                raise PendingRouteStateUnavailable("pending state unavailable")
             return None
-        if _is_clarification_response(packet, state.missing_requirements):
-            return state
-        self.close(state, reason="NEW_QUESTION_REPLACED_PENDING")
+        if continuation is None:
+            reason = (
+                "CONTINUATION_CREDENTIAL_MISSING"
+                if _is_clarification_response(packet, state.missing_requirements)
+                else "NEW_QUESTION_REPLACED_PENDING"
+            )
+            self.close(state, reason=reason, now=now)
+            return None
+        resumed = self.resume_with_token(
+            pending_state_id=continuation.pending_route_state_id,
+            resume_token=continuation.resume_token,
+            envelope=envelope,
+            now=now,
+        )
+        if resumed.pending_state_id != state.pending_state_id:
+            raise PendingRouteStateUnavailable("pending state unavailable")
+        if _is_clarification_response(packet, resumed.missing_requirements):
+            return resumed
+        self.close(resumed, reason="NEW_QUESTION_REPLACED_PENDING", now=now)
         return None
 
     def resume_with_token(
@@ -137,6 +159,8 @@ class RouteClarificationService:
         self,
         state: PendingRouteState,
         *,
+        envelope: QueryEnvelope,
+        now: datetime,
         route_plan_revision: int,
         missing_requirements: tuple[str, ...],
         resolved_slot_refs: tuple[str, ...],
@@ -145,9 +169,24 @@ class RouteClarificationService:
     ) -> IssuedPendingRouteState:
         if state.attempt >= state.max_attempts:
             raise PendingRouteStateUnavailable("clarification attempts exhausted")
+        if route_plan_revision != state.route_plan_revision + 1:
+            raise ValueError("successor route_plan_revision must increment by one")
+        if (
+            state.actor_id != envelope.actor_context.actor_id
+            or state.conversation_session_id
+            != envelope.conversation_context.conversation_session_id
+        ):
+            raise PendingRouteStateUnavailable("pending state unavailable")
         token = self._token_factory()
-        updated = state.model_copy(
+        successor_id = self._state_id_factory()
+        if successor_id == state.pending_state_id:
+            raise ValueError("successor pending_state_id must be unique")
+        candidate = state.model_copy(
             update={
+                "pending_state_id": successor_id,
+                "previous_pending_state_id": state.pending_state_id,
+                "current_request_id": envelope.request_context.request_id,
+                "current_trace_id": envelope.request_context.trace_id,
                 "route_plan_revision": route_plan_revision,
                 "attempt": state.attempt + 1,
                 "missing_requirements": tuple(sorted(set(missing_requirements))),
@@ -156,14 +195,39 @@ class RouteClarificationService:
                 "authorized_scope_grant_ref": grant_ref,
                 "resume_token_hash": hash_resume_token(token),
                 "status": "open",
+                "close_reason": None,
+                "created_at": now,
             }
         )
-        self._store.replace(updated, expected_state_hash=state.state_hash)
+        # model_copy(update=...) is intentionally followed by full validation:
+        # Pydantic does not validate update values on its own, while a stored
+        # revision must satisfy the same contract as a newly issued snapshot.
+        updated = PendingRouteState.model_validate(candidate.model_dump(mode="json"))
+        self._store.supersede(
+            state,
+            updated,
+            expected_state_hash=state.state_hash,
+        )
         return IssuedPendingRouteState(state=updated, resume_token=token)
 
-    def close(self, state: PendingRouteState, *, reason: str) -> PendingRouteState:
-        closed = state.model_copy(update={"status": "closed", "close_reason": reason})
-        self._store.replace(closed, expected_state_hash=state.state_hash)
+    def close(
+        self,
+        state: PendingRouteState,
+        *,
+        reason: str,
+        now: datetime | None = None,
+    ) -> PendingRouteState:
+        closed = PendingRouteState.model_validate(
+            state.model_copy(
+                update={"status": "closed", "close_reason": reason}
+            ).model_dump(mode="json")
+        )
+        self._store.mark_terminal(
+            state,
+            status="closed",
+            expected_state_hash=state.state_hash,
+            closed_at=now or datetime.now(state.created_at.tzinfo),
+        )
         return closed
 
 

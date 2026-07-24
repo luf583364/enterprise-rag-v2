@@ -19,6 +19,7 @@ import {
   TriangleAlert,
 } from "@lucide/vue";
 
+import WorkspaceIdentityActions from "@/components/WorkspaceIdentityActions.vue";
 import { getOverview } from "@/modules/console/api";
 import type { OverviewPayload } from "@/modules/console/api/types";
 import { useAuthStore } from "@/stores/auth";
@@ -164,7 +165,7 @@ const recentKbs = computed(() =>
     ...kb,
     desc: `${kb.fileCount} 个文件 · ${kb.indexNote || "暂无索引说明"}`,
     icon: index === 0 ? BookOpen : BarChart3,
-    tone: kb.status === "healthy" ? "green" : kb.status === "degraded" ? "orange" : "blue",
+    tone: kb.canQuery || ["ready", "partial_ready", "stale", "healthy"].includes(kb.status) ? "green" : ["indexing"].includes(kb.status) ? "blue" : "orange",
   })),
 );
 
@@ -172,7 +173,7 @@ const systemItems = computed(() => {
   const data = overview.value;
   if (!data) return [];
 
-  const healthyCount = data.kbHealth.filter((item) => item.status === "healthy").length;
+  const healthyCount = data.kbHealth.filter((item) => item.canQuery || ["ready", "partial_ready", "stale", "healthy"].includes(item.status)).length;
   const indexedCount = data.kbHealth.length;
   const pendingCount = data.pendingBadCases.length;
   const requestCount = data.trend.reduce((sum, item) => sum + item.requests, 0);
@@ -235,6 +236,7 @@ function openDialogue(question = quickQuestion.value): void {
       <div />
       <div class="top-actions" aria-label="首页工具">
         <span class="live-source">运行数据</span>
+        <WorkspaceIdentityActions />
       </div>
     </header>
 
@@ -406,7 +408,7 @@ function openDialogue(question = quickQuestion.value): void {
 .top-actions {
   display: flex;
   align-items: center;
-  gap: 24px;
+  gap: 16px;
 }
 
 .live-source {

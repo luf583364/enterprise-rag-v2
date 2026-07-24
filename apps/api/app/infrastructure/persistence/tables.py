@@ -191,6 +191,7 @@ class MessageRow(Base):
     role: Mapped[str] = mapped_column(String(16))  # user|assistant
     content: Mapped[str] = mapped_column(Text, default="")
     citations_json: Mapped[list[Any] | None] = mapped_column(JSON, nullable=True)
+    structured_result_json: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
     request_id: Mapped[str | None] = mapped_column(String(64), nullable=True)  # → trace lookup
     ordinal: Mapped[int | None] = mapped_column(Integer, nullable=True)
     idempotency_key: Mapped[str | None] = mapped_column(String(128), nullable=True)
@@ -458,6 +459,29 @@ class RestrictedReplayAccessAuditRow(Base):
     outcome: Mapped[str] = mapped_column(String(16), index=True)
     reason_code: Mapped[str] = mapped_column(String(64))
     created_at: Mapped[str] = mapped_column(String(64), index=True)
+
+
+class ExecutionEvidenceComparisonRow(Base):
+    """EE-11 payload-free Legacy/V1 comparison and optional safe graph."""
+
+    __tablename__ = "execution_evidence_comparisons"
+
+    comparison_id: Mapped[str] = mapped_column(String(80), primary_key=True)
+    request_id: Mapped[str] = mapped_column(String(64), index=True)
+    trace_id: Mapped[str] = mapped_column(String(64), index=True)
+    agent_run_id: Mapped[str] = mapped_column(String(80), index=True)
+    verdict: Mapped[str] = mapped_column(String(40), index=True)
+    comparability: Mapped[str] = mapped_column(String(24), index=True)
+    release_id: Mapped[str] = mapped_column(String(80), index=True)
+    runtime_data_profile_id: Mapped[str] = mapped_column(String(80), index=True)
+    capability_ids_json: Mapped[list[str]] = mapped_column(JSON, default=list)
+    data_control_block_count: Mapped[int] = mapped_column(Integer, default=0)
+    latency_delta_ms: Mapped[int] = mapped_column(Integer, default=0)
+    record_hash: Mapped[str] = mapped_column(String(80))
+    record_json: Mapped[dict[str, Any]] = mapped_column(JSON)
+    graph_json: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
+    created_at: Mapped[str] = mapped_column(String(64), index=True)
+    expires_at: Mapped[str] = mapped_column(String(64), index=True)
 
 
 class PendingRouteStateRow(Base):

@@ -162,9 +162,13 @@ async function runAnalyticsTurn(
     diagnostics.request_id = requestId;
     if (!diagnostics.request_id) diagnostics.request_id = data.trace_id ?? "";
 
+    // Clarifications returned by the analytics endpoint are authoritative only
+    // when the analytics planner actually selected its clarify capability.
+    // Other capabilities belong to the governed chat route even if the
+    // analytics probe attached generic clarification suggestions.
     if (
       data.decision.capability !== "descriptive_analytics" &&
-      !(data.clarifications?.length ?? 0)
+      data.decision.capability !== "clarify"
     ) {
       return runChatTurn(request, options, "business", routing);
     }
@@ -267,8 +271,8 @@ async function runChatTurn(
         source:
           workspaceMode === "knowledge"
             ? knowledgeSource(request.kbId ?? null)
-            : table || capability === "business_lookup"
-              ? smokeSource(null)
+            : table
+              ? tableSource(table)
               : noDataSource(),
         diagnostics: {
           request_id: requestId,
@@ -391,13 +395,24 @@ function withWorkspaceRoute(
   return payload;
 }
 
-function smokeSource(dataAsOf: string | null): BusinessSourceMetadata {
+function tableSource(table: TableEvent): BusinessSourceMetadata {
+  const source = table.source;
+  if (!source) {
+    return {
+      source_profile: "unknown",
+      freshness: "本次结果未携带数据源标识",
+      data_as_of: null,
+      limitations: ["后端表格事件未提供受治理数据源元数据。"],
+      production_binding_enabled: false,
+    };
+  }
   return {
-    source_profile: "smoke",
-    freshness: dataAsOf ? `截至 ${dataAsOf}` : "功能验证数据",
-    data_as_of: dataAsOf,
-    limitations: ["测试数据，仅用于功能验证，不代表真实业务数据。", "生产销售分析数据源尚未启用。"],
-    production_binding_enabled: false,
+    source_profile: source.source_profile,
+    source_name: source.source_name?.trim() || source.source_id,
+    freshness: "本次受治理查询结果",
+    data_as_of: null,
+    limitations: [],
+    production_binding_enabled: source.source_profile === "production",
   };
 }
 

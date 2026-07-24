@@ -36,9 +36,9 @@ const featureGroups: FeatureToggle[] = [
         <h3>基础设置</h3>
         <p>配置平台的基本运行环境与日志级别。</p>
         <div class="form-grid">
-          <label>环境 <select><option>生产环境</option></select></label>
-          <label>时区 <select><option>(GMT+08:00) Asia/Shanghai</option></select></label>
-          <label>日志级别 <select><option>INFO</option></select><small>建议生产环境使用 INFO 级别。</small></label>
+          <label>环境 <AppSelect :options="[{ value: 'production', label: '生产环境' }]" aria-label="环境" /></label>
+          <label>时区 <AppSelect :options="[{ value: 'Asia/Shanghai', label: '(GMT+08:00) Asia/Shanghai' }]" aria-label="时区" /></label>
+          <label>日志级别 <AppSelect :options="[{ value: 'info', label: 'INFO' }]" aria-label="日志级别" /><small>建议生产环境使用 INFO 级别。</small></label>
         </div>
       </article>
 
@@ -61,11 +61,11 @@ const featureGroups: FeatureToggle[] = [
         <h3>模型配置</h3>
         <p>配置大语言模型及相关参数，影响生成与理解能力。</p>
         <div class="form-grid two">
-          <label>主模型 <select><option>gpt-4o</option></select></label>
+          <label>主模型 <AppSelect :options="[{ value: 'gpt-4o', label: 'gpt-4o' }]" aria-label="主模型" /></label>
           <label>超时时间（秒）<input value="60"></label>
-          <label>重排模型 <select><option>bge-reranker-large</option></select></label>
+          <label>重排模型 <AppSelect :options="[{ value: 'bge-reranker-large', label: 'bge-reranker-large' }]" aria-label="重排模型" /></label>
           <label>重试次数 <input value="2"></label>
-          <label>Embedding 模型 <select><option>text-embedding-3-large</option></select></label>
+          <label>Embedding 模型 <AppSelect :options="[{ value: 'text-embedding-3-large', label: 'text-embedding-3-large' }]" aria-label="Embedding 模型" /></label>
         </div>
       </article>
 
@@ -86,7 +86,7 @@ const featureGroups: FeatureToggle[] = [
         <h3>安全设置</h3>
         <div class="form-grid two">
           <label>API Key <span class="key-input"><input value="sk-****************edc1"><button type="button">重置</button></span></label>
-          <label>脱敏策略 <select><option>标准脱敏</option></select><small>对敏感信息进行脱敏处理与展示</small></label>
+          <label>脱敏策略 <AppSelect :options="[{ value: 'standard', label: '标准脱敏' }]" aria-label="脱敏策略" /><small>对敏感信息进行脱敏处理与展示</small></label>
           <label class="switch-line">审计日志开关 <span class="switch on" /><small>记录用户操作与系统事件</small></label>
         </div>
       </article>

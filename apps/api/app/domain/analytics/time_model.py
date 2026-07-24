@@ -57,6 +57,13 @@ _FULL_DATE_RANGE_RE = re.compile(
     r"(?:到|至|[-~])\s*"
     r"((?:19|20)\d{2})\s*年\s*(\d{1,2})\s*月\s*(\d{1,2})\s*日?"
 )
+_ISO_DATE_RE = re.compile(
+    r"(?<!\d)((?:19|20)\d{2})[-/.](\d{1,2})[-/.](\d{1,2})(?!\d)"
+)
+_CHINESE_DATE_RE = re.compile(
+    r"((?:19|20)\d{2})\s*年\s*(\d{1,2})\s*月\s*(\d{1,2})\s*(?:日|号)?"
+)
+_MONTH_DAY_RE = re.compile(r"(?<!\d)(\d{1,2})\s*月\s*(\d{1,2})\s*(?:日|号)")
 _SAME_YEAR_DATE_RANGE_RE = re.compile(
     r"((?:19|20)\d{2})\s*年\s*(\d{1,2})\s*月\s*(\d{1,2})\s*(?:日|号)?\s*"
     r"(?:到|至|[-~])\s*"
@@ -108,6 +115,7 @@ _CHINESE_NUMBERS = {
 _RELATIVE_PERIOD_TOKENS = (
     "今天",
     "昨天",
+    "前天",
     "本周",
     "上周",
     "本月",
@@ -132,7 +140,9 @@ def resolve_time_expression(
 ) -> TimeResolution:
     """Parse only approved deterministic period forms.
 
-    The reference date is the governed source cutoff, never wall-clock today.
+    The reference date is supplied by the owning domain: business operations
+    use their governed source cutoff, while knowledge retrieval uses the
+    request timestamp projected into the declared user timezone.
     """
 
     normalized = text.strip()
@@ -164,6 +174,32 @@ def resolve_time_expression(
         # Fail closed while the capability is disabled. Falling through to the
         # generic year parser would silently widen 03-05..03-10 to all of 2020.
         return TimeResolution(granularity=granularity, missing_slots=["time_range"])
+
+    explicit_date = _ISO_DATE_RE.search(normalized) or _CHINESE_DATE_RE.search(
+        normalized
+    )
+    if explicit_date:
+        target = _safe_date(
+            int(explicit_date.group(1)),
+            int(explicit_date.group(2)),
+            int(explicit_date.group(3)),
+        )
+        return TimeResolution(
+            time_range=TimeRange(period_type="day", start=target, end=target),
+            granularity=granularity,
+        )
+
+    month_day = _MONTH_DAY_RE.search(normalized)
+    if month_day:
+        target = _safe_date(
+            reference_date.year,
+            int(month_day.group(1)),
+            int(month_day.group(2)),
+        )
+        return TimeResolution(
+            time_range=TimeRange(period_type="day", start=target, end=target),
+            granularity=granularity,
+        )
 
     years = [int(value) for value in _YEAR_RE.findall(normalized)]
     if _is_explicit_comparison(normalized) and len(years) >= 2:
@@ -326,7 +362,7 @@ def _resolve_relative_period(
     reference_date: date,
     granularity: TimeGranularity | None,
 ) -> TimeResolution | None:
-    """Resolve approved relative periods against a governed source cutoff."""
+    """Resolve approved relative periods against a domain-governed reference."""
 
     if "去年同期" in text:
         shifted_end = _shift_year(reference_date, -1)
@@ -415,6 +451,12 @@ def _resolve_relative_period(
                 start=reference_date - timedelta(days=reference_date.weekday()),
                 end=reference_date,
             ),
+            granularity=granularity,
+        )
+    if "前天" in text:
+        target = reference_date - timedelta(days=2)
+        return TimeResolution(
+            time_range=TimeRange(period_type="day", start=target, end=target),
             granularity=granularity,
         )
     if "昨天" in text:

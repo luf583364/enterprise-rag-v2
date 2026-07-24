@@ -30,6 +30,12 @@ def _frozen_inputs(frozen: Path) -> list[str]:
         query = value.get("query") if isinstance(value, dict) else value
         if isinstance(query, str):
             out.append(query)
+            continue
+        # EE-01 stores only non-sensitive semantic shapes. They still form an
+        # isolation boundary and must not silently disappear from promotion.
+        query_shape = payload.get("query_shape")
+        if isinstance(query_shape, str):
+            out.append(query_shape)
     return out
 
 

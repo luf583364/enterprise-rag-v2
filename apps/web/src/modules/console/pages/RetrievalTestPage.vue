@@ -41,9 +41,9 @@ const checks = [
     </ConsolePageHeader>
 
     <section class="query-card">
-      <label>知识库选择 <select><option>企业产品知识库（prod）</option></select></label>
+      <label>知识库选择 <AppSelect :options="[{ value: 'prod', label: '企业产品知识库（prod）' }]" aria-label="知识库选择" /></label>
       <label class="wide">查询输入 <input value="如何申请产品试用？需要哪些条件？"></label>
-      <label>Top-K <select><option>10</option></select></label>
+      <label>Top-K <AppSelect :options="[{ value: 10, label: '10' }]" aria-label="Top-K" /></label>
       <label class="switch-field">重排（Rerank）<span class="switch on" /></label>
       <div class="mode">
         <span class="active">向量</span><span>BM25</span><span>混合</span>
@@ -77,7 +77,7 @@ const checks = [
       <article class="panel metrics">
         <header>
           <strong>检索效果指标</strong>
-          <select><option>QA_试用申请（2025-05-10）</option></select>
+          <AppSelect :options="[{ value: 'qa-trial-2025-05-10', label: 'QA_试用申请（2025-05-10）' }]" size="small" fit aria-label="评测集" />
         </header>
         <div class="metric-mini-grid">
           <MetricCard

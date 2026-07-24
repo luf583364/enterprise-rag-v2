@@ -410,37 +410,50 @@ function statusTone(status: RunStatus): "success" | "warning" | "danger" | "neut
 
           <label>
             数据集
-            <select v-model="form.datasetId">
-              <option v-for="dataset in payload?.options.datasets" :key="dataset.id" :value="dataset.id">
-                {{ dataset.name }} · {{ dataset.size }} cases
-              </option>
-            </select>
+            <AppSelect
+              v-model="form.datasetId"
+              :options="(payload?.options.datasets ?? []).map((dataset) => ({
+                value: dataset.id,
+                label: `${dataset.name} · ${dataset.size} cases`,
+              }))"
+              aria-label="数据集"
+            />
           </label>
           <label>
             Index
-            <select v-model="form.indexId">
-              <option v-for="index in readyIndexes" :key="index.id" :value="index.id">
-                {{ index.name }} ({{ index.status }})
-              </option>
-            </select>
+            <AppSelect
+              v-model="form.indexId"
+              :options="readyIndexes.map((index) => ({
+                value: index.id,
+                label: `${index.name} (${index.status})`,
+              }))"
+              aria-label="Index"
+            />
           </label>
           <p v-if="selectedIndex" class="field-note">{{ selectedIndex.summary }}</p>
           <label>
             Baseline
-            <select v-model="form.baselineId">
-              <option v-for="baseline in payload?.options.baselines" :key="baseline.id" :value="baseline.id">
-                {{ baseline.name }}
-              </option>
-            </select>
+            <AppSelect
+              v-model="form.baselineId"
+              :options="(payload?.options.baselines ?? []).map((baseline) => ({
+                value: baseline.id,
+                label: baseline.name,
+              }))"
+              aria-label="Baseline"
+            />
           </label>
           <p v-if="selectedBaseline" class="field-note">{{ selectedBaseline.summary }}</p>
           <div class="mini-grid">
             <label>
               Router
-              <select v-model="form.routerMode">
-                <option value="two-stage">two-stage</option>
-                <option value="doc-first">doc-first</option>
-              </select>
+              <AppSelect
+                v-model="form.routerMode"
+                :options="[
+                  { value: 'two-stage', label: 'two-stage' },
+                  { value: 'doc-first', label: 'doc-first' },
+                ]"
+                aria-label="Router"
+              />
             </label>
             <label>
               TopK
@@ -449,18 +462,26 @@ function statusTone(status: RunStatus): "success" | "warning" | "danger" | "neut
           </div>
           <label>
             Reranker
-            <select v-model="form.reranker">
-              <option value="bge-reranker">bge-reranker</option>
-              <option value="none">disabled</option>
-            </select>
+            <AppSelect
+              v-model="form.reranker"
+              :options="[
+                { value: 'bge-reranker', label: 'bge-reranker' },
+                { value: 'none', label: 'disabled' },
+              ]"
+              aria-label="Reranker"
+            />
           </label>
           <label>
             Model
-            <select v-model="form.generatorModel">
-              <option value="glm-main">GLM main</option>
-              <option value="ollama-fallback">Ollama fallback</option>
-              <option value="extractive">Extractive baseline</option>
-            </select>
+            <AppSelect
+              v-model="form.generatorModel"
+              :options="[
+                { value: 'glm-main', label: 'GLM main' },
+                { value: 'ollama-fallback', label: 'Ollama fallback' },
+                { value: 'extractive', label: 'Extractive baseline' },
+              ]"
+              aria-label="Model"
+            />
           </label>
           <button type="button" class="primary full" :disabled="isRunning" @click="runExperiment">
             {{ isRunning ? "运行中..." : "运行实验" }}

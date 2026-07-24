@@ -60,9 +60,9 @@ const requestBody = `{
 
     <section class="filter-card">
       <label>时间范围 <input value="2025-05-17 00:00:00  ~  2025-05-17 23:59:59"></label>
-      <label>模块 <select><option>全部</option></select></label>
-      <label>角色 <select><option>全部</option></select></label>
-      <label>结果 <select><option>全部</option></select></label>
+      <label>模块 <AppSelect :options="[{ value: 'all', label: '全部' }]" size="small" aria-label="模块" /></label>
+      <label>角色 <AppSelect :options="[{ value: 'all', label: '全部' }]" size="small" aria-label="角色" /></label>
+      <label>结果 <AppSelect :options="[{ value: 'all', label: '全部' }]" size="small" aria-label="结果" /></label>
       <label>搜索 <input placeholder="搜索 request_id"></label>
     </section>
 
@@ -96,7 +96,7 @@ const requestBody = `{
             </tbody>
           </table>
         </div>
-        <footer>共 1,842 条 <span>‹</span><b>1</b><span>2</span><span>3</span><span>4</span><span>5</span><span>...</span><span>185</span><span>›</span><select><option>10 条/页</option></select></footer>
+        <footer>共 1,842 条 <span>‹</span><b>1</b><span>2</span><span>3</span><span>4</span><span>5</span><span>...</span><span>185</span><span>›</span><AppSelect :options="[{ value: 10, label: '10 条/页' }]" size="small" fit aria-label="每页条数" /></footer>
       </main>
 
       <aside class="detail-panel">
