@@ -6,3 +6,4 @@ export * from "./workspace-routing";
 export * from "./execution-evidence-comparison";
 export * from "./analysis-shadow-comparison";
 export * from "./analysis-directive";
+export * from "./analysis-shadow-evaluation";

@@ -255,7 +255,8 @@ def test_alembic_empty_database_upgrade_head_adds_content_hash(tmp_path: Path):
     assert _has_report_artifact_provenance(db_path)
     assert _has_report_pdf_artifact_state(db_path)
     assert _has_owned_session_messages(db_path)
-    assert _alembic_version(db_path) == "20260722_0018"
+    assert _has_analysis_shadow_control_tables(db_path)
+    assert _alembic_version(db_path) == "20260725_0020"
 
 
 def test_alembic_existing_baseline_stamp_upgrade_adds_content_hash(tmp_path: Path):
@@ -271,7 +272,8 @@ def test_alembic_existing_baseline_stamp_upgrade_adds_content_hash(tmp_path: Pat
     assert _has_identity_tables(db_path)
     assert _has_report_artifact_provenance(db_path)
     assert _has_report_pdf_artifact_state(db_path)
-    assert _alembic_version(db_path) == "20260722_0018"
+    assert _has_analysis_shadow_control_tables(db_path)
+    assert _alembic_version(db_path) == "20260725_0020"
 
 
 def test_report_artifact_provenance_migration_downgrade_and_upgrade(tmp_path: Path):
@@ -284,6 +286,20 @@ def test_report_artifact_provenance_migration_downgrade_and_upgrade(tmp_path: Pa
     assert not _has_report_artifact_provenance(db_path)
     command.upgrade(cfg, "head")
     assert _has_report_artifact_provenance(db_path)
+
+
+def test_analysis_shadow_review_migration_downgrade_and_upgrade(tmp_path: Path):
+    db_path = tmp_path / "analysis-shadow-review.db"
+    cfg = _alembic_config(db_path)
+    command.upgrade(cfg, "head")
+
+    assert _has_analysis_shadow_control_tables(db_path)
+    command.downgrade(cfg, "20260724_0019")
+    inspector = inspect(make_engine(f"sqlite:///{db_path}"))
+    assert "analysis_shadow_comparisons" in set(inspector.get_table_names())
+    assert "analysis_shadow_reviews" not in set(inspector.get_table_names())
+    command.upgrade(cfg, "head")
+    assert _has_analysis_shadow_control_tables(db_path)
 
 
 def _job_store(backend: str, tmp_path: Path):
@@ -409,6 +425,38 @@ def _has_identity_tables(db_path: Path) -> bool:
         and {"username", "password_hash", "role", "is_active"}.issubset(user_columns)
         and {"phone", "position", "timezone", "language"}.issubset(user_columns)
         and {"token_hash", "user_id", "expires_at", "revoked_at"}.issubset(session_columns)
+    )
+
+
+def _has_analysis_shadow_control_tables(db_path: Path) -> bool:
+    engine = make_engine(f"sqlite:///{db_path}")
+    inspector = inspect(engine)
+    tables = set(inspector.get_table_names())
+    if not {
+        "analysis_shadow_comparisons",
+        "analysis_shadow_reviews",
+    }.issubset(tables):
+        return False
+    review_columns = {
+        column["name"]
+        for column in inspector.get_columns("analysis_shadow_reviews")
+    }
+    review_unique = {
+        constraint["name"]
+        for constraint in inspector.get_unique_constraints("analysis_shadow_reviews")
+    }
+    return {
+        "review_id",
+        "comparison_id",
+        "revision",
+        "judgement",
+        "fault_layers_json",
+        "reviewer_actor_id",
+        "record_hash",
+        "record_json",
+        "expires_at",
+    }.issubset(review_columns) and (
+        "uq_analysis_shadow_reviews_comparison_id" in review_unique
     )
 
 

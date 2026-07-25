@@ -595,3 +595,19 @@ Directive 和 Evidence 仍停留在请求内受控制品边界。关闭
 Legacy 答案、引用、SSE、RoutePlan 和数据控制均不改变。详细合同与架构审计见
 `docs/api/analysis_directive_v1.md` 和
 `docs/architecture/current_runtime_architecture_2026-07-24.md`。
+# AN-06 Analysis Shadow 评估与人工复核（2026-07-25）
+
+当 AN-04 已为某次请求保存 `AnalysisShadowComparisonRecord` 后，AN-06 管理接口在
+读取时运行确定性评估器。评估器只读取该记录的 Routing Directive、Evidence
+统计、Verified Snapshot、Claim 引用和比较矩阵，不读取原始文档/数据库，不调用
+模型。结果分为 Routing、Evidence、Analysis、Delivery 四项；Delivery 固定等待
+人工判断。
+
+管理员在 Analysis Shadow 工作台填写 better/equivalent/worse、问题归属层和备注。
+服务端从管理员身份写入 reviewer，写前审计，使用 revision 防止覆盖他人复核。
+记录保存在 application control DB 的独立 `analysis_shadow_reviews` 表中，不会自动
+进入 train/golden，也不会改变用户收到的答案。
+
+离线 `scripts/smoke/analysis_shadow_pilot_gate.py` 只以 SQLite read-only 模式读取
+Comparison 与 Review。Owner 未显式声明最小样本和最大失败率时，输出
+`INCOMPLETE`，不能作为切流依据。

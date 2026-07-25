@@ -166,3 +166,23 @@ Restricted Replay 分别存储。它们能通过 request/trace ID 关联，但�
 4. 经 Owner 审核后，将 V2 Analysis 切入主链。
 5. 统一 Verified Snapshot v2 和 DeliveryPlan v2。
 6. 最后将 ChatService 编排替换为 LangGraph adapter。
+# 2026-07-25 增量：AN-06 Shadow Evaluation
+
+第六批在既有 `AnalysisShadowComparisonRecord` 之后增加三个严格分离的控制节点：
+
+```text
+Analysis Shadow Comparison (不可变安全投影)
+              |
+              v
+Deterministic Evaluation (纯函数、无 IO、无 LLM)
+              |
+       +------+------+
+       |             |
+       v             v
+Admin Human Review   Offline Pilot Gate
+(控制库+审计)        (只读控制库)
+```
+
+该增量不进入 `Query Routing -> Execution -> Evidence -> Analysis` 用户主链，不查询
+任何数据源，不创建第二个 Analysis orchestrator。未来迁移 LangGraph 时，这三个
+边界可分别成为消费/产出版本化状态的 node；现有 DTO 即 graph state 的稳定端口。

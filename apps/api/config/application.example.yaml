@@ -78,6 +78,8 @@ feature_flags:
   analysis_shadow_v1: false
   # AN-05 Routing 正式 AnalysisDirective；依赖 QueryEnvelope/GoalRouting/RoutePlan，只发布语义意图和安全引用，不读取 Evidence；安全模板默认关闭。
   analysis_directive_v1: false
+  # AN-06 Analysis Shadow 确定性评估与人工复核；依赖 Analysis Shadow/SQLite/Observability，安全模板默认关闭。
+  analysis_shadow_review_v1: false
   # QR-06 可信请求信封；依赖认证会话和运行版本，只冻结安全引用且不访问客户库；关闭后使用旧入口。
   query_envelope_v1: false
   # QR-08 语义目标路由；依赖唯一上下文、Goal 注册表和确定性槽位，不调用数据工具；关闭后使用旧路由。

@@ -502,6 +502,34 @@ class AnalysisShadowComparisonRow(Base):
     expires_at: Mapped[str] = mapped_column(String(64), index=True)
 
 
+class AnalysisShadowReviewRow(Base):
+    """AN-06 human review kept separate from immutable Shadow output."""
+
+    __tablename__ = "analysis_shadow_reviews"
+    __table_args__ = (
+        UniqueConstraint(
+            "comparison_id",
+            name="uq_analysis_shadow_reviews_comparison_id",
+        ),
+    )
+
+    review_id: Mapped[str] = mapped_column(String(80), primary_key=True)
+    comparison_id: Mapped[str] = mapped_column(
+        String(80),
+        ForeignKey("analysis_shadow_comparisons.comparison_id", ondelete="CASCADE"),
+        index=True,
+    )
+    revision: Mapped[int] = mapped_column(Integer)
+    judgement: Mapped[str] = mapped_column(String(24), index=True)
+    reviewer_actor_id: Mapped[str] = mapped_column(String(64), index=True)
+    fault_layers_json: Mapped[list[str]] = mapped_column(JSON, default=list)
+    record_hash: Mapped[str] = mapped_column(String(80))
+    record_json: Mapped[dict[str, Any]] = mapped_column(JSON)
+    created_at: Mapped[str] = mapped_column(String(64), index=True)
+    updated_at: Mapped[str] = mapped_column(String(64), index=True)
+    expires_at: Mapped[str] = mapped_column(String(64), index=True)
+
+
 class PendingRouteStateRow(Base):
     """Safe QR-09 clarification state; raw query/history never enter this row."""
 

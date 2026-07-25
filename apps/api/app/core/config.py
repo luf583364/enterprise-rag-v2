@@ -116,6 +116,10 @@ class FeatureFlags(BaseSettings):
     # RoutePlan semantics. It never reads Evidence or changes Legacy delivery;
     # off removes the adjacent Routing artifact and keeps the AN-04 fallback.
     analysis_directive_v1: bool = False
+    # AN-06 evaluates safe Analysis Shadow projections and allows audited
+    # administrator review. It never invokes a source/model or changes answers;
+    # off removes evaluation/review APIs while preserving Shadow records.
+    analysis_shadow_review_v1: bool = False
     ui: bool = False
     # Read-only, database-backed knowledge-base operations snapshot. It never
     # grants retrieval scope or mutates an index; off makes the console fail

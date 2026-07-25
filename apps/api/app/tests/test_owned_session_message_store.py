@@ -465,7 +465,7 @@ def test_owned_session_migration_roundtrip_preserves_legacy_rows(tmp_path: Path)
         ).scalar_one() == "hello"
 
     command.upgrade(cfg, "head")
-    assert _alembic_version(engine) == "20260722_0018"
+    assert _alembic_version(engine) == "20260725_0020"
 
 
 def _alembic_config(db_path: Path) -> Config:

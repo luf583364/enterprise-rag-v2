@@ -118,6 +118,9 @@ def validate_query_routing_runtime_dependencies(
 ) -> None:
     """Fail before provider construction when a QR rollout combination is unsafe."""
 
+    if flags.analysis_shadow_review_v1 and persistence_backend != "sqlite":
+        raise RuntimeError("Analysis Shadow review requires SQLite persistence")
+
     if flags.pending_route_state:
         if persistence_backend != "sqlite":
             raise RuntimeError("pending route state requires SQLite persistence")
@@ -224,6 +227,20 @@ def validate_query_routing_runtime_dependencies(
             )
         if persistence_backend != "sqlite":
             raise RuntimeError("Analysis Shadow requires SQLite persistence")
+    if flags.analysis_shadow_review_v1:
+        analysis_review_requirements = {
+            "analysis_shadow_v1": flags.analysis_shadow_v1,
+            "observability": flags.observability,
+        }
+        missing = sorted(
+            name
+            for name, enabled in analysis_review_requirements.items()
+            if not enabled
+        )
+        if missing:
+            raise RuntimeError(
+                "Analysis Shadow review missing dependencies: " + ",".join(missing)
+            )
 
 
 class Container:
@@ -338,6 +355,14 @@ class Container:
             self.analysis_shadow_comparison_service,
         ) = build_analysis_shadow_comparison_runtime(
             enabled=settings.flags.analysis_shadow_v1,
+            session_factory=session_factory,
+        )
+        (
+            self.analysis_shadow_review_store,
+            self.analysis_shadow_evaluation_service,
+        ) = build_analysis_shadow_evaluation_runtime(
+            enabled=settings.flags.analysis_shadow_review_v1,
+            comparison_store=self.analysis_shadow_comparison_store,
             session_factory=session_factory,
         )
 
@@ -772,6 +797,32 @@ def build_analysis_shadow_comparison_runtime(
 
     store = SqliteAnalysisShadowComparisonStore(session_factory)
     return store, AnalysisShadowComparisonService(store)
+
+
+def build_analysis_shadow_evaluation_runtime(
+    *,
+    enabled: bool,
+    comparison_store,
+    session_factory,
+) -> tuple[object | None, object | None]:
+    if not enabled:
+        return None, None
+    if comparison_store is None or session_factory is None:
+        raise RuntimeError(
+            "Analysis Shadow evaluation requires Comparison Store and SQLite"
+        )
+    from app.application.analysis_shadow_evaluation_service import (
+        AnalysisShadowEvaluationService,
+    )
+    from app.infrastructure.persistence.sqlite_analysis_shadow_review_store import (
+        SqliteAnalysisShadowReviewStore,
+    )
+
+    review_store = SqliteAnalysisShadowReviewStore(session_factory)
+    return review_store, AnalysisShadowEvaluationService(
+        comparison_store,
+        review_store,
+    )
 
 
 def build_execution_evidence_shadow_runtime(

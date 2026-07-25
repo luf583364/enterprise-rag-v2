@@ -8,6 +8,7 @@ import yaml
 
 from app.application.container import (
     build_analysis_shadow_comparison_runtime,
+    build_analysis_shadow_evaluation_runtime,
     build_execution_evidence_comparison_runtime,
     build_execution_evidence_shadow_runtime,
     validate_query_routing_runtime_dependencies,
@@ -30,6 +31,8 @@ _ANALYSIS_SHADOW_FLAG_ENV = "FF_V2_ANALYSIS_SHADOW_V1"
 _ANALYSIS_SHADOW_FLAG_FIELD = "analysis_shadow_v1"
 _ANALYSIS_DIRECTIVE_FLAG_ENV = "FF_V2_ANALYSIS_DIRECTIVE_V1"
 _ANALYSIS_DIRECTIVE_FLAG_FIELD = "analysis_directive_v1"
+_ANALYSIS_REVIEW_FLAG_ENV = "FF_V2_ANALYSIS_SHADOW_REVIEW_V1"
+_ANALYSIS_REVIEW_FLAG_FIELD = "analysis_shadow_review_v1"
 _SHADOW_ALLOWLIST = (
     "business_lookup,knowledge_search,descriptive_analytics"
 )
@@ -43,6 +46,7 @@ def test_comparison_flag_defaults_off_and_retention_defaults_30_days() -> None:
     assert flags.execution_evidence_shadow is False
     assert flags.analysis_shadow_v1 is False
     assert flags.analysis_directive_v1 is False
+    assert flags.analysis_shadow_review_v1 is False
     assert settings.execution_evidence_comparison_retention_days == 30
     assert settings.execution_evidence_shadow_capabilities == ""
     assert settings.execution_evidence_shadow_safe_db_slots == ""
@@ -56,11 +60,13 @@ def test_local_intended_flag_can_be_enabled_explicitly(monkeypatch) -> None:
     monkeypatch.setenv(_FLAG_ENV, "true")
     monkeypatch.setenv(_ANALYSIS_SHADOW_FLAG_ENV, "true")
     monkeypatch.setenv(_ANALYSIS_DIRECTIVE_FLAG_ENV, "true")
+    monkeypatch.setenv(_ANALYSIS_REVIEW_FLAG_ENV, "true")
 
     flags = FeatureFlags(_env_file=None)
     assert flags.execution_evidence_comparison is True
     assert flags.analysis_shadow_v1 is True
     assert flags.analysis_directive_v1 is True
+    assert flags.analysis_shadow_review_v1 is True
 
 
 def test_enabled_comparison_requires_sqlite_observability_and_trace() -> None:
@@ -188,6 +194,38 @@ def test_analysis_directive_requires_the_trusted_routing_runtime() -> None:
             )
 
 
+def test_analysis_review_requires_shadow_observability_and_sqlite() -> None:
+    safe = FeatureFlags(
+        _env_file=None,
+        analysis_shadow_review_v1=True,
+        analysis_shadow_v1=True,
+        authorized_scope_grant=True,
+        conversation_memory_actions=True,
+        execution_evidence_comparison=True,
+        execution_evidence_shadow=True,
+        goal_routing_v1=True,
+        observability=True,
+        pending_route_state=True,
+        query_envelope_v1=True,
+        route_plan_v1=True,
+        shared_context_tool=True,
+        trace_lineage=True,
+    )
+    validate_query_routing_runtime_dependencies(safe, persistence_backend="sqlite")
+
+    for missing in ("analysis_shadow_v1", "observability"):
+        with pytest.raises(RuntimeError):
+            validate_query_routing_runtime_dependencies(
+                safe.model_copy(update={missing: False}),
+                persistence_backend="sqlite",
+            )
+    with pytest.raises(RuntimeError, match="review requires SQLite"):
+        validate_query_routing_runtime_dependencies(
+            safe,
+            persistence_backend="memory",
+        )
+
+
 def test_shadow_runtime_builder_is_real_disabled_and_non_production_only() -> None:
     registry = AgentRunRegistry.from_yaml(
         _ROOT / "apps/api/config/agent_run_registry.example.yaml"
@@ -273,6 +311,18 @@ def test_container_runtime_builder_has_real_enabled_and_disabled_boundaries(
     )
     assert analysis_store is not None
     assert analysis_service is not None
+    assert build_analysis_shadow_evaluation_runtime(
+        enabled=False,
+        comparison_store=None,
+        session_factory=None,
+    ) == (None, None)
+    review_store, evaluation_service = build_analysis_shadow_evaluation_runtime(
+        enabled=True,
+        comparison_store=analysis_store,
+        session_factory=make_session_factory(engine),
+    )
+    assert review_store is not None
+    assert evaluation_service is not None
 
 
 def test_flag_and_retention_are_synchronized_across_all_config_surfaces() -> None:
@@ -289,6 +339,7 @@ def test_flag_and_retention_are_synchronized_across_all_config_surfaces() -> Non
     assert f"{_SHADOW_FLAG_ENV}=true" in root_env
     assert f"{_ANALYSIS_SHADOW_FLAG_ENV}=true" in root_env
     assert f"{_ANALYSIS_DIRECTIVE_FLAG_ENV}=true" in root_env
+    assert f"{_ANALYSIS_REVIEW_FLAG_ENV}=true" in root_env
     assert f"EXECUTION_EVIDENCE_SHADOW_CAPABILITIES={_SHADOW_ALLOWLIST}" in root_env
     assert "EXECUTION_EVIDENCE_SHADOW_SAFE_DB_SLOTS=" in root_env
     assert "EXECUTION_EVIDENCE_COMPARISON_RETENTION_DAYS=30" in root_env
@@ -300,6 +351,7 @@ def test_flag_and_retention_are_synchronized_across_all_config_surfaces() -> Non
     assert f"{_SHADOW_FLAG_ENV}=false" in example_env
     assert f"{_ANALYSIS_SHADOW_FLAG_ENV}=false" in example_env
     assert f"{_ANALYSIS_DIRECTIVE_FLAG_ENV}=false" in example_env
+    assert f"{_ANALYSIS_REVIEW_FLAG_ENV}=false" in example_env
     assert "EXECUTION_EVIDENCE_SHADOW_CAPABILITIES=" in example_env
     assert "EXECUTION_EVIDENCE_SHADOW_SAFE_DB_SLOTS=" in example_env
     assert "EXECUTION_EVIDENCE_COMPARISON_RETENTION_DAYS=30" in example_env
@@ -311,10 +363,12 @@ def test_flag_and_retention_are_synchronized_across_all_config_surfaces() -> Non
     assert local_yaml["feature_flags"][_SHADOW_FLAG_FIELD] is True
     assert local_yaml["feature_flags"][_ANALYSIS_SHADOW_FLAG_FIELD] is True
     assert local_yaml["feature_flags"][_ANALYSIS_DIRECTIVE_FLAG_FIELD] is True
+    assert local_yaml["feature_flags"][_ANALYSIS_REVIEW_FLAG_FIELD] is True
     assert example_yaml["feature_flags"][_FLAG_FIELD] is False
     assert example_yaml["feature_flags"][_SHADOW_FLAG_FIELD] is False
     assert example_yaml["feature_flags"][_ANALYSIS_SHADOW_FLAG_FIELD] is False
     assert example_yaml["feature_flags"][_ANALYSIS_DIRECTIVE_FLAG_FIELD] is False
+    assert example_yaml["feature_flags"][_ANALYSIS_REVIEW_FLAG_FIELD] is False
     assert local_yaml[_FLAG_FIELD]["retention_days"] == 30
     assert example_yaml[_FLAG_FIELD]["retention_days"] == 30
     assert local_yaml[_SHADOW_FLAG_FIELD]["capabilities"] == [

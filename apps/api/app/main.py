@@ -17,6 +17,9 @@ from app.api.execution_evidence_comparison import (
 from app.api.analysis_shadow_comparison import (
     router as analysis_shadow_comparison_router,
 )
+from app.api.analysis_shadow_evaluation import (
+    router as analysis_shadow_evaluation_router,
+)
 from app.api.health import router as health_router
 from app.api.identity import admin_router as identity_admin_router
 from app.api.identity import router as identity_router
@@ -53,6 +56,7 @@ def create_app() -> FastAPI:
     app.include_router(documents_router)
     app.include_router(execution_evidence_comparison_router)
     app.include_router(analysis_shadow_comparison_router)
+    app.include_router(analysis_shadow_evaluation_router)
     app.include_router(mappings_router)
     app.include_router(observability_router)
     app.include_router(reports_router)

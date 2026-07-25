@@ -41,6 +41,14 @@ import type {
   AnalysisShadowComparisonRecord,
   AnalysisShadowComparisonSummary,
 } from "@shared/analysis-shadow-comparison";
+import type {
+  AnalysisShadowEvaluationPage,
+  AnalysisShadowEvaluationQuery,
+  AnalysisShadowEvaluationSummary,
+  AnalysisShadowEvaluationView,
+  AnalysisShadowReview,
+  AnalysisShadowReviewInput,
+} from "@shared/analysis-shadow-evaluation";
 import { ConsoleApiError } from "@/modules/console/api/types";
 import type { ComparisonCoverageResponse } from "@/modules/console/api/types";
 
@@ -136,6 +144,7 @@ export async function getQueryDetail(requestId: string): Promise<QueryDetail> {
 
 const comparisonBasePath = "/api/admin/execution-evidence-comparisons";
 const analysisShadowBasePath = "/api/admin/analysis-shadow-comparisons";
+const analysisEvaluationBasePath = "/api/admin/analysis-shadow-evaluations";
 
 export async function getAnalysisShadowSummary(): Promise<AnalysisShadowComparisonSummary> {
   return consoleFetchJson<AnalysisShadowComparisonSummary>(`${analysisShadowBasePath}/summary`);
@@ -161,6 +170,51 @@ export async function getAnalysisShadowDetail(
 ): Promise<AnalysisShadowComparisonRecord> {
   return consoleFetchJson<AnalysisShadowComparisonRecord>(
     `${analysisShadowBasePath}/${encodeURIComponent(comparisonId)}`,
+  );
+}
+
+export async function getAnalysisShadowEvaluationSummary(): Promise<AnalysisShadowEvaluationSummary> {
+  return consoleFetchJson<AnalysisShadowEvaluationSummary>(
+    `${analysisEvaluationBasePath}/summary`,
+  );
+}
+
+export async function getAnalysisShadowEvaluations(
+  query: AnalysisShadowEvaluationQuery,
+): Promise<AnalysisShadowEvaluationPage> {
+  const params = new URLSearchParams({
+    page: String(query.page),
+    page_size: String(query.pageSize),
+  });
+  if (query.reviewStatus) params.set("review_status", query.reviewStatus);
+  if (query.judgement) params.set("judgement", query.judgement);
+  if (query.faultLayer) params.set("fault_layer", query.faultLayer);
+  if (query.analysisKind) params.set("analysis_kind", query.analysisKind);
+  if (query.capabilityId?.trim()) params.set("capability_id", query.capabilityId.trim());
+  if (query.shadowVerdict) params.set("shadow_verdict", query.shadowVerdict);
+  return consoleFetchJson<AnalysisShadowEvaluationPage>(
+    `${analysisEvaluationBasePath}?${params.toString()}`,
+  );
+}
+
+export async function getAnalysisShadowEvaluationDetail(
+  comparisonId: string,
+): Promise<AnalysisShadowEvaluationView> {
+  return consoleFetchJson<AnalysisShadowEvaluationView>(
+    `${analysisEvaluationBasePath}/${encodeURIComponent(comparisonId)}`,
+  );
+}
+
+export async function saveAnalysisShadowReview(
+  comparisonId: string,
+  payload: AnalysisShadowReviewInput,
+): Promise<AnalysisShadowReview> {
+  return consoleFetchJson<AnalysisShadowReview>(
+    `${analysisEvaluationBasePath}/${encodeURIComponent(comparisonId)}/review`,
+    {
+      method: "PUT",
+      body: JSON.stringify(payload),
+    },
   );
 }
 

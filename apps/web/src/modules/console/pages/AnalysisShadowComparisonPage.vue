@@ -4,9 +4,13 @@ import { computed, onMounted, ref } from "vue";
 import {
   getAnalysisShadowComparisons,
   getAnalysisShadowDetail,
+  getAnalysisShadowEvaluationDetail,
+  getAnalysisShadowEvaluations,
+  getAnalysisShadowEvaluationSummary,
   getAnalysisShadowSummary,
   getQueryDetail,
   isConsoleApiError,
+  saveAnalysisShadowReview,
 } from "@/modules/console/api";
 import StatusBadge from "@/modules/console/components/StatusBadge.vue";
 import type { QueryLogRecord } from "@/types/observability";
@@ -18,8 +22,28 @@ import type {
   AnalysisShadowListItem,
   AnalysisShadowVerdict,
 } from "@shared/analysis-shadow-comparison";
+import type {
+  AnalysisEvaluationLayer,
+  AnalysisShadowEvaluationPage,
+  AnalysisShadowEvaluationSummary,
+  AnalysisShadowEvaluationView,
+  AutomaticAssessmentLayer,
+  HumanReviewJudgement,
+  HumanReviewStatus,
+} from "@shared/analysis-shadow-evaluation";
 
 type PageState = "loading" | "ready" | "empty" | "error" | "permission-denied" | "feature-disabled";
+type DisplayItem = {
+  comparison_id: string;
+  verdict: AnalysisShadowVerdict;
+  analysis_kind: AnalysisKind | null;
+  capability_id: string;
+  evidence_item_count: number;
+  verified_claim_count: number;
+  created_at: string;
+  review_status: HumanReviewStatus | null;
+  automatic_outcome: "ready_for_review" | "limited" | "blocked" | null;
+};
 
 const emptySummary: AnalysisShadowComparisonSummary = {
   schema_version: "analysis-shadow-comparison-summary.v1",
@@ -40,11 +64,39 @@ const emptyPage: AnalysisShadowComparisonPage = {
   total: 0,
   pages: 0,
 };
+const emptyEvaluationSummary: AnalysisShadowEvaluationSummary = {
+  schema_version: "analysis-shadow-evaluation-summary.v1",
+  total: 0,
+  pending_review: 0,
+  reviewed: 0,
+  better: 0,
+  equivalent: 0,
+  worse: 0,
+  not_judged: 0,
+  automatic_ready: 0,
+  automatic_limited: 0,
+  automatic_blocked: 0,
+  layer_counts: [],
+  updated_at: null,
+};
+const emptyEvaluationPage: AnalysisShadowEvaluationPage = {
+  schema_version: "analysis-shadow-evaluation-page.v1",
+  items: [],
+  page: 1,
+  page_size: 20,
+  total: 0,
+  pages: 0,
+};
 
 const state = ref<PageState>("loading");
 const errorMessage = ref("");
 const summary = ref(emptySummary);
 const resultPage = ref(emptyPage);
+const evaluationSummary = ref(emptyEvaluationSummary);
+const evaluationPage = ref(emptyEvaluationPage);
+const evaluationView = ref<AnalysisShadowEvaluationView | null>(null);
+const evaluationAvailable = ref(true);
+const evaluationError = ref("");
 const detail = ref<AnalysisShadowComparisonRecord | null>(null);
 const legacyTrace = ref<QueryLogRecord | null>(null);
 const legacyTraceUnavailable = ref(false);
@@ -55,9 +107,43 @@ const pageSize = ref(20);
 const verdict = ref<AnalysisShadowVerdict | "">("");
 const analysisKind = ref<AnalysisKind | "">("");
 const capabilityId = ref("");
+const reviewStatus = ref<HumanReviewStatus | "">("");
+const reviewJudgement = ref<HumanReviewJudgement | "">("");
+const faultLayer = ref<AnalysisEvaluationLayer | "">("");
+const reviewDraftJudgement = ref<HumanReviewJudgement>("not_judged");
+const reviewDraftFaultLayers = ref<AnalysisEvaluationLayer[]>([]);
+const reviewDraftNote = ref("");
+const reviewBusy = ref(false);
+const reviewMessage = ref("");
 
 const totalGaps = computed(
   () => summary.value.routing_gaps + summary.value.evidence_gaps + summary.value.analysis_gaps,
+);
+const listItems = computed<DisplayItem[]>(() => {
+  if (evaluationAvailable.value) {
+    return evaluationPage.value.items.map(({ evaluation, review_status }) => ({
+      comparison_id: evaluation.comparison_id,
+      verdict: evaluation.shadow_verdict,
+      analysis_kind: evaluation.analysis_kind,
+      capability_id: evaluation.capability_id,
+      evidence_item_count: evaluation.metrics.evidence_item_count,
+      verified_claim_count: evaluation.metrics.verified_claim_count,
+      created_at: evaluation.created_at,
+      review_status,
+      automatic_outcome: evaluation.automatic_outcome,
+    }));
+  }
+  return resultPage.value.items.map((item) => ({
+    ...item,
+    review_status: null,
+    automatic_outcome: null,
+  }));
+});
+const activeTotal = computed(() =>
+  evaluationAvailable.value ? evaluationPage.value.total : resultPage.value.total,
+);
+const activePages = computed(() =>
+  evaluationAvailable.value ? evaluationPage.value.pages : resultPage.value.pages,
 );
 const snapshot = computed(() => detail.value?.shadow.snapshot ?? null);
 const missingDirectiveSubjects = computed(() => {
@@ -81,11 +167,34 @@ const verdictLabel: Record<AnalysisShadowVerdict, string> = {
   not_comparable: "暂不可比较",
   shadow_error: "Shadow 异常",
 };
+const assessmentLayerLabel: Record<AutomaticAssessmentLayer, string> = {
+  routing: "Routing",
+  evidence: "Evidence",
+  analysis: "Analysis",
+  delivery: "Delivery",
+};
+const faultLayerOptions: { value: AnalysisEvaluationLayer; label: string }[] = [
+  { value: "routing", label: "Routing" },
+  { value: "execution", label: "Execution" },
+  { value: "evidence", label: "Evidence" },
+  { value: "analysis", label: "Analysis" },
+  { value: "delivery", label: "Delivery" },
+  { value: "ingestion", label: "Ingestion" },
+];
 
 function verdictTone(value: AnalysisShadowVerdict): "success" | "warning" | "danger" | "neutral" {
   if (value === "shadow_verified") return "success";
   if (value === "shadow_verified_with_limitations" || value === "not_comparable") return "warning";
   if (value === "shadow_error") return "danger";
+  return "neutral";
+}
+
+function assessmentTone(
+  value: "pass" | "limited" | "fail" | "not_evaluated",
+): "success" | "warning" | "danger" | "neutral" {
+  if (value === "pass") return "success";
+  if (value === "limited") return "warning";
+  if (value === "fail") return "danger";
   return "neutral";
 }
 
@@ -105,25 +214,47 @@ async function loadPage(): Promise<void> {
   state.value = "loading";
   errorMessage.value = "";
   try {
-    const [nextSummary, nextPage] = await Promise.all([
-      getAnalysisShadowSummary(),
-      getAnalysisShadowComparisons({
+    summary.value = await getAnalysisShadowSummary();
+    try {
+      const [nextEvaluationSummary, nextEvaluationPage] = await Promise.all([
+        getAnalysisShadowEvaluationSummary(),
+        getAnalysisShadowEvaluations({
+          page: page.value,
+          pageSize: pageSize.value,
+          reviewStatus: reviewStatus.value || undefined,
+          judgement: reviewJudgement.value || undefined,
+          faultLayer: faultLayer.value || undefined,
+          shadowVerdict: verdict.value || undefined,
+          analysisKind: analysisKind.value || undefined,
+          capabilityId: capabilityId.value || undefined,
+        }),
+      ]);
+      evaluationAvailable.value = true;
+      evaluationError.value = "";
+      evaluationSummary.value = nextEvaluationSummary;
+      evaluationPage.value = nextEvaluationPage;
+    } catch (error) {
+      if (!isConsoleApiError(error) || error.status !== 503) throw error;
+      evaluationAvailable.value = false;
+      evaluationError.value = "FF_V2_ANALYSIS_SHADOW_REVIEW_V1 未启用；当前仅展示第五批对照记录。";
+      resultPage.value = await getAnalysisShadowComparisons({
         page: page.value,
         pageSize: pageSize.value,
         verdict: verdict.value || undefined,
         analysisKind: analysisKind.value || undefined,
         capabilityId: capabilityId.value || undefined,
-      }),
-    ]);
-    summary.value = nextSummary;
-    resultPage.value = nextPage;
-    state.value = nextPage.total ? "ready" : "empty";
-    const nextId = nextPage.items.some((item) => item.comparison_id === selectedId.value)
+      });
+    }
+    state.value = activeTotal.value ? "ready" : "empty";
+    const nextId = listItems.value.some((item) => item.comparison_id === selectedId.value)
       ? selectedId.value
-      : (nextPage.items[0]?.comparison_id ?? null);
+      : (listItems.value[0]?.comparison_id ?? null);
     selectedId.value = nextId;
     if (nextId) await loadDetail(nextId);
-    else detail.value = null;
+    else {
+      detail.value = null;
+      evaluationView.value = null;
+    }
   } catch (error) {
     state.value = classify(error);
     errorMessage.value = error instanceof Error ? error.message : "Analysis Shadow 接口不可用";
@@ -135,9 +266,21 @@ async function loadDetail(id: string): Promise<void> {
   detailBusy.value = true;
   legacyTrace.value = null;
   legacyTraceUnavailable.value = false;
+  evaluationView.value = null;
+  reviewMessage.value = "";
   try {
     const nextDetail = await getAnalysisShadowDetail(id);
     detail.value = nextDetail;
+    if (evaluationAvailable.value) {
+      try {
+        evaluationView.value = await getAnalysisShadowEvaluationDetail(id);
+        syncReviewDraft();
+      } catch (error) {
+        if (!isConsoleApiError(error) || error.status !== 503) throw error;
+        evaluationAvailable.value = false;
+        evaluationError.value = "人工评估接口已关闭；第五批 Shadow 对照仍可查看。";
+      }
+    }
     try {
       const queryDetail = await getQueryDetail(nextDetail.request_ref.request_id);
       legacyTrace.value = queryDetail.query;
@@ -154,7 +297,7 @@ async function loadDetail(id: string): Promise<void> {
   }
 }
 
-function selectRecord(item: AnalysisShadowListItem): void {
+function selectRecord(item: AnalysisShadowListItem | DisplayItem): void {
   void loadDetail(item.comparison_id);
 }
 
@@ -165,9 +308,44 @@ function applyFilters(): void {
 
 function changePage(offset: number): void {
   const next = page.value + offset;
-  if (next < 1 || next > resultPage.value.pages) return;
+  if (next < 1 || next > activePages.value) return;
   page.value = next;
   void loadPage();
+}
+
+function syncReviewDraft(): void {
+  const review = evaluationView.value?.review;
+  reviewDraftJudgement.value = review?.judgement ?? "not_judged";
+  reviewDraftFaultLayers.value = [...(review?.fault_layers ?? [])];
+  reviewDraftNote.value = review?.note ?? "";
+}
+
+function toggleFaultLayer(layer: AnalysisEvaluationLayer): void {
+  reviewDraftFaultLayers.value = reviewDraftFaultLayers.value.includes(layer)
+    ? reviewDraftFaultLayers.value.filter((item) => item !== layer)
+    : [...reviewDraftFaultLayers.value, layer];
+}
+
+async function saveReview(): Promise<void> {
+  if (!selectedId.value || !evaluationView.value) return;
+  reviewBusy.value = true;
+  reviewMessage.value = "";
+  try {
+    await saveAnalysisShadowReview(selectedId.value, {
+      judgement: reviewDraftJudgement.value,
+      fault_layers: reviewDraftFaultLayers.value,
+      note: reviewDraftNote.value,
+      expected_revision: evaluationView.value.review?.revision ?? null,
+    });
+    evaluationView.value = await getAnalysisShadowEvaluationDetail(selectedId.value);
+    evaluationSummary.value = await getAnalysisShadowEvaluationSummary();
+    syncReviewDraft();
+    reviewMessage.value = "复核已保存；数据仅进入控制库，不会自动进入训练集或切换主链路。";
+  } catch (error) {
+    reviewMessage.value = error instanceof Error ? error.message : "复核保存失败";
+  } finally {
+    reviewBusy.value = false;
+  }
 }
 
 function formatTime(value: string | null): string {
@@ -211,6 +389,9 @@ function formatTime(value: string | null): string {
         <article><span>带限制</span><strong>{{ summary.limited }}</strong></article>
         <article><span>链路缺口</span><strong>{{ totalGaps }}</strong></article>
         <article><span>异常</span><strong>{{ summary.errors }}</strong></article>
+        <article v-if="evaluationAvailable"><span>待人工复核</span><strong>{{ evaluationSummary.pending_review }}</strong></article>
+        <article v-if="evaluationAvailable"><span>已复核</span><strong>{{ evaluationSummary.reviewed }}</strong></article>
+        <article v-if="evaluationAvailable"><span>人工判定更差</span><strong>{{ evaluationSummary.worse }}</strong></article>
       </section>
 
       <form class="filters" aria-label="Analysis Shadow 筛选" @submit.prevent="applyFilters">
@@ -242,9 +423,57 @@ function formatTime(value: string | null): string {
             @update:model-value="analysisKind = $event as AnalysisKind | ''"
           />
         </label>
+        <label>复核状态
+          <AppSelect
+            :model-value="reviewStatus"
+            :disabled="!evaluationAvailable"
+            :options="[
+              { value: '', label: '全部' },
+              { value: 'pending', label: '待复核' },
+              { value: 'reviewed', label: '已复核' },
+            ]"
+            size="small"
+            aria-label="Analysis Shadow 复核状态"
+            @update:model-value="reviewStatus = $event as HumanReviewStatus | ''"
+          />
+        </label>
+        <label>人工结论
+          <AppSelect
+            :model-value="reviewJudgement"
+            :disabled="!evaluationAvailable"
+            :options="[
+              { value: '', label: '全部' },
+              { value: 'better', label: 'Shadow 更好' },
+              { value: 'equivalent', label: '基本相当' },
+              { value: 'worse', label: 'Shadow 更差' },
+              { value: 'not_judged', label: '未判定' },
+            ]"
+            size="small"
+            aria-label="Analysis Shadow 人工结论"
+            @update:model-value="reviewJudgement = $event as HumanReviewJudgement | ''"
+          />
+        </label>
+        <label>问题归属层
+          <AppSelect
+            :model-value="faultLayer"
+            :disabled="!evaluationAvailable"
+            :options="[
+              { value: '', label: '全部' },
+              ...faultLayerOptions,
+            ]"
+            size="small"
+            aria-label="Analysis Shadow 问题归属层"
+            @update:model-value="faultLayer = $event as AnalysisEvaluationLayer | ''"
+          />
+        </label>
         <label>能力 ID<input v-model="capabilityId" placeholder="knowledge_search"></label>
         <button type="submit" class="primary">应用</button>
       </form>
+
+      <aside v-if="!evaluationAvailable" class="evaluation-disabled">
+        <strong>第六批评估与人工复核未启用</strong>
+        <span>{{ evaluationError }}</span>
+      </aside>
 
       <section v-if="state === 'empty'" class="state-panel">
         <strong>暂无 Analysis Shadow 记录</strong>
@@ -253,9 +482,9 @@ function formatTime(value: string | null): string {
 
       <div v-else class="workbench">
         <aside class="request-list">
-          <header><strong>请求记录</strong><span>{{ resultPage.total }} 条</span></header>
+          <header><strong>请求记录</strong><span>{{ activeTotal }} 条</span></header>
           <button
-            v-for="item in resultPage.items"
+            v-for="item in listItems"
             :key="item.comparison_id"
             type="button"
             :class="{ active: selectedId === item.comparison_id }"
@@ -267,12 +496,15 @@ function formatTime(value: string | null): string {
             </span>
             <strong>{{ item.capability_id }}</strong>
             <span>Evidence {{ item.evidence_item_count }} · Claims {{ item.verified_claim_count }}</span>
+            <small v-if="item.review_status">
+              {{ item.automatic_outcome }} · {{ item.review_status === "reviewed" ? "已复核" : "待复核" }}
+            </small>
             <small>{{ formatTime(item.created_at) }}</small>
           </button>
           <footer>
             <button type="button" :disabled="page <= 1" @click="changePage(-1)">上一页</button>
-            <span>{{ page }} / {{ resultPage.pages }}</span>
-            <button type="button" :disabled="page >= resultPage.pages" @click="changePage(1)">下一页</button>
+            <span>{{ page }} / {{ activePages }}</span>
+            <button type="button" :disabled="page >= activePages" @click="changePage(1)">下一页</button>
           </footer>
         </aside>
 
@@ -316,6 +548,87 @@ function formatTime(value: string | null): string {
                 <div><dt>缺失显式维度</dt><dd :class="{ gap: missingDirectiveDimensions.length }">{{ missingDirectiveDimensions.join("、") || "无" }}</dd></div>
               </dl>
               <code>{{ detail.directive.directive_hash ?? detail.directive.reason_codes.join(" / ") }}</code>
+            </section>
+
+            <section v-if="evaluationView" class="evaluation-panel" aria-label="Analysis Shadow 自动评估与人工复核">
+              <header>
+                <div>
+                  <h4>AN-06 自动诊断与人工复核</h4>
+                  <p>自动诊断只检查契约、覆盖和引用绑定；Delivery 质量必须由人判断。</p>
+                </div>
+                <StatusBadge
+                  :tone="evaluationView.evaluation.automatic_outcome === 'ready_for_review' ? 'success' : evaluationView.evaluation.automatic_outcome === 'limited' ? 'warning' : 'danger'"
+                >
+                  {{ evaluationView.evaluation.automatic_outcome }}
+                </StatusBadge>
+              </header>
+              <div class="assessment-grid">
+                <article
+                  v-for="assessment in evaluationView.evaluation.assessments"
+                  :key="assessment.layer"
+                >
+                  <div>
+                    <strong>{{ assessmentLayerLabel[assessment.layer] }}</strong>
+                    <StatusBadge :tone="assessmentTone(assessment.status)">{{ assessment.status }}</StatusBadge>
+                  </div>
+                  <code>{{ assessment.reason_codes.join(" / ") }}</code>
+                </article>
+              </div>
+              <dl class="evaluation-metrics">
+                <div>
+                  <dt>主体覆盖</dt>
+                  <dd>{{ evaluationView.evaluation.metrics.requested_subject_coverage.numerator }} / {{ evaluationView.evaluation.metrics.requested_subject_coverage.denominator }}</dd>
+                </div>
+                <div>
+                  <dt>显式维度覆盖</dt>
+                  <dd>{{ evaluationView.evaluation.metrics.explicit_dimension_coverage.numerator }} / {{ evaluationView.evaluation.metrics.explicit_dimension_coverage.denominator }}</dd>
+                </div>
+                <div><dt>共同维度</dt><dd>{{ evaluationView.evaluation.metrics.shared_dimension_count }}</dd></div>
+                <div><dt>无证据 Claim</dt><dd>{{ evaluationView.evaluation.metrics.verified_claims_without_evidence_count }}</dd></div>
+                <div><dt>支持 / 缺失单元格</dt><dd>{{ evaluationView.evaluation.metrics.supported_cell_count }} / {{ evaluationView.evaluation.metrics.missing_cell_count }}</dd></div>
+                <div><dt>分析耗时</dt><dd>{{ evaluationView.evaluation.metrics.total_analysis_duration_ms }} ms</dd></div>
+              </dl>
+              <form class="review-form" @submit.prevent="saveReview">
+                <label>人工结论
+                  <AppSelect
+                    :model-value="reviewDraftJudgement"
+                    :options="[
+                      { value: 'better', label: 'Shadow 更好' },
+                      { value: 'equivalent', label: '基本相当' },
+                      { value: 'worse', label: 'Shadow 更差' },
+                      { value: 'not_judged', label: '未判定' },
+                    ]"
+                    size="small"
+                    aria-label="人工复核结论"
+                    @update:model-value="reviewDraftJudgement = $event as HumanReviewJudgement"
+                  />
+                </label>
+                <fieldset>
+                  <legend>问题归属层（可多选）</legend>
+                  <button
+                    v-for="option in faultLayerOptions"
+                    :key="option.value"
+                    type="button"
+                    :class="{ selected: reviewDraftFaultLayers.includes(option.value) }"
+                    @click="toggleFaultLayer(option.value)"
+                  >
+                    {{ option.label }}
+                  </button>
+                </fieldset>
+                <label class="review-note">复核备注
+                  <textarea
+                    v-model="reviewDraftNote"
+                    maxlength="2000"
+                    placeholder="记录为什么更好、相当或更差；不要粘贴原始数据库行或敏感数据。"
+                  />
+                </label>
+                <div class="review-actions">
+                  <span>{{ reviewMessage }}</span>
+                  <button type="submit" class="primary" :disabled="reviewBusy">
+                    {{ reviewBusy ? "保存中…" : "保存复核" }}
+                  </button>
+                </div>
+              </form>
             </section>
 
             <section class="three-way">
@@ -416,14 +729,15 @@ function formatTime(value: string | null): string {
 
 <style scoped>
 .analysis-shadow-page { --workbench-h: 760px; min-width: 0; color: var(--console-text-primary); }
-.runtime-strip,.filters,.metric-grid article,.request-list,.detail-panel { border: 1px solid var(--console-border); border-radius: var(--console-card-radius); background: var(--console-card-bg); box-shadow: var(--console-card-shadow-soft); }
+.runtime-strip,.filters,.metric-grid article,.request-list,.detail-panel,.evaluation-disabled { border: 1px solid var(--console-border); border-radius: var(--console-card-radius); background: var(--console-card-bg); box-shadow: var(--console-card-shadow-soft); }
 .runtime-strip { display:flex; justify-content:space-between; align-items:center; gap:16px; padding:12px 15px; margin-bottom:var(--console-section-gap); }
 .runtime-strip>div { display:flex; align-items:center; gap:10px; }.runtime-strip span,.request-list span,.request-list small { color:var(--console-text-secondary); font-size:12px; }
-.metric-grid { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:12px; margin-bottom:12px; }
+.metric-grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:12px; margin-bottom:12px; }
 .metric-grid article { display:grid; gap:7px; padding:14px 16px; }.metric-grid span { color:var(--console-text-secondary); font-size:12px; }.metric-grid strong { font-size:24px; }
-.filters { display:grid; grid-template-columns:1fr 1fr 1.3fr auto; gap:12px; align-items:end; padding:12px; margin-bottom:12px; }
+.filters { display:grid; grid-template-columns:repeat(3,minmax(150px,1fr)) 1.2fr auto; gap:12px; align-items:end; padding:12px; margin-bottom:12px; }
 .filters label { display:grid; gap:6px; color:var(--console-text-secondary); font-size:12px; }.filters input { box-sizing:border-box; min-height:38px; padding:0 10px; border:1px solid var(--console-border-strong); border-radius:8px; background:#fff; }
 .primary,.ghost,.request-list footer button { min-height:36px; padding:0 12px; border-radius:8px; border:1px solid var(--console-border-strong); background:#fff; }.primary { color:#fff; background:var(--console-primary); border-color:var(--console-primary); }
+.evaluation-disabled { display:flex; gap:10px; align-items:center; margin-bottom:12px; padding:11px 13px; color:var(--console-text-secondary); font-size:12px; }
 .workbench { display:grid; grid-template-columns:320px minmax(0,1fr); gap:var(--console-section-gap); min-height:0; }
 .request-list,.detail-panel { box-sizing:border-box; height:var(--workbench-h); min-height:0; overflow:hidden; }
 .request-list { display:flex; flex-direction:column; padding:12px; }.request-list header,.request-list footer,.request-head,.detail-head { display:flex; justify-content:space-between; align-items:center; gap:8px; }
@@ -434,6 +748,11 @@ function formatTime(value: string | null): string {
 .directive-audit { margin-bottom:12px; padding:13px; border:1px solid var(--console-border); border-radius:10px; background:var(--console-surface-subtle); }
 .directive-audit header { display:flex; justify-content:space-between; align-items:flex-start; gap:12px; margin-bottom:10px; }.directive-audit header p { margin:4px 0 0; color:var(--console-text-secondary); font-size:11px; }
 .directive-audit dl { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px 12px; margin:0 0 9px; }.directive-audit dl div { min-width:0; }.directive-audit dt { color:var(--console-text-secondary); font-size:11px; }.directive-audit dd { margin:4px 0 0; overflow-wrap:anywhere; font-size:12px; }.directive-audit .gap { color:var(--console-danger); }.directive-audit code { display:block; overflow:hidden; color:var(--console-text-muted); font-size:10px; text-overflow:ellipsis; white-space:nowrap; }
+.evaluation-panel { margin-bottom:12px; padding:14px; border:1px solid var(--console-primary); border-radius:10px; background:var(--console-primary-soft); }
+.evaluation-panel>header { display:flex; justify-content:space-between; align-items:flex-start; gap:12px; }.evaluation-panel header p { margin:4px 0 0; color:var(--console-text-secondary); font-size:11px; }
+.assessment-grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px; margin-top:12px; }.assessment-grid article { min-width:0; padding:10px; border:1px solid var(--console-border); border-radius:8px; background:var(--console-card-bg); }.assessment-grid article>div { display:flex; justify-content:space-between; gap:8px; align-items:center; }.assessment-grid code { display:block; margin-top:8px; overflow-wrap:anywhere; color:var(--console-text-muted); font-size:10px; }
+.evaluation-metrics { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px 14px; margin:12px 0; padding:11px; border-radius:8px; background:var(--console-card-bg); }.evaluation-metrics div { display:flex; justify-content:space-between; gap:8px; font-size:12px; }.evaluation-metrics dt { color:var(--console-text-secondary); }.evaluation-metrics dd { margin:0; font-weight:600; }
+.review-form { display:grid; grid-template-columns:220px minmax(0,1fr); gap:10px 14px; }.review-form>label { display:grid; gap:6px; color:var(--console-text-secondary); font-size:12px; }.review-form fieldset { display:flex; flex-wrap:wrap; gap:6px; margin:0; padding:8px 10px; border:1px solid var(--console-border); border-radius:8px; }.review-form legend { padding:0 5px; color:var(--console-text-secondary); font-size:11px; }.review-form fieldset button { padding:6px 9px; border:1px solid var(--console-border-strong); border-radius:999px; background:#fff; }.review-form fieldset button.selected { color:#fff; border-color:var(--console-primary); background:var(--console-primary); }.review-note { grid-column:1/-1; }.review-note textarea { box-sizing:border-box; min-height:84px; padding:9px 10px; resize:vertical; border:1px solid var(--console-border-strong); border-radius:8px; background:#fff; font:inherit; }.review-actions { grid-column:1/-1; display:flex; justify-content:flex-end; align-items:center; gap:12px; min-height:36px; }.review-actions span { color:var(--console-text-secondary); font-size:11px; }
 .three-way { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; }.three-way>article { padding:13px; border:1px solid var(--console-border); border-radius:10px; background:var(--console-surface-subtle); }.three-way h4 { margin-bottom:9px; }.three-way dl { display:grid; gap:7px; margin:0; }.three-way dl div { display:grid; grid-template-columns:92px minmax(0,1fr); gap:8px; font-size:12px; }.three-way dt { color:var(--console-text-secondary); }.three-way dd { min-width:0; margin:0; }
 .delivery-compare { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; margin-top:12px; }
 .delivery-compare>article { min-width:0; padding:14px; border:1px solid var(--console-border); border-radius:10px; background:var(--console-surface-subtle); }
@@ -445,5 +764,5 @@ function formatTime(value: string | null): string {
 .matrix-wrap { margin-top:10px; overflow:auto; }table { width:100%; border-collapse:collapse; font-size:12px; }th,td { padding:8px 9px; border-bottom:1px solid var(--console-border); text-align:left; white-space:nowrap; }
 .limitations { display:grid; gap:5px; margin-top:10px; padding:10px; border:1px solid var(--console-warning); border-radius:8px; color:var(--console-text-secondary); font-size:12px; }
 .state-panel,.detail-state { display:grid; place-items:center; gap:8px; min-height:320px; padding:30px; text-align:center; border:1px solid var(--console-border); border-radius:var(--console-card-radius); background:var(--console-card-bg); }.error { color:var(--console-danger); }.empty-copy { color:var(--console-text-secondary); }
-@media (max-width:1280px) { .metric-grid { grid-template-columns:repeat(3,1fr); }.filters { grid-template-columns:1fr 1fr; }.workbench { grid-template-columns:1fr; }.request-list,.detail-panel { height:auto; min-height:560px; }.pipeline,.three-way,.delivery-compare { grid-template-columns:1fr; }.directive-audit dl { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+@media (max-width:1280px) { .metric-grid { grid-template-columns:repeat(3,1fr); }.filters { grid-template-columns:1fr 1fr; }.workbench { grid-template-columns:1fr; }.request-list,.detail-panel { height:auto; min-height:560px; }.pipeline,.three-way,.delivery-compare,.assessment-grid { grid-template-columns:1fr; }.directive-audit dl,.evaluation-metrics { grid-template-columns:repeat(2,minmax(0,1fr)); }.review-form { grid-template-columns:1fr; }.review-form>* { grid-column:1!important; } }
 </style>
