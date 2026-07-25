@@ -1,0 +1,390 @@
+# Answer View Model v1
+
+## 1. 目的
+
+`AnswerViewModelV1` 是 Delivery 输出给 Web、消息持久化和报告投影的唯一结构化视图模型。
+它是完整快照，不是数据库游标，也不是自由 Markdown。
+
+## 2. 顶层 Schema
+
+```text
+AnswerViewModelV1
+  schema_version = "answer-view-model.v1"
+  view_model_id: ContractId
+  delivery_plan_ref: ArtifactRef
+  request_id: ContractId
+  trace_id: ContractId
+  status: "ready" | "partial" | "refused" | "failed"
+  locale: NonEmptyString
+  timezone: IanaTimezone
+  data_as_of: AwareDateTime | null
+  blocks: AnswerBlockV1[]
+  citations: CitationItemV2[]
+  artifacts: ArtifactDescriptorV1[]
+  capabilities: DeliveryCapabilityV1[]
+  reason_codes: NonEmptyString[]
+  created_at: AwareDateTime
+  content_hash: Sha256
+```
+
+`blocks` 最多 32 个。普通聊天完整 payload 建议不超过 256 KiB；大表只保留 preview 与
+`artifact_id`。
+
+## 3. 通用 Block
+
+每个 block 均包含：
+
+```text
+BaseAnswerBlockV1
+  block_id: ContractId
+  kind: BlockKind
+  label: string | null
+  order: Integer[0..31]
+  binding: ContentBindingV1
+  citation_ids: ContractId[]
+  visibility: "primary" | "secondary" | "details"
+```
+
+`citation_ids` 必须来自顶层 `citations`，并且映射到 binding 中的 Evidence ID。
+
+## 4. 可判别联合
+
+### SummaryBlockV1
+
+```text
+kind = "summary"
+headline: string | null
+body: string
+```
+
+`body` 来自已验证 Claim 原文或已通过 Narrative Verifier 的候选文案。
+
+### KeyFindingsBlockV1
+
+```text
+kind = "key_findings"
+items:
+  finding_id
+  text
+  statement_kind:
+    | "fact"
+    | "calculation"
+    | "comparison"
+    | "inference"
+    | "recommendation"
+  claim_id
+  citation_ids[]
+```
+
+Frontend 必须用显式文本标记 inference/recommendation，不能只靠颜色。
+
+### MetricGridBlockV1
+
+```text
+kind = "metric_grid"
+items:
+  metric_id
+  label
+  value: ScalarValue
+  formatted_value
+  unit
+  trend: "up" | "down" | "flat" | "unknown"
+  comparison_text: string | null
+  claim_id: ContractId | null
+  calculation_id: ContractId | null
+  evidence_ids[]
+```
+
+`formatted_value` 只允许确定性本地化格式化，不得改变原始 value。
+
+### DataTableBlockV1
+
+```text
+kind = "data_table"
+data_view_id
+columns:
+  column_id
+  label
+  value_type
+  unit
+  width_hint: "compact" | "normal" | "wide"
+rows:
+  row_id
+  cells:
+    column_id
+    value
+    formatted_value
+    status
+    citation_ids[]
+row_count
+preview_row_count
+overflow = "horizontal_scroll"
+wrap_cells = true
+sticky_header = true
+artifact_id: ContractId | null
+```
+
+规则：
+
+- 内容默认换行并完整显示；
+- 宽度超过容器时，只在表格下方出现横向滚动条；
+- 不允许单元格省略号作为唯一访问方式；
+- 大表 preview 后通过 Artifact/分页读取，不把所有行塞进聊天消息；
+- 列标题来自受控 semantic label，不由前端翻译物理字段。
+
+### ChartBlockV1
+
+```text
+kind = "chart"
+chart_type: "line" | "bar" | "stacked_bar" | "donut"
+title
+unit
+categories[]
+series:
+  series_id
+  label
+  values: ScalarValue[]
+  data_view_id
+  evidence_ids[]
+accessible_summary
+accessible_table_block_id
+```
+
+图表必须有标题、单位、范围、图例和可访问表格替代。不得只靠颜色表达系列或状态。
+
+### LimitationsBlockV1
+
+```text
+kind = "limitations"
+items:
+  limitation_id
+  code
+  message
+  severity
+```
+
+blocking limitation 不得折叠或隐藏。
+
+### CitationsBlockV1
+
+```text
+kind = "citations"
+citation_ids[]
+display: "capsules" | "numbered_list"
+```
+
+引用胶囊来自顶层 Citation，不从回答文本重新解析 `[1]`。
+
+### ArtifactBlockV1
+
+```text
+kind = "artifact"
+artifact_id
+artifact_kind: "report"
+title
+status: "pending" | "ready" | "failed"
+open_mode: "drawer" | "route"
+```
+
+完整报告使用独立 Artifact 区域，聊天中只显示摘要和入口。
+
+### ActionsBlockV1
+
+```text
+kind = "actions"
+actions:
+  action_id
+  action_type
+  label
+  enabled
+  disabled_reason
+  target_artifact_id
+```
+
+Frontend 不根据 route 或权限自行推断 action；后端显式给出 enabled/disabled reason。
+
+### RefusalBlockV1
+
+```text
+kind = "refusal"
+title
+message
+reason_code
+recoverable
+suggested_actions[]
+```
+
+不得暴露内部策略、SQL、Prompt、堆栈或未授权资源名称。
+
+## 5. CitationItemV2
+
+```text
+CitationItemV2
+  schema_version = "citation-item.v2"
+  citation_id
+  evidence_id
+  source_type: "table_fact" | "chunk" | "db_row"
+  file_id
+  file_name
+  page
+  table_id
+  source_span
+  preview_text
+  score
+```
+
+相较现有 `CitationItem`，V2 必须增加 `evidence_id`，从而形成：
+
+```text
+Block -> Claim/DataView -> Evidence ID -> Citation ID -> Source locator
+```
+
+这是后端唯一映射链。Frontend 只展示，不重新关联。
+
+## 6. ArtifactDescriptorV1
+
+```text
+ArtifactDescriptorV1
+  artifact_id
+  kind: "report"
+  version
+  title
+  status
+  snapshot_ref: ArtifactRef
+  available_formats: ("html" | "pdf" | "xlsx" | "csv")[]
+  created_at
+  expires_at: AwareDateTime | null
+```
+
+导出必须基于同一 Report Snapshot，禁止导出时重新查询数据。
+
+## 7. 实时传输与持久化
+
+### V1 建议
+
+保留现有 `answer_delta` 作为兼容的临时文本预览，新增一个最终权威事件：
+
+```text
+type = "answer_view"
+view_model: AnswerViewModelV1
+```
+
+收到 `answer_view` 后：
+
+1. Frontend 使用它替换临时文本展示；
+2. Pinia 保存当前 turn 的 View Model；
+3. Server Message Store 持久化相同 View Model；
+4. 刷新时直接恢复 View Model，不重跑 Delivery，不从 Markdown 重建结构；
+5. 旧客户端忽略未知事件并继续显示兼容文本。
+
+如果实施该事件，必须同步更新：
+
+- `apps/api/app/schemas/events.py`
+- `packages/shared-types/src/events.ts`
+- `apps/web/src/types/events.ts`
+- `apps/web/src/utils/sseParser.ts`
+- 对应 SSE 回归用例
+
+### 消息持久化
+
+建议发布 `message-structured-result.v2`：
+
+```text
+MessageStructuredResultV2
+  version = "message-structured-result.v2"
+  answer_view_model: AnswerViewModelV1
+```
+
+V1 table blocks 继续可读。迁移期间：
+
+- 写入 V2；
+- 读取 V1 时使用 legacy adapter；
+- 不从历史文本猜测缺失 block；
+- idempotency 比较包含 View Model content hash。
+
+## 8. Frontend 组件边界
+
+```text
+AnswerViewRenderer
+  -> blockRegistry[kind]
+      -> SummaryBlock
+      -> KeyFindingsBlock
+      -> MetricGridBlock
+      -> GovernedDataTableBlock
+      -> AccessibleChartBlock
+      -> LimitationsBlock
+      -> CitationCapsulesBlock
+      -> ArtifactCard
+      -> DeliveryActions
+      -> RefusalBlock
+```
+
+组件只接收对应 block DTO。任何组件不得：
+
+- 请求数据库、向量库或工具；
+- 重新计算 KPI；
+- 根据文本猜 Citation；
+- 解释物理字段名；
+- 注入 `v-html` 或执行任意脚本；
+- 修改 block 的事实值后再导出。
+
+## 9. 页面信息层级
+
+聊天回答默认阅读顺序：
+
+1. 状态与数据截止时间；
+2. 一句话结论；
+3. 关键发现或指标；
+4. 图表/表格；
+5. 限制与缺失信息；
+6. 引用；
+7. 报告和导出操作。
+
+复杂报告在右侧 Drawer 或独立 route 打开；聊天气泡不展开完整长报告。
+
+## 10. 响应式与可访问性
+
+### Desktop 1440/1680/1920
+
+- Answer 宽度服从现有 `--workspace-readable`；
+- Metric Grid 最多 4 列；
+- Chart 最小宽度 420px；
+- Table 容器 `max-width: 100%`、`overflow-x: auto`；
+- 页面根节点禁止因 block 产生横向滚动。
+
+### Tablet/Mobile
+
+- Metric Grid 2/1 列；
+- Chart 和 Table 单列；
+- Artifact Drawer 在 720px 以下全屏；
+- 操作按钮使用可换行底栏；
+- 表格横向滚动必须可键盘聚焦并有可访问说明。
+
+### 状态
+
+每种 block/renderer 必须覆盖：
+
+- loading
+- ready
+- empty
+- partial
+- refused
+- permission_denied
+- failed
+- export_progress
+- unsupported_version
+
+## 11. 验收测试
+
+- discriminated union 类型穷尽；
+- unknown block 安全降级；
+- 不使用 `v-html`；
+- 1440/1680/1920 无页面级横向滚动；
+- 长文本单元格完整换行；
+- 宽表内部滚动条可见；
+- 引用胶囊刷新前后一致；
+- View Model V2 消息 round trip；
+- SSE live 与 history hydrate DOM 等价；
+- 图表有可访问表格；
+- 键盘、focus-visible、screen reader label；
+- HTML/PDF/XLSX/CSV 使用同一 snapshot hash。
