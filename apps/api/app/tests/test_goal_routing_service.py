@@ -285,7 +285,11 @@ def test_model_failure_can_proceed_for_deterministic_driver_waybill_goal() -> No
 
 
 def test_model_failure_or_low_confidence_never_uses_legacy_router_for_knowledge() -> None:
-    for response in (TimeoutError("timeout"), "not-json", {**_composite_response(), "confidence": 0.2}):
+    for response in (
+        TimeoutError("timeout"),
+        "not-json",
+        {**_composite_response(), "confidence": 0.2},
+    ):
         model = _Model(response)
         query = "请介绍公司的安全管理制度"
 
@@ -401,9 +405,7 @@ def test_same_month_compact_range_reaches_knowledge_scope_end_to_end() -> None:
     assert result.status == "proceed"
     assert result.scope_intent is not None
     assert result.scope_intent.time_scope == "2026-07-20/2026-07-22"
-    assert result.goals[0].evidence_requirements[0].time_scope == (
-        "2026-07-20/2026-07-22"
-    )
+    assert result.goals[0].evidence_requirements[0].time_scope == ("2026-07-20/2026-07-22")
 
 
 def test_yesterday_knowledge_query_builds_governed_route_plan_end_to_end() -> None:
@@ -445,10 +447,7 @@ def test_yesterday_knowledge_query_builds_governed_route_plan_end_to_end() -> No
     assert result.plan is not None
     assert result.plan.disposition == "proceed"
     assert result.plan.scope.scope_intent.time_scope == "2026-07-22/2026-07-22"
-    assert (
-        result.plan.goals[0].evidence_requirements[0].time_scope
-        == "2026-07-22/2026-07-22"
-    )
+    assert result.plan.goals[0].evidence_requirements[0].time_scope == "2026-07-22/2026-07-22"
 
 
 def test_missing_tzdata_uses_safe_fixed_offset_at_local_date_boundary(
@@ -598,9 +597,7 @@ def test_model_failure_keeps_unregistered_knowledge_scope_denied() -> None:
         envelope=_envelope(
             query,
             workspace_preference="knowledge",
-            requested_resources=RequestedResources(
-                knowledge_base_ids=("customer-private-kb",)
-            ),
+            requested_resources=RequestedResources(knowledge_base_ids=("customer-private-kb",)),
         ),
     )
 
@@ -634,9 +631,7 @@ def test_deterministic_business_identifier_outranks_explicit_knowledge_scope() -
 
     assert planned.status == "planned"
     assert planned.plan is not None
-    assert [goal.goal_type for goal in planned.plan.goals] == [
-        "business.order.lookup"
-    ]
+    assert [goal.goal_type for goal in planned.plan.goals] == ["business.order.lookup"]
     intent = LegacyExecutionIntentAdapter(
         RoutePlanValidator(goal_registry),
         clock=lambda: NOW,
@@ -661,9 +656,7 @@ def test_model_failure_does_not_silently_drop_second_compound_goal() -> None:
         envelope=_envelope(
             query,
             workspace_preference="knowledge",
-            requested_resources=RequestedResources(
-                knowledge_base_ids=("kb_default",)
-            ),
+            requested_resources=RequestedResources(knowledge_base_ids=("kb_default",)),
         ),
     )
 
@@ -720,9 +713,7 @@ def test_business_identifier_constrains_slot_without_dropping_knowledge_goal() -
         "knowledge.question_answer",
     ]
     assert len(result.goals[0].resolved_slot_refs) == 1
-    assert result.goals[0].resolved_slot_refs[0].startswith(
-        "slot:business_identifier:"
-    )
+    assert result.goals[0].resolved_slot_refs[0].startswith("slot:business_identifier:")
     assert "RD3601803140042" not in result.goals[0].resolved_slot_refs[0]
     assert "DETERMINISTIC_GOAL_AUGMENTED" in result.reason_codes
 
@@ -787,7 +778,10 @@ def test_ordinary_trace_contains_only_safe_candidate_slot_and_scope_projections(
     )
     assert query not in serialized
     assert "分析销售情况" not in serialized
-    assert all(set(span.attributes) <= {"schema", "version", "hash", "ref", "count", "reason"} for span in sink.spans)
+    assert all(
+        set(span.attributes) <= {"schema", "version", "hash", "ref", "count", "reason"}
+        for span in sink.spans
+    )
 
 
 def test_candidate_content_requires_explicit_restricted_replay_projection() -> None:

@@ -66,14 +66,10 @@ def test_adapter_preserves_route_plan_time_scope_for_live_execution() -> None:
     result = _planned_proceed()
     time_scope = "2026-07-22/2026-07-22"
     goal = result.plan.goals[0]
-    requirement = goal.evidence_requirements[0].model_copy(
-        update={"time_scope": time_scope}
-    )
+    requirement = goal.evidence_requirements[0].model_copy(update={"time_scope": time_scope})
     plan = result.plan.model_copy(
         update={
-            "goals": (
-                goal.model_copy(update={"evidence_requirements": (requirement,)}),
-            ),
+            "goals": (goal.model_copy(update={"evidence_requirements": (requirement,)}),),
             "scope": result.plan.scope.model_copy(
                 update={
                     "scope_intent": result.plan.scope.scope_intent.model_copy(

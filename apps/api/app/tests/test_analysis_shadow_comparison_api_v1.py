@@ -35,9 +35,7 @@ def test_admin_api_exposes_real_empty_summary_page_detail_and_purge(
         params={"page": 1, "page_size": 20},
     )
     missing = client.get("/api/admin/analysis-shadow-comparisons/missing")
-    purge = client.post(
-        "/api/admin/analysis-shadow-comparisons/maintenance/purge-expired"
-    )
+    purge = client.post("/api/admin/analysis-shadow-comparisons/maintenance/purge-expired")
 
     assert summary.status_code == 200
     assert summary.json()["total"] == 0

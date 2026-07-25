@@ -62,20 +62,16 @@ def _coverage_for(
     same_requirement = tuple(
         item
         for item in items
-        if item.candidate.requirement_binding.requirement_id
-        == requirement.requirement_id
+        if item.candidate.requirement_binding.requirement_id == requirement.requirement_id
     )
     matching = tuple(
         item
         for item in same_requirement
-        if item.candidate.requirement_binding.evidence_kind
-        == requirement.evidence_kind
+        if item.candidate.requirement_binding.evidence_kind == requirement.evidence_kind
         and item.candidate.requirement_binding.subject_refs == requirement.subject_refs
     )
     mismatched = tuple(item for item in same_requirement if item not in matching)
-    qualified = tuple(
-        item for item in matching if not item.admission_limitation_codes
-    )
+    qualified = tuple(item for item in matching if not item.admission_limitation_codes)
     limited = tuple(item for item in matching if item.admission_limitation_codes)
     matching_ids = {item.evidence_id for item in matching}
     relevant_conflicts = tuple(

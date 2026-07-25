@@ -3,7 +3,13 @@ from datetime import UTC, datetime, timedelta
 import pytest
 from pydantic import ValidationError
 
-from app.domain.agent_run.execution_result import ArtifactRef, PlanRef, RequestRef, RuntimeRef, ScopeGrantRef
+from app.domain.agent_run.execution_result import (
+    ArtifactRef,
+    PlanRef,
+    RequestRef,
+    RuntimeRef,
+    ScopeGrantRef,
+)
 from app.domain.agent_run.state import (
     AgentRunControlState,
     AgentRunState,
@@ -164,12 +170,8 @@ def test_patch_cannot_expand_budget(budget: ExecutionBudgetState) -> None:
 @pytest.mark.parametrize(
     "budget",
     [
-        ExecutionBudgetState(
-            max_calls=3, used_calls=1, max_elapsed_ms=1000, elapsed_ms=200
-        ),
-        ExecutionBudgetState(
-            max_calls=3, used_calls=2, max_elapsed_ms=1000, elapsed_ms=100
-        ),
+        ExecutionBudgetState(max_calls=3, used_calls=1, max_elapsed_ms=1000, elapsed_ms=200),
+        ExecutionBudgetState(max_calls=3, used_calls=2, max_elapsed_ms=1000, elapsed_ms=100),
     ],
 )
 def test_patch_cannot_rewind_consumed_budget(budget: ExecutionBudgetState) -> None:
@@ -192,9 +194,7 @@ def test_patch_cannot_rewind_consumed_budget(budget: ExecutionBudgetState) -> No
 def test_patch_cannot_rewind_control_or_overwrite_evidence() -> None:
     current = _state(
         control_state=AgentRunControlState(execution_round=2, superstep=3),
-        evidence_bundle_ref=ArtifactRef(
-            artifact_id="bundle-1", revision=1, artifact_hash="f" * 64
-        ),
+        evidence_bundle_ref=ArtifactRef(artifact_id="bundle-1", revision=1, artifact_hash="f" * 64),
     )
     with pytest.raises(ValueError, match="decrease execution_round"):
         apply_state_patch(
@@ -238,6 +238,8 @@ def test_patch_cannot_clear_cancellation_or_rewind_time() -> None:
             _state(updated_at=NOW + timedelta(seconds=2)),
             _patch(updated_at=NOW + timedelta(seconds=1)),
         )
+
+
 def test_illegal_lifecycle_terminal_patch_and_missing_error_fail_closed() -> None:
     with pytest.raises(ValueError, match="illegal lifecycle"):
         apply_state_patch(_state(), _patch(lifecycle="evidence_ready"))

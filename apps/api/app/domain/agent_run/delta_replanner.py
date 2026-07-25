@@ -111,9 +111,7 @@ class EvidenceRequirementDelta(ContractModel):
             raise ValueError("Delta must expire after it is generated")
         if self.expires_at > self.scope_grant_ref.expires_at:
             raise ValueError("Delta cannot outlive its ScopeGrant")
-        requirement_ids = [
-            item.requirement_id for item in self.unresolved_requirements
-        ]
+        requirement_ids = [item.requirement_id for item in self.unresolved_requirements]
         fingerprints = [item.call_fingerprint for item in self.previous_attempts]
         groups = (
             requirement_ids,
@@ -138,9 +136,7 @@ class PreservedDependencyRef(ContractModel):
 
 
 class DeltaPlanResult(ContractModel):
-    schema_version: Literal[DELTA_PLAN_RESULT_SCHEMA_VERSION] = (
-        DELTA_PLAN_RESULT_SCHEMA_VERSION
-    )
+    schema_version: Literal[DELTA_PLAN_RESULT_SCHEMA_VERSION] = DELTA_PLAN_RESULT_SCHEMA_VERSION
     status: Literal["ready", "stopped", "refused"]
     delta_fingerprint: str = Field(pattern=r"^[0-9a-f]{64}$")
     plan: ExecutionPlan | None = None
@@ -186,9 +182,7 @@ def build_evidence_requirement_delta(
     if canonical_sha256(parent_plan) != bundle.plan_ref.execution_plan_hash:
         raise ValueError("parent ExecutionPlan hash does not match Bundle")
 
-    coverage_by_id = {
-        item.requirement_id: item for item in bundle.requirement_coverage
-    }
+    coverage_by_id = {item.requirement_id: item for item in bundle.requirement_coverage}
     requirement_by_id = {item.requirement_id: item for item in bundle.requirements}
     unresolved = tuple(
         _delta_requirement(
@@ -201,9 +195,7 @@ def build_evidence_requirement_delta(
     attempts = attempts_from_batch(parent_plan, batch)
     forbidden = tuple(
         sorted(
-            item.call_fingerprint
-            for item in attempts
-            if item.status in {"ok", "empty", "denied"}
+            item.call_fingerprint for item in attempts if item.status in {"ok", "empty", "denied"}
         )
     )
     fingerprint = canonical_sha256(
@@ -299,9 +291,7 @@ class DeltaReplanner:
                 reason_codes=("DELTA_ATTEMPT_LIMIT_REACHED",),
             )
 
-        unresolved = {
-            item.requirement_id for item in delta.unresolved_requirements
-        }
+        unresolved = {item.requirement_id for item in delta.unresolved_requirements}
         nodes = {item.node_id: item for item in parent_plan.nodes}
         attempts_by_node = {item.node_id: item for item in delta.previous_attempts}
         selected: set[str] = set()
@@ -311,9 +301,7 @@ class DeltaReplanner:
 
         def include(node_id: str, *, target: bool = False) -> None:
             node = nodes[node_id]
-            fingerprint = call_fingerprint(
-                node, grant_hash=delta.scope_grant_ref.grant_hash
-            )
+            fingerprint = call_fingerprint(node, grant_hash=delta.scope_grant_ref.grant_hash)
             if fingerprint in delta.forbidden_call_fingerprints:
                 attempt = attempts_by_node.get(node_id)
                 if not target and attempt is not None and attempt.status == "ok":
@@ -331,9 +319,7 @@ class DeltaReplanner:
 
         for requirement_id in sorted(unresolved):
             candidates = [
-                node
-                for node in parent_plan.nodes
-                if requirement_id in node.requirement_ids
+                node for node in parent_plan.nodes if requirement_id in node.requirement_ids
             ]
             for candidate in candidates:
                 before = len(selected)
@@ -381,24 +367,16 @@ class DeltaReplanner:
                 node.model_copy(
                     update={
                         "depends_on": [
-                            dependency
-                            for dependency in node.depends_on
-                            if dependency in selected
+                            dependency for dependency in node.depends_on if dependency in selected
                         ]
                     }
                 )
             )
-        dependencies = {
-            node.node_id: list(node.depends_on) for node in selected_nodes
-        }
+        dependencies = {node.node_id: list(node.depends_on) for node in selected_nodes}
         capabilities = sorted(
             {
                 node.capability_id
-                or (
-                    "report_generation"
-                    if node.tool_name == "report_generate"
-                    else node.tool_name
-                )
+                or ("report_generation" if node.tool_name == "report_generate" else node.tool_name)
                 for node in selected_nodes
             }
         )
@@ -435,9 +413,7 @@ class DeltaReplanner:
                     for node in selected_nodes
                 )
             ),
-            preserved_dependency_refs=tuple(
-                preserved[node_id] for node_id in sorted(preserved)
-            ),
+            preserved_dependency_refs=tuple(preserved[node_id] for node_id in sorted(preserved)),
             reason_codes=("MINIMAL_SCOPE_PRESERVING_DELTA_PLAN",),
         )
 
@@ -453,9 +429,7 @@ class DeltaReplanner:
         if decision.outcome != "requery":
             return DeltaReplan(status="stopped", reason_codes=["REPLAN_NOT_PERMITTED"])
         if replan_count >= self._max_replans:
-            return DeltaReplan(
-                status="stopped", reason_codes=["REPLAN_BUDGET_EXHAUSTED"]
-            )
+            return DeltaReplan(status="stopped", reason_codes=["REPLAN_BUDGET_EXHAUSTED"])
         missing = set(decision.missing_requirement_ids)
         selected_ids = {
             node.node_id
@@ -463,11 +437,7 @@ class DeltaReplanner:
             if set(node.requirement_ids) & missing
             and (
                 node.capability_id
-                or (
-                    "report_generation"
-                    if node.tool_name == "report_generate"
-                    else node.tool_name
-                )
+                or ("report_generation" if node.tool_name == "report_generate" else node.tool_name)
             )
             in approved_capabilities
         }
@@ -483,12 +453,8 @@ class DeltaReplanner:
             changed = len(selected_ids) != before
         selected = [node for node in plan.nodes if node.node_id in selected_ids]
         if not selected:
-            return DeltaReplan(
-                status="stopped", reason_codes=["NO_APPROVED_MINIMAL_DELTA"]
-            )
-        return DeltaReplan(
-            status="ready", nodes=selected, reason_codes=["MINIMAL_DELTA_PLAN"]
-        )
+            return DeltaReplan(status="stopped", reason_codes=["NO_APPROVED_MINIMAL_DELTA"])
+        return DeltaReplan(status="ready", nodes=selected, reason_codes=["MINIMAL_DELTA_PLAN"])
 
 
 class DeltaReplan(BaseModel):
@@ -518,8 +484,7 @@ def _delta_requirement(
             item.candidate.temporal_scope.timezone,
         )
         for item in bundle.items
-        if item.candidate.requirement_binding.requirement_id
-        == requirement.requirement_id
+        if item.candidate.requirement_binding.requirement_id == requirement.requirement_id
     }
     period = next(iter(periods)) if len(periods) == 1 else None
     temporal = (
@@ -541,11 +506,7 @@ def _delta_requirement(
         allowed_evidence_kinds=(requirement.evidence_kind,),
         subject_refs=requirement.subject_refs,
         temporal_scope=temporal,
-        required_freshness=(
-            "known"
-            if coverage_status == "limited"
-            else "policy_defined"
-        ),
+        required_freshness=("known" if coverage_status == "limited" else "policy_defined"),
         missing_dimensions=tuple(dict.fromkeys(missing)),
     )
 
@@ -574,8 +535,8 @@ def _delta_refusal(
         or delta.parent_plan_ref.execution_plan_hash != canonical_sha256(plan)
     ):
         return "DELTA_PARENT_PLAN_MISMATCH"
-    if not {
-        item.requirement_id for item in delta.unresolved_requirements
-    } <= set(plan.required_evidence_ids):
+    if not {item.requirement_id for item in delta.unresolved_requirements} <= set(
+        plan.required_evidence_ids
+    ):
         return "DELTA_REQUIREMENT_SCOPE_EXPANDED"
     return None

@@ -216,10 +216,7 @@ class RoutePlan(ContractModel):
                 raise ValueError("clarify cannot include rejection")
             if not self.policy_summary.missing_requirements:
                 raise ValueError("clarify requires blocking missing requirements")
-            if (
-                self.clarification.missing_requirements
-                != self.policy_summary.missing_requirements
-            ):
+            if self.clarification.missing_requirements != self.policy_summary.missing_requirements:
                 raise ValueError("clarification requirements must match policy requirements")
         else:
             if self.rejection is None:

@@ -93,9 +93,7 @@ class AnalysisShadowEvaluationEngine:
             {
                 "comparison_id": record.comparison_id,
                 "comparison_record_hash": record_hash,
-                "assessments": [
-                    item.model_dump(mode="json") for item in assessments
-                ],
+                "assessments": [item.model_dump(mode="json") for item in assessments],
             }
         )
         return AnalysisShadowEvaluation(
@@ -126,9 +124,7 @@ class AnalysisShadowEvaluationEngine:
                 missing_cell_count=missing,
                 conflicted_cell_count=conflicted,
                 limitation_count=record.shadow.limitation_count,
-                total_analysis_duration_ms=sum(
-                    item.duration_ms for item in record.stages
-                ),
+                total_analysis_duration_ms=sum(item.duration_ms for item in record.stages),
             ),
             reason_codes=reasons,
             comparison_record_hash=record_hash,
@@ -198,19 +194,12 @@ class AnalysisShadowEvaluationService:
     def summary(self) -> AnalysisShadowEvaluationSummary:
         records = self._comparisons.list_records()
         views = [self._view(record) for record in records]
-        judgements = Counter(
-            view.review.judgement for view in views if view.review is not None
-        )
+        judgements = Counter(view.review.judgement for view in views if view.review is not None)
         automatic_layers = Counter(
-            layer
-            for view in views
-            for layer in view.evaluation.automatic_fault_layers
+            layer for view in views for layer in view.evaluation.automatic_fault_layers
         )
         human_layers = Counter(
-            layer
-            for view in views
-            if view.review is not None
-            for layer in view.review.fault_layers
+            layer for view in views if view.review is not None for layer in view.review.fault_layers
         )
         layer_order: tuple[AnalysisEvaluationLayer, ...] = (
             "routing",
@@ -229,15 +218,10 @@ class AnalysisShadowEvaluationService:
             worse=judgements["worse"],
             not_judged=judgements["not_judged"],
             automatic_ready=sum(
-                item.evaluation.automatic_outcome == "ready_for_review"
-                for item in views
+                item.evaluation.automatic_outcome == "ready_for_review" for item in views
             ),
-            automatic_limited=sum(
-                item.evaluation.automatic_outcome == "limited" for item in views
-            ),
-            automatic_blocked=sum(
-                item.evaluation.automatic_outcome == "blocked" for item in views
-            ),
+            automatic_limited=sum(item.evaluation.automatic_outcome == "limited" for item in views),
+            automatic_blocked=sum(item.evaluation.automatic_outcome == "blocked" for item in views),
             layer_counts=tuple(
                 AnalysisLayerCount(
                     layer=layer,
@@ -248,9 +232,7 @@ class AnalysisShadowEvaluationService:
             ),
             updated_at=max(
                 (
-                    view.review.updated_at
-                    if view.review is not None
-                    else record.created_at
+                    view.review.updated_at if view.review is not None else record.created_at
                     for view, record in zip(views, records, strict=True)
                 ),
                 default=None,
@@ -338,10 +320,7 @@ def _routing_assessment(
     if dimension_status in {"missing", "partial"}:
         status = "fail"
         reasons.append("ANALYSIS_ROUTING_EXPLICIT_DIMENSION_COVERAGE_INCOMPLETE")
-    if (
-        "shared_available" in record.directive.dimension_selectors
-        and shared_dimension_count == 0
-    ):
+    if "shared_available" in record.directive.dimension_selectors and shared_dimension_count == 0:
         status = "fail"
         reasons.append("ANALYSIS_ROUTING_SHARED_DIMENSIONS_UNAVAILABLE")
     if not reasons:
@@ -420,11 +399,7 @@ def _shared_dimension_count(record: AnalysisShadowComparisonRecord) -> int:
     if snapshot is None:
         return 0
     return len(
-        {
-            dimension
-            for matrix in snapshot.comparison_matrices
-            for dimension in matrix.dimension_ids
-        }
+        {dimension for matrix in snapshot.comparison_matrices for dimension in matrix.dimension_ids}
     )
 
 
@@ -449,13 +424,10 @@ def _matches_filters(
 ) -> bool:
     if review_status is not None and view.review_status != review_status:
         return False
-    if judgement is not None and (
-        view.review is None or view.review.judgement != judgement
-    ):
+    if judgement is not None and (view.review is None or view.review.judgement != judgement):
         return False
     if fault_layer is None:
         return True
-    return (
-        fault_layer in view.evaluation.automatic_fault_layers
-        or (view.review is not None and fault_layer in view.review.fault_layers)
+    return fault_layer in view.evaluation.automatic_fault_layers or (
+        view.review is not None and fault_layer in view.review.fault_layers
     )

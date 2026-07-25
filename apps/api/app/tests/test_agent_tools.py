@@ -23,12 +23,8 @@ def _context() -> ToolExecutionContext:
             node_id="analytics", tool_name="descriptive_analytics", requirement_ids=["data"]
         ),
         ExecutionNode(node_id="lookup", tool_name="business_lookup", requirement_ids=["data"]),
-        ExecutionNode(
-            node_id="knowledge", tool_name="knowledge_search", requirement_ids=["docs"]
-        ),
-        ExecutionNode(
-            node_id="report", tool_name="report_generate", requirement_ids=["snapshot"]
-        ),
+        ExecutionNode(node_id="knowledge", tool_name="knowledge_search", requirement_ids=["docs"]),
+        ExecutionNode(node_id="report", tool_name="report_generate", requirement_ids=["snapshot"]),
     ]
     return tool_context(bound_plan(nodes), knowledge_base_id="kb_default")
 

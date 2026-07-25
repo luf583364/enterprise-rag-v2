@@ -65,8 +65,7 @@ class RoutePlanningResult(BaseModel):
             raise ValueError("ready Analysis decision must carry its request-local artifact")
         if (
             self.analysis_directive is not None
-            and self.analysis_directive_decision.directive_ref
-            != self.analysis_directive.to_ref()
+            and self.analysis_directive_decision.directive_ref != self.analysis_directive.to_ref()
         ):
             raise ValueError("Analysis Directive ref/hash mismatch")
         return self
@@ -92,9 +91,7 @@ class RoutePlanService:
         self._pending_enabled = pending_enabled
         self._clock = clock
         self._analysis_directive_enabled = analysis_directive_enabled
-        self._analysis_directive = (
-            analysis_directive_service or AnalysisDirectiveService()
-        )
+        self._analysis_directive = analysis_directive_service or AnalysisDirectiveService()
 
     def plan(
         self,
@@ -140,8 +137,10 @@ class RoutePlanService:
             ),
         )
 
-        if routed.status == "clarify" and previous is not None and (
-            previous.attempt >= previous.max_attempts
+        if (
+            routed.status == "clarify"
+            and previous is not None
+            and (previous.attempt >= previous.max_attempts)
         ):
             self._clarification.close(
                 previous,
@@ -340,9 +339,7 @@ class RoutePlanService:
     ) -> RoutePlanningResult:
         validated = self._validator.validate(plan)
         directive_result = (
-            self._analysis_directive.build(validated)
-            if self._analysis_directive_enabled
-            else None
+            self._analysis_directive.build(validated) if self._analysis_directive_enabled else None
         )
         if lineage is not None:
             plan_hash = canonical_sha256(validated)

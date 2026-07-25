@@ -72,9 +72,7 @@ def deduplicate_evidence(
             duplicates.append(
                 EvidenceDuplicateGroup(
                     group_id=f"duplicate-{group_fingerprint[:24]}",
-                    requirement_id=(
-                        representative.candidate.requirement_binding.requirement_id
-                    ),
+                    requirement_id=(representative.candidate.requirement_binding.requirement_id),
                     semantic_key=semantic_key,
                     representative_evidence_id=representative.evidence_id,
                     duplicate_evidence_ids=duplicate_ids,
@@ -99,14 +97,10 @@ def _semantic_key(item: GovernedEvidenceItem) -> str:
             "entity_refs": candidate.entity_refs,
             "temporal_scope": candidate.temporal_scope.model_dump(mode="json"),
             "freshness": candidate.freshness.model_dump(mode="json"),
-            "provenance": tuple(
-                source.model_dump(mode="json") for source in candidate.provenance
-            ),
+            "provenance": tuple(source.model_dump(mode="json") for source in candidate.provenance),
             "content": candidate.content.model_dump(mode="json"),
             "grant_hash": candidate.scope_grant_ref.grant_hash,
             "runtime_data_profile_id": candidate.runtime_ref.runtime_data_profile_id,
-            "runtime_data_profile_version": (
-                candidate.runtime_ref.runtime_data_profile_version
-            ),
+            "runtime_data_profile_version": (candidate.runtime_ref.runtime_data_profile_version),
         }
     )

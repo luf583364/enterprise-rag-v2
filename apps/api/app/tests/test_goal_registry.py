@@ -52,13 +52,16 @@ def test_registry_hash_changes_when_governed_semantics_change(tmp_path: Path) ->
 
 
 def test_registry_rejects_duplicate_goal_types(tmp_path: Path) -> None:
-    duplicate = REGISTRY_YAML + """
+    duplicate = (
+        REGISTRY_YAML
+        + """
   - goal_type: business.order.lookup
     domain: business
     allowed_evidence_kinds: [business_record]
     required_evidence_kinds: [business_record]
     blocking_slot_types: []
 """
+    )
 
     with pytest.raises(ValidationError, match="goal types must be unique"):
         GoalRegistry.from_yaml(_write(tmp_path, duplicate))

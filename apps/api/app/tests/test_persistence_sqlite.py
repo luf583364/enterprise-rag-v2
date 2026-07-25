@@ -437,10 +437,7 @@ def _has_analysis_shadow_control_tables(db_path: Path) -> bool:
         "analysis_shadow_reviews",
     }.issubset(tables):
         return False
-    review_columns = {
-        column["name"]
-        for column in inspector.get_columns("analysis_shadow_reviews")
-    }
+    review_columns = {column["name"] for column in inspector.get_columns("analysis_shadow_reviews")}
     review_unique = {
         constraint["name"]
         for constraint in inspector.get_unique_constraints("analysis_shadow_reviews")
@@ -455,9 +452,7 @@ def _has_analysis_shadow_control_tables(db_path: Path) -> bool:
         "record_hash",
         "record_json",
         "expires_at",
-    }.issubset(review_columns) and (
-        "uq_analysis_shadow_reviews_comparison_id" in review_unique
-    )
+    }.issubset(review_columns) and ("uq_analysis_shadow_reviews_comparison_id" in review_unique)
 
 
 def _alembic_version(db_path: Path) -> str:

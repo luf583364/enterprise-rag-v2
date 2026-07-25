@@ -143,7 +143,9 @@ def _has_unmapped_glyphs(traces: list[dict[str, Any]]) -> bool:
     if not codepoints:
         return False
     unmapped = sum(codepoint == 0xFFFD for codepoint in codepoints)
-    return unmapped >= _MIN_UNMAPPED_GLYPHS and unmapped / len(codepoints) >= _MAX_UNMAPPED_GLYPH_RATIO
+    return (
+        unmapped >= _MIN_UNMAPPED_GLYPHS and unmapped / len(codepoints) >= _MAX_UNMAPPED_GLYPH_RATIO
+    )
 
 
 def _normalize_page_text(text: str) -> str:

@@ -46,10 +46,7 @@ def effective_server_memory_mode(settings: Settings) -> ServerMemoryMode:
     mode = settings.server_session_memory_mode
     if mode == "disabled":
         return "disabled"
-    if not (
-        settings.flags.shared_context_tool
-        and settings.flags.conversation_memory_actions
-    ):
+    if not (settings.flags.shared_context_tool and settings.flags.conversation_memory_actions):
         raise ServerMemoryConfigurationError(
             "server memory requires shared context and conversation memory actions"
         )

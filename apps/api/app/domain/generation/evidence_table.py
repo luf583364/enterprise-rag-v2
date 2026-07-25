@@ -215,8 +215,7 @@ def _render_markdown(group: _TableGroup) -> str:
         "| " + " | ".join("---" for _ in group.headers) + " |",
     ]
     lines.extend(
-        "| " + " | ".join(_markdown_cell(cell) for cell in row.cells) + " |"
-        for row in group.rows
+        "| " + " | ".join(_markdown_cell(cell) for cell in row.cells) + " |" for row in group.rows
     )
     return "\n".join(lines)
 

@@ -36,9 +36,7 @@ _TABLE_TITLE_RE = re.compile(
     r"(?:[（(][ \t]*续[ \t]*[）)]|性能指标)[ \t]*$",
     re.MULTILINE,
 )
-_MODEL_LINE_RE = re.compile(
-    r"(?mi)^[ \t]*(?P<model>[A-Z]{1,6}[A-Z0-9-]*\d[A-Z0-9-]*)[ \t]*$"
-)
+_MODEL_LINE_RE = re.compile(r"(?mi)^[ \t]*(?P<model>[A-Z]{1,6}[A-Z0-9-]*\d[A-Z0-9-]*)[ \t]*$")
 _STRAND_PAIR_RE = re.compile(
     r"(?m)^[ \t]*(?P<spec>\d+[ \t]*K)[ \t]*\r?\n"
     r"[ \t]*(?P<linear>\d+(?:\.\d+)?[ \t]*±[ \t]*\d+(?:\.\d+)?)[ \t]*$"
@@ -154,8 +152,7 @@ def _parse_structured_matrix(items: tuple[Any, ...], target: str) -> Performance
         "carbon_content",
     )
     signatures = {
-        tuple(_normalize_measure(row[field]) for field in shared_fields)
-        for row in parsed_rows
+        tuple(_normalize_measure(row[field]) for field in shared_fields) for row in parsed_rows
     }
     if len(signatures) != 1:
         return None
@@ -254,9 +251,7 @@ def _parse_matrix(text: str, target: str) -> PerformanceMatrix | None:
     first_table_model = _MODEL_LINE_RE.search(text, table_title.end())
     if first_table_model is None or first_table_model.start() > target_match.start():
         return None
-    header_text = re.sub(
-        r"\s+", "", text[table_title.start() : first_table_model.start()]
-    )
+    header_text = re.sub(r"\s+", "", text[table_title.start() : first_table_model.start()])
     if not all(header in header_text for header in _REQUIRED_HEADERS):
         return None
     block_end = (
@@ -385,9 +380,7 @@ def _render_comparison(matrices: tuple[PerformanceMatrix, ...]) -> str:
                 "- 丝束规格与线密度："
                 + "；".join(
                     f"{matrix.model}="
-                    + "、".join(
-                        f"{row.strand_spec}({row.linear_density})" for row in matrix.rows
-                    )
+                    + "、".join(f"{row.strand_spec}({row.linear_density})" for row in matrix.rows)
                     for matrix in matrices
                 )
             )

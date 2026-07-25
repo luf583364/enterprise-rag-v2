@@ -57,12 +57,8 @@ _FULL_DATE_RANGE_RE = re.compile(
     r"(?:到|至|[-~])\s*"
     r"((?:19|20)\d{2})\s*年\s*(\d{1,2})\s*月\s*(\d{1,2})\s*日?"
 )
-_ISO_DATE_RE = re.compile(
-    r"(?<!\d)((?:19|20)\d{2})[-/.](\d{1,2})[-/.](\d{1,2})(?!\d)"
-)
-_CHINESE_DATE_RE = re.compile(
-    r"((?:19|20)\d{2})\s*年\s*(\d{1,2})\s*月\s*(\d{1,2})\s*(?:日|号)?"
-)
+_ISO_DATE_RE = re.compile(r"(?<!\d)((?:19|20)\d{2})[-/.](\d{1,2})[-/.](\d{1,2})(?!\d)")
+_CHINESE_DATE_RE = re.compile(r"((?:19|20)\d{2})\s*年\s*(\d{1,2})\s*月\s*(\d{1,2})\s*(?:日|号)?")
 _MONTH_DAY_RE = re.compile(r"(?<!\d)(\d{1,2})\s*月\s*(\d{1,2})\s*(?:日|号)")
 _SAME_MONTH_DATE_RANGE_RE = re.compile(
     r"(?:(?P<year>(?:19|20)\d{2})\s*年\s*)?"
@@ -199,9 +195,7 @@ def resolve_time_expression(
         # the compact-range capability is disabled.
         return TimeResolution(granularity=granularity, missing_slots=["time_range"])
 
-    explicit_date = _ISO_DATE_RE.search(normalized) or _CHINESE_DATE_RE.search(
-        normalized
-    )
+    explicit_date = _ISO_DATE_RE.search(normalized) or _CHINESE_DATE_RE.search(normalized)
     if explicit_date:
         target = _safe_date(
             int(explicit_date.group(1)),

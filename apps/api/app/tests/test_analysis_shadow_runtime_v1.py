@@ -148,9 +148,7 @@ def test_analysis_shadow_runner_builds_a_verified_snapshot_from_typed_evidence()
         dimensions=("strength",),
     )
     planned = _planned_proceed()
-    comparison_goal = planned.plan.goals[0].model_copy(
-        update={"goal_type": "business.comparison"}
-    )
+    comparison_goal = planned.plan.goals[0].model_copy(update={"goal_type": "business.comparison"})
     route_plan = planned.plan.model_copy(update={"goals": (comparison_goal,)})
     runner = AnalysisShadowRunner()
 

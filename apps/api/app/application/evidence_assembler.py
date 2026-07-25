@@ -107,9 +107,7 @@ class EvidenceAssembler:
         deduplication = deduplicate_evidence(
             source_items,
             preferred_evidence_ids=(
-                tuple(item.evidence_id for item in previous.items)
-                if previous is not None
-                else ()
+                tuple(item.evidence_id for item in previous.items) if previous is not None else ()
             ),
         )
         conflict_result = detect_evidence_conflicts(deduplication.retained_items)
@@ -135,11 +133,7 @@ class EvidenceAssembler:
                 parent_bundle_ref=parent_ref,
                 admission_result_hash=validated.result_hash,
                 admission_result_hashes=self._append_unique(
-                    (
-                        previous.admission_result_hashes
-                        if previous is not None
-                        else ()
-                    ),
+                    (previous.admission_result_hashes if previous is not None else ()),
                     (validated.result_hash,),
                 ),
                 batch_ref=validated.batch_ref,
@@ -164,11 +158,7 @@ class EvidenceAssembler:
                     validated.empty_tool_call_ids,
                 ),
                 non_candidate_tool_call_ids=self._append_unique(
-                    (
-                        previous.non_candidate_tool_call_ids
-                        if previous is not None
-                        else ()
-                    ),
+                    (previous.non_candidate_tool_call_ids if previous is not None else ()),
                     validated.non_candidate_tool_call_ids,
                 ),
                 built_at=built_at,
@@ -227,11 +217,9 @@ class EvidenceAssembler:
         if (
             previous.request_ref != admission.request_ref
             or previous.plan_ref.route_plan_id != admission.plan_ref.route_plan_id
-            or previous.plan_ref.route_plan_revision
-            != admission.plan_ref.route_plan_revision
+            or previous.plan_ref.route_plan_revision != admission.plan_ref.route_plan_revision
             or previous.plan_ref.route_plan_hash != admission.plan_ref.route_plan_hash
-            or previous.plan_ref.execution_plan_id
-            != admission.plan_ref.execution_plan_id
+            or previous.plan_ref.execution_plan_id != admission.plan_ref.execution_plan_id
             or admission.plan_ref.execution_plan_revision
             not in {
                 previous.plan_ref.execution_plan_revision,
@@ -240,8 +228,7 @@ class EvidenceAssembler:
             or (
                 admission.plan_ref.execution_plan_revision
                 == previous.plan_ref.execution_plan_revision
-                and admission.plan_ref.execution_plan_hash
-                != previous.plan_ref.execution_plan_hash
+                and admission.plan_ref.execution_plan_hash != previous.plan_ref.execution_plan_hash
             )
             or previous.scope_grant_ref != admission.scope_grant_ref
             or previous.runtime_ref != admission.runtime_ref
@@ -255,8 +242,7 @@ class EvidenceAssembler:
         admission: EvidenceAdmissionResult,
     ):
         by_id = {
-            item.evidence_id: item
-            for item in (previous.items if previous is not None else ())
+            item.evidence_id: item for item in (previous.items if previous is not None else ())
         }
         for item in admission.items:
             existing = by_id.get(item.evidence_id)

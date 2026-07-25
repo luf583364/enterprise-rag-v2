@@ -51,7 +51,9 @@ def build_pdf_table_extractor(settings: Settings) -> PdfTableExtractor | None:
 
             return PymupdfTableExtractor()
         except ImportError:
-            logger.warning("pdf_table_provider=pymupdf but dependency missing; table extract disabled")
+            logger.warning(
+                "pdf_table_provider=pymupdf but dependency missing; table extract disabled"
+            )
             return None
     if provider == "pdfplumber":
         try:

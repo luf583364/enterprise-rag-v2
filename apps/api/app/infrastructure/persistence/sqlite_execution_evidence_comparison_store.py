@@ -50,9 +50,7 @@ class SqliteExecutionEvidenceComparisonStore:
                     raise ComparisonRecordConflict(
                         "comparison id already exists with different content"
                     )
-                return ExecutionEvidenceComparisonRecord.model_validate(
-                    existing.record_json
-                )
+                return ExecutionEvidenceComparisonRecord.model_validate(existing.record_json)
             session.add(
                 ExecutionEvidenceComparisonRow(
                     comparison_id=record.comparison_id,
@@ -62,13 +60,9 @@ class SqliteExecutionEvidenceComparisonStore:
                     verdict=record.verdict,
                     comparability=record.comparability,
                     release_id=record.v1.lineage.runtime_ref.release_id,
-                    runtime_data_profile_id=(
-                        record.v1.lineage.runtime_ref.runtime_data_profile_id
-                    ),
+                    runtime_data_profile_id=(record.v1.lineage.runtime_ref.runtime_data_profile_id),
                     capability_ids_json=list(record.capability_ids),
-                    data_control_block_count=(
-                        record.v1.governance.data_control_block_count
-                    ),
+                    data_control_block_count=(record.v1.governance.data_control_block_count),
                     latency_delta_ms=record.latency_delta_ms,
                     record_hash=record.record_hash,
                     record_json=record.model_dump(mode="json"),
@@ -122,9 +116,7 @@ class SqliteExecutionEvidenceComparisonStore:
             ExecutionEvidenceComparisonRow.expires_at > now
         )
         if verdict is not None:
-            statement = statement.where(
-                ExecutionEvidenceComparisonRow.verdict == verdict
-            )
+            statement = statement.where(ExecutionEvidenceComparisonRow.verdict == verdict)
         statement = statement.order_by(
             ExecutionEvidenceComparisonRow.created_at.desc(),
             ExecutionEvidenceComparisonRow.comparison_id.desc(),
@@ -152,9 +144,7 @@ class SqliteExecutionEvidenceComparisonStore:
         items = list(page.items)
         next_page = 2
         while len(items) < page.total:
-            items.extend(
-                self.list_page(page=next_page, page_size=200).items
-            )
+            items.extend(self.list_page(page=next_page, page_size=200).items)
             next_page += 1
         verdicts = {name: 0 for name in _VERDICTS}
         for item in items:
@@ -170,15 +160,9 @@ class SqliteExecutionEvidenceComparisonStore:
             mismatch=verdicts["mismatch"],
             incomplete=verdicts["incomplete"],
             comparison_error=verdicts["comparison_error"],
-            data_control_blocks=sum(
-                item.v1.governance.data_control_block_count for item in items
-            ),
+            data_control_blocks=sum(item.v1.governance.data_control_block_count for item in items),
             match_rate=(
-                (
-                    verdicts["match"]
-                    + verdicts["expected_governance_delta"]
-                )
-                / comparable
+                (verdicts["match"] + verdicts["expected_governance_delta"]) / comparable
                 if comparable
                 else 0.0
             ),

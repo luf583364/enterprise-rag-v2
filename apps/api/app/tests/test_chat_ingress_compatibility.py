@@ -94,18 +94,12 @@ def test_query_envelope_adapter_preserves_chat_results_and_adds_recoverable_line
         config.get_settings.cache_clear()
 
     assert _normalized_events(envelope_events) == _normalized_events(legacy_events)
-    assert _normalized_query(envelope_sink.queries[0]) == _normalized_query(
-        legacy_sink.queries[0]
-    )
+    assert _normalized_query(envelope_sink.queries[0]) == _normalized_query(legacy_sink.queries[0])
 
-    lineage = [
-        span for span in envelope_sink.spans if span.name in LINEAGE_STAGE_ORDER
-    ]
+    lineage = [span for span in envelope_sink.spans if span.name in LINEAGE_STAGE_ORDER]
     assert lineage[0].name == "request.received"
     assert lineage[0].span_id == envelope.request_context.root_span_id
-    assert {span.trace_id for span in lineage} == {
-        envelope.request_context.trace_id
-    }
+    assert {span.trace_id for span in lineage} == {envelope.request_context.trace_id}
     assert [span.name for span in lineage[:5]] == [
         "request.received",
         "identity.resolved",
@@ -115,12 +109,8 @@ def test_query_envelope_adapter_preserves_chat_results_and_adds_recoverable_line
     ]
 
     envelope_hash = "sha256:" + canonical_sha256(envelope)
-    envelope_span = next(
-        span for span in lineage if span.name == "query.envelope.created"
-    )
-    replay_span = next(
-        span for span in lineage if span.name == "replay.snapshot.created"
-    )
+    envelope_span = next(span for span in lineage if span.name == "query.envelope.created")
+    replay_span = next(span for span in lineage if span.name == "replay.snapshot.created")
     assert envelope_span.attributes["hash"] == envelope_hash
 
     with sessions() as session:

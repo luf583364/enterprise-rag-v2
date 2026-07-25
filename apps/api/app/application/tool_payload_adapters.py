@@ -86,9 +86,7 @@ def analytics_result_to_aggregate_metrics(
                 delta=_safe_scalar(item.get("delta")),
                 delta_pct=_safe_scalar(item.get("delta_pct")),
                 missing_reason=_optional_text(item.get("missing_reason")),
-                previous_missing_reason=_optional_text(
-                    item.get("previous_missing_reason")
-                ),
+                previous_missing_reason=_optional_text(item.get("previous_missing_reason")),
             )
         )
     if result.row_count > 0 and not metrics:

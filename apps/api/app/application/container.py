@@ -154,13 +154,9 @@ def validate_query_routing_runtime_dependencies(
             "query_envelope_v1": flags.query_envelope_v1,
             "route_plan_v1": flags.route_plan_v1,
         }
-        missing = sorted(
-            name for name, enabled in directive_requirements.items() if not enabled
-        )
+        missing = sorted(name for name, enabled in directive_requirements.items() if not enabled)
         if missing:
-            raise RuntimeError(
-                "Analysis Directive missing dependencies: " + ",".join(missing)
-            )
+            raise RuntimeError("Analysis Directive missing dependencies: " + ",".join(missing))
 
     if flags.dynamic_kb_scope_catalog:
         catalog_requirements = {
@@ -180,13 +176,10 @@ def validate_query_routing_runtime_dependencies(
             "observability": flags.observability,
             "trace_lineage": flags.trace_lineage,
         }
-        missing = sorted(
-            name for name, enabled in comparison_requirements.items() if not enabled
-        )
+        missing = sorted(name for name, enabled in comparison_requirements.items() if not enabled)
         if missing:
             raise RuntimeError(
-                "Execution/Evidence comparison missing dependencies: "
-                + ",".join(missing)
+                "Execution/Evidence comparison missing dependencies: " + ",".join(missing)
             )
 
     if flags.execution_evidence_shadow:
@@ -198,13 +191,10 @@ def validate_query_routing_runtime_dependencies(
             "route_plan_v1": flags.route_plan_v1,
             "trace_lineage": flags.trace_lineage,
         }
-        missing = sorted(
-            name for name, enabled in shadow_requirements.items() if not enabled
-        )
+        missing = sorted(name for name, enabled in shadow_requirements.items() if not enabled)
         if missing:
             raise RuntimeError(
-                "Execution/Evidence Shadow missing dependencies: "
-                + ",".join(missing)
+                "Execution/Evidence Shadow missing dependencies: " + ",".join(missing)
             )
         if persistence_backend != "sqlite":
             raise RuntimeError("Execution/Evidence Shadow requires SQLite persistence")
@@ -217,14 +207,10 @@ def validate_query_routing_runtime_dependencies(
             "trace_lineage": flags.trace_lineage,
         }
         missing = sorted(
-            name
-            for name, enabled in analysis_shadow_requirements.items()
-            if not enabled
+            name for name, enabled in analysis_shadow_requirements.items() if not enabled
         )
         if missing:
-            raise RuntimeError(
-                "Analysis Shadow missing dependencies: " + ",".join(missing)
-            )
+            raise RuntimeError("Analysis Shadow missing dependencies: " + ",".join(missing))
         if persistence_backend != "sqlite":
             raise RuntimeError("Analysis Shadow requires SQLite persistence")
     if flags.analysis_shadow_review_v1:
@@ -233,14 +219,10 @@ def validate_query_routing_runtime_dependencies(
             "observability": flags.observability,
         }
         missing = sorted(
-            name
-            for name, enabled in analysis_review_requirements.items()
-            if not enabled
+            name for name, enabled in analysis_review_requirements.items() if not enabled
         )
         if missing:
-            raise RuntimeError(
-                "Analysis Shadow review missing dependencies: " + ",".join(missing)
-            )
+            raise RuntimeError("Analysis Shadow review missing dependencies: " + ",".join(missing))
 
 
 class Container:
@@ -624,9 +606,7 @@ class Container:
             registry=self.agent_run_registry,
             capability_csv=settings.execution_evidence_shadow_capabilities,
             safe_db_slot_csv=settings.execution_evidence_shadow_safe_db_slots,
-            runtime_data_profile_id=str(
-                app_config.analytics.get("source_profile") or "smoke"
-            ),
+            runtime_data_profile_id=str(app_config.analytics.get("source_profile") or "smoke"),
             observability_sink=self.observability_sink,
         )
         if settings.flags.analysis_shadow_v1:
@@ -634,9 +614,7 @@ class Container:
                 self.execution_evidence_shadow is None
                 or self.analysis_shadow_comparison_service is None
             ):
-                raise RuntimeError(
-                    "Analysis Shadow requires Execution/Evidence Shadow and Store"
-                )
+                raise RuntimeError("Analysis Shadow requires Execution/Evidence Shadow and Store")
             from app.application.analysis_passive_shadow import AnalysisPassiveShadow
             from app.application.analysis_shadow_runner import AnalysisShadowRunner
 
@@ -645,9 +623,7 @@ class Container:
                 runner=AnalysisShadowRunner(
                     retention_days=settings.analysis_shadow_retention_days,
                     max_claims=settings.analysis_shadow_max_claims,
-                    max_comparison_cells=(
-                        settings.analysis_shadow_max_comparison_cells
-                    ),
+                    max_comparison_cells=(settings.analysis_shadow_max_comparison_cells),
                     max_duration_ms=settings.analysis_shadow_max_duration_ms,
                 ),
                 comparison_service=self.analysis_shadow_comparison_service,
@@ -808,9 +784,7 @@ def build_analysis_shadow_evaluation_runtime(
     if not enabled:
         return None, None
     if comparison_store is None or session_factory is None:
-        raise RuntimeError(
-            "Analysis Shadow evaluation requires Comparison Store and SQLite"
-        )
+        raise RuntimeError("Analysis Shadow evaluation requires Comparison Store and SQLite")
     from app.application.analysis_shadow_evaluation_service import (
         AnalysisShadowEvaluationService,
     )
@@ -844,15 +818,9 @@ def build_execution_evidence_shadow_runtime(
         raise RuntimeError("Execution/Evidence Shadow requires Comparison runtime")
     profile_id = runtime_data_profile_id.strip()
     if profile_id not in {"smoke", "validation_snapshot"}:
-        raise RuntimeError(
-            "Execution/Evidence Shadow is limited to smoke/validation_snapshot"
-        )
+        raise RuntimeError("Execution/Evidence Shadow is limited to smoke/validation_snapshot")
     capabilities = tuple(
-        dict.fromkeys(
-            item.strip()
-            for item in capability_csv.split(",")
-            if item.strip()
-        )
+        dict.fromkeys(item.strip() for item in capability_csv.split(",") if item.strip())
     )
     if not capabilities:
         raise RuntimeError("Execution/Evidence Shadow capability allowlist is empty")
@@ -864,8 +832,7 @@ def build_execution_evidence_shadow_runtime(
     unknown = sorted(set(capabilities) - supported)
     if unknown:
         raise RuntimeError(
-            "Execution/Evidence Shadow has unsupported capabilities: "
-            + ",".join(unknown)
+            "Execution/Evidence Shadow has unsupported capabilities: " + ",".join(unknown)
         )
 
     knowledge_source = registry.knowledge_source_id()
@@ -873,11 +840,7 @@ def build_execution_evidence_shadow_runtime(
     analytics_source = analytics_sources[0].source_id if analytics_sources else None
     sources: dict[str, str] = {}
     for capability_id in capabilities:
-        source_id = (
-            knowledge_source
-            if capability_id == "knowledge_search"
-            else analytics_source
-        )
+        source_id = knowledge_source if capability_id == "knowledge_search" else analytics_source
         if source_id is None:
             raise RuntimeError(
                 f"Execution/Evidence Shadow has no enabled source for {capability_id}"
@@ -893,11 +856,7 @@ def build_execution_evidence_shadow_runtime(
         source_ids_by_capability=sources,
         runtime_data_profile_id=profile_id,
         safe_db_slots=tuple(
-            dict.fromkeys(
-                item.strip()
-                for item in safe_db_slot_csv.split(",")
-                if item.strip()
-            )
+            dict.fromkeys(item.strip() for item in safe_db_slot_csv.split(",") if item.strip())
         ),
         observability_sink=observability_sink,
     )

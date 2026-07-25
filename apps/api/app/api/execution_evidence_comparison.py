@@ -100,10 +100,7 @@ def comparison_coverage(
         ),
         ComparisonCoverageStage(
             code="authorized",
-            count=sum(
-                record.authorization_outcome in {"full", "partial"}
-                for record in records
-            ),
+            count=sum(record.authorization_outcome in {"full", "partial"} for record in records),
         ),
         ComparisonCoverageStage(
             code="executed",

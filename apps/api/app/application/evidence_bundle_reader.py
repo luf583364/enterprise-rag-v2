@@ -24,12 +24,10 @@ class EvidenceBundleReader:
     def __init__(self, bundle: GovernedEvidenceBundle) -> None:
         self._bundle = bundle
         self._requirements = {
-            requirement.requirement_id: requirement
-            for requirement in bundle.requirements
+            requirement.requirement_id: requirement for requirement in bundle.requirements
         }
         self._coverage = {
-            coverage.requirement_id: coverage
-            for coverage in bundle.requirement_coverage
+            coverage.requirement_id: coverage for coverage in bundle.requirement_coverage
         }
 
     @property
@@ -45,9 +43,7 @@ class EvidenceBundleReader:
     def items(self) -> tuple[GovernedEvidenceItem, ...]:
         return self._bundle.items
 
-    def items_for_requirement(
-        self, requirement_id: str
-    ) -> tuple[GovernedEvidenceItem, ...]:
+    def items_for_requirement(self, requirement_id: str) -> tuple[GovernedEvidenceItem, ...]:
         return tuple(
             item
             for item in self._bundle.items
@@ -56,9 +52,7 @@ class EvidenceBundleReader:
 
     def items_for_subject(self, subject_ref: str) -> tuple[GovernedEvidenceItem, ...]:
         return tuple(
-            item
-            for item in self._bundle.items
-            if subject_ref in item.candidate.subject_refs
+            item for item in self._bundle.items if subject_ref in item.candidate.subject_refs
         )
 
     def coverage(self, requirement_id: str) -> RequirementCoverage | None:
@@ -117,4 +111,3 @@ class EvidenceBundleReader:
             if coverage.status != "covered"
         )
         return tuple(sorted(codes))
-

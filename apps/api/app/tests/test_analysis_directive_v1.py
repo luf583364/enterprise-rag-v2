@@ -42,9 +42,7 @@ def test_routing_builds_a_deterministic_request_local_directive() -> None:
 
 def test_non_comparison_directive_preserves_governed_subject_refs() -> None:
     planned = _planned_proceed()
-    goal = planned.plan.goals[0].model_copy(
-        update={"entity_refs": ("governed-subject-a",)}
-    )
+    goal = planned.plan.goals[0].model_copy(update={"entity_refs": ("governed-subject-a",)})
     plan = planned.plan.model_copy(update={"goals": (goal,)})
 
     result = AnalysisDirectiveService().build(plan)

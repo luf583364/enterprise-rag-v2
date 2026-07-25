@@ -40,9 +40,7 @@ def test_comparable_metric_disagreement_is_an_explicit_conflict() -> None:
 
     assert len(result_value.conflicts) == 1
     assert result_value.conflicts[0].comparison_kind == "metric_observation"
-    assert set(result_value.conflicts[0].item_ids) == {
-        item.evidence_id for item in retained
-    }
+    assert set(result_value.conflicts[0].item_ids) == {item.evidence_id for item in retained}
 
 
 def test_different_units_are_incomparable_not_a_false_conflict() -> None:

@@ -79,12 +79,9 @@ class RoutePlanAnalysisDirectiveResolver:
                 )
             if (
                 analysis_directive is None
-                or analysis_directive_decision.route_plan_id
-                != route_plan.route_plan_id
-                or analysis_directive_decision.route_plan_revision
-                != route_plan.revision
-                or analysis_directive_decision.directive_ref
-                != analysis_directive.to_ref()
+                or analysis_directive_decision.route_plan_id != route_plan.route_plan_id
+                or analysis_directive_decision.route_plan_revision != route_plan.revision
+                or analysis_directive_decision.directive_ref != analysis_directive.to_ref()
             ):
                 return AnalysisDirectiveResolution(
                     directive=None,
@@ -380,9 +377,7 @@ class AnalysisShadowRunner:
                 ),
             )
         )
-        verification, elapsed = _timed(
-            lambda: self._verifier.verify(analysis_input, candidates)
-        )
+        verification, elapsed = _timed(lambda: self._verifier.verify(analysis_input, candidates))
         verification_status = {
             "verified": "completed",
             "verified_with_limitations": "limited",
@@ -437,9 +432,7 @@ class AnalysisShadowRunner:
             "verified_with_limitations": "shadow_verified_with_limitations",
             "budget_exceeded": "budget_exceeded",
             "refused": (
-                "not_comparable"
-                if candidates.outcome == "unsupported"
-                else "analysis_gap"
+                "not_comparable" if candidates.outcome == "unsupported" else "analysis_gap"
             ),
         }[verification.outcome]
         snapshot = snapshot_result.snapshot
@@ -585,11 +578,7 @@ def _directive_projection(
             source="unavailable",
             reason_codes=stage_reasons or ("ANALYSIS_DIRECTIVE_UNAVAILABLE",),
         )
-    source = (
-        "legacy_fallback"
-        if directive.derivation == "legacy_fallback"
-        else "routing"
-    )
+    source = "legacy_fallback" if directive.derivation == "legacy_fallback" else "routing"
     return AnalysisShadowDirectiveProjection(
         source=source,
         directive_id=directive.directive_id,
@@ -602,9 +591,7 @@ def _directive_projection(
         ),
         time_scope=directive.time_scope,
         requested_output_shapes=directive.requested_output_shapes,
-        reason_codes=tuple(
-            dict.fromkeys((*stage_reasons, *directive.reason_codes))
-        ),
+        reason_codes=tuple(dict.fromkeys((*stage_reasons, *directive.reason_codes))),
     )
 
 
@@ -615,9 +602,7 @@ def _legacy_projection(
         {
             "capability_id": legacy.capability_id,
             "result_status": legacy.result_status,
-            "dimensions": [
-                item.model_dump(mode="json") for item in legacy.dimensions
-            ],
+            "dimensions": [item.model_dump(mode="json") for item in legacy.dimensions],
             "item_count": legacy.item_count,
             "data_access_count": legacy.data_access_count,
         }

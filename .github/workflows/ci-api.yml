@@ -23,6 +23,6 @@ jobs:
       - name: Pytest
         run: python -m pytest -q
       - name: Ruff check
-        run: python -m ruff check app conftest.py
+        run: python -m ruff check app ../../conftest.py
       - name: Ruff format check
-        run: python -m ruff format --check app conftest.py
+        run: python -m ruff format --check app ../../conftest.py

@@ -198,14 +198,10 @@ def test_main_cutover_passes_route_plan_time_scope_to_knowledge_answer(
     result = _planned_proceed()
     time_scope = "2026-07-22/2026-07-22"
     goal = result.plan.goals[0]
-    requirement = goal.evidence_requirements[0].model_copy(
-        update={"time_scope": time_scope}
-    )
+    requirement = goal.evidence_requirements[0].model_copy(update={"time_scope": time_scope})
     plan = result.plan.model_copy(
         update={
-            "goals": (
-                goal.model_copy(update={"evidence_requirements": (requirement,)}),
-            ),
+            "goals": (goal.model_copy(update={"evidence_requirements": (requirement,)}),),
             "scope": result.plan.scope.model_copy(
                 update={
                     "scope_intent": result.plan.scope.scope_intent.model_copy(
@@ -220,9 +216,7 @@ def test_main_cutover_passes_route_plan_time_scope_to_knowledge_answer(
     _collect(
         ChatRequest(message="昨天的知识总结", kb_id="kb-1"),
         query_envelope=_env("request-1"),
-        route_plan_service=_FixedRoutePlanService(
-            result.model_copy(update={"plan": plan})
-        ),
+        route_plan_service=_FixedRoutePlanService(result.model_copy(update={"plan": plan})),
         legacy_execution_intent_adapter=LegacyExecutionIntentAdapter(
             _validator(), clock=lambda: NOW
         ),

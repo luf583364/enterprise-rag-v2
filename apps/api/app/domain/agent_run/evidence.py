@@ -319,11 +319,9 @@ class GovernedEvidenceBundle(ContractModel):
                 raise ValueError("Evidence bundle item refs must match bundle refs")
             if (
                 candidate.plan_ref.route_plan_id != self.plan_ref.route_plan_id
-                or candidate.plan_ref.route_plan_revision
-                != self.plan_ref.route_plan_revision
+                or candidate.plan_ref.route_plan_revision != self.plan_ref.route_plan_revision
                 or candidate.plan_ref.route_plan_hash != self.plan_ref.route_plan_hash
-                or candidate.plan_ref.execution_plan_id
-                != self.plan_ref.execution_plan_id
+                or candidate.plan_ref.execution_plan_id != self.plan_ref.execution_plan_id
                 or candidate.plan_ref.execution_plan_revision
                 > self.plan_ref.execution_plan_revision
             ):

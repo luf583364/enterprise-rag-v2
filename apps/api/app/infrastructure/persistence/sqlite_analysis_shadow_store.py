@@ -31,9 +31,7 @@ class SqliteAnalysisShadowComparisonStore(AnalysisShadowComparisonStore):
         self._sessions = sessions
         self._clock = clock or (lambda: datetime.now(UTC))
 
-    def append(
-        self, record: AnalysisShadowComparisonRecord
-    ) -> AnalysisShadowComparisonRecord:
+    def append(self, record: AnalysisShadowComparisonRecord) -> AnalysisShadowComparisonRecord:
         with self._sessions.begin() as session:
             existing = session.get(AnalysisShadowComparisonRow, record.comparison_id)
             if existing is not None:
@@ -41,9 +39,7 @@ class SqliteAnalysisShadowComparisonStore(AnalysisShadowComparisonStore):
                     raise AnalysisShadowRecordConflict(
                         "Analysis Shadow id already exists with different content"
                     )
-                return AnalysisShadowComparisonRecord.model_validate(
-                    existing.record_json
-                )
+                return AnalysisShadowComparisonRecord.model_validate(existing.record_json)
             session.add(
                 AnalysisShadowComparisonRow(
                     comparison_id=record.comparison_id,
@@ -90,23 +86,16 @@ class SqliteAnalysisShadowComparisonStore(AnalysisShadowComparisonStore):
         if verdict is not None:
             statement = statement.where(AnalysisShadowComparisonRow.verdict == verdict)
         if analysis_kind is not None:
-            statement = statement.where(
-                AnalysisShadowComparisonRow.analysis_kind == analysis_kind
-            )
+            statement = statement.where(AnalysisShadowComparisonRow.analysis_kind == analysis_kind)
         if capability_id is not None:
-            statement = statement.where(
-                AnalysisShadowComparisonRow.capability_id == capability_id
-            )
+            statement = statement.where(AnalysisShadowComparisonRow.capability_id == capability_id)
         statement = statement.order_by(
             AnalysisShadowComparisonRow.created_at.desc(),
             AnalysisShadowComparisonRow.comparison_id.desc(),
         )
         with self._sessions() as session:
             rows = list(session.scalars(statement))
-        return [
-            AnalysisShadowComparisonRecord.model_validate(row.record_json)
-            for row in rows
-        ]
+        return [AnalysisShadowComparisonRecord.model_validate(row.record_json) for row in rows]
 
     def purge_expired(self, *, limit: int = 1000) -> int:
         if not 1 <= limit <= 10_000:
@@ -140,4 +129,3 @@ def _utc_iso(value: datetime) -> str:
     if value.tzinfo is None or value.utcoffset() is None:
         raise ValueError("Analysis Shadow timestamps must be timezone-aware")
     return value.astimezone(UTC).isoformat()
-

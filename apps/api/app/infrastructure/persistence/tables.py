@@ -157,9 +157,7 @@ class SessionRow(Base):
     # Nullable only for pre-QR-02 legacy rows. Owned-mode creation always sets
     # this server-derived actor ID; it intentionally has no users FK because
     # the auditable legacy API-key principal is not a persisted user.
-    owner_actor_id: Mapped[str | None] = mapped_column(
-        String(64), nullable=True, index=True
-    )
+    owner_actor_id: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
     message_revision: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     active_correlation_id: Mapped[str | None] = mapped_column(String(96), nullable=True)
     active_started_at: Mapped[str | None] = mapped_column(String(64), nullable=True)

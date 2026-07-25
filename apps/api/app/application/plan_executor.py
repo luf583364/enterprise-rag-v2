@@ -125,9 +125,7 @@ class PlanExecutor:
             ]
             for node in ready:
                 if node not in runnable:
-                    completed[node.node_id] = _denied(
-                        node, context, "DEPENDENCY_UNAVAILABLE"
-                    )
+                    completed[node.node_id] = _denied(node, context, "DEPENDENCY_UNAVAILABLE")
                     del remaining[node.node_id]
             if runnable:
                 max_parallel_nodes = max(max_parallel_nodes, len(runnable))
@@ -177,8 +175,7 @@ class PlanExecutor:
                 total_nodes=len(canonical),
                 terminal_nodes=len(canonical),
                 dependency_blocked_nodes=sum(
-                    item.error is not None
-                    and item.error.code == "DEPENDENCY_UNAVAILABLE"
+                    item.error is not None and item.error.code == "DEPENDENCY_UNAVAILABLE"
                     for item in canonical
                 ),
                 max_parallel_nodes=max_parallel_nodes,
@@ -190,9 +187,7 @@ class PlanExecutor:
                 elapsed_ms=min(budget_snapshot.elapsed_ms, plan.max_elapsed_ms),
                 exhausted=budget_snapshot.state != "active",
                 reason_code=(
-                    budget_snapshot.reason_code
-                    if budget_snapshot.state != "active"
-                    else None
+                    budget_snapshot.reason_code if budget_snapshot.state != "active" else None
                 ),
             ),
             failure_summary=failure_summary,
@@ -389,14 +384,10 @@ def _to_canonical_result(
                     if node.tool_name in {"business_lookup", "descriptive_analytics"}
                     else None
                 ),
-                index_version=(
-                    str(version) if node.tool_name == "knowledge_search" else None
-                ),
+                index_version=(str(version) if node.tool_name == "knowledge_search" else None),
                 connector_id=f"legacy-{node.tool_name}-connector",
                 connector_version="v1",
-                data_profile_id=(
-                    context.control.binding.runtime_ref.runtime_data_profile_id
-                ),
+                data_profile_id=(context.control.binding.runtime_ref.runtime_data_profile_id),
                 data_profile_version=(
                     context.control.binding.runtime_ref.runtime_data_profile_version
                 ),
@@ -412,9 +403,7 @@ def _to_canonical_result(
         if legacy.data_as_of is not None
         else Freshness(
             status=("unknown" if status in {"ok", "empty"} else "not_applicable"),
-            reason_code=(
-                "SOURCE_FRESHNESS_NOT_EXPOSED" if status in {"ok", "empty"} else None
-            ),
+            reason_code=("SOURCE_FRESHNESS_NOT_EXPOSED" if status in {"ok", "empty"} else None),
         )
     )
     safe_error = (
@@ -428,9 +417,7 @@ def _to_canonical_result(
     )
     return CanonicalToolResultEnvelope(
         tool_call_id=legacy.tool_call_id,
-        idempotency_key=(
-            f"{batch_idempotency_key}:{node.node_id}:attempt-1"
-        ),
+        idempotency_key=(f"{batch_idempotency_key}:{node.node_id}:attempt-1"),
         request_ref=context.control.binding.request_ref,
         plan_ref=context.control.plan_ref,
         scope_grant_ref=context.control.binding.scope_grant_ref,
@@ -474,9 +461,7 @@ def _to_canonical_result(
             redacted_field_count=None,
             removed_row_count=None,
             output_classification=descriptor.data_classification,
-            policy_snapshot_version=(
-                context.control.binding.runtime_ref.policy_snapshot_version
-            ),
+            policy_snapshot_version=(context.control.binding.runtime_ref.policy_snapshot_version),
         ),
         provenance=provenance,
         entity_refs=tuple(legacy.entity_refs),
@@ -495,8 +480,7 @@ def _to_canonical_result(
         payload=payload,
         limitation_codes=(
             ("POLICY_FILTER_COUNTS_UNAVAILABLE",)
-            if context.control.binding.row_policy_refs
-            or context.control.binding.field_policy_refs
+            if context.control.binding.row_policy_refs or context.control.binding.field_policy_refs
             else ()
         ),
         error=safe_error,

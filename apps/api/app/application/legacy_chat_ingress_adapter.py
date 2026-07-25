@@ -36,8 +36,7 @@ class LegacyChatIngressAdapter:
             client_correlation_id=request.client_correlation_id,
             clarification_resume=request.clarification_resume,
             history=[
-                IngressHistoryTurn(role=turn.role, content=turn.content)
-                for turn in request.history
+                IngressHistoryTurn(role=turn.role, content=turn.content) for turn in request.history
             ],
         )
 
@@ -64,9 +63,7 @@ class LegacyChatIngressAdapter:
                 "message": envelope.query_input.raw_query,
                 "session_id": envelope.conversation_context.conversation_session_id,
                 "kb_id": (
-                    resources.knowledge_base_ids[0]
-                    if resources.knowledge_base_ids
-                    else None
+                    resources.knowledge_base_ids[0] if resources.knowledge_base_ids else None
                 ),
                 "stream": envelope.delivery_preference.stream,
                 "workspace_mode": workspace,

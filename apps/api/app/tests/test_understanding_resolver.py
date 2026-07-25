@@ -163,7 +163,9 @@ def test_deterministic_order_and_time_override_conflicting_model_slots() -> None
     assert "BUSINESS_IDENTIFIER_CANDIDATE_OVERRIDDEN" in resolved.candidate_conflicts
     assert "BUSINESS_IDENTIFIER_DETERMINISTIC" in resolved.deterministic_rule_hits
     assert any(ref.startswith("slot:business_identifier:") for ref in resolved.resolved_slot_refs)
-    assert all("RD12345678" not in ref and "EP99999999" not in ref for ref in resolved.resolved_slot_refs)
+    assert all(
+        "RD12345678" not in ref and "EP99999999" not in ref for ref in resolved.resolved_slot_refs
+    )
 
 
 class _ConflictingEntities:

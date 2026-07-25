@@ -28,11 +28,7 @@ class SqliteAnalysisShadowReviewStore(AnalysisShadowReviewStore):
                     AnalysisShadowReviewRow.expires_at > now,
                 )
             )
-        return (
-            AnalysisShadowReview.model_validate(row.record_json)
-            if row is not None
-            else None
-        )
+        return AnalysisShadowReview.model_validate(row.record_json) if row is not None else None
 
     def save(
         self,
@@ -54,9 +50,7 @@ class SqliteAnalysisShadowReviewStore(AnalysisShadowReviewStore):
                 session.add(_to_row(review))
                 return review
             if expected_revision != row.revision:
-                raise AnalysisShadowReviewVersionConflict(
-                    "Analysis review revision conflict"
-                )
+                raise AnalysisShadowReviewVersionConflict("Analysis review revision conflict")
             if review.revision != row.revision + 1:
                 raise AnalysisShadowReviewVersionConflict(
                     "Analysis review revision must increment exactly once"
@@ -84,10 +78,7 @@ class SqliteAnalysisShadowReviewStore(AnalysisShadowReviewStore):
                     )
                 )
             )
-        return [
-            AnalysisShadowReview.model_validate(row.record_json)
-            for row in rows
-        ]
+        return [AnalysisShadowReview.model_validate(row.record_json) for row in rows]
 
 
 def _to_row(review: AnalysisShadowReview) -> AnalysisShadowReviewRow:

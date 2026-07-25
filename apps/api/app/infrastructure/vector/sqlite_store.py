@@ -104,7 +104,9 @@ class SqliteVectorStore(VectorStore):
                 .order_by(VectorRecordRow.record_id)
             ).all()
         scored = [
-            ScoredRecord(record=_to_record(row), score=1.0 + identifier_match_fraction(text, row.text))
+            ScoredRecord(
+                record=_to_record(row), score=1.0 + identifier_match_fraction(text, row.text)
+            )
             for row in rows
             if _matches(row.metadata_json or {}, where)
             and identifier_match_fraction(text, row.text) > 0

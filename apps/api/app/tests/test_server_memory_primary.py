@@ -377,13 +377,13 @@ def test_primary_stream_persists_citations_and_table_for_history_reload(
                 "payload": {
                     "type": "table",
                     "columns": ["型号", "拉伸强度"],
-                        "rows": [["GM3035", "3000~<3500 MPa"]],
-                        "table_name": "性能指标",
-                        "presentation": None,
-                        "source": None,
-                    },
-                }
-            ],
+                    "rows": [["GM3035", "3000~<3500 MPa"]],
+                    "table_name": "性能指标",
+                    "presentation": None,
+                    "source": None,
+                },
+            }
+        ],
     }
 
 

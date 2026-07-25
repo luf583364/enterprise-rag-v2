@@ -78,9 +78,7 @@ class AnalysisShadowEvidenceProjection(ContractModel):
     dimension_count: int = Field(ge=0)
     subject_refs: tuple[ContractId, ...] = Field(default_factory=tuple, max_length=64)
     dimension_ids: tuple[NonEmptyStr, ...] = Field(default_factory=tuple, max_length=64)
-    sufficiency_outcome: Literal[
-        "sufficient", "delta_required", "stop_with_limitations", "refused"
-    ]
+    sufficiency_outcome: Literal["sufficient", "delta_required", "stop_with_limitations", "refused"]
     reason_codes: tuple[NonEmptyStr, ...] = ()
 
 
@@ -264,9 +262,7 @@ class AnalysisShadowComparisonSummary(ContractModel):
 
 
 class AnalysisShadowComparisonStore(Protocol):
-    def append(
-        self, record: AnalysisShadowComparisonRecord
-    ) -> AnalysisShadowComparisonRecord: ...
+    def append(self, record: AnalysisShadowComparisonRecord) -> AnalysisShadowComparisonRecord: ...
 
     def get(self, comparison_id: str) -> AnalysisShadowComparisonRecord | None: ...
 

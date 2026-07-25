@@ -15,9 +15,7 @@ from app.domain.query_routing.query_envelope import ContractId, ContractModel, N
 
 ANALYSIS_SHADOW_EVALUATION_SCHEMA_VERSION = "analysis-shadow-evaluation.v1"
 ANALYSIS_SHADOW_EVALUATION_PAGE_SCHEMA_VERSION = "analysis-shadow-evaluation-page.v1"
-ANALYSIS_SHADOW_EVALUATION_SUMMARY_SCHEMA_VERSION = (
-    "analysis-shadow-evaluation-summary.v1"
-)
+ANALYSIS_SHADOW_EVALUATION_SUMMARY_SCHEMA_VERSION = "analysis-shadow-evaluation-summary.v1"
 ANALYSIS_SHADOW_REVIEW_SCHEMA_VERSION = "analysis-shadow-review.v1"
 
 AnalysisEvaluationLayer = Literal[

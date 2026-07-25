@@ -111,9 +111,7 @@ class EvidenceAdmissionGate:
         try:
             return EvidenceProcessingResult.model_validate(processing.model_dump())
         except ValidationError as exc:
-            raise EvidenceAdmissionError(
-                "MALFORMED_EVIDENCE_PROCESSING_RESULT"
-            ) from exc
+            raise EvidenceAdmissionError("MALFORMED_EVIDENCE_PROCESSING_RESULT") from exc
 
     def _decide(
         self,
@@ -153,9 +151,7 @@ class EvidenceAdmissionGate:
         if rejection_reasons:
             return "rejected", tuple(dict.fromkeys(rejection_reasons))
         if limitation_reasons:
-            return "accepted_with_limitation", tuple(
-                dict.fromkeys(limitation_reasons)
-            )
+            return "accepted_with_limitation", tuple(dict.fromkeys(limitation_reasons))
         return "accepted", ("EVIDENCE_ADMITTED",)
 
     def _records(

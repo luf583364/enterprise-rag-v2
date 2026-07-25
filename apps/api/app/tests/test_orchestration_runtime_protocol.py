@@ -13,9 +13,7 @@ from app.tests._execution_control_fixtures import NOW
 
 
 def test_current_runtime_implements_framework_neutral_protocol() -> None:
-    runtime = CurrentOrchestrationRuntime(
-        PlanExecutor([], clock=lambda: NOW), clock=lambda: NOW
-    )
+    runtime = CurrentOrchestrationRuntime(PlanExecutor([], clock=lambda: NOW), clock=lambda: NOW)
 
     assert isinstance(runtime, OrchestrationRuntime)
     assert runtime.runtime_id == "current-service-runtime.v1"

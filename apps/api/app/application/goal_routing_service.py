@@ -501,11 +501,7 @@ def _apply_business_identifier_constraint(
     )
     goals = list(candidate.goal_candidates)
     order_goal_index = next(
-        (
-            index
-            for index, goal in enumerate(goals)
-            if goal.goal_type == "business.order.lookup"
-        ),
+        (index for index, goal in enumerate(goals) if goal.goal_type == "business.order.lookup"),
         None,
     )
     if order_goal_index is not None:
@@ -540,10 +536,7 @@ def _apply_business_identifier_constraint(
                 slot_candidates=(protected_slot,),
                 confidence=1.0,
             ),
-            *[
-                goal.model_copy(update={"ordinal": goal.ordinal + 1})
-                for goal in goals
-            ],
+            *[goal.model_copy(update={"ordinal": goal.ordinal + 1}) for goal in goals],
         ]
         reason = "DETERMINISTIC_GOAL_AUGMENTED"
 

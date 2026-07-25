@@ -78,11 +78,7 @@ def _canonical_document_citations(
             page=item.page,
             table_id=item.table_id,
             source_span=item.source_span,
-            score=(
-                round(score, 4)
-                if (score := _document_score(item)) is not None
-                else None
-            ),
+            score=(round(score, 4) if (score := _document_score(item)) is not None else None),
             preview_text=_preview(item.text),
         )
         for index, item in enumerate(items, start=1)

@@ -24,18 +24,14 @@ class ProvenanceRule(ContractModel):
 
     @field_validator("allowed_source_kinds")
     @classmethod
-    def _source_kinds_are_unique(
-        cls, value: tuple[SourceKind, ...]
-    ) -> tuple[SourceKind, ...]:
+    def _source_kinds_are_unique(cls, value: tuple[SourceKind, ...]) -> tuple[SourceKind, ...]:
         if len(value) != len(set(value)):
             raise ValueError("provenance source kinds must be unique")
         return value
 
 
 class EvidenceProvenancePolicy(ContractModel):
-    schema_version: Literal[PROVENANCE_POLICY_SCHEMA_VERSION] = (
-        PROVENANCE_POLICY_SCHEMA_VERSION
-    )
+    schema_version: Literal[PROVENANCE_POLICY_SCHEMA_VERSION] = PROVENANCE_POLICY_SCHEMA_VERSION
     policy_id: ContractId
     policy_version: NonEmptyStr
     rules: tuple[ProvenanceRule, ...] = Field(min_length=1)
@@ -143,10 +139,7 @@ def assess_provenance(
             reasons.append("PROVENANCE_RELEASE_MISMATCH")
         if provenance.data_profile_id != candidate.runtime_ref.runtime_data_profile_id:
             reasons.append("PROVENANCE_DATA_PROFILE_MISMATCH")
-        if (
-            provenance.data_profile_version
-            != candidate.runtime_ref.runtime_data_profile_version
-        ):
+        if provenance.data_profile_version != candidate.runtime_ref.runtime_data_profile_version:
             reasons.append("PROVENANCE_DATA_PROFILE_VERSION_MISMATCH")
         if rule is not None and provenance.source_kind not in rule.allowed_source_kinds:
             reasons.append("PROVENANCE_SOURCE_KIND_NOT_ALLOWED")
@@ -164,8 +157,7 @@ def assess_provenance(
         unique_reasons = ("PROVENANCE_VERIFIED",)
     provenance_hashes = tuple(item.provenance_hash for item in candidate.provenance)
     source_refs = tuple(
-        f"{item.source_kind}:{item.source_id}@{item.source_version}"
-        f"#{item.provenance_hash[:12]}"
+        f"{item.source_kind}:{item.source_id}@{item.source_version}#{item.provenance_hash[:12]}"
         for item in candidate.provenance
     )
     fingerprint = canonical_sha256(

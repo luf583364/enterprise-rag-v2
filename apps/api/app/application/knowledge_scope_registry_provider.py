@@ -51,9 +51,7 @@ class ActiveKnowledgeScopeRegistryProvider:
     ) -> AgentRunRegistry:
         del context
         active_kb_ids = frozenset(
-            kb.kb_id.strip()
-            for kb in self._knowledge_registry.list()
-            if kb.kb_id.strip()
+            kb.kb_id.strip() for kb in self._knowledge_registry.list() if kb.kb_id.strip()
         )
         sources = [
             source.model_copy(

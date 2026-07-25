@@ -208,9 +208,7 @@ class KnowledgeBaseRuntimeService:
             collection_stats=stats,
             data_state=data_state,
             retrievable=(
-                job.enabled
-                and status == IngestionStatus.ready.value
-                and active_count > 0
+                job.enabled and status == IngestionStatus.ready.value and active_count > 0
             ),
         )
 
@@ -363,9 +361,7 @@ def _active_index_is_stale(
     if activated_at is None:
         return False
     document_updates = [
-        parsed
-        for item in documents
-        if (parsed := _parse_datetime(item.updated_at)) is not None
+        parsed for item in documents if (parsed := _parse_datetime(item.updated_at)) is not None
     ]
     latest_document_update = max(document_updates, default=None)
     if latest_document_update is None:

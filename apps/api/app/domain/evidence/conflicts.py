@@ -52,9 +52,7 @@ def detect_evidence_conflicts(
         value_hashes = {value_hash for _, value_hash in observations}
         if len(observations) < 2 or len(value_hashes) < 2:
             continue
-        ordered = sorted(
-            (item for item, _ in observations), key=lambda item: item.evidence_id
-        )
+        ordered = sorted((item for item, _ in observations), key=lambda item: item.evidence_id)
         first = ordered[0]
         fingerprint = canonical_sha256(
             {

@@ -65,9 +65,7 @@ def test_admin_can_read_evaluation_and_save_revisioned_review(tmp_path) -> None:
     client = _client(service, audit=audit, enabled=True)
 
     summary = client.get("/api/admin/analysis-shadow-evaluations/summary")
-    detail = client.get(
-        f"/api/admin/analysis-shadow-evaluations/{comparison.comparison_id}"
-    )
+    detail = client.get(f"/api/admin/analysis-shadow-evaluations/{comparison.comparison_id}")
     review = client.put(
         f"/api/admin/analysis-shadow-evaluations/{comparison.comparison_id}/review",
         json={
@@ -146,9 +144,7 @@ def _client(service: object, *, audit: _AuditSink, enabled: bool) -> TestClient:
     app.dependency_overrides[get_analysis_shadow_evaluation_service] = lambda: service
     app.dependency_overrides[get_analysis_shadow_review_audit_sink] = lambda: audit
     if enabled:
-        app.dependency_overrides[
-            require_flag("analysis_shadow_review_v1")
-        ] = lambda: None
+        app.dependency_overrides[require_flag("analysis_shadow_review_v1")] = lambda: None
     return TestClient(app)
 
 

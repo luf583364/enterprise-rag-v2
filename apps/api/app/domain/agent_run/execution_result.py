@@ -16,9 +16,7 @@ from app.domain.query_routing.query_envelope import ContractId, ContractModel, N
 TOOL_RESULT_SCHEMA_VERSION = "tool-result.v1"
 EXECUTION_RESULT_BATCH_SCHEMA_VERSION = "execution-result-batch.v1"
 
-ToolResultStatus = Literal[
-    "ok", "empty", "denied", "failed", "timeout", "cancelled", "skipped"
-]
+ToolResultStatus = Literal["ok", "empty", "denied", "failed", "timeout", "cancelled", "skipped"]
 BatchStatus = Literal["completed", "partial", "denied", "failed", "cancelled"]
 ScopeOutcome = Literal["full", "partial"]
 SourceKind = Literal[
@@ -436,9 +434,7 @@ class ContentSummary(ContractModel):
     item_count: int = Field(ge=0)
     payload_hashes: tuple[str, ...] = Field(default_factory=tuple)
     source_count: int = Field(ge=0)
-    classifications: tuple[
-        Literal["internal", "confidential", "restricted"], ...
-    ] = ()
+    classifications: tuple[Literal["internal", "confidential", "restricted"], ...] = ()
 
     @field_validator("payload_hashes")
     @classmethod
@@ -529,7 +525,10 @@ class ToolResultEnvelope(ContractModel):
                 raise ValueError("payload content hash mismatch")
             if _payload_item_count(self.payload) != self.payload_descriptor.item_count:
                 raise ValueError("payload item count mismatch")
-        if self.status in {"failed", "timeout", "cancelled", "denied", "skipped"} and self.error is None:
+        if (
+            self.status in {"failed", "timeout", "cancelled", "denied", "skipped"}
+            and self.error is None
+        ):
             raise ValueError("non-success result requires a safe error")
         if self.status in {"ok", "empty"} and self.error is not None:
             raise ValueError("successful or empty result cannot carry an error")
@@ -690,9 +689,7 @@ def summarize_failures(results: tuple[ToolResultEnvelope, ...]) -> FailureSummar
         timed_out=sum(item.status == "timeout" for item in results),
         cancelled=sum(item.status == "cancelled" for item in results),
         skipped=sum(item.status == "skipped" for item in results),
-        reason_codes=tuple(
-            sorted({item.error.code for item in results if item.error is not None})
-        ),
+        reason_codes=tuple(sorted({item.error.code for item in results if item.error is not None})),
     )
 
 
@@ -700,8 +697,7 @@ def summarize_content(results: tuple[ToolResultEnvelope, ...]) -> ContentSummary
     payload_results = [
         item
         for item in results
-        if item.payload is not None
-        or item.payload_descriptor.storage_mode == "restricted_ref"
+        if item.payload is not None or item.payload_descriptor.storage_mode == "restricted_ref"
     ]
     return ContentSummary(
         payload_result_count=len(payload_results),

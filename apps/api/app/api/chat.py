@@ -97,8 +97,7 @@ async def chat(
 ) -> ChatResponse:
     query_envelope_enabled = _query_envelope_enabled(settings)
     if (
-        getattr(container, "replay_capture_service", None) is not None
-        or query_envelope_enabled
+        getattr(container, "replay_capture_service", None) is not None or query_envelope_enabled
     ) and principal is None:
         # Replay cannot invent an actor or store an unowned request. The
         # disabled path retains the legacy unauthenticated compatibility seam.

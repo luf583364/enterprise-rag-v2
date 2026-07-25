@@ -77,17 +77,14 @@ class ReplaySufficiencyDecisionRef(BaseModel):
 
     decision_id: str = Field(pattern=_SAFE_ID_PATTERN)
     decision_hash: str = Field(pattern=_HASH_PATTERN)
-    outcome: Literal[
-        "sufficient", "delta_required", "stop_with_limitations", "refused"
-    ]
+    outcome: Literal["sufficient", "delta_required", "stop_with_limitations", "refused"]
     reason_codes: tuple[str, ...] = ()
 
     @field_validator("reason_codes")
     @classmethod
     def _reasons_are_safe_unique(cls, value: tuple[str, ...]) -> tuple[str, ...]:
         if len(value) != len(set(value)) or any(
-            not item or len(item) > 128 or not item.replace("_", "").isalnum()
-            for item in value
+            not item or len(item) > 128 or not item.replace("_", "").isalnum() for item in value
         ):
             raise ValueError("replay reason codes must be safe and unique")
         return value
@@ -133,9 +130,7 @@ class ExecutionEvidenceReplayControl(BaseModel):
         if (self.graph_ref is None) != (self.graph_hash is None):
             raise ValueError("graph ref and hash must appear together")
         for group in (self.execution_batch_refs, self.evidence_bundle_refs):
-            identities = [
-                (item.artifact_id, item.revision, item.artifact_hash) for item in group
-            ]
+            identities = [(item.artifact_id, item.revision, item.artifact_hash) for item in group]
             if len(identities) != len(set(identities)):
                 raise ValueError("replay artifact refs must be unique")
         return self
@@ -209,17 +204,13 @@ class ReplayProjector:
             else []
         )
         return AuthorizedReplayPayload(
-            effective_query=(
-                source.effective_query if "query" in policy.visible_fields else None
-            ),
+            effective_query=(source.effective_query if "query" in policy.visible_fields else None),
             selected_history=history,
             route_ref=source.route_ref,
             context_packet_ref=source.context_packet_ref,
             release_id=source.release_id,
             query_envelope=(
-                source.query_envelope
-                if "query_envelope" in policy.visible_fields
-                else None
+                source.query_envelope if "query_envelope" in policy.visible_fields else None
             ),
             understanding_candidate=(
                 source.understanding_candidate

@@ -29,9 +29,7 @@ def test_real_orchestrator_stages_keep_actual_times_rounds_and_artifact_hashes()
             plan,
             context,
             requirements,
-            ExecutionRunOptions(
-                idempotency_key="trace-run", expected_plan_revision=plan.revision
-            ),
+            ExecutionRunOptions(idempotency_key="trace-run", expected_plan_revision=plan.revision),
             assessed_at=NOW,
         )
     )
@@ -54,9 +52,7 @@ def test_real_orchestrator_stages_keep_actual_times_rounds_and_artifact_hashes()
     assert all(item.completed_at >= item.started_at for item in graph.nodes)
     assert all(item.duration_ms >= 0 for item in graph.nodes)
     assert all(item.object_hash.startswith("sha256:") for item in graph.nodes)
-    assert {item.trace_id for item in sink.spans} == {
-        context.control.binding.request_ref.trace_id
-    }
+    assert {item.trace_id for item in sink.spans} == {context.control.binding.request_ref.trace_id}
     serialized = json.dumps(
         [item.model_dump(mode="json") for item in sink.spans],
         ensure_ascii=False,
@@ -73,9 +69,7 @@ def test_trace_sink_failure_does_not_change_execution_or_final_decision() -> Non
         orchestration_runtime=runtime.runtime_id,
         release_id=context.control.binding.runtime_ref.release_id,
     )
-    _, orchestrator, plan, context, requirements = _setup(
-        ("ok",), trace_recorder=recorder
-    )
+    _, orchestrator, plan, context, requirements = _setup(("ok",), trace_recorder=recorder)
 
     run = asyncio.run(
         orchestrator.run(

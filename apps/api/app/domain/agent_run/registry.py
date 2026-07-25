@@ -132,8 +132,7 @@ class AgentRunRegistry(BaseModel):
                 entity
                 for entity in self.entities
                 if any(
-                    alias == normalized_mention
-                    or (len(alias) >= 2 and alias in normalized_mention)
+                    alias == normalized_mention or (len(alias) >= 2 and alias in normalized_mention)
                     for alias in {
                         _normalize(entity.canonical_name),
                         *(_normalize(item) for item in entity.aliases),

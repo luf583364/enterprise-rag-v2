@@ -166,9 +166,7 @@ def test_ingress_fails_closed_on_cross_boundary_context(field, value, code) -> N
     context = ingress_context(execution)
     if value is None:
         original = getattr(context, field)
-        value = original.model_copy(
-            update={next(iter(type(original).model_fields)): "other"}
-        )
+        value = original.model_copy(update={next(iter(type(original).model_fields)): "other"})
     mismatched = context.model_copy(update={field: value})
 
     with pytest.raises(EvidenceIngressError) as caught:

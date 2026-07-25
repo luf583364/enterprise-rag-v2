@@ -42,9 +42,7 @@ def test_chat_ingress_rejects_server_owned_fields_and_unknown_contract_version()
             ChatIngressRequest.model_validate({**payload, field: value})
 
     with pytest.raises(ValidationError):
-        ChatIngressRequest.model_validate(
-            {**payload, "contract_version": "chat-ingress.v999"}
-        )
+        ChatIngressRequest.model_validate({**payload, "contract_version": "chat-ingress.v999"})
 
 
 def test_chat_ingress_enforces_query_history_and_resource_bounds() -> None:
@@ -66,10 +64,7 @@ def test_chat_ingress_enforces_query_history_and_resource_bounds() -> None:
         ChatIngressRequest.model_validate(
             {
                 **payload,
-                "history": [
-                    {"role": "user", "content": f"turn-{index}"}
-                    for index in range(101)
-                ],
+                "history": [{"role": "user", "content": f"turn-{index}"} for index in range(101)],
             }
         )
 

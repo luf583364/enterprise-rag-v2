@@ -58,8 +58,7 @@ class ExecutionControlContext(ContractModel):
         if self.validated_at >= self.binding.scope_grant_ref.expires_at:
             raise ValueError("ScopeGrant expired before execution")
         node_capabilities = {
-            node.capability_id or _capability_for_tool(node.tool_name)
-            for node in self.plan.nodes
+            node.capability_id or _capability_for_tool(node.tool_name) for node in self.plan.nodes
         }
         if set(self.plan.approved_capabilities) != node_capabilities:
             raise ValueError("approved capabilities must exactly match plan nodes")

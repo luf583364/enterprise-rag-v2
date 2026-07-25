@@ -33,9 +33,7 @@ _ANALYSIS_DIRECTIVE_FLAG_ENV = "FF_V2_ANALYSIS_DIRECTIVE_V1"
 _ANALYSIS_DIRECTIVE_FLAG_FIELD = "analysis_directive_v1"
 _ANALYSIS_REVIEW_FLAG_ENV = "FF_V2_ANALYSIS_SHADOW_REVIEW_V1"
 _ANALYSIS_REVIEW_FLAG_FIELD = "analysis_shadow_review_v1"
-_SHADOW_ALLOWLIST = (
-    "business_lookup,knowledge_search,descriptive_analytics"
-)
+_SHADOW_ALLOWLIST = "business_lookup,knowledge_search,descriptive_analytics"
 
 
 def test_comparison_flag_defaults_off_and_retention_defaults_30_days() -> None:
@@ -227,20 +225,21 @@ def test_analysis_review_requires_shadow_observability_and_sqlite() -> None:
 
 
 def test_shadow_runtime_builder_is_real_disabled_and_non_production_only() -> None:
-    registry = AgentRunRegistry.from_yaml(
-        _ROOT / "apps/api/config/agent_run_registry.example.yaml"
-    )
+    registry = AgentRunRegistry.from_yaml(_ROOT / "apps/api/config/agent_run_registry.example.yaml")
     assembler = EvidenceAssembler(default_normalizer_registry())
-    assert build_execution_evidence_shadow_runtime(
-        enabled=False,
-        comparison_service=None,
-        evidence_assembler=assembler,
-        registry=registry,
-        capability_csv="",
-        safe_db_slot_csv="",
-        runtime_data_profile_id="production",
-        observability_sink=NullSink(),
-    ) is None
+    assert (
+        build_execution_evidence_shadow_runtime(
+            enabled=False,
+            comparison_service=None,
+            evidence_assembler=assembler,
+            registry=registry,
+            capability_csv="",
+            safe_db_slot_csv="",
+            runtime_data_profile_id="production",
+            observability_sink=NullSink(),
+        )
+        is None
+    )
 
     with pytest.raises(RuntimeError, match="limited to smoke/validation_snapshot"):
         build_execution_evidence_shadow_runtime(

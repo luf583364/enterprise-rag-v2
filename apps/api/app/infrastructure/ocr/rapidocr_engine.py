@@ -64,9 +64,7 @@ class RapidOcrEngine:
             return OcrResult(pages=self._recognize_pdf(path, pages=pages))
         return OcrResult(pages=[self._recognize_image(path, page_number=1)])
 
-    def _recognize_pdf(
-        self, path: str, *, pages: set[int] | None = None
-    ) -> list[OcrPage]:
+    def _recognize_pdf(self, path: str, *, pages: set[int] | None = None) -> list[OcrPage]:
         fitz = import_module("fitz")
         zoom = self._dpi / 72
         ocr_pages: list[OcrPage] = []
@@ -75,9 +73,7 @@ class RapidOcrEngine:
                 if pages is not None and index not in pages:
                     continue
                 pixmap = page.get_pixmap(matrix=fitz.Matrix(zoom, zoom), alpha=False)
-                ocr_pages.append(
-                    self._recognize_image(_pixmap_to_array(pixmap), page_number=index)
-                )
+                ocr_pages.append(self._recognize_image(_pixmap_to_array(pixmap), page_number=index))
         return ocr_pages
 
     def _recognize_image(self, image: Any, *, page_number: int) -> OcrPage:

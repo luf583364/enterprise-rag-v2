@@ -190,17 +190,11 @@ class Settings(BaseSettings):
     replay_retention_days: int = Field(default=7, ge=1, le=365)
     replay_encryption_key: SecretStr = Field(default=SecretStr(""), exclude=True)
     # EE-11 ordinary comparison summaries contain only safe hashes/counts.
-    execution_evidence_comparison_retention_days: int = Field(
-        default=30, ge=1, le=365
-    )
+    execution_evidence_comparison_retention_days: int = Field(default=30, ge=1, le=365)
     analysis_shadow_retention_days: int = Field(default=30, ge=1, le=365)
     analysis_shadow_max_claims: int = Field(default=256, ge=1, le=1024)
-    analysis_shadow_max_comparison_cells: int = Field(
-        default=4096, ge=1, le=16_384
-    )
-    analysis_shadow_max_duration_ms: int = Field(
-        default=15_000, ge=1, le=3_600_000
-    )
+    analysis_shadow_max_comparison_cells: int = Field(default=4096, ge=1, le=16_384)
+    analysis_shadow_max_duration_ms: int = Field(default=15_000, ge=1, le=3_600_000)
     # EE-13 hard allowlist. Empty means no capability may enter Shadow even
     # when the feature switch is enabled.
     execution_evidence_shadow_capabilities: str = ""

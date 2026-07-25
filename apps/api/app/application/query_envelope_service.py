@@ -70,9 +70,7 @@ class QueryEnvelopeService:
                 "QueryEnvelope requires an actor-owned session revision source"
             )
         try:
-            revision = session_revisions.current_revision(
-                ingress.conversation_session_id
-            )
+            revision = session_revisions.current_revision(ingress.conversation_session_id)
         except SessionNotFound as exc:
             # Ownership mismatch and absence intentionally share one result.
             raise QueryEnvelopeSessionDenied(

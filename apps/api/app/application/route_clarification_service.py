@@ -218,9 +218,9 @@ class RouteClarificationService:
         now: datetime | None = None,
     ) -> PendingRouteState:
         closed = PendingRouteState.model_validate(
-            state.model_copy(
-                update={"status": "closed", "close_reason": reason}
-            ).model_dump(mode="json")
+            state.model_copy(update={"status": "closed", "close_reason": reason}).model_dump(
+                mode="json"
+            )
         )
         self._store.mark_terminal(
             state,

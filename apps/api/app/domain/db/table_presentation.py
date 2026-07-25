@@ -50,7 +50,9 @@ def present_db_result(result: DbResultDTO) -> PresentedTable:
             enum_index = label_indexes.get(column.upper())
             if enum_index is not None and enum_index < len(row):
                 value = row[enum_index]
-            presented_row.append(_format_value(value, spec.field_formats.get(column.upper(), "text")))
+            presented_row.append(
+                _format_value(value, spec.field_formats.get(column.upper(), "text"))
+            )
         rows.append(presented_row)
     return PresentedTable(title=spec.title, columns=columns, rows=rows)
 

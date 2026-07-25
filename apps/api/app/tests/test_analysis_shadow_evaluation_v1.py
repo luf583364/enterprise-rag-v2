@@ -44,9 +44,7 @@ def _record():
         dimensions=("strength",),
     )
     planned = _planned_proceed()
-    comparison_goal = planned.plan.goals[0].model_copy(
-        update={"goal_type": "business.comparison"}
-    )
+    comparison_goal = planned.plan.goals[0].model_copy(update={"goal_type": "business.comparison"})
     route_plan = planned.plan.model_copy(update={"goals": (comparison_goal,)})
     return AnalysisShadowRunner().run(
         route_plan=route_plan,

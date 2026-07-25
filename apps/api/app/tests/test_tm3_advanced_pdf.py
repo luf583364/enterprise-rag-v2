@@ -214,9 +214,7 @@ def test_pymupdf_merge_inference_preserves_vertical_merged_cells():
 
 
 def test_pymupdf_provider_is_available_without_optional_pdf_extra():
-    extractor = build_pdf_table_extractor(
-        Settings(pdf_table_provider="pymupdf", _env_file=None)
-    )
+    extractor = build_pdf_table_extractor(Settings(pdf_table_provider="pymupdf", _env_file=None))
 
     assert extractor is not None
     assert extractor.name == "pymupdf"

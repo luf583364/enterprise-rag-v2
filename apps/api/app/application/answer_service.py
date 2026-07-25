@@ -351,10 +351,7 @@ def _evidence_fallback(pack: EvidencePack) -> str:
     matching = [item for item in pack.items if identifier_match_fraction(pack.query, item.text) > 0]
     if identifiers and matching:
         labels = "、".join(identifiers)
-        excerpts = [
-            _bounded_identifier_excerpt(item.text, identifiers)
-            for item in matching[:2]
-        ]
+        excerpts = [_bounded_identifier_excerpt(item.text, identifiers) for item in matching[:2]]
         excerpts = [excerpt for excerpt in excerpts if excerpt]
         suffix = "\n" + "\n".join(f"- {excerpt}" for excerpt in excerpts) if excerpts else ""
         return (

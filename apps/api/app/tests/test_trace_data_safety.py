@@ -32,9 +32,7 @@ from app.schemas.chat import ChatRequest
 )
 def test_lineage_projection_forbids_sensitive_or_unknown_fields(field: str, value) -> None:
     with pytest.raises(ValidationError, match="Extra inputs are not permitted"):
-        LineageProjection.model_validate(
-            {"schema": "request", "reason": "STARTED", field: value}
-        )
+        LineageProjection.model_validate({"schema": "request", "reason": "STARTED", field: value})
 
 
 @pytest.mark.parametrize(

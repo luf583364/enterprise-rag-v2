@@ -73,9 +73,7 @@ class PlanValidator:
             raise PlanValidationError("delta source binding cannot change")
         if proposed.scope_binding != parent.scope_binding:
             raise PlanValidationError("delta ScopeGrant binding cannot change")
-        if proposed.max_calls > min(
-            parent.max_calls, delta.remaining_budget.remaining_calls
-        ):
+        if proposed.max_calls > min(parent.max_calls, delta.remaining_budget.remaining_calls):
             raise PlanValidationError("delta call budget expanded")
         if proposed.max_elapsed_ms > min(
             parent.max_elapsed_ms,
@@ -84,9 +82,7 @@ class PlanValidator:
             raise PlanValidationError("delta elapsed budget expanded")
         if not set(proposed.approved_capabilities) <= set(parent.approved_capabilities):
             raise PlanValidationError("delta capability scope expanded")
-        unresolved = {
-            item.requirement_id for item in delta.unresolved_requirements
-        }
+        unresolved = {item.requirement_id for item in delta.unresolved_requirements}
         if set(proposed.required_evidence_ids) != unresolved:
             raise PlanValidationError("delta requirement scope changed")
 

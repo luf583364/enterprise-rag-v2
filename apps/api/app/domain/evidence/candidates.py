@@ -92,9 +92,7 @@ class EvidenceCandidate(ContractModel):
     covered; admission, freshness policy, dedup and coverage belong to EE-07/08.
     """
 
-    schema_version: Literal[EVIDENCE_CANDIDATE_SCHEMA_VERSION] = (
-        EVIDENCE_CANDIDATE_SCHEMA_VERSION
-    )
+    schema_version: Literal[EVIDENCE_CANDIDATE_SCHEMA_VERSION] = EVIDENCE_CANDIDATE_SCHEMA_VERSION
     candidate_id: ContractId
     candidate_kind: EvidenceCandidateKind
     normalizer_key: NonEmptyStr

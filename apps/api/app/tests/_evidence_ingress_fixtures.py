@@ -87,9 +87,7 @@ def result(
     status: str = "ok",
     freshness: Freshness | None = None,
     subject_refs: tuple[str, ...] = (),
-    data_classification: Literal["internal", "confidential", "restricted"] = (
-        "confidential"
-    ),
+    data_classification: Literal["internal", "confidential", "restricted"] = ("confidential"),
 ) -> ToolResultEnvelope:
     request, plan, grant, runtime = refs()
     ok = status == "ok"
@@ -110,20 +108,24 @@ def result(
         )
     )
     provenance = (
-        SourceProvenance(
-            source_kind=source_kind,
-            source_id=source_id,
-            source_version=f"{source_id}-v1",
-            release_id=runtime.release_id,
-            snapshot_id=("snapshot-1" if source_kind != "knowledge_document" else None),
-            index_version=("index-v1" if source_kind == "knowledge_document" else None),
-            connector_id="test-contract-adapter",
-            connector_version="v1",
-            data_profile_id=runtime.runtime_data_profile_id,
-            data_profile_version=runtime.runtime_data_profile_version,
-            retrieved_at=NOW,
-        ),
-    ) if ok or empty else ()
+        (
+            SourceProvenance(
+                source_kind=source_kind,
+                source_id=source_id,
+                source_version=f"{source_id}-v1",
+                release_id=runtime.release_id,
+                snapshot_id=("snapshot-1" if source_kind != "knowledge_document" else None),
+                index_version=("index-v1" if source_kind == "knowledge_document" else None),
+                connector_id="test-contract-adapter",
+                connector_version="v1",
+                data_profile_id=runtime.runtime_data_profile_id,
+                data_profile_version=runtime.runtime_data_profile_version,
+                retrieved_at=NOW,
+            ),
+        )
+        if ok or empty
+        else ()
+    )
     return ToolResultEnvelope(
         tool_call_id=tool_call_id,
         idempotency_key=f"batch-key:{node_id}:attempt-1",

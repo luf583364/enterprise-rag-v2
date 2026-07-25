@@ -211,9 +211,7 @@ def test_chat_path_replaces_generated_list_with_validated_evidence_table():
         ]
 
     events = asyncio.run(_run())
-    answer_text = "".join(
-        event.content for event in events if isinstance(event, AnswerDeltaEvent)
-    )
+    answer_text = "".join(event.content for event in events if isinstance(event, AnswerDeltaEvent))
 
     assert "| 优先级 | 事项 | 现稿风险 | 必须取得的书面结果 |" in answer_text
     assert "1. 签约主体" not in answer_text

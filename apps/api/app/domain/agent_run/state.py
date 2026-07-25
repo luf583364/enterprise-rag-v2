@@ -195,12 +195,16 @@ class AgentRunState(ContractModel):
             self.execution_batch_refs
         ):
             raise ValueError("execution terminal lifecycle requires an execution batch")
-        if self.lifecycle in {
-            "evidence_ready",
-            "delta_required",
-            "stopped_with_limitations",
-            "ready_for_analysis",
-        } and self.evidence_bundle_ref is None:
+        if (
+            self.lifecycle
+            in {
+                "evidence_ready",
+                "delta_required",
+                "stopped_with_limitations",
+                "ready_for_analysis",
+            }
+            and self.evidence_bundle_ref is None
+        ):
             raise ValueError("evidence decision lifecycle requires an evidence bundle")
         terminal_action = {
             "ready_for_analysis": {"continue_to_analysis"},
@@ -235,7 +239,9 @@ class AgentRunStatePatch(ContractModel):
     source_node: ContractId
     idempotency_key: NonEmptyStr
     lifecycle: AgentRunLifecycle | None = None
-    append_execution_batch_refs: tuple[ArtifactRef, ...] = Field(default_factory=tuple, max_length=64)
+    append_execution_batch_refs: tuple[ArtifactRef, ...] = Field(
+        default_factory=tuple, max_length=64
+    )
     evidence_bundle_ref: ArtifactRef | None = None
     checkpoint_ref: ContractId | None = None
     budget_state: ExecutionBudgetState | None = None

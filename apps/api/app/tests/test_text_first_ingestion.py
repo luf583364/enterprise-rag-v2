@@ -67,11 +67,7 @@ class _UnmappedFontPage:
         assert sort is True
         return {
             "blocks": [
-                {
-                    "lines": [
-                        {"spans": [{"font": "MissingToUnicodeFont", "text": "!\"#$%&'("}]}
-                    ]
-                }
+                {"lines": [{"spans": [{"font": "MissingToUnicodeFont", "text": "!\"#$%&'("}]}]}
             ]
         }
 

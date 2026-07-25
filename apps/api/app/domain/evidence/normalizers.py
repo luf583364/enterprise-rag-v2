@@ -204,7 +204,10 @@ class EvidenceNormalizerRegistry:
     ) -> tuple[EvidenceCandidate, ...]:
         if envelope.status != "ok":
             raise EvidenceNormalizationError("RESULT_STATUS_NOT_NORMALIZABLE")
-        if envelope.payload is None or envelope.payload_descriptor.storage_mode != "inline_ephemeral":
+        if (
+            envelope.payload is None
+            or envelope.payload_descriptor.storage_mode != "inline_ephemeral"
+        ):
             raise EvidenceNormalizationError("INLINE_PAYLOAD_REQUIRED")
         if not envelope.requirement_bindings:
             raise EvidenceNormalizationError("REQUIREMENT_BINDING_REQUIRED")

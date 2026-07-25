@@ -38,15 +38,14 @@ def test_result_fingerprint_or_access_count_difference_is_real_mismatch() -> Non
     )
 
     assert record.verdict == "mismatch"
-    assert {
-        item.dimension for item in record.dimensions if item.outcome == "mismatch"
-    } == {"analytics_projection", "data_access_count"}
+    assert {item.dimension for item in record.dimensions if item.outcome == "mismatch"} == {
+        "analytics_projection",
+        "data_access_count",
+    }
 
 
 def test_lineage_difference_is_not_comparable_instead_of_fake_mismatch() -> None:
-    record = ExecutionEvidenceComparisonEngine().compare(
-        comparison_input(lineage_mismatch=True)
-    )
+    record = ExecutionEvidenceComparisonEngine().compare(comparison_input(lineage_mismatch=True))
 
     assert record.comparability == "not_comparable"
     assert record.verdict == "incomplete"
@@ -86,9 +85,7 @@ def test_failed_side_is_comparison_error_and_unavailable_dimension_is_incomplete
         ("provider_metadata", {"dsn": "oracle://secret"}),
     ],
 )
-def test_safe_dimension_contract_rejects_payload_and_provider_fields(
-    field: str, value
-) -> None:
+def test_safe_dimension_contract_rejects_payload_and_provider_fields(field: str, value) -> None:
     with pytest.raises(ValidationError, match="Extra inputs are not permitted"):
         SafeResultDimensionProjection.model_validate(
             {

@@ -34,9 +34,7 @@ def test_new_revision_references_but_never_mutates_previous_bundle() -> None:
         ),
     )
     service = assembler()
-    revision_one = service.assemble_bundle(
-        admission, requirements, built_at=NOW
-    )
+    revision_one = service.assemble_bundle(admission, requirements, built_at=NOW)
     original_dump = revision_one.model_dump()
     original_hash = revision_one.bundle_hash
 
@@ -63,9 +61,7 @@ def test_bundle_contract_is_frozen_and_coverage_is_closed() -> None:
         evidence_kind="metric_observation",
         minimum_distinct_items=1,
     )
-    bundle = assembler().assemble_bundle(
-        admission, (requirement,), built_at=NOW
-    )
+    bundle = assembler().assemble_bundle(admission, (requirement,), built_at=NOW)
 
     assert bundle.requirement_coverage[0].status == "covered"
     try:

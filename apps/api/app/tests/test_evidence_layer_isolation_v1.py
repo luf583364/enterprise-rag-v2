@@ -46,9 +46,7 @@ def _imports(path: Path) -> set[str]:
 def test_evidence_contract_and_ingress_import_no_executor_or_data_provider() -> None:
     violations = {
         str(path.relative_to(_ROOT)): sorted(
-            name
-            for name in _imports(path)
-            if name.startswith(_FORBIDDEN_IMPORTS)
+            name for name in _imports(path) if name.startswith(_FORBIDDEN_IMPORTS)
         )
         for path in _FILES
     }
@@ -75,9 +73,7 @@ def test_evidence_ingress_signature_has_no_query_memory_or_data_connector_inputs
 
 def test_evidence_layer_is_constructible_with_contract_objects_only() -> None:
     ingress = EvidenceAssembler(default_normalizer_registry())
-    admission = EvidenceAdmissionGate(
-        default_admission_policy(policy_snapshot_version="policy-v1")
-    )
+    admission = EvidenceAdmissionGate(default_admission_policy(policy_snapshot_version="policy-v1"))
 
     assert isinstance(ingress, EvidenceIngressPort)
     assert not hasattr(ingress, "database")

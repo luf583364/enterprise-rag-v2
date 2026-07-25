@@ -42,9 +42,7 @@ class AnalysisDirectiveService:
     """Publish governed Analysis intent without reading Evidence or source data."""
 
     def build(self, plan: RoutePlan) -> AnalysisDirectiveBuildResult:
-        supported = tuple(
-            goal for goal in plan.goals if goal.goal_type in _GOAL_ANALYSIS_KIND
-        )
+        supported = tuple(goal for goal in plan.goals if goal.goal_type in _GOAL_ANALYSIS_KIND)
         if plan.disposition != "proceed":
             return self._terminal(
                 plan,
@@ -61,9 +59,7 @@ class AnalysisDirectiveService:
         kinds = {_GOAL_ANALYSIS_KIND[goal.goal_type] for goal in supported}
         analysis_kind = next(kind for kind in _KIND_PRIORITY if kind in kinds)
         subjects = tuple(
-            dict.fromkeys(
-                entity_ref for goal in supported for entity_ref in goal.entity_refs
-            )
+            dict.fromkeys(entity_ref for goal in supported for entity_ref in goal.entity_refs)
         )
         if analysis_kind == "comparison" and len(subjects) < 2:
             return self._terminal(
@@ -86,9 +82,7 @@ class AnalysisDirectiveService:
                 }
             )
             dimension_requirement = AnalysisDimensionRequirement(
-                requirement_id=(
-                    f"analysis-dimension-requirement-{requirement_fingerprint[:24]}"
-                ),
+                requirement_id=(f"analysis-dimension-requirement-{requirement_fingerprint[:24]}"),
                 selector="shared_available",
             )
             dimension_requirements = (dimension_requirement,)
@@ -111,9 +105,7 @@ class AnalysisDirectiveService:
                     item.model_dump(mode="json") for item in dimension_requirements
                 ],
                 "comparison_spec": (
-                    comparison_spec.model_dump(mode="json")
-                    if comparison_spec is not None
-                    else None
+                    comparison_spec.model_dump(mode="json") if comparison_spec is not None else None
                 ),
                 "time_scope": plan.scope.scope_intent.time_scope,
                 "requested_output_shapes": output_shapes,

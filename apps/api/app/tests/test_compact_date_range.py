@@ -96,9 +96,7 @@ def test_compact_range_feature_flag_default_off_local_on_and_mirrored() -> None:
     example_env = (root / ".env.example").read_text(encoding="utf-8")
     config_dir = root / "apps" / "api" / "config"
     local = yaml.safe_load((config_dir / "application.local.yaml").read_text(encoding="utf-8"))
-    example = yaml.safe_load(
-        (config_dir / "application.example.yaml").read_text(encoding="utf-8")
-    )
+    example = yaml.safe_load((config_dir / "application.example.yaml").read_text(encoding="utf-8"))
 
     assert "FF_V2_COMPACT_DATE_RANGE_V1=true" in env_text
     assert "FF_V2_COMPACT_DATE_RANGE_V1=false" in example_env

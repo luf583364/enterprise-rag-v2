@@ -72,9 +72,7 @@ def test_provenance_verifies_runtime_bound_database_and_document_lineage() -> No
     assert business.status == "verified"
     assert document.status == "verified"
     assert business.reason_codes == ("PROVENANCE_VERIFIED",)
-    assert document.source_refs[0].startswith(
-        "knowledge_document:kb-default@kb-default-v1#"
-    )
+    assert document.source_refs[0].startswith("knowledge_document:kb-default@kb-default-v1#")
 
 
 def test_provenance_rejects_release_profile_and_source_kind_mismatch() -> None:

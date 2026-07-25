@@ -189,10 +189,8 @@ class EvidenceAdmissionResult(ContractModel):
                 or audit.candidate_hash != decision.candidate_hash
                 or audit.outcome != decision.outcome
                 or audit.reason_codes != decision.reason_codes
-                or audit.provenance_assessment_hash
-                != decision.provenance_assessment_hash
-                or audit.freshness_assessment_hash
-                != decision.freshness_assessment_hash
+                or audit.provenance_assessment_hash != decision.provenance_assessment_hash
+                or audit.freshness_assessment_hash != decision.freshness_assessment_hash
             ):
                 raise ValueError("Evidence decision and audit must match")
             if (
@@ -203,13 +201,10 @@ class EvidenceAdmissionResult(ContractModel):
                 or audit.batch_ref != self.batch_ref
                 or audit.grant_id != self.scope_grant_ref.grant_id
                 or audit.grant_hash != self.scope_grant_ref.grant_hash
-                or audit.policy_snapshot_version
-                != self.runtime_ref.policy_snapshot_version
+                or audit.policy_snapshot_version != self.runtime_ref.policy_snapshot_version
                 or audit.release_id != self.runtime_ref.release_id
-                or audit.data_profile_id
-                != self.runtime_ref.runtime_data_profile_id
-                or audit.data_profile_version
-                != self.runtime_ref.runtime_data_profile_version
+                or audit.data_profile_id != self.runtime_ref.runtime_data_profile_id
+                or audit.data_profile_version != self.runtime_ref.runtime_data_profile_version
             ):
                 raise ValueError("Evidence audit refs must match admission result refs")
         admitted_candidates = {
@@ -232,13 +227,10 @@ class EvidenceAdmissionResult(ContractModel):
                 item.candidate.candidate_id != decision.candidate_id
                 or item.candidate.candidate_hash != decision.candidate_hash
                 or item.admission_decision_hash != decision.decision_hash
-                or item.provenance_assessment_ref
-                != decision.provenance_assessment_ref
-                or item.provenance_assessment_hash
-                != decision.provenance_assessment_hash
+                or item.provenance_assessment_ref != decision.provenance_assessment_ref
+                or item.provenance_assessment_hash != decision.provenance_assessment_hash
                 or item.freshness_assessment_ref != decision.freshness_assessment_ref
-                or item.freshness_assessment_hash
-                != decision.freshness_assessment_hash
+                or item.freshness_assessment_hash != decision.freshness_assessment_hash
             ):
                 raise ValueError("Governed Evidence item must resolve its decision")
             candidate = item.candidate
@@ -264,9 +256,7 @@ class EvidenceAdmissionResult(ContractModel):
         return canonical_sha256(self)
 
 
-def default_admission_policy(
-    *, policy_snapshot_version: str
-) -> EvidenceAdmissionPolicy:
+def default_admission_policy(*, policy_snapshot_version: str) -> EvidenceAdmissionPolicy:
     return EvidenceAdmissionPolicy(
         policy_id="evidence-admission-default",
         policy_version="v1",

@@ -38,9 +38,7 @@ def test_presenter_prefers_enum_label_formats_values_and_preserves_mask() -> Non
 
     assert presented.title == "销售订单明细"
     assert presented.columns == ["订单号", "订单状态", "下单时间", "订单总额"]
-    assert presented.rows == [
-        ["RD3601803140042", "已完成", "2018-03-14 15:03:26", "***"]
-    ]
+    assert presented.rows == [["RD3601803140042", "已完成", "2018-03-14 15:03:26", "***"]]
 
 
 def test_enabled_event_adds_presentation_metadata_without_raw_enum_duplicate() -> None:
@@ -77,9 +75,7 @@ def test_table_presentation_config_default_off_local_on_and_mirrored() -> None:
     example_env = (root / ".env.example").read_text(encoding="utf-8")
     config_dir = root / "apps" / "api" / "config"
     local = yaml.safe_load((config_dir / "application.local.yaml").read_text(encoding="utf-8"))
-    example = yaml.safe_load(
-        (config_dir / "application.example.yaml").read_text(encoding="utf-8")
-    )
+    example = yaml.safe_load((config_dir / "application.example.yaml").read_text(encoding="utf-8"))
 
     assert "FF_V2_TABLE_PRESENTATION_V1=true" in env_text
     assert "FF_V2_TABLE_PRESENTATION_V1=false" in example_env

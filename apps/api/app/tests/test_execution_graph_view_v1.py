@@ -191,9 +191,7 @@ def test_delta_target_links_to_proven_dependency_from_previous_round() -> None:
     recorder.record_execution_batch(delta, delta_batch, dependency_plan=parent)
     graph = recorder.build_graph(state_revision=2)
     base = next(item for item in graph.nodes if item.object_ref == "tool-result:call-base")
-    delta_node = next(
-        item for item in graph.nodes if item.object_ref == "tool-result:call-delta"
-    )
+    delta_node = next(item for item in graph.nodes if item.object_ref == "tool-result:call-delta")
 
     assert base.node_id in delta_node.parent_node_ids
     assert any(

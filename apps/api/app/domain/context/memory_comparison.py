@@ -79,10 +79,7 @@ def _project(packet: ContextPacket) -> MemoryPacketProjection:
 
 
 def _turns_hash(turns: list[ChatTurn]) -> str:
-    payload = [
-        {"content": turn.content, "role": turn.role}
-        for turn in turns
-    ]
+    payload = [{"content": turn.content, "role": turn.role} for turn in turns]
     canonical = json.dumps(
         payload,
         ensure_ascii=False,

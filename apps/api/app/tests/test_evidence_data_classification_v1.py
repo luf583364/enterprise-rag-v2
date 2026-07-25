@@ -67,9 +67,7 @@ def test_confidential_is_rejected_under_internal_ceiling_with_audit() -> None:
 
     assert result_value.items == ()
     assert result_value.decisions[0].outcome == "rejected"
-    assert "EVIDENCE_DATA_CLASSIFICATION_NOT_ALLOWED" in (
-        result_value.decisions[0].reason_codes
-    )
+    assert "EVIDENCE_DATA_CLASSIFICATION_NOT_ALLOWED" in (result_value.decisions[0].reason_codes)
     assert result_value.audit_records[0].outcome == "rejected"
 
 
@@ -99,7 +97,5 @@ def test_policy_snapshot_mismatch_is_rejected_and_audited() -> None:
 
     assert result_value.items == ()
     assert result_value.decisions[0].outcome == "rejected"
-    assert "EVIDENCE_POLICY_SNAPSHOT_MISMATCH" in (
-        result_value.decisions[0].reason_codes
-    )
+    assert "EVIDENCE_POLICY_SNAPSHOT_MISMATCH" in (result_value.decisions[0].reason_codes)
     assert result_value.audit_records[0].policy_snapshot_version == "policy-v1"

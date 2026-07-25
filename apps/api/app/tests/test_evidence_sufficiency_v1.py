@@ -40,9 +40,7 @@ def _bundle(*, include_missing: bool = False):
         )
     service = assembler()
     admission = admit(envelope)
-    return service, admission, service.assemble_bundle(
-        admission, tuple(requirements), built_at=NOW
-    )
+    return service, admission, service.assemble_bundle(admission, tuple(requirements), built_at=NOW)
 
 
 def _context(bundle, **updates):
@@ -87,9 +85,7 @@ def test_missing_evidence_requests_one_bounded_delta() -> None:
 
 def test_scope_or_bundle_mismatch_is_refused_not_replanned() -> None:
     _, _, bundle = _bundle(include_missing=True)
-    mismatched_request = bundle.request_ref.model_copy(
-        update={"actor_id": "other-user"}
-    )
+    mismatched_request = bundle.request_ref.model_copy(update={"actor_id": "other-user"})
 
     decision = EvidenceSufficiencyJudge().judge(
         bundle,

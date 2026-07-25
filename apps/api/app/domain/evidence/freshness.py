@@ -137,9 +137,7 @@ def assess_freshness(
         reasons = ("FRESHNESS_RULE_MISSING",)
     elif freshness.status == "known":
         assert freshness.data_as_of is not None
-        if freshness.data_as_of > assessed_at + timedelta(
-            seconds=policy.max_future_skew_seconds
-        ):
+        if freshness.data_as_of > assessed_at + timedelta(seconds=policy.max_future_skew_seconds):
             outcome = "invalid_future"
             effect = "reject"
             reasons = ("FRESHNESS_DATA_AS_OF_IN_FUTURE",)

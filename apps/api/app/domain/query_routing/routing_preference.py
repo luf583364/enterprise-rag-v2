@@ -73,9 +73,7 @@ class SelectionAwareRoutingPolicy:
 
         requested = envelope.requested_resources
         selected_knowledge_resource = bool(
-            requested.knowledge_base_ids
-            or requested.document_ids
-            or requested.attachment_refs
+            requested.knowledge_base_ids or requested.document_ids or requested.attachment_refs
         )
         explicit_knowledge = envelope.workspace_preference == "knowledge" or (
             envelope.workspace_preference == "auto" and selected_knowledge_resource

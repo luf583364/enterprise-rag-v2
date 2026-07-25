@@ -74,14 +74,11 @@ class ExecutionEvidenceRunResult(ContractModel):
         if len(self.admissions) != count or len(self.bundles) != count:
             raise ValueError("every execution round needs one admission and Bundle")
         if len(self.sufficiency_decisions) not in {count, count + 1}:
-            raise ValueError(
-                "decisions must cover every Bundle and an optional terminalized Delta"
-            )
+            raise ValueError("decisions must cover every Bundle and an optional terminalized Delta")
         if len(self.sufficiency_decisions) == count + 1 and not (
             count == 1
             and self.sufficiency_decisions[0].outcome == "delta_required"
-            and self.sufficiency_decisions[-1].outcome
-            in {"stop_with_limitations", "refused"}
+            and self.sufficiency_decisions[-1].outcome in {"stop_with_limitations", "refused"}
         ):
             raise ValueError("only an unexecuted Delta may add a terminal decision")
         if self.final_decision != self.sufficiency_decisions[-1]:
@@ -92,8 +89,10 @@ class ExecutionEvidenceRunResult(ContractModel):
             or self.delta_plan_result.status != "ready"
         ):
             raise ValueError("second round requires one ready bounded Delta")
-        if count == 1 and self.delta_plan_result is not None and (
-            self.delta_plan_result.status == "ready"
+        if (
+            count == 1
+            and self.delta_plan_result is not None
+            and (self.delta_plan_result.status == "ready")
         ):
             raise ValueError("ready Delta plan must be executed in the same run")
         return self
@@ -168,8 +167,7 @@ class ExecutionEvidenceOrchestrator:
                 status="error",
                 reason_codes=("EXECUTION_RUNTIME_FAILED",),
                 object_ref=(
-                    f"execution-plan:{validated_plan.execution_id}."
-                    f"{validated_plan.revision}"
+                    f"execution-plan:{validated_plan.execution_id}.{validated_plan.revision}"
                 ),
                 object_hash=canonical_sha256(validated_plan),
                 max_calls=validated_plan.max_calls,
@@ -186,8 +184,7 @@ class ExecutionEvidenceOrchestrator:
         )
         remaining_elapsed = max(
             0,
-            initial_batch.budget_usage.max_elapsed_ms
-            - initial_batch.budget_usage.elapsed_ms,
+            initial_batch.budget_usage.max_elapsed_ms - initial_batch.budget_usage.elapsed_ms,
         )
         initial_decision = self._judge_bundle(
             initial_bundle,
@@ -244,9 +241,7 @@ class ExecutionEvidenceOrchestrator:
             stopped = _terminalize(
                 initial_decision,
                 outcome=(
-                    "refused"
-                    if delta_plan_result.status == "refused"
-                    else "stop_with_limitations"
+                    "refused" if delta_plan_result.status == "refused" else "stop_with_limitations"
                 ),
                 reason_code=delta_plan_result.reason_codes[0],
             )
@@ -564,9 +559,7 @@ class ExecutionEvidenceOrchestrator:
                 started_at=started_at,
                 started_tick=started_tick,
                 status="error",
-                execution_mode=(
-                    "bounded_delta" if execution_round > 1 else "initial"
-                ),
+                execution_mode=("bounded_delta" if execution_round > 1 else "initial"),
                 execution_round=execution_round,
                 object_ref=f"evidence-bundle:{bundle.bundle_id}.{bundle.revision}",
                 object_hash=bundle.bundle_hash,

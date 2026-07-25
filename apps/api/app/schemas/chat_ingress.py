@@ -46,9 +46,7 @@ class ChatIngressRequest(IngressModel):
     message: str = Field(min_length=1, max_length=16_000)
     conversation_session_id: IngressId
     workspace_preference: Literal["auto", "knowledge", "business"]
-    requested_resources: RequestedResourcesInput = Field(
-        default_factory=RequestedResourcesInput
-    )
+    requested_resources: RequestedResourcesInput = Field(default_factory=RequestedResourcesInput)
     delivery_preference: DeliveryPreferenceInput
     client_correlation_id: str | None = Field(default=None, min_length=1, max_length=64)
     # Untrusted bearer credential. Query Routing validates it against the

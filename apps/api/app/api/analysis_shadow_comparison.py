@@ -87,4 +87,3 @@ def purge_expired(
     service: AnalysisShadowComparisonService = Depends(get_analysis_shadow_service),
 ) -> AnalysisShadowPurgeResponse:
     return AnalysisShadowPurgeResponse(deleted=service.purge_expired(limit=limit))
-

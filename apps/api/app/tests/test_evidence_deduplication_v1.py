@@ -4,9 +4,7 @@ from app.tests._evidence_bundle_fixtures import admit
 from app.tests._evidence_ingress_fixtures import result
 
 
-def _record_envelope(
-    *, call: str, node: str, requirement: str, source_id: str = "sales-smoke"
-):
+def _record_envelope(*, call: str, node: str, requirement: str, source_id: str = "sales-smoke"):
     return result(
         payload=BusinessRecordsPayload(
             columns=("order_no", "amount"),

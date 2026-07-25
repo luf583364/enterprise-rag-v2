@@ -130,8 +130,10 @@ def _validate_catalog_sql(item: QueryCatalogItemConfig, config: AppConfig) -> No
     result_field_set = set(item.result_fields)
     normalized_result_fields = {field.upper() for field in item.result_fields}
     unknown_presentation_fields = sorted(
-        ({field.upper() for field in item.field_labels}
-         | {field.upper() for field in item.field_formats})
+        (
+            {field.upper() for field in item.field_labels}
+            | {field.upper() for field in item.field_formats}
+        )
         - normalized_result_fields
     )
     if unknown_presentation_fields:

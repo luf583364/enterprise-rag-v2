@@ -280,9 +280,7 @@ def test_disabled_api_preserves_unowned_legacy_path_without_exposing_owned_sessi
         assert created.status_code == 201
         assert appended.status_code == 201
         assert appended.json()["ordinal"] is None
-        assert [item["session_id"] for item in client.get("/api/sessions").json()] == [
-            "legacy-1"
-        ]
+        assert [item["session_id"] for item in client.get("/api/sessions").json()] == ["legacy-1"]
         assert client.get("/api/sessions/owned-a/messages").status_code == 404
     finally:
         app.dependency_overrides.clear()
@@ -344,9 +342,9 @@ def test_enabled_api_keeps_old_client_payload_writable_with_atomic_ordinals(
         assert user_message.json()["session_revision"] == 1
         assert assistant_message.json()["ordinal"] == 2
         assert assistant_message.json()["session_revision"] == 2
-        assert [item["content"] for item in client.get(
-            "/api/sessions/owned-a/messages"
-        ).json()] == ["old client payload", "old client response"]
+        assert [
+            item["content"] for item in client.get("/api/sessions/owned-a/messages").json()
+        ] == ["old client payload", "old client response"]
     finally:
         app.dependency_overrides.clear()
 
@@ -460,9 +458,12 @@ def test_owned_session_migration_roundtrip_preserves_legacy_rows(tmp_path: Path)
         item["name"] for item in inspector.get_columns("chat_messages")
     }
     with engine.connect() as connection:
-        assert connection.execute(
-            text("SELECT content FROM chat_messages WHERE message_id='message-1'")
-        ).scalar_one() == "hello"
+        assert (
+            connection.execute(
+                text("SELECT content FROM chat_messages WHERE message_id='message-1'")
+            ).scalar_one()
+            == "hello"
+        )
 
     command.upgrade(cfg, "head")
     assert _alembic_version(engine) == "20260725_0020"

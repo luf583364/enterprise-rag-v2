@@ -134,9 +134,7 @@ def test_trace_lineage_flag_defaults_off_and_config_mirrors_are_explicit(monkeyp
 
     for path in (repo_root / ".env", repo_root / ".env.example"):
         lines = path.read_text(encoding="utf-8").splitlines()
-        index = next(
-            i for i, line in enumerate(lines) if line.startswith("FF_V2_TRACE_LINEAGE=")
-        )
+        index = next(i for i, line in enumerate(lines) if line.startswith("FF_V2_TRACE_LINEAGE="))
         comment = lines[index - 1]
         assert comment.startswith("#")
         assert "Trace" in comment

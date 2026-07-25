@@ -226,9 +226,11 @@ def test_multi_model_performance_query_never_returns_a_partial_first_target():
 
 
 def test_legacy_continuation_prose_renders_when_model_block_is_self_contained():
-    page_text = _PAGE_TEXT.replace("表2 性能指标", "表2(续)").replace(
-        "GQ3522", "GM3035"
-    ).replace("GQ4522", "QM5535")
+    page_text = (
+        _PAGE_TEXT.replace("表2 性能指标", "表2(续)")
+        .replace("GQ3522", "GM3035")
+        .replace("GQ4522", "QM5535")
+    )
 
     answer = render_performance_indicator_answer("GM3035的性能指标", [_item(page_text)])
 
@@ -336,9 +338,7 @@ def test_chat_analysis_uses_validated_table_instead_of_malformed_generation():
         ]
 
     events = asyncio.run(_run())
-    answer = "".join(
-        event.content for event in events if isinstance(event, AnswerDeltaEvent)
-    )
+    answer = "".join(event.content for event in events if isinstance(event, AnswerDeltaEvent))
 
     assert "错位数据" not in answer
     assert "| 48K | 3200±50 | 3500~<4500 | 220~<260 |" in answer

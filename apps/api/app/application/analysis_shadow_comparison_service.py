@@ -61,10 +61,7 @@ class AnalysisShadowComparisonService:
         return AnalysisShadowComparisonSummary(
             total=len(records),
             verified=sum(item.verdict == "shadow_verified" for item in records),
-            limited=sum(
-                item.verdict == "shadow_verified_with_limitations"
-                for item in records
-            ),
+            limited=sum(item.verdict == "shadow_verified_with_limitations" for item in records),
             routing_gaps=sum(item.verdict == "routing_gap" for item in records),
             evidence_gaps=sum(item.verdict == "evidence_gap" for item in records),
             analysis_gaps=sum(
@@ -77,4 +74,3 @@ class AnalysisShadowComparisonService:
 
     def purge_expired(self, *, limit: int = 1000) -> int:
         return self._store.purge_expired(limit=limit)
-

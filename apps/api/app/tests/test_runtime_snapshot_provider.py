@@ -81,9 +81,7 @@ def test_capability_and_source_binding_versions_use_separate_projections() -> No
         registry=AgentRunRegistry.model_validate(
             {
                 **_registry().model_dump(mode="json"),
-                "sources": [
-                    {"source_id": "kb-2", "source_type": "knowledge", "status": "enabled"}
-                ],
+                "sources": [{"source_id": "kb-2", "source_type": "knowledge", "status": "enabled"}],
             }
         )
     ).freeze()
@@ -145,9 +143,7 @@ def _registry() -> AgentRunRegistry:
                     "data_policy": {},
                 }
             },
-            "sources": [
-                {"source_id": "kb-1", "source_type": "knowledge", "status": "enabled"}
-            ],
+            "sources": [{"source_id": "kb-1", "source_type": "knowledge", "status": "enabled"}],
             "entities": [],
         }
     )

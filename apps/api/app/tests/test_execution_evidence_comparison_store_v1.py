@@ -69,17 +69,20 @@ def test_comparison_migration_is_additive_and_reversible(tmp_path: Path) -> None
     cfg.set_main_option("sqlalchemy.url", f"sqlite:///{db_path.as_posix()}")
 
     command.upgrade(cfg, "20260722_0017")
-    assert "execution_evidence_comparisons" not in inspect(
-        make_engine(f"sqlite:///{db_path.as_posix()}")
-    ).get_table_names()
+    assert (
+        "execution_evidence_comparisons"
+        not in inspect(make_engine(f"sqlite:///{db_path.as_posix()}")).get_table_names()
+    )
     command.upgrade(cfg, "head")
-    assert "execution_evidence_comparisons" in inspect(
-        make_engine(f"sqlite:///{db_path.as_posix()}")
-    ).get_table_names()
+    assert (
+        "execution_evidence_comparisons"
+        in inspect(make_engine(f"sqlite:///{db_path.as_posix()}")).get_table_names()
+    )
     command.downgrade(cfg, "20260722_0017")
-    assert "execution_evidence_comparisons" not in inspect(
-        make_engine(f"sqlite:///{db_path.as_posix()}")
-    ).get_table_names()
+    assert (
+        "execution_evidence_comparisons"
+        not in inspect(make_engine(f"sqlite:///{db_path.as_posix()}")).get_table_names()
+    )
 
 
 def _store(tmp_path: Path):

@@ -165,13 +165,10 @@ class LegacyExecutionIntentAdapter:
         ):
             raise LegacyExecutionIntentDenied("SCOPE_GRANT_PROJECTION_MISMATCH")
         period_start, period_end = _plan_time_range(validated)
-        ignored_knowledge_resource_intent = (
-            not knowledge_goal_requested
-            and bool(
-                plan_resources.knowledge_base_ids
-                or plan_resources.document_ids
-                or plan_resources.attachment_refs
-            )
+        ignored_knowledge_resource_intent = not knowledge_goal_requested and bool(
+            plan_resources.knowledge_base_ids
+            or plan_resources.document_ids
+            or plan_resources.attachment_refs
         )
         return LegacyExecutionIntent(
             route=route,

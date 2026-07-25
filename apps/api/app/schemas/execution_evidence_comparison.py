@@ -37,9 +37,7 @@ class ComparisonCoverageStage(BaseModel):
 class ComparisonCoverageResponse(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
-    schema_version: Literal["execution-evidence-coverage.v1"] = (
-        "execution-evidence-coverage.v1"
-    )
+    schema_version: Literal["execution-evidence-coverage.v1"] = "execution-evidence-coverage.v1"
     query_log_window: int = Field(ge=0)
     comparison_records_total: int = Field(ge=0)
     stages: tuple[ComparisonCoverageStage, ...]

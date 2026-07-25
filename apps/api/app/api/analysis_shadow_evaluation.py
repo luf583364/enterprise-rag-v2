@@ -60,9 +60,7 @@ def get_analysis_shadow_review_audit_sink(
 
 @router.get("/summary", response_model=AnalysisShadowEvaluationSummary)
 def summary(
-    service: AnalysisShadowEvaluationService = Depends(
-        get_analysis_shadow_evaluation_service
-    ),
+    service: AnalysisShadowEvaluationService = Depends(get_analysis_shadow_evaluation_service),
 ) -> AnalysisShadowEvaluationSummary:
     return service.summary()
 
@@ -77,9 +75,7 @@ def list_evaluations(
     analysis_kind: AnalysisKind | None = None,
     capability_id: str | None = Query(default=None, min_length=1, max_length=128),
     shadow_verdict: AnalysisShadowVerdict | None = None,
-    service: AnalysisShadowEvaluationService = Depends(
-        get_analysis_shadow_evaluation_service
-    ),
+    service: AnalysisShadowEvaluationService = Depends(get_analysis_shadow_evaluation_service),
 ) -> AnalysisShadowEvaluationPage:
     return service.list_page(
         page=page,
@@ -96,9 +92,7 @@ def list_evaluations(
 @router.get("/{comparison_id}", response_model=AnalysisShadowEvaluationView)
 def detail(
     comparison_id: str,
-    service: AnalysisShadowEvaluationService = Depends(
-        get_analysis_shadow_evaluation_service
-    ),
+    service: AnalysisShadowEvaluationService = Depends(get_analysis_shadow_evaluation_service),
 ) -> AnalysisShadowEvaluationView:
     try:
         return service.detail(comparison_id)
@@ -114,9 +108,7 @@ def save_review(
     comparison_id: str,
     payload: AnalysisShadowReviewInput,
     principal: IdentityPrincipal = Depends(require_admin),
-    service: AnalysisShadowEvaluationService = Depends(
-        get_analysis_shadow_evaluation_service
-    ),
+    service: AnalysisShadowEvaluationService = Depends(get_analysis_shadow_evaluation_service),
     audit_sink: ObservabilitySink = Depends(get_analysis_shadow_review_audit_sink),
 ) -> AnalysisShadowReview:
     started = monotonic()

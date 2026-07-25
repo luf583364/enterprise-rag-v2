@@ -181,9 +181,7 @@ def _console_env(monkeypatch: pytest.MonkeyPatch, *, runtime: bool) -> None:
 
 def test_runtime_route_is_fail_closed_when_flag_is_off(monkeypatch: pytest.MonkeyPatch) -> None:
     _console_env(monkeypatch, runtime=False)
-    response = TestClient(app).get(
-        "/api/admin/knowledge-bases/runtime", headers=API_KEY_HEADERS
-    )
+    response = TestClient(app).get("/api/admin/knowledge-bases/runtime", headers=API_KEY_HEADERS)
     assert response.status_code == 503
     assert "FF_V2_KB_RUNTIME_CONSOLE" in response.text
 
@@ -192,9 +190,7 @@ def test_runtime_route_returns_typed_live_snapshot_when_enabled(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     _console_env(monkeypatch, runtime=True)
-    response = TestClient(app).get(
-        "/api/admin/knowledge-bases/runtime", headers=API_KEY_HEADERS
-    )
+    response = TestClient(app).get("/api/admin/knowledge-bases/runtime", headers=API_KEY_HEADERS)
     assert response.status_code == 200
     payload = response.json()
     assert payload["source"] == "runtime_state"
@@ -210,9 +206,7 @@ def test_runtime_route_returns_typed_live_snapshot_when_enabled(
 def test_runtime_console_flag_is_mirrored_in_all_configuration_surfaces() -> None:
     repo = Path(__file__).resolve().parents[4]
     assert "FF_V2_KB_RUNTIME_CONSOLE=true" in (repo / ".env").read_text(encoding="utf-8")
-    assert "FF_V2_KB_RUNTIME_CONSOLE=false" in (repo / ".env.example").read_text(
-        encoding="utf-8"
-    )
+    assert "FF_V2_KB_RUNTIME_CONSOLE=false" in (repo / ".env.example").read_text(encoding="utf-8")
     assert "kb_runtime_console: true" in (
         repo / "apps/api/config/application.local.yaml"
     ).read_text(encoding="utf-8")

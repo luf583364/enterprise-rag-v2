@@ -212,9 +212,7 @@ class AuthorizedScopeService:
         )
         knowledge_base_ids = tuple(
             sorted(
-                set(requested.knowledge_base_ids) & allowed_kbs
-                if requested_any
-                else allowed_kbs
+                set(requested.knowledge_base_ids) & allowed_kbs if requested_any else allowed_kbs
             )
         )
         document_ids = tuple(

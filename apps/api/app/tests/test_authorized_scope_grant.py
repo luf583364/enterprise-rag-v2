@@ -9,7 +9,11 @@ from app.application.knowledge_scope_registry_provider import (
 )
 from app.domain.agent_run.registry import AgentRunRegistry
 from app.domain.knowledge_base.registry import InMemoryKnowledgeRegistry
-from app.domain.agent_run.resolver import EntityReference, ResolvedUnderstanding, SourceBindingReference
+from app.domain.agent_run.resolver import (
+    EntityReference,
+    ResolvedUnderstanding,
+    SourceBindingReference,
+)
 from app.domain.agent_run.understanding import DeliverableSpec, UnderstandingCandidate
 from app.domain.query_routing.query_envelope import (
     ActorContext,

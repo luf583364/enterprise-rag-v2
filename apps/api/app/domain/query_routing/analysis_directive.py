@@ -94,9 +94,7 @@ class AnalysisComparisonSpec(ContractModel):
     def _comparison_refs_are_unique(self) -> "AnalysisComparisonSpec":
         if len(self.subject_refs) != len(set(self.subject_refs)):
             raise ValueError("comparison subjects must be unique")
-        if len(self.dimension_requirement_refs) != len(
-            set(self.dimension_requirement_refs)
-        ):
+        if len(self.dimension_requirement_refs) != len(set(self.dimension_requirement_refs)):
             raise ValueError("comparison dimension requirements must be unique")
         return self
 
@@ -104,9 +102,7 @@ class AnalysisComparisonSpec(ContractModel):
 class AnalysisDirective(ContractModel):
     """The complete request-local semantic artifact produced by Routing."""
 
-    schema_version: Literal[ANALYSIS_DIRECTIVE_SCHEMA_VERSION] = (
-        ANALYSIS_DIRECTIVE_SCHEMA_VERSION
-    )
+    schema_version: Literal[ANALYSIS_DIRECTIVE_SCHEMA_VERSION] = ANALYSIS_DIRECTIVE_SCHEMA_VERSION
     directive_id: ContractId
     analysis_kind: AnalysisKind
     resolved_query: str = Field(min_length=1, max_length=16_000)
@@ -152,18 +148,12 @@ class AnalysisDirective(ContractModel):
                 raise ValueError("comparison Analysis requires at least two subjects")
             if self.comparison_spec is None:
                 if not self.dimension_ids:
-                    raise ValueError(
-                        "legacy comparison Analysis requires at least one dimension"
-                    )
+                    raise ValueError("legacy comparison Analysis requires at least one dimension")
             else:
                 if self.comparison_spec.subject_refs != self.subject_refs:
                     raise ValueError("comparison spec subjects must match the directive")
-                if set(self.comparison_spec.dimension_requirement_refs) != set(
-                    requirement_ids
-                ):
-                    raise ValueError(
-                        "comparison spec must reference every dimension requirement"
-                    )
+                if set(self.comparison_spec.dimension_requirement_refs) != set(requirement_ids):
+                    raise ValueError("comparison spec must reference every dimension requirement")
                 explicit_ids = tuple(
                     dimension_id
                     for requirement in self.dimension_requirements
@@ -171,9 +161,7 @@ class AnalysisDirective(ContractModel):
                     for dimension_id in requirement.dimension_ids
                 )
                 if self.dimension_ids != tuple(dict.fromkeys(explicit_ids)):
-                    raise ValueError(
-                        "directive dimension IDs must equal explicit requirements"
-                    )
+                    raise ValueError("directive dimension IDs must equal explicit requirements")
         elif self.comparison_spec is not None:
             raise ValueError("only comparison Analysis may carry a comparison spec")
         return self

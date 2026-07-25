@@ -43,9 +43,7 @@ def _delta(**updates) -> EvidenceRequirementDelta:
         ),
         "previous_attempts": (attempt,),
         "forbidden_call_fingerprints": (attempt.call_fingerprint,),
-        "remaining_budget": DeltaBudget(
-            remaining_calls=1, remaining_elapsed_ms=500
-        ),
+        "remaining_budget": DeltaBudget(remaining_calls=1, remaining_elapsed_ms=500),
         "generated_at": NOW,
         "expires_at": grant.expires_at,
     }
@@ -72,9 +70,7 @@ def test_delta_contract_forbids_provider_specific_extra_fields() -> None:
 
 def test_delta_is_bound_to_one_attempt_and_cannot_outlive_scope_grant() -> None:
     with pytest.raises(ValidationError):
-        EvidenceRequirementDelta.model_validate(
-            {**_delta().model_dump(), "attempt_number": 2}
-        )
+        EvidenceRequirementDelta.model_validate({**_delta().model_dump(), "attempt_number": 2})
     with pytest.raises(ValidationError):
         EvidenceRequirementDelta.model_validate(
             {

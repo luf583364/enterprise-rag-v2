@@ -83,9 +83,7 @@ class UnderstandingCandidate(BaseModel):
         if ordinals != list(range(1, len(self.goal_candidates) + 1)):
             raise ValueError("goal candidate ordinals must be contiguous")
         known = set(candidate_ids)
-        ordinal_by_id = {
-            item.candidate_id: item.ordinal for item in self.goal_candidates
-        }
+        ordinal_by_id = {item.candidate_id: item.ordinal for item in self.goal_candidates}
         for item in self.goal_candidates:
             if set(item.depends_on_candidate_ids) - known:
                 raise ValueError("goal candidate dependency must be local")

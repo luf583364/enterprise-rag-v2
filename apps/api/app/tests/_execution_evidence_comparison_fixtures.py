@@ -36,11 +36,7 @@ def comparison_input(
         source_snapshot_hashes=("a" * 64,),
     )
     v1_lineage = legacy_lineage.model_copy(
-        update={
-            "source_snapshot_hashes": (
-                ("b" * 64,) if lineage_mismatch else ("a" * 64,)
-            )
-        }
+        update={"source_snapshot_hashes": (("b" * 64,) if lineage_mismatch else ("a" * 64,))}
     )
     return ExecutionEvidenceComparisonInput(
         request_ref=request,

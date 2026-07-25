@@ -74,11 +74,7 @@ def _refs():
 def _result(**updates) -> ToolResultEnvelope:
     request, plan, grant, runtime = _refs()
     payload = AggregateMetricsPayload(
-        metrics=(
-            AggregateMetric(
-                metric_id="sales_amount_total", value="100.00", unit="CNY"
-            ),
-        ),
+        metrics=(AggregateMetric(metric_id="sales_amount_total", value="100.00", unit="CNY"),),
         source_query_refs=("query-1",),
         row_count=2,
     )
@@ -89,9 +85,7 @@ def _result(**updates) -> ToolResultEnvelope:
         "plan_ref": plan,
         "scope_grant_ref": grant,
         "runtime_ref": runtime,
-        "node_ref": NodeRef(
-            node_id="node-1", attempt=1, execution_round=1, superstep=0
-        ),
+        "node_ref": NodeRef(node_id="node-1", attempt=1, execution_round=1, superstep=0),
         "capability_ref": CapabilityRef(
             capability_id="descriptive_analytics",
             capability_version="v1",
@@ -195,16 +189,21 @@ def test_batch_rejects_cross_refs_duplicates_and_wrong_summaries() -> None:
     other_request = batch.request_ref.model_copy(update={"agent_run_id": "run-other"})
 
     with pytest.raises(ValidationError, match="request_ref must match"):
-        ExecutionResultBatch.model_validate(
-            {**batch.model_dump(), "request_ref": other_request}
-        )
+        ExecutionResultBatch.model_validate({**batch.model_dump(), "request_ref": other_request})
     with pytest.raises(ValidationError, match="tool_call_id values must be unique"):
         ExecutionResultBatch.model_validate(
             {
                 **batch.model_dump(),
-                "results": (result, result.model_copy(update={"node_ref": NodeRef(
-                    node_id="node-2", attempt=1, execution_round=1, superstep=0
-                )})),
+                "results": (
+                    result,
+                    result.model_copy(
+                        update={
+                            "node_ref": NodeRef(
+                                node_id="node-2", attempt=1, execution_round=1, superstep=0
+                            )
+                        }
+                    ),
+                ),
                 "dependency_summary": {
                     "total_nodes": 2,
                     "terminal_nodes": 2,
@@ -268,13 +267,16 @@ def test_descriptor_rejects_hash_storage_and_zero_item_mismatch() -> None:
             item_count=0,
             content_hash="0" * 64,
         )
-    assert canonical_sha256(None) == PayloadDescriptor(
-        payload_kind="aggregate_metrics.v1",
-        storage_mode="none",
-        data_classification="confidential",
-        item_count=0,
-        content_hash=canonical_sha256(None),
-    ).content_hash
+    assert (
+        canonical_sha256(None)
+        == PayloadDescriptor(
+            payload_kind="aggregate_metrics.v1",
+            storage_mode="none",
+            data_classification="confidential",
+            item_count=0,
+            content_hash=canonical_sha256(None),
+        ).content_hash
+    )
 
 
 def test_result_rejects_lying_item_count_and_unexplained_filter_counts() -> None:
@@ -289,9 +291,7 @@ def test_result_rejects_lying_item_count_and_unexplained_filter_counts() -> None
             }
         )
     with pytest.raises(ValidationError, match="explicit limitation"):
-        ToolResultEnvelope.model_validate(
-            {**result.model_dump(), "limitation_codes": ()}
-        )
+        ToolResultEnvelope.model_validate({**result.model_dump(), "limitation_codes": ()})
 
 
 def test_result_rejects_scope_provenance_and_unknown_field_leakage() -> None:

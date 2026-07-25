@@ -82,18 +82,14 @@ class _SequencedRuntime:
                         "grant_id": binding.scope_grant_ref.grant_id,
                         "grant_version": binding.scope_grant_ref.grant_version,
                         "grant_hash": binding.scope_grant_ref.grant_hash,
-                        "policy_snapshot_version": (
-                            binding.runtime_ref.policy_snapshot_version
-                        ),
+                        "policy_snapshot_version": (binding.runtime_ref.policy_snapshot_version),
                     }
                 ),
                 "provenance": tuple(
                     item.model_copy(
                         update={
                             "release_id": binding.runtime_ref.release_id,
-                            "data_profile_id": (
-                                binding.runtime_ref.runtime_data_profile_id
-                            ),
+                            "data_profile_id": (binding.runtime_ref.runtime_data_profile_id),
                             "data_profile_version": (
                                 binding.runtime_ref.runtime_data_profile_version
                             ),
@@ -112,9 +108,7 @@ class _SequencedRuntime:
             scope_grant_ref=binding.scope_grant_ref,
             runtime_ref=binding.runtime_ref,
             execution_round=options.execution_round,
-            execution_mode=(
-                "initial" if options.execution_round == 1 else "bounded_delta"
-            ),
+            execution_mode=("initial" if options.execution_round == 1 else "bounded_delta"),
             superstep=options.superstep,
             status=derive_batch_status(values),
             results=values,
@@ -193,9 +187,7 @@ def test_one_bounded_delta_adds_evidence_and_becomes_sufficient() -> None:
             plan,
             context,
             requirements,
-            ExecutionRunOptions(
-                idempotency_key="run-1", expected_plan_revision=plan.revision
-            ),
+            ExecutionRunOptions(idempotency_key="run-1", expected_plan_revision=plan.revision),
             assessed_at=NOW,
         )
     )
@@ -209,18 +201,14 @@ def test_one_bounded_delta_adds_evidence_and_becomes_sufficient() -> None:
 
 
 def test_delta_without_gain_stops_and_never_starts_a_third_round() -> None:
-    runtime, orchestrator, plan, context, requirements = _setup(
-        ("failed", "failed")
-    )
+    runtime, orchestrator, plan, context, requirements = _setup(("failed", "failed"))
 
     run = asyncio.run(
         orchestrator.run(
             plan,
             context,
             requirements,
-            ExecutionRunOptions(
-                idempotency_key="run-2", expected_plan_revision=plan.revision
-            ),
+            ExecutionRunOptions(idempotency_key="run-2", expected_plan_revision=plan.revision),
             assessed_at=NOW,
         )
     )
@@ -238,9 +226,7 @@ def test_terminal_empty_fingerprint_is_not_reexecuted() -> None:
             plan,
             context,
             requirements,
-            ExecutionRunOptions(
-                idempotency_key="run-3", expected_plan_revision=plan.revision
-            ),
+            ExecutionRunOptions(idempotency_key="run-3", expected_plan_revision=plan.revision),
             assessed_at=NOW,
         )
     )
@@ -250,6 +236,4 @@ def test_terminal_empty_fingerprint_is_not_reexecuted() -> None:
     assert run.sufficiency_decisions[0].outcome == "delta_required"
     assert run.final_decision.outcome == "stop_with_limitations"
     assert run.delta_plan_result is not None
-    assert run.delta_plan_result.reason_codes == (
-        "DELTA_CALL_FINGERPRINT_ALREADY_TERMINAL",
-    )
+    assert run.delta_plan_result.reason_codes == ("DELTA_CALL_FINGERPRINT_ALREADY_TERMINAL",)

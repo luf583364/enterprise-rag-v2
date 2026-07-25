@@ -661,10 +661,7 @@ def _context_turns(session, *, session_id: str, limit: int) -> list[ChatTurn]:
         select(MessageRow)
         .where(
             MessageRow.session_id == session_id,
-            (
-                MessageRow.delivery_status.is_(None)
-                | (MessageRow.delivery_status == "complete")
-            ),
+            (MessageRow.delivery_status.is_(None) | (MessageRow.delivery_status == "complete")),
         )
         .order_by(MessageRow.ordinal.desc(), MessageRow.created_at.desc())
         .limit(max(1, limit))

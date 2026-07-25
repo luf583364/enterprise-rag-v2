@@ -299,6 +299,7 @@ async def run_chat_stream(
                 duration_ms=duration_ms,
             )
         )
+
     _record_lineage(
         lineage,
         "request.received",
@@ -456,9 +457,7 @@ async def run_chat_stream(
                     extra={"request_id": request_id},
                 )
                 route_plan_failure_code = "ROUTE_PLAN_BUILD_FAILED"
-                route_plan_failure_detail = (
-                    f"ROUTE_PLAN_EXCEPTION_{type(exc).__name__.upper()}"
-                )
+                route_plan_failure_detail = f"ROUTE_PLAN_EXCEPTION_{type(exc).__name__.upper()}"
             finally:
                 route_plan_latency_ms = int((time.monotonic() - route_plan_started) * 1000)
 
@@ -678,9 +677,7 @@ async def run_chat_stream(
                 "request_id": request_id,
             }
             if execution_evidence_shadow is not None:
-                business_stream_kwargs["capability_result_observer"] = (
-                    capture_shadow_result
-                )
+                business_stream_kwargs["capability_result_observer"] = capture_shadow_result
             stream = service.stream(request, **business_stream_kwargs)
             async for event in stream:
                 yield event
@@ -1258,9 +1255,7 @@ async def run_chat_stream(
                 period_start=(
                     execution_intent.period_start if execution_intent is not None else None
                 ),
-                period_end=(
-                    execution_intent.period_end if execution_intent is not None else None
-                ),
+                period_end=(execution_intent.period_end if execution_intent is not None else None),
                 capability_result_observer=capture_shadow_result,
             ):
                 query_log.observe(event)
@@ -1297,9 +1292,7 @@ async def run_chat_stream(
                 period_start=(
                     execution_intent.period_start if execution_intent is not None else None
                 ),
-                period_end=(
-                    execution_intent.period_end if execution_intent is not None else None
-                ),
+                period_end=(execution_intent.period_end if execution_intent is not None else None),
                 capability_result_observer=capture_shadow_result,
             ):
                 query_log.observe(event)
@@ -1618,9 +1611,7 @@ def _record_execution_evidence_shadow_safely(
                 grant=grant,
                 context_packet=context_packet,
                 analysis_directive=route_planning.analysis_directive,
-                analysis_directive_decision=(
-                    route_planning.analysis_directive_decision
-                ),
+                analysis_directive_decision=(route_planning.analysis_directive_decision),
             )
     except Exception:
         # Shadow is observational. A broken adapter/test double must not alter

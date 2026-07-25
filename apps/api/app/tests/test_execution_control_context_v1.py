@@ -135,9 +135,7 @@ def test_runtime_versions_must_match_the_grant(
             plan.model_copy(update={"scope_binding": None}),
             grant=grant_for_binding(binding),
             request_ref=binding.request_ref,
-            runtime_ref=binding.runtime_ref.model_copy(
-                update={runtime_field: value}
-            ),
+            runtime_ref=binding.runtime_ref.model_copy(update={runtime_field: value}),
             route_plan_id=binding.route_plan_id,
             route_plan_revision=binding.route_plan_revision,
             route_plan_hash=binding.route_plan_hash,

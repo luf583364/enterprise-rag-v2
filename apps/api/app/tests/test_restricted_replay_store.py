@@ -118,19 +118,16 @@ def test_replay_migration_roundtrip_is_additive(tmp_path: Path) -> None:
     cfg.set_main_option("sqlalchemy.url", f"sqlite:///{db_path.as_posix()}")
 
     command.upgrade(cfg, "20260720_0014")
-    assert "restricted_replay_snapshots" not in inspect(
-        make_engine(f"sqlite:///{db_path.as_posix()}")
-    ).get_table_names()
+    assert (
+        "restricted_replay_snapshots"
+        not in inspect(make_engine(f"sqlite:///{db_path.as_posix()}")).get_table_names()
+    )
     command.upgrade(cfg, "head")
-    head_tables = inspect(
-        make_engine(f"sqlite:///{db_path.as_posix()}")
-    ).get_table_names()
+    head_tables = inspect(make_engine(f"sqlite:///{db_path.as_posix()}")).get_table_names()
     assert "restricted_replay_snapshots" in head_tables
     assert "restricted_replay_access_audit" in head_tables
     command.downgrade(cfg, "20260720_0014")
-    downgraded_tables = inspect(
-        make_engine(f"sqlite:///{db_path.as_posix()}")
-    ).get_table_names()
+    downgraded_tables = inspect(make_engine(f"sqlite:///{db_path.as_posix()}")).get_table_names()
     assert "restricted_replay_snapshots" not in downgraded_tables
     assert "restricted_replay_access_audit" not in downgraded_tables
 
@@ -143,9 +140,7 @@ def _store(tmp_path: Path, *, key: str | None):
     return SqliteReplayStore(sessions, _Secrets(key), clock=lambda: _NOW), sessions, db_path
 
 
-def _write_request(
-    *, request_id: str = "request-1", retention_days: int = 7
-) -> ReplayWriteRequest:
+def _write_request(*, request_id: str = "request-1", retention_days: int = 7) -> ReplayWriteRequest:
     capture = ReplayCaptureInput(
         effective_query=_QUERY,
         selected_history=[ReplayTurn(role="user", content=_HISTORY)],

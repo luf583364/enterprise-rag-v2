@@ -54,9 +54,7 @@ def _parent_and_delta():
         delta_id="delta-orders",
         request_ref=control.binding.request_ref,
         parent_plan_ref=control.plan_ref,
-        parent_bundle_ref=ArtifactRef(
-            artifact_id="bundle-1", revision=1, artifact_hash="1" * 64
-        ),
+        parent_bundle_ref=ArtifactRef(artifact_id="bundle-1", revision=1, artifact_hash="1" * 64),
         scope_grant_ref=control.binding.scope_grant_ref,
         runtime_ref=control.binding.runtime_ref,
         unresolved_requirements=(
@@ -85,9 +83,7 @@ def _parent_and_delta():
             ),
         ),
         forbidden_call_fingerprints=(prerequisite_fp,),
-        remaining_budget=DeltaBudget(
-            remaining_calls=1, remaining_elapsed_ms=500
-        ),
+        remaining_budget=DeltaBudget(remaining_calls=1, remaining_elapsed_ms=500),
         generated_at=NOW,
         expires_at=control.binding.scope_grant_ref.expires_at,
     )
@@ -134,11 +130,7 @@ def test_terminal_target_fingerprint_is_not_executed_again() -> None:
 def test_delta_scope_mismatch_is_refused_before_planning() -> None:
     parent, delta, _, _ = _parent_and_delta()
     mismatched = delta.model_copy(
-        update={
-            "request_ref": delta.request_ref.model_copy(
-                update={"actor_id": "other-user"}
-            )
-        }
+        update={"request_ref": delta.request_ref.model_copy(update={"actor_id": "other-user"})}
     )
 
     result = DeltaReplanner().plan_delta(parent, mismatched, planned_at=NOW)

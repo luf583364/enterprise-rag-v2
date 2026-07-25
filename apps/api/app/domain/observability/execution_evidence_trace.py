@@ -150,8 +150,7 @@ class OrchestrationGraphView(ContractModel):
             raise ValueError("graph node ids must be unique")
         known = set(node_ids)
         edge_keys = [
-            (item.source_node_id, item.target_node_id, item.edge_kind)
-            for item in self.edges
+            (item.source_node_id, item.target_node_id, item.edge_kind) for item in self.edges
         ]
         if len(edge_keys) != len(set(edge_keys)):
             raise ValueError("graph edges must be unique")
@@ -274,17 +273,13 @@ class ExecutionEvidenceTraceRecorder:
         )
         plan_parent = self._last_phase_span_id or self._root_parent_span_id
         results = {item.node_ref.node_id: item for item in batch.results}
-        dependency_nodes = {
-            item.node_id: item for item in (dependency_plan or plan).nodes
-        }
+        dependency_nodes = {item.node_id: item for item in (dependency_plan or plan).nodes}
         pending = {item.node_id: item for item in plan.nodes if item.node_id in results}
         while pending:
             progressed = False
             for node_id, node in tuple(pending.items()):
                 declared_dependencies = dependency_nodes.get(node_id, node).depends_on
-                current_dependencies = [
-                    item for item in declared_dependencies if item in pending
-                ]
+                current_dependencies = [item for item in declared_dependencies if item in pending]
                 if current_dependencies:
                     continue
                 self._record_capability_result(
@@ -353,10 +348,12 @@ class ExecutionEvidenceTraceRecorder:
         dependency_parents = tuple(
             parent
             for dependency in declared_dependencies
-            if (parent := self._latest_call_span_id(
-                dependency,
-                at_or_before_round=batch.execution_round,
-            ))
+            if (
+                parent := self._latest_call_span_id(
+                    dependency,
+                    at_or_before_round=batch.execution_round,
+                )
+            )
             is not None
         )
         parents = dependency_parents or ((plan_parent,) if plan_parent else ())
@@ -461,11 +458,7 @@ def _graph_node(record: SpanRecord) -> OrchestrationGraphNode:
         status=record.status,
         object_ref=projection.object_ref,
         object_hash=projection.object_hash,
-        reason_codes=(
-            tuple(projection.reason_codes.split("|"))
-            if projection.reason_codes
-            else ()
-        ),
+        reason_codes=(tuple(projection.reason_codes.split("|")) if projection.reason_codes else ()),
         item_count=projection.item_count,
         used_calls=projection.used_calls,
         max_calls=projection.max_calls,
@@ -481,16 +474,10 @@ def _round_summaries(
         started_at = min(item.started_at for item in members)
         completed_at = max(item.completed_at for item in members)
         execution_members = [
-            item
-            for item in members
-            if item.kind in {"capability_execution", "batch_sealing"}
+            item for item in members if item.kind in {"capability_execution", "batch_sealing"}
         ]
-        modes = {
-            item.execution_mode for item in (execution_members or members)
-        }
-        mode: ExecutionMode = (
-            "bounded_delta" if "bounded_delta" in modes else next(iter(modes))
-        )
+        modes = {item.execution_mode for item in (execution_members or members)}
+        mode: ExecutionMode = "bounded_delta" if "bounded_delta" in modes else next(iter(modes))
         values.append(
             ExecutionRoundSummary(
                 execution_round=execution_round,

@@ -48,9 +48,7 @@ class _RecordingTool:
             status=self._status,
             source_versions={"test": "v1"},
             permission_scope=context.role,
-            typed_payload=(
-                _typed_payload(node.tool_name) if self._status == "ok" else None
-            ),
+            typed_payload=(_typed_payload(node.tool_name) if self._status == "ok" else None),
         )
 
 
@@ -76,9 +74,7 @@ def _typed_payload(tool_name: ToolName):
 def _plan(
     nodes: list[ExecutionNode], *, max_calls: int = 3, max_elapsed_ms: int = 1000
 ) -> ExecutionPlan:
-    return bound_plan(
-        nodes, max_calls=max_calls, max_elapsed_ms=max_elapsed_ms
-    )
+    return bound_plan(nodes, max_calls=max_calls, max_elapsed_ms=max_elapsed_ms)
 
 
 def _context(plan: ExecutionPlan) -> ToolExecutionContext:
@@ -223,9 +219,7 @@ def test_call_budget_denies_one_parallel_node_without_bypass() -> None:
 
 def test_timeout_is_safe_and_stops_implicit_retry() -> None:
     calls: list[str] = []
-    executor = _executor(
-        [_RecordingTool("descriptive_analytics", calls, delay_seconds=0.2)]
-    )
+    executor = _executor([_RecordingTool("descriptive_analytics", calls, delay_seconds=0.2)])
     plan = _plan(
         [
             ExecutionNode(
@@ -263,9 +257,7 @@ def test_pre_cancelled_run_invokes_no_tools() -> None:
     cancellation = ExecutionCancellation()
     cancellation.cancel("OWNER_CANCELLED")
 
-    result = asyncio.run(
-        executor.execute(plan, _context(plan), cancellation=cancellation)
-    )
+    result = asyncio.run(executor.execute(plan, _context(plan), cancellation=cancellation))
 
     assert calls == []
     assert result.results[0].status == "cancelled"
@@ -275,9 +267,7 @@ def test_pre_cancelled_run_invokes_no_tools() -> None:
 
 def test_cancellation_during_tool_call_discards_payload_and_stops_success() -> None:
     calls: list[str] = []
-    executor = _executor(
-        [_RecordingTool("descriptive_analytics", calls, delay_seconds=0.03)]
-    )
+    executor = _executor([_RecordingTool("descriptive_analytics", calls, delay_seconds=0.03)])
     plan = _plan(
         [
             ExecutionNode(
@@ -309,9 +299,7 @@ def test_cancellation_during_tool_call_discards_payload_and_stops_success() -> N
 
 def test_unexpected_tool_error_never_leaks_internal_exception_text() -> None:
     calls: list[str] = []
-    executor = _executor(
-        [_RecordingTool("descriptive_analytics", calls, raises=True)]
-    )
+    executor = _executor([_RecordingTool("descriptive_analytics", calls, raises=True)])
     plan = _plan(
         [
             ExecutionNode(

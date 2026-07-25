@@ -57,9 +57,7 @@ def test_admin_api_reads_real_summary_page_detail_and_graph(tmp_path: Path) -> N
         "/api/admin/execution-evidence-comparisons",
         params={"page": 1, "page_size": 10},
     )
-    detail = client.get(
-        f"/api/admin/execution-evidence-comparisons/{record.comparison_id}"
-    )
+    detail = client.get(f"/api/admin/execution-evidence-comparisons/{record.comparison_id}")
     graph_response = client.get(
         f"/api/admin/execution-evidence-comparisons/{record.comparison_id}/graph"
     )
@@ -166,9 +164,7 @@ def test_restricted_view_returns_only_control_after_durable_access_audit(
                     effective_query="customer secret raw query",
                     execution_evidence_control=_replay_control(),
                 ),
-                policy=ReplayProjectionPolicy(
-                    visible_fields={"execution_evidence_control"}
-                ),
+                policy=ReplayProjectionPolicy(visible_fields={"execution_evidence_control"}),
             ),
         )
     )
@@ -176,9 +172,7 @@ def test_restricted_view_returns_only_control_after_durable_access_audit(
         SqliteExecutionEvidenceComparisonStore(sessions, clock=lambda: NOW),
         replay_access=ReplayAccessService(replay_store),
     )
-    record = service.record(
-        comparison_input(restricted_replay_ref=replay.snapshot_ref)
-    )
+    record = service.record(comparison_input(restricted_replay_ref=replay.snapshot_ref))
     client = _client(service, enabled=True)
 
     response = client.get(
@@ -210,16 +204,10 @@ def _client(
     app = FastAPI()
     app.include_router(router)
     app.dependency_overrides[require_admin] = _admin
-    app.dependency_overrides[get_execution_evidence_comparison_service] = (
-        lambda: service
-    )
-    app.dependency_overrides[get_comparison_query_records] = (
-        lambda: list(query_records or [])
-    )
+    app.dependency_overrides[get_execution_evidence_comparison_service] = lambda: service
+    app.dependency_overrides[get_comparison_query_records] = lambda: list(query_records or [])
     if enabled:
-        app.dependency_overrides[
-            require_flag("execution_evidence_comparison")
-        ] = lambda: None
+        app.dependency_overrides[require_flag("execution_evidence_comparison")] = lambda: None
     return TestClient(app)
 
 

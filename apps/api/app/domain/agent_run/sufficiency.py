@@ -27,9 +27,7 @@ EVIDENCE_GAIN_SCHEMA_VERSION = "evidence-gain.v1"
 SUFFICIENCY_CONTEXT_SCHEMA_VERSION = "evidence-sufficiency-context.v1"
 EVIDENCE_SUFFICIENCY_DECISION_SCHEMA_VERSION = "evidence-sufficiency-decision.v1"
 
-SufficiencyOutcomeV1 = Literal[
-    "sufficient", "delta_required", "stop_with_limitations", "refused"
-]
+SufficiencyOutcomeV1 = Literal["sufficient", "delta_required", "stop_with_limitations", "refused"]
 
 
 class EvidenceGain(ContractModel):
@@ -77,9 +75,7 @@ class EvidenceGain(ContractModel):
 
 
 class SufficiencyEvaluationContext(ContractModel):
-    schema_version: Literal[SUFFICIENCY_CONTEXT_SCHEMA_VERSION] = (
-        SUFFICIENCY_CONTEXT_SCHEMA_VERSION
-    )
+    schema_version: Literal[SUFFICIENCY_CONTEXT_SCHEMA_VERSION] = SUFFICIENCY_CONTEXT_SCHEMA_VERSION
     expected_bundle_ref: ArtifactRef
     request_ref: RequestRef
     plan_ref: PlanRef
@@ -147,17 +143,16 @@ class EvidenceSufficiencyDecision(ContractModel):
         if len(self.reason_codes) != len(set(self.reason_codes)):
             raise ValueError("sufficiency reason codes must be unique")
         coverage_unresolved = {
-            item.requirement_id
-            for item in self.requirement_coverage
-            if item.status != "covered"
+            item.requirement_id for item in self.requirement_coverage if item.status != "covered"
         }
         if self.outcome == "sufficient" and (
             self.unresolved_requirement_ids or coverage_unresolved
         ):
             raise ValueError("sufficient decision requires all requirements covered")
-        if self.outcome in {"delta_required", "stop_with_limitations"} and set(
-            self.unresolved_requirement_ids
-        ) != coverage_unresolved:
+        if (
+            self.outcome in {"delta_required", "stop_with_limitations"}
+            and set(self.unresolved_requirement_ids) != coverage_unresolved
+        ):
             raise ValueError("unresolved requirements must match Bundle coverage")
         return self
 
@@ -179,12 +174,8 @@ def calculate_evidence_gain(
 
     previous_hashes = {item.evidence_hash for item in previous.items}
     current_hashes = {item.evidence_hash for item in current.items}
-    previous_coverage = {
-        item.requirement_id: item.status for item in previous.requirement_coverage
-    }
-    current_coverage = {
-        item.requirement_id: item.status for item in current.requirement_coverage
-    }
+    previous_coverage = {item.requirement_id: item.status for item in previous.requirement_coverage}
+    current_coverage = {item.requirement_id: item.status for item in current.requirement_coverage}
     newly_covered = tuple(
         sorted(
             requirement_id
@@ -297,9 +288,7 @@ class EvidenceSufficiencyJudge:
                 "unresolved": unresolved,
                 "reasons": reasons,
                 "assessed_at": context.assessed_at.isoformat(),
-                "gain_hash": (
-                    context.evidence_gain.gain_hash if context.evidence_gain else None
-                ),
+                "gain_hash": (context.evidence_gain.gain_hash if context.evidence_gain else None),
             }
         )
         return EvidenceSufficiencyDecision(
@@ -308,9 +297,7 @@ class EvidenceSufficiencyJudge:
             bundle_hash=validated.bundle_hash,
             outcome=outcome,
             requirement_coverage=validated.requirement_coverage,
-            unresolved_requirement_ids=(
-                () if outcome == "refused" else unresolved
-            ),
+            unresolved_requirement_ids=(() if outcome == "refused" else unresolved),
             reason_codes=reasons,
             next_action=NextAction(
                 action=action,
@@ -428,10 +415,7 @@ def _legacy_scope_mismatch(bundle: EvidenceBundle, scope: SufficiencyScope) -> b
         or item.period_start != scope.period_start
         or item.period_end != scope.period_end
         or item.data_as_of is None
-        or (
-            scope.minimum_data_as_of is not None
-            and item.data_as_of < scope.minimum_data_as_of
-        )
+        or (scope.minimum_data_as_of is not None and item.data_as_of < scope.minimum_data_as_of)
         for item in bundle.items
     )
 

@@ -44,9 +44,7 @@ ComparisonDimensionId = Literal[
     "evidence_governance",
 ]
 ProjectionStatus = Literal["observed", "not_applicable", "unavailable"]
-PipelineResultStatus = Literal[
-    "completed", "partial", "denied", "failed", "cancelled"
-]
+PipelineResultStatus = Literal["completed", "partial", "denied", "failed", "cancelled"]
 
 _HASH_PATTERN = r"^[0-9a-f]{64}$"
 _REPLAY_REF_PATTERN = r"^replay:[0-9a-f]{32}$"
@@ -62,12 +60,13 @@ class ComparisonLineageProjection(ContractModel):
 
     @field_validator("source_snapshot_hashes")
     @classmethod
-    def _snapshot_hashes_are_sorted_unique(
-        cls, value: tuple[str, ...]
-    ) -> tuple[str, ...]:
+    def _snapshot_hashes_are_sorted_unique(cls, value: tuple[str, ...]) -> tuple[str, ...]:
         if value != tuple(sorted(set(value))):
             raise ValueError("source snapshot hashes must be sorted and unique")
-        if any(len(item) != 64 or any(char not in "0123456789abcdef" for char in item) for item in value):
+        if any(
+            len(item) != 64 or any(char not in "0123456789abcdef" for char in item)
+            for item in value
+        ):
             raise ValueError("source snapshot hashes must be lowercase sha256 values")
         return value
 
@@ -137,9 +136,7 @@ class EvidenceGovernanceProjection(ContractModel):
             self.data_control_block_count,
             self.delta_attempts,
         )
-        if not self.applied and (
-            any(counters) or self.sufficiency_outcome != "not_evaluated"
-        ):
+        if not self.applied and (any(counters) or self.sufficiency_outcome != "not_evaluated"):
             raise ValueError("non-applied governance projection must be empty")
         if self.applied and self.sufficiency_outcome == "not_evaluated":
             raise ValueError("applied governance projection requires an outcome")
@@ -177,9 +174,7 @@ class ComparisonDimensionResult(ContractModel):
     @classmethod
     def _reason_codes_are_safe_unique(cls, value: tuple[str, ...]) -> tuple[str, ...]:
         if len(value) != len(set(value)) or any(
-            not item
-            or len(item) > 96
-            or not item.replace("_", "").replace(".", "").isalnum()
+            not item or len(item) > 96 or not item.replace("_", "").replace(".", "").isalnum()
             for item in value
         ):
             raise ValueError("comparison reason codes must be safe unique identifiers")
@@ -271,9 +266,7 @@ class ExecutionEvidenceComparisonPage(ContractModel):
 
 
 class ExecutionEvidenceComparisonSummary(ContractModel):
-    schema_version: Literal[COMPARISON_SUMMARY_SCHEMA_VERSION] = (
-        COMPARISON_SUMMARY_SCHEMA_VERSION
-    )
+    schema_version: Literal[COMPARISON_SUMMARY_SCHEMA_VERSION] = COMPARISON_SUMMARY_SCHEMA_VERSION
     total: int = Field(ge=0)
     comparable: int = Field(ge=0)
     match: int = Field(ge=0)

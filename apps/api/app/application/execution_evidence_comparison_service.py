@@ -123,9 +123,7 @@ class ExecutionEvidenceComparisonService:
         *,
         graph: OrchestrationGraphView | None = None,
     ) -> ExecutionEvidenceComparisonRecord:
-        governed_source = source.model_copy(
-            update={"retention_days": self._retention_days}
-        )
+        governed_source = source.model_copy(update={"retention_days": self._retention_days})
         record = self._engine.compare(governed_source)
         if graph is not None:
             if graph.request_ref != source.request_ref:

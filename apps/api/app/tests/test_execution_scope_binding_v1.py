@@ -69,9 +69,7 @@ def test_executor_rejects_a_different_plan_even_when_node_ids_match() -> None:
     other = bound.model_copy(update={"execution_id": "exec-other"})
 
     with pytest.raises(ValueError, match="scope-bound control context"):
-        asyncio.run(
-            PlanExecutor([], clock=lambda: NOW).execute(other, tool_context(bound))
-        )
+        asyncio.run(PlanExecutor([], clock=lambda: NOW).execute(other, tool_context(bound)))
 
 
 def test_executor_returns_safe_denial_for_scope_violation_without_data_access() -> None:

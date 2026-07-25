@@ -61,9 +61,10 @@ def _valid_case():
 def test_validator_accepts_exact_scope_bound_batch() -> None:
     batch, context, options = _valid_case()
 
-    assert ExecutionResultValidator().validate(
-        batch, control=context.control, options=options
-    ) == batch
+    assert (
+        ExecutionResultValidator().validate(batch, control=context.control, options=options)
+        == batch
+    )
 
 
 @pytest.mark.parametrize(
@@ -79,9 +80,7 @@ def test_validator_rejects_tampered_batch(field, value, expected_code) -> None:
     tampered = batch.model_copy(update={field: value})
 
     with pytest.raises(ExecutionResultValidationError) as caught:
-        ExecutionResultValidator().validate(
-            tampered, control=context.control, options=options
-        )
+        ExecutionResultValidator().validate(tampered, control=context.control, options=options)
 
     assert caught.value.code == expected_code
 
@@ -91,8 +90,6 @@ def test_validator_rejects_stale_expected_revision() -> None:
     stale = options.model_copy(update={"expected_plan_revision": 2})
 
     with pytest.raises(ExecutionResultValidationError) as caught:
-        ExecutionResultValidator().validate(
-            batch, control=context.control, options=stale
-        )
+        ExecutionResultValidator().validate(batch, control=context.control, options=stale)
 
     assert caught.value.code == "STALE_PLAN_REVISION"

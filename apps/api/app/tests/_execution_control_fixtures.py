@@ -47,9 +47,7 @@ def bound_plan(
         dependencies={node.node_id: list(node.depends_on) for node in nodes},
         approved_capabilities=list(capabilities),
         source_binding_id=None,
-        required_evidence_ids=sorted(
-            {item for node in nodes for item in node.requirement_ids}
-        ),
+        required_evidence_ids=sorted({item for node in nodes for item in node.requirement_ids}),
         requirement_types=requirement_types or {},
         max_calls=max_calls if max_calls is not None else max(1, len(nodes)),
         max_elapsed_ms=max_elapsed_ms,

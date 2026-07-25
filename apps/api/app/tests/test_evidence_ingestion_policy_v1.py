@@ -86,9 +86,7 @@ def test_admission_accounts_for_every_candidate_and_emits_payload_free_audit() -
     assert len(admitted.decisions) == 2
     assert len(admitted.audit_records) == 2
     assert {item.outcome for item in admitted.decisions} == {"accepted"}
-    assert {item.candidate_id for item in admitted.decisions} == set(
-        admitted.candidate_ids
-    )
+    assert {item.candidate_id for item in admitted.decisions} == set(admitted.candidate_ids)
     audit_json = "".join(item.model_dump_json() for item in admitted.audit_records)
     assert "SAFE-" not in audit_json
     assert "values" not in audit_json
@@ -156,9 +154,9 @@ def test_admission_revalidates_processing_refs_before_any_decision() -> None:
     tampered = processing.model_copy(update={"candidates": (tampered_candidate,)})
 
     with pytest.raises(EvidenceAdmissionError) as caught:
-        EvidenceAdmissionGate(
-            default_admission_policy(policy_snapshot_version="policy-v1")
-        ).admit(tampered, assessed_at=NOW)
+        EvidenceAdmissionGate(default_admission_policy(policy_snapshot_version="policy-v1")).admit(
+            tampered, assessed_at=NOW
+        )
 
     assert caught.value.code == "MALFORMED_EVIDENCE_PROCESSING_RESULT"
 
