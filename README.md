@@ -1,17 +1,59 @@
 # enterprise-rag-v2
 
-**v0.1.0** · Enterprise AI customer-service / RAG platform. Clean rebuild of V1
-(`E:/TraeWorkStation/AICustomerService/demo`, frozen at tag `v1-baseline`).
+**Current release: `v0.2.3`** · Enterprise AI assistant for governed RAG,
+business-data lookup, descriptive analytics, and report delivery. Clean rebuild
+of V1 (`E:/TraeWorkStation/AICustomerService/demo`, frozen at tag
+`v1-baseline`).
 
 - **Governance & rules:** [AGENTS.md](AGENTS.md) — read first.
 - **Changelog:** [CHANGELOG.md](CHANGELOG.md) — what's in each release.
 - **Plan & problem inventory:** Obsidian `东华能源智能客服与知识库管理系统/V2版本_1.md`
   (整合计划 + 三方分工) and `V2版本_2.md` (实战问题统计 + 修复包).
-- **Status:** phases P0–P9 landed, plus a 5-batch answer-quality architecture
-  pass (token/retrieval budgets, working-memory selection, answer strategies).
-  Chat pipeline, ingestion, DB governance, observability, and the admin console
-  are all live; see [CHANGELOG.md](CHANGELOG.md) for the full breakdown and
-  known limitations.
+- **Status:** the governed
+  `Query Routing -> Execution -> Evidence -> Analysis` baseline is implemented
+  through Analysis Shadow. The current release adds deterministic shadow
+  evaluation and audited human review; the next Delivery/Frontend contracts
+  are design-frozen but have not replaced the live answer path.
+- **Release policy:** public tags, internal version milestones, and their
+  cumulative feature summaries are appended below. Full details and limitations
+  remain in [CHANGELOG.md](CHANGELOG.md).
+
+## Version history
+
+### v0.2.3 — 2026-07-25 · current public release
+
+- Closed the governed four-layer runtime baseline through Analysis Shadow.
+- Added deterministic Analysis Shadow evaluation, SQLite-backed administrator
+  review, audit-first writes, concurrency control, and owner-gated pilot checks.
+- Published the proposed LangGraph-ready `AnalysisOutputEnvelopeV1`,
+  `DeliveryPlanV1`, and `AnswerViewModelV1` contracts without switching the
+  live answer path.
+
+### v0.2.2 — 2026-07-24 · internal milestone, not tagged
+
+- Completed the QR-09 through QR-12 review cycle and the
+  Execution-to-Evidence compatibility baseline.
+- Added Analysis directives, verified snapshot/claim closure, Analysis Shadow
+  comparison, and the operator comparison console.
+
+### v0.2.1 — 2026-07-18 · internal milestone, not tagged
+
+- Integrated governed context and analysis foundations on `main`.
+- Added management narrative reporting and restored live streamed answer
+  rendering after the runtime refactor.
+
+### v0.2.0 — 2026-07-17 · public release
+
+- Unified enterprise knowledge retrieval, governed business analytics, report
+  snapshots/exports, identity, and the administrator observability workspace.
+- Added immutable release/data provenance and the initial production-readiness
+  regression baseline.
+
+### v0.1.0 — 2026-07-10 · public release
+
+- Established the clean V2 rebuild with chat/RAG, document ingestion,
+  governed database access, citations, observability, and the offline bad-case
+  flywheel.
 
 ## What's here
 
