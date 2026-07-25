@@ -4,6 +4,70 @@ All notable changes to this project are documented here. Format loosely follows
 [Keep a Changelog](https://keepachangelog.com/); versioning follows
 [SemVer](https://semver.org/) (pre-1.0: breaking changes may land on any minor bump).
 
+## [0.2.3] — 2026-07-25
+
+Third post-0.2.0 development release. This release closes the governed
+four-layer baseline through Analysis Shadow, adds an auditable human evaluation
+gate, and freezes the next Analysis-to-Delivery contract before the future
+LangGraph migration.
+
+### Governed four-layer runtime baseline
+- Completed the Query Routing QR-09 through QR-12 review cycle, including
+  authoritative pending clarification state, RoutePlan shadow comparison,
+  compatibility cutover controls, owner-gated pilot checks, and deterministic
+  rollback behavior.
+- Stabilized the Query Routing-to-Execution boundary with trusted
+  `QueryEnvelope`, bounded goals, authorized-scope grants, runtime profile and
+  release bindings, fail-closed prerequisites, and restricted replay.
+- Added the Execution-to-Evidence shadow boundary with typed capability
+  invocation, source provenance, sufficiency and conflict decisions, comparison
+  records, safe database-slot controls, and pilot-gate documentation.
+- Added runtime-neutral Analysis directives, verified snapshots, claim/evidence
+  closure, Analysis Shadow comparison, and an administrator console that keeps
+  the legacy answer path authoritative during evaluation.
+
+### Analysis Shadow evaluation and review gate
+- Added deterministic `AnalysisShadowEvaluation` contracts and service logic
+  for routing, evidence, analysis, and delivery diagnostics without invoking an
+  LLM or customer data source.
+- Added SQLite-backed, revision-controlled administrator reviews with
+  better/equivalent/worse judgements, layer attribution, retention, audit-first
+  writes, and an Alembic migration.
+- Added versioned shared types and protected admin APIs for evaluation summary,
+  filtering, detail inspection, and review updates.
+- Extended the Analysis Shadow console with Chinese review terminology,
+  automatic diagnostics, layer metrics, review filters, concurrency-safe edits,
+  and truthful disabled/degraded states.
+- Added an owner-threshold, read-only pilot gate that returns PASS, INCOMPLETE,
+  or FAIL and never promotes samples to train/golden data automatically.
+- Added `FF_V2_ANALYSIS_SHADOW_REVIEW_V1`; safe templates default to `false`,
+  the local full-verification profile is explicitly enabled, and disabling the
+  flag removes only evaluation/review APIs.
+
+### Delivery and frontend contract design
+- Published proposed, LangGraph-ready contracts for
+  `AnalysisOutputEnvelopeV1`, `DeliveryPlanV1`, and `AnswerViewModelV1`.
+- Defined evidence-bound data views, deterministic delivery planning, typed
+  frontend blocks, artifact references, reducer invariants, checkpoint-safe
+  graph projections, accessibility states, and report/export consistency.
+- Kept Delivery as an Analysis-owned delivery boundary rather than introducing
+  a fifth data-processing chain; these documents freeze the next implementation
+  boundary but do not switch the live answer path in this release.
+
+### Frontend, reliability, and operating guidance
+- Restored live streamed answer rendering and added the management narrative
+  report template on top of the governed context/analysis pipeline.
+- Added the Analysis Shadow console, tightened dense workbench layouts, and
+  documented the project-adapted enterprise UI design and accessibility rules.
+- Expanded configuration synchronization, SQLite persistence, API, domain,
+  console, pilot-gate, rollback, and architecture coverage.
+- Updated the system operating guide, current-runtime architecture, migration
+  handoffs, pilot checklists, and daily engineering record.
+
+> Version note: `v0.2.1` and `v0.2.2` were internal untagged development
+> milestones. The repository advances directly from public `v0.2.0` to
+> `v0.2.3`; no historical tag is retroactively attached to an ambiguous commit.
+
 ## [0.2.0] — 2026-07-17
 
 Second tagged release. This release turns the V2 retrieval foundation into a
