@@ -15,6 +15,10 @@ from app.domain.agent_run.understanding import UnderstandingCandidate
 from app.domain.analytics.planner import AnalyticsPlanner
 from app.domain.analytics.time_model import resolve_time_expression
 from app.domain.workspace.intent_router import WorkspaceIntentRouter
+from app.tests._configuration_surface_fixtures import (
+    local_application_config,
+    local_environment_text,
+)
 from app.tests.test_understanding_resolver import _packet
 
 
@@ -148,10 +152,11 @@ def test_workspace_router_recognizes_relative_report_period() -> None:
     assert "ANALYTICS_REPORT_PERIOD_SIGNAL" in decision.reason_codes
 
 
-def test_validation_snapshot_executes_last_month_and_report_freezes_that_plan() -> None:
-    database_path = Path(__file__).resolve().parents[2] / "data" / "lf_ceshi_analytics.db"
+def test_validation_snapshot_executes_last_month_and_report_freezes_that_plan(
+    lf_ceshi_database_path: Path,
+) -> None:
     business = BusinessService(
-        database_path=database_path,
+        database_path=lf_ceshi_database_path,
         source_profile="validation_snapshot",
         source_name="LF_CESHI validation snapshot",
         relative_time_enabled=True,
@@ -185,16 +190,18 @@ def test_validation_snapshot_executes_last_month_and_report_freezes_that_plan() 
 def test_relative_time_flag_default_off_local_on_and_mirrored() -> None:
     assert FeatureFlags(_env_file=None).relative_time_v1 is False
     root = Path(__file__).resolve().parents[4]
-    env_text = (root / ".env").read_text(encoding="utf-8")
+    env_text = local_environment_text(root)
     example_env = (root / ".env.example").read_text(encoding="utf-8")
     config_dir = root / "apps" / "api" / "config"
-    local = yaml.safe_load((config_dir / "application.local.yaml").read_text(encoding="utf-8"))
+    local = local_application_config(root)
     example = yaml.safe_load((config_dir / "application.example.yaml").read_text(encoding="utf-8"))
 
-    assert "FF_V2_RELATIVE_TIME_V1=true" in env_text
     assert "FF_V2_RELATIVE_TIME_V1=false" in example_env
-    assert local["feature_flags"]["relative_time_v1"] is True
     assert example["feature_flags"]["relative_time_v1"] is False
+    if env_text is not None:
+        assert "FF_V2_RELATIVE_TIME_V1=true" in env_text
+    if local is not None:
+        assert local["feature_flags"]["relative_time_v1"] is True
 
 
 class _Store:

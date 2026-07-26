@@ -150,10 +150,11 @@ def test_business_sse_analysis_emits_structured_table_without_not_ready_warning(
     assert "尚未开放" not in answer
 
 
-def test_validation_snapshot_relative_time_uses_latest_completed_row_not_wall_clock():
-    database_path = Path(__file__).resolve().parents[2] / "data" / "lf_ceshi_analytics.db"
+def test_validation_snapshot_relative_time_uses_latest_completed_row_not_wall_clock(
+    lf_ceshi_database_path: Path,
+):
     service = BusinessService(
-        database_path=database_path,
+        database_path=lf_ceshi_database_path,
         source_profile="validation_snapshot",
         source_name="LF_CESHI validation snapshot",
     )
@@ -169,10 +170,11 @@ def test_validation_snapshot_relative_time_uses_latest_completed_row_not_wall_cl
     assert str(response.result.kpis[0]["value"]) == "182188180.00"
 
 
-def test_validation_snapshot_accepts_owner_compact_sales_date_range():
-    database_path = Path(__file__).resolve().parents[2] / "data" / "lf_ceshi_analytics.db"
+def test_validation_snapshot_accepts_owner_compact_sales_date_range(
+    lf_ceshi_database_path: Path,
+):
     service = BusinessService(
-        database_path=database_path,
+        database_path=lf_ceshi_database_path,
         source_profile="validation_snapshot",
         source_name="LF_CESHI validation snapshot",
         compact_date_range_enabled=True,
@@ -194,10 +196,11 @@ def test_validation_snapshot_accepts_owner_compact_sales_date_range():
     assert response.result.tables
 
 
-def test_validation_snapshot_rejects_dimension_with_no_usable_source_data():
-    database_path = Path(__file__).resolve().parents[2] / "data" / "lf_ceshi_analytics.db"
+def test_validation_snapshot_rejects_dimension_with_no_usable_source_data(
+    lf_ceshi_database_path: Path,
+):
     service = BusinessService(
-        database_path=database_path,
+        database_path=lf_ceshi_database_path,
         source_profile="validation_snapshot",
         source_name="LF_CESHI validation snapshot",
     )

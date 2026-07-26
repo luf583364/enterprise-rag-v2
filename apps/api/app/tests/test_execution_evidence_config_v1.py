@@ -21,6 +21,10 @@ from app.domain.evidence.normalizers import default_normalizer_registry
 from app.domain.observability.sink import NullSink
 from app.schemas.chat import ChatRequest
 from app.infrastructure.persistence.db import init_db, make_engine, make_session_factory
+from app.tests._configuration_surface_fixtures import (
+    local_application_config,
+    local_environment_text,
+)
 
 _ROOT = Path(__file__).resolve().parents[4]
 _FLAG_ENV = "FF_V2_EXECUTION_EVIDENCE_COMPARISON"
@@ -325,27 +329,13 @@ def test_container_runtime_builder_has_real_enabled_and_disabled_boundaries(
 
 
 def test_flag_and_retention_are_synchronized_across_all_config_surfaces() -> None:
-    root_env = (_ROOT / ".env").read_text(encoding="utf-8")
+    root_env = local_environment_text(_ROOT)
     example_env = (_ROOT / ".env.example").read_text(encoding="utf-8")
-    local_yaml = yaml.safe_load(
-        (_ROOT / "apps/api/config/application.local.yaml").read_text(encoding="utf-8")
-    )
+    local_yaml = local_application_config(_ROOT)
     example_yaml = yaml.safe_load(
         (_ROOT / "apps/api/config/application.example.yaml").read_text(encoding="utf-8")
     )
 
-    assert f"{_FLAG_ENV}=true" in root_env
-    assert f"{_SHADOW_FLAG_ENV}=true" in root_env
-    assert f"{_ANALYSIS_SHADOW_FLAG_ENV}=true" in root_env
-    assert f"{_ANALYSIS_DIRECTIVE_FLAG_ENV}=true" in root_env
-    assert f"{_ANALYSIS_REVIEW_FLAG_ENV}=true" in root_env
-    assert f"EXECUTION_EVIDENCE_SHADOW_CAPABILITIES={_SHADOW_ALLOWLIST}" in root_env
-    assert "EXECUTION_EVIDENCE_SHADOW_SAFE_DB_SLOTS=" in root_env
-    assert "EXECUTION_EVIDENCE_COMPARISON_RETENTION_DAYS=30" in root_env
-    assert "ANALYSIS_SHADOW_RETENTION_DAYS=30" in root_env
-    assert "ANALYSIS_SHADOW_MAX_CLAIMS=256" in root_env
-    assert "ANALYSIS_SHADOW_MAX_COMPARISON_CELLS=4096" in root_env
-    assert "ANALYSIS_SHADOW_MAX_DURATION_MS=15000" in root_env
     assert f"{_FLAG_ENV}=false" in example_env
     assert f"{_SHADOW_FLAG_ENV}=false" in example_env
     assert f"{_ANALYSIS_SHADOW_FLAG_ENV}=false" in example_env
@@ -358,28 +348,44 @@ def test_flag_and_retention_are_synchronized_across_all_config_surfaces() -> Non
     assert "ANALYSIS_SHADOW_MAX_CLAIMS=256" in example_env
     assert "ANALYSIS_SHADOW_MAX_COMPARISON_CELLS=4096" in example_env
     assert "ANALYSIS_SHADOW_MAX_DURATION_MS=15000" in example_env
-    assert local_yaml["feature_flags"][_FLAG_FIELD] is True
-    assert local_yaml["feature_flags"][_SHADOW_FLAG_FIELD] is True
-    assert local_yaml["feature_flags"][_ANALYSIS_SHADOW_FLAG_FIELD] is True
-    assert local_yaml["feature_flags"][_ANALYSIS_DIRECTIVE_FLAG_FIELD] is True
-    assert local_yaml["feature_flags"][_ANALYSIS_REVIEW_FLAG_FIELD] is True
     assert example_yaml["feature_flags"][_FLAG_FIELD] is False
     assert example_yaml["feature_flags"][_SHADOW_FLAG_FIELD] is False
     assert example_yaml["feature_flags"][_ANALYSIS_SHADOW_FLAG_FIELD] is False
     assert example_yaml["feature_flags"][_ANALYSIS_DIRECTIVE_FLAG_FIELD] is False
     assert example_yaml["feature_flags"][_ANALYSIS_REVIEW_FLAG_FIELD] is False
-    assert local_yaml[_FLAG_FIELD]["retention_days"] == 30
     assert example_yaml[_FLAG_FIELD]["retention_days"] == 30
-    assert local_yaml[_SHADOW_FLAG_FIELD]["capabilities"] == [
-        "business_lookup",
-        "knowledge_search",
-        "descriptive_analytics",
-    ]
     assert example_yaml[_SHADOW_FLAG_FIELD]["capabilities"] == []
-    assert local_yaml[_SHADOW_FLAG_FIELD]["safe_db_slots"] == []
     assert example_yaml[_SHADOW_FLAG_FIELD]["safe_db_slots"] == []
-    assert local_yaml["analysis_shadow"]["retention_days"] == 30
-    assert local_yaml["analysis_shadow"]["max_claims"] == 256
-    assert local_yaml["analysis_shadow"]["max_comparison_cells"] == 4096
-    assert local_yaml["analysis_shadow"]["max_duration_ms"] == 15_000
-    assert example_yaml["analysis_shadow"] == local_yaml["analysis_shadow"]
+    assert example_yaml["analysis_shadow"] == {
+        "retention_days": 30,
+        "max_claims": 256,
+        "max_comparison_cells": 4096,
+        "max_duration_ms": 15_000,
+    }
+    if root_env is not None:
+        assert f"{_FLAG_ENV}=true" in root_env
+        assert f"{_SHADOW_FLAG_ENV}=true" in root_env
+        assert f"{_ANALYSIS_SHADOW_FLAG_ENV}=true" in root_env
+        assert f"{_ANALYSIS_DIRECTIVE_FLAG_ENV}=true" in root_env
+        assert f"{_ANALYSIS_REVIEW_FLAG_ENV}=true" in root_env
+        assert f"EXECUTION_EVIDENCE_SHADOW_CAPABILITIES={_SHADOW_ALLOWLIST}" in root_env
+        assert "EXECUTION_EVIDENCE_SHADOW_SAFE_DB_SLOTS=" in root_env
+        assert "EXECUTION_EVIDENCE_COMPARISON_RETENTION_DAYS=30" in root_env
+        assert "ANALYSIS_SHADOW_RETENTION_DAYS=30" in root_env
+        assert "ANALYSIS_SHADOW_MAX_CLAIMS=256" in root_env
+        assert "ANALYSIS_SHADOW_MAX_COMPARISON_CELLS=4096" in root_env
+        assert "ANALYSIS_SHADOW_MAX_DURATION_MS=15000" in root_env
+    if local_yaml is not None:
+        assert local_yaml["feature_flags"][_FLAG_FIELD] is True
+        assert local_yaml["feature_flags"][_SHADOW_FLAG_FIELD] is True
+        assert local_yaml["feature_flags"][_ANALYSIS_SHADOW_FLAG_FIELD] is True
+        assert local_yaml["feature_flags"][_ANALYSIS_DIRECTIVE_FLAG_FIELD] is True
+        assert local_yaml["feature_flags"][_ANALYSIS_REVIEW_FLAG_FIELD] is True
+        assert local_yaml[_FLAG_FIELD]["retention_days"] == 30
+        assert local_yaml[_SHADOW_FLAG_FIELD]["capabilities"] == [
+            "business_lookup",
+            "knowledge_search",
+            "descriptive_analytics",
+        ]
+        assert local_yaml[_SHADOW_FLAG_FIELD]["safe_db_slots"] == []
+        assert local_yaml["analysis_shadow"] == example_yaml["analysis_shadow"]

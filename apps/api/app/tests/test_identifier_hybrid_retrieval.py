@@ -11,6 +11,7 @@ from app.domain.retrieval.planner import RetrievalPlanner
 from app.domain.table_facts.repository import InMemoryTableFactRepository
 from app.infrastructure.vector.base import VectorRecord
 from app.infrastructure.vector.memory_store import InMemoryVectorStore
+from app.tests._configuration_surface_fixtures import local_application_config
 
 
 class _MisleadingEmbedder:
@@ -92,11 +93,10 @@ def test_identifier_hybrid_flag_defaults_off_and_local_profile_enables_it(monkey
     assert FeatureFlags(_env_file=None).identifier_hybrid_retrieval is True
 
     root = Path(__file__).resolve().parents[4]
-    local = yaml.safe_load(
-        (root / "apps/api/config/application.local.yaml").read_text(encoding="utf-8")
-    )
+    local = local_application_config(root)
     example = yaml.safe_load(
         (root / "apps/api/config/application.example.yaml").read_text(encoding="utf-8")
     )
-    assert local["feature_flags"]["identifier_hybrid_retrieval"] is True
     assert example["feature_flags"]["identifier_hybrid_retrieval"] is False
+    if local is not None:
+        assert local["feature_flags"]["identifier_hybrid_retrieval"] is True

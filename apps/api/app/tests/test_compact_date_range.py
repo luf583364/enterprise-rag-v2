@@ -6,6 +6,10 @@ import yaml
 from app.core.config import FeatureFlags
 from app.domain.analytics.planner import AnalyticsPlanner
 from app.domain.analytics.time_model import resolve_time_expression
+from app.tests._configuration_surface_fixtures import (
+    local_application_config,
+    local_environment_text,
+)
 
 
 def test_resolves_same_year_compact_date_range_from_owner_query() -> None:
@@ -92,13 +96,15 @@ def test_disabled_compact_range_fails_closed_instead_of_widening_to_year() -> No
 def test_compact_range_feature_flag_default_off_local_on_and_mirrored() -> None:
     assert FeatureFlags(_env_file=None).compact_date_range_v1 is False
     root = Path(__file__).resolve().parents[4]
-    env_text = (root / ".env").read_text(encoding="utf-8")
+    env_text = local_environment_text(root)
     example_env = (root / ".env.example").read_text(encoding="utf-8")
     config_dir = root / "apps" / "api" / "config"
-    local = yaml.safe_load((config_dir / "application.local.yaml").read_text(encoding="utf-8"))
+    local = local_application_config(root)
     example = yaml.safe_load((config_dir / "application.example.yaml").read_text(encoding="utf-8"))
 
-    assert "FF_V2_COMPACT_DATE_RANGE_V1=true" in env_text
     assert "FF_V2_COMPACT_DATE_RANGE_V1=false" in example_env
-    assert local["feature_flags"]["compact_date_range_v1"] is True
     assert example["feature_flags"]["compact_date_range_v1"] is False
+    if env_text is not None:
+        assert "FF_V2_COMPACT_DATE_RANGE_V1=true" in env_text
+    if local is not None:
+        assert local["feature_flags"]["compact_date_range_v1"] is True

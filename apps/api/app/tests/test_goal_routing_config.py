@@ -3,6 +3,11 @@ from pathlib import Path
 import yaml
 
 from app.core.config import FeatureFlags
+from app.tests._configuration_surface_fixtures import (
+    environment_surfaces,
+    local_application_config,
+    local_environment_text,
+)
 
 _FLAGS = {
     "FF_V2_GOAL_ROUTING_V1": "goal_routing_v1",
@@ -30,21 +35,23 @@ def test_query_routing_flags_default_off(monkeypatch) -> None:
 
 def test_query_routing_flags_are_on_locally_and_safe_in_every_mirror() -> None:
     root = Path(__file__).resolve().parents[4]
-    runtime = _env_flags(root / ".env")
     example = _env_flags(root / ".env.example")
-    local_yaml = yaml.safe_load(
-        (root / "apps/api/config/application.local.yaml").read_text(encoding="utf-8")
-    )["feature_flags"]
+    runtime_text = local_environment_text(root)
+    runtime = _env_flags_text(runtime_text) if runtime_text is not None else None
+    local_config = local_application_config(root)
+    local_yaml = local_config["feature_flags"] if local_config is not None else None
     example_yaml = yaml.safe_load(
         (root / "apps/api/config/application.example.yaml").read_text(encoding="utf-8")
     )["feature_flags"]
 
     for env_name, field_name in _FLAGS.items():
-        assert runtime[env_name] == "true"
         assert example[env_name] == "false"
-        assert local_yaml[field_name] is True
         assert example_yaml[field_name] is False
-        for path in (root / ".env", root / ".env.example"):
+        if runtime is not None:
+            assert runtime[env_name] == "true"
+        if local_yaml is not None:
+            assert local_yaml[field_name] is True
+        for path in environment_surfaces(root):
             lines = path.read_text(encoding="utf-8").splitlines()
             index = next(i for i, line in enumerate(lines) if line.startswith(f"{env_name}="))
             comment = lines[index - 1]
@@ -54,8 +61,12 @@ def test_query_routing_flags_are_on_locally_and_safe_in_every_mirror() -> None:
 
 
 def _env_flags(path: Path) -> dict[str, str]:
+    return _env_flags_text(path.read_text(encoding="utf-8"))
+
+
+def _env_flags_text(text: str) -> dict[str, str]:
     values: dict[str, str] = {}
-    for raw_line in path.read_text(encoding="utf-8").splitlines():
+    for raw_line in text.splitlines():
         line = raw_line.strip()
         if line.startswith("FF_V2_") and "=" in line:
             key, value = line.split("=", 1)

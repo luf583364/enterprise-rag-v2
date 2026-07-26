@@ -22,7 +22,6 @@ FIXTURE_PATH = (
 QUESTION_CASE_FIXTURE_PATH = (
     Path(__file__).resolve().parent / "fixtures" / "analytics_question_cases.json"
 )
-LF_CESHI_DATABASE_PATH = Path(__file__).resolve().parents[2] / "data" / "lf_ceshi_analytics.db"
 
 
 def _plan(plan_id: str, **updates) -> AnalyticsQueryPlan:
@@ -175,15 +174,16 @@ def test_stage1_question_fixture_has_frozen_coverage_and_unique_ids():
         assert required_expression in questions
 
 
-def test_stage1_lf_ceshi_expected_facts_match_direct_readonly_sql():
+def test_stage1_lf_ceshi_expected_facts_match_direct_readonly_sql(
+    lf_ceshi_database_path: Path,
+):
     fixture = json.loads(QUESTION_CASE_FIXTURE_PATH.read_text(encoding="utf-8"))
     source = fixture["source"]
 
-    assert LF_CESHI_DATABASE_PATH.exists()
     assert source["profile"] == "validation_snapshot"
     assert source["validity_predicate"] == "order_status = 'completed'"
 
-    uri = f"file:{LF_CESHI_DATABASE_PATH.as_posix()}?mode=ro"
+    uri = f"file:{lf_ceshi_database_path.as_posix()}?mode=ro"
     with sqlite3.connect(uri, uri=True) as connection:
         actual_range = connection.execute(
             "SELECT MIN(sale_date), MAX(sale_date) FROM sales_orders"

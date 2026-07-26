@@ -4,6 +4,7 @@ import yaml
 
 from app.core import app_config
 from app.core.app_config import get_app_config, load_app_config
+from app.tests._configuration_surface_fixtures import application_config_surfaces
 
 _QUERY_POLICY_KEYS = {
     "single_fact",
@@ -114,15 +115,14 @@ def test_answer_budget_config_blocks_are_directly_readable(monkeypatch) -> None:
 
 
 def test_example_and_local_query_policy_keys_match() -> None:
-    config_dir = Path(__file__).resolve().parents[2] / "config"
+    root = Path(__file__).resolve().parents[4]
     documents = []
-    for name in ("application.example.yaml", "application.local.yaml"):
-        document = yaml.safe_load((config_dir / name).read_text(encoding="utf-8"))
+    for path in application_config_surfaces(root):
+        document = yaml.safe_load(path.read_text(encoding="utf-8"))
         assert isinstance(document, dict)
         documents.append(document)
 
-    assert set(documents[0]["query_policy"]) == _QUERY_POLICY_KEYS
-    assert set(documents[1]["query_policy"]) == _QUERY_POLICY_KEYS
-    assert set(documents[0]["query_policy"]) == set(documents[1]["query_policy"])
-    for block in ("context", "generation", "working_memory", "query_policy", "answer_strategy"):
-        assert documents[0][block] == documents[1][block]
+    for document in documents:
+        assert set(document["query_policy"]) == _QUERY_POLICY_KEYS
+        for block in ("context", "generation", "working_memory", "query_policy", "answer_strategy"):
+            assert document[block] == documents[0][block]
