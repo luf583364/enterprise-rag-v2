@@ -53,8 +53,14 @@ const evidenceAssistant = computed<ChatMessage | null>(() => {
 const selectedKnowledgeName = computed(
   () => knowledgeBases.value.find((kb) => kb.kb_id === dialogue.kbId)?.name ?? "企业知识库",
 );
-const evidenceTrace = computed<TraceState>(
-  () => evidenceAssistant.value?.traceSnapshot ?? dialogue.trace,
+const evidenceTrace = computed<TraceState>(() => {
+  if (!selectedEvidenceMessageId.value) {
+    return evidenceAssistant.value?.traceSnapshot ?? dialogue.trace;
+  }
+  return evidenceAssistant.value?.traceSnapshot ?? frozenMessageTrace(evidenceAssistant.value);
+});
+const evidenceIsStreaming = computed(
+  () => dialogue.isStreaming && evidenceAssistant.value?.status === "streaming",
 );
 const composerHint = computed(() => {
   if (dialogue.routingPreference === "analytics") {
@@ -141,6 +147,21 @@ function openProcessing(message: ChatMessage): void {
   selectedCitationId.value = null;
   selectedEvidenceMessageId.value = message.id;
   evidenceDrawerOpen.value = true;
+}
+
+function frozenMessageTrace(message: ChatMessage | null): TraceState {
+  return {
+    requestId: message?.requestId ?? "",
+    workspaceTraceId: "",
+    sessionId: dialogue.sessionId,
+    startedAt: null,
+    context: null,
+    route: null,
+    retrieval: null,
+    warnings: [],
+    error: message?.status === "error" ? message.content : "",
+    latencyMs: null,
+  };
 }
 
 const examples = ref<string[]>([]);
@@ -290,7 +311,7 @@ onMounted(async () => {
         :knowledge-name="selectedKnowledgeName"
         :trace="evidenceTrace"
         :latest-assistant="evidenceAssistant"
-        :is-streaming="dialogue.isStreaming"
+        :is-streaming="evidenceIsStreaming"
         :selected-citation-id="selectedCitationId"
       />
     </aside>

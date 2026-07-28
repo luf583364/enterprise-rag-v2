@@ -51,6 +51,52 @@ describe("SseParser", () => {
     ).toThrow("answer_delta emitted after error");
   });
 
+  it("parses one final answer_view before done and rejects duplicates", () => {
+    const parser = new SseParser();
+    const view = {
+      schema_version: "answer-view-model.v1",
+      request_id: "r1",
+      content_hash: "a".repeat(64),
+      blocks: [],
+      citations: [],
+    };
+
+    const events = parser.feed(
+      'event: start\ndata: {"type":"start","request_id":"r1","session_id":"s1","timestamp":"t"}\n\n' +
+        `event: answer_view\ndata: ${JSON.stringify({ type: "answer_view", view_model: view })}\n\n`,
+    );
+
+    expect(events[1]).toMatchObject({
+      type: "answer_view",
+      view_model: { request_id: "r1" },
+    });
+    expect(() =>
+      parser.feed(
+        `event: answer_view\ndata: ${JSON.stringify({ type: "answer_view", view_model: view })}\n\n`,
+      ),
+    ).toThrow("answer_view emitted more than once");
+  });
+
+  it("rejects answer_view after error", () => {
+    const parser = new SseParser();
+    parser.feed('event: error\ndata: {"type":"error","code":"x","message":"failed"}\n\n');
+
+    expect(() =>
+      parser.feed(
+        `event: answer_view\ndata: ${JSON.stringify({
+          type: "answer_view",
+          view_model: {
+            schema_version: "answer-view-model.v1",
+            request_id: "r1",
+            content_hash: "a".repeat(64),
+            blocks: [],
+            citations: [],
+          },
+        })}\n\n`,
+      ),
+    ).toThrow("answer_view emitted after error");
+  });
+
   it("preserves optional governed table presentation metadata", () => {
     const parser = new SseParser();
     const events = parser.feed(

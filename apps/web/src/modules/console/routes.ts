@@ -15,6 +15,7 @@ const REAL_PAGES: Record<string, () => Promise<RouteComponent>> = {
   "/admin/documents": () => import("@/modules/console/pages/DocumentsPage.vue"),
   "/admin/indexes": () => import("@/modules/console/pages/IndexVersionsPage.vue"),
   "/admin/model-experiments": () => import("@/modules/console/pages/ModelExperimentsPage.vue"),
+  "/admin/delivery-preview": () => import("@/modules/console/pages/DeliveryShadowPreviewPage.vue"),
   "/admin/retrieval-analysis": () => import("@/modules/console/pages/RetrievalAnalysisPage.vue"),
   "/admin/retrieval-debug": () => import("@/modules/console/pages/RetrievalTestPage.vue"),
   "/admin/query-catalog": () => import("@/modules/console/pages/QueryCatalogPage.vue"),

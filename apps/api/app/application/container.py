@@ -223,6 +223,17 @@ def validate_query_routing_runtime_dependencies(
         )
         if missing:
             raise RuntimeError("Analysis Shadow review missing dependencies: " + ",".join(missing))
+    if flags.delivery_view_model_v1:
+        delivery_requirements = {
+            "analysis_directive_v1": flags.analysis_directive_v1,
+            "analysis_shadow_v1": flags.analysis_shadow_v1,
+            "observability": flags.observability,
+        }
+        missing = sorted(name for name, enabled in delivery_requirements.items() if not enabled)
+        if missing:
+            raise RuntimeError("Delivery View Model missing dependencies: " + ",".join(missing))
+    if flags.delivery_view_sse_v1 and not flags.delivery_view_model_v1:
+        raise RuntimeError("Delivery View SSE missing dependencies: delivery_view_model_v1")
 
 
 class Container:
@@ -618,6 +629,10 @@ class Container:
             from app.application.analysis_passive_shadow import AnalysisPassiveShadow
             from app.application.analysis_shadow_runner import AnalysisShadowRunner
 
+            delivery_shadow = build_delivery_shadow_runtime(
+                enabled=settings.flags.delivery_view_model_v1,
+                observability_sink=self.observability_sink,
+            )
             self.execution_evidence_shadow = AnalysisPassiveShadow(
                 execution_evidence_shadow=self.execution_evidence_shadow,
                 runner=AnalysisShadowRunner(
@@ -625,6 +640,7 @@ class Container:
                     max_claims=settings.analysis_shadow_max_claims,
                     max_comparison_cells=(settings.analysis_shadow_max_comparison_cells),
                     max_duration_ms=settings.analysis_shadow_max_duration_ms,
+                    delivery_shadow=delivery_shadow,
                 ),
                 comparison_service=self.analysis_shadow_comparison_service,
             )
@@ -797,6 +813,22 @@ def build_analysis_shadow_evaluation_runtime(
         comparison_store,
         review_store,
     )
+
+
+def build_delivery_shadow_runtime(
+    *,
+    enabled: bool,
+    observability_sink,
+):
+    """Construct D3 only at the passive, payload-free observability seam."""
+
+    if not enabled:
+        return None
+    if observability_sink is None:
+        raise RuntimeError("Delivery View Model requires Observability")
+    from app.application.delivery_shadow_v1 import DeliveryShadowV1
+
+    return DeliveryShadowV1(observability_sink=observability_sink)
 
 
 def build_execution_evidence_shadow_runtime(

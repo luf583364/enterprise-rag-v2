@@ -58,6 +58,14 @@ class FeatureFlags(BaseSettings):
     # legacy TextParser + block-packing path exactly; existing indexes remain
     # readable but must be rebuilt to gain the new boundaries.
     markdown_structural_ingestion: bool = False
+    # Deterministic PDF margin-noise governance. It removes only repeated
+    # headers/footers and page markers before chunking; off preserves the
+    # previous embedded-text parser and existing index behavior.
+    pdf_layout_noise_filter: bool = False
+    # Demand-driven GLM-OCR enrichment. The text-first parser remains the
+    # decision owner; this only enables provider calls for scanned/image PDFs,
+    # image uploads, and individually detected low-quality PDF pages.
+    glm_ocr_ingestion: bool = False
     db: bool = False
     # Deterministic PDF margin-noise governance. It removes only repeated
     # headers/footers and page markers before chunking; off preserves the
@@ -128,6 +136,14 @@ class FeatureFlags(BaseSettings):
     # administrator review. It never invokes a source/model or changes answers;
     # off removes evaluation/review APIs while preserving Shadow records.
     analysis_shadow_review_v1: bool = False
+    # D3 passively projects sealed Analysis v2 artifacts through Delivery into
+    # a payload-free AnswerView summary. It requires the governed Analysis
+    # Shadow + Routing Directive + Observability and never replaces Legacy.
+    delivery_view_model_v1: bool = False
+    # D5 publishes the governed AnswerView on the canonical chat SSE and
+    # persists the same model for hydration. Off retains the complete legacy
+    # text/table/citation path.
+    delivery_view_sse_v1: bool = False
     ui: bool = False
     # Read-only, database-backed knowledge-base operations snapshot. It never
     # grants retrieval scope or mutates an index; off makes the console fail

@@ -31,9 +31,10 @@
         {% if chart.data_uri %}
           <img src="{{ chart.data_uri }}" alt="{{ chart.title }}；图表数据在本页下方或 XLSX 图表数据 Sheet 中可查看。">
         {% elif chart.fallback_table %}
+          {% set fallback_rows = chart.fallback_table.rows if formal_export else chart.fallback_table.rows[:10] %}
           <div class="table-wrap compact-table">
             <table><thead><tr>{% for column in chart.fallback_table.columns %}<th>{{ column }}</th>{% endfor %}</tr></thead>
-            <tbody>{% for row in chart.fallback_table.rows[:10] %}<tr>{% for cell in row %}<td>{{ cell if cell is not none else '—' }}</td>{% endfor %}</tr>{% endfor %}</tbody></table>
+            <tbody>{% for row in fallback_rows %}<tr>{% for cell in row %}<td>{{ cell if cell is not none else '—' }}</td>{% endfor %}</tr>{% endfor %}</tbody></table>
           </div>
         {% else %}
           <p class="empty-slot">快照未包含可渲染的图表序列；未以任何外部数据补齐。</p>
@@ -45,9 +46,10 @@
       <article class="table-block">
         <header><h3>{{ table.title }}</h3><span>{{ table.total_rows }} 行冻结数据</span></header>
         {% if table.columns %}
+          {% set table_rows = table.rows if formal_export else table.rows[:rows] %}
           <div class="table-wrap"><table><thead><tr>{% for column in table.columns %}<th>{{ column }}</th>{% endfor %}</tr></thead>
-          <tbody>{% for row in table.rows[:rows] %}<tr>{% for cell in row %}<td>{{ cell if cell is not none else '—' }}</td>{% endfor %}</tr>{% endfor %}</tbody></table></div>
-          {% if table.total_rows > rows %}<p class="table-note">仅展示前 {{ rows }} 行；完整已授权数据请导出 XLSX。</p>{% endif %}
+          <tbody>{% for row in table_rows %}<tr>{% for cell in row %}<td>{{ cell if cell is not none else '—' }}</td>{% endfor %}</tr>{% endfor %}</tbody></table></div>
+          {% if not formal_export and table.total_rows > rows %}<p class="table-note">仅展示前 {{ rows }} 行；完整已授权数据请导出 XLSX。</p>{% endif %}
         {% else %}
           <p class="empty-slot">冻结表未声明列信息，无法安全展示。</p>
         {% endif %}
@@ -79,7 +81,7 @@
           <section class="executive-signal">
             <h2>经营结果</h2>
             <p>{{ model.executive_summary.narrative }}</p>
-            <span class="evidence-tag">来源：{{ view.source_query_ids|length }} 项冻结查询</span>
+            <span class="evidence-tag">来源：{{ view.source_query_ids|length }} 项冻结来源</span>
           </section>
           <section class="executive-signal">
             <h2>主要变化</h2>
@@ -180,9 +182,10 @@
       <section class="report-page" aria-labelledby="detail-title">
         {{ page_heading('08', '明细附录', '仅展示已授权且已冻结的明细预览；完整明细进入 XLSX。', view.page_numbers['detail']) }}
         <p class="detail-caption">{{ detail_caption }}</p>
+        {% set visible_detail_rows = detail_rows if formal_export else detail_rows[:10] %}
         <div class="table-wrap detail-table"><table><thead><tr>{% for column in model.detail.columns %}<th>{{ column }}</th>{% endfor %}</tr></thead>
-          <tbody>{% for row in detail_rows[:10] %}<tr>{% for cell in row %}<td>{{ cell if cell is not none else '—' }}</td>{% endfor %}</tr>{% endfor %}</tbody></table></div>
-        <section class="detail-notice"><b>访问说明</b><p>本页仅为 {{ detail_rows[:10]|length }} 行可读预览；完整 {{ model.detail.frozen_row_count }} 行明细会按导出权限与脱敏策略写入 XLSX。</p></section>
+          <tbody>{% for row in visible_detail_rows %}<tr>{% for cell in row %}<td>{{ cell if cell is not none else '—' }}</td>{% endfor %}</tr>{% endfor %}</tbody></table></div>
+        <section class="detail-notice"><b>访问说明</b><p>{% if formal_export %}本页包含全部 {{ model.detail.frozen_row_count }} 行已授权冻结明细。{% else %}本页为 {{ visible_detail_rows|length }} 行可读预览；完整 {{ model.detail.frozen_row_count }} 行明细会按导出权限与脱敏策略写入正式导出。{% endif %}</p></section>
         {{ page_footer(view.page_numbers['detail']) }}
       </section>
       {% endif %}

@@ -158,7 +158,9 @@ def _build_kpis(snapshot: ReportSnapshot) -> list[RenderKpi]:
                     metric_id=metric_id,
                     label=str(item.get("label") or metric_id),
                     raw_decimal_string=raw,
-                    display_value=raw if raw is not None else "—",
+                    display_value=str(
+                        item.get("display_value") or item.get("formatted_value") or raw or "—"
+                    ),
                     unit=str(item["unit"]) if item.get("unit") is not None else None,
                     comparison_value=_decimal_string(
                         item.get("comparison_value", item.get("previous_value"))
@@ -256,6 +258,37 @@ def _normalize_chart(
         or (table_item.get("title") if isinstance(table_item, dict) else None)
         or section_id
     )
+    labels = item.get("labels")
+    raw_series = item.get("series", [])
+    chart_type = str(item.get("chart_type") or "table")
+    if (
+        isinstance(labels, list)
+        and isinstance(raw_series, list)
+        and chart_type in {"line", "bar", "pie"}
+    ):
+        normalized_series = []
+        for raw in raw_series:
+            if not isinstance(raw, dict) or not isinstance(raw.get("values"), list):
+                continue
+            values = [_decimal_string(value) or "" for value in raw["values"]]
+            if len(values) != len(labels):
+                continue
+            normalized_series.append(
+                NormalizedChartSeries(
+                    name=str(raw.get("name") or "series"),
+                    decimal_values=values,
+                    display_values=list(values),
+                )
+            )
+        if normalized_series:
+            return NormalizedChartSpec(
+                chart_id=chart_id,
+                title=title,
+                chart_type=chart_type,
+                labels=[str(value) for value in labels],
+                series=normalized_series,
+                unit=str(item["unit"]) if item.get("unit") is not None else None,
+            )
     if isinstance(item.get("labels"), list) and isinstance(item.get("values"), list):
         values = [_decimal_string(value) or "" for value in item["values"]]
         if values:
@@ -273,10 +306,8 @@ def _normalize_chart(
                 ],
             )
 
-    chart_type = str(item.get("chart_type") or "table")
     if chart_type not in {"line", "bar", "pie", "table"}:
         chart_type = "table"
-    raw_series = item.get("series", [])
     if chart_type == "line" and isinstance(raw_series, list):
         normalized: list[NormalizedChartSeries] = []
         labels: list[str] = []

@@ -18,10 +18,12 @@ import type {
 import type {
   MessageDTO,
   MessageStructuredResultDTO,
+  MessageStructuredResultV1DTO,
   SessionMemoryCapabilityDTO,
 } from "@/types/sessions";
 import { createTypewriter, type TypewriterHandle } from "@/utils/typewriter";
 import type { BusinessMessagePayload } from "@shared/business";
+import type { AnswerViewModelV1 } from "@shared/answer-view-model";
 
 export type MessageRole = "user" | "assistant";
 export type MessageStatus = "streaming" | "complete" | "error";
@@ -38,6 +40,7 @@ export interface ChatMessage {
   citations: CitationItem[];
   table?: TableEvent | null;
   business?: BusinessMessagePayload | null;
+  answerView?: AnswerViewModelV1 | null;
 }
 
 export interface TraceState {
@@ -188,6 +191,7 @@ export const useChatStore = defineStore("chat", () => {
       content: "",
       citations: [],
       table: null,
+      answerView: null,
       status: "streaming",
       traceSnapshot: cloneTrace(trace.value),
     });
@@ -305,6 +309,9 @@ export const useChatStore = defineStore("chat", () => {
       case "citations":
         patchAssistant({ citations: event.items });
         break;
+      case "answer_view":
+        patchAssistant({ answerView: event.view_model, activity: undefined });
+        break;
       case "warning":
         trace.value.warnings.push(event);
         syncAssistantTrace();
@@ -340,6 +347,7 @@ export const useChatStore = defineStore("chat", () => {
       content,
       citations: [],
       table: null,
+      answerView: null,
       status,
       traceSnapshot: null,
     });
@@ -393,7 +401,9 @@ export const useChatStore = defineStore("chat", () => {
       assistant.status = status;
       assistant.activity = undefined;
       assistant.traceSnapshot = cloneTrace(trace.value);
-      const hasStructuredResult = Boolean(assistant.table || assistant.citations.length);
+      const hasStructuredResult = Boolean(
+        assistant.answerView || assistant.table || assistant.citations.length,
+      );
       if (!assistant.content && status === "complete" && !hasStructuredResult) {
         assistant.content = "已完成，但没有生成可展示内容。";
       }
@@ -525,12 +535,19 @@ function toChatMessage(dto: MessageDTO): ChatMessage {
     requestId: dto.request_id ?? undefined,
     status: "complete",
     citations: dto.citations ?? [],
+    answerView: answerViewFromStructuredResult(dto.structured_result),
     table: tableFromStructuredResult(dto.structured_result),
   };
 }
 
 function structuredResultFromMessage(message: ChatMessage): MessageStructuredResultDTO | null {
-  const blocks: MessageStructuredResultDTO["blocks"] = [];
+  if (message.answerView) {
+    return {
+      version: "message-structured-result.v2",
+      answer_view_model: message.answerView,
+    };
+  }
+  const blocks: MessageStructuredResultV1DTO["blocks"] = [];
   if (message.table) {
     blocks.push({ kind: "table", payload: message.table });
   }
@@ -539,6 +556,14 @@ function structuredResultFromMessage(message: ChatMessage): MessageStructuredRes
         version: "message-structured-result.v1",
         blocks,
       }
+    : null;
+}
+
+function answerViewFromStructuredResult(
+  result: MessageStructuredResultDTO | null | undefined,
+): AnswerViewModelV1 | null {
+  return result?.version === "message-structured-result.v2"
+    ? result.answer_view_model
     : null;
 }
 

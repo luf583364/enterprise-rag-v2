@@ -426,6 +426,15 @@ class XlsxReportRenderer:
             ("Trace ID", model.report.trace_id or "—"),
             ("Release ID", model.lineage.release_id or "—"),
             ("来源查询 ID", "\n".join(model.lineage.source_query_ids) or "—"),
+            (
+                "Evidence 引用 ID",
+                "\n".join(
+                    str(item["citation_id"])
+                    for item in model.lineage.source_snapshot.get("citations", [])
+                    if isinstance(item, dict) and item.get("citation_id")
+                )
+                or "—",
+            ),
             ("限制说明", "\n".join(model.executive_summary.limitations) or "—"),
         )
         for row_index, (label, value) in enumerate(rows, start=2):

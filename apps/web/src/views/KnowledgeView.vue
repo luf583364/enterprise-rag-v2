@@ -44,7 +44,6 @@ import {
 
 type FileWithOptionalMeta = AdminFile & {
   size?: number;
-  size_bytes?: number;
   file_size?: number;
 };
 

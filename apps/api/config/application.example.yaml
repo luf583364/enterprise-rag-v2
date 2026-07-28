@@ -62,6 +62,10 @@ feature_flags:
   identifier_hybrid_retrieval: false
   # Markdown 结构化摄取；安全模板默认关闭，不读取客户数据，关闭后使用旧 TextParser。
   markdown_structural_ingestion: false
+  # PDF 页眉页脚噪声治理；依赖文本坐标且仅影响重建后的索引，安全模板默认关闭。
+  pdf_layout_noise_filter: false
+  # 按需 GLM-OCR；仅处理扫描件、图片和被 text-first 判定为低质量的页面，密钥由私有环境提供，安全模板默认关闭。
+  glm_ocr_ingestion: false
   db: false
   # PDF 页眉页脚噪声治理；依赖文本坐标且仅影响重建后的索引，安全模板默认关闭。
   pdf_layout_noise_filter: false
@@ -84,6 +88,10 @@ feature_flags:
   analysis_directive_v1: false
   # AN-06 Analysis Shadow 确定性评估与人工复核；依赖 Analysis Shadow/SQLite/Observability，安全模板默认关闭。
   analysis_shadow_review_v1: false
+  # D3 Delivery View Model 被动投影；依赖 Analysis Shadow/AnalysisDirective/Observability，只记录闭合引用和安全摘要，安全模板默认关闭。
+  delivery_view_model_v1: false
+  # D5 最终交付视图 SSE/持久化；依赖 D3 Delivery View Model，不新增数据访问，安全模板默认关闭。
+  delivery_view_sse_v1: false
   # QR-06 可信请求信封；依赖认证会话和运行版本，只冻结安全引用且不访问客户库；关闭后使用旧入口。
   query_envelope_v1: false
   # QR-08 语义目标路由；依赖唯一上下文、Goal 注册表和确定性槽位，不调用数据工具；关闭后使用旧路由。

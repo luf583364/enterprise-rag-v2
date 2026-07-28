@@ -1,0 +1,527 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="5600" height="3500" viewBox="0 0 5600 3500"
+     shape-rendering="geometricPrecision" text-rendering="geometricPrecision"
+     role="img" aria-labelledby="title desc">
+  <title id="title">enterprise-rag-v2 超大完整项目架构与数据流图</title>
+  <desc id="desc">以列式五层架构和独立泳道展示当前权威链、V2 Shadow 链、知识摄取、数据存储、治理飞轮及未来 LangGraph 迁移。</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#f9fbfa"/>
+      <stop offset="100%" stop-color="#edf3f0"/>
+    </linearGradient>
+    <linearGradient id="header" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#103a31"/>
+      <stop offset="100%" stop-color="#2a735e"/>
+    </linearGradient>
+    <filter id="shadow" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="6" stdDeviation="10" flood-color="#173c34" flood-opacity=".12"/>
+    </filter>
+    <marker id="g" markerWidth="13" markerHeight="13" refX="12" refY="4" orient="auto"><path d="M0 0v8l12-4z" fill="#23745f"/></marker>
+    <marker id="o" markerWidth="13" markerHeight="13" refX="12" refY="4" orient="auto"><path d="M0 0v8l12-4z" fill="#c77b19"/></marker>
+    <marker id="b" markerWidth="13" markerHeight="13" refX="12" refY="4" orient="auto"><path d="M0 0v8l12-4z" fill="#477daa"/></marker>
+    <marker id="p" markerWidth="13" markerHeight="13" refX="12" refY="4" orient="auto"><path d="M0 0v8l12-4z" fill="#7657a5"/></marker>
+    <marker id="x" markerWidth="13" markerHeight="13" refX="12" refY="4" orient="auto"><path d="M0 0v8l12-4z" fill="#71817c"/></marker>
+    <style>
+      .h1{font:700 46px "Segoe UI","Microsoft YaHei",sans-serif;fill:#fff}
+      .h2{font:700 31px "Segoe UI","Microsoft YaHei",sans-serif;fill:#143d34}
+      .h3{font:700 24px "Segoe UI","Microsoft YaHei",sans-serif;fill:#143d34}
+      .h4{font:700 20px "Segoe UI","Microsoft YaHei",sans-serif;fill:#173f36}
+      .cn{font:600 17px "Segoe UI","Microsoft YaHei",sans-serif;fill:#456d63}
+      .body{font:400 16px "Segoe UI","Microsoft YaHei",sans-serif;fill:#405952}
+      .small{font:400 14px "Segoe UI","Microsoft YaHei",sans-serif;fill:#566d66}
+      .tiny{font:400 12px "Segoe UI","Microsoft YaHei",sans-serif;fill:#657b75}
+      .mono{font:600 14px Consolas,"Microsoft YaHei",monospace;fill:#23584d}
+      .white{fill:#fff}.sub{font:400 19px "Segoe UI","Microsoft YaHei",sans-serif;fill:#d9ebe5}
+      .frame{fill:#fff;stroke:#c8d7d2;stroke-width:2;rx:24;filter:url(#shadow)}
+      .card{fill:#fff;stroke:#c7d6d1;stroke-width:1.7;rx:15}
+      .route{fill:#edf8f4;stroke:#2e8a70;stroke-width:2;rx:15}
+      .exec{fill:#eef4fb;stroke:#4e7eaa;stroke-width:2;rx:15}
+      .evid{fill:#fff7e8;stroke:#d09631;stroke-width:2;rx:15}
+      .anal{fill:#f4effb;stroke:#8061ad;stroke-width:2;rx:15}
+      .deliv{fill:#fceff0;stroke:#b85d69;stroke-width:2;rx:15}
+      .store{fill:#f4f7f6;stroke:#899b95;stroke-width:1.8;rx:15}
+      .gov{fill:#f7f2fb;stroke:#896aaa;stroke-width:1.8;rx:15}
+      .stop{fill:#fff0ed;stroke:#c35d4b;stroke-width:2;rx:15}
+      .line{stroke:#d9e4e0;stroke-width:1.5}
+      .main{fill:none;stroke:#23745f;stroke-width:4;marker-end:url(#g)}
+      .shadow{fill:none;stroke:#c77b19;stroke-width:3.5;stroke-dasharray:14 10;marker-end:url(#o)}
+      .ingest{fill:none;stroke:#477daa;stroke-width:3.5;marker-end:url(#b)}
+      .govern{fill:none;stroke:#7657a5;stroke-width:3.2;marker-end:url(#p)}
+      .persist{fill:none;stroke:#71817c;stroke-width:2.6;stroke-dasharray:9 8;marker-end:url(#x)}
+      .future{fill:none;stroke:#7657a5;stroke-width:3;stroke-dasharray:4 10;marker-end:url(#p)}
+      .pill{font:700 13px "Segoe UI","Microsoft YaHei",sans-serif;fill:#fff}
+    </style>
+  </defs>
+
+  <rect width="5600" height="3500" fill="url(#bg)"/>
+
+  <!-- Header and reading rule -->
+  <rect x="45" y="30" width="5510" height="130" rx="24" fill="url(#header)"/>
+  <text x="90" y="82" class="h1">enterprise-rag-v2 · Complete Architecture &amp; End-to-End Data Flow</text>
+  <text x="90" y="128" class="sub">企业级 AI 智能助手全景｜RAG · 业务数据库 · 描述性分析 · Evidence 治理 · Delivery 输出 · 知识摄取 · 运行观测</text>
+
+  <rect x="70" y="188" width="5460" height="105" class="frame"/>
+  <text x="100" y="225" class="h4">阅读方式</text>
+  <text x="100" y="259" class="body">先从左到右阅读主链，再向下查看当前权威/Shadow 状态、摄取链和存储。所有跨区关系都走固定总线，不使用穿越组件的对角线。</text>
+  <line x1="1110" y1="238" x2="1190" y2="238" class="main"/><text x="1210" y="244" class="body">当前权威用户流</text>
+  <line x1="1570" y1="238" x2="1650" y2="238" class="shadow"/><text x="1670" y="244" class="body">同次结果 Shadow</text>
+  <line x1="2050" y1="238" x2="2130" y2="238" class="ingest"/><text x="2150" y="244" class="body">知识摄取流</text>
+  <line x1="2460" y1="238" x2="2540" y2="238" class="govern"/><text x="2560" y="244" class="body">治理/观测流</text>
+  <line x1="2900" y1="238" x2="2980" y2="238" class="persist"/><text x="3000" y="244" class="body">持久化/读取</text>
+  <rect x="3450" y="211" width="135" height="40" rx="20" fill="#23745f"/><text x="3518" y="237" text-anchor="middle" class="pill">CURRENT</text>
+  <text x="3600" y="242" class="body">当前权威</text>
+  <rect x="3830" y="211" width="135" height="40" rx="20" fill="#c77b19"/><text x="3898" y="237" text-anchor="middle" class="pill">SHADOW</text>
+  <text x="3980" y="242" class="body">旁路验证</text>
+  <rect x="4200" y="211" width="155" height="40" rx="20" fill="#7657a5"/><text x="4278" y="237" text-anchor="middle" class="pill">FUTURE D7</text>
+  <text x="4370" y="242" class="body">仅替换编排外壳</text>
+
+  <!-- Main columns -->
+  <text x="70" y="350" class="h2">1. Runtime Main Chain｜运行时主链：输入 → 路由 → 执行 → 证据 → 分析 → 交付 → 展示</text>
+  <rect x="55" y="375" width="5490" height="1640" class="frame"/>
+
+  <!-- column backgrounds -->
+  <rect x="85" y="410" width="620" height="1060" rx="22" fill="#f7faf9" stroke="#bccdc7" stroke-width="2"/>
+  <rect x="735" y="410" width="820" height="1060" rx="22" fill="#f1faf7" stroke="#8fc1b2" stroke-width="2"/>
+  <rect x="1585" y="410" width="920" height="1060" rx="22" fill="#f3f7fc" stroke="#9bb8d2" stroke-width="2"/>
+  <rect x="2535" y="410" width="760" height="1060" rx="22" fill="#fffaf0" stroke="#dfbd7c" stroke-width="2"/>
+  <rect x="3325" y="410" width="760" height="1060" rx="22" fill="#f8f4fc" stroke="#b9a2d2" stroke-width="2"/>
+  <rect x="4115" y="410" width="700" height="1060" rx="22" fill="#fdf5f6" stroke="#d7a6ae" stroke-width="2"/>
+  <rect x="4845" y="410" width="670" height="1060" rx="22" fill="#f7faf9" stroke="#bccdc7" stroke-width="2"/>
+
+  <!-- column headers -->
+  <text x="115" y="456" class="h3">Client &amp; API</text><text x="115" y="486" class="cn">客户端与可信接口</text>
+  <text x="765" y="456" class="h3">1 · Query Routing</text><text x="765" y="486" class="cn">请求理解、Goal 与授权路由</text>
+  <text x="1615" y="456" class="h3">2 · Execution</text><text x="1615" y="486" class="cn">计划、能力调用与类型化结果</text>
+  <text x="2565" y="456" class="h3">3 · Evidence</text><text x="2565" y="486" class="cn">证据准入、治理与充分性</text>
+  <text x="3355" y="456" class="h3">4 · Analysis</text><text x="3355" y="486" class="cn">计算、结论与证据核验</text>
+  <text x="4145" y="456" class="h3">5 · Delivery</text><text x="4145" y="486" class="cn">输出规划与确定性展示结构</text>
+  <text x="4875" y="456" class="h3">Frontend / Consumers</text><text x="4875" y="486" class="cn">结构化展示、刷新与导出消费</text>
+
+  <!-- client/api cards -->
+  <rect x="115" y="530" width="560" height="140" class="card"/>
+  <text x="140" y="568" class="h4">Users &amp; Operators｜用户与管理员</text>
+  <text x="140" y="604" class="body">企业员工 · 知识管理员 · 治理/评测/审计人员</text>
+  <text x="140" y="635" class="small">Web Chat · Admin Console · API Client</text>
+
+  <rect x="115" y="700" width="560" height="190" class="card"/>
+  <text x="140" y="738" class="h4">Vue 3 Application｜前端应用</text>
+  <text x="140" y="774" class="body">AppShell · DialogueComposer · ChatContainer</text>
+  <text x="140" y="805" class="body">Pinia：auth / chat / sessions / console / settings</text>
+  <text x="140" y="836" class="body">Admin：KB / Trace / Comparison / Bad Case / Report</text>
+  <text x="140" y="867" class="mono">typed API client + typed SSE parser</text>
+
+  <rect x="115" y="920" width="560" height="260" class="card"/>
+  <text x="140" y="958" class="h4">FastAPI Trust Boundary｜可信 API 边界</text>
+  <text x="140" y="994" class="mono">POST /api/chat　/sessions/*　/reports/*</text>
+  <text x="140" y="1025" class="mono">/knowledge-bases/*/documents　/admin/*</text>
+  <text x="140" y="1056" class="mono">/observability/*　/analysis-shadow/*</text>
+  <line x1="140" y1="1080" x2="650" y2="1080" class="line"/>
+  <text x="140" y="1112" class="body">服务端产生 actor、role、trace、运行版本与授权</text>
+  <text x="140" y="1143" class="body">客户端不能提交 SQL、ScopeGrant 或内部策略字段</text>
+
+  <rect x="115" y="1210" width="560" height="210" class="card"/>
+  <text x="140" y="1248" class="h4">Identity &amp; Session｜身份与会话</text>
+  <text x="140" y="1284" class="body">AuthSession · actor-owned session · revision</text>
+  <text x="140" y="1315" class="body">ServerMemoryService：单次读取短期记忆</text>
+  <text x="140" y="1346" class="body">MessageStructuredResultV1/V2：刷新恢复</text>
+  <text x="140" y="1380" class="mono">same persisted payload → same renderer</text>
+
+  <!-- routing cards -->
+  <rect x="765" y="530" width="760" height="155" class="route"/>
+  <text x="790" y="568" class="h4">R1 · Trusted Query Envelope｜可信请求信封</text>
+  <text x="790" y="604" class="body">认证身份 + 会话 revision + RequestedResources + DeliveryPreference</text>
+  <text x="790" y="635" class="body">RuntimeSnapshot 冻结 release/config/registry/model/profile/source-binding</text>
+  <text x="790" y="665" class="mono">QueryEnvelopeV1 · request_id = trace_id</text>
+
+  <rect x="765" y="715" width="760" height="155" class="route"/>
+  <text x="790" y="753" class="h4">R2 · Context Resolution｜上下文消解</text>
+  <text x="790" y="789" class="body">standalone_query · dialogue_act · entities · single memory read</text>
+  <text x="790" y="820" class="body">完整问题不改写；无上文追问进入 clarify，不猜测历史</text>
+  <text x="790" y="850" class="mono">ContextPacket</text>
+
+  <rect x="765" y="900" width="760" height="180" class="route"/>
+  <text x="790" y="938" class="h4">R3 · Deterministic Slots + Goal Understanding</text>
+  <text x="790" y="974" class="body">订单号 / 牌号 / 时间 / 实体：确定性结果优先于 LLM Candidate</text>
+  <text x="790" y="1005" class="body">Goal Registry 校验 Goal、证据类型、依赖拓扑和阻塞槽位</text>
+  <text x="790" y="1036" class="body">多目标 Goal 只描述“要什么”，不携带工具、SQL 或物理表</text>
+  <text x="790" y="1066" class="mono">UnderstandingCandidate → GoalSpec[]</text>
+
+  <rect x="765" y="1110" width="760" height="190" class="route"/>
+  <text x="790" y="1148" class="h4">R4 · Authorized Scope + Route Plan</text>
+  <text x="790" y="1184" class="body">role ∩ capability ∩ source/entity ∩ KB/document ∩ row/field policy</text>
+  <text x="790" y="1215" class="body">proceed / clarify / reject；重试只能保持或缩小授权范围</text>
+  <text x="790" y="1246" class="body">PendingRouteState：actor/session 绑定、TTL、最多两轮</text>
+  <text x="790" y="1276" class="mono">AuthorizedScopeGrant + RoutePlanV1</text>
+
+  <rect x="765" y="1330" width="760" height="110" class="route"/>
+  <text x="790" y="1368" class="h4">R5 · Analysis Directive｜分析指令</text>
+  <text x="790" y="1401" class="body">analysis type · subjects · dimension policy · time range · completeness · budget</text>
+  <text x="790" y="1428" class="mono">AnalysisDirectiveDecisionV1 + AnalysisDirectiveV1</text>
+
+  <!-- execution cards -->
+  <rect x="1615" y="530" width="860" height="150" class="exec"/>
+  <text x="1640" y="568" class="h4">E1 · Execution Planning &amp; Registry｜执行计划与能力注册</text>
+  <text x="1640" y="604" class="body">single/composite DAG · dependencies · budget · timeout · retry · cancel</text>
+  <text x="1640" y="635" class="body">每个节点绑定 ScopeGrant、PolicyProof、source/entity/KB/doc 范围</text>
+  <text x="1640" y="665" class="mono">ExecutionPlanV1</text>
+
+  <rect x="1615" y="715" width="410" height="260" class="exec"/>
+  <text x="1640" y="753" class="h4">Document / RAG</text>
+  <text x="1640" y="786" class="cn">文档检索能力</text>
+  <text x="1640" y="822" class="body">TableFact exact</text>
+  <text x="1640" y="851" class="body">→ identifier exact</text>
+  <text x="1640" y="880" class="body">→ vector fallback</text>
+  <text x="1640" y="909" class="body">→ optional rerank</text>
+  <text x="1640" y="944" class="mono">EvidencePack</text>
+
+  <rect x="2065" y="715" width="410" height="260" class="exec"/>
+  <text x="2090" y="753" class="h4">Business DB</text>
+  <text x="2090" y="786" class="cn">业务数据查询</text>
+  <text x="2090" y="822" class="body">DbSlots guard</text>
+  <text x="2090" y="851" class="body">→ Query Catalog</text>
+  <text x="2090" y="880" class="body">→ parameterized SQL</text>
+  <text x="2090" y="909" class="body">→ read-only MySQL/Oracle</text>
+  <text x="2090" y="944" class="mono">DbResultDTO</text>
+
+  <rect x="1615" y="1010" width="410" height="250" class="exec"/>
+  <text x="1640" y="1048" class="h4">Descriptive Analytics</text>
+  <text x="1640" y="1081" class="cn">描述性分析能力</text>
+  <text x="1640" y="1117" class="body">governed metrics</text>
+  <text x="1640" y="1146" class="body">time / dimensions / cutoff</text>
+  <text x="1640" y="1175" class="body">no write-back</text>
+  <text x="1640" y="1218" class="mono">StructuredAnalysisResult</text>
+
+  <rect x="2065" y="1010" width="410" height="250" class="exec"/>
+  <text x="2090" y="1048" class="h4">Composite / Hybrid</text>
+  <text x="2090" y="1081" class="cn">复合目标与混合执行</text>
+  <text x="2090" y="1117" class="body">doc + db / multi-goal</text>
+  <text x="2090" y="1146" class="body">partial failure + limitation</text>
+  <text x="2090" y="1175" class="body">dependency reuse</text>
+  <text x="2090" y="1218" class="mono">ExecutionResultBatch</text>
+
+  <rect x="1615" y="1300" width="860" height="140" class="exec"/>
+  <text x="1640" y="1338" class="h4">E2 · Typed Result Boundary｜类型化结果边界</text>
+  <text x="1640" y="1374" class="body">payload union + provenance + policy outcomes + execution metrics + safe errors</text>
+  <text x="1640" y="1414" class="mono">ToolResultEnvelope[] → validated ExecutionResultBatch</text>
+
+  <!-- evidence cards -->
+  <rect x="2565" y="530" width="700" height="155" class="evid"/>
+  <text x="2590" y="568" class="h4">V1 · Evidence Ingress｜证据唯一收货口</text>
+  <text x="2590" y="604" class="body">重新核验 request/plan/grant/runtime/revision/hash</text>
+  <text x="2590" y="635" class="body">Normalizer Registry 仅按 payload family + schema 分派</text>
+  <text x="2590" y="665" class="mono">EvidenceCandidate[]</text>
+
+  <rect x="2565" y="715" width="700" height="190" class="evid"/>
+  <text x="2590" y="753" class="h4">V2 · Admission &amp; Provenance｜准入与溯源</text>
+  <text x="2590" y="789" class="body">classification · ScopeGrant expiry · policy snapshot</text>
+  <text x="2590" y="820" class="body">source/version binding · freshness · restricted-content guard</text>
+  <text x="2590" y="851" class="body">unknown freshness 按证据类型拒绝或带限制接收</text>
+  <text x="2590" y="885" class="mono">GovernedEvidenceItem[]</text>
+
+  <rect x="2565" y="935" width="700" height="220" class="evid"/>
+  <text x="2590" y="973" class="h4">V3 · Dedupe / Conflict / Coverage｜治理封包</text>
+  <text x="2590" y="1009" class="body">语义去重；不同 provenance 的同值保留为独立佐证</text>
+  <text x="2590" y="1040" class="body">单位/期间/主体/locator 不可比时不误报冲突</text>
+  <text x="2590" y="1071" class="body">Requirement × kind × subject 精确覆盖；冲突不能标记 covered</text>
+  <text x="2590" y="1102" class="body">不可变 revision，只引用父 ID/hash，不覆盖旧快照</text>
+  <text x="2590" y="1137" class="mono">GovernedEvidenceBundleV1</text>
+
+  <rect x="2565" y="1185" width="700" height="255" class="evid"/>
+  <text x="2590" y="1223" class="h4">V4 · Sufficiency + Citation Catalog</text>
+  <text x="2590" y="1256" class="cn">充分性判断与引用单一来源</text>
+  <text x="2590" y="1292" class="body">sufficient → Analysis</text>
+  <text x="2590" y="1321" class="body">limited → Analysis with limitations</text>
+  <text x="2590" y="1350" class="body">delta_required → bounded Execution delta（最多一轮）</text>
+  <text x="2590" y="1379" class="body">refused → terminal refusal</text>
+  <text x="2590" y="1414" class="mono">Evidence ID → Citation ID → Safe Source Locator</text>
+
+  <!-- analysis cards -->
+  <rect x="3355" y="530" width="700" height="180" class="anal"/>
+  <text x="3380" y="568" class="h4">A1 · Analysis Handoff V2｜分析交接</text>
+  <text x="3380" y="604" class="body">Bundle + Sufficiency + Directive + Budget + immutable ArtifactRefs</text>
+  <text x="3380" y="635" class="body">refs-only state projection；完整 Evidence 不进入普通 checkpoint</text>
+  <text x="3380" y="680" class="mono">AnalysisInputV1</text>
+
+  <rect x="3355" y="745" width="700" height="210" class="anal"/>
+  <text x="3380" y="783" class="h4">A2 · Candidate Strategy｜候选分析</text>
+  <text x="3380" y="819" class="body">approved evidence 上执行计算、比较矩阵与缺失单元格</text>
+  <text x="3380" y="850" class="body">fact / calculation / comparison / inference / recommendation</text>
+  <text x="3380" y="881" class="body">不得新增对象、重新解释 Query 或隐藏检索</text>
+  <text x="3380" y="930" class="mono">CandidateClaim[] + DataView[] + Calculation[]</text>
+
+  <rect x="3355" y="990" width="700" height="215" class="anal"/>
+  <text x="3380" y="1028" class="h4">A3 · Claim Verification｜结论核验</text>
+  <text x="3380" y="1064" class="body">每个事实/数字绑定 Evidence ID 或 calculation lineage</text>
+  <text x="3380" y="1095" class="body">冲突证据阻止确定性 Claim；无证据 Claim 移除、降级或拒绝</text>
+  <text x="3380" y="1126" class="body">deliverable / limited / not_ready / refused</text>
+  <text x="3380" y="1180" class="mono">VerifiedAnalysisSnapshotV2</text>
+
+  <rect x="3355" y="1240" width="700" height="200" class="anal"/>
+  <text x="3380" y="1278" class="h4">A4 · Analysis Output Envelope｜分析输出合同</text>
+  <text x="3380" y="1314" class="body">已验证 Claims、Data Views、Calculations、Limitations</text>
+  <text x="3380" y="1345" class="body">不含 Vue/CSS/HTML/Markdown 表格或导出实现</text>
+  <text x="3380" y="1376" class="body">not_ready 只能返回 orchestrator，不得直接调用 Execution</text>
+  <text x="3380" y="1414" class="mono">AnalysisOutputEnvelopeV1</text>
+
+  <!-- delivery cards -->
+  <rect x="4145" y="530" width="640" height="190" class="deliv"/>
+  <text x="4170" y="568" class="h4">D1 · Delivery Planner｜交付规划</text>
+  <text x="4170" y="604" class="body">surface：Chat / Artifact / Report Preview / Export</text>
+  <text x="4170" y="635" class="body">section order · block bindings · locale/timezone · degradation</text>
+  <text x="4170" y="666" class="body">只选择已存在 Claim/DataView/Calculation/Citation ID</text>
+  <text x="4170" y="701" class="mono">DeliveryPlanV1</text>
+
+  <rect x="4145" y="750" width="640" height="215" class="deliv"/>
+  <text x="4170" y="788" class="h4">D2 · Answer View Projection｜回答视图</text>
+  <text x="4170" y="824" class="body">narrative · table · metric grid · chart · citation · resource</text>
+  <text x="4170" y="855" class="body">完整引用、限制、来源和安全显示值</text>
+  <text x="4170" y="886" class="body">不得新增事实、补查、重算或二次 Citation 映射</text>
+  <text x="4170" y="940" class="mono">AnswerViewModelV1</text>
+
+  <rect x="4145" y="995" width="640" height="205" class="deliv"/>
+  <text x="4170" y="1033" class="h4">D5 · Live SSE + History｜实时与刷新恢复</text>
+  <text x="4170" y="1069" class="body">done 前最多一个权威 answer_view；content_hash 幂等</text>
+  <text x="4170" y="1100" class="body">message-structured-result.v2 持久化同一 View Model</text>
+  <text x="4170" y="1131" class="body">刷新不重跑 Analysis/Delivery，不从 Markdown 重建</text>
+  <text x="4170" y="1176" class="mono">AnswerViewEvent + MessageStructuredResultV2</text>
+
+  <rect x="4145" y="1230" width="640" height="210" class="deliv"/>
+  <rect x="4620" y="1244" width="135" height="36" rx="18" fill="#c77b19"/><text x="4688" y="1268" text-anchor="middle" class="pill">SEAM ONLY</text>
+  <text x="4170" y="1270" class="h4">D6 · Report Snapshot &amp; Export</text>
+  <text x="4170" y="1306" class="body">一次 ViewModel → 一份 Snapshot → 一份 RenderModel</text>
+  <text x="4170" y="1337" class="body">HTML / PDF / XLSX / CSV 共用 snapshot/render hash</text>
+  <text x="4170" y="1368" class="body">截断表格直接拒绝；报告层不补查数据</text>
+  <text x="4170" y="1414" class="mono">ReportSnapshot + ExportArtifact[]</text>
+
+  <!-- frontend cards -->
+  <rect x="4875" y="530" width="610" height="170" class="card"/>
+  <text x="4900" y="568" class="h4">Typed SSE Consumer｜实时消费</text>
+  <text x="4900" y="604" class="body">start → context → route → retrieval/table</text>
+  <text x="4900" y="635" class="body">→ answer_delta* → citations → answer_view? → done</text>
+  <text x="4900" y="675" class="mono">sseParser.ts → Pinia</text>
+
+  <rect x="4875" y="735" width="610" height="210" class="card"/>
+  <text x="4900" y="773" class="h4">AnswerViewRenderer｜结构化渲染</text>
+  <text x="4900" y="809" class="body">Block Registry 按可判别 kind 选择组件</text>
+  <text x="4900" y="840" class="body">表格完整换行、宽表横向滚动、Citation 胶囊</text>
+  <text x="4900" y="871" class="body">Frontend 不重算 KPI、不解释 DB 字段、不猜表格</text>
+  <text x="4900" y="920" class="mono">same live/history renderer</text>
+
+  <rect x="4875" y="980" width="610" height="200" class="card"/>
+  <text x="4900" y="1018" class="h4">Conversation Persistence｜会话持久化</text>
+  <text x="4900" y="1054" class="body">assistant text + citations + structured_result</text>
+  <text x="4900" y="1085" class="body">session history API → Pinia hydration → Renderer</text>
+  <text x="4900" y="1116" class="body">刷新后引用、表格和回答视图保持一致</text>
+  <text x="4900" y="1156" class="mono">MessageRow.structured_result_json</text>
+
+  <rect x="4875" y="1215" width="610" height="225" class="card"/>
+  <text x="4900" y="1253" class="h4">Report / Admin Consumers｜报表与治理页面</text>
+  <text x="4900" y="1289" class="body">Report Preview / HTML / PDF / XLSX / CSV download</text>
+  <text x="4900" y="1320" class="body">Trace / Comparison / Analysis Shadow / Bad Case / Audit</text>
+  <text x="4900" y="1351" class="body">普通页面只展示安全 Projection；受限数据主动审计读取</text>
+  <text x="4900" y="1400" class="mono">ownership-first + permission states</text>
+
+  <!-- clear contract arrows -->
+  <path d="M675 1045H720V607H765" class="main"/>
+  <text x="695" y="585" class="mono">ChatIngressRequest</text>
+  <path d="M1525 1205H1555V605H1615" class="main"/>
+  <text x="1558" y="585" class="mono">RoutePlan</text>
+  <path d="M2475 1370H2510V607H2565" class="shadow"/>
+  <text x="2490" y="585" class="mono">ResultBatch</text>
+  <path d="M3265 1310H3300V620H3355" class="shadow"/>
+  <text x="3290" y="597" class="mono">Bundle+Decision</text>
+  <path d="M4055 1340H4085V620H4145" class="shadow"/>
+  <text x="4080" y="597" class="mono">AnalysisOutput</text>
+  <path d="M4785 1095H4820V615H4875" class="shadow"/>
+  <text x="4810" y="592" class="mono">AnswerView</text>
+
+  <!-- bounded feedback rail -->
+  <path d="M2915 1440V1510H2045V1440" class="shadow"/>
+  <text x="2480" y="1542" text-anchor="middle" class="body">EvidenceRequirementDelta：最多一轮 · 剩余预算内 · ScopeGrant 不变 · 只选父计划最小子图</text>
+  <path d="M3705 1440V1570H1145V1440" class="future"/>
+  <text x="2440" y="1602" text-anchor="middle" class="body">Analysis.not_ready：只返回 orchestrator 的 bounded replan，不允许 Analysis 直接访问 Execution</text>
+
+  <!-- runtime reality lane -->
+  <rect x="85" y="1640" width="5400" height="330" rx="20" fill="#fbfcfb" stroke="#b9cbc5" stroke-width="2"/>
+  <text x="115" y="1682" class="h3">Runtime Reality｜当前真实切流状态</text>
+  <rect x="115" y="1715" width="135" height="38" rx="19" fill="#23745f"/><text x="183" y="1740" text-anchor="middle" class="pill">CURRENT</text>
+  <text x="275" y="1742" class="h4">权威用户链</text>
+  <rect x="520" y="1705" width="670" height="78" class="route"/>
+  <text x="545" y="1737" class="body">RoutePlan → LegacyExecutionIntentAdapter</text><text x="545" y="1764" class="mono">doc / db / hybrid / chat</text>
+  <path d="M1190 1744H1300" class="main"/>
+  <rect x="1300" y="1705" width="830" height="78" class="exec"/>
+  <text x="1325" y="1737" class="body">AnswerService / DbService / BusinessService</text><text x="1325" y="1764" class="mono">当前唯一真实能力调用</text>
+  <path d="M2130 1744H2240" class="main"/>
+  <rect x="2240" y="1705" width="760" height="78" class="deliv"/>
+  <text x="2265" y="1737" class="body">Legacy Answer / Table / Citation</text><text x="2265" y="1764" class="mono">当前用户可见答案</text>
+  <path d="M3000 1744H3110" class="main"/>
+  <rect x="3110" y="1705" width="730" height="78" class="deliv"/>
+  <text x="3135" y="1737" class="body">SSE + Query Log + Message Store</text><text x="3135" y="1764" class="mono">frontend live/history</text>
+
+  <rect x="115" y="1815" width="135" height="38" rx="19" fill="#c77b19"/><text x="183" y="1840" text-anchor="middle" class="pill">SHADOW</text>
+  <text x="275" y="1842" class="h4">同次结果旁路</text>
+  <rect x="520" y="1805" width="670" height="78" class="exec"/>
+  <text x="545" y="1837" class="body">SingleInvocationBridge</text><text x="545" y="1864" class="mono">复用同一对象，不二次查询/记忆</text>
+  <path d="M1190 1844H1300" class="shadow"/>
+  <rect x="1300" y="1805" width="830" height="78" class="evid"/>
+  <text x="1325" y="1837" class="body">Execution Adapter → Evidence Governance</text><text x="1325" y="1864" class="mono">Comparison + safe Trace</text>
+  <path d="M2130 1844H2240" class="shadow"/>
+  <rect x="2240" y="1805" width="760" height="78" class="anal"/>
+  <text x="2265" y="1837" class="body">Analysis Shadow Runner</text><text x="2265" y="1864" class="mono">Handoff → Candidate → Verify → Snapshot</text>
+  <path d="M3000 1844H3110" class="shadow"/>
+  <rect x="3110" y="1805" width="730" height="78" class="deliv"/>
+  <text x="3135" y="1837" class="body">Delivery Shadow / D5 answer_view</text><text x="3135" y="1864" class="mono">flagged; Legacy output remains compatible</text>
+  <rect x="3940" y="1705" width="1480" height="178" class="gov"/>
+  <text x="3970" y="1742" class="h4">Future D7 · LangGraph Orchestration Adapter</text>
+  <text x="3970" y="1778" class="body">query_routing_node → execution_node → evidence_node → analysis_node → delivery_node</text>
+  <text x="3970" y="1809" class="body">→ persist_delivery_node → emit_delivery_node</text>
+  <text x="3970" y="1840" class="body">仅替换编排机制；DTO/Port、ArtifactRef/hash、outcome、next_action 和控制面保持稳定</text>
+
+  <!-- ingestion -->
+  <text x="70" y="2075" class="h2">2. Knowledge Ingestion｜知识摄取：原始文件 → 结构化内容 → 可检索索引</text>
+  <rect x="55" y="2100" width="5490" height="620" class="frame"/>
+  <rect x="90" y="2150" width="570" height="210" class="exec"/>
+  <text x="120" y="2190" class="h4">I1 · Upload &amp; Security</text>
+  <text x="120" y="2225" class="cn">批量上传与安全校验</text>
+  <text x="120" y="2262" class="body">multipart + kb_id</text><text x="120" y="2292" class="body">类型/大小/文件名/空文件</text>
+  <text x="120" y="2330" class="mono">POST /knowledge-bases/*/documents</text>
+  <path d="M660 2255H710" class="ingest"/>
+  <rect x="710" y="2150" width="570" height="210" class="exec"/>
+  <text x="740" y="2190" class="h4">I2 · Raw Store + State Machine</text>
+  <text x="740" y="2225" class="cn">原始文件与任务状态</text>
+  <text x="740" y="2262" class="body">data/raw_documents · idempotent path</text>
+  <text x="740" y="2292" class="body">uploaded → parsing → processing</text>
+  <text x="740" y="2322" class="mono">ready / needs_ocr / failed</text>
+  <path d="M1280 2255H1330" class="ingest"/>
+  <rect x="1330" y="2130" width="710" height="250" class="exec"/>
+  <text x="1360" y="2170" class="h4">I3 · Parser Router｜解析器路由</text>
+  <text x="1360" y="2207" class="body">PDF：ToUnicode glyph repair → NFKC → selective OCR</text>
+  <text x="1360" y="2237" class="body">DOCX/XLSX：正文 blocks + table raw_matrix/merged_ranges</text>
+  <text x="1360" y="2267" class="body">Markdown：标题层级/列表/引用/代码/表格/行号</text>
+  <text x="1360" y="2297" class="body">TXT/CSV；无可靠文本且 OCR 不可用 → needs_ocr</text>
+  <text x="1360" y="2342" class="mono">ParsedDocument(blocks + tables)</text>
+  <path d="M2040 2255H2090" class="ingest"/>
+  <rect x="2090" y="2130" width="690" height="250" class="exec"/>
+  <text x="2120" y="2170" class="h4">I4 · Structure &amp; Preprocess</text>
+  <text x="2120" y="2205" class="cn">结构化与表格预处理</text>
+  <text x="2120" y="2242" class="body">表头/标题识别 · 合并单元格向下填充</text>
+  <text x="2120" y="2272" class="body">Markdown heading path / source line range</text>
+  <text x="2120" y="2302" class="body">表格预处理必须早于切块，否则共享指标丢失</text>
+  <text x="2120" y="2342" class="mono">structured blocks + normalized tables</text>
+  <path d="M2780 2255H2830" class="ingest"/>
+  <rect x="2830" y="2130" width="690" height="250" class="exec"/>
+  <text x="2860" y="2170" class="h4">I5 · Chunk + Table-to-Text</text>
+  <text x="2860" y="2205" class="cn">结构化切片与表格文本化</text>
+  <text x="2860" y="2242" class="body">prose / heading-aware / list / code / table row</text>
+  <text x="2860" y="2272" class="body">重复标题上下文 · 受限 overlap · source locator</text>
+  <text x="2860" y="2302" class="body">每张表始终产 table_text，TableFact 失败也可检索</text>
+  <text x="2860" y="2342" class="mono">Chunk[] + source spans</text>
+  <path d="M3520 2255H3570" class="ingest"/>
+  <rect x="3570" y="2150" width="570" height="210" class="exec"/>
+  <text x="3600" y="2190" class="h4">I6 · Quality Gate</text>
+  <text x="3600" y="2225" class="cn">切片质量闸</text>
+  <text x="3600" y="2262" class="body">drop tiny / duplicate vector chunks</text>
+  <text x="3600" y="2292" class="body">不删除 TableFact</text>
+  <text x="3600" y="2330" class="mono">NO_TEXT_EVIDENCE → failed</text>
+  <path d="M4140 2255H4190" class="ingest"/>
+  <rect x="4190" y="2130" width="710" height="250" class="exec"/>
+  <text x="4220" y="2170" class="h4">I7 · Derived Index Build</text>
+  <text x="4220" y="2205" class="cn">派生索引重建</text>
+  <text x="4220" y="2242" class="body">Embedding → Vector upsert（delete_by_file 幂等）</text>
+  <text x="4220" y="2272" class="body">Table signature → registry → inference → confidence</text>
+  <text x="4220" y="2302" class="body">auto_accept / review queue / fallback_text</text>
+  <text x="4220" y="2342" class="mono">VectorRecord + TableFact</text>
+  <path d="M4900 2255H4950" class="ingest"/>
+  <rect x="4950" y="2150" width="530" height="210" class="exec"/>
+  <text x="4980" y="2190" class="h4">I8 · Index Lifecycle</text>
+  <text x="4980" y="2225" class="cn">索引版本与激活</text>
+  <text x="4980" y="2262" class="body">staging → rebuild → activate</text>
+  <text x="4980" y="2292" class="body">active version binds retrieval</text>
+  <text x="4980" y="2330" class="mono">IndexVersion + release provenance</text>
+
+  <rect x="90" y="2420" width="5390" height="250" rx="18" fill="#f2f7f5" stroke="#b8cdc6" stroke-width="2"/>
+  <text x="120" y="2462" class="h4">Ingestion branch flows｜摄取分支与终态</text>
+  <text x="120" y="2503" class="body">表格映射：signature → ApprovedMapping Registry 命中即复用；未命中 → schema inference → confidence gate → TableFact 或 Review Queue / fallback_text</text>
+  <text x="120" y="2540" class="body">人工审核：needs_review → 人工确认一次 → registry；同型表“学一次、多次复用”，不为单文件硬编码解析规则。</text>
+  <text x="120" y="2577" class="body">终态：任务显式写回 Store；历史 uploaded/5% 残留由 reconciliation dry-run → apply 审计修复；新解析策略只影响重新处理或重新上传。</text>
+  <text x="120" y="2614" class="body">不变量：只迁移原始资产，Chunk/Vector/TableFact/Cache 必须重建；无可检索文本不能静默 ready。</text>
+
+  <!-- stores aligned to layers -->
+  <text x="70" y="2780" class="h2">3. Governed Data Plane &amp; Operations｜受治理数据平面、观测与离线飞轮</text>
+  <rect x="55" y="2805" width="5490" height="500" class="frame"/>
+  <rect x="90" y="2850" width="920" height="390" class="store"/>
+  <text x="120" y="2892" class="h4">Application State SQLite｜应用控制库</text>
+  <text x="120" y="2932" class="body">KnowledgeBase / IngestionJob / IngestLog / VectorRecord</text>
+  <text x="120" y="2965" class="body">ApprovedMapping / PendingReview / TableFact / IndexVersion</text>
+  <text x="120" y="2998" class="body">User / AuthSession / Session / Message / Preference</text>
+  <text x="120" y="3031" class="body">PendingRouteState / Report / ExportArtifact / Outbox</text>
+  <text x="120" y="3064" class="body">BadCase / Dataset / Experiment / Comparisons / Reviews</text>
+  <line x1="120" y1="3090" x2="980" y2="3090" class="line"/>
+  <text x="120" y="3125" class="mono">SQLAlchemy + Alembic · ownership-first reads</text>
+  <text x="120" y="3160" class="small">会话刷新、任务状态、报表和治理记录的持久真相</text>
+
+  <rect x="1040" y="2850" width="760" height="390" class="store"/>
+  <text x="1070" y="2892" class="h4">Knowledge Stores｜知识数据</text>
+  <text x="1070" y="2932" class="body">Raw File Store：原始文件</text>
+  <text x="1070" y="2965" class="body">Vector Store：SQLite / in-memory / Qdrant seam</text>
+  <text x="1070" y="2998" class="body">TableFact Repository：结构化表事实</text>
+  <text x="1070" y="3031" class="body">IndexVersion：staging / active</text>
+  <text x="1070" y="3072" class="mono">kb_id + file_id + source locator</text>
+  <text x="1070" y="3112" class="small">Execution 只能通过授权检索能力访问</text>
+
+  <rect x="1830" y="2850" width="700" height="390" class="store"/>
+  <text x="1860" y="2892" class="h4">Governed Business Sources</text>
+  <text x="1860" y="2922" class="cn">受治理业务数据库</text>
+  <text x="1860" y="2965" class="body">MySQL / Oracle adapters</text>
+  <text x="1860" y="2998" class="body">Query Catalog + parameter binding</text>
+  <text x="1860" y="3031" class="body">read-only / non-root / safe DB slots</text>
+  <text x="1860" y="3064" class="body">row/field policy + data cutoff</text>
+  <text x="1860" y="3110" class="mono">模型不能生成无限制 SQL</text>
+
+  <rect x="2560" y="2850" width="700" height="390" class="store"/>
+  <text x="2590" y="2892" class="h4">Model &amp; Infrastructure Ports</text>
+  <text x="2590" y="2922" class="cn">模型与可替换基础设施</text>
+  <text x="2590" y="2965" class="body">Embedding：hash / sentence-transformers</text>
+  <text x="2590" y="2998" class="body">Rerank：cross-encoder seam</text>
+  <text x="2590" y="3031" class="body">Generator：Extractive default / configured GLM</text>
+  <text x="2590" y="3064" class="body">OCR：optional provider</text>
+  <text x="2590" y="3110" class="mono">Domain depends on protocols, not SDKs</text>
+
+  <rect x="3290" y="2850" width="920" height="390" class="gov"/>
+  <text x="3320" y="2892" class="h4">Observability &amp; Restricted Replay｜运行观测</text>
+  <text x="3320" y="2932" class="body">Query Log · Span · Audit · Lineage · Export Health</text>
+  <text x="3320" y="2965" class="body">Execution-Evidence Comparison · Analysis Shadow Comparison</text>
+  <text x="3320" y="2998" class="body">request_id / trace_id 关联；普通视图只含 ref/hash/count/reason</text>
+  <text x="3320" y="3031" class="body">Restricted Replay：AES-GCM + capability/purpose/TTL/audit</text>
+  <text x="3320" y="3064" class="body">受限读取 audit-before-disclosure，不进入普通 checkpoint</text>
+  <text x="3320" y="3110" class="mono">Admin Trace / Comparison / Analysis Review</text>
+
+  <rect x="4240" y="2850" width="1240" height="390" class="gov"/>
+  <text x="4270" y="2892" class="h4">Offline Quality Flywheel｜离线质量闭环</text>
+  <text x="4270" y="2932" class="body">异常请求 / evidence conflict / terminal failure → Bad Candidate</text>
+  <text x="4270" y="2965" class="body">人工复核：reject / 标注根因 / 正确结果 / 复现方式 / promote</text>
+  <text x="4270" y="2998" class="body">train candidate 与 frozen eval 严格隔离：exact / normalized / Jaccard ≥ 0.8 BLOCK</text>
+  <text x="4270" y="3031" class="body">Regression Gate → Owner approval → Release / Feature Flag / rollback</text>
+  <text x="4270" y="3064" class="body">离线飞轮永不读取或控制线上实时路径，未经人工批准不进入训练集</text>
+  <text x="4270" y="3110" class="mono">Bad Case → Human Review → Eval → Release Gate</text>
+
+  <!-- vertical store buses -->
+  <path d="M395 1420V2760H550V2850" class="persist"/>
+  <path d="M2045 1440V2760H1420V2850" class="persist"/>
+  <path d="M2280 975V2740H2180V2850" class="persist"/>
+  <path d="M2915 1440V2720H3640V2850" class="govern"/>
+  <path d="M3705 1440V2690H3810V2850" class="govern"/>
+  <path d="M4465 1440V2760H550V2850" class="persist"/>
+  <path d="M5215 2360V2780H1420V2850" class="persist"/>
+
+  <!-- physical architecture and control plane -->
+  <rect x="55" y="3280" width="4050" height="90" rx="16" fill="#f2f7f5" stroke="#b8cdc6" stroke-width="2"/>
+  <text x="85" y="3318" class="h4">Physical Code Architecture｜代码分层与运行时五层正交</text>
+  <text x="85" y="3352" class="body">API → Application → Domain；Infrastructure 实现 Domain Ports，由 Container/Registry/Factory 装配。目录层回答“代码依赖”，五层主链回答“业务数据流转”。</text>
+  <rect x="4135" y="3280" width="1410" height="90" rx="16" fill="#f7f2fb" stroke="#9c82b7" stroke-width="2"/>
+  <text x="4165" y="3318" class="h4">Checkpoint-safe State｜未来图状态</text>
+  <text x="4165" y="3352" class="body">仅保存 ArtifactRef/hash/lifecycle/next_action/reason/safe_error；不保存 Query、客户行、SQL、Prompt、凭据或完整 Evidence。</text>
+
+  <rect x="55" y="3395" width="5490" height="78" rx="18" fill="#173f36"/>
+  <text x="85" y="3427" style="font:700 20px 'Segoe UI','Microsoft YaHei',sans-serif;fill:#fff">Mandatory Cross-Cutting Control Plane｜所有路径不可绕过</text>
+  <text x="85" y="3457" class="sub" style="font-size:14px">Authentication · RBAC · Capability Allowlist · ScopeGrant · Source/Entity/KB Binding · Row/Field Policy · Read-only DB · Runtime Profile Isolation · Budget · Audit/Trace · Release/Index/Artifact Provenance · Evidence Verification</text>
+</svg>

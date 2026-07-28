@@ -29,6 +29,7 @@ export const navGroups: NavGroup[] = [
       { label: "检索效果分析", to: "/admin/retrieval-analysis", icon: "gauge", ready: true },
       { label: "检索测试", to: "/admin/retrieval-debug", icon: "search", ready: true },
       { label: "模型参数实验", to: "/admin/model-experiments", icon: "flask", ready: true },
+      { label: "交付预览", to: "/admin/delivery-preview", icon: "file", ready: true },
     ],
   },
   {

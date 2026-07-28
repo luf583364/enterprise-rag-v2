@@ -18,6 +18,7 @@ export interface AdminFile {
   kb_id: string;
   filename: string;
   content_type: string;
+  size_bytes?: number | null;
   status: string;
   enabled: boolean;
   error: string | null;

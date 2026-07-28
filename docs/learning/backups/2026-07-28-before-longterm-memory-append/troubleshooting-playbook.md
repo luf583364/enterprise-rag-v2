@@ -1,0 +1,238 @@
+## 2026-07-03 Gate placeholder tests cannot be fixed by removing skip only
+
+- Observation: some skipped phase-gate tests contained only `raise AssertionError("spec placeholder ...")`; removing skip alone makes them fail immediately.
+- Root cause: gate files mix contract pins and acceptance specs. A pure placeholder body is not an executable assertion.
+- Fix: apply the 2026-07-02 ruling: replace pure placeholder bodies with real flows implementing the docstring; for contract pins with executable assertions, only remove skip and do not edit assertions.
+- Verification: P1-P4, P7, and P8 gates reached zero fail; the ruling is recorded in `docs/reports/BLOCKERS.md`.
+- Next check first: classify each skipped test as "pure placeholder body" or "executable contract pin" before editing.
+- Related: `docs/reports/BLOCKERS.md` / `apps/api/app/tests/test_gate_p*.py`
+
+## 2026-07-03 Windows console CJK JSON body can break curl parsing
+
+- Observation: `curl -d '...'` with Chinese JSON body returned a body parsing error, while ASCII payloads on the same endpoint worked.
+- Root cause: Git-Bash/Windows console argument encoding, not FastAPI business logic.
+- Fix: write the JSON body to a file and send it with `curl --data-binary @file.json`.
+- Verification: P1 manual validation completed CJK payload requests using this method.
+- Next check first: when only Chinese request bodies fail on Windows, retry with `--data-binary @file.json` before debugging backend parsing.
+- Related: `docs/reports/p1_report.md`
+
+## 2026-07-06 Tests inherited root .env and touched the real SQLite demo DB
+
+- Observation: document API tests unexpectedly returned duplicate KB conflicts and used `SqliteKnowledgeRegistry` during a test run.
+- Root cause: `conftest.py` pinned `APP_ENV=test` and FF flags, but did not override `PERSISTENCE_BACKEND` / `DATABASE_URL`, so root `.env` could still route tests to `data/app.db`.
+- Fix: in `apps/api/app/tests/conftest.py`, force `PERSISTENCE_BACKEND=memory` and `DATABASE_URL=sqlite:///:memory:` for every test.
+- Verification: D0-D3 focused tests reached `28 passed`; backend full suite reached `250 passed, 8 skipped`.
+- Next check first: when test state leaks across cases or KB creation is unexpectedly duplicate, inspect persistence backend and database URL before changing application code.
+- Related: `apps/api/app/tests/conftest.py` / `apps/api/app/tests/test_documents_api.py`
+
+## 2026-07-07 Database exception bypasses audit recording
+
+- Phenomenon: Full-system smoke test on a fresh DB ran 70 PASS / 2 FAIL; one failure was a real defect: when a database query hit a real connection failure (not a handled business error), the system returned a refusal but wrote no audit row. No trace, latency 16ms, then the query disappeared.
+- Root cause: Real Oracle/MySQL executors let raw driver exceptions escape. `db_service.execute()` only caught `SqlExecutionError`, so a live driver.connect() failure bypassed `_record_audit()` entirely. InMemory executor never raised driver exceptions, so this latent defect was invisible in unit tests.
+- Fix: Two layers—executors wrap any driver exception into `SqlExecutionError` (oracle_execution_failed / mysql_execution_failed); db_service adds a final audit-boundary except block that logs the stack, writes outcome=error reason=executor_failure, and returns standard refusal text.
+- Verification: Same order query after fix writes audit row (outcome=error, reason=oracle_execution_failed, slot_keys=[order_no], release_id stamped) and returns real refusal text. Smoke verify-restart: 7/7 PASS.
+- Next check first: If a query returns a refusal but audit.jsonl has no row for it, check if executors are catching all driver exceptions (Oracle socket timeout? MySQL auth failure?). If audit is empty for a failed query, the problem is audit-boundary bypass, not business logic.
+- Related: `apps/api/app/application/db_service.py` / `apps/api/app/infrastructure/db/oracle_executor.py` / `apps/api/app/infrastructure/db/mysql_executor.py` / `apps/api/app/tests/test_db_and_routing.py`
+
+## 2026-07-07 Offline experiment behavioral tracks pollute live audit logs
+
+- Phenomenon: Full-system smoke test showed 36 of 37 audit rows in the live audit.jsonl belonged to experiment runs (offline behavioral tracking). The live system had no pollution gate; experiments and production audits shared the same outbox and logger.
+- Root cause: `ExperimentService.run_offline()` swapped the sink to `NullSink` AFTER `Container.__init__()` had already handed the real sink and outbox to `DbService`. The container initialization happened before "offline mode" was known, so the real sink was already in flight in DbService.
+- Fix: New `_offline_container()` method rebuilds the entire service layer with `NullSink` and `outbox=None`, so every offline audit path (db_service.execute → audit record → outbox) is a dead end. The real sink is never handed to offline db_service.
+- Verification: Full experiment run leaves audit.jsonl byte-identical (38 -> 38 lines). Smoke verify-restart: 7/7 PASS. No pollution.
+- Next check first: If live audit.jsonl contains rows you did not expect, grep for `experiment` in the code path. Check if the audit sink was set *after* the service was initialized. Audit isolation must be structural (rebuild the container), not syntactic (swap a flag).
+- Related: `apps/api/app/application/experiment_service.py` / `apps/api/app/tests/test_retrieval_experiments.py`
+
+## 2026-07-08 Multi-turn follow-up loses topic — evidence found but answer is empty or off-topic
+
+- Phenomenon: A terse follow-up ("分别有哪些型号") after a substantive turn returned an empty/wrong answer with citations still attached. A first fix (topic inheritance in `resolve_context`) was applied and verified with unit tests, but the user reported it was still broken on the next similar question ("分别有哪些牌号").
+- Root cause: three independent bottlenecks in the same pipeline, not one — (1) `resolve_context` only inherited topic for four narrow regex patterns; a subject-less follow-up fell through to `new_question` with no inheritance; (2) once topic inheritance was fixed, the retrieval evidence builder (`planner.py._evidence_from_fact`) assembled text from `company+product_model+specification` and silently dropped `row_text`, the only field carrying the "牌号" the user actually asked about; (3) the LLM intermittently generated empty text for table-heavy grounded prompts regardless of (1)/(2), a wrong-inputs symptom that superficially looked identical to a wrong-retrieval symptom.
+- Fix: layered — deterministic subject-less-follow-up detector in the resolver (folds prior topic + company into the query); prefer `row_text` in evidence assembly; add a deterministic table-aggregation path in `chat_service.py` that answers "list model/grade" questions directly from full evidence instead of trusting the generator.
+- Verification: new resolver unit tests (screenshot case + variants + a regression guard for self-contained questions); cross-checked evidence assembly and the aggregated answer against the real `data/app.db` table facts, output matched the source spreadsheet exactly.
+- Next check first: when a multi-turn answer is empty/wrong but citations exist, don't assume it's one bug — check independently whether (a) `standalone_query` actually contains the prior topic, (b) the evidence text actually contains the field being asked about, and (c) the generator's raw output for that exact grounded prompt is non-empty. A "second fix that doesn't work" after a real first fix is often bottleneck #2 or #3, not a failed #1.
+- Related: `apps/api/app/domain/context/resolver.py` / `apps/api/app/domain/retrieval/planner.py` / `apps/api/app/application/chat_service.py` / `apps/api/app/tests/test_context_resolver.py`
+
+## 2026-07-09 GLM thinking mode silently eats max_tokens and truncates the answer
+
+- Phenomenon: grounded doc answers cut off mid-sentence ("介绍一下东华能源" stopped at ~150 chars) after a ~35s wait; retrieval was correct (route=doc, right docs cited), not refused, no error. User suspected top_k / retrieval.
+- Root cause: `GLM_MODEL=glm-5.1` is a thinking model. It streams `reasoning_content` (thinking) that our SSE delta parser (`_extract_glm_delta_text`) ignores — but those reasoning tokens still count against `max_tokens`. On an open-ended answer, thinking consumed most of the 1500-token budget and the visible answer hit the cap mid-content. The 35s was the thinking time.
+- Diagnosis method (do this, don't guess): fire a live A/B with the configured key+model, measuring reasoning_content chars vs content chars vs finish_reason. Prompt "用200字介绍北京", max_tokens=1500: thinking ON → 23.3s, reasoning=1605, content=200; `thinking:{type:disabled}` → 11.1s, reasoning=0, content=252. The tell in the query log: truncation length varied per request (151 vs 240 chars) ⇒ dynamic budget drain, not a fixed max_tokens cutoff (which truncates at a constant token count) and not a stream drop (that would raise).
+- Fix: `GLMConfig.thinking_type` + `_apply_thinking(body, type)` sending `{"thinking":{"type":"disabled"}}`; set `thinking_type: disabled` + `max_tokens 1500→2048` on the glm config. NOT just raising max_tokens (that keeps the 35s think). Verified end-to-end: same query 35s/~150 chars truncated → 22s/1292 chars ending in 。
+- Next check first: answer short/slow/mid-sentence with retrieval fine → check if the model is a reasoning/thinking model and whether reasoning_content is present; measure its token share before touching max_tokens or top_k. `thinking:disabled` is accepted by glm-5.1 and glm-4-flash. Requires backend restart.
+- Related: `apps/api/app/infrastructure/llm/generator.py` (`_apply_thinking`, `_extract_glm_delta_text`) / `factory.py` / `config/application.local.yaml` / `app/tests/test_llm_streaming.py`
+
+## 2026-07-09 Oracle thin-mode incompatibility masquerades as "未查到匹配记录"
+
+- Phenomenon: every order query (route=db, slot extracted correctly) returned "未查到匹配记录" as if the order didn't exist. But the audit log showed `outcome=error, reason=oracle_execution_failed` for the same requests — never a zero-row success.
+- Root cause (two layers): (1) the dev Oracle servers (diss2 / dheexp) are too old for python-oracledb *thin* mode — connect fails with `DPY-3010`; thick mode needs an Instant Client dir via `oracle_client_lib_dir`, which was unset. (2) `chat_service._db_answer_text` had no branch for executor-failure warning codes, so `oracle_execution_failed` fell through to the empty-rows text — a connection failure shown as "no data".
+- Fix: `_has_execution_failure(warnings)` → honest "数据库查询失败（连接或执行错误）…" instead of the no-rows text; added `oracle_client_lib_dir: ${ORACLE_CLIENT_LIB_DIR}` to both DB slots (empty=thin, set=thick). Display half verified by test; thick-mode connect needs a user-side Instant Client download.
+- Next check first: order query says "未查到匹配记录" → grep `logs/query_log/audit.jsonl` for that request's `reason`. `oracle_execution_failed`/`*_execution_failed` = the DB never executed (connection/driver), NOT an empty result; check thin-vs-thick and DPY error codes before suspecting the data.
+- Related: `apps/api/app/application/chat_service.py` (`_db_answer_text`, `_has_execution_failure`) / `apps/api/app/infrastructure/db/oracle_executor.py` / `config/application.local.yaml`
+## 2026-07-10｜Reranker 覆写 score 导致覆盖阈值语义漂移
+
+- 现象：来源覆盖选择使用相对分数门槛时，接入 cross-encoder 后候选来源可能被异常放大或过滤，排序本身看似正常。
+- 根因：reranker 把 `EvidenceItem.score` 从原始检索相似度覆写为 logit；CoverageSelector 又把同一字段当原始相关度做覆盖资格判断，一个字段承担了两个分数语义。
+- 修复：新增并保留 `retrieval_score`；覆盖资格使用原始检索分数，最终排序继续使用 rerank 后的 `score`。
+- 验证：Batch 3 的 retrieval coverage 专项与全量 API 回归通过，提交 `e2e1033`。
+- 下次优先检查：接入新 reranker 后若来源覆盖变化，先核对分数字段是否被覆写，以及阈值比较使用的是哪一阶段的分数。
+- 关联：`domain/retrieval/evidence.py` / `planner.py` / `selection.py` / `test_retrieval_coverage.py`
+## 2026-07-14—远距离历史追问不能只依赖最近窗口
+
+- 现象：用户询问“第一个问题是什么”“上一个问题问了什么”时，早期轮次滑出最近五轮窗口，回答为空、错误或被误路由到检索。
+- 根因：元问题未被 resolver/rewriter/router 作为独立意图处理；普通对话窗口本身并不保存全量会话。
+- 修复：由 `ConversationQueryAgent` 生成 `QueryPlan`，history recall 交给 `ConversationHistoryExecutor` 在全量 `request.history` 中按 first/previous/ordinal 定位，并显式跳过 router/retrieval。
+- 验证：`test_history_recall_uses_full_history_and_skips_router_and_retrieval` 等回归通过；真实服务三类元问题返回原始历史文本、零检索命中和空 citations。
+- 下次优先检查：多轮回答异常时，先区分是“历史记录定位”还是“需要事实检索”；前者不应送入 RAG。
+- 关联：`apps/api/app/domain/context/history_executor.py` / `apps/api/app/domain/context/agent.py` / `apps/api/app/tests/test_history_executor.py`
+
+## 2026-07-15｜登录路由空白：异步认证探测异常中断导航
+
+- 现象：浏览器已进入 `/login`，主框架正常，但登录正文完全空白。
+- 根因：异步路由守卫等待 `auth.initialize()`；`/api/auth/me` 网络异常被继续抛出，导航未完成，登录组件没有挂载。
+- 修复：会话探测失败转为“未登录 + 可见连接错误”，初始化 Promise 正常完成；真实登录动作仍保留错误抛出。
+- 验证：新增网络失败回归测试；前端全量测试、typecheck、ESLint 和 build 通过，后续截图显示登录表单已恢复。
+- 下次优先检查：URL 正确但路由正文不渲染时，先检查异步 `beforeEach` Promise 是否 rejected，不要先猜 CSS。
+- 关联：`apps/web/src/stores/auth.ts` / `apps/web/src/stores/auth.test.ts` / `apps/web/src/router/index.ts`
+
+## 2026-07-15｜登录 HTTP 500：create_all 已建表但 Alembic 版本滞后
+
+- 现象：正确/错误密码都返回 HTTP 500；`/api/auth/me` 的未登录 401 正常。
+- 根因：真实 `app.db` 的 Alembic 版本停在 0001，但 ORM 已读取 0010 的用户字段；`create_all()` 建出了部分新表，却不会为已有 `users` 表补列，形成半升级结构。
+- 修复：先用 SQLite backup API 备份并 `quick_check`，将 0003–0005 改为可跳过已有对象，再完整执行 Alembic 到 0010。
+- 验证：用户/Workspace/报告/知识元数据字段齐全，数据库 `quick_check=ok`；不存在账号登录返回 401，管理员记录启用且失败次数未增加。
+- 下次优先检查：ORM 登录或查询突然 500 且模型刚加字段时，先对比 `alembic_version`、`PRAGMA table_info` 和模型，不要用 `create_all()` 代替迁移。
+- 关联：`apps/api/alembic/versions/20260714_0003_report_service.py` 至 `20260715_0010_user_profile_fields.py` / `data/backups/app_pre_alembic_0010_20260715_194447.db`
+
+## 2026-07-16｜检索命中但模型声称未找到，且 Bad Case 漏收集
+
+- 现象：知识库检索已返回相关文档和引用，回答却显示“未在知识库中找到”；管理端 Pending Bad Case 仍为空。
+- 根因：grounded prompt 不能保证模型服从；旧候选规则只识别拒绝、零命中、截断等状态，没有 Evidence/Answer 矛盾原因码，错误答案和治理回流同时漏检。
+- 修复：确定性识别“有 Evidence 却否认存在”，输出前回退 extractive answer；Query Log 写 `EVIDENCE_ANSWER_CONTRADICTION`，ChatService 自动捕获为 pending `evidence_answer_conflict`，必须人工审核。
+- 验证：`test_answer_service_replaces_false_no_answer_when_evidence_exists`、`test_evidence_answer_conflict_is_auto_captured_as_pending_review` 通过；后端全量 721 passed / 8 skipped。
+- 下次优先检查：出现“未找到”但页面有引用时，依次核对 EvidencePack、原始模型文本、Query Log `reason_codes` 和 Pending BadCaseStore，不要先调 Top-K 或补特殊问句。
+- 关联：`apps/api/app/application/answer_service.py` / `chat_service.py` / `api/observability.py` / `test_retrieval_answer.py` / `test_observability.py`
+
+## 2026-07-20｜Windows Pytest 临时目录 ACL 导致 tmp_path 全部 setup 失败
+
+- 现象：Replay/SQLite 测试在业务断言前报 `PermissionError [WinError 5]`，目标为默认 `%TEMP%\pytest-of-<user>` 或遗留 `.pytest-*` 目录；不使用 `tmp_path` 的同组测试正常。
+- 根因：当前受控 Windows 环境对 Pytest 默认临时根和部分遗留测试目录拒绝访问，失败发生在 fixture setup，不是 SQLite、Replay 或业务代码。
+- 修复：把 `--basetemp` 显式指向本次任务已授权、隔离且可写的目录；不要通过删除未知遗留目录或放宽全局 ACL 绕过。
+- 验证：Restricted Replay/Access/Ingress 专项 15 项通过；随后同一策略下后端全量 `975 passed, 39 skipped`。
+- 下次优先检查：大量 `tmp_path` 用例同时 setup 失败时，先看异常路径和权限；若无临时目录用例仍绿，先切换受控 `--basetemp`，再判断业务回归。
+- 关联：`test_restricted_replay_store.py` / `test_replay_access_service.py` / `test_restricted_replay_runtime.py` / QR-08 全量回归记录
+
+## 2026-07-21｜持久化模式与已开启会话能力不匹配导致 404/503
+
+- 现象：改成 `PERSISTENCE_BACKEND=memory` 后，`POST /api/sessions/dialogue-default/messages` 持续 404，随后 `/api/chat` 返回 503/404；生成 release manifest 后仍不恢复。
+- 根因：server session memory、Restricted Replay 和 PendingRouteState 已开启，但 memory 模式不创建 actor-owned SQLite session/replay/pending store；`dialogue-default` 也不是服务端拥有的真实会话。release manifest 只记录 provenance，不负责启动服务或建会话。
+- 修复：恢复 `PERSISTENCE_BACKEND=sqlite`，确认 `DATABASE_URL` 后重启 API，通过会话 API 创建 `session-<uuid>`，再使用该 ID 写消息和聊天。
+- 验证：运行日志由 session 404/chat 503 变为 session message `201 Created`、chat `200 OK`，前端产生真实会话条目。
+- 下次优先检查：session/chat 同时失败时先核对 persistence、server-memory/replay/pending 依赖和 session ownership；不要先创建 release 快照或把 404 当成 RAG 检索失败。
+- 关联：`apps/api/app/application/container.py` / `apps/api/app/api/sessions.py` / `.env` / session-memory 与 rollback tests
+
+## 2026-07-21｜活动/暂存集合语义缺失导致 Chunk 误报为 0
+
+- 现象：文件任务显示 100%/已解析，但文件列表文本切片为 0；任务中心没有失败原因。
+- 根因：旧管理投影只统计活动集合；目标文件的物理 Chunk 最初只在 `kb_pdf_staging`，后续又在 `kb_default` 与 staging 同时存在。job 状态、物理存储、active index 和 retrievable 被错误合并成一个数。
+- 修复：新增只读 runtime snapshot，分别输出 `activeChunkCount`、`storedChunkCount`、`uniqueChunkCount` 和 `collectionStats`，由后端统一派生 staged_only/multi_collection/retrievable。
+- 验证：专项后端 5 passed、管理端回归 24 passed、前端专项 4 passed；TestClient 200 并返回目标文件 active=13、stored=26、unique=13。
+- 下次优先检查：看到 job ready + chunk 0 时，依次核对 active index version、collection role、按 file_id 的物理行和跨集合去重；不要直接判定文件没解析或只改前端数字。
+- 关联：`knowledge_base_runtime_service.py` / `knowledge_base_runtime_snapshot_v1.md` / `test_knowledge_base_runtime_console.py` / `KnowledgeBasesPage.test.ts`
+
+## 2026-07-21｜数据库结果在临时表与最终证据中重复渲染
+
+- 现象：同一订单查询返回一条记录，但页面连续出现两张内容相同的 `sales_order` 表。
+- 根因：执行阶段的 raw/provisional table event 与最终 evidence/result 都被当作 answer-facing 结果渲染，前端缺少唯一投影选择；不是数据库返回了两行。
+- 修复：表格展示统一消费 `apply_result_policy` 后的最终 `DbResultDTO`，Catalog 提供标题/字段/格式；前端只保留最终结构化表，optional presentation 缺失时兼容旧事件。
+- 验证：`test_table_presentation_v1.py`、`test_evidence_table_answer.py`、DynamicResultTable/MessageBubble 相关回归及前端全量 134 tests 通过。
+- 下次优先检查：页面重复但表内 row count 正常时，先按 SSE event/answer projection 追踪是否同一 result_id 被两个 renderer 消费，不要先查 SQL join 或做行去重。
+- 关联：`apps/api/app/domain/db/table_presentation.py` / `domain/generation/evidence_table.py` / `apps/web/src/components/DynamicResultTable.vue`
+
+## 2026-07-22｜Chunk 已生成但摄取任务仍停在 uploaded / 5%
+
+- 现象：文件已有 active Chunk，任务中心也像是执行完成，但持久化记录和管理页仍显示 `uploaded / 5%`。
+- 根因：同步流程先把初始 job 写入 SQLite，后续只更新另一份内存 job；执行器返回的最终 `result.job` 没有回写。异步路径也缺少统一的最终幂等收口。
+- 修复：同步和异步路径都持久化 final job；增加默认 dry-run 的 reconciliation，只处理超过宽限期、无 error/failure 且已有 active Chunk 的 stale 工作态，staging-only 不改成 ready，并追加审计记录。
+- 验证：`test_ingestion_status_reconciliation.py` 3 个用例通过，并纳入最终后端全量 `1158 passed`。
+- 下次优先检查：先对比初始 job、执行器返回的 final job、SQLite 当前记录和 active/staging Chunk；不要只改前端进度，也不要把 staging-only 当成可检索完成。
+- 关联：`apps/api/app/application/ingestion_status_reconciliation.py` / `scripts/migration/reconcile_ingestion_statuses.py` / `docs/plans/2026-07-22-ingestion-status-reconciliation-design.md`
+
+## 2026-07-22｜实时表格正常但刷新会话后结构化结果消失
+
+- 现象：本轮 SSE/页面能显示数据库表格，刷新或重新进入会话后只剩文本，表格消失。
+- 根因：SSE 和 Pinia 保存的是瞬时展示状态；durable message 只保存 text/citations/request id，没有保存最终结构化结果。
+- 修复：消息增加 nullable、版本化的 `structured_result`，使用有序 typed blocks 保存最终水合快照；实时流、当前页面状态和持久化恢复各自承担单一职责。
+- 验证：相关 session/store/chat 用例纳入最终后端全量回归；旧消息因字段可空保持兼容。
+- 下次优先检查：确认 final message 写入与读取是否都携带相同合同版本的 structured blocks；不要用重放 SSE 或前端缓存代替持久化。
+- 关联：`docs/api/message_structured_result_v1.md` / `apps/api/alembic/versions/20260722_0017_message_structured_result.py` / `docs/plans/2026-07-22-structured-message-persistence-design.md`
+## 2026-07-23 相对时间问答命中文档日期错误
+
+- 现象：用户问“昨天的知识总结”，回答却引用 `2026-07-20` 等相似旧文档。
+- 根因：相对时间只在理解/回答层被解释，没有稳定进入知识检索过滤；文件名日期没有作为执行层约束。
+- 修复：新增知识检索时间范围解析，检索前按文件名日期受控过滤；目标日期无文档时 fail-closed。
+- 验证：相对时间知识检索 focused `51 passed in 10.71s`。
+- 下次优先检查：看 Trace 中 reference date、period_start/period_end、retrieval filter 和命中文件名，而不是先怀疑系统时钟。
+- 关联：`apps/api/app/domain/retrieval/time_scope.py` / `apps/api/app/application/retrieval_service.py` / `apps/api/app/tests/test_retrieval_answer.py`
+
+## 2026-07-23 Windows 缺少 tzdata 导致 RoutePlan 构建失败
+
+- 现象：后端日志抛 `ZoneInfoNotFoundError: No time zone found with key Asia/Shanghai`，前端显示“当前请求无法通过受治理路由校验”。
+- 根因：Windows Python 环境缺少 IANA timezone 数据包 `tzdata`；路由规划在 `_time_reference_date` 取用户时区时崩溃。
+- 修复：补齐 `tzdata` 依赖并增加 timezone fallback，避免环境缺失变成业务路由失败。
+- 验证：重启后 route plan 不再因 `Asia/Shanghai` 抛异常；相关路由/时间回归通过。
+- 下次优先检查：Windows 上出现时区相关 RoutePlan build failed 时，先检查 `tzdata` 和 ZoneInfo fallback。
+- 关联：`apps/api/pyproject.toml` / `apps/api/app/application/goal_routing_service.py`
+
+## 2026-07-23 旧知识库选择残留拦截 business-only 查询
+
+- 现象：精确订单号查询被拒绝为“无法进入受治理执行范围”，即使用户切到经营数据。
+- 根因：legacy execution intent adapter 把旧 KB 选择当作必须满足的资源 intent，拿它校验 business route grant，产生 `SCOPE_GRANT_RESOURCE_MISMATCH`。
+- 修复：资源 intent equality 继续用于审计；KB/doc/attachment grant 子集校验只在 knowledge question answering 被请求时执行，business-only 目标忽略无关知识选择。
+- 验证：精确订单号 + 旧 KB 选择可进入 db route；相关 routing 组合 `77 passed`。
+- 下次优先检查：route=db 但执行前被拒绝时，核对 selected KB、requested capabilities、ScopeGrant 和 legacy adapter reason code。
+- 关联：`apps/api/app/application/legacy_execution_intent_adapter.py` / `apps/api/app/tests/test_goal_routing_service.py`
+
+## 2026-07-23 Analytics 预检截停精确业务查询
+
+- 现象：切到经营数据后，精确订单查询仍提示“请补充业务问题”，没有进入 `/api/chat` 的 db route。
+- 根因：前端 `runAnalyticsTurn` 把 analytics service 的 `general_chat/no_analytics_signal` 澄清建议当成权威终态，没有 handoff 到 governed chat。
+- 修复：analytics response 仅在 `descriptive_analytics` 和 `clarify` 时权威；`general_chat/business_lookup/report_generation` 等继续转交主链路。
+- 验证：前端 business 相关测试覆盖 exact order + stale KB + analytics preflight handoff。
+- 下次优先检查：经营数据无结果时先看浏览器是否真的发了 `/api/chat`，还是被 workspace analytics probe 截停。
+- 关联：`apps/web/src/api/business.ts` / `apps/web/src/api/business.test.ts`
+
+## 2026-07-23 DB 路由 Trace 步骤一直显示“数据查询：等待”
+
+- 现象：DB 查询已经返回表格和答案，但 Trace 抽屉中“数据查询”步骤仍显示等待。
+- 根因：前端用 `trace.retrieval` 判断第三步完成，这只适合 doc/RAG；DB route 的完成信号是 table/done 或非流式终态。
+- 修复：ChatEvidencePanel 按 route 建模执行状态；DB 使用 table/done/terminal latency，doc 继续使用 retrieval，失败态明确显示失败。
+- 验证：Trace 抽屉 focused `5 passed`；前端全量 `174 passed`。
+- 下次优先检查：过程面板异常时先核对 route 类型和 SSE 事件种类，不要把 UI “等待”直接解释成后端未执行。
+- 关联：`apps/web/src/components/chat-home/ChatEvidencePanel.vue` / `apps/web/src/components/chat-home/ChatEvidencePanel.test.ts`
+
+## 2026-07-24 复合请求被确定性业务槽位吞成单一订单查询
+
+- 现象：用户问“查询订单 RD3601803140042 并解释该产品对应的技术标准”，系统只返回订单表，技术标准目标消失。
+- 根因：`GoalRoutingService` 在识别到业务标识后用 deterministic order lookup 替换了整个 semantic candidate；确定性槽位优先级被误实现为“覆盖全部用户意图”。
+- 修复：业务标识只约束或补充 `business.order.lookup` goal；若语义不可用且 query 明显含复合意图，则拒绝静默部分执行并澄清。
+- 验证：`test_goal_routing_service.py` 覆盖保留 knowledge goal 和复合意图澄清；聊天兼容相关组合回归通过。
+- 下次优先检查：凡是“查 A 并解释/分析/总结 B”只完成了第一段，先看 RoutePlan goals 是否被 deterministic fallback 覆盖。
+- 关联：`apps/api/app/application/goal_routing_service.py` / `apps/api/app/domain/context/resolver.py`
+
+## 2026-07-24 局部证据限制被误判为全局无答案
+
+- 现象：答案里提到“没有提供某部分内容”时，被 Evidence/Answer conflict 捕获为“有证据却说没找到”，触发错误兜底或 Bad Case。
+- 根因：冲突正则不区分全局拒答和局部 limitation，宽泛匹配任意位置的“没有提供/包含信息”。
+- 修复：冲突检测只匹配回答开头的全局否定；prompt 明确要求先回答已覆盖部分，再列未覆盖范围。
+- 验证：`test_retrieval_answer.py` 增加 partial coverage 不触发全局 conflict 的回归。
+- 下次优先检查：看到“未找到”类 Bad Case 时先判断否定是全局答案结论，还是某个字段/日期/范围的局部限制。
+- 关联：`apps/api/app/application/answer_service.py` / `apps/api/app/domain/generation/grounded_prompt.py`
+
+## 2026-07-25｜README 版本历史遗漏导致发布元数据漂移
+
+- 现象：已发布 `v0.2.3`，但 GitHub 仓库首页 README 仍只显示 `v0.1.0`，用户无法从主页面判断当前版本。
+- 根因：发布步骤只同步 CHANGELOG、API/Web 版本和 tag，没有把 README 的当前版本与连续历史纳入同一自动一致性检查。
+- 修复：README 改为“当前版本 + v0.1.0 至当前版本的连续历史”，新增测试同时校验 README、CHANGELOG、API/Web 版本。
+- 验证：提交 `f3f0346` 完成修复；2026-07-26 聚焦测试包含 `test_release_metadata_consistency.py`，总计 `55 passed`。
+- 下次优先检查：切 tag 前同时核对 README、CHANGELOG、API/Web 版本、package lock 和 tag；不要只看 commit message。
+- 关联：`README.md` / `CHANGELOG.md` / `apps/api/app/tests/test_release_metadata_consistency.py`

@@ -7,5 +7,9 @@ body { background: #fff; }
 .chart-card, .finding-card, .quality-card, .lineage-card, .kpi-card, .table-wrap { break-inside: avoid; page-break-inside: avoid; }
 .detail-table { max-height: none; overflow: visible; }
 .table-wrap { overflow: visible; }
+table { break-inside: auto; page-break-inside: auto; }
+thead { display: table-header-group; }
+tfoot { display: table-footer-group; }
+tr { break-inside: avoid; page-break-inside: avoid; }
 .cover-watermark { opacity: .09; }
 * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }

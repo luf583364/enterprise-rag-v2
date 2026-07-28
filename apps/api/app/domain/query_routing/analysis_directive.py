@@ -16,6 +16,7 @@ from app.domain.query_routing.query_envelope import ContractId, ContractModel, N
 ANALYSIS_DIRECTIVE_SCHEMA_VERSION = "analysis-directive.v1"
 ANALYSIS_DIRECTIVE_REF_SCHEMA_VERSION = "analysis-directive-ref.v1"
 ANALYSIS_DIRECTIVE_DECISION_SCHEMA_VERSION = "analysis-directive-decision.v1"
+ANALYSIS_DIRECTIVE_DECISION_REF_SCHEMA_VERSION = "analysis-directive-decision-ref.v1"
 
 AnalysisKind = Literal[
     "grounded_answer",
@@ -50,6 +51,19 @@ class AnalysisDirectiveRef(ContractModel):
     )
     directive_id: ContractId
     directive_hash: str = Field(pattern=r"^[0-9a-f]{64}$")
+
+
+class AnalysisDirectiveDecisionRef(ContractModel):
+    """Immutable authority reference carried beyond the Routing boundary."""
+
+    schema_version: Literal[ANALYSIS_DIRECTIVE_DECISION_REF_SCHEMA_VERSION] = (
+        ANALYSIS_DIRECTIVE_DECISION_REF_SCHEMA_VERSION
+    )
+    decision_id: ContractId
+    decision_hash: str = Field(pattern=r"^[0-9a-f]{64}$")
+    route_plan_id: ContractId
+    route_plan_revision: int = Field(ge=1)
+    directive_ref: AnalysisDirectiveRef
 
 
 class AnalysisDimensionRequirement(ContractModel):
@@ -211,3 +225,12 @@ class AnalysisDirectiveDecision(ContractModel):
     @property
     def decision_hash(self) -> str:
         return canonical_sha256(self)
+
+    def to_ref(self) -> AnalysisDirectiveDecisionRef:
+        return AnalysisDirectiveDecisionRef(
+            decision_id=self.decision_id,
+            decision_hash=self.decision_hash,
+            route_plan_id=self.route_plan_id,
+            route_plan_revision=self.route_plan_revision,
+            directive_ref=self.directive_ref,
+        )

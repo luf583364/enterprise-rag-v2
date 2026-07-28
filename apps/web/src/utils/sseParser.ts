@@ -8,6 +8,7 @@ const EVENT_TYPES = new Set<EventType>([
   "answer_delta",
   "table",
   "citations",
+  "answer_view",
   "warning",
   "error",
   "done",
@@ -30,6 +31,7 @@ export class SseParser {
   private seenAny = false;
   private seenError = false;
   private seenDone = false;
+  private seenAnswerView = false;
 
   feed(chunk: string): ChatEvent[] {
     this.buffer += chunk;
@@ -83,6 +85,8 @@ export class SseParser {
       validateTableSource(payload);
     } else if (payload.type === "route") {
       validateRouteClarification(payload);
+    } else if (payload.type === "answer_view") {
+      validateAnswerView(payload);
     }
     this.enforceSequence(payload);
     return payload;
@@ -95,8 +99,11 @@ export class SseParser {
     if (!this.seenAny && event.type !== "start" && event.type !== "error") {
       throw new SseContractError("SSE invariant violated: start must be first");
     }
-    if (this.seenError && event.type === "answer_delta") {
-      throw new SseContractError("SSE invariant violated: answer_delta emitted after error");
+    if (this.seenError && ["answer_delta", "answer_view"].includes(event.type)) {
+      throw new SseContractError(`SSE invariant violated: ${event.type} emitted after error`);
+    }
+    if (event.type === "answer_view" && this.seenAnswerView) {
+      throw new SseContractError("SSE invariant violated: answer_view emitted more than once");
     }
 
     this.seenAny = true;
@@ -106,6 +113,25 @@ export class SseParser {
     if (event.type === "done") {
       this.seenDone = true;
     }
+    if (event.type === "answer_view") {
+      this.seenAnswerView = true;
+    }
+  }
+}
+
+function validateAnswerView(event: Extract<ChatEvent, { type: "answer_view" }>): void {
+  const view = event.view_model;
+  if (
+    !view ||
+    view.schema_version !== "answer-view-model.v1" ||
+    typeof view.request_id !== "string" ||
+    !view.request_id ||
+    typeof view.content_hash !== "string" ||
+    view.content_hash.length !== 64 ||
+    !Array.isArray(view.blocks) ||
+    !Array.isArray(view.citations)
+  ) {
+    throw new SseContractError("Invalid answer view model");
   }
 }
 

@@ -5,9 +5,11 @@ keeps its local Pinia pools — the shapes here already match its ChatSession
 
 from __future__ import annotations
 
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
+
+from app.domain.agent_run.answer_view_model import AnswerViewModelV1
 
 SessionType = Literal["dialogue", "qa"]
 
@@ -41,11 +43,24 @@ class StructuredResultBlockDTO(BaseModel):
     payload: dict[str, Any]
 
 
-class MessageStructuredResultDTO(BaseModel):
+class MessageStructuredResultV1DTO(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     version: Literal["message-structured-result.v1"]
     blocks: list[StructuredResultBlockDTO] = Field(default_factory=list, max_length=16)
+
+
+class MessageStructuredResultV2DTO(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    version: Literal["message-structured-result.v2"]
+    answer_view_model: AnswerViewModelV1
+
+
+MessageStructuredResultDTO = Annotated[
+    MessageStructuredResultV1DTO | MessageStructuredResultV2DTO,
+    Field(discriminator="version"),
+]
 
 
 class MessageDTO(BaseModel):

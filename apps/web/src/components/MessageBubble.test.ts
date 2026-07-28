@@ -22,7 +22,11 @@ describe("MessageBubble retrieval activity", () => {
     expect(source).toContain(
       "usesBusinessRenderer && message.business && message.status !== 'streaming'",
     );
-    expect(source).toContain('v-if="message.table && !usesBusinessRenderer"');
+    expect(source).toContain(
+      'v-if="message.table && !usesBusinessRenderer && !message.answerView"',
+    );
+    expect(source).toContain('v-if="message.answerView"');
+    expect(source).toContain(':view-model="message.answerView"');
     expect(source).toContain(
       ':progressive="message.table.presentation?.progressive_reveal ?? false"',
     );

@@ -89,7 +89,12 @@ class HtmlReportRenderer:
             f"预览 {len(rows)} / {model.detail.frozen_row_count} 行；"
             "完整明细请使用受权限控制的分页接口。"
         )
-        return self._render(model, detail_rows=rows, detail_caption=caption)
+        return self._render(
+            model,
+            detail_rows=rows,
+            detail_caption=caption,
+            formal_export=False,
+        )
 
     def render_export(self, model: ReportRenderModel, *, max_detail_rows: int) -> bytes:
         """Render a formal offline document from frozen rows only.
@@ -100,15 +105,16 @@ class HtmlReportRenderer:
             raise ValueError("PDF detail limit must be non-negative")
         if model.detail.frozen_row_count > max_detail_rows:
             raise ValueError("PDF 明细行数超过上限，请缩小范围后重试")
-        # A formal PDF is a decision document, not a second full-detail
-        # export. Keep the immutable full detail in the XLSX artifact and use
-        # a stable ten-row preview so the dedicated detail page remains A4.
-        rows = model.detail.rows[:10]
+        rows = model.detail.rows
         caption = (
-            f"正式报表预览 {len(rows)} / {model.detail.frozen_row_count} 行；"
-            "完整冻结明细请使用受权限控制的 XLSX 导出。"
+            f"正式报表共 {model.detail.frozen_row_count} 行冻结明细；所有行均来自同一不可变快照。"
         )
-        return self._render(model, detail_rows=rows, detail_caption=caption)
+        return self._render(
+            model,
+            detail_rows=rows,
+            detail_caption=caption,
+            formal_export=True,
+        )
 
     def _render(
         self,
@@ -116,6 +122,7 @@ class HtmlReportRenderer:
         *,
         detail_rows: list[list[Any]],
         detail_caption: str,
+        formal_export: bool,
     ) -> bytes:
         definition = self._templates.for_report_type(model.report.report_type)
         if (
@@ -142,6 +149,7 @@ class HtmlReportRenderer:
             view=view,
             detail_rows=detail_rows,
             detail_caption=detail_caption,
+            formal_export=formal_export,
             report_css=Markup(self._loader.read_text(model.template_id, "report.css")),
             report_print_css=Markup(self._loader.read_text(model.template_id, "report_print.css")),
         )
@@ -213,6 +221,14 @@ def _narrative_view(
     keys.extend(("methodology", "lineage"))
     page_numbers = {key: index for index, key in enumerate(keys, start=1)}
 
+    source_refs = tuple(model.lineage.source_query_ids)
+    if not source_refs:
+        citations = model.lineage.source_snapshot.get("citations", [])
+        source_refs = tuple(
+            str(item["citation_id"])
+            for item in citations
+            if isinstance(item, dict) and item.get("citation_id")
+        )
     return HtmlNarrativeView(
         primary_kpis=primary_kpis,
         supporting_kpis=supporting_kpis,
@@ -221,7 +237,7 @@ def _narrative_view(
         dimension_sections=dimension_sections,
         observations=observations,
         follow_ups=follow_ups,
-        source_query_ids=tuple(model.lineage.source_query_ids),
+        source_query_ids=source_refs,
         page_numbers=page_numbers,
         page_count=len(keys),
     )

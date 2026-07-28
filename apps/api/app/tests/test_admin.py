@@ -92,6 +92,9 @@ def test_admin_file_lifecycle_download_chunks_and_reprocess(tmp_path):
         files = client.get("/api/admin/kb/kb1/files", headers=headers).json()
         assert files[0]["enabled"] is True
         assert files[0]["chunk_count"] >= 1
+        assert files[0]["size_bytes"] == len(
+            b"admin lifecycle chunk text for retrieval and quality preview"
+        )
         assert files[0]["status"] == IngestionStatus.ready.value
         assert files[0]["stage"] == IngestionStatus.ready.value
         assert files[0]["progress"] == 100

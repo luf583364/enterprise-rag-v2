@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
+
 from app.application.analysis_shadow_comparison_service import (
     AnalysisShadowComparisonService,
 )
@@ -11,6 +13,7 @@ from app.application.execution_evidence_shadow import (
     ExecutionEvidenceShadow,
 )
 from app.domain.agent_run.models import ContextPacket
+from app.domain.agent_run.answer_view_model import AnswerViewModelV1
 from app.domain.query_routing.analysis_directive import (
     AnalysisDirective,
     AnalysisDirectiveDecision,
@@ -44,6 +47,7 @@ class AnalysisPassiveShadow:
         context_packet: ContextPacket | None,
         analysis_directive: AnalysisDirective | None = None,
         analysis_directive_decision: AnalysisDirectiveDecision | None = None,
+        delivery_view_consumer: Callable[[AnswerViewModelV1], None] | None = None,
     ):
         """Shadow errors are isolated after the single source invocation."""
 
@@ -78,6 +82,11 @@ class AnalysisPassiveShadow:
                     else None
                 ),
                 observed_at=result.sufficiency.assessed_at,
+                locale=(envelope.query_input.locale if envelope is not None else "zh-CN"),
+                timezone=(
+                    envelope.query_input.timezone if envelope is not None else "Asia/Shanghai"
+                ),
+                delivery_view_consumer=delivery_view_consumer,
             )
             self._comparison.record_best_effort(analysis_record)
             return result.comparison_record

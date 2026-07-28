@@ -47,6 +47,7 @@ def test_sufficient_evidence_builds_deterministic_full_analysis_input() -> None:
     assert first.result_hash == replay.result_hash
     assert first.decision.outcome == "accepted"
     assert first.analysis_input is not None
+    assert first.analysis_input.analysis_input_id == "analysis-input-f12eb315d7363fb7f8810e38"
     assert first.analysis_input.handoff_mode == "full"
     assert first.decision.analysis_input_ref == ArtifactRef(
         artifact_id=first.analysis_input.analysis_input_id,

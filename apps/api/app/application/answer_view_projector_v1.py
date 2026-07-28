@@ -1,0 +1,555 @@
+"""Pure DeliveryPlanV1 -> AnswerViewModelV1 projection."""
+
+from __future__ import annotations
+
+from datetime import date, datetime
+
+from app.domain.agent_run.analysis_output import (
+    AnalysisOutputEnvelopeV1,
+    VerifiedDataViewV1,
+)
+from app.domain.agent_run.answer_view_model import (
+    ActionsBlockV1,
+    AnswerViewModelV1,
+    ArtifactBlockV1,
+    ArtifactDescriptorV1,
+    ChartBlockV1,
+    ChartSeriesV1,
+    CitationItemV2,
+    CitationsBlockV1,
+    DataTableBlockV1,
+    DataTableCellV1,
+    DataTableColumnV1,
+    DataTableRowV1,
+    DeliveryActionV1,
+    DeliveryCapabilityV1,
+    FindingItemV1,
+    KeyFindingsBlockV1,
+    LimitationItemV1,
+    LimitationsBlockV1,
+    MetricGridBlockV1,
+    MetricItemV1,
+    SummaryBlockV1,
+)
+from app.domain.agent_run.claims import VerifiedAnalysisSnapshotV2, VerifiedClaimV2
+from app.domain.agent_run.delivery_v1 import (
+    ActionOptionsV1,
+    ChartOptionsV1,
+    CitationCatalogV1,
+    CitationsOptionsV1,
+    DataTableOptionsV1,
+    DeliveryPlanResultV1,
+    KeyFindingsOptionsV1,
+    SummaryOptionsV1,
+)
+from app.domain.query_routing.hashing import canonical_sha256
+
+_NUMERIC_TYPES = {"integer", "decimal", "percentage", "currency"}
+_CATEGORY_TYPES = {"string", "date", "datetime", "status"}
+
+
+class DeterministicAnswerViewProjectorV1:
+    """Render only values already bound by the Delivery plan."""
+
+    def project(
+        self,
+        result: DeliveryPlanResultV1,
+        analysis_output: AnalysisOutputEnvelopeV1,
+        snapshot: VerifiedAnalysisSnapshotV2,
+        citation_catalog: CitationCatalogV1,
+    ) -> AnswerViewModelV1:
+        plan = result.plan
+        if plan is None or result.outcome not in {"planned", "planned_degraded"}:
+            raise ValueError("Answer View projection requires a planned Delivery result")
+        _validate_projection_inputs(plan, analysis_output, snapshot, citation_catalog)
+
+        claims = {item.claim_id: item for item in snapshot.verified_claims}
+        views = {item.data_view_id: item for item in analysis_output.verified_data_views}
+        limitations = {item.limitation_id: item for item in analysis_output.limitations}
+        catalog_by_id = {item.citation_id: item for item in citation_catalog.items}
+        catalog_by_evidence = {item.evidence_id: item for item in citation_catalog.items}
+        citations = tuple(
+            CitationItemV2.model_validate(catalog_by_id[citation_id].model_dump())
+            for citation_id in plan.citation_ids
+        )
+        table_block_by_view = {
+            section.binding.data_view_ids[0]: _block_id(section.section_id)
+            for section in plan.sections
+            if section.kind == "data_table" and section.binding.data_view_ids
+        }
+
+        blocks = []
+        artifact_descriptor: ArtifactDescriptorV1 | None = None
+        for section in plan.sections:
+            block_id = _block_id(section.section_id)
+            section_citations = _citation_ids(
+                section.binding.evidence_ids,
+                catalog_by_evidence,
+            )
+            common = {
+                "block_id": block_id,
+                "label": _label(section.label_key, plan.locale),
+                "order": section.order,
+                "binding": section.binding,
+                "citation_ids": section_citations,
+            }
+            if section.kind == "summary":
+                options = section.options
+                if not isinstance(options, SummaryOptionsV1):
+                    raise ValueError("summary section options mismatch")
+                selected = _bound_claims(section.binding.claim_ids, claims)[: options.max_claims]
+                body = "\n".join(item.text for item in selected) or _empty_summary(plan.locale)
+                blocks.append(SummaryBlockV1(**common, body=body))
+            elif section.kind == "key_findings":
+                options = section.options
+                if not isinstance(options, KeyFindingsOptionsV1):
+                    raise ValueError("key findings section options mismatch")
+                selected = _bound_claims(section.binding.claim_ids, claims)[: options.max_items]
+                blocks.append(
+                    KeyFindingsBlockV1(
+                        **common,
+                        items=tuple(
+                            FindingItemV1(
+                                finding_id=_stable_id(
+                                    "finding",
+                                    {"block_id": block_id, "claim_id": claim.claim_id},
+                                ),
+                                text=claim.text,
+                                statement_kind=claim.statement_kind,
+                                claim_id=claim.claim_id,
+                                citation_ids=_citation_ids(
+                                    tuple(item.evidence_id for item in claim.evidence_refs),
+                                    catalog_by_evidence,
+                                ),
+                            )
+                            for claim in selected
+                        ),
+                    )
+                )
+            elif section.kind == "metric_grid":
+                view = _single_view(section.binding.data_view_ids, views)
+                blocks.append(
+                    MetricGridBlockV1(
+                        **common,
+                        items=_metric_items(view, snapshot),
+                    )
+                )
+            elif section.kind == "chart":
+                options = section.options
+                if not isinstance(options, ChartOptionsV1):
+                    raise ValueError("chart section options mismatch")
+                view = _single_view(section.binding.data_view_ids, views)
+                blocks.append(
+                    _chart_block(
+                        common,
+                        view,
+                        options,
+                        table_block_by_view[view.data_view_id],
+                        plan.locale,
+                    )
+                )
+            elif section.kind == "data_table":
+                options = section.options
+                if not isinstance(options, DataTableOptionsV1):
+                    raise ValueError("data table section options mismatch")
+                view = _single_view(section.binding.data_view_ids, views)
+                blocks.append(
+                    _table_block(
+                        common,
+                        view,
+                        options,
+                        catalog_by_evidence,
+                    )
+                )
+            elif section.kind == "limitations":
+                selected = tuple(limitations[item] for item in section.binding.limitation_ids)
+                blocks.append(
+                    LimitationsBlockV1(
+                        **common,
+                        items=tuple(
+                            LimitationItemV1(
+                                limitation_id=item.limitation_id,
+                                code=item.code,
+                                message=item.message,
+                                severity=item.severity,
+                            )
+                            for item in selected
+                        ),
+                        visibility="secondary",
+                    )
+                )
+            elif section.kind == "citations":
+                options = section.options
+                if not isinstance(options, CitationsOptionsV1):
+                    raise ValueError("citations section options mismatch")
+                blocks.append(
+                    CitationsBlockV1(
+                        **common,
+                        display=options.display,
+                        visibility="details",
+                    )
+                )
+            elif section.kind == "artifact":
+                artifact_id = _stable_id(
+                    "delivery-artifact",
+                    {"delivery_plan_ref": plan.to_ref().model_dump(mode="json")},
+                )
+                artifact_descriptor = ArtifactDescriptorV1(
+                    artifact_id=artifact_id,
+                    kind="report",
+                    version="report-snapshot.v1-planned",
+                    title=_label("delivery.report", plan.locale),
+                    status="pending",
+                    snapshot_ref=plan.to_ref(),
+                    available_formats=(),
+                    created_at=plan.created_at,
+                )
+                blocks.append(
+                    ArtifactBlockV1(
+                        **common,
+                        artifact_id=artifact_id,
+                        title=artifact_descriptor.title,
+                        status="pending",
+                    )
+                )
+            elif section.kind == "actions":
+                options = section.options
+                if not isinstance(options, ActionOptionsV1):
+                    raise ValueError("actions section options mismatch")
+                artifact_id = (
+                    artifact_descriptor.artifact_id
+                    if artifact_descriptor is not None
+                    else _stable_id(
+                        "delivery-artifact",
+                        {"delivery_plan_ref": plan.to_ref().model_dump(mode="json")},
+                    )
+                )
+                blocks.append(
+                    ActionsBlockV1(
+                        **common,
+                        actions=tuple(
+                            _action(item, artifact_id, plan.locale)
+                            for item in options.allowed_actions
+                        ),
+                        visibility="secondary",
+                    )
+                )
+            else:
+                raise ValueError(f"unsupported planned section kind: {section.kind}")
+
+        capabilities = [DeliveryCapabilityV1(capability_id="answer_view_v1", enabled=True)]
+        if "DELIVERY_OPTIONAL_CHART_NOT_REPRESENTABLE" in result.reason_codes:
+            capabilities.append(
+                DeliveryCapabilityV1(
+                    capability_id="chart",
+                    enabled=False,
+                    disabled_reason="DELIVERY_OPTIONAL_CHART_NOT_REPRESENTABLE",
+                )
+            )
+        if "DELIVERY_REPORT_RUNTIME_NOT_WIRED" in result.reason_codes:
+            capabilities.append(
+                DeliveryCapabilityV1(
+                    capability_id="report_runtime",
+                    enabled=False,
+                    disabled_reason="DELIVERY_REPORT_RUNTIME_NOT_WIRED",
+                )
+            )
+        fingerprint = {
+            "result_id": result.result_id,
+            "plan_ref": plan.to_ref().model_dump(mode="json"),
+            "analysis_output_hash": analysis_output.content_hash,
+            "snapshot_hash": snapshot.snapshot_hash,
+        }
+        return AnswerViewModelV1.create(
+            view_model_id=_stable_id("answer-view", fingerprint),
+            delivery_plan_ref=plan.to_ref(),
+            request_id=plan.request_ref.request_id,
+            trace_id=plan.request_ref.trace_id,
+            status="partial" if result.outcome == "planned_degraded" else "ready",
+            locale=plan.locale,
+            timezone=plan.timezone,
+            data_as_of=analysis_output.data_as_of,
+            blocks=tuple(blocks),
+            citations=citations,
+            artifacts=(artifact_descriptor,) if artifact_descriptor is not None else (),
+            capabilities=tuple(capabilities),
+            reason_codes=result.reason_codes,
+            created_at=plan.created_at,
+        )
+
+
+def _validate_projection_inputs(
+    plan,
+    output: AnalysisOutputEnvelopeV1,
+    snapshot: VerifiedAnalysisSnapshotV2,
+    catalog: CitationCatalogV1,
+) -> None:
+    if plan.analysis_output_ref != output.to_ref():
+        raise ValueError("Delivery Plan Analysis output ref mismatch")
+    if output.verified_snapshot_ref is None:
+        raise ValueError("Answer View requires a verified Analysis Snapshot")
+    if (
+        output.verified_snapshot_ref.artifact_id != snapshot.verified_snapshot_id
+        or output.verified_snapshot_ref.artifact_hash != snapshot.snapshot_hash
+    ):
+        raise ValueError("Answer View Snapshot ref/hash mismatch")
+    if catalog.evidence_bundle_ref != snapshot.evidence_bundle_ref:
+        raise ValueError("Answer View Citation Bundle mismatch")
+    catalog_ids = {item.citation_id for item in catalog.items}
+    if not set(plan.citation_ids) <= catalog_ids:
+        raise ValueError("Delivery Plan references undeclared Citation")
+
+
+def _bound_claims(
+    claim_ids: tuple[str, ...],
+    claims: dict[str, VerifiedClaimV2],
+) -> tuple[VerifiedClaimV2, ...]:
+    return tuple(claims[item] for item in claim_ids)
+
+
+def _single_view(
+    data_view_ids: tuple[str, ...],
+    views: dict[str, VerifiedDataViewV1],
+) -> VerifiedDataViewV1:
+    if len(data_view_ids) != 1:
+        raise ValueError("Delivery section requires exactly one Data View")
+    return views[data_view_ids[0]]
+
+
+def _metric_items(
+    view: VerifiedDataViewV1,
+    snapshot: VerifiedAnalysisSnapshotV2,
+) -> tuple[MetricItemV1, ...]:
+    claims = tuple(sorted(snapshot.verified_claims, key=lambda item: item.claim_id))
+    items = []
+    for row in sorted(view.rows, key=lambda item: item.row_id):
+        for cell in row.cells:
+            column = next(item for item in view.columns if item.column_id == cell.column_id)
+            if cell.status != "supported" or column.value_type not in _NUMERIC_TYPES:
+                continue
+            claim = next(
+                (
+                    item
+                    for item in claims
+                    if set(cell.evidence_ids)
+                    <= {reference.evidence_id for reference in item.evidence_refs}
+                ),
+                None,
+            )
+            if claim is None and cell.calculation_id is None:
+                continue
+            items.append(
+                MetricItemV1(
+                    metric_id=_stable_id(
+                        "metric",
+                        {
+                            "view_id": view.data_view_id,
+                            "row_id": row.row_id,
+                            "column_id": column.column_id,
+                        },
+                    ),
+                    label=column.label_key,
+                    value=cell.value,
+                    formatted_value=_format_value(cell.value, column.unit),
+                    unit=column.unit,
+                    claim_id=claim.claim_id if claim is not None else None,
+                    calculation_id=cell.calculation_id,
+                    evidence_ids=cell.evidence_ids,
+                )
+            )
+    if not items:
+        raise ValueError("planned metric grid has no supported metric lineage")
+    return tuple(items)
+
+
+def _table_block(
+    common: dict,
+    view: VerifiedDataViewV1,
+    options: DataTableOptionsV1,
+    catalog_by_evidence,
+) -> DataTableBlockV1:
+    rows = tuple(sorted(view.rows, key=lambda item: item.row_id))
+    preview = rows[: options.max_inline_rows]
+    artifact_id = (
+        _stable_id("table-artifact", {"data_view_hash": view.content_hash})
+        if len(rows) > len(preview)
+        else None
+    )
+    columns = tuple(
+        DataTableColumnV1(
+            column_id=item.column_id,
+            label=item.label_key,
+            value_type=item.value_type,
+            unit=item.unit,
+            width_hint="wide" if item.value_type == "string" else "normal",
+        )
+        for item in view.columns
+    )
+    return DataTableBlockV1(
+        **common,
+        data_view_id=view.data_view_id,
+        columns=columns,
+        rows=tuple(
+            DataTableRowV1(
+                row_id=row.row_id,
+                cells=tuple(
+                    DataTableCellV1(
+                        column_id=cell.column_id,
+                        value=cell.value,
+                        formatted_value=(
+                            _format_value(
+                                cell.value,
+                                next(
+                                    item.unit
+                                    for item in view.columns
+                                    if item.column_id == cell.column_id
+                                ),
+                            )
+                            if cell.status == "supported"
+                            else None
+                        ),
+                        status=cell.status,
+                        citation_ids=_citation_ids(
+                            cell.evidence_ids,
+                            catalog_by_evidence,
+                        ),
+                    )
+                    for cell in row.cells
+                ),
+            )
+            for row in preview
+        ),
+        row_count=len(rows),
+        preview_row_count=len(preview),
+        artifact_id=artifact_id,
+    )
+
+
+def _chart_block(
+    common: dict,
+    view: VerifiedDataViewV1,
+    options: ChartOptionsV1,
+    accessible_table_block_id: str,
+    locale: str,
+) -> ChartBlockV1:
+    category = next(item for item in view.columns if item.value_type in _CATEGORY_TYPES)
+    value_columns = tuple(item for item in view.columns if item.value_type in _NUMERIC_TYPES)
+    supported_rows = tuple(
+        row
+        for row in sorted(view.rows, key=lambda item: item.row_id)
+        if all(
+            next(cell for cell in row.cells if cell.column_id == column.column_id).status
+            == "supported"
+            for column in (category, *value_columns)
+        )
+    )
+    categories = tuple(
+        _format_value(
+            next(cell for cell in row.cells if cell.column_id == category.column_id).value,
+            None,
+        )
+        for row in supported_rows
+    )
+    series = []
+    for column in value_columns:
+        cells = tuple(
+            next(cell for cell in row.cells if cell.column_id == column.column_id)
+            for row in supported_rows
+        )
+        series.append(
+            ChartSeriesV1(
+                series_id=_stable_id(
+                    "chart-series",
+                    {"view_id": view.data_view_id, "column_id": column.column_id},
+                ),
+                label=column.label_key,
+                values=tuple(cell.value for cell in cells),
+                data_view_id=view.data_view_id,
+                evidence_ids=tuple(
+                    sorted({evidence_id for cell in cells for evidence_id in cell.evidence_ids})
+                ),
+            )
+        )
+    return ChartBlockV1(
+        **common,
+        chart_type=options.chart_type,
+        title=_label(view.title_key, locale),
+        unit=value_columns[0].unit if len({item.unit for item in value_columns}) == 1 else None,
+        categories=categories,
+        series=tuple(series),
+        accessible_summary=_chart_summary(locale),
+        accessible_table_block_id=accessible_table_block_id,
+    )
+
+
+def _action(action_type: str, artifact_id: str, locale: str) -> DeliveryActionV1:
+    is_evidence = action_type == "view_evidence"
+    return DeliveryActionV1(
+        action_id=_stable_id(
+            "delivery-action",
+            {"action_type": action_type, "artifact_id": artifact_id},
+        ),
+        action_type=action_type,
+        label=_label(f"delivery.action.{action_type}", locale),
+        enabled=is_evidence,
+        disabled_reason=None if is_evidence else "DELIVERY_REPORT_RUNTIME_NOT_WIRED",
+        target_artifact_id=(artifact_id if action_type.startswith("export_") else None),
+    )
+
+
+def _citation_ids(evidence_ids, catalog_by_evidence) -> tuple[str, ...]:
+    return tuple(catalog_by_evidence[item].citation_id for item in sorted(set(evidence_ids)))
+
+
+def _format_value(value, unit: str | None) -> str:
+    if isinstance(value, datetime):
+        text = value.isoformat()
+    elif isinstance(value, date):
+        text = value.isoformat()
+    elif isinstance(value, bool):
+        text = "true" if value else "false"
+    elif isinstance(value, float):
+        text = format(value, ".15g")
+    else:
+        text = str(value)
+    return f"{text} {unit}" if unit else text
+
+
+def _label(key: str, locale: str) -> str:
+    labels = {
+        "delivery.summary": ("摘要", "Summary"),
+        "delivery.key_findings": ("关键发现", "Key findings"),
+        "delivery.limitations": ("限制说明", "Limitations"),
+        "delivery.citations": ("引用来源", "Sources"),
+        "delivery.report": ("分析报告", "Analysis report"),
+        "delivery.actions": ("可用操作", "Actions"),
+        "delivery.action.open_artifact": ("查看报告", "Open report"),
+        "delivery.action.export_pdf": ("导出 PDF", "Export PDF"),
+        "delivery.action.export_xlsx": ("导出 XLSX", "Export XLSX"),
+        "delivery.action.export_csv": ("导出 CSV", "Export CSV"),
+        "delivery.action.view_evidence": ("查看证据", "View evidence"),
+    }
+    translated = labels.get(key)
+    if translated is None:
+        return key
+    return translated[0] if locale.lower().startswith("zh") else translated[1]
+
+
+def _empty_summary(locale: str) -> str:
+    if locale.lower().startswith("zh"):
+        return "已生成经验证的结构化结果。"
+    return "A verified structured result is available."
+
+
+def _chart_summary(locale: str) -> str:
+    if locale.lower().startswith("zh"):
+        return "图表数据与下方可访问表格完全一致。"
+    return "The chart uses the same values as the accessible data table."
+
+
+def _block_id(section_id: str) -> str:
+    return _stable_id("answer-block", {"section_id": section_id})
+
+
+def _stable_id(prefix: str, value: object) -> str:
+    return f"{prefix}-{canonical_sha256(value)[:24]}"

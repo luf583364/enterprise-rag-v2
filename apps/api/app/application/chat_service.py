@@ -11,7 +11,7 @@ import logging
 import re
 import time
 import uuid
-from collections.abc import AsyncIterator, Mapping
+from collections.abc import AsyncIterator, Callable, Mapping
 from dataclasses import dataclass, field
 from datetime import date, datetime, timezone
 from typing import Any, Literal
@@ -48,6 +48,7 @@ from app.application.route_plan_shadow_compare import RoutePlanShadowCompare
 from app.core.app_config import get_app_config
 from app.core.config import get_settings
 from app.domain.agent_run.models import AgentRunEnvelope, ContextPacket
+from app.domain.agent_run.answer_view_model import AnswerViewModelV1
 from app.domain.context.decomposer import QuestionDecomposer, looks_multi_question
 from app.domain.context.agent import ConversationQueryAgent
 from app.domain.context.history_executor import ConversationHistoryExecutor
@@ -265,6 +266,8 @@ async def run_chat_stream(
     route_plan_shadow_compare: RoutePlanShadowCompare | None = None,
     legacy_execution_intent_adapter: LegacyExecutionIntentAdapter | None = None,
     execution_evidence_shadow: ExecutionEvidenceShadow | None = None,
+    delivery_view_consumer: Callable[[AnswerViewModelV1], None] | None = None,
+    delivery_view_attempted: Callable[[], None] | None = None,
 ) -> AsyncIterator[BaseModel]:
     request_started = time.monotonic()
     envelope_request_id = (
@@ -696,6 +699,8 @@ async def run_chat_stream(
                 query_envelope=query_envelope,
                 route_planning=route_planning,
                 context_packet=shared_packet,
+                delivery_view_consumer=delivery_view_consumer,
+                delivery_view_attempted=delivery_view_attempted,
             )
         except Exception:
             _record_lineage(
@@ -1383,6 +1388,8 @@ async def run_chat_stream(
         query_envelope=query_envelope,
         route_planning=route_planning,
         context_packet=shared_packet,
+        delivery_view_consumer=delivery_view_consumer,
+        delivery_view_attempted=delivery_view_attempted,
     )
 
 
@@ -1591,6 +1598,8 @@ def _record_execution_evidence_shadow_safely(
     query_envelope: QueryEnvelope | None,
     route_planning: Any | None,
     context_packet: ContextPacket | None,
+    delivery_view_consumer: Callable[[AnswerViewModelV1], None] | None = None,
+    delivery_view_attempted: Callable[[], None] | None = None,
 ) -> None:
     """Observe the already-produced result without changing Legacy output."""
 
@@ -1603,6 +1612,9 @@ def _record_execution_evidence_shadow_safely(
         grant = route_planning.grant
         if plan is None or grant is None:
             return
+        if delivery_view_attempted is not None:
+            delivery_view_attempted()
+        publish_single_view = delivery_view_consumer if len(observations) == 1 else None
         for observation in tuple(observations):
             shadow.observe_best_effort(
                 observation,
@@ -1612,6 +1624,7 @@ def _record_execution_evidence_shadow_safely(
                 context_packet=context_packet,
                 analysis_directive=route_planning.analysis_directive,
                 analysis_directive_decision=(route_planning.analysis_directive_decision),
+                delivery_view_consumer=publish_single_view,
             )
     except Exception:
         # Shadow is observational. A broken adapter/test double must not alter

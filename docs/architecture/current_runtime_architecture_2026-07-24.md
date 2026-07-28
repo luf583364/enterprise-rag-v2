@@ -183,6 +183,7 @@ Admin Human Review   Offline Pilot Gate
 (控制库+审计)        (只读控制库)
 ```
 
-该增量不进入 `Query Routing -> Execution -> Evidence -> Analysis` 用户主链，不查询
+该增量不进入目标
+`Query Routing -> Execution -> Evidence -> Analysis -> Delivery` 用户主链，不查询
 任何数据源，不创建第二个 Analysis orchestrator。未来迁移 LangGraph 时，这三个
 边界可分别成为消费/产出版本化状态的 node；现有 DTO 即 graph state 的稳定端口。

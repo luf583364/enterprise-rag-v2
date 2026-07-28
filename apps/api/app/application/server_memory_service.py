@@ -13,6 +13,7 @@ from app.core.config import Settings
 from app.schemas.chat import ChatRequest, ChatTurn
 from app.schemas.events import (
     AnswerDeltaEvent,
+    AnswerViewEvent,
     CitationsEvent,
     DoneEvent,
     ErrorEvent,
@@ -119,6 +120,7 @@ class ServerMemoryService:
         answer_parts: list[str] = []
         citations: list[dict] | None = None
         structured_blocks: list[dict] = []
+        answer_view_model: dict | None = None
         request_id: str | None = None
         closed = False
         try:
@@ -134,6 +136,8 @@ class ServerMemoryService:
                     structured_blocks.append(
                         {"kind": "table", "payload": event.model_dump(mode="json")}
                     )
+                elif isinstance(event, AnswerViewEvent):
+                    answer_view_model = event.view_model.model_dump(mode="json")
                 elif isinstance(event, ErrorEvent):
                     self._fail(prepared, error_code=event.code)
                     closed = True
@@ -146,6 +150,11 @@ class ServerMemoryService:
                             citations=citations,
                             structured_result=(
                                 {
+                                    "version": "message-structured-result.v2",
+                                    "answer_view_model": answer_view_model,
+                                }
+                                if answer_view_model is not None
+                                else {
                                     "version": "message-structured-result.v1",
                                     "blocks": structured_blocks,
                                 }
