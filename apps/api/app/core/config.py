@@ -59,6 +59,14 @@ class FeatureFlags(BaseSettings):
     # readable but must be rebuilt to gain the new boundaries.
     markdown_structural_ingestion: bool = False
     db: bool = False
+    # Deterministic PDF margin-noise governance. It removes only repeated
+    # headers/footers and page markers before chunking; off preserves the
+    # previous embedded-text parser and existing index behavior.
+    pdf_layout_noise_filter: bool = False
+    # Demand-driven GLM-OCR enrichment. The text-first parser remains the
+    # decision owner; this only enables provider calls for scanned/image PDFs,
+    # image uploads, and individually detected low-quality PDF pages.
+    glm_ocr_ingestion: bool = False
     # Deterministic answer-facing table labels, formats and progressive reveal
     # metadata. It runs only after DB result policy; off emits the legacy table.
     table_presentation_v1: bool = False
@@ -221,6 +229,19 @@ class Settings(BaseSettings):
     ocr_provider: str = ""
     pdf_table_provider: str = ""
     ocr_lang: str = "ch"
+    ocr_api_key: SecretStr = Field(
+        default=SecretStr(""),
+        exclude=True,
+        validation_alias=AliasChoices("OCR_API_KEY", "GLM_OCR_API_KEY"),
+    )
+    ocr_model: str = "glm-ocr"
+    ocr_base_url: str = "https://open.bigmodel.cn/api/paas/v4/layout_parsing"
+    ocr_timeout_seconds: int = Field(default=120, ge=1, le=600)
+    ocr_max_file_size_bytes: int = Field(
+        default=50 * 1024 * 1024,
+        ge=1 * 1024 * 1024,
+        le=100 * 1024 * 1024,
+    )
     # P5 gray release: sticky per-session cutover to V2. whitelist wins; else a
     # deterministic hash(session_id) % 100 < percentage. 0 = nobody (shadow only).
     gray_release_percentage: int = 0

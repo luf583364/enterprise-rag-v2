@@ -1136,3 +1136,176 @@
 
 ### 60 秒面试表达
 > 我把 Evidence 到 Analysis 的边界从“下游直接吃检索结果并让模型写答案”改成版本化合同：Routing 发布 AnalysisDirective，Evidence 交付 GovernedEvidenceBundle 和 sufficiency decision，Analysis 只基于这些输入生成闭合的 Verified Snapshot v2。为了不影响现网，我先做被动 Shadow，复用同一次已授权结果，不二次查库、不调用模型、不替换答案，只在管理端存安全 comparison。这样后续迁移 LangGraph 时，图节点只需要编排合同和 ref/hash 状态，核心 Evidence/Claim 校验不重写。
+
+## 2026-07-25｜Analysis Shadow 人工评审门禁与 Delivery/Frontend 合同冻结
+
+### 解决的问题
+- 自动 comparison 只能说明新旧链路的结构差异，不能替代真实样本、人工判断和 Owner 切流决策。
+- Analysis 同时承担事实验证和展示编排，会让 Chat、Report、Export 与 Frontend 复制格式化和引用逻辑。
+
+### 做了什么
+- 为 Analysis Shadow 增加版本化评测、人工 review store/API、管理端复核视图、候选提升规则、试点脚本和审计迁移。
+- 冻结 `AnalysisOutputEnvelopeV1 -> DeliveryPlanV1 -> AnswerViewModelV1`，明确 Delivery 是确定性投影边界，Frontend 只按 block registry 渲染。
+- 用 `v0.2.3` 发布元数据和 README 一致性测试约束 tag、CHANGELOG、API/Web 版本及仓库首页说明。
+
+### 为什么这样设计
+- Shadow 数据不能自动进入 train 或 Primary；人工复核与 Owner Gate 是离线飞轮和线上主链之间的隔离门。
+- Analysis 只回答“哪些事实成立”，Delivery 只回答“如何安全交付”，Frontend 不再从 Markdown 猜业务结构。
+- 合同先于 LangGraph：未来图节点只包装既有 ports/service，领域 DTO 不依赖框架状态类型。
+
+### 核心链路 / 关键文件
+- `apps/api/app/application/analysis_shadow_evaluation_service.py`：评测和人工复核规则。
+- `scripts/smoke/analysis_shadow_pilot_gate.py`：试点前自动门禁和 Owner Gate 输入。
+- `docs/decisions/2026-07-25-analysis-delivery-frontend-langgraph-ready-v1.md`：Analysis/Delivery/Frontend 边界。
+- `docs/api/{analysis_output_envelope_v1,delivery_plan_v1,answer_view_model_v1}.md`：三段交付合同。
+
+### 验证证据
+- Git 提交：`3f2ff4d`、`03ffe11`、`38b1bca`、`07eab73`、`f3f0346`。
+- GitHub Web/E2E checks 成功；API check 在 Pytest 阶段仍失败，不能视为发布 Gate 全绿。
+- 2026-07-26 聚焦回归包含发布元数据一致性测试，共 `55 passed`。
+
+### 我必须理解的技术点
+- 自动指标、人工标签和 Owner Gate 是三个不同权限层级，任何一个都不能隐式替代另一个。
+- View Model 是 Delivery 的权威快照，不是 Frontend 的临时推断结果。
+- tag 的 CI 状态属于该精确提交；后续 main 修复不能反向改变 tag 的事实。
+
+### 当前边界与风险
+- Analysis Shadow 仍非权威答案；没有真实样本阈值和人工 Gate 就不能切流。
+- 当日 Delivery 只有合同设计，没有运行时实现。
+
+### 60 秒面试表达
+> 我把 Analysis Shadow 从“后台看差异”升级为可审计的人工评审门禁：自动 comparison 只产候选，人工复核写正确结果和原因，Owner Gate 决定是否进入下一阶段。同时把 Analysis、Delivery、Frontend 拆成三个版本化合同，Analysis 验证事实，Delivery 规划阅读结构，Frontend 只渲染 View Model。这样既避免 Shadow 污染线上与训练集，也让后续 LangGraph 迁移只替换编排器，不重写领域语义。
+
+## 2026-07-26｜五层主链、Evidence→Analysis Handoff v2 与 Delivery D1/D2
+
+### 解决的问题
+- 原四层架构把 Analysis 和 Delivery 合并，事实验证、阅读顺序、格式化和传输副作用缺少稳定边界。
+- Handoff v1 没有携带 Routing 的 Directive Decision authority，Result 只保留裸 request hash，无法闭合请求 artifact lineage。
+
+### 做了什么
+- 冻结唯一五层主链：`Query Routing -> Execution -> Evidence -> Analysis -> Delivery`；Frontend 是边界外消费端。
+- 新增自校验 `AnalysisHandoffRequestV2/DecisionV2/ResultV2`、V2 service、adapter 和 refs-only state projection。
+- 完成 Delivery D1 合同与 D2 纯实现：Analysis Output Adapter、确定性 Planner、Answer View Projector 和端口。
+- 审计 D3 前置条件，确认 Citation Catalog 必须由 Evidence 发布，不能在 Delivery 再造第二套映射。
+
+### 为什么这样设计
+- 相邻层只通过版本化 DTO/port 通信，未来 LangGraph 只负责调度和状态转移，不成为新的业务语义源。
+- Request/Result 自哈希并绑定 Request/Plan/Scope/Runtime/Directive/Evidence/Sufficiency refs，才能安全重放和审计。
+- Delivery 只能引用已验证的 Claim/Data View/Limitation/Evidence/Citation，不能查库、检索、补证或创造数字。
+
+### 核心链路 / 关键文件
+- `docs/decisions/2026-07-26-five-layer-runtime-delivery-boundary-v1.md`：五层职责和迁移边界。
+- `docs/decisions/2026-07-26-evidence-analysis-handoff-v2.md`：Handoff v2 的 authority/artifact closure。
+- `apps/api/app/domain/agent_run/analysis_handoff.py`：V2 自校验 artifact 合同。
+- `apps/api/app/application/{analysis_output_adapter_v1,delivery_planner_v1,answer_view_projector_v1}.py`：D2 纯边界。
+
+### 验证证据
+- Handoff v2、Analysis Output、Delivery/Answer View 合同、Planner、Projector 与发布元数据聚焦回归：`55 passed`。
+- 同日阶段记录：D2 聚焦 `17 passed`、相邻组合 `53 passed`、相关 Ruff check/format 通过。
+- 尚未执行后端/前端全量、GitHub API CI、D3 Runtime、人工冒烟或 Owner Gate。
+
+### 我必须理解的技术点
+- LangGraph-ready 是合同和状态边界，不是尽早把 `StateGraph` 类型写进领域层。
+- Handoff v2 只增强 authority 与 lineage，不改变 AnalysisInput 的业务语义。
+- Citation 单一真值必须端到端保持；Delivery 不能为了 View Model 方便再映射一次。
+
+### 当前边界与风险
+- EA-02 adapter 未注册，D1/D2 未接容器和主链，用户可见答案没有切换。
+- 当前工作树混合多个未提交模块，必须按合同、纯服务、Runtime Shadow 分批复核。
+
+### 60 秒面试表达
+> 我把原来的四层主链演进为 Routing、Execution、Evidence、Analysis、Delivery 五层，但没有引入第二套编排。Evidence→Analysis 使用自哈希 Handoff v2，把 Routing authority、Evidence/Sufficiency 和全部关键 refs 闭合；Analysis→Delivery 先做版本化 Output、Plan、View Model，再用无 IO 的确定性 Planner/Projector 验证语义。未来迁移 LangGraph 时，图状态只存 refs/hash/status/reason，节点包装现有 ports，数据库行和完整 Evidence 不进 checkpoint。
+
+## 2026-07-27｜D3–D6 完成 Delivery 主链与同源报表导出
+
+### 解决的问题
+- D1/D2 只有合同和纯 Planner/Projector，尚缺 Citation 单一真值、前端稳定渲染、实时/历史一致性和正式报表导出。
+- 如果 SSE、持久化消息、Frontend 和各导出器分别解释 Analysis 结果，会产生引用漂移、刷新丢结构、表格截断和多格式数字不一致。
+
+### 做了什么
+- D3：由 Evidence 发布唯一 Citation Catalog，通过默认关闭的 passive Shadow seam 交给 Delivery；同一请求不重复检索、不二次授权、不创建第二套 citation mapping。
+- D4：实现类型化 Block Registry、统一 Answer View Renderer 和预览页面；Frontend 只渲染版本化 blocks，不再从 Markdown 猜表格、限制或引用。
+- D5：新增兼容式 `answer_view` SSE、请求哈希幂等检查、`message-structured-result.v2` 最终快照和历史会话水合；实时和刷新恢复走同一 `AnswerViewModel`。
+- D6：建立 `AnswerViewModelV1 -> ReportSnapshot` 纯投影和 HTML/PDF/XLSX/CSV 同源导出；所有格式共享 snapshot hash，截断表格拒绝生成正式报表。
+- 保留 `delivery_node / emit_delivery_node` seam 和 refs/hash/status 状态，使后续 LangGraph 只替换编排器。
+
+### 为什么这样设计
+- Analysis 只确定事实、计算、推断和限制是否成立；Delivery 决定安全阅读结构；Frontend 和 Export 只能消费既有 View/Snapshot，不能查库、补证或重算。
+- Citation Catalog、Answer View 和 Report Snapshot 各自只有一个权威来源，可让实时显示、历史恢复和正式交付在同一事实基础上校验。
+- 截断数据不是“还能导出一部分”的展示问题，而是正式报表完整性问题，必须 fail closed，不能由导出器隐藏重查数据。
+- LangGraph-ready 应由稳定 port、DTO 和不可变状态投影提供，而不是让领域合同提前依赖框架对象。
+
+### 核心链路 / 关键文件
+- `apps/api/app/application/delivery_shadow_runner_v1.py`：D3 被动 Delivery Shadow 边界。
+- `apps/web/src/components/delivery/`：D4 类型化 Block Registry 与统一 View renderer。
+- `apps/api/app/schemas/events.py`、`apps/web/src/utils/sseParser.ts`：D5 `answer_view` SSE 兼容合同与消费入口。
+- `apps/api/app/application/report_delivery_snapshot_v1.py`：D6 不可变报表快照投影。
+- `apps/api/app/application/report_delivery_export_v1.py`：同源多格式导出编排。
+- `apps/api/app/infrastructure/reporting/business_csv_renderer.py`：稳定中文字段与 UTF-8 BOM CSV。
+- `docs/api/report_delivery_snapshot_v1.md`：报表快照的安全、完整性和幂等合同。
+
+### 验证证据
+- D3 focused `28 passed`；相邻后端组合 `250 passed, 8 skipped`。
+- D4 focused `10 passed`；前端全量 `195 passed`；生产构建通过。
+- D5 backend focused `26 passed`；前端全量 `199 passed`；生产构建、Ruff、format 和 `git diff --check` 通过。
+- D6 gate `16 passed`，报表兼容 `48 passed`，格式边界 `24 passed`；最终后端全量收集并执行成功 `1318` 项。
+- 人工真实请求、开关启用、刷新恢复和正式报表验收尚未执行，Owner Gate 未批准。
+
+### 我必须理解的技术点
+- View Model 是 Delivery 的权威交付快照，Frontend state 只是消费和展示状态。
+- 同源导出必须共享同一 snapshot/render hash；不同格式只改变表现，不改变事实、限制、引用和表格完整性。
+- `answer_view` 应作为兼容式新增事件落在旧 text/citations 之后、done 之前；旧客户端继续工作，新客户端获得结构化能力。
+- Feature flag 关闭时必须保持原路径、日志、SSE 和数据控制不变；技术 Gate 绿色不等于切流批准。
+
+### 当前边界与风险
+- D3/D5 开关仍默认关闭，当前没有完成本地启用配置和 API 重启后的真实链路验证。
+- Delivery/Report 主链尚未经过真实样本 Owner Gate，不能宣称已替代 legacy answer path。
+- 工作树包含多日未提交改动，需要按合同、后端运行时、前端和文档分批复核。
+- D7/LangGraph 迁移明确延期；当前只冻结可迁移边界，不引入框架依赖。
+
+### 60 秒面试表达
+> 我把 Analysis 后的输出从一段临时 Markdown 重构成可验证的 Delivery 主链。Evidence 先发布唯一 Citation Catalog，Delivery 用确定性 Planner/Projector 生成 AnswerViewModel，Frontend 只通过 Block Registry 渲染；实时 SSE 和历史消息都保存同一结构化快照。报表则从该 View 纯投影为不可变 ReportSnapshot，再导出 HTML、PDF、XLSX 和 CSV，所有格式共享 snapshot hash，截断表格直接拒绝正式导出。这样引用和数字只有一个来源，刷新与导出不漂移；未来 LangGraph 只编排现有 ports 和 refs/hash 状态，不重写领域语义。
+
+## 2026-07-28｜每日收尾 Skill 治理与双位置知识沉淀
+
+### 解决的问题
+- 每日收尾流程虽然会生成日报，但容易漏掉用户真正需要长期复用的内容：方法论、能力整合、排错手册、工程记忆和求职表达。
+- 仓库日报、E:\ 主目录日报和 Obsidian daily 容易变成三套事实摘要，后续回看时无法判断哪一份是权威记录。
+- `engineering-memory.md` 和 `troubleshooting-playbook.md` 已有清晰写法，但原 skill 没有把这两个文件作为强制路由目标来检查。
+
+### 做了什么
+- 强化 `.agents/skills/daily-project-retrospective/SKILL.md`，把每日收尾改成统一协调器：先收集同一份已核实事实，再按条件路由到仓库日报、工程记忆、排错手册、E:\ 镜像和 Obsidian。
+- 新增 `docs/learning/daily/DAILY_TEMPLATE.md`，固定日报中的方法论、能力整合、沉淀路由、学习闭环和求职表达章节。
+- 新增 `sync_daily_mirror.py`，只允许同步 `YYYY-MM-DD.md` 与 `DAILY_TEMPLATE.md`，写入 E:\ 前做备份，写入后用 SHA-256 校验。
+- 补齐 `2026-07-25.md`、`2026-07-26.md`、`2026-07-27.md` 和日报模板到 `E:\TraeWorkStation\enterprise-rag-v2\docs\learning\daily`。
+
+### 为什么这样设计
+- 每日收尾的事实源只能生成一次；仓库日报是工程审计源，E:\ 是同内容镜像，Obsidian 是个人知识系统，不允许三边各自重新总结。
+- 工程记忆记录阶段级能力整合，排错手册记录可复用故障诊断，日报记录当天流水和路由结果；三者职责不同，但可以引用同一事实。
+- 求职表达需要每日沉淀，因为项目能力不是最后临时整理出来的，而是从每次可验证工程取舍中累积出来的。
+
+### 核心链路 / 关键文件
+- `.agents/skills/daily-project-retrospective/SKILL.md`：每日收尾协调规则、路由条件、自检和最终回复合同。
+- `docs/learning/daily/DAILY_TEMPLATE.md`：固定日报模板。
+- `.agents/skills/daily-project-retrospective/scripts/sync_daily_mirror.py`：E:\ 主目录镜像、覆盖备份和哈希校验。
+- `docs/learning/backups/2026-07-28-before-retrospective-skill-update/`：修改 skill 前的三份关键文件备份。
+- `docs/learning/backups/2026-07-28-before-longterm-memory-append/`：追加长期记忆前的两份长期文件备份。
+
+### 验证证据
+- `quick_validate.py .agents/skills/daily-project-retrospective` 返回 `Skill is valid!`。
+- `sync_daily_mirror.py` 语法校验通过。
+- 模板关键章节检查通过：`今日方法论沉淀`、`能力整合与连续性`、`今日沉淀路由结果`、`求职表达资产` 均存在。
+- E:\ 镜像 SHA-256 校验通过：`DAILY_TEMPLATE.md`、`2026-07-25.md`、`2026-07-26.md`、`2026-07-27.md` 与活动工作树源文件一致。
+
+### 我必须理解的技术点
+- Skill 也是工程系统的一部分；如果它没有把方法论和长期记忆写入条件固化，人的复盘习惯会在长会话中退化成“只写当天完成了什么”。
+- 镜像不是第二份日报生成器，而是同一文件的可校验副本；如果目标不同，必须先备份再原子替换。
+- `engineering-memory.md` 与 `troubleshooting-playbook.md` 不能被日报替代：前者保存能力链路和取舍，后者保存可复用诊断顺序。
+
+### 当前边界与风险
+- 这次只调整每日收尾 skill、模板、镜像脚本和长期沉淀，不修改业务代码。
+- Obsidian 没有在本次 skill 调整中重新写入，因为这不是一次新的每日收尾；后续执行每日收尾时才应由 `codex-obsidian-journal` 写入。
+- 当前工作树仍包含大量此前业务代码和文档改动，提交前必须继续分批复核。
+
+### 60 秒面试表达
+> 我把项目复盘从“当天写一份总结”升级成一个可审计的知识沉淀流程：每日收尾只生成一份已核实事实摘要，然后按规则分流到仓库日报、工程记忆、排错手册、E:\ 镜像和 Obsidian。工程记忆沉淀能力链路和架构取舍，排错手册沉淀可复用诊断方法，日报保留当天事实和路由结果。为了避免多份日报漂移，我加了固定模板和镜像脚本，E:\ 只做同内容镜像，写入后用 SHA-256 校验，覆盖前自动备份。这样项目经验可以直接服务后续开发、复盘和求职表达。

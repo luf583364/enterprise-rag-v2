@@ -17,6 +17,9 @@ from app.domain.ingestion.parsers.advanced import (
 )
 from app.domain.ingestion.parsers.docx_parser import DocxParserReal
 from app.domain.ingestion.parsers.markdown_parser import MarkdownParser
+from app.domain.ingestion.parsers.pdf_layout_noise import (
+    DeterministicPdfLayoutNoiseFilter,
+)
 from app.domain.ingestion.parsers.pdf_parser import PdfTextParser
 from app.domain.ingestion.parsers.router import ParserRouter
 from app.domain.ingestion.parsers.text_parser import TextParser
@@ -25,10 +28,34 @@ from app.domain.ingestion.parsers.xlsx_parser import XlsxParser
 logger = logging.getLogger(__name__)
 
 
+def build_pdf_text_parser(settings: Settings) -> PdfTextParser:
+    layout_noise_filter = (
+        DeterministicPdfLayoutNoiseFilter() if settings.flags.pdf_layout_noise_filter else None
+    )
+    return PdfTextParser(layout_noise_filter=layout_noise_filter)
+
+
 def build_ocr_engine(settings: Settings) -> OcrEngine | None:
     provider = settings.ocr_provider.strip().lower()
     if not provider:
         return None
+    if provider in {"glm", "glm_ocr", "glm-ocr"}:
+        if not settings.flags.glm_ocr_ingestion:
+            logger.info("ocr_provider=glm_ocr but FF_V2_GLM_OCR_INGESTION is off")
+            return None
+        api_key = settings.ocr_api_key.get_secret_value().strip()
+        if not api_key:
+            logger.warning("ocr_provider=glm_ocr but OCR_API_KEY is missing; OCR disabled")
+            return None
+        from app.infrastructure.ocr.glm_ocr_engine import GlmOcrEngine
+
+        return GlmOcrEngine(
+            api_key=api_key,
+            model=settings.ocr_model,
+            base_url=settings.ocr_base_url,
+            timeout_seconds=settings.ocr_timeout_seconds,
+            max_file_size_bytes=settings.ocr_max_file_size_bytes,
+        )
     if provider == "rapidocr":
         try:
             from app.infrastructure.ocr.rapidocr_engine import RapidOcrEngine  # noqa: I001
@@ -73,7 +100,10 @@ def build_advanced_pdf_parser(settings: Settings) -> AdvancedPdfParser | None:
     if ocr_engine is None and table_extractor is None:
         return None
     return AdvancedPdfParser(
-        table_extractor=table_extractor, ocr_engine=ocr_engine, lang=settings.ocr_lang
+        table_extractor=table_extractor,
+        ocr_engine=ocr_engine,
+        lang=settings.ocr_lang,
+        text_parser=build_pdf_text_parser(settings),
     )
 
 
@@ -81,7 +111,7 @@ def build_parser_router(settings: Settings) -> ParserRouter:
     """Text-first default; the advanced PDF parser replaces PdfTextParser only
     when an OCR engine or table extractor is configured + installed."""
     advanced = build_advanced_pdf_parser(settings)
-    pdf_parser = advanced if advanced is not None else PdfTextParser()
+    pdf_parser = advanced if advanced is not None else build_pdf_text_parser(settings)
     parsers = [XlsxParser(), DocxParserReal(), pdf_parser]
     if settings.flags.markdown_structural_ingestion:
         parsers.append(MarkdownParser())

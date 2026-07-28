@@ -14,6 +14,8 @@ from pydantic import BaseModel, Field
 class AdminKb(BaseModel):
     kb_id: str
     name: str
+    owner_actor_id: str | None = None
+    owner_display_name: str | None = None
     file_count: int = 0
     created_at: datetime | None = None
     updated_at: datetime | None = None
@@ -29,6 +31,7 @@ class AdminFile(BaseModel):
     kb_id: str
     filename: str
     content_type: str = ""
+    size_bytes: int | None = None
     status: str = "uploaded"  # IngestionStatus value
     enabled: bool = True  # TODO(codex): track real enable/disable state
     error: str | None = None

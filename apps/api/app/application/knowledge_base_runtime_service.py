@@ -112,6 +112,8 @@ class KnowledgeBaseRuntimeService:
         return KnowledgeBaseRuntimeItem(
             kb_id=kb.kb_id,
             name=kb.name,
+            owner_actor_id=getattr(kb, "owner_actor_id", None),
+            owner_display_name=getattr(kb, "owner_display_name", None),
             registry_collection=kb.collection_name,
             active_collection=active_collection,
             staging_collection=staging_collection,

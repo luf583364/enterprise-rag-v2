@@ -128,9 +128,9 @@ def require_api_key(
     x_api_key: str = Header(default="", alias="X-API-Key"),
     settings: Settings = Depends(get_settings),
     identity_service: IdentityService = Depends(get_identity_service),
-) -> None:
+) -> IdentityPrincipal:
     """Compatibility dependency: accept an admin session or the legacy deployment key."""
-    require_admin(request, x_api_key, settings, identity_service)
+    return require_admin(request, x_api_key, settings, identity_service)
 
 
 def resolve_role(

@@ -284,7 +284,32 @@ docs/learning/troubleshooting-playbook.md
 
 ---
 
-## 8. 最终回复格式
+## 8. Obsidian 协同沉淀
+
+如果全局 `$codex-obsidian-journal` Skill 可用，则在完成仓库内三个学习文件后，
+复用同一份已核实事实摘要，同步写入 Obsidian：
+
+```text
+E:\ObsidianWorkPlace\AI开发工作台\
+└─ 01_项目\东华能源智能客服与知识库管理系统\
+   ├─ 01_每日日志\
+   ├─ 02_Codex会话\
+   ├─ 03_问题与解决方案\
+   └─ 04_架构与决策\
+```
+
+协同规则：
+
+- 日报每次同步；
+- 只有满足本 Skill 工程记忆条件的内容，才额外建立 Obsidian 架构/工程知识条目；
+- 只有满足本 Skill 排错手册条件且根因已证实，才建立 Obsidian 问题解决条目；
+- 复用事实，不复制仓库全文；使用 `[[双向链接]]` 关联；
+- Obsidian 写入失败不得回滚或破坏已经生成的仓库日报，应在最终回复明确说明；
+- 不因此向 `AGENTS.md` 增加规则，不在普通编码任务中读取 Vault。
+
+---
+
+## 9. 最终回复格式
 
 完成后仅输出：
 
@@ -295,6 +320,7 @@ docs/learning/troubleshooting-playbook.md
 - docs/learning/daily/YYYY-MM-DD.md
 - docs/learning/engineering-memory.md（已更新 / 未更新：原因）
 - docs/learning/troubleshooting-playbook.md（已更新 / 未更新：原因）
+- Obsidian：01_项目/东华能源智能客服与知识库管理系统/01_每日日志/YYYY/YYYY-MM-DD.md（已同步 / 未同步：原因）
 
 今天最值得复习的 3 件事：
 1.

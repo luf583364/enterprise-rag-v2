@@ -19,6 +19,8 @@ def _now() -> datetime:
 class KnowledgeBase(BaseModel):
     kb_id: str
     name: str
+    owner_actor_id: str | None = None
+    owner_display_name: str | None = None
     collection_name: str
     created_at: datetime | None = None
     updated_at: datetime | None = None
@@ -32,13 +34,22 @@ class InMemoryKnowledgeRegistry:
     def __init__(self) -> None:
         self._kbs: dict[str, KnowledgeBase] = {}
 
-    def create(self, kb_id: str, name: str) -> KnowledgeBase:
+    def create(
+        self,
+        kb_id: str,
+        name: str,
+        *,
+        owner_actor_id: str | None = None,
+        owner_display_name: str | None = None,
+    ) -> KnowledgeBase:
         if kb_id in self._kbs:
             raise DuplicateKnowledgeBase(kb_id)
         now = _now()
         kb = KnowledgeBase(
             kb_id=kb_id,
             name=name,
+            owner_actor_id=owner_actor_id,
+            owner_display_name=owner_display_name,
             collection_name=f"kb_{kb_id}",
             created_at=now,
             updated_at=now,

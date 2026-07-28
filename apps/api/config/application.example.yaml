@@ -63,6 +63,10 @@ feature_flags:
   # Markdown 结构化摄取；安全模板默认关闭，不读取客户数据，关闭后使用旧 TextParser。
   markdown_structural_ingestion: false
   db: false
+  # PDF 页眉页脚噪声治理；依赖文本坐标且仅影响重建后的索引，安全模板默认关闭。
+  pdf_layout_noise_filter: false
+  # 按需 GLM-OCR；仅处理扫描件、图片和被 text-first 判定为低质量的页面，密钥由私有环境提供，安全模板默认关闭。
+  glm_ocr_ingestion: false
   table_presentation_v1: false
   driver_waybill_lookup_v1: false
   compact_date_range_v1: false

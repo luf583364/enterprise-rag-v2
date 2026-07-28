@@ -24,6 +24,7 @@ from app.core.flags import require_flag
 from app.domain.ingestion.models import IngestionJob
 from app.domain.knowledge_base.registry import KnowledgeBase
 from app.domain.knowledge_base.registry import DuplicateKnowledgeBase
+from app.domain.identity.models import IdentityPrincipal
 from app.domain.observability.models import AuditRecord
 from app.schemas.admin import (
     ActionResult,
@@ -55,6 +56,8 @@ def _admin_kb(
     return AdminKb(
         kb_id=kb.kb_id,
         name=kb.name,
+        owner_actor_id=kb.owner_actor_id,
+        owner_display_name=kb.owner_display_name,
         file_count=(counts or {}).get(kb.kb_id, 0),
         created_at=created_at,
         updated_at=updated_at,
@@ -70,6 +73,7 @@ def _admin_file(container: Container, job: IngestionJob) -> AdminFile:
         kb_id=job.kb_id,
         filename=job.file_name,
         content_type=job.content_type,
+        size_bytes=container.file_store.size_bytes(job.kb_id, job.file_id),
         status=job.status.value,
         enabled=enabled,
         error=job.error,
@@ -94,9 +98,18 @@ def list_kbs(container: Container = Depends(get_container)) -> list[AdminKb]:
 
 
 @router.post("/kb", response_model=AdminKb, status_code=status.HTTP_201_CREATED)
-def create_kb(req: CreateKbRequest, container: Container = Depends(get_container)) -> AdminKb:
+def create_kb(
+    req: CreateKbRequest,
+    container: Container = Depends(get_container),
+    principal: IdentityPrincipal = Depends(require_api_key),
+) -> AdminKb:
     try:
-        kb = container.kb_registry.create(req.kb_id, req.name)
+        kb = container.kb_registry.create(
+            req.kb_id,
+            req.name,
+            owner_actor_id=principal.user_id,
+            owner_display_name=principal.display_name or principal.username,
+        )
     except DuplicateKnowledgeBase as exc:
         raise HTTPException(status_code=409, detail=f"kb already exists: {exc}") from None
     return _admin_kb(container, kb)

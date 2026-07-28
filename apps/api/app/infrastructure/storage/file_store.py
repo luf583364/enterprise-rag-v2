@@ -47,6 +47,11 @@ class FileStore:
         path = self.path_for_file(kb_id, file_id)
         return path.read_bytes() if path else None
 
+    def size_bytes(self, kb_id: str, file_id: str) -> int | None:
+        """Return the raw source size without reading the whole file into memory."""
+        path = self.path_for_file(kb_id, file_id)
+        return path.stat().st_size if path else None
+
     def delete(self, kb_id: str, file_id: str) -> bool:
         path = self.path_for_file(kb_id, file_id)
         self.clear_enabled(kb_id, file_id)

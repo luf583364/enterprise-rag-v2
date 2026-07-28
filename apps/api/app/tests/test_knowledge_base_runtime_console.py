@@ -54,7 +54,12 @@ def _ready_job(file_id: str) -> IngestionJob:
 
 def test_runtime_snapshot_exposes_staging_only_chunks_without_calling_them_active() -> None:
     kbs = InMemoryKnowledgeRegistry()
-    kbs.create("pdf", "测试知识库")
+    kbs.create(
+        "pdf",
+        "测试知识库",
+        owner_actor_id="user-admin",
+        owner_display_name="管理员",
+    )
     vectors = InMemoryVectorStore()
     job = _ready_job("historical")
     vectors.upsert(
@@ -82,6 +87,8 @@ def test_runtime_snapshot_exposes_staging_only_chunks_without_calling_them_activ
 
     kb = snapshot.knowledge_bases[0]
     document = kb.documents[0]
+    assert kb.owner_actor_id == "user-admin"
+    assert kb.owner_display_name == "管理员"
     assert kb.health == "staging_only"
     assert kb.active_chunk_count == 0
     assert kb.stored_chunk_count == 13

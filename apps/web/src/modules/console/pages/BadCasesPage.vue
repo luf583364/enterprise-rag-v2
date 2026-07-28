@@ -14,6 +14,7 @@ import {
 import type { BadCandidate, PageState } from "@/modules/console/api/types";
 import ConsolePageHeader from "@/modules/console/components/ConsolePageHeader.vue";
 import StatusBadge from "@/modules/console/components/StatusBadge.vue";
+import { formatDateTime24 } from "@/utils/dateTime";
 
 const records = ref<BadCaseRecord[]>([]);
 const pageState = ref<PageState>("loading");
@@ -382,7 +383,7 @@ function labelOptionsWithCurrent(current: string): Array<{ value: string; label:
 }
 
 function formatTime(value: string | null): string {
-  return value ? value.slice(0, 19).replace("T", " ") : "-";
+  return formatDateTime24(value);
 }
 
 function stringifyJson(value: JsonValue): string {

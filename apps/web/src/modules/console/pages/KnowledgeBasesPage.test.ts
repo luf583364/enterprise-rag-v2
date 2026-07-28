@@ -13,6 +13,8 @@ describe("KnowledgeBasesPage live runtime", () => {
     expect(source).toContain("doc.activeChunkCount");
     expect(source).toContain("doc.storedChunkCount");
     expect(source).toContain("selected.activeCollection");
+    expect(source).toContain("selected.ownerDisplayName");
+    expect(source).toContain("formatDateTime24");
     expect(source).toContain("pagedKnowledgeBases");
     expect(source).toContain("pagedDocuments");
     expect(source).toContain('class="pager"');
@@ -22,6 +24,7 @@ describe("KnowledgeBasesPage live runtime", () => {
     expect(source).toContain("align-items: stretch");
     expect(source).toContain("margin-top:auto");
     expect(source).toContain("未配置：当前知识库注册表没有用途字段");
+    expect(source).toContain("历史数据（未记录创建人）");
     expect(source).not.toContain("展示用静态数据");
     expect(source).not.toContain("张三");
     expect(source).not.toContain("12,458");

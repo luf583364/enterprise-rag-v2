@@ -6,6 +6,8 @@ export type { AuditRecord, QueryLogRecord } from "@/types/observability";
 export interface AdminKb {
   kb_id: string;
   name: string;
+  owner_actor_id?: string | null;
+  owner_display_name?: string | null;
   file_count: number;
   created_at?: string | null;
   updated_at?: string | null;

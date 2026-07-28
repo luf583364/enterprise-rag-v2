@@ -78,6 +78,8 @@ class KnowledgeBaseRow(Base):
 
     kb_id: Mapped[str] = mapped_column(String(64), primary_key=True)
     name: Mapped[str] = mapped_column(String(256))
+    owner_actor_id: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
+    owner_display_name: Mapped[str | None] = mapped_column(String(256), nullable=True)
     collection_name: Mapped[str] = mapped_column(String(128))
     status: Mapped[str] = mapped_column(String(32), default="active")  # active|deleted
     created_at: Mapped[str] = mapped_column(String(64), default="")

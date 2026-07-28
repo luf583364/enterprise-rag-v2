@@ -44,11 +44,14 @@ def test_admin_kb_create_list_and_files_roundtrip():
         )
         assert created.status_code == 201
         assert created.json()["kb_id"] == "kb1"
+        assert created.json()["owner_actor_id"] == "legacy-api-key"
+        assert created.json()["owner_display_name"] == "Deployment administrator"
         assert created.json()["created_at"]
         assert created.json()["updated_at"]
 
         kbs = client.get("/api/admin/kb", headers=headers).json()
         assert [kb["kb_id"] for kb in kbs] == ["kb1"]
+        assert kbs[0]["owner_actor_id"] == "legacy-api-key"
         assert kbs[0]["created_at"] == created.json()["created_at"]
         assert kbs[0]["updated_at"]
 

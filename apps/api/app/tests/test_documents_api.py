@@ -10,6 +10,7 @@ import fitz
 from fastapi.testclient import TestClient
 from openpyxl import Workbook
 
+from app.api.auth import require_authenticated_or_api_key
 from app.api import upload_security
 from app.application.ingestion_service import IngestionService
 from app.application.container import Container, get_container
@@ -21,6 +22,7 @@ from app.domain.table_facts.models import TableFact
 from app.infrastructure.storage.file_store import FileStore
 from app.infrastructure.vector.memory_store import InMemoryVectorStore
 from app.main import app
+from app.tests._report_export_fixtures import report_principal
 
 client = TestClient(app)
 
@@ -32,6 +34,9 @@ PDF_TYPE = "application/pdf"
 def _enable(container: Container) -> None:
     app.dependency_overrides[require_flag("table_facts")] = lambda: None
     app.dependency_overrides[get_container] = lambda: container
+    app.dependency_overrides[require_authenticated_or_api_key] = lambda: report_principal(
+        "kb-creator"
+    )
 
 
 def test_routes_disabled_by_default_return_503():
@@ -47,6 +52,8 @@ def test_create_and_list_kb():
         response = client.post("/api/knowledge-bases", json={"kb_id": "kb1", "name": "Carbon KB"})
         assert response.status_code == 200
         assert response.json()["collection_name"] == "kb_kb1"
+        assert response.json()["owner_actor_id"] == "kb-creator"
+        assert response.json()["owner_display_name"] == "kb-creator"
         assert client.get("/api/knowledge-bases").json()[0]["kb_id"] == "kb1"
     finally:
         app.dependency_overrides.clear()
