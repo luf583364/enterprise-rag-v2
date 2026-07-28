@@ -2,16 +2,11 @@ from __future__ import annotations
 
 import asyncio
 
-import pytest
-
 from app.application.answer_view_projector_v1 import (
     DeterministicAnswerViewProjectorV1,
 )
 from app.application.chat_service import chat_response_from_stream
-from app.application.delivery_view_stream_v1 import (
-    DeliveryViewCollectorV1,
-    DeliveryViewConflict,
-)
+from app.application.delivery_view_stream_v1 import DeliveryViewCollectorV1
 from app.schemas.events import (
     AnswerDeltaEvent,
     AnswerViewEvent,
@@ -80,13 +75,11 @@ def test_legacy_non_stream_response_ignores_answer_view_and_keeps_text() -> None
     assert response.request_id == view.request_id
 
 
-def test_conflicting_view_models_fail_closed_inside_request_boundary() -> None:
+def test_conflicting_view_models_keep_compatible_answer_and_emit_warning() -> None:
     view = _view()
     collector = DeliveryViewCollectorV1(view.request_id)
     collector.accept(view)
-
-    with pytest.raises(DeliveryViewConflict, match="conflicting"):
-        collector.accept(view.model_copy(update={"content_hash": "f" * 64}))
+    collector.accept(view.model_copy(update={"content_hash": "f" * 64}))
 
     async def completed_stream():
         yield DoneEvent(request_id=view.request_id, latency_ms=9)
@@ -94,5 +87,7 @@ def test_conflicting_view_models_fail_closed_inside_request_boundary() -> None:
     async def consume():
         return [event async for event in collector.wrap_stream(completed_stream())]
 
-    with pytest.raises(DeliveryViewConflict, match="conflicting"):
-        asyncio.run(consume())
+    events = asyncio.run(consume())
+
+    assert [event.type.value for event in events] == ["warning", "done"]
+    assert events[0].code == "delivery_view_conflict"

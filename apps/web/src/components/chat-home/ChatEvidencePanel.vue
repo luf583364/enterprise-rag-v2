@@ -60,6 +60,9 @@ const isDatabaseRoute = computed(() => props.trace.route?.route === "db");
 const hasAnswerOutput = computed(() =>
   Boolean(props.latestAssistant?.content.trim() || props.latestAssistant?.table),
 );
+const panelIsStreaming = computed(
+  () => props.isStreaming && props.latestAssistant?.status === "streaming",
+);
 const terminalFailure = computed(
   () =>
     Boolean(props.trace.error || props.latestAssistant?.status === "error") ||
@@ -78,7 +81,7 @@ const executionDone = computed(() => {
   if (isDatabaseRoute.value) {
     return Boolean(
       props.latestAssistant?.table ||
-        (!props.isStreaming &&
+        (!panelIsStreaming.value &&
           props.latestAssistant?.status === "complete" &&
           props.trace.latencyMs !== null),
     );
@@ -93,20 +96,20 @@ const steps = computed(() => [
     label: "理解问题",
     done: Boolean(props.trace.context),
     failed: false,
-    active: props.isStreaming && !props.trace.context,
+    active: panelIsStreaming.value && !props.trace.context,
   },
   {
     label: "查询规划",
     done: Boolean(props.trace.route),
     failed: false,
-    active: props.isStreaming && Boolean(props.trace.context) && !props.trace.route,
+    active: panelIsStreaming.value && Boolean(props.trace.context) && !props.trace.route,
   },
   {
     label: isDatabaseRoute.value ? "数据查询" : "检索召回",
     done: executionDone.value,
     failed: executionFailed.value,
     active:
-      props.isStreaming &&
+      panelIsStreaming.value &&
       Boolean(props.trace.route) &&
       !executionDone.value &&
       !executionFailed.value,
@@ -118,11 +121,11 @@ const steps = computed(() => [
       props.latestAssistant?.status === "complete" &&
       hasAnswerOutput.value,
     failed: terminalFailure.value,
-    active: props.isStreaming && executionDone.value && !terminalFailure.value,
+    active: panelIsStreaming.value && executionDone.value && !terminalFailure.value,
   },
 ]);
 const runningSeconds = computed(() => {
-  if (!props.isStreaming || !props.trace.startedAt) {
+  if (!panelIsStreaming.value || !props.trace.startedAt) {
     return "";
   }
   return `${Math.max(0, (now.value - props.trace.startedAt) / 1000).toFixed(1)}s`;
@@ -134,7 +137,7 @@ const processStatus = computed(() => {
   if (terminalFailure.value) {
     return { label: "失败", tone: "error" };
   }
-  if (props.isStreaming || props.latestAssistant?.status === "streaming") {
+  if (panelIsStreaming.value) {
     return { label: "处理中", tone: "active" };
   }
   if (props.trace.latencyMs !== null || props.latestAssistant?.status === "complete") {
@@ -188,7 +191,7 @@ const activeSourceGroup = computed(() => {
 });
 
 watch(
-  () => [props.isStreaming, props.trace.startedAt] as const,
+  () => [panelIsStreaming.value, props.trace.startedAt] as const,
   ([streaming, startedAt]) => {
     stopTimer();
     if (!streaming || !startedAt) {

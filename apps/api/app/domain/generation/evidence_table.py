@@ -27,6 +27,8 @@ _TABLE_QUERY_TOKENS = (
     "表格",
     "几种",
     "情形",
+    "记录",
+    "逐条",
 )
 _EXPLICIT_TABLE_TOKENS = ("表格", "表形式", "表的形式")
 _NATURAL_PART_RE = re.compile(r"(\d+)")
@@ -37,7 +39,7 @@ _MIN_TITLE_OVERLAP = 0.2
 
 
 @dataclass(frozen=True)
-class _ParsedRow:
+class EvidenceTableRow:
     file_id: str
     table_id: str
     row_id: str
@@ -45,15 +47,16 @@ class _ParsedRow:
     headers: tuple[str, ...]
     cells: tuple[str, ...]
     score: float
+    evidence_id: str | None = None
 
 
 @dataclass(frozen=True)
-class _TableGroup:
+class EvidenceTableProjection:
     file_id: str
     table_id: str
     title: str
     headers: tuple[str, ...]
-    rows: tuple[_ParsedRow, ...]
+    rows: tuple[EvidenceTableRow, ...]
     title_overlap: float
     evidence_score: float
 
@@ -64,7 +67,31 @@ def render_evidence_table_answer(query: str, items: Iterable[Any]) -> str | None
     if not _is_table_shaped_query(query):
         return None
 
-    groups = _validated_groups(query, items)
+    best = project_evidence_table(query, items)
+    if best is None:
+        return None
+    return _render_markdown(best)
+
+
+def project_evidence_table(
+    query: str,
+    items: Iterable[Any],
+    *,
+    require_query_match: bool = True,
+) -> EvidenceTableProjection | None:
+    """Select one closed canonical table without reconstructing rows with an LLM.
+
+    Query wording is only a ranking hint. Callers may relax query matching once
+    Evidence/Analysis has admitted canonical table rows; single-table isolation
+    and row validation remain mandatory.
+    """
+
+    explicit_table_request = any(token in query for token in _EXPLICIT_TABLE_TOKENS)
+    groups = _validated_groups(
+        query,
+        items,
+        min_rows=1 if explicit_table_request or not require_query_match else 2,
+    )
     if not groups:
         return None
     best = max(
@@ -77,29 +104,35 @@ def render_evidence_table_answer(query: str, items: Iterable[Any]) -> str | None
             group.table_id,
         ),
     )
-    explicit_table_request = any(token in query for token in _EXPLICIT_TABLE_TOKENS)
+    if not require_query_match:
+        return best
     if not explicit_table_request and best.title_overlap < _MIN_TITLE_OVERLAP:
         return None
-    return _render_markdown(best)
+    return best
 
 
-def _validated_groups(query: str, items: Iterable[Any]) -> list[_TableGroup]:
+def _validated_groups(
+    query: str,
+    items: Iterable[Any],
+    *,
+    min_rows: int,
+) -> list[EvidenceTableProjection]:
     parsed = [row for item in items if (row := _parse_item(item)) is not None]
-    buckets: dict[tuple[str, str, tuple[str, ...]], list[_ParsedRow]] = defaultdict(list)
+    buckets: dict[tuple[str, str, tuple[str, ...]], list[EvidenceTableRow]] = defaultdict(list)
     for row in parsed:
         buckets[(row.file_id, row.table_id, row.headers)].append(row)
 
-    groups: list[_TableGroup] = []
+    groups: list[EvidenceTableProjection] = []
     for (file_id, table_id, headers), rows in buckets.items():
         unique_rows = _unique_naturally_sorted_rows(rows)
-        if not 2 <= len(unique_rows) <= _MAX_ROWS:
+        if not min_rows <= len(unique_rows) <= _MAX_ROWS:
             continue
         titles = {row.title for row in unique_rows}
         if len(titles) != 1:
             continue
         title = unique_rows[0].title
         groups.append(
-            _TableGroup(
+            EvidenceTableProjection(
                 file_id=file_id,
                 table_id=table_id,
                 title=title,
@@ -112,11 +145,13 @@ def _validated_groups(query: str, items: Iterable[Any]) -> list[_TableGroup]:
     return groups
 
 
-def _parse_item(item: Any) -> _ParsedRow | None:
-    text = str(getattr(item, "text", "") or "")
-    file_id = str(getattr(item, "file_id", "") or "").strip()
-    table_id = str(getattr(item, "table_id", "") or "").strip()
-    row_id = str(getattr(item, "row_id", "") or "").strip()
+def _parse_item(item: Any) -> EvidenceTableRow | None:
+    content = getattr(getattr(item, "candidate", None), "content", None)
+    source = content if content is not None else item
+    text = str(getattr(source, "text", "") or "")
+    file_id = str(getattr(source, "file_id", "") or "").strip()
+    table_id = str(getattr(source, "table_id", "") or "").strip()
+    row_id = str(getattr(source, "row_id", "") or "").strip()
     if not text or not file_id or not table_id or not row_id:
         return None
 
@@ -129,14 +164,15 @@ def _parse_item(item: Any) -> _ParsedRow | None:
     cells = _parse_cells(row_text, headers)
     if cells is None:
         return None
-    return _ParsedRow(
+    return EvidenceTableRow(
         file_id=file_id,
         table_id=table_id,
         row_id=row_id,
         title=title,
         headers=headers,
         cells=cells,
-        score=float(getattr(item, "retrieval_score", None) or getattr(item, "score", 0.0)),
+        score=float(getattr(source, "retrieval_score", None) or getattr(item, "score", 0.0)),
+        evidence_id=str(getattr(item, "evidence_id", "") or "").strip() or None,
     )
 
 
@@ -172,8 +208,8 @@ def _parse_cells(row_text: str, headers: tuple[str, ...]) -> tuple[str, ...] | N
     return tuple(values[header] for header in headers)
 
 
-def _unique_naturally_sorted_rows(rows: list[_ParsedRow]) -> list[_ParsedRow]:
-    by_id: dict[str, _ParsedRow] = {}
+def _unique_naturally_sorted_rows(rows: list[EvidenceTableRow]) -> list[EvidenceTableRow]:
+    by_id: dict[str, EvidenceTableRow] = {}
     for row in rows:
         existing = by_id.get(row.row_id)
         if existing is not None and existing.cells != row.cells:
@@ -207,7 +243,7 @@ def _bigrams(value: str) -> set[str]:
     return {normalized[index : index + 2] for index in range(len(normalized) - 1)}
 
 
-def _render_markdown(group: _TableGroup) -> str:
+def _render_markdown(group: EvidenceTableProjection) -> str:
     lines = [
         f"根据知识库“{_markdown_cell(group.title)}”，相关内容如下：",
         "",

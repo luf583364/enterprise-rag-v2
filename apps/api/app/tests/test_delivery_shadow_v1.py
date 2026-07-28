@@ -127,6 +127,31 @@ def test_delivery_shadow_publishes_the_exact_projected_view_model() -> None:
     assert captured[0].request_id == handoff.decision.request_ref.request_id
 
 
+def test_delivery_shadow_projects_verified_record_view_as_data_table() -> None:
+    handoff, snapshot, output, *_ = _delivery_case("db")
+    assert handoff.analysis_input is not None
+    captured = []
+
+    projection = DeliveryShadowV1(
+        observability_sink=_RecordingSink(),
+    ).observe_best_effort(
+        evidence=handoff.analysis_input.evidence,
+        handoff=handoff,
+        snapshot_result=_snapshot_result(snapshot),
+        verified_data_views=output.verified_data_views,
+        locale="zh-CN",
+        timezone="Asia/Shanghai",
+        observed_at=snapshot.data_as_of,
+        view_model_consumer=captured.append,
+    )
+
+    assert projection.outcome == "projected"
+    assert len(captured) == 1
+    table_blocks = [block for block in captured[0].blocks if block.kind == "data_table"]
+    assert len(table_blocks) == 1
+    assert table_blocks[0].data_view_id == output.verified_data_views[0].data_view_id
+
+
 def test_analysis_shadow_uses_handoff_v2_before_delivery_projection() -> None:
     subjects = ("subject-a", "subject-b")
     analysis_input = comparison_input(

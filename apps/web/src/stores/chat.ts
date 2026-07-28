@@ -18,9 +18,13 @@ import type {
 import type {
   MessageDTO,
   MessageStructuredResultDTO,
-  MessageStructuredResultV1DTO,
   SessionMemoryCapabilityDTO,
 } from "@/types/sessions";
+import {
+  answerViewFromStructuredResult,
+  structuredResultFromMessage,
+  tableFromStructuredResult,
+} from "@/utils/messageStructuredResult";
 import { createTypewriter, type TypewriterHandle } from "@/utils/typewriter";
 import type { BusinessMessagePayload } from "@shared/business";
 import type { AnswerViewModelV1 } from "@shared/answer-view-model";
@@ -537,89 +541,6 @@ function toChatMessage(dto: MessageDTO): ChatMessage {
     citations: dto.citations ?? [],
     answerView: answerViewFromStructuredResult(dto.structured_result),
     table: tableFromStructuredResult(dto.structured_result),
-  };
-}
-
-function structuredResultFromMessage(message: ChatMessage): MessageStructuredResultDTO | null {
-  if (message.answerView) {
-    return {
-      version: "message-structured-result.v2",
-      answer_view_model: message.answerView,
-    };
-  }
-  const blocks: MessageStructuredResultV1DTO["blocks"] = [];
-  if (message.table) {
-    blocks.push({ kind: "table", payload: message.table });
-  }
-  return blocks.length
-    ? {
-        version: "message-structured-result.v1",
-        blocks,
-      }
-    : null;
-}
-
-function answerViewFromStructuredResult(
-  result: MessageStructuredResultDTO | null | undefined,
-): AnswerViewModelV1 | null {
-  return result?.version === "message-structured-result.v2"
-    ? result.answer_view_model
-    : null;
-}
-
-function tableFromStructuredResult(
-  result: MessageStructuredResultDTO | null | undefined,
-): TableEvent | null {
-  if (!result || result.version !== "message-structured-result.v1") {
-    return null;
-  }
-  const tableBlock = result.blocks.find((block) => block.kind === "table");
-  return tableEventFromPayload(tableBlock?.payload);
-}
-
-function tableEventFromPayload(payload: unknown): TableEvent | null {
-  if (!payload || typeof payload !== "object") {
-    return null;
-  }
-  const record = payload as Record<string, unknown>;
-  if (
-    record.type !== "table" ||
-    !Array.isArray(record.columns) ||
-    !record.columns.every((column) => typeof column === "string") ||
-    !Array.isArray(record.rows) ||
-    !record.rows.every(Array.isArray)
-  ) {
-    return null;
-  }
-  const tableName =
-    typeof record.table_name === "string" || record.table_name === null
-      ? record.table_name
-      : undefined;
-  return {
-    type: "table",
-    columns: record.columns,
-    rows: record.rows,
-    table_name: tableName,
-    presentation: tablePresentationFromPayload(record.presentation),
-  };
-}
-
-function tablePresentationFromPayload(payload: unknown): TableEvent["presentation"] {
-  if (!payload || typeof payload !== "object") {
-    return undefined;
-  }
-  const record = payload as Record<string, unknown>;
-  if (
-    record.version !== "table-presentation.v1" ||
-    typeof record.progressive_reveal !== "boolean" ||
-    !Number.isInteger(record.row_batch_size)
-  ) {
-    return undefined;
-  }
-  return {
-    version: "table-presentation.v1",
-    progressive_reveal: record.progressive_reveal,
-    row_batch_size: record.row_batch_size as number,
   };
 }
 
