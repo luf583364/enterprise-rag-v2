@@ -1,5 +1,11 @@
 # Analysis Handoff v1
 
+> Compatibility notice (2026-07-26): v1 remains unchanged for the current
+> Shadow-compatible path. The additive v2 contract closes Routing decision
+> authority and replaces the unverifiable naked Result `request_hash` with a
+> Handoff Request ArtifactRef. See `analysis_handoff_v2.md`. EA-01 does not
+> enable a new runtime path.
+
 状态：Batch 2 合同与纯服务已实现；尚未接入权威聊天主链。
 
 ## 1. 边界

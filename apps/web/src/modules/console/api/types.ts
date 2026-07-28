@@ -289,6 +289,8 @@ export interface KnowledgeBaseRuntimeIndex {
 export interface KnowledgeBaseRuntimeItem {
   kbId: string;
   name: string;
+  ownerActorId: string | null;
+  ownerDisplayName: string | null;
   registryCollection: string;
   activeCollection: string;
   stagingCollection: string;

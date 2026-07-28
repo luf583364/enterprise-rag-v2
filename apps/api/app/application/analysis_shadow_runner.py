@@ -2,11 +2,15 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from time import perf_counter_ns
 
-from app.application.analysis_handoff_service import AnalysisHandoffService
+from app.application.analysis_handoff_service import (
+    AnalysisHandoffService,
+    AnalysisHandoffServiceV2,
+)
 from app.application.analysis_state_projector import project_analysis_state
 from app.application.claim_verifier_v2 import ClaimVerifierV2
 from app.application.evidence_bundle_reader import EvidenceBundleReader
@@ -14,7 +18,13 @@ from app.application.legacy_capability_projector import LegacyCapabilityProjecti
 from app.application.structural_analysis_strategy import StructuralAnalysisStrategy
 from app.application.verified_snapshot_builder_v2 import VerifiedSnapshotBuilderV2
 from app.domain.agent_run.analysis import AnalysisBudget
-from app.domain.agent_run.analysis_handoff import AnalysisHandoffRequestV1
+from app.domain.agent_run.analysis_handoff import (
+    AnalysisHandoffRequestV1,
+    AnalysisHandoffRequestV2,
+    AnalysisHandoffResultV2,
+)
+from app.domain.agent_run.answer_view_model import AnswerViewModelV1
+from app.domain.agent_run.delivery_ports import DeliveryShadowObserverPort
 from app.domain.agent_run.evidence import GovernedEvidenceBundle
 from app.domain.agent_run.sufficiency import EvidenceSufficiencyDecision
 from app.domain.observability.analysis_shadow import (
@@ -168,6 +178,7 @@ class AnalysisShadowRunner:
         strategy: StructuralAnalysisStrategy | None = None,
         verifier: ClaimVerifierV2 | None = None,
         snapshot_builder: VerifiedSnapshotBuilderV2 | None = None,
+        delivery_shadow: DeliveryShadowObserverPort | None = None,
     ) -> None:
         self._retention_days = retention_days
         self._budget = AnalysisBudget(
@@ -177,10 +188,12 @@ class AnalysisShadowRunner:
             max_duration_ms=max_duration_ms,
         )
         self._resolver = resolver or RoutePlanAnalysisDirectiveResolver()
-        self._handoff = AnalysisHandoffService()
+        self._handoff_v1 = AnalysisHandoffService()
+        self._handoff_v2 = AnalysisHandoffServiceV2()
         self._strategy = strategy or StructuralAnalysisStrategy()
         self._verifier = verifier or ClaimVerifierV2()
         self._snapshot_builder = snapshot_builder or VerifiedSnapshotBuilderV2()
+        self._delivery_shadow = delivery_shadow
 
     def run(
         self,
@@ -193,6 +206,9 @@ class AnalysisShadowRunner:
         analysis_directive_decision: AnalysisDirectiveDecision | None = None,
         execution_evidence_comparison_id: str | None,
         observed_at: datetime,
+        locale: str = "zh-CN",
+        timezone: str = "Asia/Shanghai",
+        delivery_view_consumer: Callable[[AnswerViewModelV1], None] | None = None,
     ) -> AnalysisShadowComparisonRecord:
         stages: list[AnalysisShadowStageProjection] = []
         try:
@@ -205,7 +221,10 @@ class AnalysisShadowRunner:
                 analysis_directive_decision=analysis_directive_decision,
                 execution_evidence_comparison_id=execution_evidence_comparison_id,
                 observed_at=observed_at,
+                locale=locale,
+                timezone=timezone,
                 stages=stages,
+                delivery_view_consumer=delivery_view_consumer,
             )
         except Exception:
             failed_stage = {
@@ -247,7 +266,10 @@ class AnalysisShadowRunner:
         analysis_directive_decision: AnalysisDirectiveDecision | None,
         execution_evidence_comparison_id: str | None,
         observed_at: datetime,
+        locale: str,
+        timezone: str,
         stages: list[AnalysisShadowStageProjection],
+        delivery_view_consumer: Callable[[AnswerViewModelV1], None] | None,
     ) -> AnalysisShadowComparisonRecord:
         reader = EvidenceBundleReader(evidence)
         resolution, elapsed = _timed(
@@ -306,16 +328,47 @@ class AnalysisShadowRunner:
                 directive=directive,
             )
 
-        request = AnalysisHandoffRequestV1(
-            idempotency_key=f"analysis-shadow:{route_plan.request_ref.request_id}",
-            evidence=evidence,
-            sufficiency_decision=sufficiency,
-            directive=directive,
-            budget=self._budget,
-            limitations=reader.limitation_codes(),
-            handoff_at=observed_at,
-        )
-        handoff, elapsed = _timed(lambda: self._handoff.prepare(request))
+        idempotency_key = f"analysis-shadow:{route_plan.request_ref.request_id}"
+        handoff_v2: AnalysisHandoffResultV2 | None = None
+        if (
+            analysis_directive_decision is not None
+            and analysis_directive_decision.outcome == "ready"
+            and analysis_directive_decision.route_plan_id == evidence.plan_ref.route_plan_id
+            and analysis_directive_decision.route_plan_revision
+            == evidence.plan_ref.route_plan_revision
+        ):
+            request_fingerprint = canonical_sha256(
+                {
+                    "idempotency_key": idempotency_key,
+                    "bundle_hash": evidence.bundle_hash,
+                    "decision_hash": sufficiency.decision_hash,
+                    "directive_decision_hash": analysis_directive_decision.decision_hash,
+                }
+            )
+            request = AnalysisHandoffRequestV2.create(
+                handoff_request_id=(f"analysis-handoff-request-v2-{request_fingerprint[:24]}"),
+                idempotency_key=idempotency_key,
+                evidence=evidence,
+                sufficiency_decision=sufficiency,
+                directive_decision=analysis_directive_decision,
+                directive=directive,
+                budget=self._budget,
+                limitations=reader.limitation_codes(),
+                handoff_at=observed_at,
+            )
+            handoff, elapsed = _timed(lambda: self._handoff_v2.prepare(request))
+            handoff_v2 = handoff
+        else:
+            request = AnalysisHandoffRequestV1(
+                idempotency_key=idempotency_key,
+                evidence=evidence,
+                sufficiency_decision=sufficiency,
+                directive=directive,
+                budget=self._budget,
+                limitations=reader.limitation_codes(),
+                handoff_at=observed_at,
+            )
+            handoff, elapsed = _timed(lambda: self._handoff_v1.prepare(request))
         if handoff.analysis_input is None:
             stages.append(
                 _stage(
@@ -427,6 +480,16 @@ class AnalysisShadowRunner:
             snapshot_result,
             idempotency_key=request.idempotency_key,
         )
+        if self._delivery_shadow is not None and handoff_v2 is not None:
+            self._delivery_shadow.observe_best_effort(
+                evidence=evidence,
+                handoff=handoff_v2,
+                snapshot_result=snapshot_result,
+                locale=locale,
+                timezone=timezone,
+                observed_at=observed_at,
+                view_model_consumer=delivery_view_consumer,
+            )
         verdict = {
             "verified": "shadow_verified",
             "verified_with_limitations": "shadow_verified_with_limitations",

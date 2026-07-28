@@ -84,6 +84,8 @@ class Snapshot:
 
 
 def _env_values(path: Path) -> dict[str, str]:
+    if not path.is_file():
+        return {}
     values: dict[str, str] = {}
     for line in path.read_text(encoding="utf-8-sig").splitlines():
         match = re.match(r"\s*([A-Z][A-Z0-9_]+)\s*=\s*([^#]*)", line)

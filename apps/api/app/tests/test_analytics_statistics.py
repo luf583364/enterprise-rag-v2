@@ -10,14 +10,13 @@ from app.domain.analytics.query_builder import build_analytics_query
 from app.domain.analytics.statistical import analyze_rows
 from app.domain.analytics.time_model import TimeRange
 
-DATABASE_PATH = Path(__file__).resolve().parents[2] / "data" / "lf_ceshi_analytics.db"
 SHANGHAI_TZ = timezone(timedelta(hours=8), name="Asia/Shanghai")
 SOURCE_CUTOFF = datetime(2020, 4, 2, 23, 59, 59, tzinfo=SHANGHAI_TZ)
 
 
-def _execute(plan: AnalyticsQueryPlan):
+def _execute(plan: AnalyticsQueryPlan, database_path: Path):
     query = build_analytics_query(plan)
-    uri = f"file:{DATABASE_PATH.as_posix()}?mode=ro"
+    uri = f"file:{database_path.as_posix()}?mode=ro"
     with sqlite3.connect(uri, uri=True) as connection:
         rows = [list(row) for row in connection.execute(query.sql, query.params)]
     return analyze_rows(
@@ -38,8 +37,11 @@ def _planned(question: str) -> AnalyticsQueryPlan:
     return decision.plan
 
 
-def test_lf_ceshi_total_metrics_match_direct_sql_truth():
-    result = _execute(_planned("分析2020年销售额、订单数和平均订单金额"))
+def test_lf_ceshi_total_metrics_match_direct_sql_truth(lf_ceshi_database_path: Path):
+    result = _execute(
+        _planned("分析2020年销售额、订单数和平均订单金额"),
+        lf_ceshi_database_path,
+    )
     actual = {item["metric_id"]: str(item["value"]) for item in result.kpis}
 
     assert actual == {
@@ -51,8 +53,13 @@ def test_lf_ceshi_total_metrics_match_direct_sql_truth():
     assert result.data_as_of == SOURCE_CUTOFF
 
 
-def test_explicit_year_comparison_has_deterministic_delta_and_percent():
-    result = _execute(_planned("对比2018年和2019年销售额、订单数"))
+def test_explicit_year_comparison_has_deterministic_delta_and_percent(
+    lf_ceshi_database_path: Path,
+):
+    result = _execute(
+        _planned("对比2018年和2019年销售额、订单数"),
+        lf_ceshi_database_path,
+    )
     actual = {item["metric_id"]: item for item in result.kpis}
 
     assert actual["sales_amount_total"] == {
@@ -71,9 +78,11 @@ def test_explicit_year_comparison_has_deterministic_delta_and_percent():
     }
 
 
-def test_yoy_and_mom_use_the_same_calendar_aligned_comparison_path():
-    yoy = _execute(_planned("2020年1月销售额同比"))
-    mom = _execute(_planned("2020年2月销售额环比"))
+def test_yoy_and_mom_use_the_same_calendar_aligned_comparison_path(
+    lf_ceshi_database_path: Path,
+):
+    yoy = _execute(_planned("2020年1月销售额同比"), lf_ceshi_database_path)
+    mom = _execute(_planned("2020年2月销售额环比"), lf_ceshi_database_path)
 
     assert yoy.kpis[0]["previous_value"] == Decimal("158957900.00")
     assert yoy.kpis[0]["delta"] == Decimal("-52228190.00")
@@ -83,11 +92,13 @@ def test_yoy_and_mom_use_the_same_calendar_aligned_comparison_path():
     assert mom.kpis[0]["delta_pct"] == Decimal("-48.50")
 
 
-def test_trend_respects_requested_month_and_quarter_granularity():
+def test_trend_respects_requested_month_and_quarter_granularity(
+    lf_ceshi_database_path: Path,
+):
     monthly_plan = _planned("2019年每月销售额和订单数趋势")
     quarterly_plan = _planned("2019年各季度销售额和订单数走势")
-    monthly = _execute(monthly_plan)
-    quarterly = _execute(quarterly_plan)
+    monthly = _execute(monthly_plan, lf_ceshi_database_path)
+    quarterly = _execute(quarterly_plan, lf_ceshi_database_path)
 
     assert monthly.tables[0]["columns"] == ["period", "sales_amount_total", "order_count"]
     assert monthly.tables[0]["rows"][0] == [
@@ -104,7 +115,7 @@ def test_trend_respects_requested_month_and_quarter_granularity():
     ]
 
 
-def test_empty_derived_metric_is_null_not_a_fake_zero():
+def test_empty_derived_metric_is_null_not_a_fake_zero(lf_ceshi_database_path: Path):
     plan = AnalyticsQueryPlan(
         plan_id="no-data",
         analysis_type="total",
@@ -112,7 +123,7 @@ def test_empty_derived_metric_is_null_not_a_fake_zero():
         time_range=TimeRange(period_type="year", start=date(2022, 1, 1), end=date(2022, 12, 31)),
         requested_by_role="admin",
     )
-    result = _execute(plan)
+    result = _execute(plan, lf_ceshi_database_path)
     actual = {item["metric_id"]: item["value"] for item in result.kpis}
 
     assert actual == {

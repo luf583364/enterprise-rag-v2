@@ -227,3 +227,21 @@
 - 验证：`test_retrieval_answer.py` 增加 partial coverage 不触发全局 conflict 的回归。
 - 下次优先检查：看到“未找到”类 Bad Case 时先判断否定是全局答案结论，还是某个字段/日期/范围的局部限制。
 - 关联：`apps/api/app/application/answer_service.py` / `apps/api/app/domain/generation/grounded_prompt.py`
+
+## 2026-07-25｜README 版本历史遗漏导致发布元数据漂移
+
+- 现象：已发布 `v0.2.3`，但 GitHub 仓库首页 README 仍只显示 `v0.1.0`，用户无法从主页面判断当前版本。
+- 根因：发布步骤只同步 CHANGELOG、API/Web 版本和 tag，没有把 README 的当前版本与连续历史纳入同一自动一致性检查。
+- 修复：README 改为“当前版本 + v0.1.0 至当前版本的连续历史”，新增测试同时校验 README、CHANGELOG、API/Web 版本。
+- 验证：提交 `f3f0346` 完成修复；2026-07-26 聚焦测试包含 `test_release_metadata_consistency.py`，总计 `55 passed`。
+- 下次优先检查：切 tag 前同时核对 README、CHANGELOG、API/Web 版本、package lock 和 tag；不要只看 commit message。
+- 关联：`README.md` / `CHANGELOG.md` / `apps/api/app/tests/test_release_metadata_consistency.py`
+
+## 2026-07-28｜每日收尾漏写方法论和长期记忆
+
+- 现象：每日收尾能生成日报，但用户沉淀的方法论、能力整合、`engineering-memory.md` 和 `troubleshooting-playbook.md` 容易被忽略。
+- 根因：skill 只要求“生成日报并按条件分流”，但没有把长期文件检索、方法论路由、E:\ 镜像和求职表达做成不可跳过的检查项。
+- 修复：强化 `daily-project-retrospective`，新增固定日报模板和镜像脚本；要求先检查长期文件，再决定工程记忆、排错手册、Obsidian 和 E:\ 镜像路由。
+- 验证：skill 校验通过；模板关键章节存在；E:\ 日报模板和 2026-07-25 至 2026-07-27 日报 SHA-256 镜像一致。
+- 下次优先检查：执行每日收尾时先问“今天形成了什么可复用方法论和能力整合”，再写日报；不要只按 Git diff 罗列完成事项。
+- 关联：`.agents/skills/daily-project-retrospective/SKILL.md` / `docs/learning/daily/DAILY_TEMPLATE.md` / `.agents/skills/daily-project-retrospective/scripts/sync_daily_mirror.py`

@@ -1,5 +1,9 @@
 # Analysis Input v1
 
+> Compatibility notice (2026-07-26): Evidence → Analysis Handoff v2 reuses
+> `AnalysisInputV1`. The approved change is to Handoff authority and artifact
+> lineage, not to this payload. See `analysis_handoff_v2.md`.
+
 状态：Batch 1 contract implemented；Batch 2 Handoff 纯服务已实现；未接入权威聊天主链。
 
 ## 1. 目的

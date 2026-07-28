@@ -15,6 +15,7 @@
     "types": ["vite/client"],
     "paths": {
       "@/*": ["./src/*"],
+      "@shared": ["../../packages/shared-types/src/index.ts"],
       "@shared/*": ["../../packages/shared-types/src/*"]
     }
   },

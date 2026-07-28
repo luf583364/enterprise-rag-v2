@@ -40,7 +40,14 @@ class SqliteKnowledgeRegistry:
     def __init__(self, session_factory: SessionFactory) -> None:
         self._sessions = session_factory
 
-    def create(self, kb_id: str, name: str) -> KnowledgeBase:
+    def create(
+        self,
+        kb_id: str,
+        name: str,
+        *,
+        owner_actor_id: str | None = None,
+        owner_display_name: str | None = None,
+    ) -> KnowledgeBase:
         """Insert KnowledgeBaseRow (status=active, collection_name=f"kb_{kb_id}").
         Raise DuplicateKnowledgeBase when a non-deleted row exists; re-creating
         over a soft-deleted row reactivates it."""
@@ -52,6 +59,8 @@ class SqliteKnowledgeRegistry:
                 row = KnowledgeBaseRow(
                     kb_id=kb_id,
                     name=name,
+                    owner_actor_id=owner_actor_id,
+                    owner_display_name=owner_display_name,
                     collection_name=f"kb_{kb_id}",
                     status="active",
                     created_at=_now_iso(),
@@ -59,6 +68,8 @@ class SqliteKnowledgeRegistry:
                 session.add(row)
             else:
                 row.name = name
+                row.owner_actor_id = owner_actor_id
+                row.owner_display_name = owner_display_name
                 row.collection_name = f"kb_{kb_id}"
                 row.status = "active"
                 if not row.created_at:
@@ -226,6 +237,8 @@ def _to_kb(row: KnowledgeBaseRow) -> KnowledgeBase:
     return KnowledgeBase(
         kb_id=row.kb_id,
         name=row.name,
+        owner_actor_id=row.owner_actor_id,
+        owner_display_name=row.owner_display_name,
         collection_name=row.collection_name,
         created_at=created_at,
         updated_at=created_at,

@@ -7,7 +7,7 @@ from fastapi.testclient import TestClient
 
 from app.api.auth import require_authenticated_or_api_key
 from app.application.container import get_container
-from app.application.report_service import ReportService
+from app.application.report_service import ReportService, SmokeAnalyticsPlanExecutor
 from app.domain.reporting.snapshot import ReportRequest
 from app.infrastructure.persistence.db import init_db, make_engine, make_session_factory
 from app.infrastructure.persistence.sqlite_report_store import SqliteReportStore
@@ -15,6 +15,7 @@ from app.infrastructure.observability.outbox import SqliteOutboxStore
 from app.main import create_app
 from app.tests._report_export_fixtures import report_principal
 from app.domain.identity.models import UserRole
+from scripts.seed_sales_smoke_db import seed_sales_smoke_db
 
 SHANGHAI = timezone(timedelta(hours=8), name="Asia/Shanghai")
 
@@ -102,11 +103,14 @@ def _container(tmp_path, analytics=None):
     init_db(engine)
     sessions = make_session_factory(engine)
     store = SqliteReportStore(sessions)
-    kwargs = {"analytics": analytics} if analytics is not None else {}
+    if analytics is None:
+        analytics_database = tmp_path / "sales-smoke.db"
+        seed_sales_smoke_db(analytics_database)
+        analytics = SmokeAnalyticsPlanExecutor(analytics_database)
     service = ReportService(
         store,
+        analytics=analytics,
         clock=lambda: datetime(2026, 7, 14, 9, 0, tzinfo=SHANGHAI),
-        **kwargs,
     )
     return SimpleNamespace(
         report_service=service,

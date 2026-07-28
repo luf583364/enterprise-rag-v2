@@ -5,6 +5,11 @@ import { describe, expect, it } from "vitest";
 const source = readFileSync(fileURLToPath(new URL("./BadCasesPage.vue", import.meta.url)), "utf8");
 
 describe("BadCasesPage", () => {
+  it("formats persisted UTC timestamps through the shared 24-hour formatter", () => {
+    expect(source).toContain('import { formatDateTime24 } from "@/utils/dateTime"');
+    expect(source).not.toContain('value.slice(0, 19).replace("T", " ")');
+  });
+
   it("renders Chinese labels while preserving English backend codes", () => {
     for (const label of [
       "问题样本处理工作台",

@@ -6,6 +6,11 @@ Accepted for contract implementation on 2026-07-24. Runtime handoff, Shadow
 execution, authoritative cutover, and Legacy removal are not approved by this
 decision and require later owner-gated batches.
 
+The Evidence → Analysis contract remains accepted. Its runtime-layer context
+was updated on 2026-07-26 by
+`2026-07-26-five-layer-runtime-delivery-boundary-v1.md`, which promotes Delivery
+to a formal fifth layer without changing this boundary's contract semantics.
+
 ## Context
 
 The repository currently contains three Evidence-era shapes:
@@ -18,10 +23,10 @@ The repository currently contains three Evidence-era shapes:
 The authoritative `AnswerService` still accepts `EvidencePack` and asks a
 generator to compose final text directly. The existing
 `VerifiedSnapshotBuilder` accepts the older `EvidenceBundle`. Neither path is
-the approved four-layer boundary:
+the approved target boundary:
 
 ```text
-Query Routing -> Execution -> Evidence -> Analysis/Delivery
+Query Routing -> Execution -> Evidence -> Analysis -> Delivery
 ```
 
 This mismatch makes multi-subject coverage, conflict handling, partial

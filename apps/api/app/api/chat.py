@@ -30,6 +30,7 @@ from app.application.chat_service import (
     run_chat_stream,
 )
 from app.application.container import Container, get_container
+from app.application.delivery_view_stream_v1 import DeliveryViewCollectorV1
 from app.application.legacy_chat_ingress_adapter import LegacyChatAdapterUnsupported
 from app.application.query_envelope_service import (
     QueryEnvelopeAuthenticationRequired,
@@ -197,6 +198,11 @@ async def chat(
                 status_code=422,
                 detail={"code": "legacy_chat_adapter_unsupported"},
             ) from exc
+    delivery_view = (
+        DeliveryViewCollectorV1(request_id_override)
+        if settings.flags.delivery_view_sse_v1 and request_id_override is not None
+        else None
+    )
     events = run_chat_stream(
         effective_request,
         answer_service=container.answer_service,
@@ -245,7 +251,13 @@ async def chat(
             "execution_evidence_shadow",
             None,
         ),
+        delivery_view_consumer=delivery_view.accept if delivery_view is not None else None,
+        delivery_view_attempted=(
+            delivery_view.mark_attempted if delivery_view is not None else None
+        ),
     )
+    if delivery_view is not None:
+        events = delivery_view.wrap_stream(events)
     if memory is not None and prepared is not None:
         events = memory.wrap_stream(
             events,

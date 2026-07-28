@@ -1,0 +1,189 @@
+import { createPinia, setActivePinia } from "pinia";
+import { createSSRApp, h } from "vue";
+import { renderToString } from "@vue/server-renderer";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import MessageBubble from "@/components/MessageBubble.vue";
+import type { AnswerViewModelV1 } from "@shared/answer-view-model";
+import { useSettingsStore } from "./settings";
+import { useChatStore, type ChatMessage } from "./chat";
+
+const mocks = vi.hoisted(() => ({
+  streamChat: vi.fn(),
+  appendMessage: vi.fn(),
+  memoryCapability: vi.fn(),
+  createSession: vi.fn(),
+  listMessages: vi.fn(),
+}));
+
+vi.mock("@/api/chat", () => ({ streamChat: mocks.streamChat }));
+vi.mock("@/api/sessions", () => ({
+  SessionsApiError: class SessionsApiError extends Error {
+    constructor(
+      message: string,
+      readonly status: number,
+    ) {
+      super(message);
+    }
+  },
+  sessionsApi: {
+    appendMessage: mocks.appendMessage,
+    memoryCapability: mocks.memoryCapability,
+    create: mocks.createSession,
+    listMessages: mocks.listMessages,
+  },
+}));
+
+const answerView: AnswerViewModelV1 = {
+  schema_version: "answer-view-model.v1",
+  view_model_id: "view-1",
+  delivery_plan_ref: {
+    artifact_id: "plan-1",
+    revision: 1,
+    artifact_hash: "b".repeat(64),
+  },
+  request_id: "request-1",
+  trace_id: "request-1",
+  status: "ready",
+  locale: "zh-CN",
+  timezone: "Asia/Shanghai",
+  data_as_of: "2026-07-27T00:00:00+08:00",
+  blocks: [
+    {
+      block_id: "summary-1",
+      kind: "summary",
+      label: "摘要",
+      order: 1,
+      binding: {
+        claim_ids: ["claim-1"],
+        data_view_ids: [],
+        comparison_matrix_ids: [],
+        calculation_ids: [],
+        limitation_ids: [],
+        evidence_ids: ["evidence-1"],
+      },
+      citation_ids: ["citation-1"],
+      visibility: "primary",
+      headline: "已验证结果",
+      body: "这是由同一 AnswerViewModel 恢复的内容。",
+    },
+  ],
+  citations: [
+    {
+      schema_version: "citation-item.v2",
+      citation_id: "citation-1",
+      evidence_id: "evidence-1",
+      source_type: "chunk",
+      file_id: "file-1",
+      file_name: "source.md",
+      preview_text: "verified source",
+    },
+  ],
+  artifacts: [],
+  capabilities: [],
+  reason_codes: ["ANALYSIS_VERIFIED"],
+  created_at: "2026-07-27T00:00:00+08:00",
+  content_hash: "a".repeat(64),
+};
+
+describe("chat D5 delivery view", () => {
+  beforeEach(() => {
+    setActivePinia(createPinia());
+    useSettingsStore().setStreamingOutputEnabled(false);
+    vi.clearAllMocks();
+    mocks.appendMessage.mockResolvedValue({});
+    mocks.createSession.mockResolvedValue({});
+    mocks.listMessages.mockResolvedValue([]);
+    mocks.memoryCapability.mockResolvedValue({
+      session_id: "default",
+      enabled: true,
+      mode: "shadow",
+      session_revision: 0,
+      turn_state: "ready",
+      client_history_required: true,
+      client_message_writes_allowed: true,
+      expected_revision_required: false,
+    });
+    vi.stubGlobal("crypto", { randomUUID: () => "00000000-0000-4000-8000-000000000001" });
+  });
+
+  it("renders the same AnswerView DOM from live SSE and hydrated v2 history", async () => {
+    const live = useChatStore();
+    live.beginTurn("default", "question", { persist: false });
+    live.applyEvent({
+      type: "start",
+      request_id: "request-1",
+      session_id: "default",
+      timestamp: "2026-07-27T00:00:00Z",
+    });
+    live.applyEvent({ type: "answer_delta", content: "compatible text" });
+    live.applyEvent({ type: "answer_view", view_model: answerView });
+    live.applyEvent({ type: "done", request_id: "request-1", latency_ms: 4 });
+    const liveMessage = live.messages.at(-1)!;
+    const liveDom = await renderMessage(liveMessage);
+
+    setActivePinia(createPinia());
+    useSettingsStore().setStreamingOutputEnabled(false);
+    mocks.listMessages.mockResolvedValue([
+      {
+        message_id: "assistant-remote",
+        session_id: "restored",
+        role: "assistant",
+        content: "compatible text",
+        citations: [],
+        structured_result: {
+          version: "message-structured-result.v2",
+          answer_view_model: answerView,
+        },
+        request_id: "request-1",
+        ordinal: 2,
+        session_revision: 2,
+        idempotent_replay: false,
+        delivery_status: "complete",
+        error_code: null,
+        created_at: "2026-07-27T00:00:00Z",
+      },
+    ]);
+    const hydrated = useChatStore();
+    hydrated.selectSession("restored");
+    await vi.waitFor(() => expect(hydrated.messages).toHaveLength(1));
+    const hydratedDom = await renderMessage(hydrated.messages[0]);
+
+    expect(hydrated.messages[0].answerView).toEqual(answerView);
+    expect(hydratedDom).toBe(liveDom);
+  });
+
+  it("persists message-structured-result.v2 on the compatibility writer path", async () => {
+    mocks.streamChat.mockImplementation(async (_request, options) => {
+      options.onEvent({
+        type: "start",
+        request_id: "request-1",
+        session_id: "default",
+        timestamp: "2026-07-27T00:00:00Z",
+      });
+      options.onEvent({ type: "answer_delta", content: "compatible text" });
+      options.onEvent({ type: "answer_view", view_model: answerView });
+      options.onEvent({ type: "done", request_id: "request-1", latency_ms: 4 });
+    });
+    const store = useChatStore();
+
+    await store.sendMessage("question");
+    await vi.waitFor(() => expect(mocks.appendMessage).toHaveBeenCalledTimes(2));
+    const assistantWrite = mocks.appendMessage.mock.calls.find(
+      ([, payload]) => payload.role === "assistant",
+    );
+
+    expect(assistantWrite?.[1].structured_result).toEqual({
+      version: "message-structured-result.v2",
+      answer_view_model: answerView,
+    });
+  });
+});
+
+async function renderMessage(message: ChatMessage) {
+  return renderToString(
+    createSSRApp({
+      render: () => h(MessageBubble, { message }),
+    }),
+  );
+}

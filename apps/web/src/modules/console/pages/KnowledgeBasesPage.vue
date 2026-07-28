@@ -13,6 +13,7 @@ import type {
   KnowledgeBaseRuntimeSnapshot,
   PageState,
 } from "@/modules/console/api/types";
+import { formatDateTime24 } from "@/utils/dateTime";
 
 const router = useRouter();
 const pageState = ref<PageState>("loading");
@@ -135,9 +136,7 @@ function documentType(contentType: string, filename: string): string {
 }
 
 function formatTime(value: string | null): string {
-  if (!value) return "暂无数据";
-  const parsed = new Date(value);
-  return Number.isNaN(parsed.getTime()) ? value : parsed.toLocaleString("zh-CN", { hour12: false });
+  return formatDateTime24(value, "Asia/Shanghai", "暂无数据");
 }
 
 function goToKnowledgeManagement(): void {
@@ -286,7 +285,12 @@ onMounted(loadRuntime);
             <div class="detail-main">
               <div class="field"><span class="fl">用途</span><p>未配置：当前知识库注册表没有用途字段，页面不会补造。</p></div>
               <div class="meta-grid">
-                <div><span>负责人</span><b>未配置</b></div>
+                <div>
+                  <span>负责人</span>
+                  <b :title="selected.ownerActorId || undefined">
+                    {{ selected.ownerDisplayName || "历史数据（未记录创建人）" }}
+                  </b>
+                </div>
                 <div><span>活动可检索文件</span><b>{{ selected.documents.filter((doc) => doc.retrievable).length }}</b></div>
                 <div><span>健康状态</span><b>{{ selected.healthNote }}</b></div>
                 <div><span>创建时间</span><b>{{ formatTime(selected.createdAt) }}</b></div>

@@ -4,9 +4,11 @@ from __future__ import annotations
 
 from fastapi import APIRouter, Depends, HTTPException
 
+from app.api.auth import require_authenticated_or_api_key
 from app.application.container import Container, get_container
 from app.core.flags import require_flag
 from app.domain.knowledge_base.registry import DuplicateKnowledgeBase, KnowledgeBase
+from app.domain.identity.models import IdentityPrincipal
 from pydantic import BaseModel
 
 router = APIRouter(
@@ -22,9 +24,18 @@ class CreateKbRequest(BaseModel):
 
 
 @router.post("", response_model=KnowledgeBase)
-def create_kb(req: CreateKbRequest, container: Container = Depends(get_container)) -> KnowledgeBase:
+def create_kb(
+    req: CreateKbRequest,
+    container: Container = Depends(get_container),
+    principal: IdentityPrincipal = Depends(require_authenticated_or_api_key),
+) -> KnowledgeBase:
     try:
-        return container.kb_registry.create(req.kb_id, req.name)
+        return container.kb_registry.create(
+            req.kb_id,
+            req.name,
+            owner_actor_id=principal.user_id,
+            owner_display_name=principal.display_name or principal.username,
+        )
     except DuplicateKnowledgeBase as exc:
         raise HTTPException(status_code=409, detail=f"kb already exists: {exc}") from None
 

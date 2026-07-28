@@ -9,6 +9,10 @@ from app.core.config import FeatureFlags
 from app.domain.db.catalog import build_query_catalog
 from app.domain.db.models import DbPresentationSpec, DbResultDTO
 from app.domain.db.table_presentation import present_db_result
+from app.tests._configuration_surface_fixtures import (
+    local_application_config,
+    local_environment_text,
+)
 
 
 def _result() -> DbResultDTO:
@@ -71,16 +75,18 @@ def test_disabled_event_is_exact_legacy_rollback() -> None:
 def test_table_presentation_config_default_off_local_on_and_mirrored() -> None:
     assert FeatureFlags(_env_file=None).table_presentation_v1 is False
     root = Path(__file__).resolve().parents[4]
-    env_text = (root / ".env").read_text(encoding="utf-8")
+    env_text = local_environment_text(root)
     example_env = (root / ".env.example").read_text(encoding="utf-8")
     config_dir = root / "apps" / "api" / "config"
-    local = yaml.safe_load((config_dir / "application.local.yaml").read_text(encoding="utf-8"))
+    local = local_application_config(root)
     example = yaml.safe_load((config_dir / "application.example.yaml").read_text(encoding="utf-8"))
 
-    assert "FF_V2_TABLE_PRESENTATION_V1=true" in env_text
     assert "FF_V2_TABLE_PRESENTATION_V1=false" in example_env
-    assert local["feature_flags"]["table_presentation_v1"] is True
     assert example["feature_flags"]["table_presentation_v1"] is False
+    if env_text is not None:
+        assert "FF_V2_TABLE_PRESENTATION_V1=true" in env_text
+    if local is not None:
+        assert local["feature_flags"]["table_presentation_v1"] is True
 
 
 def test_example_catalog_carries_owner_reviewed_presentation_semantics(tmp_path: Path) -> None:

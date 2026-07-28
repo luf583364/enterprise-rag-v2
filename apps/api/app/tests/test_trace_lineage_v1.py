@@ -17,6 +17,11 @@ from app.domain.observability.lineage import (
 )
 from app.schemas.chat import ChatRequest
 from app.schemas.events import DoneEvent, StartEvent
+from app.tests._configuration_surface_fixtures import (
+    environment_surfaces,
+    local_application_config,
+    local_environment_text,
+)
 
 
 def test_lineage_has_one_trace_stable_request_and_ordered_unique_parent_chain() -> None:
@@ -118,21 +123,22 @@ def test_trace_lineage_flag_defaults_off_and_config_mirrors_are_explicit(monkeyp
     assert FeatureFlags(_env_file=None).trace_lineage is False
 
     repo_root = Path(__file__).resolve().parents[4]
-    runtime = _env_flags(repo_root / ".env")
+    runtime_text = local_environment_text(repo_root)
+    runtime = _env_flags_text(runtime_text) if runtime_text is not None else None
     example = _env_flags(repo_root / ".env.example")
-    local_yaml = yaml.safe_load(
-        (repo_root / "apps/api/config/application.local.yaml").read_text(encoding="utf-8")
-    )
+    local_yaml = local_application_config(repo_root)
     example_yaml = yaml.safe_load(
         (repo_root / "apps/api/config/application.example.yaml").read_text(encoding="utf-8")
     )
 
-    assert runtime["FF_V2_TRACE_LINEAGE"] == "true"
     assert example["FF_V2_TRACE_LINEAGE"] == "false"
-    assert local_yaml["feature_flags"]["trace_lineage"] is True
     assert example_yaml["feature_flags"]["trace_lineage"] is False
+    if runtime is not None:
+        assert runtime["FF_V2_TRACE_LINEAGE"] == "true"
+    if local_yaml is not None:
+        assert local_yaml["feature_flags"]["trace_lineage"] is True
 
-    for path in (repo_root / ".env", repo_root / ".env.example"):
+    for path in environment_surfaces(repo_root):
         lines = path.read_text(encoding="utf-8").splitlines()
         index = next(i for i, line in enumerate(lines) if line.startswith("FF_V2_TRACE_LINEAGE="))
         comment = lines[index - 1]
@@ -283,8 +289,12 @@ class _Sink:
 
 
 def _env_flags(path: Path) -> dict[str, str]:
+    return _env_flags_text(path.read_text(encoding="utf-8"))
+
+
+def _env_flags_text(text: str) -> dict[str, str]:
     values: dict[str, str] = {}
-    for raw_line in path.read_text(encoding="utf-8").splitlines():
+    for raw_line in text.splitlines():
         line = raw_line.strip()
         if line.startswith("FF_V2_") and "=" in line:
             key, value = line.split("=", 1)

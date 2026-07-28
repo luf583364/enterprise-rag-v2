@@ -11,6 +11,10 @@ Canonical event order on the wire:
   warning* → (error)? → done
 Invariants the parser/tests enforce: start first, done last, no answer_delta
 after error, citations not interleaved into answer_delta.
+
+When `FF_V2_DELIVERY_VIEW_SSE_V1` is enabled, one authoritative `answer_view`
+may follow the compatible text/table/citation events and must precede `done`.
+It is idempotent by `content_hash`; a conflicting second view fails closed.
 """
 
 from __future__ import annotations
@@ -22,6 +26,8 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field, model_validator
 
+from app.domain.agent_run.answer_view_model import AnswerViewModelV1
+
 
 class EventType(str, Enum):
     start = "start"
@@ -31,6 +37,7 @@ class EventType(str, Enum):
     answer_delta = "answer_delta"
     table = "table"
     citations = "citations"
+    answer_view = "answer_view"
     warning = "warning"
     error = "error"
     done = "done"
@@ -132,6 +139,13 @@ class TableEvent(BaseModel):
 class CitationsEvent(BaseModel):
     type: Literal[EventType.citations] = EventType.citations
     items: list[CitationItem] = Field(default_factory=list)
+
+
+class AnswerViewEvent(BaseModel):
+    """Final governed Delivery projection; legacy answer text remains compatible."""
+
+    type: Literal[EventType.answer_view] = EventType.answer_view
+    view_model: AnswerViewModelV1
 
 
 class WarningEvent(BaseModel):

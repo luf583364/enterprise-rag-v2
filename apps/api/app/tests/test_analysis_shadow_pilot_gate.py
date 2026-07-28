@@ -24,16 +24,19 @@ if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
 from scripts.smoke.analysis_shadow_pilot_gate import (  # noqa: E402
-    REPO_ROOT,
+    LOCAL_REQUIRED_FLAGS,
+    REQUIRED_ARTIFACTS,
+    REVIEW_FLAG,
     evaluate_gate,
 )
 
 
 def test_gate_is_incomplete_without_owner_thresholds(tmp_path: Path) -> None:
     database = _database_with_review(tmp_path)
+    repo_root = _configured_repo_root(tmp_path)
 
     report = evaluate_gate(
-        REPO_ROOT,
+        repo_root,
         database,
         minimum_comparison_records=None,
         minimum_reviewed_records=None,
@@ -46,9 +49,10 @@ def test_gate_is_incomplete_without_owner_thresholds(tmp_path: Path) -> None:
 
 def test_gate_passes_only_with_declared_satisfied_thresholds(tmp_path: Path) -> None:
     database = _database_with_review(tmp_path)
+    repo_root = _configured_repo_root(tmp_path)
 
     report = evaluate_gate(
-        REPO_ROOT,
+        repo_root,
         database,
         minimum_comparison_records=1,
         minimum_reviewed_records=1,
@@ -60,6 +64,21 @@ def test_gate_passes_only_with_declared_satisfied_thresholds(tmp_path: Path) -> 
     assert report["status"] == "PASS", report
     assert report["metrics"]["comparison_records"] == 1
     assert report["metrics"]["reviewed_records"] == 1
+
+
+def _configured_repo_root(tmp_path: Path) -> Path:
+    root = tmp_path / "configured-repo"
+    root.mkdir()
+    (root / ".env").write_text(
+        "\n".join(f"{name}=true" for name in sorted(LOCAL_REQUIRED_FLAGS)),
+        encoding="utf-8",
+    )
+    (root / ".env.example").write_text(f"{REVIEW_FLAG}=false\n", encoding="utf-8")
+    for relative_path in REQUIRED_ARTIFACTS:
+        artifact = root / relative_path
+        artifact.parent.mkdir(parents=True, exist_ok=True)
+        artifact.write_text("test artifact\n", encoding="utf-8")
+    return root
 
 
 def _database_with_review(tmp_path: Path) -> Path:

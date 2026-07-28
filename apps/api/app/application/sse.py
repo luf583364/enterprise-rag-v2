@@ -12,7 +12,7 @@ from collections.abc import AsyncIterator
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 
-from app.schemas.events import AnswerDeltaEvent, DoneEvent, ErrorEvent, sse
+from app.schemas.events import AnswerDeltaEvent, AnswerViewEvent, DoneEvent, ErrorEvent, sse
 
 
 async def _enforce_and_serialize(events: AsyncIterator[BaseModel]) -> AsyncIterator[str]:
@@ -21,8 +21,10 @@ async def _enforce_and_serialize(events: AsyncIterator[BaseModel]) -> AsyncItera
     async for event in events:
         if seen_done:
             raise RuntimeError("SSE invariant violated: event emitted after done")
-        if seen_error and isinstance(event, AnswerDeltaEvent):
-            raise RuntimeError("SSE invariant violated: answer_delta emitted after error")
+        if seen_error and isinstance(event, (AnswerDeltaEvent, AnswerViewEvent)):
+            raise RuntimeError(
+                f"SSE invariant violated: {event.type.value} emitted after error"
+            )
         if isinstance(event, ErrorEvent):
             seen_error = True
         if isinstance(event, DoneEvent):

@@ -19,6 +19,18 @@ _DISTANT_FOLLOWUP_RE = re.compile(r"(?:最开始|第一个).*(?:那个|产品|�
 _META_PHRASES = ("我最开始问的", "我第一个问的", "那个", "哪些", "什么", "请问")
 
 
+_SHORT_SLOT_FOLLOWUP_RE = re.compile(
+    r"^\s*(?:\u90a3|\u90a3\u4e48|\u518d\u67e5|\u6362\u6210|\u6539\u6210|\u5173\u4e8e)?\s*"
+    r"(?P<slot>[A-Za-z]{1,6}[-\u2010-\u2015\uff0d]?\d{1,6}[A-Za-z]?)\s*"
+    r"(?:\u5462|\u7684\u5462|\u5417|\u600e\u4e48\u6837|\u5982\u4f55)?[\uff1f?。\.\s]*$",
+    re.IGNORECASE,
+)
+_OUTPUT_FORMAT_HINT_RE = re.compile(r"(?:\u8f93\u51fa|\u5217\u51fa|\u5c55\u793a|\u8fd4\u56de|\u7ed9\u51fa).{0,160}")
+_TABLE_QUERY_HINT_RE = re.compile(
+    r"(?:\u8ba2\u5355|\u9500\u552e|\u8bb0\u5f55|\u6210\u4ea4|\u91c7\u8d2d|\u4ea4\u671f|\u6570\u91cf|\u5355\u4ef7|\u603b\u989d)"
+)
+
+
 class ConversationQueryAgent:
     """Map rules and one optional structured LLM verdict into a QueryPlan."""
 
@@ -39,6 +51,13 @@ class ConversationQueryAgent:
         resolver_memory: list[ChatTurn] | None = None,
     ) -> QueryPlan:
         raw_query = query.strip()
+        followup_plan = _deterministic_slot_followup_plan(
+            raw_query,
+            recent_memory if recent_memory else full_history,
+        )
+        if followup_plan is not None:
+            return followup_plan
+
         slots = extract_slots(raw_query)
         if slots.has_valid_slot:
             return self._pass_through(raw_query, rule_hit="valid_db_slot")
@@ -258,6 +277,63 @@ def _select_distant_history(
             index for index, turn in enumerate(full_history) if id(turn) in recent_ids
         ][-6:]
     return [full_history[index] for index in selected_indices], selected_indices
+
+
+def _deterministic_slot_followup_plan(
+    raw_query: str,
+    history: list[ChatTurn],
+) -> QueryPlan | None:
+    match = _SHORT_SLOT_FOLLOWUP_RE.match(raw_query)
+    if not match:
+        return None
+
+    new_slot = _normalize_followup_slot(match.group("slot"))
+    if not new_slot:
+        return None
+
+    for turn in reversed(history):
+        if turn.role != "user":
+            continue
+        previous = turn.content.strip()
+        if not previous or previous == raw_query:
+            continue
+        if not _looks_like_reusable_table_query(previous):
+            continue
+        old_slot = _previous_brand_slot(previous)
+        if not old_slot:
+            continue
+        rewritten = _replace_first_slot(previous, old_slot, new_slot)
+        if rewritten and rewritten != previous:
+            return QueryPlan(
+                raw_query=raw_query,
+                action="rewrite",
+                relation_type="recent_context_followup",
+                effective_query=rewritten,
+                history_scope="recent",
+                conversation_action="continue_topic",
+                rule_hit="deterministic_short_slot_followup",
+                reason_tags=["short_slot_followup", "inherited_output_format"],
+            )
+    return None
+
+
+def _normalize_followup_slot(slot: str) -> str:
+    return slot.strip().replace("\uff0d", "-").upper()
+
+
+def _looks_like_reusable_table_query(query: str) -> bool:
+    return bool(_OUTPUT_FORMAT_HINT_RE.search(query) and _TABLE_QUERY_HINT_RE.search(query))
+
+
+def _previous_brand_slot(query: str) -> str | None:
+    slots = extract_slots(query)
+    if slots.brand_number:
+        return slots.brand_number.strip()
+    return None
+
+
+def _replace_first_slot(text: str, old_slot: str, new_slot: str) -> str:
+    return re.compile(re.escape(old_slot), re.IGNORECASE).sub(new_slot, text, count=1)
 
 
 def _semantic_bigrams(text: str) -> set[str]:

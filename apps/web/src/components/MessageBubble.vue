@@ -4,6 +4,7 @@ import { computed, onBeforeUnmount, ref, watch } from "vue";
 import CitationBadges from "@/components/CitationBadges.vue";
 import DynamicResultTable from "@/components/DynamicResultTable.vue";
 import BusinessMessageRenderer from "@/components/business/BusinessMessageRenderer.vue";
+import AnswerViewRenderer from "@/components/delivery/AnswerViewRenderer.vue";
 import type { ChatMessage } from "@/stores/chat";
 import type { CitationItem } from "@/types/events";
 
@@ -26,7 +27,8 @@ const isThinking = computed(
     props.message.role === "assistant" &&
     props.message.status === "streaming" &&
     !hasRenderableContent.value &&
-    !props.message.table,
+    !props.message.table &&
+    !props.message.answerView,
 );
 const thinkingSeconds = computed(() => Math.max(0, elapsedMs.value / 1000).toFixed(1));
 const contentBlocks = computed(() => parseMarkdownTables(props.message.content));
@@ -43,7 +45,8 @@ const showRetrievalActivity = computed(
     props.message.status === "streaming" &&
     props.message.activity === "retrieving" &&
     !hasRenderableContent.value &&
-    !props.message.table,
+    !props.message.table &&
+    !props.message.answerView,
 );
 
 watch(
@@ -164,8 +167,13 @@ function splitTableRow(line: string): string[] {
       <span v-else-if="message.citations.length">{{ message.citations.length }} 条引用</span>
     </header>
 
+    <AnswerViewRenderer
+      v-if="message.answerView"
+      :view-model="message.answerView"
+    />
+
     <BusinessMessageRenderer
-      v-if="usesBusinessRenderer && message.business && message.status !== 'streaming'"
+      v-else-if="usesBusinessRenderer && message.business && message.status !== 'streaming'"
       :payload="message.business"
       @prompt="emit('businessPrompt', $event)"
     />
@@ -192,7 +200,7 @@ function splitTableRow(line: string): string[] {
     </p>
 
     <DynamicResultTable
-      v-if="message.table && !usesBusinessRenderer"
+      v-if="message.table && !usesBusinessRenderer && !message.answerView"
       :title="message.table.table_name || '结构化查询结果'"
       :columns="message.table.columns"
       :rows="message.table.rows"
@@ -201,7 +209,7 @@ function splitTableRow(line: string): string[] {
     />
 
     <CitationBadges
-      v-if="message.role === 'assistant'"
+      v-if="message.role === 'assistant' && !message.answerView"
       :citations="message.citations"
       @open-source="emit('openCitationSource', { citation: $event, message })"
     />

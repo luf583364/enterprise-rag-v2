@@ -5,6 +5,11 @@ from pathlib import Path
 import yaml
 
 from app.core.config import FeatureFlags, Settings
+from app.tests._configuration_surface_fixtures import (
+    environment_surfaces,
+    local_application_config,
+    local_environment_text,
+)
 
 _FLAG_ENV = "FF_V2_SERVER_SESSION_MEMORY"
 _FLAG_FIELD = "server_session_memory"
@@ -38,17 +43,19 @@ def test_feature_flag_names_and_safe_defaults_are_synchronized() -> None:
     config_dir = repo_root / "apps" / "api" / "config"
     example_env = _env_flags(repo_root / ".env.example")
     expected = {f"FF_V2_{name.upper()}" for name in FeatureFlags.model_fields}
-    local_yaml = yaml.safe_load((config_dir / "application.local.yaml").read_text(encoding="utf-8"))
+    local_config = local_application_config(repo_root)
+    local_yaml = local_config["feature_flags"] if local_config is not None else None
     example_yaml = yaml.safe_load(
         (config_dir / "application.example.yaml").read_text(encoding="utf-8")
     )
 
     assert set(example_env) == expected
-    assert set(local_yaml["feature_flags"]) == set(FeatureFlags.model_fields)
     assert set(example_yaml["feature_flags"]) == set(FeatureFlags.model_fields)
     assert example_env[_FLAG_ENV] == "false"
-    assert local_yaml["feature_flags"][_FLAG_FIELD] is True
     assert example_yaml["feature_flags"][_FLAG_FIELD] is False
+    if local_yaml is not None:
+        assert set(local_yaml) == set(FeatureFlags.model_fields)
+        assert local_yaml[_FLAG_FIELD] is True
 
     runtime_env = repo_root / ".env"
     if runtime_env.exists():
@@ -60,7 +67,7 @@ def test_feature_flag_names_and_safe_defaults_are_synchronized() -> None:
 def test_server_session_memory_switch_has_immediate_chinese_comments() -> None:
     repo_root = Path(__file__).resolve().parents[4]
 
-    for path in (repo_root / ".env", repo_root / ".env.example"):
+    for path in environment_surfaces(repo_root):
         lines = path.read_text(encoding="utf-8").splitlines()
         index = next(i for i, line in enumerate(lines) if line.startswith(f"{_FLAG_ENV}="))
         comment = lines[index - 1]
@@ -71,11 +78,11 @@ def test_server_session_memory_switch_has_immediate_chinese_comments() -> None:
 
 def test_server_memory_runtime_values_and_yaml_audit_mirrors() -> None:
     repo_root = Path(__file__).resolve().parents[4]
-    runtime = _env_values(repo_root / ".env")
+    runtime_text = local_environment_text(repo_root)
+    runtime = _env_values_text(runtime_text) if runtime_text is not None else None
     example = _env_values(repo_root / ".env.example")
-    local_yaml = yaml.safe_load(
-        (repo_root / "apps/api/config/application.local.yaml").read_text(encoding="utf-8")
-    )["server_session_memory"]
+    local_config = local_application_config(repo_root)
+    local_yaml = local_config["server_session_memory"] if local_config is not None else None
     example_yaml = yaml.safe_load(
         (repo_root / "apps/api/config/application.example.yaml").read_text(encoding="utf-8")
     )["server_session_memory"]
@@ -86,17 +93,20 @@ def test_server_memory_runtime_values_and_yaml_audit_mirrors() -> None:
         "SESSION_MEMORY_TURN_LEASE_SECONDS": "300",
     }
 
-    assert {name: runtime[name] for name in expected} == expected
     assert {name: example[name] for name in expected} == expected
-    assert local_yaml == {
+    expected_yaml = {
         "mode": "shadow",
         "max_turns": 40,
         "max_tokens": 4000,
         "turn_lease_seconds": 300,
     }
-    assert example_yaml == local_yaml
+    assert example_yaml == expected_yaml
+    if runtime is not None:
+        assert {name: runtime[name] for name in expected} == expected
+    if local_yaml is not None:
+        assert local_yaml == expected_yaml
 
-    for path in (repo_root / ".env", repo_root / ".env.example"):
+    for path in environment_surfaces(repo_root):
         lines = path.read_text(encoding="utf-8").splitlines()
         for name in expected:
             index = next(i for i, line in enumerate(lines) if line.startswith(f"{name}="))
@@ -114,8 +124,12 @@ def _env_flags(path: Path) -> dict[str, str]:
 
 
 def _env_values(path: Path) -> dict[str, str]:
+    return _env_values_text(path.read_text(encoding="utf-8"))
+
+
+def _env_values_text(text: str) -> dict[str, str]:
     result: dict[str, str] = {}
-    for raw_line in path.read_text(encoding="utf-8").splitlines():
+    for raw_line in text.splitlines():
         line = raw_line.strip()
         if line and not line.startswith("#") and "=" in line:
             key, value = line.split("=", 1)

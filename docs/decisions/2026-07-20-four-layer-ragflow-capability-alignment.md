@@ -2,7 +2,13 @@
 
 ## Status
 
-Accepted for contract design on 2026-07-20. Runtime implementation and rollout
+Accepted for contract design on 2026-07-20. Superseded on 2026-07-26 **only in
+runtime layer decomposition and Delivery ownership** by
+`2026-07-26-five-layer-runtime-delivery-boundary-v1.md`.
+
+The Query Routing, Execution, Evidence, control-plane, RAGFlow capability,
+customer-adapter, failure, and rollout decisions in this ADR remain valid.
+New work must use the five-layer chain. Runtime implementation and rollout
 remain subject to feature flags, regression gates, and owner approval.
 
 ## Context

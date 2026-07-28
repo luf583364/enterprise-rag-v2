@@ -12,6 +12,10 @@ from app.domain.knowledge_base.registry import InMemoryKnowledgeRegistry
 from app.infrastructure.vector.base import VectorRecord
 from app.infrastructure.vector.memory_store import InMemoryVectorStore
 from app.main import app
+from app.tests._configuration_surface_fixtures import (
+    local_application_config,
+    local_environment_text,
+)
 
 API_KEY_HEADERS = {"X-API-Key": "test-key-123456"}
 
@@ -50,7 +54,12 @@ def _ready_job(file_id: str) -> IngestionJob:
 
 def test_runtime_snapshot_exposes_staging_only_chunks_without_calling_them_active() -> None:
     kbs = InMemoryKnowledgeRegistry()
-    kbs.create("pdf", "测试知识库")
+    kbs.create(
+        "pdf",
+        "测试知识库",
+        owner_actor_id="user-admin",
+        owner_display_name="管理员",
+    )
     vectors = InMemoryVectorStore()
     job = _ready_job("historical")
     vectors.upsert(
@@ -78,6 +87,8 @@ def test_runtime_snapshot_exposes_staging_only_chunks_without_calling_them_activ
 
     kb = snapshot.knowledge_bases[0]
     document = kb.documents[0]
+    assert kb.owner_actor_id == "user-admin"
+    assert kb.owner_display_name == "管理员"
     assert kb.health == "staging_only"
     assert kb.active_chunk_count == 0
     assert kb.stored_chunk_count == 13
@@ -205,11 +216,13 @@ def test_runtime_route_returns_typed_live_snapshot_when_enabled(
 
 def test_runtime_console_flag_is_mirrored_in_all_configuration_surfaces() -> None:
     repo = Path(__file__).resolve().parents[4]
-    assert "FF_V2_KB_RUNTIME_CONSOLE=true" in (repo / ".env").read_text(encoding="utf-8")
     assert "FF_V2_KB_RUNTIME_CONSOLE=false" in (repo / ".env.example").read_text(encoding="utf-8")
-    assert "kb_runtime_console: true" in (
-        repo / "apps/api/config/application.local.yaml"
-    ).read_text(encoding="utf-8")
     assert "kb_runtime_console: false" in (
         repo / "apps/api/config/application.example.yaml"
     ).read_text(encoding="utf-8")
+    runtime = local_environment_text(repo)
+    local = local_application_config(repo)
+    if runtime is not None:
+        assert "FF_V2_KB_RUNTIME_CONSOLE=true" in runtime
+    if local is not None:
+        assert local["feature_flags"]["kb_runtime_console"] is True

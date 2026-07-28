@@ -8,10 +8,11 @@ from pathlib import Path
 from app.application.business_service import BusinessAnalyticsRequest, BusinessService
 
 
-def test_lf_snapshot_analysis_and_detail_first_page_p95_under_local_target() -> None:
-    database_path = Path(__file__).resolve().parents[2] / "data" / "lf_ceshi_analytics.db"
+def test_lf_snapshot_analysis_and_detail_first_page_p95_under_local_target(
+    lf_ceshi_database_path: Path,
+) -> None:
     service = BusinessService(
-        database_path=database_path,
+        database_path=lf_ceshi_database_path,
         source_profile="validation_snapshot",
         source_name="LF_CESHI validation snapshot",
     )

@@ -13,7 +13,7 @@ import { useResizableRail } from "@/composables/useResizableRail";
 import { useAuthStore } from "@/stores/auth";
 import { useChatStore } from "@/stores/chat";
 import { useSessionsStore } from "@/stores/sessions";
-import type { ChatMessage } from "@/stores/chat";
+import type { ChatMessage, TraceState } from "@/stores/chat";
 import type { AdminKb, IngestionJob } from "@/types/admin";
 import type { CitationItem } from "@/types/events";
 
@@ -29,6 +29,21 @@ const evidenceDrawerOpen = ref(false);
 const sessionDrawerOpen = ref(false);
 const selectedCitationId = ref<string | null>(null);
 const selectedEvidenceMessageId = ref<string | null>(null);
+
+function frozenMessageTrace(message: ChatMessage | null): TraceState {
+  return {
+    requestId: message?.requestId ?? "",
+    workspaceTraceId: "",
+    sessionId: chat.sessionId,
+    startedAt: null,
+    context: null,
+    route: null,
+    retrieval: null,
+    warnings: [],
+    error: message?.status === "error" ? message.content : "",
+    latencyMs: null,
+  };
+}
 const workspaceRail = useResizableRail({
   storageKey: "app_workspace_sidebar_width",
   cssVar: "--workspace-sidebar-w",
@@ -79,7 +94,12 @@ const evidenceAssistant = computed(() => {
     ) ?? latestAssistant.value
   );
 });
-const evidenceTrace = computed(() => evidenceAssistant.value?.traceSnapshot ?? chat.trace);
+const evidenceTrace = computed<TraceState>(() => {
+  if (!selectedEvidenceMessageId.value) {
+    return evidenceAssistant.value?.traceSnapshot ?? chat.trace;
+  }
+  return evidenceAssistant.value?.traceSnapshot ?? frozenMessageTrace(evidenceAssistant.value);
+});
 const evidenceIsStreaming = computed(
   () => chat.isStreaming && evidenceAssistant.value?.status === "streaming",
 );

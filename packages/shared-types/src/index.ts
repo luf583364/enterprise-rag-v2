@@ -7,3 +7,6 @@ export * from "./execution-evidence-comparison";
 export * from "./analysis-shadow-comparison";
 export * from "./analysis-directive";
 export * from "./analysis-shadow-evaluation";
+export * from "./analysis-output";
+export * from "./delivery";
+export * from "./answer-view-model";

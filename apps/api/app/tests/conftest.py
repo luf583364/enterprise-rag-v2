@@ -15,6 +15,8 @@ this autouse fixture inside the same test.
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import pytest
 
 
@@ -23,6 +25,16 @@ def anyio_backend() -> str:
     """The API runtime and declared dev dependencies support asyncio only."""
 
     return "asyncio"
+
+
+@pytest.fixture
+def lf_ceshi_database_path() -> Path:
+    """Expose the private validation snapshot only where it is available."""
+
+    path = Path(__file__).resolve().parents[2] / "data" / "lf_ceshi_analytics.db"
+    if not path.is_file():
+        pytest.skip("private LF_CESHI validation snapshot is not available in this environment")
+    return path
 
 
 @pytest.fixture(autouse=True)

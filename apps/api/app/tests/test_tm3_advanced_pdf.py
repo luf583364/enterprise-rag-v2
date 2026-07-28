@@ -18,6 +18,7 @@ from app.domain.table_facts.repository import InMemoryTableFactRepository
 from app.domain.table_facts.review_store import InMemoryReviewStore
 from app.infrastructure.ocr.factory import (
     build_advanced_pdf_parser,
+    build_ocr_engine,
     build_parser_router,
     build_pdf_table_extractor,
 )
@@ -49,6 +50,7 @@ class _FakeOcr:
 
     def __init__(self) -> None:
         self.requested_pages: set[int] | None = None
+        self.calls = 0
 
     def recognize(
         self,
@@ -58,6 +60,7 @@ class _FakeOcr:
         lang: str = "ch",
         pages: set[int] | None = None,
     ) -> OcrResult:
+        self.calls += 1
         self.requested_pages = pages
         return OcrResult(
             pages=[OcrPage(page=1, text="扫描文本", tables=[RawTable(raw_matrix=[["a", "b"]])])]
@@ -82,6 +85,18 @@ def test_advanced_appends_extractor_tables_to_text_pdf():
     assert len(out.tables) == 1
     assert out.tables[0].raw_matrix == [["型号", "规格"], ["X1", "10mm"]]
     assert out.tables[0].parser_name == "fake_tables"
+
+
+def test_advanced_text_pdf_does_not_call_configured_ocr():
+    ocr = _FakeOcr()
+    parser = AdvancedPdfParser(ocr_engine=ocr, text_parser=_FakeTextParser(_pdf_doc()))
+
+    out = parser.parse(
+        "text.pdf", file_id="f1", file_name="text.pdf", content_type="application/pdf"
+    )
+
+    assert [block.text for block in out.blocks] == ["hello"]
+    assert ocr.calls == 0
 
 
 def test_advanced_falls_back_to_ocr_when_no_embedded_text():
@@ -148,6 +163,38 @@ def test_router_degrades_gracefully_when_provider_set_but_dep_missing(monkeypatc
     assert isinstance(
         build_parser_router(settings).select("application/pdf", "x.pdf"), PdfTextParser
     )
+
+
+def test_glm_ocr_provider_is_default_off_even_with_key(monkeypatch):
+    monkeypatch.setenv("FF_V2_GLM_OCR_INGESTION", "false")
+    settings = Settings(
+        ocr_provider="glm_ocr",
+        ocr_api_key="private-test-key",
+        _env_file=None,
+    )
+
+    assert build_ocr_engine(settings) is None
+
+
+def test_glm_ocr_provider_requires_private_key_when_enabled(monkeypatch):
+    monkeypatch.setenv("FF_V2_GLM_OCR_INGESTION", "true")
+    settings = Settings(ocr_provider="glm_ocr", ocr_api_key="", _env_file=None)
+
+    assert build_ocr_engine(settings) is None
+
+
+def test_glm_ocr_provider_builds_when_enabled_and_configured(monkeypatch):
+    monkeypatch.setenv("FF_V2_GLM_OCR_INGESTION", "true")
+    settings = Settings(
+        ocr_provider="glm_ocr",
+        ocr_api_key="private-test-key",
+        _env_file=None,
+    )
+
+    engine = build_ocr_engine(settings)
+
+    assert engine is not None
+    assert engine.name == "glm_ocr"
 
 
 def test_pdfplumber_extractor_normalizes_page_tables_with_fake_dependency(monkeypatch):

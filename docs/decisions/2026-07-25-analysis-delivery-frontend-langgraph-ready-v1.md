@@ -2,7 +2,12 @@
 
 ## 状态
 
-Proposed，等待 owner 审核。该决策只冻结契约和迁移方向，不在本批次切换真实用户答案主链。
+2026-07-26 Accepted for contract design，经 owner 批准。Delivery 的层级归属由
+`2026-07-26-five-layer-runtime-delivery-boundary-v1.md` 修订为正式第五层；本文的
+Analysis Output、Delivery Plan、View Model、Artifact、Citation、Frontend 和
+LangGraph-safe projection 设计继续有效。
+
+该决策只冻结契约和迁移方向，不在本批次切换真实用户答案主链。
 
 ## 背景
 
@@ -17,14 +22,14 @@ Comparison Matrix、Evidence Reference 和 Limitation。但是它不是完整的
 5. 未来迁移 LangGraph 时，如果节点直接读写大对象、框架对象或前端 DTO，会导致 checkpoint
    膨胀、重放不稳定，并把业务契约绑定到编排框架。
 
-项目仍遵循四层主链：
+项目目标运行时采用五层主链：
 
 ```text
-Query Routing -> Execution -> Evidence -> Analysis
+Query Routing -> Execution -> Evidence -> Analysis -> Delivery
 ```
 
-本决策中的 Delivery 是 Analysis 的交付子边界，不是第五条数据处理主链。Frontend 是系统边界外
-的消费端。Delivery 不得查询数据库、向量库、工具或会话记忆，也不得扩展授权范围。
+Delivery 是 Analysis 之后的正式第五层。Frontend 是系统边界外的消费端，不是第六层。
+Delivery 不得查询数据库、向量库、工具或会话记忆，也不得扩展授权范围。
 
 ## 参考项目中吸收的原则
 
@@ -186,6 +191,20 @@ FF_V2_DELIVERY_VIEW_MODEL_V1
 
 如新增 SSE 事件，必须一次性更新铁律 #10 规定的五个文件和回归测试。
 
+### 当前 D3 Shadow 接线（2026-07-27）
+
+`FF_V2_DELIVERY_VIEW_MODEL_V1` 当前只控制被动、不可见的 Delivery Shadow：
+
+- 仅消费与当前 Evidence RoutePlan ID/revision 完全一致的 Handoff v2；
+- Citation Catalog 由 Evidence 发布，Delivery 和 Frontend 不再重建来源映射；
+- 生成 `AnalysisOutputEnvelopeV1 -> DeliveryPlanV1 -> AnswerViewModelV1` 后只把
+  hash、block/citation 数量、reason code 与耗时写入普通 Trace；
+- 任何投影或 Trace 写入失败均被隔离，不改变 Legacy 答案、Citation、SSE 或历史消息；
+- 本批次没有 SSE、持久化、Frontend 渲染或 Primary 切换。
+
+因此该开关关闭时完全不构建 Delivery Observer；开启也只产生安全旁路观测。真实
+用户交付仍需后续 D4/D5 和独立 Owner Gate。
+
 ## 备选方案
 
 ### 方案 A：Analysis 直接输出 Markdown
@@ -220,6 +239,7 @@ FF_V2_DELIVERY_VIEW_MODEL_V1
 
 ## 参考
 
+- `docs/decisions/2026-07-26-five-layer-runtime-delivery-boundary-v1.md`
 - `docs/api/verified_analysis_snapshot_v2.md`
 - `docs/api/analysis_output_envelope_v1.md`
 - `docs/api/delivery_plan_v1.md`

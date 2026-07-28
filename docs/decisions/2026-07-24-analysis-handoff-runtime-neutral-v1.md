@@ -145,3 +145,8 @@ Batch 1 合同复审结论：
 - `docs/api/analysis_handoff_v1.md`
 - `docs/api/evidence_sufficiency_delta_v1.md`
 - `docs/decisions/2026-07-20-four-layer-ragflow-capability-alignment.md`
+> Compatibility update (2026-07-26): this v1 decision remains valid for the
+> current Shadow-compatible runtime. The additive contract decision
+> `2026-07-26-evidence-analysis-handoff-v2.md` closes Routing decision lineage
+> and Handoff Request/Result artifact verification. EA-01 does not replace the
+> v1 service or wire v2 into the main chain.

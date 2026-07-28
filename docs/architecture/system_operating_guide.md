@@ -1,7 +1,8 @@
 # 系统运行机制操作手册（enterprise-rag-v2）
 
 > 目的:让你**彻底掌握这个系统的真实运行逻辑**,而不是被 AI 推着走。本文档**只描述当前代码实际在做什么**
-> (当前机制更新至 2026-07-21),不是计划、不是愿景。每一步都给出**真实文件::函数**,你可以照着点开看。
+> (当前机制基础更新至 2026-07-21；目标五层运行时决策更新至 2026-07-26),不是计划冒充现状。
+> 每一步都给出**真实文件::函数**,你可以照着点开看。
 > 凡是"桩/config-seam/未建"的,本文明确标出——掌握系统的关键是知道**哪些真在跑、哪些是占位**。
 >
 > 配套:架构边界看 [experimentable_rag_boundaries.md](experimentable_rag_boundaries.md);能力对照看
@@ -26,7 +27,7 @@
             └───────────────────────────────────────────────────┘
 ```
 
-四层架构(依赖只能从上往下,下层不知道上层):
+代码四层架构(依赖只能从上往下,下层不知道上层；这不是业务运行时五层):
 | 层 | 目录 | 职责 | 例子 |
 |---|---|---|---|
 | **api** | `app/api/` | HTTP 路由、请求/响应、安全白名单 | `chat.py`、`documents.py`、`citations.py` |
@@ -35,6 +36,20 @@
 | **infrastructure** | `app/infrastructure/` | 外部世界:向量库、embedding、LLM、MySQL、持久化 | `vector/`、`embedding/`、`llm/`、`db/`、`persistence/` |
 
 **`container.py::Container`** 是总装配:进程启动时把所有服务按配置组装好(`get_container()` 缓存单例)。想知道"谁用了谁",看这个文件。
+
+目标业务运行时是另一组正交边界:
+
+```text
+Query Routing -> Execution -> Evidence -> Analysis -> Delivery
+```
+
+- 代码四层回答“代码依赖放在哪里”；
+- 运行时五层回答“一次请求由谁理解、执行、治理证据、分析和交付”；
+- Frontend 消费 Delivery View Model，不是第六个业务层；
+- 当前权威聊天路径仍在按 Feature Flag/Shadow 分批迁移，不能把目标 ADR 当成已经完成的切流事实。
+
+完整决策见
+[`2026-07-26-five-layer-runtime-delivery-boundary-v1.md`](../decisions/2026-07-26-five-layer-runtime-delivery-boundary-v1.md)。
 
 ---
 
@@ -562,6 +577,21 @@ Markdown 默认旧路径会把整篇文件作为一个 `paragraph`，只在嵌�
 不会在查询时动态改写。关闭开关并重启 API 即恢复旧 `TextParser` 与旧切片器；
 目标字符数和重叠字符数由根 `.env` 的 `MARKDOWN_CHUNK_TARGET_CHARS`、
 `MARKDOWN_CHUNK_OVERLAP_CHARS` 调整。
+
+# PDF 页眉页脚噪声治理（2026-07-28）
+
+`FF_V2_PDF_LAYOUT_NOISE_FILTER=true` 时，`PdfTextParser` 在切片之前保留
+PyMuPDF 行坐标，并通过可替换的 `PdfLayoutNoiseFilter` 清理版面噪声。当前
+实现只删除位于页面上下 10% 边缘、至少跨 3 页且覆盖一半文档页面的重复文本，
+以及边缘区域的独立页码；单次出现的页眉候选、正文区域的重复表头和短文档标题
+全部保留。若过滤结果意外为空，解析器记录告警并保留原文本，避免生成空索引。
+
+该开关同时作用于普通 `PdfTextParser` 和 `AdvancedPdfParser` 的文本优先阶段，
+不改变 `ParsedDocument`、Citation 或 SSE 契约。关闭开关即回滚旧解析行为。
+历史 PDF 已经包含污染向量，启用并重启 API 后仍必须点击文件“重新处理”以替换
+旧切片和向量；实现和回滚细节见
+[`2026-07-28-pdf-layout-noise-governance-v1.md`](../decisions/2026-07-28-pdf-layout-noise-governance-v1.md)。
+
 # Analysis Shadow 与 Routing Directive（AN-04/AN-05，2026-07-24）
 
 当 `FF_V2_ANALYSIS_SHADOW_V1=true` 时，EE-13 在同一次授权能力结果上完成
@@ -595,6 +625,106 @@ Directive 和 Evidence 仍停留在请求内受控制品边界。关闭
 Legacy 答案、引用、SSE、RoutePlan 和数据控制均不改变。详细合同与架构审计见
 `docs/api/analysis_directive_v1.md` 和
 `docs/architecture/current_runtime_architecture_2026-07-24.md`。
+
+# Evidence → Analysis Handoff v2 seam（EA-01/EA-02，2026-07-26）
+
+EA-01 发布了自校验的 `AnalysisHandoffRequestV2`、Decision、Result 和 refs-only
+State Projection。Request 必须同时绑定 Evidence Bundle、Sufficiency Decision、
+Routing `AnalysisDirectiveDecision`、Directive 和预算；Result 使用完整 Handoff
+Request ArtifactRef，不再依赖无法独立解析的裸 `request_hash`。
+
+EA-02 发布三个尚未注册到主链的纯组件：
+
+- `AnalysisHandoffServiceV2`：确定性生成 Handoff Decision、可选
+  `AnalysisInputV1` 和自校验 Result；
+- `project_analysis_handoff_state_v2`：仅投影生命周期、NextAction、ArtifactRef
+  与安全 reason code，完整 Evidence/Directive/AnalysisInput 不进入普通
+  checkpoint；
+- `ExecutionEvidenceAnalysisAdapterV2`：把当前 Execution/Evidence 结果与调用方
+  已提供的 Routing Decision 转成 V2 Request。适配器不能自行创建、重写或扩大
+  Routing 授权。
+
+EA-02 发布时这些组件尚未注册到运行时；D3 已在下述被动 Shadow 边界完成首次接线。
+现有 V1 兼容路径仍保留，Legacy 权威答案保持不变。
+
+# Delivery View Model 被动 Shadow（D3，2026-07-27）
+
+当 `FF_V2_DELIVERY_VIEW_MODEL_V1=true`，并且 Analysis Shadow、Routing
+AnalysisDirective 与 Observability 前置能力均启用时，容器向
+`AnalysisShadowRunner` 注入一个可选 `DeliveryShadowObserverPort`。该 Observer
+只在以下闭包成立时运行：
+
+1. Routing 发布正式 `ready` Decision；
+2. Decision 的 RoutePlan ID/revision 与当前 Evidence Bundle 完全一致；
+3. Handoff v2、Candidate、Verification 和 Snapshot 已在同一被动 Analysis 请求中完成。
+
+随后运行：
+
+```text
+Evidence Citation Catalog
+  -> AnalysisOutputEnvelopeV1
+  -> DeliveryPlanV1
+  -> AnswerViewModelV1
+  -> delivery.shadow safe span
+```
+
+Citation Catalog 是 Evidence 对已治理 item 的唯一安全投影。文档来源保留
+`table_fact/chunk` locator；业务记录投影为 `db_row`；指标观察投影为
+`analytics_snapshot`。普通 Trace 不保存记录值、指标值、完整文本、完整 View Model
+或权限细节，只保存 artifact hash、section/block/citation 数量、reason code 与耗时。
+
+该路径是 best-effort：Delivery 规划、View Model 投影或 Observability 写入异常都不会
+冒泡到用户回答。关闭开关并重启 API 后容器不再构造 Observer，原 Analysis Shadow、
+Legacy Answer、Citation、SSE 与消息持久化均不变。当前 D3 没有用户可见输出，也没有
+SSE、数据库表、Frontend 页面或 Primary 流量切换。
+
+# D5 Answer View SSE 与刷新恢复（2026-07-27）
+
+`FF_V2_DELIVERY_VIEW_SSE_V1=true` 时，同一次既有授权执行产生并完成
+Evidence、Analysis 与 D3 Delivery 投影后，请求级
+`DeliveryViewCollectorV1` 接收最终 `AnswerViewModelV1`。它不访问数据库、
+向量库、工具或会话记忆，也不重新运行 Analysis；未来 LangGraph 迁移只需让
+`delivery_node` 调用相同的消费端口。
+
+SSE 保留原 `answer_delta/table/citations` 作为旧客户端兼容输出，并在 `done`
+之前最多发布一个权威 `answer_view`。相同 `content_hash` 的重复投递幂等；同一
+请求出现不同 hash 时 fail closed。复合执行尚未形成统一闭合视图时，不会用某个
+子结果冒充最终答案，而是发出 `delivery_view_unavailable` warning 并保留完整旧
+答案。
+
+服务端消息存储在存在最终视图时写入
+`message-structured-result.v2`；历史 V1 table 继续可读。前端 live SSE 与
+session history 都把同一个 `AnswerViewModelV1` 交给
+`AnswerViewRenderer`，刷新时不重跑 Delivery，也不从 Markdown、旧表格或
+Citation 文本重建结构。完整持久化合同见
+`docs/api/message_structured_result_v2.md`。
+
+该能力强制依赖 `FF_V2_DELIVERY_VIEW_MODEL_V1=true`，并继承 D3 的
+Analysis Shadow、Analysis Directive 与 Observability 依赖。当前安全模板保持
+关闭；部署时必须同步完整环境配置并重启 API。设置
+`FF_V2_DELIVERY_VIEW_SSE_V1=false` 后重启即可回滚到原 SSE/消息写入路径，已有
+V1/V2 历史读取、授权、Evidence 验证、Query Log 和 Citation 单一映射均不受
+影响。
+
+# D6 统一 ReportSnapshot 与四格式导出（2026-07-27）
+
+D6 在 Delivery 与既有报告系统之间增加
+`ReportDeliverySnapshotProjectorPort`。`ReportDeliverySnapshotProjectorV1`
+只消费最终 `AnswerViewModelV1`，不访问数据库、向量库、工具、Artifact 内容或
+会话记忆。表格若只是截断预览会直接拒绝投影，不会在报告层补查；脱敏、冲突和缺失
+状态沿用 Answer View 的安全展示值。
+
+`ReportDeliveryExportServiceV1` 对每个请求只投影一次 `ReportSnapshot`、只构建
+一次 `ReportRenderModel`，HTML、PDF、XLSX、CSV 全部读取这两个不可变对象。
+每个格式携带相同 `snapshot_content_hash` 与 `render_input_hash`。正式 HTML/PDF
+渲染完整冻结表格并重复打印表头；网页预览仍保持原有 10 行明细边界；XLSX 保留
+冻结表头、格式和来源 Sheet；CSV 使用 UTF-8 BOM 与稳定中文字段。
+
+D6 目前是可注入的应用层接缝，没有接入真实答案主链，也没有增加或开启 Feature
+Flag。现有报告 API、ownership-first 权限、下载审计和 Legacy 输出不变。未来正式
+接线需要单独的默认关闭开关、认证 actor 注入及 enabled/disabled/rollback 测试。
+完整合同见 `docs/api/report_delivery_snapshot_v1.md`。
+
 # AN-06 Analysis Shadow 评估与人工复核（2026-07-25）
 
 当 AN-04 已为某次请求保存 `AnalysisShadowComparisonRecord` 后，AN-06 管理接口在

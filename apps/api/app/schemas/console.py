@@ -173,6 +173,8 @@ class KnowledgeBaseRuntimeIndex(CamelModel):
 class KnowledgeBaseRuntimeItem(CamelModel):
     kb_id: str
     name: str
+    owner_actor_id: str | None = None
+    owner_display_name: str | None = None
     registry_collection: str
     active_collection: str
     staging_collection: str

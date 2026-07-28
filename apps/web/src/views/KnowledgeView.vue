@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from "vue";
+import { computed, onMounted, ref, watch } from "vue";
 import { useRouter } from "vue-router";
 import {
   ArrowLeft,
   BookOpen,
+  ChevronLeft,
   ChevronRight,
   Download,
   Eye,
@@ -24,6 +25,14 @@ import type { AdminFile, AdminKb, FileChunksResponse, IngestionJob } from "@/typ
 import { formatAdminFileUploadTime, formatAdminKbCreatedTime } from "@/utils/adminFileFormat";
 import { mapWithConcurrency } from "@/utils/boundedBatch";
 import {
+  KNOWLEDGE_TABLE_PAGE_SIZE,
+  clampPage,
+  itemsForKnowledgeBase,
+  jobsForKnowledgeBase,
+  pageCount,
+  pageItems,
+} from "@/utils/knowledgeViewState";
+import {
   ingestionDisplayStage,
   ingestionDisplayStatus,
   ingestionProgressValue,
@@ -35,7 +44,6 @@ import {
 
 type FileWithOptionalMeta = AdminFile & {
   size?: number;
-  size_bytes?: number;
   file_size?: number;
 };
 
@@ -53,6 +61,7 @@ type UploadQueueStatus = "queued" | "uploading" | "submitted" | "failed";
 
 interface UploadQueueItem {
   id: string;
+  kbId: string;
   file: File;
   company: string;
   status: UploadQueueStatus;
@@ -77,7 +86,7 @@ const newKbName = ref("");
 const docCompany = ref("");
 const uploadInputRef = ref<HTMLInputElement | null>(null);
 const dragging = ref(false);
-const uploadQueue = ref<UploadQueueItem[]>([]);
+const uploadItems = ref<UploadQueueItem[]>([]);
 const showCreateDialog = ref(false);
 const showChunkDialog = ref(false);
 const chunkDialogFileId = ref<string | null>(null);
@@ -85,6 +94,8 @@ const chunkDialogChunks = ref<FileChunksResponse | null>(null);
 const chunkDialogLoading = ref(false);
 const chunkDialogError = ref<string | null>(null);
 const activeJobs = ref<IngestionJob[]>([]);
+const filePage = ref(1);
+const taskPage = ref(1);
 const UPLOAD_CONCURRENCY = 3;
 let uploadSequence = 0;
 
@@ -119,6 +130,9 @@ const chunkDialogFile = computed(
 const qualityRows = computed(() => Object.entries(store.fileChunks?.quality_stats ?? {}));
 const chunkDialogQualityRows = computed(() => Object.entries(chunkDialogChunks.value?.quality_stats ?? {}));
 const displayError = computed(() => formatAdminError(store.error));
+const uploadQueue = computed(() =>
+  itemsForKnowledgeBase(uploadItems.value, store.selectedKbId),
+);
 const uploading = computed(() =>
   uploadQueue.value.some((item) => item.status === "queued" || item.status === "uploading"),
 );
@@ -152,7 +166,7 @@ const readyFiles = computed(
   () => store.files.filter((file) => displayStatus(file) === "ready").length,
 );
 const taskRows = computed<TaskRow[]>(() => {
-  const jobs = activeJobs.value.map((job) => ({
+  const jobs = jobsForKnowledgeBase(activeJobs.value, store.selectedKbId).map((job) => ({
     id: job.job_id,
     fileId: job.file_id,
     fileName: job.file_name,
@@ -173,8 +187,32 @@ const taskRows = computed<TaskRow[]>(() => {
       progress: progressValue(file),
       error: file.error,
     }));
-  return [...jobs, ...fileRows].slice(0, 12);
+  return [...jobs, ...fileRows];
 });
+const filePageCount = computed(() => pageCount(store.files.length));
+const taskPageCount = computed(() => pageCount(taskRows.value.length));
+const pagedFiles = computed(() => pageItems(store.files, filePage.value));
+const pagedTaskRows = computed(() => pageItems(taskRows.value, taskPage.value));
+
+watch(
+  () => store.selectedKbId,
+  () => {
+    filePage.value = 1;
+    taskPage.value = 1;
+  },
+);
+watch(
+  () => store.files.length,
+  (total) => {
+    filePage.value = clampPage(filePage.value, total);
+  },
+);
+watch(
+  () => taskRows.value.length,
+  (total) => {
+    taskPage.value = clampPage(taskPage.value, total);
+  },
+);
 
 onMounted(() => {
   if (auth.hasUsableApiKey) void refreshAll();
@@ -277,22 +315,30 @@ async function startUploadBatch(files: File[]): Promise<void> {
     return;
   }
   const company = docCompany.value.trim();
+  const kbId = store.selectedKbId;
   const items = files.map<UploadQueueItem>((file) => ({
     id: `upload-${Date.now()}-${uploadSequence += 1}`,
+    kbId,
     file,
     company,
     status: "queued",
     jobId: null,
     error: null,
   }));
-  uploadQueue.value = items;
+  uploadItems.value = [
+    ...uploadItems.value.filter((item) => item.kbId !== kbId),
+    ...items,
+  ];
   await submitUploadItems(items);
   if (docCompany.value.trim() === company) docCompany.value = "";
 }
 
 async function submitUploadItems(items: UploadQueueItem[]): Promise<void> {
-  const kbId = store.selectedKbId;
+  const kbId = items[0]?.kbId;
   if (!kbId || !items.length) return;
+  if (items.some((item) => item.kbId !== kbId)) {
+    throw new Error("同一上传批次不能跨知识库。");
+  }
   store.error = null;
 
   const results = await mapWithConcurrency(items, UPLOAD_CONCURRENCY, async (item) => {
@@ -332,11 +378,14 @@ async function retryFailedUploads(): Promise<void> {
 }
 
 function clearUploadQueue(): void {
-  if (!uploading.value) uploadQueue.value = [];
+  const kbId = store.selectedKbId;
+  if (!uploading.value && kbId) {
+    uploadItems.value = uploadItems.value.filter((item) => item.kbId !== kbId);
+  }
 }
 
 function patchUploadItem(id: string, patch: Partial<UploadQueueItem>): void {
-  const item = uploadQueue.value.find((candidate) => candidate.id === id);
+  const item = uploadItems.value.find((candidate) => candidate.id === id);
   if (item) Object.assign(item, patch);
 }
 
@@ -749,7 +798,7 @@ function sleep(ms: number): Promise<void> {
               </thead>
               <tbody>
                 <tr
-                  v-for="file in store.files"
+                  v-for="file in pagedFiles"
                   :key="file.file_id"
                   :class="{ active: file.file_id === store.selectedFileId, disabled: !file.enabled }"
                   @click="store.selectFile(file.file_id)"
@@ -808,6 +857,34 @@ function sleep(ms: number): Promise<void> {
               </tbody>
             </table>
           </div>
+          <nav
+            v-if="store.files.length > KNOWLEDGE_TABLE_PAGE_SIZE"
+            class="table-pagination"
+            aria-label="文件信息分页"
+          >
+            <span>共 {{ store.files.length }} 条，每页 {{ KNOWLEDGE_TABLE_PAGE_SIZE }} 条</span>
+            <div>
+              <button
+                type="button"
+                :disabled="filePage <= 1"
+                aria-label="文件信息上一页"
+                @click="filePage -= 1"
+              >
+                <ChevronLeft :size="15" />
+                上一页
+              </button>
+              <b>第 {{ filePage }} / {{ filePageCount }} 页</b>
+              <button
+                type="button"
+                :disabled="filePage >= filePageCount"
+                aria-label="文件信息下一页"
+                @click="filePage += 1"
+              >
+                下一页
+                <ChevronRight :size="15" />
+              </button>
+            </div>
+          </nav>
         </article>
 
         <aside v-if="selectedFile" class="chunk-card">
@@ -866,7 +943,7 @@ function sleep(ms: number): Promise<void> {
               </tr>
             </thead>
             <tbody>
-              <tr v-for="task in taskRows" :key="task.id">
+              <tr v-for="task in pagedTaskRows" :key="task.id">
                 <td>{{ shortId(task.id) }}</td>
                 <td>{{ shortId(task.fileId) }}</td>
                 <td>{{ stageLabel(task.stage) }}</td>
@@ -885,6 +962,34 @@ function sleep(ms: number): Promise<void> {
             </tbody>
           </table>
         </div>
+        <nav
+          v-if="taskRows.length > KNOWLEDGE_TABLE_PAGE_SIZE"
+          class="table-pagination"
+          aria-label="任务中心分页"
+        >
+          <span>共 {{ taskRows.length }} 条，每页 {{ KNOWLEDGE_TABLE_PAGE_SIZE }} 条</span>
+          <div>
+            <button
+              type="button"
+              :disabled="taskPage <= 1"
+              aria-label="任务中心上一页"
+              @click="taskPage -= 1"
+            >
+              <ChevronLeft :size="15" />
+              上一页
+            </button>
+            <b>第 {{ taskPage }} / {{ taskPageCount }} 页</b>
+            <button
+              type="button"
+              :disabled="taskPage >= taskPageCount"
+              aria-label="任务中心下一页"
+              @click="taskPage += 1"
+            >
+              下一页
+              <ChevronRight :size="15" />
+            </button>
+          </div>
+        </nav>
       </section>
     </template>
 
@@ -1851,6 +1956,55 @@ function sleep(ms: number): Promise<void> {
   border-radius: 8px;
 }
 
+.table-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  margin-top: 12px;
+  color: var(--kb-muted);
+  font-size: 12px;
+}
+
+.table-pagination > div {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.table-pagination b {
+  min-width: 88px;
+  color: var(--kb-sub);
+  text-align: center;
+}
+
+.table-pagination button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: 76px;
+  height: 34px;
+  border: 1px solid var(--kb-border);
+  border-radius: 8px;
+  background: var(--kb-surface);
+  color: var(--kb-sub);
+  padding: 0 10px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.table-pagination button:hover:not(:disabled) {
+  border-color: var(--kb-border-strong);
+  background: var(--kb-green-soft);
+  color: var(--kb-green);
+}
+
+.table-pagination button:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
 table {
   width: 100%;
   min-width: 1120px;
@@ -2162,6 +2316,11 @@ td small {
 @media (max-width: 720px) {
   .knowledge-page {
     padding: 18px;
+  }
+
+  .table-pagination {
+    align-items: flex-start;
+    flex-direction: column;
   }
 
   .kb-hero,

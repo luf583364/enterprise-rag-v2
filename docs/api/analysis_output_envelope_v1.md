@@ -11,6 +11,10 @@
 - request/plan/scope/runtime/release provenance；
 - 是否允许进入 Delivery 的 typed outcome。
 
+`RequestRef`、`PlanRef`、`ArtifactRef`、`ScopeGrantRef` 与 `RuntimeRef` 直接复用
+`apps/api/app/domain/agent_run/execution_result.py` 的既有权威定义，不在本合同中创建缩减版
+或第二套 lineage DTO。JSON 示例必须携带这些引用类型要求的全部字段。
+
 ## 2. 顶层 Schema
 
 ```text
@@ -124,6 +128,10 @@ VerifiedDataCellV1
 7. Evidence ID 必须存在于 Snapshot 顶层 evidence refs；
 8. Data View 只能减少和组织已授权字段，不能扩大 scope。
 
+Data View 自身负责矩形行列、Cell 状态、唯一 ID 和内容哈希校验。Evidence、Calculation、
+Matrix 与 Verified Snapshot 之间的跨 Artifact 引用闭包由下一相邻层 Adapter/Planner 在解析
+Snapshot 后校验；领域 DTO 不得为完成该校验而自行访问 Artifact Store。
+
 ## 4. AnalysisLimitationV1
 
 ```text
@@ -192,27 +200,45 @@ Reducer 不得合并完整 Claim、Cell、Row 或 Citation。
   "analysis_output_id": "analysis-output-01",
   "request_ref": {
     "request_id": "req-01",
-    "request_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    "trace_id": "req-01",
+    "agent_run_id": "run-01",
+    "actor_id": "actor-01",
+    "workspace": "business",
+    "query_envelope_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "context_packet_id": "context-01",
+    "context_packet_revision": 1
   },
   "plan_ref": {
-    "plan_id": "plan-01",
-    "plan_hash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+    "route_plan_id": "route-plan-01",
+    "route_plan_revision": 1,
+    "route_plan_hash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "execution_plan_id": "execution-plan-01",
+    "execution_plan_revision": 1,
+    "execution_plan_hash": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
   },
   "scope_grant_ref": {
-    "scope_grant_id": "scope-01",
-    "scope_grant_hash": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+    "grant_id": "scope-01",
+    "grant_version": "v1",
+    "grant_hash": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+    "scope_outcome": "full",
+    "issued_at": "2026-07-25T09:00:00+08:00",
     "expires_at": "2026-07-25T18:00:00+08:00"
   },
   "runtime_ref": {
-    "runtime_profile_id": "validation-snapshot",
-    "release_id": "release-20260725"
+    "release_id": "release-20260725",
+    "runtime_data_profile_id": "validation-snapshot",
+    "runtime_data_profile_version": "v1",
+    "capability_registry_version": "v1",
+    "source_binding_version": "v1",
+    "policy_snapshot_version": "v1",
+    "contract_version": "tool-result.v1"
   },
   "verified_snapshot_ref": {
     "artifact_id": "vas-01",
     "revision": 1,
-    "artifact_hash": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+    "artifact_hash": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
   },
-  "verified_snapshot_hash": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+  "verified_snapshot_hash": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
   "outcome": "deliverable_with_limitations",
   "verified_data_views": [],
   "limitations": [
@@ -230,7 +256,7 @@ Reducer 不得合并完整 Claim、Cell、Row 或 Citation。
   "reason_codes": ["ANALYSIS_VERIFIED_WITH_LIMITATIONS"],
   "data_as_of": null,
   "produced_at": "2026-07-25T10:00:00+08:00",
-  "content_hash": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+  "content_hash": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
 }
 ```
 

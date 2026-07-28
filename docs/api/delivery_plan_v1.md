@@ -46,7 +46,7 @@ CitationCatalogV1
 CitationCatalogItemV1
   evidence_id: ContractId
   citation_id: ContractId
-  source_type: "table_fact" | "chunk" | "db_row"
+  source_type: "table_fact" | "chunk" | "db_row" | "analytics_snapshot"
   file_id: ContractId | null
   file_name: string | null
   page: integer | null
@@ -75,6 +75,10 @@ DeliveryPlanRequestV1
 ```
 
 领域 Port 禁止依赖 FastAPI、Vue、LangGraph、SQLAlchemy、LLM Provider、数据库或向量库。
+DTO 只校验自身 lineage、ref/hash 和 outcome 闭包；Planner/Adapter 在收到已解析的
+`VerifiedAnalysisSnapshotV2` 后，负责校验 Claim、Data View、Calculation、Matrix、
+Limitation、Evidence 与 Citation 的跨 Artifact 闭包。该校验不得隐藏 Artifact IO，也不得由
+Frontend 补做。
 
 ## 5. DeliveryPlanResultV1
 

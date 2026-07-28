@@ -4,7 +4,7 @@
 
 ## 运行前
 
-- [ ] API 已执行 Alembic 到 `20260725_0020`。
+- [ ] API 已执行 Alembic 到当前 head（至少包含 `20260725_0020`）。
 - [ ] `.env` 中 `PERSISTENCE_BACKEND=sqlite`。
 - [ ] `FF_V2_ANALYSIS_SHADOW_V1=true`。
 - [ ] `FF_V2_ANALYSIS_DIRECTIVE_V1=true`。

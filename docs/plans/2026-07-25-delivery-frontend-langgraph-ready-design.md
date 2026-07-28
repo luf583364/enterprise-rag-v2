@@ -4,7 +4,7 @@
 
 **Goal:** 建立 Analysis→Delivery→Frontend 的版本化结构化输出，并保持未来 LangGraph 迁移时领域契约不变。
 
-**Architecture:** Delivery 作为 Analysis 的交付子边界，只消费 `AnalysisOutputEnvelopeV1` 并确定性生成 `DeliveryPlanV1` 和 `AnswerViewModelV1`。完整业务载荷保存在 Artifact Store，普通 graph state 只保存引用、哈希和安全 projection；Vue 通过 block registry 渲染，不解析自由 Markdown。
+**Architecture:** Delivery 是 Analysis 之后的正式第五层，只消费 `AnalysisOutputEnvelopeV1` 并确定性生成 `DeliveryPlanV1` 和 `AnswerViewModelV1`。完整业务载荷保存在 Artifact Store，普通 graph state 只保存引用、哈希和安全 projection；Vue 通过 block registry 渲染，不解析自由 Markdown。
 
 **Tech Stack:** Python 3.11、Pydantic v2、FastAPI SSE、Vue 3、TypeScript、Pinia、Vitest、Pytest；后续由独立 adapter 接入 LangGraph。
 
@@ -12,14 +12,14 @@
 
 ## 目标
 
-在不改变四层主链、不立即引入 LangGraph、不切换真实答案的前提下，建立
+在不立即引入 LangGraph、不切换真实答案的前提下，建立五层主链中
 Analysis→Delivery→Frontend 的稳定数据协议，使 RAG、DB、描述性分析和报告都可以使用同一套
 结构化输出。
 
 ## 已确认约束
 
-- 四层主链仍为 `Query Routing -> Execution -> Evidence -> Analysis`；
-- Delivery 是 Analysis 的交付子边界；
+- 五层主链为 `Query Routing -> Execution -> Evidence -> Analysis -> Delivery`；
+- Delivery 是 Analysis 之后的正式第五层，Frontend 是系统边界外消费端；
 - Analysis 不查询 DB/Vector/Tool；
 - Delivery 不增加事实、不修改数字、不生成 Citation；
 - Frontend 不解释业务语义、不重算指标、不解析 Markdown 猜结构；
@@ -65,6 +65,9 @@ flowchart TD
 ### Batch D1：契约冻结
 
 目标：只建立 DTO、shared types、hash/closure tests，不接真实主链。
+
+状态：**2026-07-26 已完成，等待 owner 复核。** 本批没有修改 SSE、消息持久化、
+Frontend 渲染或运行时 Feature Flag。
 
 创建：
 
@@ -145,6 +148,13 @@ feat(delivery): add deterministic delivery planner v1
 
 目标：在现有权威答案旁路生成 View Model，只做比较。
 
+实施状态（2026-07-27）：已完成被动接线。Analysis Shadow 仅在正式
+`AnalysisDirectiveDecision` 与当前 Evidence 的 RoutePlan ID/revision 一致时使用
+Handoff v2；随后以 Evidence 发布的唯一 Citation Catalog 运行确定性 Delivery
+Planner 与 Answer View Projector。普通 Trace 只记录 hash、数量、reason code 和
+耗时，不记录完整业务 payload。该批次不新增 SSE、消息持久化、Frontend 或 Primary
+切换。
+
 新增 Flag：
 
 ```text
@@ -168,7 +178,7 @@ FF_V2_DELIVERY_VIEW_MODEL_V1=false
 - planner version
 - block counts
 - fallback/degraded reason
-- old/new citation set diff
+- citation count（旧主链 citation set 尚未作为类型化输入提供，因此不得伪造 set diff）
 - latency
 
 不得把完整业务内容写入普通 Trace。
@@ -182,6 +192,11 @@ pytest apps/api/app/tests/test_delivery_shadow_v1.py `
 
 预期：default-off、local-on、disabled rollback、shadow diff 和配置镜像同步通过。
 
+当前工作树没有受版本控制的根 `.env` 或 `application.local.yaml`；安全模板保持
+`false`。需要本机试运行时，由 owner 在实际运行目录把
+`FF_V2_DELIVERY_VIEW_MODEL_V1=true` 写入 `.env` 及 local YAML 审计镜像并重启 API；
+关闭该开关并重启即回滚到原被动 Analysis Shadow，用户答案链不变。
+
 建议 commit：
 
 ```text
@@ -191,6 +206,11 @@ feat(delivery): add shadow view model comparison
 ### Batch D4：Frontend Block Registry
 
 目标：先在 console 或独立 preview route 渲染 Shadow View Model。
+
+状态：**2026-07-27 已完成，等待 owner 复核。** 本批只建立类型化前端投影和独立
+`/admin/delivery-preview` 契约预览页；由于 D3 Trace 只保存安全哈希与计数，
+预览页明确使用本地类型化 fixture，不伪装成实时 Shadow 业务载荷。没有接入 SSE、
+消息持久化、真实制品下载或 Primary 切换，这些仍属于 D5。
 
 创建：
 
@@ -225,6 +245,18 @@ npm --prefix apps/web run build
 
 预期：组件状态、unknown block、宽表、引用和 production build 通过。
 
+实际验证（2026-07-27）：
+
+- D4 定向 Vitest：4 files / 10 tests passed；
+- 全量前端 Vitest：57 files / 195 tests passed；
+- `vue-tsc -b && vite build`：通过；
+- ESLint：0 errors；仅保留既有 `ProfileCenterPage.vue` 的 240 条缩进 warning；
+- 已覆盖 ready/loading/empty/partial/refused/error、unknown block、Canonical
+  `CitationItemV2`、表格完整换行与内部横向滚动、键盘焦点、screen reader 状态和
+  `v-html` 禁用；
+- 1440/1680/1920 的布局约束由 `min-width: 0`、响应式双栏和表内滚动实现；最终视觉
+  冒烟仍由 owner 在浏览器中复核。
+
 建议 commit：
 
 ```text
@@ -236,6 +268,30 @@ feat(web): add typed delivery block renderer
 目标：发布最终 `answer_view`，刷新后恢复同一 DOM。
 
 必须同步铁律 #10 的五个文件。升级 `message-structured-result.v2`，提供 V1 adapter。
+
+状态：**2026-07-27 已完成，等待 owner 复核。** D5 只接入最终
+`AnswerViewModelV1` 的 canonical SSE、消息持久化与前端恢复，没有新增查询、
+检索、分析或第二条编排链。`DeliveryViewCollectorV1` 是请求级幂等发布边界：
+相同 hash 重试只发布一次，不同 hash 冲突 fail closed；未来 LangGraph 的
+`emit_delivery_node` 可以复用同一个 `accept/wrap_stream` 协议。服务端消息存储写
+`message-structured-result.v2`，V1 table 继续通过适配器读取；前端 live SSE 与
+history hydrate 共用同一渲染器，不从 Markdown 猜测结构。
+
+真实运行由 `FF_V2_DELIVERY_VIEW_SSE_V1` 控制，安全默认关闭，并强制依赖
+`FF_V2_DELIVERY_VIEW_MODEL_V1`。关闭并重启 API 后，完整恢复旧
+text/table/citation SSE 与消息写入路径；旧客户端忽略新事件仍可显示兼容文本。
+复合请求不会把某个子结果冒充最终 View Model，投影不可用时显式 warning 并保留
+Legacy 答案。
+
+验证结果（2026-07-27）：
+
+- 后端 `apps/api/app/tests` 全量通过；
+- D5 SSE/持久化/刷新恢复定向回归 26 项通过；
+- 前端 58 个测试文件、199 项测试全部通过；
+- 前端生产构建通过；
+- Ruff 与 `git diff --check` 通过；
+- ESLint 0 error；仍有 240 个既有 `ProfileCenterPage.vue` 缩进 warning，与
+  D5 文件无关。
 
 验收：
 
@@ -266,6 +322,10 @@ feat(chat): persist and stream answer view model v1
 
 目标：HTML/PDF/XLSX/CSV 从同一 View Model/ReportSnapshot 生成。
 
+状态：**2026-07-27 已完成实现与兼容性回归，等待 owner 复核。** D6 只增加
+`AnswerViewModelV1 -> ReportSnapshot` 纯投影、一次构建四格式导出和正式表格完整性
+约束；没有接真实用户主链、没有启用新开关，也没有进入 D7。
+
 要求：
 
 - 不重新查询；
@@ -285,6 +345,15 @@ pytest apps/api/app/tests/test_report_delivery_snapshot_v1.py `
 ```
 
 预期：四种输出共享同一个 snapshot hash，且无二次查询。
+
+实现结果：
+
+- projector 与 render model 各执行一次；
+- 四种格式共享 `snapshot_content_hash` 与 `render_input_hash`；
+- 预览继续保持原有限行，正式 HTML/PDF 不截断冻结表格；
+- 截断的 Answer View 表格 fail closed，不从 Artifact 或数据源补查；
+- 脱敏单元格仅导出“已脱敏”，原始值不进入 ReportSnapshot；
+- 合同说明：`docs/api/report_delivery_snapshot_v1.md`。
 
 建议 commit：
 
@@ -346,7 +415,7 @@ feat(orchestration): adapt delivery contracts to langgraph
 
 在进入 Batch D1 实现前，需要 owner 确认：
 
-1. Delivery 作为 Analysis 子边界，而不是第五条数据处理主链；
+1. Delivery 是五层主链的正式第五层，Frontend 是系统边界外消费端；
 2. V1 采用确定性文案，LLM Stylist 只保留为后续 Shadow Port；
 3. `answer_view` 是最终权威快照，`answer_delta` 只作为兼容预览；
 4. 完整报告放在 Artifact Drawer/独立 route，聊天只保留摘要和入口；

@@ -1,6 +1,7 @@
 // Server-side session/message DTOs (P1-2). Mirror app/schemas/sessions.py
 // (single source of truth: the backend DTO; keep in sync per iron law #10).
 import type { CitationItem } from "@/types/events";
+import type { AnswerViewModelV1 } from "@shared/answer-view-model";
 
 export type ServerSessionType = "dialogue" | "qa";
 
@@ -28,10 +29,19 @@ export interface StructuredResultBlockDTO {
   payload: unknown;
 }
 
-export interface MessageStructuredResultDTO {
+export interface MessageStructuredResultV1DTO {
   version: "message-structured-result.v1";
   blocks: StructuredResultBlockDTO[];
 }
+
+export interface MessageStructuredResultV2DTO {
+  version: "message-structured-result.v2";
+  answer_view_model: AnswerViewModelV1;
+}
+
+export type MessageStructuredResultDTO =
+  | MessageStructuredResultV1DTO
+  | MessageStructuredResultV2DTO;
 
 export interface MessageDTO {
   message_id: string;

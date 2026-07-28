@@ -1,0 +1,1267 @@
+## 2026-07-03 P1-P8 platform spine from skeletons to verifiable behavior
+
+### Problem Solved
+- After P0, V2 still had many 501/skeleton platform capabilities: upload pipeline, session persistence, observability reads, offline experiments, governance exports, release stamping, reliable audit, evidence storage, and index versioning.
+
+### What Changed
+- P1-P4 completed async upload, session/message persistence, observability read APIs, badcase reject, offline experiments, retrieval analysis, release snapshots, query catalog, datasources, and exports.
+- P6 extended release manifests and stamped `release_id` onto live QueryLog/Audit records.
+- P7 added outbox, evidence store, restricted/core read split, retention, and execution spans.
+- P8 added per-KB collection resolver, `IndexVersionRegistry`, rebuild service, and real active index version ids in release `index_map`.
+
+### Why This Design
+- Gate tests use real flows instead of placeholder bodies so API shape cannot pass without behavior.
+- `release_id` is pinned at process startup, trading hot-switch convenience for immutable request-level reproducibility.
+- Outbox is limited to audit/release operations that must not be lost; fire-and-forget telemetry stays lightweight.
+- P8 avoids vector migration: legacy KBs fall back to `kb_default`, new versions write new collections, and old collections remain rollback assets.
+
+### Key Files
+- `apps/api/app/application/ingestion_service.py`: upload/parse/chunk/index flow and P8 collection resolution.
+- `apps/api/app/application/chat_service.py`: chat path, `release_id`, evidence, and spans.
+- `apps/api/app/application/db_service.py`: DB query path and audit records.
+- `apps/api/app/infrastructure/observability/outbox.py`: reliable audit outbox.
+- `apps/api/app/infrastructure/observability/evidence_store.py`: persisted CitationItem-shaped evidence.
+- `apps/api/app/domain/knowledge_base/index_registry.py`: index version lifecycle and active collection lookup.
+- `apps/api/app/application/index_rebuild_service.py`: rebuild raw KB files into a new collection and produce validation JSON.
+- `scripts/release/snapshot.py`: release manifest writer; after P8, `index_map` uses active index version ids.
+- `docs/reports/p1_report.md` through `docs/reports/p8_report.md`: phase evidence.
+
+### Verification Evidence
+- P1 gate: 5 passed.
+- P2 gate: 6 passed.
+- P3/P4 gate: 9 passed.
+- P6 gate: 5 passed.
+- P7 gate: 7 passed.
+- P8 gate: 5 passed.
+- Latest P8 closeout: backend full suite `217 passed, 12 skipped`; ruff format/check green; frontend `vue-tsc`, `eslint`, `vitest`, and build green.
+- P7/P8 reports include manual transcripts and confirm the SSE event schema was not changed.
+
+### Technical Points I Must Understand
+- Contract pins cannot be weakened; only pure placeholder bodies may be replaced with real tests based on their docstrings.
+- Reproducibility requires live-path `release_id`, not just a manifest file.
+- Outbox is a reliability boundary for must-not-lose events, not a universal logging mechanism.
+- Index versioning must create a new collection per version; activation changes registry state and does not delete old assets.
+
+### Current Boundaries And Risks
+- P3 Recall/MRR/nDCG still lack relevance judgments; placeholder values are not retrieval-quality metrics.
+- P8 rebuild/activate has no HTTP write route yet; future work needs permission, audit, and operation-state design.
+- The worktree includes concurrent frontend redesign changes, so phase ownership must be separated before review/commit.
+
+### 60-Second Interview Version
+> We took a RAG V2 platform that still had many contract skeletons and made the core platform spine verifiable phase by phase. P1-P4 delivered upload, sessions, observability, experiments, and governance reads. P6 connected release manifests to the live request path by stamping `release_id`. P7 added reliable audit outbox, evidence, and spans. P8 added per-KB index versioning: each rebuild writes a new collection, activation only flips registry state, legacy KBs keep reading `kb_default`, and old collections remain rollback assets. Every phase was backed by gate tests, full gates, and manual transcripts.
+
+## 2026-07-06 File content dedup, rename, and replace lifecycle
+
+### Problem Solved
+- The knowledge-base upload path treated every upload as a new random `file_id`, so identical bytes in the same KB could create duplicate jobs, duplicate vectors, and confusing file management behavior.
+- The product also needed two separate operations: rename as metadata-only, and replace as an explicit content-changing rebuild that preserves file identity.
+
+### What Changed
+- Added `content_hash` to `IngestionJob` and `ingestion_jobs`, with Alembic baseline `20260706_0000` and head `20260706_0001`.
+- Added one dedup predicate signature, `find_by_content_hash(kb_id, content_hash)`, implemented by both memory and SQLite job stores.
+- Upload now hashes validated bytes before generating a new `file_id`; same KB duplicate content returns 409 without disk write or embedding.
+- Added `PATCH /api/knowledge-bases/{kb_id}/files/{file_id}` to rename a file by updating job state and vector metadata only.
+- Added `POST /api/knowledge-bases/{kb_id}/files/{file_id}/replace` to keep `file_id`/`job_id`, preserve display name, store new bytes, and rebuild derived chunks/facts.
+
+### Why This Design
+- Dedup is scoped to KB because KB isolation is product semantics; cross-KB identical content remains allowed.
+- Failed jobs are excluded from dedup so users can retry a failed ingest; `needs_ocr` remains included because the same bytes would reproduce the same OCR-needed state.
+- Rename does not call embedding because citations read `file_name` from vector metadata; a metadata update is enough.
+- Replace is explicit rather than hidden inside upload, so file identity and user intent remain clear.
+
+### Key Files
+- `apps/api/app/api/documents.py`: upload dedup, rename endpoint, replace endpoint.
+- `apps/api/app/domain/ingestion/models.py`: `content_hash` and progress source of truth.
+- `apps/api/app/domain/ingestion/job_store.py`: memory dedup predicate.
+- `apps/api/app/infrastructure/persistence/sqlite_registry.py`: SQLite dedup predicate and `content_hash` mapping.
+- `apps/api/app/infrastructure/vector/base.py`: vector metadata rename protocol.
+- `apps/api/app/infrastructure/vector/memory_store.py`: in-memory metadata rename.
+- `apps/api/app/infrastructure/vector/sqlite_store.py`: SQLite vector metadata rename.
+- `apps/api/alembic/versions/20260706_0000_baseline.py`: baseline schema.
+- `apps/api/alembic/versions/20260706_0001_add_ingestion_content_hash.py`: content hash migration.
+
+### Verification Evidence
+- D0-D3 focused tests: `28 passed, 2 warnings in 3.59s`.
+- Backend full suite: `250 passed, 8 skipped, 2 warnings in 8.70s`.
+- Frontend tests after TS mirror change: `13 passed (13), 42 passed (42)`.
+- Vue type check: `npx vue-tsc -b` exited 0.
+- Alembic temp DB paths covered by tests: empty `upgrade head`, existing baseline `stamp+upgrade`.
+
+### Technical Points I Must Understand
+- A dedup rule must have one predicate owner; routes should call the store method, not fork the condition.
+- File rename is metadata consistency, not a retrieval rebuild.
+- File replace is identity-preserving rebuild: raw bytes change, derived artifacts are dropped and rebuilt, but `file_id` remains stable.
+- `create_all` does not solve existing-table schema evolution; adding columns needs Alembic.
+
+### Current Boundaries And Risks
+- Real `data/app.db` was not migrated during implementation; it must be migrated only after review.
+- Frontend UI wiring for rename/replace is not part of this backend lifecycle memory unless a later reviewed change connects it.
+- Worktree contains concurrent frontend changes; review must separate ownership before commit.
+
+### 60-Second Interview Version
+> We made knowledge-base file management content-aware without breaking KB isolation. Upload computes a SHA-256 after validation and before allocating a `file_id`; duplicates in the same KB return 409 and do not hit disk or embeddings, while failed jobs remain retryable. Rename became a pure metadata operation that updates the file record and vector `file_name` used by citations. Replace became an explicit endpoint that keeps `file_id` and `job_id`, stores new bytes, clears old chunks/facts, and rebuilds derived artifacts. The schema change is covered by Alembic and by temp-DB tests for both empty and existing databases.
+
+## 2026-07-07 Full-system smoke testing and discovery of two critical production defects
+
+### Problem Solved
+- P0-P9 claims to be a complete platform, but there was no integrated end-to-end test covering the entire system on a fresh database.
+- Two real production defects were hiding in the system: audit incompleteness (database exceptions left no trace), and offline experiment pollution (behavioral tracks leaked into live audit logs).
+
+### What Changed
+- Implemented `scripts/smoke/full_smoke.py` (779 lines): one-command E2E verification of the full system on an isolated smoke DB.
+  - Stage `run`: KB lifecycle, file upload with governance (dedup 409 / rename / replace / disable-enable), five chat routes with hard SSE-order assertions, session mirroring, observability with core-restricted redaction, bad-case loop with isolation gate, real-IR experiments, governance reads, release snapshot, index rebuild-activate.
+  - Stage `verify-restart`: restart survival validation—row counts immutable, no outbox redelivery, verbatim messages, release pinning, retrieval continuity.
+  - Environment guard: refuses to run against anything not clearly `smoke_*` prefixed.
+- Fixed audit completeness defect (commit 82982a3, part 1):
+  - Root cause: real Oracle/MySQL executors let raw driver exceptions escape; `db_service` only caught `SqlExecutionError`, so live connection failures bypassed `_record_audit` entirely—refused answer with empty text (latency 16ms) and NO audit row.
+  - Fix: two-layer defense: (1) executors wrap any driver exception into `SqlExecutionError` (oracle_execution_failed / mysql_execution_failed), (2) db_service adds final audit-boundary except that logs the stack, audits outcome=error reason=executor_failure, and returns standard refusal text.
+  - Verification: same order query now writes audit row (outcome=error, reason=oracle_execution_failed, slot_keys=[order_no], release_id stamped) and returns real refusal.
+- Fixed offline experiment pollution defect (commit 82982a3, part 2):
+  - Root cause: ExperimentService swapped offline sink to NullSink AFTER Container.__init__ had already handed the real sink AND outbox to DbService—behavioral-track db cases streamed audit rows into live audit.jsonl/outbox (36 of 37 rows in smoke audit log were experiment leakage).
+  - Fix: new `_offline_container()` rebuilds db_service with NullSink + outbox=None so every offline audit path is a dead end.
+  - Verification: full experiment run leaves audit.jsonl byte-identical (38 -> 38 lines).
+- Tests added: unwrapped-executor audit pin (spy sink, slot keys only), oracle/mysql wrapper units (injected boom engines), offline-container dead-end pin.
+
+### Why This Design
+- Smoke testing must cover the full system, not just unit-test islands, to surface multi-layer emergent bugs.
+- Audit is a security and compliance boundary; it cannot be weakened by catching only one exception type at one layer.
+- Offline isolation must be structural (new container) not syntactic (flag check), because container.__init__ happens before offline mode is known.
+- Restart verification ensures the system does not lose or duplicate state on process restart—critical for reliability claims.
+
+### Key Files
+- `scripts/smoke/full_smoke.py`: full-system E2E test (779 lines).
+- `apps/api/app/application/db_service.py`: audit-boundary except block.
+- `apps/api/app/infrastructure/db/mysql_executor.py`: driver exception wrapping.
+- `apps/api/app/infrastructure/db/oracle_executor.py`: driver exception wrapping.
+- `apps/api/app/application/experiment_service.py`: `_offline_container()` builder.
+- `apps/api/app/tests/test_db_and_routing.py`: audit exception unit tests.
+- `apps/api/app/tests/test_retrieval_experiments.py`: offline container dead-end tests.
+
+### Verification Evidence
+- Smoke test stage `run`: 70 PASS (original 2 FAIL: one assertion error fixed, one uncovered the real bugs).
+- Smoke test stage `verify-restart`: 7/7 PASS.
+- Audit exception units: pass (spy sink verifies slot_keys captured, outcome=error recorded).
+- Oracle/MySQL wrapper units: pass (exception injection verifies wrapping into SqlExecutionError).
+- Offline container dead-end: pass (NullSink verifies no real sink received).
+- Backend full suite (from 2026-07-06): 250 passed, 8 skipped.
+
+### Technical Points I Must Understand
+- Audit is a security boundary. Every code path, every exception handler, every layer must guarantee a record. Weak points hide in multi-layer exception handling (executors, service layer, routing layer).
+- Isolation must be structural, not syntactic. A flag check or a sink swap is too late if the real object was already handed over; you must rebuild the whole service.
+- Smoke testing finds emergent bugs. A unit test for executor exception handling passes. A unit test for offline experiment passes. But the full system smoke test found they interact in a way that leaks audit rows into production.
+- Restart validation is distinct from functional testing. The system might work fine during a single run but lose or duplicate state on restart—a separate concern that requires explicit verification.
+
+### Current Boundaries And Risks
+- The smoke DB is SQLite. Oracle/MySQL real connection failures are covered by wrapper units but not by full-system verification. Future smoke stages might add Oracle/MySQL test containers.
+- Real `data/app.db` has not been re-tested after these fixes; if it contains stale state from before the fixes, a fresh smoke run on an old database might still find leftovers.
+
+### 60-Second Interview Version
+> We built a comprehensive end-to-end test suite on an isolated smoke database to verify P0-P9 as a complete system. The first run surfaced two production defects: (1) audit incompleteness—real database exceptions bypassed audit recording because only one exception type was caught; we fixed it with two layers: executors wrap driver exceptions into a standard error type, and db_service adds a final audit-boundary except block; (2) offline experiment pollution—behavioral tracks leaked into live audit logs because the container passed real sinks before offline mode was set; we fixed it by restructuring `_offline_container()` to build a complete service with NullSink. Both defects are now covered by focused unit tests and verified by the full smoke run, which includes a restart stage that validates no state loss or duplication on process restart.
+
+## 2026-07-08 Multi-turn topic inheritance and deterministic table-answer fallback
+
+### Problem Solved
+- A user-reported screenshot bug: a terse follow-up like "分别有哪些型号" (and what models, respectively) after a substantive turn about a specific company returned an empty or off-topic answer. The user recalled a prior "memory" fix and asked why it still broke.
+- Root cause turned out to be three independent layers, not one: (1) `resolve_context` only inherited the prior turn's topic for four narrow patterns (verify/correction/continue/"X呢"); a subject-less follow-up fell through to a bare `new_question` branch that discarded context entirely; (2) even once the topic was re-attached, the table-fact evidence builder dropped the one field (`row_text`) that actually carried "牌号" (grade), so grade-enumeration questions were structurally unanswerable; (3) the LLM intermittently returned empty text or partial/wrong enumerations for table-heavy prompts regardless of (1)/(2).
+
+### What Changed
+- `resolver.py`: added `_is_subjectless_followup` — a two-pronged deterministic detector (leading continuation cue, or a bare interrogative/attribute opener) guarded by `_SUBJECT_PREDICATE_RE` so self-contained questions with their own subject+verb never get rewritten. On match, folds the prior substantive turn plus its company entity into `standalone_query`. Also hardened the existing "X呢" entity-substitution branch so a subject-less fragment ("分别有哪些牌号呢") can no longer be spliced in as a fake company name.
+- `planner.py` (`_evidence_from_fact`): evidence text now prefers the fact's full `row_text` (prefixed with company) over the old `company+product_model+specification` assembly, which silently dropped any column not in that fixed triplet — including 牌号.
+- `chat_service.py`: added `_wants_model_grade_enumeration` intent detection and `_model_grade_answer`, which builds a complete 型号→牌号 Markdown table directly from ALL retrieved table-fact evidence, bypassing the generator for this question class entirely. Compound "型号+牌号" questions skip decomposition (one table answers both halves instead of duplicating it).
+- Separately wired a GLM-based question decomposer (`domain/context/decomposer.py`) for genuinely multi-topic turns, gated by a deterministic `looks_multi_question` pre-check so simple turns never pay for an LLM call.
+
+### Why This Design
+- The architecture deliberately replaced V1's free-text LLM query rewriting with a deterministic `ContextResolution` — so topic inheritance had to stay regex/rule-based, not become another LLM call.
+- Concatenating the prior turn into `standalone_query` (rather than trying to extract just the subject) was chosen because retrieval is keyword+vector: extra anchor terms only help recall, and it is parse-risk-free.
+- For enumeration questions, a deterministic aggregation over the full evidence set is strictly more reliable than "let the model summarize the retrieved chunks" — the model only ever sees the same evidence, so if it can construct the answer, so can straight-line code, without the model's occasional empty/partial output.
+
+### Key Files
+- `apps/api/app/domain/context/resolver.py`: `resolve_context`, `_is_subjectless_followup`, subject/continuation/interrogative regex set.
+- `apps/api/app/domain/retrieval/planner.py`: `_evidence_from_fact` row_text preference.
+- `apps/api/app/application/chat_service.py`: `_wants_model_grade_enumeration`, `_model_grade_answer`, `_group_models_and_grades`, decomposer-skip for enumeration.
+- `apps/api/app/domain/context/decomposer.py`: GLM question decomposer.
+- `apps/api/app/tests/test_context_resolver.py`, `test_retrieval_answer.py`, `test_chat_service.py`, `test_question_decomposer.py`.
+
+### Verification Evidence
+- `test_context_resolver.py`: 17 passed (includes 6 new cases covering the exact screenshot input, bare-attribute variants, and a regression guard for self-contained questions that must NOT inherit).
+- Combined resolver/window/chat-service/chat-api/memory-window suite (venv python): 44 passed.
+- `test_gate_p0.py`: 5 passed.
+- Cross-checked `_evidence_from_fact` and `_model_grade_answer` directly against the real `data/app.db` (23 table_fact rows for one company): output matched the user's source spreadsheet exactly, 型号-by-型号.
+- Frontend (unrelated same-day work, `vitest run`): 15 test files / 47 tests passed.
+
+### Technical Points I Must Understand
+- Two different "memory" mechanisms exist in this codebase and must not be conflated: the memory *window* (how many past rounds are retained, `select_memory_window`) versus topic *inheritance* (whether a turn's topic gets folded into `standalone_query`). Retrieval routes never read the raw history list — only `standalone_query` reaches them — so a correctly-sized window is useless if inheritance itself is missing.
+- A structural bug can look like three unrelated bugs from three different bug reports; the fix for report 1 (resolver) was necessary but not sufficient, because reports 2/3 exposed independent bottlenecks further down the same pipeline.
+- False-positive risk in a subject-less-follow-up detector is the central design constraint: a `_SUBJECT_PREDICATE_RE` guard (subject + production verb ⇒ self-contained) is what keeps genuine new questions from being incorrectly rewritten.
+
+### Current Boundaries And Risks
+- The LLM's intermittent empty-text generation for table-heavy prompts is worked around (deterministic fallback) but not root-caused; still open.
+- This work landed in a working tree that had not been committed since at least 2026-07-07 and was concurrently edited by another session touching the same files (`resolver.py` also gained an unrelated `_STYLE_FOLLOWUP_RE` feature from that other session); commit attribution had to be deferred pending user confirmation rather than guessed.
+
+### 60-Second Interview Version
+> A user reported that a natural follow-up question returned an empty answer, and recalled we'd already fixed "chat memory" once — so why did it break again? I traced it to two different mechanisms that get conflated: a memory *window* (how much history is retained) and topic *inheritance* (whether that history reaches retrieval at all) — only the window had been fixed before. I added a deterministic, regex-based subject-less-follow-up detector, guarded against false positives on self-contained questions. But fixing inheritance alone didn't fully solve it: I traced the pipeline further and found the evidence builder was silently dropping the exact field the user was asking about, and separately that the LLM was unreliable on table-enumeration prompts regardless. Rather than keep patching the model side, I added a deterministic aggregation path that builds the answer directly from retrieved evidence for that question class, verified against the real production database, so correctness no longer depends on the model behaving.
+
+## 2026-07-09 Generation-layer reliability: LLM follow-up rewriter + disabling GLM thinking
+
+### Problem Solved
+- Two chat-answer failures the deterministic layers couldn't reach: (1) follow-ups outside the regex vocabulary ("在建产能有多少" after a 日本东丽 turn) lost their topic and retrieved company-agnostic garbage; (2) grounded doc answers were truncated mid-sentence after ~35s (retrieval was correct, not refused, no error) — the visible answer just stopped.
+
+### What Changed
+- LLM query rewriter (`domain/context/rewriter.py`): a small model (glm-4-flash, 15s/256tok) folds the 5-round memory window into a standalone query, but ONLY for the residual "classified new_question + history exists" case. The deterministic ladder stays the fast path; guards before the LLM call are: raw query with a valid DB slot is never rewritten (must not mangle an order number), a self-contained subject+predicate query skips the LLM (it otherwise "polished" complete questions), and any failure degrades to the original resolution. Span attr `rewrite`(llm/rules/none) on chat.context.
+- Disabled GLM thinking for answers (`infrastructure/llm/generator.py`): added `GLMConfig.thinking_type` + `_apply_thinking(body, type)` that sends `{"thinking":{"type":"disabled"}}`; wired through factory; set `thinking_type: disabled` + `max_tokens 1500→2048` on the glm config.
+
+### Why This Design
+- The architecture deliberately replaced V1's free-text LLM query rewriting with a deterministic `ContextResolution`; the user explicitly overrode that for the residual follow-up case ("rules don't generalize, land the LLM brain"). Keeping the LLM strictly downstream of the ladder + behind guards preserves the fast path and the DB-slot invariant while gaining generalization.
+- glm-5.1 is a *thinking* model: `reasoning_content` and `content` share the `max_tokens` budget, but our SSE delta parser only reads `content`. So hidden reasoning silently consumed the budget and truncated the answer. Grounded Q&A is "answer from evidence" — it does not need chain-of-thought — so disabling thinking is the correct, cheaper, faster choice rather than just raising max_tokens (which keeps the 35s think latency).
+
+### Key Files
+- `apps/api/app/domain/context/rewriter.py`: `LlmQueryRewriter`, prompt/parse, self-contained guard.
+- `apps/api/app/application/chat_service.py`: `_rewrite_with_context` (residual-case gate + DB-slot guard).
+- `apps/api/app/infrastructure/llm/generator.py`: `thinking_type`, `_apply_thinking`, GLM/Ollama streaming.
+- `apps/api/app/infrastructure/llm/factory.py`: `build_query_rewriter`, thinking passthrough.
+- Tests: `test_query_rewriter.py`, `test_llm_streaming.py`, rewriter cases in `test_chat_service.py`.
+
+### Verification Evidence
+- Live A/B on the configured model+key (prompt "用200字介绍北京", max_tokens=1500, stream):
+  - thinking ON (default glm-5.1): 23.3s, reasoning=1605 chars, content=200, finish_reason=stop.
+  - thinking DISABLED: 11.1s, reasoning=0, content=252, finish_reason=stop.
+- End-to-end (real config, open-ended 东华能源 intro, max_tokens=2048, thinking=disabled): 35s/~150 chars truncated → 22s/1292 chars ending in a proper 。
+- Query-log proof of the bug: two doc requests, latency 35578ms/31515ms, refused=False, truncated at 151/240 chars (different lengths ⇒ thinking-budget, not a fixed cap).
+- Rewriter live: "在建产能有多少"→"日本东丽在建产能有多少"; comparative "和东邦比哪个强度高" inherits; self-contained "贵州能源生产什么型号…" skips in 0ms.
+- Backend suite: 321 passed, 8 skipped.
+
+### Technical Points I Must Understand
+- A reasoning model's thinking tokens count against `max_tokens` even when you don't render them; parsing only `delta.content` hides the cost, it doesn't remove it.
+- "Truncation length varies per request" distinguishes a dynamic budget drain from a fixed max_tokens cutoff (which truncates at a constant token count).
+- Put the LLM strictly downstream of deterministic rules and behind invariant guards, so it can only *add* recovery, never break the fast path or corrupt a valid DB slot.
+
+### Current Boundaries And Risks
+- glm-4.5 (`decompose_model`) returns HTTP 429 "余额不足" on this account — a billing issue, so multi-question decomposition silently degrades to `[query]` and never actually runs here.
+- The Oracle side (order queries) is only half-fixed: the display no longer masquerades a connection failure as "no rows", but thick-mode (Instant Client via `ORACLE_CLIENT_LIB_DIR`) is untested and needs a user-side download.
+- Config changes require a backend restart to take effect.
+
+### 60-Second Interview Version
+> A grounded answer kept getting cut off mid-sentence after ~35 seconds, and the obvious suspects — top_k, retrieval — were provably fine. I ran a two-shot A/B against the live model and found the answer model was a *thinking* model: for a trivial prompt it produced 1600 characters of hidden reasoning and only 200 of actual answer, and that reasoning was silently eating the token budget so long answers hit the cap mid-content. The fix wasn't "raise max_tokens" — that keeps the 35s think — it was to disable thinking for grounded Q&A, which needs no chain-of-thought; verified end-to-end the same query went from 35s/truncated to 22s/complete. In the same effort I landed an LLM follow-up rewriter for the cases hard rules couldn't generalize, kept strictly downstream of the deterministic ladder and guarded so it can never rewrite an explicit order number or over-polish a self-contained question.
+## 2026-07-10｜Answer Budget 六批闭环：从固定 RAG 到预算化回答管线
+
+### 解决的问题
+- 固定 Top-K、无上下文预算、固定输出上限和机械历史窗口彼此独立，导致多文件证据覆盖不足、长答案截断、历史噪声和超大结果集不可控。
+- 生成截断、上下文裁剪和策略降级缺少统一观测，线上只能看到“不完整答案”，无法判断是检索、预算还是模型结束原因。
+
+### 做了什么
+- Batch 1：建立 token 估算、11 类确定性 query classifier、策略配置矩阵和 QueryLog v2 地基。
+- Batch 2：按 query type 分配 candidate/rerank/context 预算，加入来源覆盖选择，同时保留 table aggregation 完整表事实。
+- Batch 3：按 prompt 估算动态钳制输出 token，把 `max_tokens`、usage 和 `finish_reason` 贯穿 GLM/Ollama、AnswerService、QueryLog 与 span。
+- Batch 4：在固定窗口后加入纯 WorkingMemorySelector，按主题相关性选择轮次，并压缩超长内容、保留订单号/型号/公司等标识符。
+- Batch 5：对超大结构化结果使用 deterministic summary-export，对 47 行业主验收表保持完整 one-shot。
+- Batch 6：实现默认关闭的分层 Map-Reduce；同步 generate 全部在线程运行，失败回退 one-shot，citations lineage 不变。
+
+### 为什么这样设计
+- 六批按“分类 → 检索 → 上下文 → 输出 → 记忆 → 策略”依赖顺序推进，每批都能单独回归，避免一次跨层大改无法定位回归来源。
+- 所有新决策都确定性优先、故障安全；LLM 只做内容生成，不能决定引用来源、DB 业务槽或审计语义。
+- `map_reduce_enabled=false` 是正式兼容边界：关闭时不增加模型调用，不改变答案/SSE/策略结论，甚至不新增零值 span 属性。
+
+### 核心链路 / 关键文件
+- `apps/api/app/domain/query/classifier.py`：语义 query type 单一来源。
+- `apps/api/app/domain/retrieval/policy.py`、`selection.py`：候选、覆盖与 token 上下文选择。
+- `apps/api/app/domain/tokens/estimator.py`、`budget.py`：估算与输出预算恒等式。
+- `apps/api/app/domain/context/working_memory.py`：相关轮次选择与瞬态压缩。
+- `apps/api/app/domain/generation/strategy.py`、`map_reduce.py`：one-shot / summary-export / map-reduce。
+- `apps/api/app/application/chat_service.py`：接线、降级、SSE 输出和聚合数字观测。
+
+### 验证证据
+- 测试：六批最终收集 434 个 API 测试，426 passed、8 skipped；Ruff 全绿。
+- Gate：默认关闭的 50,001-token summary 仍 one-shot；开启后 citations=selected evidence；异常时输出原 one-shot 且策略为 `map_reduce_degraded`。
+- 实测：47 行上海石化表保持完整输出；150 行触发 summary-export；真实 GLM usage/finish_reason 可观测。
+
+### 我必须理解的技术点
+- retrieval score、rerank score、context selection score 必须分清语义和生命周期。
+- token 预算是跨层约束，不是只设置 provider 的 `max_tokens`。
+- 历史窗口与工作记忆选择不同：前者限制候选历史，后者决定哪些轮次真正进入 resolver/rewriter。
+- citations 必须源自模型实际看到的 selected evidence；改变答案策略不能重建第二套引用。
+
+### 当前边界与风险
+- Map-Reduce 默认关闭，尚未做真实 GLM 开启后的成本、延迟和质量评估。
+- `map_groups/map_partials` 当前写入 span；持久化 QueryLog 是否新增字段受 Batch 6 文件边界冲突限制，待复核。
+- 启发式 token 估算误差约 ±25%，需要持续用真实 provider usage 校准。
+
+### 60 秒面试表达
+> 我把一个固定 Top-K、固定输出长度的企业 RAG 管线拆成六个依赖有序的预算层：先做确定性语义分类，再按问题类型分配候选和上下文预算，用来源覆盖选择避免单文件霸榜；随后把输出 token、真实 usage 和 finish_reason 贯穿到观测层，再加入故障安全的工作记忆选择。对于 100 条以上结构化结果，我们输出确定性摘要和预览；对于超长总结，提供默认关闭的 Map-Reduce，所有同步模型调用在线程执行，失败自动回退 one-shot，引用仍严格对应 selected evidence。最终 434 个测试全量回归，且默认关闭时保持协议和行为兼容。
+
+## 2026-07-13｜Business Workspace 分批交接：计划制定、业主纠偏重构、Batch 1-4 独立复核与精确提交
+
+### 解决的问题
+- 需要在不影响现有 Knowledge Workspace 的前提下新增 Business Workspace（数据查询/描述性分析/报表），团队采用"Codex 实现、Claude 复核提交"分工，必须有可执行、可验收、依赖有序的分批计划，且每批复核不能只信 Codex 自己的阶段报告。
+- 计划制定时对生产数据源的初步审计得出"OR_ORDER 表没有数量/产品/区域字段"的误判，业主纠正后需要在不推翻已批准设计的前提下做最小、精确、全局一致的修订。
+
+### 做了什么
+- 只读审计 + 3 个并行 Explore 子代理交叉核实，产出 8 份计划文档（00 主计划 30 节 + 01-07 号 Batch 工单），每份工单末尾附可直接粘给 Codex 的执行提示词，冻结"Codex 完成后停止、Claude 独立复核后精确提交"的交接协议。
+- 业主指出"数据实际存在，是应用访问链路未开放"后，把问题定义从"没有生产数据源"改写为 Database Analytics Readiness（访问限制八层清单），Batch 2 轨道 B 从"可执行 Adapter 骨架"改成"纯审计 + 纯契约"（`SalesSourceBinding`，无 DB driver import），删除可执行 `sales_adapter.py` 设计。
+- 复核 Batch 1-4 时不采信阶段报告的"全绿"结论：3 个并行子代理分别核对每批 diff 是否越出工单允许清单、SSE/citation 等冻结契约是否被破坏；自己独立重跑全量 pytest / ruff / vue-tsc / eslint / vitest / build；对"33 个文件 ruff format 不过与本批无关"的说法，用 `git show HEAD:<path>` 逐个还原到提交前状态实测验证，而不是采信文字描述。
+- `container.py`、`test_persistence_sqlite.py` 被本批和另一并发会话同时改动、内容纠缠：用 `git hash-object -w` 构造"HEAD + 只含本批那几行"的目标内容，`git update-index --cacheinfo` 直接把这个 blob 写入暂存区，全程不碰 working tree，把两条工作线精确分离后再提交。
+- 复核中发现一处跨批次交互产生的死代码：Batch 3 给 `chat.py` 加的 `workspace_mode` 拦截比 Batch 1 写在 `chat_service.py` 内部的同类分支更早触发，导致后者对真实 API 不可达，只被两个直调测试维持；未当场顺手改，用 `spawn_task` 派发为独立后台任务。
+
+### 为什么这样设计
+- "Codex 实现、Claude 独立复核提交"要求复核方对"全绿"结论保持怀疑，只有能重新推导出证据的结论才可信；直接采信阶段报告等于放弃复核的意义。
+- 用 git 底层命令而不是补丁或整文件 add：两文件的改动在同一处上下文里物理纠缠，补丁法依赖上下文匹配容易失败，重建目标 blob 再挂进索引不依赖这一点，且不改动 working tree，并发会话的工作不会丢失。
+- 发现的死代码没有当场修——它牵涉判断"哪条分支才是权威实现"和改写另一批次已验收的测试，属于需要显式决策的架构问题，不是可以顺手带过的清理。
+
+### 核心链路 / 关键文件
+- `docs/plans/business-workspace/00_master_plan.md`：总纲，含 Owner Decision Matrix、Metric/Dimension Registry、Batch 依赖图。
+- `docs/plans/business-workspace/02_sales_semantic_layer.md`：轨道 A（Canonical Sales Model + Smoke Dataset）与轨道 B（纯审计 + 纯契约）解耦设计。
+- `apps/api/app/application/business_service.py`、`apps/api/app/domain/analytics/`：Business Capability Router、Analytics Planner、Governed Query Builder、Statistical Analyzer、Narrative Generator。
+- `apps/api/app/application/chat_service.py` / `apps/api/app/api/chat.py`：workspace_mode 分发的两个入口，及复核中发现的分支覆盖关系。
+
+### 验证证据
+- 测试：独立重跑全量 `pytest -q` 通过（与 Codex 自报的 481 passed, 8 skipped 一致）；`ruff check` 全绿；前端 `vue-tsc`/`eslint`/`vitest`（18 files/58 tests）/`build` 全部独立重跑通过。
+- Gate：并行子代理逐条核实 SQL 注入防护（复用 `catalog.py._validate_catalog_sql` 而非重写）、Decimal 全程无 float 参与运算、narrative 数字篡改回退纯模板、权限差异化 + denied audit 记录。
+- 提交：`5c85320`，72 文件 8756 行新增，精确排除约 15 个并发会话文件，`git status` 复核确认并发文件未被污染。
+
+### 我必须理解的技术点
+- 复核 AI 生成代码时，"阶段报告说 X"和"X 为真"是两件事，尤其是"这个 Gate 例外与本批无关"这类免责声明，必须用可复现的命令验证，不能只读文字。
+- `git hash-object -w` + `git update-index --cacheinfo` 可以在不碰 working tree、不依赖 `git apply` 上下文匹配的情况下把"目标提交内容"和"当前工作区内容"完全解耦——处理"同一文件被两条不相关工作线同时改动"比补丁更可靠。
+- 跨批次的死代码不一定在单批复核时能发现——分支覆盖关系是批次之间的交互效应，必须在全部批次都到位后再检查一次组合后的控制流，不能假设"每批各自测试通过"就等于"组合起来行为正确"。
+
+### 当前边界与风险
+- Batch 5（Report Service）疑似已经开工（工作区出现 `domain/reporting/`、`test_period_resolver.py` 等文件），但还没有正式工单确认和阶段报告，尚未复核。
+- 工作区里另有一套完全不同命名的"business.*"对话侧组件（挂在 `/dialogue` 而不是 `/business` 路由），来源不明，与已提交的 Batch 1-4 方案是否冲突还未查清。
+- 死代码清理任务已派发但结果未验证。
+
+### 60 秒面试表达
+> 我们采用"Codex 实现、Claude 独立复核提交"的分工：Codex 按工单交付四个批次并写阶段报告，我不直接采信"全绿"结论，而是用三个并行子代理逐条核对 diff 边界和冻结契约，自己独立重跑全部测试和 lint。复核中发现两个文件被这一批和另一个并发会话同时改动、内容纠缠，我用 git 底层的 hash-object/update-index 手工构造出"只含本批改动"的 blob 直接写入暂存区，不触碰工作区，把两条工作线精确分离后再提交。还发现一个只有在全部四批叠加后才会暴露的死代码——后面批次加的更早拦截让前面批次写的分支变成不可达，这种跨批次交互的问题是分批复核最容易漏掉的一类，需要在收尾时单独走一遍组合后的控制流。
+## 2026-07-14—报告快照与对话查询规划
+
+### 解决的问题
+- 报告生成需要可复核、可持久化的结果边界；对话中的“第一个问题是什么”“刚才问了什么”等元问题会因只保留最近五轮而失效。
+
+### 做了什么
+- 交付 `ReportService`：以 `ReportSnapshot`、内容哈希和 SQLite 表保存不可变报告，周期解析和模板注册与分析执行分离。
+- 交付 `ConversationQueryAgent`：先执行订单号等确定性槽位护栏，再输出唯一 `QueryPlan`；`ConversationHistoryExecutor` 从全量 history 做纯 Python 定位，history recall 不调用路由、检索或回答模型。
+
+### 为什么这样设计
+- 报告以快照而不是重新计算的分析请求为导出/审计边界，避免后续数据或口径变化改写历史结果。
+- 元问题的答案就在会话记录中，走 RAG 会引入无关证据和伪引用；而普通追问仍需要沿用已有 resolver/router，不能被元问题分支吞掉。
+
+### 核心链路 / 关键文件
+- `apps/api/app/application/report_service.py`：报告生成与快照服务。
+- `apps/api/app/domain/reporting/`：周期、模板与快照契约。
+- `apps/api/app/domain/context/{agent,query_plan,history_executor}.py`：约束式规划与历史定位。
+- `apps/api/app/application/chat_service.py`：将 QueryPlan 接入既有 chat 执行链。
+
+### 验证证据
+- 报告服务提交 `89c5975`；对话规划提交 `375206b`。
+- 对话规划阶段全量后端回归：`524 passed, 8 skipped`；真实服务元问题复测为零检索命中、空 citations。
+
+### 我必须理解的技术点
+- 单一 `effective_query` 必须是 slots、分类、router 和执行链的共同输入，不能让各层各自重写问题。
+- 历史元问答与 RAG 的正确边界是“记录定位”而非“语义检索”。
+
+### 当前边界与风险
+- 服务端会话尚未成为 source of truth，`request.history` 仍由客户端提供；后续持久化需要引入稳定 turn ID。
+- 真实 Oracle 数据源不可达不影响本次规划验证，但不构成生产数据源可用性的证明。
+
+### 60 秒面试表达
+> 我把报告能力设计为不可变快照，而不是每次导出重新跑分析；同时把多轮对话改造成受约束的 QueryPlan。订单号等确定性业务槽位始终优先，只有历史元问题才从全量会话做纯定位并跳过 RAG，因此既解决远距离回忆，又不会引入伪引用或改变普通问答的路由语义。
+
+## 2026-07-15｜可信描述性分析与产品范围 RAG 证据主链
+
+### 解决的问题
+
+- 原 Business Workspace 更像固定问法验证页：时间表达、比较、动态图表、多轮、明细和导出没有形成统一的受治理链路。
+- 产品知识可以被检索，但缺少销售产品与知识文档的可靠身份桥梁，存在跨产品串证据和把背景冒充原因的风险。
+
+### 做了什么
+
+- 用 48 条冻结问题和直接 SQL 真值定义受支持/澄清/拒绝边界，支持年、半年、季度、月、日期范围、同比、环比、趋势、Top N、明细和有限多轮。
+- 规则优先；LLM 只输出封闭语义 JSON 候选，规则与候选统一经过注册表、权限、时间、预算和 SQL 校验。
+- Decimal 确定性统计区分零值、缺失、空桶和无数据；`PresentationSpec` 根据结果形状选择一张主图和一个主表。
+- 页面、明细和 Markdown/HTML/CSV/XLSX 统一读取包含计划、来源版本、口径、trace 和 hash 的不可变快照。
+- 增加版本化产品身份与产品知识注册表；只允许 enabled 的精确绑定，每次最多检索一次，并在向量评分前限定 `kb_id + product_master_id + active`。
+- 知识证据继续使用 `CitationItem`，独立展示并固定声明“不构成因果证明”；无绑定、无证据或异常只降级 T0。
+
+### 为什么这样设计
+
+- “可自由提问”必须限定在已批准指标、维度和时间组合内；通用 NL2SQL 会绕过业务口径、权限和资源边界。
+- 图表可靠性来自少量确定性模板，而不是让 LLM 临时设计页面或由前端重新计算业务数字。
+- 产品 RAG 的关键不是多检索，而是先确认身份、范围和文档状态；只有精确范围检索才能让引用可审计。
+- 快照必须同时冻结数据事实和知识证据，否则旧报告会随数据库或知识库变化而失去可解释性。
+
+### 核心链路 / 关键文件
+
+- `apps/api/app/domain/analytics/{planner,time_model,statistical,presentation,conversation_context}.py`：受治理计划、统计、展示和有限多轮。
+- `apps/api/app/application/business_service.py`：确定性分析与增强编排。
+- `apps/api/app/domain/analytics/{product_identity,product_knowledge_binding,enrichment}.py`：产品绑定和 T1 证据。
+- `apps/api/app/domain/retrieval/{planner,metadata}.py`：检索前范围过滤。
+- `apps/api/app/domain/reporting/snapshot.py`：不可变事实/证据快照。
+- `apps/web/src/components/business/AnalysisMessageCard.vue`：组合展示，不二次计算事实。
+
+### 验证证据
+
+- 冻结计划 48/48；年度、月/季趋势、同比、环比和无数据事实与 LF_CESHI 只读 SQL 对拍。
+- 第一阶段：后端 `624 passed, 8 skipped`；前端 `26 files / 93 tests`；LF 8 问探针全部通过。
+- 第二阶段：后端 `634 passed, 8 skipped`；前端 `26 files / 94 tests`；产品范围、跨产品隔离、T0 降级和清空向量后的旧快照回放全部通过。
+- 完整 Business Workspace smoke 的黄金问题、报告、四种导出和 enrichment 五步 PASS。
+
+### 我必须理解的技术点
+
+- LLM 候选不是可执行计划；只有服务端重新校验并绑定版本/权限后的计划才可执行。
+- 平均订单金额必须是 `SUM / COUNT(DISTINCT)`；金额和变化率不能由前端浮点二次计算。
+- T0 数据事实、T1 知识背景和未来 T2/T3/T4 必须是可选、分区、可降级的累积章节。
+- 引用正确性依赖产品身份、知识库、有效状态和快照版本四个边界同时成立。
+
+### 当前边界与风险
+
+- LF_CESHI 产品和区域字段为空，客户/渠道语义未确认；当前不能声称真实产品分析已完成。
+- enrichment 默认关闭，启用前还需要真实产品主数据、文档元数据、角色密级矩阵和引用题库。
+- 生产 Oracle/MySQL、真实并发 SLA 和三名目标用户盲测未完成。
+
+### 60 秒面试表达
+
+> 我把固定问法式销售分析改造成受治理的对话分析：先用冻结题库和直接 SQL 真值约束语义，再由规则优先、受限 JSON LLM 兜底生成计划，所有数值用 Decimal 和受控 SQL 计算，展示层只从少量稳定模板中选择一张主图。随后在同一结果和快照上叠加产品范围 RAG：产品必须经过精确主数据绑定，检索在评分前限定知识库、产品和有效状态，知识背景与数据事实严格分区，失败只降级 T0。页面、明细、报告和导出都读取同一不可变快照，因此数据或知识库变化不会改写旧报告。
+
+## 2026-07-15｜数据库身份系统与统一双引擎对话路由
+
+### 解决的问题
+
+- 浏览器依赖 API Key，缺少真实人员、角色、会话撤销和管理员人员管理；前端同时存在 RAG 与经营分析两个问答入口，用户必须自己判断引擎。
+
+### 做了什么
+
+- 新增 `users / auth_sessions / user_preferences / user_activity_log`，使用 scrypt 密码哈希和只保存 SHA-256 token digest 的服务端会话。
+- 登录使用 HttpOnly、SameSite=Lax Cookie；实现失败锁定、改密/重置/停用撤销会话、软删除、最后管理员和禁止自停用保护。
+- 实现管理员人员 CRUD、个人资料、会话管理、默认知识库/分页/流式偏好和账户活动记录；前端不存密码或 session token。
+- 新增顶层路由：显式偏好 > 强规则 > 一次受约束 LLM > 澄清，标签固定为 knowledge/analytics/hybrid/clarify。
+- 单引擎继续走既有 RAG Chat 或 Analytics API；Hybrid 使用“确定性分析 → 产品绑定 → 知识证据”的固定 DAG。
+- 用 `workspace_trace_id` 关联路由、Query Log、Audit 和 Span；只记录结构化标签和耗时，不记录思维链或敏感正文。
+- `/dialogue` 成为统一入口，并提供“自动/经营数据/企业知识”与后端知识库单选范围。
+
+### 为什么这样设计
+
+- 身份数据与客户业务数据库解耦，才能先在 SQLite 验证、以后通过同一 SQLAlchemy/Alembic 契约切换 MySQL。
+- 顶层路由只决定能力，不复制两个引擎的内部规划；这样统一入口不会降低单引擎质量，也避免自由 Agent 绕过治理。
+- 强规则覆盖高确定性业务信号，LLM 只处理歧义且输出封闭候选，兼顾速度、安全与未来路由数据飞轮。
+
+### 核心链路 / 关键文件
+
+- `apps/api/app/domain/identity/`、`application/identity_service.py`、`infrastructure/persistence/identity_store.py`：身份与会话主链。
+- `apps/api/app/api/{auth,identity}.py`、`alembic/versions/20260715_0007` 至 `0010`：API 与数据库演进。
+- `apps/api/app/domain/workspace/intent_router.py`、`application/workspace_routing_service.py`：顶层决策和 Trace。
+- `apps/api/app/api/workspace_routing.py`、`packages/shared-types/src/workspace-routing.ts`：前后端契约。
+- `apps/web/src/{stores/dialogue.ts,views/DialogueView.vue,components/dialogue/DialogueComposer.vue}`：统一入口和知识范围。
+
+### 验证证据
+
+- 顶层路由、fallback、trace 与 API 目标测试 20 项通过；强规则 10,000 次平均 0.0031 ms、P95 0.0034 ms。
+- 路由检查点前端 `30 files / 102 tests`，typecheck 和 build 通过；最终前端回归记录 109 tests passed。
+- 身份模块最终定向回归 `41 passed`；真实 SQLite 升级到 Alembic `0010`，完整性检查为 `ok`，登录探测从 500 恢复为 401。
+
+### 我必须理解的技术点
+
+- `create_all()` 不会升级已有表；身份模型、Alembic head 和真实部署库版本必须一起发布和检查。
+- 路由日志需要支持纠错数据飞轮，但日志不是思维链仓库；应保存标签、原因、版本、置信度、耗时和人工修正。
+- 用户明确选择知识库时必须原样传递 `kb_id`；“不绑定”不能被静默替换为硬编码默认库。
+
+### 当前边界与风险
+
+- 2026-07-15 末未重新跑最终合并态后端全量，只完成身份定向测试、迁移检查和接口探针。
+- 正确管理员密码的浏览器登录仍需业主确认；截图中暴露的密码应轮换。
+- 行级权限、多租户和正式 MySQL 身份库仍属于上线前批次。
+
+### 60 秒面试表达
+
+> 我把 API Key 演示登录升级为数据库身份系统：密码使用 scrypt，浏览器只拿 HttpOnly Cookie，数据库只保存 token digest，并实现锁定、会话撤销、最后管理员保护、人员管理和账户审计。同时把 RAG 与经营分析统一到一个对话入口，顶层采用显式偏好、强规则、一次受约束 LLM、最终澄清的决策链；两个引擎内部保持不变，混合问题只走固定 DAG。所有决策通过 trace ID 关联查询和审计，既保留单引擎质量，又为后续路由数据飞轮提供可治理样本。
+
+## 2026-07-16｜冻结报告统一渲染模型与安全 HTML 预览
+
+### 解决的问题
+
+- 报告 Preview 和各导出格式直接理解 `ReportSnapshot`/JSON 结构，导致布局、业务语义和格式实现耦合；HTML 仍是调试型 JSON 展开，无法形成正式、可追溯且安全的企业报告。
+- 报告接口曾依赖客户端角色/创建者字段，无法可靠隔离同角色不同用户；Artifact 也缺少模板、渲染输入和最终字节的完整追溯。
+
+### 做了什么
+
+- 建立纯构建链 `ReportSnapshot -> ReportRenderModel -> PreviewModel / HtmlReportRenderer`；Builder/Renderer 不访问 SQL、Analytics Executor、LLM 或 RAG，也不修改 Snapshot。
+- 用服务端 `IdentityPrincipal` 和 `ReportAccessPolicy` 统一保护任务、详情、预览、导出和下载；同角色不同用户隔离，管理员可审计访问。
+- 增加 Snapshot/Render Input/Artifact 三层 Hash 和 Alembic 0011 provenance 字段，下载时校验最终文件完整性。
+- 固定 `sales_analysis_v1` 白名单模板，使用 Jinja 自动转义、StrictUndefined、离线 CSS、SVG/PNG、严格 CSP 和 sandbox iframe；图表失败降级冻结表。
+- 前端分析卡片复用同一冻结报告提供正式 HTML 预览和导出入口，明细预览硬限制 20 行。
+
+### 为什么这样设计
+
+- Snapshot 负责不可变事实，RenderModel 负责稳定业务展示语义，Renderer 只负责格式；这样未来增加正式 XLSX/PDF 时不需要重新解释数据库和分析计划。
+- 权限必须依据服务端身份，Hash 必须分层，否则“事实未变”“模板未变”“文件未损坏”三种不同结论无法被独立证明。
+- HTML 安全需要模板转义、资源策略、SVG 清洗和浏览器隔离同时存在，任一单点都不能代替完整防线。
+
+### 核心链路 / 关键文件
+
+- `apps/api/app/application/report_render_model_builder.py`：从冻结快照构建统一渲染语义。
+- `apps/api/app/domain/reporting/render_model.py`：KPI、图表、表格、明细和 lineage 契约。
+- `apps/api/app/application/report_access_policy.py`：稳定用户归属策略。
+- `apps/api/app/infrastructure/reporting/{template_loader,chart_renderer,html_renderer}.py`：受控模板、静态图表和正式 HTML。
+- `apps/api/app/api/reports.py`：安全 Preview、Export、Download 与 Audit/Outbox。
+- `apps/web/src/components/business/ReportPreviewDrawer.vue`：sandbox HTML 预览。
+
+### 验证证据
+
+- R1 专项 30 passed；R2 HTML 专项 8 passed；报告域回归 31 passed。
+- 后端全量 721 passed / 8 skipped；Ruff lint 全绿；前端 36 files / 118 tests、typecheck、build 全绿。
+- Owner 访问 Preview/Export/Download 为 200；同角色其他用户为 403；25 行快照只预览前 20 行；HTML Artifact 下载字节与落盘内容一致。
+- Wheel 确认包含模板/CSS；恶意 Narrative/SVG 仅作为转义文本或被拒绝，不形成脚本或外部资源节点。
+
+### 我必须理解的技术点
+
+- 三层 Hash 的输入和证明对象不同，模板升级不能改变 Snapshot Hash。
+- Decimal 业务值在模型/API 中保持字符串；图表显示副本转 float 不能写回事实模型。
+- iframe `sandbox=""`、CSP、SVG 清洗和 Jinja escape 分别防不同攻击面。
+
+### 当前边界与风险
+
+- 正式业务 XLSX 属于 R3，PDF/Playwright/Chromium 尚未实现。
+- Linux 私有化镜像需要显式提供批准中文字体；HTML 明细预览目前上限为 20 行。
+- 全仓仍有 29 个历史 Ruff format 基线文件和 195 条非 R2 ESLint warning，未混入本批处理。
+
+### 60 秒面试表达
+
+> 我把报告导出从“每种格式直接展开 Snapshot JSON”重构成三层：不可变 Snapshot 保存事实，统一 RenderModel 固化 KPI、图表、表格和 lineage，Renderer 只做 HTML/XLSX 等格式适配。报告权限统一改用服务端用户身份，同角色不同用户隔离；同时引入 Snapshot、Render Input、Artifact 三层 Hash。HTML 采用白名单 Jinja 模板、自动转义、离线 SVG/PNG、严格 CSP 和 sandbox iframe，Renderer 不查数据库、不调用 LLM，失败只降级冻结表。最终专项和全量回归通过，Preview 与下载 Artifact 可逐字节追溯。
+
+## 2026-07-16｜统一对话实时处理链与证据冲突回流
+
+### 解决的问题
+
+- RAG 与经营分析虽然已有统一入口和顶层路由，但消息、处理阶段、引用抽屉和耗时没有形成同一条实时链，用户无法判断系统真正执行到哪一步。
+- Retriever 已命中文档时，模型仍可能回答“未在知识库中找到”；旧治理规则既会把错误答案展示给用户，也不会将这种证据冲突识别为 Bad Case。
+
+### 做了什么
+
+- 将知识路径现有 SSE 事件和经营分析结构化状态写入消息级 Trace Snapshot；处理胶囊在执行中即可打开抽屉，阶段、耗时、路由、命中和引用随真实事件同步。
+- 将查询方式、知识库和流式输出放入左侧会话设置；对话消息改为同列上下布局，引用只在点击胶囊后打开抽屉，并移除普通用户的原始响应入口。
+- 首页接入真实 `/api/admin/overview`，Trace/Bad Case 列表按最新优先展示；Trace 工作台使用固定 8 卡片滚动视口。
+- 增加确定性 Evidence/Answer 冲突检测：模型错误否认时回退 extractive answer，Query Log 写 `EVIDENCE_ANSWER_CONTRADICTION`，并自动捕获为 Pending Bad Case 等待人工复核。
+
+### 为什么这样设计
+
+- 处理进度只能来自已有 SSE/结构化状态，不能用定时器伪造后端步骤；Trace 必须绑定到具体消息，才能在完成后继续审计。
+- Prompt 约束不能保证模型服从，证据边界还需要输出后的确定性校验；但自动发现的 bad case 只能进入 pending，不能越过人工审核污染训练集。
+- 冲突路径在输出前缓冲，是用少量流式体验换取“不向用户展示与证据直接矛盾的答案”的安全取舍。
+
+### 核心链路 / 关键文件
+
+- `apps/api/app/application/answer_service.py`：回答证据冲突检测与 extractive fallback。
+- `apps/api/app/application/chat_service.py`：reason code、Query Log 和 Pending Bad Case 捕获。
+- `apps/api/app/api/observability.py`：最新优先 Query Log 与冲突候选原因。
+- `apps/web/src/stores/dialogue.ts`：统一消息、SSE、业务状态和 Trace Snapshot。
+- `apps/web/src/views/DialogueView.vue`、`ChatEvidencePanel.vue`：对话布局和实时 Evidence/Trace 抽屉。
+- `apps/web/src/views/HomeView.vue`、`TracesPage.vue`：真实运行数据和诊断工作台。
+
+### 验证证据
+
+- `test_answer_service_replaces_false_no_answer_when_evidence_exists` 验证有 Evidence 时不再展示错误“未找到”。
+- `test_evidence_answer_conflict_is_auto_captured_as_pending_review` 验证原因码和 Pending Bad Case。
+- 新增 BusinessMessageRenderer、Dialogue Store/View、Composer、Workspace Settings、Evidence Panel 和 MessageBubble 测试；前端全量 118 tests 通过。
+- 后端全量 721 passed / 8 skipped，前端 typecheck 与生产构建通过。
+
+### 我必须理解的技术点
+
+- citations 存在不等于答案与证据一致；Evidence、Answer 和治理标签需要分别检查。
+- Trace 日志保存决策标签、阶段和耗时，不保存模型思维链。
+- 自动 Bad Case 发现与训练数据晋升必须分离，pending 状态是人工治理边界。
+
+### 当前边界与风险
+
+- 当前冲突检测只覆盖确定性“有证据却否认存在”的表达，不是通用事实核验器。
+- 首页真实数据依赖 Overview API；接口失败时只提供可见降级，不代表真实业务指标为零。
+- 顶层路由到下游 Query Log 的跨链追踪已加入 `workspace_trace_id`，仍需用真实多引擎问题持续验证关联完整性。
+
+### 60 秒面试表达
+
+> 我把两个引擎的统一入口补成了真正可诊断的对话链：RAG 继续使用冻结 SSE，经营分析使用结构化状态，前端把它们统一绑定到每条助手消息的 Trace Snapshot，用户在处理中就能看到真实阶段和耗时，完成后仍可通过引用抽屉复核。更关键的是，我处理了一个跨层可靠性缺陷——检索明明有证据，模型却说没找到。系统现在会确定性识别这种冲突、回退到证据提取答案、写入 Query Log 原因码，并自动送入 Pending Bad Case，而不是直接污染训练集。
+
+## 2026-07-17｜正式报表的多格式渲染与发布完整性
+
+### 解决的问题
+
+- XLSX 仍按 JSON 路径展开，业务阅读体验与 HTML Preview 脱节；PDF 还没有受控渲染、异步状态、文件完整性和部署健康链路。
+- “文件生成成功”容易被误当成“可以发布”：标签、CI、后续修复提交之间若不对齐，发布版本的真实边界会被掩盖。
+
+### 做了什么
+
+- R3 将正式业务 XLSX 改为只消费冻结的 `ReportRenderModel`，把业务摘要、图表、冻结明细与追溯信息按固定结构渲染；不重新解释快照 JSON，更不重新查数据。
+- R4 固定 PDF 管线为 `ReportSnapshot -> ReportRenderModel -> Jinja HTML/CSS -> Playwright Chromium -> 校验 -> SHA-256 -> 原子移动`，并以 feature flag、资源阻断、临时目录、文件校验和限额守住边界。
+- Artifact 使用 SQLite 状态与幂等键，覆盖 `queued/running/ready/failed/denied`、重试、文件 SHA、所有权检查和 Audit/Outbox；PDF 失败不影响 HTML/XLSX。
+- 形成真实 Chromium smoke：HTML/PDF/XLSX 的关键销售数值一致，PDF 中文标题和关键数字可提取。
+- 发布准备提交创建 `v0.2.0`，但复盘时明确识别出标签早于后续 E2E/格式修复提交，不能把“标签存在”误作“修复已属于该发布”。
+
+### 为什么这样设计
+
+- 冻结事实、展示语义和文件格式必须分层，才能保证同一报告在页面、XLSX、PDF 间一致，同时让模板升级不改写历史事实。
+- 异步导出是用户可见状态机，不是单个 HTTP 请求；幂等与哈希保证重试不重复生成、损坏文件不被静默复用。
+- 发布标签是精确的 Git 指针。CI 修复发生在标签之后时，必须重跑并确认版本策略，不能用“main 后来修好了”替代对标签本身的验证。
+
+### 验证证据
+
+- R4 后端全量 `742 passed / 8 skipped`；R4 前端 `36 files / 119 tests`、类型检查和生产构建通过；真实 Chromium health 和跨格式 smoke 通过。
+- R3 的 WPS 人工打开仍待具备客户端的环境补证；全仓历史 Ruff/ESLint 基线问题未混入功能改动。
+
+### 我必须理解的技术点
+
+- `snapshot_content_hash`、`render_input_hash`、`artifact_sha256` 分别覆盖事实、渲染输入与最终字节，任何一个失败都应定位到不同层，而非笼统叫“导出失败”。
+- `BackgroundTasks + SQLite` 适合当前单进程范围；强杀后的运行中任务不能假装自动恢复，必须保留状态并允许受控重试。
+- 私有化 PDF 交付还依赖浏览器二进制与中文字体；本机 Windows 成功不能证明 Linux 镜像成功。
+
+## 2026-07-18｜RAGFlow 式会话动作的渐进兼容
+
+### 解决的问题
+
+- “你答得准确吗”“答案不全”“还记得我刚刚问的什么吗”并非普通知识问题；继续增加句式正则会让记忆、核验、纠错和重新检索互相混淆。
+
+### 做了什么
+
+- 保留现有会话历史、`ConversationContextTool`、工作记忆、路由和 SSE，只在 `QueryPlan` 增加 `new/continue/recall/verify/correct/clarify` 封闭动作。
+- 回忆动作只读服务器会话原文；核验/纠错强制重放上一条用户问题，不能使用模型自由改写的查询。
+- 用户纠错只进入 Pending Bad Case；不会直接修改提示词、索引或训练集。
+- 通过 `FF_V2_SHARED_CONTEXT_TOOL` 与 `FF_V2_CONVERSATION_MEMORY_ACTIONS` 双开关灰度和回退。
+
+### 为什么这样设计
+
+- “对话原文”“当前工作记忆”“知识库事实”“跨会话长期记忆”是不同数据层；历史回忆不应被伪装成 RAG 检索。
+- LLM 只负责规则未命中时的封闭分类，最终查询、权限和记忆内容仍由确定性代码控制。
+
+### 核心链路 / 关键文件
+
+- `apps/api/app/domain/context/query_plan.py`：封闭 conversation action 契约。
+- `apps/api/app/domain/context/{agent,resolver,rewriter}.py`：动作识别和历史查询绑定。
+- `docs/decisions/2026-07-18-conversation-context-actions.md`：边界、回退和非目标。
+
+### 验证证据
+
+- 对话动作、QueryPlan、兼容性和 Chat API 测试进入当日全量后端回归；`test_chat_memory_compatibility.py` 通过。
+- 全量后端为 `814 passed / 39 skipped / 1 failed`；CTX05 仍把核验问题判为 clarify，根因待确认，因此不能声明整体 Gate 全绿。
+
+### 我必须理解的技术点
+
+- 记忆动作识别和记忆存储是两个问题；本阶段只加动作，不新增跨会话记忆库。
+- 核验上一答案不是让模型评价自己，而是重新执行上一条服务器历史问题，并比较受治理结果。
+
+### 当前边界与风险
+
+- 跨会话用户记忆、保留期、删除权、租户隔离和敏感信息治理尚未设计完成。
+- CTX05 回归仍需确认中文 fixture/动作分类的真实根因。
+
+### 60 秒面试表达
+
+> 我没有为了“记住刚才说过什么”再建一套向量记忆，而是在既有 QueryPlan 中加入封闭会话动作。回忆直接读取服务器会话原文；核验和纠错重放上一条真实用户问题，LLM 只能在规则未命中时做结构化分类，不能决定查询、权限或记忆内容。纠错只进入待审核 Bad Case，并由双 feature flag 灰度，所以既获得 RAGFlow 式的分层上下文，又不推翻现有 RAG/SSE 架构。
+
+## 2026-07-18｜受治理分析从执行计划到 Verified Analysis Snapshot
+
+### 解决的问题
+
+- 已验证的分析计划仍缺少受预算约束的执行器、证据成熟度门禁、数值 Claim 回指和不可变交付对象；直接让工具结果进入回答会扩大权限、时效和幻觉风险。
+
+### 做了什么
+
+- `PlanExecutor` 按 DAG 依赖调度现有分析、业务查询和知识检索服务，所有结果进入统一 Envelope；失败、超时和预算耗尽显式化。
+- `EvidenceAssembler` 检查来源版本、权限、实体、期间、时效和内容 Hash，不拼接不兼容事实。
+- `EvidenceSufficiencyJudge` 与 `DeltaReplanner` 只补缺失 requirement；ClaimVerifier 要求每个数字精确回指证据。
+- `VerifiedSnapshotBuilder` 冻结 verified claims、evidence refs 和受控 KPI/chart/table；Delivery 层和报告层只读 VAS。
+- 报告任务没有 Verified Snapshot 时固定拒绝；`generate_from_verified_snapshot()` 不重新执行分析计划。
+
+### 为什么这样设计
+
+- 工具调用成功不等于证据充分，证据充分也不等于 Claim 已验证；每一层必须有独立可测试的拒绝边界。
+- 最小增量计划减少重复查询和源库压力；VAS 让 inline、报告和导出共享同一份已验证事实。
+
+### 核心链路 / 关键文件
+
+- `apps/api/app/application/{plan_executor,agent_tools,evidence_assembler}.py`：执行和证据装配。
+- `apps/api/app/domain/agent_run/`：计划、证据、充分性、Claim、VAS 和交付契约。
+- `apps/api/app/application/{verified_snapshot_builder,delivery_planner,inline_presentation_builder,answer_composer}.py`：VAS-only 交付。
+- `docs/reports/operating-analysis-agent/{03_execution_evidence_gate,04_judge_claim_snapshot_gate}.md`：门禁证据。
+
+### 验证证据
+
+- 03 Gate `32 passed`；04 Gate `37 passed`；两次 `git diff --check` 通过。
+- 组件由 feature flag 保护且未接入 live chat，原 RAG/SSE/QueryLog 行为未切换。
+
+### 我必须理解的技术点
+
+- Evidence Bundle 必须携带实体、期间、权限和 `data_as_of`；只有内容相似度不够。
+- Claim 的每一个数值都要指向 evidence item；因果措辞不能从描述性事实中自动升级。
+- VAS 是已验证分析交付对象，`ReportSnapshot` 是报告冻结对象；二者可以投影，但不能通过重查数据补齐。
+
+### 当前边界与风险
+
+- Knowledge Evidence 暂无权威 `data_as_of`，当前会被 Evidence Assembler 排除。
+- VAS ReportJob 暂存进程内；未增加 `verified_snapshot_id` migration 前不具备跨重启恢复能力。
+- 03/04 尚未接入 live chat，也未连接客户生产库。
+
+### 60 秒面试表达
+
+> 我把分析 Agent 从“LLM 调工具”拆成受治理流水线：先验证 ExecutionPlan，再由预算控制的 DAG Executor 调用既有服务；工具结果经过权限、实体、期间、时效和版本校验组成 Evidence Bundle。Judge 只允许最小增量补证，ClaimVerifier 要求所有数字精确引用证据，最后冻结为带 Hash 的 VAS。对话、报告和导出只读 VAS，既避免重算漂移，也让每个拒绝点可审计、可回滚。
+
+## 2026-07-18｜冻结快照驱动的管理层叙事报告
+
+### 解决的问题
+
+- 原正式报告更接近调试型数据面板，缺少“结果—变化—关注—证据—口径”的管理层阅读顺序；缺失维度容易留下空白页面，对话中也没有稳定的报告概要交付卡。
+
+### 做了什么
+
+- 将 `sales_analysis_v1` 升级为 2.1.0 动态模板：执行摘要、KPI、销售动量、可用维度、异常、待确认事项、明细、口径和 lineage 按冻结内容生成并重排页码。
+- 页面、PDF 和对话报告卡只读取 `ReportSnapshot/ReportRenderModel`；不重新查库、计算 KPI 或补齐未授权字段。
+- 新增 `ReportInsightCard`，展示冻结版本、期间、数据截止、KPI、快照叙述、限制和按内容开放的后续问题入口。
+- 正式报告只在用户显式生成冻结快照后出现；HTML/PDF 同源，完整明细仍由 XLSX 承载。
+
+### 为什么这样设计
+
+- 管理层先需要结论和边界，再决定是否下钻；报告模板应稳定，数据槽位和条件页应动态。
+- AI 解释必须受快照和证据约束；“异常”不能升级成原因，“待确认事项”不能伪装成经营建议。
+
+### 核心链路 / 关键文件
+
+- `apps/api/app/infrastructure/reporting/html_renderer.py`：冻结模型到叙事页面视图。
+- `apps/api/app/infrastructure/reporting/templates/sales_analysis_v1/{report.html.j2,report.css}`：正式管理层模板。
+- `apps/web/src/components/business/{ReportInsightCard,AnalysisMessageCard,BusinessMessageRenderer}.vue`：对话报告交付。
+
+### 验证证据
+
+- 报告域 `47 passed`；无维度快照生成 3 个必要页，完整冻结样本生成标准 10 页。
+- 前端目标测试 23 passed；全量 123 tests、typecheck 和 build 通过；相关 Ruff、ESLint 和 `git diff --check` 通过。
+
+### 我必须理解的技术点
+
+- “动态模板”是条件渲染已有数据，不是由模型临时发明页面或指标。
+- HTML/PDF 可以共享视觉模板，但 XLSX 应继续保持业务 Sheet 和可筛选明细，而不是模拟 A4 页面。
+
+### 当前边界与风险
+
+- 最新 2.1.0 模板尚缺真实浏览器、PDF逐页、中文字体和 WPS XLSX 人工验收证据。
+- 12 页扩展版只有在产品、客户、区域和数据质量索引均有可靠冻结数据时才应出现，不能为页数强行填充。
+
+### 60 秒面试表达
+
+> 我把报告从卡片堆叠改造成管理层叙事模板，但事实边界没有变：所有页面、PDF、XLSX 和对话摘要都只读冻结 Snapshot/RenderModel。模板根据实际 KPI、趋势、产品、客户、区域、异常和明细动态生成，不存在的维度直接跳页；异常只描述现象，后续关注只列证据和待业务确认。这样既有稳定版式，又避免为了填满十页而编造数据。
+
+## 2026-07-20｜Query Routing QR-01～QR-08 可信主干
+
+### 解决的问题
+
+- 原产品的用户输入、客户端历史、旧 doc/db/hybrid/chat 路由和执行路径耦合，难以在客户数据库接入前证明身份可信、权限不扩张、记忆唯一和全链可审计。
+- RAG、经营分析和报告如果继续分别扩展，会产生多条编排链、双记忆、重复引用映射和客户定制分叉。
+
+### 做了什么
+
+- 冻结 `Query Routing -> Execution -> Evidence -> Analysis` 四层主链和不可绕过控制面，客户差异只允许进入 Runtime Data Profile、来源绑定和 adapter。
+- QR-01 冻结 QueryEnvelope/RoutePlan/Goal/Scope 合同；QR-02/03 建立 actor-owned 服务端会话、revision、幂等单写和短期记忆 Shadow/Primary 迁移。
+- QR-04/05 建立安全 Trace lineage 与 AES-256-GCM Restricted Replay，普通 Trace 无载荷，受限读取强制能力、purpose 和持久审计。
+- QR-06 将认证身份、owned session、release 和六类运行版本冻结为服务端 QueryEnvelope，再无损适配旧聊天链。
+- QR-07/08 建立客户无关 Goal Registry、纯 RoutePlanValidator、LLM 多 Goal 候选、确定性槽位冲突处理和请求级 AuthorizedScopeGrant。
+- 所有新增能力按统一配置标准落入 typed 默认关闭字段、根 `.env` 中文注释、example 安全默认、YAML 镜像、真实运行边界和启停回归。
+
+### 为什么这样设计
+
+- 靠近 query 的位置需要 LLM 理解非固定表达，但模型只能产候选；订单号、时间、实体、注册表和授权交集必须由确定性代码控制。
+- 记忆只在 Query Routing 读取一次，避免 Retrieval/Analysis 看到不同上下文；QueryEnvelope 固定信任和版本，RoutePlan 固定目标，ExecutionPlan 才固定工具和 DAG。
+- 普通 Trace 与 Replay 分层，既能日常定位阶段/原因，又不把 query、历史或客户数据行写入低门槛日志。
+- 新主干先作为可调用内部边界，后续先 Shadow 再切流，确保关闭 flag 后现有 RAG、业务查询、引用、日志和 SSE 原样可用。
+
+### 核心链路 / 关键文件
+
+- `docs/decisions/2026-07-20-four-layer-ragflow-capability-alignment.md`：四层职责、RAGFlow 能力取舍和客户 adapter 原则。
+- `apps/api/app/domain/query_routing/query_envelope.py`：服务端可信输入合同。
+- `apps/api/app/domain/query_routing/route_plan.py`：Goal/Scope/disposition 输出合同。
+- `apps/api/app/application/server_memory_service.py`：顶层短期记忆 Shadow/Primary 和服务端单写。
+- `apps/api/app/domain/observability/lineage.py`：无敏感载荷的有序 Trace。
+- `apps/api/app/domain/observability/replay.py`：受限 Replay 投影、schema 和读取合同。
+- `apps/api/app/application/goal_routing_service.py`：LLM 候选到受治理 Goal/Scope 的内部边界。
+- `apps/api/app/application/authorized_scope_service.py`：角色、Goal、来源、实体、资源与行列策略交集。
+- `apps/api/app/domain/query_routing/scope_grant.py`：不可变、可哈希、重试不可扩张的授权快照。
+
+### 验证证据
+
+- 测试：后端全量 `975 passed, 39 skipped`；前端 38 个文件、`125 passed`；QR-08 收尾专项 `45 passed`。
+- Gate：QR-07 已由 owner 进入 QR-08 的决定确认；QR-08 自动化和文档收尾完成，等待 owner 对角色/来源/partial/denied 的人工 Gate。
+- 接口 / 页面 / 重启验证：前端生产构建通过；未连接客户生产库，未切换 RoutePlan 主路径；两个 QR-08 开关写入本地 `.env=true`，修改后仍需重启 API 生效。
+
+### 我必须理解的技术点
+
+- `requested_resources` 不是授权；只有服务端 Grant 能进入后续执行控制面。
+- LLM Goal dependency 是业务语义依赖，不是工具顺序；single/composite DAG 仍只归 Execution。
+- Grant 的 identity/version/requested goals 不可变，授权集合、outcome 和 expiry 在重试中只能保持或收窄。
+- candidate 明文不进普通 Trace；Replay v3 的 candidate 权限与 query/history/Envelope 权限彼此独立。
+- Container 中存在服务不等于已切主路径，必须区分“内部可调用”“Shadow”“Primary”。
+
+### 当前边界与风险
+
+- QR-09 PendingRouteState、QR-10 Shadow、QR-11 主路径和 QR-12 客户冻结门尚未实施。
+- 当前仅 Smoke 来源；`customer_sales_prod` 为 draft，实体注册表为空，真实客户字段/策略/adapter 未确认。
+- 工作树包含大量未提交改动；正式合并前必须按合同、记忆、观测、入口、Goal/Scope 分批审查。
+
+### 60 秒面试表达
+
+> 我们没有直接重写现有 RAG，而是先建立一条可回滚的可信 Query Routing 主干。客户端请求先被转成服务端 QueryEnvelope，身份、会话 revision、release 和数据 profile 都不可伪造；短期记忆只读一次。LLM 只生成多 Goal 候选，订单号、时间和实体由确定性 resolver 覆盖冲突，再通过 Goal Registry 与角色、来源、实体、行列策略取交集生成不可扩张的 ScopeGrant。普通 Trace 只存 hash/ref/reason，敏感候选进入先授权投影再 AES-GCM 加密的 Replay。新服务先内部验证、再 Shadow、最后 Gate 切流，所以客户适配只换 adapter，不需要复制主干，也不会破坏现有 RAG、引用和 SSE。
+
+## 2026-07-21｜Query Routing QR-09～QR-12：从受控澄清到可回滚切流
+
+### 解决的问题
+
+- QR-01～QR-08 已能生成可信 Envelope、Goal 和 ScopeGrant，但缺少跨轮澄清状态、对旧 Router 的真实比较、到现有 Execution 的受控切换以及客户试点前冻结门。
+- 如果直接用新 RoutePlan 替换旧路由，一旦模型失败、复合 Goal 无法无损表达或授权过期，就可能静默回退到未授权旧执行。
+
+### 做了什么
+
+- QR-09 建立 actor/session 隔离、有 TTL/次数上限的 PendingRouteState；token 只存 hash，continuation 生成新 revision 并重新校验 Grant。
+- QR-10 建立 RoutePlan Shadow 和安全 comparison，仅记录 Goal/scope/reason/latency/hash/ref，不保存 query、history、SQL 或客户行。
+- QR-11 通过 `LegacyExecutionIntentAdapter` 把已验证 Goal 无损映射到现有 `doc/db/hybrid/chat/business` 执行接缝；无法无损表达、非 proceed 或 Grant 不匹配全部 fail closed。
+- QR-12 建立冻结 route eval、离线 pilot gate、配置/中文注释审计、试点清单和反向回滚顺序。
+- 三个运行开关 `FF_V2_PENDING_ROUTE_STATE`、`FF_V2_ROUTE_PLAN_SHADOW`、`FF_V2_ROUTE_PLAN_V1` 均有本地 true、example false、YAML 镜像和真实启停边界。
+
+### 为什么这样设计
+
+- 澄清状态是路由计划的受治理 continuation，不是无界聊天记忆；每轮都必须保持 lineage 并重新确认权限没有扩大。
+- Shadow 先证明新旧差异和性能，再由 owner 签阈值；没有连续实际样本时，自动门禁必须返回 INCOMPLETE。
+- 主切换只替换 Query Routing 到 Execution 的 typed seam，不重写成熟 RAG/DB/analytics 工具，缩小回归面并保留一步回滚。
+- 主 RoutePlan 构建失败不能静默执行旧路径，否则 fail closed 的授权边界会被旧 Router 绕过。
+
+### 核心链路 / 关键文件
+
+- `apps/api/app/infrastructure/persistence/sqlite_pending_route_store.py`：Pending 安全状态与 actor/session 隔离。
+- `apps/api/app/application/route_clarification_service.py`：最多两轮澄清、resume/new-query 决策和 revision lineage。
+- `apps/api/app/application/route_plan_shadow_compare.py`：安全的新旧路由比较记录。
+- `apps/api/app/application/legacy_execution_intent_adapter.py`：RoutePlan 到旧执行意图的无损映射。
+- `scripts/smoke/query_routing_pilot_gate.py`：不接客户连接器的离线配置、产物和 comparison 门禁。
+- `docs/migration/query_routing_pilot_checklist.md`：Owner Gate、Shadow/性能门和回滚检查表。
+
+### 验证证据
+
+- 测试：Pending、clarification resume、Shadow、cutover、rollback、冻结 eval 和 pilot gate 定向测试通过。
+- Gate：24 个配置键镜像、6 个根 `.env` QR 主开关、中文注释和必要产物 PASS；无实际 comparison，因此自动门禁为 INCOMPLETE、Owner Gate 为 PENDING。
+- 接口 / 页面 / 重启验证：SQLite 持久化并创建真实 session 后，session message 返回 201、chat 返回 200；未连接客户数据库。
+
+### 我必须理解的技术点
+
+- Shadow on/main off：旧 Router 权威；main on：有效 RoutePlan 权威；release manifest 只固定 provenance，不会启动服务或创建会话。
+- Pending continuation 必须重新授权，旧 GrantRef 只是引用，不能作为永久权限。
+- `clarify/reject` 的正确行为是工具零调用和兼容终止事件，不是“先查再说没条件”。
+- rollback 只能恢复旧功能路径，不能关闭认证、行列策略、只读数据库、Evidence 验证、审计或 Trace。
+
+### 当前边界与风险
+
+- 缺少连续 RoutePlan Shadow 实际样本、owner 差异阈值、真实 LLM p50/p95 和完整反向回滚演练，不能批准客户试点。
+- 当前本地开关依赖 SQLite、认证、active release 和注册表；修改 `.env` 后必须重启 API。
+
+### 60 秒面试表达
+
+> 我把新路由从“能生成计划”推进到“能安全切流”。澄清不是无限对话，而是 actor/session 隔离、有 TTL 和最多两轮的 PendingRouteState，每次续接都重新验 Grant。新 RoutePlan 先在 Shadow 中和旧 Router 比较，只写安全 hash/ref/reason；主切换时再通过 typed adapter 无损映射到成熟的 doc/db/hybrid/chat/business 执行链。任何非 proceed、授权不一致或无法无损复合都在工具前 fail closed。最后用冻结评测、配置审计和 pilot gate 阻止没有真实 Shadow 样本的版本进入客户试点，并保留一个开关恢复旧 Router。
+
+## 2026-07-21｜受治理结构化数据交付与统一时间语义
+
+### 解决的问题
+
+- 数据库查询虽然已有权限、限行和脱敏，但前端同时渲染临时原始表与最终证据表，字段是物理列名，结果一次性出现，用户无法获得稳定可读的业务交付。
+- 显式日期、去年/前年/上个月等相对时间如果在分析和报告各解析一次，会产生周期漂移，也无法针对同一 source cutoff 重放。
+
+### 做了什么
+
+- 在 `apply_result_policy` 之后增加可选 Table Presentation，只消费已授权 `DbResultDTO`；Catalog 决定标题、中文字段、枚举替换和确定性格式。
+- 前端选定唯一 answer-facing 表格，先渲染表壳，再按有界批次 reveal 已接收行；明确它不是数据库 cursor/network streaming。
+- 建立显式任意日期区间、受治理相对时间和司机运单实体查询，不为示例日期或某个司机写特殊条件。
+- Query Routing、描述性分析、追问和报表共同消费同一 `TimeRange`；报表冻结已验证分析及其 period，不再次解析 query 或重查另一周期。
+- 新增 `FF_V2_TABLE_PRESENTATION_V1`、`FF_V2_DRIVER_WAYBILL_LOOKUP_V1`、`FF_V2_COMPACT_DATE_RANGE_V1`、`FF_V2_RELATIVE_TIME_V1`，支持独立回滚。
+
+### 为什么这样设计
+
+- 业务字段和枚举属于后端 Catalog 与数据治理，不能复制到前端或交给 LLM 猜，否则会发生语义漂移和脱敏旁路。
+- 展示层只能删除/重命名/格式化已批准字段，不能增加列、行或数据源；缺少元数据时回到旧受治理表格。
+- 相对时间必须绑定数据源 reference date，不能依赖客户端/服务器墙上时钟；这样同一 release/source cutoff 才可复现。
+- 真流式游标需要新的事务、取消、背压和 SSE row-batch 合同，应与纯展示节奏分开治理。
+
+### 核心链路 / 关键文件
+
+- `apps/api/app/domain/db/table_presentation.py`：已授权结果到 answer-facing 表格的确定性投影。
+- `apps/api/app/domain/generation/evidence_table.py`：Evidence 结果的结构化表格输出。
+- `apps/api/app/domain/analytics/time_model.py`：显式与相对时间的单一确定性来源。
+- `apps/api/app/domain/db/catalog.py`：字段、实体、格式与司机运单查询的受治理语义。
+- `apps/web/src/components/DynamicResultTable.vue`：唯一表格渲染和有界渐进 reveal。
+- `docs/decisions/2026-07-21-shared-relative-time-report-v1.md`：分析/报表共用 period 与快照边界。
+
+### 验证证据
+
+- 测试：table presentation、evidence/performance table、显式区间、relative time、driver waybill 和前端 DynamicResultTable 专项通过。
+- Gate：本地开关为 true，typed/example 默认 false，YAML 镜像与中文用途/依赖/回滚说明已同步。
+- 接口 / 页面 / 重启验证：实际订单查询只保留最终结构化表格；前端全量 39 文件、134 tests 与生产 build 通过。
+
+### 我必须理解的技术点
+
+- 先 policy、后 presentation；presentation 绝不能重新取数或还原已脱敏值。
+- `TimeRange` 只解析周期，不选择指标、来源、字段或 SQL，也不能扩大 ScopeGrant。
+- 报表复用的是 verified analysis snapshot，不是再次执行用户 query。
+- 渐进 reveal 是兼容旧 TableEvent 的 UI 能力；真网络流式必须另立版本化合同。
+
+### 当前边界与风险
+
+- 客户字段中文名、枚举、财务日历和 metric binding 必须 owner 审核；当前公历规则不能代表客户会计周期。
+- 结果规模扩大前仍需设计 row-batch SSE、取消、背压与游标生命周期。
+
+### 60 秒面试表达
+
+> 我们先把数据库结果通过行列策略、限行和脱敏，再进入可选的 Table Presentation；标题、中文字段、枚举和格式都来自后端 Catalog，前端只渲染唯一的最终表格并分批 reveal，关闭开关即可回到旧事件。时间方面，显式区间、上个月、去年、前年和滚动窗口统一解析成绑定 source cutoff 的 TimeRange，分析和报表共享它，报表只冻结 verified snapshot，不重复解析或重查。这样同时解决了可读性、重复展示、时间漂移和审计重放问题，又没有把 UI 渐进显示冒充成数据库流式游标。
+
+## 2026-07-21｜真实知识库运行态快照控制台
+
+### 解决的问题
+
+- 管理页的知识库数量、状态和 Chunk 数曾是样例或单一活动集合投影，无法解释“任务已解析但 Chunk=0”、staging 有数据或同一文件跨集合重复存储。
+- 前端分别调用多个接口会看到不同时点的数据，并可能自行推导 retrievable，形成新的事实源。
+
+### 做了什么
+
+- 建立只读 `GET /api/admin/knowledge-bases/runtime`，在后端同一快照中聚合知识库注册表、摄取任务、受管向量集合和索引版本。
+- 定义 active/stored/unique/collectionStats 四类计数，以及 active、staged_only、multi_collection、missing、processing、failed 状态。
+- `retrievable` 由后端统一判定：文件启用、任务 ready 且活动集合 Chunk > 0；前端禁止覆盖。
+- 未配置的 owner/tag/description/business version 明确显示空值，不用 mock 填满页面。
+- 接入真实数据后恢复原管理页 KPI、左列表、右详情/文档表格、桌面等高双栏和双列表分页，仅替换数据源和状态语义。
+- 新增 `FF_V2_KB_RUNTIME_CONSOLE`，关闭返回 503，前端不回退静态样例。
+
+### 为什么这样设计
+
+- job 状态、物理存储、活动索引和可检索性是不同事实；管理面必须表达索引生命周期，不能用一个“切片数”代替。
+- 一致快照和后端 owned derivation 避免浏览器用多个时点/多套规则拼出错误状态。
+- 控制台只读，不做索引激活、集合清理或检索，避免观测页面变成绕过治理的运维入口。
+
+### 核心链路 / 关键文件
+
+- `apps/api/app/application/knowledge_base_runtime_service.py`：多数据源只读聚合与运行态派生。
+- `apps/api/app/schemas/console.py`：版本化 runtime snapshot DTO。
+- `apps/api/app/api/console.py`：管理认证与 feature flag 边界。
+- `apps/web/src/modules/console/pages/KnowledgeBasesPage.vue`：原布局上的真实数据、状态与分页。
+- `docs/api/knowledge_base_runtime_snapshot_v1.md`：计数、状态、空值和安全语义。
+
+### 验证证据
+
+- 测试：后端专项 5 passed、管理端相关回归 24 passed；前端专项 4 passed、全量 134 passed；typecheck/build、定向 ESLint/Ruff 通过。
+- Gate：接口同时要求 UI flag、runtime console flag 和管理认证；关闭时 503，不允许 mock fallback。
+- 接口 / 页面 / 重启验证：TestClient 200，目标文件 active=13、stored=26、unique=13，页面展示真实 processing/multi-collection 事实。
+
+### 我必须理解的技术点
+
+- `activeChunkCount` 回答当前检索能看到多少；`storedChunkCount` 回答物理共存多少；`uniqueChunkCount` 回答去重后有多少事实单元。
+- job ready 不等于 active，staging 有 Chunk 不等于 retrievable，同一 Chunk 跨集合副本也不能重复计入 unique。
+- 管理页是观测投影，不应自动清 staging、激活版本或修改任务状态。
+
+### 当前边界与风险
+
+- 目标文件仍有 active/staging 双份物理 Chunk；必须通过正式索引生命周期决定清理，不能手工删行。
+- 最终布局已通过自动化与 build，但仍待用户截图级视觉验收；后端全量 Gate 受缺失 analytics DB 快照阻塞。
+
+### 60 秒面试表达
+
+> 一个 DOCX 显示“任务已解析、Chunk=0”时，我没有只改前端数字，而是只读核对 job、active index、staging 和物理向量，发现数据先只在 staging，重处理后又同时存在 active/staging。于是建立后端一致的 KnowledgeBaseRuntimeSnapshot，分别报告 active、stored、unique 和 collection role，并由后端统一判定 retrievable。前端保留原管理页布局，只填真实数据，关闭 flag 就明确 503 而不是回退 mock。这样控制台能诚实显示索引生命周期和重复副本，但自身不修改数据。
+
+## 2026-07-22｜Execution → Evidence 中立合同、单次执行 Shadow 与可审计门禁
+
+### 解决的问题
+
+- Evidence 直接读取不同 Executor 的 `rows/metrics/chunks`，导致数据库、RAG、Analytics、调度器或客户 Adapter 一变化，下游就连锁修改。
+- 若新旧能力各自执行一次，Shadow 会重复访问客户数据、扩大授权与延迟，并使对比样本失真。
+- 只有代码、配置和页面而没有真实样本时，系统容易把“技术可运行”误判成“客户试点可批准”。
+
+### 做了什么
+
+- 冻结 `AgentRunState v1`、`ToolResultEnvelope v1`、`ExecutionResultBatch v1` 和 Evidence 输入合同；DB、Analytics、RAG 分别由 Adapter 转成中立 payload。
+- 通过 `EvidenceIngressPort` 和 Normalizer Registry 建立 Evidence 唯一入口，入口完成 policy、provenance、classification、freshness 和合同版本校验。
+- 建立 evidence dedup/conflict/coverage、充分性判断和最多一次、不得扩权的 `EvidenceRequirementDelta`。
+- 用 `SingleInvocationBridge` 复用同一份已授权 Legacy 结果生成新旧投影；Comparison 只保存安全差异、hash、reason、lineage 和 timing。
+- 建立 Comparison API/UI、DAG Graph、Restricted detail 审计与 EE14 离线 Gate；无样本或无 owner 阈值时明确返回 INCOMPLETE/PENDING。
+
+### 为什么这样设计
+
+- 经常变化的调度器、工具协议、数据库和客户 Adapter 留在边缘；Evidence、Judge、Claim 和交付核心只依赖稳定合同。
+- 当前 Service 将来迁移 LangGraph 时只需替换 Runtime/NodeResult Adapter，不要求 Evidence 理解 LangGraph 内部状态。
+- Shadow 必须单次执行，才能同时满足数据可控、性能可比和不重复读取记忆。
+
+### 核心链路 / 关键产物
+
+- `docs/api/agent_run_state_v1.md` 及 Execution/Evidence 合同文档。
+- `docs/decisions/2026-07-22-execution-evidence-runtime-v1.md`。
+- `scripts/quality/run_execution_evidence_baseline.py`。
+- `scripts/smoke/execution_evidence_pilot_gate.py`。
+- `docs/reports/execution-evidence/14_owner_gate.md`。
+- `docs/learning/2026-07-22-execution-evidence-refactor-explained.md`。
+
+### 验证证据
+
+- 冻结基线 `38 passed`；EE14 focused `14 passed`。
+- 后端全量 `1158 passed, 39 skipped`；Evaluation `50 passed, 31 skipped`。
+- EE14 检查点的前端全量 `147 passed`，production build 通过。
+- Comparison 样本仍为 0，因此自动 Gate 为 INCOMPLETE、Owner Gate 为 PENDING；未连接客户生产库。
+
+### 当前边界与风险
+
+- 当前只到 passive Shadow，尚未切权威主链；安全 DB slots 为空。
+- 最后一次完整前端 Gate 不覆盖随后被打断的顶部栏迁移半成品。
+- 共享工作树仍有大量未提交变化和 39 个被删除测试文件，正式提交前必须逐项复核。
+
+### 60 秒面试表达
+
+> 我把 Execution 和 Evidence 之间从“下游理解每种执行器内部格式”改成“每个执行器主动适配版本化中立合同”。DB、Analytics、RAG 的一次已授权结果由 Adapter 转成统一 Envelope，再经过唯一 EvidenceIngressPort 做策略、来源、时效和分类校验。Shadow 不重复查库，而是用 SingleInvocationBridge 对同一结果做双投影；Comparison 只存安全差异和 lineage。这样未来换 LangGraph、MCP 或客户 Oracle 主要新增边缘 Adapter，核心 Evidence/Claim 不重写。门禁在真实样本为零时明确返回 INCOMPLETE，所以技术回归绿色也不会被误报成客户试点已批准。
+
+## 2026-07-22｜实时对象不等于持久化事实：消息与摄取都要保存最终快照
+
+### 解决的问题
+
+- SSE 中表格正常，但刷新会话后结构化结果消失，因为 durable message 只保存文本和引用。
+- 摄取已产生 Chunk，任务对象在内存中也已完成，但 SQLite 仍保留首次写入的 `uploaded / 5%`。
+
+### 做了什么
+
+- 为消息增加可空、版本化、有序 typed blocks 的 `structured_result`，由最终水合快照负责跨刷新恢复。
+- 同步摄取持久化执行器返回的 final job；异步摄取保留阶段写入，并追加最终幂等回写。
+- 增加默认 dry-run 的 reconciliation 工具，只修复超出宽限期、无失败且已有 active Chunk 的 stale 状态，staging-only 不误标 ready。
+
+### 为什么这样设计
+
+- SSE、Pinia、内存 job 是瞬时视图，数据库中的最终快照才是刷新、重启和审计后的事实来源。
+- 修复脚本必须保守、可预览、可审计，不能为了让页面“变绿”而覆盖真实失败或索引生命周期。
+
+### 验证与边界
+
+- reconciliation 专项在最终后端全量中 `3 passed`；消息持久化相关用例纳入最终全量回归。
+- 旧消息通过 nullable JSON 兼容；状态修复不处理 staging-only、error 或 failure 记录。
+
+### 60 秒面试表达
+
+> 我处理了两个表面不同但本质相同的问题：实时页面有结构化表但刷新丢失，以及 Chunk 已完成但任务仍显示 5%。根因都是“实时对象被误当作持久化事实”。我让消息保存版本化 structured result 最终快照，让摄取路径把执行器返回的 final job 幂等回写；历史脏状态则用默认 dry-run、带宽限期和 active-Chunk 条件的修复工具处理。这样既能跨刷新恢复，也不会把真实失败或 staging 数据伪装成 ready。
+## 2026-07-23 受治理路由、证据来源与前端状态机联调闭环
+
+### 解决的问题
+
+- 用户连续反馈“昨天知识总结仍不准”“切换经营数据仍无结果”“数据库结果没有数据源”“Trace 数据查询一直等待”“Bad Case 页面窗口不等长”。这些不是同一个 bug，但都暴露了同一类工程问题：跨层合同和前端状态映射没有完全对应真实数据流。
+
+### 做了什么
+
+- 把相对时间从回答层解释推进到检索执行层过滤，支持今天、昨天、前天、本周、上周、本月、上月、最近 N 天和显式日期，并避免标准号等数字被误识别成日期。
+- 补齐 Windows Python `tzdata` 依赖和 timezone fallback，避免 `ZoneInfo("Asia/Shanghai")` 在 RoutePlan build 阶段崩溃。
+- 修复 legacy execution intent adapter 的跨模式 scope 校验：business-only 目标不再被旧知识库选择残留拦截，KB/doc/attachment 子集校验只在知识问答 capability 被请求时执行。
+- 修复前端 analytics 预检边界：只有 descriptive analytics 和 clarify 才能作为权威终态，精确 lookup/general_chat/business_lookup 必须继续 handoff 到 governed chat/business route。
+- 新增安全的 `TableSourceMeta` 并按 SSE 合同同步后端 schema、shared types、前端 types、parser 和测试，让数据库结果显示真实 source name，而不是由前端猜测。
+- 修复 Trace 抽屉状态机：DB route 用 table/done/terminal latency 判断执行完成，doc route 继续用 retrieval，失败态不再显示为永久等待。
+- 修复 Bad Case 工作台三栏布局：桌面三列共享工作区高度，滚动发生在 panel 内部；窄屏恢复自然高度。
+
+### 为什么这样设计
+
+- Query Routing、Execution、Evidence、Analysis/Frontend 的边界必须靠合同传递事实，不能让后续层“猜”前面发生了什么。前端显示 source、Trace 步骤、业务 handoff 都必须消费明确事件或 route 状态。
+- 资源授权应由 capability 驱动。用户切换模式时，旧 KB 选择可以保留为界面状态和审计线索，但不能参与 business-only grant 的硬拒绝。
+- 相对时间不是文案问题，是执行计划的一部分；如果它不进入检索过滤，模型仍会在相似旧文档上生成看似合理但日期错误的答案。
+- UI 状态机不能把 RAG 的 retrieval 事件当成所有 route 的完成信号；DB、doc、analytics 将来还会继续分化，必须按 route/capability 建模。
+
+### 核心链路 / 关键文件
+
+- `apps/api/app/domain/retrieval/time_scope.py`：知识检索时间范围解析。
+- `apps/api/app/application/retrieval_service.py`：消费时间范围并把文件名日期作为结构过滤条件。
+- `apps/api/app/application/legacy_execution_intent_adapter.py`：按 capability 执行资源 scope 校验。
+- `apps/web/src/api/business.ts`：analytics 预检到 governed chat 的 handoff 规则。
+- `apps/api/app/schemas/events.py`、`packages/shared-types/src/events.ts`、`apps/web/src/utils/sseParser.ts`：Table source SSE 合同。
+- `apps/web/src/components/business/BusinessMessageRenderer.vue`：数据库结果来源展示。
+- `apps/web/src/components/chat-home/ChatEvidencePanel.vue`：DB/doc route 的过程状态机。
+- `apps/web/src/modules/console/pages/BadCasesPage.vue`：Bad Case 工作台等高布局。
+
+### 验证证据
+
+- 相对时间知识检索 focused：`51 passed in 10.71s`。
+- 跨模式 business routing 相关组合：`77 passed`。
+- table source 后端相关：`50 passed`；table source 前端 focused：`40 passed`。
+- Trace 抽屉 focused：`5 passed`；前端全量：`174 passed`。
+- Bad Case 页面：`npm run test -- BadCasesPage` -> `4 passed`；`npx eslint src/modules/console/pages/BadCasesPage.vue src/modules/console/pages/BadCasesPage.test.ts` 通过；`npm run build` 通过。
+
+### 我必须理解的技术点
+
+- “路由选对了”不等于“执行能进入”：还要看 grant、legacy adapter、前端 mode、analytics preflight 是否在中途截停。
+- “页面没有数据源”不应该由 UI fallback 解决；source 是 Evidence/Execution 的 provenance，必须从后端安全合同传来。
+- “步骤等待”不一定是后端没结束；也可能是前端用错了 route 的完成信号。
+- Windows 本地运行 Python 时，IANA timezone 依赖不是默认总存在；`Asia/Shanghai` 失败会让看似业务路由的问题变成环境依赖问题。
+
+### 当前边界与风险
+
+- 后端 Python 改动需要 API 重启；当前本地 `reload: false`，仅刷新浏览器不能加载后端修复。
+- Table source metadata 和修正后的 Trace event 只对新请求可靠；旧会话旧消息不会自动补齐。
+- 当前工作树很脏，包含大量并行改动和删除文件，提交前必须按模块拆分复核。
+
+### 60 秒面试表达
+
+> 今天这组问题表面上分别是时间、路由、数据库来源、Trace 状态和 UI 布局，但核心是跨层事实没有按合同传递。相对时间必须进执行过滤，不能只让模型解释；business-only 查询不能被旧 KB 选择残留拦截；analytics 预检不能截停精确业务 lookup；数据库来源不能让前端猜，必须通过脱敏的 TableSourceMeta 从 SSE 合同传递；Trace 过程面板也要按 route 使用真实完成信号，而不是把 RAG retrieval 当成所有路径的状态机。最终修复覆盖后端 schema、shared types、前端 parser、业务渲染和回归测试，避免只针对某个问句或截图打补丁。
+
+## 2026-07-24 Evidence 到 Analysis 合同、被动 Shadow 与后续 LangGraph 边界
+
+### 解决的问题
+- Execution/Evidence 已经有受治理 Bundle，但 Analysis 仍缺少正式入口；如果继续让最终回答直接消费检索结果，就无法统一 Claim 校验、比较矩阵、局部证据限制和未来 LangGraph 状态边界。
+
+### 做了什么
+- 冻结 `AnalysisInput v1`、`AnalysisHandoff v1`、`AnalysisDirective v1`、`AnalysisCandidates v1`、`AnalysisVerification v2`、`VerifiedAnalysisSnapshot v2` 等合同。
+- 让 `RoutePlanService` 在不改变 `RoutePlan v1` 序列化和 hash 的前提下，发布邻接的 `AnalysisDirectiveDecision` 与请求内 `AnalysisDirective`。
+- 建立 Analysis Passive Shadow：只消费同一次已授权 Execution/Evidence Shadow 结果，不查数据源、不调用模型、不替换现网答案。
+- 新增 Analysis Shadow comparison store/API/UI 和 SQLite migration，用于管理端观察新 Analysis 链路。
+
+### 为什么这样设计
+- Routing 负责用户意图和分析目标，Evidence 负责证据治理，Analysis 负责验证后的 Claim 和交付前快照；任何一层都不该从另一层的内部格式里反推语义。
+- RoutePlan v1 已经是兼容合同，不能为了 Analysis 改 hash；Directive 作为邻接制品发布，开关关闭后旧链路完全保留。
+- Shadow 必须复用同一次 Legacy/Execution 结果，才能避免二次查库、二次授权、二次检索带来的数据访问和性能污染。
+- LangGraph 后续只应编排这些合同对象和安全投影，不应把数据库行、Evidence 文本或 provider 私有对象写入普通 checkpoint。
+
+### 核心链路 / 关键文件
+- `docs/api/analysis_input_v1.md`：Evidence 到 Analysis 的正式输入合同。
+- `docs/api/analysis_handoff_v1.md`：Handoff 请求、结果、状态投影与幂等规则。
+- `docs/api/analysis_directive_v1.md`：Routing 发布给 Analysis 的意图和维度选择合同。
+- `docs/api/verified_analysis_snapshot_v2.md`：最终 Verified Snapshot v2 闭合合同。
+- `apps/api/app/application/route_plan_service.py`：RoutePlan 邻接 Directive 发布边界。
+- `apps/api/app/application/analysis_shadow_runner.py`：被动 Analysis Shadow runner。
+- `apps/api/app/application/analysis_passive_shadow.py`：接入 EE-13 结果的被动观察器。
+- `apps/web/src/modules/console/pages/AnalysisShadowComparisonPage.vue`：管理端对比视图。
+
+### 验证证据
+- 基线收口报告记录：后端 `1147 passed, 7 skipped`，evaluation `50 passed, 31 skipped`，前端 `175 passed`，typecheck/build、ruff、Alembic 临时库均通过。
+- Analysis/Execution gate 类 focused 测试记录：`38 passed`。
+- 配置专项测试：`19 passed`。
+- 当前仍未进入人工冒烟和 Owner Gate；Analysis Shadow 不是权威答案路径。
+
+### 我必须理解的技术点
+- `AnalysisDirectiveDecision=clarify/rejected` 时必须停止，不能退回 legacy 猜测；只有没有正式 decision 的旧兼容路径才能标记为 `legacy_fallback`。
+- Comparison matrix 必须是完整网格，缺失维度是 `missing` 单元格，不是输出时丢列。
+- Verified Snapshot 的每个事实、计算、比较和推断都必须回指 Evidence；无法回指就不能进入最终快照。
+- 未来 LangGraph 节点应该包装现有纯服务，并在图状态里只保存 ref/hash/status/reason，而不是完整 Evidence 或客户数据。
+
+### 当前边界与风险
+- 用户可见答案仍由 Legacy AnswerService/BusinessService/DbService 产生；新 Analysis 只在管理端 Shadow 中观察。
+- ExecutionPlan 还没有成为唯一调度入口，订单 lookup 后再查产品标准这类依赖式 DAG 尚未完成。
+- Owner 还没有批准最低真实样本量和对比阈值，不能切主链。
+
+### 60 秒面试表达
+> 我把 Evidence 到 Analysis 的边界从“下游直接吃检索结果并让模型写答案”改成版本化合同：Routing 发布 AnalysisDirective，Evidence 交付 GovernedEvidenceBundle 和 sufficiency decision，Analysis 只基于这些输入生成闭合的 Verified Snapshot v2。为了不影响现网，我先做被动 Shadow，复用同一次已授权结果，不二次查库、不调用模型、不替换答案，只在管理端存安全 comparison。这样后续迁移 LangGraph 时，图节点只需要编排合同和 ref/hash 状态，核心 Evidence/Claim 校验不重写。
+
+## 2026-07-25｜Analysis Shadow 人工评审门禁与 Delivery/Frontend 合同冻结
+
+### 解决的问题
+- 自动 comparison 只能说明新旧链路的结构差异，不能替代真实样本、人工判断和 Owner 切流决策。
+- Analysis 同时承担事实验证和展示编排，会让 Chat、Report、Export 与 Frontend 复制格式化和引用逻辑。
+
+### 做了什么
+- 为 Analysis Shadow 增加版本化评测、人工 review store/API、管理端复核视图、候选提升规则、试点脚本和审计迁移。
+- 冻结 `AnalysisOutputEnvelopeV1 -> DeliveryPlanV1 -> AnswerViewModelV1`，明确 Delivery 是确定性投影边界，Frontend 只按 block registry 渲染。
+- 用 `v0.2.3` 发布元数据和 README 一致性测试约束 tag、CHANGELOG、API/Web 版本及仓库首页说明。
+
+### 为什么这样设计
+- Shadow 数据不能自动进入 train 或 Primary；人工复核与 Owner Gate 是离线飞轮和线上主链之间的隔离门。
+- Analysis 只回答“哪些事实成立”，Delivery 只回答“如何安全交付”，Frontend 不再从 Markdown 猜业务结构。
+- 合同先于 LangGraph：未来图节点只包装既有 ports/service，领域 DTO 不依赖框架状态类型。
+
+### 核心链路 / 关键文件
+- `apps/api/app/application/analysis_shadow_evaluation_service.py`：评测和人工复核规则。
+- `scripts/smoke/analysis_shadow_pilot_gate.py`：试点前自动门禁和 Owner Gate 输入。
+- `docs/decisions/2026-07-25-analysis-delivery-frontend-langgraph-ready-v1.md`：Analysis/Delivery/Frontend 边界。
+- `docs/api/{analysis_output_envelope_v1,delivery_plan_v1,answer_view_model_v1}.md`：三段交付合同。
+
+### 验证证据
+- Git 提交：`3f2ff4d`、`03ffe11`、`38b1bca`、`07eab73`、`f3f0346`。
+- GitHub Web/E2E checks 成功；API check 在 Pytest 阶段仍失败，不能视为发布 Gate 全绿。
+- 2026-07-26 聚焦回归包含发布元数据一致性测试，共 `55 passed`。
+
+### 我必须理解的技术点
+- 自动指标、人工标签和 Owner Gate 是三个不同权限层级，任何一个都不能隐式替代另一个。
+- View Model 是 Delivery 的权威快照，不是 Frontend 的临时推断结果。
+- tag 的 CI 状态属于该精确提交；后续 main 修复不能反向改变 tag 的事实。
+
+### 当前边界与风险
+- Analysis Shadow 仍非权威答案；没有真实样本阈值和人工 Gate 就不能切流。
+- 当日 Delivery 只有合同设计，没有运行时实现。
+
+### 60 秒面试表达
+> 我把 Analysis Shadow 从“后台看差异”升级为可审计的人工评审门禁：自动 comparison 只产候选，人工复核写正确结果和原因，Owner Gate 决定是否进入下一阶段。同时把 Analysis、Delivery、Frontend 拆成三个版本化合同，Analysis 验证事实，Delivery 规划阅读结构，Frontend 只渲染 View Model。这样既避免 Shadow 污染线上与训练集，也让后续 LangGraph 迁移只替换编排器，不重写领域语义。
+
+## 2026-07-26｜五层主链、Evidence→Analysis Handoff v2 与 Delivery D1/D2
+
+### 解决的问题
+- 原四层架构把 Analysis 和 Delivery 合并，事实验证、阅读顺序、格式化和传输副作用缺少稳定边界。
+- Handoff v1 没有携带 Routing 的 Directive Decision authority，Result 只保留裸 request hash，无法闭合请求 artifact lineage。
+
+### 做了什么
+- 冻结唯一五层主链：`Query Routing -> Execution -> Evidence -> Analysis -> Delivery`；Frontend 是边界外消费端。
+- 新增自校验 `AnalysisHandoffRequestV2/DecisionV2/ResultV2`、V2 service、adapter 和 refs-only state projection。
+- 完成 Delivery D1 合同与 D2 纯实现：Analysis Output Adapter、确定性 Planner、Answer View Projector 和端口。
+- 审计 D3 前置条件，确认 Citation Catalog 必须由 Evidence 发布，不能在 Delivery 再造第二套映射。
+
+### 为什么这样设计
+- 相邻层只通过版本化 DTO/port 通信，未来 LangGraph 只负责调度和状态转移，不成为新的业务语义源。
+- Request/Result 自哈希并绑定 Request/Plan/Scope/Runtime/Directive/Evidence/Sufficiency refs，才能安全重放和审计。
+- Delivery 只能引用已验证的 Claim/Data View/Limitation/Evidence/Citation，不能查库、检索、补证或创造数字。
+
+### 核心链路 / 关键文件
+- `docs/decisions/2026-07-26-five-layer-runtime-delivery-boundary-v1.md`：五层职责和迁移边界。
+- `docs/decisions/2026-07-26-evidence-analysis-handoff-v2.md`：Handoff v2 的 authority/artifact closure。
+- `apps/api/app/domain/agent_run/analysis_handoff.py`：V2 自校验 artifact 合同。
+- `apps/api/app/application/{analysis_output_adapter_v1,delivery_planner_v1,answer_view_projector_v1}.py`：D2 纯边界。
+
+### 验证证据
+- Handoff v2、Analysis Output、Delivery/Answer View 合同、Planner、Projector 与发布元数据聚焦回归：`55 passed`。
+- 同日阶段记录：D2 聚焦 `17 passed`、相邻组合 `53 passed`、相关 Ruff check/format 通过。
+- 尚未执行后端/前端全量、GitHub API CI、D3 Runtime、人工冒烟或 Owner Gate。
+
+### 我必须理解的技术点
+- LangGraph-ready 是合同和状态边界，不是尽早把 `StateGraph` 类型写进领域层。
+- Handoff v2 只增强 authority 与 lineage，不改变 AnalysisInput 的业务语义。
+- Citation 单一真值必须端到端保持；Delivery 不能为了 View Model 方便再映射一次。
+
+### 当前边界与风险
+- EA-02 adapter 未注册，D1/D2 未接容器和主链，用户可见答案没有切换。
+- 当前工作树混合多个未提交模块，必须按合同、纯服务、Runtime Shadow 分批复核。
+
+### 60 秒面试表达
+> 我把原来的四层主链演进为 Routing、Execution、Evidence、Analysis、Delivery 五层，但没有引入第二套编排。Evidence→Analysis 使用自哈希 Handoff v2，把 Routing authority、Evidence/Sufficiency 和全部关键 refs 闭合；Analysis→Delivery 先做版本化 Output、Plan、View Model，再用无 IO 的确定性 Planner/Projector 验证语义。未来迁移 LangGraph 时，图状态只存 refs/hash/status/reason，节点包装现有 ports，数据库行和完整 Evidence 不进 checkpoint。
+
+## 2026-07-27｜D3–D6 完成 Delivery 主链与同源报表导出
+
+### 解决的问题
+- D1/D2 只有合同和纯 Planner/Projector，尚缺 Citation 单一真值、前端稳定渲染、实时/历史一致性和正式报表导出。
+- 如果 SSE、持久化消息、Frontend 和各导出器分别解释 Analysis 结果，会产生引用漂移、刷新丢结构、表格截断和多格式数字不一致。
+
+### 做了什么
+- D3：由 Evidence 发布唯一 Citation Catalog，通过默认关闭的 passive Shadow seam 交给 Delivery；同一请求不重复检索、不二次授权、不创建第二套 citation mapping。
+- D4：实现类型化 Block Registry、统一 Answer View Renderer 和预览页面；Frontend 只渲染版本化 blocks，不再从 Markdown 猜表格、限制或引用。
+- D5：新增兼容式 `answer_view` SSE、请求哈希幂等检查、`message-structured-result.v2` 最终快照和历史会话水合；实时和刷新恢复走同一 `AnswerViewModel`。
+- D6：建立 `AnswerViewModelV1 -> ReportSnapshot` 纯投影和 HTML/PDF/XLSX/CSV 同源导出；所有格式共享 snapshot hash，截断表格拒绝生成正式报表。
+- 保留 `delivery_node / emit_delivery_node` seam 和 refs/hash/status 状态，使后续 LangGraph 只替换编排器。
+
+### 为什么这样设计
+- Analysis 只确定事实、计算、推断和限制是否成立；Delivery 决定安全阅读结构；Frontend 和 Export 只能消费既有 View/Snapshot，不能查库、补证或重算。
+- Citation Catalog、Answer View 和 Report Snapshot 各自只有一个权威来源，可让实时显示、历史恢复和正式交付在同一事实基础上校验。
+- 截断数据不是“还能导出一部分”的展示问题，而是正式报表完整性问题，必须 fail closed，不能由导出器隐藏重查数据。
+- LangGraph-ready 应由稳定 port、DTO 和不可变状态投影提供，而不是让领域合同提前依赖框架对象。
+
+### 核心链路 / 关键文件
+- `apps/api/app/application/delivery_shadow_runner_v1.py`：D3 被动 Delivery Shadow 边界。
+- `apps/web/src/components/delivery/`：D4 类型化 Block Registry 与统一 View renderer。
+- `apps/api/app/schemas/events.py`、`apps/web/src/utils/sseParser.ts`：D5 `answer_view` SSE 兼容合同与消费入口。
+- `apps/api/app/application/report_delivery_snapshot_v1.py`：D6 不可变报表快照投影。
+- `apps/api/app/application/report_delivery_export_v1.py`：同源多格式导出编排。
+- `apps/api/app/infrastructure/reporting/business_csv_renderer.py`：稳定中文字段与 UTF-8 BOM CSV。
+- `docs/api/report_delivery_snapshot_v1.md`：报表快照的安全、完整性和幂等合同。
+
+### 验证证据
+- D3 focused `28 passed`；相邻后端组合 `250 passed, 8 skipped`。
+- D4 focused `10 passed`；前端全量 `195 passed`；生产构建通过。
+- D5 backend focused `26 passed`；前端全量 `199 passed`；生产构建、Ruff、format 和 `git diff --check` 通过。
+- D6 gate `16 passed`，报表兼容 `48 passed`，格式边界 `24 passed`；最终后端全量收集并执行成功 `1318` 项。
+- 人工真实请求、开关启用、刷新恢复和正式报表验收尚未执行，Owner Gate 未批准。
+
+### 我必须理解的技术点
+- View Model 是 Delivery 的权威交付快照，Frontend state 只是消费和展示状态。
+- 同源导出必须共享同一 snapshot/render hash；不同格式只改变表现，不改变事实、限制、引用和表格完整性。
+- `answer_view` 应作为兼容式新增事件落在旧 text/citations 之后、done 之前；旧客户端继续工作，新客户端获得结构化能力。
+- Feature flag 关闭时必须保持原路径、日志、SSE 和数据控制不变；技术 Gate 绿色不等于切流批准。
+
+### 当前边界与风险
+- D3/D5 开关仍默认关闭，当前没有完成本地启用配置和 API 重启后的真实链路验证。
+- Delivery/Report 主链尚未经过真实样本 Owner Gate，不能宣称已替代 legacy answer path。
+- 工作树包含多日未提交改动，需要按合同、后端运行时、前端和文档分批复核。
+- D7/LangGraph 迁移明确延期；当前只冻结可迁移边界，不引入框架依赖。
+
+### 60 秒面试表达
+> 我把 Analysis 后的输出从一段临时 Markdown 重构成可验证的 Delivery 主链。Evidence 先发布唯一 Citation Catalog，Delivery 用确定性 Planner/Projector 生成 AnswerViewModel，Frontend 只通过 Block Registry 渲染；实时 SSE 和历史消息都保存同一结构化快照。报表则从该 View 纯投影为不可变 ReportSnapshot，再导出 HTML、PDF、XLSX 和 CSV，所有格式共享 snapshot hash，截断表格直接拒绝正式导出。这样引用和数字只有一个来源，刷新与导出不漂移；未来 LangGraph 只编排现有 ports 和 refs/hash 状态，不重写领域语义。

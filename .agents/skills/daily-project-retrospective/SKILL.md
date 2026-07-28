@@ -1,6 +1,6 @@
 ---
 name: daily-project-retrospective
-description: 在用户明确要求“每日收尾、今日总结、项目日报、复盘今天工作”时执行。仅基于当天的 Git 改动、测试、报告和已确认事实，生成日报，并按规则分别沉淀阶段收获与高价值排错经验；不修改业务代码。
+description: 在用户明确要求“每日收尾、今日总结、项目日报、复盘今天工作或学习”时执行。基于当天与前一日的 Git、测试、报告、学习实验和已确认事实，生成仓库日报，强制检查方法论、能力整合、工程记忆、排错手册、求职素材、主目录镜像和 Obsidian 沉淀；不修改业务代码。
 ---
 
 # 每日项目收尾与知识沉淀
@@ -17,25 +17,87 @@ description: 在用户明确要求“每日收尾、今日总结、项目日报�
 
 ---
 
+## 0.1 与学习闭环和 Obsidian 的统一职责
+
+三者组成一条职责链，不是三个并行的日报系统：
+
+| 组件 | 唯一职责 | 不负责 |
+|---|---|---|
+| `AI应用开发每日学习闭环` | 规定白天如何选题、学习、实验和形成学习证据 | 不直接决定日报、知识卡和会话笔记的落盘位置 |
+| `daily-project-retrospective` | 每日收尾协调器；生成一次已核实事实摘要，并完成仓库内分流 | 不直接操作 Vault，不重复生成第二份事实摘要 |
+| `codex-obsidian-journal` | 唯一 Obsidian 写入器；按 `daily/session/issue/decision/task/knowledge` 合同增量写入 | 不覆盖仓库日报，不重新推断项目事实 |
+
+统一数据流：
+
+```text
+当天工程活动 + 每日学习证据
+              ↓
+    已核实事实摘要（只生成一次）
+              ↓
+daily-project-retrospective
+    ├─ docs/learning/daily/YYYY-MM-DD.md
+    ├─ E:\TraeWorkStation\enterprise-rag-v2\docs\learning\daily\（同内容镜像）
+    ├─ engineering-memory.md（条件写）
+    ├─ troubleshooting-playbook.md（条件写）
+    └─ codex-obsidian-journal
+         ├─ daily（当天导航摘要，只写一次）
+         └─ knowledge / issue / decision（满足各自条件才写）
+```
+
+### 触发路由
+
+- 普通学习交流：只讨论和验证，不自动执行每日收尾。
+- 用户要求“保存学习成果 / 同步到 Obsidian”：只调用
+  `codex-obsidian-journal` 写 `knowledge` 学习卡；不创建仓库日报。
+- 用户要求“每日收尾 / 今日总结 / 项目日报 / 复盘今天工作或学习”：
+  由本 Skill 统一协调；若 Obsidian Skill 可用，再把同一份事实摘要交给它。
+- 用户同时点名两个 Skill：只执行一次证据收集和事实摘要；先写仓库，再调用
+  Obsidian 写入器，禁止分别生成两套结论。
+- 用户要求“保存本次对话”：`codex-obsidian-journal` 可另写 `session`，但
+  `session` 只记录需求演变和决策，并链接日报/知识卡，不复制其正文。
+
+### 单一事实源与去重规则
+
+- 当日工程事实的审计源是活动仓库的日报；主目录中的日报是逐字节镜像，不是另一版总结。
+- 日报有两个知识系统落点：仓库日报（含活动工作树与主目录镜像）和 Obsidian daily。
+- 某一主题的长期学习正文只存在于一个 Obsidian `knowledge` 学习卡中。
+- daily 只写摘要和 `[[学习卡]]` 链接，不复制学习卡全文。
+- engineering-memory 保存阶段级工程记忆、能力整合和可复用工程方法论，不复制每日流水账。
+- troubleshooting-playbook 保存已证实、可复现、可复用的诊断与修复方法，不只记录报错表象。
+- “已写入 Obsidian”必须表示已由 `codex-obsidian-journal` 成功写入并回读验证，
+  不能因为生成了临时 Markdown 就标记完成。
+
+---
+
 ## 1. 固定目录与文件
 
-本 Skill 只能写入以下三个位置：
+本 Skill 只允许写入以下项目知识位置，以及通过
+`scripts/sync_daily_mirror.py` 写入主目录镜像：
 
 ```text
 docs/learning/
 ├─ daily/
+│  ├─ DAILY_TEMPLATE.md
 │  └─ YYYY-MM-DD.md
+├─ backups/
 ├─ engineering-memory.md
 └─ troubleshooting-playbook.md
+
+E:\TraeWorkStation\enterprise-rag-v2\docs\learning\daily\
+├─ DAILY_TEMPLATE.md
+├─ YYYY-MM-DD.md
+└─ _backups\（仅在覆盖不同内容前生成）
 ```
 
 三个文件职责必须严格区分：
 
 | 文件 | 记录什么 | 写入规则 |
 |---|---|---|
-| `docs/learning/daily/YYYY-MM-DD.md` | 当天做了什么、验证了什么、未解决什么、明天做什么 | 每次执行本 Skill 都必须创建或更新 |
-| `docs/learning/engineering-memory.md` | 阶段级成果、核心链路、关键架构决策、可用于面试的工程案例 | 只有满足“工程记忆写入条件”时才更新 |
-| `docs/learning/troubleshooting-playbook.md` | 高价值、可复用、容易复发的真实排错经验 | 只有满足“排错手册写入条件”时才更新 |
+| `docs/learning/daily/DAILY_TEMPLATE.md` | 固定日报结构和求职复盘字段 | 技能模板变化时同步更新 |
+| `docs/learning/daily/YYYY-MM-DD.md` | 当天事实、方法论、能力整合、验证、风险和求职素材 | 每次执行本 Skill 都必须创建或更新 |
+| `docs/learning/engineering-memory.md` | 阶段成果、核心链路、能力整合、架构取舍、可复用方法论 | 满足“工程记忆写入条件”时必须更新或合并 |
+| `docs/learning/troubleshooting-playbook.md` | 已证实、可复现、可复用的诊断与修复方法 | 满足“排错手册写入条件”时必须更新或合并 |
+| 主目录 `daily/` | 活动仓库日报与模板的校验镜像 | 仓库写入成功后必须同步并校验 |
 
 日报、工程记忆、排错手册之间不是互斥关系。
 同一个事项可以同时写入日报和另外一个或两个长期文件。
@@ -60,9 +122,31 @@ docs/learning/
 6. `docs/reports/BLOCKERS.md`（若存在）
 7. 当天已经执行过的测试、构建、lint、Gate 输出
 8. 当天对话中用户明确提供的现象、报错、结论或验收结果
-9. 现有：
-   - `docs/learning/engineering-memory.md`
-   - `docs/learning/troubleshooting-playbook.md`
+9. 当天学习闭环产生的证据（若存在）：
+   - 今日问题和先验解释；
+   - 使用的官方材料；
+   - 最小实验、测试或手算过程；
+   - 项目映射；
+   - 被纠正的认识、仍未解决的问题和明日第一步。
+10. 当天与前一日已经存在的日报（若存在），重点提取：
+    - 前一日已形成但尚未整合的能力；
+    - 前一日方法论、风险、明日第一步；
+    - 今日是否延续、验证、推翻或完成了它们。
+11. 现有长期沉淀，必须实际检索相关主题，不得只检查文件是否存在：
+    - `docs/learning/engineering-memory.md`
+    - `docs/learning/troubleshooting-playbook.md`
+12. 主目录镜像状态：
+    - `E:\TraeWorkStation\enterprise-rag-v2\docs\learning\daily`
+    - 当日与最近日报是否缺失、内容是否与活动仓库一致。
+
+证据收集后，先建立一份内部“连续性清单”，至少回答：
+
+1. 今天新增、连接、替换或关闭了哪些能力？
+2. 它们接入哪条既有链路，是否形成阶段性闭环？
+3. 今天形成了什么可复用方法论，适用边界是什么？
+4. 相关内容在 `engineering-memory.md` 或
+   `troubleshooting-playbook.md` 是否已有条目，应补充还是新建？
+5. 哪些事实能转化为可核验的求职项目表达？
 
 证据不足时：
 - 在日报写“待确认”或“未验证”；
@@ -81,57 +165,24 @@ docs/learning/daily/YYYY-MM-DD.md
 
 日期使用执行当天日期。
 
-若文件不存在，使用以下模板创建；若已存在，在对应章节补充，不重复造两份日报。
+若文件不存在，从 `docs/learning/daily/DAILY_TEMPLATE.md` 创建；若已存在，
+在对应章节增量补充，不重复生成第二份日报。模板必须保留以下不可省略章节：
 
-```md
-# YYYY-MM-DD｜enterprise-rag-v2 项目日报
-
-## 今日目标
-- 
-
-## 实际完成
-- 
-
-## 关键改动
-- 改动：
-- 目的：
-- 影响范围：
-
-## 今日验证
-- 已执行：
-- 已通过：
-- 未执行 / 未验证：
-
-## 今日问题与处理
-- 现象：
-- 当前结论：
-- 是否已修复：
-- 关联文件 / 测试：
-
-## 当前风险或阻塞
-- 
-
-## 今日沉淀路由结果
-- engineering-memory：未更新 / 已更新（写明章节标题和原因）
-- troubleshooting-playbook：未更新 / 已更新（写明问题标题和原因）
-
-## 我需要重点理解的内容
-- 
-- 
-- 
-
-## 明日第一步
-- 
-
-## 今日面试素材
-- 
-```
+- `今日方法论沉淀`：写出方法、证据、适用范围、不适用范围和下次复用入口；
+- `能力整合与连续性`：连接前一日能力、今日变化、当前完整链路和剩余边界；
+- `今日沉淀路由结果`：逐项说明两个长期文件、主目录镜像和 Obsidian 的结果；
+- `求职表达资产`：保留 STAR、技术取舍、量化证据和 60 秒表达，不只写一句感想。
 
 日报规则：
 - 只记录当天事实；
 - 不粘贴长日志；
 - 测试未跑必须明确写“未执行”；
 - 根因未证实必须明确写“待确认”；
+- 当天没有学习活动时，“今日学习闭环”写“未进行”，不得凑内容；
+- 学习结论没有实验、测试、手算或可靠资料支撑时，标记“未验证”；
+- 不得只列改动文件而跳过“为什么形成能力、能力如何串入既有链路”；
+- 方法论为空时必须写明“未形成：原因”，不得静默省略；
+- 前一日存在未收口的能力整合事项时，必须说明今日状态，不能因跨日而忽略；
 - 无工作内容时，也要写明“当天无有效工程改动”。
 
 ---
@@ -151,7 +202,9 @@ docs/learning/engineering-memory.md
 3. 做出重要架构决策，并说明了取舍；
 4. 完成持久化、SSE、知识库、会话、Trace、Bad Case、评测、Release、审计等系统级能力；
 5. 解决了影响长期维护、稳定性、可复现性或工程边界的结构性问题；
-6. 形成一个可以在面试中独立讲述的真实工程案例。
+6. 形成一个可以在面试中独立讲述的真实工程案例；
+7. 把前一日或更早的分散能力接入同一主链路，明确了接口、数据流、控制边界或回滚方式；
+8. 形成了可跨模块复用的工程方法论，并有测试、文档、运行结果或代码事实支撑。
 
 不满足以上条件时：
 - 不更新 `engineering-memory.md`；
@@ -199,6 +252,8 @@ docs/learning/engineering-memory.md
 - 不记录普通 UI 微调、格式调整、单个文案修改；
 - 每个主题最多 80 行；
 - 若已有相同主题，优先补充已有章节，而不是重复新建。
+- “能力整合”不能拆成孤立文件清单；必须说明输入、输出、边界、控制面和验证链。
+- 当天满足任一写入条件却未更新时，视为每日收尾不完整。
 
 ---
 
@@ -219,6 +274,8 @@ docs/learning/troubleshooting-playbook.md
 - 同类问题未来容易再次发生；
 - 问题能体现工程排错能力；
 - 有代码、测试、命令、日志摘要或报告可以验证。
+- 从多次尝试中形成了稳定的“诊断顺序 / 最小检查集 / 回滚判断”，即使最终修复很小，
+  只要根因和复用价值已证实，也应沉淀。
 
 以下问题禁止写入排错手册：
 - 单次命令输错；
@@ -267,7 +324,16 @@ docs/learning/troubleshooting-playbook.md
    - 是：更新 `troubleshooting-playbook.md`；
    - 否：日报中明确写“未更新，原因：未出现根因已证实且可复用的高价值问题”。
 
-不得跳过第 2 或第 3 步，不得只凭“感觉重要”决定写入位置。
+4. 是否形成了方法论或能力整合？
+   - 是：必须路由到 `engineering-memory.md`、`troubleshooting-playbook.md`
+     或 Obsidian `knowledge` 中至少一个合适位置，并在日报说明选择依据；
+   - 否：日报写明“未形成”及证据不足点。
+
+5. 是否完成主目录镜像与 Obsidian 同步？
+   - 主目录镜像是必做项；失败时保留活动仓库源文件并明确失败原因；
+   - Obsidian 使用同一事实摘要增量同步；失败不得伪装为成功。
+
+不得跳过第 2 至第 5 步，不得只凭“感觉重要”决定写入位置。
 
 ---
 
@@ -280,11 +346,77 @@ docs/learning/troubleshooting-playbook.md
 3. 检查长期文件没有重复条目；
 4. 检查没有把“待确认”写成确定结论；
 5. 检查没有修改业务代码或测试代码；
-6. 重新读取本次新增段落，确认内容与证据一致。
+6. 重新读取本次新增段落，确认内容与证据一致；
+7. 检查日报包含“今日方法论沉淀”“能力整合与连续性”和“求职表达资产”；
+8. 检查 `engineering-memory.md` 与 `troubleshooting-playbook.md` 的路由结论有具体依据；
+9. 执行主目录镜像脚本并核对源文件与目标文件 SHA-256 相同；
+10. 回读 Obsidian daily，确认没有生成第二套相互冲突的事实。
 
 ---
 
-## 8. 最终回复格式
+## 8. 主目录镜像与备份
+
+活动仓库日报和模板写入成功后执行：
+
+```powershell
+python .agents/skills/daily-project-retrospective/scripts/sync_daily_mirror.py `
+  --source docs/learning/daily/YYYY-MM-DD.md `
+  --mirror-root E:\TraeWorkStation\enterprise-rag-v2\docs\learning\daily
+
+python .agents/skills/daily-project-retrospective/scripts/sync_daily_mirror.py `
+  --source docs/learning/daily/DAILY_TEMPLATE.md `
+  --mirror-root E:\TraeWorkStation\enterprise-rag-v2\docs\learning\daily
+```
+
+规则：
+
+- 目标不存在时创建；
+- 目标存在且内容相同时不重写；
+- 目标存在且内容不同时，先复制到 `_backups/文件名.时间戳.bak`，再原子替换；
+- 写入后必须比较 SHA-256；哈希不同视为失败；
+- 不得在主目录重新生成另一版日报；
+- 由于主目录可能在当前沙箱外，写入需要用户授权时必须请求授权，不得静默跳过；
+- 镜像失败不回滚活动仓库日报，但必须在日报和最终回复中标明。
+
+---
+
+## 9. Obsidian 协同沉淀
+
+如果全局 `$codex-obsidian-journal` Skill 可用，则在完成仓库日报、长期文件路由
+和主目录镜像后，
+复用同一份已核实事实摘要，同步写入 Obsidian：
+
+```text
+E:\ObsidianWorkPlace\AI开发工作台\
+└─ 01_项目\东华能源智能客服与知识库管理系统\
+   ├─ 01_每日日志\
+   ├─ 02_Codex会话\
+   ├─ 03_问题与解决方案\
+   ├─ 04_架构与决策\
+   └─ 06_工程知识\
+```
+
+协同规则：
+
+- 同一日期的 daily 只同步一次；再次执行时增量更新同一笔记，不新建第二份；
+- 只有满足本 Skill 工程记忆条件的内容，才额外建立 Obsidian 架构/工程知识条目；
+- 只有满足本 Skill 排错手册条件且根因已证实，才建立 Obsidian 问题解决条目；
+- 完成每日学习闭环且形成可复述、可验证、可映射到项目的成果时，使用
+  `knowledge` 写一张学习卡；否则只在 daily 标记“学习未完成 / 待验证”；
+- 学习卡使用 `ai-learning` 和 `learning-card` 标签，daily 只保留摘要与链接；
+- 当天形成可复用方法论时，Obsidian daily 必须链接对应 `knowledge`、`issue`
+  或 `decision` 条目；不能只把方法论埋在日报流水账里；
+- 能力整合涉及架构接口、数据流或控制边界时，应更新已有架构/工程知识条目，
+  优先补充已有条目，不重复创建同义卡片；
+- 由本 Skill 提供已核实事实摘要，Obsidian Skill 不得重新生成另一套完成状态、
+  根因或测试结论；
+- 复用事实，不复制仓库全文；使用 `[[双向链接]]` 关联；
+- Obsidian 写入失败不得回滚或破坏已经生成的仓库日报，应在最终回复明确说明；
+- 不因此向 `AGENTS.md` 增加规则，不在普通编码任务中读取 Vault。
+
+---
+
+## 10. 最终回复格式
 
 完成后仅输出：
 
@@ -293,8 +425,18 @@ docs/learning/troubleshooting-playbook.md
 
 已更新：
 - docs/learning/daily/YYYY-MM-DD.md
+- E:\TraeWorkStation\enterprise-rag-v2\docs\learning\daily\YYYY-MM-DD.md（已镜像并校验 / 失败：原因）
+- docs/learning/daily/DAILY_TEMPLATE.md（主目录模板已同步 / 失败：原因）
 - docs/learning/engineering-memory.md（已更新 / 未更新：原因）
 - docs/learning/troubleshooting-playbook.md（已更新 / 未更新：原因）
+- Obsidian：01_项目/东华能源智能客服与知识库管理系统/01_每日日志/YYYY/YYYY-MM-DD.md（已同步 / 未同步：原因）
+
+方法论与能力整合：
+- 方法论：已沉淀到…… / 未形成：原因
+- 能力整合：已更新…… / 无新增：原因
+
+备份：
+- 覆盖前备份：路径 / 未产生（目标不存在或内容相同）
 
 今天最值得复习的 3 件事：
 1.

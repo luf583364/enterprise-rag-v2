@@ -1,0 +1,128 @@
+flowchart LR
+    %% Large column-oriented source diagram. SVG is the primary detailed deliverable.
+    %% 实线=当前权威；虚线=Shadow/反馈；所有数据存储垂直对齐到所属层。
+
+    subgraph C["Client & API｜客户端与可信接口"]
+      U["Users / Operators"]
+      W["Vue 3 + Pinia<br/>Chat / KB / Admin"]
+      F["FastAPI trust boundary<br/>chat / sessions / reports / admin"]
+      S["Identity + Session<br/>ownership / revision / memory once"]
+      U --> W --> F --> S
+    end
+
+    subgraph R["1 · Query Routing｜路由层"]
+      R1["Trusted QueryEnvelopeV1<br/>runtime snapshot"]
+      R2["ContextPacket<br/>standalone query / dialogue act"]
+      R3["Deterministic Slots<br/>Goal Registry / multi-goal"]
+      R4["AuthorizedScopeGrant<br/>role∩capability∩source∩KB∩policy"]
+      R5["RoutePlanV1<br/>proceed / clarify / reject"]
+      R6["AnalysisDirectiveV1<br/>subjects/dimensions/time/budget"]
+      R1 --> R2 --> R3 --> R4 --> R5 --> R6
+    end
+
+    subgraph E["2 · Execution｜执行层"]
+      E1["ExecutionPlan / DAG / Registry<br/>budget/retry/cancel"]
+      ED["Document RAG<br/>TableFact→identifier→vector→rerank"]
+      EB["Business DB<br/>slot guard→catalog→parameter SQL→read-only"]
+      EA["Descriptive Analytics<br/>metrics/time/dimensions/cutoff"]
+      EC["Composite / Hybrid<br/>partial failure + dependency reuse"]
+      E2["ToolResultEnvelope[]<br/>ExecutionResultBatch"]
+      E1 --> ED --> EC
+      E1 --> EB --> EC
+      E1 --> EA --> EC
+      EC --> E2
+    end
+
+    subgraph V["3 · Evidence｜证据层"]
+      V1["Evidence Ingress<br/>request/plan/grant/runtime/hash revalidation"]
+      V2["Admission + Provenance<br/>classification/policy/freshness/source version"]
+      V3["Dedupe + Conflict + Coverage<br/>immutable bundle revision"]
+      V4["Sufficiency Decision<br/>sufficient/limited/delta/refused"]
+      VC["Citation Catalog<br/>Evidence ID→Citation ID→safe locator"]
+      V1 --> V2 --> V3 --> V4 --> VC
+    end
+
+    subgraph A["4 · Analysis｜分析层"]
+      A1["Handoff V2<br/>Bundle+Decision+Directive+Budget"]
+      A2["Candidate Strategy<br/>claims/data views/calculations"]
+      A3["ClaimVerifierV2<br/>claim-to-evidence / calculation lineage"]
+      A4["VerifiedAnalysisSnapshotV2<br/>AnalysisOutputEnvelopeV1"]
+      A1 --> A2 --> A3 --> A4
+    end
+
+    subgraph D["5 · Delivery｜交付层"]
+      D1["DeliveryPlanV1<br/>surface/sections/blocks/format"]
+      D2["AnswerViewModelV1<br/>narrative/table/metric/chart/citation"]
+      D5["D5 answer_view SSE<br/>structured-result.v2 history"]
+      D6["D6 Report seam<br/>Snapshot→RenderModel→HTML/PDF/XLSX/CSV"]
+      D1 --> D2 --> D5
+      D2 --> D6
+    end
+
+    subgraph P["Frontend Consumers｜展示消费端"]
+      P1["typed SSE parser + Pinia"]
+      P2["AnswerViewRenderer + Block Registry"]
+      P3["session history hydration"]
+      P4["report/admin consumers"]
+      P1 --> P2
+      P3 --> P2
+    end
+
+    S --> R1
+    R6 --> E1
+    E2 -. "same invocation shadow" .-> V1
+    V4 -. "bounded delta, same scope" .-> E1
+    VC -.-> A1
+    A4 -.-> D1
+    D5 -.-> P1
+    D6 -.-> P4
+
+    subgraph REAL["Runtime Reality｜当前真实切流"]
+      L1["CURRENT: RoutePlan→Legacy Adapter"]
+      L2["CURRENT: Answer/DB/Business Service"]
+      L3["CURRENT: Legacy Answer + SSE + Message"]
+      SH1["SHADOW: SingleInvocationBridge"]
+      SH2["SHADOW: Evidence→Analysis→Delivery"]
+      LG["FUTURE D7: LangGraph Adapter<br/>only orchestration changes"]
+      L1 --> L2 --> L3
+      L2 -.-> SH1 -.-> SH2
+      LG -.-> R1
+    end
+
+    subgraph I["Knowledge Ingestion｜知识摄取"]
+      I1["Upload + security"]
+      I2["Raw store + job state"]
+      I3["Parser Router<br/>PDF/DOCX/XLSX/MD/TXT/CSV/OCR"]
+      I4["Structure/preprocess<br/>tables before chunking"]
+      I5["Chunk + table-to-text"]
+      I6["Quality gate"]
+      I7["Embedding/vector + mapping/TableFact"]
+      I8["IndexVersion staging→activate"]
+      I1 --> I2 --> I3 --> I4 --> I5 --> I6 --> I7 --> I8
+    end
+
+    subgraph DATA["Governed Data Plane｜受治理数据平面"]
+      DB1["Application SQLite<br/>KB/jobs/sessions/messages/reports/comparisons"]
+      DB2["Raw/Vector/TableFact/Index Stores"]
+      DB3["Read-only MySQL/Oracle<br/>Query Catalog + safe slots"]
+      DB4["Provider Ports<br/>embedding/rerank/generator/OCR"]
+      DB5["Observability + Restricted Replay"]
+      DB6["Offline Flywheel<br/>Bad Case→Human Review→Frozen Eval→Release"]
+    end
+
+    I --> DB1
+    I --> DB2
+    E --> DB2
+    E --> DB3
+    E --> DB4
+    V -.-> DB5
+    A -.-> DB5
+    DB5 --> DB6
+
+    CP["MANDATORY CONTROL PLANE<br/>Auth/RBAC/Allowlist/Scope/Binding/Row+Field/Read-only/Profile/Budget/Audit/Provenance/Verification"]
+    CP --- R
+    CP --- E
+    CP --- V
+    CP --- A
+    CP --- D
+    CP --- I

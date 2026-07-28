@@ -12,6 +12,9 @@ from app.api.auth import resolve_role
 from app.application.container import get_container
 from app.application.session_message_service import SessionMessageService
 from app.application.server_memory_service import ServerMemoryService
+from app.application.answer_view_projector_v1 import (
+    DeterministicAnswerViewProjectorV1,
+)
 from app.core.config import Settings, get_settings
 from app.core.flags import require_flag
 from app.domain.context.session_store import SessionTurnInProgress
@@ -24,6 +27,7 @@ from app.main import app
 from app.schemas.chat import ChatRequest
 from app.schemas.events import (
     AnswerDeltaEvent,
+    AnswerViewEvent,
     CitationItem,
     CitationsEvent,
     DoneEvent,
@@ -31,6 +35,7 @@ from app.schemas.events import (
     StartEvent,
     TableEvent,
 )
+from app.tests.test_delivery_planner_v1 import _delivery_case
 
 client = TestClient(app)
 
@@ -384,6 +389,62 @@ def test_primary_stream_persists_citations_and_table_for_history_reload(
                 },
             }
         ],
+    }
+
+
+def test_primary_stream_persists_the_same_answer_view_for_history_reload(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _enable_memory_flags(monkeypatch)
+    service = _service(tmp_path)
+    service.create_session(session_type="qa", title="QA", session_id="session-1")
+    memory = ServerMemoryService(
+        service,
+        Settings(server_session_memory_mode="primary", _env_file=None),
+    )
+    prepared = memory.prepare(
+        ChatRequest(
+            message="order details",
+            session_id="session-1",
+            client_correlation_id="correlation-answer-view",
+            expected_session_revision=0,
+        )
+    )
+    _, snapshot, output, catalog, _, result = _delivery_case("db")
+    view = DeterministicAnswerViewProjectorV1().project(
+        result,
+        output,
+        snapshot,
+        catalog,
+    )
+
+    async def events():
+        yield StartEvent(
+            request_id=view.request_id,
+            session_id="session-1",
+            timestamp="2026-07-27T00:00:00Z",
+        )
+        yield AnswerDeltaEvent(content="compatible legacy answer")
+        yield AnswerViewEvent(view_model=view)
+        yield DoneEvent(request_id=view.request_id, latency_ms=1)
+
+    async def collect():
+        return [
+            event
+            async for event in memory.wrap_stream(
+                events(),
+                prepared,
+                retrieval_progress_text="progress",
+            )
+        ]
+
+    asyncio.run(collect())
+
+    assistant = service.list_messages("session-1")[-1]
+    assert assistant.content == "compatible legacy answer"
+    assert assistant.structured_result == {
+        "version": "message-structured-result.v2",
+        "answer_view_model": view.model_dump(mode="json"),
     }
 
 

@@ -14,6 +14,10 @@ from app.domain.retrieval.chunker import chunk_document
 from app.domain.table_facts.repository import InMemoryTableFactRepository
 from app.infrastructure.ocr.factory import build_parser_router
 from app.infrastructure.vector.memory_store import InMemoryVectorStore
+from app.tests._configuration_surface_fixtures import (
+    environment_surfaces,
+    local_application_config,
+)
 
 MARKDOWN_TYPE = "text/markdown"
 
@@ -122,19 +126,18 @@ def test_markdown_flag_defaults_off_and_config_mirrors_are_synchronized() -> Non
     assert "FF_V2_MARKDOWN_STRUCTURAL_INGESTION=false" in (root / ".env.example").read_text(
         encoding="utf-8"
     )
-    local = yaml.safe_load(
-        (root / "apps/api/config/application.local.yaml").read_text(encoding="utf-8")
-    )
+    local = local_application_config(root)
     example = yaml.safe_load(
         (root / "apps/api/config/application.example.yaml").read_text(encoding="utf-8")
     )
-    assert local["feature_flags"]["markdown_structural_ingestion"] is True
     assert example["feature_flags"]["markdown_structural_ingestion"] is False
+    if local is not None:
+        assert local["feature_flags"]["markdown_structural_ingestion"] is True
 
 
 def test_markdown_flag_has_immediate_chinese_control_comment() -> None:
     root = Path(__file__).resolve().parents[4]
-    for path in (root / ".env", root / ".env.example"):
+    for path in environment_surfaces(root):
         lines = path.read_text(encoding="utf-8").splitlines()
         index = next(
             i

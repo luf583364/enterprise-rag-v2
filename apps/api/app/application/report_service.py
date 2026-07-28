@@ -19,6 +19,8 @@ from app.domain.analytics.statistical import (
 )
 from app.domain.analytics.source_version import file_source_version
 from app.domain.agent_run.delivery import VerifiedReportJob
+from app.domain.agent_run.answer_view_model import AnswerViewModelV1
+from app.domain.agent_run.delivery_ports import ReportDeliverySnapshotProjectorPort
 from app.domain.agent_run.snapshot import VerifiedAnalysisSnapshot
 from app.domain.reporting.period_resolver import resolve_period
 from app.domain.reporting.snapshot import (
@@ -91,6 +93,7 @@ class ReportService:
         source_profile: str = "smoke",
         source_name: str = "Sales Smoke Dataset",
         source_limitations: list[str] | None = None,
+        delivery_snapshot_projector: ReportDeliverySnapshotProjectorPort | None = None,
     ) -> None:
         self._store = store
         self._analytics = analytics or SmokeAnalyticsPlanExecutor()
@@ -100,10 +103,35 @@ class ReportService:
         self._source_profile = source_profile
         self._source_name = source_name
         self._source_limitations = list(source_limitations or [])
+        self._delivery_snapshot_projector = delivery_snapshot_projector
         # The legacy ReportJob table has no verified_snapshot_id column. Keep
         # this short-lived hand-off in memory until a separately reviewed
         # Alembic migration introduces durable VAS report jobs.
         self._verified_jobs: dict[str, tuple[VerifiedReportJob, VerifiedAnalysisSnapshot, str]] = {}
+
+    def save_from_answer_view(
+        self,
+        view_model: AnswerViewModelV1,
+        *,
+        created_by: str,
+        created_by_role: str,
+    ) -> ReportSnapshot:
+        """Persist a Delivery projection without re-entering Analysis or Execution."""
+
+        projector = self._delivery_snapshot_projector
+        if projector is None:
+            from app.application.report_delivery_snapshot_v1 import (
+                ReportDeliverySnapshotProjectorV1,
+            )
+
+            projector = ReportDeliverySnapshotProjectorV1()
+        snapshot = projector.project(
+            view_model,
+            created_by=created_by,
+            created_by_role=created_by_role,
+            release_id=self._release_id,
+        )
+        return self._store.save_snapshot(snapshot)
 
     def create_verified_job(
         self,
