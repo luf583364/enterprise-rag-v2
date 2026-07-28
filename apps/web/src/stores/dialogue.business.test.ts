@@ -2,16 +2,24 @@ import { createPinia, setActivePinia } from "pinia";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { BusinessMessagePayload } from "@shared/business";
+import type { AnswerViewModelV1 } from "@shared/answer-view-model";
 import type { WorkspaceRouteResponse } from "@shared/workspace-routing";
 import type { ChatEvent } from "@/types/events";
+import type { MessageDTO } from "@/types/sessions";
 
-const { runBusinessTurn } = vi.hoisted(() => ({ runBusinessTurn: vi.fn() }));
+const { appendMessage, createSession, listMessages, runBusinessTurn } = vi.hoisted(() => ({
+  appendMessage: vi.fn(),
+  createSession: vi.fn(),
+  listMessages: vi.fn(),
+  runBusinessTurn: vi.fn(),
+}));
 
 vi.mock("@/api/business", () => ({ runBusinessTurn }));
 vi.mock("@/api/sessions", () => ({
   sessionsApi: {
-    listMessages: vi.fn(async () => []),
-    appendMessage: vi.fn(async () => null),
+    listMessages,
+    appendMessage,
+    create: createSession,
   },
 }));
 
@@ -20,6 +28,12 @@ import { useDialogueStore } from "./dialogue";
 describe("dialogue business result isolation", () => {
   beforeEach(() => {
     setActivePinia(createPinia());
+    appendMessage.mockReset();
+    appendMessage.mockResolvedValue(null);
+    createSession.mockReset();
+    createSession.mockResolvedValue(null);
+    listMessages.mockReset();
+    listMessages.mockResolvedValue([]);
     runBusinessTurn.mockReset();
     runBusinessTurn.mockImplementation(async ({ sessionId }: { sessionId: string }) =>
       payload(sessionId),
@@ -312,6 +326,78 @@ describe("dialogue business result isolation", () => {
     );
   });
 
+  it("renders and persists an evidence-driven answer view without table wording", async () => {
+    const view = answerView();
+    runBusinessTurn.mockImplementationOnce(
+      async (
+        _request: unknown,
+        options: { onChatEvent?: (event: ChatEvent) => void },
+      ) => {
+        options.onChatEvent?.({ type: "answer_view", view_model: view });
+        return payload("dialogue-default");
+      },
+    );
+    const store = useDialogueStore();
+
+    await store.sendMessage("Y40呢");
+    await flushTasks();
+
+    expect(store.messages[1].answerView?.blocks[0]).toMatchObject({
+      kind: "data_table",
+      row_count: 1,
+    });
+    expect(appendMessage).toHaveBeenCalledWith(
+      "dialogue-default",
+      expect.objectContaining({
+        role: "assistant",
+        structured_result: {
+          version: "message-structured-result.v2",
+          answer_view_model: view,
+        },
+      }),
+      "",
+    );
+  });
+
+  it("restores a persisted answer view after session hydration", async () => {
+    const view = answerView();
+    listMessages.mockResolvedValueOnce([
+      messageDto("persisted-session", {
+        version: "message-structured-result.v2",
+        answer_view_model: view,
+      }),
+    ]);
+    const store = useDialogueStore();
+
+    store.selectSession("persisted-session");
+    await flushTasks();
+
+    expect(store.messages).toHaveLength(1);
+    expect(store.messages[0].answerView).toEqual(view);
+  });
+
+  it("creates a missing dialogue session and retries history loading once", async () => {
+    listMessages
+      .mockRejectedValueOnce({ status: 404 })
+      .mockResolvedValueOnce([]);
+    const store = useDialogueStore();
+
+    store.selectSession("missing-session");
+    await vi.waitFor(() => {
+      expect(createSession).toHaveBeenCalledTimes(1);
+      expect(listMessages).toHaveBeenCalledTimes(2);
+    });
+
+    expect(createSession).toHaveBeenCalledWith(
+      {
+        session_id: "missing-session",
+        session_type: "dialogue",
+        title: "智能对话",
+      },
+      "",
+    );
+  });
+
   it("does not overwrite a user's explicit unbound choice during later initialization", () => {
     const store = useDialogueStore();
     store.setKnowledgeBase("");
@@ -346,4 +432,100 @@ function payload(sessionId: string): BusinessMessagePayload {
     },
     raw_response: {},
   };
+}
+
+function answerView(): AnswerViewModelV1 {
+  return {
+    schema_version: "answer-view-model.v1",
+    view_model_id: "view-y40",
+    delivery_plan_ref: {
+      artifact_id: "delivery-plan-y40",
+      revision: 1,
+      artifact_hash: "hash-plan-y40",
+    },
+    request_id: "request-y40",
+    trace_id: "trace-y40",
+    status: "ready",
+    locale: "zh-CN",
+    timezone: "Asia/Shanghai",
+    blocks: [
+      {
+        kind: "data_table",
+        block_id: "table-y40",
+        order: 0,
+        binding: {
+        claim_ids: [],
+        data_view_ids: ["data-view-y40"],
+        comparison_matrix_ids: [],
+        limitation_ids: [],
+        evidence_ids: ["evidence-y40"],
+        calculation_ids: [],
+      },
+        citation_ids: [],
+        visibility: "primary",
+        data_view_id: "data-view-y40",
+        columns: [
+          {
+            column_id: "brand",
+            label: "牌号",
+            value_type: "string",
+            width_hint: "normal",
+          },
+        ],
+        rows: [
+          {
+            row_id: "row-y40",
+            cells: [
+              {
+                column_id: "brand",
+                value: "Y40",
+                formatted_value: "Y40",
+                status: "supported",
+                citation_ids: [],
+              },
+            ],
+          },
+        ],
+        row_count: 1,
+        preview_row_count: 1,
+        overflow: "horizontal_scroll",
+        wrap_cells: true,
+        sticky_header: true,
+      },
+    ],
+    citations: [],
+    artifacts: [],
+    capabilities: [],
+    reason_codes: ["EVIDENCE_TABLE_PROJECTED"],
+    created_at: "2026-07-28T10:00:00+08:00",
+    content_hash: "hash-y40",
+  };
+}
+
+function messageDto(
+  sessionId: string,
+  structuredResult: MessageDTO["structured_result"],
+): MessageDTO {
+  return {
+    message_id: "assistant-persisted",
+    session_id: sessionId,
+    role: "assistant",
+    content: "Y40 的记录如下。",
+    citations: [],
+    structured_result: structuredResult,
+    request_id: "request-y40",
+    ordinal: 1,
+    session_revision: 1,
+    idempotent_replay: false,
+    delivery_status: "complete",
+    error_code: null,
+    created_at: "2026-07-28T10:00:00+08:00",
+  };
+}
+
+async function flushTasks(): Promise<void> {
+  await Promise.resolve();
+  await Promise.resolve();
+  await Promise.resolve();
+  await Promise.resolve();
 }

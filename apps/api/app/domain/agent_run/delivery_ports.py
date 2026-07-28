@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from datetime import datetime
 from collections.abc import Callable
+from datetime import datetime
 from typing import Protocol, runtime_checkable
 
 from app.domain.agent_run.analysis_handoff import AnalysisHandoffResultV2
@@ -90,6 +90,7 @@ class DeliveryShadowObserverPort(Protocol):
         evidence: GovernedEvidenceBundle,
         handoff: AnalysisHandoffResultV2,
         snapshot_result: AnalysisSnapshotBuildResultV2,
+        verified_data_views: tuple[VerifiedDataViewV1, ...] = (),
         locale: str,
         timezone: str,
         observed_at: datetime,

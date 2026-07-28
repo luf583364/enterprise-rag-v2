@@ -53,6 +53,21 @@ def test_non_comparison_directive_preserves_governed_subject_refs() -> None:
     assert result.directive.subject_refs == ("governed-subject-a",)
 
 
+def test_grounded_answer_wording_does_not_predecide_delivery_shape() -> None:
+    planned = _planned_proceed()
+    query_resolution = planned.plan.query_resolution.model_copy(
+        update={"effective_query": ("列出订单销售记录，输出成交方式、数量、销售单价和采购单价。")}
+    )
+    plan = planned.plan.model_copy(update={"query_resolution": query_resolution})
+
+    result = AnalysisDirectiveService().build(plan)
+
+    assert result.directive is not None
+    assert result.directive.analysis_kind == "grounded_answer"
+    assert result.directive.requested_output_shapes == ("answer",)
+    assert "ANALYSIS_TABLE_OUTPUT_REQUESTED" not in result.directive.reason_codes
+
+
 def test_comparison_declares_shared_available_policy_without_reading_evidence() -> None:
     planned = _planned_proceed()
     subjects = ("subject-a", "subject-b")

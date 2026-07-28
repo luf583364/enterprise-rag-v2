@@ -23,7 +23,7 @@ describe("ChatEvidencePanel compact drawer", () => {
     expect(source).toContain("done: Boolean(props.trace.context)");
     expect(source).toContain("done: Boolean(props.trace.route)");
     expect(source).toContain("done: executionDone.value");
-    expect(source).toContain("props.isStreaming && executionDone.value");
+    expect(source).toContain("panelIsStreaming.value && executionDone.value");
     expect(source).toContain("<dt>路由追踪ID</dt>");
   });
 
@@ -143,6 +143,28 @@ describe("ChatEvidencePanel compact drawer", () => {
     expect(stepText(html, "检索召回")).toContain("完成");
     expect(stepText(html, "生成答案")).toContain("完成");
   });
+
+  it("does not keep an old completed message timer running during a newer request", async () => {
+    const html = await renderPanel(
+      trace({
+        route: route("doc"),
+        retrieval: {
+          type: "retrieval",
+          planner: "hybrid",
+          table_fact_hits: 0,
+          vector_hits: 2,
+          rerank_hits: 1,
+        },
+        latencyMs: 26080,
+      }),
+      assistant({ status: "complete", content: "历史回答。", table: null }),
+      true,
+    );
+
+    expect(html).toContain("已完成");
+    expect(html).not.toContain("处理中");
+    expect(html).not.toMatch(/思考\s*\d+\.\d+s/);
+  });
 });
 
 function trace(patch: Partial<TraceState>): TraceState {
@@ -187,14 +209,18 @@ function assistant(patch: Partial<ChatMessage>): ChatMessage {
   };
 }
 
-async function renderPanel(traceState: TraceState, latestAssistant: ChatMessage): Promise<string> {
+async function renderPanel(
+  traceState: TraceState,
+  latestAssistant: ChatMessage,
+  isStreaming = false,
+): Promise<string> {
   return renderToString(
     h(ChatEvidencePanel, {
       bound: true,
       knowledgeName: "企业知识库",
       trace: traceState,
       latestAssistant,
-      isStreaming: false,
+      isStreaming,
       compact: true,
     }),
   );

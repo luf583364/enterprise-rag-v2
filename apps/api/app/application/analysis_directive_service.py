@@ -30,8 +30,6 @@ _KIND_PRIORITY: tuple[AnalysisKind, ...] = (
     "document_analysis",
     "grounded_answer",
 )
-
-
 @dataclass(frozen=True)
 class AnalysisDirectiveBuildResult:
     decision: AnalysisDirectiveDecision
@@ -93,7 +91,9 @@ class AnalysisDirectiveService:
             derivation = "routing_governed_template"
             reasons.append("ANALYSIS_DIMENSIONS_USE_SHARED_AVAILABLE_POLICY")
 
-        output_shapes = _output_shapes(plan, analysis_kind)
+        output_shapes = resolve_analysis_output_shapes(plan, analysis_kind)
+        if "table" in output_shapes:
+            reasons.append("ANALYSIS_TABLE_OUTPUT_REQUESTED")
         directive_fingerprint = canonical_sha256(
             {
                 "route_plan_id": plan.route_plan_id,
@@ -174,7 +174,7 @@ class AnalysisDirectiveService:
         )
 
 
-def _output_shapes(
+def resolve_analysis_output_shapes(
     plan: RoutePlan,
     analysis_kind: AnalysisKind,
 ) -> tuple[AnalysisOutputShape, ...]:

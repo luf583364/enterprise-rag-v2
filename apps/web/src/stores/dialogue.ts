@@ -5,8 +5,13 @@ import { sessionsApi } from "@/api/sessions";
 import { useAuthStore } from "@/stores/auth";
 import type { ChatMessage, TraceState } from "@/stores/chat";
 import { useSettingsStore } from "@/stores/settings";
-import type { ChatEvent, ChatTurn } from "@/types/events";
-import type { MessageDTO } from "@/types/sessions";
+import type { ChatEvent, ChatTurn, CitationItem } from "@/types/events";
+import type { MessageDTO, MessageStructuredResultDTO } from "@/types/sessions";
+import {
+  answerViewFromStructuredResult,
+  structuredResultFromMessage,
+  tableFromStructuredResult,
+} from "@/utils/messageStructuredResult";
 import { createTypewriter, type TypewriterHandle } from "@/utils/typewriter";
 import type { BusinessExecutionStatus, BusinessMessagePayload } from "@shared/business";
 import type { RoutingPreference, WorkspaceRouteResponse } from "@shared/workspace-routing";
@@ -66,27 +71,82 @@ export const useDialogueStore = defineStore("dialogue", () => {
       return;
     }
     try {
-      const remote = await sessionsApi.listMessages(targetSessionId);
+      const remote = await listRemoteMessages(targetSessionId);
       if (remote.length > 0 && (messagesBySession.value[targetSessionId]?.length ?? 0) === 0) {
         messagesBySession.value[targetSessionId] = remote.map(toChatMessage);
       }
     } catch {
+      hydratedSessions.delete(targetSessionId);
       // backend 501 / offline / unknown session — stay on local-only history
     }
   }
 
   async function persistMessage(
     targetSessionId: string,
-    message: { role: "user" | "assistant"; content: string; requestId?: string },
+    message: {
+      role: "user" | "assistant";
+      content: string;
+      citations?: CitationItem[];
+      structuredResult?: MessageStructuredResultDTO | null;
+      requestId?: string;
+    },
   ): Promise<void> {
     try {
-      await sessionsApi.appendMessage(targetSessionId, {
+      await appendRemoteMessage(targetSessionId, {
         role: message.role,
         content: message.content,
+        citations: message.citations,
+        structured_result: message.structuredResult,
         request_id: message.requestId,
       });
     } catch {
       // best-effort durability — chat must never block or error on this
+    }
+  }
+
+  async function listRemoteMessages(targetSessionId: string): Promise<MessageDTO[]> {
+    try {
+      return await sessionsApi.listMessages(targetSessionId, auth.normalizedApiKey);
+    } catch (error) {
+      if (!hasHttpStatus(error, 404)) throw error;
+      await ensureRemoteSession(targetSessionId);
+      return await sessionsApi.listMessages(targetSessionId, auth.normalizedApiKey);
+    }
+  }
+
+  async function appendRemoteMessage(
+    targetSessionId: string,
+    request: Parameters<typeof sessionsApi.appendMessage>[1],
+  ): Promise<MessageDTO> {
+    try {
+      return await sessionsApi.appendMessage(
+        targetSessionId,
+        request,
+        auth.normalizedApiKey,
+      );
+    } catch (error) {
+      if (!hasHttpStatus(error, 404)) throw error;
+      await ensureRemoteSession(targetSessionId);
+      return await sessionsApi.appendMessage(
+        targetSessionId,
+        request,
+        auth.normalizedApiKey,
+      );
+    }
+  }
+
+  async function ensureRemoteSession(targetSessionId: string): Promise<void> {
+    try {
+      await sessionsApi.create(
+        {
+          session_id: targetSessionId,
+          session_type: "dialogue",
+          title: targetSessionId === DEFAULT_DIALOGUE_SESSION_ID ? "普通对话" : "智能对话",
+        },
+        auth.normalizedApiKey,
+      );
+    } catch (error) {
+      if (!hasHttpStatus(error, 409)) throw error;
     }
   }
 
@@ -220,6 +280,8 @@ export const useDialogueStore = defineStore("dialogue", () => {
         void persistMessage(targetSessionId, {
           role: "assistant",
           content: assistant.content,
+          citations: [...assistant.citations],
+          structuredResult: structuredResultFromMessage(assistant),
           requestId: assistant.requestId,
         });
       }
@@ -301,6 +363,9 @@ export const useDialogueStore = defineStore("dialogue", () => {
         break;
       case "table":
         patchAssistant({ table: event, activity: undefined });
+        break;
+      case "answer_view":
+        patchAssistant({ answerView: event.view_model, activity: undefined });
         break;
       case "citations":
         patchAssistant({ citations: event.items });
@@ -440,7 +505,18 @@ function toChatMessage(dto: MessageDTO): ChatMessage {
     requestId: dto.request_id ?? undefined,
     status: "complete",
     citations: dto.citations ?? [],
+    answerView: answerViewFromStructuredResult(dto.structured_result),
+    table: tableFromStructuredResult(dto.structured_result),
   };
+}
+
+function hasHttpStatus(error: unknown, expected: number): boolean {
+  return (
+    typeof error === "object" &&
+    error !== null &&
+    "status" in error &&
+    (error as { status?: unknown }).status === expected
+  );
 }
 
 function pendingPayload(status: BusinessExecutionStatus): BusinessMessagePayload {

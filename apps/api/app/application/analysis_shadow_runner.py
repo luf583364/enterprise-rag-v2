@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime, timedelta
@@ -11,9 +12,13 @@ from app.application.analysis_handoff_service import (
     AnalysisHandoffService,
     AnalysisHandoffServiceV2,
 )
+from app.application.analysis_directive_service import resolve_analysis_output_shapes
 from app.application.analysis_state_projector import project_analysis_state
 from app.application.claim_verifier_v2 import ClaimVerifierV2
 from app.application.evidence_bundle_reader import EvidenceBundleReader
+from app.application.document_table_data_view_projector_v1 import (
+    DocumentTableDataViewProjectorV1,
+)
 from app.application.legacy_capability_projector import LegacyCapabilityProjection
 from app.application.structural_analysis_strategy import StructuralAnalysisStrategy
 from app.application.verified_snapshot_builder_v2 import VerifiedSnapshotBuilderV2
@@ -42,6 +47,8 @@ from app.domain.query_routing.analysis_directive import (
 )
 from app.domain.query_routing.hashing import canonical_sha256
 from app.domain.query_routing.route_plan import RoutePlan
+
+logger = logging.getLogger(__name__)
 
 _GOAL_ANALYSIS_KIND: dict[str, AnalysisKind] = {
     "knowledge.question_answer": "grounded_answer",
@@ -128,13 +135,7 @@ class RoutePlanAnalysisDirectiveResolver:
                 directive=None,
                 reason_codes=("ANALYSIS_ROUTE_COMPARISON_DIMENSIONS_MISSING",),
             )
-        output_shapes = (
-            ("report",)
-            if route_plan.delivery_intent.mode == "report"
-            else ("answer", "table")
-            if analysis_kind in {"comparison", "descriptive_analysis"}
-            else ("answer",)
-        )
+        output_shapes = resolve_analysis_output_shapes(route_plan, analysis_kind)
         fingerprint = canonical_sha256(
             {
                 "route_plan_id": route_plan.route_plan_id,
@@ -178,6 +179,7 @@ class AnalysisShadowRunner:
         strategy: StructuralAnalysisStrategy | None = None,
         verifier: ClaimVerifierV2 | None = None,
         snapshot_builder: VerifiedSnapshotBuilderV2 | None = None,
+        data_view_projector: DocumentTableDataViewProjectorV1 | None = None,
         delivery_shadow: DeliveryShadowObserverPort | None = None,
     ) -> None:
         self._retention_days = retention_days
@@ -193,6 +195,7 @@ class AnalysisShadowRunner:
         self._strategy = strategy or StructuralAnalysisStrategy()
         self._verifier = verifier or ClaimVerifierV2()
         self._snapshot_builder = snapshot_builder or VerifiedSnapshotBuilderV2()
+        self._data_view_projector = data_view_projector or DocumentTableDataViewProjectorV1()
         self._delivery_shadow = delivery_shadow
 
     def run(
@@ -480,11 +483,31 @@ class AnalysisShadowRunner:
             snapshot_result,
             idempotency_key=request.idempotency_key,
         )
+        verified_data_views = ()
+        if snapshot_result.snapshot is not None:
+            try:
+                verified_data_views = self._data_view_projector.project(
+                    directive,
+                    evidence,
+                    snapshot_result.snapshot,
+                )
+            except Exception:
+                # The typed table is an optional delivery shape.  Projection
+                # failure retains the compatible answer, but is never silent.
+                logger.exception(
+                    "document table data-view projection failed",
+                    extra={
+                        "request_id": route_plan.request_ref.request_id,
+                        "route_plan_id": route_plan.route_plan_id,
+                    },
+                )
+                verified_data_views = ()
         if self._delivery_shadow is not None and handoff_v2 is not None:
             self._delivery_shadow.observe_best_effort(
                 evidence=evidence,
                 handoff=handoff_v2,
                 snapshot_result=snapshot_result,
+                verified_data_views=verified_data_views,
                 locale=locale,
                 timezone=timezone,
                 observed_at=observed_at,

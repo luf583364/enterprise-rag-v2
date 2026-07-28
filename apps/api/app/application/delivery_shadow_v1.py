@@ -15,6 +15,7 @@ from app.application.evidence_citation_catalog_v1 import (
     EvidenceCitationCatalogBuilderV1,
 )
 from app.domain.agent_run.analysis_handoff import AnalysisHandoffResultV2
+from app.domain.agent_run.analysis_output import VerifiedDataViewV1
 from app.domain.agent_run.analysis_verification import AnalysisSnapshotBuildResultV2
 from app.domain.agent_run.answer_view_model import AnswerViewModelV1
 from app.domain.agent_run.delivery_v1 import (
@@ -52,6 +53,7 @@ class DeliveryShadowV1:
         evidence: GovernedEvidenceBundle,
         handoff: AnalysisHandoffResultV2,
         snapshot_result: AnalysisSnapshotBuildResultV2,
+        verified_data_views: tuple[VerifiedDataViewV1, ...] = (),
         locale: str,
         timezone: str,
         observed_at: datetime,
@@ -63,6 +65,7 @@ class DeliveryShadowV1:
                 evidence=evidence,
                 handoff=handoff,
                 snapshot_result=snapshot_result,
+                verified_data_views=verified_data_views,
                 locale=locale,
                 timezone=timezone,
                 observed_at=observed_at,
@@ -84,6 +87,7 @@ class DeliveryShadowV1:
         evidence: GovernedEvidenceBundle,
         handoff: AnalysisHandoffResultV2,
         snapshot_result: AnalysisSnapshotBuildResultV2,
+        verified_data_views: tuple[VerifiedDataViewV1, ...],
         locale: str,
         timezone: str,
         observed_at: datetime,
@@ -93,6 +97,7 @@ class DeliveryShadowV1:
         output = self._output_adapter.adapt(
             handoff,
             snapshot_result,
+            verified_data_views=verified_data_views,
             produced_at=observed_at,
         )
         snapshot = snapshot_result.snapshot

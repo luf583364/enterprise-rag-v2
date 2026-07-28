@@ -15,7 +15,7 @@ from app.schemas.events import AnswerViewEvent, DoneEvent, WarningEvent
 
 
 class DeliveryViewConflict(RuntimeError):
-    """One request attempted to publish two different final view models."""
+    """Compatibility marker for callers that still import the old exception."""
 
 
 class DeliveryViewCollectorV1:
@@ -32,13 +32,13 @@ class DeliveryViewCollectorV1:
         self._attempted = True
         if view_model.request_id != self._expected_request_id:
             self._conflict_reason = "answer view request_id does not match the stream"
-            raise DeliveryViewConflict(self._conflict_reason)
+            return
         if self._view_model is None:
             self._view_model = view_model
             return
         if self._view_model.content_hash != view_model.content_hash:
             self._conflict_reason = "conflicting answer view models for one request"
-            raise DeliveryViewConflict(self._conflict_reason)
+            return
 
     async def wrap_stream(
         self,
@@ -53,12 +53,15 @@ class DeliveryViewCollectorV1:
                 continue
             yield event
         if self._conflict_reason is not None:
-            raise DeliveryViewConflict(self._conflict_reason)
+            yield WarningEvent(
+                code="delivery_view_conflict",
+                message="structured delivery view conflicted; compatible answer retained",
+            )
         if done is None:
             return
-        if self._view_model is not None:
+        if self._view_model is not None and self._conflict_reason is None:
             yield AnswerViewEvent(view_model=self._view_model)
-        elif self._attempted:
+        elif self._attempted and self._conflict_reason is None:
             yield WarningEvent(
                 code="delivery_view_unavailable",
                 message="structured delivery view was unavailable; compatible answer retained",
