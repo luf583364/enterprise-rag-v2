@@ -43,8 +43,26 @@ describe("BadCasesPage", () => {
   it("filters the queue by status and backend category without mutating records", () => {
     expect(source).toContain("categoryFilter");
     expect(source).toContain("caseCategory(record)");
-    expect(source).toContain("statusFilter.value === \"all\"");
-    expect(source).toContain("categoryFilter.value === \"all\"");
+    expect(source).toContain('statusFilter.value === "all"');
+    expect(source).toContain('categoryFilter.value === "all"');
+  });
+
+  it("paginates queue records and automatic candidates in independent five-item pages", () => {
+    expect(source).toContain("const CASE_PAGE_SIZE = 5");
+    expect(source).toContain("const queuePage = ref(1)");
+    expect(source).toContain("const candidatePage = ref(1)");
+    expect(source).toContain("visibleRecords.value.slice(start, start + CASE_PAGE_SIZE)");
+    expect(source).toContain("candidates.value.slice(start, start + CASE_PAGE_SIZE)");
+    expect(source).toContain('v-for="record in paginatedRecords"');
+    expect(source).toContain('v-for="item in paginatedCandidates"');
+    expect(source).toContain('aria-label="问题队列分页"');
+    expect(source).toContain('aria-label="自动候选分页"');
+  });
+
+  it("resets queue pagination after filters change and selects the first visible case", () => {
+    expect(source).toContain("watch([statusFilter, categoryFilter]");
+    expect(source).toContain("queuePage.value = 1");
+    expect(source).toContain("selectedCaseId.value = paginatedRecords.value[0]?.case_id ?? null");
   });
 
   it("keeps the queue heading separate from its filters", () => {

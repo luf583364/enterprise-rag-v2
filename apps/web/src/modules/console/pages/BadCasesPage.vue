@@ -34,6 +34,9 @@ const candidatesLoaded = ref(false);
 const captureCandidate = ref<BadCandidate | null>(null);
 const captureError = ref("");
 const capturingCandidate = ref(false);
+const CASE_PAGE_SIZE = 5;
+const queuePage = ref(1);
+const candidatePage = ref(1);
 
 const reviewForm = ref({
   label: "",
@@ -99,12 +102,34 @@ const visibleRecords = computed(() => {
   );
 });
 
+const queueTotalPages = computed(() =>
+  Math.max(1, Math.ceil(visibleRecords.value.length / CASE_PAGE_SIZE)),
+);
+const candidateTotalPages = computed(() =>
+  Math.max(1, Math.ceil(candidates.value.length / CASE_PAGE_SIZE)),
+);
+const paginatedRecords = computed(() => {
+  const start = (queuePage.value - 1) * CASE_PAGE_SIZE;
+  return visibleRecords.value.slice(start, start + CASE_PAGE_SIZE);
+});
+const paginatedCandidates = computed(() => {
+  const start = (candidatePage.value - 1) * CASE_PAGE_SIZE;
+  return candidates.value.slice(start, start + CASE_PAGE_SIZE);
+});
+
 const selectedCase = computed(
-  () => records.value.find((record) => record.case_id === selectedCaseId.value) ?? visibleRecords.value[0] ?? null,
+  () =>
+    records.value.find((record) => record.case_id === selectedCaseId.value) ??
+    visibleRecords.value[0] ??
+    null,
 );
 
-const pendingCount = computed(() => records.value.filter((record) => record.status === "pending").length);
-const promotedCount = computed(() => records.value.filter((record) => record.status === "promoted").length);
+const pendingCount = computed(
+  () => records.value.filter((record) => record.status === "pending").length,
+);
+const promotedCount = computed(
+  () => records.value.filter((record) => record.status === "promoted").length,
+);
 const capturedRequestIds = computed(
   () =>
     new Set(
@@ -158,12 +183,36 @@ watch(
       return;
     }
     reviewForm.value.label = record.label;
-    reviewForm.value.rootCause = metadataString(record.metadata.target_module) || inferRootCause(record);
+    reviewForm.value.rootCause =
+      metadataString(record.metadata.target_module) || inferRootCause(record);
     reviewForm.value.expectedAnswer = metadataString(record.metadata.expected_answer);
     reviewForm.value.note = metadataString(record.metadata.review_note);
     promoteMessage.value = "";
   },
   { immediate: true },
+);
+
+watch([statusFilter, categoryFilter], () => {
+  queuePage.value = 1;
+  selectedCaseId.value = paginatedRecords.value[0]?.case_id ?? null;
+});
+
+watch(
+  () => visibleRecords.value.length,
+  () => {
+    if (queuePage.value > queueTotalPages.value) {
+      setQueuePage(queueTotalPages.value);
+    }
+  },
+);
+
+watch(
+  () => candidates.value.length,
+  () => {
+    if (candidatePage.value > candidateTotalPages.value) {
+      setCandidatePage(candidateTotalPages.value);
+    }
+  },
 );
 
 onMounted(() => {
@@ -178,13 +227,25 @@ async function loadPage(): Promise<void> {
     selectedCaseId.value = visibleRecords.value[0]?.case_id ?? records.value[0]?.case_id ?? null;
     pageState.value = "ready";
   } catch (error) {
-    pageState.value = isConsoleApiError(error) && error.kind === "permission-denied" ? "permission-denied" : "error";
+    pageState.value =
+      isConsoleApiError(error) && error.kind === "permission-denied"
+        ? "permission-denied"
+        : "error";
     errorMessage.value = error instanceof Error ? error.message : "加载 Bad Case 失败。";
   }
 }
 
 function selectCase(record: BadCaseRecord): void {
   selectedCaseId.value = record.case_id;
+}
+
+function setQueuePage(page: number): void {
+  queuePage.value = Math.min(Math.max(page, 1), queueTotalPages.value);
+  selectedCaseId.value = paginatedRecords.value[0]?.case_id ?? null;
+}
+
+function setCandidatePage(page: number): void {
+  candidatePage.value = Math.min(Math.max(page, 1), candidateTotalPages.value);
 }
 
 async function promoteSelected(): Promise<void> {
@@ -266,6 +327,11 @@ async function saveReview(options: { silent?: boolean } = {}): Promise<BadCaseRe
 
 function switchTab(tab: "queue" | "candidates"): void {
   activeTab.value = tab;
+  if (tab === "queue") {
+    setQueuePage(1);
+  } else {
+    setCandidatePage(1);
+  }
   if (tab === "candidates" && !candidatesLoaded.value) {
     void loadCandidates();
   }
@@ -307,6 +373,7 @@ async function submitCandidateCapture(): Promise<void> {
     upsertRecord(captured);
     selectedCaseId.value = captured.case_id;
     activeTab.value = "queue";
+    queuePage.value = 1;
     pageState.value = "ready";
     promoteMessage.value = "已收入问题样本队列，补充正确结果后可继续提升或驳回。";
     captureCandidate.value = null;
@@ -345,10 +412,13 @@ async function loadCandidates(): Promise<void> {
   candidatesState.value = "loading";
   try {
     candidates.value = await getBadCandidates();
+    candidatePage.value = 1;
     candidatesState.value = candidates.value.length ? "ready" : "empty";
   } catch (error) {
     candidatesState.value =
-      isConsoleApiError(error) && error.kind === "permission-denied" ? "permission-denied" : "error";
+      isConsoleApiError(error) && error.kind === "permission-denied"
+        ? "permission-denied"
+        : "error";
   }
 }
 
@@ -375,7 +445,9 @@ function rootCauseLabel(value: string): string {
 }
 
 function labelOptionsWithCurrent(current: string): Array<{ value: string; label: string }> {
-  const options: Array<{ value: string; label: string }> = knownLabelOptions.map((option) => ({ ...option }));
+  const options: Array<{ value: string; label: string }> = knownLabelOptions.map((option) => ({
+    ...option,
+  }));
   if (current && !options.some((option) => option.value === current)) {
     options.push({ value: current, label: "现有问题类型" });
   }
@@ -450,7 +522,11 @@ function caseCategory(record: BadCaseRecord): string {
   const explicit = metadataString(record.metadata.target_module);
   if (explicit) return explicit;
   const terminalStage = metadataString(record.metadata.terminal_stage);
-  if (terminalStage === "routing" || terminalStage === "authorization" || terminalStage === "execution") {
+  if (
+    terminalStage === "routing" ||
+    terminalStage === "authorization" ||
+    terminalStage === "execution"
+  ) {
     return terminalStage;
   }
   return inferRootCause(record);
@@ -514,9 +590,7 @@ function inferRootCause(record: BadCaseRecord): string {
       <span>{{ errorMessage }}</span>
       <button type="button" class="ghost" @click="loadPage">重试</button>
     </section>
-    <section v-else-if="pageState === 'empty'" class="state-panel">
-      暂无待处理问题样本。
-    </section>
+    <section v-else-if="pageState === 'empty'" class="state-panel">暂无待处理问题样本。</section>
 
     <template v-else>
       <section class="case-hero">
@@ -540,10 +614,18 @@ function inferRootCause(record: BadCaseRecord): string {
       <div class="workbench">
         <section class="panel queue-panel">
           <div class="tab-switch" role="tablist" aria-label="问题样本视图切换">
-            <button type="button" :class="{ active: activeTab === 'queue' }" @click="switchTab('queue')">
+            <button
+              type="button"
+              :class="{ active: activeTab === 'queue' }"
+              @click="switchTab('queue')"
+            >
               队列
             </button>
-            <button type="button" :class="{ active: activeTab === 'candidates' }" @click="switchTab('candidates')">
+            <button
+              type="button"
+              :class="{ active: activeTab === 'candidates' }"
+              @click="switchTab('candidates')"
+            >
               候选
             </button>
           </div>
@@ -572,7 +654,7 @@ function inferRootCause(record: BadCaseRecord): string {
 
             <div class="case-list">
               <button
-                v-for="record in visibleRecords"
+                v-for="record in paginatedRecords"
                 :key="record.case_id"
                 type="button"
                 class="case-row"
@@ -582,12 +664,36 @@ function inferRootCause(record: BadCaseRecord): string {
                 <span class="case-status-dot" :class="record.status" />
                 <div>
                   <strong>{{ record.query }}</strong>
-                  <small>{{ rootCauseLabel(caseCategory(record)) }} · {{ formatTime(record.created_at) }}</small>
+                  <small
+                    >{{ rootCauseLabel(caseCategory(record)) }} ·
+                    {{ formatTime(record.created_at) }}</small
+                  >
                 </div>
-                <StatusBadge :tone="statusTone(record.status)">{{ statusLabel(record.status) }}</StatusBadge>
+                <StatusBadge :tone="statusTone(record.status)">{{
+                  statusLabel(record.status)
+                }}</StatusBadge>
               </button>
               <div v-if="!visibleRecords.length" class="empty-inline">当前筛选下没有记录。</div>
             </div>
+            <nav v-if="visibleRecords.length" class="list-pagination" aria-label="问题队列分页">
+              <button
+                type="button"
+                class="ghost compact"
+                :disabled="queuePage === 1"
+                @click="setQueuePage(queuePage - 1)"
+              >
+                上一页
+              </button>
+              <span>第 {{ queuePage }} / {{ queueTotalPages }} 页</span>
+              <button
+                type="button"
+                class="ghost compact"
+                :disabled="queuePage === queueTotalPages"
+                @click="setQueuePage(queuePage + 1)"
+              >
+                下一页
+              </button>
+            </nav>
           </div>
 
           <div v-else class="queue-tab-panel">
@@ -600,16 +706,27 @@ function inferRootCause(record: BadCaseRecord): string {
 
             <div class="case-list">
               <div v-if="candidatesState === 'loading'" class="empty-inline">加载候选中...</div>
-              <div v-else-if="candidatesState === 'error'" class="empty-inline">候选接口不可用。</div>
+              <div v-else-if="candidatesState === 'error'" class="empty-inline">
+                候选接口不可用。
+              </div>
               <template v-else>
-                <article v-for="item in candidates" :key="item.request_id" class="case-row">
+                <article
+                  v-for="item in paginatedCandidates"
+                  :key="item.request_id"
+                  class="case-row"
+                >
                   <span class="case-status-dot" />
                   <div>
                     <strong>{{ candidateTitle(item) }}</strong>
-                    <small>{{ candidateReasonLabel(item.candidate_reason) }} · {{ formatTime(item.ts) }}</small>
+                    <small
+                      >{{ candidateReasonLabel(item.candidate_reason) }} ·
+                      {{ formatTime(item.ts) }}</small
+                    >
                   </div>
                   <div class="candidate-actions">
-                    <StatusBadge tone="warning">{{ candidateReasonLabel(item.candidate_reason) }}</StatusBadge>
+                    <StatusBadge tone="warning">{{
+                      candidateReasonLabel(item.candidate_reason)
+                    }}</StatusBadge>
                     <button
                       type="button"
                       class="ghost compact"
@@ -623,6 +740,29 @@ function inferRootCause(record: BadCaseRecord): string {
                 <div v-if="!candidates.length" class="empty-inline">当前没有自动筛选出的候选。</div>
               </template>
             </div>
+            <nav
+              v-if="candidatesState === 'ready' && candidates.length"
+              class="list-pagination"
+              aria-label="自动候选分页"
+            >
+              <button
+                type="button"
+                class="ghost compact"
+                :disabled="candidatePage === 1"
+                @click="setCandidatePage(candidatePage - 1)"
+              >
+                上一页
+              </button>
+              <span>第 {{ candidatePage }} / {{ candidateTotalPages }} 页</span>
+              <button
+                type="button"
+                class="ghost compact"
+                :disabled="candidatePage === candidateTotalPages"
+                @click="setCandidatePage(candidatePage + 1)"
+              >
+                下一页
+              </button>
+            </nav>
           </div>
         </section>
 
@@ -630,7 +770,9 @@ function inferRootCause(record: BadCaseRecord): string {
           <template v-if="selectedCase">
             <div class="case-head">
               <div>
-                <StatusBadge :tone="statusTone(selectedCase.status)">{{ statusLabel(selectedCase.status) }}</StatusBadge>
+                <StatusBadge :tone="statusTone(selectedCase.status)">{{
+                  statusLabel(selectedCase.status)
+                }}</StatusBadge>
                 <h2>{{ selectedCase.query }}</h2>
                 <p>{{ selectedCase.case_id }}</p>
               </div>
@@ -681,11 +823,19 @@ function inferRootCause(record: BadCaseRecord): string {
               </label>
               <label class="span-2">
                 正确结果
-                <textarea v-model="reviewForm.expectedAnswer" rows="4" placeholder="写下希望系统给出的正确回答或关键判定。提升前必须填写。" />
+                <textarea
+                  v-model="reviewForm.expectedAnswer"
+                  rows="4"
+                  placeholder="写下希望系统给出的正确回答或关键判定。提升前必须填写。"
+                />
               </label>
               <label class="span-2">
                 复核备注
-                <textarea v-model="reviewForm.note" rows="4" placeholder="记录人工判断、复现方式、期望修复路径" />
+                <textarea
+                  v-model="reviewForm.note"
+                  rows="4"
+                  placeholder="记录人工判断、复现方式、期望修复路径"
+                />
               </label>
             </div>
 
@@ -698,7 +848,9 @@ function inferRootCause(record: BadCaseRecord): string {
                 <button
                   type="button"
                   class="ghost"
-                  :disabled="selectedCase.status !== 'pending' || savingReview || rejecting || promoting"
+                  :disabled="
+                    selectedCase.status !== 'pending' || savingReview || rejecting || promoting
+                  "
                   @click="saveReview()"
                 >
                   {{ savingReview ? "保存中..." : "保存标注" }}
@@ -706,7 +858,9 @@ function inferRootCause(record: BadCaseRecord): string {
                 <button
                   type="button"
                   class="ghost"
-                  :disabled="selectedCase.status !== 'pending' || savingReview || rejecting || promoting"
+                  :disabled="
+                    selectedCase.status !== 'pending' || savingReview || rejecting || promoting
+                  "
                   @click="rejectSelected"
                 >
                   {{ rejecting ? "驳回中..." : "驳回" }}
@@ -749,7 +903,9 @@ function inferRootCause(record: BadCaseRecord): string {
 
             <div class="backend-gap">
               <strong>后续治理字段</strong>
-              <p>训练集分区、样本权重、多轮迁移和指标汇总仍由后端契约提供；当前页面不会在前端伪造这些数据。</p>
+              <p>
+                训练集分区、样本权重、多轮迁移和指标汇总仍由后端契约提供；当前页面不会在前端伪造这些数据。
+              </p>
             </div>
           </template>
         </aside>
@@ -784,7 +940,11 @@ function inferRootCause(record: BadCaseRecord): string {
             </label>
             <label class="span-2">
               正确结果
-              <textarea v-model="captureForm.expectedAnswer" rows="4" placeholder="可先留空，进入队列后在提升前补齐。" />
+              <textarea
+                v-model="captureForm.expectedAnswer"
+                rows="4"
+                placeholder="可先留空，进入队列后在提升前补齐。"
+              />
             </label>
             <label class="span-2">
               备注
@@ -798,7 +958,9 @@ function inferRootCause(record: BadCaseRecord): string {
             <button
               type="button"
               class="primary"
-              :disabled="capturingCandidate || !captureForm.label.trim() || !captureForm.targetModule.trim()"
+              :disabled="
+                capturingCandidate || !captureForm.label.trim() || !captureForm.targetModule.trim()
+              "
               @click="submitCandidateCapture"
             >
               {{ capturingCandidate ? "收入中..." : "收入队列" }}
@@ -1024,6 +1186,23 @@ label {
   min-height: 0;
   overflow: auto;
   padding-right: 2px;
+}
+
+.list-pagination {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--console-border);
+}
+
+.list-pagination span {
+  color: var(--console-text-secondary);
+  font-size: 12px;
+  white-space: nowrap;
 }
 
 .case-row {
