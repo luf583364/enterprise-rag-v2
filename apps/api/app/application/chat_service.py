@@ -31,6 +31,8 @@ from app.application.answer_service import (
     query_with_resolved_period,
 )
 from app.application.business_service import BusinessService
+from app.application.context_budget_shadow import compile_context_budget_shadow
+from app.application.context_quality_cutover import ContextQualityCutover
 from app.application.db_service import DbService
 from app.application.execution_evidence_shadow import (
     CapturedCapabilityResult,
@@ -61,7 +63,11 @@ from app.domain.context.rewriter import QueryRewriter
 from app.domain.context.models import ContextResolution
 from app.domain.context.resolver import resolve_context
 from app.domain.context.tool import ConversationContextTool
-from app.domain.context.working_memory import select_working_memory
+from app.domain.context.working_memory import (
+    WorkingMemorySelection,
+    enforce_working_memory_budget,
+    select_working_memory,
+)
 from app.domain.context.window import select_memory_window
 from app.domain.db.models import DbResultDTO
 from app.domain.db.table_presentation import present_db_result
@@ -268,6 +274,7 @@ async def run_chat_stream(
     execution_evidence_shadow: ExecutionEvidenceShadow | None = None,
     delivery_view_consumer: Callable[[AnswerViewModelV1], None] | None = None,
     delivery_view_attempted: Callable[[], None] | None = None,
+    context_quality_cutover: ContextQualityCutover | None = None,
 ) -> AsyncIterator[BaseModel]:
     request_started = time.monotonic()
     envelope_request_id = (
@@ -727,6 +734,26 @@ async def run_chat_stream(
             else "unavailable"
         ),
     )
+    cutover_decision = (
+        context_quality_cutover.decide(subject_id=request.session_id or request_id)
+        if context_quality_cutover is not None
+        else None
+    )
+    use_budget_assembly = (
+        cutover_decision.selected_path == "budget_v1"
+        if cutover_decision is not None
+        else _context_budget_assembly_enabled()
+    )
+    observe_budget_assembly = (
+        cutover_decision.observe_budget_v1 if cutover_decision is not None else use_budget_assembly
+    )
+    if cutover_decision is not None:
+        query_log.context_rollout_mode = cutover_decision.requested_mode
+        query_log.context_selected_assembly = cutover_decision.selected_path
+        query_log.context_rollout_bucket = cutover_decision.canary_bucket
+        query_log.context_quality_gate_id = cutover_decision.gate_id or ""
+        query_log.context_quality_gate_passed = cutover_decision.gate_passed
+        query_log.context_rollout_reason_codes = list(cutover_decision.reason_codes)
     show_retrieval_progress = (
         request.stream if emit_retrieval_progress is None else emit_retrieval_progress
     )
@@ -738,18 +765,21 @@ async def run_chat_stream(
 
     try:
         memory_started, memory_start_ts = shared_memory_span or _start_span()
+        memory_config = _working_memory_config()
         if shared_packet is not None:
             rag_context = RagConversationContextAdapter().adapt(shared_packet)
             history = rag_context.recent_window
-            memory = rag_context.selected_turns
             plan = rag_context.query_plan
-            memory_total_turns = shared_packet.total_turns
-            memory_selected_turns = shared_packet.selected_count
-            memory_selection_mode = shared_packet.selection_mode
-            memory_tokens = shared_packet.memory_tokens
-            memory_relevance_reason = shared_packet.relevance_reason
+            selection = WorkingMemorySelection(
+                selected_turns=list(rag_context.selected_turns),
+                total_turns=shared_packet.total_turns,
+                selected_count=shared_packet.selected_count,
+                selection_mode=shared_packet.selection_mode,
+                relevance_reason=shared_packet.relevance_reason,
+                memory_summary="",
+                memory_tokens=shared_packet.memory_tokens,
+            )
         else:
-            memory_config = _working_memory_config()
             history = select_memory_window(
                 request.history,
                 max_rounds=_memory_rounds(memory_config),
@@ -759,17 +789,46 @@ async def run_chat_stream(
                 history,
                 config=memory_config,
             )
-            memory = selection.selected_turns
-            memory_total_turns = selection.total_turns
-            memory_selected_turns = selection.selected_count
-            memory_selection_mode = selection.selection_mode
-            memory_tokens = selection.memory_tokens
-            memory_relevance_reason = selection.relevance_reason
+
+        memory_assembly_plan = None
+        if observe_budget_assembly:
+            try:
+                bounded_selection, memory_assembly_plan = enforce_working_memory_budget(
+                    selection,
+                    max_memory_tokens=_memory_token_budget(memory_config),
+                )
+            except Exception:
+                if cutover_decision is None:
+                    raise
+                use_budget_assembly = False
+                query_log.context_selected_assembly = "legacy"
+                query_log.context_rollout_fallback = True
+                query_log.context_rollout_reason_codes.extend(
+                    ("BUDGET_V1_MEMORY_ASSEMBLY_FAILED", "LEGACY_FALLBACK")
+                )
+            else:
+                if use_budget_assembly:
+                    selection = bounded_selection
+        memory = selection.selected_turns
+        memory_total_turns = selection.total_turns
+        memory_selected_turns = selection.selected_count
+        memory_selection_mode = selection.selection_mode
+        memory_tokens = selection.memory_tokens
+        memory_relevance_reason = selection.relevance_reason
 
         query_log.working_memory_total_turns = memory_total_turns
         query_log.working_memory_selected_turns = memory_selected_turns
         query_log.working_memory_selection_mode = memory_selection_mode
         query_log.working_memory_tokens = memory_tokens
+        if memory_assembly_plan is not None:
+            query_log.context_memory_allocated_tokens = memory_assembly_plan.budget_tokens
+            query_log.context_memory_used_tokens = (
+                memory_assembly_plan.selected_tokens
+                if use_budget_assembly
+                else selection.memory_tokens
+            )
+            query_log.context_memory_dropped_blocks = memory_assembly_plan.dropped_count
+            query_log.context_memory_drop_reason_codes = list(memory_assembly_plan.reason_codes)
         memory_attributes: dict[str, Any] = {
             "total_turns": memory_total_turns,
             "selected_turns": memory_selected_turns,
@@ -777,6 +836,18 @@ async def run_chat_stream(
             "memory_tokens": memory_tokens,
             "relevance_reason": memory_relevance_reason,
         }
+        if memory_assembly_plan is not None:
+            memory_attributes.update(
+                {
+                    "context_assembly_schema": memory_assembly_plan.schema_version,
+                    "context_assembly_budget_tokens": memory_assembly_plan.budget_tokens,
+                    "context_assembly_selected_blocks": memory_assembly_plan.selected_count,
+                    "context_assembly_dropped_blocks": memory_assembly_plan.dropped_count,
+                    "context_assembly_overflow": memory_assembly_plan.overflow,
+                    "context_assembly_reason_codes": ",".join(memory_assembly_plan.reason_codes),
+                    "context_assembly_applied": use_budget_assembly,
+                }
+            )
         if memory_comparison is not None:
             memory_attributes.update(
                 {
@@ -1153,6 +1224,17 @@ async def run_chat_stream(
         query_log.query_type = slots.query_type
         query_class = classify_query(router_query, slots=slots)
         query_log.semantic_query_type = query_class.query_type
+        _observe_context_budget_shadow(
+            sink,
+            query_log=query_log,
+            request_id=request_id,
+            query=router_query,
+            query_type=query_class.query_type,
+            memory_tokens=memory_tokens,
+            total_memory_turns=memory_total_turns,
+            selected_memory_turns=memory_selected_turns,
+            release_id=release_id,
+        )
         legacy_route_started = time.monotonic()
         legacy_decision = decide_route(
             router_query,
@@ -1262,6 +1344,8 @@ async def run_chat_stream(
                 ),
                 period_end=(execution_intent.period_end if execution_intent is not None else None),
                 capability_result_observer=capture_shadow_result,
+                context_assembly_enabled=use_budget_assembly,
+                observe_context_assembly=observe_budget_assembly,
             ):
                 query_log.observe(event)
                 yield event
@@ -1299,6 +1383,8 @@ async def run_chat_stream(
                 ),
                 period_end=(execution_intent.period_end if execution_intent is not None else None),
                 capability_result_observer=capture_shadow_result,
+                context_assembly_enabled=use_budget_assembly,
+                observe_context_assembly=observe_budget_assembly,
             ):
                 query_log.observe(event)
                 yield event
@@ -1337,6 +1423,12 @@ async def run_chat_stream(
                     else {}
                 ),
             },
+            release_id=release_id,
+        )
+        _record_context_quality_trace(
+            sink,
+            query_log=query_log,
+            request_id=request_id,
             release_id=release_id,
         )
         _record_lineage(
@@ -1405,6 +1497,37 @@ class _QueryLogState:
     working_memory_selected_turns: int = 0
     working_memory_selection_mode: str = ""
     working_memory_tokens: int = 0
+    context_budget_schema: str = ""
+    context_budget_shadow: bool = False
+    context_model_limit_tokens: int = 0
+    context_output_reserve_tokens: int = 0
+    context_safety_margin_tokens: int = 0
+    context_available_input_tokens: int = 0
+    context_query_tokens: int = 0
+    context_memory_budget_tokens: int = 0
+    context_evidence_budget_tokens: int = 0
+    context_estimated_input_tokens: int = 0
+    context_budget_overflow: bool = False
+    context_budget_reason_codes: list[str] = field(default_factory=list)
+    context_rollout_mode: str = ""
+    context_selected_assembly: str = ""
+    context_rollout_bucket: int = 0
+    context_quality_gate_id: str = ""
+    context_quality_gate_passed: bool = False
+    context_rollout_fallback: bool = False
+    context_rollout_reason_codes: list[str] = field(default_factory=list)
+    context_query_allocated_tokens: int = 0
+    context_query_used_tokens: int = 0
+    context_memory_allocated_tokens: int = 0
+    context_memory_used_tokens: int = 0
+    context_memory_dropped_blocks: int = 0
+    context_memory_drop_reason_codes: list[str] = field(default_factory=list)
+    context_evidence_allocated_tokens: int = 0
+    context_evidence_used_tokens: int = 0
+    context_evidence_dropped_blocks: int = 0
+    context_evidence_drop_reason_codes: list[str] = field(default_factory=list)
+    context_output_allocated_tokens: int = 0
+    context_output_used_tokens: int = 0
     db_query_id: str | None = None
     table_fact_hits: int = 0
     vector_hits: int = 0
@@ -1472,6 +1595,37 @@ class _QueryLogState:
             working_memory_selected_turns=self.working_memory_selected_turns,
             working_memory_selection_mode=self.working_memory_selection_mode,
             working_memory_tokens=self.working_memory_tokens,
+            context_budget_schema=self.context_budget_schema,
+            context_budget_shadow=self.context_budget_shadow,
+            context_model_limit_tokens=self.context_model_limit_tokens,
+            context_output_reserve_tokens=self.context_output_reserve_tokens,
+            context_safety_margin_tokens=self.context_safety_margin_tokens,
+            context_available_input_tokens=self.context_available_input_tokens,
+            context_query_tokens=self.context_query_tokens,
+            context_memory_budget_tokens=self.context_memory_budget_tokens,
+            context_evidence_budget_tokens=self.context_evidence_budget_tokens,
+            context_estimated_input_tokens=self.context_estimated_input_tokens,
+            context_budget_overflow=self.context_budget_overflow,
+            context_budget_reason_codes=self.context_budget_reason_codes,
+            context_rollout_mode=self.context_rollout_mode,
+            context_selected_assembly=self.context_selected_assembly,
+            context_rollout_bucket=self.context_rollout_bucket,
+            context_quality_gate_id=self.context_quality_gate_id,
+            context_quality_gate_passed=self.context_quality_gate_passed,
+            context_rollout_fallback=self.context_rollout_fallback,
+            context_rollout_reason_codes=self.context_rollout_reason_codes,
+            context_query_allocated_tokens=self.context_query_allocated_tokens,
+            context_query_used_tokens=self.context_query_used_tokens,
+            context_memory_allocated_tokens=self.context_memory_allocated_tokens,
+            context_memory_used_tokens=self.context_memory_used_tokens,
+            context_memory_dropped_blocks=self.context_memory_dropped_blocks,
+            context_memory_drop_reason_codes=self.context_memory_drop_reason_codes,
+            context_evidence_allocated_tokens=self.context_evidence_allocated_tokens,
+            context_evidence_used_tokens=self.context_evidence_used_tokens,
+            context_evidence_dropped_blocks=self.context_evidence_dropped_blocks,
+            context_evidence_drop_reason_codes=self.context_evidence_drop_reason_codes,
+            context_output_allocated_tokens=self.context_output_allocated_tokens,
+            context_output_used_tokens=self.context_output_used_tokens,
             kb_id=self.kb_id,
             release_id=self.release_id,
             db_query_id=self.db_query_id,
@@ -1532,11 +1686,16 @@ def _observe_answer_usage(query_log: _QueryLogState | None, result: AnswerStream
         query_log.max_output_tokens,
         _nonnegative_int(result.max_output_tokens),
     )
+    query_log.context_output_allocated_tokens = max(
+        query_log.context_output_allocated_tokens,
+        _nonnegative_int(result.max_output_tokens),
+    )
     usage = result.usage
     if not isinstance(usage, dict):
         return
     query_log.prompt_tokens += _nonnegative_int(usage.get("prompt_tokens"))
     query_log.completion_tokens += _nonnegative_int(usage.get("completion_tokens"))
+    query_log.context_output_used_tokens += _nonnegative_int(usage.get("completion_tokens"))
     query_log.reasoning_tokens += _nonnegative_int(usage.get("reasoning_tokens"))
     if _nonnegative_int(usage.get("continuation_count")) > 0:
         reason = "ANSWER_CONTINUED_AFTER_LENGTH"
@@ -1550,6 +1709,31 @@ def _observe_answer_usage(query_log: _QueryLogState | None, result: AnswerStream
     if isinstance(finish_reason, str) and finish_reason:
         if finish_reason == "length" or query_log.finish_reason != "length":
             query_log.finish_reason = finish_reason
+
+
+def _observe_context_assembly_result(
+    query_log: _QueryLogState | None,
+    result: AnswerStream,
+) -> None:
+    if query_log is None:
+        return
+    plan = result.context_assembly_plan
+    if plan is not None:
+        query_log.context_evidence_allocated_tokens += plan.budget_tokens
+        query_log.context_evidence_used_tokens += plan.selected_tokens
+        query_log.context_evidence_dropped_blocks += plan.dropped_count
+        for reason in plan.reason_codes:
+            if reason not in query_log.context_evidence_drop_reason_codes:
+                query_log.context_evidence_drop_reason_codes.append(reason)
+    fallback_reason = result.context_assembly_fallback_reason
+    if fallback_reason:
+        query_log.context_selected_assembly = "legacy"
+        query_log.context_rollout_fallback = True
+        for reason in (fallback_reason, "LEGACY_FALLBACK"):
+            if reason not in query_log.context_rollout_reason_codes:
+                query_log.context_rollout_reason_codes.append(reason)
+    elif result.context_assembly_applied:
+        query_log.context_selected_assembly = "budget_v1"
 
 
 def _nonnegative_int(value: Any) -> int:
@@ -1785,6 +1969,15 @@ def _shared_context_tool_enabled() -> bool:
 
     try:
         return bool(getattr(get_settings().flags, "shared_context_tool", False))
+    except Exception:
+        return False
+
+
+def _context_budget_assembly_enabled() -> bool:
+    """Keep budget-driven context selection independently reversible."""
+
+    try:
+        return bool(getattr(get_settings().flags, "context_budget_assembly", False))
     except Exception:
         return False
 
@@ -2044,6 +2237,112 @@ def _answer_strategy_config() -> Mapping[str, Any]:
         return {}
 
 
+def _observe_context_budget_shadow(
+    sink: ObservabilitySink,
+    *,
+    query_log: _QueryLogState,
+    request_id: str,
+    query: str,
+    query_type: str,
+    memory_tokens: int,
+    total_memory_turns: int,
+    selected_memory_turns: int,
+    release_id: str | None,
+) -> None:
+    """Compile safe budget telemetry without affecting the live request path."""
+
+    try:
+        enabled = bool(get_settings().flags.context_budget_compiler)
+    except Exception:
+        return None
+    if not enabled:
+        return None
+
+    started, start_ts = _start_span()
+    try:
+        config = get_app_config()
+        plan = compile_context_budget_shadow(
+            enabled=True,
+            request_id=request_id,
+            workspace_trace_id=query_log.workspace_trace_id,
+            query_type=query_type,
+            query=query,
+            memory_tokens=memory_tokens,
+            total_memory_turns=total_memory_turns,
+            selected_memory_turns=selected_memory_turns,
+            query_policy=config.query_policy,
+            generation=config.generation,
+            context=config.context,
+            working_memory=config.working_memory,
+        )
+        if plan is None:
+            return None
+
+        query_log.context_budget_schema = plan.schema_version
+        query_log.context_budget_shadow = plan.shadow
+        query_log.context_model_limit_tokens = plan.model_context_limit_tokens
+        query_log.context_output_reserve_tokens = plan.output_reserve_tokens
+        query_log.context_safety_margin_tokens = plan.safety_margin_tokens
+        query_log.context_available_input_tokens = plan.available_input_tokens
+        query_log.context_query_tokens = plan.query_tokens
+        query_log.context_memory_budget_tokens = plan.memory_budget_tokens
+        query_log.context_evidence_budget_tokens = plan.evidence_budget_tokens
+        query_log.context_estimated_input_tokens = plan.estimated_input_tokens
+        query_log.context_budget_overflow = plan.overflow
+        query_log.context_budget_reason_codes = list(plan.reason_codes)
+        query_log.context_query_allocated_tokens = plan.query_tokens
+        query_log.context_query_used_tokens = plan.query_tokens
+        query_log.context_output_allocated_tokens = plan.output_reserve_tokens
+        if query_log.context_memory_allocated_tokens == 0:
+            query_log.context_memory_allocated_tokens = plan.memory_budget_tokens
+        if query_log.context_memory_used_tokens == 0:
+            query_log.context_memory_used_tokens = plan.memory_tokens
+        if query_log.context_evidence_allocated_tokens == 0:
+            query_log.context_evidence_allocated_tokens = plan.evidence_budget_tokens
+        _finish_span(
+            sink,
+            request_id=request_id,
+            name="context.budget.shadow",
+            start_ts=start_ts,
+            started=started,
+            attributes={
+                "schema_version": plan.schema_version,
+                "shadow": plan.shadow,
+                "query_type": plan.query_type,
+                "model_context_limit_tokens": plan.model_context_limit_tokens,
+                "output_reserve_tokens": plan.output_reserve_tokens,
+                "safety_margin_tokens": plan.safety_margin_tokens,
+                "available_input_tokens": plan.available_input_tokens,
+                "query_tokens": plan.query_tokens,
+                "memory_tokens": plan.memory_tokens,
+                "memory_budget_tokens": plan.memory_budget_tokens,
+                "evidence_budget_tokens": plan.evidence_budget_tokens,
+                "configured_evidence_budget_tokens": (plan.configured_evidence_budget_tokens),
+                "estimated_input_tokens": plan.estimated_input_tokens,
+                "selected_memory_turns": plan.selected_memory_turns,
+                "dropped_memory_turns": plan.dropped_memory_turns,
+                "overflow": plan.overflow,
+                "reason_codes": ",".join(plan.reason_codes),
+            },
+            release_id=release_id,
+        )
+    except Exception as exc:
+        _finish_span(
+            sink,
+            request_id=request_id,
+            name="context.budget.shadow",
+            start_ts=start_ts,
+            started=started,
+            attributes={
+                "shadow": True,
+                "error_type": type(exc).__name__,
+            },
+            release_id=release_id,
+            status="error",
+        )
+    return None
+
+
 def _generation_config() -> Mapping[str, Any]:
     try:
         return get_app_config().generation
@@ -2060,6 +2359,60 @@ def _memory_rounds(config: Mapping[str, Any]) -> int:
     except (TypeError, ValueError, OverflowError):
         return 5
     return parsed if parsed > 0 else 5
+
+
+def _memory_token_budget(config: Mapping[str, Any]) -> int:
+    value = config.get("max_memory_tokens", 4000)
+    if isinstance(value, bool):
+        return 4000
+    try:
+        parsed = int(value)
+    except (TypeError, ValueError, OverflowError):
+        return 4000
+    return parsed if parsed > 0 else 4000
+
+
+def _record_context_quality_trace(
+    sink: ObservabilitySink,
+    *,
+    query_log: _QueryLogState,
+    request_id: str,
+    release_id: str | None,
+) -> None:
+    """Record only bounded rollout/budget diagnostics after final answer use."""
+
+    if not query_log.context_rollout_mode:
+        return
+    started, start_ts = _start_span()
+    _finish_span(
+        sink,
+        request_id=request_id,
+        name="context.quality.cutover",
+        start_ts=start_ts,
+        started=started,
+        attributes={
+            "rollout_mode": query_log.context_rollout_mode,
+            "selected_assembly": query_log.context_selected_assembly,
+            "canary_bucket": query_log.context_rollout_bucket,
+            "quality_gate_id": query_log.context_quality_gate_id,
+            "quality_gate_passed": query_log.context_quality_gate_passed,
+            "fallback": query_log.context_rollout_fallback,
+            "rollout_reason_codes": ",".join(query_log.context_rollout_reason_codes),
+            "query_allocated_tokens": query_log.context_query_allocated_tokens,
+            "query_used_tokens": query_log.context_query_used_tokens,
+            "memory_allocated_tokens": query_log.context_memory_allocated_tokens,
+            "memory_used_tokens": query_log.context_memory_used_tokens,
+            "memory_dropped_blocks": query_log.context_memory_dropped_blocks,
+            "memory_drop_reason_codes": ",".join(query_log.context_memory_drop_reason_codes),
+            "evidence_allocated_tokens": (query_log.context_evidence_allocated_tokens),
+            "evidence_used_tokens": query_log.context_evidence_used_tokens,
+            "evidence_dropped_blocks": query_log.context_evidence_dropped_blocks,
+            "evidence_drop_reason_codes": ",".join(query_log.context_evidence_drop_reason_codes),
+            "output_allocated_tokens": query_log.context_output_allocated_tokens,
+            "output_used_tokens": query_log.context_output_used_tokens,
+        },
+        release_id=release_id,
+    )
 
 
 def _start_span() -> tuple[float, str]:
@@ -2147,6 +2500,8 @@ async def _run_doc_answer(
     period_start: date | None = None,
     period_end: date | None = None,
     capability_result_observer: Any | None = None,
+    context_assembly_enabled: bool | None = None,
+    observe_context_assembly: bool = False,
 ) -> AsyncIterator[BaseModel]:
     if answer_service is None:
         raise RuntimeError("answer service is not configured")
@@ -2169,6 +2524,8 @@ async def _run_doc_answer(
                 query_type=query_type,
                 period_start=period_start,
                 period_end=period_end,
+                context_assembly_enabled=context_assembly_enabled,
+                observe_context_assembly=observe_context_assembly,
             )
             results.append(result)
             if capability_result_observer is not None:
@@ -2303,10 +2660,11 @@ async def _run_doc_answer(
                     fallback = _evidence_summary(result.evidence.items)
                     if fallback:
                         yield AnswerDeltaEvent(content=fallback)
-            _observe_answer_usage(query_log, result)
             if result.evidence_answer_conflict and query_log is not None:
                 if EVIDENCE_ANSWER_CONTRADICTION not in query_log.reason_codes:
                     query_log.reason_codes.append(EVIDENCE_ANSWER_CONTRADICTION)
+        _observe_answer_usage(query_log, result)
+        _observe_context_assembly_result(query_log, result)
         if not result.refused:
             for item in citation_items_from_evidence(result.evidence.items):
                 # citation_id is list-local (c1, c2, ...), so dedup by content
@@ -2323,6 +2681,11 @@ async def _run_doc_answer(
                     continue
                 seen_keys.add(key)
                 merged.append(item)
+    if query_log is not None:
+        _observe_retrieval_diagnostics(
+            query_log,
+            [result.evidence for result in results],
+        )
     all_citations = [
         item.model_copy(update={"citation_id": f"c{position}"})
         for position, item in enumerate(merged, start=1)
@@ -2671,6 +3034,8 @@ async def _run_hybrid_answer(
     period_start: date | None = None,
     period_end: date | None = None,
     capability_result_observer: Any | None = None,
+    context_assembly_enabled: bool | None = None,
+    observe_context_assembly: bool = False,
 ) -> AsyncIterator[BaseModel]:
     if answer_service is None:
         raise RuntimeError("answer service is not configured")
@@ -2687,6 +3052,8 @@ async def _run_hybrid_answer(
             query_type=query_type,
             period_start=period_start,
             period_end=period_end,
+            context_assembly_enabled=context_assembly_enabled,
+            observe_context_assembly=observe_context_assembly,
         )
     except Exception:
         _finish_span(
@@ -2810,7 +3177,10 @@ async def _run_hybrid_answer(
     else:
         async for event in _answer_events_from_chunks(doc_result.chunks):
             yield event
-        _observe_answer_usage(query_log, doc_result)
+    _observe_answer_usage(query_log, doc_result)
+    _observe_context_assembly_result(query_log, doc_result)
+    if query_log is not None:
+        _observe_retrieval_diagnostics(query_log, [doc_result.evidence])
     async for chunk in _stream_text(_db_answer_text(db_result)):
         yield AnswerDeltaEvent(content=chunk)
 
@@ -2837,6 +3207,8 @@ def _stream_answer_from_service(
     query_type: str = "unknown",
     period_start: date | None = None,
     period_end: date | None = None,
+    context_assembly_enabled: bool | None = None,
+    observe_context_assembly: bool = False,
 ) -> AnswerStream:
     stream_answer = getattr(answer_service, "stream_answer", None)
     if callable(stream_answer):
@@ -2848,12 +3220,29 @@ def _stream_answer_from_service(
                 query_type=query_type,
                 period_start=period_start,
                 period_end=period_end,
+                context_assembly_enabled=context_assembly_enabled,
+                observe_context_assembly=observe_context_assembly,
             )
         except TypeError:
             try:
-                return stream_answer(query, kb_id, company=company, query_type=query_type)
+                return stream_answer(
+                    query,
+                    kb_id,
+                    company=company,
+                    query_type=query_type,
+                    period_start=period_start,
+                    period_end=period_end,
+                )
             except TypeError:
-                return stream_answer(query, kb_id, company=company)
+                try:
+                    return stream_answer(
+                        query,
+                        kb_id,
+                        company=company,
+                        query_type=query_type,
+                    )
+                except TypeError:
+                    return stream_answer(query, kb_id, company=company)
     try:
         result = answer_service.answer(
             query,
@@ -2862,6 +3251,8 @@ def _stream_answer_from_service(
             query_type=query_type,
             period_start=period_start,
             period_end=period_end,
+            context_assembly_enabled=context_assembly_enabled,
+            observe_context_assembly=observe_context_assembly,
         )
     except TypeError:
         try:
@@ -2870,13 +3261,32 @@ def _stream_answer_from_service(
                 kb_id,
                 company=company,
                 query_type=query_type,
+                period_start=period_start,
+                period_end=period_end,
             )
         except TypeError:
-            result = answer_service.answer(query, kb_id, company=company)
+            try:
+                result = answer_service.answer(
+                    query,
+                    kb_id,
+                    company=company,
+                    query_type=query_type,
+                )
+            except TypeError:
+                result = answer_service.answer(query, kb_id, company=company)
     return AnswerStream(
         evidence=result.evidence,
         chunks=iter([_wire_answer(result)]),
         refused=result.refused,
+        max_output_tokens=getattr(result, "max_output_tokens", 0),
+        usage=getattr(result, "usage", {}),
+        context_assembly_plan=getattr(result, "context_assembly_plan", None),
+        context_assembly_applied=getattr(result, "context_assembly_applied", False),
+        context_assembly_fallback_reason=getattr(
+            result,
+            "context_assembly_fallback_reason",
+            "",
+        ),
     )
 
 

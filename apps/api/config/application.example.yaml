@@ -52,6 +52,12 @@ feature_flags:
   shared_context_tool: false
   conversation_memory_actions: false
   server_session_memory: false
+  # 上下文预算编译 Shadow；仅记录安全预算快照，关闭后不改变当前检索、记忆或回答路径。
+  context_budget_compiler: false
+  # 原子化上下文预算装配；依赖工作记忆、Evidence 和生成预算，关闭后恢复原有选择与提示词装配路径。
+  context_budget_assembly: false
+  # 上下文质量闭环与受控切换；依赖预算编译、原子装配、Trace 和人工门禁，关闭后全部回退旧装配器。
+  context_quality_cutover: false
   agent_run_planner: false
   executor: false
   evidence_bundle: false
@@ -106,6 +112,15 @@ feature_flags:
   # 知识库运行态只读快照；依赖持久化注册表/任务/向量/索引版本，安全模板默认关闭。
   kb_runtime_console: false
   report_pdf: false
+
+context_quality_cutover:
+  # 审计镜像；运行时仍以根 .env 为准，示例模板不得批准 Canary 或 Primary。
+  rollout_mode: shadow
+  canary_basis_points: 0
+  gate_id: ""
+  gate_passed: false
+  gate_owner_approved: false
+  primary_approved: false
 
 agent_run:
   # Smoke-only registry. Override this path in a private deployment after

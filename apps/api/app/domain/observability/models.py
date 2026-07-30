@@ -13,7 +13,7 @@ from typing import Literal
 from pydantic import BaseModel, Field, field_validator
 
 SCHEMA_VERSION = 1
-QUERY_LOG_SCHEMA_VERSION = 3
+QUERY_LOG_SCHEMA_VERSION = 5
 ANSWER_PREVIEW_CHARS = 240
 EVIDENCE_ANSWER_CONTRADICTION = "EVIDENCE_ANSWER_CONTRADICTION"
 TraceStatus = Literal["ok", "error", "denied", "skipped"]
@@ -54,6 +54,37 @@ class QueryLogRecord(BaseModel):
     working_memory_selected_turns: int = 0
     working_memory_selection_mode: str = ""
     working_memory_tokens: int = 0
+    context_budget_schema: str = ""
+    context_budget_shadow: bool = False
+    context_model_limit_tokens: int = 0
+    context_output_reserve_tokens: int = 0
+    context_safety_margin_tokens: int = 0
+    context_available_input_tokens: int = 0
+    context_query_tokens: int = 0
+    context_memory_budget_tokens: int = 0
+    context_evidence_budget_tokens: int = 0
+    context_estimated_input_tokens: int = 0
+    context_budget_overflow: bool = False
+    context_budget_reason_codes: list[str] = Field(default_factory=list)
+    context_rollout_mode: str = ""
+    context_selected_assembly: str = ""
+    context_rollout_bucket: int = 0
+    context_quality_gate_id: str = ""
+    context_quality_gate_passed: bool = False
+    context_rollout_fallback: bool = False
+    context_rollout_reason_codes: list[str] = Field(default_factory=list)
+    context_query_allocated_tokens: int = 0
+    context_query_used_tokens: int = 0
+    context_memory_allocated_tokens: int = 0
+    context_memory_used_tokens: int = 0
+    context_memory_dropped_blocks: int = 0
+    context_memory_drop_reason_codes: list[str] = Field(default_factory=list)
+    context_evidence_allocated_tokens: int = 0
+    context_evidence_used_tokens: int = 0
+    context_evidence_dropped_blocks: int = 0
+    context_evidence_drop_reason_codes: list[str] = Field(default_factory=list)
+    context_output_allocated_tokens: int = 0
+    context_output_used_tokens: int = 0
     candidate_k: int = 0
     retrieved_count: int = 0
     rerank_top_n: int = 0

@@ -13,6 +13,11 @@ from app.domain.context.resolver import (
     _SUBJECT_PREDICATE_RE,
     _is_subjectless_followup,
 )
+from app.domain.context.assembly import (
+    AtomicContextBlockV1,
+    ContextAssemblyPlanV1,
+    assemble_atomic_context,
+)
 from app.domain.tokens.estimator import estimate_tokens
 from app.schemas.chat import ChatTurn
 
@@ -45,6 +50,60 @@ class WorkingMemorySelection:
 class _MemoryRound:
     turns: tuple[ChatTurn, ...]
     entities: frozenset[str]
+
+
+def enforce_working_memory_budget(
+    selection: WorkingMemorySelection,
+    *,
+    max_memory_tokens: int,
+) -> tuple[WorkingMemorySelection, ContextAssemblyPlanV1]:
+    """Keep complete recent rounds; never truncate a user/assistant pair."""
+
+    rounds = _build_rounds(selection.selected_turns)
+    blocks = [
+        AtomicContextBlockV1(
+            block_id=f"memory-round:{index}",
+            token_count=_memory_tokens(list(memory_round.turns)),
+            priority=index,
+            ordinal=index,
+            required=index == len(rounds) - 1,
+        )
+        for index, memory_round in enumerate(rounds)
+    ]
+    plan = assemble_atomic_context(
+        stage="routing_memory",
+        budget_tokens=max(max_memory_tokens, 0),
+        blocks=blocks,
+    )
+    selected_ids = set(plan.selected_block_ids)
+    selected_rounds = [
+        memory_round
+        for index, memory_round in enumerate(rounds)
+        if f"memory-round:{index}" in selected_ids
+    ]
+    selected_turns = [
+        turn for memory_round in selected_rounds for turn in memory_round.turns
+    ]
+    mode = selection.selection_mode
+    if plan.dropped_count or plan.overflow:
+        mode = f"{mode}+budget"
+    reason = selection.relevance_reason
+    if plan.dropped_count:
+        reason = f"{reason}+context_budget_enforced"
+    if plan.overflow:
+        reason = f"{reason}+required_round_overflow"
+    return (
+        WorkingMemorySelection(
+            selected_turns=selected_turns,
+            total_turns=selection.total_turns,
+            selected_count=len(selected_rounds),
+            selection_mode=mode,
+            relevance_reason=reason,
+            memory_summary=_memory_summary(selected_turns),
+            memory_tokens=_memory_tokens(selected_turns),
+        ),
+        plan,
+    )
 
 
 def select_working_memory(

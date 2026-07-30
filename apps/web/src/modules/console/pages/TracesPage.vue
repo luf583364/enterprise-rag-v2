@@ -7,6 +7,7 @@ import type { PageState } from "@/modules/console/api/types";
 import ConsolePageHeader from "@/modules/console/components/ConsolePageHeader.vue";
 import MetricCard from "@/modules/console/components/MetricCard.vue";
 import StatusBadge from "@/modules/console/components/StatusBadge.vue";
+import ContextBudgetTracePanel from "@/modules/console/components/ContextBudgetTracePanel.vue";
 import ExecutionEvidenceComparisonPage from "@/modules/console/pages/ExecutionEvidenceComparisonPage.vue";
 import AnalysisShadowComparisonPage from "@/modules/console/pages/AnalysisShadowComparisonPage.vue";
 
@@ -386,6 +387,11 @@ function formatTime(value: string): string {
               <dd>v{{ selectedRecord.schema_version }}</dd>
             </div>
           </dl>
+
+          <ContextBudgetTracePanel
+            v-if="selectedRecord?.context_rollout_mode"
+            :record="selectedRecord"
+          />
 
           <div class="evidence-list">
             <article v-for="item in evidenceRows" :key="item.title">

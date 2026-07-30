@@ -22,6 +22,18 @@ _QUERY_LOG_BUDGET_FIELDS = {
     "working_memory_selected_turns": 0,
     "working_memory_selection_mode": "",
     "working_memory_tokens": 0,
+    "context_budget_schema": "",
+    "context_budget_shadow": False,
+    "context_model_limit_tokens": 0,
+    "context_output_reserve_tokens": 0,
+    "context_safety_margin_tokens": 0,
+    "context_available_input_tokens": 0,
+    "context_query_tokens": 0,
+    "context_memory_budget_tokens": 0,
+    "context_evidence_budget_tokens": 0,
+    "context_estimated_input_tokens": 0,
+    "context_budget_overflow": False,
+    "context_budget_reason_codes": [],
     "candidate_k": 0,
     "retrieved_count": 0,
     "rerank_top_n": 0,
@@ -52,7 +64,7 @@ def test_query_log_record_serializes_all_defaulted_answer_budget_fields() -> Non
     )
 
     dumped = record.model_dump(mode="json")
-    assert record.schema_version == 3
+    assert record.schema_version == 5
     for field_name, default in _QUERY_LOG_BUDGET_FIELDS.items():
         assert dumped[field_name] == default
 
