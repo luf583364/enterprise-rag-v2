@@ -273,6 +273,22 @@ start → context → route → (retrieval|table)? → answer_delta* → citatio
 - 当前本地全量回归已绿，但无真实 comparison、真实 LLM 性能、逐步重启回滚和环境连接
   审计，所以 `owner_gate=PENDING`，不得连接客户数据库或批准客户流量。
 
+### 2.12 Context Budget Compiler v1（Shadow 观测）
+
+- `FF_V2_CONTEXT_BUDGET_COMPILER=true` 时，Query Routing 完成服务端 query
+  分类后调用纯领域编译器，生成不可变的 `ContextBudgetPlanV1`。它统一投影现有
+  query、短期记忆、证据和输出预算，但不重新选择历史、不执行检索、不改 Prompt，也
+  不控制回答。
+- 当前产物只进入 QueryLog v4 和 `context.budget.shadow` 安全 Trace span。投影仅包含
+  token 数、turn 数、overflow 和 reason code，不保存 query、历史消息、证据或 Prompt
+  原文；编译或配置异常只记录 error span，不中断聊天。
+- 关闭开关并重启 API 后完全不产生该 span，QueryLog 新字段保持默认值，现有
+  RoutePlan、Execution、Evidence、Analysis、Delivery 与 SSE 均不变。合同与迁移边界见
+  [`context_budget_plan_v1.md`](../api/context_budget_plan_v1.md) 和
+  [`2026-07-30-context-budget-compiler-v1.md`](../decisions/2026-07-30-context-budget-compiler-v1.md)。
+- 后续 LangGraph 迁移只能把版本化产物作为节点状态传递。要让它真正裁剪记忆或约束检索，
+  必须另立 ADR、升级合同并通过相邻层兼容测试，不能在 Shadow 编译器中静默启用。
+
 ### 2.1 路由决策表(`decide_route`,从上往下第一个命中)
 | 条件 | route | reason_code |
 |---|---|---|
@@ -309,6 +325,41 @@ start → context → route → (retrieval|table)? → answer_delta* → citatio
 
 ---
 
+### 2.13 Context Assembly v1（可回滚实链）
+
+- `FF_V2_CONTEXT_BUDGET_ASSEMBLY=true` 时，Query Routing 在现有相关性选择之后，
+  以完整的 `user/assistant` 轮次为原子块执行记忆预算；Analysis 在构造 grounded
+  prompt 之前，以完整的 `EvidenceItem` 为原子块执行证据预算。两处复用同一版本化
+  合同，但各自产生不可变计划，不共享可变状态，也不跨层调用。
+- 原子块只携带 ID、token 估算、优先级、原始顺序和 `required` 标记；装配计划只记录
+  安全计数、选中/丢弃 ID、overflow 和 reason code，不记录会话、Evidence 或 Prompt
+  原文。required 块超预算时显式标记 overflow；可选块只能整块保留或整块丢弃，
+  不裁断对话轮次、表格行、证据或引用边界。
+- 关闭开关并重启 API 后恢复原工作记忆与 Evidence prompt 装配路径；现有 SSE、
+  前端 DTO、引用映射和数据授权边界不变。合同与回滚规则见
+  [`context_assembly_plan_v1.md`](../api/context_assembly_plan_v1.md) 和
+  [`2026-07-30-context-assembly-v1.md`](../decisions/2026-07-30-context-assembly-v1.md)。
+- 后续迁移 LangGraph 时，`ContextAssemblyPlanV1` 可直接作为纯节点输出写入图状态；
+  节点只依赖显式输入并返回新值，不读取另一层的数据库、会话或全局可变状态。
+
+### 2.14 Context Quality Cutover v1（质量闭环与受控切换）
+
+- `FF_V2_CONTEXT_QUALITY_CUTOVER=true` 后，Query Routing 在读取 Memory 前生成一次
+  `ContextRolloutDecisionV1`；Memory 与 Analysis Evidence 必须消费同一个决定，禁止各自
+  分桶。`shadow` 始终采用 Legacy；`canary` 只有在质量门禁通过且人工批准后才按主体
+  SHA-256 万分桶选用 budget-v1；`primary` 还需要独立的 Primary 人工批准。
+- `ContextQualityComparisonV1` 只接受同一请求或可审计配对请求的安全指标：Evidence
+  recall、答案完整性、引用正确率和延迟。`ContextQualityGateDecisionV1.passed` 必须同时
+  满足指标阈值与 `owner_approved=true`，模型或自动代理不能批准自身结果。
+- `context.quality.cutover` Span 与 QueryLog v5 展示 Query / Memory / Evidence /
+  Output 的分配与实际使用、Memory/Evidence 淘汰块数量及原因、稳定分桶、门禁状态、
+  最终装配器与运行回退。普通 Trace 不保存 query、历史、Evidence、Prompt 或答案原文。
+- budget-v1 装配或生成异常会在新答案可见前回退 Legacy；缺少前置开关、质量门禁或
+  Primary 批准也确定性回退。关闭 `FF_V2_CONTEXT_QUALITY_CUTOVER` 后恢复第二步原有
+  开关行为；关闭 `FF_V2_CONTEXT_BUDGET_ASSEMBLY` 则恢复完整 Legacy 装配路径。
+- 合同与决策见 [`context_quality_cutover_v1.md`](../api/context_quality_cutover_v1.md)
+  和 [`2026-07-30-context-quality-cutover-v1.md`](../decisions/2026-07-30-context-quality-cutover-v1.md)。
+
 ## 3. 核心数据结构(在层之间流转的 DTO,看懂这些就看懂了数据流)
 
 | DTO | 定义 | 在哪产生 → 哪消费 | 关键字段 |
@@ -321,6 +372,9 @@ start → context → route → (retrieval|table)? → answer_delta* → citatio
 | `RouteDecision` | `domain/routing/router.py` | decide_route → chat_service | route/reason_codes |
 | `ChatIngressRequest` | `schemas/chat_ingress.py` | 旧入口适配器 → QueryEnvelopeService | 仅客户端可表达的有界输入；额外字段拒绝 |
 | `QueryEnvelope`/`RuntimeSnapshot` | `domain/query_routing/query_envelope.py` | 服务端可信入口 → Query Routing/旧链兼容适配器 | 身份、会话 revision、六类运行版本、请求意图 |
+| `ContextBudgetPlanV1` | `domain/context/budget.py` | Query Routing Shadow → QueryLog/Trace | 只含版本化数值预算与原因码；不含 query、历史、证据或 Prompt 原文 |
+| `ContextAssemblyPlanV1` | `domain/context/assembly.py` | Query Routing 记忆装配 / Analysis Evidence 装配 | 原子块选择、预算、overflow 与安全原因码；不含上下文原文 |
+| `ContextQualityComparisonV1` / `ContextQualityGateDecisionV1` / `ContextRolloutDecisionV1` | `domain/context/quality.py` | 配对评估 → 人工门禁 → Query Routing/Analysis 共用切换决定 | 四项质量指标、稳定分桶、批准状态与回退原因；不含原始载荷 |
 | `LineageProjection`/`SpanRecord` | `domain/observability/lineage.py`/`span.py` | 各真实阶段 → ObservabilitySink | 仅安全投影/父子 ID/状态/耗时 |
 | `EvidenceItem`/`EvidencePack` | `domain/retrieval/evidence.py` | planner → answer → citations | source_type(table_fact/chunk)/溯源 |
 | `DbResultDTO` | `domain/db/models.py` | formatter → chat | columns/rows/**missing_fields**/warnings |
@@ -371,6 +425,9 @@ start → context → route → (retrieval|table)? → answer_delta* → citatio
 | PDF 表格抽取 / OCR | 🟡 配置可用 | `PDF_TABLE_PROVIDER=pymupdf` 使用核心依赖恢复物理表格与合并单元格；也可选 `pdfplumber` extra。`OCR_PROVIDER=rapidocr` + `pip install -e .[ocr]` 仅对缺失/低质量文本页降级。提供器置空并重启即回滚到 text-first；旧 PDF 需重新处理一次生成结构化表格证据 |
 | 查询日志/审计/安全 Trace lineage/受限 Replay | ✅ 真活 | `FF_V2_OBSERVABILITY` + `FF_V2_TRACE_LINEAGE` + `FF_V2_RESTRICTED_REPLAY`；外部导出仍未建 |
 | QueryEnvelope 可信入口与旧执行链适配 | ✅ 真活（可回滚） | `FF_V2_QUERY_ENVELOPE_V1=true`；要求认证、SQLite owned session、active release 和注册表 |
+| Context Budget Compiler v1 | 🟡 Shadow 观测 | `FF_V2_CONTEXT_BUDGET_COMPILER=true`；只写 QueryLog v4/安全 Trace，不改变检索、记忆、Prompt 或答案 |
+| Context Assembly v1 | 🟢 可回滚实链（默认关闭） | `FF_V2_CONTEXT_BUDGET_ASSEMBLY=true`；完整轮次与完整 Evidence 原子选择，关闭后恢复旧装配路径 |
+| Context Quality Cutover v1 | 🟡 Shadow 待质量样本 | `FF_V2_CONTEXT_QUALITY_CUTOVER=true` + `CONTEXT_BUDGET_ROLLOUT_MODE=shadow`；Canary/Primary 在配对指标和人工门禁通过前始终回退 Legacy |
 | Goal Registry、Goal Routing 与请求级 ScopeGrant | ✅ 已接编排，Gate 待审 | Goal/Grant 开关构成受治理边界；仅允许隔离 Smoke 验证，未批准客户数据 |
 | PendingRouteState | ✅ 已实现（可回滚） | actor/session 绑定、TTL、最多两轮；迁移 `0016`，关闭开关恢复旧澄清 |
 | RoutePlan Shadow | 🟡 已接入、待样本 | 比较故障不影响回答；当前没有本地连续 comparison 样本，阈值未签字 |

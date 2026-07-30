@@ -16,11 +16,23 @@ from typing import Any
 from pydantic import BaseModel, Field
 
 from app.application.retrieval_service import RetrievalService
+from app.domain.context.assembly import (
+    AtomicContextBlockV1,
+    ContextAssemblyPlanV1,
+    assemble_atomic_context,
+)
 from app.domain.generation.generator import ExtractiveGenerator, Generator
 from app.domain.generation.grounded_prompt import build_grounded_prompt
 from app.domain.retrieval.identifiers import extract_identifiers, identifier_match_fraction
 from app.domain.retrieval.evidence import EvidencePack
-from app.domain.tokens.budget import GenerationBudget, build_generation_budget
+from app.domain.tokens.budget import (
+    GenerationBudget,
+    build_generation_budget,
+    resolve_generation_budget_limits,
+)
+from app.domain.tokens.estimator import estimate_tokens
+
+_DEFAULT_EVIDENCE_BUDGET_TOKENS = 16000
 
 
 class AnswerResult(BaseModel):
@@ -33,6 +45,9 @@ class AnswerResult(BaseModel):
     # the frozen SSE contract.  Callers use it to preserve a reviewable trace
     # when a model contradicts evidence that was actually retrieved.
     evidence_answer_conflict: bool = False
+    context_assembly_plan: ContextAssemblyPlanV1 | None = Field(default=None, exclude=True)
+    context_assembly_applied: bool = Field(default=False, exclude=True)
+    context_assembly_fallback_reason: str = Field(default="", exclude=True)
 
 
 @dataclass
@@ -44,6 +59,9 @@ class AnswerStream:
     prompt_tokens_estimate: int = 0
     usage: dict = field(default_factory=dict)
     evidence_answer_conflict: bool = False
+    context_assembly_plan: ContextAssemblyPlanV1 | None = None
+    context_assembly_applied: bool = False
+    context_assembly_fallback_reason: str = ""
 
 
 class AnswerService:
@@ -55,12 +73,22 @@ class AnswerService:
         generation_config: Mapping[str, Any] | None = None,
         context_config: Mapping[str, Any] | None = None,
         query_policy: Mapping[str, Any] | None = None,
+        context_assembly_enabled: bool = False,
     ) -> None:
         self._retrieval = retrieval
         self._generator = generator or ExtractiveGenerator()
         self._generation_config = generation_config
         self._context_config = context_config
         self._query_policy = query_policy
+        self._context_assembly_enabled = bool(context_assembly_enabled)
+        if self._context_assembly_enabled and (
+            self._generation_config is None
+            or self._context_config is None
+            or self._query_policy is None
+        ):
+            raise ValueError(
+                "context budget assembly requires generation, context, and query policy config"
+            )
 
     def answer(
         self,
@@ -71,33 +99,65 @@ class AnswerService:
         query_type: str = "unknown",
         period_start: date | None = None,
         period_end: date | None = None,
+        context_assembly_enabled: bool | None = None,
+        observe_context_assembly: bool = False,
     ) -> AnswerResult:
-        pack = self._retrieval.retrieve(
+        retrieved_pack = self._retrieval.retrieve(
             query,
             kb_id,
             company=company,
             period_start=period_start,
             period_end=period_end,
         )
-        if not pack.items:
-            return AnswerResult(answer="未在知识库中找到相关信息。", evidence=pack, refused=True)
-        prompt = build_grounded_prompt(
-            query_with_resolved_period(
-                query,
-                period_start=period_start,
-                period_end=period_end,
-            ),
-            pack,
+        if not retrieved_pack.items:
+            return AnswerResult(
+                answer="未在知识库中找到相关信息。",
+                evidence=retrieved_pack,
+                refused=True,
+            )
+        prompt, pack, assembly_plan, assembly_applied, fallback_reason = self._prepare_prompt(
+            query=query,
+            query_type=query_type,
+            period_start=period_start,
+            period_end=period_end,
+            pack=retrieved_pack,
+            context_assembly_enabled=context_assembly_enabled,
+            observe_context_assembly=observe_context_assembly,
         )
         budget = self._budget(query_type=query_type, prompt=prompt)
         usage: dict = {}
-        text = _generate_text(
-            self._generator,
-            prompt,
-            pack,
-            budget=budget,
-            usage_sink=usage,
-        )
+        try:
+            text = _generate_text(
+                self._generator,
+                prompt,
+                pack,
+                budget=budget,
+                usage_sink=usage,
+            )
+        except Exception:
+            if context_assembly_enabled is not True or not assembly_applied:
+                raise
+            fallback_reason = "BUDGET_V1_GENERATION_FAILED"
+            assembly_applied = False
+            pack = retrieved_pack
+            prompt = build_grounded_prompt(
+                query_with_resolved_period(
+                    query,
+                    period_start=period_start,
+                    period_end=period_end,
+                ),
+                pack,
+            )
+            budget = self._budget(query_type=query_type, prompt=prompt)
+            usage.clear()
+            usage["context_assembly_fallback_reason"] = fallback_reason
+            text = _generate_text(
+                self._generator,
+                prompt,
+                pack,
+                budget=budget,
+                usage_sink=usage,
+            )
         evidence_answer_conflict = has_evidence_answer_conflict(text)
         return AnswerResult(
             answer=_evidence_fallback(pack) if evidence_answer_conflict else text,
@@ -106,6 +166,9 @@ class AnswerService:
             usage=usage,
             max_output_tokens=budget.max_output_tokens if budget else 0,
             evidence_answer_conflict=evidence_answer_conflict,
+            context_assembly_plan=assembly_plan,
+            context_assembly_applied=assembly_applied,
+            context_assembly_fallback_reason=fallback_reason,
         )
 
     def stream_answer(
@@ -117,27 +180,30 @@ class AnswerService:
         query_type: str = "unknown",
         period_start: date | None = None,
         period_end: date | None = None,
+        context_assembly_enabled: bool | None = None,
+        observe_context_assembly: bool = False,
     ) -> AnswerStream:
-        pack = self._retrieval.retrieve(
+        retrieved_pack = self._retrieval.retrieve(
             query,
             kb_id,
             company=company,
             period_start=period_start,
             period_end=period_end,
         )
-        if not pack.items:
+        if not retrieved_pack.items:
             return AnswerStream(
-                evidence=pack,
+                evidence=retrieved_pack,
                 chunks=iter(["未在知识库中找到相关信息。"]),
                 refused=True,
             )
-        prompt = build_grounded_prompt(
-            query_with_resolved_period(
-                query,
-                period_start=period_start,
-                period_end=period_end,
-            ),
-            pack,
+        prompt, pack, assembly_plan, assembly_applied, fallback_reason = self._prepare_prompt(
+            query=query,
+            query_type=query_type,
+            period_start=period_start,
+            period_end=period_end,
+            pack=retrieved_pack,
+            context_assembly_enabled=context_assembly_enabled,
+            observe_context_assembly=observe_context_assembly,
         )
         budget = self._budget(query_type=query_type, prompt=prompt)
         usage: dict = {}
@@ -148,19 +214,141 @@ class AnswerService:
             max_output_tokens=budget.max_output_tokens if budget else 0,
             prompt_tokens_estimate=budget.prompt_tokens_estimate if budget else 0,
             usage=usage,
+            context_assembly_plan=assembly_plan,
+            context_assembly_applied=assembly_applied,
+            context_assembly_fallback_reason=fallback_reason,
         )
-        stream.chunks = _validated_stream(
-            _stream_generator_text(
-                self._generator,
-                prompt,
-                pack,
-                budget=budget,
-                usage_sink=usage,
-            ),
+        raw_chunks = _stream_generator_text(
+            self._generator,
+            prompt,
             pack,
+            budget=budget,
+            usage_sink=usage,
+        )
+        if context_assembly_enabled is True and assembly_applied:
+            legacy_prompt = build_grounded_prompt(
+                query_with_resolved_period(
+                    query,
+                    period_start=period_start,
+                    period_end=period_end,
+                ),
+                retrieved_pack,
+            )
+            raw_chunks = _controlled_cutover_stream(
+                stream=stream,
+                budget_chunks=raw_chunks,
+                generator=self._generator,
+                legacy_prompt=legacy_prompt,
+                legacy_pack=retrieved_pack,
+                legacy_budget=self._budget(query_type=query_type, prompt=legacy_prompt),
+                usage_sink=usage,
+            )
+        stream.chunks = _validated_stream(
+            raw_chunks,
+            stream.evidence,
             stream,
         )
         return stream
+
+    def _prepare_prompt(
+        self,
+        *,
+        query: str,
+        query_type: str,
+        period_start: date | None,
+        period_end: date | None,
+        pack: EvidencePack,
+        context_assembly_enabled: bool | None,
+        observe_context_assembly: bool,
+    ) -> tuple[str, EvidencePack, ContextAssemblyPlanV1 | None, bool, str]:
+        resolved_query = query_with_resolved_period(
+            query,
+            period_start=period_start,
+            period_end=period_end,
+        )
+        apply_assembly = (
+            self._context_assembly_enabled
+            if context_assembly_enabled is None
+            else context_assembly_enabled
+        )
+        if not apply_assembly and not observe_context_assembly:
+            return build_grounded_prompt(resolved_query, pack), pack, None, False, ""
+
+        try:
+            assert self._generation_config is not None
+            assert self._context_config is not None
+            assert self._query_policy is not None
+            limits = resolve_generation_budget_limits(
+                query_type=query_type,
+                query_policy=self._query_policy,
+                generation=self._generation_config,
+                context=self._context_config,
+            )
+            empty_pack = pack.model_copy(update={"items": []})
+            mandatory_prompt_tokens = estimate_tokens(
+                build_grounded_prompt(resolved_query, empty_pack)
+            )
+            output_reserve = min(limits.desired_output_tokens, limits.hard_max_tokens)
+            available_for_evidence = max(
+                0,
+                limits.model_context_limit_tokens
+                - limits.safety_margin_tokens
+                - output_reserve
+                - mandatory_prompt_tokens,
+            )
+            configured_budget = _configured_evidence_budget(
+                query_type=query_type,
+                query_policy=self._query_policy,
+                context=self._context_config,
+            )
+            evidence_budget = min(configured_budget, available_for_evidence)
+            blocks = [
+                AtomicContextBlockV1(
+                    block_id=f"evidence:{index}",
+                    token_count=estimate_tokens(f"[{index + 1}] {item.text}"),
+                    priority=len(pack.items) - index,
+                    ordinal=index,
+                    required=index == 0,
+                )
+                for index, item in enumerate(pack.items)
+            ]
+            plan = assemble_atomic_context(
+                stage="analysis_evidence",
+                budget_tokens=evidence_budget,
+                blocks=blocks,
+            )
+            selected_ids = set(plan.selected_block_ids)
+            selected_items = [
+                item for index, item in enumerate(pack.items) if f"evidence:{index}" in selected_ids
+            ]
+            selected_pack = pack.model_copy(
+                update={
+                    "items": selected_items,
+                    "context_selected_count": len(selected_items),
+                    "context_dropped_count": len(pack.items) - len(selected_items),
+                    "context_tokens": plan.selected_tokens,
+                    "context_selection_mode": "atomic_budget_v1",
+                }
+            )
+        except Exception:
+            if context_assembly_enabled is None:
+                raise
+            return (
+                build_grounded_prompt(resolved_query, pack),
+                pack,
+                None,
+                False,
+                "BUDGET_V1_ASSEMBLY_FAILED",
+            )
+        if not apply_assembly:
+            return build_grounded_prompt(resolved_query, pack), pack, plan, False, ""
+        return (
+            build_grounded_prompt(resolved_query, selected_pack),
+            selected_pack,
+            plan,
+            True,
+            "",
+        )
 
     def _budget(self, *, query_type: str, prompt: str) -> GenerationBudget | None:
         if (
@@ -176,6 +364,27 @@ class AnswerService:
             generation=self._generation_config,
             context=self._context_config,
         )
+
+
+def _configured_evidence_budget(
+    *,
+    query_type: str,
+    query_policy: Mapping[str, Any],
+    context: Mapping[str, Any],
+) -> int:
+    policy = query_policy.get(query_type)
+    policy_mapping = policy if isinstance(policy, Mapping) else {}
+    value = policy_mapping.get(
+        "max_context_tokens",
+        context.get("max_context_tokens", _DEFAULT_EVIDENCE_BUDGET_TOKENS),
+    )
+    if isinstance(value, bool):
+        return _DEFAULT_EVIDENCE_BUDGET_TOKENS
+    try:
+        parsed = int(value)
+    except (TypeError, ValueError, OverflowError):
+        return _DEFAULT_EVIDENCE_BUDGET_TOKENS
+    return parsed if parsed > 0 else _DEFAULT_EVIDENCE_BUDGET_TOKENS
 
 
 def query_with_resolved_period(
@@ -385,8 +594,37 @@ def _bounded_identifier_excerpt(
     return excerpt
 
 
+def _controlled_cutover_stream(
+    *,
+    stream: AnswerStream,
+    budget_chunks: Iterator[str],
+    generator: Generator,
+    legacy_prompt: str,
+    legacy_pack: EvidencePack,
+    legacy_budget: GenerationBudget | None,
+    usage_sink: dict,
+) -> Iterator[str]:
+    """Run budget-v1 behind the existing buffer and fail back to Legacy."""
+
+    try:
+        yield from budget_chunks
+    except Exception:
+        stream.evidence = legacy_pack
+        stream.context_assembly_applied = False
+        stream.context_assembly_fallback_reason = "BUDGET_V1_GENERATION_FAILED"
+        usage_sink.clear()
+        usage_sink["context_assembly_fallback_reason"] = stream.context_assembly_fallback_reason
+        yield from _stream_generator_text(
+            generator,
+            legacy_prompt,
+            legacy_pack,
+            budget=legacy_budget,
+            usage_sink=usage_sink,
+        )
+
+
 def _validated_stream(
-    chunks: Iterator[str], evidence: EvidencePack, stream: AnswerStream
+    chunks: Iterator[str], _evidence: EvidencePack, stream: AnswerStream
 ) -> Iterator[str]:
     """Validate a generated completion before it becomes visible to a user.
 
@@ -401,6 +639,6 @@ def _validated_stream(
     text = "".join(generated)
     if has_evidence_answer_conflict(text):
         stream.evidence_answer_conflict = True
-        yield from _chunk_text(_evidence_fallback(evidence))
+        yield from _chunk_text(_evidence_fallback(stream.evidence))
         return
     yield from generated

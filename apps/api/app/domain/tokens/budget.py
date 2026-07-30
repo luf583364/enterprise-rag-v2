@@ -23,6 +23,51 @@ class GenerationBudget:
     continuation_output_tokens: int
 
 
+@dataclass(frozen=True)
+class GenerationBudgetLimits:
+    """Resolved limits shared by generation and context-budget planning."""
+
+    desired_output_tokens: int
+    hard_max_tokens: int
+    model_context_limit_tokens: int
+    safety_margin_tokens: int
+
+
+def resolve_generation_budget_limits(
+    *,
+    query_type: str,
+    query_policy: Mapping[str, Any],
+    generation: Mapping[str, Any],
+    context: Mapping[str, Any],
+) -> GenerationBudgetLimits:
+    """Resolve configured limits without estimating or consuming prompt text."""
+
+    policy = query_policy.get(query_type)
+    policy_mapping = policy if isinstance(policy, Mapping) else {}
+    default_output = _positive(
+        generation.get("default_max_tokens"),
+        _DEFAULT_MAX_OUTPUT_TOKENS,
+    )
+    return GenerationBudgetLimits(
+        desired_output_tokens=_positive(
+            policy_mapping.get("max_output_tokens"),
+            default_output,
+        ),
+        hard_max_tokens=_positive(
+            generation.get("hard_max_tokens"),
+            _DEFAULT_HARD_MAX_TOKENS,
+        ),
+        model_context_limit_tokens=_positive(
+            context.get("model_context_limit"),
+            _DEFAULT_MODEL_CONTEXT_LIMIT,
+        ),
+        safety_margin_tokens=_positive(
+            context.get("safety_margin_tokens"),
+            _DEFAULT_SAFETY_MARGIN_TOKENS,
+        ),
+    )
+
+
 def build_generation_budget(
     *,
     query_type: str,
@@ -33,19 +78,19 @@ def build_generation_budget(
 ) -> GenerationBudget:
     """Build a conservative per-request output budget without performing IO."""
 
-    policy = query_policy.get(query_type)
-    policy_mapping = policy if isinstance(policy, Mapping) else {}
-    default_output = _positive(generation.get("default_max_tokens"), _DEFAULT_MAX_OUTPUT_TOKENS)
-    desired = _positive(policy_mapping.get("max_output_tokens"), default_output)
-    hard_max = _positive(generation.get("hard_max_tokens"), _DEFAULT_HARD_MAX_TOKENS)
-    model_context_limit = _positive(
-        context.get("model_context_limit"), _DEFAULT_MODEL_CONTEXT_LIMIT
+    limits = resolve_generation_budget_limits(
+        query_type=query_type,
+        query_policy=query_policy,
+        generation=generation,
+        context=context,
     )
-    safety_margin = _positive(context.get("safety_margin_tokens"), _DEFAULT_SAFETY_MARGIN_TOKENS)
     prompt_estimate = estimate_tokens(prompt)
-    available = model_context_limit - prompt_estimate - safety_margin
-    max_output = max(_MIN_OUTPUT_TOKENS, min(desired, hard_max, available))
-    total_output_limit = max(_MIN_OUTPUT_TOKENS, min(hard_max, available))
+    available = limits.model_context_limit_tokens - prompt_estimate - limits.safety_margin_tokens
+    max_output = max(
+        _MIN_OUTPUT_TOKENS,
+        min(limits.desired_output_tokens, limits.hard_max_tokens, available),
+    )
+    total_output_limit = max(_MIN_OUTPUT_TOKENS, min(limits.hard_max_tokens, available))
     continuation_output = max(
         0,
         min(max_output, total_output_limit - max_output),
@@ -53,7 +98,7 @@ def build_generation_budget(
     return GenerationBudget(
         max_output_tokens=max_output,
         prompt_tokens_estimate=prompt_estimate,
-        clamped=max_output < desired,
+        clamped=max_output < limits.desired_output_tokens,
         continuation_output_tokens=continuation_output,
     )
 

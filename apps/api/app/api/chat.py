@@ -255,6 +255,11 @@ async def chat(
         delivery_view_attempted=(
             delivery_view.mark_attempted if delivery_view is not None else None
         ),
+        context_quality_cutover=getattr(
+            container,
+            "context_quality_cutover",
+            None,
+        ),
     )
     if delivery_view is not None:
         events = delivery_view.wrap_stream(events)

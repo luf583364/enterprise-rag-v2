@@ -15,6 +15,7 @@ from uuid import uuid4
 
 from app.application.answer_service import AnswerService
 from app.application.business_service import BusinessService, resolve_source_reference_date
+from app.application.context_quality_cutover import ContextQualityCutover
 from app.application.db_service import DbService
 from app.application.delivery_planner import DeliveryPlanner
 from app.application.evidence_assembler import EvidenceAssembler
@@ -421,6 +422,9 @@ class Container:
             identifier_hybrid_enabled=settings.flags.identifier_hybrid_retrieval,
         )
         self.generator = build_llm_generator(settings, app_config)
+        self.context_quality_cutover = (
+            ContextQualityCutover(settings) if settings.flags.context_quality_cutover else None
+        )
         agent_run_registry_path = Path(
             app_config.agent_run.get("registry_path")
             or Path(__file__).resolve().parents[2] / "config" / "agent_run_registry.example.yaml"
@@ -557,6 +561,7 @@ class Container:
             generation_config=app_config.generation,
             context_config=app_config.context,
             query_policy=app_config.query_policy,
+            context_assembly_enabled=settings.flags.context_budget_assembly,
         )
         self.sql_executor = build_sql_executor(
             settings, app_config, secret_provider=self.secret_provider

@@ -35,6 +35,16 @@ class FeatureFlags(BaseSettings):
     # Actor-owned, revisioned, idempotent server session persistence. This is
     # only the storage foundation in QR-02; QR-03 controls memory read cutover.
     server_session_memory: bool = False
+    # Query Routing context-budget compiler. It emits safe Shadow telemetry
+    # only and never changes memory selection, retrieval, prompts, or answers.
+    context_budget_compiler: bool = False
+    # Budget-driven atomic context assembly. Query Routing keeps complete
+    # memory rounds and Analysis keeps complete Evidence items; disabling it
+    # restores the prior selection and prompt assembly paths unchanged.
+    context_budget_assembly: bool = False
+    # Quality-gated Shadow/Canary/Primary controller for context assembly.
+    # It cannot enable either prerequisite or approve its own quality gate.
+    context_quality_cutover: bool = False
     # Batch 02 compiler/controller seam. It remains disabled until a later
     # orchestrator wires signed plans into the chat path.
     agent_run_planner: bool = False
@@ -205,6 +215,14 @@ class Settings(BaseSettings):
     session_memory_max_turns: int = Field(default=40, ge=2, le=500)
     session_memory_max_tokens: int = Field(default=4000, ge=128, le=128_000)
     session_memory_turn_lease_seconds: int = Field(default=300, ge=30, le=3600)
+    # Context-quality cutover is independently reversible. Shadow is the safe
+    # default; Canary and Primary remain Legacy until their explicit gates pass.
+    context_budget_rollout_mode: Literal["shadow", "canary", "primary"] = "shadow"
+    context_budget_canary_basis_points: int = Field(default=0, ge=0, le=10_000)
+    context_quality_gate_id: str = ""
+    context_quality_gate_passed: bool = False
+    context_quality_gate_owner_approved: bool = False
+    context_budget_primary_approved: bool = False
     # QR-09 bounded clarification. The feature flag is the runtime gate; these
     # values are inert when it is disabled.
     pending_route_max_attempts: int = Field(default=2, ge=1, le=5)
