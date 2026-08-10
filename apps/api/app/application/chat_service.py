@@ -30,14 +30,26 @@ from app.application.answer_service import (
     has_evidence_answer_conflict,
     query_with_resolved_period,
 )
+from app.application.authorized_resource_routing_service import (
+    AuthorizedResourceRoutingError,
+    AuthorizedResourceRoutingService,
+    ResourceRoutingDecision,
+)
 from app.application.business_service import BusinessService
 from app.application.context_budget_shadow import compile_context_budget_shadow
 from app.application.context_quality_cutover import ContextQualityCutover
-from app.application.db_service import DbService
-from app.application.execution_evidence_shadow import (
+from app.application.capability_result_capture import (
     CapturedCapabilityResult,
-    ExecutionEvidenceShadow,
     capture_capability_result,
+)
+from app.application.db_service import DbService
+from app.application.document_rag_primary_runtime import (
+    DocumentRagPrimaryError,
+    DocumentRagPrimaryResult,
+    DocumentRagPrimaryRuntime,
+)
+from app.application.execution_evidence_shadow import (
+    ExecutionEvidenceShadow,
 )
 from app.application.legacy_execution_intent_adapter import (
     LegacyExecutionIntent,
@@ -111,8 +123,10 @@ from app.schemas.events import (
     DoneEvent,
     ErrorEvent,
     RetrievalEvent,
+    ResourceSelectionTrace,
     RouteEvent,
     RouteClarificationEvent,
+    SelectedResourceMeta,
     StartEvent,
     TableEvent,
     TablePresentationMeta,
@@ -272,9 +286,11 @@ async def run_chat_stream(
     route_plan_shadow_compare: RoutePlanShadowCompare | None = None,
     legacy_execution_intent_adapter: LegacyExecutionIntentAdapter | None = None,
     execution_evidence_shadow: ExecutionEvidenceShadow | None = None,
+    document_rag_primary_runtime: DocumentRagPrimaryRuntime | None = None,
     delivery_view_consumer: Callable[[AnswerViewModelV1], None] | None = None,
     delivery_view_attempted: Callable[[], None] | None = None,
     context_quality_cutover: ContextQualityCutover | None = None,
+    authorized_resource_routing_service: AuthorizedResourceRoutingService | None = None,
 ) -> AsyncIterator[BaseModel]:
     request_started = time.monotonic()
     envelope_request_id = (
@@ -647,6 +663,58 @@ async def run_chat_stream(
                     ),
                 )
                 return
+
+    resource_routing_decision: ResourceRoutingDecision | None = None
+    if (
+        authorized_resource_routing_service is not None
+        and route_planning is not None
+        and route_planning.plan is not None
+        and any(
+            goal.goal_type == "knowledge.question_answer"
+            for goal in route_planning.plan.goals
+        )
+    ):
+        assert query_envelope is not None
+        try:
+            resource_routing_decision = authorized_resource_routing_service.select(
+                envelope=query_envelope,
+                route_planning=route_planning,
+            )
+            answer_service = authorized_resource_routing_service.bind_answer_service(
+                answer_service,
+                resource_routing_decision,
+            )
+            request = request.model_copy(
+                update={
+                    "kb_id": resource_routing_decision.plan.selected_resource_ids[0],
+                    "resource_ids": list(
+                        resource_routing_decision.plan.selected_resource_ids
+                    ),
+                }
+            )
+        except AuthorizedResourceRoutingError as exc:
+            async for event in _route_plan_terminal_events(
+                request=request,
+                request_id=request_id,
+                started=request_started,
+                disposition="reject",
+                message="当前授权资源中没有可安全检索的知识范围。",
+                reason=exc.code,
+                sink=sink,
+                badcase_store=badcase_store,
+                release_id=release_id,
+                terminal_stage="execution",
+                authorization_outcome=(
+                    route_planning.grant.scope_outcome
+                    if route_planning.grant is not None
+                    else "unavailable"
+                ),
+                workspace_trace_id=(
+                    str(request.routing_trace_id) if request.routing_trace_id else None
+                ),
+            ):
+                yield event
+            return
 
     execution_role = execution_intent.role if execution_intent is not None else role
     if (execution_intent is not None and execution_intent.route == "business") or (
@@ -1318,6 +1386,40 @@ async def run_chat_stream(
         _record_replay_lineage(lineage, replay)
         answer_started, answer_start_ts = _start_span()
 
+        def run_document_primary(
+            evidence: EvidencePack,
+            duration_ms: int,
+        ) -> DocumentRagPrimaryResult:
+            if document_rag_primary_runtime is None:
+                raise DocumentRagPrimaryError("DOCUMENT_RAG_PRIMARY_RUNTIME_MISSING")
+            if query_envelope is None or shared_packet is None:
+                raise DocumentRagPrimaryError("DOCUMENT_RAG_PRIMARY_CONTEXT_MISSING")
+            if (
+                route_planning is None
+                or route_planning.status != "planned"
+                or route_planning.plan is None
+                or route_planning.grant is None
+            ):
+                raise DocumentRagPrimaryError("DOCUMENT_RAG_PRIMARY_ROUTE_PLAN_MISSING")
+            if delivery_view_attempted is not None:
+                delivery_view_attempted()
+            primary = document_rag_primary_runtime.run(
+                capture_capability_result(
+                    "knowledge_search",
+                    evidence,
+                    duration_ms=duration_ms,
+                ),
+                envelope=query_envelope,
+                route_plan=route_planning.plan,
+                grant=route_planning.grant,
+                context_packet=shared_packet,
+                analysis_directive=route_planning.analysis_directive,
+                analysis_directive_decision=route_planning.analysis_directive_decision,
+            )
+            if delivery_view_consumer is not None:
+                delivery_view_consumer(primary.view_model)
+            return primary
+
         if decision.route == "clarify":
             query_log.refused = True
             yield AnswerDeltaEvent(content="需要更多信息才能回答，请补充你想追问的对象。")
@@ -1343,9 +1445,18 @@ async def run_chat_stream(
                     execution_intent.period_start if execution_intent is not None else None
                 ),
                 period_end=(execution_intent.period_end if execution_intent is not None else None),
-                capability_result_observer=capture_shadow_result,
+                capability_result_observer=(
+                    None
+                    if document_rag_primary_runtime is not None
+                    else capture_shadow_result
+                ),
                 context_assembly_enabled=use_budget_assembly,
                 observe_context_assembly=observe_budget_assembly,
+                document_primary_consumer=(
+                    run_document_primary
+                    if document_rag_primary_runtime is not None
+                    else None
+                ),
             ):
                 query_log.observe(event)
                 yield event
@@ -1431,14 +1542,36 @@ async def run_chat_stream(
             request_id=request_id,
             release_id=release_id,
         )
+        if not (
+            decision.route == "doc"
+            and document_rag_primary_runtime is not None
+        ):
+            _record_lineage(
+                lineage,
+                "legacy.execution.adapted",
+                LineageProjection(
+                    schema="legacy_execution",
+                    ref=f"execution:{decision.route}",
+                    reason="LEGACY_ADAPTED",
+                ),
+            )
+    except DocumentRagPrimaryError as exc:
+        query_log.refused = True
+        query_log.reason_codes = list(
+            dict.fromkeys((*query_log.reason_codes, *exc.reason_codes))
+        )
         _record_lineage(
             lineage,
-            "legacy.execution.adapted",
+            "analysis.delivery.primary",
             LineageProjection(
                 schema="legacy_execution",
-                ref=f"execution:{decision.route}",
-                reason="LEGACY_ADAPTED",
+                reason="STAGE_FAILED",
+                status="error",
             ),
+        )
+        yield ErrorEvent(
+            code=exc.code.lower(),
+            message="文档证据未通过主链治理，未生成未验证答案。",
         )
     except Exception as exc:  # pragma: no cover - exact failure source varies by phase
         query_log.refused = True
@@ -2502,6 +2635,9 @@ async def _run_doc_answer(
     capability_result_observer: Any | None = None,
     context_assembly_enabled: bool | None = None,
     observe_context_assembly: bool = False,
+    document_primary_consumer: (
+        Callable[[EvidencePack, int], DocumentRagPrimaryResult] | None
+    ) = None,
 ) -> AsyncIterator[BaseModel]:
     if answer_service is None:
         raise RuntimeError("answer service is not configured")
@@ -2512,6 +2648,7 @@ async def _run_doc_answer(
     company = resolution.entities.get("company")
 
     span_started, span_start_ts = _start_span()
+    retrieval_started = time.monotonic()
     try:
         results = []
         for query in queries:
@@ -2573,12 +2710,33 @@ async def _run_doc_answer(
         query_log.refused = all_refused
         _observe_retrieval_diagnostics(query_log, [result.evidence for result in results])
 
+    primary_result: DocumentRagPrimaryResult | None = None
+    if document_primary_consumer is not None:
+        primary_result = document_primary_consumer(
+            _merge_document_evidence(
+                resolution.standalone_query,
+                [result.evidence for result in results],
+            ),
+            int((time.monotonic() - retrieval_started) * 1000),
+        )
+
     yield RetrievalEvent(
         planner="table_fact_first_vector_fallback",
         table_fact_hits=total_table,
         vector_hits=total_vector,
         rerank_hits=rerank_hits,
+        resource_selection=_resource_selection_trace(results),
     )
+
+    if primary_result is not None:
+        if query_log is not None:
+            query_log.answer_strategy = "governed_document_primary_v1"
+            query_log.refused = primary_result.view_model.status == "refused"
+        yield AnswerDeltaEvent(content=primary_result.compatibility_text)
+        yield CitationsEvent(
+            items=[_project_primary_citation(item) for item in primary_result.citations]
+        )
+        return
 
     merged: list[CitationItem] = []
     seen_keys: set[tuple[Any, ...]] = set()
@@ -2691,6 +2849,22 @@ async def _run_doc_answer(
         for position, item in enumerate(merged, start=1)
     ]
     yield CitationsEvent(items=all_citations)
+
+
+def _project_primary_citation(item: Any) -> CitationItem:
+    """Map a domain Delivery citation to the unchanged chat SSE contract."""
+
+    return CitationItem(
+        citation_id=item.citation_id,
+        source_type=item.source_type,
+        file_id=item.file_id,
+        file_name=item.file_name,
+        page=item.page,
+        table_id=item.table_id,
+        score=item.score,
+        source_span=item.source_span,
+        preview_text=item.preview_text,
+    )
 
 
 async def _iter_answer_chunks(chunks: Any) -> AsyncIterator[str]:
@@ -3296,6 +3470,158 @@ def _retrieval_event_from_answer(result: AnswerResult | AnswerStream) -> Retriev
         table_fact_hits=result.evidence.table_fact_hits,
         vector_hits=result.evidence.vector_hits,
         rerank_hits=len(result.evidence.items) if result.evidence.reranked else 0,
+        resource_selection=_resource_selection_trace([result]),
+    )
+
+
+def _resource_selection_trace(
+    results: list[AnswerResult | AnswerStream],
+) -> ResourceSelectionTrace | None:
+    decision = next(
+        (
+            result.resource_routing_decision
+            for result in results
+            if result.resource_routing_decision is not None
+        ),
+        None,
+    )
+    if decision is None:
+        return None
+    plan = decision.plan
+    searched = _ordered_unique(
+        resource_id
+        for result in results
+        for resource_id in result.evidence.searched_resource_ids
+    )
+    hits = _ordered_unique(
+        resource_id
+        for result in results
+        for resource_id in result.evidence.hit_resource_ids
+    )
+    failed = _ordered_unique(
+        resource_id
+        for result in results
+        for resource_id in result.evidence.failed_resource_ids
+    )
+    return ResourceSelectionTrace(
+        selection_mode=decision.selection_mode,
+        strategy=plan.strategy,
+        outcome=plan.outcome,
+        selector_version=plan.selector_version,
+        catalog_hash=plan.catalog_hash,
+        hard_scope_applied=plan.hard_scope_applied,
+        candidate_count=len(plan.eligible_resource_ids),
+        selected_count=len(plan.selected_resource_ids),
+        max_selected=plan.max_selected,
+        selected_resources=[
+            SelectedResourceMeta(resource_id=resource_id, name=name)
+            for resource_id, name in zip(
+                plan.selected_resource_ids,
+                decision.selected_resource_names,
+                strict=False,
+            )
+        ],
+        searched_resource_ids=searched,
+        hit_resource_ids=hits,
+        failed_resource_ids=failed,
+        reason_codes=list(plan.reason_codes),
+        duration_ms=decision.duration_ms,
+    )
+
+
+def _ordered_unique(values: Any) -> list[str]:
+    return list(dict.fromkeys(str(value) for value in values))
+
+
+def _merge_document_evidence(
+    query: str,
+    packs: list[EvidencePack],
+) -> EvidencePack:
+    """Merge sub-question results without source access or provenance loss."""
+
+    if len(packs) == 1:
+        return packs[0]
+    items = []
+    seen: set[str] = set()
+    for pack in packs:
+        for item in pack.items:
+            fingerprint = canonical_sha256(
+                {
+                    "kb_id": item.kb_id,
+                    "file_id": item.file_id,
+                    "page": item.page,
+                    "sheet_name": item.sheet_name,
+                    "table_id": item.table_id,
+                    "row_id": item.row_id,
+                    "source_span": item.source_span,
+                    "text": item.text,
+                    "index_version": item.index_version,
+                }
+            )
+            if fingerprint in seen:
+                continue
+            seen.add(fingerprint)
+            items.append(item)
+    versions = {
+        str(pack.index_version)
+        for pack in packs
+        if pack.index_version is not None and str(pack.index_version).strip()
+    }
+    return EvidencePack(
+        query=query,
+        index_version=(next(iter(versions)) if len(versions) == 1 else None),
+        items=items,
+        table_fact_hits=sum(pack.table_fact_hits for pack in packs),
+        vector_hits=sum(pack.vector_hits for pack in packs),
+        reranked=any(pack.reranked for pack in packs),
+        detected_company=next(
+            (pack.detected_company for pack in packs if pack.detected_company),
+            None,
+        ),
+        candidate_k=sum(pack.candidate_k for pack in packs),
+        retrieved_count=sum(pack.retrieved_count for pack in packs),
+        rerank_top_n=sum(pack.rerank_top_n for pack in packs),
+        rerank_input_count=sum(pack.rerank_input_count for pack in packs),
+        rerank_output_count=sum(pack.rerank_output_count for pack in packs),
+        context_default_top_n=sum(pack.context_default_top_n for pack in packs),
+        context_selected_count=len(items),
+        context_dropped_count=sum(pack.context_dropped_count for pack in packs),
+        context_tokens=sum(pack.context_tokens for pack in packs),
+        context_selection_mode="multi_question",
+        candidate_source_count=sum(pack.candidate_source_count for pack in packs),
+        selected_source_count=len(
+            {
+                (item.kb_id, item.file_id)
+                for item in items
+            }
+        ),
+        max_chunks_per_source=max(
+            (pack.max_chunks_per_source for pack in packs),
+            default=0,
+        ),
+        embedding_fingerprint=next(
+            (
+                pack.embedding_fingerprint
+                for pack in packs
+                if pack.embedding_fingerprint
+            ),
+            "",
+        ),
+        searched_resource_ids=_ordered_unique(
+            resource_id
+            for pack in packs
+            for resource_id in pack.searched_resource_ids
+        ),
+        hit_resource_ids=_ordered_unique(
+            resource_id
+            for pack in packs
+            for resource_id in pack.hit_resource_ids
+        ),
+        failed_resource_ids=_ordered_unique(
+            resource_id
+            for pack in packs
+            for resource_id in pack.failed_resource_ids
+        ),
     )
 
 

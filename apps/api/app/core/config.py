@@ -119,6 +119,10 @@ class FeatureFlags(BaseSettings):
     # Existing role/request intersections still authorize every request; off
     # restores the static AgentRun YAML registry exactly.
     dynamic_kb_scope_catalog: bool = False
+    # Execution-layer authorized resource routing. It consumes only a verified
+    # ScopeGrant and the active safe KB catalog; off restores the legacy single
+    # kb_id retrieval path without changing authorization, SSE, or citations.
+    authorized_resource_routing: bool = False
     # QR-09 actor/session-bound, expiring and bounded clarification state.
     # Off preserves the existing stateless clarification behavior.
     pending_route_state: bool = False
@@ -146,14 +150,20 @@ class FeatureFlags(BaseSettings):
     # administrator review. It never invokes a source/model or changes answers;
     # off removes evaluation/review APIs while preserving Shadow records.
     analysis_shadow_review_v1: bool = False
-    # D3 passively projects sealed Analysis v2 artifacts through Delivery into
-    # a payload-free AnswerView summary. It requires the governed Analysis
-    # Shadow + Routing Directive + Observability and never replaces Legacy.
+    # D3 projects sealed Analysis v2 artifacts through Delivery into a
+    # payload-free AnswerView summary. It serves either Analysis Shadow or
+    # document Primary; only the passive Shadow observer requires Observability.
     delivery_view_model_v1: bool = False
     # D5 publishes the governed AnswerView on the canonical chat SSE and
     # persists the same model for hydration. Off retains the complete legacy
     # text/table/citation path.
     delivery_view_sse_v1: bool = False
+    # First-batch document RAG Primary cutover. It reuses one authorized
+    # retrieval result, then requires governed Evidence, Analysis and Delivery
+    # before user-visible output. It does not depend on Shadow comparison or
+    # structured SSE. Off restores the full legacy document answer path;
+    # business and hybrid routes are never selected.
+    document_rag_primary_v1: bool = False
     ui: bool = False
     # Read-only, database-backed knowledge-base operations snapshot. It never
     # grants retrieval scope or mutates an index; off makes the console fail

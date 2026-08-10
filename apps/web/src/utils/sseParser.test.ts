@@ -41,6 +41,80 @@ describe("SseParser", () => {
     });
   });
 
+  it("validates and preserves authorized resource selection trace metadata", () => {
+    const parser = new SseParser();
+    const selection = {
+      schema_version: "resource-selection-trace.v1",
+      selection_mode: "auto",
+      strategy: "deterministic_ranked",
+      outcome: "selected",
+      selector_version: "authorized-resource-selector.v1",
+      catalog_hash: "a".repeat(64),
+      hard_scope_applied: false,
+      candidate_count: 4,
+      selected_count: 1,
+      max_selected: 3,
+      selected_resources: [{ resource_id: "kb-procurement", name: "采购制度" }],
+      searched_resource_ids: ["kb-procurement"],
+      hit_resource_ids: ["kb-procurement"],
+      failed_resource_ids: [],
+      reason_codes: ["RESOURCE_SELECTION_DETERMINISTIC"],
+      duration_ms: 2,
+    };
+
+    const events = parser.feed(
+      'event: start\ndata: {"type":"start","request_id":"r1","session_id":"s1","timestamp":"t"}\n\n' +
+        `event: retrieval\ndata: ${JSON.stringify({
+          type: "retrieval",
+          planner: "table_fact_first_vector_fallback",
+          table_fact_hits: 0,
+          vector_hits: 2,
+          rerank_hits: 0,
+          resource_selection: selection,
+        })}\n\n`,
+    );
+
+    expect(events[1]).toMatchObject({
+      type: "retrieval",
+      resource_selection: {
+        selection_mode: "auto",
+        selected_resources: [{ resource_id: "kb-procurement", name: "采购制度" }],
+      },
+    });
+  });
+
+  it("rejects malformed authorized resource selection trace metadata", () => {
+    const parser = new SseParser();
+
+    expect(() =>
+      parser.feed(
+        'event: start\ndata: {"type":"start","request_id":"r1","session_id":"s1","timestamp":"t"}\n\n' +
+          `event: retrieval\ndata: ${JSON.stringify({
+            type: "retrieval",
+            planner: "table_fact_first_vector_fallback",
+            table_fact_hits: 0,
+            vector_hits: 0,
+            rerank_hits: 0,
+            resource_selection: {
+              schema_version: "unknown",
+              selection_mode: "auto",
+              outcome: "selected",
+              selector_version: "",
+              catalog_hash: "unsafe",
+              candidate_count: 1,
+              selected_count: 1,
+              selected_resources: [],
+              searched_resource_ids: [],
+              hit_resource_ids: [],
+              failed_resource_ids: [],
+              reason_codes: [],
+              duration_ms: -1,
+            },
+          })}\n\n`,
+      ),
+    ).toThrow("Invalid resource selection trace");
+  });
+
   it("rejects answer_delta after error", () => {
     const parser = new SseParser();
 

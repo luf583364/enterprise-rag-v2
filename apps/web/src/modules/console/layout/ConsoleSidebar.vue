@@ -1,13 +1,16 @@
 <script setup lang="ts">
+import { computed } from "vue";
 import { RouterLink, useRoute } from "vue-router";
 
 import ConsoleIcon from "@/modules/console/components/ConsoleIcon.vue";
-import { navGroups } from "@/modules/console/nav";
+import { consoleNavigationAreas } from "@/modules/console/nav";
+import type { ConsoleAreaId } from "@/modules/console/nav";
 
-defineProps<{ collapsed: boolean }>();
+const props = defineProps<{ collapsed: boolean; area: ConsoleAreaId }>();
 const emit = defineEmits<{ toggle: [] }>();
 
 const route = useRoute();
+const navigation = computed(() => consoleNavigationAreas[props.area]);
 function isActive(to: string): boolean {
   return route.path === to || route.path.startsWith(`${to}/`);
 }
@@ -17,11 +20,14 @@ function isActive(to: string): boolean {
   <aside class="rail" :class="{ collapsed }">
     <div class="brand">
       <span class="brand-logo" aria-hidden="true"><ConsoleIcon name="brand" :size="18" /></span>
-      <span v-if="!collapsed" class="brand-text">AI 企业知识与数据平台</span>
+      <span v-if="!collapsed" class="brand-copy">
+        <small>{{ navigation.eyebrow }}</small>
+        <strong>{{ navigation.label }}</strong>
+      </span>
     </div>
 
-    <nav class="nav">
-      <div v-for="group in navGroups" :key="group.title" class="nav-group">
+    <nav class="nav" :aria-label="`${navigation.label}二级导航`">
+      <div v-for="group in navigation.groups" :key="group.title" class="nav-group">
         <p v-if="!collapsed" class="group-title">{{ group.title }}</p>
         <RouterLink
           v-for="item in group.items"
@@ -29,7 +35,9 @@ function isActive(to: string): boolean {
           :to="item.to"
           class="nav-item"
           :class="{ active: isActive(item.to) }"
-          :title="collapsed ? item.label : ''"
+          :title="collapsed ? item.label : undefined"
+          :aria-label="collapsed ? item.label : undefined"
+          :aria-current="isActive(item.to) ? 'page' : undefined"
         >
           <span class="nav-icon"><ConsoleIcon :name="item.icon" :size="17" /></span>
           <span v-if="!collapsed" class="nav-label">{{ item.label }}</span>
@@ -37,7 +45,13 @@ function isActive(to: string): boolean {
       </div>
     </nav>
 
-    <button type="button" class="collapse" @click="emit('toggle')">
+    <button
+      type="button"
+      class="collapse"
+      :aria-label="collapsed ? `展开${navigation.label}导航` : `收起${navigation.label}导航`"
+      :aria-expanded="!collapsed"
+      @click="emit('toggle')"
+    >
       <ConsoleIcon :name="collapsed ? 'panel-open' : 'panel-close'" :size="16" />
       <span v-if="!collapsed">收起侧边栏</span>
     </button>
@@ -74,9 +88,23 @@ function isActive(to: string): boolean {
   display: flex;
   color: var(--console-primary);
 }
-.brand-text {
+.brand-copy {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+}
+.brand-copy small {
+  color: var(--console-rail-group);
+  font-size: 10px;
+  font-weight: 650;
+  letter-spacing: 0.08em;
+}
+.brand-copy strong {
+  overflow: hidden;
+  color: var(--console-text-primary);
   font-size: 14px;
-  font-weight: 600;
+  font-weight: 700;
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
 .nav {

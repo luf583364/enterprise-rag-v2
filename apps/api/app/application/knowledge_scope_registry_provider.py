@@ -49,14 +49,27 @@ class ActiveKnowledgeScopeRegistryProvider:
         self,
         context: ScopeRegistryContext | None = None,
     ) -> AgentRunRegistry:
-        del context
+        all_knowledge_bases = self._knowledge_registry.list()
+        knowledge_bases = all_knowledge_bases
+        if context is not None and context.role.strip().lower() != "admin":
+            knowledge_bases = [
+                kb
+                for kb in knowledge_bases
+                if kb.owner_actor_id is None or kb.owner_actor_id == context.actor_id
+            ]
         active_kb_ids = frozenset(
-            kb.kb_id.strip() for kb in self._knowledge_registry.list() if kb.kb_id.strip()
+            kb.kb_id.strip() for kb in knowledge_bases if kb.kb_id.strip()
+        )
+        registered_kb_ids = frozenset(
+            kb.kb_id.strip() for kb in all_knowledge_bases if kb.kb_id.strip()
         )
         sources = [
             source.model_copy(
                 update={
-                    "knowledge_base_ids": source.knowledge_base_ids | active_kb_ids,
+                    "knowledge_base_ids": (
+                        source.knowledge_base_ids - registered_kb_ids
+                    )
+                    | active_kb_ids,
                 }
             )
             if source.source_type == "knowledge" and source.status == "enabled"

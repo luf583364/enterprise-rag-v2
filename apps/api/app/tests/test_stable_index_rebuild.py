@@ -7,7 +7,7 @@ from app.application.container import make_state_session_factory
 from app.application.index_rebuild_service import IndexRebuildService
 from app.core.app_config import AppConfig
 from app.core.config import Settings
-from app.domain.ingestion.models import IngestionJob
+from app.domain.ingestion.models import IngestionJob, IngestionStatus
 from app.domain.knowledge_base.index_registry import (
     EmbeddingFingerprintMismatch,
     IndexVersionRegistry,
@@ -44,6 +44,17 @@ class _FakeIngestionService:
             ],
         )
         return SimpleNamespace(chunk_count=1)
+
+
+class _FailingIngestionService:
+    def ingest(self, job, path, *, collection, on_stage=None):
+        del path, collection
+        job.status = IngestionStatus.failed
+        job.stage = "failed"
+        job.error = "embedding unavailable"
+        if on_stage is not None:
+            on_stage(job)
+        return SimpleNamespace(chunk_count=0, error=job.error)
 
 
 def test_rebuild_activate_and_restart_preserve_active_evidence(tmp_path: Path) -> None:
@@ -118,6 +129,43 @@ def test_rebuild_fails_before_version_creation_when_raw_file_is_missing(tmp_path
     with pytest.raises(ValueError, match="raw files missing"):
         service.rebuild(job.kb_id)
     assert registry.list(job.kb_id) == []
+
+
+def test_rebuild_failure_is_audited_and_restores_source_job(tmp_path: Path) -> None:
+    sessions = make_state_session_factory(f"sqlite:///{tmp_path / 'state.db'}")
+    jobs = SqliteIngestionJobStore(sessions)
+    registry = IndexVersionRegistry(sessions)
+    vectors = SqliteVectorStore(sessions)
+    files = FileStore(tmp_path / "raw")
+    job = IngestionJob(
+        job_id="job-1",
+        kb_id="test-database",
+        file_id="file-1",
+        file_name="intro.txt",
+        content_type="text/plain",
+        status="ready",
+    )
+    jobs[job.job_id] = job
+    files.save(job.kb_id, job.file_id, b"intro", suffix=".txt")
+
+    service = IndexRebuildService(
+        registry=registry,
+        ingestion_service=_FailingIngestionService(),
+        vector_store=vectors,
+        jobs=jobs,
+        file_store=files,
+        embedding_fingerprint="zhipu:embedding-3",
+    )
+
+    with pytest.raises(ValueError, match="embedding unavailable"):
+        service.rebuild(job.kb_id)
+
+    version = registry.list(job.kb_id)[0]
+    assert version["status"] == "failed"
+    assert version["validation_json"] == {"error": "embedding unavailable"}
+    restored = next(item for item in jobs.values() if item.job_id == job.job_id)
+    assert restored.status.value == "ready"
+    assert restored.error is None
 
 
 def test_active_index_rejects_embedding_fingerprint_mismatch(tmp_path: Path) -> None:

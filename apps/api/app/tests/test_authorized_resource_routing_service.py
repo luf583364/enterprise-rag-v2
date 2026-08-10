@@ -1,0 +1,290 @@
+from datetime import UTC, datetime, timedelta
+from types import SimpleNamespace
+
+import pytest
+
+from app.application.authorized_resource_routing_service import (
+    AuthorizedResourceRoutingError,
+    AuthorizedResourceRoutingService,
+)
+from app.application.knowledge_scope_registry_provider import StaticScopeRegistryProvider
+from app.application.route_plan_service import RoutePlanningResult
+from app.domain.agent_run.registry import AgentRunRegistry
+from app.domain.knowledge_base.registry import KnowledgeBase
+from app.domain.query_routing.hashing import canonical_sha256
+from app.domain.query_routing.query_envelope import (
+    ActorContext,
+    ConversationContext,
+    DeliveryPreference,
+    QueryEnvelope,
+    QueryInput,
+    ReplayPolicy,
+    RequestContext,
+    RequestedResources,
+    RuntimeSnapshot,
+)
+from app.domain.query_routing.route_plan import (
+    GoalSpec,
+    PolicySummary,
+    QueryResolution,
+    RequestRef,
+    RoutePlan,
+    RouteScope,
+    ScopeIntent,
+)
+from app.domain.query_routing.scope_grant import AuthorizedScopeGrant
+
+NOW = datetime(2026, 7, 30, 3, 0, tzinfo=UTC)
+
+
+def test_auto_mode_selects_matching_authorized_resource() -> None:
+    envelope = _envelope(RequestedResources(selection_mode="auto"))
+    grant = _grant(("kb-hr", "kb-procurement"))
+    decision = _service().select(
+        envelope=envelope,
+        route_planning=_routing(envelope, grant),
+    )
+
+    assert decision.selection_mode == "auto"
+    assert decision.plan.strategy == "deterministic_ranked"
+    assert decision.plan.selected_resource_ids == ("kb-procurement",)
+    assert decision.selected_resource_names == ("采购制度",)
+
+
+def test_scoped_mode_is_a_hard_authorized_subset() -> None:
+    requested = RequestedResources(
+        selection_mode="scoped",
+        knowledge_base_ids=("kb-hr",),
+    )
+    envelope = _envelope(requested)
+    grant = _grant(("kb-hr",))
+    decision = _service().select(
+        envelope=envelope,
+        route_planning=_routing(envelope, grant),
+    )
+
+    assert decision.plan.hard_scope_applied is True
+    assert decision.plan.selected_resource_ids == ("kb-hr",)
+    assert decision.plan.eligible_resource_ids == ("kb-hr",)
+
+
+def test_all_authorized_mode_uses_bounded_fanout() -> None:
+    envelope = _envelope(RequestedResources(selection_mode="all_authorized"))
+    grant = _grant(("kb-hr", "kb-procurement"))
+    decision = _service().select(
+        envelope=envelope,
+        route_planning=_routing(envelope, grant),
+    )
+
+    assert decision.plan.strategy == "bounded_authorized_fanout"
+    assert decision.plan.selected_resource_ids == ("kb-hr", "kb-procurement")
+    assert decision.plan.max_selected == 10
+
+
+def test_expired_grant_fails_before_catalog_selection() -> None:
+    envelope = _envelope(RequestedResources(selection_mode="auto"))
+    grant = _grant(
+        ("kb-hr",),
+        issued_at=NOW - timedelta(minutes=10),
+        expires_at=NOW,
+    )
+
+    with pytest.raises(AuthorizedResourceRoutingError, match="GRANT_EXPIRED"):
+        _service().select(
+            envelope=envelope,
+            route_planning=_routing(envelope, grant),
+        )
+
+
+def test_bound_answer_service_executes_exact_selected_resource_subset() -> None:
+    envelope = _envelope(RequestedResources(selection_mode="auto"))
+    service = _service()
+    decision = service.select(
+        envelope=envelope,
+        route_planning=_routing(envelope, _grant(("kb-hr", "kb-procurement"))),
+    )
+    calls: list[dict[str, object]] = []
+
+    class FakeAnswerService:
+        def answer(self, query: str, kb_id: str, **kwargs: object) -> SimpleNamespace:
+            calls.append({"query": query, "kb_id": kb_id, **kwargs})
+            return SimpleNamespace(resource_routing_decision=None)
+
+    result = service.bind_answer_service(FakeAnswerService(), decision).answer(
+        "采购制度有哪些要求",
+        "kb-procurement",
+    )
+
+    assert calls == [
+        {
+            "query": "采购制度有哪些要求",
+            "kb_id": "kb-procurement",
+            "resource_ids": ("kb-procurement",),
+        }
+    ]
+    assert result.resource_routing_decision == decision
+
+
+def _service() -> AuthorizedResourceRoutingService:
+    registry = AgentRunRegistry.model_validate(
+        {
+            "roles": {
+                "viewer": {
+                    "capabilities": ["knowledge_search"],
+                    "data_policy": {},
+                }
+            },
+            "sources": [
+                {
+                    "source_id": "knowledge-main",
+                    "source_type": "knowledge",
+                    "status": "enabled",
+                    "knowledge_base_ids": ["kb-hr", "kb-procurement"],
+                }
+            ],
+            "entities": [],
+        }
+    )
+    knowledge_bases = [
+        KnowledgeBase(
+            kb_id="kb-hr",
+            name="人事制度",
+            collection_name="physical-hr",
+        ),
+        KnowledgeBase(
+            kb_id="kb-procurement",
+            name="采购制度",
+            collection_name="physical-procurement",
+        ),
+    ]
+    return AuthorizedResourceRoutingService(
+        registry_provider=StaticScopeRegistryProvider(registry),
+        knowledge_bases=lambda: knowledge_bases,
+        release_id="release-1",
+        index_version_for_kb=lambda kb_id: f"{kb_id}-v1",
+        clock=lambda: NOW,
+    )
+
+
+def _envelope(requested: RequestedResources) -> QueryEnvelope:
+    return QueryEnvelope(
+        request_context=RequestContext(
+            request_id="request-1",
+            trace_id="request-1",
+            root_span_id="root-1",
+            received_at=NOW,
+        ),
+        actor_context=ActorContext(
+            actor_id="actor-1",
+            role="viewer",
+            department="operations",
+            auth_session_id="session-auth-1",
+            identity_version="identity-v1",
+        ),
+        conversation_context=ConversationContext(
+            conversation_session_id="conversation-1",
+            message_store_revision=1,
+        ),
+        query_input=QueryInput(
+            raw_query="采购制度有哪些要求",
+            locale="zh-CN",
+            timezone="Asia/Shanghai",
+        ),
+        workspace_preference="knowledge",
+        requested_resources=requested,
+        delivery_preference=DeliveryPreference(mode="answer", stream=True),
+        runtime_snapshot=RuntimeSnapshot(
+            release_id="release-1",
+            configuration_version="config-1",
+            capability_registry_version="capability-1",
+            standard_business_model_version="business-1",
+            data_profile_version="profile-1",
+            source_binding_version="binding-1",
+        ),
+        replay_policy=ReplayPolicy(
+            trace_detail_level="standard",
+            restricted_snapshot_enabled=False,
+        ),
+    )
+
+
+def _grant(
+    knowledge_base_ids: tuple[str, ...],
+    *,
+    issued_at: datetime = NOW - timedelta(minutes=1),
+    expires_at: datetime = NOW + timedelta(minutes=4),
+) -> AuthorizedScopeGrant:
+    return AuthorizedScopeGrant(
+        grant_id="grant-1",
+        request_id="request-1",
+        trace_id="request-1",
+        actor_id="actor-1",
+        role="viewer",
+        workspace="knowledge",
+        capability_registry_version="capability-1",
+        data_profile_version="profile-1",
+        source_binding_version="binding-1",
+        requested_goal_types=("knowledge.question_answer",),
+        authorized_goal_types=("knowledge.question_answer",),
+        authorized_capability_ids=("knowledge_search",),
+        authorized_source_ids=("knowledge-main",),
+        knowledge_base_ids=knowledge_base_ids,
+        scope_outcome="full",
+        issued_at=issued_at,
+        expires_at=expires_at,
+    )
+
+
+def _routing(
+    envelope: QueryEnvelope,
+    grant: AuthorizedScopeGrant,
+) -> RoutePlanningResult:
+    plan = RoutePlan(
+        route_plan_id="route-1",
+        revision=1,
+        disposition="proceed",
+        request_ref=RequestRef(
+            request_id="request-1",
+            trace_id="request-1",
+            query_envelope_hash=canonical_sha256(envelope),
+            context_packet_id="context-1",
+            context_packet_revision=1,
+        ),
+        query_resolution=QueryResolution(
+            effective_query=envelope.query_input.raw_query,
+            dialogue_act="question",
+            conversation_action="new",
+            relation_type="independent",
+        ),
+        goals=(
+            GoalSpec(
+                goal_id="goal-1",
+                ordinal=1,
+                domain="knowledge",
+                goal_type="knowledge.question_answer",
+                objective="回答企业制度问题",
+                standalone_query=envelope.query_input.raw_query,
+                confidence=1,
+            ),
+        ),
+        scope=RouteScope(
+            scope_intent=ScopeIntent(
+                requested_resource_refs=envelope.requested_resources,
+                derivation=(
+                    "explicit_user_selection"
+                    if envelope.requested_resources.selection_mode == "scoped"
+                    else "deterministic_slot"
+                ),
+            ),
+            authorized_scope_grant_ref=grant.to_ref(),
+            scope_outcome=grant.scope_outcome,
+        ),
+        delivery_intent=envelope.delivery_preference,
+        policy_summary=PolicySummary(
+            semantic_confidence=1,
+            goal_registry_version="goal-v1",
+            slot_schema_version="slot-v1",
+            policy_snapshot_version="policy-v1",
+        ),
+    )
+    return RoutePlanningResult(status="planned", plan=plan, grant=grant)

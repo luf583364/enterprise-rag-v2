@@ -8,6 +8,7 @@ defineProps<{
   pages: number;
   total: number;
   busy?: boolean;
+  error?: string;
 }>();
 const emit = defineEmits<{
   select: [record: ExecutionEvidenceComparisonRecord];
@@ -43,6 +44,7 @@ function time(value: string): string {
       </div>
       <span v-if="busy" role="status">更新中…</span>
     </header>
+    <p v-if="error" class="list-error" role="alert">{{ error }}</p>
     <div class="rows">
       <button
         v-for="record in items"
@@ -144,6 +146,16 @@ header p {
   gap: 9px;
   overflow: auto;
   scrollbar-gutter: stable;
+}
+.list-error {
+  margin: 0 0 10px;
+  padding: 8px 10px;
+  color: var(--console-danger);
+  background: var(--console-danger-soft, #fff1ef);
+  border: 1px solid var(--console-danger);
+  border-radius: 8px;
+  font-size: 11px;
+  line-height: 1.45;
 }
 .row {
   display: flex;

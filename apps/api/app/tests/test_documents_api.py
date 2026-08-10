@@ -59,6 +59,21 @@ def test_create_and_list_kb():
         app.dependency_overrides.clear()
 
 
+def test_list_kbs_hides_resources_owned_by_other_non_admin_users():
+    container = Container()
+    _enable(container)
+    container.kb_registry.create("shared", "Shared")
+    container.kb_registry.create("owned", "Owned", owner_actor_id="kb-creator")
+    container.kb_registry.create("other", "Other", owner_actor_id="another-user")
+    try:
+        response = client.get("/api/knowledge-bases")
+
+        assert response.status_code == 200
+        assert {item["kb_id"] for item in response.json()} == {"shared", "owned"}
+    finally:
+        app.dependency_overrides.clear()
+
+
 def test_upload_unknown_kb_404():
     container = Container()
     _enable(container)

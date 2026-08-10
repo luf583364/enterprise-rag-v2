@@ -103,6 +103,7 @@ class QueryEnvelopeService:
             ),
             workspace_preference=ingress.workspace_preference,
             requested_resources=RequestedResources(
+                selection_mode=ingress.requested_resources.selection_mode,
                 knowledge_base_ids=ingress.requested_resources.knowledge_base_ids,
                 document_ids=ingress.requested_resources.document_ids,
                 attachment_refs=ingress.requested_resources.attachment_refs,

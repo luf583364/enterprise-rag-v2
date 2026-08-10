@@ -85,6 +85,8 @@ export class SseParser {
       validateTableSource(payload);
     } else if (payload.type === "route") {
       validateRouteClarification(payload);
+    } else if (payload.type === "retrieval") {
+      validateResourceSelection(payload);
     } else if (payload.type === "answer_view") {
       validateAnswerView(payload);
     }
@@ -116,6 +118,42 @@ export class SseParser {
     if (event.type === "answer_view") {
       this.seenAnswerView = true;
     }
+  }
+}
+
+function validateResourceSelection(event: Extract<ChatEvent, { type: "retrieval" }>): void {
+  const selection = event.resource_selection;
+  if (selection === null || selection === undefined) return;
+  const selectedIds = selection.selected_resources.map((item) => item.resource_id);
+  if (
+    selection.schema_version !== "resource-selection-trace.v1" ||
+    !["auto", "scoped", "all_authorized"].includes(selection.selection_mode) ||
+    !["selected", "no_candidate"].includes(selection.outcome) ||
+    typeof selection.selector_version !== "string" ||
+    !selection.selector_version ||
+    typeof selection.catalog_hash !== "string" ||
+    !/^[0-9a-f]{64}$/.test(selection.catalog_hash) ||
+    !Number.isInteger(selection.candidate_count) ||
+    selection.candidate_count < 0 ||
+    !Number.isInteger(selection.selected_count) ||
+    selection.selected_count < 0 ||
+    selection.selected_count !== selection.selected_resources.length ||
+    selectedIds.length !== new Set(selectedIds).size ||
+    selection.selected_resources.some(
+      (item) =>
+        typeof item.resource_id !== "string" ||
+        !item.resource_id ||
+        typeof item.name !== "string" ||
+        !item.name,
+    ) ||
+    !Array.isArray(selection.searched_resource_ids) ||
+    !Array.isArray(selection.hit_resource_ids) ||
+    !Array.isArray(selection.failed_resource_ids) ||
+    !Array.isArray(selection.reason_codes) ||
+    !Number.isInteger(selection.duration_ms) ||
+    selection.duration_ms < 0
+  ) {
+    throw new SseContractError("Invalid resource selection trace");
   }
 }
 

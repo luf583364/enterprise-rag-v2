@@ -4,9 +4,17 @@ from __future__ import annotations
 
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    StringConstraints,
+    field_validator,
+    model_validator,
+)
 
 from app.domain.query_routing.pending_state import PendingRouteResume
+from app.domain.query_routing.query_envelope import ResourceSelectionMode
 
 CHAT_INGRESS_CONTRACT_VERSION = "chat-ingress.v1"
 
@@ -25,9 +33,32 @@ class IngressHistoryTurn(IngressModel):
 class RequestedResourcesInput(IngressModel):
     """Requested scope only; IDs in this DTO never grant access."""
 
+    selection_mode: ResourceSelectionMode = "auto"
     knowledge_base_ids: tuple[IngressId, ...] = Field(default_factory=tuple, max_length=32)
     document_ids: tuple[IngressId, ...] = Field(default_factory=tuple, max_length=128)
     attachment_refs: tuple[IngressId, ...] = Field(default_factory=tuple, max_length=32)
+
+    @model_validator(mode="before")
+    @classmethod
+    def _infer_legacy_explicit_scope(cls, value: object) -> object:
+        if not isinstance(value, dict) or "selection_mode" in value:
+            return value
+        has_resources = any(
+            value.get(field)
+            for field in ("knowledge_base_ids", "document_ids", "attachment_refs")
+        )
+        return {**value, "selection_mode": "scoped" if has_resources else "auto"}
+
+    @model_validator(mode="after")
+    def _selection_mode_matches_requested_scope(self) -> "RequestedResourcesInput":
+        has_resources = bool(
+            self.knowledge_base_ids or self.document_ids or self.attachment_refs
+        )
+        if self.selection_mode == "scoped" and not has_resources:
+            raise ValueError("scoped resource selection requires at least one resource")
+        if self.selection_mode != "scoped" and has_resources:
+            raise ValueError("only scoped resource selection accepts explicit resources")
+        return self
 
 
 class DeliveryPreferenceInput(IngressModel):

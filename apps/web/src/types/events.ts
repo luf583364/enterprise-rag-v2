@@ -8,3 +8,4 @@ export type * from "@shared/chat";
 // The source object carries only a governed source identity, never connection details.
 // RouteEvent.clarification is an ephemeral QR-09 credential and is never persisted as chat data.
 // AnswerViewEvent is the optional D5 final Delivery projection; legacy answer_delta stays intact.
+// RetrievalEvent.resource_selection is an authorized, payload-free Execution projection.

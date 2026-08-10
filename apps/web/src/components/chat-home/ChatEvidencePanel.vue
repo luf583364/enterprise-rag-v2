@@ -56,6 +56,51 @@ const retrievalSummary = computed(() => {
   ];
   return parts.join(" / ");
 });
+const resourceSelection = computed(() => props.trace.retrieval?.resource_selection ?? null);
+const resourceModeLabel = computed(() => {
+  const mode = resourceSelection.value?.selection_mode;
+  if (mode === "scoped") return "指定业务范围";
+  if (mode === "all_authorized") return "全部授权资源";
+  return "自动选择";
+});
+const selectedResourceRows = computed(() => {
+  const selection = resourceSelection.value;
+  if (!selection) return [];
+  const hits = new Set(selection.hit_resource_ids);
+  const failures = new Set(selection.failed_resource_ids);
+  const searched = new Set(selection.searched_resource_ids);
+  return selection.selected_resources.map((resource) => ({
+    ...resource,
+    state: failures.has(resource.resource_id)
+      ? "检索失败"
+      : hits.has(resource.resource_id)
+        ? "已命中"
+        : searched.has(resource.resource_id)
+          ? "未命中"
+          : "已选择",
+    tone: failures.has(resource.resource_id)
+      ? "failed"
+      : hits.has(resource.resource_id)
+        ? "hit"
+        : "idle",
+  }));
+});
+const selectionReason = computed(() => {
+  const reasons = resourceSelection.value?.reason_codes ?? [];
+  if (reasons.includes("RESOURCE_SELECTION_EXPLICIT_SCOPE")) {
+    return "按你指定的业务范围检索";
+  }
+  if (reasons.includes("RESOURCE_SELECTION_BOUNDED_FANOUT")) {
+    return "在授权资源内按预算上限检索";
+  }
+  if (reasons.includes("RESOURCE_SELECTION_DETERMINISTIC")) {
+    return "根据问题与资源目录的相关性选择";
+  }
+  if (reasons.includes("RESOURCE_SELECTION_NO_CANDIDATE")) {
+    return "没有可用候选，未扩大检索边界";
+  }
+  return "选择过程受授权边界与检索预算约束";
+});
 const isDatabaseRoute = computed(() => props.trace.route?.route === "db");
 const hasAnswerOutput = computed(() =>
   Boolean(props.latestAssistant?.content.trim() || props.latestAssistant?.table),
@@ -330,6 +375,25 @@ function sourceMeta(item: CitationItem): string {
             <dd>{{ trace.workspaceTraceId }}</dd>
           </div>
         </dl>
+        <div v-if="resourceSelection" class="resource-trace">
+          <header>
+            <div>
+              <strong>{{ resourceModeLabel }}</strong>
+              <span>{{ selectionReason }}</span>
+            </div>
+            <small>
+              候选 {{ resourceSelection.candidate_count }} · 选中
+              {{ resourceSelection.selected_count }}
+            </small>
+          </header>
+          <div v-if="selectedResourceRows.length" class="resource-trace-list">
+            <div v-for="resource in selectedResourceRows" :key="resource.resource_id">
+              <span>{{ resource.name }}</span>
+              <small :class="`resource-state--${resource.tone}`">{{ resource.state }}</small>
+            </div>
+          </div>
+          <p v-else>没有可用候选资源，本次不会扩大检索范围。</p>
+        </div>
         <p v-if="badCaseHint" class="badcase-hint">{{ badCaseHint }}</p>
         <p v-if="trace.error" class="trace-error">{{ trace.error }}</p>
       </div>
@@ -620,6 +684,71 @@ function sourceMeta(item: CitationItem): string {
   color: #7b7b72;
   font-size: 12px;
   line-height: 1.6;
+}
+
+.resource-trace {
+  display: grid;
+  gap: 9px;
+  border: 1px solid rgba(47, 109, 85, 0.14);
+  border-radius: 12px;
+  background: #f5faf7;
+  padding: 11px;
+}
+
+.resource-trace > header {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 10px;
+}
+
+.resource-trace > header div,
+.resource-trace-list {
+  display: grid;
+  gap: 4px;
+}
+
+.resource-trace strong {
+  color: #315f4d;
+  font-size: 12px;
+}
+
+.resource-trace span,
+.resource-trace small,
+.resource-trace p {
+  color: #747a73;
+  font-size: 11px;
+  line-height: 1.45;
+}
+
+.resource-trace p {
+  margin: 0;
+}
+
+.resource-trace-list div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  min-height: 27px;
+  border-top: 1px solid rgba(47, 109, 85, 0.1);
+  padding-top: 5px;
+}
+
+.resource-trace-list span {
+  overflow: hidden;
+  color: #3f4741;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.resource-state--hit {
+  color: #2f7b5d !important;
+}
+
+.resource-state--failed {
+  color: #a4463a !important;
 }
 
 .trace-error {

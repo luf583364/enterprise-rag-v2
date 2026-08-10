@@ -24,7 +24,7 @@ from app.domain.context.assembly import (
 from app.domain.generation.generator import ExtractiveGenerator, Generator
 from app.domain.generation.grounded_prompt import build_grounded_prompt
 from app.domain.retrieval.identifiers import extract_identifiers, identifier_match_fraction
-from app.domain.retrieval.evidence import EvidencePack
+from app.domain.retrieval.evidence import EvidenceItem, EvidencePack
 from app.domain.tokens.budget import (
     GenerationBudget,
     build_generation_budget,
@@ -48,6 +48,7 @@ class AnswerResult(BaseModel):
     context_assembly_plan: ContextAssemblyPlanV1 | None = Field(default=None, exclude=True)
     context_assembly_applied: bool = Field(default=False, exclude=True)
     context_assembly_fallback_reason: str = Field(default="", exclude=True)
+    resource_routing_decision: Any | None = Field(default=None, exclude=True)
 
 
 @dataclass
@@ -62,6 +63,7 @@ class AnswerStream:
     context_assembly_plan: ContextAssemblyPlanV1 | None = None
     context_assembly_applied: bool = False
     context_assembly_fallback_reason: str = ""
+    resource_routing_decision: Any | None = None
 
 
 class AnswerService:
@@ -101,13 +103,24 @@ class AnswerService:
         period_end: date | None = None,
         context_assembly_enabled: bool | None = None,
         observe_context_assembly: bool = False,
+        resource_ids: tuple[str, ...] | None = None,
     ) -> AnswerResult:
-        retrieved_pack = self._retrieval.retrieve(
-            query,
-            kb_id,
-            company=company,
-            period_start=period_start,
-            period_end=period_end,
+        retrieved_pack = (
+            self._retrieval.retrieve(
+                query,
+                kb_id,
+                company=company,
+                period_start=period_start,
+                period_end=period_end,
+            )
+            if resource_ids is None
+            else self._retrieve_resources(
+                query,
+                resource_ids,
+                company=company,
+                period_start=period_start,
+                period_end=period_end,
+            )
         )
         if not retrieved_pack.items:
             return AnswerResult(
@@ -182,13 +195,24 @@ class AnswerService:
         period_end: date | None = None,
         context_assembly_enabled: bool | None = None,
         observe_context_assembly: bool = False,
+        resource_ids: tuple[str, ...] | None = None,
     ) -> AnswerStream:
-        retrieved_pack = self._retrieval.retrieve(
-            query,
-            kb_id,
-            company=company,
-            period_start=period_start,
-            period_end=period_end,
+        retrieved_pack = (
+            self._retrieval.retrieve(
+                query,
+                kb_id,
+                company=company,
+                period_start=period_start,
+                period_end=period_end,
+            )
+            if resource_ids is None
+            else self._retrieve_resources(
+                query,
+                resource_ids,
+                company=company,
+                period_start=period_start,
+                period_end=period_end,
+            )
         )
         if not retrieved_pack.items:
             return AnswerStream(
@@ -249,6 +273,38 @@ class AnswerService:
             stream,
         )
         return stream
+
+    def _retrieve_resources(
+        self,
+        query: str,
+        resource_ids: tuple[str, ...],
+        *,
+        company: str | None,
+        period_start: date | None,
+        period_end: date | None,
+    ) -> EvidencePack:
+        normalized = tuple(dict.fromkeys(item.strip() for item in resource_ids if item.strip()))
+        packs: list[tuple[str, EvidencePack]] = []
+        failed: list[str] = []
+        for resource_id in normalized:
+            try:
+                pack = self._retrieval.retrieve(
+                    query,
+                    resource_id,
+                    company=company,
+                    period_start=period_start,
+                    period_end=period_end,
+                )
+                packs.append((resource_id, pack))
+            except Exception:
+                failed.append(resource_id)
+        if failed and not packs:
+            raise RuntimeError("AUTHORIZED_RESOURCE_RETRIEVAL_UNAVAILABLE")
+        return merge_evidence_packs(
+            query,
+            tuple(packs),
+            failed_resource_ids=tuple(failed),
+        )
 
     def _prepare_prompt(
         self,
@@ -364,6 +420,106 @@ class AnswerService:
             generation=self._generation_config,
             context=self._context_config,
         )
+
+
+def merge_evidence_packs(
+    query: str,
+    resource_packs: tuple[tuple[str, EvidencePack], ...],
+    *,
+    failed_resource_ids: tuple[str, ...] = (),
+    max_items: int = 20,
+) -> EvidencePack:
+    """Merge bounded per-resource retrievals without losing provenance."""
+
+    if max_items <= 0:
+        raise ValueError("max_items must be positive")
+    resource_order = {
+        resource_id: index for index, (resource_id, _) in enumerate(resource_packs)
+    }
+    deduplicated: dict[
+        tuple[str, str, int | None, str | None, str | None, str | None, str | None, str],
+        tuple[int, EvidenceItem],
+    ] = {}
+    sequence = 0
+    for resource_id, pack in resource_packs:
+        for item in pack.items:
+            normalized = item.model_copy(
+                update={
+                    "kb_id": item.kb_id or resource_id,
+                    "index_version": item.index_version or pack.index_version,
+                }
+            )
+            key = (
+                normalized.kb_id,
+                normalized.file_id,
+                normalized.page,
+                normalized.sheet_name,
+                normalized.table_id,
+                normalized.row_id,
+                normalized.source_span,
+                normalized.text,
+            )
+            previous = deduplicated.get(key)
+            if previous is None or normalized.score > previous[1].score:
+                deduplicated[key] = (sequence, normalized)
+            sequence += 1
+    ranked = sorted(
+        deduplicated.values(),
+        key=lambda entry: (
+            -entry[1].score,
+            resource_order.get(entry[1].kb_id, len(resource_order)),
+            entry[0],
+        ),
+    )
+    items = [item for _, item in ranked[:max_items]]
+    searched_ids = [resource_id for resource_id, _ in resource_packs]
+    searched_ids.extend(
+        resource_id for resource_id in failed_resource_ids if resource_id not in searched_ids
+    )
+    hit_ids = [
+        resource_id
+        for resource_id, _ in resource_packs
+        if any(item.kb_id == resource_id for item in items)
+    ]
+    packs = [pack for _, pack in resource_packs]
+    fingerprints = {pack.embedding_fingerprint for pack in packs if pack.embedding_fingerprint}
+    return EvidencePack(
+        query=query,
+        index_version=packs[0].index_version if len(packs) == 1 else None,
+        items=items,
+        table_fact_hits=sum(pack.table_fact_hits for pack in packs),
+        vector_hits=sum(pack.vector_hits for pack in packs),
+        reranked=any(pack.reranked for pack in packs),
+        detected_company=next(
+            (pack.detected_company for pack in packs if pack.detected_company),
+            None,
+        ),
+        candidate_k=sum(pack.candidate_k for pack in packs),
+        retrieved_count=sum(pack.retrieved_count for pack in packs),
+        rerank_top_n=sum(pack.rerank_top_n for pack in packs),
+        rerank_input_count=sum(pack.rerank_input_count for pack in packs),
+        rerank_output_count=sum(pack.rerank_output_count for pack in packs),
+        context_default_top_n=sum(pack.context_default_top_n for pack in packs),
+        context_selected_count=len(items),
+        context_dropped_count=sum(pack.context_dropped_count for pack in packs)
+        + max(0, len(ranked) - max_items),
+        context_tokens=sum(pack.context_tokens for pack in packs),
+        context_selection_mode=(
+            "multi_resource"
+            if len(packs) > 1
+            else (packs[0].context_selection_mode if packs else "")
+        ),
+        candidate_source_count=sum(pack.candidate_source_count for pack in packs),
+        selected_source_count=sum(pack.selected_source_count for pack in packs),
+        max_chunks_per_source=max(
+            (pack.max_chunks_per_source for pack in packs),
+            default=0,
+        ),
+        embedding_fingerprint=next(iter(fingerprints)) if len(fingerprints) == 1 else "",
+        searched_resource_ids=searched_ids,
+        hit_resource_ids=hit_ids,
+        failed_resource_ids=list(failed_resource_ids),
+    )
 
 
 def _configured_evidence_budget(

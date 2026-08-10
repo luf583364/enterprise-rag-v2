@@ -184,6 +184,23 @@ def _has_adjacent_chinese_comment(path: Path, name: str, *, yaml_key: bool) -> b
     return False
 
 
+def _local_shadow_intent_status(
+    root_values: dict[str, str],
+    local_yaml: dict[str, object],
+) -> str:
+    """Distinguish an intentionally inactive pilot from unsafe flag drift."""
+
+    if all(root_values.get(name) == "true" for name in LOCAL_REQUIRED_FLAGS) and all(
+        local_yaml.get(name) is True for name in LOCAL_REQUIRED_FLAGS
+    ):
+        return "PASS"
+    if all(root_values.get(name) == "false" for name in EE_FLAGS) and all(
+        local_yaml.get(name) is False for name in EE_FLAGS
+    ):
+        return "SKIP"
+    return "FAIL"
+
+
 def _configuration_checks(repo_root: Path) -> list[Check]:
     expected = {f"FF_V2_{name.upper()}" for name in FeatureFlags.model_fields}
     paths = {
@@ -254,11 +271,12 @@ def _configuration_checks(repo_root: Path) -> list[Check]:
             ),
             Check(
                 "local_shadow_intent",
-                "PASS"
-                if all(root_values.get(name) == "true" for name in LOCAL_REQUIRED_FLAGS)
-                and all(local_yaml.get(name) is True for name in LOCAL_REQUIRED_FLAGS)
-                else "FAIL",
-                "isolated local profile requires Shadow/Comparison and their control dependencies",
+                _local_shadow_intent_status(root_values, local_yaml),
+                (
+                    "PASS=isolated Shadow pilot enabled with all controls; "
+                    "SKIP=Shadow/Comparison intentionally disabled; "
+                    "FAIL=partial or drifting configuration"
+                ),
             ),
             Check(
                 "authoritative_path_locked",

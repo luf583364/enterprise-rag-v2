@@ -58,6 +58,36 @@ def test_report_lookup_and_greeting_rules_do_not_require_llm():
     assert calls == []
 
 
+def test_report_document_content_does_not_route_to_analytics():
+    router = WorkspaceIntentRouter()
+
+    manual = router.resolve(
+        "聚丙烯20250316周报的内容",
+        preference="knowledge",
+    )
+    automatic = router.resolve("总结聚丙烯20250316周报的主要内容")
+
+    assert manual.route == "knowledge"
+    assert manual.decision_source == "manual"
+    assert manual.reason_codes == ["USER_KNOWLEDGE_OVERRIDE"]
+    assert automatic.route == "knowledge"
+    assert automatic.reason_codes == ["KNOWLEDGE_REPORT_DOCUMENT_SIGNAL"]
+
+
+def test_report_generation_requires_an_explicit_generation_action():
+    router = WorkspaceIntentRouter()
+
+    generated = router.resolve("生成本月销售月报", preference="knowledge")
+    ambiguous = router.resolve("销售周报")
+
+    assert generated.route == "analytics"
+    assert generated.reason_codes == [
+        "ANALYTICS_SIGNAL_OVERRIDES_KNOWLEDGE_PREFERENCE",
+        "ANALYTICS_REPORT_PERIOD_SIGNAL",
+    ]
+    assert ambiguous.route == "clarify"
+
+
 def test_strong_document_question_routes_to_knowledge_without_fallback():
     router = WorkspaceIntentRouter()
 

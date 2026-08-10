@@ -562,7 +562,9 @@ class IndexVersionRow(Base):
     kb_id: Mapped[str] = mapped_column(String(64), index=True)
     version: Mapped[int] = mapped_column(Integer)
     collection: Mapped[str] = mapped_column(String(128))
-    status: Mapped[str] = mapped_column(String(16), index=True)  # building|ready|active|retired
+    status: Mapped[str] = mapped_column(
+        String(16), index=True
+    )  # building|ready|active|retired|failed
     embedding_fingerprint: Mapped[str] = mapped_column(String(80), default="")
     chunk_count: Mapped[int] = mapped_column(Integer, default=0)
     validation_json: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)

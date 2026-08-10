@@ -74,6 +74,18 @@ class IndexVersionRegistry:
             row.validation_json = validation
             session.commit()
 
+    def mark_failed(self, index_id: str, *, error: str) -> None:
+        """Record a failed immutable build without making it query-visible."""
+        with self._sessions() as session:
+            row = session.get(IndexVersionRow, index_id)
+            if row is None:
+                raise KeyError(index_id)
+            if row.status != "building":
+                raise ValueError(f"cannot mark {row.status} index failed")
+            row.status = "failed"
+            row.validation_json = {"error": error}
+            session.commit()
+
     def activate(self, index_id: str) -> None:
         """Activate a ready version and retire any prior active version for the KB."""
         with self._sessions() as session:
@@ -119,17 +131,26 @@ class IndexVersionRegistry:
         rebuilt version is fingerprinted by the controlled rebuild command.
         """
 
+        self.resolve_active_version(kb_id, current_fingerprint=current_fingerprint)
+
+    def resolve_active_version(
+        self,
+        kb_id: str,
+        *,
+        current_fingerprint: str,
+    ) -> dict[str, Any] | None:
+        """Resolve and validate the exact active version for one query."""
+
         active = self.active_version(kb_id)
         if active is None:
-            return
+            return None
         expected = str(active.get("embedding_fingerprint") or "")
-        if not expected:
-            return
-        if expected != current_fingerprint:
+        if expected and expected != current_fingerprint:
             raise EmbeddingFingerprintMismatch(
                 "活动索引的 embedding fingerprint 与当前提供方不一致；"
                 "请使用当前 embedding 配置重建并激活索引。"
             )
+        return active
 
     def list(self, kb_id: str) -> list[dict[str, Any]]:
         """All versions for a KB, newest first."""

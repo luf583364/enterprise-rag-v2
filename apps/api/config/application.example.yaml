@@ -94,10 +94,12 @@ feature_flags:
   analysis_directive_v1: false
   # AN-06 Analysis Shadow 确定性评估与人工复核；依赖 Analysis Shadow/SQLite/Observability，安全模板默认关闭。
   analysis_shadow_review_v1: false
-  # D3 Delivery View Model 被动投影；依赖 Analysis Shadow/AnalysisDirective/Observability，只记录闭合引用和安全摘要，安全模板默认关闭。
+  # D3 Delivery View Model；依赖 AnalysisDirective 以及 Analysis Shadow 或文档 Primary 之一；Shadow 模式另需 Observability，安全模板默认关闭。
   delivery_view_model_v1: false
   # D5 最终交付视图 SSE/持久化；依赖 D3 Delivery View Model，不新增数据访问，安全模板默认关闭。
   delivery_view_sse_v1: false
+  # 文档 RAG 五层主链接管；依赖可信路由、AnalysisDirective 与 Delivery ViewModel，不依赖 Shadow/比较存储/结构化 SSE；只复用一次已授权检索结果，安全模板默认关闭。
+  document_rag_primary_v1: false
   # QR-06 可信请求信封；依赖认证会话和运行版本，只冻结安全引用且不访问客户库；关闭后使用旧入口。
   query_envelope_v1: false
   # QR-08 语义目标路由；依赖唯一上下文、Goal 注册表和确定性槽位，不调用数据工具；关闭后使用旧路由。
@@ -112,6 +114,8 @@ feature_flags:
   route_plan_v1: false
   # 活动知识库目录接入 Router；不授予额外数据权限，安全模板默认关闭并回退静态注册表。
   dynamic_kb_scope_catalog: false
+  # 授权资源自动路由；只在已授权数据范围内选择和检索，安全模板默认关闭并回退单知识库路径。
+  authorized_resource_routing: false
   ui: false
   # 知识库运行态只读快照；依赖持久化注册表/任务/向量/索引版本，安全模板默认关闭。
   kb_runtime_console: false

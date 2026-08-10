@@ -47,7 +47,11 @@ export function useResizableRail(options: ResizableRailOptions) {
     document.body.classList.add("is-resizing-rail");
 
     const onMove = (moveEvent: PointerEvent) => {
-      width.value = clamp(startWidth + moveEvent.clientX - startX, options.minWidth, options.maxWidth);
+      width.value = clamp(
+        startWidth + moveEvent.clientX - startX,
+        options.minWidth,
+        options.maxWidth,
+      );
     };
     const onUp = () => {
       persist();
@@ -62,11 +66,17 @@ export function useResizableRail(options: ResizableRailOptions) {
     };
   }
 
+  function resizeBy(delta: number): void {
+    width.value = clamp(width.value + delta, options.minWidth, options.maxWidth);
+    persist();
+  }
+
   onBeforeUnmount(cleanup);
 
   return {
     width,
     style,
+    resizeBy,
     startResize,
   };
 }

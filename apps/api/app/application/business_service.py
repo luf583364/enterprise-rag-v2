@@ -85,6 +85,15 @@ _ACCESS_DENIED_TEXT = "当前角色无权访问所请求的业务字段。"
 _ANALYTICS_UNAVAILABLE_TEXT = "描述性分析暂时不可用，请稍后重试。"
 _ORDER_ID_RE = re.compile(r"\b(?:SM\d{10,}|RD\d{8,16})\b", re.IGNORECASE)
 _READABLE_REPORT_TOKENS = ("\u6708\u62a5", "\u5468\u62a5", "\u62a5\u8868", "\u62a5\u544a", "report")
+_READABLE_REPORT_ACTION_TOKENS = (
+    "\u751f\u6210",
+    "\u5236\u4f5c",
+    "\u7f16\u5236",
+    "\u5bfc\u51fa",
+    "\u51fa\u5177",
+    "\u505a\u4e00\u4efd",
+    "\u6574\u7406\u6210",
+)
 _READABLE_ANALYTICS_TOKENS = (
     "\u9500\u552e\u989d",
     "\u9500\u91cf",
@@ -194,38 +203,14 @@ class BusinessCapabilityRouter:
         normalized = message.strip().lower()
         if len(normalized) <= 1:
             return "clarify"
-        if any(token in normalized for token in _READABLE_REPORT_TOKENS):
+        if any(token in normalized for token in _READABLE_REPORT_TOKENS) and any(
+            token in normalized for token in _READABLE_REPORT_ACTION_TOKENS
+        ):
             return "report_generation"
         if any(token in normalized for token in _READABLE_ANALYTICS_TOKENS):
             return "descriptive_analytics"
         if _ORDER_ID_RE.search(message) or any(
             token in normalized for token in _READABLE_LOOKUP_TOKENS
-        ):
-            return "business_lookup"
-        if any(token in normalized for token in ("月报", "周报", "报表", "报告", "report")):
-            return "report_generation"
-        if any(
-            token in normalized
-            for token in (
-                "销售额",
-                "销量",
-                "订单数",
-                "客单价",
-                "趋势",
-                "同比",
-                "环比",
-                "排名",
-                "占比",
-                "统计",
-                "分析",
-                "top",
-                "为什么",
-                "为何",
-            )
-        ):
-            return "descriptive_analytics"
-        if _ORDER_ID_RE.search(message) or any(
-            token in normalized for token in ("订单", "运单", "查询", "查一下", "lookup")
         ):
             return "business_lookup"
         return "general_chat"

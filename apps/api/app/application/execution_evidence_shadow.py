@@ -7,9 +7,15 @@ adapters and the Evidence contracts, and stores a payload-free comparison.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 from time import perf_counter_ns
+
+from dataclasses import dataclass
+
+from app.application.capability_result_capture import (
+    CapturedCapabilityResult,
+    capture_capability_result as capture_capability_result,
+)
 from app.application.evidence_assembler import EvidenceAssembler
 from app.application.execution_evidence_comparison_service import (
     ExecutionEvidenceComparisonService,
@@ -64,6 +70,7 @@ from app.domain.observability.execution_evidence_comparison import (
     EvidenceGovernanceProjection,
     ExecutionEvidenceComparisonInput,
     ExecutionEvidenceComparisonRecord,
+    SafeResultDimensionProjection,
 )
 from app.domain.observability.execution_evidence_trace import (
     ExecutionEvidenceTraceRecorder,
@@ -77,16 +84,7 @@ from app.domain.query_routing.analysis_directive import (
 )
 from app.domain.query_routing.route_plan import RoutePlan
 from app.domain.query_routing.scope_grant import AuthorizedScopeGrant
-
-
-@dataclass(frozen=True)
-class CapturedCapabilityResult:
-    """Request-local pointer; never persisted or written to ordinary logs."""
-
-    capability_id: CapabilityId
-    result: LegacyCapabilityResult
-    duration_ms: int
-    completed_at: datetime
+from app.domain.retrieval.evidence import EvidencePack
 
 
 @dataclass(frozen=True)
@@ -99,28 +97,13 @@ class ExecutionEvidenceShadowRunResult:
     legacy_projection: LegacyCapabilityProjection
 
 
-def capture_capability_result(
-    capability_id: CapabilityId,
-    result: LegacyCapabilityResult,
-    *,
-    duration_ms: int,
-    completed_at: datetime | None = None,
-) -> CapturedCapabilityResult:
-    return CapturedCapabilityResult(
-        capability_id=capability_id,
-        result=result,
-        duration_ms=max(0, int(duration_ms)),
-        completed_at=completed_at or datetime.now(UTC),
-    )
-
-
 class ExecutionEvidenceShadow:
     """Best-effort passive Shadow with a hard capability/source allowlist."""
 
     def __init__(
         self,
         *,
-        comparison_service: ExecutionEvidenceComparisonService,
+        comparison_service: ExecutionEvidenceComparisonService | None,
         evidence_assembler: EvidenceAssembler,
         allowed_capability_ids: tuple[str, ...],
         source_ids_by_capability: dict[str, str],
@@ -203,6 +186,7 @@ class ExecutionEvidenceShadow:
         route_plan: RoutePlan | None,
         grant: AuthorizedScopeGrant | None,
         context_packet: ContextPacket | None,
+        orchestration_runtime: str = "passive-shadow",
     ):
         if observation.capability_id not in self._allowed:
             return None
@@ -231,24 +215,68 @@ class ExecutionEvidenceShadow:
         if not source_id or source_id not in grant.authorized_source_ids:
             return None
 
-        expected_kb = _expected_knowledge_base_id(observation, grant)
-        dual = self._bridge.consume_existing(
-            observation.result,
-            legacy_consumer=lambda result: self._projector.project_legacy(
-                capability_id,
-                result,
-                expected_knowledge_base_id=expected_kb,
-            ),
-            shadow_consumer=lambda result: self._projector.project_v1(
-                capability_id,
-                result,
-                expected_knowledge_base_id=expected_kb,
-            ),
-        )
-        if dual.shadow_projection is None:
-            return None
-        legacy = dual.legacy_projection
-        projected = dual.shadow_projection
+        expected_kbs = _expected_knowledge_base_ids(observation, grant)
+        projections: list[
+            tuple[
+                CapturedCapabilityResult,
+                LegacyCapabilityProjection,
+                CanonicalCapabilityProjection,
+                str | None,
+            ]
+        ] = []
+        if capability_id == "knowledge_search" and len(expected_kbs) > 1:
+            for expected_kb in expected_kbs:
+                scoped_observation = _knowledge_observation_for_kb(observation, expected_kb)
+                dual = self._bridge.consume_existing(
+                    scoped_observation.result,
+                    legacy_consumer=lambda result, kb=expected_kb: self._projector.project_legacy(
+                        capability_id,
+                        result,
+                        expected_knowledge_base_id=kb,
+                    ),
+                    shadow_consumer=lambda result, kb=expected_kb: self._projector.project_v1(
+                        capability_id,
+                        result,
+                        expected_knowledge_base_id=kb,
+                    ),
+                )
+                if dual.shadow_projection is None:
+                    return None
+                projections.append(
+                    (
+                        scoped_observation,
+                        dual.legacy_projection,
+                        dual.shadow_projection,
+                        expected_kb,
+                    )
+                )
+        else:
+            expected_kb = expected_kbs[0] if expected_kbs else None
+            dual = self._bridge.consume_existing(
+                observation.result,
+                legacy_consumer=lambda result: self._projector.project_legacy(
+                    capability_id,
+                    result,
+                    expected_knowledge_base_id=expected_kb,
+                ),
+                shadow_consumer=lambda result: self._projector.project_v1(
+                    capability_id,
+                    result,
+                    expected_knowledge_base_id=expected_kb,
+                ),
+            )
+            if dual.shadow_projection is None:
+                return None
+            projections.append(
+                (
+                    observation,
+                    dual.legacy_projection,
+                    dual.shadow_projection,
+                    expected_kb,
+                )
+            )
+        legacy = _merge_legacy_projections(tuple(item[1] for item in projections))
+        projected = _merge_canonical_projections(tuple(item[2] for item in projections))
         refs = _build_refs(
             capability_id,
             envelope=envelope,
@@ -265,27 +293,35 @@ class ExecutionEvidenceShadow:
             refs=refs,
             requirements=requirements,
             source_id=source_id,
-            knowledge_base_id=expected_kb,
+            knowledge_base_ids=expected_kbs,
+            artifact_prefix=(
+                "document-primary"
+                if orchestration_runtime == "document-rag-primary.v1"
+                else "shadow"
+            ),
         )
         # PlanRef is intentionally derived after the frozen single-node plan is
         # built. It is not a claim that the Legacy scheduler ran this plan.
         refs = refs.with_plan(plan)
         processing_started = perf_counter_ns()
-        result, batch = _build_batch(
-            observation,
-            projected,
+        _first_result, batch = _build_batch(
+            tuple((item[0], item[2], item[3]) for item in projections),
             refs=refs,
             plan=plan,
             requirements=requirements,
             grant=grant,
             source_id=source_id,
-            expected_knowledge_base_id=expected_kb,
+            artifact_prefix=(
+                "document-primary"
+                if orchestration_runtime == "document-rag-primary.v1"
+                else "shadow"
+            ),
         )
 
         trace = ExecutionEvidenceTraceRecorder(
             self._sink,
             request_ref=refs.request,
-            orchestration_runtime="passive-shadow",
+            orchestration_runtime=orchestration_runtime,
             release_id=refs.runtime.release_id,
             root_parent_span_id=envelope.request_context.root_span_id,
         )
@@ -315,6 +351,7 @@ class ExecutionEvidenceShadow:
             object_hash=batch.batch_hash,
             item_count=len(processing.candidates),
             used_calls=projected.data_access_count,
+            max_calls=batch.budget_usage.max_calls,
         )
 
         validation_started_at, validation_tick = _stage_start()
@@ -330,6 +367,7 @@ class ExecutionEvidenceShadow:
             object_hash=admission.result_hash,
             item_count=len(admission.items),
             used_calls=projected.data_access_count,
+            max_calls=batch.budget_usage.max_calls,
         )
 
         coverage_started_at, coverage_tick = _stage_start()
@@ -348,6 +386,7 @@ class ExecutionEvidenceShadow:
             object_hash=bundle.bundle_hash,
             item_count=len(bundle.items),
             used_calls=projected.data_access_count,
+            max_calls=batch.budget_usage.max_calls,
         )
 
         sufficiency_started_at, sufficiency_tick = _stage_start()
@@ -375,6 +414,7 @@ class ExecutionEvidenceShadow:
             object_hash=decision.decision_hash,
             item_count=len(decision.requirement_coverage),
             used_calls=projected.data_access_count,
+            max_calls=batch.budget_usage.max_calls,
             status=("denied" if decision.outcome == "refused" else "ok"),
             reason_codes=decision.reason_codes,
         )
@@ -384,34 +424,42 @@ class ExecutionEvidenceShadow:
             scope_grant_ref=refs.grant,
             runtime_ref=refs.runtime,
             source_snapshot_hashes=tuple(
-                sorted(item.provenance_hash for item in result.provenance)
+                sorted(
+                    {
+                        item.provenance_hash
+                        for batch_result in batch.results
+                        for item in batch_result.provenance
+                    }
+                )
             ),
         )
-        comparison = ExecutionEvidenceComparisonInput(
-            request_ref=refs.request,
-            capability_ids=(capability_id,),
-            legacy=_legacy_side(
-                legacy,
-                lineage=lineage,
-                duration_ms=observation.duration_ms,
-            ),
-            v1=_v1_side(
-                projected,
-                lineage=lineage,
-                batch=batch,
-                admission=admission,
-                bundle=bundle,
-                decision=decision,
-                duration_ms=observation.duration_ms + overhead_ms,
-            ),
-            graph_ref=graph.graph_id,
-            graph_hash=graph.graph_hash,
-            created_at=datetime.now(UTC),
-        )
-        comparison_record = self._comparison.record_best_effort(
-            comparison,
-            graph=graph,
-        )
+        comparison_record = None
+        if self._comparison is not None:
+            comparison = ExecutionEvidenceComparisonInput(
+                request_ref=refs.request,
+                capability_ids=(capability_id,),
+                legacy=_legacy_side(
+                    legacy,
+                    lineage=lineage,
+                    duration_ms=observation.duration_ms,
+                ),
+                v1=_v1_side(
+                    projected,
+                    lineage=lineage,
+                    batch=batch,
+                    admission=admission,
+                    bundle=bundle,
+                    decision=decision,
+                    duration_ms=observation.duration_ms + overhead_ms,
+                ),
+                graph_ref=graph.graph_id,
+                graph_hash=graph.graph_hash,
+                created_at=datetime.now(UTC),
+            )
+            comparison_record = self._comparison.record_best_effort(
+                comparison,
+                graph=graph,
+            )
         return ExecutionEvidenceShadowRunResult(
             comparison_record=comparison_record,
             evidence=bundle,
@@ -532,7 +580,8 @@ def _shadow_plan(
     refs: _ShadowRefs,
     requirements: tuple[EvidenceRequirementSpec, ...],
     source_id: str,
-    knowledge_base_id: str | None,
+    knowledge_base_ids: tuple[str, ...],
+    artifact_prefix: str,
 ) -> ExecutionPlan:
     requirement_ids = [item.requirement_id for item in requirements]
     entity_refs = tuple(sorted({value for item in requirements for value in item.subject_refs}))
@@ -542,48 +591,122 @@ def _shadow_plan(
             "capability_id": capability_id,
             "requirements": requirement_ids,
             "source_id": source_id,
+            "knowledge_base_ids": knowledge_base_ids,
         }
     )
-    node_id = f"shadow-node-{fingerprint[:20]}"
+    node_scopes: tuple[str | None, ...] = (
+        tuple(knowledge_base_ids) if knowledge_base_ids else (None,)
+    )
+    nodes = [
+        ExecutionNode(
+            node_id=f"{artifact_prefix}-node-{fingerprint[:16]}-{index}",
+            tool_name=capability_id,
+            capability_id=capability_id,
+            requirement_ids=requirement_ids,
+            source_ids=(source_id,),
+            entity_refs=entity_refs,
+            knowledge_base_ids=((knowledge_base_id,) if knowledge_base_id is not None else ()),
+        )
+        for index, knowledge_base_id in enumerate(node_scopes, start=1)
+    ]
     return ExecutionPlan(
-        execution_id=f"shadow-plan-{fingerprint[:20]}",
+        execution_id=f"{artifact_prefix}-plan-{fingerprint[:20]}",
         revision=1,
-        shape="single",
-        nodes=[
-            ExecutionNode(
-                node_id=node_id,
-                tool_name=capability_id,
-                capability_id=capability_id,
-                requirement_ids=requirement_ids,
-                source_ids=(source_id,),
-                entity_refs=entity_refs,
-                knowledge_base_ids=((knowledge_base_id,) if knowledge_base_id is not None else ()),
-            )
-        ],
-        dependencies={node_id: []},
+        shape=("single" if len(nodes) == 1 else "composite"),
+        nodes=nodes,
+        dependencies={node.node_id: [] for node in nodes},
         approved_capabilities=[capability_id],
         source_binding_id=source_id,
         required_evidence_ids=requirement_ids,
         requirement_types={item.requirement_id: item.evidence_kind for item in requirements},
-        max_calls=1,
+        max_calls=len(nodes),
         max_elapsed_ms=5_000,
     )
 
 
 def _build_batch(
-    observation: CapturedCapabilityResult,
-    projected: CanonicalCapabilityProjection,
+    projections: tuple[
+        tuple[CapturedCapabilityResult, CanonicalCapabilityProjection, str | None],
+        ...,
+    ],
     *,
     refs: _ShadowRefs,
     plan: ExecutionPlan,
     requirements: tuple[EvidenceRequirementSpec, ...],
     grant: AuthorizedScopeGrant,
     source_id: str,
-    expected_knowledge_base_id: str | None,
+    artifact_prefix: str,
 ) -> tuple[ToolResultEnvelope, ExecutionResultBatch]:
     if refs.plan is None:
         raise ValueError("Shadow plan ref is missing")
-    node = plan.nodes[0]
+    if len(projections) != len(plan.nodes):
+        raise ValueError("Shadow projection count must match Execution nodes")
+    values = tuple(
+        _build_tool_result(
+            observation,
+            projected,
+            refs=refs,
+            node=node,
+            requirements=requirements,
+            grant=grant,
+            source_id=source_id,
+            expected_knowledge_base_id=expected_knowledge_base_id,
+        )
+        for (observation, projected, expected_knowledge_base_id), node in zip(
+            projections,
+            plan.nodes,
+            strict=True,
+        )
+    )
+    started_at = min(item.execution_metrics.started_at for item in values)
+    completed_at = max(item.execution_metrics.completed_at for item in values)
+    batch = ExecutionResultBatch(
+        batch_id=(
+            f"{artifact_prefix}-batch-"
+            f"{canonical_sha256(tuple(item.envelope_hash for item in values))[:20]}"
+        ),
+        revision=1,
+        idempotency_key=f"{artifact_prefix}:{refs.request.request_id}:{plan.execution_id}",
+        request_ref=refs.request,
+        plan_ref=refs.plan,
+        scope_grant_ref=refs.grant,
+        runtime_ref=refs.runtime,
+        execution_round=1,
+        execution_mode="initial",
+        superstep=0,
+        status=derive_batch_status(values),
+        results=values,
+        dependency_summary=DependencySummary(
+            total_nodes=len(values),
+            terminal_nodes=len(values),
+            dependency_blocked_nodes=0,
+            max_parallel_nodes=len(values),
+        ),
+        budget_usage=BudgetUsage(
+            max_calls=len(values),
+            used_calls=len(values),
+            max_elapsed_ms=max(5_000, max(item.execution_metrics.duration_ms for item in values)),
+            elapsed_ms=max(item.execution_metrics.duration_ms for item in values),
+        ),
+        failure_summary=summarize_failures(values),
+        content_summary=summarize_content(values),
+        started_at=started_at,
+        completed_at=completed_at,
+    )
+    return values[0], batch
+
+
+def _build_tool_result(
+    observation: CapturedCapabilityResult,
+    projected: CanonicalCapabilityProjection,
+    *,
+    refs: _ShadowRefs,
+    node: ExecutionNode,
+    requirements: tuple[EvidenceRequirementSpec, ...],
+    grant: AuthorizedScopeGrant,
+    source_id: str,
+    expected_knowledge_base_id: str | None,
+) -> ToolResultEnvelope:
     status = _tool_status(projected)
     payload = projected.payload if status == "ok" else None
     descriptor = (
@@ -630,7 +753,7 @@ def _build_batch(
                     if observation.capability_id != "knowledge_search"
                     else None
                 ),
-                index_version=None,
+                index_version=projected.index_version,
                 connector_id=f"legacy-{observation.capability_id}-adapter",
                 connector_version="v1",
                 data_profile_id=refs.runtime.runtime_data_profile_id,
@@ -642,7 +765,7 @@ def _build_batch(
         else ()
     )
     started_at = observation.completed_at - timedelta(milliseconds=observation.duration_ms)
-    result = ToolResultEnvelope(
+    return ToolResultEnvelope(
         tool_call_id=f"shadow-call-{canonical_sha256((refs.request.request_id, node.node_id))[:20]}",
         idempotency_key=f"shadow:{refs.request.request_id}:{node.node_id}",
         request_ref=refs.request,
@@ -722,38 +845,6 @@ def _build_batch(
             )
         ),
     )
-    values = (result,)
-    batch = ExecutionResultBatch(
-        batch_id=f"shadow-batch-{canonical_sha256(result.envelope_hash)[:20]}",
-        revision=1,
-        idempotency_key=f"shadow-batch:{refs.request.request_id}:{node.node_id}",
-        request_ref=refs.request,
-        plan_ref=refs.plan,
-        scope_grant_ref=refs.grant,
-        runtime_ref=refs.runtime,
-        execution_round=1,
-        execution_mode="initial",
-        superstep=0,
-        status=derive_batch_status(values),
-        results=values,
-        dependency_summary=DependencySummary(
-            total_nodes=1,
-            terminal_nodes=1,
-            dependency_blocked_nodes=0,
-            max_parallel_nodes=1,
-        ),
-        budget_usage=BudgetUsage(
-            max_calls=1,
-            used_calls=projected.data_access_count,
-            max_elapsed_ms=max(5_000, observation.duration_ms),
-            elapsed_ms=observation.duration_ms,
-        ),
-        failure_summary=summarize_failures(values),
-        content_summary=summarize_content(values),
-        started_at=started_at,
-        completed_at=observation.completed_at,
-    )
-    return result, batch
 
 
 def _tool_status(projected: CanonicalCapabilityProjection):
@@ -796,23 +887,176 @@ def _snapshot_id(
     )
 
 
-def _expected_knowledge_base_id(
+def _expected_knowledge_base_ids(
     observation: CapturedCapabilityResult,
     grant: AuthorizedScopeGrant,
-) -> str | None:
+) -> tuple[str, ...]:
     if observation.capability_id != "knowledge_search":
-        return None
+        return ()
     values = {
         item.kb_id for item in getattr(observation.result, "items", ()) if str(item.kb_id).strip()
     }
-    if len(values) > 1:
-        raise ValueError("one Shadow result cannot cross knowledge bases")
-    expected = next(iter(values), None)
-    if expected is None and len(grant.knowledge_base_ids) == 1:
-        expected = grant.knowledge_base_ids[0]
-    if expected is None or expected not in grant.knowledge_base_ids:
+    values.update(
+        str(item).strip()
+        for item in getattr(observation.result, "searched_resource_ids", ())
+        if str(item).strip()
+    )
+    if not values and len(grant.knowledge_base_ids) == 1:
+        values.add(grant.knowledge_base_ids[0])
+    if not values or not values <= set(grant.knowledge_base_ids):
         raise ValueError("Shadow knowledge base exceeds the ScopeGrant")
-    return expected
+    return tuple(sorted(values))
+
+
+def _knowledge_observation_for_kb(
+    observation: CapturedCapabilityResult,
+    knowledge_base_id: str,
+) -> CapturedCapabilityResult:
+    if not isinstance(observation.result, EvidencePack):
+        raise TypeError("knowledge_search requires EvidencePack")
+    source = observation.result
+    items = [item for item in source.items if item.kb_id == knowledge_base_id]
+    versions = {
+        str(item.index_version).strip()
+        for item in items
+        if item.index_version is not None and str(item.index_version).strip()
+    }
+    if len(versions) > 1:
+        raise ValueError("one knowledge base result cannot cross index versions")
+    index_version = next(iter(versions), None)
+    if index_version is None and len(_expected_pack_resources(source)) == 1:
+        index_version = source.index_version
+    scoped = source.model_copy(
+        update={
+            "index_version": index_version,
+            "items": items,
+            "table_fact_hits": sum(item.source_type == "table_fact" for item in items),
+            "vector_hits": sum(item.source_type == "chunk" for item in items),
+            "retrieved_count": len(items),
+            "searched_resource_ids": [knowledge_base_id],
+            "hit_resource_ids": ([knowledge_base_id] if items else []),
+            "failed_resource_ids": (
+                [knowledge_base_id]
+                if knowledge_base_id in source.failed_resource_ids
+                else []
+            ),
+        }
+    )
+    return CapturedCapabilityResult(
+        capability_id=observation.capability_id,
+        result=scoped,
+        duration_ms=observation.duration_ms,
+        completed_at=observation.completed_at,
+    )
+
+
+def _expected_pack_resources(pack: EvidencePack) -> tuple[str, ...]:
+    values = {
+        item.kb_id for item in pack.items if str(item.kb_id).strip()
+    }
+    values.update(item for item in pack.searched_resource_ids if str(item).strip())
+    return tuple(sorted(values))
+
+
+def _merge_legacy_projections(
+    projections: tuple[LegacyCapabilityProjection, ...],
+) -> LegacyCapabilityProjection:
+    if not projections:
+        raise ValueError("at least one Legacy projection is required")
+    return LegacyCapabilityProjection(
+        capability_id=projections[0].capability_id,
+        result_status=_merged_projection_status(
+            tuple(item.result_status for item in projections)
+        ),
+        dimensions=_merge_dimensions(tuple(item.dimensions for item in projections)),
+        item_count=sum(item.item_count for item in projections),
+        data_access_count=len(projections),
+    )
+
+
+def _merge_canonical_projections(
+    projections: tuple[CanonicalCapabilityProjection, ...],
+) -> CanonicalCapabilityProjection:
+    if not projections:
+        raise ValueError("at least one canonical projection is required")
+    first = projections[0]
+    return CanonicalCapabilityProjection(
+        capability_id=first.capability_id,
+        result_status=_merged_projection_status(
+            tuple(item.result_status for item in projections)
+        ),
+        dimensions=_merge_dimensions(tuple(item.dimensions for item in projections)),
+        # The aggregate payload is comparison-only. Execution/Evidence consumes
+        # each per-KB typed payload from the batch built above.
+        payload=first.payload,
+        item_count=sum(item.item_count for item in projections),
+        data_access_count=len(projections),
+        data_as_of=None,
+        index_version=None,
+        warning_codes=tuple(
+            sorted({code for item in projections for code in item.warning_codes})
+        ),
+        limitation_codes=tuple(
+            sorted({code for item in projections for code in item.limitation_codes})
+        ),
+    )
+
+
+def _merged_projection_status(statuses: tuple[str, ...]):
+    if all(item == "completed" for item in statuses):
+        return "completed"
+    if any(item == "failed" for item in statuses):
+        return "failed"
+    if any(item == "denied" for item in statuses):
+        return "denied"
+    if any(item == "cancelled" for item in statuses):
+        return "cancelled"
+    return "partial"
+
+
+def _merge_dimensions(
+    groups: tuple[tuple[SafeResultDimensionProjection, ...], ...],
+) -> tuple[SafeResultDimensionProjection, ...]:
+    by_kind: dict[str, list[SafeResultDimensionProjection]] = {}
+    for group in groups:
+        for item in group:
+            by_kind.setdefault(item.dimension, []).append(item)
+    merged: list[SafeResultDimensionProjection] = []
+    for dimension in sorted(by_kind):
+        values = by_kind[dimension]
+        observed = [item for item in values if item.status == "observed"]
+        if observed:
+            merged.append(
+                SafeResultDimensionProjection(
+                    dimension=dimension,
+                    status="observed",
+                    fingerprint=canonical_sha256(
+                        [item.model_dump(mode="json") for item in observed]
+                    ),
+                    item_count=sum(item.item_count for item in observed),
+                    semantic_ids=tuple(
+                        sorted(
+                            {
+                                semantic_id
+                                for item in observed
+                                for semantic_id in item.semantic_ids
+                            }
+                        )
+                    ),
+                )
+            )
+        else:
+            merged.append(
+                SafeResultDimensionProjection(
+                    dimension=dimension,
+                    status=(
+                        "not_applicable"
+                        if all(item.status == "not_applicable" for item in values)
+                        else "unavailable"
+                    ),
+                )
+            )
+    return tuple(merged)
 
 
 def _temporal_scope(result: LegacyCapabilityResult) -> TemporalScope:
@@ -910,6 +1154,7 @@ def _record_stage(
     object_hash: str,
     item_count: int,
     used_calls: int,
+    max_calls: int = 1,
     status: str = "ok",
     reason_codes: tuple[str, ...] = (),
 ) -> None:
@@ -924,5 +1169,5 @@ def _record_stage(
         reason_codes=reason_codes,
         item_count=item_count,
         used_calls=used_calls,
-        max_calls=1,
+        max_calls=max_calls,
     )

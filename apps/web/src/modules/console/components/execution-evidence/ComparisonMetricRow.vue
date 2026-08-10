@@ -5,7 +5,7 @@ defineProps<{ summary: ExecutionEvidenceComparisonSummary }>();
 </script>
 
 <template>
-  <section class="comparison-metrics" aria-label="能力对比总览">
+  <section class="comparison-metrics" aria-label="执行链路对比总览">
     <article>
       <span>真实对比请求</span><strong>{{ summary.total }}</strong><small>Comparison Store</small>
     </article>

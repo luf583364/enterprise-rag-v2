@@ -12,8 +12,8 @@ const displayName = computed(() => auth.user?.display_name || auth.user?.usernam
 const accountName = computed(() => auth.user?.username || "");
 const initials = computed(() => displayName.value.slice(0, 1).toUpperCase());
 
-function openSettings(): void {
-  void router.push("/admin/settings");
+function openGovernance(): void {
+  void router.push("/admin/datasources");
 }
 
 function openProfile(): void {
@@ -28,7 +28,14 @@ async function signOut(): Promise<void> {
 
 <template>
   <nav class="identity-actions" aria-label="账户操作">
-    <button class="icon-button" type="button" title="系统设置" aria-label="系统设置" @click="openSettings">
+    <button
+      v-if="auth.isAdmin"
+      class="icon-button"
+      type="button"
+      title="系统治理"
+      aria-label="系统治理"
+      @click="openGovernance"
+    >
       <Settings :size="18" />
     </button>
 
@@ -65,7 +72,10 @@ button {
 .logout-button {
   border-radius: 9px;
   color: var(--dashboard-text-secondary, #6f746d);
-  transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
+  transition:
+    background-color 150ms ease,
+    border-color 150ms ease,
+    color 150ms ease;
 }
 
 .icon-button {

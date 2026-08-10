@@ -219,26 +219,57 @@ function formatTime(value: string): string {
       </template>
     </ConsolePageHeader>
 
-    <nav class="trace-view-tabs" aria-label="线上 Trace 视图">
-      <button type="button" :class="{ active: activeView === 'diagnostics' }" @click="activeView = 'diagnostics'">请求诊断</button>
-      <button type="button" :class="{ active: activeView === 'comparison' }" @click="activeView = 'comparison'">能力对比</button>
-      <button type="button" :class="{ active: activeView === 'analysis-shadow' }" @click="activeView = 'analysis-shadow'">Analysis Shadow</button>
+    <nav class="trace-view-tabs" aria-label="线上 Trace 三段验收流程">
+      <button
+        type="button"
+        :class="{ active: activeView === 'diagnostics' }"
+        :aria-current="activeView === 'diagnostics' ? 'page' : undefined"
+        @click="activeView = 'diagnostics'"
+      >
+        <span class="tab-index">01</span>
+        <span><strong>请求诊断</strong><small>哪里出了问题？</small></span>
+      </button>
+      <button
+        type="button"
+        :class="{ active: activeView === 'comparison' }"
+        :aria-current="activeView === 'comparison' ? 'page' : undefined"
+        @click="activeView = 'comparison'"
+      >
+        <span class="tab-index">02</span>
+        <span><strong>执行链路对比</strong><small>新旧链路是否执行一致？</small></span>
+      </button>
+      <button
+        type="button"
+        :class="{ active: activeView === 'analysis-shadow' }"
+        :aria-current="activeView === 'analysis-shadow' ? 'page' : undefined"
+        @click="activeView = 'analysis-shadow'"
+      >
+        <span class="tab-index">03</span>
+        <span><strong>答案质量复核</strong><small>答案是否值得交付？</small></span>
+      </button>
     </nav>
 
-    <ExecutionEvidenceComparisonPage v-if="activeView === 'comparison'" />
-    <AnalysisShadowComparisonPage v-if="activeView === 'analysis-shadow'" />
-    <section v-if="activeView === 'diagnostics' && pageState === 'loading'" class="state-panel">加载线上 Trace...</section>
-    <section v-else-if="pageState === 'permission-denied'" class="state-panel">
-      登录会话已失效，请重新登录。
-    </section>
-    <section v-else-if="pageState === 'error'" class="state-panel error">
-      <strong>Trace 接口不可用</strong>
-      <span>{{ errorMessage }}</span>
-      <button type="button" class="ghost" @click="loadPage">重试</button>
-    </section>
-    <section v-else-if="pageState === 'empty'" class="state-panel">暂无 Query Log。</section>
+    <ExecutionEvidenceComparisonPage
+      v-if="activeView === 'comparison'"
+      @open-analysis-review="activeView = 'analysis-shadow'"
+    />
+    <AnalysisShadowComparisonPage
+      v-if="activeView === 'analysis-shadow'"
+      @open-execution-comparison="activeView = 'comparison'"
+    />
+    <template v-if="activeView === 'diagnostics'">
+      <section v-if="pageState === 'loading'" class="state-panel">加载线上 Trace...</section>
+      <section v-else-if="pageState === 'permission-denied'" class="state-panel">
+        登录会话已失效，请重新登录。
+      </section>
+      <section v-else-if="pageState === 'error'" class="state-panel error">
+        <strong>Trace 接口不可用</strong>
+        <span>{{ errorMessage }}</span>
+        <button type="button" class="ghost" @click="loadPage">重试</button>
+      </section>
+      <section v-else-if="pageState === 'empty'" class="state-panel">暂无 Query Log。</section>
 
-    <template v-else-if="activeView === 'diagnostics'">
+      <template v-else>
       <section class="kpis">
         <MetricCard icon="route" label="Requests" :value="records.length" tone="blue" />
         <MetricCard icon="gauge" label="P95 latency" :value="p95Latency" tone="purple" />
@@ -376,7 +407,28 @@ function formatTime(value: string): string {
           <dl v-if="selectedRecord" class="summary">
             <div>
               <dt>reason_codes</dt>
-              <dd>{{ selectedRecord.reason_codes.join(", ") || "-" }}</dd>
+              <dd class="reason-codes">
+                <code
+                  :title="selectedRecord.reason_codes.join(', ') || '无 reason code'"
+                  :aria-label="selectedRecord.reason_codes.join(', ') || '无 reason code'"
+                >
+                  {{ selectedRecord.reason_codes[0] || "-" }}
+                </code>
+                <details v-if="selectedRecord.reason_codes.length > 1" class="reason-code-more">
+                  <summary :aria-label="`查看其余 ${selectedRecord.reason_codes.length - 1} 个 reason codes`">
+                    +{{ selectedRecord.reason_codes.length - 1 }}
+                  </summary>
+                  <div class="reason-code-popover">
+                    <strong>其他 reason codes</strong>
+                    <ul>
+                      <li v-for="code in selectedRecord.reason_codes.slice(1)" :key="code">
+                        <code :title="code">{{ code }}</code>
+                      </li>
+                    </ul>
+                    <small>再次点击 +N 收起</small>
+                  </div>
+                </details>
+              </dd>
             </div>
             <div>
               <dt>refused</dt>
@@ -421,35 +473,81 @@ function formatTime(value: string): string {
           </div>
         </aside>
       </div>
+      </template>
     </template>
   </div>
 </template>
 
 <style scoped>
 .trace-view-tabs {
-  display: flex;
-  gap: 6px;
-  width: max-content;
-  padding: 5px;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(220px, 1fr));
+  gap: 8px;
+  width: 100%;
+  padding: 6px;
   margin-bottom: var(--console-section-gap);
   background: var(--console-card-bg);
   border: 1px solid var(--console-border);
-  border-radius: 9px;
+  border-radius: var(--console-card-radius);
+  box-shadow: var(--console-card-shadow-soft);
 }
 
 .trace-view-tabs button {
-  min-height: 34px;
-  padding: 0 14px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 58px;
+  padding: 8px 12px;
   color: var(--console-text-secondary);
   background: transparent;
-  border: 0;
-  border-radius: 7px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  text-align: left;
+}
+
+.trace-view-tabs button > span:last-child {
+  display: grid;
+  gap: 3px;
+}
+
+.trace-view-tabs strong,
+.trace-view-tabs small {
+  display: block;
+}
+
+.trace-view-tabs strong {
+  color: var(--console-text-primary);
+  font-size: 13px;
+}
+
+.trace-view-tabs small {
+  color: var(--console-text-secondary);
+  font-size: 11px;
+}
+
+.tab-index {
+  display: grid;
+  flex: 0 0 30px;
+  height: 30px;
+  place-items: center;
+  color: var(--console-text-muted);
+  background: var(--console-surface-subtle);
+  border-radius: 8px;
+  font-size: 11px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
 }
 
 .trace-view-tabs button.active {
   color: var(--console-primary);
   background: var(--console-primary-soft);
+  border-color: var(--console-primary);
   font-weight: 700;
+}
+
+.trace-view-tabs button.active .tab-index {
+  color: #fff;
+  background: var(--console-primary);
 }
 
 .state-panel {
@@ -764,6 +862,7 @@ tbody tr.active {
 
 .evidence-panel {
   overflow-y: auto;
+  overflow-x: hidden;
 }
 
 .summary {
@@ -776,10 +875,11 @@ tbody tr.active {
   border-radius: 11px;
 }
 
-.summary div {
+.summary > div {
   display: grid;
-  grid-template-columns: 96px minmax(0, 1fr);
+  grid-template-columns: 82px minmax(0, 1fr);
   gap: 10px;
+  min-width: 0;
 }
 
 dt {
@@ -788,9 +888,112 @@ dt {
 }
 
 dd {
+  min-width: 0;
   margin: 0;
   color: var(--console-text-primary);
   font-size: 13px;
+}
+
+.reason-codes {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  overflow: visible;
+}
+
+.reason-codes code {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--console-text-secondary);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.reason-code-more {
+  position: relative;
+  flex: 0 0 auto;
+}
+
+.reason-code-more summary {
+  padding: 2px 6px;
+  color: var(--console-primary);
+  background: var(--console-primary-soft);
+  border: 1px solid transparent;
+  border-radius: 999px;
+  cursor: pointer;
+  font-size: 10px;
+  font-weight: 700;
+  list-style: none;
+  user-select: none;
+}
+
+.reason-code-more summary::-webkit-details-marker {
+  display: none;
+}
+
+.reason-code-more summary:focus-visible {
+  outline: 2px solid var(--console-primary);
+  outline-offset: 2px;
+}
+
+.reason-code-more[open] summary {
+  color: #fff;
+  background: var(--console-primary);
+}
+
+.reason-code-popover {
+  position: absolute;
+  top: calc(100% + 7px);
+  right: 0;
+  z-index: 8;
+  width: min(280px, calc(100vw - 56px));
+  padding: 11px 12px;
+  background: var(--console-card-bg);
+  border: 1px solid var(--console-border-strong);
+  border-radius: 9px;
+  box-shadow: var(--console-card-shadow);
+}
+
+.reason-code-popover > strong {
+  display: block;
+  margin-bottom: 8px;
+  font-size: 11px;
+}
+
+.reason-code-popover ul {
+  display: grid;
+  gap: 6px;
+  max-height: 180px;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.reason-code-popover li {
+  min-width: 0;
+  padding: 7px 8px;
+  background: var(--console-surface-subtle);
+  border-radius: 6px;
+}
+
+.reason-code-popover li code {
+  color: var(--console-text-primary);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+.reason-code-popover small {
+  display: block;
+  margin-top: 8px;
+  color: var(--console-text-muted);
+  font-size: 9px;
 }
 
 .evidence-list {
@@ -839,6 +1042,10 @@ dd {
 }
 
 @media (max-width: 1280px) {
+  .trace-view-tabs {
+    grid-template-columns: 1fr;
+  }
+
   .kpis {
     grid-template-columns: repeat(2, 1fr);
   }

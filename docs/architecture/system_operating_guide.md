@@ -152,9 +152,9 @@ start → context → route → (retrieval|table)? → answer_delta* → citatio
 - `QueryEnvelopeService` 生成不可变 `QueryEnvelope`；`request_id == trace_id`，根 span、身份、
   会话 revision、版本和 replay policy 都由服务端产生。`requested_resources` 仍只是用户请求
   意图，不会在本阶段变成授权 grant，也不会触发客户数据库访问。
-- `LegacyChatIngressAdapter` 只把旧执行链能够表达的字段映射回现有 `ChatRequest`，因此当前
-  Router、RAG、引用、回答、日志和 SSE 不变；无法无损表达的多 KB、文档或附件请求明确
-  返回 typed 失败，不静默丢字段。
+- `LegacyChatIngressAdapter` 在资源路由开关关闭时仍只表达单 KB，无法无损表达的多 KB、
+  文档或附件请求明确返回 typed 失败；开关开启时允许多 KB 请求进入受控资源选择服务，
+  但文档/附件级过滤仍未实现，不能静默扩大为整库检索。
 - 普通 Trace 记录 `query.envelope.created` 的安全 hash/ref；完整 Envelope 只有在受限 Replay
   policy 单独允许 `query_envelope` 时才进入 AES-GCM 密文。仅允许读取 query/history 不会
   顺带暴露身份、会话和运行版本。
@@ -198,7 +198,7 @@ start → context → route → (retrieval|table)? → answer_delta* → citatio
 - `AuthorizedScopeService` 对 Goal 所需能力、角色白名单、enabled 来源、实体绑定、用户
   requested resources 和 row/field policy refs 取交集。Grant 是请求级、带版本/hash/过期
   时间的不可变对象；重试必须引用父 Grant hash，且每一维只能保持或缩小。
-- `FF_V2_DYNAMIC_KB_SCOPE_CATALOG=true` 时，`ScopeRegistryProvider` 在每个请求边界把活动逻辑知识库合并进已启用 knowledge source，并让授权服务和 RuntimeSnapshot 使用同一不可变快照。它只解决目录遗漏，不绕过角色/请求资源交集；关闭后恢复静态 AgentRun YAML。当前还没有独立的逐 workspace/user KB ACL 存储，后续必须以 ACL-backed provider 替换，不改 RoutePlan/Execution 合同。
+- `FF_V2_DYNAMIC_KB_SCOPE_CATALOG=true` 时，`ScopeRegistryProvider` 在每个请求边界把活动逻辑知识库合并进已启用 knowledge source，并让授权服务和 RuntimeSnapshot 使用同一不可变快照。普通角色只纳入共享 KB（无 owner）和 actor 自有 KB，管理员可治理全部 KB；随后仍要通过角色能力与请求资源交集。关闭后恢复静态 AgentRun YAML。当前尚无部门/租户级独立 ACL 表，后续可用 ACL-backed provider 替换，不改 RoutePlan/Execution 合同。
 - partial 只返回获准范围和安全 limitation code；全拒绝统一为 `SCOPE_NOT_AVAILABLE`，
   不返回隐藏来源/实体是否存在。本地 `agent_run_registry.smoke.yaml` 仍是能力、来源状态和
   业务数据边界的基线；动态目录开启时只把当前 KB 注册表的逻辑 ID 加入其 enabled knowledge
@@ -301,8 +301,15 @@ start → context → route → (retrieval|table)? → answer_delta* → citatio
 
 ### 2.2 各 route 内部
 **doc**(`_run_doc_answer` → `application/answer_service.py::AnswerService.answer`):
-1. `application/retrieval_service.py` → `domain/retrieval/planner.py::RetrievalPlanner.plan`:**表事实优先**(检测到公司→`query_by_company` 精确取,不串企)→ **标识符混合候选**（开关开启时，对通用型号/牌号/标准号做精确匹配）→ **向量回退**(`vector_store.query` where kb_id)。精确通道复用同一 `kb_id/enabled` 范围，不扩大数据源。
-2. 组 `EvidencePack` → `RetrievalEvent`(命中数)。
+0. `FF_V2_AUTHORIZED_RESOURCE_ROUTING=true` 且 RoutePlan 为 knowledge Goal 时，
+   `AuthorizedResourceRoutingService` 验证请求、actor、RoutePlan、Grant hash 与过期时间，
+   再从 Grant 的 KB 子集生成 `ResourceSelectionPlan`。Auto 最多选 3 个，指定范围是硬上限，
+   全部授权资源最多扇出 10 个；无候选时 fail closed，不回退全局检索。
+1. `application/retrieval_service.py` → `domain/retrieval/planner.py::RetrievalPlanner.plan`:**表事实优先**(检测到公司→`query_by_company` 精确取,不串企)→ **标识符混合候选**（开关开启时，对通用型号/牌号/标准号做精确匹配）→ **向量回退**(`vector_store.query` where kb_id)。每个已选 KB 都复用同一检索边界，不扩大数据源。
+2. 多 KB 结果按 provenance+文本去重、稳定排序并全局截断；`EvidenceItem.index_version`
+   和 `EvidencePack` 的 searched/hit/failed KB 集合保留索引来源。单 KB 失败时用其余证据继续，
+   全部失败才终止。`RetrievalEvent` 可携带 `resource_selection` 安全 Trace，前端只显示名称、
+   数量、状态和安全原因。
 3. `domain/generation/grounded_prompt.py` 组 grounded prompt(只依据证据/禁编造/缺则拒答)→ `generator.generate`。**默认 `ExtractiveGenerator`**(确定性,直接列证据);**配了 GLM key→真 LLM**。
 4. 对可确定性呈现的答案，Analysis 通过 `domain/generation/structured_answers.py` 的 `StructuredAnswerStrategy` 注册表选择渲染器。“型号 + 性能/技术指标”由 `performance_table.py` 做领域级校验；其他 DOCX/PDF/XLSX 表格由 `evidence_table.py` 按统一 `table_text` 契约，以 `file_id + table_id + headers + row_id` 确定性恢复原列和自然行序。通用策略只处理列表/清单/表格型问题，至少要求两行且表头一致，不跨文件或表 ID 拼接；缺字段、冲突、超限或题表不匹配立即返回原生成路径。同一精确型号的结构化行在 token 硬预算内不受普通 `context_top_n` 截断。doc/hybrid 共用该注册边界，SSE 和 Citation DTO 不变。
 5. 无证据→明确"未找到"+空引用,**绝不编造**。
@@ -374,6 +381,7 @@ start → context → route → (retrieval|table)? → answer_delta* → citatio
 | `QueryEnvelope`/`RuntimeSnapshot` | `domain/query_routing/query_envelope.py` | 服务端可信入口 → Query Routing/旧链兼容适配器 | 身份、会话 revision、六类运行版本、请求意图 |
 | `ContextBudgetPlanV1` | `domain/context/budget.py` | Query Routing Shadow → QueryLog/Trace | 只含版本化数值预算与原因码；不含 query、历史、证据或 Prompt 原文 |
 | `ContextAssemblyPlanV1` | `domain/context/assembly.py` | Query Routing 记忆装配 / Analysis Evidence 装配 | 原子块选择、预算、overflow 与安全原因码；不含上下文原文 |
+| `ResourceSelectionPlanV1` | `domain/agent_run/resource_selection.py` | ScopeGrant → Execution 检索范围 | 只能缩小授权 KB；稳定候选、目录 hash、版本和安全 reason code |
 | `ContextQualityComparisonV1` / `ContextQualityGateDecisionV1` / `ContextRolloutDecisionV1` | `domain/context/quality.py` | 配对评估 → 人工门禁 → Query Routing/Analysis 共用切换决定 | 四项质量指标、稳定分桶、批准状态与回退原因；不含原始载荷 |
 | `LineageProjection`/`SpanRecord` | `domain/observability/lineage.py`/`span.py` | 各真实阶段 → ObservabilitySink | 仅安全投影/父子 ID/状态/耗时 |
 | `EvidenceItem`/`EvidencePack` | `domain/retrieval/evidence.py` | planner → answer → citations | source_type(table_fact/chunk)/溯源 |
@@ -466,7 +474,7 @@ cd apps/api && .\.venv\Scripts\python -m pytest -q
 
 `FF_V2_IDENTIFIER_HYBRID_RETRIEVAL=true` 在既有授权知识库范围内启用型号、牌号和标准号精确候选；关闭该开关并重启 API 即恢复纯向量候选排序，不改变引用、数据源或权限范围。
 
-**翻 feature flag / 配 seam:**`.env`(从 `.env.example` 拷)。`FF_V2_CHAT_API`/`FF_V2_TABLE_FACTS` 开路由；`FF_V2_OBSERVABILITY=true` + `FF_V2_TRACE_LINEAGE=true` 开安全父子 Trace；`FF_V2_RESTRICTED_REPLAY=true` 还要求 SQLite、可信身份绑定和根 `.env` 独有的 32 字节 Base64 `REPLAY_ENCRYPTION_KEY`；`FF_V2_QUERY_ENVELOPE_V1=true` 还要求已有 actor-owned session 和 active release。`FF_V2_GOAL_ROUTING_V1=true` 启用 QR-08 目标边界，`FF_V2_AUTHORIZED_SCOPE_GRANT=true` 才允许它签发请求级 Grant；两者目前都不切换聊天主路径。release 只能由人工/CI 在仓库根运行 `python scripts/release/snapshot.py --notes "QR verification"` 生成；修改开关或 release 后必须重启 API。`EMBEDDING_API_KEY`/`GLM_API_KEY`/`DB_*`/`PERSISTENCE_BACKEND=sqlite` 激活真实组件。
+**翻 feature flag / 配 seam:**`.env`(从 `.env.example` 拷)。`FF_V2_CHAT_API`/`FF_V2_TABLE_FACTS` 开路由；`FF_V2_OBSERVABILITY=true` + `FF_V2_TRACE_LINEAGE=true` 开安全父子 Trace；`FF_V2_RESTRICTED_REPLAY=true` 还要求 SQLite、可信身份绑定和根 `.env` 独有的 32 字节 Base64 `REPLAY_ENCRYPTION_KEY`；`FF_V2_QUERY_ENVELOPE_V1=true` 还要求已有 actor-owned session 和 active release。`FF_V2_GOAL_ROUTING_V1=true` 启用 QR-08 目标边界，`FF_V2_AUTHORIZED_SCOPE_GRANT=true` 才允许它签发请求级 Grant。`FF_V2_AUTHORIZED_RESOURCE_ROUTING=true` 还要求动态 KB 目录、QueryEnvelope、Goal Routing、RoutePlan 和 ScopeGrant 全部开启；它会把 knowledge Goal 直接切到多资源 Primary 检索，设为 `false` 并重启 API 即恢复单 KB Legacy 路径。release 只能由人工/CI 在仓库根运行 `python scripts/release/snapshot.py --notes "QR verification"` 生成；修改开关或 release 后必须重启 API。`EMBEDDING_API_KEY`/`GLM_API_KEY`/`DB_*`/`PERSISTENCE_BACKEND=sqlite` 激活真实组件。
 
 **知识库运行态控制台:** `FF_V2_KB_RUNTIME_CONSOLE=true` 后，
 `/admin/knowledge-bases` 只读取 `GET /api/admin/knowledge-bases/runtime`。
@@ -609,6 +617,8 @@ EE-11 新增安全能力对比控制面。它只消费同一次执行已经产�
 EE-12 在现有 `/admin/traces` 增加“能力对比”同级视图，不建立第二个控制台。页面只调用 EE-11 的 summary/list/detail/graph/restricted-view：筛选与分页由服务端完成，详情图使用后端真实节点与关键路径，DAG 和当前页分布均提供表格替代。普通页面只显示安全 Projection；受限抽屉必须由管理员选择审计用途后主动读取，并由后端执行权限、TTL、完整性和 audit-before-disclosure。EE-13 尚未产生记录时展示真实空态；503、无权限、部分图缺失、陈旧数据和 Replay 过期均有明确状态，接口失败不会回退 Mock。
 
 EE-13 已把被动 Shadow 接到当前聊天主链，但没有获得回答控制权。Legacy RAG、DB 或 Analytics 完成一次既有授权调用后，请求内观察器只保存该结果对象的临时引用；现有答案、Citation、SSE `DoneEvent` 和 Query Log 完成后，`SingleInvocationBridge` 把同一个对象交给 Legacy 安全投影与 typed Adapter。随后才进入 `EvidenceIngressPort → Admission → Bundle → Sufficiency`，并把真实安全 Trace 与 Comparison 写入 EE-11 Store。Shadow 没有数据库、向量库、检索服务、LLM 或会话记忆依赖，因此不会产生第二次查询或第二次记忆读取；任何投影、Evidence、Trace 或 Store 异常都被隔离，旧回答保持不变。
+
+文档检索在调用向量库前解析一个请求级 `RetrievalIndexBinding`，同时固定本次查询使用的 collection 与 active index ID；该 ID 随同一个 `EvidencePack` 进入 EE-13，并最终绑定到 `SourceProvenance.index_version`。没有 active version 的 KB 仍从 Legacy `kb_default` 返回现网答案，但不能进入 Governed Evidence：系统不会把 `legacy`、共享 collection、release ID 或当前时间冒充不可变索引版本。要让这类 KB 进入 Analysis Shadow，必须先从原始文件重建一个 ready 版本，完成验证后由 Owner 显式激活。
 
 运行边界由 `FF_V2_EXECUTION_EVIDENCE_SHADOW` 控制，且启动时强制依赖 QueryEnvelope、RoutePlan v1、ScopeGrant、SQLite、Observability、Trace 与 EE-11 Comparison。只允许 `smoke` 或 `validation_snapshot` 数据档案。`EXECUTION_EVIDENCE_SHADOW_CAPABILITIES` 是能力硬白名单；DB 结果还必须命中 `EXECUTION_EVIDENCE_SHADOW_SAFE_DB_SLOTS`。当前本机 Oracle `sales_db/express_db` 不在安全槽位白名单，因此其结果会在 Adapter 前跳过，不能冒充 `sales_smoke` 或验证快照。关闭 Shadow 开关并重启 API 即移除观察器，旧 RAG、DB、Analytics、Citation、SSE、日志与记忆路径不变。EE-13 仍是非权威观察，不得连接新客户库、切换正式流量或进入 Analysis 主链。
 
@@ -798,3 +808,88 @@ Flag。现有报告 API、ownership-first 权限、下载审计和 Legacy 输出
 离线 `scripts/smoke/analysis_shadow_pilot_gate.py` 只以 SQLite read-only 模式读取
 Comparison 与 Review。Owner 未显式声明最小样本和最大失败率时，输出
 `INCOMPLETE`，不能作为切流依据。
+
+# 文档 RAG 五层 Primary 第一批（2026-07-31）
+
+`FF_V2_DOCUMENT_RAG_PRIMARY_V1=true` 后，只有 `doc` 路由进入第一批权威链：
+
+```text
+QueryEnvelope / ContextPacket / RoutePlan / ScopeGrant
+  -> Authorized Resource Routing
+  -> 单次 AnswerService 检索
+  -> ExecutionResultBatch
+  -> GovernedEvidenceBundle + SufficiencyDecision
+  -> Verified Analysis
+  -> AnswerViewModelV1
+  -> answer_view + 同视图兼容文本/引用
+```
+
+此前 EE-13、AN-04 和 D3 的“被动 Shadow”描述仍适用于 `db`、`hybrid` 和
+`business` 路由；对文档问答则由本节覆盖：原组件被复用为类型化实现，但是否向用户
+交付由 `DocumentRagPrimaryRuntime` 严格决定，不再由旧自由文本答案决定。
+
+真实检索只执行一轮，每个选中知识库最多检索一次，Primary 不发起第二轮。单知识库
+结果形成一个 Execution node；自动资源路由选择多个知识库时，已返回的 EvidencePack
+按知识库拆成同一 batch 内的多个 node，并保留每个 item 的 `kb_id` 与
+`index_version`。拆分过程不访问向量库、文档库或会话记忆。
+Primary Trace 使用 `document-rag-primary.v1` 作为编排运行时，不再冒充
+`passive-shadow`。
+
+Analysis 必须得到 `verified` 或 `verified_with_limitations`，Delivery 必须闭合为唯一
+`AnswerViewModelV1`。旧客户端需要的 `answer_delta` 和 `CitationsEvent` 由同一个
+View/Citation Catalog 确定性投影；前端继续优先渲染 `answer_view`，服务端消息恢复
+保存同一模型。授权上下文缺失、未版本化来源、Evidence 不充分、Claim 未验证、
+Citation 类型非法或 Delivery 未闭合时，系统返回
+`document_rag_primary_*` 错误，不生成旧链自由文本。
+
+本地 `.env` 当前将该开关设为 `true`；`.env.example` 与
+`application.example.yaml` 保持 `false`。启动门禁要求 QueryEnvelope、RoutePlan、
+ScopeGrant、动态知识库目录、授权资源路由、Execution/Evidence、AnalysisDirective、
+Analysis、Delivery View/SSE、SQLite、Observability 与 Trace 全部可用。
+
+回滚时只设置 `FF_V2_DOCUMENT_RAG_PRIMARY_V1=false` 并重启 API。关闭后文档路由恢复
+旧答案生成和旧引用路径；索引、消息、Comparison、Trace 和新合同不删除。该回滚开关
+不能绕过 RBAC、授权资源选择、行列策略、只读约束或 Evidence 验证。
+
+第一批明确不接管经营查询、混合检索、归因分析、报告生成或写回审批，这些能力继续
+使用原路径，等待各自合同和门禁完成后再分批接管。
+
+# LangGraph-ready 五层运行时基础（2026-07-31）
+
+当前新增的是框架中立基础，不是 LangGraph 主链接线：
+
+```text
+AgentRunStateV2
+  -> FiveLayerRuntime（五层 Macro）
+       -> Execution node
+            -> PlanExecutor（唯一 capability Micro DAG）
+  -> RequestScopedArtifactResolver
+```
+
+`AgentRunStateV2` 只保存 ArtifactRef、hash、revision、lifecycle、next action、
+预算和安全错误。完整 Query、历史消息、SQL、Tool Result、Evidence、Analysis、
+Delivery 正文和 SSE DTO 都留在 Resolver 管理的请求级 Artifact 中。每个节点必须
+先保存完整 Artifact 并取得经过校验的 ref，再提交 State Patch；不能让 State 指向
+尚未成功保存的输出。
+
+`CurrentFiveLayerRuntime` 按 next action 调度
+Query Routing、Execution、Evidence、Analysis、Delivery，以及受控
+persist/emit 节点。它不调度工具 DAG；工具依赖、并发、预算、超时、重试和取消仍
+只由 Execution 内的 `PlanExecutor` 管理。一次 AgentRun 最多使用一次 bounded
+Delta/Replan。
+
+当前 Resolver 是带 TTL 和容量上限的进程内实现，不是 Durable Artifact Store。
+API 重启、Resolver release、ScopeGrant 过期或 RuntimeRef 变化后均不支持从 State
+恢复；不得仅因未来接入 Checkpointer 就宣称具备 durable execution。恢复不能刷新
+授权、扩大 scope 或跨 release/profile/policy 偷换运行时。
+
+本批没有声明 LangGraph/LangChain 依赖，没有 StateGraph Adapter、Checkpointer、
+Container/ChatService 接线或新 Feature Flag，也不改变 Document RAG Primary 和
+其他现有路径。正式接入前必须先完成真实五层 Node、受治理 Durable Artifact Store
+决策、refs-only checkpoint 测试和独立 runtime selector 开关。
+
+完整合同、决策和交接见：
+
+- `docs/api/agent_run_state_v2.md`
+- `docs/decisions/2026-07-31-langgraph-ready-runtime-foundation-v1.md`
+- `docs/migration/2026-07-31-langgraph-ready-runtime-foundation-handoff.md`

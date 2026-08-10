@@ -6,7 +6,10 @@ const identitySource = readFileSync(
   fileURLToPath(new URL("./WorkspaceIdentityActions.vue", import.meta.url)),
   "utf-8",
 );
-const homeSource = readFileSync(fileURLToPath(new URL("../views/HomeView.vue", import.meta.url)), "utf-8");
+const homeSource = readFileSync(
+  fileURLToPath(new URL("../views/HomeView.vue", import.meta.url)),
+  "utf-8",
+);
 const consoleLayoutSource = readFileSync(
   fileURLToPath(new URL("../modules/console/layout/ConsoleLayout.vue", import.meta.url)),
   "utf-8",
@@ -17,7 +20,8 @@ describe("workspace identity action placement", () => {
     expect(homeSource).toContain("<WorkspaceIdentityActions />");
     expect(homeSource).toContain('class="home-topbar"');
     expect(identitySource).toContain('aria-label="账户操作"');
-    expect(identitySource).toContain('router.push("/admin/settings")');
+    expect(identitySource).toContain('v-if="auth.isAdmin"');
+    expect(identitySource).toContain('router.push("/admin/datasources")');
     expect(identitySource).toContain('router.push("/admin/profile")');
     expect(identitySource).toContain('router.replace("/login")');
   });

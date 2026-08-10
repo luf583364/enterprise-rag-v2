@@ -144,6 +144,46 @@ describe("ChatEvidencePanel compact drawer", () => {
     expect(stepText(html, "生成答案")).toContain("完成");
   });
 
+  it("shows governed resource names and actual hit states without exposing resource ids", async () => {
+    const html = await renderPanel(
+      trace({
+        route: route("doc"),
+        retrieval: {
+          type: "retrieval",
+          planner: "hybrid",
+          table_fact_hits: 0,
+          vector_hits: 2,
+          rerank_hits: 1,
+          resource_selection: {
+            schema_version: "resource-selection-trace.v1",
+            selection_mode: "auto",
+            strategy: "deterministic_ranked",
+            outcome: "selected",
+            selector_version: "authorized-resource-selector.v1",
+            catalog_hash: "a".repeat(64),
+            hard_scope_applied: false,
+            candidate_count: 2,
+            selected_count: 1,
+            max_selected: 3,
+            selected_resources: [{ resource_id: "kb-procurement", name: "采购制度" }],
+            searched_resource_ids: ["kb-procurement"],
+            hit_resource_ids: ["kb-procurement"],
+            failed_resource_ids: [],
+            reason_codes: ["RESOURCE_SELECTION_DETERMINISTIC"],
+            duration_ms: 2,
+          },
+        },
+        latencyMs: 120,
+      }),
+      assistant({ status: "complete", content: "知识回答。", table: null }),
+    );
+
+    expect(html).toContain("自动选择");
+    expect(html).toContain("采购制度");
+    expect(html).toContain("已命中");
+    expect(html).not.toContain("kb-procurement");
+  });
+
   it("does not keep an old completed message timer running during a newer request", async () => {
     const html = await renderPanel(
       trace({

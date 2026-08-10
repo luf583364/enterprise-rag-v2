@@ -10,6 +10,9 @@ __pycache__/
 venv/
 .pytest_cache/
 /.pytest_tmp/
+**/.pytest_tmp/
+.pytest_acceptance_*/
+**/.pytest_acceptance_*/
 .pytest_local_tmp/
 .pytest_local_tmp_run_*/
 .pytest_local_tmp_*/

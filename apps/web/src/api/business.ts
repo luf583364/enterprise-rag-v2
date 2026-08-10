@@ -5,7 +5,14 @@ import {
 } from "@/api/analytics";
 import { ChatApiError, streamChat } from "@/api/chat";
 import { routeWorkspaceTurn } from "@/api/workspaceRouting";
-import type { ChatEvent, ChatTurn, CitationItem, TableEvent, WarningEvent } from "@/types/events";
+import type {
+  ChatEvent,
+  ChatTurn,
+  CitationItem,
+  ResourceSelectionTrace,
+  TableEvent,
+  WarningEvent,
+} from "@/types/events";
 import type {
   AnalysisDetailPage,
   AnalyticsCapabilitiesResponse,
@@ -19,14 +26,17 @@ import type {
   BusinessRequestDiagnostics,
   BusinessSourceMetadata,
 } from "@shared/business";
-import type { RoutingPreference, WorkspaceRouteResponse } from "@shared/workspace-routing";
+import type {
+  RoutingPreference,
+  WorkspaceRouteResponse,
+} from "@shared/workspace-routing";
+import type { ResourceScopeMode } from "@shared/chat";
 
 const ANALYTICS_ENDPOINT = "/api/business/analytics" as const;
 const CHAT_ENDPOINT = "/api/chat" as const;
 const ROUTING_ENDPOINT = "/api/workspace/route" as const;
 const RETRIEVAL_PROGRESS_PREFIX = "正在检索知识库并整理回答";
 const ORDER_ID_RE = /\b(?:SM\d{10,}|RD\d{8,16})\b/i;
-const REPORT_RE = /(月报|周报|报表|报告|report)/i;
 
 export async function requestAnalysisDetails(
   detailId: string,
@@ -87,6 +97,9 @@ export interface BusinessTurnRequest {
   sessionId: string;
   history: ChatTurn[];
   routingPreference?: RoutingPreference;
+  resourceScopeMode?: ResourceScopeMode;
+  resourceIds?: string[];
+  /** Legacy single-resource projection. Prefer resourceIds. */
   kbId?: string | null;
 }
 
@@ -112,13 +125,16 @@ export async function runBusinessTurn(
   options.onStatus?.("planning");
   let routing: WorkspaceRouteResponse;
   const routingStartedAt = performance.now();
+  const resourceScope = normalizeResourceScope(request);
   try {
     routing = await routeWorkspaceTurn(
       {
         message: request.message,
         session_id: request.sessionId,
         routing_preference: request.routingPreference ?? "auto",
-        kb_id: request.kbId ?? null,
+        resource_scope_mode: resourceScope.mode,
+        resource_ids: resourceScope.ids,
+        kb_id: resourceScope.legacyKbId,
         history: request.history,
       },
       { apiKey: options.apiKey, signal: options.signal },
@@ -166,22 +182,19 @@ async function runAnalyticsTurn(
     // when the analytics planner actually selected its clarify capability.
     // Other capabilities belong to the governed chat route even if the
     // analytics probe attached generic clarification suggestions.
-    if (
-      data.decision.capability !== "descriptive_analytics" &&
-      data.decision.capability !== "clarify"
-    ) {
-      return runChatTurn(request, options, "business", routing);
+    const analyticsOwnsResult =
+      data.decision.capability === "descriptive_analytics" ||
+      data.decision.capability === "clarify" ||
+      (data.decision.capability === "report_generation" && Boolean(data.result));
+    if (!analyticsOwnsResult) {
+      return runChatTurn(request, options, "business", routing, data.decision.capability);
     }
 
     const responseStatus = statusFromWarnings(data.warnings, Boolean(data.result));
-    const capability =
-      REPORT_RE.test(request.message) && data.result
-        ? "report_generation"
-        : data.decision.capability;
     return withWorkspaceRoute(
       {
         kind: data.result ? "analytics" : "text",
-        capability,
+        capability: data.decision.capability,
         status: responseStatus,
         text: data.narrative,
         decision: data.decision,
@@ -203,6 +216,7 @@ async function runChatTurn(
   options: BusinessTurnOptions,
   workspaceMode: "knowledge" | "business",
   routing: WorkspaceRouteResponse,
+  resolvedCapability?: BusinessCapability,
 ): Promise<BusinessMessagePayload> {
   const startedAt = performance.now();
   const events: ChatEvent[] = [];
@@ -212,6 +226,7 @@ async function runChatTurn(
   let citations: CitationItem[] = [];
   let requestId = "";
   let serverLatency = 0;
+  const resourceScope = normalizeResourceScope(request);
   options.onStatus?.("querying");
 
   try {
@@ -220,7 +235,9 @@ async function runChatTurn(
         message: request.message,
         session_id: request.sessionId,
         history: request.history,
-        kb_id: workspaceMode === "knowledge" ? (request.kbId ?? null) : null,
+        resource_scope_mode: workspaceMode === "knowledge" ? resourceScope.mode : "auto",
+        resource_ids: workspaceMode === "knowledge" ? resourceScope.ids : [],
+        kb_id: workspaceMode === "knowledge" ? resourceScope.legacyKbId : null,
         stream: true,
         workspace_mode: workspaceMode,
         routing_trace_id: routing.trace_id,
@@ -249,8 +266,13 @@ async function runChatTurn(
       },
     );
     const table = tables.at(-1) ?? null;
-    const capability =
+    const observedCapability =
       workspaceMode === "knowledge" ? "general_chat" : chatCapability(request.message, table);
+    // A governed table event is stronger execution evidence than a stale
+    // general-chat decision returned by the analytics probe. Preserve explicit
+    // non-table capabilities (for example report_generation) when no table was
+    // emitted, but never hide a real lookup result behind general_chat.
+    const capability = table ? "business_lookup" : (resolvedCapability ?? observedCapability);
     const responseStatus = chatStatus(capability, table, warnings);
     return withWorkspaceRoute(
       {
@@ -270,7 +292,7 @@ async function runChatTurn(
           : null,
         source:
           workspaceMode === "knowledge"
-            ? knowledgeSource(request.kbId ?? null)
+            ? knowledgeSource(latestResourceSelection(events), resourceScope.mode)
             : table
               ? tableSource(table)
               : noDataSource(),
@@ -297,7 +319,6 @@ function isRetrievalProgressDelta(content: string): boolean {
 
 function chatCapability(message: string, table: TableEvent | null): BusinessCapability {
   if (table || ORDER_ID_RE.test(message)) return "business_lookup";
-  if (REPORT_RE.test(message)) return "report_generation";
   if (message.trim().length <= 1) return "clarify";
   return "general_chat";
 }
@@ -440,16 +461,60 @@ function noDataSource(): BusinessSourceMetadata {
   };
 }
 
-function knowledgeSource(kbId: string | null): BusinessSourceMetadata {
+function knowledgeSource(
+  selection: ResourceSelectionTrace | null,
+  requestedMode: ResourceScopeMode,
+): BusinessSourceMetadata {
+  const names = selection?.selected_resources.map((resource) => resource.name) ?? [];
+  const failedCount = selection?.failed_resource_ids.length ?? 0;
+  const modeName: Record<ResourceScopeMode, string> = {
+    auto: "自动选择授权资源",
+    scoped: "指定业务范围",
+    all_authorized: "全部授权资源",
+  };
   return {
     source_profile: "unknown",
-    source_name: kbId ? `企业知识库 · ${kbId}` : "未绑定知识库",
-    freshness: kbId ? "以当前启用的知识库索引为准" : "本次请求未执行指定知识库检索",
+    source_name: names.length ? names.join("、") : modeName[requestedMode],
+    freshness: selection
+      ? `已搜索 ${selection.searched_resource_ids.length} 个范围，命中 ${selection.hit_resource_ids.length} 个`
+      : "等待后端返回实际资源选择结果",
     data_as_of: null,
-    limitations: kbId
-      ? ["知识库证据用于说明与背景补充，不替代经营数据计算。"]
-      : ["本次请求未绑定知识库，因此不会返回知识库引用。"],
+    limitations: [
+      "知识库证据用于说明与背景补充，不替代经营数据计算。",
+      ...(failedCount ? [`${failedCount} 个授权范围检索失败，答案基于其余可用证据。`] : []),
+    ],
     production_binding_enabled: false,
+  };
+}
+
+function latestResourceSelection(events: ChatEvent[]): ResourceSelectionTrace | null {
+  for (let index = events.length - 1; index >= 0; index -= 1) {
+    const event = events[index];
+    if (event?.type === "retrieval" && event.resource_selection) {
+      return event.resource_selection;
+    }
+  }
+  return null;
+}
+
+function normalizeResourceScope(request: BusinessTurnRequest): {
+  mode: ResourceScopeMode;
+  ids: string[];
+  legacyKbId: string | null;
+} {
+  const ids = [
+    ...new Set(
+      (request.resourceIds?.length ? request.resourceIds : [request.kbId ?? ""])
+        .map((value) => value.trim())
+        .filter(Boolean),
+    ),
+  ].slice(0, 10);
+  const mode = request.resourceScopeMode ?? (ids.length ? "scoped" : "auto");
+  const scopedIds = mode === "scoped" ? ids : [];
+  return {
+    mode,
+    ids: scopedIds,
+    legacyKbId: mode === "scoped" && scopedIds.length === 1 ? scopedIds[0] : null,
   };
 }
 

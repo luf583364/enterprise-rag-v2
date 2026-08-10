@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
+from types import SimpleNamespace
 
 from app.application.analysis_passive_shadow import AnalysisPassiveShadow
 from app.application.analysis_shadow_comparison_service import (
@@ -32,6 +33,7 @@ from app.tests._analysis_v2_fixtures import (
     metric_envelope,
     requirement,
 )
+from app.tests.test_answer_view_model_contract_v1 import _view
 
 
 class _BrokenDirectiveResolver:
@@ -79,6 +81,7 @@ def test_passive_analysis_shadow_consumes_one_governed_bundle_and_is_visible(
     )
     source = EvidencePack(
         query="governed query",
+        index_version="kb-default-v1",
         items=[
             EvidenceItem(
                 text="The governed document supports this factual statement.",
@@ -110,8 +113,11 @@ def test_passive_analysis_shadow_consumes_one_governed_bundle_and_is_visible(
     detail = analysis_service.detail(page.items[0].comparison_id)
     assert detail.analysis_kind == "grounded_answer"
     assert detail.legacy.data_access_count == 1
-    assert detail.verdict == "not_comparable"
+    assert detail.verdict == "shadow_verified_with_limitations"
     assert detail.evidence.sufficiency_outcome == "stop_with_limitations"
+    assert detail.evidence.evidence_item_count == 1
+    assert detail.shadow.verified_claim_count == 1
+    assert detail.shadow.snapshot is not None
     assert [stage.stage for stage in detail.stages] == [
         "directive",
         "handoff",
@@ -206,3 +212,49 @@ def test_analysis_shadow_store_filters_without_reading_a_data_source(tmp_path) -
 
     assert service.summary().total == 0
     assert service.list_page(page=1, page_size=20).items == ()
+
+
+def test_primary_delivery_is_not_vetoed_by_shadow_comparison_projection() -> None:
+    """A passive comparison outcome cannot decide an already-closed Primary view."""
+
+    planned = _planned_proceed()
+    expected_view = _view()
+
+    class _Execution:
+        def run(self, *_args, **_kwargs):
+            return SimpleNamespace(
+                comparison_record=None,
+                evidence=object(),
+                sufficiency=SimpleNamespace(assessed_at=datetime.now(UTC)),
+                legacy_projection=object(),
+            )
+
+    class _Runner:
+        def run(self, *, delivery_view_consumer, **_kwargs):
+            delivery_view_consumer(expected_view)
+            return SimpleNamespace(
+                shadow=SimpleNamespace(
+                    outcome="failed",
+                    reason_codes=("SHADOW_COMPARISON_FAILED",),
+                )
+            )
+
+    class _Comparison:
+        def record_best_effort(self, record):
+            return record
+
+    runtime = AnalysisPassiveShadow(
+        execution_evidence_shadow=_Execution(),
+        runner=_Runner(),
+        comparison_service=_Comparison(),
+    )
+
+    result = runtime.run_primary(
+        object(),
+        envelope=_env("request-1"),
+        route_plan=planned.plan,
+        grant=planned.grant,
+        context_packet=None,
+    )
+
+    assert result.view_model == expected_view

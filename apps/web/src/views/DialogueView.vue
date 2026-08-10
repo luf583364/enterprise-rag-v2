@@ -9,7 +9,6 @@ import DialogueComposer from "@/components/dialogue/DialogueComposer.vue";
 import DialogueWorkspaceSettings from "@/components/dialogue/DialogueWorkspaceSettings.vue";
 import { requestAnalyticsCapabilities } from "@/api/business";
 import { listKnowledgeBases, type KnowledgeBaseSummary } from "@/api/knowledgeBases";
-import { identityApi } from "@/api/identity";
 import { useResizableRail } from "@/composables/useResizableRail";
 import { useDialogueStore } from "@/stores/dialogue";
 import { useAuthStore } from "@/stores/auth";
@@ -50,14 +49,22 @@ const evidenceAssistant = computed<ChatMessage | null>(() => {
     ) ?? latestAssistant.value
   );
 });
-const selectedKnowledgeName = computed(
-  () => knowledgeBases.value.find((kb) => kb.kb_id === dialogue.kbId)?.name ?? "企业知识库",
-);
 const evidenceTrace = computed<TraceState>(() => {
   if (!selectedEvidenceMessageId.value) {
     return evidenceAssistant.value?.traceSnapshot ?? dialogue.trace;
   }
   return evidenceAssistant.value?.traceSnapshot ?? frozenMessageTrace(evidenceAssistant.value);
+});
+const selectedKnowledgeName = computed(() => {
+  const selected = evidenceTrace.value.retrieval?.resource_selection?.selected_resources ?? [];
+  if (selected.length) return selected.map((resource) => resource.name).join("、");
+  if (dialogue.resourceScopeMode === "scoped") {
+    const names = dialogue.resourceIds
+      .map((resourceId) => knowledgeBases.value.find((kb) => kb.kb_id === resourceId)?.name)
+      .filter((name): name is string => Boolean(name));
+    return names.join("、") || "指定业务范围";
+  }
+  return dialogue.resourceScopeMode === "all_authorized" ? "全部授权资源" : "自动选择授权资源";
 });
 const evidenceIsStreaming = computed(
   () => dialogue.isStreaming && evidenceAssistant.value?.status === "streaming",
@@ -67,11 +74,15 @@ const composerHint = computed(() => {
     return "当前使用经营数据引擎；查询过程与结果来源会显示在回答中。";
   }
   if (dialogue.routingPreference === "knowledge") {
-    return dialogue.kbId
-      ? "当前使用企业知识引擎，并检索左侧选择的知识库。"
-      : "当前使用企业知识引擎，但本次未绑定知识库。";
+    if (dialogue.resourceScopeMode === "scoped") {
+      return `当前使用企业知识引擎，仅检索左侧选择的 ${dialogue.resourceIds.length} 个业务范围。`;
+    }
+    if (dialogue.resourceScopeMode === "all_authorized") {
+      return "当前使用企业知识引擎，在全部授权资源内执行有预算上限的检索。";
+    }
+    return "当前使用企业知识引擎，系统会自动选择最相关的授权资源。";
   }
-  return "系统会先判断问题应查询经营数据还是企业知识。";
+  return "系统会先判断问题应查询经营数据还是企业知识；需要知识时自动选择授权资源。";
 });
 
 watch(
@@ -168,29 +179,21 @@ const examples = ref<string[]>([]);
 
 onMounted(async () => {
   consumeHomeQuestion();
-  let preferredKnowledgeBaseId: string | null = null;
-  try {
-    const preferences = await identityApi.getOwnPreferences();
-    preferredKnowledgeBaseId = preferences.default_kb_id;
-  } catch {
-    // Keep the compatibility default when preferences are unavailable.
-  }
   try {
     knowledgeBases.value = await listKnowledgeBases();
-    const availableIds = new Set(knowledgeBases.value.map((kb) => kb.kb_id));
-    const currentId = dialogue.kbId.trim();
-    if (currentId && availableIds.has(currentId)) {
-      dialogue.initializeKnowledgeBase(currentId);
-    } else if (preferredKnowledgeBaseId && availableIds.has(preferredKnowledgeBaseId)) {
-      dialogue.initializeKnowledgeBase(preferredKnowledgeBaseId);
-    } else {
-      dialogue.initializeKnowledgeBase(knowledgeBases.value[0]?.kb_id ?? "");
+    if (dialogue.resourceScopeMode === "scoped") {
+      const availableIds = new Set(knowledgeBases.value.map((kb) => kb.kb_id));
+      const availableSelection = dialogue.resourceIds.filter((resourceId) =>
+        availableIds.has(resourceId),
+      );
+      if (availableSelection.length) {
+        dialogue.setSelectedResourceIds(availableSelection);
+      } else {
+        dialogue.setResourceScopeMode("auto");
+      }
     }
   } catch (error) {
     knowledgeBasesError.value = error instanceof Error ? error.message : "知识库列表加载失败";
-    if (preferredKnowledgeBaseId) {
-      dialogue.initializeKnowledgeBase(preferredKnowledgeBaseId);
-    }
   } finally {
     knowledgeBasesLoading.value = false;
   }
@@ -221,12 +224,14 @@ onMounted(async () => {
         <DialogueWorkspaceSettings
           :routing-preference="dialogue.routingPreference"
           :knowledge-bases="knowledgeBases"
-          :knowledge-base-id="dialogue.kbId"
+          :resource-scope-mode="dialogue.resourceScopeMode"
+          :selected-resource-ids="dialogue.resourceIds"
           :knowledge-bases-loading="knowledgeBasesLoading"
           :knowledge-bases-error="knowledgeBasesError"
           :disabled="dialogue.inputLocked"
           @update:routing-preference="dialogue.setRoutingPreference"
-          @update:knowledge-base-id="dialogue.setKnowledgeBase"
+          @update:resource-scope-mode="dialogue.setResourceScopeMode"
+          @update:selected-resource-ids="dialogue.setSelectedResourceIds"
         />
       </template>
     </SessionRail>
@@ -307,7 +312,7 @@ onMounted(async () => {
       </button>
       <ChatEvidencePanel
         compact
-        :bound="Boolean(dialogue.kbId)"
+        :bound="dialogue.routingPreference !== 'analytics'"
         :knowledge-name="selectedKnowledgeName"
         :trace="evidenceTrace"
         :latest-assistant="evidenceAssistant"

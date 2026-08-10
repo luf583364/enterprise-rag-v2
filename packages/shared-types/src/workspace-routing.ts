@@ -1,3 +1,5 @@
+import type { ResourceScopeMode } from "./chat";
+
 export type RoutingPreference = "auto" | "knowledge" | "analytics";
 export type WorkspaceRoute = "knowledge" | "analytics" | "hybrid" | "clarify";
 export type WorkspaceDecisionSource = "manual" | "rule" | "llm_fallback" | "clarify";
@@ -30,6 +32,8 @@ export interface WorkspaceRouteRequest {
   session_id?: string;
   routing_preference?: RoutingPreference;
   kb_id?: string | null;
+  resource_scope_mode?: ResourceScopeMode;
+  resource_ids?: string[];
   history?: Array<{ role: string; content: string }>;
 }
 

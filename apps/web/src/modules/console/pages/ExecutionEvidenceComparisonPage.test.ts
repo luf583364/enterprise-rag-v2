@@ -39,6 +39,22 @@ describe("ExecutionEvidenceComparisonPage", () => {
     expect(apiSource).toContain('`${comparisonBasePath}/coverage`');
     expect(source).not.toContain("coverageMock");
   });
+  it("owns Execution and Evidence checks without claiming to score answer quality", () => {
+    expect(source).toContain("执行链路对比");
+    expect(source).toContain("本页负责 · Execution + Evidence");
+    expect(source).toContain("本页不判断");
+    expect(source).toContain("答案表达是否正确、清楚或更好");
+    expect(source).toContain("open-analysis-review");
+  });
+  it("uses ten rows by default and paginates without reloading the whole workbench", () => {
+    expect(source).toContain("const pageSize = ref(10)");
+    expect(source).toContain("page_size: 10");
+    expect(source).toContain("async function loadResultPage(targetPage: number)");
+    expect(source).toContain("void loadResultPage(next)");
+    expect(source).toContain(':busy="listBusy || detailBusy"');
+    expect(source).toContain(':error="listError"');
+    expect(source.match(/function changePage[\s\S]*?\n\}/)?.[0]).not.toContain("loadWorkbench");
+  });
   it("exposes required truthful states and equal-height workbench", () => {
     for (const state of [
       "loading",

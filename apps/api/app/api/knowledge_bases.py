@@ -8,7 +8,7 @@ from app.api.auth import require_authenticated_or_api_key
 from app.application.container import Container, get_container
 from app.core.flags import require_flag
 from app.domain.knowledge_base.registry import DuplicateKnowledgeBase, KnowledgeBase
-from app.domain.identity.models import IdentityPrincipal
+from app.domain.identity.models import IdentityPrincipal, UserRole
 from pydantic import BaseModel
 
 router = APIRouter(
@@ -41,5 +41,15 @@ def create_kb(
 
 
 @router.get("", response_model=list[KnowledgeBase])
-def list_kbs(container: Container = Depends(get_container)) -> list[KnowledgeBase]:
-    return container.kb_registry.list()
+def list_kbs(
+    container: Container = Depends(get_container),
+    principal: IdentityPrincipal = Depends(require_authenticated_or_api_key),
+) -> list[KnowledgeBase]:
+    knowledge_bases = container.kb_registry.list()
+    if principal.role is UserRole.ADMIN:
+        return knowledge_bases
+    return [
+        kb
+        for kb in knowledge_bases
+        if kb.owner_actor_id is None or kb.owner_actor_id == principal.user_id
+    ]

@@ -69,6 +69,33 @@ export interface RetrievalEvent {
   table_fact_hits: number;
   vector_hits: number;
   rerank_hits: number;
+  resource_selection?: ResourceSelectionTrace | null;
+}
+export interface SelectedResourceMeta {
+  resource_id: string;
+  name: string;
+}
+export interface ResourceSelectionTrace {
+  schema_version: "resource-selection-trace.v1";
+  selection_mode: "auto" | "scoped" | "all_authorized";
+  strategy:
+    | "explicit_scope_ranked"
+    | "deterministic_ranked"
+    | "bounded_authorized_fanout"
+    | "no_candidate";
+  outcome: "selected" | "no_candidate";
+  selector_version: string;
+  catalog_hash: string;
+  hard_scope_applied: boolean;
+  candidate_count: number;
+  selected_count: number;
+  max_selected: number;
+  selected_resources: SelectedResourceMeta[];
+  searched_resource_ids: string[];
+  hit_resource_ids: string[];
+  failed_resource_ids: string[];
+  reason_codes: string[];
+  duration_ms: number;
 }
 export interface AnswerDeltaEvent {
   type: "answer_delta";

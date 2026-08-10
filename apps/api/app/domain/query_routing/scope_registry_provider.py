@@ -17,9 +17,10 @@ from app.domain.agent_run.registry import AgentRunRegistry
 class ScopeRegistryContext:
     """Trusted identity hints available to an ACL-aware provider.
 
-    The first implementation only uses the existing role/capability policy.
-    Keeping the context in the port lets a later workspace/user ACL provider
-    narrow the catalog without changing RoutePlan or Execution contracts.
+    The current provider applies the existing role/capability policy plus the
+    logical KB owner/shared boundary. Keeping the context in the port lets a
+    later department/tenant ACL provider narrow the catalog without changing
+    RoutePlan or Execution contracts.
     """
 
     actor_id: str

@@ -1309,3 +1309,314 @@
 
 ### 60 秒面试表达
 > 我把项目复盘从“当天写一份总结”升级成一个可审计的知识沉淀流程：每日收尾只生成一份已核实事实摘要，然后按规则分流到仓库日报、工程记忆、排错手册、E:\ 镜像和 Obsidian。工程记忆沉淀能力链路和架构取舍，排错手册沉淀可复用诊断方法，日报保留当天事实和路由结果。为了避免多份日报漂移，我加了固定模板和镜像脚本，E:\ 只做同内容镜像，写入后用 SHA-256 校验，覆盖前自动备份。这样项目经验可以直接服务后续开发、复盘和求职表达。
+
+## 2026-07-28｜Text-First 摄取中的按需 OCR 与确定性版面噪声治理
+
+### 解决的问题
+- 正常文本 PDF、局部乱码页和扫描件需要不同处理；把所有文件默认送 OCR 会增加费用、延迟、隐私暴露面和 provider 故障面。
+- 重复页眉、页脚和页码若进入 chunk/embedding，会让文档标题类 query 错排无关页面；等到回答层再修已经破坏 retrieval 与 citation 对应。
+
+### 做了什么
+- 保留既有 Text-First parser 为唯一决策点；正常 PDF 本地解析，只有扫描件、图片或被标记的低质量页进入 `OcrEngine`。
+- 新增 `GlmOcrEngine`，将选定 PDF 页渲染成 PNG data URI，逐页调用 provider，保留一基页码，并把表格 HTML 归一化为既有 `RawTable`/`MergedRange`。
+- 新增可替换 `PdfLayoutNoiseFilter`；v1 仅移除上下 10% 页边距中至少出现三页且覆盖半数页面的重复文本，以及页边独立页码。
+- 使用 `FF_V2_GLM_OCR_INGESTION` 与 `FF_V2_PDF_LAYOUT_NOISE_FILTER` 作为真实运行边界；关闭后恢复旧 Text-First/`needs_ocr` 行为。
+
+### 为什么这样设计
+- 重型 provider 是既有协议的可替换实现，不拥有“是否调用”的业务语义；确定性页面信号必须先于外部调用。
+- 页面级 PNG 避免发送整份 PDF和干净文本页，也符合 provider 已验证的本地输入边界。
+- 页边噪声过滤采用保守规则并在“全部删除”时回退原文，宁可保留少量装饰文本，也不静默删除正文。
+- OCR 表格只恢复结构，不执行字段语义映射；业务字段仍由既有 preprocessing/mapping gate 管理。
+
+### 核心链路 / 关键文件
+- `apps/api/app/domain/ingestion/parsers/pdf_parser.py`：文本、坐标与低质量页信号。
+- `apps/api/app/domain/ingestion/parsers/pdf_layout_noise.py`：可替换协议和确定性 v1 过滤器。
+- `apps/api/app/infrastructure/ocr/glm_ocr_engine.py`：页面渲染、预算、provider 调用和表格归一化。
+- `apps/api/app/infrastructure/ocr/factory.py`：feature flag、密钥和 parser/OCR 组合边界。
+- `docs/decisions/2026-07-28-demand-driven-glm-ocr-ingestion.md`：按需 OCR 数据边界与回滚。
+- `docs/decisions/2026-07-28-pdf-layout-noise-governance-v1.md`：chunk 前版面噪声治理规则。
+
+### 验证证据
+- 2026-07-28 聚焦后端回归：OCR、layout noise、advanced PDF、KB/persistence/config 组合 `89 passed, 2 skipped`。
+- 相关 Ruff `All checks passed!`；前端相关 `12 passed`，生产构建通过。
+- `.env` 与 `application.local.yaml` 的两个摄取开关为 true；examples 为 false。
+- 真实 GLM-OCR、API 重启、旧 PDF 重摄取和检索质量对比今天未执行。
+
+### 我必须理解的技术点
+- “支持 base64 图片”不等于“支持本地 PDF base64”；provider transport 必须由实测合同决定。
+- 噪声治理必须位于 chunk/index 前，且不能改变 page/source provenance。
+- `NeedsOcrError` 是显式终态与重试入口，不应被静默空文本或假成功替代。
+- Feature flag 只控制能力启停，不能绕过上传授权、KB 隔离、字段映射或 evidence verification。
+
+### 当前边界与风险
+- OCR-only 输出还没有兼容坐标合同，因此 v1 layout-noise filter 不声称处理 OCR 页。
+- 新过滤规则只作用于重摄取后的新 chunk/vector；重启不会清理旧索引。
+- 当前合并提交在 Python/YAML 配置面保留了同名开关重复声明，需先去重再做全量 Gate。
+
+### 60 秒面试表达
+> 我把外部 OCR 接成 Text-First Ingestion 的按需增强，而不是第二条主链：正常 PDF 本地解析，只有扫描件或低质量页才按页渲染 PNG 调 provider，结果回到原有 OcrResult/RawTable 合同。为了从源头减少检索污染，我又在 chunk 前用页边坐标和跨页重复频率过滤页眉页脚，并在过度过滤时回退原文。两个能力都默认关闭、预算有上限、失败显式，关闭开关即可回滚；聚焦 89 项后端回归已通过，但真实 provider 和旧索引重建仍需人工 Gate。
+
+## 2026-07-29｜检索时绑定索引 Provenance 与 Owner 批准的 Analysis Shadow 试点
+
+### 解决的问题
+- 文档检索已返回答案和 Citation，但 EE-13 固定输出 `index_version=None`；默认 Provenance Policy 因此拒收全部 `document_support`，Analysis Shadow 得到空 Bundle。
+- 如果在 Evidence 下游用 collection、release ID 或当前时间猜版本，虽然能绕过拒收，却无法证明本次实际访问的索引。
+
+### 做了什么
+- 新增请求级 `RetrievalIndexBinding(collection, index_version)`，由组合根在检索前一次解析 active index；Planner 使用同一 collection 查询并把 index ID 写入 `EvidencePack`。
+- Legacy 安全投影与 EE-13 只传播同一个已授权结果中的版本，不读 Index Registry、不触发第二次检索。
+- 无 active version 的 KB 仍从 `kb_default` 返回 Legacy 答案，但 Governed Evidence 保持无版本并失败关闭。
+- 重建异常写入不可变 `failed` 版本，同时恢复已有 ingestion job 状态；失败的新构建不污染源文件可用性。
+- Owner 批准后构建并激活 `xlsx-v2`：91 chunks、collection `kb_xlsx_v2`、fingerprint `zhipu:embedding-3`。
+
+### 为什么这样设计
+- Provenance 的含义是“本次实际访问了什么”，只能在数据访问边界绑定；被动下游只能传播，不能推断。
+- Compatibility 与 Governance 分离：Legacy 可继续服务，无版本 Evidence 仍被拒收，避免为了 Shadow 破坏现网或降低治理标准。
+- Index build/activate 是独立数据面 Gate；代码补丁不能隐式激活或把一次构建失败变成源文件失败。
+
+### 核心链路 / 关键文件
+- `apps/api/app/domain/retrieval/planner.py`：请求级 binding 与实际 collection 查询。
+- `apps/api/app/domain/retrieval/evidence.py`：`EvidencePack.index_version`。
+- `apps/api/app/domain/knowledge_base/index_registry.py`：active version 解析和 embedding fingerprint 校验。
+- `apps/api/app/application/legacy_capability_projector.py`：canonical projection 传播真实版本。
+- `apps/api/app/application/execution_evidence_shadow.py`：绑定到 `SourceProvenance.index_version`。
+- `apps/api/app/application/index_rebuild_service.py`：失败版本与源 job 状态隔离。
+- `docs/decisions/2026-07-29-analysis-shadow-index-provenance.md`：安全边界、回滚与试点证据。
+
+### 验证证据
+- 聚焦后端 `49 passed`；后端全量 `1339 passed, 8 skipped`；evaluation pilot gates `20 passed`。
+- `xlsx-v1` 保留 restricted-network `failed`；`xlsx-v2` ready、91 chunks、sample query hits 验证后激活。
+- 请求 `47f1d012-d009-4ed9-9f2e-2bd0894af831`：4 accepted Evidence、0 rejected、0 data-control blocks；4 verified Claims、0 rejected Claims、Verified Snapshot。
+
+### 我必须理解的技术点
+- Active collection 与 active index ID 必须作为一个原子 binding 解析，否则 registry 状态变化可能让查询和 provenance 指向不同版本。
+- `kb_default` 是兼容别名，不是不可变版本；允许 Legacy 使用不等于允许 Governance 接收。
+- 历史 comparison 是审计记录，新修复不能回写旧 blocked 记录。
+- Shadow rollback 是关闭 `FF_V2_EXECUTION_EVIDENCE_SHADOW` 后重启；索引回滚是独立激活上一 ready version。
+
+### 当前边界与风险
+- 文档 freshness/data-as-of 和 delta budget 仍缺失，因此试点是 `verified_with_limitations`，不是 fully verified。
+- `xlsx-v2` 只证明 Owner 批准的小型试点；生产 KB 扩围、重建和激活仍需单独 Gate。
+
+### 60 秒面试表达
+> RAG 已能返回答案和引用，但治理层因缺少 index version 拒收全部文档 Evidence。我没有放宽策略，而是在检索前把 collection 和 active index ID 原子绑定，查询和 Evidence 共享同一个 request-local binding，Shadow 只传播同一结果。Owner 批准后我重建并激活 91 个 chunk 的 `xlsx-v2`，真实请求接收 4 条 Evidence 并生成 4 个 verified Claims；无版本 Legacy KB 仍可回答，但治理层继续失败关闭。
+
+## 2026-07-29｜运行观测按操作问题重组为三段验收
+
+### 解决的问题
+- 运行观测混入数据源、Release、系统设置和多套静态演示页；“能力对比”和“Analysis Shadow”按内部模块命名，管理员难以判断各页负责什么。
+- 同一请求的执行一致性、Evidence 治理和答案质量是相邻阶段，但旧信息架构既重复展示又缺少上下游交接。
+
+### 做了什么
+- 二级导航收敛为运行总览、请求诊断、问题闭环和评测中心；检索质量与模型实验合为一个真实接口驱动页面。
+- 删除无真实后端数据支撑或重复的静态页面；旧 URL 确定性重定向，跨职责真实页面保留路由但隐藏运行观测侧栏。
+- Trace 重组为 `01 请求诊断 → 02 执行链路对比 → 03 答案质量复核`；两个验收工作台通过同一 `request_id` 互跳。
+- 执行/证据页只判断新旧执行和治理差异；答案页只消费 Governed Evidence，区分自动合同检查与人工质量判断。
+- reason codes 用首项 + `+N` 弹层，避免侧栏横向溢出；Bad Case 待审/已审列表增加分页。
+- 2026-07-30 补充：把局部控制台导航扩展为产品级角色信息架构；普通用户只看首页、对话、知识库和个人中心，管理员额外进入运营质量与系统治理，所有入口复用单一导航注册表、角色可见性和确定性重定向。
+- 2026-07-30 补充：左右 rail 统一支持拖拽、键盘调整和窄屏收起；删除静态页后以真实 Evaluation Center、Trace 和治理页面承接操作任务。
+
+### 为什么这样设计
+- 管理界面应按操作员要回答的问题组织，而不是按后端模块或开发阶段命名。
+- 相邻阶段共享 request context 和跳转，但判定职责不能复制：Execution/Evidence 不评分答案，Analysis/Delivery 不重新执行工具。
+- 删除静态占位页可以减少“看起来有功能但没有真实数据”的错误承诺；重定向保留旧收藏地址的确定性兼容。
+
+### 核心链路 / 关键文件
+- `apps/web/src/modules/console/nav.ts`：四个常驻运行入口。
+- `apps/web/src/modules/console/routes.ts`：真实页面、重定向与跨职责隐藏规则。
+- `apps/web/src/modules/console/pages/TracesPage.vue`：三段验收和 request_id 互跳。
+- `apps/web/src/modules/console/pages/EvaluationCenterPage.vue`：检索质量/模型实验页内切换。
+- `apps/web/src/modules/console/pages/AnalysisShadowComparisonPage.vue`：Governed Evidence 到人工答案质量复核。
+- `docs/plans/2026-07-29-observability-navigation-simplification-design.md`、`2026-07-29-trace-capability-boundaries-design.md`：信息架构与验收合同。
+
+### 验证证据
+- 前端全量 `62 files / 220 tests passed`，生产 `vue-tsc -b && vite build` 通过。
+- 导航、路由、评测中心、Trace 三阶段、上下游互跳、空态/权限态相关测试通过。
+- `trace-redesign-check.png` 只显示登录页，不能作为 Trace 页人工视觉验收。
+- 2026-07-30 全量复核：`63 files / 229 tests passed`，production build 通过；主 JS chunk 876.69 kB 的体积警告保留为后续拆分项。
+
+### 我必须理解的技术点
+- “流程互链”与“职责合并”不同：共享 request_id，但每层只做自己的判定。
+- 旧 URL 重定向是删除静态页面后的兼容合同，不能让收藏地址落到空白页。
+- 自动检查只能验证 contract/coverage/citation binding，不能冒充人工答案评分。
+
+### 当前边界与风险
+- 页面重组和大量静态页面删除仍未提交，需要 Owner 审查删除范围和真实页面保留边界。
+- 已认证管理员视角的视觉验收未完成；当前截图是登录页。
+- 角色导航自动化已补齐，但普通用户/管理员的已认证人工视觉验收仍未完成；测试绿色不能代替页面层级、删除范围和旧 URL 迁移审查。
+
+### 60 秒面试表达
+> 我把运行观测控制台从按后台模块堆菜单，重组为管理员真正要回答的三个问题：请求哪里出错、新旧链路是否执行一致、答案是否值得交付。两个验收工作台共享 request_id 并互跳，但不复制判定；执行页不评分答案，答案页不重新查数据。静态占位页被删除，旧 URL 用重定向兼容。前端 220 项测试和生产构建通过，但已认证视觉验收仍保留为独立 Gate。
+
+## 2026-07-30｜上下文预算质量门控与受控 Primary
+
+### 解决的问题
+- 工作记忆、Evidence、模型输入和输出各有上限，但缺少一个确定性规则决定哪些完整语义单元进入请求；简单截断可能拆开一轮对话或 Evidence 与 citation/provenance。
+- 新装配器即使单测通过，也不能只靠布尔开关直接替换 Legacy；没有配对质量指标、稳定 Canary、Owner 批准和失败回退就无法解释 Primary 风险。
+
+### 做了什么
+- 引入只含安全数字的 `ContextBudgetPlanV1`，先旁路观察 query/memory/evidence/output 预算与 overflow，不改变正式回答。
+- 引入 `ContextAssemblyPlanV1`：以完整 user/assistant round 和完整 EvidenceItem 为原子块，按 priority/ordinal/stable ID 确定性 keep/drop，required overflow 显式记录。
+- 引入质量比较、质量门和 rollout 决定，覆盖 Evidence recall、答案完整性、citation correctness 与 latency；Canary 使用 governed subject 的稳定 10,000 桶。
+- Query Routing 只计算一次 rollout，Memory 与 Analysis Evidence 共用该决定；任何配置、门禁或装配异常都在答案可见前回退 Legacy。
+- Owner 在本地明确接受尚未完成真实配对采样的风险，批准 `primary`；示例配置仍全部默认关闭。
+
+### 为什么这样设计
+- “观测、选择、质量判断、发布批准”必须是四类独立事实；把它们压进一个开关会让失败原因和回滚不可审计。
+- 原子块计划只保存 ID、计数和 reason code，原始文本仍归各层所有，因此未来可映射到 LangGraph node/state 而不引入共享可变 prompt。
+- 人工批准是 Primary 必要条件，模型和自动 Gate 都不能替代业务风险接受。
+
+### 核心链路 / 关键文件
+- `apps/api/app/domain/context/budget.py`：安全预算编译。
+- `apps/api/app/domain/context/assembly.py`：完整语义块确定性选择。
+- `apps/api/app/domain/context/quality.py`：配对指标、质量门和 rollout 决定。
+- `apps/api/app/application/context_quality_cutover.py`：运行态 Shadow/Canary/Primary 与 Legacy fallback。
+- `apps/api/app/application/chat_service.py`、`answer_service.py`：同一 rollout 在 Memory/Evidence 两阶段消费。
+- `docs/api/context_quality_cutover_v1.md`、`docs/decisions/2026-07-30-context-quality-cutover-v1.md`：合同、门禁和回滚。
+
+### 验证证据
+- 上下文预算与授权资源组合 focused 共 `71 passed`；后端全量 `1399 passed, 7 skipped`。
+- 前端 Context Budget Trace 面板纳入全量 `63 files / 229 tests passed`；production build 通过。
+- `python -m ruff check apps/api/app` 与 `git diff --check` 通过。
+- 本地 `.env` 为 compiler/assembly/quality cutover 全开、rollout=`primary`、gate/owner/primary approval=true；examples 保持 false/shadow。
+
+### 我必须理解的技术点
+- required overflow 是显式风险而不是允许静默切片；完整 EvidenceItem 的 provenance/citation 边界不可拆。
+- 同一请求不能让 Memory 走 Legacy、Evidence 走 budget-v1；rollout 决定必须在 Query Routing 生成一次并传递。
+- 自动测试证明合同和回滚，不证明真实答案质量；配对采样与生产批准仍是独立 Gate。
+
+### 当前边界与风险
+- Owner 本地直接 Primary 是显式风险接受，不代表已经获得真实 Legacy/budget-v1 配对统计或生产批准。
+- 普通 Trace 只记录预算、计数、drop reason 和采用路径，不保存 raw query、history、evidence 或 prompt。
+
+### 60 秒面试表达
+> 我把上下文优化从一个危险的“裁剪开关”拆成四个可审计决定：先用 ContextBudgetPlan 观察容量，再用原子装配计划完整保留或丢弃对话轮次和 EvidenceItem，然后用召回、完整性、引用正确率和延迟做配对质量门，最后由 Owner 批准 Shadow/稳定 Canary/Primary。Memory 与 Evidence 共用一次 rollout，任何异常都回退 Legacy。后端 1399 项、前端 229 项和 evaluation 50 项回归通过；本地 Primary 是 Owner 的明确风险接受，真实配对样本和生产批准仍单独保留。
+
+## 2026-07-30｜授权上界内的确定性资源选择与多知识库 Evidence 合并
+
+### 解决的问题
+- 对话入口要求用户手工选单一知识库，未选择时又容易隐式使用第一个 KB；“用户可访问哪些资源”和“本次该查哪些资源”被混成同一事实。
+- 直接让模型选择 KB 会形成第二授权源；在多个 KB 各自回答后再拼文本，又会丢失 index provenance、partial failure 和 citation 对应。
+
+### 做了什么
+- 建立角色过滤的 `AuthorizedResourceCatalog`，只从活动、可检索、版本可信的知识库生成请求级不可变资源快照；普通用户只见共享/自有资源，管理员按授权目录看全量。
+- 定义 `ResourceSelectionPlanV1`，支持 `auto`、显式 `scoped` 和 `all_authorized`；按名称、领域、routing terms、entity types、description 和 priority 做确定性选择，自动最多 3 个、全授权最多 10 个。
+- `AuthorizedScopeGrant` 继续决定最大允许范围，Selection 只能取子集；零信号采用有界 fan-out，显式 scope 无法使用时失败关闭。
+- Execution 对选中 KB 做有界检索；Evidence 按稳定 ID 去重并保留每个资源/索引 lineage，单资源失败返回 limitation，全部失败才终止。
+- `resource_selection` 作为安全 SSE 投影同步后端 schema、shared types、前端类型、parser 和测试；UI 默认 auto，并显示实际搜索/命中资源。
+
+### 为什么这样设计
+- 授权、可用目录、请求选择和实际执行是四个不同边界：Grant 给上界，Catalog 给当时可用快照，Selection 给本次子集，Evidence 证明实际访问。
+- 确定性 selector 可复现、可回放、可测试，且不能覆盖订单号等业务槽位；模型将来只能提供建议，不能扩大 scope。
+- 多资源结果必须在 Evidence 层合并，而不是在 UI 或答案字符串中二次映射 citation。
+
+### 核心链路 / 关键文件
+- `apps/api/app/application/authorized_resource_catalog.py`：角色/所有权过滤与资源快照。
+- `apps/api/app/domain/agent_run/resource_selection.py`：版本化选择计划和确定性 selector。
+- `apps/api/app/application/authorized_resource_routing_service.py`：Grant、Catalog 与选择计划组合。
+- `apps/api/app/application/answer_service.py`：多 KB 有界检索、partial failure 和 Evidence merge。
+- `apps/api/app/schemas/events.py`、`packages/shared-types/src/events.ts`、`apps/web/src/utils/sseParser.ts`：安全 SSE 单一合同。
+- `docs/api/resource_selection_plan_v1.md`、`docs/migration/2026-07-30-authorized-resource-routing-primary-handoff.md`：边界、Primary 验证和回滚。
+
+### 验证证据
+- 资源目录、selector、service、scope request、多资源 merge、business router 和 SSE focused 纳入 `71 passed`。
+- 后端全量 `1399 passed, 7 skipped`；evaluation `50 passed, 31 skipped`。
+- 前端全量 `63 files / 229 tests passed`，production build 通过；SSE parser、对话 scope 设置和 Evidence 面板均有回归。
+- `FF_V2_AUTHORIZED_RESOURCE_ROUTING=true` 为本地 Primary 意图；example/YAML 安全默认 false，关闭并重启恢复旧单 KB 路径。
+
+### 我必须理解的技术点
+- “authorized”不等于“selected”；selector 只能收窄，重试、delta replan 和 partial failure 都不能扩权。
+- active collection 与 index version 必须绑定到资源快照和 Evidence lineage，不能由下游根据 KB 名猜测。
+- 实际搜索资源可以安全展示，未授权/隐藏资源的存在、名称和失败细节不能泄露。
+
+### 当前边界与风险
+- 自动化 Gate 已通过，但真实 `auto/scoped/all_authorized`、跨用户隔离、部分失败和生产 KB 扩围仍需 Owner 人工验收。
+- 当前实现不支持文档/附件临时资源，也不做 LLM 资源选择或一轮 delta expansion；这些不能借“自动路由”顺带扩展。
+
+### 60 秒面试表达
+> 我把多知识库自动路由设计成授权链上的收窄步骤，而不是让模型决定权限。QueryEnvelope 和 RoutePlan 先拿到 AuthorizedScopeGrant，目录再冻结当前用户可见且有 active index 的资源快照，确定性 selector 根据名称、领域和实体信号选最多三个资源，显式全授权模式也有十个上限。Execution 只查选中子集，Evidence 按稳定 ID 合并并保留每个索引 lineage，单点失败受限继续、全部失败才终止；SSE 只暴露实际搜索/命中资源。后端 1399 项和前端 229 项测试通过，但跨用户攻击验证与生产扩围仍由 Owner Gate 控制。
+
+## 2026-07-31｜文档 RAG 从被动 Shadow 到单次检索五层 Primary
+
+### 解决的问题
+- Execution/Evidence、Analysis 和 Delivery 已有类型化 Shadow，但都在 Legacy 答案完成后旁路运行；新链成功也不掌握用户答案，失败也不能阻止未治理自由文本交付。
+- 多知识库结果若先合成一个虚假 index version，会破坏 provenance；若由新链重新检索，又会重复访问数据、放大延迟并使对比失真。
+
+### 做了什么
+- 新增 `FF_V2_DOCUMENT_RAG_PRIMARY_V1`，只切换 `doc` 路由；本地为 true，examples 为 false，关闭并重启恢复旧文档路径。
+- 复用同一轮已授权检索，每个选中 KB 最多一次；按 `kb_id/index_version` 把已返回 Evidence 拆成同一 `ExecutionResultBatch` 的多个节点。
+- 将既有 Execution/Evidence、Analysis 和 Delivery 纯合同包装为严格 Primary：Evidence、Claim、Citation 或 Delivery 任一关键闭包失败即拒绝，不生成 Legacy 自由文本。
+- `AnswerViewModelV1` 成为唯一权威结果；`answer_delta` 和旧 `CitationsEvent` 只从同一 View/Citation Catalog 确定性投影。
+- DB、Hybrid、Business、归因和报告路径保持不变，避免一次切换全部能力。
+
+### 为什么这样设计
+- 先转移结果权威、保留唯一数据访问，可以验证五层闭包而不引入第二次检索或一次性重写整个执行入口。
+- Compatibility 与 Authority 分离：旧客户端仍收到文本/引用，但不能再形成第二套事实和 Citation 映射。
+- Feature flag 控制真实行为边界，启动时强制校验 QueryEnvelope、ScopeGrant、资源路由、Evidence、Analysis、Delivery、SQLite 与 Trace 依赖。
+
+### 核心链路 / 关键文件
+- `apps/api/app/application/document_rag_primary_runtime.py`：严格 Primary 协调和兼容投影。
+- `apps/api/app/application/chat_service.py`：单次检索后、旧答案生成前切入 Primary。
+- `apps/api/app/application/execution_evidence_shadow.py`：多 KB Execution node 与 Governed Evidence。
+- `apps/api/app/application/analysis_passive_shadow.py`：Verified Analysis 和唯一 Delivery View。
+- `docs/migration/2026-07-31-document-rag-primary-cutover-handoff.md`：开关、依赖、人工验收和回滚。
+
+### 验证证据
+- 2026-07-31 当前工作树 focused `64 passed`；后端全量 `1425 passed, 7 skipped`；evaluation `50 passed, 31 skipped`。
+- 前端全量 `63 files / 229 tests passed`；production build 通过。
+- Ruff、`git diff --check` 通过；真实本地配置成功导入并构造 109 条路由。
+
+### 我必须理解的技术点
+- “使用五层组件”不等于“取得答案控制权”；Primary 必须在 Legacy 生成前闭合并定义失败语义。
+- 多资源 provenance 属于每个 Execution result/Evidence item，不能用一个聚合版本覆盖。
+- fail closed 只作用于启用的文档 Primary；开关关闭时恢复完整 Legacy，而不是在同一请求中静默降级。
+
+### 当前边界与风险
+- 当前仍是“旧 AnswerService 检索后包装 ExecutionResult”的迁移桥，检索尚未真正由 ExecutionPlan/PlanExecutor 发起。
+- 真实单/多 KB、无证据、刷新、Trace、跨用户和开关回滚人工验收未执行；本地 true 不等于生产批准。
+
+### 60 秒面试表达
+> 我把文档 RAG 从“新链只做 Shadow”切成真正的五层 Primary，同时坚持单次检索。每个授权知识库最多查一次，结果按 KB 和索引版本进入 Execution，Evidence 做准入与充分性，Analysis 只生成 verified Claims，Delivery 产生唯一 Answer View；旧文本和引用只是同一视图的兼容投影。任何关键闭包失败都不回落未治理答案，关闭开关则完整恢复 Legacy。当前后端 1425 项、evaluation 50 项和前端 229 项测试通过，但真实跨用户与回滚验收仍保留为 Owner Gate。
+
+## 2026-07-31｜Artifact-first 的五层运行时与 LangGraph-ready 边界
+
+### 解决的问题
+- 若直接把完整 Query、SQL、Evidence、Prompt 和工具调用塞入 LangGraph，会让 Graph 与 PlanExecutor 各自拥有 DAG，并把敏感 payload 写入普通 checkpoint。
+- 未来 pause/resume、bounded replan 和受控写回需要宏编排状态，但领域合同不能依赖 `StateGraph`、`Command` 或 provider/checkpointer DTO。
+
+### 做了什么
+- 新增 `AgentRunStateV2/AgentRunStatePatchV2`：只保存 refs、hash、revision、lifecycle、next_action、预算和安全错误；Patch 绑定 expected revision、幂等键和 source node。
+- Patch 应用器强制相邻层迁移、节点字段所有权、引用不变、预算不扩张、终态不可回退和最多一次 bounded delta。
+- 新增 `RequestScopedArtifactResolver`：按 request/actor/run/runtime/scope/hash/type/TTL/容量校验完整 Pydantic Artifact，完成后按 run 显式释放。
+- 定义 `FiveLayerNode/FiveLayerRuntime` Protocol 和 `CurrentFiveLayerRuntime` 参考实现；Macro 只调度五层与 persist/emit，Execution Micro DAG 仍由 PlanExecutor 独占。
+- 本批不安装 LangGraph、不新增 flag、不接 Container/ChatService，不改变当前流量。
+
+### 为什么这样设计
+- 节点采用 `produce → resolver.put → validated ref → state patch`，避免 checkpoint 指向不存在或未校验的输出。
+- State 与 Artifact 分离后，框架替换只需适配局部 Patch/条件边，不必改领域 DTO、SSE、Frontend 或 Citation 合同。
+- 当前 Resolver 明确是进程内验证实现；在加密、审计、TTL、删除和 hash 校验的 Durable Store 获批前，不伪称可跨进程恢复。
+
+### 核心链路 / 关键文件
+- `apps/api/app/domain/agent_run/state_v2.py`：五层状态、Patch 和纯状态转换。
+- `apps/api/app/application/artifact_resolver.py`：受治理请求级 Artifact 存取。
+- `apps/api/app/application/five_layer_runtime.py`：框架中立节点/运行时端口。
+- `apps/api/app/application/current_five_layer_runtime.py`：当前服务参考调度器。
+- `docs/decisions/2026-07-31-langgraph-ready-runtime-foundation-v1.md`：Macro/Micro DAG、checkpoint 和恢复取舍。
+
+### 验证证据
+- Foundation 交接记录专项 `19 passed`；2026-07-31 收尾组合 focused `64 passed`。
+- 后端全量 `1425 passed, 7 skipped`；Ruff 和 `git diff --check` 通过。
+- 测试覆盖 state 生命周期、Patch 幂等/revision/owner、一次 Delta、Resolver 身份/scope/runtime/hash/type/TTL/容量和 transition 上限。
+
+### 我必须理解的技术点
+- `thread_id` 应等于 `agent_run_id`，不能用 session_id；会话记忆仍只在 Query Routing 读取一次。
+- Scope 过期、Runtime 改变、Artifact 丢失或 hash/type 不一致都必须重新创建 AgentRun，恢复不能自动换更宽 Grant。
+- persist/emit 未来进入可恢复 Graph 前需要幂等 Outbox，不能只靠 framework retry。
+
+### 当前边界与风险
+- `CurrentFiveLayerRuntime` 尚未装配真实五层节点或在线调用；项目没有 LangGraph 依赖和 durable checkpoint。
+- Resolver 进程重启即丢失、不支持多实例，容量参数还需基于真实 Evidence/Delivery 压测。
+- 当前 V1/V2 State 并存，未来迁移不能把 V1 checkpoint 静默解释为 V2。
+
+### 60 秒面试表达
+> 为了引入 LangGraph，我没有先把现有 Service 套进 StateGraph，而是先冻结框架中立边界。AgentRunStateV2 只保存 ref、hash、revision、预算和 next action；完整 Evidence、Analysis 和 Delivery 对象进入受 request、actor、ScopeGrant、runtime、hash、type、TTL 和容量约束的 Artifact Resolver。节点先保存 Artifact，再提交幂等 Patch；Graph 将来只做五层 Macro，Execution 内 DAG 仍由 PlanExecutor 独占。本批 64 项聚焦和 1425 项全量测试通过，但没有 LangGraph 依赖、Container 接线或 durable store，因此只称 ready foundation。

@@ -47,36 +47,39 @@ async function loadOverview(): Promise<void> {
   }
 }
 
-const featureCards = [
-  {
-    title: "智能对话",
-    desc: "统一访问企业知识与经营数据\n自动选择合适的处理引擎",
-    icon: MessageCircle,
-    tone: "green",
-    to: "/dialogue",
-  },
-  {
-    title: "知识库管理",
-    desc: "管理企业知识资产\n构建与维护知识库体系",
-    icon: BookOpen,
-    tone: "blue",
-    to: "/knowledge",
-  },
-  {
-    title: "业务数据查询",
-    desc: "连接业务数据源\n进行多维查询与分析",
-    icon: Database,
-    tone: "orange",
-    to: "/dialogue",
-  },
-  {
-    title: "运行观测",
-    desc: "监控系统运行状态\n追踪模型与检索表现",
-    icon: Activity,
-    tone: "purple",
-    to: "/admin/overview",
-  },
-];
+const featureCards = computed(() =>
+  [
+    {
+      title: "智能对话",
+      desc: "统一访问企业知识与经营数据\n自动选择合适的处理引擎",
+      icon: MessageCircle,
+      tone: "green",
+      to: "/dialogue",
+    },
+    {
+      title: "知识库管理",
+      desc: "管理企业知识资产\n构建与维护知识库体系",
+      icon: BookOpen,
+      tone: "blue",
+      to: "/knowledge",
+    },
+    {
+      title: "业务数据查询",
+      desc: "连接业务数据源\n进行多维查询与分析",
+      icon: Database,
+      tone: "orange",
+      to: "/dialogue",
+    },
+    {
+      title: "运行观测",
+      desc: "监控系统运行状态\n追踪模型与检索表现",
+      icon: Activity,
+      tone: "purple",
+      to: "/admin/overview",
+      requiresAdmin: true,
+    },
+  ].filter((card) => !card.requiresAdmin || auth.isAdmin),
+);
 
 const fallbackKpis = [
   { label: "知识库数量", value: "—", delta: "", icon: Layers3, tone: "green" },
@@ -98,8 +101,20 @@ const kpis = computed(() => {
   const fileCount = data.kbHealth.reduce((sum, kb) => sum + kb.fileCount, 0);
   const badcase = data.metrics.find((metric) => metric.id === "badcase");
   return [
-    { label: "知识库数量", value: kbCount > 0 ? String(kbCount) : "—", delta: "", icon: Layers3, tone: "green" },
-    { label: "文件数", value: kbCount > 0 ? String(fileCount) : "—", delta: "", icon: FileText, tone: "blue" },
+    {
+      label: "知识库数量",
+      value: kbCount > 0 ? String(kbCount) : "—",
+      delta: "",
+      icon: Layers3,
+      tone: "green",
+    },
+    {
+      label: "文件数",
+      value: kbCount > 0 ? String(fileCount) : "—",
+      delta: "",
+      icon: FileText,
+      tone: "blue",
+    },
     {
       label: "今日问答量",
       value: String(today?.requests ?? 0),
@@ -114,7 +129,13 @@ const kpis = computed(() => {
       icon: Clock3,
       tone: "purple",
     },
-    { label: "待审核 Bad Case", value: badcase?.value ?? "0", delta: "", icon: ShieldAlert, tone: "red" },
+    {
+      label: "待审核 Bad Case",
+      value: badcase?.value ?? "0",
+      delta: "",
+      icon: ShieldAlert,
+      tone: "red",
+    },
   ];
 });
 
@@ -165,7 +186,12 @@ const recentKbs = computed(() =>
     ...kb,
     desc: `${kb.fileCount} 个文件 · ${kb.indexNote || "暂无索引说明"}`,
     icon: index === 0 ? BookOpen : BarChart3,
-    tone: kb.canQuery || ["ready", "partial_ready", "stale", "healthy"].includes(kb.status) ? "green" : ["indexing"].includes(kb.status) ? "blue" : "orange",
+    tone:
+      kb.canQuery || ["ready", "partial_ready", "stale", "healthy"].includes(kb.status)
+        ? "green"
+        : ["indexing"].includes(kb.status)
+          ? "blue"
+          : "orange",
   })),
 );
 
@@ -173,7 +199,9 @@ const systemItems = computed(() => {
   const data = overview.value;
   if (!data) return [];
 
-  const healthyCount = data.kbHealth.filter((item) => item.canQuery || ["ready", "partial_ready", "stale", "healthy"].includes(item.status)).length;
+  const healthyCount = data.kbHealth.filter(
+    (item) => item.canQuery || ["ready", "partial_ready", "stale", "healthy"].includes(item.status),
+  ).length;
   const indexedCount = data.kbHealth.length;
   const pendingCount = data.pendingBadCases.length;
   const requestCount = data.trend.reduce((sum, item) => sum + item.requests, 0);
@@ -182,7 +210,9 @@ const systemItems = computed(() => {
   return [
     {
       title: "知识库索引状态",
-      desc: indexedCount ? `${healthyCount}/${indexedCount} 个知识库索引健康` : "当前没有可展示的知识库索引",
+      desc: indexedCount
+        ? `${healthyCount}/${indexedCount} 个知识库索引健康`
+        : "当前没有可展示的知识库索引",
       value: indexedCount ? `${healthyCount}/${indexedCount}` : "—",
       tone: healthTone,
       icon: healthyCount === indexedCount && indexedCount ? PackageCheck : Info,
@@ -293,7 +323,12 @@ function openDialogue(question = quickQuestion.value): void {
           <span class="section-note">近 7 日运行记录</span>
         </div>
         <div class="kpi-grid">
-          <article v-for="item in kpis" :key="item.label" class="kpi-card" :class="`tone-${item.tone}`">
+          <article
+            v-for="item in kpis"
+            :key="item.label"
+            class="kpi-card"
+            :class="`tone-${item.tone}`"
+          >
             <span class="kpi-icon"><component :is="item.icon" :size="32" /></span>
             <div>
               <span class="kpi-label">{{ item.label }}</span>
@@ -304,14 +339,22 @@ function openDialogue(question = quickQuestion.value): void {
         </div>
       </section>
 
-      <section class="bottom-grid">
+      <section class="bottom-grid" :class="{ 'two-column': !auth.isAdmin }">
         <article class="list-card">
           <div class="section-head compact">
             <h2>最近会话</h2>
-            <button class="text-link" type="button" @click="navigateTo('/dialogue')">查看更多</button>
+            <button class="text-link" type="button" @click="navigateTo('/dialogue')">
+              查看更多
+            </button>
           </div>
           <div v-if="recentSessions.length" class="list-stack">
-            <button v-for="item in recentSessions" :key="item.id" class="list-row" type="button" @click="navigateTo('/dialogue')">
+            <button
+              v-for="item in recentSessions"
+              :key="item.id"
+              class="list-row"
+              type="button"
+              @click="navigateTo('/dialogue')"
+            >
               <span class="row-icon" :class="`tone-${item.tone}`"><component :is="item.icon" :size="21" /></span>
               <span class="row-copy">
                 <strong>{{ item.title }}</strong>
@@ -334,7 +377,13 @@ function openDialogue(question = quickQuestion.value): void {
             </button>
           </div>
           <div v-if="recentKbs.length" class="list-stack">
-            <button v-for="item in recentKbs" :key="item.name" class="list-row kb-row" type="button" @click="navigateTo('/knowledge')">
+            <button
+              v-for="item in recentKbs"
+              :key="item.name"
+              class="list-row kb-row"
+              type="button"
+              @click="navigateTo('/knowledge')"
+            >
               <span class="row-icon" :class="`tone-${item.tone}`"><component :is="item.icon" :size="21" /></span>
               <span class="row-copy">
                 <strong>{{ item.name }}</strong>
@@ -348,13 +397,21 @@ function openDialogue(question = quickQuestion.value): void {
           </button>
         </article>
 
-        <article class="list-card status-card">
+        <article v-if="auth.isAdmin" class="list-card status-card">
           <div class="section-head compact">
             <h2>系统状态 / 待处理事项</h2>
-            <button class="text-link" type="button" @click="navigateTo('/admin/overview')">查看全部</button>
+            <button class="text-link" type="button" @click="navigateTo('/admin/overview')">
+              查看全部
+            </button>
           </div>
           <div v-if="systemItems.length" class="status-stack">
-            <button v-for="item in systemItems" :key="item.title" class="status-row" type="button" @click="navigateTo('/admin/overview')">
+            <button
+              v-for="item in systemItems"
+              :key="item.title"
+              class="status-row"
+              type="button"
+              @click="navigateTo('/admin/overview')"
+            >
               <span class="status-icon" :class="`tone-${item.tone}`"><component :is="item.icon" :size="20" /></span>
               <span class="row-copy">
                 <strong>{{ item.title }}</strong>
@@ -533,7 +590,7 @@ function openDialogue(question = quickQuestion.value): void {
 
 .feature-grid {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
   gap: 18px;
   margin-bottom: 0;
 }
@@ -759,7 +816,9 @@ function openDialogue(question = quickQuestion.value): void {
   width: 42px;
   height: 42px;
   border-radius: 9999px;
-  transition: transform 0.2s ease, box-shadow 0.2s ease;
+  transition:
+    transform 0.2s ease,
+    box-shadow 0.2s ease;
 }
 
 .kpi-card:hover .kpi-icon,
@@ -809,6 +868,10 @@ function openDialogue(question = quickQuestion.value): void {
   grid-template-columns: 1.04fr 0.98fr 1.18fr;
   gap: 18px;
   align-items: start;
+}
+
+.bottom-grid.two-column {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
 .list-card {

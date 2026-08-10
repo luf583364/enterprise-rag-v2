@@ -40,7 +40,7 @@ Shadow 运行在现有回答与日志完成之后，不生成第二套回答，�
 2. capability/source/KB 必须同时位于 Grant 与本地显式注册表范围内；未命中即跳过，不做降级猜测。
 3. 运行档案只允许 `smoke` 或 `validation_snapshot`。
 4. `business_lookup` 还必须命中 `EXECUTION_EVIDENCE_SHADOW_SAFE_DB_SLOTS`。当前值为空，本机 Oracle `sales_db/express_db` 均不会进入 Adapter/Comparison。
-5. RAG 当前没有暴露真实 index version，DB 当前没有可靠 data-as-of 时保持 unknown/limitation，让 Admission/Sufficiency 如实拒收或降级，禁止伪造版本和新鲜度。
+5. RAG 在检索前一次性解析实际 collection 与 active index ID，并把该 ID 随同一个请求内 `EvidencePack` 传播到 `SourceProvenance.index_version`。没有 active version 的 Legacy KB 仍使用 `kb_default` 交付旧答案，但 Governed Evidence 保持无版本并被 Admission 拒收；禁止用 `legacy`、`kb_default`、release ID 或当前时间伪造版本。DB 当前没有可靠 data-as-of 时仍保持 unknown/limitation。
 6. Shadow、Evidence、Trace、Comparison 任一步失败均吞吐为观察失败，不回退到第二次查询，也不影响 Legacy 返回。
 
 ## 配置与回滚
@@ -66,6 +66,7 @@ EXECUTION_EVIDENCE_SHADOW_SAFE_DB_SLOTS=
 5. 当前 Oracle DB 槽位为空白名单时是否确实不产生 DB Comparison。
 6. EE-12 页面是否只显示真实 EE-11 Store 数据，空数据时是否仍为真实空态。
 7. 关闭 Shadow 并重启后，旧聊天、短期记忆、RAG 引用和日志是否完全一致。
+8. active index ID 是否与同一次检索实际使用的 collection 一起解析；Legacy KB 是否仍严格拒收而未伪造版本。
 
 ## 本批测试
 

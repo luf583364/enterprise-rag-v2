@@ -10,6 +10,7 @@ from app.application.container import (
     build_analysis_shadow_comparison_runtime,
     build_analysis_shadow_evaluation_runtime,
     build_delivery_shadow_runtime,
+    build_document_rag_execution_evidence_runtime,
     build_execution_evidence_comparison_runtime,
     build_execution_evidence_shadow_runtime,
     validate_query_routing_runtime_dependencies,
@@ -42,6 +43,8 @@ _DELIVERY_FLAG_ENV = "FF_V2_DELIVERY_VIEW_MODEL_V1"
 _DELIVERY_FLAG_FIELD = "delivery_view_model_v1"
 _DELIVERY_SSE_FLAG_ENV = "FF_V2_DELIVERY_VIEW_SSE_V1"
 _DELIVERY_SSE_FLAG_FIELD = "delivery_view_sse_v1"
+_DOCUMENT_PRIMARY_FLAG_ENV = "FF_V2_DOCUMENT_RAG_PRIMARY_V1"
+_DOCUMENT_PRIMARY_FLAG_FIELD = "document_rag_primary_v1"
 _SHADOW_ALLOWLIST = "business_lookup,knowledge_search,descriptive_analytics"
 
 
@@ -56,6 +59,7 @@ def test_comparison_flag_defaults_off_and_retention_defaults_30_days() -> None:
     assert flags.analysis_shadow_review_v1 is False
     assert flags.delivery_view_model_v1 is False
     assert flags.delivery_view_sse_v1 is False
+    assert flags.document_rag_primary_v1 is False
     assert settings.execution_evidence_comparison_retention_days == 30
     assert settings.execution_evidence_shadow_capabilities == ""
     assert settings.execution_evidence_shadow_safe_db_slots == ""
@@ -72,6 +76,7 @@ def test_local_intended_flag_can_be_enabled_explicitly(monkeypatch) -> None:
     monkeypatch.setenv(_ANALYSIS_REVIEW_FLAG_ENV, "true")
     monkeypatch.setenv(_DELIVERY_FLAG_ENV, "true")
     monkeypatch.setenv(_DELIVERY_SSE_FLAG_ENV, "true")
+    monkeypatch.setenv(_DOCUMENT_PRIMARY_FLAG_ENV, "true")
 
     flags = FeatureFlags(_env_file=None)
     assert flags.execution_evidence_comparison is True
@@ -80,6 +85,7 @@ def test_local_intended_flag_can_be_enabled_explicitly(monkeypatch) -> None:
     assert flags.analysis_shadow_review_v1 is True
     assert flags.delivery_view_model_v1 is True
     assert flags.delivery_view_sse_v1 is True
+    assert flags.document_rag_primary_v1 is True
 
 
 def test_enabled_comparison_requires_sqlite_observability_and_trace() -> None:
@@ -275,6 +281,75 @@ def test_delivery_view_sse_requires_delivery_view_model() -> None:
         )
 
 
+def test_document_rag_primary_requires_governed_core_not_passive_observers() -> None:
+    safe = FeatureFlags(
+        _env_file=None,
+        analysis_directive_v1=True,
+        analysis_shadow_v1=True,
+        authorized_resource_routing=True,
+        authorized_scope_grant=True,
+        conversation_memory_actions=True,
+        delivery_view_model_v1=True,
+        delivery_view_sse_v1=True,
+        document_rag_primary_v1=True,
+        dynamic_kb_scope_catalog=True,
+        execution_evidence_comparison=True,
+        execution_evidence_shadow=True,
+        goal_routing_v1=True,
+        observability=True,
+        pending_route_state=True,
+        query_envelope_v1=True,
+        route_plan_v1=True,
+        shared_context_tool=True,
+        trace_lineage=True,
+    )
+    validate_query_routing_runtime_dependencies(safe, persistence_backend="sqlite")
+
+    for missing in (
+        "analysis_directive_v1",
+        "authorized_resource_routing",
+        "delivery_view_model_v1",
+    ):
+        with pytest.raises(RuntimeError, match="Document RAG Primary"):
+            validate_query_routing_runtime_dependencies(
+                safe.model_copy(update={missing: False}),
+                persistence_backend="sqlite",
+            )
+
+
+def test_document_rag_primary_does_not_require_shadow_comparison_or_sse() -> None:
+    """Primary governance must remain available when passive observers are off."""
+
+    primary_only = FeatureFlags(
+        _env_file=None,
+        analysis_directive_v1=True,
+        analysis_shadow_v1=False,
+        authorized_resource_routing=True,
+        authorized_scope_grant=True,
+        conversation_memory_actions=True,
+        delivery_view_model_v1=True,
+        delivery_view_sse_v1=False,
+        document_rag_primary_v1=True,
+        dynamic_kb_scope_catalog=True,
+        execution_evidence_comparison=False,
+        execution_evidence_shadow=False,
+        goal_routing_v1=True,
+        observability=True,
+        pending_route_state=True,
+        query_envelope_v1=True,
+        route_plan_v1=True,
+        shared_context_tool=True,
+        trace_lineage=True,
+    )
+
+    validate_query_routing_runtime_dependencies(
+        primary_only,
+        # RoutePlan's bounded pending state still legitimately requires SQLite;
+        # this assertion isolates Primary from passive comparison dependencies.
+        persistence_backend="sqlite",
+    )
+
+
 def test_shadow_runtime_builder_is_real_disabled_and_non_production_only() -> None:
     registry = AgentRunRegistry.from_yaml(_ROOT / "apps/api/config/agent_run_registry.example.yaml")
     assembler = EvidenceAssembler(default_normalizer_registry())
@@ -314,6 +389,23 @@ def test_shadow_runtime_builder_is_real_disabled_and_non_production_only() -> No
         observability_sink=NullSink(),
     )
     assert runtime is not None
+
+
+def test_document_primary_execution_builder_needs_no_comparison_store() -> None:
+    registry = AgentRunRegistry.from_yaml(
+        _ROOT / "apps/api/config/agent_run_registry.example.yaml"
+    )
+
+    runtime = build_document_rag_execution_evidence_runtime(
+        evidence_assembler=EvidenceAssembler(default_normalizer_registry()),
+        registry=registry,
+        runtime_data_profile_id="production",
+        observability_sink=NullSink(),
+    )
+
+    assert runtime is not None
+    assert runtime._comparison is None
+    assert runtime._allowed == frozenset({"knowledge_search"})
 
 
 def test_disabled_comparison_does_not_change_chat_completion() -> None:
@@ -409,6 +501,7 @@ def test_flag_and_retention_are_synchronized_across_all_config_surfaces() -> Non
     assert f"{_ANALYSIS_REVIEW_FLAG_ENV}=false" in example_env
     assert f"{_DELIVERY_FLAG_ENV}=false" in example_env
     assert f"{_DELIVERY_SSE_FLAG_ENV}=false" in example_env
+    assert f"{_DOCUMENT_PRIMARY_FLAG_ENV}=false" in example_env
     assert "EXECUTION_EVIDENCE_SHADOW_CAPABILITIES=" in example_env
     assert "EXECUTION_EVIDENCE_SHADOW_SAFE_DB_SLOTS=" in example_env
     assert "EXECUTION_EVIDENCE_COMPARISON_RETENTION_DAYS=30" in example_env
@@ -423,6 +516,7 @@ def test_flag_and_retention_are_synchronized_across_all_config_surfaces() -> Non
     assert example_yaml["feature_flags"][_ANALYSIS_REVIEW_FLAG_FIELD] is False
     assert example_yaml["feature_flags"][_DELIVERY_FLAG_FIELD] is False
     assert example_yaml["feature_flags"][_DELIVERY_SSE_FLAG_FIELD] is False
+    assert example_yaml["feature_flags"][_DOCUMENT_PRIMARY_FLAG_FIELD] is False
     assert example_yaml[_FLAG_FIELD]["retention_days"] == 30
     assert example_yaml[_SHADOW_FLAG_FIELD]["capabilities"] == []
     assert example_yaml[_SHADOW_FLAG_FIELD]["safe_db_slots"] == []
@@ -433,13 +527,14 @@ def test_flag_and_retention_are_synchronized_across_all_config_surfaces() -> Non
         "max_duration_ms": 15_000,
     }
     if root_env is not None:
-        assert f"{_FLAG_ENV}=true" in root_env
-        assert f"{_SHADOW_FLAG_ENV}=true" in root_env
-        assert f"{_ANALYSIS_SHADOW_FLAG_ENV}=true" in root_env
+        assert f"{_FLAG_ENV}=false" in root_env
+        assert f"{_SHADOW_FLAG_ENV}=false" in root_env
+        assert f"{_ANALYSIS_SHADOW_FLAG_ENV}=false" in root_env
         assert f"{_ANALYSIS_DIRECTIVE_FLAG_ENV}=true" in root_env
-        assert f"{_ANALYSIS_REVIEW_FLAG_ENV}=true" in root_env
+        assert f"{_ANALYSIS_REVIEW_FLAG_ENV}=false" in root_env
         assert f"{_DELIVERY_FLAG_ENV}=true" in root_env
-        assert f"{_DELIVERY_SSE_FLAG_ENV}=true" in root_env
+        assert f"{_DELIVERY_SSE_FLAG_ENV}=false" in root_env
+        assert f"{_DOCUMENT_PRIMARY_FLAG_ENV}=true" in root_env
         assert f"EXECUTION_EVIDENCE_SHADOW_CAPABILITIES={_SHADOW_ALLOWLIST}" in root_env
         assert "EXECUTION_EVIDENCE_SHADOW_SAFE_DB_SLOTS=" in root_env
         assert "EXECUTION_EVIDENCE_COMPARISON_RETENTION_DAYS=30" in root_env
@@ -448,12 +543,14 @@ def test_flag_and_retention_are_synchronized_across_all_config_surfaces() -> Non
         assert "ANALYSIS_SHADOW_MAX_COMPARISON_CELLS=4096" in root_env
         assert "ANALYSIS_SHADOW_MAX_DURATION_MS=15000" in root_env
     if local_yaml is not None:
-        assert local_yaml["feature_flags"][_FLAG_FIELD] is True
-        assert local_yaml["feature_flags"][_SHADOW_FLAG_FIELD] is True
-        assert local_yaml["feature_flags"][_ANALYSIS_SHADOW_FLAG_FIELD] is True
+        assert local_yaml["feature_flags"][_FLAG_FIELD] is False
+        assert local_yaml["feature_flags"][_SHADOW_FLAG_FIELD] is False
+        assert local_yaml["feature_flags"][_ANALYSIS_SHADOW_FLAG_FIELD] is False
         assert local_yaml["feature_flags"][_ANALYSIS_DIRECTIVE_FLAG_FIELD] is True
-        assert local_yaml["feature_flags"][_ANALYSIS_REVIEW_FLAG_FIELD] is True
+        assert local_yaml["feature_flags"][_ANALYSIS_REVIEW_FLAG_FIELD] is False
         assert local_yaml["feature_flags"][_DELIVERY_FLAG_FIELD] is True
+        assert local_yaml["feature_flags"][_DELIVERY_SSE_FLAG_FIELD] is False
+        assert local_yaml["feature_flags"][_DOCUMENT_PRIMARY_FLAG_FIELD] is True
         assert local_yaml[_FLAG_FIELD]["retention_days"] == 30
         assert local_yaml[_SHADOW_FLAG_FIELD]["capabilities"] == [
             "business_lookup",

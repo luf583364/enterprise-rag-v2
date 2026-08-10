@@ -1,6 +1,8 @@
 // Chat DTOs — mirror of apps/api/app/schemas/chat.py.
 import type { CitationItem, RouteName } from "./events";
 
+export type ResourceScopeMode = "auto" | "scoped" | "all_authorized";
+
 export interface ChatTurn {
   role: string;
   content: string;
@@ -15,6 +17,8 @@ export interface ChatRequest {
   message: string;
   session_id?: string;
   kb_id?: string | null;
+  resource_scope_mode?: ResourceScopeMode | null;
+  resource_ids?: string[];
   collection_name?: string | null;
   history?: ChatTurn[];
   stream?: boolean;

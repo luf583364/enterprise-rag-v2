@@ -55,7 +55,7 @@ from app.domain.agent_run.planning import AgentAnalysisPlanner
 from app.domain.agent_run.router import MainHierarchicalRouter
 from app.domain.agent_run.sufficiency import EvidenceSufficiencyJudge
 from app.domain.context.rewriter import LlmSemanticUnderstander
-from app.domain.retrieval.planner import RetrievalPlanner
+from app.domain.retrieval.planner import RetrievalIndexBinding, RetrievalPlanner
 from app.domain.evidence.normalizers import default_normalizer_registry
 from app.domain.table_facts.registry import InMemoryMappingRegistry, MappingRegistry
 from app.domain.table_facts.repository import InMemoryTableFactRepository, TableFactRepository
@@ -121,6 +121,30 @@ def validate_query_routing_runtime_dependencies(
 
     if flags.analysis_shadow_review_v1 and persistence_backend != "sqlite":
         raise RuntimeError("Analysis Shadow review requires SQLite persistence")
+
+    if flags.document_rag_primary_v1:
+        primary_requirements = {
+            "analysis_directive_v1": flags.analysis_directive_v1,
+            "authorized_resource_routing": flags.authorized_resource_routing,
+            "delivery_view_model_v1": flags.delivery_view_model_v1,
+        }
+        missing = sorted(name for name, enabled in primary_requirements.items() if not enabled)
+        if missing:
+            raise RuntimeError("Document RAG Primary missing dependencies: " + ",".join(missing))
+
+    if flags.authorized_resource_routing:
+        routing_requirements = {
+            "authorized_scope_grant": flags.authorized_scope_grant,
+            "dynamic_kb_scope_catalog": flags.dynamic_kb_scope_catalog,
+            "goal_routing_v1": flags.goal_routing_v1,
+            "query_envelope_v1": flags.query_envelope_v1,
+            "route_plan_v1": flags.route_plan_v1,
+        }
+        missing = sorted(name for name, enabled in routing_requirements.items() if not enabled)
+        if missing:
+            raise RuntimeError(
+                "authorized resource routing missing dependencies: " + ",".join(missing)
+            )
 
     if flags.pending_route_state:
         if persistence_backend != "sqlite":
@@ -227,9 +251,12 @@ def validate_query_routing_runtime_dependencies(
     if flags.delivery_view_model_v1:
         delivery_requirements = {
             "analysis_directive_v1": flags.analysis_directive_v1,
-            "analysis_shadow_v1": flags.analysis_shadow_v1,
-            "observability": flags.observability,
+            "analysis_runtime": (
+                flags.analysis_shadow_v1 or flags.document_rag_primary_v1
+            ),
         }
+        if flags.analysis_shadow_v1:
+            delivery_requirements["observability"] = flags.observability
         missing = sorted(name for name, enabled in delivery_requirements.items() if not enabled)
         if missing:
             raise RuntimeError("Delivery View Model missing dependencies: " + ",".join(missing))
@@ -394,7 +421,7 @@ class Container:
             self.table_fact_repo,
             self.vector_store,
             collection=_COLLECTION,
-            collection_resolver=self.collection_for_kb,
+            index_binding_resolver=self.retrieval_index_binding_for_kb,
             is_file_enabled=lambda kb_id, file_id: self.file_store.is_enabled(kb_id, file_id),
             identifier_hybrid_enabled=settings.flags.identifier_hybrid_retrieval,
         )
@@ -518,6 +545,22 @@ class Container:
                 JsonlRouteComparisonStore(settings.observability_log_dir),
                 clock=lambda: datetime.now(UTC),
             )
+        self.authorized_resource_routing_service = None
+        if settings.flags.authorized_resource_routing:
+            from app.application.authorized_resource_routing_service import (
+                AuthorizedResourceRoutingService,
+            )
+
+            self.authorized_resource_routing_service = AuthorizedResourceRoutingService(
+                registry_provider=self.scope_registry_provider,
+                knowledge_bases=self.kb_registry.list,
+                release_id=self.release_id or "unreleased",
+                index_version_for_kb=lambda kb_id: (
+                    self.retrieval_index_binding_for_kb(kb_id).index_version
+                    or "unavailable"
+                ),
+                clock=lambda: datetime.now(UTC),
+            )
         self.legacy_execution_intent_adapter = None
         if settings.flags.route_plan_v1:
             from app.application.legacy_execution_intent_adapter import (
@@ -615,7 +658,7 @@ class Container:
         # ExecutionResultBatch and never imports or calls tools/data providers.
         self.evidence_ingress = EvidenceAssembler(default_normalizer_registry())
         self.evidence_assembler = self.evidence_ingress
-        self.execution_evidence_shadow = build_execution_evidence_shadow_runtime(
+        execution_evidence_runtime = build_execution_evidence_shadow_runtime(
             enabled=settings.flags.execution_evidence_shadow,
             comparison_service=self.execution_evidence_comparison_service,
             evidence_assembler=self.evidence_ingress,
@@ -625,9 +668,11 @@ class Container:
             runtime_data_profile_id=str(app_config.analytics.get("source_profile") or "smoke"),
             observability_sink=self.observability_sink,
         )
+        self.execution_evidence_shadow = execution_evidence_runtime
+        self.document_rag_primary_runtime = None
         if settings.flags.analysis_shadow_v1:
             if (
-                self.execution_evidence_shadow is None
+                execution_evidence_runtime is None
                 or self.analysis_shadow_comparison_service is None
             ):
                 raise RuntimeError("Analysis Shadow requires Execution/Evidence Shadow and Store")
@@ -638,8 +683,8 @@ class Container:
                 enabled=settings.flags.delivery_view_model_v1,
                 observability_sink=self.observability_sink,
             )
-            self.execution_evidence_shadow = AnalysisPassiveShadow(
-                execution_evidence_shadow=self.execution_evidence_shadow,
+            analysis_runtime = AnalysisPassiveShadow(
+                execution_evidence_shadow=execution_evidence_runtime,
                 runner=AnalysisShadowRunner(
                     retention_days=settings.analysis_shadow_retention_days,
                     max_claims=settings.analysis_shadow_max_claims,
@@ -648,6 +693,41 @@ class Container:
                     delivery_shadow=delivery_shadow,
                 ),
                 comparison_service=self.analysis_shadow_comparison_service,
+            )
+            self.execution_evidence_shadow = analysis_runtime
+        if settings.flags.document_rag_primary_v1:
+            from app.application.analysis_passive_shadow import AnalysisPassiveShadow
+            from app.application.analysis_shadow_runner import AnalysisShadowRunner
+            from app.application.delivery_shadow_v1 import DeliveryShadowV1
+            from app.application.document_rag_primary_runtime import (
+                DocumentRagPrimaryRuntime,
+            )
+
+            primary_execution_evidence = (
+                build_document_rag_execution_evidence_runtime(
+                    evidence_assembler=self.evidence_ingress,
+                    registry=self.agent_run_registry,
+                    runtime_data_profile_id=str(
+                        app_config.analytics.get("source_profile") or "smoke"
+                    ),
+                    observability_sink=self.observability_sink,
+                )
+            )
+            primary_analysis = AnalysisPassiveShadow(
+                execution_evidence_shadow=primary_execution_evidence,
+                runner=AnalysisShadowRunner(
+                    retention_days=settings.analysis_shadow_retention_days,
+                    max_claims=settings.analysis_shadow_max_claims,
+                    max_comparison_cells=settings.analysis_shadow_max_comparison_cells,
+                    max_duration_ms=settings.analysis_shadow_max_duration_ms,
+                    delivery_shadow=DeliveryShadowV1(
+                        observability_sink=self.observability_sink
+                    ),
+                ),
+                comparison_service=None,
+            )
+            self.document_rag_primary_runtime = DocumentRagPrimaryRuntime(
+                primary_analysis
             )
         self.evidence_sufficiency_judge = EvidenceSufficiencyJudge()
         self.delta_replanner = DeltaReplanner()
@@ -695,16 +775,30 @@ class Container:
             markdown_chunk_overlap_chars=settings.markdown_chunk_overlap_chars,
         )
 
-    def collection_for_kb(self, kb_id: str | None) -> str:
+    def retrieval_index_binding_for_kb(
+        self,
+        kb_id: str | None,
+    ) -> RetrievalIndexBinding:
         if self.embedding_required and self.embedding_provider is None:
             raise EmbeddingError(
                 "智谱 embedding-3 未配置；请检查 EMBEDDING_API_KEY，"
                 "系统已禁止使用本地 embedding 静默回退。"
             )
         if self.index_registry is None or not kb_id:
-            return _COLLECTION
-        self.index_registry.assert_embedding_compatible(kb_id, self.embedding_fingerprint)
-        return self.index_registry.active_collection(kb_id)
+            return RetrievalIndexBinding(collection=_COLLECTION, index_version=None)
+        active = self.index_registry.resolve_active_version(
+            kb_id,
+            current_fingerprint=self.embedding_fingerprint,
+        )
+        if active is None:
+            return RetrievalIndexBinding(collection=_COLLECTION, index_version=None)
+        return RetrievalIndexBinding(
+            collection=str(active["collection"]),
+            index_version=str(active["index_id"]),
+        )
+
+    def collection_for_kb(self, kb_id: str | None) -> str:
+        return self.retrieval_index_binding_for_kb(kb_id).collection
 
     def ingestion_collection_for_kb(self, kb_id: str | None) -> str:
         if self.index_registry is None or not kb_id:
@@ -895,6 +989,40 @@ def build_execution_evidence_shadow_runtime(
         safe_db_slots=tuple(
             dict.fromkeys(item.strip() for item in safe_db_slot_csv.split(",") if item.strip())
         ),
+        observability_sink=observability_sink,
+    )
+
+
+def build_document_rag_execution_evidence_runtime(
+    *,
+    evidence_assembler: EvidenceAssembler,
+    registry: AgentRunRegistry,
+    runtime_data_profile_id: str,
+    observability_sink,
+):
+    """Build the authoritative document Evidence path without Shadow storage.
+
+    The runtime consumes the same single authorized ``knowledge_search``
+    result as the chat path. Comparison persistence is deliberately absent;
+    enabling or disabling any Shadow observer cannot change Primary output.
+    """
+
+    profile_id = runtime_data_profile_id.strip()
+    if not profile_id:
+        raise RuntimeError("Document RAG Primary requires a runtime data profile")
+    source_id = registry.knowledge_source_id()
+    if source_id is None:
+        raise RuntimeError("Document RAG Primary has no enabled knowledge source")
+
+    from app.application.execution_evidence_shadow import ExecutionEvidenceShadow
+
+    return ExecutionEvidenceShadow(
+        comparison_service=None,
+        evidence_assembler=evidence_assembler,
+        allowed_capability_ids=("knowledge_search",),
+        source_ids_by_capability={"knowledge_search": source_id},
+        runtime_data_profile_id=profile_id,
+        safe_db_slots=(),
         observability_sink=observability_sink,
     )
 

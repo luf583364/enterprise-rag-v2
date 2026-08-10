@@ -32,7 +32,7 @@ def test_p8_0_per_kb_collection_routing(tmp_path: Path) -> None:
     from app.application.ingestion_service import IngestionService
     from app.domain.ingestion.models import IngestionJob
     from app.domain.knowledge_base.index_registry import LEGACY_COLLECTION
-    from app.domain.retrieval.planner import RetrievalPlanner
+    from app.domain.retrieval.planner import RetrievalIndexBinding, RetrievalPlanner
     from app.domain.table_facts.repository import InMemoryTableFactRepository
     from app.infrastructure.vector.memory_store import InMemoryVectorStore
 
@@ -65,13 +65,24 @@ def test_p8_0_per_kb_collection_routing(tmp_path: Path) -> None:
     assert vector_store.count(versioned_collection) > 0
     assert vector_store.count(LEGACY_COLLECTION) == 0
 
+    def resolve_index_binding(kb_id: str | None) -> RetrievalIndexBinding:
+        active = registry.resolve_active_version(kb_id or "", current_fingerprint="")
+        if active is None:
+            return RetrievalIndexBinding(collection=LEGACY_COLLECTION, index_version=None)
+        return RetrievalIndexBinding(
+            collection=str(active["collection"]),
+            index_version=str(active["index_id"]),
+        )
+
     planner = RetrievalPlanner(
         facts,
         vector_store,
         collection=LEGACY_COLLECTION,
-        collection_resolver=registry.active_collection,
+        index_binding_resolver=resolve_index_binding,
     )
-    assert planner.plan("alpha", "kb1").vector_hits > 0
+    versioned_pack = planner.plan("alpha", "kb1")
+    assert versioned_pack.vector_hits > 0
+    assert versioned_pack.index_version == v1["index_id"]
 
     legacy_path = _write_text(tmp_path / "legacy.txt", "gamma legacy text with enough chars")
     legacy_job = IngestionJob(
@@ -83,7 +94,9 @@ def test_p8_0_per_kb_collection_routing(tmp_path: Path) -> None:
     )
     ingestion.ingest(legacy_job, str(legacy_path))
     assert vector_store.count(LEGACY_COLLECTION) > 0
-    assert planner.plan("gamma", "kb2").vector_hits > 0
+    legacy_pack = planner.plan("gamma", "kb2")
+    assert legacy_pack.vector_hits > 0
+    assert legacy_pack.index_version is None
 
     before_legacy = vector_store.count(LEGACY_COLLECTION)
     kb1_path.write_text("alpha reprocessed text with enough chars", encoding="utf-8")

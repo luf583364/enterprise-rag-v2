@@ -192,6 +192,7 @@ async def chat(
             effective_request = container.legacy_chat_ingress_adapter.to_legacy(
                 query_envelope,
                 compatibility_request=effective_request,
+                allow_multi_resource=settings.flags.authorized_resource_routing,
             )
         except LegacyChatAdapterUnsupported as exc:
             raise HTTPException(
@@ -251,6 +252,11 @@ async def chat(
             "execution_evidence_shadow",
             None,
         ),
+        document_rag_primary_runtime=getattr(
+            container,
+            "document_rag_primary_runtime",
+            None,
+        ),
         delivery_view_consumer=delivery_view.accept if delivery_view is not None else None,
         delivery_view_attempted=(
             delivery_view.mark_attempted if delivery_view is not None else None
@@ -258,6 +264,11 @@ async def chat(
         context_quality_cutover=getattr(
             container,
             "context_quality_cutover",
+            None,
+        ),
+        authorized_resource_routing_service=getattr(
+            container,
+            "authorized_resource_routing_service",
             None,
         ),
     )

@@ -21,7 +21,7 @@ const labels: Record<ComparisonCoverageStageCode, { title: string; note: string 
     <header>
       <div>
         <h3 id="coverage-title">链路覆盖漏斗</h3>
-        <p>展示请求为什么进入或没有进入能力对比；计数来自真实终态日志与 Comparison Store。</p>
+        <p>展示请求为什么进入或没有进入执行链路对比；计数来自真实终态日志与 Comparison Store。</p>
       </div>
       <small>日志窗口 {{ coverage.query_log_window }} 条 · Store 累计 {{ coverage.comparison_records_total }} 条</small>
     </header>

@@ -12,11 +12,26 @@ semantics invented here.
 from __future__ import annotations
 
 from collections.abc import Callable
+from dataclasses import dataclass
 
 from app.domain.retrieval.evidence import EvidenceItem, EvidencePack
 from app.domain.table_facts.models import TableFact
 from app.domain.table_facts.repository import TableFactRepository
 from app.infrastructure.vector.base import ScoredRecord, VectorStore
+
+
+@dataclass(frozen=True)
+class RetrievalIndexBinding:
+    """One request-local collection/version resolution."""
+
+    collection: str
+    index_version: str | None
+
+    def __post_init__(self) -> None:
+        if not self.collection.strip():
+            raise ValueError("retrieval index collection is required")
+        if self.index_version is not None and not self.index_version.strip():
+            raise ValueError("retrieval index version must be non-empty when present")
 
 
 class RetrievalPlanner:
@@ -27,13 +42,17 @@ class RetrievalPlanner:
         *,
         collection: str,
         collection_resolver: Callable[[str | None], str] | None = None,
+        index_binding_resolver: (Callable[[str | None], RetrievalIndexBinding] | None) = None,
         is_file_enabled: Callable[[str, str], bool] | None = None,
         identifier_hybrid_enabled: bool = False,
     ) -> None:
+        if collection_resolver is not None and index_binding_resolver is not None:
+            raise ValueError("configure one retrieval index resolver")
         self._repo = table_fact_repo
         self._vector = vector_store
         self._collection = collection
         self._collection_resolver = collection_resolver
+        self._index_binding_resolver = index_binding_resolver
         self._is_file_enabled = is_file_enabled or (lambda _kb_id, _file_id: True)
         self._identifier_hybrid_enabled = identifier_hybrid_enabled
 
@@ -61,16 +80,16 @@ class RetrievalPlanner:
 
         where: dict[str, object] = {"kb_id": kb_id, "enabled": True}
         where.update(_validated_metadata_filter(metadata_filter))
-        resolved_collection = self._resolve_collection(kb_id)
+        index_binding = self._resolve_index_binding(kb_id)
         scored = self._vector.query(
-            resolved_collection,
+            index_binding.collection,
             query,
             top_k=top_k,
             where=where,
         )
         if self._identifier_hybrid_enabled:
             exact = self._vector.query_identifiers(
-                resolved_collection,
+                index_binding.collection,
                 query,
                 top_k=top_k,
                 where=where,
@@ -80,6 +99,7 @@ class RetrievalPlanner:
 
         return EvidencePack(
             query=query,
+            index_version=index_binding.index_version,
             items=items,
             table_fact_hits=table_fact_hits,
             vector_hits=len(scored),
@@ -102,6 +122,14 @@ class RetrievalPlanner:
         if self._collection_resolver is None:
             return self._collection
         return self._collection_resolver(kb_id)
+
+    def _resolve_index_binding(self, kb_id: str | None) -> RetrievalIndexBinding:
+        if self._index_binding_resolver is not None:
+            return self._index_binding_resolver(kb_id)
+        return RetrievalIndexBinding(
+            collection=self._resolve_collection(kb_id),
+            index_version=None,
+        )
 
 
 def _merge_scored(

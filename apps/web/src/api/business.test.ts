@@ -89,6 +89,46 @@ describe("business api orchestration", () => {
     expect(requestBody.routing_trace_id).toBe("workspace-route-1");
   });
 
+  it("keeps a dated report-content query on the selected knowledge base", async () => {
+    const fetchMock = routedFetch(
+      async (input) => {
+        expect(input).toBe("/api/chat");
+        return sseResponse([
+          event("start", {
+            type: "start",
+            request_id: "knowledge-report-1",
+            session_id: "s1",
+            timestamp: "2026-07-29T00:00:00Z",
+          }),
+          event("answer_delta", { type: "answer_delta", content: "周报内容摘要。" }),
+          event("done", { type: "done", request_id: "knowledge-report-1", latency_ms: 8 }),
+        ]);
+      },
+      "knowledge",
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    const result = await runBusinessTurn({
+      ...turn("聚丙烯20250316周报的内容"),
+      kbId: "kb-data-related",
+      routingPreference: "knowledge",
+    });
+
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(fetchMock.mock.calls.map(([input]) => input)).toEqual([
+      "/api/workspace/route",
+      "/api/chat",
+    ]);
+    const routeBody = JSON.parse(String((fetchMock.mock.calls[0][1] as RequestInit).body));
+    const chatBody = JSON.parse(String((fetchMock.mock.calls[1][1] as RequestInit).body));
+    expect(routeBody.message).toBe("聚丙烯20250316周报的内容");
+    expect(routeBody.routing_preference).toBe("knowledge");
+    expect(chatBody.workspace_mode).toBe("knowledge");
+    expect(chatBody.kb_id).toBe("kb-data-related");
+    expect(result.workspace_route).toBe("knowledge");
+    expect(result.text).toBe("周报内容摘要。");
+  });
+
   it("keeps retrieval progress transient instead of persisting it in the final answer", async () => {
     const fetchMock = routedFetch(
       async () =>
@@ -120,7 +160,7 @@ describe("business api orchestration", () => {
     expect(result.text).toBe("final answer");
   });
 
-  it("preserves an explicit no-knowledge-base choice instead of falling back to kb1", async () => {
+  it("uses automatic authorized-resource selection when no scope is specified", async () => {
     const fetchMock = routedFetch(
       async () =>
         sseResponse([
@@ -143,7 +183,69 @@ describe("business api orchestration", () => {
     const chatBody = JSON.parse(String((fetchMock.mock.calls[1][1] as RequestInit).body));
     expect(routeBody.kb_id).toBeNull();
     expect(chatBody.kb_id).toBeNull();
-    expect(result.source.source_name).toBe("未绑定知识库");
+    expect(routeBody.resource_scope_mode).toBe("auto");
+    expect(chatBody.resource_scope_mode).toBe("auto");
+    expect(result.source.source_name).toBe("自动选择授权资源");
+  });
+
+  it("sends a multi-resource hard scope without projecting an invalid legacy kb_id", async () => {
+    const fetchMock = routedFetch(
+      async () =>
+        sseResponse([
+          event("start", {
+            type: "start",
+            request_id: "knowledge-scoped",
+            session_id: "s1",
+            timestamp: "2026-07-15T00:00:00Z",
+          }),
+          event("retrieval", {
+            type: "retrieval",
+            planner: "hybrid",
+            table_fact_hits: 0,
+            vector_hits: 1,
+            rerank_hits: 1,
+            resource_selection: {
+              schema_version: "resource-selection-trace.v1",
+              selection_mode: "scoped",
+              strategy: "explicit_scope_ranked",
+              outcome: "selected",
+              selector_version: "authorized-resource-selector.v1",
+              catalog_hash: "a".repeat(64),
+              hard_scope_applied: true,
+              candidate_count: 2,
+              selected_count: 2,
+              max_selected: 2,
+              selected_resources: [
+                { resource_id: "kb-procurement", name: "采购制度" },
+                { resource_id: "kb-finance", name: "财务制度" },
+              ],
+              searched_resource_ids: ["kb-procurement", "kb-finance"],
+              hit_resource_ids: ["kb-procurement"],
+              failed_resource_ids: [],
+              reason_codes: ["RESOURCE_SELECTION_EXPLICIT_SCOPE"],
+              duration_ms: 3,
+            },
+          }),
+          event("answer_delta", { type: "answer_delta", content: "审批要求。" }),
+          event("done", { type: "done", request_id: "knowledge-scoped", latency_ms: 8 }),
+        ]),
+      "knowledge",
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    const result = await runBusinessTurn({
+      ...turn("审批要求"),
+      resourceScopeMode: "scoped",
+      resourceIds: ["kb-procurement", "kb-finance"],
+    });
+
+    const routeBody = JSON.parse(String((fetchMock.mock.calls[0][1] as RequestInit).body));
+    const chatBody = JSON.parse(String((fetchMock.mock.calls[1][1] as RequestInit).body));
+    expect(routeBody.resource_ids).toEqual(["kb-procurement", "kb-finance"]);
+    expect(chatBody.resource_ids).toEqual(["kb-procurement", "kb-finance"]);
+    expect(chatBody.kb_id).toBeNull();
+    expect(result.source.source_name).toBe("采购制度、财务制度");
+    expect(result.source.freshness).toContain("命中 1 个");
   });
 
   it("keeps backend clarification options instead of falling through to chat", async () => {
@@ -365,6 +467,7 @@ describe("business api orchestration", () => {
       routedFetch(async (input) => {
         if (input === "/api/business/analytics") {
           const response = analyticsResponse();
+          response.decision.capability = "report_generation";
           response.decision.plan!.time_range = {
             period_type: "month",
             start: "2020-03-01",
@@ -586,7 +689,7 @@ function workspaceRouteResponse(
         confidence: 0.99,
         reason_codes: ["ANALYTICS_METRIC_SIGNAL"],
         fallback_used: false,
-        rule_version: "workspace-intent-rules-v1",
+        rule_version: "workspace-intent-rules-v2",
         hybrid_plan: null,
       },
     }),

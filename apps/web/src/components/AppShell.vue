@@ -1,12 +1,12 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from "vue";
-import { RouterView, useRoute, useRouter } from "vue-router";
+import type { Component } from "vue";
+import { RouterLink, RouterView, useRoute, useRouter } from "vue-router";
 import {
   Activity,
   BookOpen,
   ChevronLeft,
   ChevronRight,
-  Database,
   House,
   MessageSquare,
   LogOut,
@@ -15,6 +15,8 @@ import {
 
 import { useAuthStore } from "@/stores/auth";
 import { useResizableRail } from "@/composables/useResizableRail";
+import { isPrimaryNavigationActive, primaryNavigationForRole } from "@/navigation/registry";
+import type { PrimaryNavigationIcon, PrimaryNavigationItem } from "@/navigation/registry";
 import { useDialogueStore } from "@/stores/dialogue";
 import { useSessionsStore } from "@/stores/sessions";
 
@@ -41,23 +43,22 @@ watch(collapsed, (value) => {
   window.localStorage.setItem(SIDEBAR_COLLAPSED_KEY, String(value));
 });
 
-type MainView = "home" | "dialogue" | "kb" | "files" | "observability" | "dictionary" | "model";
-
-const currentView = computed<MainView>(() => {
-  if (route.path.startsWith("/dialogue")) return "dialogue";
-  if (route.path.startsWith("/knowledge")) return "kb";
-  if (route.path.startsWith("/admin/dictionaries")) return "dictionary";
-  if (route.path.startsWith("/admin/model-config")) return "model";
-  if (route.path.startsWith("/console") || route.path.startsWith("/admin")) return "observability";
-  return "home";
-});
 const isAuthRoute = computed(() => route.meta.layout === "auth");
+const isConsoleRoute = computed(() => route.path.startsWith("/admin"));
 const displayUserName = computed(() => auth.user?.display_name || auth.user?.username || "未登录");
 const avatarLetter = computed(() => displayUserName.value.slice(0, 1).toUpperCase());
+const visibleNavigationGroups = computed(() => primaryNavigationForRole(auth.user?.role));
 const appShellStyle = computed(() => ({
   "--primary-sidebar-w": `${primarySidebarWidth.value}px`,
   ...workspaceRail.style.value,
 }));
+const primaryIcons: Record<PrimaryNavigationIcon, Component> = {
+  home: House,
+  dialogue: MessageSquare,
+  knowledge: BookOpen,
+  operations: Activity,
+  governance: Settings,
+};
 
 // P1-2: pull server-persisted sessions in once per app load, then point the
 // unified dialogue pool at whichever session ends up active. Auth-only pages skip
@@ -120,30 +121,32 @@ function startPrimaryResize(event: PointerEvent): void {
   };
 }
 
+function resizePrimaryRail(event: KeyboardEvent): void {
+  if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+  event.preventDefault();
+  if (event.key === "ArrowRight" && collapsed.value) {
+    collapsed.value = false;
+    primarySidebarWidth.value = Math.max(primarySidebarWidth.value, 232);
+  } else {
+    primarySidebarWidth.value = Math.min(
+      PRIMARY_MAX_WIDTH,
+      Math.max(
+        PRIMARY_COLLAPSE_THRESHOLD + 1,
+        primarySidebarWidth.value + (event.key === "ArrowLeft" ? -16 : 16),
+      ),
+    );
+  }
+  window.localStorage.setItem(PRIMARY_WIDTH_KEY, String(primarySidebarWidth.value));
+}
+
 onBeforeUnmount(cleanupPrimaryResize);
 
 async function openHome(): Promise<void> {
   await router.push("/");
 }
 
-async function openDialogue(): Promise<void> {
-  await router.push("/dialogue");
-}
-
-async function openKnowledge(): Promise<void> {
-  await router.push("/knowledge");
-}
-
-async function openConsole(): Promise<void> {
-  await router.push("/admin/overview");
-}
-
-async function openDictionary(): Promise<void> {
-  await router.push("/admin/dictionaries");
-}
-
-async function openModelConfig(): Promise<void> {
-  await router.push("/admin/model-config");
+function isNavigationActive(item: PrimaryNavigationItem): boolean {
+  return isPrimaryNavigationActive(item, route.path);
 }
 
 async function signOut(): Promise<void> {
@@ -160,7 +163,7 @@ async function signOut(): Promise<void> {
   <div
     v-else
     class="app-shell"
-    :class="{ 'sidebar-collapsed': collapsed, 'obs-mode': currentView === 'observability' }"
+    :class="{ 'sidebar-collapsed': collapsed, 'obs-mode': isConsoleRoute }"
     :style="appShellStyle"
   >
     <aside class="sidebar" :class="{ collapsed }">
@@ -181,50 +184,54 @@ async function signOut(): Promise<void> {
         </button>
       </div>
 
-      <nav class="menu-section">
-        <button class="menu-item home-item" :class="{ active: currentView === 'home' }" type="button" @click="openHome">
-          <span class="item-icon"><House :size="16" /></span>
-          <span class="item-text">首页</span>
-        </button>
-
-        <p class="section-label">工作区</p>
-        <button class="menu-item" :class="{ active: currentView === 'kb' }" type="button" @click="openKnowledge">
-          <span class="item-icon"><BookOpen :size="16" /></span>
-          <span class="item-text">知识库管理</span>
-        </button>
-        <button class="menu-item" :class="{ active: currentView === 'dialogue' }" type="button" @click="openDialogue">
-          <span class="item-icon"><MessageSquare :size="16" /></span>
-          <span class="item-text">智能对话</span>
-        </button>
-        <button
-          class="menu-item"
-          :class="{ active: currentView === 'observability' }"
-          type="button"
-          @click="openConsole"
-        >
-          <span class="item-icon"><Activity :size="16" /></span>
-          <span class="item-text">运行观测</span>
-        </button>
-
-        <p class="section-label">治理</p>
-        <button class="menu-item" :class="{ active: currentView === 'dictionary' }" type="button" @click="openDictionary">
-          <span class="item-icon"><Database :size="16" /></span>
-          <span class="item-text">数据字典</span>
-        </button>
-        <button class="menu-item" :class="{ active: currentView === 'model' }" type="button" @click="openModelConfig">
-          <span class="item-icon"><Settings :size="16" /></span>
-          <span class="item-text">模型配置</span>
-        </button>
+      <nav class="menu-section" aria-label="一级导航">
+        <div v-for="group in visibleNavigationGroups" :key="group.id" class="menu-group">
+          <p v-if="group.title" class="section-label">{{ group.title }}</p>
+          <RouterLink
+            v-for="item in group.items"
+            :key="item.id"
+            :to="item.to"
+            class="menu-item"
+            :class="{ active: isNavigationActive(item) }"
+            :title="collapsed ? item.label : undefined"
+            :aria-label="collapsed ? item.label : undefined"
+            :aria-current="isNavigationActive(item) ? 'page' : undefined"
+          >
+            <span class="item-icon" aria-hidden="true">
+              <component :is="primaryIcons[item.icon]" :size="16" />
+            </span>
+            <span class="item-text">{{ item.label }}</span>
+          </RouterLink>
+        </div>
       </nav>
 
       <footer class="sidebar-footer">
         <div class="user-row" :class="{ collapsed }">
-          <div class="user-avatar" :title="displayUserName">{{ avatarLetter }}</div>
-          <div v-if="!collapsed" class="user-info">
-            <strong>{{ displayUserName }}</strong>
-            <span>{{ auth.user?.department || ({ admin: "系统管理员", analyst: "分析人员", viewer: "只读用户" }[auth.user?.role ?? "viewer"]) }}</span>
-          </div>
-          <button v-if="!collapsed" class="sign-out" type="button" title="退出登录" @click="signOut"><LogOut :size="14" /></button>
+          <RouterLink
+            class="user-profile"
+            to="/admin/profile"
+            :title="`个人中心：${displayUserName}`"
+          >
+            <span class="user-avatar" aria-hidden="true">{{ avatarLetter }}</span>
+            <span v-if="!collapsed" class="user-info">
+              <strong>{{ displayUserName }}</strong>
+              <span>{{
+                auth.user?.department ||
+                  { admin: "系统管理员", analyst: "分析人员", viewer: "只读用户" }[
+                    auth.user?.role ?? "viewer"
+                  ]
+              }}</span>
+            </span>
+          </RouterLink>
+          <button
+            v-if="!collapsed"
+            class="sign-out"
+            type="button"
+            title="退出登录"
+            @click="signOut"
+          >
+            <LogOut :size="14" />
+          </button>
         </div>
       </footer>
     </aside>
@@ -232,8 +239,14 @@ async function signOut(): Promise<void> {
       v-if="!collapsed"
       class="primary-rail-resizer"
       role="separator"
+      tabindex="0"
+      aria-label="调整一级侧边栏宽度"
       aria-orientation="vertical"
-      title="拖拽调整一级侧边栏宽度"
+      :aria-valuemin="151"
+      :aria-valuemax="PRIMARY_MAX_WIDTH"
+      :aria-valuenow="primarySidebarWidth"
+      title="拖拽或使用左右方向键调整一级侧边栏宽度"
+      @keydown="resizePrimaryRail"
       @pointerdown="startPrimaryResize"
     />
 
@@ -282,7 +295,9 @@ async function signOut(): Promise<void> {
   color: var(--side-ink);
   padding: 20px 12px 14px;
   box-shadow: 12px 0 34px rgba(36, 35, 31, 0.04);
-  transition: flex-basis 0.18s ease, width 0.18s ease;
+  transition:
+    flex-basis 0.18s ease,
+    width 0.18s ease;
 }
 
 .primary-rail-resizer {
@@ -324,8 +339,7 @@ async function signOut(): Promise<void> {
   min-height: 0;
   overflow: auto;
   background:
-    radial-gradient(circle at 52% -16%, rgba(255, 255, 255, 0.86), transparent 30%),
-    var(--c-bg);
+    radial-gradient(circle at 52% -16%, rgba(255, 255, 255, 0.86), transparent 30%), var(--c-bg);
 }
 
 .brand-row {
@@ -402,8 +416,13 @@ async function signOut(): Promise<void> {
 .menu-section {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 2px;
   flex: 1;
+}
+
+.menu-group {
+  display: grid;
+  gap: 4px;
 }
 
 .section-label {
@@ -428,6 +447,7 @@ async function signOut(): Promise<void> {
   padding: 0 10px;
   text-align: left;
   font-size: 14px;
+  text-decoration: none;
 }
 
 .menu-item:hover {
@@ -502,8 +522,19 @@ async function signOut(): Promise<void> {
   padding: 5px 8px;
 }
 
+.user-row:focus-within,
 .user-row:hover {
   background: #f1efe8;
+}
+
+.user-profile {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  align-items: center;
+  gap: 8px;
+  color: inherit;
+  text-decoration: none;
 }
 
 .user-avatar {
@@ -576,6 +607,13 @@ async function signOut(): Promise<void> {
 }
 
 .sidebar.collapsed .menu-item {
+  justify-content: center;
+  width: 42px;
+  padding: 0;
+}
+
+.sidebar.collapsed .user-row,
+.sidebar.collapsed .user-profile {
   justify-content: center;
   width: 42px;
   padding: 0;

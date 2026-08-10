@@ -52,6 +52,7 @@ class CanonicalCapabilityProjection:
     item_count: int
     data_access_count: int
     data_as_of: datetime | None
+    index_version: str | None
     warning_codes: tuple[str, ...]
     limitation_codes: tuple[str, ...]
 
@@ -105,6 +106,7 @@ class LegacyCapabilityProjector:
                 item_count=len(payload.records),
                 data_access_count=accesses,
                 data_as_of=None,
+                index_version=None,
                 warning_codes=tuple(sorted(set(result.warnings))),
                 limitation_codes=(
                     ("SOURCE_FRESHNESS_NOT_EXPOSED",) if status == "completed" else ()
@@ -128,10 +130,15 @@ class LegacyCapabilityProjector:
                 item_count=len(payload.excerpts),
                 data_access_count=1,
                 data_as_of=None,
+                index_version=result.index_version,
                 warning_codes=(),
-                limitation_codes=(
-                    "SOURCE_FRESHNESS_NOT_EXPOSED",
-                    "INDEX_VERSION_NOT_EXPOSED",
+                limitation_codes=tuple(
+                    code
+                    for code in (
+                        "SOURCE_FRESHNESS_NOT_EXPOSED",
+                        ("INDEX_VERSION_NOT_EXPOSED" if result.index_version is None else None),
+                    )
+                    if code is not None
                 ),
             )
         if capability_id == "descriptive_analytics":
@@ -146,6 +153,7 @@ class LegacyCapabilityProjector:
                 item_count=len(payload.metrics),
                 data_access_count=1,
                 data_as_of=result.data_as_of,
+                index_version=None,
                 warning_codes=(),
                 limitation_codes=(),
             )

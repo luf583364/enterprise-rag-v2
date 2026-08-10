@@ -106,6 +106,23 @@ def test_gate_never_claims_owner_approval_or_customer_access(tmp_path: Path) -> 
     assert payload["orchestration_runtime"] == "current-service-runtime.v1"
 
 
+def test_local_shadow_intent_distinguishes_inactive_from_flag_drift() -> None:
+    enabled_env = {name: "true" for name in gate.LOCAL_REQUIRED_FLAGS}
+    enabled_yaml = {name: True for name in gate.LOCAL_REQUIRED_FLAGS}
+    inactive_env = {name: "false" for name in gate.EE_FLAGS}
+    inactive_yaml = {name: False for name in gate.EE_FLAGS}
+
+    assert gate._local_shadow_intent_status(enabled_env, enabled_yaml) == "PASS"
+    assert gate._local_shadow_intent_status(inactive_env, inactive_yaml) == "SKIP"
+    assert (
+        gate._local_shadow_intent_status(
+            {**inactive_env, "FF_V2_EXECUTION_EVIDENCE_SHADOW": "true"},
+            inactive_yaml,
+        )
+        == "FAIL"
+    )
+
+
 def test_comparison_database_is_read_only_and_payload_free(tmp_path: Path) -> None:
     database = tmp_path / "control.db"
     _database(database)

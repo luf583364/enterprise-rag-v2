@@ -29,10 +29,14 @@ class EvidenceItem(BaseModel):
     table_id: str | None = None
     row_id: str | None = None
     source_span: str | None = None
+    index_version: str | None = None
 
 
 class EvidencePack(BaseModel):
     query: str
+    # The immutable active index id used for this retrieval. Legacy shared
+    # collections have no trustworthy version and must keep this unset.
+    index_version: str | None = None
     items: list[EvidenceItem] = Field(default_factory=list)
     table_fact_hits: int = 0
     vector_hits: int = 0
@@ -52,3 +56,6 @@ class EvidencePack(BaseModel):
     selected_source_count: int = 0
     max_chunks_per_source: int = 0
     embedding_fingerprint: str = ""
+    searched_resource_ids: list[str] = Field(default_factory=list)
+    hit_resource_ids: list[str] = Field(default_factory=list)
+    failed_resource_ids: list[str] = Field(default_factory=list)

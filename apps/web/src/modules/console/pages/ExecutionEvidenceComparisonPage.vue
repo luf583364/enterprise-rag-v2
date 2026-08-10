@@ -36,6 +36,10 @@ type WorkbenchState =
   | "permission-denied"
   | "feature-disabled";
 type DetailTab = "diff" | "dag" | "evidence" | "provenance";
+const emit = defineEmits<{
+  (event: "open-analysis-review"): void;
+}>();
+
 const emptySummary: ExecutionEvidenceComparisonSummary = {
   schema_version: "execution-evidence-comparison-summary.v1",
   total: 0,
@@ -54,7 +58,7 @@ const emptyPage: ExecutionEvidenceComparisonPage = {
   schema_version: "execution-evidence-comparison-page.v1",
   items: [],
   page: 1,
-  page_size: 20,
+  page_size: 10,
   total: 0,
   pages: 0,
 };
@@ -80,8 +84,10 @@ const coverage = ref(emptyCoverage);
 const resultPage = ref(emptyPage);
 const verdict = ref<ComparisonVerdict | "">("");
 const capabilityId = ref("");
-const pageSize = ref(20);
+const pageSize = ref(10);
 const page = ref(1);
+const listBusy = ref(false);
+const listError = ref("");
 const selectedId = ref<string | null>(null);
 const detail = ref<ExecutionEvidenceComparisonRecord | null>(null);
 const detailBusy = ref(false);
@@ -140,7 +146,7 @@ async function loadWorkbench(): Promise<void> {
     }
   } catch (error) {
     state.value = classify(error);
-    errorMessage.value = error instanceof Error ? error.message : "能力对比接口不可用";
+    errorMessage.value = error instanceof Error ? error.message : "执行链路对比接口不可用";
   }
 }
 async function loadDetail(id: string): Promise<void> {
@@ -165,13 +171,40 @@ async function loadDetail(id: string): Promise<void> {
     detailBusy.value = false;
   }
 }
+async function loadResultPage(targetPage: number): Promise<void> {
+  listBusy.value = true;
+  listError.value = "";
+  try {
+    const nextPage = await getExecutionEvidenceComparisons({
+      page: targetPage,
+      pageSize: pageSize.value,
+      verdict: verdict.value || undefined,
+      capabilityId: capabilityId.value || undefined,
+    });
+    resultPage.value = nextPage;
+    page.value = nextPage.page;
+    state.value = nextPage.total ? "ready" : "empty";
+    const nextId = nextPage.items.some((item) => item.comparison_id === selectedId.value)
+      ? selectedId.value
+      : (nextPage.items[0]?.comparison_id ?? null);
+    selectedId.value = nextId;
+    if (nextId) {
+      await loadDetail(nextId);
+    } else {
+      detail.value = null;
+      graph.value = null;
+    }
+  } catch (error) {
+    listError.value = error instanceof Error ? error.message : "请求列表更新失败";
+  } finally {
+    listBusy.value = false;
+  }
+}
 function applyFilters(): void {
-  page.value = 1;
-  void loadWorkbench();
+  void loadResultPage(1);
 }
 function changePage(next: number): void {
-  page.value = next;
-  void loadWorkbench();
+  void loadResultPage(next);
 }
 function selectRecord(record: ExecutionEvidenceComparisonRecord): void {
   activeTab.value = "diff";
@@ -188,7 +221,7 @@ function formatTime(value: string | null): string {
   <div class="comparison-page">
     <section class="runtime-strip" aria-live="polite">
       <div>
-        <strong>Execution / Evidence Comparison v1</strong><span>真实 Store · 管理员只读 · 普通视图不含原始数据</span>
+        <strong>执行链路对比</strong><span>Execution + Evidence · 真实 Store · 管理员只读</span>
       </div>
       <div>
         <StatusBadge v-if="isStale" tone="warning">数据可能陈旧</StatusBadge><StatusBadge v-else tone="success">后端实时状态</StatusBadge><span>更新：{{ formatTime(summary.updated_at) }}</span><button type="button" class="ghost" :disabled="state === 'loading'" @click="loadWorkbench">
@@ -196,19 +229,34 @@ function formatTime(value: string | null): string {
         </button>
       </div>
     </section>
+    <section class="responsibility-band" aria-labelledby="execution-scope-title">
+      <div class="scope-marker" aria-hidden="true">02</div>
+      <div>
+        <span class="scope-eyebrow">本页负责 · Execution + Evidence</span>
+        <h2 id="execution-scope-title">新链路是否在同一授权与数据边界内，完成了相同的执行？</h2>
+        <p>核对路由后的执行状态、数据访问、来源顺序、Evidence 流转、版本血缘与治理差异。</p>
+      </div>
+      <div class="scope-exclusion">
+        <span>本页不判断</span>
+        <strong>答案表达是否正确、清楚或更好</strong>
+      </div>
+      <button type="button" class="scope-link" @click="emit('open-analysis-review')">
+        进入答案质量复核 <span aria-hidden="true">→</span>
+      </button>
+    </section>
     <section v-if="state === 'loading'" class="comparison-state" role="status">
-      正在读取真实能力对比数据…
+      正在读取真实执行链路对比数据…
     </section>
     <section v-else-if="state === 'permission-denied'" class="comparison-state">
-      <strong>无权访问能力对比</strong>
+      <strong>无权访问执行链路对比</strong>
       <p>该工作台要求管理员身份，后端已拒绝本次读取。</p>
     </section>
     <section v-else-if="state === 'feature-disabled'" class="comparison-state">
-      <strong>能力对比功能未启用</strong>
+      <strong>执行链路对比未启用</strong>
       <p>请检查 FF_V2_EXECUTION_EVIDENCE_COMPARISON，并重启 API；页面不会回退演示数据。</p>
     </section>
     <section v-else-if="state === 'error'" class="comparison-state error">
-      <strong>能力对比接口不可用</strong>
+      <strong>执行链路对比接口不可用</strong>
       <p>{{ errorMessage }}</p>
       <button type="button" class="ghost" @click="loadWorkbench">重试</button>
     </section>
@@ -219,6 +267,7 @@ function formatTime(value: string | null): string {
         v-model:verdict="verdict"
         v-model:capability-id="capabilityId"
         v-model:page-size="pageSize"
+        :busy="listBusy"
         @apply="applyFilters"
       />
       <section v-if="state === 'empty'" class="comparison-state">
@@ -232,7 +281,8 @@ function formatTime(value: string | null): string {
           :page="resultPage.page"
           :pages="resultPage.pages"
           :total="resultPage.total"
-          :busy="detailBusy"
+          :busy="listBusy || detailBusy"
+          :error="listError"
           @select="selectRecord"
           @page="changePage"
         />
@@ -325,6 +375,66 @@ function formatTime(value: string | null): string {
   color: var(--console-text-secondary);
   font-size: 12px;
 }
+.responsibility-band {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1.5fr) minmax(220px, 0.8fr) auto;
+  gap: 14px;
+  align-items: center;
+  padding: 15px 16px;
+  margin-bottom: var(--console-section-gap);
+  background: var(--console-primary-soft);
+  border: 1px solid color-mix(in srgb, var(--console-primary) 42%, var(--console-border));
+  border-radius: var(--console-card-radius);
+}
+.scope-marker {
+  display: grid;
+  width: 38px;
+  height: 38px;
+  place-items: center;
+  color: #fff;
+  background: var(--console-primary);
+  border-radius: 10px;
+  font-size: 12px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.scope-eyebrow,
+.scope-exclusion span {
+  color: var(--console-primary);
+  font-size: 11px;
+  font-weight: 700;
+}
+.responsibility-band h2 {
+  margin: 4px 0;
+  font-size: 15px;
+  line-height: 1.45;
+}
+.responsibility-band p {
+  margin: 0;
+  color: var(--console-text-secondary);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.scope-exclusion {
+  display: grid;
+  gap: 4px;
+  padding-left: 14px;
+  border-left: 1px solid var(--console-border-strong);
+}
+.scope-exclusion strong {
+  font-size: 12px;
+  line-height: 1.45;
+}
+.scope-link {
+  min-height: 38px;
+  padding: 0 13px;
+  color: var(--console-primary);
+  background: #fff;
+  border: 1px solid var(--console-primary);
+  border-radius: 8px;
+  font-weight: 700;
+  white-space: nowrap;
+}
 .comparison-state {
   display: grid;
   place-items: center;
@@ -348,6 +458,15 @@ function formatTime(value: string | null): string {
   gap: var(--console-section-gap);
   align-items: stretch;
   min-height: 0;
+}
+@media (max-width: 1280px) {
+  .responsibility-band {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .scope-exclusion,
+  .scope-link {
+    grid-column: 2;
+  }
 }
 .detail-panel {
   display: flex;

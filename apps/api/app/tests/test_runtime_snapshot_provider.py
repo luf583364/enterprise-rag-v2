@@ -12,6 +12,7 @@ from app.application.knowledge_scope_registry_provider import (
 from app.core.app_config import AppConfig
 from app.domain.agent_run.registry import AgentRunRegistry
 from app.domain.knowledge_base.registry import InMemoryKnowledgeRegistry
+from app.domain.query_routing.scope_registry_provider import ScopeRegistryContext
 
 
 def test_runtime_snapshot_freezes_six_server_versions_deterministically() -> None:
@@ -113,6 +114,56 @@ def test_dynamic_catalog_changes_source_binding_version_not_capability_version()
     assert after.source_binding_version != before.source_binding_version
 
 
+def test_dynamic_catalog_narrows_non_admin_to_shared_and_owned_resources() -> None:
+    kb_registry = InMemoryKnowledgeRegistry()
+    kb_registry.create("kb-shared", "Shared")
+    kb_registry.create("kb-owned", "Owned", owner_actor_id="actor-a")
+    kb_registry.create("kb-other", "Other", owner_actor_id="actor-b")
+    provider = ActiveKnowledgeScopeRegistryProvider(
+        base_registry=AgentRunRegistry.model_validate(
+            {
+                **_registry().model_dump(mode="json"),
+                "sources": [
+                    {
+                        "source_id": "kb-1",
+                        "source_type": "knowledge",
+                        "status": "enabled",
+                        "knowledge_base_ids": ["kb-other", "static-governed"],
+                    }
+                ],
+            }
+        ),
+        knowledge_registry=kb_registry,
+    )
+
+    viewer = provider.snapshot(
+        ScopeRegistryContext(
+            actor_id="actor-a",
+            role="viewer",
+            workspace_preference="knowledge",
+        )
+    )
+    admin = provider.snapshot(
+        ScopeRegistryContext(
+            actor_id="admin-a",
+            role="admin",
+            workspace_preference="knowledge",
+        )
+    )
+
+    assert _knowledge_base_ids(viewer) == {
+        "kb-shared",
+        "kb-owned",
+        "static-governed",
+    }
+    assert _knowledge_base_ids(admin) == {
+        "kb-shared",
+        "kb-owned",
+        "kb-other",
+        "static-governed",
+    }
+
+
 def _provider(*, registry: AgentRunRegistry | None = None) -> RuntimeSnapshotProvider:
     return RuntimeSnapshotProvider(
         release_id="release-1",
@@ -147,3 +198,12 @@ def _registry() -> AgentRunRegistry:
             "entities": [],
         }
     )
+
+
+def _knowledge_base_ids(registry: AgentRunRegistry) -> set[str]:
+    return {
+        kb_id
+        for source in registry.sources
+        if source.source_type == "knowledge"
+        for kb_id in source.knowledge_base_ids
+    }

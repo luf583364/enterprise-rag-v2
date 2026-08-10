@@ -245,3 +245,30 @@
 - 验证：skill 校验通过；模板关键章节存在；E:\ 日报模板和 2026-07-25 至 2026-07-27 日报 SHA-256 镜像一致。
 - 下次优先检查：执行每日收尾时先问“今天形成了什么可复用方法论和能力整合”，再写日报；不要只按 Git diff 罗列完成事项。
 - 关联：`.agents/skills/daily-project-retrospective/SKILL.md` / `docs/learning/daily/DAILY_TEMPLATE.md` / `.agents/skills/daily-project-retrospective/scripts/sync_daily_mirror.py`
+
+## 2026-07-28｜GLM-OCR 不接受本地 PDF raw base64
+
+- 现象：向 layout parsing endpoint 提交本地 PDF raw/base64 返回 provider error `1214`，整份 PDF 无法按图片 data URI 的方式直接解析。
+- 根因：该 endpoint 已验证的本地二进制输入合同是图片 data URI；“支持 base64 图片”不代表支持 PDF base64。
+- 修复：只把 Text-First 标记的扫描/低质量 PDF 页渲染成 PNG，按一基页码逐页调用；限制 10 MB/页和最多 100 页。
+- 验证：`test_glm_ocr_engine.py` 覆盖非连续选页、干净页不发送、页码保持、大小/页数上限和 provider 错误脱敏；2026-07-28 后端聚焦组合 `89 passed, 2 skipped`。真实 provider 回归今天未重跑。
+- 下次优先检查：遇到 provider `1214` 时先核对输入 MIME/transport，不要先改 OCR 模型或业务映射；PDF 应先按需渲染为图片。
+- 关联：`apps/api/app/infrastructure/ocr/glm_ocr_engine.py` / `apps/api/app/tests/test_glm_ocr_engine.py` / `docs/decisions/2026-07-28-demand-driven-glm-ocr-ingestion.md`
+
+## 2026-07-29｜有 Citation 但文档 Evidence 全被 Provenance 拒收
+
+- 现象：`knowledge_search` 正常返回答案、Citation 和 EvidencePack，但 EE-13 Bundle 为空，Analysis Shadow 无法生成 Claim。
+- 根因：`SourceProvenance.index_version` 固定为 `None`；文档 Evidence 必须绑定不可变索引版本，Policy 的拒收是正确行为。
+- 修复：检索前原子解析实际 collection + active index ID，查询与 EvidencePack 共享 request-local binding；EE-13 只传播真实 ID，无版本 Legacy 继续失败关闭。
+- 验证：聚焦 `49 passed`、后端全量 `1339 passed, 8 skipped`；`xlsx-v2` 真实请求接收 4 项 Evidence 并生成 4 个 verified Claims。
+- 下次优先检查：有引用但 Governed Bundle 为空时，先核对 active index、embedding fingerprint、EvidencePack 与 SourceProvenance 的同一版本链，不要先放宽 Admission。
+- 关联：`planner.py` / `legacy_capability_projector.py` / `execution_evidence_shadow.py` / `2026-07-29-analysis-shadow-index-provenance.md`
+
+## 2026-07-29｜报告名词把知识文档误路由为报表生成
+
+- 现象：“聚丙烯20250316周报的内容”“总结2025年销售周报”被当成经营报表生成，而不是读取已有知识文档。
+- 根因：后端与前端都把“周报/月报/报告”名词当作单一强信号，没有区分阅读对象与生成动作，形成重复路由判定。
+- 修复：报告生成只在“生成/导出/编制”等动作与报告词同时出现时成立；阅读/总结报告标题进入 knowledge，前端不再覆盖后端决定。
+- 验证：workspace/business routing 聚焦测试纳入 `49 passed`；前端全量 `220 passed`，生产构建通过。
+- 下次优先检查：报告类 query 路由异常时先拆“对象名词 + 用户动作”，再检查前端是否存在第二个关键词路由器。
+- 关联：`intent_router.py` / `business_service.py` / `business.ts` / `2026-07-15-unified-dialogue-intent-routing.md`

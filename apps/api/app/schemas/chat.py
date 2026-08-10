@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
+from typing import Literal
 from uuid import UUID
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 from app.domain.workspace.models import WorkspaceMode
 from app.domain.query_routing.pending_state import PendingRouteResume
@@ -20,6 +21,8 @@ class ChatRequest(BaseModel):
     message: str
     session_id: str = "default"
     kb_id: str | None = None
+    resource_scope_mode: Literal["auto", "scoped", "all_authorized"] | None = None
+    resource_ids: list[str] = Field(default_factory=list, max_length=32)
     collection_name: str | None = None
     history: list[ChatTurn] = Field(default_factory=list)
     stream: bool = True
@@ -30,6 +33,24 @@ class ChatRequest(BaseModel):
     client_correlation_id: str | None = Field(default=None, min_length=1, max_length=64)
     expected_session_revision: int | None = Field(default=None, ge=0)
     clarification_resume: PendingRouteResume | None = None
+
+    @model_validator(mode="after")
+    def _validate_resource_scope(self) -> "ChatRequest":
+        normalized_ids = [item.strip() for item in self.resource_ids]
+        if any(not item for item in normalized_ids) or len(normalized_ids) != len(
+            set(normalized_ids)
+        ):
+            raise ValueError("resource_ids must be non-empty and unique")
+        if self.resource_scope_mode == "scoped" and not normalized_ids and not self.kb_id:
+            raise ValueError("scoped resource selection requires resource_ids")
+        if self.resource_scope_mode in {"auto", "all_authorized"} and (
+            normalized_ids or self.kb_id
+        ):
+            raise ValueError("automatic resource selection cannot include explicit resources")
+        if self.kb_id and normalized_ids and normalized_ids != [self.kb_id.strip()]:
+            raise ValueError("kb_id and resource_ids must identify the same legacy scope")
+        self.resource_ids[:] = normalized_ids
+        return self
 
 
 class ChatResponse(BaseModel):

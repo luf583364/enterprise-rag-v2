@@ -98,12 +98,61 @@ class RouteEvent(BaseModel):
     clarification: RouteClarificationEvent | None = None
 
 
+class SelectedResourceMeta(BaseModel):
+    resource_id: str = Field(min_length=1, max_length=256)
+    name: str = Field(min_length=1, max_length=256)
+
+
+class ResourceSelectionTrace(BaseModel):
+    schema_version: Literal["resource-selection-trace.v1"] = "resource-selection-trace.v1"
+    selection_mode: Literal["auto", "scoped", "all_authorized"]
+    strategy: Literal[
+        "explicit_scope_ranked",
+        "deterministic_ranked",
+        "bounded_authorized_fanout",
+        "no_candidate",
+    ]
+    outcome: Literal["selected", "no_candidate"]
+    selector_version: str
+    catalog_hash: str = Field(pattern=r"^[0-9a-f]{64}$")
+    hard_scope_applied: bool
+    candidate_count: int = Field(ge=0)
+    selected_count: int = Field(ge=0)
+    max_selected: int = Field(ge=1, le=10)
+    selected_resources: list[SelectedResourceMeta] = Field(default_factory=list, max_length=10)
+    searched_resource_ids: list[str] = Field(default_factory=list, max_length=10)
+    hit_resource_ids: list[str] = Field(default_factory=list, max_length=10)
+    failed_resource_ids: list[str] = Field(default_factory=list, max_length=10)
+    reason_codes: list[str] = Field(default_factory=list, max_length=16)
+    duration_ms: int = Field(ge=0)
+
+    @model_validator(mode="after")
+    def _validate_resource_projection(self) -> "ResourceSelectionTrace":
+        selected_ids = [item.resource_id for item in self.selected_resources]
+        if len(selected_ids) != len(set(selected_ids)):
+            raise ValueError("selected resource IDs must be unique")
+        if self.selected_count != len(selected_ids):
+            raise ValueError("selected_count must match selected_resources")
+        if self.candidate_count < self.selected_count:
+            raise ValueError("candidate_count cannot be smaller than selected_count")
+        selected = set(selected_ids)
+        searched = set(self.searched_resource_ids)
+        if not searched.issubset(selected):
+            raise ValueError("searched resources must be selected resources")
+        if not set(self.hit_resource_ids).issubset(searched):
+            raise ValueError("hit resources must be searched resources")
+        if not set(self.failed_resource_ids).issubset(searched):
+            raise ValueError("failed resources must be searched resources")
+        return self
+
+
 class RetrievalEvent(BaseModel):
     type: Literal[EventType.retrieval] = EventType.retrieval
     planner: str
     table_fact_hits: int = 0
     vector_hits: int = 0
     rerank_hits: int = 0
+    resource_selection: ResourceSelectionTrace | None = None
 
 
 class AnswerDeltaEvent(BaseModel):
