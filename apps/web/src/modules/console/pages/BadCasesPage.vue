@@ -664,14 +664,14 @@ function inferRootCause(record: BadCaseRecord): string {
                 <span class="case-status-dot" :class="record.status" />
                 <div>
                   <strong>{{ record.query }}</strong>
-                  <small
-                    >{{ rootCauseLabel(caseCategory(record)) }} ·
-                    {{ formatTime(record.created_at) }}</small
-                  >
+                  <small>{{ rootCauseLabel(caseCategory(record)) }} ·
+                    {{ formatTime(record.created_at) }}</small>
                 </div>
-                <StatusBadge :tone="statusTone(record.status)">{{
-                  statusLabel(record.status)
-                }}</StatusBadge>
+                <StatusBadge :tone="statusTone(record.status)">
+                  {{
+                    statusLabel(record.status)
+                  }}
+                </StatusBadge>
               </button>
               <div v-if="!visibleRecords.length" class="empty-inline">当前筛选下没有记录。</div>
             </div>
@@ -718,15 +718,15 @@ function inferRootCause(record: BadCaseRecord): string {
                   <span class="case-status-dot" />
                   <div>
                     <strong>{{ candidateTitle(item) }}</strong>
-                    <small
-                      >{{ candidateReasonLabel(item.candidate_reason) }} ·
-                      {{ formatTime(item.ts) }}</small
-                    >
+                    <small>{{ candidateReasonLabel(item.candidate_reason) }} ·
+                      {{ formatTime(item.ts) }}</small>
                   </div>
                   <div class="candidate-actions">
-                    <StatusBadge tone="warning">{{
-                      candidateReasonLabel(item.candidate_reason)
-                    }}</StatusBadge>
+                    <StatusBadge tone="warning">
+                      {{
+                        candidateReasonLabel(item.candidate_reason)
+                      }}
+                    </StatusBadge>
                     <button
                       type="button"
                       class="ghost compact"
@@ -770,9 +770,11 @@ function inferRootCause(record: BadCaseRecord): string {
           <template v-if="selectedCase">
             <div class="case-head">
               <div>
-                <StatusBadge :tone="statusTone(selectedCase.status)">{{
-                  statusLabel(selectedCase.status)
-                }}</StatusBadge>
+                <StatusBadge :tone="statusTone(selectedCase.status)">
+                  {{
+                    statusLabel(selectedCase.status)
+                  }}
+                </StatusBadge>
                 <h2>{{ selectedCase.query }}</h2>
                 <p>{{ selectedCase.case_id }}</p>
               </div>

@@ -1,4 +1,6 @@
-from app.application.answer_service import merge_evidence_packs
+import pytest
+
+from app.application.answer_service import AnswerService, merge_evidence_packs
 from app.domain.retrieval.evidence import EvidenceItem, EvidencePack
 
 
@@ -58,6 +60,42 @@ def test_multi_resource_merge_surfaces_partial_failure_and_global_budget() -> No
     assert merged.failed_resource_ids == ["kb-finance"]
     assert merged.searched_resource_ids == ["kb-procurement", "kb-finance"]
     assert merged.context_dropped_count == 5
+
+
+def test_multi_resource_retrieval_returns_governed_partial_result() -> None:
+    class SelectiveRetrieval:
+        def retrieve(self, query: str, kb_id: str, **_kwargs) -> EvidencePack:
+            if kb_id == "kb-finance":
+                raise TimeoutError("backend timeout")
+            return EvidencePack(
+                query=query,
+                index_version="procurement-v2",
+                items=[_item(kb_id, "file-a", "采购审批要求", 0.91)],
+            )
+
+    result = AnswerService(SelectiveRetrieval()).answer(
+        "制度",
+        "legacy-placeholder",
+        resource_ids=("kb-procurement", "kb-finance"),
+    )
+
+    assert result.refused is False
+    assert result.evidence.searched_resource_ids == ["kb-procurement", "kb-finance"]
+    assert result.evidence.hit_resource_ids == ["kb-procurement"]
+    assert result.evidence.failed_resource_ids == ["kb-finance"]
+
+
+def test_multi_resource_retrieval_fails_closed_when_every_resource_fails() -> None:
+    class FailingRetrieval:
+        def retrieve(self, _query: str, _kb_id: str, **_kwargs) -> EvidencePack:
+            raise TimeoutError("backend timeout")
+
+    with pytest.raises(RuntimeError, match="AUTHORIZED_RESOURCE_RETRIEVAL_UNAVAILABLE"):
+        AnswerService(FailingRetrieval()).answer(
+            "制度",
+            "legacy-placeholder",
+            resource_ids=("kb-procurement", "kb-finance"),
+        )
 
 
 def _item(kb_id: str, file_id: str, text: str, score: float) -> EvidenceItem:

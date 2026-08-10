@@ -2,16 +2,26 @@
 
 Checks:
 - /healthz responds ok;
+- /api/auth/login establishes an authenticated session cookie;
+- /api/sessions creates a fresh server-memory context for each chat turn;
 - non-streaming /api/chat returns a stable JSON response;
 - streaming /api/chat emits start, at least one answer_delta token, and done;
 - CitationItem payloads use the public whitelist and do not leak local paths.
+
+Credentials are read from SMOKE_USERNAME and SMOKE_PASSWORD. The password is
+intentionally unavailable as a command-line argument so it does not enter shell
+history or process listings.
 """
 
 from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
+import secrets
+from collections.abc import Mapping
+from http import cookiejar
 from typing import Any
 from urllib import request
 from urllib.error import HTTPError
@@ -33,6 +43,8 @@ _PATH_LEAK_RE = re.compile(r"([A-Za-z]:[\\/]|file://|\\\\|/(?:home|var|tmp|data|
 def run_smoke_test(
     base_url: str,
     *,
+    username: str,
+    password: str,
     message: str = "complete question",
     kb_id: str | None = None,
     timeout: float = 10.0,
@@ -40,17 +52,48 @@ def run_smoke_test(
     """Run release smoke checks against a deployed API endpoint."""
 
     base = base_url.rstrip("/")
-    health = _request_json("GET", f"{base}/healthz", timeout=timeout)
+    session_cookies = cookiejar.CookieJar()
+    opener = request.build_opener(request.HTTPCookieProcessor(session_cookies))
+
+    health = _request_json("GET", f"{base}/healthz", timeout=timeout, opener=opener)
     assert health.get("status") == "ok", f"healthz not ok: {health}"
 
-    chat_payload = {"message": message, "kb_id": kb_id, "stream": False}
-    chat = _request_json("POST", f"{base}/api/chat", payload=chat_payload, timeout=timeout)
+    login = _request_json(
+        "POST",
+        f"{base}/api/auth/login",
+        payload={"username": username, "password": password},
+        timeout=timeout,
+        opener=opener,
+        expose_error_body=False,
+    )
+    logged_in_user = login.get("user") or {}
+    assert logged_in_user.get("username") == username, "login response user does not match"
+    assert any(session_cookies), "login response did not establish a session cookie"
+
+    chat_payload = {
+        "message": message,
+        "kb_id": kb_id,
+        "stream": False,
+        **_create_chat_context(base, opener=opener, timeout=timeout),
+    }
+    chat = _request_json(
+        "POST",
+        f"{base}/api/chat",
+        payload=chat_payload,
+        timeout=timeout,
+        opener=opener,
+    )
     assert isinstance(chat.get("answer"), str), f"non-stream chat missing answer: {chat}"
     assert chat.get("request_id"), f"non-stream chat missing request_id: {chat}"
     _assert_safe_citations(chat.get("citations") or [])
 
-    stream_payload = {"message": message, "kb_id": kb_id, "stream": True}
-    events = _request_sse(f"{base}/api/chat", stream_payload, timeout=timeout)
+    stream_payload = {
+        "message": message,
+        "kb_id": kb_id,
+        "stream": True,
+        **_create_chat_context(base, opener=opener, timeout=timeout),
+    }
+    events = _request_sse(f"{base}/api/chat", stream_payload, timeout=timeout, opener=opener)
     event_types = [event.get("type") for event in events]
     assert event_types and event_types[0] == "start", f"SSE first event not start: {event_types}"
     assert event_types[-1] == "done", f"SSE last event not done: {event_types}"
@@ -73,10 +116,53 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
+def credentials_from_environment(
+    environment: Mapping[str, str] | None = None,
+) -> tuple[str, str]:
+    """Read required smoke credentials without exposing either value."""
+
+    source = os.environ if environment is None else environment
+    username = source.get("SMOKE_USERNAME", "").strip()
+    password = source.get("SMOKE_PASSWORD", "")
+    if not username or not password:
+        raise RuntimeError("SMOKE_USERNAME and SMOKE_PASSWORD must both be set")
+    return username, password
+
+
+def _create_chat_context(base_url: str, *, opener: Any, timeout: float) -> dict[str, Any]:
+    session = _request_json(
+        "POST",
+        f"{base_url}/api/sessions",
+        payload={"session_type": "qa", "title": "Release smoke"},
+        timeout=timeout,
+        opener=opener,
+    )
+    session_id = str(session.get("session_id") or "").strip()
+    assert session_id, f"session creation missing session_id: {session}"
+    capability = _request_json(
+        "GET",
+        f"{base_url}/api/sessions/{session_id}/memory-capability",
+        timeout=timeout,
+        opener=opener,
+    )
+    context: dict[str, Any] = {"session_id": session_id}
+    if capability.get("expected_revision_required"):
+        context.update(
+            {
+                "client_correlation_id": f"smoke-{secrets.token_hex(12)}",
+                "expected_session_revision": int(capability.get("session_revision", 0)),
+            }
+        )
+    return context
+
+
 def main() -> None:
     args = build_parser().parse_args()
+    username, password = credentials_from_environment()
     run_smoke_test(
         base_url=args.base_url,
+        username=username,
+        password=password,
         message=args.message,
         kb_id=args.kb_id,
         timeout=args.timeout,
@@ -89,20 +175,30 @@ def _request_json(
     url: str,
     payload: dict[str, Any] | None = None,
     timeout: float = 10.0,
+    *,
+    opener: Any,
+    expose_error_body: bool = True,
 ) -> dict[str, Any]:
     data = None if payload is None else json.dumps(payload).encode("utf-8")
     headers = {"Content-Type": "application/json"} if payload is not None else {}
     req = request.Request(url, data=data, headers=headers, method=method)
     try:
-        with request.urlopen(req, timeout=timeout) as response:
+        with opener.open(req, timeout=timeout) as response:
             body = response.read().decode("utf-8")
     except HTTPError as exc:
         body = exc.read().decode("utf-8", errors="replace")
-        raise AssertionError(f"{method} {url} failed: {exc.code} {body}") from exc
+        detail = f" {body}" if expose_error_body else ""
+        raise AssertionError(f"{method} {url} failed: {exc.code}{detail}") from exc
     return json.loads(body)
 
 
-def _request_sse(url: str, payload: dict[str, Any], timeout: float = 10.0) -> list[dict[str, Any]]:
+def _request_sse(
+    url: str,
+    payload: dict[str, Any],
+    timeout: float = 10.0,
+    *,
+    opener: Any,
+) -> list[dict[str, Any]]:
     data = json.dumps(payload).encode("utf-8")
     req = request.Request(
         url,
@@ -111,7 +207,7 @@ def _request_sse(url: str, payload: dict[str, Any], timeout: float = 10.0) -> li
         method="POST",
     )
     try:
-        with request.urlopen(req, timeout=timeout) as response:
+        with opener.open(req, timeout=timeout) as response:
             body = response.read().decode("utf-8")
     except HTTPError as exc:
         body = exc.read().decode("utf-8", errors="replace")

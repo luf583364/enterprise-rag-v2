@@ -1,35 +1,38 @@
 <script setup lang="ts">
-import { computed } from "vue";
-import { BarChart, FunnelChart, LineChart, PieChart, ScatterChart } from "echarts/charts";
-import {
-  DatasetComponent,
-  GridComponent,
-  LegendComponent,
-  MarkLineComponent,
-  TitleComponent,
-  TooltipComponent,
-} from "echarts/components";
+import { computed, onMounted, ref } from "vue";
 import { use } from "echarts/core";
 import type { EChartsCoreOption } from "echarts/core";
-import { LegacyGridContainLabel } from "echarts/features";
-import { CanvasRenderer } from "echarts/renderers";
 import VChart from "vue-echarts";
 
-use([
-  BarChart,
-  FunnelChart,
-  LineChart,
-  PieChart,
-  ScatterChart,
-  DatasetComponent,
-  GridComponent,
-  LegendComponent,
-  MarkLineComponent,
-  TitleComponent,
-  TooltipComponent,
-  CanvasRenderer,
-  LegacyGridContainLabel,
-]);
+let chartRuntimePromise: Promise<void> | null = null;
+
+function loadChartRuntime(): Promise<void> {
+  if (chartRuntimePromise === null) {
+    chartRuntimePromise = Promise.all([
+      import("echarts/charts"),
+      import("echarts/components"),
+      import("echarts/features"),
+      import("echarts/renderers"),
+    ]).then(([charts, components, features, renderers]) => {
+      use([
+        charts.BarChart,
+        charts.FunnelChart,
+        charts.LineChart,
+        charts.PieChart,
+        charts.ScatterChart,
+        components.DatasetComponent,
+        components.GridComponent,
+        components.LegendComponent,
+        components.MarkLineComponent,
+        components.TitleComponent,
+        components.TooltipComponent,
+        renderers.CanvasRenderer,
+        features.LegacyGridContainLabel,
+      ]);
+    });
+  }
+  return chartRuntimePromise;
+}
 
 const props = withDefaults(
   defineProps<{
@@ -53,6 +56,16 @@ const props = withDefaults(
 );
 
 const emit = defineEmits<{ chartClick: [payload: unknown] }>();
+const chartRuntimeStatus = ref<"loading" | "ready" | "failed">("loading");
+
+onMounted(async () => {
+  try {
+    await loadChartRuntime();
+    chartRuntimeStatus.value = "ready";
+  } catch {
+    chartRuntimeStatus.value = "failed";
+  }
+});
 
 // Low-saturation warm palette — ink green first (the console's one brand
 // color), then muted gray-blue / amber / gray-purple / brick-red / sage as
@@ -124,6 +137,12 @@ function onChartClick(payload: unknown): void {
     <div class="chart-body" :style="{ minHeight: `${height}px` }">
       <div v-if="loading" class="chart-state">加载图表数据...</div>
       <div v-else-if="empty" class="chart-state">暂无可展示数据</div>
+      <div v-else-if="chartRuntimeStatus === 'loading'" class="chart-state">
+        正在加载图表组件...
+      </div>
+      <div v-else-if="chartRuntimeStatus === 'failed'" class="chart-state chart-state--error">
+        图表组件加载失败，请稍后重试
+      </div>
       <VChart v-else class="chart" :option="chartOption" autoresize @click="onChartClick" />
     </div>
   </section>
@@ -186,5 +205,9 @@ p {
   border-radius: 8px;
   color: var(--console-text-muted);
   font-size: 12px;
+}
+
+.chart-state--error {
+  color: var(--console-danger, #b5473c);
 }
 </style>

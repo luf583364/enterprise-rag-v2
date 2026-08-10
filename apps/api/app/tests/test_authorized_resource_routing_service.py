@@ -96,6 +96,73 @@ def test_expired_grant_fails_before_catalog_selection() -> None:
         )
 
 
+def test_scope_grant_from_another_actor_fails_before_catalog_selection() -> None:
+    envelope = _envelope(RequestedResources(selection_mode="auto"))
+    foreign_envelope = envelope.model_copy(
+        update={
+            "actor_context": envelope.actor_context.model_copy(
+                update={"actor_id": "actor-2", "auth_session_id": "session-auth-2"}
+            )
+        }
+    )
+
+    with pytest.raises(
+        AuthorizedResourceRoutingError,
+        match="RESOURCE_ROUTING_REQUEST_BINDING_MISMATCH",
+    ):
+        _service().select(
+            envelope=foreign_envelope,
+            route_planning=_routing(envelope, _grant(("kb-hr",))),
+        )
+
+
+def test_all_authorized_mode_never_exceeds_ten_resources() -> None:
+    kb_ids = tuple(f"kb-{index:02d}" for index in range(12))
+    registry = AgentRunRegistry.model_validate(
+        {
+            "roles": {
+                "viewer": {
+                    "capabilities": ["knowledge_search"],
+                    "data_policy": {},
+                }
+            },
+            "sources": [
+                {
+                    "source_id": "knowledge-main",
+                    "source_type": "knowledge",
+                    "status": "enabled",
+                    "knowledge_base_ids": list(kb_ids),
+                }
+            ],
+            "entities": [],
+        }
+    )
+    service = AuthorizedResourceRoutingService(
+        registry_provider=StaticScopeRegistryProvider(registry),
+        knowledge_bases=lambda: [
+            KnowledgeBase(
+                kb_id=kb_id,
+                name=f"制度 {index:02d}",
+                collection_name=f"physical-{index:02d}",
+            )
+            for index, kb_id in enumerate(kb_ids)
+        ],
+        release_id="release-1",
+        index_version_for_kb=lambda kb_id: f"{kb_id}-v1",
+        clock=lambda: NOW,
+    )
+    envelope = _envelope(RequestedResources(selection_mode="all_authorized"))
+
+    decision = service.select(
+        envelope=envelope,
+        route_planning=_routing(envelope, _grant(kb_ids)),
+    )
+
+    assert decision.plan.max_selected == 10
+    assert len(decision.plan.selected_resource_ids) == 10
+    assert set(decision.plan.selected_resource_ids) <= set(kb_ids)
+
+
 def test_bound_answer_service_executes_exact_selected_resource_subset() -> None:
     envelope = _envelope(RequestedResources(selection_mode="auto"))
     service = _service()

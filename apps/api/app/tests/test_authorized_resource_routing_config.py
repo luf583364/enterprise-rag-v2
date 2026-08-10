@@ -1,10 +1,11 @@
 from pathlib import Path
+from unittest.mock import patch
 
 import pytest
 import yaml
 
-from app.application.container import validate_query_routing_runtime_dependencies
-from app.core.config import FeatureFlags
+from app.application.container import Container, validate_query_routing_runtime_dependencies
+from app.core.config import FeatureFlags, Settings
 from app.tests._configuration_surface_fixtures import (
     environment_surfaces,
     local_application_config,
@@ -19,6 +20,19 @@ def test_authorized_resource_routing_defaults_off(monkeypatch) -> None:
     monkeypatch.delenv(ENV_NAME, raising=False)
 
     assert FeatureFlags(_env_file=None).authorized_resource_routing is False
+
+
+def test_authorized_resource_routing_flag_off_removes_runtime_seam() -> None:
+    settings = Settings(
+        _env_file=None,
+        persistence_backend="memory",
+        flags=FeatureFlags(_env_file=None, authorized_resource_routing=False),
+    )
+
+    with patch("app.application.container.get_settings", return_value=settings):
+        container = Container()
+
+    assert container.authorized_resource_routing_service is None
 
 
 def test_authorized_resource_routing_is_on_locally_and_safe_in_mirrors() -> None:

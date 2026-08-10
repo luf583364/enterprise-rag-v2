@@ -270,209 +270,209 @@ function formatTime(value: string): string {
       <section v-else-if="pageState === 'empty'" class="state-panel">暂无 Query Log。</section>
 
       <template v-else>
-      <section class="kpis">
-        <MetricCard icon="route" label="Requests" :value="records.length" tone="blue" />
-        <MetricCard icon="gauge" label="P95 latency" :value="p95Latency" tone="purple" />
-        <MetricCard icon="shield" label="Refused" :value="refusedCount" tone="warning" />
-        <MetricCard icon="search" label="No retrieval hits" :value="noHitCount" tone="danger" />
-      </section>
+        <section class="kpis">
+          <MetricCard icon="route" label="Requests" :value="records.length" tone="blue" />
+          <MetricCard icon="gauge" label="P95 latency" :value="p95Latency" tone="purple" />
+          <MetricCard icon="shield" label="Refused" :value="refusedCount" tone="warning" />
+          <MetricCard icon="search" label="No retrieval hits" :value="noHitCount" tone="danger" />
+        </section>
 
-      <section class="diagnostic-hero panel">
-        <div class="hero-main">
-          <StatusBadge :tone="selectedSeverity.tone">{{ selectedSeverity.label }}</StatusBadge>
-          <h2>{{ selectedRecord?.answer_preview || "选择请求查看诊断摘要" }}</h2>
-          <p>{{ selectedSeverity.reason }}</p>
-        </div>
-        <div v-if="selectedRecord" class="hero-facts">
-          <div>
-            <span>Route</span>
-            <strong>{{ selectedRecord.route }}</strong>
+        <section class="diagnostic-hero panel">
+          <div class="hero-main">
+            <StatusBadge :tone="selectedSeverity.tone">{{ selectedSeverity.label }}</StatusBadge>
+            <h2>{{ selectedRecord?.answer_preview || "选择请求查看诊断摘要" }}</h2>
+            <p>{{ selectedSeverity.reason }}</p>
           </div>
-          <div>
-            <span>Query Type</span>
-            <strong>{{ selectedRecord.query_type }}</strong>
-          </div>
-          <div>
-            <span>Latency</span>
-            <strong>{{ selectedRecord.latency_ms }} ms</strong>
-          </div>
-          <div>
-            <span>Hits</span>
-            <strong>T{{ selectedRecord.table_fact_hits }} / V{{ selectedRecord.vector_hits }} / R{{ selectedRecord.rerank_hits }}</strong>
-          </div>
-        </div>
-      </section>
-
-      <section class="filters panel">
-        <label>
-          搜索请求
-          <input v-model="search" type="search" placeholder="request_id / route / answer preview">
-        </label>
-        <label>
-          Route
-          <AppSelect
-            v-model="routeFilter"
-            :options="[
-              { value: 'all', label: '全部' },
-              ...routes.map((route) => ({ value: route, label: route })),
-            ]"
-            size="small"
-            aria-label="Route"
-          />
-        </label>
-      </section>
-
-      <div class="trace-workbench">
-        <section class="panel request-panel">
-          <div class="panel-title">
+          <div v-if="selectedRecord" class="hero-facts">
             <div>
-              <h3>异常请求队列</h3>
-              <p>显示 {{ Math.min(anomalyRecords.length, MAX_ANOMALY_ROWS) }} 条，可滚动查看 {{ anomalyRecords.length }} 条</p>
+              <span>Route</span>
+              <strong>{{ selectedRecord.route }}</strong>
             </div>
-          </div>
-          <div class="request-list">
-            <button
-              v-for="record in anomalyRecords"
-              :key="record.request_id"
-              type="button"
-              class="request-row"
-              :class="{ active: selectedRecord?.request_id === record.request_id }"
-              @click="selectRecord(record)"
-            >
-              <div>
-                <strong>{{ record.answer_preview || record.request_id }}</strong>
-                <span>{{ formatTime(record.ts) }} · {{ record.route }} · {{ record.query_type }}</span>
-              </div>
-              <b>{{ record.latency_ms }} ms</b>
-            </button>
+            <div>
+              <span>Query Type</span>
+              <strong>{{ selectedRecord.query_type }}</strong>
+            </div>
+            <div>
+              <span>Latency</span>
+              <strong>{{ selectedRecord.latency_ms }} ms</strong>
+            </div>
+            <div>
+              <span>Hits</span>
+              <strong>T{{ selectedRecord.table_fact_hits }} / V{{ selectedRecord.vector_hits }} / R{{ selectedRecord.rerank_hits }}</strong>
+            </div>
           </div>
         </section>
 
-        <section class="panel span-panel">
-          <div class="panel-title">
-            <div>
-              <h3>请求链路</h3>
-              <p v-if="selectedRecord" class="mono">{{ selectedRecord.request_id }}</p>
-            </div>
-            <StatusBadge v-if="selectedRecord" :tone="selectedSeverity.tone">{{ selectedRecord.schema_version }}</StatusBadge>
-          </div>
-
-          <ol class="timeline">
-            <li v-for="span in spanSteps" :key="span.name" :class="span.status">
-              <div>
-                <b>{{ span.name }}</b>
-                <span>{{ span.note }}</span>
-              </div>
-              <strong>{{ span.duration }}</strong>
-            </li>
-          </ol>
-
-          <div class="table-wrap">
-            <table>
-              <thead>
-                <tr>
-                  <th>Time</th>
-                  <th>Request</th>
-                  <th>Route</th>
-                  <th>Hits</th>
-                  <th>Latency</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr
-                  v-for="record in filteredRecords"
-                  :key="record.request_id"
-                  :class="{ active: selectedRecord?.request_id === record.request_id }"
-                  @click="selectRecord(record)"
-                >
-                  <td>{{ formatTime(record.ts) }}</td>
-                  <td class="mono">{{ record.request_id }}</td>
-                  <td><span class="route-pill">{{ record.route }}</span></td>
-                  <td>T{{ record.table_fact_hits }} / V{{ record.vector_hits }} / R{{ record.rerank_hits }}</td>
-                  <td>{{ record.latency_ms }} ms</td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
+        <section class="filters panel">
+          <label>
+            搜索请求
+            <input v-model="search" type="search" placeholder="request_id / route / answer preview">
+          </label>
+          <label>
+            Route
+            <AppSelect
+              v-model="routeFilter"
+              :options="[
+                { value: 'all', label: '全部' },
+                ...routes.map((route) => ({ value: route, label: route })),
+              ]"
+              size="small"
+              aria-label="Route"
+            />
+          </label>
         </section>
 
-        <aside class="panel evidence-panel">
-          <div class="panel-title">
-            <div>
-              <h3>Evidence 与模型摘要</h3>
-              <p>来自 Query Log 的可用字段</p>
-            </div>
-          </div>
-
-          <dl v-if="selectedRecord" class="summary">
-            <div>
-              <dt>reason_codes</dt>
-              <dd class="reason-codes">
-                <code
-                  :title="selectedRecord.reason_codes.join(', ') || '无 reason code'"
-                  :aria-label="selectedRecord.reason_codes.join(', ') || '无 reason code'"
-                >
-                  {{ selectedRecord.reason_codes[0] || "-" }}
-                </code>
-                <details v-if="selectedRecord.reason_codes.length > 1" class="reason-code-more">
-                  <summary :aria-label="`查看其余 ${selectedRecord.reason_codes.length - 1} 个 reason codes`">
-                    +{{ selectedRecord.reason_codes.length - 1 }}
-                  </summary>
-                  <div class="reason-code-popover">
-                    <strong>其他 reason codes</strong>
-                    <ul>
-                      <li v-for="code in selectedRecord.reason_codes.slice(1)" :key="code">
-                        <code :title="code">{{ code }}</code>
-                      </li>
-                    </ul>
-                    <small>再次点击 +N 收起</small>
-                  </div>
-                </details>
-              </dd>
-            </div>
-            <div>
-              <dt>refused</dt>
-              <dd>{{ selectedRecord.refused ? "yes" : "no" }}</dd>
-            </div>
-            <div>
-              <dt>schema</dt>
-              <dd>v{{ selectedRecord.schema_version }}</dd>
-            </div>
-          </dl>
-
-          <ContextBudgetTracePanel
-            v-if="selectedRecord?.context_rollout_mode"
-            :record="selectedRecord"
-          />
-
-          <div class="evidence-list">
-            <article v-for="item in evidenceRows" :key="item.title">
+        <div class="trace-workbench">
+          <section class="panel request-panel">
+            <div class="panel-title">
               <div>
-                <strong>{{ item.title }}</strong>
-                <span>{{ item.score }}</span>
+                <h3>异常请求队列</h3>
+                <p>显示 {{ Math.min(anomalyRecords.length, MAX_ANOMALY_ROWS) }} 条，可滚动查看 {{ anomalyRecords.length }} 条</p>
               </div>
-              <p>{{ item.preview }}</p>
-            </article>
-          </div>
-
-          <div class="panel-title">
-            <div>
-              <h3>关联 DB 审计</h3>
-              <p>{{ detailLoading ? "加载中..." : `${relatedAudit.length} 条同 request_id 审计记录` }}</p>
             </div>
-          </div>
-          <div class="evidence-list">
-            <article v-for="row in relatedAudit" :key="`${row.db_slot}-${row.query_id}-${row.ts}`">
+            <div class="request-list">
+              <button
+                v-for="record in anomalyRecords"
+                :key="record.request_id"
+                type="button"
+                class="request-row"
+                :class="{ active: selectedRecord?.request_id === record.request_id }"
+                @click="selectRecord(record)"
+              >
+                <div>
+                  <strong>{{ record.answer_preview || record.request_id }}</strong>
+                  <span>{{ formatTime(record.ts) }} · {{ record.route }} · {{ record.query_type }}</span>
+                </div>
+                <b>{{ record.latency_ms }} ms</b>
+              </button>
+            </div>
+          </section>
+
+          <section class="panel span-panel">
+            <div class="panel-title">
               <div>
-                <strong>{{ row.db_slot }} · {{ row.query_id }}</strong>
-                <span>{{ row.outcome }}</span>
+                <h3>请求链路</h3>
+                <p v-if="selectedRecord" class="mono">{{ selectedRecord.request_id }}</p>
               </div>
-              <p>{{ row.reason }} · {{ row.row_count }} 行 · {{ row.latency_ms }} ms</p>
-            </article>
-            <p v-if="!detailLoading && !relatedAudit.length" class="mono">无关联审计记录。</p>
-          </div>
-        </aside>
-      </div>
+              <StatusBadge v-if="selectedRecord" :tone="selectedSeverity.tone">{{ selectedRecord.schema_version }}</StatusBadge>
+            </div>
+
+            <ol class="timeline">
+              <li v-for="span in spanSteps" :key="span.name" :class="span.status">
+                <div>
+                  <b>{{ span.name }}</b>
+                  <span>{{ span.note }}</span>
+                </div>
+                <strong>{{ span.duration }}</strong>
+              </li>
+            </ol>
+
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Time</th>
+                    <th>Request</th>
+                    <th>Route</th>
+                    <th>Hits</th>
+                    <th>Latency</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr
+                    v-for="record in filteredRecords"
+                    :key="record.request_id"
+                    :class="{ active: selectedRecord?.request_id === record.request_id }"
+                    @click="selectRecord(record)"
+                  >
+                    <td>{{ formatTime(record.ts) }}</td>
+                    <td class="mono">{{ record.request_id }}</td>
+                    <td><span class="route-pill">{{ record.route }}</span></td>
+                    <td>T{{ record.table_fact_hits }} / V{{ record.vector_hits }} / R{{ record.rerank_hits }}</td>
+                    <td>{{ record.latency_ms }} ms</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
+
+          <aside class="panel evidence-panel">
+            <div class="panel-title">
+              <div>
+                <h3>Evidence 与模型摘要</h3>
+                <p>来自 Query Log 的可用字段</p>
+              </div>
+            </div>
+
+            <dl v-if="selectedRecord" class="summary">
+              <div>
+                <dt>reason_codes</dt>
+                <dd class="reason-codes">
+                  <code
+                    :title="selectedRecord.reason_codes.join(', ') || '无 reason code'"
+                    :aria-label="selectedRecord.reason_codes.join(', ') || '无 reason code'"
+                  >
+                    {{ selectedRecord.reason_codes[0] || "-" }}
+                  </code>
+                  <details v-if="selectedRecord.reason_codes.length > 1" class="reason-code-more">
+                    <summary :aria-label="`查看其余 ${selectedRecord.reason_codes.length - 1} 个 reason codes`">
+                      +{{ selectedRecord.reason_codes.length - 1 }}
+                    </summary>
+                    <div class="reason-code-popover">
+                      <strong>其他 reason codes</strong>
+                      <ul>
+                        <li v-for="code in selectedRecord.reason_codes.slice(1)" :key="code">
+                          <code :title="code">{{ code }}</code>
+                        </li>
+                      </ul>
+                      <small>再次点击 +N 收起</small>
+                    </div>
+                  </details>
+                </dd>
+              </div>
+              <div>
+                <dt>refused</dt>
+                <dd>{{ selectedRecord.refused ? "yes" : "no" }}</dd>
+              </div>
+              <div>
+                <dt>schema</dt>
+                <dd>v{{ selectedRecord.schema_version }}</dd>
+              </div>
+            </dl>
+
+            <ContextBudgetTracePanel
+              v-if="selectedRecord?.context_rollout_mode"
+              :record="selectedRecord"
+            />
+
+            <div class="evidence-list">
+              <article v-for="item in evidenceRows" :key="item.title">
+                <div>
+                  <strong>{{ item.title }}</strong>
+                  <span>{{ item.score }}</span>
+                </div>
+                <p>{{ item.preview }}</p>
+              </article>
+            </div>
+
+            <div class="panel-title">
+              <div>
+                <h3>关联 DB 审计</h3>
+                <p>{{ detailLoading ? "加载中..." : `${relatedAudit.length} 条同 request_id 审计记录` }}</p>
+              </div>
+            </div>
+            <div class="evidence-list">
+              <article v-for="row in relatedAudit" :key="`${row.db_slot}-${row.query_id}-${row.ts}`">
+                <div>
+                  <strong>{{ row.db_slot }} · {{ row.query_id }}</strong>
+                  <span>{{ row.outcome }}</span>
+                </div>
+                <p>{{ row.reason }} · {{ row.row_count }} 行 · {{ row.latency_ms }} ms</p>
+              </article>
+              <p v-if="!detailLoading && !relatedAudit.length" class="mono">无关联审计记录。</p>
+            </div>
+          </aside>
+        </div>
       </template>
     </template>
   </div>

@@ -1,12 +1,15 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, watch } from "vue";
+import { computed, defineAsyncComponent, onBeforeUnmount, ref, watch } from "vue";
 
 import CitationBadges from "@/components/CitationBadges.vue";
 import DynamicResultTable from "@/components/DynamicResultTable.vue";
-import BusinessMessageRenderer from "@/components/business/BusinessMessageRenderer.vue";
 import AnswerViewRenderer from "@/components/delivery/AnswerViewRenderer.vue";
 import type { ChatMessage } from "@/stores/chat";
 import type { CitationItem } from "@/types/events";
+
+const BusinessMessageRenderer = defineAsyncComponent(
+  () => import("@/components/business/BusinessMessageRenderer.vue"),
+);
 
 const props = defineProps<{
   message: ChatMessage;

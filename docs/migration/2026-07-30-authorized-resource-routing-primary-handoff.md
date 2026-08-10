@@ -25,14 +25,38 @@ Owner 根据回归门禁决定是否启用。
 还需要 active release、可用知识库索引、可信身份和 actor-owned 会话。普通角色的动态目录
 只包含共享 KB 与本人所有的 KB；管理员可治理全部 KB。
 
-## 建议人工验证
+## 自动化验收结果（2026-08-10）
+
+以下行为已经固化为 pytest，不再依赖人工口头判断：
+
+- `auto`、`scoped`、`all_authorized` 三种模式；
+- ScopeGrant 的 actor/request/trace 绑定，跨用户 grant 在目录构建前 fail closed；
+- 全部授权资源最多选择 10 个，选中项只能来自授权集合；
+- 指定范围作为硬子集，不可由相关性排序扩大；
+- 单个资源故障保留其余受治理 Evidence，并记录 `failed_resource_ids`；
+- 全部资源故障返回 `AUTHORIZED_RESOURCE_RETRIEVAL_UNAVAILABLE`；
+- 开关默认关闭，关闭时 Container 不注入资源路由运行时。
+
+定向命令：
+
+```powershell
+pytest app/tests/test_authorized_resource_routing_service.py `
+  app/tests/test_multi_resource_evidence_merge.py `
+  app/tests/test_authorized_resource_routing_config.py -q
+```
+
+2026-08-10 结果：`15 passed`。
+
+## 仍需人工视觉验证
+
+以下步骤只验证页面呈现、交互文案和 Trace 可读性，不替代上面的安全自动化门禁：
 
 1. 使用普通用户在“智能对话”保持“自动选择”，询问名称中带明确业务词的问题。
 2. 打开回答的“处理过程”，确认显示候选数、选中资源名称、实际搜索和命中状态。
 3. 切换“指定业务范围”，多选两个范围；提出只属于其中一个范围的问题，确认没有搜索范围外资源。
 4. 切换“全部授权资源”，确认搜索数量不超过 10，且页面不展示资源内部 ID。
-5. 使用另一个普通用户创建私有 KB，确认当前用户列表、Trace 和引用都看不到该 KB。
-6. 模拟一个 KB 检索失败，确认其余 KB 仍可回答且 Trace 标记失败；全部失败时应安全终止。
+5. 使用另一个普通用户创建私有 KB，确认当前用户列表、Trace 和引用都不展示该 KB 的名称或内部 ID。
+6. 查看部分故障记录，确认 Trace 对用户显示受控失败状态，不泄露后端错误正文。
 
 ## 回滚
 

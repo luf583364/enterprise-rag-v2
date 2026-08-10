@@ -8,6 +8,9 @@
 
 **Tech Stack:** Python 3.11+、urllib/cookiejar、pytest、FastAPI、Vue 3、TypeScript、Vite、Vitest、ESLint、Git。
 
+**完成状态（2026-08-10）：** 已实施并通过自动化门禁；最终结果见
+`docs/migration/2026-08-10-acceptance-remediation-handoff.md`。
+
 ---
 
 ### Task 1: 建立安全修复分支和验收基线
@@ -37,8 +40,9 @@
 2. 测试缺失凭据时 fail closed，错误信息不得包含密码。
 3. 在 Smoke 中使用 `CookieJar + HTTPCookieProcessor` 建立请求会话。
 4. 先检查 `/healthz`，再向 `/api/auth/login` 提交用户名/密码，并验证登录响应具有用户对象且 Cookie 已建立。
-5. 非流式与 SSE 请求复用同一个 opener；Citation 白名单校验保持不变。
-6. CLI 从 `SMOKE_USERNAME` 和 `SMOKE_PASSWORD` 读取凭据，也允许显式用户名；密码不出现在命令行、日志或异常文本中。
+5. 为 JSON 与 SSE 各创建一个隔离会话，读取 memory capability，并在 Primary 模式携带 revision 与幂等关联 ID。
+6. 非流式与 SSE 请求复用同一个 opener；Citation 白名单校验保持不变。
+7. CLI 仅从 `SMOKE_USERNAME` 和 `SMOKE_PASSWORD` 读取凭据；密码不出现在命令行、日志或异常文本中。
 
 **Test:**
 
@@ -51,7 +55,9 @@ Expected: 登录一次，认证后的 JSON/SSE/Citation 测试通过；缺失/�
 ### Task 3: 固化授权资源路由验收矩阵
 
 **Files:**
-- Create: `apps/api/app/tests/test_authorized_resource_routing_acceptance.py`
+- Modify: `apps/api/app/tests/test_authorized_resource_routing_service.py`
+- Modify: `apps/api/app/tests/test_multi_resource_evidence_merge.py`
+- Modify: `apps/api/app/tests/test_authorized_resource_routing_config.py`
 - Update: `docs/migration/2026-07-30-authorized-resource-routing-primary-handoff.md`
 
 **Steps:**
@@ -65,9 +71,9 @@ Expected: 登录一次，认证后的 JSON/SSE/Citation 测试通过；缺失/�
 **Test:**
 
 ```text
-pytest app/tests/test_authorized_resource_routing_acceptance.py \
-  app/tests/test_authorized_resource_routing_service.py \
-  app/tests/test_multi_resource_evidence_merge.py -q
+pytest app/tests/test_authorized_resource_routing_service.py \
+  app/tests/test_multi_resource_evidence_merge.py \
+  app/tests/test_authorized_resource_routing_config.py -q
 ```
 
 ### Task 4: 清理前端告警并降低初始包体
@@ -81,7 +87,7 @@ pytest app/tests/test_authorized_resource_routing_acceptance.py \
 **Steps:**
 
 1. 将业务消息渲染器改为 `defineAsyncComponent`，普通文档对话不再预加载经营分析组件。
-2. 将 `ChartPanel` 改为按需加载，使 ECharts 只在确实展示图表时下载。
+2. `ChartPanel` 挂载后才从 ECharts 官方模块入口并行加载 charts/components/features/renderers；加载失败显示受控状态。
 3. 运行 ESLint `--fix` 只处理可机械修复的格式 warning。
 4. 运行测试和生产构建，记录初始主 chunk 和懒加载 chart chunk 大小；不通过提高 warning 阈值掩盖问题。
 
@@ -119,4 +125,3 @@ Expected: 229+ 测试通过、0 warning、初始主 chunk 小于 500 kB；如果
 2. 审核 `git diff --check`、未跟踪文件和暂存范围。
 3. 按“既有功能 checkpoint / 验收修复”形成独立提交，不把临时数据库、日志或截图加入 Git。
 4. 只有所有自动化门禁绿且工作区干净，才允许合并回 `main`；否则保留分支并报告阻断项。
-

@@ -1,23 +1,29 @@
 import { createRouter, createWebHistory } from "vue-router";
 
-import DialogueView from "@/views/DialogueView.vue";
-import HomeView from "@/views/HomeView.vue";
-import LoginView from "@/views/LoginView.vue";
 import { consoleRoutes } from "@/modules/console/routes";
 import { useAuthStore } from "@/stores/auth";
 
 export const router = createRouter({
   history: createWebHistory(),
   routes: [
-    { path: "/login", name: "login", component: LoginView, meta: { layout: "auth" } },
+    {
+      path: "/login",
+      name: "login",
+      component: () => import("@/views/LoginView.vue"),
+      meta: { layout: "auth" },
+    },
     {
       path: "/change-password",
       name: "change-password",
       component: () => import("@/views/ChangePasswordView.vue"),
       meta: { layout: "auth" },
     },
-    { path: "/", name: "home", component: HomeView },
-    { path: "/dialogue", name: "dialogue", component: DialogueView },
+    { path: "/", name: "home", component: () => import("@/views/HomeView.vue") },
+    {
+      path: "/dialogue",
+      name: "dialogue",
+      component: () => import("@/views/DialogueView.vue"),
+    },
     { path: "/qa", redirect: "/dialogue" },
     { path: "/business", name: "business", component: () => import("@/views/BusinessView.vue") },
     { path: "/knowledge", name: "knowledge", component: () => import("@/views/KnowledgeView.vue") },
