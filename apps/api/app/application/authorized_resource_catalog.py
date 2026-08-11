@@ -9,6 +9,8 @@ from app.domain.agent_run.resource_selection import ResourceDescriptor
 from app.domain.knowledge_base.registry import KnowledgeBase
 from app.domain.query_routing.scope_grant import AuthorizedScopeGrant
 
+_UNAVAILABLE_INDEX_VERSIONS = frozenset({"legacy", "none", "unavailable"})
+
 
 class ResourceCatalogError(ValueError):
     """Safe fail-closed catalog projection error."""
@@ -34,6 +36,7 @@ class AuthorizedResourceCatalog:
         knowledge_bases: Sequence[KnowledgeBase],
         release_id: str,
         index_versions_by_kb: Mapping[str, str] | None = None,
+        require_active_index_versions: bool = False,
     ) -> tuple[ResourceDescriptor, ...]:
         if grant.scope_outcome == "denied":
             raise ResourceCatalogError("RESOURCE_CATALOG_SCOPE_DENIED")
@@ -55,6 +58,7 @@ class AuthorizedResourceCatalog:
         authorized_sources = set(grant.authorized_source_ids)
         versions = index_versions_by_kb or {}
         descriptors: list[ResourceDescriptor] = []
+        source_bound_count = 0
         for kb_id in sorted(authorized_kbs):
             kb = kb_by_id.get(kb_id)
             if kb is None:
@@ -66,9 +70,12 @@ class AuthorizedResourceCatalog:
             )
             if source_id is None:
                 continue
+            source_bound_count += 1
             index_version = str(versions.get(kb_id, "unavailable")).strip()
             if not index_version:
                 raise ResourceCatalogError("RESOURCE_CATALOG_INDEX_VERSION_INVALID")
+            if require_active_index_versions and not is_active_index_version(index_version):
+                continue
             descriptors.append(
                 ResourceDescriptor(
                     resource_id=kb_id,
@@ -81,7 +88,14 @@ class AuthorizedResourceCatalog:
                     index_version=index_version,
                 )
             )
+        if require_active_index_versions and source_bound_count and not descriptors:
+            raise ResourceCatalogError("RESOURCE_CATALOG_INDEX_NOT_READY")
         return tuple(descriptors)
+
+
+def is_active_index_version(value: str) -> bool:
+    normalized = str(value or "").strip().lower()
+    return bool(normalized) and normalized not in _UNAVAILABLE_INDEX_VERSIONS
 
 
 def _authorized_source_for_kb(

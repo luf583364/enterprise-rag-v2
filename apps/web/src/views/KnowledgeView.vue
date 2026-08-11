@@ -73,7 +73,6 @@ interface KnowledgeSpace extends AdminKb {
   description: string;
   visibility: "个人" | "公共";
   createdAt: string;
-  demo?: boolean;
 }
 
 const auth = useAuthStore();
@@ -98,27 +97,6 @@ const filePage = ref(1);
 const taskPage = ref(1);
 const UPLOAD_CONCURRENCY = 3;
 let uploadSequence = 0;
-
-const demoSpaces: KnowledgeSpace[] = [
-  {
-    kb_id: "test-database",
-    name: "测试数据库",
-    file_count: 0,
-    description: "用于预览知识空间样式和基础管理流程。",
-    visibility: "个人",
-    createdAt: "2026/6/17",
-    demo: true,
-  },
-  {
-    kb_id: "public-knowledge",
-    name: "公共知识库",
-    file_count: 11,
-    description: "组织级共享知识空间。适合放制度、流程、产品说明、标准话术和团队公共资料。",
-    visibility: "公共",
-    createdAt: "2026/6/15",
-    demo: true,
-  },
-];
 
 const selectedKb = computed(
   () => store.kbs.find((kb) => kb.kb_id === store.selectedKbId) ?? null,
@@ -153,7 +131,6 @@ const uploadSummary = computed(() => {
 });
 
 const knowledgeSpaces = computed<KnowledgeSpace[]>(() => {
-  if (store.kbs.length === 0) return demoSpaces;
   return store.kbs.map((kb) => ({
     ...kb,
     description: `${kb.kb_id} 下的企业文档、切片和检索证据统一维护。`,
@@ -240,9 +217,9 @@ async function createKb(): Promise<void> {
   }
 }
 
-function openCreateDialog(space?: KnowledgeSpace): void {
-  newKbId.value = space?.demo ? space.kb_id : "";
-  newKbName.value = space?.demo ? space.name : "";
+function openCreateDialog(): void {
+  newKbId.value = "";
+  newKbName.value = "";
   showCreateDialog.value = true;
 }
 
@@ -255,10 +232,6 @@ async function openKb(kbId: string): Promise<void> {
 }
 
 async function openSpace(kb: KnowledgeSpace): Promise<void> {
-  if (kb.demo) {
-    openCreateDialog(kb);
-    return;
-  }
   await openKb(kb.kb_id);
 }
 
@@ -635,7 +608,6 @@ function sleep(ms: number): Promise<void> {
           v-for="kb in knowledgeSpaces"
           :key="kb.kb_id"
           class="space-card"
-          :class="{ demo: kb.demo }"
           role="button"
           tabindex="0"
           @click="openSpace(kb)"
@@ -644,7 +616,7 @@ function sleep(ms: number): Promise<void> {
           <div class="space-card-top">
             <span class="space-icon"><BookOpen :size="22" /></span>
             <span class="space-badge" :class="{ public: kb.visibility === '公共' }">{{ kb.visibility }}</span>
-            <button v-if="!kb.demo" class="more-btn" type="button" title="删除知识库" @click.stop="removeKb(kb)">
+            <button class="more-btn" type="button" title="删除知识库" @click.stop="removeKb(kb)">
               <Trash2 :size="16" />
             </button>
           </div>
@@ -662,11 +634,24 @@ function sleep(ms: number): Promise<void> {
           </div>
           <footer>
             <span>创建于 {{ kb.createdAt }}</span>
-            <b>{{ kb.demo ? "套用示例" : "打开" }} <ChevronRight :size="15" /></b>
+            <b>打开 <ChevronRight :size="15" /></b>
           </footer>
         </article>
 
-        <button class="create-space-card" type="button" @click="openCreateDialog()">
+        <section v-if="store.loading && !knowledgeSpaces.length" class="empty-overview" aria-live="polite">
+          <span class="empty-icon"><RefreshCw :size="24" aria-hidden="true" /></span>
+          <strong>正在读取知识库</strong>
+          <p>正在从管理服务获取当前账号可管理的真实知识空间。</p>
+        </section>
+
+        <section v-else-if="!knowledgeSpaces.length" class="empty-overview" aria-live="polite">
+          <span class="empty-icon"><BookOpen :size="24" aria-hidden="true" /></span>
+          <strong>{{ displayError ? "知识库列表加载失败" : "当前还没有知识库" }}</strong>
+          <p v-if="displayError">请检查服务状态后重试；页面不会使用示例空间替代真实结果。</p>
+          <p v-else>创建第一个知识空间后，真实的文档与检索状态会显示在这里。</p>
+        </section>
+
+        <button v-if="!store.loading" class="create-space-card" type="button" @click="openCreateDialog()">
           <span class="create-plus"><Plus :size="42" /></span>
           <h2>创建新的知识空间</h2>
           <p>为一组文档建立独立检索范围。</p>
@@ -2292,14 +2277,37 @@ td small {
 
 .empty-overview {
   display: grid;
+  grid-column: 1 / -1;
   place-items: center;
-  min-height: 180px;
+  gap: 9px;
+  min-height: 190px;
+  border: 1px solid var(--kb-border);
+  border-radius: 14px;
+  background: rgba(255, 254, 250, 0.78);
   color: var(--kb-muted);
+  padding: 28px;
   text-align: center;
 }
 
 .empty-overview strong {
   color: var(--kb-text);
+  font-size: 16px;
+}
+
+.empty-overview p {
+  max-width: 520px;
+  margin: 0;
+  line-height: 1.65;
+}
+
+.empty-icon {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 12px;
+  background: var(--kb-green-soft);
+  color: var(--kb-green);
 }
 
 @media (max-width: 1180px) {

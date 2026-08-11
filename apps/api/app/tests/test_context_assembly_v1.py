@@ -195,6 +195,54 @@ def test_answer_service_flag_on_selects_complete_evidence_items() -> None:
     assert result.evidence.context_dropped_count == 1
 
 
+def test_exact_identifier_rows_use_bounded_complete_analysis_context() -> None:
+    class ExactRowsRetrieval:
+        def retrieve(self, query: str, kb_id: str, **_kwargs) -> EvidencePack:
+            return EvidencePack(
+                query=query,
+                items=[
+                    EvidenceItem(
+                        text=(
+                            "headers: 牌号 / 数量 / 成交方式 / 备注 / 交期\n"
+                            f"row: 牌号=Y40; 数量={row}; 成交方式=FOB宁波; "
+                            f"备注={'已上传交单资料' * 40}; 交期=46173"
+                        ),
+                        source_type="chunk",
+                        kb_id=kb_id,
+                        file_id="purchase-file",
+                        table_id="purchase:Sheet1",
+                        row_id=f"r{row}",
+                        source_span=f"Sheet1:r{row}",
+                    )
+                    for row in range(1, 37)
+                ],
+            )
+
+    service = AnswerService(
+        ExactRowsRetrieval(),  # type: ignore[arg-type]
+        generation_config={"default_max_tokens": 64, "hard_max_tokens": 64},
+        context_config={"model_context_limit": 24000, "safety_margin_tokens": 0},
+        query_policy={
+            "single_fact": {
+                "max_output_tokens": 64,
+                "max_context_tokens": 6000,
+            }
+        },
+        context_assembly_enabled=True,
+    )
+
+    result = service.answer(
+        "查询牌号 Y40 的订单/销售记录，输出成交方式、数量、销售单价、销售总额、"
+        "采购单价、采购总额、交期。",
+        "xlsx",
+        query_type="single_fact",
+    )
+
+    assert len(result.evidence.items) == 36
+    assert result.context_assembly_plan is not None
+    assert result.context_assembly_plan.dropped_block_ids == ()
+
+
 def test_shadow_observes_budget_plan_but_keeps_legacy_evidence_authoritative() -> None:
     result = _enabled_answer_service().answer(
         "query",

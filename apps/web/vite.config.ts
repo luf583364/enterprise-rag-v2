@@ -2,6 +2,8 @@ import { fileURLToPath, URL } from "node:url";
 import { defineConfig } from "vitest/config";
 import vue from "@vitejs/plugin-vue";
 
+const apiProxyTarget = process.env.VITE_DEV_API_PROXY_TARGET ?? "http://127.0.0.1:5100";
+
 export default defineConfig({
   plugins: [vue()],
   resolve: {
@@ -14,9 +16,9 @@ export default defineConfig({
   server: {
     host: "127.0.0.1",
     port: 5173,
-    open: "/login",
+    open: process.env.VITE_DEV_NO_OPEN === "1" ? false : "/login",
     proxy: {
-      "/api": "http://127.0.0.1:5100",
+      "/api": apiProxyTarget,
     },
   },
   test: {

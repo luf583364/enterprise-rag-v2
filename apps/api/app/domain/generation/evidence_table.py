@@ -5,7 +5,8 @@ from __future__ import annotations
 import re
 from collections import defaultdict
 from collections.abc import Iterable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
+from datetime import date, timedelta
 from typing import Any
 
 _TITLE_PREFIX = "table_title:"
@@ -34,8 +35,16 @@ _EXPLICIT_TABLE_TOKENS = ("表格", "表形式", "表的形式")
 _NATURAL_PART_RE = re.compile(r"(\d+)")
 _NORMALIZE_RE = re.compile(r"[^0-9a-z\u3400-\u9fff]+", re.IGNORECASE)
 _MAX_ROWS = 50
-_MAX_COLUMNS = 12
+_MAX_OUTPUT_COLUMNS = 12
+_MAX_SOURCE_COLUMNS = 32
 _MIN_TITLE_OVERLAP = 0.2
+_OUTPUT_MARKERS = ("输出", "列出", "展示", "显示")
+_ASCII_UNIT_SUFFIX_RE = re.compile(r"\s+[a-z]{1,8}$", re.IGNORECASE)
+_OUTPUT_FIELD_SPLIT_RE = re.compile(r"[、,，/；;。]+")
+_EXCEL_SERIAL_RE = re.compile(r"^(?P<serial>\d{5})(?:\.0+)?$")
+_EXCEL_EPOCH = date(1899, 12, 30)
+_MIN_EXCEL_DATE_SERIAL = 20_000
+_MAX_EXCEL_DATE_SERIAL = 100_000
 
 
 @dataclass(frozen=True)
@@ -86,7 +95,9 @@ def project_evidence_table(
     and row validation remain mandatory.
     """
 
-    explicit_table_request = any(token in query for token in _EXPLICIT_TABLE_TOKENS)
+    explicit_table_request = any(
+        token in query for token in _EXPLICIT_TABLE_TOKENS
+    ) or _output_clause(query) is not None
     groups = _validated_groups(
         query,
         items,
@@ -104,11 +115,11 @@ def project_evidence_table(
             group.table_id,
         ),
     )
-    if not require_query_match:
-        return best
-    if not explicit_table_request and best.title_overlap < _MIN_TITLE_OVERLAP:
+    if require_query_match and (
+        not explicit_table_request and best.title_overlap < _MIN_TITLE_OVERLAP
+    ):
         return None
-    return best
+    return _project_requested_columns(query, best)
 
 
 def _validated_groups(
@@ -117,7 +128,17 @@ def _validated_groups(
     *,
     min_rows: int,
 ) -> list[EvidenceTableProjection]:
-    parsed = [row for item in items if (row := _parse_item(item)) is not None]
+    parsed = [
+        row
+        for ordinal, item in enumerate(items, start=1)
+        if (
+            row := _parse_item(
+                item,
+                fallback_row_id=f"retrieval-{ordinal:04d}",
+            )
+        )
+        is not None
+    ]
     buckets: dict[tuple[str, str, tuple[str, ...]], list[EvidenceTableRow]] = defaultdict(list)
     for row in parsed:
         buckets[(row.file_id, row.table_id, row.headers)].append(row)
@@ -145,21 +166,33 @@ def _validated_groups(
     return groups
 
 
-def _parse_item(item: Any) -> EvidenceTableRow | None:
+def _parse_item(item: Any, *, fallback_row_id: str) -> EvidenceTableRow | None:
     content = getattr(getattr(item, "candidate", None), "content", None)
     source = content if content is not None else item
     text = str(getattr(source, "text", "") or "")
     file_id = str(getattr(source, "file_id", "") or "").strip()
     table_id = str(getattr(source, "table_id", "") or "").strip()
-    row_id = str(getattr(source, "row_id", "") or "").strip()
-    if not text or not file_id or not table_id or not row_id:
+    row_id = (
+        str(getattr(source, "row_id", "") or "").strip()
+        or str(getattr(source, "source_span", "") or "").strip()
+        or fallback_row_id
+    )
+    if not text or not file_id or not table_id:
         return None
 
-    title = _prefixed_line(text, _TITLE_PREFIX)
+    title = _prefixed_line(text, _TITLE_PREFIX) or _fallback_table_title(
+        source,
+        item,
+        table_id=table_id,
+    )
     header_text = _prefixed_line(text, _HEADERS_PREFIX)
     row_text = _prefixed_line(text, _ROW_PREFIX)
     headers = tuple(part.strip() for part in header_text.split(" / ") if part.strip())
-    if not title or not 2 <= len(headers) <= _MAX_COLUMNS or len(set(headers)) != len(headers):
+    if (
+        not title
+        or not 2 <= len(headers) <= _MAX_SOURCE_COLUMNS
+        or len(set(headers)) != len(headers)
+    ):
         return None
     cells = _parse_cells(row_text, headers)
     if cells is None:
@@ -199,13 +232,97 @@ def _parse_cells(row_text: str, headers: tuple[str, ...]) -> tuple[str, ...] | N
         if header in values:
             return None
         end = matches[index + 1].start() if index + 1 < len(matches) else len(row_text)
-        value = row_text[match.end() : end].strip()
-        if not value:
-            return None
-        values[header] = value
+        values[header] = row_text[match.end() : end].strip()
     if set(values) != set(headers):
         return None
-    return tuple(values[header] for header in headers)
+    return tuple(_normalize_cell_value(header, values[header]) for header in headers)
+
+
+def _normalize_cell_value(header: str, value: str) -> str:
+    """Normalize display-only spreadsheet dates without changing other evidence."""
+
+    normalized_header = _NORMALIZE_RE.sub("", header.casefold())
+    if not (
+        normalized_header.endswith("日期")
+        or normalized_header in {"交期", "date", "deliverydate"}
+    ):
+        return value
+    match = _EXCEL_SERIAL_RE.fullmatch(value.strip())
+    if match is None:
+        return value
+    serial = int(match.group("serial"))
+    if not _MIN_EXCEL_DATE_SERIAL <= serial <= _MAX_EXCEL_DATE_SERIAL:
+        return value
+    return (_EXCEL_EPOCH + timedelta(days=serial)).isoformat()
+
+
+def _fallback_table_title(source: Any, item: Any, *, table_id: str) -> str:
+    file_name = str(
+        getattr(source, "file_name", "") or getattr(item, "file_name", "") or ""
+    ).strip()
+    if file_name:
+        return file_name.rsplit(".", 1)[0].strip() or file_name
+    return table_id.rsplit(":", 1)[-1].strip() or "检索结果"
+
+
+def _project_requested_columns(
+    query: str,
+    group: EvidenceTableProjection,
+) -> EvidenceTableProjection | None:
+    clause = _output_clause(query)
+    if clause is None:
+        return group if len(group.headers) <= _MAX_OUTPUT_COLUMNS else None
+
+    requested_fields = tuple(
+        normalized
+        for part in _OUTPUT_FIELD_SPLIT_RE.split(clause)
+        if (normalized := _NORMALIZE_RE.sub("", part.casefold()))
+    )
+    matches: list[tuple[int, int]] = []
+    for index, header in enumerate(group.headers):
+        candidates = {_NORMALIZE_RE.sub("", header.casefold())}
+        without_unit = _ASCII_UNIT_SUFFIX_RE.sub("", header).strip()
+        candidates.add(_NORMALIZE_RE.sub("", without_unit.casefold()))
+        positions = [
+            position
+            for candidate in candidates
+            for position, requested_field in enumerate(requested_fields)
+            if candidate and candidate == requested_field
+        ]
+        if positions:
+            matches.append((min(positions), index))
+
+    if not matches:
+        return group if len(group.headers) <= _MAX_OUTPUT_COLUMNS else None
+    matches.sort()
+    selected_indexes = tuple(index for _, index in matches)
+    if len(selected_indexes) > _MAX_OUTPUT_COLUMNS:
+        return None
+    return replace(
+        group,
+        headers=tuple(group.headers[index] for index in selected_indexes),
+        rows=tuple(
+            replace(
+                row,
+                headers=tuple(row.headers[index] for index in selected_indexes),
+                cells=tuple(row.cells[index] for index in selected_indexes),
+            )
+            for row in group.rows
+        ),
+    )
+
+
+def _output_clause(query: str) -> str | None:
+    matches = (
+        (position, marker)
+        for marker in _OUTPUT_MARKERS
+        if (position := query.find(marker)) >= 0
+    )
+    first = min(matches, default=None, key=lambda item: item[0])
+    if first is None:
+        return None
+    position, marker = first
+    return query[position + len(marker) :]
 
 
 def _unique_naturally_sorted_rows(rows: list[EvidenceTableRow]) -> list[EvidenceTableRow]:

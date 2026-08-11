@@ -9,6 +9,7 @@ import type {
   ChatEvent,
   ChatTurn,
   CitationItem,
+  ErrorEvent,
   ResourceSelectionTrace,
   TableEvent,
   WarningEvent,
@@ -222,6 +223,7 @@ async function runChatTurn(
   const events: ChatEvent[] = [];
   const answerParts: string[] = [];
   const warnings: WarningEvent[] = [];
+  const errors: ErrorEvent[] = [];
   const tables: TableEvent[] = [];
   let citations: CitationItem[] = [];
   let requestId = "";
@@ -257,6 +259,7 @@ async function runChatTurn(
           }
           if (event.type === "table") tables.push(event);
           if (event.type === "warning") warnings.push(event);
+          if (event.type === "error") errors.push(event);
           if (event.type === "citations") citations = event.items;
           if (event.type === "done") {
             requestId = event.request_id;
@@ -273,13 +276,14 @@ async function runChatTurn(
     // non-table capabilities (for example report_generation) when no table was
     // emitted, but never hide a real lookup result behind general_chat.
     const capability = table ? "business_lookup" : (resolvedCapability ?? observedCapability);
-    const responseStatus = chatStatus(capability, table, warnings);
+    const terminalError = errors.at(-1) ?? null;
+    const responseStatus = terminalError ? "failed" : chatStatus(capability, table, warnings);
     return withWorkspaceRoute(
       {
         kind: table ? "lookup" : "text",
         capability,
         status: responseStatus,
-        text: answerParts.join(""),
+        text: terminalError?.message.trim() || answerParts.join(""),
         decision: null,
         analytics: null,
         lookup: table
@@ -301,7 +305,7 @@ async function runChatTurn(
           endpoint: CHAT_ENDPOINT,
           http_status: status,
           latency_ms: serverLatency || elapsed(startedAt),
-          error_code: warnings[0]?.code ?? null,
+          error_code: terminalError?.code ?? warnings[0]?.code ?? null,
         },
         raw_response: { events },
         citations,

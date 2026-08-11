@@ -1,0 +1,146 @@
+{
+  "external_network": false,
+  "fixture_kind": "synthetic_governed_report_snapshot",
+  "runtime_integration": false,
+  "scenarios": [
+    {
+      "files": {
+        "html": {
+          "bytes": 91572,
+          "name": "01-complete.html",
+          "sha256": "b1afe50edde10bafae97ecdef9aeed74608bf62f5416f5ec74c5c998bd343a3f"
+        },
+        "pdf": {
+          "bytes": 325723,
+          "name": "01-complete.pdf",
+          "pages": 9,
+          "sha256": "bd539a6812090b4e6e827cf09bbbb78218b17f4f8e4524a5a3f16602dbd86ae3"
+        },
+        "preview_pngs": [
+          {
+            "bytes": 102989,
+            "name": "01-complete-page-1.png",
+            "sha256": "5c1111b699d98fa4abf1c3248b86598425572ce66e5c38a031b34fb91309172e"
+          },
+          {
+            "bytes": 59867,
+            "name": "01-complete-page-2.png",
+            "sha256": "f2a3670077f247e876d5a6084b26209d74152f78b706ad765c70ef0fce23a49d"
+          },
+          {
+            "bytes": 85352,
+            "name": "01-complete-page-3.png",
+            "sha256": "b7789dd7e07b7bfae9f1fba926c8a7dfa5283b580e504ed42647b1245c81ef58"
+          },
+          {
+            "bytes": 66955,
+            "name": "01-complete-page-4.png",
+            "sha256": "75ce4add08aa59401008b731e8d6dac5deae811150db7247671461faf025c18d"
+          }
+        ],
+        "xlsx": {
+          "bytes": 53805,
+          "name": "01-complete.xlsx",
+          "sha256": "946f3cbc44fd24b9cf06e5a8fa13f7aaaaba543d11b3c54335d5505d59f78349"
+        }
+      },
+      "render_input_hash": "e08d4f9e068037cb92b3d26280a96df330df2008895606e1da2fe118afc90da7",
+      "report_id": "report-skill-audit-complete",
+      "scenario": "01-complete",
+      "snapshot_content_hash": "2a4afd48636ae8907548d4569b8fa5cabe080657460467fae9fab1df84fd18f4"
+    },
+    {
+      "files": {
+        "html": {
+          "bytes": 91458,
+          "name": "02-limited.html",
+          "sha256": "0fda6fa99e40b35843add4794645276235822e2e5076b7e4c89bc512354738fe"
+        },
+        "pdf": {
+          "bytes": 325818,
+          "name": "02-limited.pdf",
+          "pages": 9,
+          "sha256": "db24bcd67ab079123024ef0ca62ea5948ebab93c7884b7b4591d0d3775ca9040"
+        },
+        "preview_pngs": [
+          {
+            "bytes": 107146,
+            "name": "02-limited-page-1.png",
+            "sha256": "3304430b0c2e904fa31659998653a06810146ba6962b66385f8eb6983ba94874"
+          },
+          {
+            "bytes": 52824,
+            "name": "02-limited-page-2.png",
+            "sha256": "564bf08e3a03fa13af3fee2ea999db1c2a327c104f795c6e49e4544a6cd53f3a"
+          },
+          {
+            "bytes": 89228,
+            "name": "02-limited-page-3.png",
+            "sha256": "3483f1b9e9c571b0f68430037a77394dbffdfd17e1b0b1628e681af437288656"
+          },
+          {
+            "bytes": 66955,
+            "name": "02-limited-page-4.png",
+            "sha256": "75ce4add08aa59401008b731e8d6dac5deae811150db7247671461faf025c18d"
+          }
+        ],
+        "xlsx": {
+          "bytes": 53748,
+          "name": "02-limited.xlsx",
+          "sha256": "fdac61136f6a0409d7160e28af3793da7adaad268c7e7ddaaeef0fd6347f3a2f"
+        }
+      },
+      "render_input_hash": "0097b09cc91161a508e997ea0b30bd6e230a21f64ad4d667a691436afe5da188",
+      "report_id": "report-skill-audit-limited",
+      "scenario": "02-limited",
+      "snapshot_content_hash": "1b1adb25f6c3cdf03139d656b44da9b0eec10c2ff07c402b43d0cd7c5fbcaf68"
+    },
+    {
+      "files": {
+        "html": {
+          "bytes": 22043,
+          "name": "03-chart-degraded.html",
+          "sha256": "1e0cf9d96ccdd08d95628810ce0fa589a460ba5edaeff4ed56f70828cd14f26e"
+        },
+        "pdf": {
+          "bytes": 310244,
+          "name": "03-chart-degraded.pdf",
+          "pages": 8,
+          "sha256": "0a3c42c8e2f5d75e3672b1b1076ad05b8ab8159bc51f634d1d3f47f4d1560359"
+        },
+        "preview_pngs": [
+          {
+            "bytes": 108346,
+            "name": "03-chart-degraded-page-1.png",
+            "sha256": "719338eb4e7c7935d2ffd673e1c834fd9edce1117d842c0d11d39620ad2b1fb4"
+          },
+          {
+            "bytes": 59896,
+            "name": "03-chart-degraded-page-2.png",
+            "sha256": "2b26a1b82cbd3a0ff19c78745e20740db997cc05bf3d52d9a5d2c2ec78ed21ce"
+          },
+          {
+            "bytes": 51434,
+            "name": "03-chart-degraded-page-3.png",
+            "sha256": "7455a4bdfbcfe9f910f1f53e44fef4fc9334dad4242ffa7fd9a023c612cc5ea2"
+          },
+          {
+            "bytes": 59002,
+            "name": "03-chart-degraded-page-4.png",
+            "sha256": "ff152bf0096ffe04c11b30b4dbe50389935d57acd45f851f6fdb618bfe3c324c"
+          }
+        ],
+        "xlsx": {
+          "bytes": 11188,
+          "name": "03-chart-degraded.xlsx",
+          "sha256": "26abe3c312d0092ffc67b1eb6b511bd77fe9158db6ccd6c3f2db7cd94975bbd6"
+        }
+      },
+      "render_input_hash": "18d86edab6adb0f5ba8fdfd8bba78fa15b97450d635daf4ade618c1e3eeae71d",
+      "report_id": "report-skill-audit-chart-degraded",
+      "scenario": "03-chart-degraded",
+      "snapshot_content_hash": "aac3bf089be685865adfb2fc357e6762fe809abd2a611bca2a49ee57faa63606"
+    }
+  ],
+  "status": "PASS"
+}

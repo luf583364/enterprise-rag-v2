@@ -5,7 +5,8 @@ import viteConfigSource from "../../vite.config.ts?raw";
 
 describe("frontend startup route", () => {
   it("opens the login page by default during dev startup", () => {
-    expect(viteConfigSource).toContain('open: "/login"');
+    expect(viteConfigSource).toContain('? false : "/login"');
+    expect(viteConfigSource).toContain('VITE_DEV_NO_OPEN === "1"');
   });
 
   it("restores the database session and redirects authenticated users away from login", () => {

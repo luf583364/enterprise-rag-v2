@@ -12,6 +12,7 @@ from pydantic import BaseModel, ConfigDict
 from app.application.authorized_resource_catalog import (
     AuthorizedResourceCatalog,
     ResourceCatalogError,
+    is_active_index_version,
 )
 from app.application.route_plan_service import RoutePlanningResult
 from app.domain.agent_run.resource_selection import (
@@ -59,6 +60,7 @@ class AuthorizedResourceRoutingService:
         knowledge_bases: Callable[[], list[KnowledgeBase]],
         release_id: str,
         index_version_for_kb: Callable[[str], str],
+        require_active_index_versions: bool = False,
         clock: Callable[[], datetime] | None = None,
         catalog: AuthorizedResourceCatalog | None = None,
         selector: AuthorizedResourceSelector | None = None,
@@ -67,6 +69,7 @@ class AuthorizedResourceRoutingService:
         self._knowledge_bases = knowledge_bases
         self._release_id = release_id
         self._index_version_for_kb = index_version_for_kb
+        self._require_active_index_versions = require_active_index_versions
         self._clock = clock or (lambda: datetime.now(UTC))
         self._catalog = catalog or AuthorizedResourceCatalog()
         self._selector = selector or AuthorizedResourceSelector()
@@ -108,10 +111,15 @@ class AuthorizedResourceRoutingService:
                 workspace_preference=envelope.workspace_preference,
             )
         )
-        versions = {
-            kb_id: self._index_version_for_kb(kb_id)
-            for kb_id in grant.knowledge_base_ids
-        }
+        try:
+            versions = {
+                kb_id: self._index_version_for_kb(kb_id)
+                for kb_id in grant.knowledge_base_ids
+            }
+        except Exception as exc:
+            raise AuthorizedResourceRoutingError(
+                "RESOURCE_ROUTING_INDEX_VERSION_UNAVAILABLE"
+            ) from exc
         try:
             descriptors = self._catalog.build(
                 grant=grant,
@@ -119,17 +127,31 @@ class AuthorizedResourceRoutingService:
                 knowledge_bases=self._knowledge_bases(),
                 release_id=self._release_id,
                 index_versions_by_kb=versions,
+                require_active_index_versions=self._require_active_index_versions,
             )
         except ResourceCatalogError as exc:
             raise AuthorizedResourceRoutingError(exc.code) from exc
         selection_mode = requested.selection_mode
         hard_scope = selection_mode == "scoped"
-        requested_ids = grant.knowledge_base_ids if hard_scope else ()
+        active_resource_ids = tuple(descriptor.resource_id for descriptor in descriptors)
+        requested_ids = active_resource_ids if hard_scope else ()
         signals = (
             ResourceSelectionSignals()
             if selection_mode == "all_authorized"
             else _signals_from_route(plan.query_resolution.effective_query, descriptors)
         )
+        has_unready_resource = any(
+            not is_active_index_version(index_version)
+            for index_version in versions.values()
+        )
+        if self._require_active_index_versions and has_unready_resource:
+            has_active_match = bool(
+                signals.routing_terms or signals.business_domains or signals.entity_types
+            )
+            if selection_mode == "auto" and not has_active_match:
+                raise AuthorizedResourceRoutingError(
+                    "RESOURCE_ROUTING_INDEX_CATALOG_INCOMPLETE"
+                )
         max_selected = (
             ALL_AUTHORIZED_MAX_SELECTED
             if selection_mode == "all_authorized"
@@ -147,7 +169,7 @@ class AuthorizedResourceRoutingService:
                 route_plan_revision=plan.revision,
                 scope_grant_id=grant.grant_id,
                 scope_grant_hash=grant.grant_hash,
-                authorized_resource_ids=grant.knowledge_base_ids,
+                authorized_resource_ids=active_resource_ids,
                 requested_resource_ids=requested_ids,
                 hard_scope_applied=hard_scope,
                 descriptors=descriptors,

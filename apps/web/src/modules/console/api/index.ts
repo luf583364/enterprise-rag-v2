@@ -1,4 +1,9 @@
-import type { AuditRecord, BadCaseRecord, BadCaseStatus, QueryLogRecord } from "@/types/observability";
+import type {
+  AuditRecord,
+  BadCaseRecord,
+  BadCaseStatus,
+  QueryLogRecord,
+} from "@/types/observability";
 
 import { consoleFetchJson } from "@/modules/console/api/client";
 import { datasourcesMock, queryCatalogMock } from "@/modules/console/api/mock/governance";
@@ -25,7 +30,9 @@ import type {
   QueryDetail,
   RetrievalAnalysisPayload,
   RetrievalFilters,
+  OperationSnapshotDto,
 } from "@/modules/console/api/types";
+import type { OperationSnapshotV1 } from "@shared/operation-snapshot";
 import type {
   ComparisonRestrictedViewResponse,
   ExecutionEvidenceComparisonPage,
@@ -72,6 +79,98 @@ export async function getOverview(): Promise<OverviewPayload> {
 
 export async function getKnowledgeBaseRuntime(): Promise<KnowledgeBaseRuntimeSnapshot> {
   return consoleFetchJson<KnowledgeBaseRuntimeSnapshot>("/api/admin/knowledge-bases/runtime");
+}
+
+export async function getOperationSnapshot(requestId: string): Promise<OperationSnapshotDto> {
+  try {
+    const snapshot = await consoleFetchJson<OperationSnapshotV1>(
+      `/api/admin/operations/requests/${encodeURIComponent(requestId)}`,
+      undefined,
+      { credentialMode: "session-only" },
+    );
+    return mapOperationSnapshot(snapshot);
+  } catch (error) {
+    throw mapOperationSnapshotError(error);
+  }
+}
+
+function mapOperationSnapshot(snapshot: OperationSnapshotV1): OperationSnapshotDto {
+  return {
+    schemaVersion: snapshot.schema_version,
+    requestId: snapshot.request_id,
+    traceId: snapshot.trace_id,
+    generatedAt: snapshot.generated_at,
+    overallStatus: snapshot.overall_status,
+    runtime: {
+      releaseId: snapshot.runtime.release_id,
+      configurationVersion: snapshot.runtime.configuration_version,
+      capabilityRegistryVersion: snapshot.runtime.capability_registry_version,
+      dataProfileVersion: snapshot.runtime.data_profile_version,
+      sourceBindingVersion: snapshot.runtime.source_binding_version,
+      policySnapshotVersion: snapshot.runtime.policy_snapshot_version,
+      indexVersions: [...snapshot.runtime.index_versions],
+    },
+    stages: snapshot.stages.map((stage) => ({
+      layer: stage.layer,
+      status: stage.status,
+      authority: stage.authority,
+      sourceKinds: [...stage.source_kinds],
+      durationMs: stage.duration_ms,
+      artifactRefs: stage.artifact_refs.map((artifact) => ({
+        artifactType: artifact.artifact_type,
+        artifactId: artifact.artifact_id,
+        artifactHash: artifact.artifact_hash,
+        revision: artifact.revision,
+      })),
+      metrics: stage.metrics.map((metric) => ({
+        name: metric.name,
+        value: metric.value,
+        unit: metric.unit,
+      })),
+      reasonCodes: [...stage.reason_codes],
+    })),
+    availability: snapshot.availability.map((source) => ({
+      sourceKind: source.source_kind,
+      status: source.status,
+      reasonCodes: [...source.reason_codes],
+    })),
+    auditSummary: {
+      recordCount: snapshot.audit_summary.record_count,
+      allowedCount: snapshot.audit_summary.allowed_count,
+      deniedCount: snapshot.audit_summary.denied_count,
+      failedCount: snapshot.audit_summary.failed_count,
+      reasonCodes: [...snapshot.audit_summary.reason_codes],
+    },
+  };
+}
+
+function mapOperationSnapshotError(error: unknown): unknown {
+  if (!(error instanceof ConsoleApiError)) return error;
+  if (error.status === 403) {
+    return new ConsoleApiError(
+      "permission-denied",
+      "Administrator access is required.",
+      403,
+      "operation_snapshot_forbidden",
+    );
+  }
+  if (error.status === 404) {
+    return new ConsoleApiError(
+      "empty",
+      "Operation snapshot is unavailable.",
+      404,
+      "operation_snapshot_not_found",
+    );
+  }
+  if (error.status === 503) {
+    return new ConsoleApiError(
+      "error",
+      "Operation snapshot is unavailable.",
+      503,
+      "operation_snapshot_unavailable",
+    );
+  }
+  return error;
 }
 
 export async function getModelExperiments(): Promise<ModelExperimentsPayload> {
@@ -174,9 +273,7 @@ export async function getAnalysisShadowDetail(
 }
 
 export async function getAnalysisShadowEvaluationSummary(): Promise<AnalysisShadowEvaluationSummary> {
-  return consoleFetchJson<AnalysisShadowEvaluationSummary>(
-    `${analysisEvaluationBasePath}/summary`,
-  );
+  return consoleFetchJson<AnalysisShadowEvaluationSummary>(`${analysisEvaluationBasePath}/summary`);
 }
 
 export async function getAnalysisShadowEvaluations(
@@ -239,7 +336,9 @@ export async function getExecutionEvidenceComparisons(
   if (query.capabilityId?.trim()) {
     params.set("capability_id", query.capabilityId.trim());
   }
-  return consoleFetchJson<ExecutionEvidenceComparisonPage>(`${comparisonBasePath}?${params.toString()}`);
+  return consoleFetchJson<ExecutionEvidenceComparisonPage>(
+    `${comparisonBasePath}?${params.toString()}`,
+  );
 }
 
 export async function getExecutionEvidenceComparisonDetail(
@@ -385,7 +484,9 @@ export async function updateBadCaseReview(
       metadata: {
         ...target.metadata,
         ...(payload.target_module !== undefined ? { target_module: payload.target_module } : {}),
-        ...(payload.expected_answer !== undefined ? { expected_answer: payload.expected_answer } : {}),
+        ...(payload.expected_answer !== undefined
+          ? { expected_answer: payload.expected_answer }
+          : {}),
         ...(payload.note !== undefined ? { review_note: payload.note } : {}),
       },
     };
@@ -393,10 +494,13 @@ export async function updateBadCaseReview(
     return delay(next);
   }
 
-  return consoleFetchJson<BadCaseRecord>(`/api/observability/badcases/${encodeURIComponent(caseId)}/review`, {
-    method: "PATCH",
-    body: JSON.stringify(payload),
-  });
+  return consoleFetchJson<BadCaseRecord>(
+    `/api/observability/badcases/${encodeURIComponent(caseId)}/review`,
+    {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    },
+  );
 }
 
 export async function promoteBadCase(caseId: string): Promise<BadCaseRecord> {

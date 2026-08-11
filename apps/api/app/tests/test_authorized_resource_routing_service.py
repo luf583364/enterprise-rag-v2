@@ -68,6 +68,29 @@ def test_scoped_mode_is_a_hard_authorized_subset() -> None:
     assert decision.plan.eligible_resource_ids == ("kb-hr",)
 
 
+def test_scoped_mode_uses_active_subset_when_one_selected_index_is_unready() -> None:
+    requested = RequestedResources(
+        selection_mode="scoped",
+        knowledge_base_ids=("kb-hr", "kb-procurement"),
+    )
+    envelope = _envelope(requested)
+    grant = _grant(("kb-hr", "kb-procurement"))
+
+    decision = _service(
+        index_version_for_kb=lambda kb_id: (
+            "hr-v1" if kb_id == "kb-hr" else "unavailable"
+        ),
+        require_active_index_versions=True,
+    ).select(
+        envelope=envelope,
+        route_planning=_routing(envelope, grant),
+    )
+
+    assert decision.plan.hard_scope_applied is True
+    assert decision.plan.eligible_resource_ids == ("kb-hr",)
+    assert decision.plan.selected_resource_ids == ("kb-hr",)
+
+
 def test_all_authorized_mode_uses_bounded_fanout() -> None:
     envelope = _envelope(RequestedResources(selection_mode="all_authorized"))
     grant = _grant(("kb-hr", "kb-procurement"))
@@ -114,6 +137,70 @@ def test_scope_grant_from_another_actor_fails_before_catalog_selection() -> None
             envelope=foreign_envelope,
             route_planning=_routing(envelope, _grant(("kb-hr",))),
         )
+
+
+def test_index_version_resolution_failure_is_projected_as_a_safe_routing_error() -> None:
+    def unavailable(_kb_id: str) -> str:
+        raise RuntimeError("provider details must not leak")
+
+    envelope = _envelope(RequestedResources(selection_mode="auto"))
+    with pytest.raises(
+        AuthorizedResourceRoutingError,
+        match="RESOURCE_ROUTING_INDEX_VERSION_UNAVAILABLE",
+    ) as captured:
+        _service(index_version_for_kb=unavailable).select(
+            envelope=envelope,
+            route_planning=_routing(envelope, _grant(("kb-hr",))),
+        )
+
+    assert "provider details" not in str(captured.value)
+
+
+def test_primary_resource_routing_rejects_an_entirely_unversioned_catalog() -> None:
+    envelope = _envelope(RequestedResources(selection_mode="auto"))
+    with pytest.raises(
+        AuthorizedResourceRoutingError,
+        match="RESOURCE_CATALOG_INDEX_NOT_READY",
+    ):
+        _service(
+            index_version_for_kb=lambda _kb_id: "unavailable",
+            require_active_index_versions=True,
+        ).select(
+            envelope=envelope,
+            route_planning=_routing(envelope, _grant(("kb-hr", "kb-procurement"))),
+        )
+
+
+def test_primary_auto_mode_does_not_blindly_fan_out_when_relevant_indexes_are_unready() -> None:
+    envelope = _envelope(RequestedResources(selection_mode="auto"))
+    with pytest.raises(
+        AuthorizedResourceRoutingError,
+        match="RESOURCE_ROUTING_INDEX_CATALOG_INCOMPLETE",
+    ):
+        _service(
+            index_version_for_kb=lambda kb_id: (
+                "hr-v1" if kb_id == "kb-hr" else "unavailable"
+            ),
+            require_active_index_versions=True,
+        ).select(
+            envelope=envelope,
+            route_planning=_routing(envelope, _grant(("kb-hr", "kb-procurement"))),
+        )
+
+
+def test_primary_auto_mode_can_use_a_matching_active_index_despite_unrelated_unready_kb() -> None:
+    envelope = _envelope(RequestedResources(selection_mode="auto"))
+    decision = _service(
+        index_version_for_kb=lambda kb_id: (
+            "procurement-v1" if kb_id == "kb-procurement" else "unavailable"
+        ),
+        require_active_index_versions=True,
+    ).select(
+        envelope=envelope,
+        route_planning=_routing(envelope, _grant(("kb-hr", "kb-procurement"))),
+    )
+
+    assert decision.plan.selected_resource_ids == ("kb-procurement",)
 
 
 def test_all_authorized_mode_never_exceeds_ten_resources() -> None:
@@ -192,7 +279,11 @@ def test_bound_answer_service_executes_exact_selected_resource_subset() -> None:
     assert result.resource_routing_decision == decision
 
 
-def _service() -> AuthorizedResourceRoutingService:
+def _service(
+    *,
+    index_version_for_kb=None,
+    require_active_index_versions: bool = False,
+) -> AuthorizedResourceRoutingService:
     registry = AgentRunRegistry.model_validate(
         {
             "roles": {
@@ -228,7 +319,8 @@ def _service() -> AuthorizedResourceRoutingService:
         registry_provider=StaticScopeRegistryProvider(registry),
         knowledge_bases=lambda: knowledge_bases,
         release_id="release-1",
-        index_version_for_kb=lambda kb_id: f"{kb_id}-v1",
+        index_version_for_kb=index_version_for_kb or (lambda kb_id: f"{kb_id}-v1"),
+        require_active_index_versions=require_active_index_versions,
         clock=lambda: NOW,
     )
 

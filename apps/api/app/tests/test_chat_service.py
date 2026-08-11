@@ -1,8 +1,14 @@
 import asyncio
+from pathlib import Path
 
-from app.application.answer_service import AnswerResult, AnswerStream
+from app.application.answer_service import (
+    AnswerResult,
+    AnswerStream,
+    AuthorizedResourceRetrievalError,
+)
 from app.application.chat_service import run_chat, run_chat_stream
 from app.domain.retrieval.evidence import EvidenceItem, EvidencePack
+from app.infrastructure.observability.jsonl_sink import JsonlSink
 from app.schemas.chat import ChatRequest, ChatTurn
 from app.schemas.events import (
     AnswerDeltaEvent,
@@ -109,7 +115,49 @@ def test_stream_error_event_is_followed_by_done(monkeypatch):
 
     error_index = next(i for i, event in enumerate(events) if isinstance(event, ErrorEvent))
     assert isinstance(events[-1], DoneEvent)
+    assert events[error_index].code == "chat_pipeline_error"
+    assert events[error_index].message == "请求处理失败，请稍后重试并向管理员提供请求 ID。"
+    assert "forced failure" not in events[error_index].message
     assert not any(isinstance(event, AnswerDeltaEvent) for event in events[error_index + 1 :])
+
+
+def test_all_authorized_resources_unavailable_emits_safe_error_then_done(
+    tmp_path: Path,
+) -> None:
+    class UnavailableAnswerService:
+        def stream_answer(self, *_args, **_kwargs):
+            raise AuthorizedResourceRetrievalError(
+                failed_resource_ids=("kb-a", "kb-b"),
+                failure_types=("EmbeddingError", "EmbeddingError"),
+            )
+
+    sink = JsonlSink(tmp_path)
+
+    async def collect():
+        return [
+            event
+            async for event in run_chat_stream(
+                ChatRequest(message="采购制度有哪些要求", kb_id="kb-a", stream=True),
+                answer_service=UnavailableAnswerService(),
+                emit_retrieval_progress=False,
+                observability_sink=sink,
+            )
+        ]
+
+    events = asyncio.run(collect())
+    failure = next(event for event in events if isinstance(event, ErrorEvent))
+
+    assert failure.code == "authorized_resource_retrieval_unavailable"
+    assert failure.message == "授权知识资源暂时无法检索，请稍后重试。"
+    assert isinstance(events[-1], DoneEvent)
+    assert not any(isinstance(event, CitationsEvent) for event in events)
+    retrieval_span = next(span for span in sink.read_spans() if span.name == "chat.retrieval")
+    assert retrieval_span.status == "error"
+    assert retrieval_span.attributes["failure_code"] == (
+        "AUTHORIZED_RESOURCE_RETRIEVAL_UNAVAILABLE"
+    )
+    assert retrieval_span.attributes["failed_resource_count"] == 2
+    assert "AUTHORIZED_RESOURCE_RETRIEVAL_UNAVAILABLE" in sink.read_queries()[0].reason_codes
 
 
 def test_chat_route_prompt_uses_latest_five_effective_rounds_only():

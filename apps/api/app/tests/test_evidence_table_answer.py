@@ -42,6 +42,147 @@ def _row(
     )
 
 
+def _wide_sales_row(row_id: str, *, customer: str, quantity: str) -> EvidenceItem:
+    headers = (
+        "采购款申请",
+        "销售",
+        "工厂",
+        "客户",
+        "TERMS TT/LC",
+        "成交方式",
+        "备注",
+        "合同号",
+        "报关合同号",
+        "发票号",
+        "提单号",
+        "装船日期",
+        "牌号",
+        "数量",
+        "销售单价 USD",
+        "销售总额 USD",
+        "采购单价 USD",
+        "采购总额 USD",
+        "交期",
+        "人民币",
+        "9710",
+    )
+    values = (
+        "26-7-22发李蝶申请",
+        "秦",
+        "宁波二期",
+        customer,
+        "LC AS",
+        "FOB宁波",
+        "已上传交单",
+        f"HT-{row_id}",
+        f"BC-{row_id}",
+        f"INV-{row_id}",
+        f"BL-{row_id}",
+        "46223",
+        "T03",
+        quantity,
+        "1275",
+        "71400",
+        "1273",
+        "71288",
+        "46173",
+        "9800",
+        "",
+    )
+    return EvidenceItem(
+        text=(
+            "table_title: T03 订单销售记录\n"
+            f"headers: {' / '.join(headers)}\n"
+            "row: "
+            + "; ".join(
+                f"{header}={value or '-'}" for header, value in zip(headers, values, strict=True)
+            )
+        ),
+        score=0.9,
+        source_type="chunk",
+        kb_id="default",
+        file_id="sales-orders",
+        file_name="sales-orders.xlsx",
+        table_id="sales:t03",
+        row_id=row_id,
+    )
+
+
+def test_wide_sales_evidence_projects_requested_columns_as_markdown_table() -> None:
+    rows = [
+        _wide_sales_row("r1", customer="VINMAR", quantity="56"),
+        _wide_sales_row("r2", customer="STAVIAN", quantity="140"),
+    ]
+
+    answer = render_evidence_table_answer(
+        "查询牌号 T03 的订单/销售记录，输出成交方式、数量、销售单价、销售总额、采购单价、采购总额、交期。",
+        rows,
+    )
+
+    assert answer is not None
+    assert (
+        "| 成交方式 | 数量 | 销售单价 USD | 销售总额 USD | 采购单价 USD | 采购总额 USD | 交期 |"
+        in answer
+    )
+    assert "| FOB宁波 | 56 | 1275 | 71400 | 1273 | 71288 | 2026-05-31 |" in answer
+    assert "46173" not in answer
+    assert "采购款申请" not in answer
+    assert "headers:" not in answer
+    assert "row:" not in answer
+
+
+def test_runtime_excel_rows_without_title_or_row_id_still_render_requested_table() -> None:
+    rows = []
+    for row_id, customer, quantity in (
+        ("r1", "VINMAR", "56"),
+        ("r2", "STAVIAN", "140"),
+    ):
+        idealized = _wide_sales_row(row_id, customer=customer, quantity=quantity)
+        runtime_text = "\n".join(idealized.text.splitlines()[1:]).replace("9710=-", "9710=")
+        rows.append(idealized.model_copy(update={"text": runtime_text, "row_id": None}))
+
+    answer = render_evidence_table_answer(
+        "查询牌号 T03 的订单/销售记录，输出成交方式、数量、销售单价、销售总额、采购单价、采购总额、交期。",
+        rows,
+    )
+
+    assert answer is not None
+    assert "根据知识库“sales-orders”" in answer
+    assert (
+        "| 成交方式 | 数量 | 销售单价 USD | 销售总额 USD | 采购单价 USD | 采购总额 USD | 交期 |"
+        in answer
+    )
+    assert "headers:" not in answer
+    assert "row:" not in answer
+
+
+def test_runtime_excel_rows_fall_back_to_source_span_for_natural_order() -> None:
+    rows = []
+    for row_id, quantity in (("r10", "10"), ("r2", "2"), ("r1", "1")):
+        item = _wide_sales_row(row_id, customer="STAVIAN", quantity=quantity)
+        rows.append(
+            item.model_copy(
+                update={
+                    "row_id": None,
+                    "source_span": f"Sheet1:{row_id}",
+                }
+            )
+        )
+
+    answer = render_evidence_table_answer(
+        "查询牌号 Y40 的订单记录，输出成交方式、数量、交期。",
+        rows,
+    )
+
+    assert answer is not None
+    assert answer.index("| FOB宁波 | 1 | 2026-05-31 |") < answer.index(
+        "| FOB宁波 | 2 | 2026-05-31 |"
+    )
+    assert answer.index("| FOB宁波 | 2 | 2026-05-31 |") < answer.index(
+        "| FOB宁波 | 10 | 2026-05-31 |"
+    )
+
+
 def test_complete_docx_table_is_rendered_with_every_source_column_in_natural_row_order():
     rows = [
         _row("r10", "争议解决", "管辖约定不匹配", "区分劳动仲裁与民商事管辖", priority="P1"),

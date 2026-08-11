@@ -8,6 +8,7 @@ from typing import Any, Literal
 from pydantic import BaseModel
 
 from app.domain.context.decomposer import looks_multi_question
+from app.domain.retrieval.identifiers import extract_identifiers
 
 SemanticQueryType = Literal[
     "single_fact",
@@ -70,6 +71,7 @@ def _wants_model_grade_enumeration(query: str) -> bool:
         _MODEL_GRADE_FOCUS_RE.search(query)
         and _ENUM_INTENT_RE.search(query)
         and not _SPEC_DETAIL_FOCUS_RE.search(query)
+        and not extract_identifiers(query)
     )
 
 

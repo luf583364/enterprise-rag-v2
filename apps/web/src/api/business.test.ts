@@ -89,6 +89,41 @@ describe("business api orchestration", () => {
     expect(requestBody.routing_trace_id).toBe("workspace-route-1");
   });
 
+  it("treats an SSE error followed by done as a failed knowledge result", async () => {
+    const fetchMock = routedFetch(
+      async () =>
+        sseResponse([
+          event("start", {
+            type: "start",
+            request_id: "knowledge-error-1",
+            session_id: "s1",
+            timestamp: "2026-08-10T00:00:00Z",
+          }),
+          event("error", {
+            type: "error",
+            code: "authorized_resource_retrieval_unavailable",
+            message: "授权知识资源暂时无法检索，请稍后重试。",
+          }),
+          event("done", {
+            type: "done",
+            request_id: "knowledge-error-1",
+            latency_ms: 12,
+          }),
+        ]),
+      "knowledge",
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    const result = await runBusinessTurn(turn("制度内容是什么？"));
+
+    expect(result.status).toBe("failed");
+    expect(result.text).toBe("授权知识资源暂时无法检索，请稍后重试。");
+    expect(result.diagnostics).toMatchObject({
+      request_id: "knowledge-error-1",
+      error_code: "authorized_resource_retrieval_unavailable",
+    });
+  });
+
   it("keeps a dated report-content query on the selected knowledge base", async () => {
     const fetchMock = routedFetch(
       async (input) => {

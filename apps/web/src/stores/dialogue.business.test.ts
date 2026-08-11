@@ -5,12 +5,14 @@ import type { BusinessMessagePayload } from "@shared/business";
 import type { AnswerViewModelV1 } from "@shared/answer-view-model";
 import type { WorkspaceRouteResponse } from "@shared/workspace-routing";
 import type { ChatEvent } from "@/types/events";
+import type { IdentityUser } from "@/types/identity";
 import type { MessageDTO } from "@/types/sessions";
 
-const { appendMessage, createSession, listMessages, runBusinessTurn } = vi.hoisted(() => ({
+const { appendMessage, createSession, listMessages, listSessions, runBusinessTurn } = vi.hoisted(() => ({
   appendMessage: vi.fn(),
   createSession: vi.fn(),
   listMessages: vi.fn(),
+  listSessions: vi.fn(),
   runBusinessTurn: vi.fn(),
 }));
 
@@ -18,12 +20,15 @@ vi.mock("@/api/business", () => ({ runBusinessTurn }));
 vi.mock("@/api/sessions", () => ({
   sessionsApi: {
     listMessages,
+    list: listSessions,
     appendMessage,
     create: createSession,
   },
 }));
 
 import { useDialogueStore } from "./dialogue";
+import { useAuthStore } from "./auth";
+import { useSessionsStore } from "./sessions";
 
 describe("dialogue business result isolation", () => {
   beforeEach(() => {
@@ -34,6 +39,8 @@ describe("dialogue business result isolation", () => {
     createSession.mockResolvedValue(null);
     listMessages.mockReset();
     listMessages.mockResolvedValue([]);
+    listSessions.mockReset();
+    listSessions.mockResolvedValue([]);
     runBusinessTurn.mockReset();
     runBusinessTurn.mockImplementation(async ({ sessionId }: { sessionId: string }) =>
       payload(sessionId),
@@ -57,7 +64,15 @@ describe("dialogue business result isolation", () => {
   });
 
   it("always releases the input lock after a failed result", async () => {
-    runBusinessTurn.mockResolvedValueOnce({ ...payload("s1"), status: "failed" });
+    runBusinessTurn.mockResolvedValueOnce({
+      ...payload("s1"),
+      status: "failed",
+      text: "授权知识资源暂时无法检索，请稍后重试。",
+      diagnostics: {
+        ...payload("s1").diagnostics,
+        error_code: "authorized_resource_retrieval_unavailable",
+      },
+    });
     const store = useDialogueStore();
     store.selectSession("s1");
 
@@ -66,6 +81,8 @@ describe("dialogue business result isolation", () => {
     expect(store.isStreaming).toBe(false);
     expect(store.inputLocked).toBe(false);
     expect(store.messages[1].status).toBe("error");
+    expect(store.messages[1].content).toBe("授权知识资源暂时无法检索，请稍后重试。");
+    expect(store.messages[1].content).not.toContain("未返回答案内容");
   });
 
   it("renders immediate pending feedback and applies streamed knowledge deltas", async () => {
@@ -337,7 +354,12 @@ describe("dialogue business result isolation", () => {
         return payload("dialogue-default");
       },
     );
+    authenticate();
+    const sessions = useSessionsStore();
+    await sessions.ensureHydrated();
+    const activeSessionId = sessions.activeDialogueSessionId;
     const store = useDialogueStore();
+    store.selectSession(activeSessionId);
 
     await store.sendMessage("Y40呢");
     await flushTasks();
@@ -347,7 +369,7 @@ describe("dialogue business result isolation", () => {
       row_count: 1,
     });
     expect(appendMessage).toHaveBeenCalledWith(
-      "dialogue-default",
+      activeSessionId,
       expect.objectContaining({
         role: "assistant",
         structured_result: {
@@ -361,41 +383,40 @@ describe("dialogue business result isolation", () => {
 
   it("restores a persisted answer view after session hydration", async () => {
     const view = answerView();
+    authenticate();
+    listSessions.mockResolvedValueOnce([
+      {
+        session_id: "persisted-session",
+        session_type: "dialogue",
+        title: "智能对话",
+        created_at: "2026-08-11T00:00:00Z",
+      },
+    ]);
     listMessages.mockResolvedValueOnce([
       messageDto("persisted-session", {
         version: "message-structured-result.v2",
         answer_view_model: view,
       }),
     ]);
+    const sessions = useSessionsStore();
+    await sessions.ensureHydrated();
     const store = useDialogueStore();
 
     store.selectSession("persisted-session");
-    await flushTasks();
+    await vi.waitFor(() => expect(store.messages).toHaveLength(1));
 
-    expect(store.messages).toHaveLength(1);
     expect(store.messages[0].answerView).toEqual(view);
   });
 
-  it("creates a missing dialogue session and retries history loading once", async () => {
-    listMessages
-      .mockRejectedValueOnce({ status: 404 })
-      .mockResolvedValueOnce([]);
+  it("does not probe or create an unknown local-only session", async () => {
+    authenticate();
     const store = useDialogueStore();
 
     store.selectSession("missing-session");
-    await vi.waitFor(() => {
-      expect(createSession).toHaveBeenCalledTimes(1);
-      expect(listMessages).toHaveBeenCalledTimes(2);
-    });
+    await flushTasks();
 
-    expect(createSession).toHaveBeenCalledWith(
-      {
-        session_id: "missing-session",
-        session_type: "dialogue",
-        title: "智能对话",
-      },
-      "",
-    );
+    expect(createSession).not.toHaveBeenCalled();
+    expect(listMessages).not.toHaveBeenCalled();
   });
 
   it("does not overwrite a user's explicit unbound choice during later initialization", () => {
@@ -406,6 +427,29 @@ describe("dialogue business result isolation", () => {
     expect(store.kbId).toBe("");
   });
 });
+
+function authenticate(): void {
+  const user: IdentityUser = {
+    user_id: "user-1",
+    username: "admin",
+    display_name: "admin",
+    email: null,
+    department: null,
+    phone: null,
+    position: null,
+    timezone: "Asia/Shanghai",
+    language: "zh-CN",
+    role: "admin",
+    is_active: true,
+    must_change_password: false,
+    failed_login_count: 0,
+    locked_until: null,
+    last_login_at: null,
+    created_at: null,
+    updated_at: null,
+  };
+  useAuthStore().user = user;
+}
 
 function payload(sessionId: string): BusinessMessagePayload {
   return {

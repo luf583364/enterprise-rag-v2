@@ -18,7 +18,8 @@ from app.api.auth import require_api_key, resolve_role
 from app.application.container import Container, get_container
 from app.core.config import get_settings
 from app.core.flags import require_flag
-from app.domain.observability.badcase import BadCaseNotPending, IsolationBlocked
+from app.domain.observability.badcase import BadCaseNotPending, BadCaseRecord, IsolationBlocked
+from app.domain.observability.badcase_review_link import BADCASE_REVIEW_METADATA_KEY
 from app.domain.observability.models import (
     EVIDENCE_ANSWER_CONTRADICTION,
     AuditRecord,
@@ -95,8 +96,7 @@ def list_badcases(
     container: Container = Depends(get_container),
 ) -> list[dict[str, Any]]:
     return [
-        record.model_dump(mode="json")
-        for record in container.badcase_store.list(status=status_filter)
+        _badcase_payload(record) for record in container.badcase_store.list(status=status_filter)
     ]
 
 
@@ -178,13 +178,13 @@ def capture_bad_candidate(
         )
     existing = _find_captured_badcase(container.badcase_store, request_id)
     if existing is not None:
-        return existing.model_dump(mode="json")
+        return _badcase_payload(existing)
     captured = container.badcase_store.capture_pending(
         query=_badcase_query(record),
         label=payload.label,
         metadata=_capture_metadata(record, reason=reason, payload=payload),
     )
-    return captured.model_dump(mode="json")
+    return _badcase_payload(captured)
 
 
 @router.get("/router-report")
@@ -213,7 +213,7 @@ def reject_badcase(case_id: str, container: Container = Depends(get_container)) 
             status_code=status.HTTP_409_CONFLICT,
             detail={"code": "not_pending", "message": str(exc), "status": exc.current_status},
         ) from exc
-    return rejected.model_dump(mode="json")
+    return _badcase_payload(rejected)
 
 
 @router.patch("/badcases/{case_id}/review", dependencies=[Depends(require_api_key)])
@@ -237,7 +237,7 @@ def update_badcase_review(
             status_code=status.HTTP_409_CONFLICT,
             detail={"code": "not_pending", "message": str(exc), "status": exc.current_status},
         ) from exc
-    return reviewed.model_dump(mode="json")
+    return _badcase_payload(reviewed)
 
 
 @router.post("/badcases/{case_id}/promote", dependencies=[Depends(require_api_key)])
@@ -264,7 +264,18 @@ def promote_badcase(case_id: str, container: Container = Depends(get_container))
                 "score": exc.score,
             },
         ) from exc
-    return promoted.model_dump(mode="json")
+    return _badcase_payload(promoted)
+
+
+def _badcase_payload(record: BadCaseRecord) -> dict[str, Any]:
+    """Keep the legacy DTO stable without exposing governed reviewer state."""
+    payload = record.model_dump(mode="json")
+    metadata = payload.get("metadata")
+    if isinstance(metadata, dict):
+        public_metadata = dict(metadata)
+        public_metadata.pop(BADCASE_REVIEW_METADATA_KEY, None)
+        payload["metadata"] = public_metadata
+    return payload
 
 
 # --- P7/P11 skeletons (docs/decisions/p7_p11_execution_plan.md) -----------------

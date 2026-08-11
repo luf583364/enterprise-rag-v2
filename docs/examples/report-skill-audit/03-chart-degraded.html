@@ -1,0 +1,321 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; font-src 'none'; script-src 'none'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+    <title>经营分析报告</title>
+    <style>:root {
+  --report-brand: #155840;
+  --report-brand-deep: #0d3528;
+  --report-brand-soft: #eaf3ef;
+  --report-ink: #1f2924;
+  --report-subtle: #68736d;
+  --report-border: #d8e2dc;
+  --report-surface: #fffefa;
+  --report-surface-soft: #f5f8f5;
+  --report-warning: #855f1f;
+}
+
+* { box-sizing: border-box; }
+html { background: #edf1ee; }
+body { margin: 0; background: #edf1ee; color: var(--report-ink); font-family: "Microsoft YaHei", "Noto Sans CJK SC", Arial, sans-serif; font-size: 13px; line-height: 1.65; }
+.report-shell { width: 210mm; margin: 18px auto; box-shadow: 0 14px 44px rgba(24, 42, 32, .12); }
+.report-page { position: relative; display: flex; min-height: 297mm; flex-direction: column; overflow: hidden; break-after: page; background: var(--report-surface); padding: 18mm 16mm 20mm; page-break-after: always; }
+.report-page:last-child { break-after: auto; page-break-after: auto; }
+
+.report-topline, .page-heading, .chart-block header, .table-block header, .report-meta div, .kpi-card, .executive-signal, .observation-list article, .follow-up-grid article, .method-grid article, .lineage-grid article, .detail-notice, .snapshot-note, .limit-strip { border: 1px solid var(--report-border); }
+.report-topline { display: flex; align-items: flex-start; justify-content: space-between; border-width: 0 0 1px; padding-bottom: 12px; color: var(--report-subtle); font-size: 10px; font-weight: 700; letter-spacing: .08em; }
+.as-of-badge { min-width: 88px; border-radius: 4px; background: var(--report-brand); color: #fff; padding: 7px 10px; text-align: center; line-height: 1.45; letter-spacing: 0; }
+.as-of-badge b { font-size: 13px; }
+.executive-hero { display: flex; align-items: end; justify-content: space-between; gap: 28px; padding: 24px 0 18px; }
+.eyebrow { margin: 0 0 5px; color: var(--report-brand); font-size: 10px; font-weight: 800; letter-spacing: .12em; }
+h1, h2, h3, p { margin-top: 0; }
+h1 { margin-bottom: 6px; color: var(--report-brand-deep); font-size: 31px; letter-spacing: -.04em; line-height: 1.25; }
+h2 { margin-bottom: 2px; font-size: 20px; line-height: 1.35; }
+h3 { margin-bottom: 6px; font-size: 14px; line-height: 1.4; }
+.period { margin: 0; color: var(--report-subtle); font-size: 17px; }
+.report-mark { display: grid; width: 72px; height: 72px; place-items: center; border-radius: 16px 16px 4px 16px; background: linear-gradient(135deg, var(--report-brand), #287457); color: #fff; font-size: 35px; box-shadow: 10px 12px 0 #e1ece6; }
+.report-meta { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin: 0; }
+.report-meta div { display: grid; grid-template-columns: 72px 1fr; gap: 10px; border-radius: 6px; background: var(--report-surface-soft); padding: 9px 10px; }
+dt { color: var(--report-subtle); font-size: 11px; } dd { margin: 0; overflow-wrap: anywhere; font-weight: 650; }
+.executive-grid { display: grid; gap: 11px; margin-top: 18px; }
+.executive-signal { border-left: 4px solid var(--report-brand); border-radius: 6px; background: #fff; padding: 12px 14px; }
+.executive-signal--attention { border-left-color: var(--report-warning); background: #fffcf4; }
+.executive-signal h2 { margin-bottom: 6px; font-size: 15px; }
+.executive-signal p, .executive-signal ul { margin: 0; white-space: pre-line; }
+.executive-signal ul { padding-left: 18px; }
+.evidence-tag { display: inline-block; margin-top: 9px; border-radius: 999px; background: var(--report-brand-soft); color: var(--report-brand); padding: 2px 8px; font-size: 10px; font-weight: 700; }
+
+.page-heading { display: grid; grid-template-columns: 40px 1fr auto; align-items: center; gap: 11px; margin-bottom: 16px; border-width: 0 0 1px; padding-bottom: 11px; }
+.section-code { display: grid; width: 34px; height: 28px; place-items: center; border-radius: 4px; background: var(--report-brand); color: #fff; font-weight: 800; }
+.page-heading p { margin: 2px 0 0; color: var(--report-subtle); font-size: 11px; }
+.page-index { color: var(--report-subtle); font-size: 11px; font-weight: 700; }
+.kpi-hierarchy { display: grid; grid-template-columns: repeat(2, 1fr); gap: 11px; }
+.kpi-card { min-height: 118px; border-radius: 8px; background: linear-gradient(145deg, #fff, var(--report-surface-soft)); padding: 14px; }
+.kpi-card p { margin-bottom: 10px; color: var(--report-subtle); font-weight: 700; }
+.kpi-card strong { display: block; color: var(--report-brand-deep); font-size: 23px; line-height: 1.2; }
+.kpi-card strong small { margin-left: 3px; font-size: 12px; }
+.kpi-card span { display: block; margin-top: 9px; color: var(--report-brand); font-size: 11px; font-weight: 700; }
+.muted { color: var(--report-subtle) !important; font-weight: 400 !important; }
+.supporting-kpis { margin-top: 18px; }
+.metric-table-wrap, .table-wrap { overflow: hidden; border: 1px solid var(--report-border); border-radius: 6px; }
+table { width: 100%; border-collapse: collapse; font-size: 11px; } th, td { border-bottom: 1px solid #e6ece7; padding: 8px 9px; text-align: left; vertical-align: top; overflow-wrap: anywhere; } th { background: #eef4f0; color: var(--report-brand-deep); font-weight: 800; } tr:last-child td { border-bottom: 0; }
+.snapshot-note, .interpretation-block, .limit-strip, .detail-notice { border-radius: 7px; background: var(--report-surface-soft); padding: 12px 14px; }
+.snapshot-note { margin-top: 18px; }.snapshot-note h3, .interpretation-block h3, .limit-strip b, .detail-notice b { color: var(--report-brand-deep); }.snapshot-note p, .interpretation-block p, .limit-strip span, .detail-notice p { margin: 0; }
+.analysis-stack { display: grid; gap: 16px; }.chart-block, .table-block { break-inside: avoid; page-break-inside: avoid; }.chart-block header, .table-block header { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; border-width: 0 0 1px; padding-bottom: 7px; }.chart-block header span, .table-block header span { color: var(--report-subtle); font-size: 10px; }.chart-block img { display: block; width: 100%; max-height: 330px; margin-top: 8px; object-fit: contain; }.compact-table { margin-top: 9px; }.empty-slot { margin: 10px 0 0; border: 1px dashed #b4c7bb; border-radius: 6px; color: var(--report-subtle); padding: 12px; }.interpretation-block { margin-top: auto; }.limit-strip { display: flex; gap: 10px; margin-top: 12px; border-left: 4px solid var(--report-warning); background: #fffaf0; }.table-note { margin: 6px 0 0; color: var(--report-subtle); font-size: 10px; }
+
+.observation-list { display: grid; gap: 10px; }.observation-list article { display: grid; grid-template-columns: 42px 1fr; gap: 12px; border-radius: 7px; padding: 13px; }.observation-index { display: grid; width: 31px; height: 31px; place-items: center; border-radius: 50%; background: var(--report-brand-soft); color: var(--report-brand); font-size: 11px; font-weight: 800; }.observation-list p { margin-bottom: 5px; }.observation-list small { color: var(--report-subtle); }
+.follow-up-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }.follow-up-grid article { border-radius: 7px; padding: 13px; }.follow-up-grid header { display: flex; justify-content: space-between; margin-bottom: 13px; }.follow-up-grid header span { border-radius: 999px; background: var(--report-brand-soft); color: var(--report-brand); padding: 2px 7px; font-size: 10px; font-weight: 800; }.follow-up-grid h3 { margin: 11px 0 3px; color: var(--report-subtle); font-size: 10px; }.follow-up-grid p { margin: 0; }.priority-高 { border-top: 3px solid #a44d35 !important; }.priority-中 { border-top: 3px solid #b37b1e !important; }.priority-低 { border-top: 3px solid var(--report-brand) !important; }
+
+.detail-caption { color: var(--report-subtle); }.detail-table { margin-top: 10px; }.method-grid, .lineage-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }.method-grid article, .lineage-grid article { border-radius: 7px; padding: 13px; }.method-grid article:last-child { grid-column: span 2; }.method-grid ul { display: grid; gap: 7px; margin: 0; padding-left: 17px; }.method-grid li { display: flex; justify-content: space-between; gap: 12px; }.method-grid li span { color: var(--report-subtle); font-size: 11px; }.lineage-grid dl { display: grid; gap: 9px; margin: 0; }.lineage-grid dl div { display: grid; grid-template-columns: 75px 1fr; gap: 8px; }.code, code { font-family: Consolas, "Courier New", monospace; font-size: 10px; word-break: break-all; }.evidence-index { margin-top: 15px; border-top: 1px solid var(--report-border); padding-top: 12px; }.evidence-index ol { margin: 0; padding-left: 20px; }.evidence-index li { margin: 5px 0; }
+.page-footer { position: absolute; right: 16mm; bottom: 8mm; left: 16mm; display: flex; justify-content: space-between; border-top: 1px solid var(--report-border); padding-top: 6px; color: var(--report-subtle); font-size: 9px; }
+
+@media screen and (max-width: 780px) { .report-shell { width: 100%; margin: 0; box-shadow: none; }.report-page { min-height: auto; padding: 30px 22px 46px; }.report-meta, .kpi-hierarchy, .method-grid, .lineage-grid, .follow-up-grid { grid-template-columns: 1fr; }.method-grid article:last-child { grid-column: auto; }.page-footer { right: 22px; left: 22px; }.report-topline { gap: 12px; }.report-mark { display: none; } }
+
+      @media print { @page { size: A4 portrait; margin: 10mm; }
+body { background: #fff; }
+.report-shell { width: 100%; margin: 0; box-shadow: none; }
+.report-page { min-height: 275mm; padding: 12mm 13mm 18mm; break-after: page; page-break-after: always; }
+.report-page:last-child { break-after: auto; page-break-after: auto; }
+.page-footer { right: 13mm; bottom: 8mm; left: 13mm; }
+.chart-card, .finding-card, .quality-card, .lineage-card, .kpi-card, .table-wrap { break-inside: avoid; page-break-inside: avoid; }
+.detail-table { max-height: none; overflow: visible; }
+.table-wrap { overflow: visible; }
+table { break-inside: auto; page-break-inside: auto; }
+thead { display: table-header-group; }
+tfoot { display: table-footer-group; }
+tr { break-inside: avoid; page-break-inside: avoid; }
+.cover-watermark { opacity: .09; }
+* { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+ }
+    </style>
+  </head>
+  <body>
+
+
+
+
+
+
+
+
+    <main class="report-shell">
+      <section class="report-page executive-page" aria-labelledby="report-title">
+        <div class="report-topline">
+          <span>BUSINESS ANALYSIS · FROZEN SNAPSHOT</span>
+          <span class="as-of-badge">数据截止<br><b>2026/08/11</b></span>
+        </div>
+        <div class="executive-hero">
+          <div>
+            <p class="eyebrow">01 · EXECUTIVE SUMMARY</p>
+            <h1 id="report-title">经营分析报告</h1>
+            <p class="period">2026-02-01 至 2026-07-31</p>
+          </div>
+          <div class="report-mark" aria-hidden="true">▤</div>
+        </div>
+        <dl class="report-meta">
+          <div><dt>统计周期</dt><dd>2026-02-01 至 2026-07-31</dd></div>
+          <div><dt>数据截止</dt><dd>2026-08-11 15:00:00+08:00</dd></div>
+          <div><dt>数据来源</dt><dd>Synthetic governed audit fixture</dd></div>
+          <div><dt>快照版本</dt><dd>sales_analysis_v1@2.1.0</dd></div>
+        </dl>
+
+        <div class="executive-grid">
+          <section class="executive-signal">
+            <h2>经营结果</h2>
+            <p>本报告使用合成审计快照。原请求希望用构成图表达月度收入趋势，该编码不符合数据形状，因此正式交付省略图表并保留冻结数据表。</p>
+            <span class="evidence-tag">来源：3 项冻结来源</span>
+          </section>
+          <section class="executive-signal">
+            <h2>主要变化</h2>
+
+              <ul><li>7 月收入：本期 1,200 万元，相对比较期变化 20.0%。</li><li>7 月毛利率：本期 18.0 %，相对比较期变化 -10.0%。</li></ul>
+
+            <span class="evidence-tag">来源：核心指标快照</span>
+          </section>
+          <section class="executive-signal executive-signal--attention">
+            <h2>管理层需关注</h2>
+
+              <ul><li>月度趋势不适合构成图，Delivery 已降级为可访问数据表。</li><li>本页全部数值均为离线合成审计数据，不代表真实经营结果。</li></ul>
+
+            <span class="evidence-tag">来源：数据范围与限制</span>
+          </section>
+        </div>
+        <footer class="page-footer">
+        <span>经营分析报告 · 冻结快照</span>
+        <span>第 1 / 8 页</span>
+      </footer>
+      </section>
+
+
+      <section class="report-page" aria-labelledby="kpi-title">
+        <header class="page-heading">
+        <span class="section-code">02</span>
+        <div><h2>核心经营指标</h2><p>当前值、比较状态与指标展示口径均来自冻结快照。</p></div>
+        <span class="page-index">2 / 8</span>
+      </header>
+        <div class="kpi-hierarchy">
+
+          <article class="kpi-card">
+            <p>7 月收入</p>
+            <strong>1,200<small>万元</small></strong>
+            <span>较比较期 20.0%</span>
+
+          </article>
+
+          <article class="kpi-card">
+            <p>7 月毛利率</p>
+            <strong>18.0<small>%</small></strong>
+            <span>较比较期 -10.0%</span>
+
+          </article>
+
+          <article class="kpi-card">
+            <p>7 月退货率</p>
+            <strong>3.2<small>%</small></strong>
+            <span class="muted">本次不适用比较</span>
+          </article>
+
+        </div>
+
+        <section class="snapshot-note"><h3>本期解读</h3><p>指标数值由受治理计算在快照生成时冻结。本页不重新计算；无比较值的指标不会被自动补充变化结论。</p></section>
+        <footer class="page-footer">
+        <span>经营分析报告 · 冻结快照</span>
+        <span>第 2 / 8 页</span>
+      </footer>
+      </section>
+
+
+
+
+
+      <section class="report-page" aria-labelledby="product-title">
+        <header class="page-heading">
+        <span class="section-code">04</span>
+        <div><h2>产品组合</h2><p>仅展示本次快照中已授权的产品相关序列与汇总表。</p></div>
+        <span class="page-index">3 / 8</span>
+      </header>
+        <div class="analysis-stack">
+
+          <article class="table-block">
+        <header><h3>7 月产品收入结构</h3><span>3 行冻结数据</span></header>
+
+
+          <div class="table-wrap"><table><thead><tr><th>产品</th><th>收入（万元）</th><th>收入占比（%）</th></tr></thead>
+          <tbody><tr><td>产品 A</td><td>520</td><td>43.3</td></tr><tr><td>产品 B</td><td>410</td><td>34.2</td></tr><tr><td>产品 C</td><td>270</td><td>22.5</td></tr></tbody></table></div>
+
+
+      </article>
+        </div>
+        <section class="interpretation-block"><h3>解读边界</h3><p>本页仅组织已授权、已冻结的结构数据；未出现的产品、客户或区域字段不作推断。</p><span class="evidence-tag">来源：结构与分布快照</span></section>
+        <footer class="page-footer">
+        <span>经营分析报告 · 冻结快照</span>
+        <span>第 3 / 8 页</span>
+      </footer>
+      </section>
+
+      <section class="report-page" aria-labelledby="structure-title">
+        <header class="page-heading">
+        <span class="section-code">05</span>
+        <div><h2>结构与分布</h2><p>仅展示本次快照中冻结的分布、排名或结构数据。</p></div>
+        <span class="page-index">4 / 8</span>
+      </header>
+        <div class="analysis-stack">
+
+          <article class="table-block">
+        <header><h3>月度经营指标</h3><span>6 行冻结数据</span></header>
+
+
+          <div class="table-wrap"><table><thead><tr><th>月份</th><th>收入（万元）</th><th>毛利率（%）</th></tr></thead>
+          <tbody><tr><td>2026-02</td><td>860</td><td>19.2</td></tr><tr><td>2026-03</td><td>910</td><td>19.0</td></tr><tr><td>2026-04</td><td>980</td><td>18.7</td></tr><tr><td>2026-05</td><td>1040</td><td>18.5</td></tr><tr><td>2026-06</td><td>1000</td><td>20.0</td></tr><tr><td>2026-07</td><td>1200</td><td>18.0</td></tr></tbody></table></div>
+
+
+      </article>
+        </div>
+        <section class="interpretation-block"><h3>解读边界</h3><p>本页仅组织已授权、已冻结的结构数据；未出现的产品、客户或区域字段不作推断。</p><span class="evidence-tag">来源：结构与分布快照</span></section>
+        <footer class="page-footer">
+        <span>经营分析报告 · 冻结快照</span>
+        <span>第 4 / 8 页</span>
+      </footer>
+      </section>
+
+
+
+      <section class="report-page" aria-labelledby="observations-title">
+        <header class="page-heading">
+        <span class="section-code">06</span>
+        <div><h2>异常观察</h2><p>记录快照中已标明的偏离、渲染提示或数据质量观察；不解释原因。</p></div>
+        <span class="page-index">5 / 8</span>
+      </header>
+        <div class="observation-list">
+
+          <article><span class="observation-index">01</span><div><h3>图表降级</h3><p>构成图无法忠实表达有序时间趋势，已保留冻结表格。</p><small>evidence-audit-monthly-revenue</small></div></article>
+
+        </div>
+        <section class="limit-strip"><b>说明</b><span>“异常观察”不等同于原因判断、风险预测或经营建议。</span></section>
+        <footer class="page-footer">
+        <span>经营分析报告 · 冻结快照</span>
+        <span>第 5 / 8 页</span>
+      </footer>
+      </section>
+
+
+
+      <section class="report-page" aria-labelledby="followup-title">
+        <header class="page-heading">
+        <span class="section-code">07</span>
+        <div><h2>管理层后续关注</h2><p>每项均来自快照已记录事实，并等待业务确认；不构成自动经营决策建议。</p></div>
+        <span class="page-index">6 / 8</span>
+      </header>
+        <div class="follow-up-grid">
+
+          <article class="priority-中"><header><span>中优先级</span><b>待业务确认</b></header><h3>观察到的事实</h3><p>7 月收入为 1,200 万元，毛利率为 18.0%。</p><h3>证据</h3><p>evidence-audit-monthly-revenue + evidence-audit-margin</p><h3>下一步确认</h3><p>请业务所有者结合已授权经营背景确认收入增长与毛利率变化的业务原因。</p></article>
+
+        </div>
+        <footer class="page-footer">
+        <span>经营分析报告 · 冻结快照</span>
+        <span>第 6 / 8 页</span>
+      </footer>
+      </section>
+
+
+
+
+      <section class="report-page" aria-labelledby="methodology-title">
+        <header class="page-heading">
+        <span class="section-code">09</span>
+        <div><h2>口径与范围</h2><p>指标定义、数据范围和限制，供阅读与审计追溯。</p></div>
+        <span class="page-index">7 / 8</span>
+      </header>
+        <div class="method-grid">
+          <article><h3>统计范围</h3><dl><div><dt>期间</dt><dd>2026-02-01 至 2026-07-31</dd></div><div><dt>时区</dt><dd>Asia/Shanghai</dd></div><div><dt>数据截止</dt><dd>2026-08-11 15:00:00+08:00</dd></div><div><dt>数据来源</dt><dd>Synthetic governed audit fixture</dd></div></dl></article>
+          <article><h3>指标口径</h3><ul><li><b>7 月收入</b><span>metric.revenue.v1</span></li><li><b>7 月毛利率</b><span>metric.gross_margin_rate.v1</span></li><li><b>7 月退货率</b><span>metric.return_rate.v1</span></li></ul></article>
+          <article><h3>数据限制</h3><ul><li>月度趋势不适合构成图，Delivery 已降级为可访问数据表。</li><li>本页全部数值均为离线合成审计数据，不代表真实经营结果。</li></ul></article>
+        </div>
+        <footer class="page-footer">
+        <span>经营分析报告 · 冻结快照</span>
+        <span>第 7 / 8 页</span>
+      </footer>
+      </section>
+
+      <section class="report-page" aria-labelledby="lineage-title">
+        <header class="page-heading">
+        <span class="section-code">10</span>
+        <div><h2>证据与快照追溯</h2><p>报告内容、图表和导出均只读取下列不可变快照。</p></div>
+        <span class="page-index">8 / 8</span>
+      </header>
+        <div class="lineage-grid">
+          <article><h3>报告与版本</h3><dl><div><dt>报告 ID</dt><dd>report-skill-audit-chart-degraded</dd></div><div><dt>快照 Hash</dt><dd class="code">aac3bf089be685865adfb2fc357e6762fe809abd2a611bca2a49ee57faa63606</dd></div><div><dt>渲染 Hash</dt><dd class="code">18d86edab6adb0f5ba8fdfd8bba78fa15b97450d635daf4ade618c1e3eeae71d</dd></div><div><dt>渲染器</dt><dd>report-renderer-2.1.0</dd></div></dl></article>
+          <article><h3>来源与权限</h3><dl><div><dt>来源版本</dt><dd>audit-v1</dd></div><div><dt>生成时间</dt><dd>2026-08-11 15:00:00+08:00</dd></div><div><dt>生成主体</dt><dd>offline-audit-fixture / owner</dd></div><div><dt>Trace ID</dt><dd>trace-report-skill-audit</dd></div></dl></article>
+        </div>
+        <section class="evidence-index"><h3>证据索引</h3><ol><li><code>evidence-audit-monthly-revenue</code></li><li><code>evidence-audit-margin</code></li><li><code>evidence-audit-product-structure</code></li></ol></section>
+        <section class="detail-notice"><b>脱敏与访问说明</b><p>展示内容受报告快照和访问策略共同限制。未经授权的字段、明细或来源不会在本报告中补齐。</p></section>
+        <footer class="page-footer">
+        <span>经营分析报告 · 冻结快照</span>
+        <span>第 8 / 8 页</span>
+      </footer>
+      </section>
+    </main>
+  </body>
+</html>

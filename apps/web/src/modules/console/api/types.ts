@@ -1,4 +1,34 @@
 import type { AuditRecord, BadCaseRecord, QueryLogRecord } from "@/types/observability";
+import type {
+  OperationArtifactType,
+  OperationAvailabilityStatus,
+  OperationLayer,
+  OperationMetricName,
+  OperationMetricUnit,
+  OperationOverallStatus,
+  OperationSourceKind,
+  OperationStageAuthority,
+  OperationStageStatus,
+} from "@shared/operation-snapshot";
+export type {
+  AuditSummaryV1,
+  AvailabilityV1,
+  OperationArtifactType,
+  OperationAvailabilityStatus,
+  OperationLayer,
+  OperationMetricName,
+  OperationMetricUnit,
+  OperationOverallStatus,
+  OperationSnapshotV1,
+  OperationSourceKind,
+  OperationStageAuthority,
+  OperationStageStatus,
+  OperationStageSequenceV1,
+  OperationStageV1,
+  RuntimeVersionProjectionV1,
+  SafeArtifactRefV1,
+  SafeMetricV1,
+} from "@shared/operation-snapshot";
 export type {
   ComparisonRestrictedViewResponse,
   ComparisonVerdict,
@@ -324,6 +354,66 @@ export interface KnowledgeBaseRuntimeSnapshot {
   knowledgeBases: KnowledgeBaseRuntimeItem[];
 }
 
+export interface OperationRuntimeVersionDto {
+  releaseId: string | null;
+  configurationVersion: string | null;
+  capabilityRegistryVersion: string | null;
+  dataProfileVersion: string | null;
+  sourceBindingVersion: string | null;
+  policySnapshotVersion: string | null;
+  indexVersions: string[];
+}
+
+export interface OperationArtifactRefDto {
+  artifactType: OperationArtifactType;
+  artifactId: string;
+  artifactHash: string | null;
+  revision: number | null;
+}
+
+export interface OperationMetricDto {
+  name: OperationMetricName;
+  value: number;
+  unit: OperationMetricUnit;
+}
+
+export interface OperationStageDto {
+  layer: OperationLayer;
+  status: OperationStageStatus;
+  authority: OperationStageAuthority;
+  sourceKinds: OperationSourceKind[];
+  durationMs: number | null;
+  artifactRefs: OperationArtifactRefDto[];
+  metrics: OperationMetricDto[];
+  reasonCodes: string[];
+}
+
+export interface OperationAvailabilityDto {
+  sourceKind: OperationSourceKind;
+  status: OperationAvailabilityStatus;
+  reasonCodes: string[];
+}
+
+export interface OperationAuditSummaryDto {
+  recordCount: number;
+  allowedCount: number;
+  deniedCount: number;
+  failedCount: number;
+  reasonCodes: string[];
+}
+
+export interface OperationSnapshotDto {
+  schemaVersion: "operation-snapshot.v1";
+  requestId: string;
+  traceId: string;
+  generatedAt: string;
+  overallStatus: OperationOverallStatus;
+  runtime: OperationRuntimeVersionDto;
+  stages: OperationStageDto[];
+  availability: OperationAvailabilityDto[];
+  auditSummary: OperationAuditSummaryDto;
+}
+
 // P2-1: query + its joined audit rows (GET /api/observability/queries/{id}).
 export interface QueryDetail {
   query: QueryLogRecord;
@@ -332,11 +422,7 @@ export interface QueryDetail {
 
 // P2-2: auto-screened bad-case candidate (read-only; capturing into the
 // BadCase queue stays a human action outside this endpoint).
-export type BadCandidateReason =
-  | "refused"
-  | "no_hits"
-  | "slow"
-  | "evidence_answer_conflict";
+export type BadCandidateReason = "refused" | "no_hits" | "slow" | "evidence_answer_conflict";
 
 export interface BadCandidate extends QueryLogRecord {
   candidate_reason: BadCandidateReason;
@@ -422,11 +508,13 @@ export type ConsoleApiErrorKind = "permission-denied" | "empty" | "error";
 export class ConsoleApiError extends Error {
   readonly kind: ConsoleApiErrorKind;
   readonly status?: number;
+  readonly code?: string;
 
-  constructor(kind: ConsoleApiErrorKind, message: string, status?: number) {
+  constructor(kind: ConsoleApiErrorKind, message: string, status?: number, code?: string) {
     super(message);
     this.name = "ConsoleApiError";
     this.kind = kind;
     this.status = status;
+    this.code = code;
   }
 }

@@ -2,12 +2,18 @@
 import { computed, onMounted, ref } from "vue";
 import type { AuditRecord, QueryLogRecord } from "@/types/observability";
 
-import { getQueryDetail, getTraceQueries, isConsoleApiError } from "@/modules/console/api";
-import type { PageState } from "@/modules/console/api/types";
+import {
+  getOperationSnapshot,
+  getQueryDetail,
+  getTraceQueries,
+  isConsoleApiError,
+} from "@/modules/console/api";
+import type { OperationSnapshotDto, PageState } from "@/modules/console/api/types";
 import ConsolePageHeader from "@/modules/console/components/ConsolePageHeader.vue";
 import MetricCard from "@/modules/console/components/MetricCard.vue";
 import StatusBadge from "@/modules/console/components/StatusBadge.vue";
 import ContextBudgetTracePanel from "@/modules/console/components/ContextBudgetTracePanel.vue";
+import OperationSnapshotPanel from "@/modules/console/components/operations/OperationSnapshotPanel.vue";
 import ExecutionEvidenceComparisonPage from "@/modules/console/pages/ExecutionEvidenceComparisonPage.vue";
 import AnalysisShadowComparisonPage from "@/modules/console/pages/AnalysisShadowComparisonPage.vue";
 
@@ -35,6 +41,11 @@ const selectedRequestId = ref<string | null>(null);
 // Client-side aggregates above stay as-is; this is additive real evidence.
 const relatedAudit = ref<AuditRecord[]>([]);
 const detailLoading = ref(false);
+const operationSnapshot = ref<OperationSnapshotDto | null>(null);
+const snapshotState = ref<"idle" | "loading" | "ready" | "legacy" | "permission-denied">(
+  "idle",
+);
+const snapshotMessage = ref("");
 const MAX_ANOMALY_ROWS = 8;
 
 const selectedRecord = computed(
@@ -184,13 +195,45 @@ function selectRecord(record: QueryLogRecord): void {
 
 async function loadDetail(requestId: string): Promise<void> {
   detailLoading.value = true;
+  operationSnapshot.value = null;
+  snapshotState.value = "loading";
+  snapshotMessage.value = "";
+  void loadOperationSnapshot(requestId);
   try {
     const detail = await getQueryDetail(requestId);
-    relatedAudit.value = detail.audit;
+    if (selectedRequestId.value === requestId) relatedAudit.value = detail.audit;
   } catch {
-    relatedAudit.value = [];
+    if (selectedRequestId.value === requestId) relatedAudit.value = [];
   } finally {
-    detailLoading.value = false;
+    if (selectedRequestId.value === requestId) detailLoading.value = false;
+  }
+}
+
+async function loadOperationSnapshot(requestId: string): Promise<void> {
+  try {
+    const snapshot = await getOperationSnapshot(requestId);
+    if (selectedRequestId.value !== requestId) return;
+    operationSnapshot.value = snapshot;
+    snapshotState.value = "ready";
+  } catch (error) {
+    if (selectedRequestId.value !== requestId) return;
+    operationSnapshot.value = null;
+    if (isConsoleApiError(error) && error.kind === "permission-denied") {
+      snapshotState.value = "permission-denied";
+      snapshotMessage.value =
+        error.status === 401
+          ? "管理员登录会话已失效，请重新登录后查看运行快照。"
+          : "当前账号无权读取管理员运行快照。";
+      return;
+    }
+    if (isConsoleApiError(error) && error.code === "operation_snapshot_not_found") {
+      snapshotMessage.value = "该历史请求没有可用的 Operation Snapshot。";
+    } else if (isConsoleApiError(error) && error.code === "operation_snapshot_unavailable") {
+      snapshotMessage.value = "Operation Snapshot 服务当前未启用或暂不可用。";
+    } else {
+      snapshotMessage.value = "Operation Snapshot 暂时无法读取。";
+    }
+    snapshotState.value = "legacy";
   }
 }
 
@@ -354,18 +397,45 @@ function formatTime(value: string): string {
                 <h3>请求链路</h3>
                 <p v-if="selectedRecord" class="mono">{{ selectedRecord.request_id }}</p>
               </div>
-              <StatusBadge v-if="selectedRecord" :tone="selectedSeverity.tone">{{ selectedRecord.schema_version }}</StatusBadge>
+              <StatusBadge v-if="snapshotState === 'ready'" tone="success">
+                {{ operationSnapshot?.schemaVersion }}
+              </StatusBadge>
+              <StatusBadge v-else-if="selectedRecord" tone="warning">Legacy</StatusBadge>
             </div>
 
-            <ol class="timeline">
-              <li v-for="span in spanSteps" :key="span.name" :class="span.status">
-                <div>
-                  <b>{{ span.name }}</b>
-                  <span>{{ span.note }}</span>
-                </div>
-                <strong>{{ span.duration }}</strong>
-              </li>
-            </ol>
+            <div v-if="snapshotState === 'loading'" class="snapshot-state" aria-live="polite">
+              正在加载五层运行快照...
+            </div>
+
+            <OperationSnapshotPanel
+              v-if="snapshotState === 'ready' && operationSnapshot"
+              :snapshot="operationSnapshot"
+            />
+
+            <div
+              v-else-if="snapshotState === 'permission-denied'"
+              class="snapshot-state permission"
+              role="status"
+            >
+              <strong>运行快照权限不足</strong>
+              <span>{{ snapshotMessage }}</span>
+            </div>
+
+            <div v-else-if="snapshotState === 'legacy'" class="legacy-chain" aria-live="polite">
+              <div class="legacy-note">
+                <StatusBadge tone="warning">Legacy QueryLog 推导视图</StatusBadge>
+                <span>{{ snapshotMessage }} 以下时间分配仅用于兼容查看，不代表真实五层状态。</span>
+              </div>
+              <ol class="timeline" aria-label="Legacy QueryLog 推导链路">
+                <li v-for="span in spanSteps" :key="span.name" :class="span.status">
+                  <div>
+                    <b>{{ span.name }}</b>
+                    <span>{{ span.note }}</span>
+                  </div>
+                  <strong>{{ span.duration }}</strong>
+                </li>
+              </ol>
+            </div>
 
             <div class="table-wrap">
               <table>
@@ -531,7 +601,7 @@ function formatTime(value: string): string {
   height: 30px;
   place-items: center;
   color: var(--console-text-muted);
-  background: var(--console-surface-subtle);
+  background: var(--console-neutral-soft);
   border-radius: 8px;
   font-size: 11px;
   font-weight: 700;
@@ -766,6 +836,59 @@ select {
   margin: 0 0 16px;
   padding: 0;
   list-style: none;
+}
+
+.snapshot-state {
+  display: grid;
+  gap: 5px;
+  min-height: 126px;
+  margin-bottom: 14px;
+  padding: 18px;
+  place-content: center;
+  color: var(--console-text-secondary);
+  background: var(--console-surface-subtle);
+  border: 1px dashed var(--console-border-strong);
+  border-radius: 10px;
+  text-align: center;
+}
+
+.snapshot-state.permission {
+  color: var(--console-danger);
+  background: var(--console-danger-soft);
+  border-color: var(--console-danger);
+}
+
+.snapshot-state span {
+  font-size: 12px;
+}
+
+.legacy-chain {
+  margin-bottom: 14px;
+  padding: 11px;
+  background: var(--console-warning-soft);
+  border: 1px solid rgba(213, 155, 42, 0.38);
+  border-radius: 10px;
+}
+
+.legacy-note {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin-bottom: 10px;
+}
+
+.legacy-note > span {
+  color: var(--console-text-secondary);
+  font-size: 11px;
+  line-height: 1.45;
+}
+
+.legacy-chain .timeline {
+  margin-bottom: 0;
+}
+
+.legacy-chain .timeline li {
+  background: var(--console-card-bg);
 }
 
 .timeline li {

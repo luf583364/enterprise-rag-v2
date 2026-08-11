@@ -1,0 +1,4 @@
+interface:
+  display_name: "Governed Consulting Analysis"
+  short_description: "Create evidence-bound consulting analysis candidates"
+  default_prompt: "Use $consulting-analysis to turn this governed Analysis input into structured candidates for deterministic verification."

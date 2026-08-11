@@ -24,6 +24,12 @@ _NON_ALNUM_RE = re.compile(r"[^A-Za-z0-9]+")
 
 T = TypeVar("T")
 
+# Exact governed identifiers describe a bounded logical row set, not a semantic
+# top-k sample. Keep the cap explicit so complete small tables remain complete
+# without permitting an unbounded scan to enter answer context.
+MAX_IDENTIFIER_MATCHES = 50
+MAX_IDENTIFIER_CONTEXT_TOKENS = 16_000
+
 
 def extract_identifiers(text: str) -> tuple[str, ...]:
     """Return normalized, ordered lexical anchors from an arbitrary query."""

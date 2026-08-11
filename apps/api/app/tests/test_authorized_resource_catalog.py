@@ -111,6 +111,43 @@ def test_catalog_projects_only_scope_grant_knowledge_bases() -> None:
     assert "kb-hidden" not in projection
 
 
+def test_primary_catalog_excludes_resources_without_an_active_index_version() -> None:
+    descriptors = AuthorizedResourceCatalog().build(
+        grant=_grant(),
+        registry=_registry(),
+        knowledge_bases=(
+            _kb("kb-contract", "合同制度"),
+            _kb("kb-procurement", "采购制度"),
+        ),
+        release_id="release-1",
+        index_versions_by_kb={
+            "kb-contract": "contract-v3",
+            "kb-procurement": "unavailable",
+        },
+        require_active_index_versions=True,
+    )
+
+    assert tuple(item.resource_id for item in descriptors) == ("kb-contract",)
+
+
+def test_primary_catalog_fails_closed_when_every_index_is_unavailable() -> None:
+    with pytest.raises(ResourceCatalogError, match="RESOURCE_CATALOG_INDEX_NOT_READY"):
+        AuthorizedResourceCatalog().build(
+            grant=_grant(),
+            registry=_registry(),
+            knowledge_bases=(
+                _kb("kb-contract", "合同制度"),
+                _kb("kb-procurement", "采购制度"),
+            ),
+            release_id="release-1",
+            index_versions_by_kb={
+                "kb-contract": "unavailable",
+                "kb-procurement": "unavailable",
+            },
+            require_active_index_versions=True,
+        )
+
+
 def test_catalog_fails_closed_when_grant_source_does_not_bind_kb() -> None:
     descriptors = AuthorizedResourceCatalog().build(
         grant=_grant(authorized_source_ids=("knowledge-hidden",)),

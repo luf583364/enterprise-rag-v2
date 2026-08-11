@@ -19,6 +19,8 @@ venv/
 **/.pytest_local_tmp_*/
 .pytest_codex_*/
 **/.pytest_codex_*/
+.pytest_report_skill_visual_audit_*/
+**/.pytest_report_skill_visual_audit_*/
 .pytest-*/
 **/.pytest-*/
 .mypy_cache/
@@ -40,6 +42,8 @@ dist/
 /.tmp/
 **/.tmp/
 **/test-results/
+/artifacts/showcase/
+/.tools/
 
 # manual-validation artifacts (phase reports reference them; contents stay local)
 /tmp/

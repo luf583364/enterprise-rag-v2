@@ -1,0 +1,4 @@
+interface:
+  display_name: "Enterprise Report Delivery"
+  short_description: "Plan governed enterprise report presentation"
+  default_prompt: "Use $deliver-enterprise-report to plan a governed report from this deliverable Analysis output and Citation Catalog."

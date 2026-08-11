@@ -290,6 +290,54 @@ def test_p2_2_badcase_review_patch_and_terminal_status(monkeypatch: pytest.Monke
         app.dependency_overrides.clear()
 
 
+def test_legacy_badcase_list_redacts_governed_review_metadata(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from datetime import UTC, datetime
+
+    from app.application.container import Container, get_container
+    from app.domain.observability.badcase import BadCaseStore
+    from app.domain.observability.badcase_review_link import (
+        BADCASE_REVIEW_METADATA_KEY,
+        BadCaseReviewLinkV1,
+    )
+
+    store = BadCaseStore()
+    case = store.capture_pending(
+        "受治理复核不应泄漏 reviewer",
+        metadata={"source_request_id": "request-legacy-redaction"},
+    )
+    now = datetime(2026, 8, 11, 8, 0, tzinfo=UTC)
+    store.save_governed_review(
+        case.case_id,
+        review=BadCaseReviewLinkV1(
+            case_id=case.case_id,
+            request_id="request-legacy-redaction",
+            revision=1,
+            label="reviewed",
+            target_module="retrieval",
+            reviewer_actor_id="private-admin-actor",
+            created_at=now,
+            updated_at=now,
+        ),
+        expected_revision=None,
+    )
+    container = Container()
+    container.badcase_store = store
+    _obs_env(monkeypatch)
+    app.dependency_overrides[get_container] = lambda: container
+    try:
+        response = client.get("/api/observability/badcases?status=pending")
+
+        assert response.status_code == 200
+        body = next(item for item in response.json() if item["case_id"] == case.case_id)
+        assert BADCASE_REVIEW_METADATA_KEY not in body["metadata"]
+        assert "private-admin-actor" not in str(body)
+        assert body["metadata"]["target_module"] == "retrieval"
+    finally:
+        app.dependency_overrides.clear()
+
+
 def test_p2_4_reject_badcase(monkeypatch: pytest.MonkeyPatch) -> None:
     """capture → POST /badcases/{id}/reject (with key) → status=rejected,
     excluded from status=pending listing; promote on a rejected case 409s.

@@ -27,6 +27,7 @@ from app.application.answer_service import (
     AnswerResult,
     AnswerService,
     AnswerStream,
+    AuthorizedResourceRetrievalError,
     has_evidence_answer_conflict,
     query_with_resolved_period,
 )
@@ -113,6 +114,7 @@ from app.domain.query_routing.query_envelope import QueryEnvelope
 from app.domain.query_routing.route_plan import ClarificationRequest
 from app.domain.query.classifier import QueryClass, _wants_model_grade_enumeration, classify_query
 from app.domain.retrieval.evidence import EvidencePack
+from app.domain.retrieval.identifiers import extract_identifiers
 from app.domain.routing.router import RouteDecision, decide_route
 from app.schemas.chat import ChatRequest, ChatResponse
 from app.schemas.events import (
@@ -1573,8 +1575,32 @@ async def run_chat_stream(
             code=exc.code.lower(),
             message="文档证据未通过主链治理，未生成未验证答案。",
         )
+    except AuthorizedResourceRetrievalError as exc:
+        query_log.refused = True
+        query_log.reason_codes = list(
+            dict.fromkeys((*query_log.reason_codes, exc.code))
+        )
+        _record_lineage(
+            lineage,
+            "legacy.execution.adapted",
+            LineageProjection(
+                schema="legacy_execution",
+                count=exc.failed_resource_count,
+                reason="STAGE_FAILED",
+                status="error",
+            ),
+        )
+        yield ErrorEvent(
+            code=exc.code.lower(),
+            message="授权知识资源暂时无法检索，请稍后重试。",
+        )
     except Exception as exc:  # pragma: no cover - exact failure source varies by phase
         query_log.refused = True
+        logger.exception(
+            "chat pipeline failed request_id=%s error_type=%s",
+            request_id,
+            type(exc).__name__,
+        )
         _record_lineage(
             lineage,
             "legacy.execution.adapted",
@@ -1584,7 +1610,10 @@ async def run_chat_stream(
                 status="error",
             ),
         )
-        yield ErrorEvent(code="chat_pipeline_error", message=str(exc))
+        yield ErrorEvent(
+            code="chat_pipeline_error",
+            message="请求处理失败，请稍后重试并向管理员提供请求 ID。",
+        )
 
     done_event = DoneEvent(
         request_id=request_id, latency_ms=int((time.monotonic() - started) * 1000)
@@ -2671,14 +2700,22 @@ async def _run_doc_answer(
                     result.evidence,
                     int((time.monotonic() - capability_started) * 1000),
                 )
-    except Exception:
+    except Exception as exc:
+        attributes: dict[str, Any] = {"status": "error"}
+        if isinstance(exc, AuthorizedResourceRetrievalError):
+            attributes.update(
+                {
+                    "failure_code": exc.code,
+                    "failed_resource_count": exc.failed_resource_count,
+                }
+            )
         _finish_span(
             span_sink,
             request_id=request_id,
             name="chat.retrieval",
             start_ts=span_start_ts,
             started=span_started,
-            attributes={"status": "error"},
+            attributes=attributes,
             release_id=release_id,
             status="error",
         )
@@ -3121,6 +3158,11 @@ async def _decompose_if_multi(decomposer: QuestionDecomposer | None, query: str)
     for an LLM call; the decomposer runs in a thread since GLM I/O is blocking.
     Any failure degrades to the single-question path."""
 
+    # Exact identifiers are governed lexical anchors. Splitting the query can
+    # drop that anchor from one or every model-produced sub-question, turning
+    # an exact lookup into an unrelated semantic-neighbour search.
+    if extract_identifiers(query):
+        return [query]
     # A 型号/牌号 enumeration is answered wholesale by one aggregated table, so
     # splitting "…型号…，…牌号…" would only duplicate the same table twice.
     if _wants_model_grade_enumeration(query):

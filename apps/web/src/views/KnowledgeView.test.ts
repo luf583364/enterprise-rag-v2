@@ -2,6 +2,29 @@ import { describe, expect, it } from "vitest";
 
 import source from "./KnowledgeView.vue?raw";
 
+describe("KnowledgeView truthful knowledge-space states", () => {
+  it("renders only knowledge spaces returned by the admin store", () => {
+    const knowledgeSpaces = source.match(
+      /const knowledgeSpaces = computed<KnowledgeSpace\[\]>\(\(\) => \{[\s\S]*?^\}\);/m,
+    )?.[0] ?? "";
+
+    expect(knowledgeSpaces).toContain("return store.kbs.map");
+    expect(source).not.toContain("demoSpaces");
+    expect(source).not.toContain('kb_id: "test-database"');
+    expect(source).not.toContain('kb_id: "public-knowledge"');
+    expect(source).not.toContain("kb.demo");
+  });
+
+  it("distinguishes loading, empty, and failed results without substituting examples", () => {
+    expect(source).toContain('class="empty-overview"');
+    expect(source).toContain('aria-live="polite"');
+    expect(source).toContain("正在读取知识库");
+    expect(source).toContain("知识库列表加载失败");
+    expect(source).toContain("当前还没有知识库");
+    expect(source).toContain("不会使用示例空间替代真实结果");
+  });
+});
+
 describe("KnowledgeView file retrieval switch", () => {
   it("renders the enable control as a switch bound to toggleEnabled", () => {
     expect(source).toContain('class="enable-switch"');

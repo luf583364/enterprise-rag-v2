@@ -10,3 +10,4 @@ export * from "./analysis-shadow-evaluation";
 export * from "./analysis-output";
 export * from "./delivery";
 export * from "./answer-view-model";
+export * from "./operation-snapshot";

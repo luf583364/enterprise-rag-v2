@@ -8,7 +8,12 @@
     "build": "vue-tsc -b && vite build",
     "preview": "vite preview",
     "test": "vitest run",
-    "lint": "eslint . --ext .vue,.ts"
+    "lint": "eslint . --ext .vue,.ts",
+    "showcase:preflight": "playwright test --config playwright.showcase.config.ts --grep @preflight",
+    "showcase:record": "playwright test --config playwright.showcase.config.ts --grep @record",
+    "showcase:tour": "playwright test --config playwright.showcase.config.ts --grep @tour",
+    "showcase:test": "vitest run --config vitest.showcase.config.ts",
+    "showcase:assets": "node ../../scripts/showcase/generate_showcase_assets.ts"
   },
   "dependencies": {
     "@lucide/vue": "^1.23.0",
@@ -19,6 +24,7 @@
     "vue-router": "^4.3.0"
   },
   "devDependencies": {
+    "@playwright/test": "1.61.1",
     "@types/node": "^20.19.43",
     "@vitejs/plugin-vue": "^5.0.0",
     "@vue/eslint-config-typescript": "^14.0.0",

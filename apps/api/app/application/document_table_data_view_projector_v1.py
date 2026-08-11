@@ -62,6 +62,7 @@ class DocumentTableDataViewProjectorV1:
             VerifiedDataRowV1(
                 row_id=(
                     "document-table-row-"
+                    f"{ordinal:04d}-"
                     f"{canonical_sha256({'table_id': projection.table_id, 'row_id': row.row_id})[:20]}"
                 ),
                 cells=tuple(
@@ -74,7 +75,7 @@ class DocumentTableDataViewProjectorV1:
                     for column_id, value in zip(column_ids, row.cells, strict=True)
                 ),
             )
-            for row in rows
+            for ordinal, row in enumerate(rows, start=1)
         )
         view_fingerprint = {
             "file_id": projection.file_id,

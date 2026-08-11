@@ -7,6 +7,7 @@ without waiting for a full completion first.
 
 from __future__ import annotations
 
+import logging
 import re
 from collections.abc import Iterator, Mapping
 from dataclasses import dataclass, field
@@ -23,7 +24,12 @@ from app.domain.context.assembly import (
 )
 from app.domain.generation.generator import ExtractiveGenerator, Generator
 from app.domain.generation.grounded_prompt import build_grounded_prompt
-from app.domain.retrieval.identifiers import extract_identifiers, identifier_match_fraction
+from app.domain.retrieval.identifiers import (
+    MAX_IDENTIFIER_CONTEXT_TOKENS,
+    MAX_IDENTIFIER_MATCHES,
+    extract_identifiers,
+    identifier_match_fraction,
+)
 from app.domain.retrieval.evidence import EvidenceItem, EvidencePack
 from app.domain.tokens.budget import (
     GenerationBudget,
@@ -33,6 +39,34 @@ from app.domain.tokens.budget import (
 from app.domain.tokens.estimator import estimate_tokens
 
 _DEFAULT_EVIDENCE_BUDGET_TOKENS = 16000
+logger = logging.getLogger(__name__)
+
+
+class AuthorizedResourceRetrievalError(RuntimeError):
+    """Safe aggregate failure for one bounded multi-resource retrieval.
+
+    The public string contains only a stable code. Resource identifiers and
+    backend exception messages remain internal so an SSE error cannot leak
+    physical topology, credentials, or provider response bodies.
+    """
+
+    code = "AUTHORIZED_RESOURCE_RETRIEVAL_UNAVAILABLE"
+
+    def __init__(
+        self,
+        *,
+        failed_resource_ids: tuple[str, ...],
+        failure_types: tuple[str, ...],
+    ) -> None:
+        if not failed_resource_ids or len(failed_resource_ids) != len(failure_types):
+            raise ValueError("resource retrieval failures must be non-empty and aligned")
+        self.failed_resource_ids = failed_resource_ids
+        self.failure_types = failure_types
+        super().__init__(self.code)
+
+    @property
+    def failed_resource_count(self) -> int:
+        return len(self.failed_resource_ids)
 
 
 class AnswerResult(BaseModel):
@@ -285,7 +319,7 @@ class AnswerService:
     ) -> EvidencePack:
         normalized = tuple(dict.fromkeys(item.strip() for item in resource_ids if item.strip()))
         packs: list[tuple[str, EvidencePack]] = []
-        failed: list[str] = []
+        failed: list[tuple[str, str]] = []
         for resource_id in normalized:
             try:
                 pack = self._retrieval.retrieve(
@@ -296,14 +330,22 @@ class AnswerService:
                     period_end=period_end,
                 )
                 packs.append((resource_id, pack))
-            except Exception:
-                failed.append(resource_id)
+            except Exception as exc:
+                failure_type = type(exc).__name__
+                failed.append((resource_id, failure_type))
+                logger.warning(
+                    "authorized resource retrieval failed error_type=%s",
+                    failure_type,
+                )
         if failed and not packs:
-            raise RuntimeError("AUTHORIZED_RESOURCE_RETRIEVAL_UNAVAILABLE")
+            raise AuthorizedResourceRetrievalError(
+                failed_resource_ids=tuple(resource_id for resource_id, _ in failed),
+                failure_types=tuple(failure_type for _, failure_type in failed),
+            )
         return merge_evidence_packs(
             query,
             tuple(packs),
-            failed_resource_ids=tuple(failed),
+            failed_resource_ids=tuple(resource_id for resource_id, _ in failed),
         )
 
     def _prepare_prompt(
@@ -357,6 +399,11 @@ class AnswerService:
                 query_policy=self._query_policy,
                 context=self._context_config,
             )
+            if extract_identifiers(resolved_query):
+                configured_budget = max(
+                    configured_budget,
+                    MAX_IDENTIFIER_CONTEXT_TOKENS,
+                )
             evidence_budget = min(configured_budget, available_for_evidence)
             blocks = [
                 AtomicContextBlockV1(
@@ -466,12 +513,20 @@ def merge_evidence_packs(
     ranked = sorted(
         deduplicated.values(),
         key=lambda entry: (
+            -identifier_match_fraction(query, entry[1].text),
             -entry[1].score,
             resource_order.get(entry[1].kb_id, len(resource_order)),
             entry[0],
         ),
     )
-    items = [item for _, item in ranked[:max_items]]
+    exact_match_count = sum(
+        1 for _, item in ranked if identifier_match_fraction(query, item.text) > 0
+    )
+    effective_max_items = max(
+        max_items,
+        min(MAX_IDENTIFIER_MATCHES, exact_match_count),
+    )
+    items = [item for _, item in ranked[:effective_max_items]]
     searched_ids = [resource_id for resource_id, _ in resource_packs]
     searched_ids.extend(
         resource_id for resource_id in failed_resource_ids if resource_id not in searched_ids
@@ -502,7 +557,7 @@ def merge_evidence_packs(
         context_default_top_n=sum(pack.context_default_top_n for pack in packs),
         context_selected_count=len(items),
         context_dropped_count=sum(pack.context_dropped_count for pack in packs)
-        + max(0, len(ranked) - max_items),
+        + max(0, len(ranked) - effective_max_items),
         context_tokens=sum(pack.context_tokens for pack in packs),
         context_selection_mode=(
             "multi_resource"

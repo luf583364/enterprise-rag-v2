@@ -1,7 +1,7 @@
 import { createPinia, setActivePinia } from "pinia";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { useAuthStore } from "@/stores/auth";
+import { AUTH_SESSION_HINT_KEY, useAuthStore } from "@/stores/auth";
 
 const admin = {
   user_id: "user-1",
@@ -22,6 +22,7 @@ const admin = {
 describe("database-backed authentication store", () => {
   beforeEach(() => {
     setActivePinia(createPinia());
+    vi.stubGlobal("localStorage", memoryStorage());
   });
   afterEach(() => {
     vi.unstubAllGlobals();
@@ -37,6 +38,7 @@ describe("database-backed authentication store", () => {
     expect(auth.user?.username).toBe("admin");
     expect(auth.isAdmin).toBe(true);
     expect(auth.authHeaders()).toEqual({});
+    expect(localStorage.getItem(AUTH_SESSION_HINT_KEY)).toBe("1");
     expect(fetchMock).toHaveBeenCalledWith(
       "/api/auth/login",
       expect.objectContaining({
@@ -48,6 +50,7 @@ describe("database-backed authentication store", () => {
   });
 
   it("treats an expired session as signed out without exposing an API key prompt", async () => {
+    localStorage.setItem(AUTH_SESSION_HINT_KEY, "1");
     vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ detail: "authentication required" }), { status: 401 })));
     const auth = useAuthStore();
 
@@ -56,9 +59,23 @@ describe("database-backed authentication store", () => {
     expect(auth.initialized).toBe(true);
     expect(auth.isAuthenticated).toBe(false);
     expect(auth.apiKey).toBe("");
+    expect(localStorage.getItem(AUTH_SESSION_HINT_KEY)).toBeNull();
+  });
+
+  it("does not probe the protected identity endpoint for a fresh anonymous browser", async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    const auth = useAuthStore();
+
+    await auth.initialize();
+
+    expect(auth.initialized).toBe(true);
+    expect(auth.isAuthenticated).toBe(false);
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it("does not abort the initial login route when the session probe is temporarily unavailable", async () => {
+    localStorage.setItem(AUTH_SESSION_HINT_KEY, "1");
     vi.stubGlobal("fetch", vi.fn(async () => Promise.reject(new TypeError("Failed to fetch"))));
     const auth = useAuthStore();
 
@@ -69,3 +86,17 @@ describe("database-backed authentication store", () => {
     expect(auth.error).toBe("暂时无法连接登录服务，请检查后端是否已启动后重试。");
   });
 });
+
+function memoryStorage(): Storage {
+  const values = new Map<string, string>();
+  return {
+    get length() {
+      return values.size;
+    },
+    clear: () => values.clear(),
+    getItem: (key) => values.get(key) ?? null,
+    key: (index) => [...values.keys()][index] ?? null,
+    removeItem: (key) => values.delete(key),
+    setItem: (key, value) => values.set(key, String(value)),
+  };
+}

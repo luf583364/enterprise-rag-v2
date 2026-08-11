@@ -1,0 +1,13 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>报表 Skill 离线视觉审计</title><style>
+:root{--bg:#f7f5ef;--surface:#fffefa;--border:#e1dccf;--text:#242621;--sub:#6f6f66;--brand:#2f6d55;--soft:#e8f2ee}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:14px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
+main{width:min(1080px,calc(100% - 40px));margin:64px auto}header{max-width:760px}header span,article>span{color:var(--brand);font-size:11px;font-weight:800;letter-spacing:.1em}
+h1{margin:10px 0 8px;font-size:34px}header p,article p{color:var(--sub)}section{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:32px}
+article{border:1px solid var(--border);border-radius:12px;background:var(--surface);padding:22px;box-shadow:0 12px 30px rgba(44,42,35,.05)}h2{margin:8px 0 4px;font-size:20px}
+nav{display:flex;flex-wrap:wrap;gap:8px;margin-top:22px}a{border:1px solid rgba(47,109,85,.28);border-radius:7px;background:var(--soft);padding:7px 11px;color:var(--brand);font-weight:750;text-decoration:none}
+footer{margin-top:24px;border-left:3px solid var(--brand);padding:10px 14px;color:var(--sub)}@media(max-width:760px){section{grid-template-columns:1fr}main{margin:32px auto}}
+</style></head><body><main><header><span>OFFLINE AUDIT BUNDLE</span><h1>报表 Skill 离线视觉审计</h1><p>三个样例均来自合成冻结快照，并通过项目现有正式渲染链生成。选择 HTML 查看页面，选择 PDF 检查打印分页，选择 XLSX 检查数据交付。</p></header>
+<section><article><span>01-complete</span><h2>完整数据</h2><p>审计全部章节、趋势图、结构表和证据追溯。</p><nav><a href="01-complete.html">HTML</a><a href="01-complete.pdf">PDF</a><a href="01-complete.xlsx">XLSX</a></nav></article><article><span>02-limited</span><h2>部分缺失</h2><p>审计缺失指标是否显式披露且没有被补造。</p><nav><a href="02-limited.html">HTML</a><a href="02-limited.pdf">PDF</a><a href="02-limited.xlsx">XLSX</a></nav></article><article><span>03-chart-degraded</span><h2>图表降级</h2><p>审计不适合的图表是否降级为可访问数据表。</p><nav><a href="03-chart-degraded.html">HTML</a><a href="03-chart-degraded.pdf">PDF</a><a href="03-chart-degraded.xlsx">XLSX</a></nav></article></section><footer>审计样例不连接生产数据库，不代表真实经营结果，也不表示 Skill 已接入运行时。</footer></main></body></html>

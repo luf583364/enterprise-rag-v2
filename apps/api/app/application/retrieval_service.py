@@ -16,7 +16,10 @@ from app.domain.retrieval.planner import RetrievalPlanner
 from app.domain.retrieval.policy import RetrievalPolicy
 from app.domain.retrieval.rerank import NoopReranker, Reranker
 from app.domain.retrieval.selection import CoverageSelector, source_count
-from app.domain.retrieval.identifiers import prioritize_identifier_matches
+from app.domain.retrieval.identifiers import (
+    MAX_IDENTIFIER_CONTEXT_TOKENS,
+    prioritize_identifier_matches,
+)
 
 
 class RetrievalService:
@@ -97,12 +100,17 @@ class RetrievalService:
         )
         retrieved = list(pack.items)
         rerank_input = self._selector.for_rerank(retrieved, budget)
+        identifier_context_tokens = max(
+            budget.max_context_tokens,
+            MAX_IDENTIFIER_CONTEXT_TOKENS,
+        )
         if self._identifier_hybrid_enabled:
             rerank_input = self._selector.with_complete_identifier_rows(
                 query,
                 retrieved,
                 rerank_input,
                 budget,
+                max_tokens=identifier_context_tokens,
             )
         rerank_candidates = getattr(self._reranker, "rerank_candidates", None)
         reranked = (
@@ -121,9 +129,13 @@ class RetrievalService:
         if self._identifier_hybrid_enabled:
             completed = self._selector.with_complete_identifier_rows(
                 query,
-                reranked,
+                # The reranker may return only its semantic top-n. Deterministic
+                # exact identifiers outrank that model budget, so completeness
+                # must be restored from the governed retrieved candidate set.
+                retrieved,
                 selected,
                 budget,
+                max_tokens=identifier_context_tokens,
             )
             identifier_rows_completed = len(completed.items) > len(selected.items)
             selected = completed

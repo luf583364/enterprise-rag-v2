@@ -527,11 +527,11 @@ def test_flag_and_retention_are_synchronized_across_all_config_surfaces() -> Non
         "max_duration_ms": 15_000,
     }
     if root_env is not None:
-        assert f"{_FLAG_ENV}=false" in root_env
-        assert f"{_SHADOW_FLAG_ENV}=false" in root_env
-        assert f"{_ANALYSIS_SHADOW_FLAG_ENV}=false" in root_env
+        assert f"{_FLAG_ENV}=true" in root_env
+        assert f"{_SHADOW_FLAG_ENV}=true" in root_env
+        assert f"{_ANALYSIS_SHADOW_FLAG_ENV}=true" in root_env
         assert f"{_ANALYSIS_DIRECTIVE_FLAG_ENV}=true" in root_env
-        assert f"{_ANALYSIS_REVIEW_FLAG_ENV}=false" in root_env
+        assert f"{_ANALYSIS_REVIEW_FLAG_ENV}=true" in root_env
         assert f"{_DELIVERY_FLAG_ENV}=true" in root_env
         assert f"{_DELIVERY_SSE_FLAG_ENV}=false" in root_env
         assert f"{_DOCUMENT_PRIMARY_FLAG_ENV}=true" in root_env
@@ -543,11 +543,11 @@ def test_flag_and_retention_are_synchronized_across_all_config_surfaces() -> Non
         assert "ANALYSIS_SHADOW_MAX_COMPARISON_CELLS=4096" in root_env
         assert "ANALYSIS_SHADOW_MAX_DURATION_MS=15000" in root_env
     if local_yaml is not None:
-        assert local_yaml["feature_flags"][_FLAG_FIELD] is False
-        assert local_yaml["feature_flags"][_SHADOW_FLAG_FIELD] is False
-        assert local_yaml["feature_flags"][_ANALYSIS_SHADOW_FLAG_FIELD] is False
+        assert local_yaml["feature_flags"][_FLAG_FIELD] is True
+        assert local_yaml["feature_flags"][_SHADOW_FLAG_FIELD] is True
+        assert local_yaml["feature_flags"][_ANALYSIS_SHADOW_FLAG_FIELD] is True
         assert local_yaml["feature_flags"][_ANALYSIS_DIRECTIVE_FLAG_FIELD] is True
-        assert local_yaml["feature_flags"][_ANALYSIS_REVIEW_FLAG_FIELD] is False
+        assert local_yaml["feature_flags"][_ANALYSIS_REVIEW_FLAG_FIELD] is True
         assert local_yaml["feature_flags"][_DELIVERY_FLAG_FIELD] is True
         assert local_yaml["feature_flags"][_DELIVERY_SSE_FLAG_FIELD] is False
         assert local_yaml["feature_flags"][_DOCUMENT_PRIMARY_FLAG_FIELD] is True

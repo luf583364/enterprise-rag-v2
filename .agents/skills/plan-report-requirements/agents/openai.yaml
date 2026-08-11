@@ -1,0 +1,4 @@
+interface:
+  display_name: "Plan Report Requirements"
+  short_description: "Plan bounded evidence needs for authorized reports"
+  default_prompt: "Use $plan-report-requirements to turn this authorized report goal into bounded data requirements."

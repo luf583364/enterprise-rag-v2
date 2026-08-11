@@ -4,6 +4,10 @@ import { computed, ref } from "vue";
 import { identityApi, IdentityApiError } from "@/api/identity";
 import type { IdentityUser } from "@/types/identity";
 
+// This is only a probe hint. The HttpOnly cookie and backend remain the
+// authentication source of truth; the value contains no identity or token.
+export const AUTH_SESSION_HINT_KEY = "enterprise-rag-v2:session-present";
+
 export const useAuthStore = defineStore("auth", () => {
   const user = ref<IdentityUser | null>(null);
   const initialized = ref(false);
@@ -21,13 +25,23 @@ export const useAuthStore = defineStore("auth", () => {
 
   async function initialize(force = false): Promise<void> {
     if (initialized.value && !force) return;
+    if (!force && !hasSessionHint()) {
+      user.value = null;
+      error.value = "";
+      initialized.value = true;
+      loading.value = false;
+      return;
+    }
     loading.value = true;
     error.value = "";
     try {
       user.value = await identityApi.me();
+      rememberSessionHint();
     } catch (caught) {
       user.value = null;
-      if (!(caught instanceof IdentityApiError) || caught.status !== 401) {
+      if (caught instanceof IdentityApiError && caught.status === 401) {
+        forgetSessionHint();
+      } else {
         error.value = "暂时无法连接登录服务，请检查后端是否已启动后重试。";
       }
     } finally {
@@ -43,6 +57,7 @@ export const useAuthStore = defineStore("auth", () => {
       const result = await identityApi.login(username, password);
       user.value = result.user;
       initialized.value = true;
+      rememberSessionHint();
       return result.user;
     } catch (caught) {
       error.value = loginErrorMessage(caught);
@@ -64,6 +79,7 @@ export const useAuthStore = defineStore("auth", () => {
     user.value = null;
     apiKey.value = "";
     initialized.value = true;
+    forgetSessionHint();
   }
 
   function setApiKey(value: string): void {
@@ -98,6 +114,26 @@ export const useAuthStore = defineStore("auth", () => {
     authHeaders,
   };
 });
+
+function hasSessionHint(): boolean {
+  return sessionHintStorage()?.getItem(AUTH_SESSION_HINT_KEY) === "1";
+}
+
+function rememberSessionHint(): void {
+  sessionHintStorage()?.setItem(AUTH_SESSION_HINT_KEY, "1");
+}
+
+function forgetSessionHint(): void {
+  sessionHintStorage()?.removeItem(AUTH_SESSION_HINT_KEY);
+}
+
+function sessionHintStorage(): Storage | null {
+  try {
+    return typeof globalThis.localStorage === "undefined" ? null : globalThis.localStorage;
+  } catch {
+    return null;
+  }
+}
 
 function loginErrorMessage(caught: unknown): string {
   if (caught instanceof IdentityApiError) {

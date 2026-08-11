@@ -64,12 +64,13 @@ const primaryIcons: Record<PrimaryNavigationIcon, Component> = {
 // unified dialogue pool at whichever session ends up active. Auth-only pages skip
 // this because the session API is workspace state and may be stubbed as 501.
 watch(
-  isAuthRoute,
-  (authOnly) => {
-    if (authOnly) {
+  [isAuthRoute, () => auth.isAuthenticated],
+  ([authOnly, authenticated]) => {
+    if (authOnly || !authenticated) {
       return;
     }
     void sessionsStore.ensureHydrated().then(() => {
+      if (!sessionsStore.isPersistedSession(sessionsStore.activeDialogueSessionId)) return;
       dialogueStore.selectSession(sessionsStore.activeDialogueSessionId);
     });
   },

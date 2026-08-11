@@ -11,10 +11,12 @@ semantics invented here.
 
 from __future__ import annotations
 
+import re
 from collections.abc import Callable
 from dataclasses import dataclass
 
 from app.domain.retrieval.evidence import EvidenceItem, EvidencePack
+from app.domain.retrieval.identifiers import MAX_IDENTIFIER_MATCHES
 from app.domain.table_facts.models import TableFact
 from app.domain.table_facts.repository import TableFactRepository
 from app.infrastructure.vector.base import ScoredRecord, VectorStore
@@ -81,20 +83,21 @@ class RetrievalPlanner:
         where: dict[str, object] = {"kb_id": kb_id, "enabled": True}
         where.update(_validated_metadata_filter(metadata_filter))
         index_binding = self._resolve_index_binding(kb_id)
-        scored = self._vector.query(
+        exact: list[ScoredRecord] = []
+        if self._identifier_hybrid_enabled:
+            exact = self._vector.query_identifiers(
+                index_binding.collection,
+                query,
+                top_k=max(top_k, MAX_IDENTIFIER_MATCHES),
+                where=where,
+            )
+            exact.sort(key=_identifier_source_order_key)
+        scored = exact or self._vector.query(
             index_binding.collection,
             query,
             top_k=top_k,
             where=where,
         )
-        if self._identifier_hybrid_enabled:
-            exact = self._vector.query_identifiers(
-                index_binding.collection,
-                query,
-                top_k=top_k,
-                where=where,
-            )
-            scored = _merge_scored(exact, scored, top_k=top_k)
         items.extend(_evidence_from_chunk(s) for s in scored)
 
         return EvidencePack(
@@ -132,21 +135,6 @@ class RetrievalPlanner:
         )
 
 
-def _merge_scored(
-    preferred: list[ScoredRecord], semantic: list[ScoredRecord], *, top_k: int
-) -> list[ScoredRecord]:
-    merged: list[ScoredRecord] = []
-    seen: set[str] = set()
-    for item in [*preferred, *semantic]:
-        if item.record.id in seen:
-            continue
-        seen.add(item.record.id)
-        merged.append(item)
-        if len(merged) >= top_k:
-            break
-    return merged
-
-
 _ALLOWED_METADATA_FILTERS = {
     "product_master_id",
     "document_validity_status",
@@ -154,6 +142,32 @@ _ALLOWED_METADATA_FILTERS = {
     "file_name_contains_any",
     "document_date_range",
 }
+
+_NATURAL_PART_RE = re.compile(r"(\d+)")
+
+
+def _identifier_source_order_key(item: ScoredRecord) -> tuple[object, ...]:
+    """Keep equally exact structured matches in deterministic source-row order."""
+
+    metadata = item.record.metadata
+    source_row = str(
+        metadata.get("row_id") or metadata.get("source_span") or item.record.id
+    )
+    return (
+        -item.score,
+        str(metadata.get("file_id") or ""),
+        str(metadata.get("table_id") or ""),
+        _natural_key(source_row),
+        item.record.id,
+    )
+
+
+def _natural_key(value: str) -> tuple[tuple[int, int | str], ...]:
+    return tuple(
+        (0, int(part)) if part.isdigit() else (1, part)
+        for part in _NATURAL_PART_RE.split(value.casefold())
+        if part
+    )
 
 
 def _validated_metadata_filter(value: dict[str, object] | None) -> dict[str, object]:

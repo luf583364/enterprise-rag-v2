@@ -2,10 +2,14 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import anyio
+import pytest
 import yaml
 
+from app.application.chat_service import _decompose_if_multi
 from app.application.retrieval_service import RetrievalService
 from app.core.config import FeatureFlags
+from app.domain.query.classifier import classify_query
 from app.domain.retrieval.identifiers import extract_identifiers
 from app.domain.retrieval.planner import RetrievalPlanner
 from app.domain.table_facts.repository import InMemoryTableFactRepository
@@ -29,6 +33,24 @@ class _ReverseReranker:
     def rerank(self, query, items):
         del query
         return list(reversed(items))
+
+
+class _TopTwentyReranker:
+    def rerank(self, query, items):
+        del query
+        return list(items[:20])
+
+    def rerank_candidates(self, query, items):
+        return self.rerank(query, items)
+
+
+class _UnavailableQueryEmbedder:
+    def embed_documents(self, texts: list[str]) -> list[list[float]]:
+        return [[1.0, 0.0] for _ in texts]
+
+    def embed_query(self, text: str) -> list[float]:
+        del text
+        raise RuntimeError("semantic embedding unavailable")
 
 
 def _planner(*, enabled: bool) -> RetrievalPlanner:
@@ -85,6 +107,132 @@ def test_identifier_constraint_survives_provider_reranking() -> None:
     assert pack.items[0].file_id == "standard-file"
 
 
+def test_exact_identifier_does_not_depend_on_semantic_embedding() -> None:
+    store = InMemoryVectorStore(_UnavailableQueryEmbedder())
+    store.upsert(
+        "kb_default",
+        [
+            VectorRecord(
+                id="exact-contract",
+                text="合同号=HT0862603030006; 牌号=T03; 销售总额 USD=129500",
+                metadata={"kb_id": "xlsx", "file_id": "purchase", "enabled": True},
+            )
+        ],
+    )
+    planner = RetrievalPlanner(
+        InMemoryTableFactRepository(),
+        store,
+        collection="kb_default",
+        identifier_hybrid_enabled=True,
+    )
+
+    pack = planner.plan("查询合同号 HT0862603030006", "xlsx", top_k=5)
+
+    assert [item.file_id for item in pack.items] == ["purchase"]
+
+
+@pytest.mark.parametrize("target", ["T03", "Y40"])
+def test_exact_identifier_rows_are_complete_and_source_ordered_beyond_semantic_top_k(
+    target: str,
+) -> None:
+    store = InMemoryVectorStore()
+    records = [
+        VectorRecord(
+            id=f"sales-row-{row_number}",
+            text=(
+                "headers: 牌号 / 数量 / 交期\n"
+                f"row: 牌号={target}; 数量={row_number}; 交期=46173"
+            ),
+            metadata={
+                "kb_id": "xlsx",
+                "file_id": "purchase",
+                "table_id": "purchase:Sheet1",
+                "row_id": f"r{row_number}",
+                "enabled": True,
+            },
+        )
+        for row_number in range(1, 20)
+    ]
+    records.append(
+        VectorRecord(
+            id="semantic-neighbour",
+            text="headers: 牌号 / 数量\nrow: 牌号=OTHER99; 数量=999",
+            metadata={
+                "kb_id": "xlsx",
+                "file_id": "purchase",
+                "table_id": "purchase:Sheet1",
+                "row_id": "r20",
+                "enabled": True,
+            },
+        )
+    )
+    store.upsert("kb_default", records)
+    planner = RetrievalPlanner(
+        InMemoryTableFactRepository(),
+        store,
+        collection="kb_default",
+        identifier_hybrid_enabled=True,
+    )
+
+    pack = planner.plan(f"查询牌号 {target} 的订单记录", "xlsx", top_k=15)
+
+    assert len(pack.items) == 19
+    assert [item.row_id for item in pack.items] == [f"r{row}" for row in range(1, 20)]
+    assert all(f"牌号={target}" in item.text for item in pack.items)
+
+
+def test_exact_identifier_row_set_uses_bounded_complete_context_budget() -> None:
+    store = InMemoryVectorStore()
+    store.upsert(
+        "kb_default",
+        [
+            VectorRecord(
+                id=f"sales-row-{row_number}",
+                text=(
+                    "headers: 牌号 / 数量 / 成交方式 / 备注 / 交期\n"
+                    f"row: 牌号=Y40; 数量={row_number}; 成交方式=FOB宁波; "
+                    f"备注={'已上传交单资料' * 40}; 交期=46173"
+                ),
+                metadata={
+                    "kb_id": "xlsx",
+                    "file_id": "purchase",
+                    "table_id": "purchase:Sheet1",
+                    "row_id": f"r{row_number}",
+                    "enabled": True,
+                },
+            )
+            for row_number in range(1, 37)
+        ],
+    )
+    planner = RetrievalPlanner(
+        InMemoryTableFactRepository(),
+        store,
+        collection="kb_default",
+        identifier_hybrid_enabled=True,
+    )
+    service = RetrievalService(
+        planner,
+        reranker=_TopTwentyReranker(),
+        query_policy={
+            "list": {
+                "candidate_k": 15,
+                "rerank_top_n": 8,
+                "context_top_n": 4,
+                "max_context_tokens": 6000,
+            }
+        },
+        context_config={"default_top_n": 4, "max_context_tokens": 6000},
+        identifier_hybrid_enabled=True,
+    )
+
+    pack = service.retrieve("查询牌号 Y40 的订单记录，输出数量、成交方式和交期", "xlsx")
+
+    assert len(pack.items) == 36
+    assert pack.context_tokens > 6000
+    assert [item.row_id for item in pack.items] == [f"r{row}" for row in range(1, 37)]
+    assert pack.context_selection_mode == "identifier_complete_rows"
+
+
 def test_identifier_hybrid_flag_defaults_off_and_local_profile_enables_it(monkeypatch) -> None:
     monkeypatch.delenv("FF_V2_IDENTIFIER_HYBRID_RETRIEVAL", raising=False)
     assert FeatureFlags(_env_file=None).identifier_hybrid_retrieval is False
@@ -100,3 +248,27 @@ def test_identifier_hybrid_flag_defaults_off_and_local_profile_enables_it(monkey
     assert example["feature_flags"]["identifier_hybrid_retrieval"] is False
     if local is not None:
         assert local["feature_flags"]["identifier_hybrid_retrieval"] is True
+
+
+def test_exact_business_identifier_field_list_is_not_full_table_aggregation() -> None:
+    query = (
+        "查询合同号 HT0862603030006，列出成交方式、牌号、数量、销售单价 USD、"
+        "销售总额 USD、采购单价 USD、采购总额 USD 和交期。"
+    )
+
+    result = classify_query(query)
+
+    assert result.query_type == "list"
+    assert result.is_table_aggregation is False
+
+
+def test_question_decomposition_cannot_drop_an_exact_identifier() -> None:
+    query = "查询合同号 HT0862603030006 的成交方式以及交期"
+
+    class DroppingDecomposer:
+        def decompose(self, _query: str) -> list[str]:
+            return ["成交方式是什么", "交期是什么"]
+
+    result = anyio.run(_decompose_if_multi, DroppingDecomposer(), query)
+
+    assert result == [query]

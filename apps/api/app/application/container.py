@@ -23,6 +23,7 @@ from app.application.ingestion_service import IngestionService
 from app.application.goal_routing_service import GoalRoutingService
 from app.application.mapping_resolution_service import MappingResolutionService
 from app.application.operating_analysis_service import OperatingAnalysisService
+from app.application.operation_snapshot_service import OperationSnapshotService
 from app.application.outbox_worker import drain
 from app.application.plan_executor import PlanExecutor
 from app.application.report_service import ReportService, SmokeAnalyticsPlanExecutor
@@ -387,6 +388,19 @@ class Container:
             session_factory=session_factory,
         )
 
+        self.operation_snapshot_service = OperationSnapshotService(
+            query_reader=self.observability_sink,
+            audit_reader=(
+                self.observability_sink if hasattr(self.observability_sink, "read_audit") else None
+            ),
+            span_reader=(
+                self.observability_sink if hasattr(self.observability_sink, "read_spans") else None
+            ),
+            evidence_reader=self.evidence_store,
+            comparison_reader=self.execution_evidence_comparison_store,
+            shadow_reader=self.analysis_shadow_comparison_store,
+        )
+
         self.pending_route_store = None
         self.route_clarification_service = None
         if settings.flags.pending_route_state:
@@ -559,6 +573,12 @@ class Container:
                     self.retrieval_index_binding_for_kb(kb_id).index_version
                     or "unavailable"
                 ),
+                # Legacy active collections are intentionally queryable with an
+                # unset EvidencePack.index_version. Document Primary must not
+                # reinterpret that supported compatibility contract as an
+                # unavailable resource; authorization and retrieval remain
+                # bound to the selected KB IDs and release provenance.
+                require_active_index_versions=False,
                 clock=lambda: datetime.now(UTC),
             )
         self.legacy_execution_intent_adapter = None

@@ -10,11 +10,16 @@ import re
 import uuid
 from collections import Counter
 from datetime import datetime, timezone
+from threading import RLock
 from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
 from app.domain.observability.models import SCHEMA_VERSION
+from app.domain.observability.badcase_review_link import (
+    BADCASE_REVIEW_METADATA_KEY,
+    BadCaseReviewLinkV1,
+)
 
 OVERLAP_JACCARD_BLOCK_THRESHOLD = 0.8
 _SPACE_RE = re.compile(r"\s+")
@@ -39,6 +44,27 @@ class BadCaseNotPending(Exception):
         self.current_status = current_status
 
 
+class BadCaseReviewConflict(Exception):
+    """A governed review write did not match the durable review revision."""
+
+    def __init__(
+        self,
+        case_id: str,
+        *,
+        expected_revision: int | None,
+        current_revision: int | None,
+        reason: str = "review_revision_conflict",
+    ) -> None:
+        super().__init__(
+            f"badcase {case_id} review conflict: {reason} "
+            f"(expected={expected_revision}, current={current_revision})"
+        )
+        self.case_id = case_id
+        self.expected_revision = expected_revision
+        self.current_revision = current_revision
+        self.reason = reason
+
+
 class BadCaseRecord(BaseModel):
     case_id: str
     status: Literal["pending", "promoted", "rejected"] = "pending"
@@ -55,6 +81,7 @@ class BadCaseStore:
 
     def __init__(self) -> None:
         self._cases: dict[str, BadCaseRecord] = {}
+        self._lock = RLock()
 
     def capture_pending(
         self, query: str, *, label: str = "", metadata: dict[str, Any] | None = None
@@ -65,14 +92,20 @@ class BadCaseStore:
             label=label,
             metadata=metadata or {},
         )
-        self._cases[record.case_id] = record
+        with self._lock:
+            self._cases[record.case_id] = record
         return record
 
     def list(self, *, status: str | None = None) -> list[BadCaseRecord]:
-        records = list(self._cases.values())
-        if status:
-            records = [record for record in records if record.status == status]
-        return records
+        with self._lock:
+            records = list(self._cases.values())
+            if status:
+                records = [record for record in records if record.status == status]
+            return records
+
+    def get(self, case_id: str) -> BadCaseRecord | None:
+        with self._lock:
+            return self._cases.get(case_id)
 
     def update_review(
         self,
@@ -81,41 +114,207 @@ class BadCaseStore:
         label: str | None = None,
         metadata: dict[str, Any] | None = None,
     ) -> BadCaseRecord:
-        record = self._cases[case_id]
-        if record.status != "pending":
-            raise BadCaseNotPending(case_id, record.status)
-        next_metadata = dict(record.metadata)
-        if metadata:
-            next_metadata.update(metadata)
-        update: dict[str, Any] = {"metadata": next_metadata}
-        if label is not None:
-            update["label"] = label
-        reviewed = record.model_copy(update=update)
-        self._cases[case_id] = reviewed
-        return reviewed
+        with self._lock:
+            record = self._cases[case_id]
+            if record.status != "pending":
+                raise BadCaseNotPending(case_id, record.status)
+            next_metadata = dict(record.metadata)
+            if metadata:
+                next_metadata.update(metadata)
+            update: dict[str, Any] = {"metadata": next_metadata}
+            if label is not None:
+                update["label"] = label
+            reviewed = record.model_copy(update=update)
+            self._cases[case_id] = reviewed
+            return reviewed
+
+    def save_governed_review(
+        self,
+        case_id: str,
+        *,
+        review: BadCaseReviewLinkV1,
+        expected_revision: int | None,
+    ) -> BadCaseRecord:
+        with self._lock:
+            record = self._cases[case_id]
+            reviewed = apply_governed_review(
+                record,
+                review=review,
+                expected_revision=expected_revision,
+            )
+            self._cases[case_id] = reviewed
+            return reviewed
 
     def promote(self, case_id: str, *, frozen_eval_texts: list[str]) -> BadCaseRecord:
-        record = self._cases[case_id]
-        if record.status != "pending":
-            raise BadCaseNotPending(case_id, record.status)
-        assert_isolated(record.query, frozen_eval_texts)
-        promoted = record.model_copy(
-            update={
-                "status": "promoted",
-                "promoted_at": datetime.now(timezone.utc).isoformat(),
-            }
-        )
-        self._cases[case_id] = promoted
-        return promoted
+        with self._lock:
+            record = self._cases[case_id]
+            if record.status != "pending":
+                raise BadCaseNotPending(case_id, record.status)
+            assert_isolated(record.query, frozen_eval_texts)
+            promoted = record.model_copy(
+                update={
+                    "status": "promoted",
+                    "promoted_at": datetime.now(timezone.utc).isoformat(),
+                }
+            )
+            self._cases[case_id] = promoted
+            return promoted
+
+    def promote_governed(
+        self,
+        case_id: str,
+        *,
+        expected_review_revision: int,
+        frozen_eval_texts: list[str],
+    ) -> BadCaseRecord:
+        with self._lock:
+            record = self._cases[case_id]
+            if record.status != "pending":
+                raise BadCaseNotPending(case_id, record.status)
+            require_governed_review_revision(record, expected_review_revision)
+            assert_isolated(record.query, frozen_eval_texts)
+            promoted = record.model_copy(
+                update={
+                    "status": "promoted",
+                    "promoted_at": datetime.now(timezone.utc).isoformat(),
+                }
+            )
+            self._cases[case_id] = promoted
+            return promoted
 
     def reject(self, case_id: str) -> BadCaseRecord:
         """Terminal, no isolation check (rejecting never touches frozen eval)."""
-        record = self._cases[case_id]
-        if record.status != "pending":
-            raise BadCaseNotPending(case_id, record.status)
-        rejected = record.model_copy(update={"status": "rejected"})
-        self._cases[case_id] = rejected
-        return rejected
+        with self._lock:
+            record = self._cases[case_id]
+            if record.status != "pending":
+                raise BadCaseNotPending(case_id, record.status)
+            rejected = record.model_copy(update={"status": "rejected"})
+            self._cases[case_id] = rejected
+            return rejected
+
+    def reject_governed(
+        self,
+        case_id: str,
+        *,
+        expected_review_revision: int,
+    ) -> BadCaseRecord:
+        with self._lock:
+            record = self._cases[case_id]
+            if record.status != "pending":
+                raise BadCaseNotPending(case_id, record.status)
+            require_governed_review_revision(record, expected_review_revision)
+            rejected = record.model_copy(update={"status": "rejected"})
+            self._cases[case_id] = rejected
+            return rejected
+
+
+def read_governed_review(
+    metadata: dict[str, Any],
+    *,
+    case_id: str,
+) -> BadCaseReviewLinkV1 | None:
+    payload = metadata.get(BADCASE_REVIEW_METADATA_KEY)
+    if payload is None:
+        return None
+    try:
+        review = BadCaseReviewLinkV1.model_validate(payload)
+    except Exception as exc:
+        raise BadCaseReviewConflict(
+            case_id,
+            expected_revision=None,
+            current_revision=None,
+            reason="invalid_governed_review",
+        ) from exc
+    if review.case_id != case_id:
+        raise BadCaseReviewConflict(
+            case_id,
+            expected_revision=review.revision,
+            current_revision=review.revision,
+            reason="case_binding_mismatch",
+        )
+    source_request_id = metadata.get("source_request_id")
+    if not isinstance(source_request_id, str) or review.request_id != source_request_id:
+        raise BadCaseReviewConflict(
+            case_id,
+            expected_revision=review.revision,
+            current_revision=review.revision,
+            reason="request_binding_mismatch",
+        )
+    return review
+
+
+def apply_governed_review(
+    record: BadCaseRecord,
+    *,
+    review: BadCaseReviewLinkV1,
+    expected_revision: int | None,
+) -> BadCaseRecord:
+    if record.status != "pending":
+        raise BadCaseNotPending(record.case_id, record.status)
+    current = read_governed_review(record.metadata, case_id=record.case_id)
+    current_revision = current.revision if current is not None else None
+    expected_next_revision = 1 if current is None else current.revision + 1
+    if expected_revision != current_revision or review.revision != expected_next_revision:
+        raise BadCaseReviewConflict(
+            record.case_id,
+            expected_revision=expected_revision,
+            current_revision=current_revision,
+        )
+    if review.case_id != record.case_id:
+        raise BadCaseReviewConflict(
+            record.case_id,
+            expected_revision=expected_revision,
+            current_revision=current_revision,
+            reason="case_binding_mismatch",
+        )
+    source_request_id = record.metadata.get("source_request_id")
+    if not isinstance(source_request_id, str) or review.request_id != source_request_id:
+        raise BadCaseReviewConflict(
+            record.case_id,
+            expected_revision=expected_revision,
+            current_revision=current_revision,
+            reason="request_binding_mismatch",
+        )
+    if current is not None and review.created_at != current.created_at:
+        raise BadCaseReviewConflict(
+            record.case_id,
+            expected_revision=expected_revision,
+            current_revision=current_revision,
+            reason="created_at_mismatch",
+        )
+    if current is not None and review.updated_at < current.updated_at:
+        raise BadCaseReviewConflict(
+            record.case_id,
+            expected_revision=expected_revision,
+            current_revision=current_revision,
+            reason="updated_at_regression",
+        )
+
+    next_metadata = dict(record.metadata)
+    next_metadata.update(
+        {
+            BADCASE_REVIEW_METADATA_KEY: review.model_dump(mode="json"),
+            "target_module": review.target_module,
+            "expected_answer": review.expected_answer,
+            "review_note": review.note,
+        }
+    )
+    return record.model_copy(update={"label": review.label, "metadata": next_metadata})
+
+
+def require_governed_review_revision(
+    record: BadCaseRecord,
+    expected_review_revision: int,
+) -> BadCaseReviewLinkV1:
+    current = read_governed_review(record.metadata, case_id=record.case_id)
+    current_revision = current.revision if current is not None else None
+    if current is None or current.revision != expected_review_revision:
+        raise BadCaseReviewConflict(
+            record.case_id,
+            expected_revision=expected_review_revision,
+            current_revision=current_revision,
+        )
+    return current
 
 
 def assert_isolated(candidate: str, frozen_eval_texts: list[str]) -> None:

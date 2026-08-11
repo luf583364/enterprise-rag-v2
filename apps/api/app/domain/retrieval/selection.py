@@ -65,6 +65,8 @@ class CoverageSelector:
         candidates: list[EvidenceItem],
         selected: SelectionResult,
         budget: RetrievalBudget,
+        *,
+        max_tokens: int | None = None,
     ) -> SelectionResult:
         """Keep all bounded structured rows that exactly match query identifiers.
 
@@ -97,7 +99,8 @@ class CoverageSelector:
             if key in seen:
                 continue
             cost = estimate_tokens(item.text)
-            if used_tokens + cost > budget.max_context_tokens:
+            token_limit = budget.max_context_tokens if max_tokens is None else max_tokens
+            if used_tokens + cost > token_limit:
                 continue
             seen.add(key)
             kept.append(item)

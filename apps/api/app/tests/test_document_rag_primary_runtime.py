@@ -84,6 +84,56 @@ def test_document_primary_returns_one_verified_view_without_comparison_store() -
     assert result.view_model.citations == result.citations
 
 
+def test_document_primary_omits_raw_canonical_summary_when_table_is_available() -> None:
+    runtime, plan, grant, directive = _runtime()
+    now = datetime.now(UTC)
+    items = [
+        EvidenceItem(
+            text=(
+                "headers: 成交方式 / 数量\n"
+                f"row: 成交方式=FOB宁波; 数量={quantity}"
+            ),
+            score=0.94,
+            source_type="chunk",
+            kb_id="kb_default",
+            file_id="sales-orders",
+            file_name="7.22采购款.xlsx",
+            table_id="sales-orders:Sheet1",
+            row_id=None,
+            index_version="kb-default-v3",
+        )
+        for quantity in ("56", "140")
+    ]
+
+    result = runtime.run(
+        capture_capability_result(
+            "knowledge_search",
+            EvidencePack(
+                query="采购制度",
+                index_version="kb-default-v3",
+                items=items,
+                vector_hits=2,
+                searched_resource_ids=["kb_default"],
+                hit_resource_ids=["kb_default"],
+            ),
+            duration_ms=7,
+            completed_at=now,
+        ),
+        envelope=_env("request-1"),
+        route_plan=plan,
+        grant=grant,
+        context_packet=_packet("采购制度", "request-1"),
+        analysis_directive=directive.directive,
+        analysis_directive_decision=directive.decision,
+    )
+
+    assert "| 成交方式 | 数量 |" in result.compatibility_text
+    assert "headers:" not in result.compatibility_text
+    assert "row:" not in result.compatibility_text
+    assert any(block.kind == "data_table" for block in result.view_model.blocks)
+    assert not any(block.kind == "summary" for block in result.view_model.blocks)
+
+
 def test_document_primary_fails_closed_when_evidence_cannot_be_delivered() -> None:
     runtime, plan, grant, directive = _runtime()
     now = datetime.now(UTC)

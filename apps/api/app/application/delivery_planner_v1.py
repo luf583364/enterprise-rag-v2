@@ -79,18 +79,19 @@ class DeterministicDeliveryPlannerV1:
             ),
             evidence_ids=tuple(sorted(all_evidence)),
         )
-        sections.append(
-            _section(
-                "summary",
-                "delivery.summary",
-                summary_binding,
-                SummaryOptionsV1(
-                    max_claims={"concise": 2, "standard": 4, "detailed": 8}[
-                        request.delivery_request.detail_level
-                    ]
-                ),
+        if not _canonical_table_summary_is_redundant(claims, views):
+            sections.append(
+                _section(
+                    "summary",
+                    "delivery.summary",
+                    summary_binding,
+                    SummaryOptionsV1(
+                        max_claims={"concise": 2, "standard": 4, "detailed": 8}[
+                            request.delivery_request.detail_level
+                        ]
+                    ),
+                )
             )
-        )
 
         comparison_views = tuple(item for item in views if item.kind == "comparison_matrix")
         if claims and (not views or comparison_views):
@@ -239,6 +240,15 @@ class DeterministicDeliveryPlannerV1:
             reason_codes=reason_codes,
             plan=plan,
         )
+
+
+def _canonical_table_summary_is_redundant(
+    claims: tuple,
+    views: tuple[VerifiedDataViewV1, ...],
+) -> bool:
+    if not claims or not any(view.kind == "record_set" for view in views):
+        return False
+    return all("headers:" in claim.text and "row:" in claim.text for claim in claims)
 
 
 def _closure_failure(

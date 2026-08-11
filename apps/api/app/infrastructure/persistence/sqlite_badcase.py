@@ -15,9 +15,17 @@ from __future__ import annotations
 import uuid
 from datetime import datetime, timezone
 
-from sqlalchemy import select
+from sqlalchemy import select, update
 
-from app.domain.observability.badcase import BadCaseNotPending, BadCaseRecord, assert_isolated
+from app.domain.observability.badcase import (
+    BadCaseNotPending,
+    BadCaseRecord,
+    BadCaseReviewConflict,
+    apply_governed_review,
+    assert_isolated,
+    require_governed_review_revision,
+)
+from app.domain.observability.badcase_review_link import BadCaseReviewLinkV1
 from app.infrastructure.persistence.db import SessionFactory
 from app.infrastructure.persistence.tables import BadCaseRow
 
@@ -67,6 +75,11 @@ class SqliteBadCaseStore:
             rows = session.scalars(statement.order_by(BadCaseRow.created_at.desc())).all()
             return [_to_record(row) for row in rows]
 
+    def get(self, case_id: str) -> BadCaseRecord | None:
+        with self._sessions() as session:
+            row = session.get(BadCaseRow, case_id)
+            return _to_record(row) if row is not None else None
+
     def update_review(
         self,
         case_id: str,
@@ -88,6 +101,43 @@ class SqliteBadCaseStore:
                 row.metadata_json = next_metadata
             session.commit()
             return _to_record(row)
+
+    def save_governed_review(
+        self,
+        case_id: str,
+        *,
+        review: BadCaseReviewLinkV1,
+        expected_revision: int | None,
+    ) -> BadCaseRecord:
+        with self._sessions() as session:
+            row = session.get(BadCaseRow, case_id)
+            if row is None:
+                raise KeyError(case_id)
+            record = _to_record(row)
+            reviewed = apply_governed_review(
+                record,
+                review=review,
+                expected_revision=expected_revision,
+            )
+            result = session.execute(
+                update(BadCaseRow)
+                .where(
+                    BadCaseRow.case_id == case_id,
+                    BadCaseRow.status == "pending",
+                    BadCaseRow.metadata_json == record.metadata,
+                )
+                .values(label=reviewed.label, metadata_json=reviewed.metadata)
+            )
+            if result.rowcount != 1:
+                session.rollback()
+                raise BadCaseReviewConflict(
+                    case_id,
+                    expected_revision=expected_revision,
+                    current_revision=None,
+                    reason="concurrent_write",
+                )
+            session.commit()
+            return reviewed
 
     def promote(self, case_id: str, *, frozen_eval_texts: list[str]) -> BadCaseRecord:
         """assert_isolated first (IsolationBlocked propagates untouched), then
@@ -118,6 +168,77 @@ class SqliteBadCaseStore:
             row.status = "rejected"
             session.commit()
             return _to_record(row)
+
+    def promote_governed(
+        self,
+        case_id: str,
+        *,
+        expected_review_revision: int,
+        frozen_eval_texts: list[str],
+    ) -> BadCaseRecord:
+        with self._sessions() as session:
+            row = session.get(BadCaseRow, case_id)
+            if row is None:
+                raise KeyError(case_id)
+            record = _to_record(row)
+            if record.status != "pending":
+                raise BadCaseNotPending(case_id, record.status)
+            require_governed_review_revision(record, expected_review_revision)
+            assert_isolated(record.query, frozen_eval_texts)
+            promoted_at = _now_iso()
+            result = session.execute(
+                update(BadCaseRow)
+                .where(
+                    BadCaseRow.case_id == case_id,
+                    BadCaseRow.status == "pending",
+                    BadCaseRow.metadata_json == record.metadata,
+                )
+                .values(status="promoted", promoted_at=promoted_at)
+            )
+            if result.rowcount != 1:
+                session.rollback()
+                raise BadCaseReviewConflict(
+                    case_id,
+                    expected_revision=expected_review_revision,
+                    current_revision=None,
+                    reason="concurrent_write",
+                )
+            session.commit()
+            return record.model_copy(update={"status": "promoted", "promoted_at": promoted_at})
+
+    def reject_governed(
+        self,
+        case_id: str,
+        *,
+        expected_review_revision: int,
+    ) -> BadCaseRecord:
+        with self._sessions() as session:
+            row = session.get(BadCaseRow, case_id)
+            if row is None:
+                raise KeyError(case_id)
+            record = _to_record(row)
+            if record.status != "pending":
+                raise BadCaseNotPending(case_id, record.status)
+            require_governed_review_revision(record, expected_review_revision)
+            result = session.execute(
+                update(BadCaseRow)
+                .where(
+                    BadCaseRow.case_id == case_id,
+                    BadCaseRow.status == "pending",
+                    BadCaseRow.metadata_json == record.metadata,
+                )
+                .values(status="rejected")
+            )
+            if result.rowcount != 1:
+                session.rollback()
+                raise BadCaseReviewConflict(
+                    case_id,
+                    expected_revision=expected_review_revision,
+                    current_revision=None,
+                    reason="concurrent_write",
+                )
+            session.commit()
+            return record.model_copy(update={"status": "rejected"})
 
 
 def _to_record(row: BadCaseRow) -> BadCaseRecord:

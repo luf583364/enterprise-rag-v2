@@ -305,6 +305,10 @@ start → context → route → (retrieval|table)? → answer_delta* → citatio
    `AuthorizedResourceRoutingService` 验证请求、actor、RoutePlan、Grant hash 与过期时间，
    再从 Grant 的 KB 子集生成 `ResourceSelectionPlan`。Auto 最多选 3 个，指定范围是硬上限，
    全部授权资源最多扇出 10 个；无候选时 fail closed，不回退全局检索。
+   当 `FF_V2_DOCUMENT_RAG_PRIMARY_V1=true` 时，目录只允许有活动 `index_version` 的知识库
+   进入计划；指定范围或全部授权资源包含未就绪索引时返回
+   `RESOURCE_ROUTING_INDEX_CATALOG_INCOMPLETE`。Auto 模式只有在问题明确命中一个活动资源时
+   才能忽略无关的未就绪资源，否则同样 fail closed，不能按资源 ID 顺序盲选。
 1. `application/retrieval_service.py` → `domain/retrieval/planner.py::RetrievalPlanner.plan`:**表事实优先**(检测到公司→`query_by_company` 精确取,不串企)→ **标识符混合候选**（开关开启时，对通用型号/牌号/标准号做精确匹配）→ **向量回退**(`vector_store.query` where kb_id)。每个已选 KB 都复用同一检索边界，不扩大数据源。
 2. 多 KB 结果按 provenance+文本去重、稳定排序并全局截断；`EvidenceItem.index_version`
    和 `EvidencePack` 的 searched/hit/failed KB 集合保留索引来源。单 KB 失败时用其余证据继续，
@@ -499,6 +503,24 @@ cd apps/api && .\.venv\Scripts\python -m pytest -q
 `GET /api/observability/audit?limit=100` 读取受角色投影后的记录。排错应先从前端/SSE 的
 `request_id` 定位上述四类记录，不要用原始 query 全盘搜索或绕过审计接口导出受限内容。
 
+**五层 Operation Snapshot 管理诊断：** 管理员可在 `/admin/traces` 选择请求，或调用
+`GET /api/admin/operations/requests/{request_id}`，读取一次已记录请求的
+`Query Routing -> Execution -> Evidence -> Analysis -> Delivery` 安全快照。该读取要求
+`FF_V2_UI=true`、`FF_V2_OBSERVABILITY=true` 和真实管理员登录会话；部署 API Key 单独使用
+不能访问。快照只聚合已存在的 Query Log、Audit、Span、Evidence、Comparison 和 Shadow
+安全投影，不返回原始 Query、答案、SQL、Prompt、客户行、凭证或自由 metadata，也不会触发
+检索、数据库工具、模型、Replay 解密或生产写入。
+
+页面优先显示 `primary`/`shadow`/`legacy` 权威性和 `complete`/`partial`/`legacy_only`
+状态。401/403 显示权限状态；历史记录缺失、安全 404、服务关闭/不可用 503 或网络失败时，
+才显式回退到 `Legacy QueryLog 推导视图`，其时间分配不代表真实五层状态。当前本地 `.env`
+的两个依赖开关均为 `true`，示例配置均为 `false`；本能力没有新增专用开关。代码或开关变化后
+必须重启 API，非 Vite 热更新部署还需重新构建/重启 Web。优先回滚方式是撤销前端消费或取消
+operations router 注册；紧急情况下可关闭任一依赖开关并重启 API，但会同时影响对应的管理端
+或可观测能力。回滚不删除 Trace/Evidence/Audit 数据，也不改变聊天、SSE 或 Citation 合同。
+完整合同与验收结果见 `docs/api/operation_snapshot_v1.md` 和
+`docs/migration/2026-08-10-operation-snapshot-v1-handoff.md`。
+
 ---
 
 ## 7. 快速导航("想看 X 去哪")
@@ -514,6 +536,7 @@ cd apps/api && .\.venv\Scripts\python -m pytest -q
 | 检索怎么做 | `app/domain/retrieval/planner.py` |
 | 事件契约 | `app/schemas/events.py` |
 | 安全 Trace 父子链 | `app/domain/observability/lineage.py` + `app/domain/observability/span.py` |
+| 五层 Operation Snapshot 管理诊断 | `app/domain/observability/operation_snapshot.py` + `app/application/operation_snapshot_service.py` + `app/api/operations.py` |
 | 受限回放加密、读取授权与审计 | `app/domain/observability/replay.py` + `app/application/replay_service.py` + `app/infrastructure/persistence/sqlite_replay_store.py` |
 | QueryEnvelope 可信入口、版本冻结和旧链适配 | `app/application/query_envelope_service.py` + `app/application/runtime_snapshot_provider.py` + `app/application/legacy_chat_ingress_adapter.py` |
 | Goal 候选、确定性解析与请求级授权范围 | `app/application/goal_routing_service.py` + `app/application/authorized_scope_service.py` + `app/domain/query_routing/scope_grant.py` |
@@ -841,6 +864,14 @@ View/Citation Catalog 确定性投影；前端继续优先渲染 `answer_view`�
 保存同一模型。授权上下文缺失、未版本化来源、Evidence 不充分、Claim 未验证、
 Citation 类型非法或 Delivery 未闭合时，系统返回
 `document_rag_primary_*` 错误，不生成旧链自由文本。
+
+资源目录的活动版本解析失败时，路由返回安全的
+`RESOURCE_ROUTING_INDEX_VERSION_UNAVAILABLE`，不会把存储异常或连接信息暴露给客户端。
+若已选资源只有部分检索失败，系统保留其余证据并在 `EvidencePack` 中记录失败资源；若
+全部资源失败，`AnswerService` 抛出稳定的
+`AUTHORIZED_RESOURCE_RETRIEVAL_UNAVAILABLE`，Trace 和 Query Log 只记录错误类型与失败数量。
+SSE 发送安全 `ErrorEvent` 后仍发送终止 `DoneEvent`；前端以最后一个 ErrorEvent 为准，
+把本次请求显示为失败并展示安全说明，不再误报“请求已完成但后端未返回答案内容”。
 
 本地 `.env` 当前将该开关设为 `true`；`.env.example` 与
 `application.example.yaml` 保持 `false`。启动门禁要求 QueryEnvelope、RoutePlan、

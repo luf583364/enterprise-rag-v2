@@ -26,6 +26,7 @@ from app.api.identity import router as identity_router
 from app.api.knowledge_bases import router as knowledge_bases_router
 from app.api.mappings import router as mappings_router
 from app.api.observability import router as observability_router
+from app.api.operations import router as operations_router
 from app.api.reports import router as reports_router
 from app.api.sessions import router as sessions_router
 from app.api.workspace_routing import router as workspace_routing_router
@@ -59,6 +60,7 @@ def create_app() -> FastAPI:
     app.include_router(analysis_shadow_evaluation_router)
     app.include_router(mappings_router)
     app.include_router(observability_router)
+    app.include_router(operations_router)
     app.include_router(reports_router)
     app.include_router(admin_router)
     app.include_router(console_router)
