@@ -272,3 +272,21 @@
 - 验证：workspace/business routing 聚焦测试纳入 `49 passed`；前端全量 `220 passed`，生产构建通过。
 - 下次优先检查：报告类 query 路由异常时先拆“对象名词 + 用户动作”，再检查前端是否存在第二个关键词路由器。
 - 关联：`intent_router.py` / `business_service.py` / `business.ts` / `2026-07-15-unified-dialogue-intent-routing.md`
+
+## 2026-08-11｜SSE 已发 ErrorEvent 却显示完成态空答案
+
+- 现象：授权资源全部检索失败，后端日志与 SSE 有 error，但页面最终显示“请求完成但没有答案”。
+- 根因：后端在 error 后按协议发送 done，前端把最后到达的 done 当成业务成功；同时全资源失败被折叠为空结果。
+- 修复：全部失败抛稳定类型化错误；前端 ErrorEvent 一旦进入 failed，DoneEvent 只关闭流、不覆盖业务终态；部分失败继续交付剩余 Evidence。
+- 验证：修复聚焦后端 `44 passed`、前端 `45 passed`；收尾全量后端 `1542 passed, 7 skipped`、前端 `253 passed`。
+- 下次优先检查：按顺序核对服务异常类型、SSE 事件序列、Pinia 终态转移和最终消息持久化；不要把 done 直接解释为成功。
+- 关联：`answer_service.py` / `chat_service.py` / `dialogue.ts` / `2026-08-10-live-document-retrieval-recovery-handoff.md`
+
+## 2026-08-11｜知识库已授权但真实文档仍不可回答
+
+- 现象：账号能看到知识库，查询仍失败或返回空答案；切换 embedding 后旧索引也无法稳定命中。
+- 根因：授权只给访问上界，不证明存在 active index；当前 PDF 无活动版本，且旧智谱向量为 2048 维、本地 BGE 为 512 维，不能复用。
+- 修复：Document Primary 候选必须绑定 active `index_version` 和实际 fingerprint；未就绪范围 fail closed，禁止用 Legacy fallback 或混维索引掩盖。
+- 验证：当前仅 `xlsx-v2` active（91 chunks）；PDF 问题明确返回未就绪/检索不可用，正常 XLSX 与 Citation 路径回归通过。
+- 下次优先检查：依次看授权 Grant、Catalog、active index、chunk count、embedding provider/model/dimension、Evidence lineage；最后才调整 Top-K。
+- 关联：`authorized_resource_catalog.py` / `retrieval_service.py` / `docs/migration/2026-08-10-live-document-retrieval-recovery-handoff.md`

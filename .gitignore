@@ -44,6 +44,9 @@ dist/
 **/test-results/
 /artifacts/showcase/
 /.tools/
+/config/mcporter.json
+/apps/web/trace-redesign-check.png
+/datetime
 
 # manual-validation artifacts (phase reports reference them; contents stay local)
 /tmp/

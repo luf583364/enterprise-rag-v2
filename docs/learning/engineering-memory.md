@@ -1620,3 +1620,116 @@
 
 ### 60 秒面试表达
 > 为了引入 LangGraph，我没有先把现有 Service 套进 StateGraph，而是先冻结框架中立边界。AgentRunStateV2 只保存 ref、hash、revision、预算和 next action；完整 Evidence、Analysis 和 Delivery 对象进入受 request、actor、ScopeGrant、runtime、hash、type、TTL 和容量约束的 Artifact Resolver。节点先保存 Artifact，再提交幂等 Patch；Graph 将来只做五层 Macro，Execution 内 DAG 仍由 PlanExecutor 独占。本批 64 项聚焦和 1425 项全量测试通过，但没有 LangGraph 依赖、Container 接线或 durable store，因此只称 ready foundation。
+
+## 2026-08-11｜五层运营只读投影与版本化 BadCase 复核依据
+
+### 解决的问题
+- 五层运行事实散落在 Query Log、Audit、Span、Evidence、Comparison 和 Shadow Store，前端若自行拼接会形成第二套权威与脱敏规则。
+- 旧 BadCase 的自由 metadata 没有 reviewer、revision 和可靠关联，无法证明人工结论基于哪次请求与哪版复核。
+
+### 做了什么
+- `OperationSnapshotV1` 以后端白名单只读投影固定五层的 status、authority、安全 metrics、artifact refs 和 availability；Query Log 是锚点，可选源缺失只形成 `partial/legacy_only/not_recorded`。
+- BadCase 在既有 `metadata_json["governed_review_link"]` 保存版本化小合同；内存/SQLite 原子检查 revision，服务端绑定 reviewer 和时间，终态动作要求当前 revision，并继续经过 frozen-eval 隔离门。
+- Operation Snapshot 仅由真实管理员会话读取；不返回 Query、答案、SQL、Prompt、客户行、Replay payload 或自由 metadata，也不调用检索、LLM、数据库工具或 Delivery。
+
+### 为什么这样设计
+- 控制面是现有权威记录的安全消费端，不是第六业务层；Shadow 有记录不等于 Primary 已切流。
+- 小规模 revisioned 合同可以复用现有 JSON 持久化缝隙，但必须有闭合字段、乐观并发、旧 DTO 脱敏和 payload-free 动态关联。
+
+### 核心链路 / 关键文件
+- `apps/api/app/application/operation_snapshot_service.py`：五层安全聚合与可用性语义。
+- `apps/api/app/domain/observability/operation_snapshot.py`：闭合合同、枚举和白名单。
+- `apps/api/app/application/badcase_review_link_service.py`：revision、reviewer、关联和隔离门。
+- `apps/api/app/infrastructure/persistence/sqlite_badcase.py`：原子 revision 持久化。
+- `docs/api/{operation_snapshot_v1,badcase_review_link_v1}.md`：API 与安全边界。
+
+### 验证证据
+- Operation Snapshot 历史定向 `60 passed`，前端定向 `15 passed`；BadCase B1 合同及相邻回归 `26 passed`。
+- 2026-08-11 收尾后端全量 `1542 passed, 7 skipped`；前端 `69 files / 253 tests`；Evaluation `51 passed, 31 skipped`。
+- 实现提交：`025bdec`；安全审计未发现 Critical/High/Medium 问题。
+
+### 我必须理解的技术点
+- `status` 描述阶段结果，`authority` 描述结果是否影响用户交付，`availability` 描述观测来源能否读取，三者不能互相推断。
+- Query Log 保留窗口外的统一快照需要 Durable Operations Index，不能用全表扫描冒充。
+- `promoted` 只代表训练候选，不代表进入 frozen eval、通过 Release Gate 或上线。
+
+### 当前边界与风险
+- Operation Snapshot Batch A 已提交但未推送，生产合并与后续批次仍需 Owner Gate。
+- BadCase B3 的管理员 API、Feature Flag、审计写入和前端尚未接入，当前不能宣称新复核运行能力已启用。
+
+### 60 秒面试表达
+> 我没有让运营台直接并行读取底层 Store，而是在后端做了 payload-free 的五层快照：每层同时给出状态、Primary/Shadow/Legacy 权威性和可用性，缺数据就显式 partial，不伪造成成功。人工质量闭环则把版本化复核链接放进既有 BadCase JSON，用 revision 防覆盖、服务端绑定 reviewer，终态提升仍通过 frozen-eval 隔离。这样控制台不是第六运行层，也不会复制 Evidence 或评测事实；全量后端 1542 项和前端 253 项通过，B3 写入入口仍保留在 Owner Gate。
+
+## 2026-08-11｜活动索引门禁与 Document Primary 失败终态闭环
+
+### 解决的问题
+- “已授权知识库”被误当成“当前可检索资源”，无活动索引的 KB 被送入 Document Primary；全部检索失败后，SSE ErrorEvent 又被固定 DoneEvent 投影成完成态空答案。
+- 精确合同/订单锚点可能被语义 reranker 的 Top-K 预算挤掉，外部 embedding 不可用时失去本可确定性命中的本地证据。
+
+### 做了什么
+- Authorized Resource Catalog 只把活动 `index_version` 纳入 Document Primary；`scoped/all_authorized` 目录不完整时 fail closed，`auto` 仅在明确命中活动资源时忽略无关未就绪 KB。
+- 全部资源失败抛 `AUTHORIZED_RESOURCE_RETRIEVAL_UNAVAILABLE`，部分失败保留剩余 Evidence；客户端 ErrorEvent 是业务终态，DoneEvent 只关闭流。
+- 精确标识符采用 exact-first 和稳定源行顺序，语义检索只作回退；Evidence/Trace 保留版本 lineage 和安全失败计数。
+
+### 为什么这样设计
+- 授权只定义最大范围，Catalog 和活动索引继续收窄本次候选；不能通过 Legacy fallback、混合 embedding 维度或未验证答案掩盖不可用。
+- 传输终止与业务终态必须分开；失败一旦确认，后续协议收尾事件不得把状态回退为成功。
+
+### 核心链路 / 关键文件
+- `apps/api/app/application/authorized_resource_catalog.py`：活动索引候选资格。
+- `apps/api/app/application/answer_service.py`：多资源部分/全部失败语义。
+- `apps/api/app/domain/retrieval/{identifiers,planner,selection}.py`：精确标识符优先。
+- `apps/web/src/stores/dialogue.ts`：ErrorEvent/DoneEvent 单调状态机。
+- `docs/migration/2026-08-10-live-document-retrieval-recovery-handoff.md`：运行事实和回滚。
+
+### 验证证据
+- 历史修复聚焦后端 `44 passed`、前端 `45 passed`；2026-08-11 全量 Gate 同上。
+- 当前运行库只有 `xlsx-v2` active：91 chunks、`zhipu:embedding-3`、2048 维；PDF 无活动版本。
+
+### 我必须理解的技术点
+- 可检索资格至少要求授权、active index、匹配的 embedding fingerprint 和可用 provider；任一缺失都不能靠“库存在”推断。
+- 精确业务标识符描述的是有界逻辑行集，应先确定性召回再进入展示预算，不能和普通语义候选同权竞争。
+
+### 当前边界与风险
+- PDF 必须由 Owner 选择继续使用智谱或切换本地 BGE 后从原始文件重建；2048/512 维向量不能热切复用。
+- 关闭 `FF_V2_DOCUMENT_RAG_PRIMARY_V1` 可恢复旧文档路径，但不能绕过 RBAC、授权范围和 Evidence 验证。
+
+### 60 秒面试表达
+> 我处理的不是一个特殊问句，而是一条跨层故障：授权目录把无活动索引的库选进 Primary，全部检索失败后后端发 error，前端又被 done 改成“完成但没答案”。修复后授权仍只是上界，Catalog 必须绑定 active index；部分失败保留证据、全部失败类型化；前端把 error 设为单调终态。精确合同号还走 exact-first，不再被语义 Top-K 挤掉。当前全量后端 1542 项、前端 253 项通过，但 PDF 因无活动索引继续明确失败，等待 Owner 选择 embedding 重建方案。
+
+## 2026-08-11｜按层孵化报告 Skill 与真实浏览器展示门禁
+
+### 解决的问题
+- 单个“报告 Agent”若同时规划数据、分析、创建 Citation 和渲染文件，会跨越 Execution/Analysis/Delivery，并在迁移 LangGraph 时形成第二编排器。
+- 功能页面和录屏若依赖 Mock、假空态或人工修库，只能证明界面存在，不能证明企业链路可复现。
+
+### 做了什么
+- 新增 `plan-report-requirements`、重构 `consulting-analysis`、新增 `deliver-enterprise-report`，分别只输出有界需求、Evidence-bound candidates 和确定性交付计划。
+- 用三种合成冻结 ReportSnapshot 复用正式 renderer 生成 HTML/PDF/XLSX、截图、manifest 和 hash，覆盖完整、受限、图表降级。
+- 用类型化 `ShowcaseScene[]` 驱动真实登录、旗舰链路、全路由 Tour、讲解资产和运行审计；预检检查 admin、active index、关键开关、Release provenance、Playwright 与 FFmpeg。
+
+### 为什么这样设计
+- 先验证关闭输出形状、失败语义和越层禁令，再批准运行时 DTO/Port/Feature Flag；Skill 或 Graph 都不获得隐藏数据访问。
+- 演示工程沿用发布工程标准：真实认证、单一场景源、fail-closed 预检、媒体完整性和产物 hash。
+
+### 核心链路 / 关键文件
+- `.agents/skills/{plan-report-requirements,consulting-analysis,deliver-enterprise-report}/`：三层能力合同。
+- `apps/api/scripts/report_skill_visual_audit.py`：确定性合成视觉审计。
+- `apps/web/e2e/showcase/`、`scripts/showcase/`：真实浏览器、运行审计与媒体流水线。
+- `docs/showcase/fde-demo-final-acceptance.md`：声明、证据和发布边界。
+
+### 验证证据
+- 三个 Skill 校验通过；报告 manifest=`PASS`，23 个制品、3 份 PDF 9/9/8 页。
+- Showcase 合同 `13/13`；真实浏览器旗舰与 Tour 各 1 passed，runtime audit 0 issues；视频解码、抽帧和 SHA-256 通过。
+- 前后端、Evaluation、Ruff、ESLint、类型/构建与 PowerShell AST 门禁全绿。
+
+### 我必须理解的技术点
+- Analysis 只提出 Evidence-bound candidates，只有确定性 Claim 验证后的结果才能交给 Delivery；Delivery 不能创造事实、计算、范围或 Citation。
+- 合成审计用于验证表达和降级，不代表真实经营结果；真实浏览器展示也不等于正式 Release 已激活。
+
+### 当前边界与风险
+- Report Skills 未注册运行时 Capability、未发布 DTO/Port、未加 Feature Flag，也未完成 Owner 手工质量验收。
+- Showcase 面试展示通过但正式 Release 仍受 provenance Gate 阻止；主片实际 4 分 31 秒，与 8～12 分钟设计目标需统一。
+
+### 60 秒面试表达
+> 我没有把报表做成一个跨层超级 Agent，而是先拆成 Execution 的证据需求、Analysis 的证据绑定候选和 Delivery 的确定性版式三个 Skill；再用同一冻结快照生成 HTML、PDF、XLSX，连缺失指标和图表降级都作为正式审计场景。展示侧也不做 Mock：Playwright 从真实登录走经营分析、知识证据、Citation 和五层 Trace，运行审计捕获 5xx 与前端异常，视频再过编码、解码、抽帧和 hash 门禁。面试展示已通过，但 Skill 运行时接线和 Release provenance 仍明确未完成。

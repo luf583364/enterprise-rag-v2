@@ -8,7 +8,9 @@
 
 旗舰主片和全功能附录均由真实 Chrome 自动化从登录开始录制，账号显示名为 `admin`。旗舰链路完成经营分析、正式报告、精确合同证据、Citation 与五层 Trace；浏览器运行审计未发现 console、pageerror 或 requestfailed 问题。
 
-正式发布仍被 `RELEASE_PROVENANCE_MISMATCH` 阻止：活动 Release 绑定的提交与当前工作树不一致。完成变更整理、提交和 Release 激活前，不得把本次视频标记为正式发布制品。
+正式发布仍被 `RELEASE_PROVENANCE_MISMATCH` 阻止：实现与验收资产已在提交 `025bdec` 中整理，
+但活动 Release 尚未绑定本轮最终 HEAD。完成知识沉淀提交、Release 激活和 final preflight 前，
+不得把本次视频标记为正式发布制品。
 
 ## 交付物
 
@@ -52,7 +54,9 @@
 
 ## 正式发布前最后一步
 
-1. 只整理并审查本次及当前工作树中的目标改动，不要把无关脏文件一起提交。
-2. 运行全量前后端测试并创建审核后的提交。
-3. 重建或激活绑定该提交的 Release provenance。
-4. 使用临时展示账号重新运行 `python -m scripts.showcase.preflight_showcase --stage final`，必须全绿后才能标记为正式发布制品。
+1. 已完成：目标实现与验收资产通过审查并提交为 `025bdec`，本机连接配置和临时产物未纳入。
+2. 已完成：后端 `1542 passed, 7 skipped`，前端 `69 files / 253 tests`，Evaluation
+   `51 passed, 31 skipped`，其余静态与构建门禁通过。
+3. 待完成：每日沉淀提交后，重建或激活绑定最终 HEAD 的 Release provenance。
+4. 待完成：使用临时展示账号重新运行 `python -m scripts.showcase.preflight_showcase --stage final`；
+   只有全绿后才能标记为正式发布制品。
