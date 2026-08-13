@@ -100,6 +100,11 @@ async def chat(
     principal: IdentityPrincipal | None = Depends(resolve_chat_memory_principal),
 ) -> ChatResponse:
     query_envelope_enabled = _query_envelope_enabled(settings)
+    if request.workspace_mode == "auto" and not settings.flags.unified_chat_ingress_v1:
+        raise HTTPException(
+            status_code=503,
+            detail="feature disabled: FF_V2_UNIFIED_CHAT_INGRESS_V1",
+        )
     if (
         getattr(container, "replay_capture_service", None) is not None or query_envelope_enabled
     ) and principal is None:

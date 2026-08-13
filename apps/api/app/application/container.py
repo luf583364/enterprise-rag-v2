@@ -8,6 +8,7 @@ with explicit, injectable dependencies instead of class-attribute caches."""
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from datetime import UTC, datetime
 from functools import lru_cache
 from pathlib import Path
@@ -67,6 +68,7 @@ from app.infrastructure.llm.factory import (
     build_llm_generator,
     build_query_rewriter,
     build_question_decomposer,
+    build_semantic_understander,
     build_workspace_intent_fallback,
 )
 from app.infrastructure.observability.factory import build_observability_sink
@@ -154,6 +156,32 @@ def validate_query_routing_runtime_dependencies(
         missing = sorted(name for name, enabled in pending_requirements.items() if not enabled)
         if missing:
             raise RuntimeError(f"pending route state missing dependencies: {','.join(missing)}")
+
+    if flags.query_understanding_brain_v1:
+        understanding_requirements = {
+            "goal_routing_v1": flags.goal_routing_v1,
+            "query_envelope_v1": flags.query_envelope_v1,
+        }
+        missing = sorted(
+            name for name, enabled in understanding_requirements.items() if not enabled
+        )
+        if missing:
+            raise RuntimeError(
+                "Query Understanding Brain missing dependencies: " + ",".join(missing)
+            )
+
+    if flags.unified_chat_ingress_v1:
+        ingress_requirements = {
+            "authorized_scope_grant": flags.authorized_scope_grant,
+            "goal_routing_v1": flags.goal_routing_v1,
+            "pending_route_state": flags.pending_route_state,
+            "query_envelope_v1": flags.query_envelope_v1,
+            "query_understanding_brain_v1": flags.query_understanding_brain_v1,
+            "route_plan_v1": flags.route_plan_v1,
+        }
+        missing = sorted(name for name, enabled in ingress_requirements.items() if not enabled)
+        if missing:
+            raise RuntimeError("Unified chat ingress missing dependencies: " + ",".join(missing))
 
     if flags.route_plan_v1:
         route_requirements = {
@@ -415,8 +443,18 @@ class Container:
         # and evidence gates are implemented in later batches.
         self.agent_analysis_planner = AgentAnalysisPlanner()
         self.execution_plan_compiler = ExecutionPlanCompiler()
+        # The dedicated provider is isolated from the answer generator.  The
+        # flag below is the only boundary allowed to select it for GoalRouting.
         self.semantic_understander = (
             LlmSemanticUnderstander(self.generator) if self.generator is not None else None
+        )
+        (
+            self.query_understanding_semantic_understander,
+            self.active_semantic_understander,
+        ) = build_query_understanding_runtime(
+            enabled=settings.flags.query_understanding_brain_v1,
+            legacy=self.semantic_understander,
+            dedicated_factory=lambda: build_semantic_understander(settings, app_config),
         )
         # QR-08 is an isolated Query Routing boundary. Merely constructing it
         # cannot affect legacy chat; its own flag guard exits before model or
@@ -424,7 +462,7 @@ class Container:
         self.goal_routing_service = GoalRoutingService(
             goal_registry=self.goal_registry,
             agent_registry=self.agent_run_registry,
-            semantic_understanding=SemanticUnderstanding(self.semantic_understander),
+            semantic_understanding=SemanticUnderstanding(self.active_semantic_understander),
             reference_date=business_reference_date,
             goal_routing_enabled=settings.flags.goal_routing_v1,
             authorized_scope_enabled=settings.flags.authorized_scope_grant,
@@ -710,6 +748,43 @@ def build_route_plan_clarification_runtime(
             raise RuntimeError("RoutePlan main path requires bounded pending route state")
         return authoritative, True
     return None, False
+
+
+def select_query_understanding_runtime(
+    *,
+    enabled: bool,
+    legacy: object | None,
+    dedicated: object | None,
+) -> object | None:
+    """Select the sole Query Routing understander at process start.
+
+    Enabled mode is deliberately fail-closed: silently using the legacy model
+    would make the rollout flag and audit trail lie about active behavior.
+    """
+
+    if not enabled:
+        return legacy
+    if dedicated is None:
+        raise RuntimeError("Query Understanding Brain provider unavailable")
+    return dedicated
+
+
+def build_query_understanding_runtime(
+    *,
+    enabled: bool,
+    legacy: object | None,
+    dedicated_factory: Callable[[], object | None],
+) -> tuple[object | None, object | None]:
+    """Construct the dedicated provider only when the rollout is enabled."""
+
+    if not enabled:
+        return None, legacy
+    dedicated = dedicated_factory()
+    return dedicated, select_query_understanding_runtime(
+        enabled=True,
+        legacy=legacy,
+        dedicated=dedicated,
+    )
 
 
 def build_document_rag_execution_evidence_runtime(

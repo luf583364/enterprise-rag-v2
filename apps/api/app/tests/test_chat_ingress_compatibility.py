@@ -6,6 +6,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from types import SimpleNamespace
 
+import pytest
 from sqlalchemy import select
 
 from app.api.chat import chat as chat_endpoint
@@ -203,6 +204,23 @@ def test_query_envelope_runtime_flag_disabled_is_exact_legacy_rollback(
 
     assert response.route == "chat"
     assert response.answer
+
+
+def test_auto_workspace_requires_unified_ingress_feature_flag() -> None:
+    container = _chat_container(runtime_snapshot_provider=_ExplodingRuntimeProvider())
+
+    with pytest.raises(Exception) as exc_info:
+        asyncio.run(
+            chat_endpoint(
+                ChatRequest(message="解释牛顿第一定律", workspace_mode="auto", stream=False),
+                container=container,
+                role="analyst",
+                settings=Settings(_env_file=None, server_session_memory_mode="disabled"),
+                principal=None,
+            )
+        )
+
+    assert getattr(exc_info.value, "status_code", None) == 503
 
 
 def _envelope(

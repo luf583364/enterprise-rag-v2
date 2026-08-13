@@ -14,6 +14,7 @@ from app.application.goal_routing_service import GoalRoutingResult, GoalRoutingS
 from app.application.route_clarification_service import (
     IssuedPendingRouteState,
     RouteClarificationService,
+    clarification_focus,
 )
 from app.domain.agent_run.models import ContextPacket
 from app.domain.observability.lineage import LineageProjection, TraceLineageRecorder
@@ -208,6 +209,11 @@ class RoutePlanService:
             disposition=routed.status,
             lineage_ref=lineage_ref,
             issued=issued,
+            rejection_code=(
+                routed.reason_codes[0]
+                if routed.status == "reject" and routed.reason_codes
+                else None
+            ),
         )
         if previous is not None and routed.status in {"proceed", "reject"}:
             self._clarification.close(
@@ -244,9 +250,15 @@ class RoutePlanService:
         limitations = routed.grant.limitation_codes if routed.grant is not None else ()
         clarification = None
         rejection = None
+        declared_missing_requirements: tuple[str, ...] = ()
         if disposition == "clarify":
             if issued is None:
                 raise ValueError("clarify requires issued pending state")
+            # RoutePlan v1 keeps the complete audited blocker set.  The user
+            # still receives one question because safe_question is focused on
+            # exactly one deterministic requirement.
+            declared_missing_requirements = issued.state.missing_requirements
+            focus = clarification_focus(declared_missing_requirements)
             clarification = ClarificationRequest(
                 clarification_id=_stable_id(
                     "clarification",
@@ -254,8 +266,8 @@ class RoutePlanService:
                     str(issued.state.attempt),
                 ),
                 pending_route_state_ref=issued.state.pending_state_id,
-                missing_requirements=routed.missing_requirements,
-                safe_question=_safe_question(routed.missing_requirements),
+                missing_requirements=declared_missing_requirements,
+                safe_question=focus.safe_question,
                 safe_options=(),
                 attempt=issued.state.attempt,
                 max_attempts=issued.state.max_attempts,
@@ -266,11 +278,7 @@ class RoutePlanService:
             code = rejection_code or "SCOPE_NOT_AVAILABLE"
             rejection = RejectionDecision(
                 rejection_code=code,
-                safe_message_key=(
-                    "route.clarification.exhausted"
-                    if code == "CLARIFICATION_ATTEMPTS_EXHAUSTED"
-                    else "route.scope.not_available"
-                ),
+                safe_message_key=_safe_rejection_message_key(code),
                 retryable=False,
                 audit_ref=_stable_id("audit", envelope.request_context.request_id, code),
                 internal_reason_ref=_stable_id(
@@ -318,7 +326,7 @@ class RoutePlanService:
                     tuple(resolved.candidate_conflicts) if resolved is not None else ()
                 ),
                 missing_requirements=(
-                    routed.missing_requirements if disposition == "clarify" else ()
+                    declared_missing_requirements if disposition == "clarify" else ()
                 ),
                 authorization_reason_codes=routed.reason_codes,
                 goal_registry_version=self._validator.registry_version,
@@ -380,17 +388,16 @@ def _default_scope_intent(envelope: QueryEnvelope) -> ScopeIntent:
     )
 
 
-def _safe_question(missing: tuple[str, ...]) -> str:
-    fields = set(missing)
-    if "time_scope" in fields or "time_range" in fields:
-        return "请补充需要分析的时间范围。"
-    if "comparison_basis" in fields:
-        return "请补充需要采用的比较基准。"
-    if "business_identifier" in fields:
-        return "请补充完整的业务标识。"
-    if "entity" in fields:
-        return "请明确需要分析的对象。"
-    return "请补充完成本次请求所需的关键信息。"
+def _safe_rejection_message_key(code: str) -> str:
+    if code == "CLARIFICATION_ATTEMPTS_EXHAUSTED":
+        return "route.clarification.exhausted"
+    if code in {
+        "CAPABILITY_NOT_AVAILABLE",
+        "COMPOSITE_GOAL_MAPPING_NOT_AVAILABLE",
+        "GOAL_MAPPING_NOT_AVAILABLE",
+    }:
+        return "route.capability.not_available"
+    return "route.scope.not_available"
 
 
 def _stable_id(prefix: str, *values: str) -> str:

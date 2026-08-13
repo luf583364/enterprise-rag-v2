@@ -784,6 +784,158 @@ def test_ordinary_trace_contains_only_safe_candidate_slot_and_scope_projections(
     )
 
 
+def test_taxonomy_only_candidate_enters_governed_planning() -> None:
+    query = "分析2020年的销售情况"
+    model = _Model(
+        {
+            "workspace_candidate": "business",
+            "task_candidate": "分析销售情况",
+            "intent_families": ["descriptive_analysis"],
+            "intent_subtypes": [],
+            "entity_mentions": [],
+            "time_expression": "2020年",
+            "goal_candidates": [],
+            "desired_output": "analysis",
+            "deliverable_spec": {"response_mode": "inline_analysis"},
+            "missing_information": [],
+            "confidence": 0.92,
+        }
+    )
+
+    result = _service(model).route(packet=_packet(query), envelope=_envelope(query))
+
+    assert result.status == "proceed"
+    assert result.handling_action == "governed_plan"
+    assert tuple(goal.goal_type for goal in result.goals) == (
+        "business.descriptive_analysis",
+    )
+    assert "TAXONOMY_GOAL_MAPPED" in result.reason_codes
+
+
+def test_understood_but_unsupported_intent_does_not_become_clarification() -> None:
+    query = "解释销量下降的根本原因"
+    model = _Model(
+        {
+            "workspace_candidate": "business",
+            "task_candidate": "解释销量下降原因",
+            "intent_families": ["analytical_delivery"],
+            "intent_subtypes": ["causal_explanation"],
+            "entity_mentions": [],
+            "time_expression": None,
+            "goal_candidates": [],
+            "desired_output": "analysis",
+            "deliverable_spec": {"response_mode": "inline_analysis"},
+            "missing_information": [],
+            "confidence": 0.93,
+        }
+    )
+
+    result = _service(model).route(packet=_packet(query), envelope=_envelope(query))
+
+    assert result.status == "reject"
+    assert result.handling_action == "unsupported"
+    assert result.grant is None
+    assert result.reason_codes == ("CAPABILITY_NOT_AVAILABLE",)
+    assert result.missing_requirements == ()
+
+
+def test_general_conversation_routes_to_zero_tool_direct_answer() -> None:
+    query = "你好"
+    model = _Model(
+        {
+            "workspace_candidate": "general_chat",
+            "task_candidate": "友好回应",
+            "intent_families": ["general_conversation"],
+            "intent_subtypes": [],
+            "entity_mentions": [],
+            "time_expression": None,
+            "goal_candidates": [],
+            "desired_output": "answer",
+            "deliverable_spec": {"response_mode": "answer_only"},
+            "missing_information": [],
+            "confidence": 0.98,
+        }
+    )
+
+    result = _service(model).route(
+        packet=_packet(query),
+        envelope=_envelope(
+            query,
+            requested_resources=RequestedResources(knowledge_base_ids=("kb_default",)),
+        ),
+    )
+
+    assert result.status == "proceed"
+    assert result.handling_action == "direct_answer_no_tools"
+    assert tuple(goal.goal_type for goal in result.goals) == ("conversation.social_reply",)
+    assert result.goals[0].evidence_requirements == ()
+    assert result.scope_intent is not None
+    assert result.scope_intent.requested_resource_refs == RequestedResources()
+    assert result.grant is not None
+    assert result.grant.authorized_source_ids == ()
+    assert "DIRECT_ANSWER_NO_TOOLS" in result.reason_codes
+
+
+def test_lossy_composite_is_rejected_without_dropping_a_goal() -> None:
+    query = "查询订单RD3601803140042并生成报告"
+    response = {
+        "workspace_candidate": "business",
+        "task_candidate": "查询订单并生成报告",
+        "intent_families": ["business_lookup", "analytical_delivery"],
+        "intent_subtypes": ["report_delivery"],
+        "entity_mentions": [],
+        "time_expression": None,
+        "goal_candidates": [
+            {
+                "candidate_id": "lookup",
+                "ordinal": 1,
+                "goal_type": "business.order.lookup",
+                "objective": "查询订单",
+                "standalone_query": "查询订单RD3601803140042",
+                "slot_candidates": [
+                    {"slot_type": "business_identifier", "value": "RD3601803140042"}
+                ],
+                "confidence": 0.95,
+            },
+            {
+                "candidate_id": "report",
+                "ordinal": 2,
+                "goal_type": "delivery.report_request",
+                "objective": "生成报告",
+                "standalone_query": "生成订单报告",
+                "depends_on_candidate_ids": ["lookup"],
+                "confidence": 0.93,
+            },
+        ],
+        "desired_output": "report",
+        "deliverable_spec": {"response_mode": "report_only", "report_mode": "auto"},
+        "missing_information": [],
+        "confidence": 0.94,
+    }
+
+    result = _service(_Model(response)).route(
+        packet=_packet(query),
+        envelope=_envelope(query),
+    )
+
+    assert result.status == "reject"
+    assert result.handling_action == "unsupported"
+    assert tuple(goal.goal_type for goal in result.goals) == (
+        "business.order.lookup",
+        "delivery.report_request",
+    )
+    assert result.reason_codes == ("COMPOSITE_GOAL_MAPPING_NOT_AVAILABLE",)
+    assert result.grant is None
+
+    denied = _service(_Model(response)).route(
+        packet=_packet(query),
+        envelope=_envelope(query, role="unknown-role"),
+    )
+    assert denied.status == "reject"
+    assert denied.handling_action == "reject"
+    assert denied.reason_codes == ("SCOPE_NOT_AVAILABLE",)
+
+
 def test_candidate_content_requires_explicit_restricted_replay_projection() -> None:
     candidate = SemanticUnderstanding(_Model(_composite_response())).understand(
         _packet("请分析2020年的销售情况并生成报告")

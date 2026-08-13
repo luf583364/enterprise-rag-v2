@@ -96,6 +96,10 @@ feature_flags:
   query_envelope_v1: false
   # QR-08 语义目标路由；依赖唯一上下文、Goal 注册表和确定性槽位，不调用数据工具；关闭后使用旧路由。
   goal_routing_v1: false
+  # GLM-5.1 查询理解大脑；依赖 QueryEnvelope/GoalRouting，只输出受控 DTO 且不访问客户数据或工具；关闭后恢复原共享模型理解器。
+  query_understanding_brain_v1: false
+  # 统一聊天入口；依赖 QueryEnvelope/GLM-5.1/GoalRouting/ScopeGrant/Pending/RoutePlan，只提交非权威偏好且不访问客户数据；关闭后回滚旧预检入口。
+  unified_chat_ingress_v1: false
   # QR-08 请求级授权；依赖角色能力及来源/实体/行列策略，只允许收窄数据范围；关闭后不签发 Grant。
   authorized_scope_grant: false
   # QR-09 澄清状态；依赖可信信封、ScopeGrant 和 SQLite，不保存原始问题或客户数据；关闭后使用无状态澄清。
@@ -134,7 +138,7 @@ restricted_replay:
 
 pending_route_state:
   # 安全模板默认关闭；运行值仅从根 .env 读取。
-  max_attempts: 2
+  max_attempts: 3
   ttl_seconds: 600
 
 markdown_ingestion:
@@ -213,6 +217,16 @@ llm:
     # query when the deterministic follow-up rules don't match ("在建产能有多少"
     # after a 日本东丽 turn). Short timeout + tiny output; falls back to rules.
     rewrite_model: glm-4-flash
+    # Query Routing 专用理解大脑：只生成受控意图 DTO，不执行检索、SQL 或工具。
+    # 与最终回答模型隔离；缺少 GLM 密钥时关闭，不回退到非受控提供方。
+    understanding_model: glm-5.1
+    understanding_timeout_seconds: 45
+    understanding_retry_times: 0
+    understanding_retry_delay_seconds: 0.5
+    understanding_temperature: 0.0
+    understanding_max_tokens: 1024
+    understanding_max_chars: 16000
+    understanding_thinking_type: disabled
     base_url: https://open.bigmodel.cn/api/paas/v4
     timeout_seconds: 60
     retry_times: 2

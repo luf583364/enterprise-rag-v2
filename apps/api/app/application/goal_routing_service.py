@@ -30,7 +30,16 @@ from app.domain.db.slots import extract_slots
 from app.domain.observability.lineage import LineageProjection, TraceLineageRecorder
 from app.domain.query_routing.goal_registry import GoalDefinition, GoalRegistry
 from app.domain.query_routing.hashing import canonical_sha256
-from app.domain.query_routing.query_envelope import QueryEnvelope
+from app.domain.query_routing.query_envelope import QueryEnvelope, RequestedResources
+from app.domain.query_routing.intent_taxonomy import mapped_goal_types
+from app.domain.query_routing.query_handling_policy import (
+    ExecutionCompatibility,
+    GoalMappingFacts,
+    PolicyAccessFacts,
+    QueryHandlingAction,
+    SlotResolutionFacts,
+    decide_query_handling,
+)
 from app.domain.query_routing.routing_preference import (
     RoutingPreferenceDecision,
     RoutingPreferencePolicy,
@@ -39,6 +48,10 @@ from app.domain.query_routing.routing_preference import (
 from app.domain.query_routing.route_plan import EvidenceRequirement, GoalSpec, ScopeIntent
 from app.domain.query_routing.scope_grant import AuthorizedScopeGrant
 from app.domain.query_routing.scope_registry_provider import ScopeRegistryProvider
+from app.application.legacy_execution_intent_adapter import (
+    LegacyExecutionIntentDenied,
+    legacy_route_for_goal_types,
+)
 
 _FIXED_OFFSET_TIMEZONES: dict[str, tzinfo] = {
     "UTC": timezone.utc,
@@ -62,6 +75,7 @@ class GoalRoutingResult(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     status: Literal["disabled", "proceed", "clarify", "reject"]
+    handling_action: QueryHandlingAction | None = None
     candidate: UnderstandingCandidate | None = None
     resolved: ResolvedUnderstanding | None = None
     goals: tuple[GoalSpec, ...] = Field(default_factory=tuple, max_length=32)
@@ -85,9 +99,12 @@ class GoalRoutingResult(BaseModel):
                 raise ValueError("proceed cannot contain blocking requirements")
         if self.status == "clarify" and not self.missing_requirements:
             raise ValueError("clarify requires a missing requirement")
-        if self.status == "reject":
-            if self.grant is None or self.grant.scope_outcome != "denied":
-                raise ValueError("reject requires a denied scope grant")
+        if self.status == "reject" and self.handling_action != "unsupported":
+            if self.grant is None or self.grant.scope_outcome not in {"partial", "denied"}:
+                raise ValueError("policy reject requires a limited or denied scope grant")
+        if self.handling_action == "unsupported":
+            if self.status != "reject" or self.grant is not None or self.missing_requirements:
+                raise ValueError("unsupported routing must be a grant-free terminal reject")
         return self
 
 
@@ -152,6 +169,7 @@ class GoalRoutingService:
             envelope=envelope,
         )
         candidate = self._understanding.understand(packet)
+        mapping_origin: Literal["explicit_candidate", "taxonomy"] = "explicit_candidate"
         fallback_reason: tuple[str, ...] = ()
         preference_reason = tuple(filter(None, (preference.reason_code,)))
         if preference.constraint == "business_identifier":
@@ -175,16 +193,44 @@ class GoalRoutingService:
                 "EXPLICIT_KNOWLEDGE_GOAL_OVERRIDE",
             )
         if not candidate.goal_candidates:
-            fallback_candidate = _deterministic_fallback(packet, envelope, preference)
-            if fallback_candidate is None:
+            taxonomy_candidate = _taxonomy_candidate(candidate, packet.effective_query)
+            if taxonomy_candidate is not None:
+                candidate = taxonomy_candidate
+                mapping_origin = "taxonomy"
+            elif _is_classified_candidate(candidate):
                 _record_candidate(lineage, candidate)
-                return GoalRoutingResult(
-                    status="clarify",
-                    reason_codes=("SEMANTIC_CANDIDATE_UNAVAILABLE",),
-                    missing_requirements=("semantic_understanding",),
+                decision = decide_query_handling(
+                    candidate=candidate,
+                    goal_mapping=GoalMappingFacts(
+                        mapping_origin="none",
+                        all_registered=True,
+                        dag_valid=True,
+                    ),
+                    slot_resolution=SlotResolutionFacts(),
+                    execution_compatibility=ExecutionCompatibility(
+                        outcome="not_applicable"
+                    ),
+                    policy_access=PolicyAccessFacts(outcome="not_evaluated"),
                 )
-            candidate = fallback_candidate
-            fallback_reason = ("DETERMINISTIC_GOAL_FALLBACK",)
+                return GoalRoutingResult(
+                    status="reject" if decision.action == "unsupported" else "clarify",
+                    handling_action=decision.action,
+                    candidate=candidate,
+                    reason_codes=decision.reason_codes,
+                    missing_requirements=decision.missing_requirements,
+                )
+            else:
+                fallback_candidate = _deterministic_fallback(packet, envelope, preference)
+                if fallback_candidate is None:
+                    _record_candidate(lineage, candidate)
+                    return GoalRoutingResult(
+                        status="clarify",
+                        handling_action="clarify",
+                        reason_codes=("SEMANTIC_CANDIDATE_UNAVAILABLE",),
+                        missing_requirements=("semantic_understanding",),
+                    )
+                candidate = fallback_candidate
+                fallback_reason = ("DETERMINISTIC_GOAL_FALLBACK",)
 
         _record_candidate(lineage, candidate)
         try:
@@ -196,6 +242,7 @@ class GoalRoutingService:
         except _RequestTimezoneUnavailable:
             return GoalRoutingResult(
                 status="clarify",
+                handling_action="clarify",
                 candidate=candidate,
                 reason_codes=("TIMEZONE_DATA_UNAVAILABLE",),
                 missing_requirements=("timezone",),
@@ -228,6 +275,7 @@ class GoalRoutingService:
         if "entity" in resolved.missing_slots:
             return GoalRoutingResult(
                 status="clarify",
+                handling_action="clarify",
                 candidate=candidate,
                 resolved=resolved,
                 reason_codes=("GOAL_REQUIREMENT_UNRESOLVED",),
@@ -239,8 +287,17 @@ class GoalRoutingService:
             resolved=resolved,
         )
         if isinstance(goal_build, tuple) and goal_build and isinstance(goal_build[0], str):
+            if goal_build == ("registered_goal",):
+                return GoalRoutingResult(
+                    status="reject",
+                    handling_action="unsupported",
+                    candidate=candidate,
+                    resolved=resolved,
+                    reason_codes=("CAPABILITY_NOT_AVAILABLE",),
+                )
             return GoalRoutingResult(
                 status="clarify",
+                handling_action="clarify",
                 candidate=candidate,
                 resolved=resolved,
                 reason_codes=("GOAL_REQUIREMENT_UNRESOLVED",),
@@ -249,17 +306,24 @@ class GoalRoutingService:
         goals = goal_build
         if not goals:
             return GoalRoutingResult(
-                status="clarify",
+                status="reject",
+                handling_action="unsupported",
                 candidate=candidate,
                 resolved=resolved,
-                reason_codes=("SEMANTIC_CANDIDATE_UNAVAILABLE",),
-                missing_requirements=("registered_goal",),
+                reason_codes=("CAPABILITY_NOT_AVAILABLE",),
             )
 
-        scope_intent = _scope_intent(envelope, resolved)
+        goal_types = tuple(goal.goal_type for goal in goals)
+        direct_answer = goal_types == ("conversation.social_reply",)
+        scope_intent = (
+            _direct_answer_scope_intent(resolved)
+            if direct_answer
+            else _scope_intent(envelope, resolved)
+        )
         if not self._authorized_scope_enabled:
             return GoalRoutingResult(
                 status="clarify",
+                handling_action="clarify",
                 candidate=candidate,
                 resolved=resolved,
                 goals=goals,
@@ -270,24 +334,46 @@ class GoalRoutingService:
 
         grant = self._scope_service.authorize(
             envelope=envelope,
-            goal_types=tuple(goal.goal_type for goal in goals),
+            goal_types=goal_types,
             resolved=resolved,
             grant_id=self._grant_id_factory(),
             issued_at=self._clock(),
         )
         _record_grant(lineage, grant)
-        if grant.scope_outcome == "denied":
+        compatibility = _execution_compatibility(goal_types)
+        decision = decide_query_handling(
+            candidate=candidate,
+            goal_mapping=GoalMappingFacts(
+                goal_types=goal_types,
+                mapping_origin=mapping_origin,
+                all_registered=True,
+                dag_valid=True,
+            ),
+            slot_resolution=SlotResolutionFacts(),
+            execution_compatibility=compatibility,
+            policy_access=PolicyAccessFacts(
+                outcome=grant.scope_outcome,
+                reason_codes=(
+                    grant.denied_reason_codes
+                    if grant.scope_outcome == "denied"
+                    else grant.limitation_codes
+                ),
+            ),
+        )
+        if decision.action in {"reject", "unsupported"}:
             return GoalRoutingResult(
                 status="reject",
+                handling_action=decision.action,
                 candidate=candidate,
                 resolved=resolved,
                 goals=goals,
                 scope_intent=scope_intent,
-                grant=grant,
-                reason_codes=grant.denied_reason_codes,
+                grant=grant if decision.action == "reject" else None,
+                reason_codes=decision.reason_codes,
             )
         return GoalRoutingResult(
             status="proceed",
+            handling_action=decision.action,
             candidate=candidate,
             resolved=resolved,
             goals=goals,
@@ -301,6 +387,7 @@ class GoalRoutingService:
                         *resolved.deterministic_rule_hits,
                         *resolved.candidate_conflicts,
                         *grant.limitation_codes,
+                        *decision.reason_codes,
                     ]
                 )
             ),
@@ -435,6 +522,48 @@ def _deterministic_fallback(
             return None
         return _knowledge_candidate(packet.effective_query)
     return _business_identifier_candidate(packet.effective_query, business_identifier)
+
+
+def _is_classified_candidate(candidate: UnderstandingCandidate) -> bool:
+    return candidate.confidence >= 0.6 and bool(candidate.intent_families)
+
+
+def _taxonomy_candidate(
+    candidate: UnderstandingCandidate,
+    query: str,
+) -> UnderstandingCandidate | None:
+    goal_types = mapped_goal_types(candidate.intent_families, candidate.intent_subtypes)
+    if not goal_types:
+        return None
+
+    dependencies: tuple[str, ...] = ()
+    goals: list[GoalUnderstandingCandidate] = []
+    for ordinal, goal_type in enumerate(goal_types, start=1):
+        candidate_id = f"taxonomy-{ordinal}"
+        if goal_type == "delivery.report_request" and goals:
+            dependencies = (goals[-1].candidate_id,)
+        goals.append(
+            GoalUnderstandingCandidate(
+                candidate_id=candidate_id,
+                ordinal=ordinal,
+                goal_type=goal_type,
+                objective=candidate.task_candidate,
+                standalone_query=query,
+                entity_mentions=tuple(candidate.entity_mentions),
+                time_expression=candidate.time_expression,
+                depends_on_candidate_ids=dependencies,
+                confidence=candidate.confidence,
+            )
+        )
+    return candidate.model_copy(update={"goal_candidates": tuple(goals)})
+
+
+def _execution_compatibility(goal_types: tuple[str, ...]) -> ExecutionCompatibility:
+    try:
+        legacy_route_for_goal_types(set(goal_types))
+    except LegacyExecutionIntentDenied as exc:
+        return ExecutionCompatibility(outcome="unavailable", reason_codes=(exc.code,))
+    return ExecutionCompatibility(outcome="available")
 
 
 def _has_unresolved_composite_intent(query: str) -> bool:
@@ -625,6 +754,16 @@ def _scope_intent(envelope: QueryEnvelope, resolved: ResolvedUnderstanding) -> S
         time_scope=_time_scope(resolved),
         metadata_filter_candidates=(),
         derivation=derivation,
+    )
+
+
+def _direct_answer_scope_intent(resolved: ResolvedUnderstanding) -> ScopeIntent:
+    return ScopeIntent(
+        requested_resource_refs=RequestedResources(),
+        inferred_entity_refs=(),
+        time_scope=None,
+        metadata_filter_candidates=(),
+        derivation="llm_candidate",
     )
 
 

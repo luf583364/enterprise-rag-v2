@@ -3,7 +3,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { BusinessMessagePayload } from "@shared/business";
 import type { AnswerViewModelV1 } from "@shared/answer-view-model";
-import type { WorkspaceRouteResponse } from "@shared/workspace-routing";
 import type { ChatEvent } from "@/types/events";
 import type { IdentityUser } from "@/types/identity";
 import type { MessageDTO } from "@/types/sessions";
@@ -130,22 +129,9 @@ describe("dialogue business result isolation", () => {
       async (
         _request: unknown,
         options: {
-          onWorkspaceRoute?: (routing: WorkspaceRouteResponse) => void;
           onChatEvent?: (event: ChatEvent) => void;
         },
       ) => {
-        options.onWorkspaceRoute?.({
-          trace_id: "workspace-1",
-          decision: {
-            route: "knowledge",
-            decision_source: "rule",
-            confidence: 1,
-            reason_codes: ["KNOWLEDGE_SCOPE"],
-            fallback_used: false,
-            rule_version: "v1",
-            hybrid_plan: null,
-          },
-        });
         options.onChatEvent?.({
           type: "start",
           request_id: "request-1",
@@ -201,27 +187,14 @@ describe("dialogue business result isolation", () => {
     expect(store.messages[1].status).toBe("complete");
   });
 
-  it("keeps workspace preflight tracing separate from the chat SSE timeline", async () => {
+  it("does not create a workspace preflight trace before the chat SSE timeline", async () => {
     let resolveTurn: ((value: BusinessMessagePayload) => void) | undefined;
     runBusinessTurn.mockImplementationOnce(
       async (
         _request: unknown,
-        options: {
-          onWorkspaceRoute?: (routing: WorkspaceRouteResponse) => void;
-        },
+        _options: unknown,
       ) => {
-        options.onWorkspaceRoute?.({
-          trace_id: "workspace-preflight-1",
-          decision: {
-            route: "knowledge",
-            decision_source: "rule",
-            confidence: 1,
-            reason_codes: ["KNOWLEDGE_SCOPE"],
-            fallback_used: false,
-            rule_version: "v1",
-            hybrid_plan: null,
-          },
-        });
+        void _options;
         return await new Promise<BusinessMessagePayload>((resolve) => {
           resolveTurn = resolve;
         });
@@ -232,7 +205,7 @@ describe("dialogue business result isolation", () => {
     const pending = store.sendMessage("产品怎么安装");
     await Promise.resolve();
 
-    expect(store.trace.workspaceTraceId).toBe("workspace-preflight-1");
+    expect(store.trace.workspaceTraceId).toBe("");
     expect(store.trace.requestId).toBe("");
     expect(store.trace.route).toBeNull();
 

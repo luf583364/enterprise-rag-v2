@@ -57,6 +57,29 @@ def test_legacy_request_roundtrip_preserves_route_inputs_and_client_history_once
     assert restored.clarification_resume == original.clarification_resume
 
 
+def test_legacy_adapter_preserves_auto_workspace_preference() -> None:
+    original = ChatRequest(
+        message="解释牛顿第一定律",
+        session_id="conversation-1",
+        workspace_mode="auto",
+    )
+    adapter = LegacyChatIngressAdapter()
+    envelope = QueryEnvelopeService().build(
+        adapter.to_ingress(original),
+        principal=_principal("owner-1", UserRole.ANALYST),
+        session_revisions=_RevisionSource(0),
+        runtime_snapshot=_runtime(),
+        request_id="request-1",
+        root_span_id="span-root",
+        restricted_snapshot_enabled=False,
+    )
+
+    restored = adapter.to_legacy(envelope, compatibility_request=original)
+
+    assert envelope.workspace_preference == "auto"
+    assert restored.workspace_mode == "auto"
+
+
 def test_chat_request_rejects_short_clarification_tokens() -> None:
     with pytest.raises(ValueError):
         ChatRequest(

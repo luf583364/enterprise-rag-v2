@@ -1,10 +1,5 @@
-import {
-  AnalyticsApiError,
-  requestAnalyticsDetailed,
-  type AnalyticsRequestOptions,
-} from "@/api/analytics";
+import { AnalyticsApiError, type AnalyticsRequestOptions } from "@/api/analytics";
 import { ChatApiError, streamChat } from "@/api/chat";
-import { routeWorkspaceTurn } from "@/api/workspaceRouting";
 import type {
   ChatEvent,
   ChatTurn,
@@ -17,7 +12,6 @@ import type {
 import type {
   AnalysisDetailPage,
   AnalyticsCapabilitiesResponse,
-  BusinessAnalyticsResponse,
 } from "@shared/analytics";
 import type { ReportSnapshotSummary } from "@/api/reportExport";
 import type {
@@ -27,15 +21,10 @@ import type {
   BusinessRequestDiagnostics,
   BusinessSourceMetadata,
 } from "@shared/business";
-import type {
-  RoutingPreference,
-  WorkspaceRouteResponse,
-} from "@shared/workspace-routing";
+import type { RoutingPreference } from "@shared/workspace-routing";
 import type { ResourceScopeMode } from "@shared/chat";
 
-const ANALYTICS_ENDPOINT = "/api/business/analytics" as const;
 const CHAT_ENDPOINT = "/api/chat" as const;
-const ROUTING_ENDPOINT = "/api/workspace/route" as const;
 const RETRIEVAL_PROGRESS_PREFIX = "正在检索知识库并整理回答";
 const ORDER_ID_RE = /\b(?:SM\d{10,}|RD\d{8,16})\b/i;
 
@@ -115,8 +104,6 @@ export interface BusinessTurnOptions {
    * contract or synthesize progress events.
    */
   onChatEvent?: (event: ChatEvent) => void;
-  /** The server-side workspace routing decision that selected this engine. */
-  onWorkspaceRoute?: (routing: WorkspaceRouteResponse) => void;
 }
 
 export async function runBusinessTurn(
@@ -124,100 +111,14 @@ export async function runBusinessTurn(
   options: BusinessTurnOptions = {},
 ): Promise<BusinessMessagePayload> {
   options.onStatus?.("planning");
-  let routing: WorkspaceRouteResponse;
-  const routingStartedAt = performance.now();
   const resourceScope = normalizeResourceScope(request);
-  try {
-    routing = await routeWorkspaceTurn(
-      {
-        message: request.message,
-        session_id: request.sessionId,
-        routing_preference: request.routingPreference ?? "auto",
-        resource_scope_mode: resourceScope.mode,
-        resource_ids: resourceScope.ids,
-        kb_id: resourceScope.legacyKbId,
-        history: request.history,
-      },
-      { apiKey: options.apiKey, signal: options.signal },
-    );
-  } catch (error) {
-    return failurePayload(error, ROUTING_ENDPOINT, routingStartedAt);
-  }
-  options.onWorkspaceRoute?.(routing);
-
-  if (routing.decision.route === "clarify") {
-    return workspaceClarificationPayload(routing);
-  }
-  if (routing.decision.route === "knowledge") {
-    return runChatTurn(request, options, "knowledge", routing);
-  }
-  return runAnalyticsTurn(request, options, routing);
-}
-
-async function runAnalyticsTurn(
-  request: BusinessTurnRequest,
-  options: BusinessTurnOptions,
-  routing: WorkspaceRouteResponse,
-): Promise<BusinessMessagePayload> {
-  const startedAt = performance.now();
-  try {
-    options.onStatus?.("querying");
-    const { data, status, requestId } = await requestAnalyticsDetailed(
-      {
-        message: request.message,
-        session_id: request.sessionId,
-        routing_trace_id: routing.trace_id,
-      },
-      { apiKey: options.apiKey, signal: options.signal },
-    );
-    const diagnostics = makeDiagnostics(
-      ANALYTICS_ENDPOINT,
-      status,
-      startedAt,
-      firstErrorCode(data.warnings),
-    );
-    diagnostics.request_id = requestId;
-    if (!diagnostics.request_id) diagnostics.request_id = data.trace_id ?? "";
-
-    // Clarifications returned by the analytics endpoint are authoritative only
-    // when the analytics planner actually selected its clarify capability.
-    // Other capabilities belong to the governed chat route even if the
-    // analytics probe attached generic clarification suggestions.
-    const analyticsOwnsResult =
-      data.decision.capability === "descriptive_analytics" ||
-      data.decision.capability === "clarify" ||
-      (data.decision.capability === "report_generation" && Boolean(data.result));
-    if (!analyticsOwnsResult) {
-      return runChatTurn(request, options, "business", routing, data.decision.capability);
-    }
-
-    const responseStatus = statusFromWarnings(data.warnings, Boolean(data.result));
-    return withWorkspaceRoute(
-      {
-        kind: data.result ? "analytics" : "text",
-        capability: data.decision.capability,
-        status: responseStatus,
-        text: data.narrative,
-        decision: data.decision,
-        analytics: data,
-        lookup: null,
-        source: analyticsSource(data, data.result?.data_as_of ?? null),
-        diagnostics,
-        raw_response: data,
-      },
-      routing,
-    );
-  } catch (error) {
-    return withWorkspaceRoute(failurePayload(error, ANALYTICS_ENDPOINT, startedAt), routing);
-  }
+  return runChatTurn(request, options, resourceScope);
 }
 
 async function runChatTurn(
   request: BusinessTurnRequest,
   options: BusinessTurnOptions,
-  workspaceMode: "knowledge" | "business",
-  routing: WorkspaceRouteResponse,
-  resolvedCapability?: BusinessCapability,
+  resourceScope: ReturnType<typeof normalizeResourceScope>,
 ): Promise<BusinessMessagePayload> {
   const startedAt = performance.now();
   const events: ChatEvent[] = [];
@@ -228,7 +129,6 @@ async function runChatTurn(
   let citations: CitationItem[] = [];
   let requestId = "";
   let serverLatency = 0;
-  const resourceScope = normalizeResourceScope(request);
   options.onStatus?.("querying");
 
   try {
@@ -237,12 +137,11 @@ async function runChatTurn(
         message: request.message,
         session_id: request.sessionId,
         history: request.history,
-        resource_scope_mode: workspaceMode === "knowledge" ? resourceScope.mode : "auto",
-        resource_ids: workspaceMode === "knowledge" ? resourceScope.ids : [],
-        kb_id: workspaceMode === "knowledge" ? resourceScope.legacyKbId : null,
+        resource_scope_mode: resourceScope.mode,
+        resource_ids: resourceScope.ids,
+        kb_id: resourceScope.legacyKbId,
         stream: true,
-        workspace_mode: workspaceMode,
-        routing_trace_id: routing.trace_id,
+        workspace_mode: workspacePreference(request.routingPreference),
       },
       {
         apiKey: options.apiKey,
@@ -269,51 +168,43 @@ async function runChatTurn(
       },
     );
     const table = tables.at(-1) ?? null;
-    const observedCapability =
-      workspaceMode === "knowledge" ? "general_chat" : chatCapability(request.message, table);
-    // A governed table event is stronger execution evidence than a stale
-    // general-chat decision returned by the analytics probe. Preserve explicit
-    // non-table capabilities (for example report_generation) when no table was
-    // emitted, but never hide a real lookup result behind general_chat.
-    const capability = table ? "business_lookup" : (resolvedCapability ?? observedCapability);
+    // Query Routing owns execution; the client only projects canonical SSE
+    // facts and never infers an engine from a separate preflight decision.
+    const capability = chatCapability(request.message, table, warnings);
     const terminalError = errors.at(-1) ?? null;
     const responseStatus = terminalError ? "failed" : chatStatus(capability, table, warnings);
-    return withWorkspaceRoute(
-      {
-        kind: table ? "lookup" : "text",
-        capability,
-        status: responseStatus,
-        text: terminalError?.message.trim() || answerParts.join(""),
-        decision: null,
-        analytics: null,
-        lookup: table
-          ? {
-              columns: table.columns,
-              rows: table.rows,
-              table_name: table.table_name ?? null,
-              presentation: table.presentation ?? null,
-            }
-          : null,
-        source:
-          workspaceMode === "knowledge"
-            ? knowledgeSource(latestResourceSelection(events), resourceScope.mode)
-            : table
-              ? tableSource(table)
-              : noDataSource(),
-        diagnostics: {
-          request_id: requestId,
-          endpoint: CHAT_ENDPOINT,
-          http_status: status,
-          latency_ms: serverLatency || elapsed(startedAt),
-          error_code: terminalError?.code ?? warnings[0]?.code ?? null,
-        },
-        raw_response: { events },
-        citations,
+    return {
+      kind: table ? "lookup" : "text",
+      capability,
+      status: responseStatus,
+      text: terminalError?.message.trim() || answerParts.join(""),
+      decision: null,
+      analytics: null,
+      lookup: table
+        ? {
+            columns: table.columns,
+            rows: table.rows,
+            table_name: table.table_name ?? null,
+            presentation: table.presentation ?? null,
+          }
+        : null,
+      source: table
+        ? tableSource(table)
+        : latestResourceSelection(events)
+          ? knowledgeSource(latestResourceSelection(events), resourceScope.mode)
+          : noDataSource(),
+      diagnostics: {
+        request_id: requestId,
+        endpoint: CHAT_ENDPOINT,
+        http_status: status,
+        latency_ms: serverLatency || elapsed(startedAt),
+        error_code: terminalError?.code ?? warnings[0]?.code ?? null,
       },
-      routing,
-    );
+      raw_response: { events },
+      citations,
+    };
   } catch (error) {
-    return withWorkspaceRoute(failurePayload(error, CHAT_ENDPOINT, startedAt), routing);
+    return failurePayload(error, CHAT_ENDPOINT, startedAt);
   }
 }
 
@@ -321,8 +212,14 @@ function isRetrievalProgressDelta(content: string): boolean {
   return content.trim().startsWith(RETRIEVAL_PROGRESS_PREFIX);
 }
 
-function chatCapability(message: string, table: TableEvent | null): BusinessCapability {
+function chatCapability(
+  message: string,
+  table: TableEvent | null,
+  warnings: WarningEvent[],
+): BusinessCapability {
+  if (table?.source?.source_kind === "analytics") return "descriptive_analytics";
   if (table || ORDER_ID_RE.test(message)) return "business_lookup";
+  if (warnings.some((warning) => warning.code.includes("clarif"))) return "clarify";
   if (message.trim().length <= 1) return "clarify";
   return "general_chat";
 }
@@ -357,7 +254,7 @@ function statusFromWarnings(warnings: string[], hasResult: boolean): BusinessExe
 
 function failurePayload(
   error: unknown,
-  endpoint: typeof ANALYTICS_ENDPOINT | typeof CHAT_ENDPOINT | typeof ROUTING_ENDPOINT,
+  endpoint: typeof CHAT_ENDPOINT,
   startedAt: number,
 ): BusinessMessagePayload {
   const status =
@@ -387,37 +284,11 @@ function failurePayload(
   };
 }
 
-function workspaceClarificationPayload(routing: WorkspaceRouteResponse): BusinessMessagePayload {
-  return withWorkspaceRoute(
-    {
-      kind: "text",
-      capability: "clarify",
-      status: "success",
-      text: "我暂时不能可靠判断该问题应查询经营数据还是企业知识。请选择“经营数据”或“企业知识”后重试。",
-      decision: null,
-      analytics: null,
-      lookup: null,
-      source: noDataSource(),
-      diagnostics: {
-        request_id: routing.trace_id,
-        endpoint: ROUTING_ENDPOINT,
-        http_status: 200,
-        latency_ms: 0,
-        error_code: "workspace_route_clarify",
-      },
-      raw_response: routing,
-    },
-    routing,
-  );
-}
-
-function withWorkspaceRoute(
-  payload: BusinessMessagePayload,
-  routing: WorkspaceRouteResponse,
-): BusinessMessagePayload {
-  payload.workspace_route = routing.decision.route;
-  payload.workspace_trace_id = routing.trace_id;
-  return payload;
+function workspacePreference(
+  preference: RoutingPreference | undefined,
+): "auto" | "knowledge" | "business" {
+  if (preference === "analytics") return "business";
+  return preference ?? "auto";
 }
 
 function tableSource(table: TableEvent): BusinessSourceMetadata {
@@ -438,20 +309,6 @@ function tableSource(table: TableEvent): BusinessSourceMetadata {
     data_as_of: null,
     limitations: [],
     production_binding_enabled: source.source_profile === "production",
-  };
-}
-
-function analyticsSource(
-  response: BusinessAnalyticsResponse,
-  dataAsOf: string | null,
-): BusinessSourceMetadata {
-  return {
-    source_profile: response.source.source_profile,
-    source_name: response.source.source_name,
-    freshness: dataAsOf ? `截至 ${dataAsOf}` : "尚无可展示数据",
-    data_as_of: dataAsOf,
-    limitations: response.source.limitations,
-    production_binding_enabled: response.source.production_binding_enabled,
   };
 }
 
@@ -535,10 +392,6 @@ function makeDiagnostics(
     latency_ms: elapsed(startedAt),
     error_code: errorCode,
   };
-}
-
-function firstErrorCode(warnings: string[]): string | null {
-  return warnings[0] ?? null;
 }
 
 function elapsed(startedAt: number): number {

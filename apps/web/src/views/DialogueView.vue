@@ -71,18 +71,18 @@ const evidenceIsStreaming = computed(
 );
 const composerHint = computed(() => {
   if (dialogue.routingPreference === "analytics") {
-    return "当前使用经营数据引擎；查询过程与结果来源会显示在回答中。";
+    return "已提交经营数据偏好；后端理解大脑会结合授权和能力决定实际处理路径。";
   }
   if (dialogue.routingPreference === "knowledge") {
     if (dialogue.resourceScopeMode === "scoped") {
-      return `当前使用企业知识引擎，仅检索左侧选择的 ${dialogue.resourceIds.length} 个业务范围。`;
+      return `已提交企业知识偏好，仅将左侧选择的 ${dialogue.resourceIds.length} 个业务范围作为请求范围。`;
     }
     if (dialogue.resourceScopeMode === "all_authorized") {
-      return "当前使用企业知识引擎，在全部授权资源内执行有预算上限的检索。";
+      return "已提交企业知识偏好；如需检索，后端仅会在全部授权资源内执行有预算上限的检索。";
     }
-    return "当前使用企业知识引擎，系统会自动选择最相关的授权资源。";
+    return "已提交企业知识偏好；如需检索，后端会自动选择最相关的授权资源。";
   }
-  return "系统会先判断问题应查询经营数据还是企业知识；需要知识时自动选择授权资源。";
+  return "问题会直接提交给后端理解大脑统一路由；需要知识时才会在授权资源内检索。";
 });
 
 watch(
@@ -312,7 +312,7 @@ onMounted(async () => {
       </button>
       <ChatEvidencePanel
         compact
-        :bound="dialogue.routingPreference !== 'analytics'"
+        :bound="true"
         :knowledge-name="selectedKnowledgeName"
         :trace="evidenceTrace"
         :latest-assistant="evidenceAssistant"

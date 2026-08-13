@@ -159,6 +159,27 @@ def test_glm_thinking_omitted_when_unset(monkeypatch):
     assert "thinking" not in captured["body"]  # non-thinking models get no param
 
 
+def test_glm_json_object_format_is_sent_in_non_stream_request(monkeypatch):
+    captured: dict = {}
+
+    def fake_urlopen(request, timeout):
+        captured["body"] = json.loads(request.data.decode("utf-8"))
+        return _JsonResponse(b'{"choices":[{"message":{"content":"{}"}}]}')
+
+    monkeypatch.setattr("urllib.request.urlopen", fake_urlopen)
+    generator = GLMGenerator(
+        GLMConfig(
+            api_key="k",
+            model="glm-5.1",
+            base_url="http://glm.test",
+            response_format="json_object",
+        )
+    )
+
+    assert generator.generate("prompt", EvidencePack(query="q")) == "{}"
+    assert captured["body"]["response_format"] == {"type": "json_object"}
+
+
 def test_ollama_generator_streams_jsonl_tokens(monkeypatch):
     response = _LineResponse(
         [
@@ -233,3 +254,17 @@ class _LineResponse:
 
     def __iter__(self):
         return iter(self._lines)
+
+
+class _JsonResponse:
+    def __init__(self, payload: bytes) -> None:
+        self._payload = payload
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, exc_type, exc, tb):
+        return False
+
+    def read(self) -> bytes:
+        return self._payload

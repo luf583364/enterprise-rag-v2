@@ -252,13 +252,28 @@ start → context → route → (retrieval|table)? → answer_delta* → citatio
 - `FF_V2_GOAL_ROUTING_V1=false` 时在模型和授权前退出；
   `FF_V2_AUTHORIZED_SCOPE_GRANT=false` 时不签发 Grant。QR-10/11 已把它接入聊天编排，
   是否影响执行仅由 RoutePlan 主开关决定，且客户试点前必须经过 owner Gate。
+- `FF_V2_QUERY_UNDERSTANDING_BRAIN_V1=true` 时，Container 只向
+  `GoalRoutingService` 注入独立 GLM-5.1 结构化理解器；它使用 JSON 输出、关闭 thinking、
+  独立超时/预算且不回退其他 provider，只生成不可执行的 `UnderstandingCandidate`，不访问
+  客户数据库、知识检索、SQL 或工具。该开关依赖 `FF_V2_QUERY_ENVELOPE_V1=true` 与
+  `FF_V2_GOAL_ROUTING_V1=true`；依赖或专用 provider 缺失时启动 fail closed。
+- 本地 `.env` 与 `application.local.yaml` 当前为 `true`，两个 example 面为 `false`。
+  修改开关或 GLM 配置后必须重启 API。回滚时设置
+  `FF_V2_QUERY_UNDERSTANDING_BRAIN_V1=false` 并重启，Container 不再构造专用实例，恢复
+  原共享回答模型包装的理解器；RoutePlan、旧执行适配、日志和 SSE 合同不变。
+- `FF_V2_UNIFIED_CHAT_INGRESS_V1=true` 时，交互式对话页的 `workspace_mode=auto`
+  可以进入唯一的 `/api/chat` 总入口；它强制依赖 QueryEnvelope、Query Understanding
+  Brain、GoalRouting、ScopeGrant、PendingRouteState 和 RoutePlan。关闭后 API 明确拒绝
+  `auto` 请求，避免页面悄悄恢复 `/api/workspace/route` 预检；旧客户端显式的 knowledge /
+  business 模式不受影响。改动后须重启 API，本地 `.env` 与 local YAML 为 `true`，两个
+  example 面保持 `false`。
 
 ### 2.8 QR-09 PendingRouteState（已实现）
 
 - `RoutePlanService` 遇到阻塞槽位时生成 `clarify`，并由
   `SqlitePendingRouteStore` 保存 actor、session、原 trace、plan revision、缺失条件和
   Grant 引用等安全字段；不保存用户原文、历史、SQL、客户行或明文 resume token。
-- 状态默认 10 分钟过期、最多两轮。resume token 只以 SHA-256 hash 比较，跨 actor、跨
+- 状态默认 10 分钟过期、最多三轮。resume token 只以 SHA-256 hash 比较，跨 actor、跨
   session、篡改、过期、已关闭状态统一 fail closed；每次回答创建新 RoutePlan revision，
   旧计划不可修改。
 - 首次澄清通过 `RouteEvent/ChatResponse.clarification` 返回一次性 state ID/token；前端只按
@@ -425,7 +440,7 @@ start → context → route → (retrieval|table)? → answer_delta* → citatio
 | QueryEnvelope 可信入口与旧执行链适配 | ✅ 真活（可回滚） | `FF_V2_QUERY_ENVELOPE_V1=true`；要求认证、SQLite owned session、active release 和注册表 |
 | Context Assembly v1 | 🟢 可回滚实链（默认关闭） | `FF_V2_CONTEXT_BUDGET_ASSEMBLY=true`；完整轮次与完整 Evidence 原子选择，关闭后恢复旧装配路径 |
 | Goal Registry、Goal Routing 与请求级 ScopeGrant | ✅ 已接编排，Gate 待审 | Goal/Grant 开关构成受治理边界；仅允许隔离 Smoke 验证，未批准客户数据 |
-| PendingRouteState | ✅ 已实现（可回滚） | actor/session 绑定、TTL、最多两轮；迁移 `0016`，关闭开关恢复旧澄清 |
+| PendingRouteState | ✅ 已实现（可回滚） | actor/session 绑定、TTL、最多三轮；迁移 `0016`，关闭开关恢复旧澄清 |
 | RoutePlan 主路径兼容切换 | 🟡 代码已接、Owner Gate 待审 | 本地开关可验证；`FF_V2_ROUTE_PLAN_V1=false` 一键恢复旧 Router，禁止直接用于客户流量 |
 | 飞轮、KB管理UI、鉴权 | 🟡 部分能力已接入 | 以对应 feature flag 和专项 Gate 为准 |
 | LoRA router | ⏸ 复用 V1(shadow,不重建) | P3 路由建好后挂 |
@@ -861,3 +876,49 @@ Container/ChatService 接线或新 Feature Flag，也不改变 Document RAG Prim
 - `docs/api/agent_run_state_v2.md`
 - `docs/decisions/2026-07-31-langgraph-ready-runtime-foundation-v1.md`
 - `docs/migration/2026-07-31-langgraph-ready-runtime-foundation-handoff.md`
+
+# Query Understanding Brain v1（2026-08-13）
+
+本地验证环境启用 `FF_V2_QUERY_UNDERSTANDING_BRAIN_V1=true`。该开关强制依赖
+`FF_V2_QUERY_ENVELOPE_V1=true` 与 `FF_V2_GOAL_ROUTING_V1=true`；任一依赖缺失，
+或专用 GLM provider 未构造成功时，Container 启动即 fail closed，不会静默切换到回答模型。
+
+真实运行边界为：
+
+```text
+QueryEnvelope / 单次共享 ContextPacket
+  -> 专用 GLM-5.1 语义理解（只输出 UnderstandingCandidate）
+  -> 确定性标识符、时间和授权事实覆盖模型候选
+  -> 纯 QueryHandlingPolicy 七种受控处置
+  -> 既有 RoutePlan v1 / LegacyExecutionIntentAdapter
+```
+
+模型只判断用户目标、候选实体/时间、目标依赖和交付形状；不能输出 SQL、物理表、
+连接器、权限、工具参数或执行结论。严格 JSON/Schema、置信度、注册 Goal、DAG、必填槽、
+授权和现有执行适配器中的任一门禁失败，均不会进入业务工具。确定性订单号、显式知识范围、
+相对时间和授权结果继续高于模型输出。
+
+首阶段六类映射如下：闲聊/公开常识 → `conversation.social_reply`；企业内部知识 →
+`knowledge.question_answer`；业务记录查询 → `business.order.lookup`；描述性分析 →
+`business.descriptive_analysis`；比较分析 → `business.comparison`；报告交付 →
+`delivery.report_request`。因果解释目前只被理解为 `causal_explanation`，没有注册执行 Goal，
+必须返回能力暂不支持，不能伪装成描述分析。
+
+策略只产生七种 action：`route`、`route_composite`、`governed_plan`、`unsupported`、
+`clarify`、`reject`、`direct_answer_no_tools`。普通闲聊和公开常识走最后一种，只调用普通
+回答 Generator；数据库、知识检索、业务分析和外部工具均为禁止依赖。歧义请求每轮只展示
+一个安全问题，但 RoutePlan/PendingRouteState 仍保存完整剩余缺失项，最多支持三轮续跑。
+
+专用本地配置为 `glm-5.1`、temperature `0.0`、thinking `disabled`、JSON object、
+max tokens `1024`、timeout `45s`、retry `0`。不重试是生产延迟边界；真实冒烟观察到连续
+调用可能偶发 45 秒 provider timeout，超时会安全闭锁为不执行，不能用隐藏重试掩盖。
+
+配置变化必须重启 API。回滚时将根 `.env` 的
+`FF_V2_QUERY_UNDERSTANDING_BRAIN_V1=false` 后重启，即恢复旧共享模型理解器；RoutePlan、
+SSE、Execution、Evidence、Analysis 和 Delivery 合同不变。`.env.example` 与
+`application.example.yaml` 始终保持安全默认 `false`。
+
+冻结处置合同见 `tests/evaluation/query_understanding_cases_v1.jsonl`；真实 GLM 冒烟使用
+`scripts/smoke/query_understanding_brain_v1.py`，只输出 case ID、action、Goal、reason、
+延迟和状态。它不打印 query、密钥或 provider 原始响应，也不恢复已删除的 Shadow、
+Comparison、Canary 或模型实验平台。

@@ -4,8 +4,13 @@ from __future__ import annotations
 
 from app.core.app_config import AppConfig, get_app_config
 from app.core.config import Settings
+from app.domain.agent_run.understanding import SemanticUnderstander
 from app.domain.context.decomposer import LlmQuestionDecomposer, QuestionDecomposer
-from app.domain.context.rewriter import LlmQueryRewriter, QueryRewriter
+from app.domain.context.rewriter import (
+    LlmQueryRewriter,
+    LlmSemanticUnderstander,
+    QueryRewriter,
+)
 from app.domain.generation.generator import Generator
 from app.infrastructure.llm.generator import (
     FallbackGenerator,
@@ -91,6 +96,42 @@ def build_query_rewriter(
     return LlmQueryRewriter(generator)
 
 
+def build_semantic_understander(
+    settings: Settings, app_config: AppConfig | None = None
+) -> SemanticUnderstander | None:
+    """Build the dedicated, non-executable Query Routing understanding brain."""
+
+    if settings.app_env == "test":
+        return None
+    cfg = (app_config or get_app_config()).llm
+    provider_order = [str(item).lower() for item in cfg.get("provider_order", [])]
+    if "glm" not in provider_order:
+        return None
+
+    glm_cfg = dict(cfg.get("glm", {}))
+    glm_cfg["model"] = str(glm_cfg.get("understanding_model") or "glm-5.1")
+    glm_cfg["timeout_seconds"] = _configured_value(
+        glm_cfg, "understanding_timeout_seconds", 45
+    )
+    glm_cfg["retry_times"] = _configured_value(glm_cfg, "understanding_retry_times", 0)
+    glm_cfg["retry_delay_seconds"] = _configured_value(
+        glm_cfg, "understanding_retry_delay_seconds", 0.5
+    )
+    glm_cfg["temperature"] = _configured_value(
+        glm_cfg, "understanding_temperature", 0.0
+    )
+    glm_cfg["max_tokens"] = _configured_value(glm_cfg, "understanding_max_tokens", 1024)
+    glm_cfg["max_chars"] = _configured_value(glm_cfg, "understanding_max_chars", 16_000)
+    glm_cfg["thinking_type"] = str(
+        glm_cfg.get("understanding_thinking_type") or "disabled"
+    )
+    glm_cfg["response_format"] = "json_object"
+    generator = _build_glm(glm_cfg)
+    if generator is None:
+        return None
+    return LlmSemanticUnderstander(generator)
+
+
 def build_workspace_intent_fallback(
     settings: Settings, app_config: AppConfig | None = None
 ) -> GeneratorWorkspaceIntentFallback | None:
@@ -133,14 +174,20 @@ def _build_glm(cfg: dict) -> Generator | None:
             model=str(cfg.get("model") or "glm-4-flash"),
             base_url=str(cfg.get("base_url") or "https://open.bigmodel.cn/api/paas/v4"),
             timeout_seconds=int(cfg.get("timeout_seconds") or 60),
-            retry_times=int(cfg.get("retry_times") or 2),
-            retry_delay_seconds=float(cfg.get("retry_delay_seconds") or 1.0),
-            temperature=float(cfg.get("temperature") or 0.05),
+            retry_times=int(_configured_value(cfg, "retry_times", 2)),
+            retry_delay_seconds=float(_configured_value(cfg, "retry_delay_seconds", 1.0)),
+            temperature=float(_configured_value(cfg, "temperature", 0.05)),
             max_tokens=int(cfg.get("max_tokens") or cfg.get("num_predict") or 512),
             max_chars=int(cfg.get("max_chars") or 8000),
             thinking_type=str(cfg.get("thinking_type") or ""),
+            response_format=str(cfg.get("response_format") or ""),
         )
     )
+
+
+def _configured_value(cfg: dict, key: str, default: object) -> object:
+    value = cfg.get(key)
+    return default if value is None else value
 
 
 def _build_ollama(cfg: dict) -> Generator | None:

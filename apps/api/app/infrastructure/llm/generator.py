@@ -37,6 +37,9 @@ class GLMConfig:
     # truncated grounded answers mid-sentence. "" = don't send the param;
     # "disabled"/"enabled" = send {"thinking": {"type": ...}}.
     thinking_type: str = ""
+    # Empty keeps the provider default. "json_object" is used only by
+    # schema-bound, non-narrative calls such as Query Understanding.
+    response_format: str = ""
 
 
 @dataclass(frozen=True)
@@ -128,6 +131,7 @@ class GLMGenerator:
             "stream": False,
         }
         _apply_thinking(body, self._config.thinking_type)
+        _apply_response_format(body, self._config.response_format)
         request = urllib.request.Request(
             url,
             data=json.dumps(body, ensure_ascii=False).encode("utf-8"),
@@ -161,6 +165,7 @@ class GLMGenerator:
             "stream": True,
         }
         _apply_thinking(body, self._config.thinking_type)
+        _apply_response_format(body, self._config.response_format)
         request = urllib.request.Request(
             url,
             data=json.dumps(body, ensure_ascii=False).encode("utf-8"),
@@ -514,6 +519,12 @@ def _apply_thinking(body: dict[str, Any], thinking_type: str) -> None:
     normalized = (thinking_type or "").strip().lower()
     if normalized in {"disabled", "enabled"}:
         body["thinking"] = {"type": normalized}
+
+
+def _apply_response_format(body: dict[str, Any], response_format: str) -> None:
+    normalized = (response_format or "").strip().lower()
+    if normalized in {"text", "json_object"}:
+        body["response_format"] = {"type": normalized}
 
 
 def _shrink(prompt: str, max_chars: int) -> str:

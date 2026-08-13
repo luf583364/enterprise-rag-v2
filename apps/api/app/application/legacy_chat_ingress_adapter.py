@@ -63,9 +63,6 @@ class LegacyChatIngressAdapter:
             raise LegacyChatAdapterUnsupported(
                 "legacy chat supports at most one requested knowledge base"
             )
-        workspace = envelope.workspace_preference
-        if workspace == "auto":
-            workspace = compatibility_request.workspace_mode
         return compatibility_request.model_copy(
             update={
                 "message": envelope.query_input.raw_query,
@@ -76,7 +73,7 @@ class LegacyChatIngressAdapter:
                 "resource_scope_mode": resources.selection_mode,
                 "resource_ids": list(resources.knowledge_base_ids),
                 "stream": envelope.delivery_preference.stream,
-                "workspace_mode": workspace,
+                "workspace_mode": envelope.workspace_preference,
                 "client_correlation_id": envelope.request_context.client_correlation_id,
             }
         )

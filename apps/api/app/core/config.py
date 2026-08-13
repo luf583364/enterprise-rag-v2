@@ -102,6 +102,14 @@ class FeatureFlags(BaseSettings):
     # QR-08 governed semantic Goal construction. It consumes the one shared
     # ContextPacket and stops before Execution; off preserves the old router.
     goal_routing_v1: bool = False
+    # Dedicated GLM-5.1 structured understanding for Query Routing. It only
+    # emits the bounded UnderstandingCandidate and cannot access data/tools;
+    # off restores the previous shared-generator understanding instance.
+    query_understanding_brain_v1: bool = False
+    # UI-01 makes /api/chat the sole interactive ingress. It passes only a
+    # non-authoritative workspace preference into Query Routing; disabling it
+    # keeps legacy clients and their workspace preflight path available.
+    unified_chat_ingress_v1: bool = False
     # QR-08 request-scoped authorization intersection. It may only narrow
     # Goals/resources and cannot bypass role, source, row or field policies.
     authorized_scope_grant: bool = False
@@ -204,7 +212,7 @@ class Settings(BaseSettings):
     session_memory_turn_lease_seconds: int = Field(default=300, ge=30, le=3600)
     # QR-09 bounded clarification. The feature flag is the runtime gate; these
     # values are inert when it is disabled.
-    pending_route_max_attempts: int = Field(default=2, ge=1, le=5)
+    pending_route_max_attempts: int = Field(default=3, ge=1, le=5)
     pending_route_ttl_seconds: int = Field(default=600, ge=30, le=86_400)
     # QR-05 encrypted replay lifetime. The encryption key intentionally is not
     # a Settings field so settings dumps/health responses cannot disclose it.

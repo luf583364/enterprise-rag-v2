@@ -15,7 +15,7 @@ from pydantic import BaseModel, ConfigDict
 
 from app.domain.agent_run.policy import GOAL_CAPABILITY_REQUIREMENTS
 from app.domain.query_routing.hashing import canonical_sha256
-from app.domain.query_routing.query_envelope import QueryEnvelope
+from app.domain.query_routing.query_envelope import QueryEnvelope, RequestedResources
 from app.domain.query_routing.route_plan import RoutePlan
 from app.domain.query_routing.route_plan_validator import RoutePlanValidator
 from app.domain.query_routing.scope_grant import AuthorizedScopeGrant
@@ -144,7 +144,11 @@ class LegacyExecutionIntentAdapter:
         ):
             raise LegacyExecutionIntentDenied("SCOPE_GRANT_ENTITY_MISMATCH")
         plan_resources = validated.scope.scope_intent.requested_resource_refs
-        if plan_resources != envelope.requested_resources:
+        direct_answer_requested = requested == {"conversation.social_reply"}
+        if direct_answer_requested:
+            if plan_resources != RequestedResources():
+                raise LegacyExecutionIntentDenied("DIRECT_ANSWER_RESOURCE_SCOPE_NOT_EMPTY")
+        elif plan_resources != envelope.requested_resources:
             raise LegacyExecutionIntentDenied("ROUTE_PLAN_RESOURCE_INTENT_MISMATCH")
         knowledge_goal_requested = "knowledge.question_answer" in requested
         if knowledge_goal_requested:
@@ -169,6 +173,9 @@ class LegacyExecutionIntentAdapter:
             plan_resources.knowledge_base_ids
             or plan_resources.document_ids
             or plan_resources.attachment_refs
+        )
+        direct_answer_reason = (
+            ("DIRECT_ANSWER_NO_TOOLS",) if direct_answer_requested else ()
         )
         return LegacyExecutionIntent(
             route=route,
@@ -199,6 +206,7 @@ class LegacyExecutionIntentAdapter:
             reason_codes=(
                 "ROUTE_PLAN_EXECUTION_ADAPTED",
                 f"LEGACY_ROUTE_{route.upper()}",
+                *direct_answer_reason,
                 *(
                     ("KNOWLEDGE_RESOURCE_INTENT_NOT_APPLICABLE",)
                     if ignored_knowledge_resource_intent

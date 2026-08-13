@@ -91,6 +91,42 @@ def test_clarification_like_text_without_a_resume_credential_does_not_resume(tmp
     )
 
 
+def test_answer_for_a_later_blocker_does_not_skip_the_current_entity_question(
+    tmp_path,
+) -> None:
+    engine = make_engine(f"sqlite:///{(tmp_path / 'ordered-resume.db').as_posix()}")
+    init_db(engine)
+    service = RouteClarificationService(
+        SqlitePendingRouteStore(make_session_factory(engine)),
+        token_factory=lambda: "resume-token-value-with-at-least-24-chars",
+        state_id_factory=lambda: "pending-1",
+    )
+    issued = service.open(
+        envelope=_envelope(),
+        route_plan_id="plan-1",
+        route_plan_revision=1,
+        unresolved_goal_types=("business.descriptive_analysis",),
+        resolved_slot_refs=(),
+        missing_requirements=("comparison_basis", "entity", "time_scope"),
+        scope_intent=_scope(),
+        grant_ref=None,
+        now=NOW,
+    )
+
+    assert (
+        service.pending_for_packet(
+            envelope=_envelope(),
+            packet=_packet("2026年"),
+            continuation=PendingRouteResume(
+                pending_route_state_id=issued.state.pending_state_id,
+                resume_token=issued.resume_token,
+            ),
+            now=NOW,
+        )
+        is None
+    )
+
+
 def _packet(query: str) -> ContextPacket:
     return ContextPacket(
         context_packet_id="context-1",

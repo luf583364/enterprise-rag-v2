@@ -316,8 +316,10 @@ ClarificationRequest
 `- resume_token
 ```
 
-`missing_requirements` is policy-derived. An LLM may phrase `safe_question` but
-cannot add, remove, or change required fields.
+`missing_requirements` is the complete policy-derived blocker set for that
+revision. `safe_question` asks about exactly one deterministic focus selected
+from that set. Its wording comes from a server-owned closed template; model
+free text cannot add, remove, reorder, phrase, or change required fields.
 
 Server-side state:
 
@@ -339,9 +341,10 @@ PendingRouteState
 
 A clarification response creates a new QueryEnvelope and a new immutable
 RoutePlan revision. It revalidates slots and authorization. It never mutates
-the earlier revision. The customer-pilot default is at most two clarification
-rounds; expiration, a genuinely new question, or exhausted attempts closes the
-pending state.
+the earlier revision. The customer-pilot default is at most three clarification
+rounds so object, time and comparison-basis blockers can be resolved in order;
+expiration, a genuinely new question, or exhausted attempts closes the pending
+state.
 
 The immediate route response exposes a one-time continuation credential:
 

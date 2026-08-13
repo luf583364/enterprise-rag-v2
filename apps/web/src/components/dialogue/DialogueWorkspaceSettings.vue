@@ -33,15 +33,15 @@ const emit = defineEmits<{
 }>();
 
 const routeDescription = computed(() => {
-  if (props.routingPreference === "analytics") return "只查询受治理的经营数据";
-  if (props.routingPreference === "knowledge") return "使用 RAG 检索企业知识";
-  return "由路由器判断经营数据或企业知识";
+  if (props.routingPreference === "analytics") return "作为经营数据偏好提交；后端仍执行授权与能力校验";
+  if (props.routingPreference === "knowledge") return "作为企业知识偏好提交；后端仍执行授权与能力校验";
+  return "由后端理解大脑统一判断，页面不会在提交前拦截问题";
 });
 
 const routingOptions: readonly AppSelectOption[] = [
-  { value: "auto", label: "自动判断" },
-  { value: "analytics", label: "经营数据" },
-  { value: "knowledge", label: "企业知识" },
+  { value: "auto", label: "后端统一理解" },
+  { value: "analytics", label: "偏好经营数据" },
+  { value: "knowledge", label: "偏好企业知识" },
 ];
 
 const resourceScopeOptions: readonly AppSelectOption[] = [
@@ -105,23 +105,23 @@ function toggleResource(resourceId: string): void {
     <label class="setting-field">
       <span class="field-label">
         <AppIcon name="activity" :size="14" />
-        查询方式
+        处理偏好
       </span>
       <AppSelect
         class="workspace-select"
         :model-value="routingPreference"
         :options="routingOptions"
         :disabled="disabled"
-        aria-label="查询方式"
+        aria-label="处理偏好"
         @update:model-value="updateRoutingPreference"
       />
       <small>{{ routeDescription }}</small>
     </label>
 
-    <div v-if="routingPreference !== 'analytics'" class="setting-field">
+    <div class="setting-field">
       <span class="field-label">
         <AppIcon name="book" :size="14" />
-        资源范围
+        知识检索范围
       </span>
       <AppSelect
         class="workspace-select"
@@ -132,7 +132,7 @@ function toggleResource(resourceId: string): void {
         @update:model-value="updateResourceScopeMode"
       />
       <small v-if="knowledgeBasesError" class="field-error">{{ knowledgeBasesError }}</small>
-      <small v-else>{{ resourceScopeDescription }}</small>
+      <small v-else>仅当后端将本题路由为企业知识时生效；{{ resourceScopeDescription }}</small>
 
       <div
         v-if="resourceScopeMode === 'scoped'"

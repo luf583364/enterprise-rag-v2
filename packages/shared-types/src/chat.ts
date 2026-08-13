@@ -22,7 +22,7 @@ export interface ChatRequest {
   collection_name?: string | null;
   history?: ChatTurn[];
   stream?: boolean;
-  workspace_mode?: "knowledge" | "business";
+  workspace_mode?: "auto" | "knowledge" | "business";
   routing_trace_id?: string | null;
   client_correlation_id?: string | null;
   expected_session_revision?: number | null;

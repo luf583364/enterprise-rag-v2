@@ -16,7 +16,7 @@ import {
 import { createTypewriter, type TypewriterHandle } from "@/utils/typewriter";
 import type { BusinessExecutionStatus, BusinessMessagePayload } from "@shared/business";
 import type { ResourceScopeMode } from "@shared/chat";
-import type { RoutingPreference, WorkspaceRouteResponse } from "@shared/workspace-routing";
+import type { RoutingPreference } from "@shared/workspace-routing";
 
 const DEFAULT_DIALOGUE_SESSION_ID = "dialogue-default";
 // Keep this in sync with WorkspaceRouteRequest.history (max_length=20).
@@ -179,7 +179,6 @@ export const useDialogueStore = defineStore("dialogue", () => {
           onStatus: updatePendingStatus,
           onAnswerDelta: receiveAnswerDelta,
           onChatEvent: applyChatEvent,
-          onWorkspaceRoute: applyWorkspaceRoute,
         },
       );
       // The server may finish its SSE response before the client-side
@@ -358,14 +357,6 @@ export const useDialogueStore = defineStore("dialogue", () => {
         trace.value.latencyMs = event.latency_ms;
         break;
     }
-    syncAssistantTrace();
-  }
-
-  function applyWorkspaceRoute(routing: WorkspaceRouteResponse): void {
-    // `/api/workspace/route` is a preflight decision with its own trace ID.
-    // It must not masquerade as the `/api/chat` request or its canonical
-    // `route` SSE event in the retrieval timeline.
-    trace.value.workspaceTraceId = routing.trace_id;
     syncAssistantTrace();
   }
 

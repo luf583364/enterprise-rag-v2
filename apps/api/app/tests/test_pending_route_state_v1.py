@@ -9,6 +9,7 @@ from alembic.config import Config
 from sqlalchemy import inspect, select
 
 from app.application.route_clarification_service import RouteClarificationService
+from app.core.config import Settings
 from app.domain.query_routing.pending_state import (
     PendingRouteState,
     PendingRouteStateConflict,
@@ -45,6 +46,28 @@ def service(tmp_path):
         token_factory=lambda: "resume-token-value-with-at-least-24-chars",
         state_id_factory=lambda: next(state_ids),
     )
+
+
+def test_default_lifecycle_allows_three_ordered_clarification_rounds(tmp_path) -> None:
+    engine = make_engine(f"sqlite:///{(tmp_path / 'three-round-default.db').as_posix()}")
+    init_db(engine)
+    clarification = RouteClarificationService(
+        SqlitePendingRouteStore(make_session_factory(engine)),
+        token_factory=lambda: "resume-token-value-with-at-least-24-chars",
+        state_id_factory=lambda: "pending-1",
+    )
+
+    issued = _open(clarification)
+
+    assert issued.state.max_attempts == 3
+
+
+def test_pending_route_attempt_setting_defaults_to_three_and_honors_env(monkeypatch) -> None:
+    monkeypatch.delenv("PENDING_ROUTE_MAX_ATTEMPTS", raising=False)
+    assert Settings(_env_file=None).pending_route_max_attempts == 3
+
+    monkeypatch.setenv("PENDING_ROUTE_MAX_ATTEMPTS", "4")
+    assert Settings(_env_file=None).pending_route_max_attempts == 4
 
 
 def test_pending_state_is_actor_session_bound_and_token_is_not_persisted(service) -> None:

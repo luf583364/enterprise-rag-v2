@@ -22,6 +22,39 @@
 - 现有 RoutePlan / SSE / Execution 合同不变；
 - 开关关闭后恢复原行为。
 
+> 2026-08-13 进度：Task 1 的业务边界已冻结，见
+> `docs/decisions/2026-08-13-query-understanding-brain-v1-scope.md`。运行时代码尚未开始改动。
+>
+> Task 2 已完成：新增统一意图分类与子类型映射，扩展不可执行的
+> `UnderstandingCandidate`，保留旧候选的 flag-off 兼容；尚未接入 GLM 或运行时处置。
+>
+> Task 3 已完成：理解 Prompt 已使用统一 taxonomy，明确复合 Goal、因果/报告边界和
+> 禁止字段；解析器只接受一个有界的完整 JSON 对象。尚未增加 GLM-5.1 专用实例配置。
+>
+> Task 4 已完成：已建立独立 GLM-5.1 查询理解实例，固定 JSON 对象响应、低温度、
+> 关闭 thinking、独立超时/预算且不使用 provider fallback。实例已在 Container 中构造，
+> 但在专用切换开关完成前不替换现有 GoalRoutingService 注入，避免提前改变运行策略。
+>
+> Task 5 已完成：新增纯函数七类处置策略；单目标、复合目标、taxonomy 受控规划、
+> 能力缺失、澄清、授权拒绝和零工具直答均有独立动作与原因码。RoutePlan v1 仍只暴露
+> proceed/clarify/reject；能力缺失与授权拒绝严格隔离，复合 Goal 复用唯一 legacy allowlist。
+>
+> 最小必要澄清已完成：确定性优先级为目标 → 业务标识/实体 → 时间 → 比较基准 →
+> 报告范围；每个 RoutePlan 修订只向用户提出当前一个安全问题，完整剩余缺失项同时保留在
+> RoutePlan 审计字段和 actor/session 绑定的 PendingRouteState 中。安全问句只来自封闭模板，
+> 不采用模型自由文本；上限从两轮收敛为三轮，以允许对象、时间、比较基准依次补齐，过期、
+> 令牌哈希、不可跨 actor/session 续跑的边界保持不变。
+>
+> 零工具直接回答门禁已完成：`conversation.social_reply` 继续复用唯一 `chat` 回答链，
+> `DIRECT_ANSWER_NO_TOOLS` 从 RoutePlan 保留到 LegacyExecutionIntent 和 RouteEvent；闲聊与
+> 普通知识只调用普通回答生成器一次，并显式产生零命中的跳过检索事件和空 citations。
+> 数据库、知识检索、授权资源选择、业务分析与 Document RAG 均由负向 fake 证明不会调用。
+>
+> 强制回滚开关已完成：`FF_V2_QUERY_UNDERSTANDING_BRAIN_V1` 代码默认关闭、本地验证开启、
+> 两个 example 面安全关闭。开启时只向 GoalRouting 注入专用 GLM-5.1 理解器，provider
+> 缺失或 QueryEnvelope/GoalRouting 依赖未开启时启动 fail closed；关闭时不构造专用实例，
+> 恢复原共享模型理解器。开关变更后必须重启 API，RoutePlan/SSE/Execution 合同未改变。
+
 ## 时间安排
 
 | 时间 | 工作包 | 必须产出 |
@@ -262,7 +295,7 @@ Expected: PASS。
 
 ### Step 2：实现确定性优先级
 
-统一优先级：目标对象 → 业务标识/实体 → 时间 → 比较基准 → 报告范围。每次 Pending State 只暴露当前一个阻塞项，保留其他项供下一轮解析。
+统一优先级：目标对象 → 业务标识/实体 → 时间 → 比较基准 → 报告范围。每轮只用固定安全问句询问当前一个阻塞项；RoutePlan 审计字段与 Pending State 继续完整保留当轮全部缺失项，供下一轮重新解析。
 
 ### Step 3：运行测试
 

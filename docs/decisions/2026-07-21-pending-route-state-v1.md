@@ -18,7 +18,10 @@ second memory store.
   Grant reference, attempt counters, expiry, status, and a resume-token hash.
 - Bind resume to both actor and conversation session. Use constant-time hash
   comparison and expose the plaintext token only in the immediate response.
-- Expire after the configured TTL and allow at most two clarification rounds.
+- Expire after the configured TTL and allow at most three clarification rounds.
+  The 2026-08-13 query-understanding upgrade raised the default from two so
+  object, time and comparison-basis blockers can be resolved in deterministic
+  order; deployments may still configure a lower bounded value.
 - Re-run Goal resolution and authorization for every new request. A prior Grant
   reference is evidence of lineage, never authority for the new request.
 - Each continuation creates a new RoutePlan revision; old plans/states are not

@@ -5,6 +5,7 @@ from __future__ import annotations
 import re
 import secrets
 from collections.abc import Callable
+from dataclasses import dataclass
 from datetime import datetime, timedelta
 
 from pydantic import BaseModel, ConfigDict
@@ -26,6 +27,67 @@ _TIME_SIGNAL = re.compile(
 )
 _COMPARISON_SIGNAL = re.compile(r"同比|环比|对比|比较|相比|较上|基准")
 
+_CLARIFICATION_PRIORITY = (
+    "objective",
+    "semantic_understanding",
+    "goal_type",
+    "registered_goal",
+    "business_identifier",
+    "order_identifier",
+    "entity",
+    "timezone",
+    "time_scope",
+    "time_range",
+    "comparison_basis",
+    "report_scope",
+)
+_SAFE_QUESTIONS = {
+    "objective": "请明确这次希望完成的任务。",
+    "semantic_understanding": "请明确这次希望完成的任务。",
+    "goal_type": "请明确这次希望完成的任务。",
+    "registered_goal": "请明确这次希望完成的任务。",
+    "business_identifier": "请补充完整的业务标识。",
+    "order_identifier": "请补充完整的业务标识。",
+    "entity": "请明确需要分析的对象。",
+    "timezone": "请明确时间范围所采用的时区。",
+    "time_scope": "请补充需要分析的时间范围。",
+    "time_range": "请补充需要分析的时间范围。",
+    "comparison_basis": "请补充需要采用的比较基准。",
+    "report_scope": "请明确报告需要覆盖的范围。",
+}
+_GENERIC_SAFE_QUESTION = "请补充完成本次请求所需的关键信息。"
+
+
+@dataclass(frozen=True, slots=True)
+class ClarificationFocus:
+    """The single policy-selected blocker exposed for this revision."""
+
+    requirement: str
+    safe_question: str
+
+
+def clarification_focus(missing_requirements: tuple[str, ...]) -> ClarificationFocus:
+    """Select one blocker without consuming query or model-authored wording."""
+
+    normalized = tuple(
+        dict.fromkeys(
+            value.strip()
+            for value in missing_requirements
+            if isinstance(value, str) and value.strip()
+        )
+    )
+    if not normalized:
+        raise ValueError("clarification requires at least one missing requirement")
+    available = set(normalized)
+    requirement = next(
+        (item for item in _CLARIFICATION_PRIORITY if item in available),
+        sorted(available)[0],
+    )
+    return ClarificationFocus(
+        requirement=requirement,
+        safe_question=_SAFE_QUESTIONS.get(requirement, _GENERIC_SAFE_QUESTION),
+    )
+
 
 class IssuedPendingRouteState(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
@@ -46,7 +108,7 @@ class RouteClarificationService:
         self,
         store: PendingRouteStateStore,
         *,
-        max_attempts: int = 2,
+        max_attempts: int = 3,
         ttl_seconds: int = 600,
         token_factory: Callable[[], str] | None = None,
         state_id_factory: Callable[[], str] | None = None,
@@ -241,12 +303,12 @@ def _is_clarification_response(
     query = packet.effective_query.strip()
     if not query:
         return False
-    missing = set(missing_requirements)
-    if any(item in missing for item in ("time_scope", "time_range")) and _TIME_SIGNAL.search(query):
+    current = clarification_focus(missing_requirements).requirement
+    if current in {"timezone", "time_scope", "time_range"} and _TIME_SIGNAL.search(query):
         return True
-    if "comparison_basis" in missing and _COMPARISON_SIGNAL.search(query):
+    if current == "comparison_basis" and _COMPARISON_SIGNAL.search(query):
         return True
-    if "business_identifier" in missing:
+    if current in {"business_identifier", "order_identifier"}:
         slots = extract_slots(query)
         if slots.order_number or slots.express_no or slots.brand_number:
             return True

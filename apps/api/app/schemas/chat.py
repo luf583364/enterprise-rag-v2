@@ -26,6 +26,9 @@ class ChatRequest(BaseModel):
     collection_name: str | None = None
     history: list[ChatTurn] = Field(default_factory=list)
     stream: bool = True
+    # Client preference only. Query Routing owns the final route and tool
+    # selection. ``knowledge`` remains the legacy-client default; the unified
+    # dialogue UI sends ``auto`` explicitly.
     workspace_mode: WorkspaceMode = "knowledge"
     routing_trace_id: UUID | None = None
     # Client-generated retry correlation only. The server remains authoritative

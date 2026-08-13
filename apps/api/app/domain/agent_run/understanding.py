@@ -12,6 +12,10 @@ from typing import Literal, Protocol
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from app.domain.agent_run.models import ContextPacket
+from app.domain.query_routing.intent_taxonomy import IntentFamily, IntentSubtype
+
+
+_MAX_UNDERSTANDING_RESPONSE_CHARS = 65_536
 
 
 class DeliverableSpec(BaseModel):
@@ -60,6 +64,10 @@ class UnderstandingCandidate(BaseModel):
 
     workspace_candidate: Literal["knowledge", "business", "hybrid", "general_chat", "clarify"]
     task_candidate: str
+    intent_families: tuple[IntentFamily, ...] = Field(default_factory=tuple, max_length=7)
+    intent_subtypes: tuple[IntentSubtype, ...] = Field(default_factory=tuple, max_length=2)
+    # Compatibility-only input for the current flag-off policy. New semantic
+    # routing must use intent_families/intent_subtypes and the governed maps.
     capability_candidates: list[str] = Field(default_factory=list, max_length=8)
     entity_mentions: list[str] = Field(default_factory=list, max_length=16)
     time_expression: str | None = None
@@ -74,6 +82,17 @@ class UnderstandingCandidate(BaseModel):
 
     @model_validator(mode="after")
     def _goal_candidates_form_a_stable_dag(self) -> "UnderstandingCandidate":
+        if len(self.intent_families) != len(set(self.intent_families)):
+            raise ValueError("intent families must be unique")
+        if len(self.intent_subtypes) != len(set(self.intent_subtypes)):
+            raise ValueError("intent subtypes must be unique")
+        has_analytical_delivery = IntentFamily.ANALYTICAL_DELIVERY in self.intent_families
+        if has_analytical_delivery and not self.intent_subtypes:
+            raise ValueError("analytical delivery requires a subtype")
+        if self.intent_subtypes and not has_analytical_delivery:
+            raise ValueError("intent subtype requires analytical delivery")
+        if IntentFamily.OTHER in self.intent_families and len(self.intent_families) > 1:
+            raise ValueError("other intent family must be exclusive")
         if not self.goal_candidates:
             return self
         candidate_ids = [item.candidate_id for item in self.goal_candidates]
@@ -126,14 +145,22 @@ class SemanticUnderstanding:
 
 
 def parse_understanding_candidate(raw: str) -> UnderstandingCandidate:
-    """Parse exactly one candidate object; malformed/low-confidence is empty."""
+    """Parse one bounded, whole-response JSON object or fail closed."""
 
-    text = str(raw or "").strip()
-    start, end = text.find("{"), text.rfind("}")
-    if start == -1 or end <= start:
+    response = str(raw or "")
+    if len(response) > _MAX_UNDERSTANDING_RESPONSE_CHARS:
+        return UnderstandingCandidate.empty()
+    text = response.strip()
+    if not text:
         return UnderstandingCandidate.empty()
     try:
-        candidate = UnderstandingCandidate.model_validate(json.loads(text[start : end + 1]))
+        payload = json.loads(text)
     except (TypeError, ValueError, json.JSONDecodeError):
+        return UnderstandingCandidate.empty()
+    if not isinstance(payload, dict):
+        return UnderstandingCandidate.empty()
+    try:
+        candidate = UnderstandingCandidate.model_validate(payload)
+    except (TypeError, ValueError):
         return UnderstandingCandidate.empty()
     return candidate if candidate.confidence >= 0.6 else UnderstandingCandidate.empty()

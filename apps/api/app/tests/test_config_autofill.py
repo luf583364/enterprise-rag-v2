@@ -63,6 +63,9 @@ def test_v1_autofill_builds_missing_v2_sections_without_copying_secrets(tmp_path
     assert defaults["api"]["upload"]["allowed_extensions"] == [".pdf", ".docx", ".xlsx", ".txt"]
     assert defaults["embedding"]["zhipu"]["api_key"] == "${EMBEDDING_API_KEY}"
     assert defaults["llm"]["glm"]["api_key"] == "${GLM_API_KEY}"
+    assert defaults["llm"]["glm"]["understanding_model"] == "glm-5.1"
+    assert defaults["llm"]["glm"]["understanding_temperature"] == 0.0
+    assert defaults["llm"]["glm"]["understanding_thinking_type"] == "disabled"
     assert defaults["databases"]["sales_db"]["driver"] == "oracle+oracledb"
     assert defaults["databases"]["sales_db"]["port"] == 1521
     assert defaults["databases"]["sales_db"]["user"] == "${SALES_DB_USER}"

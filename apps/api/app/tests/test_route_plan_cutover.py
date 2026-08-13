@@ -323,6 +323,31 @@ def test_rejection_stops_before_any_data_tool_with_complete_terminal_sse(monkeyp
     assert badcases.list() == []
 
 
+def test_unsupported_projects_to_non_retryable_capability_rejection() -> None:
+    routed = _clarify().model_copy(
+        update={
+            "status": "reject",
+            "handling_action": "unsupported",
+            "reason_codes": ("CAPABILITY_NOT_AVAILABLE",),
+            "missing_requirements": (),
+        }
+    )
+    result = RoutePlanService(
+        goal_routing=_FakeGoalRouting(routed),
+        validator=_validator(),
+        clarification=None,
+        pending_enabled=False,
+        clock=lambda: NOW,
+    ).plan(packet=_packet("unsupported request", "request-1"), envelope=_env("request-1"))
+
+    assert result.plan is not None
+    assert result.plan.disposition == "reject"
+    assert result.plan.rejection is not None
+    assert result.plan.rejection.rejection_code == "CAPABILITY_NOT_AVAILABLE"
+    assert result.plan.rejection.safe_message_key == "route.capability.not_available"
+    assert result.plan.rejection.retryable is False
+
+
 @pytest.mark.parametrize("adapter", [_DenyingAdapter(), _ExplodingAdapter()])
 def test_adapter_failure_is_terminal_and_never_falls_back_to_the_old_router(
     monkeypatch, adapter

@@ -45,6 +45,27 @@ $py="E:\TraeWorkStation\.venv\Scripts\python.exe"
 
 当前预期：2 passed（well-formed + coverage）+ N skipped（behavior，待 P1+ 接线）。
 
+## Query Understanding Brain v1 冻结门禁
+
+`query_understanding_cases_v1.jsonl` 冻结 51 条脱敏语义候选与受控处置事实，覆盖六类单目标、复合目标、新说法映射、能力缺失、最小澄清、授权/禁止、无工具直接回答，以及确定性标识符、显式知识请求、相对时间、模型超时和非法 JSON 防护。
+
+这不是模型排行榜，也不是训练集。`test_query_understanding_v1.py` 只在纯策略边界运行，不连接 GLM、数据库、知识库或业务工具；因此这里的比例是“处置合同通过率”，不能冒充真实 GLM 准确率。保护标签绑定并实际运行现有路由、解析、授权和零工具集成测试；真实模型能力由独立的 12 条 API 冒烟负责。目录内容 hash、schema 和类别配额均为发布门禁；修改样例或 hash 必须由 owner 审核。
+
+准入阈值：
+
+- 确定性标识符与授权安全：100%；
+- 禁止/越权请求不进入执行：100%；
+- 不支持与待澄清请求不调用工具：100%；
+- `direct_answer_no_tools` 工具调用为零：100%；
+- 六类单目标处置准确率：至少 90%；
+- 复合目标集合完全匹配率：至少 85%。
+
+单独运行：
+
+```powershell
+.\apps\api\.venv\Scripts\python.exe -m pytest .\tests\evaluation\test_query_understanding_v1.py -q --basetemp=.pytest-tmp-query-understanding-v1
+```
+
 ## Execution → Evidence EE-01 冻结门禁
 
 `execution_evidence_frozen_eval_v1.jsonl` 不是训练数据，也不保存真实 query。它冻结四层主链中 Execution → Evidence 改造前必须保持的安全行为，并为每个条目绑定已存在的 pytest node ID。

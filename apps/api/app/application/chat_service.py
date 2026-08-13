@@ -367,7 +367,7 @@ async def run_chat_stream(
     )
     shared_started = (
         time.monotonic()
-        if shared_context_enabled and request.workspace_mode != "business"
+        if shared_context_enabled
         else None
     )
     shared_memory_span = _start_span() if shared_started is not None else None
@@ -1174,6 +1174,10 @@ async def run_chat_stream(
             if execution_intent is not None
             else legacy_decision
         )
+        direct_answer_no_tools = (
+            execution_intent is not None
+            and "DIRECT_ANSWER_NO_TOOLS" in execution_intent.reason_codes
+        )
         if route_plan_service is None:
             _record_lineage(
                 lineage,
@@ -1196,7 +1200,7 @@ async def run_chat_stream(
                 "reason_count": len(decision.reason_codes),
                 "has_valid_db_slot": slots.has_valid_slot,
                 "execution_mode": plan.execution_mode,
-                "retrieval_skipped": False,
+                "retrieval_skipped": direct_answer_no_tools,
                 "router_required": plan.router_required,
             },
             release_id=release_id,
@@ -1207,7 +1211,7 @@ async def run_chat_stream(
             flags={
                 **_route_flags(decision, request),
                 "execution_mode": plan.execution_mode,
-                "retrieval_skipped": False,
+                "retrieval_skipped": direct_answer_no_tools,
                 "router_required": plan.router_required,
             },
         )
@@ -1340,7 +1344,12 @@ async def run_chat_stream(
                 yield event
         else:
             event = RetrievalEvent(
-                planner="p1_stub", table_fact_hits=0, vector_hits=0, rerank_hits=0
+                planner=(
+                    "direct_answer_no_tools" if direct_answer_no_tools else "p1_stub"
+                ),
+                table_fact_hits=0,
+                vector_hits=0,
+                rerank_hits=0,
             )
             query_log.observe(event)
             yield event
