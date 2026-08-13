@@ -75,6 +75,55 @@ class InMemoryVectorStore(VectorStore):
             for record, vector in zip(records, vectors, strict=True):
                 embedding_bucket[record.id] = vector
 
+    def replace_by_file(
+        self,
+        collection: str,
+        file_id: str,
+        records: list[VectorRecord],
+    ) -> int:
+        replacement = [record.model_copy(deep=True) for record in records]
+        _validate_file_replacement(file_id, replacement)
+        texts = [record.text for record in replacement]
+        vectors = self._embedder.embed_documents(texts) if self._embedder and replacement else []
+        if self._embedder and replacement:
+            ensure_embedding_count(texts, vectors, provider="vector_store")
+
+        current_records = self._collections.get(collection, {})
+        replacement_ids = {record.id for record in replacement}
+        for record_id in replacement_ids:
+            existing = current_records.get(record_id)
+            if existing is not None and existing.metadata.get("file_id") != file_id:
+                raise ValueError(
+                    f"record id {record_id!r} already belongs to another file"
+                )
+
+        next_records = {
+            record_id: record
+            for record_id, record in current_records.items()
+            if record.metadata.get("file_id") != file_id
+        }
+        next_records.update({record.id: record for record in replacement})
+
+        current_embeddings = self._embeddings.get(collection, {})
+        next_embeddings = {
+            record_id: vector
+            for record_id, vector in current_embeddings.items()
+            if record_id in next_records and record_id not in replacement_ids
+        }
+        if vectors:
+            next_embeddings.update(
+                {
+                    record.id: vector
+                    for record, vector in zip(replacement, vectors, strict=True)
+                }
+            )
+        self._collections[collection] = next_records
+        if next_embeddings:
+            self._embeddings[collection] = next_embeddings
+        else:
+            self._embeddings.pop(collection, None)
+        return len(replacement)
+
     def query(
         self,
         collection: str,
@@ -196,3 +245,13 @@ class InMemoryVectorStore(VectorStore):
         scored = [item for item in scored if item.score > 0]
         scored.sort(key=lambda item: item.score, reverse=True)
         return scored[:top_k]
+
+
+def _validate_file_replacement(file_id: str, records: list[VectorRecord]) -> None:
+    record_ids: set[str] = set()
+    for record in records:
+        if record.metadata.get("file_id") != file_id:
+            raise ValueError("replacement records must belong to the requested file_id")
+        if record.id in record_ids:
+            raise ValueError(f"duplicate replacement record id: {record.id}")
+        record_ids.add(record.id)

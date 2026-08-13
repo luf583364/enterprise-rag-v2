@@ -30,6 +30,15 @@ class VectorStore(ABC):
     def upsert(self, collection: str, records: list[VectorRecord]) -> None: ...
 
     @abstractmethod
+    def replace_by_file(
+        self,
+        collection: str,
+        file_id: str,
+        records: list[VectorRecord],
+    ) -> int:
+        """Atomically replace one file's records after preparing all embeddings."""
+
+    @abstractmethod
     def query(
         self,
         collection: str,

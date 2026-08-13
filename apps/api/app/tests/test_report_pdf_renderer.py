@@ -64,7 +64,7 @@ def test_pdf_feature_flag_defaults_off(monkeypatch):
     assert FeatureFlags(_env_file=None).report_pdf is False
 
 
-def test_pdf_renderer_produces_valid_offline_pdf_with_header_footer_and_text():
+def test_pdf_renderer_leaves_header_and_footer_to_the_report_template():
     driver = FitxPdfDriver()
     renderer = PdfReportRenderer(driver=driver, timeout_seconds=5, max_concurrency=1)
 
@@ -76,8 +76,8 @@ def test_pdf_renderer_produces_valid_offline_pdf_with_header_footer_and_text():
 
     assert content.startswith(b"%PDF-")
     assert driver.network_blocked is True
-    assert "销售分析报告" in driver.header_template
-    assert "pageNumber" in driver.footer_template
+    assert driver.header_template == ""
+    assert driver.footer_template == ""
     with fitz.open(stream=content, filetype="pdf") as document:
         assert document.page_count == 1
         assert "33775.89" in "".join(page.get_text() for page in document)

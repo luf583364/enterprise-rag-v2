@@ -16,8 +16,10 @@
 
 ```
             ┌──────────────── 摄入 (ingestion) ────────────────┐
- 文件上传 → 安全校验 → 解析 → 预处理 → 切块+表格转文本 → 质量闸 → 向量库
-                                    └→ 表格自动推断 → 高置信→TableFact / 低→审核队列
+ 文件上传 → 安全校验+SHA-256 → Parser → Normalizer → Evidence Builder
+                                              → Atomic Publisher → Retrieval Verifier
+                                              → ready / pending_activation / failed
+                         └→ 表格自动推断 → 高置信→TableFact / 低→审核队列
             └───────────────────────────────────────────────────┘
             ┌──────────────── 问答 (query) ────────────────────┐
  提问 → 可信 QueryEnvelope → 单次上下文包 → Goal/授权 → RoutePlan
@@ -46,7 +48,7 @@ Query Routing -> Execution -> Evidence -> Analysis -> Delivery
 - 代码四层回答“代码依赖放在哪里”；
 - 运行时五层回答“一次请求由谁理解、执行、治理证据、分析和交付”；
 - Frontend 消费 Delivery View Model，不是第六个业务层；
-- 当前权威聊天路径仍在按 Feature Flag/Shadow 分批迁移，不能把目标 ADR 当成已经完成的切流事实。
+- 当前权威聊天路径仍按 Feature Flag 分批迁移，不能把目标 ADR 当成已经完成的切流事实。
 
 完整决策见
 [`2026-07-26-five-layer-runtime-delivery-boundary-v1.md`](../decisions/2026-07-26-five-layer-runtime-delivery-boundary-v1.md)。
@@ -61,17 +63,34 @@ Query Routing -> Execution -> Evidence -> Analysis -> Delivery
 |---|---|---|---|
 | 1 | 收文件字节(multipart) | `api/documents.py` | 真实上传(不再是占位 `path=""`) |
 | 2 | **安全校验** | `api/upload_security.py` | 类型白名单/大小上限/文件名防穿越/空文件;不过→受控 4xx,**不落盘** |
-| 3 | 落盘 | `infrastructure/storage/file_store.py::FileStore.save` | 原始文件存 `data/raw_documents/<kb>/<file_id>`,幂等 |
-| 4 | 进摄入编排 | `application/ingestion_service.py::IngestionService.ingest` | 下面 5–11 全在这里,**状态机驱动** |
+| 3 | SHA-256 防重与落盘 | `api/documents.py::_sha256` + `infrastructure/storage/file_store.py::FileStore.save` | 原始上传字节的 SHA-256 是唯一内容防重事实；原始文件存 `data/raw_documents/<kb>/<file_id>`。Parser/Normalizer 版本不形成第二套防重身份 |
+| 4 | 进摄入编排 | `application/ingestion_service.py::IngestionService.ingest` | 串联唯一主链 `Parser→Normalizer→Evidence Builder→Atomic Publisher→Retrieval Verifier`，**状态机驱动** |
 | 5 | 状态机 `uploaded→parsing` | `domain/ingestion/models.py::IngestionJob.transition_to` | 非法跃迁直接 raise;失败落 `failed` 终态,绝不半成品 |
 | 6 | **选解析器** | `domain/ingestion/parsers/router.py::ParserRouter.select` | 按 content_type/扩展名选;`.xlsx→XlsxParser`、`.docx→DocxParserReal`、`.pdf→PdfTextParser/AdvancedPdfParser`、`.txt/.md→TextParser`。`OCR_PROVIDER=rapidocr` 且安装 `.[ocr]` 时才装配 Advanced 路径 |
 | 7 | 解析 → `ParsedDocument` | 各 parser 的 `parse()` | 统一契约:`blocks`(正文)+`tables`(`raw_matrix`+`merged_ranges`)。PDF 先按字体 glyph ID 修复可确定的 ToUnicode 错映射并做 NFKC 规范化；仍含大量无映射字形的页面才以 300 DPI 局部 OCR 替换。无可靠文本且 OCR 未启用/失败→`needs_ocr` |
-| 8 | **表格预处理**(每张表) | `domain/table_facts/preprocess.py::preprocess_table` | XLSX 合并范围或 PyMuPDF 物理单元格范围向下填充(型号/共享指标跨行继承)、标题/表头识别。**关键顺序:在切块之前**,否则真实表 rows 为空、表格知识丢失 |
-| 9 | 切块 + **表格转文本** | `domain/retrieval/chunker.py::chunk_document` + `domain/retrieval/table_text_renderer.py` | 正文→prose chunk;每张表→行级 `table_text` chunk(**无论 TableFact 成败都产**,保证表格可检索) |
+| 8 | **统一标准化** | `domain/ingestion/normalization.py::DeterministicDocumentNormalizer` | 唯一调用表格预处理与续表连接，保留页/Sheet/行/`source_span`，输出 Parser/Normalizer 版本与安全计数。**关键顺序:在 Evidence 构建之前** |
+| 9 | Evidence Builder | `application/ingestion_evidence_builder.py::IngestionEvidenceBuilder` | 正文→prose chunk；每张表→行级 `table_text` chunk（无论 TableFact 成败都产）；质量闸、表格映射与安全 metadata 在这里统一收口，但不直接写存储 |
 | 10 | **质量闸** | `domain/retrieval/quality.py::filter_low_quality` | 丢太短/重复 chunk(只过 vector chunk,**不碰 table-fact**)。**不变量**:无任何可检索文本→`failed: NO_TEXT_EVIDENCE`,绝不静默空 ready |
-| 11a | 写向量库 | `infrastructure/vector/memory_store.py::InMemoryVectorStore.upsert` | 幂等重建(先 delete_by_file)。无 active version 的 legacy KB 直接写查询集合，避免 ready 但不可检索；已有 version 的 KB 写 staging，等待受治理 rebuild/activate |
+| 11a | **原子发布** | `application/ingestion_index_publisher.py::IngestionIndexPublisher` | 查询活跃 collection 中同一文件的 vectors/facts 原子替换并保留旧派生数据备份；staging 只发布候选向量与受控 TableFact sidecar，激活前不改写活跃 facts；任一步或后续验证失败时恢复旧 vectors/facts |
 | 11b | **表格自动推断**(每张表) | `application/mapping_resolution_service.py::MappingResolutionService.resolve` | 见下方 §1.1,这是 D5(不串企业)的核心 |
-| 12 | **终态持久化** | `api/documents.py`、`api/admin.py` | 同步上传和重新处理结束后显式把 `result.job` 写回任务存储；不能依赖内存对象引用，否则 SQLite 会永久停在 `uploaded/5%`。历史残留由 `scripts/migration/reconcile_ingestion_statuses.py` 以 dry-run→apply 方式审计收敛 |
+| 12 | **真实检索验证** | `application/ingestion_retrieval_verifier.py::RetrievalVerifier` | 对目标 collection 执行真实 query，精确过滤 `kb_id+file_id+enabled` 并校验来源定位。目标同时是当前 query collection 才进入 `ready`；若写入 staging 则进入 `pending_activation`，等待 rebuild/activate |
+| 13 | **终态持久化** | `api/documents.py`、`api/admin.py` | 同步上传和重新处理结束后显式写回 `result.job`。替换失败恢复旧 raw/job/质量统计，Atomic Publisher 同时恢复旧 vectors/facts；不能依赖内存对象引用 |
+
+### 1.0.1 `ready`、`pending_activation` 与 rebuild
+
+- `ready`：发布 collection 已通过真实检索验证，而且当前问答查询正绑定该 collection。
+- `pending_activation`：staging 已发布并验证，但问答仍使用已有 active index；必须执行受治理 rebuild 并显式 activate，新内容才对问答可见。
+- rebuild 在新 collection 上验证确定性样本；zero hit 以 `REBUILD_RETRIEVAL_VERIFICATION_FAILED` 失败，新版本不能 ready/activate，旧 active index 保持不变。
+- 文件替换只在新 raw 和派生数据全部成功后提交。失败时恢复旧 raw、vectors、facts、job 与质量统计，不让失败内容覆盖现有可用知识。
+
+rebuild 将候选 TableFact 写入受控的版本 sidecar，并冻结
+`job_id/file_id/content_hash/raw_sha256/enabled` 源快照；activate 前必须校验当前启用文件集合、
+任务状态和 raw 内容完全一致。sidecar 使用哈希目录、相对引用、schema、校验和、数量及文件范围门禁，
+不能通过 KB/index 标识逃逸受控目录。
+
+activate 通过 KB 级 `replace_kb` 单事务切换 TableFact，只把本次源快照内的任务标记为 `ready`。
+TableFact、任务仓库与索引注册表之间采用显式应用层补偿；可捕获失败会恢复旧 facts/jobs 且不激活
+registry，进程硬崩溃的自动收敛留给后续 activation journal。
 
 ### 1.1 表格自动映射(摄入里最精妙的一段)
 `resolve(table)` 对每张表:
@@ -83,6 +102,28 @@ Query Routing -> Execution -> Evidence -> Analysis -> Delivery
 6. TableFact 写 `table_facts/repository.py`(`query_by_company` 精确匹配 = **D5 不串企业**)。
 
 人工审核入口:`api/mappings.py`(看队列 / 确认 / 已批准)。确认后沉淀进 registry,同型表自动套。
+
+### 1.2 XLSX 增强标准化（2026-08-12）
+
+`XlsxParser` 在业务解析前始终运行不可绕过的本地只读资源验证：ZIP member 数、总解压大小、
+压缩比、Sheet 数、单 Sheet 行列数、单 Sheet 最大扫描单元格数和总非空单元格数任一超限即
+fail closed。`FF_V2_ENHANCED_XLSX_NORMALIZATION=true` 只额外启用公式双视图以及宏、外链、
+隐藏 Sheet、公式、缺失缓存等安全画像。`openpyxl` 使用 `keep_vba=False`、`keep_links=False`；
+公式只计数，绝不求值或执行，外链不会跟随，宏不会加载执行。
+
+第三方 `document-xlsx` Skill 仅作为原则参考，**没有安装、导入或执行**。生产实现禁止在日志、
+诊断和向量 metadata 中记录公式文本、单元格原文样本或 Sheet 名称列表；只保存固定安全计数、
+告警与 reason code。Sheet、行号和 `source_span` 继续用于来源定位，业务字段映射仍由现有
+Mapping Resolution 置信度与审核门禁决定。
+
+本地 `.env` 与 `application.local.yaml` 当前为 `true`；`.env.example` 和
+`application.example.yaml` 为 `false`。修改开关后必须重启 API。回滚时把
+`FF_V2_ENHANCED_XLSX_NORMALIZATION=false` 并重启；它只关闭后续 XLSX 增强画像，资源安全门禁
+仍然执行，也不绕过上传安全、raw SHA-256 防重、统一 Normalizer、Evidence、原子发布或检索验证。
+历史索引不会自动改写，需要重新处理或 rebuild 才能改变。
+
+完整决策见
+[`2026-08-12-document-normalization-v1.md`](../decisions/2026-08-12-document-normalization-v1.md)。
 
 ---
 
@@ -210,7 +251,7 @@ start → context → route → (retrieval|table)? → answer_delta* → citatio
   query/history 权限不会顺带获得候选。
 - `FF_V2_GOAL_ROUTING_V1=false` 时在模型和授权前退出；
   `FF_V2_AUTHORIZED_SCOPE_GRANT=false` 时不签发 Grant。QR-10/11 已把它接入聊天编排，
-  但是否影响执行仍由 Shadow/Main 两个独立开关决定，且客户试点前必须经过 owner Gate。
+  是否影响执行仅由 RoutePlan 主开关决定，且客户试点前必须经过 owner Gate。
 
 ### 2.8 QR-09 PendingRouteState（已实现）
 
@@ -228,23 +269,7 @@ start → context → route → (retrieval|table)? → answer_delta* → citatio
 - 迁移为 `20260721_0016_pending_route_state.py`。`FF_V2_PENDING_ROUTE_STATE=false`
   后不创建新持久澄清状态，旧 RAG、日志和 SSE 仍走原路径；既有状态不删除。
 
-### 2.9 QR-10 RoutePlan Shadow（已实现，暂无本地连续样本）
-
-- `RoutePlanShadowCompare` 在同一 request/trace 下比较旧 route label 与新 disposition/Goal，
-  JSONL 只允许 Goal 类型、数量、依赖数、scope outcome、reason code 和耗时等安全字段。
-- Shadow-only 构造 `clarify` 时使用不落库的 Pending provider，只生成本次比较所需的
-  合同快照，不创建、恢复或关闭 QR-09 权威状态；Main 开启后仍只有 SQLite Pending
-  service 可以写权威澄清状态。
-- Shadow comparator 与 Execution adapter 共用唯一 Goal 集→legacy route allowlist；不能
-  无损表达的复合 Goal 记录为明确 mismatch。离线门禁逐行校验完整
-  `RoutePlanComparisonRecord`，拒绝缺字段、额外字段、逻辑矛盾、重复 ID 和不安全元数据，
-  只聚合已验证的 outcome/reason code。
-- Shadow 不持有执行控制权。RoutePlan 构建失败或比较文件写失败只产生 degraded trace，
-  不改变旧 Router 的 route、回答、引用或 SSE。
-- 当前离线门禁未发现本地 `route_comparisons.jsonl`，所以“实现已完成”不等于 QR-10
-  人工阈值已通过。必须在隔离 Smoke 环境积累连续样本后由 owner 审 comparison report。
-
-### 2.10 QR-11 RoutePlan 主路径兼容切换（代码已接入，试点 Gate 待审）
+### 2.9 RoutePlan 主路径兼容切换（代码已接入，试点 Gate 待审）
 
 - `FF_V2_ROUTE_PLAN_V1=true` 时，只有经过 `RoutePlanValidator` 且为 `proceed` 的计划
   能进入 `LegacyExecutionIntentAdapter`。适配器把计划绑定到本次服务端构建的
@@ -255,39 +280,20 @@ start → context → route → (retrieval|table)? → answer_delta* → citatio
   无法无损表达的复合 Goal fail closed，不静默丢目标。适配器的预期拒绝或异常也只返回
   稳定终态，不回退旧 Router；成功后旧执行器使用适配意图中的可信 role 和控制面引用。
   旧 Router 只做比较，不能覆盖计划。
-- `FF_V2_ROUTE_PLAN_V1=false` 是第一步回滚：旧 Router 立即恢复为权威路径；可保留
-  `ROUTE_PLAN_SHADOW` 观察，也可继续关闭 Shadow、Pending、Goal/Grant、QueryEnvelope 和
-  Server Memory。修改根 `.env` 后必须重启 API。
+- `FF_V2_ROUTE_PLAN_V1=false` 是第一步回滚：旧 Router 立即恢复为权威路径；Pending、
+  Goal/Grant、QueryEnvelope 和 Server Memory 仍可按各自开关关闭。修改根 `.env` 后必须重启 API。
 - 本机 `.env` 是全功能验证意图，不是客户放量证明。缺 active release、可信会话、注册表、
   SQLite 或授权绑定时会 fail closed；没有 owner 签字不得把本开关用于客户数据库试点。
 
-### 2.11 QR-12 客户试点前冻结门（自动项已加固，Owner Gate 待审）
+### 2.10 客户试点前冻结门（自动项已加固，Owner Gate 待审）
 
 - `scripts/smoke/query_routing_pilot_gate.py` 是离线审计器，不启动 API、客户连接或 seed
   脚本。它核对完整开关镜像、严格布尔值、重复项、中文治理注释、冻结 hash、本地只读
-  验证快照和 comparison 安全合同。
-- comparison 合同通过不等于样本量通过。必须由 owner 在命令行提供批准的
-  `--minimum-comparison-records`；未提供或样本不足时门禁保持 `INCOMPLETE`（exit 2）。
-- RoutePlan/Pending/Shadow 的配置依赖在 Container 构造 provider 前验证；缺失可信入口、
+  验证快照和 RoutePlan 合同。
+- RoutePlan/Pending 的配置依赖在 Container 构造 provider 前验证；缺失可信入口、
   Goal/Grant、共享上下文、Pending、Observability 或 SQLite 时直接启动失败。
-- 当前本地全量回归已绿，但无真实 comparison、真实 LLM 性能、逐步重启回滚和环境连接
+- 当前本地全量回归已绿，但仍需真实 LLM 性能、逐步重启回滚和环境连接
   审计，所以 `owner_gate=PENDING`，不得连接客户数据库或批准客户流量。
-
-### 2.12 Context Budget Compiler v1（Shadow 观测）
-
-- `FF_V2_CONTEXT_BUDGET_COMPILER=true` 时，Query Routing 完成服务端 query
-  分类后调用纯领域编译器，生成不可变的 `ContextBudgetPlanV1`。它统一投影现有
-  query、短期记忆、证据和输出预算，但不重新选择历史、不执行检索、不改 Prompt，也
-  不控制回答。
-- 当前产物只进入 QueryLog v4 和 `context.budget.shadow` 安全 Trace span。投影仅包含
-  token 数、turn 数、overflow 和 reason code，不保存 query、历史消息、证据或 Prompt
-  原文；编译或配置异常只记录 error span，不中断聊天。
-- 关闭开关并重启 API 后完全不产生该 span，QueryLog 新字段保持默认值，现有
-  RoutePlan、Execution、Evidence、Analysis、Delivery 与 SSE 均不变。合同与迁移边界见
-  [`context_budget_plan_v1.md`](../api/context_budget_plan_v1.md) 和
-  [`2026-07-30-context-budget-compiler-v1.md`](../decisions/2026-07-30-context-budget-compiler-v1.md)。
-- 后续 LangGraph 迁移只能把版本化产物作为节点状态传递。要让它真正裁剪记忆或约束检索，
-  必须另立 ADR、升级合同并通过相邻层兼容测试，不能在 Shadow 编译器中静默启用。
 
 ### 2.1 路由决策表(`decide_route`,从上往下第一个命中)
 | 条件 | route | reason_code |
@@ -353,24 +359,6 @@ start → context → route → (retrieval|table)? → answer_delta* → citatio
 - 后续迁移 LangGraph 时，`ContextAssemblyPlanV1` 可直接作为纯节点输出写入图状态；
   节点只依赖显式输入并返回新值，不读取另一层的数据库、会话或全局可变状态。
 
-### 2.14 Context Quality Cutover v1（质量闭环与受控切换）
-
-- `FF_V2_CONTEXT_QUALITY_CUTOVER=true` 后，Query Routing 在读取 Memory 前生成一次
-  `ContextRolloutDecisionV1`；Memory 与 Analysis Evidence 必须消费同一个决定，禁止各自
-  分桶。`shadow` 始终采用 Legacy；`canary` 只有在质量门禁通过且人工批准后才按主体
-  SHA-256 万分桶选用 budget-v1；`primary` 还需要独立的 Primary 人工批准。
-- `ContextQualityComparisonV1` 只接受同一请求或可审计配对请求的安全指标：Evidence
-  recall、答案完整性、引用正确率和延迟。`ContextQualityGateDecisionV1.passed` 必须同时
-  满足指标阈值与 `owner_approved=true`，模型或自动代理不能批准自身结果。
-- `context.quality.cutover` Span 与 QueryLog v5 展示 Query / Memory / Evidence /
-  Output 的分配与实际使用、Memory/Evidence 淘汰块数量及原因、稳定分桶、门禁状态、
-  最终装配器与运行回退。普通 Trace 不保存 query、历史、Evidence、Prompt 或答案原文。
-- budget-v1 装配或生成异常会在新答案可见前回退 Legacy；缺少前置开关、质量门禁或
-  Primary 批准也确定性回退。关闭 `FF_V2_CONTEXT_QUALITY_CUTOVER` 后恢复第二步原有
-  开关行为；关闭 `FF_V2_CONTEXT_BUDGET_ASSEMBLY` 则恢复完整 Legacy 装配路径。
-- 合同与决策见 [`context_quality_cutover_v1.md`](../api/context_quality_cutover_v1.md)
-  和 [`2026-07-30-context-quality-cutover-v1.md`](../decisions/2026-07-30-context-quality-cutover-v1.md)。
-
 ## 3. 核心数据结构(在层之间流转的 DTO,看懂这些就看懂了数据流)
 
 | DTO | 定义 | 在哪产生 → 哪消费 | 关键字段 |
@@ -383,10 +371,8 @@ start → context → route → (retrieval|table)? → answer_delta* → citatio
 | `RouteDecision` | `domain/routing/router.py` | decide_route → chat_service | route/reason_codes |
 | `ChatIngressRequest` | `schemas/chat_ingress.py` | 旧入口适配器 → QueryEnvelopeService | 仅客户端可表达的有界输入；额外字段拒绝 |
 | `QueryEnvelope`/`RuntimeSnapshot` | `domain/query_routing/query_envelope.py` | 服务端可信入口 → Query Routing/旧链兼容适配器 | 身份、会话 revision、六类运行版本、请求意图 |
-| `ContextBudgetPlanV1` | `domain/context/budget.py` | Query Routing Shadow → QueryLog/Trace | 只含版本化数值预算与原因码；不含 query、历史、证据或 Prompt 原文 |
 | `ContextAssemblyPlanV1` | `domain/context/assembly.py` | Query Routing 记忆装配 / Analysis Evidence 装配 | 原子块选择、预算、overflow 与安全原因码；不含上下文原文 |
 | `ResourceSelectionPlanV1` | `domain/agent_run/resource_selection.py` | ScopeGrant → Execution 检索范围 | 只能缩小授权 KB；稳定候选、目录 hash、版本和安全 reason code |
-| `ContextQualityComparisonV1` / `ContextQualityGateDecisionV1` / `ContextRolloutDecisionV1` | `domain/context/quality.py` | 配对评估 → 人工门禁 → Query Routing/Analysis 共用切换决定 | 四项质量指标、稳定分桶、批准状态与回退原因；不含原始载荷 |
 | `LineageProjection`/`SpanRecord` | `domain/observability/lineage.py`/`span.py` | 各真实阶段 → ObservabilitySink | 仅安全投影/父子 ID/状态/耗时 |
 | `EvidenceItem`/`EvidencePack` | `domain/retrieval/evidence.py` | planner → answer → citations | source_type(table_fact/chunk)/溯源 |
 | `DbResultDTO` | `domain/db/models.py` | formatter → chat | columns/rows/**missing_fields**/warnings |
@@ -437,12 +423,9 @@ start → context → route → (retrieval|table)? → answer_delta* → citatio
 | PDF 表格抽取 / OCR | 🟡 配置可用 | `PDF_TABLE_PROVIDER=pymupdf` 使用核心依赖恢复物理表格与合并单元格；也可选 `pdfplumber` extra。`OCR_PROVIDER=rapidocr` + `pip install -e .[ocr]` 仅对缺失/低质量文本页降级。提供器置空并重启即回滚到 text-first；旧 PDF 需重新处理一次生成结构化表格证据 |
 | 查询日志/审计/安全 Trace lineage/受限 Replay | ✅ 真活 | `FF_V2_OBSERVABILITY` + `FF_V2_TRACE_LINEAGE` + `FF_V2_RESTRICTED_REPLAY`；外部导出仍未建 |
 | QueryEnvelope 可信入口与旧执行链适配 | ✅ 真活（可回滚） | `FF_V2_QUERY_ENVELOPE_V1=true`；要求认证、SQLite owned session、active release 和注册表 |
-| Context Budget Compiler v1 | 🟡 Shadow 观测 | `FF_V2_CONTEXT_BUDGET_COMPILER=true`；只写 QueryLog v4/安全 Trace，不改变检索、记忆、Prompt 或答案 |
 | Context Assembly v1 | 🟢 可回滚实链（默认关闭） | `FF_V2_CONTEXT_BUDGET_ASSEMBLY=true`；完整轮次与完整 Evidence 原子选择，关闭后恢复旧装配路径 |
-| Context Quality Cutover v1 | 🟡 Shadow 待质量样本 | `FF_V2_CONTEXT_QUALITY_CUTOVER=true` + `CONTEXT_BUDGET_ROLLOUT_MODE=shadow`；Canary/Primary 在配对指标和人工门禁通过前始终回退 Legacy |
 | Goal Registry、Goal Routing 与请求级 ScopeGrant | ✅ 已接编排，Gate 待审 | Goal/Grant 开关构成受治理边界；仅允许隔离 Smoke 验证，未批准客户数据 |
 | PendingRouteState | ✅ 已实现（可回滚） | actor/session 绑定、TTL、最多两轮；迁移 `0016`，关闭开关恢复旧澄清 |
-| RoutePlan Shadow | 🟡 已接入、待样本 | 比较故障不影响回答；当前没有本地连续 comparison 样本，阈值未签字 |
 | RoutePlan 主路径兼容切换 | 🟡 代码已接、Owner Gate 待审 | 本地开关可验证；`FF_V2_ROUTE_PLAN_V1=false` 一键恢复旧 Router，禁止直接用于客户流量 |
 | 飞轮、KB管理UI、鉴权 | 🟡 部分能力已接入 | 以对应 feature flag 和专项 Gate 为准 |
 | LoRA router | ⏸ 复用 V1(shadow,不重建) | P3 路由建好后挂 |
@@ -496,7 +479,6 @@ cd apps/api && .\.venv\Scripts\python -m pytest -q
 - `queries.jsonl`：每次请求的 route、命中数、耗时、reason codes 和 `release_id`；
 - `audit.jsonl`：授权、拒绝、管理操作和受限读取审计；
 - `spans.jsonl`：以 `request_id == trace_id` 关联的完整父子 Span；
-- `route_comparisons.jsonl`：旧 Router 与 RoutePlan 的 Shadow/Main 对比、缺失项和 mismatch 原因。
 
 运行时也可通过 `GET /api/observability/queries?limit=100`、
 `GET /api/observability/queries/{request_id}`、`GET /api/observability/spans/{request_id}` 和
@@ -507,11 +489,11 @@ cd apps/api && .\.venv\Scripts\python -m pytest -q
 `GET /api/admin/operations/requests/{request_id}`，读取一次已记录请求的
 `Query Routing -> Execution -> Evidence -> Analysis -> Delivery` 安全快照。该读取要求
 `FF_V2_UI=true`、`FF_V2_OBSERVABILITY=true` 和真实管理员登录会话；部署 API Key 单独使用
-不能访问。快照只聚合已存在的 Query Log、Audit、Span、Evidence、Comparison 和 Shadow
+不能访问。快照只聚合已存在的 Query Log、Audit、Span 和 Evidence
 安全投影，不返回原始 Query、答案、SQL、Prompt、客户行、凭证或自由 metadata，也不会触发
 检索、数据库工具、模型、Replay 解密或生产写入。
 
-页面优先显示 `primary`/`shadow`/`legacy` 权威性和 `complete`/`partial`/`legacy_only`
+页面优先显示 `primary`/`legacy` 权威性和 `complete`/`partial`/`legacy_only`
 状态。401/403 显示权限状态；历史记录缺失、安全 404、服务关闭/不可用 503 或网络失败时，
 才显式回退到 `Legacy QueryLog 推导视图`，其时间分配不代表真实五层状态。当前本地 `.env`
 的两个依赖开关均为 `true`，示例配置均为 `false`；本能力没有新增专用开关。代码或开关变化后
@@ -635,24 +617,7 @@ EE-09 在 Bundle 后执行确定性 Sufficiency Judge。充分则交给下一层
 
 EE-10 把上述非权威编排 seam 接入可选真实 Trace。工具 Span 直接使用 ToolResult 的真实 execution metrics；Batch、Normalization、Admission、Coverage、Sufficiency、Delta planning 与 Analysis handoff 都按真实调用边界记录。复合 DAG 保留多父依赖，Delta 可回连上一轮复用的成功依赖；Graph View 由后端计算每轮窗口和 critical path，前端不能估算。普通 `spans.jsonl` 只含安全 ref/hash/count/reason/budget；完整授权资源 ID 投影只有明确授权后才能进入 AES-GCM Restricted Replay v4，且每次读取继续强制能力、用途、TTL 和 Audit。Trace sink 故障不会改变旧答案或新合同结果。完整合同见 `docs/api/trace_lineage_v1.md`。
 
-EE-11 新增安全能力对比控制面。它只消费同一次执行已经产生的 Legacy/V1 指纹、计数和版本引用，不查询数据库、向量库、模型或记忆。结果写入应用 SQLite 的 `execution_evidence_comparisons`，默认保留 30 天；过期记录在物理清理前已经不可读。管理 API 提供 summary/list/detail/graph/restricted-view，全部要求管理员和真实开关，且没有 Mock fallback。普通详情无 rows/SQL/全文；受限详情只返回加密 Replay 中的 execution/evidence control，并继续执行读取审计。EE-11 尚未接入聊天 Shadow，实时写入将在 EE-13 通过单次执行桥接完成。完整合同见 `docs/api/execution_evidence_comparison_v1.md`。
-
-EE-12 在现有 `/admin/traces` 增加“能力对比”同级视图，不建立第二个控制台。页面只调用 EE-11 的 summary/list/detail/graph/restricted-view：筛选与分页由服务端完成，详情图使用后端真实节点与关键路径，DAG 和当前页分布均提供表格替代。普通页面只显示安全 Projection；受限抽屉必须由管理员选择审计用途后主动读取，并由后端执行权限、TTL、完整性和 audit-before-disclosure。EE-13 尚未产生记录时展示真实空态；503、无权限、部分图缺失、陈旧数据和 Replay 过期均有明确状态，接口失败不会回退 Mock。
-
-EE-13 已把被动 Shadow 接到当前聊天主链，但没有获得回答控制权。Legacy RAG、DB 或 Analytics 完成一次既有授权调用后，请求内观察器只保存该结果对象的临时引用；现有答案、Citation、SSE `DoneEvent` 和 Query Log 完成后，`SingleInvocationBridge` 把同一个对象交给 Legacy 安全投影与 typed Adapter。随后才进入 `EvidenceIngressPort → Admission → Bundle → Sufficiency`，并把真实安全 Trace 与 Comparison 写入 EE-11 Store。Shadow 没有数据库、向量库、检索服务、LLM 或会话记忆依赖，因此不会产生第二次查询或第二次记忆读取；任何投影、Evidence、Trace 或 Store 异常都被隔离，旧回答保持不变。
-
-文档检索在调用向量库前解析一个请求级 `RetrievalIndexBinding`，同时固定本次查询使用的 collection 与 active index ID；该 ID 随同一个 `EvidencePack` 进入 EE-13，并最终绑定到 `SourceProvenance.index_version`。没有 active version 的 KB 仍从 Legacy `kb_default` 返回现网答案，但不能进入 Governed Evidence：系统不会把 `legacy`、共享 collection、release ID 或当前时间冒充不可变索引版本。要让这类 KB 进入 Analysis Shadow，必须先从原始文件重建一个 ready 版本，完成验证后由 Owner 显式激活。
-
-运行边界由 `FF_V2_EXECUTION_EVIDENCE_SHADOW` 控制，且启动时强制依赖 QueryEnvelope、RoutePlan v1、ScopeGrant、SQLite、Observability、Trace 与 EE-11 Comparison。只允许 `smoke` 或 `validation_snapshot` 数据档案。`EXECUTION_EVIDENCE_SHADOW_CAPABILITIES` 是能力硬白名单；DB 结果还必须命中 `EXECUTION_EVIDENCE_SHADOW_SAFE_DB_SLOTS`。当前本机 Oracle `sales_db/express_db` 不在安全槽位白名单，因此其结果会在 Adapter 前跳过，不能冒充 `sales_smoke` 或验证快照。关闭 Shadow 开关并重启 API 即移除观察器，旧 RAG、DB、Analytics、Citation、SSE、日志与记忆路径不变。EE-13 仍是非权威观察，不得连接新客户库、切换正式流量或进入 Analysis 主链。
-
 EE-07 为每个候选项执行数据分类、ScopeGrant 到期、policy snapshot、Provenance 与 Freshness 接收判断，并产生一个确定性 decision 和一个不含业务 payload 的 Audit。业务记录/指标的 unknown freshness 默认拒绝；文档 unknown freshness 保留为 `accepted_with_limitation`，同时明确 `FRESHNESS_UNKNOWN_NOT_COVERED`，不会因为没有数据库式 cutoff 消失，也不会冒充已覆盖。restricted 内联内容不能进入普通 Evidence 下游。EE-07 仍不执行去重、冲突、coverage 或 sufficiency。
-# EE-14：Execution → Evidence 离线总门禁（2026-07-22）
-
-EE-14 没有新增第二条业务执行链。`scripts/smoke/execution_evidence_pilot_gate.py` 是离线验收器，只读取配置、冻结评测元数据和应用控制库中的 payload-free Comparison/Graph Projection。它不调用 DB/RAG/Analytics，不读短期记忆，不解密 Restricted Replay，也不连接客户库。
-
-当前真实状态是 `shadow_running`：旧聊天链仍产生唯一用户答案，EE-13 只复用同一次已授权结果进行旁路标准化。权威 Execution→Evidence V1 尚未实现且有效值为 false；编排运行时仍为 `current-service-runtime.v1`，未安装/选择 LangGraph。自动门禁即使全部通过也不能代替 Owner 签署，人工顺序和量化线见 `docs/migration/execution_evidence_pilot_checklist.md`。
-
-门禁输出到 `.tmp/execution_evidence_pilot/`。当 Comparison 样本为空或 Owner 未提供最低样本数时，结果必须是 `INCOMPLETE`，不能用 fixtures、Mock、单元测试或前端演示数据冒充真实试点证据。
 # Markdown 结构化摄取（2026-07-22）
 
 Markdown 默认旧路径会把整篇文件作为一个 `paragraph`，只在嵌入保护阶段做
@@ -682,19 +647,7 @@ PyMuPDF 行坐标，并通过可替换的 `PdfLayoutNoiseFilter` 清理版面噪
 旧切片和向量；实现和回滚细节见
 [`2026-07-28-pdf-layout-noise-governance-v1.md`](../decisions/2026-07-28-pdf-layout-noise-governance-v1.md)。
 
-# Analysis Shadow 与 Routing Directive（AN-04/AN-05，2026-07-24）
-
-当 `FF_V2_ANALYSIS_SHADOW_V1=true` 时，EE-13 在同一次授权能力结果上完成
-Evidence 标准化、治理和充分性判定后，将请求内的
-`GovernedEvidenceBundle + EvidenceSufficiencyDecision` 交给被动 Analysis
-协调器。协调器依次运行 Handoff、Candidate、Verification 和 Snapshot，结果只
-写入管理员对照 Store，不改变 Legacy 答案、引用或 SSE。
-
-管理员可在“运行观测 -> 线上 Trace -> Analysis Shadow”查看阶段状态、Evidence
-覆盖、Verified Claims、比较矩阵、限制和 Evidence ID 绑定；页面还会按同一
-`request_id` 读取已有的安全 Query Log `answer_preview`，并与 Shadow 验证输出
-并排显示。两类记录保留期不同，旧预览缺失时只显示不可用，不影响 Shadow 审计。
-
+# Routing Directive（AN-05，2026-07-24）
 `FF_V2_ANALYSIS_DIRECTIVE_V1=true` 后，Routing 在不修改冻结
 `RoutePlan v1` 的前提下发布邻接的 `AnalysisDirectiveDecision v1` 与请求内
 `AnalysisDirective v1`。Directive 固定分析类型、受治理对象、维度选择策略、
@@ -734,39 +687,8 @@ EA-02 发布三个尚未注册到主链的纯组件：
   已提供的 Routing Decision 转成 V2 Request。适配器不能自行创建、重写或扩大
   Routing 授权。
 
-EA-02 发布时这些组件尚未注册到运行时；D3 已在下述被动 Shadow 边界完成首次接线。
-现有 V1 兼容路径仍保留，Legacy 权威答案保持不变。
-
-# Delivery View Model 被动 Shadow（D3，2026-07-27）
-
-当 `FF_V2_DELIVERY_VIEW_MODEL_V1=true`，并且 Analysis Shadow、Routing
-AnalysisDirective 与 Observability 前置能力均启用时，容器向
-`AnalysisShadowRunner` 注入一个可选 `DeliveryShadowObserverPort`。该 Observer
-只在以下闭包成立时运行：
-
-1. Routing 发布正式 `ready` Decision；
-2. Decision 的 RoutePlan ID/revision 与当前 Evidence Bundle 完全一致；
-3. Handoff v2、Candidate、Verification 和 Snapshot 已在同一被动 Analysis 请求中完成。
-
-随后运行：
-
-```text
-Evidence Citation Catalog
-  -> AnalysisOutputEnvelopeV1
-  -> DeliveryPlanV1
-  -> AnswerViewModelV1
-  -> delivery.shadow safe span
-```
-
-Citation Catalog 是 Evidence 对已治理 item 的唯一安全投影。文档来源保留
-`table_fact/chunk` locator；业务记录投影为 `db_row`；指标观察投影为
-`analytics_snapshot`。普通 Trace 不保存记录值、指标值、完整文本、完整 View Model
-或权限细节，只保存 artifact hash、section/block/citation 数量、reason code 与耗时。
-
-该路径是 best-effort：Delivery 规划、View Model 投影或 Observability 写入异常都不会
-冒泡到用户回答。关闭开关并重启 API 后容器不再构造 Observer，原 Analysis Shadow、
-Legacy Answer、Citation、SSE 与消息持久化均不变。当前 D3 没有用户可见输出，也没有
-SSE、数据库表、Frontend 页面或 Primary 流量切换。
+EA-02 的框架无关组件可由后续主链注册；当前文档 RAG 主路径使用版本化
+Analysis Directive、Evidence 和 Delivery 合同，不保留被动对比观察器。
 
 # D5 Answer View SSE 与刷新恢复（2026-07-27）
 
@@ -789,14 +711,47 @@ session history 都把同一个 `AnswerViewModelV1` 交给
 Citation 文本重建结构。完整持久化合同见
 `docs/api/message_structured_result_v2.md`。
 
-该能力强制依赖 `FF_V2_DELIVERY_VIEW_MODEL_V1=true`，并继承 D3 的
-Analysis Shadow、Analysis Directive 与 Observability 依赖。当前安全模板保持
+该能力强制依赖 `FF_V2_DELIVERY_VIEW_MODEL_V1=true`，并继承
+Analysis Directive 与 Observability 依赖。当前安全模板保持
 关闭；部署时必须同步完整环境配置并重启 API。设置
 `FF_V2_DELIVERY_VIEW_SSE_V1=false` 后重启即可回滚到原 SSE/消息写入路径，已有
 V1/V2 历史读取、授权、Evidence 验证、Query Log 和 Citation 单一映射均不受
 影响。
 
 # D6 统一 ReportSnapshot 与四格式导出（2026-07-27）
+
+## 受治理报表叙事（2026-08-12）
+
+本地验证环境启用 `FF_V2_GOVERNED_REPORT_NARRATIVES_V1=true`。真实数据流为：
+
+```text
+VerifiedAnalysisSnapshotV2
+  -> DeliveryPlanV1 key_findings/summary binding
+  -> AnswerViewModelV1 FindingItem/SummaryBlock
+  -> ReportNarrativeSnapshotV1
+  -> ReportRenderModel
+  -> HTML/PDF/XLSX/CSV
+```
+
+投影只复制既有已验证文字，并保留 Claim/Citation/Evidence/Data View 身份。它不访问
+数据库、向量库、模型或会话，不按关键词猜测业务含义。无法唯一绑定数据视图的
+Finding 只进入执行摘要；关闭开关并重启后恢复原单段叙事路径。
+
+真实触发条件来自 Routing 产出的 Analysis Directive：`analysis_kind=report` 或
+`requested_output_shapes` 包含 `report` 时，Delivery 使用 artifact surface 生成带报告
+Artifact 的 Answer View；聊天入口只在该 Artifact 存在时调用
+`ReportService.save_from_answer_view()`。普通 chat surface 不会落报表快照。
+
+Answer View 中的报告 Artifact 在保存期间保持 `pending`。只有持久化成功后才会
+发布为 `ready`，并将 `snapshot_ref` 替换为真实 report ID 与 content hash；
+HTML/XLSX/CSV 随本能力开放，PDF 还必须满足 `FF_V2_REPORT_PDF=true`。持久化失败
+仅将报告交付降级为 `DELIVERY_REPORT_PERSISTENCE_FAILED` 并记录审计，已成功生成的
+兼容文本答案不受影响。同一确定性 report ID 的重复请求仅在 content hash 相同时
+幂等复用，hash 不同则 fail closed。
+该终态转换由应用层 `ReportDeliveryFinalizerV1` 负责，API 仅传入认证 actor 并发布
+其返回值；Delivery span 记录最终发布的 Answer View hash。数据库并发唯一键冲突会
+统一转换为可回读的领域冲突，同 hash 复用，不同 hash 记录
+`DELIVERY_REPORT_IDENTITY_CONFLICT`。
 
 D6 在 Delivery 与既有报告系统之间增加
 `ReportDeliverySnapshotProjectorPort`。`ReportDeliverySnapshotProjectorV1`
@@ -810,27 +765,11 @@ D6 在 Delivery 与既有报告系统之间增加
 渲染完整冻结表格并重复打印表头；网页预览仍保持原有 10 行明细边界；XLSX 保留
 冻结表头、格式和来源 Sheet；CSV 使用 UTF-8 BOM 与稳定中文字段。
 
-D6 目前是可注入的应用层接缝，没有接入真实答案主链，也没有增加或开启 Feature
-Flag。现有报告 API、ownership-first 权限、下载审计和 Legacy 输出不变。未来正式
-接线需要单独的默认关闭开关、认证 actor 注入及 enabled/disabled/rollback 测试。
+D6 的基础导出服务仍保持可注入接缝；本批受治理叙事已在默认关闭的
+`FF_V2_GOVERNED_REPORT_NARRATIVES_V1` 后接入真实 Answer View 报告 Artifact 持久化
+边界，并注入认证 actor。现有报告 API、ownership-first 权限、下载审计和 Legacy
+输出不变。
 完整合同见 `docs/api/report_delivery_snapshot_v1.md`。
-
-# AN-06 Analysis Shadow 评估与人工复核（2026-07-25）
-
-当 AN-04 已为某次请求保存 `AnalysisShadowComparisonRecord` 后，AN-06 管理接口在
-读取时运行确定性评估器。评估器只读取该记录的 Routing Directive、Evidence
-统计、Verified Snapshot、Claim 引用和比较矩阵，不读取原始文档/数据库，不调用
-模型。结果分为 Routing、Evidence、Analysis、Delivery 四项；Delivery 固定等待
-人工判断。
-
-管理员在 Analysis Shadow 工作台填写 better/equivalent/worse、问题归属层和备注。
-服务端从管理员身份写入 reviewer，写前审计，使用 revision 防止覆盖他人复核。
-记录保存在 application control DB 的独立 `analysis_shadow_reviews` 表中，不会自动
-进入 train/golden，也不会改变用户收到的答案。
-
-离线 `scripts/smoke/analysis_shadow_pilot_gate.py` 只以 SQLite read-only 模式读取
-Comparison 与 Review。Owner 未显式声明最小样本和最大失败率时，输出
-`INCOMPLETE`，不能作为切流依据。
 
 # 文档 RAG 五层 Primary 第一批（2026-07-31）
 
@@ -847,16 +786,14 @@ QueryEnvelope / ContextPacket / RoutePlan / ScopeGrant
   -> answer_view + 同视图兼容文本/引用
 ```
 
-此前 EE-13、AN-04 和 D3 的“被动 Shadow”描述仍适用于 `db`、`hybrid` 和
-`business` 路由；对文档问答则由本节覆盖：原组件被复用为类型化实现，但是否向用户
-交付由 `DocumentRagPrimaryRuntime` 严格决定，不再由旧自由文本答案决定。
+`db`、`hybrid` 和 `business` 路由继续使用各自现有主路径；本节只定义文档问答的
+权威交付边界，不引入比较或旁路观察链。
 
 真实检索只执行一轮，每个选中知识库最多检索一次，Primary 不发起第二轮。单知识库
 结果形成一个 Execution node；自动资源路由选择多个知识库时，已返回的 EvidencePack
 按知识库拆成同一 batch 内的多个 node，并保留每个 item 的 `kb_id` 与
 `index_version`。拆分过程不访问向量库、文档库或会话记忆。
-Primary Trace 使用 `document-rag-primary.v1` 作为编排运行时，不再冒充
-`passive-shadow`。
+Primary Trace 使用 `document-rag-primary.v1` 作为编排运行时。
 
 Analysis 必须得到 `verified` 或 `verified_with_limitations`，Delivery 必须闭合为唯一
 `AnswerViewModelV1`。旧客户端需要的 `answer_delta` 和 `CitationsEvent` 由同一个
@@ -879,7 +816,7 @@ ScopeGrant、动态知识库目录、授权资源路由、Execution/Evidence、A
 Analysis、Delivery View/SSE、SQLite、Observability 与 Trace 全部可用。
 
 回滚时只设置 `FF_V2_DOCUMENT_RAG_PRIMARY_V1=false` 并重启 API。关闭后文档路由恢复
-旧答案生成和旧引用路径；索引、消息、Comparison、Trace 和新合同不删除。该回滚开关
+旧答案生成和旧引用路径；索引、消息、Trace 和新合同不删除。该回滚开关
 不能绕过 RBAC、授权资源选择、行列策略、只读约束或 Evidence 验证。
 
 第一批明确不接管经营查询、混合检索、归因分析、报告生成或写回审批，这些能力继续

@@ -34,6 +34,7 @@ export function ingestionStatusLabel(value: string | null | undefined, enabled =
   if (normalized === "ready" || normalized === "completed" || normalized === "complete") return "已解析";
   if (normalized === "failed" || normalized.includes("fail") || normalized.includes("error")) return "失败";
   if (normalized === "needs_ocr") return "需 OCR";
+  if (normalized === "pending_activation") return "待激活";
   if (normalized.includes("pending") || normalized.includes("queue")) return "排队中";
   if (normalized.includes("pars") || normalized.includes("extract")) return "解析中";
   if (normalized.includes("chunk")) return "切片中";
@@ -53,6 +54,7 @@ export function ingestionStageLabel(value: string | null | undefined): string {
   if (normalized === "ready" || normalized === "completed" || normalized === "complete") return "已解析";
   if (normalized === "failed" || normalized.includes("fail") || normalized.includes("error")) return "失败";
   if (normalized === "needs_ocr") return "等待 OCR";
+  if (normalized === "pending_activation") return "等待索引激活";
   return value ?? "待确认";
 }
 
@@ -82,7 +84,8 @@ export function isTerminalIngestionStatus(value: string | null | undefined): boo
     normalized === "completed" ||
     normalized === "complete" ||
     normalized === "failed" ||
-    normalized === "needs_ocr"
+    normalized === "needs_ocr" ||
+    normalized === "pending_activation"
   );
 }
 

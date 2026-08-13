@@ -29,17 +29,6 @@ export type {
   SafeArtifactRefV1,
   SafeMetricV1,
 } from "@shared/operation-snapshot";
-export type {
-  ComparisonRestrictedViewResponse,
-  ComparisonVerdict,
-  ExecutionEvidenceComparisonPage,
-  ExecutionEvidenceComparisonQuery,
-  ExecutionEvidenceComparisonRecord,
-  ExecutionEvidenceComparisonSummary,
-  OrchestrationGraphView,
-  ReplayAccessPurpose,
-} from "@shared/execution-evidence-comparison";
-
 export type PageState = "loading" | "ready" | "empty" | "error" | "permission-denied";
 
 export type RunStatus = "completed" | "running" | "failed";
@@ -50,6 +39,16 @@ export interface EvidenceItem {
   source: string;
   score: number;
   preview: string;
+}
+
+export interface KpiItem {
+  id: string;
+  label: string;
+  value: string;
+  delta: string;
+  deltaUp: boolean;
+  tone: "blue" | "success" | "warning" | "danger" | "purple";
+  icon: string;
 }
 
 export interface FailureSample {
@@ -76,123 +75,6 @@ export interface DatasetOption {
   name: string;
   size: number;
   summary: string;
-}
-
-export interface ModelExperimentOptions {
-  datasets: DatasetOption[];
-  indexes: IndexOption[];
-  baselines: NamedOption[];
-}
-
-export interface ExperimentCandidate {
-  id: string;
-  name: string;
-  summary: string;
-  status: RunStatus;
-  routeAcc: number;
-  recall5: number;
-  recall10: number;
-  mrr: number;
-  ndcg: number;
-  citation: number;
-  unsupported: number;
-  p95: number;
-}
-
-export interface ExperimentRun {
-  id: string;
-  name: string;
-  datasetId: string;
-  dataset: string;
-  baselineId: string;
-  indexId: string;
-  status: RunStatus;
-  createdAt: string;
-  summary: string;
-  candidates: ExperimentCandidate[];
-  failures: FailureSample[];
-}
-
-export interface TrendPoint {
-  date: string;
-  routeAcc: number;
-  recall5: number;
-  p95: number;
-  unsupported: number;
-}
-
-export interface ModelExperimentsPayload {
-  options: ModelExperimentOptions;
-  experiments: ExperimentRun[];
-  trend: TrendPoint[];
-}
-
-export interface ModelExperimentRunRequest {
-  datasetId: string;
-  indexId: string;
-  baselineId: string;
-  routerMode: string;
-  topK: number;
-  reranker: string;
-  generatorModel: string;
-}
-
-export interface RetrievalFilters {
-  datasetId: string;
-  kbId: string;
-  indexId: string;
-  strategy: string;
-  reranker: string;
-  model: string;
-  timeRange: string;
-  clusterId: string;
-}
-
-export interface RetrievalKpi {
-  id: string;
-  label: string;
-  value: string;
-  delta: string;
-  deltaUp: boolean;
-  tone: "blue" | "success" | "warning" | "danger" | "purple";
-  icon: string;
-}
-
-export interface RetrievalConfigResult {
-  id: string;
-  name: string;
-  description: string;
-  recall5: number;
-  recall10: number;
-  mrr: number;
-  ndcg: number;
-  citation: number;
-  unsupported: number;
-  p95: number;
-}
-
-export interface QueryCluster {
-  id: string;
-  name: string;
-  total: number;
-  failRate: number;
-  topReason: string;
-}
-
-export interface FunnelStep {
-  name: string;
-  count: number;
-  lossRate: number;
-}
-
-export interface RetrievalAnalysisPayload {
-  filters: RetrievalFilters;
-  kpis: RetrievalKpi[];
-  configResults: RetrievalConfigResult[];
-  topConfigs: RetrievalConfigResult[];
-  clusters: QueryCluster[];
-  funnel: FunnelStep[];
-  failures: FailureSample[];
 }
 
 export interface OverviewTrendPoint {
@@ -239,7 +121,7 @@ export interface OverviewKbHealth {
 }
 
 export interface OverviewPayload {
-  metrics: RetrievalKpi[];
+  metrics: KpiItem[];
   trend: OverviewTrendPoint[];
   routeShare: OverviewRouteShare[];
   anomalies: QueryLogRecord[];

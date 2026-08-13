@@ -7,16 +7,6 @@ from collections.abc import Callable, Mapping, Sequence
 from datetime import UTC, datetime
 from typing import Protocol
 
-from app.domain.agent_run.analysis import AnalysisKind
-from app.domain.observability.analysis_shadow import (
-    AnalysisShadowComparisonRecord,
-    AnalysisShadowVerdict,
-)
-from app.domain.observability.execution_evidence_comparison import (
-    ComparisonVerdict,
-    ExecutionEvidenceComparisonPage,
-    ExecutionEvidenceComparisonRecord,
-)
 from app.domain.observability.execution_evidence_trace import (
     ExecutionEvidenceSpanProjection,
 )
@@ -38,8 +28,6 @@ from app.domain.observability.operation_snapshot import (
 from app.domain.observability.span import SpanRecord
 
 _READ_LIMIT = 1_000
-_COMPARISON_PAGE_SIZE = 200
-_MAX_COMPARISON_PAGES = 5
 _MAX_DURATION_MS = 86_400_000
 _SAFE_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:@+-]{0,255}$")
 
@@ -89,16 +77,12 @@ _SOURCE_ORDER: tuple[SourceKind, ...] = (
     "audit",
     "runtime_span",
     "evidence_store",
-    "execution_evidence_comparison",
-    "analysis_shadow",
-    "delivery_shadow",
 )
-_AUTHORITY_PRIORITY = {"none": 0, "legacy": 1, "shadow": 2, "primary": 3}
+_AUTHORITY_PRIORITY = {"none": 0, "legacy": 1, "primary": 2}
 _STATUS_PRIORITY = {
     "not_recorded": 0,
     "not_applicable": 0,
     "succeeded": 1,
-    "shadow_only": 1,
     "limited": 2,
     "clarification_required": 3,
     "rejected": 4,
@@ -132,27 +116,6 @@ class EvidenceReader(Protocol):
     def get(self, request_id: str) -> Mapping[str, object] | None: ...
 
 
-class ComparisonReader(Protocol):
-    def list_page(
-        self,
-        *,
-        page: int,
-        page_size: int,
-        verdict: ComparisonVerdict | None = None,
-        capability_id: str | None = None,
-    ) -> ExecutionEvidenceComparisonPage: ...
-
-
-class ShadowReader(Protocol):
-    def list_records(
-        self,
-        *,
-        verdict: AnalysisShadowVerdict | None = None,
-        analysis_kind: AnalysisKind | None = None,
-        capability_id: str | None = None,
-    ) -> list[AnalysisShadowComparisonRecord]: ...
-
-
 class OperationSnapshotNotFound(LookupError):
     """The required Query Log anchor is outside the readable window."""
 
@@ -171,16 +134,12 @@ class OperationSnapshotService:
         audit_reader: AuditReader | None = None,
         span_reader: SpanReader | None = None,
         evidence_reader: EvidenceReader | None = None,
-        comparison_reader: ComparisonReader | None = None,
-        shadow_reader: ShadowReader | None = None,
         clock: Callable[[], datetime] | None = None,
     ) -> None:
         self._query_reader = query_reader
         self._audit_reader = audit_reader
         self._span_reader = span_reader
         self._evidence_reader = evidence_reader
-        self._comparison_reader = comparison_reader
-        self._shadow_reader = shadow_reader
         self._clock = clock or (lambda: datetime.now(UTC))
 
     def detail(self, request_id: str) -> OperationSnapshotV1:
@@ -188,8 +147,6 @@ class OperationSnapshotService:
         audit, audit_status = self._audit(request_id)
         spans, span_status = self._spans(request_id)
         evidence, evidence_status = self._evidence(request_id)
-        comparisons, comparison_status = self._comparisons(request_id)
-        shadows, shadow_status = self._shadows(request_id)
 
         stages = {layer: _empty_stage(layer) for layer in _layers()}
         stages["query_routing"] = _merge_stage(stages["query_routing"], _legacy_route(query))
@@ -203,26 +160,11 @@ class OperationSnapshotService:
         if evidence_stage is not None:
             stages["evidence"] = _merge_stage(stages["evidence"], evidence_stage)
 
-        comparison_stages = _comparison_stages(comparisons)
-        for candidate in comparison_stages:
-            stages[candidate.layer] = _merge_stage(stages[candidate.layer], candidate)
-
-        shadow_stage = _analysis_shadow_stage(shadows)
-        if shadow_stage is not None:
-            stages["analysis"] = _merge_stage(stages["analysis"], shadow_stage)
-
-        delivery_stage, delivery_status = _delivery_shadow_stage(spans, span_status)
-        if delivery_stage is not None:
-            stages["delivery"] = _merge_stage(stages["delivery"], delivery_stage)
-
         availability = (
             _availability("query_log", "available"),
             _availability("audit", audit_status),
             _availability("runtime_span", span_status),
             _availability("evidence_store", evidence_status),
-            _availability("execution_evidence_comparison", comparison_status),
-            _availability("analysis_shadow", shadow_status),
-            _availability("delivery_shadow", delivery_status),
         )
         ordered_stages = tuple(stages[layer] for layer in _layers())
         return OperationSnapshotV1(
@@ -230,7 +172,7 @@ class OperationSnapshotService:
             trace_id=query.request_id,
             generated_at=self._clock(),
             overall_status=_overall_status(query, ordered_stages, availability),
-            runtime=_runtime_projection(query, spans, comparisons),
+            runtime=_runtime_projection(query, spans),
             stages=ordered_stages,
             availability=availability,
             audit_summary=_audit_summary(audit, audit_status),
@@ -280,43 +222,6 @@ class OperationSnapshotService:
         if not isinstance(pack.get("items"), list):
             return None, "rejected"
         return pack, "available"
-
-    def _comparisons(
-        self, request_id: str
-    ) -> tuple[list[ExecutionEvidenceComparisonRecord], AvailabilityStatus]:
-        if self._comparison_reader is None:
-            return [], "disabled"
-        records: list[ExecutionEvidenceComparisonRecord] = []
-        try:
-            for page_number in range(1, _MAX_COMPARISON_PAGES + 1):
-                page = self._comparison_reader.list_page(
-                    page=page_number,
-                    page_size=_COMPARISON_PAGE_SIZE,
-                )
-                records.extend(
-                    item for item in page.items if item.request_ref.request_id == request_id
-                )
-                if page_number >= page.pages:
-                    break
-        except Exception:
-            return [], "unavailable"
-        return records, ("available" if records else "not_recorded")
-
-    def _shadows(
-        self, request_id: str
-    ) -> tuple[list[AnalysisShadowComparisonRecord], AvailabilityStatus]:
-        if self._shadow_reader is None:
-            return [], "disabled"
-        try:
-            records = [
-                item
-                for item in self._shadow_reader.list_records()
-                if item.request_ref.request_id == request_id
-            ]
-        except Exception:
-            return [], "unavailable"
-        return records, ("available" if records else "not_recorded")
-
 
 def _layers() -> tuple[OperationLayer, ...]:
     return ("query_routing", "execution", "evidence", "analysis", "delivery")
@@ -496,111 +401,6 @@ def _evidence_stage(pack: Mapping[str, object] | None) -> OperationStageV1 | Non
     )
 
 
-def _comparison_stages(
-    records: Sequence[ExecutionEvidenceComparisonRecord],
-) -> tuple[OperationStageV1, ...]:
-    if not records:
-        return ()
-    record = max(records, key=lambda item: item.created_at)
-    reason = f"EXECUTION_EVIDENCE_COMPARISON_{record.verdict.upper()}"
-    governance = record.v1.governance
-    evidence_metrics = (
-        _metric("evidence.item_count", governance.accepted_count),
-        _metric("evidence.covered_requirement_count", governance.covered_requirement_count),
-        _metric("evidence.conflict_count", governance.conflict_count),
-        _metric("evidence.limitation_count", governance.limited_requirement_count),
-    )
-    return (
-        OperationStageV1(
-            layer="execution",
-            status="shadow_only",
-            authority="shadow",
-            source_kinds=("execution_evidence_comparison",),
-            duration_ms=min(record.v1.duration_ms, _MAX_DURATION_MS),
-            reason_codes=(reason,),
-        ),
-        OperationStageV1(
-            layer="evidence",
-            status="shadow_only",
-            authority="shadow",
-            source_kinds=("execution_evidence_comparison",),
-            metrics=evidence_metrics,
-            reason_codes=(reason,),
-        ),
-    )
-
-
-def _analysis_shadow_stage(
-    records: Sequence[AnalysisShadowComparisonRecord],
-) -> OperationStageV1 | None:
-    if not records:
-        return None
-    record = max(records, key=lambda item: item.created_at)
-    candidate_count = sum(stage.item_count for stage in record.stages if stage.stage == "candidate")
-    return OperationStageV1(
-        layer="analysis",
-        status="shadow_only",
-        authority="shadow",
-        source_kinds=("analysis_shadow",),
-        duration_ms=_duration([stage.duration_ms for stage in record.stages]),
-        metrics=(
-            _metric("analysis.candidate_claim_count", candidate_count),
-            _metric("analysis.verified_claim_count", record.shadow.verified_claim_count),
-            _metric("analysis.rejected_claim_count", record.shadow.rejected_claim_count),
-            _metric("analysis.limitation_count", record.shadow.limitation_count),
-        ),
-        reason_codes=(f"ANALYSIS_SHADOW_{record.verdict.upper()}",),
-    )
-
-
-def _delivery_shadow_stage(
-    spans: Sequence[SpanRecord],
-    span_status: AvailabilityStatus,
-) -> tuple[OperationStageV1 | None, AvailabilityStatus]:
-    if span_status in {"disabled", "unavailable"}:
-        return None, span_status
-    candidates: list[tuple[SpanRecord, str, int, int, int]] = []
-    rejected = False
-    for span in spans:
-        if span.name != "delivery.shadow":
-            continue
-        attributes = span.attributes
-        outcome = attributes.get("outcome")
-        section_count = _safe_count(attributes.get("section_count"))
-        block_count = _safe_count(attributes.get("block_count"))
-        citation_count = _safe_count(attributes.get("citation_count"))
-        if (
-            attributes.get("schema_version") != "delivery-shadow-projection.v1"
-            or outcome
-            not in {"projected", "planned_degraded", "not_deliverable", "refused", "failed"}
-            or section_count is None
-            or block_count is None
-            or citation_count is None
-        ):
-            rejected = True
-            continue
-        candidates.append((span, outcome, section_count, block_count, citation_count))
-    if not candidates:
-        return None, ("rejected" if rejected else "not_recorded")
-    latest = candidates[-1]
-    return (
-        OperationStageV1(
-            layer="delivery",
-            status="shadow_only",
-            authority="shadow",
-            source_kinds=("delivery_shadow",),
-            duration_ms=_duration([item[0].duration_ms for item in candidates]),
-            metrics=(
-                _metric("delivery.section_count", latest[2]),
-                _metric("delivery.block_count", latest[3]),
-                _metric("delivery.citation_count", latest[4]),
-            ),
-            reason_codes=(f"DELIVERY_SHADOW_{latest[1].upper()}",),
-        ),
-        "available",
-    )
-
-
 def _merge_stage(current: OperationStageV1, candidate: OperationStageV1) -> OperationStageV1:
     current_priority = _AUTHORITY_PRIORITY[current.authority]
     candidate_priority = _AUTHORITY_PRIORITY[candidate.authority]
@@ -626,7 +426,6 @@ def _merge_stage(current: OperationStageV1, candidate: OperationStageV1) -> Oper
 def _runtime_projection(
     query: QueryLogRecord,
     spans: Sequence[SpanRecord],
-    comparisons: Sequence[ExecutionEvidenceComparisonRecord],
 ) -> RuntimeVersionProjectionV1:
     primary_release = next(
         (
@@ -637,21 +436,13 @@ def _runtime_projection(
         ),
         None,
     )
-    runtime = (
-        max(comparisons, key=lambda item: item.created_at).v1.lineage.runtime_ref
-        if comparisons
-        else None
-    )
     return RuntimeVersionProjectionV1(
         release_id=primary_release
-        or _safe_id(query.release_id)
-        or _safe_id(runtime.release_id if runtime else None),
-        capability_registry_version=_safe_id(
-            runtime.capability_registry_version if runtime else None
-        ),
-        data_profile_version=_safe_id(runtime.runtime_data_profile_version if runtime else None),
-        source_binding_version=_safe_id(runtime.source_binding_version if runtime else None),
-        policy_snapshot_version=_safe_id(runtime.policy_snapshot_version if runtime else None),
+        or _safe_id(query.release_id),
+        capability_registry_version=None,
+        data_profile_version=None,
+        source_binding_version=None,
+        policy_snapshot_version=None,
     )
 
 
@@ -777,12 +568,6 @@ def _hash_value(value: str | None) -> str | None:
     if value is None:
         return None
     return value.removeprefix("sha256:")
-
-
-def _safe_count(value: object) -> int | None:
-    if type(value) is not int or value < 0 or value > 1_000_000_000:
-        return None
-    return value
 
 
 def _safe_id(value: str | None) -> str | None:

@@ -443,13 +443,11 @@ FF_V2_ROUTE_PLAN_V1
 FF_V2_GOAL_ROUTING_V1
 FF_V2_AUTHORIZED_SCOPE_GRANT
 FF_V2_PENDING_ROUTE_STATE
-FF_V2_ROUTE_PLAN_SHADOW
 ```
 
 The safe code/template default is `false`; the owner's local verification
 profile may set them to `true`. `FF_V2_ROUTE_PLAN_V1=false` restores the legacy
-router as authoritative. `FF_V2_ROUTE_PLAN_SHADOW=true` may continue producing
-safe comparisons during that rollback, but it cannot affect the answer.
+router as authoritative.
 
 ## Required tests before rollout
 

@@ -1,15 +1,15 @@
-@page { size: A4 portrait; margin: 10mm; }
-body { background: #fff; }
-.report-shell { width: 100%; margin: 0; box-shadow: none; }
-.report-page { min-height: 275mm; padding: 12mm 13mm 18mm; break-after: page; page-break-after: always; }
+@page { size: A4 portrait; margin: 0; }
+html, body { background: #fff; }
+.report-shell { width: 210mm; margin: 0; box-shadow: none; }
+.report-page { min-height: 297mm; padding: 14mm 15mm 18mm 18mm; break-after: page; page-break-after: always; }
 .report-page:last-child { break-after: auto; page-break-after: auto; }
-.page-footer { right: 13mm; bottom: 8mm; left: 13mm; }
-.chart-card, .finding-card, .quality-card, .lineage-card, .kpi-card, .table-wrap { break-inside: avoid; page-break-inside: avoid; }
+.page-footer { right: 15mm; bottom: 7mm; left: 18mm; }
+.chart-block, .table-block, .kpi-card, .management-column, .governance-card, .table-wrap, .narrative-section, .narrative-grid article, .report-usage { break-inside: avoid; page-break-inside: avoid; }
 .detail-table { max-height: none; overflow: visible; }
 .table-wrap { overflow: visible; }
 table { break-inside: auto; page-break-inside: auto; }
 thead { display: table-header-group; }
 tfoot { display: table-footer-group; }
 tr { break-inside: avoid; page-break-inside: avoid; }
-.cover-watermark { opacity: .09; }
+tbody tr:nth-child(even) td { background: #f7f7f3; }
 * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }

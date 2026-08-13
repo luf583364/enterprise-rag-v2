@@ -23,7 +23,7 @@ from app.schemas.events import (
     RouteEvent,
     StartEvent,
 )
-from app.tests.test_route_plan_shadow import (
+from app.tests.test_route_plan_fixtures import (
     NOW,
     _FakeGoalRouting,
     _clarification,
@@ -47,10 +47,6 @@ class _FailingRoutePlanService:
     def plan(self, **_kwargs):
         raise RuntimeError("shadow unavailable")
 
-
-class _FailingComparator:
-    def compare(self, **_kwargs):
-        raise RuntimeError("comparison store unavailable")
 
 
 class _ExplodingAdapter:
@@ -425,27 +421,6 @@ def test_main_path_records_route_plan_and_adapter_once_on_the_same_trace(monkeyp
     adapter_spans = [span for span in sink.spans if span.name == "legacy.execution.adapted"]
     assert len(route_plan_spans) == len(adapter_spans) == 1
     assert route_plan_spans[0].trace_id == adapter_spans[0].trace_id == "request-1"
-
-
-def test_shadow_and_comparison_failures_leave_legacy_answer_unchanged(monkeypatch) -> None:
-    _enable_shared_context(monkeypatch)
-    monkeypatch.setattr("app.application.chat_service._trace_lineage_enabled", lambda: True)
-    request = ChatRequest(message="hello", kb_id="kb-1")
-    baseline = _collect(request, query_envelope=_env("request-1"))
-    sink = _CaptureSink()
-    shadow = _collect(
-        request,
-        query_envelope=_env("request-1"),
-        route_plan_service=_FailingRoutePlanService(),
-        route_plan_shadow_compare=_FailingComparator(),
-        observability_sink=sink,
-    )
-
-    assert _route_label(shadow) == _route_label(baseline)
-    assert _answer_text(shadow) == _answer_text(baseline)
-    failed = next(span for span in sink.spans if span.name == "route.shadow.compared")
-    assert failed.status == "error"
-    assert failed.attributes["reason"] == "STAGE_FAILED"
 
 
 def _planned_proceed():

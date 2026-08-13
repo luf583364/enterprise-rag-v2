@@ -74,12 +74,6 @@ def _case(**updates: object) -> BadCaseReviewCaseV1:
                 artifacts=(BadCaseReviewArtifactRefV1(artifact_id=review.request_id),),
                 reason_codes=("OPERATION_SNAPSHOT_AVAILABLE",),
             ),
-            _association("execution_evidence_comparison"),
-            _association(
-                "analysis_shadow_evaluation",
-                status="disabled",
-                reason_codes=("ANALYSIS_SHADOW_REVIEW_DISABLED",),
-            ),
         ),
         "created_at": NOW,
         "promoted_at": None,
@@ -107,8 +101,8 @@ def test_associations_use_fixed_order_and_available_requires_safe_artifacts() ->
 
     assert tuple(item.kind for item in case.associations) == BADCASE_ASSOCIATION_KINDS
 
-    with pytest.raises(ValidationError, match="fixed association order"):
-        _case(associations=tuple(reversed(case.associations)))
+    with pytest.raises(ValidationError, match="at least 1 item"):
+        _case(associations=())
 
     with pytest.raises(ValidationError, match="available association requires artifacts"):
         _association(
@@ -120,10 +114,10 @@ def test_associations_use_fixed_order_and_available_requires_safe_artifacts() ->
 
     with pytest.raises(ValidationError, match="unavailable association cannot expose artifacts"):
         _association(
-            "analysis_shadow_evaluation",
+            "operation_snapshot",
             status="disabled",
-            artifacts=(BadCaseReviewArtifactRefV1(artifact_id="analysis-evaluation-1"),),
-            reason_codes=("ANALYSIS_SHADOW_REVIEW_DISABLED",),
+            artifacts=(BadCaseReviewArtifactRefV1(artifact_id="request-1"),),
+            reason_codes=("OPERATION_SNAPSHOT_DISABLED",),
         )
 
 
@@ -231,22 +225,22 @@ def test_artifact_ids_hashes_and_reason_codes_are_safe_and_unique() -> None:
     )
     with pytest.raises(ValidationError, match="artifact IDs must be unique"):
         _association(
-            "analysis_shadow_evaluation",
+            "operation_snapshot",
             status="available",
             artifacts=(artifact, artifact),
-            reason_codes=("ANALYSIS_EVALUATION_AVAILABLE",),
+            reason_codes=("OPERATION_SNAPSHOT_AVAILABLE",),
         )
 
     with pytest.raises(ValidationError, match="reason codes must be unique"):
         _association(
-            "analysis_shadow_evaluation",
+            "operation_snapshot",
             status="not_recorded",
-            reason_codes=("EVALUATION_NOT_RECORDED", "EVALUATION_NOT_RECORDED"),
+            reason_codes=("SNAPSHOT_NOT_RECORDED", "SNAPSHOT_NOT_RECORDED"),
         )
 
     with pytest.raises(ValidationError):
         _association(
-            "analysis_shadow_evaluation",
+            "operation_snapshot",
             status="not_recorded",
             reason_codes=("unsafe reason",),
         )

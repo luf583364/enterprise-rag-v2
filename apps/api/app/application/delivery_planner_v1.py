@@ -29,6 +29,9 @@ _CATEGORY_TYPES = {"string", "date", "datetime", "status"}
 class DeterministicDeliveryPlannerV1:
     """Select blocks from verified shapes; never infer business semantics."""
 
+    def __init__(self, *, report_runtime_enabled: bool = False) -> None:
+        self._report_runtime_enabled = report_runtime_enabled
+
     def plan(
         self,
         request: DeliveryPlanRequestV1,
@@ -94,7 +97,11 @@ class DeterministicDeliveryPlannerV1:
             )
 
         comparison_views = tuple(item for item in views if item.kind == "comparison_matrix")
-        if claims and (not views or comparison_views):
+        if claims and (
+            not views
+            or comparison_views
+            or request.delivery_request.surface in {"artifact", "report_preview", "export"}
+        ):
             sections.append(
                 _section(
                     "key_findings",
@@ -195,7 +202,8 @@ class DeterministicDeliveryPlannerV1:
                     ActionOptionsV1(allowed_actions=tuple(dict.fromkeys(allowed_actions))),
                 )
             )
-            degraded_reasons.append("DELIVERY_REPORT_RUNTIME_NOT_WIRED")
+            if not self._report_runtime_enabled:
+                degraded_reasons.append("DELIVERY_REPORT_RUNTIME_NOT_WIRED")
 
         if len(sections) > request.delivery_request.max_inline_blocks:
             return _result(

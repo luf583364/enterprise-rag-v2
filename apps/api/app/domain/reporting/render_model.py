@@ -8,6 +8,7 @@ from typing import Any, Literal
 from pydantic import BaseModel, Field
 
 from app.domain.reporting.chart_spec import NormalizedChartSpec
+from app.domain.reporting.snapshot import ReportNarrativeSnapshotV1
 
 
 class ReportHeaderModel(BaseModel):
@@ -80,6 +81,7 @@ class ReportRenderModel(BaseModel):
     render_input_hash: str
     report: ReportHeaderModel
     executive_summary: ExecutiveSummaryModel
+    narratives: list[ReportNarrativeSnapshotV1] = Field(default_factory=list)
     kpis: list[RenderKpi] = Field(default_factory=list)
     charts: list[NormalizedChartSpec] = Field(default_factory=list)
     tables: list[RenderTable] = Field(default_factory=list)

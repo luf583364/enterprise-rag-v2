@@ -1,13 +1,9 @@
-"""Top-level passive coordinator for one Execution/Evidence/Analysis Shadow."""
+"""Primary coordinator for one authorized Execution → Evidence → Analysis run."""
 
 from __future__ import annotations
 
-from collections.abc import Callable
 from dataclasses import dataclass
 
-from app.application.analysis_shadow_comparison_service import (
-    AnalysisShadowComparisonService,
-)
 from app.application.analysis_shadow_runner import AnalysisShadowRunner
 from app.application.document_rag_analysis import DocumentRagAnalysisUnavailable
 from app.application.execution_evidence_shadow import (
@@ -40,9 +36,7 @@ class AnalysisPrimaryRunResult:
 class AnalysisPassiveShadow:
     """Run Analysis over one authorized result.
 
-    Shadow comparison persistence is optional. ``run_primary`` treats only the
-    governed Delivery view as authoritative; an observability projection can
-    never approve or reject the user-facing answer.
+    ``run_primary`` treats only the governed Delivery view as authoritative.
     """
 
     def __init__(
@@ -50,68 +44,9 @@ class AnalysisPassiveShadow:
         *,
         execution_evidence_shadow: ExecutionEvidenceShadow,
         runner: AnalysisShadowRunner,
-        comparison_service: AnalysisShadowComparisonService | None,
     ) -> None:
         self._execution_evidence = execution_evidence_shadow
         self._runner = runner
-        self._comparison = comparison_service
-
-    def observe_best_effort(
-        self,
-        observation: CapturedCapabilityResult,
-        *,
-        envelope: QueryEnvelope | None,
-        route_plan: RoutePlan | None,
-        grant: AuthorizedScopeGrant | None,
-        context_packet: ContextPacket | None,
-        analysis_directive: AnalysisDirective | None = None,
-        analysis_directive_decision: AnalysisDirectiveDecision | None = None,
-        delivery_view_consumer: Callable[[AnswerViewModelV1], None] | None = None,
-    ):
-        """Shadow errors are isolated after the single source invocation."""
-
-        try:
-            if route_plan is None:
-                return self._execution_evidence.observe_best_effort(
-                    observation,
-                    envelope=envelope,
-                    route_plan=route_plan,
-                    grant=grant,
-                    context_packet=context_packet,
-                )
-            result = self._execution_evidence.run(
-                observation,
-                envelope=envelope,
-                route_plan=route_plan,
-                grant=grant,
-                context_packet=context_packet,
-            )
-            if result is None:
-                return None
-            analysis_record = self._runner.run(
-                route_plan=route_plan,
-                evidence=result.evidence,
-                sufficiency=result.sufficiency,
-                legacy=result.legacy_projection,
-                analysis_directive=analysis_directive,
-                analysis_directive_decision=analysis_directive_decision,
-                execution_evidence_comparison_id=(
-                    result.comparison_record.comparison_id
-                    if result.comparison_record is not None
-                    else None
-                ),
-                observed_at=result.sufficiency.assessed_at,
-                locale=(envelope.query_input.locale if envelope is not None else "zh-CN"),
-                timezone=(
-                    envelope.query_input.timezone if envelope is not None else "Asia/Shanghai"
-                ),
-                delivery_view_consumer=delivery_view_consumer,
-            )
-            if self._comparison is not None:
-                self._comparison.record_best_effort(analysis_record)
-            return result.comparison_record
-        except Exception:
-            return None
 
     def run_primary(
         self,
@@ -158,10 +93,6 @@ class AnalysisPassiveShadow:
             ),
             delivery_view_consumer=views.append,
         )
-        # Admin comparison persistence stays best-effort and never decides the
-        # user-facing result. A closed Delivery view is the production gate.
-        if self._comparison is not None:
-            self._comparison.record_best_effort(analysis_record)
         if len(views) != 1:
             raise AnalysisPrimaryUnavailable(
                 (

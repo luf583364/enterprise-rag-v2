@@ -24,12 +24,9 @@ export const router = createRouter({
       name: "dialogue",
       component: () => import("@/views/DialogueView.vue"),
     },
-    { path: "/qa", redirect: "/dialogue" },
     { path: "/business", name: "business", component: () => import("@/views/BusinessView.vue") },
     { path: "/knowledge", name: "knowledge", component: () => import("@/views/KnowledgeView.vue") },
     ...consoleRoutes,
-    { path: "/console", redirect: "/admin/overview" },
-    { path: "/observability", redirect: "/admin/overview" },
   ],
 });
 

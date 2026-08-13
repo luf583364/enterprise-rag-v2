@@ -54,6 +54,15 @@ class FindingItemV1(ContractModel):
     statement_kind: StatementKind
     claim_id: ContractId
     citation_ids: tuple[ContractId, ...] = Field(default_factory=tuple, max_length=256)
+    evidence_ids: tuple[ContractId, ...] = Field(min_length=1, max_length=256)
+
+    @model_validator(mode="after")
+    def _finding_binding_is_unique(self) -> "FindingItemV1":
+        _assert_unique(self.citation_ids, "finding Citation IDs")
+        _assert_unique(self.evidence_ids, "finding Evidence IDs")
+        if not self.citation_ids:
+            raise ValueError("finding requires at least one Citation")
+        return self
 
 
 class MetricItemV1(ContractModel):
@@ -381,6 +390,22 @@ class _AnswerViewModelPayloadV1(ContractModel):
                 block.binding.evidence_ids
             ):
                 raise ValueError("answer block Citation is outside its Evidence binding")
+            if isinstance(block, KeyFindingsBlockV1):
+                for finding in block.items:
+                    if finding.claim_id not in block.binding.claim_ids:
+                        raise ValueError("finding Claim is outside its block binding")
+                    if not set(finding.citation_ids) <= citation_ids:
+                        raise ValueError("finding references undeclared Citation")
+                    resolved = {
+                        evidence_by_citation[citation_id]
+                        for citation_id in finding.citation_ids
+                    }
+                    if resolved != set(finding.evidence_ids):
+                        raise ValueError(
+                            "finding Citations must resolve exactly to its Evidence IDs"
+                        )
+                    if not resolved <= set(block.binding.evidence_ids):
+                        raise ValueError("finding Evidence is outside its block binding")
         refusal_blocks = sum(item.kind == "refusal" for item in self.blocks)
         if self.status == "refused" and refusal_blocks != 1:
             raise ValueError("refused Answer View requires exactly one refusal block")

@@ -3,12 +3,12 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
 describe("Unified dialogue entry boundaries", () => {
-  it("redirects the legacy /qa URL to the unified dialogue", () => {
+  it("does not retain the removed legacy single-KB entry", () => {
     const routerSource = readFileSync(
       fileURLToPath(new URL("../router/index.ts", import.meta.url)),
       "utf8",
     );
-    expect(routerSource).toContain('{ path: "/qa", redirect: "/dialogue" }');
+    expect(routerSource).not.toContain('path: "/qa"');
     expect(routerSource).not.toContain('import ChatView from "@/views/ChatView.vue"');
   });
 

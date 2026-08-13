@@ -45,13 +45,16 @@ from app.application.server_memory_service import (
 )
 from app.application.session_message_service import SessionMessageService
 from app.application.replay_service import ReplayCaptureContext
+from app.application.report_delivery_finalizer_v1 import ReportDeliveryFinalizerV1
 from app.application.sse import chat_event_stream
 from app.core.config import Settings, get_settings
 from app.core.flags import require_flag
+from app.domain.agent_run.answer_view_model import AnswerViewModelV1
 from app.schemas.chat import ChatRequest, ChatResponse
 from app.domain.reporting.snapshot import ReportSnapshot
 from app.domain.identity.models import IdentityPrincipal
 from app.domain.observability.replay import ReplayProjectionPolicy
+from app.domain.observability.sink import NullSink
 from app.domain.observability.span import new_span_id
 from app.domain.query_routing.scope_registry_provider import ScopeRegistryContext
 from app.domain.context.session_store import (
@@ -201,9 +204,24 @@ async def chat(
             ) from exc
     delivery_view = (
         DeliveryViewCollectorV1(request_id_override)
-        if settings.flags.delivery_view_sse_v1 and request_id_override is not None
+        if (
+            (
+                settings.flags.delivery_view_sse_v1
+                or settings.flags.governed_report_narratives_v1
+            )
+            and request_id_override is not None
+        )
         else None
     )
+    def consume_delivery_view(view_model):
+        return _consume_delivery_view(
+            view_model,
+            delivery_view=delivery_view,
+            settings=settings,
+            principal=principal,
+            role=role,
+            container=container,
+        )
     events = run_chat_stream(
         effective_request,
         answer_service=container.answer_service,
@@ -241,15 +259,9 @@ async def chat(
         request_id_override=request_id_override,
         root_span_id=root_span_id,
         route_plan_service=getattr(container, "route_plan_service", None),
-        route_plan_shadow_compare=getattr(container, "route_plan_shadow_compare", None),
         legacy_execution_intent_adapter=getattr(
             container,
             "legacy_execution_intent_adapter",
-            None,
-        ),
-        execution_evidence_shadow=getattr(
-            container,
-            "execution_evidence_shadow",
             None,
         ),
         document_rag_primary_runtime=getattr(
@@ -257,14 +269,11 @@ async def chat(
             "document_rag_primary_runtime",
             None,
         ),
-        delivery_view_consumer=delivery_view.accept if delivery_view is not None else None,
+        delivery_view_consumer=(
+            consume_delivery_view if delivery_view is not None else None
+        ),
         delivery_view_attempted=(
             delivery_view.mark_attempted if delivery_view is not None else None
-        ),
-        context_quality_cutover=getattr(
-            container,
-            "context_quality_cutover",
-            None,
         ),
         authorized_resource_routing_service=getattr(
             container,
@@ -272,7 +281,7 @@ async def chat(
             None,
         ),
     )
-    if delivery_view is not None:
+    if delivery_view is not None and settings.flags.delivery_view_sse_v1:
         events = delivery_view.wrap_stream(events)
     if memory is not None and prepared is not None:
         events = memory.wrap_stream(
@@ -283,6 +292,39 @@ async def chat(
     if _should_stream_response(request.stream, settings):
         return chat_event_stream(events)
     return await chat_response_from_stream(events)
+
+
+def _consume_delivery_view(
+    view_model: AnswerViewModelV1,
+    *,
+    delivery_view,
+    settings: Settings,
+    principal: IdentityPrincipal | None,
+    role: str,
+    container: Container,
+) -> AnswerViewModelV1:
+    report_requested = any(item.kind == "report" for item in view_model.artifacts)
+    if (
+        not settings.flags.governed_report_narratives_v1
+        or principal is None
+        or not report_requested
+    ):
+        if delivery_view is not None:
+            delivery_view.accept(view_model)
+        return view_model
+    published = ReportDeliveryFinalizerV1(
+        container.report_service,
+        observability_sink=getattr(container, "observability_sink", NullSink()),
+        release_id=getattr(container, "release_id", None),
+        pdf_enabled=settings.flags.report_pdf,
+    ).finalize(
+        view_model,
+        created_by=principal.user_id,
+        created_by_role=role,
+    )
+    if delivery_view is not None:
+        delivery_view.accept(published)
+    return published
 
 
 def _server_memory_service(

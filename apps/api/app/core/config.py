@@ -35,16 +35,10 @@ class FeatureFlags(BaseSettings):
     # Actor-owned, revisioned, idempotent server session persistence. This is
     # only the storage foundation in QR-02; QR-03 controls memory read cutover.
     server_session_memory: bool = False
-    # Query Routing context-budget compiler. It emits safe Shadow telemetry
-    # only and never changes memory selection, retrieval, prompts, or answers.
-    context_budget_compiler: bool = False
     # Budget-driven atomic context assembly. Query Routing keeps complete
     # memory rounds and Analysis keeps complete Evidence items; disabling it
     # restores the prior selection and prompt assembly paths unchanged.
     context_budget_assembly: bool = False
-    # Quality-gated Shadow/Canary/Primary controller for context assembly.
-    # It cannot enable either prerequisite or approve its own quality gate.
-    context_quality_cutover: bool = False
     # Batch 02 compiler/controller seam. It remains disabled until a later
     # orchestrator wires signed plans into the chat path.
     agent_run_planner: bool = False
@@ -68,6 +62,10 @@ class FeatureFlags(BaseSettings):
     # legacy TextParser + block-packing path exactly; existing indexes remain
     # readable but must be rebuilt to gain the new boundaries.
     markdown_structural_ingestion: bool = False
+    # Local, deterministic XLSX safety inspection and structure diagnostics.
+    # It never executes formulas/macros or calls external services; disabling
+    # it keeps the existing openpyxl parser and current index behavior.
+    enhanced_xlsx_normalization: bool = False
     # Deterministic PDF margin-noise governance. It removes only repeated
     # headers/footers and page markers before chunking; off preserves the
     # previous embedded-text parser and existing index behavior.
@@ -77,14 +75,6 @@ class FeatureFlags(BaseSettings):
     # image uploads, and individually detected low-quality PDF pages.
     glm_ocr_ingestion: bool = False
     db: bool = False
-    # Deterministic PDF margin-noise governance. It removes only repeated
-    # headers/footers and page markers before chunking; off preserves the
-    # previous embedded-text parser and existing index behavior.
-    pdf_layout_noise_filter: bool = False
-    # Demand-driven GLM-OCR enrichment. The text-first parser remains the
-    # decision owner; this only enables provider calls for scanned/image PDFs,
-    # image uploads, and individually detected low-quality PDF pages.
-    glm_ocr_ingestion: bool = False
     # Deterministic answer-facing table labels, formats and progressive reveal
     # metadata. It runs only after DB result policy; off emits the legacy table.
     table_presentation_v1: bool = False
@@ -126,34 +116,21 @@ class FeatureFlags(BaseSettings):
     # QR-09 actor/session-bound, expiring and bounded clarification state.
     # Off preserves the existing stateless clarification behavior.
     pending_route_state: bool = False
-    # QR-10 observes RoutePlan outcomes without affecting legacy execution.
-    route_plan_shadow: bool = False
     # QR-11 makes a validated RoutePlan authoritative at the Execution seam.
     # Off is the one-switch rollback to the existing router and execution path.
     route_plan_v1: bool = False
-    # EE-11 stores and serves payload-free Legacy/V1 comparison projections.
-    # Requires SQLite + Observability + typed Trace. Off stops all new
-    # comparison writes/reads without changing chat, Execution or Evidence.
-    execution_evidence_comparison: bool = False
-    # EE-13 passively translates the one already-authorized Legacy result into
-    # Evidence v1. It never invokes a source or reads conversation memory.
-    execution_evidence_shadow: bool = False
-    # AN-04 consumes the EE-13 governed Bundle in a passive Analysis Shadow and
-    # writes an admin-safe comparison. It never replaces Legacy delivery or
-    # invokes a source/model; off removes the Analysis observer and read API.
-    analysis_shadow_v1: bool = False
     # AN-05 publishes a framework-neutral AnalysisDirective from governed
     # RoutePlan semantics. It never reads Evidence or changes Legacy delivery;
     # off removes the adjacent Routing artifact and keeps the AN-04 fallback.
     analysis_directive_v1: bool = False
-    # AN-06 evaluates safe Analysis Shadow projections and allows audited
-    # administrator review. It never invokes a source/model or changes answers;
-    # off removes evaluation/review APIs while preserving Shadow records.
-    analysis_shadow_review_v1: bool = False
     # D3 projects sealed Analysis v2 artifacts through Delivery into a
-    # payload-free AnswerView summary. It serves either Analysis Shadow or
-    # document Primary; only the passive Shadow observer requires Observability.
+    # payload-free AnswerView summary. It serves the document Primary runtime
+    # and never accesses a source directly.
     delivery_view_model_v1: bool = False
+    # Typed, Claim/Citation/Evidence-bound prose for report artifacts. It only
+    # projects an already closed Delivery Answer View; off preserves the prior
+    # flat narrative snapshot and all existing report export behavior.
+    governed_report_narratives_v1: bool = False
     # D5 publishes the governed AnswerView on the canonical chat SSE and
     # persists the same model for hydration. Off retains the complete legacy
     # text/table/citation path.
@@ -225,14 +202,6 @@ class Settings(BaseSettings):
     session_memory_max_turns: int = Field(default=40, ge=2, le=500)
     session_memory_max_tokens: int = Field(default=4000, ge=128, le=128_000)
     session_memory_turn_lease_seconds: int = Field(default=300, ge=30, le=3600)
-    # Context-quality cutover is independently reversible. Shadow is the safe
-    # default; Canary and Primary remain Legacy until their explicit gates pass.
-    context_budget_rollout_mode: Literal["shadow", "canary", "primary"] = "shadow"
-    context_budget_canary_basis_points: int = Field(default=0, ge=0, le=10_000)
-    context_quality_gate_id: str = ""
-    context_quality_gate_passed: bool = False
-    context_quality_gate_owner_approved: bool = False
-    context_budget_primary_approved: bool = False
     # QR-09 bounded clarification. The feature flag is the runtime gate; these
     # values are inert when it is disabled.
     pending_route_max_attempts: int = Field(default=2, ge=1, le=5)
@@ -241,18 +210,6 @@ class Settings(BaseSettings):
     # a Settings field so settings dumps/health responses cannot disclose it.
     replay_retention_days: int = Field(default=7, ge=1, le=365)
     replay_encryption_key: SecretStr = Field(default=SecretStr(""), exclude=True)
-    # EE-11 ordinary comparison summaries contain only safe hashes/counts.
-    execution_evidence_comparison_retention_days: int = Field(default=30, ge=1, le=365)
-    analysis_shadow_retention_days: int = Field(default=30, ge=1, le=365)
-    analysis_shadow_max_claims: int = Field(default=256, ge=1, le=1024)
-    analysis_shadow_max_comparison_cells: int = Field(default=4096, ge=1, le=16_384)
-    analysis_shadow_max_duration_ms: int = Field(default=15_000, ge=1, le=3_600_000)
-    # EE-13 hard allowlist. Empty means no capability may enter Shadow even
-    # when the feature switch is enabled.
-    execution_evidence_shadow_capabilities: str = ""
-    # DB results are ignored unless their governed query_meta.db_slot appears
-    # here. Customer/production slots must never be listed during EE-13.
-    execution_evidence_shadow_safe_db_slots: str = ""
     # P4-A observability is append-only JSONL and stays off unless
     # FF_V2_OBSERVABILITY=true. The directory contains no secrets or raw DB slot
     # values; records are sanitized before writing.

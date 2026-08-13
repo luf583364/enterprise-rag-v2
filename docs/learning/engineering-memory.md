@@ -1733,3 +1733,54 @@
 
 ### 60 秒面试表达
 > 我没有把报表做成一个跨层超级 Agent，而是先拆成 Execution 的证据需求、Analysis 的证据绑定候选和 Delivery 的确定性版式三个 Skill；再用同一冻结快照生成 HTML、PDF、XLSX，连缺失指标和图表降级都作为正式审计场景。展示侧也不做 Mock：Playwright 从真实登录走经营分析、知识证据、Citation 和五层 Trace，运行审计捕获 5xx 与前端异常，视频再过编码、解码、抽帧和 hash 门禁。面试展示已通过，但 Skill 运行时接线和 Release provenance 仍明确未完成。
+
+### 2026-08-12 补充｜受治理叙事进入真实 ReportSnapshot
+- 新增 `ReportNarrativeSnapshotV1`，把 Verified Summary/Finding 的文本、Claim、Citation、Evidence、Data View 和文本 hash 原样投影到报告边界；Delivery 只安排语义位置，renderer 不总结、不计算、不调用模型。
+- `ReportDeliveryFinalizerV1` 负责持久化和 Answer View 终态：成功后 `pending -> ready` 并写入真实 report ID/hash，失败降级 artifact、记录审计但保留文本回答；同 ID 不同内容 hash 失败关闭。
+- `FF_V2_GOVERNED_REPORT_NARRATIVES_V1` 代码/示例默认 false，本地验证 true，依赖 Delivery View Model，关闭后恢复旧单段 narrative；Alembic `20260812_0022` 只增加可回滚的 typed narrative JSON 列。
+- 三个合成治理快照的 HTML/PDF/XLSX manifest 为 PASS，完整/受限/图表降级 PDF 均为 5 页；这证明真实 renderer 接缝与降级表达，不代表生产数据或 Owner 内容质量验收。
+- 边界：这关闭了 Analysis/Delivery 到 ReportSnapshot 的一段真实接缝，但三个报告 Skill 尚未整体注册为运行时 Capability，Owner verification、迁移最终验证和全量 Gate 仍未完成。
+
+## 2026-08-12｜Document Normalization v1 原子摄取与可检索性证明
+
+### 解决的问题
+- 解析、标准化、TableFact 构建和索引写入挤在一个编排器中；“写入完成”不能证明文件已在当前授权查询范围内可检索。
+- 文件替换或 staging rebuild 中途失败可能破坏旧 vectors/facts/job；候选 TableFact 提前进入 active 仓库还会制造跨版本事实。
+- XLSX 宏、外链、公式、隐藏 Sheet 和压缩炸弹需要 fail-closed 资源边界，但第三方 Agent Skill 不能成为生产 API 依赖。
+
+### 做了什么
+- 冻结唯一主链：`Parser -> DocumentNormalizer -> Evidence Builder -> Atomic Publisher -> Retrieval Verifier`；raw SHA-256 保持唯一内容身份。
+- Atomic Publisher 对同文件 vectors/facts 原子替换并保留旧派生备份；替换 API 同步恢复旧 raw、job 和质量统计。
+- staging facts 写入 `sha256(index_id)` 版本 sidecar；activate 前校验 schema/hash/count/KB/file/fact_id 和冻结的 job/file/content/raw/enabled 源快照，漂移或路径逃逸拒绝切换。
+- Retrieval Verifier 对目标 collection 执行真实查询并强制 `kb_id + file_id + enabled`；zero hit 使 rebuild 失败，旧 active index 保持不变。
+- XLSX 始终执行 ZIP member、解压规模、压缩比、Sheet/行/列和单元格上限；增强开关只增加不执行公式/宏、不跟随外链的本地安全画像。
+
+### 为什么这样设计
+- 完成状态必须同时证明结构已标准化、派生数据可补偿发布、真实查询能命中；否则只能是 `pending_activation` 或 `failed`。
+- 候选与活跃事实隔离后，索引版本才真正绑定 vectors 和 TableFacts；激活检查的是冻结来源，而不是重新猜测当前文件集合。
+- 第三方 Skill 可以贡献检查思路，但生产实现必须受仓库合同、Feature Flag、权限、脱敏和回滚约束。
+
+### 核心链路 / 关键文件
+- `apps/api/app/domain/ingestion/normalization.py`：统一标准化合同与版本。
+- `apps/api/app/application/ingestion_evidence_builder.py`：纯 Evidence/TableFact 构建。
+- `apps/api/app/application/ingestion_index_publisher.py`：原子替换与补偿。
+- `apps/api/app/application/ingestion_retrieval_verifier.py`：带 scope 的真实检索证明。
+- `apps/api/app/domain/ingestion/xlsx_normalization.py`：XLSX 安全画像与资源门禁。
+- `docs/decisions/2026-08-12-document-normalization-v1.md`：状态、激活与回滚边界。
+
+### 验证证据
+- 实施记录确认 Normalizer、Builder、Publisher、Verifier 有独立合同测试，并覆盖增强开/关、资源门禁、replace 回滚、ready/pending_activation、rebuild zero-hit、sidecar 完整性、源漂移、路径逃逸、KB 级事务和 activation 补偿。
+- `FF_V2_ENHANCED_XLSX_NORMALIZATION` 默认/示例 false、本地 true，四面镜像与真实 parser boundary 有测试。
+- 2026-08-12 没有留存可回读的完整 pytest 数字；提交前仍需复跑全量 Gate，不能把测试目录存在写成全绿。
+
+### 我必须理解的技术点
+- `ready` 是当前 query collection 的真实可检索事实；候选 collection 已验证但尚未激活时只能是 `pending_activation`。
+- 应用层补偿覆盖可捕获异常，不等于跨 vectors/facts/job/registry 的 ACID；硬崩溃需要 activation journal/reconciliation。
+- Parser/Normalizer 版本和安全计数用于审计，不应演化成与 raw SHA-256 竞争的第二内容身份。
+
+### 当前边界与风险
+- 本地开关 true 需要 API 重启才生效；关闭只撤增强画像，资源安全门禁、统一主链、原子发布和真实检索验证不可绕过。
+- 真实客户 XLSX/PDF 扩围、硬崩溃自动收敛、完整 Gate 和提交仍未完成。
+
+### 60 秒面试表达
+> 我把文档摄取从“解析后写向量”重构成可证明的发布链。Parser 只恢复来源结构，Normalizer 统一表格与续表，Evidence Builder 不写存储，Publisher 原子替换同一文件的 vectors 和 facts，最后用带 KB、文件和启用过滤的真实查询决定 ready。staging facts 进入版本 sidecar，激活前对冻结的内容 hash、raw hash 和启用状态做漂移检查；替换失败恢复旧 raw、job 和派生数据。XLSX 的宏、外链、公式和压缩炸弹风险由本地 fail-closed 规则处理，第三方 Skill 不进入生产依赖。当前合同和专项覆盖已形成，但跨存储硬崩溃仍需 journal，全量 Gate 和提交保持未完成。

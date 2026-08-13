@@ -61,8 +61,6 @@ python scripts/maintenance/smoke_test.py --base-url http://127.0.0.1:5100
 - `FF_V2_DYNAMIC_KB_SCOPE_CATALOG=true`
 - `FF_V2_AUTHORIZED_RESOURCE_ROUTING=true`
 - `FF_V2_DOCUMENT_RAG_PRIMARY_V1=true`
-- `FF_V2_EXECUTION_EVIDENCE_SHADOW=false`
-- `FF_V2_EXECUTION_EVIDENCE_COMPARISON=false`
 
 所有 example 配置仍保持安全默认关闭。修改 `.env` 后必须重启 API。
 

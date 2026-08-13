@@ -57,7 +57,7 @@ class DeliveryShadowV1:
         locale: str,
         timezone: str,
         observed_at: datetime,
-        view_model_consumer: Callable[[AnswerViewModelV1], None] | None = None,
+        view_model_consumer: Callable[[AnswerViewModelV1], AnswerViewModelV1 | None] | None = None,
     ) -> DeliveryShadowProjectionV1:
         started_ns = perf_counter_ns()
         try:
@@ -92,7 +92,7 @@ class DeliveryShadowV1:
         timezone: str,
         observed_at: datetime,
         started_ns: int,
-        view_model_consumer: Callable[[AnswerViewModelV1], None] | None,
+        view_model_consumer: Callable[[AnswerViewModelV1], AnswerViewModelV1 | None] | None,
     ) -> DeliveryShadowProjectionV1:
         output = self._output_adapter.adapt(
             handoff,
@@ -114,10 +114,11 @@ class DeliveryShadowV1:
             )
 
         catalog = self._catalog_builder.build(evidence)
+        surface = _delivery_surface(handoff)
         request_fingerprint = {
             "analysis_output_hash": output.content_hash,
             "catalog": catalog.model_dump(mode="json"),
-            "surface": "chat",
+            "surface": surface,
             "format": "view_model",
             "locale": locale,
             "timezone": timezone,
@@ -126,7 +127,7 @@ class DeliveryShadowV1:
         delivery_request = DeliveryRequestV1(
             delivery_request_id=f"delivery-request-shadow-{request_hash[:24]}",
             request_ref=output.request_ref,
-            surface="chat",
+            surface=surface,
             format="view_model",
             detail_level="standard",
             locale=locale,
@@ -155,18 +156,19 @@ class DeliveryShadowV1:
             snapshot,
             catalog,
         )
-        if view_model_consumer is not None:
-            view_model_consumer(view_model)
+        published_view = (
+            view_model_consumer(view_model) if view_model_consumer is not None else view_model
+        ) or view_model
         return DeliveryShadowProjectionV1(
             outcome=(
                 "planned_degraded" if plan_result.outcome == "planned_degraded" else "projected"
             ),
             analysis_output_hash=output.content_hash,
             delivery_plan_hash=plan_result.plan.content_hash,
-            view_model_hash=view_model.content_hash,
+            view_model_hash=published_view.content_hash,
             section_count=len(plan_result.plan.sections),
-            block_count=len(view_model.blocks),
-            citation_count=len(view_model.citations),
+            block_count=len(published_view.blocks),
+            citation_count=len(published_view.citations),
             duration_ms=_elapsed_ms(started_ns),
             reason_codes=plan_result.reason_codes,
         )
@@ -211,3 +213,13 @@ class DeliveryShadowV1:
 
 def _elapsed_ms(started_ns: int) -> int:
     return max(0, (perf_counter_ns() - started_ns) // 1_000_000)
+
+
+def _delivery_surface(handoff: AnalysisHandoffResultV2) -> str:
+    directive = handoff.analysis_input.directive if handoff.analysis_input is not None else None
+    if directive is not None and (
+        directive.analysis_kind == "report"
+        or "report" in directive.requested_output_shapes
+    ):
+        return "artifact"
+    return "chat"

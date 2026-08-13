@@ -26,7 +26,6 @@ Document RAG Primary 也不会继续把没有活动索引的知识库盲选进�
 
 - `FF_V2_DOCUMENT_RAG_PRIMARY_V1=true`
 - `FF_V2_AUTHORIZED_RESOURCE_ROUTING=true`
-- `FF_V2_EXECUTION_EVIDENCE_SHADOW=false`
 - `data/app.db` 的 `index_versions` 只有：
   - `xlsx-v1`：`failed`，0 chunks
   - `xlsx-v2`：`active`，91 chunks，`zhipu:embedding-3`

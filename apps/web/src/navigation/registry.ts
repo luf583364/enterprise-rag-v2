@@ -83,7 +83,7 @@ export const primaryNavigationGroups: PrimaryNavigationGroup[] = [
         label: "运行与质量",
         to: "/admin/overview",
         icon: "operations",
-        activePaths: ["/admin/overview", "/admin/traces", "/admin/bad-cases", "/admin/evaluations"],
+        activePaths: ["/admin/overview", "/admin/traces", "/admin/bad-cases"],
         roles: ["admin"],
       },
       {
@@ -125,7 +125,6 @@ export const consoleNavigationAreas: Record<ConsoleAreaId, ConsoleNavigationArea
         title: "质量",
         items: [
           { id: "bad-cases", label: "问题闭环", to: "/admin/bad-cases", icon: "bug" },
-          { id: "evaluations", label: "评测中心", to: "/admin/evaluations", icon: "flask" },
         ],
       },
     ],

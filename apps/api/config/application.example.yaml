@@ -52,12 +52,8 @@ feature_flags:
   shared_context_tool: false
   conversation_memory_actions: false
   server_session_memory: false
-  # 上下文预算编译 Shadow；仅记录安全预算快照，关闭后不改变当前检索、记忆或回答路径。
-  context_budget_compiler: false
   # 原子化上下文预算装配；依赖工作记忆、Evidence 和生成预算，关闭后恢复原有选择与提示词装配路径。
   context_budget_assembly: false
-  # 上下文质量闭环与受控切换；依赖预算编译、原子装配、Trace 和人工门禁，关闭后全部回退旧装配器。
-  context_quality_cutover: false
   agent_run_planner: false
   executor: false
   evidence_bundle: false
@@ -68,6 +64,8 @@ feature_flags:
   identifier_hybrid_retrieval: false
   # Markdown 结构化摄取；安全模板默认关闭，不读取客户数据，关闭后使用旧 TextParser。
   markdown_structural_ingestion: false
+  # XLSX 本地安全画像；仅处理已上传文件的结构元数据，安全模板默认关闭。
+  enhanced_xlsx_normalization: false
   # PDF 页眉页脚噪声治理；依赖文本坐标且仅影响重建后的索引，安全模板默认关闭。
   pdf_layout_noise_filter: false
   # 按需 GLM-OCR；仅处理扫描件、图片和被 text-first 判定为低质量的页面，密钥由私有环境提供，安全模板默认关闭。
@@ -84,18 +82,12 @@ feature_flags:
   observability: false
   trace_lineage: false
   restricted_replay: false
-  # EE-11 安全能力对比；依赖 SQLite/Observability/Trace，模板默认关闭且不允许演示数据回退。
-  execution_evidence_comparison: false
-  # EE-13 被动 Shadow；依赖可信路由、Comparison/Trace 和非生产档案，模板默认关闭且不得二次访问数据源或记忆。
-  execution_evidence_shadow: false
-  # AN-04 Analysis 被动 Shadow；依赖 EE-13/SQLite/Observability，仅消费治理后 Evidence；模板默认关闭。
-  analysis_shadow_v1: false
   # AN-05 Routing 正式 AnalysisDirective；依赖 QueryEnvelope/GoalRouting/RoutePlan，只发布语义意图和安全引用，不读取 Evidence；安全模板默认关闭。
   analysis_directive_v1: false
-  # AN-06 Analysis Shadow 确定性评估与人工复核；依赖 Analysis Shadow/SQLite/Observability，安全模板默认关闭。
-  analysis_shadow_review_v1: false
   # D3 Delivery View Model；依赖 AnalysisDirective 以及 Analysis Shadow 或文档 Primary 之一；Shadow 模式另需 Observability，安全模板默认关闭。
   delivery_view_model_v1: false
+  # 受治理报表叙事；依赖 Delivery ViewModel，不新增数据访问；关闭后恢复原报表投影，安全模板默认关闭。
+  governed_report_narratives_v1: false
   # D5 最终交付视图 SSE/持久化；依赖 D3 Delivery View Model，不新增数据访问，安全模板默认关闭。
   delivery_view_sse_v1: false
   # 文档 RAG 五层主链接管；依赖可信路由、AnalysisDirective 与 Delivery ViewModel，不依赖 Shadow/比较存储/结构化 SSE；只复用一次已授权检索结果，安全模板默认关闭。
@@ -108,8 +100,6 @@ feature_flags:
   authorized_scope_grant: false
   # QR-09 澄清状态；依赖可信信封、ScopeGrant 和 SQLite，不保存原始问题或客户数据；关闭后使用无状态澄清。
   pending_route_state: false
-  # QR-10 影子比较；依赖 Goal/Grant/Pending，只写安全差异且不增加数据访问；关闭后不运行影子计划。
-  route_plan_shadow: false
   # QR-11 主路径；依赖已验证 RoutePlan/Grant 和兼容适配器，不扩大数据范围；关闭后使用旧 Router。
   route_plan_v1: false
   # 活动知识库目录接入 Router；不授予额外数据权限，安全模板默认关闭并回退静态注册表。
@@ -120,15 +110,6 @@ feature_flags:
   # 知识库运行态只读快照；依赖持久化注册表/任务/向量/索引版本，安全模板默认关闭。
   kb_runtime_console: false
   report_pdf: false
-
-context_quality_cutover:
-  # 审计镜像；运行时仍以根 .env 为准，示例模板不得批准 Canary 或 Primary。
-  rollout_mode: shadow
-  canary_basis_points: 0
-  gate_id: ""
-  gate_passed: false
-  gate_owner_approved: false
-  primary_approved: false
 
 agent_run:
   # Smoke-only registry. Override this path in a private deployment after
@@ -150,23 +131,6 @@ server_session_memory:
 restricted_replay:
   retention_days: 7
   key_source: environment_only
-
-execution_evidence_comparison:
-  # 安全模板默认仅声明保留期；真正开关和值来自根 .env。
-  retention_days: 30
-
-execution_evidence_shadow:
-  # 安全模板白名单留空；真正值来自根 .env，owner 批准前不得启用任何能力。
-  capabilities: []
-  # 生产/客户 DB 槽位严禁加入；默认空集合会在 Adapter 前拒绝 DB 结果。
-  safe_db_slots: []
-
-analysis_shadow:
-  # 安全模板只声明预算；真正开关和值来自根 .env。
-  retention_days: 30
-  max_claims: 256
-  max_comparison_cells: 4096
-  max_duration_ms: 15000
 
 pending_route_state:
   # 安全模板默认关闭；运行值仅从根 .env 读取。

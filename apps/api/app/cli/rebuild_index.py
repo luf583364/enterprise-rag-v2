@@ -37,12 +37,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     version = service.rebuild(args.kb_id)
     if args.activate:
-        container.index_registry.activate(version["index_id"])
-        version = next(
-            row
-            for row in container.index_registry.list(args.kb_id)
-            if row["index_id"] == version["index_id"]
-        )
+        version = service.activate(version)
     print(json.dumps(version, ensure_ascii=False, indent=2))
     return 0
 

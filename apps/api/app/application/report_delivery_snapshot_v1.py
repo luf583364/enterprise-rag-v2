@@ -21,12 +21,14 @@ from app.domain.agent_run.answer_view_model import (
 )
 from app.domain.query_routing.hashing import canonical_sha256
 from app.domain.reporting.snapshot import (
+    ReportNarrativeSnapshotV1,
     ReportSnapshot,
     report_governance_snapshot,
     snapshot_content_hash,
 )
 
 REPORT_DELIVERY_SNAPSHOT_V1 = "report-delivery-snapshot.v1"
+REPORT_DELIVERY_SNAPSHOT_V2 = "report-delivery-snapshot.v2"
 
 
 class ReportDeliveryProjectionError(ValueError):
@@ -35,6 +37,9 @@ class ReportDeliveryProjectionError(ValueError):
 
 class ReportDeliverySnapshotProjectorV1:
     """Freeze one governed Answer View into the existing report contract."""
+
+    def __init__(self, *, governed_narratives_enabled: bool = False) -> None:
+        self._governed_narratives_enabled = governed_narratives_enabled
 
     def project(
         self,
@@ -63,6 +68,9 @@ class ReportDeliverySnapshotProjectorV1:
         tables = _table_groups(view_model)
         charts = _chart_groups(view_model)
         narrative = _narrative(view_model)
+        narratives = (
+            _governed_narratives(view_model) if self._governed_narratives_enabled else []
+        )
         limitations = _limitations(view_model)
         effective_at = view_model.data_as_of or view_model.created_at
         source_snapshot = {
@@ -73,7 +81,11 @@ class ReportDeliverySnapshotProjectorV1:
             "answer_view_model_id": view_model.view_model_id,
             "answer_view_model_hash": view_model.content_hash,
             "delivery_plan_ref": view_model.delivery_plan_ref.model_dump(mode="json"),
-            "projection_schema_version": REPORT_DELIVERY_SNAPSHOT_V1,
+            "projection_schema_version": (
+                REPORT_DELIVERY_SNAPSHOT_V2
+                if self._governed_narratives_enabled
+                else REPORT_DELIVERY_SNAPSHOT_V1
+            ),
             "period_semantics": "answer_view_data_as_of_only",
             "permission_basis": "answer_view_owner_projection",
             "masking_basis": "inherited_from_answer_view",
@@ -106,6 +118,7 @@ class ReportDeliverySnapshotProjectorV1:
             tables_snapshot=tables,
             narrative=narrative,
             source_query_ids=[],
+            narratives_snapshot=narratives,
             source_snapshot=source_snapshot,
             trace_id=view_model.trace_id,
             release_id=release_id,
@@ -227,6 +240,127 @@ def _narrative(view_model: AnswerViewModelV1) -> str:
         elif isinstance(block, KeyFindingsBlockV1):
             sections.extend(item.text for item in block.items)
     return "\n\n".join(dict.fromkeys(item for item in sections if item.strip()))
+
+
+def _governed_narratives(
+    view_model: AnswerViewModelV1,
+) -> list[ReportNarrativeSnapshotV1]:
+    """Place existing Answer View prose without rewriting or adding claims."""
+
+    evidence_by_citation = {
+        item.citation_id: item.evidence_id for item in view_model.citations
+    }
+    data_blocks = tuple(
+        block
+        for block in view_model.blocks
+        if isinstance(block, (ChartBlockV1, DataTableBlockV1))
+        and block.binding.data_view_ids
+    )
+    findings = tuple(
+        (block, item)
+        for block in view_model.blocks
+        if isinstance(block, KeyFindingsBlockV1)
+        for item in block.items
+    )
+    narratives: list[ReportNarrativeSnapshotV1] = []
+    covered_claims: set[str] = set()
+    for block, item in findings:
+        if item.claim_id not in block.binding.claim_ids or not item.citation_ids:
+            continue
+        evidence_ids = _closed_evidence_ids(item.citation_ids, evidence_by_citation)
+        if (
+            evidence_ids is None
+            or set(evidence_ids) != set(item.evidence_ids)
+            or not set(evidence_ids) <= set(block.binding.evidence_ids)
+        ):
+            continue
+        placement, data_view_ids = _narrative_placement(evidence_ids, data_blocks)
+        narratives.append(
+            ReportNarrativeSnapshotV1(
+                narrative_id=f"report-narrative-{canonical_sha256({'block_id': block.block_id, 'claim_id': item.claim_id})[:24]}",
+                placement=placement,
+                title=_finding_title(item.statement_kind),
+                body=item.text,
+                claim_text_hash=canonical_sha256(
+                    {"claim_id": item.claim_id, "text": item.text}
+                ),
+                claim_ids=(item.claim_id,),
+                data_view_ids=data_view_ids,
+                citation_ids=item.citation_ids,
+                evidence_ids=evidence_ids,
+            )
+        )
+        covered_claims.add(item.claim_id)
+
+    # SummaryBlockV1 binds the whole section, not the exact subset selected into
+    # its prose. Only a single-claim summary is therefore safe to project when
+    # no claim-level finding survived the closure checks above.
+    if narratives:
+        return narratives[:8]
+    for block in view_model.blocks:
+        if not isinstance(block, SummaryBlockV1):
+            continue
+        claim_ids = block.binding.claim_ids
+        if len(claim_ids) != 1 or not block.citation_ids:
+            continue
+        evidence_ids = _closed_evidence_ids(block.citation_ids, evidence_by_citation)
+        if evidence_ids is None or not set(evidence_ids) <= set(block.binding.evidence_ids):
+            continue
+        narratives.append(
+            ReportNarrativeSnapshotV1(
+                narrative_id=f"report-narrative-{canonical_sha256({'block_id': block.block_id, 'claim_ids': claim_ids})[:24]}",
+                placement="executive",
+                title=block.headline or block.label or "管理摘要",
+                body=block.body,
+                claim_text_hash=canonical_sha256(
+                    {"claim_id": claim_ids[0], "text": block.body}
+                ),
+                claim_ids=claim_ids,
+                citation_ids=block.citation_ids,
+                evidence_ids=evidence_ids,
+            )
+        )
+    return narratives[:8]
+
+
+def _closed_evidence_ids(
+    citation_ids: tuple[str, ...],
+    evidence_by_citation: dict[str, str],
+) -> tuple[str, ...] | None:
+    if any(item not in evidence_by_citation for item in citation_ids):
+        return None
+    return tuple(dict.fromkeys(evidence_by_citation[item] for item in citation_ids))
+
+
+def _narrative_placement(evidence_ids, data_blocks) -> tuple[str, tuple[str, ...]]:
+    evidence = set(evidence_ids)
+    matching = {
+        data_view_id
+        for block in data_blocks
+        if evidence <= set(block.binding.evidence_ids)
+        for data_view_id in block.binding.data_view_ids
+    }
+    if len(matching) != 1:
+        return "executive", ()
+    data_view_id = next(iter(matching))
+    chart_blocks = tuple(
+        block
+        for block in data_blocks
+        if isinstance(block, ChartBlockV1) and data_view_id in block.binding.data_view_ids
+    )
+    if any(block.chart_type == "line" for block in chart_blocks):
+        return "performance", (data_view_id,)
+    return "dimension", (data_view_id,)
+
+
+def _finding_title(statement_kind: str) -> str:
+    return {
+        "fact": "经验证事实",
+        "calculation": "指标解读",
+        "comparison": "对比结论",
+        "inference": "受证据约束的判断",
+        "recommendation": "管理建议",
+    }.get(statement_kind, "经验证结论")
 
 
 def _limitations(view_model: AnswerViewModelV1) -> list[str]:

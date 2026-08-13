@@ -52,6 +52,36 @@ class ParsedTableRow(BaseModel):
     page: int | None = None
 
 
+class XlsxSheetDiagnostics(BaseModel):
+    """Content-free sheet profile. It intentionally has no sheet name or cells."""
+
+    sheet_index: int
+    hidden: bool
+    row_count: int
+    column_count: int
+    non_empty_cell_count: int
+    formula_cell_count: int
+    formula_cached_value_missing_count: int
+
+
+class XlsxWorkbookDiagnostics(BaseModel):
+    """Safe workbook-level diagnostics shared with the generic parsed document."""
+
+    schema_version: str = "xlsx-workbook-diagnostics.v1"
+    macro_present: bool = False
+    external_link_count: int = 0
+    hidden_sheet_count: int = 0
+    formula_cell_count: int = 0
+    formula_cached_value_missing_count: int = 0
+    worksheet_count: int = 0
+    table_count: int = 0
+    non_empty_cell_count: int = 0
+    zip_member_count: int = 0
+    total_uncompressed_bytes: int = 0
+    max_compression_ratio: float = 0.0
+    sheets: list[XlsxSheetDiagnostics] = Field(default_factory=list)
+
+
 class ParsedTable(BaseModel):
     table_id: str
     page: int | None = None
@@ -93,6 +123,7 @@ class ParsedDocument(BaseModel):
     content_type: str
     blocks: list[ParsedBlock] = Field(default_factory=list)
     tables: list[ParsedTable] = Field(default_factory=list)
+    xlsx_diagnostics: XlsxWorkbookDiagnostics | None = None
 
 
 class NeedsOcrError(RuntimeError):

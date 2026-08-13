@@ -44,15 +44,9 @@ REQUIRED_FLAGS = (
     "observability",
     "authorized_resource_routing",
     "document_rag_primary_v1",
-    "execution_evidence_comparison",
-    "analysis_shadow_v1",
-    "analysis_shadow_review_v1",
 )
 REQUIRED_COUNTS = (
     "bad_cases",
-    "experiment_runs",
-    "execution_evidence_comparisons",
-    "analysis_shadow_comparisons",
     "report_snapshots",
 )
 SUPPORTED_STAGES = frozenset({"record", "final"})

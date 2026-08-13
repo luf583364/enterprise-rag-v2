@@ -7,7 +7,6 @@ import type {
 
 import { consoleFetchJson } from "@/modules/console/api/client";
 import { datasourcesMock, queryCatalogMock } from "@/modules/console/api/mock/governance";
-import { modelExperimentsMock } from "@/modules/console/api/mock/modelExperiments";
 import {
   auditLogsMock,
   badCandidatesMock,
@@ -15,49 +14,20 @@ import {
   queryLogsMock,
 } from "@/modules/console/api/mock/observability";
 import { overviewMock } from "@/modules/console/api/mock/overview";
-import { retrievalAnalysisMock } from "@/modules/console/api/mock/retrievalAnalysis";
 import type {
   BadCandidate,
   BadCandidateCapturePayload,
   BadCaseReviewPayload,
   DatasourceInfo,
-  ModelExperimentRunRequest,
-  ModelExperimentsPayload,
   KnowledgeBaseRuntimeSnapshot,
   OverviewPayload,
   PoliciesPayload,
   QueryCatalogEntry,
   QueryDetail,
-  RetrievalAnalysisPayload,
-  RetrievalFilters,
   OperationSnapshotDto,
 } from "@/modules/console/api/types";
 import type { OperationSnapshotV1 } from "@shared/operation-snapshot";
-import type {
-  ComparisonRestrictedViewResponse,
-  ExecutionEvidenceComparisonPage,
-  ExecutionEvidenceComparisonQuery,
-  ExecutionEvidenceComparisonRecord,
-  ExecutionEvidenceComparisonSummary,
-  OrchestrationGraphView,
-  ReplayAccessPurpose,
-} from "@shared/execution-evidence-comparison";
-import type {
-  AnalysisShadowComparisonPage,
-  AnalysisShadowComparisonQuery,
-  AnalysisShadowComparisonRecord,
-  AnalysisShadowComparisonSummary,
-} from "@shared/analysis-shadow-comparison";
-import type {
-  AnalysisShadowEvaluationPage,
-  AnalysisShadowEvaluationQuery,
-  AnalysisShadowEvaluationSummary,
-  AnalysisShadowEvaluationView,
-  AnalysisShadowReview,
-  AnalysisShadowReviewInput,
-} from "@shared/analysis-shadow-evaluation";
 import { ConsoleApiError } from "@/modules/console/api/types";
-import type { ComparisonCoverageResponse } from "@/modules/console/api/types";
 
 // The operations console is an audit surface, not a demo.  Runtime builds must
 // read the API-backed records; mock payloads remain available only to tests.
@@ -173,51 +143,6 @@ function mapOperationSnapshotError(error: unknown): unknown {
   return error;
 }
 
-export async function getModelExperiments(): Promise<ModelExperimentsPayload> {
-  if (useMock) {
-    return delay(modelExperimentsMock);
-  }
-
-  return consoleFetchJson<ModelExperimentsPayload>("/api/admin/model-experiments");
-}
-
-export async function runModelExperiment(
-  payload: ModelExperimentRunRequest,
-): Promise<ModelExperimentsPayload> {
-  if (useMock) {
-    return delay(modelExperimentsMock);
-  }
-
-  return consoleFetchJson<ModelExperimentsPayload>("/api/admin/model-experiments/run", {
-    method: "POST",
-    body: JSON.stringify(payload),
-  });
-}
-
-export async function getRetrievalAnalysis(): Promise<RetrievalAnalysisPayload> {
-  if (useMock) {
-    return delay(retrievalAnalysisMock);
-  }
-
-  return consoleFetchJson<RetrievalAnalysisPayload>("/api/admin/retrieval-analysis");
-}
-
-export async function generateRetrievalAnalysis(
-  filters: RetrievalFilters,
-): Promise<RetrievalAnalysisPayload> {
-  if (useMock) {
-    return delay({
-      ...retrievalAnalysisMock,
-      filters,
-    });
-  }
-
-  return consoleFetchJson<RetrievalAnalysisPayload>("/api/admin/retrieval-analysis/generate", {
-    method: "POST",
-    body: JSON.stringify(filters),
-  });
-}
-
 export async function getTraceQueries(limit = 200): Promise<QueryLogRecord[]> {
   if (useMock) {
     return delay(queryLogsMock.slice(0, limit));
@@ -239,132 +164,6 @@ export async function getQueryDetail(requestId: string): Promise<QueryDetail> {
   }
 
   return consoleFetchJson<QueryDetail>(`/api/observability/queries/${requestId}`);
-}
-
-const comparisonBasePath = "/api/admin/execution-evidence-comparisons";
-const analysisShadowBasePath = "/api/admin/analysis-shadow-comparisons";
-const analysisEvaluationBasePath = "/api/admin/analysis-shadow-evaluations";
-
-export async function getAnalysisShadowSummary(): Promise<AnalysisShadowComparisonSummary> {
-  return consoleFetchJson<AnalysisShadowComparisonSummary>(`${analysisShadowBasePath}/summary`);
-}
-
-export async function getAnalysisShadowComparisons(
-  query: AnalysisShadowComparisonQuery,
-): Promise<AnalysisShadowComparisonPage> {
-  const params = new URLSearchParams({
-    page: String(query.page),
-    page_size: String(query.pageSize),
-  });
-  if (query.verdict) params.set("verdict", query.verdict);
-  if (query.analysisKind) params.set("analysis_kind", query.analysisKind);
-  if (query.capabilityId?.trim()) params.set("capability_id", query.capabilityId.trim());
-  return consoleFetchJson<AnalysisShadowComparisonPage>(
-    `${analysisShadowBasePath}?${params.toString()}`,
-  );
-}
-
-export async function getAnalysisShadowDetail(
-  comparisonId: string,
-): Promise<AnalysisShadowComparisonRecord> {
-  return consoleFetchJson<AnalysisShadowComparisonRecord>(
-    `${analysisShadowBasePath}/${encodeURIComponent(comparisonId)}`,
-  );
-}
-
-export async function getAnalysisShadowEvaluationSummary(): Promise<AnalysisShadowEvaluationSummary> {
-  return consoleFetchJson<AnalysisShadowEvaluationSummary>(`${analysisEvaluationBasePath}/summary`);
-}
-
-export async function getAnalysisShadowEvaluations(
-  query: AnalysisShadowEvaluationQuery,
-): Promise<AnalysisShadowEvaluationPage> {
-  const params = new URLSearchParams({
-    page: String(query.page),
-    page_size: String(query.pageSize),
-  });
-  if (query.reviewStatus) params.set("review_status", query.reviewStatus);
-  if (query.judgement) params.set("judgement", query.judgement);
-  if (query.faultLayer) params.set("fault_layer", query.faultLayer);
-  if (query.analysisKind) params.set("analysis_kind", query.analysisKind);
-  if (query.capabilityId?.trim()) params.set("capability_id", query.capabilityId.trim());
-  if (query.shadowVerdict) params.set("shadow_verdict", query.shadowVerdict);
-  return consoleFetchJson<AnalysisShadowEvaluationPage>(
-    `${analysisEvaluationBasePath}?${params.toString()}`,
-  );
-}
-
-export async function getAnalysisShadowEvaluationDetail(
-  comparisonId: string,
-): Promise<AnalysisShadowEvaluationView> {
-  return consoleFetchJson<AnalysisShadowEvaluationView>(
-    `${analysisEvaluationBasePath}/${encodeURIComponent(comparisonId)}`,
-  );
-}
-
-export async function saveAnalysisShadowReview(
-  comparisonId: string,
-  payload: AnalysisShadowReviewInput,
-): Promise<AnalysisShadowReview> {
-  return consoleFetchJson<AnalysisShadowReview>(
-    `${analysisEvaluationBasePath}/${encodeURIComponent(comparisonId)}/review`,
-    {
-      method: "PUT",
-      body: JSON.stringify(payload),
-    },
-  );
-}
-
-export async function getExecutionEvidenceComparisonSummary(): Promise<ExecutionEvidenceComparisonSummary> {
-  return consoleFetchJson<ExecutionEvidenceComparisonSummary>(`${comparisonBasePath}/summary`);
-}
-
-export async function getExecutionEvidenceComparisonCoverage(): Promise<ComparisonCoverageResponse> {
-  return consoleFetchJson<ComparisonCoverageResponse>(`${comparisonBasePath}/coverage`);
-}
-
-export async function getExecutionEvidenceComparisons(
-  query: ExecutionEvidenceComparisonQuery,
-): Promise<ExecutionEvidenceComparisonPage> {
-  const params = new URLSearchParams({
-    page: String(query.page),
-    page_size: String(query.pageSize),
-  });
-  if (query.verdict) {
-    params.set("verdict", query.verdict);
-  }
-  if (query.capabilityId?.trim()) {
-    params.set("capability_id", query.capabilityId.trim());
-  }
-  return consoleFetchJson<ExecutionEvidenceComparisonPage>(
-    `${comparisonBasePath}?${params.toString()}`,
-  );
-}
-
-export async function getExecutionEvidenceComparisonDetail(
-  comparisonId: string,
-): Promise<ExecutionEvidenceComparisonRecord> {
-  return consoleFetchJson<ExecutionEvidenceComparisonRecord>(
-    `${comparisonBasePath}/${encodeURIComponent(comparisonId)}`,
-  );
-}
-
-export async function getExecutionEvidenceComparisonGraph(
-  comparisonId: string,
-): Promise<OrchestrationGraphView> {
-  return consoleFetchJson<OrchestrationGraphView>(
-    `${comparisonBasePath}/${encodeURIComponent(comparisonId)}/graph`,
-  );
-}
-
-export async function getExecutionEvidenceRestrictedView(
-  comparisonId: string,
-  purpose: ReplayAccessPurpose,
-): Promise<ComparisonRestrictedViewResponse> {
-  const params = new URLSearchParams({ purpose });
-  return consoleFetchJson<ComparisonRestrictedViewResponse>(
-    `${comparisonBasePath}/${encodeURIComponent(comparisonId)}/restricted-view?${params.toString()}`,
-  );
 }
 
 export async function getBadCandidates(limit = 50): Promise<BadCandidate[]> {

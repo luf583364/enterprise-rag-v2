@@ -30,7 +30,7 @@ Query Routing
 - 生效方式：修改环境变量后重启 API
 - 回滚：设置 `FF_V2_DOCUMENT_RAG_PRIMARY_V1=false`，重启 API
 
-关闭开关会完整恢复旧文档答案生成路径，不删除索引、历史消息、Trace 或 Comparison
+关闭开关会完整恢复旧文档答案生成路径，不删除索引、历史消息或 Trace
 数据。任何开关状态都不能绕过授权与数据控制边界。
 
 ## 强制依赖
@@ -39,7 +39,6 @@ Query Routing
 
 - QueryEnvelope、共享 ContextPacket、RoutePlan 和 ScopeGrant；
 - 动态知识库目录与授权资源路由；
-- Execution/Evidence Comparison 与运行时；
 - AnalysisDirective 与 Analysis 验证；
 - Delivery View Model 与 Delivery SSE；
 - SQLite application-control persistence；

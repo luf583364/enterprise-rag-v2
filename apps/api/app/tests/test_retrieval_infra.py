@@ -1,5 +1,7 @@
 """Vector store abstraction + chunker (P2 dispatch item 4)."""
 
+import pytest
+
 from app.domain.ingestion.parsers.base import (
     ParsedBlock,
     ParsedDocument,
@@ -155,3 +157,42 @@ class _FakeEmbeddingProvider:
         if "generic" in lowered:
             return [0.5, 0.0]
         return [0.0, 1.0]
+
+
+class _ControllableEmbeddingProvider(_FakeEmbeddingProvider):
+    def __init__(self) -> None:
+        self.fail_documents = False
+
+    def embed_documents(self, texts: list[str]) -> list[list[float]]:
+        if self.fail_documents:
+            raise RuntimeError("forced embedding failure")
+        return super().embed_documents(texts)
+
+
+def test_replace_by_file_keeps_old_records_and_embeddings_when_embedding_fails():
+    embedder = _ControllableEmbeddingProvider()
+    store = InMemoryVectorStore(embedder=embedder)
+    old = VectorRecord(
+        id="old",
+        text="ZT7 stable old evidence",
+        metadata={"kb_id": "kb1", "file_id": "f1"},
+    )
+    store.upsert("c", [old])
+    embedder.fail_documents = True
+
+    with pytest.raises(RuntimeError, match="forced embedding failure"):
+        store.replace_by_file(
+            "c",
+            "f1",
+            [
+                VectorRecord(
+                    id="new",
+                    text="replacement evidence",
+                    metadata={"kb_id": "kb1", "file_id": "f1"},
+                )
+            ],
+        )
+
+    assert [record.id for record in store.list_by_file("c", "f1")] == ["old"]
+    embedder.fail_documents = False
+    assert store.query("c", "carbon fiber", top_k=1)[0].record.id == "old"

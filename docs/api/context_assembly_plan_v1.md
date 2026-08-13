@@ -55,5 +55,3 @@ are forbidden in the plan.
 
 The runtime integration is guarded by `FF_V2_CONTEXT_BUDGET_ASSEMBLY`.
 Disabling it restores the previous memory and Evidence prompt assembly paths.
-The existing `FF_V2_CONTEXT_BUDGET_COMPILER` remains observation-only and is
-not reused as the cutover switch.

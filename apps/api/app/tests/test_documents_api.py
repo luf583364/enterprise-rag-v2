@@ -7,6 +7,7 @@ from io import BytesIO
 from pathlib import Path
 
 import fitz
+import pytest
 from fastapi.testclient import TestClient
 from openpyxl import Workbook
 
@@ -416,6 +417,152 @@ def test_replace_file_reuses_identity_clears_old_chunks_and_supports_async(tmp_p
         app.dependency_overrides.clear()
 
 
+@pytest.mark.parametrize("replacement_name", ["replacement.txt", "replacement.md"])
+def test_replace_failure_restores_old_file_and_all_derived_state(
+    tmp_path: Path, replacement_name: str
+):
+    container, upload_root = _container_with_upload_root(tmp_path)
+    _enable(container)
+    try:
+        container.kb_registry.create("kb1", "Carbon KB")
+        old_payload = _text_bytes("old-stable-marker")
+        first = _post_file("original.txt", old_payload, "text/plain")
+        assert first.status_code == 200
+        original = first.json()
+        file_id = original["file_id"]
+        old_records = [record.model_copy(deep=True) for record in _records_for_file(container, file_id)]
+        old_fact = TableFact(
+            fact_id=f"{file_id}:old-fact",
+            kb_id="kb1",
+            file_id=file_id,
+            table_id="old-table",
+            row_id="old-row",
+            company="Stable Co",
+            product_model="OLD-1",
+            row_text="Stable Co OLD-1",
+        )
+        container.table_fact_repo.add_many([old_fact])
+        old_quality = dict(container.file_quality_stats[file_id])
+        container.ingestion_service._retrieval_verifier = _FailingVerifier()
+
+        replaced = _replace_file(
+            file_id,
+            replacement_name,
+            _text_bytes("new-failing-marker"),
+        )
+
+        assert replaced.status_code == 409
+        assert replaced.json()["detail"]["code"] == "replacement_ingestion_failed"
+        assert container.file_store.read("kb1", file_id) == old_payload
+        assert container.file_store.exists("kb1", file_id, suffix=".txt")
+        assert not container.file_store.exists("kb1", file_id, suffix=".md")
+        assert len(_stored_files(upload_root)) == 1
+        restored_job = container.jobs[original["job_id"]]
+        assert restored_job.status is IngestionStatus.ready
+        assert restored_job.content_hash == original["content_hash"]
+        assert container.file_quality_stats[file_id] == old_quality
+        assert [record.model_dump() for record in _records_for_file(container, file_id)] == [
+            record.model_dump() for record in old_records
+        ]
+        assert [fact.fact_id for fact in container.table_fact_repo.all("kb1")] == [
+            old_fact.fact_id
+        ]
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_replace_rejects_staging_target_before_mutating_active_raw_or_job(tmp_path: Path):
+    container, upload_root = _container_with_upload_root(tmp_path)
+    _enable(container)
+    try:
+        container.kb_registry.create("kb1", "Carbon KB")
+        old_payload = _text_bytes("active-old-marker")
+        first = _post_file("original.txt", old_payload, "text/plain")
+        assert first.status_code == 200
+        original = first.json()
+        file_id = original["file_id"]
+        old_records = [record.model_dump() for record in _records_for_file(container, file_id)]
+        container.ingestion_service._collection_resolver = lambda _kb_id: "kb_kb1_staging"
+
+        replaced = _replace_file(file_id, "replacement.txt", _text_bytes("staged-new-marker"))
+
+        assert replaced.status_code == 409
+        assert replaced.json()["detail"]["code"] == "replacement_requires_active_index_rebuild"
+        assert container.file_store.read("kb1", file_id) == old_payload
+        assert len(_stored_files(upload_root)) == 1
+        assert container.jobs[original["job_id"]].content_hash == original["content_hash"]
+        assert [record.model_dump() for record in _records_for_file(container, file_id)] == old_records
+        assert container.vector_store.list_by_file("kb_kb1_staging", file_id) == []
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_replace_invalid_metadata_does_not_mutate_any_existing_state(tmp_path: Path):
+    container, upload_root = _container_with_upload_root(tmp_path)
+    _enable(container)
+    try:
+        container.kb_registry.create("kb1", "Carbon KB")
+        old_payload = _text_bytes("metadata-old-marker")
+        first = _post_file("original.txt", old_payload, "text/plain")
+        assert first.status_code == 200
+        original = first.json()
+        file_id = original["file_id"]
+        old_job = container.jobs[original["job_id"]].model_copy(deep=True)
+        old_records = [record.model_dump() for record in _records_for_file(container, file_id)]
+        old_fact = TableFact(
+            fact_id=f"{file_id}:metadata-fact",
+            kb_id="kb1",
+            file_id=file_id,
+            table_id="t1",
+            row_id="r1",
+            row_text="stable metadata fact",
+        )
+        container.table_fact_repo.add_many([old_fact])
+        old_quality = dict(container.file_quality_stats[file_id])
+
+        response = client.post(
+            f"/api/knowledge-bases/kb1/files/{file_id}/replace",
+            files={
+                "file": (
+                    "replacement.txt",
+                    _text_bytes("metadata-new-marker"),
+                    "text/plain",
+                )
+            },
+            data={"knowledge_metadata_json": "{not-json"},
+        )
+
+        assert response.status_code == 422
+        assert response.json()["detail"]["code"] == "invalid_product_knowledge_metadata"
+        assert container.file_store.read("kb1", file_id) == old_payload
+        assert len(_stored_files(upload_root)) == 1
+        assert container.jobs[old_job.job_id] == old_job
+        assert container.file_quality_stats[file_id] == old_quality
+        assert [record.model_dump() for record in _records_for_file(container, file_id)] == old_records
+        assert [fact.fact_id for fact in container.table_fact_repo.all("kb1")] == [old_fact.fact_id]
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_upload_invalid_metadata_creates_no_raw_or_job(tmp_path: Path):
+    container, upload_root = _container_with_upload_root(tmp_path)
+    _enable(container)
+    try:
+        container.kb_registry.create("kb1", "Carbon KB")
+
+        response = client.post(
+            "/api/knowledge-bases/kb1/documents",
+            files={"file": ("new.txt", _text_bytes("invalid-new-marker"), "text/plain")},
+            data={"knowledge_metadata_json": "[]"},
+        )
+
+        assert response.status_code == 422
+        assert container.jobs == {}
+        assert _stored_files(upload_root) == []
+    finally:
+        app.dependency_overrides.clear()
+
+
 def test_table_facts_query_isolates_company_over_http():
     container = Container()
     _enable(container)
@@ -524,6 +671,11 @@ class SpyEmbedder:
     def embed_query(self, text: str) -> list[float]:
         self.query_calls += 1
         return [1.0]
+
+
+class _FailingVerifier:
+    def verify(self, _request):
+        raise RuntimeError("forced API verification failure")
 
 
 class _CopyingJobStore(InMemoryIngestionJobStore):

@@ -39,7 +39,6 @@ function statusLabel(status: OperationStageStatus): string {
     failed: "失败",
     rejected: "已拒绝",
     clarification_required: "需要澄清",
-    shadow_only: "仅 Shadow",
     not_recorded: "未记录",
     not_applicable: "不适用",
   }[status];
@@ -47,7 +46,7 @@ function statusLabel(status: OperationStageStatus): string {
 
 function stageTone(status?: OperationStageStatus): string {
   if (status === "succeeded") return "success";
-  if (status === "limited" || status === "clarification_required" || status === "shadow_only") {
+  if (status === "limited" || status === "clarification_required") {
     return "warning";
   }
   if (status === "failed" || status === "rejected") return "danger";

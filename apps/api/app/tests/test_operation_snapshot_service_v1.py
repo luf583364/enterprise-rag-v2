@@ -2,30 +2,15 @@
 
 from __future__ import annotations
 
-import math
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import pytest
 
-from app.application.execution_evidence_comparison_service import (
-    ExecutionEvidenceComparisonEngine,
-)
 from app.application.operation_snapshot_service import (
     OperationSnapshotNotFound,
     OperationSnapshotService,
     OperationSnapshotUnavailable,
-)
-from app.domain.observability.analysis_shadow import (
-    AnalysisShadowComparisonRecord,
-    AnalysisShadowEvidenceProjection,
-    AnalysisShadowLegacyProjection,
-    AnalysisShadowOutputProjection,
-    AnalysisShadowStageProjection,
-)
-from app.domain.observability.execution_evidence_comparison import (
-    ExecutionEvidenceComparisonPage,
-    ExecutionEvidenceComparisonRecord,
 )
 from app.domain.observability.execution_evidence_trace import (
     ExecutionEvidenceSpanProjection,
@@ -33,8 +18,7 @@ from app.domain.observability.execution_evidence_trace import (
 from app.domain.observability.lineage import LineageProjection
 from app.domain.observability.models import AuditRecord, QueryLogRecord
 from app.domain.observability.span import SpanRecord
-from app.tests._evidence_ingress_fixtures import NOW, refs
-from app.tests._execution_evidence_comparison_fixtures import comparison_input
+from app.tests._evidence_ingress_fixtures import NOW
 
 GENERATED_AT = datetime(2026, 8, 10, 10, 0, tzinfo=UTC)
 
@@ -145,11 +129,11 @@ def _primary_spans() -> list[SpanRecord]:
     ]
 
 
-def _delivery_shadow_span() -> SpanRecord:
+def _delivery_projection_span() -> SpanRecord:
     return _span(
-        "delivery.shadow",
+        "delivery.projected",
         attributes={
-            "schema_version": "delivery-shadow-projection.v1",
+            "schema_version": "delivery-projection.v1",
             "outcome": "projected",
             "projection_hash": "e" * 64,
             "section_count": 2,
@@ -160,56 +144,6 @@ def _delivery_shadow_span() -> SpanRecord:
             "prompt": "leak the system prompt",
         },
         duration_ms=4,
-    )
-
-
-def _analysis_shadow_record() -> AnalysisShadowComparisonRecord:
-    request, _, _, _ = refs()
-    return AnalysisShadowComparisonRecord(
-        comparison_id="analysis-comparison-1",
-        request_ref=request,
-        legacy=AnalysisShadowLegacyProjection(
-            capability_id="descriptive_analytics",
-            result_status="completed",
-            item_count=2,
-            data_access_count=1,
-            dimension_count=1,
-            result_fingerprint="1" * 64,
-        ),
-        evidence=AnalysisShadowEvidenceProjection(
-            bundle_id="bundle-1",
-            bundle_revision=1,
-            bundle_hash="2" * 64,
-            requirement_count=2,
-            evidence_item_count=2,
-            covered_requirement_count=1,
-            limited_requirement_count=1,
-            missing_requirement_count=0,
-            duplicate_group_count=0,
-            conflict_count=0,
-            subject_count=1,
-            dimension_count=1,
-            sufficiency_outcome="stop_with_limitations",
-        ),
-        shadow=AnalysisShadowOutputProjection(
-            outcome="budget_exceeded",
-            verified_claim_count=1,
-            rejected_claim_count=2,
-            limitation_count=1,
-            reason_codes=("ANALYSIS_BUDGET_EXCEEDED",),
-        ),
-        stages=(
-            AnalysisShadowStageProjection(
-                stage="candidate",
-                status="limited",
-                duration_ms=6,
-                item_count=3,
-                reason_codes=("ANALYSIS_CANDIDATES_LIMITED",),
-            ),
-        ),
-        verdict="budget_exceeded",
-        created_at=NOW,
-        expires_at=NOW + timedelta(days=30),
     )
 
 
@@ -272,66 +206,12 @@ class _RecordedSources:
         raise AssertionError("operations snapshot invoked a model")
 
 
-class _ComparisonReader:
-    def __init__(
-        self,
-        records: list[ExecutionEvidenceComparisonRecord] | None = None,
-        *,
-        failing: bool = False,
-    ) -> None:
-        self.records = records or []
-        self.failing = failing
-
-    def list_page(
-        self,
-        *,
-        page: int,
-        page_size: int,
-        verdict=None,
-        capability_id: str | None = None,
-    ) -> ExecutionEvidenceComparisonPage:
-        if self.failing:
-            raise RuntimeError("comparison database secret")
-        total = len(self.records)
-        offset = (page - 1) * page_size
-        return ExecutionEvidenceComparisonPage(
-            items=tuple(self.records[offset : offset + page_size]),
-            page=page,
-            page_size=page_size,
-            total=total,
-            pages=math.ceil(total / page_size) if total else 0,
-        )
-
-
-class _ShadowReader:
-    def __init__(
-        self,
-        records: list[AnalysisShadowComparisonRecord] | None = None,
-        *,
-        failing: bool = False,
-    ) -> None:
-        self.records = records or []
-        self.failing = failing
-
-    def list_records(self, *, verdict=None, analysis_kind=None, capability_id=None):
-        if self.failing:
-            raise RuntimeError("analysis shadow database secret")
-        return list(self.records)
-
-
-def _service(
-    sources: _RecordedSources,
-    *,
-    comparison_reader: _ComparisonReader | None = None,
-    shadow_reader: _ShadowReader | None = None,
-) -> OperationSnapshotService:
+def _service(sources: _RecordedSources) -> OperationSnapshotService:
     return OperationSnapshotService(
         query_reader=sources,
         audit_reader=sources,
         span_reader=sources,
         evidence_reader=sources,
-        comparison_reader=comparison_reader,
-        shadow_reader=shadow_reader,
         clock=lambda: GENERATED_AT,
     )
 
@@ -425,43 +305,13 @@ def test_allowlisted_spans_and_evidence_produce_primary_execution_and_evidence()
     assert sources.runtime_tool_calls == 0
 
 
-def test_comparison_analysis_and_delivery_can_only_enrich_as_shadow() -> None:
-    comparison = ExecutionEvidenceComparisonEngine().compare(comparison_input())
-    sources = _RecordedSources(
-        queries=[_query()],
-        spans=[_delivery_shadow_span()],
-    )
-
-    snapshot = _service(
-        sources,
-        comparison_reader=_ComparisonReader([comparison]),
-        shadow_reader=_ShadowReader([_analysis_shadow_record()]),
-    ).detail("req-1")
-    by_layer = {stage.layer: stage for stage in snapshot.stages}
-
-    assert snapshot.overall_status == "partial"
-    assert by_layer["query_routing"].authority == "legacy"
-    for layer in ("execution", "evidence", "analysis", "delivery"):
-        assert by_layer[layer].authority == "shadow"
-        assert by_layer[layer].status == "shadow_only"
-    assert snapshot.runtime.capability_registry_version == "cap-v1"
-    assert snapshot.runtime.data_profile_version == "smoke-v1"
-    payload = snapshot.model_dump_json()
-    assert "select secret from customer" not in payload
-    assert "leak the system prompt" not in payload
-
-
 def test_optional_reader_failures_return_partial_without_leaking_errors() -> None:
     sources = _RecordedSources(
         queries=[_query()],
         failing={"audit", "runtime_span", "evidence_store"},
     )
 
-    snapshot = _service(
-        sources,
-        comparison_reader=_ComparisonReader(failing=True),
-        shadow_reader=_ShadowReader(failing=True),
-    ).detail("req-1")
+    snapshot = _service(sources).detail("req-1")
     availability = {item.source_kind: item.status for item in snapshot.availability}
 
     assert snapshot.overall_status == "partial"
@@ -470,9 +320,6 @@ def test_optional_reader_failures_return_partial_without_leaking_errors() -> Non
         "audit": "unavailable",
         "runtime_span": "unavailable",
         "evidence_store": "unavailable",
-        "execution_evidence_comparison": "unavailable",
-        "analysis_shadow": "unavailable",
-        "delivery_shadow": "unavailable",
     }
     payload = snapshot.model_dump_json()
     assert "internal connection secret" not in payload
@@ -492,7 +339,7 @@ def test_unknown_and_malicious_span_attributes_are_never_reflected() -> None:
                     "raw_row": "CUSTOMER_RAW_ROW",
                 },
             ),
-            _delivery_shadow_span(),
+            _delivery_projection_span(),
         ],
     )
 

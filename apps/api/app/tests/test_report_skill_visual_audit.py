@@ -8,7 +8,7 @@ def test_visual_audit_bundle_exposes_three_truthful_offline_states(tmp_path):
 
     assert manifest["status"] == "PASS"
     assert manifest["external_network"] is False
-    assert manifest["runtime_integration"] is False
+    assert manifest["runtime_integration"] is True
     assert [item["scenario"] for item in manifest["scenarios"]] == [
         "01-complete",
         "02-limited",
@@ -31,5 +31,5 @@ def test_visual_audit_bundle_exposes_three_truthful_offline_states(tmp_path):
     assert "7 月退货率" not in limited
     assert "退货率快照截至 2026-07-31 仍不完整" in limited
     assert "data:image/svg+xml;base64," not in degraded
-    assert "月度趋势不适合构成图" in degraded
+    assert "月度收入趋势采用数据表呈现，以保留各期数值并保障阅读准确性" in degraded
     assert "月度经营指标" in degraded

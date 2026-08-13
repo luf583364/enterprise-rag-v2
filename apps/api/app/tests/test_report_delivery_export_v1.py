@@ -132,6 +132,48 @@ def test_four_formats_share_one_projection_one_render_model_and_provenance() -> 
     ]
 
 
+def test_governed_narrative_survives_the_real_delivery_report_export_chain() -> None:
+    result = ReportDeliveryExportServiceV1(
+        projector=ReportDeliverySnapshotProjectorV1(governed_narratives_enabled=True),
+        pdf_renderer=FakePdfRenderer(),
+    ).render_all(
+        _answer_view(),
+        created_by="owner-1",
+        created_by_role="analyst",
+    )
+    html = next(item.content for item in result.artifacts if item.format == "html").decode(
+        "utf-8"
+    )
+    csv_content = next(
+        item.content for item in result.artifacts if item.format == "csv"
+    ).decode("utf-8-sig")
+    xlsx_content = next(
+        item.content for item in result.artifacts if item.format == "xlsx"
+    )
+
+    assert result.snapshot.narratives_snapshot
+    narrative = result.snapshot.narratives_snapshot[0]
+    assert narrative.body in html
+    assert narrative.citation_ids[0] in html
+    assert narrative.body in csv_content
+    assert narrative.citation_ids[0] in csv_content
+    workbook = load_workbook(io.BytesIO(xlsx_content), data_only=False)
+    overview_text = "\n".join(
+        str(cell.value or "")
+        for worksheet in workbook.worksheets
+        for row in worksheet.iter_rows()
+        for cell in row
+    )
+    assert narrative.body in overview_text
+    assert narrative.citation_ids[0] in overview_text
+    assert {item.snapshot_content_hash for item in result.artifacts} == {
+        result.snapshot.content_hash
+    }
+    assert {item.render_input_hash for item in result.artifacts} == {
+        result.render_model.render_input_hash
+    }
+
+
 def test_business_csv_is_bom_encoded_chinese_and_keeps_units_and_hash() -> None:
     result = ReportDeliveryExportServiceV1(
         projector=ReportDeliverySnapshotProjectorV1(),

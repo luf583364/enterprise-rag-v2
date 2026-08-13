@@ -1,8 +1,8 @@
-"""EE-13 passive Shadow over one already-authorized Legacy result.
+"""Governed Execution-to-Evidence adapter over one authorized retrieval result.
 
 This module has no database, vector-store, retrieval-service or memory-service
 dependency.  It receives the result after Legacy execution, runs only pure
-adapters and the Evidence contracts, and stores a payload-free comparison.
+adapters and the Evidence contracts without comparison persistence.
 """
 
 from __future__ import annotations
@@ -17,9 +17,6 @@ from app.application.capability_result_capture import (
     capture_capability_result as capture_capability_result,
 )
 from app.application.evidence_assembler import EvidenceAssembler
-from app.application.execution_evidence_comparison_service import (
-    ExecutionEvidenceComparisonService,
-)
 from app.application.legacy_capability_projector import (
     CanonicalCapabilityProjection,
     CapabilityId,
@@ -64,14 +61,7 @@ from app.domain.agent_run.sufficiency import (
 from app.domain.evidence.decisions import default_admission_policy
 from app.domain.evidence.ingestion import EvidenceAdmissionGate
 from app.domain.evidence.ports import EvidenceIngressContext
-from app.domain.observability.execution_evidence_comparison import (
-    ComparisonLineageProjection,
-    ComparisonSideProjection,
-    EvidenceGovernanceProjection,
-    ExecutionEvidenceComparisonInput,
-    ExecutionEvidenceComparisonRecord,
-    SafeResultDimensionProjection,
-)
+from app.application.capability_projection_types import SafeResultDimensionProjection
 from app.domain.observability.execution_evidence_trace import (
     ExecutionEvidenceTraceRecorder,
 )
@@ -91,7 +81,7 @@ from app.domain.retrieval.evidence import EvidencePack
 class ExecutionEvidenceShadowRunResult:
     """Request-local artifacts for the next passive Shadow stage."""
 
-    comparison_record: ExecutionEvidenceComparisonRecord | None
+    comparison_record: None
     evidence: GovernedEvidenceBundle
     sufficiency: EvidenceSufficiencyDecision
     legacy_projection: LegacyCapabilityProjection
@@ -103,7 +93,9 @@ class ExecutionEvidenceShadow:
     def __init__(
         self,
         *,
-        comparison_service: ExecutionEvidenceComparisonService | None,
+        # Compatibility-only constructor slot for existing primary fixtures.
+        # It is ignored: this runtime has no comparison service or persistence.
+        comparison_service: object | None = None,
         evidence_assembler: EvidenceAssembler,
         allowed_capability_ids: tuple[str, ...],
         source_ids_by_capability: dict[str, str],
@@ -114,6 +106,7 @@ class ExecutionEvidenceShadow:
         bridge: SingleInvocationBridge | None = None,
         sufficiency_judge: EvidenceSufficiencyJudge | None = None,
     ) -> None:
+        del comparison_service
         approved = tuple(sorted(set(allowed_capability_ids)))
         unknown = set(approved) - {
             "business_lookup",
@@ -124,7 +117,6 @@ class ExecutionEvidenceShadow:
             raise ValueError("Shadow capability allowlist contains unsupported ids")
         if not runtime_data_profile_id.strip():
             raise ValueError("Shadow requires an explicit runtime data profile id")
-        self._comparison = comparison_service
         self._assembler = evidence_assembler
         self._allowed = frozenset(approved)
         self._sources = dict(source_ids_by_capability)
@@ -303,7 +295,6 @@ class ExecutionEvidenceShadow:
         # PlanRef is intentionally derived after the frozen single-node plan is
         # built. It is not a claim that the Legacy scheduler ran this plan.
         refs = refs.with_plan(plan)
-        processing_started = perf_counter_ns()
         _first_result, batch = _build_batch(
             tuple((item[0], item[2], item[3]) for item in projections),
             refs=refs,
@@ -418,50 +409,8 @@ class ExecutionEvidenceShadow:
             status=("denied" if decision.outcome == "refused" else "ok"),
             reason_codes=decision.reason_codes,
         )
-        graph = trace.build_graph(state_revision=1)
-        overhead_ms = max(0, (perf_counter_ns() - processing_started) // 1_000_000)
-        lineage = ComparisonLineageProjection(
-            scope_grant_ref=refs.grant,
-            runtime_ref=refs.runtime,
-            source_snapshot_hashes=tuple(
-                sorted(
-                    {
-                        item.provenance_hash
-                        for batch_result in batch.results
-                        for item in batch_result.provenance
-                    }
-                )
-            ),
-        )
-        comparison_record = None
-        if self._comparison is not None:
-            comparison = ExecutionEvidenceComparisonInput(
-                request_ref=refs.request,
-                capability_ids=(capability_id,),
-                legacy=_legacy_side(
-                    legacy,
-                    lineage=lineage,
-                    duration_ms=observation.duration_ms,
-                ),
-                v1=_v1_side(
-                    projected,
-                    lineage=lineage,
-                    batch=batch,
-                    admission=admission,
-                    bundle=bundle,
-                    decision=decision,
-                    duration_ms=observation.duration_ms + overhead_ms,
-                ),
-                graph_ref=graph.graph_id,
-                graph_hash=graph.graph_hash,
-                created_at=datetime.now(UTC),
-            )
-            comparison_record = self._comparison.record_best_effort(
-                comparison,
-                graph=graph,
-            )
         return ExecutionEvidenceShadowRunResult(
-            comparison_record=comparison_record,
+            comparison_record=None,
             evidence=bundle,
             sufficiency=decision,
             legacy_projection=legacy,
@@ -1072,62 +1021,6 @@ def _temporal_scope(result: LegacyCapabilityResult) -> TemporalScope:
         )
     except (TypeError, ValueError):
         return TemporalScope()
-
-
-def _legacy_side(
-    projected: LegacyCapabilityProjection,
-    *,
-    lineage: ComparisonLineageProjection,
-    duration_ms: int,
-) -> ComparisonSideProjection:
-    return ComparisonSideProjection(
-        pipeline="legacy",
-        lineage=lineage,
-        result_status=projected.result_status,
-        data_access_count=projected.data_access_count,
-        memory_read_count=0,
-        duration_ms=duration_ms,
-        dimensions=projected.dimensions,
-        governance=EvidenceGovernanceProjection(applied=False),
-    )
-
-
-def _v1_side(
-    projected: CanonicalCapabilityProjection,
-    *,
-    lineage: ComparisonLineageProjection,
-    batch: ExecutionResultBatch,
-    admission,
-    bundle,
-    decision,
-    duration_ms: int,
-) -> ComparisonSideProjection:
-    rejected = sum(item.outcome == "rejected" for item in admission.decisions)
-    duplicate_count = sum(len(item.duplicate_evidence_ids) for item in bundle.duplicate_groups)
-    limited = sum(item.status != "covered" for item in bundle.requirement_coverage)
-    return ComparisonSideProjection(
-        pipeline="v1",
-        lineage=lineage,
-        result_status=batch.status,
-        data_access_count=projected.data_access_count,
-        memory_read_count=0,
-        duration_ms=duration_ms,
-        dimensions=projected.dimensions,
-        governance=EvidenceGovernanceProjection(
-            applied=True,
-            accepted_count=len(admission.items),
-            rejected_count=rejected,
-            deduplicated_count=duplicate_count,
-            conflict_count=len(bundle.conflicts),
-            covered_requirement_count=sum(
-                item.status == "covered" for item in bundle.requirement_coverage
-            ),
-            limited_requirement_count=limited,
-            data_control_block_count=rejected,
-            sufficiency_outcome=decision.outcome,
-            delta_attempts=0,
-        ),
-    )
 
 
 def _artifact_ref(bundle):

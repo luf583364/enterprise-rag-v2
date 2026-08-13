@@ -1,12 +1,17 @@
 from __future__ import annotations
 
 import asyncio
+from types import SimpleNamespace
 
+from app.api.chat import _consume_delivery_view
 from app.application.answer_view_projector_v1 import (
     DeterministicAnswerViewProjectorV1,
 )
 from app.application.chat_service import chat_response_from_stream
+from app.application.delivery_planner_v1 import DeterministicDeliveryPlannerV1
 from app.application.delivery_view_stream_v1 import DeliveryViewCollectorV1
+from app.domain.agent_run.answer_view_model import ArtifactDescriptorV1
+from app.domain.observability.sink import NullSink
 from app.schemas.events import (
     AnswerDeltaEvent,
     AnswerViewEvent,
@@ -14,6 +19,8 @@ from app.schemas.events import (
     StartEvent,
 )
 from app.tests.test_delivery_planner_v1 import _delivery_case
+from app.core.config import Settings
+from app.domain.identity.models import IdentityPrincipal, UserRole
 
 
 def _view():
@@ -24,6 +31,17 @@ def _view():
         snapshot,
         catalog,
     )
+
+
+def _report_view():
+    _, snapshot, output, catalog, request, _ = _delivery_case("db", surface="report")
+    result = DeterministicDeliveryPlannerV1(report_runtime_enabled=True).plan(
+        request,
+        snapshot,
+    )
+    return DeterministicAnswerViewProjectorV1(
+        report_runtime_enabled=True
+    ).project(result, output, snapshot, catalog)
 
 
 def test_answer_view_is_published_once_after_legacy_text_and_before_done() -> None:
@@ -91,3 +109,211 @@ def test_conflicting_view_models_keep_compatible_answer_and_emit_warning() -> No
 
     assert [event.type.value for event in events] == ["warning", "done"]
     assert events[0].code == "delivery_view_conflict"
+
+
+def test_governed_report_runtime_persists_only_report_artifact_views(monkeypatch) -> None:
+    view = _view()
+    report_view = view.model_copy(
+        update={
+            "artifacts": (
+                ArtifactDescriptorV1(
+                    artifact_id="report-artifact-1",
+                    kind="report",
+                    version="report-snapshot.v1-planned",
+                    title="治理报告",
+                    status="pending",
+                    snapshot_ref=view.delivery_plan_ref,
+                    available_formats=(),
+                    created_at=view.created_at,
+                ),
+            )
+        }
+    )
+    saved = []
+    container = SimpleNamespace(
+        report_service=SimpleNamespace(
+            save_from_answer_view=lambda model, **kwargs: (
+                saved.append((model, kwargs))
+                or SimpleNamespace(report_id="report-artifact-1", content_hash="a" * 64)
+            )
+        )
+    )
+    monkeypatch.setenv("FF_V2_GOVERNED_REPORT_NARRATIVES_V1", "true")
+    monkeypatch.setenv("FF_V2_DELIVERY_VIEW_MODEL_V1", "true")
+    settings = Settings(_env_file=None)
+    principal = IdentityPrincipal(
+        user_id="owner-1",
+        username="owner-1",
+        display_name="Owner",
+        email=None,
+        department=None,
+        role=UserRole.ANALYST,
+        must_change_password=False,
+        session_id="session-owner-1",
+        expires_at=view.created_at,
+    )
+
+    _consume_delivery_view(
+        view,
+        delivery_view=None,
+        settings=settings,
+        principal=principal,
+        role="analyst",
+        container=container,
+    )
+    assert saved == []
+    _consume_delivery_view(
+        report_view,
+        delivery_view=None,
+        settings=settings,
+        principal=principal,
+        role="analyst",
+        container=container,
+    )
+    assert saved == [(report_view, {"created_by": "owner-1", "created_by_role": "analyst"})]
+
+
+def test_report_view_is_promoted_only_after_snapshot_is_persisted(monkeypatch) -> None:
+    report_view = _report_view()
+    collector = DeliveryViewCollectorV1(report_view.request_id)
+    report_id = report_view.artifacts[0].artifact_id
+    container = SimpleNamespace(
+        observability_sink=NullSink(),
+        release_id="release-test",
+        report_service=SimpleNamespace(
+            save_from_answer_view=lambda *_args, **_kwargs: SimpleNamespace(
+                report_id=report_id,
+                content_hash="b" * 64,
+            )
+        ),
+    )
+    monkeypatch.setenv("FF_V2_GOVERNED_REPORT_NARRATIVES_V1", "true")
+    monkeypatch.setenv("FF_V2_DELIVERY_VIEW_MODEL_V1", "true")
+    settings = Settings(_env_file=None)
+
+    _consume_delivery_view(
+        report_view,
+        delivery_view=collector,
+        settings=settings,
+        principal=_principal(report_view),
+        role="analyst",
+        container=container,
+    )
+    published = _published_view(collector, report_view.request_id)
+
+    assert report_view.artifacts[0].status == "pending"
+    assert published.artifacts[0].status == "ready"
+    assert published.artifacts[0].snapshot_ref.artifact_id == report_id
+    assert published.artifacts[0].snapshot_ref.artifact_hash == "b" * 64
+    assert set(published.artifacts[0].available_formats) == {"html", "xlsx", "csv"}
+    actions = next(block for block in published.blocks if block.kind == "actions")
+    assert all(
+        action.enabled
+        for action in actions.actions
+        if action.action_type != "export_pdf"
+    )
+    assert not next(
+        action for action in actions.actions if action.action_type == "export_pdf"
+    ).enabled
+
+
+def test_report_store_failure_degrades_artifact_without_breaking_answer(monkeypatch) -> None:
+    report_view = _report_view()
+    collector = DeliveryViewCollectorV1(report_view.request_id)
+
+    class FailingService:
+        def save_from_answer_view(self, *_args, **_kwargs):
+            raise RuntimeError("database unavailable")
+
+    container = SimpleNamespace(
+        observability_sink=NullSink(),
+        release_id="release-test",
+        report_service=FailingService(),
+    )
+    monkeypatch.setenv("FF_V2_GOVERNED_REPORT_NARRATIVES_V1", "true")
+    monkeypatch.setenv("FF_V2_DELIVERY_VIEW_MODEL_V1", "true")
+    settings = Settings(_env_file=None)
+
+    _consume_delivery_view(
+        report_view,
+        delivery_view=collector,
+        settings=settings,
+        principal=_principal(report_view),
+        role="analyst",
+        container=container,
+    )
+    published = _published_view(collector, report_view.request_id)
+
+    assert published.status == "partial"
+    assert published.artifacts[0].status == "failed"
+    assert "DELIVERY_REPORT_PERSISTENCE_FAILED" in published.reason_codes
+    actions = next(block for block in published.blocks if block.kind == "actions")
+    assert next(
+        action for action in actions.actions if action.action_type == "view_evidence"
+    ).enabled
+    assert all(
+        not action.enabled
+        for action in actions.actions
+        if action.action_type != "view_evidence"
+    )
+
+
+def test_report_ready_view_exposes_pdf_only_when_pdf_runtime_is_enabled(monkeypatch) -> None:
+    report_view = _report_view()
+    collector = DeliveryViewCollectorV1(report_view.request_id)
+    report_id = report_view.artifacts[0].artifact_id
+    container = SimpleNamespace(
+        observability_sink=NullSink(),
+        release_id="release-test",
+        report_service=SimpleNamespace(
+            save_from_answer_view=lambda *_args, **_kwargs: SimpleNamespace(
+                report_id=report_id,
+                content_hash="c" * 64,
+            )
+        ),
+    )
+    monkeypatch.setenv("FF_V2_GOVERNED_REPORT_NARRATIVES_V1", "true")
+    monkeypatch.setenv("FF_V2_DELIVERY_VIEW_MODEL_V1", "true")
+    monkeypatch.setenv("FF_V2_REPORT_PDF", "true")
+    settings = Settings(_env_file=None)
+
+    _consume_delivery_view(
+        report_view,
+        delivery_view=collector,
+        settings=settings,
+        principal=_principal(report_view),
+        role="analyst",
+        container=container,
+    )
+    published = _published_view(collector, report_view.request_id)
+
+    assert "pdf" in published.artifacts[0].available_formats
+    actions = next(block for block in published.blocks if block.kind == "actions")
+    assert next(
+        action for action in actions.actions if action.action_type == "export_pdf"
+    ).enabled
+
+
+def _principal(view):
+    return IdentityPrincipal(
+        user_id="owner-1",
+        username="owner-1",
+        display_name="Owner",
+        email=None,
+        department=None,
+        role=UserRole.ANALYST,
+        must_change_password=False,
+        session_id="session-owner-1",
+        expires_at=view.created_at,
+    )
+
+
+def _published_view(collector, request_id):
+    async def completed_stream():
+        yield DoneEvent(request_id=request_id, latency_ms=9)
+
+    async def consume():
+        return [event async for event in collector.wrap_stream(completed_stream())]
+
+    events = asyncio.run(consume())
+    return next(event.view_model for event in events if isinstance(event, AnswerViewEvent))

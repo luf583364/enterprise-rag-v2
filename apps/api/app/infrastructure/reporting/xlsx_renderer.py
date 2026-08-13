@@ -228,7 +228,16 @@ class XlsxReportRenderer:
             end_row=narrative_row + 4,
             end_column=8,
         )
-        _set_cell(sheet.cell(narrative_row + 1, 1), model.executive_summary.narrative)
+        governed_narratives = [
+            f"{item.title}\n{item.body}\n依据：{' + '.join(item.citation_ids)}"
+            for item in model.narratives
+        ]
+        narrative_text = "\n\n".join(
+            dict.fromkeys(
+                [model.executive_summary.narrative, *governed_narratives]
+            )
+        )
+        _set_cell(sheet.cell(narrative_row + 1, 1), narrative_text)
         sheet.cell(narrative_row + 1, 1).alignment = Alignment(wrap_text=True, vertical="top")
 
         chart_row = narrative_row + 6

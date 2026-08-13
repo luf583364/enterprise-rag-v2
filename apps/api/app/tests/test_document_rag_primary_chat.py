@@ -18,7 +18,7 @@ from app.schemas.events import (
     ErrorEvent,
 )
 from app.tests.test_route_plan_cutover import _planned_proceed
-from app.tests.test_route_plan_shadow import NOW, _env, _validator
+from app.tests.test_route_plan_fixtures import NOW, _env, _validator
 
 
 class _CountingAnswerService:

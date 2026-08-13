@@ -37,6 +37,19 @@ describe("ingestion progress display", () => {
     expect(ingestionProgressValue({ status: "ready", stage: "ready" })).toBe(100);
   });
 
+  it("shows indexed-but-not-active documents as a terminal activation wait", () => {
+    expect(
+      ingestionProgressValue({
+        status: "pending_activation",
+        stage: "pending_activation",
+        progress: 100,
+      }),
+    ).toBe(100);
+    expect(ingestionStatusLabel("pending_activation")).toBe("待激活");
+    expect(ingestionStageLabel("pending_activation")).toBe("等待索引激活");
+    expect(isTerminalIngestionStatus("pending_activation")).toBe(true);
+  });
+
   it("keeps explicit backend progress authoritative and clamps invalid values", () => {
     expect(ingestionProgressValue({ status: "processing", stage: "parsing", progress: 42 })).toBe(42);
     expect(ingestionProgressValue({ status: "processing", stage: "parsing", progress: 150 })).toBe(100);

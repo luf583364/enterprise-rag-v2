@@ -27,7 +27,9 @@ if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8")
 
 from app.application.report_render_service import ReportRenderService
+from app.domain.query_routing.hashing import canonical_sha256
 from app.domain.reporting.snapshot import (
+    ReportNarrativeSnapshotV1,
     ReportSnapshot,
     report_governance_snapshot,
     snapshot_content_hash,
@@ -61,10 +63,15 @@ def build_audit_scenarios() -> dict[str, ReportSnapshot]:
             "本报告使用合成审计快照。2026 年 7 月收入为 1,200 万元，毛利率为 18%。"
             "退货率快照不完整，因此未展示退货率事实、趋势或建议。"
         ),
+        narratives_snapshot=[
+            item
+            for item in complete.narratives_snapshot
+            if item.title != "退货率只展示当前状态"
+        ],
         source_snapshot={
             **complete.source_snapshot,
             "limitations": [
-                "退货率快照截至 2026-07-31 仍不完整；报告未补造该指标。",
+                "退货率快照截至 2026-07-31 仍不完整，报告未补造该指标",
                 "本页全部数值均为离线合成审计数据，不代表真实经营结果。",
             ],
         },
@@ -74,13 +81,13 @@ def build_audit_scenarios() -> dict[str, ReportSnapshot]:
         report_id="report-skill-audit-chart-degraded",
         charts_snapshot=[],
         narrative=(
-            "本报告使用合成审计快照。原请求希望用构成图表达月度收入趋势，"
-            "该编码不符合数据形状，因此正式交付省略图表并保留冻结数据表。"
+            "本报告使用合成审计快照。月度收入趋势本页采用数据表呈现，"
+            "以保留各期数值并保障阅读准确性。"
         ),
         source_snapshot={
             **complete.source_snapshot,
             "limitations": [
-                "月度趋势不适合构成图，Delivery 已降级为可访问数据表。",
+                "月度收入趋势采用数据表呈现，以保留各期数值并保障阅读准确性",
                 "本页全部数值均为离线合成审计数据，不代表真实经营结果。",
             ],
             "anomaly_observations": [
@@ -132,7 +139,7 @@ def render_audit_bundle(
             with fitz.open(stream=pdf, filetype="pdf") as document:
                 pdf_pages = document.page_count
                 preview_records = []
-                for page_index in range(min(4, pdf_pages)):
+                for page_index in range(min(5, pdf_pages)):
                     preview = document[page_index].get_pixmap(
                         matrix=fitz.Matrix(1.6, 1.6),
                         alpha=False,
@@ -163,7 +170,7 @@ def render_audit_bundle(
         "status": "PASS",
         "fixture_kind": "synthetic_governed_report_snapshot",
         "external_network": False,
-        "runtime_integration": False,
+        "runtime_integration": True,
         "scenarios": entries,
     }
     manifest_path = output_dir / "manifest.json"
@@ -305,6 +312,108 @@ def _complete_snapshot() -> ReportSnapshot:
             "source_name": "Synthetic governed audit fixture",
             "source_version": "audit-v1",
             "limitations": ["本页全部数值均为离线合成审计数据，不代表真实经营结果。"],
+            "citations": [
+                {
+                    "citation_id": "CIT-AUDIT-001",
+                    "evidence_id": "evidence-audit-monthly-revenue",
+                },
+                {
+                    "citation_id": "CIT-AUDIT-002",
+                    "evidence_id": "evidence-audit-margin",
+                },
+                {
+                    "citation_id": "CIT-AUDIT-003",
+                    "evidence_id": "evidence-audit-product-structure",
+                },
+            ],
+            "report_narratives": [
+                {
+                    "placement": "executive",
+                    "audience": "management",
+                    "title": "从结果看：收入在 7 月恢复增长",
+                    "body": (
+                        "收入经历 2—5 月连续增长、6 月短暂回落后，在 7 月回升至阶段高点。"
+                        "当前序列能够确认增长恢复，但不足以推断后续月份仍将延续同等增幅。"
+                    ),
+                    "evidence_refs": ["evidence-audit-monthly-revenue"],
+                },
+                {
+                    "placement": "executive",
+                    "audience": "management",
+                    "title": "从质量看：规模与盈利需要分开评价",
+                    "body": (
+                        "7 月收入增长与毛利率低于比较期同时出现。评价本期结果时应同时关注"
+                        "收入贡献和毛利贡献，避免单一规模指标掩盖盈利质量变化。"
+                    ),
+                    "evidence_refs": [
+                        "evidence-audit-monthly-revenue",
+                        "evidence-audit-margin",
+                    ],
+                },
+                {
+                    "placement": "performance",
+                    "audience": "management",
+                    "title": "增长节奏",
+                    "body": (
+                        "六个月序列整体向上但并非单向增长。6 月回落、7 月回升，因此本期更适合"
+                        "描述为回升至阶段高点，而不是持续加速。"
+                    ),
+                    "evidence_refs": ["evidence-audit-monthly-revenue"],
+                },
+                {
+                    "placement": "performance",
+                    "audience": "management",
+                    "title": "指标联读",
+                    "body": (
+                        "收入趋势与毛利率需要同步呈现；在缺少价格、折扣、成本和产品组合证据时，"
+                        "不判断毛利率变化由哪一项造成。"
+                    ),
+                    "evidence_refs": ["evidence-audit-margin"],
+                },
+                {
+                    "placement": "product",
+                    "audience": "management",
+                    "title": "产品收入保持多层分布",
+                    "body": (
+                        "产品 A、B、C 分别贡献本期收入的 43.3%、34.2% 和 22.5%。"
+                        "当前数据可以描述收入结构，但不评价产品结构是否改善。"
+                    ),
+                    "evidence_refs": ["evidence-audit-product-structure"],
+                },
+                {
+                    "placement": "product",
+                    "audience": "management",
+                    "title": "前两类产品贡献占比较高",
+                    "body": (
+                        "产品 A 与产品 B 合计贡献本期收入的 77.5%。该结果说明当前收入主要集中在"
+                        "前两类产品，但缺少比较期和毛利贡献数据，不判断集中度变化及盈利影响。"
+                    ),
+                    "evidence_refs": ["evidence-audit-product-structure"],
+                },
+                {
+                    "placement": "governance",
+                    "audience": "management",
+                    "title": "收入与毛利率需要联合阅读",
+                    "body": (
+                        "收入描述经营规模，毛利率描述单位收入的毛利水平。二者方向分化时应分别"
+                        "呈现，不能用其中一项替代另一项。"
+                    ),
+                    "evidence_refs": [
+                        "evidence-audit-monthly-revenue",
+                        "evidence-audit-margin",
+                    ],
+                },
+                {
+                    "placement": "governance",
+                    "audience": "management",
+                    "title": "退货率只展示当前状态",
+                    "body": (
+                        "退货率当前值为 3.2%，但没有相同口径的比较期数据，因此只能回答本期值，"
+                        "不能判断是否改善。"
+                    ),
+                    "evidence_refs": ["evidence-audit-margin"],
+                },
+            ],
             "anomaly_observations": [
                 {
                     "label": "毛利率变化",
@@ -333,7 +442,57 @@ def _complete_snapshot() -> ReportSnapshot:
         created_by_role="owner",
         content_hash="pending",
     )
-    return _seal(snapshot)
+    raw_narratives = snapshot.source_snapshot.get("report_narratives", [])
+    return _seal(
+        snapshot.model_copy(
+            update={
+                "narratives_snapshot": _typed_audit_narratives(raw_narratives),
+                "source_snapshot": {
+                    key: value
+                    for key, value in snapshot.source_snapshot.items()
+                    if key != "report_narratives"
+                },
+            }
+        )
+    )
+
+
+def _typed_audit_narratives(raw: object) -> list[ReportNarrativeSnapshotV1]:
+    if not isinstance(raw, list):
+        return []
+    citation_by_evidence = {
+        "evidence-audit-monthly-revenue": "CIT-AUDIT-001",
+        "evidence-audit-margin": "CIT-AUDIT-002",
+        "evidence-audit-product-structure": "CIT-AUDIT-003",
+    }
+    result: list[ReportNarrativeSnapshotV1] = []
+    for index, item in enumerate(raw, start=1):
+        if not isinstance(item, dict):
+            continue
+        evidence_ids = tuple(str(value) for value in item.get("evidence_refs", []))
+        placement = str(item.get("placement"))
+        result.append(
+            ReportNarrativeSnapshotV1(
+                narrative_id=f"audit-narrative-{index}",
+                placement="dimension" if placement == "product" else placement,
+                title=str(item["title"]),
+                body=str(item["body"]),
+                claim_text_hash=canonical_sha256(
+                    {"claim_id": f"audit-claim-{index}", "text": str(item["body"])}
+                ),
+                claim_ids=(f"audit-claim-{index}",),
+                data_view_ids=(
+                    ("product",)
+                    if placement == "product"
+                    else ("revenue-trend",)
+                    if placement == "performance"
+                    else ()
+                ),
+                citation_ids=tuple(citation_by_evidence[value] for value in evidence_ids),
+                evidence_ids=evidence_ids,
+            )
+        )
+    return result
 
 
 def _with_updates(snapshot: ReportSnapshot, **updates: Any) -> ReportSnapshot:
@@ -349,7 +508,10 @@ def _seal(snapshot: ReportSnapshot) -> ReportSnapshot:
         snapshot.narrative,
         report_governance_snapshot(snapshot),
     )
-    return snapshot.model_copy(update={"content_hash": content_hash})
+    sealed = snapshot.model_copy(update={"content_hash": content_hash})
+    # model_copy intentionally skips validation; the audit fixture must cross
+    # the same typed boundary as a persisted/runtime ReportSnapshot.
+    return ReportSnapshot.model_validate(sealed.model_dump(mode="python"))
 
 
 def _file_record(path: Path, content: bytes) -> dict[str, Any]:

@@ -37,6 +37,7 @@ from app.infrastructure.persistence.tables import VectorRecordRow
 from app.infrastructure.vector.base import ScoredRecord, VectorRecord, VectorStore
 from app.domain.retrieval.identifiers import identifier_match_fraction
 from app.infrastructure.vector.memory_store import _matches, _overlap_score
+from app.infrastructure.vector.memory_store import _validate_file_replacement
 
 
 class SqliteVectorStore(VectorStore):
@@ -72,6 +73,53 @@ class SqliteVectorStore(VectorStore):
                     row.metadata_json = dict(record.metadata)
                     row.embedding_json = embedding
             session.commit()
+
+    def replace_by_file(
+        self,
+        collection: str,
+        file_id: str,
+        records: list[VectorRecord],
+    ) -> int:
+        replacement = [record.model_copy(deep=True) for record in records]
+        _validate_file_replacement(file_id, replacement)
+        texts = [record.text for record in replacement]
+        vectors = self._embedder.embed_documents(texts) if self._embedder and replacement else []
+        if self._embedder and replacement:
+            ensure_embedding_count(texts, vectors, provider="vector_store")
+
+        replacement_ids = [record.id for record in replacement]
+        with self._sessions() as session:
+            with session.begin():
+                if replacement_ids:
+                    collisions = session.scalars(
+                        select(VectorRecordRow).where(
+                            VectorRecordRow.collection == collection,
+                            VectorRecordRow.record_id.in_(replacement_ids),
+                            VectorRecordRow.file_id != file_id,
+                        )
+                    ).all()
+                    if collisions:
+                        raise ValueError(
+                            f"record id {collisions[0].record_id!r} already belongs to another file"
+                        )
+                session.execute(
+                    delete(VectorRecordRow).where(
+                        VectorRecordRow.collection == collection,
+                        VectorRecordRow.file_id == file_id,
+                    )
+                )
+                for index, record in enumerate(replacement):
+                    session.add(
+                        VectorRecordRow(
+                            collection=collection,
+                            record_id=record.id,
+                            file_id=file_id,
+                            text=record.text,
+                            metadata_json=dict(record.metadata),
+                            embedding_json=vectors[index] if vectors else None,
+                        )
+                    )
+        return len(replacement)
 
     def query(
         self,

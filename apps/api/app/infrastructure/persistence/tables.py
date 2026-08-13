@@ -317,6 +317,7 @@ class ReportSnapshotRow(Base):
     tables_snapshot_json: Mapped[list[Any]] = mapped_column(JSON)
     narrative: Mapped[str] = mapped_column(Text)
     source_query_ids_json: Mapped[list[Any]] = mapped_column(JSON)
+    narratives_snapshot_json: Mapped[list[Any]] = mapped_column(JSON, default=list)
     plans_snapshot_json: Mapped[list[Any]] = mapped_column(JSON, default=list)
     detail_projection_json: Mapped[list[Any]] = mapped_column(JSON, default=list)
     source_snapshot_json: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
@@ -363,20 +364,6 @@ class ExportArtifactRow(Base):
     artifact_requested_by: Mapped[str | None] = mapped_column(String(128), nullable=True)
     idempotency_key: Mapped[str | None] = mapped_column(String(64), nullable=True)
     error_message: Mapped[str | None] = mapped_column(Text, nullable=True)
-
-
-class ExperimentRunRow(Base):
-    """P3-1: one offline run of the frozen dataset against a config. The run
-    itself is a pydantic `schemas.console.ExperimentRun` — stored as JSON since
-    candidates/failures are nested and this table only needs to be queryable
-    by run_id/created_at, not by individual metric (iron law #5: this table is
-    written only by the offline experiment path, never by the live chat path)."""
-
-    __tablename__ = "experiment_runs"
-
-    run_id: Mapped[str] = mapped_column(String(64), primary_key=True)
-    created_at: Mapped[str] = mapped_column(String(64), index=True)
-    payload_json: Mapped[dict[str, Any]] = mapped_column(JSON)
 
 
 # ---------------------------------------------------------------------------
@@ -459,75 +446,6 @@ class RestrictedReplayAccessAuditRow(Base):
     outcome: Mapped[str] = mapped_column(String(16), index=True)
     reason_code: Mapped[str] = mapped_column(String(64))
     created_at: Mapped[str] = mapped_column(String(64), index=True)
-
-
-class ExecutionEvidenceComparisonRow(Base):
-    """EE-11 payload-free Legacy/V1 comparison and optional safe graph."""
-
-    __tablename__ = "execution_evidence_comparisons"
-
-    comparison_id: Mapped[str] = mapped_column(String(80), primary_key=True)
-    request_id: Mapped[str] = mapped_column(String(64), index=True)
-    trace_id: Mapped[str] = mapped_column(String(64), index=True)
-    agent_run_id: Mapped[str] = mapped_column(String(80), index=True)
-    verdict: Mapped[str] = mapped_column(String(40), index=True)
-    comparability: Mapped[str] = mapped_column(String(24), index=True)
-    release_id: Mapped[str] = mapped_column(String(80), index=True)
-    runtime_data_profile_id: Mapped[str] = mapped_column(String(80), index=True)
-    capability_ids_json: Mapped[list[str]] = mapped_column(JSON, default=list)
-    data_control_block_count: Mapped[int] = mapped_column(Integer, default=0)
-    latency_delta_ms: Mapped[int] = mapped_column(Integer, default=0)
-    record_hash: Mapped[str] = mapped_column(String(80))
-    record_json: Mapped[dict[str, Any]] = mapped_column(JSON)
-    graph_json: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
-    created_at: Mapped[str] = mapped_column(String(64), index=True)
-    expires_at: Mapped[str] = mapped_column(String(64), index=True)
-
-
-class AnalysisShadowComparisonRow(Base):
-    """Admin-only Evidence -> Analysis Shadow comparison."""
-
-    __tablename__ = "analysis_shadow_comparisons"
-
-    comparison_id: Mapped[str] = mapped_column(String(80), primary_key=True)
-    request_id: Mapped[str] = mapped_column(String(64), index=True)
-    trace_id: Mapped[str] = mapped_column(String(64), index=True)
-    agent_run_id: Mapped[str] = mapped_column(String(80), index=True)
-    analysis_kind: Mapped[str | None] = mapped_column(String(40), nullable=True, index=True)
-    capability_id: Mapped[str] = mapped_column(String(80), index=True)
-    verdict: Mapped[str] = mapped_column(String(48), index=True)
-    record_hash: Mapped[str] = mapped_column(String(80))
-    record_json: Mapped[dict[str, Any]] = mapped_column(JSON)
-    created_at: Mapped[str] = mapped_column(String(64), index=True)
-    expires_at: Mapped[str] = mapped_column(String(64), index=True)
-
-
-class AnalysisShadowReviewRow(Base):
-    """AN-06 human review kept separate from immutable Shadow output."""
-
-    __tablename__ = "analysis_shadow_reviews"
-    __table_args__ = (
-        UniqueConstraint(
-            "comparison_id",
-            name="uq_analysis_shadow_reviews_comparison_id",
-        ),
-    )
-
-    review_id: Mapped[str] = mapped_column(String(80), primary_key=True)
-    comparison_id: Mapped[str] = mapped_column(
-        String(80),
-        ForeignKey("analysis_shadow_comparisons.comparison_id", ondelete="CASCADE"),
-        index=True,
-    )
-    revision: Mapped[int] = mapped_column(Integer)
-    judgement: Mapped[str] = mapped_column(String(24), index=True)
-    reviewer_actor_id: Mapped[str] = mapped_column(String(64), index=True)
-    fault_layers_json: Mapped[list[str]] = mapped_column(JSON, default=list)
-    record_hash: Mapped[str] = mapped_column(String(80))
-    record_json: Mapped[dict[str, Any]] = mapped_column(JSON)
-    created_at: Mapped[str] = mapped_column(String(64), index=True)
-    updated_at: Mapped[str] = mapped_column(String(64), index=True)
-    expires_at: Mapped[str] = mapped_column(String(64), index=True)
 
 
 class PendingRouteStateRow(Base):

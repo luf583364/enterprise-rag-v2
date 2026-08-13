@@ -37,6 +37,10 @@ SHANGHAI = timezone(timedelta(hours=8), name="Asia/Shanghai")
 DEFAULT_SMOKE_DB = Path(__file__).resolve().parents[2] / "data" / "sales_smoke.db"
 
 
+class ReportSnapshotConflict(ValueError):
+    """A deterministic report ID resolved to different immutable content."""
+
+
 class AnalyticsPlanExecutor(Protocol):
     def execute(
         self,
@@ -131,7 +135,17 @@ class ReportService:
             created_by_role=created_by_role,
             release_id=self._release_id,
         )
-        return self._store.save_snapshot(snapshot)
+        try:
+            return self._store.save_snapshot(snapshot)
+        except ValueError:
+            # Delivery projection IDs are deterministic. Reuse an immutable
+            # snapshot only when a retry produced exactly the same content.
+            existing = self._store.get_snapshot(snapshot.report_id)
+            if existing is not None and existing.content_hash == snapshot.content_hash:
+                return existing
+            raise ReportSnapshotConflict(
+                f"report snapshot identity conflict: {snapshot.report_id}"
+            )
 
     def create_verified_job(
         self,

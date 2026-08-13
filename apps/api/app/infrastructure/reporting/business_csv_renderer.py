@@ -40,6 +40,16 @@ def _rows(model: ReportRenderModel) -> Iterator[tuple[object, ...]]:
         "",
         snapshot_hash,
     )
+    for row_number, narrative in enumerate(model.narratives, start=1):
+        yield (
+            "受治理叙事",
+            narrative.title,
+            row_number,
+            narrative.placement,
+            narrative.body,
+            "依据：" + " + ".join(narrative.citation_ids),
+            snapshot_hash,
+        )
     for row_number, item in enumerate(model.kpis, start=1):
         yield (
             "指标",

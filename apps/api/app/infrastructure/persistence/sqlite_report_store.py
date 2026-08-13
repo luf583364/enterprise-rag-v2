@@ -5,6 +5,7 @@ from __future__ import annotations
 from datetime import date, datetime
 
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 
 from app.domain.reporting.snapshot import ReportJob, ReportRequest, ReportSnapshot
 from app.infrastructure.persistence.db import SessionFactory
@@ -58,7 +59,13 @@ class SqliteReportStore:
             for row in previous:
                 row.is_latest = False
             session.add(_snapshot_row(snapshot))
-            session.commit()
+            try:
+                session.commit()
+            except IntegrityError as exc:
+                session.rollback()
+                raise ValueError(
+                    f"report snapshot already exists: {snapshot.report_id}"
+                ) from exc
         return snapshot
 
     def get_snapshot(self, report_id: str) -> ReportSnapshot | None:
@@ -105,6 +112,7 @@ def _snapshot_row(snapshot: ReportSnapshot) -> ReportSnapshotRow:
         tables_snapshot_json=payload["tables_snapshot"],
         narrative=snapshot.narrative,
         source_query_ids_json=list(snapshot.source_query_ids),
+        narratives_snapshot_json=payload["narratives_snapshot"],
         plans_snapshot_json=payload["plans_snapshot"],
         detail_projection_json=payload["detail_projection"],
         source_snapshot_json=payload["source_snapshot"],
@@ -149,6 +157,7 @@ def _to_snapshot(row: ReportSnapshotRow) -> ReportSnapshot:
         tables_snapshot=row.tables_snapshot_json,
         narrative=row.narrative,
         source_query_ids=row.source_query_ids_json,
+        narratives_snapshot=row.narratives_snapshot_json or [],
         plans_snapshot=row.plans_snapshot_json,
         detail_projection=row.detail_projection_json,
         source_snapshot=row.source_snapshot_json,

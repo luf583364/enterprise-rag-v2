@@ -29,9 +29,6 @@ const sourceLabels: Record<OperationSourceKind, string> = {
   audit: "审计",
   runtime_span: "运行 Span",
   evidence_store: "Evidence Store",
-  execution_evidence_comparison: "执行/证据对比",
-  analysis_shadow: "Analysis Shadow",
-  delivery_shadow: "Delivery Shadow",
 };
 
 const availabilityLabels: Record<OperationAvailabilityStatus, string> = {

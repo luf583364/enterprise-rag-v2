@@ -51,6 +51,9 @@ _CATEGORY_TYPES = {"string", "date", "datetime", "status"}
 class DeterministicAnswerViewProjectorV1:
     """Render only values already bound by the Delivery plan."""
 
+    def __init__(self, *, report_runtime_enabled: bool = False) -> None:
+        self._report_runtime_enabled = report_runtime_enabled
+
     def project(
         self,
         result: DeliveryPlanResultV1,
@@ -120,6 +123,11 @@ class DeterministicAnswerViewProjectorV1:
                                 citation_ids=_citation_ids(
                                     tuple(item.evidence_id for item in claim.evidence_refs),
                                     catalog_by_evidence,
+                                ),
+                                evidence_ids=tuple(
+                                    dict.fromkeys(
+                                        item.evidence_id for item in claim.evidence_refs
+                                    )
                                 ),
                             )
                             for claim in selected
@@ -228,7 +236,12 @@ class DeterministicAnswerViewProjectorV1:
                     ActionsBlockV1(
                         **common,
                         actions=tuple(
-                            _action(item, artifact_id, plan.locale)
+                            _action(
+                                item,
+                                artifact_id,
+                                plan.locale,
+                                report_runtime_enabled=self._report_runtime_enabled,
+                            )
                             for item in options.allowed_actions
                         ),
                         visibility="secondary",
@@ -252,6 +265,13 @@ class DeterministicAnswerViewProjectorV1:
                     capability_id="report_runtime",
                     enabled=False,
                     disabled_reason="DELIVERY_REPORT_RUNTIME_NOT_WIRED",
+                )
+            )
+        elif artifact_descriptor is not None and self._report_runtime_enabled:
+            capabilities.append(
+                DeliveryCapabilityV1(
+                    capability_id="report_runtime",
+                    enabled=True,
                 )
             )
         fingerprint = {
@@ -482,8 +502,15 @@ def _chart_block(
     )
 
 
-def _action(action_type: str, artifact_id: str, locale: str) -> DeliveryActionV1:
+def _action(
+    action_type: str,
+    artifact_id: str,
+    locale: str,
+    *,
+    report_runtime_enabled: bool,
+) -> DeliveryActionV1:
     is_evidence = action_type == "view_evidence"
+    enabled = is_evidence
     return DeliveryActionV1(
         action_id=_stable_id(
             "delivery-action",
@@ -491,9 +518,21 @@ def _action(action_type: str, artifact_id: str, locale: str) -> DeliveryActionV1
         ),
         action_type=action_type,
         label=_label(f"delivery.action.{action_type}", locale),
-        enabled=is_evidence,
-        disabled_reason=None if is_evidence else "DELIVERY_REPORT_RUNTIME_NOT_WIRED",
-        target_artifact_id=(artifact_id if action_type.startswith("export_") else None),
+        enabled=enabled,
+        disabled_reason=(
+            None
+            if enabled
+            else (
+                "DELIVERY_REPORT_PERSISTENCE_PENDING"
+                if report_runtime_enabled
+                else "DELIVERY_REPORT_RUNTIME_NOT_WIRED"
+            )
+        ),
+        target_artifact_id=(
+            artifact_id
+            if action_type == "open_artifact" or action_type.startswith("export_")
+            else None
+        ),
     )
 
 

@@ -24,7 +24,7 @@ from app.domain.evidence.normalizers import default_normalizer_registry
 from app.domain.observability.sink import NullSink
 from app.domain.retrieval.evidence import EvidenceItem, EvidencePack
 from app.tests.test_route_plan_cutover import _planned_proceed
-from app.tests.test_route_plan_shadow import _env, _packet
+from app.tests.test_route_plan_fixtures import _env, _packet
 
 
 def test_document_primary_boundary_has_no_shadow_or_sse_dto_dependency() -> None:
@@ -195,6 +195,5 @@ def _runtime():
         runner=AnalysisShadowRunner(
             delivery_shadow=DeliveryShadowV1(observability_sink=NullSink())
         ),
-        comparison_service=None,
     )
     return DocumentRagPrimaryRuntime(analysis), plan, grant, directive

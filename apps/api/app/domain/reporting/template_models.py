@@ -22,8 +22,9 @@ SALES_ANALYSIS_V1 = ReportTemplateDefinition(
     template_id="sales_analysis_v1",
     # A visual-template change is part of the immutable render input.  Bump
     # this version so existing artifacts are never silently reused after the
-    # six-page formal layout changes.
-    template_version="2.1.0",
+    # management-report cover, optional verified narrative blocks, and the
+    # appendix-only governance presentation.
+    template_version="2.4.0",
     supported_report_types=("sales_summary", "analysis_result"),
     page_size="A4",
     orientation="portrait",
@@ -31,14 +32,10 @@ SALES_ANALYSIS_V1 = ReportTemplateDefinition(
     max_primary_charts=6,
     section_order=(
         "executive_summary",
-        "kpis",
-        "sales_momentum",
+        "performance",
         "dimension_analysis",
-        "anomaly_observations",
-        "management_follow_up",
         "detail_appendix",
-        "scope_and_methodology",
-        "lineage",
+        "governance_and_lineage",
     ),
 )
 

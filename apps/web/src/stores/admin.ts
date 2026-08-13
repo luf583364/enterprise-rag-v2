@@ -18,7 +18,7 @@ import type {
 } from "@/types/admin";
 
 // P1-1: terminal IngestionStatus values — polling stops here, progress=100.
-const TERMINAL_JOB_STATUSES = new Set(["ready", "failed", "needs_ocr"]);
+const TERMINAL_JOB_STATUSES = new Set(["ready", "pending_activation", "failed", "needs_ocr"]);
 
 export const useAdminStore = defineStore("admin", () => {
   const auth = useAuthStore();

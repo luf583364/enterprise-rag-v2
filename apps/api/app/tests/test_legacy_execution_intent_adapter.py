@@ -12,7 +12,7 @@ from app.application.legacy_execution_intent_adapter import (
 from app.domain.query_routing.hashing import canonical_sha256
 from app.domain.query_routing.query_envelope import RequestedResources
 from app.tests.test_route_plan_cutover import _planned_proceed
-from app.tests.test_route_plan_shadow import NOW, _env, _validator
+from app.tests.test_route_plan_fixtures import NOW, _env, _validator
 
 
 @pytest.mark.parametrize(

@@ -21,7 +21,7 @@ from app.api.auth import require_api_key
 from app.application.outbox_worker import drain
 from app.application.container import Container, get_container
 from app.core.flags import require_flag
-from app.domain.ingestion.models import IngestionJob
+from app.domain.ingestion.models import IngestionJob, IngestionStatus
 from app.domain.knowledge_base.registry import KnowledgeBase
 from app.domain.knowledge_base.registry import DuplicateKnowledgeBase
 from app.domain.identity.models import IdentityPrincipal
@@ -221,6 +221,17 @@ def download_file(file_id: str, container: Container = Depends(get_container)) -
 def reprocess_file(file_id: str, container: Container = Depends(get_container)) -> ActionResult:
     job = _job_by_file(container, file_id)
     result = _reprocess_job(container, job, enabled=job.enabled)
+    if result.job.status not in {IngestionStatus.ready, IngestionStatus.pending_activation}:
+        raise HTTPException(
+            status_code=409,
+            detail={
+                "code": "reprocess_failed",
+                "message": "reprocessing failed; the previous queryable version was restored",
+                "file_id": file_id,
+                "failed_status": result.job.status.value,
+                "reason": result.job.error or "reprocessing did not become queryable",
+            },
+        )
     return ActionResult(
         detail=f"reprocessed file {file_id}",
         fields={
@@ -300,9 +311,13 @@ def _reprocess_job(container: Container, job: IngestionJob, *, enabled: bool):
     path = container.file_store.path_for_file(job.kb_id, job.file_id)
     if path is None:
         raise HTTPException(status_code=404, detail="raw file not found")
-    _delete_file_vectors(container, job)
-    container.table_fact_repo.delete_by_file(job.file_id)
-    container.file_quality_stats.pop(job.file_id, None)
+    previous = job.model_copy(deep=True)
+    previous_quality = container.file_quality_stats.get(job.file_id)
+    previous_raw_enabled = container.file_store.is_enabled(
+        job.kb_id,
+        job.file_id,
+        default=job.enabled,
+    )
     fresh = IngestionJob(
         job_id=job.job_id,
         kb_id=job.kb_id,
@@ -320,9 +335,21 @@ def _reprocess_job(container: Container, job: IngestionJob, *, enabled: bool):
     # SQLite job stores persist a detached value.  Reprocessing mutates
     # ``fresh`` in the ingestion service, so explicitly commit the returned
     # terminal state instead of leaving the durable row at uploaded/5%.
-    container.jobs[result.job.job_id] = result.job
-    if result.quality_stats is not None:
-        container.file_quality_stats[job.file_id] = result.quality_stats
+    if result.job.status in {IngestionStatus.ready, IngestionStatus.pending_activation}:
+        container.jobs[result.job.job_id] = result.job
+        if result.quality_stats is not None:
+            container.file_quality_stats[job.file_id] = result.quality_stats
+        return result
+
+    # The publisher has already restored vectors/table facts. Restore the API
+    # state snapshot as the same transaction boundary so callers never see a
+    # failed replacement masquerading as the previous ready job.
+    container.jobs[previous.job_id] = previous
+    container.file_store.set_enabled(job.kb_id, job.file_id, previous_raw_enabled)
+    if previous_quality is not None:
+        container.file_quality_stats[job.file_id] = previous_quality
+    else:
+        container.file_quality_stats.pop(job.file_id, None)
     return result
 
 

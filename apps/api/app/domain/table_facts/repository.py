@@ -24,6 +24,9 @@ class TableFactRepository(ABC):
     def delete_by_file(self, file_id: str) -> int: ...
 
     @abstractmethod
+    def replace_kb(self, kb_id: str, facts: list[TableFact]) -> None: ...
+
+    @abstractmethod
     def query_by_company(self, kb_id: str, company: str) -> list[TableFact]: ...
 
     @abstractmethod
@@ -45,6 +48,17 @@ class InMemoryTableFactRepository(TableFactRepository):
         for fid in to_drop:
             del self._facts[fid]
         return len(to_drop)
+
+    def replace_kb(self, kb_id: str, facts: list[TableFact]) -> None:
+        if any(fact.kb_id != kb_id for fact in facts):
+            raise ValueError("replacement facts must belong to the requested knowledge base")
+        replacement = {
+            fact_id: fact
+            for fact_id, fact in self._facts.items()
+            if fact.kb_id != kb_id
+        }
+        replacement.update({fact.fact_id: fact for fact in facts})
+        self._facts = replacement
 
     def query_by_company(self, kb_id: str, company: str) -> list[TableFact]:
         return [

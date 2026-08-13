@@ -7,8 +7,13 @@ from fastapi.testclient import TestClient
 from app.api.auth import require_authenticated_or_api_key
 from app.application.container import get_container
 from app.application.report_render_service import ReportRenderService
-from app.domain.reporting.snapshot import report_governance_snapshot, snapshot_content_hash
+from app.domain.reporting.snapshot import (
+    ReportNarrativeSnapshotV1,
+    report_governance_snapshot,
+    snapshot_content_hash,
+)
 from app.domain.reporting.chart_spec import NormalizedChartSeries, NormalizedChartSpec
+from app.domain.query_routing.hashing import canonical_sha256
 from app.infrastructure.persistence.sqlite_report_store import SqliteReportStore
 from app.infrastructure.reporting.chart_renderer import ChartRenderer
 from app.infrastructure.reporting.html_renderer import HtmlReportRenderer
@@ -58,10 +63,11 @@ def test_formal_template_skips_unavailable_analysis_pages_without_empty_placehol
     model = ReportRenderService().build(snapshot)
     html = HtmlReportRenderer().render(model).decode("utf-8")
 
-    assert model.template_version == "2.1.0"
-    # Executive summary, methodology and lineage remain; KPI/trend/dimension
-    # and detail pages are omitted rather than rendered as decorative blanks.
+    assert model.template_version == "2.4.0"
+    # Cover, executive summary, and the combined appendix remain; KPI/trend/
+    # dimension and detail pages are omitted rather than rendered as blanks.
     assert html.count('class="report-page') == 3
+    assert "数据口径与附录" in html
     assert "产品组合" not in html
     assert "客户与区域" not in html
     assert "明细附录" not in html
@@ -127,6 +133,10 @@ def test_formal_template_expands_from_frozen_sections_without_inventing_pages():
     ]
     source = {
         "source_name": "frozen-sales",
+        "citations": [
+            {"citation_id": "CIT-001", "evidence_id": "evidence-summary"},
+            {"citation_id": "CIT-002", "evidence_id": "evidence-trend"},
+        ],
         "anomaly_observations": [
             {"label": "结构偏离", "fact": "产品 A 占比发生变化。", "evidence": "product-0"}
         ],
@@ -163,11 +173,140 @@ def test_formal_template_expands_from_frozen_sections_without_inventing_pages():
 
     assert "产品组合" in html
     assert "客户与区域" in html
-    assert "异常观察" in html
-    assert "管理层后续关注" in html
+    assert "异常观察" not in html
+    assert "管理层后续关注" not in html
+    assert "请业务确认产品结构变化的业务背景。" not in html
     assert "明细附录" in html
-    assert "产品 A 占比发生变化。" in html
-    assert html.count('class="report-page') == 10
+    assert "产品 A 占比发生变化。" not in html
+    assert "核心经营表现" in html
+    assert html.count('class="report-page') == 7
+
+
+def test_formal_template_renders_only_sealed_optional_narratives_in_declared_slots():
+    snapshot = sample_snapshot()
+    source = {
+        "source_name": "frozen-sales",
+        "management_follow_ups": [
+            {
+                "priority": "高",
+                "fact": "内部事实",
+                "confirmation": "内部补数任务不得进入正式报告。",
+            }
+        ],
+    }
+    enriched = snapshot.model_copy(
+        update={
+            "source_snapshot": source,
+            "narratives_snapshot": [
+                ReportNarrativeSnapshotV1(
+                    narrative_id="narrative-executive",
+                    placement="executive",
+                    title="本期经营脉络",
+                    body="收入结果与盈利质量需要联合阅读。",
+                    claim_text_hash=canonical_sha256(
+                        {"claim_id": "claim-summary", "text": "收入结果与盈利质量需要联合阅读。"}
+                    ),
+                    claim_ids=("claim-summary",),
+                    citation_ids=("CIT-001",),
+                    evidence_ids=("evidence-summary",),
+                ),
+                ReportNarrativeSnapshotV1(
+                    narrative_id="narrative-performance",
+                    placement="performance",
+                    title="趋势解读",
+                    body="本段只描述冻结趋势，不解释变化原因。",
+                    claim_text_hash=canonical_sha256(
+                        {"claim_id": "claim-trend", "text": "本段只描述冻结趋势，不解释变化原因。"}
+                    ),
+                    claim_ids=("claim-trend",),
+                    data_view_ids=("chart:revenue-trend",),
+                    citation_ids=("CIT-002",),
+                    evidence_ids=("evidence-trend",),
+                ),
+                ReportNarrativeSnapshotV1(
+                    narrative_id="narrative-governance",
+                    placement="governance",
+                    title="指标阅读说明",
+                    body="收入和毛利率承担不同的解释职责。",
+                    claim_text_hash=canonical_sha256(
+                        {"claim_id": "claim-summary", "text": "收入和毛利率承担不同的解释职责。"}
+                    ),
+                    claim_ids=("claim-summary",),
+                    citation_ids=("CIT-001",),
+                    evidence_ids=("evidence-summary",),
+                ),
+            ],
+            "content_hash": "pending",
+        }
+    )
+    enriched = enriched.model_copy(
+        update={
+            "content_hash": snapshot_content_hash(
+                enriched.metrics_snapshot,
+                enriched.charts_snapshot,
+                enriched.tables_snapshot,
+                enriched.narrative,
+                report_governance_snapshot(enriched),
+            )
+        }
+    )
+
+    html = HtmlReportRenderer().render(ReportRenderService().build(enriched)).decode("utf-8")
+
+    assert "收入结果与盈利质量需要联合阅读。" in html
+    assert "本段只描述冻结趋势，不解释变化原因。" in html
+    assert "收入和毛利率承担不同的解释职责。" in html
+    assert "内部补数任务不得进入正式报告。" not in html
+    assert html.count('class="report-page') == 5
+
+
+def test_optional_narrative_text_is_escaped_like_all_other_snapshot_content():
+    snapshot = sample_snapshot()
+    source = dict(snapshot.source_snapshot)
+    source["citations"] = [
+        {"citation_id": "CIT-001", "evidence_id": "evidence-summary"}
+    ]
+    enriched = snapshot.model_copy(
+        update={
+            "source_snapshot": source,
+            "narratives_snapshot": [
+                ReportNarrativeSnapshotV1(
+                    narrative_id="narrative-xss",
+                    placement="executive",
+                    title="<img src=x onerror=alert(1)>",
+                    body="</style><script>alert('narrative')</script>",
+                    claim_text_hash=canonical_sha256(
+                        {
+                            "claim_id": "claim-xss",
+                            "text": "</style><script>alert('narrative')</script>",
+                        }
+                    ),
+                    claim_ids=("claim-xss",),
+                    citation_ids=("CIT-001",),
+                    evidence_ids=("evidence-summary",),
+                )
+            ],
+            "content_hash": "pending",
+        }
+    )
+    enriched = enriched.model_copy(
+        update={
+            "content_hash": snapshot_content_hash(
+                enriched.metrics_snapshot,
+                enriched.charts_snapshot,
+                enriched.tables_snapshot,
+                enriched.narrative,
+                report_governance_snapshot(enriched),
+            )
+        }
+    )
+
+    html = HtmlReportRenderer().render(ReportRenderService().build(enriched)).decode("utf-8")
+
+    assert "<img src=x onerror=alert(1)>" not in html
+    assert "<script>alert('narrative')</script>" not in html
+    assert "&lt;img src=x onerror=alert(1)&gt;" in html
+    assert "&lt;script&gt;alert(&#39;narrative&#39;)&lt;/script&gt;" in html
 
 
 def test_template_escapes_snapshot_text_and_does_not_trust_svg_like_input():

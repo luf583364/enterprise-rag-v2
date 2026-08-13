@@ -19,7 +19,7 @@ from app.domain.evidence.citation_mapper import (
     canonical_citations_from_document_excerpts,
     canonical_citations_from_evidence,
 )
-from app.domain.observability.execution_evidence_comparison import (
+from app.application.capability_projection_types import (
     PipelineResultStatus,
     SafeResultDimensionProjection,
 )

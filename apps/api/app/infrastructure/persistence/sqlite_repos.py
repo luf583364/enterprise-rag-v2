@@ -133,6 +133,14 @@ class SqliteTableFactRepository(TableFactRepository):
             s.commit()
             return int(result.rowcount or 0)
 
+    def replace_kb(self, kb_id: str, facts: list[TableFact]) -> None:
+        if any(fact.kb_id != kb_id for fact in facts):
+            raise ValueError("replacement facts must belong to the requested knowledge base")
+        with self._sf() as s:
+            s.execute(delete(TableFactRow).where(TableFactRow.kb_id == kb_id))
+            s.add_all([_from_fact(fact) for fact in facts])
+            s.commit()
+
     def query_by_company(self, kb_id: str, company: str) -> list[TableFact]:
         with self._sf() as s:
             rows = s.scalars(

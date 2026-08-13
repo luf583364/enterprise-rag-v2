@@ -29,11 +29,7 @@ BadCaseTargetModule = Literal[
     "db",
     "other",
 ]
-BadCaseAssociationKind = Literal[
-    "operation_snapshot",
-    "execution_evidence_comparison",
-    "analysis_shadow_evaluation",
-]
+BadCaseAssociationKind = Literal["operation_snapshot"]
 BadCaseAssociationStatus = Literal[
     "available",
     "not_recorded",
@@ -45,8 +41,6 @@ BadCaseAssociationStatus = Literal[
 
 BADCASE_ASSOCIATION_KINDS: tuple[BadCaseAssociationKind, ...] = (
     "operation_snapshot",
-    "execution_evidence_comparison",
-    "analysis_shadow_evaluation",
 )
 
 SafeAssociationId = Annotated[
@@ -177,11 +171,7 @@ class BadCaseReviewCaseV1(ContractModel):
     expected_answer: ReviewExpectedAnswer = ""
     note: ReviewNote = ""
     review_link: BadCaseReviewLinkV1 | None = None
-    associations: tuple[
-        BadCaseReviewAssociationV1,
-        BadCaseReviewAssociationV1,
-        BadCaseReviewAssociationV1,
-    ]
+    associations: tuple[BadCaseReviewAssociationV1, ...] = Field(min_length=1, max_length=1)
     created_at: datetime
     promoted_at: datetime | None = None
 
@@ -201,7 +191,7 @@ class BadCaseReviewCaseV1(ContractModel):
     def _case_projection_is_closed(self) -> "BadCaseReviewCaseV1":
         association_kinds = tuple(item.kind for item in self.associations)
         if association_kinds != BADCASE_ASSOCIATION_KINDS:
-            raise ValueError("BadCase review case must use fixed association order")
+            raise ValueError("BadCase review case must use the operation snapshot association")
 
         if self.review_authority == "governed":
             if self.review_link is None:

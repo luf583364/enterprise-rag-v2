@@ -47,19 +47,15 @@ StageStatus = Literal[
     "failed",
     "rejected",
     "clarification_required",
-    "shadow_only",
     "not_recorded",
     "not_applicable",
 ]
-StageAuthority = Literal["primary", "shadow", "legacy", "none"]
+StageAuthority = Literal["primary", "legacy", "none"]
 SourceKind = Literal[
     "query_log",
     "audit",
     "runtime_span",
     "evidence_store",
-    "execution_evidence_comparison",
-    "analysis_shadow",
-    "delivery_shadow",
 ]
 ArtifactType = Literal[
     "query_envelope",
@@ -201,8 +197,6 @@ class OperationStageV1(ContractModel):
 
         if self.authority == "none" and self.artifact_refs:
             raise ValueError("authority=none cannot carry artifact refs")
-        if self.status == "shadow_only" and self.authority != "shadow":
-            raise ValueError("shadow_only status requires authority=shadow")
         if self.status in {"not_recorded", "not_applicable"} and (
             self.duration_ms is not None or self.metrics
         ):

@@ -26,7 +26,6 @@ from app.domain.table_facts.models import (
     TableInferenceResult,
     TableSchemaMappingCandidate,
 )
-from app.domain.table_facts.preprocess import preprocess_table
 from app.domain.table_facts.registry import MappingRegistry
 from app.domain.table_facts.review_store import PendingReview, ReviewStore
 from app.domain.table_facts.schema_inference import infer_schema
@@ -54,7 +53,10 @@ class MappingResolutionService:
         file_id: str,
         parser_family: str = "unknown",
     ) -> TableResolution:
-        pre = preprocess_table(table)
+        # Ingestion owns preprocessing at the DocumentNormalizer boundary.
+        # Re-running it here would make mapping behavior depend on accidental
+        # idempotence of future normalization rules.
+        pre = table
         signature = table_signature(pre, parser_family)
 
         approved = self._registry.get(signature, parser_family)

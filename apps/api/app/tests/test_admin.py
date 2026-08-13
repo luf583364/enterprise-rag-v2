@@ -185,6 +185,41 @@ def test_admin_reprocess_persists_terminal_state_to_copying_job_store(tmp_path):
         app.dependency_overrides.clear()
 
 
+def test_admin_reprocess_failure_restores_job_quality_vectors_and_facts(tmp_path):
+    container = _container_with_text_file(tmp_path)
+    old_job = container.jobs["j1"].model_copy(deep=True)
+    old_quality = dict(container.file_quality_stats["f1"])
+    old_records = [
+        record.model_copy(deep=True)
+        for record in container.vector_store.list_by_file(container.collection, "f1")
+    ]
+    old_fact = _table_fact("f1")
+    container.table_fact_repo.add_many([old_fact])
+    container.ingestion_service._retrieval_verifier = _FailingVerifier()
+    _enable_admin(container, api_key=_SECRET)
+    headers = {"X-API-Key": _SECRET}
+    try:
+        response = client.post("/api/admin/files/f1/reprocess", headers=headers)
+
+        assert response.status_code == 409
+        assert response.json()["detail"]["code"] == "reprocess_failed"
+        restored = container.jobs["j1"]
+        assert restored.status is old_job.status
+        assert restored.enabled is old_job.enabled
+        assert restored.content_hash == old_job.content_hash
+        assert container.file_store.is_enabled("kb1", "f1") is old_job.enabled
+        assert container.file_quality_stats["f1"] == old_quality
+        assert [
+            record.model_dump()
+            for record in container.vector_store.list_by_file(container.collection, "f1")
+        ] == [record.model_dump() for record in old_records]
+        assert [fact.fact_id for fact in container.table_fact_repo.all("kb1")] == [
+            old_fact.fact_id
+        ]
+    finally:
+        app.dependency_overrides.clear()
+
+
 def test_admin_delete_kb_cascades_jobs_vectors_and_raw_files(tmp_path):
     container = _container_with_text_file(tmp_path)
     _enable_admin(container, api_key=_SECRET)
@@ -313,3 +348,8 @@ class _CopyingJobStore(InMemoryIngestionJobStore):
 
     def __setitem__(self, job_id: str, job: IngestionJob) -> None:
         super().__setitem__(job_id, job.model_copy(deep=True))
+
+
+class _FailingVerifier:
+    def verify(self, _request):
+        raise RuntimeError("forced admin verification failure")

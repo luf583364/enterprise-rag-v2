@@ -29,7 +29,7 @@ from app.domain.reporting.template_models import (
 )
 
 RENDER_MODEL_SCHEMA_VERSION = 1
-REPORT_RENDERER_VERSION = "report-renderer-2.1.0"
+REPORT_RENDERER_VERSION = "report-renderer-2.3.0"
 
 
 class ReportRenderHashMismatch(ValueError):
@@ -94,6 +94,7 @@ class ReportRenderModelBuilder:
                 limitations=limitations,
                 knowledge_enrichment=deepcopy(source.get("knowledge_enrichment")),
             ),
+            narratives=list(snapshot.narratives_snapshot),
             kpis=_build_kpis(snapshot),
             charts=_build_charts(snapshot),
             tables=_build_tables(snapshot),

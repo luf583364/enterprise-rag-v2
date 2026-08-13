@@ -37,20 +37,12 @@ from app.application.authorized_resource_routing_service import (
     ResourceRoutingDecision,
 )
 from app.application.business_service import BusinessService
-from app.application.context_budget_shadow import compile_context_budget_shadow
-from app.application.context_quality_cutover import ContextQualityCutover
-from app.application.capability_result_capture import (
-    CapturedCapabilityResult,
-    capture_capability_result,
-)
+from app.application.capability_result_capture import capture_capability_result
 from app.application.db_service import DbService
 from app.application.document_rag_primary_runtime import (
     DocumentRagPrimaryError,
     DocumentRagPrimaryResult,
     DocumentRagPrimaryRuntime,
-)
-from app.application.execution_evidence_shadow import (
-    ExecutionEvidenceShadow,
 )
 from app.application.legacy_execution_intent_adapter import (
     LegacyExecutionIntent,
@@ -59,7 +51,6 @@ from app.application.legacy_execution_intent_adapter import (
 )
 from app.application.replay_service import ReplayCaptureContext, ReplayCaptureService
 from app.application.route_plan_service import RoutePlanService, RoutePlanningResult
-from app.application.route_plan_shadow_compare import RoutePlanShadowCompare
 from app.core.app_config import get_app_config
 from app.core.config import get_settings
 from app.domain.agent_run.models import AgentRunEnvelope, ContextPacket
@@ -285,13 +276,10 @@ async def run_chat_stream(
     request_id_override: str | None = None,
     root_span_id: str | None = None,
     route_plan_service: RoutePlanService | None = None,
-    route_plan_shadow_compare: RoutePlanShadowCompare | None = None,
     legacy_execution_intent_adapter: LegacyExecutionIntentAdapter | None = None,
-    execution_evidence_shadow: ExecutionEvidenceShadow | None = None,
     document_rag_primary_runtime: DocumentRagPrimaryRuntime | None = None,
     delivery_view_consumer: Callable[[AnswerViewModelV1], None] | None = None,
     delivery_view_attempted: Callable[[], None] | None = None,
-    context_quality_cutover: ContextQualityCutover | None = None,
     authorized_resource_routing_service: AuthorizedResourceRoutingService | None = None,
 ) -> AsyncIterator[BaseModel]:
     request_started = time.monotonic()
@@ -315,19 +303,6 @@ async def run_chat_stream(
         enabled=_trace_lineage_enabled(),
         root_span_id=root_span_id,
     )
-    shadow_observations: list[CapturedCapabilityResult] = []
-
-    def capture_shadow_result(capability_id: str, result: Any, duration_ms: int) -> None:
-        if execution_evidence_shadow is None:
-            return
-        shadow_observations.append(
-            capture_capability_result(
-                capability_id,  # type: ignore[arg-type]
-                result,
-                duration_ms=duration_ms,
-            )
-        )
-
     _record_lineage(
         lineage,
         "request.received",
@@ -521,17 +496,6 @@ async def run_chat_stream(
                     ),
                 ):
                     yield event
-                _compare_route_plan_safely(
-                    comparator=route_plan_shadow_compare,
-                    lineage=lineage,
-                    request_id=request_id,
-                    release_id=release_id,
-                    legacy_route_label=_legacy_route_preview(request, shared_packet),
-                    route_planning=route_planning,
-                    legacy_latency_ms=0,
-                    new_latency_ms=route_plan_latency_ms,
-                    failure_code=route_plan_failure_code or "ROUTE_PLAN_UNAVAILABLE",
-                )
                 return
             plan_result = route_planning.plan
             if plan_result.disposition in {"clarify", "reject"}:
@@ -561,16 +525,6 @@ async def run_chat_stream(
                     additional_reason_codes=route_planning.reason_codes,
                 ):
                     yield event
-                _compare_route_plan_safely(
-                    comparator=route_plan_shadow_compare,
-                    lineage=lineage,
-                    request_id=request_id,
-                    release_id=release_id,
-                    legacy_route_label=_legacy_route_preview(request, shared_packet),
-                    route_planning=route_planning,
-                    legacy_latency_ms=0,
-                    new_latency_ms=route_plan_latency_ms,
-                )
                 return
             try:
                 execution_intent = legacy_execution_intent_adapter.adapt(
@@ -600,17 +554,6 @@ async def run_chat_stream(
                     ),
                 ):
                     yield event
-                _compare_route_plan_safely(
-                    comparator=route_plan_shadow_compare,
-                    lineage=lineage,
-                    request_id=request_id,
-                    release_id=release_id,
-                    legacy_route_label=_legacy_route_preview(request, shared_packet),
-                    route_planning=route_planning,
-                    legacy_latency_ms=0,
-                    new_latency_ms=route_plan_latency_ms,
-                    failure_code=exc.code,
-                )
                 _record_lineage(
                     lineage,
                     "legacy.execution.adapted",
@@ -644,17 +587,6 @@ async def run_chat_stream(
                     ),
                 ):
                     yield event
-                _compare_route_plan_safely(
-                    comparator=route_plan_shadow_compare,
-                    lineage=lineage,
-                    request_id=request_id,
-                    release_id=release_id,
-                    legacy_route_label=_legacy_route_preview(request, shared_packet),
-                    route_planning=route_planning,
-                    legacy_latency_ms=0,
-                    new_latency_ms=route_plan_latency_ms,
-                    failure_code=failure_code,
-                )
                 _record_lineage(
                     lineage,
                     "legacy.execution.adapted",
@@ -724,17 +656,6 @@ async def run_chat_stream(
     ):
         service = business_service or BusinessService(generator=generator)
         try:
-            _compare_route_plan_safely(
-                comparator=route_plan_shadow_compare,
-                lineage=lineage,
-                request_id=request_id,
-                release_id=release_id,
-                legacy_route_label="business",
-                route_planning=route_planning,
-                legacy_latency_ms=0,
-                new_latency_ms=route_plan_latency_ms,
-                failure_code=route_plan_failure_code,
-            )
             replay = await _capture_replay_snapshot(
                 replay_capture_service,
                 replay_capture_context,
@@ -756,8 +677,6 @@ async def run_chat_stream(
                 "context_packet": shared_packet,
                 "request_id": request_id,
             }
-            if execution_evidence_shadow is not None:
-                business_stream_kwargs["capability_result_observer"] = capture_shadow_result
             stream = service.stream(request, **business_stream_kwargs)
             async for event in stream:
                 yield event
@@ -769,15 +688,6 @@ async def run_chat_stream(
                     ref="execution:business",
                     reason="LEGACY_ADAPTED",
                 ),
-            )
-            _record_execution_evidence_shadow_safely(
-                execution_evidence_shadow,
-                shadow_observations,
-                query_envelope=query_envelope,
-                route_planning=route_planning,
-                context_packet=shared_packet,
-                delivery_view_consumer=delivery_view_consumer,
-                delivery_view_attempted=delivery_view_attempted,
             )
         except Exception:
             _record_lineage(
@@ -804,26 +714,8 @@ async def run_chat_stream(
             else "unavailable"
         ),
     )
-    cutover_decision = (
-        context_quality_cutover.decide(subject_id=request.session_id or request_id)
-        if context_quality_cutover is not None
-        else None
-    )
-    use_budget_assembly = (
-        cutover_decision.selected_path == "budget_v1"
-        if cutover_decision is not None
-        else _context_budget_assembly_enabled()
-    )
-    observe_budget_assembly = (
-        cutover_decision.observe_budget_v1 if cutover_decision is not None else use_budget_assembly
-    )
-    if cutover_decision is not None:
-        query_log.context_rollout_mode = cutover_decision.requested_mode
-        query_log.context_selected_assembly = cutover_decision.selected_path
-        query_log.context_rollout_bucket = cutover_decision.canary_bucket
-        query_log.context_quality_gate_id = cutover_decision.gate_id or ""
-        query_log.context_quality_gate_passed = cutover_decision.gate_passed
-        query_log.context_rollout_reason_codes = list(cutover_decision.reason_codes)
+    use_budget_assembly = _context_budget_assembly_enabled()
+    observe_budget_assembly = use_budget_assembly
     show_retrieval_progress = (
         request.stream if emit_retrieval_progress is None else emit_retrieval_progress
     )
@@ -868,14 +760,7 @@ async def run_chat_stream(
                     max_memory_tokens=_memory_token_budget(memory_config),
                 )
             except Exception:
-                if cutover_decision is None:
-                    raise
-                use_budget_assembly = False
-                query_log.context_selected_assembly = "legacy"
-                query_log.context_rollout_fallback = True
-                query_log.context_rollout_reason_codes.extend(
-                    ("BUDGET_V1_MEMORY_ASSEMBLY_FAILED", "LEGACY_FALLBACK")
-                )
+                raise
             else:
                 if use_budget_assembly:
                     selection = bounded_selection
@@ -1040,17 +925,6 @@ async def run_chat_stream(
             yield RouteEvent(route="chat", reason="CHAT_HISTORY_RECALL", flags=flags)
             query_log.route = "chat"
             query_log.reason_codes = ["CHAT_HISTORY_RECALL"]
-            _compare_route_plan_safely(
-                comparator=route_plan_shadow_compare,
-                lineage=lineage,
-                request_id=request_id,
-                release_id=release_id,
-                legacy_route_label="chat",
-                route_planning=route_planning,
-                legacy_latency_ms=0,
-                new_latency_ms=route_plan_latency_ms,
-                failure_code=route_plan_failure_code,
-            )
             replay = await _capture_replay_snapshot(
                 replay_capture_service,
                 replay_capture_context,
@@ -1177,17 +1051,6 @@ async def run_chat_stream(
             query_log.route = "clarify"
             query_log.reason_codes = ["CLARIFY_QUERY_PLAN"]
             query_log.refused = True
-            _compare_route_plan_safely(
-                comparator=route_plan_shadow_compare,
-                lineage=lineage,
-                request_id=request_id,
-                release_id=release_id,
-                legacy_route_label="clarify",
-                route_planning=route_planning,
-                legacy_latency_ms=0,
-                new_latency_ms=route_plan_latency_ms,
-                failure_code=route_plan_failure_code,
-            )
             replay = await _capture_replay_snapshot(
                 replay_capture_service,
                 replay_capture_context,
@@ -1294,17 +1157,6 @@ async def run_chat_stream(
         query_log.query_type = slots.query_type
         query_class = classify_query(router_query, slots=slots)
         query_log.semantic_query_type = query_class.query_type
-        _observe_context_budget_shadow(
-            sink,
-            query_log=query_log,
-            request_id=request_id,
-            query=router_query,
-            query_type=query_class.query_type,
-            memory_tokens=memory_tokens,
-            total_memory_turns=memory_total_turns,
-            selected_memory_turns=memory_selected_turns,
-            release_id=release_id,
-        )
         legacy_route_started = time.monotonic()
         legacy_decision = decide_route(
             router_query,
@@ -1321,17 +1173,6 @@ async def run_chat_stream(
             )
             if execution_intent is not None
             else legacy_decision
-        )
-        _compare_route_plan_safely(
-            comparator=route_plan_shadow_compare,
-            lineage=lineage,
-            request_id=request_id,
-            release_id=release_id,
-            legacy_route_label=legacy_decision.route,
-            route_planning=route_planning,
-            legacy_latency_ms=legacy_route_latency_ms,
-            new_latency_ms=route_plan_latency_ms,
-            failure_code=route_plan_failure_code,
         )
         if route_plan_service is None:
             _record_lineage(
@@ -1447,11 +1288,7 @@ async def run_chat_stream(
                     execution_intent.period_start if execution_intent is not None else None
                 ),
                 period_end=(execution_intent.period_end if execution_intent is not None else None),
-                capability_result_observer=(
-                    None
-                    if document_rag_primary_runtime is not None
-                    else capture_shadow_result
-                ),
+                capability_result_observer=None,
                 context_assembly_enabled=use_budget_assembly,
                 observe_context_assembly=observe_budget_assembly,
                 document_primary_consumer=(
@@ -1471,7 +1308,7 @@ async def run_chat_stream(
                 role=execution_role,
                 span_sink=sink,
                 release_id=release_id,
-                capability_result_observer=capture_shadow_result,
+                capability_result_observer=None,
             ):
                 query_log.observe(event)
                 yield event
@@ -1495,7 +1332,7 @@ async def run_chat_stream(
                     execution_intent.period_start if execution_intent is not None else None
                 ),
                 period_end=(execution_intent.period_end if execution_intent is not None else None),
-                capability_result_observer=capture_shadow_result,
+                capability_result_observer=None,
                 context_assembly_enabled=use_budget_assembly,
                 observe_context_assembly=observe_budget_assembly,
             ):
@@ -1536,12 +1373,6 @@ async def run_chat_stream(
                     else {}
                 ),
             },
-            release_id=release_id,
-        )
-        _record_context_quality_trace(
-            sink,
-            query_log=query_log,
-            request_id=request_id,
             release_id=release_id,
         )
         if not (
@@ -1636,15 +1467,6 @@ async def run_chat_stream(
         record=query_record,
     )
     _capture_evidence_answer_conflict(badcase_store, query_record)
-    _record_execution_evidence_shadow_safely(
-        execution_evidence_shadow,
-        shadow_observations,
-        query_envelope=query_envelope,
-        route_planning=route_planning,
-        context_packet=shared_packet,
-        delivery_view_consumer=delivery_view_consumer,
-        delivery_view_attempted=delivery_view_attempted,
-    )
 
 
 @dataclass
@@ -1659,25 +1481,7 @@ class _QueryLogState:
     working_memory_selected_turns: int = 0
     working_memory_selection_mode: str = ""
     working_memory_tokens: int = 0
-    context_budget_schema: str = ""
-    context_budget_shadow: bool = False
-    context_model_limit_tokens: int = 0
-    context_output_reserve_tokens: int = 0
-    context_safety_margin_tokens: int = 0
-    context_available_input_tokens: int = 0
-    context_query_tokens: int = 0
-    context_memory_budget_tokens: int = 0
-    context_evidence_budget_tokens: int = 0
-    context_estimated_input_tokens: int = 0
-    context_budget_overflow: bool = False
-    context_budget_reason_codes: list[str] = field(default_factory=list)
-    context_rollout_mode: str = ""
     context_selected_assembly: str = ""
-    context_rollout_bucket: int = 0
-    context_quality_gate_id: str = ""
-    context_quality_gate_passed: bool = False
-    context_rollout_fallback: bool = False
-    context_rollout_reason_codes: list[str] = field(default_factory=list)
     context_query_allocated_tokens: int = 0
     context_query_used_tokens: int = 0
     context_memory_allocated_tokens: int = 0
@@ -1757,25 +1561,7 @@ class _QueryLogState:
             working_memory_selected_turns=self.working_memory_selected_turns,
             working_memory_selection_mode=self.working_memory_selection_mode,
             working_memory_tokens=self.working_memory_tokens,
-            context_budget_schema=self.context_budget_schema,
-            context_budget_shadow=self.context_budget_shadow,
-            context_model_limit_tokens=self.context_model_limit_tokens,
-            context_output_reserve_tokens=self.context_output_reserve_tokens,
-            context_safety_margin_tokens=self.context_safety_margin_tokens,
-            context_available_input_tokens=self.context_available_input_tokens,
-            context_query_tokens=self.context_query_tokens,
-            context_memory_budget_tokens=self.context_memory_budget_tokens,
-            context_evidence_budget_tokens=self.context_evidence_budget_tokens,
-            context_estimated_input_tokens=self.context_estimated_input_tokens,
-            context_budget_overflow=self.context_budget_overflow,
-            context_budget_reason_codes=self.context_budget_reason_codes,
-            context_rollout_mode=self.context_rollout_mode,
             context_selected_assembly=self.context_selected_assembly,
-            context_rollout_bucket=self.context_rollout_bucket,
-            context_quality_gate_id=self.context_quality_gate_id,
-            context_quality_gate_passed=self.context_quality_gate_passed,
-            context_rollout_fallback=self.context_rollout_fallback,
-            context_rollout_reason_codes=self.context_rollout_reason_codes,
             context_query_allocated_tokens=self.context_query_allocated_tokens,
             context_query_used_tokens=self.context_query_used_tokens,
             context_memory_allocated_tokens=self.context_memory_allocated_tokens,
@@ -1888,13 +1674,7 @@ def _observe_context_assembly_result(
             if reason not in query_log.context_evidence_drop_reason_codes:
                 query_log.context_evidence_drop_reason_codes.append(reason)
     fallback_reason = result.context_assembly_fallback_reason
-    if fallback_reason:
-        query_log.context_selected_assembly = "legacy"
-        query_log.context_rollout_fallback = True
-        for reason in (fallback_reason, "LEGACY_FALLBACK"):
-            if reason not in query_log.context_rollout_reason_codes:
-                query_log.context_rollout_reason_codes.append(reason)
-    elif result.context_assembly_applied:
+    if not fallback_reason and result.context_assembly_applied:
         query_log.context_selected_assembly = "budget_v1"
 
 
@@ -1935,50 +1715,6 @@ def _record_query_after_done(sink: ObservabilitySink, record: QueryLogRecord) ->
         sink.record_query(record)
     except Exception:
         return None
-
-
-def _record_execution_evidence_shadow_safely(
-    shadow: ExecutionEvidenceShadow | None,
-    observations: list[CapturedCapabilityResult],
-    *,
-    query_envelope: QueryEnvelope | None,
-    route_planning: Any | None,
-    context_packet: ContextPacket | None,
-    delivery_view_consumer: Callable[[AnswerViewModelV1], None] | None = None,
-    delivery_view_attempted: Callable[[], None] | None = None,
-) -> None:
-    """Observe the already-produced result without changing Legacy output."""
-
-    if shadow is None or not observations:
-        return
-    try:
-        if route_planning is None or route_planning.status != "planned":
-            return
-        plan = route_planning.plan
-        grant = route_planning.grant
-        if plan is None or grant is None:
-            return
-        if delivery_view_attempted is not None:
-            delivery_view_attempted()
-        publish_single_view = delivery_view_consumer if len(observations) == 1 else None
-        for observation in tuple(observations):
-            shadow.observe_best_effort(
-                observation,
-                envelope=query_envelope,
-                route_plan=plan,
-                grant=grant,
-                context_packet=context_packet,
-                analysis_directive=route_planning.analysis_directive,
-                analysis_directive_decision=(route_planning.analysis_directive_decision),
-                delivery_view_consumer=publish_single_view,
-            )
-    except Exception:
-        # Shadow is observational. A broken adapter/test double must not alter
-        # the existing answer, citation, SSE or query-log path.
-        return
-    finally:
-        # Request-local object references must not outlive this response.
-        observations.clear()
 
 
 def _capture_evidence_answer_conflict(store: Any | None, record: QueryLogRecord) -> None:
@@ -2276,57 +2012,6 @@ def _legacy_route_preview(request: ChatRequest, packet: ContextPacket | None) ->
     ).route
 
 
-def _compare_route_plan_safely(
-    *,
-    comparator: RoutePlanShadowCompare | None,
-    lineage: TraceLineageRecorder,
-    request_id: str,
-    release_id: str | None,
-    legacy_route_label: str,
-    route_planning: RoutePlanningResult | None,
-    legacy_latency_ms: int,
-    new_latency_ms: int,
-    failure_code: str | None = None,
-) -> None:
-    if comparator is None:
-        return
-    try:
-        record = comparator.compare(
-            request_id=request_id,
-            trace_id=request_id,
-            release_id=release_id or "unreleased",
-            legacy_route_label=legacy_route_label,
-            plan=(route_planning.plan if route_planning is not None else None),
-            legacy_latency_ms=legacy_latency_ms,
-            new_latency_ms=new_latency_ms,
-            failure_code=failure_code,
-        )
-        _record_lineage(
-            lineage,
-            "route.shadow.compared",
-            LineageProjection(
-                schema="route_shadow_comparison",
-                ref=record.comparison_id,
-                hash=f"sha256:{record.content_hash}",
-                count=record.goal_count,
-                reason="SHADOW_COMPARED",
-                status="ok",
-                duration_ms=new_latency_ms,
-            ),
-        )
-    except Exception:
-        _record_lineage(
-            lineage,
-            "route.shadow.compared",
-            LineageProjection(
-                schema="route_shadow_comparison",
-                reason="STAGE_FAILED",
-                status="error",
-                duration_ms=new_latency_ms,
-            ),
-        )
-
-
 async def _capture_replay_snapshot(
     service: ReplayCaptureService | None,
     context: ReplayCaptureContext | None,
@@ -2399,112 +2084,6 @@ def _answer_strategy_config() -> Mapping[str, Any]:
         return {}
 
 
-def _observe_context_budget_shadow(
-    sink: ObservabilitySink,
-    *,
-    query_log: _QueryLogState,
-    request_id: str,
-    query: str,
-    query_type: str,
-    memory_tokens: int,
-    total_memory_turns: int,
-    selected_memory_turns: int,
-    release_id: str | None,
-) -> None:
-    """Compile safe budget telemetry without affecting the live request path."""
-
-    try:
-        enabled = bool(get_settings().flags.context_budget_compiler)
-    except Exception:
-        return None
-    if not enabled:
-        return None
-
-    started, start_ts = _start_span()
-    try:
-        config = get_app_config()
-        plan = compile_context_budget_shadow(
-            enabled=True,
-            request_id=request_id,
-            workspace_trace_id=query_log.workspace_trace_id,
-            query_type=query_type,
-            query=query,
-            memory_tokens=memory_tokens,
-            total_memory_turns=total_memory_turns,
-            selected_memory_turns=selected_memory_turns,
-            query_policy=config.query_policy,
-            generation=config.generation,
-            context=config.context,
-            working_memory=config.working_memory,
-        )
-        if plan is None:
-            return None
-
-        query_log.context_budget_schema = plan.schema_version
-        query_log.context_budget_shadow = plan.shadow
-        query_log.context_model_limit_tokens = plan.model_context_limit_tokens
-        query_log.context_output_reserve_tokens = plan.output_reserve_tokens
-        query_log.context_safety_margin_tokens = plan.safety_margin_tokens
-        query_log.context_available_input_tokens = plan.available_input_tokens
-        query_log.context_query_tokens = plan.query_tokens
-        query_log.context_memory_budget_tokens = plan.memory_budget_tokens
-        query_log.context_evidence_budget_tokens = plan.evidence_budget_tokens
-        query_log.context_estimated_input_tokens = plan.estimated_input_tokens
-        query_log.context_budget_overflow = plan.overflow
-        query_log.context_budget_reason_codes = list(plan.reason_codes)
-        query_log.context_query_allocated_tokens = plan.query_tokens
-        query_log.context_query_used_tokens = plan.query_tokens
-        query_log.context_output_allocated_tokens = plan.output_reserve_tokens
-        if query_log.context_memory_allocated_tokens == 0:
-            query_log.context_memory_allocated_tokens = plan.memory_budget_tokens
-        if query_log.context_memory_used_tokens == 0:
-            query_log.context_memory_used_tokens = plan.memory_tokens
-        if query_log.context_evidence_allocated_tokens == 0:
-            query_log.context_evidence_allocated_tokens = plan.evidence_budget_tokens
-        _finish_span(
-            sink,
-            request_id=request_id,
-            name="context.budget.shadow",
-            start_ts=start_ts,
-            started=started,
-            attributes={
-                "schema_version": plan.schema_version,
-                "shadow": plan.shadow,
-                "query_type": plan.query_type,
-                "model_context_limit_tokens": plan.model_context_limit_tokens,
-                "output_reserve_tokens": plan.output_reserve_tokens,
-                "safety_margin_tokens": plan.safety_margin_tokens,
-                "available_input_tokens": plan.available_input_tokens,
-                "query_tokens": plan.query_tokens,
-                "memory_tokens": plan.memory_tokens,
-                "memory_budget_tokens": plan.memory_budget_tokens,
-                "evidence_budget_tokens": plan.evidence_budget_tokens,
-                "configured_evidence_budget_tokens": (plan.configured_evidence_budget_tokens),
-                "estimated_input_tokens": plan.estimated_input_tokens,
-                "selected_memory_turns": plan.selected_memory_turns,
-                "dropped_memory_turns": plan.dropped_memory_turns,
-                "overflow": plan.overflow,
-                "reason_codes": ",".join(plan.reason_codes),
-            },
-            release_id=release_id,
-        )
-    except Exception as exc:
-        _finish_span(
-            sink,
-            request_id=request_id,
-            name="context.budget.shadow",
-            start_ts=start_ts,
-            started=started,
-            attributes={
-                "shadow": True,
-                "error_type": type(exc).__name__,
-            },
-            release_id=release_id,
-            status="error",
-        )
-    return None
-
-
 def _generation_config() -> Mapping[str, Any]:
     try:
         return get_app_config().generation
@@ -2532,49 +2111,6 @@ def _memory_token_budget(config: Mapping[str, Any]) -> int:
     except (TypeError, ValueError, OverflowError):
         return 4000
     return parsed if parsed > 0 else 4000
-
-
-def _record_context_quality_trace(
-    sink: ObservabilitySink,
-    *,
-    query_log: _QueryLogState,
-    request_id: str,
-    release_id: str | None,
-) -> None:
-    """Record only bounded rollout/budget diagnostics after final answer use."""
-
-    if not query_log.context_rollout_mode:
-        return
-    started, start_ts = _start_span()
-    _finish_span(
-        sink,
-        request_id=request_id,
-        name="context.quality.cutover",
-        start_ts=start_ts,
-        started=started,
-        attributes={
-            "rollout_mode": query_log.context_rollout_mode,
-            "selected_assembly": query_log.context_selected_assembly,
-            "canary_bucket": query_log.context_rollout_bucket,
-            "quality_gate_id": query_log.context_quality_gate_id,
-            "quality_gate_passed": query_log.context_quality_gate_passed,
-            "fallback": query_log.context_rollout_fallback,
-            "rollout_reason_codes": ",".join(query_log.context_rollout_reason_codes),
-            "query_allocated_tokens": query_log.context_query_allocated_tokens,
-            "query_used_tokens": query_log.context_query_used_tokens,
-            "memory_allocated_tokens": query_log.context_memory_allocated_tokens,
-            "memory_used_tokens": query_log.context_memory_used_tokens,
-            "memory_dropped_blocks": query_log.context_memory_dropped_blocks,
-            "memory_drop_reason_codes": ",".join(query_log.context_memory_drop_reason_codes),
-            "evidence_allocated_tokens": (query_log.context_evidence_allocated_tokens),
-            "evidence_used_tokens": query_log.context_evidence_used_tokens,
-            "evidence_dropped_blocks": query_log.context_evidence_dropped_blocks,
-            "evidence_drop_reason_codes": ",".join(query_log.context_evidence_drop_reason_codes),
-            "output_allocated_tokens": query_log.context_output_allocated_tokens,
-            "output_used_tokens": query_log.context_output_used_tokens,
-        },
-        release_id=release_id,
-    )
 
 
 def _start_span() -> tuple[float, str]:

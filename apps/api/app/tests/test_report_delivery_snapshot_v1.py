@@ -1,16 +1,23 @@
 from __future__ import annotations
 
 import pytest
+from pydantic import ValidationError
 
 from app.application.answer_view_projector_v1 import DeterministicAnswerViewProjectorV1
 from app.application.report_delivery_snapshot_v1 import (
     REPORT_DELIVERY_SNAPSHOT_V1,
+    REPORT_DELIVERY_SNAPSHOT_V2,
     ReportDeliveryProjectionError,
     ReportDeliverySnapshotProjectorV1,
 )
 from app.application.report_service import ReportService
 from app.domain.agent_run.answer_view_model import AnswerViewModelV1
 from app.domain.agent_run.delivery_ports import ReportDeliverySnapshotProjectorPort
+from app.domain.query_routing.hashing import canonical_sha256
+from app.domain.reporting.snapshot import ReportNarrativeSnapshotV1, ReportSnapshot
+from app.domain.reporting.snapshot import report_governance_snapshot, snapshot_content_hash
+from app.infrastructure.persistence.db import init_db, make_engine, make_session_factory
+from app.infrastructure.persistence.sqlite_report_store import SqliteReportStore
 from app.tests.test_delivery_planner_v1 import _delivery_case
 
 
@@ -55,6 +62,131 @@ def test_report_snapshot_projector_is_replaceable_deterministic_and_actor_bound(
     assert first.source_snapshot["projection_schema_version"] == REPORT_DELIVERY_SNAPSHOT_V1
     assert first.source_snapshot["answer_view_model_hash"] == view.content_hash
     assert first.source_snapshot["masking_basis"] == "inherited_from_answer_view"
+
+
+def test_governed_report_narratives_project_existing_claim_and_evidence_bindings() -> None:
+    view = _answer_view("analytics")
+    report = ReportDeliverySnapshotProjectorV1(
+        governed_narratives_enabled=True
+    ).project(
+        view,
+        created_by="owner-1",
+        created_by_role="analyst",
+    )
+
+    assert report.source_snapshot["projection_schema_version"] == REPORT_DELIVERY_SNAPSHOT_V2
+    assert report.narratives_snapshot
+    item = report.narratives_snapshot[0]
+    finding = next(
+        finding
+        for block in view.blocks
+        if block.kind == "key_findings"
+        for finding in block.items
+    )
+    assert item.body == finding.text
+    assert item.claim_ids == (finding.claim_id,)
+    assert item.citation_ids == finding.citation_ids
+    assert item.evidence_ids == tuple(
+        citation.evidence_id
+        for citation_id in finding.citation_ids
+        for citation in view.citations
+        if citation.citation_id == citation_id
+    )
+    if item.placement in {"performance", "dimension"}:
+        assert item.data_view_ids
+
+
+def test_governed_report_narratives_default_off_is_exact_rollback() -> None:
+    report = ReportDeliverySnapshotProjectorV1().project(
+        _answer_view("analytics"),
+        created_by="owner-1",
+        created_by_role="analyst",
+    )
+
+    assert report.narratives_snapshot == []
+    assert report.source_snapshot["projection_schema_version"] == REPORT_DELIVERY_SNAPSHOT_V1
+    legacy_governance = {
+        "plans_snapshot": report.plans_snapshot,
+        "detail_projection": report.detail_projection,
+        "source_snapshot": report.source_snapshot,
+        "metric_versions": report.metric_versions,
+        "trace_id": report.trace_id,
+    }
+    assert report_governance_snapshot(report) == legacy_governance
+    assert report.content_hash == snapshot_content_hash(
+        report.metrics_snapshot,
+        report.charts_snapshot,
+        report.tables_snapshot,
+        report.narrative,
+        legacy_governance,
+    )
+
+
+def test_report_snapshot_rejects_narrative_outside_its_citation_evidence_catalog() -> None:
+    report = ReportDeliverySnapshotProjectorV1(
+        governed_narratives_enabled=True
+    ).project(
+        _answer_view("analytics"),
+        created_by="owner-1",
+        created_by_role="analyst",
+    )
+    payload = report.model_dump(mode="python")
+    payload["narratives_snapshot"] = [
+        ReportNarrativeSnapshotV1(
+            narrative_id="cross-report-narrative",
+            placement="executive",
+            title="不应进入报告",
+            body="该文字引用了当前报告之外的证据。",
+            claim_text_hash=canonical_sha256(
+                {"claim_id": "claim-outside", "text": "该文字引用了当前报告之外的证据。"}
+            ),
+            claim_ids=("claim-outside",),
+            citation_ids=("citation-outside",),
+            evidence_ids=("evidence-outside",),
+        ).model_dump(mode="python")
+    ]
+
+    with pytest.raises(
+        ValidationError,
+        match="citations must resolve exactly to its Evidence IDs",
+    ):
+        ReportSnapshot.model_validate(payload)
+
+
+def test_report_snapshot_rejects_tampered_narrative_claim_text() -> None:
+    report = ReportDeliverySnapshotProjectorV1(
+        governed_narratives_enabled=True
+    ).project(
+        _answer_view("analytics"),
+        created_by="owner-1",
+        created_by_role="analyst",
+    )
+    payload = report.model_dump(mode="python")
+    payload["narratives_snapshot"][0]["body"] = "被篡改的正文"
+
+    with pytest.raises(ValidationError, match="Claim text hash mismatch"):
+        ReportSnapshot.model_validate(payload)
+
+
+def test_typed_narratives_survive_sqlite_round_trip(tmp_path) -> None:
+    report = ReportDeliverySnapshotProjectorV1(
+        governed_narratives_enabled=True
+    ).project(
+        _answer_view("analytics"),
+        created_by="owner-1",
+        created_by_role="analyst",
+    )
+    engine = make_engine(f"sqlite:///{(tmp_path / 'narratives.db').as_posix()}")
+    init_db(engine)
+    store = SqliteReportStore(make_session_factory(engine))
+
+    store.save_snapshot(report)
+    restored = store.get_snapshot(report.report_id)
+
+    assert restored == report
+    assert restored is not None
+    assert restored.narratives_snapshot == report.narratives_snapshot
+    assert restored.content_hash == report.content_hash
 
 
 def test_report_snapshot_inherits_masked_cells_without_raw_value_recovery() -> None:
@@ -141,3 +273,63 @@ def test_report_service_persists_projection_without_calling_analytics() -> None:
 
     assert store.saved == snapshot
     assert snapshot.release_id == "release-d6"
+
+
+def test_report_service_reuses_exact_snapshot_on_idempotent_retry() -> None:
+    class Store:
+        saved = None
+
+        def save_snapshot(self, snapshot):
+            if self.saved is not None:
+                raise ValueError("report snapshot already exists")
+            self.saved = snapshot
+            return snapshot
+
+        def get_snapshot(self, report_id):
+            assert self.saved.report_id == report_id
+            return self.saved
+
+    store = Store()
+    service = ReportService(
+        store,
+        delivery_snapshot_projector=ReportDeliverySnapshotProjectorV1(),
+        release_id="release-d6",
+    )
+    view = _answer_view()
+
+    first = service.save_from_answer_view(
+        view,
+        created_by="owner-1",
+        created_by_role="analyst",
+    )
+    second = service.save_from_answer_view(
+        view,
+        created_by="owner-1",
+        created_by_role="analyst",
+    )
+
+    assert second == first
+
+
+def test_report_service_rejects_same_id_with_different_content() -> None:
+    class Store:
+        existing = None
+
+        def save_snapshot(self, snapshot):
+            self.existing = snapshot.model_copy(update={"content_hash": "f" * 64})
+            raise ValueError("report snapshot already exists")
+
+        def get_snapshot(self, _report_id):
+            return self.existing
+
+    service = ReportService(
+        Store(),
+        delivery_snapshot_projector=ReportDeliverySnapshotProjectorV1(),
+    )
+
+    with pytest.raises(ValueError, match="identity conflict"):
+        service.save_from_answer_view(
+            _answer_view(),
+            created_by="owner-1",
+            created_by_role="analyst",
+        )

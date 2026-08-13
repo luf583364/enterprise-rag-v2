@@ -31,6 +31,7 @@ _STAGE_MESSAGES: dict[IngestionStatus, str] = {
     IngestionStatus.parsing: "parsing document",
     IngestionStatus.chunked: "chunking text and tables",
     IngestionStatus.indexed: "indexing vectors and table facts",
+    IngestionStatus.pending_activation: "indexed and verified; waiting for index activation",
     IngestionStatus.ready: "ingestion complete",
     IngestionStatus.needs_ocr: "needs OCR — parsing could not extract text",
     IngestionStatus.failed: "ingestion failed",
@@ -63,6 +64,7 @@ async def upload_document(
     duplicate = container.jobs.find_by_content_hash(kb_id, content_hash)
     if duplicate is not None:
         raise _duplicate_content(duplicate)
+    knowledge_metadata = _knowledge_metadata(knowledge_metadata_json)
 
     file_id = uuid.uuid4().hex
     path = container.file_store.save(kb_id, file_id, content, suffix=validation.suffix)
@@ -74,7 +76,7 @@ async def upload_document(
         file_name=validation.file_name,
         content_type=validation.content_type,
         content_hash=content_hash,
-        knowledge_metadata=_knowledge_metadata(knowledge_metadata_json),
+        knowledge_metadata=knowledge_metadata,
     )
 
     return _start_ingest(container, job, str(path), doc_company, async_mode, background_tasks)
@@ -134,12 +136,34 @@ async def replace_file(
     if current.content_hash == content_hash:
         raise _duplicate_content(current, message="内容与现有文件一致，无需替换")
 
-    collection = container.ingestion_service.collection_for_kb(kb_id)
-    container.vector_store.delete_by_file(collection, file_id)
-    container.table_fact_repo.delete_by_file(file_id)
-    container.file_quality_stats.pop(file_id, None)
+    ingestion_collection = container.ingestion_service.collection_for_kb(kb_id)
+    query_collection = str(container.collection_for_kb(kb_id))
+    if ingestion_collection != query_collection:
+        raise HTTPException(
+            status_code=409,
+            detail={
+                "code": "replacement_requires_active_index_rebuild",
+                "message": (
+                    "this knowledge base writes to a staging index; replace the file "
+                    "through an active index rebuild so raw evidence and citations activate together"
+                ),
+                "file_id": file_id,
+            },
+        )
+
+    knowledge_metadata = (
+        _knowledge_metadata(knowledge_metadata_json)
+        if knowledge_metadata_json is not None
+        else dict(current.knowledge_metadata)
+    )
+
     enabled = current.enabled
-    container.file_store.delete(kb_id, file_id)
+    old_path = container.file_store.path_for_file(kb_id, file_id)
+    old_content = container.file_store.read(kb_id, file_id)
+    old_suffix = old_path.suffix if old_path is not None else ""
+    old_quality = container.file_quality_stats.get(file_id)
+    if old_content is None:
+        raise HTTPException(status_code=409, detail="existing raw file is unavailable")
     path = container.file_store.save(kb_id, file_id, content, suffix=validation.suffix)
     container.file_store.set_enabled(kb_id, file_id, enabled)
 
@@ -150,15 +174,41 @@ async def replace_file(
         file_name=current.file_name,
         content_type=validation.content_type,
         content_hash=content_hash,
-        knowledge_metadata=(
-            _knowledge_metadata(knowledge_metadata_json)
-            if knowledge_metadata_json is not None
-            else dict(current.knowledge_metadata)
-        ),
+        knowledge_metadata=knowledge_metadata,
         enabled=enabled,
         created_at=current.created_at,
     )
-    return _start_ingest(container, job, str(path), doc_company, async_mode, background_tasks)
+    if async_mode:
+        # Replacement rollback must finish before the response can claim a new
+        # version. Keep replacement synchronous; ordinary new uploads still
+        # retain the existing async mode.
+        async_mode = False
+    result = _start_ingest(container, job, str(path), doc_company, async_mode, background_tasks)
+    if result.status not in {IngestionStatus.ready, IngestionStatus.pending_activation}:
+        # Operate on the exact candidate path. ``FileStore.delete`` resolves
+        # the first matching suffix and is therefore ambiguous while old and
+        # replacement files coexist during a cross-suffix transaction.
+        path.unlink(missing_ok=True)
+        container.file_store.save(kb_id, file_id, old_content, suffix=old_suffix)
+        container.file_store.set_enabled(kb_id, file_id, enabled)
+        container.jobs[current.job_id] = current
+        if old_quality is not None:
+            container.file_quality_stats[file_id] = old_quality
+        else:
+            container.file_quality_stats.pop(file_id, None)
+        raise HTTPException(
+            status_code=409,
+            detail={
+                "code": "replacement_ingestion_failed",
+                "message": "replacement was rejected; the previous file version was restored",
+                "file_id": file_id,
+                "failed_status": result.status.value,
+                "reason": result.error or "replacement ingestion did not become queryable",
+            },
+        )
+    if old_suffix and old_suffix != validation.suffix:
+        old_path.unlink(missing_ok=True)
+    return result
 
 
 def _start_ingest(

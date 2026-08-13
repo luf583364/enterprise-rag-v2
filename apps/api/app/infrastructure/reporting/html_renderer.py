@@ -31,21 +31,16 @@ class HtmlDimensionSection:
     subtitle: str
     charts: tuple[HtmlChartView, ...]
     tables: tuple[RenderTable, ...]
+    narratives: tuple[HtmlNarrativeBlock, ...]
 
 
 @dataclass(frozen=True)
-class HtmlObservation:
-    label: str
-    fact: str
-    evidence: str
+class HtmlNarrativeBlock:
+    """An already-verified narrative copied from the frozen snapshot."""
 
-
-@dataclass(frozen=True)
-class HtmlFollowUp:
-    priority: str
-    fact: str
-    evidence: str
-    confirmation: str
+    title: str
+    body: str
+    evidence: str | None
 
 
 @dataclass(frozen=True)
@@ -61,9 +56,11 @@ class HtmlNarrativeView:
     supporting_kpis: tuple[Any, ...]
     change_facts: tuple[str, ...]
     trend_charts: tuple[HtmlChartView, ...]
+    trend_tables: tuple[RenderTable, ...]
     dimension_sections: tuple[HtmlDimensionSection, ...]
-    observations: tuple[HtmlObservation, ...]
-    follow_ups: tuple[HtmlFollowUp, ...]
+    executive_narratives: tuple[HtmlNarrativeBlock, ...]
+    performance_narratives: tuple[HtmlNarrativeBlock, ...]
+    governance_narratives: tuple[HtmlNarrativeBlock, ...]
     source_query_ids: tuple[str, ...]
     page_numbers: dict[str, int]
     page_count: int
@@ -199,26 +196,38 @@ def _narrative_view(
     supporting_kpis = kpis[4:]
     changes = tuple(_comparison_fact(kpi) for kpi in kpis if _comparison_fact(kpi))
     trend_charts = tuple(chart for chart in chart_views if _chart_kind(chart) == "line")
+    paired_trend_table_ids = {
+        chart.fallback_table.table_id
+        for chart in trend_charts
+        if chart.fallback_table is not None
+    }
+    trend_tables = tuple(
+        table
+        for table in tables
+        if table.table_id in paired_trend_table_ids
+        or _label_matches(
+            f"{table.table_id} {table.title}",
+            ("trend", "momentum", "趋势", "时间", "月度"),
+        )
+    )[:2]
     structural_charts = tuple(
         chart for chart in chart_views if _chart_kind(chart) in {"bar", "pie"}
     )
-    dimension_sections = _dimension_sections(structural_charts, tables)
-    observations = _observations(model, chart_views, tables)
-    follow_ups = _follow_ups(model)
+    structural_tables = tuple(table for table in tables if table not in trend_tables)
+    narratives = _report_narratives(model)
+    dimension_sections = _dimension_sections(
+        structural_charts,
+        structural_tables,
+        narratives=narratives,
+    )
 
-    keys = ["executive"]
-    if kpis:
-        keys.append("kpis")
-    if trend_charts:
-        keys.append("momentum")
+    keys = ["cover", "executive"]
+    if kpis or trend_charts or trend_tables:
+        keys.append("performance")
     keys.extend(section.key for section in dimension_sections)
-    if observations:
-        keys.append("observations")
-    if follow_ups:
-        keys.append("followups")
     if model.detail.available:
         keys.append("detail")
-    keys.extend(("methodology", "lineage"))
+    keys.append("governance")
     page_numbers = {key: index for index, key in enumerate(keys, start=1)}
 
     source_refs = tuple(model.lineage.source_query_ids)
@@ -234,9 +243,11 @@ def _narrative_view(
         supporting_kpis=supporting_kpis,
         change_facts=changes,
         trend_charts=trend_charts,
+        trend_tables=trend_tables,
         dimension_sections=dimension_sections,
-        observations=observations,
-        follow_ups=follow_ups,
+        executive_narratives=narratives.get("executive", ()),
+        performance_narratives=narratives.get("performance", ()),
+        governance_narratives=narratives.get("governance", ()),
         source_query_ids=source_refs,
         page_numbers=page_numbers,
         page_count=len(keys),
@@ -262,6 +273,8 @@ def _unit(kpi: Any) -> str:
 def _dimension_sections(
     charts: tuple[HtmlChartView, ...],
     tables: tuple[RenderTable, ...],
+    *,
+    narratives: dict[str, tuple[HtmlNarrativeBlock, ...]],
 ) -> tuple[HtmlDimensionSection, ...]:
     """Group pages by the names supplied by the frozen snapshot.
 
@@ -300,6 +313,12 @@ def _dimension_sections(
         else:
             selected_charts = tuple(remaining_charts)
             selected_tables = tuple(remaining_tables)
+        bound_narratives = tuple(
+            item
+            for table in selected_tables
+            for item in narratives.get(f"dimension:{_group_id(table.table_id)}", ())
+        )
+        section_narratives = tuple(dict.fromkeys((*narratives.get(key, ()), *bound_narratives)))
         if selected_charts or selected_tables:
             sections.append(
                 HtmlDimensionSection(
@@ -308,6 +327,7 @@ def _dimension_sections(
                     subtitle=subtitle,
                     charts=selected_charts[:2],
                     tables=selected_tables[:2],
+                    narratives=section_narratives,
                 )
             )
     return tuple(sections)
@@ -318,61 +338,36 @@ def _label_matches(label: str, tokens: tuple[str, ...]) -> bool:
     return any(token.lower() in lowered for token in tokens)
 
 
-def _observations(
+def _group_id(render_id: str) -> str:
+    head, separator, tail = render_id.rpartition("-")
+    return head if separator and tail.isdigit() else render_id
+
+
+def _report_narratives(
     model: ReportRenderModel,
-    charts: list[HtmlChartView],
-    tables: tuple[RenderTable, ...],
-) -> tuple[HtmlObservation, ...]:
-    raw = model.lineage.source_snapshot.get("anomaly_observations")
-    items: list[HtmlObservation] = []
-    if isinstance(raw, list):
-        for index, item in enumerate(raw, start=1):
-            if isinstance(item, dict) and item.get("fact"):
-                items.append(
-                    HtmlObservation(
-                        label=str(item.get("label") or f"观察 {index}"),
-                        fact=str(item["fact"]),
-                        evidence=str(item.get("evidence") or "快照已记录的观察"),
-                    )
-                )
-    for chart in charts:
-        if chart.warning:
-            items.append(
-                HtmlObservation(
-                    label="图表渲染提示",
-                    fact=chart.warning,
-                    evidence=f"冻结图表：{chart.title}",
-                )
-            )
-    for table in tables:
-        if table.render_warning:
-            items.append(
-                HtmlObservation(
-                    label="表格数据提示",
-                    fact=table.render_warning,
-                    evidence=f"冻结表：{table.title}",
-                )
-            )
-    return tuple(items[:6])
+) -> dict[str, tuple[HtmlNarrativeBlock, ...]]:
+    """Project optional delivery prose without deriving any new claims.
 
+    The renderer consumes only typed ``ReportNarrativeSnapshotV1`` values that
+    were frozen by Delivery. It never reads a free-form lineage dictionary or
+    turns missing data, internal tasks, or raw values into prose.
+    """
 
-def _follow_ups(model: ReportRenderModel) -> tuple[HtmlFollowUp, ...]:
-    raw = model.lineage.source_snapshot.get("management_follow_ups")
-    if not isinstance(raw, list):
-        return ()
-    result: list[HtmlFollowUp] = []
-    for item in raw:
-        if not isinstance(item, dict) or not item.get("fact") or not item.get("confirmation"):
+    grouped: dict[str, list[HtmlNarrativeBlock]] = {}
+    for item in model.narratives:
+        key = (
+            f"dimension:{item.data_view_ids[0]}"
+            if item.placement == "dimension"
+            else item.placement
+        )
+        bucket = grouped.setdefault(key, [])
+        if len(bucket) >= 2:
             continue
-        priority = str(item.get("priority") or "待确认")
-        if priority not in {"高", "中", "低", "待确认"}:
-            priority = "待确认"
-        result.append(
-            HtmlFollowUp(
-                priority=priority,
-                fact=str(item["fact"]),
-                evidence=str(item.get("evidence") or "快照已记录的事实"),
-                confirmation=str(item["confirmation"]),
+        bucket.append(
+            HtmlNarrativeBlock(
+                title=item.title,
+                body=item.body,
+                evidence=" + ".join(item.citation_ids),
             )
         )
-    return tuple(result[:8])
+    return {key: tuple(value) for key, value in grouped.items()}

@@ -23,18 +23,14 @@ export type OperationStageStatus =
   | "failed"
   | "rejected"
   | "clarification_required"
-  | "shadow_only"
   | "not_recorded"
   | "not_applicable";
-export type OperationStageAuthority = "primary" | "shadow" | "legacy" | "none";
+export type OperationStageAuthority = "primary" | "legacy" | "none";
 export type OperationSourceKind =
   | "query_log"
   | "audit"
   | "runtime_span"
-  | "evidence_store"
-  | "execution_evidence_comparison"
-  | "analysis_shadow"
-  | "delivery_shadow";
+  | "evidence_store";
 export type OperationArtifactType =
   | "query_envelope"
   | "route_plan"

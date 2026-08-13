@@ -8,10 +8,10 @@ function child(path: string): RouteRecordRaw | undefined {
 }
 
 describe("运行观测路由", () => {
-  it("注册精简后的四个常驻页面", () => {
+  it("注册精简后的三个常驻页面", () => {
     expect(
-      ["overview", "traces", "bad-cases", "evaluations"].map((path) => child(path)?.meta?.title),
-    ).toEqual(["运行总览", "请求诊断", "问题闭环", "评测中心"]);
+      ["overview", "traces", "bad-cases"].map((path) => child(path)?.meta?.title),
+    ).toEqual(["运行总览", "请求诊断", "问题闭环"]);
   });
 
   it("把真实治理页面放入系统治理二级导航", () => {
@@ -30,24 +30,14 @@ describe("运行观测路由", () => {
     }
   });
 
-  it("将被合并的评测旧地址重定向到评测中心", () => {
-    expect(child("experiments")?.redirect).toBe("/admin/evaluations");
-    expect(child("retrieval-analysis")?.redirect).toEqual({
-      path: "/admin/evaluations",
-      query: { view: "retrieval" },
-    });
-    expect(child("model-experiments")?.redirect).toEqual({
-      path: "/admin/evaluations",
-      query: { view: "model" },
-    });
-  });
-
   it("个人中心不要求管理员权限且不显示管理二级栏", () => {
     expect(child("profile")?.meta?.requiresAdmin).toBe(false);
     expect(child("profile")?.meta?.hideConsoleSidebar).toBe(true);
   });
 
-  it("旧系统设置地址确定性进入系统治理", () => {
-    expect(child("settings")?.redirect).toBe("/admin/datasources");
+  it("不再保留历史地址重定向", () => {
+    for (const path of ["datasets", "experiments", "retrieval-analysis", "settings"]) {
+      expect(child(path)).toBeUndefined();
+    }
   });
 });

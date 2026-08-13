@@ -40,6 +40,22 @@ def test_state_machine_happy_path():
     assert job.status is IngestionStatus.ready
 
 
+def test_pending_activation_is_terminal_and_not_ready():
+    job = _job()
+    for target in (
+        IngestionStatus.parsing,
+        IngestionStatus.chunked,
+        IngestionStatus.indexed,
+        IngestionStatus.pending_activation,
+    ):
+        job.transition_to(target)
+
+    assert job.status is IngestionStatus.pending_activation
+    assert job.progress == 100
+    with pytest.raises(IllegalTransition):
+        job.transition_to(IngestionStatus.ready)
+
+
 def test_state_machine_rejects_illegal_skip():
     job = _job()
     with pytest.raises(IllegalTransition):

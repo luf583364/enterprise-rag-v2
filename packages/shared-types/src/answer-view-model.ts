@@ -35,6 +35,7 @@ export interface KeyFindingItemV1 {
   statement_kind: "fact" | "calculation" | "comparison" | "inference" | "recommendation";
   claim_id: string;
   citation_ids: string[];
+  evidence_ids: string[];
 }
 export interface KeyFindingsBlockV1 extends BaseAnswerBlockV1 {
   kind: "key_findings";

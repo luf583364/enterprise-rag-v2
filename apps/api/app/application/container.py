@@ -15,7 +15,6 @@ from uuid import uuid4
 
 from app.application.answer_service import AnswerService
 from app.application.business_service import BusinessService, resolve_source_reference_date
-from app.application.context_quality_cutover import ContextQualityCutover
 from app.application.db_service import DbService
 from app.application.delivery_planner import DeliveryPlanner
 from app.application.evidence_assembler import EvidenceAssembler
@@ -27,6 +26,7 @@ from app.application.operation_snapshot_service import OperationSnapshotService
 from app.application.outbox_worker import drain
 from app.application.plan_executor import PlanExecutor
 from app.application.report_service import ReportService, SmokeAnalyticsPlanExecutor
+from app.application.report_delivery_snapshot_v1 import ReportDeliverySnapshotProjectorV1
 from app.application.verified_snapshot_builder import VerifiedSnapshotBuilder
 from app.application.report_render_service import ReportRenderService
 from app.application.retrieval_service import RetrievalService
@@ -35,7 +35,6 @@ from app.core.app_config import get_app_config
 from app.core.config import FeatureFlags, get_settings
 from app.domain.db.catalog import build_query_catalog
 from app.infrastructure.ocr.factory import build_parser_router
-from app.infrastructure.persistence.experiment_store import InMemoryExperimentStore
 from app.infrastructure.reporting.html_renderer import HtmlReportRenderer
 from app.infrastructure.reporting.pdf_renderer import PdfReportRenderer
 from app.domain.ingestion.job_store import InMemoryIngestionJobStore
@@ -120,9 +119,6 @@ def validate_query_routing_runtime_dependencies(
 ) -> None:
     """Fail before provider construction when a QR rollout combination is unsafe."""
 
-    if flags.analysis_shadow_review_v1 and persistence_backend != "sqlite":
-        raise RuntimeError("Analysis Shadow review requires SQLite persistence")
-
     if flags.document_rag_primary_v1:
         primary_requirements = {
             "analysis_directive_v1": flags.analysis_directive_v1,
@@ -159,7 +155,7 @@ def validate_query_routing_runtime_dependencies(
         if missing:
             raise RuntimeError(f"pending route state missing dependencies: {','.join(missing)}")
 
-    if flags.route_plan_shadow or flags.route_plan_v1:
+    if flags.route_plan_v1:
         route_requirements = {
             "authorized_scope_grant": flags.authorized_scope_grant,
             "conversation_memory_actions": flags.conversation_memory_actions,
@@ -172,8 +168,6 @@ def validate_query_routing_runtime_dependencies(
             raise RuntimeError(f"RoutePlan runtime missing dependencies: {','.join(missing)}")
     if flags.route_plan_v1 and not flags.pending_route_state:
         raise RuntimeError("RoutePlan main path requires bounded pending route state")
-    if flags.route_plan_shadow and not flags.observability:
-        raise RuntimeError("RoutePlan shadow requires observability")
     if flags.analysis_directive_v1:
         directive_requirements = {
             "goal_routing_v1": flags.goal_routing_v1,
@@ -195,74 +189,20 @@ def validate_query_routing_runtime_dependencies(
                 "dynamic KB scope catalog missing dependencies: " + ",".join(missing)
             )
 
-    if flags.execution_evidence_comparison:
-        if persistence_backend != "sqlite":
-            raise RuntimeError("Execution/Evidence comparison requires SQLite persistence")
-        comparison_requirements = {
-            "observability": flags.observability,
-            "trace_lineage": flags.trace_lineage,
-        }
-        missing = sorted(name for name, enabled in comparison_requirements.items() if not enabled)
-        if missing:
-            raise RuntimeError(
-                "Execution/Evidence comparison missing dependencies: " + ",".join(missing)
-            )
-
-    if flags.execution_evidence_shadow:
-        shadow_requirements = {
-            "authorized_scope_grant": flags.authorized_scope_grant,
-            "execution_evidence_comparison": flags.execution_evidence_comparison,
-            "observability": flags.observability,
-            "query_envelope_v1": flags.query_envelope_v1,
-            "route_plan_v1": flags.route_plan_v1,
-            "trace_lineage": flags.trace_lineage,
-        }
-        missing = sorted(name for name, enabled in shadow_requirements.items() if not enabled)
-        if missing:
-            raise RuntimeError(
-                "Execution/Evidence Shadow missing dependencies: " + ",".join(missing)
-            )
-        if persistence_backend != "sqlite":
-            raise RuntimeError("Execution/Evidence Shadow requires SQLite persistence")
-    if flags.analysis_shadow_v1:
-        analysis_shadow_requirements = {
-            "execution_evidence_shadow": flags.execution_evidence_shadow,
-            "execution_evidence_comparison": flags.execution_evidence_comparison,
-            "observability": flags.observability,
-            "route_plan_v1": flags.route_plan_v1,
-            "trace_lineage": flags.trace_lineage,
-        }
-        missing = sorted(
-            name for name, enabled in analysis_shadow_requirements.items() if not enabled
-        )
-        if missing:
-            raise RuntimeError("Analysis Shadow missing dependencies: " + ",".join(missing))
-        if persistence_backend != "sqlite":
-            raise RuntimeError("Analysis Shadow requires SQLite persistence")
-    if flags.analysis_shadow_review_v1:
-        analysis_review_requirements = {
-            "analysis_shadow_v1": flags.analysis_shadow_v1,
-            "observability": flags.observability,
-        }
-        missing = sorted(
-            name for name, enabled in analysis_review_requirements.items() if not enabled
-        )
-        if missing:
-            raise RuntimeError("Analysis Shadow review missing dependencies: " + ",".join(missing))
     if flags.delivery_view_model_v1:
         delivery_requirements = {
             "analysis_directive_v1": flags.analysis_directive_v1,
-            "analysis_runtime": (
-                flags.analysis_shadow_v1 or flags.document_rag_primary_v1
-            ),
+            "analysis_runtime": flags.document_rag_primary_v1,
         }
-        if flags.analysis_shadow_v1:
-            delivery_requirements["observability"] = flags.observability
         missing = sorted(name for name, enabled in delivery_requirements.items() if not enabled)
         if missing:
             raise RuntimeError("Delivery View Model missing dependencies: " + ",".join(missing))
     if flags.delivery_view_sse_v1 and not flags.delivery_view_model_v1:
         raise RuntimeError("Delivery View SSE missing dependencies: delivery_view_model_v1")
+    if flags.governed_report_narratives_v1 and not flags.delivery_view_model_v1:
+        raise RuntimeError(
+            "Governed report narratives missing dependencies: delivery_view_model_v1"
+        )
 
 
 class Container:
@@ -293,7 +233,6 @@ class Container:
         # are skeletons until Codex lands P0-1; flipping the flag before
         # that raises NotImplementedError by design (loud, not silent).
         if settings.persistence_backend == "sqlite":
-            from app.infrastructure.persistence.experiment_store import SqliteExperimentStore
             from app.infrastructure.persistence.sqlite_badcase import SqliteBadCaseStore
             from app.infrastructure.persistence.sqlite_registry import (
                 SqliteIngestionJobStore,
@@ -321,7 +260,6 @@ class Container:
             self.badcase_store = SqliteBadCaseStore(session_factory)
             self.jobs = SqliteIngestionJobStore(session_factory)
             self.file_quality_stats = SqliteQualityStatsStore(session_factory)
-            self.experiment_store = SqliteExperimentStore(session_factory)
         else:
             session_factory = None
             self.state_sessions = None
@@ -334,7 +272,6 @@ class Container:
             self.badcase_store = BadCaseStore()
             self.jobs = InMemoryIngestionJobStore()
             self.file_quality_stats = {}
-            self.experiment_store = InMemoryExperimentStore()
 
         self._replay_store = None
         self.replay_capture_service = None
@@ -363,31 +300,6 @@ class Container:
             )
             self.replay_access_service = ReplayAccessService(self._replay_store)
 
-        (
-            self.execution_evidence_comparison_store,
-            self.execution_evidence_comparison_service,
-        ) = build_execution_evidence_comparison_runtime(
-            enabled=settings.flags.execution_evidence_comparison,
-            session_factory=session_factory,
-            replay_access=self.replay_access_service,
-            retention_days=settings.execution_evidence_comparison_retention_days,
-        )
-        (
-            self.analysis_shadow_comparison_store,
-            self.analysis_shadow_comparison_service,
-        ) = build_analysis_shadow_comparison_runtime(
-            enabled=settings.flags.analysis_shadow_v1,
-            session_factory=session_factory,
-        )
-        (
-            self.analysis_shadow_review_store,
-            self.analysis_shadow_evaluation_service,
-        ) = build_analysis_shadow_evaluation_runtime(
-            enabled=settings.flags.analysis_shadow_review_v1,
-            comparison_store=self.analysis_shadow_comparison_store,
-            session_factory=session_factory,
-        )
-
         self.operation_snapshot_service = OperationSnapshotService(
             query_reader=self.observability_sink,
             audit_reader=(
@@ -397,8 +309,6 @@ class Container:
                 self.observability_sink if hasattr(self.observability_sink, "read_spans") else None
             ),
             evidence_reader=self.evidence_store,
-            comparison_reader=self.execution_evidence_comparison_store,
-            shadow_reader=self.analysis_shadow_comparison_store,
         )
 
         self.pending_route_store = None
@@ -463,9 +373,6 @@ class Container:
             identifier_hybrid_enabled=settings.flags.identifier_hybrid_retrieval,
         )
         self.generator = build_llm_generator(settings, app_config)
-        self.context_quality_cutover = (
-            ContextQualityCutover(settings) if settings.flags.context_quality_cutover else None
-        )
         agent_run_registry_path = Path(
             app_config.agent_run.get("registry_path")
             or Path(__file__).resolve().parents[2] / "config" / "agent_run_registry.example.yaml"
@@ -528,15 +435,13 @@ class Container:
             scope_registry_provider=self.scope_registry_provider,
         )
         self.route_plan_service = None
-        self.route_plan_shadow_compare = None
-        if settings.flags.route_plan_shadow or settings.flags.route_plan_v1:
+        if settings.flags.route_plan_v1:
             from app.application.route_plan_service import RoutePlanService
 
             route_plan_clarification, route_plan_pending_enabled = (
                 build_route_plan_clarification_runtime(
                     authoritative=self.route_clarification_service,
-                    shadow_enabled=settings.flags.route_plan_shadow,
-                    main_enabled=settings.flags.route_plan_v1,
+                    main_enabled=True,
                     max_attempts=settings.pending_route_max_attempts,
                     ttl_seconds=settings.pending_route_ttl_seconds,
                 )
@@ -548,16 +453,6 @@ class Container:
                 pending_enabled=route_plan_pending_enabled,
                 clock=lambda: datetime.now(UTC),
                 analysis_directive_enabled=settings.flags.analysis_directive_v1,
-            )
-        if settings.flags.route_plan_shadow:
-            from app.application.route_plan_shadow_compare import RoutePlanShadowCompare
-            from app.infrastructure.observability.route_comparison_store import (
-                JsonlRouteComparisonStore,
-            )
-
-            self.route_plan_shadow_compare = RoutePlanShadowCompare(
-                JsonlRouteComparisonStore(settings.observability_log_dir),
-                clock=lambda: datetime.now(UTC),
             )
         self.authorized_resource_routing_service = None
         if settings.flags.authorized_resource_routing:
@@ -678,46 +573,16 @@ class Container:
         # ExecutionResultBatch and never imports or calls tools/data providers.
         self.evidence_ingress = EvidenceAssembler(default_normalizer_registry())
         self.evidence_assembler = self.evidence_ingress
-        execution_evidence_runtime = build_execution_evidence_shadow_runtime(
-            enabled=settings.flags.execution_evidence_shadow,
-            comparison_service=self.execution_evidence_comparison_service,
-            evidence_assembler=self.evidence_ingress,
-            registry=self.agent_run_registry,
-            capability_csv=settings.execution_evidence_shadow_capabilities,
-            safe_db_slot_csv=settings.execution_evidence_shadow_safe_db_slots,
-            runtime_data_profile_id=str(app_config.analytics.get("source_profile") or "smoke"),
-            observability_sink=self.observability_sink,
-        )
-        self.execution_evidence_shadow = execution_evidence_runtime
         self.document_rag_primary_runtime = None
-        if settings.flags.analysis_shadow_v1:
-            if (
-                execution_evidence_runtime is None
-                or self.analysis_shadow_comparison_service is None
-            ):
-                raise RuntimeError("Analysis Shadow requires Execution/Evidence Shadow and Store")
-            from app.application.analysis_passive_shadow import AnalysisPassiveShadow
-            from app.application.analysis_shadow_runner import AnalysisShadowRunner
-
-            delivery_shadow = build_delivery_shadow_runtime(
-                enabled=settings.flags.delivery_view_model_v1,
-                observability_sink=self.observability_sink,
-            )
-            analysis_runtime = AnalysisPassiveShadow(
-                execution_evidence_shadow=execution_evidence_runtime,
-                runner=AnalysisShadowRunner(
-                    retention_days=settings.analysis_shadow_retention_days,
-                    max_claims=settings.analysis_shadow_max_claims,
-                    max_comparison_cells=(settings.analysis_shadow_max_comparison_cells),
-                    max_duration_ms=settings.analysis_shadow_max_duration_ms,
-                    delivery_shadow=delivery_shadow,
-                ),
-                comparison_service=self.analysis_shadow_comparison_service,
-            )
-            self.execution_evidence_shadow = analysis_runtime
         if settings.flags.document_rag_primary_v1:
             from app.application.analysis_passive_shadow import AnalysisPassiveShadow
             from app.application.analysis_shadow_runner import AnalysisShadowRunner
+            from app.application.answer_view_projector_v1 import (
+                DeterministicAnswerViewProjectorV1,
+            )
+            from app.application.delivery_planner_v1 import (
+                DeterministicDeliveryPlannerV1,
+            )
             from app.application.delivery_shadow_v1 import DeliveryShadowV1
             from app.application.document_rag_primary_runtime import (
                 DocumentRagPrimaryRuntime,
@@ -736,15 +601,16 @@ class Container:
             primary_analysis = AnalysisPassiveShadow(
                 execution_evidence_shadow=primary_execution_evidence,
                 runner=AnalysisShadowRunner(
-                    retention_days=settings.analysis_shadow_retention_days,
-                    max_claims=settings.analysis_shadow_max_claims,
-                    max_comparison_cells=settings.analysis_shadow_max_comparison_cells,
-                    max_duration_ms=settings.analysis_shadow_max_duration_ms,
                     delivery_shadow=DeliveryShadowV1(
-                        observability_sink=self.observability_sink
+                        observability_sink=self.observability_sink,
+                        planner=DeterministicDeliveryPlannerV1(
+                            report_runtime_enabled=settings.flags.governed_report_narratives_v1
+                        ),
+                        projector=DeterministicAnswerViewProjectorV1(
+                            report_runtime_enabled=settings.flags.governed_report_narratives_v1
+                        ),
                     ),
                 ),
-                comparison_service=None,
             )
             self.document_rag_primary_runtime = DocumentRagPrimaryRuntime(
                 primary_analysis
@@ -765,6 +631,9 @@ class Container:
             source_profile=str(app_config.analytics.get("source_profile") or "smoke"),
             source_name=str(app_config.analytics.get("source_name") or "Sales Smoke Dataset"),
             source_limitations=list(app_config.analytics.get("source_limitations") or []),
+            delivery_snapshot_projector=ReportDeliverySnapshotProjectorV1(
+                governed_narratives_enabled=settings.flags.governed_report_narratives_v1
+            ),
         )
         self.delivery_planner = DeliveryPlanner(report_service=self.report_service)
         self.report_render_service = ReportRenderService()
@@ -789,6 +658,7 @@ class Container:
             self.table_fact_repo,
             collection=_COLLECTION,
             collection_resolver=self.ingestion_collection_for_kb,
+            query_collection_resolver=self.collection_for_kb,
             mapping_resolution=self.mapping_resolution,
             markdown_structural_ingestion=settings.flags.markdown_structural_ingestion,
             markdown_chunk_target_chars=settings.markdown_chunk_target_chars,
@@ -829,188 +699,17 @@ class Container:
 def build_route_plan_clarification_runtime(
     *,
     authoritative: object | None,
-    shadow_enabled: bool,
     main_enabled: bool,
     max_attempts: int,
     ttl_seconds: int,
 ) -> tuple[object | None, bool]:
-    """Select authoritative or non-persisting clarification at the flag seam."""
+    """Expose only the authoritative bounded clarification runtime."""
 
     if main_enabled:
         if authoritative is None:
             raise RuntimeError("RoutePlan main path requires bounded pending route state")
         return authoritative, True
-    if not shadow_enabled:
-        return None, False
-
-    from app.application.route_clarification_service import RouteClarificationService
-    from app.infrastructure.persistence.non_persisting_pending_route_store import (
-        NonPersistingPendingRouteStore,
-    )
-
-    return (
-        RouteClarificationService(
-            NonPersistingPendingRouteStore(),
-            max_attempts=max_attempts,
-            ttl_seconds=ttl_seconds,
-        ),
-        True,
-    )
-
-
-def build_execution_evidence_comparison_runtime(
-    *,
-    enabled: bool,
-    session_factory,
-    replay_access: object | None,
-    retention_days: int,
-) -> tuple[object | None, object | None]:
-    """Construct the real EE-11 Store/service only at the enabled boundary."""
-
-    if not enabled:
-        return None, None
-    if session_factory is None:
-        raise RuntimeError(
-            "Execution/Evidence comparison requires an available SQLite session factory"
-        )
-    from app.application.execution_evidence_comparison_service import (
-        ExecutionEvidenceComparisonService,
-    )
-    from app.infrastructure.persistence.sqlite_execution_evidence_comparison_store import (
-        SqliteExecutionEvidenceComparisonStore,
-    )
-
-    store = SqliteExecutionEvidenceComparisonStore(session_factory)
-    return store, ExecutionEvidenceComparisonService(
-        store,
-        replay_access=replay_access,
-        retention_days=retention_days,
-    )
-
-
-def build_analysis_shadow_comparison_runtime(
-    *,
-    enabled: bool,
-    session_factory,
-) -> tuple[object | None, object | None]:
-    if not enabled:
-        return None, None
-    if session_factory is None:
-        raise RuntimeError(
-            "Analysis Shadow comparison requires an available SQLite session factory"
-        )
-    from app.application.analysis_shadow_comparison_service import (
-        AnalysisShadowComparisonService,
-    )
-    from app.infrastructure.persistence.sqlite_analysis_shadow_store import (
-        SqliteAnalysisShadowComparisonStore,
-    )
-
-    store = SqliteAnalysisShadowComparisonStore(session_factory)
-    return store, AnalysisShadowComparisonService(store)
-
-
-def build_analysis_shadow_evaluation_runtime(
-    *,
-    enabled: bool,
-    comparison_store,
-    session_factory,
-) -> tuple[object | None, object | None]:
-    if not enabled:
-        return None, None
-    if comparison_store is None or session_factory is None:
-        raise RuntimeError("Analysis Shadow evaluation requires Comparison Store and SQLite")
-    from app.application.analysis_shadow_evaluation_service import (
-        AnalysisShadowEvaluationService,
-    )
-    from app.infrastructure.persistence.sqlite_analysis_shadow_review_store import (
-        SqliteAnalysisShadowReviewStore,
-    )
-
-    review_store = SqliteAnalysisShadowReviewStore(session_factory)
-    return review_store, AnalysisShadowEvaluationService(
-        comparison_store,
-        review_store,
-    )
-
-
-def build_delivery_shadow_runtime(
-    *,
-    enabled: bool,
-    observability_sink,
-):
-    """Construct D3 only at the passive, payload-free observability seam."""
-
-    if not enabled:
-        return None
-    if observability_sink is None:
-        raise RuntimeError("Delivery View Model requires Observability")
-    from app.application.delivery_shadow_v1 import DeliveryShadowV1
-
-    return DeliveryShadowV1(observability_sink=observability_sink)
-
-
-def build_execution_evidence_shadow_runtime(
-    *,
-    enabled: bool,
-    comparison_service,
-    evidence_assembler: EvidenceAssembler,
-    registry: AgentRunRegistry,
-    capability_csv: str,
-    safe_db_slot_csv: str,
-    runtime_data_profile_id: str,
-    observability_sink,
-):
-    """Build EE-13 only for an explicit non-production, allowlisted profile."""
-
-    if not enabled:
-        return None
-    if comparison_service is None:
-        raise RuntimeError("Execution/Evidence Shadow requires Comparison runtime")
-    profile_id = runtime_data_profile_id.strip()
-    if profile_id not in {"smoke", "validation_snapshot"}:
-        raise RuntimeError("Execution/Evidence Shadow is limited to smoke/validation_snapshot")
-    capabilities = tuple(
-        dict.fromkeys(item.strip() for item in capability_csv.split(",") if item.strip())
-    )
-    if not capabilities:
-        raise RuntimeError("Execution/Evidence Shadow capability allowlist is empty")
-    supported = {
-        "business_lookup",
-        "knowledge_search",
-        "descriptive_analytics",
-    }
-    unknown = sorted(set(capabilities) - supported)
-    if unknown:
-        raise RuntimeError(
-            "Execution/Evidence Shadow has unsupported capabilities: " + ",".join(unknown)
-        )
-
-    knowledge_source = registry.knowledge_source_id()
-    analytics_sources = registry.enabled_sources("analytics")
-    analytics_source = analytics_sources[0].source_id if analytics_sources else None
-    sources: dict[str, str] = {}
-    for capability_id in capabilities:
-        source_id = knowledge_source if capability_id == "knowledge_search" else analytics_source
-        if source_id is None:
-            raise RuntimeError(
-                f"Execution/Evidence Shadow has no enabled source for {capability_id}"
-            )
-        sources[capability_id] = source_id
-
-    from app.application.execution_evidence_shadow import ExecutionEvidenceShadow
-
-    return ExecutionEvidenceShadow(
-        comparison_service=comparison_service,
-        evidence_assembler=evidence_assembler,
-        allowed_capability_ids=capabilities,
-        source_ids_by_capability=sources,
-        runtime_data_profile_id=profile_id,
-        safe_db_slots=tuple(
-            dict.fromkeys(item.strip() for item in safe_db_slot_csv.split(",") if item.strip())
-        ),
-        observability_sink=observability_sink,
-    )
+    return None, False
 
 
 def build_document_rag_execution_evidence_runtime(
@@ -1037,7 +736,6 @@ def build_document_rag_execution_evidence_runtime(
     from app.application.execution_evidence_shadow import ExecutionEvidenceShadow
 
     return ExecutionEvidenceShadow(
-        comparison_service=None,
         evidence_assembler=evidence_assembler,
         allowed_capability_ids=("knowledge_search",),
         source_ids_by_capability={"knowledge_search": source_id},

@@ -23,10 +23,7 @@ from app.application import governance_service, release_service
 from app.application.container import Container, get_container
 from app.application.identity_service import IdentityService
 from app.application.knowledge_base_runtime_service import KnowledgeBaseRuntimeService
-from app.application.experiment_service import ExperimentService
-from app.application.experiment_service import list_datasets as list_frozen_datasets
 from app.application.overview_service import OverviewService
-from app.application.retrieval_analysis_service import RetrievalAnalysisService
 from app.core.app_config import AppConfig, get_app_config
 from app.core.config import Settings, get_settings
 from app.core.flags import require_flag
@@ -36,14 +33,10 @@ from app.schemas.console import (
     DatasetInfo,
     DatasourceInfo,
     ExportRequest,
-    ModelExperimentRunRequest,
-    ModelExperimentsPayload,
     KnowledgeBaseRuntimeSnapshot,
     OverviewPayload,
     QueryCatalogEntry,
     ReleaseInfo,
-    RetrievalAnalysisPayload,
-    RetrievalFilters,
 )
 
 router = APIRouter(
@@ -120,49 +113,6 @@ def knowledge_base_runtime(
     ).build()
 
 
-# --- P3-1 ---------------------------------------------------------------------
-
-
-@router.get("/model-experiments", response_model=ModelExperimentsPayload)
-def model_experiments(container: Container = Depends(get_container)) -> ModelExperimentsPayload:
-    return ExperimentService(container.experiment_store).payload(container.kb_registry)
-
-
-@router.post("/model-experiments/run", response_model=ModelExperimentsPayload)
-def run_model_experiment(
-    req: ModelExperimentRunRequest, container: Container = Depends(get_container)
-) -> ModelExperimentsPayload:
-    """Run candidates against the frozen behavior set + the IR-annotated
-    retrieval set. MUST NOT mutate any live path (iron law #5) — the
-    behavioral track builds its own throwaway Container + NullSink; the IR
-    track READS the live container's retrieval stack (planner/reranker/jobs)
-    because under the memory backend that is the only place the uploaded
-    corpus exists — retrieval is a pure read, nothing is written or logged
-    (application/experiment_service.py owns both tracks)."""
-    service = ExperimentService(container.experiment_store)
-    service.run(req, live=container)
-    return service.payload(container.kb_registry)
-
-
-# --- P3-2 ---------------------------------------------------------------------
-
-
-@router.get("/retrieval-analysis", response_model=RetrievalAnalysisPayload)
-def retrieval_analysis(container: Container = Depends(get_container)) -> RetrievalAnalysisPayload:
-    return RetrievalAnalysisService(
-        container.experiment_store, container.observability_sink
-    ).build()
-
-
-@router.post("/retrieval-analysis/generate", response_model=RetrievalAnalysisPayload)
-def generate_retrieval_analysis(
-    filters: RetrievalFilters, container: Container = Depends(get_container)
-) -> RetrievalAnalysisPayload:
-    return RetrievalAnalysisService(
-        container.experiment_store, container.observability_sink
-    ).generate(filters)
-
-
 # --- P3-3 ---------------------------------------------------------------------
 
 
@@ -176,7 +126,7 @@ def list_releases(settings: Settings = Depends(get_settings)) -> list[ReleaseInf
 
 @router.get("/datasets", response_model=list[DatasetInfo])
 def list_datasets() -> list[DatasetInfo]:
-    return list_frozen_datasets()
+    return []
 
 
 # --- P4 -----------------------------------------------------------------------

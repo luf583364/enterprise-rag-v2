@@ -1,4 +1,9 @@
-import type { AnalysisKind } from "./analysis-shadow-comparison";
+export type AnalysisKind =
+  | "grounded_answer"
+  | "descriptive_analysis"
+  | "comparison"
+  | "report"
+  | "document_analysis";
 
 export type AnalysisDimensionSelector =
   | "explicit"

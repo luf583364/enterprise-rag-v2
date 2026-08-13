@@ -21,6 +21,7 @@ class IngestionStatus(str, Enum):
     parsing = "parsing"
     chunked = "chunked"
     indexed = "indexed"
+    pending_activation = "pending_activation"
     ready = "ready"
     needs_ocr = "needs_ocr"
     failed = "failed"
@@ -33,6 +34,7 @@ INGESTION_STAGE_PROGRESS: dict[IngestionStatus, int] = {
     IngestionStatus.parsing: 25,
     IngestionStatus.chunked: 50,
     IngestionStatus.indexed: 80,
+    IngestionStatus.pending_activation: 100,
     IngestionStatus.ready: 100,
     IngestionStatus.needs_ocr: 100,
     IngestionStatus.failed: 100,
@@ -49,7 +51,12 @@ _ALLOWED: dict[IngestionStatus, set[IngestionStatus]] = {
     IngestionStatus.uploaded: {IngestionStatus.parsing, IngestionStatus.failed},
     IngestionStatus.parsing: {IngestionStatus.chunked, IngestionStatus.failed},
     IngestionStatus.chunked: {IngestionStatus.indexed, IngestionStatus.failed},
-    IngestionStatus.indexed: {IngestionStatus.ready, IngestionStatus.failed},
+    IngestionStatus.indexed: {
+        IngestionStatus.pending_activation,
+        IngestionStatus.ready,
+        IngestionStatus.failed,
+    },
+    IngestionStatus.pending_activation: set(),
     IngestionStatus.ready: set(),
     IngestionStatus.needs_ocr: set(),
     IngestionStatus.failed: set(),

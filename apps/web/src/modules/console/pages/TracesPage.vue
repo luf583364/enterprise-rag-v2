@@ -14,8 +14,6 @@ import MetricCard from "@/modules/console/components/MetricCard.vue";
 import StatusBadge from "@/modules/console/components/StatusBadge.vue";
 import ContextBudgetTracePanel from "@/modules/console/components/ContextBudgetTracePanel.vue";
 import OperationSnapshotPanel from "@/modules/console/components/operations/OperationSnapshotPanel.vue";
-import ExecutionEvidenceComparisonPage from "@/modules/console/pages/ExecutionEvidenceComparisonPage.vue";
-import AnalysisShadowComparisonPage from "@/modules/console/pages/AnalysisShadowComparisonPage.vue";
 
 interface SpanStep {
   name: string;
@@ -31,7 +29,6 @@ interface EvidenceRow {
 }
 
 const records = ref<QueryLogRecord[]>([]);
-const activeView = ref<"diagnostics" | "comparison" | "analysis-shadow">("diagnostics");
 const pageState = ref<PageState>("loading");
 const errorMessage = ref("");
 const search = ref("");
@@ -262,45 +259,7 @@ function formatTime(value: string): string {
       </template>
     </ConsolePageHeader>
 
-    <nav class="trace-view-tabs" aria-label="线上 Trace 三段验收流程">
-      <button
-        type="button"
-        :class="{ active: activeView === 'diagnostics' }"
-        :aria-current="activeView === 'diagnostics' ? 'page' : undefined"
-        @click="activeView = 'diagnostics'"
-      >
-        <span class="tab-index">01</span>
-        <span><strong>请求诊断</strong><small>哪里出了问题？</small></span>
-      </button>
-      <button
-        type="button"
-        :class="{ active: activeView === 'comparison' }"
-        :aria-current="activeView === 'comparison' ? 'page' : undefined"
-        @click="activeView = 'comparison'"
-      >
-        <span class="tab-index">02</span>
-        <span><strong>执行链路对比</strong><small>新旧链路是否执行一致？</small></span>
-      </button>
-      <button
-        type="button"
-        :class="{ active: activeView === 'analysis-shadow' }"
-        :aria-current="activeView === 'analysis-shadow' ? 'page' : undefined"
-        @click="activeView = 'analysis-shadow'"
-      >
-        <span class="tab-index">03</span>
-        <span><strong>答案质量复核</strong><small>答案是否值得交付？</small></span>
-      </button>
-    </nav>
-
-    <ExecutionEvidenceComparisonPage
-      v-if="activeView === 'comparison'"
-      @open-analysis-review="activeView = 'analysis-shadow'"
-    />
-    <AnalysisShadowComparisonPage
-      v-if="activeView === 'analysis-shadow'"
-      @open-execution-comparison="activeView = 'comparison'"
-    />
-    <template v-if="activeView === 'diagnostics'">
+    <template>
       <section v-if="pageState === 'loading'" class="state-panel">加载线上 Trace...</section>
       <section v-else-if="pageState === 'permission-denied'" class="state-panel">
         登录会话已失效，请重新登录。

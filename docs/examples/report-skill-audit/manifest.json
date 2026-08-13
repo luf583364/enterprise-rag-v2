@@ -1,145 +1,160 @@
 {
   "external_network": false,
   "fixture_kind": "synthetic_governed_report_snapshot",
-  "runtime_integration": false,
+  "runtime_integration": true,
   "scenarios": [
     {
       "files": {
         "html": {
-          "bytes": 91572,
+          "bytes": 100194,
           "name": "01-complete.html",
-          "sha256": "b1afe50edde10bafae97ecdef9aeed74608bf62f5416f5ec74c5c998bd343a3f"
+          "sha256": "339df2910928dba8fe8969a706841f0a9001c29b9ecd6e189617152a231094fd"
         },
         "pdf": {
-          "bytes": 325723,
+          "bytes": 402547,
           "name": "01-complete.pdf",
-          "pages": 9,
-          "sha256": "bd539a6812090b4e6e827cf09bbbb78218b17f4f8e4524a5a3f16602dbd86ae3"
+          "pages": 5,
+          "sha256": "f5d8edd592c9a710abe7d785e7301a73bf21b44d430c392d020e23c8a279e28b"
         },
         "preview_pngs": [
           {
-            "bytes": 102989,
+            "bytes": 98176,
             "name": "01-complete-page-1.png",
-            "sha256": "5c1111b699d98fa4abf1c3248b86598425572ce66e5c38a031b34fb91309172e"
+            "sha256": "7bb5c885bf5b1544386fa9558f455c0bc2c6bee0600a66317cff5f888c3c926a"
           },
           {
-            "bytes": 59867,
+            "bytes": 151588,
             "name": "01-complete-page-2.png",
-            "sha256": "f2a3670077f247e876d5a6084b26209d74152f78b706ad765c70ef0fce23a49d"
+            "sha256": "74d1dc335c7f85e9bab683da67280dda38a91b7c9b74a05c8b83e301ccb325c5"
           },
           {
-            "bytes": 85352,
+            "bytes": 155982,
             "name": "01-complete-page-3.png",
-            "sha256": "b7789dd7e07b7bfae9f1fba926c8a7dfa5283b580e504ed42647b1245c81ef58"
+            "sha256": "f4cb4f1176d8aaefca4df7c497477f2039eb26a9ac542380430e3e62a71a3769"
           },
           {
-            "bytes": 66955,
+            "bytes": 107288,
             "name": "01-complete-page-4.png",
-            "sha256": "75ce4add08aa59401008b731e8d6dac5deae811150db7247671461faf025c18d"
+            "sha256": "34efce873ba26ce87c5a72a797b1e02f8010411ab00f9d38178cb84b34072aab"
+          },
+          {
+            "bytes": 174709,
+            "name": "01-complete-page-5.png",
+            "sha256": "029397df67db39a68c80015e2af16a42031ac737e79eea1d5ef47236ba2d4f42"
           }
         ],
         "xlsx": {
-          "bytes": 53805,
+          "bytes": 54856,
           "name": "01-complete.xlsx",
-          "sha256": "946f3cbc44fd24b9cf06e5a8fa13f7aaaaba543d11b3c54335d5505d59f78349"
+          "sha256": "06054ee426df2a714d2370347704617dfa15d90b7e23f809bc59927ac4308788"
         }
       },
-      "render_input_hash": "e08d4f9e068037cb92b3d26280a96df330df2008895606e1da2fe118afc90da7",
+      "render_input_hash": "cd8f9b2ce14a6de62449c71a8e4f70cf56ff1d7511f21ce0a12cb01e939910bf",
       "report_id": "report-skill-audit-complete",
       "scenario": "01-complete",
-      "snapshot_content_hash": "2a4afd48636ae8907548d4569b8fa5cabe080657460467fae9fab1df84fd18f4"
+      "snapshot_content_hash": "589e6f660d90381439347c62219082a1ed4ca1b692e6588ce2fe521c6fe53b4c"
     },
     {
       "files": {
         "html": {
-          "bytes": 91458,
+          "bytes": 99748,
           "name": "02-limited.html",
-          "sha256": "0fda6fa99e40b35843add4794645276235822e2e5076b7e4c89bc512354738fe"
+          "sha256": "4517f11df29a2902db96349a6650af1c53076791b4cd1fcb419fd0661c2de9eb"
         },
         "pdf": {
-          "bytes": 325818,
+          "bytes": 389586,
           "name": "02-limited.pdf",
-          "pages": 9,
-          "sha256": "db24bcd67ab079123024ef0ca62ea5948ebab93c7884b7b4591d0d3775ca9040"
+          "pages": 5,
+          "sha256": "553634a774213ae43d1260ad15e0cdaff00bb492ad2e7d64daf68a43f674969a"
         },
         "preview_pngs": [
           {
-            "bytes": 107146,
+            "bytes": 98176,
             "name": "02-limited-page-1.png",
-            "sha256": "3304430b0c2e904fa31659998653a06810146ba6962b66385f8eb6983ba94874"
+            "sha256": "7bb5c885bf5b1544386fa9558f455c0bc2c6bee0600a66317cff5f888c3c926a"
           },
           {
-            "bytes": 52824,
+            "bytes": 155395,
             "name": "02-limited-page-2.png",
-            "sha256": "564bf08e3a03fa13af3fee2ea999db1c2a327c104f795c6e49e4544a6cd53f3a"
+            "sha256": "a69c3b5dc78a9fd8083c8bfba1e74983e2305e1e604b99cf18f48f847d449ca4"
           },
           {
-            "bytes": 89228,
+            "bytes": 153789,
             "name": "02-limited-page-3.png",
-            "sha256": "3483f1b9e9c571b0f68430037a77394dbffdfd17e1b0b1628e681af437288656"
+            "sha256": "2eaa50f0b146baaaa7311ec2705b3a5218efe5595a3e77fa5043be2f656d98b6"
           },
           {
-            "bytes": 66955,
+            "bytes": 107288,
             "name": "02-limited-page-4.png",
-            "sha256": "75ce4add08aa59401008b731e8d6dac5deae811150db7247671461faf025c18d"
+            "sha256": "34efce873ba26ce87c5a72a797b1e02f8010411ab00f9d38178cb84b34072aab"
+          },
+          {
+            "bytes": 163033,
+            "name": "02-limited-page-5.png",
+            "sha256": "831381216f12cf30eebf7314d0e96cb8145c24c4466040a8ac05f8e6cc55852d"
           }
         ],
         "xlsx": {
-          "bytes": 53748,
+          "bytes": 54718,
           "name": "02-limited.xlsx",
-          "sha256": "fdac61136f6a0409d7160e28af3793da7adaad268c7e7ddaaeef0fd6347f3a2f"
+          "sha256": "c4c713a49b81baa9ca7be298140e1d6bd39e0416d06bcc2a6842876abe748e4e"
         }
       },
-      "render_input_hash": "0097b09cc91161a508e997ea0b30bd6e230a21f64ad4d667a691436afe5da188",
+      "render_input_hash": "7a3579111762e534cb6bd9426710c2f440c732785c18cf70eef42043252969aa",
       "report_id": "report-skill-audit-limited",
       "scenario": "02-limited",
-      "snapshot_content_hash": "1b1adb25f6c3cdf03139d656b44da9b0eec10c2ff07c402b43d0cd7c5fbcaf68"
+      "snapshot_content_hash": "b9713da61041dc940173689484e7f397d3d7ef0242a0bb100c8ec294f63cff9d"
     },
     {
       "files": {
         "html": {
-          "bytes": 22043,
+          "bytes": 31217,
           "name": "03-chart-degraded.html",
-          "sha256": "1e0cf9d96ccdd08d95628810ce0fa589a460ba5edaeff4ed56f70828cd14f26e"
+          "sha256": "579761caa0bb31c2d786fcdfb5c4c2a84b54fddcd2ffb966be93a14cc765caff"
         },
         "pdf": {
-          "bytes": 310244,
+          "bytes": 386007,
           "name": "03-chart-degraded.pdf",
-          "pages": 8,
-          "sha256": "0a3c42c8e2f5d75e3672b1b1076ad05b8ab8159bc51f634d1d3f47f4d1560359"
+          "pages": 5,
+          "sha256": "7d5e0b516225446cbdd7db6261bfd2a65410d23b62cfaffeae77a5aca4a3e2ff"
         },
         "preview_pngs": [
           {
-            "bytes": 108346,
+            "bytes": 98176,
             "name": "03-chart-degraded-page-1.png",
-            "sha256": "719338eb4e7c7935d2ffd673e1c834fd9edce1117d842c0d11d39620ad2b1fb4"
+            "sha256": "7bb5c885bf5b1544386fa9558f455c0bc2c6bee0600a66317cff5f888c3c926a"
           },
           {
-            "bytes": 59896,
+            "bytes": 153317,
             "name": "03-chart-degraded-page-2.png",
-            "sha256": "2b26a1b82cbd3a0ff19c78745e20740db997cc05bf3d52d9a5d2c2ec78ed21ce"
+            "sha256": "348ca48defb181e27bc03552fa912d5e5c2953fbc4d5839c7a46c7267845e2cc"
           },
           {
-            "bytes": 51434,
+            "bytes": 115254,
             "name": "03-chart-degraded-page-3.png",
-            "sha256": "7455a4bdfbcfe9f910f1f53e44fef4fc9334dad4242ffa7fd9a023c612cc5ea2"
+            "sha256": "8c562c3161129d60a820c7ca7709479e4d190b92bca32e5cf12ce612c4271a31"
           },
           {
-            "bytes": 59002,
+            "bytes": 99886,
             "name": "03-chart-degraded-page-4.png",
-            "sha256": "ff152bf0096ffe04c11b30b4dbe50389935d57acd45f851f6fdb618bfe3c324c"
+            "sha256": "d3ef73ff5e7d3210e987c022d10ddbbc09cd9b976671ee6c5ec1412571067eea"
+          },
+          {
+            "bytes": 183014,
+            "name": "03-chart-degraded-page-5.png",
+            "sha256": "bdc88a097b5d172d78e67fe8ab37850814a5a90f79a38554064dfa5b8cb3f208"
           }
         ],
         "xlsx": {
-          "bytes": 11188,
+          "bytes": 12185,
           "name": "03-chart-degraded.xlsx",
-          "sha256": "26abe3c312d0092ffc67b1eb6b511bd77fe9158db6ccd6c3f2db7cd94975bbd6"
+          "sha256": "b41a43f6eb109f45eaffdadcd03205503505f4470a26d138e67acbddeee0ee56"
         }
       },
-      "render_input_hash": "18d86edab6adb0f5ba8fdfd8bba78fa15b97450d635daf4ade618c1e3eeae71d",
+      "render_input_hash": "257df2d919ba0af7da8d84f503d208b5fdc816872995bb3f8bb2a5914f499d46",
       "report_id": "report-skill-audit-chart-degraded",
       "scenario": "03-chart-degraded",
-      "snapshot_content_hash": "aac3bf089be685865adfb2fc357e6762fe809abd2a611bca2a49ee57faa63606"
+      "snapshot_content_hash": "2a4b05a12f639f8a2d0f4e166e3842754636ab4868d259085c9258d31605c29d"
     }
   ],
   "status": "PASS"

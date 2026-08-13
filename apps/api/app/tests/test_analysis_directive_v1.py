@@ -14,7 +14,7 @@ from app.tests._analysis_v2_fixtures import (
     requirement,
 )
 from app.tests.test_route_plan_cutover import _planned_proceed
-from app.tests.test_route_plan_shadow import (
+from app.tests.test_route_plan_fixtures import (
     NOW,
     _FakeGoalRouting,
     _env,

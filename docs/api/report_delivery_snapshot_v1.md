@@ -1,6 +1,6 @@
 # Report Delivery Snapshot v1
 
-状态：D6 已实现；运行时主链尚未切换，D7 LangGraph 迁移不在本批范围内。
+状态：D6 已实现；受治理报表叙事已通过可回滚开关接入验证环境。
 
 ## 目的
 
@@ -63,6 +63,23 @@ AnswerViewModelV1
 - PDF：只消费同一次 HTML 正式渲染，不重新查询或重建报告。
 
 ## 运行时和回滚
+
+`FF_V2_GOVERNED_REPORT_NARRATIVES_V1=true` 时，投影器把 Answer View 中已经
+闭合的 Summary/Key Finding 复制为 `ReportNarrativeSnapshotV1[]`。每一项必须保留
+Claim、Citation、Evidence ID 与 Claim-text hash；维度页叙事还必须绑定唯一 Data View。正文不在
+Delivery 或 renderer 中重写。该开关依赖 `FF_V2_DELIVERY_VIEW_MODEL_V1`，不依赖
+PDF 开关，因为 HTML/XLSX 也消费相同快照。关闭并重启后恢复原单段 narrative
+投影；历史 typed 快照仍可读取。
+
+当 Analysis Directive 的 `analysis_kind=report` 或 `requested_output_shapes` 含
+`report` 时，既有 Delivery observer 使用 artifact surface 生成 Answer View；聊天入口
+随后调用 `ReportService.save_from_answer_view()` 持久化快照。普通问答继续使用 chat
+surface，不会因为开关开启而自动生成报表。
+
+持久化字段为 `report_snapshots.narratives_snapshot_json`，由 Alembic revision
+`20260812_0022` 增加。内容参与治理 hash，四格式继续共享同一 snapshot/render hash。
+
+## 先前 D6 边界说明
 
 D6 添加的是可注入的应用层端口与纯导出服务，没有把新路径接到真实用户主链，
 因此本批不新增 Feature Flag。现有报告 API、权限策略和 Legacy 输出保持不变。

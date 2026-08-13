@@ -13,6 +13,8 @@ from app.domain.agent_run.answer_view_model import (
     DataTableCellV1,
     DataTableColumnV1,
     DataTableRowV1,
+    FindingItemV1,
+    KeyFindingsBlockV1,
     SummaryBlockV1,
 )
 from app.tests._delivery_contract_fixtures import NOW, delivery_plan, order_binding
@@ -101,6 +103,36 @@ def test_answer_view_rejects_hash_and_citation_closure_tampering() -> None:
         )
 
 
+def test_finding_requires_exact_claim_citation_evidence_closure() -> None:
+    view = _view()
+    finding = FindingItemV1(
+        finding_id="finding-1",
+        text="订单事实",
+        statement_kind="fact",
+        claim_id="claim-1",
+        citation_ids=("citation-1",),
+        evidence_ids=("evidence-2",),
+    )
+    block = KeyFindingsBlockV1(
+        block_id="block-findings",
+        order=0,
+        binding=order_binding(),
+        citation_ids=("citation-1", "citation-2"),
+        items=(finding,),
+    )
+
+    with pytest.raises(
+        ValidationError,
+        match="must resolve exactly to its Evidence IDs",
+    ):
+        AnswerViewModelV1.create(
+            **{
+                **view.model_dump(exclude={"schema_version", "content_hash", "blocks"}),
+                "blocks": (block,),
+            }
+        )
+
+
 def test_table_block_is_rectangular_and_requires_artifact_when_truncated() -> None:
     column = DataTableColumnV1(
         column_id="order-id",
@@ -185,3 +217,4 @@ def test_shared_types_publish_the_same_versions_and_block_kinds() -> None:
     assert 'export * from "./analysis-output"' in index_ts
     assert 'export * from "./delivery"' in index_ts
     assert 'export * from "./answer-view-model"' in index_ts
+    assert "evidence_ids: string[];" in view_ts

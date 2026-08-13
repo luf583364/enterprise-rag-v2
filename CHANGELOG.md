@@ -4,6 +4,36 @@ All notable changes to this project are documented here. Format loosely follows
 [Keep a Changelog](https://keepachangelog.com/); versioning follows
 [SemVer](https://semver.org/) (pre-1.0: breaking changes may land on any minor bump).
 
+## [0.2.4] — 2026-08-13
+
+Maintenance and delivery release. This version retires redundant experimental
+and comparison sidecars, strengthens governed document ingestion and report
+delivery, and records the next Query Routing upgrade boundary.
+
+### Capability simplification
+- Removed the model-experiment, retrieval-evaluation, execution/evidence
+  comparison, analysis-shadow review, route-plan shadow, context-budget and
+  quality-cutover capability families together with their console entries,
+  APIs, persistence stores, tests, and documentation.
+- Kept the live governed five-layer runtime and its authorization, evidence,
+  citation, audit, and rollback controls intact while removing the retired
+  sidecars.
+
+### Document and report delivery hardening
+- Improved text-first ingestion, spreadsheet normalization, evidence building,
+  index publishing, and retrieval verification with typed boundaries and
+  migration coverage.
+- Added governed report-narrative persistence and finalization, and refined
+  HTML, PDF, XLSX, and visual-audit report artifacts.
+- Updated the operating guide, migration handoffs, configuration mirrors, and
+  regression coverage to reflect the live runtime boundaries.
+
+### Next routing milestone
+- Added the owner-approved Query Understanding Brain V1 design and execution
+  plan: GLM-5.1 structured understanding at Query Routing, six first-stage
+  intent families, compound goals, controlled clarification/refusal, and no
+  LangGraph migration in this release.
+
 ## [0.2.3] — 2026-07-25
 
 Third post-0.2.0 development release. This release closes the governed

@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import html as html_module
 import re
 import tempfile
 import threading
@@ -114,14 +113,12 @@ class PlaywrightChromiumDriver:
                             path=str(output_path),
                             format="A4",
                             print_background=True,
-                            display_header_footer=True,
-                            header_template=header_template,
-                            footer_template=footer_template,
+                            display_header_footer=False,
                             margin={
-                                "top": "20mm",
-                                "right": "14mm",
-                                "bottom": "18mm",
-                                "left": "14mm",
+                                "top": "0",
+                                "right": "0",
+                                "bottom": "0",
+                                "left": "0",
                             },
                             prefer_css_page_size=True,
                         )
@@ -175,7 +172,7 @@ class PdfReportRenderer:
 
     def render(self, html: str | bytes, *, expected_text: list[str] | None = None) -> bytes:
         document = html.decode("utf-8") if isinstance(html, bytes) else html
-        title = _validate_offline_html(document)
+        _validate_offline_html(document)
         acquired = self._semaphore.acquire(timeout=self.acquire_timeout_seconds)
         if not acquired:
             raise PdfRenderBusy("PDF 生成并发已满，请稍后重试")
@@ -188,8 +185,8 @@ class PdfReportRenderer:
                         document,
                         output_path,
                         timeout_ms=max(1, int(self.timeout_seconds * 1000)),
-                        header_template=_header_template(title),
-                        footer_template=_footer_template(),
+                        header_template="",
+                        footer_template="",
                     )
                 except TimeoutError as exc:
                     raise PdfRenderTimeout("PDF 生成超时，请稍后重试") from exc
@@ -282,16 +279,3 @@ def _validate_offline_html(document: str) -> str:
 def _is_external(value: str) -> bool:
     lowered = value.strip().lower()
     return lowered.startswith(_EXTERNAL_SCHEMES)
-
-
-def _header_template(title: str) -> str:
-    safe_title = html_module.escape(title, quote=True)
-    return f'<div style="width:100%;font-size:8px;color:#657169;padding:0 14mm;">{safe_title}</div>'
-
-
-def _footer_template() -> str:
-    return (
-        '<div style="width:100%;font-size:8px;color:#657169;padding:0 14mm;'
-        'text-align:right;">第 <span class="pageNumber"></span> / '
-        '<span class="totalPages"></span> 页</div>'
-    )

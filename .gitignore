@@ -21,6 +21,8 @@ venv/
 **/.pytest_codex_*/
 .pytest_report_skill_visual_audit_*/
 **/.pytest_report_skill_visual_audit_*/
+.pytest_*/
+**/.pytest_*/
 .pytest-*/
 **/.pytest-*/
 .mypy_cache/

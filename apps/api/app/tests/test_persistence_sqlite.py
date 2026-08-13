@@ -124,6 +124,26 @@ def test_table_facts_survive_restart_with_d5_isolation_and_idempotency(tmp_path:
     assert repo2.all("kb1") == []
 
 
+def test_table_fact_replace_kb_is_scoped_and_durable(tmp_path: Path):
+    db = tmp_path / "replace-kb.db"
+    repo = SqliteTableFactRepository(_session_factory(db))
+    repo.add_many(
+        [
+            _fact("old-kb1", "company-a", "model-a"),
+            _fact("keep-kb2", "company-b", "model-b").model_copy(
+                update={"kb_id": "kb2", "file_id": "file-kb2"}
+            ),
+        ]
+    )
+    replacement = _fact("new-kb1", "company-c", "model-c")
+
+    repo.replace_kb("kb1", [replacement])
+
+    restarted = SqliteTableFactRepository(_session_factory(db))
+    assert [fact.fact_id for fact in restarted.all("kb1")] == ["new-kb1"]
+    assert [fact.fact_id for fact in restarted.all("kb2")] == ["keep-kb2"]
+
+
 def test_knowledge_base_owner_survives_registry_restart(tmp_path: Path) -> None:
     db = tmp_path / "knowledge-owner.db"
     registry = SqliteKnowledgeRegistry(_session_factory(db))
@@ -262,6 +282,50 @@ def test_vector_store_updates_file_enabled_metadata_without_deleting_records(
     assert store.list_by_file("kb_default", "f2")[0].metadata["enabled"] is True
 
 
+class _FailingReplacementEmbedder:
+    def __init__(self) -> None:
+        self.fail = False
+
+    def embed_documents(self, texts: list[str]) -> list[list[float]]:
+        if self.fail:
+            raise RuntimeError("forced sqlite embedding failure")
+        return [[1.0, 0.0] for _ in texts]
+
+    def embed_query(self, _text: str) -> list[float]:
+        return [1.0, 0.0]
+
+
+def test_sqlite_replace_by_file_keeps_old_record_when_embedding_fails(tmp_path: Path):
+    embedder = _FailingReplacementEmbedder()
+    store = SqliteVectorStore(_session_factory(tmp_path / "atomic-vector.db"), embedder)
+    store.upsert(
+        "kb_default",
+        [
+            VectorRecord(
+                id="old",
+                text="old stable record",
+                metadata={"kb_id": "kb1", "file_id": "f1"},
+            )
+        ],
+    )
+    embedder.fail = True
+
+    with pytest.raises(RuntimeError, match="forced sqlite embedding failure"):
+        store.replace_by_file(
+            "kb_default",
+            "f1",
+            [
+                VectorRecord(
+                    id="new",
+                    text="new unstable record",
+                    metadata={"kb_id": "kb1", "file_id": "f1"},
+                )
+            ],
+        )
+
+    assert [record.id for record in store.list_by_file("kb_default", "f1")] == ["old"]
+
+
 def test_alembic_empty_database_upgrade_head_adds_content_hash(tmp_path: Path):
     db_path = tmp_path / "empty.db"
     cfg = _alembic_config(db_path)
@@ -276,9 +340,9 @@ def test_alembic_empty_database_upgrade_head_adds_content_hash(tmp_path: Path):
     assert _has_report_artifact_provenance(db_path)
     assert _has_report_pdf_artifact_state(db_path)
     assert _has_owned_session_messages(db_path)
-    assert _has_analysis_shadow_control_tables(db_path)
     assert _has_knowledge_base_owner(db_path)
-    assert _alembic_version(db_path) == "20260725_0021"
+    assert _has_report_narrative_snapshots(db_path)
+    assert _alembic_version(db_path) == "20260812_0022"
 
 
 def test_alembic_existing_baseline_stamp_upgrade_adds_content_hash(tmp_path: Path):
@@ -294,9 +358,9 @@ def test_alembic_existing_baseline_stamp_upgrade_adds_content_hash(tmp_path: Pat
     assert _has_identity_tables(db_path)
     assert _has_report_artifact_provenance(db_path)
     assert _has_report_pdf_artifact_state(db_path)
-    assert _has_analysis_shadow_control_tables(db_path)
     assert _has_knowledge_base_owner(db_path)
-    assert _alembic_version(db_path) == "20260725_0021"
+    assert _has_report_narrative_snapshots(db_path)
+    assert _alembic_version(db_path) == "20260812_0022"
 
 
 def test_report_artifact_provenance_migration_downgrade_and_upgrade(tmp_path: Path):
@@ -309,20 +373,6 @@ def test_report_artifact_provenance_migration_downgrade_and_upgrade(tmp_path: Pa
     assert not _has_report_artifact_provenance(db_path)
     command.upgrade(cfg, "head")
     assert _has_report_artifact_provenance(db_path)
-
-
-def test_analysis_shadow_review_migration_downgrade_and_upgrade(tmp_path: Path):
-    db_path = tmp_path / "analysis-shadow-review.db"
-    cfg = _alembic_config(db_path)
-    command.upgrade(cfg, "head")
-
-    assert _has_analysis_shadow_control_tables(db_path)
-    command.downgrade(cfg, "20260724_0019")
-    inspector = inspect(make_engine(f"sqlite:///{db_path}"))
-    assert "analysis_shadow_comparisons" in set(inspector.get_table_names())
-    assert "analysis_shadow_reviews" not in set(inspector.get_table_names())
-    command.upgrade(cfg, "head")
-    assert _has_analysis_shadow_control_tables(db_path)
 
 
 def test_knowledge_base_owner_migration_downgrade_and_upgrade(tmp_path: Path):
@@ -432,6 +482,15 @@ def _has_report_pdf_artifact_state(db_path: Path) -> bool:
     )
 
 
+def _has_report_narrative_snapshots(db_path: Path) -> bool:
+    engine = make_engine(f"sqlite:///{db_path}")
+    inspector = inspect(engine)
+    if "report_snapshots" not in set(inspector.get_table_names()):
+        return False
+    columns = {column["name"] for column in inspector.get_columns("report_snapshots")}
+    return "narratives_snapshot_json" in columns
+
+
 def _has_owned_session_messages(db_path: Path) -> bool:
     engine = make_engine(f"sqlite:///{db_path}")
     inspector = inspect(engine)
@@ -471,33 +530,6 @@ def _has_identity_tables(db_path: Path) -> bool:
         and {"phone", "position", "timezone", "language"}.issubset(user_columns)
         and {"token_hash", "user_id", "expires_at", "revoked_at"}.issubset(session_columns)
     )
-
-
-def _has_analysis_shadow_control_tables(db_path: Path) -> bool:
-    engine = make_engine(f"sqlite:///{db_path}")
-    inspector = inspect(engine)
-    tables = set(inspector.get_table_names())
-    if not {
-        "analysis_shadow_comparisons",
-        "analysis_shadow_reviews",
-    }.issubset(tables):
-        return False
-    review_columns = {column["name"] for column in inspector.get_columns("analysis_shadow_reviews")}
-    review_unique = {
-        constraint["name"]
-        for constraint in inspector.get_unique_constraints("analysis_shadow_reviews")
-    }
-    return {
-        "review_id",
-        "comparison_id",
-        "revision",
-        "judgement",
-        "fault_layers_json",
-        "reviewer_actor_id",
-        "record_hash",
-        "record_json",
-        "expires_at",
-    }.issubset(review_columns) and ("uq_analysis_shadow_reviews_comparison_id" in review_unique)
 
 
 def _alembic_version(db_path: Path) -> str:

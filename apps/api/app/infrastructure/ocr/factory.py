@@ -112,7 +112,13 @@ def build_parser_router(settings: Settings) -> ParserRouter:
     when an OCR engine or table extractor is configured + installed."""
     advanced = build_advanced_pdf_parser(settings)
     pdf_parser = advanced if advanced is not None else build_pdf_text_parser(settings)
-    parsers = [XlsxParser(), DocxParserReal(), pdf_parser]
+    parsers = [
+        XlsxParser(
+            enhanced_normalization=settings.flags.enhanced_xlsx_normalization,
+        ),
+        DocxParserReal(),
+        pdf_parser,
+    ]
     if settings.flags.markdown_structural_ingestion:
         parsers.append(MarkdownParser())
     parsers.append(TextParser())

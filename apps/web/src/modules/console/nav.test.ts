@@ -15,7 +15,6 @@ describe("类型化导航注册表", () => {
       { label: "运行总览", to: "/admin/overview" },
       { label: "请求诊断", to: "/admin/traces" },
       { label: "问题闭环", to: "/admin/bad-cases" },
-      { label: "评测中心", to: "/admin/evaluations" },
     ]);
   });
 
@@ -34,7 +33,7 @@ describe("类型化导航注册表", () => {
       "模型配置",
       "报告导出",
     ]);
-    expect(allConsoleNavigationItems).toHaveLength(12);
+    expect(allConsoleNavigationItems).toHaveLength(11);
   });
 
   it("普通用户只看到工作区，管理员额外看到管理入口", () => {
