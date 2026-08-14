@@ -8,6 +8,12 @@
 > optimization proposals, and sequences the new work as **P6–P11**. Do this
 > **after** V2 P5 (shadow-compare + cut over from V1). No code until then.
 
+> **Superseded rollout note (2026-08-14):** references above or below to live
+> shadow, percentage canary, or an automated P5 cutover gate are historical
+> proposal context. Those unconnected skeletons were retired in v0.2.4. Current
+> promotion uses frozen offline regression gates plus explicit Owner review;
+> this proposal does not authorize restoring a comparison or cutover sidecar.
+
 ## 0. The one rule that governs everything (from the source doc)
 
 The platform is the **source of truth**; external tools (LangSmith/Phoenix/OTel)
@@ -117,11 +123,12 @@ phases live-validated and committed — see `docs/reports/p0_report.md` through
 `p4_report.md`). Before writing any P6 code, re-verified the three things this
 doc's sequencing law and keystone section assumed:
 
-**a) "Finish V2 P5 first" — the tooling exists, was never run, and turns out not
-to matter for P6.** `app/core/gray_release.py` + `app/application/shadow_compare.py`
-+ `scripts/maintenance/smoke_test.py` are real and fully tested (7/7 pass), but
-`route_to_v2()` is never called from any live route — no gray-release cutover
-has ever actually happened, and no `v1_v2_comparison.md` report exists anywhere.
+**a) "Finish V2 P5 first" — the former gray-release and shadow-comparison
+skeletons were never connected to a live route and were retired in v0.2.4.**
+The independent authenticated release smoke test remains available at
+`scripts/maintenance/smoke_test.py`; current promotion decisions use the
+governed offline regression gates and explicit Owner review instead of mirrored
+traffic sidecars.
 The reason the sequencing law wanted P5 done first was specifically to force
 **"config is self-contained, no V1 reads"** before building an immutable-release
 model on top of it. Checked that directly: `app/infrastructure/v1_config.py`

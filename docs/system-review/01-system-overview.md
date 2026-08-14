@@ -62,7 +62,7 @@ ccf9879 feat(claude): P6 — reproducibility spine (release stamping on the live
 | P8 | 按 KB 的 index 版本化（`kb_{kb}_v{n}`）、collection_resolver 缝、重建服务、manifest 真实 index_map | `index_registry.py`、`index_rebuild_service.py` |
 | P9 | SecretProvider 接线、按角色行过滤（row_filters）、角色→字段矩阵（role_fields）、denied 审计写前落库 | `secrets.py`、`db/factory.py`、`db/catalog.py`、`db/sql_builder.py`、`db/result_policy.py` |
 
-> 注：P5（灰度 / shadow-compare）代码存在（`shadow_compare.py`、`scripts/maintenance/smoke_test.py`、`core/gray_release.py`、`test_p5_*.py`），但不属本次 P0–P9 主线编号，本文仅登记存在性，能力细节标「待独立确认」。
+> 历史说明：未接入在线路径的 P5 gray-release / shadow-compare 骨架已在 v0.2.4 清理。独立 release smoke test 继续保留；现行晋级依据是受治理的离线回归门禁与 Owner 审核。
 
 ## 当前「不包含 / 明确边界」的能力
 
@@ -383,7 +383,7 @@ flowchart TD
 2. **前端工作树漂移的最终形态**：`M AppShell.vue / KnowledgeView.vue / HomeView.vue / router/index.ts / 三个 console 页 / MetricCard`、`?? LoginView.vue` 为并行前端会话未提交产物。本文前端结论锚定基线；这些页面在漂移后的实际渲染 / 路由 / 字段来源需独立确认。
 3. **`VITE_AI_CONSOLE_MOCK` 运行值**：控制台是否以 mock 还是真实数据渲染，取决于前端 `.env.local`，待确认。
 4. **真实业务库行为**：Oracle/MySQL slot 在示例配置多 disabled/incomplete；`db_service` 真实库连通、row_filters / role_fields 在真实 SQL 引擎上的最终执行结果、SecretProvider 对真实密码的解析，均未经真实库验证。
-5. **P5 灰度 / shadow-compare 能力细节**：`gray_release.py` / `shadow_compare.py` / `smoke_test.py` 存在且有测试，但非本次 P0–P9 编号主线，能力边界与是否接入在线路径待确认。
+5. **P5 历史灰度 / shadow-compare**：未接入在线路径的 `gray_release.py` / `shadow_compare.py` 已在 v0.2.4 清理；`smoke_test.py` 仅保留为独立部署冒烟，不构成镜像流量或自动切流侧车。
 6. **部分接口的前端调用方**：`/api/knowledge-bases`(POST/GET)、`/api/knowledge-bases/{kb}/table-facts`、`/api/mappings*`、`/api/observability/router-report`、`/api/admin/{summary,releases,datasets,exports}`、`/api/admin/vector/clear` 的确切前端调用点未逐一定位（表中标「待独立确认」），需 grep 前端确认是否有真实调用或仅后端/脚本使用。
 7. **`DatasetVersionRow` / `trace_export` / `export_adapters` / `transition.py`** 属 P10/P11 骨架，是否有任何隐性接线（当前判断为无）需在实现 P10/P11 前再次确认。
 8. **首页 `HomeView.vue` 数据来源**：是否调用后端聚合或纯静态卡片，待确认（工作树 M）。

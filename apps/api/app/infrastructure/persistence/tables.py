@@ -13,6 +13,7 @@ from typing import Any
 from sqlalchemy import (
     JSON,
     Boolean,
+    CheckConstraint,
     DateTime,
     ForeignKey,
     Integer,
@@ -467,6 +468,79 @@ class PendingRouteStateRow(Base):
     created_at: Mapped[str] = mapped_column(String(64), index=True)
     expires_at: Mapped[str] = mapped_column(String(64), index=True)
     closed_at: Mapped[str | None] = mapped_column(String(64), nullable=True)
+
+
+# ---------------------------------------------------------------------------
+# Versioned Entity Registry v1. These rows are application-control-plane
+# state only. EntitySourceBinding remains logical JSON; no physical datasource
+# details, SQL, or credentials are persisted in this registry.
+# ---------------------------------------------------------------------------
+
+
+class EntityRegistryDraftRow(Base):
+    """Mutable administration draft with optimistic-lock revision."""
+
+    __tablename__ = "entity_registry_drafts"
+
+    entity_id: Mapped[str] = mapped_column(String(80), primary_key=True)
+    revision: Mapped[int] = mapped_column(Integer)
+    enabled: Mapped[bool] = mapped_column(Boolean, default=True, index=True)
+    draft_json: Mapped[dict[str, Any]] = mapped_column(JSON)
+    created_at: Mapped[str] = mapped_column(String(64), index=True)
+    updated_at: Mapped[str] = mapped_column(String(64), index=True)
+
+
+class EntityRegistryReleaseRow(Base):
+    """Immutable normalized release snapshot. DB triggers enforce immutability."""
+
+    __tablename__ = "entity_registry_releases"
+    __table_args__ = (
+        UniqueConstraint("release_version", name="uq_entity_registry_release_version"),
+        UniqueConstraint("idempotency_key", name="uq_entity_registry_release_idempotency"),
+    )
+
+    release_id: Mapped[str] = mapped_column(String(80), primary_key=True)
+    release_version: Mapped[int] = mapped_column(Integer)
+    content_sha256: Mapped[str] = mapped_column(String(64), index=True)
+    entity_content_version: Mapped[str] = mapped_column(String(128), index=True)
+    snapshot_json: Mapped[dict[str, Any]] = mapped_column(JSON)
+    idempotency_key: Mapped[str] = mapped_column(String(128))
+    published_at: Mapped[str] = mapped_column(String(64), index=True)
+    published_by: Mapped[str] = mapped_column(String(128), index=True)
+    change_summary: Mapped[str] = mapped_column(String(512), default="")
+
+
+class EntityRegistryRuntimePointerRow(Base):
+    """Exactly one V1 active-release pointer; it never stores draft content."""
+
+    __tablename__ = "entity_registry_runtime_pointer"
+    __table_args__ = (
+        CheckConstraint(
+            "pointer_id = 'entity_registry_v1'",
+            name="ck_entity_registry_runtime_pointer_singleton",
+        ),
+    )
+
+    pointer_id: Mapped[str] = mapped_column(String(32), primary_key=True)
+    active_release_id: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    active_release_version: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    entity_content_version: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    updated_at: Mapped[str] = mapped_column(String(64), index=True)
+    updated_by: Mapped[str] = mapped_column(String(128))
+
+
+class EntityRegistryAuditRow(Base):
+    """Payload-safe administrative audit trail; snapshot contents are not duplicated."""
+
+    __tablename__ = "entity_registry_audit"
+
+    audit_id: Mapped[str] = mapped_column(String(80), primary_key=True)
+    action: Mapped[str] = mapped_column(String(48), index=True)
+    actor_id: Mapped[str] = mapped_column(String(128), index=True)
+    entity_id: Mapped[str | None] = mapped_column(String(80), nullable=True, index=True)
+    release_id: Mapped[str | None] = mapped_column(String(80), nullable=True, index=True)
+    detail_json: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
+    created_at: Mapped[str] = mapped_column(String(64), index=True)
 
 
 class IndexVersionRow(Base):

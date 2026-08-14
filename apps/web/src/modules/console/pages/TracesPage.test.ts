@@ -5,23 +5,26 @@ import { describe, expect, it } from "vitest";
 const source = readFileSync(fileURLToPath(new URL("./TracesPage.vue", import.meta.url)), "utf8");
 
 describe("TracesPage capability navigation", () => {
-  it("presents diagnostics, execution comparison, and answer review as three distinct stages", () => {
+  it("presents one request-diagnostics workspace without deleted quality sidecars", () => {
     for (const label of [
-      "01",
-      "请求诊断",
-      "哪里出了问题？",
-      "02",
-      "执行链路对比",
-      "新旧链路是否执行一致？",
-      "03",
-      "答案质量复核",
-      "答案是否值得交付？",
+      "线上 Trace 诊断",
+      "异常请求队列",
+      "请求链路",
+      "正在加载五层运行快照",
+      "Legacy QueryLog 推导视图",
     ]) {
       expect(source).toContain(label);
     }
-    expect(source).toContain('aria-label="线上 Trace 三段验收流程"');
-    expect(source).toContain("@open-analysis-review=\"activeView = 'analysis-shadow'\"");
-    expect(source).toContain("@open-execution-comparison=\"activeView = 'comparison'\"");
+
+    for (const removedCapability of [
+      "线上 Trace 三段验收流程",
+      "执行链路对比",
+      "答案质量复核",
+      "analysis-shadow",
+      "open-execution-comparison",
+    ]) {
+      expect(source).not.toContain(removedCapability);
+    }
   });
 
   it("keeps reason codes compact without expanding the evidence sidebar", () => {

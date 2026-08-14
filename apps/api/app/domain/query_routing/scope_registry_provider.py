@@ -8,9 +8,14 @@ resource discovery or authorization.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Protocol
+from typing import Protocol, runtime_checkable
 
 from app.domain.agent_run.registry import AgentRunRegistry
+from app.domain.agent_run.resolver import ApprovedEntityRegistry
+
+
+class ScopeRegistryVersionUnavailable(RuntimeError):
+    """The source-binding registry version pinned by a request is unavailable."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -34,3 +39,30 @@ class ScopeRegistryProvider(Protocol):
         context: ScopeRegistryContext | None = None,
     ) -> AgentRunRegistry:
         """Return one immutable registry snapshot for a request boundary."""
+
+
+@runtime_checkable
+class SourceBindingVersionedScopeRegistryProvider(ScopeRegistryProvider, Protocol):
+    """Optional extension for a registry that can restore a frozen version."""
+
+    def snapshot_for_source_binding_version(
+        self,
+        source_binding_version: str,
+        context: ScopeRegistryContext | None = None,
+    ) -> AgentRunRegistry:
+        """Return the exact registry used to create a request snapshot.
+
+        Implementations must fail closed rather than return a newer registry
+        under an old version label.
+        """
+
+    def source_binding_version(self, registry: AgentRunRegistry) -> str:
+        """Return the version token for one immutable registry snapshot."""
+
+
+@runtime_checkable
+class EntityResolvingScopeRegistryProvider(ScopeRegistryProvider, Protocol):
+    """Optional extension exposing a deterministic resolver for one snapshot."""
+
+    def entity_resolver(self, registry: AgentRunRegistry) -> ApprovedEntityRegistry:
+        """Build a resolver bound to exactly this request-pinned registry."""

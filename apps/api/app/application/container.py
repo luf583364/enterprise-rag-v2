@@ -114,6 +114,74 @@ def build_persistence_repos(
     return InMemoryMappingRegistry(), InMemoryReviewStore(), InMemoryTableFactRepository()
 
 
+def build_entity_registry_runtime(
+    *,
+    enabled: bool,
+    base_provider,
+    session_factory,
+):
+    """Overlay the published entity registry only at the feature boundary."""
+
+    if not enabled:
+        return None, base_provider
+    if session_factory is None:
+        raise RuntimeError("Entity Registry v1 requires an available SQLite session factory")
+
+    from app.application.versioned_scope_registry_provider import (
+        VersionedEntityScopeRegistryProvider,
+    )
+    from app.infrastructure.persistence.sqlite_entity_registry_store import (
+        SqliteEntityRegistryStore,
+    )
+
+    store = SqliteEntityRegistryStore(session_factory)
+    return store, VersionedEntityScopeRegistryProvider(
+        base_provider=base_provider,
+        entity_store=store,
+        enabled=True,
+    )
+
+
+def build_entity_execution_filter_runtime(*, enabled: bool, snapshots):
+    """Expose the generic Execution filter compiler without wiring a connector."""
+
+    if not enabled:
+        return None
+    if snapshots is None:
+        raise RuntimeError("Entity execution filters require a published snapshot provider")
+    from app.application.entity_execution_filter_compiler import EntityExecutionFilterCompiler
+    from app.application.entity_registry_approval_catalog import DenyAllEntityRegistryFields
+    from app.domain.entity_registry.execution_bindings import (
+        EntityExecutionBindingResolver,
+    )
+
+    return EntityExecutionFilterCompiler(
+        snapshots=snapshots,
+        resolver=EntityExecutionBindingResolver(fields=DenyAllEntityRegistryFields()),
+    )
+
+
+def build_entity_registry_admin_service(*, enabled: bool, store, source_registry):
+    """Build the admin application service without attaching a business DB."""
+
+    if not enabled:
+        return None
+    if store is None:
+        raise RuntimeError("Entity Registry administration requires the registry store")
+
+    from app.application.entity_registry_approval_catalog import (
+        AgentRunApprovedEntitySources,
+        DenyAllEntityRegistryFields,
+    )
+    from app.application.entity_registry_service import EntityRegistryService
+
+    return EntityRegistryService(
+        store=store,
+        sources=AgentRunApprovedEntitySources(source_registry),
+        fields=DenyAllEntityRegistryFields(),
+    )
+
+
 def validate_query_routing_runtime_dependencies(
     flags: FeatureFlags,
     *,
@@ -169,6 +237,20 @@ def validate_query_routing_runtime_dependencies(
             raise RuntimeError(
                 "Query Understanding Brain missing dependencies: " + ",".join(missing)
             )
+
+    if flags.entity_registry_v1:
+        if persistence_backend != "sqlite":
+            raise RuntimeError("Entity Registry v1 requires SQLite persistence")
+        entity_registry_requirements = {
+            "authorized_scope_grant": flags.authorized_scope_grant,
+            "goal_routing_v1": flags.goal_routing_v1,
+            "query_envelope_v1": flags.query_envelope_v1,
+        }
+        missing = sorted(
+            name for name, enabled in entity_registry_requirements.items() if not enabled
+        )
+        if missing:
+            raise RuntimeError("Entity Registry v1 missing dependencies: " + ",".join(missing))
 
     if flags.unified_chat_ingress_v1:
         ingress_requirements = {
@@ -413,13 +495,33 @@ class Container:
             StaticScopeRegistryProvider,
         )
 
-        self.scope_registry_provider = (
+        base_scope_registry_provider = (
             ActiveKnowledgeScopeRegistryProvider(
                 base_registry=self.agent_run_registry,
                 knowledge_registry=self.kb_registry,
             )
             if settings.flags.dynamic_kb_scope_catalog
             else StaticScopeRegistryProvider(self.agent_run_registry)
+        )
+        self.entity_registry_store, self.scope_registry_provider = (
+            build_entity_registry_runtime(
+                enabled=settings.flags.entity_registry_v1,
+                base_provider=base_scope_registry_provider,
+                session_factory=session_factory,
+            )
+        )
+        self.entity_registry_service = build_entity_registry_admin_service(
+            enabled=settings.flags.entity_registry_v1,
+            store=self.entity_registry_store,
+            source_registry=self.agent_run_registry,
+        )
+        self.entity_execution_filter_compiler = build_entity_execution_filter_runtime(
+            enabled=settings.flags.entity_registry_v1,
+            snapshots=(
+                self.scope_registry_provider
+                if settings.flags.entity_registry_v1
+                else None
+            ),
         )
         goal_registry_path = Path(app_config.goal_registry.registry_path)
         if not goal_registry_path.is_absolute():

@@ -234,9 +234,9 @@ of a connection error.
 - The cross-encoder reranker and query-rewrite shadow path are config-gated;
   the shipped `application.example.yaml` ships them conservative/off — tune
   per deployment.
-- V1↔V2 shadow-compare (`docs/release/v1_v2_comparison.md`) is a report shape;
-  it has not been run against live mirrored traffic yet — no cutover has
-  happened.
+- The V1↔V2 shadow-compare was only an unconnected report shape, was never run
+  against live mirrored traffic, and was retired with its gray-release skeleton
+  in v0.2.4.
 - No automated CI pipeline yet (tests are run manually before every commit;
   see `AGENTS.md` review gates).
 

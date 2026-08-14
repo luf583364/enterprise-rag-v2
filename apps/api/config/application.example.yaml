@@ -98,6 +98,8 @@ feature_flags:
   goal_routing_v1: false
   # GLM-5.1 查询理解大脑；依赖 QueryEnvelope/GoalRouting，只输出受控 DTO 且不访问客户数据或工具；关闭后恢复原共享模型理解器。
   query_understanding_brain_v1: false
+  # 版本化实体字典；依赖 SQLite/QueryEnvelope/GoalRouting/ScopeGrant，只读取管理员发布的不可变逻辑实体绑定并进入路由/授权/逻辑过滤编译；不连接业务数据库，安全模板默认关闭并恢复 YAML 注册表。
+  entity_registry_v1: false
   # 统一聊天入口；依赖 QueryEnvelope/GLM-5.1/GoalRouting/ScopeGrant/Pending/RoutePlan，只提交非权威偏好且不访问客户数据；关闭后回滚旧预检入口。
   unified_chat_ingress_v1: false
   # QR-08 请求级授权；依赖角色能力及来源/实体/行列策略，只允许收窄数据范围；关闭后不签发 Grant。

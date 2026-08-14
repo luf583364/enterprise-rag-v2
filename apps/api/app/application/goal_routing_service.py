@@ -48,6 +48,12 @@ from app.domain.query_routing.routing_preference import (
 from app.domain.query_routing.route_plan import EvidenceRequirement, GoalSpec, ScopeIntent
 from app.domain.query_routing.scope_grant import AuthorizedScopeGrant
 from app.domain.query_routing.scope_registry_provider import ScopeRegistryProvider
+from app.domain.query_routing.scope_registry_provider import (
+    EntityResolvingScopeRegistryProvider,
+    ScopeRegistryContext,
+    ScopeRegistryVersionUnavailable,
+    SourceBindingVersionedScopeRegistryProvider,
+)
 from app.application.legacy_execution_intent_adapter import (
     LegacyExecutionIntentDenied,
     legacy_route_for_goal_types,
@@ -63,6 +69,15 @@ _FIXED_OFFSET_TIMEZONES: dict[str, tzinfo] = {
 _COMPOSITE_INTENT_RE = re.compile(
     r"(?:并且|同时|以及|并(?=(?:解释|说明|分析|总结|生成|查询|检索|对比)))"
 )
+
+
+def _source_binding_version(registry: AgentRunRegistry) -> str:
+    return "source-binding.sha256:" + canonical_sha256(
+        {
+            "sources": [item.model_dump(mode="json") for item in registry.sources],
+            "entities": [item.model_dump(mode="json") for item in registry.entities],
+        }
+    )
 
 
 class _RequestTimezoneUnavailable(ValueError):
@@ -133,23 +148,33 @@ class GoalRoutingService:
         self._source_reference_date = reference_date
         self._compact_date_range_enabled = compact_date_range_enabled
         self._relative_time_enabled = relative_time_enabled
-        self._source_binding_registry = _SourceBindingAdapter(agent_registry)
-        self._resolver = DeterministicResolver(
-            entity_registry=agent_registry,
-            source_binding_registry=self._source_binding_registry,
-            reference_date=reference_date,
-            compact_date_range_enabled=compact_date_range_enabled,
-            relative_time_enabled=relative_time_enabled,
-        )
-        self._scope_service = AuthorizedScopeService(
-            agent_registry,
-            registry_provider=scope_registry_provider,
-        )
+        self._scope_registry_provider = scope_registry_provider
         self._goal_routing_enabled = goal_routing_enabled
         self._authorized_scope_enabled = authorized_scope_enabled
         self._clock = clock
         self._grant_id_factory = grant_id_factory
         self._routing_preference_policy = routing_preference_policy or SelectionAwareRoutingPolicy()
+
+    def _registry_for_envelope(self, envelope: QueryEnvelope) -> AgentRunRegistry:
+        context = ScopeRegistryContext(
+            actor_id=envelope.actor_context.actor_id,
+            role=envelope.actor_context.role,
+            workspace_preference=envelope.workspace_preference,
+        )
+        provider = self._scope_registry_provider
+        if provider is None:
+            return self._agent_registry
+        if isinstance(provider, SourceBindingVersionedScopeRegistryProvider):
+            return provider.snapshot_for_source_binding_version(
+                envelope.runtime_snapshot.source_binding_version,
+                context,
+            )
+        registry = provider.snapshot(context)
+        expected = envelope.runtime_snapshot.source_binding_version
+        actual = _source_binding_version(registry)
+        if actual != expected:
+            raise ScopeRegistryVersionUnavailable("source binding version is unavailable")
+        return registry
 
     def route(
         self,
@@ -247,11 +272,36 @@ class GoalRoutingService:
                 reason_codes=("TIMEZONE_DATA_UNAVAILABLE",),
                 missing_requirements=("timezone",),
             )
-        resolver = self._resolver
+        try:
+            registry = self._registry_for_envelope(envelope)
+        except ScopeRegistryVersionUnavailable:
+            return GoalRoutingResult(
+                status="clarify",
+                handling_action="clarify",
+                candidate=candidate,
+                reason_codes=("SOURCE_BINDING_VERSION_UNAVAILABLE",),
+                missing_requirements=("source_binding_version",),
+            )
+        source_binding_registry = _SourceBindingAdapter(registry)
+        entity_registry = (
+            self._scope_registry_provider.entity_resolver(registry)
+            if isinstance(
+                self._scope_registry_provider,
+                EntityResolvingScopeRegistryProvider,
+            )
+            else registry
+        )
+        resolver = DeterministicResolver(
+            entity_registry=entity_registry,
+            source_binding_registry=source_binding_registry,
+            reference_date=self._source_reference_date,
+            compact_date_range_enabled=self._compact_date_range_enabled,
+            relative_time_enabled=self._relative_time_enabled,
+        )
         if time_reference_date != self._source_reference_date:
             resolver = DeterministicResolver(
-                entity_registry=self._agent_registry,
-                source_binding_registry=self._source_binding_registry,
+                entity_registry=entity_registry,
+                source_binding_registry=source_binding_registry,
                 reference_date=time_reference_date,
                 compact_date_range_enabled=self._compact_date_range_enabled,
                 relative_time_enabled=self._relative_time_enabled,
@@ -332,7 +382,10 @@ class GoalRoutingService:
                 missing_requirements=("authorized_scope",),
             )
 
-        grant = self._scope_service.authorize(
+        # Use the same request-pinned registry as entity resolution. Creating a
+        # static adapter prevents a concurrent publish from widening/narrowing
+        # this request's ScopeGrant after the envelope was frozen.
+        grant = AuthorizedScopeService(registry).authorize(
             envelope=envelope,
             goal_types=goal_types,
             resolved=resolved,

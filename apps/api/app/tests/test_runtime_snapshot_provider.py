@@ -13,6 +13,7 @@ from app.core.app_config import AppConfig
 from app.domain.agent_run.registry import AgentRunRegistry
 from app.domain.knowledge_base.registry import InMemoryKnowledgeRegistry
 from app.domain.query_routing.scope_registry_provider import ScopeRegistryContext
+from app.domain.query_routing.scope_registry_provider import ScopeRegistryVersionUnavailable
 
 
 def test_runtime_snapshot_freezes_six_server_versions_deterministically() -> None:
@@ -162,6 +163,23 @@ def test_dynamic_catalog_narrows_non_admin_to_shared_and_owned_resources() -> No
         "kb-other",
         "static-governed",
     }
+
+
+def test_versioned_registry_unavailable_is_exposed_as_runtime_snapshot_unavailable() -> None:
+    class _UnavailableProvider:
+        def snapshot(self, context=None):
+            del context
+            raise ScopeRegistryVersionUnavailable("missing pinned registry")
+
+    runtime = RuntimeSnapshotProvider(
+        release_id="release-1",
+        app_config=_app_config(),
+        registry=_registry(),
+        registry_provider=_UnavailableProvider(),
+    )
+
+    with pytest.raises(RuntimeSnapshotUnavailable, match="source binding registry"):
+        runtime.freeze()
 
 
 def _provider(*, registry: AgentRunRegistry | None = None) -> RuntimeSnapshotProvider:

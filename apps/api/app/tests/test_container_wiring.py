@@ -5,16 +5,31 @@ from pathlib import Path
 import pytest
 
 from app.application.container import (
+    build_entity_registry_admin_service,
+    build_entity_registry_runtime,
+    build_entity_execution_filter_runtime,
     build_persistence_repos,
     build_query_understanding_runtime,
     build_route_plan_clarification_runtime,
     select_query_understanding_runtime,
     validate_query_routing_runtime_dependencies,
 )
+from app.application.entity_registry_service import EntityDraftChange, EntityRegistryService
+from app.domain.entity_registry.models import EntityAlias, EntitySourceBinding
+from app.application.knowledge_scope_registry_provider import StaticScopeRegistryProvider
+from app.application.versioned_scope_registry_provider import (
+    VersionedEntityScopeRegistryProvider,
+)
+from app.application.entity_execution_filter_compiler import EntityExecutionFilterCompiler
 from app.core.config import FeatureFlags, Settings
+from app.domain.agent_run.registry import AgentRunRegistry
 from app.domain.table_facts.models import ApprovedMapping, TableSchemaMappingCandidate
 from app.domain.table_facts.registry import InMemoryMappingRegistry
 from app.infrastructure.persistence.sqlite_repos import SqliteMappingRegistry
+from app.infrastructure.persistence.db import init_db, make_engine, make_session_factory
+from app.infrastructure.persistence.sqlite_entity_registry_store import (
+    SqliteEntityRegistryStore,
+)
 
 
 def test_persistence_defaults_to_memory():
@@ -94,6 +109,100 @@ def test_pending_route_state_requires_sqlite_before_runtime_wiring():
 
     with pytest.raises(RuntimeError, match="requires SQLite"):
         validate_query_routing_runtime_dependencies(flags, persistence_backend="memory")
+
+
+def test_entity_registry_requires_sqlite_and_governed_routing_dependencies():
+    flags = _query_routing_flags(entity_registry_v1=True)
+
+    with pytest.raises(RuntimeError, match="requires SQLite"):
+        validate_query_routing_runtime_dependencies(flags, persistence_backend="memory")
+
+    for missing_flag in ("query_envelope_v1", "goal_routing_v1", "authorized_scope_grant"):
+        with pytest.raises(RuntimeError, match="Entity Registry v1"):
+            validate_query_routing_runtime_dependencies(
+                flags.model_copy(
+                    update={missing_flag: False, "pending_route_state": False}
+                ),
+                persistence_backend="sqlite",
+            )
+
+
+def test_entity_registry_runtime_flag_off_preserves_exact_base_provider():
+    base = object()
+
+    store, active = build_entity_registry_runtime(
+        enabled=False,
+        base_provider=base,
+        session_factory=None,
+    )
+
+    assert store is None
+    assert active is base
+
+
+def test_entity_registry_runtime_flag_on_wraps_base_with_sqlite_store():
+    engine = make_engine("sqlite:///:memory:")
+    init_db(engine)
+    base = StaticScopeRegistryProvider(AgentRunRegistry())
+
+    store, active = build_entity_registry_runtime(
+        enabled=True,
+        base_provider=base,
+        session_factory=make_session_factory(engine),
+    )
+
+    assert isinstance(store, SqliteEntityRegistryStore)
+    assert isinstance(active, VersionedEntityScopeRegistryProvider)
+
+
+def test_entity_registry_admin_service_is_flag_bound_and_field_fail_closed():
+    engine = make_engine("sqlite:///:memory:")
+    init_db(engine)
+    store = SqliteEntityRegistryStore(make_session_factory(engine))
+    registry = AgentRunRegistry()
+
+    assert build_entity_registry_admin_service(
+        enabled=False,
+        store=None,
+        source_registry=registry,
+    ) is None
+    service = build_entity_registry_admin_service(
+        enabled=True,
+        store=store,
+        source_registry=registry,
+    )
+
+    assert isinstance(service, EntityRegistryService)
+    service.create_draft(
+        EntityDraftChange(
+            entity_id="entity-test",
+            canonical_name="Test Product",
+            entity_type="product",
+            aliases=(EntityAlias(value="Test"),),
+            source_bindings=(
+                EntitySourceBinding(
+                    source_id="unregistered-source",
+                    logical_field_ref="product.logical_code",
+                    match_value="TEST",
+                ),
+            ),
+            enabled=True,
+        ),
+        actor_id="admin",
+    )
+    assert {
+        issue.code for issue in service.validate_current_drafts().blocking_issues
+    } == {"SOURCE_NOT_ENABLED", "LOGICAL_FIELD_NOT_APPROVED"}
+
+
+def test_entity_execution_filter_runtime_is_only_exposed_when_flag_is_on():
+    snapshots = object()
+
+    assert build_entity_execution_filter_runtime(enabled=False, snapshots=None) is None
+    assert isinstance(
+        build_entity_execution_filter_runtime(enabled=True, snapshots=snapshots),
+        EntityExecutionFilterCompiler,
+    )
 
 
 @pytest.mark.parametrize("missing_flag", ["query_envelope_v1", "goal_routing_v1"])

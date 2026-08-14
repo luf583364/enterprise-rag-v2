@@ -268,6 +268,22 @@ start → context → route → (retrieval|table)? → answer_delta* → citatio
   business 模式不受影响。改动后须重启 API，本地 `.env` 与 local YAML 为 `true`，两个
   example 面保持 `false`。
 
+### 2.7A 版本化实体字典 V1（Batch 1–9 控制面验收完成；生产 connector 未接）
+
+- `FF_V2_ENTITY_REGISTRY_V1=true` 时，Container 在既有静态/动态来源注册表外叠加 `VersionedEntityScopeRegistryProvider`。运行时只读取管理员已发布的不可变实体快照，永不读取草稿；关闭开关并重启 API 后恢复原 YAML/动态知识库路径，SQLite 草稿、发布记录和审计不删除。
+- 实体发布快照使用独立 `entity_content_version`；`RuntimeSnapshot.source_binding_version` 仍是来源目录与实体快照共同计算的完整版本。Query Routing 的确定性实体匹配、ScopeGrant 与旧执行意图在一次请求中共享同一个固定注册表。
+- 请求创建时的完整注册表按 actor、role、workspace 隔离后进入有界进程缓存。请求期间知识库目录、ACL 或实体发布版本变化时，旧请求继续使用自己的快照；缓存驱逐、进程重启或历史目录不可恢复时返回 `SOURCE_BINDING_VERSION_UNAVAILABLE`，不得静默使用新范围。
+- 发布实体匹配使用规范化、精确优先和最长非重叠策略；例如 `PP` 不得从 `PPH Y40` 中误命中。模型只能提供候选，不能覆盖已发布字典、授权结果或来源绑定。
+- Batch 6 已增加通用 `EntityExecutionFilterCompiler`：它在 `ExecutionControlContext.assert_can_invoke` 之后编译 `entity_id/source_id/logical_field_ref/match_value`，只输出逻辑过滤 DTO，不调用模型、业务库或连接器。每个请求实体必须在每个目标来源上都有发布且批准的绑定，否则整次 fail closed，绝不退化为无过滤执行。
+- 当前 Container 仅在实体字典开关开启时暴露该编译器，并使用 deny-all 逻辑字段目录；因此尚未接入任何销售/物流数据库，也没有 PP/聚丙烯/均聚 PP/牌号的生产映射。后续由 connector 自身实现逻辑字段到参数化物理查询的适配，未实现时必须返回 `ENTITY_FILTER_CONNECTOR_UNAVAILABLE`。
+- Batch 7 增加独立的 `/api/admin/entity-registry` 管理面。路由同时要求 `FF_V2_ENTITY_REGISTRY_V1=true` 与管理员身份，可维护草稿、查看校验/发布预览、发布不可变版本、查看历史版本并原子激活历史版本；普通用户、查询模型和业务请求没有写权限。
+- 管理 API 只接收和返回逻辑实体合同，不暴露持久层 `snapshot_json`、幂等键、物理表列、SQL、连接信息或凭据。发布与回滚都要求调用方提交当前活动版本 ID 做 compare-and-set；stale revision 或指针冲突返回 409，确定性校验阻断返回 422，状态库不可用返回 503。
+- 当前管理员服务的来源批准适配器只识别既有运行时注册表中的启用逻辑来源，逻辑字段批准适配器保持 deny-all。所以上线真实 connector 前可以安全维护草稿和查看阻断原因，但任何未经 owner 批准的逻辑字段都不能发布。
+- Batch 8 已将既有 `/admin/dictionaries` 页面接入上述管理员 API，没有新增平行治理后台。页面同时读取活动版本、草稿、确定性校验与不可变发布历史；草稿新增/编辑不会直接影响运行时，发布前必须再次确认 CAS 指针与全部 draft revision。
+- 页面显式展示“未连接销售/物流数据库”和字段目录 fail-closed 边界，并覆盖加载、空数据、权限不足、接口错误、保存/发布中、校验阻断和回滚确认状态。历史版本激活必须填写审计原因；UI 不提供 SQL、物理表列、连接信息或凭据输入。
+- Batch 9 使用合成实体把 `EntityRegistryService.publish`、`RuntimeSnapshot/QueryEnvelope`、确定性匹配、ScopeGrant 与 `EntityExecutionFilterCompiler` 串成同版本验收。冻结目录只保存安全场景标签并绑定真实 pytest 节点；不联网、不调用 GLM、不访问业务库，也不恢复已删除的 Shadow/Comparison/Canary 侧车。
+- 牌号回归当前只证明“未知长标识不会被已发布短别名截获，并在授权前澄清”，不证明系统已经理解或映射真实 PP/PPH/牌号。真实语义、逻辑字段和值仍等待 owner 与 connector 专项审核。
+
 ### 2.8 QR-09 PendingRouteState（已实现）
 
 - `RoutePlanService` 遇到阻塞槽位时生成 `clarify`，并由
@@ -442,6 +458,7 @@ start → context → route → (retrieval|table)? → answer_delta* → citatio
 | Goal Registry、Goal Routing 与请求级 ScopeGrant | ✅ 已接编排，Gate 待审 | Goal/Grant 开关构成受治理边界；仅允许隔离 Smoke 验证，未批准客户数据 |
 | PendingRouteState | ✅ 已实现（可回滚） | actor/session 绑定、TTL、最多三轮；迁移 `0016`，关闭开关恢复旧澄清 |
 | RoutePlan 主路径兼容切换 | 🟡 代码已接、Owner Gate 待审 | 本地开关可验证；`FF_V2_ROUTE_PLAN_V1=false` 一键恢复旧 Router，禁止直接用于客户流量 |
+| 版本化实体字典治理/解析/逻辑过滤编译 | 🟡 控制面已验收，生产映射待审 | `FF_V2_ENTITY_REGISTRY_V1=true`；API/UI/版本固定已接，真实 Container 字段目录 deny-all，未连接销售/物流 connector |
 | 飞轮、KB管理UI、鉴权 | 🟡 部分能力已接入 | 以对应 feature flag 和专项 Gate 为准 |
 | LoRA router | ⏸ 复用 V1(shadow,不重建) | P3 路由建好后挂 |
 
@@ -485,6 +502,19 @@ cd apps/api && .\.venv\Scripts\python -m pytest -q
 “已解析”掩盖。数据库没有负责人、标签、用途等字段时显示“未配置”，绝不回退
 演示数据。关闭开关并重启 API 后接口 503，旧知识库管理、RAG、日志和索引数据
 不受影响。完整计数语义见 `docs/api/knowledge_base_runtime_snapshot_v1.md`。
+
+**实体字典治理控制面:** 先执行 Alembic `20260813_0023` 迁移，再确认 SQLite、
+QueryEnvelope、GoalRouting 与 ScopeGrant 依赖开启，设置
+`FF_V2_ENTITY_REGISTRY_V1=true` 并重启 API；部署版 Web 同时重新构建/重启。
+管理员在 `/admin/dictionaries` 维护草稿并查看确定性校验。当前字段目录为 deny-all，
+所以未获 owner 批准的启用实体必须稳定显示 `LOGICAL_FIELD_NOT_APPROVED`，不得为了
+发布首版临时填入物理表列或猜测 match value。
+
+版本回滚通过管理 API 携带当前活动 release CAS 与审计原因激活历史不可变版本，只影响
+后续请求。能力回滚则设置 `FF_V2_ENTITY_REGISTRY_V1=false` 并重启 API，恢复 YAML/
+动态来源注册表。两种回滚都保留草稿、发布快照与审计；运营回滚不得执行删除四张状态表的
+Alembic downgrade。冻结验收命令和当前未完成边界见
+`docs/migration/2026-08-14-versioned-entity-registry-v1-handoff.md`。
 
 **追一个请求:** 从 `api/chat.py` → `chat_service.run_chat_stream` 顺着 §2 的表逐函数读,每个分支都是一个 `_run_*` 函数,一眼到底。
 
@@ -537,6 +567,7 @@ operations router 注册；紧急情况下可关闭任一依赖开关并重启 A
 | 受限回放加密、读取授权与审计 | `app/domain/observability/replay.py` + `app/application/replay_service.py` + `app/infrastructure/persistence/sqlite_replay_store.py` |
 | QueryEnvelope 可信入口、版本冻结和旧链适配 | `app/application/query_envelope_service.py` + `app/application/runtime_snapshot_provider.py` + `app/application/legacy_chat_ingress_adapter.py` |
 | Goal 候选、确定性解析与请求级授权范围 | `app/application/goal_routing_service.py` + `app/application/authorized_scope_service.py` + `app/domain/query_routing/scope_grant.py` |
+| 实体字典 API、发布、版本运行时与 Execution 逻辑过滤 | `app/api/entity_registry.py` + `app/application/entity_registry_service.py` + `app/application/versioned_scope_registry_provider.py` + `app/application/entity_execution_filter_compiler.py` + `app/infrastructure/persistence/sqlite_entity_registry_store.py` |
 | 配置/seam | `app/core/config.py` + 各 `infrastructure/*/factory.py` |
 | 还差什么才追平 V1 | `docs/migration/v1_v2_capability_ledger.md` |
 

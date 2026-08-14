@@ -175,16 +175,13 @@
 - 标签：`v1-baseline` → 每 Phase 出口 `v2-pX-demo` → `v2.0.0-rc1` → `v2.0.0`。
 - 分支（轻量 GitHub Flow + 发布分支）：`main`（受保护）/ `release/v2-pX` / `feat/*` / `fix/*` / `ai/claude/*` / `ai/codex/*`。AI 提交经人工审后并入 `release/*` 或 `main`。
 - 人工必须把关的最小节点：P0→P1 契约冻结 → P1 dialogue_act 语义 → P2 表格不串企业 → P3 DB 字段口径与订单复现 → P4 引用一一对应与黄金集 → P5 灰度审批与 RC 验收。
-# Execution → Evidence EE-01～EE-14 独立整改段（2026-07-22）
+# Execution → Evidence 合同门禁（侧车退役后）
 
-该整改段不改变本文件 P0～P5 的人工 Phase Gate，也不代表已获客户试点或权威流量批准。
+Execution/Evidence Comparison、被动 Shadow 与其 EE-14 试点门禁已按 owner 决定退役，
+不得为了历史文档或测试恢复第二条观察链。四层主链的 ExecutionResult、Evidence
+准入/Bundle/Sufficiency、授权绑定、单次调用、Trace 和 Replay 安全合同继续保留并由
+真实行为测试守护。
 
-| 批次 | 状态 | 说明 |
-|---|---|---|
-| EE-01～EE-13 | code_ready / shadow_running | 合同、Adapter、Evidence 治理、Trace、Comparison、前端工作台和被动 Shadow 已落地；仍需复核工作区全部历史改动 |
-| EE-14 自动门禁 | INCOMPLETE | 配置/工件/冻结 SHA 通过；本机 Comparison 样本为 0，Owner 最低样本量未提供 |
-| EE-14 Owner Gate | PENDING | 必须按 DB→RAG→Analytics→Single→Composite→Partial→Delta→Isolation→Trace→Frontend→Rollback 人工验收 |
-| 权威 Execution→Evidence V1 | OFF / unavailable | 本阶段禁止自动打开 |
-| LangGraph / 客户生产库 / Evidence→Analysis | OUT OF SCOPE | 需要后续独立计划与 Owner 批准 |
-
-自动门禁：`scripts/smoke/execution_evidence_pilot_gate.py`；人工清单：`docs/migration/execution_evidence_pilot_checklist.md`；当前报告：`docs/reports/execution-evidence/14_owner_gate.md`。
+当前离线入口为 `scripts/quality/run_execution_evidence_baseline.py`：它只运行不可变
+`execution_evidence_frozen_eval_v1.jsonl` 与绑定的主链 pytest 节点，不读客户数据库，
+不启动 Comparison/Shadow 服务，也不代表已获客户流量批准。

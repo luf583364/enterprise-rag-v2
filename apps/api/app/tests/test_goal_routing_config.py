@@ -12,6 +12,7 @@ from app.tests._configuration_surface_fixtures import (
 _FLAGS = {
     "FF_V2_GOAL_ROUTING_V1": "goal_routing_v1",
     "FF_V2_QUERY_UNDERSTANDING_BRAIN_V1": "query_understanding_brain_v1",
+    "FF_V2_ENTITY_REGISTRY_V1": "entity_registry_v1",
     "FF_V2_UNIFIED_CHAT_INGRESS_V1": "unified_chat_ingress_v1",
     "FF_V2_AUTHORIZED_SCOPE_GRANT": "authorized_scope_grant",
     "FF_V2_DYNAMIC_KB_SCOPE_CATALOG": "dynamic_kb_scope_catalog",
@@ -28,6 +29,7 @@ def test_query_routing_flags_default_off(monkeypatch) -> None:
 
     assert flags.goal_routing_v1 is False
     assert flags.query_understanding_brain_v1 is False
+    assert flags.entity_registry_v1 is False
     assert flags.unified_chat_ingress_v1 is False
     assert flags.authorized_scope_grant is False
     assert flags.dynamic_kb_scope_catalog is False

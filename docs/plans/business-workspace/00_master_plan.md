@@ -757,8 +757,8 @@ Batch 2、3 的 Smoke Dataset 路径与真实数据路径**解耦**——真实�
 
 ## 28. Version Plan
 
-沿用现有 `v0.1.0` 之后的 SemVer 递增节奏（参照 `docs/release/v2_cutover.md` 已有模式，
-**未逐条核实**该文件当前内容是否仍适用，标注"待核实"）。建议 Batch 1-3 落地后打一个
+沿用现有 `v0.1.0` 之后的 SemVer 递增节奏（以 `AGENTS.md`、`README.md` 与
+`CHANGELOG.md` 的现行发布规则为准）。建议 Batch 1-3 落地后打一个
 `v0.2.0-business-alpha` 预发布标签（内部验证用，不对外），Batch 4-6 完成后视 §12 决策解决情况
 决定是否打正式 `v0.2.0`；若 §12 待确认项（金额字段、业务日期、有效订单状态、数量单位与换算、
 数据时效、权限配置）到 Batch 6 仍未签字，版本号止步于 alpha，真实业务数据不上线（Smoke 链路的

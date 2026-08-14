@@ -11,6 +11,7 @@ from app.api.admin import router as admin_router
 from app.api.chat import router as chat_router
 from app.api.console import router as console_router
 from app.api.documents import router as documents_router
+from app.api.entity_registry import router as entity_registry_router
 from app.api.health import router as health_router
 from app.api.identity import admin_router as identity_admin_router
 from app.api.identity import router as identity_router
@@ -46,6 +47,7 @@ def create_app() -> FastAPI:
     app.include_router(sessions_router)
     app.include_router(knowledge_bases_router)
     app.include_router(documents_router)
+    app.include_router(entity_registry_router)
     app.include_router(mappings_router)
     app.include_router(observability_router)
     app.include_router(operations_router)

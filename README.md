@@ -1,6 +1,6 @@
 # enterprise-rag-v2
 
-**Current release: `v0.2.3`** · Enterprise AI assistant for governed RAG,
+**Current release: `v0.2.4`** · Enterprise AI assistant for governed RAG,
 business-data lookup, descriptive analytics, and report delivery. Clean rebuild
 of V1 (`E:/TraeWorkStation/AICustomerService/demo`, frozen at tag
 `v1-baseline`).
@@ -10,17 +10,26 @@ of V1 (`E:/TraeWorkStation/AICustomerService/demo`, frozen at tag
 - **Plan & problem inventory:** Obsidian `东华能源智能客服与知识库管理系统/V2版本_1.md`
   (整合计划 + 三方分工) and `V2版本_2.md` (实战问题统计 + 修复包).
 - **Status:** the governed
-  `Query Routing -> Execution -> Evidence -> Analysis` baseline is implemented
-  through Analysis Shadow. The current release adds deterministic shadow
-  evaluation and audited human review; the next Delivery/Frontend contracts
-  are design-frozen but have not replaced the live answer path.
+  `Query Routing -> Execution -> Evidence -> Analysis` baseline remains the
+  live main chain. The current release removes retired experiment, comparison,
+  shadow-review, and cutover sidecars while preserving authorization, evidence,
+  citation, audit, and rollback controls.
 - **Release policy:** public tags, internal version milestones, and their
   cumulative feature summaries are appended below. Full details and limitations
   remain in [CHANGELOG.md](CHANGELOG.md).
 
 ## Version history
 
-### v0.2.3 — 2026-07-25 · current public release
+### v0.2.4 — 2026-08-13 · current public release
+
+- Retired redundant model-experiment, retrieval-evaluation, comparison,
+  shadow-review, context-budget, and quality-cutover capability families.
+- Strengthened governed document ingestion and report delivery while keeping
+  the live data-control boundaries intact.
+- Recorded the owner-approved Query Understanding Brain V1 boundary without a
+  LangGraph migration in this release.
+
+### v0.2.3 — 2026-07-25 · public release
 
 - Closed the governed four-layer runtime baseline through Analysis Shadow.
 - Added deterministic Analysis Shadow evaluation, SQLite-backed administrator

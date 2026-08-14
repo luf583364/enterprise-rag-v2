@@ -342,7 +342,7 @@ def test_alembic_empty_database_upgrade_head_adds_content_hash(tmp_path: Path):
     assert _has_owned_session_messages(db_path)
     assert _has_knowledge_base_owner(db_path)
     assert _has_report_narrative_snapshots(db_path)
-    assert _alembic_version(db_path) == "20260812_0022"
+    assert _alembic_version(db_path) == "20260813_0023"
 
 
 def test_alembic_existing_baseline_stamp_upgrade_adds_content_hash(tmp_path: Path):
@@ -360,7 +360,7 @@ def test_alembic_existing_baseline_stamp_upgrade_adds_content_hash(tmp_path: Pat
     assert _has_report_pdf_artifact_state(db_path)
     assert _has_knowledge_base_owner(db_path)
     assert _has_report_narrative_snapshots(db_path)
-    assert _alembic_version(db_path) == "20260812_0022"
+    assert _alembic_version(db_path) == "20260813_0023"
 
 
 def test_report_artifact_provenance_migration_downgrade_and_upgrade(tmp_path: Path):

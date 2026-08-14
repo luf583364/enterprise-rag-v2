@@ -127,6 +127,33 @@ QueryEnvelope
 7. The envelope does not contain derived routing fields such as
    `effective_query`, goals, resolved slots, clarification, or route.
 
+### Entity Registry version binding
+
+Entity Registry v1 does not add a new field to `QueryEnvelope`. The envelope
+continues to bind the complete server-derived `runtime_snapshot.source_binding_version`:
+
+- the value is a canonical hash of the logical source catalogue and the
+  published entity projection visible to this actor, role and workspace;
+- editable entity drafts never participate in the hash or runtime resolution;
+- `entity_content_version` is an entity-release audit token and cannot replace
+  the complete `source_binding_version`;
+- `EntityRegistryRelease.release_id` identifies an entity snapshot, while
+  `RuntimeSnapshot.release_id` identifies the system release manifest; the two
+  IDs are different concepts and cannot be substituted;
+- switching the active entity release affects only subsequently frozen
+  requests. Entity matching, ScopeGrant, LegacyExecutionIntent and any invoked
+  Execution entity-filter compiler use the version already fixed on the
+  request;
+- if the complete version cannot be restored after cache eviction, restart or
+  source-catalogue change, routing returns
+  `SOURCE_BINDING_VERSION_UNAVAILABLE`. It must not relabel the current
+  catalogue as the historical version.
+
+This is a clarification of the existing `source_binding_version` invariant,
+not a QueryEnvelope or SSE schema change. With
+`FF_V2_ENTITY_REGISTRY_V1=false`, the server derives the same field from the
+legacy YAML/dynamic-source registry and never reads entity drafts.
+
 ## Output separation
 
 The following are Query Routing outputs, not ingress fields:

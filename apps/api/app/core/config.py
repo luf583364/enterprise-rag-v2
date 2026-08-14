@@ -106,6 +106,10 @@ class FeatureFlags(BaseSettings):
     # emits the bounded UnderstandingCandidate and cannot access data/tools;
     # off restores the previous shared-generator understanding instance.
     query_understanding_brain_v1: bool = False
+    # Versioned administrator-published entity dictionary. It overlays only
+    # immutable releases on the governed registry; drafts never enter Query
+    # Routing. Requires SQLite, QueryEnvelope, GoalRouting and ScopeGrant.
+    entity_registry_v1: bool = False
     # UI-01 makes /api/chat the sole interactive ingress. It passes only a
     # non-authoritative workspace preference into Query Routing; disabling it
     # keeps legacy clients and their workspace preflight path available.
@@ -251,10 +255,6 @@ class Settings(BaseSettings):
         ge=1 * 1024 * 1024,
         le=100 * 1024 * 1024,
     )
-    # P5 gray release: sticky per-session cutover to V2. whitelist wins; else a
-    # deterministic hash(session_id) % 100 < percentage. 0 = nobody (shadow only).
-    gray_release_percentage: int = 0
-    gray_release_whitelist: str = ""
     # R4 formal PDF export. Browser binaries are provisioned explicitly by
     # deployment tooling; application startup never downloads Chromium.
     report_pdf_timeout_seconds: float = 45.0
@@ -276,10 +276,6 @@ class Settings(BaseSettings):
         if value in {"non_stream", "nonstream", "json", "false", "0", "off"}:
             return "non_stream"
         raise ValueError("CHAT_RESPONSE_MODE must be auto, stream, or non_stream")
-
-    @property
-    def gray_release_session_whitelist(self) -> list[str]:
-        return [s.strip() for s in self.gray_release_whitelist.split(",") if s.strip()]
 
     @property
     def flags(self) -> FeatureFlags:

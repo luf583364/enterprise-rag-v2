@@ -29,6 +29,17 @@ import type {
 import type { OperationSnapshotV1 } from "@shared/operation-snapshot";
 import { ConsoleApiError } from "@/modules/console/api/types";
 
+export {
+  activateEntityRegistryRelease,
+  createEntityDraft,
+  getEntityRegistryOverview,
+  listEntityDrafts,
+  listEntityRegistryReleases,
+  publishEntityRegistry,
+  updateEntityDraft,
+  validateEntityRegistry,
+} from "@/modules/console/api/entityRegistry";
+
 // The operations console is an audit surface, not a demo.  Runtime builds must
 // read the API-backed records; mock payloads remain available only to tests.
 const useMock = import.meta.env.MODE === "test" && import.meta.env.VITE_AI_CONSOLE_MOCK === "true";

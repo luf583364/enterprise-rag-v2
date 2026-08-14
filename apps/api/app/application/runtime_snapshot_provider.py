@@ -9,7 +9,9 @@ from app.domain.agent_run.registry import AgentRunRegistry
 from app.domain.query_routing.hashing import canonical_sha256
 from app.domain.query_routing.query_envelope import RuntimeSnapshot
 from app.domain.query_routing.scope_registry_provider import (
+    ScopeRegistryVersionUnavailable,
     ScopeRegistryContext,
+    SourceBindingVersionedScopeRegistryProvider,
     ScopeRegistryProvider,
 )
 from app.application.knowledge_scope_registry_provider import StaticScopeRegistryProvider
@@ -44,7 +46,10 @@ class RuntimeSnapshotProvider:
     ) -> RuntimeSnapshot:
         if not self._release_id:
             raise RuntimeSnapshotUnavailable("an active verified release is required")
-        registry = self._registry_provider.snapshot(context)
+        try:
+            registry = self._registry_provider.snapshot(context)
+        except ScopeRegistryVersionUnavailable as exc:
+            raise RuntimeSnapshotUnavailable("source binding registry is unavailable") from exc
         if not registry.roles:
             raise RuntimeSnapshotUnavailable("capability registry is empty")
         if not registry.sources:
@@ -76,18 +81,24 @@ class RuntimeSnapshotProvider:
                     "source_limitations": analytics.get("source_limitations", []),
                 },
             ),
-            source_binding_version=_version(
-                "source-binding",
-                {
-                    "sources": [item.model_dump(mode="json") for item in registry.sources],
-                    "entities": [item.model_dump(mode="json") for item in registry.entities],
-                },
-            ),
+            source_binding_version=_source_binding_version(self._registry_provider, registry),
         )
 
 
 def _version(namespace: str, value: Any) -> str:
     return f"{namespace}.sha256:{canonical_sha256(value)}"
+
+
+def _source_binding_version(provider: ScopeRegistryProvider, registry: AgentRunRegistry) -> str:
+    if isinstance(provider, SourceBindingVersionedScopeRegistryProvider):
+        return provider.source_binding_version(registry)
+    return _version(
+        "source-binding",
+        {
+            "sources": [item.model_dump(mode="json") for item in registry.sources],
+            "entities": [item.model_dump(mode="json") for item in registry.entities],
+        },
+    )
 
 
 def _safe_configuration(config: AppConfig) -> dict[str, Any]:

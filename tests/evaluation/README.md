@@ -66,6 +66,27 @@ $py="E:\TraeWorkStation\.venv\Scripts\python.exe"
 .\apps\api\.venv\Scripts\python.exe -m pytest .\tests\evaluation\test_query_understanding_v1.py -q --basetemp=.pytest-tmp-query-understanding-v1
 ```
 
+## Entity Registry v1 冻结门禁
+
+`entity_registry_frozen_eval_v1.jsonl` 冻结九个安全边界场景：未注册、仅草稿、
+已发布、授权拒绝、Execution 逻辑过滤、禁用/历史回滚、未知牌号型标识、
+`direct_answer_no_tools` 和 feature-off YAML 回退。目录不保存用户原始 query、
+真实实体、物理字段、数据库连接或模型响应；每个 case 都绑定真实 pytest 守卫，
+修改内容或固定 SHA-256 必须经过 owner 审核。
+
+该门禁只验收到 connector-neutral `GovernedEntityFilter`，不联网、不调用 GLM、
+不访问销售/物流数据库，也不启动运行时评测服务。测试批准目录中的实体、来源、
+逻辑字段和值全部为合成 fixture，不能解释为生产 PP/牌号映射。真实 Container 的
+逻辑字段目录仍为 deny-all；因此“冻结门全绿”不等于业务数据库过滤已经上线。
+
+准入阈值为全部 case 与真实守卫 100% 通过；未注册、仅草稿、授权拒绝和未知牌号
+必须在 ScopeGrant/过滤/connector 前闭锁，direct answer 的业务工具调用必须为零。
+统一运行：
+
+```powershell
+.\apps\api\.venv\Scripts\python.exe -m pytest .\tests\evaluation\test_entity_registry_frozen_eval.py .\apps\api\app\tests\test_entity_registry_end_to_end.py .\apps\api\app\tests\test_direct_answer_no_tools_v1.py -q --basetemp=.pytest-tmp-entity-registry-v1
+```
+
 ## Execution → Evidence EE-01 冻结门禁
 
 `execution_evidence_frozen_eval_v1.jsonl` 不是训练数据，也不保存真实 query。它冻结四层主链中 Execution → Evidence 改造前必须保持的安全行为，并为每个条目绑定已存在的 pytest node ID。
