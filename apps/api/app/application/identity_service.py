@@ -25,7 +25,7 @@ from app.infrastructure.persistence.identity_store import IdentityStore
 _USERNAME_RE = re.compile(r"^[a-z0-9][a-z0-9_.-]{2,63}$")
 _DUMMY_PASSWORD_HASH = hash_password("not-a-real-user-password")
 _SELF_EDITABLE_FIELDS = frozenset(
-    {"display_name", "email", "department", "phone", "position", "timezone", "language"}
+    {"display_name", "email", "phone", "position", "timezone", "language"}
 )
 
 
@@ -161,7 +161,6 @@ class IdentityService:
         password: str,
         role: UserRole,
         email: str | None = None,
-        department: str | None = None,
     ) -> StoredUser:
         self._require_admin(actor)
         if self.store.get_user_by_username(username) is not None:
@@ -172,7 +171,7 @@ class IdentityService:
             password=password,
             role=role,
             email=email,
-            department=department,
+            department=None,
             must_change_password=True,
             created_by=actor.user_id,
         )
@@ -186,6 +185,8 @@ class IdentityService:
         **changes: object,
     ) -> StoredUser:
         self._require_admin(actor)
+        if "department" in changes:
+            raise ValueError("department must be managed through canonical membership")
         current = self._user(user_id)
         if changes.get("is_active") is False and actor.user_id == user_id:
             raise SelfDeactivationForbidden("cannot deactivate the current administrator")

@@ -1,9 +1,12 @@
 import type {
   CreateUserInput,
+  CreateDepartmentInput,
+  Department,
   IdentitySession,
   IdentityUser,
   UpdatePreferencesInput,
   UpdateOwnProfileInput,
+  UpdateDepartmentInput,
   UpdateUserInput,
   UserActivity,
   UserPreferences,
@@ -81,6 +84,17 @@ export const identityApi = {
       body: JSON.stringify({ current_password: currentPassword, new_password: newPassword }),
     }),
   listUsers: () => request<IdentityUser[]>("/api/admin/users"),
+  listDepartments: () => request<Department[]>("/api/admin/departments"),
+  createDepartment: (payload: CreateDepartmentInput) =>
+    request<Department>("/api/admin/departments", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  updateDepartment: (departmentId: string, payload: UpdateDepartmentInput) =>
+    request<Department>(`/api/admin/departments/${encodeURIComponent(departmentId)}`, {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    }),
   createUser: (payload: CreateUserInput) =>
     request<IdentityUser>("/api/admin/users", {
       method: "POST",
@@ -91,6 +105,19 @@ export const identityApi = {
       method: "PATCH",
       body: JSON.stringify(payload),
     }),
+  setPrimaryDepartment: (userId: string, departmentId: string) =>
+    request<unknown>(
+      `/api/admin/users/${encodeURIComponent(userId)}/primary-department`,
+      {
+        method: "PUT",
+        body: JSON.stringify({ department_id: departmentId }),
+      },
+    ),
+  clearPrimaryDepartment: (userId: string) =>
+    request<unknown>(
+      `/api/admin/users/${encodeURIComponent(userId)}/primary-department`,
+      { method: "DELETE" },
+    ),
   deactivateUser: (userId: string) =>
     request<IdentityUser>(`/api/admin/users/${encodeURIComponent(userId)}`, { method: "DELETE" }),
   resetPassword: (userId: string, newPassword: string) =>

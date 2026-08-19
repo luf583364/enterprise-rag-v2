@@ -37,6 +37,8 @@ const admin = {
   display_name: "系统管理员",
   email: null,
   department: "信息部",
+  primary_department_id: null,
+  primary_department: null,
   phone: null,
   position: null,
   timezone: "Asia/Shanghai",

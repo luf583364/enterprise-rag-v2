@@ -46,6 +46,12 @@ def test_0026_creates_only_private_immutable_catalog_storage(tmp_path: Path) -> 
         "trg_private_server_citation_catalogs_immutable_delete",
     }
     assert revision == "20260816_0026"
+
+    # The assertions above intentionally freeze the historical 0026 boundary.
+    # Alembic's ``check`` command requires the database to be at the repository
+    # head, so advance this temporary database through later additive revisions
+    # before checking the current metadata.
+    command.upgrade(config, "head")
     command.check(config)
 
 

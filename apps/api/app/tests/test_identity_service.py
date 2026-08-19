@@ -30,6 +30,8 @@ def test_bootstrap_login_and_session_revocation():
 
     assert login.principal.user_id == admin.user_id
     assert login.principal.role is UserRole.ADMIN
+    assert login.principal.primary_department_id is None
+    assert login.principal.primary_department is None
     assert service.authenticate(login.token) is not None
     service.logout(login.token)
     assert service.authenticate(login.token) is None

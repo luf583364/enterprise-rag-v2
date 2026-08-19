@@ -1,11 +1,40 @@
 export type UserRole = "admin" | "analyst" | "viewer";
 
+export type DepartmentStatus = "ACTIVE" | "INACTIVE";
+
+export interface DepartmentReference {
+  department_id: string;
+  department_code: string;
+  display_name: string;
+  status: DepartmentStatus;
+}
+
+export interface Department extends DepartmentReference {
+  revision: number;
+}
+
+export interface CreateDepartmentInput {
+  department_code: string;
+  display_name: string;
+  status: DepartmentStatus;
+}
+
+export interface UpdateDepartmentInput {
+  expected_revision: number;
+  department_code?: string;
+  display_name?: string;
+  status?: DepartmentStatus;
+}
+
 export interface IdentityUser {
   user_id: string;
   username: string;
   display_name: string;
   email: string | null;
+  /** Compatibility display label only. Authorization uses primary_department. */
   department: string | null;
+  primary_department_id: string | null;
+  primary_department: DepartmentReference | null;
   phone: string | null;
   position: string | null;
   timezone: string;
@@ -26,7 +55,6 @@ export interface CreateUserInput {
   password: string;
   role: UserRole;
   email?: string | null;
-  department?: string | null;
 }
 
 export interface UserActivity {
@@ -65,7 +93,6 @@ export interface IdentitySession {
 export interface UpdateOwnProfileInput {
   display_name?: string;
   email?: string | null;
-  department?: string | null;
   phone?: string | null;
   position?: string | null;
   timezone?: string;
@@ -76,7 +103,6 @@ export interface UpdateUserInput {
   display_name?: string;
   role?: UserRole;
   email?: string | null;
-  department?: string | null;
   phone?: string | null;
   position?: string | null;
   is_active?: boolean;

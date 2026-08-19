@@ -17,7 +17,9 @@ from app.domain.identity.models import (
     UserRole,
     normalize_username,
 )
+from app.domain.identity.departments import DepartmentReference
 from app.infrastructure.persistence.db import SessionFactory
+from app.infrastructure.persistence.department_membership_store import DepartmentMembershipStore
 from app.infrastructure.persistence.tables import (
     AuthSessionRow,
     UserActivityRow,
@@ -29,6 +31,7 @@ from app.infrastructure.persistence.tables import (
 class IdentityStore:
     def __init__(self, sessions: SessionFactory) -> None:
         self._sessions = sessions
+        self._departments = DepartmentMembershipStore(sessions)
 
     def create_user(
         self,
@@ -61,22 +64,23 @@ class IdentityStore:
         )
         with self._sessions.begin() as session:
             session.add(row)
-        return _stored_user(row)
+        return self._stored_user(row)
 
     def get_user(self, user_id: str) -> StoredUser | None:
         with self._sessions() as session:
-            return _maybe_user(session.get(UserRow, user_id))
+            row = session.get(UserRow, user_id)
+        return self._maybe_user(row)
 
     def get_user_by_username(self, username: str) -> StoredUser | None:
         normalized = normalize_username(username)
         with self._sessions() as session:
             row = session.scalar(select(UserRow).where(UserRow.username == normalized))
-            return _maybe_user(row)
+        return self._maybe_user(row)
 
     def list_users(self) -> list[StoredUser]:
         with self._sessions() as session:
             rows = session.scalars(select(UserRow).order_by(UserRow.username)).all()
-            return [_stored_user(row) for row in rows]
+        return [self._stored_user(row) for row in rows]
 
     def update_user(
         self, user_id: str, *, now: datetime | None = None, **changes: Any
@@ -109,7 +113,7 @@ class IdentityStore:
                     value = str(value).strip()
                 setattr(row, key, value)
             row.updated_at = _utc(now)
-        return _stored_user(row)
+        return self._stored_user(row)
 
     def update_password(
         self,
@@ -128,7 +132,7 @@ class IdentityStore:
             row.failed_login_count = 0
             row.locked_until = None
             row.updated_at = _utc(now)
-        return _stored_user(row)
+        return self._stored_user(row)
 
     def record_failed_login(
         self,
@@ -195,16 +199,25 @@ class IdentityStore:
             if result is None:
                 return None
             auth_session, user = result
+            primary_department = self._departments.get_primary_department(user.user_id)
             return IdentityPrincipal(
                 user_id=user.user_id,
                 username=user.username,
                 display_name=user.display_name,
                 email=user.email,
-                department=user.department,
+                department=(
+                    primary_department.display_name
+                    if primary_department is not None
+                    else user.department
+                ),
                 role=UserRole(user.role),
                 must_change_password=user.must_change_password,
                 session_id=auth_session.session_id,
                 expires_at=_utc(auth_session.expires_at),
+                primary_department_id=(
+                    primary_department.department_id if primary_department is not None else None
+                ),
+                primary_department=primary_department,
             )
 
     def list_user_sessions(
@@ -332,14 +345,25 @@ class IdentityStore:
                 or 0
             )
 
+    def _stored_user(self, row: UserRow) -> StoredUser:
+        primary_department = self._departments.get_assigned_primary_department(row.user_id)
+        return _stored_user(row, primary_department=primary_department)
 
-def _stored_user(row: UserRow) -> StoredUser:
+    def _maybe_user(self, row: UserRow | None) -> StoredUser | None:
+        return self._stored_user(row) if row is not None else None
+
+
+def _stored_user(
+    row: UserRow, *, primary_department: DepartmentReference | None = None
+) -> StoredUser:
     return StoredUser(
         user_id=row.user_id,
         username=row.username,
         display_name=row.display_name,
         email=row.email,
-        department=row.department,
+        department=(
+            primary_department.display_name if primary_department is not None else row.department
+        ),
         role=UserRole(row.role),
         password_hash=row.password_hash,
         is_active=row.is_active,
@@ -354,11 +378,11 @@ def _stored_user(row: UserRow) -> StoredUser:
         position=row.position,
         timezone=row.timezone or "Asia/Shanghai",
         language=row.language or "zh-CN",
+        primary_department_id=(
+            primary_department.department_id if primary_department is not None else None
+        ),
+        primary_department=primary_department,
     )
-
-
-def _maybe_user(row: UserRow | None) -> StoredUser | None:
-    return _stored_user(row) if row is not None else None
 
 
 def _user_activity(row: UserActivityRow) -> UserActivity:

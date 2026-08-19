@@ -7,6 +7,8 @@ from datetime import datetime
 from enum import Enum
 from typing import Literal
 
+from app.domain.identity.departments import DepartmentReference
+
 
 class UserRole(str, Enum):
     ADMIN = "admin"
@@ -35,6 +37,8 @@ class StoredUser:
     position: str | None = None
     timezone: str = "Asia/Shanghai"
     language: str = "zh-CN"
+    primary_department_id: str | None = None
+    primary_department: DepartmentReference | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -84,6 +88,8 @@ class IdentityPrincipal:
     session_id: str
     expires_at: datetime
     credential_kind: Literal["auth_session", "legacy_api_key"] = "auth_session"
+    primary_department_id: str | None = None
+    primary_department: DepartmentReference | None = None
 
 
 def normalize_username(value: str) -> str:

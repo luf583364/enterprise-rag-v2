@@ -91,12 +91,11 @@ def test_admin_user_crud_is_persistent_and_password_reset_revokes_target_session
                 "display_name": "业务分析员",
                 "password": "Analyst-password-2026",
                 "role": "analyst",
-                "department": "销售部",
             },
         )
         assert created.status_code == 201
         user_id = created.json()["user_id"]
-        assert created.json()["department"] == "销售部"
+        assert created.json()["department"] is None
         assert "password_hash" not in created.json()
         assert "Analyst-password-2026" not in str(created.json())
 
@@ -178,14 +177,16 @@ def test_self_service_profile_edit_updates_only_the_allowed_fields():
         )
         response = client.patch(
             "/api/auth/me",
-            json={"display_name": "平台负责人", "email": "owner@dhe.com", "department": "技术部"},
+            json={"display_name": "平台负责人", "email": "owner@dhe.com"},
         )
 
         assert response.status_code == 200
         assert response.json()["display_name"] == "平台负责人"
         assert response.json()["email"] == "owner@dhe.com"
-        assert response.json()["department"] == "技术部"
+        assert response.json()["department"] is None
         assert client.get("/api/auth/me").json()["display_name"] == "平台负责人"
+        rejected = client.patch("/api/auth/me", json={"department": "技术部"})
+        assert rejected.status_code == 422
     finally:
         app.dependency_overrides.clear()
 

@@ -17,7 +17,7 @@ from app.infrastructure.persistence.db import (
 from app.infrastructure.persistence.sqlite_registry import SqliteKnowledgeRegistry
 
 
-_HEAD = "20260816_0026"
+_HEAD = "20260819_0027"
 _RELEASE_TABLES = {
     "knowledge_base_documents",
     "document_revisions",
@@ -201,7 +201,9 @@ def test_downgrade_refuses_to_delete_release_domain_data(tmp_path: Path) -> None
     with pytest.raises(RuntimeError, match="refusing downgrade|retained"):
         command.downgrade(cfg, "20260815_0024")
 
-    assert _alembic_version(db_path) == _HEAD
+    # The additive Department revision can safely roll back before the older
+    # Release-domain downgrade guard refuses to remove retained lineage.
+    assert _alembic_version(db_path) == "20260816_0026"
     with engine.connect() as connection:
         assert (
             connection.execute(

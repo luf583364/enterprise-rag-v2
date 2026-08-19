@@ -12,6 +12,7 @@ from app.api.chat import router as chat_router
 from app.api.chat_attachments import router as chat_attachments_router
 from app.api.console import router as console_router
 from app.api.documents import router as documents_router
+from app.api.departments import router as departments_router
 from app.api.entity_registry import router as entity_registry_router
 from app.api.health import router as health_router
 from app.api.identity import admin_router as identity_admin_router
@@ -49,6 +50,7 @@ def create_app() -> FastAPI:
     app.include_router(health_router)
     app.include_router(identity_router)
     app.include_router(identity_admin_router)
+    app.include_router(departments_router)
     app.include_router(chat_router)
     app.include_router(chat_attachments_router)
     app.include_router(workspace_routing_router)

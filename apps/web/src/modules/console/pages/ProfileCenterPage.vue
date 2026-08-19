@@ -29,7 +29,6 @@ const loadError = ref("");
 const profileForm = reactive({
   display_name: "",
   email: "",
-  department: "",
   phone: "",
   position: "",
   timezone: "Asia/Shanghai",
@@ -72,7 +71,6 @@ const profileDirty = computed(
     Boolean(user.value) &&
     (profileForm.display_name !== (user.value?.display_name ?? "") ||
       profileForm.email !== (user.value?.email ?? "") ||
-      profileForm.department !== (user.value?.department ?? "") ||
       profileForm.phone !== (user.value?.phone ?? "") ||
       profileForm.position !== (user.value?.position ?? "") ||
       profileForm.timezone !== (user.value?.timezone ?? "Asia/Shanghai") ||
@@ -200,7 +198,6 @@ function applyUser(next: IdentityUser): void {
   user.value = next;
   profileForm.display_name = next.display_name;
   profileForm.email = next.email ?? "";
-  profileForm.department = next.department ?? "";
   profileForm.phone = next.phone ?? "";
   profileForm.position = next.position ?? "";
   profileForm.timezone = next.timezone;
@@ -216,7 +213,6 @@ async function saveProfile(): Promise<void> {
     const updated = await identityApi.updateOwnProfile({
       display_name: profileForm.display_name.trim(),
       email: profileForm.email.trim() || null,
-      department: profileForm.department.trim() || null,
       phone: profileForm.phone.trim() || null,
       position: profileForm.position.trim() || null,
       timezone: profileForm.timezone,
@@ -354,7 +350,14 @@ function formatDateParts(date: Date, timeZone: string): string {
           </div>
           <dl>
             <div><dt>姓名</dt><dd>{{ user.display_name }}</dd></div>
-            <div><dt>部门</dt><dd>{{ user.department || "未设置部门" }}</dd></div>
+            <div>
+              <dt>部门</dt>
+              <dd v-if="user.primary_department" class="department-summary">
+                <span>{{ user.primary_department.display_name }}</span>
+                <small>{{ user.primary_department.department_code }} · {{ user.primary_department.status === "ACTIVE" ? "使用中" : "已停用" }}</small>
+              </dd>
+              <dd v-else>未分配</dd>
+            </div>
             <div><dt>邮箱</dt><dd>{{ user.email || "未设置邮箱" }}</dd></div>
             <div><dt>最后登录时间</dt><dd>{{ formatTime(user.last_login_at) }}</dd></div>
             <div>
@@ -381,7 +384,13 @@ function formatDateParts(date: Date, timeZone: string): string {
           <label><span>手机号</span><input v-model="profileForm.phone" maxlength="32" placeholder="13800000000"></label>
           <label><span>邮箱</span><input v-model="profileForm.email" type="email" maxlength="254" placeholder="name@company.com"></label>
           <label><span>职位</span><input v-model="profileForm.position" maxlength="128" placeholder="平台负责人"></label>
-          <label><span>部门</span><input v-model="profileForm.department" maxlength="128" placeholder="技术部 / 平台组"></label>
+          <label>
+            <span>部门</span>
+            <input
+              :value="user.primary_department ? `${user.primary_department.department_code} · ${user.primary_department.display_name}` : '未分配'"
+              disabled
+            >
+          </label>
           <label>
             <span>时区</span>
             <AppSelect
@@ -408,7 +417,7 @@ function formatDateParts(date: Date, timeZone: string): string {
               aria-label="语言"
             />
           </label>
-          <p class="form-hint">用户名与角色由管理员维护，如需变更请在人员管理中处理。</p>
+          <p class="form-hint">用户名、角色与部门由管理员维护，如需变更请在人员管理中处理。</p>
           <p v-if="profileMessage" class="form-ok">{{ profileMessage }}</p>
           <p v-if="profileError" class="form-error">{{ profileError }}</p>
           <div class="form-actions">
@@ -697,6 +706,17 @@ dt {
 dd {
   margin: 5px 0 0;
   font-weight: 650;
+}
+
+.department-summary {
+  display: grid;
+  gap: 3px;
+}
+
+.department-summary small {
+  color: var(--console-text-muted);
+  font-size: 11px;
+  font-weight: 500;
 }
 
 .ok {

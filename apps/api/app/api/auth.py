@@ -188,4 +188,6 @@ def _legacy_admin_principal(settings: Settings) -> IdentityPrincipal:
         session_id="legacy-api-key",
         expires_at=datetime.now(UTC) + timedelta(minutes=5),
         credential_kind="legacy_api_key",
+        primary_department_id=None,
+        primary_department=None,
     )

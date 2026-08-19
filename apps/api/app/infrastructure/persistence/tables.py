@@ -25,6 +25,7 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
     event,
+    text,
 )
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -248,6 +249,84 @@ class UserRow(Base):
     created_at: Mapped[Any] = mapped_column(DateTime(timezone=True))
     updated_at: Mapped[Any] = mapped_column(DateTime(timezone=True))
     created_by: Mapped[str | None] = mapped_column(String(36), nullable=True)
+
+
+class DepartmentRow(Base):
+    """Canonical department authority; display labels never act as IDs."""
+
+    __tablename__ = "departments"
+    __table_args__ = (
+        UniqueConstraint("department_code", name="uq_departments_department_code"),
+        CheckConstraint(
+            "status IN ('ACTIVE', 'INACTIVE')",
+            name="ck_departments_status",
+        ),
+        CheckConstraint("revision >= 0", name="ck_departments_revision"),
+        CheckConstraint(
+            "department_code = lower(trim(department_code)) AND length(department_code) > 0",
+            name="ck_departments_normalized_code",
+        ),
+        CheckConstraint(
+            "length(trim(display_name)) > 0",
+            name="ck_departments_display_name",
+        ),
+    )
+
+    department_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    department_code: Mapped[str] = mapped_column(String(64))
+    display_name: Mapped[str] = mapped_column(String(128))
+    status: Mapped[str] = mapped_column(String(16), default="ACTIVE", server_default="ACTIVE")
+    revision: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    created_at: Mapped[Any] = mapped_column(DateTime(timezone=True))
+    updated_at: Mapped[Any] = mapped_column(DateTime(timezone=True))
+    created_by: Mapped[str] = mapped_column(String(64))
+    updated_by: Mapped[str] = mapped_column(String(64))
+
+
+class UserDepartmentMembershipRow(Base):
+    """P0 stores multiple memberships but authorizes only one active primary."""
+
+    __tablename__ = "user_department_memberships"
+    __table_args__ = (
+        UniqueConstraint(
+            "user_id",
+            "department_id",
+            name="uq_user_department_memberships_user_department",
+        ),
+        CheckConstraint(
+            "status IN ('ACTIVE', 'INACTIVE')",
+            name="ck_user_department_memberships_status",
+        ),
+        CheckConstraint(
+            "revision >= 0",
+            name="ck_user_department_memberships_revision",
+        ),
+        Index(
+            "uq_user_department_memberships_active_primary",
+            "user_id",
+            unique=True,
+            sqlite_where=text("is_primary = 1 AND status = 'ACTIVE'"),
+        ),
+    )
+
+    membership_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    user_id: Mapped[str] = mapped_column(
+        String(36),
+        ForeignKey("users.user_id", ondelete="CASCADE"),
+        index=True,
+    )
+    department_id: Mapped[str] = mapped_column(
+        String(64),
+        ForeignKey("departments.department_id", ondelete="RESTRICT"),
+        index=True,
+    )
+    is_primary: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
+    status: Mapped[str] = mapped_column(String(16), default="ACTIVE", server_default="ACTIVE")
+    revision: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    created_at: Mapped[Any] = mapped_column(DateTime(timezone=True))
+    updated_at: Mapped[Any] = mapped_column(DateTime(timezone=True))
+    created_by: Mapped[str] = mapped_column(String(64))
+    updated_by: Mapped[str] = mapped_column(String(64))
 
 
 class UserActivityRow(Base):

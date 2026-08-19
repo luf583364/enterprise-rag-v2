@@ -30,6 +30,9 @@ def test_identity_store_persists_users_without_exposing_credentials_in_principal
     assert loaded.user_id == created.user_id
     assert loaded.username == "owner"
     assert loaded.password_hash == "scrypt$internal"
+    assert loaded.department == "管理部"
+    assert loaded.primary_department_id is None
+    assert loaded.primary_department is None
     assert store.count_active_admins() == 1
 
 
@@ -58,6 +61,8 @@ def test_session_lookup_returns_only_active_unexpired_user():
     assert principal is not None
     assert principal.user_id == user.user_id
     assert principal.role is UserRole.ANALYST
+    assert principal.primary_department_id is None
+    assert principal.primary_department is None
     assert not hasattr(principal, "password_hash")
     store.revoke_session(session.session_id, now=now)
     assert store.get_principal_by_token_hash("a" * 64, now=now) is None

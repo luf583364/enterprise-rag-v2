@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from app.domain.identity.models import (
     IdentityPrincipal,
@@ -14,6 +14,7 @@ from app.domain.identity.models import (
     UserPreferences,
     UserRole,
 )
+from app.schemas.departments import DepartmentReferenceResponse
 
 
 class LoginRequest(BaseModel):
@@ -29,6 +30,8 @@ class UserResponse(BaseModel):
     display_name: str
     email: str | None = None
     department: str | None = None
+    primary_department_id: str | None = None
+    primary_department: DepartmentReferenceResponse | None = None
     phone: str | None = None
     position: str | None = None
     timezone: str = "Asia/Shanghai"
@@ -50,6 +53,12 @@ class UserResponse(BaseModel):
             display_name=user.display_name,
             email=user.email,
             department=user.department,
+            primary_department_id=user.primary_department_id,
+            primary_department=(
+                DepartmentReferenceResponse.from_domain(user.primary_department)
+                if user.primary_department is not None
+                else None
+            ),
             phone=user.phone,
             position=user.position,
             timezone=user.timezone,
@@ -72,6 +81,12 @@ class UserResponse(BaseModel):
             display_name=principal.display_name,
             email=principal.email,
             department=principal.department,
+            primary_department_id=principal.primary_department_id,
+            primary_department=(
+                DepartmentReferenceResponse.from_domain(principal.primary_department)
+                if principal.primary_department is not None
+                else None
+            ),
             role=principal.role,
             is_active=True,
             must_change_password=principal.must_change_password,
@@ -88,12 +103,13 @@ class MessageResponse(BaseModel):
 
 
 class CreateUserRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     username: str = Field(min_length=3, max_length=64)
     display_name: str = Field(min_length=1, max_length=128)
     password: str = Field(min_length=10, max_length=128)
     role: UserRole = UserRole.VIEWER
     email: str | None = Field(default=None, max_length=254)
-    department: str | None = Field(default=None, max_length=128)
 
     @field_validator("email")
     @classmethod
@@ -107,10 +123,11 @@ class CreateUserRequest(BaseModel):
 
 
 class UpdateUserRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     display_name: str | None = Field(default=None, min_length=1, max_length=128)
     role: UserRole | None = None
     email: str | None = Field(default=None, max_length=254)
-    department: str | None = Field(default=None, max_length=128)
     phone: str | None = Field(default=None, max_length=32)
     position: str | None = Field(default=None, max_length=128)
     is_active: bool | None = None
@@ -192,11 +209,17 @@ class UpdateOwnProfileRequest(BaseModel):
 
     display_name: str | None = Field(default=None, min_length=1, max_length=128)
     email: str | None = Field(default=None, max_length=254)
-    department: str | None = Field(default=None, max_length=128)
     phone: str | None = Field(default=None, max_length=32)
     position: str | None = Field(default=None, max_length=128)
     timezone: str | None = Field(default=None, max_length=64)
     language: str | None = Field(default=None, max_length=16)
+
+    @model_validator(mode="before")
+    @classmethod
+    def reject_legacy_department_edit(cls, value: object) -> object:
+        if isinstance(value, dict) and "department" in value:
+            raise ValueError("department must be managed by an administrator")
+        return value
 
 
 class ResetPasswordRequest(BaseModel):

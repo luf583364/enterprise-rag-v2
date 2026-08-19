@@ -408,6 +408,8 @@ function authenticate(): void {
     display_name: "admin",
     email: null,
     department: null,
+    primary_department_id: null,
+    primary_department: null,
     phone: null,
     position: null,
     timezone: "Asia/Shanghai",
