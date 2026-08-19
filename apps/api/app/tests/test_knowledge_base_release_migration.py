@@ -17,7 +17,7 @@ from app.infrastructure.persistence.db import (
 from app.infrastructure.persistence.sqlite_registry import SqliteKnowledgeRegistry
 
 
-_HEAD = "20260819_0027"
+_HEAD = "20260819_0028"
 _RELEASE_TABLES = {
     "knowledge_base_documents",
     "document_revisions",

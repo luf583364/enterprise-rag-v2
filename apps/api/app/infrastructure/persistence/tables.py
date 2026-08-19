@@ -88,6 +88,18 @@ class KnowledgeBaseRow(Base):
             name="ck_knowledge_bases_release_pointer_state",
         ),
         CheckConstraint("row_version >= 0", name="ck_knowledge_bases_row_version"),
+        CheckConstraint(
+            "classification_status IN ('PENDING', 'CONFIRMED', 'SPLIT_REQUIRED', 'EXCLUDED')",
+            name="ck_knowledge_bases_classification_status",
+        ),
+        CheckConstraint(
+            "governance_revision >= 0",
+            name="ck_knowledge_bases_governance_revision",
+        ),
+        CheckConstraint(
+            "classification_status != 'CONFIRMED' OR owner_department_id IS NOT NULL",
+            name="ck_knowledge_bases_confirmed_owner",
+        ),
     )
 
     kb_id: Mapped[str] = mapped_column(String(64), primary_key=True)
@@ -104,6 +116,16 @@ class KnowledgeBaseRow(Base):
     migration_state: Mapped[str] = mapped_column(
         String(16), default="legacy", server_default="legacy"
     )
+    owner_department_id: Mapped[str | None] = mapped_column(
+        String(64),
+        ForeignKey("departments.department_id", ondelete="RESTRICT"),
+        nullable=True,
+        index=True,
+    )
+    classification_status: Mapped[str] = mapped_column(
+        String(24), default="PENDING", server_default="PENDING", index=True
+    )
+    governance_revision: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
 
 
 class IngestionJobRow(Base):
@@ -326,6 +348,47 @@ class UserDepartmentMembershipRow(Base):
     created_at: Mapped[Any] = mapped_column(DateTime(timezone=True))
     updated_at: Mapped[Any] = mapped_column(DateTime(timezone=True))
     created_by: Mapped[str] = mapped_column(String(64))
+    updated_by: Mapped[str] = mapped_column(String(64))
+
+
+class KnowledgeBaseAccessGrantRow(Base):
+    """Canonical P0 QUERY authorization facts; not a runtime ScopeGrant."""
+
+    __tablename__ = "knowledge_base_access_grants"
+    __table_args__ = (
+        UniqueConstraint(
+            "subject_type",
+            "subject_id",
+            "knowledge_base_id",
+            "capability",
+            name="uq_kb_access_grants_subject_kb_capability",
+        ),
+        CheckConstraint(
+            "subject_type IN ('DEPARTMENT', 'ORGANIZATION')",
+            name="ck_kb_access_grants_subject_type",
+        ),
+        CheckConstraint("capability = 'QUERY'", name="ck_kb_access_grants_capability"),
+        CheckConstraint(
+            "status IN ('ACTIVE', 'INACTIVE')",
+            name="ck_kb_access_grants_status",
+        ),
+        CheckConstraint("revision >= 0", name="ck_kb_access_grants_revision"),
+    )
+
+    grant_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    subject_type: Mapped[str] = mapped_column(String(16), index=True)
+    subject_id: Mapped[str] = mapped_column(String(64), index=True)
+    knowledge_base_id: Mapped[str] = mapped_column(
+        String(64),
+        ForeignKey("knowledge_bases.kb_id", ondelete="CASCADE"),
+        index=True,
+    )
+    capability: Mapped[str] = mapped_column(String(16), default="QUERY", server_default="QUERY")
+    status: Mapped[str] = mapped_column(String(16), default="ACTIVE", server_default="ACTIVE")
+    revision: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    created_at: Mapped[Any] = mapped_column(DateTime(timezone=True))
+    created_by: Mapped[str] = mapped_column(String(64))
+    updated_at: Mapped[Any] = mapped_column(DateTime(timezone=True))
     updated_by: Mapped[str] = mapped_column(String(64))
 
 
@@ -1349,6 +1412,28 @@ class AnalysisShadowReviewHistoryRow(Base):
 
 
 _SQLITE_IMMUTABILITY_DDL: tuple[tuple[object, str], ...] = (
+    (
+        KnowledgeBaseAccessGrantRow.__table__,
+        """
+        CREATE TRIGGER IF NOT EXISTS trg_kb_access_grants_department_insert
+        BEFORE INSERT ON knowledge_base_access_grants
+        WHEN NEW.subject_type = 'DEPARTMENT' AND NOT EXISTS (
+            SELECT 1 FROM departments d WHERE d.department_id = NEW.subject_id
+        )
+        BEGIN SELECT RAISE(ABORT, 'department grant subject must be canonical'); END
+        """,
+    ),
+    (
+        KnowledgeBaseAccessGrantRow.__table__,
+        """
+        CREATE TRIGGER IF NOT EXISTS trg_kb_access_grants_department_update
+        BEFORE UPDATE OF subject_type, subject_id ON knowledge_base_access_grants
+        WHEN NEW.subject_type = 'DEPARTMENT' AND NOT EXISTS (
+            SELECT 1 FROM departments d WHERE d.department_id = NEW.subject_id
+        )
+        BEGIN SELECT RAISE(ABORT, 'department grant subject must be canonical'); END
+        """,
+    ),
     (
         EntityRegistryReleaseRow.__table__,
         """

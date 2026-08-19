@@ -79,7 +79,7 @@ def test_temp_sqlite_backup_restores_integrity_schema_active_release_and_citatio
         assert connection.exec_driver_sql("PRAGMA integrity_check").scalar_one() == "ok"
         assert (
             connection.execute(text("SELECT version_num FROM alembic_version")).scalar_one()
-            == "20260816_0026"
+            == "20260819_0028"
         )
     restored_sessions = make_session_factory(restored_engine)
     active = SqliteAuthorizedKnowledgeBaseSnapshotSource(
@@ -152,4 +152,4 @@ def _upgrade(db_path: Path) -> None:
         str(Path(__file__).resolve().parents[2] / "alembic"),
     )
     config.set_main_option("sqlalchemy.url", f"sqlite:///{db_path.as_posix()}")
-    command.upgrade(config, "20260816_0026")
+    command.upgrade(config, "20260819_0028")

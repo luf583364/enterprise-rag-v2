@@ -8,6 +8,7 @@ is; the D5 work is in table_facts/."""
 from __future__ import annotations
 
 from datetime import datetime, timezone
+from enum import Enum
 from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
@@ -20,6 +21,13 @@ ReleaseId = Annotated[
 
 def _now() -> datetime:
     return datetime.now(timezone.utc)
+
+
+class KnowledgeBaseClassificationStatus(str, Enum):
+    PENDING = "PENDING"
+    CONFIRMED = "CONFIRMED"
+    SPLIT_REQUIRED = "SPLIT_REQUIRED"
+    EXCLUDED = "EXCLUDED"
 
 
 class KnowledgeBase(BaseModel):
@@ -38,6 +46,11 @@ class KnowledgeBase(BaseModel):
     row_version: int = Field(default=0, ge=0)
     emergency_disabled: bool = False
     migration_state: Literal["legacy", "release_v1"] = "legacy"
+    owner_department_id: str | None = Field(default=None, max_length=64)
+    classification_status: KnowledgeBaseClassificationStatus = (
+        KnowledgeBaseClassificationStatus.PENDING
+    )
+    governance_revision: int = Field(default=0, ge=0)
 
     @model_validator(mode="after")
     def _migration_state_matches_release_pointer(self) -> "KnowledgeBase":
@@ -45,6 +58,11 @@ class KnowledgeBase(BaseModel):
             raise ValueError("legacy knowledge base cannot have active_release_id")
         if self.migration_state == "release_v1" and self.active_release_id is None:
             raise ValueError("release_v1 knowledge base requires active_release_id")
+        if (
+            self.classification_status is KnowledgeBaseClassificationStatus.CONFIRMED
+            and self.owner_department_id is None
+        ):
+            raise ValueError("confirmed_owner_department_required")
         return self
 
 

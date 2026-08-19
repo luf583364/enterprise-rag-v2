@@ -220,3 +220,11 @@ describe("KnowledgeView temporary legacy import", () => {
     expect(publishingApiSource).toContain("expected_plan_hash: expectedPlanHash");
   });
 });
+
+describe("KnowledgeView governance access control", () => {
+  it("shows access control only to a real administrator session", () => {
+    expect(source).toContain("KnowledgeBaseAccessControl");
+    expect(source).toContain('v-if="auth.isAdmin"');
+    expect(source).toContain(':kb-id="selectedKb.kb_id"');
+  });
+});

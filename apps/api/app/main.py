@@ -18,6 +18,7 @@ from app.api.health import router as health_router
 from app.api.identity import admin_router as identity_admin_router
 from app.api.identity import router as identity_router
 from app.api.knowledge_bases import router as knowledge_bases_router
+from app.api.knowledge_base_access import router as knowledge_base_access_router
 from app.api.knowledge_base_releases import router as knowledge_base_releases_router
 from app.api.mappings import router as mappings_router
 from app.api.observability import router as observability_router
@@ -56,6 +57,7 @@ def create_app() -> FastAPI:
     app.include_router(workspace_routing_router)
     app.include_router(sessions_router)
     app.include_router(knowledge_bases_router)
+    app.include_router(knowledge_base_access_router)
     app.include_router(knowledge_base_releases_router)
     app.include_router(documents_router)
     app.include_router(entity_registry_router)

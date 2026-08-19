@@ -24,7 +24,11 @@ from datetime import datetime, timezone
 from typing import Any
 
 from app.domain.ingestion.models import IngestionJob, IngestionStatus
-from app.domain.knowledge_base.registry import DuplicateKnowledgeBase, KnowledgeBase
+from app.domain.knowledge_base.registry import (
+    DuplicateKnowledgeBase,
+    KnowledgeBase,
+    KnowledgeBaseClassificationStatus,
+)
 from app.infrastructure.persistence.db import SessionFactory
 from app.infrastructure.persistence.tables import IngestLogRow, IngestionJobRow, KnowledgeBaseRow
 from sqlalchemy import delete, func, select
@@ -250,6 +254,9 @@ def _to_kb(row: KnowledgeBaseRow) -> KnowledgeBase:
         row_version=row.row_version,
         emergency_disabled=row.emergency_disabled,
         migration_state=row.migration_state,
+        owner_department_id=row.owner_department_id,
+        classification_status=KnowledgeBaseClassificationStatus(row.classification_status),
+        governance_revision=row.governance_revision,
     )
 
 

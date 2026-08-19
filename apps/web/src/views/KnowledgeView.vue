@@ -20,6 +20,7 @@ import {
 
 import { adminApi } from "@/api/admin";
 import { knowledgeBasePublishingApi } from "@/api/knowledgeBasePublishing";
+import KnowledgeBaseAccessControl from "@/components/KnowledgeBaseAccessControl.vue";
 import ProfileTagEditor from "@/components/ui/ProfileTagEditor.vue";
 import { useAdminStore } from "@/stores/admin";
 import { useAuthStore } from "@/stores/auth";
@@ -1082,6 +1083,12 @@ function sleep(ms: number): Promise<void> {
           <strong>{{ taskRows.filter((row) => !isTerminalStatus(row.status)).length }}</strong>
         </article>
       </section>
+
+      <KnowledgeBaseAccessControl
+        v-if="auth.isAdmin"
+        :key="selectedKb.kb_id"
+        :kb-id="selectedKb.kb_id"
+      />
 
       <section
         class="upload-panel"

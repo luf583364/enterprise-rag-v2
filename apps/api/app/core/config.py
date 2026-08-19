@@ -230,6 +230,9 @@ class Settings(BaseSettings):
     # durable store that survives restarts.
     persistence_backend: str = "memory"
     database_url: str = f"sqlite:///{(_REPO_ROOT / 'data' / 'app.db').as_posix()}"
+    # Canonical single-organization subject used by knowledge-base QUERY
+    # grants. It is server-owned and is never accepted from an API payload.
+    canonical_organization_id: str = "organization-default"
     # QR-03 is inert unless the feature flag is also enabled. Shadow compares
     # safe projections while keeping client history authoritative; primary
     # makes the owned server session the only context source and writer.

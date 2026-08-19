@@ -1,5 +1,8 @@
 version: 1
 
+# 单组织 QUERY Grant 的审计镜像；真实运行值来自服务端环境配置。
+canonical_organization_id: organization-default
+
 app:
   env: dev
   host: 127.0.0.1

@@ -11,6 +11,11 @@ from app.domain.knowledge_base.change_jobs import (
     KnowledgeBaseChangeJobLease,
     SafeChangeJobError,
 )
+from app.domain.knowledge_base.access_grants import (
+    GrantStatus,
+    GrantSubjectType,
+    KnowledgeBaseAccessGrant,
+)
 from app.domain.knowledge_base.documents import (
     DocumentRevision,
     KnowledgeBaseContentVersion,
@@ -34,6 +39,46 @@ from app.domain.knowledge_base.releases import (
     KnowledgeBaseWorkflowAuthorizationBinding,
     KnowledgeBaseWorkflowExpectedState,
 )
+from app.domain.knowledge_base.registry import (
+    KnowledgeBase,
+    KnowledgeBaseClassificationStatus,
+)
+
+
+class KnowledgeBaseGovernanceStore(Protocol):
+    def get_knowledge_base(self, kb_id: str) -> KnowledgeBase | None: ...
+
+    def update_governance(
+        self,
+        kb_id: str,
+        *,
+        owner_department_id: str | None,
+        classification_status: KnowledgeBaseClassificationStatus,
+        expected_revision: int,
+        actor_id: str,
+    ) -> KnowledgeBase: ...
+
+    def list_grants(self, kb_id: str) -> tuple[KnowledgeBaseAccessGrant, ...]: ...
+
+    def upsert_grant(
+        self,
+        kb_id: str,
+        *,
+        subject_type: GrantSubjectType,
+        subject_id: str,
+        status: GrantStatus,
+        actor_id: str,
+    ) -> KnowledgeBaseAccessGrant: ...
+
+    def set_grant_status(
+        self,
+        kb_id: str,
+        grant_id: str,
+        *,
+        status: GrantStatus,
+        expected_revision: int,
+        actor_id: str,
+    ) -> KnowledgeBaseAccessGrant: ...
 
 
 class KnowledgeBaseVersionReader(Protocol):
