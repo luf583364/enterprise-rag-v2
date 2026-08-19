@@ -2,6 +2,11 @@
 
 from __future__ import annotations
 
+from app.domain.agent_run.delivery_ports import (
+    SERVER_CITATION_RETENTION,
+    ServerCitationCatalogEntryV1,
+    ServerCitationCatalogV1,
+)
 from app.domain.agent_run.delivery_v1 import (
     CitationCatalogItemV1,
     CitationCatalogV1,
@@ -26,18 +31,64 @@ class EvidenceCitationCatalogBuilderV1:
     """
 
     def build(self, bundle: GovernedEvidenceBundle) -> CitationCatalogV1:
-        items = tuple(
-            item
-            for governed_item in sorted(bundle.items, key=lambda value: value.evidence_id)
-            if (item := _catalog_item(governed_item)) is not None
+        """Compatibility projection for consumers that only need public locators."""
+
+        return self.build_server_catalog(bundle).public_catalog
+
+    def build_server_catalog(
+        self,
+        bundle: GovernedEvidenceBundle,
+        *,
+        require_knowledge_base_lineage: bool = False,
+    ) -> ServerCitationCatalogV1:
+        """Build the public and private catalogs in one deterministic pass.
+
+        A bundle becomes lineaged when any document item carries immutable KB
+        lineage.  Mixed lineaged/legacy document results are rejected, because
+        a missing lineage would otherwise look like an approved legacy
+        citation.  The explicit requirement closes the same gap for a pinned
+        request whose only document item was maliciously stripped.
+        """
+
+        ordered = tuple(sorted(bundle.items, key=lambda value: value.evidence_id))
+        document_items = tuple(
+            item for item in ordered if isinstance(item.candidate.content, DocumentSupportContent)
         )
-        return CitationCatalogV1(
+        lineaged = require_knowledge_base_lineage or any(
+            item.candidate.content.knowledge_base_lineage is not None for item in document_items
+        )
+        entries: list[ServerCitationCatalogEntryV1] = []
+        for governed_item in ordered:
+            content = governed_item.candidate.content
+            if isinstance(content, DocumentSupportContent):
+                lineage = content.knowledge_base_lineage
+                if lineaged and lineage is None:
+                    raise ValueError("every document citation requires exact lineage")
+                if lineage is not None:
+                    _validate_document_lineage(governed_item)
+            else:
+                lineage = None
+            citation = _catalog_item(governed_item)
+            if citation is not None:
+                entries.append(
+                    ServerCitationCatalogEntryV1(
+                        citation=citation,
+                        knowledge_base_lineage=lineage,
+                    )
+                )
+        public_catalog = CitationCatalogV1(
             evidence_bundle_ref=ArtifactRef(
                 artifact_id=bundle.bundle_id,
                 revision=bundle.revision,
                 artifact_hash=bundle.bundle_hash,
             ),
-            items=items,
+            items=tuple(entry.citation for entry in entries),
+        )
+        return ServerCitationCatalogV1(
+            public_catalog=public_catalog,
+            entries=tuple(entries),
+            created_at=bundle.built_at,
+            retain_until=bundle.built_at + SERVER_CITATION_RETENTION,
         )
 
 
@@ -100,3 +151,28 @@ def _primary_source_id(item: GovernedEvidenceItem) -> str:
             value.source_version,
         ),
     )[0].source_id
+
+
+def _validate_document_lineage(item: GovernedEvidenceItem) -> None:
+    content = item.candidate.content
+    if not isinstance(content, DocumentSupportContent):
+        raise TypeError("document lineage validation requires document support")
+    lineage = content.knowledge_base_lineage
+    if lineage is None:
+        raise ValueError("every document citation requires exact lineage")
+    if content.knowledge_base_id != lineage.kb_id:
+        raise ValueError("server Citation lineage KB binding mismatch")
+    if content.file_id != lineage.document_id:
+        raise ValueError("server Citation lineage document binding mismatch")
+    if content.source_type != lineage.source_kind:
+        raise ValueError("server Citation lineage source binding mismatch")
+    expected_index_version = (
+        lineage.document_index_version_id
+        if lineage.source_kind == "chunk"
+        else lineage.table_fact_index_version_id
+    )
+    if not any(
+        source.document_id == lineage.document_id and source.index_version == expected_index_version
+        for source in item.candidate.provenance
+    ):
+        raise ValueError("server Citation lineage provenance binding mismatch")

@@ -8,7 +8,11 @@ from typing import Literal
 from pydantic import Field, field_validator, model_validator
 
 from app.domain.agent_run.execution_result import SourceKind
-from app.domain.evidence.candidates import EvidenceCandidate, EvidenceCandidateKind
+from app.domain.evidence.candidates import (
+    DocumentSupportContent,
+    EvidenceCandidate,
+    EvidenceCandidateKind,
+)
 from app.domain.query_routing.hashing import canonical_sha256
 from app.domain.query_routing.query_envelope import ContractId, ContractModel, NonEmptyStr
 
@@ -151,6 +155,20 @@ def assess_provenance(
             seconds=policy.max_future_skew_seconds
         ):
             reasons.append("PROVENANCE_RETRIEVED_AT_IN_FUTURE")
+    if isinstance(candidate.content, DocumentSupportContent):
+        lineage = candidate.content.knowledge_base_lineage
+        if lineage is not None:
+            expected_index_version = (
+                lineage.document_index_version_id
+                if lineage.source_kind == "chunk"
+                else lineage.table_fact_index_version_id
+            )
+            if not any(
+                provenance.index_version == expected_index_version
+                and provenance.document_id == lineage.document_id
+                for provenance in candidate.provenance
+            ):
+                reasons.append("KNOWLEDGE_BASE_LINEAGE_PROVENANCE_MISMATCH")
     unique_reasons = tuple(dict.fromkeys(reasons))
     status = "rejected" if unique_reasons else "verified"
     if not unique_reasons:

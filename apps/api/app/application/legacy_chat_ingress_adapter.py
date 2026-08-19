@@ -25,8 +25,13 @@ class LegacyChatIngressAdapter:
         if not requested_ids and request.kb_id:
             requested_ids = (request.kb_id,)
         selection_mode = request.resource_scope_mode
-        if selection_mode is None:
-            selection_mode = "scoped" if requested_ids else "auto"
+        if request.attachment_refs and not requested_ids:
+            # QueryEnvelope carries the untrusted refs through its existing
+            # bounded resource field. The chat boundary consumes them after
+            # actor/session validation and restores the caller's KB mode.
+            selection_mode = "scoped"
+        elif selection_mode is None:
+            selection_mode = "scoped" if requested_ids or request.attachment_refs else "auto"
         return ChatIngressRequest(
             contract_version=CHAT_INGRESS_CONTRACT_VERSION,
             message=request.message,
@@ -35,6 +40,7 @@ class LegacyChatIngressAdapter:
             requested_resources=RequestedResourcesInput(
                 selection_mode=selection_mode,
                 knowledge_base_ids=requested_ids,
+                attachment_refs=tuple(request.attachment_refs),
             ),
             delivery_preference=DeliveryPreferenceInput(
                 mode="answer",
@@ -55,9 +61,9 @@ class LegacyChatIngressAdapter:
         allow_multi_resource: bool = False,
     ) -> ChatRequest:
         resources = envelope.requested_resources
-        if resources.document_ids or resources.attachment_refs:
+        if resources.document_ids:
             raise LegacyChatAdapterUnsupported(
-                "legacy chat cannot honor document or attachment resource requests"
+                "legacy chat cannot honor document resource requests"
             )
         if len(resources.knowledge_base_ids) > 1 and not allow_multi_resource:
             raise LegacyChatAdapterUnsupported(
@@ -72,6 +78,7 @@ class LegacyChatIngressAdapter:
                 ),
                 "resource_scope_mode": resources.selection_mode,
                 "resource_ids": list(resources.knowledge_base_ids),
+                "attachment_refs": list(resources.attachment_refs),
                 "stream": envelope.delivery_preference.stream,
                 "workspace_mode": envelope.workspace_preference,
                 "client_correlation_id": envelope.request_context.client_correlation_id,

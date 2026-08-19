@@ -51,9 +51,9 @@ class IngestionIndexPublisher:
             kb_id=kb_id,
             file_id=file_id,
             old_records=self._vector_store.list_by_file(collection, file_id),
-            old_facts=[
-                fact for fact in self._table_fact_repo.all(kb_id) if fact.file_id == file_id
-            ] if publish_facts else [],
+            old_facts=[fact for fact in self._table_fact_repo.all(kb_id) if fact.file_id == file_id]
+            if publish_facts
+            else [],
             facts_published=publish_facts,
             _publisher=self,
         )
@@ -65,9 +65,7 @@ class IngestionIndexPublisher:
             try:
                 backup.rollback()
             except Exception as rollback_exc:
-                raise RuntimeError(
-                    f"{exc}; DERIVATIVE_ROLLBACK_FAILED: {rollback_exc}"
-                ) from exc
+                raise RuntimeError(f"{exc}; DERIVATIVE_ROLLBACK_FAILED: {rollback_exc}") from exc
             raise
         return backup
 

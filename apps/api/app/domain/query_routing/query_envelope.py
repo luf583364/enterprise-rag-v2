@@ -43,16 +43,13 @@ class RequestedResources(ContractModel):
         if not isinstance(value, dict) or "selection_mode" in value:
             return value
         has_resources = any(
-            value.get(field)
-            for field in ("knowledge_base_ids", "document_ids", "attachment_refs")
+            value.get(field) for field in ("knowledge_base_ids", "document_ids", "attachment_refs")
         )
         return {**value, "selection_mode": "scoped" if has_resources else "auto"}
 
     @model_validator(mode="after")
     def _selection_mode_matches_requested_scope(self) -> "RequestedResources":
-        has_resources = bool(
-            self.knowledge_base_ids or self.document_ids or self.attachment_refs
-        )
+        has_resources = bool(self.knowledge_base_ids or self.document_ids or self.attachment_refs)
         if self.selection_mode == "scoped" and not has_resources:
             raise ValueError("scoped resource selection requires at least one resource")
         if self.selection_mode != "scoped" and has_resources:

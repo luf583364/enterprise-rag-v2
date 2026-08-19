@@ -95,9 +95,9 @@ def project_evidence_table(
     and row validation remain mandatory.
     """
 
-    explicit_table_request = any(
-        token in query for token in _EXPLICIT_TABLE_TOKENS
-    ) or _output_clause(query) is not None
+    explicit_table_request = (
+        any(token in query for token in _EXPLICIT_TABLE_TOKENS) or _output_clause(query) is not None
+    )
     groups = _validated_groups(
         query,
         items,
@@ -243,8 +243,7 @@ def _normalize_cell_value(header: str, value: str) -> str:
 
     normalized_header = _NORMALIZE_RE.sub("", header.casefold())
     if not (
-        normalized_header.endswith("日期")
-        or normalized_header in {"交期", "date", "deliverydate"}
+        normalized_header.endswith("日期") or normalized_header in {"交期", "date", "deliverydate"}
     ):
         return value
     match = _EXCEL_SERIAL_RE.fullmatch(value.strip())
@@ -314,9 +313,7 @@ def _project_requested_columns(
 
 def _output_clause(query: str) -> str | None:
     matches = (
-        (position, marker)
-        for marker in _OUTPUT_MARKERS
-        if (position := query.find(marker)) >= 0
+        (position, marker) for marker in _OUTPUT_MARKERS if (position := query.find(marker)) >= 0
     )
     first = min(matches, default=None, key=lambda item: item[0])
     if first is None:

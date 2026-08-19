@@ -70,7 +70,7 @@ def test_prompt_distinguishes_open_knowledge_enterprise_knowledge_and_analysis()
     assert "询问“流程是什么”属于知识问答" in prompt
     assert "不得路由到企业知识库" in prompt
     assert "answer_only/inline_analysis/report_only/analysis_and_report" in prompt
-    assert "唯一 goal_type 必须为 \"conversation.social_reply\"" in prompt
+    assert '唯一 goal_type 必须为 "conversation.social_reply"' in prompt
     assert "goal_candidates 必须为 []" in prompt
 
 
@@ -136,8 +136,7 @@ def test_parser_rejects_unknown_fields_and_low_confidence() -> None:
 
     assert parse_understanding_candidate(json.dumps(executable)) == UnderstandingCandidate.empty()
     assert (
-        parse_understanding_candidate(json.dumps(low_confidence))
-        == UnderstandingCandidate.empty()
+        parse_understanding_candidate(json.dumps(low_confidence)) == UnderstandingCandidate.empty()
     )
 
 

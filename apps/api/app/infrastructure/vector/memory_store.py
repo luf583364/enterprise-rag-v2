@@ -17,7 +17,13 @@ from app.infrastructure.embedding.base import (
     cosine_similarity,
     ensure_embedding_count,
 )
-from app.infrastructure.vector.base import ScoredRecord, VectorRecord, VectorStore
+from app.infrastructure.vector.base import (
+    ScoredRecord,
+    VectorCollectionArtifactInspection,
+    VectorRecord,
+    VectorRecordArtifactInspection,
+    VectorStore,
+)
 from app.domain.retrieval.document_date import matches_document_date_range
 from app.domain.retrieval.identifiers import identifier_match_fraction
 
@@ -93,9 +99,7 @@ class InMemoryVectorStore(VectorStore):
         for record_id in replacement_ids:
             existing = current_records.get(record_id)
             if existing is not None and existing.metadata.get("file_id") != file_id:
-                raise ValueError(
-                    f"record id {record_id!r} already belongs to another file"
-                )
+                raise ValueError(f"record id {record_id!r} already belongs to another file")
 
         next_records = {
             record_id: record
@@ -112,10 +116,7 @@ class InMemoryVectorStore(VectorStore):
         }
         if vectors:
             next_embeddings.update(
-                {
-                    record.id: vector
-                    for record, vector in zip(replacement, vectors, strict=True)
-                }
+                {record.id: vector for record, vector in zip(replacement, vectors, strict=True)}
             )
         self._collections[collection] = next_records
         if next_embeddings:
@@ -190,6 +191,23 @@ class InMemoryVectorStore(VectorStore):
             for record in self._collections.get(collection, {}).values()
             if record.metadata.get("file_id") == file_id
         ]
+
+    def inspect_collection(self, collection: str) -> VectorCollectionArtifactInspection:
+        embeddings = self._embeddings.get(collection, {})
+        records = tuple(
+            VectorRecordArtifactInspection.from_record(
+                record,
+                embedded=record.id in embeddings,
+            )
+            for record in sorted(
+                self._collections.get(collection, {}).values(),
+                key=lambda item: item.id,
+            )
+        )
+        return VectorCollectionArtifactInspection(
+            backend_ref=collection,
+            records=records,
+        )
 
     def collections(self) -> dict[str, int]:
         return {name: len(records) for name, records in self._collections.items()}

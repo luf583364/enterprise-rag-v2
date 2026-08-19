@@ -55,6 +55,7 @@ class SqliteKnowledgeRegistry:
             row = session.get(KnowledgeBaseRow, kb_id)
             if row is not None and row.status != "deleted":
                 raise DuplicateKnowledgeBase(kb_id)
+            now = _now_iso()
             if row is None:
                 row = KnowledgeBaseRow(
                     kb_id=kb_id,
@@ -63,7 +64,8 @@ class SqliteKnowledgeRegistry:
                     owner_display_name=owner_display_name,
                     collection_name=f"kb_{kb_id}",
                     status="active",
-                    created_at=_now_iso(),
+                    created_at=now,
+                    updated_at=now,
                 )
                 session.add(row)
             else:
@@ -73,7 +75,8 @@ class SqliteKnowledgeRegistry:
                 row.collection_name = f"kb_{kb_id}"
                 row.status = "active"
                 if not row.created_at:
-                    row.created_at = _now_iso()
+                    row.created_at = now
+                row.updated_at = now
             session.commit()
             return _to_kb(row)
 
@@ -102,6 +105,7 @@ class SqliteKnowledgeRegistry:
             if row is None or row.status == "deleted":
                 return False
             row.status = "deleted"
+            row.updated_at = _now_iso()
             session.commit()
             return True
 
@@ -241,7 +245,11 @@ def _to_kb(row: KnowledgeBaseRow) -> KnowledgeBase:
         owner_display_name=row.owner_display_name,
         collection_name=row.collection_name,
         created_at=created_at,
-        updated_at=created_at,
+        updated_at=row.updated_at or created_at,
+        active_release_id=row.active_release_id,
+        row_version=row.row_version,
+        emergency_disabled=row.emergency_disabled,
+        migration_state=row.migration_state,
     )
 
 

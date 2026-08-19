@@ -22,7 +22,10 @@ export interface AdminFile {
   status: string;
   enabled: boolean;
   error: string | null;
-  chunk_count: number;
+  chunk_count: number | null;
+  source?: "legacy" | "release";
+  content_hash?: string | null;
+  revision_id?: string | null;
   // P1-1 async pipeline mirror (apps/api app/schemas/admin.py AdminFile).
   stage?: string | null;
   progress?: number;

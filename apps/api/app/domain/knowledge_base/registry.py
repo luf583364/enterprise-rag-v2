@@ -8,8 +8,14 @@ is; the D5 work is in table_facts/."""
 from __future__ import annotations
 
 from datetime import datetime, timezone
+from typing import Annotated, Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
+
+ReleaseId = Annotated[
+    str,
+    StringConstraints(strip_whitespace=True, min_length=1, max_length=256),
+]
 
 
 def _now() -> datetime:
@@ -17,13 +23,29 @@ def _now() -> datetime:
 
 
 class KnowledgeBase(BaseModel):
-    kb_id: str
-    name: str
-    owner_actor_id: str | None = None
-    owner_display_name: str | None = None
-    collection_name: str
+    # This is the existing mutable registry aggregate. Immutable release/version
+    # DTOs live in the dedicated knowledge-base contract modules.
+    model_config = ConfigDict(extra="forbid")
+
+    kb_id: str = Field(min_length=1, max_length=64)
+    name: str = Field(min_length=1, max_length=256)
+    owner_actor_id: str | None = Field(default=None, max_length=256)
+    owner_display_name: str | None = Field(default=None, max_length=256)
+    collection_name: str = Field(min_length=1, max_length=128)
     created_at: datetime | None = None
     updated_at: datetime | None = None
+    active_release_id: ReleaseId | None = None
+    row_version: int = Field(default=0, ge=0)
+    emergency_disabled: bool = False
+    migration_state: Literal["legacy", "release_v1"] = "legacy"
+
+    @model_validator(mode="after")
+    def _migration_state_matches_release_pointer(self) -> "KnowledgeBase":
+        if self.migration_state == "legacy" and self.active_release_id is not None:
+            raise ValueError("legacy knowledge base cannot have active_release_id")
+        if self.migration_state == "release_v1" and self.active_release_id is None:
+            raise ValueError("release_v1 knowledge base requires active_release_id")
+        return self
 
 
 class DuplicateKnowledgeBase(ValueError):

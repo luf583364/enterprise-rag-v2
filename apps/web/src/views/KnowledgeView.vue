@@ -12,18 +12,29 @@ import {
   MessageCircle,
   Plus,
   RefreshCw,
+  Rocket,
   RotateCw,
   Trash2,
   Upload,
 } from "@lucide/vue";
 
 import { adminApi } from "@/api/admin";
+import { knowledgeBasePublishingApi } from "@/api/knowledgeBasePublishing";
+import ProfileTagEditor from "@/components/ui/ProfileTagEditor.vue";
 import { useAdminStore } from "@/stores/admin";
 import { useAuthStore } from "@/stores/auth";
 import { useDialogueStore } from "@/stores/dialogue";
 import type { AdminFile, AdminKb, FileChunksResponse, IngestionJob } from "@/types/admin";
+import type {
+  KnowledgeBaseDocumentCatalog,
+  KnowledgeBaseLegacyImportPreview,
+  KnowledgeBasePublishReadiness,
+  KnowledgeBasePublishResult,
+  PublishKnowledgeBaseRequest,
+} from "@/types/knowledgeBasePublishing";
 import { formatAdminFileUploadTime, formatAdminKbCreatedTime } from "@/utils/adminFileFormat";
 import { mapWithConcurrency } from "@/utils/boundedBatch";
+import { normalizedProfileTerms } from "@/utils/profileTerms";
 import {
   KNOWLEDGE_TABLE_PAGE_SIZE,
   clampPage,
@@ -69,10 +80,20 @@ interface UploadQueueItem {
   error: string | null;
 }
 
+type KnowledgeSpaceRetrievalStatus = "loading" | "active" | "pending" | "unpublished" | "unknown";
+
+interface KnowledgeSpaceSummary {
+  documentCount: number;
+  retrievalStatus: KnowledgeSpaceRetrievalStatus;
+}
+
 interface KnowledgeSpace extends AdminKb {
   description: string;
   visibility: "个人" | "公共";
   createdAt: string;
+  documentCount: number;
+  retrievalStatus: KnowledgeSpaceRetrievalStatus;
+  retrievalStatusLabel: string;
 }
 
 const auth = useAuthStore();
@@ -95,22 +116,37 @@ const chunkDialogError = ref<string | null>(null);
 const activeJobs = ref<IngestionJob[]>([]);
 const filePage = ref(1);
 const taskPage = ref(1);
+const publishReadiness = ref<KnowledgeBasePublishReadiness | null>(null);
+const documentCatalog = ref<KnowledgeBaseDocumentCatalog | null>(null);
+const legacyImportPreview = ref<KnowledgeBaseLegacyImportPreview | null>(null);
+const legacyImportLoading = ref(false);
+const publishLoading = ref(false);
+const publishError = ref<string | null>(null);
+const publishResult = ref<KnowledgeBasePublishResult | null>(null);
+const showPublishDialog = ref(false);
+const profileName = ref("");
+const profileDescription = ref("");
+const profileRoutingTerms = ref<string[]>([]);
+const profileBusinessDomains = ref<string[]>([]);
+const profileEntityTypes = ref<string[]>([]);
+const profileConfirmed = ref(false);
 const UPLOAD_CONCURRENCY = 3;
+const KNOWLEDGE_SPACE_STATUS_CONCURRENCY = 4;
+const knowledgeSpaceSummaries = ref<Record<string, KnowledgeSpaceSummary>>({});
 let uploadSequence = 0;
+let knowledgeSpaceSummaryGeneration = 0;
 
-const selectedKb = computed(
-  () => store.kbs.find((kb) => kb.kb_id === store.selectedKbId) ?? null,
-);
+const selectedKb = computed(() => store.kbs.find((kb) => kb.kb_id === store.selectedKbId) ?? null);
 const selectedFile = computed(() => store.selectedFile);
 const chunkDialogFile = computed(
   () => store.files.find((file) => file.file_id === chunkDialogFileId.value) ?? selectedFile.value,
 );
 const qualityRows = computed(() => Object.entries(store.fileChunks?.quality_stats ?? {}));
-const chunkDialogQualityRows = computed(() => Object.entries(chunkDialogChunks.value?.quality_stats ?? {}));
-const displayError = computed(() => formatAdminError(store.error));
-const uploadQueue = computed(() =>
-  itemsForKnowledgeBase(uploadItems.value, store.selectedKbId),
+const chunkDialogQualityRows = computed(() =>
+  Object.entries(chunkDialogChunks.value?.quality_stats ?? {}),
 );
+const displayError = computed(() => formatAdminError(store.error));
+const uploadQueue = computed(() => itemsForKnowledgeBase(uploadItems.value, store.selectedKbId));
 const uploading = computed(() =>
   uploadQueue.value.some((item) => item.status === "queued" || item.status === "uploading"),
 );
@@ -131,16 +167,58 @@ const uploadSummary = computed(() => {
 });
 
 const knowledgeSpaces = computed<KnowledgeSpace[]>(() => {
-  return store.kbs.map((kb) => ({
-    ...kb,
-    description: `${kb.kb_id} 下的企业文档、切片和检索证据统一维护。`,
-    visibility: "个人",
-    createdAt: formatAdminKbCreatedTime(kb),
-  }));
+  return store.kbs.map((kb) => {
+    const summary = knowledgeSpaceSummaries.value[kb.kb_id] ?? {
+      documentCount: kb.file_count,
+      retrievalStatus: "loading" as const,
+    };
+    return {
+      ...kb,
+      description: `${kb.kb_id} 下的企业文档、切片和检索证据统一维护。`,
+      visibility: "个人",
+      createdAt: formatAdminKbCreatedTime(kb),
+      documentCount: summary.documentCount,
+      retrievalStatus: summary.retrievalStatus,
+      retrievalStatusLabel: retrievalStatusLabel(summary.retrievalStatus),
+    };
+  });
 });
 
+const displayedFiles = computed<AdminFile[]>(() => {
+  const catalog = documentCatalog.value;
+  if (
+    !catalog ||
+    (catalog.document_count === 0 && publishReadiness.value?.status === "no_content")
+  ) {
+    return store.files;
+  }
+  return catalog.documents.map((item) => ({
+    file_id: item.document_id,
+    kb_id: catalog.kb_id,
+    filename: item.display_name,
+    content_type: item.media_type,
+    size_bytes: item.byte_size,
+    status: item.status === "active" ? "ready" : "pending_activation",
+    enabled: item.enabled,
+    error: null,
+    chunk_count: item.chunk_count,
+    stage: item.status === "active" ? "current_release" : "pending_activation",
+    progress: 100,
+    uploaded_at: item.created_at,
+    created_at: item.created_at,
+    updated_at: item.created_at,
+    source: "release",
+    content_hash: item.content_hash,
+    revision_id: item.revision_id,
+  }));
+});
 const readyFiles = computed(
-  () => store.files.filter((file) => displayStatus(file) === "ready").length,
+  () => displayedFiles.value.filter((file) => displayStatus(file) === "ready").length,
+);
+const displayedChunkCount = computed(
+  () =>
+    documentCatalog.value?.chunk_count ??
+    displayedFiles.value.reduce((sum, file) => sum + (file.chunk_count ?? 0), 0),
 );
 const taskRows = computed<TaskRow[]>(() => {
   const jobs = jobsForKnowledgeBase(activeJobs.value, store.selectedKbId).map((job) => ({
@@ -153,7 +231,7 @@ const taskRows = computed<TaskRow[]>(() => {
     error: job.error,
   }));
   const jobFileIds = new Set(jobs.map((job) => job.fileId));
-  const fileRows = store.files
+  const fileRows = displayedFiles.value
     .filter((file) => !jobFileIds.has(file.file_id))
     .map((file) => ({
       id: `file-${file.file_id}`,
@@ -166,9 +244,65 @@ const taskRows = computed<TaskRow[]>(() => {
     }));
   return [...jobs, ...fileRows];
 });
-const filePageCount = computed(() => pageCount(store.files.length));
+const pendingActivationCount = computed(
+  () => taskRows.value.filter((task) => task.status === "pending_activation").length,
+);
+const canOpenPublish = computed(
+  () =>
+    !publishLoading.value &&
+    (publishReadiness.value?.status === "ready" ||
+      publishReadiness.value?.status === "profile_required"),
+);
+const canImportLegacy = computed(
+  () =>
+    !legacyImportLoading.value &&
+    publishReadiness.value?.status === "no_content" &&
+    legacyImportPreview.value?.status === "ready" &&
+    Boolean(legacyImportPreview.value.plan_hash),
+);
+const publishStatusTitle = computed(() => {
+  if (publishLoading.value) return "正在构建并激活知识库";
+  if (publishResult.value) return `Release #${publishResult.value.release.release_number} 已激活`;
+  if (
+    publishReadiness.value?.status === "no_content" &&
+    legacyImportPreview.value?.status === "ready"
+  ) {
+    return "检测到可复用的历史文件";
+  }
+  return {
+    no_content: "当前没有可发布的文件",
+    profile_required: "首次发布前需要确认知识库画像",
+    ready: "有新的文件版本等待发布",
+    up_to_date: "当前知识库已经是最新版本",
+  }[publishReadiness.value?.status ?? "no_content"];
+});
+const publishStatusDetail = computed(() => {
+  const readiness = publishReadiness.value;
+  if (publishLoading.value) return "系统正在构建文档索引、验证 Release，并原子切换当前版本。";
+  if (publishResult.value) {
+    return `${publishResult.value.document_count} 个文件已进入正式检索版本，现在可用于知识库问答。`;
+  }
+  if (!readiness) return "正在读取发布状态。";
+  if (readiness.status === "no_content" && legacyImportPreview.value?.status === "ready") {
+    return `已通过旧任务、原文件和 SHA-256 校验，可导入 ${legacyImportPreview.value.document_count} 个历史文件；导入后不会自动发布或激活。`;
+  }
+  if (readiness.status === "no_content" && legacyImportPreview.value?.status === "blocked") {
+    return "检测到历史数据，但完整性校验未通过，当前不会导入或修改知识库。";
+  }
+  if (readiness.status === "profile_required") {
+    return `${readiness.candidate_document_count} 个文件已处理完成；确认画像后即可一次发布。`;
+  }
+  if (readiness.status === "ready") {
+    return `${readiness.candidate_document_count} 个候选文件将替换当前 ${readiness.active_document_count} 个生效文件。`;
+  }
+  if (readiness.status === "up_to_date") {
+    return `${readiness.active_document_count} 个文件已处于当前生效 Release。`;
+  }
+  return "请先上传并等待文件处理完成。";
+});
+const filePageCount = computed(() => pageCount(displayedFiles.value.length));
 const taskPageCount = computed(() => pageCount(taskRows.value.length));
-const pagedFiles = computed(() => pageItems(store.files, filePage.value));
+const pagedFiles = computed(() => pageItems(displayedFiles.value, filePage.value));
 const pagedTaskRows = computed(() => pageItems(taskRows.value, taskPage.value));
 
 watch(
@@ -176,10 +310,15 @@ watch(
   () => {
     filePage.value = 1;
     taskPage.value = 1;
+    publishReadiness.value = null;
+    documentCatalog.value = null;
+    legacyImportPreview.value = null;
+    publishResult.value = null;
+    publishError.value = null;
   },
 );
 watch(
-  () => store.files.length,
+  () => displayedFiles.value.length,
   (total) => {
     filePage.value = clampPage(filePage.value, total);
   },
@@ -198,8 +337,74 @@ onMounted(() => {
 async function refreshAll(): Promise<void> {
   await store.loadKbs();
   if (store.selectedKbId && store.kbs.some((kb) => kb.kb_id === store.selectedKbId)) {
-    await store.selectKb(store.selectedKbId);
+    await openKb(store.selectedKbId);
+    return;
   }
+  await loadKnowledgeSpaceSummaries();
+}
+
+async function loadKnowledgeSpaceSummaries(): Promise<void> {
+  const knowledgeBases = [...store.kbs];
+  const generation = (knowledgeSpaceSummaryGeneration += 1);
+  knowledgeSpaceSummaries.value = Object.fromEntries(
+    knowledgeBases.map((kb) => [
+      kb.kb_id,
+      {
+        documentCount: knowledgeSpaceSummaries.value[kb.kb_id]?.documentCount ?? kb.file_count,
+        retrievalStatus: "loading" as const,
+      },
+    ]),
+  );
+
+  const results = await mapWithConcurrency(
+    knowledgeBases,
+    KNOWLEDGE_SPACE_STATUS_CONCURRENCY,
+    readKnowledgeSpaceSummary,
+  );
+  if (generation !== knowledgeSpaceSummaryGeneration) return;
+
+  knowledgeSpaceSummaries.value = Object.fromEntries(
+    knowledgeBases.map((kb, index) => {
+      const result = results[index];
+      return [
+        kb.kb_id,
+        result?.status === "fulfilled"
+          ? result.value
+          : { documentCount: kb.file_count, retrievalStatus: "unknown" as const },
+      ];
+    }),
+  );
+}
+
+async function readKnowledgeSpaceSummary(kb: AdminKb): Promise<KnowledgeSpaceSummary> {
+  const [readinessResult, catalogResult] = await Promise.allSettled([
+    knowledgeBasePublishingApi.readiness(store.apiKey, kb.kb_id),
+    knowledgeBasePublishingApi.documents(store.apiKey, kb.kb_id),
+  ]);
+  if (readinessResult.status !== "fulfilled" || catalogResult.status !== "fulfilled") {
+    return { documentCount: kb.file_count, retrievalStatus: "unknown" };
+  }
+
+  const readiness = readinessResult.value;
+  const catalog = catalogResult.value;
+  const documentCount = readiness.status === "no_content" ? kb.file_count : catalog.document_count;
+  if (readiness.status === "ready" || readiness.status === "profile_required") {
+    return { documentCount, retrievalStatus: "pending" };
+  }
+  if (readiness.status === "up_to_date" || catalog.active_release_id) {
+    return { documentCount, retrievalStatus: "active" };
+  }
+  return { documentCount, retrievalStatus: "unpublished" };
+}
+
+function retrievalStatusLabel(status: KnowledgeSpaceRetrievalStatus): string {
+  return {
+    loading: "读取中",
+    active: "已生效",
+    pending: "待发布",
+    unpublished: "未发布",
+    unknown: "状态未知",
+  }[status];
 }
 
 async function createKb(): Promise<void> {
@@ -229,6 +434,160 @@ function closeCreateDialog(): void {
 
 async function openKb(kbId: string): Promise<void> {
   await store.selectKb(kbId);
+  await loadPublishReadiness(kbId);
+}
+
+async function loadPublishReadiness(kbId = store.selectedKbId): Promise<void> {
+  if (!kbId) return;
+  publishError.value = null;
+  try {
+    const [readiness, catalog] = await Promise.all([
+      knowledgeBasePublishingApi.readiness(store.apiKey, kbId),
+      knowledgeBasePublishingApi.documents(store.apiKey, kbId),
+    ]);
+    let importPreview: KnowledgeBaseLegacyImportPreview | null = null;
+    if (readiness.status === "no_content" && catalog.document_count === 0) {
+      try {
+        importPreview = await knowledgeBasePublishingApi.legacyImportPreview(store.apiKey, kbId);
+      } catch {
+        importPreview = null;
+      }
+    }
+    if (store.selectedKbId === kbId) {
+      publishReadiness.value = readiness;
+      documentCatalog.value = catalog;
+      legacyImportPreview.value = importPreview;
+    }
+  } catch (caught) {
+    if (store.selectedKbId === kbId) {
+      publishReadiness.value = null;
+      documentCatalog.value = null;
+      legacyImportPreview.value = null;
+      publishError.value = publishErrorMessage(caught);
+    }
+  }
+}
+
+async function importLegacyFiles(): Promise<void> {
+  const kbId = store.selectedKbId;
+  const preview = legacyImportPreview.value;
+  if (!kbId || !preview?.plan_hash || !canImportLegacy.value) return;
+  const confirmed = window.confirm(
+    `确认复用并导入 ${preview.document_count} 个历史文件吗？\n\n系统会再次校验旧任务、原文件和 SHA-256；导入后不会自动发布或激活。`,
+  );
+  if (!confirmed) return;
+
+  legacyImportLoading.value = true;
+  publishError.value = null;
+  try {
+    await knowledgeBasePublishingApi.importLegacyFiles(store.apiKey, kbId, preview.plan_hash);
+    legacyImportPreview.value = null;
+    await store.selectKb(kbId);
+    await loadPublishReadiness(kbId);
+  } catch (caught) {
+    const message = caught instanceof Error ? caught.message : String(caught);
+    publishError.value = message.includes("KNOWLEDGE_BASE_LEGACY_IMPORT_CONFLICT")
+      ? "历史文件或任务状态已经变化，请刷新后重新预检。"
+      : "历史文件导入失败，未修改当前生效版本。";
+  } finally {
+    legacyImportLoading.value = false;
+  }
+}
+
+async function refreshKnowledgeFiles(): Promise<void> {
+  await store.refreshFiles();
+  await loadPublishReadiness();
+}
+
+function selectDisplayedFile(file: AdminFile): void {
+  void store.selectFile(file.file_id);
+}
+
+async function openPublishFlow(): Promise<void> {
+  const kbId = store.selectedKbId;
+  if (!kbId || publishLoading.value) return;
+  await loadPublishReadiness(kbId);
+  const readiness = publishReadiness.value;
+  if (!readiness || !["ready", "profile_required"].includes(readiness.status)) return;
+  publishResult.value = null;
+  publishError.value = null;
+  if (readiness.profile_required) {
+    profileName.value = selectedKb.value?.name || kbId;
+    profileDescription.value = "";
+    profileRoutingTerms.value = [];
+    profileBusinessDomains.value = [];
+    profileEntityTypes.value = [];
+    profileConfirmed.value = false;
+  }
+  showPublishDialog.value = true;
+}
+
+function closePublishDialog(): void {
+  if (!publishLoading.value) showPublishDialog.value = false;
+}
+
+async function publishKnowledgeBase(): Promise<void> {
+  const kbId = store.selectedKbId;
+  const readiness = publishReadiness.value;
+  if (!kbId || !readiness || publishLoading.value) return;
+  if (readiness.profile_required) {
+    if (!profileName.value.trim() || !profileDescription.value.trim()) {
+      publishError.value = "首次发布需要填写画像名称和画像说明。";
+      return;
+    }
+    if (!profileConfirmed.value) {
+      publishError.value = "请确认画像内容后再发布。";
+      return;
+    }
+  }
+
+  const request: PublishKnowledgeBaseRequest = {
+    expected_active_release_id: readiness.expected_active_release_id,
+    expected_row_version: readiness.expected_row_version,
+    reason: "知识库页面一键构建并激活",
+  };
+  if (readiness.profile_required) {
+    request.first_release_profile = {
+      name: profileName.value.trim(),
+      description: profileDescription.value.trim(),
+      routing_terms: normalizedProfileTerms(profileRoutingTerms.value),
+      business_domains: normalizedProfileTerms(profileBusinessDomains.value),
+      entity_types: normalizedProfileTerms(profileEntityTypes.value),
+      human_confirmed: true,
+    };
+  }
+
+  publishLoading.value = true;
+  publishError.value = null;
+  publishResult.value = null;
+  try {
+    const result = await knowledgeBasePublishingApi.publish(store.apiKey, kbId, request);
+    publishResult.value = result;
+    activeJobs.value = activeJobs.value.filter((job) => job.kb_id !== kbId);
+    showPublishDialog.value = false;
+    await store.selectKb(kbId);
+    await loadPublishReadiness(kbId);
+  } catch (caught) {
+    const message = publishErrorMessage(caught);
+    await loadPublishReadiness(kbId);
+    publishError.value = message;
+  } finally {
+    publishLoading.value = false;
+  }
+}
+
+function publishErrorMessage(caught: unknown): string {
+  const fallback = caught instanceof Error ? caught.message : String(caught);
+  if (fallback.includes("KNOWLEDGE_BASE_PROFILE_REQUIRED")) return "首次发布需要确认知识库画像。";
+  if (fallback.includes("KNOWLEDGE_BASE_NOTHING_TO_PUBLISH"))
+    return "当前没有新的文件版本需要发布。";
+  if (fallback.includes("KNOWLEDGE_BASE_WORKFLOW_CONFLICT"))
+    return "知识库版本已经变化，请刷新后重试。";
+  if (fallback.includes("KNOWLEDGE_BASE_OPERATION_FORBIDDEN"))
+    return "当前账号没有发布该知识库的权限。";
+  if (fallback.includes("KNOWLEDGE_BASE_RELEASE_VALIDATION_FAILED"))
+    return "候选版本验证未通过，当前生效版本未改变。";
+  return "发布失败，请刷新状态后重试。";
 }
 
 async function openSpace(kb: KnowledgeSpace): Promise<void> {
@@ -239,7 +598,10 @@ function backToOverview(): void {
   store.selectedKbId = null;
   store.selectedFileId = null;
   store.files = [];
+  documentCatalog.value = null;
+  legacyImportPreview.value = null;
   store.fileChunks = null;
+  void loadKnowledgeSpaceSummaries();
 }
 
 async function removeKb(kb: AdminKb): Promise<void> {
@@ -290,7 +652,7 @@ async function startUploadBatch(files: File[]): Promise<void> {
   const company = docCompany.value.trim();
   const kbId = store.selectedKbId;
   const items = files.map<UploadQueueItem>((file) => ({
-    id: `upload-${Date.now()}-${uploadSequence += 1}`,
+    id: `upload-${Date.now()}-${(uploadSequence += 1)}`,
     kbId,
     file,
     company,
@@ -298,10 +660,7 @@ async function startUploadBatch(files: File[]): Promise<void> {
     jobId: null,
     error: null,
   }));
-  uploadItems.value = [
-    ...uploadItems.value.filter((item) => item.kbId !== kbId),
-    ...items,
-  ];
+  uploadItems.value = [...uploadItems.value.filter((item) => item.kbId !== kbId), ...items];
   await submitUploadItems(items);
   if (docCompany.value.trim() === company) docCompany.value = "";
 }
@@ -338,7 +697,9 @@ async function submitUploadItems(items: UploadQueueItem[]): Promise<void> {
   }
   const failed = results.filter((result) => result.status === "rejected").length;
   if (failed) {
-    batchMessages.unshift(`批量上传完成：${items.length - failed} 个文件已提交处理，${failed} 个文件失败。失败原因已保留在上传队列中。`);
+    batchMessages.unshift(
+      `批量上传完成：${items.length - failed} 个文件已提交处理，${failed} 个文件失败。失败原因已保留在上传队列中。`,
+    );
   }
   store.error = batchMessages.length ? batchMessages.join(" ") : null;
 }
@@ -372,7 +733,8 @@ function uploadStatusLabel(status: UploadQueueStatus): string {
 }
 
 function uploadErrorMessage(caught: unknown): string {
-  const normalized = formatAdminError(caught instanceof Error ? caught.message : String(caught)) ?? "上传失败";
+  const normalized =
+    formatAdminError(caught instanceof Error ? caught.message : String(caught)) ?? "上传失败";
   try {
     const payload = JSON.parse(normalized) as { detail?: string | { message?: string } };
     if (typeof payload.detail === "string") return payload.detail;
@@ -394,7 +756,10 @@ async function pollJobUntilDone(jobId: string, intervalMs = 500, maxAttempts = 3
     }
     upsertJob(job);
     if (isTerminalStatus(job.status)) {
-      if (store.selectedKbId === job.kb_id) await store.selectKb(job.kb_id);
+      if (store.selectedKbId === job.kb_id) {
+        await store.selectKb(job.kb_id);
+        await loadPublishReadiness(job.kb_id);
+      }
       if (store.selectedFileId === job.file_id) await store.loadFileDetail(job.file_id);
       return;
     }
@@ -408,6 +773,7 @@ async function lifecycle(action: () => Promise<unknown>): Promise<void> {
     if (store.selectedKbId) {
       await store.selectKb(store.selectedKbId);
       syncTaskJobsFromFiles();
+      await loadPublishReadiness(store.selectedKbId);
     }
     if (selected && store.files.some((file) => file.file_id === selected)) {
       await store.selectFile(selected);
@@ -443,13 +809,15 @@ async function openChunkDialog(file: AdminFile): Promise<void> {
   chunkDialogError.value = null;
   chunkDialogLoading.value = true;
   try {
-    const chunks = await adminApi.fileChunks(store.apiKey, file.file_id);
+    const chunks = await adminApi.fileChunks(store.apiKey, file.file_id, file.kb_id);
     if (chunkDialogFileId.value === file.file_id) {
       chunkDialogChunks.value = chunks;
     }
   } catch (caught) {
     if (chunkDialogFileId.value === file.file_id) {
-      chunkDialogError.value = formatAdminError(caught instanceof Error ? caught.message : String(caught));
+      chunkDialogError.value = formatAdminError(
+        caught instanceof Error ? caught.message : String(caught),
+      );
     }
   } finally {
     if (chunkDialogFileId.value === file.file_id) {
@@ -467,17 +835,17 @@ function closeChunkDialog(): void {
 }
 
 function reprocess(file: AdminFile): void {
-  void lifecycle(() => adminApi.reprocessFile(store.apiKey, file.file_id));
+  void lifecycle(() => adminApi.reprocessFile(store.apiKey, file.file_id, file.kb_id));
 }
 
 function remove(file: AdminFile): void {
   if (!window.confirm(`确认删除文件？\n${file.filename}`)) return;
-  void lifecycle(() => adminApi.deleteFile(store.apiKey, file.file_id));
+  void lifecycle(() => adminApi.deleteFile(store.apiKey, file.file_id, file.kb_id));
 }
 
 async function download(file: AdminFile): Promise<void> {
   try {
-    const blob = await adminApi.downloadFile(store.apiKey, file.file_id);
+    const blob = await adminApi.downloadFile(store.apiKey, file.file_id, file.kb_id);
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
@@ -615,7 +983,9 @@ function sleep(ms: number): Promise<void> {
         >
           <div class="space-card-top">
             <span class="space-icon"><BookOpen :size="22" /></span>
-            <span class="space-badge" :class="{ public: kb.visibility === '公共' }">{{ kb.visibility }}</span>
+            <span class="space-badge" :class="{ public: kb.visibility === '公共' }">{{
+              kb.visibility
+            }}</span>
             <button class="more-btn" type="button" title="删除知识库" @click.stop="removeKb(kb)">
               <Trash2 :size="16" />
             </button>
@@ -625,11 +995,13 @@ function sleep(ms: number): Promise<void> {
           <div class="space-metrics">
             <span>
               <small>文档</small>
-              <strong>{{ kb.file_count }}</strong>
+              <strong>{{ kb.documentCount }}</strong>
             </span>
             <span>
-              <small>检索</small>
-              <strong>Hybrid</strong>
+              <small>检索状态</small>
+              <strong class="retrieval-status" :class="kb.retrievalStatus">
+                {{ kb.retrievalStatusLabel }}
+              </strong>
             </span>
           </div>
           <footer>
@@ -638,7 +1010,11 @@ function sleep(ms: number): Promise<void> {
           </footer>
         </article>
 
-        <section v-if="store.loading && !knowledgeSpaces.length" class="empty-overview" aria-live="polite">
+        <section
+          v-if="store.loading && !knowledgeSpaces.length"
+          class="empty-overview"
+          aria-live="polite"
+        >
           <span class="empty-icon"><RefreshCw :size="24" aria-hidden="true" /></span>
           <strong>正在读取知识库</strong>
           <p>正在从管理服务获取当前账号可管理的真实知识空间。</p>
@@ -651,7 +1027,12 @@ function sleep(ms: number): Promise<void> {
           <p v-else>创建第一个知识空间后，真实的文档与检索状态会显示在这里。</p>
         </section>
 
-        <button v-if="!store.loading" class="create-space-card" type="button" @click="openCreateDialog()">
+        <button
+          v-if="!store.loading"
+          class="create-space-card"
+          type="button"
+          @click="openCreateDialog()"
+        >
           <span class="create-plus"><Plus :size="42" /></span>
           <h2>创建新的知识空间</h2>
           <p>为一组文档建立独立检索范围。</p>
@@ -686,7 +1067,7 @@ function sleep(ms: number): Promise<void> {
       <section class="kb-summary">
         <article>
           <span>文件总数</span>
-          <strong>{{ store.files.length }}</strong>
+          <strong>{{ displayedFiles.length }}</strong>
         </article>
         <article>
           <span>已解析</span>
@@ -694,7 +1075,7 @@ function sleep(ms: number): Promise<void> {
         </article>
         <article>
           <span>切片数</span>
-          <strong>{{ store.files.reduce((sum, file) => sum + (file.chunk_count ?? 0), 0) }}</strong>
+          <strong>{{ displayedChunkCount }}</strong>
         </article>
         <article>
           <span>处理中任务</span>
@@ -714,18 +1095,25 @@ function sleep(ms: number): Promise<void> {
           class="file-input"
           type="file"
           multiple
-          accept=".txt,.md,.pdf,.doc,.docx,.xls,.xlsx,.csv"
+          accept=".txt,.md,.pdf,.docx,.xlsx,.png,.jpg,.jpeg"
           :disabled="!store.selectedKbId || uploading"
           @change="onFileSelected"
+        />
+        <button
+          class="upload-area"
+          type="button"
+          :disabled="!store.selectedKbId || uploading"
+          @click="openUploadPicker"
         >
-        <button class="upload-area" type="button" :disabled="!store.selectedKbId || uploading" @click="openUploadPicker">
           <span><Upload :size="26" /></span>
-          <strong>{{ uploading ? "正在批量上传并提交处理..." : "拖拽多个文件到这里，或点击批量上传" }}</strong>
-          <small>支持多选；txt、md、pdf、doc、docx、xls、xlsx、csv</small>
+          <strong>{{
+            uploading ? "正在批量上传并提交处理..." : "拖拽多个文件到这里，或点击批量上传"
+          }}</strong>
+          <small>支持多选；txt、md、pdf、docx、xlsx、png、jpg、jpeg（图片自动 OCR）</small>
         </button>
         <label>
           来源公司
-          <input v-model="docCompany" type="text" placeholder="可选">
+          <input v-model="docCompany" type="text" placeholder="可选" />
         </label>
 
         <section v-if="uploadQueue.length" class="upload-queue" aria-live="polite">
@@ -735,10 +1123,16 @@ function sleep(ms: number): Promise<void> {
               <span>{{ uploadSummary }}</span>
             </div>
             <div class="queue-actions">
-              <button v-if="uploadStats.failed && !uploading" type="button" @click="retryFailedUploads">
+              <button
+                v-if="uploadStats.failed && !uploading"
+                type="button"
+                @click="retryFailedUploads"
+              >
                 重试失败项
               </button>
-              <button type="button" :disabled="uploading" @click="clearUploadQueue">清空记录</button>
+              <button type="button" :disabled="uploading" @click="clearUploadQueue">
+                清空记录
+              </button>
             </div>
           </header>
           <ul>
@@ -748,8 +1142,12 @@ function sleep(ms: number): Promise<void> {
                 <strong :title="item.file.name">{{ item.file.name }}</strong>
                 <small>{{ fileBytes(item.file.size) }}</small>
               </span>
-              <span class="queue-status" :class="item.status">{{ uploadStatusLabel(item.status) }}</span>
-              <small v-if="item.error" class="queue-error" :title="item.error">{{ item.error }}</small>
+              <span class="queue-status" :class="item.status">{{
+                uploadStatusLabel(item.status)
+              }}</span>
+              <small v-if="item.error" class="queue-error" :title="item.error">{{
+                item.error
+              }}</small>
             </li>
           </ul>
         </section>
@@ -762,7 +1160,7 @@ function sleep(ms: number): Promise<void> {
               <h2>文件信息</h2>
               <p>每个文件的解析、切片与启用状态。</p>
             </div>
-            <button class="ghost-btn" type="button" @click="store.refreshFiles">
+            <button class="ghost-btn" type="button" @click="refreshKnowledgeFiles">
               <RefreshCw :size="14" />
               刷新
             </button>
@@ -785,8 +1183,11 @@ function sleep(ms: number): Promise<void> {
                 <tr
                   v-for="file in pagedFiles"
                   :key="file.file_id"
-                  :class="{ active: file.file_id === store.selectedFileId, disabled: !file.enabled }"
-                  @click="store.selectFile(file.file_id)"
+                  :class="{
+                    active: file.file_id === store.selectedFileId,
+                    disabled: !file.enabled,
+                  }"
+                  @click="selectDisplayedFile(file)"
                 >
                   <td class="file-name-cell">
                     <FileText :size="17" />
@@ -797,7 +1198,10 @@ function sleep(ms: number): Promise<void> {
                   </td>
                   <td>{{ fileSize(file) }}</td>
                   <td>
-                    <span class="status" :class="file.enabled ? statusClass(displayStatus(file)) : 'neutral'">
+                    <span
+                      class="status"
+                      :class="file.enabled ? statusClass(displayStatus(file)) : 'neutral'"
+                    >
                       {{ statusLabel(displayStatus(file), file.enabled) }}
                     </span>
                   </td>
@@ -808,7 +1212,11 @@ function sleep(ms: number): Promise<void> {
                   <td>{{ file.chunk_count ?? "-" }}</td>
                   <td>{{ uploadTime(file) }}</td>
                   <td class="enable-cell" @click.stop>
+                    <span v-if="file.source === 'release'" class="release-file-note">
+                      {{ file.enabled ? "已纳入" : "未纳入" }}
+                    </span>
                     <button
+                      v-else
                       class="enable-switch"
                       :class="{ active: file.enabled }"
                       type="button"
@@ -822,32 +1230,57 @@ function sleep(ms: number): Promise<void> {
                     </button>
                   </td>
                   <td class="action-cell" @click.stop>
-                    <button class="icon-action" type="button" title="查看切片" @click="openChunkDialog(file)">
+                    <button
+                      class="icon-action"
+                      type="button"
+                      :title="
+                        file.source === 'release' && file.status !== 'ready'
+                          ? '发布后可查看切片'
+                          : '查看切片'
+                      "
+                      :disabled="file.source === 'release' && file.status !== 'ready'"
+                      @click="openChunkDialog(file)"
+                    >
                       <Eye :size="16" />
                     </button>
-                    <button class="icon-action" type="button" title="下载原文件" @click="download(file)">
+                    <button
+                      class="icon-action"
+                      type="button"
+                      title="下载原文件"
+                      @click="download(file)"
+                    >
                       <Download :size="16" />
                     </button>
-                    <button class="icon-action" type="button" title="重新处理" @click="reprocess(file)">
+                    <button
+                      class="icon-action"
+                      type="button"
+                      title="重新处理"
+                      @click="reprocess(file)"
+                    >
                       <RotateCw :size="16" />
                     </button>
-                    <button class="icon-action danger" type="button" title="删除文件" @click="remove(file)">
+                    <button
+                      class="icon-action danger"
+                      type="button"
+                      title="删除文件"
+                      @click="remove(file)"
+                    >
                       <Trash2 :size="16" />
                     </button>
                   </td>
                 </tr>
-                <tr v-if="!store.files.length">
+                <tr v-if="!displayedFiles.length">
                   <td class="empty-row" colspan="8">当前知识库暂无文件。</td>
                 </tr>
               </tbody>
             </table>
           </div>
           <nav
-            v-if="store.files.length > KNOWLEDGE_TABLE_PAGE_SIZE"
+            v-if="displayedFiles.length > KNOWLEDGE_TABLE_PAGE_SIZE"
             class="table-pagination"
             aria-label="文件信息分页"
           >
-            <span>共 {{ store.files.length }} 条，每页 {{ KNOWLEDGE_TABLE_PAGE_SIZE }} 条</span>
+            <span>共 {{ displayedFiles.length }} 条，每页 {{ KNOWLEDGE_TABLE_PAGE_SIZE }} 条</span>
             <div>
               <button
                 type="button"
@@ -885,7 +1318,9 @@ function sleep(ms: number): Promise<void> {
           <div class="chunk-card-body">
             <div class="chunk-summary">
               <span>切片数</span>
-              <strong>{{ store.fileChunks?.chunks.length ?? selectedFile.chunk_count ?? 0 }}</strong>
+              <strong>{{
+                store.fileChunks?.chunks.length ?? selectedFile.chunk_count ?? 0
+              }}</strong>
             </div>
             <div v-if="qualityRows.length" class="quality-grid">
               <div v-for="[key, value] in qualityRows" :key="key">
@@ -908,18 +1343,71 @@ function sleep(ms: number): Promise<void> {
         <div class="section-head">
           <div>
             <h2>任务中心</h2>
-            <p>展示当前知识库文件处理状态，上传中的任务会实时刷新。</p>
+            <p>当前处理任务与当前 Release 文件记录；上传中的任务会实时刷新。</p>
           </div>
-          <button class="ghost-btn" type="button" @click="store.refreshFiles">
-            <RefreshCw :size="14" />
-            刷新
+          <div class="section-head-actions">
+            <button class="ghost-btn" type="button" @click="loadPublishReadiness()">
+              <RefreshCw :size="14" />
+              发布状态
+            </button>
+            <button class="ghost-btn" type="button" @click="refreshKnowledgeFiles">
+              <RefreshCw :size="14" />
+              刷新
+            </button>
+          </div>
+        </div>
+        <div
+          class="publish-banner"
+          :class="{
+            ready:
+              publishReadiness?.status === 'ready' ||
+              publishReadiness?.status === 'profile_required',
+            success: publishReadiness?.status === 'up_to_date' || publishResult,
+            danger: publishError,
+          }"
+        >
+          <span class="publish-icon" aria-hidden="true"><Rocket :size="19" /></span>
+          <div>
+            <strong>{{ publishStatusTitle }}</strong>
+            <p>{{ publishError || publishStatusDetail }}</p>
+            <small v-if="pendingActivationCount > 0 && !publishResult">
+              当前任务中心有 {{ pendingActivationCount }} 个文件显示为待激活。
+            </small>
+          </div>
+          <button
+            v-if="canImportLegacy || legacyImportLoading"
+            class="ghost-btn legacy-import-btn"
+            type="button"
+            :disabled="legacyImportLoading"
+            @click="importLegacyFiles"
+          >
+            <RotateCw v-if="legacyImportLoading" class="spin" :size="15" />
+            <Download v-else :size="15" />
+            {{
+              legacyImportLoading
+                ? "正在校验并导入..."
+                : `临时：导入 ${legacyImportPreview?.document_count ?? 0} 个历史文件`
+            }}
           </button>
+          <button
+            v-if="canOpenPublish"
+            class="primary-btn publish-btn"
+            type="button"
+            @click="openPublishFlow"
+          >
+            <Rocket :size="15" />
+            {{ publishReadiness?.profile_required ? "确认画像并发布" : "构建并激活" }}
+          </button>
+          <span v-else-if="publishLoading" class="publish-working">
+            <RotateCw :size="15" />
+            请勿关闭页面
+          </span>
         </div>
         <div class="table-wrap task-table">
           <table>
             <thead>
               <tr>
-                <th>任务</th>
+                <th>文件 / 任务</th>
                 <th>文件ID</th>
                 <th>阶段</th>
                 <th>状态</th>
@@ -929,11 +1417,18 @@ function sleep(ms: number): Promise<void> {
             </thead>
             <tbody>
               <tr v-for="task in pagedTaskRows" :key="task.id">
-                <td>{{ shortId(task.id) }}</td>
+                <td>
+                  <span class="task-identity">
+                    <strong :title="task.fileName">{{ task.fileName || shortId(task.id) }}</strong>
+                    <small :title="task.id">{{ shortId(task.id) }}</small>
+                  </span>
+                </td>
                 <td>{{ shortId(task.fileId) }}</td>
                 <td>{{ stageLabel(task.stage) }}</td>
                 <td>
-                  <span class="status" :class="statusClass(task.status)">{{ statusLabel(task.status) }}</span>
+                  <span class="status" :class="statusClass(task.status)">{{
+                    statusLabel(task.status)
+                  }}</span>
                 </td>
                 <td class="progress-cell">
                   <span class="progress-track"><i :style="{ width: `${task.progress}%` }" /></span>
@@ -942,7 +1437,7 @@ function sleep(ms: number): Promise<void> {
                 <td>{{ task.error || "-" }}</td>
               </tr>
               <tr v-if="!taskRows.length">
-                <td class="empty-row" colspan="6">暂无处理任务。</td>
+                <td class="empty-row" colspan="6">暂无处理或发布记录。</td>
               </tr>
             </tbody>
           </table>
@@ -978,25 +1473,140 @@ function sleep(ms: number): Promise<void> {
       </section>
     </template>
 
+    <div v-if="showPublishDialog" class="chunk-dialog-backdrop" @click.self="closePublishDialog">
+      <section
+        class="publish-dialog"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="publish-dialog-title"
+      >
+        <header>
+          <div>
+            <span>Publish Release</span>
+            <h2 id="publish-dialog-title">
+              {{ publishReadiness?.profile_required ? "确认画像并首次发布" : "构建并激活知识库" }}
+            </h2>
+            <p>
+              本次将发布
+              {{ publishReadiness?.candidate_document_count ?? 0 }}
+              个文件；成功前不会改变当前检索版本。
+            </p>
+          </div>
+          <button class="dialog-close" type="button" aria-label="关闭" @click="closePublishDialog">
+            ×
+          </button>
+        </header>
+
+        <div v-if="publishReadiness?.profile_required" class="profile-form">
+          <p class="profile-explanation">
+            画像用于自动选择知识库。请描述这个知识库适合回答什么问题；点击发布即表示人工确认。
+          </p>
+          <label>
+            <span>画像名称</span>
+            <input v-model="profileName" maxlength="256" placeholder="例如：企业制度与员工规范" />
+          </label>
+          <label>
+            <span>画像说明</span>
+            <textarea
+              v-model="profileDescription"
+              maxlength="4000"
+              rows="4"
+              placeholder="说明知识库包含的资料、适用场景和不适用范围"
+            />
+          </label>
+          <div class="profile-classification-fields">
+            <ProfileTagEditor
+              v-model="profileRoutingTerms"
+              label="路由关键词"
+              placeholder="输入关键词，按 Enter 或逗号添加"
+              hint="填写用户可能使用的高信号表达；具体金额、城市和完整条款留给文档检索。"
+              :max-items="64"
+            />
+            <ProfileTagEditor
+              v-model="profileBusinessDomains"
+              label="业务领域"
+              placeholder="例如：考勤与工时管理"
+              hint="描述知识库负责的业务范围，不要只填写“管理”“流程”等宽泛词。"
+              :max-items="32"
+            />
+            <ProfileTagEditor
+              v-model="profileEntityTypes"
+              label="实体类型"
+              placeholder="例如：员工、请假申请、费用标准"
+              hint="填写文档中经常被查询的对象类型，用于增强自动选库判断。"
+              :max-items="32"
+            />
+          </div>
+          <label class="profile-confirmation">
+            <input v-model="profileConfirmed" type="checkbox" />
+            <span>我已检查并确认以上画像，可用于知识库自动选择。</span>
+          </label>
+        </div>
+        <div v-else class="publish-summary">
+          <strong>系统将自动完成：</strong>
+          <ol>
+            <li>根据最新 ContentVersion 构建候选索引</li>
+            <li>组合并验证新的 Release</li>
+            <li>验证通过后原子切换为当前生效版本</li>
+          </ol>
+        </div>
+
+        <p v-if="publishError" class="publish-dialog-error">{{ publishError }}</p>
+        <footer>
+          <button
+            class="ghost-btn"
+            type="button"
+            :disabled="publishLoading"
+            @click="closePublishDialog"
+          >
+            取消
+          </button>
+          <button
+            class="primary-btn"
+            type="button"
+            :disabled="publishLoading"
+            @click="publishKnowledgeBase"
+          >
+            <RotateCw v-if="publishLoading" class="spin" :size="15" />
+            <Rocket v-else :size="15" />
+            {{ publishLoading ? "正在构建并激活..." : "确认并发布" }}
+          </button>
+        </footer>
+      </section>
+    </div>
+
     <div v-if="showChunkDialog" class="chunk-dialog-backdrop" @click.self="closeChunkDialog">
-      <section class="chunk-dialog" role="dialog" aria-modal="true" aria-labelledby="chunk-dialog-title">
+      <section
+        class="chunk-dialog"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="chunk-dialog-title"
+      >
         <header>
           <div>
             <span>Chunk Preview</span>
             <h2 id="chunk-dialog-title">{{ chunkDialogFile?.filename || "切片详情" }}</h2>
             <p>{{ chunkDialogFile?.file_id || "-" }}</p>
           </div>
-          <button class="dialog-close" type="button" aria-label="关闭" @click="closeChunkDialog">×</button>
+          <button class="dialog-close" type="button" aria-label="关闭" @click="closeChunkDialog">
+            ×
+          </button>
         </header>
 
         <div class="chunk-dialog-meta">
           <span>
             <small>切片数</small>
-            <strong>{{ chunkDialogChunks?.chunks.length ?? chunkDialogFile?.chunk_count ?? 0 }}</strong>
+            <strong>{{
+              chunkDialogChunks?.chunks.length ?? chunkDialogFile?.chunk_count ?? 0
+            }}</strong>
           </span>
           <span>
             <small>状态</small>
-            <strong>{{ chunkDialogFile ? statusLabel(displayStatus(chunkDialogFile), chunkDialogFile.enabled) : "-" }}</strong>
+            <strong>{{
+              chunkDialogFile
+                ? statusLabel(displayStatus(chunkDialogFile), chunkDialogFile.enabled)
+                : "-"
+            }}</strong>
           </span>
         </div>
 
@@ -1021,23 +1631,31 @@ function sleep(ms: number): Promise<void> {
     </div>
 
     <div v-if="showCreateDialog" class="create-dialog-backdrop" @click.self="closeCreateDialog">
-      <form class="create-dialog" role="dialog" aria-modal="true" aria-labelledby="create-kb-title" @submit.prevent="createKb">
+      <form
+        class="create-dialog"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="create-kb-title"
+        @submit.prevent="createKb"
+      >
         <header>
           <div>
             <span>New knowledge space</span>
             <h2 id="create-kb-title">创建新的知识空间</h2>
             <p>填写知识库标识和显示名称，创建后即可上传文件进入解析流程。</p>
           </div>
-          <button class="dialog-close" type="button" aria-label="关闭" @click="closeCreateDialog">×</button>
+          <button class="dialog-close" type="button" aria-label="关闭" @click="closeCreateDialog">
+            ×
+          </button>
         </header>
 
         <label>
           kb_id
-          <input v-model="newKbId" autocomplete="off" placeholder="例如 product-manuals">
+          <input v-model="newKbId" autocomplete="off" placeholder="例如 product-manuals" />
         </label>
         <label>
           名称
-          <input v-model="newKbName" autocomplete="off" placeholder="例如 产品手册库">
+          <input v-model="newKbName" autocomplete="off" placeholder="例如 产品手册库" />
         </label>
 
         <footer>
@@ -1264,7 +1882,9 @@ function sleep(ms: number): Promise<void> {
   border-radius: 13px;
   background: var(--kb-green-soft);
   color: var(--kb-green);
-  transition: transform 0.22s ease, box-shadow 0.22s ease;
+  transition:
+    transform 0.22s ease,
+    box-shadow 0.22s ease;
 }
 
 .space-card:hover .space-icon,
@@ -1358,6 +1978,24 @@ function sleep(ms: number): Promise<void> {
   font-size: 22px;
 }
 
+.space-metrics .retrieval-status {
+  font-size: 17px;
+}
+
+.retrieval-status.active {
+  color: var(--kb-green);
+}
+
+.retrieval-status.pending {
+  color: var(--kb-amber);
+}
+
+.retrieval-status.loading,
+.retrieval-status.unpublished,
+.retrieval-status.unknown {
+  color: var(--kb-sub);
+}
+
 .space-card footer {
   display: flex;
   align-items: center;
@@ -1438,7 +2076,8 @@ function sleep(ms: number): Promise<void> {
 }
 
 .create-dialog,
-.chunk-dialog {
+.chunk-dialog,
+.publish-dialog {
   display: grid;
   gap: 16px;
   width: min(520px, 100%);
@@ -1455,9 +2094,17 @@ function sleep(ms: number): Promise<void> {
   grid-template-rows: auto auto minmax(0, 1fr);
 }
 
+.publish-dialog {
+  width: min(820px, calc(100vw - 40px));
+  max-height: min(820px, calc(100vh - 48px));
+  overflow: hidden auto;
+}
+
 .create-dialog header,
 .chunk-dialog header,
-.create-dialog footer {
+.publish-dialog header,
+.create-dialog footer,
+.publish-dialog footer {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
@@ -1472,7 +2119,8 @@ function sleep(ms: number): Promise<void> {
   text-transform: uppercase;
 }
 
-.chunk-dialog header span {
+.chunk-dialog header span,
+.publish-dialog header > div > span {
   color: var(--kb-green);
   font-size: 11px;
   font-weight: 850;
@@ -1482,6 +2130,7 @@ function sleep(ms: number): Promise<void> {
 
 .create-dialog h2,
 .chunk-dialog h2,
+.publish-dialog h2,
 .create-dialog p {
   margin: 0;
 }
@@ -1500,6 +2149,13 @@ function sleep(ms: number): Promise<void> {
   line-height: 1.22;
 }
 
+.publish-dialog h2 {
+  margin-top: 6px;
+  color: var(--kb-text);
+  font-size: 24px;
+  line-height: 1.22;
+}
+
 .create-dialog p {
   margin-top: 8px;
   color: var(--kb-sub);
@@ -1507,7 +2163,8 @@ function sleep(ms: number): Promise<void> {
   line-height: 1.6;
 }
 
-.chunk-dialog p {
+.chunk-dialog p,
+.publish-dialog header p {
   margin: 6px 0 0;
   color: var(--kb-sub);
   font-size: 13px;
@@ -2043,6 +2700,19 @@ tbody tr.disabled {
   text-align: center;
 }
 
+.release-file-note {
+  display: inline-flex;
+  align-items: center;
+  min-height: 26px;
+  border-radius: 999px;
+  padding: 0 10px;
+  background: var(--kb-green-soft);
+  color: var(--kb-green);
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
 .file-name-cell {
   display: flex;
   align-items: center;
@@ -2243,8 +2913,217 @@ td small {
   color: var(--kb-red);
 }
 
+.section-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.publish-banner {
+  display: grid;
+  grid-template-columns: 42px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 14px;
+  border: 1px solid var(--kb-border);
+  border-radius: 10px;
+  background: #fbfaf5;
+  padding: 13px 14px;
+}
+
+.publish-banner.ready {
+  border-color: rgba(155, 107, 36, 0.22);
+  background: var(--kb-amber-soft);
+}
+
+.publish-banner.success {
+  border-color: rgba(16, 115, 92, 0.2);
+  background: var(--kb-green-soft);
+}
+
+.publish-banner.danger {
+  border-color: rgba(159, 63, 50, 0.2);
+  background: var(--kb-red-soft);
+}
+
+.publish-icon {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 10px;
+  background: rgba(255, 254, 250, 0.78);
+  color: var(--kb-green);
+}
+
+.publish-banner strong {
+  color: var(--kb-text);
+  font-size: 14px;
+}
+
+.publish-banner p {
+  margin: 3px 0 0;
+  color: var(--kb-sub);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.publish-banner small {
+  display: block;
+  margin-top: 3px;
+  color: var(--kb-muted);
+  font-size: 11px;
+}
+
+.publish-btn {
+  min-width: 142px;
+}
+
+.legacy-import-btn {
+  min-width: 190px;
+}
+
+.publish-working {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--kb-green);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.publish-working svg,
+.legacy-import-btn .spin,
+.publish-dialog .spin {
+  animation: publish-spin 1s linear infinite;
+}
+
+@keyframes publish-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.profile-form {
+  display: grid;
+  gap: 14px;
+}
+
+.profile-explanation,
+.publish-summary {
+  margin: 0;
+  border: 1px solid var(--kb-border);
+  border-radius: 9px;
+  background: #f8f7f2;
+  color: var(--kb-sub);
+  padding: 12px 14px;
+  font-size: 12px;
+  line-height: 1.65;
+}
+
+.profile-form label {
+  display: grid;
+  gap: 7px;
+  color: var(--kb-sub);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.profile-form input:not([type="checkbox"]),
+.profile-form textarea {
+  width: 100%;
+  border: 1px solid var(--kb-border);
+  border-radius: 8px;
+  outline: none;
+  background: #fff;
+  color: var(--kb-text);
+  padding: 10px 12px;
+  font: inherit;
+  font-weight: 400;
+}
+
+.profile-form textarea {
+  min-height: 108px;
+  resize: vertical;
+}
+
+.profile-form input:not([type="checkbox"]):focus,
+.profile-form textarea:focus {
+  border-color: var(--kb-border-strong);
+  box-shadow: 0 0 0 3px rgba(16, 115, 92, 0.08);
+}
+
+.profile-classification-fields {
+  display: grid;
+  gap: 13px;
+}
+
+.profile-confirmation {
+  display: flex !important;
+  grid-template-columns: none;
+  align-items: flex-start;
+  gap: 9px !important;
+  border-radius: 8px;
+  background: var(--kb-green-soft);
+  padding: 11px 12px;
+}
+
+.profile-confirmation input {
+  width: 16px;
+  height: 16px;
+  margin: 1px 0 0;
+  accent-color: var(--kb-green);
+}
+
+.publish-summary strong {
+  color: var(--kb-text);
+}
+
+.publish-summary ol {
+  margin: 8px 0 0 20px;
+  padding: 0;
+}
+
+.publish-dialog-error {
+  margin: 0;
+  border-radius: 8px;
+  background: var(--kb-red-soft);
+  color: var(--kb-red);
+  padding: 10px 12px;
+  font-size: 12px;
+}
+
+.publish-dialog footer {
+  align-items: center;
+  justify-content: flex-end;
+  padding-top: 2px;
+}
+
 .task-table table {
   min-width: 900px;
+}
+
+.task-identity {
+  display: grid;
+  min-width: 0;
+  gap: 3px;
+}
+
+.task-identity strong,
+.task-identity small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.task-identity strong {
+  color: var(--kb-text);
+  font-size: 12px;
+}
+
+.task-identity small {
+  color: var(--kb-muted);
+  font-size: 10px;
 }
 
 .progress-cell {
@@ -2345,6 +3224,22 @@ td small {
   .upload-queue > header {
     align-items: flex-start;
     flex-direction: column;
+  }
+
+  .publish-banner {
+    grid-template-columns: 38px minmax(0, 1fr);
+  }
+
+  .publish-banner > button,
+  .publish-banner > .publish-working {
+    grid-column: 1 / -1;
+    justify-content: center;
+    width: 100%;
+  }
+
+  .publish-dialog {
+    width: min(100%, calc(100vw - 24px));
+    padding: 18px;
   }
 }
 </style>

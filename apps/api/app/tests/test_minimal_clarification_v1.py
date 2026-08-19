@@ -108,9 +108,7 @@ def test_next_revision_advances_to_the_next_blocker(tmp_path) -> None:
         reason_codes=("GOAL_REQUIREMENT_UNRESOLVED",),
         missing_requirements=("comparison_basis", "entity", "time_scope"),
     )
-    second = first.model_copy(
-        update={"missing_requirements": ("comparison_basis", "time_scope")}
-    )
+    second = first.model_copy(update={"missing_requirements": ("comparison_basis", "time_scope")})
     third = first.model_copy(update={"missing_requirements": ("comparison_basis",)})
     service = RoutePlanService(
         goal_routing=_FakeGoalRouting(first, second, third),
@@ -123,9 +121,7 @@ def test_next_revision_advances_to_the_next_blocker(tmp_path) -> None:
         packet=_packet("分析销售情况", "request-1"),
         envelope=_env("request-1"),
     )
-    answer_packet = _packet("产品 A", "request-2").model_copy(
-        update={"mode": "clarification"}
-    )
+    answer_packet = _packet("产品 A", "request-2").model_copy(update={"mode": "clarification"})
 
     resumed = service.plan(
         packet=answer_packet,
@@ -146,9 +142,7 @@ def test_next_revision_advances_to_the_next_blocker(tmp_path) -> None:
         "comparison_basis",
         "time_scope",
     )
-    comparison_packet = _packet("上个月", "request-3").model_copy(
-        update={"mode": "clarification"}
-    )
+    comparison_packet = _packet("上个月", "request-3").model_copy(update={"mode": "clarification"})
 
     final_clarification = service.plan(
         packet=comparison_packet,
@@ -159,14 +153,7 @@ def test_next_revision_advances_to_the_next_blocker(tmp_path) -> None:
     assert final_clarification.plan is not None
     assert final_clarification.plan.revision == 3
     assert final_clarification.plan.clarification is not None
-    assert final_clarification.plan.clarification.missing_requirements == (
-        "comparison_basis",
-    )
-    assert (
-        final_clarification.plan.clarification.safe_question
-        == "请补充需要采用的比较基准。"
-    )
+    assert final_clarification.plan.clarification.missing_requirements == ("comparison_basis",)
+    assert final_clarification.plan.clarification.safe_question == "请补充需要采用的比较基准。"
     assert final_clarification.pending_state is not None
-    assert final_clarification.pending_state.missing_requirements == (
-        "comparison_basis",
-    )
+    assert final_clarification.pending_state.missing_requirements == ("comparison_basis",)

@@ -249,9 +249,7 @@ def test_unadmitted_table_rows_cannot_select_the_projected_table() -> None:
         quantity="999",
     )
     competing.candidate.content.text = (
-        "table_title: Y40销售记录\n"
-        "headers: 成交方式 / 数量\n"
-        "row: 成交方式=CIF上海; 数量=999"
+        "table_title: Y40销售记录\nheaders: 成交方式 / 数量\nrow: 成交方式=CIF上海; 数量=999"
     )
     competing.candidate.content.table_id = "sheet-y40"
     directive = SimpleNamespace(

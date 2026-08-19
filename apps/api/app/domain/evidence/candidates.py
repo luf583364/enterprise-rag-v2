@@ -19,6 +19,7 @@ from app.domain.agent_run.execution_result import (
 )
 from app.domain.query_routing.hashing import canonical_sha256
 from app.domain.query_routing.query_envelope import ContractId, ContractModel, NonEmptyStr
+from app.domain.knowledge_base.evidence_lineage import KnowledgeBaseEvidenceLineageV1
 
 EVIDENCE_CANDIDATE_SCHEMA_VERSION = "evidence-candidate.v1"
 
@@ -67,6 +68,20 @@ class DocumentSupportContent(ContractModel):
     source_span: NonEmptyStr | None = None
     retrieval_score: float | None = None
     embedding_fingerprint: NonEmptyStr | None = None
+    knowledge_base_lineage: KnowledgeBaseEvidenceLineageV1 | None = None
+
+    @model_validator(mode="after")
+    def _lineage_matches_document_support(self) -> "DocumentSupportContent":
+        lineage = self.knowledge_base_lineage
+        if lineage is None:
+            return self
+        if lineage.kb_id != self.knowledge_base_id:
+            raise ValueError("knowledge base lineage KB mismatch")
+        if lineage.document_id != self.file_id:
+            raise ValueError("knowledge base lineage document mismatch")
+        if lineage.source_kind != self.source_type:
+            raise ValueError("knowledge base lineage source kind mismatch")
+        return self
 
 
 class ContextReferenceContent(ContractModel):
@@ -131,6 +146,20 @@ class EvidenceCandidate(ContractModel):
             raise ValueError("candidate limitation codes must be unique")
         if not self.provenance:
             raise ValueError("evidence candidate requires source provenance")
+        if isinstance(self.content, DocumentSupportContent):
+            lineage = self.content.knowledge_base_lineage
+            if lineage is not None:
+                expected_index_version = (
+                    lineage.document_index_version_id
+                    if lineage.source_kind == "chunk"
+                    else lineage.table_fact_index_version_id
+                )
+                if not any(
+                    source.index_version == expected_index_version
+                    and source.document_id == lineage.document_id
+                    for source in self.provenance
+                ):
+                    raise ValueError("knowledge base lineage provenance mismatch")
         return self
 
     @property

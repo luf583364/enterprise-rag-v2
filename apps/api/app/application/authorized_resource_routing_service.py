@@ -7,23 +7,40 @@ from datetime import UTC, datetime
 import time
 from typing import Any
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
+from app.application.authorized_knowledge_base_snapshot_service import (
+    AuthorizedKnowledgeBaseSnapshotService,
+)
+from app.application.knowledge_base_access_guard import KnowledgeBaseSourceBinding
 from app.application.authorized_resource_catalog import (
     AuthorizedResourceCatalog,
     ResourceCatalogError,
     is_active_index_version,
 )
+from app.application.knowledge_base_reranker import (
+    KnowledgeBaseReranker,
+    KnowledgeBaseRerankerError,
+)
+from app.application.knowledge_base_semantic_selector import (
+    KnowledgeBaseSemanticSelector,
+    KnowledgeBaseSemanticSelectorError,
+)
 from app.application.route_plan_service import RoutePlanningResult
 from app.domain.agent_run.resource_selection import (
+    AUTHORIZED_RESOURCE_SEMANTIC_SELECTOR_VERSION,
+    AuthorizedResourceRankSeed,
     AuthorizedResourceSelector,
     ResourceDescriptor,
     ResourceSelectionError,
     ResourceSelectionPlan,
     ResourceSelectionSignals,
 )
+from app.domain.agent_run.execution_result import ArtifactRef
+from app.domain.knowledge_base.snapshots import AuthorizedKnowledgeBaseCatalogSnapshot
 from app.domain.knowledge_base.registry import KnowledgeBase
 from app.domain.query_routing.query_envelope import QueryEnvelope, ResourceSelectionMode
+from app.domain.query_routing.scope_grant import AuthorizedScopeGrant
 from app.domain.query_routing.scope_registry_provider import (
     ScopeRegistryContext,
     ScopeRegistryProvider,
@@ -48,6 +65,18 @@ class ResourceRoutingDecision(BaseModel):
     plan: ResourceSelectionPlan
     selected_resource_names: tuple[str, ...]
     duration_ms: int
+    knowledge_base_snapshot_ref: ArtifactRef | None = None
+    knowledge_base_snapshot: AuthorizedKnowledgeBaseCatalogSnapshot | None = Field(
+        default=None,
+        exclude=True,
+    )
+    scope_grant: AuthorizedScopeGrant | None = Field(default=None, exclude=True)
+    selected_source_bindings: tuple[KnowledgeBaseSourceBinding, ...] = Field(
+        default=(),
+        exclude=True,
+    )
+    auth_session_id: str | None = Field(default=None, exclude=True)
+    identity_version: str | None = Field(default=None, exclude=True)
 
 
 class AuthorizedResourceRoutingService:
@@ -57,22 +86,42 @@ class AuthorizedResourceRoutingService:
         self,
         *,
         registry_provider: ScopeRegistryProvider,
-        knowledge_bases: Callable[[], list[KnowledgeBase]],
-        release_id: str,
-        index_version_for_kb: Callable[[str], str],
+        knowledge_bases: Callable[[], list[KnowledgeBase]] | None = None,
+        release_id: str | None = None,
+        index_version_for_kb: Callable[[str], str] | None = None,
         require_active_index_versions: bool = False,
+        snapshot_service: AuthorizedKnowledgeBaseSnapshotService | None = None,
+        snapshot_pinning_enabled: bool = False,
         clock: Callable[[], datetime] | None = None,
         catalog: AuthorizedResourceCatalog | None = None,
         selector: AuthorizedResourceSelector | None = None,
+        semantic_routing_enabled: bool = False,
+        semantic_selector: KnowledgeBaseSemanticSelector | None = None,
+        reranker: KnowledgeBaseReranker | None = None,
     ) -> None:
         self._registry_provider = registry_provider
-        self._knowledge_bases = knowledge_bases
-        self._release_id = release_id
-        self._index_version_for_kb = index_version_for_kb
+        if release_id is None or not release_id.strip():
+            raise ValueError("application release_id is required")
+        self._release_id = release_id.strip()
+        if snapshot_pinning_enabled:
+            if snapshot_service is None:
+                raise ValueError("snapshot pinning requires snapshot service")
+            self._knowledge_bases = None
+            self._index_version_for_kb = None
+        else:
+            if knowledge_bases is None or index_version_for_kb is None:
+                raise ValueError("legacy resource routing dependencies are required")
+            self._knowledge_bases = knowledge_bases
+            self._index_version_for_kb = index_version_for_kb
         self._require_active_index_versions = require_active_index_versions
+        self._snapshot_service = snapshot_service
+        self._snapshot_pinning_enabled = snapshot_pinning_enabled
         self._clock = clock or (lambda: datetime.now(UTC))
         self._catalog = catalog or AuthorizedResourceCatalog()
         self._selector = selector or AuthorizedResourceSelector()
+        self._semantic_routing_enabled = semantic_routing_enabled
+        self._semantic_selector = semantic_selector
+        self._reranker = reranker
 
     def select(
         self,
@@ -111,58 +160,105 @@ class AuthorizedResourceRoutingService:
                 workspace_preference=envelope.workspace_preference,
             )
         )
-        try:
-            versions = {
-                kb_id: self._index_version_for_kb(kb_id)
-                for kb_id in grant.knowledge_base_ids
-            }
-        except Exception as exc:
-            raise AuthorizedResourceRoutingError(
-                "RESOURCE_ROUTING_INDEX_VERSION_UNAVAILABLE"
-            ) from exc
-        try:
-            descriptors = self._catalog.build(
-                grant=grant,
-                registry=registry,
-                knowledge_bases=self._knowledge_bases(),
-                release_id=self._release_id,
-                index_versions_by_kb=versions,
-                require_active_index_versions=self._require_active_index_versions,
-            )
-        except ResourceCatalogError as exc:
-            raise AuthorizedResourceRoutingError(exc.code) from exc
+        capture = None
+        if self._snapshot_pinning_enabled:
+            if self._snapshot_service is None:
+                raise AuthorizedResourceRoutingError(
+                    "RESOURCE_ROUTING_SNAPSHOT_SERVICE_UNAVAILABLE"
+                )
+            try:
+                capture = self._snapshot_service.capture(
+                    request_id=envelope.request_context.request_id,
+                    trace_id=envelope.request_context.trace_id,
+                    grant=grant,
+                )
+                versions = {
+                    item.kb_id: item.document_index_version_id
+                    for item in capture.snapshot.knowledge_bases
+                }
+                descriptors = self._catalog.build_from_snapshot(
+                    grant=grant,
+                    registry=registry,
+                    capture=capture,
+                    release_id=self._release_id,
+                )
+            except ResourceCatalogError as exc:
+                raise AuthorizedResourceRoutingError(exc.code) from exc
+            except Exception as exc:
+                code = getattr(exc, "code", "RESOURCE_ROUTING_SNAPSHOT_UNAVAILABLE")
+                raise AuthorizedResourceRoutingError(str(code)) from exc
+        else:
+            try:
+                if self._index_version_for_kb is None or self._knowledge_bases is None:
+                    raise RuntimeError("legacy routing dependency unavailable")
+                versions = {
+                    kb_id: self._index_version_for_kb(kb_id) for kb_id in grant.knowledge_base_ids
+                }
+            except Exception as exc:
+                raise AuthorizedResourceRoutingError(
+                    "RESOURCE_ROUTING_INDEX_VERSION_UNAVAILABLE"
+                ) from exc
+            try:
+                descriptors = self._catalog.build(
+                    grant=grant,
+                    registry=registry,
+                    knowledge_bases=self._knowledge_bases(),
+                    release_id=str(self._release_id),
+                    index_versions_by_kb=versions,
+                    require_active_index_versions=self._require_active_index_versions,
+                )
+            except ResourceCatalogError as exc:
+                raise AuthorizedResourceRoutingError(exc.code) from exc
         selection_mode = requested.selection_mode
         hard_scope = selection_mode == "scoped"
+        if self._semantic_routing_enabled and hard_scope:
+            explicitly_requested_kb_ids = frozenset(requested.knowledge_base_ids)
+            descriptors = tuple(
+                descriptor
+                for descriptor in descriptors
+                if descriptor.resource_id in explicitly_requested_kb_ids
+            )
         active_resource_ids = tuple(descriptor.resource_id for descriptor in descriptors)
         requested_ids = active_resource_ids if hard_scope else ()
         signals = (
             ResourceSelectionSignals()
-            if selection_mode == "all_authorized"
+            if self._semantic_routing_enabled or selection_mode == "all_authorized"
             else _signals_from_route(plan.query_resolution.effective_query, descriptors)
         )
-        has_unready_resource = any(
-            not is_active_index_version(index_version)
-            for index_version in versions.values()
+        has_unready_resource = capture is None and any(
+            not is_active_index_version(index_version) for index_version in versions.values()
         )
         if self._require_active_index_versions and has_unready_resource:
             has_active_match = bool(
                 signals.routing_terms or signals.business_domains or signals.entity_types
             )
             if selection_mode == "auto" and not has_active_match:
-                raise AuthorizedResourceRoutingError(
-                    "RESOURCE_ROUTING_INDEX_CATALOG_INCOMPLETE"
-                )
+                raise AuthorizedResourceRoutingError("RESOURCE_ROUTING_INDEX_CATALOG_INCOMPLETE")
         max_selected = (
-            ALL_AUTHORIZED_MAX_SELECTED
-            if selection_mode == "all_authorized"
+            AUTO_MAX_SELECTED
+            if self._semantic_routing_enabled
             else (
-                min(ALL_AUTHORIZED_MAX_SELECTED, max(1, len(requested_ids)))
-                if hard_scope
-                else AUTO_MAX_SELECTED
+                ALL_AUTHORIZED_MAX_SELECTED
+                if selection_mode == "all_authorized"
+                else (
+                    min(ALL_AUTHORIZED_MAX_SELECTED, max(1, len(requested_ids)))
+                    if hard_scope
+                    else AUTO_MAX_SELECTED
+                )
             )
         )
+        ranked_candidates: tuple[AuthorizedResourceRankSeed, ...] | None = None
+        selector_version = None
+        if self._semantic_routing_enabled:
+            ranked_candidates = self._semantic_ranked_candidates(
+                capture=capture,
+                allowed_kb_ids=active_resource_ids,
+                query=plan.query_resolution.effective_query,
+                max_selected=max_selected,
+            )
+            selector_version = AUTHORIZED_RESOURCE_SEMANTIC_SELECTOR_VERSION
         try:
-            selection = self._selector.select(
+            selector_values: dict[str, Any] = dict(
                 request_id=envelope.request_context.request_id,
                 trace_id=envelope.request_context.trace_id,
                 route_plan_id=plan.route_plan_id,
@@ -176,9 +272,27 @@ class AuthorizedResourceRoutingService:
                 signals=signals,
                 max_selected=max_selected,
             )
+            if selector_version is not None:
+                selector_values["selector_version"] = selector_version
+                selector_values["ranked_candidates"] = ranked_candidates
+            selection = self._selector.select(**selector_values)
         except ResourceSelectionError as exc:
             raise AuthorizedResourceRoutingError(exc.code) from exc
+        if capture is not None and not set(selection.selected_resource_ids).issubset(
+            item.kb_id for item in capture.snapshot.knowledge_bases
+        ):
+            raise AuthorizedResourceRoutingError("RESOURCE_ROUTING_SELECTION_OUTSIDE_SNAPSHOT")
         descriptor_by_id = {item.resource_id: item for item in descriptors}
+        snapshot = capture.snapshot if capture is not None else None
+        snapshot_ref = (
+            ArtifactRef(
+                artifact_id=snapshot.snapshot_id,
+                revision=1,
+                artifact_hash=snapshot.snapshot_hash,
+            )
+            if snapshot is not None
+            else None
+        )
         return ResourceRoutingDecision(
             selection_mode=selection_mode,
             plan=selection,
@@ -188,6 +302,120 @@ class AuthorizedResourceRoutingService:
                 if resource_id in descriptor_by_id
             ),
             duration_ms=max(0, int((time.monotonic() - started) * 1000)),
+            knowledge_base_snapshot_ref=snapshot_ref,
+            knowledge_base_snapshot=snapshot,
+            scope_grant=(grant if snapshot is not None else None),
+            selected_source_bindings=(
+                tuple(
+                    sorted(
+                        (
+                            KnowledgeBaseSourceBinding(
+                                source_id=descriptor_by_id[resource_id].source_id,
+                                kb_id=resource_id,
+                                document_ids=_document_ids_for_source(
+                                    registry,
+                                    descriptor_by_id[resource_id].source_id,
+                                ),
+                            )
+                            for resource_id in selection.selected_resource_ids
+                        ),
+                        key=lambda item: (item.source_id, item.kb_id, item.document_ids),
+                    )
+                )
+                if snapshot is not None
+                else ()
+            ),
+            auth_session_id=(
+                envelope.actor_context.auth_session_id if snapshot is not None else None
+            ),
+            identity_version=(
+                envelope.actor_context.identity_version if snapshot is not None else None
+            ),
+        )
+
+    def _semantic_ranked_candidates(
+        self,
+        *,
+        capture: Any,
+        allowed_kb_ids: tuple[str, ...],
+        query: str,
+        max_selected: int,
+    ) -> tuple[AuthorizedResourceRankSeed, ...]:
+        if capture is None or self._semantic_selector is None:
+            raise AuthorizedResourceRoutingError("RESOURCE_ROUTING_SEMANTIC_UNAVAILABLE")
+        if not allowed_kb_ids:
+            return ()
+        refs_by_kb = {item.kb_id: item for item in capture.snapshot.knowledge_bases}
+        if not set(allowed_kb_ids).issubset(refs_by_kb):
+            raise AuthorizedResourceRoutingError("RESOURCE_ROUTING_SEMANTIC_UNAVAILABLE")
+        profile_index_versions = {
+            refs_by_kb[kb_id].profile_index_version_id for kb_id in allowed_kb_ids
+        }
+        if len(profile_index_versions) != 1:
+            raise AuthorizedResourceRoutingError(
+                "RESOURCE_ROUTING_PROFILE_INDEX_VERSION_UNAVAILABLE"
+            )
+        profile_index_version_id = next(iter(profile_index_versions))
+        try:
+            matches = self._semantic_selector.select(
+                profile_index_version_id=profile_index_version_id,
+                query=query,
+                allowed_kb_ids=allowed_kb_ids,
+                top_k=max_selected,
+                expected_profile_version_ids_by_kb={
+                    kb_id: refs_by_kb[kb_id].profile_version_id for kb_id in allowed_kb_ids
+                },
+            )
+        except KnowledgeBaseSemanticSelectorError as exc:
+            raise AuthorizedResourceRoutingError(exc.code) from exc
+        allowed = set(allowed_kb_ids)
+        if (
+            len(matches) > max_selected
+            or len({item.kb_id for item in matches}) != len(matches)
+            or not {item.kb_id for item in matches}.issubset(allowed)
+            or any(
+                match.profile_version_id != refs_by_kb[match.kb_id].profile_version_id
+                for match in matches
+            )
+        ):
+            raise AuthorizedResourceRoutingError("RESOURCE_ROUTING_SEMANTIC_OUT_OF_BOUNDS")
+        if not matches:
+            return ()
+        if len(matches) == 1:
+            match = matches[0]
+            normalized_score = (match.similarity_score + 1.0) / 2.0
+            return (
+                AuthorizedResourceRankSeed(
+                    resource_id=match.kb_id,
+                    score=_confidence_score(normalized_score),
+                    reason_codes=("RESOURCE_MATCH_SEMANTIC_PROFILE",),
+                ),
+            )
+        if self._reranker is None:
+            raise AuthorizedResourceRoutingError("RESOURCE_ROUTING_SEMANTIC_UNAVAILABLE")
+        try:
+            reranked = self._reranker.rerank(
+                query=query,
+                candidates=matches,
+                max_selected=max_selected,
+            )
+        except KnowledgeBaseRerankerError as exc:
+            raise AuthorizedResourceRoutingError(exc.code) from exc
+        selected_ids = tuple(item.kb_id for item in reranked)
+        if (
+            not selected_ids
+            or len(selected_ids) > max_selected
+            or len(selected_ids) != len(set(selected_ids))
+            or not set(selected_ids).issubset(item.kb_id for item in matches)
+        ):
+            raise AuthorizedResourceRoutingError("MODEL_RESOURCE_SELECTION_OUT_OF_BOUNDS")
+        return tuple(
+            AuthorizedResourceRankSeed(
+                resource_id=item.kb_id,
+                score=_confidence_score(item.confidence),
+                reason_codes=tuple(sorted({*item.reason_codes, "RESOURCE_MATCH_SEMANTIC_PROFILE"})),
+            )
+            for item in reranked
         )
 
     @staticmethod
@@ -211,27 +439,50 @@ class _ResourceBoundAnswerService:
         self._decision = decision
 
     def answer(self, query: str, kb_id: str, **kwargs: Any) -> Any:
+        bound_kwargs = dict(kwargs)
+        if self._decision.knowledge_base_snapshot is not None:
+            bound_kwargs["knowledge_base_snapshot"] = self._decision.knowledge_base_snapshot
+            bound_kwargs["knowledge_base_scope_grant"] = self._decision.scope_grant
+            bound_kwargs["knowledge_base_source_bindings"] = self._decision.selected_source_bindings
+            bound_kwargs["knowledge_base_auth_session_id"] = self._decision.auth_session_id
+            bound_kwargs["knowledge_base_identity_version"] = self._decision.identity_version
         result = self._delegate.answer(
             query,
             kb_id,
             resource_ids=self._decision.plan.selected_resource_ids,
-            **kwargs,
+            **bound_kwargs,
         )
         result.resource_routing_decision = self._decision
         return result
 
     def stream_answer(self, query: str, kb_id: str, **kwargs: Any) -> Any:
+        bound_kwargs = dict(kwargs)
+        if self._decision.knowledge_base_snapshot is not None:
+            bound_kwargs["knowledge_base_snapshot"] = self._decision.knowledge_base_snapshot
+            bound_kwargs["knowledge_base_scope_grant"] = self._decision.scope_grant
+            bound_kwargs["knowledge_base_source_bindings"] = self._decision.selected_source_bindings
+            bound_kwargs["knowledge_base_auth_session_id"] = self._decision.auth_session_id
+            bound_kwargs["knowledge_base_identity_version"] = self._decision.identity_version
         result = self._delegate.stream_answer(
             query,
             kb_id,
             resource_ids=self._decision.plan.selected_resource_ids,
-            **kwargs,
+            **bound_kwargs,
         )
         result.resource_routing_decision = self._decision
         return result
 
     def __getattr__(self, name: str) -> Any:
         return getattr(self._delegate, name)
+
+
+def _document_ids_for_source(registry: Any, source_id: str) -> tuple[str, ...]:
+    source = registry.enabled_source(source_id)
+    if source is None:
+        raise AuthorizedResourceRoutingError("RESOURCE_ROUTING_SOURCE_BINDING_UNAVAILABLE")
+    if source.document_ids and len(source.knowledge_base_ids) != 1:
+        raise AuthorizedResourceRoutingError("RESOURCE_ROUTING_DOCUMENT_SCOPE_AMBIGUOUS")
+    return tuple(sorted(source.document_ids))
 
 
 def _signals_from_route(
@@ -272,3 +523,8 @@ def _signals_from_route(
 
 def _normalize(value: str) -> str:
     return "".join(value.strip().lower().split())
+
+
+def _confidence_score(value: float) -> int:
+    bounded = max(0.0, min(1.0, float(value)))
+    return int(round(bounded * 1_000_000))

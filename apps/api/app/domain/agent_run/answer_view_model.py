@@ -397,8 +397,7 @@ class _AnswerViewModelPayloadV1(ContractModel):
                     if not set(finding.citation_ids) <= citation_ids:
                         raise ValueError("finding references undeclared Citation")
                     resolved = {
-                        evidence_by_citation[citation_id]
-                        for citation_id in finding.citation_ids
+                        evidence_by_citation[citation_id] for citation_id in finding.citation_ids
                     }
                     if resolved != set(finding.evidence_ids):
                         raise ValueError(

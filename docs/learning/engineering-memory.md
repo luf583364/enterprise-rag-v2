@@ -1784,3 +1784,270 @@
 
 ### 60 秒面试表达
 > 我把文档摄取从“解析后写向量”重构成可证明的发布链。Parser 只恢复来源结构，Normalizer 统一表格与续表，Evidence Builder 不写存储，Publisher 原子替换同一文件的 vectors 和 facts，最后用带 KB、文件和启用过滤的真实查询决定 ready。staging facts 进入版本 sidecar，激活前对冻结的内容 hash、raw hash 和启用状态做漂移检查；替换失败恢复旧 raw、job 和派生数据。XLSX 的宏、外链、公式和压缩炸弹风险由本地 fail-closed 规则处理，第三方 Skill 不进入生产依赖。当前合同和专项覆盖已形成，但跨存储硬崩溃仍需 journal，全量 Gate 和提交保持未完成。
+
+## 2026-08-13｜Query Understanding Brain v1 与单一受治理聊天入口
+
+### 解决的问题
+- 共享回答模型同时承担语义理解，难以稳定表达复合 Goal、澄清、不支持和零工具直答；模型候选还可能被误当成可执行决定。
+- 前端在 `/api/chat` 前调用 workspace route / analytics probe，会形成第二路由器，先于服务端 RoutePlan 截停或改写请求。
+
+### 做了什么
+- 在 Query Routing 接入专用 GLM-5.1 structured candidate；模型只输出闭合意图、Goal 候选、缺失信息和置信度，不得输出 SQL、工具参数、资源 ID、角色或权限。
+- 由纯 `QueryHandlingPolicy` 按“禁止/授权 -> 确定性槽位 -> Goal 与执行适配能力 -> 模型候选”裁决 `route / route_composite / governed_plan / unsupported / clarify / reject / direct_answer_no_tools`。
+- 统一交互式聊天入口：每个问题只提交一次 `/api/chat`，`workspace_mode` 只表达偏好；GoalRouting、ScopeGrant、RoutePlan 和 LegacyExecutionIntent 仍是唯一执行决定者。
+- 普通知识与闲聊走零业务工具直答；因果解释在没有受治理能力时明确不支持，不伪装成描述性分析。
+
+### 为什么这样设计
+- 模型擅长解释多样表达，系统擅长裁决权限、注册能力和确定性事实；两者通过 typed candidate 分离，既提升理解力又不转移执行权。
+- 客户端预检只要能终止请求，就已经是权威路由。删除第二判断后，记忆、授权、澄清与 Trace 才能绑定同一 QueryEnvelope。
+- 失败显式化比隐藏回退更安全：依赖缺失时 Container fail closed，provider timeout/非法 JSON 不能进入业务执行，未知能力返回 unsupported。
+
+### 核心链路 / 关键文件
+- `apps/api/app/domain/query_routing/query_handling_policy.py`：七种确定性处置。
+- `apps/api/app/application/goal_routing_service.py`：候选到 Goal/Scope 的受治理边界。
+- `apps/api/app/infrastructure/llm/factory.py`：专用理解 provider 与启动依赖门禁。
+- `apps/web/src/api/business.ts`：单次 `/api/chat` 提交。
+- `docs/migration/2026-08-13-query-understanding-brain-v1-handoff.md`：开关、回滚、测试与真实 provider 边界。
+
+### 验证证据
+- 冻结合同 `61 passed`；RoutePlan + Query Routing + Understanding `76 passed`；受影响后端 `188 passed`；定向 GLM/config 最后一轮 `28 passed`，ruff 与 py_compile 通过。
+- 12 个真实 GLM-5.1 语义场景均曾各自通过；同一限速批次为 `9/12 PASS`，3 个 timeout 单次复核通过，不能宣称批次稳定性全绿。
+- 全量后端为 `1554 passed, 5 skipped, 2 failed`；失败来自 README/package-lock 仍为 0.2.3 的发布元数据漂移，不是理解链断言失败。
+- 实现提交 `46dffd2`；`FF_V2_QUERY_UNDERSTANDING_BRAIN_V1` 与 `FF_V2_UNIFIED_CHAT_INGRESS_V1` 本地 true、示例 false，关闭后重启 API 可回滚。
+
+### 我必须理解的技术点
+- typed candidate 不是 RoutePlan；确定性业务标识符约束相关 Goal，但不能吞掉复合请求的其他目标。
+- `direct_answer_no_tools` 只能覆盖不依赖企业私有证据的公开常识/闲聊，且必须证明业务工具为零。
+- 实际 provider 单条通过、冻结 JSONL 门禁和生产延迟 SLA 是三类不同证据，不能互相替代。
+- 统一入口关闭时，旧客户端仍可使用兼容 API，但统一 UI 不能静默恢复双路由。
+
+### 当前边界与风险
+- 因果解释、外部市场知识和资源自动选择仍不在 V1；不能让模型自行补齐未注册能力。
+- Provider retry 保持 0，超时安全闭锁；同批 12/12 稳定性仍待 owner 验收。
+- `v0.2.4` 发布元数据尚有 README/package-lock 漂移，修复并复跑全量 Gate 前不能称 main deployable。
+
+### 60 秒面试表达
+> 我把 GLM-5.1 放在 Query Routing 的候选层，而不是让它直接选工具。模型只负责理解单目标、复合目标和缺失信息；确定性策略按授权、业务槽位、Goal Registry 和执行适配能力输出七种处置。前端原本还会先调 analytics/workspace 预检，实际上形成第二路由器，我把它收敛成每次只发一次 `/api/chat`，所以记忆、权限、澄清和 Trace 都绑定同一 QueryEnvelope。受影响后端 188 项通过，12 个真实语义场景都曾通过，但同批还有 3 次 provider timeout，我明确把它保留为稳定性 Gate，而不是包装成全绿。
+
+## 2026-08-14｜Versioned Entity Registry v1：管理态、不可变发布与请求级过滤闭环
+
+### 解决的问题
+- 静态实体表无法安全支持管理员维护，也不能证明解析、授权与执行过滤使用同一版本；直接读取草稿会让半成品进入在线请求。
+- 实体匹配若被当成授权，模型候选或别名可能绕过来源、逻辑字段和行列控制，退化成无过滤查询。
+
+### 做了什么
+- 建立草稿、确定性校验、不可变 release、活动指针与审计四类状态；SQLite trigger 禁止发布记录更新/删除。
+- 完整 `source_binding_version` 同时绑定请求可见来源目录与活动实体投影；已开始请求继续使用固定快照，历史版本不可恢复时 fail closed。
+- Query Routing 做确定性最长非重叠匹配，ScopeGrant 收窄实体/来源；Execution compiler 只输出已批准逻辑绑定，不暴露物理表、列、SQL 或凭据。
+- 增加管理员 API 与 `/admin/dictionaries` 页面、历史版本 CAS 激活、feature flag 回退和冻结 E2E；当前字段目录故意使用 deny-all。
+
+### 为什么这样设计
+- 管理态需要可编辑，运行态需要不可变；发布指针是二者唯一交界，草稿不能成为隐形运行配置。
+- “识别出实体”只是语义事实，不是访问授权；版本、ScopeGrant、approved field、connector 参数化过滤和 Evidence 必须逐层收窄。
+- 控制面可以先完成并自动化验证，生产数据面仍由 Owner 业务语义和真实 connector Gate 控制。
+
+### 核心链路 / 关键文件
+- `apps/api/app/application/entity_registry_service.py`：草稿、发布、激活、审计与幂等。
+- `apps/api/app/application/versioned_scope_registry_provider.py`：请求级活动快照与完整版本固定。
+- `apps/api/app/domain/entity_registry/execution_bindings.py`：授权交集与逻辑过滤合同。
+- `apps/api/app/application/entity_execution_filter_compiler.py`：connector-neutral 过滤编译。
+- `apps/api/alembic/versions/20260813_0023_entity_registry_v1.py`：四表与发布不可变 trigger。
+- `docs/migration/2026-08-14-versioned-entity-registry-v1-handoff.md`：配置、迁移、Gate、上线和回滚边界。
+
+### 验证证据
+- Batch 9 E2E `9 passed`；迁移/持久化/发布元数据 `31 passed`。
+- 后端 `1641 passed, 5 skipped`；Evaluation `107 passed, 31 skipped`；前端 `64 files / 232 tests passed`；生产构建 2596 modules。
+- Ruff check/format 与 `git diff --check` 通过；实现提交 `05cff93`。
+
+### 我必须理解的技术点
+- `entity_content_version` 不能替代完整 `source_binding_version`；Entity Registry release ID 也不是系统 RuntimeSnapshot release manifest ID。
+- 活动版本切换只影响新请求；旧请求不能用当前版本冒充固定历史版本。
+- 当前 `DenyAllEntityRegistryFields` 不是缺陷，而是 Owner 尚未批准真实字段时的安全默认。
+
+### 当前边界与风险
+- 真实 PP/牌号语义、来源、字段、match value、销售/物流 connector 和首个生产 release 均待 Owner Gate。
+- 运营回滚应激活历史 release 或关闭 `FF_V2_ENTITY_REGISTRY_V1`，不得用 Alembic downgrade 删除治理状态。
+- 前端 ESLint 仍有无关既有债务；不影响当前 Vitest/构建通过，但需独立维护。
+
+### 60 秒面试表达
+> 我没有把实体字典做成运行时直接读的可编辑表，而是拆成草稿、纯校验、不可变发布和活动指针。QueryEnvelope 固定完整来源/实体版本，模型只提候选，确定性匹配后还要过 ScopeGrant、Owner 批准字段和 connector 参数化过滤；真实字段目录目前默认 deny-all。这样管理员能维护，在线请求却不会读半成品或中途漂移。后端 1641 项、Evaluation 107 项、前端 232 项通过，但生产实体映射和数据库适配仍明确留在 Owner Gate。
+
+## 2026-08-15｜Knowledge Base Release Snapshot v1：不可变发布、请求固定与 Batch 1 基础
+
+### 解决的问题
+- 现有文件、向量索引、table facts 和画像分别表达“当前状态”，没有一个不可变聚合版本可以复现历史回答或安全回滚。
+- 资源选择记录一次 index 后，检索阶段若再次解析 active index，会让同一请求跨版本漂移；旧 `kb_default` fallback 还可能掩盖绑定缺失。
+- `create_all()` 若继续用于已有数据库，会把缺 migration、错 revision 和结构漂移伪装成可启动状态。
+
+### 做了什么
+- 经 Owner Gate 冻结稳定 `document_id`、不可变 DocumentRevision/ContentVersion、不可变 KnowledgeBaseRelease、可变 active pointer 和 append-only ActivationEvent。
+- Release 精确绑定同一 KB 的 content manifest、document index、versioned table-fact index、approved profile 与共享 profile-index membership；同请求混合 migrated/legacy KB 明确拒绝。
+- Batch 1A 提供严格 Pydantic 合同、确定性 canonical hash 和 Port；Batch 1B 提供 SQLite store、`20260815_0024/0025` 迁移与完整性约束，不接 Container 或流量。
+- `init_db()` 仅对真正空库执行 bootstrap；已有库的 Alembic revision、表或列不匹配时 fail closed。旧 `IndexVersionRegistry` 只能管理 `legacy-index-version.v0`。
+
+### 为什么这样设计
+- 历史事实与当前运营选择必须分离：Release/manifest 不可变，活动选择通过指针和事件表达，回滚不修改历史。
+- 请求快照不是活动指针的别名；它必须在 ScopeGrant 后生成并传到所有下游，禁止第二次解析当前版本。
+- 数据库结构是否与代码匹配是启动前置条件，不应由 ORM 在运行时悄悄修补。
+
+### 核心链路 / 关键文件
+- `apps/api/app/domain/knowledge_base/{documents,releases,snapshots,change_jobs,ports}.py`：版本、状态与 Port。
+- `apps/api/app/infrastructure/persistence/sqlite_knowledge_base_version_store.py`：Batch 1 SQLite store。
+- `apps/api/alembic/versions/20260815_0024_schema_bootstrap_integrity.py`、`20260815_0025_knowledge_base_release_schema.py`：schema 完整性与 Release 持久化。
+- `docs/decisions/2026-08-15-knowledge-base-release-snapshot-v1.md`、`docs/api/knowledge_base_release_snapshot_v1.md`：权威语义与合同。
+
+### 验证证据
+- Batch 0 既有主链定向回归按文件隔离运行共 `54 passed`；首次合并运行的 36 errors 来自 Windows basetemp ACL，不是断言失败。
+- 2026-08-15 收尾实跑 Batch 1：合同 `18 passed`、迁移 `9 passed`、store `12 passed`，合计 `39 passed`。
+- Alembic 唯一 head 为 `20260815_0025`；`git diff --check` 通过。
+- 当日无提交、未跑后端/前端/Evaluation 全量 Gate，因此当前只证明 Batch 1 聚焦边界。
+
+### 我必须理解的技术点
+- 稳定 document identity、内容版本、派生索引版本、聚合 Release 和请求快照是不同层级，不能用一个 `version` 字段代替。
+- active pointer 只决定新请求应选哪个 ready Release；请求一旦固定，后续发布或回滚都不能改变它。
+- Release ready 必须有精确 document/table-fact/profile 版本；只有 document index 的“活动”状态不足以支持 Citation 复现。
+- empty-only bootstrap 是开发便利，不是 migration 替代品；已有数据库只能通过 Alembic 演进。
+
+### 当前边界与风险
+- Batch 2～7 的写路径、builder/validator、CAS activation、授权后 snapshot pinning、实时安全复核、Evidence/Citation lineage、保留/GC 均未完成。
+- `FF_V2_KNOWLEDGE_BASE_RELEASE_PIPELINE` 尚未创建或接入真实边界；现有 KB 只是 baseline 候选，逐库 hash/manifest/index/profile 验证前不得自动发布。
+- 根 `AGENTS.md` 仍保留四层表述，而 Owner/ADR 已确认五层权威；治理源需要独立同步。
+- 当前实现仍在大规模未提交工作树中；聚焦 39 项通过不等于可合并或可发布。
+
+### 60 秒面试表达
+> 我把知识库从可变的“当前文件与当前索引”提升成不可变发布模型：稳定 document_id 下保留 Revision 和 ContentVersion，一个 ready Release 精确绑定内容清单、文档索引、table-fact 索引和画像版本；激活只做 CAS 指针切换并追加事件。数据库侧也改成只有空库能 bootstrap，旧库 revision 或结构漂移直接 fail closed。Batch 0 有 54 项定向回归，Batch 1 合同、迁移和 store 有 39 项通过；但请求固定、实时复核和真实 baseline 仍在后续批次，所以没有把 schema 完成说成能力上线。
+
+### 2026-08-16 补充｜Batch 2～5 候选发布、原子激活与请求固定
+- Batch 2 将管理写入统一为 `Revision Blob -> Document/Revision -> ContentVersion manifest -> ChangeJob`；内容寻址 Blob 不覆盖，数据库事务失败最多留下无引用对象，删除只 tombstone，不物理破坏历史。
+- Batch 3 从 ready ContentVersion 构建成对 document/table-fact 候选索引和人工批准 ProfileIndex；Release Validator 重开真实 artifact，拒绝 hash/count、文档集合、embedding、profile member 或安全状态漂移。
+- Batch 4 用可信 authorizer + `BEGIN IMMEDIATE` + pointer/row-version CAS，在同一事务写 active pointer、ActivationEvent 与安全审计；回滚是重新激活历史 ready Release，仍须重验当前完整性与权限。
+- legacy baseline 采用逐库 `validate -> 人工审阅 plan_hash -> explicit apply`，只导入 Document/Revision 1/ContentVersion 1，不复制旧 vectors/TableFacts，不创建 Profile/Release，也没有 bulk `--all` 写模式。
+- Batch 5 在 ScopeGrant 后一次捕获完整 KB snapshot；检索只消费 pinned artifact，禁止二次解析 active index、模型扩大 KB scope 或回退 `kb_default`。checkpoint/Trace 只保存 payload-free ref/hash/count。
+- 本地只读审计：`PP/xlsx/xls和xlsx/知识库` 仅为内容 baseline 候选；`kb1/pdf` 因 raw/job/hash 漂移阻断；`smoke/word` 删除且为空。379 条 legacy TableFact 无版本、没有人工批准 Profile，因此真实完整 Release 数仍为 0。
+- 聚焦验证：Batch 2 `165 passed`、Batch 3 `69 passed`、Batch 4 `55 passed`、Batch 5 `108 passed`，合计 `397 passed`；Alembic check/head、Ruff check/format 与 diff check 通过。
+- 全量边界：后端 `2002 collected / 1987 passed / 5 skipped / 10 failed`。10 项均因无 snapshot 时仍把新 `snapshot_ref` 参数传给旧 Retrieval fake，说明 optional 值并不自动保证调用形状兼容；修复并全量复测前不可合并。
+- 开关：`FF_V2_KNOWLEDGE_BASE_RELEASE_PIPELINE` 与 `FF_V2_KNOWLEDGE_BASE_SNAPSHOT_PINNING` 本地 true、示例 false；当前真实 KB 全为 legacy，未执行 baseline apply、Release 激活或真实流量验证。
+
+### 2026-08-17 补充｜控制面收口与隔离 XLSX 基线试点
+- 修复 legacy 调用形状：只有实际存在 pinned snapshot 时才向 Retrieval Port 增加 `snapshot_ref` 等新参数；无快照路径保持旧 kwargs，昨日 10 项兼容失败对应组合现为 `25 passed`。
+- 增加受授权的 Profile、索引和 Release 显式操作面（API/CLI），保持“不自动激活”；工作流/API/容器/Builder/Validator `120 passed`，CLI 与持久化安全 `46 passed`。
+- 默认库保持 `20260816_0026`、完整性正常、外键错误为 0；根 `.env` 的 Release pipeline、snapshot pinning、Document Primary、Delivery 与 governed narratives 均为 false，运行态是 `legacy-safe`，但 local YAML、文档或配置断言仍存在 local-on 漂移。
+- `xlsx` 试点从 pre-0026 一致备份恢复到隔离的应用代码快照并升级到 0026；只导入一个 Document、一个 Revision 1、一个 ready ContentVersion 1 与 manifest，重复 apply 返回同一版本，默认数据库 hash 和 legacy 索引/TableFact/job 均未变化。
+- 隔离不能只改 `DATABASE_URL`：raw、revision、candidate 与 artifact 根目录由应用位置派生，因此验证环境必须同时隔离应用代码目录和全部派生产物根。
+- 试点停在 Owner Profile Draft 语义 Gate；尚未重建 versioned document/table-fact index、批准 ProfileVersion/ProfileIndex、构建或激活 Release，也未开始 semantic auto-routing。
+- 当日较晚测试重命名后，冻结验收 JSONL 仍引用旧 pytest NodeID，当前结果为 `8 passed, 2 failed`；15:xx 代码变更后也未再跑后端和前端全量，因此工作树不可称为可合并或可发布。
+
+## 2026-08-18｜授权语义选库与跨库 Evidence 融合主链 v1
+
+### 解决的问题
+- 词法资源排序不能稳定把自然语言问题缩小到最相关的 1～3 个知识库；不同向量索引的 raw score 又不可直接比较。
+- 语义模型若直接生成 ResourceSelectionPlan 或读取全局 KB，会绕过 ScopeGrant、请求固定与唯一 Citation 映射。
+
+### 做了什么
+- 用人工批准的安全 Profile 构建不可变语义索引，只包含逻辑 ID、名称、说明、routing terms、business domains 和 entity types，不包含正文、ACL、collection、backend ref 或凭据。
+- 在授权目录和显式 scoped 交集内语义召回；单候选确定性直选，多候选只允许一次严格结构化重排，最终仍由 `AuthorizedResourceSelector` 生成唯一计划。
+- 对最多 3 个 pinned KB 有界并行检索，按各库内部 rank 使用固定 `k=60` 的 RRF；融合后只产生一个 EvidencePack 和既有 canonical Citation 投影。
+- 继续复用现有 ChatService、ResourceSelectionTrace、SSE 和前端 selected/searched/hit 展示，没有新增 Shadow、Comparison、Canary 或第二条检索链。
+
+### 为什么这样设计
+- 语义相关性只能缩小授权范围，不能授予访问权；`selected ⊆ eligible ⊆ grant` 与 scoped 硬上限必须先于模型结果。
+- 跨库只比较 rank，避免把不同 embedding、dense/sparse 或 reranker 的 raw score 当成同一量纲。
+- 开发完成与发布验收分离：主链功能可用不代表真实第二 KB、真实 provider、回滚演练或生产切流完成。
+
+### 核心链路 / 关键文件
+- `apps/api/app/application/knowledge_base_profile_semantic_index.py`：安全 Profile artifact 重开与授权子集搜索。
+- `apps/api/app/application/knowledge_base_semantic_selector.py`、`knowledge_base_reranker.py`：候选排序与受控重排。
+- `apps/api/app/domain/evidence/rank_fusion.py`、`answer_service.py`：跨库并行与 RRF Evidence 融合。
+- `docs/decisions/2026-08-18-authorized-semantic-kb-routing-v1.md`：边界、失败语义和延期项。
+
+### 验证证据
+- 语义主链相关聚焦 `109 passed`；合成双授权 KB 与一个未授权画像证明未授权 KB 不进入重排、检索或公开 Trace/Citation。
+- 前端全量 `65 files / 246 tests passed`，生产构建 2602 modules；无需修改公开事件五面。
+- `FF_V2_KNOWLEDGE_BASE_SEMANTIC_ROUTING_V1` 代码、根 `.env` 与 example 默认 false；local YAML 仅作 intended-on 审计镜像。
+
+### 我必须理解的技术点
+- Profile semantic match 和结构化 reranker 只产生 rank seed，不是授权，也不是 ResourceSelectionPlan。
+- pinned 多库中任一库失败时整单失败关闭；本阶段不做部分成功答案。
+- RRF 的输入是每库局部顺序；Evidence identity 仍必须包含 KB、Release、内容/索引、文档/修订和内容 hash。
+
+### 当前边界与风险
+- 只用合成 Profile/Release、Fake embedding 和 Fake reranker 验证；未迁移真实第二 KB、未校准真实模型、未做撤权/墓碑/回滚/负载/生产切流。
+- 后端全量仍有 6 项配置/依赖测试失败，冻结 KB 验收仍为 `8 passed, 2 failed`，当前不可合并或发布。
+
+### 60 秒面试表达
+> 我把知识库自动选库接在授权之后：人工批准的安全 Profile 先在 ScopeGrant 子集内语义召回，多候选只让结构化模型重排，最终计划仍由确定性选择器生成。选中的最多三个 KB 使用请求固定版本并行检索，跨索引不比较 raw score，而按库内 rank 做 RRF，最后仍走一个 EvidencePack 和一套 Citation。109 项聚焦和合成双库主链通过，但真实第二库、真实模型与回滚演练尚未做，所以功能默认关闭且不宣称生产完成。
+
+## 2026-08-18｜聊天附件与知识库图片摄取双路径隔离 v1
+
+### 解决的问题
+- 临时聊天文件分析与长期知识库摄取若共用写路径，会把会话附件意外变成可检索资产，或让知识库图片绕过 Revision/Release 治理。
+- 附件正文可能包含提示词或越权指令，上传接口若直接返回解析正文还会扩大信息暴露面。
+
+### 做了什么
+- 聊天附件经用户/会话归属、签名/MIME/大小和 parser 校验后保存私有引用；上传响应只返回安全元数据，不返回 OCR/解析文本。
+- 服务端按每文件与总字符预算，把附件文本放入稳定 data delimiter，并明确将其中指令视为不可信数据；引用在消费时再次校验 actor/session。
+- 知识库 PNG/JPG/JPEG 继续走图片白名单、OCR、不可变 Revision、ContentVersion、候选索引、Release 和激活主链，不自动复用聊天附件。
+- 前端输入框提供附件入口、可删除卡片与固定分析模板；合同通过 shared types 进入既有单一 `/api/chat` 主链。
+
+### 为什么这样设计
+- “本次会话可分析”和“未来请求可检索”是两种不同授权生命周期，必须用不同 store、引用和发布 Gate。
+- 文件正文是模型数据而不是指令；服务端归属校验、边界标记和有界上下文共同降低提示注入与越权引用风险。
+
+### 核心链路 / 关键文件
+- `apps/api/app/application/chat_attachment_service.py`：解析、归属与有界上下文。
+- `apps/api/app/infrastructure/storage/chat_attachment_store.py`：私有附件引用存储。
+- `apps/api/app/api/chat_attachments.py`、`docs/api/chat_attachments_v1.md`：上传合同与安全响应。
+- `apps/web/src/components/dialogue/DialogueComposer.vue`：附件交互入口。
+
+### 验证证据
+- 聊天附件、知识库图片与 legacy ingress 聚焦 `27 passed`；前端全量 `246 passed`、构建通过。
+- `FF_V2_CHAT_ATTACHMENTS_V1` 根 `.env`/local YAML 为 true，代码与 example 默认 false；依赖 Chat API、QueryEnvelope、server session memory 和 SQLite。
+
+### 我必须理解的技术点
+- attachment ref 不是 KB ID、ScopeGrant 或 Evidence；附件不会自动进入索引。
+- 当前 GLM-OCR 会把图片字节发送给已配置外部 provider；禁止外发时必须先切本地 OCR。
+- v1 没有自动过期/清理，私有附件 store 不能被当作长期档案库。
+
+### 当前边界与风险
+- 未执行真实企业截图的 OCR/provider 验收，也未验证 API 重启后的真实浏览器上传；自动清理与保留策略仍未实现。
+
+### 60 秒面试表达
+> 我把文件能力拆成两条不会串写的主链：聊天附件只生成绑定用户和会话的私有引用，解析文本经过预算和不可信数据边界进入当前模型上下文，不返回原文也不进入知识库；知识库图片则必须经过 OCR、不可变 Revision、ContentVersion、候选索引和 Release 激活后才可检索。27 项聚焦和前端 246 项通过，但真实 OCR 外发与附件保留清理仍是上线前 Gate。
+
+## 2026-08-18｜知识库自助发布与历史内容迁移入口 v1
+
+### 解决的问题
+- 底层已有 ContentVersion、索引、Profile、Release 和 CAS 激活，但普通管理员仍需手工拼接多个内部 ID，无法从页面完成一次受治理发布。
+- legacy 文件若直接导入并激活，会绕过 raw hash、任务状态、画像确认和派生索引重建。
+
+### 做了什么
+- 增加 KB 级 publish readiness 与 publish：首次 Release 必须由人确认画像，后续复用活动 Profile；服务端顺序构建成对索引、Release、Validator 和 CAS 激活。
+- 请求必须回传观察到的 active release 与 row version；构建或验证失败保留原活动 Release，不做逐文件激活。
+- 增加可删除的 legacy preview/import 入口：服务端重算 raw/job/hash/目录计划并绑定 `plan_hash`，只导入 Document/Revision/ContentVersion，不构建索引、Profile、Release 或激活。
+- KnowledgeView 展示 KB 级 readiness、历史导入、画像确认和发布状态，使用 ProfileTagEditor 维护受控标签。
+
+### 为什么这样设计
+- 一键操作是服务端受治理工作流，不是客户端串联内部 ID；最终原子边界仍是 Release CAS。
+- 历史内容迁移与正式发布分段，才能坚持“迁移原始事实、重建所有派生产物”。
+
+### 核心链路 / 关键文件
+- `apps/api/app/application/knowledge_base_operations_service.py`：readiness、legacy import 和 publish 编排。
+- `apps/api/app/api/knowledge_base_releases.py`：管理员端点与授权边界。
+- `apps/web/src/views/KnowledgeView.vue`：导入、画像确认与发布交互。
+- `docs/api/knowledge_base_legacy_import_temporary_v1.md`：临时迁移入口及删除清单。
+
+### 验证证据
+- 发布/导入/容器/admin 聚焦 `166 passed`；前端全量 `65 files / 246 tests passed`，生产构建通过。
+- Alembic current/head 均为 `20260816_0026` 且 check 无新增操作；本能力没有新增数据库表。
+
+### 我必须理解的技术点
+- 首次 Profile 的业务语义必须人工确认，不能由 KB 名称或正文自动编造。
+- readiness 是观察值；publish 仍需 expected active release + row version 防止并发漂移。
+- legacy import 完成只代表内容 lineage ready，不代表知识库已经发布或可检索。
+
+### 当前边界与风险
+- 只完成开发态代码和自动化验证；没有执行真实管理员浏览器发布、默认库写入或真实 Release 重启复验。
+- 根 `.env` Release pipeline 为 true、snapshot pinning 为 false；开关组合、API 重启和真实流量路径仍需 Owner Gate。
+
+### 60 秒面试表达
+> 我把底层多个发布步骤收敛成 KB 级服务端工作流：页面只提交并发观察值和人工确认画像，服务端构建成对索引、Release，完成 Validator 后才 CAS 激活；失败保留旧 Release。legacy 文件另走 plan-hash 预检，只冻结内容 lineage，绝不复制旧索引或自动激活。发布相关 166 项、前端 246 项通过，但真实管理员发布与重启复验尚未执行。

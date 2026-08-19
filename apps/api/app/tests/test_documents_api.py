@@ -3,21 +3,34 @@
 from __future__ import annotations
 
 import hashlib
+from datetime import datetime, timezone
 from io import BytesIO
 from pathlib import Path
+from types import SimpleNamespace
 
 import fitz
 import pytest
+from fastapi import HTTPException
 from fastapi.testclient import TestClient
 from openpyxl import Workbook
 
-from app.api.auth import require_authenticated_or_api_key
+from app.api import documents as documents_api
 from app.api import upload_security
+from app.api.auth import optional_authenticated_or_api_key, require_authenticated_or_api_key
 from app.application.ingestion_service import IngestionService
 from app.application.container import Container, get_container
+from app.core.config import get_settings
 from app.core.flags import require_flag
 from app.domain.ingestion.models import IngestionJob, IngestionStatus
 from app.domain.ingestion.job_store import InMemoryIngestionJobStore
+from app.domain.identity.models import IdentityPrincipal, UserRole
+from app.domain.knowledge_base.change_jobs import (
+    AddDocumentChange,
+    KnowledgeBaseChangeJob,
+    RenameDocumentChange,
+    ReplaceDocumentChange,
+)
+from app.domain.knowledge_base.errors import KnowledgeBaseBaselineRequiredError
 from app.domain.retrieval.planner import RetrievalPlanner
 from app.domain.table_facts.models import TableFact
 from app.infrastructure.storage.file_store import FileStore
@@ -37,6 +50,9 @@ def _enable(container: Container) -> None:
     app.dependency_overrides[get_container] = lambda: container
     app.dependency_overrides[require_authenticated_or_api_key] = lambda: report_principal(
         "kb-creator"
+    )
+    app.dependency_overrides[optional_authenticated_or_api_key] = lambda: report_principal(
+        "kb-creator", UserRole.ADMIN
     )
 
 
@@ -430,7 +446,9 @@ def test_replace_failure_restores_old_file_and_all_derived_state(
         assert first.status_code == 200
         original = first.json()
         file_id = original["file_id"]
-        old_records = [record.model_copy(deep=True) for record in _records_for_file(container, file_id)]
+        old_records = [
+            record.model_copy(deep=True) for record in _records_for_file(container, file_id)
+        ]
         old_fact = TableFact(
             fact_id=f"{file_id}:old-fact",
             kb_id="kb1",
@@ -464,9 +482,7 @@ def test_replace_failure_restores_old_file_and_all_derived_state(
         assert [record.model_dump() for record in _records_for_file(container, file_id)] == [
             record.model_dump() for record in old_records
         ]
-        assert [fact.fact_id for fact in container.table_fact_repo.all("kb1")] == [
-            old_fact.fact_id
-        ]
+        assert [fact.fact_id for fact in container.table_fact_repo.all("kb1")] == [old_fact.fact_id]
     finally:
         app.dependency_overrides.clear()
 
@@ -491,7 +507,9 @@ def test_replace_rejects_staging_target_before_mutating_active_raw_or_job(tmp_pa
         assert container.file_store.read("kb1", file_id) == old_payload
         assert len(_stored_files(upload_root)) == 1
         assert container.jobs[original["job_id"]].content_hash == original["content_hash"]
-        assert [record.model_dump() for record in _records_for_file(container, file_id)] == old_records
+        assert [
+            record.model_dump() for record in _records_for_file(container, file_id)
+        ] == old_records
         assert container.vector_store.list_by_file("kb_kb1_staging", file_id) == []
     finally:
         app.dependency_overrides.clear()
@@ -538,7 +556,9 @@ def test_replace_invalid_metadata_does_not_mutate_any_existing_state(tmp_path: P
         assert len(_stored_files(upload_root)) == 1
         assert container.jobs[old_job.job_id] == old_job
         assert container.file_quality_stats[file_id] == old_quality
-        assert [record.model_dump() for record in _records_for_file(container, file_id)] == old_records
+        assert [
+            record.model_dump() for record in _records_for_file(container, file_id)
+        ] == old_records
         assert [fact.fact_id for fact in container.table_fact_repo.all("kb1")] == [old_fact.fact_id]
     finally:
         app.dependency_overrides.clear()
@@ -607,6 +627,599 @@ def test_table_facts_query_isolates_company_over_http():
         app.dependency_overrides.clear()
 
 
+def test_release_pipeline_upload_avoids_every_legacy_write_and_echoes_generated_key(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+):
+    container, upload_root = _container_with_upload_root(tmp_path)
+    container.kb_registry.create("kb1", "KB")
+    service = _FakeChangeService()
+    _enable_release_pipeline(monkeypatch, container, service)
+    _enable(container)
+
+    def legacy_write(*_args, **_kwargs):
+        raise AssertionError("release pipeline called a legacy write")
+
+    monkeypatch.setattr(container.file_store, "save", legacy_write)
+    monkeypatch.setattr(container.file_store, "set_enabled", legacy_write)
+    monkeypatch.setattr(container.ingestion_service, "ingest", legacy_write)
+    try:
+        response = _post_file("candidate.txt", _text_bytes("candidate"), "text/plain")
+
+        assert response.status_code == 200
+        payload = response.json()
+        assert payload["status"] == "pending_activation"
+        assert payload["stage"] == "pending_activation"
+        assert payload["job_id"] == payload["change_job_id"]
+        assert payload["content_version_id"] == "content-1"
+        assert payload["idempotency_key"] == response.headers["idempotency-key"]
+        assert payload["file_name"] == "candidate.txt"
+        assert len(payload["idempotency_key"]) > 0
+        assert len(container.jobs) == 0
+        assert _stored_files(upload_root) == []
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_release_pipeline_upload_idempotency_replays_same_candidate(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+):
+    container, _upload_root = _container_with_upload_root(tmp_path)
+    container.kb_registry.create("kb1", "KB")
+    service = _FakeChangeService()
+    _enable_release_pipeline(monkeypatch, container, service)
+    _enable(container)
+    headers = {"Idempotency-Key": "upload-replay-1"}
+    try:
+        first = client.post(
+            "/api/knowledge-bases/kb1/documents",
+            headers=headers,
+            files={"file": ("candidate.txt", _text_bytes("same"), "text/plain")},
+        )
+        second = client.post(
+            "/api/knowledge-bases/kb1/documents",
+            headers=headers,
+            files={"file": ("candidate.txt", _text_bytes("same"), "text/plain")},
+        )
+
+        assert first.status_code == second.status_code == 200
+        assert first.json()["job_id"] == second.json()["job_id"]
+        assert first.json()["content_version_id"] == second.json()["content_version_id"]
+        assert first.json()["idempotency_key"] == "upload-replay-1"
+        assert second.headers["idempotency-key"] == "upload-replay-1"
+        assert len(service.jobs) == 1
+    finally:
+        app.dependency_overrides.clear()
+
+
+@pytest.mark.parametrize(
+    ("data", "expected_code"),
+    [
+        ({"doc_company": "Acme"}, "KNOWLEDGE_BASE_RELEASE_PIPELINE_UNSUPPORTED_INPUT"),
+        (
+            {"knowledge_metadata_json": '{"document_type":"policy"}'},
+            "KNOWLEDGE_BASE_RELEASE_PIPELINE_UNSUPPORTED_INPUT",
+        ),
+    ],
+)
+def test_release_pipeline_rejects_unsupported_legacy_metadata_before_service(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    data: dict[str, str],
+    expected_code: str,
+):
+    container, _upload_root = _container_with_upload_root(tmp_path)
+    container.kb_registry.create("kb1", "KB")
+    service = _FakeChangeService()
+    _enable_release_pipeline(monkeypatch, container, service)
+    _enable(container)
+    try:
+        response = client.post(
+            "/api/knowledge-bases/kb1/documents",
+            data=data,
+            files={"file": ("candidate.txt", _text_bytes("unsupported"), "text/plain")},
+        )
+
+        assert response.status_code == 409
+        assert response.json()["detail"]["code"] == expected_code
+        assert service.calls == []
+        assert len(container.jobs) == 0
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_release_pipeline_baseline_and_missing_service_fail_closed_without_payload_leak(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+):
+    container, _upload_root = _container_with_upload_root(tmp_path)
+    container.kb_registry.create("kb1", "KB")
+    _enable_release_pipeline(monkeypatch, container, _BaselineRequiredService())
+    _enable(container)
+    try:
+        baseline = _post_file("candidate.txt", _text_bytes("baseline"), "text/plain")
+        assert baseline.status_code == 409
+        assert baseline.json()["detail"] == {
+            "code": "KNOWLEDGE_BASE_BASELINE_REQUIRED",
+            "message": "knowledge base change rejected",
+        }
+        assert "Traceback" not in baseline.text
+
+        delattr(container, "knowledge_base_change_service")
+        missing = _post_file("candidate.txt", _text_bytes("missing"), "text/plain")
+        assert missing.status_code == 503
+        assert missing.json()["detail"]["code"] == ("KNOWLEDGE_BASE_RELEASE_PIPELINE_UNAVAILABLE")
+        assert len(container.jobs) == 0
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_release_pipeline_replace_and_rename_return_pending_candidate_projection(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+):
+    container, _upload_root = _container_with_upload_root(tmp_path)
+    container.kb_registry.create("kb1", "KB")
+    service = _FakeChangeService()
+    _enable_release_pipeline(monkeypatch, container, service)
+    _enable(container)
+    try:
+        replaced = client.post(
+            "/api/knowledge-bases/kb1/files/document-1/replace",
+            headers={"Idempotency-Key": "replace-1"},
+            files={"file": ("replacement.txt", _text_bytes("replacement"), "text/plain")},
+        )
+        renamed = client.patch(
+            "/api/knowledge-bases/kb1/files/document-1",
+            headers={"Idempotency-Key": "rename-1"},
+            json={"file_name": "renamed.txt"},
+        )
+
+        assert replaced.status_code == renamed.status_code == 200
+        assert replaced.json()["status"] == "pending_activation"
+        assert replaced.json()["file_id"] == "document-1"
+        assert replaced.json()["idempotency_key"] == "replace-1"
+        assert renamed.json()["status"] == "pending_activation"
+        assert renamed.json()["file_name"] == "renamed.txt"
+        assert renamed.json()["idempotency_key"] == "rename-1"
+        assert len(container.jobs) == 0
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_release_pipeline_candidate_job_and_logs_are_readable(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+):
+    container, _upload_root = _container_with_upload_root(tmp_path)
+    container.kb_registry.create("kb1", "KB")
+    service = _FakeChangeService()
+    _enable_release_pipeline(monkeypatch, container, service)
+    _enable(container)
+    try:
+        created = client.post(
+            "/api/knowledge-bases/kb1/documents",
+            headers={"Idempotency-Key": "candidate-get-1"},
+            files={"file": ("candidate.txt", _text_bytes("get"), "text/plain")},
+        )
+        job_id = created.json()["job_id"]
+
+        job = client.get(f"/api/documents/{job_id}")
+        logs = client.get(f"/api/documents/{job_id}/logs")
+
+        assert job.status_code == logs.status_code == 200
+        assert job.json()["change_job_id"] == job_id
+        assert job.json()["status"] == "pending_activation"
+        assert "idempotency_key" not in job.json()
+        assert logs.json()[0]["stage"] == "pending_activation"
+        assert "candidate-get-1" not in logs.text
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_release_pipeline_flag_off_keeps_legacy_upload_path(
+    tmp_path: Path,
+):
+    container, upload_root = _container_with_upload_root(tmp_path)
+    container.kb_registry.create("kb1", "KB")
+    container.knowledge_base_change_service = _FailIfCalledChangeService()
+    _enable(container)
+    try:
+        response = _post_file("legacy.txt", _text_bytes("legacy"), "text/plain")
+
+        assert response.status_code == 200
+        assert response.json()["status"] == "ready"
+        assert "change_job_id" not in response.json()
+        assert len(container.jobs) == 1
+        assert len(_stored_files(upload_root)) == 1
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_release_pipeline_flag_off_keeps_anonymous_legacy_writes_and_job_reads(
+    tmp_path: Path,
+):
+    container, _upload_root = _container_with_upload_root(tmp_path)
+    container.kb_registry.create("kb1", "KB", owner_actor_id="another-user")
+    _enable(container)
+    app.dependency_overrides[optional_authenticated_or_api_key] = lambda: None
+    try:
+        uploaded = _post_file("legacy.txt", _text_bytes("legacy-v1"), "text/plain")
+        job_id = uploaded.json()["job_id"]
+        file_id = uploaded.json()["file_id"]
+
+        fetched = client.get(f"/api/documents/{job_id}")
+        logs = client.get(f"/api/documents/{job_id}/logs")
+        renamed = client.patch(
+            f"/api/knowledge-bases/kb1/files/{file_id}",
+            json={"file_name": "renamed.txt"},
+        )
+        replaced = _replace_file(
+            file_id,
+            "replacement.txt",
+            _text_bytes("legacy-v2"),
+        )
+
+        assert uploaded.status_code == 200
+        assert fetched.status_code == 200
+        assert logs.status_code == 200
+        assert renamed.status_code == 200
+        assert replaced.status_code == 200
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_table_fact_route_uses_runtime_document_availability_when_present():
+    container = Container()
+    _enable(container)
+    container.table_fact_repo.add_many(
+        [
+            TableFact(
+                fact_id="fact-hidden",
+                kb_id="kb1",
+                file_id="document-hidden",
+                table_id="table-1",
+                row_id="row-1",
+                company="Acme",
+                product_model="model-hidden",
+                row_text="must be hidden",
+            )
+        ]
+    )
+    seen: list[tuple[str, str]] = []
+    container.document_available = lambda kb_id, file_id: seen.append((kb_id, file_id)) or False
+    try:
+        response = client.get(
+            "/api/knowledge-bases/kb1/table-facts",
+            params={"company": "Acme"},
+        )
+
+        assert response.status_code == 200
+        assert response.json() == []
+        assert seen == [("kb1", "document-hidden")]
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_release_pipeline_table_facts_fail_closed_without_runtime_availability(
+    monkeypatch: pytest.MonkeyPatch,
+):
+    container = Container()
+    _enable_release_pipeline(monkeypatch, container, SimpleNamespace())
+    _enable(container)
+    container.kb_registry.create("kb1", "KB")
+    container.document_available = None
+    container.table_fact_repo.add_many(
+        [
+            TableFact(
+                fact_id="fact-must-not-fallback",
+                kb_id="kb1",
+                file_id="legacy-enabled-by-default",
+                table_id="table-1",
+                row_id="row-1",
+                company="Acme",
+                product_model="must-not-leak",
+                row_text="must not leak through the legacy file-state fallback",
+            )
+        ]
+    )
+    try:
+        response = client.get(
+            "/api/knowledge-bases/kb1/table-facts",
+            params={"company": "Acme"},
+        )
+
+        assert response.status_code == 200
+        assert response.json() == []
+    finally:
+        app.dependency_overrides.clear()
+
+
+@pytest.mark.parametrize(
+    ("principal", "expected_status"),
+    [
+        (None, 401),
+        (report_principal("other", UserRole.ANALYST), 403),
+        (report_principal("owner", UserRole.ANALYST), 200),
+        (report_principal("admin", UserRole.ADMIN), 200),
+    ],
+)
+def test_release_pipeline_table_facts_require_admin_or_exact_owner(
+    monkeypatch: pytest.MonkeyPatch,
+    principal: IdentityPrincipal | None,
+    expected_status: int,
+):
+    container = Container()
+    container.kb_registry.create("kb1", "KB", owner_actor_id="owner")
+    _enable_release_pipeline(monkeypatch, container, SimpleNamespace())
+    _enable(container)
+    container.document_available = lambda _kb_id, _file_id: True
+    container.table_fact_repo.add_many(
+        [
+            TableFact(
+                fact_id="fact-auth",
+                kb_id="kb1",
+                file_id="document-1",
+                table_id="table-1",
+                row_id="row-1",
+                company="Acme",
+                product_model="A-1",
+            )
+        ]
+    )
+    app.dependency_overrides[optional_authenticated_or_api_key] = lambda: principal
+    try:
+        response = client.get(
+            "/api/knowledge-bases/kb1/table-facts",
+            params={"company": "Acme"},
+        )
+
+        assert response.status_code == expected_status
+        if expected_status == 200:
+            assert [item["fact_id"] for item in response.json()] == ["fact-auth"]
+    finally:
+        app.dependency_overrides.clear()
+
+
+@pytest.mark.parametrize("operation", ["upload", "replace", "rename"])
+def test_release_pipeline_writes_require_identity_before_service(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    operation: str,
+):
+    container, _upload_root = _container_with_upload_root(tmp_path)
+    container.kb_registry.create("kb1", "KB", owner_actor_id="owner")
+    service = _FakeChangeService()
+    _enable_release_pipeline(monkeypatch, container, service)
+    _enable(container)
+    app.dependency_overrides[optional_authenticated_or_api_key] = lambda: None
+    try:
+        if operation == "upload":
+            response = client.post(
+                "/api/knowledge-bases/kb1/documents",
+                files={"file": ("candidate.txt", _text_bytes("auth"), "text/plain")},
+            )
+        elif operation == "replace":
+            response = client.post(
+                "/api/knowledge-bases/kb1/files/document-1/replace",
+                files={"file": ("candidate.txt", _text_bytes("auth"), "text/plain")},
+            )
+        else:
+            response = client.patch(
+                "/api/knowledge-bases/kb1/files/document-1",
+                json={"file_name": "renamed.txt"},
+            )
+
+        assert response.status_code == 401
+        assert service.calls == []
+        assert container.jobs == {}
+    finally:
+        app.dependency_overrides.clear()
+
+
+@pytest.mark.parametrize(
+    ("kb_owner", "principal_id", "role", "expected_status"),
+    [
+        ("owner", "owner", UserRole.ANALYST, 200),
+        ("owner", "other", UserRole.ANALYST, 403),
+        ("owner", "admin", UserRole.ADMIN, 200),
+        (None, "owner", UserRole.ANALYST, 403),
+    ],
+)
+def test_release_pipeline_write_allows_only_admin_or_exact_kb_owner(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    kb_owner: str | None,
+    principal_id: str,
+    role: UserRole,
+    expected_status: int,
+):
+    container, _upload_root = _container_with_upload_root(tmp_path)
+    container.kb_registry.create("kb1", "KB", owner_actor_id=kb_owner)
+    service = _FakeChangeService()
+    _enable_release_pipeline(monkeypatch, container, service)
+    _enable(container)
+    app.dependency_overrides[optional_authenticated_or_api_key] = lambda: report_principal(
+        principal_id, role
+    )
+    try:
+        response = client.post(
+            "/api/knowledge-bases/kb1/documents",
+            files={"file": ("candidate.txt", _text_bytes("owner"), "text/plain")},
+        )
+
+        assert response.status_code == expected_status
+        assert len(service.calls) == int(expected_status == 200)
+    finally:
+        app.dependency_overrides.clear()
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        "/api/documents/candidate-1",
+        "/api/documents/candidate-1/logs",
+    ],
+)
+def test_release_pipeline_candidate_reads_require_identity_and_exact_owner(
+    monkeypatch: pytest.MonkeyPatch,
+    path: str,
+):
+    container = Container()
+    container.kb_registry.create("kb1", "KB", owner_actor_id="owner")
+    candidate = _candidate_job("kb1", "candidate-1", "candidate-secret-key")
+    store = _FakeChangeStore({("kb1", "candidate-1"): candidate})
+    _enable_release_pipeline(monkeypatch, container, SimpleNamespace(store=store))
+    _enable(container)
+    try:
+        app.dependency_overrides[optional_authenticated_or_api_key] = lambda: None
+        anonymous = client.get(path)
+        app.dependency_overrides[optional_authenticated_or_api_key] = lambda: report_principal(
+            "other", UserRole.ANALYST
+        )
+        other_owner = client.get(path)
+        app.dependency_overrides[optional_authenticated_or_api_key] = lambda: report_principal(
+            "owner", UserRole.ANALYST
+        )
+        owner = client.get(path)
+
+        assert anonymous.status_code == 401
+        assert other_owner.status_code == 403
+        assert owner.status_code == 200
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_release_pipeline_candidate_rejects_duplicate_job_id_across_kbs(
+    monkeypatch: pytest.MonkeyPatch,
+):
+    container = Container()
+    container.kb_registry.create("kb1", "KB One", owner_actor_id="owner")
+    container.kb_registry.create("kb2", "KB Two", owner_actor_id="owner")
+    store = _FakeChangeStore(
+        {
+            ("kb1", "shared-job"): _candidate_job("kb1", "shared-job", "key-1"),
+            ("kb2", "shared-job"): _candidate_job("kb2", "shared-job", "key-2"),
+        }
+    )
+    _enable_release_pipeline(monkeypatch, container, SimpleNamespace(store=store))
+    _enable(container)
+    try:
+        response = client.get("/api/documents/shared-job")
+
+        assert response.status_code == 409
+        assert response.json()["detail"]["code"] == ("KNOWLEDGE_BASE_CHANGE_JOB_SCOPE_AMBIGUOUS")
+    finally:
+        app.dependency_overrides.clear()
+
+
+@pytest.mark.parametrize("path_suffix", ["", "/logs"])
+def test_release_pipeline_rejects_candidate_and_legacy_job_id_collision(
+    monkeypatch: pytest.MonkeyPatch,
+    path_suffix: str,
+):
+    container = Container()
+    container.kb_registry.create("kb1", "KB One", owner_actor_id="owner")
+    container.kb_registry.create("kb2", "KB Two", owner_actor_id="owner")
+    container.jobs["shared-job"] = IngestionJob(
+        job_id="shared-job",
+        kb_id="kb1",
+        file_id="legacy-file",
+        file_name="legacy.txt",
+        content_type="text/plain",
+        status=IngestionStatus.ready,
+        content_hash=_sha256(b"legacy"),
+    )
+    candidate = _candidate_job("kb2", "shared-job", "candidate-key")
+    store = _FakeChangeStore({("kb2", "shared-job"): candidate})
+    _enable_release_pipeline(monkeypatch, container, SimpleNamespace(store=store))
+    _enable(container)
+    app.dependency_overrides[optional_authenticated_or_api_key] = lambda: report_principal(
+        "owner", UserRole.ANALYST
+    )
+    try:
+        response = client.get(f"/api/documents/shared-job{path_suffix}")
+
+        assert response.status_code == 409
+        assert response.json()["detail"]["code"] == ("KNOWLEDGE_BASE_CHANGE_JOB_SCOPE_AMBIGUOUS")
+    finally:
+        app.dependency_overrides.clear()
+
+
+@pytest.mark.parametrize("failure", ["missing_store", "wrong_binding", "malformed"])
+def test_release_pipeline_candidate_store_failures_are_typed_503(
+    monkeypatch: pytest.MonkeyPatch,
+    failure: str,
+):
+    container = Container()
+    container.kb_registry.create("kb1", "KB", owner_actor_id="owner")
+    if failure == "missing_store":
+        service = SimpleNamespace()
+    elif failure == "wrong_binding":
+        candidate = _candidate_job("kb2", "other-job", "secret-wrong-binding")
+        service = SimpleNamespace(store=_FakeChangeStore({("kb1", "candidate-1"): candidate}))
+    else:
+        malformed = KnowledgeBaseChangeJob.model_construct(
+            change_job_id="candidate-1",
+            kb_id="kb1",
+            idempotency_key="secret-malformed",
+            change=SimpleNamespace(document_id="document-1"),
+        )
+        service = SimpleNamespace(store=_FakeChangeStore({("kb1", "candidate-1"): malformed}))
+    _enable_release_pipeline(monkeypatch, container, service)
+    _enable(container)
+    no_raise_client = TestClient(app, raise_server_exceptions=False)
+    try:
+        response = no_raise_client.get("/api/documents/candidate-1")
+
+        assert response.status_code == 503
+        assert response.json()["detail"] == {
+            "code": "KNOWLEDGE_BASE_RELEASE_PIPELINE_UNAVAILABLE",
+            "message": "knowledge base change unavailable",
+        }
+        assert "secret" not in response.text.lower()
+    finally:
+        app.dependency_overrides.clear()
+
+
+@pytest.mark.parametrize("value", ["key\x00tail", "key\ntail", "key\r\ntail", "key\x7ftail"])
+def test_release_pipeline_rejects_control_characters_in_idempotency_key(value: str):
+    with pytest.raises(HTTPException) as exc_info:
+        documents_api._prepare_idempotency_key(value)
+
+    assert exc_info.value.status_code == 422
+    assert exc_info.value.detail["code"] == "INVALID_IDEMPOTENCY_KEY"
+
+
+def test_release_pipeline_malformed_service_job_is_sanitized_before_projection(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+):
+    container, upload_root = _container_with_upload_root(tmp_path)
+    container.kb_registry.create("kb1", "KB")
+    service = _MalformedChangeService()
+    _enable_release_pipeline(monkeypatch, container, service)
+    _enable(container)
+    no_raise_client = TestClient(app, raise_server_exceptions=False)
+    try:
+        response = no_raise_client.post(
+            "/api/knowledge-bases/kb1/documents",
+            files={"file": ("candidate.txt", _text_bytes("malformed"), "text/plain")},
+        )
+
+        assert response.status_code == 503
+        assert response.json()["detail"] == {
+            "code": "KNOWLEDGE_BASE_RELEASE_PIPELINE_UNAVAILABLE",
+            "message": "knowledge base change unavailable",
+        }
+        assert "MALFORMED_SECRET" not in response.text
+        assert container.jobs == {}
+        assert _stored_files(upload_root) == []
+    finally:
+        app.dependency_overrides.clear()
+
+
 def _container_with_upload_root(tmp_path: Path) -> tuple[Container, Path]:
     container = Container()
     upload_root = tmp_path / "uploads"
@@ -637,6 +1250,176 @@ def _stored_files(root: Path) -> list[Path]:
     if not root.exists():
         return []
     return [path for path in root.rglob("*") if path.is_file()]
+
+
+def _enable_release_pipeline(
+    monkeypatch: pytest.MonkeyPatch,
+    container: Container,
+    service: object,
+) -> None:
+    monkeypatch.setenv("FF_V2_KNOWLEDGE_BASE_RELEASE_PIPELINE", "true")
+    get_settings.cache_clear()
+    container.knowledge_base_release_pipeline_enabled = True
+    container.knowledge_base_change_service = service
+    store = getattr(service, "store", None)
+    if store is not None:
+        container.knowledge_base_change_store = store
+
+
+class _FakeChangeStore:
+    def __init__(self, jobs: dict[tuple[str, str], KnowledgeBaseChangeJob]) -> None:
+        self._jobs = jobs
+
+    def get(self, kb_id: str, change_job_id: str) -> KnowledgeBaseChangeJob | None:
+        return self._jobs.get((kb_id, change_job_id))
+
+
+class _FakeChangeService:
+    def __init__(self) -> None:
+        self.calls: list[tuple[str, str, str]] = []
+        self.jobs: dict[tuple[str, str, str], KnowledgeBaseChangeJob] = {}
+        self._jobs_by_id: dict[tuple[str, str], KnowledgeBaseChangeJob] = {}
+        self.store = _FakeChangeStore(self._jobs_by_id)
+
+    def add_document(
+        self,
+        kb_id: str,
+        *,
+        idempotency_key: str,
+        content: bytes,
+        display_name: str,
+        media_type: str,
+    ) -> KnowledgeBaseChangeJob:
+        del media_type
+        content_hash = _sha256(content)
+        return self._job(
+            "add",
+            kb_id,
+            idempotency_key,
+            AddDocumentChange(
+                document_id="document-1",
+                revision_id="revision-1",
+                content_hash=content_hash,
+                display_name=display_name,
+            ),
+        )
+
+    def replace_document(
+        self,
+        kb_id: str,
+        document_id: str,
+        *,
+        idempotency_key: str,
+        content: bytes,
+        media_type: str,
+    ) -> KnowledgeBaseChangeJob:
+        del media_type
+        return self._job(
+            "replace",
+            kb_id,
+            idempotency_key,
+            ReplaceDocumentChange(
+                document_id=document_id,
+                base_revision_id="revision-1",
+                revision_id="revision-2",
+                content_hash=_sha256(content),
+            ),
+            base_content_version_id="content-base",
+        )
+
+    def rename_document(
+        self,
+        kb_id: str,
+        document_id: str,
+        *,
+        idempotency_key: str,
+        display_name: str,
+    ) -> KnowledgeBaseChangeJob:
+        return self._job(
+            "rename",
+            kb_id,
+            idempotency_key,
+            RenameDocumentChange(document_id=document_id, display_name=display_name),
+            base_content_version_id="content-base",
+        )
+
+    def _job(
+        self,
+        method: str,
+        kb_id: str,
+        idempotency_key: str,
+        change: AddDocumentChange | ReplaceDocumentChange | RenameDocumentChange,
+        *,
+        base_content_version_id: str | None = None,
+    ) -> KnowledgeBaseChangeJob:
+        self.calls.append((method, kb_id, idempotency_key))
+        key = (method, kb_id, idempotency_key)
+        existing = self.jobs.get(key)
+        if existing is not None:
+            return existing
+        now = datetime.now(timezone.utc)
+        number = len(self.jobs) + 1
+        job = KnowledgeBaseChangeJob(
+            change_job_id=f"change-{number}",
+            kb_id=kb_id,
+            idempotency_key=idempotency_key,
+            status="succeeded",
+            change=change,
+            attempt_count=1,
+            max_attempts=3,
+            base_content_version_id=base_content_version_id,
+            result_content_version_id=f"content-{number}",
+            created_at=now,
+            updated_at=now,
+            started_at=now,
+            completed_at=now,
+        )
+        self.jobs[key] = job
+        self._jobs_by_id[(kb_id, job.change_job_id)] = job
+        return job
+
+
+class _BaselineRequiredService:
+    def add_document(self, *_args, **_kwargs):
+        raise KnowledgeBaseBaselineRequiredError()
+
+
+class _MalformedChangeService:
+    def add_document(self, *_args, **_kwargs):
+        return KnowledgeBaseChangeJob.model_construct(
+            change_job_id="malformed-job",
+            kb_id="kb1",
+            idempotency_key="MALFORMED_SECRET",
+            change=SimpleNamespace(document_id="document-1"),
+        )
+
+
+class _FailIfCalledChangeService:
+    def __getattr__(self, name: str):
+        raise AssertionError(f"flag-off path touched change service: {name}")
+
+
+def _candidate_job(kb_id: str, change_job_id: str, idempotency_key: str):
+    now = datetime.now(timezone.utc)
+    return KnowledgeBaseChangeJob(
+        change_job_id=change_job_id,
+        kb_id=kb_id,
+        idempotency_key=idempotency_key,
+        status="succeeded",
+        change=AddDocumentChange(
+            document_id=f"document-{kb_id}",
+            revision_id=f"revision-{kb_id}",
+            content_hash="a" * 64,
+            display_name=f"{kb_id}.txt",
+        ),
+        attempt_count=1,
+        max_attempts=3,
+        result_content_version_id=f"content-{kb_id}",
+        created_at=now,
+        updated_at=now,
+        started_at=now,
+        completed_at=now,
+    )
 
 
 def _records(container: Container):

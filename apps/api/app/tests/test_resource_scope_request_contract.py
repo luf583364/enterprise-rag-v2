@@ -52,9 +52,7 @@ def test_new_scoped_request_round_trips_through_legacy_adapter() -> None:
 
 
 def test_requested_resources_infer_legacy_scope_but_reject_ambiguous_explicit_mode() -> None:
-    inferred = RequestedResources.model_validate(
-        {"knowledge_base_ids": ["kb-procurement"]}
-    )
+    inferred = RequestedResources.model_validate({"knowledge_base_ids": ["kb-procurement"]})
     ingress_inferred = RequestedResourcesInput.model_validate(
         {"knowledge_base_ids": ["kb-procurement"]}
     )

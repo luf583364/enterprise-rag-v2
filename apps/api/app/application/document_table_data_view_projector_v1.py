@@ -25,9 +25,7 @@ class DocumentTableDataViewProjectorV1:
         snapshot: VerifiedAnalysisSnapshotV2,
     ) -> tuple[VerifiedDataViewV1, ...]:
         admitted_ids = {item.evidence_id for item in snapshot.evidence_refs}
-        admitted_items = tuple(
-            item for item in evidence.items if item.evidence_id in admitted_ids
-        )
+        admitted_items = tuple(item for item in evidence.items if item.evidence_id in admitted_ids)
         projection = project_evidence_table(
             directive.resolved_query,
             admitted_items,

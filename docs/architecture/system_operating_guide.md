@@ -76,7 +76,58 @@ Query Routing -> Execution -> Evidence -> Analysis -> Delivery
 | 12 | **真实检索验证** | `application/ingestion_retrieval_verifier.py::RetrievalVerifier` | 对目标 collection 执行真实 query，精确过滤 `kb_id+file_id+enabled` 并校验来源定位。目标同时是当前 query collection 才进入 `ready`；若写入 staging 则进入 `pending_activation`，等待 rebuild/activate |
 | 13 | **终态持久化** | `api/documents.py`、`api/admin.py` | 同步上传和重新处理结束后显式写回 `result.job`。替换失败恢复旧 raw/job/质量统计，Atomic Publisher 同时恢复旧 vectors/facts；不能依赖内存对象引用 |
 
-### 1.0.1 `ready`、`pending_activation` 与 rebuild
+### 1.0.0 Release 候选写路径（Batch 2）
+
+`FF_V2_KNOWLEDGE_BASE_RELEASE_PIPELINE=false` 时，上表仍是完整真实路径。Flag 开启并重启 API 后，
+上传、替换、重命名和删除会在任何 legacy raw/摄取/向量/TableFact 写入之前分流到
+`KnowledgeBaseChangeService`：新增/替换先把原文字节写入 KB 隔离、内容寻址且不可覆盖的 Revision
+Blob，再由 `SqliteKnowledgeBaseChangeStore` 在单一事务中写 Document、Revision、完整
+ContentVersion manifest、ChangeJob 和可选 tombstone。返回的 `pending_activation` 只表示候选已冻结；
+本批不会运行摄取、不会修改当前索引，也不会切换 `active_release_id`。
+
+成功事务取得 SQLite 写锁后会再次确认 KB 仍为 active、未紧急下线，并在无 ContentVersion head 时
+重验 legacy baseline；Job/request binding 事务也执行同一检查，因而 baseline 竞态不会留下 Job 或
+outbox。跨进程幂等竞态始终使用已绑定 Job 自己的 base 做 CAS；终态相同请求重放不受随后 KB 紧急
+下线影响。数据库临时锁或操作错误转换为净化后的可重试状态，不记录 SQL、路径或驱动异常文本。
+
+Flag-on 管理入口要求管理员或 KB 精确 owner；candidate task 与直接 TableFact 读取使用同一授权规则。
+非空 legacy KB 在 Batch 4 baseline 前会以 `KNOWLEDGE_BASE_BASELINE_REQUIRED` 零写拒绝管理变更，
+但当前查询继续工作：legacy KB 尚无 Document 行时仍按旧 enabled 状态准入。一旦 tombstone 或
+emergency 状态存在，向量、identifier、TableFact 和直接 TableFact API 都实时拒绝，即使旧派生记录
+仍物理存在。release-v1 的 active Document 只依赖版本化状态，不再要求 legacy raw enabled。状态存储、
+准入谓词或版本化依赖缺失时失败关闭，不回退旧删除/覆盖路径。
+
+本地 `.env` 与 `application.local.yaml` 当前令该 Flag 为 `true`，仅用于完整验证；example 两面为
+`false`。前置条件是 SQLite 已升级到 Alembic `20260816_0026`。关闭
+`FF_V2_KNOWLEDGE_BASE_RELEASE_PIPELINE` 并重启 API 即恢复上表 legacy 行为；候选版本、ChangeJob、
+tombstone 和 Revision 历史不会因回滚开关而被删除。
+
+### 1.0.1 离线候选索引与 Release（Batch 3）
+
+Batch 3 在管理写已经冻结的 ready ContentVersion 之后离线执行，不接聊天或当前检索。候选构建器严格按
+manifest 的 Document/Revision/hash 生成一对文档索引与 TableFact 索引，发布后从服务端私有 artifact
+resolver 重开并核对实际文档集合、chunk/fact 数、embedding 完成数和 hash；两个终态版本在一个 SQLite
+事务中成对写入。空 manifest 可产生 0/0 ready 候选，物理 backend ref 不进入公开 DTO。
+
+共享 ProfileIndex 只消费人工批准画像，实际产物必须精确绑定复合成员、profile hash 与 embedding
+fingerprint。Release Validator 再次读取五个版本引用、每个 Document/Revision 与三类实际产物，自己计算
+未知文档集合并拒绝错绑、漂移、partial embedding、tombstone/emergency 或 smoke 失败。所有发布和重检
+耗时计入同一 4 小时 deadline，最终 ready 版本至少保留 360 天。
+
+本批只产生不可变候选；不会调用 legacy activate，不修改 `active_release_id`/`row_version`，也不会导入
+现有八个 KB baseline。激活、回滚及逐库 baseline 仍由 Batch 4 完成。
+
+2026-08-17 的管理收口入口把上述离线构建器接入同一 `KnowledgeBaseOperationsService`：人工 Session
+先创建 Draft，再以 Draft hash 明确批准 ProfileVersion；随后按 ContentVersion 构建候选索引、构建
+ProfileIndex 和候选 Release。控制面只接收逻辑 ID/hash；版本号、ID、时间、保留期、embedding 指纹均由
+服务端生成，最终写事务再次核验 Session/owner/admin 与 KB head。这些 build 路由和 CLI 命令不激活
+Release；activate/rollback 仍是独立 CAS 动作。
+除跨库共享 ProfileIndex 外，每个逐 KB 命令都要求调用方显式给出 expected active Release 和 row
+version；actor 不从 CLI 参数读取，只从服务端签发的当前 Session 得出。
+创建 Draft 的响应直接给出安全 `draft_hash`，下一条人工发布命令原样回传该 hash，形成可审计的
+Draft → ProfileVersion 闭环。
+
+### 1.0.2 `ready`、`pending_activation` 与 rebuild
 
 - `ready`：发布 collection 已通过真实检索验证，而且当前问答查询正绑定该 collection。
 - `pending_activation`：staging 已发布并验证，但问答仍使用已有 active index；必须执行受治理 rebuild 并显式 activate，新内容才对问答可见。
@@ -494,6 +545,30 @@ cd apps/api && .\.venv\Scripts\python -m pytest -q
 `FF_V2_IDENTIFIER_HYBRID_RETRIEVAL=true` 在既有授权知识库范围内启用型号、牌号和标准号精确候选；关闭该开关并重启 API 即恢复纯向量候选排序，不改变引用、数据源或权限范围。
 
 **翻 feature flag / 配 seam:**`.env`(从 `.env.example` 拷)。`FF_V2_CHAT_API`/`FF_V2_TABLE_FACTS` 开路由；`FF_V2_OBSERVABILITY=true` + `FF_V2_TRACE_LINEAGE=true` 开安全父子 Trace；`FF_V2_RESTRICTED_REPLAY=true` 还要求 SQLite、可信身份绑定和根 `.env` 独有的 32 字节 Base64 `REPLAY_ENCRYPTION_KEY`；`FF_V2_QUERY_ENVELOPE_V1=true` 还要求已有 actor-owned session 和 active release。`FF_V2_GOAL_ROUTING_V1=true` 启用 QR-08 目标边界，`FF_V2_AUTHORIZED_SCOPE_GRANT=true` 才允许它签发请求级 Grant。`FF_V2_AUTHORIZED_RESOURCE_ROUTING=true` 还要求动态 KB 目录、QueryEnvelope、Goal Routing、RoutePlan 和 ScopeGrant 全部开启；它会把 knowledge Goal 直接切到多资源 Primary 检索，设为 `false` 并重启 API 即恢复单 KB Legacy 路径。release 只能由人工/CI 在仓库根运行 `python scripts/release/snapshot.py --notes "QR verification"` 生成；修改开关或 release 后必须重启 API。`EMBEDDING_API_KEY`/`GLM_API_KEY`/`DB_*`/`PERSISTENCE_BACKEND=sqlite` 激活真实组件。
+
+**知识库请求级 Release 固定（Batch 5，2026-08-16）：**
+`FF_V2_KNOWLEDGE_BASE_SNAPSHOT_PINNING=true` 后，聊天主链在 ScopeGrant 之后只读取授权 KB，
+并在一个 SQLite 一致性事务中捕获活动 Release 快照。资源选择、Answer、Retrieval 和 Planner
+沿同一快照工作；检索只打开该快照指定的不可变文档集合和 table-fact descriptor，不会在请求
+中途再次读取 active pointer，也不会回退 `kb_default`。多 KB 任一 Release/产物失败会拒绝整次
+请求。Trace 仅记录 `resource.catalog.snapshot.bound` 的 ref/hash/count，State 仅存 ArtifactRef；
+KB ID、Profile、物理 collection 和事实载荷不进入普通 Trace/SSE。
+
+该开关依赖 SQLite、`FF_V2_KNOWLEDGE_BASE_RELEASE_PIPELINE`、QueryEnvelope、Goal/RoutePlan、
+ScopeGrant、动态 KB 目录和授权资源路由，缺一项均拒绝启动。根 `.env` 表示本机全功能验证意图，
+当前值为 `true`，但当前默认数据库的现有 KB 仍是 legacy 且没有活动 Release；因此重启 API 后，
+这些 KB 的知识请求会按设计 fail closed。这不是生产切流批准。必须先逐库完成 baseline、重建
+不可变索引、人工批准 Profile、构建并激活 Release。紧急回滚设该开关为 `false` 并重启 API，
+恢复旧检索路径且不删除任何版本数据。
+
+**Batch 6 实时安全与 Citation 复现（2026-08-16）：** pinning 开启时强制走 governed Document
+Primary，并在打开固定索引前、ToolResult 进入 Evidence 前、最终 Citation/AnswerView 被消费前
+各执行一次同一 AccessGuard。Guard 使用请求的确切登录会话和服务端冻结的 source/KB/document
+关系，撤权、会话撤销、tombstone、KB/文档 emergency 或读取异常都会在首个 AnswerDelta、
+Citation 和消息持久化前整次拒绝；活动 Release 的普通切换不会刷新或打断请求。chunk 必须属于
+固定 DocumentIndex 的 `chunk_ids`，table-fact 必须来自固定 TableFact artifact。完整 lineage 只写
+私有 `private_server_citation_catalogs`（Alembic `20260816_0026`，至少保留 360 天，update/delete
+受触发器禁止），公开 SSE、Citation 与 Evidence 观测 DTO 不变。
 
 **知识库运行态控制台:** `FF_V2_KB_RUNTIME_CONSOLE=true` 后，
 `/admin/knowledge-bases` 只读取 `GET /api/admin/knowledge-bases/runtime`。
@@ -953,3 +1028,100 @@ SSE、Execution、Evidence、Analysis 和 Delivery 合同不变。`.env.example`
 `scripts/smoke/query_understanding_brain_v1.py`，只输出 case ID、action、Goal、reason、
 延迟和状态。它不打印 query、密钥或 provider 原始响应，也不恢复已删除的 Shadow、
 Comparison、Canary 或模型实验平台。
+
+# 知识库 Release 原子切换与 legacy baseline（Batch 4，2026-08-16）
+
+Batch 4 建立的是离线控制面，不接 Container、聊天、检索或真实请求流量。
+
+完整 Release 的切换链为：
+
+```text
+ready KnowledgeBaseRelease
+  -> Batch 3 validator 重开不可变物理产物
+  -> BEGIN IMMEDIATE 重读 KB / 五类引用 / manifest / Document / Revision
+  -> expected active pointer + expected row_version CAS
+  -> pointer + migration state + row_version + ActivationEvent + safe audit 原子提交
+```
+
+两个并发候选最多一个成功。失败不会留下孤立事件、审计或部分指针更新。回滚复用同一条
+链，只是把目标换成已有成功激活历史的 ready Release；它仍会重验当前授权、tombstone、
+emergency 和产物完整性，不会修改历史 Release。请求自报的 actor ID 不是权限证明，应用服务
+要求可信 action-aware authorizer 后才会读取 Release 或验证产物。
+
+旧知识库内容导入使用两步命令：先逐库只读 `validate` 生成带 `plan_hash` 的计划，再由人工审阅
+后显式 `apply`。apply 只落 Document、Revision 1 和 ContentVersion 1，保留期至少 360 天；不
+复制旧向量/TableFact，不生成画像或 Release，不移动活动指针，也不把 KB 标成 release-v1。
+源 job、raw hash、KB row version 或部分 v1 lineage 发生任何漂移时整库拒绝。没有自动写全部
+知识库的模式。已经完整提交的 exact plan 重放是例外：系统精确回读已冻结的 ContentVersion、
+Document 和 Revision 后返回原结果，不要求后续仍在演进的 legacy raw 保持不变。
+
+实际索引/ProfileIndex 产物在 SQLite 写事务前重开，因为文件系统与数据库无法组成一个事务；
+控制面依赖内容寻址、publish-if-absent 存储保证物理产物不可变，并在事务内再次验证全部数据库
+绑定与可变安全状态。运维不得绕过不可变发布器改写候选产物。
+
+2026-08-16 的本地只读审计显示：`PP`、`xlsx`、`xls和xlsx`、`知识库` 仅具备内容基线候选
+资格；`kb1`、`pdf` 因原文/job/hash 漂移阻断；`smoke`、`word` 已删除且为空。所有库仍缺
+可验证的 v1 索引产物和人工批准画像，因此当前没有任何真实 KB 可组成或激活完整 Release。
+逐库证据见 `docs/migration/2026-08-16-knowledge-base-baseline-eligibility.md`。
+
+# 知识库保留、GC 候选与恢复（Batch 7B，2026-08-16）
+
+Batch 7B 冻结 360 天保留策略和 RPO 24 小时 / RTO 4 小时恢复合同。GC 默认只做 dry-run；
+执行前会在临时计划对应的数据库事务中重验完整 Release binding、活动状态、请求保留窗口、
+未完成任务以及 Release、Activation、Evidence、私有 Citation 等引用。当前没有生产硬删除
+collector，所有回执都结构化固定为 `physical_deletion_performed=false`。真正硬删必须经过后续
+GC reservation/fence Gate，不能把候选或 collector 零删除确认当作已清理。
+
+备份集合、恢复顺序、完整性/Alembic/活动 Release/私有 Citation replay 检查和演练记录模板见
+[`docs/runbooks/knowledge_base_backup_recovery_v1.md`](../runbooks/knowledge_base_backup_recovery_v1.md)。
+
+# 授权语义自动选库与跨库融合（功能实现，2026-08-18）
+
+当前已经实现一条默认关闭的语义自动选库主链；它复用现有聊天入口，不是 Shadow、Comparison、
+Canary 或第二条 RAG 管线：
+
+```text
+QueryEnvelope / RoutePlan / AuthorizedScopeGrant
+  -> 请求级 AuthorizedKnowledgeBaseCatalogSnapshot
+  -> 同一 ready ProfileIndex 中的人工批准安全画像
+  -> 授权/scoped 子集内语义召回（最多 3）
+  -> 多候选时一次结构化重排
+  -> AuthorizedResourceSelector 生成唯一 ResourceSelectionPlan
+  -> AnswerService 按固定 SnapshotRef 并行检索（并发最多 3）
+  -> 库内 rank 的 RRF(k=60)
+  -> 一个 EvidencePack / 一个 canonical Citation 映射
+  -> 现有 ResourceSelectionTrace / SSE / ChatEvidencePanel
+```
+
+Profile 语义索引只含逻辑 KB/Profile ID 与 hash、名称、描述、路由词、业务域和实体类型；不含知识
+正文、ACL 细节、物理 collection/backend ref、数据库 URL 或凭据。运行时必须重开请求固定的同一
+`profile_index_version_id`，并逐项匹配 Snapshot 中的 `(kb_id, profile_version_id)`。语义召回的
+allowlist 来自当前 ScopeGrant；`scoped` 还要先与用户显式 ID 求交，并把同一个交集同时交给语义
+召回和最终 selector。未授权或 scoped 之外的 Profile 不能进入重排、检索或普通 Trace。
+
+零候选产生 typed `no_candidate`；单候选不调用模型；多候选只调用一次专用结构化重排器。模型
+只能返回候选集内 KB、0–1 confidence、有限 matched needs 和受控 reason codes。Profile artifact、
+embedding provider、重排模型或严格 JSON 校验任一不可用时整次语义选择 fail closed，不在 flag-on
+路径静默退回词法排序。
+
+选中的每个 KB 只消费请求固定的 Release/Snapshot 引用。跨库融合只比较各库从 1 开始的本地
+rank，不比较不同索引的 cosine/raw score；Evidence 去重身份保留 KB、Release、内容/索引版本、
+Document/Revision、source kind、chunk/fact 与 content hash。任一 pinned KB 失败时在生成和 Citation
+之前整单拒绝。成功时仍由已有 Evidence 产生唯一 Citation 投影，前端不二次拼装。
+
+公共事件没有新增字段。已有 `ResourceSelectionTrace` 已能安全展示 selected/searched/hit/failed
+状态、已授权资源名称、有限计数和原因码；Vue 对话设置默认“自动选择（推荐）”，并保留 scoped 与
+all-authorized 高级范围。公开投影不包含隐藏候选、Profile hash、Release/artifact lineage、物理引用、
+URL、token 或客户正文。
+
+开关为 `FF_V2_KNOWLEDGE_BASE_SEMANTIC_ROUTING_V1`，代码默认、仓库 `.env` 与 example 面均为
+`false`；`application.local.yaml` 的 `true` 只是本地审计意图镜像，不会单独启用。启用前必须同时
+具备 authorized resource routing、KB Release pipeline、request snapshot pinning、ready 共享语义
+ProfileIndex、匹配的 embedding provider 和专用结构化重排 provider。Container 在启动时固定这些
+依赖，修改配置后必须重启 API。关闭开关并重启会恢复原词法资源选择，ScopeGrant、Evidence、
+Citation 和 SSE 合同不变。
+
+当前状态是“功能实现、默认关闭、未生产切流”。开发验证只使用两个合成 approved
+Profile/Release/Snapshot 和 fake provider；第二个真实 KB、真实模型校准、回滚/撤权/故障演练、
+Shadow/Canary、压力测试、全量冻结评测和生产发布 Gate 均属于后续独立计划。完整决策见
+[`docs/decisions/2026-08-18-authorized-semantic-kb-routing-v1.md`](../decisions/2026-08-18-authorized-semantic-kb-routing-v1.md)。

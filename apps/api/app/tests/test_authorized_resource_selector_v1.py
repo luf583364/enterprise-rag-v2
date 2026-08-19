@@ -2,6 +2,8 @@ import pytest
 from pydantic import ValidationError
 
 from app.domain.agent_run.resource_selection import (
+    AUTHORIZED_RESOURCE_SEMANTIC_SELECTOR_VERSION,
+    AuthorizedResourceRankSeed,
     AuthorizedResourceSelector,
     ResourceDescriptor,
     ResourceSelectionError,
@@ -43,8 +45,10 @@ def _select(
     descriptors: tuple[ResourceDescriptor, ...],
     signals: ResourceSelectionSignals | None = None,
     max_selected: int = 3,
+    selector_version: str | None = None,
+    ranked_candidates: tuple[AuthorizedResourceRankSeed, ...] | None = None,
 ) -> ResourceSelectionPlan:
-    return AuthorizedResourceSelector().select(
+    values = dict(
         request_id="req-1",
         trace_id="req-1",
         route_plan_id="route-1",
@@ -58,6 +62,11 @@ def _select(
         signals=signals or ResourceSelectionSignals(),
         max_selected=max_selected,
     )
+    if selector_version is not None:
+        values["selector_version"] = selector_version
+    if ranked_candidates is not None:
+        values["ranked_candidates"] = ranked_candidates
+    return AuthorizedResourceSelector().select(**values)
 
 
 def test_contracts_are_frozen_and_reject_unknown_fields() -> None:
@@ -202,3 +211,82 @@ def test_requested_scope_must_already_be_authorized() -> None:
             hard_scope_applied=True,
             descriptors=(_descriptor("kb-allowed", name="允许资源"),),
         )
+
+
+def test_semantic_rank_seeds_still_use_the_authorized_selector_as_plan_authority() -> None:
+    plan = _select(
+        authorized_resource_ids=("kb-hr", "kb-procurement"),
+        descriptors=(
+            _descriptor("kb-hr", name="人事"),
+            _descriptor("kb-procurement", name="采购"),
+        ),
+        selector_version=AUTHORIZED_RESOURCE_SEMANTIC_SELECTOR_VERSION,
+        ranked_candidates=(
+            AuthorizedResourceRankSeed(
+                resource_id="kb-procurement",
+                score=900_000,
+                reason_codes=("SEMANTIC_PRIMARY",),
+            ),
+            AuthorizedResourceRankSeed(
+                resource_id="kb-hr",
+                score=600_000,
+                reason_codes=("SEMANTIC_RELATED",),
+            ),
+        ),
+    )
+
+    assert plan.selector_version == AUTHORIZED_RESOURCE_SEMANTIC_SELECTOR_VERSION
+    assert plan.selected_resource_ids == ("kb-procurement", "kb-hr")
+    assert plan.selection_plan_id.startswith("resource-selection-")
+
+
+def test_semantic_rank_seed_cannot_escape_the_authorized_scope() -> None:
+    with pytest.raises(ResourceSelectionError, match="RESOURCE_SELECTION_RANK_OUT_OF_BOUNDS"):
+        _select(
+            authorized_resource_ids=("kb-hr", "kb-procurement"),
+            descriptors=(
+                _descriptor("kb-hr", name="人事"),
+                _descriptor("kb-procurement", name="采购"),
+            ),
+            selector_version=AUTHORIZED_RESOURCE_SEMANTIC_SELECTOR_VERSION,
+            ranked_candidates=(
+                AuthorizedResourceRankSeed(
+                    resource_id="kb-hidden",
+                    score=1_000_000,
+                    reason_codes=("SEMANTIC_PRIMARY",),
+                ),
+            ),
+        )
+
+
+def test_semantic_selector_version_and_rank_seed_are_bound_into_plan_identity() -> None:
+    descriptors = (_descriptor("kb-hr", name="人事"),)
+    common = {
+        "authorized_resource_ids": ("kb-hr",),
+        "descriptors": descriptors,
+        "selector_version": AUTHORIZED_RESOURCE_SEMANTIC_SELECTOR_VERSION,
+    }
+
+    first = _select(
+        **common,
+        ranked_candidates=(
+            AuthorizedResourceRankSeed(
+                resource_id="kb-hr",
+                score=900_000,
+                reason_codes=("SEMANTIC_PRIMARY",),
+            ),
+        ),
+    )
+    second = _select(
+        **common,
+        ranked_candidates=(
+            AuthorizedResourceRankSeed(
+                resource_id="kb-hr",
+                score=800_000,
+                reason_codes=("SEMANTIC_PRIMARY",),
+            ),
+        ),
+    )
+
+    assert first.selection_plan_id != second.selection_plan_id
+    assert first.plan_hash != second.plan_hash

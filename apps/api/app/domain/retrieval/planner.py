@@ -15,7 +15,13 @@ import re
 from collections.abc import Callable
 from dataclasses import dataclass
 
-from app.domain.retrieval.evidence import EvidenceItem, EvidencePack
+from app.domain.knowledge_base.documents import ContentVersionManifestItem
+from app.domain.knowledge_base.snapshots import KnowledgeBaseSnapshotRef
+from app.domain.retrieval.evidence import (
+    EvidenceItem,
+    EvidencePack,
+    KnowledgeBaseEvidenceLineageV1,
+)
 from app.domain.retrieval.identifiers import MAX_IDENTIFIER_MATCHES
 from app.domain.table_facts.models import TableFact
 from app.domain.table_facts.repository import TableFactRepository
@@ -47,6 +53,7 @@ class RetrievalPlanner:
         index_binding_resolver: (Callable[[str | None], RetrievalIndexBinding] | None) = None,
         is_file_enabled: Callable[[str, str], bool] | None = None,
         identifier_hybrid_enabled: bool = False,
+        require_pinned_artifacts: bool = False,
     ) -> None:
         if collection_resolver is not None and index_binding_resolver is not None:
             raise ValueError("configure one retrieval index resolver")
@@ -57,6 +64,7 @@ class RetrievalPlanner:
         self._index_binding_resolver = index_binding_resolver
         self._is_file_enabled = is_file_enabled or (lambda _kb_id, _file_id: True)
         self._identifier_hybrid_enabled = identifier_hybrid_enabled
+        self._require_pinned_artifacts = require_pinned_artifacts
 
     def plan(
         self,
@@ -66,54 +74,163 @@ class RetrievalPlanner:
         company: str | None = None,
         top_k: int = 5,
         metadata_filter: dict[str, object] | None = None,
+        index_binding: RetrievalIndexBinding | None = None,
+        document_chunk_ids: tuple[str, ...] | None = None,
+        table_facts: tuple[TableFact, ...] | None = None,
+        snapshot_ref: KnowledgeBaseSnapshotRef | None = None,
+        content_version_manifest: tuple[ContentVersionManifestItem, ...] | None = None,
     ) -> EvidencePack:
-        detected = company or self._detect_company(query, kb_id)
+        pinned_inputs = (
+            index_binding,
+            document_chunk_ids,
+            table_facts,
+            snapshot_ref,
+            content_version_manifest,
+        )
+        if any(item is not None for item in pinned_inputs) and not all(
+            item is not None for item in pinned_inputs
+        ):
+            raise ValueError(
+                "pinned document, table-fact, snapshot and manifest artifacts "
+                "must be supplied together"
+            )
+        if self._require_pinned_artifacts and index_binding is None:
+            raise ValueError("pinned retrieval artifacts are required")
+        pinned = index_binding is not None
+        candidate_facts = tuple(table_facts or ()) if pinned else ()
+        manifest_by_document: dict[str, ContentVersionManifestItem] = {}
+        if pinned:
+            assert snapshot_ref is not None
+            assert content_version_manifest is not None
+            assert index_binding is not None
+            assert document_chunk_ids is not None
+            if (
+                snapshot_ref.kb_id != kb_id
+                or snapshot_ref.content_version_id == ""
+                or index_binding.index_version != snapshot_ref.document_index_version_id
+            ):
+                raise ValueError("pinned evidence lineage binding mismatch")
+            manifest_by_document = {item.document_id: item for item in content_version_manifest}
+            if (
+                document_chunk_ids != tuple(sorted(set(document_chunk_ids)))
+                or len(manifest_by_document) != len(content_version_manifest)
+                or any(not item.enabled for item in content_version_manifest)
+                or any(
+                    fact.kb_id != kb_id or fact.file_id not in manifest_by_document
+                    for fact in candidate_facts
+                )
+            ):
+                raise ValueError("pinned evidence lineage binding mismatch")
+        detected = company or self._detect_company(
+            query,
+            kb_id,
+            facts=candidate_facts if pinned else None,
+        )
 
         items: list[EvidenceItem] = []
         table_fact_hits = 0
         if detected and not metadata_filter:
-            facts = [
-                fact
-                for fact in self._repo.query_by_company(kb_id, detected)
-                if self._is_file_enabled(fact.kb_id, fact.file_id)
-            ]
-            items.extend(_evidence_from_fact(f) for f in facts)
+            facts = (
+                [
+                    fact
+                    for fact in candidate_facts
+                    if fact.company == detected
+                    and fact.product_model
+                    and self._fact_is_available(fact, kb_id)
+                ]
+                if pinned
+                else [
+                    fact
+                    for fact in self._repo.query_by_company(kb_id, detected)
+                    if self._fact_is_available(fact, kb_id)
+                ]
+            )
+            items.extend(
+                _evidence_from_fact(
+                    fact,
+                    lineage=(
+                        _lineage_for_document(
+                            snapshot_ref,
+                            manifest_by_document,
+                            document_id=fact.file_id,
+                            source_kind="table_fact",
+                            table_fact_index_version_id=(snapshot_ref.table_fact_index_version_id),
+                            table_fact_id=fact.fact_id,
+                        )
+                        if snapshot_ref is not None
+                        else None
+                    ),
+                )
+                for fact in facts
+            )
             table_fact_hits = len(facts)
 
         where: dict[str, object] = {"kb_id": kb_id, "enabled": True}
         where.update(_validated_metadata_filter(metadata_filter))
-        index_binding = self._resolve_index_binding(kb_id)
+        resolved_index_binding = index_binding or self._resolve_index_binding(kb_id)
         exact: list[ScoredRecord] = []
         if self._identifier_hybrid_enabled:
-            exact = self._vector.query_identifiers(
-                index_binding.collection,
-                query,
-                top_k=max(top_k, MAX_IDENTIFIER_MATCHES),
-                where=where,
+            exact = self._available_records(
+                self._vector.query_identifiers(
+                    resolved_index_binding.collection,
+                    query,
+                    top_k=max(top_k, MAX_IDENTIFIER_MATCHES),
+                    where=where,
+                ),
+                kb_id,
+                strict_identity=pinned,
             )
             exact.sort(key=_identifier_source_order_key)
-        scored = exact or self._vector.query(
-            index_binding.collection,
-            query,
-            top_k=top_k,
-            where=where,
+        scored = exact or self._available_records(
+            self._vector.query(
+                resolved_index_binding.collection,
+                query,
+                top_k=top_k,
+                where=where,
+            ),
+            kb_id,
+            strict_identity=pinned,
         )
-        items.extend(_evidence_from_chunk(s) for s in scored)
+        if pinned:
+            allowed_chunk_ids = set(document_chunk_ids or ())
+            if any(item.record.id not in allowed_chunk_ids for item in scored):
+                raise ValueError("pinned evidence chunk is outside the document index artifact")
+        items.extend(
+            _evidence_from_chunk(
+                item,
+                lineage=(
+                    _lineage_for_scored_record(
+                        snapshot_ref,
+                        manifest_by_document,
+                        item,
+                    )
+                    if snapshot_ref is not None
+                    else None
+                ),
+            )
+            for item in scored
+        )
 
         return EvidencePack(
             query=query,
-            index_version=index_binding.index_version,
+            index_version=resolved_index_binding.index_version,
             items=items,
             table_fact_hits=table_fact_hits,
             vector_hits=len(scored),
             detected_company=detected,
         )
 
-    def _detect_company(self, query: str, kb_id: str) -> str | None:
+    def _detect_company(
+        self,
+        query: str,
+        kb_id: str,
+        *,
+        facts: tuple[TableFact, ...] | None = None,
+    ) -> str | None:
         companies = {
             fact.company
-            for fact in self._repo.all(kb_id)
-            if fact.company and self._is_file_enabled(fact.kb_id, fact.file_id)
+            for fact in (facts if facts is not None else tuple(self._repo.all(kb_id)))
+            if fact.company and self._fact_is_available(fact, kb_id)
         }
         # longest match first so "宝武碳业" wins over a substring "宝武"
         for company in sorted(companies, key=len, reverse=True):
@@ -134,6 +251,48 @@ class RetrievalPlanner:
             index_version=None,
         )
 
+    def _available_records(
+        self,
+        records: list[ScoredRecord],
+        requested_kb_id: str,
+        *,
+        strict_identity: bool = False,
+    ) -> list[ScoredRecord]:
+        """Recheck mutable document availability after backend retrieval.
+
+        Vector metadata is only a stale, derived hint.  A tombstone or emergency
+        disable committed after indexing must therefore win even while the old
+        vector remains physically present and still carries ``enabled=true``.
+        Missing or cross-KB identity is denied before the callback is invoked.
+        Callback failures deliberately propagate so governed callers fail closed.
+        """
+
+        available: list[ScoredRecord] = []
+        for item in records:
+            metadata = item.record.metadata
+            kb_id = metadata.get("kb_id")
+            file_id = metadata.get("file_id")
+            if not isinstance(kb_id, str) or not isinstance(file_id, str):
+                if strict_identity:
+                    raise ValueError("pinned evidence lineage binding mismatch")
+                continue
+            if kb_id != requested_kb_id or not file_id.strip():
+                if strict_identity:
+                    raise ValueError("pinned evidence lineage binding mismatch")
+                continue
+            if self._is_file_enabled(kb_id, file_id) is True:
+                available.append(item)
+        return available
+
+    def _fact_is_available(self, fact: TableFact, requested_kb_id: str) -> bool:
+        if (
+            fact.kb_id != requested_kb_id
+            or not isinstance(fact.file_id, str)
+            or not fact.file_id.strip()
+        ):
+            return False
+        return self._is_file_enabled(fact.kb_id, fact.file_id) is True
+
 
 _ALLOWED_METADATA_FILTERS = {
     "product_master_id",
@@ -150,9 +309,7 @@ def _identifier_source_order_key(item: ScoredRecord) -> tuple[object, ...]:
     """Keep equally exact structured matches in deterministic source-row order."""
 
     metadata = item.record.metadata
-    source_row = str(
-        metadata.get("row_id") or metadata.get("source_span") or item.record.id
-    )
+    source_row = str(metadata.get("row_id") or metadata.get("source_span") or item.record.id)
     return (
         -item.score,
         str(metadata.get("file_id") or ""),
@@ -179,7 +336,11 @@ def _validated_metadata_filter(value: dict[str, object] | None) -> dict[str, obj
     return {key: item for key, item in value.items() if item is not None}
 
 
-def _evidence_from_fact(fact: TableFact) -> EvidenceItem:
+def _evidence_from_fact(
+    fact: TableFact,
+    *,
+    lineage: KnowledgeBaseEvidenceLineageV1 | None = None,
+) -> EvidenceItem:
     # row_text carries the *complete* row (型号 + 牌号 + all spec columns);
     # product_model/specification alone drop 牌号, which then never reaches the
     # generator or the citation preview. Prefer row_text; fall back to the
@@ -201,10 +362,16 @@ def _evidence_from_fact(fact: TableFact) -> EvidenceItem:
         table_id=fact.table_id,
         row_id=fact.row_id,
         source_span=fact.source_span,
+        index_version=(lineage.document_index_version_id if lineage is not None else None),
+        knowledge_base_lineage=lineage,
     )
 
 
-def _evidence_from_chunk(scored: ScoredRecord) -> EvidenceItem:
+def _evidence_from_chunk(
+    scored: ScoredRecord,
+    *,
+    lineage: KnowledgeBaseEvidenceLineageV1 | None = None,
+) -> EvidenceItem:
     meta = scored.record.metadata
     return EvidenceItem(
         text=scored.record.text,
@@ -219,4 +386,64 @@ def _evidence_from_chunk(scored: ScoredRecord) -> EvidenceItem:
         table_id=meta.get("table_id"),
         row_id=meta.get("row_id"),
         source_span=meta.get("source_span"),
+        index_version=(lineage.document_index_version_id if lineage is not None else None),
+        knowledge_base_lineage=lineage,
+    )
+
+
+def _lineage_for_scored_record(
+    snapshot_ref: KnowledgeBaseSnapshotRef,
+    manifest_by_document: dict[str, ContentVersionManifestItem],
+    scored: ScoredRecord,
+) -> KnowledgeBaseEvidenceLineageV1:
+    metadata = scored.record.metadata
+    document_id = metadata.get("document_id")
+    file_id = metadata.get("file_id")
+    item = manifest_by_document.get(str(document_id or ""))
+    if (
+        not isinstance(document_id, str)
+        or not isinstance(file_id, str)
+        or document_id != file_id
+        or item is None
+        or metadata.get("kb_id") != snapshot_ref.kb_id
+        or metadata.get("revision_id") != item.revision_id
+        or metadata.get("revision_content_hash") != item.content_hash
+        or metadata.get("content_version_id") != snapshot_ref.content_version_id
+        or not scored.record.id.strip()
+    ):
+        raise ValueError("pinned evidence lineage binding mismatch")
+    return _lineage_for_document(
+        snapshot_ref,
+        manifest_by_document,
+        document_id=document_id,
+        source_kind="chunk",
+        chunk_id=scored.record.id,
+    )
+
+
+def _lineage_for_document(
+    snapshot_ref: KnowledgeBaseSnapshotRef,
+    manifest_by_document: dict[str, ContentVersionManifestItem],
+    *,
+    document_id: str,
+    source_kind: str,
+    chunk_id: str | None = None,
+    table_fact_index_version_id: str | None = None,
+    table_fact_id: str | None = None,
+) -> KnowledgeBaseEvidenceLineageV1:
+    item = manifest_by_document.get(document_id)
+    if item is None:
+        raise ValueError("pinned evidence lineage binding mismatch")
+    return KnowledgeBaseEvidenceLineageV1(
+        source_kind=source_kind,
+        kb_id=snapshot_ref.kb_id,
+        kb_release_id=snapshot_ref.release_id,
+        content_version_id=snapshot_ref.content_version_id,
+        document_index_version_id=snapshot_ref.document_index_version_id,
+        document_id=item.document_id,
+        document_revision_id=item.revision_id,
+        chunk_id=chunk_id,
+        table_fact_index_version_id=table_fact_index_version_id,
+        table_fact_id=table_fact_id,
+        content_hash=item.content_hash,
     )

@@ -14,6 +14,14 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 # repo root = enterprise-rag-v2/ (this file is apps/api/app/core/config.py)
 _REPO_ROOT = Path(__file__).resolve().parents[4]
+PLACEHOLDER_API_KEY = "change_me"
+
+
+def deployment_api_key_configured(value: object) -> bool:
+    """One SSOT for enabling the legacy deployment-admin compatibility seam."""
+
+    normalized = str(value or "").strip()
+    return bool(normalized and normalized != PLACEHOLDER_API_KEY)
 
 
 class FeatureFlags(BaseSettings):
@@ -24,6 +32,10 @@ class FeatureFlags(BaseSettings):
     )
 
     chat_api: bool = False
+    # Actor/session-bound temporary file analysis for chat. Uploads are parsed
+    # into bounded untrusted model context; disabling it refuses attachment
+    # uploads/references without changing ordinary text chat.
+    chat_attachments_v1: bool = False
     context: bool = False
     # Shared top-level conversation context. Kept separate from the existing
     # context flag so the RAG compatibility rollout can be reversed alone.
@@ -55,6 +67,17 @@ class FeatureFlags(BaseSettings):
     # Batch 04 VAS-only inline/report delivery planning.
     agent_run_delivery: bool = False
     table_facts: bool = False
+    # Immutable KB Revision/ContentVersion/ChangeJob management path. It
+    # requires SQLite at the current schema head and only records governed
+    # control-plane metadata; disabling it restores the legacy write path.
+    knowledge_base_release_pipeline: bool = False
+    # Request-local KB Release snapshot pinning. It requires the immutable
+    # release pipeline and governed Query Routing/Scope/Resource seams; off
+    # keeps the existing active-index resolution and legacy fallback path.
+    knowledge_base_snapshot_pinning: bool = False
+    # Authorized Profile semantic routing. It requires release snapshots and
+    # the existing authorized resource seam; off preserves lexical selection.
+    knowledge_base_semantic_routing_v1: bool = False
     # Exact model/grade/standard identifiers supplement semantic retrieval.
     # Off restores the previous vector-only candidate ordering.
     identifier_hybrid_retrieval: bool = False

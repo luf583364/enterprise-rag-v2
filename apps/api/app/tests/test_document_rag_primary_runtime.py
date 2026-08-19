@@ -89,10 +89,7 @@ def test_document_primary_omits_raw_canonical_summary_when_table_is_available() 
     now = datetime.now(UTC)
     items = [
         EvidenceItem(
-            text=(
-                "headers: 成交方式 / 数量\n"
-                f"row: 成交方式=FOB宁波; 数量={quantity}"
-            ),
+            text=(f"headers: 成交方式 / 数量\nrow: 成交方式=FOB宁波; 数量={quantity}"),
             score=0.94,
             source_type="chunk",
             kb_id="kb_default",

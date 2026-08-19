@@ -169,6 +169,7 @@ def test_showcase_cleanup_rejects_ordinary_accounts() -> None:
     with pytest.raises(RuntimeError, match="must start with 'showcase_'"):
         cleanup.showcase_username_from_environment({"SHOWCASE_USERNAME": "admin"})
 
-    assert cleanup.showcase_username_from_environment(
-        {"SHOWCASE_USERNAME": " Showcase_Record_01 "}
-    ) == "showcase_record_01"
+    assert (
+        cleanup.showcase_username_from_environment({"SHOWCASE_USERNAME": " Showcase_Record_01 "})
+        == "showcase_record_01"
+    )

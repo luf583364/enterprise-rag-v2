@@ -48,6 +48,8 @@ api:
 
 feature_flags:
   chat_api: false
+  # 聊天附件安全模板默认关闭；启用时依赖归属会话、QueryEnvelope、SQLite 和解析/OCR Provider，仅允许当前用户当前会话访问，图片可能发送到所配 OCR Provider。
+  chat_attachments_v1: false
   context: false
   shared_context_tool: false
   conversation_memory_actions: false
@@ -61,6 +63,12 @@ feature_flags:
   verified_snapshot: false
   agent_run_delivery: false
   table_facts: false
+  # 知识库不可变版本管理；依赖 SQLite 0026 与内容寻址原文，不读取客户业务数据，关闭后恢复旧管理写路径。
+  knowledge_base_release_pipeline: false
+  # 请求级知识库 Release 快照固定；依赖 SQLite 0026、已激活的 release_v1、Release 管线与受治理路由授权链，仅读取已授权知识库版本引用，安全模板默认关闭，关闭后恢复活动索引解析兼容路径。
+  knowledge_base_snapshot_pinning: false
+  # 授权安全画像语义选库；依赖 Release 管线、请求快照和授权资源路由，仅缩小授权范围，安全模板默认关闭，关闭后恢复词法选择。
+  knowledge_base_semantic_routing_v1: false
   identifier_hybrid_retrieval: false
   # Markdown 结构化摄取；安全模板默认关闭，不读取客户数据，关闭后使用旧 TextParser。
   markdown_structural_ingestion: false
@@ -71,10 +79,6 @@ feature_flags:
   # 按需 GLM-OCR；仅处理扫描件、图片和被 text-first 判定为低质量的页面，密钥由私有环境提供，安全模板默认关闭。
   glm_ocr_ingestion: false
   db: false
-  # PDF 页眉页脚噪声治理；依赖文本坐标且仅影响重建后的索引，安全模板默认关闭。
-  pdf_layout_noise_filter: false
-  # 按需 GLM-OCR；仅处理扫描件、图片和被 text-first 判定为低质量的页面，密钥由私有环境提供，安全模板默认关闭。
-  glm_ocr_ingestion: false
   table_presentation_v1: false
   driver_waybill_lookup_v1: false
   compact_date_range_v1: false

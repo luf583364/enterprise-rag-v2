@@ -98,3 +98,19 @@ $py="E:\TraeWorkStation\.venv\Scripts\python.exe"
 ```
 
 门禁包含：固定文件 hash、严格 schema、敏感内容拒绝、16 个能力形态、单次记忆、来源读取上限、guard node 可解析、训练集 exact/normalized/Jaccard 隔离，以及全部真实行为守卫。更新 catalogue 与固定 hash 必须由 owner 审核。
+
+## Knowledge Base Release/Snapshot v1 冻结门禁
+
+`knowledge_base_release_snapshot_acceptance_v1.jsonl` 冻结 12 个离线合同场景，
+覆盖不可变 Revision/Release 候选、并发激活、请求级版本固定、多知识库授权、
+实时撤权与下线、Citation 来源链、Analysis/Delivery 边界、重试收窄，以及
+Flag-off 兼容和 Flag-on 禁止旧索引回退。目录仅保存合成场景名和 pytest 守卫
+位置，不保存 query、原文、物理 collection、backend ref 或模型输出。
+
+单独运行：
+
+```powershell
+pytest tests/evaluation/test_knowledge_base_release_snapshot_acceptance_v1.py -q
+```
+
+目录 hash、场景集合和守卫绑定均为 Owner 最终验收门禁；修改时必须同步审阅。

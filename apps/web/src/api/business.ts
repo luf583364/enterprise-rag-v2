@@ -91,6 +91,8 @@ export interface BusinessTurnRequest {
   resourceIds?: string[];
   /** Legacy single-resource projection. Prefer resourceIds. */
   kbId?: string | null;
+  /** Opaque, session-scoped references returned by the chat attachment API. */
+  attachmentRefs?: string[];
 }
 
 export interface BusinessTurnOptions {
@@ -142,6 +144,7 @@ async function runChatTurn(
         kb_id: resourceScope.legacyKbId,
         stream: true,
         workspace_mode: workspacePreference(request.routingPreference),
+        attachment_refs: request.attachmentRefs ?? [],
       },
       {
         apiKey: options.apiKey,

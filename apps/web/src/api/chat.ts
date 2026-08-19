@@ -1,6 +1,10 @@
 import type { ChatEvent, ChatRequest, ChatResponse } from "@/types/events";
 import { SseParser } from "@/utils/sseParser";
 
+export type ChatRequestWithAttachments = ChatRequest & {
+  attachment_refs?: string[];
+};
+
 export interface StreamChatOptions {
   apiKey?: string;
   signal?: AbortSignal;
@@ -22,7 +26,7 @@ export class ChatApiError extends Error {
 }
 
 export async function streamChat(
-  request: ChatRequest,
+  request: ChatRequestWithAttachments,
   options: StreamChatOptions,
 ): Promise<StreamChatResult> {
   const response = await fetch("/api/chat", {
@@ -66,7 +70,7 @@ export async function streamChat(
   }
 }
 
-export async function postChat(request: ChatRequest): Promise<ChatResponse> {
+export async function postChat(request: ChatRequestWithAttachments): Promise<ChatResponse> {
   const response = await fetch("/api/chat", {
     method: "POST",
     headers: {

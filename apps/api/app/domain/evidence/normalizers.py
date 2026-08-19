@@ -144,6 +144,7 @@ class DocumentExcerptsNormalizer:
                     source_span=excerpt.source_span,
                     retrieval_score=excerpt.retrieval_score,
                     embedding_fingerprint=payload.embedding_fingerprint,
+                    knowledge_base_lineage=excerpt.knowledge_base_lineage,
                 ),
                 item_identity=excerpt.excerpt_id,
                 normalizer_key=self.key,

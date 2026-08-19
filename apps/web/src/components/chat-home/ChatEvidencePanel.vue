@@ -101,9 +101,11 @@ const selectionReason = computed(() => {
   }
   return "选择过程受授权边界与检索预算约束";
 });
-const isDatabaseRoute = computed(() => props.trace.route?.route === "db");
-const hasAnswerOutput = computed(() =>
-  Boolean(props.latestAssistant?.content.trim() || props.latestAssistant?.table),
+const isDatabaseRoute = computed(
+  () =>
+    props.trace.route?.route === "db" ||
+    props.latestAssistant?.business?.capability === "business_lookup" ||
+    citations.value.some((item) => item.source_type === "db_row"),
 );
 const panelIsStreaming = computed(
   () => props.isStreaming && props.latestAssistant?.status === "streaming",
@@ -121,8 +123,15 @@ const terminalFailure = computed(
       props.latestAssistant?.business?.status ?? "",
     ),
 );
+const terminalSuccess = computed(
+  () =>
+    !terminalFailure.value &&
+    !panelIsStreaming.value &&
+    (props.latestAssistant?.status === "complete" || props.trace.latencyMs !== null),
+);
 const executionDone = computed(() => {
   if (terminalFailure.value) return false;
+  if (terminalSuccess.value) return true;
   if (isDatabaseRoute.value) {
     return Boolean(
       props.latestAssistant?.table ||
@@ -139,13 +148,13 @@ const executionFailed = computed(
 const steps = computed(() => [
   {
     label: "理解问题",
-    done: Boolean(props.trace.context),
+    done: Boolean(props.trace.context) || terminalSuccess.value,
     failed: false,
     active: panelIsStreaming.value && !props.trace.context,
   },
   {
     label: "查询规划",
-    done: Boolean(props.trace.route),
+    done: Boolean(props.trace.route) || terminalSuccess.value,
     failed: false,
     active: panelIsStreaming.value && Boolean(props.trace.context) && !props.trace.route,
   },
@@ -161,10 +170,7 @@ const steps = computed(() => [
   },
   {
     label: "生成答案",
-    done:
-      !terminalFailure.value &&
-      props.latestAssistant?.status === "complete" &&
-      hasAnswerOutput.value,
+    done: terminalSuccess.value,
     failed: terminalFailure.value,
     active: panelIsStreaming.value && executionDone.value && !terminalFailure.value,
   },

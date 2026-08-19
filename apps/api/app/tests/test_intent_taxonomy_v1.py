@@ -33,9 +33,7 @@ def test_executable_intents_map_only_to_existing_goal_types() -> None:
     assert GOAL_BY_INTENT_SUBTYPE == {
         IntentSubtype.REPORT_DELIVERY: "delivery.report_request",
     }
-    assert UNSUPPORTED_INTENT_SUBTYPES == frozenset(
-        {IntentSubtype.CAUSAL_EXPLANATION}
-    )
+    assert UNSUPPORTED_INTENT_SUBTYPES == frozenset({IntentSubtype.CAUSAL_EXPLANATION})
 
 
 def test_mapped_goal_types_are_stable_and_deduplicated() -> None:
@@ -53,10 +51,13 @@ def test_mapped_goal_types_are_stable_and_deduplicated() -> None:
 
 
 def test_taxonomy_does_not_map_unsupported_or_other_to_an_executable_goal() -> None:
-    assert mapped_goal_types(
-        (IntentFamily.ANALYTICAL_DELIVERY, IntentFamily.OTHER),
-        (IntentSubtype.CAUSAL_EXPLANATION,),
-    ) == ()
+    assert (
+        mapped_goal_types(
+            (IntentFamily.ANALYTICAL_DELIVERY, IntentFamily.OTHER),
+            (IntentSubtype.CAUSAL_EXPLANATION,),
+        )
+        == ()
+    )
 
 
 def test_taxonomy_enums_reject_unregistered_values() -> None:

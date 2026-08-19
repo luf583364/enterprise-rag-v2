@@ -7,6 +7,19 @@ from app.application.authorized_resource_routing_service import (
     AuthorizedResourceRoutingError,
     AuthorizedResourceRoutingService,
 )
+from app.application.authorized_knowledge_base_snapshot_service import (
+    AuthorizedKnowledgeBaseRoutingMetadata,
+    AuthorizedKnowledgeBaseSnapshotCapture,
+)
+from app.application.knowledge_base_reranker import KnowledgeBaseRerankResult
+from app.domain.agent_run.resource_selection import (
+    AUTHORIZED_RESOURCE_SEMANTIC_SELECTOR_VERSION,
+)
+from app.domain.knowledge_base.profile_routing import KnowledgeBaseProfileMatch
+from app.domain.knowledge_base.snapshots import (
+    AuthorizedKnowledgeBaseCatalogSnapshot,
+    KnowledgeBaseSnapshotRef,
+)
 from app.application.knowledge_scope_registry_provider import StaticScopeRegistryProvider
 from app.application.route_plan_service import RoutePlanningResult
 from app.domain.agent_run.registry import AgentRunRegistry
@@ -77,9 +90,7 @@ def test_scoped_mode_uses_active_subset_when_one_selected_index_is_unready() -> 
     grant = _grant(("kb-hr", "kb-procurement"))
 
     decision = _service(
-        index_version_for_kb=lambda kb_id: (
-            "hr-v1" if kb_id == "kb-hr" else "unavailable"
-        ),
+        index_version_for_kb=lambda kb_id: "hr-v1" if kb_id == "kb-hr" else "unavailable",
         require_active_index_versions=True,
     ).select(
         envelope=envelope,
@@ -178,9 +189,7 @@ def test_primary_auto_mode_does_not_blindly_fan_out_when_relevant_indexes_are_un
         match="RESOURCE_ROUTING_INDEX_CATALOG_INCOMPLETE",
     ):
         _service(
-            index_version_for_kb=lambda kb_id: (
-                "hr-v1" if kb_id == "kb-hr" else "unavailable"
-            ),
+            index_version_for_kb=lambda kb_id: "hr-v1" if kb_id == "kb-hr" else "unavailable",
             require_active_index_versions=True,
         ).select(
             envelope=envelope,
@@ -279,6 +288,196 @@ def test_bound_answer_service_executes_exact_selected_resource_subset() -> None:
     assert result.resource_routing_decision == decision
 
 
+@pytest.mark.parametrize("selection_mode", ["auto", "all_authorized"])
+def test_semantic_routing_uses_one_exact_profile_index_and_caps_all_modes_at_three(
+    selection_mode: str,
+) -> None:
+    semantic = _FakeSemanticSelector((_profile_match("kb-procurement", score=0.9),))
+    reranker = _FakeReranker(())
+    envelope = _envelope(RequestedResources(selection_mode=selection_mode))
+
+    decision = _semantic_service(semantic=semantic, reranker=reranker).select(
+        envelope=envelope,
+        route_planning=_routing(
+            envelope,
+            _grant(("kb-hr", "kb-procurement")),
+        ),
+    )
+
+    assert semantic.calls == [
+        {
+            "profile_index_version_id": "profile-index-shared",
+            "query": "采购制度有哪些要求",
+            "allowed_kb_ids": ("kb-hr", "kb-procurement"),
+            "top_k": 3,
+            "expected_profile_version_ids_by_kb": {
+                "kb-hr": "profile-kb-hr",
+                "kb-procurement": "profile-kb-procurement",
+            },
+        }
+    ]
+    assert reranker.calls == []
+    assert decision.plan.selector_version == AUTHORIZED_RESOURCE_SEMANTIC_SELECTOR_VERSION
+    assert decision.plan.max_selected == 3
+    assert decision.plan.selected_resource_ids == ("kb-procurement",)
+
+
+def test_semantic_scoped_mode_never_expands_the_hard_scope() -> None:
+    semantic = _FakeSemanticSelector((_profile_match("kb-hr", score=0.4),))
+    requested = RequestedResources(
+        selection_mode="scoped",
+        knowledge_base_ids=("kb-hr",),
+    )
+    envelope = _envelope(requested)
+
+    decision = _semantic_service(semantic=semantic, reranker=_FakeReranker(())).select(
+        envelope=envelope,
+        route_planning=_routing(envelope, _grant(("kb-hr", "kb-procurement"))),
+    )
+
+    assert semantic.calls[0]["allowed_kb_ids"] == ("kb-hr",)
+    assert decision.plan.hard_scope_applied is True
+    assert decision.plan.eligible_resource_ids == ("kb-hr",)
+    assert decision.plan.selected_resource_ids == ("kb-hr",)
+
+
+def test_semantic_scoped_mode_rejects_a_match_outside_the_explicit_kb_scope() -> None:
+    semantic = _FakeSemanticSelector((_profile_match("kb-procurement", score=0.99),))
+    requested = RequestedResources(
+        selection_mode="scoped",
+        knowledge_base_ids=("kb-hr",),
+    )
+    envelope = _envelope(requested)
+
+    with pytest.raises(
+        AuthorizedResourceRoutingError,
+        match="RESOURCE_ROUTING_SEMANTIC_OUT_OF_BOUNDS",
+    ):
+        _semantic_service(semantic=semantic, reranker=_FakeReranker(())).select(
+            envelope=envelope,
+            route_planning=_routing(
+                envelope,
+                _grant(("kb-hr", "kb-procurement")),
+            ),
+        )
+
+    assert semantic.calls[0]["allowed_kb_ids"] == ("kb-hr",)
+
+
+def test_semantic_multi_candidate_uses_one_reranker_call_before_authoritative_plan() -> None:
+    candidates = (
+        _profile_match("kb-hr", score=0.8),
+        _profile_match("kb-procurement", score=0.7),
+    )
+    reranker = _FakeReranker(
+        (
+            KnowledgeBaseRerankResult(
+                kb_id="kb-procurement",
+                confidence=0.95,
+                matched_needs=("采购",),
+                reason_codes=("SEMANTIC_PRIMARY",),
+            ),
+            KnowledgeBaseRerankResult(
+                kb_id="kb-hr",
+                confidence=0.6,
+                matched_needs=("制度",),
+                reason_codes=("SEMANTIC_RELATED",),
+            ),
+        )
+    )
+    envelope = _envelope(RequestedResources(selection_mode="auto"))
+
+    decision = _semantic_service(
+        semantic=_FakeSemanticSelector(candidates),
+        reranker=reranker,
+    ).select(
+        envelope=envelope,
+        route_planning=_routing(
+            envelope,
+            _grant(("kb-hr", "kb-procurement")),
+        ),
+    )
+
+    assert len(reranker.calls) == 1
+    assert decision.plan.selected_resource_ids == ("kb-procurement", "kb-hr")
+    assert decision.plan.candidates[0].score == 950_000
+
+
+def test_semantic_routing_rejects_mixed_profile_index_versions_before_search() -> None:
+    semantic = _FakeSemanticSelector((_profile_match("kb-hr", score=1.0),))
+    envelope = _envelope(RequestedResources(selection_mode="auto"))
+
+    with pytest.raises(
+        AuthorizedResourceRoutingError,
+        match="RESOURCE_ROUTING_PROFILE_INDEX_VERSION_UNAVAILABLE",
+    ):
+        _semantic_service(
+            semantic=semantic,
+            reranker=_FakeReranker(()),
+            profile_index_version_by_kb={
+                "kb-hr": "profile-index-a",
+                "kb-procurement": "profile-index-b",
+            },
+        ).select(
+            envelope=envelope,
+            route_planning=_routing(
+                envelope,
+                _grant(("kb-hr", "kb-procurement")),
+            ),
+        )
+
+    assert semantic.calls == []
+
+
+def test_semantic_zero_candidate_returns_typed_plan_without_lexical_fanout() -> None:
+    envelope = _envelope(RequestedResources(selection_mode="auto"))
+    decision = _semantic_service(
+        semantic=_FakeSemanticSelector(()),
+        reranker=_FakeReranker(()),
+    ).select(
+        envelope=envelope,
+        route_planning=_routing(
+            envelope,
+            _grant(("kb-hr", "kb-procurement")),
+        ),
+    )
+
+    assert decision.plan.outcome == "no_candidate"
+    assert decision.plan.selected_resource_ids == ()
+    assert decision.plan.selector_version == AUTHORIZED_RESOURCE_SEMANTIC_SELECTOR_VERSION
+
+
+def test_semantic_routing_missing_reader_or_model_fails_closed_without_lexical_fallback() -> None:
+    envelope = _envelope(RequestedResources(selection_mode="auto"))
+    routing = _routing(
+        envelope,
+        _grant(("kb-hr", "kb-procurement")),
+    )
+
+    with pytest.raises(
+        AuthorizedResourceRoutingError,
+        match="RESOURCE_ROUTING_SEMANTIC_UNAVAILABLE",
+    ):
+        _semantic_service(semantic=None, reranker=_FakeReranker(())).select(
+            envelope=envelope,
+            route_planning=routing,
+        )
+
+    with pytest.raises(
+        AuthorizedResourceRoutingError,
+        match="RESOURCE_ROUTING_SEMANTIC_UNAVAILABLE",
+    ):
+        _semantic_service(
+            semantic=_FakeSemanticSelector(
+                (
+                    _profile_match("kb-hr", score=0.8),
+                    _profile_match("kb-procurement", score=0.7),
+                )
+            ),
+            reranker=None,
+        ).select(envelope=envelope, route_planning=routing)
+
+
 def _service(
     *,
     index_version_for_kb=None,
@@ -322,6 +521,120 @@ def _service(
         index_version_for_kb=index_version_for_kb or (lambda kb_id: f"{kb_id}-v1"),
         require_active_index_versions=require_active_index_versions,
         clock=lambda: NOW,
+    )
+
+
+class _FakeSnapshotService:
+    def __init__(self, profile_index_version_by_kb: dict[str, str]) -> None:
+        self._profile_index_version_by_kb = profile_index_version_by_kb
+
+    def capture(self, *, request_id: str, trace_id: str, grant: AuthorizedScopeGrant):
+        refs = tuple(
+            KnowledgeBaseSnapshotRef(
+                kb_id=kb_id,
+                release_id=f"release-{kb_id}",
+                release_number=1,
+                content_version_id=f"content-{kb_id}",
+                document_index_version_id=f"document-index-{kb_id}",
+                table_fact_index_version_id=f"table-index-{kb_id}",
+                profile_version_id=f"profile-{kb_id}",
+                profile_index_version_id=self._profile_index_version_by_kb[kb_id],
+                release_manifest_hash="b" * 64,
+                captured_row_version=1,
+            )
+            for kb_id in grant.knowledge_base_ids
+        )
+        return AuthorizedKnowledgeBaseSnapshotCapture(
+            snapshot=AuthorizedKnowledgeBaseCatalogSnapshot(
+                snapshot_id="snapshot-1",
+                request_id=request_id,
+                trace_id=trace_id,
+                scope_grant_id=grant.grant_id,
+                scope_grant_hash=grant.grant_hash,
+                knowledge_bases=refs,
+                captured_at=NOW,
+                expires_at=grant.expires_at,
+            ),
+            routing_metadata=tuple(
+                AuthorizedKnowledgeBaseRoutingMetadata(
+                    kb_id=kb_id,
+                    name="采购制度" if kb_id == "kb-procurement" else "人事制度",
+                    routing_terms=(("采购",) if kb_id == "kb-procurement" else ("人事",)),
+                    business_domains=(),
+                    entity_types=(),
+                )
+                for kb_id in grant.knowledge_base_ids
+            ),
+        )
+
+
+class _FakeSemanticSelector:
+    def __init__(self, matches: tuple[KnowledgeBaseProfileMatch, ...]) -> None:
+        self.matches = matches
+        self.calls: list[dict[str, object]] = []
+
+    def select(self, **kwargs: object) -> tuple[KnowledgeBaseProfileMatch, ...]:
+        self.calls.append(dict(kwargs))
+        return self.matches
+
+
+class _FakeReranker:
+    def __init__(self, results: tuple[KnowledgeBaseRerankResult, ...]) -> None:
+        self.results = results
+        self.calls: list[dict[str, object]] = []
+
+    def rerank(self, **kwargs: object) -> tuple[KnowledgeBaseRerankResult, ...]:
+        self.calls.append(dict(kwargs))
+        return self.results
+
+
+def _semantic_service(
+    *,
+    semantic: _FakeSemanticSelector | None,
+    reranker: _FakeReranker | None,
+    profile_index_version_by_kb: dict[str, str] | None = None,
+) -> AuthorizedResourceRoutingService:
+    registry = AgentRunRegistry.model_validate(
+        {
+            "roles": {"viewer": {"capabilities": ["knowledge_search"], "data_policy": {}}},
+            "sources": [
+                {
+                    "source_id": "knowledge-main",
+                    "source_type": "knowledge",
+                    "status": "enabled",
+                    "knowledge_base_ids": ["kb-hr", "kb-procurement"],
+                }
+            ],
+            "entities": [],
+        }
+    )
+    versions = profile_index_version_by_kb or {
+        "kb-hr": "profile-index-shared",
+        "kb-procurement": "profile-index-shared",
+    }
+    return AuthorizedResourceRoutingService(
+        registry_provider=StaticScopeRegistryProvider(registry),
+        release_id="release-1",
+        snapshot_service=_FakeSnapshotService(versions),
+        snapshot_pinning_enabled=True,
+        semantic_routing_enabled=True,
+        semantic_selector=semantic,
+        reranker=reranker,
+        clock=lambda: NOW,
+    )
+
+
+def _profile_match(kb_id: str, *, score: float) -> KnowledgeBaseProfileMatch:
+    return KnowledgeBaseProfileMatch(
+        kb_id=kb_id,
+        profile_version_id=f"profile-{kb_id}",
+        profile_hash="c" * 64,
+        name="采购制度" if kb_id == "kb-procurement" else "人事制度",
+        description="受控画像",
+        routing_terms=(("采购",) if kb_id == "kb-procurement" else ("人事",)),
+        business_domains=(),
+        entity_types=(),
+        similarity_score=score,
     )
 
 

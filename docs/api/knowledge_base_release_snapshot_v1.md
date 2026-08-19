@@ -1,0 +1,366 @@
+# Knowledge Base Release Snapshot v1 合同
+
+## 适用范围
+
+本文定义知识库控制面的不可变领域对象，以及未来在 ScopeGrant 之后由 Execution 捕获的
+请求级授权快照。本版本没有 API route、SSE 或前端字段变化。
+
+权威 Python 合同位于：
+
+- `app/domain/knowledge_base/documents.py`
+- `app/domain/knowledge_base/index_registry.py`
+- `app/domain/knowledge_base/releases.py`
+- `app/domain/knowledge_base/change_jobs.py`
+- `app/domain/knowledge_base/snapshots.py`
+- `app/domain/knowledge_base/ports.py`
+
+## 统一约束
+
+- 新增的版本、Release、任务和快照 DTO 为 frozen，拒绝未知字段；字符串、集合和载荷均有上限。
+  既有 `KnowledgeBase` 注册表聚合为兼容管理写路径而保持可变，但仍拒绝未知字段并校验指针不变量。
+- `kb_id` 和 `document_id` 非空且最长 64 字符，以匹配现有持久化列；其他 ID 最长
+  256 字符。内容/manifest/artifact/grant hash 为小写 SHA-256。
+- 所有时间必须携带时区。
+- 集合型语义使用 tuple，并要求显式稳定排序和去重；不在 validator 中静默重排。
+- Profile 的路由词、业务域和实体类型每项最长 128 字符。
+- `contract_hash`、`manifest_hash`、`snapshot_hash` 使用 UTF-8 canonical JSON：键排序、无
+  空白、保留 `None`、拒绝 NaN。
+- 任何边界对象都不得出现 `backend_ref`、`collection`、`collection_name`、数据库连接或 SQL。
+
+## 文档与内容版本
+
+### `KnowledgeBaseDocument`
+
+| 字段 | 约束 |
+| --- | --- |
+| `document_id` | 稳定逻辑身份；沿用既有 `file_id` |
+| `kb_id` | 所属知识库 |
+| `created_at` | 时区感知时间 |
+| `tombstoned_at` | 可选；不得早于创建时间 |
+| `emergency_disabled` | 实时安全状态，不删除历史 Revision |
+
+### `DocumentRevision`
+
+以 `revision_id + document_id + kb_id + revision_number + content_hash` 绑定不可变原文；同时记录
+`content_hash`、`byte_size`、`media_type` 和服务端 `storage_ref`。`storage_ref` 是不透明内容
+寻址引用，不是公开下载地址。
+
+### `KnowledgeBaseContentVersion`
+
+状态为 `building / ready / failed`。manifest 含 0–1000 个
+`ContentVersionManifestItem`，必须按 `document_id` 排序，且 document/revision ID 均唯一。
+失败状态必须有 `failure_code`，非失败状态不得携带它。空 manifest 表示删除了最后一个文档，
+是合法且可稳定 hash 的不可变版本。
+
+## 索引与画像
+
+### `KnowledgeBaseDocumentIndexVersion`
+
+绑定一个 `kb_id` 和一个 `content_version_id`，并记录 content manifest hash、artifact hash、
+embedding fingerprint、chunk count 和构建状态。ready 必须有 artifact hash 与 `ready_at`；
+该安全 DTO 不暴露后端引用。
+
+### `KnowledgeBaseTableFactIndexVersion`
+
+表格事实是 Release 的正式索引产物。该 DTO 精确绑定 `kb_id`、`content_version_id` 和
+`content_manifest_hash`，并记录 artifact hash、fact count 与构建状态。ready 必须有 artifact
+hash 与 `ready_at`；无版本或 manifest 不匹配的 table-fact 不得进入 Release/snapshot。
+
+### `KnowledgeBaseProfileDraft` / `KnowledgeBaseProfileVersion`
+
+Draft 没有批准字段，不能直接用于 Release。ProfileVersion 必须记录人工批准者和批准时间。
+路由词、业务域和实体类型要求稳定排序且唯一。
+
+### `KnowledgeBaseProfileIndexVersion`
+
+表示跨 KB 共享画像索引的一次不可变构建，使用类型化 `ProfileIndexMember(kb_id,
+profile_version_id)` 声明所含画像，按复合键排序去重。Release 验证必须精确匹配自己的
+KB/profile 组合，不能只按 profile ID 命中。它不授予 KB 权限；授权候选集合仍由
+ScopeGrant 决定。
+
+## Release 与激活
+
+### `KnowledgeBaseRelease`
+
+```text
+release_id + kb_id + release_number
+  -> content_version_id
+  -> document_index_version_id
+  -> table_fact_index_version_id
+  -> profile_version_id
+  -> profile_index_version_id
+```
+
+所有状态的 Release 引用都必须存在并满足同 KB、精确 ContentVersion、manifest hash 和共享
+ProfileIndex 复合成员约束；只有 ready Release 才进一步要求 ContentVersion 与全部索引产物均为
+ready。`table_fact_index_version_id` 必填，禁止无版本表格事实进入 snapshot。Release 没有 active
+字段，避免用原地修改表达切换或回滚。
+
+### `KnowledgeBaseActivationEvent`
+
+事件为 append-only，记录 `activate / rollback`、前后 Release、actor、reason、occurred_at
+以及 CAS 的 `expected_row_version / resulting_row_version`。后者必须恰好递增 1；rollback
+必须携带 `previous_release_id`。
+
+`KnowledgeBase.active_release_id` 只能指向同 KB 的 ready Release；持久化写入和 Store 读取均须
+fail closed，不能把 building/failed Release 投影为活动版本。
+
+### Batch 4 activation request
+
+```text
+activation_event_id + kb_id + release_id
+expected_active_release_id + expected_row_version
+actor_id + reason
+```
+
+`activate` 的首次切换要求 `expected_active_release_id=null`；`rollback` 必须提供当前活动
+Release，且目标必须已有成功 ActivationEvent。目标必须与当前指针不同。服务在生成事件前先通过
+必需的授权 Port 绑定当前 actor 与 action，再重开实际索引/ProfileIndex 产物；Store 再在
+单一写事务内重读全部持久化绑定和当前 KB/Document 安全状态。成功事件的
+`resulting_row_version = expected_row_version + 1`，`retain_until >= occurred_at + 360 天`。
+冲突返回稳定 activation conflict；目标或当前安全状态非法时不写 pointer、event 或 audit。
+
+### `BaselineImportPlanV1`
+
+```text
+kb_id + expected_kb_row_version + inspected_at
+items[] sorted by document_id
+  -> job_id + document_id + display_name + media_type
+  -> actual content_hash + byte_size + source_updated_at + enabled=true
+plan_hash = canonical hash(schema, kb, expected row version, exact items)
+```
+
+`inspected_at` 是观察元数据，不进入 `plan_hash`；源状态不变时重复 validate 产生相同 token。
+`apply` 需要计划和调用方显式给出的 expected plan hash。首次提交会重新 validate 当前源；若
+exact plan 已完整提交，则精确回读既有 ContentVersion、Document 和 Revision 后幂等返回，而不
+要求 legacy raw 永久保持在首次导入状态。成功只创建
+Document、Revision 1 和 ContentVersion 1；Revision/ContentVersion 的最早保留期限为创建时刻后
+360 天。它不会返回物理路径/backend ref，不会导入 legacy index/TableFact，不会创建 Profile、
+Release、ActivationEvent，也不会移动活动指针。
+
+命令行分为逐库 `validate --kb-id ... --output ...` 与
+`apply --plan ... --expected-plan-hash ...`。不存在 bulk write；未提供显式 apply 时只能只读验证。
+
+## ChangeJob
+
+`KnowledgeBaseChangeJob.change` 是以 `change_type` 判别的闭合 union：
+
+- `add_document`
+- `replace_document`
+- `rename_document`
+- `delete_document`
+
+`base_content_version_id` 只存在于 ChangeJob，避免 change spec 和 job 出现双真相源。
+replace/rename/delete job 必须携带它，add job 必须为空；重命名后续仍必须生成新
+ContentVersion。状态为
+`queued / running / succeeded / failed / cancelled`，attempt 不得超过 `max_attempts`；失败只
+保存 allowlisted code、message key、retryable 和可选 internal error ref。cancelled 必须有
+`completed_at` 且不得携带 result/error；`updated_at` 不得早于 started/completed 时间。
+
+Batch 1 持久化把 `succeeded / failed / cancelled` 视为不可变终态。`retryable` 是安全错误分类，
+不是绕过终态不变量的写权限；任务领取、重试和恢复协议在后续 Batch 单独定义。
+
+进入 Batch 2 前冻结的重试规则是：中间可重试失败保持 `running`，下一次调用前递增
+`attempt_count`，且不得填写终态 `completed_at/error`；只有次数耗尽时才允许以
+`retryable=true` 进入 `failed`。不可重试错误可立即失败。终态 Job 不得原地重开；跨进程领取、
+租约和崩溃恢复由 Batch 7 定义。
+
+ProfileDraft 与其他版本对象均通过持久化 Port 保存。除共享 ProfileIndex 外，读取签名必须为
+`(kb_id, object_id)`，写入签名必须为 `(kb_id, DTO)`，适配器发现归属不一致时 fail closed。
+ChangeJob Store 的 create/get/get-by-idempotency-key 同样显式接收 `kb_id`。
+ActivationEvent 不允许独立写入；Batch 4 只可通过原子 CAS 激活接口同时更新活动指针并追加
+事件。
+
+### Batch 2B Change Service 约束
+
+- `add_document` 的 Job 仍按 v1 合同不携带 base ID；Store 在执行事务中继承当时 latest ready
+  ContentVersion，并以该 head 做 CAS。因而第二次及后续新增会确定性保留全部未变化 manifest item。
+- replace/rename/delete 的 `base_content_version_id` 固定其输入版本；head 已变化时任务安全失败，
+  不从新 head 猜测或覆盖。跨进程幂等竞态返回已有 Job 时，执行方必须重新加载该 Job 的 base，不能
+  继续使用本地预检得到的版本。
+- 非空 legacy KB 若尚无 baseline ContentVersion，任何 Flag-on 写在 Blob/Job/版本零写入前返回
+  `KNOWLEDGE_BASE_BASELINE_REQUIRED`；空 KB 的首次 add 是唯一允许的无 base 创建。
+- 同一 `(kb_id, idempotency_key)` 的相同类型化请求返回原 Job；语义不同的重用返回
+  `KNOWLEDGE_BASE_CHANGE_IDEMPOTENCY_CONFLICT`。请求的完整绑定是与 Job 同行保存的 SHA-256
+  fingerprint（包括 media type），不依赖可投递或可清理的审计 outbox；幂等键在不同 KB 间彼此
+  隔离，私有 fingerprint 不出现在返回 DTO。
+- 终态 Job 的相同请求重放与不同请求冲突判定先于当前 KB active/emergency 检查，保证结果稳定；仅
+  非终态重试和新任务重新执行实时准入。新 Job 的 request binding 事务本身也重验无-head legacy
+  baseline，失败时不得留下 Job 或 outbox。
+- 成功事务同时冻结 Revision、ready ContentVersion 与 manifest，并完成 Job；删除还在该事务中
+  写 `tombstoned_at`。事务取得写锁后必须重验 KB active/emergency 状态，并在无 head 时重验 legacy
+  baseline 条件。Blob、旧 Revision、旧 ContentVersion、旧索引和活动 Release 均不删除或改写。
+- 中间 retryable 错误不进入 Job `error`，仅写 payload-free 的 attempt outbox 记录；达到
+  `max_attempts` 后才允许 `failed(retryable=true)`。所有 `release_op` outbox payload 均符合现有
+  `AuditRecord`，不含异常原文、SQL、路径、凭据、文件名、media type 或客户 bytes。SQLite 临时操作
+  失败由适配器转换为 `KNOWLEDGE_BASE_CHANGE_TEMPORARY_FAILURE`，不得被固化为不可重试失败。
+- `KnowledgeBaseDocumentAdmissionReader.inspect_document_admission_state(kb_id, document_id)` 返回
+  KB status/migration/emergency 与 Document missing/active/tombstoned/emergency 的只读状态；它不
+  自行作准入决定。调用方必须显式 allowlist，任何读取异常均拒绝。
+
+### Batch 2A Revision Blob 约束
+
+- `save_revision_blob(kb_id, bytes, expected_content_hash?)` 返回服务端内部的
+  `StoredRevisionBlob(storage_ref, content_hash, byte_size, path)`；公开合同只持久化不透明
+  `storage_ref`、hash 和大小，`path` 不进入 API DTO。
+- `storage_ref` 仅接受规范形状 `sha256/<2位前缀>/<64位小写hex>`，调用时仍必须同时提供 `kb_id`
+  与期望 hash。跨 KB 读取、伪造 ref、磁盘篡改、link/reparse 或多 hardlink 一律拒绝。
+- 同 KB 同内容重复保存返回同 ref 且不改写 mtime；同地址不同字节永不覆盖。legacy 文件写入与
+  Revision 物理根隔离，legacy overwrite/delete/delete-kb 不能改变或删除 Revision Blob。
+
+### Batch 2C HTTP 与准入约束
+
+- Flag-on 的 upload/replace/rename 返回现有 `IngestionJob` 兼容投影加
+  `change_job_id/content_version_id/idempotency_key`，状态为 `pending_activation`；这只是候选，不代表
+  已摄取或已激活。响应头回显 `Idempotency-Key`。candidate GET/log 不返回 idempotency key。
+- Flag-on 写、candidate GET/log 和直接 TableFact GET 要求认证；授权为 admin 或精确 KB owner，
+  owner 为空时仅 admin。跨 KB 或 legacy/candidate 的同 job ID 歧义返回
+  `KNOWLEDGE_BASE_CHANGE_JOB_SCOPE_AMBIGUOUS`，错绑/畸形 Store 返回统一 503。
+- Flag-on delete 由管理员入口创建 delete ChangeJob，在事务内 tombstone；不物理删除原文、旧向量、
+  TableFact、Revision、旧 ContentVersion 或 legacy Job。reprocess 创建 replace ChangeJob，并从当前
+  manifest 绑定的不可变 Revision Blob 读取原文，不依赖 legacy ingestion job/raw file。delete-kb、
+  enable/disable 和 vector-clear 没有版本化语义，明确返回 409，不回退 legacy 破坏路径。
+- Release 文档的 download/chunks/delete/reprocess 管理动作必须显式携带 `kb_id + document_id`；
+  download 只返回当前 ContentVersion 绑定且 hash 校验通过的 Revision Blob，chunks 只读取当前已激活
+  Release 验证过的 document-index artifact。候选文档尚未激活时 chunks 返回
+  `KNOWLEDGE_BASE_DOCUMENT_PENDING_ACTIVATION`，不得偷读候选或旧 legacy 索引。
+- 实时文档准入要求状态结果精确绑定请求 `(kb_id, document_id)`、migration 只能是
+  `legacy/release_v1`，且 callback 必须返回字面量 `True`。legacy Document 仍叠加旧 enabled；
+  release-v1 的 active Document 不依赖 legacy FileStore。release-v1 缺行、tombstone、emergency、
+  deleted KB、空白/跨库 ID、依赖缺失或读取异常拒绝。
+- Flag-off 的旧 HTTP DTO、SSE、上传/替换/删除和查询行为不变。本批不修改 `active_release_id`。
+
+### Batch 3 候选构建合同
+
+- 文档索引和 TableFact 索引以同一个 ready ContentVersion 为唯一输入，产物分别精确携带
+  `kb_id/content_version_id/content_manifest_hash/artifact_hash` 及 count/document set。文档产物还携带
+  embedded count 与 smoke document set。unknown document 由 Validator 根据实际集合差计算。
+- 两个索引版本的 ready/failed 终态成对原子持久化；空 manifest 的合法结果为 0 chunk、0 fact。
+  服务端可按版本 ID 在重启后重开并复验物理产物，但公开 DTO 不暴露 backend ref、collection 或路径。
+- ProfileIndex 产物必须精确列出每个 `(kb_id, profile_version_id, profile_hash)`，并绑定 embedding
+  fingerprint。只允许人工批准的 ProfileVersion；相同 profile ID 在不同 KB 中仍是不同成员。
+- Release ready 前必须重读并验证 ContentVersion、DocumentIndex、TableFactIndex、ProfileVersion、
+  ProfileIndex、所有 manifest Revision/Document 及实际产物。任一错绑、非 ready、未知文档、部分
+  embedding、tombstone/emergency、smoke 或 hash/count 漂移均 fail closed。
+- 候选构建从统一 `started_at` 起最多 4 小时，最终 ready 的保留期至少为 `ready_at + 360 天`。
+
+### 显式 Release 构建操作入口（2026-08-17 收口 Batch 1）
+
+管理面只接受服务端认证的当前 Session，并提供五个显式动作：创建 Profile Draft、以精确
+`profile_draft_id + expected_profile_draft_hash + human_confirmed=true` 发布 ProfileVersion、为精确
+ContentVersion/manifest hash 构建 document 与 table-fact 候选、为批准画像构建共享 ProfileIndex、以
+五类逻辑版本引用构建候选 Release。请求不得携带 actor、版本号、时间、保留期、embedding fingerprint、
+collection、backend ref 或物理路径；ID、编号、时间、保留期与 fingerprint 均由服务端产生。
+每个逐 KB 写入或构建请求都必须显式携带 `expected_active_release_id + expected_row_version`；
+服务端认证 Session 是 actor 的唯一来源，并在最终写事务内再次校验同一 KB head。
+CLI 对 active head 使用互斥必选项：`--expected-active-release-id` 或
+`--expect-no-active-release`，禁止把省略参数解释成 `null`。
+创建 Draft 的安全响应会额外返回服务端计算的 `draft_hash`；人工操作者必须把该值原样作为
+`expected_profile_draft_hash` 提交，不能自行重写 Draft 后发布。
+
+每个最终 SQLite 写事务会重新读取当前 User、精确 AuthSession、KB owner/admin、emergency 状态、
+`active_release_id` 与 `row_version`，并在同一事务分配版本号。任一漂移均拒绝且不写终态候选。构建入口
+只写不可变 Draft/ProfileVersion/index pair/Release candidate；不会调用 activate/rollback，不修改 active
+pointer、row version 或 ActivationEvent。CLI 的敏感命令只能从调用者指定的环境变量读取服务端 Session
+token，并只连接 loopback origin；不接受自报 actor、`--all` 或部署 API key 代替当前 Session。
+  相同 ID 与相同请求只返回原终态；相同 ID 不同请求冲突。Batch 3 没有激活 API，不改变活动指针。
+
+### 页面一键发布
+
+管理页面通过 `GET /api/admin/knowledge-base-operations/kb/{kb_id}/publish-readiness`
+读取服务端观察到的活动 Release、row version、候选/活动文档数和首次画像要求。随后可调用
+`POST /api/admin/knowledge-base-operations/kb/{kb_id}/publish`，回传相同的 expected pointer 与
+row version。应用服务只编排现有的 Profile、candidate indexes、Release validate 与 activate
+入口，不新增活动指针写旁路。
+
+首次发布必须携带人工确认的画像；已有活动 Release 时复用其已批准 ProfileVersion 与
+ProfileIndexVersion。任一步骤失败都不得切换活动 Release。页面和 API 不要求调用者提供
+ContentVersion、DocumentIndexVersion、TableFactIndexVersion 或 Release ID。
+
+## 保留期限
+
+Revision、ContentVersion、DocumentIndex、TableFactIndex、批准的 ProfileVersion、共享
+ProfileIndex、Release 和 ActivationEvent 必须携带时区感知 `retain_until`。创建者按各对象
+的创建/批准/ready/事件基准时间加 360 天生成 deadline；DTO 至少校验 deadline 不早于对应
+基准。deadline 是进入受控 GC 评估的最早时间，不是自动删除时间；Citation 的同类字段在
+Batch 6 定义。
+
+### `KnowledgeBaseGcPlanV1` 与 GC 执行合同（Batch 7B）
+
+`KnowledgeBaseGcPlanV1` 不进入公开 API/SSE。它包含 `kb_id`、`release_id`、Release manifest
+hash、`observed_at`、请求保留窗口、排序的全部 lineage deadline、仅限文档索引和 TableFact
+索引的 exact artifact ID/hash，以及排序的 blocker code。除 `observed_at` 外，这些字段共同生成
+canonical `plan_hash`。计划生成和执行授权必须分别在数据库事务中重建现有 Release DTO 并调用
+同一 `validate_release_bindings` 语义；canonical manifest 的数量/连续 ordinal/hash、两类索引的
+content-version/manifest 绑定或共享画像成员任一畸形都拒绝。
+
+默认操作是 dry-run 且不写数据库。候选必须同时满足：Release 非 active、全部 deadline 和请求保留
+窗口已过、无 queued/running ChangeJob、无其他 Release 共享引用、无 ActivationEvent、Evidence 或
+私有 Citation 引用。CLI 不解析应用默认数据库：必须显式提供已存在的 SQLite URL；执行还必须提供
+actor、reason、expected plan hash，并在同一写事务内重验计划。审计只保存安全 ID/hash/count/code。
+
+`KnowledgeBaseGcExecutionV1` 和 collector receipt 的 `physical_deletion_performed` 均为
+`Literal[False]`。Batch 7B 没有生产 collector；无 collector 的 execute 是带审计的 typed refusal，
+collector 回执错绑或失败也不能声称删除。首版只闭合候选、授权和零删除确认协议，不删除数据库
+lineage。真实硬删必须等待后续 GC reservation/fence Gate，证明并发请求、活动指针、事务重验、
+外部产物删除及崩溃恢复之间的安全性。
+
+## 请求快照
+
+### `KnowledgeBaseSnapshotRef`
+
+固定一个授权 KB 的完整版本链：Release、ContentVersion、文档索引、表格事实索引、画像和
+共享画像索引，并记录 release manifest hash 与捕获时 KB row version。V1 的
+`migration_state` 只能为 `release_v1`。
+
+Registry 中 legacy KB 的 `active_release_id` 必须为空；`migration_state=release_v1` 的 KB
+必须已有活动 Release 指针。
+
+### `AuthorizedKnowledgeBaseCatalogSnapshot`
+
+| 字段 | 约束 |
+| --- | --- |
+| `snapshot_id` | 请求级快照 ID |
+| `request_id` / `trace_id` | 兼容期内必须相等 |
+| `scope_grant_id` / `scope_grant_hash` | 精确绑定授权决策 |
+| `knowledge_bases` | 按 `kb_id` 排序唯一，只能包含 Release v1 |
+| `captured_at` / `expires_at` | expires 必须晚于 captured |
+| 序列化大小 | 最大 512 KiB，不含文档正文 |
+
+Batch 5 的正式聊天链在 ScopeGrant 后仅用授权 KB ID 做一次 SQLite 一致性读取，捕获
+`AuthorizedKnowledgeBaseCatalogSnapshot`。资源选择、Answer、Retrieval 与 Planner 传递同一组
+snapshot refs；文档集合和表格事实都从快照指定的 Batch 3 不可变 descriptor 解析。检索期间
+不得重新解析 active index、读取当前可变 table-fact 仓库或回退 `kb_default`。多 KB 中任一
+Release、binding 或物理产物不可解析时，整次请求 fail closed，不返回部分结果。
+
+checkpoint/state 只保存快照 `ArtifactRef`；普通 Trace 只记录 namespaced ref、SHA-256 hash、
+KB 数量与耗时，不记录 KB ID、Release/Profile 详情、物理 collection 或表格事实。公开 SSE 与
+`ResourceDescriptor v1` 形状保持不变，其中 `ResourceDescriptor.release_id` 仍表示应用运行版本，
+不得改写为 KB Release ID。
+
+## 兼容说明
+
+- KB Release ID 不写入应用级 `RuntimeRef.release_id`。
+- Citation 前端展示不变；完整版本链留在服务端 Evidence/CitationCatalog。
+- Batch 6 的 `KnowledgeBaseEvidenceLineageV1` 对 chunk 与 table-fact 使用互斥的来源身份：
+  chunk 必须绑定精确 DocumentIndexVersion 与 `chunk_id`，table-fact 必须绑定精确
+  TableFactIndexVersion 与 `table_fact_id`。候选索引 inspection 同时冻结排序唯一的
+  `chunk_ids`；检索返回不属于该集合的 chunk 必须拒绝。
+- 同一原始 ScopeGrant 和服务端冻结的 `source_id + kb_id + document_ids` 贯穿三次实时复核：
+  打开物理索引前、ToolResult 进入 Evidence 前、Delivery 消费全部 Citation 前。检查同时绑定
+  请求的确切 `auth_session_id/identity_version`；撤权、会话撤销、tombstone、KB/文档 emergency
+  或状态读取失败均整次拒绝。普通 active Release 切换不属于紧急状态，不刷新既有请求快照。
+- 服务端 `ServerCitationCatalogV1` 以 Evidence Bundle ref 和 `evidence_id` 闭合公开 Citation
+  与私有 lineage。私有资料写入独立 `private_server_citation_catalogs` 表，`retain_until` 至少为
+  `created_at + 360 天`，支持重启复现且禁止更新/删除；不得写入公开 EvidenceRow、SSE 或前端 DTO。
+- 开启 pinning 时只允许 governed Document Primary；hybrid/其他知识库旁路在首个 AnswerDelta、
+  Citation 或消息持久化前拒绝。公开 SSE/Citation 形状保持不变。
+- 请求固定能力由 `FF_V2_KNOWLEDGE_BASE_SNAPSHOT_PINNING` 控制，typed 默认值为 `false`；开启
+  依赖 SQLite schema `20260816_0026`、Release pipeline、QueryEnvelope、Goal/RoutePlan、
+  ScopeGrant、动态 KB 目录、授权资源路由、Document Primary、实时 AccessGuard 和私有 Citation
+  Catalog store。关闭并重启 API 恢复原检索路径，不删除 Release、候选产物或审计资料。
+- V1 开启后只接受已激活的 `release_v1` KB。没有活动 Release 的 legacy KB 会按设计拒绝，
+  不允许通过 feature flag 静默回退。
+- Batch 1A 不创建配置项。首次接入真实行为时使用默认关闭的
+  `FF_V2_KNOWLEDGE_BASE_RELEASE_PIPELINE`，并同步 `.env`、example 和 YAML mirrors。
+- 第一版为单租户；合同不新增未经证实的 tenant/workspace 字段。

@@ -53,9 +53,7 @@ class InMemoryTableFactRepository(TableFactRepository):
         if any(fact.kb_id != kb_id for fact in facts):
             raise ValueError("replacement facts must belong to the requested knowledge base")
         replacement = {
-            fact_id: fact
-            for fact_id, fact in self._facts.items()
-            if fact.kb_id != kb_id
+            fact_id: fact for fact_id, fact in self._facts.items() if fact.kb_id != kb_id
         }
         replacement.update({fact.fact_id: fact for fact in facts})
         self._facts = replacement

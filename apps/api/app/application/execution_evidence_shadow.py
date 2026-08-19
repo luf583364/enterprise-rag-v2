@@ -24,6 +24,15 @@ from app.application.legacy_capability_projector import (
     LegacyCapabilityProjector,
     LegacyCapabilityResult,
 )
+from app.application.knowledge_base_access_guard import (
+    KnowledgeBaseAccessGuard,
+    KnowledgeBaseAccessTarget,
+    KnowledgeBaseSourceBinding,
+)
+from app.application.knowledge_base_evidence_membership import (
+    KnowledgeBaseEvidenceMembershipDenied,
+    KnowledgeBaseEvidenceMembershipVerifier,
+)
 from app.application.single_invocation_bridge import SingleInvocationBridge
 from app.domain.agent_run.evidence import EvidenceRequirementSpec
 from app.domain.agent_run.evidence import GovernedEvidenceBundle
@@ -32,6 +41,7 @@ from app.domain.agent_run.execution_result import (
     BudgetUsage,
     CapabilityRef,
     DependencySummary,
+    DocumentExcerptsPayload,
     ExecutionMetrics,
     ExecutionResultBatch,
     Freshness,
@@ -105,6 +115,12 @@ class ExecutionEvidenceShadow:
         projector: LegacyCapabilityProjector | None = None,
         bridge: SingleInvocationBridge | None = None,
         sufficiency_judge: EvidenceSufficiencyJudge | None = None,
+        knowledge_base_access_guard: KnowledgeBaseAccessGuard | None = None,
+        require_knowledge_base_access_guard: bool = False,
+        knowledge_base_evidence_membership_verifier: (
+            KnowledgeBaseEvidenceMembershipVerifier | None
+        ) = None,
+        require_knowledge_base_evidence_membership: bool = False,
     ) -> None:
         del comparison_service
         approved = tuple(sorted(set(allowed_capability_ids)))
@@ -126,6 +142,21 @@ class ExecutionEvidenceShadow:
         self._projector = projector or LegacyCapabilityProjector()
         self._bridge = bridge or SingleInvocationBridge()
         self._judge = sufficiency_judge or EvidenceSufficiencyJudge()
+        self._knowledge_base_access_guard = knowledge_base_access_guard
+        self._require_knowledge_base_access_guard = bool(require_knowledge_base_access_guard)
+        self._knowledge_base_evidence_membership_verifier = (
+            knowledge_base_evidence_membership_verifier
+        )
+        self._require_knowledge_base_evidence_membership = bool(
+            require_knowledge_base_evidence_membership
+        )
+        if self._require_knowledge_base_access_guard and self._knowledge_base_access_guard is None:
+            raise ValueError("document Evidence requires the real-time access guard")
+        if (
+            self._require_knowledge_base_evidence_membership
+            and self._knowledge_base_evidence_membership_verifier is None
+        ):
+            raise ValueError("document Evidence requires immutable membership verification")
 
     def observe_best_effort(
         self,
@@ -179,6 +210,9 @@ class ExecutionEvidenceShadow:
         grant: AuthorizedScopeGrant | None,
         context_packet: ContextPacket | None,
         orchestration_runtime: str = "passive-shadow",
+        knowledge_base_source_bindings: tuple[KnowledgeBaseSourceBinding, ...] = (),
+        auth_session_id: str | None = None,
+        identity_version: str | None = None,
     ):
         if observation.capability_id not in self._allowed:
             return None
@@ -208,6 +242,19 @@ class ExecutionEvidenceShadow:
             return None
 
         expected_kbs = _expected_knowledge_base_ids(observation, grant)
+        guarded_context_supplied = bool(
+            knowledge_base_source_bindings or auth_session_id or identity_version
+        )
+        if self._require_knowledge_base_access_guard or guarded_context_supplied:
+            if (
+                self._knowledge_base_access_guard is None
+                or not knowledge_base_source_bindings
+                or not auth_session_id
+                or not identity_version
+            ):
+                raise ValueError("document Evidence real-time access context is incomplete")
+            for expected_kb in expected_kbs:
+                _source_binding_for_kb(knowledge_base_source_bindings, expected_kb)
         projections: list[
             tuple[
                 CapturedCapabilityResult,
@@ -285,6 +332,7 @@ class ExecutionEvidenceShadow:
             refs=refs,
             requirements=requirements,
             source_id=source_id,
+            source_bindings=knowledge_base_source_bindings,
             knowledge_base_ids=expected_kbs,
             artifact_prefix=(
                 "document-primary"
@@ -302,6 +350,7 @@ class ExecutionEvidenceShadow:
             requirements=requirements,
             grant=grant,
             source_id=source_id,
+            source_bindings=knowledge_base_source_bindings,
             artifact_prefix=(
                 "document-primary"
                 if orchestration_runtime == "document-rag-primary.v1"
@@ -319,6 +368,26 @@ class ExecutionEvidenceShadow:
         # This records the real Legacy capability timing carried by the one
         # result plus the real batch-sealing timestamp; it does not re-execute.
         trace.record_execution_batch(plan, batch)
+
+        if self._require_knowledge_base_access_guard or guarded_context_supplied:
+            _require_execution_batch_access(
+                guard=self._knowledge_base_access_guard,
+                batch=batch,
+                grant=grant,
+                source_bindings=knowledge_base_source_bindings,
+                auth_session_id=auth_session_id,
+                identity_version=identity_version,
+                checked_at=datetime.now(UTC),
+            )
+
+        if (
+            self._require_knowledge_base_evidence_membership
+            or self._knowledge_base_evidence_membership_verifier is not None
+        ):
+            _require_execution_batch_membership(
+                verifier=self._knowledge_base_evidence_membership_verifier,
+                batch=batch,
+            )
 
         normalization_started_at, normalization_tick = _stage_start()
         processing = self._assembler.ingest(
@@ -529,6 +598,7 @@ def _shadow_plan(
     refs: _ShadowRefs,
     requirements: tuple[EvidenceRequirementSpec, ...],
     source_id: str,
+    source_bindings: tuple[KnowledgeBaseSourceBinding, ...],
     knowledge_base_ids: tuple[str, ...],
     artifact_prefix: str,
 ) -> ExecutionPlan:
@@ -540,6 +610,7 @@ def _shadow_plan(
             "capability_id": capability_id,
             "requirements": requirement_ids,
             "source_id": source_id,
+            "source_bindings": tuple((item.source_id, item.kb_id) for item in source_bindings),
             "knowledge_base_ids": knowledge_base_ids,
         }
     )
@@ -552,7 +623,13 @@ def _shadow_plan(
             tool_name=capability_id,
             capability_id=capability_id,
             requirement_ids=requirement_ids,
-            source_ids=(source_id,),
+            source_ids=(
+                (
+                    _source_binding_for_kb(source_bindings, knowledge_base_id).source_id
+                    if source_bindings and knowledge_base_id is not None
+                    else source_id
+                ),
+            ),
             entity_refs=entity_refs,
             knowledge_base_ids=((knowledge_base_id,) if knowledge_base_id is not None else ()),
         )
@@ -584,6 +661,7 @@ def _build_batch(
     requirements: tuple[EvidenceRequirementSpec, ...],
     grant: AuthorizedScopeGrant,
     source_id: str,
+    source_bindings: tuple[KnowledgeBaseSourceBinding, ...],
     artifact_prefix: str,
 ) -> tuple[ToolResultEnvelope, ExecutionResultBatch]:
     if refs.plan is None:
@@ -598,7 +676,11 @@ def _build_batch(
             node=node,
             requirements=requirements,
             grant=grant,
-            source_id=source_id,
+            source_id=(
+                _source_binding_for_kb(source_bindings, expected_knowledge_base_id).source_id
+                if source_bindings and expected_knowledge_base_id is not None
+                else source_id
+            ),
             expected_knowledge_base_id=expected_knowledge_base_id,
         )
         for (observation, projected, expected_knowledge_base_id), node in zip(
@@ -690,28 +772,12 @@ def _build_tool_result(
     limitation_codes = set(projected.limitation_codes)
     if filtered:
         limitation_codes.add("POLICY_FILTER_COUNTS_UNAVAILABLE")
-    provenance = (
-        (
-            SourceProvenance(
-                source_kind=_source_kind(observation.capability_id),
-                source_id=source_id,
-                source_version=_source_version(projected, refs.runtime),
-                release_id=refs.runtime.release_id,
-                snapshot_id=(
-                    _snapshot_id(projected, refs.runtime)
-                    if observation.capability_id != "knowledge_search"
-                    else None
-                ),
-                index_version=projected.index_version,
-                connector_id=f"legacy-{observation.capability_id}-adapter",
-                connector_version="v1",
-                data_profile_id=refs.runtime.runtime_data_profile_id,
-                data_profile_version=refs.runtime.runtime_data_profile_version,
-                retrieved_at=observation.completed_at,
-            ),
-        )
-        if status in {"ok", "empty"}
-        else ()
+    provenance, document_ids = _tool_result_provenance(
+        observation=observation,
+        projected=projected,
+        runtime=refs.runtime,
+        source_id=source_id,
+        status=status,
     )
     started_at = observation.completed_at - timedelta(milliseconds=observation.duration_ms)
     return ToolResultEnvelope(
@@ -762,6 +828,7 @@ def _build_tool_result(
         knowledge_base_ids=(
             (expected_knowledge_base_id,) if expected_knowledge_base_id is not None else ()
         ),
+        document_ids=document_ids,
         temporal_scope=_temporal_scope(observation.result),
         freshness=(
             Freshness(status="known", data_as_of=projected.data_as_of)
@@ -796,12 +863,214 @@ def _build_tool_result(
     )
 
 
+def _tool_result_provenance(
+    *,
+    observation: CapturedCapabilityResult,
+    projected: CanonicalCapabilityProjection,
+    runtime: RuntimeRef,
+    source_id: str,
+    status: str,
+) -> tuple[tuple[SourceProvenance, ...], tuple[str, ...]]:
+    if status not in {"ok", "empty"}:
+        return (), ()
+    payload = projected.payload
+    lineages = (
+        tuple(
+            excerpt.knowledge_base_lineage
+            for excerpt in payload.excerpts
+            if excerpt.knowledge_base_lineage is not None
+        )
+        if isinstance(payload, DocumentExcerptsPayload)
+        else ()
+    )
+    if not lineages:
+        return (
+            (
+                SourceProvenance(
+                    source_kind=_source_kind(observation.capability_id),
+                    source_id=source_id,
+                    source_version=_source_version(projected, runtime),
+                    release_id=runtime.release_id,
+                    snapshot_id=(
+                        _snapshot_id(projected, runtime)
+                        if observation.capability_id != "knowledge_search"
+                        else None
+                    ),
+                    index_version=projected.index_version,
+                    connector_id=f"legacy-{observation.capability_id}-adapter",
+                    connector_version="v1",
+                    data_profile_id=runtime.runtime_data_profile_id,
+                    data_profile_version=runtime.runtime_data_profile_version,
+                    retrieved_at=observation.completed_at,
+                ),
+            ),
+            (),
+        )
+
+    snapshot_bindings = {
+        (
+            item.kb_id,
+            item.kb_release_id,
+            item.content_version_id,
+            item.document_index_version_id,
+        )
+        for item in lineages
+    }
+    if len(snapshot_bindings) != 1:
+        raise ValueError("document excerpts must resolve to one pinned knowledge-base snapshot")
+    values: dict[tuple[str, str, str], SourceProvenance] = {}
+    for lineage in lineages:
+        index_version = (
+            lineage.document_index_version_id
+            if lineage.source_kind == "chunk"
+            else lineage.table_fact_index_version_id
+        )
+        if index_version is None:
+            raise ValueError("knowledge-base lineage index is missing")
+        source_kind = "vector_index" if lineage.source_kind == "chunk" else "knowledge_document"
+        key = (source_kind, lineage.document_id, index_version)
+        values[key] = SourceProvenance(
+            source_kind=source_kind,
+            source_id=source_id,
+            source_version=f"kb-release:{lineage.kb_release_id}",
+            release_id=runtime.release_id,
+            snapshot_id=lineage.content_version_id,
+            index_version=index_version,
+            document_id=lineage.document_id,
+            connector_id="pinned-knowledge-base-adapter",
+            connector_version="v1",
+            data_profile_id=runtime.runtime_data_profile_id,
+            data_profile_version=runtime.runtime_data_profile_version,
+            retrieved_at=observation.completed_at,
+        )
+    return (
+        tuple(values[key] for key in sorted(values)),
+        tuple(sorted({item.document_id for item in lineages})),
+    )
+
+
 def _tool_status(projected: CanonicalCapabilityProjection):
     if projected.result_status == "completed":
         return "ok" if projected.item_count else "empty"
     if projected.result_status == "denied":
         return "denied"
     return "failed"
+
+
+def _source_binding_for_kb(
+    bindings: tuple[KnowledgeBaseSourceBinding, ...],
+    kb_id: str,
+) -> KnowledgeBaseSourceBinding:
+    matches = tuple(item for item in bindings if item.kb_id == kb_id)
+    if len(matches) != 1:
+        raise ValueError("knowledge-base source binding is missing or ambiguous")
+    return matches[0]
+
+
+def _require_execution_batch_membership(
+    *,
+    verifier: KnowledgeBaseEvidenceMembershipVerifier | None,
+    batch: ExecutionResultBatch,
+) -> None:
+    if verifier is None:
+        raise KnowledgeBaseEvidenceMembershipDenied(
+            "KNOWLEDGE_BASE_EVIDENCE_MEMBERSHIP_UNAVAILABLE"
+        )
+    lineages = []
+    for result in batch.results:
+        payload = result.payload
+        if not isinstance(payload, DocumentExcerptsPayload) or not payload.excerpts:
+            continue
+        if any(item.knowledge_base_lineage is None for item in payload.excerpts):
+            raise KnowledgeBaseEvidenceMembershipDenied(
+                "KNOWLEDGE_BASE_EVIDENCE_MEMBERSHIP_INVALID"
+            )
+        lineages.extend(item.knowledge_base_lineage for item in payload.excerpts)
+    if not lineages:
+        return
+    try:
+        verifier.require_membership(tuple(lineages))
+    except KnowledgeBaseEvidenceMembershipDenied:
+        raise
+    except Exception:
+        raise KnowledgeBaseEvidenceMembershipDenied(
+            "KNOWLEDGE_BASE_EVIDENCE_MEMBERSHIP_UNAVAILABLE"
+        ) from None
+
+
+def _require_execution_batch_access(
+    *,
+    guard: KnowledgeBaseAccessGuard | None,
+    batch: ExecutionResultBatch,
+    grant: AuthorizedScopeGrant,
+    source_bindings: tuple[KnowledgeBaseSourceBinding, ...],
+    auth_session_id: str | None,
+    identity_version: str | None,
+    checked_at: datetime,
+) -> None:
+    if guard is None or not auth_session_id or not identity_version:
+        raise ValueError("document Evidence real-time access context is incomplete")
+    values: dict[tuple[str, str, str], KnowledgeBaseAccessTarget] = {}
+    for result in batch.results:
+        payload = result.payload
+        if not isinstance(payload, DocumentExcerptsPayload):
+            continue
+        for excerpt in payload.excerpts:
+            lineage = excerpt.knowledge_base_lineage
+            if lineage is None:
+                raise ValueError("pinned document Evidence requires immutable lineage")
+            index_version = (
+                lineage.document_index_version_id
+                if lineage.source_kind == "chunk"
+                else lineage.table_fact_index_version_id
+            )
+            source_ids = {
+                item.source_id
+                for item in result.provenance
+                if item.document_id == lineage.document_id and item.index_version == index_version
+            }
+            if len(source_ids) != 1:
+                raise ValueError("document Evidence source provenance is ambiguous")
+            source_id = next(iter(source_ids))
+            binding = _source_binding_for_kb(source_bindings, lineage.kb_id)
+            if binding.source_id != source_id:
+                raise ValueError("document Evidence source binding mismatch")
+            target = KnowledgeBaseAccessTarget(
+                kb_id=lineage.kb_id,
+                document_id=lineage.document_id,
+                source_id=source_id,
+                row_policy_refs=grant.row_policy_refs,
+                field_policy_refs=grant.field_policy_refs,
+            )
+            values[(target.kb_id, target.document_id or "", target.source_id)] = target
+    checked_kb_ids = {target.kb_id for target in values.values()}
+    for binding in source_bindings:
+        if binding.kb_id in checked_kb_ids:
+            continue
+        document_ids: tuple[str | None, ...] = (
+            binding.document_ids if binding.document_ids else (None,)
+        )
+        for document_id in document_ids:
+            target = KnowledgeBaseAccessTarget(
+                kb_id=binding.kb_id,
+                document_id=document_id,
+                source_id=binding.source_id,
+                row_policy_refs=grant.row_policy_refs,
+                field_policy_refs=grant.field_policy_refs,
+            )
+            values[(target.kb_id, target.document_id or "", target.source_id)] = target
+    if not values:
+        return
+    guard.require_access(
+        stage="evidence_ingress",
+        grant=grant,
+        actor_id=grant.actor_id,
+        auth_session_id=auth_session_id,
+        identity_version=identity_version,
+        targets=tuple(values[key] for key in sorted(values)),
+        source_bindings=source_bindings,
+        checked_at=checked_at,
+    )
 
 
 def _source_kind(capability_id: CapabilityId):
@@ -885,9 +1154,7 @@ def _knowledge_observation_for_kb(
             "searched_resource_ids": [knowledge_base_id],
             "hit_resource_ids": ([knowledge_base_id] if items else []),
             "failed_resource_ids": (
-                [knowledge_base_id]
-                if knowledge_base_id in source.failed_resource_ids
-                else []
+                [knowledge_base_id] if knowledge_base_id in source.failed_resource_ids else []
             ),
         }
     )
@@ -900,9 +1167,7 @@ def _knowledge_observation_for_kb(
 
 
 def _expected_pack_resources(pack: EvidencePack) -> tuple[str, ...]:
-    values = {
-        item.kb_id for item in pack.items if str(item.kb_id).strip()
-    }
+    values = {item.kb_id for item in pack.items if str(item.kb_id).strip()}
     values.update(item for item in pack.searched_resource_ids if str(item).strip())
     return tuple(sorted(values))
 
@@ -914,9 +1179,7 @@ def _merge_legacy_projections(
         raise ValueError("at least one Legacy projection is required")
     return LegacyCapabilityProjection(
         capability_id=projections[0].capability_id,
-        result_status=_merged_projection_status(
-            tuple(item.result_status for item in projections)
-        ),
+        result_status=_merged_projection_status(tuple(item.result_status for item in projections)),
         dimensions=_merge_dimensions(tuple(item.dimensions for item in projections)),
         item_count=sum(item.item_count for item in projections),
         data_access_count=len(projections),
@@ -931,9 +1194,7 @@ def _merge_canonical_projections(
     first = projections[0]
     return CanonicalCapabilityProjection(
         capability_id=first.capability_id,
-        result_status=_merged_projection_status(
-            tuple(item.result_status for item in projections)
-        ),
+        result_status=_merged_projection_status(tuple(item.result_status for item in projections)),
         dimensions=_merge_dimensions(tuple(item.dimensions for item in projections)),
         # The aggregate payload is comparison-only. Execution/Evidence consumes
         # each per-KB typed payload from the batch built above.
@@ -942,9 +1203,7 @@ def _merge_canonical_projections(
         data_access_count=len(projections),
         data_as_of=None,
         index_version=None,
-        warning_codes=tuple(
-            sorted({code for item in projections for code in item.warning_codes})
-        ),
+        warning_codes=tuple(sorted({code for item in projections for code in item.warning_codes})),
         limitation_codes=tuple(
             sorted({code for item in projections for code in item.limitation_codes})
         ),
@@ -985,11 +1244,7 @@ def _merge_dimensions(
                     item_count=sum(item.item_count for item in observed),
                     semantic_ids=tuple(
                         sorted(
-                            {
-                                semantic_id
-                                for item in observed
-                                for semantic_id in item.semantic_ids
-                            }
+                            {semantic_id for item in observed for semantic_id in item.semantic_ids}
                         )
                     ),
                 )

@@ -29,7 +29,10 @@ from app.domain.agent_run.analysis_handoff import (
     AnalysisHandoffResultV2,
 )
 from app.domain.agent_run.answer_view_model import AnswerViewModelV1
-from app.domain.agent_run.delivery_ports import DeliveryShadowObserverPort
+from app.domain.agent_run.delivery_ports import (
+    DeliveryShadowObserverPort,
+    ServerCatalogConsumerV1,
+)
 from app.domain.agent_run.evidence import GovernedEvidenceBundle
 from app.domain.agent_run.sufficiency import EvidenceSufficiencyDecision
 from app.domain.observability.analysis_shadow import (
@@ -212,6 +215,7 @@ class AnalysisShadowRunner:
         locale: str = "zh-CN",
         timezone: str = "Asia/Shanghai",
         delivery_view_consumer: Callable[[AnswerViewModelV1], None] | None = None,
+        server_catalog_consumer: ServerCatalogConsumerV1 | None = None,
     ) -> AnalysisShadowComparisonRecord:
         stages: list[AnalysisShadowStageProjection] = []
         try:
@@ -228,6 +232,7 @@ class AnalysisShadowRunner:
                 timezone=timezone,
                 stages=stages,
                 delivery_view_consumer=delivery_view_consumer,
+                server_catalog_consumer=server_catalog_consumer,
             )
         except Exception:
             failed_stage = {
@@ -273,6 +278,7 @@ class AnalysisShadowRunner:
         timezone: str,
         stages: list[AnalysisShadowStageProjection],
         delivery_view_consumer: Callable[[AnswerViewModelV1], None] | None,
+        server_catalog_consumer: ServerCatalogConsumerV1 | None,
     ) -> AnalysisShadowComparisonRecord:
         reader = EvidenceBundleReader(evidence)
         resolution, elapsed = _timed(
@@ -512,6 +518,7 @@ class AnalysisShadowRunner:
                 timezone=timezone,
                 observed_at=observed_at,
                 view_model_consumer=delivery_view_consumer,
+                server_catalog_consumer=server_catalog_consumer,
             )
         verdict = {
             "verified": "shadow_verified",

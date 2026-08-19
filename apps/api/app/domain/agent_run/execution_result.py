@@ -12,6 +12,7 @@ from pydantic import Field, field_validator, model_validator
 
 from app.domain.query_routing.hashing import canonical_sha256
 from app.domain.query_routing.query_envelope import ContractId, ContractModel, NonEmptyStr
+from app.domain.knowledge_base.evidence_lineage import KnowledgeBaseEvidenceLineageV1
 
 TOOL_RESULT_SCHEMA_VERSION = "tool-result.v1"
 EXECUTION_RESULT_BATCH_SCHEMA_VERSION = "execution-result-batch.v1"
@@ -149,6 +150,8 @@ class SourceProvenance(ContractModel):
     source_kind: SourceKind
     source_id: ContractId
     source_version: NonEmptyStr
+    # Application runtime release. KB release identity lives only in the
+    # nested KnowledgeBaseEvidenceLineageV1 contract.
     release_id: NonEmptyStr
     snapshot_id: ContractId | None = None
     index_version: NonEmptyStr | None = None
@@ -285,6 +288,7 @@ class DocumentExcerpt(ContractModel):
     row_id: ContractId | None = None
     source_span: NonEmptyStr | None = None
     retrieval_score: float | None = None
+    knowledge_base_lineage: KnowledgeBaseEvidenceLineageV1 | None = None
 
     @field_validator("retrieval_score")
     @classmethod
@@ -292,6 +296,19 @@ class DocumentExcerpt(ContractModel):
         if value is not None and not isfinite(value):
             raise ValueError("retrieval_score must be finite")
         return value
+
+    @model_validator(mode="after")
+    def _lineage_matches_excerpt(self) -> "DocumentExcerpt":
+        lineage = self.knowledge_base_lineage
+        if lineage is None:
+            return self
+        if lineage.kb_id != self.knowledge_base_id:
+            raise ValueError("knowledge base lineage KB mismatch")
+        if lineage.document_id != self.file_id:
+            raise ValueError("knowledge base lineage document mismatch")
+        if lineage.source_kind != self.source_type:
+            raise ValueError("knowledge base lineage source kind mismatch")
+        return self
 
 
 class DocumentExcerptsPayload(ContractModel):
@@ -302,6 +319,9 @@ class DocumentExcerptsPayload(ContractModel):
     @model_validator(mode="after")
     def _excerpt_ids_are_unique(self) -> "DocumentExcerptsPayload":
         _assert_unique((item.excerpt_id for item in self.excerpts), "excerpt ids")
+        lineaged = sum(item.knowledge_base_lineage is not None for item in self.excerpts)
+        if lineaged not in {0, len(self.excerpts)}:
+            raise ValueError("all document excerpts must carry lineage together")
         return self
 
 
@@ -525,6 +545,8 @@ class ToolResultEnvelope(ContractModel):
                 raise ValueError("payload content hash mismatch")
             if _payload_item_count(self.payload) != self.payload_descriptor.item_count:
                 raise ValueError("payload item count mismatch")
+            if isinstance(self.payload, DocumentExcerptsPayload):
+                self._validate_document_lineage_bindings(self.payload)
         if (
             self.status in {"failed", "timeout", "cancelled", "denied", "skipped"}
             and self.error is None
@@ -551,6 +573,31 @@ class ToolResultEnvelope(ContractModel):
         _assert_unique(self.warning_codes, "warning codes")
         _assert_unique(self.limitation_codes, "limitation codes")
         return self
+
+    def _validate_document_lineage_bindings(self, payload: DocumentExcerptsPayload) -> None:
+        lineages = tuple(
+            item.knowledge_base_lineage
+            for item in payload.excerpts
+            if item.knowledge_base_lineage is not None
+        )
+        if not lineages:
+            return
+        if not {item.kb_id for item in lineages} <= set(self.knowledge_base_ids):
+            raise ValueError("knowledge base lineage exceeds result knowledge base scope")
+        if not {item.document_id for item in lineages} <= set(self.document_ids):
+            raise ValueError("knowledge base lineage exceeds result document scope")
+        for lineage in lineages:
+            expected_index_version = (
+                lineage.document_index_version_id
+                if lineage.source_kind == "chunk"
+                else lineage.table_fact_index_version_id
+            )
+            if not any(
+                source.index_version == expected_index_version
+                and source.document_id == lineage.document_id
+                for source in self.provenance
+            ):
+                raise ValueError("knowledge base lineage provenance mismatch")
 
     @property
     def envelope_hash(self) -> str:

@@ -8,10 +8,12 @@ fix: a `kb_id`/`chunk_type` filter outranks pure vector recall."""
 
 from __future__ import annotations
 
+import hashlib
+import json
 from abc import ABC, abstractmethod
 from typing import Any
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 
 class VectorRecord(BaseModel):
@@ -23,6 +25,80 @@ class VectorRecord(BaseModel):
 class ScoredRecord(BaseModel):
     record: VectorRecord
     score: float
+
+
+class VectorRecordArtifactInspection(BaseModel):
+    """Server-internal immutable projection for candidate artifact validation."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    record_id: str
+    kb_id: str | None = None
+    document_id: str | None = None
+    revision_id: str | None = None
+    revision_number: int | None = None
+    revision_content_hash: str | None = None
+    content_version_id: str | None = None
+    content_manifest_hash: str | None = None
+    enabled: bool | None = None
+    embedded: bool
+    record_hash: str = Field(pattern=r"^[0-9a-f]{64}$")
+
+    @classmethod
+    def from_record(
+        cls,
+        record: VectorRecord,
+        *,
+        embedded: bool,
+    ) -> "VectorRecordArtifactInspection":
+        metadata = dict(record.metadata)
+        encoded = json.dumps(
+            {
+                "id": record.id,
+                "text": record.text,
+                "metadata": metadata,
+            },
+            ensure_ascii=False,
+            sort_keys=True,
+            separators=(",", ":"),
+        ).encode("utf-8")
+        return cls(
+            record_id=record.id,
+            kb_id=_optional_string(metadata.get("kb_id")),
+            document_id=_optional_string(metadata.get("document_id", metadata.get("file_id"))),
+            revision_id=_optional_string(metadata.get("revision_id")),
+            revision_number=_optional_int(metadata.get("revision_number")),
+            revision_content_hash=_optional_string(metadata.get("revision_content_hash")),
+            content_version_id=_optional_string(metadata.get("content_version_id")),
+            content_manifest_hash=_optional_string(metadata.get("content_manifest_hash")),
+            enabled=metadata.get("enabled") if isinstance(metadata.get("enabled"), bool) else None,
+            embedded=embedded,
+            record_hash=hashlib.sha256(encoded).hexdigest(),
+        )
+
+
+class VectorCollectionArtifactInspection(BaseModel):
+    """Server-only backend binding plus canonical per-record build facts."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    backend_ref: str = Field(min_length=1, max_length=1024)
+    records: tuple[VectorRecordArtifactInspection, ...] = ()
+
+    @model_validator(mode="after")
+    def _records_are_canonical(self) -> "VectorCollectionArtifactInspection":
+        record_ids = tuple(record.record_id for record in self.records)
+        if record_ids != tuple(sorted(set(record_ids))):
+            raise ValueError("artifact records must be sorted and unique by record_id")
+        return self
+
+    @property
+    def record_count(self) -> int:
+        return len(self.records)
+
+    @property
+    def embedded_record_count(self) -> int:
+        return sum(record.embedded for record in self.records)
 
 
 class VectorStore(ABC):
@@ -75,7 +151,24 @@ class VectorStore(ABC):
     def list_by_file(self, collection: str, file_id: str) -> list[VectorRecord]: ...
 
     @abstractmethod
+    def inspect_collection(self, collection: str) -> VectorCollectionArtifactInspection:
+        """Return server-only immutable facts for candidate artifact validation."""
+
+    @abstractmethod
     def collections(self) -> dict[str, int]: ...
 
     @abstractmethod
     def clear(self, collection: str | None = None) -> int: ...
+
+
+def _optional_string(value: object) -> str | None:
+    return str(value) if value is not None else None
+
+
+def _optional_int(value: object) -> int | None:
+    if isinstance(value, bool) or value is None:
+        return None
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        return None

@@ -41,6 +41,7 @@ dist/
 # local agent/browser validation artifacts
 /.claude/settings.local.json
 /.codex-screens/
+/.codex-tmp-*/
 /.tmp/
 **/.tmp/
 **/test-results/
@@ -58,6 +59,11 @@ data/generated_indexes/
 data/legacy_backup/
 data/raw_documents/*
 !data/raw_documents/.gitkeep
+# immutable revision blobs and rebuildable candidate artifacts stay local
+data/.raw_documents_r/
+data/knowledge_base_candidate_indexes/
+# isolated verification workspaces may contain cloned databases and artifacts
+data/verification/
 data/.raw_documents_file_state.json
 data/app.db
 data/smoke_db.db

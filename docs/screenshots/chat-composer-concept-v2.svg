@@ -1,0 +1,146 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900" viewBox="0 0 1600 900" role="img" aria-labelledby="title desc">
+  <title id="title">企业智能助手对话输入框方案二</title>
+  <desc id="desc">温润米白背景、墨绿色品牌色、轻量悬浮输入框，展示已上传文件和结构化分析快捷操作。</desc>
+  <defs>
+    <filter id="panelShadow" x="-20%" y="-30%" width="140%" height="170%">
+      <feDropShadow dx="0" dy="16" stdDeviation="22" flood-color="#2c2a23" flood-opacity="0.08"/>
+    </filter>
+    <filter id="softShadow" x="-20%" y="-30%" width="140%" height="170%">
+      <feDropShadow dx="0" dy="7" stdDeviation="12" flood-color="#2c2a23" flood-opacity="0.05"/>
+    </filter>
+    <linearGradient id="composerSurface" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fffefa"/>
+      <stop offset="1" stop-color="#fdfbf6"/>
+    </linearGradient>
+    <linearGradient id="sendFill" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#34785e"/>
+      <stop offset="1" stop-color="#245d48"/>
+    </linearGradient>
+    <style>
+      .ui { font-family: "Microsoft YaHei", "PingFang SC", sans-serif; }
+      .title { fill: #242621; font-size: 17px; font-weight: 700; }
+      .body { fill: #34372f; font-size: 14px; }
+      .muted { fill: #8b897f; font-size: 12px; }
+      .small { fill: #6f6f66; font-size: 11px; }
+      .chip { fill: #1c4636; font-size: 12px; font-weight: 600; }
+    </style>
+  </defs>
+
+  <rect width="1600" height="900" fill="#f7f5ef"/>
+
+  <!-- Context: existing enterprise workspace, intentionally quiet -->
+  <rect x="0" y="0" width="154" height="900" fill="#fffefa"/>
+  <line x1="154" y1="0" x2="154" y2="900" stroke="#e8e3d8"/>
+  <rect x="18" y="22" width="44" height="44" rx="13" fill="#1f2722"/>
+  <text class="ui" x="40" y="50" text-anchor="middle" fill="#fffefa" font-size="12" font-weight="800">DHE</text>
+  <text class="ui title" x="74" y="39" font-size="14">企业助手</text>
+  <text class="ui muted" x="74" y="58">知识工作台</text>
+  <g class="ui body">
+    <text x="28" y="112">⌂</text><text x="57" y="112">首页</text>
+    <text x="20" y="160" class="muted">工作区</text>
+    <rect x="12" y="174" width="130" height="42" rx="10" fill="#f1efe8" stroke="#e4dfd3"/>
+    <rect x="12" y="174" width="4" height="42" rx="2" fill="#2f6d55"/>
+    <text x="28" y="200">▢</text><text x="57" y="200" font-weight="700">智能对话</text>
+    <text x="28" y="244">▣</text><text x="57" y="244">知识库</text>
+    <text x="20" y="295" class="muted">管理</text>
+    <text x="28" y="334">⌁</text><text x="57" y="334">运行与质量</text>
+    <text x="28" y="378">⚙</text><text x="57" y="378">系统治理</text>
+  </g>
+
+  <rect x="154" y="0" width="255" height="900" fill="#fffefa"/>
+  <line x1="409" y1="0" x2="409" y2="900" stroke="#e8e3d8"/>
+  <text class="ui title" x="178" y="42">智能对话</text>
+  <text class="ui muted" x="178" y="64">业务查询与描述性分析</text>
+  <rect x="178" y="92" width="207" height="190" rx="14" fill="#fffefa" stroke="#e8e3d8" filter="url(#softShadow)"/>
+  <text class="ui body" x="194" y="121" font-weight="700">本次对话</text>
+  <text class="ui muted" x="194" y="145">处理偏好</text>
+  <rect x="194" y="158" width="175" height="40" rx="10" fill="#ffffff" stroke="#d9d2c1"/>
+  <text class="ui body" x="208" y="184" font-weight="600">后端统一理解</text>
+  <path d="M348 175l5 5 5-5" fill="none" stroke="#6f6f66" stroke-width="1.4"/>
+  <text class="ui muted" x="194" y="222">知识检索范围</text>
+  <rect x="194" y="234" width="175" height="40" rx="10" fill="#f7fbf9" stroke="#bad4c8"/>
+  <text class="ui body" x="208" y="260" font-weight="600">自动选择（推荐）</text>
+  <g class="ui">
+    <rect x="178" y="305" width="207" height="60" rx="12" fill="#e8f2ee" stroke="#c9ded5"/>
+    <text x="194" y="331" class="body" font-weight="700">查询订单 RD36018...</text>
+    <text x="194" y="351" class="muted">07/27 16:25</text>
+    <text x="194" y="398" class="body">采购价格差异分析</text>
+    <text x="194" y="419" class="muted">07/27 15:42</text>
+    <text x="194" y="466" class="body">普通对话</text>
+    <text x="194" y="487" class="muted">07/29 08:44</text>
+  </g>
+
+  <!-- Conversation content -->
+  <g class="ui">
+    <rect x="603" y="48" width="712" height="118" rx="14" fill="#fffefa" stroke="#e8e3d8" filter="url(#softShadow)"/>
+    <text x="625" y="79" class="muted">助手</text>
+    <text x="625" y="107" class="body">请明确需要分析的对象，我会根据业务范围组织查询与结果。</text>
+    <text x="625" y="134" class="small">回答将保留来源、口径和必要限制。</text>
+
+    <rect x="853" y="198" width="561" height="72" rx="14" fill="#e8f2ee" stroke="#d5e7df"/>
+    <text x="875" y="226" class="muted">用户</text>
+    <text x="875" y="252" class="body">分析上传的采购表，概括主要风险和异常价格。</text>
+
+    <rect x="523" y="302" width="792" height="233" rx="14" fill="#fffefa" stroke="#e8e3d8" filter="url(#softShadow)"/>
+    <text x="547" y="333" class="muted">助手 · 8 条引用</text>
+    <text x="547" y="363" class="title" font-size="15">采购数据概览</text>
+    <rect x="547" y="382" width="744" height="38" rx="8" fill="#f1efe8"/>
+    <text x="565" y="407" class="small" font-weight="700">成交方式</text>
+    <text x="730" y="407" class="small" font-weight="700">数量</text>
+    <text x="860" y="407" class="small" font-weight="700">销售单价 USD</text>
+    <text x="1056" y="407" class="small" font-weight="700">采购单价 USD</text>
+    <g class="small">
+      <text x="565" y="447">FOB宁波</text><text x="730" y="447">140</text><text x="860" y="447">925</text><text x="1056" y="447">923</text>
+      <line x1="547" y1="463" x2="1291" y2="463" stroke="#ece8df"/>
+      <text x="565" y="491">FOB宁波</text><text x="730" y="491">52</text><text x="860" y="491">1315</text><text x="1056" y="491">1313</text>
+    </g>
+  </g>
+
+  <!-- Proposed composer: warm, modern, compact, theme-native -->
+  <g filter="url(#panelShadow)">
+    <rect x="510" y="574" width="820" height="228" rx="16" fill="url(#composerSurface)" stroke="#dcd6c9"/>
+  </g>
+  <rect x="510" y="574" width="4" height="228" rx="2" fill="#2f6d55" opacity="0.9"/>
+
+  <g class="ui">
+    <text x="538" y="611" fill="#9a978e" font-size="14">围绕附件提问，或输入订单号、销售指标和其他业务问题...</text>
+
+    <!-- Uploaded file: compact, not a giant nested card -->
+    <rect x="538" y="638" width="276" height="50" rx="11" fill="#f0f6f3" stroke="#d2e3db"/>
+    <rect x="549" y="647" width="32" height="32" rx="8" fill="#ffffff" stroke="#dce8e2"/>
+    <text x="565" y="668" text-anchor="middle" fill="#2f6d55" font-size="9" font-weight="800">XLSX</text>
+    <text x="592" y="658" class="body" font-size="12" font-weight="700">7.22采购款.xlsx</text>
+    <text x="592" y="677" class="muted" font-size="10">1.8 MB · 已解析</text>
+    <circle cx="797" cy="663" r="10" fill="#e4eee9"/>
+    <path d="M793 659l8 8m0-8-8 8" fill="none" stroke="#5c7469" stroke-width="1.5" stroke-linecap="round"/>
+
+    <!-- Contextual actions appear only after attachment is ready -->
+    <text x="836" y="652" class="muted" font-size="10">快捷分析</text>
+    <rect x="836" y="660" width="87" height="28" rx="14" fill="#f6f3ec" stroke="#e1dcd1"/>
+    <text x="879.5" y="679" text-anchor="middle" class="chip">文件概述</text>
+    <rect x="931" y="660" width="87" height="28" rx="14" fill="#f6f3ec" stroke="#e1dcd1"/>
+    <text x="974.5" y="679" text-anchor="middle" class="chip">提炼要点</text>
+    <rect x="1026" y="660" width="87" height="28" rx="14" fill="#f6f3ec" stroke="#e1dcd1"/>
+    <text x="1069.5" y="679" text-anchor="middle" class="chip">识别风险</text>
+
+    <line x1="538" y1="711" x2="1302" y2="711" stroke="#ebe6dc"/>
+
+    <!-- Tool row -->
+    <rect x="538" y="728" width="38" height="38" rx="11" fill="#e8f2ee"/>
+    <g transform="translate(545 735) scale(.95)" fill="none" stroke="#2f6d55" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M21.4 11.1 12.2 20.3a6 6 0 0 1-8.5-8.5l9.2-9.2a4 4 0 0 1 5.7 5.7l-9.2 9.2a2 2 0 0 1-2.8-2.8L15.1 6"/>
+    </g>
+    <text x="588" y="752" class="body" font-size="12" font-weight="600">继续添加</text>
+    <text x="588" y="768" class="muted" font-size="10">图片、PDF、Office 或文本</text>
+
+    <text x="1022" y="754" class="muted" font-size="11">Enter 发送 · Shift + Enter 换行</text>
+    <rect x="1222" y="724" width="80" height="42" rx="12" fill="url(#sendFill)"/>
+    <g transform="translate(1237 736) scale(.72)" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M22 2 11 13"/><path d="m22 2-7 20-4-9-9-4Z"/>
+    </g>
+    <text x="1272" y="751" text-anchor="middle" fill="#ffffff" font-size="13" font-weight="700">发送</text>
+  </g>
+
+  <!-- Bottom breathing space, like the real page -->
+  <text class="ui muted" x="920" y="845" text-anchor="middle">输入框保持现代感，但颜色、边框、层级与当前企业后台统一</text>
+</svg>

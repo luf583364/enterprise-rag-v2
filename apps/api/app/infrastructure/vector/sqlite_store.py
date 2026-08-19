@@ -34,7 +34,13 @@ from app.infrastructure.embedding.base import EmbeddingProvider
 from app.infrastructure.embedding.base import cosine_similarity, ensure_embedding_count
 from app.infrastructure.persistence.db import SessionFactory
 from app.infrastructure.persistence.tables import VectorRecordRow
-from app.infrastructure.vector.base import ScoredRecord, VectorRecord, VectorStore
+from app.infrastructure.vector.base import (
+    ScoredRecord,
+    VectorCollectionArtifactInspection,
+    VectorRecord,
+    VectorRecordArtifactInspection,
+    VectorStore,
+)
 from app.domain.retrieval.identifiers import identifier_match_fraction
 from app.infrastructure.vector.memory_store import _matches, _overlap_score
 from app.infrastructure.vector.memory_store import _validate_file_replacement
@@ -225,6 +231,24 @@ class SqliteVectorStore(VectorStore):
                 .order_by(VectorRecordRow.record_id)
             ).all()
             return [_to_record(row) for row in rows]
+
+    def inspect_collection(self, collection: str) -> VectorCollectionArtifactInspection:
+        with self._sessions() as session:
+            rows = session.scalars(
+                select(VectorRecordRow)
+                .where(VectorRecordRow.collection == collection)
+                .order_by(VectorRecordRow.record_id)
+            ).all()
+        return VectorCollectionArtifactInspection(
+            backend_ref=collection,
+            records=tuple(
+                VectorRecordArtifactInspection.from_record(
+                    _to_record(row),
+                    embedded=row.embedding_json is not None,
+                )
+                for row in rows
+            ),
+        )
 
     def collections(self) -> dict[str, int]:
         with self._sessions() as session:

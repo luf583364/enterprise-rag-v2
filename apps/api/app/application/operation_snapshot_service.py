@@ -223,6 +223,7 @@ class OperationSnapshotService:
             return None, "rejected"
         return pack, "available"
 
+
 def _layers() -> tuple[OperationLayer, ...]:
     return ("query_routing", "execution", "evidence", "analysis", "delivery")
 
@@ -437,8 +438,7 @@ def _runtime_projection(
         None,
     )
     return RuntimeVersionProjectionV1(
-        release_id=primary_release
-        or _safe_id(query.release_id),
+        release_id=primary_release or _safe_id(query.release_id),
         capability_registry_version=None,
         data_profile_version=None,
         source_binding_version=None,

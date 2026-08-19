@@ -365,11 +365,7 @@ async def run_chat_stream(
     shared_context_enabled = (
         _shared_context_tool_enabled() and _conversation_memory_actions_enabled()
     )
-    shared_started = (
-        time.monotonic()
-        if shared_context_enabled
-        else None
-    )
+    shared_started = time.monotonic() if shared_context_enabled else None
     shared_memory_span = _start_span() if shared_started is not None else None
     shared_packet: ContextPacket | None = None
     memory_comparison: MemoryPacketComparison | None = None
@@ -603,10 +599,7 @@ async def run_chat_stream(
         authorized_resource_routing_service is not None
         and route_planning is not None
         and route_planning.plan is not None
-        and any(
-            goal.goal_type == "knowledge.question_answer"
-            for goal in route_planning.plan.goals
-        )
+        and any(goal.goal_type == "knowledge.question_answer" for goal in route_planning.plan.goals)
     ):
         assert query_envelope is not None
         try:
@@ -618,12 +611,11 @@ async def run_chat_stream(
                 answer_service,
                 resource_routing_decision,
             )
+            _record_knowledge_base_snapshot_lineage(lineage, resource_routing_decision)
             request = request.model_copy(
                 update={
                     "kb_id": resource_routing_decision.plan.selected_resource_ids[0],
-                    "resource_ids": list(
-                        resource_routing_decision.plan.selected_resource_ids
-                    ),
+                    "resource_ids": list(resource_routing_decision.plan.selected_resource_ids),
                 }
             )
         except AuthorizedResourceRoutingError as exc:
@@ -1231,6 +1223,12 @@ async def run_chat_stream(
             query_envelope=query_envelope,
         )
         _record_replay_lineage(lineage, replay)
+        pinned_knowledge_base_request = bool(
+            resource_routing_decision is not None
+            and resource_routing_decision.knowledge_base_snapshot_ref is not None
+        )
+        if pinned_knowledge_base_request and decision.route != "doc":
+            raise DocumentRagPrimaryError("DOCUMENT_RAG_PRIMARY_ROUTE_NOT_GOVERNED")
         answer_started, answer_start_ts = _start_span()
 
         def run_document_primary(
@@ -1262,6 +1260,13 @@ async def run_chat_stream(
                 context_packet=shared_packet,
                 analysis_directive=route_planning.analysis_directive,
                 analysis_directive_decision=route_planning.analysis_directive_decision,
+                knowledge_base_source_bindings=(
+                    resource_routing_decision.selected_source_bindings
+                    if resource_routing_decision is not None
+                    else ()
+                ),
+                auth_session_id=query_envelope.actor_context.auth_session_id,
+                identity_version=query_envelope.actor_context.identity_version,
             )
             if delivery_view_consumer is not None:
                 delivery_view_consumer(primary.view_model)
@@ -1271,7 +1276,7 @@ async def run_chat_stream(
             query_log.refused = True
             yield AnswerDeltaEvent(content="需要更多信息才能回答，请补充你想追问的对象。")
         elif decision.route == "doc":
-            if show_retrieval_progress:
+            if show_retrieval_progress and not pinned_knowledge_base_request:
                 yield AnswerDeltaEvent(content=RETRIEVAL_PROGRESS_TEXT)
             sub_queries = await _decompose_if_multi(
                 question_decomposer, resolution.standalone_query
@@ -1296,9 +1301,7 @@ async def run_chat_stream(
                 context_assembly_enabled=use_budget_assembly,
                 observe_context_assembly=observe_budget_assembly,
                 document_primary_consumer=(
-                    run_document_primary
-                    if document_rag_primary_runtime is not None
-                    else None
+                    run_document_primary if document_rag_primary_runtime is not None else None
                 ),
             ):
                 query_log.observe(event)
@@ -1317,7 +1320,7 @@ async def run_chat_stream(
                 query_log.observe(event)
                 yield event
         elif decision.route == "hybrid":
-            if show_retrieval_progress:
+            if show_retrieval_progress and not pinned_knowledge_base_request:
                 yield AnswerDeltaEvent(content=RETRIEVAL_PROGRESS_TEXT)
             async for event in _run_hybrid_answer(
                 resolution,
@@ -1344,9 +1347,7 @@ async def run_chat_stream(
                 yield event
         else:
             event = RetrievalEvent(
-                planner=(
-                    "direct_answer_no_tools" if direct_answer_no_tools else "p1_stub"
-                ),
+                planner=("direct_answer_no_tools" if direct_answer_no_tools else "p1_stub"),
                 table_fact_hits=0,
                 vector_hits=0,
                 rerank_hits=0,
@@ -1384,10 +1385,7 @@ async def run_chat_stream(
             },
             release_id=release_id,
         )
-        if not (
-            decision.route == "doc"
-            and document_rag_primary_runtime is not None
-        ):
+        if not (decision.route == "doc" and document_rag_primary_runtime is not None):
             _record_lineage(
                 lineage,
                 "legacy.execution.adapted",
@@ -1399,9 +1397,7 @@ async def run_chat_stream(
             )
     except DocumentRagPrimaryError as exc:
         query_log.refused = True
-        query_log.reason_codes = list(
-            dict.fromkeys((*query_log.reason_codes, *exc.reason_codes))
-        )
+        query_log.reason_codes = list(dict.fromkeys((*query_log.reason_codes, *exc.reason_codes)))
         _record_lineage(
             lineage,
             "analysis.delivery.primary",
@@ -1417,9 +1413,7 @@ async def run_chat_stream(
         )
     except AuthorizedResourceRetrievalError as exc:
         query_log.refused = True
-        query_log.reason_codes = list(
-            dict.fromkeys((*query_log.reason_codes, exc.code))
-        )
+        query_log.reason_codes = list(dict.fromkeys((*query_log.reason_codes, exc.code)))
         _record_lineage(
             lineage,
             "legacy.execution.adapted",
@@ -1920,6 +1914,30 @@ def _record_lineage(
     except Exception:
         # Trace is control-plane telemetry and must never alter route or answer.
         return None
+
+
+def _record_knowledge_base_snapshot_lineage(
+    recorder: TraceLineageRecorder,
+    decision: ResourceRoutingDecision,
+) -> None:
+    """Record only the bounded catalog ref/hash/count, never KB payloads."""
+
+    snapshot_ref = decision.knowledge_base_snapshot_ref
+    snapshot = decision.knowledge_base_snapshot
+    if snapshot_ref is None or snapshot is None:
+        return
+    _record_lineage(
+        recorder,
+        "resource.catalog.snapshot.bound",
+        LineageProjection(
+            schema="authorized_kb_catalog_snapshot",
+            hash=f"sha256:{snapshot_ref.artifact_hash}",
+            ref=f"kb_snapshot:{snapshot_ref.artifact_id}",
+            count=len(snapshot.knowledge_bases),
+            reason="AUTHORIZED_KB_SNAPSHOT_BOUND",
+            duration_ms=decision.duration_ms,
+        ),
+    )
 
 
 async def _route_plan_terminal_events(
@@ -3076,19 +3094,13 @@ def _resource_selection_trace(
         return None
     plan = decision.plan
     searched = _ordered_unique(
-        resource_id
-        for result in results
-        for resource_id in result.evidence.searched_resource_ids
+        resource_id for result in results for resource_id in result.evidence.searched_resource_ids
     )
     hits = _ordered_unique(
-        resource_id
-        for result in results
-        for resource_id in result.evidence.hit_resource_ids
+        resource_id for result in results for resource_id in result.evidence.hit_resource_ids
     )
     failed = _ordered_unique(
-        resource_id
-        for result in results
-        for resource_id in result.evidence.failed_resource_ids
+        resource_id for result in results for resource_id in result.evidence.failed_resource_ids
     )
     return ResourceSelectionTrace(
         selection_mode=decision.selection_mode,
@@ -3142,7 +3154,13 @@ def _merge_document_evidence(
                     "row_id": item.row_id,
                     "source_span": item.source_span,
                     "text": item.text,
+                    "source_type": item.source_type,
                     "index_version": item.index_version,
+                    "knowledge_base_lineage": (
+                        item.knowledge_base_lineage.model_dump(mode="json")
+                        if item.knowledge_base_lineage is not None
+                        else None
+                    ),
                 }
             )
             if fingerprint in seen:
@@ -3176,38 +3194,23 @@ def _merge_document_evidence(
         context_tokens=sum(pack.context_tokens for pack in packs),
         context_selection_mode="multi_question",
         candidate_source_count=sum(pack.candidate_source_count for pack in packs),
-        selected_source_count=len(
-            {
-                (item.kb_id, item.file_id)
-                for item in items
-            }
-        ),
+        selected_source_count=len({(item.kb_id, item.file_id) for item in items}),
         max_chunks_per_source=max(
             (pack.max_chunks_per_source for pack in packs),
             default=0,
         ),
         embedding_fingerprint=next(
-            (
-                pack.embedding_fingerprint
-                for pack in packs
-                if pack.embedding_fingerprint
-            ),
+            (pack.embedding_fingerprint for pack in packs if pack.embedding_fingerprint),
             "",
         ),
         searched_resource_ids=_ordered_unique(
-            resource_id
-            for pack in packs
-            for resource_id in pack.searched_resource_ids
+            resource_id for pack in packs for resource_id in pack.searched_resource_ids
         ),
         hit_resource_ids=_ordered_unique(
-            resource_id
-            for pack in packs
-            for resource_id in pack.hit_resource_ids
+            resource_id for pack in packs for resource_id in pack.hit_resource_ids
         ),
         failed_resource_ids=_ordered_unique(
-            resource_id
-            for pack in packs
-            for resource_id in pack.failed_resource_ids
+            resource_id for pack in packs for resource_id in pack.failed_resource_ids
         ),
     )
 

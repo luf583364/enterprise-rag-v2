@@ -81,9 +81,7 @@ def enforce_working_memory_budget(
         for index, memory_round in enumerate(rounds)
         if f"memory-round:{index}" in selected_ids
     ]
-    selected_turns = [
-        turn for memory_round in selected_rounds for turn in memory_round.turns
-    ]
+    selected_turns = [turn for memory_round in selected_rounds for turn in memory_round.turns]
     mode = selection.selection_mode
     if plan.dropped_count or plan.overflow:
         mode = f"{mode}+budget"

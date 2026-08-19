@@ -9,6 +9,7 @@ processes that never rerank never pay for torch.
 from __future__ import annotations
 
 import logging
+import threading
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 
@@ -32,6 +33,10 @@ class CrossEncoderReranker:
     def __init__(self, config: CrossEncoderConfig, *, scorer: Scorer | None = None) -> None:
         self._config = config
         self._scorer = scorer  # injectable for tests; lazily built otherwise
+        # A single local model instance is shared by the process. Loading and
+        # predict are serialized because the provider does not guarantee that
+        # concurrent calls on one torch model are safe.
+        self._inference_lock = threading.Lock()
 
     def rerank(self, query: str, items: list[EvidenceItem]) -> list[EvidenceItem]:
         return self._rerank_head(query, items, max(1, self._config.top_n))
@@ -47,8 +52,9 @@ class CrossEncoderReranker:
         head = items[: max(1, top_n)]
         tail = items[len(head) :]
         try:
-            scorer = self._scorer or self._load_scorer()
-            scores = [float(s) for s in scorer([(query, item.text) for item in head])]
+            with self._inference_lock:
+                scorer = self._scorer or self._load_scorer()
+                scores = [float(s) for s in scorer([(query, item.text) for item in head])]
         except Exception as exc:
             logger.warning("cross-encoder rerank failed; keeping original order: %s", exc)
             return items

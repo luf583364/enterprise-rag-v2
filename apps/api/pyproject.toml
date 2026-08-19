@@ -5,6 +5,9 @@ description = "Enterprise RAG assistant V2 — FastAPI backend"
 requires-python = ">=3.11"
 dependencies = [
     "fastapi>=0.115",
+    # Chat attachment streaming uses AnyIO directly; do not rely on FastAPI's
+    # transitive dependency remaining available.
+    "anyio>=4.4",
     "uvicorn[standard]>=0.30",
     "pydantic>=2.7",
     "pydantic-settings>=2.3",

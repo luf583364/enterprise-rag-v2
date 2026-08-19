@@ -8,15 +8,189 @@ Versioning laws:
 
 from __future__ import annotations
 
-from typing import Any
+from datetime import datetime
+from typing import Any, Literal
 
+from pydantic import Field, field_validator, model_validator
 from sqlalchemy import func, select
 
+from app.domain.knowledge_base.documents import KnowledgeBaseId
 from app.domain.observability.models import utc_now_iso
+from app.domain.query_routing.hashing import canonical_sha256
+from app.domain.query_routing.query_envelope import ContractId, ContractModel, NonEmptyStr
 from app.infrastructure.persistence.db import SessionFactory
 from app.infrastructure.persistence.tables import IndexVersionRow
 
 LEGACY_COLLECTION = "kb_default"
+LEGACY_INDEX_SCHEMA = "legacy-index-version.v0"
+
+
+class KnowledgeBaseDocumentIndexVersion(ContractModel):
+    """Safe release-facing projection of a document index build.
+
+    Physical backend and collection references remain infrastructure-only.
+    """
+
+    schema_version: Literal["knowledge-base-document-index-version.v1"] = (
+        "knowledge-base-document-index-version.v1"
+    )
+    document_index_version_id: ContractId
+    kb_id: KnowledgeBaseId
+    content_version_id: ContractId
+    version: int = Field(ge=1)
+    status: Literal["building", "ready", "failed"]
+    content_manifest_hash: str = Field(pattern=r"^[0-9a-f]{64}$")
+    artifact_hash: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
+    embedding_fingerprint: NonEmptyStr = Field(max_length=256)
+    chunk_count: int = Field(ge=0)
+    created_at: datetime
+    ready_at: datetime | None = None
+    retain_until: datetime
+    failure_code: NonEmptyStr | None = Field(default=None, max_length=128)
+
+    @field_validator("created_at", "ready_at", "retain_until")
+    @classmethod
+    def _timestamps_are_aware(cls, value: datetime | None, info: object) -> datetime | None:
+        if value is None:
+            return None
+        if value.tzinfo is None or value.utcoffset() is None:
+            field_name = getattr(info, "field_name", "timestamp")
+            raise ValueError(f"{field_name} must be timezone-aware")
+        return value
+
+    @model_validator(mode="after")
+    def _state_is_complete(self) -> "KnowledgeBaseDocumentIndexVersion":
+        if self.status == "ready":
+            if self.ready_at is None or self.artifact_hash is None:
+                raise ValueError("ready document index requires ready_at and artifact_hash")
+            if self.failure_code is not None:
+                raise ValueError("ready document index cannot carry failure_code")
+        elif self.status == "failed":
+            if self.failure_code is None:
+                raise ValueError("failed document index requires failure_code")
+            if self.ready_at is not None:
+                raise ValueError("failed document index cannot carry ready_at")
+        elif self.ready_at is not None or self.failure_code is not None:
+            raise ValueError("building document index cannot be ready or failed")
+        baseline = self.ready_at or self.created_at
+        if self.retain_until < baseline:
+            raise ValueError("retain_until cannot precede the document index baseline")
+        return self
+
+    @property
+    def contract_hash(self) -> str:
+        return canonical_sha256(self)
+
+
+class KnowledgeBaseTableFactIndexVersion(ContractModel):
+    """Safe release-facing projection of a versioned table-fact artifact."""
+
+    schema_version: Literal["knowledge-base-table-fact-index-version.v1"] = (
+        "knowledge-base-table-fact-index-version.v1"
+    )
+    table_fact_index_version_id: ContractId
+    kb_id: KnowledgeBaseId
+    content_version_id: ContractId
+    version: int = Field(ge=1)
+    status: Literal["building", "ready", "failed"]
+    content_manifest_hash: str = Field(pattern=r"^[0-9a-f]{64}$")
+    artifact_hash: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
+    fact_count: int = Field(ge=0)
+    created_at: datetime
+    ready_at: datetime | None = None
+    retain_until: datetime
+    failure_code: NonEmptyStr | None = Field(default=None, max_length=128)
+
+    @field_validator("created_at", "ready_at", "retain_until")
+    @classmethod
+    def _timestamps_are_aware(cls, value: datetime | None, info: object) -> datetime | None:
+        if value is None:
+            return None
+        if value.tzinfo is None or value.utcoffset() is None:
+            field_name = getattr(info, "field_name", "timestamp")
+            raise ValueError(f"{field_name} must be timezone-aware")
+        return value
+
+    @model_validator(mode="after")
+    def _state_is_complete(self) -> "KnowledgeBaseTableFactIndexVersion":
+        if self.status == "ready":
+            if self.ready_at is None or self.artifact_hash is None:
+                raise ValueError("ready table-fact index requires ready_at and artifact_hash")
+            if self.failure_code is not None:
+                raise ValueError("ready table-fact index cannot carry failure_code")
+        elif self.status == "failed":
+            if self.failure_code is None:
+                raise ValueError("failed table-fact index requires failure_code")
+            if self.ready_at is not None:
+                raise ValueError("failed table-fact index cannot carry ready_at")
+        elif self.ready_at is not None or self.failure_code is not None:
+            raise ValueError("building table-fact index cannot be ready or failed")
+        baseline = self.ready_at or self.created_at
+        if self.retain_until < baseline:
+            raise ValueError("retain_until cannot precede the table-fact index baseline")
+        return self
+
+    @property
+    def contract_hash(self) -> str:
+        return canonical_sha256(self)
+
+
+class DocumentIndexArtifactInspectionV1(ContractModel):
+    """Safe, immutable facts needed to validate one candidate document artifact."""
+
+    schema_version: Literal["document-index-artifact-inspection.v1"] = (
+        "document-index-artifact-inspection.v1"
+    )
+    kb_id: KnowledgeBaseId
+    content_version_id: ContractId
+    content_manifest_hash: str = Field(pattern=r"^[0-9a-f]{64}$")
+    artifact_hash: str = Field(pattern=r"^[0-9a-f]{64}$")
+    chunk_count: int = Field(ge=0)
+    embedded_chunk_count: int = Field(ge=0)
+    chunk_ids: tuple[ContractId, ...] = ()
+    document_ids: tuple[ContractId, ...] = ()
+    unknown_document_ids: tuple[ContractId, ...] = ()
+    smoke_document_ids: tuple[ContractId, ...] = ()
+
+    @model_validator(mode="after")
+    def _inspection_is_canonical(self) -> "DocumentIndexArtifactInspectionV1":
+        if self.embedded_chunk_count > self.chunk_count:
+            raise ValueError("embedded chunk count cannot exceed chunk count")
+        for field_name in (
+            "chunk_ids",
+            "document_ids",
+            "unknown_document_ids",
+            "smoke_document_ids",
+        ):
+            values = getattr(self, field_name)
+            if values != tuple(sorted(set(values))):
+                raise ValueError(f"{field_name} must be sorted and unique")
+        if not set(self.smoke_document_ids).issubset(self.document_ids):
+            raise ValueError("smoke document IDs must belong to the artifact")
+        return self
+
+
+class TableFactIndexArtifactInspectionV1(ContractModel):
+    """Safe, immutable facts needed to validate one candidate table-fact artifact."""
+
+    schema_version: Literal["table-fact-index-artifact-inspection.v1"] = (
+        "table-fact-index-artifact-inspection.v1"
+    )
+    kb_id: KnowledgeBaseId
+    content_version_id: ContractId
+    content_manifest_hash: str = Field(pattern=r"^[0-9a-f]{64}$")
+    artifact_hash: str = Field(pattern=r"^[0-9a-f]{64}$")
+    fact_count: int = Field(ge=0)
+    document_ids: tuple[ContractId, ...] = ()
+    unknown_document_ids: tuple[ContractId, ...] = ()
+
+    @model_validator(mode="after")
+    def _inspection_is_canonical(self) -> "TableFactIndexArtifactInspectionV1":
+        for field_name in ("document_ids", "unknown_document_ids"):
+            values = getattr(self, field_name)
+            if values != tuple(sorted(set(values))):
+                raise ValueError(f"{field_name} must be sorted and unique")
+        return self
 
 
 class EmbeddingFingerprintMismatch(RuntimeError):
@@ -54,6 +228,7 @@ class IndexVersionRegistry:
                 validation_json=None,
                 created_at=utc_now_iso(),
                 activated_at=None,
+                schema_version=LEGACY_INDEX_SCHEMA,
             )
             session.add(row)
             session.commit()
@@ -67,6 +242,7 @@ class IndexVersionRegistry:
             row = session.get(IndexVersionRow, index_id)
             if row is None:
                 raise KeyError(index_id)
+            _require_legacy_index_row(row)
             if row.status != "building":
                 raise ValueError(f"cannot mark {row.status} index ready")
             row.status = "ready"
@@ -80,6 +256,7 @@ class IndexVersionRegistry:
             row = session.get(IndexVersionRow, index_id)
             if row is None:
                 raise KeyError(index_id)
+            _require_legacy_index_row(row)
             if row.status != "building":
                 raise ValueError(f"cannot mark {row.status} index failed")
             row.status = "failed"
@@ -92,11 +269,13 @@ class IndexVersionRegistry:
             row = session.get(IndexVersionRow, index_id)
             if row is None:
                 raise KeyError(index_id)
+            _require_legacy_index_row(row)
             if row.status != "ready":
                 raise ValueError(f"cannot activate {row.status} index")
             active_rows = session.scalars(
                 select(IndexVersionRow).where(
                     IndexVersionRow.kb_id == row.kb_id,
+                    IndexVersionRow.schema_version == LEGACY_INDEX_SCHEMA,
                     IndexVersionRow.status == "active",
                 )
             ).all()
@@ -157,7 +336,10 @@ class IndexVersionRegistry:
         with self._sessions() as session:
             rows = session.scalars(
                 select(IndexVersionRow)
-                .where(IndexVersionRow.kb_id == kb_id)
+                .where(
+                    IndexVersionRow.kb_id == kb_id,
+                    IndexVersionRow.schema_version == LEGACY_INDEX_SCHEMA,
+                )
                 .order_by(IndexVersionRow.version.desc())
             ).all()
             return [_row_dict(row) for row in rows]
@@ -167,7 +349,11 @@ class IndexVersionRegistry:
         with self._sessions() as session:
             row = session.scalars(
                 select(IndexVersionRow)
-                .where(IndexVersionRow.kb_id == kb_id, IndexVersionRow.status == "active")
+                .where(
+                    IndexVersionRow.kb_id == kb_id,
+                    IndexVersionRow.schema_version == LEGACY_INDEX_SCHEMA,
+                    IndexVersionRow.status == "active",
+                )
                 .order_by(IndexVersionRow.version.desc())
                 .limit(1)
             ).first()
@@ -187,3 +373,8 @@ def _row_dict(row: IndexVersionRow) -> dict[str, Any]:
         "created_at": row.created_at,
         "activated_at": row.activated_at,
     }
+
+
+def _require_legacy_index_row(row: IndexVersionRow) -> None:
+    if row.schema_version != LEGACY_INDEX_SCHEMA:
+        raise ValueError("release index schema cannot be mutated by the legacy index registry")

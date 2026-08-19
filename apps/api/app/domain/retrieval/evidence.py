@@ -11,7 +11,9 @@ from __future__ import annotations
 
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
+
+from app.domain.knowledge_base.evidence_lineage import KnowledgeBaseEvidenceLineageV1
 
 EvidenceSource = Literal["table_fact", "chunk"]
 
@@ -30,6 +32,24 @@ class EvidenceItem(BaseModel):
     row_id: str | None = None
     source_span: str | None = None
     index_version: str | None = None
+    knowledge_base_lineage: KnowledgeBaseEvidenceLineageV1 | None = None
+
+    @model_validator(mode="after")
+    def _lineage_matches_public_identity(self) -> "EvidenceItem":
+        lineage = self.knowledge_base_lineage
+        if lineage is None:
+            return self
+        if lineage.kb_id != self.kb_id:
+            raise ValueError("knowledge base lineage KB mismatch")
+        if lineage.document_id != self.file_id:
+            raise ValueError("knowledge base lineage document mismatch")
+        if lineage.source_kind != self.source_type:
+            raise ValueError("knowledge base lineage source kind mismatch")
+        if self.index_version is not None and (
+            self.index_version != lineage.document_index_version_id
+        ):
+            raise ValueError("knowledge base lineage index mismatch")
+        return self
 
 
 class EvidencePack(BaseModel):

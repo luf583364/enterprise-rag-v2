@@ -47,6 +47,43 @@ describe("ChatEvidencePanel compact drawer", () => {
     expect(stepText(html, "数据查询")).not.toContain("等待");
   });
 
+  it("marks every stage complete for a persisted successful answer with partial trace data", async () => {
+    const result = assistant({
+      status: "complete",
+      content: "查到 1 条记录。",
+      citations: [
+        {
+          citation_id: "db:sales_order:1",
+          source_type: "db_row",
+          source_span: "row:1",
+          preview_text: "ORDERNUM=RD3601803140042",
+        },
+      ],
+      table: {
+        type: "table",
+        columns: ["ORDERNUM"],
+        rows: [["RD3601803140042"]],
+        table_name: "销售订单明细",
+      },
+    });
+
+    const html = await renderPanel(
+      trace({
+        context: null,
+        route: null,
+        retrieval: null,
+        latencyMs: 6260,
+      }),
+      result,
+    );
+
+    expect(html).toContain("已完成");
+    for (const label of ["理解问题", "查询规划", "数据查询", "生成答案"]) {
+      expect(stepText(html, label)).toContain("完成");
+      expect(stepText(html, label)).not.toContain("等待");
+    }
+  });
+
   it("marks a completed zero-row DB query complete", async () => {
     const result = assistant({
       status: "complete",

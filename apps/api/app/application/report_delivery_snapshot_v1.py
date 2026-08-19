@@ -68,9 +68,7 @@ class ReportDeliverySnapshotProjectorV1:
         tables = _table_groups(view_model)
         charts = _chart_groups(view_model)
         narrative = _narrative(view_model)
-        narratives = (
-            _governed_narratives(view_model) if self._governed_narratives_enabled else []
-        )
+        narratives = _governed_narratives(view_model) if self._governed_narratives_enabled else []
         limitations = _limitations(view_model)
         effective_at = view_model.data_as_of or view_model.created_at
         source_snapshot = {
@@ -247,14 +245,11 @@ def _governed_narratives(
 ) -> list[ReportNarrativeSnapshotV1]:
     """Place existing Answer View prose without rewriting or adding claims."""
 
-    evidence_by_citation = {
-        item.citation_id: item.evidence_id for item in view_model.citations
-    }
+    evidence_by_citation = {item.citation_id: item.evidence_id for item in view_model.citations}
     data_blocks = tuple(
         block
         for block in view_model.blocks
-        if isinstance(block, (ChartBlockV1, DataTableBlockV1))
-        and block.binding.data_view_ids
+        if isinstance(block, (ChartBlockV1, DataTableBlockV1)) and block.binding.data_view_ids
     )
     findings = tuple(
         (block, item)
@@ -281,9 +276,7 @@ def _governed_narratives(
                 placement=placement,
                 title=_finding_title(item.statement_kind),
                 body=item.text,
-                claim_text_hash=canonical_sha256(
-                    {"claim_id": item.claim_id, "text": item.text}
-                ),
+                claim_text_hash=canonical_sha256({"claim_id": item.claim_id, "text": item.text}),
                 claim_ids=(item.claim_id,),
                 data_view_ids=data_view_ids,
                 citation_ids=item.citation_ids,
@@ -312,9 +305,7 @@ def _governed_narratives(
                 placement="executive",
                 title=block.headline or block.label or "管理摘要",
                 body=block.body,
-                claim_text_hash=canonical_sha256(
-                    {"claim_id": claim_ids[0], "text": block.body}
-                ),
+                claim_text_hash=canonical_sha256({"claim_id": claim_ids[0], "text": block.body}),
                 claim_ids=claim_ids,
                 citation_ids=block.citation_ids,
                 evidence_ids=evidence_ids,

@@ -4,10 +4,7 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from app.application.legacy_chat_ingress_adapter import (
-    LegacyChatAdapterUnsupported,
-    LegacyChatIngressAdapter,
-)
+from app.application.legacy_chat_ingress_adapter import LegacyChatIngressAdapter
 from app.application.query_envelope_service import QueryEnvelopeService
 from app.domain.identity.models import IdentityPrincipal, UserRole
 from app.domain.query_routing.query_envelope import RuntimeSnapshot
@@ -91,7 +88,7 @@ def test_chat_request_rejects_short_clarification_tokens() -> None:
         )
 
 
-def test_legacy_adapter_never_silently_drops_unrepresentable_resources() -> None:
+def test_legacy_adapter_preserves_chat_attachment_references() -> None:
     adapter = LegacyChatIngressAdapter()
     original = ChatRequest(message="分析附件", session_id="conversation-1")
     ingress = adapter.to_ingress(original).model_copy(
@@ -107,8 +104,9 @@ def test_legacy_adapter_never_silently_drops_unrepresentable_resources() -> None
         restricted_snapshot_enabled=False,
     )
 
-    with pytest.raises(LegacyChatAdapterUnsupported):
-        adapter.to_legacy(envelope, compatibility_request=original)
+    restored = adapter.to_legacy(envelope, compatibility_request=original)
+
+    assert restored.attachment_refs == ["attachment-1"]
 
 
 def _runtime() -> RuntimeSnapshot:

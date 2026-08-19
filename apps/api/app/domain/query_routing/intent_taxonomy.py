@@ -60,7 +60,15 @@ def mapped_goal_types(
     """
 
     mapped = (
-        *(DIRECT_GOAL_BY_INTENT_FAMILY[family] for family in intent_families if family in DIRECT_GOAL_BY_INTENT_FAMILY),
-        *(GOAL_BY_INTENT_SUBTYPE[subtype] for subtype in intent_subtypes if subtype in GOAL_BY_INTENT_SUBTYPE),
+        *(
+            DIRECT_GOAL_BY_INTENT_FAMILY[family]
+            for family in intent_families
+            if family in DIRECT_GOAL_BY_INTENT_FAMILY
+        ),
+        *(
+            GOAL_BY_INTENT_SUBTYPE[subtype]
+            for subtype in intent_subtypes
+            if subtype in GOAL_BY_INTENT_SUBTYPE
+        ),
     )
     return tuple(dict.fromkeys(mapped))

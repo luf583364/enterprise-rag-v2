@@ -1,7 +1,9 @@
 from pathlib import Path
 
+import pytest
 import yaml
 
+from app.application.container import validate_query_routing_runtime_dependencies
 from app.core.config import FeatureFlags
 from app.tests._configuration_surface_fixtures import (
     environment_surfaces,
@@ -10,6 +12,7 @@ from app.tests._configuration_surface_fixtures import (
 )
 
 _FLAGS = {
+    "FF_V2_KNOWLEDGE_BASE_RELEASE_PIPELINE": "knowledge_base_release_pipeline",
     "FF_V2_GOAL_ROUTING_V1": "goal_routing_v1",
     "FF_V2_QUERY_UNDERSTANDING_BRAIN_V1": "query_understanding_brain_v1",
     "FF_V2_ENTITY_REGISTRY_V1": "entity_registry_v1",
@@ -27,6 +30,7 @@ def test_query_routing_flags_default_off(monkeypatch) -> None:
 
     flags = FeatureFlags(_env_file=None)
 
+    assert flags.knowledge_base_release_pipeline is False
     assert flags.goal_routing_v1 is False
     assert flags.query_understanding_brain_v1 is False
     assert flags.entity_registry_v1 is False
@@ -62,6 +66,13 @@ def test_query_routing_flags_are_on_locally_and_safe_in_every_mirror() -> None:
             assert comment.startswith("#")
             assert "关闭" in comment
             assert "客户" in comment or "数据" in comment
+
+
+def test_knowledge_base_release_pipeline_requires_sqlite() -> None:
+    flags = FeatureFlags(_env_file=None, knowledge_base_release_pipeline=True)
+
+    with pytest.raises(RuntimeError, match="requires SQLite persistence"):
+        validate_query_routing_runtime_dependencies(flags, persistence_backend="memory")
 
 
 def _env_flags(path: Path) -> dict[str, str]:

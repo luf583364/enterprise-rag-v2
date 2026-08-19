@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import logging
+import threading
 import urllib.error
 import urllib.request
 from dataclasses import dataclass
@@ -115,6 +116,9 @@ class SentenceTransformerEmbeddingProvider:
             raise ValueError("local embedding model name/path is required")
         self._config = config
         self._model = None
+        # Lazy model construction and encode share mutable framework state.
+        # Cross-KB retrieval can call one provider from several worker threads.
+        self._inference_lock = threading.Lock()
 
     @property
     def fingerprint(self) -> str:
@@ -125,11 +129,12 @@ class SentenceTransformerEmbeddingProvider:
         clean_texts = [str(text or "") for text in texts]
         if not clean_texts:
             return []
-        embeddings = self._model_instance().encode(
-            clean_texts,
-            convert_to_numpy=True,
-            normalize_embeddings=self._config.normalize_embeddings,
-        )
+        with self._inference_lock:
+            embeddings = self._model_instance().encode(
+                clean_texts,
+                convert_to_numpy=True,
+                normalize_embeddings=self._config.normalize_embeddings,
+            )
         vectors = embeddings.tolist() if hasattr(embeddings, "tolist") else embeddings
         ensure_embedding_count(clean_texts, vectors, provider="sentence-transformer")
         return vectors

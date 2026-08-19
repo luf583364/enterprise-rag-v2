@@ -21,7 +21,14 @@ from app.domain.agent_run.execution_result import (
     RuntimeRef,
     ScopeGrantRef,
 )
+from app.domain.knowledge_base.snapshots import (
+    AuthorizedKnowledgeBaseCatalogSnapshot,
+    KnowledgeBaseSnapshotRef,
+)
+from app.domain.knowledge_base.documents import ContentVersionManifestItem
 from app.domain.query_routing.query_envelope import ContractModel, NonEmptyStr
+from app.domain.retrieval.planner import RetrievalIndexBinding
+from app.domain.table_facts.models import TableFact
 
 ArtifactStage = Literal[
     "query_routing",
@@ -33,6 +40,7 @@ ArtifactStage = Literal[
     "emit_delivery",
 ]
 TArtifact = TypeVar("TArtifact", bound=BaseModel)
+AUTHORIZED_KNOWLEDGE_BASE_SNAPSHOT_ARTIFACT_KIND = "authorized_knowledge_base_catalog_snapshot"
 
 
 class ArtifactResolverError(RuntimeError):
@@ -95,6 +103,91 @@ class ModelArtifactCodec(Generic[TArtifact]):
         if type(value) is not self.model_type:
             raise ArtifactTypeMismatch(f"{self.artifact_kind} requires {self.model_type.__name__}")
         return self.ref_builder(value)
+
+
+@dataclass(frozen=True)
+class ResolvedKnowledgeBaseRetrievalArtifacts:
+    """Server-only physical bindings for one immutable snapshot ref."""
+
+    snapshot_ref: KnowledgeBaseSnapshotRef
+    document_index_binding: RetrievalIndexBinding
+    document_chunk_ids: tuple[str, ...]
+    table_fact_index_version_id: str
+    table_facts: tuple[TableFact, ...]
+    content_version_manifest: tuple[ContentVersionManifestItem, ...]
+
+    def __post_init__(self) -> None:
+        if self.document_index_binding.index_version != self.snapshot_ref.document_index_version_id:
+            raise ArtifactIntegrityError("document index binding does not match snapshot")
+        if self.document_chunk_ids != tuple(sorted(set(self.document_chunk_ids))):
+            raise ArtifactIntegrityError("document chunk IDs must be sorted and unique")
+        if self.table_fact_index_version_id != self.snapshot_ref.table_fact_index_version_id:
+            raise ArtifactIntegrityError("table-fact index binding does not match snapshot")
+        fact_ids = tuple(item.fact_id for item in self.table_facts)
+        if len(fact_ids) != len(set(fact_ids)):
+            raise ArtifactIntegrityError("table-fact artifact contains duplicate facts")
+        if any(item.kb_id != self.snapshot_ref.kb_id for item in self.table_facts):
+            raise ArtifactIntegrityError("table-fact artifact exceeds snapshot KB scope")
+        document_ids = tuple(item.document_id for item in self.content_version_manifest)
+        if document_ids != tuple(sorted(set(document_ids))):
+            raise ArtifactIntegrityError("content version manifest must be sorted and unique")
+        if any(not item.enabled for item in self.content_version_manifest):
+            raise ArtifactIntegrityError("retrieval manifest cannot contain disabled documents")
+        if any(item.file_id not in set(document_ids) for item in self.table_facts):
+            raise ArtifactIntegrityError("table-fact artifact exceeds content version manifest")
+
+
+@dataclass(frozen=True)
+class KnowledgeBaseSnapshotDocumentLineageInspection:
+    """Safe exact-ContentVersion projection available before backend reads."""
+
+    snapshot_ref: KnowledgeBaseSnapshotRef
+    content_manifest_hash: str
+    content_version_manifest: tuple[ContentVersionManifestItem, ...]
+
+    def __post_init__(self) -> None:
+        if len(self.content_manifest_hash) != 64 or any(
+            char not in "0123456789abcdef" for char in self.content_manifest_hash
+        ):
+            raise ArtifactIntegrityError("content manifest hash must be lowercase SHA-256")
+        document_ids = tuple(item.document_id for item in self.content_version_manifest)
+        if document_ids != tuple(sorted(set(document_ids))):
+            raise ArtifactIntegrityError("content version manifest must be sorted and unique")
+        if any(not item.enabled for item in self.content_version_manifest):
+            raise ArtifactIntegrityError("lineage inspection cannot contain disabled documents")
+
+
+@runtime_checkable
+class KnowledgeBaseSnapshotArtifactResolver(Protocol):
+    """Resolve immutable index artifacts without reading an active pointer."""
+
+    def inspect_snapshot_document_lineage(
+        self,
+        snapshot_ref: KnowledgeBaseSnapshotRef,
+    ) -> KnowledgeBaseSnapshotDocumentLineageInspection: ...
+
+    def resolve_knowledge_base_snapshot(
+        self,
+        snapshot_ref: KnowledgeBaseSnapshotRef,
+    ) -> ResolvedKnowledgeBaseRetrievalArtifacts: ...
+
+
+def authorized_knowledge_base_snapshot_codec() -> ModelArtifactCodec[
+    AuthorizedKnowledgeBaseCatalogSnapshot
+]:
+    """Codec for the full request artifact; checkpoints keep only its ref."""
+
+    return ModelArtifactCodec(
+        artifact_kind=AUTHORIZED_KNOWLEDGE_BASE_SNAPSHOT_ARTIFACT_KIND,
+        model_type=AuthorizedKnowledgeBaseCatalogSnapshot,
+        ref_builder=lambda snapshot: ArtifactRef(
+            artifact_id=snapshot.snapshot_id,
+            revision=1,
+            artifact_hash=snapshot.snapshot_hash,
+        ),
+        producer_stages=frozenset({"execution"}),
+        consumer_stages=frozenset({"execution", "evidence", "analysis", "delivery"}),
+    )
 
 
 @runtime_checkable

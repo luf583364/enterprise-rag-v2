@@ -176,9 +176,7 @@ def _inspect_zip(path: Path, limits: XlsxResourceLimits) -> dict[str, int | floa
             limits.max_total_uncompressed_bytes,
         )
     ratios = [
-        member.file_size / max(1, member.compress_size)
-        for member in members
-        if member.file_size
+        member.file_size / max(1, member.compress_size) for member in members if member.file_size
     ]
     max_ratio = max(ratios, default=0.0)
     if max_ratio > limits.max_compression_ratio:
@@ -198,7 +196,9 @@ def _inspect_zip(path: Path, limits: XlsxResourceLimits) -> dict[str, int | floa
     }
 
 
-def _validate_workbook_shape(workbook, limits: XlsxResourceLimits, *, count_non_empty: bool) -> None:
+def _validate_workbook_shape(
+    workbook, limits: XlsxResourceLimits, *, count_non_empty: bool
+) -> None:
     if len(workbook.worksheets) > limits.max_worksheets:
         _raise_limit("WORKSHEET_COUNT_EXCEEDED", len(workbook.worksheets), limits.max_worksheets)
     total_non_empty = 0

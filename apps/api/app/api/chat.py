@@ -6,6 +6,7 @@ hand-rolled non-stream path to drift out of sync (risk F5)."""
 from __future__ import annotations
 
 import uuid
+from typing import Literal
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request, status
 from pydantic import BaseModel, ValidationError
@@ -24,6 +25,7 @@ from app.application.business_service import (
     BusinessAnalyticsResponse,
     BusinessService,
 )
+from app.application.chat_attachment_service import attach_context_to_message
 from app.application.chat_service import (
     RETRIEVAL_PROGRESS_TEXT,
     chat_response_from_stream,
@@ -64,6 +66,8 @@ from app.domain.context.session_store import (
     SessionTurnInProgress,
     SessionTurnStateConflict,
 )
+from app.domain.context.chat_attachment import ChatAttachmentNotFound
+from app.domain.query_routing.query_envelope import QueryEnvelope
 
 router = APIRouter(tags=["chat"], dependencies=[Depends(require_flag("chat_api"))])
 
@@ -100,6 +104,11 @@ async def chat(
     principal: IdentityPrincipal | None = Depends(resolve_chat_memory_principal),
 ) -> ChatResponse:
     query_envelope_enabled = _query_envelope_enabled(settings)
+    if request.attachment_refs and not query_envelope_enabled:
+        raise HTTPException(
+            status_code=503,
+            detail="chat attachments require FF_V2_QUERY_ENVELOPE_V1",
+        )
     if request.workspace_mode == "auto" and not settings.flags.unified_chat_ingress_v1:
         raise HTTPException(
             status_code=503,
@@ -118,6 +127,7 @@ async def chat(
         else None
     )
     query_envelope = None
+    attachment_context = ""
     request_id_override = None
     root_span_id = None
     if query_envelope_enabled:
@@ -144,6 +154,21 @@ async def chat(
                     getattr(container, "replay_capture_service", None) is not None
                 ),
             )
+            attachment_context = _chat_attachment_context(
+                request,
+                container=container,
+                settings=settings,
+                principal=principal,
+            )
+            if attachment_context:
+                # The server-owned attachment service has already enforced
+                # actor/session ownership. Consume these temporary references
+                # before governed resource authorization so they cannot be
+                # mistaken for KB/document scope grants.
+                query_envelope = _consume_attachment_resource_refs(
+                    query_envelope,
+                    fallback_selection_mode=request.resource_scope_mode or "auto",
+                )
         except QueryEnvelopeAuthenticationRequired as exc:
             raise HTTPException(status_code=401, detail="authentication required") from exc
         except QueryEnvelopeSessionDenied as exc:
@@ -207,17 +232,25 @@ async def chat(
                 status_code=422,
                 detail={"code": "legacy_chat_adapter_unsupported"},
             ) from exc
+    if attachment_context:
+        effective_request = effective_request.model_copy(
+            update={
+                "message": attach_context_to_message(
+                    effective_request.message,
+                    attachment_context,
+                ),
+                "attachment_refs": list(request.attachment_refs),
+            }
+        )
     delivery_view = (
         DeliveryViewCollectorV1(request_id_override)
         if (
-            (
-                settings.flags.delivery_view_sse_v1
-                or settings.flags.governed_report_narratives_v1
-            )
+            (settings.flags.delivery_view_sse_v1 or settings.flags.governed_report_narratives_v1)
             and request_id_override is not None
         )
         else None
     )
+
     def consume_delivery_view(view_model):
         return _consume_delivery_view(
             view_model,
@@ -227,6 +260,7 @@ async def chat(
             role=role,
             container=container,
         )
+
     events = run_chat_stream(
         effective_request,
         answer_service=container.answer_service,
@@ -274,9 +308,7 @@ async def chat(
             "document_rag_primary_runtime",
             None,
         ),
-        delivery_view_consumer=(
-            consume_delivery_view if delivery_view is not None else None
-        ),
+        delivery_view_consumer=(consume_delivery_view if delivery_view is not None else None),
         delivery_view_attempted=(
             delivery_view.mark_attempted if delivery_view is not None else None
         ),
@@ -368,6 +400,63 @@ def _owned_session_service(
 
 def _query_envelope_enabled(settings: Settings) -> bool:
     return bool(getattr(settings.flags, "query_envelope_v1", False))
+
+
+def _chat_attachment_context(
+    request: ChatRequest,
+    *,
+    container: Container,
+    settings: Settings,
+    principal: IdentityPrincipal | None,
+) -> str:
+    if not request.attachment_refs:
+        return ""
+    if not settings.flags.chat_attachments_v1:
+        raise HTTPException(
+            status_code=503,
+            detail="feature disabled: FF_V2_CHAT_ATTACHMENTS_V1",
+        )
+    if principal is None:
+        raise HTTPException(status_code=401, detail="authentication required")
+    service = getattr(container, "chat_attachment_service", None)
+    if service is None:
+        raise HTTPException(
+            status_code=503,
+            detail="feature disabled: FF_V2_CHAT_ATTACHMENTS_V1",
+        )
+    try:
+        return service.build_model_context(
+            actor_id=principal.user_id,
+            session_id=request.session_id,
+            attachment_refs=request.attachment_refs,
+        )
+    except ChatAttachmentNotFound as exc:
+        # Missing and foreign references share one response so ownership is
+        # never disclosed to another actor or conversation.
+        raise HTTPException(status_code=404, detail="attachment not found") from exc
+
+
+def _consume_attachment_resource_refs(
+    envelope: QueryEnvelope,
+    *,
+    fallback_selection_mode: Literal["auto", "scoped", "all_authorized"],
+) -> QueryEnvelope:
+    resources = envelope.requested_resources
+    has_remaining_scope = bool(resources.knowledge_base_ids or resources.document_ids)
+    selection_mode = resources.selection_mode
+    if selection_mode == "scoped" and not has_remaining_scope:
+        selection_mode = (
+            fallback_selection_mode
+            if fallback_selection_mode in {"auto", "all_authorized"}
+            else "auto"
+        )
+    consumed = resources.model_copy(
+        update={
+            "selection_mode": selection_mode,
+            "attachment_refs": (),
+        }
+    )
+    return envelope.model_copy(update={"requested_resources": consumed})
 
 
 @router.post("/api/business/analytics", response_model=BusinessAnalyticsResponse)

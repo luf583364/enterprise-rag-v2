@@ -8,6 +8,10 @@
 只有当 `FF_V2_AUTHORIZED_RESOURCE_ROUTING=true` 时，该合同才是资源选择的权威依据。
 关闭此开关后，系统恢复使用旧的单一 `kb_id` 路径。
 
+`FF_V2_KNOWLEDGE_BASE_SEMANTIC_ROUTING_V1=true` 时，授权目录先通过请求固定的
+ProfileIndex 做语义召回，并在多候选时经过结构化重排；这些步骤只能产生有序 rank seed，
+最终计划仍只能由 `AuthorizedResourceSelector` 生成和校验。关闭语义开关后恢复 v1 词法排序。
+
 ## 所属边界
 
 该合同位于 Query Routing（查询路由）和授权控制之后：
@@ -17,6 +21,7 @@ QueryEnvelope（查询信封）
   → RoutePlan（路由计划）
   → AuthorizedScopeGrant（已授权范围凭证）
   → ResourceDescriptor snapshot（资源描述符快照）
+  → exact ProfileIndex semantic recall / bounded rerank（可选）
   → ResourceSelectionPlan（资源选择计划）
   → bounded knowledge_search invocations（有界知识检索调用）
 ```
@@ -27,10 +32,30 @@ QueryEnvelope（查询信封）
 - 授予或扩大访问权限；
 - 检查文档正文；
 - 调用检索器；
-- 调用模型；
+- 直接调用模型（模型重排仅能位于上游 application seam，且只处理已授权安全画像）；
 - 生成最终答案。
 
 每一个最终选择的资源都必须属于同一个请求级 `AuthorizedScopeGrant`。
+
+## 选择器版本
+
+- `authorized-resource-selector.v1`：原有确定性词法排序；
+- `authorized-resource-semantic-selector.v1`：消费已授权语义召回/重排 rank seed。
+
+两种版本共享同一个 `resource-selection-plan.v1` 结构和同一组子集不变量。语义版本、
+量化后的候选分数和安全原因码都必须进入 `selection_plan_id` 的哈希材料；不能把模型裁决
+伪装为词法 v1，也不能由 semantic selector 或 reranker 另造第二个计划。
+
+结构化模型重排只允许返回以下原因码：
+
+- `SEMANTIC_PRIMARY`：画像与当前需求直接匹配；
+- `SEMANTIC_RELATED`：画像与当前需求相关，可作为受控补充。
+
+`SEMANTIC_PROFILE_SINGLE` 只由服务端在单候选、未调用模型的确定性路径生成，模型不得返回。
+任何其他原因码都会使整个模型响应成为 `MODEL_RESOURCE_SELECTION_INVALID`；系统不能透传未知
+标签，也不能只保留响应中局部合法的项目。最终 rank seed 还会由服务端补充固定的
+`RESOURCE_MATCH_SEMANTIC_PROFILE`，`ResourceSelectionPlan.reason_codes` 则使用受控的
+`RESOURCE_SELECTION_SEMANTIC`/`RESOURCE_SELECTION_NO_CANDIDATE`。
 
 ## 客户端资源选择意图
 
@@ -109,7 +134,13 @@ eligible_resource_ids ⊆ requested_resource_ids
   不得继续选择资源。
 - 资源描述符包含授权凭证范围以外的资源时，系统必须拒绝整个选择计划。
 - 已授权资源目录为空时，返回类型化的 `no_candidate`，不能回退为全局检索。
+- 语义路径中的候选 KB 必须绑定同一个 ready `profile_index_version_id`，并逐项匹配
+  Snapshot 固定的 `(kb_id, profile_version_id)`；混合版本或旧 Profile 不得进入最终 Top 3。
+- 语义索引或模型不可用、模型返回候选集外 KB、重复 KB 或非法结构时必须整次拒绝，
+  不能回退到词法扇出，也不能接受部分合法结果。
 - `scoped` 请求没有任何获准资源时，系统必须拒绝请求，同时不能泄露隐藏资源是否存在。
+- 关闭 `FF_V2_KNOWLEDGE_BASE_SEMANTIC_ROUTING_V1` 后恢复词法选择，不改变授权、Citation
+  或 SSE 合同。
 - 关闭 `FF_V2_AUTHORIZED_RESOURCE_ROUTING` 后，恢复旧的请求适配、单知识库检索、
   Citation 和 SSE 行为。
 

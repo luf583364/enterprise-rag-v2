@@ -246,9 +246,7 @@ def test_ingestion_restores_previous_derivatives_when_verification_fails():
     result = service.ingest(_job(), path="")
 
     assert result.job.status is IngestionStatus.failed
-    assert [record.id for record in vector_store.list_by_file("kb", "file-1")] == [
-        "old-record"
-    ]
+    assert [record.id for record in vector_store.list_by_file("kb", "file-1")] == ["old-record"]
     assert [fact.fact_id for fact in fact_repo.all("kb-1")] == ["old-fact"]
 
 
@@ -293,9 +291,7 @@ def test_publisher_restores_previous_vectors_and_facts_when_fact_publish_fails()
             facts=[],
         )
 
-    assert [record.id for record in vector_store.list_by_file("kb", "file-1")] == [
-        "old-record"
-    ]
+    assert [record.id for record in vector_store.list_by_file("kb", "file-1")] == ["old-record"]
     assert [fact.fact_id for fact in fact_repo.all("kb-1")] == ["old-fact"]
 
 

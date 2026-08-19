@@ -11,18 +11,36 @@ from __future__ import annotations
 import hashlib
 import json
 import uuid
+from collections.abc import Callable
 from datetime import datetime, timezone
+from typing import Any
 
-from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, HTTPException, UploadFile
+from fastapi import (
+    APIRouter,
+    BackgroundTasks,
+    Depends,
+    File,
+    Form,
+    Header,
+    HTTPException,
+    Response,
+    UploadFile,
+)
 
 from app.api import upload_security
-from app.api.upload_security import UploadRejected
+from app.api.auth import optional_authenticated_or_api_key
+from app.api.upload_security import UploadRejected, UploadValidation
 from app.application.container import Container, get_container
+from app.core.config import get_settings
 from app.core.flags import require_flag
+from app.domain.identity.models import IdentityPrincipal, UserRole
 from app.domain.ingestion.models import IngestionJob, IngestionStatus, progress_for_status
+from app.domain.knowledge_base.change_jobs import KnowledgeBaseChangeJob
+from app.domain.knowledge_base.errors import KnowledgeBaseChangeError
+from app.domain.knowledge_base.registry import KnowledgeBase
 from app.domain.retrieval.metadata import ProductKnowledgeMetadata
 from app.domain.table_facts.models import TableFact
-from app.schemas.documents import RenameFileRequest
+from app.schemas.documents import DocumentWriteResponse, RenameFileRequest
 
 router = APIRouter(tags=["documents"], dependencies=[Depends(require_flag("table_facts"))])
 
@@ -37,19 +55,75 @@ _STAGE_MESSAGES: dict[IngestionStatus, str] = {
     IngestionStatus.failed: "ingestion failed",
 }
 
+_CHANGE_ERROR_STATUS: dict[str, int] = {
+    "KNOWLEDGE_BASE_NOT_FOUND": 404,
+    "KNOWLEDGE_BASE_DOCUMENT_NOT_FOUND": 404,
+    "KNOWLEDGE_BASE_DOCUMENT_TOMBSTONED": 409,
+    "KNOWLEDGE_BASE_BASELINE_REQUIRED": 409,
+    "KNOWLEDGE_BASE_EMERGENCY_DISABLED": 503,
+    "KNOWLEDGE_BASE_CONTENT_VERSION_CONFLICT": 409,
+    "KNOWLEDGE_BASE_CHANGE_IDEMPOTENCY_CONFLICT": 409,
+    "KNOWLEDGE_BASE_DUPLICATE_CONTENT": 409,
+    "KNOWLEDGE_BASE_CHANGE_FAILED": 409,
+    "KNOWLEDGE_BASE_CHANGE_TEMPORARY_FAILURE": 503,
+}
+_CHANGE_RESPONSE_MODEL = IngestionJob | DocumentWriteResponse
 
-@router.post("/api/knowledge-bases/{kb_id}/documents", response_model=IngestionJob)
+
+@router.post(
+    "/api/knowledge-bases/{kb_id}/documents",
+    response_model=_CHANGE_RESPONSE_MODEL,
+)
 async def upload_document(
     kb_id: str,
     background_tasks: BackgroundTasks,
+    response: Response,
     file: UploadFile = File(...),
     doc_company: str | None = Form(default=None),
     knowledge_metadata_json: str | None = Form(default=None),
     async_mode: bool = Form(default=False),
+    idempotency_key: str | None = Header(default=None, alias="Idempotency-Key"),
     container: Container = Depends(get_container),
-) -> IngestionJob:
-    if container.kb_registry.get(kb_id) is None:
+    principal: IdentityPrincipal | None = Depends(optional_authenticated_or_api_key),
+) -> IngestionJob | DocumentWriteResponse:
+    release_enabled = _release_pipeline_enabled(container)
+    if release_enabled:
+        _authorize_release_kb(container, kb_id, principal)
+    elif container.kb_registry.get(kb_id) is None:
         raise HTTPException(status_code=404, detail=f"unknown kb: {kb_id}")
+
+    if release_enabled:
+        key = _prepare_idempotency_key(idempotency_key)
+        response.headers["Idempotency-Key"] = key
+        _reject_release_pipeline_metadata(
+            doc_company=doc_company,
+            knowledge_metadata_json=knowledge_metadata_json,
+            idempotency_key=key,
+        )
+        service = _change_service(container, key)
+        content = await file.read(upload_security.MAX_UPLOAD_BYTES + 1)
+        validation = _validate_upload(file, content)
+        content_hash = _sha256(content)
+        change_job = _invoke_change(
+            lambda: service.add_document(
+                kb_id,
+                idempotency_key=key,
+                content=content,
+                display_name=validation.file_name,
+                media_type=validation.content_type,
+            ),
+            key,
+            kb_id=kb_id,
+            change_type="add_document",
+            content_hash=content_hash,
+            display_name=validation.file_name,
+        )
+        return _successful_change_projection(
+            change_job,
+            file_name=validation.file_name,
+            content_type=validation.content_type,
+            content_hash=content_hash,
+        )
 
     content = await file.read(upload_security.MAX_UPLOAD_BYTES + 1)
     try:
@@ -82,13 +156,47 @@ async def upload_document(
     return _start_ingest(container, job, str(path), doc_company, async_mode, background_tasks)
 
 
-@router.patch("/api/knowledge-bases/{kb_id}/files/{file_id}", response_model=IngestionJob)
+@router.patch(
+    "/api/knowledge-bases/{kb_id}/files/{file_id}",
+    response_model=_CHANGE_RESPONSE_MODEL,
+)
 def rename_file(
     kb_id: str,
     file_id: str,
     request: RenameFileRequest,
+    response: Response,
+    idempotency_key: str | None = Header(default=None, alias="Idempotency-Key"),
     container: Container = Depends(get_container),
-) -> IngestionJob:
+    principal: IdentityPrincipal | None = Depends(optional_authenticated_or_api_key),
+) -> IngestionJob | DocumentWriteResponse:
+    if _release_pipeline_enabled(container):
+        _authorize_release_kb(container, kb_id, principal)
+        key = _prepare_idempotency_key(idempotency_key)
+        response.headers["Idempotency-Key"] = key
+        service = _change_service(container, key)
+        change_job = _invoke_change(
+            lambda: service.rename_document(
+                kb_id,
+                file_id,
+                idempotency_key=key,
+                display_name=request.file_name,
+            ),
+            key,
+            kb_id=kb_id,
+            change_type="rename_document",
+            document_id=file_id,
+            display_name=request.file_name,
+        )
+        current = _job_by_file(container, kb_id, file_id)
+        return _successful_change_projection(
+            change_job,
+            file_name=request.file_name,
+            content_type=current.content_type if current is not None else "",
+            content_hash=current.content_hash if current is not None else None,
+            knowledge_metadata=(current.knowledge_metadata if current is not None else None),
+            enabled=current.enabled if current is not None else True,
+        )
+
     job = _job_by_file(container, kb_id, file_id)
     if job is None:
         raise HTTPException(status_code=404, detail=f"unknown file: {file_id}")
@@ -107,18 +215,58 @@ def rename_file(
 
 @router.post(
     "/api/knowledge-bases/{kb_id}/files/{file_id}/replace",
-    response_model=IngestionJob,
+    response_model=_CHANGE_RESPONSE_MODEL,
 )
 async def replace_file(
     kb_id: str,
     file_id: str,
     background_tasks: BackgroundTasks,
+    response: Response,
     file: UploadFile = File(...),
     doc_company: str | None = Form(default=None),
     knowledge_metadata_json: str | None = Form(default=None),
     async_mode: bool = Form(default=False),
+    idempotency_key: str | None = Header(default=None, alias="Idempotency-Key"),
     container: Container = Depends(get_container),
-) -> IngestionJob:
+    principal: IdentityPrincipal | None = Depends(optional_authenticated_or_api_key),
+) -> IngestionJob | DocumentWriteResponse:
+    if _release_pipeline_enabled(container):
+        _authorize_release_kb(container, kb_id, principal)
+        key = _prepare_idempotency_key(idempotency_key)
+        response.headers["Idempotency-Key"] = key
+        _reject_release_pipeline_metadata(
+            doc_company=doc_company,
+            knowledge_metadata_json=knowledge_metadata_json,
+            idempotency_key=key,
+        )
+        service = _change_service(container, key)
+        content = await file.read(upload_security.MAX_UPLOAD_BYTES + 1)
+        validation = _validate_upload(file, content)
+        content_hash = _sha256(content)
+        change_job = _invoke_change(
+            lambda: service.replace_document(
+                kb_id,
+                file_id,
+                idempotency_key=key,
+                content=content,
+                media_type=validation.content_type,
+            ),
+            key,
+            kb_id=kb_id,
+            change_type="replace_document",
+            document_id=file_id,
+            content_hash=content_hash,
+        )
+        current = _job_by_file(container, kb_id, file_id)
+        return _successful_change_projection(
+            change_job,
+            file_name=current.file_name if current is not None else validation.file_name,
+            content_type=validation.content_type,
+            content_hash=content_hash,
+            knowledge_metadata=(current.knowledge_metadata if current is not None else None),
+            enabled=current.enabled if current is not None else True,
+        )
+
     current = _job_by_file(container, kb_id, file_id)
     if current is None:
         raise HTTPException(status_code=404, detail=f"unknown file: {file_id}")
@@ -209,6 +357,271 @@ async def replace_file(
     if old_suffix and old_suffix != validation.suffix:
         old_path.unlink(missing_ok=True)
     return result
+
+
+def _release_pipeline_enabled(container: Container) -> bool:
+    value = getattr(container, "knowledge_base_release_pipeline_enabled", None)
+    if isinstance(value, bool):
+        return value
+    return get_settings().flags.knowledge_base_release_pipeline
+
+
+def _require_release_principal(
+    principal: IdentityPrincipal | None,
+) -> IdentityPrincipal:
+    if principal is None:
+        raise HTTPException(status_code=401, detail="authentication required")
+    return principal
+
+
+def _authorize_release_kb(
+    container: Container,
+    kb_id: str,
+    principal: IdentityPrincipal | None,
+) -> KnowledgeBase:
+    authenticated = _require_release_principal(principal)
+    try:
+        candidate = container.kb_registry.get(kb_id)
+        if candidate is None:
+            raise HTTPException(status_code=404, detail=f"unknown kb: {kb_id}")
+        if not isinstance(candidate, KnowledgeBase):
+            raise TypeError("invalid knowledge-base registry result")
+        knowledge_base = KnowledgeBase.model_validate(
+            candidate.model_dump(mode="python", warnings="error")
+        )
+        if knowledge_base.kb_id != kb_id:
+            raise ValueError("knowledge-base registry scope mismatch")
+    except HTTPException:
+        raise
+    except Exception:
+        raise _change_unavailable(None) from None
+
+    if authenticated.role is UserRole.ADMIN:
+        return knowledge_base
+    if (
+        knowledge_base.owner_actor_id is None
+        or knowledge_base.owner_actor_id != authenticated.user_id
+    ):
+        raise HTTPException(status_code=403, detail="knowledge base access denied")
+    return knowledge_base
+
+
+def _prepare_idempotency_key(value: str | None) -> str:
+    if value is None:
+        return uuid.uuid4().hex
+    if any(ord(character) < 0x20 or ord(character) == 0x7F for character in value):
+        raise _invalid_idempotency_key()
+    normalized = value.strip()
+    if not normalized or len(normalized) > 256:
+        raise _invalid_idempotency_key()
+    return normalized
+
+
+def _invalid_idempotency_key() -> HTTPException:
+    return HTTPException(
+        status_code=422,
+        detail={
+            "code": "INVALID_IDEMPOTENCY_KEY",
+            "message": "Idempotency-Key must contain 1 to 256 printable characters",
+        },
+    )
+
+
+def _reject_release_pipeline_metadata(
+    *,
+    doc_company: str | None,
+    knowledge_metadata_json: str | None,
+    idempotency_key: str,
+) -> None:
+    if doc_company is None and knowledge_metadata_json is None:
+        return
+    raise HTTPException(
+        status_code=409,
+        detail={
+            "code": "KNOWLEDGE_BASE_RELEASE_PIPELINE_UNSUPPORTED_INPUT",
+            "message": "release-pipeline writes do not support legacy document metadata",
+        },
+        headers={"Idempotency-Key": idempotency_key},
+    )
+
+
+def _change_service(container: Container, idempotency_key: str) -> Any:
+    service = getattr(container, "knowledge_base_change_service", None)
+    if service is None:
+        raise _change_unavailable(idempotency_key)
+    return service
+
+
+def _validate_upload(file: UploadFile, content: bytes) -> UploadValidation:
+    try:
+        return upload_security.validate_upload(file.filename, file.content_type, content)
+    except UploadRejected as exc:
+        raise HTTPException(
+            status_code=exc.status_code,
+            detail={"code": exc.code, "message": exc.message},
+        ) from None
+
+
+def _invoke_change(
+    operation: Callable[[], KnowledgeBaseChangeJob],
+    idempotency_key: str,
+    *,
+    kb_id: str,
+    change_type: str,
+    document_id: str | None = None,
+    content_hash: str | None = None,
+    display_name: str | None = None,
+) -> KnowledgeBaseChangeJob:
+    try:
+        job = _revalidate_change_job(operation())
+        change = job.change
+        invalid_result = (
+            job.kb_id != kb_id
+            or job.idempotency_key != idempotency_key
+            or change.change_type != change_type
+            or (document_id is not None and change.document_id != document_id)
+            or (content_hash is not None and getattr(change, "content_hash", None) != content_hash)
+            or (display_name is not None and getattr(change, "display_name", None) != display_name)
+        )
+        if invalid_result:
+            raise ValueError("knowledge-base change result does not match request")
+    except KnowledgeBaseChangeError as exc:
+        status_code = _CHANGE_ERROR_STATUS.get(exc.code)
+        if status_code is None:
+            raise HTTPException(
+                status_code=409,
+                detail={
+                    "code": "KNOWLEDGE_BASE_CHANGE_REJECTED",
+                    "message": "knowledge base change rejected",
+                },
+                headers={"Idempotency-Key": idempotency_key},
+            ) from None
+        raise HTTPException(
+            status_code=status_code,
+            detail={
+                "code": exc.code,
+                "message": "knowledge base change rejected",
+            },
+            headers={"Idempotency-Key": idempotency_key},
+        ) from None
+    except Exception:
+        raise _change_unavailable(idempotency_key) from None
+    return job
+
+
+def _revalidate_change_job(candidate: object) -> KnowledgeBaseChangeJob:
+    if not isinstance(candidate, KnowledgeBaseChangeJob):
+        raise TypeError("invalid knowledge-base change job")
+    return KnowledgeBaseChangeJob.model_validate(
+        candidate.model_dump(mode="python", warnings="error")
+    )
+
+
+def _successful_change_projection(
+    job: KnowledgeBaseChangeJob,
+    *,
+    file_name: str,
+    content_type: str,
+    content_hash: str | None,
+    knowledge_metadata: dict[str, Any] | None = None,
+    enabled: bool = True,
+) -> DocumentWriteResponse:
+    if job.status != "succeeded" or job.result_content_version_id is None:
+        raise _change_job_failure(job)
+    return _change_projection(
+        job,
+        file_name=file_name,
+        content_type=content_type,
+        content_hash=content_hash,
+        knowledge_metadata=knowledge_metadata,
+        enabled=enabled,
+    )
+
+
+def _change_projection(
+    job: KnowledgeBaseChangeJob,
+    *,
+    file_name: str | None = None,
+    content_type: str = "",
+    content_hash: str | None = None,
+    knowledge_metadata: dict[str, Any] | None = None,
+    enabled: bool = True,
+) -> DocumentWriteResponse:
+    change = job.change
+    document_id = change.document_id
+    resolved_name = file_name
+    if resolved_name is None:
+        candidate_name = getattr(change, "display_name", None)
+        resolved_name = candidate_name if isinstance(candidate_name, str) else document_id
+    if content_hash is None:
+        candidate_hash = getattr(change, "content_hash", None)
+        content_hash = candidate_hash if isinstance(candidate_hash, str) else None
+
+    if job.status == "succeeded":
+        status = IngestionStatus.pending_activation
+        error = None
+    elif job.status in {"failed", "cancelled"}:
+        status = IngestionStatus.failed
+        error = _safe_change_job_code(job)
+    else:
+        status = IngestionStatus.uploaded
+        error = None
+
+    return DocumentWriteResponse(
+        job_id=job.change_job_id,
+        kb_id=job.kb_id,
+        file_id=document_id,
+        file_name=resolved_name,
+        content_type=content_type,
+        content_hash=content_hash,
+        knowledge_metadata=knowledge_metadata or {},
+        status=status,
+        enabled=enabled,
+        error=error,
+        stage=status.value,
+        progress=progress_for_status(status),
+        created_at=job.created_at,
+        updated_at=job.updated_at,
+        change_job_id=job.change_job_id,
+        content_version_id=job.result_content_version_id,
+        idempotency_key=job.idempotency_key,
+    )
+
+
+def _change_job_failure(job: KnowledgeBaseChangeJob) -> HTTPException:
+    safe_code = _safe_change_job_code(job)
+    status_code = _CHANGE_ERROR_STATUS.get(safe_code, 503)
+    if job.status in {"queued", "running"}:
+        safe_code = "KNOWLEDGE_BASE_CHANGE_PENDING"
+        status_code = 503
+    elif job.status == "cancelled":
+        safe_code = "KNOWLEDGE_BASE_CHANGE_CANCELLED"
+        status_code = 409
+    return HTTPException(
+        status_code=status_code,
+        detail={
+            "code": safe_code,
+            "message": "knowledge base change did not produce a candidate version",
+        },
+        headers={"Idempotency-Key": job.idempotency_key},
+    )
+
+
+def _safe_change_job_code(job: KnowledgeBaseChangeJob) -> str:
+    if job.error is not None and job.error.code in _CHANGE_ERROR_STATUS:
+        return job.error.code
+    return "KNOWLEDGE_BASE_CHANGE_FAILED"
+
+
+def _change_unavailable(idempotency_key: str | None) -> HTTPException:
+    return HTTPException(
+        status_code=503,
+        detail={
+            "code": "KNOWLEDGE_BASE_RELEASE_PIPELINE_UNAVAILABLE",
+            "message": "knowledge base change unavailable",
+        },
+        headers=({"Idempotency-Key": idempotency_key} if idempotency_key is not None else None),
+    )
 
 
 def _start_ingest(
@@ -306,29 +719,160 @@ def _job_by_file(container: Container, kb_id: str, file_id: str) -> IngestionJob
     return None
 
 
-@router.get("/api/documents/{job_id}", response_model=IngestionJob)
-def get_job(job_id: str, container: Container = Depends(get_container)) -> IngestionJob:
+@router.get(
+    "/api/documents/{job_id}",
+    response_model=_CHANGE_RESPONSE_MODEL,
+    response_model_exclude={"idempotency_key"},
+)
+def get_job(
+    job_id: str,
+    container: Container = Depends(get_container),
+    principal: IdentityPrincipal | None = Depends(optional_authenticated_or_api_key),
+) -> IngestionJob | DocumentWriteResponse:
+    release_enabled = _release_pipeline_enabled(container)
+    if release_enabled:
+        _require_release_principal(principal)
+
     job = container.jobs.get(job_id)
-    if job is None:
-        raise HTTPException(status_code=404, detail=f"unknown job: {job_id}")
-    return job
+    change_job = _candidate_change_job(container, job_id) if release_enabled else None
+    if job is not None and change_job is not None:
+        raise _ambiguous_change_job_scope()
+    if job is not None:
+        if release_enabled:
+            _authorize_release_kb(container, job.kb_id, principal)
+        return job
+    if change_job is not None:
+        _authorize_release_kb(container, change_job.kb_id, principal)
+        current = _job_by_file(container, change_job.kb_id, change_job.change.document_id)
+        return _change_projection(
+            change_job,
+            file_name=current.file_name if current is not None else None,
+            content_type=current.content_type if current is not None else "",
+            content_hash=current.content_hash if current is not None else None,
+            knowledge_metadata=(current.knowledge_metadata if current is not None else None),
+            enabled=current.enabled if current is not None else True,
+        )
+    raise HTTPException(status_code=404, detail=f"unknown job: {job_id}")
 
 
 @router.get("/api/documents/{job_id}/logs")
-def get_job_logs(job_id: str, container: Container = Depends(get_container)) -> list[dict]:
+def get_job_logs(
+    job_id: str,
+    container: Container = Depends(get_container),
+    principal: IdentityPrincipal | None = Depends(optional_authenticated_or_api_key),
+) -> list[dict]:
     """P1-1: per-stage ingest logs for the upload progress UI, oldest→newest.
     404 for an unknown job_id."""
-    if job_id not in container.jobs:
-        raise HTTPException(status_code=404, detail=f"unknown job: {job_id}")
-    return container.jobs.read_logs(job_id)
+    release_enabled = _release_pipeline_enabled(container)
+    if release_enabled:
+        _require_release_principal(principal)
+
+    legacy_job = container.jobs.get(job_id)
+    change_job = _candidate_change_job(container, job_id) if release_enabled else None
+    if legacy_job is not None and change_job is not None:
+        raise _ambiguous_change_job_scope()
+    if legacy_job is not None:
+        if release_enabled:
+            _authorize_release_kb(container, legacy_job.kb_id, principal)
+        return container.jobs.read_logs(job_id)
+    if change_job is not None:
+        _authorize_release_kb(container, change_job.kb_id, principal)
+        projection = _change_projection(change_job)
+        message = "knowledge base change candidate pending activation"
+        if projection.status == IngestionStatus.failed:
+            message = "knowledge base change failed"
+        elif projection.status == IngestionStatus.uploaded:
+            message = "knowledge base change is processing"
+        return [
+            {
+                "ts": change_job.updated_at.isoformat(),
+                "stage": projection.stage,
+                "message": message,
+            }
+        ]
+    raise HTTPException(status_code=404, detail=f"unknown job: {job_id}")
+
+
+def _candidate_change_job(
+    container: Container, change_job_id: str
+) -> KnowledgeBaseChangeJob | None:
+    store = getattr(container, "knowledge_base_change_store", None)
+    get_candidate = getattr(store, "get", None)
+    if not callable(get_candidate):
+        raise _change_unavailable(None)
+
+    try:
+        knowledge_bases: list[KnowledgeBase] = []
+        seen_kb_ids: set[str] = set()
+        for candidate in container.kb_registry.list():
+            if not isinstance(candidate, KnowledgeBase):
+                raise TypeError("invalid knowledge-base registry result")
+            knowledge_base = KnowledgeBase.model_validate(
+                candidate.model_dump(mode="python", warnings="error")
+            )
+            if knowledge_base.kb_id in seen_kb_ids:
+                raise ValueError("duplicate knowledge-base registry scope")
+            seen_kb_ids.add(knowledge_base.kb_id)
+            knowledge_bases.append(knowledge_base)
+
+        matches: list[KnowledgeBaseChangeJob] = []
+        for knowledge_base in knowledge_bases:
+            candidate = get_candidate(knowledge_base.kb_id, change_job_id)
+            if candidate is None:
+                continue
+            job = _revalidate_change_job(candidate)
+            if job.kb_id != knowledge_base.kb_id or job.change_job_id != change_job_id:
+                raise ValueError("knowledge-base change job scope mismatch")
+            matches.append(job)
+    except Exception:
+        raise _change_unavailable(None) from None
+
+    if len(matches) > 1:
+        raise _ambiguous_change_job_scope()
+    return matches[0] if matches else None
+
+
+def _ambiguous_change_job_scope() -> HTTPException:
+    return HTTPException(
+        status_code=409,
+        detail={
+            "code": "KNOWLEDGE_BASE_CHANGE_JOB_SCOPE_AMBIGUOUS",
+            "message": "knowledge base change job scope is ambiguous",
+        },
+    )
 
 
 @router.get("/api/knowledge-bases/{kb_id}/table-facts", response_model=list[TableFact])
 def query_table_facts(
-    kb_id: str, company: str, container: Container = Depends(get_container)
+    kb_id: str,
+    company: str,
+    container: Container = Depends(get_container),
+    principal: IdentityPrincipal | None = Depends(optional_authenticated_or_api_key),
 ) -> list[TableFact]:
+    if _release_pipeline_enabled(container):
+        _authorize_release_kb(container, kb_id, principal)
     return [
         fact
         for fact in container.table_fact_repo.query_by_company(kb_id, company)
-        if container.file_store.is_enabled(fact.kb_id, fact.file_id)
+        if fact.kb_id == kb_id and _document_available(container, kb_id, fact.file_id)
     ]
+
+
+def _document_available(container: Container, kb_id: str, file_id: str) -> bool:
+    runtime_check = getattr(container, "document_available", None)
+    if _release_pipeline_enabled(container):
+        if not callable(runtime_check):
+            return False
+        try:
+            return runtime_check(kb_id, file_id) is True
+        except Exception:
+            return False
+
+    if runtime_check is not None:
+        if not callable(runtime_check):
+            return False
+        try:
+            return runtime_check(kb_id, file_id) is True
+        except Exception:
+            return False
+    return container.file_store.is_enabled(kb_id, file_id)

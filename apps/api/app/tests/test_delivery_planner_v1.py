@@ -4,6 +4,7 @@ import pytest
 
 from app.application.analysis_output_adapter_v1 import AnalysisOutputAdapterV1
 from app.application.delivery_planner_v1 import DeterministicDeliveryPlannerV1
+from app.application.delivery_shadow_v1 import DeliveryShadowV1
 from app.domain.agent_run.analysis_output import (
     VerifiedDataCellV1,
     VerifiedDataColumnV1,
@@ -21,6 +22,7 @@ from app.domain.agent_run.claims import (
 from app.domain.agent_run.delivery_ports import (
     AnalysisOutputAdapterPort,
     DeliveryPlannerPort,
+    ServerCitationCatalogV1,
 )
 from app.domain.agent_run.delivery_v1 import (
     CitationCatalogItemV1,
@@ -29,6 +31,7 @@ from app.domain.agent_run.delivery_v1 import (
     DeliveryRequestV1,
 )
 from app.domain.agent_run.execution_result import ArtifactRef
+from app.domain.observability.sink import NullSink
 from app.tests.test_analysis_handoff_contract_v2 import _accepted_result_v2
 
 
@@ -359,3 +362,63 @@ def test_adapter_rejects_data_view_with_undeclared_evidence() -> None:
             verified_data_views=(bad_view,),
             produced_at=handoff.decision.decided_at + timedelta(seconds=1),
         )
+
+
+def test_delivery_shadow_supports_governed_and_legacy_consumers() -> None:
+    handoff, snapshot, *_ = _delivery_case()
+    observed_at = handoff.decision.decided_at + timedelta(seconds=1)
+    snapshot_result = AnalysisSnapshotBuildResultV2(
+        build_result_id="snapshot-build-delivery-consumer",
+        verification_result_ref=ArtifactRef(
+            artifact_id="verification-delivery-consumer",
+            revision=1,
+            artifact_hash="f" * 64,
+        ),
+        outcome="built",
+        snapshot=snapshot,
+        reason_codes=("ANALYSIS_SNAPSHOT_BUILT",),
+    )
+    evidence = handoff.analysis_input.evidence
+    legacy_views = []
+    governed_publications: list[tuple[object, ServerCitationCatalogV1]] = []
+    shadow = DeliveryShadowV1(observability_sink=NullSink())
+
+    legacy = shadow.observe_best_effort(
+        evidence=evidence,
+        handoff=handoff,
+        snapshot_result=snapshot_result,
+        locale="zh-CN",
+        timezone="Asia/Shanghai",
+        observed_at=observed_at,
+        view_model_consumer=lambda view: legacy_views.append(view),
+    )
+    governed = shadow.observe_best_effort(
+        evidence=evidence,
+        handoff=handoff,
+        snapshot_result=snapshot_result,
+        locale="zh-CN",
+        timezone="Asia/Shanghai",
+        observed_at=observed_at,
+        server_catalog_consumer=lambda view, catalog: governed_publications.append((view, catalog)),
+    )
+    mutated = shadow.observe_best_effort(
+        evidence=evidence,
+        handoff=handoff,
+        snapshot_result=snapshot_result,
+        locale="zh-CN",
+        timezone="Asia/Shanghai",
+        observed_at=observed_at,
+        server_catalog_consumer=lambda view, _catalog: view.model_copy(update={"citations": ()}),
+    )
+
+    assert legacy.outcome == "projected"
+    assert governed.outcome == "projected"
+    assert mutated.outcome == "failed"
+    assert len(legacy_views) == 1
+    assert len(governed_publications) == 1
+    view, server_catalog = governed_publications[0]
+    assert view == legacy_views[0]
+    assert tuple(item.evidence_id for item in view.citations) == tuple(
+        entry.citation.evidence_id for entry in server_catalog.entries
+    )
+    assert all("knowledge_base_lineage" not in item.model_dump() for item in view.citations)

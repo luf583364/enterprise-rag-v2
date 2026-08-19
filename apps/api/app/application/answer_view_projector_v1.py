@@ -125,9 +125,7 @@ class DeterministicAnswerViewProjectorV1:
                                     catalog_by_evidence,
                                 ),
                                 evidence_ids=tuple(
-                                    dict.fromkeys(
-                                        item.evidence_id for item in claim.evidence_refs
-                                    )
+                                    dict.fromkeys(item.evidence_id for item in claim.evidence_refs)
                                 ),
                             )
                             for claim in selected

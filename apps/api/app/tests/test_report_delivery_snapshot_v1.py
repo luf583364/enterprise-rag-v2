@@ -66,9 +66,7 @@ def test_report_snapshot_projector_is_replaceable_deterministic_and_actor_bound(
 
 def test_governed_report_narratives_project_existing_claim_and_evidence_bindings() -> None:
     view = _answer_view("analytics")
-    report = ReportDeliverySnapshotProjectorV1(
-        governed_narratives_enabled=True
-    ).project(
+    report = ReportDeliverySnapshotProjectorV1(governed_narratives_enabled=True).project(
         view,
         created_by="owner-1",
         created_by_role="analyst",
@@ -78,10 +76,7 @@ def test_governed_report_narratives_project_existing_claim_and_evidence_bindings
     assert report.narratives_snapshot
     item = report.narratives_snapshot[0]
     finding = next(
-        finding
-        for block in view.blocks
-        if block.kind == "key_findings"
-        for finding in block.items
+        finding for block in view.blocks if block.kind == "key_findings" for finding in block.items
     )
     assert item.body == finding.text
     assert item.claim_ids == (finding.claim_id,)
@@ -123,9 +118,7 @@ def test_governed_report_narratives_default_off_is_exact_rollback() -> None:
 
 
 def test_report_snapshot_rejects_narrative_outside_its_citation_evidence_catalog() -> None:
-    report = ReportDeliverySnapshotProjectorV1(
-        governed_narratives_enabled=True
-    ).project(
+    report = ReportDeliverySnapshotProjectorV1(governed_narratives_enabled=True).project(
         _answer_view("analytics"),
         created_by="owner-1",
         created_by_role="analyst",
@@ -154,9 +147,7 @@ def test_report_snapshot_rejects_narrative_outside_its_citation_evidence_catalog
 
 
 def test_report_snapshot_rejects_tampered_narrative_claim_text() -> None:
-    report = ReportDeliverySnapshotProjectorV1(
-        governed_narratives_enabled=True
-    ).project(
+    report = ReportDeliverySnapshotProjectorV1(governed_narratives_enabled=True).project(
         _answer_view("analytics"),
         created_by="owner-1",
         created_by_role="analyst",
@@ -169,9 +160,7 @@ def test_report_snapshot_rejects_tampered_narrative_claim_text() -> None:
 
 
 def test_typed_narratives_survive_sqlite_round_trip(tmp_path) -> None:
-    report = ReportDeliverySnapshotProjectorV1(
-        governed_narratives_enabled=True
-    ).project(
+    report = ReportDeliverySnapshotProjectorV1(governed_narratives_enabled=True).project(
         _answer_view("analytics"),
         created_by="owner-1",
         created_by_role="analyst",

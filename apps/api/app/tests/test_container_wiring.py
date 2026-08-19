@@ -1,10 +1,13 @@
 """P2 wrap-up: persistence-backend selection + V1 embedding env-name reuse."""
 
 from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import patch
 
 import pytest
 
 from app.application.container import (
+    Container,
     build_entity_registry_admin_service,
     build_entity_registry_runtime,
     build_entity_execution_filter_runtime,
@@ -30,6 +33,39 @@ from app.infrastructure.persistence.db import init_db, make_engine, make_session
 from app.infrastructure.persistence.sqlite_entity_registry_store import (
     SqliteEntityRegistryStore,
 )
+from app.infrastructure.persistence.sqlite_knowledge_base_change_store import (
+    SqliteKnowledgeBaseChangeStore,
+)
+from app.application.knowledge_base_change_service import KnowledgeBaseChangeService
+from app.application.knowledge_base_operations_service import KnowledgeBaseOperationsService
+from app.application.knowledge_base_profile_index_artifact_store import (
+    FileSystemProfileIndexArtifactStore,
+)
+from app.application.knowledge_base_profile_index_builder import (
+    KnowledgeBaseProfileIndexBuilder,
+)
+from app.application.knowledge_base_reranker import StructuredKnowledgeBaseReranker
+from app.application.knowledge_base_semantic_selector import KnowledgeBaseSemanticSelector
+from app.application.index_rebuild_service import KnowledgeBaseCandidateIndexBuilder
+from app.application.knowledge_base_release_builder import KnowledgeBaseReleaseBuilder
+from app.application.knowledge_base_release_service import KnowledgeBaseReleaseService
+from app.application.knowledge_base_release_validator import KnowledgeBaseReleaseValidator
+from app.infrastructure.persistence.sqlite_knowledge_base_version_store import (
+    SqliteKnowledgeBaseVersionStore,
+)
+from app.application.authorized_knowledge_base_snapshot_service import (
+    AuthorizedKnowledgeBaseSnapshotService,
+)
+from app.application.knowledge_base_snapshot_artifact_resolver import (
+    DescriptorKnowledgeBaseSnapshotArtifactResolver,
+)
+from app.application.knowledge_base_evidence_membership import (
+    ExactKnowledgeBaseEvidenceMembershipVerifier,
+)
+from app.infrastructure.persistence.sqlite_authorized_knowledge_base_snapshot_source import (
+    SqliteAuthorizedKnowledgeBaseSnapshotSource,
+)
+from app.infrastructure.storage.file_store import FileStore
 
 
 def test_persistence_defaults_to_memory():
@@ -120,9 +156,7 @@ def test_entity_registry_requires_sqlite_and_governed_routing_dependencies():
     for missing_flag in ("query_envelope_v1", "goal_routing_v1", "authorized_scope_grant"):
         with pytest.raises(RuntimeError, match="Entity Registry v1"):
             validate_query_routing_runtime_dependencies(
-                flags.model_copy(
-                    update={missing_flag: False, "pending_route_state": False}
-                ),
+                flags.model_copy(update={missing_flag: False, "pending_route_state": False}),
                 persistence_backend="sqlite",
             )
 
@@ -161,11 +195,14 @@ def test_entity_registry_admin_service_is_flag_bound_and_field_fail_closed():
     store = SqliteEntityRegistryStore(make_session_factory(engine))
     registry = AgentRunRegistry()
 
-    assert build_entity_registry_admin_service(
-        enabled=False,
-        store=None,
-        source_registry=registry,
-    ) is None
+    assert (
+        build_entity_registry_admin_service(
+            enabled=False,
+            store=None,
+            source_registry=registry,
+        )
+        is None
+    )
     service = build_entity_registry_admin_service(
         enabled=True,
         store=store,
@@ -190,9 +227,10 @@ def test_entity_registry_admin_service_is_flag_bound_and_field_fail_closed():
         ),
         actor_id="admin",
     )
-    assert {
-        issue.code for issue in service.validate_current_drafts().blocking_issues
-    } == {"SOURCE_NOT_ENABLED", "LOGICAL_FIELD_NOT_APPROVED"}
+    assert {issue.code for issue in service.validate_current_drafts().blocking_issues} == {
+        "SOURCE_NOT_ENABLED",
+        "LOGICAL_FIELD_NOT_APPROVED",
+    }
 
 
 def test_entity_execution_filter_runtime_is_only_exposed_when_flag_is_on():
@@ -246,16 +284,22 @@ def test_query_understanding_brain_switch_selects_dedicated_or_legacy_instance()
     legacy = object()
     dedicated = object()
 
-    assert select_query_understanding_runtime(
-        enabled=False,
-        legacy=legacy,
-        dedicated=dedicated,
-    ) is legacy
-    assert select_query_understanding_runtime(
-        enabled=True,
-        legacy=legacy,
-        dedicated=dedicated,
-    ) is dedicated
+    assert (
+        select_query_understanding_runtime(
+            enabled=False,
+            legacy=legacy,
+            dedicated=dedicated,
+        )
+        is legacy
+    )
+    assert (
+        select_query_understanding_runtime(
+            enabled=True,
+            legacy=legacy,
+            dedicated=dedicated,
+        )
+        is dedicated
+    )
 
 
 def test_disabled_query_understanding_brain_does_not_construct_dedicated_provider():
@@ -306,6 +350,438 @@ def test_enabled_query_understanding_brain_fails_closed_without_provider():
         )
 
 
+def test_document_availability_preserves_flag_off_legacy_state():
+    container = object.__new__(Container)
+    container.file_store = SimpleNamespace(is_enabled=lambda _kb, _document: True)
+    container.knowledge_base_release_pipeline_enabled = False
+    container.knowledge_base_change_store = None
+
+    assert container.document_available("kb-a", "doc-a") is True
+
+
+@pytest.mark.parametrize(
+    ("kb_id", "document_id"),
+    [
+        ("", "doc-a"),
+        (" \t", "doc-a"),
+        (None, "doc-a"),
+        (7, "doc-a"),
+        ("kb-a", ""),
+        ("kb-a", " \t"),
+        ("kb-a", None),
+        ("kb-a", 7),
+    ],
+)
+def test_document_availability_rejects_invalid_ids_before_any_store_call(kb_id, document_id):
+    calls = []
+
+    def legacy_available(_kb, _document):
+        calls.append("file_store")
+        return True
+
+    def inspect_state(_kb, _document):
+        calls.append("change_store")
+        raise AssertionError("invalid identifiers must not reach stores")
+
+    container = object.__new__(Container)
+    container.file_store = SimpleNamespace(is_enabled=legacy_available)
+    container.knowledge_base_release_pipeline_enabled = True
+    container.knowledge_base_change_store = SimpleNamespace(
+        inspect_document_admission_state=inspect_state
+    )
+
+    assert container.document_available(kb_id, document_id) is False
+    assert calls == []
+
+
+@pytest.mark.parametrize(
+    ("access", "expected"),
+    [
+        (
+            SimpleNamespace(
+                kb_status="active",
+                migration_state="legacy",
+                kb_emergency_disabled=False,
+                document_status="missing",
+                document_emergency_disabled=False,
+            ),
+            True,
+        ),
+        (
+            SimpleNamespace(
+                kb_status="active",
+                migration_state="release_v1",
+                kb_emergency_disabled=False,
+                document_status="missing",
+                document_emergency_disabled=False,
+            ),
+            False,
+        ),
+        (
+            SimpleNamespace(
+                kb_status="active",
+                migration_state="release_v1",
+                kb_emergency_disabled=False,
+                document_status="active",
+                document_emergency_disabled=False,
+            ),
+            True,
+        ),
+        (
+            SimpleNamespace(
+                kb_status="active",
+                migration_state=None,
+                kb_emergency_disabled=False,
+                document_status="active",
+                document_emergency_disabled=False,
+            ),
+            False,
+        ),
+        (
+            SimpleNamespace(
+                kb_status="active",
+                migration_state="future_v2",
+                kb_emergency_disabled=False,
+                document_status="active",
+                document_emergency_disabled=False,
+            ),
+            False,
+        ),
+        (
+            SimpleNamespace(
+                kb_status="active",
+                migration_state="release_v1",
+                kb_emergency_disabled=False,
+                document_status="tombstoned",
+                document_emergency_disabled=False,
+            ),
+            False,
+        ),
+        (
+            SimpleNamespace(
+                kb_status="deleted",
+                migration_state="legacy",
+                kb_emergency_disabled=False,
+                document_status="missing",
+                document_emergency_disabled=False,
+            ),
+            False,
+        ),
+        (
+            SimpleNamespace(
+                kb_status="active",
+                migration_state="legacy",
+                kb_emergency_disabled=True,
+                document_status="missing",
+                document_emergency_disabled=False,
+            ),
+            False,
+        ),
+        (
+            SimpleNamespace(
+                kb_status="active",
+                migration_state="release_v1",
+                kb_emergency_disabled=False,
+                document_status="active",
+                document_emergency_disabled=True,
+            ),
+            False,
+        ),
+    ],
+)
+def test_document_availability_applies_live_release_state(access, expected):
+    access.kb_id = "kb-a"
+    access.document_id = "doc-a"
+    container = object.__new__(Container)
+    container.file_store = SimpleNamespace(is_enabled=lambda _kb, _document: True)
+    container.knowledge_base_release_pipeline_enabled = True
+    container.knowledge_base_change_store = SimpleNamespace(
+        inspect_document_admission_state=lambda _kb, _document: access
+    )
+
+    assert container.document_available("kb-a", "doc-a") is expected
+
+
+@pytest.mark.parametrize(
+    ("document_status", "legacy_enabled", "expected"),
+    [
+        ("active", False, True),
+        ("missing", True, False),
+    ],
+)
+def test_release_v1_document_admission_is_authoritative_over_legacy_file_state(
+    document_status, legacy_enabled, expected
+):
+    access = SimpleNamespace(
+        kb_id="kb-a",
+        document_id="doc-a",
+        kb_status="active",
+        migration_state="release_v1",
+        kb_emergency_disabled=False,
+        document_status=document_status,
+        document_emergency_disabled=False,
+    )
+    container = object.__new__(Container)
+    container.file_store = SimpleNamespace(is_enabled=lambda _kb, _document: legacy_enabled)
+    container.knowledge_base_release_pipeline_enabled = True
+    container.knowledge_base_change_store = SimpleNamespace(
+        inspect_document_admission_state=lambda _kb, _document: access
+    )
+
+    assert container.document_available("kb-a", "doc-a") is expected
+
+
+def test_release_v1_active_document_does_not_read_failing_legacy_file_store():
+    access = SimpleNamespace(
+        kb_id="kb-a",
+        document_id="doc-a",
+        kb_status="active",
+        migration_state="release_v1",
+        kb_emergency_disabled=False,
+        document_status="active",
+        document_emergency_disabled=False,
+    )
+
+    def legacy_unavailable(_kb, _document):
+        raise RuntimeError("legacy file state must not be read")
+
+    container = object.__new__(Container)
+    container.file_store = SimpleNamespace(is_enabled=legacy_unavailable)
+    container.knowledge_base_release_pipeline_enabled = True
+    container.knowledge_base_change_store = SimpleNamespace(
+        inspect_document_admission_state=lambda _kb, _document: access
+    )
+
+    assert container.document_available("kb-a", "doc-a") is True
+
+
+def test_document_availability_rejects_cross_scope_control_state():
+    access = SimpleNamespace(
+        kb_id="kb-other",
+        document_id="doc-a",
+        kb_status="active",
+        migration_state="release_v1",
+        kb_emergency_disabled=False,
+        document_status="active",
+        document_emergency_disabled=False,
+    )
+    container = object.__new__(Container)
+    container.file_store = SimpleNamespace(is_enabled=lambda _kb, _document: True)
+    container.knowledge_base_release_pipeline_enabled = True
+    container.knowledge_base_change_store = SimpleNamespace(
+        inspect_document_admission_state=lambda _kb, _document: access
+    )
+
+    assert container.document_available("kb-a", "doc-a") is False
+
+
+def test_document_availability_fails_closed_when_control_state_cannot_be_read():
+    def unavailable(_kb, _document):
+        raise RuntimeError("database path and secret must not escape")
+
+    container = object.__new__(Container)
+    container.file_store = SimpleNamespace(is_enabled=lambda _kb, _document: True)
+    container.knowledge_base_release_pipeline_enabled = True
+    container.knowledge_base_change_store = SimpleNamespace(
+        inspect_document_admission_state=unavailable
+    )
+
+    assert container.document_available("kb-a", "doc-a") is False
+
+
+def test_release_pipeline_wires_sqlite_store_and_service(tmp_path: Path):
+    settings = Settings(
+        app_env="test",
+        persistence_backend="sqlite",
+        database_url=f"sqlite:///{tmp_path / 'state.db'}",
+        _env_file=None,
+    )
+    runtime_settings = SimpleNamespace(
+        **settings.model_dump(),
+        flags=FeatureFlags(_env_file=None, knowledge_base_release_pipeline=True),
+    )
+    revision_store = FileStore(tmp_path / "raw")
+
+    with (
+        patch("app.application.container.get_settings", return_value=runtime_settings),
+        patch("app.application.container.FileStore", return_value=revision_store),
+    ):
+        container = Container()
+
+    assert container.knowledge_base_release_pipeline_enabled is True
+    assert isinstance(container.knowledge_base_change_store, SqliteKnowledgeBaseChangeStore)
+    assert isinstance(container.knowledge_base_change_service, KnowledgeBaseChangeService)
+    assert isinstance(container.knowledge_base_version_store, SqliteKnowledgeBaseVersionStore)
+    assert isinstance(
+        container.knowledge_base_profile_index_artifact_store,
+        FileSystemProfileIndexArtifactStore,
+    )
+    assert isinstance(
+        container.knowledge_base_profile_index_builder,
+        KnowledgeBaseProfileIndexBuilder,
+    )
+    assert isinstance(container.knowledge_base_release_validator, KnowledgeBaseReleaseValidator)
+    assert isinstance(container.knowledge_base_release_service, KnowledgeBaseReleaseService)
+    assert isinstance(
+        container.knowledge_base_candidate_index_builder,
+        KnowledgeBaseCandidateIndexBuilder,
+    )
+    assert isinstance(container.knowledge_base_release_builder, KnowledgeBaseReleaseBuilder)
+    assert isinstance(container.knowledge_base_operations_service, KnowledgeBaseOperationsService)
+    assert (
+        container.knowledge_base_operations_service._profile_index_builder
+        is container.knowledge_base_profile_index_builder
+    )
+    assert (
+        container.knowledge_base_operations_service._profile_index_embedding_fingerprint
+        == container.knowledge_base_workflow_embedding_fingerprint
+    )
+    assert container.knowledge_base_workflow_embedding_fingerprint
+    assert (
+        container.knowledge_base_operations_service._candidate_index_builder
+        is container.knowledge_base_candidate_index_builder
+    )
+    assert (
+        container.knowledge_base_operations_service._document_artifact_reader
+        is container.knowledge_base_candidate_artifact_reader
+    )
+    assert (
+        container.knowledge_base_operations_service._release_builder
+        is container.knowledge_base_release_builder
+    )
+
+
+def test_snapshot_pinning_wires_only_pinned_runtime_dependencies(tmp_path: Path):
+    settings = Settings(
+        app_env="test",
+        persistence_backend="sqlite",
+        database_url=f"sqlite:///{tmp_path / 'state.db'}",
+        _env_file=None,
+    )
+    flags = _query_routing_flags(
+        route_plan_v1=True,
+        authorized_resource_routing=True,
+        dynamic_kb_scope_catalog=True,
+        knowledge_base_release_pipeline=True,
+        knowledge_base_snapshot_pinning=True,
+        document_rag_primary_v1=True,
+        analysis_directive_v1=True,
+        delivery_view_model_v1=True,
+    )
+    runtime_settings = SimpleNamespace(
+        **settings.model_dump(),
+        flags=flags,
+    )
+    revision_store = FileStore(tmp_path / "raw")
+
+    with (
+        patch("app.application.container.get_settings", return_value=runtime_settings),
+        patch("app.application.container.FileStore", return_value=revision_store),
+    ):
+        container = Container()
+
+    assert container.knowledge_base_snapshot_pinning_enabled is True
+    assert isinstance(
+        container.authorized_knowledge_base_snapshot_source,
+        SqliteAuthorizedKnowledgeBaseSnapshotSource,
+    )
+    assert isinstance(
+        container.authorized_knowledge_base_snapshot_service,
+        AuthorizedKnowledgeBaseSnapshotService,
+    )
+    assert isinstance(
+        container.knowledge_base_snapshot_artifact_resolver,
+        DescriptorKnowledgeBaseSnapshotArtifactResolver,
+    )
+    assert (
+        container.retrieval_service._knowledge_base_artifact_resolver
+        is container.knowledge_base_snapshot_artifact_resolver
+    )
+    assert isinstance(
+        container.knowledge_base_evidence_membership_verifier,
+        ExactKnowledgeBaseEvidenceMembershipVerifier,
+    )
+    primary_execution = container.document_rag_primary_runtime._analysis._execution_evidence
+    assert (
+        primary_execution._knowledge_base_evidence_membership_verifier
+        is container.knowledge_base_evidence_membership_verifier
+    )
+    assert primary_execution._require_knowledge_base_evidence_membership is True
+    assert container.authorized_resource_routing_service._snapshot_pinning_enabled is True
+    assert container.authorized_resource_routing_service._knowledge_bases is None
+    assert container.authorized_resource_routing_service._index_version_for_kb is None
+
+
+def test_semantic_routing_wires_builder_reader_and_dedicated_reranker(tmp_path: Path):
+    settings = Settings(
+        app_env="test",
+        persistence_backend="sqlite",
+        database_url=f"sqlite:///{tmp_path / 'semantic-state.db'}",
+        _env_file=None,
+    )
+    flags = _query_routing_flags(
+        route_plan_v1=True,
+        authorized_resource_routing=True,
+        dynamic_kb_scope_catalog=True,
+        knowledge_base_release_pipeline=True,
+        knowledge_base_snapshot_pinning=True,
+        knowledge_base_semantic_routing_v1=True,
+        document_rag_primary_v1=True,
+        analysis_directive_v1=True,
+        delivery_view_model_v1=True,
+    )
+    runtime_settings = SimpleNamespace(**settings.model_dump(), flags=flags)
+    embedding = _SemanticEmbedding()
+
+    with (
+        patch("app.application.container.get_settings", return_value=runtime_settings),
+        patch("app.application.container.FileStore", return_value=FileStore(tmp_path / "raw")),
+        patch(
+            "app.application.container.build_embedding_provider",
+            return_value=embedding,
+        ),
+        patch(
+            "app.application.container.build_knowledge_base_rerank_generator",
+            return_value=_RerankGenerator(),
+        ),
+    ):
+        container = Container()
+
+    assert container.knowledge_base_profile_index_builder._embedding_provider is embedding
+    assert isinstance(container.knowledge_base_semantic_selector, KnowledgeBaseSemanticSelector)
+    assert isinstance(container.knowledge_base_reranker, StructuredKnowledgeBaseReranker)
+    routing = container.authorized_resource_routing_service
+    assert routing._semantic_routing_enabled is True
+    assert routing._semantic_selector is container.knowledge_base_semantic_selector
+    assert routing._reranker is container.knowledge_base_reranker
+
+
+def test_snapshot_pinning_off_does_not_construct_snapshot_runtime(tmp_path: Path):
+    settings = Settings(
+        app_env="test",
+        persistence_backend="sqlite",
+        database_url=f"sqlite:///{tmp_path / 'state.db'}",
+        _env_file=None,
+    )
+    runtime_settings = SimpleNamespace(
+        **settings.model_dump(),
+        flags=FeatureFlags(_env_file=None),
+    )
+
+    with patch("app.application.container.get_settings", return_value=runtime_settings):
+        container = Container()
+
+    assert container.knowledge_base_snapshot_pinning_enabled is False
+    assert container.authorized_knowledge_base_snapshot_source is None
+    assert container.authorized_knowledge_base_snapshot_service is None
+    assert container.knowledge_base_snapshot_artifact_resolver is None
+    assert container.knowledge_base_evidence_membership_verifier is None
+    assert container.knowledge_base_operations_service is None
+    assert container.knowledge_base_profile_index_builder is None
+    assert container.knowledge_base_candidate_index_builder is None
+    assert container.knowledge_base_release_builder is None
+
+
 def _query_routing_flags(**updates) -> FeatureFlags:
     values = {
         "authorized_scope_grant": True,
@@ -319,3 +795,21 @@ def _query_routing_flags(**updates) -> FeatureFlags:
     }
     values.update(updates)
     return FeatureFlags(_env_file=None, **values)
+
+
+class _SemanticEmbedding:
+    fingerprint = "semantic-test-embedding-v1"
+
+    def embed_documents(self, texts):
+        return [[1.0, 0.0] for _text in texts]
+
+    def embed_query(self, _text):
+        return [1.0, 0.0]
+
+
+class _RerankGenerator:
+    def generate(self, _prompt, _evidence, **_kwargs):
+        return '{"selections":[]}'
+
+    def stream_generate(self, _prompt, _evidence, **_kwargs):
+        yield ""

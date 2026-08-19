@@ -109,7 +109,9 @@ def build_advanced_pdf_parser(settings: Settings) -> AdvancedPdfParser | None:
 
 def build_parser_router(settings: Settings) -> ParserRouter:
     """Text-first default; the advanced PDF parser replaces PdfTextParser only
-    when an OCR engine or table extractor is configured + installed."""
+    when an OCR engine or table extractor is configured + installed. Known
+    image inputs still select an AdvancedPdfParser fallback so missing OCR is
+    represented by the existing ``needs_ocr`` ingestion state."""
     advanced = build_advanced_pdf_parser(settings)
     pdf_parser = advanced if advanced is not None else build_pdf_text_parser(settings)
     parsers = [
@@ -119,6 +121,10 @@ def build_parser_router(settings: Settings) -> ParserRouter:
         DocxParserReal(),
         pdf_parser,
     ]
+    if advanced is None:
+        # Keep the default PDF selection unchanged: PdfTextParser appears first.
+        # This fallback only wins for image inputs and raises NeedsOcrError.
+        parsers.append(AdvancedPdfParser(text_parser=pdf_parser, lang=settings.ocr_lang))
     if settings.flags.markdown_structural_ingestion:
         parsers.append(MarkdownParser())
     parsers.append(TextParser())

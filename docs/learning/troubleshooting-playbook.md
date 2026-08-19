@@ -120,6 +120,7 @@
 - 验证：Restricted Replay/Access/Ingress 专项 15 项通过；随后同一策略下后端全量 `975 passed, 39 skipped`。
 - 下次优先检查：大量 `tmp_path` 用例同时 setup 失败时，先看异常路径和权限；若无临时目录用例仍绿，先切换受控 `--basetemp`，再判断业务回归。
 - 关联：`test_restricted_replay_store.py` / `test_replay_access_service.py` / `test_restricted_replay_runtime.py` / QR-08 全量回归记录
+- 2026-08-15 复发补充：Knowledge Base Release Batch 0 合并使用遗留 `.tmp/pytest-kb-release-audit` 时，在 fixture setup 出现 `36 errors, 18 passed`；改为五个新隔离 `--basetemp` 后 `15 + 5 + 18 + 4 + 12 = 54 passed`。Batch 1 继续使用三个新目录，合同/迁移/store 共 `39 passed`。三组仍有 `.pytest_cache` 无写权限 warning，但退出码为 0；因此应分别记录“basetemp 可用”和“cache warning 未清”，不要把警告升级成业务失败，也不要把通过包装成环境问题已根治。
 
 ## 2026-07-21｜持久化模式与已开启会话能力不匹配导致 404/503
 
@@ -201,6 +202,14 @@
 - 下次优先检查：经营数据无结果时先看浏览器是否真的发了 `/api/chat`，还是被 workspace analytics probe 截停。
 - 关联：`apps/web/src/api/business.ts` / `apps/web/src/api/business.test.ts`
 
+### 2026-08-13 最终收口：删除交互式聊天的第二路由器
+
+- 后续结论：即使预检只在部分结果时 handoff，只要它能在 `/api/chat` 前澄清或终止请求，就仍会与服务端 QueryEnvelope/GoalRouting 产生权威冲突。
+- 通用修复：交互式 UI 每次提问只提交一次 `/api/chat`；`workspace_mode` 和知识范围只表达偏好/请求上界，最终 Goal、授权与 Execution 由同一服务端主链决定。
+- 回滚边界：`FF_V2_UNIFIED_CHAT_INGRESS_V1=false` 后重启 API；旧兼容 API 可保留，但统一 UI 不得静默恢复双预检。
+- 验证：Query Understanding/RoutePlan 组合 `76 passed`、受影响后端 `188 passed`，前端生产构建通过；实现提交 `46dffd2`。
+- 下次优先检查：若 UI 与后端 Trace 的 route/clarification 不一致，先数一次用户提交触发了多少个分类 API；任何能截停主请求的客户端 probe 都应按第二权威处理。
+
 ## 2026-07-23 DB 路由 Trace 步骤一直显示“数据查询：等待”
 
 - 现象：DB 查询已经返回表格和答案，但 Trace 抽屉中“数据查询”步骤仍显示等待。
@@ -237,6 +246,11 @@
 - 下次优先检查：切 tag 前同时核对 README、CHANGELOG、API/Web 版本、package lock 和 tag；不要只看 commit message。
 - 关联：`README.md` / `CHANGELOG.md` / `apps/api/app/tests/test_release_metadata_consistency.py`
 
+### 2026-08-14 补充案例：v0.2.4 README 与 lockfile 再次漂移
+- 复发：API/Web package/CHANGELOG 已为 `0.2.4`，README 与 `package-lock.json` 仍为 `0.2.3`，后端全量出现 2 个一致性失败。
+- 修复：在 `05cff93` 同步 README 与 lockfile；收尾重跑 `test_release_metadata_consistency.py` 为 `2 passed`。
+- 防复发检查集：tag、CHANGELOG、README、API version、Web package、lockfile 六项必须同一提交校验。
+
 ## 2026-07-28｜每日收尾漏写方法论和长期记忆
 
 - 现象：每日收尾能生成日报，但用户沉淀的方法论、能力整合、`engineering-memory.md` 和 `troubleshooting-playbook.md` 容易被忽略。
@@ -245,6 +259,11 @@
 - 验证：skill 校验通过；模板关键章节存在；E:\ 日报模板和 2026-07-25 至 2026-07-27 日报 SHA-256 镜像一致。
 - 下次优先检查：执行每日收尾时先问“今天形成了什么可复用方法论和能力整合”，再写日报；不要只按 Git diff 罗列完成事项。
 - 关联：`.agents/skills/daily-project-retrospective/SKILL.md` / `docs/learning/daily/DAILY_TEMPLATE.md` / `.agents/skills/daily-project-retrospective/scripts/sync_daily_mirror.py`
+
+### 2026-08-14 补充案例：日报/决策已入 Vault，但 06 工程知识缺卡
+- 复发：最近日报、issue 和 decision 已同步，但 8 月 11～13 日阶段工程正文没有全部生成 `06_工程知识` 独立入口。
+- 修复：以 `engineering-memory.md` 的阶段条目为事实源补齐知识卡，daily 只保留摘要与链接；原 issue/decision 目录继续承担各自职责。
+- 防复发检查集：每次收尾在回读 daily 后，额外核对当日满足工程记忆条件的主题是否在 `06_工程知识` 存在或已增量更新。
 
 ## 2026-07-28｜GLM-OCR 不接受本地 PDF raw base64
 
@@ -290,3 +309,12 @@
 - 验证：当前仅 `xlsx-v2` active（91 chunks）；PDF 问题明确返回未就绪/检索不可用，正常 XLSX 与 Citation 路径回归通过。
 - 下次优先检查：依次看授权 Grant、Catalog、active index、chunk count、embedding provider/model/dimension、Evidence lineage；最后才调整 Top-K。
 - 关联：`authorized_resource_catalog.py` / `retrieval_service.py` / `docs/migration/2026-08-10-live-document-retrieval-recovery-handoff.md`
+
+## 2026-08-17｜可选参数为 None 仍破坏旧 Port 调用形状
+
+- 现象：Knowledge Base Snapshot 聚焦测试通过，但后端全量中 Answer Budget 与 Context Assembly 共 10 项在业务断言前报 `unexpected keyword argument 'snapshot_ref'`。
+- 根因：`AnswerService` 在没有实际 snapshot 时仍向旧 Retrieval adapter/fake 传入 `snapshot_ref=None`；值是可选的，不代表 Python 调用签名没有改变。
+- 修复：统一通过 `_retrieve_one` 构造调用参数；legacy/flag-off 路径只传旧 kwargs，只有存在 pinned snapshot 时才附加 snapshot、scope、source binding、auth session 和 identity version。
+- 验证：原失败文件组合现为 `25 passed`；较早的后端全量为 `2187 passed, 5 skipped, 3 failed`，剩余 3 项均是 root `.env=false` 与 local-on 配置断言漂移，昨日 10 项兼容失败已消失。
+- 下次优先检查：扩展 Port 参数时同时覆盖旧 fake/adapter、flag-off、无值和 enabled/pinned 四条路径；不要把“默认值为 None”当成调用形状兼容证明。
+- 关联：`apps/api/app/application/answer_service.py` / `apps/api/app/tests/test_answer_budget_foundations.py` / `apps/api/app/tests/test_context_assembly_v1.py`

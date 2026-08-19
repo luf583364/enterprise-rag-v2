@@ -184,6 +184,7 @@ class AgentRunStateV2(ContractModel):
     execution_plan_ref: ArtifactRef | None = None
     scope_grant_ref: ScopeGrantRef | None = None
     runtime_ref: RuntimeRef
+    knowledge_base_snapshot_ref: ArtifactRef | None = None
     execution_batch_refs: tuple[ArtifactRef, ...] = Field(default_factory=tuple, max_length=64)
     evidence_bundle_ref: ArtifactRef | None = None
     delta_requirement_ref: ArtifactRef | None = None
@@ -221,6 +222,8 @@ class AgentRunStateV2(ContractModel):
             raise ValueError("ContextPacket ref id/revision must match request_ref")
         if self.updated_at < self.created_at:
             raise ValueError("updated_at cannot precede created_at")
+        if self.knowledge_base_snapshot_ref is not None and self.scope_grant_ref is None:
+            raise ValueError("knowledge base snapshot ref requires ScopeGrant ref")
         if (self.revision == 1) != (self.parent_revision_ref is None):
             raise ValueError("only revision 1 may omit parent_revision_ref")
         if self.parent_revision_ref is not None:
@@ -320,6 +323,7 @@ class AgentRunStatePatchV2(ContractModel):
     pending_route_state_ref: ArtifactRef | None = None
     execution_plan_ref: ArtifactRef | None = None
     scope_grant_ref: ScopeGrantRef | None = None
+    knowledge_base_snapshot_ref: ArtifactRef | None = None
     append_execution_batch_refs: tuple[ArtifactRef, ...] = Field(
         default_factory=tuple, max_length=64
     )
@@ -354,6 +358,7 @@ class AgentRunStatePatchV2(ContractModel):
             self.pending_route_state_ref is not None,
             self.execution_plan_ref is not None,
             self.scope_grant_ref is not None,
+            self.knowledge_base_snapshot_ref is not None,
             bool(self.append_execution_batch_refs),
             self.evidence_bundle_ref is not None,
             self.delta_requirement_ref is not None,
@@ -427,6 +432,11 @@ def apply_state_patch_v2(
         "pending route state",
     )
     _assert_immutable_ref(state.scope_grant_ref, patch.scope_grant_ref, "scope grant")
+    _assert_immutable_ref(
+        state.knowledge_base_snapshot_ref,
+        patch.knowledge_base_snapshot_ref,
+        "knowledge base snapshot",
+    )
     _assert_versioned_ref(
         state.execution_plan_ref,
         patch.execution_plan_ref,
@@ -491,6 +501,7 @@ def apply_state_patch_v2(
         "pending_route_state_ref",
         "execution_plan_ref",
         "scope_grant_ref",
+        "knowledge_base_snapshot_ref",
         "evidence_bundle_ref",
         "delta_requirement_ref",
         "analysis_input_ref",
@@ -670,6 +681,7 @@ def _patch_has_semantic_change(
         "pending_route_state_ref",
         "execution_plan_ref",
         "scope_grant_ref",
+        "knowledge_base_snapshot_ref",
         "evidence_bundle_ref",
         "delta_requirement_ref",
         "analysis_input_ref",
@@ -702,6 +714,7 @@ def _assert_node_owns_patch(patch: AgentRunStatePatchV2) -> None:
         },
         "execution": {
             "execution_plan_ref",
+            "knowledge_base_snapshot_ref",
             "append_execution_batch_refs",
             "budget_state",
             "control_state",
@@ -725,6 +738,7 @@ def _assert_node_owns_patch(patch: AgentRunStatePatchV2) -> None:
             "pending_route_state_ref",
             "execution_plan_ref",
             "scope_grant_ref",
+            "knowledge_base_snapshot_ref",
             "append_execution_batch_refs",
             "evidence_bundle_ref",
             "delta_requirement_ref",

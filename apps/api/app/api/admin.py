@@ -10,11 +10,14 @@ Iron law #9/#10: results never leak absolute paths / internal ids beyond the DTO
 
 from __future__ import annotations
 
+import hashlib
 import uuid
+from collections.abc import Iterable
 from io import BytesIO
+from typing import Any
 from urllib.parse import quote
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, Header, HTTPException, Query, Response, status
 from fastapi.responses import StreamingResponse
 
 from app.api.auth import require_api_key
@@ -22,10 +25,13 @@ from app.application.outbox_worker import drain
 from app.application.container import Container, get_container
 from app.core.flags import require_flag
 from app.domain.ingestion.models import IngestionJob, IngestionStatus
+from app.domain.knowledge_base.errors import KnowledgeBaseReleaseError
+from app.domain.knowledge_base.documents import is_live_document_revision_binding
 from app.domain.knowledge_base.registry import KnowledgeBase
 from app.domain.knowledge_base.registry import DuplicateKnowledgeBase
 from app.domain.identity.models import IdentityPrincipal
 from app.domain.observability.models import AuditRecord
+from app.infrastructure.storage.file_store import RevisionBlobNotFound
 from app.schemas.admin import (
     ActionResult,
     AdminChunk,
@@ -42,6 +48,19 @@ router = APIRouter(
     tags=["admin"],
     dependencies=[Depends(require_flag("ui")), Depends(require_api_key)],
 )
+
+_CHANGE_ERROR_STATUS: dict[str, int] = {
+    "KNOWLEDGE_BASE_NOT_FOUND": 404,
+    "KNOWLEDGE_BASE_DOCUMENT_NOT_FOUND": 404,
+    "KNOWLEDGE_BASE_DOCUMENT_TOMBSTONED": 409,
+    "KNOWLEDGE_BASE_BASELINE_REQUIRED": 409,
+    "KNOWLEDGE_BASE_EMERGENCY_DISABLED": 503,
+    "KNOWLEDGE_BASE_CONTENT_VERSION_CONFLICT": 409,
+    "KNOWLEDGE_BASE_CHANGE_IDEMPOTENCY_CONFLICT": 409,
+    "KNOWLEDGE_BASE_CHANGE_FAILED": 409,
+    "KNOWLEDGE_BASE_CHANGE_TEMPORARY_FAILURE": 503,
+}
+_CHANGE_JOB_STATUSES = frozenset({"queued", "running", "succeeded", "failed", "cancelled"})
 
 
 def _files_for_kb(container: Container, kb_id: str) -> list[AdminFile]:
@@ -117,6 +136,7 @@ def create_kb(
 
 @router.delete("/kb/{kb_id}", response_model=ActionResult)
 def delete_kb(kb_id: str, container: Container = Depends(get_container)) -> ActionResult:
+    _reject_unsafe_release_operation(container)
     if container.kb_registry.get(kb_id) is None:
         raise HTTPException(status_code=404, detail="kb not found")
     jobs = [job for job in container.jobs.values() if job.kb_id == kb_id]
@@ -163,6 +183,7 @@ def enable_file(
     enabled: bool = True,
     container: Container = Depends(get_container),
 ) -> ActionResult:
+    _reject_unsafe_release_operation(container)
     job = _job_by_file(container, file_id)
     # The switch controls whether the existing derived records participate in
     # retrieval. It must not turn a reversible preference into a destructive
@@ -186,7 +207,18 @@ def enable_file(
 
 
 @router.delete("/files/{file_id}", response_model=ActionResult)
-def delete_file(file_id: str, container: Container = Depends(get_container)) -> ActionResult:
+def delete_file(
+    file_id: str,
+    response: Response,
+    kb_id: str | None = Query(default=None, min_length=1, max_length=64),
+    idempotency_key: str | None = Header(default=None, alias="Idempotency-Key"),
+    container: Container = Depends(get_container),
+) -> ActionResult:
+    if _release_pipeline_enabled(container):
+        key = _prepare_idempotency_key(idempotency_key)
+        response.headers["Idempotency-Key"] = key
+        return _delete_file_release_change(container, file_id, key, requested_kb_id=kb_id)
+
     job = _job_by_file(container, file_id)
     vectors_deleted = _delete_file_vectors(container, job)
     facts_deleted = container.table_fact_repo.delete_by_file(file_id)
@@ -204,7 +236,22 @@ def delete_file(file_id: str, container: Container = Depends(get_container)) -> 
 
 
 @router.get("/files/{file_id}/download")
-def download_file(file_id: str, container: Container = Depends(get_container)) -> StreamingResponse:
+def download_file(
+    file_id: str,
+    kb_id: str | None = Query(default=None, min_length=1, max_length=64),
+    container: Container = Depends(get_container),
+) -> StreamingResponse:
+    if _release_pipeline_enabled(container):
+        scoped_kb_id = _require_release_read_scope(kb_id)
+        item, revision = _current_release_document(container, scoped_kb_id, file_id)
+        data = _read_release_revision(container, scoped_kb_id, revision)
+        filename = quote(str(getattr(item, "display_name", file_id)), safe="")
+        return StreamingResponse(
+            BytesIO(data),
+            media_type=str(getattr(revision, "media_type", None) or "application/octet-stream"),
+            headers={"Content-Disposition": f"attachment; filename*=UTF-8''{filename}"},
+        )
+
     job = _job_by_file(container, file_id)
     data = container.file_store.read(job.kb_id, file_id)
     if data is None:
@@ -218,7 +265,18 @@ def download_file(file_id: str, container: Container = Depends(get_container)) -
 
 
 @router.post("/files/{file_id}/reprocess", response_model=ActionResult)
-def reprocess_file(file_id: str, container: Container = Depends(get_container)) -> ActionResult:
+def reprocess_file(
+    file_id: str,
+    response: Response,
+    kb_id: str | None = Query(default=None, min_length=1, max_length=64),
+    idempotency_key: str | None = Header(default=None, alias="Idempotency-Key"),
+    container: Container = Depends(get_container),
+) -> ActionResult:
+    if _release_pipeline_enabled(container):
+        key = _prepare_idempotency_key(idempotency_key)
+        response.headers["Idempotency-Key"] = key
+        return _reprocess_file_release_change(container, file_id, key, requested_kb_id=kb_id)
+
     job = _job_by_file(container, file_id)
     result = _reprocess_job(container, job, enabled=job.enabled)
     if result.job.status not in {IngestionStatus.ready, IngestionStatus.pending_activation}:
@@ -243,22 +301,19 @@ def reprocess_file(file_id: str, container: Container = Depends(get_container)) 
 
 
 @router.get("/files/{file_id}/chunks", response_model=FileChunksResponse)
-def file_chunks(file_id: str, container: Container = Depends(get_container)) -> FileChunksResponse:
-    _job_by_file(container, file_id)
+def file_chunks(
+    file_id: str,
+    kb_id: str | None = Query(default=None, min_length=1, max_length=64),
+    container: Container = Depends(get_container),
+) -> FileChunksResponse:
+    if _release_pipeline_enabled(container):
+        return _release_file_chunks(container, _require_release_read_scope(kb_id), file_id)
+
     job = _job_by_file(container, file_id)
     records = _records_for_file(container, job)
     return FileChunksResponse(
         file_id=file_id,
-        chunks=[
-            AdminChunk(
-                chunk_id=record.id,
-                text_preview=" ".join(record.text.split())[:240],
-                chunk_type=str(record.metadata.get("chunk_type") or ""),
-                page=record.metadata.get("page"),
-                source_span=record.metadata.get("source_span"),
-            )
-            for record in records
-        ],
+        chunks=_admin_chunks(records),
         quality_stats=container.file_quality_stats.get(file_id, {}),
     )
 
@@ -279,6 +334,7 @@ def vector_clear(
     collection: str | None = Query(default=None),
     container: Container = Depends(get_container),
 ) -> ActionResult:
+    _reject_unsafe_release_operation(container)
     deleted = container.vector_store.clear(collection)
     _record_vector_clear_audit(container, deleted, collection)
     return ActionResult(
@@ -305,6 +361,470 @@ def _job_by_file(container: Container, file_id: str) -> IngestionJob:
         if job.file_id == file_id:
             return job
     raise HTTPException(status_code=404, detail="file not found")
+
+
+def _release_pipeline_enabled(container: Container) -> bool:
+    value = getattr(container, "knowledge_base_release_pipeline_enabled", None)
+    # A partially wired current container must fail closed rather than expose
+    # the legacy destructive path while the release flag's state is unknown.
+    return value is not False
+
+
+def _reject_unsafe_release_operation(container: Container) -> None:
+    if not _release_pipeline_enabled(container):
+        return
+    raise HTTPException(
+        status_code=409,
+        detail={
+            "code": "KNOWLEDGE_BASE_RELEASE_PIPELINE_UNSUPPORTED_OPERATION",
+            "message": "operation is unavailable while the release pipeline is enabled",
+        },
+    )
+
+
+def _prepare_idempotency_key(value: str | None) -> str:
+    if value is None:
+        return uuid.uuid4().hex
+    normalized = value.strip()
+    has_control_character = any(ord(character) < 32 or ord(character) == 127 for character in value)
+    if has_control_character or not normalized or len(normalized) > 256:
+        raise HTTPException(
+            status_code=422,
+            detail={
+                "code": "INVALID_IDEMPOTENCY_KEY",
+                "message": "Idempotency-Key must contain 1 to 256 characters",
+            },
+        )
+    return normalized
+
+
+def _require_release_read_scope(kb_id: str | None) -> str:
+    if kb_id is not None:
+        return kb_id
+    raise HTTPException(
+        status_code=422,
+        detail={
+            "code": "KNOWLEDGE_BASE_DOCUMENT_SCOPE_REQUIRED",
+            "message": "kb_id is required for release-backed document operations",
+        },
+    )
+
+
+def _current_release_document(
+    container: Container,
+    kb_id: str,
+    file_id: str,
+    *,
+    error_headers: dict[str, str] | None = None,
+) -> tuple[Any, Any]:
+    store = getattr(container, "knowledge_base_change_store", None)
+    if store is None:
+        raise _release_document_unavailable(error_headers)
+    try:
+        head = store.inspect_head(kb_id)
+        content_version = getattr(head, "content_version", None)
+        if getattr(head, "kb_id", None) != kb_id or content_version is None:
+            raise LookupError("knowledge base content version is unavailable")
+        item = next(
+            (value for value in content_version.manifest if value.document_id == file_id),
+            None,
+        )
+        if item is None:
+            raise _release_document_not_found(error_headers)
+        document = store.get_document(kb_id, file_id)
+        revision = store.get_revision(kb_id, item.revision_id)
+        if getattr(
+            content_version, "kb_id", None
+        ) != kb_id or not is_live_document_revision_binding(
+            kb_id=kb_id,
+            item=item,
+            document=document,
+            revision=revision,
+        ):
+            raise ValueError("release document binding mismatch")
+        return item, revision
+    except HTTPException:
+        raise
+    except KnowledgeBaseReleaseError as exc:
+        code = getattr(exc, "code", "")
+        if code in {"KNOWLEDGE_BASE_NOT_FOUND", "KNOWLEDGE_BASE_DOCUMENT_NOT_FOUND"}:
+            raise _release_document_not_found(error_headers) from None
+        raise _release_document_unavailable(error_headers) from None
+    except Exception:
+        raise _release_document_unavailable(error_headers) from None
+
+
+def _read_release_revision(
+    container: Container,
+    kb_id: str,
+    revision: Any,
+    *,
+    error_headers: dict[str, str] | None = None,
+) -> bytes:
+    try:
+        content = container.file_store.read_revision_blob(
+            kb_id,
+            revision.storage_ref,
+            expected_content_hash=revision.content_hash,
+        )
+    except RevisionBlobNotFound:
+        raise HTTPException(
+            status_code=404,
+            detail={
+                "code": "KNOWLEDGE_BASE_DOCUMENT_SOURCE_NOT_FOUND",
+                "message": "original document source is unavailable",
+            },
+            headers=error_headers,
+        ) from None
+    except Exception:
+        raise _release_document_unavailable(error_headers) from None
+    if (
+        len(content) != revision.byte_size
+        or hashlib.sha256(content).hexdigest() != revision.content_hash
+    ):
+        raise _release_document_unavailable(error_headers)
+    return content
+
+
+def _release_file_chunks(
+    container: Container,
+    kb_id: str,
+    file_id: str,
+) -> FileChunksResponse:
+    current_item, _revision = _current_release_document(container, kb_id, file_id)
+    versions = getattr(container, "knowledge_base_version_store", None)
+    artifacts = getattr(container, "knowledge_base_candidate_artifact_reader", None)
+    if versions is None or artifacts is None:
+        raise _release_document_unavailable()
+    try:
+        active_release = versions.get_active_release(kb_id)
+        if active_release is None:
+            raise _pending_release_document()
+        active_content = versions.get_content_version(kb_id, active_release.content_version_id)
+        active_item = (
+            next(
+                (value for value in active_content.manifest if value.document_id == file_id),
+                None,
+            )
+            if active_content is not None
+            else None
+        )
+        if (
+            active_item is None
+            or active_item.revision_id != current_item.revision_id
+            or active_item.content_hash != current_item.content_hash
+        ):
+            raise _pending_release_document()
+        inspection, backend_ref = artifacts.resolve_document_index_artifact(
+            kb_id,
+            active_release.document_index_version_id,
+        )
+        if (
+            inspection.kb_id != kb_id
+            or inspection.content_version_id != active_release.content_version_id
+            or file_id not in inspection.document_ids
+        ):
+            raise ValueError("active document artifact binding mismatch")
+        records = container.vector_store.list_by_file(backend_ref, file_id)
+        expected = {
+            "kb_id": kb_id,
+            "document_id": file_id,
+            "revision_id": active_item.revision_id,
+            "revision_number": active_item.revision_number,
+            "revision_content_hash": active_item.content_hash,
+            "content_version_id": active_content.content_version_id,
+            "content_manifest_hash": active_content.manifest_hash,
+            "enabled": True,
+        }
+        if any(
+            any(record.metadata.get(key) != value for key, value in expected.items())
+            for record in records
+        ):
+            raise ValueError("active chunk binding mismatch")
+    except HTTPException:
+        raise
+    except Exception:
+        raise _release_document_unavailable() from None
+    return FileChunksResponse(
+        file_id=file_id,
+        chunks=_admin_chunks(records),
+        quality_stats={},
+    )
+
+
+def _admin_chunks(records: Iterable[Any]) -> list[AdminChunk]:
+    return [
+        AdminChunk(
+            chunk_id=record.id,
+            text_preview=" ".join(record.text.split())[:240],
+            chunk_type=str(record.metadata.get("chunk_type") or ""),
+            page=record.metadata.get("page"),
+            source_span=record.metadata.get("source_span"),
+        )
+        for record in records
+    ]
+
+
+def _pending_release_document() -> HTTPException:
+    return HTTPException(
+        status_code=409,
+        detail={
+            "code": "KNOWLEDGE_BASE_DOCUMENT_PENDING_ACTIVATION",
+            "message": "document chunks are available after the candidate release is published",
+        },
+    )
+
+
+def _release_document_not_found(headers: dict[str, str] | None = None) -> HTTPException:
+    return HTTPException(
+        status_code=404,
+        detail={
+            "code": "KNOWLEDGE_BASE_DOCUMENT_NOT_FOUND",
+            "message": "knowledge base document not found",
+        },
+        headers=headers,
+    )
+
+
+def _release_document_unavailable(headers: dict[str, str] | None = None) -> HTTPException:
+    return HTTPException(
+        status_code=503,
+        detail={
+            "code": "KNOWLEDGE_BASE_RELEASE_PIPELINE_UNAVAILABLE",
+            "message": "knowledge base release pipeline unavailable",
+        },
+        headers=headers,
+    )
+
+
+def _delete_file_release_change(
+    container: Container,
+    file_id: str,
+    idempotency_key: str,
+    *,
+    requested_kb_id: str | None = None,
+) -> ActionResult:
+    service, store = _require_change_dependencies(container, idempotency_key)
+    kb_id = _resolve_document_kb(
+        container,
+        store,
+        file_id,
+        idempotency_key,
+        requested_kb_id=requested_kb_id,
+    )
+    try:
+        job = service.delete_document(
+            kb_id,
+            file_id,
+            idempotency_key=idempotency_key,
+        )
+    except KnowledgeBaseReleaseError as exc:
+        raise _safe_change_rejection(exc, idempotency_key) from None
+    except Exception:
+        raise _change_unavailable(idempotency_key) from None
+    return _change_action_result(job, kb_id, file_id, idempotency_key)
+
+
+def _reprocess_file_release_change(
+    container: Container,
+    file_id: str,
+    idempotency_key: str,
+    *,
+    requested_kb_id: str | None = None,
+) -> ActionResult:
+    service, store = _require_change_dependencies(container, idempotency_key)
+    kb_id = _resolve_document_kb(
+        container,
+        store,
+        file_id,
+        idempotency_key,
+        requested_kb_id=requested_kb_id,
+    )
+    source_job = next(
+        (job for job in container.jobs.values() if job.kb_id == kb_id and job.file_id == file_id),
+        None,
+    )
+    legacy_content = (
+        container.file_store.read(kb_id, file_id)
+        if requested_kb_id is None and source_job is not None
+        else None
+    )
+    if legacy_content is not None and source_job is not None:
+        content = legacy_content
+        media_type = source_job.content_type or "application/octet-stream"
+    else:
+        _item, revision = _current_release_document(
+            container,
+            kb_id,
+            file_id,
+            error_headers={"Idempotency-Key": idempotency_key},
+        )
+        content = _read_release_revision(
+            container,
+            kb_id,
+            revision,
+            error_headers={"Idempotency-Key": idempotency_key},
+        )
+        media_type = str(getattr(revision, "media_type", None) or "application/octet-stream")
+    content_hash = hashlib.sha256(content).hexdigest()
+    try:
+        job = service.replace_document(
+            kb_id,
+            file_id,
+            idempotency_key=idempotency_key,
+            content=content,
+            media_type=media_type,
+        )
+    except KnowledgeBaseReleaseError as exc:
+        raise _safe_change_rejection(exc, idempotency_key) from None
+    except Exception:
+        raise _change_unavailable(idempotency_key) from None
+    return _change_action_result(
+        job,
+        kb_id,
+        file_id,
+        idempotency_key,
+        expected_change_type="replace_document",
+        expected_content_hash=content_hash,
+        action="reprocess",
+    )
+
+
+def _require_change_dependencies(
+    container: Container,
+    idempotency_key: str,
+) -> tuple[Any, Any]:
+    service = getattr(container, "knowledge_base_change_service", None)
+    store = getattr(container, "knowledge_base_change_store", None)
+    if service is None or store is None:
+        raise _change_unavailable(idempotency_key)
+    return service, store
+
+
+def _resolve_document_kb(
+    container: Container,
+    store: Any,
+    file_id: str,
+    idempotency_key: str,
+    *,
+    requested_kb_id: str | None = None,
+) -> str:
+    if requested_kb_id is not None:
+        try:
+            document = store.get_document(requested_kb_id, file_id)
+            if document is not None and not _document_scope_matches(
+                document,
+                requested_kb_id,
+                file_id,
+            ):
+                raise ValueError("version store returned a cross-scope document")
+        except Exception:
+            raise _change_unavailable(idempotency_key) from None
+        has_legacy_match = any(
+            job.kb_id == requested_kb_id and job.file_id == file_id
+            for job in container.jobs.values()
+        )
+        if document is not None or has_legacy_match:
+            return requested_kb_id
+        raise _release_document_not_found({"Idempotency-Key": idempotency_key})
+
+    try:
+        persisted_matches: set[str] = set()
+        for kb in container.kb_registry.list():
+            document = store.get_document(kb.kb_id, file_id)
+            if document is None:
+                continue
+            if not _document_scope_matches(document, kb.kb_id, file_id):
+                raise ValueError("version store returned a cross-scope document")
+            persisted_matches.add(kb.kb_id)
+    except Exception:
+        raise _change_unavailable(idempotency_key) from None
+
+    legacy_matches = {job.kb_id for job in container.jobs.values() if job.file_id == file_id}
+    matches = persisted_matches | legacy_matches
+    if len(matches) > 1:
+        raise _ambiguous_document_scope(idempotency_key)
+    if matches:
+        return next(iter(matches))
+    raise _release_document_not_found({"Idempotency-Key": idempotency_key})
+
+
+def _document_scope_matches(document: Any, kb_id: str, file_id: str) -> bool:
+    return (
+        getattr(document, "kb_id", None) == kb_id
+        and getattr(document, "document_id", None) == file_id
+    )
+
+
+def _change_action_result(
+    job: Any,
+    kb_id: str,
+    file_id: str,
+    idempotency_key: str,
+    *,
+    expected_change_type: str = "delete_document",
+    expected_content_hash: str | None = None,
+    action: str = "delete",
+) -> ActionResult:
+    change_job_id = getattr(job, "change_job_id", None)
+    content_version_id = getattr(job, "result_content_version_id", None)
+    job_status = getattr(job, "status", None)
+    change = getattr(job, "change", None)
+    if (
+        not isinstance(change_job_id, str)
+        or not change_job_id
+        or getattr(job, "kb_id", None) != kb_id
+        or getattr(job, "idempotency_key", None) != idempotency_key
+        or getattr(change, "change_type", None) != expected_change_type
+        or getattr(change, "document_id", None) != file_id
+        or (
+            expected_content_hash is not None
+            and getattr(change, "content_hash", None) != expected_content_hash
+        )
+        or job_status not in _CHANGE_JOB_STATUSES
+        or (content_version_id is not None and not isinstance(content_version_id, str))
+        or (job_status == "succeeded" and not content_version_id)
+    ):
+        raise _change_unavailable(idempotency_key)
+    return ActionResult(
+        ok=job_status not in {"failed", "cancelled"},
+        detail=f"created {action} change for file {file_id}",
+        fields={
+            "change_job_id": change_job_id,
+            "content_version_id": content_version_id or "",
+            "status": job_status,
+        },
+    )
+
+
+def _safe_change_rejection(
+    exc: KnowledgeBaseReleaseError,
+    idempotency_key: str,
+) -> HTTPException:
+    code = exc.code if exc.code in _CHANGE_ERROR_STATUS else "KNOWLEDGE_BASE_CHANGE_FAILED"
+    return HTTPException(
+        status_code=_CHANGE_ERROR_STATUS[code],
+        detail={
+            "code": code,
+            "message": "knowledge base change rejected",
+        },
+        headers={"Idempotency-Key": idempotency_key},
+    )
+
+
+def _change_unavailable(idempotency_key: str) -> HTTPException:
+    return _release_document_unavailable({"Idempotency-Key": idempotency_key})
+
+
+def _ambiguous_document_scope(idempotency_key: str) -> HTTPException:
+    return HTTPException(
+        status_code=409,
+        detail={
+            "code": "KNOWLEDGE_BASE_DOCUMENT_SCOPE_AMBIGUOUS",
+            "message": "document belongs to more than one knowledge base",
+        },
+        headers={"Idempotency-Key": idempotency_key},
+    )
 
 
 def _reprocess_job(container: Container, job: IngestionJob, *, enabled: bool):

@@ -96,7 +96,11 @@ class AdvancedPdfParser:
         ct, fn = content_type.lower(), file_name.lower()
         if ct in _PDF_TYPES or fn.endswith(".pdf"):
             return True
-        return bool(self._ocr) and (ct.startswith("image/") or fn.endswith(_IMAGE_EXTS))
+        # Accepted images always belong to this parser. When OCR is not
+        # configured, ``parse`` raises NeedsOcrError so the shared ingestion
+        # service reports the governed ``needs_ocr`` terminal state instead of
+        # turning a known image format into a generic unsupported-file failure.
+        return ct.startswith("image/") or fn.endswith(_IMAGE_EXTS)
 
     def parse(
         self, path: str, *, file_id: str, file_name: str, content_type: str

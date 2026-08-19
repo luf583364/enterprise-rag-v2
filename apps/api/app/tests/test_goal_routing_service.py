@@ -573,6 +573,75 @@ def test_explicit_knowledge_keeps_product_grade_on_knowledge_fallback() -> None:
     assert "DETERMINISTIC_GOAL_FALLBACK" in result.reason_codes
 
 
+def test_explicit_knowledge_scope_keeps_unregistered_terms_as_retrieval_text() -> None:
+    query = "Does the selected PP knowledge base mention polypropylene?"
+    resources = RequestedResources(knowledge_base_ids=("pdf",))
+    model = _Model(
+        {
+            "workspace_candidate": "knowledge",
+            "task_candidate": "answer selected knowledge question",
+            "intent_families": ["enterprise_knowledge"],
+            "intent_subtypes": [],
+            "entity_mentions": ["PP"],
+            "time_expression": None,
+            "goal_candidates": [],
+            "desired_output": "answer",
+            "deliverable_spec": {"response_mode": "answer_only"},
+            "missing_information": [],
+            "confidence": 0.97,
+        }
+    )
+
+    result = _service(model, agent_registry_name="agent_run_registry.smoke.yaml").route(
+        packet=_packet(query, workspace_mode="knowledge"),
+        envelope=_envelope(
+            query,
+            workspace_preference="knowledge",
+            requested_resources=resources,
+        ),
+    )
+
+    assert result.status == "proceed"
+    assert tuple(goal.goal_type for goal in result.goals) == ("knowledge.question_answer",)
+    assert result.grant is not None
+    assert result.grant.knowledge_base_ids == ("pdf",)
+    assert result.resolved is not None
+    assert result.resolved.entity_refs == []
+    assert "UNRESOLVED_KNOWLEDGE_TERM_PRESERVED" in result.reason_codes
+
+
+def test_unscoped_knowledge_request_still_clarifies_unregistered_entity() -> None:
+    query = "Does the knowledge workspace mention PP?"
+    model = _Model(
+        {
+            "workspace_candidate": "knowledge",
+            "task_candidate": "answer knowledge question",
+            "intent_families": ["enterprise_knowledge"],
+            "intent_subtypes": [],
+            "entity_mentions": ["PP"],
+            "time_expression": None,
+            "goal_candidates": [],
+            "desired_output": "answer",
+            "deliverable_spec": {"response_mode": "answer_only"},
+            "missing_information": [],
+            "confidence": 0.97,
+        }
+    )
+
+    result = _service(model, agent_registry_name="agent_run_registry.smoke.yaml").route(
+        packet=_packet(query, workspace_mode="knowledge"),
+        envelope=_envelope(
+            query,
+            workspace_preference="knowledge",
+            requested_resources=RequestedResources(),
+        ),
+    )
+
+    assert result.status == "clarify"
+    assert result.missing_requirements == ("entity",)
+    assert result.grant is None
+
+
 def test_auto_without_selected_resources_preserves_semantic_business_candidate() -> None:
     query = "分析2020年销售情况并生成报告"
 
@@ -806,9 +875,7 @@ def test_taxonomy_only_candidate_enters_governed_planning() -> None:
 
     assert result.status == "proceed"
     assert result.handling_action == "governed_plan"
-    assert tuple(goal.goal_type for goal in result.goals) == (
-        "business.descriptive_analysis",
-    )
+    assert tuple(goal.goal_type for goal in result.goals) == ("business.descriptive_analysis",)
     assert "TAXONOMY_GOAL_MAPPED" in result.reason_codes
 
 

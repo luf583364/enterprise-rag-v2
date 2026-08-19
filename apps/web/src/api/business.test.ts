@@ -10,7 +10,7 @@ describe("unified dialogue api", () => {
   });
 
   it("submits a descriptive-analysis question once to the governed chat ingress", async () => {
-    const fetchMock: FetchMock = vi.fn(async (_input, _init) =>
+    const fetchMock = mockFetch(() =>
       sseResponse([
         event("start", start("sales-1")),
         event("route", { type: "route", route: "chat", reason: "ROUTE_PLAN_EXECUTION_ADAPTED", flags: {} }),
@@ -35,7 +35,7 @@ describe("unified dialogue api", () => {
   });
 
   it("sends public knowledge to the same ingress without a workspace preflight", async () => {
-    const fetchMock: FetchMock = vi.fn(async (_input, _init) =>
+    const fetchMock = mockFetch(() =>
       sseResponse([
         event("start", start("newton-1")),
         event("route", { type: "route", route: "chat", reason: "DIRECT_ANSWER_NO_TOOLS", flags: { retrieval_skipped: true } }),
@@ -56,7 +56,7 @@ describe("unified dialogue api", () => {
   });
 
   it("passes manual selection as a non-authoritative workspace preference", async () => {
-    const fetchMock: FetchMock = vi.fn(async (_input, _init) => sseResponse([event("start", start("manual-1")), event("done", { type: "done", request_id: "manual-1", latency_ms: 1 })]));
+    const fetchMock = mockFetch(() => sseResponse([event("start", start("manual-1")), event("done", { type: "done", request_id: "manual-1", latency_ms: 1 })]));
     vi.stubGlobal("fetch", fetchMock);
 
     await runBusinessTurn({ ...turn("销售额"), routingPreference: "analytics" });
@@ -67,7 +67,7 @@ describe("unified dialogue api", () => {
   });
 
   it("preserves an explicit knowledge scope on the unified chat request", async () => {
-    const fetchMock: FetchMock = vi.fn(async (_input, _init) => sseResponse([event("start", start("scope-1")), event("done", { type: "done", request_id: "scope-1", latency_ms: 1 })]));
+    const fetchMock = mockFetch(() => sseResponse([event("start", start("scope-1")), event("done", { type: "done", request_id: "scope-1", latency_ms: 1 })]));
     vi.stubGlobal("fetch", fetchMock);
 
     await runBusinessTurn({
@@ -86,7 +86,7 @@ describe("unified dialogue api", () => {
   });
 
   it("keeps analytics detail and report endpoints available only for result follow-up", async () => {
-    const fetchMock: FetchMock = vi.fn(async (_input, _init) => new Response(JSON.stringify({ detail_id: "detail-1", rows: [] }), { status: 200, headers: { "Content-Type": "application/json" } }));
+    const fetchMock = mockFetch(() => new Response(JSON.stringify({ detail_id: "detail-1", rows: [] }), { status: 200, headers: { "Content-Type": "application/json" } }));
     vi.stubGlobal("fetch", fetchMock);
 
     await requestAnalysisDetails("detail-1");
@@ -123,4 +123,12 @@ function event(name: string, data: object): string {
 
 function sseResponse(events: string[]): Response {
   return new Response(events.join("\n\n"), { status: 200, headers: { "Content-Type": "text/event-stream" } });
+}
+
+function mockFetch(response: () => Response): FetchMock {
+  return vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+    void input;
+    void init;
+    return response();
+  });
 }

@@ -15,12 +15,16 @@ from sqlalchemy import (
     Boolean,
     CheckConstraint,
     DateTime,
+    DDL,
     ForeignKey,
+    ForeignKeyConstraint,
+    Index,
     Integer,
     LargeBinary,
     String,
     Text,
     UniqueConstraint,
+    event,
 )
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -76,6 +80,14 @@ class TableFactRow(Base):
 
 class KnowledgeBaseRow(Base):
     __tablename__ = "knowledge_bases"
+    __table_args__ = (
+        CheckConstraint(
+            "(migration_state = 'legacy' AND active_release_id IS NULL) OR "
+            "(migration_state = 'release_v1' AND active_release_id IS NOT NULL)",
+            name="ck_knowledge_bases_release_pointer_state",
+        ),
+        CheckConstraint("row_version >= 0", name="ck_knowledge_bases_row_version"),
+    )
 
     kb_id: Mapped[str] = mapped_column(String(64), primary_key=True)
     name: Mapped[str] = mapped_column(String(256))
@@ -84,6 +96,13 @@ class KnowledgeBaseRow(Base):
     collection_name: Mapped[str] = mapped_column(String(128))
     status: Mapped[str] = mapped_column(String(32), default="active")  # active|deleted
     created_at: Mapped[str] = mapped_column(String(64), default="")
+    updated_at: Mapped[str] = mapped_column(String(64), default="")
+    active_release_id: Mapped[str | None] = mapped_column(String(256), nullable=True)
+    row_version: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    emergency_disabled: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
+    migration_state: Mapped[str] = mapped_column(
+        String(16), default="legacy", server_default="legacy"
+    )
 
 
 class IngestionJobRow(Base):
@@ -172,15 +191,17 @@ class SessionRow(Base):
 class MessageRow(Base):
     __tablename__ = "chat_messages"
     __table_args__ = (
-        UniqueConstraint(
+        Index(
+            "uq_chat_messages_session_ordinal",
             "session_id",
             "ordinal",
-            name="uq_chat_messages_session_ordinal",
+            unique=True,
         ),
-        UniqueConstraint(
+        Index(
+            "uq_chat_messages_session_idempotency",
             "session_id",
             "idempotency_key",
-            name="uq_chat_messages_session_idempotency",
+            unique=True,
         ),
     )
 
@@ -340,7 +361,11 @@ class ExportArtifactRow(Base):
 
     __tablename__ = "report_export_artifacts"
     __table_args__ = (
-        UniqueConstraint("idempotency_key", name="uq_report_export_artifact_idempotency"),
+        Index(
+            "uq_report_export_artifact_idempotency",
+            "idempotency_key",
+            unique=True,
+        ),
     )
 
     artifact_id: Mapped[str] = mapped_column(String(64), primary_key=True)
@@ -408,6 +433,46 @@ class EvidenceRow(Base):
     result_hash: Mapped[str] = mapped_column(String(80), default="")
     items_json: Mapped[list[Any]] = mapped_column(JSON, default=list)
     created_at: Mapped[str] = mapped_column(String(64), default="", index=True)
+
+
+class PrivateServerCitationCatalogRow(Base):
+    """Private durable KB lineage for Citation reproduction.
+
+    This table is intentionally separate from ``EvidenceRow`` because that
+    row's Citation-shaped payload is exposed by the observability API.
+    """
+
+    __tablename__ = "private_server_citation_catalogs"
+    __table_args__ = (
+        UniqueConstraint(
+            "evidence_bundle_id",
+            "evidence_bundle_revision",
+            "evidence_bundle_hash",
+            name="uq_private_server_citation_catalog_bundle",
+        ),
+        UniqueConstraint(
+            "catalog_hash",
+            name="uq_private_server_citation_catalog_hash",
+        ),
+        CheckConstraint(
+            "evidence_bundle_revision >= 1",
+            name="ck_private_server_citation_catalog_bundle_revision",
+        ),
+        CheckConstraint(
+            "length(evidence_bundle_hash) = 64 AND length(catalog_hash) = 64",
+            name="ck_private_server_citation_catalog_hashes",
+        ),
+    )
+
+    catalog_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    schema_version: Mapped[str] = mapped_column(String(64))
+    evidence_bundle_id: Mapped[str] = mapped_column(String(256), index=True)
+    evidence_bundle_revision: Mapped[int] = mapped_column(Integer)
+    evidence_bundle_hash: Mapped[str] = mapped_column(String(64))
+    catalog_hash: Mapped[str] = mapped_column(String(64))
+    created_at: Mapped[str] = mapped_column(String(64), index=True)
+    retain_until: Mapped[str] = mapped_column(String(64), index=True)
+    payload_json: Mapped[dict[str, Any]] = mapped_column(JSON)
 
 
 class RestrictedReplaySnapshotRow(Base):
@@ -543,17 +608,178 @@ class EntityRegistryAuditRow(Base):
     created_at: Mapped[str] = mapped_column(String(64), index=True)
 
 
+class KnowledgeBaseDocumentRow(Base):
+    """Stable document identity; legacy ``file_id`` maps to ``document_id``."""
+
+    __tablename__ = "knowledge_base_documents"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["kb_id"],
+            ["knowledge_bases.kb_id"],
+            name="fk_kb_documents_kb",
+            ondelete="RESTRICT",
+        ),
+    )
+
+    kb_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    document_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    schema_version: Mapped[str] = mapped_column(String(64))
+    created_at: Mapped[str] = mapped_column(String(64))
+    tombstoned_at: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    emergency_disabled: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
+
+
+class DocumentRevisionRow(Base):
+    """Immutable original-content revision."""
+
+    __tablename__ = "document_revisions"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["kb_id", "document_id"],
+            ["knowledge_base_documents.kb_id", "knowledge_base_documents.document_id"],
+            name="fk_document_revisions_document",
+            ondelete="RESTRICT",
+        ),
+        UniqueConstraint(
+            "kb_id",
+            "document_id",
+            "revision_number",
+            name="uq_document_revisions_number",
+        ),
+        UniqueConstraint(
+            "kb_id",
+            "document_id",
+            "revision_id",
+            "revision_number",
+            "content_hash",
+            name="uq_document_revisions_manifest_binding",
+        ),
+    )
+
+    kb_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    revision_id: Mapped[str] = mapped_column(String(256), primary_key=True)
+    document_id: Mapped[str] = mapped_column(String(64))
+    schema_version: Mapped[str] = mapped_column(String(64))
+    revision_number: Mapped[int] = mapped_column(Integer)
+    content_hash: Mapped[str] = mapped_column(String(64))
+    byte_size: Mapped[int] = mapped_column(Integer)
+    media_type: Mapped[str] = mapped_column(String(128))
+    storage_ref: Mapped[str] = mapped_column(String(1024))
+    created_at: Mapped[str] = mapped_column(String(64))
+    retain_until: Mapped[str] = mapped_column(String(64))
+
+
+class KnowledgeBaseContentVersionRow(Base):
+    __tablename__ = "knowledge_base_content_versions"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["kb_id"],
+            ["knowledge_bases.kb_id"],
+            name="fk_kb_content_versions_kb",
+            ondelete="RESTRICT",
+        ),
+        UniqueConstraint("kb_id", "version", name="uq_kb_content_versions_number"),
+        CheckConstraint(
+            "status IN ('building', 'ready', 'failed')",
+            name="ck_kb_content_versions_status",
+        ),
+        CheckConstraint(
+            "(status = 'failed' AND failure_code IS NOT NULL) OR "
+            "(status != 'failed' AND failure_code IS NULL)",
+            name="ck_kb_content_versions_failure",
+        ),
+    )
+
+    kb_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    content_version_id: Mapped[str] = mapped_column(String(256), primary_key=True)
+    schema_version: Mapped[str] = mapped_column(String(64))
+    version: Mapped[int] = mapped_column(Integer)
+    status: Mapped[str] = mapped_column(String(16))
+    manifest_hash: Mapped[str] = mapped_column(String(64))
+    created_at: Mapped[str] = mapped_column(String(64))
+    retain_until: Mapped[str] = mapped_column(String(64))
+    failure_code: Mapped[str | None] = mapped_column(String(128), nullable=True)
+
+
+class KnowledgeBaseContentManifestItemRow(Base):
+    __tablename__ = "knowledge_base_content_manifest_items"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["kb_id", "content_version_id"],
+            [
+                "knowledge_base_content_versions.kb_id",
+                "knowledge_base_content_versions.content_version_id",
+            ],
+            name="fk_kb_manifest_items_content_version",
+            ondelete="RESTRICT",
+        ),
+        ForeignKeyConstraint(
+            ["kb_id", "document_id", "revision_id", "revision_number", "content_hash"],
+            [
+                "document_revisions.kb_id",
+                "document_revisions.document_id",
+                "document_revisions.revision_id",
+                "document_revisions.revision_number",
+                "document_revisions.content_hash",
+            ],
+            name="fk_kb_manifest_items_revision",
+            ondelete="RESTRICT",
+        ),
+        UniqueConstraint(
+            "kb_id",
+            "content_version_id",
+            "ordinal",
+            name="uq_kb_manifest_items_ordinal",
+        ),
+    )
+
+    kb_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    content_version_id: Mapped[str] = mapped_column(String(256), primary_key=True)
+    document_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    revision_id: Mapped[str] = mapped_column(String(256))
+    revision_number: Mapped[int] = mapped_column(Integer)
+    content_hash: Mapped[str] = mapped_column(String(64))
+    display_name: Mapped[str] = mapped_column(String(512))
+    enabled: Mapped[bool] = mapped_column(Boolean)
+    ordinal: Mapped[int] = mapped_column(Integer)
+
+
 class IndexVersionRow(Base):
     """P8: one immutable index build for one KB. Rebuild = new row + new
     collection (kb_{kb_id}_v{n}), never an overwrite; exactly one row per KB
     has status='active'. KBs with no rows resolve to legacy kb_default."""
 
     __tablename__ = "index_versions"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["kb_id", "content_version_id"],
+            [
+                "knowledge_base_content_versions.kb_id",
+                "knowledge_base_content_versions.content_version_id",
+            ],
+            name="fk_index_versions_content_version",
+            ondelete="RESTRICT",
+        ),
+        UniqueConstraint("kb_id", "index_id", name="uq_index_versions_kb_id_index_id"),
+        UniqueConstraint("kb_id", "version", name="uq_index_versions_kb_id_version"),
+        CheckConstraint(
+            "schema_version != 'knowledge-base-document-index-version.v1' OR ("
+            "version >= 1 AND chunk_count >= 0 AND "
+            "status IN ('building', 'ready', 'failed') AND "
+            "content_version_id IS NOT NULL AND content_manifest_hash IS NOT NULL AND "
+            "retain_until IS NOT NULL AND ("
+            "(status = 'ready' AND artifact_hash IS NOT NULL AND ready_at IS NOT NULL "
+            "AND failure_code IS NULL) OR "
+            "(status = 'failed' AND ready_at IS NULL AND failure_code IS NOT NULL) OR "
+            "(status = 'building' AND ready_at IS NULL AND failure_code IS NULL)))",
+            name="ck_index_versions_release_state",
+        ),
+    )
 
-    index_id: Mapped[str] = mapped_column(String(96), primary_key=True)  # {kb_id}-v{n}
+    index_id: Mapped[str] = mapped_column(String(256), primary_key=True)  # {kb_id}-v{n}
     kb_id: Mapped[str] = mapped_column(String(64), index=True)
     version: Mapped[int] = mapped_column(Integer)
-    collection: Mapped[str] = mapped_column(String(128))
+    collection: Mapped[str | None] = mapped_column(String(128), nullable=True)
     status: Mapped[str] = mapped_column(
         String(16), index=True
     )  # building|ready|active|retired|failed
@@ -562,6 +788,395 @@ class IndexVersionRow(Base):
     validation_json: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
     created_at: Mapped[str] = mapped_column(String(64), default="")
     activated_at: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    schema_version: Mapped[str] = mapped_column(
+        String(64), default="legacy-index-version.v0", server_default="legacy-index-version.v0"
+    )
+    content_version_id: Mapped[str | None] = mapped_column(String(256), nullable=True)
+    content_manifest_hash: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    artifact_hash: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    ready_at: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    retain_until: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    failure_code: Mapped[str | None] = mapped_column(String(128), nullable=True)
+
+
+class KnowledgeBaseTableFactIndexVersionRow(Base):
+    __tablename__ = "knowledge_base_table_fact_index_versions"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["kb_id", "content_version_id"],
+            [
+                "knowledge_base_content_versions.kb_id",
+                "knowledge_base_content_versions.content_version_id",
+            ],
+            name="fk_kb_table_fact_indexes_content_version",
+            ondelete="RESTRICT",
+        ),
+        UniqueConstraint("kb_id", "version", name="uq_kb_table_fact_indexes_number"),
+        CheckConstraint(
+            "status IN ('building', 'ready', 'failed')",
+            name="ck_kb_table_fact_indexes_status",
+        ),
+        CheckConstraint("version >= 1 AND fact_count >= 0", name="ck_kb_table_fact_indexes_size"),
+        CheckConstraint(
+            "(status = 'ready' AND artifact_hash IS NOT NULL AND ready_at IS NOT NULL "
+            "AND failure_code IS NULL) OR "
+            "(status = 'failed' AND ready_at IS NULL AND failure_code IS NOT NULL) OR "
+            "(status = 'building' AND ready_at IS NULL AND failure_code IS NULL)",
+            name="ck_kb_table_fact_indexes_state",
+        ),
+    )
+
+    kb_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    table_fact_index_version_id: Mapped[str] = mapped_column(String(256), primary_key=True)
+    schema_version: Mapped[str] = mapped_column(String(64))
+    content_version_id: Mapped[str] = mapped_column(String(256))
+    version: Mapped[int] = mapped_column(Integer)
+    status: Mapped[str] = mapped_column(String(16))
+    content_manifest_hash: Mapped[str] = mapped_column(String(64))
+    artifact_hash: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    fact_count: Mapped[int] = mapped_column(Integer)
+    created_at: Mapped[str] = mapped_column(String(64))
+    ready_at: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    retain_until: Mapped[str] = mapped_column(String(64))
+    failure_code: Mapped[str | None] = mapped_column(String(128), nullable=True)
+
+
+class KnowledgeBaseProfileDraftRow(Base):
+    __tablename__ = "knowledge_base_profile_drafts"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["kb_id"],
+            ["knowledge_bases.kb_id"],
+            name="fk_kb_profile_drafts_kb",
+            ondelete="RESTRICT",
+        ),
+    )
+
+    kb_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    profile_draft_id: Mapped[str] = mapped_column(String(256), primary_key=True)
+    schema_version: Mapped[str] = mapped_column(String(64))
+    name: Mapped[str] = mapped_column(String(256))
+    description: Mapped[str] = mapped_column(Text)
+    routing_terms_json: Mapped[list[str]] = mapped_column(JSON)
+    business_domains_json: Mapped[list[str]] = mapped_column(JSON)
+    entity_types_json: Mapped[list[str]] = mapped_column(JSON)
+    created_at: Mapped[str] = mapped_column(String(64))
+    created_by: Mapped[str] = mapped_column(String(256))
+
+
+class KnowledgeBaseProfileVersionRow(Base):
+    __tablename__ = "knowledge_base_profile_versions"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["kb_id"],
+            ["knowledge_bases.kb_id"],
+            name="fk_kb_profile_versions_kb",
+            ondelete="RESTRICT",
+        ),
+        UniqueConstraint("kb_id", "version", name="uq_kb_profile_versions_number"),
+        CheckConstraint("version >= 1", name="ck_kb_profile_versions_version"),
+    )
+
+    kb_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    profile_version_id: Mapped[str] = mapped_column(String(256), primary_key=True)
+    schema_version: Mapped[str] = mapped_column(String(64))
+    version: Mapped[int] = mapped_column(Integer)
+    name: Mapped[str] = mapped_column(String(256))
+    description: Mapped[str] = mapped_column(Text)
+    routing_terms_json: Mapped[list[str]] = mapped_column(JSON)
+    business_domains_json: Mapped[list[str]] = mapped_column(JSON)
+    entity_types_json: Mapped[list[str]] = mapped_column(JSON)
+    approved_by: Mapped[str] = mapped_column(String(256))
+    approved_at: Mapped[str] = mapped_column(String(64))
+    retain_until: Mapped[str] = mapped_column(String(64))
+
+
+class KnowledgeBaseProfileIndexVersionRow(Base):
+    __tablename__ = "knowledge_base_profile_index_versions"
+    __table_args__ = (
+        UniqueConstraint("version", name="uq_kb_profile_index_versions_number"),
+        CheckConstraint(
+            "status IN ('building', 'ready', 'failed')",
+            name="ck_kb_profile_index_versions_status",
+        ),
+        CheckConstraint("version >= 1", name="ck_kb_profile_index_versions_version"),
+        CheckConstraint(
+            "(status = 'ready' AND artifact_hash IS NOT NULL AND ready_at IS NOT NULL "
+            "AND failure_code IS NULL) OR "
+            "(status = 'failed' AND ready_at IS NULL AND failure_code IS NOT NULL) OR "
+            "(status = 'building' AND ready_at IS NULL AND failure_code IS NULL)",
+            name="ck_kb_profile_index_versions_state",
+        ),
+    )
+
+    profile_index_version_id: Mapped[str] = mapped_column(String(256), primary_key=True)
+    schema_version: Mapped[str] = mapped_column(String(64))
+    version: Mapped[int] = mapped_column(Integer)
+    status: Mapped[str] = mapped_column(String(16))
+    artifact_hash: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    embedding_fingerprint: Mapped[str] = mapped_column(String(256))
+    created_at: Mapped[str] = mapped_column(String(64))
+    ready_at: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    retain_until: Mapped[str] = mapped_column(String(64))
+    failure_code: Mapped[str | None] = mapped_column(String(128), nullable=True)
+
+
+class KnowledgeBaseProfileIndexMemberRow(Base):
+    __tablename__ = "knowledge_base_profile_index_members"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["profile_index_version_id"],
+            ["knowledge_base_profile_index_versions.profile_index_version_id"],
+            name="fk_kb_profile_index_members_index",
+            ondelete="RESTRICT",
+        ),
+        ForeignKeyConstraint(
+            ["kb_id", "profile_version_id"],
+            [
+                "knowledge_base_profile_versions.kb_id",
+                "knowledge_base_profile_versions.profile_version_id",
+            ],
+            name="fk_kb_profile_index_members_profile",
+            ondelete="RESTRICT",
+        ),
+        UniqueConstraint(
+            "profile_index_version_id",
+            "ordinal",
+            name="uq_kb_profile_index_members_ordinal",
+        ),
+        CheckConstraint("ordinal >= 0", name="ck_kb_profile_index_members_ordinal"),
+    )
+
+    profile_index_version_id: Mapped[str] = mapped_column(String(256), primary_key=True)
+    kb_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    profile_version_id: Mapped[str] = mapped_column(String(256), primary_key=True)
+    ordinal: Mapped[int] = mapped_column(Integer)
+
+
+class KnowledgeBaseReleaseRow(Base):
+    __tablename__ = "knowledge_base_releases"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["kb_id"],
+            ["knowledge_bases.kb_id"],
+            name="fk_kb_releases_kb",
+            ondelete="RESTRICT",
+        ),
+        ForeignKeyConstraint(
+            ["kb_id", "content_version_id"],
+            [
+                "knowledge_base_content_versions.kb_id",
+                "knowledge_base_content_versions.content_version_id",
+            ],
+            name="fk_kb_releases_content_version",
+            ondelete="RESTRICT",
+        ),
+        ForeignKeyConstraint(
+            ["kb_id", "document_index_version_id"],
+            ["index_versions.kb_id", "index_versions.index_id"],
+            name="fk_kb_releases_document_index",
+            ondelete="RESTRICT",
+        ),
+        ForeignKeyConstraint(
+            ["kb_id", "table_fact_index_version_id"],
+            [
+                "knowledge_base_table_fact_index_versions.kb_id",
+                "knowledge_base_table_fact_index_versions.table_fact_index_version_id",
+            ],
+            name="fk_kb_releases_table_fact_index",
+            ondelete="RESTRICT",
+        ),
+        ForeignKeyConstraint(
+            ["kb_id", "profile_version_id"],
+            [
+                "knowledge_base_profile_versions.kb_id",
+                "knowledge_base_profile_versions.profile_version_id",
+            ],
+            name="fk_kb_releases_profile_version",
+            ondelete="RESTRICT",
+        ),
+        ForeignKeyConstraint(
+            ["profile_index_version_id"],
+            ["knowledge_base_profile_index_versions.profile_index_version_id"],
+            name="fk_kb_releases_profile_index",
+            ondelete="RESTRICT",
+        ),
+        ForeignKeyConstraint(
+            ["profile_index_version_id", "kb_id", "profile_version_id"],
+            [
+                "knowledge_base_profile_index_members.profile_index_version_id",
+                "knowledge_base_profile_index_members.kb_id",
+                "knowledge_base_profile_index_members.profile_version_id",
+            ],
+            name="fk_kb_releases_profile_index_member",
+            ondelete="RESTRICT",
+        ),
+        UniqueConstraint("kb_id", "release_id", name="uq_kb_releases_kb_id_release_id"),
+        UniqueConstraint("kb_id", "release_number", name="uq_kb_releases_number"),
+        CheckConstraint("release_number >= 1", name="ck_kb_releases_number"),
+        CheckConstraint(
+            "(status = 'ready' AND ready_at IS NOT NULL AND failure_code IS NULL) OR "
+            "(status = 'failed' AND ready_at IS NULL AND failure_code IS NOT NULL) OR "
+            "(status = 'building' AND ready_at IS NULL AND failure_code IS NULL)",
+            name="ck_kb_releases_state",
+        ),
+        CheckConstraint(
+            "status IN ('building', 'ready', 'failed')",
+            name="ck_kb_releases_status",
+        ),
+    )
+
+    kb_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    release_id: Mapped[str] = mapped_column(String(256), primary_key=True)
+    schema_version: Mapped[str] = mapped_column(String(64))
+    release_number: Mapped[int] = mapped_column(Integer)
+    status: Mapped[str] = mapped_column(String(16))
+    content_version_id: Mapped[str] = mapped_column(String(256))
+    document_index_version_id: Mapped[str] = mapped_column(String(256))
+    table_fact_index_version_id: Mapped[str] = mapped_column(String(256))
+    profile_version_id: Mapped[str] = mapped_column(String(256))
+    profile_index_version_id: Mapped[str] = mapped_column(String(256))
+    manifest_hash: Mapped[str] = mapped_column(String(64))
+    created_at: Mapped[str] = mapped_column(String(64))
+    ready_at: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    retain_until: Mapped[str] = mapped_column(String(64))
+    failure_code: Mapped[str | None] = mapped_column(String(128), nullable=True)
+
+
+class KnowledgeBaseChangeJobRow(Base):
+    __tablename__ = "knowledge_base_change_jobs"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["kb_id"],
+            ["knowledge_bases.kb_id"],
+            name="fk_kb_change_jobs_kb",
+            ondelete="RESTRICT",
+        ),
+        ForeignKeyConstraint(
+            ["kb_id", "base_content_version_id"],
+            [
+                "knowledge_base_content_versions.kb_id",
+                "knowledge_base_content_versions.content_version_id",
+            ],
+            name="fk_kb_change_jobs_base_content",
+            ondelete="RESTRICT",
+        ),
+        ForeignKeyConstraint(
+            ["kb_id", "result_content_version_id"],
+            [
+                "knowledge_base_content_versions.kb_id",
+                "knowledge_base_content_versions.content_version_id",
+            ],
+            name="fk_kb_change_jobs_result_content",
+            ondelete="RESTRICT",
+        ),
+        UniqueConstraint("kb_id", "idempotency_key", name="uq_kb_change_jobs_idempotency"),
+        CheckConstraint(
+            "status IN ('queued', 'running', 'succeeded', 'failed', 'cancelled')",
+            name="ck_kb_change_jobs_status",
+        ),
+        CheckConstraint(
+            "attempt_count >= 0 AND max_attempts >= 1 AND attempt_count <= max_attempts",
+            name="ck_kb_change_jobs_attempts",
+        ),
+        CheckConstraint("max_attempts <= 20", name="ck_kb_change_jobs_max_attempts"),
+        CheckConstraint(
+            "status != 'failed' OR error_json IS NULL "
+            "OR COALESCE(json_extract(error_json, '$.retryable'), 0) = 0 "
+            "OR attempt_count = max_attempts",
+            name="ck_kb_change_jobs_retryable_terminal",
+        ),
+        CheckConstraint(
+            "(status = 'queued' AND started_at IS NULL AND completed_at IS NULL "
+            "AND error_json IS NULL AND result_content_version_id IS NULL) OR "
+            "(status = 'running' AND started_at IS NOT NULL AND completed_at IS NULL "
+            "AND error_json IS NULL AND result_content_version_id IS NULL) OR "
+            "(status = 'succeeded' AND started_at IS NOT NULL AND completed_at IS NOT NULL "
+            "AND error_json IS NULL AND result_content_version_id IS NOT NULL) OR "
+            "(status = 'failed' AND completed_at IS NOT NULL AND error_json IS NOT NULL "
+            "AND result_content_version_id IS NULL) OR "
+            "(status = 'cancelled' AND completed_at IS NOT NULL AND error_json IS NULL "
+            "AND result_content_version_id IS NULL)",
+            name="ck_kb_change_jobs_state",
+        ),
+    )
+
+    kb_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    change_job_id: Mapped[str] = mapped_column(String(256), primary_key=True)
+    schema_version: Mapped[str] = mapped_column(String(64))
+    idempotency_key: Mapped[str] = mapped_column(String(256))
+    status: Mapped[str] = mapped_column(String(16))
+    change_json: Mapped[dict[str, Any]] = mapped_column(JSON)
+    attempt_count: Mapped[int] = mapped_column(Integer)
+    max_attempts: Mapped[int] = mapped_column(Integer)
+    base_content_version_id: Mapped[str | None] = mapped_column(String(256), nullable=True)
+    result_content_version_id: Mapped[str | None] = mapped_column(String(256), nullable=True)
+    created_at: Mapped[str] = mapped_column(String(64))
+    updated_at: Mapped[str] = mapped_column(String(64))
+    started_at: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    completed_at: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    error_json: Mapped[dict[str, Any] | None] = mapped_column(
+        JSON(none_as_null=True), nullable=True
+    )
+
+
+class KnowledgeBaseActivationEventRow(Base):
+    __tablename__ = "knowledge_base_activation_events"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["kb_id", "previous_release_id"],
+            ["knowledge_base_releases.kb_id", "knowledge_base_releases.release_id"],
+            name="fk_kb_activation_events_previous_release",
+            ondelete="RESTRICT",
+        ),
+        ForeignKeyConstraint(
+            ["kb_id", "release_id"],
+            ["knowledge_base_releases.kb_id", "knowledge_base_releases.release_id"],
+            name="fk_kb_activation_events_release",
+            ondelete="RESTRICT",
+        ),
+        CheckConstraint(
+            "action IN ('activate', 'rollback')",
+            name="ck_kb_activation_events_action",
+        ),
+        CheckConstraint(
+            "resulting_row_version = expected_row_version + 1",
+            name="ck_kb_activation_events_row_version",
+        ),
+        CheckConstraint(
+            "expected_row_version >= 0",
+            name="ck_kb_activation_events_expected_row_version",
+        ),
+        CheckConstraint(
+            "action != 'rollback' OR previous_release_id IS NOT NULL",
+            name="ck_kb_activation_events_rollback_previous",
+        ),
+        CheckConstraint(
+            "previous_release_id IS NULL OR previous_release_id != release_id",
+            name="ck_kb_activation_events_release_change",
+        ),
+    )
+
+    kb_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    activation_event_id: Mapped[str] = mapped_column(String(256), primary_key=True)
+    schema_version: Mapped[str] = mapped_column(String(64))
+    action: Mapped[str] = mapped_column(String(16))
+    previous_release_id: Mapped[str | None] = mapped_column(String(256), nullable=True)
+    release_id: Mapped[str] = mapped_column(String(256))
+    expected_row_version: Mapped[int] = mapped_column(Integer)
+    resulting_row_version: Mapped[int] = mapped_column(Integer)
+    actor_id: Mapped[str] = mapped_column(String(256))
+    reason: Mapped[str] = mapped_column(String(512))
+    occurred_at: Mapped[str] = mapped_column(String(64))
+    retain_until: Mapped[str] = mapped_column(String(64))
+
+
+class KnowledgeBaseSchemaRepairRow(Base):
+    """Internal marker used only to make sparse legacy migration repair reversible."""
+
+    __tablename__ = "knowledge_base_schema_repairs"
+
+    repair_key: Mapped[str] = mapped_column(String(128), primary_key=True)
 
 
 class DatasetVersionRow(Base):
@@ -578,3 +1193,383 @@ class DatasetVersionRow(Base):
     size: Mapped[int] = mapped_column(Integer, default=0)
     annotated_count: Mapped[int] = mapped_column(Integer, default=0)  # cases with relevant_ids
     created_at: Mapped[str] = mapped_column(String(64), default="")
+
+
+# Migration-only historical rows. The corresponding Shadow/Comparison runtime
+# paths are retired; keeping their exact schemas in metadata prevents Alembic
+# from proposing destructive table removal.
+class ExperimentRunHistoryRow(Base):
+    __tablename__ = "experiment_runs"
+
+    run_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    created_at: Mapped[str] = mapped_column(String(64), index=True)
+    payload_json: Mapped[dict[str, Any]] = mapped_column(JSON)
+
+
+class ExecutionEvidenceComparisonHistoryRow(Base):
+    __tablename__ = "execution_evidence_comparisons"
+
+    comparison_id: Mapped[str] = mapped_column(String(80), primary_key=True)
+    request_id: Mapped[str] = mapped_column(String(64), index=True)
+    trace_id: Mapped[str] = mapped_column(String(64), index=True)
+    agent_run_id: Mapped[str] = mapped_column(String(80), index=True)
+    verdict: Mapped[str] = mapped_column(String(40), index=True)
+    comparability: Mapped[str] = mapped_column(String(24), index=True)
+    release_id: Mapped[str] = mapped_column(String(80), index=True)
+    runtime_data_profile_id: Mapped[str] = mapped_column(String(80), index=True)
+    capability_ids_json: Mapped[list[Any]] = mapped_column(JSON)
+    data_control_block_count: Mapped[int] = mapped_column(Integer)
+    latency_delta_ms: Mapped[int] = mapped_column(Integer)
+    record_hash: Mapped[str] = mapped_column(String(80))
+    record_json: Mapped[dict[str, Any]] = mapped_column(JSON)
+    graph_json: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
+    created_at: Mapped[str] = mapped_column(String(64), index=True)
+    expires_at: Mapped[str] = mapped_column(String(64), index=True)
+
+
+class AnalysisShadowComparisonHistoryRow(Base):
+    __tablename__ = "analysis_shadow_comparisons"
+
+    comparison_id: Mapped[str] = mapped_column(String(80), primary_key=True)
+    request_id: Mapped[str] = mapped_column(String(64), index=True)
+    trace_id: Mapped[str] = mapped_column(String(64), index=True)
+    agent_run_id: Mapped[str] = mapped_column(String(80), index=True)
+    analysis_kind: Mapped[str | None] = mapped_column(String(40), nullable=True, index=True)
+    capability_id: Mapped[str] = mapped_column(String(80), index=True)
+    verdict: Mapped[str] = mapped_column(String(48), index=True)
+    record_hash: Mapped[str] = mapped_column(String(80))
+    record_json: Mapped[dict[str, Any]] = mapped_column(JSON)
+    created_at: Mapped[str] = mapped_column(String(64), index=True)
+    expires_at: Mapped[str] = mapped_column(String(64), index=True)
+
+
+class AnalysisShadowReviewHistoryRow(Base):
+    __tablename__ = "analysis_shadow_reviews"
+    __table_args__ = (
+        UniqueConstraint(
+            "comparison_id",
+            name="uq_analysis_shadow_reviews_comparison_id",
+        ),
+    )
+
+    review_id: Mapped[str] = mapped_column(String(80), primary_key=True)
+    comparison_id: Mapped[str] = mapped_column(
+        String(80),
+        ForeignKey("analysis_shadow_comparisons.comparison_id", ondelete="CASCADE"),
+        index=True,
+    )
+    revision: Mapped[int] = mapped_column(Integer)
+    judgement: Mapped[str] = mapped_column(String(24), index=True)
+    reviewer_actor_id: Mapped[str] = mapped_column(String(64), index=True)
+    fault_layers_json: Mapped[list[Any]] = mapped_column(JSON)
+    record_hash: Mapped[str] = mapped_column(String(80))
+    record_json: Mapped[dict[str, Any]] = mapped_column(JSON)
+    created_at: Mapped[str] = mapped_column(String(64), index=True)
+    updated_at: Mapped[str] = mapped_column(String(64), index=True)
+    expires_at: Mapped[str] = mapped_column(String(64), index=True)
+
+
+_SQLITE_IMMUTABILITY_DDL: tuple[tuple[object, str], ...] = (
+    (
+        EntityRegistryReleaseRow.__table__,
+        """
+        CREATE TRIGGER IF NOT EXISTS trg_entity_registry_releases_immutable_update
+        BEFORE UPDATE ON entity_registry_releases
+        BEGIN SELECT RAISE(ABORT, 'entity registry releases are immutable'); END
+        """,
+    ),
+    (
+        KnowledgeBaseReleaseRow.__table__,
+        """
+        CREATE TRIGGER IF NOT EXISTS trg_knowledge_bases_active_release_ready_insert
+        BEFORE INSERT ON knowledge_bases
+        WHEN NEW.active_release_id IS NOT NULL AND NOT EXISTS (
+            SELECT 1 FROM knowledge_base_releases r
+            WHERE r.kb_id = NEW.kb_id
+              AND r.release_id = NEW.active_release_id
+              AND r.status = 'ready'
+        )
+        BEGIN SELECT RAISE(ABORT, 'active release must be ready and belong to the KB'); END
+        """,
+    ),
+    (
+        KnowledgeBaseReleaseRow.__table__,
+        """
+        CREATE TRIGGER IF NOT EXISTS trg_knowledge_bases_active_release_ready_update
+        BEFORE UPDATE OF active_release_id, migration_state ON knowledge_bases
+        WHEN NEW.active_release_id IS NOT NULL AND NOT EXISTS (
+            SELECT 1 FROM knowledge_base_releases r
+            WHERE r.kb_id = NEW.kb_id
+              AND r.release_id = NEW.active_release_id
+              AND r.status = 'ready'
+        )
+        BEGIN SELECT RAISE(ABORT, 'active release must be ready and belong to the KB'); END
+        """,
+    ),
+    (
+        EntityRegistryReleaseRow.__table__,
+        """
+        CREATE TRIGGER IF NOT EXISTS trg_entity_registry_releases_immutable_delete
+        BEFORE DELETE ON entity_registry_releases
+        BEGIN SELECT RAISE(ABORT, 'entity registry releases are immutable'); END
+        """,
+    ),
+    (
+        DocumentRevisionRow.__table__,
+        """
+        CREATE TRIGGER IF NOT EXISTS trg_document_revisions_immutable_update
+        BEFORE UPDATE ON document_revisions
+        BEGIN SELECT RAISE(ABORT, 'document revisions are immutable'); END
+        """,
+    ),
+    (
+        DocumentRevisionRow.__table__,
+        """
+        CREATE TRIGGER IF NOT EXISTS trg_document_revisions_immutable_delete
+        BEFORE DELETE ON document_revisions
+        BEGIN SELECT RAISE(ABORT, 'document revisions are immutable'); END
+        """,
+    ),
+    (
+        KnowledgeBaseContentVersionRow.__table__,
+        """
+        CREATE TRIGGER IF NOT EXISTS trg_kb_content_versions_terminal_update
+        BEFORE UPDATE ON knowledge_base_content_versions
+        WHEN OLD.status IN ('ready', 'failed')
+        BEGIN SELECT RAISE(ABORT, 'terminal content versions are immutable'); END
+        """,
+    ),
+    (
+        KnowledgeBaseContentVersionRow.__table__,
+        """
+        CREATE TRIGGER IF NOT EXISTS trg_kb_content_versions_terminal_delete
+        BEFORE DELETE ON knowledge_base_content_versions
+        WHEN OLD.status IN ('ready', 'failed')
+        BEGIN SELECT RAISE(ABORT, 'terminal content versions are immutable'); END
+        """,
+    ),
+    (
+        KnowledgeBaseContentManifestItemRow.__table__,
+        """
+        CREATE TRIGGER IF NOT EXISTS trg_kb_manifest_items_terminal_insert
+        BEFORE INSERT ON knowledge_base_content_manifest_items
+        WHEN EXISTS (
+            SELECT 1 FROM knowledge_base_content_versions v
+            WHERE v.kb_id = NEW.kb_id
+              AND v.content_version_id = NEW.content_version_id
+              AND v.status IN ('ready', 'failed')
+        )
+        BEGIN SELECT RAISE(ABORT, 'terminal content manifests are immutable'); END
+        """,
+    ),
+    (
+        KnowledgeBaseContentManifestItemRow.__table__,
+        """
+        CREATE TRIGGER IF NOT EXISTS trg_kb_manifest_items_terminal_update
+        BEFORE UPDATE ON knowledge_base_content_manifest_items
+        WHEN EXISTS (
+            SELECT 1 FROM knowledge_base_content_versions v
+            WHERE v.kb_id = OLD.kb_id
+              AND v.content_version_id = OLD.content_version_id
+              AND v.status IN ('ready', 'failed')
+        )
+        BEGIN SELECT RAISE(ABORT, 'terminal content manifests are immutable'); END
+        """,
+    ),
+    (
+        KnowledgeBaseContentManifestItemRow.__table__,
+        """
+        CREATE TRIGGER IF NOT EXISTS trg_kb_manifest_items_terminal_delete
+        BEFORE DELETE ON knowledge_base_content_manifest_items
+        WHEN EXISTS (
+            SELECT 1 FROM knowledge_base_content_versions v
+            WHERE v.kb_id = OLD.kb_id
+              AND v.content_version_id = OLD.content_version_id
+              AND v.status IN ('ready', 'failed')
+        )
+        BEGIN SELECT RAISE(ABORT, 'terminal content manifests are immutable'); END
+        """,
+    ),
+    (
+        IndexVersionRow.__table__,
+        """
+        CREATE TRIGGER IF NOT EXISTS trg_index_versions_release_terminal_update
+        BEFORE UPDATE ON index_versions
+        WHEN OLD.schema_version = 'knowledge-base-document-index-version.v1'
+         AND OLD.status IN ('ready', 'failed')
+        BEGIN SELECT RAISE(ABORT, 'terminal document index versions are immutable'); END
+        """,
+    ),
+    (
+        IndexVersionRow.__table__,
+        """
+        CREATE TRIGGER IF NOT EXISTS trg_index_versions_release_terminal_delete
+        BEFORE DELETE ON index_versions
+        WHEN OLD.schema_version = 'knowledge-base-document-index-version.v1'
+         AND OLD.status IN ('ready', 'failed')
+        BEGIN SELECT RAISE(ABORT, 'terminal document index versions are immutable'); END
+        """,
+    ),
+    (
+        KnowledgeBaseTableFactIndexVersionRow.__table__,
+        """
+        CREATE TRIGGER IF NOT EXISTS trg_kb_table_fact_indexes_terminal_update
+        BEFORE UPDATE ON knowledge_base_table_fact_index_versions
+        WHEN OLD.status IN ('ready', 'failed')
+        BEGIN SELECT RAISE(ABORT, 'terminal table fact index versions are immutable'); END
+        """,
+    ),
+    (
+        KnowledgeBaseTableFactIndexVersionRow.__table__,
+        """
+        CREATE TRIGGER IF NOT EXISTS trg_kb_table_fact_indexes_terminal_delete
+        BEFORE DELETE ON knowledge_base_table_fact_index_versions
+        WHEN OLD.status IN ('ready', 'failed')
+        BEGIN SELECT RAISE(ABORT, 'terminal table fact index versions are immutable'); END
+        """,
+    ),
+    (
+        KnowledgeBaseProfileVersionRow.__table__,
+        """
+        CREATE TRIGGER IF NOT EXISTS trg_kb_profile_versions_immutable_update
+        BEFORE UPDATE ON knowledge_base_profile_versions
+        BEGIN SELECT RAISE(ABORT, 'profile versions are immutable'); END
+        """,
+    ),
+    (
+        KnowledgeBaseProfileVersionRow.__table__,
+        """
+        CREATE TRIGGER IF NOT EXISTS trg_kb_profile_versions_immutable_delete
+        BEFORE DELETE ON knowledge_base_profile_versions
+        BEGIN SELECT RAISE(ABORT, 'profile versions are immutable'); END
+        """,
+    ),
+    (
+        KnowledgeBaseProfileIndexVersionRow.__table__,
+        """
+        CREATE TRIGGER IF NOT EXISTS trg_kb_profile_indexes_terminal_update
+        BEFORE UPDATE ON knowledge_base_profile_index_versions
+        WHEN OLD.status IN ('ready', 'failed')
+        BEGIN SELECT RAISE(ABORT, 'terminal profile index versions are immutable'); END
+        """,
+    ),
+    (
+        KnowledgeBaseProfileIndexVersionRow.__table__,
+        """
+        CREATE TRIGGER IF NOT EXISTS trg_kb_profile_indexes_terminal_delete
+        BEFORE DELETE ON knowledge_base_profile_index_versions
+        WHEN OLD.status IN ('ready', 'failed')
+        BEGIN SELECT RAISE(ABORT, 'terminal profile index versions are immutable'); END
+        """,
+    ),
+    (
+        KnowledgeBaseProfileIndexMemberRow.__table__,
+        """
+        CREATE TRIGGER IF NOT EXISTS trg_kb_profile_index_members_terminal_insert
+        BEFORE INSERT ON knowledge_base_profile_index_members
+        WHEN EXISTS (
+            SELECT 1 FROM knowledge_base_profile_index_versions v
+            WHERE v.profile_index_version_id = NEW.profile_index_version_id
+              AND v.status IN ('ready', 'failed')
+        )
+        BEGIN SELECT RAISE(ABORT, 'terminal profile index members are immutable'); END
+        """,
+    ),
+    (
+        KnowledgeBaseProfileIndexMemberRow.__table__,
+        """
+        CREATE TRIGGER IF NOT EXISTS trg_kb_profile_index_members_terminal_update
+        BEFORE UPDATE ON knowledge_base_profile_index_members
+        WHEN EXISTS (
+            SELECT 1 FROM knowledge_base_profile_index_versions v
+            WHERE v.profile_index_version_id = OLD.profile_index_version_id
+              AND v.status IN ('ready', 'failed')
+        )
+        BEGIN SELECT RAISE(ABORT, 'terminal profile index members are immutable'); END
+        """,
+    ),
+    (
+        KnowledgeBaseProfileIndexMemberRow.__table__,
+        """
+        CREATE TRIGGER IF NOT EXISTS trg_kb_profile_index_members_terminal_delete
+        BEFORE DELETE ON knowledge_base_profile_index_members
+        WHEN EXISTS (
+            SELECT 1 FROM knowledge_base_profile_index_versions v
+            WHERE v.profile_index_version_id = OLD.profile_index_version_id
+              AND v.status IN ('ready', 'failed')
+        )
+        BEGIN SELECT RAISE(ABORT, 'terminal profile index members are immutable'); END
+        """,
+    ),
+    (
+        KnowledgeBaseReleaseRow.__table__,
+        """
+        CREATE TRIGGER IF NOT EXISTS trg_kb_releases_terminal_update
+        BEFORE UPDATE ON knowledge_base_releases
+        WHEN OLD.status IN ('ready', 'failed')
+        BEGIN SELECT RAISE(ABORT, 'terminal knowledge base releases are immutable'); END
+        """,
+    ),
+    (
+        KnowledgeBaseReleaseRow.__table__,
+        """
+        CREATE TRIGGER IF NOT EXISTS trg_kb_releases_terminal_delete
+        BEFORE DELETE ON knowledge_base_releases
+        WHEN OLD.status IN ('ready', 'failed')
+        BEGIN SELECT RAISE(ABORT, 'terminal knowledge base releases are immutable'); END
+        """,
+    ),
+    (
+        KnowledgeBaseChangeJobRow.__table__,
+        """
+        CREATE TRIGGER IF NOT EXISTS trg_kb_change_jobs_terminal_update
+        BEFORE UPDATE ON knowledge_base_change_jobs
+        WHEN OLD.status IN ('succeeded', 'failed', 'cancelled')
+        BEGIN SELECT RAISE(ABORT, 'terminal knowledge base change jobs are immutable'); END
+        """,
+    ),
+    (
+        KnowledgeBaseChangeJobRow.__table__,
+        """
+        CREATE TRIGGER IF NOT EXISTS trg_kb_change_jobs_terminal_delete
+        BEFORE DELETE ON knowledge_base_change_jobs
+        WHEN OLD.status IN ('succeeded', 'failed', 'cancelled')
+        BEGIN SELECT RAISE(ABORT, 'terminal knowledge base change jobs are immutable'); END
+        """,
+    ),
+    (
+        KnowledgeBaseActivationEventRow.__table__,
+        """
+        CREATE TRIGGER IF NOT EXISTS trg_kb_activation_events_immutable_update
+        BEFORE UPDATE ON knowledge_base_activation_events
+        BEGIN SELECT RAISE(ABORT, 'knowledge base activation events are immutable'); END
+        """,
+    ),
+    (
+        KnowledgeBaseActivationEventRow.__table__,
+        """
+        CREATE TRIGGER IF NOT EXISTS trg_kb_activation_events_immutable_delete
+        BEFORE DELETE ON knowledge_base_activation_events
+        BEGIN SELECT RAISE(ABORT, 'knowledge base activation events are immutable'); END
+        """,
+    ),
+    (
+        PrivateServerCitationCatalogRow.__table__,
+        """
+        CREATE TRIGGER IF NOT EXISTS trg_private_server_citation_catalogs_immutable_update
+        BEFORE UPDATE ON private_server_citation_catalogs
+        BEGIN SELECT RAISE(ABORT, 'private server Citation catalogs are immutable'); END
+        """,
+    ),
+    (
+        PrivateServerCitationCatalogRow.__table__,
+        """
+        CREATE TRIGGER IF NOT EXISTS trg_private_server_citation_catalogs_immutable_delete
+        BEFORE DELETE ON private_server_citation_catalogs
+        BEGIN SELECT RAISE(ABORT, 'private server Citation catalogs are immutable'); END
+        """,
+    ),
+)
+
+for _table, _ddl in _SQLITE_IMMUTABILITY_DDL:
+    event.listen(_table, "after_create", DDL(_ddl).execute_if(dialect="sqlite"))

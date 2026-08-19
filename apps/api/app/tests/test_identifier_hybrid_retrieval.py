@@ -94,6 +94,17 @@ def test_enabled_identifier_hybrid_outranks_semantic_neighbour() -> None:
     assert enabled.items[0].file_id == "standard-file"
 
 
+def test_tombstoned_exact_identifier_hit_does_not_hide_available_semantic_fallback() -> None:
+    planner = _planner(enabled=True)
+    planner._is_file_enabled = lambda kb_id, file_id: (  # noqa: SLF001
+        kb_id == "pdf" and file_id == "generic-file"
+    )
+
+    pack = planner.plan("聚丙烯腈基碳纤维GQ3522的性能指标", "pdf", top_k=2)
+
+    assert [item.file_id for item in pack.items] == ["generic-file"]
+
+
 def test_identifier_constraint_survives_provider_reranking() -> None:
     query = "聚丙烯腈基碳纤维GQ3522的性能指标"
     service = RetrievalService(
@@ -140,8 +151,7 @@ def test_exact_identifier_rows_are_complete_and_source_ordered_beyond_semantic_t
         VectorRecord(
             id=f"sales-row-{row_number}",
             text=(
-                "headers: 牌号 / 数量 / 交期\n"
-                f"row: 牌号={target}; 数量={row_number}; 交期=46173"
+                f"headers: 牌号 / 数量 / 交期\nrow: 牌号={target}; 数量={row_number}; 交期=46173"
             ),
             metadata={
                 "kb_id": "xlsx",

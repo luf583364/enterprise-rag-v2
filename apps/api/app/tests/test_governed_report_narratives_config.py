@@ -7,7 +7,10 @@ import yaml
 
 from app.application.container import validate_query_routing_runtime_dependencies
 from app.core.config import FeatureFlags
-from app.tests._configuration_surface_fixtures import local_environment_text
+from app.tests._configuration_surface_fixtures import (
+    local_application_config,
+    local_environment_text,
+)
 
 _ENV = "FF_V2_GOVERNED_REPORT_NARRATIVES_V1"
 _FIELD = "governed_report_narratives_v1"
@@ -34,9 +37,7 @@ def test_governed_report_narratives_configuration_surfaces_are_auditable() -> No
     root = Path(__file__).resolve().parents[4]
     example_text = (root / ".env.example").read_text(encoding="utf-8")
     runtime_text = local_environment_text(root)
-    local_yaml = yaml.safe_load(
-        (root / "apps/api/config/application.local.yaml").read_text(encoding="utf-8")
-    )
+    local_yaml = local_application_config(root)
     example_yaml = yaml.safe_load(
         (root / "apps/api/config/application.example.yaml").read_text(encoding="utf-8")
     )
@@ -44,7 +45,11 @@ def test_governed_report_narratives_configuration_surfaces_are_auditable() -> No
     assert f"{_ENV}=false" in example_text
     assert example_yaml["feature_flags"][_FIELD] is False
     if runtime_text is not None:
-        assert f"{_ENV}=true" in runtime_text
-    assert local_yaml["feature_flags"][_FIELD] is True
+        # The private root .env drives the running local stack and keeps the
+        # incomplete report delivery chain disabled.  application.local.yaml
+        # remains an audit mirror of the intended verification configuration.
+        assert f"{_ENV}=false" in runtime_text
+    if local_yaml is not None:
+        assert local_yaml["feature_flags"][_FIELD] is True
     comment = example_text.split(f"{_ENV}=false", 1)[0].splitlines()[-1]
     assert all(token in comment for token in ("依赖", "客户数据", "关闭"))

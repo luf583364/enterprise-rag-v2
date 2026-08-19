@@ -26,6 +26,7 @@ LineageStage = Literal[
     "route.shadow.compared",
     "replay.snapshot.created",
     "legacy.execution.adapted",
+    "resource.catalog.snapshot.bound",
 ]
 
 LINEAGE_STAGE_ORDER: tuple[LineageStage, ...] = (
@@ -40,6 +41,7 @@ LINEAGE_STAGE_ORDER: tuple[LineageStage, ...] = (
     "scope.authorized",
     "route.plan.created",
     "route.shadow.compared",
+    "resource.catalog.snapshot.bound",
     "replay.snapshot.created",
     "legacy.execution.adapted",
 )
@@ -58,6 +60,7 @@ LineageSchema = Literal[
     "route_shadow_comparison",
     "replay_snapshot",
     "legacy_execution",
+    "authorized_kb_catalog_snapshot",
 ]
 LineageReason = Literal[
     "STARTED",
@@ -73,6 +76,7 @@ LineageReason = Literal[
     "SHADOW_COMPARED",
     "RESTRICTED_REPLAY_CAPTURED",
     "LEGACY_ADAPTED",
+    "AUTHORIZED_KB_SNAPSHOT_BOUND",
     "STAGE_FAILED",
 ]
 

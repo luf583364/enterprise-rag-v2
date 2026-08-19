@@ -5,6 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import datetime
 from enum import Enum
+from typing import Literal
 
 
 class UserRole(str, Enum):
@@ -82,6 +83,7 @@ class IdentityPrincipal:
     must_change_password: bool
     session_id: str
     expires_at: datetime
+    credential_kind: Literal["auth_session", "legacy_api_key"] = "auth_session"
 
 
 def normalize_username(value: str) -> str:

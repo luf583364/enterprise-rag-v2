@@ -7,6 +7,8 @@ without waiting for a full completion first.
 
 from __future__ import annotations
 
+from collections import Counter
+from concurrent.futures import ThreadPoolExecutor
 import logging
 import re
 from collections.abc import Iterator, Mapping
@@ -16,6 +18,7 @@ from typing import Any
 
 from pydantic import BaseModel, Field
 
+from app.application.knowledge_base_access_guard import KnowledgeBaseSourceBinding
 from app.application.retrieval_service import RetrievalService
 from app.domain.context.assembly import (
     AtomicContextBlockV1,
@@ -24,9 +27,14 @@ from app.domain.context.assembly import (
 )
 from app.domain.generation.generator import ExtractiveGenerator, Generator
 from app.domain.generation.grounded_prompt import build_grounded_prompt
+from app.domain.evidence.rank_fusion import evidence_identity_key, reciprocal_rank_fusion
+from app.domain.knowledge_base.snapshots import (
+    AuthorizedKnowledgeBaseCatalogSnapshot,
+    KnowledgeBaseSnapshotRef,
+)
+from app.domain.query_routing.scope_grant import AuthorizedScopeGrant
 from app.domain.retrieval.identifiers import (
     MAX_IDENTIFIER_CONTEXT_TOKENS,
-    MAX_IDENTIFIER_MATCHES,
     extract_identifiers,
     identifier_match_fraction,
 )
@@ -67,6 +75,10 @@ class AuthorizedResourceRetrievalError(RuntimeError):
     @property
     def failed_resource_count(self) -> int:
         return len(self.failed_resource_ids)
+
+
+class SnapshotEvidenceMismatch(RuntimeError):
+    """Internal stable failure type for a result outside its pinned ref."""
 
 
 class AnswerResult(BaseModel):
@@ -138,14 +150,24 @@ class AnswerService:
         context_assembly_enabled: bool | None = None,
         observe_context_assembly: bool = False,
         resource_ids: tuple[str, ...] | None = None,
+        knowledge_base_snapshot: AuthorizedKnowledgeBaseCatalogSnapshot | None = None,
+        knowledge_base_scope_grant: AuthorizedScopeGrant | None = None,
+        knowledge_base_source_bindings: tuple[KnowledgeBaseSourceBinding, ...] = (),
+        knowledge_base_auth_session_id: str | None = None,
+        knowledge_base_identity_version: str | None = None,
     ) -> AnswerResult:
         retrieved_pack = (
-            self._retrieval.retrieve(
+            self._retrieve_one(
                 query,
                 kb_id,
                 company=company,
                 period_start=period_start,
                 period_end=period_end,
+                snapshot_ref=_snapshot_ref_for_kb(knowledge_base_snapshot, kb_id),
+                scope_grant=knowledge_base_scope_grant,
+                source_bindings=knowledge_base_source_bindings,
+                auth_session_id=knowledge_base_auth_session_id,
+                identity_version=knowledge_base_identity_version,
             )
             if resource_ids is None
             else self._retrieve_resources(
@@ -154,6 +176,11 @@ class AnswerService:
                 company=company,
                 period_start=period_start,
                 period_end=period_end,
+                knowledge_base_snapshot=knowledge_base_snapshot,
+                scope_grant=knowledge_base_scope_grant,
+                source_bindings=knowledge_base_source_bindings,
+                auth_session_id=knowledge_base_auth_session_id,
+                identity_version=knowledge_base_identity_version,
             )
         )
         if not retrieved_pack.items:
@@ -230,14 +257,24 @@ class AnswerService:
         context_assembly_enabled: bool | None = None,
         observe_context_assembly: bool = False,
         resource_ids: tuple[str, ...] | None = None,
+        knowledge_base_snapshot: AuthorizedKnowledgeBaseCatalogSnapshot | None = None,
+        knowledge_base_scope_grant: AuthorizedScopeGrant | None = None,
+        knowledge_base_source_bindings: tuple[KnowledgeBaseSourceBinding, ...] = (),
+        knowledge_base_auth_session_id: str | None = None,
+        knowledge_base_identity_version: str | None = None,
     ) -> AnswerStream:
         retrieved_pack = (
-            self._retrieval.retrieve(
+            self._retrieve_one(
                 query,
                 kb_id,
                 company=company,
                 period_start=period_start,
                 period_end=period_end,
+                snapshot_ref=_snapshot_ref_for_kb(knowledge_base_snapshot, kb_id),
+                scope_grant=knowledge_base_scope_grant,
+                source_bindings=knowledge_base_source_bindings,
+                auth_session_id=knowledge_base_auth_session_id,
+                identity_version=knowledge_base_identity_version,
             )
             if resource_ids is None
             else self._retrieve_resources(
@@ -246,6 +283,11 @@ class AnswerService:
                 company=company,
                 period_start=period_start,
                 period_end=period_end,
+                knowledge_base_snapshot=knowledge_base_snapshot,
+                scope_grant=knowledge_base_scope_grant,
+                source_bindings=knowledge_base_source_bindings,
+                auth_session_id=knowledge_base_auth_session_id,
+                identity_version=knowledge_base_identity_version,
             )
         )
         if not retrieved_pack.items:
@@ -308,6 +350,37 @@ class AnswerService:
         )
         return stream
 
+    def _retrieve_one(
+        self,
+        query: str,
+        kb_id: str,
+        *,
+        company: str | None,
+        period_start: date | None,
+        period_end: date | None,
+        snapshot_ref: KnowledgeBaseSnapshotRef | None,
+        scope_grant: AuthorizedScopeGrant | None,
+        source_bindings: tuple[KnowledgeBaseSourceBinding, ...],
+        auth_session_id: str | None,
+        identity_version: str | None,
+    ) -> EvidencePack:
+        kwargs: dict[str, Any] = {
+            "company": company,
+            "period_start": period_start,
+            "period_end": period_end,
+        }
+        # Keep the legacy RetrievalService protocol byte-for-byte compatible
+        # when pinning is absent. The new keyword is authoritative only on the
+        # snapshot path; passing a meaningless None would break older bounded
+        # adapters and test fakes without adding a safety guarantee.
+        if snapshot_ref is not None:
+            kwargs["snapshot_ref"] = snapshot_ref
+            kwargs["scope_grant"] = scope_grant
+            kwargs["source_bindings"] = source_bindings
+            kwargs["auth_session_id"] = auth_session_id
+            kwargs["identity_version"] = identity_version
+        return self._retrieval.retrieve(query, kb_id, **kwargs)
+
     def _retrieve_resources(
         self,
         query: str,
@@ -316,28 +389,72 @@ class AnswerService:
         company: str | None,
         period_start: date | None,
         period_end: date | None,
+        knowledge_base_snapshot: AuthorizedKnowledgeBaseCatalogSnapshot | None,
+        scope_grant: AuthorizedScopeGrant | None,
+        source_bindings: tuple[KnowledgeBaseSourceBinding, ...],
+        auth_session_id: str | None,
+        identity_version: str | None,
     ) -> EvidencePack:
         normalized = tuple(dict.fromkeys(item.strip() for item in resource_ids if item.strip()))
+        snapshot_refs = (
+            {item.kb_id: item for item in knowledge_base_snapshot.knowledge_bases}
+            if knowledge_base_snapshot is not None
+            else {}
+        )
+        outside_snapshot = tuple(item for item in normalized if item not in snapshot_refs)
+        if knowledge_base_snapshot is not None and outside_snapshot:
+            raise AuthorizedResourceRetrievalError(
+                failed_resource_ids=outside_snapshot,
+                failure_types=tuple("SnapshotScopeViolation" for _ in outside_snapshot),
+            )
+        if knowledge_base_snapshot is not None and len(normalized) > 3:
+            raise AuthorizedResourceRetrievalError(
+                failed_resource_ids=normalized,
+                failure_types=tuple("ResourceLimitViolation" for _ in normalized),
+            )
         packs: list[tuple[str, EvidencePack]] = []
         failed: list[tuple[str, str]] = []
-        for resource_id in normalized:
-            try:
-                pack = self._retrieval.retrieve(
-                    query,
-                    resource_id,
-                    company=company,
-                    period_start=period_start,
-                    period_end=period_end,
+        if normalized:
+            with ThreadPoolExecutor(
+                max_workers=min(3, len(normalized)),
+                thread_name_prefix="kb-retrieval",
+            ) as executor:
+                tasks = tuple(
+                    (
+                        resource_id,
+                        snapshot_refs.get(resource_id),
+                        executor.submit(
+                            self._retrieve_one,
+                            query,
+                            resource_id,
+                            company=company,
+                            period_start=period_start,
+                            period_end=period_end,
+                            snapshot_ref=snapshot_refs.get(resource_id),
+                            scope_grant=scope_grant,
+                            source_bindings=source_bindings,
+                            auth_session_id=auth_session_id,
+                            identity_version=identity_version,
+                        ),
+                    )
+                    for resource_id in normalized
                 )
-                packs.append((resource_id, pack))
-            except Exception as exc:
-                failure_type = type(exc).__name__
-                failed.append((resource_id, failure_type))
-                logger.warning(
-                    "authorized resource retrieval failed error_type=%s",
-                    failure_type,
-                )
-        if failed and not packs:
+                # Consume futures in governed route order. Completion timing
+                # must never become an Evidence or Citation tie-break.
+                for resource_id, snapshot_ref, future in tasks:
+                    try:
+                        pack = future.result()
+                        if snapshot_ref is not None:
+                            _require_pack_matches_snapshot(pack, snapshot_ref)
+                        packs.append((resource_id, pack))
+                    except Exception as exc:
+                        failure_type = type(exc).__name__
+                        failed.append((resource_id, failure_type))
+                        logger.warning(
+                            "authorized resource retrieval failed error_type=%s",
+                            failure_type,
+                        )
+        if failed and (knowledge_base_snapshot is not None or not packs):
             raise AuthorizedResourceRetrievalError(
                 failed_resource_ids=tuple(resource_id for resource_id, _ in failed),
                 failure_types=tuple(failure_type for _, failure_type in failed),
@@ -346,6 +463,7 @@ class AnswerService:
             query,
             tuple(packs),
             failed_resource_ids=tuple(resource_id for resource_id, _ in failed),
+            require_knowledge_base_lineage=knowledge_base_snapshot is not None,
         )
 
     def _prepare_prompt(
@@ -469,26 +587,60 @@ class AnswerService:
         )
 
 
+def _snapshot_ref_for_kb(
+    snapshot: AuthorizedKnowledgeBaseCatalogSnapshot | None,
+    kb_id: str,
+) -> KnowledgeBaseSnapshotRef | None:
+    if snapshot is None:
+        return None
+    matches = tuple(item for item in snapshot.knowledge_bases if item.kb_id == kb_id)
+    if len(matches) != 1:
+        raise AuthorizedResourceRetrievalError(
+            failed_resource_ids=(kb_id,),
+            failure_types=("SnapshotScopeViolation",),
+        )
+    return matches[0]
+
+
+def _require_pack_matches_snapshot(
+    pack: EvidencePack,
+    snapshot_ref: KnowledgeBaseSnapshotRef,
+) -> None:
+    if pack.index_version != snapshot_ref.document_index_version_id:
+        raise SnapshotEvidenceMismatch
+    for item in pack.items:
+        lineage = item.knowledge_base_lineage
+        if (
+            lineage is None
+            or item.kb_id != snapshot_ref.kb_id
+            or item.index_version != snapshot_ref.document_index_version_id
+            or lineage.kb_id != snapshot_ref.kb_id
+            or lineage.kb_release_id != snapshot_ref.release_id
+            or lineage.content_version_id != snapshot_ref.content_version_id
+            or lineage.document_index_version_id != snapshot_ref.document_index_version_id
+            or (
+                lineage.source_kind == "table_fact"
+                and lineage.table_fact_index_version_id != snapshot_ref.table_fact_index_version_id
+            )
+        ):
+            raise SnapshotEvidenceMismatch
+
+
 def merge_evidence_packs(
     query: str,
     resource_packs: tuple[tuple[str, EvidencePack], ...],
     *,
     failed_resource_ids: tuple[str, ...] = (),
     max_items: int = 20,
+    require_knowledge_base_lineage: bool = False,
 ) -> EvidencePack:
     """Merge bounded per-resource retrievals without losing provenance."""
 
     if max_items <= 0:
         raise ValueError("max_items must be positive")
-    resource_order = {
-        resource_id: index for index, (resource_id, _) in enumerate(resource_packs)
-    }
-    deduplicated: dict[
-        tuple[str, str, int | None, str | None, str | None, str | None, str | None, str],
-        tuple[int, EvidenceItem],
-    ] = {}
-    sequence = 0
+    resource_rankings: list[tuple[str, tuple[EvidenceItem, ...]]] = []
     for resource_id, pack in resource_packs:
+        normalized_items: list[EvidenceItem] = []
         for item in pack.items:
             normalized = item.model_copy(
                 update={
@@ -496,37 +648,30 @@ def merge_evidence_packs(
                     "index_version": item.index_version or pack.index_version,
                 }
             )
-            key = (
-                normalized.kb_id,
-                normalized.file_id,
-                normalized.page,
-                normalized.sheet_name,
-                normalized.table_id,
-                normalized.row_id,
-                normalized.source_span,
-                normalized.text,
+            normalized_items.append(normalized)
+        resource_rankings.append((resource_id, tuple(normalized_items)))
+    unique_items: dict[tuple[str, ...], EvidenceItem] = {}
+    protected_identities: set[tuple[str, ...]] = set()
+    for _, ranked_items in resource_rankings:
+        for item in ranked_items:
+            identity = evidence_identity_key(
+                item,
+                require_lineage=require_knowledge_base_lineage,
             )
-            previous = deduplicated.get(key)
-            if previous is None or normalized.score > previous[1].score:
-                deduplicated[key] = (sequence, normalized)
-            sequence += 1
-    ranked = sorted(
-        deduplicated.values(),
-        key=lambda entry: (
-            -identifier_match_fraction(query, entry[1].text),
-            -entry[1].score,
-            resource_order.get(entry[1].kb_id, len(resource_order)),
-            entry[0],
-        ),
+            unique_items.setdefault(identity, item)
+            if identifier_match_fraction(query, item.text) > 0:
+                protected_identities.add(identity)
+    # Upstream identifier retrieval is already bounded per KB. Protected rows
+    # sit outside semantic quotas and therefore expand the effective context
+    # just enough to keep every governed exact match.
+    effective_max_items = max(max_items, len(protected_identities))
+    items = reciprocal_rank_fusion(
+        tuple(resource_rankings),
+        max_items=effective_max_items,
+        require_lineage=require_knowledge_base_lineage,
+        protected_identities=protected_identities,
     )
-    exact_match_count = sum(
-        1 for _, item in ranked if identifier_match_fraction(query, item.text) > 0
-    )
-    effective_max_items = max(
-        max_items,
-        min(MAX_IDENTIFIER_MATCHES, exact_match_count),
-    )
-    items = [item for _, item in ranked[:effective_max_items]]
+    selected_source_counts = Counter((item.kb_id, item.file_id) for item in items)
     searched_ids = [resource_id for resource_id, _ in resource_packs]
     searched_ids.extend(
         resource_id for resource_id in failed_resource_ids if resource_id not in searched_ids
@@ -557,19 +702,16 @@ def merge_evidence_packs(
         context_default_top_n=sum(pack.context_default_top_n for pack in packs),
         context_selected_count=len(items),
         context_dropped_count=sum(pack.context_dropped_count for pack in packs)
-        + max(0, len(ranked) - effective_max_items),
-        context_tokens=sum(pack.context_tokens for pack in packs),
+        + max(0, len(unique_items) - len(items)),
+        context_tokens=sum(estimate_tokens(item.text) for item in items),
         context_selection_mode=(
             "multi_resource"
             if len(packs) > 1
             else (packs[0].context_selection_mode if packs else "")
         ),
         candidate_source_count=sum(pack.candidate_source_count for pack in packs),
-        selected_source_count=sum(pack.selected_source_count for pack in packs),
-        max_chunks_per_source=max(
-            (pack.max_chunks_per_source for pack in packs),
-            default=0,
-        ),
+        selected_source_count=len(selected_source_counts),
+        max_chunks_per_source=max(selected_source_counts.values(), default=0),
         embedding_fingerprint=next(iter(fingerprints)) if len(fingerprints) == 1 else "",
         searched_resource_ids=searched_ids,
         hit_resource_ids=hit_ids,

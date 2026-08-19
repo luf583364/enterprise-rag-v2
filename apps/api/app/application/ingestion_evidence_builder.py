@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.application.mapping_resolution_service import MappingResolutionService
@@ -18,6 +20,9 @@ from app.domain.retrieval.quality import filter_low_quality
 from app.domain.retrieval.table_text_renderer import render_table_text_records
 from app.domain.table_facts.models import TableFact
 from app.infrastructure.vector.base import VectorRecord
+
+if TYPE_CHECKING:
+    from app.application.ingestion_service import IngestionArtifactBindingV1
 
 
 class IngestionEvidenceBuildResult(BaseModel):
@@ -50,6 +55,7 @@ class IngestionEvidenceBuilder:
         job: IngestionJob,
         *,
         doc_company: str | None = None,
+        artifact_binding: "IngestionArtifactBindingV1 | None" = None,
     ) -> IngestionEvidenceBuildResult:
         doc = normalized.document
         prose_doc = doc.model_copy(update={"tables": []})
@@ -65,9 +71,7 @@ class IngestionEvidenceBuilder:
             prose_doc,
             job.kb_id,
             max_chars=(
-                self._markdown_chunk_target_chars
-                if use_markdown_structure
-                else DEFAULT_MAX_CHARS
+                self._markdown_chunk_target_chars if use_markdown_structure else DEFAULT_MAX_CHARS
             ),
             structure_aware=use_markdown_structure,
             overlap_chars=(self._markdown_chunk_overlap_chars if use_markdown_structure else 0),
@@ -85,7 +89,12 @@ class IngestionEvidenceBuilder:
             )
         kept_records, quality_stats = filter_low_quality(records)
         kept_records = split_records_for_embedding(kept_records)
-        _attach_artifact_identity(kept_records, job, normalized)
+        _attach_artifact_identity(
+            kept_records,
+            job,
+            normalized,
+            artifact_binding=artifact_binding,
+        )
         facts, review_count, warnings = self._build_facts(doc, job, doc_company)
         warnings = [*normalized.warnings, *warnings]
         return IngestionEvidenceBuildResult(
@@ -138,6 +147,8 @@ def _attach_artifact_identity(
     records: list[VectorRecord],
     job: IngestionJob,
     normalized: NormalizedDocumentV1,
+    *,
+    artifact_binding: "IngestionArtifactBindingV1 | None" = None,
 ) -> None:
     """Persist safe identity fields with every derived evidence record."""
     identity = {
@@ -147,6 +158,19 @@ def _attach_artifact_identity(
         "normalizer_id": normalized.normalizer_name,
         "normalizer_version": normalized.normalizer_version,
     }
+    if artifact_binding is not None:
+        if artifact_binding.kb_id != job.kb_id or artifact_binding.document_id != job.file_id:
+            raise ValueError("candidate artifact binding does not match the ingestion job")
+        identity.update(
+            {
+                "document_id": artifact_binding.document_id,
+                "revision_id": artifact_binding.revision_id,
+                "revision_number": artifact_binding.revision_number,
+                "revision_content_hash": artifact_binding.revision_content_hash,
+                "content_version_id": artifact_binding.content_version_id,
+                "content_manifest_hash": artifact_binding.content_manifest_hash,
+            }
+        )
     diagnostics = normalized.xlsx_diagnostics
     if diagnostics is not None:
         identity.update(

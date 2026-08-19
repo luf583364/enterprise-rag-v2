@@ -39,9 +39,7 @@ BadCaseAssociationStatus = Literal[
     "mismatch",
 ]
 
-BADCASE_ASSOCIATION_KINDS: tuple[BadCaseAssociationKind, ...] = (
-    "operation_snapshot",
-)
+BADCASE_ASSOCIATION_KINDS: tuple[BadCaseAssociationKind, ...] = ("operation_snapshot",)
 
 SafeAssociationId = Annotated[
     str,

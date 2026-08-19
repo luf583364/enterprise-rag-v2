@@ -116,7 +116,7 @@ export const useDialogueStore = defineStore("dialogue", () => {
     }
   }
 
-  async function sendMessage(content: string): Promise<void> {
+  async function sendMessage(content: string, attachmentRefs: string[] = []): Promise<void> {
     const message = content.trim();
     if (!message || isStreaming.value) return;
 
@@ -172,6 +172,7 @@ export const useDialogueStore = defineStore("dialogue", () => {
           resourceScopeMode: requestedResourceMode,
           resourceIds: requestedResourceIds,
           kbId: requestedResourceIds.length === 1 ? requestedResourceIds[0] : null,
+          attachmentRefs: [...new Set(attachmentRefs.filter(Boolean))],
         },
         {
           apiKey: auth.normalizedApiKey,

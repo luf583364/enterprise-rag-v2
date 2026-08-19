@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from app.application.ingestion_evidence_builder import (
     IngestionEvidenceBuildResult,
@@ -59,6 +59,20 @@ class IngestionArtifactIdentityV1(BaseModel):
     verified_collection: str | None = None
     status: str
     reason: str | None = None
+
+
+class IngestionArtifactBindingV1(BaseModel):
+    """Candidate-only immutable lineage attached before vector publication."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    kb_id: str
+    document_id: str
+    revision_id: str
+    revision_number: int
+    revision_content_hash: str
+    content_version_id: str
+    content_manifest_hash: str
 
 
 class IngestionResult(BaseModel):
@@ -128,6 +142,7 @@ class IngestionService:
         doc_company: str | None = None,
         collection: str | None = None,
         publish_facts: bool | None = None,
+        artifact_binding: IngestionArtifactBindingV1 | None = None,
         on_stage: Callable[[IngestionJob], None] | None = None,
     ) -> IngestionResult:
         """Run one document through the only ingestion chain."""
@@ -164,6 +179,7 @@ class IngestionService:
                 normalized,
                 job,
                 doc_company=doc_company,
+                artifact_binding=artifact_binding,
             )
             warnings.extend(evidence.warnings)
             if not evidence.records:
@@ -185,9 +201,7 @@ class IngestionService:
                 else target_collection
             )
             should_publish_facts = (
-                target_collection == query_collection
-                if publish_facts is None
-                else publish_facts
+                target_collection == query_collection if publish_facts is None else publish_facts
             )
             publication = self._index_publisher.publish(
                 collection=target_collection,
@@ -312,6 +326,7 @@ class IngestionService:
 
 
 __all__ = [
+    "IngestionArtifactBindingV1",
     "IngestionArtifactIdentityV1",
     "IngestionResult",
     "IngestionService",

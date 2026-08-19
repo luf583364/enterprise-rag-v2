@@ -23,6 +23,7 @@ class ChatRequest(BaseModel):
     kb_id: str | None = None
     resource_scope_mode: Literal["auto", "scoped", "all_authorized"] | None = None
     resource_ids: list[str] = Field(default_factory=list, max_length=32)
+    attachment_refs: list[str] = Field(default_factory=list, max_length=32)
     collection_name: str | None = None
     history: list[ChatTurn] = Field(default_factory=list)
     stream: bool = True
@@ -40,11 +41,21 @@ class ChatRequest(BaseModel):
     @model_validator(mode="after")
     def _validate_resource_scope(self) -> "ChatRequest":
         normalized_ids = [item.strip() for item in self.resource_ids]
+        normalized_attachments = [item.strip() for item in self.attachment_refs]
         if any(not item for item in normalized_ids) or len(normalized_ids) != len(
             set(normalized_ids)
         ):
             raise ValueError("resource_ids must be non-empty and unique")
-        if self.resource_scope_mode == "scoped" and not normalized_ids and not self.kb_id:
+        if any(not item for item in normalized_attachments) or len(normalized_attachments) != len(
+            set(normalized_attachments)
+        ):
+            raise ValueError("attachment_refs must be non-empty and unique")
+        if (
+            self.resource_scope_mode == "scoped"
+            and not normalized_ids
+            and not normalized_attachments
+            and not self.kb_id
+        ):
             raise ValueError("scoped resource selection requires resource_ids")
         if self.resource_scope_mode in {"auto", "all_authorized"} and (
             normalized_ids or self.kb_id
@@ -53,6 +64,7 @@ class ChatRequest(BaseModel):
         if self.kb_id and normalized_ids and normalized_ids != [self.kb_id.strip()]:
             raise ValueError("kb_id and resource_ids must identify the same legacy scope")
         self.resource_ids[:] = normalized_ids
+        self.attachment_refs[:] = normalized_attachments
         return self
 
 

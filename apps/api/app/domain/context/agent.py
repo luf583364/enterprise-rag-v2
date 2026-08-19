@@ -25,7 +25,9 @@ _SHORT_SLOT_FOLLOWUP_RE = re.compile(
     r"(?:\u5462|\u7684\u5462|\u5417|\u600e\u4e48\u6837|\u5982\u4f55)?[\uff1f?。\.\s]*$",
     re.IGNORECASE,
 )
-_OUTPUT_FORMAT_HINT_RE = re.compile(r"(?:\u8f93\u51fa|\u5217\u51fa|\u5c55\u793a|\u8fd4\u56de|\u7ed9\u51fa).{0,160}")
+_OUTPUT_FORMAT_HINT_RE = re.compile(
+    r"(?:\u8f93\u51fa|\u5217\u51fa|\u5c55\u793a|\u8fd4\u56de|\u7ed9\u51fa).{0,160}"
+)
 _TABLE_QUERY_HINT_RE = re.compile(
     r"(?:\u8ba2\u5355|\u9500\u552e|\u8bb0\u5f55|\u6210\u4ea4|\u91c7\u8d2d|\u4ea4\u671f|\u6570\u91cf|\u5355\u4ef7|\u603b\u989d)"
 )

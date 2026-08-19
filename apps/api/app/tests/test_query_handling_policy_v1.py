@@ -52,7 +52,10 @@ def _mapping(
             "REGISTERED_GOAL_ROUTED",
         ),
         (
-            _candidate(intent_families=("descriptive_analysis", "analytical_delivery"), intent_subtypes=("report_delivery",)),
+            _candidate(
+                intent_families=("descriptive_analysis", "analytical_delivery"),
+                intent_subtypes=("report_delivery",),
+            ),
             _mapping(
                 ("business.descriptive_analysis", "delivery.report_request"),
             ),
@@ -142,7 +145,10 @@ def test_missing_slot_is_clarification_not_unsupported() -> None:
 
 def test_authorization_denial_is_not_hidden_by_execution_incompatibility() -> None:
     decision = decide_query_handling(
-        candidate=_candidate(intent_families=("business_lookup", "analytical_delivery"), intent_subtypes=("report_delivery",)),
+        candidate=_candidate(
+            intent_families=("business_lookup", "analytical_delivery"),
+            intent_subtypes=("report_delivery",),
+        ),
         goal_mapping=_mapping(("business.order.lookup", "delivery.report_request")),
         slot_resolution=SlotResolutionFacts(),
         execution_compatibility=ExecutionCompatibility(
@@ -161,7 +167,10 @@ def test_authorization_denial_is_not_hidden_by_execution_incompatibility() -> No
 
 def test_lossy_composite_mapping_is_explicitly_unsupported() -> None:
     decision = decide_query_handling(
-        candidate=_candidate(intent_families=("business_lookup", "analytical_delivery"), intent_subtypes=("report_delivery",)),
+        candidate=_candidate(
+            intent_families=("business_lookup", "analytical_delivery"),
+            intent_subtypes=("report_delivery",),
+        ),
         goal_mapping=_mapping(("business.order.lookup", "delivery.report_request")),
         slot_resolution=SlotResolutionFacts(),
         execution_compatibility=ExecutionCompatibility(

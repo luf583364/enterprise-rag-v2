@@ -57,18 +57,14 @@ class ActiveKnowledgeScopeRegistryProvider:
                 for kb in knowledge_bases
                 if kb.owner_actor_id is None or kb.owner_actor_id == context.actor_id
             ]
-        active_kb_ids = frozenset(
-            kb.kb_id.strip() for kb in knowledge_bases if kb.kb_id.strip()
-        )
+        active_kb_ids = frozenset(kb.kb_id.strip() for kb in knowledge_bases if kb.kb_id.strip())
         registered_kb_ids = frozenset(
             kb.kb_id.strip() for kb in all_knowledge_bases if kb.kb_id.strip()
         )
         sources = [
             source.model_copy(
                 update={
-                    "knowledge_base_ids": (
-                        source.knowledge_base_ids - registered_kb_ids
-                    )
+                    "knowledge_base_ids": (source.knowledge_base_ids - registered_kb_ids)
                     | active_kb_ids,
                 }
             )

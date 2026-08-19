@@ -30,13 +30,9 @@ def _grant(
         data_profile_version="profile-v1",
         source_binding_version="binding-v1",
         requested_goal_types=("knowledge.question_answer",),
-        authorized_goal_types=(
-            ("knowledge.question_answer",) if scope_outcome != "denied" else ()
-        ),
+        authorized_goal_types=(("knowledge.question_answer",) if scope_outcome != "denied" else ()),
         authorized_capability_ids=(("knowledge_search",) if scope_outcome != "denied" else ()),
-        authorized_source_ids=(
-            authorized_source_ids if scope_outcome != "denied" else ()
-        ),
+        authorized_source_ids=(authorized_source_ids if scope_outcome != "denied" else ()),
         knowledge_base_ids=(knowledge_base_ids if scope_outcome != "denied" else ()),
         scope_outcome=scope_outcome,
         denied_reason_codes=(("SCOPE_NOT_AVAILABLE",) if scope_outcome == "denied" else ()),
@@ -167,6 +163,7 @@ def test_denied_grant_cannot_build_a_catalog() -> None:
             knowledge_bases=(),
             release_id="release-1",
         )
+
 
 def test_duplicate_logical_kb_ids_are_rejected() -> None:
     with pytest.raises(ResourceCatalogError, match="RESOURCE_CATALOG_DUPLICATE_KB"):

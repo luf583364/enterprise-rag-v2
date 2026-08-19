@@ -110,11 +110,18 @@ def evidence_pack_to_document_excerpts(
     """Copy citation-safe retrieval fields without re-retrieval or raw metadata."""
 
     excerpts: list[DocumentExcerpt] = []
+    lineaged_item_count = sum(item.knowledge_base_lineage is not None for item in pack.items)
+    if lineaged_item_count not in {0, len(pack.items)}:
+        raise ValueError("all retrieval evidence must carry lineage together")
     for index, item in enumerate(pack.items, start=1):
         if item.kb_id != expected_knowledge_base_id:
             raise ValueError("retrieval result exceeds the requested knowledge base scope")
         if not item.text.strip():
             raise ValueError("retrieval result contains an empty document excerpt")
+        if item.knowledge_base_lineage is not None and (
+            pack.index_version != item.knowledge_base_lineage.document_index_version_id
+        ):
+            raise ValueError("retrieval lineage does not match the EvidencePack index version")
         identity = canonical_sha256(
             {
                 "kb_id": item.kb_id,
@@ -140,6 +147,7 @@ def evidence_pack_to_document_excerpts(
                 # Legacy CitationItem.score is the final ranked score. Preserve
                 # that exact value so dual projections remain comparable.
                 retrieval_score=item.score,
+                knowledge_base_lineage=item.knowledge_base_lineage,
             )
         )
     return DocumentExcerptsPayload(

@@ -30,6 +30,8 @@ _KIND_PRIORITY: tuple[AnalysisKind, ...] = (
     "document_analysis",
     "grounded_answer",
 )
+
+
 @dataclass(frozen=True)
 class AnalysisDirectiveBuildResult:
     decision: AnalysisDirectiveDecision

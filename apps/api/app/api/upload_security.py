@@ -11,8 +11,10 @@ from __future__ import annotations
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath, PureWindowsPath
 
-# Owner pending confirmation: current text-first parsers support these formats.
-ALLOWED_UPLOAD_SUFFIXES = frozenset({".xlsx", ".docx", ".pdf", ".txt", ".md"})
+# Owner pending confirmation: current text-first/OCR parsers support these formats.
+ALLOWED_UPLOAD_SUFFIXES = frozenset(
+    {".xlsx", ".docx", ".pdf", ".txt", ".md", ".png", ".jpg", ".jpeg"}
+)
 
 # Owner pending confirmation: 50 MiB is a conservative default API upload cap.
 MAX_UPLOAD_BYTES = 50 * 1024 * 1024
@@ -42,6 +44,9 @@ _ALLOWED_MIME_BY_SUFFIX = {
             _GENERIC_BINARY_MIME,
         }
     ),
+    ".png": frozenset({"image/png"}),
+    ".jpg": frozenset({"image/jpeg"}),
+    ".jpeg": frozenset({"image/jpeg"}),
 }
 
 _WINDOWS_RESERVED_CHARS = frozenset('<>:"|?*')

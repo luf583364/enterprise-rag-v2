@@ -48,7 +48,6 @@ class _FailingRoutePlanService:
         raise RuntimeError("shadow unavailable")
 
 
-
 class _ExplodingAdapter:
     def adapt(self, **_kwargs):
         raise RuntimeError("adapter unavailable")

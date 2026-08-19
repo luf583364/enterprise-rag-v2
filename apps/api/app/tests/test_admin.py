@@ -1,16 +1,40 @@
-from datetime import datetime
+from datetime import UTC, datetime, timedelta
+import hashlib
+from types import SimpleNamespace
 from unittest.mock import patch
 
+import pytest
+from fastapi import HTTPException
 from fastapi.testclient import TestClient
 
+from app.api.admin import _prepare_idempotency_key
 from app.application.container import Container, get_container
+from app.application.knowledge_base_change_service import KnowledgeBaseChangeService
 from app.core.config import Settings, get_settings
 from app.core.flags import require_flag
 from app.domain.ingestion.models import IngestionJob, IngestionStatus
 from app.domain.ingestion.job_store import InMemoryIngestionJobStore
+from app.domain.knowledge_base.errors import (
+    KnowledgeBaseBaselineRequiredError,
+    KnowledgeBaseReleaseError,
+)
+from app.domain.knowledge_base.documents import (
+    ContentVersionManifestItem,
+    DocumentRevision,
+    KnowledgeBaseDocument,
+)
 from app.domain.table_facts.models import TableFact
 from app.infrastructure.observability.jsonl_sink import JsonlSink
+from app.infrastructure.persistence.db import init_db, make_engine, make_session_factory
+from app.infrastructure.persistence.sqlite_knowledge_base_change_store import (
+    SqliteKnowledgeBaseChangeStore,
+)
+from app.infrastructure.persistence.sqlite_registry import (
+    SqliteIngestionJobStore,
+    SqliteKnowledgeRegistry,
+)
 from app.infrastructure.storage.file_store import FileStore
+from app.infrastructure.vector.base import VectorRecord
 from app.main import app
 
 client = TestClient(app)
@@ -213,9 +237,7 @@ def test_admin_reprocess_failure_restores_job_quality_vectors_and_facts(tmp_path
             record.model_dump()
             for record in container.vector_store.list_by_file(container.collection, "f1")
         ] == [record.model_dump() for record in old_records]
-        assert [fact.fact_id for fact in container.table_fact_repo.all("kb1")] == [
-            old_fact.fact_id
-        ]
+        assert [fact.fact_id for fact in container.table_fact_repo.all("kb1")] == [old_fact.fact_id]
     finally:
         app.dependency_overrides.clear()
 
@@ -286,6 +308,535 @@ def test_admin_file_uses_staging_records_for_chunk_count_and_lifecycle(tmp_path)
         app.dependency_overrides.clear()
 
 
+def test_admin_release_delete_creates_tombstone_change_without_deleting_legacy_data(
+    tmp_path,
+    monkeypatch: pytest.MonkeyPatch,
+):
+    container = _container_with_text_file(tmp_path)
+    container.table_fact_repo.add_many([_table_fact("f1")])
+    store = _FakeDocumentStore({("kb1", "f1")})
+    service = _FakeDeleteChangeService(store)
+    _enable_release_admin(container, service=service, store=store)
+    _enable_admin(container, api_key=_SECRET)
+    headers = {"X-API-Key": _SECRET}
+    raw_before = container.file_store.read("kb1", "f1")
+    vectors_before = [
+        record.model_dump()
+        for record in container.vector_store.list_by_file(container.collection, "f1")
+    ]
+    facts_before = [fact.model_dump() for fact in container.table_fact_repo.all("kb1")]
+    job_before = container.jobs["j1"].model_copy(deep=True)
+
+    def forbidden_delete(*_args, **_kwargs):
+        raise AssertionError("release delete called a destructive legacy operation")
+
+    monkeypatch.setattr(container.vector_store, "delete_by_file", forbidden_delete)
+    monkeypatch.setattr(container.table_fact_repo, "delete_by_file", forbidden_delete)
+    monkeypatch.setattr(container.file_store, "delete", forbidden_delete)
+    monkeypatch.setattr(container.jobs, "pop", forbidden_delete)
+    try:
+        response = client.delete("/api/admin/files/f1", headers=headers)
+
+        assert response.status_code == 200
+        assert response.json()["fields"] == {
+            "change_job_id": "change-delete-1",
+            "content_version_id": "content-delete-1",
+            "status": "succeeded",
+        }
+        assert len(service.calls) == 1
+        assert service.calls[0][:2] == ("kb1", "f1")
+        assert service.calls[0][2]
+        assert response.headers["idempotency-key"] == service.calls[0][2]
+        assert store.lookups == [("kb1", "f1")]
+        assert container.file_store.read("kb1", "f1") == raw_before
+        assert [
+            record.model_dump()
+            for record in container.vector_store.list_by_file(container.collection, "f1")
+        ] == vectors_before
+        assert [fact.model_dump() for fact in container.table_fact_repo.all("kb1")] == facts_before
+        assert container.jobs["j1"] == job_before
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_admin_release_delete_real_sqlite_tombstones_without_physical_deletion(tmp_path):
+    container = _container_with_text_file(tmp_path)
+    container.table_fact_repo.add_many([_table_fact("f1")])
+    engine = make_engine(f"sqlite:///{(tmp_path / 'release-state.db').as_posix()}")
+    init_db(engine)
+    sessions = make_session_factory(engine)
+    registry = SqliteKnowledgeRegistry(sessions)
+    registry.create("kb1", "KB One")
+    store = SqliteKnowledgeBaseChangeStore(sessions)
+    ids = iter(
+        [
+            "seed-change-job",
+            "f1",
+            "seed-revision",
+            "seed-content-version",
+            "delete-change-job",
+            "delete-content-version",
+        ]
+    )
+    service = KnowledgeBaseChangeService(
+        store,
+        container.file_store,
+        id_factory=lambda: next(ids),
+        retention_days=360,
+    )
+    raw_before = container.file_store.read("kb1", "f1")
+    assert raw_before is not None
+    seeded = service.add_document(
+        "kb1",
+        idempotency_key="seed-admin-delete",
+        content=raw_before,
+        display_name="source.txt",
+        media_type="text/plain",
+    )
+    assert seeded.status == "succeeded"
+    assert seeded.change.document_id == "f1"
+    persisted_jobs = SqliteIngestionJobStore(sessions)
+    persisted_jobs["j1"] = container.jobs["j1"]
+    container.jobs = persisted_jobs
+
+    _enable_release_admin(container, service=service, store=store)
+    _enable_admin(container, api_key=_SECRET)
+    raw_file_count_before = sum(1 for path in (tmp_path / "raw").rglob("*") if path.is_file())
+    vector_count_before = container.vector_store.count(container.collection)
+    fact_count_before = len(container.table_fact_repo.all("kb1"))
+    job_count_before = len(container.jobs)
+    try:
+        assert container.document_available("kb1", "f1") is True
+
+        response = client.delete(
+            "/api/admin/files/f1",
+            headers={
+                "X-API-Key": _SECRET,
+                "Idempotency-Key": "sqlite-delete-key",
+            },
+        )
+
+        assert response.status_code == 200
+        assert response.json()["fields"]["status"] == "succeeded"
+        document = store.get_document("kb1", "f1")
+        assert document is not None and document.tombstoned_at is not None
+        assert container.document_available("kb1", "f1") is False
+        assert container.file_store.read("kb1", "f1") == raw_before
+        assert sum(1 for path in (tmp_path / "raw").rglob("*") if path.is_file()) == (
+            raw_file_count_before
+        )
+        assert container.vector_store.count(container.collection) == vector_count_before
+        assert len(container.table_fact_repo.all("kb1")) == fact_count_before
+        assert len(container.jobs) == job_count_before
+    finally:
+        app.dependency_overrides.clear()
+        engine.dispose()
+
+
+def test_admin_release_reprocess_real_sqlite_creates_candidate_revision(tmp_path):
+    container = _container_with_text_file(tmp_path)
+    engine = make_engine(f"sqlite:///{(tmp_path / 'release-reprocess.db').as_posix()}")
+    init_db(engine)
+    sessions = make_session_factory(engine)
+    registry = SqliteKnowledgeRegistry(sessions)
+    registry.create("kb1", "KB One")
+    store = SqliteKnowledgeBaseChangeStore(sessions)
+    ids = iter(
+        [
+            "seed-change-job",
+            "f1",
+            "seed-revision",
+            "seed-content-version",
+            "replace-change-job",
+            "replace-revision",
+            "replace-content-version",
+        ]
+    )
+    service = KnowledgeBaseChangeService(
+        store,
+        container.file_store,
+        id_factory=lambda: next(ids),
+        retention_days=360,
+    )
+    raw_before = container.file_store.read("kb1", "f1")
+    assert raw_before is not None
+    seeded = service.add_document(
+        "kb1",
+        idempotency_key="seed-admin-reprocess",
+        content=raw_before,
+        display_name="source.txt",
+        media_type="text/plain",
+    )
+    assert seeded.status == "succeeded"
+    first_content_version = store.get_content_version("kb1", seeded.result_content_version_id or "")
+    assert first_content_version is not None
+
+    _enable_release_admin(container, service=service, store=store)
+    _enable_admin(container, api_key=_SECRET)
+    vector_count_before = container.vector_store.count(container.collection)
+    try:
+        response = client.post(
+            "/api/admin/files/f1/reprocess?kb_id=kb1",
+            headers={
+                "X-API-Key": _SECRET,
+                "Idempotency-Key": "sqlite-reprocess-key",
+            },
+        )
+
+        assert response.status_code == 200
+        assert response.json()["fields"] == {
+            "change_job_id": "replace-change-job",
+            "content_version_id": "replace-content-version",
+            "status": "succeeded",
+        }
+        replacement = store.get_content_version("kb1", "replace-content-version")
+        assert replacement is not None
+        assert replacement.manifest[0].revision_number == 2
+        assert (
+            replacement.manifest[0].content_hash == first_content_version.manifest[0].content_hash
+        )
+        assert container.file_store.read("kb1", "f1") == raw_before
+        assert container.vector_store.count(container.collection) == vector_count_before
+        kb = registry.get("kb1")
+        assert kb is not None
+        assert kb.active_release_id is None
+        assert kb.row_version == 0
+    finally:
+        app.dependency_overrides.clear()
+        engine.dispose()
+
+
+def test_admin_release_delete_rejects_cross_source_kb_scope_ambiguity(tmp_path):
+    container = _container_with_text_file(tmp_path)
+    container.kb_registry.create("kb2", "KB Two")
+    store = _FakeDocumentStore({("kb2", "f1")})
+    service = _FakeDeleteChangeService(store)
+    _enable_release_admin(container, service=service, store=store)
+    _enable_admin(container, api_key=_SECRET)
+    try:
+        response = client.delete("/api/admin/files/f1", headers={"X-API-Key": _SECRET})
+
+        assert response.status_code == 409
+        assert response.json()["detail"]["code"] == ("KNOWLEDGE_BASE_DOCUMENT_SCOPE_AMBIGUOUS")
+        assert service.calls == []
+        assert container.file_store.read("kb1", "f1") is not None
+        assert "j1" in container.jobs
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_admin_release_delete_falls_back_to_unambiguous_legacy_job(tmp_path):
+    container = _container_with_text_file(tmp_path)
+    store = _FakeDocumentStore(set())
+    service = _FakeDeleteChangeService(store)
+    _enable_release_admin(container, service=service, store=store)
+    _enable_admin(container, api_key=_SECRET)
+    try:
+        response = client.delete(
+            "/api/admin/files/f1",
+            headers={
+                "X-API-Key": _SECRET,
+                "Idempotency-Key": "admin-delete-replay-1",
+            },
+        )
+
+        assert response.status_code == 200
+        assert service.calls[0][:2] == ("kb1", "f1")
+        assert service.calls[0][2] == "admin-delete-replay-1"
+        assert response.headers["idempotency-key"] == "admin-delete-replay-1"
+        assert "j1" in container.jobs
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_admin_release_delete_replays_caller_idempotency_key_without_legacy_mutation(tmp_path):
+    container = _container_with_text_file(tmp_path)
+    store = _FakeDocumentStore({("kb1", "f1")})
+    service = _FakeDeleteChangeService(store)
+    _enable_release_admin(container, service=service, store=store)
+    _enable_admin(container, api_key=_SECRET)
+    headers = {
+        "X-API-Key": _SECRET,
+        "Idempotency-Key": "admin-delete-replay-1",
+    }
+    try:
+        first = client.delete("/api/admin/files/f1", headers=headers)
+        second = client.delete("/api/admin/files/f1", headers=headers)
+
+        assert first.status_code == second.status_code == 200
+        assert first.json() == second.json()
+        assert first.headers["idempotency-key"] == "admin-delete-replay-1"
+        assert second.headers["idempotency-key"] == "admin-delete-replay-1"
+        assert [call[2] for call in service.calls] == [
+            "admin-delete-replay-1",
+            "admin-delete-replay-1",
+        ]
+        assert container.file_store.read("kb1", "f1") is not None
+        assert "j1" in container.jobs
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_admin_release_reprocess_creates_versioned_replace_without_legacy_mutation(
+    tmp_path,
+    monkeypatch: pytest.MonkeyPatch,
+):
+    container = _container_with_text_file(tmp_path)
+    store = _FakeDocumentStore({("kb1", "f1")})
+    service = _FakeDeleteChangeService(store)
+    _enable_release_admin(container, service=service, store=store)
+    _enable_admin(container, api_key=_SECRET)
+    raw_before = container.file_store.read("kb1", "f1")
+    vectors_before = [
+        record.model_dump()
+        for record in container.vector_store.list_by_file(container.collection, "f1")
+    ]
+    job_before = container.jobs["j1"].model_copy(deep=True)
+
+    def forbidden_mutation(*_args, **_kwargs):
+        raise AssertionError("release reprocess reached a legacy mutation")
+
+    for target, name in (
+        (container.file_store, "set_enabled"),
+        (container.vector_store, "delete_by_file"),
+        (container.vector_store, "set_file_enabled"),
+        (container.table_fact_repo, "delete_by_file"),
+        (container.ingestion_service, "ingest"),
+        (container.jobs, "pop"),
+    ):
+        monkeypatch.setattr(target, name, forbidden_mutation)
+    try:
+        response = client.post(
+            "/api/admin/files/f1/reprocess",
+            headers={
+                "X-API-Key": _SECRET,
+                "Idempotency-Key": "admin-reprocess-1",
+            },
+        )
+
+        assert response.status_code == 200
+        assert response.headers["idempotency-key"] == "admin-reprocess-1"
+        assert response.json()["detail"] == "created reprocess change for file f1"
+        assert response.json()["fields"] == {
+            "change_job_id": "change-replace-1",
+            "content_version_id": "content-replace-1",
+            "status": "succeeded",
+        }
+        assert service.replace_calls == [
+            ("kb1", "f1", "admin-reprocess-1", raw_before, "text/plain")
+        ]
+        assert container.file_store.read("kb1", "f1") == raw_before
+        assert [
+            record.model_dump()
+            for record in container.vector_store.list_by_file(container.collection, "f1")
+        ] == vectors_before
+        assert container.jobs["j1"] == job_before
+    finally:
+        app.dependency_overrides.clear()
+
+
+@pytest.mark.parametrize(
+    "job_overrides",
+    [
+        {"kb_id": "kb-other"},
+        {"idempotency_key": "other-key"},
+        {
+            "change": SimpleNamespace(
+                change_type="rename_document",
+                document_id="f1",
+            )
+        },
+        {
+            "change": SimpleNamespace(
+                change_type="delete_document",
+                document_id="other-file",
+            )
+        },
+    ],
+)
+def test_admin_release_delete_rejects_unbound_change_job_result(
+    tmp_path,
+    job_overrides,
+):
+    container = _container_with_text_file(tmp_path)
+    store = _FakeDocumentStore({("kb1", "f1")})
+    service = _FakeDeleteChangeService(store, job_overrides=job_overrides)
+    _enable_release_admin(container, service=service, store=store)
+    _enable_admin(container, api_key=_SECRET)
+    headers = {
+        "X-API-Key": _SECRET,
+        "Idempotency-Key": "bound-delete-key",
+    }
+    try:
+        response = client.delete("/api/admin/files/f1", headers=headers)
+
+        assert response.status_code == 503
+        assert response.json()["detail"] == {
+            "code": "KNOWLEDGE_BASE_RELEASE_PIPELINE_UNAVAILABLE",
+            "message": "knowledge base release pipeline unavailable",
+        }
+        assert response.headers["idempotency-key"] == "bound-delete-key"
+        assert len(service.calls) == 1
+        assert container.file_store.read("kb1", "f1") is not None
+        assert "j1" in container.jobs
+    finally:
+        app.dependency_overrides.clear()
+
+
+@pytest.mark.parametrize("control", ["\x00", "\t", "\n", "\r", "\x1f", "\x7f"])
+def test_admin_idempotency_key_rejects_control_characters(control):
+    with pytest.raises(HTTPException) as caught:
+        _prepare_idempotency_key(f"safe{control}unsafe")
+
+    assert caught.value.status_code == 422
+    assert caught.value.detail["code"] == "INVALID_IDEMPOTENCY_KEY"
+
+
+@pytest.mark.parametrize("ambiguous_source", ["version_store", "legacy_jobs"])
+def test_admin_release_delete_rejects_ambiguous_kb_scope(tmp_path, ambiguous_source):
+    container = _container_with_text_file(tmp_path)
+    container.kb_registry.create("kb2", "KB Two")
+    if ambiguous_source == "version_store":
+        store = _FakeDocumentStore({("kb1", "f1"), ("kb2", "f1")})
+    else:
+        store = _FakeDocumentStore(set())
+        container.jobs["j2"] = IngestionJob(
+            job_id="j2",
+            kb_id="kb2",
+            file_id="f1",
+            file_name="other.txt",
+            content_type="text/plain",
+        )
+    service = _FakeDeleteChangeService(store)
+    _enable_release_admin(container, service=service, store=store)
+    _enable_admin(container, api_key=_SECRET)
+    try:
+        response = client.delete("/api/admin/files/f1", headers={"X-API-Key": _SECRET})
+
+        assert response.status_code == 409
+        assert response.json()["detail"]["code"] == "KNOWLEDGE_BASE_DOCUMENT_SCOPE_AMBIGUOUS"
+        assert service.calls == []
+        assert container.file_store.read("kb1", "f1") is not None
+        assert "j1" in container.jobs
+    finally:
+        app.dependency_overrides.clear()
+
+
+@pytest.mark.parametrize("missing_dependency", ["service", "store"])
+def test_admin_release_delete_fails_closed_when_dependency_is_missing(
+    tmp_path,
+    missing_dependency,
+):
+    container = _container_with_text_file(tmp_path)
+    store = _FakeDocumentStore({("kb1", "f1")})
+    service = _FakeDeleteChangeService(store)
+    _enable_release_admin(container, service=service, store=store)
+    setattr(container, f"knowledge_base_change_{missing_dependency}", None)
+    _enable_admin(container, api_key=_SECRET)
+    try:
+        response = client.delete("/api/admin/files/f1", headers={"X-API-Key": _SECRET})
+
+        assert response.status_code == 503
+        assert response.json()["detail"] == {
+            "code": "KNOWLEDGE_BASE_RELEASE_PIPELINE_UNAVAILABLE",
+            "message": "knowledge base release pipeline unavailable",
+        }
+        assert service.calls == []
+        assert container.file_store.read("kb1", "f1") is not None
+        assert "j1" in container.jobs
+    finally:
+        app.dependency_overrides.clear()
+
+
+@pytest.mark.parametrize(
+    ("method", "path"),
+    [
+        ("delete", "/api/admin/kb/kb1"),
+        ("post", "/api/admin/files/f1/enable?enabled=true"),
+        ("post", "/api/admin/files/f1/enable?enabled=false"),
+        ("post", "/api/admin/vector/clear"),
+    ],
+)
+def test_admin_release_pipeline_rejects_unsafe_legacy_operations(
+    tmp_path,
+    monkeypatch: pytest.MonkeyPatch,
+    method,
+    path,
+):
+    container = _container_with_text_file(tmp_path)
+    store = _FakeDocumentStore({("kb1", "f1")})
+    service = _FakeDeleteChangeService(store)
+    _enable_release_admin(container, service=service, store=store)
+    _enable_admin(container, api_key=_SECRET)
+    vectors_before = container.vector_store.count(container.collection)
+
+    def forbidden_mutation(*_args, **_kwargs):
+        raise AssertionError("unsafe release-pipeline operation reached a legacy mutation")
+
+    for target, name in (
+        (container.file_store, "delete"),
+        (container.file_store, "delete_kb"),
+        (container.file_store, "set_enabled"),
+        (container.vector_store, "clear"),
+        (container.vector_store, "delete_by_file"),
+        (container.vector_store, "set_file_enabled"),
+        (container.table_fact_repo, "delete_by_file"),
+        (container.ingestion_service, "ingest"),
+        (container.jobs, "pop"),
+    ):
+        monkeypatch.setattr(target, name, forbidden_mutation)
+    try:
+        response = getattr(client, method)(path, headers={"X-API-Key": _SECRET})
+
+        assert response.status_code == 409
+        assert response.json()["detail"]["code"] == (
+            "KNOWLEDGE_BASE_RELEASE_PIPELINE_UNSUPPORTED_OPERATION"
+        )
+        assert container.kb_registry.get("kb1") is not None
+        assert container.jobs["j1"].enabled is True
+        assert container.file_store.is_enabled("kb1", "f1") is True
+        assert container.file_store.read("kb1", "f1") is not None
+        assert container.vector_store.count(container.collection) == vectors_before
+        assert service.calls == []
+    finally:
+        app.dependency_overrides.clear()
+
+
+@pytest.mark.parametrize(
+    ("error", "expected_code"),
+    [
+        (KnowledgeBaseBaselineRequiredError(), "KNOWLEDGE_BASE_BASELINE_REQUIRED"),
+        (
+            KnowledgeBaseReleaseError("SECRET_INTERNAL_DOMAIN_CODE"),
+            "KNOWLEDGE_BASE_CHANGE_FAILED",
+        ),
+    ],
+)
+def test_admin_release_delete_exposes_only_allowlisted_domain_codes(
+    tmp_path,
+    error,
+    expected_code,
+):
+    container = _container_with_text_file(tmp_path)
+    store = _FakeDocumentStore({("kb1", "f1")})
+    service = _FakeDeleteChangeService(store, error=error)
+    _enable_release_admin(container, service=service, store=store)
+    _enable_admin(container, api_key=_SECRET)
+    try:
+        response = client.delete("/api/admin/files/f1", headers={"X-API-Key": _SECRET})
+
+        assert response.status_code == 409
+        assert response.json()["detail"] == {
+            "code": expected_code,
+            "message": "knowledge base change rejected",
+        }
+        assert "SECRET_INTERNAL_DOMAIN_CODE" not in response.text
+        assert container.file_store.read("kb1", "f1") is not None
+        assert "j1" in container.jobs
+    finally:
+        app.dependency_overrides.clear()
+
+
 def _container_with_text_file(tmp_path) -> Container:
     container = _test_container()
     container.file_store = FileStore(tmp_path / "raw")
@@ -335,7 +886,10 @@ def _test_container() -> Container:
         persistence_backend="memory",
         _env_file=None,
     )
-    with patch("app.application.container.get_settings", return_value=settings):
+    with (
+        patch.dict("os.environ", {"FF_V2_KNOWLEDGE_BASE_RELEASE_PIPELINE": "false"}),
+        patch("app.application.container.get_settings", return_value=settings),
+    ):
         return Container()
 
 
@@ -353,3 +907,277 @@ class _CopyingJobStore(InMemoryIngestionJobStore):
 class _FailingVerifier:
     def verify(self, _request):
         raise RuntimeError("forced admin verification failure")
+
+
+class _FakeDocumentStore:
+    def __init__(self, documents: set[tuple[str, str]]) -> None:
+        self.documents = documents
+        self.lookups: list[tuple[str, str]] = []
+
+    def get_document(self, kb_id: str, document_id: str):
+        self.lookups.append((kb_id, document_id))
+        if (kb_id, document_id) not in self.documents:
+            return None
+        return SimpleNamespace(kb_id=kb_id, document_id=document_id)
+
+
+class _FakeReleaseReadStore:
+    def __init__(self, *, kb_id: str, item: object, revision: object) -> None:
+        self.kb_id = kb_id
+        self.item = item
+        self.revision = revision
+        self.document = KnowledgeBaseDocument(
+            kb_id=kb_id,
+            document_id=item.document_id,
+            created_at=revision.created_at,
+        )
+        self.content_version = SimpleNamespace(
+            kb_id=kb_id,
+            content_version_id="content-active-1",
+            manifest=(item,),
+            manifest_hash="a" * 64,
+        )
+
+    def inspect_head(self, kb_id: str):
+        assert kb_id == self.kb_id
+        return SimpleNamespace(kb_id=kb_id, content_version=self.content_version)
+
+    def get_document(self, kb_id: str, document_id: str):
+        if kb_id != self.kb_id or document_id != self.item.document_id:
+            return None
+        return self.document
+
+    def get_revision(self, kb_id: str, revision_id: str):
+        if kb_id != self.kb_id or revision_id != self.revision.revision_id:
+            return None
+        return self.revision
+
+
+class _FakeReleaseVersionStore:
+    def __init__(self, *, kb_id: str, content_version: object) -> None:
+        self.kb_id = kb_id
+        self.content_version = content_version
+
+    def get_active_release(self, kb_id: str):
+        if kb_id != self.kb_id:
+            return None
+        return SimpleNamespace(
+            kb_id=kb_id,
+            status="ready",
+            content_version_id=self.content_version.content_version_id,
+            document_index_version_id="document-index-active-1",
+        )
+
+    def get_content_version(self, kb_id: str, content_version_id: str):
+        if kb_id != self.kb_id or content_version_id != self.content_version.content_version_id:
+            return None
+        return self.content_version
+
+
+class _FakeReleaseArtifactReader:
+    def __init__(self, *, kb_id: str, document_id: str, backend_ref: str) -> None:
+        self.kb_id = kb_id
+        self.document_id = document_id
+        self.backend_ref = backend_ref
+
+    def resolve_document_index_artifact(self, kb_id: str, document_index_version_id: str):
+        assert kb_id == self.kb_id
+        assert document_index_version_id == "document-index-active-1"
+        return (
+            SimpleNamespace(
+                kb_id=kb_id,
+                content_version_id="content-active-1",
+                document_ids=(self.document_id,),
+            ),
+            self.backend_ref,
+        )
+
+
+class _FakeDeleteChangeService:
+    def __init__(
+        self,
+        store: _FakeDocumentStore,
+        *,
+        error: Exception | None = None,
+        job_overrides: dict[str, object] | None = None,
+    ) -> None:
+        self.store = store
+        self.error = error
+        self.job_overrides = job_overrides or {}
+        self.calls: list[tuple[str, str, str]] = []
+        self.replace_calls: list[tuple[str, str, str, bytes, str]] = []
+
+    def delete_document(
+        self,
+        kb_id: str,
+        document_id: str,
+        *,
+        idempotency_key: str,
+    ):
+        self.calls.append((kb_id, document_id, idempotency_key))
+        if self.error is not None:
+            raise self.error
+        result = {
+            "change_job_id": "change-delete-1",
+            "result_content_version_id": "content-delete-1",
+            "status": "succeeded",
+            "kb_id": kb_id,
+            "idempotency_key": idempotency_key,
+            "change": SimpleNamespace(
+                change_type="delete_document",
+                document_id=document_id,
+            ),
+        }
+        result.update(self.job_overrides)
+        return SimpleNamespace(**result)
+
+    def replace_document(
+        self,
+        kb_id: str,
+        document_id: str,
+        *,
+        idempotency_key: str,
+        content: bytes,
+        media_type: str,
+    ):
+        self.replace_calls.append((kb_id, document_id, idempotency_key, content, media_type))
+        return SimpleNamespace(
+            change_job_id="change-replace-1",
+            result_content_version_id="content-replace-1",
+            status="succeeded",
+            kb_id=kb_id,
+            idempotency_key=idempotency_key,
+            change=SimpleNamespace(
+                change_type="replace_document",
+                document_id=document_id,
+                content_hash=hashlib.sha256(content).hexdigest(),
+            ),
+        )
+
+
+def _enable_release_admin(
+    container: Container,
+    *,
+    service: object,
+    store: object,
+) -> None:
+    container.knowledge_base_release_pipeline_enabled = True
+    container.knowledge_base_change_service = service
+    container.knowledge_base_change_store = store
+
+
+def test_admin_release_document_actions_use_scoped_revision_and_active_artifact(tmp_path):
+    container = _container_with_text_file(tmp_path)
+    document_id = "release-document-1"
+    payload = b"release-backed source bytes"
+    content_hash = hashlib.sha256(payload).hexdigest()
+    blob = container.file_store.save_revision_blob(
+        "kb1",
+        payload,
+        expected_content_hash=content_hash,
+    )
+    now = datetime.now(UTC)
+    item = ContentVersionManifestItem(
+        document_id=document_id,
+        revision_id="revision-active-1",
+        revision_number=1,
+        content_hash=content_hash,
+        display_name="release-source.txt",
+        enabled=True,
+    )
+    revision = DocumentRevision(
+        kb_id="kb1",
+        document_id=document_id,
+        revision_id=item.revision_id,
+        revision_number=item.revision_number,
+        content_hash=content_hash,
+        byte_size=len(payload),
+        media_type="text/plain",
+        storage_ref=blob.storage_ref,
+        created_at=now,
+        retain_until=now + timedelta(days=360),
+    )
+    store = _FakeReleaseReadStore(kb_id="kb1", item=item, revision=revision)
+    service = _FakeDeleteChangeService(store)
+    backend_ref = "release-active-artifact"
+    container.vector_store.upsert(
+        backend_ref,
+        [
+            VectorRecord(
+                id="release-chunk-1",
+                text="release backed chunk",
+                metadata={
+                    "kb_id": "kb1",
+                    "file_id": document_id,
+                    "document_id": document_id,
+                    "revision_id": item.revision_id,
+                    "revision_number": item.revision_number,
+                    "revision_content_hash": content_hash,
+                    "content_version_id": store.content_version.content_version_id,
+                    "content_manifest_hash": store.content_version.manifest_hash,
+                    "enabled": True,
+                    "chunk_type": "text",
+                    "page": 1,
+                },
+            )
+        ],
+    )
+    _enable_release_admin(container, service=service, store=store)
+    container.knowledge_base_version_store = _FakeReleaseVersionStore(
+        kb_id="kb1",
+        content_version=store.content_version,
+    )
+    container.knowledge_base_candidate_artifact_reader = _FakeReleaseArtifactReader(
+        kb_id="kb1",
+        document_id=document_id,
+        backend_ref=backend_ref,
+    )
+    _enable_admin(container, api_key=_SECRET)
+    headers = {"X-API-Key": _SECRET}
+    try:
+        downloaded = client.get(
+            f"/api/admin/files/{document_id}/download?kb_id=kb1",
+            headers=headers,
+        )
+        assert downloaded.status_code == 200
+        assert downloaded.content == payload
+        assert "release-source.txt" in downloaded.headers["content-disposition"]
+
+        chunks = client.get(
+            f"/api/admin/files/{document_id}/chunks?kb_id=kb1",
+            headers=headers,
+        )
+        assert chunks.status_code == 200
+        assert chunks.json()["chunks"] == [
+            {
+                "chunk_id": "release-chunk-1",
+                "text_preview": "release backed chunk",
+                "chunk_type": "text",
+                "page": 1,
+                "source_span": None,
+            }
+        ]
+
+        reprocessed = client.post(
+            f"/api/admin/files/{document_id}/reprocess?kb_id=kb1",
+            headers={**headers, "Idempotency-Key": "release-reprocess-scoped"},
+        )
+        assert reprocessed.status_code == 200
+        assert service.replace_calls == [
+            (
+                "kb1",
+                document_id,
+                "release-reprocess-scoped",
+                payload,
+                "text/plain",
+            )
+        ]
+
+        deleted = client.delete(
+            f"/api/admin/files/{document_id}?kb_id=kb1",
+            headers={**headers, "Idempotency-Key": "release-delete-scoped"},
+        )
+        assert deleted.status_code == 200
+        assert service.calls == [("kb1", document_id, "release-delete-scoped")]
+    finally:
+        app.dependency_overrides.clear()

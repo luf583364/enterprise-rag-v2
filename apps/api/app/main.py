@@ -9,6 +9,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app import __version__
 from app.api.admin import router as admin_router
 from app.api.chat import router as chat_router
+from app.api.chat_attachments import router as chat_attachments_router
 from app.api.console import router as console_router
 from app.api.documents import router as documents_router
 from app.api.entity_registry import router as entity_registry_router
@@ -16,6 +17,7 @@ from app.api.health import router as health_router
 from app.api.identity import admin_router as identity_admin_router
 from app.api.identity import router as identity_router
 from app.api.knowledge_bases import router as knowledge_bases_router
+from app.api.knowledge_base_releases import router as knowledge_base_releases_router
 from app.api.mappings import router as mappings_router
 from app.api.observability import router as observability_router
 from app.api.operations import router as operations_router
@@ -24,12 +26,17 @@ from app.api.sessions import router as sessions_router
 from app.api.workspace_routing import router as workspace_routing_router
 from app.core.config import get_settings
 from app.core.logging import setup_logging
+from app.application.container import get_container
 
 
 def create_app() -> FastAPI:
     setup_logging()
     settings = get_settings()
     app = FastAPI(title="enterprise-rag-v2", version=__version__)
+    # Resolve the feature-gated service only when an operations request arrives.
+    # This keeps app import read-only and lets flag-off/missing dependencies fail closed.
+    app.state.knowledge_base_operations_service = None
+    app.state.knowledge_base_operations_service_provider = get_container
 
     app.add_middleware(
         CORSMiddleware,
@@ -43,9 +50,11 @@ def create_app() -> FastAPI:
     app.include_router(identity_router)
     app.include_router(identity_admin_router)
     app.include_router(chat_router)
+    app.include_router(chat_attachments_router)
     app.include_router(workspace_routing_router)
     app.include_router(sessions_router)
     app.include_router(knowledge_bases_router)
+    app.include_router(knowledge_base_releases_router)
     app.include_router(documents_router)
     app.include_router(entity_registry_router)
     app.include_router(mappings_router)

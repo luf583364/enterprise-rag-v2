@@ -65,9 +65,7 @@ class ReportNarrativeSnapshotV1(BaseModel):
                 "performance and dimension report narratives require a data view binding"
             )
         if self.placement in {"executive", "governance"} and self.data_view_ids:
-            raise ValueError(
-                "executive and governance report narratives may not bind data views"
-            )
+            raise ValueError("executive and governance report narratives may not bind data views")
         return self
 
 
@@ -107,9 +105,7 @@ class ReportSnapshot(BaseModel):
             return self
         raw_citations = self.source_snapshot.get("citations")
         if not isinstance(raw_citations, list):
-            raise ValueError(
-                "report narratives require the frozen Citation-to-Evidence catalog"
-            )
+            raise ValueError("report narratives require the frozen Citation-to-Evidence catalog")
         evidence_by_citation = {
             item.get("citation_id"): item.get("evidence_id")
             for item in raw_citations
@@ -124,8 +120,7 @@ class ReportSnapshot(BaseModel):
             narrative_ids.add(narrative.narrative_id)
             resolved = tuple(
                 dict.fromkeys(
-                    evidence_by_citation.get(citation_id)
-                    for citation_id in narrative.citation_ids
+                    evidence_by_citation.get(citation_id) for citation_id in narrative.citation_ids
                 )
             )
             if None in resolved or set(resolved) != set(narrative.evidence_ids):

@@ -2,6 +2,8 @@
 
 from datetime import date
 
+import pytest
+
 from app.application.answer_service import AnswerService
 from app.application.retrieval_service import RetrievalService
 from app.domain.db.models import DbResultDTO
@@ -110,6 +112,156 @@ def test_planner_excludes_disabled_file_facts_and_vectors_without_deleting_them(
     assert pack.items == []
     assert store.list_by_file(_COLLECTION, "f1")
     assert repo.all("kb1")
+
+
+def test_planner_rechecks_live_document_availability_for_enabled_vector_hits():
+    store = InMemoryVectorStore()
+    store.upsert(
+        _COLLECTION,
+        [
+            VectorRecord(
+                id="still-enabled-after-tombstone",
+                text="tombstoned document must not remain queryable",
+                metadata={"kb_id": "kb1", "file_id": "f1", "enabled": True},
+            ),
+            VectorRecord(
+                id="available",
+                text="available document remains queryable",
+                metadata={"kb_id": "kb1", "file_id": "f2", "enabled": True},
+            ),
+            VectorRecord(
+                id="invalid-identity-type",
+                text="numeric document identity must fail closed",
+                metadata={"kb_id": "kb1", "file_id": 123, "enabled": True},
+            ),
+        ],
+    )
+    planner = RetrievalPlanner(
+        InMemoryTableFactRepository(),
+        store,
+        collection=_COLLECTION,
+        is_file_enabled=lambda kb_id, file_id: kb_id == "kb1" and file_id in {"f2", "123"},
+    )
+
+    pack = planner.plan("document queryable", "kb1", top_k=10)
+
+    assert {item.file_id for item in pack.items} == {"f2"}
+    assert store.list_by_file(_COLLECTION, "f1")
+
+
+def test_planner_requires_nonblank_identity_and_literal_true_availability():
+    store = InMemoryVectorStore()
+    store.upsert(
+        _COLLECTION,
+        [
+            VectorRecord(
+                id="blank-file-id",
+                text="blank identity must never reach the live guard",
+                metadata={"kb_id": "kb1", "file_id": "   ", "enabled": True},
+            ),
+            VectorRecord(
+                id="truthy-not-bool",
+                text="truthy non-boolean guard result must fail closed",
+                metadata={"kb_id": "kb1", "file_id": "f1", "enabled": True},
+            ),
+            VectorRecord(
+                id="available",
+                text="identity guard literal boolean true remains available",
+                metadata={"kb_id": "kb1", "file_id": "f2", "enabled": True},
+            ),
+        ],
+    )
+    seen: list[str] = []
+
+    def availability(_kb_id: str, file_id: str) -> bool:
+        seen.append(file_id)
+        if file_id == "f1":
+            return 1  # type: ignore[return-value]
+        return file_id == "f2"
+
+    planner = RetrievalPlanner(
+        InMemoryTableFactRepository(),
+        store,
+        collection=_COLLECTION,
+        is_file_enabled=availability,
+    )
+
+    pack = planner.plan("identity guard", "kb1", top_k=10)
+
+    assert {item.file_id for item in pack.items} == {"f2"}
+    assert set(seen) == {"f1", "f2"}
+
+
+def test_table_fact_availability_also_requires_nonblank_identity_and_literal_true():
+    repo = InMemoryTableFactRepository()
+    repo.add_many(
+        [
+            _fact("r1", "Guarded Company", "MODEL-1"),
+            _fact("r2", "Guarded Company", "MODEL-2").model_copy(update={"file_id": "   "}),
+        ]
+    )
+    seen: list[str] = []
+
+    def truthy_not_bool(_kb_id: str, file_id: str) -> bool:
+        seen.append(file_id)
+        return 1  # type: ignore[return-value]
+
+    planner = RetrievalPlanner(
+        repo,
+        InMemoryVectorStore(),
+        collection=_COLLECTION,
+        is_file_enabled=truthy_not_bool,
+    )
+
+    pack = planner.plan("model", "kb1", company="Guarded Company")
+
+    assert pack.table_fact_hits == 0
+    assert pack.items == []
+    assert seen == ["f1"]
+
+
+def test_planner_propagates_live_availability_failure_without_returning_vectors():
+    store = InMemoryVectorStore()
+    store.upsert(
+        _COLLECTION,
+        [
+            VectorRecord(
+                id="candidate",
+                text="candidate must not survive a state-store outage",
+                metadata={"kb_id": "kb1", "file_id": "f1", "enabled": True},
+            )
+        ],
+    )
+    planner = RetrievalPlanner(
+        InMemoryTableFactRepository(),
+        store,
+        collection=_COLLECTION,
+        is_file_enabled=lambda _kb_id, _file_id: (_ for _ in ()).throw(
+            RuntimeError("state unavailable")
+        ),
+    )
+
+    with pytest.raises(RuntimeError, match="state unavailable"):
+        planner.plan("candidate", "kb1")
+
+
+def test_planner_denies_cross_kb_table_fact_from_misbehaving_repository():
+    fact = _fact("r1", "Other KB Company", "LEAK").model_copy(
+        update={"kb_id": "kb-other", "file_id": "other-file"}
+    )
+    planner = RetrievalPlanner(
+        _CrossKbFactRepository(fact),
+        InMemoryVectorStore(),
+        collection=_COLLECTION,
+        is_file_enabled=lambda _kb_id, _file_id: True,
+    )
+
+    explicit = planner.plan("model", "kb1", company="Other KB Company")
+    detected = planner.plan("Other KB Company model", "kb1")
+
+    assert explicit.items == []
+    assert detected.detected_company is None
+    assert detected.items == []
 
 
 def test_answer_service_extractive_grounds_in_evidence():
@@ -339,3 +491,17 @@ class _CapturingPlanner:
     def plan(self, _query, _kb_id, *, company=None, top_k=5):
         self.seen_top_k = top_k
         return _planner().plan("新创碳谷生产什么型号?", "kb1", company=company, top_k=top_k)
+
+
+class _CrossKbFactRepository(InMemoryTableFactRepository):
+    def __init__(self, fact: TableFact) -> None:
+        super().__init__()
+        self._fact = fact
+
+    def query_by_company(self, kb_id: str, company: str) -> list[TableFact]:
+        del kb_id, company
+        return [self._fact]
+
+    def all(self, kb_id: str) -> list[TableFact]:
+        del kb_id
+        return [self._fact]

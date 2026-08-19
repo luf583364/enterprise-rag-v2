@@ -19,6 +19,8 @@ export interface ChatRequest {
   kb_id?: string | null;
   resource_scope_mode?: ResourceScopeMode | null;
   resource_ids?: string[];
+  /** Opaque actor/session-bound references returned by POST /api/chat/attachments. */
+  attachment_refs?: string[];
   collection_name?: string | null;
   history?: ChatTurn[];
   stream?: boolean;

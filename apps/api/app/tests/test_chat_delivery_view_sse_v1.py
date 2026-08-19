@@ -39,9 +39,9 @@ def _report_view():
         request,
         snapshot,
     )
-    return DeterministicAnswerViewProjectorV1(
-        report_runtime_enabled=True
-    ).project(result, output, snapshot, catalog)
+    return DeterministicAnswerViewProjectorV1(report_runtime_enabled=True).project(
+        result, output, snapshot, catalog
+    )
 
 
 def test_answer_view_is_published_once_after_legacy_text_and_before_done() -> None:
@@ -207,11 +207,7 @@ def test_report_view_is_promoted_only_after_snapshot_is_persisted(monkeypatch) -
     assert published.artifacts[0].snapshot_ref.artifact_hash == "b" * 64
     assert set(published.artifacts[0].available_formats) == {"html", "xlsx", "csv"}
     actions = next(block for block in published.blocks if block.kind == "actions")
-    assert all(
-        action.enabled
-        for action in actions.actions
-        if action.action_type != "export_pdf"
-    )
+    assert all(action.enabled for action in actions.actions if action.action_type != "export_pdf")
     assert not next(
         action for action in actions.actions if action.action_type == "export_pdf"
     ).enabled
@@ -252,9 +248,7 @@ def test_report_store_failure_degrades_artifact_without_breaking_answer(monkeypa
         action for action in actions.actions if action.action_type == "view_evidence"
     ).enabled
     assert all(
-        not action.enabled
-        for action in actions.actions
-        if action.action_type != "view_evidence"
+        not action.enabled for action in actions.actions if action.action_type != "view_evidence"
     )
 
 
@@ -289,9 +283,7 @@ def test_report_ready_view_exposes_pdf_only_when_pdf_runtime_is_enabled(monkeypa
 
     assert "pdf" in published.artifacts[0].available_formats
     actions = next(block for block in published.blocks if block.kind == "actions")
-    assert next(
-        action for action in actions.actions if action.action_type == "export_pdf"
-    ).enabled
+    assert next(action for action in actions.actions if action.action_type == "export_pdf").enabled
 
 
 def _principal(view):

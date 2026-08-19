@@ -41,9 +41,7 @@ class _AuthenticatedSmokeHandler(BaseHTTPRequestHandler):
             self._write_json(200, {"status": "ok"})
             return
         if self.path.endswith("/memory-capability"):
-            session_id = self.path.removeprefix("/api/sessions/").removesuffix(
-                "/memory-capability"
-            )
+            session_id = self.path.removeprefix("/api/sessions/").removesuffix("/memory-capability")
             if session_id not in self.created_sessions:
                 self._write_json(404, {"detail": "session not found"})
                 return

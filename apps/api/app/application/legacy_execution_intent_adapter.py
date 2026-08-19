@@ -174,9 +174,7 @@ class LegacyExecutionIntentAdapter:
             or plan_resources.document_ids
             or plan_resources.attachment_refs
         )
-        direct_answer_reason = (
-            ("DIRECT_ANSWER_NO_TOOLS",) if direct_answer_requested else ()
-        )
+        direct_answer_reason = ("DIRECT_ANSWER_NO_TOOLS",) if direct_answer_requested else ()
         return LegacyExecutionIntent(
             route=route,
             route_plan_id=validated.route_plan_id,

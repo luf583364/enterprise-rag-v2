@@ -63,9 +63,7 @@ class SqliteReportStore:
                 session.commit()
             except IntegrityError as exc:
                 session.rollback()
-                raise ValueError(
-                    f"report snapshot already exists: {snapshot.report_id}"
-                ) from exc
+                raise ValueError(f"report snapshot already exists: {snapshot.report_id}") from exc
         return snapshot
 
     def get_snapshot(self, report_id: str) -> ReportSnapshot | None:

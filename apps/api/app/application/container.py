@@ -65,6 +65,7 @@ from app.infrastructure.embedding.factory import build_embedding_provider
 from app.infrastructure.embedding.base import EmbeddingError, embedding_fingerprint
 from app.infrastructure.db.factory import build_sql_executor
 from app.infrastructure.llm.factory import (
+    build_knowledge_base_rerank_generator,
     build_llm_generator,
     build_query_rewriter,
     build_question_decomposer,
@@ -78,6 +79,7 @@ from app.infrastructure.storage.file_store import FileStore
 from app.infrastructure.vector.memory_store import InMemoryVectorStore
 
 _COLLECTION = "kb_default"
+_UNCONFIGURED_EMBEDDING_FINGERPRINT = "embedding-provider-unconfigured.v1"
 
 
 def make_state_session_factory(database_url: str):
@@ -188,6 +190,54 @@ def validate_query_routing_runtime_dependencies(
     persistence_backend: str,
 ) -> None:
     """Fail before provider construction when a QR rollout combination is unsafe."""
+
+    if flags.chat_attachments_v1:
+        attachment_requirements = {
+            "chat_api": flags.chat_api,
+            "query_envelope_v1": flags.query_envelope_v1,
+            "server_session_memory": flags.server_session_memory,
+        }
+        missing = sorted(name for name, enabled in attachment_requirements.items() if not enabled)
+        if persistence_backend != "sqlite":
+            missing.append("sqlite_persistence")
+        if missing:
+            raise RuntimeError(
+                "chat attachments missing dependencies: " + ",".join(sorted(missing))
+            )
+
+    if flags.knowledge_base_semantic_routing_v1:
+        semantic_requirements = {
+            "authorized_resource_routing": flags.authorized_resource_routing,
+            "knowledge_base_release_pipeline": flags.knowledge_base_release_pipeline,
+            "knowledge_base_snapshot_pinning": flags.knowledge_base_snapshot_pinning,
+        }
+        missing = sorted(name for name, enabled in semantic_requirements.items() if not enabled)
+        if missing:
+            raise RuntimeError(
+                "knowledge base semantic routing missing dependencies: " + ",".join(missing)
+            )
+
+    if flags.knowledge_base_snapshot_pinning:
+        if persistence_backend != "sqlite":
+            raise RuntimeError("knowledge base snapshot pinning requires SQLite persistence")
+        snapshot_requirements = {
+            "authorized_resource_routing": flags.authorized_resource_routing,
+            "authorized_scope_grant": flags.authorized_scope_grant,
+            "dynamic_kb_scope_catalog": flags.dynamic_kb_scope_catalog,
+            "goal_routing_v1": flags.goal_routing_v1,
+            "knowledge_base_release_pipeline": flags.knowledge_base_release_pipeline,
+            "document_rag_primary_v1": flags.document_rag_primary_v1,
+            "query_envelope_v1": flags.query_envelope_v1,
+            "route_plan_v1": flags.route_plan_v1,
+        }
+        missing = sorted(name for name, enabled in snapshot_requirements.items() if not enabled)
+        if missing:
+            raise RuntimeError(
+                "knowledge base snapshot pinning missing dependencies: " + ",".join(missing)
+            )
+
+    if flags.knowledge_base_release_pipeline and persistence_backend != "sqlite":
+        raise RuntimeError("knowledge base release pipeline requires SQLite persistence")
 
     if flags.document_rag_primary_v1:
         primary_requirements = {
@@ -328,12 +378,28 @@ class Container:
         self.observability_sink = build_observability_sink(settings)
         self.embedding_provider = build_embedding_provider(settings, app_config)
         self.embedding_fingerprint = embedding_fingerprint(self.embedding_provider)
+        self.knowledge_base_workflow_embedding_fingerprint = (
+            self.embedding_fingerprint or _UNCONFIGURED_EMBEDDING_FINGERPRINT
+        )
         self.embedding_required = bool(app_config.embedding.get("require_provider", False)) and (
             settings.app_env != "test"
         )
         self.parser_router = build_parser_router(settings)
         self.file_store = FileStore()
         self.secret_provider = EnvSecretProvider()
+        self.chat_attachment_store = None
+        self.chat_attachment_service = None
+        if settings.flags.chat_attachments_v1:
+            from app.application.chat_attachment_service import ChatAttachmentService
+            from app.infrastructure.storage.chat_attachment_store import (
+                FileChatAttachmentStore,
+            )
+
+            self.chat_attachment_store = FileChatAttachmentStore()
+            self.chat_attachment_service = ChatAttachmentService(
+                store=self.chat_attachment_store,
+                parser_router=self.parser_router,
+            )
 
         # P0-1 (plan doc): persistence_backend=sqlite swaps EVERY app-state
         # store to the durable implementations behind unchanged interfaces —
@@ -382,6 +448,115 @@ class Container:
             self.badcase_store = BadCaseStore()
             self.jobs = InMemoryIngestionJobStore()
             self.file_quality_stats = {}
+
+        self.knowledge_base_release_pipeline_enabled = bool(
+            settings.flags.knowledge_base_release_pipeline
+        )
+        self.knowledge_base_change_store = None
+        self.knowledge_base_change_service = None
+        self.knowledge_base_version_store = None
+        self.knowledge_base_candidate_artifact_reader = None
+        self.knowledge_base_candidate_index_builder = None
+        self.knowledge_base_profile_index_artifact_store = None
+        self.knowledge_base_profile_index_builder = None
+        self.knowledge_base_release_builder = None
+        self.knowledge_base_workflow_authorizer = None
+        self.knowledge_base_release_validator = None
+        self.knowledge_base_release_service = None
+        self.knowledge_base_legacy_import_service = None
+        self.knowledge_base_operations_service = None
+        if self.knowledge_base_release_pipeline_enabled:
+            if session_factory is None:
+                raise RuntimeError("knowledge base release pipeline requires SQLite persistence")
+            from app.application.knowledge_base_change_service import (
+                KnowledgeBaseChangeService,
+            )
+            from app.application.index_rebuild_service import (
+                FileSystemKnowledgeBaseCandidateIndexArtifactStore,
+                default_knowledge_base_candidate_artifact_root,
+            )
+            from app.application.knowledge_base_operations_service import (
+                KnowledgeBaseOperationsService,
+                RegistryIdentityKnowledgeBaseReleaseAuthorizer,
+                RegistryKnowledgeBaseOperationsAuthorizer,
+            )
+            from app.application.knowledge_base_profile_index_artifact_store import (
+                FileSystemProfileIndexArtifactStore,
+            )
+            from app.application.knowledge_base_profile_index_builder import (
+                KnowledgeBaseProfileIndexBuilder,
+            )
+            from app.application.knowledge_base_release_service import (
+                KnowledgeBaseReleaseService,
+            )
+            from app.application.knowledge_base_baseline_service import (
+                KnowledgeBaseBaselineService,
+            )
+            from app.application.knowledge_base_release_builder import (
+                KnowledgeBaseReleaseBuilder,
+            )
+            from app.application.knowledge_base_release_validator import (
+                KnowledgeBaseReleaseValidator,
+            )
+            from app.infrastructure.persistence.identity_store import IdentityStore
+            from app.infrastructure.persistence.sqlite_knowledge_base_change_store import (
+                SqliteKnowledgeBaseChangeStore,
+            )
+            from app.infrastructure.persistence.sqlite_knowledge_base_baseline_source import (
+                SqliteLegacyKnowledgeBaseBaselineSource,
+            )
+            from app.infrastructure.persistence.sqlite_knowledge_base_version_store import (
+                SqliteKnowledgeBaseVersionStore,
+            )
+
+            self.knowledge_base_change_store = SqliteKnowledgeBaseChangeStore(session_factory)
+            self.knowledge_base_change_service = KnowledgeBaseChangeService(
+                self.knowledge_base_change_store,
+                self.file_store,
+                id_factory=lambda: uuid4().hex,
+                retention_days=360,
+            )
+            self.knowledge_base_version_store = SqliteKnowledgeBaseVersionStore(session_factory)
+            self.knowledge_base_legacy_import_service = KnowledgeBaseBaselineService(
+                source=SqliteLegacyKnowledgeBaseBaselineSource(session_factory, self.file_store),
+                blobs=self.file_store,
+                store=self.knowledge_base_version_store,
+                now=lambda: datetime.now(UTC),
+            )
+            self.knowledge_base_candidate_artifact_reader = (
+                FileSystemKnowledgeBaseCandidateIndexArtifactStore(
+                    default_knowledge_base_candidate_artifact_root(),
+                    vector_store=self.vector_store,
+                )
+            )
+            self.knowledge_base_profile_index_artifact_store = FileSystemProfileIndexArtifactStore()
+            self.knowledge_base_profile_index_builder = KnowledgeBaseProfileIndexBuilder(
+                store=self.knowledge_base_version_store,
+                publisher=self.knowledge_base_profile_index_artifact_store,
+                embedding_provider=self.embedding_provider,
+                now=lambda: datetime.now(UTC),
+            )
+            self.knowledge_base_release_validator = KnowledgeBaseReleaseValidator(
+                store=self.knowledge_base_version_store,
+                artifact_inspector=self.knowledge_base_candidate_artifact_reader,
+                profile_artifact_inspector=self.knowledge_base_profile_index_artifact_store,
+            )
+            release_authorizer = RegistryIdentityKnowledgeBaseReleaseAuthorizer(
+                registry=self.kb_registry,
+                identities=IdentityStore(session_factory),
+            )
+            self.knowledge_base_workflow_authorizer = release_authorizer
+            self.knowledge_base_release_service = KnowledgeBaseReleaseService(
+                store=self.knowledge_base_version_store,
+                validator=self.knowledge_base_release_validator,
+                authorizer=release_authorizer,
+            )
+            self.knowledge_base_release_builder = KnowledgeBaseReleaseBuilder(
+                store=self.knowledge_base_version_store,
+                validator=self.knowledge_base_release_validator,
+                now=lambda: datetime.now(UTC),
+                id_factory=lambda prefix: f"{prefix}-{uuid4().hex}",
+            )
 
         self._replay_store = None
         self.replay_capture_service = None
@@ -451,13 +626,82 @@ class Container:
             settings.persistence_backend, settings.database_url, session_factory
         )
         self.mapping_resolution = MappingResolutionService(self.mapping_registry, self.review_store)
+
+        # Batch 5: capture one immutable KB Release catalog after ScopeGrant and
+        # resolve only the artifact versions carried by that request snapshot.
+        # Flag-off leaves every legacy dependency unconstructed and preserves
+        # the existing active-index resolution path.
+        self.knowledge_base_snapshot_pinning_enabled = bool(
+            settings.flags.knowledge_base_snapshot_pinning
+        )
+        self.authorized_knowledge_base_snapshot_source = None
+        self.authorized_knowledge_base_snapshot_service = None
+        self.knowledge_base_snapshot_artifact_resolver = None
+        self.knowledge_base_access_guard = None
+        self.knowledge_base_evidence_membership_verifier = None
+        self.server_citation_catalog_store = None
+        if self.knowledge_base_snapshot_pinning_enabled:
+            if session_factory is None:
+                raise RuntimeError("knowledge base snapshot pinning requires SQLite persistence")
+            from app.application.authorized_knowledge_base_snapshot_service import (
+                AuthorizedKnowledgeBaseSnapshotService,
+            )
+            from app.application.knowledge_base_snapshot_artifact_resolver import (
+                DescriptorKnowledgeBaseSnapshotArtifactResolver,
+            )
+            from app.infrastructure.persistence.sqlite_authorized_knowledge_base_snapshot_source import (
+                SqliteAuthorizedKnowledgeBaseSnapshotSource,
+            )
+            from app.application.knowledge_base_access_guard import (
+                LateBoundKnowledgeBaseAccessGuard,
+            )
+            from app.application.knowledge_base_evidence_membership import (
+                ExactKnowledgeBaseEvidenceMembershipVerifier,
+            )
+            from app.infrastructure.persistence.sqlite_server_citation_catalog_store import (
+                SqliteServerCitationCatalogStore,
+            )
+
+            self.authorized_knowledge_base_snapshot_source = (
+                SqliteAuthorizedKnowledgeBaseSnapshotSource(session_factory)
+            )
+            self.authorized_knowledge_base_snapshot_service = (
+                AuthorizedKnowledgeBaseSnapshotService(
+                    self.authorized_knowledge_base_snapshot_source,
+                    clock=lambda: datetime.now(UTC),
+                )
+            )
+            if (
+                self.knowledge_base_version_store is None
+                or self.knowledge_base_candidate_artifact_reader is None
+            ):
+                raise RuntimeError("knowledge base snapshot dependencies are unavailable")
+            self.knowledge_base_snapshot_artifact_resolver = (
+                DescriptorKnowledgeBaseSnapshotArtifactResolver(
+                    self.knowledge_base_candidate_artifact_reader,
+                    self.knowledge_base_version_store,
+                )
+            )
+            self.knowledge_base_evidence_membership_verifier = (
+                ExactKnowledgeBaseEvidenceMembershipVerifier(
+                    version_reader=self.knowledge_base_version_store,
+                    artifact_resolver=self.knowledge_base_snapshot_artifact_resolver,
+                )
+            )
+            self.knowledge_base_access_guard = LateBoundKnowledgeBaseAccessGuard()
+            self.server_citation_catalog_store = SqliteServerCitationCatalogStore(session_factory)
         self.retrieval_planner = RetrievalPlanner(
             self.table_fact_repo,
             self.vector_store,
             collection=_COLLECTION,
-            index_binding_resolver=self.retrieval_index_binding_for_kb,
-            is_file_enabled=lambda kb_id, file_id: self.file_store.is_enabled(kb_id, file_id),
+            index_binding_resolver=(
+                None
+                if self.knowledge_base_snapshot_pinning_enabled
+                else self.retrieval_index_binding_for_kb
+            ),
+            is_file_enabled=self.document_available,
             identifier_hybrid_enabled=settings.flags.identifier_hybrid_retrieval,
+            require_pinned_artifacts=self.knowledge_base_snapshot_pinning_enabled,
         )
         self.collection = _COLLECTION
         # Reranker (retrieval.reranker config): built when enabled + model
@@ -481,6 +725,10 @@ class Container:
             min_evidence_score=float(app_config.retrieval.get("min_evidence_score") or 0.0),
             embedding_fingerprint=self.embedding_fingerprint,
             identifier_hybrid_enabled=settings.flags.identifier_hybrid_retrieval,
+            knowledge_base_artifact_resolver=self.knowledge_base_snapshot_artifact_resolver,
+            knowledge_base_access_guard=self.knowledge_base_access_guard,
+            require_knowledge_base_access_guard=self.knowledge_base_snapshot_pinning_enabled,
+            clock=lambda: datetime.now(UTC),
         )
         self.generator = build_llm_generator(settings, app_config)
         agent_run_registry_path = Path(
@@ -503,13 +751,36 @@ class Container:
             if settings.flags.dynamic_kb_scope_catalog
             else StaticScopeRegistryProvider(self.agent_run_registry)
         )
-        self.entity_registry_store, self.scope_registry_provider = (
-            build_entity_registry_runtime(
-                enabled=settings.flags.entity_registry_v1,
-                base_provider=base_scope_registry_provider,
-                session_factory=session_factory,
-            )
+        self.entity_registry_store, self.scope_registry_provider = build_entity_registry_runtime(
+            enabled=settings.flags.entity_registry_v1,
+            base_provider=base_scope_registry_provider,
+            session_factory=session_factory,
         )
+        if self.knowledge_base_snapshot_pinning_enabled:
+            if (
+                self.knowledge_base_access_guard is None
+                or self.knowledge_base_evidence_membership_verifier is None
+                or self.knowledge_base_change_store is None
+                or session_factory is None
+            ):
+                raise RuntimeError("knowledge base real-time access guard dependencies missing")
+            from app.application.knowledge_base_access_guard import (
+                DefaultKnowledgeBaseAccessGuard,
+                ScopeRegistryCurrentKnowledgeBaseAuthorizationReader,
+            )
+            from app.infrastructure.persistence.identity_store import IdentityStore
+
+            self.knowledge_base_access_guard.bind(
+                DefaultKnowledgeBaseAccessGuard(
+                    authorization_reader=ScopeRegistryCurrentKnowledgeBaseAuthorizationReader(
+                        registry_provider=self.scope_registry_provider,
+                        identity_reader=IdentityStore(session_factory),
+                        clock=lambda: datetime.now(UTC),
+                    ),
+                    document_state_reader=self.knowledge_base_change_store,
+                    require_identity_session=True,
+                )
+            )
         self.entity_registry_service = build_entity_registry_admin_service(
             enabled=settings.flags.entity_registry_v1,
             store=self.entity_registry_store,
@@ -517,11 +788,7 @@ class Container:
         )
         self.entity_execution_filter_compiler = build_entity_execution_filter_runtime(
             enabled=settings.flags.entity_registry_v1,
-            snapshots=(
-                self.scope_registry_provider
-                if settings.flags.entity_registry_v1
-                else None
-            ),
+            snapshots=(self.scope_registry_provider if settings.flags.entity_registry_v1 else None),
         )
         goal_registry_path = Path(app_config.goal_registry.registry_path)
         if not goal_registry_path.is_absolute():
@@ -595,27 +862,64 @@ class Container:
                 analysis_directive_enabled=settings.flags.analysis_directive_v1,
             )
         self.authorized_resource_routing_service = None
+        self.knowledge_base_semantic_selector = None
+        self.knowledge_base_reranker = None
+        if settings.flags.knowledge_base_semantic_routing_v1:
+            from app.application.knowledge_base_profile_semantic_index import (
+                FileSystemKnowledgeBaseProfileSemanticIndex,
+            )
+            from app.application.knowledge_base_reranker import (
+                StructuredKnowledgeBaseReranker,
+            )
+            from app.application.knowledge_base_semantic_selector import (
+                KnowledgeBaseSemanticSelector,
+            )
+
+            if (
+                self.knowledge_base_profile_index_artifact_store is not None
+                and self.embedding_provider is not None
+            ):
+                self.knowledge_base_semantic_selector = KnowledgeBaseSemanticSelector(
+                    FileSystemKnowledgeBaseProfileSemanticIndex(
+                        artifact_store=self.knowledge_base_profile_index_artifact_store,
+                        embedding_provider=self.embedding_provider,
+                    )
+                )
+            rerank_generator = build_knowledge_base_rerank_generator(settings, app_config)
+            if rerank_generator is not None:
+                self.knowledge_base_reranker = StructuredKnowledgeBaseReranker(rerank_generator)
         if settings.flags.authorized_resource_routing:
             from app.application.authorized_resource_routing_service import (
                 AuthorizedResourceRoutingService,
             )
 
-            self.authorized_resource_routing_service = AuthorizedResourceRoutingService(
-                registry_provider=self.scope_registry_provider,
-                knowledge_bases=self.kb_registry.list,
-                release_id=self.release_id or "unreleased",
-                index_version_for_kb=lambda kb_id: (
-                    self.retrieval_index_binding_for_kb(kb_id).index_version
-                    or "unavailable"
-                ),
-                # Legacy active collections are intentionally queryable with an
-                # unset EvidencePack.index_version. Document Primary must not
-                # reinterpret that supported compatibility contract as an
-                # unavailable resource; authorization and retrieval remain
-                # bound to the selected KB IDs and release provenance.
-                require_active_index_versions=False,
-                clock=lambda: datetime.now(UTC),
-            )
+            if self.knowledge_base_snapshot_pinning_enabled:
+                self.authorized_resource_routing_service = AuthorizedResourceRoutingService(
+                    registry_provider=self.scope_registry_provider,
+                    release_id=self.release_id or "unreleased",
+                    snapshot_service=self.authorized_knowledge_base_snapshot_service,
+                    snapshot_pinning_enabled=True,
+                    clock=lambda: datetime.now(UTC),
+                    semantic_routing_enabled=(settings.flags.knowledge_base_semantic_routing_v1),
+                    semantic_selector=self.knowledge_base_semantic_selector,
+                    reranker=self.knowledge_base_reranker,
+                )
+            else:
+                self.authorized_resource_routing_service = AuthorizedResourceRoutingService(
+                    registry_provider=self.scope_registry_provider,
+                    knowledge_bases=self.kb_registry.list,
+                    release_id=self.release_id or "unreleased",
+                    index_version_for_kb=lambda kb_id: (
+                        self.retrieval_index_binding_for_kb(kb_id).index_version or "unavailable"
+                    ),
+                    # Legacy active collections are intentionally queryable with an
+                    # unset EvidencePack.index_version. Document Primary must not
+                    # reinterpret that supported compatibility contract as an
+                    # unavailable resource; authorization and retrieval remain
+                    # bound to the selected KB IDs and release provenance.
+                    require_active_index_versions=False,
+                    clock=lambda: datetime.now(UTC),
+                )
         self.legacy_execution_intent_adapter = None
         if settings.flags.route_plan_v1:
             from app.application.legacy_execution_intent_adapter import (
@@ -728,15 +1032,19 @@ class Container:
                 DocumentRagPrimaryRuntime,
             )
 
-            primary_execution_evidence = (
-                build_document_rag_execution_evidence_runtime(
-                    evidence_assembler=self.evidence_ingress,
-                    registry=self.agent_run_registry,
-                    runtime_data_profile_id=str(
-                        app_config.analytics.get("source_profile") or "smoke"
-                    ),
-                    observability_sink=self.observability_sink,
-                )
+            primary_execution_evidence = build_document_rag_execution_evidence_runtime(
+                evidence_assembler=self.evidence_ingress,
+                registry=self.agent_run_registry,
+                runtime_data_profile_id=str(app_config.analytics.get("source_profile") or "smoke"),
+                observability_sink=self.observability_sink,
+                knowledge_base_access_guard=self.knowledge_base_access_guard,
+                require_knowledge_base_access_guard=self.knowledge_base_snapshot_pinning_enabled,
+                knowledge_base_evidence_membership_verifier=(
+                    self.knowledge_base_evidence_membership_verifier
+                ),
+                require_knowledge_base_evidence_membership=(
+                    self.knowledge_base_snapshot_pinning_enabled
+                ),
             )
             primary_analysis = AnalysisPassiveShadow(
                 execution_evidence_shadow=primary_execution_evidence,
@@ -749,12 +1057,14 @@ class Container:
                         projector=DeterministicAnswerViewProjectorV1(
                             report_runtime_enabled=settings.flags.governed_report_narratives_v1
                         ),
+                        require_knowledge_base_lineage=self.knowledge_base_snapshot_pinning_enabled,
                     ),
                 ),
+                knowledge_base_access_guard=self.knowledge_base_access_guard,
+                require_knowledge_base_access_guard=self.knowledge_base_snapshot_pinning_enabled,
+                server_citation_catalog_store=self.server_citation_catalog_store,
             )
-            self.document_rag_primary_runtime = DocumentRagPrimaryRuntime(
-                primary_analysis
-            )
+            self.document_rag_primary_runtime = DocumentRagPrimaryRuntime(primary_analysis)
         self.evidence_sufficiency_judge = EvidenceSufficiencyJudge()
         self.delta_replanner = DeltaReplanner()
         self.claim_builder = ClaimBuilder()
@@ -804,6 +1114,86 @@ class Container:
             markdown_chunk_target_chars=settings.markdown_chunk_target_chars,
             markdown_chunk_overlap_chars=settings.markdown_chunk_overlap_chars,
         )
+        if self.knowledge_base_release_pipeline_enabled:
+            from app.application.index_rebuild_service import KnowledgeBaseCandidateIndexBuilder
+
+            if (
+                self.knowledge_base_version_store is None
+                or self.knowledge_base_candidate_artifact_reader is None
+                or self.knowledge_base_workflow_authorizer is None
+                or self.knowledge_base_release_builder is None
+            ):
+                raise RuntimeError("knowledge base release workflow dependencies are unavailable")
+            self.knowledge_base_candidate_index_builder = KnowledgeBaseCandidateIndexBuilder(
+                version_store=self.knowledge_base_version_store,
+                blob_store=self.file_store,
+                ingestion_service=self.ingestion_service,
+                vector_store=self.vector_store,
+                artifact_store=self.knowledge_base_candidate_artifact_reader,
+                id_factory=lambda prefix: f"{prefix}-{uuid4().hex}",
+                embedding_fingerprint=self.knowledge_base_workflow_embedding_fingerprint,
+                clock=lambda: datetime.now(UTC),
+            )
+            self.knowledge_base_operations_service = KnowledgeBaseOperationsService(
+                change_store=self.knowledge_base_change_store,
+                release_store=self.knowledge_base_version_store,
+                release_service=self.knowledge_base_release_service,
+                release_validator=self.knowledge_base_release_validator,
+                authorizer=RegistryKnowledgeBaseOperationsAuthorizer(self.kb_registry),
+                profile_index_builder=self.knowledge_base_profile_index_builder,
+                profile_index_authorizer=self.knowledge_base_workflow_authorizer,
+                profile_index_embedding_fingerprint=(
+                    self.knowledge_base_workflow_embedding_fingerprint
+                ),
+                workflow_registry=self.kb_registry,
+                workflow_authorizer=self.knowledge_base_workflow_authorizer,
+                profile_workflow=self.knowledge_base_version_store,
+                candidate_index_builder=self.knowledge_base_candidate_index_builder,
+                release_builder=self.knowledge_base_release_builder,
+                legacy_baseline_importer=self.knowledge_base_legacy_import_service,
+                document_artifact_reader=self.knowledge_base_candidate_artifact_reader,
+                id_factory=lambda: uuid4().hex,
+            )
+
+    def document_available(self, kb_id: str, document_id: str) -> bool:
+        """Apply one live document-state predicate to every retrieval backend."""
+
+        if (
+            not isinstance(kb_id, str)
+            or not kb_id.strip()
+            or not isinstance(document_id, str)
+            or not document_id.strip()
+        ):
+            return False
+        if not self.knowledge_base_release_pipeline_enabled:
+            return self.file_store.is_enabled(kb_id, document_id)
+        store = self.knowledge_base_change_store
+        if store is None:
+            return False
+        try:
+            access = store.inspect_document_admission_state(kb_id, document_id)
+            if (
+                getattr(access, "kb_id", None) != kb_id
+                or getattr(access, "document_id", None) != document_id
+            ):
+                return False
+            migration_state = access.migration_state
+            if migration_state not in {"legacy", "release_v1"}:
+                return False
+            kb_available = access.kb_status == "active" and not access.kb_emergency_disabled
+            if not kb_available:
+                return False
+            document_available = (
+                access.document_status == "active" and not access.document_emergency_disabled
+            )
+            if migration_state == "release_v1":
+                return document_available
+            legacy_enabled = self.file_store.is_enabled(kb_id, document_id)
+            if access.document_status == "missing":
+                return legacy_enabled
+            return legacy_enabled and document_available
+        except Exception:
+            return False
 
     def retrieval_index_binding_for_kb(
         self,
@@ -895,6 +1285,10 @@ def build_document_rag_execution_evidence_runtime(
     registry: AgentRunRegistry,
     runtime_data_profile_id: str,
     observability_sink,
+    knowledge_base_access_guard=None,
+    require_knowledge_base_access_guard: bool = False,
+    knowledge_base_evidence_membership_verifier=None,
+    require_knowledge_base_evidence_membership: bool = False,
 ):
     """Build the authoritative document Evidence path without Shadow storage.
 
@@ -919,6 +1313,10 @@ def build_document_rag_execution_evidence_runtime(
         runtime_data_profile_id=profile_id,
         safe_db_slots=(),
         observability_sink=observability_sink,
+        knowledge_base_access_guard=knowledge_base_access_guard,
+        require_knowledge_base_access_guard=require_knowledge_base_access_guard,
+        knowledge_base_evidence_membership_verifier=(knowledge_base_evidence_membership_verifier),
+        require_knowledge_base_evidence_membership=(require_knowledge_base_evidence_membership),
     )
 
 

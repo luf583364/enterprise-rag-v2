@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable
 from datetime import datetime
 from time import perf_counter_ns
 
@@ -17,10 +16,13 @@ from app.application.evidence_citation_catalog_v1 import (
 from app.domain.agent_run.analysis_handoff import AnalysisHandoffResultV2
 from app.domain.agent_run.analysis_output import VerifiedDataViewV1
 from app.domain.agent_run.analysis_verification import AnalysisSnapshotBuildResultV2
-from app.domain.agent_run.answer_view_model import AnswerViewModelV1
 from app.domain.agent_run.delivery_v1 import (
     DeliveryPlanRequestV1,
     DeliveryRequestV1,
+)
+from app.domain.agent_run.delivery_ports import (
+    ServerCatalogConsumerV1,
+    ViewModelConsumerV1,
 )
 from app.domain.agent_run.evidence import GovernedEvidenceBundle
 from app.domain.observability.delivery_shadow import DeliveryShadowProjectionV1
@@ -40,12 +42,14 @@ class DeliveryShadowV1:
         output_adapter: AnalysisOutputAdapterV1 | None = None,
         planner: DeterministicDeliveryPlannerV1 | None = None,
         projector: DeterministicAnswerViewProjectorV1 | None = None,
+        require_knowledge_base_lineage: bool = False,
     ) -> None:
         self._sink = observability_sink
         self._catalog_builder = catalog_builder or EvidenceCitationCatalogBuilderV1()
         self._output_adapter = output_adapter or AnalysisOutputAdapterV1()
         self._planner = planner or DeterministicDeliveryPlannerV1()
         self._projector = projector or DeterministicAnswerViewProjectorV1()
+        self._require_knowledge_base_lineage = require_knowledge_base_lineage
 
     def observe_best_effort(
         self,
@@ -57,7 +61,8 @@ class DeliveryShadowV1:
         locale: str,
         timezone: str,
         observed_at: datetime,
-        view_model_consumer: Callable[[AnswerViewModelV1], AnswerViewModelV1 | None] | None = None,
+        view_model_consumer: ViewModelConsumerV1 | None = None,
+        server_catalog_consumer: ServerCatalogConsumerV1 | None = None,
     ) -> DeliveryShadowProjectionV1:
         started_ns = perf_counter_ns()
         try:
@@ -71,6 +76,7 @@ class DeliveryShadowV1:
                 observed_at=observed_at,
                 started_ns=started_ns,
                 view_model_consumer=view_model_consumer,
+                server_catalog_consumer=server_catalog_consumer,
             )
         except Exception:
             projection = DeliveryShadowProjectionV1(
@@ -92,7 +98,8 @@ class DeliveryShadowV1:
         timezone: str,
         observed_at: datetime,
         started_ns: int,
-        view_model_consumer: Callable[[AnswerViewModelV1], AnswerViewModelV1 | None] | None,
+        view_model_consumer: ViewModelConsumerV1 | None,
+        server_catalog_consumer: ServerCatalogConsumerV1 | None,
     ) -> DeliveryShadowProjectionV1:
         output = self._output_adapter.adapt(
             handoff,
@@ -113,7 +120,13 @@ class DeliveryShadowV1:
                 reason_codes=output.reason_codes,
             )
 
-        catalog = self._catalog_builder.build(evidence)
+        if view_model_consumer is not None and server_catalog_consumer is not None:
+            raise ValueError("Delivery accepts only one view-model consumer")
+        server_catalog = self._catalog_builder.build_server_catalog(
+            evidence,
+            require_knowledge_base_lineage=self._require_knowledge_base_lineage,
+        )
+        catalog = server_catalog.public_catalog
         surface = _delivery_surface(handoff)
         request_fingerprint = {
             "analysis_output_hash": output.content_hash,
@@ -156,9 +169,15 @@ class DeliveryShadowV1:
             snapshot,
             catalog,
         )
-        published_view = (
-            view_model_consumer(view_model) if view_model_consumer is not None else view_model
-        ) or view_model
+        if server_catalog_consumer is not None:
+            consumed_view = server_catalog_consumer(view_model, server_catalog)
+        elif view_model_consumer is not None:
+            consumed_view = view_model_consumer(view_model)
+        else:
+            consumed_view = None
+        if consumed_view is not None and consumed_view != view_model:
+            raise ValueError("Delivery consumer cannot rewrite the governed Answer View")
+        published_view = view_model
         return DeliveryShadowProjectionV1(
             outcome=(
                 "planned_degraded" if plan_result.outcome == "planned_degraded" else "projected"
@@ -218,8 +237,7 @@ def _elapsed_ms(started_ns: int) -> int:
 def _delivery_surface(handoff: AnalysisHandoffResultV2) -> str:
     directive = handoff.analysis_input.directive if handoff.analysis_input is not None else None
     if directive is not None and (
-        directive.analysis_kind == "report"
-        or "report" in directive.requested_output_shapes
+        directive.analysis_kind == "report" or "report" in directive.requested_output_shapes
     ):
         return "artifact"
     return "chat"

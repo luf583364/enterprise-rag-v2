@@ -58,9 +58,7 @@ def test_lossy_known_composite_has_stable_reason_code() -> None:
 def test_direct_answer_ignores_preselected_resources_without_tool_scope() -> None:
     result = _planned_proceed()
     envelope = _env("request-1").model_copy(
-        update={
-            "requested_resources": RequestedResources(knowledge_base_ids=("kb-default",))
-        }
+        update={"requested_resources": RequestedResources(knowledge_base_ids=("kb-default",))}
     )
     goal = GoalSpec(
         goal_id="goal-social",

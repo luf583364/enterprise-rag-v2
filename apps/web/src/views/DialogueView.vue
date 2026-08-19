@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 
 import ChatContainer from "@/components/ChatContainer.vue";
@@ -8,13 +8,30 @@ import ChatEvidencePanel from "@/components/chat-home/ChatEvidencePanel.vue";
 import DialogueComposer from "@/components/dialogue/DialogueComposer.vue";
 import DialogueWorkspaceSettings from "@/components/dialogue/DialogueWorkspaceSettings.vue";
 import { requestAnalyticsCapabilities } from "@/api/business";
+import { uploadChatAttachment } from "@/api/chatAttachments";
 import { listKnowledgeBases, type KnowledgeBaseSummary } from "@/api/knowledgeBases";
 import { useResizableRail } from "@/composables/useResizableRail";
 import { useDialogueStore } from "@/stores/dialogue";
 import { useAuthStore } from "@/stores/auth";
 import type { ChatMessage, TraceState } from "@/stores/chat";
 import { useSessionsStore } from "@/stores/sessions";
+import type {
+  ChatAttachmentDraft,
+  DialogueSubmitPayload,
+} from "@/types/chatAttachments";
 import type { CitationItem } from "@/types/events";
+
+const CHAT_ATTACHMENT_SUFFIXES = new Set([
+  ".png",
+  ".jpg",
+  ".jpeg",
+  ".pdf",
+  ".docx",
+  ".xlsx",
+  ".txt",
+  ".md",
+]);
+const MAX_CHAT_ATTACHMENT_BYTES = 50 * 1024 * 1024;
 
 const dialogue = useDialogueStore();
 const auth = useAuthStore();
@@ -28,6 +45,9 @@ const knowledgeBasesError = ref("");
 const evidenceDrawerOpen = ref(false);
 const selectedCitationId = ref<string | null>(null);
 const selectedEvidenceMessageId = ref<string | null>(null);
+const composerAttachments = ref<ChatAttachmentDraft[]>([]);
+const attachmentPreparationBusy = ref(false);
+const attachmentControllers = new Map<string, AbortController>();
 const workspaceRail = useResizableRail({
   storageKey: "app_workspace_sidebar_width",
   cssVar: "--workspace-sidebar-w",
@@ -38,6 +58,12 @@ const workspaceRail = useResizableRail({
 
 const dialogueSessions = computed(() => sessions.sessionsByType("dialogue"));
 const hasMessages = computed(() => dialogue.messages.length > 0);
+const attachmentUploadBusy = computed(
+  () =>
+    attachmentPreparationBusy.value ||
+    composerAttachments.value.some((attachment) => attachment.status === "uploading"),
+);
+const workspaceLocked = computed(() => dialogue.inputLocked || attachmentUploadBusy.value);
 const latestAssistant = computed<ChatMessage | null>(
   () => [...dialogue.messages].reverse().find((message) => message.role === "assistant") ?? null,
 );
@@ -88,6 +114,7 @@ const composerHint = computed(() => {
 watch(
   () => sessions.activeDialogueSessionId,
   (sessionId) => {
+    clearComposerAttachments();
     dialogue.selectSession(sessionId);
     evidenceDrawerOpen.value = false;
     selectedCitationId.value = null;
@@ -95,6 +122,8 @@ watch(
   },
   { immediate: true },
 );
+
+onBeforeUnmount(clearComposerAttachments);
 
 function createNewSession(): void {
   const session = sessions.createSession("dialogue");
@@ -146,6 +175,137 @@ async function submit(message: string): Promise<void> {
   selectedCitationId.value = null;
   selectedEvidenceMessageId.value = null;
   await dialogue.sendMessage(message);
+}
+
+async function submitWithAttachments(payload: DialogueSubmitPayload): Promise<void> {
+  const attachmentRefs = [...payload.attachmentRefs];
+  clearComposerAttachments();
+  const active = sessions.activeSessionFor("dialogue");
+  if (!hasMessages.value && active.title.startsWith("智能对话 ")) {
+    sessions.renameSession(active.id, payload.message.slice(0, 24));
+  }
+  evidenceDrawerOpen.value = false;
+  selectedCitationId.value = null;
+  selectedEvidenceMessageId.value = null;
+  await dialogue.sendMessage(payload.message, attachmentRefs);
+}
+
+async function handleFilesSelected(files: File[]): Promise<void> {
+  if (!files.length || dialogue.inputLocked || attachmentPreparationBusy.value) return;
+  const validFiles: File[] = [];
+  for (const file of files) {
+    const error = validateAttachment(file);
+    if (error) {
+      composerAttachments.value.push(createAttachmentDraft(file, "error", error));
+    } else {
+      validFiles.push(file);
+    }
+  }
+  if (!validFiles.length) return;
+
+  attachmentPreparationBusy.value = true;
+  const targetSessionId = await ensureAttachmentSession();
+  attachmentPreparationBusy.value = false;
+  if (!targetSessionId) {
+    for (const file of validFiles) {
+      composerAttachments.value.push(
+        createAttachmentDraft(file, "error", "无法创建可上传的会话，请稍后重试"),
+      );
+    }
+    return;
+  }
+
+  const uploads = validFiles.map((file) => {
+    const draft = createAttachmentDraft(file, "uploading");
+    composerAttachments.value.push(draft);
+    return uploadAttachment(targetSessionId, file, draft);
+  });
+  await Promise.allSettled(uploads);
+}
+
+async function ensureAttachmentSession(): Promise<string | null> {
+  let active = sessions.activeSessionFor("dialogue");
+  if (await sessions.ensurePersistedSession(active.id)) return active.id;
+  if (active.id !== "dialogue-default") return null;
+
+  active = sessions.createSession("dialogue");
+  dialogue.selectSession(active.id);
+  return (await sessions.ensurePersistedSession(active.id)) ? active.id : null;
+}
+
+async function uploadAttachment(
+  targetSessionId: string,
+  file: File,
+  draft: ChatAttachmentDraft,
+): Promise<void> {
+  const controller = new AbortController();
+  attachmentControllers.set(draft.id, controller);
+  try {
+    const result = await uploadChatAttachment(targetSessionId, file, {
+      apiKey: auth.normalizedApiKey,
+      signal: controller.signal,
+      onProgress: (progress) => {
+        const current = composerAttachments.value.find((item) => item.id === draft.id);
+        if (current) current.progress = progress;
+      },
+    });
+    const current = composerAttachments.value.find((item) => item.id === draft.id);
+    if (!current) return;
+    current.name = result.file_name || current.name;
+    current.size = result.size_bytes || current.size;
+    current.contentType = result.content_type || current.contentType;
+    current.attachmentRef = result.attachment_ref;
+    current.progress = 100;
+    current.status = "ready";
+  } catch (error) {
+    const current = composerAttachments.value.find((item) => item.id === draft.id);
+    if (!current || (error instanceof DOMException && error.name === "AbortError")) return;
+    current.status = "error";
+    current.error = error instanceof Error ? error.message : "附件上传失败";
+  } finally {
+    attachmentControllers.delete(draft.id);
+  }
+}
+
+function removeComposerAttachment(attachmentId: string): void {
+  attachmentControllers.get(attachmentId)?.abort();
+  attachmentControllers.delete(attachmentId);
+  composerAttachments.value = composerAttachments.value.filter(
+    (attachment) => attachment.id !== attachmentId,
+  );
+}
+
+function clearComposerAttachments(): void {
+  attachmentControllers.forEach((controller) => controller.abort());
+  attachmentControllers.clear();
+  composerAttachments.value = [];
+}
+
+function createAttachmentDraft(
+  file: File,
+  status: ChatAttachmentDraft["status"],
+  error?: string,
+): ChatAttachmentDraft {
+  return {
+    id: `attachment-${crypto.randomUUID()}`,
+    name: file.name,
+    size: file.size,
+    contentType: file.type || "application/octet-stream",
+    status,
+    progress: status === "uploading" ? 0 : 100,
+    error,
+  };
+}
+
+function validateAttachment(file: File): string | null {
+  const suffixIndex = file.name.lastIndexOf(".");
+  const suffix = suffixIndex >= 0 ? file.name.slice(suffixIndex).toLowerCase() : "";
+  if (!CHAT_ATTACHMENT_SUFFIXES.has(suffix)) {
+    return "仅支持 PNG、JPG、PDF、DOCX、XLSX、TXT、MD";
+  }
+  if (file.size === 0) return "文件内容为空";
+  if (file.size > MAX_CHAT_ATTACHMENT_BYTES) return "文件不能超过 50 MB";
+  return null;
 }
 
 function openCitationSource(payload: { citation: CitationItem; message: ChatMessage }): void {
@@ -214,7 +374,7 @@ onMounted(async () => {
       create-label="新建业务对话"
       :sessions="dialogueSessions"
       :active-session-id="sessions.activeDialogueSessionId"
-      :locked="dialogue.inputLocked"
+      :locked="workspaceLocked"
       @create="createNewSession"
       @select="selectSession"
       @rename="renameSession"
@@ -228,7 +388,7 @@ onMounted(async () => {
           :selected-resource-ids="dialogue.resourceIds"
           :knowledge-bases-loading="knowledgeBasesLoading"
           :knowledge-bases-error="knowledgeBasesError"
-          :disabled="dialogue.inputLocked"
+          :disabled="workspaceLocked"
           @update:routing-preference="dialogue.setRoutingPreference"
           @update:resource-scope-mode="dialogue.setResourceScopeMode"
           @update:selected-resource-ids="dialogue.setSelectedResourceIds"
@@ -253,11 +413,14 @@ onMounted(async () => {
         />
         <DialogueComposer
           v-model="draft"
-          :disabled="dialogue.inputLocked"
+          :disabled="dialogue.inputLocked || attachmentPreparationBusy"
           :busy="dialogue.isStreaming"
+          :attachments="composerAttachments"
           placeholder="输入订单号、销售指标或其他业务问题..."
           :hint="composerHint"
-          @send-message="submit"
+          @files-selected="handleFilesSelected"
+          @remove-attachment="removeComposerAttachment"
+          @send-message="submitWithAttachments"
         />
       </template>
       <section v-else class="agentos-empty">
@@ -287,11 +450,14 @@ onMounted(async () => {
         <DialogueComposer
           v-model="draft"
           class="empty-dialogue-composer"
-          :disabled="dialogue.inputLocked"
+          :disabled="dialogue.inputLocked || attachmentPreparationBusy"
           :busy="dialogue.isStreaming"
+          :attachments="composerAttachments"
           placeholder="输入订单号、销售指标或其他业务问题..."
           :hint="composerHint"
-          @send-message="submit"
+          @files-selected="handleFilesSelected"
+          @remove-attachment="removeComposerAttachment"
+          @send-message="submitWithAttachments"
         />
       </section>
     </main>

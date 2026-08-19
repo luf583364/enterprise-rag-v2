@@ -6,6 +6,7 @@ from app.application.answer_service import (
     merge_evidence_packs,
 )
 from app.domain.retrieval.evidence import EvidenceItem, EvidencePack
+from app.domain.tokens.estimator import estimate_tokens
 
 
 def test_multi_resource_merge_deduplicates_and_preserves_kb_index_lineage() -> None:
@@ -115,6 +116,65 @@ def test_authorized_merge_does_not_truncate_bounded_exact_identifier_rows() -> N
     assert len(merged.items) == 36
     assert all("牌号=Y40" in item.text for item in merged.items)
     assert merged.context_dropped_count == 0
+
+
+def test_three_resource_merge_preserves_all_protected_identifier_rows_before_rrf() -> None:
+    query = "show MODEL-123 records"
+    exact_rows = [
+        _item("kb-a", f"file-a-{row}", f"MODEL-123 exact row {row}", 1 - row / 100)
+        for row in range(36)
+    ]
+    resource_b = _item("kb-b", "file-b", "generic policy evidence", 999.0)
+    resource_c = _item("kb-c", "file-c", "other generic evidence", 1000.0)
+
+    merged = merge_evidence_packs(
+        query,
+        (
+            ("kb-a", EvidencePack(query=query, items=exact_rows)),
+            ("kb-b", EvidencePack(query=query, items=[resource_b])),
+            ("kb-c", EvidencePack(query=query, items=[resource_c])),
+        ),
+        max_items=20,
+    )
+
+    assert len(merged.items) == 36
+    assert all(item.kb_id == "kb-a" for item in merged.items)
+    assert {item.file_id for item in merged.items} == {f"file-a-{row}" for row in range(36)}
+
+
+def test_merged_context_statistics_are_recomputed_from_final_sparse_evidence() -> None:
+    query = "overview"
+    source_a = [
+        _item("kb-a", "file-a", "alpha", 100.0),
+        _item("kb-a", "file-a", "beta beta", 99.0),
+        _item("kb-a", "file-a", "dropped candidate", 98.0),
+    ]
+    source_b = [_item("kb-b", "file-b", "gamma", -100.0)]
+    pack_a = EvidencePack(
+        query=query,
+        items=source_a,
+        context_tokens=999,
+        selected_source_count=99,
+        max_chunks_per_source=99,
+    )
+    pack_b = EvidencePack(
+        query=query,
+        items=source_b,
+        context_tokens=999,
+        selected_source_count=99,
+        max_chunks_per_source=99,
+    )
+
+    merged = merge_evidence_packs(
+        query,
+        (("kb-a", pack_a), ("kb-b", pack_b)),
+        max_items=3,
+    )
+
+    assert [item.text for item in merged.items] == ["alpha", "gamma", "beta beta"]
+    assert merged.context_tokens == sum(estimate_tokens(item.text) for item in merged.items)
+    assert merged.selected_source_count == 2
+    assert merged.max_chunks_per_source == 2
 
 
 def test_multi_resource_retrieval_returns_governed_partial_result() -> None:

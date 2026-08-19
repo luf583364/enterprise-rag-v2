@@ -78,6 +78,11 @@ async function uploadMultipart(
   return (await res.json()) as IngestionJob;
 }
 
+function fileOperationUrl(fileId: string, suffix: string, kbId?: string): string {
+  const base = `/api/admin/files/${encodeURIComponent(fileId)}${suffix}`;
+  return kbId ? `${base}?kb_id=${encodeURIComponent(kbId)}` : base;
+}
+
 export const adminApi = {
   listKbs: (apiKey: string) => getJson<AdminKb[]>("/api/admin/kb", apiKey),
   createKb: (apiKey: string, kb: { kb_id: string; name: string }) =>
@@ -86,8 +91,8 @@ export const adminApi = {
     send<ActionResult>(`/api/admin/kb/${kbId}`, "DELETE", apiKey),
   listFiles: (apiKey: string, kbId: string) =>
     getJson<AdminFile[]>(`/api/admin/kb/${kbId}/files`, apiKey),
-  fileChunks: (apiKey: string, fileId: string) =>
-    getJson<FileChunksResponse>(`/api/admin/files/${fileId}/chunks`, apiKey),
+  fileChunks: (apiKey: string, fileId: string, kbId?: string) =>
+    getJson<FileChunksResponse>(fileOperationUrl(fileId, "/chunks", kbId), apiKey),
   summary: (apiKey: string) => getJson<AdminSummary>("/api/admin/summary", apiKey),
   vectorCollections: (apiKey: string) =>
     getJson<CollectionStat[]>("/api/admin/vector/collections", apiKey),
@@ -99,12 +104,12 @@ export const adminApi = {
 
   setEnabled: (apiKey: string, fileId: string, enabled: boolean) =>
     send<ActionResult>(`/api/admin/files/${fileId}/enable?enabled=${enabled}`, "POST", apiKey),
-  deleteFile: (apiKey: string, fileId: string) =>
-    send<ActionResult>(`/api/admin/files/${fileId}`, "DELETE", apiKey),
-  reprocessFile: (apiKey: string, fileId: string) =>
-    send<ActionResult>(`/api/admin/files/${fileId}/reprocess`, "POST", apiKey),
-  downloadFile: (apiKey: string, fileId: string) =>
-    downloadBlob(`/api/admin/files/${fileId}/download`, apiKey),
+  deleteFile: (apiKey: string, fileId: string, kbId?: string) =>
+    send<ActionResult>(fileOperationUrl(fileId, "", kbId), "DELETE", apiKey),
+  reprocessFile: (apiKey: string, fileId: string, kbId?: string) =>
+    send<ActionResult>(fileOperationUrl(fileId, "/reprocess", kbId), "POST", apiKey),
+  downloadFile: (apiKey: string, fileId: string, kbId?: string) =>
+    downloadBlob(fileOperationUrl(fileId, "/download", kbId), apiKey),
   uploadDocument: (apiKey: string, kbId: string, file: File, docCompany: string, asyncMode = true) =>
     uploadMultipart(`/api/knowledge-bases/${kbId}/documents`, apiKey, file, docCompany, asyncMode),
 

@@ -150,9 +150,8 @@ def _is_understood_but_unsupported(
     mapping: GoalMappingFacts,
 ) -> bool:
     del mapping
-    return (
-        IntentFamily.OTHER in candidate.intent_families
-        or bool(set(candidate.intent_subtypes) & UNSUPPORTED_INTENT_SUBTYPES)
+    return IntentFamily.OTHER in candidate.intent_families or bool(
+        set(candidate.intent_subtypes) & UNSUPPORTED_INTENT_SUBTYPES
     )
 
 

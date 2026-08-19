@@ -263,9 +263,7 @@ def test_formal_template_renders_only_sealed_optional_narratives_in_declared_slo
 def test_optional_narrative_text_is_escaped_like_all_other_snapshot_content():
     snapshot = sample_snapshot()
     source = dict(snapshot.source_snapshot)
-    source["citations"] = [
-        {"citation_id": "CIT-001", "evidence_id": "evidence-summary"}
-    ]
+    source["citations"] = [{"citation_id": "CIT-001", "evidence_id": "evidence-summary"}]
     enriched = snapshot.model_copy(
         update={
             "source_snapshot": source,

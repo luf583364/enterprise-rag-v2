@@ -22,9 +22,7 @@ async def _enforce_and_serialize(events: AsyncIterator[BaseModel]) -> AsyncItera
         if seen_done:
             raise RuntimeError("SSE invariant violated: event emitted after done")
         if seen_error and isinstance(event, (AnswerDeltaEvent, AnswerViewEvent)):
-            raise RuntimeError(
-                f"SSE invariant violated: {event.type.value} emitted after error"
-            )
+            raise RuntimeError(f"SSE invariant violated: {event.type.value} emitted after error")
         if isinstance(event, ErrorEvent):
             seen_error = True
         if isinstance(event, DoneEvent):

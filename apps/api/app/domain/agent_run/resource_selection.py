@@ -23,6 +23,7 @@ from app.domain.query_routing.hashing import canonical_sha256
 RESOURCE_DESCRIPTOR_SCHEMA_VERSION = "resource-descriptor.v1"
 RESOURCE_SELECTION_PLAN_SCHEMA_VERSION = "resource-selection-plan.v1"
 AUTHORIZED_RESOURCE_SELECTOR_VERSION = "authorized-resource-selector.v1"
+AUTHORIZED_RESOURCE_SEMANTIC_SELECTOR_VERSION = "authorized-resource-semantic-selector.v1"
 
 NonEmptyStr = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
 ContractId = Annotated[
@@ -36,6 +37,10 @@ SelectionStrategy = Literal[
     "bounded_authorized_fanout",
     "no_candidate",
 ]
+AuthorizedResourceSelectorVersion = Literal[
+    "authorized-resource-selector.v1",
+    "authorized-resource-semantic-selector.v1",
+]
 
 
 class _ContractModel(BaseModel):
@@ -45,9 +50,7 @@ class _ContractModel(BaseModel):
 class ResourceDescriptor(_ContractModel):
     """Safe catalog metadata for one logical knowledge resource."""
 
-    schema_version: Literal[RESOURCE_DESCRIPTOR_SCHEMA_VERSION] = (
-        RESOURCE_DESCRIPTOR_SCHEMA_VERSION
-    )
+    schema_version: Literal[RESOURCE_DESCRIPTOR_SCHEMA_VERSION] = RESOURCE_DESCRIPTOR_SCHEMA_VERSION
     resource_id: ContractId
     source_id: ContractId
     name: NonEmptyStr
@@ -112,6 +115,21 @@ class ResourceSelectionCandidate(_ContractModel):
         return value
 
 
+class AuthorizedResourceRankSeed(_ContractModel):
+    """Safe ordered seed; the authoritative selector still creates the Plan."""
+
+    resource_id: ContractId
+    score: int = Field(ge=0, le=1_000_000)
+    reason_codes: tuple[NonEmptyStr, ...] = Field(default_factory=tuple, max_length=16)
+
+    @field_validator("reason_codes")
+    @classmethod
+    def _reason_codes_are_sorted_unique(cls, value: tuple[str, ...]) -> tuple[str, ...]:
+        if value != tuple(sorted(set(value))):
+            raise ValueError("rank seed reason codes must be sorted and unique")
+        return value
+
+
 class ResourceSelectionPlan(_ContractModel):
     """Immutable, request-scoped plan that can only narrow a ScopeGrant."""
 
@@ -125,9 +143,7 @@ class ResourceSelectionPlan(_ContractModel):
     route_plan_revision: int = Field(ge=1)
     scope_grant_id: ContractId
     scope_grant_hash: str = Field(pattern=r"^[0-9a-f]{64}$")
-    selector_version: Literal[AUTHORIZED_RESOURCE_SELECTOR_VERSION] = (
-        AUTHORIZED_RESOURCE_SELECTOR_VERSION
-    )
+    selector_version: AuthorizedResourceSelectorVersion = AUTHORIZED_RESOURCE_SELECTOR_VERSION
     catalog_hash: str = Field(pattern=r"^[0-9a-f]{64}$")
     strategy: SelectionStrategy
     outcome: Literal["selected", "no_candidate"]
@@ -210,6 +226,8 @@ class AuthorizedResourceSelector:
         descriptors: tuple[ResourceDescriptor, ...],
         signals: ResourceSelectionSignals,
         max_selected: int = 3,
+        selector_version: AuthorizedResourceSelectorVersion = AUTHORIZED_RESOURCE_SELECTOR_VERSION,
+        ranked_candidates: tuple[AuthorizedResourceRankSeed, ...] | None = None,
     ) -> ResourceSelectionPlan:
         if not 1 <= max_selected <= 10:
             raise ResourceSelectionError("RESOURCE_SELECTION_LIMIT_INVALID")
@@ -225,15 +243,21 @@ class AuthorizedResourceSelector:
             raise ResourceSelectionError("REQUESTED_RESOURCE_OUTSIDE_AUTHORIZED_SCOPE")
         if requested and not hard_scope_applied:
             raise ResourceSelectionError("REQUESTED_RESOURCE_SCOPE_MODE_INVALID")
+        semantic_ranking = selector_version == AUTHORIZED_RESOURCE_SEMANTIC_SELECTOR_VERSION
+        if selector_version not in {
+            AUTHORIZED_RESOURCE_SELECTOR_VERSION,
+            AUTHORIZED_RESOURCE_SEMANTIC_SELECTOR_VERSION,
+        }:
+            raise ResourceSelectionError("RESOURCE_SELECTION_SELECTOR_VERSION_INVALID")
+        if semantic_ranking != (ranked_candidates is not None):
+            raise ResourceSelectionError("RESOURCE_SELECTION_RANKING_MODE_INVALID")
 
         descriptor_by_id: dict[str, ResourceDescriptor] = {}
         for descriptor in descriptors:
             if descriptor.resource_id in descriptor_by_id:
                 raise ResourceSelectionError("RESOURCE_DESCRIPTOR_DUPLICATE")
             if descriptor.resource_id not in authorized:
-                raise ResourceSelectionError(
-                    "RESOURCE_DESCRIPTOR_OUTSIDE_AUTHORIZED_SCOPE"
-                )
+                raise ResourceSelectionError("RESOURCE_DESCRIPTOR_OUTSIDE_AUTHORIZED_SCOPE")
             descriptor_by_id[descriptor.resource_id] = descriptor
 
         eligible = requested if hard_scope_applied else authorized
@@ -244,11 +268,62 @@ class AuthorizedResourceSelector:
             if resource_id in descriptor_by_id
         )
         catalog_hash = canonical_sha256(
-            [item.model_dump(mode="json") for item in sorted(
-                descriptors,
-                key=lambda descriptor: descriptor.resource_id,
-            )]
+            [
+                item.model_dump(mode="json")
+                for item in sorted(
+                    descriptors,
+                    key=lambda descriptor: descriptor.resource_id,
+                )
+            ]
         )
+
+        if semantic_ranking:
+            assert ranked_candidates is not None
+            ranked_ids = tuple(item.resource_id for item in ranked_candidates)
+            if len(ranked_ids) != len(set(ranked_ids)):
+                raise ResourceSelectionError("RESOURCE_SELECTION_RANK_DUPLICATE")
+            if len(ranked_ids) > max_selected:
+                raise ResourceSelectionError("RESOURCE_SELECTION_LIMIT_EXCEEDED")
+            if not set(ranked_ids).issubset(eligible) or any(
+                resource_id not in descriptor_by_id for resource_id in ranked_ids
+            ):
+                raise ResourceSelectionError("RESOURCE_SELECTION_RANK_OUT_OF_BOUNDS")
+            ranked = tuple(
+                _ScoredDescriptor(
+                    descriptor_by_id[seed.resource_id],
+                    score=seed.score,
+                    reason_codes=seed.reason_codes,
+                )
+                for seed in ranked_candidates
+            )
+            return _plan(
+                request_id=request_id,
+                trace_id=trace_id,
+                route_plan_id=route_plan_id,
+                route_plan_revision=route_plan_revision,
+                scope_grant_id=scope_grant_id,
+                scope_grant_hash=scope_grant_hash,
+                catalog_hash=catalog_hash,
+                selector_version=selector_version,
+                strategy=(
+                    "no_candidate"
+                    if not ranked
+                    else "explicit_scope_ranked"
+                    if hard_scope_applied
+                    else "deterministic_ranked"
+                ),
+                outcome="selected" if ranked else "no_candidate",
+                hard_scope_applied=hard_scope_applied,
+                eligible_resource_ids=eligible_ids,
+                ranked=ranked,
+                max_selected=max_selected,
+                reason_codes=(
+                    ("RESOURCE_SELECTION_SEMANTIC",)
+                    if ranked
+                    else ("RESOURCE_SELECTION_NO_CANDIDATE",)
+                ),
+                signals=signals,
+            )
 
         if not eligible_descriptors:
             return _plan(
@@ -259,6 +334,7 @@ class AuthorizedResourceSelector:
                 scope_grant_id=scope_grant_id,
                 scope_grant_hash=scope_grant_hash,
                 catalog_hash=catalog_hash,
+                selector_version=selector_version,
                 strategy="no_candidate",
                 outcome="no_candidate",
                 hard_scope_applied=hard_scope_applied,
@@ -275,7 +351,11 @@ class AuthorizedResourceSelector:
         ranked_all = tuple(
             sorted(
                 scored,
-                key=lambda item: (-item.score, -item.descriptor.priority, item.descriptor.resource_id),
+                key=lambda item: (
+                    -item.score,
+                    -item.descriptor.priority,
+                    item.descriptor.resource_id,
+                ),
             )
         )
         if hard_scope_applied:
@@ -301,6 +381,7 @@ class AuthorizedResourceSelector:
             scope_grant_id=scope_grant_id,
             scope_grant_hash=scope_grant_hash,
             catalog_hash=catalog_hash,
+            selector_version=selector_version,
             strategy=strategy,
             outcome="selected",
             hard_scope_applied=hard_scope_applied,
@@ -338,7 +419,10 @@ def _score_descriptor(
     reasons: set[str] = set()
 
     for term in (_normalize(item) for item in signals.routing_terms):
-        if any(term == candidate or term in candidate or candidate in term for candidate in descriptor_terms):
+        if any(
+            term == candidate or term in candidate or candidate in term
+            for candidate in descriptor_terms
+        ):
             score += 12
             reasons.add("RESOURCE_MATCH_ROUTING_TERM")
         if term and term in name:
@@ -377,6 +461,7 @@ def _plan(
     scope_grant_id: str,
     scope_grant_hash: str,
     catalog_hash: str,
+    selector_version: AuthorizedResourceSelectorVersion,
     strategy: SelectionStrategy,
     outcome: Literal["selected", "no_candidate"],
     hard_scope_applied: bool,
@@ -387,22 +472,33 @@ def _plan(
     signals: ResourceSelectionSignals,
 ) -> ResourceSelectionPlan:
     selected_ids = tuple(item.descriptor.resource_id for item in ranked)
-    selection_plan_id = "resource-selection-" + canonical_sha256(
-        {
-            "request_id": request_id,
-            "route_plan_id": route_plan_id,
-            "route_plan_revision": route_plan_revision,
-            "scope_grant_id": scope_grant_id,
-            "scope_grant_hash": scope_grant_hash,
-            "catalog_hash": catalog_hash,
-            "selector_version": AUTHORIZED_RESOURCE_SELECTOR_VERSION,
-            "strategy": strategy,
-            "eligible_resource_ids": eligible_resource_ids,
-            "selected_resource_ids": selected_ids,
-            "max_selected": max_selected,
-            "signals": signals.model_dump(mode="json"),
-        }
-    )[:24]
+    selection_plan_id = (
+        "resource-selection-"
+        + canonical_sha256(
+            {
+                "request_id": request_id,
+                "route_plan_id": route_plan_id,
+                "route_plan_revision": route_plan_revision,
+                "scope_grant_id": scope_grant_id,
+                "scope_grant_hash": scope_grant_hash,
+                "catalog_hash": catalog_hash,
+                "selector_version": selector_version,
+                "strategy": strategy,
+                "eligible_resource_ids": eligible_resource_ids,
+                "selected_resource_ids": selected_ids,
+                "ranked_candidates": [
+                    {
+                        "resource_id": item.descriptor.resource_id,
+                        "score": item.score,
+                        "reason_codes": item.reason_codes,
+                    }
+                    for item in ranked
+                ],
+                "max_selected": max_selected,
+                "signals": signals.model_dump(mode="json"),
+            }
+        )[:24]
+    )
     return ResourceSelectionPlan(
         selection_plan_id=selection_plan_id,
         request_id=request_id,
@@ -411,6 +507,7 @@ def _plan(
         route_plan_revision=route_plan_revision,
         scope_grant_id=scope_grant_id,
         scope_grant_hash=scope_grant_hash,
+        selector_version=selector_version,
         catalog_hash=catalog_hash,
         strategy=strategy,
         outcome=outcome,

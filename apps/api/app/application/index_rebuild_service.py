@@ -8,14 +8,56 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
+import re
+import tempfile
+from collections.abc import Callable
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from typing import Any
+from typing import Any, Protocol
 
-from app.application.ingestion_service import IngestionService
+from pydantic import BaseModel, ConfigDict
+
+from app.application.ingestion_service import (
+    IngestionArtifactBindingV1,
+    IngestionService,
+)
 from app.domain.ingestion.models import IngestionJob, IngestionStatus
+from app.domain.knowledge_base.documents import KnowledgeBaseContentVersion
+from app.domain.knowledge_base.index_registry import (
+    DocumentIndexArtifactInspectionV1,
+    KnowledgeBaseDocumentIndexVersion,
+    KnowledgeBaseTableFactIndexVersion,
+    TableFactIndexArtifactInspectionV1,
+)
+from app.domain.knowledge_base.releases import (
+    KnowledgeBaseCandidateIndexPairCandidate,
+    KnowledgeBaseWorkflowAuthorizationBinding,
+    KnowledgeBaseWorkflowExpectedState,
+)
+from app.domain.query_routing.hashing import canonical_sha256
 from app.domain.table_facts.models import TableFact
+from app.infrastructure.vector.base import VectorCollectionArtifactInspection
 
 _FACT_ARTIFACT_SCHEMA_VERSION = "table-facts-artifact.v1"
+_CANDIDATE_DOCUMENT_ARTIFACT_SCHEMA = "knowledge-base-document-index-artifact.v1"
+_CANDIDATE_TABLE_ARTIFACT_SCHEMA = "knowledge-base-table-fact-index-artifact.v1"
+_CANDIDATE_DOCUMENT_DESCRIPTOR_SCHEMA = "candidate-document-index-descriptor.v1"
+_CANDIDATE_TABLE_DESCRIPTOR_SCHEMA = "candidate-table-fact-index-descriptor.v1"
+_MAX_CANDIDATE_BUILD_DURATION = timedelta(hours=4)
+_CANDIDATE_RETENTION = timedelta(days=360)
+DEFAULT_KNOWLEDGE_BASE_CANDIDATE_ARTIFACT_RELATIVE_ROOT = Path(
+    "data/knowledge_base_candidate_indexes"
+)
+
+
+def default_knowledge_base_candidate_artifact_root() -> Path:
+    """Single repository-local root for Batch3 immutable descriptors."""
+
+    return (
+        Path(__file__).resolve().parents[4]
+        / DEFAULT_KNOWLEDGE_BASE_CANDIDATE_ARTIFACT_RELATIVE_ROOT
+    )
 
 
 class IndexRebuildService:
@@ -129,9 +171,7 @@ class IndexRebuildService:
                 for query in sample_queries[:3]
                 if query
             ]
-            if not sample_query_hits or any(
-                item["new_hits"] <= 0 for item in sample_query_hits
-            ):
+            if not sample_query_hits or any(item["new_hits"] <= 0 for item in sample_query_hits):
                 raise ValueError(
                     "REBUILD_RETRIEVAL_VERIFICATION_FAILED: new index returned zero sample hits"
                 )
@@ -242,9 +282,7 @@ class IndexRebuildService:
         snapshot: list[dict[str, Any]],
     ) -> list[IngestionJob]:
         current_by_file = {
-            job.file_id: job
-            for job in self._jobs.values()
-            if job.kb_id == kb_id and job.enabled
+            job.file_id: job for job in self._jobs.values() if job.kb_id == kb_id and job.enabled
         }
         if set(current_by_file) != {str(item.get("file_id") or "") for item in snapshot}:
             raise ValueError("INDEX_SOURCE_SNAPSHOT_DRIFT: enabled file set changed")
@@ -285,6 +323,7 @@ class IndexRebuildService:
         if root not in target.parents:
             raise ValueError("table-facts artifact escaped its controlled root")
         return target
+
 
 def _sample_text(text: str) -> str:
     compact = " ".join(str(text or "").split())
@@ -359,3 +398,731 @@ def _read_fact_artifact(
     if len({fact.fact_id for fact in facts}) != len(facts):
         raise ValueError("table-facts artifact contains duplicate fact ids")
     return facts
+
+
+class CandidateIndexBuildError(ValueError):
+    """Typed fail-closed candidate build error safe for persisted failure_code."""
+
+    def __init__(self, code: str) -> None:
+        self.code = code
+        super().__init__(code)
+
+
+class KnowledgeBaseCandidateIndexArtifactReader(Protocol):
+    """Re-open immutable candidate artifacts by logical version identity."""
+
+    def get_document_index_artifact(
+        self,
+        kb_id: str,
+        document_index_version_id: str,
+    ) -> DocumentIndexArtifactInspectionV1: ...
+
+    def get_document_chunk_counts(
+        self,
+        kb_id: str,
+        document_index_version_id: str,
+    ) -> dict[str, int]: ...
+
+    def get_table_fact_index_artifact(
+        self,
+        kb_id: str,
+        table_fact_index_version_id: str,
+    ) -> TableFactIndexArtifactInspectionV1: ...
+
+    def resolve_document_index_artifact(
+        self,
+        kb_id: str,
+        document_index_version_id: str,
+    ) -> tuple[DocumentIndexArtifactInspectionV1, str]: ...
+
+    def resolve_table_fact_index_artifact(
+        self,
+        kb_id: str,
+        table_fact_index_version_id: str,
+    ) -> tuple[TableFactIndexArtifactInspectionV1, tuple[TableFact, ...]]: ...
+
+
+class KnowledgeBaseCandidateIndexBuildResult(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    document_index_version: KnowledgeBaseDocumentIndexVersion
+    table_fact_index_version: KnowledgeBaseTableFactIndexVersion
+    document_artifact: DocumentIndexArtifactInspectionV1
+    table_fact_artifact: TableFactIndexArtifactInspectionV1
+
+
+class FileSystemKnowledgeBaseCandidateIndexArtifactStore(KnowledgeBaseCandidateIndexArtifactReader):
+    """Server-only descriptors; physical backend refs never enter safe DTOs."""
+
+    def __init__(self, root: Path | str, *, vector_store: Any) -> None:
+        self._root = Path(root).resolve()
+        self._vector_store = vector_store
+
+    def write_document_index_artifact(
+        self,
+        *,
+        document_index_version_id: str,
+        inspection: DocumentIndexArtifactInspectionV1,
+        vector_inspection: VectorCollectionArtifactInspection,
+    ) -> None:
+        payload = {
+            "schema_version": _CANDIDATE_DOCUMENT_DESCRIPTOR_SCHEMA,
+            "kb_id": inspection.kb_id,
+            "document_index_version_id": document_index_version_id,
+            "backend_ref": vector_inspection.backend_ref,
+            "inspection": inspection.model_dump(mode="json"),
+        }
+        _write_candidate_descriptor(
+            self._artifact_path("document", document_index_version_id),
+            payload,
+        )
+
+    def write_table_fact_index_artifact(
+        self,
+        *,
+        table_fact_index_version_id: str,
+        inspection: TableFactIndexArtifactInspectionV1,
+        facts: list[TableFact],
+    ) -> None:
+        payload = {
+            "schema_version": _CANDIDATE_TABLE_DESCRIPTOR_SCHEMA,
+            "kb_id": inspection.kb_id,
+            "table_fact_index_version_id": table_fact_index_version_id,
+            "inspection": inspection.model_dump(mode="json"),
+            "facts": [fact.model_dump(mode="json") for fact in facts],
+        }
+        _write_candidate_descriptor(
+            self._artifact_path("table", table_fact_index_version_id),
+            payload,
+        )
+
+    def get_document_index_artifact(
+        self,
+        kb_id: str,
+        document_index_version_id: str,
+    ) -> DocumentIndexArtifactInspectionV1:
+        return self.resolve_document_index_artifact(kb_id, document_index_version_id)[0]
+
+    def get_document_chunk_counts(
+        self,
+        kb_id: str,
+        document_index_version_id: str,
+    ) -> dict[str, int]:
+        inspection, _, vector_inspection = self._read_verified_document_index_artifact(
+            kb_id,
+            document_index_version_id,
+        )
+        counts = {document_id: 0 for document_id in inspection.document_ids}
+        for record in vector_inspection.records:
+            if record.document_id is None or record.document_id not in counts:
+                raise CandidateIndexBuildError("DOCUMENT_INDEX_UNKNOWN_DOCUMENT")
+            counts[record.document_id] += 1
+        return dict(sorted(counts.items()))
+
+    def resolve_document_index_artifact(
+        self,
+        kb_id: str,
+        document_index_version_id: str,
+    ) -> tuple[DocumentIndexArtifactInspectionV1, str]:
+        inspection, backend_ref, _ = self._read_verified_document_index_artifact(
+            kb_id,
+            document_index_version_id,
+        )
+        return inspection, backend_ref
+
+    def _read_verified_document_index_artifact(
+        self,
+        kb_id: str,
+        document_index_version_id: str,
+    ) -> tuple[
+        DocumentIndexArtifactInspectionV1,
+        str,
+        VectorCollectionArtifactInspection,
+    ]:
+        payload = _read_candidate_descriptor(
+            self._artifact_path("document", document_index_version_id)
+        )
+        if (
+            payload.get("schema_version") != _CANDIDATE_DOCUMENT_DESCRIPTOR_SCHEMA
+            or payload.get("kb_id") != kb_id
+            or payload.get("document_index_version_id") != document_index_version_id
+        ):
+            raise CandidateIndexBuildError("DOCUMENT_INDEX_ARTIFACT_IDENTITY_MISMATCH")
+        backend_ref = payload.get("backend_ref")
+        if not isinstance(backend_ref, str) or not backend_ref:
+            raise CandidateIndexBuildError("DOCUMENT_INDEX_BACKEND_REF_INVALID")
+        inspection = DocumentIndexArtifactInspectionV1.model_validate(payload.get("inspection"))
+        vector_inspection = self._vector_store.inspect_collection(backend_ref)
+        rebuilt = _document_artifact_inspection(
+            kb_id=inspection.kb_id,
+            content_version_id=inspection.content_version_id,
+            content_manifest_hash=inspection.content_manifest_hash,
+            vector_inspection=vector_inspection,
+            expected_document_ids=set(inspection.document_ids),
+            smoke_document_ids=inspection.smoke_document_ids,
+            validate_bindings=False,
+        )
+        if rebuilt != inspection:
+            raise CandidateIndexBuildError("DOCUMENT_INDEX_ARTIFACT_HASH_MISMATCH")
+        return inspection, backend_ref, vector_inspection
+
+    def get_table_fact_index_artifact(
+        self,
+        kb_id: str,
+        table_fact_index_version_id: str,
+    ) -> TableFactIndexArtifactInspectionV1:
+        return self.resolve_table_fact_index_artifact(kb_id, table_fact_index_version_id)[0]
+
+    def resolve_table_fact_index_artifact(
+        self,
+        kb_id: str,
+        table_fact_index_version_id: str,
+    ) -> tuple[TableFactIndexArtifactInspectionV1, tuple[TableFact, ...]]:
+        payload = _read_candidate_descriptor(
+            self._artifact_path("table", table_fact_index_version_id)
+        )
+        if (
+            payload.get("schema_version") != _CANDIDATE_TABLE_DESCRIPTOR_SCHEMA
+            or payload.get("kb_id") != kb_id
+            or payload.get("table_fact_index_version_id") != table_fact_index_version_id
+        ):
+            raise CandidateIndexBuildError("TABLE_FACT_INDEX_ARTIFACT_IDENTITY_MISMATCH")
+        inspection = TableFactIndexArtifactInspectionV1.model_validate(payload.get("inspection"))
+        facts = [TableFact.model_validate(item) for item in payload.get("facts", [])]
+        rebuilt = _table_fact_artifact_inspection(
+            kb_id=inspection.kb_id,
+            content_version_id=inspection.content_version_id,
+            content_manifest_hash=inspection.content_manifest_hash,
+            facts=facts,
+            expected_document_ids=set(inspection.document_ids),
+        )
+        if rebuilt != inspection:
+            raise CandidateIndexBuildError("TABLE_FACT_INDEX_ARTIFACT_HASH_MISMATCH")
+        return inspection, tuple(facts)
+
+    def _artifact_path(self, kind: str, version_id: str) -> Path:
+        if kind not in {"document", "table"}:
+            raise ValueError("unsupported candidate artifact kind")
+        digest = hashlib.sha256(version_id.encode("utf-8")).hexdigest()
+        # Every variable path component is either allowlisted or a fixed SHA-256
+        # digest. Keep containment lexical here: resolving a not-yet-created path
+        # while another thread creates its parent is racy on Windows and can
+        # intermittently produce a false PATH_ESCAPE result.
+        path = self._root / kind / digest / "artifact.json"
+        try:
+            path.relative_to(self._root)
+        except ValueError as exc:
+            raise CandidateIndexBuildError("CANDIDATE_ARTIFACT_PATH_ESCAPE") from exc
+        if path == self._root:
+            raise CandidateIndexBuildError("CANDIDATE_ARTIFACT_PATH_ESCAPE")
+        return path
+
+
+class KnowledgeBaseCandidateIndexBuilder:
+    """Build document and table-fact candidates without changing an active pointer."""
+
+    def __init__(
+        self,
+        *,
+        version_store: Any,
+        blob_store: Any,
+        ingestion_service: Any,
+        vector_store: Any,
+        artifact_store: FileSystemKnowledgeBaseCandidateIndexArtifactStore,
+        id_factory: Callable[[str], str],
+        embedding_fingerprint: str,
+        clock: Callable[[], datetime] | None = None,
+    ) -> None:
+        self._versions = version_store
+        self._blobs = blob_store
+        self._ingestion = ingestion_service
+        self._vector_store = vector_store
+        self._artifacts = artifact_store
+        self._id_factory = id_factory
+        if (
+            not isinstance(embedding_fingerprint, str)
+            or not embedding_fingerprint.strip()
+            or len(embedding_fingerprint) > 256
+        ):
+            raise ValueError("candidate embedding fingerprint must be a non-empty server value")
+        self._embedding_fingerprint = embedding_fingerprint.strip()
+        self._clock = clock or (lambda: datetime.now(timezone.utc))
+
+    @property
+    def vector_store(self) -> Any:
+        """Expose the injected server adapter for restart-oriented composition tests."""
+        return self._vector_store
+
+    def build(
+        self,
+        *,
+        kb_id: str,
+        content_version_id: str,
+        expected_content_manifest_hash: str,
+        authorization: KnowledgeBaseWorkflowAuthorizationBinding,
+        expected_state: KnowledgeBaseWorkflowExpectedState,
+    ) -> KnowledgeBaseCandidateIndexBuildResult:
+        content_version = self._versions.get_content_version(kb_id, content_version_id)
+        if (
+            content_version is None
+            or content_version.kb_id != kb_id
+            or content_version.content_version_id != content_version_id
+            or content_version.manifest_hash != expected_content_manifest_hash
+        ):
+            raise CandidateIndexBuildError("CONTENT_VERSION_BINDING_MISMATCH")
+        document_index_version_id = self._id_factory("document-index")
+        table_fact_index_version_id = self._id_factory("table-fact-index")
+        started_at = self._clock()
+        _require_aware_candidate_time(started_at, "started_at")
+        retain_until = started_at + _MAX_CANDIDATE_BUILD_DURATION + _CANDIDATE_RETENTION
+        if content_version.status != "ready":
+            raise CandidateIndexBuildError("CONTENT_VERSION_NOT_READY")
+        persisted_content = self._versions.get_content_version(
+            content_version.kb_id,
+            content_version.content_version_id,
+        )
+        if persisted_content != content_version:
+            raise CandidateIndexBuildError("CONTENT_VERSION_BINDING_MISMATCH")
+
+        collection = _candidate_collection_name(
+            document_index_version_id,
+            content_version.manifest_hash,
+        )
+        try:
+            revisions = self._validate_manifest(content_version)
+            facts = self._build_documents(
+                content_version=content_version,
+                revisions=revisions,
+                collection=collection,
+                document_index_version_id=document_index_version_id,
+                created_at=started_at,
+            )
+            expected_ids = {item.document_id for item in content_version.manifest if item.enabled}
+            vector_inspection = self._vector_store.inspect_collection(collection)
+            smoke_ids = self._smoke_documents(collection, expected_ids)
+            document_artifact = _document_artifact_inspection(
+                kb_id=content_version.kb_id,
+                content_version_id=content_version.content_version_id,
+                content_manifest_hash=content_version.manifest_hash,
+                vector_inspection=vector_inspection,
+                expected_document_ids=expected_ids,
+                smoke_document_ids=smoke_ids,
+                validate_bindings=True,
+                manifest_by_document={
+                    item.document_id: item for item in content_version.manifest if item.enabled
+                },
+            )
+            table_artifact = _table_fact_artifact_inspection(
+                kb_id=content_version.kb_id,
+                content_version_id=content_version.content_version_id,
+                content_manifest_hash=content_version.manifest_hash,
+                facts=facts,
+                expected_document_ids=expected_ids,
+            )
+            self._artifacts.write_document_index_artifact(
+                document_index_version_id=document_index_version_id,
+                inspection=document_artifact,
+                vector_inspection=vector_inspection,
+            )
+            self._artifacts.write_table_fact_index_artifact(
+                table_fact_index_version_id=table_fact_index_version_id,
+                inspection=table_artifact,
+                facts=facts,
+            )
+            ready_at = self._clock()
+            _require_aware_candidate_time(ready_at, "ready_at")
+            if ready_at < started_at or ready_at - started_at > _MAX_CANDIDATE_BUILD_DURATION:
+                raise CandidateIndexBuildError("CANDIDATE_INDEX_BUILD_DEADLINE_EXCEEDED")
+            if retain_until < ready_at + _CANDIDATE_RETENTION:
+                raise CandidateIndexBuildError("CANDIDATE_INDEX_RETENTION_TOO_SHORT")
+            document_version = KnowledgeBaseDocumentIndexVersion(
+                document_index_version_id=document_index_version_id,
+                kb_id=content_version.kb_id,
+                content_version_id=content_version.content_version_id,
+                version=1,
+                status="ready",
+                content_manifest_hash=content_version.manifest_hash,
+                artifact_hash=document_artifact.artifact_hash,
+                embedding_fingerprint=self._embedding_fingerprint,
+                chunk_count=document_artifact.chunk_count,
+                created_at=started_at,
+                ready_at=ready_at,
+                retain_until=retain_until,
+            )
+            table_version = KnowledgeBaseTableFactIndexVersion(
+                table_fact_index_version_id=table_fact_index_version_id,
+                kb_id=content_version.kb_id,
+                content_version_id=content_version.content_version_id,
+                version=1,
+                status="ready",
+                content_manifest_hash=content_version.manifest_hash,
+                artifact_hash=table_artifact.artifact_hash,
+                fact_count=table_artifact.fact_count,
+                created_at=started_at,
+                ready_at=ready_at,
+                retain_until=retain_until,
+            )
+        except Exception as exc:
+            code = (
+                exc.code
+                if isinstance(exc, CandidateIndexBuildError)
+                else "CANDIDATE_INDEX_BUILD_FAILED"
+            )
+            self._persist_failed(
+                content_version=content_version,
+                document_index_version_id=document_index_version_id,
+                table_fact_index_version_id=table_fact_index_version_id,
+                created_at=started_at,
+                retain_until=retain_until,
+                failure_code=code,
+                authorization=authorization,
+                expected_state=expected_state,
+            )
+            raise CandidateIndexBuildError(code) from exc
+
+        # The adapter owns one transaction for both terminal rows. If that
+        # transaction fails, only isolated orphan artifacts remain for Batch 7
+        # GC; never attempt two best-effort terminal writes here.
+        candidate = KnowledgeBaseCandidateIndexPairCandidate(
+            document_index_version_id=document_version.document_index_version_id,
+            table_fact_index_version_id=table_version.table_fact_index_version_id,
+            kb_id=content_version.kb_id,
+            content_version_id=content_version.content_version_id,
+            status="ready",
+            content_manifest_hash=content_version.manifest_hash,
+            document_artifact_hash=document_version.artifact_hash,
+            embedding_fingerprint=self._embedding_fingerprint,
+            chunk_count=document_version.chunk_count,
+            table_fact_artifact_hash=table_version.artifact_hash,
+            fact_count=table_version.fact_count,
+            created_at=started_at,
+            ready_at=ready_at,
+            retain_until=retain_until,
+        )
+        persisted_document, persisted_table = self._versions.add_candidate_index_candidate(
+            content_version.kb_id,
+            candidate,
+            authorization=authorization,
+            expected_state=expected_state,
+        )
+        return KnowledgeBaseCandidateIndexBuildResult(
+            document_index_version=persisted_document,
+            table_fact_index_version=persisted_table,
+            document_artifact=document_artifact,
+            table_fact_artifact=table_artifact,
+        )
+
+    def _validate_manifest(self, content_version: KnowledgeBaseContentVersion) -> dict[str, Any]:
+        revisions: dict[str, Any] = {}
+        for item in content_version.manifest:
+            document = self._versions.get_document(content_version.kb_id, item.document_id)
+            revision = self._versions.get_revision(content_version.kb_id, item.revision_id)
+            if (
+                document is None
+                or revision is None
+                or document.kb_id != content_version.kb_id
+                or document.document_id != item.document_id
+                or revision.kb_id != content_version.kb_id
+                or revision.document_id != item.document_id
+                or revision.revision_id != item.revision_id
+                or revision.revision_number != item.revision_number
+                or revision.content_hash != item.content_hash
+            ):
+                raise CandidateIndexBuildError("MANIFEST_REVISION_MISMATCH")
+            if item.enabled and (document.tombstoned_at is not None or document.emergency_disabled):
+                raise CandidateIndexBuildError("MANIFEST_DOCUMENT_NOT_ADMISSIBLE")
+            revisions[item.document_id] = revision
+        return revisions
+
+    def _build_documents(
+        self,
+        *,
+        content_version: KnowledgeBaseContentVersion,
+        revisions: dict[str, Any],
+        collection: str,
+        document_index_version_id: str,
+        created_at: datetime,
+    ) -> list[TableFact]:
+        facts: list[TableFact] = []
+        with tempfile.TemporaryDirectory(prefix="kb-candidate-") as temporary:
+            temporary_root = Path(temporary)
+            for ordinal, item in enumerate(content_version.manifest):
+                if not item.enabled:
+                    continue
+                revision = revisions[item.document_id]
+                payload = self._blobs.read_revision_blob(
+                    content_version.kb_id,
+                    revision.storage_ref,
+                    expected_content_hash=item.content_hash,
+                )
+                if hashlib.sha256(payload).hexdigest() != item.content_hash:
+                    raise CandidateIndexBuildError("REVISION_BLOB_HASH_DRIFT")
+                suffix = _safe_candidate_suffix(item.display_name)
+                path = temporary_root / f"source-{ordinal}{suffix}"
+                path.write_bytes(payload)
+                job = IngestionJob(
+                    job_id=f"candidate-{hashlib.sha256(f'{document_index_version_id}:{item.revision_id}'.encode()).hexdigest()}",
+                    kb_id=content_version.kb_id,
+                    file_id=item.document_id,
+                    file_name=item.display_name,
+                    content_type=revision.media_type,
+                    content_hash=item.content_hash,
+                    enabled=True,
+                    created_at=created_at,
+                    updated_at=created_at,
+                )
+                result = self._ingestion.ingest(
+                    job,
+                    str(path),
+                    collection=collection,
+                    publish_facts=False,
+                    artifact_binding=IngestionArtifactBindingV1(
+                        kb_id=content_version.kb_id,
+                        document_id=item.document_id,
+                        revision_id=item.revision_id,
+                        revision_number=item.revision_number,
+                        revision_content_hash=item.content_hash,
+                        content_version_id=content_version.content_version_id,
+                        content_manifest_hash=content_version.manifest_hash,
+                    ),
+                )
+                result_job = getattr(result, "job", job)
+                if getattr(result_job, "status", None) not in {
+                    IngestionStatus.pending_activation,
+                    IngestionStatus.ready,
+                }:
+                    raise CandidateIndexBuildError("DOCUMENT_INDEX_INGESTION_FAILED")
+                if int(getattr(result, "chunk_count", 0)) <= 0:
+                    raise CandidateIndexBuildError("DOCUMENT_INDEX_EMPTY_DOCUMENT")
+                error = str(getattr(result, "error", "") or "")
+                if error:
+                    raise CandidateIndexBuildError("DOCUMENT_INDEX_INGESTION_FAILED")
+                facts.extend(
+                    fact.model_copy(deep=True) for fact in getattr(result, "unpublished_facts", [])
+                )
+        return facts
+
+    def _smoke_documents(self, collection: str, expected_ids: set[str]) -> tuple[str, ...]:
+        passed: list[str] = []
+        for document_id in sorted(expected_ids):
+            records = self._vector_store.list_by_file(collection, document_id)
+            if not records:
+                raise CandidateIndexBuildError("DOCUMENT_INDEX_MISSING_DOCUMENT")
+            query = _sample_text(records[0].text)
+            hits = self._vector_store.query(
+                collection,
+                query,
+                top_k=5,
+                where={"document_id": document_id, "enabled": True},
+            )
+            if not hits or any(
+                hit.record.metadata.get("document_id") != document_id for hit in hits
+            ):
+                raise CandidateIndexBuildError("DOCUMENT_INDEX_SMOKE_FAILED")
+            passed.append(document_id)
+        return tuple(passed)
+
+    def _persist_failed(
+        self,
+        *,
+        content_version: KnowledgeBaseContentVersion,
+        document_index_version_id: str,
+        table_fact_index_version_id: str,
+        created_at: datetime,
+        retain_until: datetime,
+        failure_code: str,
+        authorization: KnowledgeBaseWorkflowAuthorizationBinding,
+        expected_state: KnowledgeBaseWorkflowExpectedState,
+    ) -> None:
+        existing_document = self._versions.get_document_index_version(
+            content_version.kb_id,
+            document_index_version_id,
+        )
+        existing_table = self._versions.get_table_fact_index_version(
+            content_version.kb_id,
+            table_fact_index_version_id,
+        )
+        if existing_document is not None or existing_table is not None:
+            return
+        failed = KnowledgeBaseCandidateIndexPairCandidate(
+            document_index_version_id=document_index_version_id,
+            table_fact_index_version_id=table_fact_index_version_id,
+            kb_id=content_version.kb_id,
+            content_version_id=content_version.content_version_id,
+            status="failed",
+            content_manifest_hash=content_version.manifest_hash,
+            embedding_fingerprint=self._embedding_fingerprint,
+            chunk_count=0,
+            fact_count=0,
+            created_at=created_at,
+            retain_until=retain_until,
+            failure_code=failure_code,
+        )
+        self._versions.add_candidate_index_candidate(
+            content_version.kb_id,
+            failed,
+            authorization=authorization,
+            expected_state=expected_state,
+        )
+
+
+def _document_artifact_inspection(
+    *,
+    kb_id: str,
+    content_version_id: str,
+    content_manifest_hash: str,
+    vector_inspection: VectorCollectionArtifactInspection,
+    expected_document_ids: set[str],
+    smoke_document_ids: tuple[str, ...],
+    validate_bindings: bool,
+    manifest_by_document: dict[str, Any] | None = None,
+) -> DocumentIndexArtifactInspectionV1:
+    records = vector_inspection.records
+    document_ids = {record.document_id for record in records if record.document_id}
+    unknown = document_ids - expected_document_ids
+    if unknown:
+        raise CandidateIndexBuildError("DOCUMENT_INDEX_UNKNOWN_DOCUMENT")
+    if len(records) != sum(record.embedded for record in records):
+        raise CandidateIndexBuildError("DOCUMENT_INDEX_PARTIAL_EMBEDDING")
+    if records and document_ids != expected_document_ids:
+        raise CandidateIndexBuildError("DOCUMENT_INDEX_MISSING_DOCUMENT")
+    if not records and expected_document_ids:
+        raise CandidateIndexBuildError("DOCUMENT_INDEX_MISSING_DOCUMENT")
+    if validate_bindings:
+        manifest = manifest_by_document or {}
+        for record in records:
+            item = manifest.get(record.document_id)
+            if (
+                item is None
+                or record.kb_id != kb_id
+                or record.revision_id != item.revision_id
+                or record.revision_number != item.revision_number
+                or record.revision_content_hash != item.content_hash
+                or record.content_version_id != content_version_id
+                or record.content_manifest_hash != content_manifest_hash
+                or record.enabled is not True
+            ):
+                raise CandidateIndexBuildError("DOCUMENT_INDEX_BINDING_MISMATCH")
+    artifact_hash = canonical_sha256(
+        {
+            "schema_version": _CANDIDATE_DOCUMENT_ARTIFACT_SCHEMA,
+            "kb_id": kb_id,
+            "content_version_id": content_version_id,
+            "content_manifest_hash": content_manifest_hash,
+            "records": [record.model_dump(mode="json") for record in records],
+        }
+    )
+    return DocumentIndexArtifactInspectionV1(
+        kb_id=kb_id,
+        content_version_id=content_version_id,
+        content_manifest_hash=content_manifest_hash,
+        artifact_hash=artifact_hash,
+        chunk_count=len(records),
+        embedded_chunk_count=sum(record.embedded for record in records),
+        chunk_ids=tuple(sorted(record.record_id for record in records)),
+        document_ids=tuple(sorted(document_ids)),
+        unknown_document_ids=tuple(sorted(unknown)),
+        smoke_document_ids=tuple(sorted(smoke_document_ids)),
+    )
+
+
+def _table_fact_artifact_inspection(
+    *,
+    kb_id: str,
+    content_version_id: str,
+    content_manifest_hash: str,
+    facts: list[TableFact],
+    expected_document_ids: set[str],
+) -> TableFactIndexArtifactInspectionV1:
+    if len({fact.fact_id for fact in facts}) != len(facts):
+        raise CandidateIndexBuildError("TABLE_FACT_INDEX_DUPLICATE_FACT")
+    document_ids = {fact.file_id for fact in facts}
+    unknown = document_ids - expected_document_ids
+    if any(fact.kb_id != kb_id for fact in facts):
+        unknown.update(fact.file_id for fact in facts if fact.kb_id != kb_id)
+    if unknown:
+        raise CandidateIndexBuildError("TABLE_FACT_INDEX_UNKNOWN_DOCUMENT")
+    artifact_hash = canonical_sha256(
+        {
+            "schema_version": _CANDIDATE_TABLE_ARTIFACT_SCHEMA,
+            "kb_id": kb_id,
+            "content_version_id": content_version_id,
+            "content_manifest_hash": content_manifest_hash,
+            "facts": [
+                fact.model_dump(mode="json")
+                for fact in sorted(facts, key=lambda item: item.fact_id)
+            ],
+        }
+    )
+    return TableFactIndexArtifactInspectionV1(
+        kb_id=kb_id,
+        content_version_id=content_version_id,
+        content_manifest_hash=content_manifest_hash,
+        artifact_hash=artifact_hash,
+        fact_count=len(facts),
+        document_ids=tuple(sorted(document_ids)),
+        unknown_document_ids=tuple(sorted(unknown)),
+    )
+
+
+def _candidate_collection_name(
+    document_index_version_id: str,
+    content_manifest_hash: str,
+) -> str:
+    binding = f"{document_index_version_id}:{content_manifest_hash}".encode("utf-8")
+    return f"kb_release_{hashlib.sha256(binding).hexdigest()}"
+
+
+def _require_aware_candidate_time(value: datetime, field_name: str) -> None:
+    if value.tzinfo is None or value.utcoffset() is None:
+        raise CandidateIndexBuildError(f"CANDIDATE_INDEX_{field_name.upper()}_INVALID")
+
+
+def _safe_candidate_suffix(display_name: str) -> str:
+    suffix = Path(display_name).suffix.lower()
+    if suffix and len(suffix) <= 16 and re.fullmatch(r"\.[a-z0-9_-]+", suffix):
+        return suffix
+    return ".bin"
+
+
+def _write_candidate_descriptor(path: Path, payload: dict[str, Any]) -> None:
+    encoded = _canonical_json(payload)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    if path.exists():
+        if path.read_bytes() == encoded:
+            return
+        raise CandidateIndexBuildError("CANDIDATE_INDEX_ARTIFACT_CONFLICT")
+    file_descriptor, temporary_name = tempfile.mkstemp(
+        prefix=".candidate-",
+        suffix=".tmp",
+        dir=path.parent,
+    )
+    temporary = Path(temporary_name)
+    try:
+        with os.fdopen(file_descriptor, "wb") as stream:
+            stream.write(encoded)
+            stream.flush()
+            os.fsync(stream.fileno())
+        try:
+            os.link(temporary, path)
+        except FileExistsError:
+            if path.read_bytes() != encoded:
+                raise CandidateIndexBuildError("CANDIDATE_INDEX_ARTIFACT_CONFLICT")
+        except OSError as exc:
+            if path.exists():
+                if path.read_bytes() != encoded:
+                    raise CandidateIndexBuildError("CANDIDATE_INDEX_ARTIFACT_CONFLICT") from exc
+            else:
+                raise CandidateIndexBuildError("CANDIDATE_INDEX_ARTIFACT_PUBLISH_FAILED") from exc
+    finally:
+        temporary.unlink(missing_ok=True)
+
+
+def _read_candidate_descriptor(path: Path) -> dict[str, Any]:
+    try:
+        payload = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeError, json.JSONDecodeError) as exc:
+        raise CandidateIndexBuildError("CANDIDATE_INDEX_ARTIFACT_UNREADABLE") from exc
+    if not isinstance(payload, dict):
+        raise CandidateIndexBuildError("CANDIDATE_INDEX_ARTIFACT_INVALID")
+    return payload

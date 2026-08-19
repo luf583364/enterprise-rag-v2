@@ -143,9 +143,7 @@ class ReportService:
             existing = self._store.get_snapshot(snapshot.report_id)
             if existing is not None and existing.content_hash == snapshot.content_hash:
                 return existing
-            raise ReportSnapshotConflict(
-                f"report snapshot identity conflict: {snapshot.report_id}"
-            )
+            raise ReportSnapshotConflict(f"report snapshot identity conflict: {snapshot.report_id}")
 
     def create_verified_job(
         self,

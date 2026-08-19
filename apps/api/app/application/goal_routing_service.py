@@ -232,9 +232,7 @@ class GoalRoutingService:
                         dag_valid=True,
                     ),
                     slot_resolution=SlotResolutionFacts(),
-                    execution_compatibility=ExecutionCompatibility(
-                        outcome="not_applicable"
-                    ),
+                    execution_compatibility=ExecutionCompatibility(outcome="not_applicable"),
                     policy_access=PolicyAccessFacts(outcome="not_evaluated"),
                 )
                 return GoalRoutingResult(
@@ -322,7 +320,15 @@ class GoalRoutingService:
                 }
             )
         _record_resolved(lineage, resolved)
-        if "entity" in resolved.missing_slots:
+        preserve_unresolved_knowledge_term = (
+            "entity" in resolved.missing_slots
+            and _can_preserve_unresolved_knowledge_term(
+                candidate=candidate,
+                envelope=envelope,
+                registry=self._goal_registry,
+            )
+        )
+        if "entity" in resolved.missing_slots and not preserve_unresolved_knowledge_term:
             return GoalRoutingResult(
                 status="clarify",
                 handling_action="clarify",
@@ -330,6 +336,11 @@ class GoalRoutingService:
                 resolved=resolved,
                 reason_codes=("GOAL_REQUIREMENT_UNRESOLVED",),
                 missing_requirements=("entity",),
+            )
+        if preserve_unresolved_knowledge_term:
+            preference_reason = (
+                *preference_reason,
+                "UNRESOLVED_KNOWLEDGE_TERM_PRESERVED",
             )
         goal_build = self._build_goals(
             request_id=envelope.request_context.request_id,
@@ -579,6 +590,35 @@ def _deterministic_fallback(
 
 def _is_classified_candidate(candidate: UnderstandingCandidate) -> bool:
     return candidate.confidence >= 0.6 and bool(candidate.intent_families)
+
+
+def _can_preserve_unresolved_knowledge_term(
+    *,
+    candidate: UnderstandingCandidate,
+    envelope: QueryEnvelope,
+    registry: GoalRegistry,
+) -> bool:
+    """Keep unregistered words as retrieval text only in an exact KB scope.
+
+    Entity resolution remains fail-closed for business/conversation Goals. A
+    pure knowledge Goal has no entity slot requirement: its user-selected KB,
+    document or attachment scope is already frozen in the QueryEnvelope, so an
+    unregistered product term cannot broaden the authorized read boundary.
+    """
+
+    requested = envelope.requested_resources
+    if not (requested.knowledge_base_ids or requested.document_ids or requested.attachment_refs):
+        return False
+    if not candidate.goal_candidates:
+        return False
+    try:
+        definitions = tuple(registry.require(goal.goal_type) for goal in candidate.goal_candidates)
+    except KeyError:
+        return False
+    return all(
+        definition.domain == "knowledge" and "entity" not in definition.blocking_slot_types
+        for definition in definitions
+    )
 
 
 def _taxonomy_candidate(

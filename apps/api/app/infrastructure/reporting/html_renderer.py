@@ -197,9 +197,7 @@ def _narrative_view(
     changes = tuple(_comparison_fact(kpi) for kpi in kpis if _comparison_fact(kpi))
     trend_charts = tuple(chart for chart in chart_views if _chart_kind(chart) == "line")
     paired_trend_table_ids = {
-        chart.fallback_table.table_id
-        for chart in trend_charts
-        if chart.fallback_table is not None
+        chart.fallback_table.table_id for chart in trend_charts if chart.fallback_table is not None
     }
     trend_tables = tuple(
         table

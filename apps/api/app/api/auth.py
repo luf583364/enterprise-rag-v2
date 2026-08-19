@@ -11,12 +11,14 @@ from fastapi import Depends, Header, HTTPException, Request, status
 
 from app.application.identity_service import IdentityService
 from app.core.app_config import get_app_config
-from app.core.config import Settings, get_settings
+from app.core.config import (
+    Settings,
+    deployment_api_key_configured,
+    get_settings,
+)
 from app.domain.identity.models import IdentityPrincipal, UserRole
 from app.infrastructure.persistence.db import init_db, make_engine, make_session_factory
 from app.infrastructure.persistence.identity_store import IdentityStore
-
-_PLACEHOLDER_API_KEY = "change_me"
 
 
 def get_identity_service(settings: Settings = Depends(get_settings)) -> IdentityService:
@@ -150,7 +152,7 @@ def resolve_role(
 def _is_valid_api_key(x_api_key: str, settings: Settings) -> bool:
     expected = _normalize_key(settings.api_key)
     provided = _normalize_key(x_api_key)
-    if not expected or expected == _PLACEHOLDER_API_KEY or not provided:
+    if not deployment_api_key_configured(expected) or not provided:
         return False
     return secrets.compare_digest(provided, expected)
 
@@ -185,4 +187,5 @@ def _legacy_admin_principal(settings: Settings) -> IdentityPrincipal:
         must_change_password=False,
         session_id="legacy-api-key",
         expires_at=datetime.now(UTC) + timedelta(minutes=5),
+        credential_kind="legacy_api_key",
     )

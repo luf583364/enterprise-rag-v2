@@ -141,15 +141,11 @@ def test_governed_narrative_survives_the_real_delivery_report_export_chain() -> 
         created_by="owner-1",
         created_by_role="analyst",
     )
-    html = next(item.content for item in result.artifacts if item.format == "html").decode(
-        "utf-8"
+    html = next(item.content for item in result.artifacts if item.format == "html").decode("utf-8")
+    csv_content = next(item.content for item in result.artifacts if item.format == "csv").decode(
+        "utf-8-sig"
     )
-    csv_content = next(
-        item.content for item in result.artifacts if item.format == "csv"
-    ).decode("utf-8-sig")
-    xlsx_content = next(
-        item.content for item in result.artifacts if item.format == "xlsx"
-    )
+    xlsx_content = next(item.content for item in result.artifacts if item.format == "xlsx")
 
     assert result.snapshot.narratives_snapshot
     narrative = result.snapshot.narratives_snapshot[0]
