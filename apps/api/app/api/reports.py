@@ -33,7 +33,7 @@ from app.domain.reporting.export_renderer import (
     media_type_for,
 )
 from app.domain.reporting.render_model import ReportPreviewModel
-from app.domain.reporting.snapshot import ReportJob, ReportRequest, ReportSnapshot
+from app.domain.reporting.snapshot import ReportJob, ReportSnapshot
 from app.infrastructure.persistence.tables import ExportArtifactRow
 from app.infrastructure.reporting.html_renderer import HtmlReportRenderer
 from app.infrastructure.reporting.pdf_renderer import PdfRenderError
@@ -93,24 +93,6 @@ class PdfRendererHealthResponse(BaseModel):
     ready: bool
     code: str
     message: str
-
-
-@router.post("/generate", response_model=ReportJob, status_code=status.HTTP_202_ACCEPTED)
-def generate_report(
-    request: ReportRequest,
-    background_tasks: BackgroundTasks,
-    container: Container = Depends(get_container),
-    principal: IdentityPrincipal = Depends(require_authenticated_or_api_key),
-) -> ReportJob:
-    secured_request = request.model_copy(
-        update={
-            "requested_by": principal.user_id,
-            "requested_by_role": principal.role.value,
-        }
-    )
-    job = container.report_service.create_job(secured_request)
-    background_tasks.add_task(container.report_service.run_job, job.job_id)
-    return job
 
 
 @router.get("/jobs/{job_id}", response_model=ReportJob)

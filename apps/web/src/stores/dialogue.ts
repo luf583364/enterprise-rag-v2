@@ -15,12 +15,10 @@ import {
 } from "@/utils/messageStructuredResult";
 import { createTypewriter, type TypewriterHandle } from "@/utils/typewriter";
 import type { BusinessExecutionStatus, BusinessMessagePayload } from "@shared/business";
-import type { RoutingPreference } from "@shared/workspace-routing";
 
 const DEFAULT_DIALOGUE_SESSION_ID = "dialogue-default";
-// Keep this in sync with WorkspaceRouteRequest.history (max_length=20).
-// Older turns remain stored and visible; only the bounded context window is
-// sent to the routing and engine APIs.
+// Older turns remain stored and visible; only a bounded context window is
+// sent to the document Primary ingress.
 const MAX_ROUTING_HISTORY_TURNS = 20;
 const RETRIEVAL_PROGRESS_PREFIX = "正在检索知识库并整理回答";
 
@@ -29,7 +27,6 @@ export const useDialogueStore = defineStore("dialogue", () => {
   const sessions = useSessionsStore();
   const settings = useSettingsStore();
   const sessionId = ref(DEFAULT_DIALOGUE_SESSION_ID);
-  const routingPreference = ref<RoutingPreference>("auto");
   const messagesBySession = ref<Record<string, ChatMessage[]>>({
     [DEFAULT_DIALOGUE_SESSION_ID]: [],
   });
@@ -152,7 +149,6 @@ export const useDialogueStore = defineStore("dialogue", () => {
           message,
           sessionId: targetSessionId,
           history: toHistory(current.slice(0, -2)),
-          routingPreference: routingPreference.value,
           attachmentRefs: [...new Set(attachmentRefs.filter(Boolean))],
         },
         {
@@ -359,13 +355,8 @@ export const useDialogueStore = defineStore("dialogue", () => {
     patchAssistant({ traceSnapshot: cloneTrace(trace.value) });
   }
 
-  function setRoutingPreference(preference: RoutingPreference): void {
-    routingPreference.value = preference;
-  }
-
   return {
     sessionId,
-    routingPreference,
     messages,
     messagesBySession,
     latestBusinessPayload,
@@ -374,7 +365,6 @@ export const useDialogueStore = defineStore("dialogue", () => {
     inputLocked,
     selectSession,
     sendMessage,
-    setRoutingPreference,
     deleteSessionData,
   };
 });
@@ -467,7 +457,7 @@ function pendingPayload(status: BusinessExecutionStatus): BusinessMessagePayload
     },
     diagnostics: {
       request_id: "",
-      endpoint: "/api/business/analytics",
+      endpoint: "/api/chat",
       http_status: null,
       latency_ms: 0,
       error_code: null,

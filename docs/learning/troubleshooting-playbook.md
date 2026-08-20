@@ -318,3 +318,12 @@
 - 验证：原失败文件组合现为 `25 passed`；较早的后端全量为 `2187 passed, 5 skipped, 3 failed`，剩余 3 项均是 root `.env=false` 与 local-on 配置断言漂移，昨日 10 项兼容失败已消失。
 - 下次优先检查：扩展 Port 参数时同时覆盖旧 fake/adapter、flag-off、无值和 enabled/pinned 四条路径；不要把“默认值为 None”当成调用形状兼容证明。
 - 关联：`apps/api/app/application/answer_service.py` / `apps/api/app/tests/test_answer_budget_foundations.py` / `apps/api/app/tests/test_context_assembly_v1.py`
+
+## 2026-08-19｜FeatureFlag 依赖测试被未来开关抢先失败
+
+- 现象：被测 snapshot 依赖明明缺失，测试却先收到 chat attachment 或 semantic routing 的另一条 validator 错误；另有配置测试要求 private root `.env` 固定为 local-on。
+- 根因：helper 遍历 `FeatureFlags.model_fields` 并把所有未来开关设为 true，测试前置会随新字段非局部变化；同时 safe template、private runtime source 和 intended-on audit mirror 的职责被混在一起。
+- 修复：root `.env` 只验证当前真实 intended-off，example 始终验证 false，local YAML 单独验证 intended-on；`_snapshot_pinning_runtime_values()` 只启用 snapshot 及其声明的传递依赖。
+- 验证：相关配置组合 `25 passed`；此前全量中的 6 个配置失败全部消失，2370 项全量只剩 1 个与 0026 备份 fixture/0028 ORM 相关的独立失败；该文件随后对齐 0028 后 `2 passed`，全量尚未重跑。
+- 下次优先检查：新 Flag 导致旧依赖测试改报其他错误时，先搜索“全部 flags=true”或字段全集遍历；每个依赖测试应构造最小显式前置，不应依赖 validator 的偶然顺序。
+- 关联：`apps/api/app/tests/test_knowledge_base_snapshot_config.py` / `apps/api/app/tests/test_governed_report_narratives_config.py` / `apps/api/app/application/container.py`

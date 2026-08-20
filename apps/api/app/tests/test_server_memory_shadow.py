@@ -114,7 +114,6 @@ def test_shadow_chat_api_keeps_client_history_authoritative_and_logs_safe_mismat
     container = SimpleNamespace(
         session_message_store=store,
         answer_service=None,
-        db_service=None,
         observability_sink=sink,
         generator=generator,
         release_id=None,

@@ -1,15 +1,11 @@
 <script setup lang="ts">
-import { computed, defineAsyncComponent, onBeforeUnmount, ref, watch } from "vue";
+import { computed, onBeforeUnmount, ref, watch } from "vue";
 
 import CitationBadges from "@/components/CitationBadges.vue";
 import DynamicResultTable from "@/components/DynamicResultTable.vue";
 import AnswerViewRenderer from "@/components/delivery/AnswerViewRenderer.vue";
 import type { ChatMessage } from "@/stores/chat";
 import type { CitationItem } from "@/types/events";
-
-const BusinessMessageRenderer = defineAsyncComponent(
-  () => import("@/components/business/BusinessMessageRenderer.vue"),
-);
 
 const props = defineProps<{
   message: ChatMessage;
@@ -18,7 +14,6 @@ const props = defineProps<{
 const emit = defineEmits<{
   openCitationSource: [payload: { citation: CitationItem; message: ChatMessage }];
   openProcessing: [message: ChatMessage];
-  businessPrompt: [message: string];
 }>();
 
 const elapsedMs = ref(0);
@@ -37,10 +32,6 @@ const thinkingSeconds = computed(() => Math.max(0, elapsedMs.value / 1000).toFix
 const contentBlocks = computed(() => parseMarkdownTables(props.message.content));
 const hasRenderableContent = computed(() =>
   contentBlocks.value.some((block) => block.type === "table" || block.content.trim().length > 0),
-);
-const usesBusinessRenderer = computed(
-  () =>
-    props.message.business?.kind === "analytics" || props.message.business?.kind === "lookup",
 );
 const showRetrievalActivity = computed(
   () =>
@@ -152,7 +143,7 @@ function splitTableRow(line: string): string[] {
 <template>
   <article
     class="message"
-    :class="[`message--${message.role}`, { 'message--business': usesBusinessRenderer }]"
+    :class="`message--${message.role}`"
   >
     <header class="message__meta">
       <span>{{ message.role === "user" ? "用户" : "助手" }}</span>
@@ -173,12 +164,6 @@ function splitTableRow(line: string): string[] {
     <AnswerViewRenderer
       v-if="message.answerView"
       :view-model="message.answerView"
-    />
-
-    <BusinessMessageRenderer
-      v-else-if="usesBusinessRenderer && message.business && message.status !== 'streaming'"
-      :payload="message.business"
-      @prompt="emit('businessPrompt', $event)"
     />
 
     <template v-else-if="hasRenderableContent">
@@ -203,7 +188,7 @@ function splitTableRow(line: string): string[] {
     </p>
 
     <DynamicResultTable
-      v-if="message.table && !usesBusinessRenderer && !message.answerView"
+      v-if="message.table && !message.answerView"
       :title="message.table.table_name || '结构化查询结果'"
       :columns="message.table.columns"
       :rows="message.table.rows"
@@ -242,14 +227,6 @@ function splitTableRow(line: string): string[] {
   width: fit-content;
   min-width: min(560px, 100%);
   margin-right: 2%;
-}
-
-.message--business {
-  width: min(100%, 1120px);
-  border: 0;
-  background: transparent;
-  box-shadow: none;
-  padding: 0;
 }
 
 .message__meta {

@@ -2,7 +2,6 @@ export * from "./events";
 export * from "./chat";
 export * from "./analytics";
 export * from "./business";
-export * from "./workspace-routing";
 export * from "./entity-registry";
 export * from "./analysis-directive";
 export * from "./analysis-output";

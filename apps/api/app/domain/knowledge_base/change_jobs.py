@@ -40,13 +40,23 @@ class RenameDocumentChange(ContractModel):
     display_name: NonEmptyStr = Field(max_length=512)
 
 
+class SetDocumentEnabledChange(ContractModel):
+    change_type: Literal["set_document_enabled"] = "set_document_enabled"
+    document_id: DocumentId
+    enabled: bool
+
+
 class DeleteDocumentChange(ContractModel):
     change_type: Literal["delete_document"] = "delete_document"
     document_id: DocumentId
 
 
 KnowledgeBaseChangeSpec: TypeAlias = Annotated[
-    AddDocumentChange | ReplaceDocumentChange | RenameDocumentChange | DeleteDocumentChange,
+    AddDocumentChange
+    | ReplaceDocumentChange
+    | RenameDocumentChange
+    | SetDocumentEnabledChange
+    | DeleteDocumentChange,
     Field(discriminator="change_type"),
 ]
 
@@ -108,7 +118,9 @@ class KnowledgeBaseChangeJob(ContractModel):
             if self.base_content_version_id is not None:
                 raise ValueError("add_document cannot carry base_content_version_id")
         elif self.base_content_version_id is None:
-            raise ValueError("replace, rename, and delete require job.base_content_version_id")
+            raise ValueError(
+                "replace, rename, set-enabled, and delete require job.base_content_version_id"
+            )
         if self.status == "queued":
             if (
                 self.started_at is not None

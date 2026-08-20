@@ -3,6 +3,7 @@ import pytest
 from app.domain.query_routing.intent_taxonomy import (
     DIRECT_GOAL_BY_INTENT_FAMILY,
     GOAL_BY_INTENT_SUBTYPE,
+    UNSUPPORTED_INTENT_FAMILIES,
     UNSUPPORTED_INTENT_SUBTYPES,
     IntentFamily,
     IntentSubtype,
@@ -26,14 +27,16 @@ def test_executable_intents_map_only_to_existing_goal_types() -> None:
     assert DIRECT_GOAL_BY_INTENT_FAMILY == {
         IntentFamily.GENERAL_CONVERSATION: "conversation.social_reply",
         IntentFamily.ENTERPRISE_KNOWLEDGE: "knowledge.question_answer",
-        IntentFamily.BUSINESS_LOOKUP: "business.order.lookup",
-        IntentFamily.DESCRIPTIVE_ANALYSIS: "business.descriptive_analysis",
-        IntentFamily.COMPARATIVE_ANALYSIS: "business.comparison",
     }
-    assert GOAL_BY_INTENT_SUBTYPE == {
-        IntentSubtype.REPORT_DELIVERY: "delivery.report_request",
+    assert GOAL_BY_INTENT_SUBTYPE == {}
+    assert UNSUPPORTED_INTENT_FAMILIES == {
+        IntentFamily.BUSINESS_LOOKUP,
+        IntentFamily.DESCRIPTIVE_ANALYSIS,
+        IntentFamily.COMPARATIVE_ANALYSIS,
+        IntentFamily.ANALYTICAL_DELIVERY,
+        IntentFamily.OTHER,
     }
-    assert UNSUPPORTED_INTENT_SUBTYPES == frozenset({IntentSubtype.CAUSAL_EXPLANATION})
+    assert UNSUPPORTED_INTENT_SUBTYPES == frozenset(IntentSubtype)
 
 
 def test_mapped_goal_types_are_stable_and_deduplicated() -> None:
@@ -44,10 +47,7 @@ def test_mapped_goal_types_are_stable_and_deduplicated() -> None:
             IntentFamily.DESCRIPTIVE_ANALYSIS,
         ),
         (IntentSubtype.REPORT_DELIVERY,),
-    ) == (
-        "business.descriptive_analysis",
-        "delivery.report_request",
-    )
+    ) == ()
 
 
 def test_taxonomy_does_not_map_unsupported_or_other_to_an_executable_goal() -> None:

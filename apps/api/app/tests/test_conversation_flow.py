@@ -200,11 +200,11 @@ def test_ambiguous_pronoun_clarifies_without_router_or_citations():
     assert not any(isinstance(event, CitationsEvent) for event in events)
 
 
-def test_db_slot_outranks_history_recall_and_complete_new_question_still_routes_doc():
+def test_db_slot_is_rejected_and_complete_new_question_still_routes_doc():
     db_events = _collect(ChatRequest(message="我第一个订单 RD1731801090025 的状态是什么"))
     db_route = next(event for event in db_events if isinstance(event, RouteEvent))
-    assert db_route.route == "db"
-    assert db_route.flags["execution_mode"] == "normal"
+    assert db_route.route == "clarify"
+    assert db_route.reason == "DOCUMENT_PRIMARY_ONLY"
 
     answers = _CapturingAnswerService()
 

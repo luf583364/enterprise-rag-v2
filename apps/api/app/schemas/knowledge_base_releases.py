@@ -153,7 +153,13 @@ class KnowledgeBaseChangeJobResponse(ContractModel):
     change_job_id: str = Field(min_length=1, max_length=256)
     kb_id: str = Field(min_length=1, max_length=64)
     status: Literal["queued", "running", "succeeded", "failed", "cancelled"]
-    change_type: Literal["add_document", "replace_document", "rename_document", "delete_document"]
+    change_type: Literal[
+        "add_document",
+        "replace_document",
+        "rename_document",
+        "set_document_enabled",
+        "delete_document",
+    ]
     attempt_count: int = Field(ge=0, le=20)
     max_attempts: int = Field(ge=1, le=20)
     base_content_version_id: str | None = Field(default=None, max_length=256)

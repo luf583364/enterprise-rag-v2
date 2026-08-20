@@ -45,11 +45,36 @@ describe("KnowledgeView truthful knowledge-space states", () => {
 });
 
 describe("KnowledgeView file retrieval switch", () => {
-  it("renders the enable control as a switch bound to toggleEnabled", () => {
+  it("keeps the direct enable control only as a legacy rollback path", () => {
     expect(source).toContain('class="enable-switch"');
     expect(source).toContain('role="switch"');
     expect(source).toContain(':aria-checked="file.enabled"');
     expect(source).toContain('@click="toggleEnabled(file)"');
+    expect(source).toContain('v-if="releaseManagementEnabled"');
+    expect(source).toContain("当前采用版本发布管理，不能直接启停单个文件");
+    expect(source).toContain('v-else\n                      class="enable-switch"');
+  });
+
+  it("reuses the switch for a Release-backed candidate change", () => {
+    const managedControl =
+      source.match(/<template v-if="releaseManagementEnabled">[\s\S]*?<\/template>/)?.[0] ?? "";
+
+    expect(managedControl).toContain('class="enable-switch"');
+    expect(managedControl).toContain('role="switch"');
+    expect(managedControl).toContain(':aria-checked="file.enabled"');
+    expect(managedControl).toContain('@click="toggleEnabled(file)"');
+    expect(managedControl).not.toContain('aria-disabled="true"');
+    expect(managedControl).toContain("待导入");
+    const toggle = source.match(/function toggleEnabled[\s\S]*?^}/m)?.[0] ?? "";
+    expect(toggle).toContain("adminApi.setEnabled");
+    expect(toggle).toContain("file.kb_id");
+    expect(adminApiSource).toContain("kb_id=${encodeURIComponent(kbId)}");
+  });
+
+  it("maps the release-pipeline rejection to a safe Chinese explanation", () => {
+    expect(source).toContain("KNOWLEDGE_BASE_RELEASE_PIPELINE_UNSUPPORTED_OPERATION");
+    expect(source).toContain("当前 API 尚未加载版本化启停能力");
+    expect(source).not.toContain("return value.replace(/^\\d+\\s*/, \"\");");
   });
 
   it("keeps enable and disable text out of the action icon group", () => {

@@ -6,8 +6,6 @@ import ChatContainer from "@/components/ChatContainer.vue";
 import SessionRail from "@/components/SessionRail.vue";
 import ChatEvidencePanel from "@/components/chat-home/ChatEvidencePanel.vue";
 import DialogueComposer from "@/components/dialogue/DialogueComposer.vue";
-import DialogueWorkspaceSettings from "@/components/dialogue/DialogueWorkspaceSettings.vue";
-import { requestAnalyticsCapabilities } from "@/api/business";
 import { uploadChatAttachment } from "@/api/chatAttachments";
 import { useResizableRail } from "@/composables/useResizableRail";
 import { useDialogueStore } from "@/stores/dialogue";
@@ -81,15 +79,7 @@ const selectedKnowledgeName = "已授权企业知识";
 const evidenceIsStreaming = computed(
   () => dialogue.isStreaming && evidenceAssistant.value?.status === "streaming",
 );
-const composerHint = computed(() => {
-  if (dialogue.routingPreference === "analytics") {
-    return "已提交经营数据偏好；后端理解大脑会结合授权和能力决定实际处理路径。";
-  }
-  if (dialogue.routingPreference === "knowledge") {
-    return "已提交企业知识偏好；系统会在当前账号获授权且已发布的知识中自动检索。";
-  }
-  return "问题会直接提交给后端理解大脑统一路由；需要知识时才会在授权资源内检索。";
-});
+const composerHint = "系统只会在当前账号获授权且已发布的企业文档中检索。";
 
 watch(
   () => sessions.activeDialogueSessionId,
@@ -315,16 +305,14 @@ function frozenMessageTrace(message: ChatMessage | null): TraceState {
   };
 }
 
-const examples = ref<string[]>([]);
+const examples = ref<string[]>([
+  "总结员工差旅管理制度的关键要求",
+  "比较知识库中两份产品规范的主要差异",
+  "根据文档说明回答，并标出引用来源",
+]);
 
-onMounted(async () => {
+onMounted(() => {
   consumeHomeQuestion();
-  try {
-    const capabilities = await requestAnalyticsCapabilities({ apiKey: auth.normalizedApiKey });
-    examples.value = capabilities.recommended_questions;
-  } catch {
-    examples.value = [];
-  }
 });
 </script>
 
@@ -332,8 +320,8 @@ onMounted(async () => {
   <section class="dialogue-page" :style="workspaceRail.style.value">
     <SessionRail
       title="智能对话"
-      description="业务查询与描述性分析"
-      create-label="新建业务对话"
+      description="受治理的企业文档问答"
+      create-label="新建文档对话"
       :sessions="dialogueSessions"
       :active-session-id="sessions.activeDialogueSessionId"
       :locked="workspaceLocked"
@@ -341,15 +329,7 @@ onMounted(async () => {
       @select="selectSession"
       @rename="renameSession"
       @remove="deleteSession"
-    >
-      <template #controls>
-        <DialogueWorkspaceSettings
-          :routing-preference="dialogue.routingPreference"
-          :disabled="workspaceLocked"
-          @update:routing-preference="dialogue.setRoutingPreference"
-        />
-      </template>
-    </SessionRail>
+    />
     <div
       class="workspace-rail-resizer"
       role="separator"
@@ -362,7 +342,6 @@ onMounted(async () => {
       <template v-if="hasMessages">
         <ChatContainer
           :messages="dialogue.messages"
-          @business-prompt="submit"
           @open-citation-source="openCitationSource"
           @open-processing="openProcessing"
         />
@@ -371,7 +350,7 @@ onMounted(async () => {
           :disabled="dialogue.inputLocked || attachmentPreparationBusy"
           :busy="dialogue.isStreaming"
           :attachments="composerAttachments"
-          placeholder="输入订单号、销售指标或其他业务问题..."
+          placeholder="输入需要从企业文档中检索的问题..."
           :hint="composerHint"
           @files-selected="handleFilesSelected"
           @remove-attachment="removeComposerAttachment"
@@ -380,10 +359,10 @@ onMounted(async () => {
       </template>
       <section v-else class="agentos-empty">
         <div class="empty-card">
-          <p class="eyebrow">Business Workspace · Validation</p>
-          <h1>从一个业务问题开始</h1>
+          <p class="eyebrow">Document Primary · Governed RAG</p>
+          <h1>从一个文档问题开始</h1>
           <p class="subtitle">
-            支持订单精确查询、销售描述性分析与普通对话。结果会按问题动态呈现，不预设固定经营看板。
+            回答只基于已授权、已固定版本的企业文档，并提供可追溯引用。
           </p>
           <div class="source-state" aria-label="当前数据源状态">
             <div>
@@ -394,7 +373,7 @@ onMounted(async () => {
               <span>freshness</span>
               <strong>提交问题后显示</strong>
             </div>
-            <p>当前来源与限制以每次分析响应中的数据源说明为准。</p>
+            <p>当前来源与限制以每次回答中的知识库快照和引用说明为准。</p>
           </div>
           <div class="example-grid">
             <button v-for="item in examples" :key="item" type="button" @click="useExample(item)">
@@ -408,7 +387,7 @@ onMounted(async () => {
           :disabled="dialogue.inputLocked || attachmentPreparationBusy"
           :busy="dialogue.isStreaming"
           :attachments="composerAttachments"
-          placeholder="输入订单号、销售指标或其他业务问题..."
+          placeholder="输入需要从企业文档中检索的问题..."
           :hint="composerHint"
           @files-selected="handleFilesSelected"
           @remove-attachment="removeComposerAttachment"

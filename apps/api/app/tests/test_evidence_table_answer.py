@@ -4,7 +4,6 @@ import pytest
 
 from app.application.answer_service import AnswerResult
 from app.application.chat_service import run_chat_stream
-from app.domain.db.models import DbResultDTO
 from app.domain.generation.evidence_table import render_evidence_table_answer
 from app.domain.generation.structured_answers import render_structured_answer
 from app.domain.retrieval.evidence import EvidenceItem, EvidencePack
@@ -326,11 +325,6 @@ class _GeneratedListAnswerService:
         )
 
 
-class _EmptyDbService:
-    def query(self, query: str, *, role=None, request_id=None) -> DbResultDTO:
-        return DbResultDTO(query_meta={"query_id": "evidence-table-answer"})
-
-
 def test_chat_path_replaces_generated_list_with_validated_evidence_table():
     rows = [
         _row("r1", "签约主体", "主体不一致", "统一签约"),
@@ -347,7 +341,6 @@ def test_chat_path_replaces_generated_list_with_validated_evidence_table():
                     stream=True,
                 ),
                 answer_service=_GeneratedListAnswerService(rows),
-                db_service=_EmptyDbService(),
             )
         ]
 

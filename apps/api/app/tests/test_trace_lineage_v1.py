@@ -8,7 +8,6 @@ import yaml
 
 from app.core.config import FeatureFlags
 from app.application.chat_service import run_chat_stream
-from app.application.business_service import BusinessService
 from app.domain.observability.lineage import (
     LINEAGE_STAGE_ORDER,
     LineageOrderError,
@@ -211,37 +210,6 @@ def test_chat_disabled_path_keeps_legacy_spans_without_lineage(monkeypatch) -> N
     assert {"chat.memory", "chat.context", "chat.route", "chat.answer"}.issubset(
         {span.name for span in sink.spans}
     )
-
-
-def test_business_adapter_preserves_one_request_id_across_sse_and_lineage(monkeypatch) -> None:
-    monkeypatch.setenv("FF_V2_OBSERVABILITY", "true")
-    monkeypatch.setenv("FF_V2_TRACE_LINEAGE", "true")
-    monkeypatch.setenv("FF_V2_SHARED_CONTEXT_TOOL", "false")
-    sink = _Sink()
-
-    async def collect():
-        return [
-            event
-            async for event in run_chat_stream(
-                ChatRequest(
-                    message="你好",
-                    session_id="session-business",
-                    workspace_mode="business",
-                ),
-                observability_sink=sink,
-                business_service=BusinessService(observability_sink=sink),
-                role="analyst",
-            )
-        ]
-
-    events = asyncio.run(collect())
-    start = next(event for event in events if isinstance(event, StartEvent))
-    done = next(event for event in events if isinstance(event, DoneEvent))
-    lineage = [span for span in sink.spans if span.name in LINEAGE_STAGE_ORDER]
-
-    assert start.request_id == done.request_id
-    assert {span.trace_id for span in lineage} == {start.request_id}
-    assert lineage[-1].name == "legacy.execution.adapted"
 
 
 def test_live_failure_span_is_attached_to_the_last_completed_route_stage(monkeypatch) -> None:

@@ -262,18 +262,6 @@ describe("dialogue business result isolation", () => {
     expect(store.messages[1].status).toBe("complete");
   });
 
-  it("passes the selected routing preference to the backend orchestrator", async () => {
-    const store = useDialogueStore();
-    store.setRoutingPreference("knowledge");
-
-    await store.sendMessage("分析2020年销售额");
-
-    expect(runBusinessTurn).toHaveBeenCalledWith(
-      expect.objectContaining({ routingPreference: "knowledge" }),
-      expect.any(Object),
-    );
-  });
-
   it("bounds persisted session history to the workspace routing contract", async () => {
     const store = useDialogueStore();
     store.messagesBySession[store.sessionId] = Array.from({ length: 24 }, (_, index) => ({
@@ -299,8 +287,6 @@ describe("dialogue business result isolation", () => {
 
   it("never carries manual knowledge scope state into an ordinary dialogue turn", async () => {
     const store = useDialogueStore();
-    store.setRoutingPreference("knowledge");
-
     await store.sendMessage("产品如何安装？");
     const request = runBusinessTurn.mock.calls.at(-1)?.[0] as Record<string, unknown>;
     for (const field of [

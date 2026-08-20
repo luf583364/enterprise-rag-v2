@@ -218,8 +218,9 @@ ActivationEvent 不允许独立写入；Batch 4 只可通过原子 CAS 激活接
   `KNOWLEDGE_BASE_CHANGE_JOB_SCOPE_AMBIGUOUS`，错绑/畸形 Store 返回统一 503。
 - Flag-on delete 由管理员入口创建 delete ChangeJob，在事务内 tombstone；不物理删除原文、旧向量、
   TableFact、Revision、旧 ContentVersion 或 legacy Job。reprocess 创建 replace ChangeJob，并从当前
-  manifest 绑定的不可变 Revision Blob 读取原文，不依赖 legacy ingestion job/raw file。delete-kb、
-  enable/disable 和 vector-clear 没有版本化语义，明确返回 409，不回退 legacy 破坏路径。
+  manifest 绑定的不可变 Revision Blob 读取原文，不依赖 legacy ingestion job/raw file。文档
+  enable/disable 创建 `set_document_enabled` ChangeJob，只修改候选 ContentVersion manifest 的
+  `enabled`，发布激活后生效；delete-kb 和 vector-clear 仍明确返回 409，不回退 legacy 破坏路径。
 - Release 文档的 download/chunks/delete/reprocess 管理动作必须显式携带 `kb_id + document_id`；
   download 只返回当前 ContentVersion 绑定且 hash 校验通过的 Revision Blob，chunks 只读取当前已激活
   Release 验证过的 document-index artifact。候选文档尚未激活时 chunks 返回

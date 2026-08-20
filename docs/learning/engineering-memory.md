@@ -2051,3 +2051,88 @@
 
 ### 60 秒面试表达
 > 我把底层多个发布步骤收敛成 KB 级服务端工作流：页面只提交并发观察值和人工确认画像，服务端构建成对索引、Release，完成 Validator 后才 CAS 激活；失败保留旧 Release。legacy 文件另走 plan-hash 预检，只冻结内容 lineage，绝不复制旧索引或自动激活。发布相关 166 项、前端 246 项通过，但真实管理员发布与重启复验尚未执行。
+
+## 2026-08-19｜规范部门与用户主部门身份闭环 v1
+
+### 解决的问题
+- 用户 profile 中的自由文本部门不能作为权限主体，也无法支撑部门改名、停用、人员调动和审计。
+- 如果同一用户存在多个活动“主部门”，后续知识库授权会产生不确定 scope；仅靠应用层先查再写不能抵抗并发和脏数据。
+
+### 做了什么
+- 新增不可变 `Department`、`DepartmentReference`、`UserDepartmentMembership` 合同，部门 code 规范化并使用 ACTIVE/INACTIVE 状态。
+- Alembic 0027 建立 canonical departments 与 user memberships；唯一约束禁止重复成员关系，partial unique index 保证每个用户最多一个活动主部门。
+- `DepartmentMembershipService` 只接受当前 browser auth session administrator，支持部门创建/更新/列表以及用户主部门设置、清除与成员关系列表。
+- Identity API 将规范主部门投影到当前用户；Profile Center 与 User Management 接入部门维护和主部门分配。
+
+### 为什么这样设计
+- 权限引用需要稳定 `department_id`，显示名称和 code 可以演进但不能替代主体身份。
+- 主部门是身份事实，不是查询 Grant；先把唯一、可审计主体做好，再由独立控制面显式授权，避免组织调整自动扩权。
+- 唯一性放在数据库约束中，应用服务负责权限与语义，二者共同 fail closed。
+
+### 核心链路 / 关键文件
+- `apps/api/app/domain/identity/departments.py`：规范部门与成员关系合同。
+- `apps/api/app/application/department_membership_service.py`：会话管理员控制边界。
+- `apps/api/app/infrastructure/persistence/department_membership_store.py`：部门与唯一主成员关系持久化。
+- `apps/api/alembic/versions/20260819_0027_department_identity.py`：表、外键与唯一活动主部门约束。
+- `apps/web/src/modules/console/pages/UserManagementPage.vue`：管理员分配入口。
+
+### 验证证据
+- 部门身份聚焦 `47 passed`；前端全量 `70 files / 264 tests passed`，生产构建通过。
+- Alembic 唯一 head 已推进到后续 0028，`check` 与 current/head 一致；Ruff check 通过。
+- 实现提交 `6c82ffa`；当前后端全量的唯一失败发生在后续治理列与旧 0026 备份 fixture 的版本错位，不是部门断言失败。
+
+### 我必须理解的技术点
+- `primary_department` 是一个可版本化身份引用，不是 role、ScopeGrant 或 KB access grant。
+- 应用层校验不能替代数据库 partial unique constraint；读取到历史脏数据时 store 仍应返回类型化失败。
+- admin role 仍需绑定当前 `auth_session` credential，不能接受旧 token 或客户端自报角色执行组织管理。
+
+### 当前边界与风险
+- 尚未导入真实组织/人员数据；`organization-default` 仍是服务端配置占位。
+- 用户主部门没有接入运行时知识库授权；这是刻意边界，不是自动授权缺陷。
+- `apps/api/app/api/identity.py` 当前未通过 Ruff format check，需在下一次代码收口中修正。
+
+### 60 秒面试表达
+> 我把用户 profile 里的自由文本部门升级成规范身份控制面：Department 有稳定 ID、规范 code 和生命周期，用户成员关系由数据库 partial unique index 保证最多一个活动主部门，所有管理操作还要求当前浏览器会话管理员。主部门只作为身份事实，不自动授予知识库权限。47 项身份测试和前端 264 项通过，能力已提交；真实组织数据和后续 Grant 投影仍保留独立 Gate。
+
+## 2026-08-19｜知识库归属分类与部门 QUERY Grant 控制面 v1
+
+### 解决的问题
+- 知识库的负责人、业务归属和可查询人群没有结构化区分，无法表达跨部门共享、全组织可查、分类待确认或撤权。
+- 如果从 KB owner 或用户主部门自动推导访问权，会把管理责任误当授权，并绕过现有 ScopeGrant 与审计边界。
+
+### 做了什么
+- 在 KB registry 增加 owner department、PENDING/CONFIRMED/SPLIT_REQUIRED/EXCLUDED 分类状态和治理 revision；CONFIRMED 必须绑定规范部门。
+- 引入 department/organization 两类 subject、唯一 QUERY capability 和 ACTIVE/INACTIVE Grant；数据库 trigger 拒绝不存在的部门主体。
+- 管理服务提供读取治理视图、CAS 更新分类/owner、部门 Grant、服务器注入的 organization Grant 和带 expected revision 的状态切换。
+- 新增管理员 API、SQLite store 和 KnowledgeView 控制组件；服务注释明确不派生运行时 scope、不修改 Release、不从 ownership 推断 Grant。
+
+### 为什么这样设计
+- ownership 回答“谁负责”，Grant 回答“谁能做什么”，runtime ScopeGrant 回答“本次请求实际允许什么”；三者必须显式连接而非隐式等同。
+- 组织 subject 由服务器配置注入，避免客户端构造任意组织 ID；Grant revision/CAS 避免并发覆盖撤权或授权状态。
+- 先完成可审计管理事实，再单独接运行时投影与撤权验证，能够清楚标识尚未上线的边界。
+
+### 核心链路 / 关键文件
+- `apps/api/app/domain/knowledge_base/access_grants.py`：Grant subject/capability/status 合同。
+- `apps/api/app/application/knowledge_base_access_admin_service.py`：管理员治理边界与禁止隐式授权的规则。
+- `apps/api/app/infrastructure/persistence/sqlite_knowledge_base_governance_store.py`：KB 治理与 Grant CAS 持久化。
+- `apps/api/alembic/versions/20260819_0028_knowledge_base_governance.py`：治理列、约束、Grant 表与 canonical department trigger。
+- `apps/web/src/components/KnowledgeBaseAccessControl.vue`：归属、分类和 Grant 管理界面。
+
+### 验证证据
+- 后端治理聚焦 `18 passed`；前端全量 `70 files / 264 tests passed`，生产构建通过。
+- Alembic `check` 通过，current/head 均为唯一 `20260819_0028`；Ruff check 与 `git diff --check` 通过。
+- 当前后端全量 `2370 collected / 2364 passed / 5 skipped / 1 failed`；失败证明备份恢复测试仍固定升级到 0026，尚未与 0028 ORM 对齐。
+- 全量结束后工作区出现 0028 对齐修订，收尾复跑备份恢复文件 `2 passed`；2370 项全量尚未在该修订后重跑。
+
+### 我必须理解的技术点
+- KB owner department、access grant、用户 primary department 和请求 ScopeGrant 是四种不同事实。
+- `QUERY` 是 v1 唯一 capability，后续管理/发布能力不能靠复用 QUERY 静默扩展。
+- 数据库 head 正确不代表所有临时库 fixture 都升级到 head；恢复测试必须显式验证当前模型所需 schema。
+
+### 当前边界与风险
+- 本能力仍在未提交工作树，缺少 ADR/API 文档；备份恢复聚焦已通过，但后端全量尚未复跑，format Gate 仍未全绿。
+- Grant 尚未接入请求时身份版本、ScopeGrant、资源选择或检索；当前管理操作不会改变真实查询结果。
+- 未做真实部门分类、撤权后查询、组织级授权、审计回放或生产数据库恢复演练。
+
+### 60 秒面试表达
+> 我没有把知识库负责人直接当授权，而是把治理拆成 owner/classification、显式部门或组织 QUERY Grant、未来请求时 ScopeGrant 三段。服务端控制组织主体，数据库校验规范部门，所有状态切换带 revision/CAS；控制面不会修改 Release，也不会从 ownership 自动扩权。治理 18 项、前端 264 项和 Alembic 0028 检查通过，但当前仍未提交，运行时投影和一个旧 0026 备份 fixture 也尚未收口，所以只称管理控制面完成。

@@ -115,7 +115,7 @@ def test_published_release_overlays_only_entities_and_historical_version_is_rest
         provider.snapshot_for_source_binding_version("source-binding.sha256:" + "0" * 64)
 
 
-def test_runtime_snapshot_and_goal_routing_share_one_published_entity_version() -> None:
+def test_runtime_snapshot_freezes_published_entity_version_without_enabling_business_goal() -> None:
     store = _store()
     provider = _provider(store)
     _publish(store, release_id="release-1", version=1, entities=(_entity("product_pp", "PP"),))
@@ -132,15 +132,15 @@ def test_runtime_snapshot_and_goal_routing_share_one_published_entity_version() 
         envelope=_envelope("2020年 PP 销量", runtime),
     )
 
-    assert result.status == "proceed", (result.reason_codes, result.missing_requirements)
-    assert result.resolved is not None
-    assert [item.entity_id for item in result.resolved.entity_refs] == ["product_pp"]
-    assert result.grant is not None
-    assert result.grant.source_binding_version == runtime.source_binding_version
-    assert result.grant.authorized_entity_ids == ("product_pp",)
+    assert provider.source_binding_version(provider.snapshot()) == runtime.source_binding_version
+    assert result.status == "reject"
+    assert result.handling_action == "unsupported"
+    assert result.reason_codes == ("CAPABILITY_NOT_AVAILABLE",)
+    assert result.resolved is None
+    assert result.grant is None
 
 
-def test_request_pinned_before_a_new_release_keeps_the_original_entity_snapshot() -> None:
+def test_request_pinned_before_a_new_release_restores_the_original_entity_snapshot() -> None:
     store = _store()
     provider = _provider(store)
     first = _publish(
@@ -160,19 +160,14 @@ def test_request_pinned_before_a_new_release_keeps_the_original_entity_snapshot(
         expected_active_release_id=first.release_id,
     )
 
-    result = _router(provider).route(
-        packet=_packet("2020年 PP 销量"),
-        envelope=_envelope("2020年 PP 销量", runtime),
-    )
+    restored = provider.snapshot_for_source_binding_version(runtime.source_binding_version)
+    current = provider.snapshot()
 
-    assert result.status == "proceed"
-    assert result.resolved is not None
-    assert [item.entity_id for item in result.resolved.entity_refs] == ["product_pp"]
-    assert result.grant is not None
-    assert result.grant.authorized_entity_ids == ("product_pp",)
+    assert [item.entity_id for item in restored.entities] == ["product_pp"]
+    assert [item.entity_id for item in current.entities] == ["product_pe"]
 
 
-def test_unrestorable_source_binding_version_fails_closed_before_scope_grant() -> None:
+def test_unrestorable_runtime_source_binding_version_fails_closed() -> None:
     store = _store()
     provider = _provider(store)
     _publish(store, release_id="release-1", version=1, entities=(_entity("product_pp", "PP"),))
@@ -187,34 +182,17 @@ def test_unrestorable_source_binding_version_fails_closed_before_scope_grant() -
         .model_copy(update={"source_binding_version": "source-binding.sha256:" + "0" * 64})
     )
 
-    result = _router(provider).route(
-        packet=_packet("2020年 PP 销量"),
-        envelope=_envelope("2020年 PP 销量", runtime),
-    )
-
-    assert result.status == "clarify"
-    assert result.reason_codes == ("SOURCE_BINDING_VERSION_UNAVAILABLE",)
-    assert result.grant is None
+    with pytest.raises(VersionedScopeRegistryUnavailable):
+        provider.snapshot_for_source_binding_version(runtime.source_binding_version)
 
 
-def test_published_matcher_does_not_capture_pp_inside_pph_identifier() -> None:
+def test_published_matcher_adapter_does_not_capture_pp_inside_pph_identifier() -> None:
     store = _store()
     provider = _provider(store)
     _publish(store, release_id="release-1", version=1, entities=(_entity("product_pp", "PP"),))
-    runtime = RuntimeSnapshotProvider(
-        release_id="release-runtime",
-        app_config=AppConfig(analytics={"source_profile": "test"}),
-        registry=_base_registry(),
-        registry_provider=provider,
-    ).freeze()
+    registry = provider.snapshot()
 
-    result = _router(provider, entity_mention="PPH Y40").route(
-        packet=_packet("2020年 PPH Y40 销量"),
-        envelope=_envelope("2020年 PPH Y40 销量", runtime),
-    )
-
-    assert result.resolved is not None
-    assert result.resolved.entity_refs == []
+    assert provider.entity_resolver(registry).resolve(["PPH Y40"]) == []
 
 
 def test_dynamic_knowledge_change_keeps_request_pinned_snapshot_from_cache() -> None:

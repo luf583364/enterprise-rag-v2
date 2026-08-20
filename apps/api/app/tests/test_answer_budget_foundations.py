@@ -7,7 +7,6 @@ from app.application.answer_service import AnswerService, AnswerStream
 from app.application.chat_service import run_chat_stream
 from app.application.container import Container, get_container
 from app.core.flags import require_flag
-from app.domain.db.models import DbResultDTO
 from app.domain.observability.models import QueryLogRecord
 from app.domain.query.classifier import classify_query
 from app.domain.retrieval.evidence import EvidenceItem, EvidencePack
@@ -109,15 +108,6 @@ class _FixedDocAnswerService:
             vector_hits=1,
         )
         return AnswerStream(evidence=evidence, chunks=iter(["固定", "文档回答"]), refused=False)
-
-
-class _FixedDbService:
-    def query(self, _query: str, **_kwargs) -> DbResultDTO:
-        return DbResultDTO(
-            columns=["ORDERNUM", "ORDERSTATE"],
-            rows=[["RD1731801090025", "5"]],
-            query_meta={"query_type": "sales_order", "query_id": "sales_order_detail"},
-        )
 
 
 class _OneEvidenceRetrieval:
@@ -382,28 +372,6 @@ def test_chat_observability_records_consumed_usage_and_preserves_sse_sequence(
     ]
 
 
-def test_db_route_does_not_fabricate_generation_usage(tmp_path: Path) -> None:
-    sink = JsonlSink(tmp_path)
-    _run_events(
-        ChatRequest(message="查一下订单RD1731801090025的相关信息", stream=True),
-        db_service=_FixedDbService(),
-        observability_sink=sink,
-    )
-
-    record = sink.read_queries()[0]
-    answer_span = next(span for span in sink.read_spans() if span.name == "chat.answer")
-    assert record.max_output_tokens == 0
-    assert record.prompt_tokens == 0
-    assert record.completion_tokens == 0
-    assert record.reasoning_tokens == 0
-    assert record.finish_reason == ""
-    assert answer_span.attributes["max_output_tokens"] == 0
-    assert answer_span.attributes["prompt_tokens"] == 0
-    assert answer_span.attributes["completion_tokens"] == 0
-    assert answer_span.attributes["reasoning_tokens"] == 0
-    assert answer_span.attributes["finish_reason"] == ""
-
-
 def test_foundation_wiring_preserves_doc_answer_route_and_citations_contract() -> None:
     before_wiring = (
         "固定文档回答",
@@ -424,28 +392,6 @@ def test_foundation_wiring_preserves_doc_answer_route_and_citations_contract() -
     events = _run_events(
         ChatRequest(message="介绍一下东华能源", kb_id="kb1", stream=True),
         answer_service=_FixedDocAnswerService(),
-    )
-
-    after_wiring = (_answer_text(events), _route(events), _citations(events))
-    assert after_wiring == before_wiring
-
-
-def test_foundation_wiring_preserves_db_answer_route_and_citations_contract() -> None:
-    before_wiring = (
-        "查到 1 条记录。",
-        "db",
-        [
-            CitationItem(
-                citation_id="db:sales_order:1",
-                source_type="db_row",
-                source_span="row:1",
-                preview_text="ORDERNUM=RD1731801090025; ORDERSTATE=5",
-            )
-        ],
-    )
-    events = _run_events(
-        ChatRequest(message="查一下订单RD1731801090025的相关信息", stream=True),
-        db_service=_FixedDbService(),
     )
 
     after_wiring = (_answer_text(events), _route(events), _citations(events))

@@ -6,7 +6,6 @@ import pytest
 
 from app.application.answer_service import AnswerStream
 from app.application.chat_service import _summary_export_answer, run_chat_stream
-from app.domain.db.models import DbResultDTO
 from app.domain.generation.strategy import decide_answer_strategy
 from app.domain.query.classifier import QueryClass
 from app.domain.retrieval.evidence import EvidenceItem, EvidencePack
@@ -272,68 +271,6 @@ def test_owner_47_row_table_remains_complete_one_shot(tmp_path) -> None:
     assert all(f"| {model} |" in answer for model in models)
     assert "以上仅为预览" not in answer
     assert sink.read_queries()[0].answer_strategy == "one_shot"
-
-
-class _FixedDbService:
-    def query(self, *args, **kwargs) -> DbResultDTO:
-        del args, kwargs
-        return DbResultDTO(
-            columns=["ORDERNUM"],
-            rows=[["RD1731801090025"]],
-            query_meta={"query_type": "sales_order"},
-        )
-
-
-def test_db_route_leaves_answer_strategy_empty(tmp_path) -> None:
-    sink = JsonlSink(tmp_path)
-
-    async def collect() -> list:
-        return [
-            event
-            async for event in run_chat_stream(
-                ChatRequest(
-                    message="查一下订单RD1731801090025的相关信息",
-                    stream=True,
-                ),
-                db_service=_FixedDbService(),  # type: ignore[arg-type]
-                observability_sink=sink,
-            )
-        ]
-
-    asyncio.run(collect())
-
-    assert sink.read_queries()[0].answer_strategy == ""
-
-
-def test_hybrid_route_applies_summary_export_without_losing_db_contract(tmp_path) -> None:
-    sink = JsonlSink(tmp_path)
-    items = _structured_items(150)
-
-    async def collect() -> list:
-        return [
-            event
-            async for event in run_chat_stream(
-                ChatRequest(
-                    message=("查一下订单RD1731801090025，并列出上海石化所有型号和规格"),
-                    kb_id="kb1",
-                    stream=True,
-                ),
-                answer_service=_StructuredAnswerService(items),  # type: ignore[arg-type]
-                db_service=_FixedDbService(),  # type: ignore[arg-type]
-                observability_sink=sink,
-            )
-        ]
-
-    events = asyncio.run(collect())
-    answer = "".join(event.content for event in events if isinstance(event, AnswerDeltaEvent))
-    route = next(event for event in events if isinstance(event, RouteEvent))
-    citations = next(event for event in events if isinstance(event, CitationsEvent))
-
-    assert route.route == "hybrid"
-    assert "共 150 条" in answer
-    assert any(isinstance(event, TableEvent) for event in events)
-    assert len(citations.items) == 151
-    assert sink.read_queries()[0].answer_strategy == "summary_export"
 
 
 def test_map_reduce_gate_disabled_preserves_batch5_summary_decision() -> None:

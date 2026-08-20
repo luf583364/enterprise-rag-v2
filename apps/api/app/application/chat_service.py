@@ -19,10 +19,7 @@ from typing import Any, Literal
 import anyio
 from pydantic import BaseModel
 
-from app.api.citations import (
-    citation_items_from_db_result,
-    citation_items_from_evidence,
-)
+from app.api.citations import citation_items_from_evidence
 from app.application.answer_service import (
     AnswerResult,
     AnswerService,
@@ -36,9 +33,7 @@ from app.application.authorized_resource_routing_service import (
     AuthorizedResourceRoutingService,
     ResourceRoutingDecision,
 )
-from app.application.business_service import BusinessService
 from app.application.capability_result_capture import capture_capability_result
-from app.application.db_service import DbService
 from app.application.document_rag_primary_runtime import (
     DocumentRagPrimaryError,
     DocumentRagPrimaryResult,
@@ -73,8 +68,6 @@ from app.domain.context.working_memory import (
     select_working_memory,
 )
 from app.domain.context.window import select_memory_window
-from app.domain.db.models import DbResultDTO
-from app.domain.db.table_presentation import present_db_result
 from app.domain.db.slots import extract_slots
 from app.domain.generation.map_reduce import (
     MapReduceConfig,
@@ -122,21 +115,11 @@ from app.schemas.events import (
     SelectedResourceMeta,
     StartEvent,
     TableEvent,
-    TablePresentationMeta,
-    TableSourceMeta,
 )
 
 logger = logging.getLogger(__name__)
 
 _REFUSAL_TEXT = "未在知识库中找到相关信息。"
-_DB_NO_SLOT_TEXT = "缺少查询条件，请提供订单号或商品牌号。"
-_DB_NO_ROWS_TEXT = "未查到匹配记录。"
-_DB_EXEC_FAILED_TEXT = (
-    "数据库查询失败（连接或执行错误），请稍后重试；若持续出现请联系管理员检查数据库连接。"
-)
-_DB_NETWORK_FAILED_TEXT = (
-    "数据库监听端口不可达或连接被拒绝，请确认内网/VPN、Oracle Listener、防火墙或白名单后重试。"
-)
 RETRIEVAL_PROGRESS_TEXT = "正在检索知识库并整理回答，请稍候...\n\n"
 # Backward-compatible import alias for existing regression fixtures. The
 # public constant above remains the single deciding value.
@@ -256,7 +239,6 @@ async def run_chat_stream(
     request: ChatRequest,
     *,
     answer_service: AnswerService | None = None,
-    db_service: DbService | None = None,
     observability_sink: ObservabilitySink | None = None,
     role: str | None = None,
     generator: Any | None = None,
@@ -267,7 +249,6 @@ async def run_chat_stream(
     evidence_store: Any | None = None,
     badcase_store: Any | None = None,
     emit_retrieval_progress: bool | None = None,
-    business_service: BusinessService | None = None,
     shadow_history: list[Any] | None = None,
     memory_config_override: Mapping[str, Any] | None = None,
     replay_capture_service: ReplayCaptureService | None = None,
@@ -641,59 +622,6 @@ async def run_chat_stream(
             ):
                 yield event
             return
-
-    execution_role = execution_intent.role if execution_intent is not None else role
-    if (execution_intent is not None and execution_intent.route == "business") or (
-        execution_intent is None and request.workspace_mode == "business"
-    ):
-        service = business_service or BusinessService(generator=generator)
-        try:
-            replay = await _capture_replay_snapshot(
-                replay_capture_service,
-                replay_capture_context,
-                request_id=request_id,
-                route_ref="business",
-                effective_query=(
-                    shared_packet.effective_query if shared_packet is not None else request.message
-                ),
-                selected_history=(
-                    shared_packet.selected_turns if shared_packet is not None else []
-                ),
-                context_packet=shared_packet,
-                release_id=release_id,
-                query_envelope=query_envelope,
-            )
-            _record_replay_lineage(lineage, replay)
-            business_stream_kwargs = {
-                "role": execution_role or "system",
-                "context_packet": shared_packet,
-                "request_id": request_id,
-            }
-            stream = service.stream(request, **business_stream_kwargs)
-            async for event in stream:
-                yield event
-            _record_lineage(
-                lineage,
-                "legacy.execution.adapted",
-                LineageProjection(
-                    schema="legacy_execution",
-                    ref="execution:business",
-                    reason="LEGACY_ADAPTED",
-                ),
-            )
-        except Exception:
-            _record_lineage(
-                lineage,
-                "legacy.execution.adapted",
-                LineageProjection(
-                    schema="legacy_execution",
-                    ref="execution:business",
-                    reason="STAGE_FAILED",
-                    status="error",
-                ),
-            )
-            raise
-        return
 
     started = shared_started or time.monotonic()
     query_log = _QueryLogState(
@@ -1166,6 +1094,11 @@ async def run_chat_stream(
             if execution_intent is not None
             else legacy_decision
         )
+        if decision.route not in {"doc", "chat", "clarify"}:
+            decision = RouteDecision(
+                route="clarify",
+                reason_codes=["DOCUMENT_PRIMARY_ONLY"],
+            )
         direct_answer_no_tools = (
             execution_intent is not None
             and "DIRECT_ANSWER_NO_TOOLS" in execution_intent.reason_codes
@@ -1208,8 +1141,8 @@ async def run_chat_stream(
             },
         )
         query_log.route = decision.route
-        query_log.execution_invoked = decision.route in {"doc", "db", "hybrid"}
-        query_log.retrieval_invoked = decision.route in {"doc", "db", "hybrid"}
+        query_log.execution_invoked = decision.route == "doc"
+        query_log.retrieval_invoked = decision.route == "doc"
         query_log.reason_codes = list(decision.reason_codes)
         replay = await _capture_replay_snapshot(
             replay_capture_service,
@@ -1274,7 +1207,13 @@ async def run_chat_stream(
 
         if decision.route == "clarify":
             query_log.refused = True
-            yield AnswerDeltaEvent(content="需要更多信息才能回答，请补充你想追问的对象。")
+            clarification_text = (
+                "当前仅支持基于已授权企业文档的问答；数据库查询、经营分析和分析报告生成已下线。"
+                "请改为提出一个文档问题。"
+                if "DOCUMENT_PRIMARY_ONLY" in decision.reason_codes
+                else "需要更多信息才能回答，请补充你想追问的对象。"
+            )
+            yield AnswerDeltaEvent(content=clarification_text)
         elif decision.route == "doc":
             if show_retrieval_progress and not pinned_knowledge_base_request:
                 yield AnswerDeltaEvent(content=RETRIEVAL_PROGRESS_TEXT)
@@ -1306,46 +1245,7 @@ async def run_chat_stream(
             ):
                 query_log.observe(event)
                 yield event
-        elif decision.route == "db":
-            async for event in _run_db_answer(
-                resolution.standalone_query,
-                db_service=db_service,
-                request_id=request_id,
-                query_log=query_log,
-                role=execution_role,
-                span_sink=sink,
-                release_id=release_id,
-                capability_result_observer=None,
-            ):
-                query_log.observe(event)
-                yield event
-        elif decision.route == "hybrid":
-            if show_retrieval_progress and not pinned_knowledge_base_request:
-                yield AnswerDeltaEvent(content=RETRIEVAL_PROGRESS_TEXT)
-            async for event in _run_hybrid_answer(
-                resolution,
-                request,
-                answer_service=answer_service,
-                db_service=db_service,
-                request_id=request_id,
-                query_log=query_log,
-                query_class=query_class,
-                query_type=query_class.query_type,
-                generator=generator,
-                role=execution_role,
-                span_sink=sink,
-                release_id=release_id,
-                period_start=(
-                    execution_intent.period_start if execution_intent is not None else None
-                ),
-                period_end=(execution_intent.period_end if execution_intent is not None else None),
-                capability_result_observer=None,
-                context_assembly_enabled=use_budget_assembly,
-                observe_context_assembly=observe_budget_assembly,
-            ):
-                query_log.observe(event)
-                yield event
-        else:
+        elif decision.route == "chat":
             event = RetrievalEvent(
                 planner=("direct_answer_no_tools" if direct_answer_no_tools else "p1_stub"),
                 table_fact_hits=0,
@@ -2740,236 +2640,6 @@ async def _decompose_if_multi(decomposer: QuestionDecomposer | None, query: str)
     return cleaned if len(cleaned) > 1 else [query]
 
 
-async def _run_db_answer(
-    query: str,
-    *,
-    db_service: DbService | None,
-    request_id: str = "",
-    query_log: _QueryLogState | None = None,
-    role: str | None = None,
-    span_sink: Any | None = None,
-    release_id: str | None = None,
-    capability_result_observer: Any | None = None,
-) -> AsyncIterator[BaseModel]:
-    if db_service is None:
-        raise RuntimeError("db service is not configured")
-    span_started, span_start_ts = _start_span()
-    try:
-        result = db_service.query(query, role=role, request_id=request_id or None)
-    except Exception:
-        _finish_span(
-            span_sink,
-            request_id=request_id,
-            name="db.query",
-            start_ts=span_start_ts,
-            started=span_started,
-            attributes={"status": "error"},
-            release_id=release_id,
-            status="error",
-        )
-        raise
-    _finish_span(
-        span_sink,
-        request_id=request_id,
-        name="db.query",
-        start_ts=span_start_ts,
-        started=span_started,
-        attributes={
-            "row_count": len(result.rows),
-            "warning_count": len(result.warnings),
-        },
-        release_id=release_id,
-    )
-    if capability_result_observer is not None:
-        capability_result_observer(
-            "business_lookup",
-            result,
-            int((time.monotonic() - span_started) * 1000),
-        )
-    if query_log is not None:
-        query_log.db_query_id = str(result.query_meta.get("query_id") or "") or None
-        query_log.refused = bool(result.warnings or not result.rows)
-    if result.rows:
-        yield _table_event_from_db(result)
-    async for chunk in _stream_text(_db_answer_text(result)):
-        yield AnswerDeltaEvent(content=chunk)
-    yield CitationsEvent(items=citation_items_from_db_result(result))
-
-
-async def _run_hybrid_answer(
-    resolution: ContextResolution,
-    request: ChatRequest,
-    *,
-    answer_service: AnswerService | None,
-    db_service: DbService | None,
-    request_id: str = "",
-    query_log: _QueryLogState | None = None,
-    query_class: QueryClass,
-    query_type: str = "unknown",
-    generator: Any | None = None,
-    role: str | None = None,
-    span_sink: Any | None = None,
-    release_id: str | None = None,
-    period_start: date | None = None,
-    period_end: date | None = None,
-    capability_result_observer: Any | None = None,
-    context_assembly_enabled: bool | None = None,
-    observe_context_assembly: bool = False,
-) -> AsyncIterator[BaseModel]:
-    if answer_service is None:
-        raise RuntimeError("answer service is not configured")
-    if db_service is None:
-        raise RuntimeError("db service is not configured")
-
-    span_started, span_start_ts = _start_span()
-    try:
-        doc_result = _stream_answer_from_service(
-            answer_service,
-            resolution.standalone_query,
-            request.kb_id or "",
-            company=resolution.entities.get("company"),
-            query_type=query_type,
-            period_start=period_start,
-            period_end=period_end,
-            context_assembly_enabled=context_assembly_enabled,
-            observe_context_assembly=observe_context_assembly,
-        )
-    except Exception:
-        _finish_span(
-            span_sink,
-            request_id=request_id,
-            name="chat.retrieval",
-            start_ts=span_start_ts,
-            started=span_started,
-            attributes={"status": "error"},
-            release_id=release_id,
-            status="error",
-        )
-        raise
-    _finish_span(
-        span_sink,
-        request_id=request_id,
-        name="chat.retrieval",
-        start_ts=span_start_ts,
-        started=span_started,
-        attributes={
-            "table_fact_hits": doc_result.evidence.table_fact_hits,
-            "vector_hits": doc_result.evidence.vector_hits,
-            "rerank_hits": len(doc_result.evidence.items) if doc_result.evidence.reranked else 0,
-            "refused": doc_result.refused,
-            **_retrieval_diagnostic_attributes([doc_result.evidence]),
-        },
-        release_id=release_id,
-    )
-    if capability_result_observer is not None:
-        capability_result_observer(
-            "knowledge_search",
-            doc_result.evidence,
-            int((time.monotonic() - span_started) * 1000),
-        )
-
-    span_started, span_start_ts = _start_span()
-    try:
-        db_result = db_service.query(
-            resolution.standalone_query,
-            role=role,
-            request_id=request_id or None,
-        )
-    except Exception:
-        _finish_span(
-            span_sink,
-            request_id=request_id,
-            name="db.query",
-            start_ts=span_start_ts,
-            started=span_started,
-            attributes={"status": "error"},
-            release_id=release_id,
-            status="error",
-        )
-        raise
-    _finish_span(
-        span_sink,
-        request_id=request_id,
-        name="db.query",
-        start_ts=span_start_ts,
-        started=span_started,
-        attributes={
-            "row_count": len(db_result.rows),
-            "warning_count": len(db_result.warnings),
-        },
-        release_id=release_id,
-    )
-    if capability_result_observer is not None:
-        capability_result_observer(
-            "business_lookup",
-            db_result,
-            int((time.monotonic() - span_started) * 1000),
-        )
-    if query_log is not None:
-        query_log.refused = doc_result.refused and bool(db_result.warnings or not db_result.rows)
-        query_log.db_query_id = str(db_result.query_meta.get("query_id") or "") or None
-        _observe_retrieval_diagnostics(query_log, [doc_result.evidence])
-
-    strategy = decide_answer_strategy(
-        query_class,
-        doc_result.evidence.items,
-        config=_answer_strategy_config(),
-    )
-    map_result: MapReduceResult | None = None
-    if strategy.strategy == "map_reduce" and not doc_result.refused:
-        map_result = await _run_map_reduce_answer(
-            resolution.standalone_query,
-            doc_result.evidence.items,
-            generator or getattr(answer_service, "_generator", None),
-            config=_map_reduce_config(_answer_strategy_config()),
-        )
-    if query_log is not None and map_result is not None:
-        query_log.map_groups += map_result.map_groups
-        query_log.map_partials += map_result.partials
-        query_log.answer_strategy = "map_reduce_degraded" if map_result.degraded else "map_reduce"
-    elif query_log is not None:
-        query_log.answer_strategy = strategy.strategy
-
-    yield _retrieval_event_from_answer(doc_result)
-    if db_result.rows:
-        yield _table_event_from_db(db_result)
-
-    structured_answer = None
-    if not doc_result.refused:
-        structured_answer = render_structured_answer(
-            resolution.standalone_query,
-            doc_result.evidence.items,
-        )
-    if map_result is not None and not map_result.degraded:
-        yield AnswerDeltaEvent(content=map_result.text)
-    elif structured_answer is not None:
-        yield AnswerDeltaEvent(content=structured_answer.text)
-        if query_log is not None:
-            query_log.answer_strategy = structured_answer.strategy_id
-    elif strategy.strategy == "summary_export" and not doc_result.refused:
-        yield AnswerDeltaEvent(
-            content=_summary_export_answer(
-                resolution.standalone_query,
-                doc_result.evidence.items,
-            )
-        )
-    else:
-        async for event in _answer_events_from_chunks(doc_result.chunks):
-            yield event
-    _observe_answer_usage(query_log, doc_result)
-    _observe_context_assembly_result(query_log, doc_result)
-    if query_log is not None:
-        _observe_retrieval_diagnostics(query_log, [doc_result.evidence])
-    async for chunk in _stream_text(_db_answer_text(db_result)):
-        yield AnswerDeltaEvent(content=chunk)
-
-    citations = (
-        [] if doc_result.refused else citation_items_from_evidence(doc_result.evidence.items)
-    )
-    citations.extend(citation_items_from_db_result(db_result))
-    yield CitationsEvent(items=citations)
-
-
 async def _answer_events_from_chunks(chunks: Any) -> AsyncIterator[AnswerDeltaEvent]:
     for chunk in chunks:
         if chunk:
@@ -3219,84 +2889,10 @@ def _wire_answer(result: AnswerResult) -> str:
     return _REFUSAL_TEXT if result.refused else result.answer
 
 
-def _db_answer_text(result: DbResultDTO) -> str:
-    if result.missing_fields:
-        return f"未包含字段：{'、'.join(result.missing_fields)}。"
-    if "db_slot_not_configured" in result.warnings:
-        return "数据库连接未配置，暂时无法查询。"
-    if "access_denied" in result.warnings:
-        return "当前权限不允许执行该查询。"
-    if "no_db_slots" in result.warnings:
-        return _DB_NO_SLOT_TEXT
-    if "driver_waybill_lookup_disabled" in result.warnings:
-        return "司机运单查询能力尚未启用。"
-    # Executor/connection failures (oracle_execution_failed / mysql_execution_failed /
-    # executor_failure) must NOT masquerade as an empty result — "未查到匹配记录"
-    # told the user the order doesn't exist when the DB was simply unreachable
-    # (2026-07-09 screenshot; audit rows carried outcome=error all along).
-    if _has_network_failure(result.warnings):
-        return _DB_NETWORK_FAILED_TEXT
-    if _has_execution_failure(result.warnings):
-        return _DB_EXEC_FAILED_TEXT
-    if not result.rows:
-        return _DB_NO_ROWS_TEXT
-    return f"查到 {len(result.rows)} 条记录。"
-
-
-def _has_network_failure(warnings: list[str]) -> bool:
-    return any(warning.endswith("network_unreachable") for warning in warnings)
-
-
-def _has_execution_failure(warnings: list[str]) -> bool:
-    return any(
-        warning == "executor_failure" or warning.endswith("execution_failed")
-        for warning in warnings
-    )
-
-
-def _table_event_from_db(
-    result: DbResultDTO, *, presentation_enabled: bool | None = None
-) -> TableEvent:
-    enabled = (
-        get_settings().flags.table_presentation_v1
-        if presentation_enabled is None
-        else presentation_enabled
-    )
-    if enabled:
-        presented = present_db_result(result)
-        return TableEvent(
-            columns=presented.columns,
-            rows=presented.rows,
-            table_name=presented.title or str(result.query_meta.get("query_type") or "db_result"),
-            presentation=TablePresentationMeta(),
-            source=_table_source_from_db(result),
-        )
-    return TableEvent(
-        columns=result.columns,
-        rows=result.rows,
-        table_name=str(result.query_meta.get("query_type") or "db_result"),
-        source=_table_source_from_db(result),
-    )
-
-
-def _table_source_from_db(result: DbResultDTO) -> TableSourceMeta | None:
-    db_slot = str(result.query_meta.get("db_slot") or "").strip()
-    if not db_slot:
-        return None
-    source_name = str(result.query_meta.get("source_name") or db_slot).strip()
-    return TableSourceMeta(
-        source_kind="database",
-        source_profile="production",
-        source_id=db_slot,
-        source_name=source_name,
-    )
-
-
 async def run_chat(
     request: ChatRequest,
     *,
     answer_service: AnswerService | None = None,
-    db_service: DbService | None = None,
     observability_sink: ObservabilitySink | None = None,
     role: str | None = None,
     generator: Any | None = None,
@@ -3310,7 +2906,6 @@ async def run_chat(
         run_chat_stream(
             request,
             answer_service=answer_service,
-            db_service=db_service,
             observability_sink=observability_sink,
             role=role,
             generator=generator,

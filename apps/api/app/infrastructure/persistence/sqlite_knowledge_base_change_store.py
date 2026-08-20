@@ -19,6 +19,7 @@ from app.domain.knowledge_base.change_jobs import (
     RenameDocumentChange,
     ReplaceDocumentChange,
     SafeChangeJobError,
+    SetDocumentEnabledChange,
 )
 from app.domain.knowledge_base.documents import (
     ContentVersionManifestItem,
@@ -913,6 +914,23 @@ def _commit_envelope_matches_job(
             and change.tombstoned_at is None
             and item is not None
             and item.display_name == request.display_name
+        )
+    if isinstance(request, SetDocumentEnabledChange):
+        item = next(
+            (
+                item
+                for item in change.content_version.manifest
+                if item.document_id == request.document_id
+            ),
+            None,
+        )
+        return bool(
+            job.base_content_version_id == change.expected_head_content_version_id
+            and change.document is None
+            and change.revision is None
+            and change.tombstoned_at is None
+            and item is not None
+            and item.enabled is request.enabled
         )
     if isinstance(request, DeleteDocumentChange):
         return bool(

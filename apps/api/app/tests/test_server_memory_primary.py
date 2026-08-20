@@ -461,7 +461,6 @@ def _container(store, generator):
     return SimpleNamespace(
         session_message_store=store,
         answer_service=None,
-        db_service=None,
         observability_sink=None,
         generator=generator,
         release_id=None,

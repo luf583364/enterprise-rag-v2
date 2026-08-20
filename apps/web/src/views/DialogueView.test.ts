@@ -16,7 +16,6 @@ describe("Unified dialogue entry boundaries", () => {
     const navigationSources = [
       "../components/AppShell.vue",
       "./HomeView.vue",
-      "./BusinessView.vue",
       "./KnowledgeView.vue",
     ].map((path) => readFileSync(fileURLToPath(new URL(path, import.meta.url)), "utf8"));
 
@@ -25,14 +24,15 @@ describe("Unified dialogue entry boundaries", () => {
     }
   });
 
-  it("places workspace routing controls in the left session rail", () => {
+  it("keeps the dialogue entry fixed to document Primary", () => {
     const source = readFileSync(
       fileURLToPath(new URL("./DialogueView.vue", import.meta.url)),
       "utf8",
     );
 
-    expect(source).toContain("<template #controls>");
-    expect(source).toContain("DialogueWorkspaceSettings");
+    expect(source).toContain("Document Primary · Governed RAG");
+    expect(source).not.toContain("DialogueWorkspaceSettings");
+    expect(source).not.toContain("<template #controls>");
     expect(source).toContain(':busy="dialogue.isStreaming"');
     expect(source).not.toContain("listKnowledgeBases");
     expect(source).not.toContain("dialogue.resourceScopeMode");

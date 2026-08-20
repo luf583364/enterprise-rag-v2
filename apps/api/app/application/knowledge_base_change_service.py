@@ -20,6 +20,7 @@ from app.domain.knowledge_base.change_jobs import (
     RenameDocumentChange,
     ReplaceDocumentChange,
     SafeChangeJobError,
+    SetDocumentEnabledChange,
 )
 from app.domain.knowledge_base.documents import (
     MAX_DOCUMENTS_PER_KNOWLEDGE_BASE,
@@ -123,6 +124,7 @@ class KnowledgeBaseChangeService:
             content_hash=content_hash,
             display_name=display_name,
             media_type=media_type,
+            enabled=None,
             max_attempts=max_attempts,
         )
         with _lock_for(kb_id):
@@ -206,6 +208,7 @@ class KnowledgeBaseChangeService:
             content_hash=content_hash,
             display_name=None,
             media_type=media_type,
+            enabled=None,
             max_attempts=max_attempts,
         )
         with _lock_for(kb_id):
@@ -285,6 +288,7 @@ class KnowledgeBaseChangeService:
             content_hash=None,
             display_name=display_name,
             media_type=None,
+            enabled=None,
             max_attempts=max_attempts,
         )
         with _lock_for(kb_id):
@@ -345,6 +349,82 @@ class KnowledgeBaseChangeService:
                 ),
             )
 
+    def set_document_enabled(
+        self,
+        kb_id: str,
+        document_id: str,
+        *,
+        idempotency_key: str,
+        enabled: bool,
+        max_attempts: int = 3,
+    ) -> KnowledgeBaseChangeJob:
+        request_fingerprint = _request_fingerprint(
+            change_type="set_document_enabled",
+            document_id=document_id,
+            content_hash=None,
+            display_name=None,
+            media_type=None,
+            enabled=enabled,
+            max_attempts=max_attempts,
+        )
+        with _lock_for(kb_id):
+            existing = self._store.get_by_idempotency_key(kb_id, idempotency_key)
+            if existing is not None:
+                self._require_request_fingerprint(existing, request_fingerprint)
+                self._match_existing_set_enabled(
+                    existing,
+                    document_id=document_id,
+                    enabled=enabled,
+                    max_attempts=max_attempts,
+                )
+                if _terminal(existing):
+                    return existing
+                job = existing
+                self._preflight(kb_id)
+                base = self._base_for_existing(job)
+            else:
+                current = self._preflight(kb_id)
+                base, _item = self._require_live_item(current, document_id)
+                now = self._now()
+                job = KnowledgeBaseChangeJob(
+                    change_job_id=self._new_id(),
+                    kb_id=kb_id,
+                    idempotency_key=idempotency_key,
+                    status="queued",
+                    change=SetDocumentEnabledChange(
+                        document_id=document_id,
+                        enabled=enabled,
+                    ),
+                    attempt_count=0,
+                    max_attempts=max_attempts,
+                    base_content_version_id=base.content_version_id,
+                    created_at=now,
+                    updated_at=now,
+                )
+                job = self._store.create_bound(
+                    kb_id,
+                    job,
+                    request_fingerprint=request_fingerprint,
+                )
+                self._require_request_fingerprint(job, request_fingerprint)
+                self._match_existing_set_enabled(
+                    job,
+                    document_id=document_id,
+                    enabled=enabled,
+                    max_attempts=max_attempts,
+                )
+                if _terminal(job):
+                    return job
+                base = self._base_for_existing(job)
+            return self._run_attempt(
+                job,
+                lambda attempted, now: self._prepare_set_enabled(
+                    attempted,
+                    base,
+                    occurred_at=now,
+                ),
+            )
+
     def delete_document(
         self,
         kb_id: str,
@@ -359,6 +439,7 @@ class KnowledgeBaseChangeService:
             content_hash=None,
             display_name=None,
             media_type=None,
+            enabled=None,
             max_attempts=max_attempts,
         )
         with _lock_for(kb_id):
@@ -655,6 +736,34 @@ class KnowledgeBaseChangeService:
             tombstoned_at=occurred_at,
         )
 
+    def _prepare_set_enabled(
+        self,
+        job: KnowledgeBaseChangeJob,
+        base: KnowledgeBaseContentVersion,
+        *,
+        occurred_at: datetime,
+    ) -> KnowledgeBaseChangeCommit:
+        assert isinstance(job.change, SetDocumentEnabledChange)
+        item = _manifest_item(base, job.change.document_id)
+        updated = item.model_copy(update={"enabled": job.change.enabled})
+        version = self._new_content_version(
+            self._head_from_base(job.kb_id, base),
+            [
+                updated if value.document_id == item.document_id else value
+                for value in base.manifest
+            ],
+            occurred_at,
+        )
+        return KnowledgeBaseChangeCommit(
+            kb_id=job.kb_id,
+            change_job_id=job.change_job_id,
+            expected_attempt_count=job.attempt_count,
+            expected_head_content_version_id=base.content_version_id,
+            document=None,
+            revision=None,
+            content_version=version,
+        )
+
     def _head_from_base(
         self, kb_id: str, base: KnowledgeBaseContentVersion
     ) -> KnowledgeBaseChangeHead:
@@ -786,6 +895,23 @@ class KnowledgeBaseChangeService:
         ):
             raise KnowledgeBaseChangeIdempotencyConflict()
 
+    def _match_existing_set_enabled(
+        self,
+        job: KnowledgeBaseChangeJob,
+        *,
+        document_id: str,
+        enabled: bool,
+        max_attempts: int,
+    ) -> None:
+        change = job.change
+        if not (
+            isinstance(change, SetDocumentEnabledChange)
+            and change.document_id == document_id
+            and change.enabled is enabled
+            and job.max_attempts == max_attempts
+        ):
+            raise KnowledgeBaseChangeIdempotencyConflict()
+
     def _now(self) -> datetime:
         value = self._clock()
         if value.tzinfo is None or value.utcoffset() is None:
@@ -828,6 +954,7 @@ def _request_fingerprint(
     content_hash: str | None,
     display_name: str | None,
     media_type: str | None,
+    enabled: bool | None,
     max_attempts: int,
 ) -> str:
     return canonical_sha256(
@@ -837,6 +964,7 @@ def _request_fingerprint(
             "content_hash": content_hash,
             "display_name": display_name,
             "media_type": media_type,
+            "enabled": enabled,
             "max_attempts": max_attempts,
         }
     )

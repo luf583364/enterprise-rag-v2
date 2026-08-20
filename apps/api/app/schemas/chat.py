@@ -7,7 +7,6 @@ from uuid import UUID
 
 from pydantic import BaseModel, Field, model_validator
 
-from app.domain.workspace.models import WorkspaceMode
 from app.domain.query_routing.pending_state import PendingRouteResume
 from app.schemas.events import CitationItem, RouteClarificationEvent
 
@@ -27,10 +26,9 @@ class ChatRequest(BaseModel):
     collection_name: str | None = None
     history: list[ChatTurn] = Field(default_factory=list)
     stream: bool = True
-    # Client preference only. Query Routing owns the final route and tool
-    # selection. ``knowledge`` remains the legacy-client default; the unified
-    # dialogue UI sends ``auto`` explicitly.
-    workspace_mode: WorkspaceMode = "knowledge"
+    # Document Primary is the only online data path. ``auto`` may still choose
+    # conversation/clarification, but clients cannot request a DB workspace.
+    workspace_mode: Literal["auto", "knowledge"] = "knowledge"
     routing_trace_id: UUID | None = None
     # Client-generated retry correlation only. The server remains authoritative
     # for request_id/trace_id and binds this value to the owned session.

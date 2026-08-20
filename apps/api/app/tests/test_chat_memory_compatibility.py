@@ -6,7 +6,6 @@ from app.application.chat_service import run_chat_stream
 from app.domain.retrieval.evidence import EvidenceItem, EvidencePack
 from app.infrastructure.observability.jsonl_sink import JsonlSink
 from app.schemas.chat import ChatRequest, ChatTurn
-from app.schemas.events import DoneEvent, StartEvent
 
 
 class _Rewriter:
@@ -104,48 +103,6 @@ def test_shared_context_keeps_rag_memory_log_and_event_contract(monkeypatch, tmp
     assert memory_span.attributes["selection_mode"] == "recent"
 
 
-def test_shared_context_is_passed_to_business_before_workspace_execution(monkeypatch) -> None:
-    from app.application import chat_service
-
-    class _BusinessService:
-        def __init__(self) -> None:
-            self.packet = None
-
-        async def stream(self, _request, *, role="system", context_packet=None, request_id=None):
-            del role
-            self.packet = context_packet
-            request_id = request_id or "business-1"
-            yield StartEvent(request_id=request_id, session_id="default", timestamp="now")
-            yield DoneEvent(request_id=request_id, latency_ms=1)
-
-    service = _BusinessService()
-    monkeypatch.setattr(
-        chat_service,
-        "get_settings",
-        lambda: SimpleNamespace(
-            flags=SimpleNamespace(
-                shared_context_tool=True,
-                conversation_memory_actions=True,
-            )
-        ),
-    )
-
-    async def collect():
-        return [
-            event
-            async for event in run_chat_stream(
-                ChatRequest(message="查询销售额", workspace_mode="business"),
-                business_service=service,
-            )
-        ]
-
-    events = asyncio.run(collect())
-
-    assert service.packet is not None
-    assert service.packet.envelope.workspace_mode == "business"
-    assert [event.type for event in events] == ["start", "done"]
-
-
 def test_conversation_memory_actions_need_their_own_explicit_gate(monkeypatch) -> None:
     from app.application import chat_service
 
@@ -162,44 +119,3 @@ def test_conversation_memory_actions_need_their_own_explicit_gate(monkeypatch) -
 
     assert chat_service._shared_context_tool_enabled() is True
     assert chat_service._conversation_memory_actions_enabled() is False
-
-
-def test_disabled_memory_actions_keep_business_on_the_legacy_context_path(monkeypatch) -> None:
-    from app.application import chat_service
-
-    class _BusinessService:
-        def __init__(self) -> None:
-            self.packet = "not-called"
-
-        async def stream(self, _request, *, role="system", context_packet=None, request_id=None):
-            del role
-            self.packet = context_packet
-            request_id = request_id or "business-legacy"
-            yield StartEvent(request_id=request_id, session_id="default", timestamp="now")
-            yield DoneEvent(request_id=request_id, latency_ms=1)
-
-    service = _BusinessService()
-    monkeypatch.setattr(
-        chat_service,
-        "get_settings",
-        lambda: SimpleNamespace(
-            flags=SimpleNamespace(
-                shared_context_tool=True,
-                conversation_memory_actions=False,
-            )
-        ),
-    )
-
-    async def collect():
-        return [
-            event
-            async for event in run_chat_stream(
-                ChatRequest(message="查询销售额", workspace_mode="business"),
-                business_service=service,
-            )
-        ]
-
-    events = asyncio.run(collect())
-
-    assert service.packet is None
-    assert [event.type for event in events] == ["start", "done"]

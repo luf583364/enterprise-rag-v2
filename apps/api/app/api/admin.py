@@ -180,10 +180,22 @@ def get_file(file_id: str, container: Container = Depends(get_container)) -> Adm
 @router.post("/files/{file_id}/enable", response_model=ActionResult)
 def enable_file(
     file_id: str,
+    response: Response,
     enabled: bool = True,
+    kb_id: str | None = Query(default=None, min_length=1, max_length=64),
+    idempotency_key: str | None = Header(default=None, alias="Idempotency-Key"),
     container: Container = Depends(get_container),
 ) -> ActionResult:
-    _reject_unsafe_release_operation(container)
+    if _release_pipeline_enabled(container):
+        key = _prepare_idempotency_key(idempotency_key)
+        response.headers["Idempotency-Key"] = key
+        return _set_file_enabled_release_change(
+            container,
+            file_id,
+            key,
+            enabled=enabled,
+            requested_kb_id=kb_id,
+        )
     job = _job_by_file(container, file_id)
     # The switch controls whether the existing derived records participate in
     # retrieval. It must not turn a reversible preference into a destructive
@@ -690,6 +702,44 @@ def _reprocess_file_release_change(
     )
 
 
+def _set_file_enabled_release_change(
+    container: Container,
+    file_id: str,
+    idempotency_key: str,
+    *,
+    enabled: bool,
+    requested_kb_id: str | None = None,
+) -> ActionResult:
+    service, store = _require_change_dependencies(container, idempotency_key)
+    kb_id = _resolve_document_kb(
+        container,
+        store,
+        file_id,
+        idempotency_key,
+        requested_kb_id=requested_kb_id,
+    )
+    try:
+        job = service.set_document_enabled(
+            kb_id,
+            file_id,
+            idempotency_key=idempotency_key,
+            enabled=enabled,
+        )
+    except KnowledgeBaseReleaseError as exc:
+        raise _safe_change_rejection(exc, idempotency_key) from None
+    except Exception:
+        raise _change_unavailable(idempotency_key) from None
+    return _change_action_result(
+        job,
+        kb_id,
+        file_id,
+        idempotency_key,
+        expected_change_type="set_document_enabled",
+        expected_enabled=enabled,
+        action="enable" if enabled else "disable",
+    )
+
+
 def _require_change_dependencies(
     container: Container,
     idempotency_key: str,
@@ -764,6 +814,7 @@ def _change_action_result(
     *,
     expected_change_type: str = "delete_document",
     expected_content_hash: str | None = None,
+    expected_enabled: bool | None = None,
     action: str = "delete",
 ) -> ActionResult:
     change_job_id = getattr(job, "change_job_id", None)
@@ -777,6 +828,10 @@ def _change_action_result(
         or getattr(job, "idempotency_key", None) != idempotency_key
         or getattr(change, "change_type", None) != expected_change_type
         or getattr(change, "document_id", None) != file_id
+        or (
+            expected_enabled is not None
+            and getattr(change, "enabled", None) is not expected_enabled
+        )
         or (
             expected_content_hash is not None
             and getattr(change, "content_hash", None) != expected_content_hash

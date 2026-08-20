@@ -1,8 +1,7 @@
-"""Temporary QR-11 adapter from governed Goals to existing execution paths.
+"""QR-11 adapter from governed Goals to the document-primary execution path.
 
-The mapping is explicit and allowlisted.  It is the only place where legacy
-``doc/db/hybrid/chat/business`` labels are derived from a RoutePlan; those
-labels never flow back into the semantic contract.
+Only document retrieval and resource-free conversation are executable.  Old
+database, hybrid, business-analysis, and report-generation goals fail closed.
 """
 
 from __future__ import annotations
@@ -24,7 +23,7 @@ from app.domain.query_routing.scope_grant import AuthorizedScopeGrant
 class LegacyExecutionIntent(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
-    route: Literal["doc", "db", "hybrid", "chat", "business"]
+    route: Literal["doc", "chat"]
     route_plan_id: str
     route_plan_revision: int
     route_plan_hash: str
@@ -34,7 +33,7 @@ class LegacyExecutionIntent(BaseModel):
     trace_id: str
     actor_id: str
     role: str
-    workspace: Literal["knowledge", "business", "hybrid", "conversation"]
+    workspace: Literal["knowledge", "conversation"]
     release_id: str
     capability_registry_version: str
     data_profile_version: str
@@ -215,7 +214,7 @@ class LegacyExecutionIntentAdapter:
 
 
 def legacy_route_for_goal_types(goal_types: set[str]) -> str:
-    """Canonical allowlist from governed Goal sets to the legacy seam.
+    """Canonical allowlist for the document-primary execution seam.
 
     QR-10 comparison and QR-11 execution adaptation must use this single
     function so Shadow cannot report a mapping that the execution seam would
@@ -224,12 +223,8 @@ def legacy_route_for_goal_types(goal_types: set[str]) -> str:
 
     known = {
         "knowledge.question_answer",
-        "business.order.lookup",
-        "business.descriptive_analysis",
-        "business.comparison",
         "conversation.social_reply",
         "conversation.history_recall",
-        "delivery.report_request",
     }
     if not goal_types or not goal_types.issubset(known):
         raise LegacyExecutionIntentDenied("GOAL_MAPPING_NOT_AVAILABLE")
@@ -238,35 +233,18 @@ def legacy_route_for_goal_types(goal_types: set[str]) -> str:
         "conversation.social_reply",
         "conversation.history_recall",
     }
-    business_analysis = {
-        "business.descriptive_analysis",
-        "business.comparison",
-        "delivery.report_request",
-    }
     if goal_types.issubset(conversation):
         return "chat"
     if goal_types == {"knowledge.question_answer"}:
         return "doc"
-    if goal_types == {"business.order.lookup"}:
-        return "db"
-    if goal_types == {"knowledge.question_answer", "business.order.lookup"}:
-        return "hybrid"
-    if goal_types.issubset(business_analysis):
-        return "business"
-    # The existing execution chain cannot losslessly satisfy other composite
-    # Goal sets.  Refuse instead of silently dropping a Goal.
     raise LegacyExecutionIntentDenied("COMPOSITE_GOAL_MAPPING_NOT_AVAILABLE")
 
 
 def _workspace_for_legacy_route(
-    route: Literal["doc", "db", "hybrid", "chat", "business"],
-) -> Literal["knowledge", "business", "hybrid", "conversation"]:
+    route: Literal["doc", "chat"],
+) -> Literal["knowledge", "conversation"]:
     if route == "doc":
         return "knowledge"
-    if route in {"db", "business"}:
-        return "business"
-    if route == "hybrid":
-        return "hybrid"
     return "conversation"
 
 

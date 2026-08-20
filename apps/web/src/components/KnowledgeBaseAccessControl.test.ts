@@ -29,6 +29,16 @@ describe("KnowledgeBaseAccessControl", () => {
     expect(source).toContain("planGrantSynchronization");
   });
 
+  it("uses an accessible card selector instead of a bare native checkbox", () => {
+    expect(source).toContain('class="department-option"');
+    expect(source).toContain('class="department-checkbox"');
+    expect(source).toContain('class="department-check"');
+    expect(source).toContain("selectedDepartmentIds.includes(department.department_id)");
+    expect(source).toContain(':aria-label="`选择${department.display_name}`"');
+    expect(source).toContain(".department-option:focus-within");
+    expect(source).toContain(".department-option.selected .department-check");
+  });
+
   it("does not treat owner assignment as implicit query authorization", () => {
     expect(source).toContain("归属部门不会自动获得查询权限");
     expect(source).toContain("planGrantSynchronization");

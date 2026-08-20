@@ -220,6 +220,58 @@ def test_rename_creates_content_version_without_creating_revision(tmp_path: Path
     assert _count(runtime, DocumentRevisionRow) == revision_count
 
 
+def test_set_document_enabled_creates_reversible_content_versions(tmp_path: Path) -> None:
+    runtime = _runtime(tmp_path)
+    added = _add(runtime, key="add")
+    revision_count = _count(runtime, DocumentRevisionRow)
+
+    disabled = runtime.service.set_document_enabled(
+        "kb-1",
+        added.change.document_id,
+        idempotency_key="disable",
+        enabled=False,
+    )
+
+    disabled_version = runtime.versions.get_content_version(
+        "kb-1", disabled.result_content_version_id or ""
+    )
+    assert disabled.status == "succeeded", disabled
+    assert disabled.change.change_type == "set_document_enabled"
+    assert disabled.change.enabled is False
+    assert disabled_version is not None
+    assert disabled_version.manifest[0].enabled is False
+    assert disabled_version.manifest[0].revision_id == added.change.revision_id
+    assert _count(runtime, DocumentRevisionRow) == revision_count
+
+    replay = runtime.service.set_document_enabled(
+        "kb-1",
+        added.change.document_id,
+        idempotency_key="disable",
+        enabled=False,
+    )
+    assert replay == disabled
+    with pytest.raises(KnowledgeBaseChangeIdempotencyConflict):
+        runtime.service.set_document_enabled(
+            "kb-1",
+            added.change.document_id,
+            idempotency_key="disable",
+            enabled=True,
+        )
+
+    enabled = runtime.service.set_document_enabled(
+        "kb-1",
+        added.change.document_id,
+        idempotency_key="enable",
+        enabled=True,
+    )
+    enabled_version = runtime.versions.get_content_version(
+        "kb-1", enabled.result_content_version_id or ""
+    )
+    assert enabled_version is not None
+    assert enabled_version.manifest[0].enabled is True
+    assert enabled_version.manifest[0].revision_id == added.change.revision_id
+
+
 def test_delete_tombstones_immediately_and_keeps_history_and_blob(tmp_path: Path) -> None:
     runtime = _runtime(tmp_path)
     first = _add(runtime, key="one", content=b"one")

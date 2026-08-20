@@ -365,14 +365,15 @@ def test_llm_rewriter_skipped_when_rules_already_inherit():
 
 
 def test_llm_rewriter_skipped_for_explicit_db_slot():
-    # An explicit order number must never be sent to the LLM for rewriting
-    # (iron law #5) — the raw slot routes straight to db.
+    # An explicit order number is recognized without rewriting, then rejected
+    # at the document-Primary boundary instead of executing a DB route.
     rewriter = _FakeRewriter("不应被调用")
     events = _run_with_rewriter("查一下订单RD1731801090025的信息", rewriter, history=_TORAY_HISTORY)
 
     assert rewriter.calls == []
     route = next(e for e in events if isinstance(e, RouteEvent))
-    assert route.route in ("db", "hybrid")  # kb bound + slot → hybrid; slot still wins
+    assert route.route == "clarify"
+    assert route.reason == "DOCUMENT_PRIMARY_ONLY"
 
 
 def test_llm_rewriter_skipped_without_history():
@@ -382,59 +383,6 @@ def test_llm_rewriter_skipped_without_history():
 
     assert rewriter.calls == []
     assert answers.queries == ["在建产能有多少"]
-
-
-class _FailingDbService:
-    """Executor/connection failure surfaced the db_service way: warning code,
-    zero rows (the 2026-07-09 oracle_execution_failed screenshot)."""
-
-    def query(self, query: str, *, role=None, request_id=None):
-        from app.domain.db.models import DbResultDTO
-
-        return DbResultDTO(warnings=["oracle_execution_failed"], query_meta={"query_id": "q1"})
-
-
-class _NetworkFailingDbService:
-    """Oracle thick client loaded, but the listener port is not reachable."""
-
-    def query(self, query: str, *, role=None, request_id=None):
-        from app.domain.db.models import DbResultDTO
-
-        return DbResultDTO(warnings=["oracle_network_unreachable"], query_meta={"query_id": "q1"})
-
-
-def test_db_execution_failure_not_reported_as_no_match():
-    async def _run():
-        return [
-            event
-            async for event in run_chat_stream(
-                ChatRequest(message="查一下订单RD1731801090025的相关信息", stream=True),
-                db_service=_FailingDbService(),
-            )
-        ]
-
-    events = asyncio.run(_run())
-    answer = "".join(e.content for e in events if isinstance(e, AnswerDeltaEvent))
-
-    assert "未查到匹配记录" not in answer  # a dead connection must not claim "no match"
-    assert "数据库查询失败" in answer
-
-
-def test_db_network_failure_reports_listener_layer():
-    async def _run():
-        return [
-            event
-            async for event in run_chat_stream(
-                ChatRequest(message="查一下订单RD1731801090025的相关信息", stream=True),
-                db_service=_NetworkFailingDbService(),
-            )
-        ]
-
-    events = asyncio.run(_run())
-    answer = "".join(e.content for e in events if isinstance(e, AnswerDeltaEvent))
-
-    assert "未查到匹配记录" not in answer
-    assert "数据库监听端口不可达" in answer
 
 
 def test_llm_rewriter_failure_falls_back_to_original_query():

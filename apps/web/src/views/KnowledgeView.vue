@@ -145,6 +145,9 @@ const chunkDialogQualityRows = computed(() =>
   Object.entries(chunkDialogChunks.value?.quality_stats ?? {}),
 );
 const displayError = computed(() => formatAdminError(store.error));
+const releaseManagementEnabled = computed(
+  () => publishReadiness.value !== null && documentCatalog.value !== null,
+);
 const uploadQueue = computed(() => itemsForKnowledgeBase(uploadItems.value, store.selectedKbId));
 const uploading = computed(() =>
   uploadQueue.value.some((item) => item.status === "queued" || item.status === "uploading"),
@@ -797,7 +800,9 @@ function syncTaskJobsFromFiles(): void {
 }
 
 function toggleEnabled(file: AdminFile): void {
-  void lifecycle(() => adminApi.setEnabled(store.apiKey, file.file_id, !file.enabled));
+  void lifecycle(() =>
+    adminApi.setEnabled(store.apiKey, file.file_id, !file.enabled, file.kb_id),
+  );
 }
 
 async function openChunkDialog(file: AdminFile): Promise<void> {
@@ -935,7 +940,14 @@ function formatAdminError(value: string | null): string | null {
   if (!value) return null;
   const featureMatch = value.match(/feature disabled:\s*([A-Z0-9_]+)/i);
   if (featureMatch) return `知识库管理能力暂未启用：${featureMatch[1]}`;
-  return value.replace(/^\d+\s*/, "");
+  if (value.includes("KNOWLEDGE_BASE_RELEASE_PIPELINE_UNSUPPORTED_OPERATION")) {
+    return "当前 API 尚未加载版本化启停能力，请重启服务后刷新页面重试。";
+  }
+  const normalized = value.replace(/^\d+\s*/, "");
+  if (normalized.trimStart().startsWith("{")) {
+    return "知识库操作未完成，请刷新状态后重试。";
+  }
+  return normalized;
 }
 
 function sleep(ms: number): Promise<void> {
@@ -1216,9 +1228,36 @@ function sleep(ms: number): Promise<void> {
                   <td>{{ file.chunk_count ?? "-" }}</td>
                   <td>{{ uploadTime(file) }}</td>
                   <td class="enable-cell" @click.stop>
-                    <span v-if="file.source === 'release'" class="release-file-note">
-                      {{ file.enabled ? "已纳入" : "未纳入" }}
-                    </span>
+                    <template v-if="releaseManagementEnabled">
+                      <button
+                        v-if="file.source === 'release'"
+                        class="enable-switch"
+                        :class="{ active: file.enabled }"
+                        type="button"
+                        role="switch"
+                        :aria-checked="file.enabled"
+                        :aria-label="
+                          file.enabled
+                            ? '停用检索；提交候选变更，发布后生效'
+                            : '启用检索；提交候选变更，发布后生效'
+                        "
+                        :title="
+                          file.enabled
+                            ? '停用检索（提交候选变更，发布后生效）'
+                            : '启用检索（提交候选变更，发布后生效）'
+                        "
+                        @click="toggleEnabled(file)"
+                      >
+                        <span class="switch-knob" aria-hidden="true" />
+                      </button>
+                      <span
+                        v-else
+                        class="release-file-note pending"
+                        title="当前采用版本发布管理，不能直接启停单个文件；请先导入并发布新版本"
+                      >
+                        待导入
+                      </span>
+                    </template>
                     <button
                       v-else
                       class="enable-switch"
@@ -2715,6 +2754,11 @@ tbody tr.disabled {
   font-size: 12px;
   font-weight: 700;
   white-space: nowrap;
+}
+
+.release-file-note.pending {
+  background: var(--kb-amber-soft);
+  color: var(--kb-amber);
 }
 
 .file-name-cell {

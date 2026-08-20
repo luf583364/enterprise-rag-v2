@@ -2,17 +2,17 @@
 # 不允许通配或自动发现；新增客户/知识库必须逐项审核并替换独立注册表。
 roles:
   viewer:
-    capabilities: [knowledge_search, descriptive_analytics]
+    capabilities: [knowledge_search]
     data_policy: {allow_detail: false, allow_export_detail: false}
     row_policy_refs: [row-policy:viewer-smoke-v1]
     field_policy_refs: [field-policy:viewer-smoke-v1]
   analyst:
-    capabilities: [knowledge_search, business_lookup, descriptive_analytics, report_generation, export_report]
+    capabilities: [knowledge_search, export_report]
     data_policy: {allow_detail: true, allow_export_detail: false}
     row_policy_refs: [row-policy:analyst-smoke-v1]
     field_policy_refs: [field-policy:analyst-smoke-v1]
   admin:
-    capabilities: [knowledge_search, business_lookup, descriptive_analytics, report_generation, export_report, audit_console, badcase_review, mapping_config, source_binding_config]
+    capabilities: [knowledge_search, export_report, audit_console, badcase_review, mapping_config, source_binding_config]
     data_policy: {allow_detail: false, allow_export_detail: false}
     row_policy_refs: [row-policy:admin-smoke-v1]
     field_policy_refs: [field-policy:admin-smoke-v1]

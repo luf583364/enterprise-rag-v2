@@ -8,22 +8,14 @@ from __future__ import annotations
 import uuid
 from typing import Literal
 
-from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request, status
-from pydantic import BaseModel, ValidationError
+from fastapi import APIRouter, Depends, Header, HTTPException, Request
+from pydantic import ValidationError
 
 from app.api.auth import (
     get_identity_service,
     optional_authenticated_or_api_key,
-    require_api_key,
     require_authenticated_or_api_key,
     resolve_role,
-)
-from app.application.business_service import (
-    AnalysisDetailPage,
-    AnalyticsCapabilitiesResponse,
-    BusinessAnalyticsRequest,
-    BusinessAnalyticsResponse,
-    BusinessService,
 )
 from app.application.chat_attachment_service import attach_context_to_message
 from app.application.chat_service import (
@@ -53,7 +45,6 @@ from app.core.config import Settings, get_settings
 from app.core.flags import require_flag
 from app.domain.agent_run.answer_view_model import AnswerViewModelV1
 from app.schemas.chat import ChatRequest, ChatResponse
-from app.domain.reporting.snapshot import ReportSnapshot
 from app.domain.identity.models import IdentityPrincipal
 from app.domain.observability.replay import ReplayProjectionPolicy
 from app.domain.observability.sink import NullSink
@@ -70,10 +61,6 @@ from app.domain.context.chat_attachment import ChatAttachmentNotFound
 from app.domain.query_routing.query_envelope import QueryEnvelope
 
 router = APIRouter(tags=["chat"], dependencies=[Depends(require_flag("chat_api"))])
-
-
-class FreezeAnalysisRequest(BaseModel):
-    created_by: str = "api-user"
 
 
 def resolve_chat_memory_principal(
@@ -267,7 +254,6 @@ async def chat(
     events = run_chat_stream(
         effective_request,
         answer_service=container.answer_service,
-        db_service=container.db_service,
         observability_sink=container.observability_sink,
         role=role,
         generator=container.generator,
@@ -277,7 +263,6 @@ async def chat(
         evidence_store=getattr(container, "evidence_store", None),
         badcase_store=getattr(container, "badcase_store", None),
         emit_retrieval_progress=True,
-        business_service=getattr(container, "business_service", None),
         shadow_history=prepared.shadow_history if prepared is not None else None,
         memory_config_override={"max_memory_tokens": settings.session_memory_max_tokens},
         replay_capture_service=getattr(container, "replay_capture_service", None),
@@ -462,76 +447,6 @@ def _consume_attachment_resource_refs(
     return envelope.model_copy(update={"requested_resources": consumed})
 
 
-@router.post("/api/business/analytics", response_model=BusinessAnalyticsResponse)
-async def business_analytics(
-    request: BusinessAnalyticsRequest,
-    container: Container = Depends(get_container),
-    role: str = Depends(resolve_role),
-) -> BusinessAnalyticsResponse:
-    return await _business_service(container).analyze(request, role=role)
-
-
-@router.get(
-    "/api/business/analytics/capabilities",
-    response_model=AnalyticsCapabilitiesResponse,
-)
-async def business_analytics_capabilities(
-    container: Container = Depends(get_container),
-    role: str = Depends(resolve_role),
-) -> AnalyticsCapabilitiesResponse:
-    return _business_service(container).capabilities(role=role)
-
-
-@router.get(
-    "/api/business/analytics/{detail_id}/details",
-    response_model=AnalysisDetailPage,
-    dependencies=[Depends(require_api_key)],
-)
-async def business_analytics_details(
-    detail_id: str,
-    offset: int = Query(default=0, ge=0),
-    limit: int = Query(default=50, ge=1, le=100),
-    container: Container = Depends(get_container),
-    role: str = Depends(resolve_role),
-) -> AnalysisDetailPage:
-    try:
-        return _business_service(container).get_details(
-            detail_id,
-            role=role,
-            offset=offset,
-            limit=limit,
-        )
-    except KeyError as exc:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND, detail="detail not found"
-        ) from exc
-    except PermissionError as exc:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN, detail="detail access denied"
-        ) from exc
-
-
-@router.post(
-    "/api/business/analytics/{detail_id}/report",
-    response_model=ReportSnapshot,
-)
-async def freeze_business_analysis_report(
-    detail_id: str,
-    request: FreezeAnalysisRequest,
-    container: Container = Depends(get_container),
-    principal: IdentityPrincipal = Depends(require_authenticated_or_api_key),
-) -> ReportSnapshot:
-    role = principal.role.value
-    try:
-        payload = _business_service(container).get_frozen_analysis(detail_id, role=role)
-    except KeyError as exc:
-        raise HTTPException(status_code=404, detail="detail not found") from exc
-    except PermissionError as exc:
-        raise HTTPException(status_code=403, detail="detail access denied") from exc
-    del request  # accepted for backward compatibility; identity always comes from the server
-    return container.report_service.freeze_analysis(payload, created_by=principal.user_id)
-
-
 def _should_stream_response(requested_stream: bool, settings: Settings) -> bool:
     mode = settings.normalized_chat_response_mode
     if mode == "stream":
@@ -539,7 +454,3 @@ def _should_stream_response(requested_stream: bool, settings: Settings) -> bool:
     if mode == "non_stream":
         return False
     return requested_stream
-
-
-def _business_service(container: Container) -> BusinessService:
-    return container.business_service

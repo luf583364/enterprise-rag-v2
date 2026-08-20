@@ -752,8 +752,6 @@ def test_admin_release_delete_fails_closed_when_dependency_is_missing(
     ("method", "path"),
     [
         ("delete", "/api/admin/kb/kb1"),
-        ("post", "/api/admin/files/f1/enable?enabled=true"),
-        ("post", "/api/admin/files/f1/enable?enabled=false"),
         ("post", "/api/admin/vector/clear"),
     ],
 )
@@ -798,6 +796,41 @@ def test_admin_release_pipeline_rejects_unsafe_legacy_operations(
         assert container.file_store.read("kb1", "f1") is not None
         assert container.vector_store.count(container.collection) == vectors_before
         assert service.calls == []
+    finally:
+        app.dependency_overrides.clear()
+
+
+@pytest.mark.parametrize("enabled", [False, True])
+def test_admin_release_pipeline_creates_versioned_enable_change(
+    tmp_path,
+    monkeypatch: pytest.MonkeyPatch,
+    enabled: bool,
+):
+    container = _container_with_text_file(tmp_path)
+    store = _FakeDocumentStore({("kb1", "f1")})
+    service = _FakeDeleteChangeService(store)
+    _enable_release_admin(container, service=service, store=store)
+    _enable_admin(container, api_key=_SECRET)
+
+    def forbidden_legacy_mutation(*_args, **_kwargs):
+        raise AssertionError("release enable change reached a legacy mutation")
+
+    monkeypatch.setattr(container.file_store, "set_enabled", forbidden_legacy_mutation)
+    monkeypatch.setattr(container.vector_store, "set_file_enabled", forbidden_legacy_mutation)
+    try:
+        response = client.post(
+            f"/api/admin/files/f1/enable?enabled={str(enabled).lower()}&kb_id=kb1",
+            headers={"X-API-Key": _SECRET, "Idempotency-Key": f"enabled-{enabled}"},
+        )
+
+        assert response.status_code == 200
+        assert response.headers["Idempotency-Key"] == f"enabled-{enabled}"
+        assert response.json()["fields"] == {
+            "change_job_id": "change-enabled-1",
+            "content_version_id": "content-enabled-1",
+            "status": "succeeded",
+        }
+        assert service.enable_calls == [("kb1", "f1", f"enabled-{enabled}", enabled)]
     finally:
         app.dependency_overrides.clear()
 
@@ -1006,6 +1039,7 @@ class _FakeDeleteChangeService:
         self.job_overrides = job_overrides or {}
         self.calls: list[tuple[str, str, str]] = []
         self.replace_calls: list[tuple[str, str, str, bytes, str]] = []
+        self.enable_calls: list[tuple[str, str, str, bool]] = []
 
     def delete_document(
         self,
@@ -1051,6 +1085,28 @@ class _FakeDeleteChangeService:
                 change_type="replace_document",
                 document_id=document_id,
                 content_hash=hashlib.sha256(content).hexdigest(),
+            ),
+        )
+
+    def set_document_enabled(
+        self,
+        kb_id: str,
+        document_id: str,
+        *,
+        idempotency_key: str,
+        enabled: bool,
+    ):
+        self.enable_calls.append((kb_id, document_id, idempotency_key, enabled))
+        return SimpleNamespace(
+            change_job_id="change-enabled-1",
+            result_content_version_id="content-enabled-1",
+            status="succeeded",
+            kb_id=kb_id,
+            idempotency_key=idempotency_key,
+            change=SimpleNamespace(
+                change_type="set_document_enabled",
+                document_id=document_id,
+                enabled=enabled,
             ),
         )
 

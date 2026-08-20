@@ -25,7 +25,6 @@ from app.api.observability import router as observability_router
 from app.api.operations import router as operations_router
 from app.api.reports import router as reports_router
 from app.api.sessions import router as sessions_router
-from app.api.workspace_routing import router as workspace_routing_router
 from app.core.config import get_settings
 from app.core.logging import setup_logging
 from app.application.container import get_container
@@ -54,7 +53,6 @@ def create_app() -> FastAPI:
     app.include_router(departments_router)
     app.include_router(chat_router)
     app.include_router(chat_attachments_router)
-    app.include_router(workspace_routing_router)
     app.include_router(sessions_router)
     app.include_router(knowledge_bases_router)
     app.include_router(knowledge_base_access_router)

@@ -102,8 +102,14 @@ export const adminApi = {
   auditLogs: (apiKey: string) =>
     getJson<AuditRecord[]>("/api/observability/audit?limit=20", apiKey),
 
-  setEnabled: (apiKey: string, fileId: string, enabled: boolean) =>
-    send<ActionResult>(`/api/admin/files/${fileId}/enable?enabled=${enabled}`, "POST", apiKey),
+  setEnabled: (apiKey: string, fileId: string, enabled: boolean, kbId?: string) =>
+    send<ActionResult>(
+      `/api/admin/files/${encodeURIComponent(fileId)}/enable?enabled=${enabled}${
+        kbId ? `&kb_id=${encodeURIComponent(kbId)}` : ""
+      }`,
+      "POST",
+      apiKey,
+    ),
   deleteFile: (apiKey: string, fileId: string, kbId?: string) =>
     send<ActionResult>(fileOperationUrl(fileId, "", kbId), "DELETE", apiKey),
   reprocessFile: (apiKey: string, fileId: string, kbId?: string) =>

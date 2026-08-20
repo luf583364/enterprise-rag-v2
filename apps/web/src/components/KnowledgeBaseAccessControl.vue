@@ -281,13 +281,26 @@ function messageFor(caught: unknown, fallback: string): string {
         </div>
 
         <div v-if="queryScope === 'specified_departments'" class="department-picker">
-          <label v-for="department in activeDepartments" :key="department.department_id">
+          <label
+            v-for="department in activeDepartments"
+            :key="department.department_id"
+            class="department-option"
+            :class="{ selected: selectedDepartmentIds.includes(department.department_id) }"
+          >
             <input
               v-model="selectedDepartmentIds"
+              class="department-checkbox"
               type="checkbox"
               :value="department.department_id"
+              :aria-label="`选择${department.display_name}`"
             >
-            <span><strong>{{ department.display_name }}</strong><small>{{ department.department_code }}</small></span>
+            <span class="department-check" aria-hidden="true">
+              <Check :size="12" :stroke-width="3" />
+            </span>
+            <span class="department-copy">
+              <strong>{{ department.display_name }}</strong>
+              <small>{{ department.department_code }}</small>
+            </span>
           </label>
           <p v-if="activeDepartments.length === 0">当前没有可用的规范部门。</p>
         </div>
@@ -508,44 +521,96 @@ function messageFor(caught: unknown, fallback: string): string {
 }
 .department-picker {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
-  gap: 8px;
-  margin-top: 10px;
-  border-radius: 10px;
-  background: #f8f7f2;
-  padding: 10px;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 9px;
+  margin-top: 12px;
+  border: 1px solid rgba(42, 45, 39, 0.045);
+  border-radius: 12px;
+  background: #f7f6f1;
+  padding: 11px;
 }
-.department-picker label {
+.department-option {
+  position: relative;
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
   min-width: 0;
-  border: 1px solid transparent;
-  border-radius: 8px;
+  min-height: 54px;
+  overflow: hidden;
+  border: 1px solid rgba(42, 45, 39, 0.08);
+  border-radius: 10px;
+  background: rgba(255, 255, 253, 0.92);
+  box-shadow: 0 1px 2px rgba(37, 35, 29, 0.025);
+  padding: 10px 12px;
+  cursor: pointer;
+}
+.department-option:hover {
+  border-color: rgba(16, 115, 92, 0.24);
   background: white;
-  padding: 9px 10px;
+  box-shadow: 0 5px 14px rgba(37, 35, 29, 0.055);
 }
-.department-picker input {
+.department-option.selected {
+  border-color: rgba(16, 115, 92, 0.38);
+  background: linear-gradient(135deg, rgba(228, 242, 236, 0.95), rgba(244, 250, 247, 0.9));
+  box-shadow:
+    inset 0 0 0 1px rgba(16, 115, 92, 0.045),
+    0 5px 14px rgba(16, 115, 92, 0.075);
+}
+.department-option:focus-within {
+  border-color: var(--kb-green);
+  outline: 3px solid rgba(16, 115, 92, 0.14);
+  outline-offset: 2px;
+}
+.department-checkbox {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  opacity: 0;
+  pointer-events: none;
+}
+.department-check {
+  display: grid;
   flex: none;
-  width: 15px;
-  height: 15px;
-  accent-color: var(--kb-green);
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border: 1.5px solid rgba(42, 45, 39, 0.23);
+  border-radius: 50%;
+  background: white;
+  color: transparent;
+  box-shadow: inset 0 0 0 3px white;
 }
-.department-picker label > span {
+.department-option:hover .department-check {
+  border-color: rgba(16, 115, 92, 0.42);
+}
+.department-option.selected .department-check {
+  border-color: var(--kb-green);
+  background: var(--kb-green);
+  color: white;
+  box-shadow: 0 3px 8px rgba(16, 115, 92, 0.2);
+}
+.department-copy {
   display: grid;
   min-width: 0;
   gap: 2px;
 }
-.department-picker strong {
+.department-copy strong {
   overflow: hidden;
   color: var(--kb-text);
-  font-size: 11px;
+  font-size: 11.5px;
+  font-weight: 780;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.department-picker small {
+.department-copy small {
   color: var(--kb-muted);
+  font-family: var(--font-mono);
   font-size: 9px;
+  letter-spacing: 0.01em;
+}
+.department-option.selected .department-copy small {
+  color: var(--kb-green);
 }
 .department-picker > p {
   grid-column: 1/-1;

@@ -63,7 +63,7 @@ export const primaryNavigationGroups: PrimaryNavigationGroup[] = [
         label: "智能对话",
         to: "/dialogue",
         icon: "dialogue",
-        activePaths: ["/dialogue", "/business"],
+        activePaths: ["/dialogue"],
       },
       {
         id: "knowledge",
