@@ -76,6 +76,10 @@ class LegacyChatIngressAdapter:
                 "kb_id": (
                     resources.knowledge_base_ids[0] if resources.knowledge_base_ids else None
                 ),
+                # Ordinary chat transport keeps the legacy fields parseable,
+                # but collection/KB authority is server-derived from the
+                # request ScopeGrant rather than copied from the client.
+                "collection_name": None,
                 "resource_scope_mode": resources.selection_mode,
                 "resource_ids": list(resources.knowledge_base_ids),
                 "attachment_refs": list(resources.attachment_refs),

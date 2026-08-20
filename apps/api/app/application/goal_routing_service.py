@@ -160,6 +160,9 @@ class GoalRoutingService:
             actor_id=envelope.actor_context.actor_id,
             role=envelope.actor_context.role,
             workspace_preference=envelope.workspace_preference,
+            auth_session_id=envelope.actor_context.auth_session_id,
+            identity_version=envelope.actor_context.identity_version,
+            primary_department_id=envelope.actor_context.primary_department_id,
         )
         provider = self._scope_registry_provider
         if provider is None:

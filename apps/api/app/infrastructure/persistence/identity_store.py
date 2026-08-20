@@ -71,6 +71,11 @@ class IdentityStore:
             row = session.get(UserRow, user_id)
         return self._maybe_user(row)
 
+    def get_primary_department(self, user_id: str) -> DepartmentReference | None:
+        """Return the current effective canonical department for authorization."""
+
+        return self._departments.get_primary_department(user_id)
+
     def get_user_by_username(self, username: str) -> StoredUser | None:
         normalized = normalize_username(username)
         with self._sessions() as session:

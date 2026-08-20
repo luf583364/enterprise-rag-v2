@@ -89,6 +89,7 @@ class QueryEnvelopeService:
                 actor_id=principal.user_id,
                 role=principal.role.value,
                 department=principal.department,
+                primary_department_id=principal.primary_department_id,
                 auth_session_id=principal.session_id,
                 identity_version=self._identity_version,
             ),
@@ -102,12 +103,7 @@ class QueryEnvelopeService:
                 timezone=self._timezone,
             ),
             workspace_preference=ingress.workspace_preference,
-            requested_resources=RequestedResources(
-                selection_mode=ingress.requested_resources.selection_mode,
-                knowledge_base_ids=ingress.requested_resources.knowledge_base_ids,
-                document_ids=ingress.requested_resources.document_ids,
-                attachment_refs=ingress.requested_resources.attachment_refs,
-            ),
+            requested_resources=_ordinary_chat_requested_resources(ingress),
             delivery_preference=DeliveryPreference(
                 mode=ingress.delivery_preference.mode,
                 stream=ingress.delivery_preference.stream,
@@ -119,3 +115,21 @@ class QueryEnvelopeService:
                 restricted_snapshot_enabled=restricted_snapshot_enabled,
             ),
         )
+
+
+def _ordinary_chat_requested_resources(ingress: ChatIngressRequest) -> RequestedResources:
+    """Discard client KB/document selectors at the production trust boundary.
+
+    Temporary chat attachments remain explicit because their actor/session
+    ownership was already established by the server attachment service. KB and
+    document authority comes exclusively from the request-pinned ScopeGrant.
+    """
+
+    attachment_refs = ingress.requested_resources.attachment_refs
+    selection_mode = "scoped" if attachment_refs else "auto"
+    return RequestedResources(
+        selection_mode=selection_mode,
+        knowledge_base_ids=(),
+        document_ids=(),
+        attachment_refs=attachment_refs,
+    )

@@ -30,6 +30,9 @@ class SourceRegistration(BaseModel):
     knowledge_base_ids: frozenset[str] = Field(default_factory=frozenset)
     document_ids: frozenset[str] = Field(default_factory=frozenset)
     attachment_refs: frozenset[str] = Field(default_factory=frozenset)
+    # Server-only authorization provenance. It participates in the immutable
+    # source-binding hash but is never projected to public chat/SSE contracts.
+    authorization_fingerprint: str | None = None
 
 
 class EntityRegistration(BaseModel):

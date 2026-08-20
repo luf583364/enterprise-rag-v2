@@ -91,6 +91,7 @@ class ActorContext(ContractModel):
     actor_id: ContractId
     role: NonEmptyStr
     department: NonEmptyStr | None = None
+    primary_department_id: ContractId | None = None
     auth_session_id: ContractId
     identity_version: NonEmptyStr
 

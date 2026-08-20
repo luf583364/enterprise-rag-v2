@@ -114,7 +114,14 @@ def me(
     principal has no stored row and keeps the principal-only projection."""
 
     try:
-        return UserResponse.from_user(service.get_user(principal.user_id))
+        response = UserResponse.from_user(service.get_user(principal.user_id))
+        return response.model_copy(
+            update={
+                "department": principal.department,
+                "primary_department_id": principal.primary_department_id,
+                "primary_department": (UserResponse.from_principal(principal).primary_department),
+            }
+        )
     except UserNotFound:
         return UserResponse.from_principal(principal)
 

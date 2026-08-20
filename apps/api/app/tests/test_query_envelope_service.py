@@ -160,7 +160,7 @@ def test_builder_reads_actor_owned_session_revision_and_hides_ownership_mismatch
     assert "owner-1" not in str(denied.value)
 
 
-def test_requested_resources_remain_untrusted_intent_without_grant_fields() -> None:
+def test_ordinary_chat_ignores_client_kb_and_document_scope_without_grant_fields() -> None:
     envelope = QueryEnvelopeService().build(
         _ingress(),
         principal=_principal("owner-1", UserRole.ADMIN),
@@ -172,7 +172,12 @@ def test_requested_resources_remain_untrusted_intent_without_grant_fields() -> N
     )
     payload = envelope.model_dump(mode="json")
 
-    assert payload["requested_resources"]["knowledge_base_ids"] == ["kb-requested"]
+    assert payload["requested_resources"] == {
+        "selection_mode": "auto",
+        "knowledge_base_ids": [],
+        "document_ids": [],
+        "attachment_refs": [],
+    }
     assert "authorized_scope" not in payload
     assert "scope_grant" not in payload
 
@@ -218,6 +223,7 @@ def _principal(user_id: str, role: UserRole) -> IdentityPrincipal:
         must_change_password=False,
         session_id=f"auth-{user_id}",
         expires_at=datetime.now(UTC) + timedelta(hours=1),
+        primary_department_id="department-sales",
     )
 
 

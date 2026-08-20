@@ -241,6 +241,26 @@ def test_inactive_department_remains_visible_but_is_not_effective_for_session() 
         assert refreshed is not None
         assert refreshed.primary_department_id is None
         assert refreshed.primary_department is None
+
+        signed_in = client.post(
+            "/api/auth/login",
+            json={
+                "username": "inactive-department-user",
+                "password": "Analyst-password-2026",
+            },
+        )
+        assert signed_in.status_code == 200
+        current = client.get("/api/auth/me")
+        assert current.status_code == 200
+        assert current.json()["primary_department_id"] is None
+        assert current.json()["primary_department"] is None
+
+        _login_admin(client)
+        admin_users = client.get("/api/admin/users")
+        assert admin_users.status_code == 200
+        listed = next(item for item in admin_users.json() if item["user_id"] == user.user_id)
+        assert listed["primary_department_id"] == department["department_id"]
+        assert listed["primary_department"]["status"] == "INACTIVE"
     finally:
         app.dependency_overrides.clear()
 

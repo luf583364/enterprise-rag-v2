@@ -620,6 +620,14 @@ def test_exact_revoked_auth_session_is_not_rescued_by_another_active_session() -
                 ],
             )
 
+        def snapshot_for_source_binding_version(self, source_binding_version, context=None):
+            assert source_binding_version == "binding-v1"
+            return self.snapshot(context)
+
+        def source_binding_version(self, registry):
+            assert isinstance(registry, AgentRunRegistry)
+            return "binding-v1"
+
     class _IdentityReader:
         def __init__(self) -> None:
             self.sessions = {

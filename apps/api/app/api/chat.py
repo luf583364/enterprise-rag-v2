@@ -141,6 +141,9 @@ async def chat(
                     actor_id=principal.user_id,
                     role=principal.role.value,
                     workspace_preference=ingress.workspace_preference,
+                    auth_session_id=principal.session_id,
+                    identity_version="identity.v1",
+                    primary_department_id=principal.primary_department_id,
                 )
             )
             query_envelope = container.query_envelope_service.build(

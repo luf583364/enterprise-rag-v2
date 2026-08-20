@@ -53,9 +53,14 @@ document_ids: string[]
 attachment_refs: string[]
 ```
 
-All lists are bounded. Every reference is re-resolved and intersected with the
-actor's allowed source/entity bindings before Execution. A valid identifier is
-not proof of access.
+All lists are bounded. A valid identifier is not proof of access. On the
+ordinary production chat path, client-supplied `knowledge_base_ids` and
+`document_ids` are discarded at the server ingress boundary: they can neither
+expand nor shrink the canonical Department/Organization QUERY Grant scope.
+Server-owned attachment references remain explicit because their actor and
+conversation ownership is checked by the attachment service. Administrative
+debugging and offline evaluation use their dedicated trusted contracts rather
+than this ordinary-chat compatibility field.
 
 ### DeliveryPreference
 
@@ -85,6 +90,7 @@ QueryEnvelope
 |  |- actor_id
 |  |- role
 |  |- department?
+|  |- primary_department_id?
 |  |- auth_session_id
 |  `- identity_version
 |- conversation_context
@@ -127,13 +133,39 @@ QueryEnvelope
 7. The envelope does not contain derived routing fields such as
    `effective_query`, goals, resolved slots, clarification, or route.
 
+### Knowledge authorization binding
+
+`actor_context.primary_department_id` is resolved from the current canonical
+`UserDepartmentMembership`; legacy free-text `department` is display-only and
+never becomes an authorization subject. The server resolves the request scope
+as the stable, sorted union of:
+
+- ACTIVE QUERY Grants for the actor's one ACTIVE primary Department; and
+- ACTIVE QUERY Grants for the configured canonical Organization.
+
+No primary Department means that only Organization Grants are considered.
+Inactive Departments, inactive Grants, stale or revoked sessions, role drift,
+and corrupt multiple-primary state fail closed. KB ownership and admin role do
+not create ordinary-chat access. Classification, deletion/emergency state,
+Release readiness, Profile readiness and Snapshot eligibility are later
+runtime gates and are deliberately not authorization predicates.
+
+The resulting authorization fingerprint includes logical identity,
+Department membership revisions and Grant identities/revisions, but excludes
+timestamps and database row order. It participates in
+`runtime_snapshot.source_binding_version`; `AuthorizedScopeGrant` is produced
+from that exact request-pinned registry snapshot. The real-time access guard
+reopens current identity, primary Department and Grants at backend read,
+Evidence ingress and Delivery, so a mid-request revocation is fail-closed.
+
 ### Entity Registry version binding
 
 Entity Registry v1 does not add a new field to `QueryEnvelope`. The envelope
 continues to bind the complete server-derived `runtime_snapshot.source_binding_version`:
 
 - the value is a canonical hash of the logical source catalogue and the
-  published entity projection visible to this actor, role and workspace;
+  published entity projection plus QUERY-Grant authorization projection
+  visible to this exact actor/session, role, primary Department and workspace;
 - editable entity drafts never participate in the hash or runtime resolution;
 - `entity_content_version` is an entity-release audit token and cannot replace
   the complete `source_binding_version`;

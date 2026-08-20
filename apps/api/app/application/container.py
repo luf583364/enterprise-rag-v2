@@ -739,18 +739,28 @@ class Container:
             agent_run_registry_path = Path(__file__).resolve().parents[2] / agent_run_registry_path
         self.agent_run_registry = AgentRunRegistry.from_yaml(agent_run_registry_path)
         from app.application.knowledge_scope_registry_provider import (
-            ActiveKnowledgeScopeRegistryProvider,
+            GrantBackedKnowledgeScopeRegistryProvider,
             StaticScopeRegistryProvider,
         )
 
-        base_scope_registry_provider = (
-            ActiveKnowledgeScopeRegistryProvider(
+        if settings.flags.dynamic_kb_scope_catalog and session_factory is None:
+            raise RuntimeError("grant-backed knowledge scope requires SQLite persistence")
+        if settings.flags.dynamic_kb_scope_catalog:
+            from app.infrastructure.persistence.sqlite_knowledge_scope_authorization_reader import (
+                SqliteKnowledgeScopeAuthorizationReader,
+            )
+
+            base_scope_registry_provider = GrantBackedKnowledgeScopeRegistryProvider(
                 base_registry=self.agent_run_registry,
                 knowledge_registry=self.kb_registry,
+                authorization_reader=SqliteKnowledgeScopeAuthorizationReader(
+                    session_factory,
+                    canonical_organization_id=settings.canonical_organization_id,
+                    clock=lambda: datetime.now(UTC),
+                ),
             )
-            if settings.flags.dynamic_kb_scope_catalog
-            else StaticScopeRegistryProvider(self.agent_run_registry)
-        )
+        else:
+            base_scope_registry_provider = StaticScopeRegistryProvider(self.agent_run_registry)
         self.entity_registry_store, self.scope_registry_provider = build_entity_registry_runtime(
             enabled=settings.flags.entity_registry_v1,
             base_provider=base_scope_registry_provider,

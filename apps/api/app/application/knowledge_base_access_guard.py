@@ -20,9 +20,11 @@ from app.domain.knowledge_base.ports import (
     KnowledgeBaseDocumentAdmissionState,
 )
 from app.domain.query_routing.scope_grant import AuthorizedScopeGrant
+from app.domain.query_routing.hashing import canonical_sha256
 from app.domain.query_routing.scope_registry_provider import (
     ScopeRegistryContext,
     ScopeRegistryProvider,
+    SourceBindingVersionedScopeRegistryProvider,
 )
 
 KnowledgeBaseAccessStage = Literal["backend_read", "evidence_ingress", "delivery"]
@@ -107,6 +109,7 @@ class CurrentKnowledgeBaseAuthorizationState:
     field_policy_refs: tuple[str, ...]
     auth_session_id: str = "test-auth-session"
     identity_version: str = "identity.v1"
+    source_binding_version: str = "binding-v1"
 
     def __post_init__(self) -> None:
         if type(self.actor_active) is not bool or type(self.grant_active) is not bool:
@@ -118,6 +121,7 @@ class CurrentKnowledgeBaseAuthorizationState:
             (self.workspace, "workspace"),
             (self.auth_session_id, "auth_session_id"),
             (self.identity_version, "identity_version"),
+            (self.source_binding_version, "source_binding_version"),
         ):
             if not _valid_identifier(value):
                 raise ValueError(f"{name} is invalid")
@@ -172,6 +176,8 @@ class CurrentIdentitySecurityReader(Protocol):
 
     def get_user(self, user_id: str): ...
 
+    def get_primary_department(self, user_id: str): ...
+
 
 class ScopeRegistryCurrentKnowledgeBaseAuthorizationReader:
     """Re-open the exact auth session plus the current ACL/source catalog."""
@@ -219,11 +225,37 @@ class ScopeRegistryCurrentKnowledgeBaseAuthorizationReader:
             and stored_role == role
             and identity_version == self._expected_identity_version
         )
-        registry = self._registry_provider.snapshot(
-            ScopeRegistryContext(
-                actor_id=actor_id,
-                role=role,
-                workspace_preference=workspace,
+        read_primary_department = getattr(
+            self._identity_reader,
+            "get_primary_department",
+            None,
+        )
+        primary_department = (
+            read_primary_department(actor_id) if callable(read_primary_department) else None
+        )
+        context = ScopeRegistryContext(
+            actor_id=actor_id,
+            role=role,
+            workspace_preference=workspace,
+            auth_session_id=auth_session_id,
+            identity_version=identity_version,
+            primary_department_id=(
+                getattr(primary_department, "department_id", None) if identity_active else None
+            ),
+        )
+        registry = self._registry_provider.snapshot(context)
+        source_binding_version = (
+            self._registry_provider.source_binding_version(registry)
+            if isinstance(
+                self._registry_provider,
+                SourceBindingVersionedScopeRegistryProvider,
+            )
+            else "source-binding.sha256:"
+            + canonical_sha256(
+                {
+                    "sources": [item.model_dump(mode="json") for item in registry.sources],
+                    "entities": [item.model_dump(mode="json") for item in registry.entities],
+                }
             )
         )
         policy = registry.role_policy(role)
@@ -273,6 +305,7 @@ class ScopeRegistryCurrentKnowledgeBaseAuthorizationReader:
             ),
             auth_session_id=auth_session_id,
             identity_version=identity_version,
+            source_binding_version=source_binding_version,
         )
 
 
@@ -498,6 +531,8 @@ class DefaultKnowledgeBaseAccessGuard:
             or (identity_version is not None and current.identity_version != identity_version)
         ):
             raise KnowledgeBaseRealtimeAccessDenied("KNOWLEDGE_BASE_SECURITY_STATE_INVALID")
+        if current.source_binding_version != grant.source_binding_version:
+            raise KnowledgeBaseRealtimeAccessDenied("KNOWLEDGE_BASE_ACCESS_REVOKED")
         if (
             not current.actor_active
             or not current.grant_active

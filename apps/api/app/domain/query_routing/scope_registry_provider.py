@@ -31,6 +31,25 @@ class ScopeRegistryContext:
     actor_id: str
     role: str
     workspace_preference: str
+    auth_session_id: str | None = None
+    identity_version: str | None = None
+    primary_department_id: str | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class KnowledgeScopeAuthorizationSnapshot:
+    """Server-authoritative QUERY grants resolved for one exact identity."""
+
+    knowledge_base_ids: tuple[str, ...]
+    authorization_fingerprint: str
+
+
+class KnowledgeScopeAuthorizationReader(Protocol):
+    def read_authorized_scope(
+        self,
+        context: ScopeRegistryContext,
+    ) -> KnowledgeScopeAuthorizationSnapshot:
+        """Resolve current active grants without applying runtime readiness filters."""
 
 
 class ScopeRegistryProvider(Protocol):

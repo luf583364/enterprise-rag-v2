@@ -44,6 +44,7 @@ from app.domain.query_routing.scope_grant import AuthorizedScopeGrant
 from app.domain.query_routing.scope_registry_provider import (
     ScopeRegistryContext,
     ScopeRegistryProvider,
+    SourceBindingVersionedScopeRegistryProvider,
 )
 
 AUTO_MAX_SELECTED = 3
@@ -153,12 +154,24 @@ class AuthorizedResourceRoutingService:
         if requested != plan.scope.scope_intent.requested_resource_refs:
             raise AuthorizedResourceRoutingError("RESOURCE_ROUTING_SCOPE_INTENT_MISMATCH")
 
-        registry = self._registry_provider.snapshot(
-            ScopeRegistryContext(
-                actor_id=envelope.actor_context.actor_id,
-                role=envelope.actor_context.role,
-                workspace_preference=envelope.workspace_preference,
+        context = ScopeRegistryContext(
+            actor_id=envelope.actor_context.actor_id,
+            role=envelope.actor_context.role,
+            workspace_preference=envelope.workspace_preference,
+            auth_session_id=envelope.actor_context.auth_session_id,
+            identity_version=envelope.actor_context.identity_version,
+            primary_department_id=envelope.actor_context.primary_department_id,
+        )
+        registry = (
+            self._registry_provider.snapshot_for_source_binding_version(
+                envelope.runtime_snapshot.source_binding_version,
+                context,
             )
+            if isinstance(
+                self._registry_provider,
+                SourceBindingVersionedScopeRegistryProvider,
+            )
+            else self._registry_provider.snapshot(context)
         )
         capture = None
         if self._snapshot_pinning_enabled:

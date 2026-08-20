@@ -13,7 +13,7 @@ from app.schemas.chat import ChatRequest, ChatTurn
 from app.schemas.chat_ingress import RequestedResourcesInput
 
 
-def test_legacy_request_roundtrip_preserves_route_inputs_and_client_history_once() -> None:
+def test_legacy_request_roundtrip_discards_client_kb_authority_and_preserves_history() -> None:
     adapter = LegacyChatIngressAdapter()
     original = ChatRequest(
         message="介绍产品",
@@ -45,8 +45,9 @@ def test_legacy_request_roundtrip_preserves_route_inputs_and_client_history_once
 
     assert restored.message == original.message
     assert restored.session_id == original.session_id
-    assert restored.kb_id == original.kb_id
-    assert restored.collection_name == original.collection_name
+    assert restored.kb_id is None
+    assert restored.collection_name is None
+    assert restored.resource_ids == []
     assert restored.history == original.history
     assert len(restored.history) == 1
     assert restored.expected_session_revision == 2

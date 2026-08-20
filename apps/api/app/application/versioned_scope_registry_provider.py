@@ -46,9 +46,9 @@ class VersionedEntityScopeRegistryProvider:
         self._entity_store = entity_store
         self._enabled = enabled
         self._snapshot_cache_size = snapshot_cache_size
-        self._snapshot_cache: OrderedDict[
-            tuple[tuple[str, str, str] | None, str], AgentRunRegistry
-        ] = OrderedDict()
+        self._snapshot_cache: OrderedDict[tuple[tuple[str, ...] | None, str], AgentRunRegistry] = (
+            OrderedDict()
+        )
         self._binding_snapshot_cache: OrderedDict[str, VersionedEntityBindingSnapshot] = (
             OrderedDict()
         )
@@ -224,10 +224,17 @@ def _source_binding_version(registry: AgentRunRegistry) -> str:
     )
 
 
-def _context_key(context: ScopeRegistryContext | None) -> tuple[str, str, str] | None:
+def _context_key(context: ScopeRegistryContext | None) -> tuple[str, ...] | None:
     if context is None:
         return None
-    return (context.actor_id, context.role, context.workspace_preference)
+    return (
+        context.actor_id,
+        context.role,
+        context.workspace_preference,
+        context.auth_session_id or "",
+        context.identity_version or "",
+        context.primary_department_id or "",
+    )
 
 
 class PublishedEntityResolver:

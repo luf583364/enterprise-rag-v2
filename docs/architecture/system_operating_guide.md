@@ -290,7 +290,7 @@ start → context → route → (retrieval|table)? → answer_delta* → citatio
 - `AuthorizedScopeService` 对 Goal 所需能力、角色白名单、enabled 来源、实体绑定、用户
   requested resources 和 row/field policy refs 取交集。Grant 是请求级、带版本/hash/过期
   时间的不可变对象；重试必须引用父 Grant hash，且每一维只能保持或缩小。
-- `FF_V2_DYNAMIC_KB_SCOPE_CATALOG=true` 时，`ScopeRegistryProvider` 在每个请求边界把活动逻辑知识库合并进已启用 knowledge source，并让授权服务和 RuntimeSnapshot 使用同一不可变快照。普通角色只纳入共享 KB（无 owner）和 actor 自有 KB，管理员可治理全部 KB；随后仍要通过角色能力与请求资源交集。关闭后恢复静态 AgentRun YAML。当前尚无部门/租户级独立 ACL 表，后续可用 ACL-backed provider 替换，不改 RoutePlan/Execution 合同。
+- `FF_V2_DYNAMIC_KB_SCOPE_CATALOG=true` 时，`ScopeRegistryProvider` 在普通聊天请求开始处用当前真实会话重读 canonical 主部门，并把该部门与 canonical Organization 的 ACTIVE QUERY Grants 合并成稳定、去重的知识库授权集合。admin、analyst、viewer 的普通聊天都遵循同一 Grant 规则；`owner_actor_id`、空 owner、知识库名称和前端选库参数都不产生授权。授权快照及其 Department/Grant revision 指纹进入 `source_binding_version`，ScopeGrant 使用同一请求固定版本；backend read、Evidence ingress、Delivery 三处仍会重读当前 Grant，撤权后 fail closed。关闭该开关后恢复静态 AgentRun YAML；管理调试和离线评测继续使用各自的可信入口，不借普通 ChatRequest 扩权。
 - partial 只返回获准范围和安全 limitation code；全拒绝统一为 `SCOPE_NOT_AVAILABLE`，
   不返回隐藏来源/实体是否存在。本地 `agent_run_registry.smoke.yaml` 仍是能力、来源状态和
   业务数据边界的基线；动态目录开启时只把当前 KB 注册表的逻辑 ID 加入其 enabled knowledge

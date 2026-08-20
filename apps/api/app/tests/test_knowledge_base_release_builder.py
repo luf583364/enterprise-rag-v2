@@ -87,7 +87,7 @@ def _builder(
     )
 
 
-def test_builder_persists_server_derived_ready_candidate_without_pointer_write() -> None:
+def test_builder_persists_ready_candidate_without_moving_active_pointer() -> None:
     store = _Store(next_number=12)
     validator = _Validator()
 

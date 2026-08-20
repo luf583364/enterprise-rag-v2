@@ -14,6 +14,7 @@ from app.domain.query_routing.scope_grant import AuthorizedScopeGrant
 from app.domain.query_routing.scope_registry_provider import (
     ScopeRegistryContext,
     ScopeRegistryProvider,
+    SourceBindingVersionedScopeRegistryProvider,
 )
 from app.application.knowledge_scope_registry_provider import StaticScopeRegistryProvider
 
@@ -54,12 +55,24 @@ class AuthorizedScopeService:
         if not requested_goals:
             raise ValueError("authorization requires at least one requested goal")
 
-        registry = self._registry_provider.snapshot(
-            ScopeRegistryContext(
-                actor_id=envelope.actor_context.actor_id,
-                role=envelope.actor_context.role,
-                workspace_preference=envelope.workspace_preference,
+        context = ScopeRegistryContext(
+            actor_id=envelope.actor_context.actor_id,
+            role=envelope.actor_context.role,
+            workspace_preference=envelope.workspace_preference,
+            auth_session_id=envelope.actor_context.auth_session_id,
+            identity_version=envelope.actor_context.identity_version,
+            primary_department_id=envelope.actor_context.primary_department_id,
+        )
+        registry = (
+            self._registry_provider.snapshot_for_source_binding_version(
+                envelope.runtime_snapshot.source_binding_version,
+                context,
             )
+            if isinstance(
+                self._registry_provider,
+                SourceBindingVersionedScopeRegistryProvider,
+            )
+            else self._registry_provider.snapshot(context)
         )
         role_policy = registry.role_policy(envelope.actor_context.role)
         resource_scope = self._knowledge_resource_scope(
