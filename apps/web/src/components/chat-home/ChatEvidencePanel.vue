@@ -97,7 +97,7 @@ const selectionReason = computed(() => {
     return "根据问题与资源目录的相关性选择";
   }
   if (reasons.includes("RESOURCE_SELECTION_NO_CANDIDATE")) {
-    return "没有可用候选，未扩大检索边界";
+    return "当前账号暂无可查询的已发布知识资源";
   }
   return "选择过程受授权边界与检索预算约束";
 });

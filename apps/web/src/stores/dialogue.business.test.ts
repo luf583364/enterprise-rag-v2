@@ -297,23 +297,25 @@ describe("dialogue business result isolation", () => {
     );
   });
 
-  it("passes the selected knowledge base and respects an explicit unbound choice", async () => {
+  it("never carries manual knowledge scope state into an ordinary dialogue turn", async () => {
     const store = useDialogueStore();
     store.setRoutingPreference("knowledge");
-    store.kbId = "product-manuals";
 
     await store.sendMessage("产品如何安装？");
-    expect(runBusinessTurn).toHaveBeenLastCalledWith(
-      expect.objectContaining({ kbId: "product-manuals" }),
-      expect.any(Object),
-    );
-
-    store.kbId = "";
-    await store.sendMessage("不检索知识库");
-    expect(runBusinessTurn).toHaveBeenLastCalledWith(
-      expect.objectContaining({ kbId: null }),
-      expect.any(Object),
-    );
+    const request = runBusinessTurn.mock.calls.at(-1)?.[0] as Record<string, unknown>;
+    for (const field of [
+      "kbId",
+      "resourceIds",
+      "resourceScopeMode",
+      "collectionName",
+      "releaseId",
+      "profileIndexVersionId",
+    ]) {
+      expect(request).not.toHaveProperty(field);
+    }
+    expect(store).not.toHaveProperty("kbId");
+    expect(store).not.toHaveProperty("resourceIds");
+    expect(store).not.toHaveProperty("resourceScopeMode");
   });
 
   it("renders and persists an evidence-driven answer view without table wording", async () => {
@@ -392,12 +394,45 @@ describe("dialogue business result isolation", () => {
     expect(listMessages).not.toHaveBeenCalled();
   });
 
-  it("does not overwrite a user's explicit unbound choice during later initialization", () => {
+  it("explains a no-candidate result without asking the user to choose a knowledge base", async () => {
+    runBusinessTurn.mockImplementationOnce(
+      async (_request: unknown, options: { onChatEvent?: (event: ChatEvent) => void }) => {
+        options.onChatEvent?.({
+          type: "retrieval",
+          planner: "hybrid",
+          table_fact_hits: 0,
+          vector_hits: 0,
+          rerank_hits: 0,
+          resource_selection: {
+            schema_version: "resource-selection-trace.v1",
+            selection_mode: "auto",
+            strategy: "deterministic_ranked",
+            outcome: "no_candidate",
+            selector_version: "authorized-resource-selector.v1",
+            catalog_hash: "a".repeat(64),
+            hard_scope_applied: false,
+            candidate_count: 0,
+            selected_count: 0,
+            max_selected: 10,
+            selected_resources: [],
+            searched_resource_ids: [],
+            hit_resource_ids: [],
+            failed_resource_ids: [],
+            reason_codes: ["RESOURCE_SELECTION_NO_CANDIDATE"],
+            duration_ms: 1,
+          },
+        });
+        return { ...payload("dialogue-default"), text: "" };
+      },
+    );
     const store = useDialogueStore();
-    store.setKnowledgeBase("");
-    store.initializeKnowledgeBase("account-default");
 
-    expect(store.kbId).toBe("");
+    await store.sendMessage("查询企业制度");
+
+    expect(store.messages[1].content).toBe(
+      "当前账号暂无可查询的已发布知识资源，请联系管理员。",
+    );
+    expect(store.messages[1].content).not.toContain("选择知识库");
   });
 });
 

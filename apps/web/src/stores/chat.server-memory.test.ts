@@ -103,6 +103,16 @@ describe("chat server memory policy", () => {
       "turn-00000000-0000-4000-8000-000000000001",
     );
     expect(request.expected_session_revision).toBe(4);
+    for (const field of [
+      "kb_id",
+      "resource_ids",
+      "resource_scope_mode",
+      "collection_name",
+      "release_id",
+      "profile_index_version_id",
+    ]) {
+      expect(request).not.toHaveProperty(field);
+    }
     expect(mocks.appendMessage).not.toHaveBeenCalled();
     expect(store.messages.at(-1)?.content).toBe("server answer");
   });

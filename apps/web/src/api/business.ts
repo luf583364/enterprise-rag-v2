@@ -22,7 +22,6 @@ import type {
   BusinessSourceMetadata,
 } from "@shared/business";
 import type { RoutingPreference } from "@shared/workspace-routing";
-import type { ResourceScopeMode } from "@shared/chat";
 
 const CHAT_ENDPOINT = "/api/chat" as const;
 const RETRIEVAL_PROGRESS_PREFIX = "正在检索知识库并整理回答";
@@ -87,10 +86,6 @@ export interface BusinessTurnRequest {
   sessionId: string;
   history: ChatTurn[];
   routingPreference?: RoutingPreference;
-  resourceScopeMode?: ResourceScopeMode;
-  resourceIds?: string[];
-  /** Legacy single-resource projection. Prefer resourceIds. */
-  kbId?: string | null;
   /** Opaque, session-scoped references returned by the chat attachment API. */
   attachmentRefs?: string[];
 }
@@ -113,14 +108,12 @@ export async function runBusinessTurn(
   options: BusinessTurnOptions = {},
 ): Promise<BusinessMessagePayload> {
   options.onStatus?.("planning");
-  const resourceScope = normalizeResourceScope(request);
-  return runChatTurn(request, options, resourceScope);
+  return runChatTurn(request, options);
 }
 
 async function runChatTurn(
   request: BusinessTurnRequest,
   options: BusinessTurnOptions,
-  resourceScope: ReturnType<typeof normalizeResourceScope>,
 ): Promise<BusinessMessagePayload> {
   const startedAt = performance.now();
   const events: ChatEvent[] = [];
@@ -139,9 +132,6 @@ async function runChatTurn(
         message: request.message,
         session_id: request.sessionId,
         history: request.history,
-        resource_scope_mode: resourceScope.mode,
-        resource_ids: resourceScope.ids,
-        kb_id: resourceScope.legacyKbId,
         stream: true,
         workspace_mode: workspacePreference(request.routingPreference),
         attachment_refs: request.attachmentRefs ?? [],
@@ -194,7 +184,7 @@ async function runChatTurn(
       source: table
         ? tableSource(table)
         : latestResourceSelection(events)
-          ? knowledgeSource(latestResourceSelection(events), resourceScope.mode)
+          ? knowledgeSource(latestResourceSelection(events))
           : noDataSource(),
       diagnostics: {
         request_id: requestId,
@@ -327,18 +317,11 @@ function noDataSource(): BusinessSourceMetadata {
 
 function knowledgeSource(
   selection: ResourceSelectionTrace | null,
-  requestedMode: ResourceScopeMode,
 ): BusinessSourceMetadata {
-  const names = selection?.selected_resources.map((resource) => resource.name) ?? [];
   const failedCount = selection?.failed_resource_ids.length ?? 0;
-  const modeName: Record<ResourceScopeMode, string> = {
-    auto: "自动选择授权资源",
-    scoped: "指定业务范围",
-    all_authorized: "全部授权资源",
-  };
   return {
     source_profile: "unknown",
-    source_name: names.length ? names.join("、") : modeName[requestedMode],
+    source_name: "自动检索已授权企业知识",
     freshness: selection
       ? `已搜索 ${selection.searched_resource_ids.length} 个范围，命中 ${selection.hit_resource_ids.length} 个`
       : "等待后端返回实际资源选择结果",
@@ -359,27 +342,6 @@ function latestResourceSelection(events: ChatEvent[]): ResourceSelectionTrace | 
     }
   }
   return null;
-}
-
-function normalizeResourceScope(request: BusinessTurnRequest): {
-  mode: ResourceScopeMode;
-  ids: string[];
-  legacyKbId: string | null;
-} {
-  const ids = [
-    ...new Set(
-      (request.resourceIds?.length ? request.resourceIds : [request.kbId ?? ""])
-        .map((value) => value.trim())
-        .filter(Boolean),
-    ),
-  ].slice(0, 10);
-  const mode = request.resourceScopeMode ?? (ids.length ? "scoped" : "auto");
-  const scopedIds = mode === "scoped" ? ids : [];
-  return {
-    mode,
-    ids: scopedIds,
-    legacyKbId: mode === "scoped" && scopedIds.length === 1 ? scopedIds[0] : null,
-  };
 }
 
 function makeDiagnostics(

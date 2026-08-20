@@ -5,6 +5,13 @@ export type ChatRequestWithAttachments = ChatRequest & {
   attachment_refs?: string[];
 };
 
+export type OrdinaryChatRequest = Omit<
+  ChatRequest,
+  "kb_id" | "resource_ids" | "resource_scope_mode" | "collection_name"
+> & {
+  attachment_refs?: string[];
+};
+
 export interface StreamChatOptions {
   apiKey?: string;
   signal?: AbortSignal;
@@ -26,7 +33,7 @@ export class ChatApiError extends Error {
 }
 
 export async function streamChat(
-  request: ChatRequestWithAttachments,
+  request: OrdinaryChatRequest,
   options: StreamChatOptions,
 ): Promise<StreamChatResult> {
   const response = await fetch("/api/chat", {

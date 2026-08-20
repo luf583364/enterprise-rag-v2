@@ -67,7 +67,6 @@ export const useChatStore = defineStore("chat", () => {
   const auth = useAuthStore();
   const settings = useSettingsStore();
   const sessionId = ref(DEFAULT_SESSION_ID);
-  const kbId = ref("kb1");
   const messagesBySession = ref<Record<string, ChatMessage[]>>({ [DEFAULT_SESSION_ID]: [] });
   const messages = computed(() => currentMessages());
   const trace = ref<TraceState>(emptyTrace(DEFAULT_SESSION_ID));
@@ -223,7 +222,6 @@ export const useChatStore = defineStore("chat", () => {
         {
           message,
           session_id: targetSessionId,
-          kb_id: kbId.value.trim() || null,
           history: capability.client_history_required ? priorHistory : undefined,
           stream: true,
           client_correlation_id: capability.mode === "primary" ? correlationId : undefined,
@@ -466,7 +464,6 @@ export const useChatStore = defineStore("chat", () => {
 
   return {
     sessionId,
-    kbId,
     messages,
     messagesBySession,
     trace,

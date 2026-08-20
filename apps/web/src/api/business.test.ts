@@ -26,10 +26,16 @@ describe("unified dialogue api", () => {
 
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(fetchMock.mock.calls[0][0]).toBe("/api/chat");
-    expect(JSON.parse(String((fetchMock.mock.calls[0][1] as RequestInit).body))).toMatchObject({
-      workspace_mode: "auto",
-      resource_scope_mode: "auto",
-    });
+    const requestBody = JSON.parse(
+      String((fetchMock.mock.calls[0][1] as RequestInit).body),
+    ) as Record<string, unknown>;
+    expect(requestBody).toMatchObject({ workspace_mode: "auto" });
+    expect(requestBody).not.toHaveProperty("kb_id");
+    expect(requestBody).not.toHaveProperty("resource_ids");
+    expect(requestBody).not.toHaveProperty("resource_scope_mode");
+    expect(requestBody).not.toHaveProperty("collection_name");
+    expect(requestBody).not.toHaveProperty("release_id");
+    expect(requestBody).not.toHaveProperty("profile_index_version_id");
     expect(result.capability).toBe("descriptive_analytics");
     expect(result.text).toContain("PP 产品销量");
   });
@@ -66,23 +72,36 @@ describe("unified dialogue api", () => {
     });
   });
 
-  it("preserves an explicit knowledge scope on the unified chat request", async () => {
+  it("ignores poisoned legacy knowledge scope fields on an ordinary chat request", async () => {
     const fetchMock = mockFetch(() => sseResponse([event("start", start("scope-1")), event("done", { type: "done", request_id: "scope-1", latency_ms: 1 })]));
     vi.stubGlobal("fetch", fetchMock);
 
-    await runBusinessTurn({
+    const legacyRequest = {
       ...turn("产品说明书怎么安装？"),
       routingPreference: "knowledge",
       resourceScopeMode: "scoped",
       resourceIds: ["kb-product", "kb-procedure"],
-    });
+      kbId: "kb-product",
+      collection_name: "private-collection",
+      release_id: "release-private",
+      profile_index_version_id: "profile-private",
+    } as Parameters<typeof runBusinessTurn>[0] & Record<string, unknown>;
+    await runBusinessTurn(legacyRequest);
 
-    expect(JSON.parse(String((fetchMock.mock.calls[0][1] as RequestInit).body))).toMatchObject({
-      workspace_mode: "knowledge",
-      resource_scope_mode: "scoped",
-      resource_ids: ["kb-product", "kb-procedure"],
-      kb_id: null,
-    });
+    const requestBody = JSON.parse(
+      String((fetchMock.mock.calls[0][1] as RequestInit).body),
+    ) as Record<string, unknown>;
+    expect(requestBody).toMatchObject({ workspace_mode: "knowledge" });
+    for (const field of [
+      "kb_id",
+      "resource_ids",
+      "resource_scope_mode",
+      "collection_name",
+      "release_id",
+      "profile_index_version_id",
+    ]) {
+      expect(requestBody).not.toHaveProperty(field);
+    }
   });
 
   it("keeps analytics detail and report endpoints available only for result follow-up", async () => {

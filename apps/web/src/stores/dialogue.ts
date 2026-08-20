@@ -15,7 +15,6 @@ import {
 } from "@/utils/messageStructuredResult";
 import { createTypewriter, type TypewriterHandle } from "@/utils/typewriter";
 import type { BusinessExecutionStatus, BusinessMessagePayload } from "@shared/business";
-import type { ResourceScopeMode } from "@shared/chat";
 import type { RoutingPreference } from "@shared/workspace-routing";
 
 const DEFAULT_DIALOGUE_SESSION_ID = "dialogue-default";
@@ -31,12 +30,6 @@ export const useDialogueStore = defineStore("dialogue", () => {
   const settings = useSettingsStore();
   const sessionId = ref(DEFAULT_DIALOGUE_SESSION_ID);
   const routingPreference = ref<RoutingPreference>("auto");
-  const resourceScopeMode = ref<ResourceScopeMode>("auto");
-  const resourceIds = ref<string[]>([]);
-  // Compatibility projection for older callers such as the knowledge
-  // management page. New dialogue requests use resourceScopeMode/resourceIds.
-  const kbId = ref("");
-  const knowledgeBaseSelectionInitialized = ref(false);
   const messagesBySession = ref<Record<string, ChatMessage[]>>({
     [DEFAULT_DIALOGUE_SESSION_ID]: [],
   });
@@ -154,24 +147,12 @@ export const useDialogueStore = defineStore("dialogue", () => {
     });
 
     try {
-      const requestedResourceIds = resourceIds.value.length
-        ? [...resourceIds.value]
-        : kbId.value.trim()
-          ? [kbId.value.trim()]
-          : [];
-      const requestedResourceMode =
-        requestedResourceIds.length && resourceScopeMode.value !== "scoped"
-          ? "scoped"
-          : resourceScopeMode.value;
       const result = await runBusinessTurn(
         {
           message,
           sessionId: targetSessionId,
           history: toHistory(current.slice(0, -2)),
           routingPreference: routingPreference.value,
-          resourceScopeMode: requestedResourceMode,
-          resourceIds: requestedResourceIds,
-          kbId: requestedResourceIds.length === 1 ? requestedResourceIds[0] : null,
           attachmentRefs: [...new Set(attachmentRefs.filter(Boolean))],
         },
         {
@@ -382,44 +363,9 @@ export const useDialogueStore = defineStore("dialogue", () => {
     routingPreference.value = preference;
   }
 
-  function setKnowledgeBase(value: string): void {
-    kbId.value = value.trim();
-    resourceIds.value = kbId.value ? [kbId.value] : [];
-    resourceScopeMode.value = kbId.value ? "scoped" : "auto";
-    knowledgeBaseSelectionInitialized.value = true;
-  }
-
-  function initializeKnowledgeBase(value: string): void {
-    if (knowledgeBaseSelectionInitialized.value) return;
-    kbId.value = value.trim();
-    resourceIds.value = kbId.value ? [kbId.value] : [];
-    resourceScopeMode.value = kbId.value ? "scoped" : "auto";
-    knowledgeBaseSelectionInitialized.value = true;
-  }
-
-  function setResourceScopeMode(mode: ResourceScopeMode): void {
-    resourceScopeMode.value = mode;
-    if (mode !== "scoped") {
-      resourceIds.value = [];
-      kbId.value = "";
-    }
-  }
-
-  function setSelectedResourceIds(values: string[]): void {
-    resourceIds.value = [
-      ...new Set(values.map((value) => value.trim()).filter(Boolean)),
-    ].slice(0, 10);
-    kbId.value = resourceIds.value.length === 1 ? resourceIds.value[0] : "";
-    resourceScopeMode.value = "scoped";
-    knowledgeBaseSelectionInitialized.value = true;
-  }
-
   return {
     sessionId,
     routingPreference,
-    resourceScopeMode,
-    resourceIds,
-    kbId,
     messages,
     messagesBySession,
     latestBusinessPayload,
@@ -429,10 +375,6 @@ export const useDialogueStore = defineStore("dialogue", () => {
     selectSession,
     sendMessage,
     setRoutingPreference,
-    setResourceScopeMode,
-    setSelectedResourceIds,
-    setKnowledgeBase,
-    initializeKnowledgeBase,
     deleteSessionData,
   };
 });
@@ -479,6 +421,9 @@ function isRetrievalProgressDelta(content: string): boolean {
 
 function emptyCompletionText(trace: TraceState): string {
   const retrieval = trace.retrieval;
+  if (retrieval?.resource_selection?.outcome === "no_candidate") {
+    return "当前账号暂无可查询的已发布知识资源，请联系管理员。";
+  }
   if (
     retrieval &&
     retrieval.table_fact_hits === 0 &&

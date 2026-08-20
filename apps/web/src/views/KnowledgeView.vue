@@ -24,7 +24,6 @@ import KnowledgeBaseAccessControl from "@/components/KnowledgeBaseAccessControl.
 import ProfileTagEditor from "@/components/ui/ProfileTagEditor.vue";
 import { useAdminStore } from "@/stores/admin";
 import { useAuthStore } from "@/stores/auth";
-import { useDialogueStore } from "@/stores/dialogue";
 import type { AdminFile, AdminKb, FileChunksResponse, IngestionJob } from "@/types/admin";
 import type {
   KnowledgeBaseDocumentCatalog,
@@ -98,7 +97,6 @@ interface KnowledgeSpace extends AdminKb {
 }
 
 const auth = useAuthStore();
-const dialogue = useDialogueStore();
 const store = useAdminStore();
 const router = useRouter();
 
@@ -618,7 +616,6 @@ async function removeKb(kb: AdminKb): Promise<void> {
 
 function bindSelectedKbToDialogue(): void {
   if (!selectedKb.value) return;
-  dialogue.setKnowledgeBase(selectedKb.value.kb_id);
   void router.push("/dialogue");
 }
 

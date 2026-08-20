@@ -5,6 +5,10 @@ import publishingApiSource from "@/api/knowledgeBasePublishing.ts?raw";
 import source from "./KnowledgeView.vue?raw";
 
 describe("KnowledgeView truthful knowledge-space states", () => {
+  it("never injects a management knowledge-base id into the ordinary dialogue", () => {
+    expect(source).not.toContain("dialogue.setKnowledgeBase");
+  });
+
   it("renders only knowledge spaces returned by the admin store", () => {
     const knowledgeSpaces =
       source.match(

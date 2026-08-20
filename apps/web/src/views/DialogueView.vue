@@ -9,7 +9,6 @@ import DialogueComposer from "@/components/dialogue/DialogueComposer.vue";
 import DialogueWorkspaceSettings from "@/components/dialogue/DialogueWorkspaceSettings.vue";
 import { requestAnalyticsCapabilities } from "@/api/business";
 import { uploadChatAttachment } from "@/api/chatAttachments";
-import { listKnowledgeBases, type KnowledgeBaseSummary } from "@/api/knowledgeBases";
 import { useResizableRail } from "@/composables/useResizableRail";
 import { useDialogueStore } from "@/stores/dialogue";
 import { useAuthStore } from "@/stores/auth";
@@ -39,9 +38,6 @@ const sessions = useSessionsStore();
 const route = useRoute();
 const router = useRouter();
 const draft = ref("");
-const knowledgeBases = ref<KnowledgeBaseSummary[]>([]);
-const knowledgeBasesLoading = ref(true);
-const knowledgeBasesError = ref("");
 const evidenceDrawerOpen = ref(false);
 const selectedCitationId = ref<string | null>(null);
 const selectedEvidenceMessageId = ref<string | null>(null);
@@ -81,17 +77,7 @@ const evidenceTrace = computed<TraceState>(() => {
   }
   return evidenceAssistant.value?.traceSnapshot ?? frozenMessageTrace(evidenceAssistant.value);
 });
-const selectedKnowledgeName = computed(() => {
-  const selected = evidenceTrace.value.retrieval?.resource_selection?.selected_resources ?? [];
-  if (selected.length) return selected.map((resource) => resource.name).join("、");
-  if (dialogue.resourceScopeMode === "scoped") {
-    const names = dialogue.resourceIds
-      .map((resourceId) => knowledgeBases.value.find((kb) => kb.kb_id === resourceId)?.name)
-      .filter((name): name is string => Boolean(name));
-    return names.join("、") || "指定业务范围";
-  }
-  return dialogue.resourceScopeMode === "all_authorized" ? "全部授权资源" : "自动选择授权资源";
-});
+const selectedKnowledgeName = "已授权企业知识";
 const evidenceIsStreaming = computed(
   () => dialogue.isStreaming && evidenceAssistant.value?.status === "streaming",
 );
@@ -100,13 +86,7 @@ const composerHint = computed(() => {
     return "已提交经营数据偏好；后端理解大脑会结合授权和能力决定实际处理路径。";
   }
   if (dialogue.routingPreference === "knowledge") {
-    if (dialogue.resourceScopeMode === "scoped") {
-      return `已提交企业知识偏好，仅将左侧选择的 ${dialogue.resourceIds.length} 个业务范围作为请求范围。`;
-    }
-    if (dialogue.resourceScopeMode === "all_authorized") {
-      return "已提交企业知识偏好；如需检索，后端仅会在全部授权资源内执行有预算上限的检索。";
-    }
-    return "已提交企业知识偏好；如需检索，后端会自动选择最相关的授权资源。";
+    return "已提交企业知识偏好；系统会在当前账号获授权且已发布的知识中自动检索。";
   }
   return "问题会直接提交给后端理解大脑统一路由；需要知识时才会在授权资源内检索。";
 });
@@ -340,24 +320,6 @@ const examples = ref<string[]>([]);
 onMounted(async () => {
   consumeHomeQuestion();
   try {
-    knowledgeBases.value = await listKnowledgeBases();
-    if (dialogue.resourceScopeMode === "scoped") {
-      const availableIds = new Set(knowledgeBases.value.map((kb) => kb.kb_id));
-      const availableSelection = dialogue.resourceIds.filter((resourceId) =>
-        availableIds.has(resourceId),
-      );
-      if (availableSelection.length) {
-        dialogue.setSelectedResourceIds(availableSelection);
-      } else {
-        dialogue.setResourceScopeMode("auto");
-      }
-    }
-  } catch (error) {
-    knowledgeBasesError.value = error instanceof Error ? error.message : "知识库列表加载失败";
-  } finally {
-    knowledgeBasesLoading.value = false;
-  }
-  try {
     const capabilities = await requestAnalyticsCapabilities({ apiKey: auth.normalizedApiKey });
     examples.value = capabilities.recommended_questions;
   } catch {
@@ -383,15 +345,8 @@ onMounted(async () => {
       <template #controls>
         <DialogueWorkspaceSettings
           :routing-preference="dialogue.routingPreference"
-          :knowledge-bases="knowledgeBases"
-          :resource-scope-mode="dialogue.resourceScopeMode"
-          :selected-resource-ids="dialogue.resourceIds"
-          :knowledge-bases-loading="knowledgeBasesLoading"
-          :knowledge-bases-error="knowledgeBasesError"
           :disabled="workspaceLocked"
           @update:routing-preference="dialogue.setRoutingPreference"
-          @update:resource-scope-mode="dialogue.setResourceScopeMode"
-          @update:selected-resource-ids="dialogue.setSelectedResourceIds"
         />
       </template>
     </SessionRail>

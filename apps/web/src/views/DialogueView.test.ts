@@ -34,6 +34,12 @@ describe("Unified dialogue entry boundaries", () => {
     expect(source).toContain("<template #controls>");
     expect(source).toContain("DialogueWorkspaceSettings");
     expect(source).toContain(':busy="dialogue.isStreaming"');
+    expect(source).not.toContain("listKnowledgeBases");
+    expect(source).not.toContain("dialogue.resourceScopeMode");
+    expect(source).not.toContain("dialogue.resourceIds");
+    expect(source).not.toContain("update:resource-scope-mode");
+    expect(source).not.toContain("update:selected-resource-ids");
+    expect(source).not.toContain("route.query.kb_id");
   });
 
   it("opens the reusable evidence drawer only from a citation click", () => {

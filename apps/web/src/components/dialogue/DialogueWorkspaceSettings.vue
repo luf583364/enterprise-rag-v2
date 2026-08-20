@@ -1,35 +1,24 @@
 <script setup lang="ts">
 import { computed } from "vue";
 
-import type { KnowledgeBaseSummary } from "@/api/knowledgeBases";
 import AppIcon from "@/components/AppIcon.vue";
 import StreamingOutputToggle from "@/components/StreamingOutputToggle.vue";
 import AppSelect from "@/components/ui/AppSelect.vue";
 import type { AppSelectOption, AppSelectValue } from "@/components/ui/select";
-import type { ResourceScopeMode } from "@shared/chat";
 import type { RoutingPreference } from "@shared/workspace-routing";
 
 const props = withDefaults(
   defineProps<{
     routingPreference: RoutingPreference;
-    knowledgeBases: KnowledgeBaseSummary[];
-    resourceScopeMode: ResourceScopeMode;
-    selectedResourceIds: string[];
-    knowledgeBasesLoading?: boolean;
-    knowledgeBasesError?: string;
     disabled?: boolean;
   }>(),
   {
-    knowledgeBasesLoading: false,
-    knowledgeBasesError: "",
     disabled: false,
   },
 );
 
 const emit = defineEmits<{
   "update:routingPreference": [value: RoutingPreference];
-  "update:resourceScopeMode": [value: ResourceScopeMode];
-  "update:selectedResourceIds": [value: string[]];
 }>();
 
 const routeDescription = computed(() => {
@@ -44,51 +33,8 @@ const routingOptions: readonly AppSelectOption[] = [
   { value: "knowledge", label: "偏好企业知识" },
 ];
 
-const resourceScopeOptions: readonly AppSelectOption[] = [
-  { value: "auto", label: "自动选择（推荐）" },
-  { value: "scoped", label: "指定业务范围" },
-  { value: "all_authorized", label: "全部授权资源" },
-];
-
-const resourceScopeDescription = computed(() => {
-  if (props.resourceScopeMode === "scoped") {
-    return `仅在已选的 ${props.selectedResourceIds.length} 个业务范围内检索`;
-  }
-  if (props.resourceScopeMode === "all_authorized") {
-    return "在你有权访问的全部资源中执行有预算上限的检索";
-  }
-  return "系统依据问题与会话内容，从有权访问的资源中自动选择";
-});
-
-const selectedResourceSet = computed(() => new Set(props.selectedResourceIds));
-
 function updateRoutingPreference(value: AppSelectValue): void {
   emit("update:routingPreference", value as RoutingPreference);
-}
-
-function updateResourceScopeMode(value: AppSelectValue): void {
-  const mode = value as ResourceScopeMode;
-  emit("update:resourceScopeMode", mode);
-  if (
-    mode === "scoped" &&
-    props.selectedResourceIds.length === 0 &&
-    props.knowledgeBases[0]
-  ) {
-    emit("update:selectedResourceIds", [props.knowledgeBases[0].kb_id]);
-  }
-}
-
-function toggleResource(resourceId: string): void {
-  if (selectedResourceSet.value.has(resourceId)) {
-    if (props.selectedResourceIds.length === 1) return;
-    emit(
-      "update:selectedResourceIds",
-      props.selectedResourceIds.filter((item) => item !== resourceId),
-    );
-    return;
-  }
-  if (props.selectedResourceIds.length >= 10) return;
-  emit("update:selectedResourceIds", [...props.selectedResourceIds, resourceId]);
 }
 </script>
 
@@ -118,48 +64,13 @@ function toggleResource(resourceId: string): void {
       <small>{{ routeDescription }}</small>
     </label>
 
-    <div class="setting-field">
-      <span class="field-label">
-        <AppIcon name="book" :size="14" />
-        知识检索范围
+    <div class="automatic-knowledge" role="status">
+      <span class="automatic-knowledge__icon">
+        <AppIcon name="book" :size="15" />
       </span>
-      <AppSelect
-        class="workspace-select"
-        :model-value="resourceScopeMode"
-        :options="resourceScopeOptions"
-        :disabled="disabled"
-        aria-label="资源范围模式"
-        @update:model-value="updateResourceScopeMode"
-      />
-      <small v-if="knowledgeBasesError" class="field-error">{{ knowledgeBasesError }}</small>
-      <small v-else>仅当后端将本题路由为企业知识时生效；{{ resourceScopeDescription }}</small>
-
-      <div
-        v-if="resourceScopeMode === 'scoped'"
-        class="resource-checklist"
-        aria-label="指定业务范围"
-      >
-        <p v-if="knowledgeBasesLoading">正在加载可用范围…</p>
-        <p v-else-if="!knowledgeBases.length">当前没有可指定的业务范围。</p>
-        <label
-          v-for="resource in knowledgeBases"
-          v-else
-          :key="resource.kb_id"
-          class="resource-option"
-        >
-          <input
-            type="checkbox"
-            :checked="selectedResourceSet.has(resource.kb_id)"
-            :disabled="
-              disabled ||
-                (!selectedResourceSet.has(resource.kb_id) && selectedResourceIds.length >= 10)
-            "
-            @change="toggleResource(resource.kb_id)"
-          >
-          <span>{{ resource.name }}</span>
-        </label>
-        <small v-if="selectedResourceIds.length >= 10">单次最多选择 10 个范围。</small>
-        <small v-else>指定范围至少保留 1 项，最多 10 项。</small>
+      <div>
+        <strong>自动检索已授权企业知识</strong>
+        <small>系统将依据当前账号权限自动确定可查询范围</small>
       </div>
     </div>
 
@@ -242,47 +153,42 @@ header span,
   font-weight: 750;
 }
 
-.field-error {
-  color: #9f3f32 !important;
-}
-
-.resource-checklist {
+.automatic-knowledge {
   display: grid;
-  gap: 6px;
-  max-height: 176px;
-  overflow-y: auto;
-  border: 1px solid rgba(31, 35, 32, 0.08);
-  border-radius: 12px;
-  background: #fbfaf6;
-  padding: 7px;
-}
-
-.resource-checklist p {
-  margin: 0;
-  color: #8b897f;
-  padding: 6px;
-  font-size: 11px;
-}
-
-.resource-option {
-  display: grid;
-  grid-template-columns: 16px minmax(0, 1fr);
+  grid-template-columns: 30px minmax(0, 1fr);
   align-items: center;
-  gap: 8px;
-  min-height: 32px;
-  border-radius: 8px;
-  color: #4d514b;
-  padding: 3px 7px;
+  gap: 9px;
+  border: 1px solid rgba(47, 123, 93, 0.14);
+  border-radius: 12px;
+  background: #f2f8f4;
+  padding: 10px;
+}
+
+.automatic-knowledge__icon {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  background: #dcefe6;
+  color: #2f7b5d;
+}
+
+.automatic-knowledge > div {
+  display: grid;
+  gap: 2px;
+}
+
+.automatic-knowledge strong {
+  color: #2c302b;
   font-size: 11px;
-  font-weight: 700;
+  font-weight: 800;
 }
 
-.resource-option:hover {
-  background: #edf6f1;
-}
-
-.resource-option input {
-  accent-color: #2f7b5d;
+.automatic-knowledge small {
+  color: #778078;
+  font-size: 10px;
+  line-height: 1.45;
 }
 
 .streaming-setting {
