@@ -73,6 +73,7 @@ def test_capture_reads_only_granted_kbs_once_and_builds_strict_release_snapshot(
         request_id="request-1",
         trace_id="request-1",
         grant=_grant(("kb-a", "kb-b")),
+        retrieval_target_ids=("kb-a", "kb-b"),
     )
 
     assert source.calls == [("kb-a", "kb-b")]
@@ -88,6 +89,34 @@ def test_capture_reads_only_granted_kbs_once_and_builds_strict_release_snapshot(
     assert "collection" not in str(capture.routing_metadata)
 
 
+def test_capture_reads_exact_retrieval_target_subset_not_the_entire_grant() -> None:
+    source = FakeSnapshotSource((_record("kb-b", 8),))
+
+    capture = AuthorizedKnowledgeBaseSnapshotService(source, clock=lambda: NOW).capture(
+        request_id="request-1",
+        trace_id="request-1",
+        grant=_grant(("kb-a", "kb-b")),
+        retrieval_target_ids=("kb-b",),
+    )
+
+    assert source.calls == [("kb-b",)]
+    assert tuple(item.kb_id for item in capture.snapshot.knowledge_bases) == ("kb-b",)
+
+
+def test_capture_rejects_target_outside_grant_before_source_read() -> None:
+    source = FakeSnapshotSource((_record("kb-hidden", 1),))
+
+    with pytest.raises(KnowledgeBaseSnapshotError, match="SNAPSHOT_TARGETS_OUTSIDE_SCOPE"):
+        AuthorizedKnowledgeBaseSnapshotService(source, clock=lambda: NOW).capture(
+            request_id="request-1",
+            trace_id="request-1",
+            grant=_grant(("kb-a",)),
+            retrieval_target_ids=("kb-hidden",),
+        )
+
+    assert source.calls == []
+
+
 def test_capture_rejects_source_rows_outside_grant_without_filtering_after_read() -> None:
     source = FakeSnapshotSource((_record("kb-a", 1), _record("kb-hidden", 1)))
 
@@ -96,6 +125,7 @@ def test_capture_rejects_source_rows_outside_grant_without_filtering_after_read(
             request_id="request-1",
             trace_id="request-1",
             grant=_grant(("kb-a",)),
+            retrieval_target_ids=("kb-a",),
         )
 
     assert source.calls == [("kb-a",)]
@@ -130,6 +160,7 @@ def test_capture_fails_closed_for_non_release_or_mutably_unavailable_kb(
             request_id="request-1",
             trace_id="request-1",
             grant=_grant(("kb-a",)),
+            retrieval_target_ids=("kb-a",),
         )
 
 
@@ -142,12 +173,14 @@ def test_denied_or_request_mismatched_grant_fails_before_snapshot_read() -> None
             request_id="request-1",
             trace_id="request-1",
             grant=_grant((), denied=True),
+            retrieval_target_ids=("kb-a",),
         )
     with pytest.raises(KnowledgeBaseSnapshotError, match="SNAPSHOT_REQUEST_MISMATCH"):
         service.capture(
             request_id="request-other",
             trace_id="request-other",
             grant=_grant(("kb-a",)),
+            retrieval_target_ids=("kb-a",),
         )
 
     assert source.calls == []
@@ -207,7 +240,12 @@ def test_snapshot_catalog_preserves_resource_descriptor_v1_runtime_release_seman
     capture = AuthorizedKnowledgeBaseSnapshotService(
         FakeSnapshotSource((_record("kb-procurement", 12),)),
         clock=lambda: ROUTING_NOW,
-    ).capture(request_id=grant.request_id, trace_id=grant.trace_id, grant=grant)
+    ).capture(
+        request_id=grant.request_id,
+        trace_id=grant.trace_id,
+        grant=grant,
+        retrieval_target_ids=("kb-procurement",),
+    )
     registry = AgentRunRegistry.model_validate(
         {
             "sources": [

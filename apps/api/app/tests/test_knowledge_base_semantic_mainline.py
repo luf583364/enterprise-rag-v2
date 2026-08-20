@@ -370,8 +370,9 @@ class _SnapshotService:
         request_id: str,
         trace_id: str,
         grant: AuthorizedScopeGrant,
+        retrieval_target_ids: tuple[str, ...],
     ) -> AuthorizedKnowledgeBaseSnapshotCapture:
-        refs = tuple(_snapshot_ref(self._releases[kb_id]) for kb_id in grant.knowledge_base_ids)
+        refs = tuple(_snapshot_ref(self._releases[kb_id]) for kb_id in retrieval_target_ids)
         snapshot = AuthorizedKnowledgeBaseCatalogSnapshot(
             snapshot_id=f"snapshot-{request_id}",
             request_id=request_id,

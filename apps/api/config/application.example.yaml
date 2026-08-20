@@ -68,7 +68,7 @@ feature_flags:
   table_facts: false
   # 知识库不可变版本管理；依赖 SQLite 0026 与内容寻址原文，不读取客户业务数据，关闭后恢复旧管理写路径。
   knowledge_base_release_pipeline: false
-  # 请求级知识库 Release 快照固定；依赖 SQLite 0026、已激活的 release_v1、Release 管线与受治理路由授权链，仅读取已授权知识库版本引用，安全模板默认关闭，关闭后恢复活动索引解析兼容路径。
+  # 请求级知识库 Release 快照固定；依赖 SQLite 0028、已激活的 release_v1、Release 管线与受治理路由授权链，仅读取已授权且当前可运行知识库的固定版本，安全模板默认关闭，关闭后恢复活动索引解析兼容路径。
   knowledge_base_snapshot_pinning: false
   # 授权安全画像语义选库；依赖 Release 管线、请求快照和授权资源路由，仅缩小授权范围，安全模板默认关闭，关闭后恢复词法选择。
   knowledge_base_semantic_routing_v1: false

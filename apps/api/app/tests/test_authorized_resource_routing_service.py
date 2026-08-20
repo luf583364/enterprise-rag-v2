@@ -16,6 +16,7 @@ from app.domain.agent_run.resource_selection import (
     AUTHORIZED_RESOURCE_SEMANTIC_SELECTOR_VERSION,
 )
 from app.domain.knowledge_base.profile_routing import KnowledgeBaseProfileMatch
+from app.domain.knowledge_base.eligibility import EligibleKnowledgeBaseSet
 from app.domain.knowledge_base.snapshots import (
     AuthorizedKnowledgeBaseCatalogSnapshot,
     KnowledgeBaseSnapshotRef,
@@ -46,6 +47,7 @@ from app.domain.query_routing.route_plan import (
     ScopeIntent,
 )
 from app.domain.query_routing.scope_grant import AuthorizedScopeGrant
+from app.domain.query_routing.scope_registry_provider import ScopeRegistryVersionUnavailable
 
 NOW = datetime(2026, 7, 30, 3, 0, tzinfo=UTC)
 
@@ -478,6 +480,137 @@ def test_semantic_routing_missing_reader_or_model_fails_closed_without_lexical_f
         ).select(envelope=envelope, route_planning=routing)
 
 
+def test_mainline_uses_all_eligible_targets_and_ignores_client_scope_and_profile_versions() -> None:
+    granted = ("kb-a", "kb-b", "kb-c", "kb-d", "kb-e")
+    eligible = ("kb-b", "kb-d")
+    semantic = _FakeSemanticSelector((_profile_match("kb-a", score=1.0),))
+    service, resolver, snapshot = _mainline_service(
+        granted,
+        eligible,
+        profile_index_version_by_kb={"kb-b": "profile-index-b", "kb-d": "profile-index-d"},
+        semantic=semantic,
+    )
+    requested = RequestedResources(selection_mode="scoped", knowledge_base_ids=("kb-a",))
+    envelope = _envelope(requested)
+
+    decision = service.select(
+        envelope=envelope,
+        route_planning=_routing(envelope, _grant(granted)),
+    )
+
+    assert resolver.calls == [granted]
+    assert snapshot.calls == [eligible]
+    assert semantic.calls == []
+    assert decision.selection_mode == "all_authorized"
+    assert decision.plan.hard_scope_applied is False
+    assert decision.plan.eligible_resource_ids == eligible
+    assert decision.plan.selected_resource_ids == eligible
+    assert (
+        tuple(item.kb_id for item in decision.knowledge_base_snapshot.knowledge_bases) == eligible
+    )
+
+
+def test_mainline_zero_eligible_returns_no_candidate_without_snapshot_or_model() -> None:
+    semantic = _FakeSemanticSelector((_profile_match("kb-a", score=1.0),))
+    service, _resolver, snapshot = _mainline_service(
+        ("kb-a", "kb-b"),
+        (),
+        profile_index_version_by_kb={},
+        semantic=semantic,
+    )
+    envelope = _envelope(RequestedResources(selection_mode="auto"))
+
+    decision = service.select(
+        envelope=envelope,
+        route_planning=_routing(envelope, _grant(("kb-a", "kb-b"))),
+    )
+
+    assert decision.plan.outcome == "no_candidate"
+    assert decision.plan.selected_resource_ids == ()
+    assert decision.knowledge_base_snapshot is None
+    assert snapshot.calls == []
+    assert semantic.calls == []
+
+
+@pytest.mark.parametrize("count", [10, 11])
+def test_mainline_retrieval_target_limit_is_explicit_without_truncation(count: int) -> None:
+    kb_ids = tuple(f"kb-{index:02d}" for index in range(count))
+    service, _resolver, snapshot = _mainline_service(
+        kb_ids,
+        kb_ids,
+        profile_index_version_by_kb={kb_id: f"profile-index-{kb_id}" for kb_id in kb_ids},
+    )
+    envelope = _envelope(RequestedResources(selection_mode="all_authorized"))
+    routing = _routing(envelope, _grant(kb_ids))
+
+    if count == 11:
+        with pytest.raises(
+            AuthorizedResourceRoutingError,
+            match="KNOWLEDGE_BASE_RETRIEVAL_TARGET_LIMIT_EXCEEDED",
+        ):
+            service.select(envelope=envelope, route_planning=routing)
+        assert snapshot.calls == []
+    else:
+        decision = service.select(envelope=envelope, route_planning=routing)
+        assert decision.plan.selected_resource_ids == kb_ids
+        assert snapshot.calls == [kb_ids]
+
+
+def test_mainline_revalidates_current_grants_before_eligibility_and_snapshot() -> None:
+    kb_ids = ("kb-a",)
+    registry = _registry_for(kb_ids)
+    resolver = _FakeEligibilityResolver(kb_ids)
+    snapshot = _FakeSnapshotService({"kb-a": "profile-index-a"})
+    service = AuthorizedResourceRoutingService(
+        registry_provider=_ChangedVersionProvider(registry),
+        release_id="release-1",
+        snapshot_service=snapshot,
+        snapshot_pinning_enabled=True,
+        eligible_knowledge_base_resolver=resolver,
+        clock=lambda: NOW,
+    )
+    envelope = _envelope(RequestedResources(selection_mode="all_authorized"))
+
+    with pytest.raises(
+        AuthorizedResourceRoutingError,
+        match="RESOURCE_ROUTING_AUTHORIZATION_CHANGED",
+    ):
+        service.select(
+            envelope=envelope,
+            route_planning=_routing(envelope, _grant(kb_ids)),
+        )
+
+    assert resolver.calls == []
+    assert snapshot.calls == []
+
+
+def test_mainline_revoked_session_fails_closed_before_eligibility_and_snapshot() -> None:
+    kb_ids = ("kb-a",)
+    resolver = _FakeEligibilityResolver(kb_ids)
+    snapshot = _FakeSnapshotService({"kb-a": "profile-index-a"})
+    service = AuthorizedResourceRoutingService(
+        registry_provider=_UnavailableCurrentProvider(_registry_for(kb_ids)),
+        release_id="release-1",
+        snapshot_service=snapshot,
+        snapshot_pinning_enabled=True,
+        eligible_knowledge_base_resolver=resolver,
+        clock=lambda: NOW,
+    )
+    envelope = _envelope(RequestedResources(selection_mode="all_authorized"))
+
+    with pytest.raises(
+        AuthorizedResourceRoutingError,
+        match="RESOURCE_ROUTING_AUTHORIZATION_UNAVAILABLE",
+    ):
+        service.select(
+            envelope=envelope,
+            route_planning=_routing(envelope, _grant(kb_ids)),
+        )
+
+    assert resolver.calls == []
+    assert snapshot.calls == []
+
+
 def _service(
     *,
     index_version_for_kb=None,
@@ -527,8 +660,17 @@ def _service(
 class _FakeSnapshotService:
     def __init__(self, profile_index_version_by_kb: dict[str, str]) -> None:
         self._profile_index_version_by_kb = profile_index_version_by_kb
+        self.calls: list[tuple[str, ...]] = []
 
-    def capture(self, *, request_id: str, trace_id: str, grant: AuthorizedScopeGrant):
+    def capture(
+        self,
+        *,
+        request_id: str,
+        trace_id: str,
+        grant: AuthorizedScopeGrant,
+        retrieval_target_ids: tuple[str, ...],
+    ):
+        self.calls.append(retrieval_target_ids)
         refs = tuple(
             KnowledgeBaseSnapshotRef(
                 kb_id=kb_id,
@@ -542,7 +684,7 @@ class _FakeSnapshotService:
                 release_manifest_hash="b" * 64,
                 captured_row_version=1,
             )
-            for kb_id in grant.knowledge_base_ids
+            for kb_id in retrieval_target_ids
         )
         return AuthorizedKnowledgeBaseSnapshotCapture(
             snapshot=AuthorizedKnowledgeBaseCatalogSnapshot(
@@ -563,7 +705,7 @@ class _FakeSnapshotService:
                     business_domains=(),
                     entity_types=(),
                 )
-                for kb_id in grant.knowledge_base_ids
+                for kb_id in retrieval_target_ids
             ),
         )
 
@@ -586,6 +728,83 @@ class _FakeReranker:
     def rerank(self, **kwargs: object) -> tuple[KnowledgeBaseRerankResult, ...]:
         self.calls.append(dict(kwargs))
         return self.results
+
+
+class _FakeEligibilityResolver:
+    def __init__(self, eligible_ids: tuple[str, ...]) -> None:
+        self._eligible_ids = eligible_ids
+        self.calls: list[tuple[str, ...]] = []
+
+    def resolve(self, *, grant: AuthorizedScopeGrant) -> EligibleKnowledgeBaseSet:
+        self.calls.append(grant.knowledge_base_ids)
+        return EligibleKnowledgeBaseSet(
+            scope_grant_id=grant.grant_id,
+            scope_grant_hash=grant.grant_hash,
+            knowledge_base_ids=self._eligible_ids,
+        )
+
+
+class _ChangedVersionProvider:
+    def __init__(self, registry: AgentRunRegistry) -> None:
+        self._registry = registry
+
+    def snapshot(self, context=None) -> AgentRunRegistry:
+        del context
+        return self._registry
+
+    def snapshot_for_source_binding_version(self, source_binding_version: str, context=None):
+        raise AssertionError((source_binding_version, context))
+
+    def source_binding_version(self, registry: AgentRunRegistry) -> str:
+        del registry
+        return "binding-changed"
+
+
+class _UnavailableCurrentProvider(_ChangedVersionProvider):
+    def snapshot(self, context=None) -> AgentRunRegistry:
+        del context
+        raise ScopeRegistryVersionUnavailable("session revoked")
+
+
+def _mainline_service(
+    granted_ids: tuple[str, ...],
+    eligible_ids: tuple[str, ...],
+    *,
+    profile_index_version_by_kb: dict[str, str],
+    semantic: _FakeSemanticSelector | None = None,
+) -> tuple[AuthorizedResourceRoutingService, _FakeEligibilityResolver, _FakeSnapshotService]:
+    registry = _registry_for(granted_ids)
+    resolver = _FakeEligibilityResolver(eligible_ids)
+    snapshot = _FakeSnapshotService(profile_index_version_by_kb)
+    service = AuthorizedResourceRoutingService(
+        registry_provider=StaticScopeRegistryProvider(registry),
+        release_id="release-1",
+        snapshot_service=snapshot,
+        snapshot_pinning_enabled=True,
+        semantic_routing_enabled=semantic is not None,
+        semantic_selector=semantic,
+        reranker=_FakeReranker(()),
+        eligible_knowledge_base_resolver=resolver,
+        clock=lambda: NOW,
+    )
+    return service, resolver, snapshot
+
+
+def _registry_for(kb_ids: tuple[str, ...]) -> AgentRunRegistry:
+    return AgentRunRegistry.model_validate(
+        {
+            "roles": {"viewer": {"capabilities": ["knowledge_search"], "data_policy": {}}},
+            "sources": [
+                {
+                    "source_id": "knowledge-main",
+                    "source_type": "knowledge",
+                    "status": "enabled",
+                    "knowledge_base_ids": list(kb_ids),
+                }
+            ],
+            "entities": [],
+        }
+    )
 
 
 def _semantic_service(

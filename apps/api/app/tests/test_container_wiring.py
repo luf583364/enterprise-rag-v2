@@ -56,6 +56,7 @@ from app.infrastructure.persistence.sqlite_knowledge_base_version_store import (
 from app.application.authorized_knowledge_base_snapshot_service import (
     AuthorizedKnowledgeBaseSnapshotService,
 )
+from app.application.eligible_knowledge_base_resolver import EligibleKnowledgeBaseResolver
 from app.application.knowledge_base_snapshot_artifact_resolver import (
     DescriptorKnowledgeBaseSnapshotArtifactResolver,
 )
@@ -693,6 +694,10 @@ def test_snapshot_pinning_wires_only_pinned_runtime_dependencies(tmp_path: Path)
         container.knowledge_base_snapshot_artifact_resolver,
         DescriptorKnowledgeBaseSnapshotArtifactResolver,
     )
+    assert isinstance(
+        container.eligible_knowledge_base_resolver,
+        EligibleKnowledgeBaseResolver,
+    )
     assert (
         container.retrieval_service._knowledge_base_artifact_resolver
         is container.knowledge_base_snapshot_artifact_resolver
@@ -710,6 +715,10 @@ def test_snapshot_pinning_wires_only_pinned_runtime_dependencies(tmp_path: Path)
     assert container.authorized_resource_routing_service._snapshot_pinning_enabled is True
     assert container.authorized_resource_routing_service._knowledge_bases is None
     assert container.authorized_resource_routing_service._index_version_for_kb is None
+    assert (
+        container.authorized_resource_routing_service._eligible_knowledge_base_resolver
+        is container.eligible_knowledge_base_resolver
+    )
 
 
 def test_semantic_routing_wires_builder_reader_and_dedicated_reranker(tmp_path: Path):
@@ -775,6 +784,7 @@ def test_snapshot_pinning_off_does_not_construct_snapshot_runtime(tmp_path: Path
     assert container.authorized_knowledge_base_snapshot_source is None
     assert container.authorized_knowledge_base_snapshot_service is None
     assert container.knowledge_base_snapshot_artifact_resolver is None
+    assert container.eligible_knowledge_base_resolver is None
     assert container.knowledge_base_evidence_membership_verifier is None
     assert container.knowledge_base_operations_service is None
     assert container.knowledge_base_profile_index_builder is None

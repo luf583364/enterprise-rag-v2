@@ -70,7 +70,7 @@ def test_knowledge_base_snapshot_pinning_defaults_off(monkeypatch) -> None:
     assert FeatureFlags(_env_file=None).knowledge_base_snapshot_pinning is False
 
 
-def test_knowledge_base_snapshot_pinning_is_disabled_in_runtime_and_safe_in_mirrors() -> None:
+def test_knowledge_base_snapshot_pinning_is_enabled_locally_and_safe_in_mirrors() -> None:
     root = Path(__file__).resolve().parents[4]
     runtime_text = local_environment_text(root)
     runtime = _env_flags_text(runtime_text) if runtime_text is not None else None
@@ -81,13 +81,13 @@ def test_knowledge_base_snapshot_pinning_is_disabled_in_runtime_and_safe_in_mirr
         (root / "apps/api/config/application.example.yaml").read_text(encoding="utf-8")
     )["feature_flags"]
 
-    # Root .env is the actual local runtime source of truth.  The rollout plan
-    # deliberately keeps this incomplete mainline disabled until the full
-    # release/snapshot/semantic chain is enabled together.
+    # Root .env is the local runtime source of truth. Batch 4 promotes pinned
+    # eligibility/targets to the ordinary chat mainline; distributable
+    # examples remain safely off.
     assert example[_ENV] == "false"
     assert example_yaml[_FIELD] is False
     if runtime is not None:
-        assert runtime[_ENV] == "false"
+        assert runtime[_ENV] == "true"
     if local_yaml is not None:
         assert local_yaml[_FIELD] is True
 

@@ -170,7 +170,7 @@ async def chat(
                 # mistaken for KB/document scope grants.
                 query_envelope = _consume_attachment_resource_refs(
                     query_envelope,
-                    fallback_selection_mode=request.resource_scope_mode or "auto",
+                    fallback_selection_mode="all_authorized",
                 )
         except QueryEnvelopeAuthenticationRequired as exc:
             raise HTTPException(status_code=401, detail="authentication required") from exc
@@ -451,7 +451,7 @@ def _consume_attachment_resource_refs(
         selection_mode = (
             fallback_selection_mode
             if fallback_selection_mode in {"auto", "all_authorized"}
-            else "auto"
+            else "all_authorized"
         )
     consumed = resources.model_copy(
         update={

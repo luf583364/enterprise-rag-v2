@@ -13,6 +13,11 @@ from app.application.authorized_knowledge_base_snapshot_service import (
     AuthorizedKnowledgeBaseSnapshotService,
 )
 from app.application.knowledge_base_access_guard import KnowledgeBaseSourceBinding
+from app.application.eligible_knowledge_base_resolver import (
+    EligibleKnowledgeBaseResolver,
+    EligibleKnowledgeBaseResolverError,
+    build_retrieval_targets,
+)
 from app.application.authorized_resource_catalog import (
     AuthorizedResourceCatalog,
     ResourceCatalogError,
@@ -44,6 +49,7 @@ from app.domain.query_routing.scope_grant import AuthorizedScopeGrant
 from app.domain.query_routing.scope_registry_provider import (
     ScopeRegistryContext,
     ScopeRegistryProvider,
+    ScopeRegistryVersionUnavailable,
     SourceBindingVersionedScopeRegistryProvider,
 )
 
@@ -99,6 +105,7 @@ class AuthorizedResourceRoutingService:
         semantic_routing_enabled: bool = False,
         semantic_selector: KnowledgeBaseSemanticSelector | None = None,
         reranker: KnowledgeBaseReranker | None = None,
+        eligible_knowledge_base_resolver: EligibleKnowledgeBaseResolver | None = None,
     ) -> None:
         self._registry_provider = registry_provider
         if release_id is None or not release_id.strip():
@@ -123,6 +130,7 @@ class AuthorizedResourceRoutingService:
         self._semantic_routing_enabled = semantic_routing_enabled
         self._semantic_selector = semantic_selector
         self._reranker = reranker
+        self._eligible_knowledge_base_resolver = eligible_knowledge_base_resolver
 
     def select(
         self,
@@ -162,39 +170,76 @@ class AuthorizedResourceRoutingService:
             identity_version=envelope.actor_context.identity_version,
             primary_department_id=envelope.actor_context.primary_department_id,
         )
-        registry = (
-            self._registry_provider.snapshot_for_source_binding_version(
-                envelope.runtime_snapshot.source_binding_version,
-                context,
-            )
+        mainline_targets_enabled = (
+            self._snapshot_pinning_enabled and self._eligible_knowledge_base_resolver is not None
+        )
+        try:
             if isinstance(
                 self._registry_provider,
                 SourceBindingVersionedScopeRegistryProvider,
-            )
-            else self._registry_provider.snapshot(context)
-        )
+            ):
+                if mainline_targets_enabled:
+                    registry = self._registry_provider.snapshot(context)
+                    if (
+                        self._registry_provider.source_binding_version(registry)
+                        != envelope.runtime_snapshot.source_binding_version
+                    ):
+                        raise AuthorizedResourceRoutingError(
+                            "RESOURCE_ROUTING_AUTHORIZATION_CHANGED"
+                        )
+                else:
+                    registry = self._registry_provider.snapshot_for_source_binding_version(
+                        envelope.runtime_snapshot.source_binding_version,
+                        context,
+                    )
+            else:
+                registry = self._registry_provider.snapshot(context)
+        except ScopeRegistryVersionUnavailable as exc:
+            raise AuthorizedResourceRoutingError(
+                "RESOURCE_ROUTING_AUTHORIZATION_UNAVAILABLE"
+            ) from exc
         capture = None
+        retrieval_target_ids: tuple[str, ...] = ()
         if self._snapshot_pinning_enabled:
             if self._snapshot_service is None:
                 raise AuthorizedResourceRoutingError(
                     "RESOURCE_ROUTING_SNAPSHOT_SERVICE_UNAVAILABLE"
                 )
             try:
-                capture = self._snapshot_service.capture(
-                    request_id=envelope.request_context.request_id,
-                    trace_id=envelope.request_context.trace_id,
-                    grant=grant,
-                )
-                versions = {
-                    item.kb_id: item.document_index_version_id
-                    for item in capture.snapshot.knowledge_bases
-                }
-                descriptors = self._catalog.build_from_snapshot(
-                    grant=grant,
-                    registry=registry,
-                    capture=capture,
-                    release_id=self._release_id,
-                )
+                if self._eligible_knowledge_base_resolver is not None:
+                    eligible = self._eligible_knowledge_base_resolver.resolve(grant=grant)
+                    targets = build_retrieval_targets(eligible.knowledge_base_ids)
+                    retrieval_target_ids = targets.knowledge_base_ids
+                else:
+                    # Compatibility seam for isolated legacy tests and admin tooling.
+                    # The production Container always injects the resolver.
+                    retrieval_target_ids = tuple(sorted(set(grant.knowledge_base_ids)))
+                if retrieval_target_ids:
+                    capture = self._snapshot_service.capture(
+                        request_id=envelope.request_context.request_id,
+                        trace_id=envelope.request_context.trace_id,
+                        grant=grant,
+                        retrieval_target_ids=retrieval_target_ids,
+                    )
+                    versions = {
+                        item.kb_id: item.document_index_version_id
+                        for item in capture.snapshot.knowledge_bases
+                    }
+                    descriptors = self._catalog.build_from_snapshot(
+                        grant=grant,
+                        registry=registry,
+                        capture=capture,
+                        release_id=self._release_id,
+                    )
+                    if tuple(item.resource_id for item in descriptors) != retrieval_target_ids:
+                        raise AuthorizedResourceRoutingError(
+                            "RESOURCE_ROUTING_RETRIEVAL_TARGET_BINDING_MISMATCH"
+                        )
+                else:
+                    versions = {}
+                    descriptors = ()
+            except EligibleKnowledgeBaseResolverError as exc:
+                raise AuthorizedResourceRoutingError(exc.code) from exc
             except ResourceCatalogError as exc:
                 raise AuthorizedResourceRoutingError(exc.code) from exc
             except Exception as exc:
@@ -222,7 +267,9 @@ class AuthorizedResourceRoutingService:
                 )
             except ResourceCatalogError as exc:
                 raise AuthorizedResourceRoutingError(exc.code) from exc
-        selection_mode = requested.selection_mode
+        selection_mode: ResourceSelectionMode = (
+            "all_authorized" if mainline_targets_enabled else requested.selection_mode
+        )
         hard_scope = selection_mode == "scoped"
         if self._semantic_routing_enabled and hard_scope:
             explicitly_requested_kb_ids = frozenset(requested.knowledge_base_ids)
@@ -262,7 +309,7 @@ class AuthorizedResourceRoutingService:
         )
         ranked_candidates: tuple[AuthorizedResourceRankSeed, ...] | None = None
         selector_version = None
-        if self._semantic_routing_enabled:
+        if self._semantic_routing_enabled and not mainline_targets_enabled:
             ranked_candidates = self._semantic_ranked_candidates(
                 capture=capture,
                 allowed_kb_ids=active_resource_ids,
@@ -291,6 +338,12 @@ class AuthorizedResourceRoutingService:
             selection = self._selector.select(**selector_values)
         except ResourceSelectionError as exc:
             raise AuthorizedResourceRoutingError(exc.code) from exc
+        if mainline_targets_enabled and tuple(selection.selected_resource_ids) != (
+            retrieval_target_ids
+        ):
+            raise AuthorizedResourceRoutingError(
+                "RESOURCE_ROUTING_RETRIEVAL_TARGET_SELECTION_MISMATCH"
+            )
         if capture is not None and not set(selection.selected_resource_ids).issubset(
             item.kb_id for item in capture.snapshot.knowledge_bases
         ):

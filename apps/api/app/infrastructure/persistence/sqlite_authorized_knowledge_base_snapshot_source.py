@@ -88,6 +88,8 @@ class SqliteAuthorizedKnowledgeBaseSnapshotSource:
         if release_row is None:
             raise KnowledgeBaseSnapshotError("KNOWLEDGE_BASE_SNAPSHOT_RELEASE_MISSING")
         release = _release(release_row)
+        if release.status != "ready":
+            raise KnowledgeBaseSnapshotError("KNOWLEDGE_BASE_SNAPSHOT_RELEASE_NOT_READY")
         if release.manifest_hash != release_row.manifest_hash:
             raise KnowledgeBaseSnapshotError("KNOWLEDGE_BASE_SNAPSHOT_RELEASE_INVALID")
 

@@ -1077,8 +1077,28 @@ GC reservation/fence Gate，不能把候选或 collector 零删除确认当作�
 
 # 授权语义自动选库与跨库融合（功能实现，2026-08-18）
 
-当前已经实现一条默认关闭的语义自动选库主链；它复用现有聊天入口，不是 Shadow、Comparison、
-Canary 或第二条 RAG 管线：
+## 部门授权后的可运行知识库与请求级 Release 固定（2026-08-20）
+
+普通聊天不使用前端 `kb_id/resource_ids/collection_name` 决定知识库范围。当前主链顺序为：
+
+```text
+QueryEnvelope
+  -> Department / Organization QUERY Grants 生成 ScopeGrant
+  -> EligibleKnowledgeBaseResolver 只在 ScopeGrant 内检查治理状态、Active Release、lineage 与 artifact
+  -> RetrievalTargets = 全部 Eligible KB（kb_id 稳定排序、去重、最多 10）
+  -> AuthorizedKnowledgeBaseSnapshotService 只固定精确 targets
+  -> 后续 Execution
+```
+
+PENDING、SPLIT_REQUIRED、EXCLUDED、emergency、无 ready Active Release 或普通 artifact 不可用的 KB
+仍可保留在授权 Scope 中，但不进入本次 targets；单个此类 KB 不拖垮整单。零 Eligible 时不调用生成
+模型；超过 10 个 targets 明确拒绝，不静默截断。Snapshot 必须与 targets 完全一致且仍是 ScopeGrant
+子集；不同 KB 可以固定不同 ProfileIndexVersion。授权/会话撤销、lineage 或 artifact binding 错绑在
+Snapshot 前后均 fail closed。`FF_V2_KNOWLEDGE_BASE_SNAPSHOT_PINNING=true` 是本地主链开关；example
+配置仍为 `false`，修改后必须重启 API。
+
+仓库另有一条默认关闭的语义自动选库实现；它复用现有聊天入口，不是 Shadow、Comparison、
+Canary 或第二条 RAG 管线。当前 `all_authorized` 普通主链不调用它：
 
 ```text
 QueryEnvelope / RoutePlan / AuthorizedScopeGrant

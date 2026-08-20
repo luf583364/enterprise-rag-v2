@@ -126,7 +126,7 @@ def _ordinary_chat_requested_resources(ingress: ChatIngressRequest) -> Requested
     """
 
     attachment_refs = ingress.requested_resources.attachment_refs
-    selection_mode = "scoped" if attachment_refs else "auto"
+    selection_mode = "scoped" if attachment_refs else "all_authorized"
     return RequestedResources(
         selection_mode=selection_mode,
         knowledge_base_ids=(),

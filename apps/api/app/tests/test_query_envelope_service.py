@@ -173,7 +173,7 @@ def test_ordinary_chat_ignores_client_kb_and_document_scope_without_grant_fields
     payload = envelope.model_dump(mode="json")
 
     assert payload["requested_resources"] == {
-        "selection_mode": "auto",
+        "selection_mode": "all_authorized",
         "knowledge_base_ids": [],
         "document_ids": [],
         "attachment_refs": [],

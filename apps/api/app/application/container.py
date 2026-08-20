@@ -637,6 +637,7 @@ class Container:
         self.authorized_knowledge_base_snapshot_source = None
         self.authorized_knowledge_base_snapshot_service = None
         self.knowledge_base_snapshot_artifact_resolver = None
+        self.eligible_knowledge_base_resolver = None
         self.knowledge_base_access_guard = None
         self.knowledge_base_evidence_membership_verifier = None
         self.server_citation_catalog_store = None
@@ -648,6 +649,9 @@ class Container:
             )
             from app.application.knowledge_base_snapshot_artifact_resolver import (
                 DescriptorKnowledgeBaseSnapshotArtifactResolver,
+            )
+            from app.application.eligible_knowledge_base_resolver import (
+                EligibleKnowledgeBaseResolver,
             )
             from app.infrastructure.persistence.sqlite_authorized_knowledge_base_snapshot_source import (
                 SqliteAuthorizedKnowledgeBaseSnapshotSource,
@@ -681,6 +685,11 @@ class Container:
                     self.knowledge_base_candidate_artifact_reader,
                     self.knowledge_base_version_store,
                 )
+            )
+            self.eligible_knowledge_base_resolver = EligibleKnowledgeBaseResolver(
+                knowledge_bases=self.kb_registry,
+                snapshot_source=self.authorized_knowledge_base_snapshot_source,
+                artifact_resolver=self.knowledge_base_snapshot_artifact_resolver,
             )
             self.knowledge_base_evidence_membership_verifier = (
                 ExactKnowledgeBaseEvidenceMembershipVerifier(
@@ -913,6 +922,7 @@ class Container:
                     semantic_routing_enabled=(settings.flags.knowledge_base_semantic_routing_v1),
                     semantic_selector=self.knowledge_base_semantic_selector,
                     reranker=self.knowledge_base_reranker,
+                    eligible_knowledge_base_resolver=(self.eligible_knowledge_base_resolver),
                 )
             else:
                 self.authorized_resource_routing_service = AuthorizedResourceRoutingService(

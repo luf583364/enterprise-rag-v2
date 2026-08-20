@@ -127,12 +127,13 @@ class AuthorizedResourceCatalog:
         refs = {item.kb_id: item for item in snapshot.knowledge_bases}
         metadata = {item.kb_id: item for item in capture.routing_metadata}
         authorized_kbs = set(grant.knowledge_base_ids)
-        if set(refs) != authorized_kbs or set(metadata) != authorized_kbs:
+        target_kbs = set(refs)
+        if not target_kbs or not target_kbs.issubset(authorized_kbs) or set(metadata) != target_kbs:
             raise ResourceCatalogError("RESOURCE_CATALOG_SNAPSHOT_SCOPE_MISMATCH")
 
         descriptors: list[ResourceDescriptor] = []
         authorized_sources = set(grant.authorized_source_ids)
-        for kb_id in sorted(authorized_kbs):
+        for kb_id in sorted(target_kbs):
             source_id = _authorized_source_for_kb(
                 kb_id,
                 registry=registry,

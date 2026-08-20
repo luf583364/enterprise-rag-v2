@@ -79,7 +79,7 @@ class AuthorizedKnowledgeBaseSnapshotCapture:
 
 
 class AuthorizedKnowledgeBaseSnapshotService:
-    """Capture all and only the KBs fixed by one verified ScopeGrant."""
+    """Capture all and only the exact retrieval targets inside one ScopeGrant."""
 
     def __init__(
         self,
@@ -96,15 +96,22 @@ class AuthorizedKnowledgeBaseSnapshotService:
         request_id: str,
         trace_id: str,
         grant: AuthorizedScopeGrant,
+        retrieval_target_ids: tuple[str, ...],
     ) -> AuthorizedKnowledgeBaseSnapshotCapture:
         self._require_grant(request_id=request_id, trace_id=trace_id, grant=grant)
+        if not retrieval_target_ids or retrieval_target_ids != tuple(
+            sorted(set(retrieval_target_ids))
+        ):
+            raise KnowledgeBaseSnapshotError("KNOWLEDGE_BASE_SNAPSHOT_TARGETS_INVALID")
+        if not set(retrieval_target_ids).issubset(grant.knowledge_base_ids):
+            raise KnowledgeBaseSnapshotError("KNOWLEDGE_BASE_SNAPSHOT_TARGETS_OUTSIDE_SCOPE")
         captured_at = self._clock()
         if captured_at.tzinfo is None or captured_at.utcoffset() is None:
             raise KnowledgeBaseSnapshotError("KNOWLEDGE_BASE_SNAPSHOT_CLOCK_INVALID")
         if not grant.issued_at <= captured_at < grant.expires_at:
             raise KnowledgeBaseSnapshotError("KNOWLEDGE_BASE_SNAPSHOT_GRANT_EXPIRED")
 
-        requested_ids = tuple(grant.knowledge_base_ids)
+        requested_ids = retrieval_target_ids
         try:
             records = self._source.read_authorized_release_records(requested_ids)
         except KnowledgeBaseSnapshotError:
@@ -123,7 +130,7 @@ class AuthorizedKnowledgeBaseSnapshotService:
         refs: list[KnowledgeBaseSnapshotRef] = []
         metadata: list[AuthorizedKnowledgeBaseRoutingMetadata] = []
         for kb_id in requested_ids:
-            ref, routing = self._validate_record(by_id[kb_id])
+            ref, routing = validate_authorized_knowledge_base_snapshot_record(by_id[kb_id])
             refs.append(ref)
             metadata.append(routing)
 
@@ -176,49 +183,53 @@ class AuthorizedKnowledgeBaseSnapshotService:
         if not grant.knowledge_base_ids:
             raise KnowledgeBaseSnapshotError("KNOWLEDGE_BASE_SNAPSHOT_SCOPE_EMPTY")
 
-    @staticmethod
-    def _validate_record(
-        record: AuthorizedKnowledgeBaseSnapshotRecord,
-    ) -> tuple[KnowledgeBaseSnapshotRef, AuthorizedKnowledgeBaseRoutingMetadata]:
-        kb = record.knowledge_base
-        release = record.release
-        if kb.migration_state != "release_v1":
-            raise LegacyKnowledgeBaseMixError()
-        if kb.emergency_disabled:
-            raise KnowledgeBaseSnapshotError("KNOWLEDGE_BASE_SNAPSHOT_KB_UNAVAILABLE")
-        if kb.active_release_id != release.release_id:
-            raise KnowledgeBaseSnapshotError("KNOWLEDGE_BASE_SNAPSHOT_ACTIVE_MISMATCH")
-        if kb.kb_id != release.kb_id:
-            raise KnowledgeBaseSnapshotError("KNOWLEDGE_BASE_SNAPSHOT_RELEASE_SCOPE_MISMATCH")
-        try:
-            validate_release_bindings(
-                release=release,
-                content_version=record.content_version,
-                document_index_version=record.document_index_version,
-                table_fact_index_version=record.table_fact_index_version,
-                profile_version=record.profile_version,
-                profile_index_version=record.profile_index_version,
-            )
-        except ValueError as exc:
-            raise KnowledgeBaseSnapshotError("KNOWLEDGE_BASE_SNAPSHOT_RELEASE_INVALID") from exc
-        ref = KnowledgeBaseSnapshotRef(
-            kb_id=kb.kb_id,
-            release_id=release.release_id,
-            release_number=release.release_number,
-            content_version_id=release.content_version_id,
-            document_index_version_id=release.document_index_version_id,
-            table_fact_index_version_id=release.table_fact_index_version_id,
-            profile_version_id=release.profile_version_id,
-            profile_index_version_id=release.profile_index_version_id,
-            release_manifest_hash=release.manifest_hash,
-            captured_row_version=kb.row_version,
+
+def validate_authorized_knowledge_base_snapshot_record(
+    record: AuthorizedKnowledgeBaseSnapshotRecord,
+) -> tuple[KnowledgeBaseSnapshotRef, AuthorizedKnowledgeBaseRoutingMetadata]:
+    """Validate one exact active Release record without resolving an active index."""
+
+    kb = record.knowledge_base
+    release = record.release
+    if kb.migration_state != "release_v1":
+        raise LegacyKnowledgeBaseMixError()
+    if kb.emergency_disabled:
+        raise KnowledgeBaseSnapshotError("KNOWLEDGE_BASE_SNAPSHOT_KB_UNAVAILABLE")
+    if kb.active_release_id != release.release_id:
+        raise KnowledgeBaseSnapshotError("KNOWLEDGE_BASE_SNAPSHOT_ACTIVE_MISMATCH")
+    if kb.kb_id != release.kb_id:
+        raise KnowledgeBaseSnapshotError("KNOWLEDGE_BASE_SNAPSHOT_RELEASE_SCOPE_MISMATCH")
+    if release.status != "ready":
+        raise KnowledgeBaseSnapshotError("KNOWLEDGE_BASE_SNAPSHOT_RELEASE_NOT_READY")
+    try:
+        validate_release_bindings(
+            release=release,
+            content_version=record.content_version,
+            document_index_version=record.document_index_version,
+            table_fact_index_version=record.table_fact_index_version,
+            profile_version=record.profile_version,
+            profile_index_version=record.profile_index_version,
         )
-        profile = record.profile_version
-        routing = AuthorizedKnowledgeBaseRoutingMetadata(
-            kb_id=kb.kb_id,
-            name=kb.name,
-            routing_terms=profile.routing_terms,
-            business_domains=profile.business_domains,
-            entity_types=profile.entity_types,
-        )
-        return ref, routing
+    except ValueError as exc:
+        raise KnowledgeBaseSnapshotError("KNOWLEDGE_BASE_SNAPSHOT_RELEASE_INVALID") from exc
+    ref = KnowledgeBaseSnapshotRef(
+        kb_id=kb.kb_id,
+        release_id=release.release_id,
+        release_number=release.release_number,
+        content_version_id=release.content_version_id,
+        document_index_version_id=release.document_index_version_id,
+        table_fact_index_version_id=release.table_fact_index_version_id,
+        profile_version_id=release.profile_version_id,
+        profile_index_version_id=release.profile_index_version_id,
+        release_manifest_hash=release.manifest_hash,
+        captured_row_version=kb.row_version,
+    )
+    profile = record.profile_version
+    routing = AuthorizedKnowledgeBaseRoutingMetadata(
+        kb_id=kb.kb_id,
+        name=kb.name,
+        routing_terms=profile.routing_terms,
+        business_domains=profile.business_domains,
+        entity_types=profile.entity_types,
+    )
+    return ref, routing

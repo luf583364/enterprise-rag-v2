@@ -327,11 +327,18 @@ Registry 中 legacy KB 的 `active_release_id` 必须为空；`migration_state=r
 | `captured_at` / `expires_at` | expires 必须晚于 captured |
 | 序列化大小 | 最大 512 KiB，不含文档正文 |
 
-Batch 5 的正式聊天链在 ScopeGrant 后仅用授权 KB ID 做一次 SQLite 一致性读取，捕获
-`AuthorizedKnowledgeBaseCatalogSnapshot`。资源选择、Answer、Retrieval 与 Planner 传递同一组
-snapshot refs；文档集合和表格事实都从快照指定的 Batch 3 不可变 descriptor 解析。检索期间
-不得重新解析 active index、读取当前可变 table-fact 仓库或回退 `kb_default`。多 KB 中任一
-Release、binding 或物理产物不可解析时，整次请求 fail closed，不返回部分结果。
+普通聊天主链先从 ScopeGrant 内解析 `EligibleKnowledgeBaseSet`，再构造排序、去重的精确
+`RetrievalTargets`。普通不可运行状态（PENDING、SPLIT_REQUIRED、EXCLUDED、emergency、无
+ready Active Release 或不可重开的派生产物）只从 Eligible 集合排除；lineage/binding 错绑、授权
+或会话失效继续 fail closed。`RetrievalTargets` 当前等于全部 Eligible KB，最多 10 个；超过 10 个
+明确拒绝，不能截断或调用 Profile Selector。
+
+Snapshot 只读取 `RetrievalTargets`，并在读取前验证它是 ScopeGrant 的排序唯一子集；返回 KB 集合
+必须与 targets 完全一致。每个 KB 独立固定自己的 Release、ContentVersion、DocumentIndexVersion、
+TableFactIndexVersion、ProfileVersion 和 ProfileIndexVersion，因此多 KB 不要求共享同一个
+ProfileIndexVersion。资源选择、Answer、Retrieval 与 Planner 传递同一组 snapshot refs；文档集合
+和表格事实都从快照指定的不可变 descriptor 解析。检索期间不得重新解析 active index、读取当前
+可变 table-fact 仓库或回退 `kb_default`。
 
 checkpoint/state 只保存快照 `ArtifactRef`；普通 Trace 只记录 namespaced ref、SHA-256 hash、
 KB 数量与耗时，不记录 KB ID、Release/Profile 详情、物理 collection 或表格事实。公开 SSE 与
