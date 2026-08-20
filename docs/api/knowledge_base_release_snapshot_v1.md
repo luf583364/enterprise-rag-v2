@@ -340,6 +340,18 @@ ProfileIndexVersion。资源选择、Answer、Retrieval 与 Planner 传递同一
 和表格事实都从快照指定的不可变 descriptor 解析。检索期间不得重新解析 active index、读取当前
 可变 table-fact 仓库或回退 `kb_default`。
 
+Execution 对 1–10 个 targets 使用一个请求内有界队列，最大并发为 3，但不会只执行前三个。
+结果按 targets 的治理顺序收集，不按线程完成顺序排序。每个目标产生内部状态 `SUCCESS`、
+`NO_HIT` 或 `OPERATIONAL_FAILURE`；只有带 Evidence 的 `SUCCESS` 进入一次全局 RRF。
+`NO_HIT` 保留在 searched 范围，但不进入 RRF，也不计入 unavailable。
+
+只允许 timeout、向量查询后端暂时不可用和受控 read failure 作为普通部分失败。它们只能公开为
+`partial_result=true` 与失败源数量，并追加一次通用限制；不得公开失败 KB、异常文本或物理引用。
+会话/身份/角色/能力/部门/Grant/emergency、Scope/Target/Snapshot/Release、lineage/artifact/
+Citation 错绑以及未分类异常必须整单 fail closed。当前授权在打开检索后端前和进入 RRF 前各重验
+一次，Delivery 前继续复用既有 Citation Guard。全部普通失败、全部无命中或部分失败后剩余目标
+全无命中时，不调用生成模型。
+
 checkpoint/state 只保存快照 `ArtifactRef`；普通 Trace 只记录 namespaced ref、SHA-256 hash、
 KB 数量与耗时，不记录 KB ID、Release/Profile 详情、物理 collection 或表格事实。公开 SSE 与
 `ResourceDescriptor v1` 形状保持不变，其中 `ResourceDescriptor.release_id` 仍表示应用运行版本，

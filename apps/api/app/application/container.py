@@ -984,6 +984,14 @@ class Container:
             context_config=app_config.context,
             query_policy=app_config.query_policy,
             context_assembly_enabled=settings.flags.context_budget_assembly,
+            knowledge_base_access_revalidator=(
+                self.retrieval_service.revalidate_snapshot_access
+                if self.knowledge_base_snapshot_pinning_enabled
+                else None
+            ),
+            require_knowledge_base_access_revalidation=(
+                self.knowledge_base_snapshot_pinning_enabled
+            ),
         )
         self.sql_executor = build_sql_executor(
             settings, app_config, secret_provider=self.secret_provider

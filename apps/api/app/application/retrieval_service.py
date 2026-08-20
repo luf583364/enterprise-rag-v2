@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from datetime import UTC, date, datetime
-from typing import Any, Mapping
+from typing import Any, Literal, Mapping
 
 from app.application.artifact_resolver import (
     KnowledgeBaseSnapshotArtifactResolver,
@@ -21,7 +21,10 @@ from app.application.knowledge_base_access_guard import (
     KnowledgeBaseAccessTarget,
     KnowledgeBaseSourceBinding,
 )
-from app.domain.knowledge_base.errors import KnowledgeBaseSnapshotError
+from app.domain.knowledge_base.errors import (
+    KnowledgeBaseRealtimeAccessDenied,
+    KnowledgeBaseSnapshotError,
+)
 from app.domain.knowledge_base.snapshots import KnowledgeBaseSnapshotRef
 from app.domain.query_routing.scope_grant import AuthorizedScopeGrant
 from app.domain.retrieval.evidence import EvidencePack
@@ -236,6 +239,98 @@ class RetrievalService:
             **pinned_kwargs,
         )
 
+    def revalidate_snapshot_access(
+        self,
+        *,
+        stage: Literal["backend_read", "evidence_ingress"],
+        snapshot_refs: tuple[KnowledgeBaseSnapshotRef, ...],
+        scope_grant: AuthorizedScopeGrant,
+        source_bindings: tuple[KnowledgeBaseSourceBinding, ...],
+        auth_session_id: str,
+        identity_version: str,
+    ) -> None:
+        """Re-open current authorization for one exact pinned target set."""
+
+        kb_ids = tuple(item.kb_id for item in snapshot_refs)
+        if (
+            stage not in {"backend_read", "evidence_ingress"}
+            or not snapshot_refs
+            or any(not kb_id for kb_id in kb_ids)
+            or len(kb_ids) != len(set(kb_ids))
+        ):
+            raise KnowledgeBaseSnapshotError("KNOWLEDGE_BASE_REALTIME_ACCESS_CONTEXT_UNAVAILABLE")
+        ordered_refs = tuple(sorted(snapshot_refs, key=lambda item: item.kb_id))
+        resolver = self._knowledge_base_artifact_resolver
+        guard = self._knowledge_base_access_guard
+        if resolver is None or guard is None:
+            raise KnowledgeBaseSnapshotError("KNOWLEDGE_BASE_REALTIME_ACCESS_CONTEXT_UNAVAILABLE")
+        targets: list[KnowledgeBaseAccessTarget] = []
+        try:
+            for snapshot_ref in ordered_refs:
+                inspection = resolver.inspect_snapshot_document_lineage(snapshot_ref)
+                matching_bindings = tuple(
+                    item for item in source_bindings if item.kb_id == snapshot_ref.kb_id
+                )
+                if len(matching_bindings) != 1:
+                    raise KnowledgeBaseSnapshotError(
+                        "KNOWLEDGE_BASE_REALTIME_SOURCE_BINDING_INVALID"
+                    )
+                binding = matching_bindings[0]
+                document_ids = tuple(
+                    sorted(
+                        {
+                            item.document_id
+                            for item in inspection.content_version_manifest
+                            if item.enabled
+                        }
+                    )
+                )
+                targets.extend(
+                    KnowledgeBaseAccessTarget(
+                        kb_id=snapshot_ref.kb_id,
+                        document_id=document_id,
+                        source_id=binding.source_id,
+                        row_policy_refs=scope_grant.row_policy_refs,
+                        field_policy_refs=scope_grant.field_policy_refs,
+                    )
+                    for document_id in document_ids
+                )
+                if not document_ids:
+                    targets.append(
+                        KnowledgeBaseAccessTarget(
+                            kb_id=snapshot_ref.kb_id,
+                            document_id=None,
+                            source_id=binding.source_id,
+                            row_policy_refs=scope_grant.row_policy_refs,
+                            field_policy_refs=scope_grant.field_policy_refs,
+                        )
+                    )
+            guard.require_access(
+                stage=stage,
+                grant=scope_grant,
+                actor_id=scope_grant.actor_id,
+                auth_session_id=auth_session_id,
+                identity_version=identity_version,
+                targets=tuple(
+                    sorted(
+                        targets,
+                        key=lambda item: (
+                            item.kb_id,
+                            item.document_id or "",
+                            item.source_id,
+                            item.row_policy_refs,
+                            item.field_policy_refs,
+                        ),
+                    )
+                ),
+                source_bindings=source_bindings,
+                checked_at=self._clock(),
+            )
+        except (KnowledgeBaseSnapshotError, KnowledgeBaseRealtimeAccessDenied):
+            raise
+        except Exception as exc:
+            raise KnowledgeBaseSnapshotError("KNOWLEDGE_BASE_SECURITY_STATE_UNAVAILABLE") from exc
+
     def _resolve_pinned_artifacts(
         self,
         kb_id: str,
@@ -265,10 +360,8 @@ class RetrievalService:
             )
         )
         if self._require_knowledge_base_access_guard or guarded_context_supplied:
-            guard = self._knowledge_base_access_guard
             if (
-                guard is None
-                or scope_grant is None
+                scope_grant is None
                 or not source_bindings
                 or not auth_session_id
                 or not identity_version
@@ -276,58 +369,14 @@ class RetrievalService:
                 raise KnowledgeBaseSnapshotError(
                     "KNOWLEDGE_BASE_REALTIME_ACCESS_CONTEXT_UNAVAILABLE"
                 )
-            try:
-                inspection = resolver.inspect_snapshot_document_lineage(snapshot_ref)
-                matching_bindings = tuple(
-                    item for item in source_bindings if item.kb_id == snapshot_ref.kb_id
-                )
-                if len(matching_bindings) != 1:
-                    raise KnowledgeBaseSnapshotError(
-                        "KNOWLEDGE_BASE_REALTIME_SOURCE_BINDING_INVALID"
-                    )
-                binding = matching_bindings[0]
-                document_ids = tuple(
-                    sorted(
-                        {
-                            item.document_id
-                            for item in inspection.content_version_manifest
-                            if item.enabled
-                        }
-                    )
-                )
-                targets = tuple(
-                    KnowledgeBaseAccessTarget(
-                        kb_id=snapshot_ref.kb_id,
-                        document_id=document_id,
-                        source_id=binding.source_id,
-                        row_policy_refs=scope_grant.row_policy_refs,
-                        field_policy_refs=scope_grant.field_policy_refs,
-                    )
-                    for document_id in document_ids
-                ) or (
-                    KnowledgeBaseAccessTarget(
-                        kb_id=snapshot_ref.kb_id,
-                        document_id=None,
-                        source_id=binding.source_id,
-                        row_policy_refs=scope_grant.row_policy_refs,
-                        field_policy_refs=scope_grant.field_policy_refs,
-                    ),
-                )
-                guard.require_access(
-                    stage="backend_read",
-                    grant=scope_grant,
-                    actor_id=scope_grant.actor_id,
-                    auth_session_id=auth_session_id,
-                    identity_version=identity_version,
-                    targets=targets,
-                    source_bindings=source_bindings,
-                    checked_at=self._clock(),
-                )
-            except KnowledgeBaseSnapshotError:
-                raise
-            except Exception as exc:
-                code = getattr(exc, "code", "KNOWLEDGE_BASE_REALTIME_ACCESS_DENIED")
-                raise KnowledgeBaseSnapshotError(str(code)) from exc
+            self.revalidate_snapshot_access(
+                stage="backend_read",
+                snapshot_refs=(snapshot_ref,),
+                scope_grant=scope_grant,
+                source_bindings=source_bindings,
+                auth_session_id=auth_session_id,
+                identity_version=identity_version,
+            )
         try:
             artifacts = resolver.resolve_knowledge_base_snapshot(snapshot_ref)
         except KnowledgeBaseSnapshotError:

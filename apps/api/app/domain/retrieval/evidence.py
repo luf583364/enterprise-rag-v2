@@ -79,3 +79,13 @@ class EvidencePack(BaseModel):
     searched_resource_ids: list[str] = Field(default_factory=list)
     hit_resource_ids: list[str] = Field(default_factory=list)
     failed_resource_ids: list[str] = Field(default_factory=list)
+    # Internal execution metadata. Public delivery exposes only a generic
+    # limitation and a count; it never needs failed KB names or backend data.
+    partial_result: bool = False
+    unavailable_source_count: int = Field(default=0, ge=0, le=10)
+
+    @model_validator(mode="after")
+    def _partial_result_metadata_is_consistent(self) -> "EvidencePack":
+        if self.partial_result != (self.unavailable_source_count > 0):
+            raise ValueError("partial result metadata is inconsistent")
+        return self

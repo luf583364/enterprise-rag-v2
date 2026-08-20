@@ -551,7 +551,8 @@ cd apps/api && .\.venv\Scripts\python -m pytest -q
 并在一个 SQLite 一致性事务中捕获活动 Release 快照。资源选择、Answer、Retrieval 和 Planner
 沿同一快照工作；检索只打开该快照指定的不可变文档集合和 table-fact descriptor，不会在请求
 中途再次读取 active pointer，也不会回退 `kb_default`。多 KB 任一 Release/产物失败会拒绝整次
-请求。Trace 仅记录 `resource.catalog.snapshot.bound` 的 ref/hash/count，State 仅存 ArtifactRef；
+请求；只有已经通过 Snapshot/lineage 校验后的普通查询超时或后端暂时不可读，才允许按目标记为
+部分不可用。Trace 仅记录 `resource.catalog.snapshot.bound` 的 ref/hash/count，State 仅存 ArtifactRef；
 KB ID、Profile、物理 collection 和事实载荷不进入普通 Trace/SSE。
 
 该开关依赖 SQLite、`FF_V2_KNOWLEDGE_BASE_RELEASE_PIPELINE`、QueryEnvelope、Goal/RoutePlan、
@@ -1113,6 +1114,11 @@ QueryEnvelope / RoutePlan / AuthorizedScopeGrant
   -> 现有 ResourceSelectionTrace / SSE / ChatEvidencePanel
 ```
 
+普通 `all_authorized` 主链的 Execution 不做语义 Top3 截断：1–10 个精确 RetrievalTargets 全部进入
+同一请求队列，线程池最大并发为 3，完成顺序不改变后续证据顺序。每个任务只打开自己的
+`KnowledgeBaseSnapshotRef`；执行前和全部目标返回后分别重验当前会话、角色、部门、QUERY Grant、
+emergency 与精确 source/document 绑定。第二次复核必须先于 RRF 和生成模型。
+
 Profile 语义索引只含逻辑 KB/Profile ID 与 hash、名称、描述、路由词、业务域和实体类型；不含知识
 正文、ACL 细节、物理 collection/backend ref、数据库 URL 或凭据。运行时必须重开请求固定的同一
 `profile_index_version_id`，并逐项匹配 Snapshot 中的 `(kb_id, profile_version_id)`。语义召回的
@@ -1124,10 +1130,18 @@ allowlist 来自当前 ScopeGrant；`scoped` 还要先与用户显式 ID 求交�
 embedding provider、重排模型或严格 JSON 校验任一不可用时整次语义选择 fail closed，不在 flag-on
 路径静默退回词法排序。
 
-选中的每个 KB 只消费请求固定的 Release/Snapshot 引用。跨库融合只比较各库从 1 开始的本地
+选中的每个 KB 只消费请求固定的 Release/Snapshot 引用。目标结果明确区分 `SUCCESS`、`NO_HIT`
+和受控的普通运行失败。只有带有效 Evidence 的 `SUCCESS` 进入一次全局 RRF；`NO_HIT` 只计入
+已检索范围，不算失败，也不进入 RRF。跨库融合只比较各库从 1 开始的本地
 rank，不比较不同索引的 cosine/raw score；Evidence 去重身份保留 KB、Release、内容/索引版本、
-Document/Revision、source kind、chunk/fact 与 content hash。任一 pinned KB 失败时在生成和 Citation
-之前整单拒绝。成功时仍由已有 Evidence 产生唯一 Citation 投影，前端不二次拼装。
+Document/Revision、source kind、chunk/fact 与 content hash。
+
+普通检索超时、向量查询后端暂时不可用或受控读取失败允许部分成功；回答只追加一次通用“部分知识源
+暂时不可用”限制，不公开失败知识库、内部异常或物理引用。会话/用户/角色/能力/部门/Grant 撤销、
+emergency、Scope/Target/Snapshot/Release/lineage/artifact/Citation 错绑，以及任何未分类异常，仍在
+生成和 Citation 前整单 fail closed。全部普通失败、全部 `NO_HIT`，或剩余可用目标均 `NO_HIT` 时均
+不调用生成模型。成功证据仍只产生一个 EvidencePack，并由已有 Evidence 生成唯一 Citation 投影，
+前端不二次拼装。
 
 公共事件没有新增字段。已有 `ResourceSelectionTrace` 已能安全展示 selected/searched/hit/failed
 状态、已授权资源名称、有限计数和原因码；Vue 对话设置默认“自动选择（推荐）”，并保留 scoped 与

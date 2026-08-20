@@ -11,13 +11,15 @@ from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 import logging
 import re
+import time
 from collections.abc import Iterator, Mapping
 from dataclasses import dataclass, field
 from datetime import date
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
+from app.application.eligible_knowledge_base_resolver import MAX_RETRIEVAL_TARGETS
 from app.application.knowledge_base_access_guard import KnowledgeBaseSourceBinding
 from app.application.retrieval_service import RetrievalService
 from app.domain.context.assembly import (
@@ -32,6 +34,10 @@ from app.domain.knowledge_base.snapshots import (
     AuthorizedKnowledgeBaseCatalogSnapshot,
     KnowledgeBaseSnapshotRef,
 )
+from app.domain.knowledge_base.errors import (
+    KnowledgeBaseRealtimeAccessDenied,
+    KnowledgeBaseSnapshotError,
+)
 from app.domain.query_routing.scope_grant import AuthorizedScopeGrant
 from app.domain.retrieval.identifiers import (
     MAX_IDENTIFIER_CONTEXT_TOKENS,
@@ -39,6 +45,7 @@ from app.domain.retrieval.identifiers import (
     identifier_match_fraction,
 )
 from app.domain.retrieval.evidence import EvidenceItem, EvidencePack
+from app.domain.retrieval.errors import RetrievalOperationalError
 from app.domain.tokens.budget import (
     GenerationBudget,
     build_generation_budget,
@@ -47,6 +54,9 @@ from app.domain.tokens.budget import (
 from app.domain.tokens.estimator import estimate_tokens
 
 _DEFAULT_EVIDENCE_BUDGET_TOKENS = 16000
+_MAX_RETRIEVAL_CONCURRENCY = 3
+_PARTIAL_RESULT_LIMITATION = "部分知识源暂时不可用，回答基于当前可用资料。"
+_PARTIAL_NO_EVIDENCE_MESSAGE = "部分知识源暂时不可用，暂时无法生成可靠回答。"
 logger = logging.getLogger(__name__)
 
 
@@ -79,6 +89,24 @@ class AuthorizedResourceRetrievalError(RuntimeError):
 
 class SnapshotEvidenceMismatch(RuntimeError):
     """Internal stable failure type for a result outside its pinned ref."""
+
+
+TargetRetrievalStatus = Literal["SUCCESS", "NO_HIT", "OPERATIONAL_FAILURE"]
+
+
+@dataclass(frozen=True, slots=True)
+class TargetRetrievalResult:
+    """One request-local target outcome; never persisted or exposed directly."""
+
+    kb_id: str
+    snapshot_ref: KnowledgeBaseSnapshotRef | None
+    release_id: str
+    status: TargetRetrievalStatus
+    retrieval_hits: int
+    latency_ms: int
+    pack: EvidencePack | None = None
+    failure_class: str = ""
+    error_code: str = ""
 
 
 class AnswerResult(BaseModel):
@@ -122,6 +150,8 @@ class AnswerService:
         context_config: Mapping[str, Any] | None = None,
         query_policy: Mapping[str, Any] | None = None,
         context_assembly_enabled: bool = False,
+        knowledge_base_access_revalidator: Any | None = None,
+        require_knowledge_base_access_revalidation: bool = False,
     ) -> None:
         self._retrieval = retrieval
         self._generator = generator or ExtractiveGenerator()
@@ -129,6 +159,14 @@ class AnswerService:
         self._context_config = context_config
         self._query_policy = query_policy
         self._context_assembly_enabled = bool(context_assembly_enabled)
+        self._knowledge_base_access_revalidator = knowledge_base_access_revalidator
+        self._require_knowledge_base_access_revalidation = bool(
+            require_knowledge_base_access_revalidation
+        )
+        if self._require_knowledge_base_access_revalidation and not callable(
+            self._knowledge_base_access_revalidator
+        ):
+            raise ValueError("pinned multi-KB access revalidator is required")
         if self._context_assembly_enabled and (
             self._generation_config is None
             or self._context_config is None
@@ -185,7 +223,11 @@ class AnswerService:
         )
         if not retrieved_pack.items:
             return AnswerResult(
-                answer="未在知识库中找到相关信息。",
+                answer=(
+                    _PARTIAL_NO_EVIDENCE_MESSAGE
+                    if retrieved_pack.partial_result
+                    else "未在知识库中找到相关信息。"
+                ),
                 evidence=retrieved_pack,
                 refused=True,
             )
@@ -233,8 +275,11 @@ class AnswerService:
                 usage_sink=usage,
             )
         evidence_answer_conflict = has_evidence_answer_conflict(text)
+        answer = _evidence_fallback(pack) if evidence_answer_conflict else text
+        if pack.partial_result:
+            answer = f"{answer}\n\n{_PARTIAL_RESULT_LIMITATION}"
         return AnswerResult(
-            answer=_evidence_fallback(pack) if evidence_answer_conflict else text,
+            answer=answer,
             evidence=pack,
             refused=False,
             usage=usage,
@@ -293,7 +338,13 @@ class AnswerService:
         if not retrieved_pack.items:
             return AnswerStream(
                 evidence=retrieved_pack,
-                chunks=iter(["未在知识库中找到相关信息。"]),
+                chunks=iter(
+                    [
+                        _PARTIAL_NO_EVIDENCE_MESSAGE
+                        if retrieved_pack.partial_result
+                        else "未在知识库中找到相关信息。"
+                    ]
+                ),
                 refused=True,
             )
         prompt, pack, assembly_plan, assembly_applied, fallback_reason = self._prepare_prompt(
@@ -343,10 +394,13 @@ class AnswerService:
                 legacy_budget=self._budget(query_type=query_type, prompt=legacy_prompt),
                 usage_sink=usage,
             )
-        stream.chunks = _validated_stream(
-            raw_chunks,
-            stream.evidence,
-            stream,
+        stream.chunks = _append_partial_result_limitation(
+            _validated_stream(
+                raw_chunks,
+                stream.evidence,
+                stream,
+            ),
+            partial_result=pack.partial_result,
         )
         return stream
 
@@ -395,7 +449,10 @@ class AnswerService:
         auth_session_id: str | None,
         identity_version: str | None,
     ) -> EvidencePack:
-        normalized = tuple(dict.fromkeys(item.strip() for item in resource_ids if item.strip()))
+        requested = tuple(item.strip() for item in resource_ids if item.strip())
+        normalized = (
+            requested if knowledge_base_snapshot is not None else tuple(dict.fromkeys(requested))
+        )
         snapshot_refs = (
             {item.kb_id: item for item in knowledge_base_snapshot.knowledge_bases}
             if knowledge_base_snapshot is not None
@@ -407,16 +464,32 @@ class AnswerService:
                 failed_resource_ids=outside_snapshot,
                 failure_types=tuple("SnapshotScopeViolation" for _ in outside_snapshot),
             )
-        if knowledge_base_snapshot is not None and len(normalized) > 3:
+        if knowledge_base_snapshot is not None and (
+            not normalized
+            or len(normalized) > MAX_RETRIEVAL_TARGETS
+            or len(normalized) != len(requested)
+            or len(normalized) != len(set(normalized))
+        ):
             raise AuthorizedResourceRetrievalError(
-                failed_resource_ids=normalized,
-                failure_types=tuple("ResourceLimitViolation" for _ in normalized),
+                failed_resource_ids=normalized or ("invalid-targets",),
+                failure_types=tuple(
+                    "ResourceLimitViolation" for _ in (normalized or ("invalid-targets",))
+                ),
             )
-        packs: list[tuple[str, EvidencePack]] = []
-        failed: list[tuple[str, str]] = []
+        self._revalidate_snapshot_access(
+            stage="backend_read",
+            snapshot_refs=tuple(
+                snapshot_refs[item] for item in normalized if item in snapshot_refs
+            ),
+            scope_grant=scope_grant,
+            source_bindings=source_bindings,
+            auth_session_id=auth_session_id,
+            identity_version=identity_version,
+        )
+        results: list[TargetRetrievalResult] = []
         if normalized:
             with ThreadPoolExecutor(
-                max_workers=min(3, len(normalized)),
+                max_workers=min(_MAX_RETRIEVAL_CONCURRENCY, len(normalized)),
                 thread_name_prefix="kb-retrieval",
             ) as executor:
                 tasks = tuple(
@@ -424,7 +497,7 @@ class AnswerService:
                         resource_id,
                         snapshot_refs.get(resource_id),
                         executor.submit(
-                            self._retrieve_one,
+                            self._retrieve_target,
                             query,
                             resource_id,
                             company=company,
@@ -441,29 +514,127 @@ class AnswerService:
                 )
                 # Consume futures in governed route order. Completion timing
                 # must never become an Evidence or Citation tie-break.
-                for resource_id, snapshot_ref, future in tasks:
+                for resource_id, _snapshot_ref, future in tasks:
                     try:
-                        pack = future.result()
-                        if snapshot_ref is not None:
-                            _require_pack_matches_snapshot(pack, snapshot_ref)
-                        packs.append((resource_id, pack))
+                        results.append(future.result())
+                    except KnowledgeBaseRealtimeAccessDenied:
+                        raise
+                    except KnowledgeBaseSnapshotError as exc:
+                        raise AuthorizedResourceRetrievalError(
+                            failed_resource_ids=(resource_id,),
+                            failure_types=(type(exc).__name__,),
+                        ) from exc
                     except Exception as exc:
                         failure_type = type(exc).__name__
-                        failed.append((resource_id, failure_type))
                         logger.warning(
-                            "authorized resource retrieval failed error_type=%s",
+                            "authorized resource retrieval aborted error_type=%s",
                             failure_type,
                         )
-        if failed and (knowledge_base_snapshot is not None or not packs):
+                        raise AuthorizedResourceRetrievalError(
+                            failed_resource_ids=(resource_id,),
+                            failure_types=(failure_type,),
+                        ) from exc
+        self._revalidate_snapshot_access(
+            stage="evidence_ingress",
+            snapshot_refs=tuple(
+                snapshot_refs[item] for item in normalized if item in snapshot_refs
+            ),
+            scope_grant=scope_grant,
+            source_bindings=source_bindings,
+            auth_session_id=auth_session_id,
+            identity_version=identity_version,
+        )
+        successful = tuple(result for result in results if result.status != "OPERATIONAL_FAILURE")
+        failed = tuple(result for result in results if result.status == "OPERATIONAL_FAILURE")
+        if failed and not successful:
             raise AuthorizedResourceRetrievalError(
-                failed_resource_ids=tuple(resource_id for resource_id, _ in failed),
-                failure_types=tuple(failure_type for _, failure_type in failed),
+                failed_resource_ids=tuple(result.kb_id for result in failed),
+                failure_types=tuple(result.failure_class for result in failed),
             )
+        packs = tuple(
+            (result.kb_id, result.pack)
+            for result in successful
+            if result.status == "SUCCESS" and result.pack is not None
+        )
         return merge_evidence_packs(
             query,
-            tuple(packs),
-            failed_resource_ids=tuple(resource_id for resource_id, _ in failed),
+            packs,
+            searched_resource_ids=normalized,
+            failed_resource_ids=tuple(result.kb_id for result in failed),
             require_knowledge_base_lineage=knowledge_base_snapshot is not None,
+        )
+
+    def _retrieve_target(
+        self,
+        query: str,
+        kb_id: str,
+        **kwargs: Any,
+    ) -> TargetRetrievalResult:
+        started = time.monotonic()
+        snapshot_ref = kwargs.get("snapshot_ref")
+        try:
+            pack = self._retrieve_one(query, kb_id, **kwargs)
+            if snapshot_ref is not None:
+                _require_pack_matches_snapshot(pack, snapshot_ref)
+            return TargetRetrievalResult(
+                kb_id=kb_id,
+                snapshot_ref=snapshot_ref,
+                release_id=snapshot_ref.release_id if snapshot_ref is not None else "",
+                status="SUCCESS" if pack.items else "NO_HIT",
+                retrieval_hits=len(pack.items),
+                latency_ms=max(0, int((time.monotonic() - started) * 1000)),
+                pack=pack,
+            )
+        except TimeoutError:
+            return TargetRetrievalResult(
+                kb_id=kb_id,
+                snapshot_ref=snapshot_ref,
+                release_id=snapshot_ref.release_id if snapshot_ref is not None else "",
+                status="OPERATIONAL_FAILURE",
+                retrieval_hits=0,
+                latency_ms=max(0, int((time.monotonic() - started) * 1000)),
+                failure_class="TimeoutError",
+                error_code="RETRIEVAL_TIMEOUT",
+            )
+        except RetrievalOperationalError as exc:
+            return TargetRetrievalResult(
+                kb_id=kb_id,
+                snapshot_ref=snapshot_ref,
+                release_id=snapshot_ref.release_id if snapshot_ref is not None else "",
+                status="OPERATIONAL_FAILURE",
+                retrieval_hits=0,
+                latency_ms=max(0, int((time.monotonic() - started) * 1000)),
+                failure_class=type(exc).__name__,
+                error_code=exc.code,
+            )
+
+    def _revalidate_snapshot_access(
+        self,
+        *,
+        stage: Literal["backend_read", "evidence_ingress"],
+        snapshot_refs: tuple[KnowledgeBaseSnapshotRef, ...],
+        scope_grant: AuthorizedScopeGrant | None,
+        source_bindings: tuple[KnowledgeBaseSourceBinding, ...],
+        auth_session_id: str | None,
+        identity_version: str | None,
+    ) -> None:
+        if not snapshot_refs:
+            return
+        context_complete = bool(
+            scope_grant is not None and source_bindings and auth_session_id and identity_version
+        )
+        if self._require_knowledge_base_access_revalidation and not context_complete:
+            raise KnowledgeBaseSnapshotError("KNOWLEDGE_BASE_REALTIME_ACCESS_CONTEXT_UNAVAILABLE")
+        revalidator = self._knowledge_base_access_revalidator
+        if not context_complete or not callable(revalidator):
+            return
+        revalidator(
+            stage=stage,
+            snapshot_refs=snapshot_refs,
+            scope_grant=scope_grant,
+            source_bindings=source_bindings,
+            auth_session_id=auth_session_id,
+            identity_version=identity_version,
         )
 
     def _prepare_prompt(
@@ -630,6 +801,7 @@ def merge_evidence_packs(
     query: str,
     resource_packs: tuple[tuple[str, EvidencePack], ...],
     *,
+    searched_resource_ids: tuple[str, ...] | None = None,
     failed_resource_ids: tuple[str, ...] = (),
     max_items: int = 20,
     require_knowledge_base_lineage: bool = False,
@@ -665,14 +837,22 @@ def merge_evidence_packs(
     # sit outside semantic quotas and therefore expand the effective context
     # just enough to keep every governed exact match.
     effective_max_items = max(max_items, len(protected_identities))
-    items = reciprocal_rank_fusion(
-        tuple(resource_rankings),
-        max_items=effective_max_items,
-        require_lineage=require_knowledge_base_lineage,
-        protected_identities=protected_identities,
+    items = (
+        reciprocal_rank_fusion(
+            tuple(resource_rankings),
+            max_items=effective_max_items,
+            require_lineage=require_knowledge_base_lineage,
+            protected_identities=protected_identities,
+        )
+        if resource_rankings
+        else []
     )
     selected_source_counts = Counter((item.kb_id, item.file_id) for item in items)
-    searched_ids = [resource_id for resource_id, _ in resource_packs]
+    searched_ids = list(
+        searched_resource_ids
+        if searched_resource_ids is not None
+        else (resource_id for resource_id, _ in resource_packs)
+    )
     searched_ids.extend(
         resource_id for resource_id in failed_resource_ids if resource_id not in searched_ids
     )
@@ -716,6 +896,8 @@ def merge_evidence_packs(
         searched_resource_ids=searched_ids,
         hit_resource_ids=hit_ids,
         failed_resource_ids=list(failed_resource_ids),
+        partial_result=bool(failed_resource_ids),
+        unavailable_source_count=len(failed_resource_ids),
     )
 
 
@@ -995,3 +1177,13 @@ def _validated_stream(
         yield from _chunk_text(_evidence_fallback(stream.evidence))
         return
     yield from generated
+
+
+def _append_partial_result_limitation(
+    chunks: Iterator[str],
+    *,
+    partial_result: bool,
+) -> Iterator[str]:
+    yield from chunks
+    if partial_result:
+        yield f"\n\n{_PARTIAL_RESULT_LIMITATION}"

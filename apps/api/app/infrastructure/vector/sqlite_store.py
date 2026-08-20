@@ -29,9 +29,15 @@ from __future__ import annotations
 from typing import Any
 
 from sqlalchemy import delete, func, select
+from sqlalchemy.exc import OperationalError
 
+from app.domain.retrieval.errors import RetrievalOperationalError
 from app.infrastructure.embedding.base import EmbeddingProvider
-from app.infrastructure.embedding.base import cosine_similarity, ensure_embedding_count
+from app.infrastructure.embedding.base import (
+    EmbeddingError,
+    cosine_similarity,
+    ensure_embedding_count,
+)
 from app.infrastructure.persistence.db import SessionFactory
 from app.infrastructure.persistence.tables import VectorRecordRow
 from app.infrastructure.vector.base import (
@@ -137,9 +143,14 @@ class SqliteVectorStore(VectorStore):
     ) -> list[ScoredRecord]:
         if top_k <= 0:
             return []
-        if self._embedder is not None:
-            return self._query_by_embedding(collection, text, top_k=top_k, where=where)
-        return self._query_by_lexical(collection, text, top_k=top_k, where=where)
+        try:
+            if self._embedder is not None:
+                return self._query_by_embedding(collection, text, top_k=top_k, where=where)
+            return self._query_by_lexical(collection, text, top_k=top_k, where=where)
+        except EmbeddingError as exc:
+            raise RetrievalOperationalError("RETRIEVAL_BACKEND_UNAVAILABLE") from exc
+        except OperationalError as exc:
+            raise RetrievalOperationalError("RETRIEVAL_READ_FAILURE") from exc
 
     def query_identifiers(
         self,
@@ -151,12 +162,15 @@ class SqliteVectorStore(VectorStore):
     ) -> list[ScoredRecord]:
         if top_k <= 0:
             return []
-        with self._sessions() as session:
-            rows = session.scalars(
-                select(VectorRecordRow)
-                .where(VectorRecordRow.collection == collection)
-                .order_by(VectorRecordRow.record_id)
-            ).all()
+        try:
+            with self._sessions() as session:
+                rows = session.scalars(
+                    select(VectorRecordRow)
+                    .where(VectorRecordRow.collection == collection)
+                    .order_by(VectorRecordRow.record_id)
+                ).all()
+        except OperationalError as exc:
+            raise RetrievalOperationalError("RETRIEVAL_READ_FAILURE") from exc
         scored = [
             ScoredRecord(
                 record=_to_record(row), score=1.0 + identifier_match_fraction(text, row.text)
