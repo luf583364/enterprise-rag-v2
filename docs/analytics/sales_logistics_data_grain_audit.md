@@ -40,6 +40,25 @@ COMMIT 执行数：0
 连接结束动作：ROLLBACK + CLOSE
 ```
 
+### 2.3 可重复审计入口
+
+独立入口为 `scripts/audit_sales_logistics_readonly.py`。它读取统一配置中的 `sales_db`
+与 `express_db`，要求两个 slot 均显式声明 `readonly=true`，并按字段签名从 Oracle
+字典自动发现候选表：
+
+```text
+python scripts/audit_sales_logistics_readonly.py probe
+python scripts/audit_sales_logistics_readonly.py schema
+python scripts/audit_sales_logistics_readonly.py profile
+```
+
+脚本不接受 SQL、物理表名或列名输入，没有 `apply` 或其他写入模式；候选缺失或并列时
+直接拒绝继续。输出只含元数据、统计摘要和确定性内容指纹，不含订单号、运单号、地址、电话、
+司机或车辆原值。每个连接均执行 `SET TRANSACTION READ ONLY`，退出时无条件 rollback。
+两个数据库各自建立独立只读快照，输出分别记录数据库标识、数据库时间和客户端观测时间；
+它们不是跨库原子快照，因此跨库匹配统计必须连同两侧内容指纹和观测时间一起解释。两库
+数据库时钟当前也不一致，不能把数据库时间本身当作跨库一致性证明。
+
 ## 3. 实际表结构
 
 ### 3.1 销售：DISSUSER.LF_CESHI
