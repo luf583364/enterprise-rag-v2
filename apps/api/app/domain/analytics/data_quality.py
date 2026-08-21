@@ -16,6 +16,10 @@ from typing import Iterable, Literal
 from pydantic import Field, field_validator, model_validator
 
 from app.domain.agent_run.versioned_refs import VersionedArtifactRefV1
+from app.domain.analytics.data_profile import (
+    OR_EP_OPERATIONAL_PROFILE_FAMILY,
+    SingleSourceDataProfileV1,
+)
 from app.domain.analytics.sales_logistics_model import (
     LogisticsShipment,
     OrderShipmentBridge,
@@ -24,6 +28,7 @@ from app.domain.analytics.sales_logistics_model import (
     ShipmentDriverRelation,
     ShipmentVehicleRelation,
 )
+from app.domain.analytics.source_binding import P0_OR_ORDER_SOURCE_BINDING_TEMPLATE_V2
 from app.domain.query_routing.hashing import canonical_sha256
 from app.domain.query_routing.query_envelope import ContractId, ContractModel, NonEmptyStr
 
@@ -258,8 +263,161 @@ class SalesLogisticsDataQualityGateV1(_DataQualityGatePayloadV1):
             raise ValueError("data quality gate cannot approve an unresolved cross-domain grain")
         entity_kind, expected_keys = expected
         gate = next(item for item in self.grain_gates if item.entity_kind == entity_kind)
-        if not gate.aggregation_eligible or tuple(dedupe_key_ids) != expected_keys:
+        if any(
+            item.code == "GRAIN_NOT_OBSERVED" and item.entity_kind == entity_kind
+            for item in self.findings
+        ):
+            raise ValueError("data quality gate does not observe the requested grain")
+        if (
+            not gate.aggregation_eligible
+            or tuple(dedupe_key_ids) != expected_keys
+            or gate.dedupe_key_id != "+".join(expected_keys)
+        ):
             raise ValueError("data quality gate grain or dedupe keys mismatch query")
+
+
+def build_sales_order_profile_quality_gate(
+    *,
+    gate_id: str,
+    revision: int,
+    profile: SingleSourceDataProfileV1,
+    policy: SalesLogisticsDataQualityPolicyV1,
+) -> SalesLogisticsDataQualityGateV1:
+    """Build the sales-order gate from one exact observed OR DataProfile.
+
+    Only the sales-order grain is observed by this single-source profile. The
+    other canonical grains remain explicit zero-count placeholders and are not
+    inferred from, joined to, or represented as observations of the OR source.
+    """
+
+    resolved_profile = SingleSourceDataProfileV1.model_validate(
+        profile.model_dump(mode="json", round_trip=True)
+    )
+    resolved_policy = SalesLogisticsDataQualityPolicyV1.model_validate(
+        policy.model_dump(mode="json", round_trip=True)
+    )
+    if (
+        resolved_profile.profile_family != OR_EP_OPERATIONAL_PROFILE_FAMILY
+        or resolved_profile.source_system != "or-sales-operational"
+        or resolved_profile.source_role != "sales"
+        or resolved_profile.source_binding_version
+        != P0_OR_ORDER_SOURCE_BINDING_TEMPLATE_V2.binding_version
+    ):
+        raise ValueError("sales-order quality gate requires the OR operational profile")
+    if resolved_profile.row_count == 0:
+        raise ValueError("sales-order quality gate requires a non-empty source observation")
+    order_key = next(
+        (
+            item
+            for item in resolved_profile.key_uniqueness
+            if item.semantic_key_id == "source_order_id"
+        ),
+        None,
+    )
+    if (
+        order_key is None
+        or order_key.observed_row_count != resolved_profile.row_count
+        or order_key.distinct_key_count != resolved_profile.row_count
+        or order_key.null_key_count != 0
+        or order_key.duplicate_key_count != 0
+        or not order_key.is_unique
+        or not order_key.is_non_null
+    ):
+        raise ValueError("source_order_id profile observation is not aggregation-safe")
+    order_period = next(
+        (
+            item
+            for item in resolved_profile.date_ranges
+            if item.time_role_id == "sales_order_period"
+        ),
+        None,
+    )
+    if (
+        order_period is None
+        or order_period.non_null_row_count != resolved_profile.row_count
+        or order_period.range_end != resolved_profile.data_as_of
+    ):
+        raise ValueError("sales_order_period profile observation is not aggregation-safe")
+    required_quality_ids = (
+        "source_order_id_valid_ratio",
+        "source_order_id_unique_ratio",
+        "sales_order_period_valid_ratio",
+    )
+    quality = {item.quality_metric_id: item for item in resolved_profile.data_quality}
+    if resolved_profile.limitations or any(
+        quality_id not in quality
+        or quality[quality_id].unit != "ratio"
+        or quality[quality_id].value != Decimal("1")
+        or quality[quality_id].status != "pass"
+        or quality[quality_id].limitation_code is not None
+        for quality_id in required_quality_ids
+    ):
+        raise ValueError("OR profile quality observations do not approve aggregation")
+    if resolved_policy.sentinel_date_rules:
+        raise ValueError("profile-derived gate cannot claim unexecuted row-level policy rules")
+
+    empty_grains = (
+        GrainGateV1(
+            entity_kind="sales_order_item",
+            dedupe_key_id="source_order_item_id",
+            input_row_count=0,
+            unique_row_count=0,
+            duplicate_row_count=0,
+            aggregation_eligible=True,
+        ),
+        GrainGateV1(
+            entity_kind="logistics_shipment",
+            dedupe_key_id="source_shipment_id",
+            input_row_count=0,
+            unique_row_count=0,
+            duplicate_row_count=0,
+            aggregation_eligible=True,
+        ),
+        GrainGateV1(
+            entity_kind="bridge",
+            dedupe_key_id="source_order_id+source_shipment_id",
+            input_row_count=0,
+            unique_row_count=0,
+            duplicate_row_count=0,
+            aggregation_eligible=True,
+        ),
+    )
+    return SalesLogisticsDataQualityGateV1.create(
+        gate_id=gate_id,
+        revision=revision,
+        policy_ref=resolved_policy.to_ref(),
+        data_profile_refs=(resolved_profile.to_ref(),),
+        accepted_for_aggregation=True,
+        grain_gates=(
+            GrainGateV1(
+                entity_kind="sales_order",
+                dedupe_key_id="source_order_id",
+                input_row_count=resolved_profile.row_count,
+                unique_row_count=order_key.distinct_key_count,
+                duplicate_row_count=order_key.duplicate_key_count,
+                aggregation_eligible=True,
+            ),
+            *empty_grains,
+        ),
+        deduplicated_bridge_pairs=(),
+        findings=tuple(
+            DataQualityFindingV1(
+                code="GRAIN_NOT_OBSERVED",
+                severity="limitation",
+                entity_kind=entity_kind,
+                record_ref="profile-scope",
+                field_name="grain",
+                limitation_code="GRAIN_NOT_OBSERVED",
+            )
+            for entity_kind in (
+                "sales_order_item",
+                "logistics_shipment",
+                "bridge",
+            )
+        ),
+        fact_row_count=resolved_profile.row_count,
+        child_relation_row_count=0,
+    )
 
 
 def evaluate_sales_logistics_batch(
