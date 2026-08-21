@@ -1,0 +1,425 @@
+"""Execution-owned internal query specification for governed analytics.
+
+This artifact compiles a Routing directive into governed semantic references.
+It is not a top-level business plan and deliberately has no SQL, physical
+schema, provider, connector, connection, or free-form parameter fields.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Iterable
+from typing import Annotated, Literal
+
+from pydantic import Field, StringConstraints, model_validator
+
+from app.domain.agent_run.execution_result import ScopeGrantRef
+from app.domain.agent_run.versioned_refs import VersionedArtifactRefV1
+from app.domain.analytics.data_quality import (
+    DATA_QUALITY_GATE_SCHEMA_VERSION,
+    SalesLogisticsDataQualityGateRefV1,
+    SalesLogisticsDataQualityGateV1,
+)
+from app.domain.analytics.sales_model import (
+    DimensionDefinitionV2,
+    FactGrainV2,
+    LogicalFieldRefV1,
+    MetricDefinitionV2,
+    StatusPolicyDefinitionV1,
+    TimeRoleDefinitionV1,
+)
+from app.domain.analytics.source_binding import SOURCE_BINDING_V2_SCHEMA_VERSION, SourceBindingV2
+from app.domain.analytics.semantic_refs import (
+    DimensionRefV2,
+    MetricRefV2,
+    StatusPolicyRefV1,
+    TimeRoleRefV2,
+    SemanticDefinitionArtifactRefV1,
+)
+from app.domain.query_routing.analysis_directive_v2 import (
+    AnalysisDirectiveRefV2,
+    AnalysisDirectiveV2,
+)
+from app.domain.query_routing.hashing import canonical_sha256
+from app.domain.query_routing.query_envelope import ContractId, ContractModel, NonEmptyStr
+
+GOVERNED_ANALYTICS_QUERY_SPEC_SCHEMA_VERSION = "governed-analytics-query-spec.v1"
+
+RegistryId = Annotated[
+    str,
+    StringConstraints(
+        strip_whitespace=True,
+        min_length=1,
+        max_length=256,
+        pattern=r"^[a-z][a-z0-9._-]*$",
+    ),
+]
+
+
+class QueryExecutionBudgetV1(ContractModel):
+    timeout_ms: int = Field(gt=0)
+    row_limit: int = Field(gt=0)
+    byte_budget: int = Field(gt=0)
+
+    def is_same_or_narrower_than(self, parent: "QueryExecutionBudgetV1") -> bool:
+        return (
+            self.timeout_ms <= parent.timeout_ms
+            and self.row_limit <= parent.row_limit
+            and self.byte_budget <= parent.byte_budget
+        )
+
+
+class QueryCancellationPolicyV1(ContractModel):
+    propagate_request_cancellation: Literal[True] = True
+    deadline_behavior: Literal["cancel_and_return_typed_timeout"] = (
+        "cancel_and_return_typed_timeout"
+    )
+    partial_result_policy: Literal["discard_unsealed_result"] = "discard_unsealed_result"
+
+
+class _GovernedAnalyticsQuerySpecPayloadV1(ContractModel):
+    spec_id: ContractId
+    revision: int = Field(ge=1)
+    parent_spec_ref: VersionedArtifactRefV1 | None = None
+    analysis_directive_ref: AnalysisDirectiveRefV2
+    query_id: RegistryId
+    query_version: NonEmptyStr
+    capability_id: RegistryId
+    metric_refs: tuple[MetricRefV2, ...] = Field(min_length=1, max_length=64)
+    dimension_refs: tuple[DimensionRefV2, ...] = Field(default=(), max_length=64)
+    time_role_ref: TimeRoleRefV2
+    filter_policy_refs: tuple[StatusPolicyRefV1, ...] = Field(default=(), max_length=32)
+    metric_definition_refs: tuple[SemanticDefinitionArtifactRefV1, ...] = Field(
+        min_length=1, max_length=64
+    )
+    dimension_definition_refs: tuple[SemanticDefinitionArtifactRefV1, ...] = Field(
+        default=(), max_length=64
+    )
+    time_role_definition_ref: SemanticDefinitionArtifactRefV1
+    status_policy_definition_refs: tuple[SemanticDefinitionArtifactRefV1, ...] = Field(
+        min_length=1, max_length=32
+    )
+    source_binding_refs: tuple[VersionedArtifactRefV1, ...] = Field(min_length=1, max_length=32)
+    data_profile_refs: tuple[VersionedArtifactRefV1, ...] = Field(min_length=1, max_length=32)
+    data_quality_gate_ref: SalesLogisticsDataQualityGateRefV1
+    scope_grant_ref: ScopeGrantRef
+    row_policy_refs: tuple[VersionedArtifactRefV1, ...] = Field(min_length=1, max_length=32)
+    field_policy_refs: tuple[VersionedArtifactRefV1, ...] = Field(min_length=1, max_length=32)
+    expected_fact_grain: FactGrainV2
+    dedupe_key_refs: tuple[LogicalFieldRefV1, ...] = Field(min_length=1, max_length=16)
+    result_schema_ref: VersionedArtifactRefV1
+    parameter_bindings_ref: VersionedArtifactRefV1
+    budget: QueryExecutionBudgetV1
+    cancellation_policy: QueryCancellationPolicyV1
+
+    @model_validator(mode="after")
+    def _governance_closure_is_complete(self) -> "_GovernedAnalyticsQuerySpecPayloadV1":
+        if self.revision == 1:
+            if self.parent_spec_ref is not None:
+                raise ValueError("initial query spec cannot carry a parent ref")
+        else:
+            parent = self.parent_spec_ref
+            if parent is None:
+                raise ValueError("revised query spec requires its immediate parent ref")
+            if (
+                parent.artifact_id != self.spec_id
+                or parent.artifact_schema_version != GOVERNED_ANALYTICS_QUERY_SPEC_SCHEMA_VERSION
+                or parent.revision != self.revision - 1
+            ):
+                raise ValueError("query spec parent ref must identify the immediate revision")
+        _unique_by_id(
+            ((item.metric_id, item.definition_version) for item in self.metric_refs),
+            "metric refs",
+        )
+        _unique_by_id(
+            ((item.dimension_id, item.definition_version) for item in self.dimension_refs),
+            "dimension refs",
+        )
+        _unique_by_id(
+            ((item.status_policy_id, item.definition_version) for item in self.filter_policy_refs),
+            "filter policy refs",
+        )
+        _unique_by_id(
+            ((item.logical_field_id, item.definition_version) for item in self.dedupe_key_refs),
+            "dedupe key refs",
+        )
+        _unique_artifacts(self.metric_definition_refs, "metric definition refs")
+        _unique_artifacts(self.dimension_definition_refs, "dimension definition refs")
+        _unique_artifacts(self.status_policy_definition_refs, "status policy definition refs")
+        _unique_artifacts(self.source_binding_refs, "source binding refs")
+        _unique_artifacts(self.data_profile_refs, "DataProfile refs")
+        _unique_artifacts(self.row_policy_refs, "row policy refs")
+        _unique_artifacts(self.field_policy_refs, "field policy refs")
+        if any(
+            item.artifact_schema_version
+            not in {"single-source-data-profile.v1", "composite-data-profile.v1"}
+            for item in self.data_profile_refs
+        ):
+            raise ValueError("DataProfile refs must identify published DataProfile artifacts")
+        if any(
+            item.artifact_schema_version != SOURCE_BINDING_V2_SCHEMA_VERSION
+            for item in self.source_binding_refs
+        ):
+            raise ValueError(
+                "source binding refs must identify published SourceBindingV2 artifacts"
+            )
+        if self.data_quality_gate_ref.artifact_schema_version != DATA_QUALITY_GATE_SCHEMA_VERSION:
+            raise ValueError("query spec requires a typed data quality gate ref")
+        _require_semantic_artifact_metadata(self)
+        if any(
+            not item.artifact_schema_version.startswith("row-policy.")
+            for item in self.row_policy_refs
+        ):
+            raise ValueError("row policy refs must identify row-policy artifacts")
+        if any(
+            not item.artifact_schema_version.startswith("field-policy.")
+            for item in self.field_policy_refs
+        ):
+            raise ValueError("field policy refs must identify field-policy artifacts")
+        if not self.result_schema_ref.artifact_schema_version.startswith("analytics-data-view."):
+            raise ValueError("result schema ref must identify an analytics data view schema")
+        if not self.parameter_bindings_ref.artifact_schema_version.startswith(
+            "governed-parameter-bindings."
+        ):
+            raise ValueError("parameter bindings ref must identify a governed parameter artifact")
+        return self
+
+
+class GovernedAnalyticsQuerySpecV1(_GovernedAnalyticsQuerySpecPayloadV1):
+    """Self-verifying internal Execution artifact bound to Routing authority."""
+
+    schema_version: Literal[GOVERNED_ANALYTICS_QUERY_SPEC_SCHEMA_VERSION] = (
+        GOVERNED_ANALYTICS_QUERY_SPEC_SCHEMA_VERSION
+    )
+    content_hash: str = Field(pattern=r"^[0-9a-f]{64}$")
+
+    @classmethod
+    def create(
+        cls,
+        *,
+        analysis_directive: AnalysisDirectiveV2,
+        metric_definitions: tuple[MetricDefinitionV2, ...],
+        dimension_definitions: tuple[DimensionDefinitionV2, ...],
+        time_role_definition: TimeRoleDefinitionV1,
+        status_policy_definitions: tuple[StatusPolicyDefinitionV1, ...],
+        source_bindings: tuple[SourceBindingV2, ...],
+        data_quality_gate: SalesLogisticsDataQualityGateV1,
+        **values: object,
+    ) -> "GovernedAnalyticsQuerySpecV1":
+        values.pop("schema_version", None)
+        values.pop("content_hash", None)
+        values.pop("analysis_directive_ref", None)
+        for derived in (
+            "metric_definition_refs",
+            "dimension_definition_refs",
+            "time_role_definition_ref",
+            "status_policy_definition_refs",
+            "source_binding_refs",
+            "data_quality_gate_ref",
+        ):
+            values.pop(derived, None)
+        payload = _GovernedAnalyticsQuerySpecPayloadV1.model_validate(
+            {
+                **values,
+                "analysis_directive_ref": analysis_directive.to_ref(),
+                "metric_definition_refs": tuple(item.to_ref() for item in metric_definitions),
+                "dimension_definition_refs": tuple(item.to_ref() for item in dimension_definitions),
+                "time_role_definition_ref": time_role_definition.to_ref(),
+                "status_policy_definition_refs": tuple(
+                    item.to_ref() for item in status_policy_definitions
+                ),
+                "source_binding_refs": tuple(item.to_ref() for item in source_bindings),
+                "data_quality_gate_ref": data_quality_gate.to_ref(),
+            }
+        )
+        _require_directive_semantic_closure(payload, analysis_directive)
+        _require_resolved_artifacts(
+            payload,
+            metric_definitions=metric_definitions,
+            dimension_definitions=dimension_definitions,
+            time_role_definition=time_role_definition,
+            status_policy_definitions=status_policy_definitions,
+            source_bindings=source_bindings,
+            data_quality_gate=data_quality_gate,
+        )
+        return cls(**payload.model_dump(), content_hash=canonical_sha256(payload))
+
+    @model_validator(mode="after")
+    def _content_hash_is_valid(self) -> "GovernedAnalyticsQuerySpecV1":
+        payload = _GovernedAnalyticsQuerySpecPayloadV1(
+            **self.model_dump(exclude={"schema_version", "content_hash"})
+        )
+        if self.content_hash != canonical_sha256(payload):
+            raise ValueError("governed analytics query spec content hash mismatch")
+        return self
+
+    def to_ref(self) -> VersionedArtifactRefV1:
+        return VersionedArtifactRefV1(
+            artifact_id=self.spec_id,
+            artifact_schema_version=self.schema_version,
+            revision=self.revision,
+            artifact_hash=self.content_hash,
+        )
+
+    def matches_analysis_directive(self, directive: AnalysisDirectiveV2) -> bool:
+        try:
+            _require_directive_semantic_closure(self, directive)
+        except ValueError:
+            return False
+        return True
+
+    def require_analysis_directive(self, directive: AnalysisDirectiveV2) -> None:
+        """Resolve-and-verify hook for the Execution artifact resolver."""
+
+        _require_directive_semantic_closure(self, directive)
+
+    def is_same_or_narrower_retry_of(self, parent: "GovernedAnalyticsQuerySpecV1") -> bool:
+        """Pure, fail-closed retry comparison; unknown changes are never narrower."""
+
+        if self.revision != parent.revision + 1 or self.parent_spec_ref != parent.to_ref():
+            return False
+        invariant_pairs = (
+            (self.spec_id, parent.spec_id),
+            (self.analysis_directive_ref, parent.analysis_directive_ref),
+            (self.query_id, parent.query_id),
+            (self.query_version, parent.query_version),
+            (self.capability_id, parent.capability_id),
+            (self.metric_refs, parent.metric_refs),
+            (self.dimension_refs, parent.dimension_refs),
+            (self.time_role_ref, parent.time_role_ref),
+            (self.filter_policy_refs, parent.filter_policy_refs),
+            (self.metric_definition_refs, parent.metric_definition_refs),
+            (self.dimension_definition_refs, parent.dimension_definition_refs),
+            (self.time_role_definition_ref, parent.time_role_definition_ref),
+            (self.status_policy_definition_refs, parent.status_policy_definition_refs),
+            (self.data_quality_gate_ref, parent.data_quality_gate_ref),
+            (self.scope_grant_ref, parent.scope_grant_ref),
+            (self.expected_fact_grain, parent.expected_fact_grain),
+            (self.dedupe_key_refs, parent.dedupe_key_refs),
+            (self.result_schema_ref, parent.result_schema_ref),
+            (self.parameter_bindings_ref, parent.parameter_bindings_ref),
+            (self.cancellation_policy, parent.cancellation_policy),
+        )
+        if any(child != original for child, original in invariant_pairs):
+            return False
+        return (
+            _is_subset(self.source_binding_refs, parent.source_binding_refs)
+            and _is_subset(self.data_profile_refs, parent.data_profile_refs)
+            and _is_superset(self.row_policy_refs, parent.row_policy_refs)
+            and _is_superset(self.field_policy_refs, parent.field_policy_refs)
+            and self.budget.is_same_or_narrower_than(parent.budget)
+        )
+
+    def require_same_or_narrower_retry_of(
+        self,
+        parent: "GovernedAnalyticsQuerySpecV1",
+    ) -> None:
+        if not self.is_same_or_narrower_retry_of(parent):
+            raise ValueError("retry query spec must preserve or narrow every governed boundary")
+
+
+def _require_directive_semantic_closure(
+    spec: _GovernedAnalyticsQuerySpecPayloadV1,
+    directive: AnalysisDirectiveV2,
+) -> None:
+    if spec.analysis_directive_ref != directive.to_ref():
+        raise ValueError("query spec must bind the exact AnalysisDirectiveV2 artifact")
+    if spec.metric_refs != directive.metric_refs:
+        raise ValueError("query spec metric refs must exactly equal the Analysis directive")
+    if spec.dimension_refs != directive.dimension_refs:
+        raise ValueError("query spec dimension refs must exactly equal the Analysis directive")
+    if spec.time_role_ref != directive.time_role_ref:
+        raise ValueError("query spec time role must equal the Analysis directive")
+    if spec.filter_policy_refs != directive.filter_policy_refs:
+        raise ValueError("query spec filter policies must equal the Analysis directive")
+
+
+def _require_semantic_artifact_metadata(spec: _GovernedAnalyticsQuerySpecPayloadV1) -> None:
+    expected = (
+        (
+            spec.metric_definition_refs,
+            "metric",
+            tuple((x.metric_id, x.definition_version) for x in spec.metric_refs),
+        ),
+        (
+            spec.dimension_definition_refs,
+            "dimension",
+            tuple((x.dimension_id, x.definition_version) for x in spec.dimension_refs),
+        ),
+        (
+            spec.status_policy_definition_refs,
+            "status_policy",
+            tuple((x.status_policy_id, x.definition_version) for x in spec.filter_policy_refs),
+        ),
+    )
+    for refs, kind, logical in expected:
+        actual = tuple((x.semantic_id, x.definition_version) for x in refs)
+        if actual != logical or any(x.definition_kind != kind for x in refs):
+            raise ValueError(f"{kind} definition artifact refs do not match semantic refs")
+    time_ref = spec.time_role_definition_ref
+    if time_ref.definition_kind != "time_role" or (
+        time_ref.semantic_id,
+        time_ref.definition_version,
+    ) != (spec.time_role_ref.time_role_id, spec.time_role_ref.definition_version):
+        raise ValueError("time-role definition artifact ref does not match semantic ref")
+
+
+def _require_resolved_artifacts(
+    spec: _GovernedAnalyticsQuerySpecPayloadV1,
+    *,
+    metric_definitions: tuple[MetricDefinitionV2, ...],
+    dimension_definitions: tuple[DimensionDefinitionV2, ...],
+    time_role_definition: TimeRoleDefinitionV1,
+    status_policy_definitions: tuple[StatusPolicyDefinitionV1, ...],
+    source_bindings: tuple[SourceBindingV2, ...],
+    data_quality_gate: SalesLogisticsDataQualityGateV1,
+) -> None:
+    if tuple(item.to_ref() for item in metric_definitions) != spec.metric_definition_refs:
+        raise ValueError("resolved metric definitions mismatch QuerySpec")
+    if tuple(item.to_ref() for item in dimension_definitions) != spec.dimension_definition_refs:
+        raise ValueError("resolved dimension definitions mismatch QuerySpec")
+    if time_role_definition.to_ref() != spec.time_role_definition_ref:
+        raise ValueError("resolved time-role definition mismatch QuerySpec")
+    if (
+        tuple(item.to_ref() for item in status_policy_definitions)
+        != spec.status_policy_definition_refs
+    ):
+        raise ValueError("resolved status policies mismatch QuerySpec")
+    if tuple(item.to_ref() for item in source_bindings) != spec.source_binding_refs:
+        raise ValueError("resolved SourceBindings mismatch QuerySpec")
+    if any(item.status != "enabled" for item in source_bindings):
+        raise ValueError("analytics QuerySpec requires enabled owner-confirmed SourceBindings")
+    if {item.profile_ref for item in source_bindings} != set(spec.data_profile_refs):
+        raise ValueError("SourceBinding DataProfile refs mismatch QuerySpec")
+    if data_quality_gate.to_ref() != spec.data_quality_gate_ref:
+        raise ValueError("resolved data quality gate mismatch QuerySpec")
+    data_quality_gate.require_query_scope(
+        data_profile_refs=spec.data_profile_refs,
+        fact_grain=spec.expected_fact_grain,
+        dedupe_key_ids=tuple(item.logical_field_id for item in spec.dedupe_key_refs),
+    )
+
+
+def _unique_by_id(refs: Iterable[tuple[str, str]], label: str) -> None:
+    identifiers = tuple(identifier for identifier, _version in refs)
+    if len(identifiers) != len(set(identifiers)):
+        raise ValueError(f"query spec {label} must close each id to one version")
+
+
+def _unique_scalars(values: Iterable[str], label: str) -> None:
+    materialized = tuple(values)
+    if len(materialized) != len(set(materialized)):
+        raise ValueError(f"query spec {label} must be unique")
+
+
+def _unique_artifacts(values: Iterable[VersionedArtifactRefV1], label: str) -> None:
+    artifact_ids = tuple(value.artifact_id for value in values)
+    if len(artifact_ids) != len(set(artifact_ids)):
+        raise ValueError(f"query spec {label} must close each artifact id once")
+
+
+def _is_subset(child: Iterable[object], parent: Iterable[object]) -> bool:
+    return set(child) <= set(parent)
+
+
+def _is_superset(child: Iterable[object], parent: Iterable[object]) -> bool:
+    return set(child) >= set(parent)
