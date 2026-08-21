@@ -1,0 +1,418 @@
+"""Single-chain Analysis coordinator for the governed P0 monthly sales slice."""
+
+from __future__ import annotations
+
+from collections.abc import Iterable
+from datetime import date, datetime
+from typing import Protocol
+
+from app.domain.agent_run.analysis_candidates import (
+    AnalysisCandidateSetV2,
+    CandidateFactV2,
+)
+from app.domain.agent_run.analysis_input_v2 import AnalysisInputV2
+from app.domain.agent_run.analysis_output import AnalysisLimitationV1, VerifiedDataColumnV1
+from app.domain.agent_run.analysis_output_v2 import (
+    AnalysisOutputEnvelopeV2,
+    VerifiedDataCellV2,
+    VerifiedDataRowV2,
+    VerifiedDataViewV2,
+)
+from app.domain.agent_run.analysis_verification import (
+    AnalysisSnapshotBuildResultV3,
+    AnalysisVerificationResultV3,
+)
+from app.domain.agent_run.claims_v3 import VerifiedAnalysisSnapshotV3
+from app.domain.agent_run.evidence_v2 import GovernedEvidenceItemV2
+from app.domain.agent_run.governed_analytics_policy import (
+    P0_SALES_DIMENSION_IDS,
+    P0_SALES_METRIC_IDS,
+)
+from app.domain.query_routing.hashing import canonical_sha256
+
+_SALES_MONTH = "sales_month"
+_MISSING_OBSERVATION = "ANALYSIS_OBSERVATION_VALUE_MISSING"
+
+__all__ = ["GovernedSalesAnalysisCoordinator"]
+
+
+class _AnalysisStrategyV2(Protocol):
+    def propose_v2(self, analysis_input: AnalysisInputV2) -> AnalysisCandidateSetV2: ...
+
+
+class _ClaimVerifierV2(Protocol):
+    def verify_v2(
+        self,
+        analysis_input: AnalysisInputV2,
+        candidates: AnalysisCandidateSetV2,
+    ) -> AnalysisVerificationResultV3: ...
+
+
+class _SnapshotBuilderV3(Protocol):
+    def build_v3(
+        self,
+        analysis_input: AnalysisInputV2,
+        candidates: AnalysisCandidateSetV2,
+        verification: AnalysisVerificationResultV3,
+    ) -> AnalysisSnapshotBuildResultV3: ...
+
+
+class GovernedSalesAnalysisCoordinator:
+    """Close one Evidence-bound P0 input into the existing Analysis output contract."""
+
+    def __init__(
+        self,
+        *,
+        strategy: _AnalysisStrategyV2,
+        verifier: _ClaimVerifierV2,
+        snapshot_builder: _SnapshotBuilderV3,
+    ) -> None:
+        self._strategy = strategy
+        self._verifier = verifier
+        self._snapshot_builder = snapshot_builder
+
+    def analyze(
+        self,
+        analysis_input: AnalysisInputV2,
+        *,
+        produced_at: datetime,
+    ) -> AnalysisOutputEnvelopeV2:
+        if produced_at.tzinfo is None or produced_at.utcoffset() is None:
+            raise ValueError("Analysis output produced_at must be timezone-aware")
+        if produced_at < analysis_input.handoff_at:
+            raise ValueError("Analysis output cannot predate the Analysis handoff")
+        if not (
+            analysis_input.scope_grant_ref.issued_at
+            <= produced_at
+            < analysis_input.scope_grant_ref.expires_at
+        ):
+            raise ValueError("Analysis output requires an active ScopeGrant")
+
+        candidates = self._strategy.propose_v2(analysis_input)
+        verification = self._verifier.verify_v2(analysis_input, candidates)
+        snapshot_result = self._snapshot_builder.build_v3(
+            analysis_input,
+            candidates,
+            verification,
+        )
+        if snapshot_result.verification_result_ref != verification.to_ref():
+            raise ValueError("Analysis Snapshot result does not bind the supplied Verification")
+        if snapshot_result.outcome != "built":
+            return _terminal_output(
+                analysis_input,
+                candidates,
+                verification,
+                snapshot_result,
+                produced_at=produced_at,
+            )
+
+        snapshot = snapshot_result.snapshot
+        if snapshot is None:
+            raise ValueError("built Analysis Snapshot result requires a Snapshot")
+        if snapshot.analysis_input_ref != analysis_input.to_ref():
+            raise ValueError("Analysis Snapshot input ref does not match the coordinator input")
+        if snapshot.candidate_set.to_ref() != candidates.to_ref():
+            raise ValueError("Analysis Snapshot Candidate Set does not match the proposed artifact")
+        if snapshot.verification_result_ref != verification.to_ref():
+            raise ValueError("Analysis Snapshot does not bind the supplied Verification")
+        data_view = _build_monthly_sales_view(snapshot)
+        limitations = _build_limitations(snapshot, data_view)
+        limited = bool(limitations)
+        identity = {
+            "analysis_input_ref": analysis_input.to_ref().model_dump(mode="json"),
+            "candidate_set_ref": candidates.to_ref().model_dump(mode="json"),
+            "verification_ref": verification.to_ref().model_dump(mode="json"),
+            "snapshot_ref": snapshot.to_ref().model_dump(mode="json"),
+            "data_view_hash": data_view.content_hash,
+            "produced_at": produced_at.isoformat(),
+        }
+        return AnalysisOutputEnvelopeV2.create_from_verified_snapshot(
+            verified_snapshot=snapshot,
+            analysis_output_id=_stable_id("analysis-output", identity),
+            revision=1,
+            outcome="deliverable_with_limitations" if limited else "deliverable",
+            verified_data_views=(data_view,),
+            limitations=limitations,
+            reason_codes=(
+                "ANALYSIS_V2_OUTPUT_VERIFIED_WITH_LIMITATIONS"
+                if limited
+                else "ANALYSIS_V2_OUTPUT_VERIFIED",
+            ),
+            produced_at=produced_at,
+        )
+
+
+def _terminal_output(
+    analysis_input: AnalysisInputV2,
+    candidates: AnalysisCandidateSetV2,
+    verification: AnalysisVerificationResultV3,
+    snapshot_result: AnalysisSnapshotBuildResultV3,
+    *,
+    produced_at: datetime,
+) -> AnalysisOutputEnvelopeV2:
+    if snapshot_result.snapshot is not None:
+        raise ValueError("terminal Analysis Snapshot result cannot carry a Snapshot")
+    outcome = "not_ready" if snapshot_result.outcome == "not_ready" else "refused"
+    reason_codes = tuple(dict.fromkeys(snapshot_result.reason_codes))
+    identity = {
+        "analysis_input_ref": analysis_input.to_ref().model_dump(mode="json"),
+        "candidate_set_ref": candidates.to_ref().model_dump(mode="json"),
+        "verification_ref": verification.to_ref().model_dump(mode="json"),
+        "snapshot_build_hash": snapshot_result.build_result_hash,
+        "outcome": outcome,
+        "produced_at": produced_at.isoformat(),
+    }
+    return AnalysisOutputEnvelopeV2.create(
+        analysis_output_id=_stable_id("analysis-output", identity),
+        revision=1,
+        request_ref=analysis_input.request_ref,
+        plan_ref=analysis_input.plan_ref,
+        scope_grant_ref=analysis_input.scope_grant_ref,
+        runtime_ref=analysis_input.runtime_lineage_ref,
+        outcome=outcome,
+        reason_codes=reason_codes,
+        produced_at=produced_at,
+    )
+
+
+def _build_monthly_sales_view(snapshot: VerifiedAnalysisSnapshotV3) -> VerifiedDataViewV2:
+    analysis_input = snapshot.analysis_input
+    metric_versions = {
+        item.metric_id: item.definition_version for item in analysis_input.directive.metric_refs
+    }
+    dimension_versions = {
+        item.dimension_id: item.definition_version
+        for item in analysis_input.directive.dimension_refs
+    }
+    if tuple(metric_versions) != P0_SALES_METRIC_IDS:
+        raise ValueError("Analysis output requires the exact P0 sales metric set and order")
+    if tuple(dimension_versions) != P0_SALES_DIMENSION_IDS:
+        raise ValueError("Analysis output requires the exact P0 sales dimension set")
+    if len(analysis_input.directive.subject_refs) != 1:
+        raise ValueError("the P0 monthly sales view requires one governed subject")
+    subject_ref = analysis_input.directive.subject_refs[0]
+
+    facts_by_evidence = {
+        item.evidence_ref.evidence_id: item for item in snapshot.candidate_set.facts
+    }
+    verified_claim_ids = {item.claim_id for item in snapshot.verified_claims}
+    months: dict[
+        str,
+        dict[str, tuple[GovernedEvidenceItemV2, CandidateFactV2 | None]],
+    ] = {}
+    month_periods: dict[str, tuple[date, date]] = {}
+    for evidence in analysis_input.evidence.items:
+        if evidence.candidate.subject_refs != (subject_ref,):
+            raise ValueError("P0 monthly Evidence must bind the governed sales subject")
+        observation = evidence.candidate.content.observation
+        metric_id = observation.metric_id
+        if metric_id not in metric_versions:
+            raise ValueError("Analysis Evidence contains a metric outside the P0 output scope")
+        if observation.metric_definition_version != metric_versions[metric_id]:
+            raise ValueError("Analysis Evidence metric version does not match the Directive")
+        coordinates = tuple(
+            item
+            for item in observation.dimension_coordinates
+            if item.dimension_id == _SALES_MONTH
+            and item.dimension_definition_version == dimension_versions[_SALES_MONTH]
+        )
+        if len(coordinates) != 1:
+            raise ValueError("each P0 observation requires one exact sales_month coordinate")
+        month = coordinates[0].coordinate_value
+        period = (observation.period_start, observation.period_end)
+        if month in month_periods and month_periods[month] != period:
+            raise ValueError("one sales_month coordinate cannot describe multiple periods")
+        month_periods[month] = period
+        slots = months.setdefault(month, {})
+        if metric_id in slots:
+            raise ValueError("P0 monthly output cannot contain duplicate metric observations")
+        fact = facts_by_evidence.get(evidence.evidence_id)
+        if observation.null_state == "present":
+            if fact is None or fact.claim_id not in verified_claim_ids:
+                raise ValueError("present P0 observation requires one verified fact")
+        elif fact is not None:
+            raise ValueError("non-present P0 observation cannot carry a verified fact")
+        slots[metric_id] = (evidence, fact)
+
+    if not months:
+        raise ValueError("P0 monthly output requires governed observations")
+    expected_metrics = set(P0_SALES_METRIC_IDS)
+    if any(set(slots) != expected_metrics for slots in months.values()):
+        raise ValueError("each sales_month row requires exactly the six P0 metrics")
+
+    columns = (
+        VerifiedDataColumnV1(
+            column_id=_SALES_MONTH,
+            semantic_field_id=_SALES_MONTH,
+            label_key=f"dimension.{_SALES_MONTH}",
+            value_type="string",
+            unit=None,
+            sensitivity="internal",
+        ),
+        *(
+            VerifiedDataColumnV1(
+                column_id=metric_id,
+                semantic_field_id=metric_id,
+                label_key=f"metric.{metric_id}",
+                value_type="decimal",
+                unit=_metric_unit(months, metric_id),
+                sensitivity="internal",
+            )
+            for metric_id in P0_SALES_METRIC_IDS
+        ),
+    )
+    rows = tuple(
+        _build_month_row(
+            month,
+            months[month],
+            month_periods[month],
+            dimension_version=dimension_versions[_SALES_MONTH],
+            subject_ref=subject_ref,
+        )
+        for month in sorted(months, key=lambda value: (month_periods[value][0], value))
+    )
+    identity = {
+        "snapshot_ref": snapshot.to_ref().model_dump(mode="json"),
+        "months": tuple(month for month in sorted(months)),
+        "metric_ids": P0_SALES_METRIC_IDS,
+    }
+    return VerifiedDataViewV2.create(
+        data_view_id=_stable_id("analysis-data-view", identity),
+        kind="time_series",
+        title_key="analysis.p0_monthly_sales",
+        subject_refs=(subject_ref,),
+        columns=columns,
+        rows=rows,
+    )
+
+
+def _build_month_row(
+    month: str,
+    slots: dict[str, tuple[GovernedEvidenceItemV2, CandidateFactV2 | None]],
+    period: tuple[date, date],
+    *,
+    dimension_version: str,
+    subject_ref: str,
+) -> VerifiedDataRowV2:
+    period_start, period_end = period
+    month_evidence_ids = tuple(slots[metric_id][0].evidence_id for metric_id in P0_SALES_METRIC_IDS)
+    cells: list[VerifiedDataCellV2] = [
+        VerifiedDataCellV2(
+            column_id=_SALES_MONTH,
+            value_type="string",
+            value=month,
+            status="supported",
+            evidence_ids=month_evidence_ids,
+            dimension_id=_SALES_MONTH,
+            dimension_definition_version=dimension_version,
+            period_start=period_start,
+            period_end=period_end,
+        )
+    ]
+    for metric_id in P0_SALES_METRIC_IDS:
+        evidence, fact = slots[metric_id]
+        observation = evidence.candidate.content.observation
+        if fact is None:
+            cells.append(
+                VerifiedDataCellV2(
+                    column_id=metric_id,
+                    value_type="decimal",
+                    status="missing",
+                    metric_id=metric_id,
+                    metric_definition_version=observation.metric_definition_version,
+                    period_start=observation.period_start,
+                    period_end=observation.period_end,
+                    reason_code=_MISSING_OBSERVATION,
+                )
+            )
+            continue
+        cells.append(
+            VerifiedDataCellV2(
+                column_id=metric_id,
+                value_type="decimal",
+                value=fact.value_decimal,
+                status="supported",
+                evidence_ids=(fact.evidence_ref.evidence_id,),
+                metric_id=fact.metric_id,
+                metric_definition_version=fact.metric_definition_version,
+                period_start=fact.period_start,
+                period_end=fact.period_end,
+            )
+        )
+    return VerifiedDataRowV2(
+        row_id=_stable_id(
+            "analysis-data-row",
+            {
+                "sales_month": month,
+                "period_start": period_start.isoformat(),
+                "period_end": period_end.isoformat(),
+            },
+        ),
+        subject_ref=subject_ref,
+        cells=tuple(cells),
+    )
+
+
+def _metric_unit(
+    months: dict[
+        str,
+        dict[str, tuple[GovernedEvidenceItemV2, CandidateFactV2 | None]],
+    ],
+    metric_id: str,
+) -> str:
+    units = {
+        slots[metric_id][0].candidate.content.observation.unit_code for slots in months.values()
+    }
+    if len(units) != 1:
+        raise ValueError("one P0 metric column cannot mix units across months")
+    return next(iter(units))
+
+
+def _build_limitations(
+    snapshot: VerifiedAnalysisSnapshotV3,
+    data_view: VerifiedDataViewV2,
+) -> tuple[AnalysisLimitationV1, ...]:
+    facts = snapshot.candidate_set.facts
+    evidence_items = snapshot.analysis_input.evidence.items
+    limitations = []
+    for code in snapshot.limitations:
+        related_facts = tuple(item for item in facts if code in item.limitation_codes)
+        evidence_ids = {item.evidence_ref.evidence_id for item in related_facts}
+        for evidence in evidence_items:
+            observation = evidence.candidate.content.observation
+            upstream_codes = {
+                *evidence.candidate.warning_codes,
+                *evidence.candidate.limitation_codes,
+                *evidence.admission_limitation_codes,
+                *observation.limitation_codes,
+            }
+            if code in upstream_codes or (
+                code == _MISSING_OBSERVATION and observation.null_state != "present"
+            ):
+                evidence_ids.add(evidence.evidence_id)
+        limitations.append(
+            AnalysisLimitationV1(
+                limitation_id=_stable_id(
+                    "analysis-limitation",
+                    {"snapshot_ref": snapshot.to_ref().model_dump(mode="json"), "code": code},
+                ),
+                code=code,
+                message=code,
+                severity="warning",
+                related_claim_ids=_bounded_complete_refs(item.claim_id for item in related_facts),
+                related_data_view_ids=(data_view.data_view_id,),
+                evidence_ids=_bounded_complete_refs(evidence_ids),
+            )
+        )
+    return tuple(limitations)
+
+
+def _stable_id(prefix: str, value: object) -> str:
+    return f"{prefix}-{canonical_sha256(value)[:24]}"
+
+
+def _bounded_complete_refs(values: Iterable[str]) -> tuple[str, ...]:
+    """Keep a complete bounded relation or defer its full closure to the Snapshot."""
+
+    resolved = tuple(sorted(set(values)))
+    return resolved if len(resolved) <= 256 else ()
