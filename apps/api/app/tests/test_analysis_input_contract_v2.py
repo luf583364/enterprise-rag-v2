@@ -7,6 +7,7 @@ from app.domain.agent_run.analysis import AnalysisBudget
 from app.domain.agent_run.analysis_input_v2 import (
     AnalysisInputConflictV2,
     AnalysisInputV2,
+    _require_metric_analysis_eligibility,
 )
 from app.domain.agent_run.evidence_v2 import (
     BoundedEvidenceDeltaV2,
@@ -14,6 +15,16 @@ from app.domain.agent_run.evidence_v2 import (
 )
 from app.domain.agent_run.state import NextAction
 from app.domain.agent_run.versioned_refs import VersionedArtifactRefV1
+from app.domain.analytics.metric_registry import (
+    CARRIER_FREIGHT_RAW_V1,
+    FULFILLMENT_RATIO_V1,
+    LOCKED_SALES_ACTUAL_PAYABLE_TOTAL_V1,
+    LOCKED_SALES_AMOUNT_TOTAL_V1,
+    SALES_ACTUAL_PAYABLE_TOTAL_V1,
+    SALES_AMOUNT_TOTAL_V1,
+    SALES_QUANTITY_TOTAL_V1,
+    SOURCE_CURRENCY_UNCONFIRMED_LIMITATION,
+)
 from app.domain.query_routing.analysis_directive_v2 import (
     AnalysisDirectiveV2,
     DimensionRefV2,
@@ -25,6 +36,77 @@ from app.tests.test_evidence_bundle_contract_v2 import _bundle as _base_bundle
 from app.tests.test_execution_result_contract_v2 import _directive as _base_directive
 
 HANDOFF_AT = datetime(2026, 8, 21, 9, 2, tzinfo=UTC)
+
+
+@pytest.mark.parametrize(
+    "definition",
+    (
+        SALES_AMOUNT_TOTAL_V1,
+        SALES_ACTUAL_PAYABLE_TOTAL_V1,
+        LOCKED_SALES_AMOUNT_TOTAL_V1,
+        LOCKED_SALES_ACTUAL_PAYABLE_TOTAL_V1,
+    ),
+)
+def test_owner_approved_amount_metric_can_enter_only_limited_analysis(definition) -> None:
+    limitations = {SOURCE_CURRENCY_UNCONFIRMED_LIMITATION}
+
+    _require_metric_analysis_eligibility(
+        definition,
+        handoff_mode="limited",
+        sufficiency_outcome="stop_with_limitations",
+        upstream_limitations=limitations,
+        analysis_limitations=limitations,
+    )
+
+
+@pytest.mark.parametrize(
+    "definition",
+    (SALES_QUANTITY_TOTAL_V1, CARRIER_FREIGHT_RAW_V1, FULFILLMENT_RATIO_V1),
+)
+def test_disabled_quantity_freight_and_fulfillment_metrics_stay_rejected(definition) -> None:
+    with pytest.raises(ValueError, match="cannot enter Analysis"):
+        _require_metric_analysis_eligibility(
+            definition,
+            handoff_mode="limited",
+            sufficiency_outcome="stop_with_limitations",
+            upstream_limitations=set(definition.limitation_codes),
+            analysis_limitations=set(definition.limitation_codes),
+        )
+
+
+@pytest.mark.parametrize(
+    ("handoff_mode", "outcome", "upstream", "limitations"),
+    (
+        (
+            "full",
+            "stop_with_limitations",
+            {SOURCE_CURRENCY_UNCONFIRMED_LIMITATION},
+            {SOURCE_CURRENCY_UNCONFIRMED_LIMITATION},
+        ),
+        (
+            "limited",
+            "sufficient",
+            {SOURCE_CURRENCY_UNCONFIRMED_LIMITATION},
+            {SOURCE_CURRENCY_UNCONFIRMED_LIMITATION},
+        ),
+        ("limited", "stop_with_limitations", set(), {SOURCE_CURRENCY_UNCONFIRMED_LIMITATION}),
+        ("limited", "stop_with_limitations", {SOURCE_CURRENCY_UNCONFIRMED_LIMITATION}, set()),
+    ),
+)
+def test_unconfirmed_amount_metric_rejects_nonlimited_or_missing_limitation_closure(
+    handoff_mode: str,
+    outcome: str,
+    upstream: set[str],
+    limitations: set[str],
+) -> None:
+    with pytest.raises(ValueError, match="owner-approved limited handoff"):
+        _require_metric_analysis_eligibility(
+            SALES_AMOUNT_TOTAL_V1,
+            handoff_mode=handoff_mode,
+            sufficiency_outcome=outcome,
+            upstream_limitations=upstream,
+            analysis_limitations=limitations,
+        )
 
 
 def _legacy_directive(**updates: object) -> AnalysisDirectiveV2:

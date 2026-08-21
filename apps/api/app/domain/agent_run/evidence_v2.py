@@ -41,7 +41,7 @@ from app.domain.query_routing.analysis_directive_v2 import (
     FilterPolicyRefV2,
     TimeRoleRefV2,
 )
-from app.domain.analytics.sales_model import LogicalFieldRefV1
+from app.domain.analytics.sales_model import LogicalFieldRefV1, MetricDefinitionV2
 from app.domain.analytics.data_quality import SalesLogisticsDataQualityGateRefV1
 from app.domain.query_routing.hashing import canonical_sha256
 from app.domain.query_routing.query_envelope import ContractId, ContractModel, NonEmptyStr
@@ -457,6 +457,7 @@ class GovernedEvidenceBundleV2(ContractModel):
         )
         evidence_by_id = {item.evidence_id: item for item in self.items}
         query_specs_by_ref = {item.to_ref(): item for item in self.query_specs}
+        metric_definitions: dict[tuple[VersionedArtifactRefV1, str, str], MetricDefinitionV2] = {}
         for spec in self.query_specs:
             if spec.analysis_directive_ref != self.directive_ref:
                 raise ValueError("Evidence QuerySpec Directive ref mismatch")
@@ -511,11 +512,28 @@ class GovernedEvidenceBundleV2(ContractModel):
                 raise ValueError("Evidence item requirement does not resolve in Bundle coverage")
             if candidate.content.semantic_closure.query_spec_ref not in query_specs_by_ref:
                 raise ValueError("Evidence item QuerySpec does not resolve in Bundle")
+            for definition in candidate.content.semantic_closure.metric_definitions:
+                key = (
+                    candidate.content.semantic_closure.query_spec_ref,
+                    definition.metric_id,
+                    definition.definition_version,
+                )
+                existing = metric_definitions.get(key)
+                if existing is not None and existing != definition:
+                    raise ValueError("Evidence metric definitions conflict inside Bundle")
+                metric_definitions[key] = definition
         for coverage in self.requirement_coverage:
             spec = query_specs_by_ref.get(coverage.source_query_ref)
             if spec is None:
                 raise ValueError("Evidence coverage QuerySpec ref does not resolve")
-            _require_coverage_query_spec_closure(coverage, spec)
+            definition = metric_definitions.get(
+                (
+                    coverage.source_query_ref,
+                    coverage.metric_id,
+                    coverage.metric_definition_version,
+                )
+            )
+            _require_coverage_query_spec_closure(coverage, spec, definition)
             all_refs = (
                 set(coverage.matching_item_ids)
                 | set(coverage.qualified_item_ids)
@@ -826,8 +844,8 @@ def _content_matches_requirement(
                 coverage.required_time_role_ref.time_role_id,
                 coverage.required_time_role_ref.definition_version,
             ),
-            observation.period_start == coverage.required_period_start,
-            observation.period_end == coverage.required_period_end,
+            observation.period_start >= coverage.required_period_start,
+            observation.period_end <= coverage.required_period_end,
             observation.timezone == coverage.required_timezone,
             set(observation.filter_policy_refs) == set(coverage.required_filter_policy_refs),
             observation.unit_code == coverage.required_unit_code,
@@ -848,6 +866,7 @@ def _batch_ref(batch: ExecutionResultBatchV2) -> VersionedArtifactRefV1:
 def _require_coverage_query_spec_closure(
     coverage: RequirementCoverageV2,
     spec: GovernedAnalyticsQuerySpecV1,
+    metric_definition: MetricDefinitionV2 | None,
 ) -> None:
     if coverage.data_quality_gate_ref != spec.data_quality_gate_ref:
         raise ValueError("Evidence coverage data quality gate must derive from QuerySpec")
@@ -859,8 +878,11 @@ def _require_coverage_query_spec_closure(
         raise ValueError("Evidence coverage dimensions must derive from QuerySpec")
     if coverage.required_time_role_ref != spec.time_role_ref:
         raise ValueError("Evidence coverage time role must derive from QuerySpec")
-    if set(coverage.required_filter_policy_refs) != set(spec.filter_policy_refs):
+    coverage_filters = set(coverage.required_filter_policy_refs)
+    if not coverage_filters or not coverage_filters <= set(spec.filter_policy_refs):
         raise ValueError("Evidence coverage status policies must derive from QuerySpec")
+    if metric_definition is None or coverage_filters != set(metric_definition.status_policy_refs):
+        raise ValueError("Evidence coverage status policies must match metric definition")
     if coverage.required_fact_grain != spec.expected_fact_grain:
         raise ValueError("Evidence coverage grain must derive from QuerySpec")
     if coverage.required_dedupe_key_refs != spec.dedupe_key_refs:

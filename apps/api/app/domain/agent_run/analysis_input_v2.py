@@ -36,6 +36,19 @@ from app.domain.query_routing.query_envelope import ContractId, ContractModel, N
 ANALYSIS_INPUT_V2_SCHEMA_VERSION = "analysis-input.v2"
 ANALYSIS_INPUT_CONFLICT_V2_SCHEMA_VERSION = "analysis-input-conflict.v2"
 
+# Owner-approved P0 exception.  These are order-head amount observations whose
+# source-system currency semantics are explicitly unresolved.  Keeping this
+# allowlist local to the Analysis ingress prevents a future limited metric from
+# being admitted merely because it also says UNCONFIRMED.
+_LIMITED_UNCONFIRMED_AMOUNT_METRIC_IDS = frozenset(
+    {
+        "sales_amount_total",
+        "sales_actual_payable_total",
+        "locked_sales_amount_total",
+        "locked_sales_actual_payable_total",
+    }
+)
+
 
 class AnalysisInputConflictV2(ContractModel):
     """A retained Evidence conflict; Analysis may limit claims but not erase it."""
@@ -196,7 +209,8 @@ class _AnalysisInputPayloadV2(ContractModel):
                 raise ValueError("Analysis dimension closure mismatch")
             if coverage.required_time_role_ref != self.directive.time_role_ref:
                 raise ValueError("Analysis time-role closure mismatch")
-            if set(coverage.required_filter_policy_refs) != directive_filters:
+            coverage_filters = set(coverage.required_filter_policy_refs)
+            if not coverage_filters or not coverage_filters <= directive_filters:
                 raise ValueError("Analysis filter-policy closure mismatch")
             if not coverage.required_fact_grain or not coverage.required_dedupe_key_refs:
                 raise ValueError("Analysis grain/dedupe closure is incomplete")
@@ -259,10 +273,7 @@ class _AnalysisInputPayloadV2(ContractModel):
         if set(time_role_definitions) != {directive_time_role}:
             raise ValueError("Analysis resolved time-role definition is incomplete")
         for definition in metric_definitions.values():
-            if definition.availability in {"disabled", "pending_owner_confirmation"}:
-                raise ValueError("disabled or unconfirmed metric cannot enter Analysis")
-            if definition.unit_semantics_status == "UNCONFIRMED":
-                raise ValueError("disabled or unconfirmed metric cannot enter Analysis")
+            self._require_metric_is_analysis_eligible(definition)
             self._require_explicit_limited_semantics(
                 definition.availability,
                 definition.limitation_codes,
@@ -284,6 +295,18 @@ class _AnalysisInputPayloadV2(ContractModel):
                 definition.limitation_codes,
                 "time role",
             )
+
+    def _require_metric_is_analysis_eligible(self, definition: MetricDefinitionV2) -> None:
+        _require_metric_analysis_eligibility(
+            definition,
+            handoff_mode=self.handoff_mode,
+            sufficiency_outcome=self.sufficiency_decision.outcome,
+            upstream_limitations=_upstream_limitation_codes(
+                self.evidence,
+                self.sufficiency_decision,
+            ),
+            analysis_limitations=set(self.limitations),
+        )
 
     def _require_explicit_limited_semantics(
         self,
@@ -367,6 +390,37 @@ def _upstream_limitation_codes(
         codes.update(item.admission_limitation_codes)
         codes.update(item.candidate.content.observation.limitation_codes)
     return codes
+
+
+def _require_metric_analysis_eligibility(
+    definition: MetricDefinitionV2,
+    *,
+    handoff_mode: AnalysisHandoffMode,
+    sufficiency_outcome: str,
+    upstream_limitations: set[str],
+    analysis_limitations: set[str],
+) -> None:
+    """Fail closed except for the four owner-approved limited amount metrics."""
+
+    if definition.availability in {"disabled", "pending_owner_confirmation"}:
+        raise ValueError("disabled or unconfirmed metric cannot enter Analysis")
+    if definition.unit_semantics_status != "UNCONFIRMED":
+        return
+    metric_limitations = set(definition.limitation_codes)
+    if (
+        definition.metric_id not in _LIMITED_UNCONFIRMED_AMOUNT_METRIC_IDS
+        or definition.availability != "limited"
+        or definition.formula is not None
+        or handoff_mode != "limited"
+        or sufficiency_outcome != "stop_with_limitations"
+        or not metric_limitations
+        or not metric_limitations <= upstream_limitations
+        or not metric_limitations <= analysis_limitations
+    ):
+        raise ValueError(
+            "UNCONFIRMED metric requires the owner-approved limited handoff "
+            "with every semantic limitation preserved"
+        )
 
 
 def _assert_unique(values: object, label: str) -> None:

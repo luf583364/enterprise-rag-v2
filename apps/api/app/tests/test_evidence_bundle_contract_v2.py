@@ -13,6 +13,7 @@ from app.domain.agent_run.evidence_v2 import (
     GovernedEvidenceBundleV2,
     GovernedEvidenceItemV2,
     RequirementCoverageV2,
+    _require_coverage_query_spec_closure,
 )
 from app.domain.agent_run.execution_result import RequirementBinding
 from app.domain.agent_run.execution_result_v2 import AnalyticsDataViewPayloadV1
@@ -27,6 +28,7 @@ from app.domain.query_routing.hashing import canonical_sha256
 from app.tests.test_execution_result_contract_v2 import (
     _batch,
     _field,
+    _metric_definition,
     _query_spec,
     _raw_observation,
     _result,
@@ -264,6 +266,22 @@ def test_requirement_coverage_is_derived_from_query_spec_not_freely_declared(
 ) -> None:
     with pytest.raises(ValidationError, match=message):
         _bundle(coverage=_coverage(**updates))
+
+
+def test_requirement_coverage_status_policy_must_match_resolved_metric_definition() -> None:
+    definition = _metric_definition().model_copy(
+        update={
+            "status_policy_refs": (
+                FilterPolicyRefV2(
+                    filter_policy_id="another_authorized_policy",
+                    definition_version="v1",
+                ),
+            )
+        }
+    )
+
+    with pytest.raises(ValueError, match="match metric definition"):
+        _require_coverage_query_spec_closure(_coverage(), _query_spec(), definition)
 
 
 def test_bundle_rejects_duplicate_canonical_candidate_identity() -> None:
