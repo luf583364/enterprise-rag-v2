@@ -275,38 +275,10 @@ class GovernedAnalyticsQuerySpecV1(_GovernedAnalyticsQuerySpecPayloadV1):
     def is_same_or_narrower_retry_of(self, parent: "GovernedAnalyticsQuerySpecV1") -> bool:
         """Pure, fail-closed retry comparison; unknown changes are never narrower."""
 
-        if self.revision != parent.revision + 1 or self.parent_spec_ref != parent.to_ref():
-            return False
-        invariant_pairs = (
-            (self.spec_id, parent.spec_id),
-            (self.analysis_directive_ref, parent.analysis_directive_ref),
-            (self.query_id, parent.query_id),
-            (self.query_version, parent.query_version),
-            (self.capability_id, parent.capability_id),
-            (self.metric_refs, parent.metric_refs),
-            (self.dimension_refs, parent.dimension_refs),
-            (self.time_role_ref, parent.time_role_ref),
-            (self.filter_policy_refs, parent.filter_policy_refs),
-            (self.metric_definition_refs, parent.metric_definition_refs),
-            (self.dimension_definition_refs, parent.dimension_definition_refs),
-            (self.time_role_definition_ref, parent.time_role_definition_ref),
-            (self.status_policy_definition_refs, parent.status_policy_definition_refs),
-            (self.data_quality_gate_ref, parent.data_quality_gate_ref),
-            (self.scope_grant_ref, parent.scope_grant_ref),
-            (self.expected_fact_grain, parent.expected_fact_grain),
-            (self.dedupe_key_refs, parent.dedupe_key_refs),
-            (self.result_schema_ref, parent.result_schema_ref),
-            (self.parameter_bindings_ref, parent.parameter_bindings_ref),
-            (self.cancellation_policy, parent.cancellation_policy),
-        )
-        if any(child != original for child, original in invariant_pairs):
-            return False
-        return (
-            _is_subset(self.source_binding_refs, parent.source_binding_refs)
-            and _is_subset(self.data_profile_refs, parent.data_profile_refs)
-            and _is_superset(self.row_policy_refs, parent.row_policy_refs)
-            and _is_superset(self.field_policy_refs, parent.field_policy_refs)
-            and self.budget.is_same_or_narrower_than(parent.budget)
+        return _is_same_or_narrower_retry(
+            self,
+            parent,
+            expected_scope_grant_ref=parent.scope_grant_ref,
         )
 
     def require_same_or_narrower_retry_of(
@@ -315,6 +287,21 @@ class GovernedAnalyticsQuerySpecV1(_GovernedAnalyticsQuerySpecPayloadV1):
     ) -> None:
         if not self.is_same_or_narrower_retry_of(parent):
             raise ValueError("retry query spec must preserve or narrow every governed boundary")
+
+    def require_same_or_narrower_retry_of_v2(
+        self,
+        parent: "GovernedAnalyticsQuerySpecV1",
+        *,
+        current_scope_grant_ref: ScopeGrantRef,
+    ) -> None:
+        """V2 retry permits only the exact, separately-validated child Grant ref."""
+
+        if not _is_same_or_narrower_retry(
+            self,
+            parent,
+            expected_scope_grant_ref=current_scope_grant_ref,
+        ):
+            raise ValueError("V2 retry query spec must preserve or narrow every governed boundary")
 
 
 def _require_directive_semantic_closure(
@@ -423,3 +410,44 @@ def _is_subset(child: Iterable[object], parent: Iterable[object]) -> bool:
 
 def _is_superset(child: Iterable[object], parent: Iterable[object]) -> bool:
     return set(child) >= set(parent)
+
+
+def _is_same_or_narrower_retry(
+    child: GovernedAnalyticsQuerySpecV1,
+    parent: GovernedAnalyticsQuerySpecV1,
+    *,
+    expected_scope_grant_ref: ScopeGrantRef,
+) -> bool:
+    if child.revision != parent.revision + 1 or child.parent_spec_ref != parent.to_ref():
+        return False
+    invariant_pairs = (
+        (child.spec_id, parent.spec_id),
+        (child.analysis_directive_ref, parent.analysis_directive_ref),
+        (child.query_id, parent.query_id),
+        (child.query_version, parent.query_version),
+        (child.capability_id, parent.capability_id),
+        (child.metric_refs, parent.metric_refs),
+        (child.dimension_refs, parent.dimension_refs),
+        (child.time_role_ref, parent.time_role_ref),
+        (child.filter_policy_refs, parent.filter_policy_refs),
+        (child.metric_definition_refs, parent.metric_definition_refs),
+        (child.dimension_definition_refs, parent.dimension_definition_refs),
+        (child.time_role_definition_ref, parent.time_role_definition_ref),
+        (child.status_policy_definition_refs, parent.status_policy_definition_refs),
+        (child.data_quality_gate_ref, parent.data_quality_gate_ref),
+        (child.scope_grant_ref, expected_scope_grant_ref),
+        (child.expected_fact_grain, parent.expected_fact_grain),
+        (child.dedupe_key_refs, parent.dedupe_key_refs),
+        (child.result_schema_ref, parent.result_schema_ref),
+        (child.parameter_bindings_ref, parent.parameter_bindings_ref),
+        (child.cancellation_policy, parent.cancellation_policy),
+    )
+    if any(current != expected for current, expected in invariant_pairs):
+        return False
+    return (
+        _is_subset(child.source_binding_refs, parent.source_binding_refs)
+        and _is_subset(child.data_profile_refs, parent.data_profile_refs)
+        and _is_superset(child.row_policy_refs, parent.row_policy_refs)
+        and _is_superset(child.field_policy_refs, parent.field_policy_refs)
+        and child.budget.is_same_or_narrower_than(parent.budget)
+    )

@@ -5,11 +5,26 @@ from __future__ import annotations
 from typing import Literal
 from uuid import uuid4
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from app.domain.agent_run.planning import AnalysisPlan, ToolName
-from app.domain.agent_run.execution_result import RequestRef, RuntimeRef, ScopeGrantRef
-from app.domain.query_routing.query_envelope import ContractId, NonEmptyStr
+from app.domain.agent_run.execution_result import (
+    PlanRef,
+    RequestRef,
+    RuntimeRef,
+    ScopeGrantRef,
+)
+from app.domain.agent_run.versioned_refs import (
+    DATA_PROFILE_ARTIFACT_SCHEMA_VERSIONS,
+    RuntimeLineageRefV1,
+    VersionedArtifactRefV1,
+)
+from app.domain.analytics.source_binding import SOURCE_BINDING_V2_SCHEMA_VERSION
+from app.domain.query_routing.hashing import canonical_sha256
+from app.domain.query_routing.query_envelope import ContractId, ContractModel, NonEmptyStr
+
+EXECUTION_SCOPE_BINDING_V2_SCHEMA_VERSION = "execution-scope-binding.v2"
+GOVERNED_ANALYTICS_QUERY_SPEC_V1_SCHEMA_VERSION = "governed-analytics-query-spec.v1"
 
 
 class ExecutionScopeBinding(BaseModel):
@@ -50,6 +65,140 @@ class ExecutionScopeBinding(BaseModel):
         if value != tuple(sorted(set(value))):
             raise ValueError("execution scope fields must be sorted and unique")
         return value
+
+
+class _ExecutionScopeBindingPayloadV2(ContractModel):
+    """Exact V2 closure; it does not widen the legacy ExecutionPlan shape."""
+
+    binding_id: ContractId
+    revision: int = Field(default=1, ge=1)
+    parent_binding_ref: VersionedArtifactRefV1 | None = None
+    request_ref: RequestRef
+    plan_ref: PlanRef
+    scope_grant_ref: ScopeGrantRef
+    runtime_ref: RuntimeLineageRefV1
+    query_spec_ref: VersionedArtifactRefV1
+    data_profile_refs: tuple[VersionedArtifactRefV1, ...] = Field(min_length=1, max_length=32)
+    source_binding_refs: tuple[VersionedArtifactRefV1, ...] = Field(min_length=1, max_length=32)
+    source_binding_versions: tuple[NonEmptyStr, ...] = Field(min_length=1, max_length=32)
+    row_policy_refs: tuple[VersionedArtifactRefV1, ...] = Field(min_length=1, max_length=32)
+    field_policy_refs: tuple[VersionedArtifactRefV1, ...] = Field(min_length=1, max_length=32)
+    actor_id: ContractId
+    role: NonEmptyStr
+    workspace: Literal["knowledge", "business", "hybrid", "conversation"]
+    authorized_capability_ids: tuple[ContractId, ...]
+    authorized_source_ids: tuple[ContractId, ...]
+    authorized_entity_ids: tuple[ContractId, ...]
+    knowledge_base_ids: tuple[ContractId, ...]
+    document_ids: tuple[ContractId, ...]
+    attachment_refs: tuple[ContractId, ...]
+
+    @field_validator(
+        "authorized_capability_ids",
+        "authorized_source_ids",
+        "authorized_entity_ids",
+        "knowledge_base_ids",
+        "document_ids",
+        "attachment_refs",
+    )
+    @classmethod
+    def _scope_sets_are_sorted_unique(cls, value: tuple[str, ...]) -> tuple[str, ...]:
+        if value != tuple(sorted(set(value))):
+            raise ValueError("execution V2 scope fields must be sorted and unique")
+        return value
+
+    @model_validator(mode="after")
+    def _typed_closure_is_consistent(self) -> "_ExecutionScopeBindingPayloadV2":
+        if self.revision == 1:
+            if self.parent_binding_ref is not None:
+                raise ValueError("initial Execution binding cannot carry a parent ref")
+        else:
+            parent = self.parent_binding_ref
+            if parent is None:
+                raise ValueError("revised Execution binding requires its parent ref")
+            if (
+                parent.artifact_id != self.binding_id
+                or parent.artifact_schema_version != EXECUTION_SCOPE_BINDING_V2_SCHEMA_VERSION
+                or parent.revision != self.revision - 1
+            ):
+                raise ValueError("Execution binding parent must identify the prior revision")
+        if self.query_spec_ref.artifact_schema_version != (
+            GOVERNED_ANALYTICS_QUERY_SPEC_V1_SCHEMA_VERSION
+        ):
+            raise ValueError("Execution binding requires a governed QuerySpec ref")
+        if self.data_profile_refs != self.runtime_ref.runtime_data_profile_refs:
+            raise ValueError("Execution binding DataProfile refs must equal runtime lineage")
+        if self.source_binding_versions != self.runtime_ref.source_binding_versions:
+            raise ValueError("Execution binding SourceBinding versions must equal runtime lineage")
+        if len(self.source_binding_refs) != len(self.source_binding_versions):
+            raise ValueError("Execution binding SourceBinding refs/versions must be aligned")
+        if any(
+            ref.artifact_schema_version not in DATA_PROFILE_ARTIFACT_SCHEMA_VERSIONS
+            for ref in self.data_profile_refs
+        ):
+            raise ValueError("Execution binding requires typed DataProfile refs")
+        if any(
+            ref.artifact_schema_version != SOURCE_BINDING_V2_SCHEMA_VERSION
+            for ref in self.source_binding_refs
+        ):
+            raise ValueError("Execution binding requires SourceBindingV2 refs")
+        if any(
+            not ref.artifact_schema_version.startswith("row-policy.")
+            for ref in self.row_policy_refs
+        ):
+            raise ValueError("Execution binding requires typed row-policy refs")
+        if any(
+            not ref.artifact_schema_version.startswith("field-policy.")
+            for ref in self.field_policy_refs
+        ):
+            raise ValueError("Execution binding requires typed field-policy refs")
+        for refs, label in (
+            (self.data_profile_refs, "DataProfile"),
+            (self.source_binding_refs, "SourceBinding"),
+            (self.row_policy_refs, "row policy"),
+            (self.field_policy_refs, "field policy"),
+        ):
+            artifact_ids = tuple(ref.artifact_id for ref in refs)
+            if len(artifact_ids) != len(set(artifact_ids)):
+                raise ValueError(f"Execution binding {label} refs must be unique")
+        if self.actor_id != self.request_ref.actor_id:
+            raise ValueError("actor identity mismatch in Execution V2 binding")
+        if self.workspace != self.request_ref.workspace:
+            raise ValueError("workspace mismatch in Execution V2 binding")
+        return self
+
+
+class ExecutionScopeBindingV2(_ExecutionScopeBindingPayloadV2):
+    """Self-verifying binding over exact Plan, Grant, QuerySpec and runtime refs."""
+
+    schema_version: Literal[EXECUTION_SCOPE_BINDING_V2_SCHEMA_VERSION] = (
+        EXECUTION_SCOPE_BINDING_V2_SCHEMA_VERSION
+    )
+    content_hash: str = Field(pattern=r"^[0-9a-f]{64}$")
+
+    @classmethod
+    def create(cls, **values: object) -> "ExecutionScopeBindingV2":
+        values.pop("schema_version", None)
+        values.pop("content_hash", None)
+        payload = _ExecutionScopeBindingPayloadV2.model_validate(values)
+        return cls(**payload.model_dump(), content_hash=canonical_sha256(payload))
+
+    @model_validator(mode="after")
+    def _content_hash_is_valid(self) -> "ExecutionScopeBindingV2":
+        payload = _ExecutionScopeBindingPayloadV2.model_validate(
+            self.model_dump(exclude={"schema_version", "content_hash"})
+        )
+        if self.content_hash != canonical_sha256(payload):
+            raise ValueError("Execution scope binding v2 content hash mismatch")
+        return self
+
+    def to_ref(self) -> VersionedArtifactRefV1:
+        return VersionedArtifactRefV1(
+            artifact_id=self.binding_id,
+            artifact_schema_version=self.schema_version,
+            revision=self.revision,
+            artifact_hash=self.content_hash,
+        )
 
 
 class ExecutionNode(BaseModel):
