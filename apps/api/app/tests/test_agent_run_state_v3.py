@@ -5,6 +5,10 @@ from datetime import UTC, datetime, timedelta
 import pytest
 from pydantic import ValidationError
 
+from app.domain.agent_run.artifact_schema_versions import (
+    EXECUTION_CONTROL_CONTEXT_V2_SCHEMA_VERSION,
+    GOVERNED_MONTHLY_SALES_EXECUTION_INPUT_V1_SCHEMA_VERSION,
+)
 from app.domain.agent_run.analysis_input_v2 import ANALYSIS_INPUT_V2_SCHEMA_VERSION
 from app.domain.agent_run.analysis_output_v2 import ANALYSIS_OUTPUT_ENVELOPE_V2
 from app.domain.agent_run.answer_view_model_v2 import ANSWER_VIEW_MODEL_V2
@@ -52,6 +56,7 @@ from app.domain.query_routing.analysis_directive_v2 import (
 from app.domain.query_routing.pending_state import PENDING_ROUTE_STATE_SCHEMA_VERSION
 from app.domain.query_routing.query_envelope import QUERY_ENVELOPE_SCHEMA_VERSION
 from app.domain.query_routing.route_plan import ROUTE_PLAN_SCHEMA_VERSION
+from app.domain.reporting.snapshot_v2 import REPORT_SNAPSHOT_V2_SCHEMA_VERSION
 
 NOW = datetime(2026, 8, 21, 12, 0, tzinfo=UTC)
 
@@ -146,6 +151,29 @@ def _route_refs() -> dict[str, object]:
     }
 
 
+def _execution_refs(*, revision: int = 1) -> dict[str, object]:
+    return {
+        "execution_plan_ref": _ref(
+            "execution-plan-v3",
+            EXECUTION_PLAN_V1_SCHEMA_VERSION,
+            revision=revision,
+            seed="8" if revision == 1 else "d",
+        ),
+        "execution_input_ref": _ref(
+            "execution-input-v3",
+            GOVERNED_MONTHLY_SALES_EXECUTION_INPUT_V1_SCHEMA_VERSION,
+            revision=revision,
+            seed="2" if revision == 1 else "3",
+        ),
+        "execution_control_context_ref": _ref(
+            "execution-control-v3",
+            EXECUTION_CONTROL_CONTEXT_V2_SCHEMA_VERSION,
+            revision=revision,
+            seed="4" if revision == 1 else "5",
+        ),
+    }
+
+
 def _state(**updates: object) -> AgentRunStateV3:
     values: dict[str, object] = {
         "state_id": "state-v3",
@@ -173,11 +201,7 @@ def _evidence_processing_state() -> AgentRunStateV3:
     return _state(
         lifecycle="evidence_processing",
         **_route_refs(),
-        execution_plan_ref=_ref(
-            "execution-plan-v3",
-            EXECUTION_PLAN_V1_SCHEMA_VERSION,
-            seed="8",
-        ),
+        **_execution_refs(),
         execution_batch_refs=(
             _ref(
                 "execution-batch-v3-r1",
@@ -251,11 +275,7 @@ def _v3_delta_state() -> AgentRunStateV3:
         ),
         lifecycle="delta_required",
         **_route_refs(),
-        execution_plan_ref=_ref(
-            "execution-plan-v3",
-            EXECUTION_PLAN_V1_SCHEMA_VERSION,
-            seed="8",
-        ),
+        **_execution_refs(),
         execution_batch_refs=(
             _ref(
                 "execution-batch-v3-r1",
@@ -506,12 +526,7 @@ def test_bounded_delta_advances_plan_then_bundle_and_catalog_once() -> None:
             source_node="execution",
             idempotency_key="delta-resume-v3",
             lifecycle="executing",
-            execution_plan_ref=_ref(
-                "execution-plan-v3",
-                EXECUTION_PLAN_V1_SCHEMA_VERSION,
-                revision=2,
-                seed="d",
-            ),
+            **_execution_refs(revision=2),
             control_state=AgentRunControlStateV2(
                 execution_round=2,
                 superstep=0,
@@ -718,15 +733,141 @@ def test_budget_cannot_expand_and_artifact_schema_cannot_change_on_revision() ->
         )
 
 
-def test_later_stage_schema_refs_are_exact() -> None:
+def test_execution_stage_requires_owned_versioned_input_and_control_refs() -> None:
+    route_ready = _state(
+        lifecycle="route_ready",
+        **_route_refs(),
+        next_action=_next("execute_plan", "ROUTE_READY"),
+        reason_codes=("ROUTE_READY",),
+    )
+    with pytest.raises(ValidationError, match="Execution input and control context refs"):
+        _state(
+            lifecycle="executing",
+            **_route_refs(),
+            execution_plan_ref=_execution_refs()["execution_plan_ref"],
+            next_action=_next("execute_plan", "EXECUTING"),
+            reason_codes=("EXECUTING",),
+        )
+
+    executing = apply_state_patch_v3(
+        route_ready,
+        AgentRunStatePatchV3(
+            agent_run_id=route_ready.agent_run_id,
+            expected_revision=route_ready.revision,
+            source_node="execution",
+            idempotency_key="execution-artifacts-v3",
+            lifecycle="executing",
+            **_execution_refs(),
+            next_action=_next("execute_plan", "EXECUTING"),
+            append_reason_codes=("EXECUTING",),
+            updated_at=NOW + timedelta(seconds=1),
+        ),
+    )
+    assert executing.execution_input_ref == _execution_refs()["execution_input_ref"]
+    assert (
+        executing.execution_control_context_ref
+        == _execution_refs()["execution_control_context_ref"]
+    )
+
+    with pytest.raises(ValidationError, match="Execution input ref requires"):
+        AgentRunStatePatchV3(
+            agent_run_id=route_ready.agent_run_id,
+            expected_revision=route_ready.revision,
+            source_node="execution",
+            idempotency_key="wrong-execution-input-schema-v3",
+            execution_input_ref=_ref(
+                "execution-input-v3",
+                "governed-monthly-sales-execution-input.v2",
+                seed="2",
+            ),
+            updated_at=NOW + timedelta(seconds=1),
+        )
+    with pytest.raises(ValidationError, match="Execution control context ref requires"):
+        AgentRunStatePatchV3(
+            agent_run_id=route_ready.agent_run_id,
+            expected_revision=route_ready.revision,
+            source_node="execution",
+            idempotency_key="wrong-control-schema-v3",
+            execution_control_context_ref=_ref(
+                "execution-control-v3",
+                "execution-control-context.v3",
+                seed="4",
+            ),
+            updated_at=NOW + timedelta(seconds=1),
+        )
+    with pytest.raises(ValueError, match="query_routing does not own"):
+        apply_state_patch_v3(
+            route_ready,
+            AgentRunStatePatchV3(
+                agent_run_id=route_ready.agent_run_id,
+                expected_revision=route_ready.revision,
+                source_node="query_routing",
+                idempotency_key="routing-cannot-write-execution-input-v3",
+                execution_input_ref=_execution_refs()["execution_input_ref"],
+                updated_at=NOW + timedelta(seconds=1),
+            ),
+        )
+
+
+def test_delta_requires_execution_plan_input_and_control_to_advance_together() -> None:
+    processing = _evidence_processing_state()
+    delta = apply_state_patch_v3(
+        processing,
+        AgentRunStatePatchV3(
+            agent_run_id=processing.agent_run_id,
+            expected_revision=processing.revision,
+            source_node="evidence",
+            idempotency_key="delta-artifact-sync-required-v3",
+            lifecycle="delta_required",
+            evidence_bundle_ref=_ref(
+                "evidence-v3",
+                GOVERNED_EVIDENCE_BUNDLE_V2_SCHEMA_VERSION,
+                seed="a",
+            ),
+            citation_catalog_ref=_ref(
+                "catalog-v3",
+                EVIDENCE_CITATION_CATALOG_V2_SCHEMA_VERSION,
+                seed="b",
+            ),
+            delta_requirement_ref=_ref(
+                "delta-v3",
+                BOUNDED_EVIDENCE_DELTA_V2_SCHEMA_VERSION,
+                seed="c",
+            ),
+            next_action=_next("request_bounded_delta", "DELTA_REQUIRED"),
+            append_reason_codes=("DELTA_REQUIRED",),
+            updated_at=NOW + timedelta(seconds=1),
+        ),
+    )
+
+    incomplete = _execution_refs(revision=2)
+    incomplete.pop("execution_control_context_ref")
+    with pytest.raises(ValueError, match="new input and control context revisions"):
+        apply_state_patch_v3(
+            delta,
+            AgentRunStatePatchV3(
+                agent_run_id=delta.agent_run_id,
+                expected_revision=delta.revision,
+                source_node="execution",
+                idempotency_key="delta-artifact-sync-missing-v3",
+                lifecycle="executing",
+                **incomplete,
+                control_state=AgentRunControlStateV2(
+                    execution_round=2,
+                    bounded_replans_used=1,
+                    applied_patch_refs=delta.control_state.applied_patch_refs,
+                ),
+                next_action=_next("execute_plan", "DELTA_EXECUTING"),
+                updated_at=NOW + timedelta(seconds=2),
+            ),
+        )
+
+
+def test_report_snapshot_is_delivery_owned_required_and_immutable() -> None:
     state = _state(
         lifecycle="delivery_ready",
         **_route_refs(),
-        execution_plan_ref=_ref(
-            "execution-plan-v3",
-            EXECUTION_PLAN_V1_SCHEMA_VERSION,
-            seed="8",
-        ),
+        **_execution_refs(),
         execution_batch_refs=(
             _ref(
                 "execution-batch-v3-r1",
@@ -756,6 +897,105 @@ def test_later_stage_schema_refs_are_exact() -> None:
         ),
         delivery_plan_ref=_ref("delivery-plan-v3", DELIVERY_PLAN_V2, seed="e"),
         answer_view_ref=_ref("answer-view-v3", ANSWER_VIEW_MODEL_V2, seed="f"),
+        report_snapshot_ref=_ref(
+            "report-snapshot-v3",
+            REPORT_SNAPSHOT_V2_SCHEMA_VERSION,
+            seed="1",
+        ),
+        next_action=_next("persist_delivery", "DELIVERY_READY"),
+        reason_codes=("DELIVERY_READY",),
+    )
+    missing = state.model_dump(mode="json", exclude={"report_snapshot_ref"})
+    with pytest.raises(ValidationError, match="Report Snapshot refs"):
+        AgentRunStateV3.model_validate(missing)
+
+    with pytest.raises(ValidationError, match="Report Snapshot ref requires"):
+        AgentRunStatePatchV3(
+            agent_run_id=state.agent_run_id,
+            expected_revision=state.revision,
+            source_node="delivery",
+            idempotency_key="wrong-report-schema-v3",
+            report_snapshot_ref=_ref(
+                "report-snapshot-v3",
+                "report-snapshot.v1",
+                seed="1",
+            ),
+            updated_at=NOW + timedelta(seconds=1),
+        )
+    with pytest.raises(ValueError, match="analysis does not own"):
+        apply_state_patch_v3(
+            _state(),
+            AgentRunStatePatchV3(
+                agent_run_id="run-v3",
+                expected_revision=1,
+                source_node="analysis",
+                idempotency_key="analysis-cannot-write-report-v3",
+                report_snapshot_ref=_ref(
+                    "report-snapshot-v3",
+                    REPORT_SNAPSHOT_V2_SCHEMA_VERSION,
+                    seed="1",
+                ),
+                updated_at=NOW + timedelta(seconds=1),
+            ),
+        )
+    with pytest.raises(ValueError, match="Report Snapshot ref cannot be overwritten"):
+        apply_state_patch_v3(
+            state,
+            AgentRunStatePatchV3(
+                agent_run_id=state.agent_run_id,
+                expected_revision=state.revision,
+                source_node="delivery",
+                idempotency_key="report-cannot-be-overwritten-v3",
+                report_snapshot_ref=_ref(
+                    "report-snapshot-v3",
+                    REPORT_SNAPSHOT_V2_SCHEMA_VERSION,
+                    revision=2,
+                    seed="2",
+                ),
+                updated_at=NOW + timedelta(seconds=1),
+            ),
+        )
+
+
+def test_later_stage_schema_refs_are_exact() -> None:
+    state = _state(
+        lifecycle="delivery_ready",
+        **_route_refs(),
+        **_execution_refs(),
+        execution_batch_refs=(
+            _ref(
+                "execution-batch-v3-r1",
+                EXECUTION_RESULT_BATCH_V2_SCHEMA_VERSION,
+                seed="9",
+            ),
+        ),
+        evidence_bundle_ref=_ref(
+            "evidence-v3",
+            GOVERNED_EVIDENCE_BUNDLE_V2_SCHEMA_VERSION,
+            seed="a",
+        ),
+        citation_catalog_ref=_ref(
+            "catalog-v3",
+            EVIDENCE_CITATION_CATALOG_V2_SCHEMA_VERSION,
+            seed="b",
+        ),
+        analysis_input_ref=_ref(
+            "analysis-input-v3",
+            ANALYSIS_INPUT_V2_SCHEMA_VERSION,
+            seed="c",
+        ),
+        analysis_output_ref=_ref(
+            "analysis-output-v3",
+            ANALYSIS_OUTPUT_ENVELOPE_V2,
+            seed="d",
+        ),
+        delivery_plan_ref=_ref("delivery-plan-v3", DELIVERY_PLAN_V2, seed="e"),
+        answer_view_ref=_ref("answer-view-v3", ANSWER_VIEW_MODEL_V2, seed="f"),
+        report_snapshot_ref=_ref(
+            "report-snapshot-v3",
+            REPORT_SNAPSHOT_V2_SCHEMA_VERSION,
+            seed="1",
+        ),
         next_action=_next("persist_delivery", "DELIVERY_READY"),
         reason_codes=("DELIVERY_READY",),
     )

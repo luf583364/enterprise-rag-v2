@@ -35,10 +35,17 @@ Publish `agent-run-state.v3` and `agent-run-state-patch.v3` with these rules:
    route becomes ready.
 5. Evidence owns the `EvidenceCitationCatalogV2` ref. It is required together
    with the governed Evidence Bundle and Analysis Input before Analysis.
-6. Nodes remain artifact-first and patch-second: resolve inputs, produce and
+6. Execution owns adjacent refs for the exact
+   `GovernedMonthlySalesExecutionInputV1` and `ExecutionControlContextV2` used
+   with its `ExecutionPlan`. All three refs are required from `executing`
+   onward and advance together during the single bounded Delta.
+7. Delivery owns the `ReportSnapshotV2` ref. It is required with the Delivery
+   Plan and Answer View from `delivery_ready` onward and cannot be overwritten
+   within one AgentRun.
+8. Nodes remain artifact-first and patch-second: resolve inputs, produce and
    store the immutable output, validate the returned versioned ref, then emit
    a revision-bound patch.
-7. `AgentRunStateV2` and its current runtime entry remain unchanged. V3 is not
+9. `AgentRunStateV2` and its current runtime entry remain unchanged. V3 is not
    a V2 parser, a V2-to-V3 adapter, or a second macro orchestrator.
 
 ## Capacity and recovery gate
@@ -58,6 +65,9 @@ TTL, deletion, and restart recovery before production checkpoint claims.
   returns the current state; reusing the key for a different patch is rejected.
 - A second bounded Delta, scope expansion, budget expansion, cancellation
   rewind, or artifact overwrite is rejected.
+- ExecutionPlan, governed Execution input, and Execution control context cannot
+  be mixed across revisions. Delivery cannot patch a Report Snapshot before
+  its immutable artifact has been stored and validated.
 - No failure falls back to legacy refs, another data profile, another source,
   or a second scheduler.
 
@@ -67,4 +77,3 @@ This batch publishes only the ADR, API contract, domain state, patch reducer,
 and contract tests. It does not modify `CurrentFiveLayerRuntime`, the Artifact
 Resolver, the container, ChatService, configuration, feature flags, SSE, or
 traffic routing.
-

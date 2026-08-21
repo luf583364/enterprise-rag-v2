@@ -24,6 +24,9 @@ from app.domain.agent_run.execution_result_v2 import (
     AnalyticsSemanticClosureV1,
     P0_MONTHLY_SALES_RESULT_SCHEMA_VERSION,
 )
+from app.domain.agent_run.artifact_schema_versions import (
+    GOVERNED_MONTHLY_SALES_EXECUTION_INPUT_V1_SCHEMA_VERSION,
+)
 from app.domain.agent_run.governed_analytics_policy import (
     P0_SALES_DIMENSION_IDS,
     P0_SALES_METRIC_IDS,
@@ -136,10 +139,11 @@ class GovernedMonthlySalesAggregateRowV1(ContractModel):
         return value
 
 
-class GovernedMonthlySalesExecutionInputV1(ContractModel):
+class _GovernedMonthlySalesExecutionInputPayloadV1(ContractModel):
     """Closed runtime-independent input for a future Execution capability."""
 
     execution_input_id: ContractId
+    revision: int = Field(default=1, ge=1)
     scope_grant: AuthorizedScopeGrant
     analysis_directive: AnalysisDirectiveV2
     query_spec: GovernedAnalyticsQuerySpecV1
@@ -157,7 +161,7 @@ class GovernedMonthlySalesExecutionInputV1(ContractModel):
     timezone: Literal[P0_MONTHLY_SALES_TIMEZONE] = P0_MONTHLY_SALES_TIMEZONE
 
     @model_validator(mode="after")
-    def _artifact_closure_is_exact(self) -> "GovernedMonthlySalesExecutionInputV1":
+    def _artifact_closure_is_exact(self) -> "_GovernedMonthlySalesExecutionInputPayloadV1":
         spec = GovernedAnalyticsQuerySpecV1.model_validate(self.query_spec.model_dump())
         grant = AuthorizedScopeGrant.model_validate(self.scope_grant.model_dump())
         directive = AnalysisDirectiveV2.model_validate(self.analysis_directive.model_dump())
@@ -258,6 +262,39 @@ class GovernedMonthlySalesExecutionInputV1(ContractModel):
         if spec.result_schema_ref != _result_schema_ref(spec.query_id, spec.query_version):
             raise ValueError("QuerySpec result schema is not the approved P0 logical schema")
         return self
+
+
+class GovernedMonthlySalesExecutionInputV1(_GovernedMonthlySalesExecutionInputPayloadV1):
+    """Self-verifying artifact consumed by the governed monthly sales tool."""
+
+    schema_version: Literal[GOVERNED_MONTHLY_SALES_EXECUTION_INPUT_V1_SCHEMA_VERSION] = (
+        GOVERNED_MONTHLY_SALES_EXECUTION_INPUT_V1_SCHEMA_VERSION
+    )
+    content_hash: str = Field(pattern=r"^[0-9a-f]{64}$")
+
+    @classmethod
+    def create(cls, **values: object) -> "GovernedMonthlySalesExecutionInputV1":
+        values.pop("schema_version", None)
+        values.pop("content_hash", None)
+        payload = _GovernedMonthlySalesExecutionInputPayloadV1.model_validate(values)
+        return cls(**payload.model_dump(), content_hash=canonical_sha256(payload))
+
+    @model_validator(mode="after")
+    def _content_hash_is_valid(self) -> "GovernedMonthlySalesExecutionInputV1":
+        payload = _GovernedMonthlySalesExecutionInputPayloadV1.model_validate(
+            self.model_dump(exclude={"schema_version", "content_hash"})
+        )
+        if self.content_hash != canonical_sha256(payload):
+            raise ValueError("governed monthly sales Execution input content hash mismatch")
+        return self
+
+    def to_ref(self) -> VersionedArtifactRefV1:
+        return VersionedArtifactRefV1(
+            artifact_id=self.execution_input_id,
+            artifact_schema_version=self.schema_version,
+            revision=self.revision,
+            artifact_hash=self.content_hash,
+        )
 
 
 def compile_governed_monthly_sales_execution(
@@ -452,7 +489,7 @@ def compile_governed_monthly_sales_execution(
         data_quality_gate=data_quality_gate,
         parameter_bindings_ref=parameter_bindings.to_ref(),
     )
-    return GovernedMonthlySalesExecutionInputV1(
+    return GovernedMonthlySalesExecutionInputV1.create(
         execution_input_id=execution_input_id,
         scope_grant=grant,
         analysis_directive=analysis_directive,
@@ -587,6 +624,7 @@ def _result_schema_ref(query_id: str, query_version: str) -> VersionedArtifactRe
 
 
 __all__ = [
+    "GOVERNED_MONTHLY_SALES_EXECUTION_INPUT_V1_SCHEMA_VERSION",
     "P0_MONTHLY_SALES_RESULT_SCHEMA_VERSION",
     "P0_MONTHLY_SALES_TIMEZONE",
     "PARTIAL_PERIOD_DATA_AS_OF",

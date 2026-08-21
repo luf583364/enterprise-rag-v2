@@ -7,6 +7,7 @@ import pytest
 from pydantic import ValidationError
 
 from app.application.governed_monthly_sales_execution import (
+    GOVERNED_MONTHLY_SALES_EXECUTION_INPUT_V1_SCHEMA_VERSION,
     PARTIAL_PERIOD_DATA_AS_OF,
     GovernedMonthlySalesAggregateRowV1,
     GovernedMonthlySalesExecutionInputV1,
@@ -275,6 +276,33 @@ def test_compiler_closes_every_resolved_artifact_without_runtime_or_sql() -> Non
     assert "dissuser" not in serialized
     assert "totalamount" not in serialized
     assert "phone" not in serialized
+
+
+def test_execution_input_is_a_versioned_self_verifying_artifact() -> None:
+    compiled = _compiled()
+    restored = GovernedMonthlySalesExecutionInputV1.model_validate_json(compiled.model_dump_json())
+
+    assert restored == compiled
+    assert compiled.schema_version == GOVERNED_MONTHLY_SALES_EXECUTION_INPUT_V1_SCHEMA_VERSION
+    assert compiled.revision == 1
+    assert compiled.to_ref().artifact_id == compiled.execution_input_id
+    assert compiled.to_ref().artifact_schema_version == compiled.schema_version
+    assert compiled.to_ref().revision == compiled.revision
+    assert compiled.to_ref().artifact_hash == compiled.content_hash
+
+    missing_hash = compiled.model_dump(mode="json", exclude={"content_hash"})
+    with pytest.raises(ValidationError, match="content_hash"):
+        GovernedMonthlySalesExecutionInputV1.model_validate(missing_hash)
+
+    tampered = compiled.model_dump(mode="json")
+    tampered["execution_input_id"] = "p0-sales-monthly-tampered"
+    with pytest.raises(ValidationError, match="content hash mismatch"):
+        GovernedMonthlySalesExecutionInputV1.model_validate(tampered)
+
+    wrong_schema = compiled.model_dump(mode="json")
+    wrong_schema["schema_version"] = "governed-monthly-sales-execution-input.v2"
+    with pytest.raises(ValidationError, match="schema_version"):
+        GovernedMonthlySalesExecutionInputV1.model_validate(wrong_schema)
 
 
 def test_mapper_emits_six_decimal_observations_and_keeps_status_7_separate() -> None:

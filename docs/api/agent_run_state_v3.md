@@ -33,6 +33,8 @@ pending_route_state_ref?
 analysis_directive_decision_ref?
 analysis_directive_ref?
 execution_plan_ref?
+execution_input_ref?
+execution_control_context_ref?
 scope_grant_ref?
 runtime_lineage_ref
 knowledge_base_snapshot_ref?
@@ -44,6 +46,7 @@ analysis_input_ref?
 analysis_output_ref?
 delivery_plan_ref?
 answer_view_ref?
+report_snapshot_ref?
 persisted_delivery_ref?
 emission_ref?
 reason_codes[] / safe_errors[] / created_at / updated_at
@@ -60,12 +63,12 @@ value-object references. Runtime provenance is exactly one
 |---|---|
 | created/routing | Request, QueryEnvelope, RuntimeLineage |
 | route_ready | ContextPacket, RoutePlan, ScopeGrant, Directive decision and Directive |
-| executing and later | ExecutionPlan |
+| executing and later | ExecutionPlan, GovernedMonthlySalesExecutionInputV1, ExecutionControlContextV2 |
 | execution_ready and later | at least one ExecutionResultBatchV2 |
 | Evidence decision and later | GovernedEvidenceBundleV2 and EvidenceCitationCatalogV2 |
 | Analysis start and later | AnalysisInputV2 |
 | Analysis complete and later | AnalysisOutputEnvelopeV2 |
-| Delivery complete and later | DeliveryPlanV2 and AnswerViewModelV2 |
+| Delivery complete and later | DeliveryPlanV2, AnswerViewModelV2, and ReportSnapshotV2 |
 | persisted and later | persisted Delivery artifact |
 | completed | emission artifact |
 
@@ -85,11 +88,15 @@ produce -> artifact store put -> validated VersionedArtifactRefV1 -> patch
 - the parent ref identifies the immediately previous `agent-run-state.v3`;
 - identical idempotency replay is a no-op, conflicting replay fails;
 - Query Routing alone writes Directive sidecar refs;
+- Execution alone writes the ExecutionPlan, governed Execution input, and
+  Execution control context refs;
 - Evidence alone writes the Citation Catalog ref;
+- Delivery alone writes the Report Snapshot ref;
 - budgets and authorization never expand;
 - cancellation cannot be cleared;
-- only one bounded Delta may advance ExecutionPlan and Evidence Bundle by one
-  immutable revision;
+- only one bounded Delta may advance ExecutionPlan, governed Execution input,
+  Execution control context, Evidence Bundle, and Citation Catalog by one
+  immutable revision; the three Execution refs advance together;
 - artifact schema version cannot change during a revision advance.
 
 ## Compatibility and current limitations
@@ -103,4 +110,3 @@ for the measured 120-month analytics artifacts. V3 therefore does not claim
 restart recovery or production cutover readiness. Container, ChatService,
 feature flags, configuration mirrors, SSE, and frontend contracts are outside
 this batch.
-

@@ -154,6 +154,10 @@ def test_v2_binding_and_context_seal_full_runtime_and_artifact_hashes() -> None:
     assert binding.field_policy_refs == (compiled.field_policy.to_ref(),)
     assert context.schema_version == EXECUTION_CONTROL_CONTEXT_V2_SCHEMA_VERSION
     assert context.content_hash
+    assert context.to_ref().artifact_id == context.context_id
+    assert context.to_ref().artifact_schema_version == context.schema_version
+    assert context.to_ref().revision == context.revision
+    assert context.to_ref().artifact_hash == context.content_hash
     context.assert_can_invoke(
         plan.nodes[0],
         source_ids=compiled.scope_grant.authorized_source_ids,

@@ -7,6 +7,9 @@ from typing import Literal
 
 from pydantic import Field, model_validator
 
+from app.domain.agent_run.artifact_schema_versions import (
+    EXECUTION_CONTROL_CONTEXT_V2_SCHEMA_VERSION,
+)
 from app.domain.agent_run.execution_plan import (
     ExecutionNode,
     ExecutionPlan,
@@ -20,7 +23,7 @@ from app.domain.agent_run.governed_analytics_policy import (
     RowPolicyArtifactV1,
 )
 from app.domain.agent_run.governed_analytics_query_spec import GovernedAnalyticsQuerySpecV1
-from app.domain.agent_run.versioned_refs import RuntimeLineageRefV1
+from app.domain.agent_run.versioned_refs import RuntimeLineageRefV1, VersionedArtifactRefV1
 from app.domain.analytics.data_profile import SingleSourceDataProfileV1
 from app.domain.analytics.source_binding import SourceBindingV2
 from app.domain.query_routing.hashing import canonical_sha256
@@ -29,8 +32,6 @@ from app.domain.query_routing.scope_grant import (
     AuthorizedScopeGrant,
     assert_scope_not_broadened,
 )
-
-EXECUTION_CONTROL_CONTEXT_V2_SCHEMA_VERSION = "execution-control-context.v2"
 
 
 class ExecutionScopeViolation(PermissionError):
@@ -276,6 +277,14 @@ class ExecutionControlContextV2(_ExecutionControlContextPayloadV2):
     @property
     def agent_run_id(self) -> str:
         return self.binding.request_ref.agent_run_id
+
+    def to_ref(self) -> VersionedArtifactRefV1:
+        return VersionedArtifactRefV1(
+            artifact_id=self.context_id,
+            artifact_schema_version=self.schema_version,
+            revision=self.revision,
+            artifact_hash=self.content_hash,
+        )
 
     def assert_can_invoke(
         self,

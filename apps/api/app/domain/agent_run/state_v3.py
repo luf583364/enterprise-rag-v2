@@ -13,6 +13,10 @@ from typing import Literal
 
 from pydantic import Field, field_validator, model_validator
 
+from app.domain.agent_run.artifact_schema_versions import (
+    EXECUTION_CONTROL_CONTEXT_V2_SCHEMA_VERSION,
+    GOVERNED_MONTHLY_SALES_EXECUTION_INPUT_V1_SCHEMA_VERSION,
+)
 from app.domain.agent_run.analysis_input_v2 import ANALYSIS_INPUT_V2_SCHEMA_VERSION
 from app.domain.agent_run.analysis_output_v2 import ANALYSIS_OUTPUT_ENVELOPE_V2
 from app.domain.agent_run.answer_view_model_v2 import ANSWER_VIEW_MODEL_V2
@@ -59,6 +63,7 @@ from app.domain.query_routing.query_envelope import (
     NonEmptyStr,
 )
 from app.domain.query_routing.route_plan import ROUTE_PLAN_SCHEMA_VERSION
+from app.domain.reporting.snapshot_v2 import REPORT_SNAPSHOT_V2_SCHEMA_VERSION
 
 AGENT_RUN_STATE_V3_SCHEMA_VERSION = "agent-run-state.v3"
 AGENT_RUN_STATE_PATCH_V3_SCHEMA_VERSION = "agent-run-state-patch.v3"
@@ -91,6 +96,8 @@ class AgentRunStateV3(ContractModel):
     analysis_directive_decision_ref: VersionedArtifactRefV1 | None = None
     analysis_directive_ref: VersionedArtifactRefV1 | None = None
     execution_plan_ref: VersionedArtifactRefV1 | None = None
+    execution_input_ref: VersionedArtifactRefV1 | None = None
+    execution_control_context_ref: VersionedArtifactRefV1 | None = None
     scope_grant_ref: ScopeGrantRef | None = None
     runtime_lineage_ref: RuntimeLineageRefV1
     knowledge_base_snapshot_ref: VersionedArtifactRefV1 | None = None
@@ -105,6 +112,7 @@ class AgentRunStateV3(ContractModel):
     analysis_output_ref: VersionedArtifactRefV1 | None = None
     delivery_plan_ref: VersionedArtifactRefV1 | None = None
     answer_view_ref: VersionedArtifactRefV1 | None = None
+    report_snapshot_ref: VersionedArtifactRefV1 | None = None
     persisted_delivery_ref: VersionedArtifactRefV1 | None = None
     emission_ref: VersionedArtifactRefV1 | None = None
     budget_state: ExecutionBudgetState
@@ -171,6 +179,16 @@ class AgentRunStateV3(ContractModel):
             EXECUTION_PLAN_V1_SCHEMA_VERSION,
             "ExecutionPlan",
         )
+        _validate_optional_schema(
+            self.execution_input_ref,
+            GOVERNED_MONTHLY_SALES_EXECUTION_INPUT_V1_SCHEMA_VERSION,
+            "governed monthly sales Execution input",
+        )
+        _validate_optional_schema(
+            self.execution_control_context_ref,
+            EXECUTION_CONTROL_CONTEXT_V2_SCHEMA_VERSION,
+            "Execution control context",
+        )
         for ref in self.execution_batch_refs:
             _require_schema(
                 ref,
@@ -212,6 +230,36 @@ class AgentRunStateV3(ContractModel):
             ANSWER_VIEW_MODEL_V2,
             "Answer View",
         )
+        _validate_optional_schema(
+            self.report_snapshot_ref,
+            REPORT_SNAPSHOT_V2_SCHEMA_VERSION,
+            "Report Snapshot",
+        )
+        execution_refs = (
+            self.execution_plan_ref,
+            self.execution_input_ref,
+            self.execution_control_context_ref,
+        )
+        if any(ref is not None for ref in execution_refs) and not all(
+            ref is not None for ref in execution_refs
+        ):
+            raise ValueError("ExecutionPlan, Execution input and control context refs must coexist")
+        if (
+            all(ref is not None for ref in execution_refs)
+            and len({ref.revision for ref in execution_refs if ref is not None}) != 1
+        ):
+            raise ValueError(
+                "ExecutionPlan, Execution input and control context revisions must match"
+            )
+        delivery_refs = (
+            self.delivery_plan_ref,
+            self.answer_view_ref,
+            self.report_snapshot_ref,
+        )
+        if any(ref is not None for ref in delivery_refs) and not all(
+            ref is not None for ref in delivery_refs
+        ):
+            raise ValueError("Delivery Plan, Answer View and Report Snapshot refs must coexist")
         if self.updated_at < self.created_at:
             raise ValueError("updated_at cannot precede created_at")
         if self.knowledge_base_snapshot_ref is not None and self.scope_grant_ref is None:
@@ -259,8 +307,14 @@ class AgentRunStateV3(ContractModel):
             )
         if self.lifecycle == "route_ready":
             return
-        if self.execution_plan_ref is None:
-            raise ValueError("post-planning state requires an ExecutionPlan ref")
+        if (
+            self.execution_plan_ref is None
+            or self.execution_input_ref is None
+            or self.execution_control_context_ref is None
+        ):
+            raise ValueError(
+                "post-planning state requires ExecutionPlan, Execution input and control context refs"
+            )
         if self.lifecycle == "executing":
             return
         if not self.execution_batch_refs:
@@ -283,8 +337,14 @@ class AgentRunStateV3(ContractModel):
             raise ValueError("post-Analysis state requires an Analysis output ref")
         if self.lifecycle in {"analysis_ready", "analysis_ready_limited", "delivery_planning"}:
             return
-        if self.delivery_plan_ref is None or self.answer_view_ref is None:
-            raise ValueError("post-Delivery state requires Delivery Plan and Answer View refs")
+        if (
+            self.delivery_plan_ref is None
+            or self.answer_view_ref is None
+            or self.report_snapshot_ref is None
+        ):
+            raise ValueError(
+                "post-Delivery state requires Delivery Plan, Answer View and Report Snapshot refs"
+            )
         if self.lifecycle in {"delivery_ready", "delivery_ready_degraded", "persisting"}:
             return
         if self.persisted_delivery_ref is None:
@@ -322,6 +382,8 @@ class AgentRunStatePatchV3(ContractModel):
     analysis_directive_decision_ref: VersionedArtifactRefV1 | None = None
     analysis_directive_ref: VersionedArtifactRefV1 | None = None
     execution_plan_ref: VersionedArtifactRefV1 | None = None
+    execution_input_ref: VersionedArtifactRefV1 | None = None
+    execution_control_context_ref: VersionedArtifactRefV1 | None = None
     scope_grant_ref: ScopeGrantRef | None = None
     knowledge_base_snapshot_ref: VersionedArtifactRefV1 | None = None
     append_execution_batch_refs: tuple[VersionedArtifactRefV1, ...] = Field(
@@ -335,6 +397,7 @@ class AgentRunStatePatchV3(ContractModel):
     analysis_output_ref: VersionedArtifactRefV1 | None = None
     delivery_plan_ref: VersionedArtifactRefV1 | None = None
     answer_view_ref: VersionedArtifactRefV1 | None = None
+    report_snapshot_ref: VersionedArtifactRefV1 | None = None
     persisted_delivery_ref: VersionedArtifactRefV1 | None = None
     emission_ref: VersionedArtifactRefV1 | None = None
     budget_state: ExecutionBudgetState | None = None
@@ -421,6 +484,7 @@ def apply_state_patch_v3(
         ("analysis_output_ref", "analysis output"),
         ("delivery_plan_ref", "delivery plan"),
         ("answer_view_ref", "answer view"),
+        ("report_snapshot_ref", "Report Snapshot"),
         ("persisted_delivery_ref", "persisted delivery"),
         ("emission_ref", "emission"),
     ):
@@ -429,6 +493,16 @@ def apply_state_patch_v3(
         state.execution_plan_ref,
         patch.execution_plan_ref,
         "execution plan",
+    )
+    _assert_versioned_ref(
+        state.execution_input_ref,
+        patch.execution_input_ref,
+        "Execution input",
+    )
+    _assert_versioned_ref(
+        state.execution_control_context_ref,
+        patch.execution_control_context_ref,
+        "Execution control context",
     )
     _assert_versioned_ref(
         state.evidence_bundle_ref,
@@ -484,6 +558,8 @@ _SCALAR_PATCH_FIELDS = (
     "analysis_directive_decision_ref",
     "analysis_directive_ref",
     "execution_plan_ref",
+    "execution_input_ref",
+    "execution_control_context_ref",
     "scope_grant_ref",
     "knowledge_base_snapshot_ref",
     "evidence_bundle_ref",
@@ -493,6 +569,7 @@ _SCALAR_PATCH_FIELDS = (
     "analysis_output_ref",
     "delivery_plan_ref",
     "answer_view_ref",
+    "report_snapshot_ref",
     "persisted_delivery_ref",
     "emission_ref",
     "budget_state",
@@ -514,6 +591,16 @@ def _validate_patch_schemas(patch: AgentRunStatePatchV3) -> None:
         (patch.analysis_directive_ref, ANALYSIS_DIRECTIVE_V2_SCHEMA_VERSION, "Analysis Directive"),
         (patch.execution_plan_ref, EXECUTION_PLAN_V1_SCHEMA_VERSION, "ExecutionPlan"),
         (
+            patch.execution_input_ref,
+            GOVERNED_MONTHLY_SALES_EXECUTION_INPUT_V1_SCHEMA_VERSION,
+            "governed monthly sales Execution input",
+        ),
+        (
+            patch.execution_control_context_ref,
+            EXECUTION_CONTROL_CONTEXT_V2_SCHEMA_VERSION,
+            "Execution control context",
+        ),
+        (
             patch.evidence_bundle_ref,
             GOVERNED_EVIDENCE_BUNDLE_V2_SCHEMA_VERSION,
             "Governed Evidence Bundle",
@@ -532,6 +619,7 @@ def _validate_patch_schemas(patch: AgentRunStatePatchV3) -> None:
         (patch.analysis_output_ref, ANALYSIS_OUTPUT_ENVELOPE_V2, "Analysis Output"),
         (patch.delivery_plan_ref, DELIVERY_PLAN_V2, "Delivery Plan"),
         (patch.answer_view_ref, ANSWER_VIEW_MODEL_V2, "Answer View"),
+        (patch.report_snapshot_ref, REPORT_SNAPSHOT_V2_SCHEMA_VERSION, "Report Snapshot"),
     )
     for ref, schema, label in expected:
         _validate_optional_schema(ref, schema, label)
@@ -579,9 +667,27 @@ def _assert_bounded_delta_transition(
         patch.execution_plan_ref is None or patch.execution_plan_ref == state.execution_plan_ref
     ):
         raise ValueError("Delta Execution requires a new ExecutionPlan revision")
+    if resuming_execution and (
+        patch.execution_input_ref is None
+        or patch.execution_input_ref == state.execution_input_ref
+        or patch.execution_control_context_ref is None
+        or patch.execution_control_context_ref == state.execution_control_context_ref
+    ):
+        raise ValueError("Delta Execution requires new input and control context revisions")
     if state.execution_plan_ref is not None and patch.execution_plan_ref is not None:
         if patch.execution_plan_ref != state.execution_plan_ref and not resuming_execution:
             raise ValueError("ExecutionPlan may advance only for bounded Delta")
+    for current, proposed, label in (
+        (state.execution_input_ref, patch.execution_input_ref, "Execution input"),
+        (
+            state.execution_control_context_ref,
+            patch.execution_control_context_ref,
+            "Execution control context",
+        ),
+    ):
+        if current is not None and proposed is not None:
+            if proposed != current and not resuming_execution:
+                raise ValueError(f"{label} may advance only for bounded Delta")
     evidence_changed = (
         state.evidence_bundle_ref is not None
         and patch.evidence_bundle_ref is not None
@@ -616,6 +722,8 @@ def _assert_node_owns_patch(patch: AgentRunStatePatchV3) -> None:
         },
         "execution": {
             "execution_plan_ref",
+            "execution_input_ref",
+            "execution_control_context_ref",
             "knowledge_base_snapshot_ref",
             "append_execution_batch_refs",
             "budget_state",
@@ -628,7 +736,7 @@ def _assert_node_owns_patch(patch: AgentRunStatePatchV3) -> None:
             "analysis_input_ref",
         },
         "analysis": {"analysis_output_ref", "delta_requirement_ref"},
-        "delivery": {"delivery_plan_ref", "answer_view_ref"},
+        "delivery": {"delivery_plan_ref", "answer_view_ref", "report_snapshot_ref"},
         "persist_delivery": {"persisted_delivery_ref"},
         "emit_delivery": {"emission_ref"},
         "orchestrator": {"control_state"},
