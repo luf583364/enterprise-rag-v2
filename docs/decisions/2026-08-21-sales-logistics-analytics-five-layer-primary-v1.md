@@ -2,10 +2,11 @@
 
 ## 状态
 
-**Proposed — 等待 owner 接受。**
+**Accepted — Owner 于 2026-08-21 接受。**
 
 Owner 已于 2026-08-21 批准业务语义输入 `DA-P0-2026-08-21`，并授权编写本跨层 ADR。
-这不等于批准运行时切流；只有本 ADR 被 owner 标记为 Accepted 后，才允许进入 DA-2 合同骨架批次。
+Owner 随后明确接受本 ADR，并因 Claude Code 停工，授权 Codex 通过子代理执行 DA-2 及后续批准批次。
+该授权允许进入合同骨架与实现，但不自动批准真实流量切换；每个 phase gate 和最终 cutover 仍需 owner 决定。
 
 ## 背景
 
@@ -81,10 +82,10 @@ Directive、ScopeGrant、DataProfile 与 Registry 版本确定性编译；它不
 | `analytics_data_view.v1` | 新 payload kind | 表达带 metric definition version、grain、coordinates、time role、unit status 的分析数据视图 |
 | `GovernedEvidenceBundleV2` / `EvidenceSufficiencyDecisionV2` | 新版本 | 现有 MetricObservation/RequirementCoverage 不足以闭包跨粒度、指标版本和维度坐标 |
 | `AnalysisInputV2` | 新版本 | 要求 Analysis 对 metric/grain/time/dimension closure 做确定性验证 |
-| `VerifiedAnalysisSnapshotV3` | 从现有 V2 增量版本化 | 复用事实、计算、比较、claim closure 和 CalculationLineage；把 Bundle/Decision/Directive 换成带 schema 的 refs |
-| `AnalysisOutputEnvelopeV2` | 从 V1 增量版本化 | 复用 verified data views；改用稳定 RuntimeLineageRef 和带 schema 的 snapshot ref |
+| `VerifiedAnalysisSnapshotV3` | 从现有 V2 增量版本化 | 复用事实与 claim closure；计算/比较数值改为拒绝 float 的 Decimal-safe V3 值对象，并绑定 AnalysisInput、Bundle、Scope、Runtime 与 Directive refs |
+| `AnalysisOutputEnvelopeV2` | 从 V1 增量版本化 | verified data views 使用 Decimal-safe V2 单元格，并与 VAS、Evidence、field policy、RuntimeLineageRef 和 snapshot ref 逐值闭合 |
 | Delivery request/plan/result/projection V2 | 从 V1 增量版本化 | 复用 section/block/citation 规划；typed input 改为 AnalysisOutputV2，refs 带 schema |
-| `AnswerViewModelV2` | 从 V1 增量版本化 | 复用 metric grid、table、chart、limitations、citations、artifact；delivery plan ref 带 schema |
+| `AnswerViewModelV2` | 从 V1 增量版本化 | 复用布局语义；metric/table/chart 使用 Decimal-safe V2 值对象，事实文本和值必须解析到 Analysis，Citation 只消费 Evidence-safe catalog；delivery plan ref 带 schema |
 | `ReportSnapshotV2` | 从现有快照增量版本化 | 增加 typed AnswerView/Analysis lineage refs；继续禁止重查和重新分析 |
 
 ### 为什么 ToolResult 外壳也发布 v2
@@ -199,7 +200,7 @@ limitation_codes[]
 
 订单头金额、商品明细计算值和运单吨数不得放进一个没有 grain 的通用数值数组。
 Decimal 不得经 float 中转。Execution 只记录计算方法、公式引用、输入 observation 引用和计算 provenance，
-不能生成 Analysis 所有的正式 `CalculationLineageV2` 或 calculation Claim。
+不能生成 Analysis 所有的正式 `CalculationLineageV3` 或 calculation Claim。
 
 ## Evidence 与 Analysis 闭包
 
@@ -216,7 +217,7 @@ Evidence V2 对每个 observation 验证：
 
 AnalysisInputV2 只消费已准入 Evidence。Analysis 必须区分 fact、calculation、comparison、inference、
 recommendation；所有事实和数字解析到 Evidence IDs。只有 Analysis 可以验证 computation provenance，
-生成正式 `CalculationLineageV2` 和 calculation Claim。单位不兼容、币种未知或无分摊关系时，不生成
+生成正式 `CalculationLineageV3` 和 calculation Claim。单位不兼容、币种未知或无分摊关系时，不生成
 相关比较 claim。Analysis 不能直接访问数据库、Query Catalog、BusinessService 或工具。
 
 ## P0 语义绑定
@@ -428,17 +429,19 @@ claim、citation、renderer 算法和未变化值对象继续复用。
 - 旧消费者需要显式 compatibility adapter；
 - 跨源分析不能假装是原子快照，必须持续展示数据时点限制。
 
-## Owner 接受清单
+## Owner 接受记录
 
-请 owner 在把本 ADR 改为 Accepted 前确认：
+Owner 于 2026-08-21 接受以下事项：
 
-1. 接受冻结 RoutePlan v1、以 AnalysisDirectiveV2 作为相邻 artifact；
-2. 接受 Execution 内部名称 `GovernedAnalyticsQuerySpecV1`，且它不是新的顶层业务计划；
-3. 接受新增稳定 `VersionedArtifactRefV1` / `RuntimeLineageRefV1`，并让直接受影响的 ToolResult、Evidence、
+1. 冻结 RoutePlan v1、以 AnalysisDirectiveV2 作为相邻 artifact；
+2. Execution 内部名称为 `GovernedAnalyticsQuerySpecV1`，且它不是新的顶层业务计划；
+3. 新增稳定 `VersionedArtifactRefV1` / `RuntimeLineageRefV1`，并让直接受影响的 ToolResult、Evidence、
    Verified Analysis、AnalysisOutput、Delivery、AnswerView 和 ReportSnapshot 按依赖闭包显式发布新版本；
-4. 接受第一切片仅做 OR_ORDER 订单头三指标与月度视图；
-5. 接受币种未知时必须显式 limitation，不能默认 CNY；
-6. 接受 `FF_V2_SALES_LOGISTICS_ANALYTICS_V1` 默认关闭和“新路径失败不跨 profile fallback”；
-7. 接受 DA-2 DTO/service boundary skeleton 按仓库分工交由 Claude Code，Codex 在骨架内实施后续局部接线。
+4. 第一切片仅做 OR_ORDER 订单头三指标与月度视图；
+5. 币种未知时必须显式 limitation，不能默认 CNY；
+6. `FF_V2_SALES_LOGISTICS_ANALYTICS_V1` 默认关闭，新路径失败不跨 profile fallback；
+7. 原定由 Claude Code 生成的 DA-2 DTO/service boundary skeleton，因 Claude Code 停工，改由 Codex
+   子代理在同一 ADR、测试和 owner gate 约束下执行。
 
-在上述清单获批前，本 ADR 只是一份可审查设计，不授权 DA-2～DA-8 运行时变更或流量切换。
+本记录授权分批实现 DA-2～DA-8，但每批必须独立验证和提交；运行时默认关闭，真实流量切换仍需 owner
+在对应 phase gate 明确批准。
