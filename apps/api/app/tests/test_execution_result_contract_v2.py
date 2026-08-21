@@ -27,6 +27,7 @@ from app.domain.agent_run.execution_result import (
     summarize_failures,
 )
 from app.domain.agent_run.execution_result_v2 import (
+    P0_MONTHLY_SALES_RESULT_SCHEMA_VERSION,
     AnalyticsComputationProvenanceV1,
     AnalyticsDataViewPayloadV1,
     AnalyticsDimensionCoordinateV1,
@@ -822,6 +823,87 @@ def test_v2_analytics_envelope_and_batch_round_trip_with_stable_hashes() -> None
     assert restored.results[0].envelope_hash == result.envelope_hash
     assert restored.results[0].payload.payload_kind == "analytics_data_view.v1"
     assert restored.results[0].payload.observations[0].value_decimal == Decimal("2")
+
+
+def test_analytics_envelope_accepts_exact_p0_schema_and_multi_month_containment() -> None:
+    spec = _revised_query_spec(
+        result_schema_ref=_artifact(
+            "analytics-data-view-p0-monthly",
+            P0_MONTHLY_SALES_RESULT_SCHEMA_VERSION,
+        )
+    )
+    base_payload = _payload_for_spec(spec)
+    june = base_payload.observations[0].model_copy(update={"observation_id": "obs-june"})
+    july = base_payload.observations[0].model_copy(
+        update={
+            "observation_id": "obs-july",
+            "period_start": date(2022, 7, 1),
+            "period_end": date(2022, 7, 31),
+        }
+    )
+    payload = AnalyticsDataViewPayloadV1.create(
+        resolved_query_specs=(spec,),
+        semantic_closures=base_payload.semantic_closures,
+        data_view_id="multi-month-sales",
+        observations=(june, july),
+        row_count=2,
+    )
+
+    result = _result(
+        payload,
+        temporal_scope={
+            "period_start": date(2022, 6, 1),
+            "period_end": date(2022, 7, 31),
+            "timezone": "Asia/Shanghai",
+        },
+    )
+    assert len(result.payload.observations) == 2
+
+
+@pytest.mark.parametrize(
+    "temporal_scope",
+    (
+        {
+            "period_start": date(2022, 6, 2),
+            "period_end": date(2022, 6, 30),
+            "timezone": "Asia/Shanghai",
+        },
+        {
+            "period_start": date(2022, 6, 1),
+            "period_end": date(2022, 6, 29),
+            "timezone": "Asia/Shanghai",
+        },
+        {
+            "period_start": date(2022, 6, 1),
+            "period_end": date(2022, 6, 30),
+            "timezone": "UTC",
+        },
+    ),
+)
+def test_analytics_envelope_rejects_observation_outside_query_temporal_scope(
+    temporal_scope: dict[str, object],
+) -> None:
+    with pytest.raises(ValidationError, match="temporal scope mismatch"):
+        _result(temporal_scope=temporal_scope)
+
+
+def test_analytics_envelope_rejects_partial_scope_and_unpublished_schema() -> None:
+    with pytest.raises(ValidationError, match="complete temporal scope"):
+        _result(
+            temporal_scope={
+                "period_start": date(2022, 6, 1),
+                "timezone": "Asia/Shanghai",
+            }
+        )
+
+    spec = _revised_query_spec(
+        result_schema_ref=_artifact(
+            "analytics-data-view-unpublished",
+            "analytics-data-view.unpublished.v9",
+        )
+    )
+    with pytest.raises(ValidationError, match="result schema mismatch"):
+        _result(_payload_for_spec(spec))
 
 
 def test_analytics_values_coordinates_and_computation_reject_float_or_open_refs() -> None:

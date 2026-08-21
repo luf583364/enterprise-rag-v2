@@ -1,0 +1,319 @@
+from __future__ import annotations
+
+import inspect
+from dataclasses import replace
+from datetime import date
+from decimal import Decimal
+
+import pytest
+
+from app.application.agent_tools import AgentToolV2, ToolExecutionContext
+from app.application.execution_control_context import (
+    bind_execution_plan,
+    build_execution_control_context,
+)
+from app.application.governed_monthly_sales_tool import (
+    GovernedMonthlySalesToolError,
+    GovernedMonthlySalesToolV2,
+)
+from app.domain.agent_run.budget import ExecutionCancellation
+from app.domain.agent_run.execution_plan import ExecutionNode, ExecutionPlan
+from app.domain.agent_run.execution_result import RequestRef, RuntimeRef
+from app.domain.agent_run.execution_result_v2 import AnalyticsDataViewPayloadV1
+from app.domain.db.catalog import QueryCatalog, build_p0_sales_analytics_catalog
+from app.domain.db.sql_builder import SqlQuery
+from app.tests.test_governed_monthly_sales_execution import NOW, _compiled, _row
+
+
+class RecordingExecutor:
+    def __init__(self, rows: list[object]) -> None:
+        self.rows = rows
+        self.calls: list[SqlQuery] = []
+        self.tokens: list[object] = []
+        self.driver_cancellations: list[str] = []
+
+    def execute(
+        self,
+        query: SqlQuery,
+        *,
+        cancellation_token: object | None = None,
+    ) -> list[list]:
+        self.calls.append(query)
+        self.tokens.append(cancellation_token)
+        if cancellation_token is not None:
+            cancellation_token.register_cancel_callback(
+                lambda: self.driver_cancellations.append("driver-cancelled")
+            )
+        return self.rows  # type: ignore[return-value]
+
+
+class LeakingExecutor(RecordingExecutor):
+    def execute(
+        self,
+        query: SqlQuery,
+        *,
+        cancellation_token: object | None = None,
+    ) -> list[list]:
+        self.calls.append(query)
+        self.tokens.append(cancellation_token)
+        raise RuntimeError("SELECT PHONE FROM DISSUSER.OR_ORDER via oracle")
+
+
+def _runtime_fixture():
+    compiled = _compiled()
+    node = ExecutionNode(
+        node_id="node:p0-monthly-sales",
+        tool_name="descriptive_analytics",
+        capability_id="descriptive_analytics",
+        requirement_ids=["requirement:p0-monthly-sales"],
+        source_ids=compiled.resolved_policies.source_ids,
+        entity_refs=compiled.resolved_policies.entity_ids,
+    )
+    plan = ExecutionPlan(
+        execution_id="execution:p0-monthly-sales",
+        shape="single",
+        nodes=[node],
+        dependencies={node.node_id: []},
+        approved_capabilities=["descriptive_analytics"],
+        source_binding_id=None,
+        required_evidence_ids=["requirement:p0-monthly-sales"],
+        requirement_types={"requirement:p0-monthly-sales": "aggregate_metric"},
+        max_calls=1,
+        max_elapsed_ms=compiled.query_spec.budget.timeout_ms,
+    )
+    request_ref = RequestRef(
+        request_id=compiled.scope_grant.request_id,
+        trace_id=compiled.scope_grant.trace_id,
+        agent_run_id="run:p0-monthly-sales",
+        actor_id=compiled.scope_grant.actor_id,
+        workspace=compiled.scope_grant.workspace,
+        query_envelope_hash="a" * 64,
+        context_packet_id="context:p0-monthly-sales",
+        context_packet_revision=1,
+    )
+    runtime_ref = RuntimeRef(
+        release_id=compiled.runtime_lineage.release_id,
+        runtime_data_profile_id=compiled.data_profile.profile_id,
+        runtime_data_profile_version=compiled.data_profile.profile_version,
+        capability_registry_version=compiled.runtime_lineage.capability_registry_version,
+        source_binding_version=compiled.source_binding.binding_version,
+        policy_snapshot_version=compiled.runtime_lineage.policy_snapshot_version,
+    )
+    bound = bind_execution_plan(
+        plan,
+        grant=compiled.scope_grant,
+        request_ref=request_ref,
+        runtime_ref=runtime_ref,
+        route_plan_id="route:p0-monthly-sales",
+        route_plan_revision=1,
+        route_plan_hash="b" * 64,
+    )
+    context = ToolExecutionContext(
+        control=build_execution_control_context(bound, validated_at=NOW),
+        effective_query="monthly governed sales",
+        source_ids=compiled.resolved_policies.source_ids,
+        entity_refs=compiled.resolved_policies.entity_ids,
+        period_start=date(2022, 6, 1),
+        period_end=date(2022, 7, 31),
+    )
+    catalog = build_p0_sales_analytics_catalog(
+        profile=compiled.data_profile,
+        grant=compiled.scope_grant,
+    )
+    return compiled, node, context, catalog
+
+
+async def _execute(
+    executor: RecordingExecutor,
+    *,
+    compiled=None,
+    node=None,
+    context=None,
+    catalog: QueryCatalog | None = None,
+    cancellation: ExecutionCancellation | None = None,
+):
+    base_compiled, base_node, base_context, base_catalog = _runtime_fixture()
+    resolved = compiled or base_compiled
+    resolved_node = node or base_node
+    resolved_context = context or base_context
+    tool = GovernedMonthlySalesToolV2(
+        catalog=catalog or base_catalog,
+        executor=executor,
+        clock=lambda: NOW,
+        monotonic_clock_ns=lambda: 1_000_000,
+    )
+    result = await tool.execute_v2(
+        resolved_node,
+        resolved_context,
+        resolved,
+        resolved.runtime_lineage,
+        cancellation or ExecutionCancellation(),
+        idempotency_key="idem:p0-monthly-sales",
+        execution_round=1,
+        superstep=0,
+    )
+    return tool, result
+
+
+@pytest.mark.anyio
+async def test_tool_executes_once_and_seals_six_decimal_null_safe_metrics() -> None:
+    oracle_row = list(_row().model_dump().values())
+    oracle_row[0] = "2022-06"
+    oracle_row[1] = 3
+    oracle_row[2] = "120.50"
+    oracle_row[4] = 1
+    oracle_row[5] = "20.00"
+    oracle_row[6] = "18.00"
+    executor = RecordingExecutor([oracle_row])
+    cancellation = ExecutionCancellation()
+    compiled, _, _, _ = _runtime_fixture()
+
+    tool, result = await _execute(
+        executor,
+        compiled=compiled,
+        cancellation=cancellation,
+    )
+
+    assert isinstance(tool, AgentToolV2)
+    assert tool.capability_ref.capability_id == "descriptive_analytics"
+    assert tool.capability_ref.capability_version == "v2"
+    assert len(executor.calls) == 1
+    assert executor.tokens == [cancellation]
+    assert result.status == "ok"
+    assert result.request_ref.request_id == compiled.scope_grant.request_id
+    assert result.runtime_lineage_ref == compiled.runtime_lineage
+    assert result.capability_ref == tool.capability_ref
+    assert result.policy_proof.row_policy_refs == (compiled.row_policy.policy_id,)
+    assert result.policy_proof.field_policy_refs == (compiled.field_policy.policy_id,)
+    assert result.temporal_scope.period_start == date(2022, 6, 1)
+    assert result.temporal_scope.period_end == date(2022, 7, 31)
+    assert result.freshness.data_as_of == compiled.data_profile.data_as_of
+    assert isinstance(result.payload, AnalyticsDataViewPayloadV1)
+    assert len(result.payload.observations) == 6
+    metrics = {item.metric_id: item for item in result.payload.observations}
+    assert metrics["sales_amount_total"].value_decimal == Decimal("120.50")
+    assert metrics["sales_actual_payable_total"].value_decimal is None
+    assert metrics["sales_actual_payable_total"].null_state == "missing"
+    assert "POLICY_FILTER_COUNTS_UNAVAILABLE" in result.limitation_codes
+    assert result.provenance[0].provenance_hash in (
+        metrics["sales_amount_total"].source_provenance_refs
+    )
+
+
+@pytest.mark.anyio
+async def test_same_cancellation_object_reaches_executor() -> None:
+    executor = RecordingExecutor([list(_row().model_dump().values())])
+    cancellation = ExecutionCancellation()
+
+    tool, first = await _execute(executor, cancellation=cancellation)
+    _, replay = await _execute(
+        RecordingExecutor([list(_row().model_dump().values())]),
+        cancellation=ExecutionCancellation(),
+    )
+
+    assert executor.tokens[0] is cancellation
+    cancellation.cancel("TOOL_TIMEOUT")
+    assert executor.driver_cancellations == ["driver-cancelled"]
+    assert first.tool_call_id == replay.tool_call_id
+    assert "abandon_on_cancel=True" in inspect.getsource(tool.execute_v2)
+
+
+@pytest.mark.anyio
+async def test_profile_policy_and_catalog_tamper_fail_before_execution() -> None:
+    compiled, node, context, catalog = _runtime_fixture()
+
+    bad_profile = compiled.model_copy(
+        update={"data_profile": compiled.data_profile.model_copy(update={"content_hash": "f" * 64})}
+    )
+    executor = RecordingExecutor([list(_row().model_dump().values())])
+    with pytest.raises(GovernedMonthlySalesToolError, match="INPUT_REJECTED"):
+        await _execute(
+            executor,
+            compiled=bad_profile,
+            node=node,
+            context=context,
+            catalog=catalog,
+        )
+    assert executor.calls == []
+
+    bad_policy = compiled.model_copy(
+        update={"field_policy": compiled.field_policy.model_copy(update={"content_hash": "e" * 64})}
+    )
+    with pytest.raises(GovernedMonthlySalesToolError, match="INPUT_REJECTED"):
+        await _execute(
+            executor,
+            compiled=bad_policy,
+            node=node,
+            context=context,
+            catalog=catalog,
+        )
+    assert executor.calls == []
+
+    item = catalog.resolve_analytics(compiled.query_spec.query_id)
+    catalog._analytics_items[item.id] = replace(item, query_version="tampered.v999")
+    with pytest.raises(GovernedMonthlySalesToolError, match="INPUT_REJECTED"):
+        await _execute(
+            executor,
+            compiled=compiled,
+            node=node,
+            context=context,
+            catalog=catalog,
+        )
+    assert executor.calls == []
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize(
+    "unsafe_row",
+    (
+        [date(2022, 6, 1), Decimal("1")],
+        [*list(_row().model_dump().values()), Decimal("999")],
+        [
+            date(2022, 6, 1),
+            Decimal("3"),
+            120.5,
+            None,
+            Decimal("1"),
+            Decimal("20"),
+            Decimal("18"),
+        ],
+        {**_row().model_dump(), "customer_phone": "13800000000"},
+        [
+            " 2022-06",
+            Decimal("3"),
+            Decimal("120.50"),
+            None,
+            Decimal("1"),
+            Decimal("20"),
+            Decimal("18"),
+        ],
+    ),
+)
+async def test_bad_result_shape_float_or_pii_is_rejected(unsafe_row: object) -> None:
+    executor = RecordingExecutor([unsafe_row])
+
+    with pytest.raises(GovernedMonthlySalesToolError) as captured:
+        await _execute(executor)
+
+    assert captured.value.code == "GOVERNED_ANALYTICS_RESULT_REJECTED"
+    assert "phone" not in str(captured.value).lower()
+    assert "dissuser" not in str(captured.value).lower()
+    assert len(executor.calls) == 1
+
+
+@pytest.mark.anyio
+async def test_backend_error_is_safe_and_never_falls_back() -> None:
+    executor = LeakingExecutor([])
+
+    with pytest.raises(GovernedMonthlySalesToolError) as captured:
+        await _execute(executor)
+
+    assert captured.value.code == "GOVERNED_ANALYTICS_EXECUTION_FAILED"
+    assert str(captured.value) == "GOVERNED_ANALYTICS_EXECUTION_FAILED"
+    assert "select" not in str(captured.value).lower()
+    assert "oracle" not in str(captured.value).lower()
+    assert len(executor.calls) == 1
+    source = inspect.getsource(GovernedMonthlySalesToolV2).lower()
+    assert "businessservice" not in source
+    assert "sqlite" not in source
+    assert "fallback" not in source

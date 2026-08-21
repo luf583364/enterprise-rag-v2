@@ -66,6 +66,14 @@ from app.domain.query_routing.query_envelope import ContractId, ContractModel, N
 TOOL_RESULT_V2_SCHEMA_VERSION = "tool-result.v2"
 EXECUTION_RESULT_BATCH_V2_SCHEMA_VERSION = "execution-result-batch.v2"
 ANALYTICS_DATA_VIEW_V1_PAYLOAD_KIND = "analytics_data_view.v1"
+ANALYTICS_DATA_VIEW_V1_RESULT_SCHEMA_VERSION = "analytics-data-view.v1"
+P0_MONTHLY_SALES_RESULT_SCHEMA_VERSION = "analytics-data-view.p0-monthly-sales.v1"
+SUPPORTED_ANALYTICS_RESULT_SCHEMA_VERSIONS = frozenset(
+    {
+        ANALYTICS_DATA_VIEW_V1_RESULT_SCHEMA_VERSION,
+        P0_MONTHLY_SALES_RESULT_SCHEMA_VERSION,
+    }
+)
 
 Sha256 = Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
 CoordinateValue: TypeAlias = str | int | bool | None
@@ -515,15 +523,22 @@ class ToolResultEnvelopeV2(ContractModel):
             self._validate_document_lineage(self.payload)
         if isinstance(self.payload, AnalyticsDataViewPayloadV1):
             provenance_hashes = {item.provenance_hash for item in self.provenance}
+            temporal = self.temporal_scope
+            if (
+                temporal.period_start is None
+                or temporal.period_end is None
+                or temporal.timezone is None
+            ):
+                raise ValueError("analytics result requires a complete temporal scope")
             for closure in self.payload.semantic_closures:
                 self._validate_analytics_query_spec(closure)
             for observation in self.payload.observations:
                 if not set(observation.source_provenance_refs) <= provenance_hashes:
                     raise ValueError("analytics observation provenance does not resolve")
                 if (
-                    observation.period_start != self.temporal_scope.period_start
-                    or observation.period_end != self.temporal_scope.period_end
-                    or observation.timezone != self.temporal_scope.timezone
+                    observation.timezone != temporal.timezone
+                    or observation.period_start < temporal.period_start
+                    or observation.period_end > temporal.period_end
                 ):
                     raise ValueError("analytics observation temporal scope mismatch")
 
@@ -542,7 +557,10 @@ class ToolResultEnvelopeV2(ContractModel):
             self.runtime_lineage_ref.source_binding_versions
         ):
             raise ValueError("analytics QuerySpec source bindings mismatch runtime")
-        if spec.result_schema_ref.artifact_schema_version != "analytics-data-view.v1":
+        if (
+            spec.result_schema_ref.artifact_schema_version
+            not in SUPPORTED_ANALYTICS_RESULT_SCHEMA_VERSIONS
+        ):
             raise ValueError("analytics QuerySpec result schema mismatch")
         if {item.artifact_id for item in spec.row_policy_refs} != set(
             self.policy_proof.row_policy_refs
@@ -953,8 +971,11 @@ def _assert_unique(values: Iterable[object], label: str) -> None:
 
 __all__ = [
     "ANALYTICS_DATA_VIEW_V1_PAYLOAD_KIND",
+    "ANALYTICS_DATA_VIEW_V1_RESULT_SCHEMA_VERSION",
     "EXECUTION_RESULT_BATCH_V2_SCHEMA_VERSION",
     "TOOL_RESULT_V2_SCHEMA_VERSION",
+    "P0_MONTHLY_SALES_RESULT_SCHEMA_VERSION",
+    "SUPPORTED_ANALYTICS_RESULT_SCHEMA_VERSIONS",
     "AnalyticsComputationProvenanceV1",
     "AnalyticsDataViewPayloadV1",
     "AnalyticsDimensionCoordinateV1",

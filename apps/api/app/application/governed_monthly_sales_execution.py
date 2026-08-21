@@ -21,6 +21,7 @@ from app.domain.agent_run.execution_result_v2 import (
     AnalyticsFieldPolicyProjectionV1,
     AnalyticsObservationV1,
     AnalyticsSemanticClosureV1,
+    P0_MONTHLY_SALES_RESULT_SCHEMA_VERSION,
 )
 from app.domain.agent_run.governed_analytics_policy import (
     P0_SALES_DIMENSION_IDS,
@@ -68,7 +69,6 @@ from app.domain.query_routing.hashing import canonical_sha256
 from app.domain.query_routing.query_envelope import ContractId, ContractModel
 from app.domain.query_routing.scope_grant import AuthorizedScopeGrant
 
-P0_MONTHLY_SALES_RESULT_SCHEMA_VERSION = "analytics-data-view.p0-monthly-sales.v1"
 P0_MONTHLY_SALES_TIMEZONE = "Asia/Shanghai"
 
 
