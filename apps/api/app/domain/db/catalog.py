@@ -20,6 +20,11 @@ from app.domain.analytics.data_profile import (
     OR_EP_OPERATIONAL_PROFILE_FAMILY,
     SingleSourceDataProfileV1,
 )
+from app.domain.analytics.dimension_registry import P0_FIRST_SLICE_DIMENSION_IDS
+from app.domain.analytics.metric_registry import (
+    SALES_ORDER_METRIC_VALIDITY_V1,
+    SOURCE_CURRENCY_UNCONFIRMED_LIMITATION,
+)
 from app.domain.analytics.source_binding import P0_OR_ORDER_SOURCE_BINDING_TEMPLATE_V2
 from app.domain.db.slots import DbQueryType, DbSlots
 from app.domain.query_routing.scope_grant import AuthorizedScopeGrant
@@ -326,6 +331,13 @@ def build_p0_sales_analytics_catalog(
         profile=resolved_profile,
         status="enabled",
     )
+    if P0_SALES_DIMENSION_IDS != P0_FIRST_SLICE_DIMENSION_IDS:
+        raise ValueError("P0 catalog dimensions must match the canonical registry slice")
+    if SALES_ORDER_METRIC_VALIDITY_V1.included_statuses != (
+        4,
+        5,
+    ) or SALES_ORDER_METRIC_VALIDITY_V1.separately_reported_statuses != (7,):
+        raise ValueError("P0 catalog status buckets must match the canonical registry policy")
     _validate_p0_sales_sql(_P0_SALES_MONTHLY_SQL, row_limit=120)
     item = GovernedAnalyticsQueryCatalogItem(
         id=P0_SALES_MONTHLY_QUERY_ID,
@@ -356,7 +368,7 @@ def build_p0_sales_analytics_catalog(
             row_limit=120,
             byte_budget=1_048_576,
         ),
-        limitation_codes=("SOURCE_CURRENCY_UNCONFIRMED",),
+        limitation_codes=(SOURCE_CURRENCY_UNCONFIRMED_LIMITATION,),
         sql_template_hash=sha256(_P0_SALES_MONTHLY_SQL.encode("utf-8")).hexdigest(),
     )
     return QueryCatalog(

@@ -340,6 +340,8 @@ class DimensionDefinitionV2(ContractModel):
         "status",
         "period",
     ]
+    time_role_id: SemanticId | None = None
+    time_role_version: DefinitionVersion | None = None
     cross_domain_resolution: Literal[
         "not_applicable",
         "exact_order_shipment_bridge_then_sales_customer",
@@ -372,6 +374,11 @@ class DimensionDefinitionV2(ContractModel):
             and self.cross_domain_resolution != "not_applicable"
         ):
             raise ValueError("logistics customer cannot be promoted to sales customer")
+        if self.semantic_role == "period":
+            if self.time_role_id is None or self.time_role_version is None:
+                raise ValueError("period dimension requires a versioned time role")
+        elif self.time_role_id is not None or self.time_role_version is not None:
+            raise ValueError("non-period dimension cannot carry a time role")
         if len(self.limitation_codes) != len(set(self.limitation_codes)):
             raise ValueError("dimension limitation codes must be unique")
         if self.availability != "production_ready" and not self.limitation_codes:

@@ -7,6 +7,8 @@ import pytest
 from pydantic import ValidationError
 
 from app.domain.analytics.data_profile import SingleSourceDataProfileV1
+from app.domain.analytics.dimension_registry import P0_FIRST_SLICE_DIMENSION_IDS
+from app.domain.analytics.metric_registry import SOURCE_CURRENCY_UNCONFIRMED_LIMITATION
 from app.domain.analytics.source_binding import P0_OR_ORDER_SOURCE_BINDING_TEMPLATE_V2
 from app.domain.db.catalog import (
     P0_SALES_DIMENSION_IDS,
@@ -101,7 +103,7 @@ def test_p0_catalog_closes_real_profile_binding_scope_policies_and_budget() -> N
     item = catalog.resolve_analytics(P0_SALES_MONTHLY_QUERY_ID)
 
     assert item.metric_ids == P0_SALES_METRIC_IDS
-    assert item.dimension_ids == P0_SALES_DIMENSION_IDS
+    assert item.dimension_ids == P0_SALES_DIMENSION_IDS == P0_FIRST_SLICE_DIMENSION_IDS
     assert item.dimension_ids == ("sales_month",)
     assert item.result_fields == P0_SALES_RESULT_FIELDS
     assert tuple(parameter.name for parameter in item.parameters) == P0_SALES_PARAMETER_NAMES
@@ -123,7 +125,7 @@ def test_p0_catalog_closes_real_profile_binding_scope_policies_and_budget() -> N
     assert item.budget.timeout_ms > 0
     assert item.budget.row_limit == 120
     assert item.budget.byte_budget > 0
-    assert item.limitation_codes == ("SOURCE_CURRENCY_UNCONFIRMED",)
+    assert item.limitation_codes == (SOURCE_CURRENCY_UNCONFIRMED_LIMITATION,)
 
 
 def test_p0_oracle_template_dedupes_order_head_before_monthly_aggregation() -> None:
