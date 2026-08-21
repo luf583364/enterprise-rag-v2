@@ -72,6 +72,7 @@ ORACLE_SALES_PROFILE_RESULT_FIELDS = (
     "non_null_order_date_count",
     "min_order_date",
     "max_order_date",
+    "schema_descriptor",
 )
 
 # Server-owned, owner-reviewed Oracle template. It is kept outside the public
@@ -115,13 +116,29 @@ FETCH FIRST 120 ROWS ONLY
 _P0_SALES_EXECUTION_DB_SLOT = "sales_db"
 _ORACLE_SALES_PROFILE_SQL = """
 SELECT COUNT(*) AS row_count,
-       COUNT(DISTINCT ORDERID) AS distinct_order_id_count,
-       SUM(CASE WHEN ORDERID IS NULL THEN 1 ELSE 0 END) AS null_order_id_count,
-       COUNT(ORDERID) - COUNT(DISTINCT ORDERID) AS duplicate_order_id_count,
-       COUNT(ORDERDATE) AS non_null_order_date_count,
-       MIN(ORDERDATE) AS min_order_date,
-       MAX(ORDERDATE) AS max_order_date
-FROM DISSUSER.OR_ORDER
+       COUNT(DISTINCT o.ORDERID) AS distinct_order_id_count,
+       SUM(CASE WHEN o.ORDERID IS NULL THEN 1 ELSE 0 END) AS null_order_id_count,
+       COUNT(o.ORDERID) - COUNT(DISTINCT o.ORDERID) AS duplicate_order_id_count,
+       COUNT(o.ORDERDATE) AS non_null_order_date_count,
+       MIN(o.ORDERDATE) AS min_order_date,
+       MAX(o.ORDERDATE) AS max_order_date,
+       MAX(schema.schema_descriptor) AS schema_descriptor
+FROM DISSUSER.OR_ORDER o
+CROSS JOIN (
+    SELECT LISTAGG(
+        TO_CHAR(COLUMN_ID, 'TM9') || CHR(31) ||
+        COLUMN_NAME || CHR(31) ||
+        DATA_TYPE || CHR(31) ||
+        TO_CHAR(DATA_LENGTH, 'TM9') || CHR(31) ||
+        NVL(TO_CHAR(DATA_PRECISION, 'TM9'), '~') || CHR(31) ||
+        NVL(TO_CHAR(DATA_SCALE, 'TM9'), '~') || CHR(31) ||
+        NULLABLE,
+        CHR(30)
+    ) WITHIN GROUP (ORDER BY COLUMN_ID) AS schema_descriptor
+    FROM ALL_TAB_COLUMNS
+    WHERE OWNER = 'DISSUSER'
+      AND TABLE_NAME = 'OR_ORDER'
+) schema
 """.strip()
 ORACLE_SALES_PROFILE_SQL_TEMPLATE_HASH = sha256(
     _ORACLE_SALES_PROFILE_SQL.encode("utf-8")
@@ -481,20 +498,38 @@ def _validate_oracle_sales_profile_sql(sql: str) -> None:
     normalized = " ".join(sql.upper().split())
     required_fragments = (
         "COUNT(*) AS ROW_COUNT",
-        "COUNT(DISTINCT ORDERID) AS DISTINCT_ORDER_ID_COUNT",
-        "SUM(CASE WHEN ORDERID IS NULL THEN 1 ELSE 0 END) AS NULL_ORDER_ID_COUNT",
-        "COUNT(ORDERID) - COUNT(DISTINCT ORDERID) AS DUPLICATE_ORDER_ID_COUNT",
-        "COUNT(ORDERDATE) AS NON_NULL_ORDER_DATE_COUNT",
-        "MIN(ORDERDATE) AS MIN_ORDER_DATE",
-        "MAX(ORDERDATE) AS MAX_ORDER_DATE",
-        "FROM DISSUSER.OR_ORDER",
+        "COUNT(DISTINCT O.ORDERID) AS DISTINCT_ORDER_ID_COUNT",
+        "SUM(CASE WHEN O.ORDERID IS NULL THEN 1 ELSE 0 END) AS NULL_ORDER_ID_COUNT",
+        "COUNT(O.ORDERID) - COUNT(DISTINCT O.ORDERID) AS DUPLICATE_ORDER_ID_COUNT",
+        "COUNT(O.ORDERDATE) AS NON_NULL_ORDER_DATE_COUNT",
+        "MIN(O.ORDERDATE) AS MIN_ORDER_DATE",
+        "MAX(O.ORDERDATE) AS MAX_ORDER_DATE",
+        "MAX(SCHEMA.SCHEMA_DESCRIPTOR) AS SCHEMA_DESCRIPTOR",
+        "LISTAGG(",
+        "COLUMN_NAME",
+        "DATA_TYPE",
+        "DATA_LENGTH",
+        "DATA_PRECISION",
+        "DATA_SCALE",
+        "NULLABLE",
+        "WITHIN GROUP (ORDER BY COLUMN_ID)",
+        "FROM ALL_TAB_COLUMNS",
+        "OWNER = 'DISSUSER'",
+        "TABLE_NAME = 'OR_ORDER'",
+        "WITHIN GROUP (ORDER BY COLUMN_ID) AS SCHEMA_DESCRIPTOR",
+        "FROM DISSUSER.OR_ORDER O CROSS JOIN ( SELECT LISTAGG(",
+        ") SCHEMA",
     )
     if any(fragment not in normalized for fragment in required_fragments):
         raise ValueError("Oracle sales profile query does not match the approved aggregate shape")
     if any(
         token in normalized
         for token in (
-            " JOIN ",
+            " INNER JOIN ",
+            " LEFT JOIN ",
+            " RIGHT JOIN ",
+            " FULL JOIN ",
+            " NATURAL JOIN ",
             "OR_ORDERPRODUCT",
             "EP_EXPRESSORDER",
             "CELLPHONE",
@@ -505,6 +540,8 @@ def _validate_oracle_sales_profile_sql(sql: str) -> None:
         )
     ):
         raise ValueError("Oracle sales profile query exceeds the approved source or field scope")
+    if normalized.count(" CROSS JOIN ") != 1 or normalized.count(" JOIN ") != 1:
+        raise ValueError("Oracle sales profile query must contain only the approved schema join")
     if ":" in sql or ";" in sql or _FORBIDDEN_SQL_RE.search(sql):
         raise ValueError("Oracle sales profile query must remain parameter-free and SELECT-only")
 

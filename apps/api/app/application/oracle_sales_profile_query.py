@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from datetime import datetime
 from hashlib import sha256
+import re
 from typing import Annotated, Literal, Protocol, runtime_checkable
 from zoneinfo import ZoneInfo
 
@@ -22,16 +23,15 @@ from app.domain.query_routing.query_envelope import ContractModel
 
 StrictCount = Annotated[int, Field(strict=True, ge=0)]
 
-_APPROVED_RESULT_SCHEMA = (
-    ("row_count", "non_negative_integer"),
-    ("distinct_order_id_count", "non_negative_integer"),
-    ("null_order_id_count", "non_negative_integer"),
-    ("duplicate_order_id_count", "non_negative_integer"),
-    ("non_null_order_date_count", "non_negative_integer"),
-    ("min_order_date", "optional_timezone_aware_datetime"),
-    ("max_order_date", "optional_timezone_aware_datetime"),
-)
 _APPROVED_DB_SLOT = "sales_db"
+_SCHEMA_DESCRIPTOR_MAX_LENGTH = 4_000
+_SCHEMA_RECORD_SEPARATOR = "\x1e"
+_SCHEMA_FIELD_SEPARATOR = "\x1f"
+_SCHEMA_COLUMN_NAME_RE = re.compile(r"^[A-Za-z][A-Za-z0-9_$#]{0,127}$")
+_SCHEMA_DATA_TYPE_RE = re.compile(r"^[A-Z][A-Z0-9_ ()]{0,127}$")
+_SCHEMA_UNSIGNED_INTEGER_RE = re.compile(r"^(?:0|[1-9][0-9]*)$")
+_SCHEMA_OPTIONAL_PRECISION_RE = re.compile(r"^(?:~|0|[1-9][0-9]*)$")
+_SCHEMA_OPTIONAL_SCALE_RE = re.compile(r"^(?:~|-?(?:0|[1-9][0-9]*))$")
 
 
 class OracleSalesProfileQueryError(ValueError):
@@ -191,12 +191,7 @@ class OracleSalesProfileQueryAdapter:
             maximum = self._coerce_source_datetime(row[6])
             if maximum is not None and maximum > observed_at:
                 raise OracleSalesProfileQueryError("ORACLE_SALES_PROFILE_RESULT_INVALID")
-            schema_fingerprint = canonical_sha256(
-                {
-                    "query_id": ORACLE_SALES_PROFILE_QUERY_ID,
-                    "approved_result_schema": _APPROVED_RESULT_SCHEMA,
-                }
-            )
+            schema_fingerprint = _fingerprint_schema_descriptor(row[7])
             content_fingerprint = canonical_sha256(
                 {
                     "query_id": ORACLE_SALES_PROFILE_QUERY_ID,
@@ -244,3 +239,36 @@ class OracleSalesProfileQueryAdapter:
 def _require_aware(value: datetime) -> None:
     if not isinstance(value, datetime) or value.tzinfo is None or value.utcoffset() is None:
         raise OracleSalesProfileQueryError("ORACLE_SALES_PROFILE_RESULT_INVALID")
+
+
+def _fingerprint_schema_descriptor(value: object) -> str:
+    if (
+        not isinstance(value, str)
+        or not value
+        or len(value) > _SCHEMA_DESCRIPTOR_MAX_LENGTH
+        or any(character in value for character in ("\r", "\n", "\t", "\x00"))
+    ):
+        raise OracleSalesProfileQueryError("ORACLE_SALES_PROFILE_RESULT_INVALID")
+    records = value.split(_SCHEMA_RECORD_SEPARATOR)
+    if not records or any(not record for record in records):
+        raise OracleSalesProfileQueryError("ORACLE_SALES_PROFILE_RESULT_INVALID")
+    previous_column_id = 0
+    for record in records:
+        fields = record.split(_SCHEMA_FIELD_SEPARATOR)
+        if len(fields) != 7:
+            raise OracleSalesProfileQueryError("ORACLE_SALES_PROFILE_RESULT_INVALID")
+        column_id, column_name, data_type, data_length, precision, scale, nullable = fields
+        if (
+            not _SCHEMA_UNSIGNED_INTEGER_RE.fullmatch(column_id)
+            or int(column_id) <= previous_column_id
+            or not _SCHEMA_COLUMN_NAME_RE.fullmatch(column_name)
+            or not _SCHEMA_DATA_TYPE_RE.fullmatch(data_type)
+            or not _SCHEMA_UNSIGNED_INTEGER_RE.fullmatch(data_length)
+            or int(data_length) <= 0
+            or not _SCHEMA_OPTIONAL_PRECISION_RE.fullmatch(precision)
+            or not _SCHEMA_OPTIONAL_SCALE_RE.fullmatch(scale)
+            or nullable not in {"Y", "N"}
+        ):
+            raise OracleSalesProfileQueryError("ORACLE_SALES_PROFILE_RESULT_INVALID")
+        previous_column_id = int(column_id)
+    return sha256(value.encode("utf-8")).hexdigest()
