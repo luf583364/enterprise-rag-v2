@@ -135,7 +135,7 @@ class GovernedMonthlySalesToolV2:
         try:
             rows = _validate_result_rows(
                 raw_rows,
-                tuple(query.columns),
+                catalog_item.result_fields,
                 max_rows=query.result_limit,
             )
             retrieved_at = self._aware_now()
@@ -317,11 +317,12 @@ class GovernedMonthlySalesToolV2:
         }
         query = compile_analytics_query(self._catalog, spec.query_id, parameters)
         require_catalog_compiled_query(query, self._catalog)
+        execution_aliases = self._catalog.execution_result_aliases(spec.query_id)
         if (
             query.query_id != spec.query_id
             or query.db_slot != self._catalog.execution_db_slot(spec.query_id)
-            or tuple(query.columns) != item.result_fields
-            or tuple(query.allowed_fields) != item.result_fields
+            or tuple(query.columns) != execution_aliases
+            or tuple(query.allowed_fields) != execution_aliases
             or query.timeout_ms != spec.budget.timeout_ms
             or query.result_limit != spec.budget.row_limit
             or query.byte_budget != spec.budget.byte_budget
@@ -350,7 +351,7 @@ def _validate_result_rows(
             raise GovernedMonthlySalesToolError("GOVERNED_ANALYTICS_RESULT_REJECTED")
         logical_row = dict(zip(columns, raw, strict=True))
         logical_row["period_month"] = _normalize_period_month(logical_row.get("period_month"))
-        for field_name in _COUNT_FIELDS:
+        for field_name in _COUNT_FIELDS | _MONEY_FIELDS:
             value = logical_row.get(field_name)
             if isinstance(value, int) and not isinstance(value, bool):
                 logical_row[field_name] = Decimal(value)

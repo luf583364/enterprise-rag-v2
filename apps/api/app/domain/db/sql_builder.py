@@ -147,6 +147,7 @@ def compile_analytics_query(
     if sha256(template.encode("utf-8")).hexdigest() != item.sql_template_hash:
         raise ValueError("analytics SQL template hash mismatch")
     sql, ordered_names = _compile_analytics_template(template, item.parameters)
+    execution_aliases = catalog.execution_result_aliases(query_id)
     values = tuple(
         _serialize_analytics_parameter(
             next(parameter for parameter in item.parameters if parameter.name == name),
@@ -157,14 +158,14 @@ def compile_analytics_query(
     return SqlQuery(
         sql=sql,
         params=values,
-        columns=list(item.result_fields),
+        columns=list(execution_aliases),
         query_type="unknown",
         query_id=item.id,
         db_slot=catalog.execution_db_slot(query_id),
         result_limit=item.budget.row_limit,
         timeout_ms=item.budget.timeout_ms,
         byte_budget=item.budget.byte_budget,
-        allowed_fields=list(item.result_fields),
+        allowed_fields=list(execution_aliases),
     )
 
 
@@ -215,6 +216,7 @@ def _require_compiled_analytics_query(query: SqlQuery, catalog: QueryCatalog) ->
     if sha256(template.encode("utf-8")).hexdigest() != item.sql_template_hash:
         raise ValueError("analytics SQL template hash mismatch")
     expected_sql, ordered_names = _compile_analytics_template(template, item.parameters)
+    execution_aliases = catalog.execution_result_aliases(query.query_id)
     if query.sql != expected_sql:
         raise ValueError("compiled analytics SQL does not match its registered catalog shape")
     if len(query.params) != len(ordered_names):
@@ -223,8 +225,8 @@ def _require_compiled_analytics_query(query: SqlQuery, catalog: QueryCatalog) ->
     for name, value in zip(ordered_names, query.params, strict=True):
         _validate_serialized_analytics_parameter(declarations[name], value)
     if (
-        tuple(query.columns) != item.result_fields
-        or tuple(query.allowed_fields) != item.result_fields
+        tuple(query.columns) != execution_aliases
+        or tuple(query.allowed_fields) != execution_aliases
         or query.query_type != "unknown"
         or query.db_slot != catalog.execution_db_slot(query.query_id)
         or query.result_limit != item.budget.row_limit

@@ -6,6 +6,7 @@ from decimal import Decimal
 import pytest
 from pydantic import ValidationError
 
+from app.domain.db import catalog as db_catalog
 from app.domain.analytics.data_profile import SingleSourceDataProfileV1
 from app.domain.analytics.dimension_registry import P0_FIRST_SLICE_DIMENSION_IDS
 from app.domain.analytics.metric_registry import SOURCE_CURRENCY_UNCONFIRMED_LIMITATION
@@ -18,6 +19,7 @@ from app.domain.db.catalog import (
     P0_SALES_MONTHLY_QUERY_ID,
     P0_SALES_PARAMETER_NAMES,
     P0_SALES_RESULT_FIELDS,
+    QueryCatalog,
     build_p0_sales_analytics_catalog,
 )
 from app.domain.query_routing.scope_grant import AuthorizedScopeGrant
@@ -118,6 +120,11 @@ def test_p0_catalog_closes_real_profile_binding_scope_policies_and_budget() -> N
     assert item.dimension_ids == P0_SALES_DIMENSION_IDS == P0_FIRST_SLICE_DIMENSION_IDS
     assert item.dimension_ids == ("sales_month",)
     assert item.result_fields == P0_SALES_RESULT_FIELDS
+    execution_aliases = catalog.execution_result_aliases(P0_SALES_MONTHLY_QUERY_ID)
+    assert len(execution_aliases) == len(item.result_fields)
+    assert len({value.upper() for value in execution_aliases}) == len(execution_aliases)
+    assert all(len(value.encode("ascii")) <= 30 for value in execution_aliases)
+    assert not set(execution_aliases) & set(item.result_fields)
     assert tuple(parameter.name for parameter in item.parameters) == P0_SALES_PARAMETER_NAMES
     assert item.included_statuses == (4, 5)
     assert item.separately_reported_statuses == (7,)
@@ -155,14 +162,18 @@ def test_p0_oracle_template_dedupes_order_head_before_monthly_aggregation() -> N
     assert "WHERE DEDUPE_RANK = 1" in sql
     assert "O.ORDERSTATE IN (4, 5, 7)" in sql
     assert "TRUNC(ORDER_DATE, 'MM')" in sql
-    assert "ORDER_STATE IN (4, 5) THEN 1 ELSE 0 END) AS SALES_ORDER_COUNT" in sql
-    assert "ORDER_STATE = 7 THEN 1 ELSE 0 END) AS LOCKED_SALES_ORDER_COUNT" in sql
-    assert "ORDER_STATE = 7 THEN TOTAL_AMOUNT ELSE 0 END) AS LOCKED_SALES_AMOUNT_TOTAL" in sql
-    assert (
-        "ORDER_STATE = 7 THEN ACTUAL_PAYABLE_AMOUNT ELSE 0 END) AS LOCKED_SALES_ACTUAL_PAYABLE_TOTAL"
-        in sql
-    )
-    assert "ORDER_STATE = 7" not in sql.split("AS SALES_ORDER_COUNT", 1)[0]
+    assert "ORDER_STATE IN (4, 5) THEN 1 ELSE 0 END) AS P0_M01" in sql
+    assert "ORDER_STATE = 7 THEN 1 ELSE 0 END) AS P0_M04" in sql
+    assert "ORDER_STATE = 7 THEN TOTAL_AMOUNT ELSE 0 END) AS P0_M05" in sql
+    assert "ORDER_STATE = 7 THEN ACTUAL_PAYABLE_AMOUNT ELSE 0 END) AS P0_M06" in sql
+    assert "ORDER_STATE = 7" not in sql.split("AS P0_M01", 1)[0]
+    assert "LOCKED_SALES_ACTUAL_PAYABLE_TOTAL" not in sql
+    assert "FETCH FIRST" not in sql
+    assert " LIMIT " not in f" {sql} "
+    assert sql.count("ROWNUM") == 1
+    assert sql.endswith("WHERE ROWNUM <= 120")
+    assert sql.index("GROUP BY ORDER_MONTH") < sql.index("ORDER BY ORDER_MONTH")
+    assert sql.index("ORDER BY ORDER_MONTH") < sql.index("WHERE ROWNUM <= 120")
     assert " JOIN " not in sql
     assert "OR_ORDERPRODUCT" not in sql
     assert "EP_EXPRESSORDER" not in sql
@@ -186,8 +197,63 @@ def test_public_analytics_descriptor_never_exposes_physical_or_pii_fields() -> N
         "SHIPTO",
         "ADDRESS",
         "SALES_DB",
+        "P0_M01",
+        "P0_M06",
     ):
         assert forbidden not in public_text
+
+
+def test_execution_result_map_rejects_unknown_duplicate_long_or_reordered_aliases() -> None:
+    profile = _profile()
+    catalog = build_p0_sales_analytics_catalog(profile=profile, grant=_grant(profile))
+    item = catalog.resolve_analytics(P0_SALES_MONTHLY_QUERY_ID)
+    aliases = catalog.execution_result_aliases(item.id)
+    base_map = tuple(zip(item.result_fields, aliases, strict=True))
+
+    def rebuild(result_map: tuple[tuple[str, str], ...]) -> QueryCatalog:
+        return QueryCatalog(
+            [],
+            analytics_items=(item,),
+            analytics_sql_templates={item.id: catalog.execution_sql_template(item.id)},
+            analytics_execution_db_slots={item.id: catalog.execution_db_slot(item.id)},
+            analytics_execution_result_maps={item.id: result_map},
+        )
+
+    invalid_maps = (
+        (("unknown_logical_field", aliases[0]), *base_map[1:]),
+        (base_map[0], (base_map[1][0], aliases[0]), *base_map[2:]),
+        (base_map[0], (base_map[1][0], "x" * 31), *base_map[2:]),
+        tuple(reversed(base_map)),
+    )
+    for invalid in invalid_maps:
+        with pytest.raises(ValueError):
+            rebuild(invalid)
+
+
+def test_p0_sql_validator_rejects_non_outer_or_legacy_incompatible_row_caps() -> None:
+    profile = _profile()
+    catalog = build_p0_sales_analytics_catalog(profile=profile, grant=_grant(profile))
+    sql = catalog.execution_sql_template(P0_SALES_MONTHLY_QUERY_ID)
+    aliases = catalog.execution_result_aliases(P0_SALES_MONTHLY_QUERY_ID)
+    without_outer_cap = sql.removesuffix("\n)\nWHERE ROWNUM <= 120") + "\n)"
+    tampered = (
+        without_outer_cap + "\nFETCH FIRST 120 ROWS ONLY",
+        without_outer_cap + "\nLIMIT 120",
+        sql.replace("WHERE ROWNUM <= 120", "WHERE ROWNUM <= 121"),
+        without_outer_cap.replace(
+            "    GROUP BY order_month",
+            "    WHERE ROWNUM <= 120\n    GROUP BY order_month",
+        ),
+        f"SELECT {', '.join(aliases)} FROM (\n{sql}\n)",
+        sql.replace("    ORDER BY order_month\n", ""),
+    )
+    for unsafe_sql in tampered:
+        with pytest.raises(ValueError, match="row cap|approved semantics"):
+            db_catalog._validate_p0_sales_sql(
+                unsafe_sql,
+                row_limit=120,
+                execution_aliases=aliases,
+            )
 
 
 def test_unknown_query_field_and_parameter_names_fail_closed() -> None:

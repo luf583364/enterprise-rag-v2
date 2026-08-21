@@ -12,6 +12,9 @@ from app.application.execution_control_context import (
     bind_execution_plan,
     build_execution_control_context,
 )
+from app.application.governed_monthly_sales_execution import (
+    GovernedMonthlySalesAggregateRowV1,
+)
 from app.application.governed_monthly_sales_tool import (
     GovernedMonthlySalesToolError,
     GovernedMonthlySalesToolV2,
@@ -179,6 +182,10 @@ async def test_tool_executes_once_and_seals_six_decimal_null_safe_metrics() -> N
     assert tool.capability_ref.capability_version == "v2"
     assert len(executor.calls) == 1
     assert executor.tokens == [cancellation]
+    assert tuple(executor.calls[0].columns) != tuple(
+        GovernedMonthlySalesAggregateRowV1.model_fields
+    )
+    assert all(len(value.encode("ascii")) <= 30 for value in executor.calls[0].columns)
     assert result.status == "ok"
     assert result.request_ref.request_id == compiled.scope_grant.request_id
     assert result.runtime_lineage_ref == compiled.runtime_lineage
@@ -198,6 +205,24 @@ async def test_tool_executes_once_and_seals_six_decimal_null_safe_metrics() -> N
     assert result.provenance[0].provenance_hash in (
         metrics["sales_amount_total"].source_provenance_refs
     )
+
+
+@pytest.mark.anyio
+async def test_real_oracle_integer_shape_is_losslessly_normalized_to_decimal() -> None:
+    executor = RecordingExecutor([["2022-06", 3, 120, 110, 1, 20, 18]])
+
+    _, result = await _execute(executor)
+
+    assert isinstance(result.payload, AnalyticsDataViewPayloadV1)
+    metrics = {item.metric_id: item.value_decimal for item in result.payload.observations}
+    assert metrics == {
+        "sales_order_count": Decimal("3"),
+        "sales_amount_total": Decimal("120"),
+        "sales_actual_payable_total": Decimal("110"),
+        "locked_sales_order_count": Decimal("1"),
+        "locked_sales_amount_total": Decimal("20"),
+        "locked_sales_actual_payable_total": Decimal("18"),
+    }
 
 
 @pytest.mark.anyio
@@ -272,6 +297,33 @@ async def test_profile_policy_and_catalog_tamper_fail_before_execution() -> None
             date(2022, 6, 1),
             Decimal("3"),
             120.5,
+            None,
+            Decimal("1"),
+            Decimal("20"),
+            Decimal("18"),
+        ],
+        [
+            date(2022, 6, 1),
+            "3",
+            Decimal("120.50"),
+            None,
+            Decimal("1"),
+            Decimal("20"),
+            Decimal("18"),
+        ],
+        [
+            date(2022, 6, 1),
+            Decimal("3"),
+            True,
+            None,
+            Decimal("1"),
+            Decimal("20"),
+            Decimal("18"),
+        ],
+        [
+            date(2022, 6, 1),
+            Decimal("3"),
+            "1E2",
             None,
             Decimal("1"),
             Decimal("20"),

@@ -60,6 +60,15 @@ P0_SALES_RESULT_FIELDS = (
     "period_month",
     *P0_SALES_METRIC_IDS,
 )
+_P0_SALES_EXECUTION_RESULT_MAP = (
+    ("period_month", "p0_month"),
+    ("sales_order_count", "p0_m01"),
+    ("sales_amount_total", "p0_m02"),
+    ("sales_actual_payable_total", "p0_m03"),
+    ("locked_sales_order_count", "p0_m04"),
+    ("locked_sales_amount_total", "p0_m05"),
+    ("locked_sales_actual_payable_total", "p0_m06"),
+)
 P0_SALES_LOCKED_RESULT_FIELDS = P0_SALES_LOCKED_COMPANION_METRIC_IDS
 P0_SALES_PARAMETER_NAMES = ("period_start", "period_end_exclusive")
 P0_SALES_DIMENSION_IDS = ("sales_month",)
@@ -79,39 +88,48 @@ ORACLE_SALES_PROFILE_RESULT_FIELDS = (
 # catalog descriptor so Routing/model-facing consumers cannot observe physical
 # tables or columns. Runtime wiring is intentionally deferred to a later batch.
 _P0_SALES_MONTHLY_SQL = """
-SELECT TO_CHAR(order_month, 'YYYY-MM') AS period_month,
-       SUM(CASE WHEN order_state IN (4, 5) THEN 1 ELSE 0 END) AS sales_order_count,
-       SUM(CASE WHEN order_state IN (4, 5) THEN total_amount ELSE 0 END) AS sales_amount_total,
-       SUM(CASE WHEN order_state IN (4, 5) THEN actual_payable_amount ELSE 0 END) AS sales_actual_payable_total,
-       SUM(CASE WHEN order_state = 7 THEN 1 ELSE 0 END) AS locked_sales_order_count,
-       SUM(CASE WHEN order_state = 7 THEN total_amount ELSE 0 END) AS locked_sales_amount_total,
-       SUM(CASE WHEN order_state = 7 THEN actual_payable_amount ELSE 0 END) AS locked_sales_actual_payable_total
+SELECT p0_month,
+       p0_m01,
+       p0_m02,
+       p0_m03,
+       p0_m04,
+       p0_m05,
+       p0_m06
 FROM (
-    SELECT source_order_id,
-           TRUNC(order_date, 'MM') AS order_month,
-           order_state,
-           total_amount,
-           actual_payable_amount
+    SELECT TO_CHAR(order_month, 'YYYY-MM') AS p0_month,
+           SUM(CASE WHEN order_state IN (4, 5) THEN 1 ELSE 0 END) AS p0_m01,
+           SUM(CASE WHEN order_state IN (4, 5) THEN total_amount ELSE 0 END) AS p0_m02,
+           SUM(CASE WHEN order_state IN (4, 5) THEN actual_payable_amount ELSE 0 END) AS p0_m03,
+           SUM(CASE WHEN order_state = 7 THEN 1 ELSE 0 END) AS p0_m04,
+           SUM(CASE WHEN order_state = 7 THEN total_amount ELSE 0 END) AS p0_m05,
+           SUM(CASE WHEN order_state = 7 THEN actual_payable_amount ELSE 0 END) AS p0_m06
     FROM (
-        SELECT o.ORDERID AS source_order_id,
-               o.ORDERDATE AS order_date,
-               o.ORDERSTATE AS order_state,
-               o.TOTALAMOUNT AS total_amount,
-               o.REALTOTALPRICE AS actual_payable_amount,
-               ROW_NUMBER() OVER (
-                   PARTITION BY o.ORDERID
-                   ORDER BY o.ORDERDATE DESC NULLS LAST
-               ) AS dedupe_rank
-        FROM DISSUSER.OR_ORDER o
-        WHERE o.ORDERSTATE IN (4, 5, 7)
-          AND o.ORDERDATE >= :period_start
-          AND o.ORDERDATE < :period_end_exclusive
+        SELECT source_order_id,
+               TRUNC(order_date, 'MM') AS order_month,
+               order_state,
+               total_amount,
+               actual_payable_amount
+        FROM (
+            SELECT o.ORDERID AS source_order_id,
+                   o.ORDERDATE AS order_date,
+                   o.ORDERSTATE AS order_state,
+                   o.TOTALAMOUNT AS total_amount,
+                   o.REALTOTALPRICE AS actual_payable_amount,
+                   ROW_NUMBER() OVER (
+                       PARTITION BY o.ORDERID
+                       ORDER BY o.ORDERDATE DESC NULLS LAST
+                   ) AS dedupe_rank
+            FROM DISSUSER.OR_ORDER o
+            WHERE o.ORDERSTATE IN (4, 5, 7)
+              AND o.ORDERDATE >= :period_start
+              AND o.ORDERDATE < :period_end_exclusive
+        )
+        WHERE dedupe_rank = 1
     )
-    WHERE dedupe_rank = 1
+    GROUP BY order_month
+    ORDER BY order_month
 )
-GROUP BY order_month
-ORDER BY order_month
-FETCH FIRST 120 ROWS ONLY
+WHERE ROWNUM <= 120
 """.strip()
 _P0_SALES_EXECUTION_DB_SLOT = "sales_db"
 _ORACLE_SALES_PROFILE_SQL = """
@@ -217,6 +235,7 @@ class QueryCatalog:
         analytics_items: tuple[GovernedAnalyticsQueryCatalogItem, ...] = (),
         analytics_sql_templates: dict[str, str] | None = None,
         analytics_execution_db_slots: dict[str, str] | None = None,
+        analytics_execution_result_maps: dict[str, tuple[tuple[str, str], ...]] | None = None,
     ) -> None:
         self._items = items
         item_ids = tuple(item.id for item in items)
@@ -230,12 +249,21 @@ class QueryCatalog:
         self._analytics_items = {item.id: item for item in analytics_items}
         self._analytics_sql_templates = dict(analytics_sql_templates or {})
         self._analytics_execution_db_slots = dict(analytics_execution_db_slots or {})
+        self._analytics_execution_result_maps = dict(analytics_execution_result_maps or {})
         if set(self._analytics_sql_templates) != set(self._analytics_items):
             raise ValueError("analytics descriptors and execution templates must match")
         if set(self._analytics_execution_db_slots) != set(self._analytics_items):
             raise ValueError("analytics descriptors and execution DB slots must match")
+        if set(self._analytics_execution_result_maps) != set(self._analytics_items):
+            raise ValueError("analytics descriptors and execution result maps must match")
         if any(not slot.strip() for slot in self._analytics_execution_db_slots.values()):
             raise ValueError("analytics execution DB slots must be non-empty")
+        for query_id, item in self._analytics_items.items():
+            _validate_analytics_execution_result_map(
+                item,
+                self._analytics_sql_templates[query_id],
+                self._analytics_execution_result_maps[query_id],
+            )
 
     def match(self, slots: DbSlots) -> QueryCatalogItem | None:
         for item in self._items:
@@ -311,6 +339,18 @@ class QueryCatalog:
         self.resolve_analytics(query_id)
         return self._analytics_execution_db_slots[query_id]
 
+    def execution_result_aliases(self, query_id: str) -> tuple[str, ...]:
+        """Return fixed Oracle-safe aliases for Execution/driver verification only."""
+
+        item = self.resolve_analytics(query_id)
+        result_map = self._analytics_execution_result_maps[query_id]
+        _validate_analytics_execution_result_map(
+            item,
+            self._analytics_sql_templates[query_id],
+            result_map,
+        )
+        return tuple(alias for _, alias in result_map)
+
 
 def build_query_catalog(config: AppConfig | None = None) -> QueryCatalog:
     source = config or get_app_config()
@@ -376,7 +416,11 @@ def build_p0_sales_analytics_catalog(
         or P0_SALES_RESULT_FIELDS != ("period_month", *P0_SALES_METRIC_IDS)
     ):
         raise ValueError("P0 locked companion metrics must close the locked-only policy")
-    _validate_p0_sales_sql(_P0_SALES_MONTHLY_SQL, row_limit=120)
+    _validate_p0_sales_sql(
+        _P0_SALES_MONTHLY_SQL,
+        row_limit=120,
+        execution_aliases=tuple(alias for _, alias in _P0_SALES_EXECUTION_RESULT_MAP),
+    )
     item = GovernedAnalyticsQueryCatalogItem(
         id=P0_SALES_MONTHLY_QUERY_ID,
         query_version=P0_SALES_MONTHLY_QUERY_VERSION,
@@ -417,6 +461,7 @@ def build_p0_sales_analytics_catalog(
         analytics_items=(item,),
         analytics_sql_templates={item.id: _P0_SALES_MONTHLY_SQL},
         analytics_execution_db_slots={item.id: _P0_SALES_EXECUTION_DB_SLOT},
+        analytics_execution_result_maps={item.id: _P0_SALES_EXECUTION_RESULT_MAP},
     )
 
 
@@ -456,7 +501,12 @@ def _require_p0_sales_scope(
         raise ValueError("P0 analytics requires row and field policy refs")
 
 
-def _validate_p0_sales_sql(sql: str, *, row_limit: int) -> None:
+def _validate_p0_sales_sql(
+    sql: str,
+    *,
+    row_limit: int,
+    execution_aliases: tuple[str, ...],
+) -> None:
     normalized = " ".join(sql.upper().split())
     required_fragments = (
         "FROM DISSUSER.OR_ORDER",
@@ -464,15 +514,15 @@ def _validate_p0_sales_sql(sql: str, *, row_limit: int) -> None:
         "PARTITION BY O.ORDERID",
         "WHERE DEDUPE_RANK = 1",
         "TRUNC(ORDER_DATE, 'MM')",
-        "SUM(CASE WHEN ORDER_STATE IN (4, 5) THEN 1 ELSE 0 END) AS SALES_ORDER_COUNT",
-        "SUM(CASE WHEN ORDER_STATE IN (4, 5) THEN TOTAL_AMOUNT ELSE 0 END) AS SALES_AMOUNT_TOTAL",
-        "SUM(CASE WHEN ORDER_STATE IN (4, 5) THEN ACTUAL_PAYABLE_AMOUNT ELSE 0 END) AS SALES_ACTUAL_PAYABLE_TOTAL",
-        "SUM(CASE WHEN ORDER_STATE = 7 THEN 1 ELSE 0 END) AS LOCKED_SALES_ORDER_COUNT",
-        "SUM(CASE WHEN ORDER_STATE = 7 THEN TOTAL_AMOUNT ELSE 0 END) AS LOCKED_SALES_AMOUNT_TOTAL",
-        "SUM(CASE WHEN ORDER_STATE = 7 THEN ACTUAL_PAYABLE_AMOUNT ELSE 0 END) AS LOCKED_SALES_ACTUAL_PAYABLE_TOTAL",
+        "SUM(CASE WHEN ORDER_STATE IN (4, 5) THEN 1 ELSE 0 END) AS P0_M01",
+        "SUM(CASE WHEN ORDER_STATE IN (4, 5) THEN TOTAL_AMOUNT ELSE 0 END) AS P0_M02",
+        "SUM(CASE WHEN ORDER_STATE IN (4, 5) THEN ACTUAL_PAYABLE_AMOUNT ELSE 0 END) AS P0_M03",
+        "SUM(CASE WHEN ORDER_STATE = 7 THEN 1 ELSE 0 END) AS P0_M04",
+        "SUM(CASE WHEN ORDER_STATE = 7 THEN TOTAL_AMOUNT ELSE 0 END) AS P0_M05",
+        "SUM(CASE WHEN ORDER_STATE = 7 THEN ACTUAL_PAYABLE_AMOUNT ELSE 0 END) AS P0_M06",
         ":PERIOD_START",
         ":PERIOD_END_EXCLUSIVE",
-        f"FETCH FIRST {row_limit} ROWS ONLY",
+        f"WHERE ROWNUM <= {row_limit}",
     )
     if any(fragment not in normalized for fragment in required_fragments):
         raise ValueError("P0 analytics SQL template does not match approved semantics")
@@ -492,6 +542,55 @@ def _validate_p0_sales_sql(sql: str, *, row_limit: int) -> None:
         raise ValueError("P0 analytics SQL template exceeds the approved source or field scope")
     if ";" in sql or _FORBIDDEN_SQL_RE.search(sql):
         raise ValueError("P0 analytics SQL template must remain SELECT-only")
+    expected_projection = "SELECT " + ", ".join(alias.upper() for alias in execution_aliases)
+    rownum_matches = re.findall(r"\bROWNUM\b", normalized)
+    group_position = normalized.rfind("GROUP BY ORDER_MONTH")
+    order_position = normalized.rfind("ORDER BY ORDER_MONTH")
+    rownum_position = normalized.rfind(f"WHERE ROWNUM <= {row_limit}")
+    if (
+        not normalized.startswith(f"{expected_projection} FROM (")
+        or not normalized.endswith(f") WHERE ROWNUM <= {row_limit}")
+        or normalized.count("SELECT ") != 4
+        or len(rownum_matches) != 1
+        or not 0 <= group_position < order_position < rownum_position
+        or "FETCH FIRST" in normalized
+        or re.search(r"\bLIMIT\b", normalized) is not None
+    ):
+        raise ValueError(
+            "P0 analytics row cap must be the unique outer wrapper after grouped ordering"
+        )
+    declared_aliases = tuple(
+        match.upper() for match in re.findall(r"\bAS\s+([A-Za-z][A-Za-z0-9_$#]*)", sql)
+    )
+    if declared_aliases[: len(execution_aliases)] != tuple(
+        alias.upper() for alias in execution_aliases
+    ):
+        raise ValueError("P0 analytics SQL result alias order does not match the execution map")
+
+
+def _validate_analytics_execution_result_map(
+    item: GovernedAnalyticsQueryCatalogItem,
+    sql_template: str,
+    result_map: tuple[tuple[str, str], ...],
+) -> None:
+    logical_fields = tuple(logical for logical, _ in result_map)
+    aliases = tuple(alias for _, alias in result_map)
+    if logical_fields != item.result_fields:
+        raise ValueError("analytics execution result map must match logical result field order")
+    if len(aliases) != len(set(alias.upper() for alias in aliases)):
+        raise ValueError("analytics execution result aliases must be unique")
+    if any(
+        len(alias.encode("ascii", errors="ignore")) != len(alias)
+        or len(alias.encode("ascii")) > 30
+        or re.fullmatch(r"[A-Za-z][A-Za-z0-9_$#]*", alias, flags=re.ASCII) is None
+        for alias in aliases
+    ):
+        raise ValueError("analytics execution result alias is not Oracle-safe")
+    declared = tuple(
+        match.upper() for match in re.findall(r"\bAS\s+([A-Za-z][A-Za-z0-9_$#]*)", sql_template)
+    )
+    if declared[: len(aliases)] != tuple(alias.upper() for alias in aliases):
+        raise ValueError("analytics SQL result aliases do not match the fixed execution map")
 
 
 def _validate_oracle_sales_profile_sql(sql: str) -> None:
