@@ -20,13 +20,22 @@ from app.domain.analytics.data_profile import (
     OR_EP_OPERATIONAL_PROFILE_FAMILY,
     SingleSourceDataProfileV1,
 )
-from app.domain.analytics.dimension_registry import P0_FIRST_SLICE_DIMENSION_IDS
+from app.domain.analytics.data_quality import SalesLogisticsDataQualityGateV1
+from app.domain.analytics.dimension_registry import (
+    DA7A_FIRST_SLICE_DIMENSION_IDS,
+    P0_FIRST_SLICE_DIMENSION_IDS,
+)
 from app.domain.analytics.metric_registry import (
+    ACTUAL_OUTBOUND_VALIDITY_V1,
+    DELIVERY_QUANTITY_TOTAL_V1,
     LOCKED_SALES_ORDER_ONLY_V1,
     SALES_ORDER_METRIC_VALIDITY_V1,
     SOURCE_CURRENCY_UNCONFIRMED_LIMITATION,
 )
-from app.domain.analytics.source_binding import P0_OR_ORDER_SOURCE_BINDING_TEMPLATE_V2
+from app.domain.analytics.source_binding import (
+    P0_EP_EXPRESSORDER_SOURCE_BINDING_TEMPLATE_V2,
+    P0_OR_ORDER_SOURCE_BINDING_TEMPLATE_V2,
+)
 from app.domain.db.slots import DbQueryType, DbSlots
 from app.domain.query_routing.scope_grant import AuthorizedScopeGrant
 
@@ -38,6 +47,12 @@ _SELECT_STAR_RE = re.compile(r"\bselect\s+\*", re.IGNORECASE)
 _OUTER_SELECT_STAR_RE = re.compile(r"^\s*select\s+\*\s+from\s*\(", re.IGNORECASE | re.DOTALL)
 _LIMIT_RE = re.compile(r"\blimit\b", re.IGNORECASE)
 _QUERY_START_RE = re.compile(r"^\s*(?:select|with)\b", re.IGNORECASE)
+
+# Lookup catalog items predate typed execution budgets. These conservative
+# values remain the server-owned compatibility defaults for every config-built
+# lookup unless a fixed, programmatic catalog entry declares tighter bounds.
+DEFAULT_LOOKUP_QUERY_TIMEOUT_MS = 5_000
+DEFAULT_LOOKUP_QUERY_BYTE_BUDGET = 1_048_576
 
 P0_SALES_MONTHLY_QUERY_ID = "analytics.sales_order.monthly_summary.v1"
 P0_SALES_MONTHLY_QUERY_VERSION = "v1"
@@ -81,6 +96,32 @@ ORACLE_SALES_PROFILE_RESULT_FIELDS = (
     "non_null_order_date_count",
     "min_order_date",
     "max_order_date",
+    "schema_descriptor",
+)
+DA7A_LOGISTICS_MONTHLY_QUERY_ID = "analytics.logistics_shipment.monthly_outbound.v1"
+DA7A_LOGISTICS_MONTHLY_QUERY_VERSION = "v1"
+DA7A_LOGISTICS_SOURCE_ID = "ep-logistics-operational"
+DA7A_LOGISTICS_METRIC_IDS = (DELIVERY_QUANTITY_TOTAL_V1.metric_id,)
+DA7A_LOGISTICS_DIMENSION_IDS = DA7A_FIRST_SLICE_DIMENSION_IDS
+DA7A_LOGISTICS_RESULT_FIELDS = ("period_month", *DA7A_LOGISTICS_METRIC_IDS)
+DA7A_LOGISTICS_PARAMETER_NAMES = ("period_start", "period_end_exclusive")
+_DA7A_LOGISTICS_EXECUTION_RESULT_MAP = (
+    ("period_month", "l7_month"),
+    ("delivery_quantity_total", "l7_m01"),
+)
+_DA7A_LOGISTICS_EXECUTION_DB_SLOT = "express_db"
+ORACLE_LOGISTICS_PROFILE_QUERY_ID = "analytics.logistics_shipment.profile_observation.v1"
+ORACLE_LOGISTICS_PROFILE_RESULT_FIELDS = (
+    "row_count",
+    "distinct_shipment_id_count",
+    "null_shipment_id_count",
+    "duplicate_shipment_id_count",
+    "non_null_leave_out_date_count",
+    "min_leave_out_date",
+    "max_leave_out_date",
+    "non_null_transport_tonne_count",
+    "min_transport_tonne",
+    "max_transport_tonne",
     "schema_descriptor",
 )
 
@@ -132,6 +173,36 @@ FROM (
 WHERE ROWNUM <= 120
 """.strip()
 _P0_SALES_EXECUTION_DB_SLOT = "sales_db"
+_DA7A_LOGISTICS_MONTHLY_SQL = """
+SELECT l7_month,
+       l7_m01
+FROM (
+    SELECT TO_CHAR(leave_out_month, 'YYYY-MM') AS l7_month,
+           SUM(transport_tonne) AS l7_m01
+    FROM (
+        SELECT TRUNC(leave_out_date, 'MM') AS leave_out_month,
+               transport_tonne
+        FROM (
+            SELECT e.EXPRESSORDERID AS source_shipment_id,
+                   e.LEAVEOUTDATE AS leave_out_date,
+                   e.TRANSPORTTONNE AS transport_tonne,
+                   ROW_NUMBER() OVER (
+                       PARTITION BY e.EXPRESSORDERID
+                       ORDER BY e.LEAVEOUTDATE DESC NULLS LAST
+                   ) AS dedupe_rank
+            FROM EXPUSER.EP_EXPRESSORDER e
+            WHERE e.STATE IN (6, 7, 8)
+              AND e.LEAVEOUTDATE IS NOT NULL
+              AND e.LEAVEOUTDATE >= :period_start
+              AND e.LEAVEOUTDATE < :period_end_exclusive
+        )
+        WHERE dedupe_rank = 1
+    )
+    GROUP BY leave_out_month
+    ORDER BY leave_out_month
+)
+WHERE ROWNUM <= 120
+""".strip()
 _ORACLE_SALES_PROFILE_SQL = """
 SELECT COUNT(*) AS row_count,
        COUNT(DISTINCT o.ORDERID) AS distinct_order_id_count,
@@ -158,8 +229,59 @@ CROSS JOIN (
       AND TABLE_NAME = 'OR_ORDER'
 ) schema
 """.strip()
+_ORACLE_LOGISTICS_PROFILE_SQL = """
+SELECT COUNT(*) AS row_count,
+       COUNT(DISTINCT e.EXPRESSORDERID) AS distinct_shipment_id_count,
+       SUM(CASE WHEN e.EXPRESSORDERID IS NULL THEN 1 ELSE 0 END) AS null_shipment_id_count,
+       COUNT(e.EXPRESSORDERID) - COUNT(DISTINCT e.EXPRESSORDERID)
+           AS duplicate_shipment_id_count,
+       COUNT(CASE
+           WHEN e.STATE IN (6, 7, 8) AND e.LEAVEOUTDATE IS NOT NULL
+           THEN e.LEAVEOUTDATE
+       END) AS non_null_leave_out_date_count,
+       MIN(CASE
+           WHEN e.STATE IN (6, 7, 8) AND e.LEAVEOUTDATE IS NOT NULL
+           THEN e.LEAVEOUTDATE
+       END) AS min_leave_out_date,
+       MAX(CASE
+           WHEN e.STATE IN (6, 7, 8) AND e.LEAVEOUTDATE IS NOT NULL
+           THEN e.LEAVEOUTDATE
+       END) AS max_leave_out_date,
+       COUNT(CASE
+           WHEN e.STATE IN (6, 7, 8) AND e.LEAVEOUTDATE IS NOT NULL
+           THEN e.TRANSPORTTONNE
+       END) AS non_null_transport_tonne_count,
+       MIN(CASE
+           WHEN e.STATE IN (6, 7, 8) AND e.LEAVEOUTDATE IS NOT NULL
+           THEN e.TRANSPORTTONNE
+       END) AS min_transport_tonne,
+       MAX(CASE
+           WHEN e.STATE IN (6, 7, 8) AND e.LEAVEOUTDATE IS NOT NULL
+           THEN e.TRANSPORTTONNE
+       END) AS max_transport_tonne,
+       MAX(schema.schema_descriptor) AS schema_descriptor
+FROM EXPUSER.EP_EXPRESSORDER e
+CROSS JOIN (
+    SELECT LISTAGG(
+        TO_CHAR(COLUMN_ID, 'TM9') || CHR(31) ||
+        COLUMN_NAME || CHR(31) ||
+        DATA_TYPE || CHR(31) ||
+        TO_CHAR(DATA_LENGTH, 'TM9') || CHR(31) ||
+        NVL(TO_CHAR(DATA_PRECISION, 'TM9'), '~') || CHR(31) ||
+        NVL(TO_CHAR(DATA_SCALE, 'TM9'), '~') || CHR(31) ||
+        NULLABLE,
+        CHR(30)
+    ) WITHIN GROUP (ORDER BY COLUMN_ID) AS schema_descriptor
+    FROM ALL_TAB_COLUMNS
+    WHERE OWNER = 'EXPUSER'
+      AND TABLE_NAME = 'EP_EXPRESSORDER'
+) schema
+""".strip()
 ORACLE_SALES_PROFILE_SQL_TEMPLATE_HASH = sha256(
     _ORACLE_SALES_PROFILE_SQL.encode("utf-8")
+).hexdigest()
+ORACLE_LOGISTICS_PROFILE_SQL_TEMPLATE_HASH = sha256(
+    _ORACLE_LOGISTICS_PROFILE_SQL.encode("utf-8")
 ).hexdigest()
 
 
@@ -225,6 +347,16 @@ class QueryCatalogItem:
     presentation_title: str
     field_labels: dict[str, str]
     field_formats: dict[str, str]
+    timeout_ms: int = DEFAULT_LOOKUP_QUERY_TIMEOUT_MS
+    byte_budget: int = DEFAULT_LOOKUP_QUERY_BYTE_BUDGET
+
+    def __post_init__(self) -> None:
+        for field_name, value in (
+            ("timeout_ms", self.timeout_ms),
+            ("byte_budget", self.byte_budget),
+        ):
+            if isinstance(value, bool) or not isinstance(value, int) or value <= 0:
+                raise ValueError(f"lookup query {field_name} must be a positive integer")
 
 
 class QueryCatalog:
@@ -380,6 +512,38 @@ def build_oracle_sales_profile_query_catalog() -> QueryCatalog:
         presentation_title="",
         field_labels={},
         field_formats={},
+        timeout_ms=DEFAULT_LOOKUP_QUERY_TIMEOUT_MS,
+        byte_budget=DEFAULT_LOOKUP_QUERY_BYTE_BUDGET,
+    )
+    return QueryCatalog([item])
+
+
+def build_oracle_logistics_profile_query_catalog() -> QueryCatalog:
+    """Return the aggregate-only EP logistics profile bootstrap query."""
+
+    _validate_oracle_logistics_profile_sql(_ORACLE_LOGISTICS_PROFILE_SQL)
+    item = QueryCatalogItem(
+        id=ORACLE_LOGISTICS_PROFILE_QUERY_ID,
+        query_type="unknown",
+        db_slot=_DA7A_LOGISTICS_EXECUTION_DB_SLOT,
+        description=(
+            "Observe aggregate EP logistics profile quality without shipment detail rows."
+        ),
+        required_slots=(),
+        optional_slots=(),
+        roles=("system",),
+        max_rows=1,
+        sql=_ORACLE_LOGISTICS_PROFILE_SQL,
+        result_fields=ORACLE_LOGISTICS_PROFILE_RESULT_FIELDS,
+        sensitive_fields=(),
+        row_filters={},
+        role_fields={},
+        enum_labels={},
+        presentation_title="",
+        field_labels={},
+        field_formats={},
+        timeout_ms=15_000,
+        byte_budget=DEFAULT_LOOKUP_QUERY_BYTE_BUDGET,
     )
     return QueryCatalog([item])
 
@@ -465,6 +629,101 @@ def build_p0_sales_analytics_catalog(
     )
 
 
+def build_da7a_logistics_analytics_catalog(
+    *,
+    profile: SingleSourceDataProfileV1,
+    data_quality_gate: SalesLogisticsDataQualityGateV1,
+    grant: AuthorizedScopeGrant,
+) -> QueryCatalog:
+    """Publish the bounded monthly actual-outbound logistics catalog entry.
+
+    This factory is intentionally not connected to runtime composition. A
+    caller must first resolve a self-verifying EP logistics DataProfile, its
+    exact accepted quality gate, and an exact ScopeGrant; the factory then
+    publishes the existing reviewed SourceBinding template without introducing
+    a second source model. Runtime QuerySpec still retains the gate reference.
+    """
+
+    resolved_profile = SingleSourceDataProfileV1.model_validate(profile.model_dump())
+    resolved_gate = SalesLogisticsDataQualityGateV1.model_validate(
+        data_quality_gate.model_dump(mode="json", round_trip=True)
+    )
+    _require_da7a_logistics_profile(resolved_profile)
+    resolved_gate.require_query_scope(
+        data_profile_refs=(resolved_profile.to_ref(),),
+        fact_grain="logistics_shipment",
+        dedupe_key_ids=("source_shipment_id",),
+    )
+    _require_da7a_logistics_scope(grant, resolved_profile)
+    binding = P0_EP_EXPRESSORDER_SOURCE_BINDING_TEMPLATE_V2.publish(
+        profile=resolved_profile,
+        status="enabled",
+    )
+    DELIVERY_QUANTITY_TOTAL_V1.require_production_ready()
+    if (
+        DELIVERY_QUANTITY_TOTAL_V1.fact_grain != "logistics_shipment"
+        or tuple(ref.logical_field_id for ref in DELIVERY_QUANTITY_TOTAL_V1.dedupe_key_refs)
+        != ("source_shipment_id",)
+        or DELIVERY_QUANTITY_TOTAL_V1.time_role_id != "shipment_leave_out_period"
+        or tuple(ref.dimension_id for ref in DELIVERY_QUANTITY_TOTAL_V1.allowed_dimensions)
+        != DA7A_LOGISTICS_DIMENSION_IDS
+    ):
+        raise ValueError("DA-7A catalog must match the governed delivery metric")
+    if (
+        ACTUAL_OUTBOUND_VALIDITY_V1.included_statuses != (6, 7, 8)
+        or ACTUAL_OUTBOUND_VALIDITY_V1.separately_reported_statuses
+        or tuple(
+            field.logical_field_id for field in ACTUAL_OUTBOUND_VALIDITY_V1.required_non_null_fields
+        )
+        != ("leave_out_at",)
+    ):
+        raise ValueError("DA-7A status policy must match actual outbound semantics")
+    _validate_da7a_logistics_sql(
+        _DA7A_LOGISTICS_MONTHLY_SQL,
+        row_limit=120,
+        execution_aliases=tuple(alias for _, alias in _DA7A_LOGISTICS_EXECUTION_RESULT_MAP),
+    )
+    item = GovernedAnalyticsQueryCatalogItem(
+        id=DA7A_LOGISTICS_MONTHLY_QUERY_ID,
+        query_version=DA7A_LOGISTICS_MONTHLY_QUERY_VERSION,
+        capability_id="descriptive_analytics",
+        authorized_source_id=DA7A_LOGISTICS_SOURCE_ID,
+        metric_ids=DA7A_LOGISTICS_METRIC_IDS,
+        dimension_ids=DA7A_LOGISTICS_DIMENSION_IDS,
+        time_role_id="shipment_leave_out_period",
+        status_policy_refs=("actual_outbound_delivery_validity.v1",),
+        included_statuses=(6, 7, 8),
+        separately_reported_statuses=(),
+        separate_status_result_fields=(),
+        fact_grain="logistics_shipment",
+        dedupe_key_refs=("source_shipment_id",),
+        parameters=(
+            AnalyticsQueryParameter(name="period_start", value_type="date"),
+            AnalyticsQueryParameter(name="period_end_exclusive", value_type="date"),
+        ),
+        result_fields=DA7A_LOGISTICS_RESULT_FIELDS,
+        source_binding_ref=binding.to_ref(),
+        data_profile_ref=resolved_profile.to_ref(),
+        scope_grant_ref=grant.to_execution_ref(),
+        row_policy_refs=grant.row_policy_refs,
+        field_policy_refs=grant.field_policy_refs,
+        budget=QueryExecutionBudgetV1(
+            timeout_ms=15_000,
+            row_limit=120,
+            byte_budget=1_048_576,
+        ),
+        limitation_codes=(),
+        sql_template_hash=sha256(_DA7A_LOGISTICS_MONTHLY_SQL.encode("utf-8")).hexdigest(),
+    )
+    return QueryCatalog(
+        [],
+        analytics_items=(item,),
+        analytics_sql_templates={item.id: _DA7A_LOGISTICS_MONTHLY_SQL},
+        analytics_execution_db_slots={item.id: _DA7A_LOGISTICS_EXECUTION_DB_SLOT},
+        analytics_execution_result_maps={item.id: _DA7A_LOGISTICS_EXECUTION_RESULT_MAP},
+    )
+
+
 def _require_p0_sales_profile(profile: SingleSourceDataProfileV1) -> None:
     if (
         profile.source_system != P0_SALES_SOURCE_ID
@@ -499,6 +758,61 @@ def _require_p0_sales_scope(
         raise ValueError("ScopeGrant source binding version does not match the resolved profile")
     if not grant.row_policy_refs or not grant.field_policy_refs:
         raise ValueError("P0 analytics requires row and field policy refs")
+
+
+def _require_da7a_logistics_profile(profile: SingleSourceDataProfileV1) -> None:
+    if (
+        profile.source_system != DA7A_LOGISTICS_SOURCE_ID
+        or profile.profile_family != OR_EP_OPERATIONAL_PROFILE_FAMILY
+        or profile.source_role != "logistics"
+        or profile.source_binding_version
+        != P0_EP_EXPRESSORDER_SOURCE_BINDING_TEMPLATE_V2.binding_version
+    ):
+        raise ValueError("DA-7A analytics requires the resolved EP logistics DataProfile")
+    keys = {observation.semantic_key_id: observation for observation in profile.key_uniqueness}
+    shipment_key = keys.get("source_shipment_id")
+    if (
+        shipment_key is None
+        or shipment_key.observed_row_count != profile.row_count
+        or shipment_key.distinct_key_count != profile.row_count
+        or shipment_key.null_key_count != 0
+        or shipment_key.duplicate_key_count != 0
+        or not shipment_key.is_non_null
+        or not shipment_key.is_unique
+    ):
+        raise ValueError(
+            "DA-7A analytics requires a unique, non-null source_shipment_id observation"
+        )
+    outbound_period = next(
+        (item for item in profile.date_ranges if item.time_role_id == "shipment_leave_out_period"),
+        None,
+    )
+    if (
+        outbound_period is None
+        or outbound_period.non_null_row_count == 0
+        or outbound_period.range_end != profile.data_as_of
+    ):
+        raise ValueError("DA-7A analytics requires the shipment leave-out observation")
+
+
+def _require_da7a_logistics_scope(
+    grant: AuthorizedScopeGrant,
+    profile: SingleSourceDataProfileV1,
+) -> None:
+    if grant.scope_outcome == "denied" or grant.workspace not in {"business", "hybrid"}:
+        raise ValueError("DA-7A analytics requires an authorized business scope")
+    if "business.descriptive_analysis" not in grant.authorized_goal_types:
+        raise ValueError("DA-7A analytics goal is not authorized")
+    if "descriptive_analytics" not in grant.authorized_capability_ids:
+        raise ValueError("DA-7A analytics capability is not authorized")
+    if DA7A_LOGISTICS_SOURCE_ID not in grant.authorized_source_ids:
+        raise ValueError("DA-7A EP logistics source is not authorized")
+    if grant.data_profile_version != profile.profile_version:
+        raise ValueError("ScopeGrant DataProfile version does not match the resolved profile")
+    if grant.source_binding_version != profile.source_binding_version:
+        raise ValueError("ScopeGrant source binding version does not match the resolved profile")
+    if not grant.row_policy_refs or not grant.field_policy_refs:
+        raise ValueError("DA-7A analytics requires row and field policy refs")
 
 
 def _validate_p0_sales_sql(
@@ -566,6 +880,72 @@ def _validate_p0_sales_sql(
         alias.upper() for alias in execution_aliases
     ):
         raise ValueError("P0 analytics SQL result alias order does not match the execution map")
+
+
+def _validate_da7a_logistics_sql(
+    sql: str,
+    *,
+    row_limit: int,
+    execution_aliases: tuple[str, ...],
+) -> None:
+    normalized = " ".join(sql.upper().split())
+    required_fragments = (
+        "FROM EXPUSER.EP_EXPRESSORDER E",
+        "E.STATE IN (6, 7, 8)",
+        "E.LEAVEOUTDATE IS NOT NULL",
+        "PARTITION BY E.EXPRESSORDERID",
+        "WHERE DEDUPE_RANK = 1",
+        "TRUNC(LEAVE_OUT_DATE, 'MM')",
+        "SUM(TRANSPORT_TONNE) AS L7_M01",
+        ":PERIOD_START",
+        ":PERIOD_END_EXCLUSIVE",
+        f"WHERE ROWNUM <= {row_limit}",
+    )
+    if any(fragment not in normalized for fragment in required_fragments):
+        raise ValueError("DA-7A logistics SQL template does not match approved semantics")
+    if any(
+        token in normalized
+        for token in (
+            " JOIN ",
+            "OR_ORDER",
+            "ORDERNUMS",
+            "DELIVERYTIME",
+            "EXPFREIGHT",
+            "SENDERCOMPANY",
+            "RECEIVER",
+            "PHONE",
+            "MOBILE",
+            "ADDRESS",
+            "DRIVER",
+            "VEHICLE",
+        )
+    ):
+        raise ValueError("DA-7A logistics SQL exceeds the approved source or field scope")
+    if ";" in sql or _FORBIDDEN_SQL_RE.search(sql):
+        raise ValueError("DA-7A logistics SQL template must remain SELECT-only")
+    expected_projection = "SELECT " + ", ".join(alias.upper() for alias in execution_aliases)
+    group_position = normalized.rfind("GROUP BY LEAVE_OUT_MONTH")
+    order_position = normalized.rfind("ORDER BY LEAVE_OUT_MONTH")
+    rownum_position = normalized.rfind(f"WHERE ROWNUM <= {row_limit}")
+    if (
+        not normalized.startswith(f"{expected_projection} FROM (")
+        or not normalized.endswith(f") WHERE ROWNUM <= {row_limit}")
+        or normalized.count("SELECT ") != 4
+        or normalized.count("ROWNUM") != 1
+        or not 0 <= group_position < order_position < rownum_position
+        or "FETCH FIRST" in normalized
+        or re.search(r"\bLIMIT\b", normalized) is not None
+    ):
+        raise ValueError(
+            "DA-7A logistics row cap must be the unique outer wrapper after grouped ordering"
+        )
+    declared_aliases = tuple(
+        match.upper() for match in re.findall(r"\bAS\s+([A-Za-z][A-Za-z0-9_$#]*)", sql)
+    )
+    if declared_aliases[: len(execution_aliases)] != tuple(
+        alias.upper() for alias in execution_aliases
+    ):
+        raise ValueError("DA-7A logistics result alias order does not match execution map")
 
 
 def _validate_analytics_execution_result_map(
@@ -643,6 +1023,67 @@ def _validate_oracle_sales_profile_sql(sql: str) -> None:
         raise ValueError("Oracle sales profile query must contain only the approved schema join")
     if ":" in sql or ";" in sql or _FORBIDDEN_SQL_RE.search(sql):
         raise ValueError("Oracle sales profile query must remain parameter-free and SELECT-only")
+
+
+def _validate_oracle_logistics_profile_sql(sql: str) -> None:
+    normalized = " ".join(sql.upper().split())
+    actual_outbound = "E.STATE IN (6, 7, 8) AND E.LEAVEOUTDATE IS NOT NULL"
+    required_fragments = (
+        "COUNT(*) AS ROW_COUNT",
+        "COUNT(DISTINCT E.EXPRESSORDERID) AS DISTINCT_SHIPMENT_ID_COUNT",
+        "SUM(CASE WHEN E.EXPRESSORDERID IS NULL THEN 1 ELSE 0 END) AS NULL_SHIPMENT_ID_COUNT",
+        "COUNT(E.EXPRESSORDERID) - COUNT(DISTINCT E.EXPRESSORDERID) AS DUPLICATE_SHIPMENT_ID_COUNT",
+        "END) AS NON_NULL_LEAVE_OUT_DATE_COUNT",
+        "END) AS MIN_LEAVE_OUT_DATE",
+        "END) AS MAX_LEAVE_OUT_DATE",
+        "THEN E.TRANSPORTTONNE END) AS NON_NULL_TRANSPORT_TONNE_COUNT",
+        "THEN E.TRANSPORTTONNE END) AS MIN_TRANSPORT_TONNE",
+        "THEN E.TRANSPORTTONNE END) AS MAX_TRANSPORT_TONNE",
+        "MAX(SCHEMA.SCHEMA_DESCRIPTOR) AS SCHEMA_DESCRIPTOR",
+        "LISTAGG(",
+        "WITHIN GROUP (ORDER BY COLUMN_ID)",
+        "FROM ALL_TAB_COLUMNS",
+        "OWNER = 'EXPUSER'",
+        "TABLE_NAME = 'EP_EXPRESSORDER'",
+        "FROM EXPUSER.EP_EXPRESSORDER E CROSS JOIN ( SELECT LISTAGG(",
+        ") SCHEMA",
+    )
+    if any(fragment not in normalized for fragment in required_fragments):
+        raise ValueError(
+            "Oracle logistics profile query does not match the approved aggregate shape"
+        )
+    if normalized.count(actual_outbound) != 6:
+        raise ValueError("Oracle logistics profile quality fields must share actual-outbound scope")
+    if any(
+        token in normalized
+        for token in (
+            " INNER JOIN ",
+            " LEFT JOIN ",
+            " RIGHT JOIN ",
+            " FULL JOIN ",
+            " NATURAL JOIN ",
+            "OR_ORDER",
+            "ORDERNUMS",
+            "DELIVERYTIME",
+            "EXPFREIGHT",
+            "SENDERCOMPANY",
+            "RECEIVER",
+            "PHONE",
+            "MOBILE",
+            "ADDRESS",
+            "DRIVER",
+            "VEHICLE",
+        )
+    ):
+        raise ValueError(
+            "Oracle logistics profile query exceeds the approved source or field scope"
+        )
+    if normalized.count(" CROSS JOIN ") != 1 or normalized.count(" JOIN ") != 1:
+        raise ValueError("Oracle logistics profile query may only join its schema descriptor")
+    if ":" in sql or ";" in sql or _FORBIDDEN_SQL_RE.search(sql):
+        raise ValueError(
+            "Oracle logistics profile query must remain parameter-free and SELECT-only"
+        )
 
 
 def _item_from_config(item: QueryCatalogItemConfig, config: AppConfig) -> QueryCatalogItem:

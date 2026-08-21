@@ -14,16 +14,17 @@ import re
 
 from pydantic import BaseModel, Field
 
-from app.domain.db.catalog import AnalyticsQueryParameter, QueryCatalog, build_query_catalog
+from app.domain.db.catalog import (
+    DEFAULT_LOOKUP_QUERY_BYTE_BUDGET,
+    DEFAULT_LOOKUP_QUERY_TIMEOUT_MS,
+    AnalyticsQueryParameter,
+    QueryCatalog,
+    build_query_catalog,
+)
 from app.domain.db.models import DbPresentationSpec
 from app.domain.db.slots import DbQueryType, DbSlots
 
 _PARAM_RE = re.compile(r":([A-Za-z_][A-Za-z0-9_]*)")
-
-# Lookup catalog items predate typed execution budgets. These conservative
-# values are server-owned compatibility defaults, not caller inputs.
-DEFAULT_LOOKUP_QUERY_TIMEOUT_MS = 5_000
-DEFAULT_LOOKUP_QUERY_BYTE_BUDGET = 1_048_576
 
 
 class SqlQuery(BaseModel):
@@ -75,8 +76,8 @@ def build_query(
         query_id=item.id,
         db_slot=item.db_slot,
         result_limit=item.max_rows,
-        timeout_ms=DEFAULT_LOOKUP_QUERY_TIMEOUT_MS,
-        byte_budget=DEFAULT_LOOKUP_QUERY_BYTE_BUDGET,
+        timeout_ms=item.timeout_ms,
+        byte_budget=item.byte_budget,
         sensitive_fields=list(item.sensitive_fields),
         allowed_fields=allowed_fields,
         enum_labels=item.enum_labels,
@@ -120,8 +121,8 @@ def compile_registered_readonly_query(
         query_id=item.id,
         db_slot=item.db_slot,
         result_limit=item.max_rows,
-        timeout_ms=DEFAULT_LOOKUP_QUERY_TIMEOUT_MS,
-        byte_budget=DEFAULT_LOOKUP_QUERY_BYTE_BUDGET,
+        timeout_ms=item.timeout_ms,
+        byte_budget=item.byte_budget,
         sensitive_fields=list(item.sensitive_fields),
         # Server-owned probes are consumed by a typed application adapter, not
         # projected directly to an actor role.  The adapter validates the
@@ -198,8 +199,8 @@ def require_catalog_compiled_query(query: SqlQuery, catalog: QueryCatalog) -> No
         or query.query_type != item.query_type
         or query.db_slot != item.db_slot
         or query.result_limit != item.max_rows
-        or query.timeout_ms != DEFAULT_LOOKUP_QUERY_TIMEOUT_MS
-        or query.byte_budget != DEFAULT_LOOKUP_QUERY_BYTE_BUDGET
+        or query.timeout_ms != item.timeout_ms
+        or query.byte_budget != item.byte_budget
         or tuple(query.sensitive_fields) != item.sensitive_fields
     ):
         raise ValueError("compiled lookup metadata does not match the registered catalog item")
