@@ -19,6 +19,13 @@ from app.domain.agent_run.execution_result import (
     ScopeGrantRef,
 )
 from app.domain.agent_run.state import AppliedPatchRef, ExecutionBudgetState
+from app.domain.agent_run.state_machine_v2 import (
+    AGENT_RUN_ALLOWED_TRANSITIONS_V2 as _ALLOWED_TRANSITIONS,
+    AGENT_RUN_TERMINAL_LIFECYCLES_V2 as _TERMINAL_LIFECYCLES,
+    assert_agent_run_budget_not_expanded_v2 as _assert_budget_not_expanded,
+    assert_agent_run_control_not_rewound_v2 as _assert_control_not_rewound,
+    validate_agent_run_action_v2 as _validate_action,
+)
 from app.domain.query_routing.hashing import canonical_sha256
 from app.domain.query_routing.query_envelope import ContractId, ContractModel, NonEmptyStr
 
@@ -61,60 +68,6 @@ AgentRunLifecycleV2 = Literal[
     "cancelled",
     "failed",
 ]
-
-_TERMINAL_LIFECYCLES = {
-    "completed",
-    "clarification_required",
-    "refused",
-    "cancelled",
-    "failed",
-}
-_ALLOWED_TRANSITIONS: dict[str, set[str]] = {
-    "created": {"routing", "clarification_required", "refused", "cancelled", "failed"},
-    "routing": {"route_ready", "clarification_required", "refused", "cancelled", "failed"},
-    "route_ready": {"executing", "refused", "cancelled", "failed"},
-    "executing": {"execution_ready", "refused", "cancelled", "failed"},
-    "execution_ready": {"evidence_processing", "cancelled", "failed"},
-    "evidence_processing": {
-        "evidence_ready",
-        "evidence_ready_limited",
-        "delta_required",
-        "refused",
-        "cancelled",
-        "failed",
-    },
-    "delta_required": {
-        "executing",
-        "evidence_ready_limited",
-        "refused",
-        "cancelled",
-        "failed",
-    },
-    "evidence_ready": {"analyzing", "cancelled", "failed"},
-    "evidence_ready_limited": {"analyzing", "cancelled", "failed"},
-    "analyzing": {
-        "analysis_ready",
-        "analysis_ready_limited",
-        "delta_required",
-        "refused",
-        "cancelled",
-        "failed",
-    },
-    "analysis_ready": {"delivery_planning", "cancelled", "failed"},
-    "analysis_ready_limited": {"delivery_planning", "cancelled", "failed"},
-    "delivery_planning": {
-        "delivery_ready",
-        "delivery_ready_degraded",
-        "refused",
-        "cancelled",
-        "failed",
-    },
-    "delivery_ready": {"persisting", "cancelled", "failed"},
-    "delivery_ready_degraded": {"persisting", "cancelled", "failed"},
-    "persisting": {"persisted", "cancelled", "failed"},
-    "persisted": {"emitting", "cancelled", "failed"},
-    "emitting": {"completed", "cancelled", "failed"},
-}
 
 
 class AgentRunNextActionV2(ContractModel):
@@ -517,73 +470,6 @@ def apply_state_patch_v2(
         if value is not None:
             update[field] = value
     return AgentRunStateV2.model_validate({**state.model_dump(), **update})
-
-
-def _validate_action(lifecycle: str, action: str) -> None:
-    expected = {
-        "created": {"route_request"},
-        "routing": {"route_request"},
-        "route_ready": {"execute_plan"},
-        "executing": {"execute_plan"},
-        "execution_ready": {"process_evidence"},
-        "evidence_processing": {"process_evidence"},
-        "delta_required": {"request_bounded_delta"},
-        "evidence_ready": {"run_analysis"},
-        "evidence_ready_limited": {"run_analysis_limited"},
-        "analyzing": {"run_analysis", "run_analysis_limited"},
-        "analysis_ready": {"plan_delivery"},
-        "analysis_ready_limited": {"plan_delivery_limited"},
-        "delivery_planning": {"plan_delivery", "plan_delivery_limited"},
-        "delivery_ready": {"persist_delivery"},
-        "delivery_ready_degraded": {"persist_delivery"},
-        "persisting": {"persist_delivery"},
-        "persisted": {"emit_delivery"},
-        "emitting": {"emit_delivery"},
-        "completed": {"complete"},
-        "clarification_required": {"request_clarification"},
-        "refused": {"refuse"},
-        "cancelled": {"cancel"},
-        "failed": {"fail"},
-    }[lifecycle]
-    if action not in expected:
-        raise ValueError("lifecycle does not match next action")
-
-
-def _assert_budget_not_expanded(
-    current: ExecutionBudgetState,
-    proposed: ExecutionBudgetState,
-) -> None:
-    if proposed.max_calls > current.max_calls:
-        raise ValueError("patch cannot increase max_calls")
-    if proposed.used_calls < current.used_calls:
-        raise ValueError("patch cannot decrease used_calls")
-    if proposed.max_elapsed_ms > current.max_elapsed_ms:
-        raise ValueError("patch cannot increase max_elapsed_ms")
-    if proposed.elapsed_ms < current.elapsed_ms:
-        raise ValueError("patch cannot decrease elapsed_ms")
-
-
-def _assert_control_not_rewound(
-    current: AgentRunControlStateV2,
-    proposed: AgentRunControlStateV2,
-) -> None:
-    if proposed.applied_patch_refs != current.applied_patch_refs:
-        raise ValueError("patch cannot rewrite applied patch history")
-    if proposed.execution_round < current.execution_round:
-        raise ValueError("patch cannot decrease execution_round")
-    if proposed.execution_round > current.execution_round + 1:
-        raise ValueError("patch cannot skip execution_round")
-    if (
-        proposed.execution_round == current.execution_round
-        and proposed.superstep < current.superstep
-    ):
-        raise ValueError("patch cannot decrease superstep")
-    if proposed.bounded_replans_used < current.bounded_replans_used:
-        raise ValueError("patch cannot decrease bounded_replans_used")
-    if proposed.bounded_replans_used > current.bounded_replans_used + 1:
-        raise ValueError("patch cannot add more than one bounded replan")
-    if current.cancellation_requested and not proposed.cancellation_requested:
-        raise ValueError("patch cannot clear cancellation request")
 
 
 def _assert_bounded_delta_transition(
