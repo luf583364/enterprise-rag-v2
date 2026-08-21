@@ -12,7 +12,7 @@ from typing import Any, Callable
 from sqlalchemy import create_engine
 from sqlalchemy.engine import Engine
 
-from app.domain.db.executor import SqlExecutionError
+from app.domain.db.executor import SqlCancellationToken, SqlExecutionError
 from app.domain.db.catalog import QueryCatalog
 from app.domain.db.sql_builder import SqlQuery, require_catalog_compiled_query
 
@@ -152,7 +152,7 @@ class OracleSqlExecutor:
         self,
         query: SqlQuery,
         *,
-        cancellation_token: OracleCancellationToken | None = None,
+        cancellation_token: SqlCancellationToken | None = None,
     ) -> list[list[Any]]:
         try:
             require_catalog_compiled_query(query, self._catalog)
@@ -353,7 +353,7 @@ def _fetch_bounded_rows(
     *,
     row_limit: int,
     byte_budget: int,
-    cancellation_token: OracleCancellationToken | None,
+    cancellation_token: SqlCancellationToken | None,
     cancel: Callable[[], None],
 ) -> list[list[Any]]:
     if row_limit <= 0:

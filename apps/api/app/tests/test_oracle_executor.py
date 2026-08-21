@@ -5,7 +5,11 @@ from datetime import date
 
 import pytest
 
-from app.domain.db.executor import RoutingSqlExecutor, SqlExecutionError
+from app.domain.db.executor import (
+    RoutingSqlExecutor,
+    SqlCancellationToken,
+    SqlExecutionError,
+)
 from app.domain.db.catalog import (
     P0_SALES_MONTHLY_QUERY_ID,
     QueryCatalog,
@@ -217,6 +221,66 @@ def test_cancellation_token_calls_driver_cancel_and_fails_closed() -> None:
         _executor(connection).execute(_query(), cancellation_token=token)
     assert caught.value.code == "oracle_cancelled"
     assert connection.driver.cancel_count >= 1
+
+
+def test_routing_forwards_token_to_selected_slot_without_changing_query() -> None:
+    class _CaptureExecutor:
+        def __init__(self, rows: list[list]) -> None:
+            self.rows = rows
+            self.calls: list[tuple[SqlQuery, SqlCancellationToken | None]] = []
+
+        def execute(
+            self,
+            query: SqlQuery,
+            *,
+            cancellation_token: SqlCancellationToken | None = None,
+        ) -> list[list]:
+            self.calls.append((query, cancellation_token))
+            return self.rows
+
+    sales = _CaptureExecutor([["sales"]])
+    express = _CaptureExecutor([["express"]])
+    router = RoutingSqlExecutor({"sales_db": sales, "express_db": express})
+    query = _query()
+    token = OracleCancellationToken()
+    token.db_slot = "express_db"
+
+    assert isinstance(token, SqlCancellationToken)
+    assert router.execute(query, cancellation_token=token) == [["sales"]]
+    assert sales.calls == [(query, token)]
+    assert express.calls == []
+    assert query.db_slot == "sales_db"
+
+
+def test_routing_preserves_legacy_one_argument_executor_calls() -> None:
+    class _LegacyExecutor:
+        def __init__(self) -> None:
+            self.queries: list[SqlQuery] = []
+
+        def execute(self, query: SqlQuery) -> list[list]:
+            self.queries.append(query)
+            return [["legacy"]]
+
+    executor = _LegacyExecutor()
+    router = RoutingSqlExecutor({"sales_db": executor})
+    query = _query()
+
+    assert router.execute(query) == [["legacy"]]
+    assert executor.queries == [query]
+
+
+def test_routed_pre_cancelled_oracle_query_is_normalized_before_connection() -> None:
+    token = OracleCancellationToken()
+    token.cancel()
+    connection = _Connection()
+    router = RoutingSqlExecutor({"sales_db": _executor(connection)})
+
+    with pytest.raises(SqlExecutionError) as caught:
+        router.execute(_query(), cancellation_token=token)
+
+    assert caught.value.code == "oracle_cancelled"
+    assert str(caught.value) == "Oracle query was cancelled"
+    assert connection.calls == []
 
 
 def test_completed_query_unregisters_cancel_callback_before_pool_reuse() -> None:
