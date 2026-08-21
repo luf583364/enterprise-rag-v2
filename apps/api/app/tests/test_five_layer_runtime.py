@@ -398,3 +398,12 @@ def test_macro_contract_and_current_runtime_are_framework_neutral() -> None:
     assert "langgraph" not in source
     assert "langchain" not in source
     assert "app.schemas.events" not in source
+
+
+def test_v2_public_run_and_release_signatures_remain_unchanged() -> None:
+    assert str(inspect.signature(CurrentFiveLayerRuntime.run)) == (
+        "(self, state: 'AgentRunStateV2', options: 'FiveLayerRunOptions') -> 'AgentRunStateV2'"
+    )
+    assert str(inspect.signature(CurrentFiveLayerRuntime.release)) == (
+        "(self, agent_run_id: 'str', *, runtime_ref: 'RuntimeRef') -> 'None'"
+    )

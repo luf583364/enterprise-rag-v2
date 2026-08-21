@@ -2,25 +2,41 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Mapping
+from dataclasses import dataclass
 from datetime import UTC, datetime
+from typing import Generic, Protocol, TypeVar
 
-from app.application.artifact_resolver import ArtifactResolver
-from app.application.five_layer_runtime import FiveLayerNode, FiveLayerRunOptions
-from app.domain.agent_run.execution_result import RuntimeRef
+from app.application.artifact_resolver import (
+    ArtifactAccessContextV3,
+    ArtifactResolver,
+    ArtifactResolverV3,
+)
+from app.application.five_layer_runtime import (
+    FiveLayerNode,
+    FiveLayerNodeV3,
+    FiveLayerRunControlV3,
+    FiveLayerRunOptions,
+    is_owner_run_cancellation_reason,
+)
+from app.domain.agent_run.budget import ExecutionCancellation
+from app.domain.agent_run.execution_result import RuntimeRef, ScopeGrantRef
+from app.domain.agent_run.state_machine_v2 import AGENT_RUN_TERMINAL_LIFECYCLES_V2
 from app.domain.agent_run.state_v2 import (
+    AgentRunControlStateV2,
+    AgentRunNextActionV2,
     AgentRunNodeIdV2,
+    AgentRunStatePatchV2,
     AgentRunStateV2,
     apply_state_patch_v2,
 )
+from app.domain.agent_run.state_v3 import (
+    AgentRunStatePatchV3,
+    AgentRunStateV3,
+    apply_state_patch_v3,
+)
+from app.domain.agent_run.versioned_refs import RuntimeLineageRefV1
 
-_TERMINAL_LIFECYCLES = {
-    "completed",
-    "clarification_required",
-    "refused",
-    "cancelled",
-    "failed",
-}
 _ACTION_TO_NODE: dict[str, AgentRunNodeIdV2] = {
     "route_request": "query_routing",
     "execute_plan": "execution",
@@ -51,6 +67,108 @@ class FiveLayerCancellationRequested(FiveLayerRuntimeError):
     pass
 
 
+class FiveLayerRuntimeV3NotConfigured(FiveLayerRuntimeError):
+    pass
+
+
+class FiveLayerRuntimeV3RoutingNotClosed(FiveLayerRuntimeError):
+    pass
+
+
+class _DispatchState(Protocol):
+    agent_run_id: str
+    lifecycle: str
+    control_state: AgentRunControlStateV2
+    next_action: AgentRunNextActionV2
+    scope_grant_ref: ScopeGrantRef | None
+
+
+class _DispatchPatch(Protocol):
+    source_node: AgentRunNodeIdV2
+    lifecycle: str | None
+
+
+StateT = TypeVar("StateT", bound=_DispatchState)
+PatchT = TypeVar("PatchT", bound=_DispatchPatch)
+
+
+class _DispatchMode(Protocol, Generic[StateT, PatchT]):
+    cancellation: ExecutionCancellation | None
+
+    def has_node(self, node_id: AgentRunNodeIdV2) -> bool: ...
+
+    async def invoke(self, node_id: AgentRunNodeIdV2, state: StateT) -> PatchT: ...
+
+    def apply(self, state: StateT, patch: PatchT) -> StateT: ...
+
+
+@dataclass(frozen=True)
+class _V2DispatchMode:
+    nodes: Mapping[AgentRunNodeIdV2, FiveLayerNode]
+    artifacts: ArtifactResolver
+    cancellation: None = None
+
+    def has_node(self, node_id: AgentRunNodeIdV2) -> bool:
+        return node_id in self.nodes
+
+    async def invoke(
+        self,
+        node_id: AgentRunNodeIdV2,
+        state: AgentRunStateV2,
+    ) -> AgentRunStatePatchV2:
+        return await self.nodes[node_id].run(state, self.artifacts)
+
+    @staticmethod
+    def apply(
+        state: AgentRunStateV2,
+        patch: AgentRunStatePatchV2,
+    ) -> AgentRunStateV2:
+        return apply_state_patch_v2(state, patch)
+
+
+@dataclass(frozen=True)
+class _V3DispatchMode:
+    nodes: Mapping[AgentRunNodeIdV2, FiveLayerNodeV3]
+    artifacts: ArtifactResolverV3
+    cancellation: ExecutionCancellation
+
+    def has_node(self, node_id: AgentRunNodeIdV2) -> bool:
+        return node_id in self.nodes
+
+    async def invoke(
+        self,
+        node_id: AgentRunNodeIdV2,
+        state: AgentRunStateV3,
+    ) -> AgentRunStatePatchV3:
+        if node_id == "query_routing":
+            raise FiveLayerRuntimeV3RoutingNotClosed(
+                "V3 Artifact access requires an authorized post-Routing state"
+            )
+        grant = state.scope_grant_ref
+        if grant is None:
+            raise FiveLayerScopeExpired("ScopeGrant is required before V3 Artifact access")
+        bound = self.artifacts.bind_v3(
+            ArtifactAccessContextV3(
+                request_ref=state.request_ref,
+                scope_grant_ref=grant,
+                runtime_lineage_ref=state.runtime_lineage_ref,
+                stage=node_id,
+            )
+        )
+        return await self.nodes[node_id].run(
+            state,
+            bound,
+            cancellation=self.cancellation,
+        )
+
+    @staticmethod
+    def apply(
+        state: AgentRunStateV3,
+        patch: AgentRunStatePatchV3,
+    ) -> AgentRunStateV3:
+        return apply_state_patch_v3(state, patch)
+
+
 class CurrentFiveLayerRuntime:
     """Dispatch explicit layer nodes from safe state without owning tool DAGs."""
 
@@ -61,14 +179,24 @@ class CurrentFiveLayerRuntime:
         *,
         nodes: Iterable[FiveLayerNode],
         artifacts: ArtifactResolver,
+        nodes_v3: Iterable[FiveLayerNodeV3] = (),
+        artifacts_v3: ArtifactResolverV3 | None = None,
         clock: Callable[[], datetime] | None = None,
     ) -> None:
         values = tuple(nodes)
         by_id = {node.node_id: node for node in values}
         if len(by_id) != len(values):
             raise ValueError("five-layer node ids must be unique")
+        values_v3 = tuple(nodes_v3)
+        by_id_v3 = {node.node_id: node for node in values_v3}
+        if len(by_id_v3) != len(values_v3):
+            raise ValueError("V3 five-layer node ids must be unique")
+        if bool(values_v3) != (artifacts_v3 is not None):
+            raise ValueError("V3 nodes and Artifact Resolver must be configured together")
         self._nodes = by_id
         self._artifacts = artifacts
+        self._nodes_v3 = by_id_v3
+        self._artifacts_v3 = artifacts_v3
         self._clock = clock or (lambda: datetime.now(UTC))
 
     async def run(
@@ -76,32 +204,32 @@ class CurrentFiveLayerRuntime:
         state: AgentRunStateV2,
         options: FiveLayerRunOptions,
     ) -> AgentRunStateV2:
-        if options.thread_id != state.agent_run_id:
-            raise FiveLayerRuntimeError("thread_id must equal agent_run_id")
-        current = state
-        for _ in range(options.max_transitions):
-            if current.lifecycle in _TERMINAL_LIFECYCLES:
-                return current
-            if current.control_state.cancellation_requested:
-                raise FiveLayerCancellationRequested(
-                    "AgentRun cancellation was requested before layer execution"
-                )
-            node_id = _ACTION_TO_NODE.get(current.next_action.action)
-            if node_id is None:
-                raise FiveLayerRuntimeError(f"no node owns action {current.next_action.action}")
-            node = self._nodes.get(node_id)
-            if node is None:
-                raise FiveLayerRuntimeError(f"required node is not registered: {node_id}")
-            if node_id != "query_routing":
-                self._require_active_scope(current)
-            patch = await node.run(current, self._artifacts)
-            if patch.source_node != node_id:
-                raise FiveLayerRuntimeError("node returned a patch owned by another layer")
-            current = apply_state_patch_v2(current, patch)
-        if current.lifecycle in _TERMINAL_LIFECYCLES:
-            return current
-        raise FiveLayerTransitionLimitExceeded(
-            f"five-layer run exceeded {options.max_transitions} transitions"
+        return await self._dispatch(
+            state,
+            options,
+            _V2DispatchMode(nodes=self._nodes, artifacts=self._artifacts),
+        )
+
+    async def run_v3(
+        self,
+        state: AgentRunStateV3,
+        options: FiveLayerRunOptions,
+        *,
+        control: FiveLayerRunControlV3,
+    ) -> AgentRunStateV3:
+        artifacts = self._artifacts_v3
+        if artifacts is None or not self._nodes_v3:
+            raise FiveLayerRuntimeV3NotConfigured("V3 five-layer runtime is not configured")
+        if control.agent_run_id != state.agent_run_id:
+            raise FiveLayerRuntimeError("V3 run control must match agent_run_id")
+        return await self._dispatch(
+            state,
+            options,
+            _V3DispatchMode(
+                nodes=self._nodes_v3,
+                artifacts=artifacts,
+                cancellation=control.cancellation,
+            ),
         )
 
     def release(
@@ -112,7 +240,78 @@ class CurrentFiveLayerRuntime:
     ) -> None:
         self._artifacts.release(agent_run_id, runtime_ref=runtime_ref)
 
-    def _require_active_scope(self, state: AgentRunStateV2) -> None:
+    def release_v3(
+        self,
+        agent_run_id: str,
+        *,
+        runtime_lineage_ref: RuntimeLineageRefV1,
+    ) -> None:
+        artifacts = self._artifacts_v3
+        if artifacts is None or not self._nodes_v3:
+            raise FiveLayerRuntimeV3NotConfigured("V3 five-layer runtime is not configured")
+        artifacts.release_v3(
+            agent_run_id,
+            runtime_lineage_ref=runtime_lineage_ref,
+        )
+
+    async def _dispatch(
+        self,
+        state: StateT,
+        options: FiveLayerRunOptions,
+        mode: _DispatchMode[StateT, PatchT],
+    ) -> StateT:
+        if options.thread_id != state.agent_run_id:
+            raise FiveLayerRuntimeError("thread_id must equal agent_run_id")
+        current = state
+        for _ in range(options.max_transitions):
+            if current.lifecycle in AGENT_RUN_TERMINAL_LIFECYCLES_V2:
+                return current
+            self._raise_if_cancelled(current, mode.cancellation)
+            node_id = _ACTION_TO_NODE.get(current.next_action.action)
+            if node_id is None:
+                raise FiveLayerRuntimeError(f"no node owns action {current.next_action.action}")
+            if not mode.has_node(node_id):
+                raise FiveLayerRuntimeError(f"required node is not registered: {node_id}")
+            if node_id != "query_routing":
+                self._require_active_scope(current)
+            patch = await mode.invoke(node_id, current)
+            if mode.cancellation is not None and is_owner_run_cancellation_reason(
+                mode.cancellation.reason_code
+            ):
+                if patch.lifecycle != "cancelled":
+                    raise FiveLayerCancellationRequested(
+                        "AgentRun was cancelled during layer execution"
+                    )
+            if patch.source_node != node_id:
+                raise FiveLayerRuntimeError("node returned a patch owned by another layer")
+            current = mode.apply(current, patch)
+        if current.lifecycle in AGENT_RUN_TERMINAL_LIFECYCLES_V2:
+            return current
+        raise FiveLayerTransitionLimitExceeded(
+            f"five-layer run exceeded {options.max_transitions} transitions"
+        )
+
+    @staticmethod
+    def _raise_if_cancelled(
+        state: _DispatchState,
+        cancellation: ExecutionCancellation | None,
+    ) -> None:
+        if state.control_state.cancellation_requested and is_owner_run_cancellation_reason(
+            state.control_state.cancellation_reason_code
+        ):
+            if cancellation is not None:
+                cancellation.cancel(
+                    state.control_state.cancellation_reason_code or "EXECUTION_CANCELLED"
+                )
+            raise FiveLayerCancellationRequested(
+                "AgentRun cancellation was requested before layer execution"
+            )
+        if cancellation is not None and is_owner_run_cancellation_reason(cancellation.reason_code):
+            raise FiveLayerCancellationRequested(
+                "AgentRun cancellation was requested before layer execution"
+            )
+
+    def _require_active_scope(self, state: _DispatchState) -> None:
         grant = state.scope_grant_ref
         now = self._now()
         if grant is None or not grant.issued_at <= now < grant.expires_at:
