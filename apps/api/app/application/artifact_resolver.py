@@ -10,8 +10,11 @@ from __future__ import annotations
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
+from hashlib import sha256
 from threading import RLock
 from typing import Generic, Literal, Protocol, TypeVar, runtime_checkable
+from zlib import compress as zlib_compress
+from zlib import decompressobj as zlib_decompressobj
 
 from pydantic import BaseModel, model_validator
 
@@ -21,6 +24,7 @@ from app.domain.agent_run.execution_result import (
     RuntimeRef,
     ScopeGrantRef,
 )
+from app.domain.agent_run.versioned_refs import RuntimeLineageRefV1, VersionedArtifactRefV1
 from app.domain.knowledge_base.snapshots import (
     AuthorizedKnowledgeBaseCatalogSnapshot,
     KnowledgeBaseSnapshotRef,
@@ -40,6 +44,8 @@ ArtifactStage = Literal[
     "emit_delivery",
 ]
 TArtifact = TypeVar("TArtifact", bound=BaseModel)
+TVersionedArtifact = TypeVar("TVersionedArtifact", bound=BaseModel)
+TVersionedRef = TypeVar("TVersionedRef", bound=VersionedArtifactRefV1)
 AUTHORIZED_KNOWLEDGE_BASE_SNAPSHOT_ARTIFACT_KIND = "authorized_knowledge_base_catalog_snapshot"
 
 
@@ -80,6 +86,21 @@ class ArtifactAccessContext(ContractModel):
         return self
 
 
+class ArtifactAccessContextV3(ContractModel):
+    """Exact request/scope/runtime binding captured once by the orchestrator."""
+
+    request_ref: RequestRef
+    scope_grant_ref: ScopeGrantRef
+    runtime_lineage_ref: RuntimeLineageRefV1
+    stage: ArtifactStage
+
+    @model_validator(mode="after")
+    def _scope_is_required(self) -> "ArtifactAccessContextV3":
+        if self.stage == "query_routing":
+            raise ValueError("V3 versioned Artifact access begins after Query Routing")
+        return self
+
+
 @dataclass(frozen=True)
 class ModelArtifactCodec(Generic[TArtifact]):
     """Explicit type/ref adapter; no resolver guesses domain hash semantics."""
@@ -103,6 +124,50 @@ class ModelArtifactCodec(Generic[TArtifact]):
         if type(value) is not self.model_type:
             raise ArtifactTypeMismatch(f"{self.artifact_kind} requires {self.model_type.__name__}")
         return self.ref_builder(value)
+
+
+@dataclass(frozen=True)
+class VersionedModelArtifactCodec(Generic[TVersionedArtifact, TVersionedRef]):
+    """Exact V3 model/ref adapter; schema and ref subtype are never inferred."""
+
+    artifact_kind: str
+    artifact_schema_version: str
+    model_type: type[TVersionedArtifact]
+    ref_type: type[TVersionedRef]
+    ref_builder: Callable[[TVersionedArtifact, ArtifactAccessContextV3], TVersionedRef]
+    producer_stages: frozenset[ArtifactStage]
+    consumer_stages: frozenset[ArtifactStage]
+
+    def __post_init__(self) -> None:
+        if not self.artifact_kind.strip() or not self.artifact_schema_version.strip():
+            raise ValueError("versioned Artifact kind and schema must be non-empty")
+        if not issubclass(self.model_type, BaseModel):
+            raise TypeError("versioned Artifact model type must be a Pydantic model")
+        if not issubclass(self.ref_type, VersionedArtifactRefV1):
+            raise TypeError("versioned Artifact ref type must extend VersionedArtifactRefV1")
+        if not self.producer_stages or not self.consumer_stages:
+            raise ValueError("versioned Artifact codec stage allowlists must be non-empty")
+        schema_field = self.model_type.model_fields.get("schema_version")
+        if schema_field is not None and schema_field.default != self.artifact_schema_version:
+            raise ValueError("versioned Artifact codec schema does not match its model")
+
+    def to_ref(
+        self,
+        value: BaseModel,
+        access: ArtifactAccessContextV3,
+    ) -> TVersionedRef:
+        if type(value) is not self.model_type:
+            raise ArtifactTypeMismatch(
+                f"{self.artifact_kind} requires exact {self.model_type.__name__}"
+            )
+        ref = self.ref_builder(value, access)
+        if type(ref) is not self.ref_type:
+            raise ArtifactTypeMismatch(
+                f"{self.artifact_kind} requires exact {self.ref_type.__name__}"
+            )
+        if ref.artifact_schema_version != self.artifact_schema_version:
+            raise ArtifactTypeMismatch("versioned Artifact ref schema mismatch")
+        return ref
 
 
 @dataclass(frozen=True)
@@ -213,6 +278,18 @@ class ArtifactResolver(Protocol):
         """Delete all request-local material for one completed AgentRun."""
 
 
+@runtime_checkable
+class ArtifactResolverV3(Protocol):
+    def bind_v3(self, access: ArtifactAccessContextV3) -> "BoundArtifactResolverV3": ...
+
+    def release_v3(
+        self,
+        agent_run_id: str,
+        *,
+        runtime_lineage_ref: RuntimeLineageRefV1,
+    ) -> None: ...
+
+
 @dataclass(frozen=True)
 class _StoredArtifact:
     artifact_kind: str
@@ -228,12 +305,65 @@ class _StoredArtifact:
         return len(self.payload)
 
 
+@dataclass(frozen=True)
+class _StoredArtifactV3:
+    artifact_kind: str
+    ref: VersionedArtifactRefV1
+    compressed_payload: bytes
+    serialized_sha256: str
+    uncompressed_size: int
+    request_ref: RequestRef
+    scope_grant_ref: ScopeGrantRef
+    runtime_lineage_ref: RuntimeLineageRefV1
+    expires_at: datetime
+    encoding: Literal["zlib"] = "zlib"
+
+    @property
+    def byte_size(self) -> int:
+        return len(self.compressed_payload)
+
+
+class BoundArtifactResolverV3:
+    """Node-facing resolver session with immutable orchestrator-owned bindings."""
+
+    __slots__ = ("_access", "_resolver")
+
+    def __init__(
+        self,
+        resolver: "RequestScopedArtifactResolver",
+        access: ArtifactAccessContextV3,
+    ) -> None:
+        self._resolver = resolver
+        self._access = access
+
+    def put(
+        self,
+        artifact_kind: str,
+        artifact: BaseModel,
+    ) -> VersionedArtifactRefV1:
+        return self._resolver._put_v3(artifact_kind, artifact, access=self._access)
+
+    def resolve(
+        self,
+        ref: VersionedArtifactRefV1,
+        *,
+        expected_kind: str,
+        expected_type: type[TVersionedArtifact],
+    ) -> TVersionedArtifact:
+        return self._resolver._resolve_v3(
+            ref,
+            expected_kind=expected_kind,
+            expected_type=expected_type,
+            access=self._access,
+        )
+
+
 class RequestScopedArtifactResolver:
     """Bounded in-memory resolver with identity, scope and integrity checks."""
 
     def __init__(
         self,
-        codecs: Iterable[ModelArtifactCodec],
+        codecs: Iterable[ModelArtifactCodec | VersionedModelArtifactCodec],
         *,
         clock: Callable[[], datetime] | None = None,
         ttl_seconds: int = 300,
@@ -242,6 +372,15 @@ class RequestScopedArtifactResolver:
         max_entry_bytes: int = 2 * 1024 * 1024,
         max_bytes: int = 64 * 1024 * 1024,
         max_bytes_per_run: int = 8 * 1024 * 1024,
+        v3_ttl_seconds: int = 900,
+        v3_max_uncompressed_entry_bytes: int = 64 * 1024 * 1024,
+        v3_max_uncompressed_bytes_per_run: int = 256 * 1024 * 1024,
+        v3_max_uncompressed_bytes: int = 1024 * 1024 * 1024,
+        v3_max_compressed_entry_bytes: int = 2 * 1024 * 1024,
+        v3_max_compressed_bytes_per_run: int = 8 * 1024 * 1024,
+        v3_max_compressed_bytes: int = 64 * 1024 * 1024,
+        v3_max_inflight_uncompressed_bytes: int = 128 * 1024 * 1024,
+        v3_max_inflight_resolutions: int = 2,
     ) -> None:
         if ttl_seconds <= 0:
             raise ValueError("Artifact TTL must be positive")
@@ -253,6 +392,36 @@ class RequestScopedArtifactResolver:
             raise ValueError("Artifact byte capacities must be positive")
         if max_entry_bytes > max_bytes_per_run or max_bytes_per_run > max_bytes:
             raise ValueError("Artifact byte capacities must be monotonically bounded")
+        if v3_ttl_seconds <= 0:
+            raise ValueError("V3 Artifact TTL must be positive")
+        if (
+            min(
+                v3_max_uncompressed_entry_bytes,
+                v3_max_uncompressed_bytes_per_run,
+                v3_max_uncompressed_bytes,
+                v3_max_compressed_entry_bytes,
+                v3_max_compressed_bytes_per_run,
+                v3_max_compressed_bytes,
+                v3_max_inflight_uncompressed_bytes,
+                v3_max_inflight_resolutions,
+            )
+            <= 0
+        ):
+            raise ValueError("V3 Artifact capacities must be positive")
+        if not (
+            v3_max_uncompressed_entry_bytes
+            <= v3_max_uncompressed_bytes_per_run
+            <= v3_max_uncompressed_bytes
+        ):
+            raise ValueError("V3 logical capacities must be monotonically bounded")
+        if not (
+            v3_max_compressed_entry_bytes
+            <= v3_max_compressed_bytes_per_run
+            <= v3_max_compressed_bytes
+        ):
+            raise ValueError("V3 compressed capacities must be monotonically bounded")
+        if v3_max_uncompressed_entry_bytes > v3_max_inflight_uncompressed_bytes:
+            raise ValueError("V3 inflight bytes must admit one maximum-size Artifact")
         codec_values = tuple(codecs)
         by_kind = {codec.artifact_kind: codec for codec in codec_values}
         if len(by_kind) != len(codec_values):
@@ -265,7 +434,23 @@ class RequestScopedArtifactResolver:
         self._max_entry_bytes = max_entry_bytes
         self._max_bytes = max_bytes
         self._max_bytes_per_run = max_bytes_per_run
-        self._entries: dict[tuple[str, str, int], _StoredArtifact] = {}
+        self._v3_ttl = timedelta(seconds=v3_ttl_seconds)
+        self._v3_max_uncompressed_entry_bytes = v3_max_uncompressed_entry_bytes
+        self._v3_max_uncompressed_bytes_per_run = v3_max_uncompressed_bytes_per_run
+        self._v3_max_uncompressed_bytes = v3_max_uncompressed_bytes
+        self._v3_max_compressed_entry_bytes = v3_max_compressed_entry_bytes
+        self._v3_max_compressed_bytes_per_run = v3_max_compressed_bytes_per_run
+        self._v3_max_compressed_bytes = v3_max_compressed_bytes
+        self._v3_max_inflight_uncompressed_bytes = v3_max_inflight_uncompressed_bytes
+        self._v3_max_inflight_resolutions = v3_max_inflight_resolutions
+        self._entries: dict[tuple[object, ...], _StoredArtifact | _StoredArtifactV3] = {}
+        self._entry_count_by_run: dict[str, int] = {}
+        self._resident_bytes = 0
+        self._resident_bytes_by_run: dict[str, int] = {}
+        self._v3_uncompressed_bytes = 0
+        self._v3_uncompressed_bytes_by_run: dict[str, int] = {}
+        self._v3_inflight_uncompressed_bytes = 0
+        self._v3_inflight_resolutions = 0
         self._lock = RLock()
 
     def put(
@@ -291,6 +476,8 @@ class RequestScopedArtifactResolver:
             self._purge_expired(now)
             existing = self._entries.get(key)
             if existing is not None:
+                if not isinstance(existing, _StoredArtifact):
+                    raise ArtifactTypeMismatch("Artifact identity reused across ref families")
                 self._assert_binding(existing, access)
                 if existing.ref != ref:
                     raise ArtifactIntegrityError("Artifact identity reused with different hash")
@@ -301,17 +488,12 @@ class RequestScopedArtifactResolver:
                 return existing.ref
             if len(self._entries) >= self._max_entries:
                 raise ArtifactCapacityExceeded("global Artifact capacity exceeded")
-            run_count = sum(item[0] == access.request_ref.agent_run_id for item in self._entries)
+            run_count = self._entry_count_by_run.get(access.request_ref.agent_run_id, 0)
             if run_count >= self._max_entries_per_run:
                 raise ArtifactCapacityExceeded("per-run Artifact capacity exceeded")
-            current_bytes = sum(item.byte_size for item in self._entries.values())
-            if current_bytes + len(payload) > self._max_bytes:
+            if self._resident_bytes + len(payload) > self._max_bytes:
                 raise ArtifactCapacityExceeded("global Artifact byte capacity exceeded")
-            run_bytes = sum(
-                item.byte_size
-                for key, item in self._entries.items()
-                if key[0] == access.request_ref.agent_run_id
-            )
+            run_bytes = self._resident_bytes_by_run.get(access.request_ref.agent_run_id, 0)
             if run_bytes + len(payload) > self._max_bytes_per_run:
                 raise ArtifactCapacityExceeded("per-run Artifact byte capacity exceeded")
             grant_expiry = (
@@ -319,7 +501,7 @@ class RequestScopedArtifactResolver:
                 if access.scope_grant_ref is not None
                 else now + self._ttl
             )
-            self._entries[key] = _StoredArtifact(
+            entry = _StoredArtifact(
                 artifact_kind=artifact_kind,
                 ref=ref,
                 payload=payload,
@@ -328,6 +510,8 @@ class RequestScopedArtifactResolver:
                 runtime_ref=access.runtime_ref,
                 expires_at=min(now + self._ttl, grant_expiry),
             )
+            self._entries[key] = entry
+            self._record_entry_added(access.request_ref.agent_run_id, entry)
         return ref
 
     def resolve(
@@ -349,8 +533,10 @@ class RequestScopedArtifactResolver:
             entry = self._entries.get(key)
             if entry is None:
                 raise ArtifactNotFound("Artifact ref was not found for this AgentRun")
+            if not isinstance(entry, _StoredArtifact):
+                raise ArtifactTypeMismatch("Artifact ref family mismatch")
             if entry.expires_at <= now:
-                self._entries.pop(key, None)
+                self._remove_entry(key)
                 raise ArtifactAccessDenied("Artifact access expired")
             self._assert_binding(entry, access)
             if entry.artifact_kind != expected_kind:
@@ -365,21 +551,175 @@ class RequestScopedArtifactResolver:
                 raise ArtifactTypeMismatch("stored Artifact model type mismatch")
             return restored
 
+    def bind_v3(self, access: ArtifactAccessContextV3) -> BoundArtifactResolverV3:
+        """Bind immutable authority once; node calls cannot replace any binding."""
+
+        resolved = ArtifactAccessContextV3.model_validate(
+            access.model_dump(mode="python", round_trip=True)
+        )
+        self._validate_active_scope_v3(resolved, now=self._now())
+        return BoundArtifactResolverV3(self, resolved)
+
+    def _put_v3(
+        self,
+        artifact_kind: str,
+        artifact: BaseModel,
+        *,
+        access: ArtifactAccessContextV3,
+    ) -> VersionedArtifactRefV1:
+        codec = self._codec_v3(artifact_kind)
+        self._authorize_stage_v3(codec, access, producing=True)
+        ref = codec.to_ref(artifact, access)
+        serialized = artifact.model_dump_json().encode("utf-8")
+        logical_size = len(serialized)
+        if logical_size > self._v3_max_uncompressed_entry_bytes:
+            raise ArtifactCapacityExceeded("V3 per-entry logical byte capacity exceeded")
+        restored = codec.model_type.model_validate_json(serialized)
+        if codec.to_ref(restored, access) != ref:
+            raise ArtifactIntegrityError("serialized V3 Artifact does not match its ref")
+        compressed = zlib_compress(serialized)
+        if len(compressed) > self._v3_max_compressed_entry_bytes:
+            raise ArtifactCapacityExceeded("V3 per-entry compressed byte capacity exceeded")
+        serialized_hash = sha256(serialized).hexdigest()
+        now = self._now()
+        self._validate_active_scope_v3(access, now=now)
+        run_id = access.request_ref.agent_run_id
+        key = self._v3_key(run_id, ref)
+        entry = _StoredArtifactV3(
+            artifact_kind=artifact_kind,
+            ref=ref,
+            compressed_payload=compressed,
+            serialized_sha256=serialized_hash,
+            uncompressed_size=logical_size,
+            request_ref=access.request_ref,
+            scope_grant_ref=access.scope_grant_ref,
+            runtime_lineage_ref=access.runtime_lineage_ref,
+            expires_at=min(now + self._v3_ttl, access.scope_grant_ref.expires_at),
+        )
+        with self._lock:
+            self._purge_expired(now)
+            existing = self._entries.get(key)
+            if existing is not None:
+                if not isinstance(existing, _StoredArtifactV3):
+                    raise ArtifactTypeMismatch("V3 Artifact identity reused across ref families")
+                self._assert_binding_v3(existing, access)
+                if existing.ref != ref:
+                    raise ArtifactIntegrityError("V3 Artifact identity reused with different hash")
+                if existing.artifact_kind != artifact_kind:
+                    raise ArtifactTypeMismatch("V3 Artifact identity reused with different kind")
+                if (
+                    existing.compressed_payload != entry.compressed_payload
+                    or existing.serialized_sha256 != entry.serialized_sha256
+                    or existing.uncompressed_size != entry.uncompressed_size
+                ):
+                    raise ArtifactIntegrityError("V3 Artifact ref reused with different value")
+                return existing.ref
+            self._require_v3_capacity(run_id, entry)
+            self._entries[key] = entry
+            self._record_entry_added(run_id, entry)
+        return ref
+
+    def _resolve_v3(
+        self,
+        ref: VersionedArtifactRefV1,
+        *,
+        expected_kind: str,
+        expected_type: type[TVersionedArtifact],
+        access: ArtifactAccessContextV3,
+    ) -> TVersionedArtifact:
+        codec = self._codec_v3(expected_kind)
+        self._authorize_stage_v3(codec, access, producing=False)
+        if codec.model_type is not expected_type:
+            raise ArtifactTypeMismatch("expected V3 model type does not match Artifact codec")
+        if type(ref) is not codec.ref_type:
+            raise ArtifactTypeMismatch("expected V3 ref type does not match Artifact codec")
+        if ref.artifact_schema_version != codec.artifact_schema_version:
+            raise ArtifactTypeMismatch("expected V3 ref schema does not match Artifact codec")
+        now = self._now()
+        self._validate_active_scope_v3(access, now=now)
+        key = self._v3_key(access.request_ref.agent_run_id, ref)
+        with self._lock:
+            entry = self._entries.get(key)
+            if entry is None:
+                raise ArtifactNotFound("V3 Artifact ref was not found for this AgentRun")
+            if not isinstance(entry, _StoredArtifactV3):
+                raise ArtifactTypeMismatch("V3 Artifact ref family mismatch")
+            if entry.expires_at <= now:
+                self._remove_entry(key)
+                raise ArtifactAccessDenied("V3 Artifact access expired")
+            self._assert_binding_v3(entry, access)
+            if entry.artifact_kind != expected_kind:
+                raise ArtifactTypeMismatch("V3 Artifact kind mismatch")
+            if entry.ref != ref:
+                raise ArtifactIntegrityError("V3 Artifact hash mismatch")
+            self._reserve_v3_inflight(entry.uncompressed_size)
+        try:
+            serialized = self._decompress_v3(entry)
+            restored = codec.model_type.model_validate_json(serialized)
+            if type(restored) is not expected_type:
+                raise ArtifactTypeMismatch("stored V3 Artifact model type mismatch")
+            if codec.to_ref(restored, access) != entry.ref:
+                raise ArtifactIntegrityError("stored V3 Artifact no longer matches its ref")
+            return restored
+        finally:
+            self._release_v3_inflight(entry.uncompressed_size)
+
     def release(self, agent_run_id: str, *, runtime_ref: RuntimeRef) -> None:
         with self._lock:
             keys = [
                 key
                 for key, value in self._entries.items()
-                if key[0] == agent_run_id and value.runtime_ref == runtime_ref
+                if isinstance(value, _StoredArtifact)
+                and value.request_ref.agent_run_id == agent_run_id
+                and value.runtime_ref == runtime_ref
             ]
             for key in keys:
-                self._entries.pop(key, None)
+                self._remove_entry(key)
+
+    def release_v3(
+        self,
+        agent_run_id: str,
+        *,
+        runtime_lineage_ref: RuntimeLineageRefV1,
+    ) -> None:
+        resolved_lineage = RuntimeLineageRefV1.model_validate(
+            runtime_lineage_ref.model_dump(mode="python", round_trip=True)
+        )
+        with self._lock:
+            keys = [
+                key
+                for key, value in self._entries.items()
+                if isinstance(value, _StoredArtifactV3)
+                and value.request_ref.agent_run_id == agent_run_id
+                and value.runtime_lineage_ref == resolved_lineage
+            ]
+            for key in keys:
+                self._remove_entry(key)
 
     def _codec(self, artifact_kind: str) -> ModelArtifactCodec:
         codec = self._codecs.get(artifact_kind)
-        if codec is None:
+        if codec is None or not isinstance(codec, ModelArtifactCodec):
             raise ArtifactTypeMismatch(f"unsupported Artifact kind: {artifact_kind}")
         return codec
+
+    def _codec_v3(self, artifact_kind: str) -> VersionedModelArtifactCodec:
+        codec = self._codecs.get(artifact_kind)
+        if codec is None or not isinstance(codec, VersionedModelArtifactCodec):
+            raise ArtifactTypeMismatch(f"unsupported V3 Artifact kind: {artifact_kind}")
+        return codec
+
+    @staticmethod
+    def _v3_key(
+        run_id: str,
+        ref: VersionedArtifactRefV1,
+    ) -> tuple[object, ...]:
+        return (
+            "v3",
+            run_id,
+            ref.artifact_schema_version,
+            ref.artifact_id,
+            ref.revision,
+        )
 
     def _assert_binding(
         self,
@@ -392,6 +732,18 @@ class RequestScopedArtifactResolver:
             raise ArtifactAccessDenied("Artifact runtime binding mismatch")
         if entry.scope_grant_ref is not None and entry.scope_grant_ref != access.scope_grant_ref:
             raise ArtifactAccessDenied("Artifact ScopeGrant binding mismatch")
+
+    def _assert_binding_v3(
+        self,
+        entry: _StoredArtifactV3,
+        access: ArtifactAccessContextV3,
+    ) -> None:
+        if entry.request_ref != access.request_ref:
+            raise ArtifactAccessDenied("V3 Artifact request binding mismatch")
+        if entry.runtime_lineage_ref != access.runtime_lineage_ref:
+            raise ArtifactAccessDenied("V3 Artifact runtime lineage mismatch")
+        if entry.scope_grant_ref != access.scope_grant_ref:
+            raise ArtifactAccessDenied("V3 Artifact ScopeGrant binding mismatch")
 
     def _authorize_stage(
         self,
@@ -407,6 +759,18 @@ class RequestScopedArtifactResolver:
         if codec.scope_required and access.scope_grant_ref is None:
             raise ArtifactAccessDenied("Artifact kind requires ScopeGrant binding")
 
+    @staticmethod
+    def _authorize_stage_v3(
+        codec: VersionedModelArtifactCodec,
+        access: ArtifactAccessContextV3,
+        *,
+        producing: bool,
+    ) -> None:
+        allowed = codec.producer_stages if producing else codec.consumer_stages
+        if access.stage not in allowed:
+            operation = "producer" if producing else "consumer"
+            raise ArtifactAccessDenied(f"V3 Artifact {operation} stage is not allowlisted")
+
     def _validate_active_scope(
         self,
         access: ArtifactAccessContext,
@@ -419,10 +783,127 @@ class RequestScopedArtifactResolver:
         if not grant.issued_at <= now < grant.expires_at:
             raise ArtifactAccessDenied("ScopeGrant expired or not yet active")
 
+    @staticmethod
+    def _validate_active_scope_v3(
+        access: ArtifactAccessContextV3,
+        *,
+        now: datetime,
+    ) -> None:
+        grant = access.scope_grant_ref
+        if not grant.issued_at <= now < grant.expires_at:
+            raise ArtifactAccessDenied("V3 ScopeGrant expired or not yet active")
+
+    def _require_v3_capacity(self, run_id: str, entry: _StoredArtifactV3) -> None:
+        if len(self._entries) >= self._max_entries:
+            raise ArtifactCapacityExceeded("global Artifact capacity exceeded")
+        if self._entry_count_by_run.get(run_id, 0) >= self._max_entries_per_run:
+            raise ArtifactCapacityExceeded("per-run Artifact capacity exceeded")
+        if self._resident_bytes + entry.byte_size > self._v3_max_compressed_bytes:
+            raise ArtifactCapacityExceeded("V3 global compressed byte capacity exceeded")
+        if (
+            self._resident_bytes_by_run.get(run_id, 0) + entry.byte_size
+            > self._v3_max_compressed_bytes_per_run
+        ):
+            raise ArtifactCapacityExceeded("V3 per-run compressed byte capacity exceeded")
+        if self._v3_uncompressed_bytes + entry.uncompressed_size > self._v3_max_uncompressed_bytes:
+            raise ArtifactCapacityExceeded("V3 global logical byte capacity exceeded")
+        if (
+            self._v3_uncompressed_bytes_by_run.get(run_id, 0) + entry.uncompressed_size
+            > self._v3_max_uncompressed_bytes_per_run
+        ):
+            raise ArtifactCapacityExceeded("V3 per-run logical byte capacity exceeded")
+
+    def _record_entry_added(
+        self,
+        run_id: str,
+        entry: _StoredArtifact | _StoredArtifactV3,
+    ) -> None:
+        self._entry_count_by_run[run_id] = self._entry_count_by_run.get(run_id, 0) + 1
+        self._resident_bytes += entry.byte_size
+        self._resident_bytes_by_run[run_id] = (
+            self._resident_bytes_by_run.get(run_id, 0) + entry.byte_size
+        )
+        if isinstance(entry, _StoredArtifactV3):
+            self._v3_uncompressed_bytes += entry.uncompressed_size
+            self._v3_uncompressed_bytes_by_run[run_id] = (
+                self._v3_uncompressed_bytes_by_run.get(run_id, 0) + entry.uncompressed_size
+            )
+
+    def _remove_entry(self, key: tuple[object, ...]) -> None:
+        entry = self._entries.pop(key, None)
+        if entry is None:
+            return
+        run_id = entry.request_ref.agent_run_id
+        self._decrement_counter(self._entry_count_by_run, run_id, 1)
+        self._resident_bytes -= entry.byte_size
+        self._decrement_counter(self._resident_bytes_by_run, run_id, entry.byte_size)
+        if isinstance(entry, _StoredArtifactV3):
+            self._v3_uncompressed_bytes -= entry.uncompressed_size
+            self._decrement_counter(
+                self._v3_uncompressed_bytes_by_run,
+                run_id,
+                entry.uncompressed_size,
+            )
+
+    @staticmethod
+    def _decrement_counter(values: dict[str, int], key: str, amount: int) -> None:
+        remaining = values.get(key, 0) - amount
+        if remaining < 0:
+            raise ArtifactIntegrityError("Artifact capacity counter underflow")
+        if remaining:
+            values[key] = remaining
+        else:
+            values.pop(key, None)
+
+    def _reserve_v3_inflight(self, uncompressed_size: int) -> None:
+        if self._v3_inflight_resolutions >= self._v3_max_inflight_resolutions:
+            raise ArtifactCapacityExceeded("V3 inflight resolution capacity exceeded")
+        if (
+            self._v3_inflight_uncompressed_bytes + uncompressed_size
+            > self._v3_max_inflight_uncompressed_bytes
+        ):
+            raise ArtifactCapacityExceeded("V3 inflight logical byte capacity exceeded")
+        self._v3_inflight_resolutions += 1
+        self._v3_inflight_uncompressed_bytes += uncompressed_size
+
+    def _release_v3_inflight(self, uncompressed_size: int) -> None:
+        with self._lock:
+            self._v3_inflight_resolutions -= 1
+            self._v3_inflight_uncompressed_bytes -= uncompressed_size
+            if self._v3_inflight_resolutions < 0 or self._v3_inflight_uncompressed_bytes < 0:
+                raise ArtifactIntegrityError("V3 inflight capacity counter underflow")
+
+    def _decompress_v3(self, entry: _StoredArtifactV3) -> bytes:
+        if entry.encoding != "zlib":
+            raise ArtifactIntegrityError("unsupported V3 Artifact encoding")
+        if entry.uncompressed_size > self._v3_max_uncompressed_entry_bytes:
+            raise ArtifactCapacityExceeded("V3 stored logical size exceeds current capacity")
+        if len(entry.compressed_payload) > self._v3_max_compressed_entry_bytes:
+            raise ArtifactCapacityExceeded("V3 stored compressed size exceeds current capacity")
+        decompressor = zlib_decompressobj()
+        try:
+            serialized = decompressor.decompress(
+                entry.compressed_payload,
+                entry.uncompressed_size + 1,
+            )
+        except Exception as exc:
+            raise ArtifactIntegrityError("V3 Artifact decompression failed") from exc
+        if len(serialized) > entry.uncompressed_size or decompressor.unconsumed_tail:
+            raise ArtifactCapacityExceeded("V3 Artifact expanded beyond its declared size")
+        if not decompressor.eof:
+            raise ArtifactIntegrityError("V3 Artifact compressed stream is truncated")
+        if decompressor.unused_data:
+            raise ArtifactIntegrityError("V3 Artifact compressed stream has trailing data")
+        if len(serialized) != entry.uncompressed_size:
+            raise ArtifactIntegrityError("V3 Artifact declared size mismatch")
+        if sha256(serialized).hexdigest() != entry.serialized_sha256:
+            raise ArtifactIntegrityError("V3 Artifact serialized hash mismatch")
+        return serialized
+
     def _purge_expired(self, now: datetime) -> None:
         keys = [key for key, value in self._entries.items() if value.expires_at <= now]
         for key in keys:
-            self._entries.pop(key, None)
+            self._remove_entry(key)
 
     def _now(self) -> datetime:
         value = self._clock()
