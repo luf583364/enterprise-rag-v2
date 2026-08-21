@@ -5,8 +5,10 @@ from __future__ import annotations
 from collections.abc import Iterable
 
 from app.domain.agent_run.analysis import AnalysisInputV1
+from app.domain.agent_run.analysis_input_v2 import AnalysisInputV2
 from app.domain.agent_run.analysis_candidates import (
     AnalysisCandidateSetV1,
+    AnalysisCandidateSetV2,
     CandidateCalculationV1,
     CandidateClaimV1,
     CandidateComparisonCellV1,
@@ -15,7 +17,11 @@ from app.domain.agent_run.analysis_strategy_ports import (
     CalculationVerifierPort,
     SemanticEntailmentVerifierPort,
 )
-from app.domain.agent_run.analysis_verification import AnalysisVerificationResultV2
+from app.domain.agent_run.analysis_verification import (
+    AnalysisVerificationResultV2,
+    AnalysisVerificationResultV3,
+)
+from app.domain.agent_run.analysis_verification_v3 import verify_analysis_facts_v3
 from app.domain.agent_run.claims import (
     CalculationLineageV2,
     ClaimRejectionV2,
@@ -178,6 +184,15 @@ class ClaimVerifierV2:
             reason_codes=reasons,
             data_as_of=data_as_of if has_output else None,
         )
+
+    def verify_v2(
+        self,
+        analysis_input: AnalysisInputV2,
+        candidates: AnalysisCandidateSetV2,
+    ) -> AnalysisVerificationResultV3:
+        """Verify every V2 fact against its exact governed observation member."""
+
+        return verify_analysis_facts_v3(analysis_input, candidates)
 
     def _verify_claim(
         self,

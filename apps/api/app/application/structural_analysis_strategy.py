@@ -8,17 +8,25 @@ from __future__ import annotations
 
 from collections import defaultdict
 from dataclasses import dataclass
+from time import monotonic_ns
+from collections.abc import Callable
 
 from app.domain.agent_run.analysis import AnalysisInputV1
+from app.domain.agent_run.analysis_input_v2 import AnalysisInputV2
 from app.domain.agent_run.analysis_candidates import (
     AnalysisBudgetUsageV1,
+    AnalysisBudgetUsageV2,
     AnalysisCandidateSetV1,
+    AnalysisCandidateSetV2,
     AnalysisStrategyRefV1,
+    CandidateFactV2,
     CandidateClaimV1,
     CandidateComparisonCellV1,
     CandidateComparisonMatrixV1,
+    analytics_fact_text,
+    structural_analysis_strategy_ref_v2,
 )
-from app.domain.agent_run.claims import ClaimScopeV2
+from app.domain.agent_run.claims import ClaimScopeV2, EvidenceReferenceV2
 from app.domain.agent_run.execution_result import ArtifactRef, ScalarValue
 from app.domain.evidence.candidates import (
     BusinessRecordContent,
@@ -26,6 +34,7 @@ from app.domain.evidence.candidates import (
     MetricObservationContent,
 )
 from app.domain.query_routing.hashing import canonical_sha256
+from app.domain.tokens.estimator import estimate_tokens
 
 
 @dataclass(frozen=True)
@@ -39,10 +48,163 @@ class StructuralAnalysisStrategy:
     strategy_id = "structural-evidence-analysis"
     strategy_version = "v1"
 
+    def __init__(
+        self,
+        *,
+        monotonic_clock_ns: Callable[[], int] = monotonic_ns,
+    ) -> None:
+        self._monotonic_clock_ns = monotonic_clock_ns
+
     def propose(self, analysis_input: AnalysisInputV1) -> AnalysisCandidateSetV1:
         if analysis_input.directive.analysis_kind == "comparison":
             return self._comparison(analysis_input)
         return self._facts(analysis_input)
+
+    def propose_v2(self, analysis_input: AnalysisInputV2) -> AnalysisCandidateSetV2:
+        """Produce only exact observation facts for the governed monthly slice."""
+
+        resolved = AnalysisInputV2.model_validate(
+            analysis_input.model_dump(mode="python", round_trip=True)
+        )
+        started_ns = self._monotonic_clock_ns()
+        if resolved.directive.analysis_kind != "descriptive_analysis":
+            return _terminal_v2(
+                resolved,
+                elapsed_ms=_elapsed_ms(started_ns, self._monotonic_clock_ns()),
+                outcome="unsupported",
+                reason_code="ANALYSIS_V2_KIND_UNSUPPORTED",
+            )
+        try:
+            data_as_of = resolved.evidence_data_as_of()
+        except ValueError:
+            return _terminal_v2(
+                resolved,
+                elapsed_ms=_elapsed_ms(started_ns, self._monotonic_clock_ns()),
+                outcome="unsupported",
+                reason_code="ANALYSIS_V2_DATA_AS_OF_UNRESOLVED",
+            )
+
+        facts: list[CandidateFactV2] = []
+        limitations = set(resolved.limitations)
+        for item in sorted(resolved.evidence.items, key=lambda value: value.evidence_id):
+            observation = item.candidate.content.observation
+            if observation.null_state != "present":
+                limitations.add("ANALYSIS_OBSERVATION_VALUE_MISSING")
+                continue
+            assert observation.value_decimal is not None
+            fact_limitations = tuple(
+                dict.fromkeys(
+                    (
+                        *item.candidate.warning_codes,
+                        *item.candidate.limitation_codes,
+                        *item.admission_limitation_codes,
+                        *observation.limitation_codes,
+                    )
+                )
+            )
+            evidence_ref = EvidenceReferenceV2(
+                evidence_id=item.evidence_id,
+                evidence_hash=item.evidence_hash,
+                requirement_id=item.candidate.requirement_id,
+            )
+            text = analytics_fact_text(
+                metric_id=observation.metric_id,
+                metric_definition_version=observation.metric_definition_version,
+                period_start=observation.period_start,
+                value_decimal=observation.value_decimal,
+                unit_code=observation.unit_code,
+                unit_semantics_status=observation.unit_semantics_status,
+            )
+            claim_id = (
+                "analysis-fact-"
+                + canonical_sha256(
+                    {
+                        "analysis_input_hash": resolved.content_hash,
+                        "evidence_ref": evidence_ref.model_dump(mode="json"),
+                        "observation_member_hash": item.candidate.observation_member_hash,
+                    }
+                )[:24]
+            )
+            facts.append(
+                CandidateFactV2(
+                    claim_id=claim_id,
+                    text=text,
+                    scope=ClaimScopeV2(
+                        subject_refs=item.candidate.subject_refs,
+                        period_start=observation.period_start,
+                        period_end=observation.period_end,
+                        data_as_of=data_as_of,
+                    ),
+                    evidence_ref=evidence_ref,
+                    observation_id=observation.observation_id,
+                    observation_member_hash=item.candidate.observation_member_hash,
+                    metric_id=observation.metric_id,
+                    metric_definition_version=observation.metric_definition_version,
+                    value_decimal=observation.value_decimal,
+                    unit_code=observation.unit_code,
+                    unit_semantics_status=observation.unit_semantics_status,
+                    period_start=observation.period_start,
+                    period_end=observation.period_end,
+                    timezone=observation.timezone,
+                    dimension_coordinates=observation.dimension_coordinates,
+                    limitation_codes=fact_limitations,
+                )
+            )
+
+        required_claims = len(facts)
+        required_tokens = sum(estimate_tokens(item.text) for item in facts)
+        elapsed_ms = _elapsed_ms(started_ns, self._monotonic_clock_ns())
+        exceeded = (
+            required_claims > resolved.budget.max_claims
+            or required_tokens > resolved.budget.max_output_tokens
+            or elapsed_ms > resolved.budget.max_duration_ms
+        )
+        if exceeded:
+            return _terminal_v2(
+                resolved,
+                elapsed_ms=elapsed_ms,
+                outcome="budget_exceeded",
+                reason_code="ANALYSIS_V2_BUDGET_EXCEEDED",
+                required_claims=required_claims,
+                required_tokens=required_tokens,
+            )
+        if not facts:
+            return _terminal_v2(
+                resolved,
+                elapsed_ms=elapsed_ms,
+                outcome="unsupported",
+                reason_code="ANALYSIS_V2_NO_PRESENT_FACTS",
+            )
+        ordered_limitations = tuple(sorted(limitations))
+        fingerprint = canonical_sha256(
+            {
+                "analysis_input_ref": resolved.to_ref().model_dump(mode="json"),
+                "fact_ids": tuple(item.claim_id for item in facts),
+            }
+        )
+        return AnalysisCandidateSetV2(
+            candidate_set_id=f"analysis-candidates-{fingerprint[:24]}",
+            analysis_input_ref=resolved.to_ref(),
+            analysis_input_hash=resolved.content_hash,
+            strategy_ref=_strategy_ref_v2(),
+            outcome="ready_with_limitations" if ordered_limitations else "ready",
+            facts=tuple(facts),
+            budget_usage=AnalysisBudgetUsageV2(
+                required_claims=required_claims,
+                produced_claims=required_claims,
+                required_output_tokens=required_tokens,
+                produced_output_tokens=required_tokens,
+                # Runtime duration decides the budget outcome above, but it is
+                # not stable artifact identity material.
+                elapsed_ms=0,
+            ),
+            limitations=ordered_limitations,
+            reason_codes=(
+                "ANALYSIS_V2_FACTS_READY_WITH_LIMITATIONS"
+                if ordered_limitations
+                else "ANALYSIS_V2_FACTS_READY",
+            ),
+        )
 
     def _comparison(self, analysis_input: AnalysisInputV1) -> AnalysisCandidateSetV1:
         directive = analysis_input.directive
@@ -325,6 +487,51 @@ class StructuralAnalysisStrategy:
             limitations=limitations,
             reason_codes=reason_codes,
         )
+
+
+def _strategy_ref_v2() -> AnalysisStrategyRefV1:
+    return structural_analysis_strategy_ref_v2()
+
+
+def _elapsed_ms(started_ns: int, completed_ns: int) -> int:
+    return max(0, (completed_ns - started_ns) // 1_000_000)
+
+
+def _terminal_v2(
+    analysis_input: AnalysisInputV2,
+    *,
+    elapsed_ms: int,
+    outcome: str,
+    reason_code: str,
+    required_claims: int = 0,
+    required_tokens: int = 0,
+) -> AnalysisCandidateSetV2:
+    fingerprint = canonical_sha256(
+        {
+            "analysis_input_ref": analysis_input.to_ref().model_dump(mode="json"),
+            "outcome": outcome,
+            "reason_code": reason_code,
+            "required_claims": required_claims,
+            "required_tokens": required_tokens,
+        }
+    )
+    return AnalysisCandidateSetV2(
+        candidate_set_id=f"analysis-candidates-{fingerprint[:24]}",
+        analysis_input_ref=analysis_input.to_ref(),
+        analysis_input_hash=analysis_input.content_hash,
+        strategy_ref=_strategy_ref_v2(),
+        outcome=outcome,
+        budget_usage=AnalysisBudgetUsageV2(
+            required_claims=required_claims,
+            produced_claims=0,
+            required_output_tokens=required_tokens,
+            produced_output_tokens=0,
+            # The measured duration already decided the terminal outcome and
+            # must not make replay artifact identity nondeterministic.
+            elapsed_ms=0,
+        ),
+        reason_codes=(reason_code,),
+    )
 
 
 def _candidate_dimension_values(

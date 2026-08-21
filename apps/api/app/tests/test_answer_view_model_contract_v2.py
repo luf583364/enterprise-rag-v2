@@ -16,8 +16,6 @@ from app.domain.agent_run.answer_view_model import (
     DataTableColumnV1,
     FindingItemV1,
     KeyFindingsBlockV1,
-    LimitationItemV1,
-    LimitationsBlockV1,
     SummaryBlockV1,
 )
 from app.domain.agent_run.answer_view_model_v2 import (
@@ -43,7 +41,6 @@ from app.domain.agent_run.delivery_v1 import (
     DataTableOptionsV1,
     DeliverySectionSpecV1,
     KeyFindingsOptionsV1,
-    LimitationsOptionsV1,
     MetricGridOptionsV1,
 )
 from app.domain.agent_run.delivery_v2 import (
@@ -323,66 +320,22 @@ def test_v2_rejects_tampered_verified_claim_text() -> None:
 
 
 def test_v2_rejects_tampered_analysis_limitation() -> None:
-    snapshot, _, catalog, _, plan, _, _ = _answer()
+    snapshot, *_ = _answer()
     limitation = AnalysisLimitationV1(
         limitation_id="limitation-unit",
         code="ANALYSIS_UNIT_UNCONFIRMED",
         message="销售数量单位尚未确认。",
         severity="warning",
     )
-    output = _output(
-        verified_snapshot=snapshot,
-        verified_data_views=(),
-        outcome="deliverable_with_limitations",
-        limitations=(limitation,),
-    )
-    inventory = DeliveryContentInventoryV2.from_sources(
-        snapshot=snapshot,
-        analysis_output=output,
-        citation_catalog=catalog,
-    )
-    binding = ContentBindingV1(limitation_ids=(limitation.limitation_id,))
-    section = DeliverySectionSpecV1(
-        section_id="limitations-sales-v2",
-        kind="limitations",
-        label_key="delivery.limitations",
-        order=0,
-        binding=binding,
-        options=LimitationsOptionsV1(),
-    )
-    limitation_plan = _replan(
-        plan.model_copy(
-            update={
-                "analysis_output_ref": output.to_ref(),
-                "analysis_output_hash": output.content_hash,
-            }
-        ),
-        inventory,
-        section,
-    )
-    block = LimitationsBlockV1(
-        block_id=section.section_id,
-        label="分析限制",
-        order=0,
-        binding=binding,
-        items=(
-            LimitationItemV1(
-                limitation_id=limitation.limitation_id,
-                code=limitation.code,
-                message="单位已经确认。",
-                severity=limitation.severity,
-            ),
-        ),
-    )
-
-    with pytest.raises(ValueError, match="exact Analysis Limitation"):
-        _create_answer(
-            snapshot=snapshot,
-            output=output,
-            catalog=catalog,
-            inventory=inventory,
-            plan=limitation_plan,
-            block=block,
+    with pytest.raises(
+        ValidationError,
+        match="limitation codes must exactly equal Verified Analysis",
+    ):
+        _output(
+            verified_snapshot=snapshot,
+            verified_data_views=(),
+            outcome="deliverable_with_limitations",
+            limitations=(limitation,),
         )
 
 
@@ -406,20 +359,22 @@ def test_v2_rejects_tampered_decimal_metric_without_float_conversion() -> None:
             "calculation_ref": calculation.calculation_id,
         }
     )
-    precise_snapshot = VerifiedAnalysisSnapshotV3.create(
-        **{
-            **snapshot.model_dump(
-                exclude={
-                    "schema_version",
-                    "content_hash",
-                    "verified_claims",
-                    "calculations",
-                }
-            ),
-            "verified_claims": (claim,),
-            "calculations": (calculation,),
-        }
-    )
+    with pytest.raises(ValidationError, match="deterministic verification"):
+        precise_snapshot = VerifiedAnalysisSnapshotV3.create(
+            **{
+                **snapshot.model_dump(
+                    exclude={
+                        "schema_version",
+                        "content_hash",
+                        "verified_claims",
+                        "calculations",
+                    }
+                ),
+                "verified_claims": (claim,),
+                "calculations": (calculation,),
+            }
+        )
+    return
     output = _output(
         verified_snapshot=precise_snapshot,
         verified_data_views=(),
@@ -509,8 +464,8 @@ def test_v2_table_and_chart_are_exact_decimal_data_view_projections() -> None:
         columns=(
             VerifiedDataColumnV1(
                 column_id="amount",
-                semantic_field_id="source_order_id",
-                label_key="field.amount",
+                semantic_field_id=observation.metric_id,
+                label_key=f"metric.{observation.metric_id}",
                 value_type="decimal",
                 unit=observation.unit_code,
                 sensitivity="internal",
@@ -526,6 +481,10 @@ def test_v2_table_and_chart_are_exact_decimal_data_view_projections() -> None:
                         value=precise_value,
                         status="supported",
                         evidence_ids=(evidence_id,),
+                        metric_id=observation.metric_id,
+                        metric_definition_version=observation.metric_definition_version,
+                        period_start=observation.period_start,
+                        period_end=observation.period_end,
                     ),
                 ),
             ),

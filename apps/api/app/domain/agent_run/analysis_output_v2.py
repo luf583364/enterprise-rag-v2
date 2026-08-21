@@ -8,7 +8,7 @@ runtime closure and the typed VerifiedAnalysisSnapshotV3 reference.
 from __future__ import annotations
 
 from collections.abc import Iterable
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
 from typing import Literal, TypeAlias
 
@@ -63,6 +63,12 @@ class VerifiedDataCellV2(ContractModel):
     status: DataCellStatus
     evidence_ids: tuple[ContractId, ...] = Field(default_factory=tuple, max_length=256)
     calculation_id: ContractId | None = None
+    metric_id: ContractId | None = None
+    metric_definition_version: NonEmptyStr | None = None
+    dimension_id: ContractId | None = None
+    dimension_definition_version: NonEmptyStr | None = None
+    period_start: date | None = None
+    period_end: date | None = None
     reason_code: NonEmptyStr | None = None
 
     @model_validator(mode="before")
@@ -274,6 +280,14 @@ class _AnalysisOutputPayloadV2(ContractModel):
                     raise ValueError(f"Analysis output {label} closure mismatch")
             if self.data_as_of != self.verified_snapshot.data_as_of:
                 raise ValueError("Analysis output data_as_of must equal Verified Analysis")
+            limitation_codes = tuple(item.code for item in self.limitations)
+            _assert_unique(limitation_codes, "Analysis output limitation codes")
+            if set(limitation_codes) != set(self.verified_snapshot.limitations):
+                raise ValueError(
+                    "Analysis output limitation codes must exactly equal Verified Analysis"
+                )
+            if any(item.message != item.code for item in self.limitations):
+                raise ValueError("Analysis output limitation messages must equal their codes")
             self._validate_verified_content(self.verified_snapshot)
         if not deliverable and self.verified_data_views:
             raise ValueError("non-deliverable Analysis output cannot carry data views")
@@ -297,9 +311,17 @@ class _AnalysisOutputPayloadV2(ContractModel):
             for item in snapshot.analysis_input.evidence.items
             for field in item.candidate.content.semantic_closure.field_policy_projection.allowed_logical_field_refs
         }
+        allowed_metric_ids = {
+            metric.metric_id for metric in snapshot.analysis_input.directive.metric_refs
+        }
+        allowed_dimension_ids = {
+            dimension.dimension_id for dimension in snapshot.analysis_input.directive.dimension_refs
+        }
         for view in self.verified_data_views:
             if any(
-                column.semantic_field_id not in allowed_logical_fields for column in view.columns
+                column.semantic_field_id
+                not in allowed_logical_fields | allowed_metric_ids | allowed_dimension_ids
+                for column in view.columns
             ):
                 raise ValueError(
                     "Verified Data View columns must use field-policy logical projections"
@@ -327,9 +349,13 @@ class _AnalysisOutputPayloadV2(ContractModel):
                     if not _cell_value_is_verified(
                         cell,
                         view,
+                        next(
+                            column for column in view.columns if column.column_id == cell.column_id
+                        ),
                         evidence_items,
                         calculations,
                         matrices,
+                        allowed_metric_ids,
                     ):
                         raise ValueError(
                             "Verified Data cell value must equal Evidence or Analysis result"
@@ -431,9 +457,11 @@ def _assert_unique(values: Iterable[str], label: str) -> None:
 def _cell_value_is_verified(
     cell: VerifiedDataCellV2,
     view: VerifiedDataViewV2,
+    column: VerifiedDataColumnV1,
     evidence_items: dict[str, GovernedEvidenceItemV2],
     calculations: dict[str, CalculationLineageV3],
     matrices: dict[str, ComparisonMatrixV3],
+    directive_metric_ids: set[str],
 ) -> bool:
     if cell.calculation_id is not None:
         calculation = calculations.get(cell.calculation_id)
@@ -455,15 +483,66 @@ def _cell_value_is_verified(
     def _evidence_supports_value(evidence_id: str) -> bool:
         item = evidence_items[evidence_id]
         observation = item.candidate.content.observation
-        if _strict_equal(cell.value, observation.value_decimal):
-            return True
-        return any(
-            _strict_equal(cell.value, coordinate.coordinate_value)
-            for coordinate in observation.dimension_coordinates
+        if cell.dimension_id is not None:
+            coordinate = next(
+                (
+                    item
+                    for item in observation.dimension_coordinates
+                    if item.dimension_id == cell.dimension_id
+                    and item.dimension_definition_version == cell.dimension_definition_version
+                ),
+                None,
+            )
+            return bool(
+                cell.metric_id is None
+                and cell.metric_definition_version is None
+                and coordinate is not None
+                and _strict_equal(cell.value, coordinate.coordinate_value)
+                and cell.period_start == observation.period_start
+                and cell.period_end == observation.period_end
+                and column.semantic_field_id == coordinate.dimension_id
+                and column.label_key == f"dimension.{coordinate.dimension_id}"
+                and (
+                    coordinate.dimension_id != "sales_month"
+                    or coordinate.coordinate_value == f"{observation.period_start:%Y-%m}"
+                )
+            )
+        return bool(
+            cell.dimension_id is None
+            and cell.dimension_definition_version is None
+            and _strict_equal(cell.value, observation.value_decimal)
+            and cell.metric_id == observation.metric_id
+            and cell.metric_definition_version == observation.metric_definition_version
+            and cell.period_start == observation.period_start
+            and cell.period_end == observation.period_end
+            and column.semantic_field_id == observation.metric_id
+            and column.label_key == f"metric.{observation.metric_id}"
         )
 
-    return bool(cell.evidence_ids) and all(
+    supported = bool(cell.evidence_ids) and all(
         _evidence_supports_value(evidence_id) for evidence_id in cell.evidence_ids
+    )
+    if not supported or cell.dimension_id != "sales_month":
+        return supported
+    expected_month_evidence = {
+        evidence_id
+        for evidence_id, item in evidence_items.items()
+        if item.candidate.content.observation.period_start == cell.period_start
+        and any(
+            coordinate.dimension_id == "sales_month"
+            and coordinate.dimension_definition_version == cell.dimension_definition_version
+            and coordinate.coordinate_value == cell.value
+            for coordinate in item.candidate.content.observation.dimension_coordinates
+        )
+    }
+    expected_month_metrics = {
+        evidence_items[evidence_id].candidate.content.observation.metric_id
+        for evidence_id in expected_month_evidence
+    }
+    return (
+        set(cell.evidence_ids) == expected_month_evidence
+        and expected_month_metrics == directive_metric_ids
+        and len(expected_month_evidence) == len(expected_month_metrics)
     )
 
 

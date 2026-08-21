@@ -6,6 +6,8 @@ from decimal import Decimal
 import pytest
 from pydantic import ValidationError
 
+from app.application.claim_verifier_v2 import ClaimVerifierV2
+from app.application.structural_analysis_strategy import StructuralAnalysisStrategy
 from app.domain.agent_run.claims import (
     ClaimScopeV2,
     EvidenceReferenceV2,
@@ -94,7 +96,8 @@ def _fact_claim(evidence: EvidenceReferenceV2) -> VerifiedClaimV2:
 
 def _snapshot_values(**updates: object) -> dict[str, object]:
     analysis_input = AnalysisInputV2.create(**_analysis_input_values())
-    evidence = _evidence_ref()
+    candidates = StructuralAnalysisStrategy(monotonic_clock_ns=lambda: 0).propose_v2(analysis_input)
+    verification = ClaimVerifierV2().verify_v2(analysis_input, candidates)
     values: dict[str, object] = {
         "verified_snapshot_id": "verified-analysis-sales-v3",
         "revision": 4,
@@ -104,12 +107,16 @@ def _snapshot_values(**updates: object) -> dict[str, object]:
         "runtime_lineage_ref": analysis_input.runtime_lineage_ref,
         "analysis_input_ref": analysis_input.to_ref(),
         "analysis_input": analysis_input,
+        "candidate_set": candidates,
+        "verification_result_ref": verification.to_ref(),
         "evidence_bundle_ref": analysis_input.evidence_bundle_ref,
         "sufficiency_decision_ref": analysis_input.sufficiency_decision_ref,
         "analysis_directive_ref": analysis_input.directive_ref,
-        "verified_claims": (_fact_claim(evidence),),
-        "evidence_refs": (evidence,),
-        "data_as_of": NOW,
+        "verified_claims": verification.verified_claims,
+        "rejected_claims": verification.rejected_claims,
+        "evidence_refs": verification.evidence_refs,
+        "limitations": verification.limitations,
+        "data_as_of": verification.data_as_of,
     }
     values.update(updates)
     return values
@@ -133,25 +140,26 @@ def test_v3_hash_revision_and_versioned_artifact_ref_are_closed() -> None:
 
 def test_v3_create_from_analysis_input_derives_scope_runtime_and_evidence_identity() -> None:
     analysis_input = AnalysisInputV2.create(**_analysis_input_values())
-    evidence = _evidence_ref()
+    candidates = StructuralAnalysisStrategy().propose_v2(analysis_input)
+    verification = ClaimVerifierV2().verify_v2(analysis_input, candidates)
     snapshot = VerifiedAnalysisSnapshotV3.create_from_analysis_input(
         analysis_input=analysis_input,
+        candidates=candidates,
+        verification_result_ref=verification.to_ref(),
         verified_snapshot_id="verified-analysis-from-input",
         revision=2,
-        verified_claims=(_fact_claim(evidence),),
-        data_as_of=NOW,
     )
 
     assert snapshot.analysis_input_ref == analysis_input.to_ref()
     assert snapshot.scope_grant_ref == analysis_input.scope_grant_ref
     assert snapshot.runtime_lineage_ref == analysis_input.runtime_lineage_ref
-    assert snapshot.evidence_refs == (evidence,)
+    assert snapshot.evidence_refs == verification.evidence_refs
 
 
 def test_v3_rejects_bundle_hash_tamper_and_disabled_fulfillment_formula() -> None:
     evidence = _evidence_ref()
     forged = evidence.model_copy(update={"evidence_hash": "0" * 64})
-    with pytest.raises(ValidationError, match="Evidence refs/hash"):
+    with pytest.raises(ValidationError, match="deterministic verification"):
         VerifiedAnalysisSnapshotV3.create(**_snapshot_values(evidence_refs=(forged,)))
 
     disabled_calculation = CalculationLineageV3(
@@ -160,7 +168,7 @@ def test_v3_rejects_bundle_hash_tamper_and_disabled_fulfillment_formula() -> Non
         input_evidence_ids=(evidence.evidence_id,),
         result_decimal=Decimal("1"),
     )
-    with pytest.raises(ValidationError, match="enabled Analysis Input metric"):
+    with pytest.raises(ValidationError, match="fact-only"):
         VerifiedAnalysisSnapshotV3.create(**_snapshot_values(calculations=(disabled_calculation,)))
 
 
@@ -199,7 +207,7 @@ def test_v3_rejects_undeclared_evidence_without_forking_v2_claim_rules() -> None
     missing = _evidence_ref("evidence-missing")
     claim = _fact_claim(missing)
 
-    with pytest.raises(ValidationError, match="undeclared Evidence"):
+    with pytest.raises(ValidationError, match="deterministic verification"):
         VerifiedAnalysisSnapshotV3.create(**_snapshot_values(verified_claims=(claim,)))
 
 
@@ -214,11 +222,11 @@ def test_v3_rejects_undeclared_calculation_lineage() -> None:
         calculation_ref="calculation-missing",
     )
 
-    with pytest.raises(ValidationError, match="undeclared calculation"):
+    with pytest.raises(ValidationError, match="deterministic verification"):
         VerifiedAnalysisSnapshotV3.create(**_snapshot_values(verified_claims=(calculation_claim,)))
 
 
-def test_v3_accepts_analysis_owned_calculation_lineage_and_rejects_dangling_input() -> None:
+def test_v3_fact_only_slice_rejects_calculation_lineage() -> None:
     evidence = _evidence_ref()
     calculation = CalculationLineageV3(
         calculation_id="calculation-line-sales",
@@ -227,28 +235,11 @@ def test_v3_accepts_analysis_owned_calculation_lineage_and_rejects_dangling_inpu
         result_decimal=Decimal("100.000"),
         unit="UNCONFIRMED",
     )
-    calculation_claim = VerifiedClaimV2(
-        claim_id="claim-calculated-sales",
-        statement_kind="calculation",
-        text="明细销售金额为计算值。",
-        scope=ClaimScopeV2(data_as_of=NOW),
-        evidence_refs=(evidence,),
-        calculation_ref=calculation.calculation_id,
-    )
-    accepted = VerifiedAnalysisSnapshotV3.create(
-        **_snapshot_values(
-            verified_claims=(calculation_claim,),
-            calculations=(calculation,),
-        )
-    )
-    assert accepted.calculations == (calculation,)
-
-    dangling = calculation.model_copy(update={"input_evidence_ids": ("evidence-missing",)})
-    with pytest.raises(ValidationError, match="undeclared Evidence"):
-        VerifiedAnalysisSnapshotV3.create(**_snapshot_values(calculations=(dangling,)))
+    with pytest.raises(ValidationError, match="fact-only"):
+        VerifiedAnalysisSnapshotV3.create(**_snapshot_values(calculations=(calculation,)))
 
 
-def test_v3_preserves_decimal_precision_and_rejects_float() -> None:
+def test_v3_calculation_value_object_preserves_decimal_and_rejects_float() -> None:
     evidence = _evidence_ref()
     calculation = CalculationLineageV3(
         calculation_id="calculation-exact",
@@ -257,11 +248,10 @@ def test_v3_preserves_decimal_precision_and_rejects_float() -> None:
         result_decimal=Decimal("100.123456789012345678900"),
         unit="UNCONFIRMED",
     )
-    snapshot = VerifiedAnalysisSnapshotV3.create(**_snapshot_values(calculations=(calculation,)))
-    restored = VerifiedAnalysisSnapshotV3.model_validate(snapshot.model_dump(mode="json"))
+    restored = CalculationLineageV3.model_validate(calculation.model_dump(mode="json"))
 
-    assert restored.calculations[0].result_decimal == Decimal("100.123456789012345678900")
-    assert isinstance(restored.calculations[0].result_decimal, Decimal)
+    assert restored.result_decimal == Decimal("100.123456789012345678900")
+    assert isinstance(restored.result_decimal, Decimal)
 
     with pytest.raises(ValidationError, match="Decimal, not float"):
         CalculationLineageV3(
@@ -283,7 +273,7 @@ def test_v3_rejects_undeclared_premise_claim() -> None:
         premise_claim_ids=("claim-missing",),
     )
 
-    with pytest.raises(ValidationError, match="undeclared premises"):
+    with pytest.raises(ValidationError, match="deterministic verification"):
         VerifiedAnalysisSnapshotV3.create(**_snapshot_values(verified_claims=(inference,)))
 
 

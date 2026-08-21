@@ -4,7 +4,6 @@ import pytest
 from pydantic import ValidationError
 
 from app.domain.agent_run.analysis_output import AnalysisOutputEnvelopeV1
-from app.domain.agent_run.claims import EvidenceReferenceV2
 from app.domain.agent_run.claims_v3 import VerifiedAnalysisSnapshotV3
 from app.domain.agent_run.delivery_v1 import (
     ContentBindingV1,
@@ -28,24 +27,12 @@ from app.domain.agent_run.execution_result import ArtifactRef
 from app.tests._delivery_contract_fixtures import analysis_output
 from app.tests.test_analysis_output_contract_v2 import _output
 from app.tests.test_evidence_bundle_contract_v2 import _citation_catalog
-from app.tests.test_verified_analysis_snapshot_v3 import _fact_claim, _snapshot_values
+from app.tests.test_verified_analysis_snapshot_v3 import _snapshot_values
 
 
 def _case():
     catalog = _citation_catalog()
-    governed_item = catalog.bundle.items[0]
-    evidence_ref = EvidenceReferenceV2(
-        evidence_id=governed_item.evidence_id,
-        evidence_hash=governed_item.evidence_hash,
-        requirement_id=governed_item.candidate.requirement_id,
-    )
-    snapshot = VerifiedAnalysisSnapshotV3.create(
-        **_snapshot_values(
-            evidence_bundle_ref=catalog.bundle_ref,
-            verified_claims=(_fact_claim(evidence_ref),),
-            evidence_refs=(evidence_ref,),
-        )
-    )
+    snapshot = VerifiedAnalysisSnapshotV3.create(**_snapshot_values())
     output = _output(
         verified_snapshot=snapshot,
         verified_data_views=(),

@@ -86,6 +86,27 @@ class _AnalysisInputPayloadV2(ContractModel):
     budget: AnalysisBudget
     handoff_at: datetime
 
+    @field_validator("directive", mode="before")
+    @classmethod
+    def _revalidate_directive_instance(cls, value: object) -> object:
+        if isinstance(value, AnalysisDirectiveV2):
+            return value.model_dump(mode="python", round_trip=True)
+        return value
+
+    @field_validator("evidence", mode="before")
+    @classmethod
+    def _revalidate_evidence_instance(cls, value: object) -> object:
+        if isinstance(value, GovernedEvidenceBundleV2):
+            return value.model_dump(mode="python", round_trip=True)
+        return value
+
+    @field_validator("sufficiency_decision", mode="before")
+    @classmethod
+    def _revalidate_decision_instance(cls, value: object) -> object:
+        if isinstance(value, EvidenceSufficiencyDecisionV2):
+            return value.model_dump(mode="python", round_trip=True)
+        return value
+
     @field_validator("handoff_at")
     @classmethod
     def _handoff_at_is_aware(cls, value: datetime) -> datetime:
@@ -95,12 +116,6 @@ class _AnalysisInputPayloadV2(ContractModel):
 
     @model_validator(mode="after")
     def _handoff_is_closed(self) -> "_AnalysisInputPayloadV2":
-        # Pydantic accepts already-created nested instances without rebuilding
-        # them. Revalidation prevents an in-process ``model_copy`` from
-        # bypassing any upstream artifact invariant.
-        AnalysisDirectiveV2.model_validate(self.directive.model_dump())
-        GovernedEvidenceBundleV2.model_validate(self.evidence.model_dump())
-        EvidenceSufficiencyDecisionV2.model_validate(self.sufficiency_decision.model_dump())
         self._validate_artifact_refs()
         self._validate_scope_and_outcome()
         self._validate_semantic_closure()
@@ -356,8 +371,9 @@ class AnalysisInputV2(_AnalysisInputPayloadV2):
 
     @model_validator(mode="after")
     def _content_hash_is_valid(self) -> "AnalysisInputV2":
-        payload = _AnalysisInputPayloadV2(
-            **self.model_dump(exclude={"schema_version", "content_hash"})
+        payload = self.model_dump(
+            mode="json",
+            exclude={"schema_version", "content_hash"},
         )
         if self.content_hash != canonical_sha256(payload):
             raise ValueError("Analysis Input V2 content hash mismatch")
@@ -374,6 +390,31 @@ class AnalysisInputV2(_AnalysisInputPayloadV2):
             revision=self.revision,
             artifact_hash=self.content_hash,
         )
+
+    def evidence_data_as_of(self) -> datetime:
+        """Resolve one exact watermark from the Evidence-bound result envelopes.
+
+        Analysis must not substitute wall-clock time or infer freshness from an
+        observation period.  Every admitted Evidence item already binds one
+        envelope in the embedded Execution batch, so this method closes that
+        existing lineage without adding another profile lookup path.
+        """
+
+        envelopes = {item.to_ref(): item for item in self.evidence.execution_batch.results}
+        watermarks: set[datetime] = set()
+        if not self.evidence.items:
+            raise ValueError("Analysis data_as_of requires governed Evidence")
+        for item in self.evidence.items:
+            envelope = envelopes.get(item.candidate.envelope_ref)
+            if envelope is None:
+                raise ValueError("Analysis Evidence envelope does not resolve")
+            freshness = envelope.freshness
+            if freshness.status != "known" or freshness.data_as_of is None:
+                raise ValueError("Analysis Evidence requires a known data_as_of")
+            watermarks.add(freshness.data_as_of)
+        if len(watermarks) != 1:
+            raise ValueError("Analysis Evidence data_as_of values must be identical")
+        return next(iter(watermarks))
 
 
 def _upstream_limitation_codes(

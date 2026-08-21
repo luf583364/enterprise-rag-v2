@@ -15,7 +15,13 @@ from app.domain.agent_run.claims import (
     VerifiedAnalysisSnapshotV2,
     VerifiedClaimV2,
 )
+from app.domain.agent_run.claims_v3 import VerifiedAnalysisSnapshotV3
+from app.domain.agent_run.analysis_verification_v3 import (
+    ANALYSIS_VERIFICATION_RESULT_V3_SCHEMA_VERSION,
+    AnalysisVerificationResultV3,
+)
 from app.domain.agent_run.execution_result import ArtifactRef
+from app.domain.agent_run.versioned_refs import VersionedArtifactRefV1
 from app.domain.query_routing.hashing import canonical_sha256
 from app.domain.query_routing.query_envelope import ContractId, ContractModel, NonEmptyStr
 
@@ -25,6 +31,12 @@ ANALYSIS_VERIFICATION_RESULT_SCHEMA_VERSION = "analysis-verification-result.v2"
 ANALYSIS_SNAPSHOT_BUILD_RESULT_SCHEMA_VERSION = "analysis-snapshot-build-result.v2"
 ANALYSIS_NEXT_ACTION_SCHEMA_VERSION = "analysis-next-action.v1"
 ANALYSIS_STATE_PROJECTION_SCHEMA_VERSION = "analysis-state-projection.v1"
+ANALYSIS_SNAPSHOT_BUILD_RESULT_V3_SCHEMA_VERSION = "analysis-snapshot-build-result.v3"
+
+__all__ = [
+    "ANALYSIS_VERIFICATION_RESULT_V3_SCHEMA_VERSION",
+    "AnalysisVerificationResultV3",
+]
 
 
 class SemanticVerificationDecisionV1(ContractModel):
@@ -168,6 +180,29 @@ class AnalysisSnapshotBuildResultV2(ContractModel):
             raise ValueError("only built Snapshot result may carry a Snapshot")
         if len(self.reason_codes) != len(set(self.reason_codes)):
             raise ValueError("Snapshot build reason codes must be unique")
+        return self
+
+    @property
+    def build_result_hash(self) -> str:
+        return canonical_sha256(self)
+
+
+class AnalysisSnapshotBuildResultV3(ContractModel):
+    schema_version: Literal[ANALYSIS_SNAPSHOT_BUILD_RESULT_V3_SCHEMA_VERSION] = (
+        ANALYSIS_SNAPSHOT_BUILD_RESULT_V3_SCHEMA_VERSION
+    )
+    build_result_id: ContractId
+    verification_result_ref: VersionedArtifactRefV1
+    outcome: Literal["built", "not_ready", "refused"]
+    snapshot: VerifiedAnalysisSnapshotV3 | None = None
+    reason_codes: tuple[NonEmptyStr, ...] = Field(min_length=1)
+
+    @model_validator(mode="after")
+    def _v3_build_result_is_closed(self) -> "AnalysisSnapshotBuildResultV3":
+        if (self.outcome == "built") != (self.snapshot is not None):
+            raise ValueError("only built V3 result may carry a Snapshot")
+        if len(self.reason_codes) != len(set(self.reason_codes)):
+            raise ValueError("V3 Snapshot build reasons must be unique")
         return self
 
     @property

@@ -19,6 +19,11 @@ from app.domain.agent_run.analysis_input_v2 import (
     ANALYSIS_INPUT_V2_SCHEMA_VERSION,
     AnalysisInputV2,
 )
+from app.domain.agent_run.analysis_candidates import AnalysisCandidateSetV2
+from app.domain.agent_run.analysis_verification_v3 import (
+    ANALYSIS_VERIFICATION_RESULT_V3_SCHEMA_VERSION,
+    verify_analysis_facts_v3,
+)
 from app.domain.agent_run.claims import (
     CalculationLineageV2,
     ClaimRejectionV2,
@@ -182,6 +187,8 @@ class VerifiedAnalysisSnapshotPayloadV3(ContractModel):
     runtime_lineage_ref: RuntimeLineageRefV1
     analysis_input_ref: VersionedArtifactRefV1
     analysis_input: AnalysisInputV2
+    candidate_set: AnalysisCandidateSetV2
+    verification_result_ref: VersionedArtifactRefV1
     evidence_bundle_ref: VersionedArtifactRefV1
     sufficiency_decision_ref: VersionedArtifactRefV1
     analysis_directive_ref: VersionedArtifactRefV1
@@ -192,6 +199,34 @@ class VerifiedAnalysisSnapshotPayloadV3(ContractModel):
     evidence_refs: tuple[EvidenceReferenceV2, ...] = ()
     limitations: tuple[NonEmptyStr, ...] = ()
     data_as_of: datetime | None = None
+
+    @field_validator("analysis_input", mode="before")
+    @classmethod
+    def _revalidate_analysis_input_instance(cls, value: object) -> object:
+        if isinstance(value, AnalysisInputV2):
+            return value.model_dump(mode="python", round_trip=True)
+        return value
+
+    @field_validator("candidate_set", mode="before")
+    @classmethod
+    def _revalidate_candidate_set_instance(cls, value: object) -> object:
+        if isinstance(value, AnalysisCandidateSetV2):
+            return value.model_dump(mode="python", round_trip=True)
+        return value
+
+    @field_validator(
+        "analysis_input_ref",
+        "verification_result_ref",
+        "evidence_bundle_ref",
+        "sufficiency_decision_ref",
+        "analysis_directive_ref",
+        mode="before",
+    )
+    @classmethod
+    def _normalize_versioned_ref_instances(cls, value: object) -> object:
+        if isinstance(value, VersionedArtifactRefV1):
+            return value.model_dump(mode="python", round_trip=True)
+        return value
 
     @model_validator(mode="after")
     def _versioned_artifacts_and_v2_semantics_are_closed(
@@ -218,14 +253,39 @@ class VerifiedAnalysisSnapshotPayloadV3(ContractModel):
                 ANALYSIS_DIRECTIVE_V2_SCHEMA_VERSION,
                 "Analysis Directive",
             ),
+            (
+                self.verification_result_ref,
+                ANALYSIS_VERIFICATION_RESULT_V3_SCHEMA_VERSION,
+                "Analysis Verification",
+            ),
         )
         for reference, expected_schema, label in expected_versions:
             if reference.artifact_schema_version != expected_schema:
                 raise ValueError(f"{label} ref schema version must be {expected_schema}")
 
-        AnalysisInputV2.model_validate(self.analysis_input.model_dump())
         if self.analysis_input_ref != self.analysis_input.to_ref():
             raise ValueError("Analysis Input ref must match the embedded artifact")
+        recomputed = verify_analysis_facts_v3(
+            self.analysis_input,
+            self.candidate_set,
+            revalidate=False,
+        )
+        if recomputed.outcome not in {"verified", "verified_with_limitations"}:
+            raise ValueError("Verified Analysis requires a verified deterministic result")
+        if self.verification_result_ref != recomputed.to_ref():
+            raise ValueError("Verified Analysis Verification ref mismatch")
+        if self.verified_claims != recomputed.verified_claims:
+            raise ValueError("Verified Analysis Claims must equal deterministic verification")
+        if self.rejected_claims != recomputed.rejected_claims:
+            raise ValueError("Verified Analysis rejections must equal deterministic verification")
+        if self.evidence_refs != recomputed.evidence_refs:
+            raise ValueError("Verified Analysis Evidence must equal deterministic verification")
+        if self.limitations != recomputed.limitations:
+            raise ValueError("Verified Analysis limitations must equal deterministic verification")
+        if self.data_as_of != recomputed.data_as_of:
+            raise ValueError("Verified Analysis data_as_of must equal deterministic verification")
+        if self.calculations or self.comparison_matrices:
+            raise ValueError("fact-only Verified Analysis cannot carry calculations or matrices")
         input_ref_pairs = (
             (self.request_ref, self.analysis_input.request_ref, "request"),
             (self.plan_ref, self.analysis_input.plan_ref, "plan"),
@@ -260,6 +320,11 @@ class VerifiedAnalysisSnapshotPayloadV3(ContractModel):
                 matches = actual == expected
             if not matches:
                 raise ValueError(f"Verified Analysis {label} closure mismatch")
+        expected_data_as_of = self.analysis_input.evidence_data_as_of()
+        if self.data_as_of != expected_data_as_of:
+            raise ValueError("Verified Analysis data_as_of must equal governed Evidence")
+        if not set(self.analysis_input.limitations) <= set(self.limitations):
+            raise ValueError("Verified Analysis cannot drop Analysis Input limitations")
         self._validate_evidence_and_semantics()
 
         # Reuse, rather than fork, all v2 Claim/calculation/comparison closure
@@ -385,8 +450,9 @@ class VerifiedAnalysisSnapshotV3(VerifiedAnalysisSnapshotPayloadV3):
         values.pop("schema_version", None)
         values.pop("content_hash", None)
         payload = VerifiedAnalysisSnapshotPayloadV3(**values)
-        return cls(
-            **payload.model_dump(),
+        return cls.model_construct(
+            **payload.__dict__,
+            schema_version=VERIFIED_ANALYSIS_SNAPSHOT_V3_SCHEMA_VERSION,
             content_hash=canonical_sha256(payload),
         )
 
@@ -395,11 +461,36 @@ class VerifiedAnalysisSnapshotV3(VerifiedAnalysisSnapshotPayloadV3):
         cls,
         *,
         analysis_input: AnalysisInputV2,
+        candidates: AnalysisCandidateSetV2,
+        verification_result_ref: VersionedArtifactRefV1,
         **values: object,
     ) -> "VerifiedAnalysisSnapshotV3":
         """Create only from one resolved Evidence -> Analysis handoff."""
 
         resolved_input = AnalysisInputV2.model_validate(analysis_input.model_dump())
+        resolved_candidates = AnalysisCandidateSetV2.model_validate(candidates.model_dump())
+        verification = verify_analysis_facts_v3(
+            resolved_input,
+            resolved_candidates,
+            revalidate=False,
+        )
+        resolved_verification_ref = VersionedArtifactRefV1.model_validate(
+            verification_result_ref.model_dump(mode="python", round_trip=True)
+        )
+        if resolved_verification_ref != verification.to_ref():
+            raise ValueError("Verified Analysis Verification ref mismatch")
+        governed_fields = {
+            "verified_claims",
+            "rejected_claims",
+            "comparison_matrices",
+            "calculations",
+            "evidence_refs",
+            "limitations",
+            "data_as_of",
+            "verification_result_ref",
+        }
+        if governed_fields & values.keys():
+            raise ValueError("Verified Analysis governed output fields are derived")
         values.update(
             request_ref=resolved_input.request_ref,
             plan_ref=resolved_input.plan_ref,
@@ -407,17 +498,18 @@ class VerifiedAnalysisSnapshotV3(VerifiedAnalysisSnapshotPayloadV3):
             runtime_lineage_ref=resolved_input.runtime_lineage_ref,
             analysis_input_ref=resolved_input.to_ref(),
             analysis_input=resolved_input,
+            candidate_set=resolved_candidates,
+            verification_result_ref=resolved_verification_ref,
             evidence_bundle_ref=resolved_input.evidence_bundle_ref,
             sufficiency_decision_ref=resolved_input.sufficiency_decision_ref,
             analysis_directive_ref=resolved_input.directive_ref,
-            evidence_refs=tuple(
-                EvidenceReferenceV2(
-                    evidence_id=item.evidence_id,
-                    evidence_hash=item.evidence_hash,
-                    requirement_id=item.candidate.requirement_id,
-                )
-                for item in resolved_input.evidence.items
-            ),
+            verified_claims=verification.verified_claims,
+            rejected_claims=verification.rejected_claims,
+            comparison_matrices=(),
+            calculations=(),
+            evidence_refs=verification.evidence_refs,
+            limitations=verification.limitations,
+            data_as_of=verification.data_as_of,
         )
         return cls.create(**values)
 

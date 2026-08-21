@@ -44,7 +44,7 @@ from app.domain.reporting.snapshot_v2 import (
 from app.tests.test_analysis_output_contract_v2 import _output
 from app.tests.test_evidence_bundle_contract_v2 import _citation_catalog
 from app.tests.test_execution_result_contract_v2 import _directive
-from app.tests.test_verified_analysis_snapshot_v3 import _fact_claim, _snapshot_values
+from app.tests.test_verified_analysis_snapshot_v3 import _snapshot_values
 
 
 def _sources():
@@ -60,17 +60,7 @@ def _sources():
     )
     observation = governed_item.candidate.content.observation
     precise_amount = observation.value_decimal
-    snapshot = VerifiedAnalysisSnapshotV3.create(
-        **_snapshot_values(
-            request_ref=bundle.request_ref,
-            plan_ref=bundle.plan_ref,
-            evidence_bundle_ref=catalog.bundle_ref,
-            analysis_directive_ref=directive.to_ref(),
-            verified_claims=(_fact_claim(evidence_ref),),
-            evidence_refs=(evidence_ref,),
-            data_as_of=bundle.built_at,
-        )
-    )
+    snapshot = VerifiedAnalysisSnapshotV3.create(**_snapshot_values())
     view = VerifiedDataViewV2.create(
         data_view_id="report-sales-amount",
         kind="record_set",
@@ -78,8 +68,8 @@ def _sources():
         columns=(
             VerifiedDataColumnV1(
                 column_id="sales-amount",
-                semantic_field_id="source_order_id",
-                label_key="metric.sales_amount_total",
+                semantic_field_id=observation.metric_id,
+                label_key=f"metric.{observation.metric_id}",
                 value_type="decimal",
                 unit=observation.unit_code,
                 sensitivity="internal",
@@ -95,6 +85,10 @@ def _sources():
                         value=precise_amount,
                         status="supported",
                         evidence_ids=(evidence_ref.evidence_id,),
+                        metric_id=observation.metric_id,
+                        metric_definition_version=observation.metric_definition_version,
+                        period_start=observation.period_start,
+                        period_end=observation.period_end,
                     ),
                 ),
             ),
