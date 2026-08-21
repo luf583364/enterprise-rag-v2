@@ -31,6 +31,10 @@ from app.domain.agent_run.artifact_schema_versions import (
 )
 from app.domain.agent_run.budget import ExecutionCancellation
 from app.domain.agent_run.delivery_v2 import DELIVERY_PLAN_V2
+from app.domain.agent_run.delivery_effects_v3 import (
+    DELIVERY_EMISSION_V1_SCHEMA_VERSION,
+    PERSISTED_DELIVERY_RECEIPT_V1_SCHEMA_VERSION,
+)
 from app.domain.agent_run.evidence_v2 import (
     EVIDENCE_CITATION_CATALOG_V2_SCHEMA_VERSION,
     GOVERNED_EVIDENCE_BUNDLE_V2_SCHEMA_VERSION,
@@ -289,7 +293,7 @@ def _next_values_v3(state: AgentRunStateV3) -> dict[str, object]:
             "lifecycle": "persisted",
             "persisted_delivery_ref": _ref(
                 "persisted-v3-runtime",
-                "persisted-delivery.v1",
+                PERSISTED_DELIVERY_RECEIPT_V1_SCHEMA_VERSION,
                 seed="4",
             ),
             "next_action": _next("emit_delivery", "PERSISTED"),
@@ -304,7 +308,7 @@ def _next_values_v3(state: AgentRunStateV3) -> dict[str, object]:
             "lifecycle": "completed",
             "emission_ref": _ref(
                 "emission-v3-runtime",
-                "delivery-emission.v1",
+                DELIVERY_EMISSION_V1_SCHEMA_VERSION,
                 seed="5",
             ),
             "next_action": _next("complete", "RUN_COMPLETED"),

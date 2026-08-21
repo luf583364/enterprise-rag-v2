@@ -13,6 +13,10 @@ from app.domain.agent_run.analysis_input_v2 import ANALYSIS_INPUT_V2_SCHEMA_VERS
 from app.domain.agent_run.analysis_output_v2 import ANALYSIS_OUTPUT_ENVELOPE_V2
 from app.domain.agent_run.answer_view_model_v2 import ANSWER_VIEW_MODEL_V2
 from app.domain.agent_run.delivery_v2 import DELIVERY_PLAN_V2
+from app.domain.agent_run.delivery_effects_v3 import (
+    DELIVERY_EMISSION_V1_SCHEMA_VERSION,
+    PERSISTED_DELIVERY_RECEIPT_V1_SCHEMA_VERSION,
+)
 from app.domain.agent_run.evidence_v2 import (
     BOUNDED_EVIDENCE_DELTA_V2_SCHEMA_VERSION,
     EVIDENCE_CITATION_CATALOG_V2_SCHEMA_VERSION,
@@ -1016,6 +1020,82 @@ def test_later_stage_schema_refs_are_exact() -> None:
                     seed="f",
                 ).model_dump(mode="json"),
             }
+        )
+
+
+def test_delivery_effect_refs_use_exact_published_schemas() -> None:
+    state = _state()
+    persisted_ref = _ref(
+        "persisted-delivery-v3",
+        PERSISTED_DELIVERY_RECEIPT_V1_SCHEMA_VERSION,
+        seed="2",
+    )
+    emission_ref = _ref(
+        "delivery-emission-v3",
+        DELIVERY_EMISSION_V1_SCHEMA_VERSION,
+        seed="3",
+    )
+
+    persisted_patch = AgentRunStatePatchV3(
+        agent_run_id=state.agent_run_id,
+        expected_revision=state.revision,
+        source_node="persist_delivery",
+        idempotency_key="persisted-effect-schema-v3",
+        persisted_delivery_ref=persisted_ref,
+        updated_at=NOW + timedelta(seconds=1),
+    )
+    emission_patch = AgentRunStatePatchV3(
+        agent_run_id=state.agent_run_id,
+        expected_revision=state.revision,
+        source_node="emit_delivery",
+        idempotency_key="emission-effect-schema-v3",
+        emission_ref=emission_ref,
+        updated_at=NOW + timedelta(seconds=1),
+    )
+
+    assert persisted_patch.persisted_delivery_ref == persisted_ref
+    assert emission_patch.emission_ref == emission_ref
+    for field, wrong_schema, expected_error in (
+        (
+            "persisted_delivery_ref",
+            "persisted-delivery.v1",
+            "persisted Delivery receipt ref requires",
+        ),
+        ("emission_ref", "delivery-emission.v2", "Delivery emission ref requires"),
+    ):
+        with pytest.raises(ValidationError, match=expected_error):
+            AgentRunStateV3.model_validate(
+                {
+                    **state.model_dump(mode="json"),
+                    field: _ref(f"wrong:{field}", wrong_schema, seed="4").model_dump(mode="json"),
+                }
+            )
+
+    with pytest.raises(ValidationError, match="persisted Delivery receipt ref requires"):
+        AgentRunStatePatchV3(
+            agent_run_id=state.agent_run_id,
+            expected_revision=state.revision,
+            source_node="persist_delivery",
+            idempotency_key="wrong-persisted-effect-schema-v3",
+            persisted_delivery_ref=_ref(
+                "persisted-delivery-v3",
+                "persisted-delivery.v1",
+                seed="2",
+            ),
+            updated_at=NOW + timedelta(seconds=1),
+        )
+    with pytest.raises(ValidationError, match="Delivery emission ref requires"):
+        AgentRunStatePatchV3(
+            agent_run_id=state.agent_run_id,
+            expected_revision=state.revision,
+            source_node="emit_delivery",
+            idempotency_key="wrong-emission-effect-schema-v3",
+            emission_ref=_ref(
+                "delivery-emission-v3",
+                "delivery-emission.v2",
+                seed="3",
+            ),
+            updated_at=NOW + timedelta(seconds=1),
         )
 
 

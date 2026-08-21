@@ -44,6 +44,12 @@ from app.domain.agent_run.delivery_v2 import (
     DELIVERY_PLAN_V2,
     DeliveryPlanV2,
 )
+from app.domain.agent_run.delivery_effects_v3 import (
+    DELIVERY_EMISSION_V1_SCHEMA_VERSION,
+    PERSISTED_DELIVERY_RECEIPT_V1_SCHEMA_VERSION,
+    DeliveryEmissionV1,
+    PersistedDeliveryReceiptV1,
+)
 from app.domain.agent_run.evidence_v2 import (
     EVIDENCE_CITATION_CATALOG_V2_SCHEMA_VERSION,
     GOVERNED_EVIDENCE_BUNDLE_V2_SCHEMA_VERSION,
@@ -100,6 +106,8 @@ ANALYSIS_DIRECTIVE_ARTIFACT_KIND = ANALYSIS_DIRECTIVE_V2_SCHEMA_VERSION
 EXECUTION_PLAN_ARTIFACT_KIND = EXECUTION_PLAN_V1_SCHEMA_VERSION
 EXECUTION_INPUT_ARTIFACT_KIND = GOVERNED_MONTHLY_SALES_EXECUTION_INPUT_V1_SCHEMA_VERSION
 EXECUTION_CONTROL_CONTEXT_ARTIFACT_KIND = EXECUTION_CONTROL_CONTEXT_V2_SCHEMA_VERSION
+PERSISTED_DELIVERY_RECEIPT_ARTIFACT_KIND = PERSISTED_DELIVERY_RECEIPT_V1_SCHEMA_VERSION
+DELIVERY_EMISSION_ARTIFACT_KIND = DELIVERY_EMISSION_V1_SCHEMA_VERSION
 
 _EXECUTION_ONLY = frozenset({"execution"})
 _EVIDENCE_ONLY = frozenset({"evidence"})
@@ -109,6 +117,8 @@ _AFTER_EXECUTION = frozenset({"evidence", "analysis", "delivery"})
 _AFTER_EVIDENCE = frozenset({"analysis", "delivery"})
 _DELIVERY_AND_EFFECTS = frozenset({"delivery", "persist_delivery", "emit_delivery"})
 _EFFECTS = frozenset({"persist_delivery", "emit_delivery"})
+_PERSIST_DELIVERY_ONLY = frozenset({"persist_delivery"})
+_EMIT_DELIVERY_ONLY = frozenset({"emit_delivery"})
 
 
 def governed_sales_artifact_codecs() -> tuple[VersionedModelArtifactCodec, ...]:
@@ -291,6 +301,24 @@ def governed_sales_artifact_codecs() -> tuple[VersionedModelArtifactCodec, ...]:
             producer_stages=_DELIVERY_ONLY,
             consumer_stages=_EFFECTS,
         ),
+        VersionedModelArtifactCodec(
+            artifact_kind=PERSISTED_DELIVERY_RECEIPT_ARTIFACT_KIND,
+            artifact_schema_version=PERSISTED_DELIVERY_RECEIPT_V1_SCHEMA_VERSION,
+            model_type=PersistedDeliveryReceiptV1,
+            ref_type=VersionedArtifactRefV1,
+            ref_builder=_persisted_delivery_receipt_ref,
+            producer_stages=_PERSIST_DELIVERY_ONLY,
+            consumer_stages=_EMIT_DELIVERY_ONLY,
+        ),
+        VersionedModelArtifactCodec(
+            artifact_kind=DELIVERY_EMISSION_ARTIFACT_KIND,
+            artifact_schema_version=DELIVERY_EMISSION_V1_SCHEMA_VERSION,
+            model_type=DeliveryEmissionV1,
+            ref_type=VersionedArtifactRefV1,
+            ref_builder=_delivery_emission_ref,
+            producer_stages=_EMIT_DELIVERY_ONLY,
+            consumer_stages=_EMIT_DELIVERY_ONLY,
+        ),
     )
 
 
@@ -407,6 +435,32 @@ def _execution_control_context_ref(
     return _base_ref(value.to_ref())
 
 
+def _persisted_delivery_receipt_ref(
+    value: PersistedDeliveryReceiptV1,
+    access: ArtifactAccessContextV3,
+) -> VersionedArtifactRefV1:
+    if (
+        value.request_ref != access.request_ref
+        or value.scope_grant_ref != access.scope_grant_ref
+        or value.runtime_lineage_ref != access.runtime_lineage_ref
+    ):
+        raise ArtifactAccessDenied("persisted Delivery receipt authority binding mismatch")
+    return value.to_ref()
+
+
+def _delivery_emission_ref(
+    value: DeliveryEmissionV1,
+    access: ArtifactAccessContextV3,
+) -> VersionedArtifactRefV1:
+    if (
+        value.request_ref != access.request_ref
+        or value.scope_grant_ref != access.scope_grant_ref
+        or value.runtime_lineage_ref != access.runtime_lineage_ref
+    ):
+        raise ArtifactAccessDenied("Delivery emission authority binding mismatch")
+    return value.to_ref()
+
+
 def _base_ref(value: VersionedArtifactRefV1) -> VersionedArtifactRefV1:
     """Normalize specialized refs to the checkpoint-safe base value without field loss."""
 
@@ -439,12 +493,14 @@ __all__ = [
     "CITATION_CATALOG_ARTIFACT_KIND",
     "CONTEXT_PACKET_ARTIFACT_KIND",
     "DELIVERY_PLAN_ARTIFACT_KIND",
+    "DELIVERY_EMISSION_ARTIFACT_KIND",
     "EVIDENCE_BUNDLE_ARTIFACT_KIND",
     "EXECUTION_BATCH_ARTIFACT_KIND",
     "EXECUTION_CONTROL_CONTEXT_ARTIFACT_KIND",
     "EXECUTION_INPUT_ARTIFACT_KIND",
     "EXECUTION_PLAN_ARTIFACT_KIND",
     "QUERY_ENVELOPE_ARTIFACT_KIND",
+    "PERSISTED_DELIVERY_RECEIPT_ARTIFACT_KIND",
     "REPORT_SNAPSHOT_ARTIFACT_KIND",
     "ROUTE_PLAN_ARTIFACT_KIND",
     "VERIFIED_SNAPSHOT_ARTIFACT_KIND",

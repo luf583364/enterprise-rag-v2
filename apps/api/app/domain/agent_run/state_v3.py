@@ -21,6 +21,10 @@ from app.domain.agent_run.analysis_input_v2 import ANALYSIS_INPUT_V2_SCHEMA_VERS
 from app.domain.agent_run.analysis_output_v2 import ANALYSIS_OUTPUT_ENVELOPE_V2
 from app.domain.agent_run.answer_view_model_v2 import ANSWER_VIEW_MODEL_V2
 from app.domain.agent_run.delivery_v2 import DELIVERY_PLAN_V2
+from app.domain.agent_run.delivery_effects_v3 import (
+    DELIVERY_EMISSION_V1_SCHEMA_VERSION,
+    PERSISTED_DELIVERY_RECEIPT_V1_SCHEMA_VERSION,
+)
 from app.domain.agent_run.evidence_v2 import (
     BOUNDED_EVIDENCE_DELTA_V2_SCHEMA_VERSION,
     EVIDENCE_CITATION_CATALOG_V2_SCHEMA_VERSION,
@@ -234,6 +238,16 @@ class AgentRunStateV3(ContractModel):
             self.report_snapshot_ref,
             REPORT_SNAPSHOT_V2_SCHEMA_VERSION,
             "Report Snapshot",
+        )
+        _validate_optional_schema(
+            self.persisted_delivery_ref,
+            PERSISTED_DELIVERY_RECEIPT_V1_SCHEMA_VERSION,
+            "persisted Delivery receipt",
+        )
+        _validate_optional_schema(
+            self.emission_ref,
+            DELIVERY_EMISSION_V1_SCHEMA_VERSION,
+            "Delivery emission",
         )
         execution_refs = (
             self.execution_plan_ref,
@@ -620,6 +634,12 @@ def _validate_patch_schemas(patch: AgentRunStatePatchV3) -> None:
         (patch.delivery_plan_ref, DELIVERY_PLAN_V2, "Delivery Plan"),
         (patch.answer_view_ref, ANSWER_VIEW_MODEL_V2, "Answer View"),
         (patch.report_snapshot_ref, REPORT_SNAPSHOT_V2_SCHEMA_VERSION, "Report Snapshot"),
+        (
+            patch.persisted_delivery_ref,
+            PERSISTED_DELIVERY_RECEIPT_V1_SCHEMA_VERSION,
+            "persisted Delivery receipt",
+        ),
+        (patch.emission_ref, DELIVERY_EMISSION_V1_SCHEMA_VERSION, "Delivery emission"),
     )
     for ref, schema, label in expected:
         _validate_optional_schema(ref, schema, label)

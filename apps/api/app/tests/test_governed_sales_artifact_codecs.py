@@ -31,7 +31,9 @@ from app.application.governed_sales_artifact_codecs import (
     ROUTE_PLAN_ARTIFACT_KIND,
     VERIFIED_SNAPSHOT_ARTIFACT_KIND,
     DELIVERY_PLAN_ARTIFACT_KIND,
+    DELIVERY_EMISSION_ARTIFACT_KIND,
     EXECUTION_BATCH_ARTIFACT_KIND,
+    PERSISTED_DELIVERY_RECEIPT_ARTIFACT_KIND,
     governed_sales_artifact_codecs,
 )
 from app.application.claim_verifier_v2 import ClaimVerifierV2
@@ -47,6 +49,10 @@ from app.application.governed_monthly_sales_execution import (
     compile_governed_monthly_sales_execution,
 )
 from app.domain.agent_run.execution_result import RequestRef
+from app.domain.agent_run.delivery_effects_v3 import (
+    DeliveryEmissionV1,
+    PersistedDeliveryReceiptV1,
+)
 from app.domain.agent_run.state import ExecutionBudgetState
 from app.domain.agent_run.state_v2 import AgentRunNextActionV2
 from app.domain.agent_run.state_v3 import CONTEXT_PACKET_V1_SCHEMA_VERSION, AgentRunStateV3
@@ -185,12 +191,12 @@ def _seed_artifacts():
     }, request_ref
 
 
-def test_registry_has_nineteen_exact_unique_checkpoint_codecs() -> None:
+def test_registry_has_twenty_one_exact_unique_checkpoint_codecs() -> None:
     codecs = governed_sales_artifact_codecs()
 
-    assert len(codecs) == 19
-    assert len({item.artifact_kind for item in codecs}) == 19
-    assert len({item.artifact_schema_version for item in codecs}) == 19
+    assert len(codecs) == 21
+    assert len({item.artifact_kind for item in codecs}) == 21
+    assert len({item.artifact_schema_version for item in codecs}) == 21
     assert all(item.ref_type is VersionedArtifactRefV1 for item in codecs)
 
 
@@ -419,6 +425,22 @@ def _checkpoint_artifacts(*, months: int = 1):
     citation_catalog = _catalog(output)
     delivery_result, answer, report = _deliver(output, catalog=citation_catalog)
     assert delivery_result.plan is not None and answer is not None and report is not None
+    persisted_delivery = PersistedDeliveryReceiptV1.create(
+        persisted_delivery_receipt_id="persisted-delivery:resolver-v3",
+        request_ref=analysis_input.request_ref,
+        scope_grant_ref=analysis_input.scope_grant_ref,
+        runtime_lineage_ref=analysis_input.runtime_lineage_ref,
+        report_snapshot_ref=report.to_ref(),
+        idempotency_key="persist-delivery:resolver-v3",
+        persisted_at=analysis_input.handoff_at,
+    )
+    emission = DeliveryEmissionV1.create(
+        emission_id="delivery-emission:resolver-v3",
+        persisted_delivery=persisted_delivery,
+        answer_view_ref=answer.to_ref(),
+        idempotency_key="emit-delivery:resolver-v3",
+        accepted_at=analysis_input.handoff_at + timedelta(seconds=1),
+    )
     return analysis_input, {
         EXECUTION_BATCH_ARTIFACT_KIND: analysis_input.evidence.execution_batch,
         EVIDENCE_BUNDLE_ARTIFACT_KIND: analysis_input.evidence,
@@ -431,10 +453,12 @@ def _checkpoint_artifacts(*, months: int = 1):
         DELIVERY_PLAN_ARTIFACT_KIND: delivery_result.plan,
         ANSWER_VIEW_ARTIFACT_KIND: answer,
         REPORT_SNAPSHOT_ARTIFACT_KIND: report,
+        PERSISTED_DELIVERY_RECEIPT_ARTIFACT_KIND: persisted_delivery,
+        DELIVERY_EMISSION_ARTIFACT_KIND: emission,
     }
 
 
-def test_eleven_checkpoint_artifacts_roundtrip_as_base_refs() -> None:
+def test_thirteen_checkpoint_artifacts_roundtrip_as_base_refs() -> None:
     analysis_input, artifacts = _checkpoint_artifacts()
     codecs = governed_sales_artifact_codecs()
     by_kind = {item.artifact_kind: item for item in codecs}
@@ -470,6 +494,92 @@ def test_eleven_checkpoint_artifacts_roundtrip_as_base_refs() -> None:
             )
         ).resolve(ref, expected_kind=kind, expected_type=codec.model_type)
         assert resolved == artifact
+
+
+def test_delivery_effect_codecs_enforce_exact_stages_and_authority() -> None:
+    analysis_input, artifacts = _checkpoint_artifacts()
+    receipt = artifacts[PERSISTED_DELIVERY_RECEIPT_ARTIFACT_KIND]
+    emission = artifacts[DELIVERY_EMISSION_ARTIFACT_KIND]
+    codecs = {item.artifact_kind: item for item in governed_sales_artifact_codecs()}
+    receipt_codec = codecs[PERSISTED_DELIVERY_RECEIPT_ARTIFACT_KIND]
+    emission_codec = codecs[DELIVERY_EMISSION_ARTIFACT_KIND]
+
+    assert receipt_codec.producer_stages == frozenset({"persist_delivery"})
+    assert receipt_codec.consumer_stages == frozenset({"emit_delivery"})
+    assert emission_codec.producer_stages == frozenset({"emit_delivery"})
+    assert emission_codec.consumer_stages == frozenset({"emit_delivery"})
+
+    resolver = RequestScopedArtifactResolver(
+        governed_sales_artifact_codecs(),
+        clock=lambda: analysis_input.handoff_at,
+    )
+    authority = {
+        "request_ref": analysis_input.request_ref,
+        "scope_grant_ref": analysis_input.scope_grant_ref,
+        "runtime_lineage_ref": analysis_input.runtime_lineage_ref,
+    }
+    with pytest.raises(ArtifactAccessDenied):
+        resolver.bind_v3(ArtifactAccessContextV3(**authority, stage="delivery")).put(
+            PERSISTED_DELIVERY_RECEIPT_ARTIFACT_KIND,
+            receipt,
+        )
+    with pytest.raises(ArtifactAccessDenied):
+        resolver.bind_v3(ArtifactAccessContextV3(**authority, stage="persist_delivery")).put(
+            DELIVERY_EMISSION_ARTIFACT_KIND,
+            emission,
+        )
+
+    mismatched_authorities = (
+        {
+            "request_ref": receipt.request_ref.model_copy(update={"actor_id": "other-actor"}),
+            "scope_grant_ref": receipt.scope_grant_ref,
+            "runtime_lineage_ref": receipt.runtime_lineage_ref,
+        },
+        {
+            "request_ref": receipt.request_ref,
+            "scope_grant_ref": receipt.scope_grant_ref.model_copy(
+                update={"grant_id": "other-grant"}
+            ),
+            "runtime_lineage_ref": receipt.runtime_lineage_ref,
+        },
+        {
+            "request_ref": receipt.request_ref,
+            "scope_grant_ref": receipt.scope_grant_ref,
+            "runtime_lineage_ref": type(receipt.runtime_lineage_ref).build(
+                release_id="other-release",
+                runtime_data_profile_refs=receipt.runtime_lineage_ref.runtime_data_profile_refs,
+                capability_registry_version=(
+                    receipt.runtime_lineage_ref.capability_registry_version
+                ),
+                source_binding_versions=receipt.runtime_lineage_ref.source_binding_versions,
+                policy_snapshot_version=receipt.runtime_lineage_ref.policy_snapshot_version,
+            ),
+        },
+    )
+    for index, mismatch in enumerate(mismatched_authorities):
+        cross_authority_receipt = PersistedDeliveryReceiptV1.create(
+            persisted_delivery_receipt_id=f"persisted-delivery:cross-authority:{index}",
+            **mismatch,
+            report_snapshot_ref=receipt.report_snapshot_ref,
+            idempotency_key=f"persist-delivery:cross-authority:{index}",
+            persisted_at=receipt.persisted_at,
+        )
+        with pytest.raises(ArtifactAccessDenied, match="authority binding"):
+            resolver.bind_v3(ArtifactAccessContextV3(**authority, stage="persist_delivery")).put(
+                PERSISTED_DELIVERY_RECEIPT_ARTIFACT_KIND, cross_authority_receipt
+            )
+
+        cross_authority_emission = DeliveryEmissionV1.create(
+            emission_id=f"delivery-emission:cross-authority:{index}",
+            persisted_delivery=cross_authority_receipt,
+            answer_view_ref=emission.answer_view_ref,
+            idempotency_key=f"emit-delivery:cross-authority:{index}",
+            accepted_at=emission.accepted_at,
+        )
+        with pytest.raises(ArtifactAccessDenied, match="authority binding"):
+            resolver.bind_v3(ArtifactAccessContextV3(**authority, stage="emit_delivery")).put(
+                DELIVERY_EMISSION_ARTIFACT_KIND, cross_authority_emission
+            )
 
 
 @pytest.mark.skipif(
