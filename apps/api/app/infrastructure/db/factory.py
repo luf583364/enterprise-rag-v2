@@ -7,6 +7,7 @@ import logging
 from app.core.app_config import AppConfig, DatabaseSlotConfig, get_app_config
 from app.core.config import Settings
 from app.domain.db.executor import InMemorySqlExecutor, RoutingSqlExecutor, SqlExecutor
+from app.domain.db.catalog import QueryCatalog, build_query_catalog
 from app.infrastructure.db.mysql_executor import MySqlConfig, MySqlSqlExecutor
 from app.infrastructure.db.oracle_executor import OracleConfig, OracleSqlExecutor
 from app.infrastructure.secrets import EnvSecretProvider, SecretProvider
@@ -19,6 +20,7 @@ def build_sql_executor(
     app_config: AppConfig | None = None,
     *,
     secret_provider: SecretProvider | None = None,
+    query_catalog: QueryCatalog | None = None,
 ) -> SqlExecutor:
     """Return a DB-slot routing executor.
 
@@ -31,6 +33,7 @@ def build_sql_executor(
 
     config = app_config or get_app_config()
     provider = secret_provider or EnvSecretProvider()
+    active_query_catalog = query_catalog or build_query_catalog(config)
     executors: dict[str, SqlExecutor] = {}
     for slot, database in config.databases.items():
         if not database.enabled:
@@ -38,7 +41,9 @@ def build_sql_executor(
         if not database.is_complete:
             logger.warning("database slot %s enabled but incomplete; skipping", slot)
             continue
-        executors[slot] = _build_executor(_resolve_database_password(database, provider))
+        executors[slot] = _build_executor(
+            _resolve_database_password(database, provider), active_query_catalog
+        )
     return RoutingSqlExecutor(executors)
 
 
@@ -53,9 +58,9 @@ def _resolve_database_password(
     return config.model_copy(update={"password": resolved})
 
 
-def _build_executor(config: DatabaseSlotConfig) -> SqlExecutor:
+def _build_executor(config: DatabaseSlotConfig, catalog: QueryCatalog) -> SqlExecutor:
     if config.driver == "oracle+oracledb":
-        return _build_oracle_executor(config)
+        return _build_oracle_executor(config, catalog)
     return _build_mysql_executor(config)
 
 
@@ -78,7 +83,9 @@ def _build_mysql_executor(config: DatabaseSlotConfig) -> MySqlSqlExecutor:
     )
 
 
-def _build_oracle_executor(config: DatabaseSlotConfig) -> OracleSqlExecutor:
+def _build_oracle_executor(config: DatabaseSlotConfig, catalog: QueryCatalog) -> OracleSqlExecutor:
+    if not config.readonly:
+        raise RuntimeError("Oracle governed-query slots must be configured read-only")
     return OracleSqlExecutor(
         OracleConfig(
             host=config.host,
@@ -94,5 +101,6 @@ def _build_oracle_executor(config: DatabaseSlotConfig) -> OracleSqlExecutor:
             connect_timeout=config.connect_timeout,
             require_non_root=config.require_non_root,
             oracle_client_lib_dir=config.oracle_client_lib_dir,
-        )
+        ),
+        catalog=catalog,
     )

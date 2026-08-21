@@ -356,11 +356,41 @@ def test_oracle_executor_wraps_driver_exceptions():
         def connect(self):
             raise RuntimeError("no route to host")
 
+    catalog = build_query_catalog(
+        AppConfig(
+            governed_query=GovernedQueryConfig(
+                catalog=[
+                    QueryCatalogItemConfig(
+                        id="dual-probe",
+                        query_type="order_info",
+                        db_slot="business_db_1",
+                        required_slots=["probe"],
+                        roles=["system"],
+                        max_rows=1,
+                        sql="SELECT VALUE FROM DUAL WHERE VALUE = :probe",
+                        result_fields=["VALUE"],
+                    )
+                ]
+            )
+        )
+    )
     executor = OracleSqlExecutor(
-        OracleConfig(host="h", user="u", service_name="s"), engine=_BoomEngine()
+        OracleConfig(host="h", user="u", service_name="s"),
+        catalog=catalog,
+        engine=_BoomEngine(),
     )
     with pytest.raises(SqlExecutionError) as err:
-        executor.execute(SqlQuery(sql="SELECT 1 FROM DUAL WHERE A = %s", params=("x",)))
+        executor.execute(
+            SqlQuery(
+                sql="SELECT VALUE FROM DUAL WHERE VALUE = %s",
+                params=("x",),
+                columns=["VALUE"],
+                query_type="order_info",
+                query_id="dual-probe",
+                db_slot="business_db_1",
+                result_limit=1,
+            )
+        )
     assert err.value.code == "oracle_execution_failed"
 
 

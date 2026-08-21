@@ -21,3 +21,17 @@ class DenyAllEntityRegistryFields:
     def is_logical_field_approved(self, source_id: str, logical_field_ref: str) -> bool:
         del source_id, logical_field_ref
         return False
+
+
+class P0SalesAnalyticsApprovedEntityFields:
+    """Owner-approved logical Entity fields for the first analytics slice.
+
+    This is intentionally a one-field allowlist. Phone, address, contact,
+    driver and vehicle attributes cannot be admitted by spelling variants or
+    by physical-column names.
+    """
+
+    _APPROVED = frozenset({("or-sales-operational", "sales_customer")})
+
+    def is_logical_field_approved(self, source_id: str, logical_field_ref: str) -> bool:
+        return (source_id.strip(), logical_field_ref.strip()) in self._APPROVED

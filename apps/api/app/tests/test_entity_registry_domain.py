@@ -5,6 +5,9 @@ from typing import Iterable
 import pytest
 from pydantic import ValidationError
 
+from app.application.entity_registry_approval_catalog import (
+    P0SalesAnalyticsApprovedEntityFields,
+)
 from app.domain.entity_registry.matcher import PublishedEntityMatcher, normalize_entity_text
 from app.domain.entity_registry.models import (
     EntityAlias,
@@ -65,6 +68,23 @@ def test_domain_models_reject_unknown_fields() -> None:
                 "sql": "select * from sales",
             }
         )
+
+
+def test_p0_sales_entity_field_catalog_approves_only_sales_customer() -> None:
+    fields = P0SalesAnalyticsApprovedEntityFields()
+
+    assert fields.is_logical_field_approved("or-sales-operational", "sales_customer")
+    for rejected in (
+        "logistics_customer",
+        "receiver_phone",
+        "cellphone",
+        "ship_to_address",
+        "driver_name",
+        "vehicle_number",
+        "BUYCOMPANYNAME",
+    ):
+        assert not fields.is_logical_field_approved("or-sales-operational", rejected)
+    assert not fields.is_logical_field_approved("unapproved-source", "sales_customer")
 
 
 def test_validation_accepts_a_governed_snapshot() -> None:

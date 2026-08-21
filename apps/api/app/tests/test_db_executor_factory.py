@@ -1,6 +1,9 @@
+import pytest
+
 from app.core.app_config import AppConfig, DatabaseSlotConfig
 from app.core.config import Settings
 from app.domain.db.executor import DatabaseSlotNotConfigured, RoutingSqlExecutor
+from app.domain.db.catalog import QueryCatalog
 from app.domain.db.sql_builder import SqlQuery
 from app.infrastructure.db.factory import build_sql_executor
 
@@ -56,8 +59,8 @@ def test_db_factory_routes_oracle_slot_by_driver(monkeypatch):
         def execute(self, _query):
             return [["ok"]]
 
-    def fake_build_oracle(config):
-        created.append(config)
+    def fake_build_oracle(config, catalog):
+        created.append((config, catalog))
         return _FakeOracleExecutor()
 
     monkeypatch.setattr("app.infrastructure.db.factory._build_oracle_executor", fake_build_oracle)
@@ -79,4 +82,55 @@ def test_db_factory_routes_oracle_slot_by_driver(monkeypatch):
     query = SqlQuery(sql="SELECT 1 FROM dual", db_slot="business_db_1", query_type="order_info")
 
     assert executor.execute(query) == [["ok"]]
-    assert created and created[0].driver == "oracle+oracledb"
+    assert created and created[0][0].driver == "oracle+oracledb"
+    assert created[0][1].all() == []
+
+
+def test_db_factory_injects_the_exact_server_owned_query_catalog(monkeypatch) -> None:
+    created = []
+
+    class _FakeOracleExecutor:
+        def execute(self, _query):
+            return []
+
+    def fake_build_oracle(config, catalog):
+        created.append((config, catalog))
+        return _FakeOracleExecutor()
+
+    monkeypatch.setattr("app.infrastructure.db.factory._build_oracle_executor", fake_build_oracle)
+    catalog = QueryCatalog([])
+    config = AppConfig(
+        databases={
+            "sales_db": DatabaseSlotConfig(
+                enabled=True,
+                driver="oracle+oracledb",
+                host="127.0.0.1",
+                service_name="ORCLPDB1",
+                user="readonly",
+            )
+        }
+    )
+
+    build_sql_executor(Settings(app_env="dev"), config, query_catalog=catalog)
+
+    assert created[0][1] is catalog
+
+
+def test_db_factory_rejects_oracle_slot_not_declared_readonly() -> None:
+    settings = Settings(app_env="dev")
+    config = AppConfig(
+        databases={
+            "business_db_1": DatabaseSlotConfig(
+                enabled=True,
+                driver="oracle+oracledb",
+                host="127.0.0.1",
+                port=1521,
+                service_name="ORCLPDB1",
+                user="readonly",
+                readonly=False,
+            )
+        }
+    )
+
+    with pytest.raises(RuntimeError, match="configured read-only"):
+        build_sql_executor(settings, config)

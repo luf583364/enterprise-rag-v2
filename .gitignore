@@ -72,6 +72,7 @@ data/releases/
 apps/api/data/sales_smoke.db
 apps/api/data/lf_ceshi_analytics.db
 apps/api/data/report_exports/
+apps/api/data/analytics_profiles/
 data/backups/
 
 # local agent execution plans (canonical plans live under docs/plans/)

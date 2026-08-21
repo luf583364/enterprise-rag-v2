@@ -7,15 +7,23 @@ catalog allowlist.
 
 from __future__ import annotations
 
+from collections.abc import Mapping
+from datetime import date, datetime
+from hashlib import sha256
 import re
 
 from pydantic import BaseModel, Field
 
-from app.domain.db.catalog import QueryCatalog, build_query_catalog
+from app.domain.db.catalog import AnalyticsQueryParameter, QueryCatalog, build_query_catalog
 from app.domain.db.models import DbPresentationSpec
 from app.domain.db.slots import DbQueryType, DbSlots
 
 _PARAM_RE = re.compile(r":([A-Za-z_][A-Za-z0-9_]*)")
+
+# Lookup catalog items predate typed execution budgets. These conservative
+# values are server-owned compatibility defaults, not caller inputs.
+DEFAULT_LOOKUP_QUERY_TIMEOUT_MS = 5_000
+DEFAULT_LOOKUP_QUERY_BYTE_BUDGET = 1_048_576
 
 
 class SqlQuery(BaseModel):
@@ -26,6 +34,8 @@ class SqlQuery(BaseModel):
     query_id: str = ""
     db_slot: str = ""
     result_limit: int = 20
+    timeout_ms: int = Field(default=DEFAULT_LOOKUP_QUERY_TIMEOUT_MS, gt=0)
+    byte_budget: int = Field(default=DEFAULT_LOOKUP_QUERY_BYTE_BUDGET, gt=0)
     sensitive_fields: list[str] = Field(default_factory=list)
     allowed_fields: list[str] = Field(default_factory=list)
     enum_labels: dict[str, dict[str, str]] = Field(default_factory=dict)
@@ -65,6 +75,8 @@ def build_query(
         query_id=item.id,
         db_slot=item.db_slot,
         result_limit=item.max_rows,
+        timeout_ms=DEFAULT_LOOKUP_QUERY_TIMEOUT_MS,
+        byte_budget=DEFAULT_LOOKUP_QUERY_BYTE_BUDGET,
         sensitive_fields=list(item.sensitive_fields),
         allowed_fields=allowed_fields,
         enum_labels=item.enum_labels,
@@ -74,6 +86,198 @@ def build_query(
             field_formats=item.field_formats,
         ),
     )
+
+
+def compile_registered_readonly_query(
+    catalog: QueryCatalog,
+    query_id: str,
+    parameters: Mapping[str, str],
+) -> SqlQuery:
+    """Compile a server-selected catalog item, including parameter-free probes."""
+
+    item = catalog.resolve(query_id)
+    if item.row_filters:
+        raise ValueError("server-selected readonly query cannot choose a role row filter")
+    placeholders = tuple(_PARAM_RE.findall(item.sql))
+    expected_names = set(item.required_slots) | set(item.optional_slots)
+    if set(placeholders) != expected_names or set(parameters) != expected_names:
+        raise ValueError("readonly query parameters must exactly match the catalog schema")
+    if any(not isinstance(value, str) or not value.strip() for value in parameters.values()):
+        raise ValueError("readonly query parameters must be non-empty strings")
+    ordered_values: list[str] = []
+
+    def bind(match: re.Match[str]) -> str:
+        name = match.group(1)
+        ordered_values.append(parameters[name])
+        return "%s"
+
+    compiled_sql = _PARAM_RE.sub(bind, item.sql)
+    query = SqlQuery(
+        sql=compiled_sql,
+        params=tuple(ordered_values),
+        columns=list(item.result_fields),
+        query_type=item.query_type,
+        query_id=item.id,
+        db_slot=item.db_slot,
+        result_limit=item.max_rows,
+        timeout_ms=DEFAULT_LOOKUP_QUERY_TIMEOUT_MS,
+        byte_budget=DEFAULT_LOOKUP_QUERY_BYTE_BUDGET,
+        sensitive_fields=list(item.sensitive_fields),
+        # Server-owned probes are consumed by a typed application adapter, not
+        # projected directly to an actor role.  The adapter validates the
+        # exact result schema before constructing its aggregate observation.
+        allowed_fields=[],
+    )
+    require_catalog_compiled_query(query, catalog)
+    return query
+
+
+def compile_analytics_query(
+    catalog: QueryCatalog,
+    query_id: str,
+    parameters: Mapping[str, object],
+) -> SqlQuery:
+    """Compile one registered analytics template without accepting SQL input."""
+
+    item = catalog.resolve_analytics(query_id)
+    expected_names = tuple(parameter.name for parameter in item.parameters)
+    if set(parameters) != set(expected_names) or len(parameters) != len(expected_names):
+        raise ValueError("analytics parameters must exactly match the registered schema")
+    template = catalog.execution_sql_template(query_id)
+    if sha256(template.encode("utf-8")).hexdigest() != item.sql_template_hash:
+        raise ValueError("analytics SQL template hash mismatch")
+    sql, ordered_names = _compile_analytics_template(template, item.parameters)
+    values = tuple(
+        _serialize_analytics_parameter(
+            next(parameter for parameter in item.parameters if parameter.name == name),
+            parameters[name],
+        )
+        for name in ordered_names
+    )
+    return SqlQuery(
+        sql=sql,
+        params=values,
+        columns=list(item.result_fields),
+        query_type="unknown",
+        query_id=item.id,
+        db_slot=catalog.execution_db_slot(query_id),
+        result_limit=item.budget.row_limit,
+        timeout_ms=item.budget.timeout_ms,
+        byte_budget=item.budget.byte_budget,
+        allowed_fields=list(item.result_fields),
+    )
+
+
+def require_catalog_compiled_query(query: SqlQuery, catalog: QueryCatalog) -> None:
+    """Resolve and verify a compiled lookup or analytics query exactly."""
+
+    try:
+        item = catalog.resolve(query.query_id)
+    except ValueError:
+        _require_compiled_analytics_query(query, catalog)
+        return
+
+    candidates = (item.sql,) + tuple(
+        _and_row_filter(item.sql, fragment) for fragment in item.row_filters.values()
+    )
+    compiled_shapes = tuple(_PARAM_RE.sub("%s", candidate) for candidate in candidates)
+    if query.sql not in compiled_shapes:
+        raise ValueError("compiled lookup SQL does not match its registered catalog shape")
+    expected_param_counts = {
+        len(_PARAM_RE.findall(candidate))
+        for candidate, compiled in zip(candidates, compiled_shapes, strict=True)
+        if compiled == query.sql
+    }
+    if len(query.params) not in expected_param_counts or any(
+        not isinstance(value, str) or not value.strip() for value in query.params
+    ):
+        raise ValueError("compiled lookup parameters do not match the registered schema")
+    if (
+        tuple(query.columns) != item.result_fields
+        or query.query_type != item.query_type
+        or query.db_slot != item.db_slot
+        or query.result_limit != item.max_rows
+        or query.timeout_ms != DEFAULT_LOOKUP_QUERY_TIMEOUT_MS
+        or query.byte_budget != DEFAULT_LOOKUP_QUERY_BYTE_BUDGET
+        or tuple(query.sensitive_fields) != item.sensitive_fields
+    ):
+        raise ValueError("compiled lookup metadata does not match the registered catalog item")
+    allowed_projections = {tuple(fields) for fields in item.role_fields.values()}
+    if any(role not in item.role_fields for role in item.roles):
+        allowed_projections.add(())
+    if tuple(query.allowed_fields) not in allowed_projections:
+        raise ValueError("compiled lookup field projection is not registered")
+
+
+def _require_compiled_analytics_query(query: SqlQuery, catalog: QueryCatalog) -> None:
+    item = catalog.resolve_analytics(query.query_id)
+    template = catalog.execution_sql_template(query.query_id)
+    if sha256(template.encode("utf-8")).hexdigest() != item.sql_template_hash:
+        raise ValueError("analytics SQL template hash mismatch")
+    expected_sql, ordered_names = _compile_analytics_template(template, item.parameters)
+    if query.sql != expected_sql:
+        raise ValueError("compiled analytics SQL does not match its registered catalog shape")
+    if len(query.params) != len(ordered_names):
+        raise ValueError("compiled analytics parameters do not match the registered schema")
+    declarations = {parameter.name: parameter for parameter in item.parameters}
+    for name, value in zip(ordered_names, query.params, strict=True):
+        _validate_serialized_analytics_parameter(declarations[name], value)
+    if (
+        tuple(query.columns) != item.result_fields
+        or tuple(query.allowed_fields) != item.result_fields
+        or query.query_type != "unknown"
+        or query.db_slot != catalog.execution_db_slot(query.query_id)
+        or query.result_limit != item.budget.row_limit
+        or query.timeout_ms != item.budget.timeout_ms
+        or query.byte_budget != item.budget.byte_budget
+        or query.sensitive_fields
+    ):
+        raise ValueError("compiled analytics metadata does not match the registered catalog item")
+
+
+def _compile_analytics_template(
+    template: str,
+    declarations: tuple[AnalyticsQueryParameter, ...],
+) -> tuple[str, tuple[str, ...]]:
+    by_name = {parameter.name: parameter for parameter in declarations}
+    ordered: list[str] = []
+
+    def replace(match: re.Match[str]) -> str:
+        name = match.group(1)
+        declaration = by_name.get(name)
+        if declaration is None:
+            raise ValueError("analytics SQL template contains an undeclared parameter")
+        ordered.append(name)
+        if declaration.value_type == "date":
+            return "TO_DATE(%s, 'YYYY-MM-DD')"
+        raise ValueError("analytics parameter type is not supported")
+
+    compiled = _PARAM_RE.sub(replace, template)
+    required = {parameter.name for parameter in declarations if parameter.required}
+    if set(ordered) != required:
+        raise ValueError("analytics SQL template does not close its parameter schema")
+    return compiled, tuple(ordered)
+
+
+def _serialize_analytics_parameter(declaration: AnalyticsQueryParameter, value: object) -> str:
+    if declaration.value_type == "date":
+        if isinstance(value, datetime) or not isinstance(value, date):
+            raise ValueError(f"analytics parameter {declaration.name} requires a date")
+        return value.isoformat()
+    raise ValueError("analytics parameter type is not supported")
+
+
+def _validate_serialized_analytics_parameter(
+    declaration: AnalyticsQueryParameter, value: str
+) -> None:
+    if declaration.value_type != "date":
+        raise ValueError("analytics parameter type is not supported")
+    try:
+        parsed = date.fromisoformat(value)
+    except (TypeError, ValueError) as exc:
+        raise ValueError(f"analytics parameter {declaration.name} is not an ISO date") from exc
+    if parsed.isoformat() != value:
+        raise ValueError(f"analytics parameter {declaration.name} is not a canonical ISO date")
 
 
 def _slot_params(slots: DbSlots) -> dict[str, str]:
