@@ -846,13 +846,16 @@ def require_analytics_observation_semantic_closure(
         )
         for item in observation.dimension_coordinates
     }
-    if dimension_refs != set(metric.allowed_dimensions) or dimension_refs != {
+    spec_dimension_refs = {
         DimensionDefinitionRefV2(
             dimension_id=item.dimension_id,
             definition_version=item.definition_version,
         )
         for item in spec.dimension_refs
-    }:
+    }
+    if dimension_refs != spec_dimension_refs or not spec_dimension_refs <= set(
+        metric.allowed_dimensions
+    ):
         raise ValueError("observation dimension/version projection mismatch")
     if (observation.time_role_id, observation.time_role_definition_version) != (
         spec.time_role_ref.time_role_id,
@@ -862,7 +865,7 @@ def require_analytics_observation_semantic_closure(
         metric.time_role_version,
     ):
         raise ValueError("observation time role/version mismatch")
-    if set(observation.filter_policy_refs) != set(spec.filter_policy_refs):
+    if not set(observation.filter_policy_refs) <= set(spec.filter_policy_refs):
         raise ValueError("observation filter/status policy versions mismatch")
     metric_status_refs = {
         (item.status_policy_id, item.definition_version) for item in metric.status_policy_refs

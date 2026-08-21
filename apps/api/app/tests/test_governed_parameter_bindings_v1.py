@@ -8,9 +8,9 @@ from pydantic import ValidationError
 from app.domain.agent_run.execution_result import ScopeGrantRef
 from app.domain.agent_run.governed_parameter_bindings import (
     GOVERNED_PARAMETER_BINDINGS_V1_SCHEMA_VERSION,
-    GOVERNED_PARAMETER_SCHEMA_V1_SCHEMA_VERSION,
     GovernedDateParameterV1,
     GovernedParameterBindingsV1,
+    GovernedParameterSchemaArtifactV1,
     GovernedParameterSchemaRefV1,
 )
 from app.domain.agent_run.versioned_refs import RuntimeLineageRefV1, VersionedArtifactRefV1
@@ -28,14 +28,12 @@ def _ref(artifact_id: str, schema: str, marker: str) -> VersionedArtifactRefV1:
     )
 
 
-def _schema(name: str, marker: str) -> GovernedParameterSchemaRefV1:
-    return GovernedParameterSchemaRefV1(
+def _schema(name: str, marker: str = "unused") -> GovernedParameterSchemaArtifactV1:
+    del marker
+    return GovernedParameterSchemaArtifactV1.create(
+        query_id="analytics.sales_order.monthly_summary.v1",
+        query_version="v1",
         parameter_name=name,
-        schema_ref=_ref(
-            f"parameter-schema:{name}",
-            GOVERNED_PARAMETER_SCHEMA_V1_SCHEMA_VERSION,
-            marker,
-        ),
     )
 
 
@@ -55,7 +53,7 @@ def _values() -> dict[str, object]:
         "revision": 1,
         "query_id": "analytics.sales_order.monthly_summary.v1",
         "query_version": "v1",
-        "parameter_schema_refs": (
+        "parameter_schemas": (
             _schema("period_start", "a"),
             _schema("period_end_exclusive", "b"),
         ),
@@ -89,13 +87,14 @@ def _values() -> dict[str, object]:
 def _binding(**updates: object) -> GovernedParameterBindingsV1:
     values = _values()
     values.update(updates)
-    return GovernedParameterBindingsV1.create(**values)
+    schemas = values.pop("parameter_schemas")
+    return GovernedParameterBindingsV1.create(parameter_schemas=schemas, **values)
 
 
 def test_artifact_is_deterministic_ordered_and_content_addressed() -> None:
     first = _binding()
     second = _binding(
-        parameter_schema_refs=tuple(reversed(_values()["parameter_schema_refs"])),
+        parameter_schemas=tuple(reversed(_values()["parameter_schemas"])),
         parameters=tuple(reversed(_values()["parameters"])),
     )
 
@@ -143,7 +142,7 @@ def test_free_sql_physical_and_provider_fields_are_forbidden(field: str) -> None
 
 
 def test_free_sql_and_physical_parameter_names_are_rejected() -> None:
-    with pytest.raises(ValidationError):
+    with pytest.raises((ValidationError, ValueError)):
         _binding(query_id="SELECT * FROM DISSUSER.OR_ORDER")
     with pytest.raises(ValidationError):
         GovernedDateParameterV1(parameter_name="TOTALAMOUNT", value=date(2022, 6, 1))
@@ -157,11 +156,46 @@ def test_parameter_schema_refs_are_typed() -> None:
         required=True,
     )
     with pytest.raises(ValidationError, match="governed-parameter-schema"):
+        GovernedParameterBindingsV1.model_validate(
+            {
+                **_binding().model_dump(),
+                "parameter_schema_refs": (
+                    wrong_schema,
+                    _schema("period_end_exclusive").to_parameter_ref(),
+                ),
+            }
+        )
+
+
+def test_parameter_schema_artifacts_are_sealed_and_query_scoped() -> None:
+    schema = _schema("period_start")
+    assert schema.to_ref().artifact_hash == schema.content_hash
+    assert schema.to_parameter_ref().schema_ref == schema.to_ref()
+
+    tampered = schema.model_dump()
+    tampered["query_version"] = "v999"
+    with pytest.raises(ValidationError):
+        GovernedParameterSchemaArtifactV1.model_validate(tampered)
+
+    wrong_query = GovernedParameterSchemaArtifactV1.create(
+        query_id="analytics.sales_order.other.v1",
+        query_version="v1",
+        parameter_name="period_start",
+    )
+    with pytest.raises(ValueError, match="query identity mismatch"):
         _binding(
-            parameter_schema_refs=(
-                wrong_schema,
-                _schema("period_end_exclusive", "b"),
-            )
+            parameter_schemas=(wrong_query, _schema("period_end_exclusive")),
+        )
+
+
+def test_bindings_create_refuses_caller_supplied_schema_refs() -> None:
+    values = _values()
+    schemas = values.pop("parameter_schemas")
+    with pytest.raises(ValueError, match="derive from resolved"):
+        GovernedParameterBindingsV1.create(
+            parameter_schemas=schemas,
+            parameter_schema_refs=tuple(item.to_parameter_ref() for item in schemas),
+            **values,
         )
 
 

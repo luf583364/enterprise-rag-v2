@@ -66,6 +66,13 @@ from app.domain.analytics.data_quality import (
     SalesLogisticsDataQualityGateV1,
     SalesLogisticsDataQualityPolicyV1,
 )
+from app.domain.analytics.metric_registry import (
+    LOCKED_SALES_ORDER_COUNT_V1,
+    LOCKED_SALES_ORDER_ONLY_V1,
+    SALES_ORDER_COUNT_V1,
+    SALES_ORDER_METRIC_VALIDITY_V1,
+    SALES_ORDER_PERIOD_V1,
+)
 from app.domain.analytics.source_binding import P0_OR_ORDER_SOURCE_BINDING_TEMPLATE_V2
 from app.domain.analytics.semantic_refs import (
     DimensionRefV2,
@@ -462,6 +469,209 @@ def _semantic_closure() -> AnalyticsSemanticClosureV1:
         data_quality_gate=_data_quality_gate(),
         parameter_bindings_ref=spec.parameter_bindings_ref,
     )
+
+
+def _mixed_status_semantic_closure() -> AnalyticsSemanticClosureV1:
+    request, plan, grant, runtime = _refs()
+    del request, plan
+    directive = AnalysisDirectiveV2(
+        directive_id="directive-mixed-sales-status",
+        analysis_kind="descriptive_analysis",
+        resolved_query="default and locked sales order counts by customer",
+        goal_refs=("business.descriptive_analysis",),
+        subject_refs=("sales_order",),
+        metric_refs=(
+            MetricRefV2(metric_id="sales_order_count", definition_version="v1"),
+            MetricRefV2(metric_id="locked_sales_order_count", definition_version="v1"),
+        ),
+        dimension_refs=(DimensionRefV2(dimension_id="sales_customer", definition_version="v1"),),
+        time_role_ref=TimeRoleRefV2(
+            time_role_id="sales_order_period",
+            definition_version="v1",
+        ),
+        filter_policy_refs=(
+            StatusPolicyRefV1(
+                status_policy_id="sales_order_metric_validity",
+                definition_version="v1",
+            ),
+            StatusPolicyRefV1(
+                status_policy_id="locked_sales_order_only",
+                definition_version="v1",
+            ),
+        ),
+        semantic_registry_version="sales-logistics-semantics.v1",
+    )
+    spec = GovernedAnalyticsQuerySpecV1.create(
+        analysis_directive=directive,
+        metric_definitions=(SALES_ORDER_COUNT_V1, LOCKED_SALES_ORDER_COUNT_V1),
+        dimension_definitions=(_dimension_definition(),),
+        time_role_definition=SALES_ORDER_PERIOD_V1,
+        status_policy_definitions=(
+            SALES_ORDER_METRIC_VALIDITY_V1,
+            LOCKED_SALES_ORDER_ONLY_V1,
+        ),
+        source_bindings=(_source_binding(),),
+        data_quality_gate=_data_quality_gate(),
+        spec_id="query-spec-mixed-sales-status",
+        revision=1,
+        query_id="sales_order_count_by_customer",
+        query_version="v1",
+        capability_id="business.descriptive_analysis",
+        metric_refs=directive.metric_refs,
+        dimension_refs=directive.dimension_refs,
+        time_role_ref=directive.time_role_ref,
+        filter_policy_refs=directive.filter_policy_refs,
+        data_profile_refs=runtime.runtime_data_profile_refs,
+        scope_grant_ref=grant,
+        row_policy_refs=(_artifact("row-policy-sales", "row-policy.v1", "7"),),
+        field_policy_refs=(_artifact("field-policy-sales", "field-policy.v1", "8"),),
+        expected_fact_grain="sales_order_head",
+        dedupe_key_refs=(_field("source_order_id"),),
+        result_schema_ref=_artifact("analytics-data-view", "analytics-data-view.v1"),
+        parameter_bindings_ref=_artifact(
+            "parameter-bindings-mixed-sales", "governed-parameter-bindings.v1"
+        ),
+        budget=QueryExecutionBudgetV1(
+            timeout_ms=5_000,
+            row_limit=1_000,
+            byte_budget=1_000_000,
+        ),
+        cancellation_policy=QueryCancellationPolicyV1(),
+    )
+    projection = AnalyticsFieldPolicyProjectionV1(
+        query_spec_ref=spec.to_ref(),
+        field_policy_refs=spec.field_policy_refs,
+        allowed_dimension_refs=spec.dimension_refs,
+        allowed_logical_field_refs=(
+            _field("source_order_id"),
+            _field("sales_customer"),
+            _field("order_date"),
+        ),
+    )
+    return AnalyticsSemanticClosureV1(
+        query_spec=spec,
+        metric_definitions=(SALES_ORDER_COUNT_V1, LOCKED_SALES_ORDER_COUNT_V1),
+        dimension_definitions=(_dimension_definition(),),
+        time_role_definition=SALES_ORDER_PERIOD_V1,
+        status_policy_definitions=(
+            SALES_ORDER_METRIC_VALIDITY_V1,
+            LOCKED_SALES_ORDER_ONLY_V1,
+        ),
+        field_policy_projection=projection,
+        data_profile_refs=spec.data_profile_refs,
+        source_bindings=(_source_binding(),),
+        data_quality_gate=_data_quality_gate(),
+        parameter_bindings_ref=spec.parameter_bindings_ref,
+    )
+
+
+def test_analytics_payload_supports_metric_specific_subsets_of_query_status_policies() -> None:
+    closure = _mixed_status_semantic_closure()
+    spec = closure.query_spec
+    default_observation = _raw_observation(
+        observation_id="obs-default-count",
+        source_query_ref=spec.to_ref(),
+        filter_policy_refs=(
+            StatusPolicyRefV1(
+                status_policy_id="sales_order_metric_validity",
+                definition_version="v1",
+            ),
+        ),
+    )
+    locked_observation = _raw_observation(
+        observation_id="obs-locked-count",
+        metric_id="locked_sales_order_count",
+        source_query_ref=spec.to_ref(),
+        filter_policy_refs=(
+            StatusPolicyRefV1(
+                status_policy_id="locked_sales_order_only",
+                definition_version="v1",
+            ),
+        ),
+    )
+
+    payload = AnalyticsDataViewPayloadV1.create(
+        resolved_query_specs=(spec,),
+        semantic_closures=(closure,),
+        data_view_id="mixed-status-sales-view",
+        observations=(default_observation, locked_observation),
+        row_count=1,
+    )
+    assert len(payload.observations) == 2
+
+
+def test_analytics_payload_rejects_empty_dangling_or_cross_metric_status_policy() -> None:
+    closure = _mixed_status_semantic_closure()
+    spec = closure.query_spec
+    with pytest.raises(ValidationError):
+        _raw_observation(filter_policy_refs=())
+
+    dangling = _raw_observation(
+        source_query_ref=spec.to_ref(),
+        filter_policy_refs=(
+            StatusPolicyRefV1(status_policy_id="unknown_status", definition_version="v1"),
+        ),
+    )
+    with pytest.raises(ValidationError, match="filter/status policy"):
+        AnalyticsDataViewPayloadV1.create(
+            resolved_query_specs=(spec,),
+            semantic_closures=(closure,),
+            data_view_id="dangling-status-view",
+            observations=(dangling,),
+            row_count=1,
+        )
+
+    cross_metric = _raw_observation(
+        metric_id="locked_sales_order_count",
+        source_query_ref=spec.to_ref(),
+        filter_policy_refs=(
+            StatusPolicyRefV1(
+                status_policy_id="sales_order_metric_validity",
+                definition_version="v1",
+            ),
+        ),
+    )
+    with pytest.raises(ValidationError, match="filter/status policy"):
+        AnalyticsDataViewPayloadV1.create(
+            resolved_query_specs=(spec,),
+            semantic_closures=(closure,),
+            data_view_id="cross-status-view",
+            observations=(cross_metric,),
+            row_count=1,
+        )
+
+
+def test_analytics_payload_requires_selected_dimensions_not_every_allowed_dimension() -> None:
+    closure = _mixed_status_semantic_closure()
+    spec = closure.query_spec
+    selected = _raw_observation(source_query_ref=spec.to_ref())
+    payload = AnalyticsDataViewPayloadV1.create(
+        resolved_query_specs=(spec,),
+        semantic_closures=(closure,),
+        data_view_id="selected-dimension-view",
+        observations=(selected,),
+        row_count=1,
+    )
+    assert payload.observations[0].dimension_coordinates[0].dimension_id == "sales_customer"
+
+    unknown = _raw_observation(
+        source_query_ref=spec.to_ref(),
+        dimension_coordinates=(
+            AnalyticsDimensionCoordinateV1(
+                dimension_id="logistics_customer",
+                dimension_definition_version="v1",
+                coordinate_value="customer-a",
+            ),
+        ),
+    )
+    with pytest.raises(ValidationError, match="dimension/version projection"):
+        AnalyticsDataViewPayloadV1.create(
+            resolved_query_specs=(spec,),
+            semantic_closures=(closure,),
+            data_view_id="unknown-dimension-view",
+            observations=(unknown,),
+            row_count=1,
+        )
 
 
 def _analytics_payload() -> AnalyticsDataViewPayloadV1:

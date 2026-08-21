@@ -6,6 +6,7 @@ carry SQL, physical identifiers, provider settings, or connection details.
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from datetime import date, datetime
 from typing import Annotated, Literal
 
@@ -53,6 +54,75 @@ class GovernedParameterSchemaRefV1(ContractModel):
         if self.schema_ref.artifact_schema_version != GOVERNED_PARAMETER_SCHEMA_V1_SCHEMA_VERSION:
             raise ValueError("parameter schema ref must identify governed-parameter-schema.v1")
         return self
+
+
+class _GovernedParameterSchemaPayloadV1(ContractModel):
+    schema_id: ContractId
+    revision: int = Field(default=1, ge=1)
+    query_id: RegistryId
+    query_version: NonEmptyStr
+    parameter_name: ParameterName
+    value_type: Literal["date"] = "date"
+    required: Literal[True] = True
+
+    @model_validator(mode="after")
+    def _identity_is_deterministic(self) -> "_GovernedParameterSchemaPayloadV1":
+        expected = f"parameter-schema:{self.query_id}:{self.query_version}:{self.parameter_name}"
+        if self.schema_id != expected:
+            raise ValueError("parameter schema ID must derive from query identity and name")
+        return self
+
+
+class GovernedParameterSchemaArtifactV1(_GovernedParameterSchemaPayloadV1):
+    """Self-verifying schema for one required logical date parameter."""
+
+    schema_version: Literal[GOVERNED_PARAMETER_SCHEMA_V1_SCHEMA_VERSION] = (
+        GOVERNED_PARAMETER_SCHEMA_V1_SCHEMA_VERSION
+    )
+    content_hash: str = Field(pattern=r"^[0-9a-f]{64}$")
+
+    @classmethod
+    def create(
+        cls,
+        *,
+        query_id: str,
+        query_version: str,
+        parameter_name: str,
+        revision: int = 1,
+    ) -> "GovernedParameterSchemaArtifactV1":
+        payload = _GovernedParameterSchemaPayloadV1(
+            schema_id=f"parameter-schema:{query_id}:{query_version}:{parameter_name}",
+            revision=revision,
+            query_id=query_id,
+            query_version=query_version,
+            parameter_name=parameter_name,
+        )
+        return cls(**payload.model_dump(), content_hash=canonical_sha256(payload))
+
+    @model_validator(mode="after")
+    def _content_hash_is_valid(self) -> "GovernedParameterSchemaArtifactV1":
+        payload = _GovernedParameterSchemaPayloadV1.model_validate(
+            self.model_dump(exclude={"schema_version", "content_hash"})
+        )
+        if self.content_hash != canonical_sha256(payload):
+            raise ValueError("governed parameter schema content hash mismatch")
+        return self
+
+    def to_ref(self) -> VersionedArtifactRefV1:
+        return VersionedArtifactRefV1(
+            artifact_id=self.schema_id,
+            artifact_schema_version=self.schema_version,
+            revision=self.revision,
+            artifact_hash=self.content_hash,
+        )
+
+    def to_parameter_ref(self) -> GovernedParameterSchemaRefV1:
+        return GovernedParameterSchemaRefV1(
+            parameter_name=self.parameter_name,
+            value_type=self.value_type,
+            schema_ref=self.to_ref(),
+            required=self.required,
+        )
 
 
 class GovernedDateParameterV1(ContractModel):
@@ -135,10 +205,30 @@ class GovernedParameterBindingsV1(_GovernedParameterBindingsPayloadV1):
     content_hash: str = Field(pattern=r"^[0-9a-f]{64}$")
 
     @classmethod
-    def create(cls, **values: object) -> "GovernedParameterBindingsV1":
+    def create(
+        cls,
+        *,
+        parameter_schemas: Iterable[GovernedParameterSchemaArtifactV1],
+        **values: object,
+    ) -> "GovernedParameterBindingsV1":
+        if "parameter_schema_refs" in values:
+            raise ValueError("parameter schema refs must derive from resolved schema artifacts")
         values.pop("schema_version", None)
         values.pop("content_hash", None)
-        schemas = tuple(values.get("parameter_schema_refs", ()))
+        resolved_schemas = tuple(
+            GovernedParameterSchemaArtifactV1.model_validate(
+                item.model_dump(mode="json", round_trip=True)
+            )
+            for item in parameter_schemas
+        )
+        query_id = values.get("query_id")
+        query_version = values.get("query_version")
+        if any(
+            item.query_id != query_id or item.query_version != query_version
+            for item in resolved_schemas
+        ):
+            raise ValueError("parameter schema artifact query identity mismatch")
+        schemas = tuple(item.to_parameter_ref() for item in resolved_schemas)
         parameters = tuple(values.get("parameters", ()))
         values["parameter_schema_refs"] = tuple(sorted(schemas, key=_parameter_name))
         values["parameters"] = tuple(sorted(parameters, key=_parameter_name))
@@ -174,5 +264,6 @@ __all__ = [
     "GOVERNED_PARAMETER_SCHEMA_V1_SCHEMA_VERSION",
     "GovernedDateParameterV1",
     "GovernedParameterBindingsV1",
+    "GovernedParameterSchemaArtifactV1",
     "GovernedParameterSchemaRefV1",
 ]
