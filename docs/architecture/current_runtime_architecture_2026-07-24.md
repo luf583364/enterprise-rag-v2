@@ -1,5 +1,11 @@
 # 当前运行架构审计（2026-07-24）
 
+> **SUPERSEDED CURRENT-STATE SNAPSHOT.** 本文只记录 2026-07-24 当时的 Shadow/Legacy
+> 接线，不再代表当前运行真值。当前运行状态见
+> [`system_operating_guide.md`](system_operating_guide.md)；当前架构权威为
+> [`2026-07-26-five-layer-runtime-delivery-boundary-v1.md`](../decisions/2026-07-26-five-layer-runtime-delivery-boundary-v1.md)：
+> `Query Routing -> Execution -> Evidence -> Analysis -> Delivery`。
+
 ## 第五批后的真实运行链路
 
 ```mermaid

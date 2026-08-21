@@ -62,7 +62,7 @@ def test_observability_promote_requires_api_key_and_accepts_valid_key(monkeypatc
         app.dependency_overrides.clear()
 
 
-def test_legacy_db_request_is_rejected_for_every_role():
+def test_chat_stays_open_but_role_threads_into_access_policy():
     container = _container_with_admin_only_db(extra_internal_values=[])
     _enable_chat(container, api_key=_SECRET)
     try:
@@ -77,18 +77,16 @@ def test_legacy_db_request_is_rejected_for_every_role():
         )
 
         assert public.status_code == 200
-        assert public.json()["route"] == "clarify"
+        assert public.json()["route"] == "db"
         assert public.json()["table"] is None
         assert public.json()["citations"] == []
         assert admin.status_code == 200
-        assert admin.json()["route"] == "clarify"
-        assert admin.json()["table"] is None
-        assert admin.json()["citations"] == []
+        assert admin.json()["table"]["rows"] == [[_ORDER]]
     finally:
         app.dependency_overrides.clear()
 
 
-def test_rejected_db_request_does_not_leak_internal_columns():
+def test_db_result_and_citation_boundary_do_not_leak_internal_columns():
     container = _container_with_admin_only_db(extra_internal_values=_INTERNAL_VALUES)
     _enable_chat(container, api_key=_SECRET)
     try:
@@ -101,9 +99,10 @@ def test_rejected_db_request_does_not_leak_internal_columns():
         assert response.status_code == 200
         body = response.json()
         serialized = str(body)
-        assert body["route"] == "clarify"
-        assert body["table"] is None
-        assert body["citations"] == []
+        assert body["table"]["columns"] == ["ORDERNUM"]
+        assert body["table"]["rows"] == [[_ORDER]]
+        assert body["citations"][0]["source_type"] == "db_row"
+        assert body["citations"][0]["preview_text"] == f"ORDERNUM={_ORDER}"
         for internal in _INTERNAL_VALUES:
             assert internal not in serialized
     finally:

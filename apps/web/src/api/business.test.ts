@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi, type Mock } from "vitest";
 
-import { runBusinessTurn } from "./business";
+import { freezeAnalysisReport, requestAnalysisDetails, runBusinessTurn } from "./business";
 
 type FetchMock = Mock<[input: RequestInfo | URL, init?: RequestInit], Promise<Response>>;
 
@@ -29,7 +29,7 @@ describe("unified dialogue api", () => {
     const requestBody = JSON.parse(
       String((fetchMock.mock.calls[0][1] as RequestInit).body),
     ) as Record<string, unknown>;
-    expect(requestBody).toMatchObject({ workspace_mode: "knowledge" });
+    expect(requestBody).toMatchObject({ workspace_mode: "auto" });
     expect(requestBody).not.toHaveProperty("kb_id");
     expect(requestBody).not.toHaveProperty("resource_ids");
     expect(requestBody).not.toHaveProperty("resource_scope_mode");
@@ -61,12 +61,24 @@ describe("unified dialogue api", () => {
     expect(result.citations).toEqual([]);
   });
 
+  it("passes manual selection as a non-authoritative workspace preference", async () => {
+    const fetchMock = mockFetch(() => sseResponse([event("start", start("manual-1")), event("done", { type: "done", request_id: "manual-1", latency_ms: 1 })]));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await runBusinessTurn({ ...turn("销售额"), routingPreference: "analytics" });
+
+    expect(JSON.parse(String((fetchMock.mock.calls[0][1] as RequestInit).body))).toMatchObject({
+      workspace_mode: "business",
+    });
+  });
+
   it("ignores poisoned legacy knowledge scope fields on an ordinary chat request", async () => {
     const fetchMock = mockFetch(() => sseResponse([event("start", start("scope-1")), event("done", { type: "done", request_id: "scope-1", latency_ms: 1 })]));
     vi.stubGlobal("fetch", fetchMock);
 
     const legacyRequest = {
       ...turn("产品说明书怎么安装？"),
+      routingPreference: "knowledge",
       resourceScopeMode: "scoped",
       resourceIds: ["kb-product", "kb-procedure"],
       kbId: "kb-product",
@@ -92,6 +104,18 @@ describe("unified dialogue api", () => {
     }
   });
 
+  it("keeps analytics detail and report endpoints available only for result follow-up", async () => {
+    const fetchMock = mockFetch(() => new Response(JSON.stringify({ detail_id: "detail-1", rows: [] }), { status: 200, headers: { "Content-Type": "application/json" } }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await requestAnalysisDetails("detail-1");
+    await freezeAnalysisReport("detail-1");
+
+    expect(fetchMock.mock.calls.map(([input]) => input)).toEqual([
+      "/api/business/analytics/detail-1/details?offset=0&limit=50",
+      "/api/business/analytics/detail-1/report",
+    ]);
+  });
 });
 
 function turn(message: string) {

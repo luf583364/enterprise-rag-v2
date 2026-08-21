@@ -34,15 +34,19 @@ DIRECT_GOAL_BY_INTENT_FAMILY: Mapping[IntentFamily, str] = MappingProxyType(
     {
         IntentFamily.GENERAL_CONVERSATION: "conversation.social_reply",
         IntentFamily.ENTERPRISE_KNOWLEDGE: "knowledge.question_answer",
+        IntentFamily.BUSINESS_LOOKUP: "business.order.lookup",
+        IntentFamily.DESCRIPTIVE_ANALYSIS: "business.descriptive_analysis",
+        IntentFamily.COMPARATIVE_ANALYSIS: "business.comparison",
     }
 )
 
-GOAL_BY_INTENT_SUBTYPE: Mapping[IntentSubtype, str] = MappingProxyType({})
-
-UNSUPPORTED_INTENT_SUBTYPES = frozenset(IntentSubtype)
-UNSUPPORTED_INTENT_FAMILIES = frozenset(
-    family for family in IntentFamily if family not in DIRECT_GOAL_BY_INTENT_FAMILY
+GOAL_BY_INTENT_SUBTYPE: Mapping[IntentSubtype, str] = MappingProxyType(
+    {
+        IntentSubtype.REPORT_DELIVERY: "delivery.report_request",
+    }
 )
+
+UNSUPPORTED_INTENT_SUBTYPES = frozenset({IntentSubtype.CAUSAL_EXPLANATION})
 
 
 def mapped_goal_types(

@@ -1,16 +1,16 @@
 roles:
   viewer:
-    capabilities: [knowledge_search]
+    capabilities: [knowledge_search, descriptive_analytics]
     data_policy: {allow_detail: false, allow_export_detail: false}
     row_policy_refs: [row-policy:viewer-smoke-v1]
     field_policy_refs: [field-policy:viewer-smoke-v1]
   analyst:
-    capabilities: [knowledge_search, export_report]
+    capabilities: [knowledge_search, business_lookup, descriptive_analytics, report_generation, export_report]
     data_policy: {allow_detail: true, allow_export_detail: false}
     row_policy_refs: [row-policy:analyst-smoke-v1]
     field_policy_refs: [field-policy:analyst-smoke-v1]
   admin:
-    capabilities: [knowledge_search, export_report, audit_console, badcase_review, mapping_config, source_binding_config]
+    capabilities: [knowledge_search, business_lookup, descriptive_analytics, report_generation, export_report, audit_console, badcase_review, mapping_config, source_binding_config]
     data_policy: {allow_detail: false, allow_export_detail: false}
     row_policy_refs: [row-policy:admin-smoke-v1]
     field_policy_refs: [field-policy:admin-smoke-v1]
@@ -21,4 +21,10 @@ sources:
     knowledge_base_ids: [kb_default]
     document_ids: []
     attachment_refs: []
+  - source_id: sales_smoke
+    source_type: analytics
+    status: enabled
+  - source_id: customer_sales_prod
+    source_type: analytics
+    status: draft
 entities: []

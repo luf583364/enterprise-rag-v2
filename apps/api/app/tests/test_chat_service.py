@@ -230,7 +230,7 @@ def test_doc_route_resolves_context_with_windowed_history(monkeypatch):
     ]
 
 
-def test_doc_route_emits_visible_progress_before_retrieval_result():
+def test_doc_route_emits_progress_then_fails_closed_without_primary_runtime():
     async def _run():
         return [
             event
@@ -246,12 +246,14 @@ def test_doc_route_emits_visible_progress_before_retrieval_result():
 
     events = asyncio.run(_run())
     route_index = next(i for i, event in enumerate(events) if isinstance(event, RouteEvent))
-    retrieval_index = next(i for i, event in enumerate(events) if isinstance(event, RetrievalEvent))
     progress = events[route_index + 1]
+    failure_index = next(i for i, event in enumerate(events) if isinstance(event, ErrorEvent))
 
     assert isinstance(progress, AnswerDeltaEvent)
     assert "正在检索知识库" in progress.content
-    assert route_index < retrieval_index
+    assert route_index < failure_index
+    assert not any(isinstance(event, RetrievalEvent) for event in events)
+    assert events[failure_index].code == "document_rag_primary_runtime_missing"
 
 
 def _evidence_pack(query: str, text: str) -> EvidencePack:
@@ -365,15 +367,14 @@ def test_llm_rewriter_skipped_when_rules_already_inherit():
 
 
 def test_llm_rewriter_skipped_for_explicit_db_slot():
-    # An explicit order number is recognized without rewriting, then rejected
-    # at the document-Primary boundary instead of executing a DB route.
+    # An explicit order number must never be sent to the LLM for rewriting
+    # (iron law #5) — the raw slot routes straight to db.
     rewriter = _FakeRewriter("不应被调用")
     events = _run_with_rewriter("查一下订单RD1731801090025的信息", rewriter, history=_TORAY_HISTORY)
 
     assert rewriter.calls == []
     route = next(e for e in events if isinstance(e, RouteEvent))
-    assert route.route == "clarify"
-    assert route.reason == "DOCUMENT_PRIMARY_ONLY"
+    assert route.route in ("db", "hybrid")  # kb bound + slot → hybrid; slot still wins
 
 
 def test_llm_rewriter_skipped_without_history():
@@ -385,7 +386,60 @@ def test_llm_rewriter_skipped_without_history():
     assert answers.queries == ["在建产能有多少"]
 
 
-def test_llm_rewriter_failure_falls_back_to_original_query():
+class _FailingDbService:
+    """Executor/connection failure surfaced the db_service way: warning code,
+    zero rows (the 2026-07-09 oracle_execution_failed screenshot)."""
+
+    def query(self, query: str, *, role=None, request_id=None):
+        from app.domain.db.models import DbResultDTO
+
+        return DbResultDTO(warnings=["oracle_execution_failed"], query_meta={"query_id": "q1"})
+
+
+class _NetworkFailingDbService:
+    """Oracle thick client loaded, but the listener port is not reachable."""
+
+    def query(self, query: str, *, role=None, request_id=None):
+        from app.domain.db.models import DbResultDTO
+
+        return DbResultDTO(warnings=["oracle_network_unreachable"], query_meta={"query_id": "q1"})
+
+
+def test_db_execution_failure_not_reported_as_no_match():
+    async def _run():
+        return [
+            event
+            async for event in run_chat_stream(
+                ChatRequest(message="查一下订单RD1731801090025的相关信息", stream=True),
+                db_service=_FailingDbService(),
+            )
+        ]
+
+    events = asyncio.run(_run())
+    answer = "".join(e.content for e in events if isinstance(e, AnswerDeltaEvent))
+
+    assert "未查到匹配记录" not in answer  # a dead connection must not claim "no match"
+    assert "数据库查询失败" in answer
+
+
+def test_db_network_failure_reports_listener_layer():
+    async def _run():
+        return [
+            event
+            async for event in run_chat_stream(
+                ChatRequest(message="查一下订单RD1731801090025的相关信息", stream=True),
+                db_service=_NetworkFailingDbService(),
+            )
+        ]
+
+    events = asyncio.run(_run())
+    answer = "".join(e.content for e in events if isinstance(e, AnswerDeltaEvent))
+
+    assert "未查到匹配记录" not in answer
+    assert "数据库监听端口不可达" in answer
+
+
+def test_llm_rewriter_failure_preserves_query_before_primary_fail_closed():
     rewriter = _FakeRewriter(RuntimeError("llm down"))
     answers = _RecordingAnswerService()
     events = _run_with_rewriter(
@@ -393,7 +447,9 @@ def test_llm_rewriter_failure_falls_back_to_original_query():
     )
 
     assert answers.queries == ["在建产能有多少"]  # degraded, not broken
-    assert not any(isinstance(e, ErrorEvent) for e in events)
+    assert next(e for e in events if isinstance(e, ErrorEvent)).code == (
+        "document_rag_primary_runtime_missing"
+    )
     context = next(e for e in events if isinstance(e, ContextEvent))
     assert context.inherits_previous_turn is False
 
@@ -423,7 +479,102 @@ class _EmptyRefusalStreamService:
         )
 
 
-def test_multi_question_produces_labeled_sections_and_merged_citations():
+def test_multi_question_produces_labeled_sections_and_merged_citations(monkeypatch) -> None:
+    """Frozen-eval guard: one governed retrieval can support a multi-part answer."""
+
+    from types import SimpleNamespace
+
+    from app.api.citations import citation_items_from_evidence
+    from app.application.legacy_execution_intent_adapter import LegacyExecutionIntentAdapter
+    from app.tests.test_route_plan_cutover import _planned_proceed
+    from app.tests.test_route_plan_fixtures import NOW, _env, _validator
+
+    monkeypatch.setattr(
+        "app.application.chat_service._shared_context_tool_enabled",
+        lambda: True,
+    )
+    monkeypatch.setattr(
+        "app.application.chat_service._conversation_memory_actions_enabled",
+        lambda: True,
+    )
+
+    class _MultiSourceAnswerService:
+        def answer(self, query: str, kb_id: str, **_kwargs) -> AnswerResult:
+            return AnswerResult(
+                answer="旧链生成结果不得成为最终答案",
+                evidence=EvidencePack(
+                    query=query,
+                    vector_hits=2,
+                    items=[
+                        EvidenceItem(
+                            text="永成新材的型号包括 YC7 和 YC8。",
+                            score=0.9,
+                            source_type="chunk",
+                            kb_id=kb_id,
+                            file_id="models.txt",
+                            source_span="models:1",
+                        ),
+                        EvidenceItem(
+                            text="对应牌号包括 GM3035 和 QZ6026。",
+                            score=0.8,
+                            source_type="chunk",
+                            kb_id=kb_id,
+                            file_id="grades.txt",
+                            source_span="grades:1",
+                        ),
+                    ],
+                ),
+                refused=False,
+            )
+
+    primary_calls: list[object] = []
+
+    class _Primary:
+        def run(self, observation, **_kwargs):
+            primary_calls.append(observation)
+            return SimpleNamespace(
+                view_model=SimpleNamespace(status="ready"),
+                compatibility_text="永成新材包含 YC7、YC8 型号及 GM3035、QZ6026 牌号。",
+                citations=tuple(citation_items_from_evidence(observation.result.items)),
+            )
+
+    async def collect():
+        return [
+            event
+            async for event in run_chat_stream(
+                ChatRequest(message="永成新材有哪些型号和牌号？", kb_id="kb-1"),
+                answer_service=_MultiSourceAnswerService(),
+                query_envelope=_env("request-1"),
+                route_plan_service=SimpleNamespace(plan=lambda **_kwargs: _planned_proceed()),
+                legacy_execution_intent_adapter=LegacyExecutionIntentAdapter(
+                    _validator(),
+                    clock=lambda: NOW,
+                ),
+                document_rag_primary_runtime=_Primary(),
+                emit_retrieval_progress=False,
+            )
+        ]
+
+    events = asyncio.run(collect())
+    answer = "".join(event.content for event in events if isinstance(event, AnswerDeltaEvent))
+    citations = next(event for event in events if isinstance(event, CitationsEvent))
+
+    assert len(primary_calls) == 1, [
+        (
+            event.type,
+            getattr(event, "route", None),
+            getattr(event, "content", None),
+            getattr(event, "code", None),
+        )
+        for event in events
+    ]
+    assert "YC7、YC8" in answer
+    assert "GM3035、QZ6026" in answer
+    assert "旧链生成结果" not in answer
+    assert {item.file_id for item in citations.items} == {"models.txt", "grades.txt"}
+
+
+def test_multi_question_does_not_use_retired_doc_section_generator():
     async def _run():
         return [
             event
@@ -441,15 +592,15 @@ def test_multi_question_produces_labeled_sections_and_merged_citations():
     events = asyncio.run(_run())
     answer = "".join(e.content for e in events if isinstance(e, AnswerDeltaEvent))
 
-    assert "问题1：永成新材有哪些型号" in answer
-    assert "问题2：永成新材有哪些牌号" in answer
-    assert "YC7/YC8" in answer
-    assert "GM3035/QZ6026" in answer
-    citations = next(e for e in events if isinstance(e, CitationsEvent))
-    assert len(citations.items) == 2
+    assert "问题1：" not in answer
+    assert "YC7/YC8" not in answer
+    assert not any(isinstance(e, CitationsEvent) for e in events)
+    assert next(e for e in events if isinstance(e, ErrorEvent)).code == (
+        "document_rag_primary_runtime_missing"
+    )
 
 
-def test_empty_generation_falls_back_to_evidence_summary():
+def test_empty_generation_does_not_revive_legacy_evidence_summary():
     async def _run():
         return [
             event
@@ -462,13 +613,14 @@ def test_empty_generation_falls_back_to_evidence_summary():
     events = asyncio.run(_run())
     answer = "".join(e.content for e in events if isinstance(e, AnswerDeltaEvent))
 
-    assert answer.strip()  # no longer empty
-    assert "证据片段A" in answer
-    citations = next(e for e in events if isinstance(e, CitationsEvent))
-    assert len(citations.items) == 1
+    assert "证据片段A" not in answer
+    assert not any(isinstance(e, CitationsEvent) for e in events)
+    assert next(e for e in events if isinstance(e, ErrorEvent)).code == (
+        "document_rag_primary_runtime_missing"
+    )
 
 
-def test_empty_refusal_stream_emits_displayable_refusal_text():
+def test_empty_refusal_stream_does_not_revive_legacy_refusal_text():
     async def _run():
         return [
             event
@@ -481,9 +633,11 @@ def test_empty_refusal_stream_emits_displayable_refusal_text():
     events = asyncio.run(_run())
     answer = "".join(e.content for e in events if isinstance(e, AnswerDeltaEvent))
 
-    assert "未在知识库中找到相关信息" in answer
-    citations = next(e for e in events if isinstance(e, CitationsEvent))
-    assert citations.items == []
+    assert "未在知识库中找到相关信息" not in answer
+    assert not any(isinstance(e, CitationsEvent) for e in events)
+    assert next(e for e in events if isinstance(e, ErrorEvent)).code == (
+        "document_rag_primary_runtime_missing"
+    )
 
 
 class _GradeTableAnswerService:
@@ -515,7 +669,7 @@ class _GradeTableAnswerService:
         )
 
 
-def test_model_grade_enumeration_renders_full_table():
+def test_model_grade_enumeration_does_not_use_retired_doc_renderer():
     async def _run():
         return [
             event
@@ -528,14 +682,11 @@ def test_model_grade_enumeration_renders_full_table():
     events = asyncio.run(_run())
     answer = "".join(e.content for e in events if isinstance(e, AnswerDeltaEvent))
 
-    # Complete coverage rendered as a markdown table (client renders a real table).
-    assert "| 型号 | 牌号 |" in answer
-    assert "| --- | --- |" in answer
-    assert "| YC7系列 | YC7S、YC7G |" in answer
-    assert "| YC8系列 | YC8S、YC8T |" in answer
-    assert "永成新材" in answer
-    citations = next(e for e in events if isinstance(e, CitationsEvent))
-    assert len(citations.items) == 4
+    assert "| 型号 | 牌号 |" not in answer
+    assert not any(isinstance(e, CitationsEvent) for e in events)
+    assert next(e for e in events if isinstance(e, ErrorEvent)).code == (
+        "document_rag_primary_runtime_missing"
+    )
 
 
 class _SpecTableAnswerService:
@@ -610,7 +761,7 @@ class _SpecTableAnswerService:
         )
 
 
-def test_model_spec_enumeration_renders_complete_table():
+def test_model_spec_enumeration_does_not_use_retired_doc_renderer():
     async def _run():
         return [
             event
@@ -627,17 +778,14 @@ def test_model_spec_enumeration_renders_complete_table():
     events = asyncio.run(_run())
     answer = "".join(e.content for e in events if isinstance(e, AnswerDeltaEvent))
 
-    assert "上海石化共 16 种型号" in answer
-    assert "| 型号 | 规格 |" in answer
-    assert "| SCF35 | 60K、120K |" in answer
-    assert "| SCF46J | 12K |" in answer
-    assert "\n4" not in answer.rstrip()
-    citations = next(e for e in events if isinstance(e, CitationsEvent))
-    assert len(citations.items) == 47
+    assert "| 型号 | 规格 |" not in answer
+    assert not any(isinstance(e, CitationsEvent) for e in events)
+    assert next(e for e in events if isinstance(e, ErrorEvent)).code == (
+        "document_rag_primary_runtime_missing"
+    )
 
 
-def test_model_grade_enumeration_skips_decomposition():
-    """A 型号+牌号 compound question is answered by one table, not two sections."""
+def test_model_grade_enumeration_skips_decomposition_before_primary_fail_closed():
 
     class _Decomp:
         called = False
@@ -663,8 +811,11 @@ def test_model_grade_enumeration_skips_decomposition():
     events = asyncio.run(_run())
     answer = "".join(e.content for e in events if isinstance(e, AnswerDeltaEvent))
     assert _Decomp.called is False  # enumeration bypasses decomposition
-    assert "问题1：" not in answer  # single unlabeled table
-    assert "| 型号 | 牌号 |" in answer
+    assert "问题1：" not in answer
+    assert "| 型号 | 牌号 |" not in answer
+    assert next(e for e in events if isinstance(e, ErrorEvent)).code == (
+        "document_rag_primary_runtime_missing"
+    )
 
 
 def test_single_question_without_decomposer_is_unlabeled():

@@ -5,7 +5,7 @@ from app.application.chat_service import run_chat_stream
 from app.domain.context.resolver import resolve_context
 from app.domain.retrieval.evidence import EvidenceItem, EvidencePack
 from app.schemas.chat import ChatRequest, ChatTurn
-from app.schemas.events import ContextEvent, DoneEvent, RetrievalEvent
+from app.schemas.events import ContextEvent, DoneEvent, ErrorEvent, RetrievalEvent
 
 
 def _history(*queries: str) -> list[ChatTurn]:
@@ -89,7 +89,7 @@ class _RecordingAnswerService:
         return AnswerStream(evidence=evidence, chunks=iter(["重新检索完成"]), refused=False)
 
 
-def test_retry_runs_fresh_doc_chain_without_llm_rewriter() -> None:
+def test_retry_preserves_query_without_reviving_legacy_doc_chain() -> None:
     rewriter = _FailIfCalledRewriter()
     answers = _RecordingAnswerService()
 
@@ -115,5 +115,8 @@ def test_retry_runs_fresh_doc_chain_without_llm_rewriter() -> None:
     assert context.standalone_query == "介绍一下东华能源"
     assert answers.queries == ["介绍一下东华能源"]
     assert rewriter.calls == []
-    assert any(isinstance(event, RetrievalEvent) for event in events)
+    assert not any(isinstance(event, RetrievalEvent) for event in events)
+    assert next(event for event in events if isinstance(event, ErrorEvent)).code == (
+        "document_rag_primary_runtime_missing"
+    )
     assert isinstance(events[-1], DoneEvent)

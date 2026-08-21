@@ -16,9 +16,15 @@ describe("MessageBubble retrieval activity", () => {
     expect(source).toContain("@click=\"emit('openProcessing', message)\"");
     expect(source).toContain("animation: dot-wave");
     expect(source).toContain("@keyframes dot-wave");
-    expect(source).not.toContain("usesBusinessRenderer");
-    expect(source).not.toContain("BusinessMessageRenderer");
-    expect(source).toContain('v-if="message.table && !message.answerView"');
+    expect(source).toContain("const usesBusinessRenderer = computed");
+    expect(source).toContain('props.message.business?.kind === "analytics"');
+    expect(source).toContain('props.message.business?.kind === "lookup"');
+    expect(source).toContain(
+      "usesBusinessRenderer && message.business && message.status !== 'streaming'",
+    );
+    expect(source).toContain(
+      'v-if="message.table && !usesBusinessRenderer && !message.answerView"',
+    );
     expect(source).toContain('v-if="message.answerView"');
     expect(source).toContain(':view-model="message.answerView"');
     expect(source).toContain(

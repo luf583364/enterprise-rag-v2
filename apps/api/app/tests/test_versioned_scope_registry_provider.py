@@ -115,7 +115,7 @@ def test_published_release_overlays_only_entities_and_historical_version_is_rest
         provider.snapshot_for_source_binding_version("source-binding.sha256:" + "0" * 64)
 
 
-def test_runtime_snapshot_freezes_published_entity_version_without_enabling_business_goal() -> None:
+def test_runtime_snapshot_and_goal_routing_share_one_published_entity_version() -> None:
     store = _store()
     provider = _provider(store)
     _publish(store, release_id="release-1", version=1, entities=(_entity("product_pp", "PP"),))
@@ -132,12 +132,12 @@ def test_runtime_snapshot_freezes_published_entity_version_without_enabling_busi
         envelope=_envelope("2020年 PP 销量", runtime),
     )
 
-    assert provider.source_binding_version(provider.snapshot()) == runtime.source_binding_version
-    assert result.status == "reject"
-    assert result.handling_action == "unsupported"
-    assert result.reason_codes == ("CAPABILITY_NOT_AVAILABLE",)
-    assert result.resolved is None
-    assert result.grant is None
+    assert result.status == "proceed", (result.reason_codes, result.missing_requirements)
+    assert result.resolved is not None
+    assert [item.entity_id for item in result.resolved.entity_refs] == ["product_pp"]
+    assert result.grant is not None
+    assert result.grant.source_binding_version == runtime.source_binding_version
+    assert result.grant.authorized_entity_ids == ("product_pp",)
 
 
 def test_request_pinned_before_a_new_release_restores_the_original_entity_snapshot() -> None:

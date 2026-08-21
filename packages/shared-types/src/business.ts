@@ -5,6 +5,7 @@ import type {
   StructuredAnalysisResult,
 } from "./analytics";
 import type { CitationItem, TablePresentationMeta } from "./events";
+import type { WorkspaceRoute } from "./workspace-routing";
 
 export type BusinessCapability =
   | "business_lookup"
@@ -35,7 +36,7 @@ export type BusinessSourceProfile =
 
 export interface BusinessRequestDiagnostics {
   request_id: string;
-  endpoint: "/api/chat";
+  endpoint: "/api/chat" | "/api/business/analytics" | "/api/workspace/route";
   http_status: number | null;
   latency_ms: number;
   error_code: string | null;
@@ -68,6 +69,8 @@ export interface BusinessMessagePayload {
   source: BusinessSourceMetadata;
   diagnostics: BusinessRequestDiagnostics;
   raw_response: unknown;
+  workspace_route?: WorkspaceRoute;
+  workspace_trace_id?: string;
   citations?: CitationItem[];
 }
 

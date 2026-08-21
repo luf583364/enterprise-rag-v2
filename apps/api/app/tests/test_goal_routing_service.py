@@ -5,11 +5,13 @@ from pathlib import Path
 import pytest
 
 from app.application.goal_routing_service import GoalRoutingService
+from app.application.legacy_execution_intent_adapter import LegacyExecutionIntentAdapter
 from app.application.route_plan_service import RoutePlanService
 from app.domain.agent_run.models import AgentRunEnvelope, ContextPacket
 from app.domain.agent_run.registry import AgentRunRegistry
 from app.domain.agent_run.understanding import SemanticUnderstanding
 from app.domain.context.query_plan import QueryPlan
+from app.domain.observability.lineage import TraceLineageRecorder
 from app.domain.observability.replay import (
     ReplayCaptureInput,
     ReplayProjectionPolicy,
@@ -197,6 +199,39 @@ def _composite_response() -> dict:
     }
 
 
+def test_non_fixed_natural_language_produces_governed_composite_goals() -> None:
+    query = "别只给数字，麻烦把二零二零年的销售情况理一理，再整理成报告"
+    model = _Model(_composite_response())
+
+    result = _service(model).route(packet=_packet(query), envelope=_envelope(query))
+
+    assert result.status == "proceed"
+    assert [goal.goal_type for goal in result.goals] == [
+        "business.descriptive_analysis",
+        "delivery.report_request",
+    ]
+    assert result.goals[1].depends_on_goal_ids == (result.goals[0].goal_id,)
+    assert result.grant is not None
+    assert result.grant.scope_outcome == "full"
+    assert result.scope_intent is not None
+    assert result.scope_intent.derivation == "deterministic_slot"
+
+
+def test_service_consumes_top_level_effective_query_without_second_memory_read() -> None:
+    raw = "那2020年呢"
+    effective = "分析日本东丽2020年的销售额"
+    model = _Model(_composite_response())
+
+    result = _service(model).route(
+        packet=_packet(raw, effective_query=effective),
+        envelope=_envelope(raw),
+    )
+
+    assert result.status == "proceed"
+    assert model.calls[0][0] == effective
+    assert len(model.calls) == 1
+
+
 def test_disabled_goal_routing_never_calls_model_or_authorization() -> None:
     model = _Model(AssertionError("disabled path must not call model"))
 
@@ -224,6 +259,29 @@ def test_disabled_scope_grant_never_authorizes_and_returns_bounded_clarification
     assert result.reason_codes == ("AUTHORIZED_SCOPE_DISABLED",)
     assert result.missing_requirements == ("authorized_scope",)
     assert len(model.calls) == 1
+
+
+def test_model_failure_can_proceed_only_for_deterministic_order_goal() -> None:
+    model = _Model(TimeoutError("model timeout"))
+    query = "帮我看看 RD12345678 这个订单"
+
+    result = _service(model).route(packet=_packet(query), envelope=_envelope(query))
+
+    assert result.status == "proceed"
+    assert [goal.goal_type for goal in result.goals] == ["business.order.lookup"]
+    assert "DETERMINISTIC_GOAL_FALLBACK" in result.reason_codes
+
+
+def test_model_failure_can_proceed_for_deterministic_driver_waybill_goal() -> None:
+    model = _Model(TimeoutError("model timeout"))
+    query = "把司机张三的运单记录给我调出来"
+
+    result = _service(model).route(packet=_packet(query), envelope=_envelope(query))
+
+    assert result.status == "proceed"
+    assert [goal.goal_type for goal in result.goals] == ["business.order.lookup"]
+    assert "DETERMINISTIC_GOAL_FALLBACK" in result.reason_codes
+    assert result.goals[0].resolved_slot_refs[0].startswith("slot:business_identifier:")
 
 
 def test_model_failure_or_low_confidence_never_uses_legacy_router_for_knowledge() -> None:
@@ -584,6 +642,21 @@ def test_unscoped_knowledge_request_still_clarifies_unregistered_entity() -> Non
     assert result.grant is None
 
 
+def test_auto_without_selected_resources_preserves_semantic_business_candidate() -> None:
+    query = "分析2020年销售情况并生成报告"
+
+    result = _service(_Model(_composite_response())).route(
+        packet=_packet(query),
+        envelope=_envelope(query, workspace_preference="auto"),
+    )
+
+    assert result.status == "proceed"
+    assert [goal.goal_type for goal in result.goals] == [
+        "business.descriptive_analysis",
+        "delivery.report_request",
+    ]
+
+
 def test_model_failure_keeps_unregistered_knowledge_scope_denied() -> None:
     model = _Model(TimeoutError("timeout"))
     query = "请介绍一下未授权知识"
@@ -602,6 +675,45 @@ def test_model_failure_keeps_unregistered_knowledge_scope_denied() -> None:
     assert result.grant.scope_outcome == "denied"
     assert result.grant.knowledge_base_ids == ()
     assert result.reason_codes == ("SCOPE_NOT_AVAILABLE",)
+
+
+def test_deterministic_business_identifier_outranks_explicit_knowledge_scope() -> None:
+    model = _Model(TimeoutError("timeout"))
+    query = "请查询订单 RD3601803140042"
+    packet = _packet(query, workspace_mode="knowledge")
+    envelope = _envelope(
+        query,
+        workspace_preference="knowledge",
+        requested_resources=RequestedResources(knowledge_base_ids=("kb_default",)),
+    )
+    goal_registry, _ = _registries()
+    planned = RoutePlanService(
+        goal_routing=_service(model),
+        validator=RoutePlanValidator(goal_registry),
+        clarification=None,
+        pending_enabled=False,
+        clock=lambda: NOW,
+    ).plan(
+        packet=packet,
+        envelope=envelope,
+    )
+
+    assert planned.status == "planned"
+    assert planned.plan is not None
+    assert [goal.goal_type for goal in planned.plan.goals] == ["business.order.lookup"]
+    intent = LegacyExecutionIntentAdapter(
+        RoutePlanValidator(goal_registry),
+        clock=lambda: NOW,
+    ).adapt(
+        plan=planned.plan,
+        grant=planned.grant,
+        envelope=envelope,
+    )
+
+    assert intent.route == "db"
+    assert intent.workspace == "business"
+    assert intent.knowledge_base_ids == ()
+    assert "KNOWLEDGE_RESOURCE_INTENT_NOT_APPLICABLE" in intent.reason_codes
 
 
 def test_model_failure_does_not_silently_drop_second_compound_goal() -> None:
@@ -623,6 +735,80 @@ def test_model_failure_does_not_silently_drop_second_compound_goal() -> None:
     assert result.missing_requirements == ("semantic_understanding",)
 
 
+def test_business_identifier_constrains_slot_without_dropping_knowledge_goal() -> None:
+    query = "查询订单RD3601803140042并解释该产品对应的技术标准"
+    semantic_response = {
+        "workspace_candidate": "knowledge",
+        "task_candidate": "knowledge.question_answer",
+        "capability_candidates": [],
+        "entity_mentions": [],
+        "time_expression": None,
+        "goal_candidates": [
+            {
+                "candidate_id": "technical-standard",
+                "ordinal": 1,
+                "goal_type": "knowledge.question_answer",
+                "objective": "解释订单产品对应的技术标准",
+                "standalone_query": query,
+                "entity_mentions": [],
+                "time_expression": None,
+                "slot_candidates": [],
+                "depends_on_candidate_ids": [],
+                "confidence": 0.95,
+            }
+        ],
+        "desired_output": "answer",
+        "deliverable_spec": {
+            "response_mode": "answer_only",
+            "report_mode": "none",
+        },
+        "missing_information": [],
+        "confidence": 0.95,
+    }
+    envelope = _envelope(
+        query,
+        workspace_preference="knowledge",
+        requested_resources=RequestedResources(knowledge_base_ids=("kb_default",)),
+    )
+
+    result = _service(_Model(semantic_response)).route(
+        packet=_packet(query, workspace_mode="knowledge"),
+        envelope=envelope,
+    )
+
+    assert result.status == "proceed"
+    assert [goal.goal_type for goal in result.goals] == [
+        "business.order.lookup",
+        "knowledge.question_answer",
+    ]
+    assert len(result.goals[0].resolved_slot_refs) == 1
+    assert result.goals[0].resolved_slot_refs[0].startswith("slot:business_identifier:")
+    assert "RD3601803140042" not in result.goals[0].resolved_slot_refs[0]
+    assert "DETERMINISTIC_GOAL_AUGMENTED" in result.reason_codes
+
+    goal_registry, _ = _registries()
+    planned = RoutePlanService(
+        goal_routing=_service(_Model(semantic_response)),
+        validator=RoutePlanValidator(goal_registry),
+        clarification=None,
+        pending_enabled=False,
+        clock=lambda: NOW,
+    ).plan(
+        packet=_packet(query, workspace_mode="knowledge"),
+        envelope=envelope,
+    )
+    assert planned.plan is not None
+    intent = LegacyExecutionIntentAdapter(
+        RoutePlanValidator(goal_registry),
+        clock=lambda: NOW,
+    ).adapt(
+        plan=planned.plan,
+        grant=planned.grant,
+        envelope=envelope,
+    )
+    assert intent.route == "hybrid"
+
+
 def test_full_authorization_denial_returns_safe_reject() -> None:
     model = _Model(_composite_response())
     query = "生成2020年销售分析报告"
@@ -636,6 +822,61 @@ def test_full_authorization_denial_returns_safe_reject() -> None:
     assert result.grant is not None
     assert result.grant.denied_reason_codes == ("SCOPE_NOT_AVAILABLE",)
     assert result.reason_codes == ("SCOPE_NOT_AVAILABLE",)
+
+
+def test_ordinary_trace_contains_only_safe_candidate_slot_and_scope_projections() -> None:
+    query = "请分析2020年的销售情况并生成报告"
+    sink = _Sink()
+    lineage = TraceLineageRecorder(sink, request_id="req-1")
+
+    result = _service(_Model(_composite_response())).route(
+        packet=_packet(query),
+        envelope=_envelope(query),
+        lineage=lineage,
+    )
+
+    assert result.status == "proceed"
+    assert [span.name for span in sink.spans] == [
+        "understanding.candidate.created",
+        "slots.resolved",
+        "scope.authorized",
+    ]
+    serialized = json.dumps(
+        [span.model_dump(mode="json") for span in sink.spans],
+        ensure_ascii=False,
+    )
+    assert query not in serialized
+    assert "分析销售情况" not in serialized
+    assert all(
+        set(span.attributes) <= {"schema", "version", "hash", "ref", "count", "reason"}
+        for span in sink.spans
+    )
+
+
+def test_taxonomy_only_candidate_enters_governed_planning() -> None:
+    query = "分析2020年的销售情况"
+    model = _Model(
+        {
+            "workspace_candidate": "business",
+            "task_candidate": "分析销售情况",
+            "intent_families": ["descriptive_analysis"],
+            "intent_subtypes": [],
+            "entity_mentions": [],
+            "time_expression": "2020年",
+            "goal_candidates": [],
+            "desired_output": "analysis",
+            "deliverable_spec": {"response_mode": "inline_analysis"},
+            "missing_information": [],
+            "confidence": 0.92,
+        }
+    )
+
+    result = _service(model).route(packet=_packet(query), envelope=_envelope(query))
+
+    assert result.status == "proceed"
+    assert result.handling_action == "governed_plan"
+    assert tuple(goal.goal_type for goal in result.goals) == ("business.descriptive_analysis",)
+    assert "TAXONOMY_GOAL_MAPPED" in result.reason_codes
 
 
 def test_understood_but_unsupported_intent_does_not_become_clarification() -> None:
@@ -750,7 +991,7 @@ def test_lossy_composite_is_rejected_without_dropping_a_goal() -> None:
         "business.order.lookup",
         "delivery.report_request",
     )
-    assert result.reason_codes == ("CAPABILITY_NOT_AVAILABLE",)
+    assert result.reason_codes == ("COMPOSITE_GOAL_MAPPING_NOT_AVAILABLE",)
     assert result.grant is None
 
     denied = _service(_Model(response)).route(
@@ -758,8 +999,8 @@ def test_lossy_composite_is_rejected_without_dropping_a_goal() -> None:
         envelope=_envelope(query, role="unknown-role"),
     )
     assert denied.status == "reject"
-    assert denied.handling_action == "unsupported"
-    assert denied.reason_codes == ("CAPABILITY_NOT_AVAILABLE",)
+    assert denied.handling_action == "reject"
+    assert denied.reason_codes == ("SCOPE_NOT_AVAILABLE",)
 
 
 def test_candidate_content_requires_explicit_restricted_replay_projection() -> None:

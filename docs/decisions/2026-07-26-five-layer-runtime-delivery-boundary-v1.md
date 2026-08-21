@@ -2,7 +2,13 @@
 
 ## 状态
 
-2026-07-26 Accepted for contract design，经 owner 明确批准。
+`CURRENT_PRIMARY` 架构权威。2026-07-26 Accepted for contract design，经 owner
+明确批准；2026-08-15 Owner 再次确认五层 ADR 为正式主链。
+
+本 ADR 是当前“运行时层数、Analysis/Delivery 归属、相邻层方向”的单一权威来源。
+各能力是否已经完成 Primary 切流，应以
+[`system_operating_guide.md`](../architecture/system_operating_guide.md) 的真实接线与状态标签
+为准，不能把能力尚处于兼容/关闭状态误读为架构仍是四层。
 
 本决策冻结目标运行时层级、相邻层接口方向和 LangGraph-ready 约束。它不在本批次
 接入真实聊天主链、不引入 LangGraph、不修改 SSE/Frontend，也不授予任何新增数据访问

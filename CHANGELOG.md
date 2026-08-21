@@ -4,6 +4,56 @@ All notable changes to this project are documented here. Format loosely follows
 [Keep a Changelog](https://keepachangelog.com/); versioning follows
 [SemVer](https://semver.org/) (pre-1.0: breaking changes may land on any minor bump).
 
+## [0.3.0] — 2026-08-20
+
+Major governed-runtime and knowledge-base release. This version makes
+knowledge-base content immutable and request-pinned, moves authorization and
+resource selection to the server, and consolidates the active development
+branches on `main`.
+
+### Knowledge-base release and snapshot lifecycle
+- Added immutable document revisions, content versions, profile/index
+  artifacts, knowledge-base releases, validation, CAS activation, rollback,
+  retention planning, recovery controls, and Alembic-backed persistence.
+- Added request-level authorized knowledge-base snapshots so retrieval stays on
+  the exact release and index versions selected at request start, including
+  access revalidation before retrieval, Evidence admission, and Delivery.
+- Added versioned document enable/disable operations through candidate release
+  construction instead of mutating an active index in place.
+
+### Server-owned authorization and cross-library retrieval
+- Added canonical department/organization query grants and request-time scope
+  projection; ownership and client-supplied resource identifiers never become
+  implicit authorization.
+- Added eligible knowledge-base resolution, exact pinned targets, bounded
+  concurrent retrieval across up to ten authorized libraries, RRF evidence
+  fusion, deterministic provenance, and fail-closed partial-failure handling.
+- Removed ordinary-user manual knowledge-base selection from the primary chat
+  flow. The server now owns the authorized candidate set and exact retrieval
+  targets; semantic profile reranking remains separately feature-gated.
+
+### Query, entity, business, and delivery capabilities
+- Integrated GLM structured query understanding with controlled goals,
+  clarification, direct-answer-without-tools, and deterministic business-slot
+  precedence.
+- Added versioned Entity Registry contracts, persistence, administration,
+  runtime publication, matching, and execution-filter extension points without
+  hard-coding customer database mappings.
+- Restored the governed database lookup, descriptive business analytics,
+  hybrid compatibility, workspace-routing, report APIs, and corresponding web
+  views on the unified chat ingress. Document RAG remains the only path with a
+  complete Execution -> Evidence -> Analysis -> Delivery closure; compatibility
+  paths and unfinished production connectors are explicitly identified in the
+  operating guide.
+
+### Engineering and release consolidation
+- Reconciled every local development branch into `main`, including
+  patch-equivalent and duplicate cleanup histories, without reintroducing the
+  retired Shadow/Comparison/Canary sidecars.
+- Updated the system operating guide, architecture views, release/runbook
+  references, engineering memory, troubleshooting guidance, shared contracts,
+  and frontend tests for the consolidated runtime.
+
 ## [0.2.4] — 2026-08-13
 
 Maintenance and delivery release. This version retires redundant experimental

@@ -484,4 +484,5 @@ router as authoritative.
 ## Related contracts
 
 - `docs/api/query_envelope_v1.md`
-- `docs/decisions/2026-07-20-four-layer-ragflow-capability-alignment.md`
+- `docs/decisions/2026-07-26-five-layer-runtime-delivery-boundary-v1.md`（当前五层架构权威）
+- `docs/decisions/2026-07-20-four-layer-ragflow-capability-alignment.md`（历史基础；层级与 Delivery 归属已被取代）

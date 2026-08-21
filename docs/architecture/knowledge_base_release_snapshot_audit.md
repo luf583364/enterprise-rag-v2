@@ -1,5 +1,10 @@
 # 知识库 Release 与请求快照：Batch 0 事实审计
 
+> **RESOLVED GOVERNANCE NOTE (2026-08-21):** 本文前半部分保留了审计当时发现的
+> 四层/五层冲突；Owner 已于 2026-08-15 确认五层 ADR 为正式主链，根 `AGENTS.md`、
+> README 和当前运行手册现已同步。当前架构权威见
+> [`2026-07-26-five-layer-runtime-delivery-boundary-v1.md`](../decisions/2026-07-26-five-layer-runtime-delivery-boundary-v1.md)。
+
 > 范围：仅依据 2026-08-15 工作区中的代码、Alembic 和既有测试得出的只读事实。
 > 本文不创建 migration、不修改运行时代码，也不授权进入 Batch 1。
 
@@ -7,7 +12,7 @@
 
 当前实现可作为增量演进的基础，但尚不具备不可变 Knowledge Base (KB) Release、请求级 KB 快照固定或实时安全复核能力。Batch 1 被以下事实阻断：
 
-1. 根 `AGENTS.md` 的正式主链仍是四层 `Query Routing -> Execution -> Evidence -> Analysis`（Analysis 负责最终交付）；已接受的 [五层 ADR](../decisions/2026-07-26-five-layer-runtime-delivery-boundary-v1.md) 明确以 `Query Routing -> Execution -> Evidence -> Analysis -> Delivery` 取代四层中 Delivery 的归属。这是治理冲突，必须由 Owner 在 Gate 0.5 确认权威文本和治理方式。
+1. 审计当时，根 `AGENTS.md` 的正式主链仍写成四层 `Query Routing -> Execution -> Evidence -> Analysis`（Analysis 负责最终交付）；已接受的 [五层 ADR](../decisions/2026-07-26-five-layer-runtime-delivery-boundary-v1.md) 明确以 `Query Routing -> Execution -> Evidence -> Analysis -> Delivery` 取代四层中 Delivery 的归属。这一治理冲突后来已由 Owner 在 Gate 0.5 确认并于 2026-08-21 完成权威文本同步。
 2. `alembic heads` 是 `20260813_0023`，但当前默认数据库的 `alembic current` 是 `20260725_0021`。`0022` 和 `0023` 尚未应用；任何新 migration 前都必须先做 schema preflight 与升级/回退验证。
 3. 当前资源选择记录的是某一时点的 index version，而正式检索会再次读取 active index；一次请求可跨激活操作使用不同 index。Flag-on 快照路径必须传递每 KB 的固定 binding，并禁止第二次 active 解析或 `kb_default` 回退。
 4. 当前文档、索引和表格事实均可原地覆盖或以 KB 当前态读取，不能复现 Revision/Release/Citation。表格事实是否纳入 Release 不能由代码推断。
@@ -100,7 +105,7 @@
 
 以下均不能从代码推断，且对应实施计划第 3 节的全部前置决策：
 
-1. 五层 ADR 是否为正式主链；根 `AGENTS.md`、README 和残留四层表述如何治理。
+1. （审计当时待确认，现已解决）五层 ADR 是否为正式主链；根 `AGENTS.md`、README 和残留四层表述如何治理。
 2. `file_id` 是否冻结为稳定 `document_id`，以及既有行回填/兼容策略。
 3. 是否采用“不可变版本引用与 manifest + 可变活动指针 + ActivationEvent”。
 4. 表格事实是否属于 `KnowledgeBaseRelease`；若否，新 snapshot 路径必须拒绝 table-fact。
@@ -134,7 +139,7 @@ Batch 0 到此结束。不得据此创建 migration、修改 runtime 或进入 B
 
 Owner 已于 2026-08-15 书面确认以下实施语义；它们是后续合同和测试的权威输入：
 
-1. 五层 ADR 是正式主链；根治理文档中的四层表述后续按独立治理修改处理。Shadow、Comparison、Canary 正式退役，不得恢复。
+1. 五层 ADR 是正式主链；根治理文档中的四层表述已于 2026-08-21 按独立治理完成同步。Shadow、Comparison、Canary 正式退役，不得恢复。
 2. 现有 `file_id` 冻结为稳定 `document_id`；既有记录直接沿用该身份，不重新生成 ID。
 3. KB Release 采用不可变版本引用和 manifest、可变活动指针、append-only ActivationEvent。
 4. table-fact 属于 KnowledgeBaseRelease，必须显式绑定版本；snapshot 路径不得读取无版本 table-fact。

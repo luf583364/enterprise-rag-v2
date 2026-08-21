@@ -95,7 +95,7 @@ limit only creates arbitrary cuts and would alter every document type.
 
 Rejected. It would introduce framework-specific dependencies and a second
 orchestration/indexing model that conflicts with the repository's typed
-four-layer boundaries.
+five-layer boundaries.
 
 ### Parse Markdown directly into answer-facing sections
 

@@ -38,6 +38,16 @@ class _ForbiddenAnswerService:
         raise AssertionError("knowledge retrieval must not run")
 
 
+class _ForbiddenDbService:
+    def query(self, *_args, **_kwargs):
+        raise AssertionError("database must not run")
+
+
+class _ForbiddenBusinessService:
+    def stream(self, *_args, **_kwargs):
+        raise AssertionError("business analysis must not run")
+
+
 class _ForbiddenResourceRouting:
     def select(self, *_args, **_kwargs):
         raise AssertionError("authorized resource routing must not run")
@@ -63,7 +73,7 @@ def test_direct_answer_calls_only_the_plain_generator(monkeypatch, query: str) -
 
     events = asyncio.run(
         _collect(
-            ChatRequest(message=query, workspace_mode="knowledge", kb_id="kb-default"),
+            ChatRequest(message=query, workspace_mode="business", kb_id="kb-default"),
             query_envelope=_env("request-1"),
             route_plan_service=_FixedRoutePlanService(planned),
             legacy_execution_intent_adapter=LegacyExecutionIntentAdapter(
@@ -71,6 +81,8 @@ def test_direct_answer_calls_only_the_plain_generator(monkeypatch, query: str) -
             ),
             generator=generator,
             answer_service=_ForbiddenAnswerService(),
+            db_service=_ForbiddenDbService(),
+            business_service=_ForbiddenBusinessService(),
             authorized_resource_routing_service=_ForbiddenResourceRouting(),
             document_rag_primary_runtime=_ForbiddenDocumentRuntime(),
         )

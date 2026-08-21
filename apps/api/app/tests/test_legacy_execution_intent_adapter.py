@@ -20,6 +20,12 @@ from app.tests.test_route_plan_fixtures import NOW, _env, _validator
     ("goal_types", "expected"),
     [
         ({"knowledge.question_answer"}, "doc"),
+        ({"business.order.lookup"}, "db"),
+        ({"knowledge.question_answer", "business.order.lookup"}, "hybrid"),
+        ({"business.descriptive_analysis"}, "business"),
+        ({"business.comparison"}, "business"),
+        ({"delivery.report_request"}, "business"),
+        ({"business.descriptive_analysis", "delivery.report_request"}, "business"),
         ({"conversation.social_reply"}, "chat"),
         ({"conversation.history_recall"}, "chat"),
     ],
@@ -34,11 +40,6 @@ def test_canonical_goal_allowlist_covers_every_supported_legacy_route(goal_types
         set(),
         {"unknown.goal"},
         {"conversation.social_reply", "knowledge.question_answer"},
-        {"business.order.lookup"},
-        {"knowledge.question_answer", "business.order.lookup"},
-        {"business.descriptive_analysis"},
-        {"business.comparison"},
-        {"delivery.report_request"},
         {"business.order.lookup", "delivery.report_request"},
     ],
 )
@@ -47,11 +48,11 @@ def test_canonical_goal_allowlist_rejects_lossy_or_unknown_sets(goal_types) -> N
         legacy_route_for_goal_types(goal_types)
 
 
-def test_removed_goal_has_stable_reason_code() -> None:
+def test_lossy_known_composite_has_stable_reason_code() -> None:
     with pytest.raises(LegacyExecutionIntentDenied) as exc_info:
         legacy_route_for_goal_types({"business.order.lookup", "delivery.report_request"})
 
-    assert exc_info.value.code == "GOAL_MAPPING_NOT_AVAILABLE"
+    assert exc_info.value.code == "COMPOSITE_GOAL_MAPPING_NOT_AVAILABLE"
 
 
 def test_direct_answer_ignores_preselected_resources_without_tool_scope() -> None:

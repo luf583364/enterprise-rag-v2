@@ -4,7 +4,7 @@ Status: accepted for QR-04.
 
 ## Decision
 
-Trace is a cross-cutting control-plane capability shared by the four-layer
+Trace is a cross-cutting control-plane capability shared by the five-layer
 runtime. It attaches at the `ObservabilitySink.record_span` extension point;
 layers emit typed safe projections and never call a provider-specific logger.
 There is one parent-child chain per request, using the same request/trace ID

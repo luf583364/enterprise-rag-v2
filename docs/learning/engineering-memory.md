@@ -1911,7 +1911,7 @@
 ### 当前边界与风险
 - Batch 2～7 的写路径、builder/validator、CAS activation、授权后 snapshot pinning、实时安全复核、Evidence/Citation lineage、保留/GC 均未完成。
 - `FF_V2_KNOWLEDGE_BASE_RELEASE_PIPELINE` 尚未创建或接入真实边界；现有 KB 只是 baseline 候选，逐库 hash/manifest/index/profile 验证前不得自动发布。
-- 根 `AGENTS.md` 仍保留四层表述，而 Owner/ADR 已确认五层权威；治理源需要独立同步。
+- （2026-08-21 已解决）根 `AGENTS.md` 当时仍保留四层表述；现已与 Owner 确认的五层权威同步，当前唯一主链为 `Query Routing -> Execution -> Evidence -> Analysis -> Delivery`。
 - 当前实现仍在大规模未提交工作树中；聚焦 39 项通过不等于可合并或可发布。
 
 ### 60 秒面试表达
@@ -2136,3 +2136,24 @@
 
 ### 60 秒面试表达
 > 我没有把知识库负责人直接当授权，而是把治理拆成 owner/classification、显式部门或组织 QUERY Grant、未来请求时 ScopeGrant 三段。服务端控制组织主体，数据库校验规范部门，所有状态切换带 revision/CAS；控制面不会修改 Release，也不会从 ownership 自动扩权。治理 18 项、前端 264 项和 Alembic 0028 检查通过，但当前仍未提交，运行时投影和一个旧 0026 备份 fixture 也尚未收口，所以只称管理控制面完成。
+
+### 2026-08-20 补充｜Grant 已接请求时授权范围
+- 昨日收尾后的 `109da0c` 已提交 KB ownership/classification/QUERY Grant 控制面；今天 `3206d26` 增加 `SqliteKnowledgeScopeAuthorizationReader`，把当前 auth session、用户/角色、identity version、唯一活动主部门及 ACTIVE Department/Organization QUERY Grant 解析成排序后的 KB ID 和授权指纹。
+- 运行时仍不从 owner 或 primary department 隐式授权；Grant 是上界，后续 eligible KB 和 exact targets 只能继续缩小。身份事实、管理 Grant 和请求时授权三段现已真正接线。
+- 当前边界：尚未完成真实组织/人员迁移、撤权并发请求、审计回放和生产数据验证；Document Primary-only 大规模清理仍在未提交工作树，全量 Gate 仍红。
+
+### 2026-08-20 补充｜授权选库已落到 exact Snapshot 与有界多库执行
+- `980d212` 在 Grant 子集内过滤 CONFIRMED、非 emergency、release-v1、ready active Release 且 artifact 可重开的 KB，固定最多 10 个 exact targets 与每库 Release/content/index/profile lineage。
+- `d905631` 按 pinned ref 有界并发检索，用固定 RRF 合并 Evidence；NO_HIT 不算操作故障，部分操作故障可带 limitation 继续，全部操作故障与安全/未知错误失败关闭，融合/生成前重新校验访问权。
+- `7093829` 移除普通会话手工 KB 选择，服务端 eligible/targets 成为唯一事实源。`FF_V2_KNOWLEDGE_BASE_SEMANTIC_ROUTING_V1` 当前仍为 false，因此不能把这条主链写成真实模型重排已经启用。
+
+### 2026-08-20 补充｜文档 enabled 变更进入不可变 Release 演进
+- 接受 `2026-08-20-versioned-document-retrieval-toggle.md`：Release 模式下文件启停通过 `set_document_enabled` ChangeJob 复制当前 ContentVersion manifest，只改变 enabled，不新建 Revision，也不删除或覆盖历史 raw/index/Release。
+- enabled 变化只有进入新 Release 并完成 build/validate/activate 后才影响后续在线请求；关闭 Release flag 可回退 legacy immediate 行为，但不能绕过资源安全与完整性控制。
+- 这把“管理状态已改”与“在线检索范围已变”明确分开，避免就地修改历史 artifact 或让半成品候选进入活动索引。
+
+### 2026-08-20 补充｜Document Primary-only 决策被 v0.3.0 主链整合取代
+- `2026-08-20-document-primary-only-runtime.md` 曾短暂选择只在线执行 `knowledge.question_answer` 与无资源会话，并由 `f1a0589` 提交实现；该决定在 `v0.3.0` 发布前由 Owner 明确取代，文档保留为 Superseded 历史。
+- 新的 `2026-08-20-governed-capability-mainline-v1.md` 恢复 DB lookup、business analytics、workspace route、report API 与 hybrid 兼容适配器，同时坚持 `/api/chat` 单入口、服务端授权/选库和不可绕过的数据控制面。
+- Document RAG 仍是当前唯一完成 Execution -> Evidence -> Analysis -> Delivery 闭环的路径；恢复独立业务能力不等于宣称它们已全部迁入同一五层闭环，兼容与 control-plane-only 状态必须继续如实标注。
+- Shadow、Comparison、实验管理、RoutePlan 观察、Context Budget Cutover 和 Canary 侧车没有因能力恢复而重新引入。

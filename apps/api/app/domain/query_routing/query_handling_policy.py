@@ -13,7 +13,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from app.domain.agent_run.understanding import UnderstandingCandidate
 from app.domain.query_routing.intent_taxonomy import (
-    UNSUPPORTED_INTENT_FAMILIES,
+    IntentFamily,
     UNSUPPORTED_INTENT_SUBTYPES,
 )
 
@@ -150,7 +150,7 @@ def _is_understood_but_unsupported(
     mapping: GoalMappingFacts,
 ) -> bool:
     del mapping
-    return bool(set(candidate.intent_families) & UNSUPPORTED_INTENT_FAMILIES) or bool(
+    return IntentFamily.OTHER in candidate.intent_families or bool(
         set(candidate.intent_subtypes) & UNSUPPORTED_INTENT_SUBTYPES
     )
 

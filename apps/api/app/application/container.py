@@ -15,27 +15,36 @@ from pathlib import Path
 from uuid import uuid4
 
 from app.application.answer_service import AnswerService
+from app.application.business_service import BusinessService, resolve_source_reference_date
+from app.application.db_service import DbService
 from app.application.delivery_planner import DeliveryPlanner
 from app.application.evidence_assembler import EvidenceAssembler
 from app.application.ingestion_service import IngestionService
 from app.application.goal_routing_service import GoalRoutingService
 from app.application.mapping_resolution_service import MappingResolutionService
+from app.application.operating_analysis_service import OperatingAnalysisService
 from app.application.operation_snapshot_service import OperationSnapshotService
 from app.application.outbox_worker import drain
 from app.application.plan_executor import PlanExecutor
-from app.application.report_service import ReportService
+from app.application.report_service import ReportService, SmokeAnalyticsPlanExecutor
 from app.application.report_delivery_snapshot_v1 import ReportDeliverySnapshotProjectorV1
 from app.application.verified_snapshot_builder import VerifiedSnapshotBuilder
 from app.application.report_render_service import ReportRenderService
 from app.application.retrieval_service import RetrievalService
+from app.application.workspace_routing_service import WorkspaceRoutingService
 from app.core.app_config import get_app_config
 from app.core.config import FeatureFlags, get_settings
+from app.domain.db.catalog import build_query_catalog
 from app.infrastructure.ocr.factory import build_parser_router
 from app.infrastructure.reporting.html_renderer import HtmlReportRenderer
 from app.infrastructure.reporting.pdf_renderer import PdfReportRenderer
 from app.domain.ingestion.job_store import InMemoryIngestionJobStore
 from app.domain.knowledge_base.registry import InMemoryKnowledgeRegistry
 from app.domain.observability.badcase import BadCaseStore
+from app.domain.analytics.product_knowledge_binding import (
+    ProductKnowledgeRegistry,
+    resolve_registry_path,
+)
 from app.domain.agent_run.registry import AgentRunRegistry
 from app.domain.agent_run.understanding import SemanticUnderstanding
 from app.domain.query_routing.goal_registry import GoalRegistry
@@ -44,6 +53,7 @@ from app.domain.agent_run.execution_plan import ExecutionPlanCompiler
 from app.domain.agent_run.claim_verifier import ClaimBuilder, ClaimVerifier
 from app.domain.agent_run.delta_replanner import DeltaReplanner
 from app.domain.agent_run.planning import AgentAnalysisPlanner
+from app.domain.agent_run.router import MainHierarchicalRouter
 from app.domain.agent_run.sufficiency import EvidenceSufficiencyJudge
 from app.domain.context.rewriter import LlmSemanticUnderstander
 from app.domain.retrieval.planner import RetrievalIndexBinding, RetrievalPlanner
@@ -53,12 +63,14 @@ from app.domain.table_facts.repository import InMemoryTableFactRepository, Table
 from app.domain.table_facts.review_store import InMemoryReviewStore, ReviewStore
 from app.infrastructure.embedding.factory import build_embedding_provider
 from app.infrastructure.embedding.base import EmbeddingError, embedding_fingerprint
+from app.infrastructure.db.factory import build_sql_executor
 from app.infrastructure.llm.factory import (
     build_knowledge_base_rerank_generator,
     build_llm_generator,
     build_query_rewriter,
     build_question_decomposer,
     build_semantic_understander,
+    build_workspace_intent_fallback,
 )
 from app.infrastructure.observability.factory import build_observability_sink
 from app.infrastructure.rerank.factory import build_reranker, reranker_config
@@ -361,6 +373,8 @@ class Container:
             persistence_backend=settings.persistence_backend,
         )
         app_config = get_app_config()
+        business_analytics_db = _business_analytics_db_path(app_config.analytics)
+        business_reference_date = resolve_source_reference_date(business_analytics_db)
         self.observability_sink = build_observability_sink(settings)
         self.embedding_provider = build_embedding_provider(settings, app_config)
         self.embedding_fingerprint = embedding_fingerprint(self.embedding_provider)
@@ -837,7 +851,7 @@ class Container:
             goal_registry=self.goal_registry,
             agent_registry=self.agent_run_registry,
             semantic_understanding=SemanticUnderstanding(self.active_semantic_understander),
-            reference_date=datetime.now(UTC).date(),
+            reference_date=business_reference_date,
             goal_routing_enabled=settings.flags.goal_routing_v1,
             authorized_scope_enabled=settings.flags.authorized_scope_grant,
             compact_date_range_enabled=settings.flags.compact_date_range_v1,
@@ -938,13 +952,31 @@ class Container:
             )
         self.question_decomposer = build_question_decomposer(settings, app_config)
         self.query_rewriter = build_query_rewriter(settings, app_config)
-        # The legacy workspace pre-router and operating-analysis facade are not
-        # part of the document Primary runtime. Keep explicit null bindings so
-        # accidental consumers fail immediately instead of reviving a parallel
-        # business/hybrid execution path.
-        self.workspace_routing_service = None
-        self.main_hierarchical_router = None
-        self.operating_analysis_service = None
+        workspace_routing_config = app_config.workspace_routing
+        from app.domain.workspace.intent_router import WorkspaceIntentRouter
+
+        legacy_intent_router = WorkspaceIntentRouter(
+            fallback=build_workspace_intent_fallback(settings, app_config),
+            fallback_confidence_threshold=float(
+                workspace_routing_config.get("llm_min_confidence") or 0.80
+            ),
+        )
+        self.workspace_routing_service = WorkspaceRoutingService(
+            legacy_intent_router,
+            observability_sink=self.observability_sink,
+            release_id=self.release_id,
+            fallback_timeout_seconds=float(
+                workspace_routing_config.get("llm_timeout_seconds") or 3.0
+            ),
+        )
+        self.main_hierarchical_router = MainHierarchicalRouter(legacy_intent_router)
+        self.operating_analysis_service = OperatingAnalysisService(
+            registry=self.agent_run_registry,
+            legacy_router=legacy_intent_router,
+            planner=self.agent_analysis_planner,
+            compiler=self.execution_plan_compiler,
+            relative_time_enabled=settings.flags.relative_time_v1,
+        )
         self.answer_service = AnswerService(
             self.retrieval_service,
             generator=self.generator,
@@ -961,17 +993,52 @@ class Container:
                 self.knowledge_base_snapshot_pinning_enabled
             ),
         )
-        self.sql_executor = None
-        self.query_catalog = None
-        self.db_service = None
-        self.business_service = None
+        self.sql_executor = build_sql_executor(
+            settings, app_config, secret_provider=self.secret_provider
+        )
+        self.query_catalog = build_query_catalog(app_config)
+        self.db_service = DbService(
+            self.sql_executor,
+            catalog=self.query_catalog,
+            default_role=app_config.governed_query.default_role,
+            observability_sink=self.observability_sink,
+            release_id=self.release_id,
+            outbox=self.outbox,
+            driver_waybill_lookup_enabled=settings.flags.driver_waybill_lookup_v1,
+        )
+        product_registry_path = resolve_registry_path(
+            app_config.analytics.get("product_knowledge_bindings_path"),
+            repo_root=Path(__file__).resolve().parents[4],
+        )
+        product_registry = ProductKnowledgeRegistry.from_yaml(product_registry_path)
+        self.business_service = BusinessService(
+            generator=self.generator,
+            database_path=business_analytics_db,
+            observability_sink=self.observability_sink,
+            release_id=self.release_id,
+            retrieval_service=self.retrieval_service,
+            enrichment_config=app_config.analytics.get("enrichment", {}),
+            product_registry=product_registry,
+            source_profile=str(app_config.analytics.get("source_profile") or "smoke"),
+            source_name=str(app_config.analytics.get("source_name") or "Sales Smoke Dataset"),
+            source_limitations=list(app_config.analytics.get("source_limitations") or []),
+            compact_date_range_enabled=settings.flags.compact_date_range_v1,
+            relative_time_enabled=settings.flags.relative_time_v1,
+            source_reference_date=business_reference_date,
+        )
         from app.application.agent_tools import (
+            BusinessLookupTool,
+            DescriptiveAnalyticsTool,
             KnowledgeSearchTool,
+            ReportGenerateTool,
         )
 
         self.plan_executor = PlanExecutor(
             [
+                DescriptiveAnalyticsTool(self.business_service),
+                BusinessLookupTool(self.db_service),
                 KnowledgeSearchTool(self.retrieval_service),
+                ReportGenerateTool(),
             ]
         )
         # EE-06: contract-only Evidence ingress. It receives the already sealed
@@ -1037,10 +1104,11 @@ class Container:
         self.report_store = SqliteReportStore(report_sessions)
         self.report_service = ReportService(
             self.report_store,
+            analytics=SmokeAnalyticsPlanExecutor(business_analytics_db),
             release_id=self.release_id,
-            source_profile="document_primary",
-            source_name="Governed Document Evidence",
-            source_limitations=["delivery-only; no database or analytics execution"],
+            source_profile=str(app_config.analytics.get("source_profile") or "smoke"),
+            source_name=str(app_config.analytics.get("source_name") or "Sales Smoke Dataset"),
+            source_limitations=list(app_config.analytics.get("source_limitations") or []),
             delivery_snapshot_projector=ReportDeliverySnapshotProjectorV1(
                 governed_narratives_enabled=settings.flags.governed_report_narratives_v1
             ),

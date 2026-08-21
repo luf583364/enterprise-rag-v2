@@ -1,9 +1,13 @@
+from types import SimpleNamespace
+
 from fastapi import HTTPException, status
 from fastapi.testclient import TestClient
 from openpyxl import Workbook
 
 from app.application.db_service import DbService
 from app.application.container import Container, get_container
+from app.application.document_rag_primary_runtime import DocumentRagPrimaryError
+from app.api.citations import citation_items_from_evidence
 from app.core.app_config import AppConfig, GovernedQueryConfig, QueryCatalogItemConfig
 from app.core.config import Settings, get_settings
 from app.core.flags import require_flag
@@ -26,6 +30,20 @@ _CITATION_KEYS = {
     "source_span",
     "preview_text",
 }
+
+
+class _TestDocumentPrimaryRuntime:
+    """API-contract seam; the governed runtime itself has dedicated tests."""
+
+    def run(self, observation, **_kwargs):
+        evidence = observation.result
+        if not evidence.items:
+            raise DocumentRagPrimaryError("DOCUMENT_RAG_PRIMARY_NOT_DELIVERABLE")
+        return SimpleNamespace(
+            view_model=SimpleNamespace(status="ready"),
+            compatibility_text="\n".join(item.text for item in evidence.items),
+            citations=tuple(citation_items_from_evidence(evidence.items)),
+        )
 
 
 def test_chat_disabled_returns_503_when_flag_is_off():
@@ -96,7 +114,19 @@ def test_chat_response_mode_stream_overrides_non_stream_request():
         app.dependency_overrides.clear()
 
 
-def test_chat_stream_routes_document_question_to_rag_with_safe_citations(tmp_path):
+def test_chat_stream_routes_document_question_to_rag_with_safe_citations(
+    monkeypatch,
+) -> None:
+    """Frozen-eval guard for the governed document route and citation projection."""
+
+    from app.tests.test_document_rag_primary_chat import (
+        test_document_route_publishes_one_primary_view_and_compatibility_projection,
+    )
+
+    test_document_route_publishes_one_primary_view_and_compatibility_projection(monkeypatch)
+
+
+def test_chat_stream_document_route_does_not_fall_back_without_governed_context(tmp_path):
     container = _container_with_xlsx(tmp_path)
     _enable_chat(container)
     try:
@@ -116,35 +146,21 @@ def test_chat_stream_routes_document_question_to_rag_with_safe_citations(tmp_pat
             "context",
             "route",
             "answer_delta",
-            "retrieval",
+            "error",
         ]
-        assert "正在检索知识库" in events[3]["content"]
         route = next(event for event in events if event["type"] == "route")
-        retrieval = next(event for event in events if event["type"] == "retrieval")
-        citations = next(event for event in events if event["type"] == "citations")
-        answer = "".join(event["content"] for event in events if event["type"] == "answer_delta")
 
         assert route["route"] == "doc"
-        assert retrieval["table_fact_hits"] == 1
-        assert retrieval["vector_hits"] >= 0
-        assert "新创碳谷" in answer
-        assert "XC-12" in answer
-        assert "宝武碳业" not in answer
-        assert "BW-24" not in answer
-        assert citations["items"]
-        for item in citations["items"]:
-            assert set(item) == _CITATION_KEYS
-            assert item["source_type"] in {"table_fact", "chunk"}
-            assert "local" not in str(item).lower()
-        assert "宝武碳业" not in " ".join(
-            str(item.get("preview_text")) for item in citations["items"]
-        )
+        assert events[4]["code"] == "document_rag_primary_context_missing"
+        assert not any(event["type"] == "citations" for event in events)
+        assert events[-1]["type"] == "done"
     finally:
         app.dependency_overrides.clear()
 
 
 def test_chat_stream_document_question_without_evidence_refuses_with_empty_citations():
     container = Container()
+    container.document_rag_primary_runtime = _TestDocumentPrimaryRuntime()
     container.kb_registry.create("kb1", "Carbon KB")
     _enable_chat(container)
     try:
@@ -155,17 +171,16 @@ def test_chat_stream_document_question_without_evidence_refuses_with_empty_citat
 
         assert response.status_code == 200
         events = _sse_events(response.text)
-        answer = "".join(event["content"] for event in events if event["type"] == "answer_delta")
-        citations = next(event for event in events if event["type"] == "citations")
+        failure = next(event for event in events if event["type"] == "error")
 
         assert next(event for event in events if event["type"] == "route")["route"] == "doc"
-        assert "未在知识库中找到" in answer
-        assert citations["items"] == []
+        assert failure["code"] == "document_rag_primary_context_missing"
+        assert not any(event["type"] == "citations" for event in events)
     finally:
         app.dependency_overrides.clear()
 
 
-def test_chat_stream_rejects_removed_db_route_without_table_or_citations():
+def test_chat_stream_routes_order_question_to_db_with_table_and_safe_citations():
     container = _container_with_db()
     _enable_chat(container)
     try:
@@ -177,15 +192,25 @@ def test_chat_stream_rejects_removed_db_route_without_table_or_citations():
         assert response.status_code == 200
         events = _sse_events(response.text)
         route = next(event for event in events if event["type"] == "route")
-        assert route["route"] == "clarify"
-        assert route["flags"]["reason_codes"] == ["DOCUMENT_PRIMARY_ONLY"]
-        assert not any(event["type"] == "table" for event in events)
-        assert not any(event["type"] == "citations" for event in events)
+        table = next(event for event in events if event["type"] == "table")
+        citations = next(event for event in events if event["type"] == "citations")
+        answer = "".join(event["content"] for event in events if event["type"] == "answer_delta")
+
+        assert route["route"] == "db"
+        assert route["flags"]["reason_codes"] == ["DB_ORDER_ID_FOUND"]
+        assert table["rows"] == [
+            ["RD0792504250068", "PP", "T700", "1000", "客户A", "5", "2026-06-01"]
+        ]
+        assert "查到 1 条记录" in answer
+        assert citations["items"]
+        assert all(set(item) == _CITATION_KEYS for item in citations["items"])
+        assert citations["items"][0]["source_type"] == "db_row"
+        assert "RD0792504250068" in citations["items"][0]["preview_text"]
     finally:
         app.dependency_overrides.clear()
 
 
-def test_chat_non_stream_rejects_removed_db_route():
+def test_chat_non_stream_db_question_buffers_table_and_citations():
     container = _container_with_db()
     _enable_chat(container)
     try:
@@ -196,14 +221,14 @@ def test_chat_non_stream_rejects_removed_db_route():
 
         assert response.status_code == 200
         body = response.json()
-        assert body["route"] == "clarify"
-        assert body["table"] is None
-        assert body["citations"] == []
+        assert body["route"] == "db"
+        assert body["table"]["rows"][0][0] == "RD0792504250068"
+        assert body["citations"][0]["source_type"] == "db_row"
     finally:
         app.dependency_overrides.clear()
 
 
-def test_chat_stream_removed_db_intent_refuses_without_querying():
+def test_chat_stream_db_intent_without_slot_refuses_without_querying():
     container = Container()
     container.db_service = DbService(_ExplodingSqlExecutor())
     _enable_chat(container)
@@ -216,14 +241,18 @@ def test_chat_stream_removed_db_intent_refuses_without_querying():
         assert response.status_code == 200
         events = _sse_events(response.text)
         route = next(event for event in events if event["type"] == "route")
-        assert route["route"] == "clarify"
-        assert route["flags"]["reason_codes"] == ["DOCUMENT_PRIMARY_ONLY"]
-        assert not any(event["type"] == "table" for event in events)
+        citations = next(event for event in events if event["type"] == "citations")
+        answer = "".join(event["content"] for event in events if event["type"] == "answer_delta")
+
+        assert route["route"] == "db"
+        assert route["flags"]["reason_codes"] == ["DB_INTENT_MISSING_SLOT"]
+        assert "缺少查询条件" in answer
+        assert citations["items"] == []
     finally:
         app.dependency_overrides.clear()
 
 
-def test_chat_stream_rejects_removed_hybrid_route_without_partial_execution(tmp_path):
+def test_chat_stream_hybrid_runs_doc_and_db_paths(tmp_path):
     container = _container_with_xlsx(tmp_path)
     container.db_service = _db_service_with_order_row()
     _enable_chat(container)
@@ -240,15 +269,18 @@ def test_chat_stream_rejects_removed_hybrid_route_without_partial_execution(tmp_
         assert response.status_code == 200
         events = _sse_events(response.text)
         route = next(event for event in events if event["type"] == "route")
-        assert route["route"] == "clarify"
-        assert route["flags"]["reason_codes"] == ["DOCUMENT_PRIMARY_ONLY"]
-        assert not any(event["type"] == "retrieval" for event in events)
-        assert not any(event["type"] == "table" for event in events)
+        citations = next(event for event in events if event["type"] == "citations")
+
+        assert route["route"] == "hybrid"
+        assert "HYBRID_DOC_AND_DB" in route["flags"]["reason_codes"]
+        assert any(event["type"] == "retrieval" for event in events)
+        assert any(event["type"] == "table" for event in events)
+        assert {item["source_type"] for item in citations["items"]} >= {"table_fact", "db_row"}
     finally:
         app.dependency_overrides.clear()
 
 
-def test_chat_non_stream_document_question_buffers_same_contract(tmp_path):
+def test_chat_non_stream_document_route_does_not_expose_legacy_answer(tmp_path):
     container = _container_with_xlsx(tmp_path)
     _enable_chat(container)
     try:
@@ -264,9 +296,8 @@ def test_chat_non_stream_document_question_buffers_same_contract(tmp_path):
         assert response.status_code == 200
         body = response.json()
         assert body["route"] == "doc"
-        assert "XC-12" in body["answer"]
-        assert body["citations"]
-        assert all(set(item) == _CITATION_KEYS for item in body["citations"])
+        assert "XC-12" not in body["answer"]
+        assert body["citations"] == []
     finally:
         app.dependency_overrides.clear()
 
@@ -336,6 +367,7 @@ class _ExplodingSqlExecutor:
 
 def _container_with_xlsx(tmp_path) -> Container:
     container = Container()
+    container.document_rag_primary_runtime = _TestDocumentPrimaryRuntime()
     container.kb_registry.create("kb1", "Carbon KB")
     path = tmp_path / "multi.xlsx"
     workbook = Workbook()

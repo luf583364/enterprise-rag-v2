@@ -1,5 +1,9 @@
 # 知识库版本、Release 与请求快照同步实施计划
 
+> **治理更新（2026-08-21）：** 本计划中的 Gate 0.5 已完成：五层 ADR 是当前正式主链，
+> 根 `AGENTS.md`、README 和运行手册已同步。计划中保留的四层冲突问题只记录当时的
+> 前置审计，不应再被解释为当前架构仍待确定。
+
 > **For Claude:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task.
 >
 > **For Codex:** 每次只执行一个 Batch 或一个明确的子批；使用“实现子代理 + 独立只读评审子代理”，由主代理完成集成与 Gate。每批结束后必须停止，等待 Owner 明确要求继续。

@@ -16,7 +16,7 @@
 - 回滚：设为 `false` 并重启 API；旧客户端仍可使用 `/api/workspace/route`，而统一 UI 不会在关闭状态下悄悄降级到双路由。
 - 验收：`2024年1月 PP 产品销量怎么样？` 进入描述性分析；`解释牛顿第一定律` 进入 `DIRECT_ANSWER_NO_TOOLS`，二者都不再被前端或旧预检澄清拦截。
 
-查询阶段已经接入专用 GLM-5.1“理解大脑”，并保持原四层主链、RoutePlan v1、SSE 和下游
+查询阶段已经接入专用 GLM-5.1“理解大脑”，并保持五层主链、RoutePlan v1、SSE 和下游
 合同不变。模型只产出不可执行候选；最终 action、Goal 注册、必填槽、授权、资源边界和旧执行
 适配仍由确定性代码决定。没有迁移 LangGraph，没有新增资源选择 UI，也没有恢复任何
 Shadow / Comparison / Canary / 实验管理能力。

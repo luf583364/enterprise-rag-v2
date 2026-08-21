@@ -26,7 +26,7 @@
 
 ### Query Routing 纵向实施段（QR-01～QR-12）
 
-`QueryEnvelope → Goal/ScopeGrant → RoutePlan → LegacyExecutionIntentAdapter` 是四层架构
+`QueryEnvelope → Goal/ScopeGrant → RoutePlan → LegacyExecutionIntentAdapter` 是五层架构
 第一层及其 Execution 兼容接缝的独立纵向实施段。QR-09～QR-11 已完成复核整改；QR-12
 离线门禁已加固并完成本地全量回归，但 comparison、真实性能、重启回滚和 Owner Gate
 仍为 `PENDING`。这不改变上表 P0～P5 的人工 Phase Gate，也不授权客户数据库连接。
@@ -178,7 +178,7 @@
 # Execution → Evidence 合同门禁（侧车退役后）
 
 Execution/Evidence Comparison、被动 Shadow 与其 EE-14 试点门禁已按 owner 决定退役，
-不得为了历史文档或测试恢复第二条观察链。四层主链的 ExecutionResult、Evidence
+不得为了历史文档或测试恢复第二条观察链。五层主链的 ExecutionResult、Evidence
 准入/Bundle/Sufficiency、授权绑定、单次调用、Trace 和 Replay 安全合同继续保留并由
 真实行为测试守护。
 

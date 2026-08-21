@@ -302,6 +302,42 @@ def test_document_route_fails_closed_before_legacy_answer_when_primary_rejects(
     assert failure.code == "document_rag_primary_not_deliverable"
 
 
+def test_document_route_fails_closed_when_primary_runtime_is_missing(monkeypatch) -> None:
+    monkeypatch.setattr(
+        "app.application.chat_service._shared_context_tool_enabled",
+        lambda: True,
+    )
+    monkeypatch.setattr(
+        "app.application.chat_service._conversation_memory_actions_enabled",
+        lambda: True,
+    )
+    service = _CountingAnswerService()
+
+    async def collect():
+        return [
+            event
+            async for event in run_chat_stream(
+                ChatRequest(message="governed document question", kb_id="kb-1"),
+                answer_service=service,
+                query_envelope=_env("request-1"),
+                route_plan_service=SimpleNamespace(plan=lambda **_kwargs: _planned_proceed()),
+                legacy_execution_intent_adapter=LegacyExecutionIntentAdapter(
+                    _validator(),
+                    clock=lambda: NOW,
+                ),
+                emit_retrieval_progress=False,
+                document_rag_primary_runtime=None,
+            )
+        ]
+
+    events = asyncio.run(collect())
+    failure = next(event for event in events if isinstance(event, ErrorEvent))
+
+    assert service.calls == 1
+    assert service.legacy_chunks_iterated == 0
+    assert failure.code == "document_rag_primary_runtime_missing"
+
+
 def test_guard3_store_and_chat_first_delta_have_one_strict_success_order() -> None:
     events: list[str] = []
     guard = _DeliveryClosureGuard(events)

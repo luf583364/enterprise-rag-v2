@@ -1,5 +1,9 @@
 # 知识库 Release 与请求快照计划：新对话执行索引
 
+> **治理更新（2026-08-21）：** Gate 0.5 已确认五层 ADR 为正式主链，根 `AGENTS.md`、
+> README 与当前运行手册已完成同步。下文关于“四层/五层冲突”的内容只记录当时的启动
+> 条件，不再是当前阻塞项。
+
 ## 用途
 
 本文件用于在新的 Codex 对话中恢复任务上下文。它只提供执行入口和边界，不替代完整实施计划，也不表示 Batch 0 已经开始。
@@ -13,7 +17,7 @@
 3. `docs/decisions/2026-07-26-five-layer-runtime-delivery-boundary-v1.md`。
 4. Batch 0 完成后新增的 `docs/architecture/knowledge_base_release_snapshot_audit.md`。
 
-发现根 `AGENTS.md` 的四层表述与五层 ADR 冲突时，只记录到 Batch 0 审计和 Owner 决策清单；在 Owner 确认治理方式前，不进入 Batch 1。
+本索引创建时若发现根 `AGENTS.md` 的四层表述与五层 ADR 冲突，只允许记录到 Batch 0 审计和 Owner 决策清单；该冲突后来已由 Owner 确认并完成文档治理。
 
 ## 当前状态
 

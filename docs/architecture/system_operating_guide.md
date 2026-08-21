@@ -32,6 +32,12 @@
 
 ### 0.2 当前 Primary 路径
 
+当前架构权威状态为 `CURRENT_PRIMARY`：唯一运行时责任链是
+`Query Routing -> Execution -> Evidence -> Analysis -> Delivery`。这里的
+“五层”描述职责与合同边界，不等于所有能力都已经完成五层切流；以下各路径仍按真实接线
+分别标记 `CURRENT_PRIMARY`、`CONTROL_PLANE_ONLY` 或 `LEGACY_COMPATIBILITY`。
+Frontend 是 Delivery 输出的消费端，不是第六层。
+
 普通聊天的唯一真实入口状态为 `CURRENT_PRIMARY`：
 
 ```text
@@ -64,7 +70,7 @@ knowledge Goal + ScopeGrant
   -> 每库检索结果 -> 全局 RRF -> 一个 EvidencePack
   -> DocumentRagPrimaryRuntime
   -> ExecutionResultBatch -> Governed Evidence + Sufficiency
-  -> Verified Analysis -> AnswerViewModel
+  -> Verified Analysis -> Delivery Plan / AnswerViewModel
   -> 兼容 answer_delta + canonical citations
 ```
 
@@ -196,7 +202,7 @@ admin、analyst、viewer 的普通聊天都经过同一规则。管理员身份�
 
 - `hybrid` 适配到 `_run_hybrid_answer`，状态 `LEGACY_COMPATIBILITY`；尚未进入 Document RAG Primary 的完整 Evidence/Analysis 闭环。
 - Container 已构造通用 `PlanExecutor`、Evidence assembler、sufficiency judge、verified snapshot builder 和 delivery planner，但普通 business/db/hybrid 聊天没有调用整套编排，状态 `CONTROL_PLANE_ONLY`。
-- 当前四层权威边界是 `Query Routing -> Execution -> Evidence -> Analysis`；Delivery 是 Analysis 的交付输出边界，不是可绕过 Evidence 的数据访问层。
+- 当前五层权威边界是 `Query Routing -> Execution -> Evidence -> Analysis -> Delivery`；Delivery 是独立第五层，只消费已验证 Analysis 输出和 Evidence 拥有的 Citation 身份，不是可绕过 Evidence 的数据访问层。
 
 ### 1.5 报表与 Delivery
 
@@ -230,7 +236,8 @@ admin、analyst、viewer 的普通聊天都经过同一规则。管理员身份�
 | `EvidencePack` | Retrieval/RRF -> Document Primary/Citation | 保留 KB、Release、index、Document/Revision provenance | `CURRENT_PRIMARY` |
 | `ExecutionResultBatch` | document adapter -> Evidence | payload 与 provenance/policy proof 一起封口 | `CURRENT_PRIMARY`（文档） |
 | Governed Evidence / Sufficiency | Evidence -> Analysis | Evidence 不调用工具 | `CURRENT_PRIMARY`（文档） |
-| Verified Analysis / `AnswerViewModel` | Analysis -> Delivery projection | Claim/Citation 必须回到 Evidence | `CURRENT_PRIMARY`（文档） |
+| Verified Analysis | Analysis -> Delivery | Claim/Calculation/Limitation 必须绑定 Evidence | `CURRENT_PRIMARY`（文档） |
+| Delivery Plan / `AnswerViewModel` | Delivery -> SSE/frontend | 只组织已验证内容和既有 Citation，不新增事实 | `CURRENT_PRIMARY`（文档） |
 | `CitationItem[]` | canonical mapper -> SSE/frontend | 端到端唯一映射，前端不二次组装 | `CURRENT_PRIMARY` |
 
 ---
@@ -248,7 +255,7 @@ admin、analyst、viewer 的普通聊天都经过同一规则。管理员身份�
 | Eligible / targets / exact snapshot | `CURRENT_PRIMARY` | 授权、可运行集合、执行集合和固定版本分层 |
 | 1–10 targets、最大并发 3 | `CURRENT_PRIMARY` | 3 是并发数，不是库数上限 |
 | Profile 语义选库 | `IMPLEMENTED_DISABLED` | `.env=false`，all_authorized 不调用 |
-| 文档 RAG + RRF + Evidence + Citation | `CURRENT_PRIMARY` | 当前唯一完整四层数据闭环 |
+| 文档 RAG + RRF + Evidence + Analysis + Delivery + Citation | `CURRENT_PRIMARY` | 当前唯一完整五层数据闭环 |
 | 精确 DB lookup | `CURRENT_PRIMARY` | 当前配置选用只读 Oracle slots |
 | 描述性 business analytics | `CURRENT_PRIMARY` | 读取本地 SQLite validation snapshot |
 | hybrid | `LEGACY_COMPATIBILITY` | RoutePlan 后的现有组合执行 |
@@ -257,7 +264,7 @@ admin、analyst、viewer 的普通聊天都经过同一规则。管理员身份�
 | Business chat `report_generation` | `NOT_IMPLEMENTED` | capability not ready |
 | Entity Registry API/UI/版本存储 | `CONTROL_PLANE_ONLY` | 无活动发布、批准字段或 connector binding |
 | 销售/物流真实 Entity 映射 | `NOT_IMPLEMENTED` | 当前数据库中不存在 |
-| 通用 business/db/hybrid 四层 runtime | `CONTROL_PLANE_ONLY` | 服务已构造，未成为这些分支主链 |
+| 通用 business/db/hybrid 五层 runtime | `CONTROL_PLANE_ONLY` | 五层服务基础已构造，未成为这些分支主链 |
 | Release 候选写入与 activate | `CURRENT_PRIMARY` | 当前管理写路径 |
 | legacy 即时摄入 | `LEGACY_COMPATIBILITY` | release pipeline flag-off 回滚路径 |
 | Answer View SSE | `IMPLEMENTED_DISABLED` | 当前仍发兼容 SSE |
@@ -419,7 +426,8 @@ MySQL 与 InMemory 均为 `IMPLEMENTED_DISABLED`：前者当前无 enabled slot�
 
 以下文档解释设计与历史，不自动代表当前开关或接线：
 
-- [`2026-07-20-four-layer-ragflow-capability-alignment.md`](../decisions/2026-07-20-four-layer-ragflow-capability-alignment.md)
+- [`2026-07-26-five-layer-runtime-delivery-boundary-v1.md`](../decisions/2026-07-26-five-layer-runtime-delivery-boundary-v1.md)（`CURRENT_PRIMARY` 架构权威）
+- [`2026-07-20-four-layer-ragflow-capability-alignment.md`](../decisions/2026-07-20-four-layer-ragflow-capability-alignment.md)（运行时层级与 Delivery 归属已 `SUPERSEDED`）
 - [`2026-07-20-query-envelope-runtime-v1.md`](../decisions/2026-07-20-query-envelope-runtime-v1.md)
 - [`query_envelope_v1.md`](../api/query_envelope_v1.md)
 - [`route_plan_v1.md`](../api/route_plan_v1.md)
@@ -429,9 +437,11 @@ MySQL 与 InMemory 均为 `IMPLEMENTED_DISABLED`：前者当前无 enabled slot�
 - [`2026-08-13-versioned-entity-registry-v1.md`](../decisions/2026-08-13-versioned-entity-registry-v1.md)
 - [`2026-08-14-versioned-entity-registry-v1-handoff.md`](../migration/2026-08-14-versioned-entity-registry-v1-handoff.md)
 - [`2026-08-18-authorized-semantic-kb-routing-v1.md`](../decisions/2026-08-18-authorized-semantic-kb-routing-v1.md)
+- [`2026-08-20-governed-capability-mainline-v1.md`](../decisions/2026-08-20-governed-capability-mainline-v1.md)
+- [`2026-08-20-document-primary-only-runtime.md`](../decisions/2026-08-20-document-primary-only-runtime.md)（已被取代，保留为决策历史）
 - [`execution_evidence_compatibility_ledger.md`](../migration/execution_evidence_compatibility_ledger.md)
 - [`report_delivery_snapshot_v1.md`](../api/report_delivery_snapshot_v1.md)
-- [`2026-07-26-five-layer-runtime-delivery-boundary-v1.md`](../decisions/2026-07-26-five-layer-runtime-delivery-boundary-v1.md)
 - [`v1_v2_capability_ledger.md`](../migration/v1_v2_capability_ledger.md)
+- [`knowledge_base_backup_recovery_v1.md`](../runbooks/knowledge_base_backup_recovery_v1.md)
 
 维护规则：主文档只更新当前真值；未来变更必须重新核对根 `.env`、Container、调用方、数据库与回归测试，不能只改标签。

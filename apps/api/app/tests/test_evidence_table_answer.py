@@ -4,11 +4,12 @@ import pytest
 
 from app.application.answer_service import AnswerResult
 from app.application.chat_service import run_chat_stream
+from app.domain.db.models import DbResultDTO
 from app.domain.generation.evidence_table import render_evidence_table_answer
 from app.domain.generation.structured_answers import render_structured_answer
 from app.domain.retrieval.evidence import EvidenceItem, EvidencePack
 from app.schemas.chat import ChatRequest
-from app.schemas.events import AnswerDeltaEvent
+from app.schemas.events import AnswerDeltaEvent, ErrorEvent
 
 
 def _row(
@@ -325,7 +326,12 @@ class _GeneratedListAnswerService:
         )
 
 
-def test_chat_path_replaces_generated_list_with_validated_evidence_table():
+class _EmptyDbService:
+    def query(self, query: str, *, role=None, request_id=None) -> DbResultDTO:
+        return DbResultDTO(query_meta={"query_id": "evidence-table-answer"})
+
+
+def test_chat_path_does_not_use_retired_legacy_evidence_table_renderer():
     rows = [
         _row("r1", "签约主体", "主体不一致", "统一签约"),
         _row("r2", "固定薪酬", "金额不明", "写明金额"),
@@ -341,11 +347,14 @@ def test_chat_path_replaces_generated_list_with_validated_evidence_table():
                     stream=True,
                 ),
                 answer_service=_GeneratedListAnswerService(rows),
+                db_service=_EmptyDbService(),
             )
         ]
 
     events = asyncio.run(_run())
     answer_text = "".join(event.content for event in events if isinstance(event, AnswerDeltaEvent))
 
-    assert "| 优先级 | 事项 | 现稿风险 | 必须取得的书面结果 |" in answer_text
-    assert "1. 签约主体" not in answer_text
+    assert "| 优先级 | 事项 | 现稿风险 | 必须取得的书面结果 |" not in answer_text
+    assert next(event for event in events if isinstance(event, ErrorEvent)).code == (
+        "document_rag_primary_runtime_missing"
+    )

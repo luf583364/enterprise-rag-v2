@@ -1,6 +1,6 @@
 # enterprise-rag-v2
 
-**Current release: `v0.2.4`** · Enterprise AI assistant for governed RAG,
+**Current release: `v0.3.0`** · Enterprise AI assistant for governed RAG,
 business-data lookup, descriptive analytics, and report delivery. Clean rebuild
 of V1 (`E:/TraeWorkStation/AICustomerService/demo`, frozen at tag
 `v1-baseline`).
@@ -10,17 +10,35 @@ of V1 (`E:/TraeWorkStation/AICustomerService/demo`, frozen at tag
 - **Plan & problem inventory:** Obsidian `东华能源智能客服与知识库管理系统/V2版本_1.md`
   (整合计划 + 三方分工) and `V2版本_2.md` (实战问题统计 + 修复包).
 - **Status:** the governed
-  `Query Routing -> Execution -> Evidence -> Analysis` baseline remains the
-  live main chain. The current release removes retired experiment, comparison,
-  shadow-review, and cutover sidecars while preserving authorization, evidence,
-  citation, audit, and rollback controls.
+  `Query Routing -> Execution -> Evidence -> Analysis -> Delivery` architecture
+  is the authoritative main chain. The current release adds immutable
+  knowledge-base releases, request-pinned multi-KB retrieval, server-owned
+  authorization and resource selection, while retaining governed business-data
+  and report capabilities. Per-capability cutover status is recorded in the
+  operating guide and must not be inferred from the five-layer architecture
+  definition alone.
 - **Release policy:** public tags, internal version milestones, and their
   cumulative feature summaries are appended below. Full details and limitations
   remain in [CHANGELOG.md](CHANGELOG.md).
 
 ## Version history
 
-### v0.2.4 — 2026-08-13 · current public release
+### v0.3.0 — 2026-08-20 · current public release
+
+- Added immutable document revisions, content/profile/index versions,
+  knowledge-base releases, CAS activation/rollback, and request-level snapshot
+  pinning.
+- Added department/organization query grants, eligible knowledge-base
+  resolution, exact multi-KB targets, bounded concurrent retrieval, RRF
+  evidence fusion, and server-owned automatic resource selection.
+- Integrated structured GLM query understanding and versioned entity-registry
+  control contracts, and restored governed database, business analytics,
+  hybrid compatibility, workspace-routing, and report interfaces on the single
+  chat ingress.
+- Kept Document RAG as the only fully closed five-layer data path; the operating
+  guide explicitly labels the remaining compatibility and control-plane seams.
+
+### v0.2.4 — 2026-08-13 · public release
 
 - Retired redundant model-experiment, retrieval-evaluation, comparison,
   shadow-review, context-budget, and quality-cutover capability families.

@@ -12,7 +12,7 @@ from app.domain.query_routing.query_handling_policy import (
 
 def _candidate(
     *,
-    workspace_candidate: str = "knowledge",
+    workspace_candidate: str = "business",
     intent_families: tuple[str, ...] = (),
     intent_subtypes: tuple[str, ...] = (),
     confidence: float = 0.9,
@@ -48,8 +48,8 @@ def _mapping(
             _mapping(("business.order.lookup",)),
             ExecutionCompatibility(outcome="available"),
             PolicyAccessFacts(outcome="full"),
-            "unsupported",
-            "CAPABILITY_NOT_AVAILABLE",
+            "route",
+            "REGISTERED_GOAL_ROUTED",
         ),
         (
             _candidate(
@@ -61,8 +61,8 @@ def _mapping(
             ),
             ExecutionCompatibility(outcome="available"),
             PolicyAccessFacts(outcome="full"),
-            "unsupported",
-            "CAPABILITY_NOT_AVAILABLE",
+            "route_composite",
+            "REGISTERED_COMPOSITE_GOALS_ROUTED",
         ),
         (
             _candidate(intent_families=("descriptive_analysis",)),
@@ -72,8 +72,8 @@ def _mapping(
             ),
             ExecutionCompatibility(outcome="available"),
             PolicyAccessFacts(outcome="full"),
-            "unsupported",
-            "CAPABILITY_NOT_AVAILABLE",
+            "governed_plan",
+            "TAXONOMY_GOAL_MAPPED",
         ),
         (
             _candidate(intent_families=("other",)),
@@ -96,8 +96,8 @@ def _mapping(
             _mapping(("business.order.lookup",)),
             ExecutionCompatibility(outcome="available"),
             PolicyAccessFacts(outcome="denied", reason_codes=("SCOPE_NOT_AVAILABLE",)),
-            "unsupported",
-            "CAPABILITY_NOT_AVAILABLE",
+            "reject",
+            "SCOPE_NOT_AVAILABLE",
         ),
         (
             _candidate(intent_families=("general_conversation",)),
@@ -129,10 +129,10 @@ def test_seven_controlled_actions_are_table_driven(
     assert expected_reason in decision.reason_codes
 
 
-def test_document_goal_with_missing_slot_is_clarification() -> None:
+def test_missing_slot_is_clarification_not_unsupported() -> None:
     decision = decide_query_handling(
-        candidate=_candidate(intent_families=("enterprise_knowledge",)),
-        goal_mapping=_mapping(("knowledge.question_answer",)),
+        candidate=_candidate(intent_families=("descriptive_analysis",)),
+        goal_mapping=_mapping(("business.descriptive_analysis",)),
         slot_resolution=SlotResolutionFacts(missing_requirements=("time_scope",)),
         execution_compatibility=ExecutionCompatibility(outcome="available"),
         policy_access=PolicyAccessFacts(outcome="not_evaluated"),
@@ -143,14 +143,17 @@ def test_document_goal_with_missing_slot_is_clarification() -> None:
     assert decision.missing_requirements == ("time_scope",)
 
 
-def test_document_authorization_denial_is_not_hidden_by_execution_incompatibility() -> None:
+def test_authorization_denial_is_not_hidden_by_execution_incompatibility() -> None:
     decision = decide_query_handling(
-        candidate=_candidate(intent_families=("enterprise_knowledge",)),
-        goal_mapping=_mapping(("knowledge.question_answer",)),
+        candidate=_candidate(
+            intent_families=("business_lookup", "analytical_delivery"),
+            intent_subtypes=("report_delivery",),
+        ),
+        goal_mapping=_mapping(("business.order.lookup", "delivery.report_request")),
         slot_resolution=SlotResolutionFacts(),
         execution_compatibility=ExecutionCompatibility(
             outcome="unavailable",
-            reason_codes=("DOCUMENT_RUNTIME_UNAVAILABLE",),
+            reason_codes=("COMPOSITE_GOAL_MAPPING_NOT_AVAILABLE",),
         ),
         policy_access=PolicyAccessFacts(
             outcome="denied",
@@ -178,7 +181,7 @@ def test_lossy_composite_mapping_is_explicitly_unsupported() -> None:
     )
 
     assert decision.action == "unsupported"
-    assert decision.reason_codes == ("CAPABILITY_NOT_AVAILABLE",)
+    assert decision.reason_codes == ("COMPOSITE_GOAL_MAPPING_NOT_AVAILABLE",)
     assert decision.goal_types == (
         "business.order.lookup",
         "delivery.report_request",

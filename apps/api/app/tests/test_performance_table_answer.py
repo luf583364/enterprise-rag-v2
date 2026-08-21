@@ -4,6 +4,7 @@ from app.application.answer_service import AnswerResult
 from app.application.chat_service import run_chat_stream
 from app.domain.generation.performance_table import render_performance_indicator_answer
 from app.domain.generation.structured_answers import render_structured_answer
+from app.domain.db.models import DbResultDTO
 from app.domain.retrieval.evidence import EvidenceItem, EvidencePack
 from app.schemas.chat import ChatRequest
 from app.schemas.events import AnswerDeltaEvent, CitationsEvent
@@ -316,6 +317,11 @@ class _MalformedGeneratedTableService:
         )
 
 
+class _EmptyDbService:
+    def query(self, query: str, *, role=None, request_id=None) -> DbResultDTO:
+        return DbResultDTO(query_meta={"query_id": "performance-table-test"})
+
+
 def test_chat_analysis_uses_validated_table_instead_of_malformed_generation():
     async def _run():
         return [
@@ -327,6 +333,7 @@ def test_chat_analysis_uses_validated_table_instead_of_malformed_generation():
                     stream=True,
                 ),
                 answer_service=_MalformedGeneratedTableService(),
+                db_service=_EmptyDbService(),
             )
         ]
 

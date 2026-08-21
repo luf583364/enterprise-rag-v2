@@ -1,5 +1,12 @@
 # ADR: Four-layer runtime and RAGFlow capability alignment
 
+> **SUPERSEDED FOR RUNTIME DECOMPOSITION — DO NOT USE AS THE CURRENT LAYER
+> COUNT.** Since 2026-07-26, the authoritative runtime is
+> `Query Routing -> Execution -> Evidence -> Analysis -> Delivery`. See
+> [`2026-07-26-five-layer-runtime-delivery-boundary-v1.md`](2026-07-26-five-layer-runtime-delivery-boundary-v1.md).
+> This file remains a historical decision and a source for the unaffected
+> control-plane, adapter, failure, and rollout principles only.
+
 ## Status
 
 Accepted for contract design on 2026-07-20. Superseded on 2026-07-26 **only in
@@ -25,9 +32,10 @@ target architecture to copy. Its useful retrieval and citation patterns must be
 adapted to this product's stronger authorization, evidence, and audit
 requirements.
 
-## Decision
+## Historical decision (superseded layer decomposition)
 
-Adopt one four-layer runtime:
+The decision made on 2026-07-20 was to adopt one four-layer runtime. This layer
+count and the combined Analysis/Delivery ownership are no longer current:
 
 ```text
 Query Routing -> Execution -> Evidence -> Analysis/Delivery

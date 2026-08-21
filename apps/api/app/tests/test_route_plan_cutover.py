@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 from datetime import date, timedelta
+from types import SimpleNamespace
 
 import pytest
 
@@ -109,6 +110,15 @@ class _AnswerService:
         )
 
 
+class _PrimaryRuntime:
+    def run(self, _observation, **_kwargs):
+        return SimpleNamespace(
+            view_model=SimpleNamespace(status="ready"),
+            compatibility_text="governed answer",
+            citations=(),
+        )
+
+
 class _ForbiddenTool:
     def answer(self, *_args, **_kwargs):
         raise AssertionError("answer tool must not run")
@@ -176,6 +186,7 @@ def test_main_cutover_uses_route_plan_execution_intent(monkeypatch) -> None:
             _validator(), clock=lambda: NOW
         ),
         answer_service=answers,
+        document_rag_primary_runtime=_PrimaryRuntime(),
     )
 
     route = next(event for event in events if isinstance(event, RouteEvent))
@@ -241,6 +252,8 @@ def test_clarification_stops_before_any_data_tool(monkeypatch, tmp_path) -> None
             _validator(), clock=lambda: NOW
         ),
         answer_service=forbidden,
+        db_service=forbidden,
+        business_service=forbidden,
     )
 
     route = next(event for event in events if isinstance(event, RouteEvent))
@@ -290,6 +303,8 @@ def test_rejection_stops_before_any_data_tool_with_complete_terminal_sse(monkeyp
             _validator(), clock=lambda: NOW
         ),
         answer_service=forbidden,
+        db_service=forbidden,
+        business_service=forbidden,
         observability_sink=sink,
         badcase_store=badcases,
     )
@@ -356,6 +371,8 @@ def test_adapter_failure_is_terminal_and_never_falls_back_to_the_old_router(
         route_plan_service=_FixedRoutePlanService(_planned_proceed()),
         legacy_execution_intent_adapter=adapter,
         answer_service=forbidden,
+        db_service=forbidden,
+        business_service=forbidden,
     )
 
     assert [type(event) for event in events] == [
@@ -384,6 +401,8 @@ def test_main_route_plan_build_failure_is_terminal_without_legacy_execution(monk
             _validator(), clock=lambda: NOW
         ),
         answer_service=forbidden,
+        db_service=forbidden,
+        business_service=forbidden,
         observability_sink=sink,
         badcase_store=badcases,
     )
@@ -429,14 +448,16 @@ def test_main_path_records_route_plan_and_adapter_once_on_the_same_trace(monkeyp
             _validator(), clock=lambda: NOW
         ),
         answer_service=_AnswerService(),
+        document_rag_primary_runtime=_PrimaryRuntime(),
         observability_sink=sink,
     )
 
     assert _route_label(events) == "doc"
     route_plan_spans = [span for span in sink.spans if span.name == "route.plan.created"]
     adapter_spans = [span for span in sink.spans if span.name == "legacy.execution.adapted"]
-    assert len(route_plan_spans) == len(adapter_spans) == 1
-    assert route_plan_spans[0].trace_id == adapter_spans[0].trace_id == "request-1"
+    assert len(route_plan_spans) == 1
+    assert adapter_spans == []
+    assert route_plan_spans[0].trace_id == "request-1"
 
 
 def _planned_proceed():

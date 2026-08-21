@@ -49,4 +49,6 @@
 ## Non-goals
 
 本决策不实现 Goal Registry、ScopeGrant、RoutePlan、Execution DAG、Evidence Bundle 或
-最终 Analysis；这些能力继续按后续 QR 批次接入同一四层主链。
+最终 Analysis；这些能力继续按后续 QR 批次接入同一运行时主链。当前层级权威以
+`2026-07-26-five-layer-runtime-delivery-boundary-v1.md` 为准：
+`Query Routing -> Execution -> Evidence -> Analysis -> Delivery`。

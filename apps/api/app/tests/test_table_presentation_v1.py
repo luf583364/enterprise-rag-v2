@@ -3,6 +3,7 @@ from pathlib import Path
 import yaml
 import pytest
 
+from app.application.chat_service import _table_event_from_db
 from app.core.app_config import load_app_config
 from app.core.config import FeatureFlags
 from app.domain.db.catalog import build_query_catalog
@@ -42,6 +43,33 @@ def test_presenter_prefers_enum_label_formats_values_and_preserves_mask() -> Non
     assert presented.title == "销售订单明细"
     assert presented.columns == ["订单号", "订单状态", "下单时间", "订单总额"]
     assert presented.rows == [["RD3601803140042", "已完成", "2018-03-14 15:03:26", "***"]]
+
+
+def test_enabled_event_adds_presentation_metadata_without_raw_enum_duplicate() -> None:
+    event = _table_event_from_db(_result(), presentation_enabled=True)
+
+    assert event.table_name == "销售订单明细"
+    assert event.columns == ["订单号", "订单状态", "下单时间", "订单总额"]
+    assert event.presentation is not None
+    assert event.presentation.version == "table-presentation.v1"
+    assert event.presentation.progressive_reveal is True
+    assert event.source is not None
+    assert event.source.version == "table-source.v1"
+    assert event.source.source_kind == "database"
+    assert event.source.source_profile == "production"
+    assert event.source.source_id == "sales_db"
+    assert event.source.source_name == "sales_db"
+
+
+def test_disabled_event_is_exact_legacy_rollback() -> None:
+    event = _table_event_from_db(_result(), presentation_enabled=False)
+
+    assert event.table_name == "sales_order"
+    assert event.columns == _result().columns
+    assert event.rows == _result().rows
+    assert event.presentation is None
+    assert event.source is not None
+    assert event.source.source_id == "sales_db"
 
 
 def test_table_presentation_config_default_off_local_on_and_mirrored() -> None:

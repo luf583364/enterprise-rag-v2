@@ -100,9 +100,7 @@ class ReportService:
         delivery_snapshot_projector: ReportDeliverySnapshotProjectorPort | None = None,
     ) -> None:
         self._store = store
-        # Document Primary delivery may persist/render an already verified
-        # AnswerView, but it must never recreate the removed analytics path.
-        self._analytics = analytics
+        self._analytics = analytics or SmokeAnalyticsPlanExecutor()
         self._templates = templates or ReportTemplateRegistry()
         self._release_id = release_id
         self._clock = clock or (lambda: datetime.now(SHANGHAI))
@@ -281,8 +279,6 @@ class ReportService:
         self._store.update_job(succeeded)
 
     def generate(self, request: ReportRequest) -> ReportSnapshot:
-        if self._analytics is None:
-            raise RuntimeError("LEGACY_REPORT_GENERATION_REMOVED")
         template = self._templates.get(request.report_type, request.period_type)
         period = resolve_period(request.period_type, request.anchor_date)
         data_as_of = self._now()

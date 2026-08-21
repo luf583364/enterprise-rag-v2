@@ -49,8 +49,13 @@ every derived index** (vectors, chunks, table-fact index, caches).
 - **System operating guide** (the owner's "how it actually works" manual —
   real runtime data flow for ingestion + query, every decision point, what's
   live vs stub/seam): `docs/architecture/system_operating_guide.md`
-- **Four-layer runtime + RAGFlow capability alignment** (owner-approved layer
-  boundaries, capability decisions, failure rules, and contract-design order):
+- **Five-layer runtime + independent Delivery boundary** (**current architecture
+  authority**; owner-approved runtime decomposition and adjacent-layer direction):
+  `docs/decisions/2026-07-26-five-layer-runtime-delivery-boundary-v1.md`
+- **Historical four-layer runtime + RAGFlow capability alignment** (superseded
+  for runtime decomposition and Delivery ownership; its Query Routing,
+  Execution, Evidence, control-plane, adapter, failure, and rollout decisions
+  remain applicable where the five-layer ADR does not replace them):
   `docs/decisions/2026-07-20-four-layer-ragflow-capability-alignment.md`
 - **QueryEnvelope v1 contract** (approved client/server trust boundary,
   authoritative server memory, requested-resource semantics, and trace/replay
@@ -65,11 +70,22 @@ every derived index** (vectors, chunks, table-fact index, caches).
   capability-gated reads, mandatory audit, retention, and rollback):
   `docs/decisions/2026-07-20-restricted-replay-v1.md`
 
-## Four-layer modular runtime architecture
+## Five-layer modular runtime architecture
 
-The owner-approved target runtime is a four-layer main chain:
+The owner-approved and current authoritative runtime architecture is one
+five-layer main chain:
 
-`Query Routing -> Execution -> Evidence -> Analysis`
+`Query Routing -> Execution -> Evidence -> Analysis -> Delivery`
+
+The 2026-07-26 five-layer ADR supersedes the earlier four-layer decomposition
+and the old placement of Delivery inside Analysis. Capability rollout status is
+tracked separately: a path may still be compatibility-only, disabled, or not
+yet fully cut over without changing the five-layer architecture authority.
+Frontend is a consumer outside the five runtime layers, not a sixth layer.
+
+Do not confuse these runtime responsibility layers with source-code dependency
+layers or directory names such as API/Application/Domain/Infrastructure. Those
+are implementation-organization concepts and do not redefine the runtime chain.
 
 This is a mandatory boundary for all new runtime capabilities. Existing code
 may be migrated incrementally behind feature flags, but no new feature may add
@@ -119,16 +135,31 @@ must join the same main chain through typed extension points.
    - If evidence is insufficient, it may issue a bounded typed requirement to
      the Execution layer; it may not call a tool directly or expand data scope.
 
-4. **Analysis layer（最终分析与交付层）**
+4. **Analysis layer（最终分析层）**
    - Owns calculations over approved evidence, candidate claims, claim-to-
-     evidence verification, interpretation, limitations, answer composition,
-     report composition, and final delivery shapes.
+     evidence verification, interpretation, limitations, and deliverability
+     decisions.
    - Every factual claim and material number must resolve to evidence IDs or be
      removed/refused. The layer must distinguish facts, calculations,
      inferences, and recommendations.
    - It consumes evidence and cannot query a database, vector store, or tool
      directly. Missing evidence returns a typed replan/refusal outcome through
      the orchestrator rather than creating a hidden retrieval path.
+   - Its formal output is a versioned verified analysis result. It does not own
+     Vue components, CSS, HTML, Markdown layout, export implementations, or
+     transport effects.
+
+5. **Delivery layer（交付层）**
+   - Owns deterministic reading order, delivery sections and blocks, Chat /
+     Artifact / Report / Export surfaces, locale/timezone formatting, preview,
+     explicit presentation degradation, and controlled delivery shapes.
+   - It consumes verified Analysis output and Evidence-owned citation identity.
+     It may select and present existing Claim, Calculation, Limitation,
+     Evidence, and Citation IDs, but cannot create or change facts, numbers,
+     scope, permissions, or citations.
+   - It cannot retrieve, execute SQL/tools, perform hidden analysis, or request
+     broader evidence. Frontend renders its typed view model and does not infer
+     business structure from free-form text.
 
 ### Cross-cutting control plane（不可插拔绕过的数据控制面）
 
@@ -148,8 +179,9 @@ scope, and `release_id` or equivalent version provenance.
   state.
 - The canonical boundary concepts are: query/request envelope -> route plan ->
   execution plan -> tool result envelopes -> evidence bundle and sufficiency
-  decision -> verified analysis result. Exact schemas and versions belong in
-  `docs/api/`, `packages/shared-types/`, and an ADR under `docs/decisions/`.
+  decision -> verified analysis result -> delivery plan/view model. Exact
+  schemas and versions belong in `docs/api/`, `packages/shared-types/`, and an
+  ADR under `docs/decisions/`.
 - Every extension point must define: stable capability ID, owning layer,
   interface version, typed input/output, dependencies, data-access scope,
   timeout/budget, failure semantics, observability fields, feature flag, and
@@ -165,10 +197,11 @@ scope, and `release_id` or equivalent version provenance.
   authorization/data-control/evidence-verification failures; otherwise use the
   documented fallback or return a typed degraded/refusal outcome. Silent
   fallback is forbidden.
-- RAG is intentionally decomposed across the four layers: query understanding
+- RAG is intentionally decomposed across the five layers: query understanding
   belongs to Query Routing, retrieval belongs to Execution, retrieval results
-  are governed in Evidence, and grounded answer composition belongs to
-  Analysis. Do not rebuild a monolithic RAG service that owns all four stages.
+  are governed in Evidence, grounded claims and interpretation belong to
+  Analysis, and presentation/export/transport belong to Delivery. Do not
+  rebuild a monolithic RAG service that owns all five stages.
 
 ### Modularity acceptance gate
 

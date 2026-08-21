@@ -2,12 +2,22 @@ from __future__ import annotations
 
 import asyncio
 from pathlib import Path
+from types import SimpleNamespace
+
+from fastapi.testclient import TestClient
+
+from app.api.auth import resolve_role
 from app.application.business_service import (
     BusinessAnalyticsRequest,
     BusinessService,
 )
-from app.domain.analytics.narrative import CAUSAL_BOUNDARY_MESSAGE
+from app.application.container import get_container
+from app.core.flags import require_flag
+from app.domain.analytics.narrative import CAUSAL_BOUNDARY_MESSAGE, SECTION_LABELS
 from app.domain.observability.models import AuditRecord
+from app.main import create_app
+from app.schemas.chat import ChatRequest
+from app.schemas.events import AnswerDeltaEvent, TableEvent
 from scripts.seed_sales_smoke_db import seed_sales_smoke_db
 
 
@@ -65,6 +75,79 @@ def test_causal_question_returns_frozen_text_without_llm_or_structured_result(tm
     assert response.result is None
     assert response.narrative == CAUSAL_BOUNDARY_MESSAGE
     assert response.decision.reason == "causal_question_boundary"
+
+
+def test_business_lookup_uses_governed_query_and_viewer_does_not_receive_price(tmp_path: Path):
+    service = _service(tmp_path)
+
+    async def collect():
+        return [
+            event
+            async for event in service.stream(
+                ChatRequest(
+                    message="查询订单 SM2024010001",
+                    workspace_mode="business",
+                ),
+                role="viewer",
+            )
+        ]
+
+    events = asyncio.run(collect())
+    table = next(event for event in events if isinstance(event, TableEvent))
+
+    assert table.columns == ["order_id", "sale_date", "order_status", "company_id"]
+    assert table.rows[0][0] == "SM2024010001"
+    assert "sales_amount" not in table.columns
+    assert table.source is not None
+    assert table.source.source_kind == "database"
+    assert table.source.source_profile == "smoke"
+    assert table.source.source_id == "sales_smoke"
+    assert table.source.source_name == "Sales Smoke Dataset"
+
+
+def test_business_analytics_route_returns_decimal_strings_and_fixed_sections(
+    tmp_path: Path,
+):
+    service = _service(tmp_path)
+    app = create_app()
+    app.dependency_overrides[get_container] = lambda: SimpleNamespace(business_service=service)
+    app.dependency_overrides[resolve_role] = lambda: "admin"
+    app.dependency_overrides[require_flag("chat_api")] = lambda: None
+
+    with TestClient(app) as client:
+        response = client.post(
+            "/api/business/analytics",
+            json={"message": "本月销售额", "narrative_mode": "template"},
+        )
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["result"]["kpis"][0]["value"] == "33775.89"
+    assert all(f"【{label}】" in body["narrative"] for label in SECTION_LABELS)
+
+
+def test_business_sse_analysis_emits_structured_table_without_not_ready_warning(tmp_path: Path):
+    service = _service(tmp_path)
+
+    async def collect():
+        return [
+            event
+            async for event in service.stream(
+                ChatRequest(message="本月销售额", workspace_mode="business"),
+                role="admin",
+            )
+        ]
+
+    events = asyncio.run(collect())
+
+    table = next(event for event in events if isinstance(event, TableEvent))
+    assert table.source is not None
+    assert table.source.source_kind == "analytics"
+    assert table.source.source_profile == "smoke"
+    assert table.source.source_name == "Sales Smoke Dataset"
+    answer = "".join(event.content for event in events if isinstance(event, AnswerDeltaEvent))
+    assert "【核心指标】" in answer
+    assert "尚未开放" not in answer
 
 
 def test_validation_snapshot_relative_time_uses_latest_completed_row_not_wall_clock(

@@ -1,3 +1,4 @@
+import { AnalyticsApiError, type AnalyticsRequestOptions } from "@/api/analytics";
 import { ChatApiError, streamChat } from "@/api/chat";
 import type {
   ChatEvent,
@@ -9,21 +10,82 @@ import type {
   WarningEvent,
 } from "@/types/events";
 import type {
+  AnalysisDetailPage,
+  AnalyticsCapabilitiesResponse,
+} from "@shared/analytics";
+import type { ReportSnapshotSummary } from "@/api/reportExport";
+import type {
   BusinessCapability,
   BusinessExecutionStatus,
   BusinessMessagePayload,
   BusinessRequestDiagnostics,
   BusinessSourceMetadata,
 } from "@shared/business";
+import type { RoutingPreference } from "@shared/workspace-routing";
 
 const CHAT_ENDPOINT = "/api/chat" as const;
 const RETRIEVAL_PROGRESS_PREFIX = "正在检索知识库并整理回答";
 const ORDER_ID_RE = /\b(?:SM\d{10,}|RD\d{8,16})\b/i;
 
+export async function requestAnalysisDetails(
+  detailId: string,
+  options: AnalyticsRequestOptions & { offset?: number; limit?: number } = {},
+): Promise<AnalysisDetailPage> {
+  const params = new URLSearchParams({
+    offset: String(options.offset ?? 0),
+    limit: String(options.limit ?? 50),
+  });
+  const response = await fetch(
+    `/api/business/analytics/${encodeURIComponent(detailId)}/details?${params}`,
+    {
+      headers: {
+        Accept: "application/json",
+        ...(options.apiKey ? { "X-API-Key": options.apiKey } : {}),
+      },
+      signal: options.signal,
+    },
+  );
+  if (!response.ok) throw new AnalyticsApiError(await response.text(), response.status);
+  return (await response.json()) as AnalysisDetailPage;
+}
+
+export async function requestAnalyticsCapabilities(
+  options: AnalyticsRequestOptions = {},
+): Promise<AnalyticsCapabilitiesResponse> {
+  const response = await fetch("/api/business/analytics/capabilities", {
+    headers: {
+      Accept: "application/json",
+      ...(options.apiKey ? { "X-API-Key": options.apiKey } : {}),
+    },
+    signal: options.signal,
+  });
+  if (!response.ok) throw new AnalyticsApiError(await response.text(), response.status);
+  return (await response.json()) as AnalyticsCapabilitiesResponse;
+}
+
+export async function freezeAnalysisReport(
+  detailId: string,
+  options: AnalyticsRequestOptions & { createdBy?: string } = {},
+): Promise<ReportSnapshotSummary> {
+  const response = await fetch(`/api/business/analytics/${encodeURIComponent(detailId)}/report`, {
+    method: "POST",
+    headers: {
+      Accept: "application/json",
+      "Content-Type": "application/json",
+      ...(options.apiKey ? { "X-API-Key": options.apiKey } : {}),
+    },
+    body: JSON.stringify({ created_by: options.createdBy ?? "api-user" }),
+    signal: options.signal,
+  });
+  if (!response.ok) throw new AnalyticsApiError(await response.text(), response.status);
+  return (await response.json()) as ReportSnapshotSummary;
+}
+
 export interface BusinessTurnRequest {
   message: string;
   sessionId: string;
   history: ChatTurn[];
+  routingPreference?: RoutingPreference;
   /** Opaque, session-scoped references returned by the chat attachment API. */
   attachmentRefs?: string[];
 }
@@ -71,8 +133,7 @@ async function runChatTurn(
         session_id: request.sessionId,
         history: request.history,
         stream: true,
-        // The dialogue client has one governed data path: document Primary.
-        workspace_mode: "knowledge",
+        workspace_mode: workspacePreference(request.routingPreference),
         attachment_refs: request.attachmentRefs ?? [],
       },
       {
@@ -190,7 +251,7 @@ function failurePayload(
   startedAt: number,
 ): BusinessMessagePayload {
   const status =
-    error instanceof ChatApiError ? error.status : null;
+    error instanceof AnalyticsApiError || error instanceof ChatApiError ? error.status : null;
   const executionStatus = status === 401 || status === 403 ? "permission_denied" : "failed";
   return {
     kind: "text",
@@ -214,6 +275,13 @@ function failurePayload(
       error: error instanceof Error ? error.message : String(error),
     },
   };
+}
+
+function workspacePreference(
+  preference: RoutingPreference | undefined,
+): "auto" | "knowledge" | "business" {
+  if (preference === "analytics") return "business";
+  return preference ?? "auto";
 }
 
 function tableSource(table: TableEvent): BusinessSourceMetadata {

@@ -173,8 +173,9 @@ class FeatureFlags(BaseSettings):
     # First-batch document RAG Primary cutover. It reuses one authorized
     # retrieval result, then requires governed Evidence, Analysis and Delivery
     # before user-visible output. It does not depend on Shadow comparison or
-    # structured SSE. Off restores the full legacy document answer path;
-    # business and hybrid routes are never selected.
+    # structured SSE. Off makes document delivery fail closed instead of
+    # restoring the retired legacy document-answer path. Independent DB,
+    # business, hybrid and report capabilities keep their own feature gates.
     document_rag_primary_v1: bool = False
     ui: bool = False
     # Read-only, database-backed knowledge-base operations snapshot. It never

@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import asyncio
 import json
-import re
 import sys
 from pathlib import Path
 from types import SimpleNamespace
@@ -109,16 +108,11 @@ def test_p7_1_outbox_write_before_return_and_drain(tmp_path: Path) -> None:
     assert drain(restarted, working_sink) == 0
 
 
-def test_p7_2_evidence_saved_and_served(tmp_path: Path) -> None:
-    """Doc-route chat persists a CitationItem-shaped evidence pack, hashes are
-    recomputable from helper functions, API serves 200/404, and no-store chat
-    degrades without error."""
+def test_p7_2_retired_doc_fallback_does_not_persist_unverified_evidence(
+    tmp_path: Path,
+) -> None:
     from app.application.chat_service import run_chat
-    from app.infrastructure.observability.evidence_store import (
-        SqliteEvidenceStore,
-        content_hash,
-        result_hash,
-    )
+    from app.infrastructure.observability.evidence_store import SqliteEvidenceStore
     from app.infrastructure.persistence.db import init_db, make_engine, make_session_factory
     from app.schemas.chat import ChatRequest
 
@@ -135,27 +129,17 @@ def test_p7_2_evidence_saved_and_served(tmp_path: Path) -> None:
         )
     )
 
-    pack = store.get(response.request_id)
-    assert pack is not None
-    assert pack["release_id"] == "rel-p7"
-    assert pack["kb_id"] == "kb1"
-    assert pack["items"]
-    assert {"citation_id", "source_type", "preview_text"} <= set(pack["items"][0])
-    assert not re.search(r"[A-Za-z]:\\|/(home|Users|var|tmp|mnt|data)/", json.dumps(pack))
-    previews = [str(item.get("preview_text") or "") for item in pack["items"]]
-    assert pack["content_hash"] == content_hash(previews)
-    assert pack["result_hash"] == result_hash(response.answer)
+    assert store.get(response.request_id) is None
 
     _enable_observability_with_container(
         SimpleNamespace(observability_sink=None, evidence_store=store)
     )
     try:
-        ok = client.get(
+        unavailable = client.get(
             f"/api/observability/evidence/{response.request_id}",
             headers={"X-API-Key": _API_KEY},
         )
-        assert ok.status_code == 200
-        assert ok.json()["content_hash"] == pack["content_hash"]
+        assert unavailable.status_code == 404
         missing = client.get(
             "/api/observability/evidence/no-such-request",
             headers={"X-API-Key": _API_KEY},
@@ -170,7 +154,8 @@ def test_p7_2_evidence_saved_and_served(tmp_path: Path) -> None:
             answer_service=_DocAnswerService(),
         )
     )
-    assert no_store_response.answer
+    assert no_store_response.answer == ""
+    assert no_store_response.citations == []
 
 
 def test_p7_3_core_restricted_split_and_retention(tmp_path: Path) -> None:

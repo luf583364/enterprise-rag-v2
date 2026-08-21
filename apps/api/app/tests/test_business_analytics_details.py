@@ -2,12 +2,19 @@ from __future__ import annotations
 
 import asyncio
 from pathlib import Path
-import pytest
+from types import SimpleNamespace
 
+import pytest
+from fastapi.testclient import TestClient
+
+from app.api.auth import require_api_key, resolve_role
 from app.application.business_service import BusinessAnalyticsRequest, BusinessService
 from app.application.report_service import ReportService
+from app.application.container import get_container
+from app.core.flags import require_flag
 from app.domain.analytics.query_builder import AnalyticsAccessDenied
 from app.domain.observability.models import AuditRecord
+from app.main import create_app
 from app.infrastructure.persistence.db import init_db, make_engine, make_session_factory
 from app.infrastructure.persistence.sqlite_report_store import SqliteReportStore
 from scripts.seed_sales_smoke_db import seed_sales_smoke_db
@@ -77,6 +84,35 @@ def test_viewer_projection_hides_amount_and_cross_role_access_is_denied(tmp_path
     denied = next(item for item in sink.audits if item.request_id == "cross-role")
     assert denied.outcome == "denied"
     assert denied.reason == "detail_role_mismatch"
+
+
+def test_details_route_requires_auth_and_accepts_only_paging_parameters(tmp_path: Path) -> None:
+    service = _service(tmp_path)
+    response = asyncio.run(
+        service.analyze(BusinessAnalyticsRequest(message="本月销售额"), role="admin")
+    )
+    assert response.detail is not None
+    app = create_app()
+    app.dependency_overrides[get_container] = lambda: SimpleNamespace(business_service=service)
+    app.dependency_overrides[resolve_role] = lambda: "admin"
+    app.dependency_overrides[require_flag("chat_api")] = lambda: None
+
+    with TestClient(app) as client:
+        unauthorized = client.get(f"/api/business/analytics/{response.detail.detail_id}/details")
+        app.dependency_overrides[require_api_key] = lambda: None
+        page = client.get(
+            f"/api/business/analytics/{response.detail.detail_id}/details",
+            params={"offset": 0, "limit": 1},
+        )
+        invalid = client.get(
+            f"/api/business/analytics/{response.detail.detail_id}/details",
+            params={"limit": 101},
+        )
+
+    assert unauthorized.status_code == 401
+    assert page.status_code == 200
+    assert len(page.json()["rows"]) == 1
+    assert invalid.status_code == 422
 
 
 def test_analysis_report_freezes_page_and_all_approved_details_without_requery(

@@ -327,3 +327,12 @@
 - 验证：相关配置组合 `25 passed`；此前全量中的 6 个配置失败全部消失，2370 项全量只剩 1 个与 0026 备份 fixture/0028 ORM 相关的独立失败；该文件随后对齐 0028 后 `2 passed`，全量尚未重跑。
 - 下次优先检查：新 Flag 导致旧依赖测试改报其他错误时，先搜索“全部 flags=true”或字段全集遍历；每个依赖测试应构造最小显式前置，不应依赖 validator 的偶然顺序。
 - 关联：`apps/api/app/tests/test_knowledge_base_snapshot_config.py` / `apps/api/app/tests/test_governed_report_narratives_config.py` / `apps/api/app/application/container.py`
+
+## 2026-08-20｜冻结验收 NodeID 随测试重命名失效
+
+- 现象：知识库 Release Snapshot 功能聚焦用例通过，但冻结外部验收连续三天固定为 `8 passed, 2 failed`，失败内容是 JSONL 引用的 pytest NodeID 不存在。
+- 根因：Builder 测试函数被重命名，版本化验收清单仍引用原 NodeID；测试名称在这里已经成为外部验收合同的一部分。
+- 修复：恢复原测试函数名 `test_builder_persists_ready_candidate_without_moving_active_pointer`，不修改冻结 JSONL 来迁就实现漂移。
+- 验证：提交 `3206d26` 后 `tests/evaluation/test_knowledge_base_release_snapshot_acceptance_v1.py` 为 `10 passed in 43.44s`。
+- 下次优先检查：冻结验收报“NodeID 不存在”时，先比较版本化清单与测试收集结果；若行为合同未变，优先恢复公开测试名，不要静默改写冻结验收资产。
+- 关联：`tests/evaluation/test_knowledge_base_release_snapshot_acceptance_v1.py` / `apps/api/app/tests/test_knowledge_base_release_snapshot.py` / `3206d26`
