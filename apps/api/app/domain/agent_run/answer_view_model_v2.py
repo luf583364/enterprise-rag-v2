@@ -19,7 +19,10 @@ from pydantic import Field, StrictBool, StrictInt, field_validator, model_valida
 from app.domain.agent_run.analysis_output import DataValueType
 from app.domain.agent_run.analysis_output_v2 import (
     AnalysisOutputEnvelopeV2,
+    P0_MONTHLY_SALES_TITLE_KEY,
     VerifiedDataViewV2,
+    canonical_p0_sales_column_label_key,
+    is_p0_monthly_sales_view,
 )
 from app.domain.agent_run.answer_view_model import (
     ActionsBlockV1,
@@ -429,9 +432,15 @@ def _validate_blocks_against_plan(
                     )
         elif isinstance(block, DataTableBlockV1):
             _assert_subset((block.data_view_id,), inventory.data_view_ids, "data view")
+            source_view = data_views[block.data_view_id]
+            if is_p0_monthly_sales_view(source_view) and (
+                section.label_key != P0_MONTHLY_SALES_TITLE_KEY
+                or block.label != P0_MONTHLY_SALES_TITLE_KEY
+            ):
+                raise ValueError("P0 table requires its canonical presentation title")
             _validate_table_projection(
                 block,
-                data_views[block.data_view_id],
+                source_view,
                 plan.locale,
                 citation_by_evidence,
             )
@@ -446,6 +455,13 @@ def _validate_blocks_against_plan(
                 data_views,
                 inventory,
             )
+            source_view = data_views[table_blocks[block.accessible_table_block_id].data_view_id]
+            if is_p0_monthly_sales_view(source_view) and (
+                section.label_key != P0_MONTHLY_SALES_TITLE_KEY
+                or block.label != P0_MONTHLY_SALES_TITLE_KEY
+                or block.title != P0_MONTHLY_SALES_TITLE_KEY
+            ):
+                raise ValueError("P0 chart requires its canonical presentation title")
             _validate_narrative(block.accessible_summary, approved_narrative)
         elif isinstance(block, LimitationsBlockV1):
             _assert_subset(
@@ -541,6 +557,10 @@ def _validate_table_projection(
     for column, expected in zip(block.columns, source_columns, strict=True):
         if (
             column.column_id != expected.column_id
+            or (
+                is_p0_monthly_sales_view(source)
+                and column.label != canonical_p0_sales_column_label_key(expected.semantic_field_id)
+            )
             or column.value_type != expected.value_type
             or column.unit != expected.unit
         ):
@@ -613,6 +633,10 @@ def _validate_chart_projection(
                 and series.value_type == next(iter(value_types))
                 and _strict_values_equal(series.values, values)
                 and series.evidence_ids == evidence
+                and (
+                    not is_p0_monthly_sales_view(view)
+                    or series.label == canonical_p0_sales_column_label_key(column.semantic_field_id)
+                )
             ):
                 candidates.append((values, evidence))
         if len(candidates) != 1:

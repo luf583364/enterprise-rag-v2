@@ -31,6 +31,10 @@ from app.domain.agent_run.claims_v3 import (
 )
 from app.domain.agent_run.evidence_v2 import GovernedEvidenceItemV2
 from app.domain.agent_run.execution_result import PlanRef, RequestRef, ScopeGrantRef
+from app.domain.agent_run.governed_analytics_policy import (
+    P0_SALES_DIMENSION_IDS,
+    P0_SALES_METRIC_IDS,
+)
 from app.domain.agent_run.versioned_refs import RuntimeLineageRefV1, VersionedArtifactRefV1
 from app.domain.query_routing.hashing import canonical_sha256
 from app.domain.query_routing.query_envelope import ContractId, ContractModel, NonEmptyStr
@@ -38,11 +42,13 @@ from app.domain.query_routing.query_envelope import ContractId, ContractModel, N
 ANALYSIS_OUTPUT_ENVELOPE_V2 = "analysis-output-envelope.v2"
 ANALYSIS_OUTPUT_PROJECTION_V2 = "analysis-output-projection.v2"
 VERIFIED_DATA_VIEW_V2 = "verified-data-view.v2"
+P0_MONTHLY_SALES_TITLE_KEY = "analysis.p0_monthly_sales"
 GovernedDataValue: TypeAlias = str | StrictInt | Decimal | StrictBool | None
 
 __all__ = [
     "ANALYSIS_OUTPUT_ENVELOPE_V2",
     "ANALYSIS_OUTPUT_PROJECTION_V2",
+    "P0_MONTHLY_SALES_TITLE_KEY",
     "VERIFIED_ANALYSIS_SNAPSHOT_V3_SCHEMA_VERSION",
     "VERIFIED_DATA_VIEW_V2",
     "AnalysisOutputEnvelopeV2",
@@ -51,7 +57,19 @@ __all__ = [
     "VerifiedDataCellV2",
     "VerifiedDataRowV2",
     "VerifiedDataViewV2",
+    "canonical_p0_sales_column_label_key",
+    "is_p0_monthly_sales_view",
 ]
+
+
+def canonical_p0_sales_column_label_key(semantic_field_id: str) -> str:
+    """Return the only presentation key allowed for one P0 typed column."""
+
+    if semantic_field_id in P0_SALES_METRIC_IDS:
+        return f"metric.{semantic_field_id}"
+    if semantic_field_id in P0_SALES_DIMENSION_IDS:
+        return f"dimension.{semantic_field_id}"
+    raise ValueError("column is outside the governed P0 sales semantic set")
 
 
 class VerifiedDataCellV2(ContractModel):
@@ -155,19 +173,54 @@ class _VerifiedDataViewPayloadV2(ContractModel):
         _assert_unique(self.source_calculation_ids, "data view calculation IDs")
         columns = {item.column_id: item for item in self.columns}
         expected = set(columns)
+        cells_by_column: dict[str, list[VerifiedDataCellV2]] = {
+            column_id: [] for column_id in columns
+        }
         for row in self.rows:
             if {item.column_id for item in row.cells} != expected:
                 raise ValueError("data view row must contain exactly one cell for every column")
             for cell in row.cells:
                 column = columns[cell.column_id]
+                cells_by_column[cell.column_id].append(cell)
                 if cell.value_type != column.value_type:
                     raise ValueError("data cell value_type must match its semantic column")
                 if column.sensitivity == "masked" and cell.status != "masked":
                     raise ValueError("masked semantic columns cannot expose a data value")
+        for column in self.columns:
+            cells = cells_by_column[column.column_id]
+            metric_ids = {cell.metric_id for cell in cells if cell.metric_id is not None}
+            dimension_ids = {cell.dimension_id for cell in cells if cell.dimension_id is not None}
+            if metric_ids and dimension_ids:
+                raise ValueError("one data column cannot mix metric and dimension identities")
+            typed_ids = metric_ids or dimension_ids
+            if len(typed_ids) > 1:
+                raise ValueError("one data column must bind one typed semantic identity")
+            typed_id = next(iter(typed_ids), None)
+            if typed_id is not None:
+                prefix = "metric" if metric_ids else "dimension"
+                if (
+                    column.semantic_field_id != typed_id
+                    or column.label_key != f"{prefix}.{typed_id}"
+                ):
+                    raise ValueError(
+                        "typed data column label must equal its canonical semantic key"
+                    )
+            if column.semantic_field_id in {
+                *P0_SALES_METRIC_IDS,
+                *P0_SALES_DIMENSION_IDS,
+            }:
+                if column.label_key != canonical_p0_sales_column_label_key(
+                    column.semantic_field_id
+                ):
+                    raise ValueError("P0 data column label must equal its canonical semantic key")
         if self.kind == "comparison_matrix" and self.source_matrix_ref is None:
             raise ValueError("comparison matrix data view requires source_matrix_ref")
         if self.kind != "comparison_matrix" and self.source_matrix_ref is not None:
             raise ValueError("only comparison matrix data view may carry source_matrix_ref")
+        if is_p0_monthly_sales_view(self) and (
+            self.kind != "time_series" or self.title_key != P0_MONTHLY_SALES_TITLE_KEY
+        ):
+            raise ValueError("P0 monthly sales view requires its canonical title key")
         return self
 
 
@@ -190,6 +243,15 @@ class VerifiedDataViewV2(_VerifiedDataViewPayloadV2):
         if self.content_hash != canonical_sha256(payload):
             raise ValueError("verified data view v2 content hash mismatch")
         return self
+
+
+def is_p0_monthly_sales_view(view: _VerifiedDataViewPayloadV2) -> bool:
+    """Identify the exact governed P0 monthly-sales semantic column set."""
+
+    return tuple(column.semantic_field_id for column in view.columns) == (
+        *P0_SALES_DIMENSION_IDS,
+        *P0_SALES_METRIC_IDS,
+    )
 
 
 class AnalysisOutputRefV2(VersionedArtifactRefV1):

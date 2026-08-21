@@ -301,23 +301,19 @@ def test_v2_rejects_fake_values_evidence_and_physical_or_pii_columns() -> None:
             }
         )
 
-    mislabeled_count = VerifiedDataViewV2.create(
-        **{
-            **valid.model_dump(exclude={"schema_version", "content_hash", "columns"}),
-            "columns": (
-                valid.columns[0].model_copy(
-                    update={
-                        "semantic_field_id": "source_order_id",
-                        "label_key": "field.amount",
-                    }
+    with pytest.raises(ValidationError, match="canonical semantic key"):
+        VerifiedDataViewV2.create(
+            **{
+                **valid.model_dump(exclude={"schema_version", "content_hash", "columns"}),
+                "columns": (
+                    valid.columns[0].model_copy(
+                        update={
+                            "semantic_field_id": "source_order_id",
+                            "label_key": "field.amount",
+                        }
+                    ),
                 ),
-            ),
-        }
-    )
-    with pytest.raises(ValidationError, match="must equal Evidence or Analysis result"):
-        _output(
-            verified_snapshot=snapshot,
-            verified_data_views=(mislabeled_count,),
+            }
         )
 
     for field, value in (
@@ -326,17 +322,20 @@ def test_v2_rejects_fake_values_evidence_and_physical_or_pii_columns() -> None:
         ("period_start", cell.period_start.replace(year=2021)),
         ("period_end", cell.period_end.replace(year=2021)),
     ):
-        tampered_view = VerifiedDataViewV2.create(
-            **{
-                **valid.model_dump(exclude={"schema_version", "content_hash", "rows"}),
-                "rows": (
-                    valid.rows[0].model_copy(
-                        update={"cells": (cell.model_copy(update={field: value}),)}
+        with pytest.raises(
+            ValidationError,
+            match="canonical semantic key|must equal Evidence or Analysis result",
+        ):
+            tampered_view = VerifiedDataViewV2.create(
+                **{
+                    **valid.model_dump(exclude={"schema_version", "content_hash", "rows"}),
+                    "rows": (
+                        valid.rows[0].model_copy(
+                            update={"cells": (cell.model_copy(update={field: value}),)}
+                        ),
                     ),
-                ),
-            }
-        )
-        with pytest.raises(ValidationError, match="must equal Evidence or Analysis result"):
+                }
+            )
             _output(
                 verified_snapshot=snapshot,
                 verified_data_views=(tampered_view,),
@@ -347,7 +346,7 @@ def test_v2_rejects_fake_values_evidence_and_physical_or_pii_columns() -> None:
             verified_snapshot=snapshot,
             verified_data_views=(
                 changed_view(
-                    semantic_field_id="source_order_id",
+                    semantic_field_id=valid.columns[0].semantic_field_id,
                     value=Decimal(str(cell.value)) + Decimal("1"),
                     evidence_id=cell.evidence_ids[0],
                 ),
@@ -358,14 +357,17 @@ def test_v2_rejects_fake_values_evidence_and_physical_or_pii_columns() -> None:
             verified_snapshot=snapshot,
             verified_data_views=(
                 changed_view(
-                    semantic_field_id="source_order_id",
+                    semantic_field_id=valid.columns[0].semantic_field_id,
                     value=Decimal(str(cell.value)),
                     evidence_id="evidence-forged",
                 ),
             ),
         )
     for forbidden_field in ("OR_ORDER.RECEIVER_PHONE", "receiver_phone"):
-        with pytest.raises(ValidationError, match="field-policy logical projection"):
+        with pytest.raises(
+            ValidationError,
+            match="canonical semantic key|field-policy logical projection",
+        ):
             _output(
                 verified_snapshot=snapshot,
                 verified_data_views=(
