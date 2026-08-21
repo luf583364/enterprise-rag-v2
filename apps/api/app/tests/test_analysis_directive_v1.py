@@ -1,12 +1,14 @@
 from __future__ import annotations
 
+import pytest
+
 from app.application.analysis_directive_service import AnalysisDirectiveService
 from app.application.analysis_directive_state_projector import (
     project_analysis_directive_state,
 )
 from app.application.analysis_shadow_runner import AnalysisShadowRunner
 from app.application.legacy_capability_projector import LegacyCapabilityProjection
-from app.application.route_plan_service import RoutePlanService
+from app.application.route_plan_service import RoutePlanService, RoutePlanningResult
 from app.domain.query_routing.analysis_directive import AnalysisDirective
 from app.tests._analysis_v2_fixtures import (
     comparison_input,
@@ -22,6 +24,98 @@ from app.tests.test_route_plan_fixtures import (
     _proceed,
     _validator,
 )
+
+
+def _monthly_sales_route_plan():
+    base = _planned_proceed().plan
+    goal = base.goals[0].model_copy(
+        update={
+            "domain": "business",
+            "goal_type": "business.descriptive_analysis",
+            "entity_refs": ("sales_order",),
+        }
+    )
+    scope_intent = base.scope.scope_intent.model_copy(
+        update={"time_scope": "2022-06-01/2022-07-31"}
+    )
+    return base.model_copy(
+        update={
+            "goals": (goal,),
+            "scope": base.scope.model_copy(update={"scope_intent": scope_intent}),
+        }
+    )
+
+
+def test_v2_sidecar_builds_only_fixed_singleton_monthly_sales_semantics() -> None:
+    plan = _monthly_sales_route_plan()
+    result = AnalysisDirectiveService().build_v2(plan)
+
+    assert result.decision.outcome == "ready"
+    assert result.directive is not None
+    assert result.directive.resolved_query == plan.query_resolution.effective_query
+    assert result.directive.time_scope == plan.scope.scope_intent.time_scope
+    assert result.directive.goal_refs == (plan.goals[0].goal_id,)
+    assert tuple(value.metric_id for value in result.directive.metric_refs) == (
+        "sales_order_count",
+        "sales_amount_total",
+        "sales_actual_payable_total",
+        "locked_sales_order_count",
+        "locked_sales_amount_total",
+        "locked_sales_actual_payable_total",
+    )
+    assert tuple(value.dimension_id for value in result.directive.dimension_refs) == (
+        "sales_month",
+    )
+    assert result.decision.directive_ref == result.directive.to_ref()
+
+
+def test_v2_sidecar_rejects_comparison_report_and_mixed_goals_without_fallback() -> None:
+    base = _monthly_sales_route_plan()
+    for goal_type in ("business.comparison", "delivery.report_request"):
+        goal = base.goals[0].model_copy(update={"goal_type": goal_type})
+        result = AnalysisDirectiveService().build_v2(base.model_copy(update={"goals": (goal,)}))
+        assert result.decision.outcome == "rejected"
+        assert result.directive is None
+
+    second = base.goals[0].model_copy(update={"goal_id": "goal-2", "ordinal": 2})
+    mixed = AnalysisDirectiveService().build_v2(
+        base.model_copy(update={"goals": (base.goals[0], second)})
+    )
+    assert mixed.decision.outcome == "rejected"
+    assert mixed.directive is None
+
+
+def test_route_planning_result_v2_sidecar_binds_exact_request_goals_time_and_hash() -> None:
+    plan = _monthly_sales_route_plan()
+    sidecar = AnalysisDirectiveService().build_v2(plan)
+    result = RoutePlanningResult(
+        status="planned",
+        plan=plan,
+        analysis_directive_decision_v2=sidecar.decision,
+        analysis_directive_v2=sidecar.directive,
+    )
+    assert result.analysis_directive_v2 == sidecar.directive
+
+    changed_query = plan.query_resolution.model_copy(update={"effective_query": "changed"})
+    changed_time = plan.scope.scope_intent.model_copy(
+        update={"time_scope": "2022-06-01/2022-06-30"}
+    )
+    changed_goal = plan.goals[0].model_copy(update={"goal_id": "goal-changed"})
+    changed_plans = (
+        plan.model_copy(update={"query_resolution": changed_query}),
+        plan.model_copy(
+            update={"scope": plan.scope.model_copy(update={"scope_intent": changed_time})}
+        ),
+        plan.model_copy(update={"goals": (changed_goal,)}),
+    )
+    for changed_plan in changed_plans:
+        with pytest.raises(ValueError, match="request/hash binding"):
+            RoutePlanningResult(
+                status="planned",
+                plan=changed_plan,
+                analysis_directive_decision_v2=sidecar.decision,
+                analysis_directive_v2=sidecar.directive,
+            )
 
 
 def test_routing_builds_a_deterministic_request_local_directive() -> None:
@@ -125,12 +219,83 @@ def test_route_plan_service_flag_adds_an_adjacent_artifact_without_changing_plan
         clock=lambda: NOW,
         analysis_directive_enabled=False,
     ).plan(packet=_packet("governed query", "request-1"), envelope=_env("request-1"))
+    v2_enabled = RoutePlanService(
+        goal_routing=_FakeGoalRouting(_proceed()),
+        validator=_validator(),
+        clarification=None,
+        pending_enabled=False,
+        clock=lambda: NOW,
+        analysis_directive_enabled=False,
+        analysis_directive_v2_enabled=True,
+    ).plan(packet=_packet("governed query", "request-1"), envelope=_env("request-1"))
 
     assert enabled.plan == disabled.plan
+    assert v2_enabled.plan == disabled.plan
     assert enabled.analysis_directive is not None
     assert enabled.analysis_directive_decision is not None
+    assert enabled.analysis_directive_decision_v2 is None
+    assert enabled.analysis_directive_v2 is None
     assert disabled.analysis_directive is None
     assert disabled.analysis_directive_decision is None
+    assert disabled.analysis_directive_decision_v2 is None
+    assert disabled.analysis_directive_v2 is None
+    assert v2_enabled.analysis_directive is None
+    assert v2_enabled.analysis_directive_decision is None
+    assert v2_enabled.analysis_directive_decision_v2 is not None
+    assert v2_enabled.analysis_directive_decision_v2.outcome == "rejected"
+    assert v2_enabled.analysis_directive_v2 is None
+
+
+def test_route_plan_service_explicit_v2_flag_can_emit_ready_sales_sidecar() -> None:
+    routed = _proceed()
+    time_scope = "2022-06-01/2022-07-31"
+    requirement = (
+        routed.goals[0]
+        .evidence_requirements[0]
+        .model_copy(update={"evidence_kind": "aggregate_metric", "time_scope": time_scope})
+    )
+    goal = routed.goals[0].model_copy(
+        update={
+            "domain": "business",
+            "goal_type": "business.descriptive_analysis",
+            "entity_refs": ("sales_order",),
+            "resolved_slot_refs": (f"slot:time_scope:{time_scope}",),
+            "evidence_requirements": (requirement,),
+        }
+    )
+    grant = routed.grant.model_copy(
+        update={
+            "workspace": "business",
+            "requested_goal_types": ("business.descriptive_analysis",),
+            "authorized_goal_types": ("business.descriptive_analysis",),
+            "authorized_capability_ids": ("descriptive_analytics",),
+            "authorized_source_ids": ("or-sales-operational",),
+            "row_policy_refs": ("row-policy:p0-sales",),
+            "field_policy_refs": ("field-policy:p0-sales",),
+        }
+    )
+    business = routed.model_copy(
+        update={
+            "goals": (goal,),
+            "grant": grant,
+            "scope_intent": routed.scope_intent.model_copy(update={"time_scope": time_scope}),
+        }
+    )
+    result = RoutePlanService(
+        goal_routing=_FakeGoalRouting(business),
+        validator=_validator(),
+        clarification=None,
+        pending_enabled=False,
+        clock=lambda: NOW,
+        analysis_directive_v2_enabled=True,
+    ).plan(packet=_packet("governed query", "request-1"), envelope=_env("request-1"))
+
+    assert result.analysis_directive is None
+    assert result.analysis_directive_decision is None
+    assert result.analysis_directive_decision_v2 is not None
+    assert result.analysis_directive_decision_v2.outcome == "ready"
+    assert result.analysis_directive_v2 is not None
+    assert result.analysis_directive_v2.time_scope == time_scope
 
 
 def test_state_projection_contains_only_ref_hash_counts_and_reasons() -> None:

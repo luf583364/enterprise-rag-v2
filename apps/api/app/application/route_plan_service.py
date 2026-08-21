@@ -9,7 +9,10 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, model_validator
 
-from app.application.analysis_directive_service import AnalysisDirectiveService
+from app.application.analysis_directive_service import (
+    AnalysisDirectiveService,
+    validate_analysis_directive_v2_sidecar,
+)
 from app.application.goal_routing_service import GoalRoutingResult, GoalRoutingService
 from app.application.route_clarification_service import (
     IssuedPendingRouteState,
@@ -21,6 +24,10 @@ from app.domain.observability.lineage import LineageProjection, TraceLineageReco
 from app.domain.query_routing.analysis_directive import (
     AnalysisDirective,
     AnalysisDirectiveDecision,
+)
+from app.domain.query_routing.analysis_directive_v2 import (
+    AnalysisDirectiveDecisionV2,
+    AnalysisDirectiveV2,
 )
 from app.domain.query_routing.hashing import canonical_sha256
 from app.domain.query_routing.pending_state import (
@@ -53,6 +60,8 @@ class RoutePlanningResult(BaseModel):
     pending_state: PendingRouteState | None = None
     analysis_directive_decision: AnalysisDirectiveDecision | None = None
     analysis_directive: AnalysisDirective | None = None
+    analysis_directive_decision_v2: AnalysisDirectiveDecisionV2 | None = None
+    analysis_directive_v2: AnalysisDirectiveV2 | None = None
     reason_codes: tuple[str, ...] = ()
 
     @model_validator(mode="after")
@@ -60,15 +69,27 @@ class RoutePlanningResult(BaseModel):
         if self.analysis_directive_decision is None:
             if self.analysis_directive is not None:
                 raise ValueError("Analysis Directive requires its Routing decision")
+        else:
+            ready = self.analysis_directive_decision.outcome == "ready"
+            if ready != (self.analysis_directive is not None):
+                raise ValueError("ready Analysis decision must carry its request-local artifact")
+            if (
+                self.analysis_directive is not None
+                and self.analysis_directive_decision.directive_ref
+                != self.analysis_directive.to_ref()
+            ):
+                raise ValueError("Analysis Directive ref/hash mismatch")
+        if self.analysis_directive_decision_v2 is None:
+            if self.analysis_directive_v2 is not None:
+                raise ValueError("V2 Analysis Directive requires its Routing decision")
             return self
-        ready = self.analysis_directive_decision.outcome == "ready"
-        if ready != (self.analysis_directive is not None):
-            raise ValueError("ready Analysis decision must carry its request-local artifact")
-        if (
-            self.analysis_directive is not None
-            and self.analysis_directive_decision.directive_ref != self.analysis_directive.to_ref()
-        ):
-            raise ValueError("Analysis Directive ref/hash mismatch")
+        if self.plan is None:
+            raise ValueError("V2 Analysis sidecar requires its request-local RoutePlan")
+        validate_analysis_directive_v2_sidecar(
+            self.plan,
+            self.analysis_directive_decision_v2,
+            self.analysis_directive_v2,
+        )
         return self
 
 
@@ -84,6 +105,7 @@ class RoutePlanService:
         pending_enabled: bool,
         clock: Callable[[], datetime],
         analysis_directive_enabled: bool = False,
+        analysis_directive_v2_enabled: bool = False,
         analysis_directive_service: AnalysisDirectiveService | None = None,
     ) -> None:
         self._goal_routing = goal_routing
@@ -92,6 +114,7 @@ class RoutePlanService:
         self._pending_enabled = pending_enabled
         self._clock = clock
         self._analysis_directive_enabled = analysis_directive_enabled
+        self._analysis_directive_v2_enabled = analysis_directive_v2_enabled
         self._analysis_directive = analysis_directive_service or AnalysisDirectiveService()
 
     def plan(
@@ -349,6 +372,11 @@ class RoutePlanService:
         directive_result = (
             self._analysis_directive.build(validated) if self._analysis_directive_enabled else None
         )
+        directive_result_v2 = (
+            self._analysis_directive.build_v2(validated)
+            if self._analysis_directive_v2_enabled
+            else None
+        )
         if lineage is not None:
             plan_hash = canonical_sha256(validated)
             lineage.record(
@@ -372,6 +400,12 @@ class RoutePlanService:
             ),
             analysis_directive=(
                 directive_result.directive if directive_result is not None else None
+            ),
+            analysis_directive_decision_v2=(
+                directive_result_v2.decision if directive_result_v2 is not None else None
+            ),
+            analysis_directive_v2=(
+                directive_result_v2.directive if directive_result_v2 is not None else None
             ),
             reason_codes=tuple(dict.fromkeys(plan.policy_summary.authorization_reason_codes)),
         )

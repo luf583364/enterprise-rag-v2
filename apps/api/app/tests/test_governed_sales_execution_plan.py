@@ -1,0 +1,207 @@
+from __future__ import annotations
+
+from datetime import date, datetime
+
+import pytest
+
+from app.application.analysis_directive_service import AnalysisDirectiveService
+from app.application.governed_monthly_sales_execution import (
+    compile_governed_monthly_sales_execution,
+)
+from app.application.governed_sales_execution_plan import (
+    ANALYTICS_OBSERVATION_EVIDENCE_KIND,
+    _business_date,
+    compile_governed_sales_execution_plan,
+    route_time_scope_to_execution_bounds,
+)
+from app.domain.agent_run.governed_analytics_policy import P0_SALES_METRIC_IDS
+from app.domain.db.catalog import (
+    P0_SALES_MONTHLY_QUERY_ID,
+    build_p0_sales_analytics_catalog,
+)
+from app.tests.test_governed_monthly_sales_execution import _compiled
+from app.tests.test_route_plan_cutover import _planned_proceed
+
+
+def _route_plan(execution_input, *, time_scope: str = "2022-06-01/2022-07-31"):
+    base = _planned_proceed().plan
+    grant = execution_input.scope_grant
+    goal = base.goals[0].model_copy(
+        update={
+            "domain": "business",
+            "goal_type": "business.descriptive_analysis",
+            "entity_refs": ("sales_order",),
+        }
+    )
+    request_ref = base.request_ref.model_copy(
+        update={"request_id": grant.request_id, "trace_id": grant.trace_id}
+    )
+    scope_intent = base.scope.scope_intent.model_copy(update={"time_scope": time_scope})
+    scope = base.scope.model_copy(
+        update={
+            "scope_intent": scope_intent,
+            "authorized_scope_grant_ref": grant.to_ref(),
+            "scope_outcome": grant.scope_outcome,
+            "limitation_codes": grant.limitation_codes,
+        }
+    )
+    return base.model_copy(
+        update={
+            "request_ref": request_ref,
+            "goals": (goal,),
+            "scope": scope,
+        }
+    )
+
+
+def _values():
+    base = _compiled()
+    route_plan = _route_plan(base)
+    sidecar = AnalysisDirectiveService().build_v2(route_plan)
+    assert sidecar.directive is not None
+    catalog = build_p0_sales_analytics_catalog(
+        profile=base.data_profile,
+        grant=base.scope_grant,
+    )
+    execution_input = compile_governed_monthly_sales_execution(
+        execution_input_id="execution-input:routing-p0-sales",
+        catalog=catalog,
+        query_id=P0_SALES_MONTHLY_QUERY_ID,
+        grant=base.scope_grant,
+        analysis_directive=sidecar.directive,
+        data_profile=base.data_profile,
+        source_binding=base.source_binding,
+        data_quality_gate=base.data_quality_gate,
+        row_policy=base.row_policy,
+        field_policy=base.field_policy,
+        runtime_lineage=base.runtime_lineage,
+        period_start=date(2022, 6, 1),
+        period_end_exclusive=date(2022, 8, 1),
+    )
+    return route_plan, sidecar, catalog, execution_input
+
+
+def test_compiler_emits_one_closed_node_six_metric_requirements_and_catalog_budget() -> None:
+    route_plan, sidecar, catalog, execution_input = _values()
+    plan = compile_governed_sales_execution_plan(
+        route_plan=route_plan,
+        directive_decision=sidecar.decision,
+        directive=sidecar.directive,
+        execution_input=execution_input,
+        query_spec=execution_input.query_spec,
+        catalog=catalog,
+        anchor_date=execution_input.data_profile.data_as_of.date(),
+    )
+
+    item = catalog.resolve_analytics(P0_SALES_MONTHLY_QUERY_ID)
+    requirements = [f"metric:{value}" for value in P0_SALES_METRIC_IDS]
+    assert plan.shape == "single"
+    assert len(plan.nodes) == 1
+    assert plan.nodes[0].tool_name == "descriptive_analytics"
+    assert plan.nodes[0].capability_id == item.capability_id
+    assert plan.nodes[0].source_ids == (item.authorized_source_id,)
+    assert plan.nodes[0].entity_refs == tuple(
+        sorted(execution_input.scope_grant.authorized_entity_ids)
+    )
+    assert plan.nodes[0].inputs == {}
+    assert plan.nodes[0].requirement_ids == requirements
+    assert plan.required_evidence_ids == requirements
+    assert plan.requirement_types == {
+        value: ANALYTICS_OBSERVATION_EVIDENCE_KIND for value in requirements
+    }
+    assert plan.max_calls == 1
+    assert plan.max_elapsed_ms == item.budget.timeout_ms
+    assert execution_input.query_spec.budget == item.budget
+    assert plan.source_binding_id == execution_input.source_binding.binding_id
+
+
+@pytest.mark.parametrize(
+    ("time_scope", "anchor", "expected"),
+    (
+        ("2022-04-01/2022-06-06", date(2022, 6, 6), (date(2022, 4, 1), date(2022, 7, 1))),
+        ("2022-06-01/2022-07-03", date(2022, 8, 21), (date(2022, 6, 1), date(2022, 8, 1))),
+        ("2021-12-01/2021-12-31", date(2022, 1, 1), (date(2021, 12, 1), date(2022, 1, 1))),
+    ),
+)
+def test_route_time_scope_has_one_deterministic_inclusive_to_half_open_rule(
+    time_scope: str,
+    anchor: date,
+    expected: tuple[date, date],
+) -> None:
+    assert route_time_scope_to_execution_bounds(time_scope, anchor_date=anchor) == expected
+
+
+@pytest.mark.parametrize(
+    ("time_scope", "anchor", "message"),
+    (
+        ("2022-06-02/2022-07-31", date(2022, 8, 21), "month boundary"),
+        ("2022-04-01/2022-06-07", date(2022, 6, 6), "exceeds"),
+        ("2022-07-01/2022-07-01", date(2022, 6, 6), "exceeds"),
+        ("2022-07-01/2022-06-30", date(2022, 8, 21), "ordered"),
+        ("June 2022", date(2022, 8, 21), "inclusive ISO"),
+    ),
+)
+def test_route_time_scope_rejects_unsupported_or_unobserved_ranges(
+    time_scope: str,
+    anchor: date,
+    message: str,
+) -> None:
+    with pytest.raises(ValueError, match=message):
+        route_time_scope_to_execution_bounds(time_scope, anchor_date=anchor)
+
+
+def test_compiler_rejects_wrong_anchor_parameter_range_and_datetime_anchor() -> None:
+    route_plan, sidecar, catalog, execution_input = _values()
+    common = {
+        "route_plan": route_plan,
+        "directive_decision": sidecar.decision,
+        "directive": sidecar.directive,
+        "execution_input": execution_input,
+        "query_spec": execution_input.query_spec,
+        "catalog": catalog,
+    }
+    with pytest.raises(ValueError, match="anchor"):
+        compile_governed_sales_execution_plan(
+            **common,
+            anchor_date=execution_input.data_profile.data_as_of.date().replace(day=20),
+        )
+    with pytest.raises(ValueError, match="anchor"):
+        compile_governed_sales_execution_plan(
+            **common,
+            anchor_date=datetime(2022, 8, 21),
+        )
+
+    mismatched_route = _route_plan(execution_input, time_scope="2022-07-01/2022-07-31")
+    mismatched_sidecar = AnalysisDirectiveService().build_v2(mismatched_route)
+    mismatched_input = compile_governed_monthly_sales_execution(
+        execution_input_id="execution-input:mismatched-time",
+        catalog=catalog,
+        query_id=P0_SALES_MONTHLY_QUERY_ID,
+        grant=execution_input.scope_grant,
+        analysis_directive=mismatched_sidecar.directive,
+        data_profile=execution_input.data_profile,
+        source_binding=execution_input.source_binding,
+        data_quality_gate=execution_input.data_quality_gate,
+        row_policy=execution_input.row_policy,
+        field_policy=execution_input.field_policy,
+        runtime_lineage=execution_input.runtime_lineage,
+        period_start=date(2022, 6, 1),
+        period_end_exclusive=date(2022, 8, 1),
+    )
+    with pytest.raises(ValueError, match="parameters"):
+        compile_governed_sales_execution_plan(
+            route_plan=mismatched_route,
+            directive_decision=mismatched_sidecar.decision,
+            directive=mismatched_sidecar.directive,
+            execution_input=mismatched_input,
+            query_spec=mismatched_input.query_spec,
+            catalog=catalog,
+            anchor_date=mismatched_input.data_profile.data_as_of.date(),
+        )
+
+
+def test_data_profile_anchor_uses_execution_timezone_business_date() -> None:
+    instant = datetime.fromisoformat("2022-06-06T16:30:00+00:00")
+
+    assert _business_date(instant, "Asia/Shanghai") == date(2022, 6, 7)
+    assert _business_date(instant, "UTC") == date(2022, 6, 6)

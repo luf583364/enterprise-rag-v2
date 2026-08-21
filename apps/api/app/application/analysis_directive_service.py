@@ -15,6 +15,16 @@ from app.domain.query_routing.analysis_directive import (
 )
 from app.domain.query_routing.hashing import canonical_sha256
 from app.domain.query_routing.route_plan import RoutePlan
+from app.domain.query_routing.analysis_directive_v2 import (
+    AnalysisDirectiveDecisionV2,
+    AnalysisDirectiveV2,
+    DimensionRefV2,
+    MetricRefV2,
+    StatusPolicyRefV1,
+    TimeRoleRefV2,
+)
+from app.domain.agent_run.governed_analytics_policy import P0_SALES_METRIC_IDS
+from app.domain.analytics.metric_registry import governed_metric_by_id
 
 _GOAL_ANALYSIS_KIND: dict[str, AnalysisKind] = {
     "knowledge.question_answer": "grounded_answer",
@@ -36,6 +46,12 @@ _KIND_PRIORITY: tuple[AnalysisKind, ...] = (
 class AnalysisDirectiveBuildResult:
     decision: AnalysisDirectiveDecision
     directive: AnalysisDirective | None
+
+
+@dataclass(frozen=True)
+class AnalysisDirectiveBuildResultV2:
+    decision: AnalysisDirectiveDecisionV2
+    directive: AnalysisDirectiveV2 | None
 
 
 class AnalysisDirectiveService:
@@ -146,6 +162,62 @@ class AnalysisDirectiveService:
         )
         return AnalysisDirectiveBuildResult(decision=decision, directive=directive)
 
+    def build_v2(self, plan: RoutePlan) -> AnalysisDirectiveBuildResultV2:
+        """Build only the fixed owner-approved P0 monthly-sales sidecar."""
+
+        RoutePlan.model_validate(plan.model_dump())
+        supported = (
+            plan.disposition == "proceed"
+            and len(plan.goals) == 1
+            and plan.goals[0].goal_type == "business.descriptive_analysis"
+        )
+        if not supported:
+            return _terminal_v2(plan, reason="ANALYSIS_DIRECTIVE_V2_ROUTE_UNSUPPORTED")
+        goal = plan.goals[0]
+        directive = AnalysisDirectiveV2(
+            directive_id=_v2_directive_id(plan),
+            analysis_kind="descriptive_analysis",
+            resolved_query=plan.query_resolution.effective_query,
+            goal_refs=(goal.goal_id,),
+            subject_refs=("sales_order",),
+            metric_refs=tuple(
+                MetricRefV2(
+                    metric_id=metric_id,
+                    definition_version=governed_metric_by_id(metric_id).definition_version,
+                )
+                for metric_id in P0_SALES_METRIC_IDS
+            ),
+            dimension_refs=(DimensionRefV2(dimension_id="sales_month", definition_version="v1"),),
+            time_scope=plan.scope.scope_intent.time_scope,
+            time_role_ref=TimeRoleRefV2(
+                time_role_id="sales_order_period",
+                definition_version="v1",
+            ),
+            filter_policy_refs=(
+                StatusPolicyRefV1(
+                    status_policy_id="sales_order_metric_validity",
+                    definition_version="v1",
+                ),
+                StatusPolicyRefV1(
+                    status_policy_id="locked_sales_order_only",
+                    definition_version="v1",
+                ),
+            ),
+            semantic_registry_version="sales-logistics-semantics.v1",
+            requested_output_shapes=("answer", "table"),
+            reason_codes=("ANALYSIS_DIRECTIVE_V2_P0_MONTHLY_SALES_READY",),
+        )
+        decision = AnalysisDirectiveDecisionV2(
+            decision_id=_v2_decision_id(plan, directive),
+            route_plan_id=plan.route_plan_id,
+            route_plan_revision=plan.revision,
+            outcome="ready",
+            directive_ref=directive.to_ref(),
+            reason_codes=("ANALYSIS_DIRECTIVE_V2_P0_MONTHLY_SALES_READY",),
+        )
+        validate_analysis_directive_v2_sidecar(plan, decision, directive)
+        return AnalysisDirectiveBuildResultV2(decision=decision, directive=directive)
+
     def _terminal(
         self,
         plan: RoutePlan,
@@ -185,3 +257,85 @@ def resolve_analysis_output_shapes(
     if analysis_kind in {"comparison", "descriptive_analysis"}:
         return ("answer", "table")
     return ("answer",)
+
+
+def validate_analysis_directive_v2_sidecar(
+    plan: RoutePlan,
+    decision: AnalysisDirectiveDecisionV2,
+    directive: AnalysisDirectiveV2 | None,
+) -> None:
+    """Close a V2 sidecar over its exact request-local RoutePlan."""
+
+    if (decision.outcome == "ready") != (directive is not None):
+        raise ValueError("ready V2 Analysis decision must carry its directive")
+    if (
+        decision.route_plan_id != plan.route_plan_id
+        or decision.route_plan_revision != plan.revision
+    ):
+        raise ValueError("V2 Analysis decision RoutePlan mismatch")
+    if directive is None:
+        if decision.decision_id != _v2_terminal_decision_id(plan, decision.reason_codes[0]):
+            raise ValueError("V2 terminal Analysis decision request binding mismatch")
+        return
+    if decision.directive_ref != directive.to_ref():
+        raise ValueError("V2 Analysis Directive ref/hash mismatch")
+    if directive.directive_id != _v2_directive_id(plan) or decision.decision_id != _v2_decision_id(
+        plan, directive
+    ):
+        raise ValueError("V2 Analysis sidecar request/hash binding mismatch")
+    if (
+        directive.resolved_query != plan.query_resolution.effective_query
+        or directive.time_scope != plan.scope.scope_intent.time_scope
+        or directive.goal_refs != tuple(goal.goal_id for goal in plan.goals)
+    ):
+        raise ValueError("V2 Analysis sidecar query/goal/time binding mismatch")
+
+
+def _terminal_v2(plan: RoutePlan, *, reason: str) -> AnalysisDirectiveBuildResultV2:
+    return AnalysisDirectiveBuildResultV2(
+        decision=AnalysisDirectiveDecisionV2(
+            decision_id=_v2_terminal_decision_id(plan, reason),
+            route_plan_id=plan.route_plan_id,
+            route_plan_revision=plan.revision,
+            outcome="rejected",
+            reason_codes=(reason,),
+        ),
+        directive=None,
+    )
+
+
+def _v2_directive_id(plan: RoutePlan) -> str:
+    fingerprint = canonical_sha256(
+        {
+            "route_plan_hash": canonical_sha256(plan),
+            "request_ref": plan.request_ref.model_dump(mode="json"),
+            "goal_refs": tuple(goal.goal_id for goal in plan.goals),
+            "resolved_query": plan.query_resolution.effective_query,
+            "time_scope": plan.scope.scope_intent.time_scope,
+            "template": "p0-monthly-sales.v1",
+        }
+    )
+    return f"analysis-directive-v2:{fingerprint[:24]}"
+
+
+def _v2_decision_id(plan: RoutePlan, directive: AnalysisDirectiveV2) -> str:
+    fingerprint = canonical_sha256(
+        {
+            "route_plan_hash": canonical_sha256(plan),
+            "directive_ref": directive.to_ref().model_dump(mode="json"),
+            "outcome": "ready",
+        }
+    )
+    return f"analysis-directive-decision-v2:{fingerprint[:24]}"
+
+
+def _v2_terminal_decision_id(plan: RoutePlan, reason: str) -> str:
+    fingerprint = canonical_sha256(
+        {
+            "route_plan_hash": canonical_sha256(plan),
+            "request_ref": plan.request_ref.model_dump(mode="json"),
+            "outcome": "rejected",
+            "reason": reason,
+        }
+    )
+    return f"analysis-directive-decision-v2:{fingerprint[:24]}"
