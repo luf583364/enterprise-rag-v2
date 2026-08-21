@@ -311,9 +311,11 @@ ADR 被接受后，第一切片仅实现：
 ```text
 goal: business.descriptive_analysis
 source: DISSUSER.OR_ORDER
-metrics: sales_amount_total, sales_actual_payable_total, sales_order_count
+metrics: sales_order_count, sales_amount_total, sales_actual_payable_total,
+         locked_sales_order_count, locked_sales_amount_total,
+         locked_sales_actual_payable_total
 dimension: month (sales_order_period)
-states: 4, 5; state 7 可作为独立观察但不计默认指标
+states: 4, 5 进入默认三指标；state 7 只进入三个 locked_* 独立指标，绝不计入默认指标
 dedupe: source_order_id = ORDERID
 surface: AnswerView metric grid + time table/chart + limitations + citations
 ```
@@ -437,7 +439,8 @@ Owner 于 2026-08-21 接受以下事项：
 2. Execution 内部名称为 `GovernedAnalyticsQuerySpecV1`，且它不是新的顶层业务计划；
 3. 新增稳定 `VersionedArtifactRefV1` / `RuntimeLineageRefV1`，并让直接受影响的 ToolResult、Evidence、
    Verified Analysis、AnalysisOutput、Delivery、AnswerView 和 ReportSnapshot 按依赖闭包显式发布新版本；
-4. 第一切片仅做 OR_ORDER 订单头三指标与月度视图；
+4. 第一切片仅做 OR_ORDER 订单头六指标与月度视图：状态 4/5 的默认三指标，
+   加状态 7 的三个 `locked_*` 独立指标；两组指标不得互相污染；
 5. 币种未知时必须显式 limitation，不能默认 CNY；
 6. `FF_V2_SALES_LOGISTICS_ANALYTICS_V1` 默认关闭，新路径失败不跨 profile fallback；
 7. 原定由 Claude Code 生成的 DA-2 DTO/service boundary skeleton，因 Claude Code 停工，改由 Codex
