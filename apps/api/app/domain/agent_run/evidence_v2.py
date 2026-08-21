@@ -551,10 +551,13 @@ class GovernedEvidenceBundleV2(ContractModel):
                     raise ValueError("matching Evidence item violates semantic closure")
                 if evidence_id in coverage.mismatched_item_ids and matches:
                     raise ValueError("mismatched Evidence item actually satisfies semantics")
+                # Envelope warnings/limitations describe the governed tool call as a
+                # whole (for example, unavailable policy audit counts).  They remain
+                # sealed on the candidate, but cannot classify every metric-period
+                # observation as limited.  Evidence eligibility is deliberately
+                # narrower: admission findings plus the observation's own codes.
                 limited = bool(
-                    item.candidate.warning_codes
-                    or item.candidate.limitation_codes
-                    or item.admission_limitation_codes
+                    item.admission_limitation_codes
                     or item.candidate.content.observation.limitation_codes
                 )
                 if evidence_id in coverage.qualified_item_ids and limited:

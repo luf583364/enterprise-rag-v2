@@ -442,6 +442,65 @@ def test_sufficient_outcome_requires_covered_semantic_closure() -> None:
     assert decision.outcome == "sufficient"
 
 
+def test_envelope_governance_codes_do_not_limit_a_clean_observation() -> None:
+    observation = _raw_observation(limitation_codes=())
+    payload = AnalyticsDataViewPayloadV1.create(
+        resolved_query_specs=(_query_spec(),),
+        semantic_closures=(_semantic_closure(),),
+        data_view_id="sales-count-view-with-envelope-governance-codes",
+        observations=(observation,),
+        row_count=2,
+    )
+    envelope = _result(
+        payload,
+        requirement_bindings=(
+            RequirementBinding(
+                requirement_id="sales-total-required",
+                evidence_kind="analytics_observation",
+                subject_refs=("sales-order",),
+            ),
+        ),
+        warning_codes=("POLICY_AUDIT_WARNING",),
+        limitation_codes=("ENVELOPE_GOVERNANCE_LIMITATION",),
+    )
+    batch = _batch(envelope)
+    candidate = EvidenceCandidateV2.from_execution(
+        batch=batch,
+        envelope=envelope,
+        observation_id="obs-total",
+        query_spec=_query_spec(),
+        requirement_id="sales-total-required",
+        candidate_id="candidate-clean-observation",
+    )
+    qualified_item = _item(candidate).model_copy(update={"admission_limitation_codes": ()})
+    coverage = _coverage(
+        status="covered",
+        qualified_item_ids=("evidence-sales-total",),
+        limited_item_ids=(),
+        reason_codes=("EVIDENCE_COVERED",),
+    )
+
+    bundle = GovernedEvidenceBundleV2(
+        bundle_id="bundle-clean-observation",
+        execution_batch=batch,
+        execution_batch_ref=candidate.batch_ref,
+        execution_envelope_hashes=(envelope.envelope_hash,),
+        request_ref=batch.request_ref,
+        plan_ref=batch.plan_ref,
+        scope_grant_ref=batch.scope_grant_ref,
+        runtime_lineage_ref=batch.runtime_lineage_ref,
+        directive_ref=_directive_ref(),
+        query_specs=(_query_spec(),),
+        items=(qualified_item,),
+        requirement_coverage=(coverage,),
+        built_at=NOW,
+    )
+
+    assert candidate.warning_codes == envelope.warning_codes
+    assert candidate.limitation_codes == envelope.limitation_codes
+    assert bundle.requirement_coverage[0].status == "covered"
+
+
 def _citation_catalog() -> EvidenceCitationCatalogV2:
     bundle = _bundle()
     return EvidenceCitationCatalogV2.create(

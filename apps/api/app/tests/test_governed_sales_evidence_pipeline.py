@@ -1,12 +1,13 @@
 from __future__ import annotations
 
-from datetime import timedelta
+from datetime import date, timedelta
 from decimal import Decimal
 
 import pytest
 from pydantic import ValidationError
 
 from app.application.governed_monthly_sales_execution import (
+    PARTIAL_PERIOD_DATA_AS_OF,
     GovernedMonthlySalesAggregateRowV1,
     GovernedMonthlySalesExecutionInputV1,
     map_monthly_sales_rows_to_data_view,
@@ -134,9 +135,24 @@ def _payload(
     *,
     rows: tuple[GovernedMonthlySalesAggregateRowV1, ...] | None = None,
 ) -> AnalyticsDataViewPayloadV1:
+    if rows is None:
+        parameters = {
+            item.parameter_name: item.value for item in compiled.parameter_bindings.parameters
+        }
+        period_end_exclusive = parameters["period_end_exclusive"]
+        current = parameters["period_start"]
+        generated_rows: list[GovernedMonthlySalesAggregateRowV1] = []
+        while current < period_end_exclusive:
+            generated_rows.append(_row(period_month=current))
+            current = date(
+                current.year + (1 if current.month == 12 else 0),
+                1 if current.month == 12 else current.month + 1,
+                1,
+            )
+        rows = tuple(generated_rows)
     return map_monthly_sales_rows_to_data_view(
         execution_input=compiled,
-        rows=rows or (_row(),),
+        rows=rows,
         data_view_id="data-view:p0-sales-evidence",
         source_provenance_hash=provenance.provenance_hash,
     )
@@ -149,6 +165,8 @@ def _batch(
     payload: AnalyticsDataViewPayloadV1 | None = None,
     runtime: RuntimeLineageRefV1 | None = None,
     requirements: tuple[str, ...] | None = None,
+    warning_codes: tuple[str, ...] = (),
+    limitation_codes: tuple[str, ...] = (),
 ) -> tuple[GovernedMonthlySalesExecutionInputV1, ExecutionPlan, ExecutionResultBatchV2]:
     compiled = compiled or _compiled()
     plan = plan or _plan(compiled)
@@ -210,6 +228,8 @@ def _batch(
         freshness=Freshness(status="known", data_as_of=compiled.data_profile.data_as_of),
         payload_descriptor=describe_inline_payload_v2(payload),
         payload=payload,
+        warning_codes=warning_codes,
+        limitation_codes=limitation_codes,
         execution_metrics=ExecutionMetrics(
             started_at=NOW + timedelta(seconds=10),
             completed_at=NOW + timedelta(seconds=30),
@@ -310,11 +330,208 @@ def test_pipeline_preserves_six_observations_and_builds_limited_closed_handoff()
     )
     assert all(item.required_distinct_items == 2 for item in coverage.values())
     assert all(len(item.matching_item_ids) == 2 for item in coverage.values())
+    assert all(item.required_period_start == date(2022, 6, 1) for item in coverage.values())
+    assert all(item.required_period_end == date(2022, 7, 31) for item in coverage.values())
     assert result.sufficiency_decision.outcome == "stop_with_limitations"
     assert result.analysis_input.handoff_mode == "limited"
     assert result.analysis_input.limitations == (SOURCE_CURRENCY_UNCONFIRMED_LIMITATION,)
     assert len(result.citation_catalog.citations) == 12
     assert result.citation_catalog.bundle_ref == result.evidence_bundle.to_ref()
+
+
+def test_partial_cutoff_partitions_qualified_and_limited_months_per_metric() -> None:
+    compiled = _compiled(data_as_of=NOW.replace(year=2022, month=7, day=6))
+    provenance = _provenance(compiled)
+    payload = _payload(
+        compiled,
+        provenance,
+        rows=(_row(), _row(period_month=_row().period_month.replace(month=7))),
+    )
+    compiled, plan, batch = _batch(compiled=compiled, payload=payload)
+
+    result = _run(compiled, plan, batch)
+
+    coverage = {item.metric_id: item for item in result.evidence_bundle.requirement_coverage}
+    june_suffix = ":2022-06"
+    july_suffix = ":2022-07"
+    for metric_id in set(P0_SALES_METRIC_IDS) - AMOUNT_METRICS:
+        item = coverage[metric_id]
+        assert item.status == "limited"
+        assert len(item.qualified_item_ids) == 1
+        assert item.qualified_item_ids[0].endswith(june_suffix)
+        assert len(item.limited_item_ids) == 1
+        assert item.limited_item_ids[0].endswith(july_suffix)
+        assert item.reason_codes == (PARTIAL_PERIOD_DATA_AS_OF,)
+    for metric_id in AMOUNT_METRICS:
+        item = coverage[metric_id]
+        assert item.status == "limited"
+        assert item.qualified_item_ids == ()
+        assert len(item.limited_item_ids) == 2
+        assert item.reason_codes == (
+            PARTIAL_PERIOD_DATA_AS_OF,
+            SOURCE_CURRENCY_UNCONFIRMED_LIMITATION,
+        )
+    assert result.sufficiency_decision.unresolved_requirement_ids == _requirements()
+    assert result.sufficiency_decision.reason_codes == (
+        PARTIAL_PERIOD_DATA_AS_OF,
+        SOURCE_CURRENCY_UNCONFIRMED_LIMITATION,
+    )
+    assert result.analysis_input.limitations == result.sufficiency_decision.reason_codes
+
+
+def test_request_containing_only_complete_month_does_not_invent_partial_limitation() -> None:
+    compiled = _compiled(
+        data_as_of=NOW.replace(year=2022, month=7, day=6),
+        period_end_exclusive=_row().period_month.replace(month=7),
+    )
+    compiled, plan, batch = _batch(compiled=compiled)
+
+    result = _run(compiled, plan, batch)
+
+    coverage = {item.metric_id: item for item in result.evidence_bundle.requirement_coverage}
+    assert all(
+        coverage[metric_id].status == "covered"
+        for metric_id in set(P0_SALES_METRIC_IDS) - AMOUNT_METRICS
+    )
+    assert all(coverage[metric_id].status == "limited" for metric_id in AMOUNT_METRICS)
+    assert PARTIAL_PERIOD_DATA_AS_OF not in result.sufficiency_decision.reason_codes
+    assert result.analysis_input.limitations == (SOURCE_CURRENCY_UNCONFIRMED_LIMITATION,)
+
+
+def test_envelope_governance_codes_are_preserved_without_polluting_count_coverage() -> None:
+    compiled, plan, batch = _batch(
+        warning_codes=("POLICY_AUDIT_WARNING",),
+        limitation_codes=(
+            "POLICY_FILTER_COUNTS_UNAVAILABLE",
+            SOURCE_CURRENCY_UNCONFIRMED_LIMITATION,
+        ),
+    )
+
+    result = _run(compiled, plan, batch)
+
+    coverage = {item.metric_id: item for item in result.evidence_bundle.requirement_coverage}
+    assert coverage["sales_order_count"].status == "covered"
+    assert coverage["sales_order_count"].limited_item_ids == ()
+    assert coverage["locked_sales_order_count"].status == "covered"
+    assert all(coverage[metric_id].status == "limited" for metric_id in AMOUNT_METRICS)
+    count_item = next(
+        item
+        for item in result.evidence_bundle.items
+        if item.candidate.content.observation.metric_id == "sales_order_count"
+    )
+    assert count_item.candidate.content.observation.limitation_codes == ()
+    assert count_item.candidate.warning_codes == ("POLICY_AUDIT_WARNING",)
+    assert count_item.candidate.limitation_codes == (
+        "POLICY_FILTER_COUNTS_UNAVAILABLE",
+        SOURCE_CURRENCY_UNCONFIRMED_LIMITATION,
+    )
+    assert result.sufficiency_decision.reason_codes == (SOURCE_CURRENCY_UNCONFIRMED_LIMITATION,)
+    assert result.analysis_input.limitations == (
+        "POLICY_AUDIT_WARNING",
+        "POLICY_FILTER_COUNTS_UNAVAILABLE",
+        SOURCE_CURRENCY_UNCONFIRMED_LIMITATION,
+    )
+
+
+@pytest.mark.parametrize("missing_month", (6, 7, 8))
+def test_pipeline_rejects_missing_requested_first_middle_or_last_month(
+    missing_month: int,
+) -> None:
+    compiled = _compiled(period_end_exclusive=date(2022, 9, 1))
+    provenance = _provenance(compiled)
+    payload = _payload(
+        compiled,
+        provenance,
+        rows=tuple(
+            _row(period_month=date(2022, month, 1)) for month in (6, 7, 8) if month != missing_month
+        ),
+    )
+    compiled, plan, batch = _batch(compiled=compiled, payload=payload)
+
+    with pytest.raises(ValueError, match="governed request month count"):
+        _run(compiled, plan, batch)
+
+
+def test_pipeline_rejects_extra_month_even_when_it_has_all_six_metrics() -> None:
+    compiled = _compiled(period_end_exclusive=date(2022, 9, 1))
+    provenance = _provenance(compiled)
+    payload = _payload(
+        compiled,
+        provenance,
+        rows=tuple(_row(period_month=date(2022, month, 1)) for month in (6, 7, 8)),
+    )
+    august = tuple(item for item in payload.observations if item.period_start == date(2022, 8, 1))
+    september = tuple(
+        item.model_copy(
+            update={
+                "observation_id": f"{item.observation_id}:extra-september",
+                "period_start": date(2022, 9, 1),
+                "period_end": date(2022, 9, 30),
+                "dimension_coordinates": (
+                    item.dimension_coordinates[0].model_copy(
+                        update={"coordinate_value": "2022-09"}
+                    ),
+                ),
+            }
+        )
+        for item in august
+    )
+    extra_payload = AnalyticsDataViewPayloadV1.create(
+        resolved_query_specs=(compiled.query_spec,),
+        semantic_closures=(compiled.semantic_closure,),
+        data_view_id="data-view:extra-request-month",
+        observations=(*payload.observations, *september),
+        row_count=4,
+    )
+    compiled, plan, batch = _batch(compiled=compiled, payload=extra_payload)
+
+    with pytest.raises(ValueError, match="governed request month count|exactly match"):
+        _run(compiled, plan, batch)
+
+
+def test_pipeline_rejects_request_exceeding_120_month_evidence_bound() -> None:
+    compiled = _compiled(period_end_exclusive=date(2032, 7, 1))
+    compiled, plan, batch = _batch(compiled=compiled)
+
+    with pytest.raises(ValueError, match="120-month Evidence bound"):
+        _run(compiled, plan, batch)
+
+
+@pytest.mark.parametrize("tamper", ("drop_partial", "invent_partial"))
+def test_pipeline_rejects_dropped_or_invented_partial_period_limitation(tamper: str) -> None:
+    cutoff = (
+        NOW.replace(year=2022, month=7, day=6)
+        if tamper == "drop_partial"
+        else NOW.replace(year=2022, month=8, day=21)
+    )
+    compiled = _compiled(data_as_of=cutoff)
+    provenance = _provenance(compiled)
+    payload = _payload(
+        compiled,
+        provenance,
+        rows=(_row(), _row(period_month=_row().period_month.replace(month=7))),
+    )
+    observations = list(payload.observations)
+    target_index = next(
+        index
+        for index, item in enumerate(observations)
+        if item.metric_id == "sales_order_count" and item.period_start.month == 7
+    )
+    expected = () if tamper == "drop_partial" else (PARTIAL_PERIOD_DATA_AS_OF,)
+    observations[target_index] = observations[target_index].model_copy(
+        update={"limitation_codes": expected}
+    )
+    resealed_payload = AnalyticsDataViewPayloadV1.create(
+        resolved_query_specs=(compiled.query_spec,),
+        semantic_closures=(compiled.semantic_closure,),
+        data_view_id=f"data-view:{tamper}",
+        observations=tuple(observations),
+        row_count=payload.row_count,
+    )
+    compiled, plan, batch = _batch(compiled=compiled, payload=resealed_payload)
+
+    with pytest.raises(ValueError, match="limitations do not match"):
+        _run(compiled, plan, batch)
 
 
 @pytest.mark.parametrize("shape", ["missing", "duplicate", "extra", "wrong_coordinate"])

@@ -7,6 +7,7 @@ import pytest
 from pydantic import ValidationError
 
 from app.application.governed_monthly_sales_execution import (
+    PARTIAL_PERIOD_DATA_AS_OF,
     GovernedMonthlySalesAggregateRowV1,
     GovernedMonthlySalesExecutionInputV1,
     compile_governed_monthly_sales_execution,
@@ -181,8 +182,13 @@ def _directive() -> AnalysisDirectiveV2:
     )
 
 
-def _compiled() -> GovernedMonthlySalesExecutionInputV1:
-    profile = _profile()
+def _compiled(
+    *,
+    data_as_of: datetime | None = None,
+    period_start: date = date(2022, 6, 1),
+    period_end_exclusive: date = date(2022, 8, 1),
+) -> GovernedMonthlySalesExecutionInputV1:
+    profile = _profile(**({"data_as_of": data_as_of} if data_as_of is not None else {}))
     grant = _grant(profile)
     binding = P0_OR_ORDER_SOURCE_BINDING_TEMPLATE_V2.publish(
         profile=profile,
@@ -223,8 +229,8 @@ def _compiled() -> GovernedMonthlySalesExecutionInputV1:
         row_policy=row_policy,
         field_policy=field_policy,
         runtime_lineage=runtime,
-        period_start=date(2022, 6, 1),
-        period_end_exclusive=date(2022, 8, 1),
+        period_start=period_start,
+        period_end_exclusive=period_end_exclusive,
     )
 
 
@@ -305,6 +311,48 @@ def test_mapper_emits_six_decimal_observations_and_keeps_status_7_separate() -> 
         source_provenance_hash="b" * 64,
     )
     assert len(from_mapping.observations) == 6
+
+
+def test_mapper_marks_only_months_beyond_business_timezone_cutoff_as_partial() -> None:
+    compiled = _compiled(data_as_of=datetime(2022, 7, 6, 15, 30, tzinfo=UTC))
+    payload = map_monthly_sales_rows_to_data_view(
+        execution_input=compiled,
+        rows=(
+            _row(),
+            _row(period_month=date(2022, 7, 1)),
+        ),
+        data_view_id="monthly-sales-partial-cutoff",
+        source_provenance_hash="c" * 64,
+    )
+    by_month_metric = {
+        (item.period_start, item.metric_id): item.limitation_codes for item in payload.observations
+    }
+
+    assert by_month_metric[(date(2022, 6, 1), "sales_order_count")] == ()
+    assert by_month_metric[(date(2022, 7, 1), "sales_order_count")] == (PARTIAL_PERIOD_DATA_AS_OF,)
+    assert by_month_metric[(date(2022, 6, 1), "sales_amount_total")] == (
+        SOURCE_CURRENCY_UNCONFIRMED_LIMITATION,
+    )
+    assert by_month_metric[(date(2022, 7, 1), "sales_amount_total")] == (
+        SOURCE_CURRENCY_UNCONFIRMED_LIMITATION,
+        PARTIAL_PERIOD_DATA_AS_OF,
+    )
+
+    asia_month_end = _compiled(
+        data_as_of=datetime(2022, 7, 30, 16, 30, tzinfo=UTC),
+    )
+    complete_in_business_timezone = map_monthly_sales_rows_to_data_view(
+        execution_input=asia_month_end,
+        rows=(_row(period_month=date(2022, 7, 1)),),
+        data_view_id="monthly-sales-business-timezone-cutoff",
+        source_provenance_hash="d" * 64,
+    )
+    count = next(
+        item
+        for item in complete_in_business_timezone.observations
+        if item.metric_id == "sales_order_count"
+    )
+    assert count.limitation_codes == ()
 
 
 @pytest.mark.parametrize("value", (1.5, 1, "1.5", True))

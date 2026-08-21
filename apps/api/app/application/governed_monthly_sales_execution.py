@@ -12,6 +12,7 @@ from collections.abc import Iterable, Mapping
 from datetime import date, datetime
 from decimal import Decimal
 from typing import Literal
+from zoneinfo import ZoneInfo
 
 from pydantic import Field, field_validator, model_validator
 
@@ -70,6 +71,7 @@ from app.domain.query_routing.query_envelope import ContractId, ContractModel
 from app.domain.query_routing.scope_grant import AuthorizedScopeGrant
 
 P0_MONTHLY_SALES_TIMEZONE = "Asia/Shanghai"
+PARTIAL_PERIOD_DATA_AS_OF = "PARTIAL_PERIOD_DATA_AS_OF"
 
 
 class GovernedMonthlySalesAggregateRowV1(ContractModel):
@@ -505,6 +507,9 @@ def map_monthly_sales_rows_to_data_view(
         raise ValueError("monthly sales row falls outside governed parameter bounds")
 
     metrics = {item.metric_id: item for item in resolved_input.semantic_closure.metric_definitions}
+    data_as_of_date = resolved_input.data_profile.data_as_of.astimezone(
+        ZoneInfo(resolved_input.timezone)
+    ).date()
     observations: list[AnalyticsObservationV1] = []
     for row in sorted(materialized, key=lambda value: value.period_month):
         period_end = date(
@@ -515,6 +520,9 @@ def map_monthly_sales_rows_to_data_view(
         for metric_ref in resolved_input.query_spec.metric_refs:
             metric = metrics[metric_ref.metric_id]
             value = getattr(row, metric_ref.metric_id)
+            limitation_codes = metric.limitation_codes
+            if period_end > data_as_of_date:
+                limitation_codes = (*limitation_codes, PARTIAL_PERIOD_DATA_AS_OF)
             observations.append(
                 AnalyticsObservationV1(
                     observation_id=(
@@ -549,7 +557,7 @@ def map_monthly_sales_rows_to_data_view(
                     filter_policy_refs=metric.status_policy_refs,
                     source_query_ref=resolved_input.query_spec.to_ref(),
                     source_provenance_refs=(source_provenance_hash,),
-                    limitation_codes=metric.limitation_codes,
+                    limitation_codes=limitation_codes,
                 )
             )
     return AnalyticsDataViewPayloadV1.create(
@@ -581,6 +589,7 @@ def _result_schema_ref(query_id: str, query_version: str) -> VersionedArtifactRe
 __all__ = [
     "P0_MONTHLY_SALES_RESULT_SCHEMA_VERSION",
     "P0_MONTHLY_SALES_TIMEZONE",
+    "PARTIAL_PERIOD_DATA_AS_OF",
     "GovernedMonthlySalesAggregateRowV1",
     "GovernedMonthlySalesExecutionInputV1",
     "compile_governed_monthly_sales_execution",

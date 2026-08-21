@@ -20,9 +20,27 @@ from app.application.governed_monthly_sales_tool import (
     GovernedMonthlySalesToolV2,
 )
 from app.domain.agent_run.budget import ExecutionCancellation
+from app.domain.agent_run.evidence_v2 import (
+    EvidenceCandidateV2,
+    GovernedEvidenceBundleV2,
+    GovernedEvidenceItemV2,
+    RequirementCoverageV2,
+)
 from app.domain.agent_run.execution_plan import ExecutionNode, ExecutionPlan
-from app.domain.agent_run.execution_result import RequestRef, RuntimeRef
-from app.domain.agent_run.execution_result_v2 import AnalyticsDataViewPayloadV1
+from app.domain.agent_run.execution_result import (
+    BudgetUsage,
+    DependencySummary,
+    RequestRef,
+    RuntimeRef,
+)
+from app.domain.agent_run.execution_result_v2 import (
+    AnalyticsDataViewPayloadV1,
+    ExecutionResultBatchV2,
+    ToolResultEnvelopeV2,
+    derive_batch_status_v2,
+    summarize_content_v2,
+    summarize_failures_v2,
+)
 from app.domain.db.catalog import QueryCatalog, build_p0_sales_analytics_catalog
 from app.domain.db.sql_builder import SqlQuery
 from app.tests.test_governed_monthly_sales_execution import NOW, _compiled, _row
@@ -158,6 +176,38 @@ async def _execute(
     return tool, result
 
 
+def _batch_from_tool_result(envelope: ToolResultEnvelopeV2) -> ExecutionResultBatchV2:
+    results = (envelope,)
+    return ExecutionResultBatchV2(
+        batch_id="batch:real-governed-monthly-sales-tool",
+        idempotency_key="batch:real-governed-monthly-sales-tool",
+        request_ref=envelope.request_ref,
+        plan_ref=envelope.plan_ref,
+        scope_grant_ref=envelope.scope_grant_ref,
+        runtime_lineage_ref=envelope.runtime_lineage_ref,
+        execution_round=1,
+        superstep=0,
+        status=derive_batch_status_v2(results),
+        results=results,
+        dependency_summary=DependencySummary(
+            total_nodes=1,
+            terminal_nodes=1,
+            dependency_blocked_nodes=0,
+            max_parallel_nodes=1,
+        ),
+        budget_usage=BudgetUsage(
+            max_calls=1,
+            used_calls=1,
+            max_elapsed_ms=5_000,
+            elapsed_ms=1,
+        ),
+        failure_summary=summarize_failures_v2(results),
+        content_summary=summarize_content_v2(results),
+        started_at=NOW,
+        completed_at=NOW,
+    )
+
+
 @pytest.mark.anyio
 async def test_tool_executes_once_and_seals_six_decimal_null_safe_metrics() -> None:
     oracle_row = list(_row().model_dump().values())
@@ -223,6 +273,74 @@ async def test_real_oracle_integer_shape_is_losslessly_normalized_to_decimal() -
         "locked_sales_amount_total": Decimal("20"),
         "locked_sales_actual_payable_total": Decimal("18"),
     }
+
+
+@pytest.mark.anyio
+async def test_real_tool_envelope_governance_codes_do_not_limit_complete_count_evidence() -> None:
+    compiled, _, _, _ = _runtime_fixture()
+    _, envelope = await _execute(RecordingExecutor([["2022-06", 3, 120, 110, 1, 20, 18]]))
+    assert "POLICY_FILTER_COUNTS_UNAVAILABLE" in envelope.limitation_codes
+    assert "SOURCE_CURRENCY_UNCONFIRMED" in envelope.limitation_codes
+    batch = _batch_from_tool_result(envelope)
+    observation = next(
+        item for item in envelope.payload.observations if item.metric_id == "sales_order_count"
+    )
+    assert observation.limitation_codes == ()
+    candidate = EvidenceCandidateV2.from_execution(
+        batch=batch,
+        envelope=envelope,
+        observation_id=observation.observation_id,
+        query_spec=compiled.query_spec,
+        requirement_id="requirement:p0-monthly-sales",
+        candidate_id="candidate:real-tool:complete-count",
+    )
+    evidence_id = "evidence:real-tool:complete-count"
+    item = GovernedEvidenceItemV2(
+        evidence_id=evidence_id,
+        candidate=candidate,
+        admission_decision_ref="admission:real-tool:complete-count",
+        admission_decision_hash="1" * 64,
+        provenance_assessment_ref="provenance:real-tool:complete-count",
+        provenance_assessment_hash="2" * 64,
+        freshness_assessment_ref="freshness:real-tool:complete-count",
+        freshness_assessment_hash="3" * 64,
+    )
+    coverage = RequirementCoverageV2.from_candidate(
+        candidate=candidate,
+        coverage_id="coverage:real-tool:complete-count",
+        required_period_start=observation.period_start,
+        required_period_end=observation.period_end,
+        required_timezone=observation.timezone,
+        required_distinct_items=1,
+        status="covered",
+        matching_item_ids=(evidence_id,),
+        qualified_item_ids=(evidence_id,),
+        reason_codes=("EVIDENCE_REQUIREMENT_COVERED",),
+    )
+
+    bundle = GovernedEvidenceBundleV2(
+        bundle_id="bundle:real-tool:complete-count",
+        execution_batch=batch,
+        execution_batch_ref={
+            "artifact_id": batch.batch_id,
+            "artifact_schema_version": batch.schema_version,
+            "revision": batch.revision,
+            "artifact_hash": batch.batch_hash,
+        },
+        execution_envelope_hashes=(envelope.envelope_hash,),
+        request_ref=batch.request_ref,
+        plan_ref=batch.plan_ref,
+        scope_grant_ref=batch.scope_grant_ref,
+        runtime_lineage_ref=batch.runtime_lineage_ref,
+        directive_ref=compiled.analysis_directive.to_ref(),
+        query_specs=(compiled.query_spec,),
+        items=(item,),
+        requirement_coverage=(coverage,),
+        built_at=NOW,
+    )
+
+    assert candidate.limitation_codes == envelope.limitation_codes
+    assert bundle.requirement_coverage[0].qualified_item_ids == (evidence_id,)
 
 
 @pytest.mark.anyio

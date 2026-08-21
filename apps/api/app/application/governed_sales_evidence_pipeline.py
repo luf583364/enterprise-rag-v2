@@ -9,9 +9,11 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from calendar import monthrange
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
+from zoneinfo import ZoneInfo
 
 from app.application.governed_monthly_sales_execution import (
+    PARTIAL_PERIOD_DATA_AS_OF,
     GovernedMonthlySalesExecutionInputV1,
 )
 from app.domain.agent_run.analysis import AnalysisBudget
@@ -95,7 +97,10 @@ def build_governed_sales_evidence_pipeline(
     envelope = resolved_batch.results[0]
     payload = envelope.payload
     assert isinstance(payload, AnalyticsDataViewPayloadV1)  # proved by ingress
-    observations = _observations_by_metric(payload)
+    expected_months = _expected_request_months(resolved_input)
+    observations = _observations_by_metric(payload, expected_months=expected_months)
+    required_period_start = expected_months[0]
+    required_period_end = _next_month(expected_months[-1]) - timedelta(days=1)
     items: list[GovernedEvidenceItemV2] = []
     coverages: list[RequirementCoverageV2] = []
     citations: list[EvidenceSafeCitationV2] = []
@@ -104,6 +109,9 @@ def build_governed_sales_evidence_pipeline(
         requirement_id = _requirement_id(metric_id)
         metric_candidates: list[EvidenceCandidateV2] = []
         metric_evidence_ids: list[str] = []
+        qualified_evidence_ids: list[str] = []
+        limited_evidence_ids: list[str] = []
+        metric_limitation_codes: set[str] = set()
         for observation in metric_observations:
             month_key = f"{observation.period_start:%Y-%m}"
             evidence_id = f"{pipeline_id}:evidence:{metric_id}:{month_key}"
@@ -125,20 +133,25 @@ def build_governed_sales_evidence_pipeline(
             )
             metric_candidates.append(candidate)
             metric_evidence_ids.append(evidence_id)
-        limited = metric_id in _LIMITED_AMOUNT_METRICS
+            if observation.limitation_codes:
+                limited_evidence_ids.append(evidence_id)
+                metric_limitation_codes.update(observation.limitation_codes)
+            else:
+                qualified_evidence_ids.append(evidence_id)
+        limited = bool(limited_evidence_ids)
         coverage = RequirementCoverageV2.from_candidate(
             candidate=metric_candidates[0],
             coverage_id=f"{pipeline_id}:coverage:{metric_id}",
-            required_period_start=metric_observations[0].period_start,
-            required_period_end=metric_observations[-1].period_end,
+            required_period_start=required_period_start,
+            required_period_end=required_period_end,
             required_timezone=metric_observations[0].timezone,
-            required_distinct_items=len(metric_observations),
+            required_distinct_items=len(expected_months),
             status="limited" if limited else "covered",
             matching_item_ids=tuple(metric_evidence_ids),
-            qualified_item_ids=() if limited else tuple(metric_evidence_ids),
-            limited_item_ids=tuple(metric_evidence_ids) if limited else (),
+            qualified_item_ids=tuple(qualified_evidence_ids),
+            limited_item_ids=tuple(limited_evidence_ids),
             reason_codes=(
-                (SOURCE_CURRENCY_UNCONFIRMED_LIMITATION,)
+                tuple(sorted(metric_limitation_codes))
                 if limited
                 else ("EVIDENCE_REQUIREMENT_COVERED",)
             ),
@@ -161,17 +174,44 @@ def build_governed_sales_evidence_pipeline(
         built_at=coordinated_at,
     )
     unresolved = tuple(
-        _requirement_id(value) for value in P0_SALES_METRIC_IDS if value in _LIMITED_AMOUNT_METRICS
+        coverage.requirement_id for coverage in coverages if coverage.status != "covered"
+    )
+    decision_limitations = tuple(
+        sorted(
+            {
+                code
+                for coverage in coverages
+                if coverage.status != "covered"
+                for code in coverage.reason_codes
+            }
+        )
+    )
+    analysis_limitations = tuple(
+        sorted(
+            {
+                *decision_limitations,
+                *(
+                    code
+                    for item in bundle.items
+                    for code in (
+                        *item.candidate.warning_codes,
+                        *item.candidate.limitation_codes,
+                        *item.admission_limitation_codes,
+                        *item.candidate.content.observation.limitation_codes,
+                    )
+                ),
+            }
+        )
     )
     decision = EvidenceSufficiencyDecisionV2.from_bundle(
         decision_id=f"{pipeline_id}:sufficiency",
         bundle=bundle,
         outcome="stop_with_limitations",
         unresolved_requirement_ids=unresolved,
-        reason_codes=(SOURCE_CURRENCY_UNCONFIRMED_LIMITATION,),
+        reason_codes=decision_limitations,
         next_action=NextAction(
             action="continue_to_analysis_limited",
-            reason_code=SOURCE_CURRENCY_UNCONFIRMED_LIMITATION,
+            reason_code=decision_limitations[0],
             target_ref=bundle.bundle_id,
         ),
         assessed_at=coordinated_at,
@@ -201,7 +241,7 @@ def build_governed_sales_evidence_pipeline(
         sufficiency_decision_ref=decision_ref,
         sufficiency_decision=decision,
         handoff_mode="limited",
-        limitations=(SOURCE_CURRENCY_UNCONFIRMED_LIMITATION,),
+        limitations=analysis_limitations,
         budget=resolved_budget,
         handoff_at=coordinated_at,
     )
@@ -273,12 +313,14 @@ def _validate_pipeline_ingress(
         execution_input.semantic_closure
     ):
         raise ValueError("pipeline payload semantic closure does not match Execution input")
-    _observations_by_metric(payload)
+    _observations_by_metric(
+        payload,
+        expected_months=_expected_request_months(execution_input),
+    )
     for observation in payload.observations:
-        expected_limitations = (
-            (SOURCE_CURRENCY_UNCONFIRMED_LIMITATION,)
-            if observation.metric_id in _LIMITED_AMOUNT_METRICS
-            else ()
+        expected_limitations = _expected_observation_limitations(
+            execution_input=execution_input,
+            observation=observation,
         )
         if observation.limitation_codes != expected_limitations:
             raise ValueError("pipeline observation limitations do not match owner P0 semantics")
@@ -288,11 +330,31 @@ def _validate_pipeline_ingress(
             raise ValueError("pipeline count observations require confirmed unit semantics")
 
 
+def _expected_observation_limitations(
+    *,
+    execution_input: GovernedMonthlySalesExecutionInputV1,
+    observation: AnalyticsObservationV1,
+) -> tuple[str, ...]:
+    limitations = (
+        (SOURCE_CURRENCY_UNCONFIRMED_LIMITATION,)
+        if observation.metric_id in _LIMITED_AMOUNT_METRICS
+        else ()
+    )
+    data_as_of_date = execution_input.data_profile.data_as_of.astimezone(
+        ZoneInfo(execution_input.timezone)
+    ).date()
+    if observation.period_end > data_as_of_date:
+        limitations = (*limitations, PARTIAL_PERIOD_DATA_AS_OF)
+    return limitations
+
+
 def _observations_by_metric(
     payload: AnalyticsDataViewPayloadV1,
+    *,
+    expected_months: tuple[date, ...],
 ) -> dict[str, tuple[AnalyticsObservationV1, ...]]:
-    if not 1 <= payload.row_count <= 120:
-        raise ValueError("monthly sales slice requires between 1 and 120 months")
+    if payload.row_count != len(expected_months):
+        raise ValueError("monthly sales row count must equal the governed request month count")
     if len(payload.observations) != len(P0_SALES_METRIC_IDS) * payload.row_count:
         raise ValueError("monthly sales observations must contain six items per month")
     by_month: dict[date, dict[str, AnalyticsObservationV1]] = {}
@@ -319,6 +381,8 @@ def _observations_by_metric(
         if observation.metric_id in month:
             raise ValueError("monthly sales metric/period observations must be unique")
         month[observation.metric_id] = observation
+    if set(by_month) != set(expected_months):
+        raise ValueError("monthly sales periods must exactly match the governed request months")
     if len(by_month) != payload.row_count or any(
         set(values) != set(P0_SALES_METRIC_IDS) for values in by_month.values()
     ):
@@ -327,6 +391,32 @@ def _observations_by_metric(
         metric_id: tuple(by_month[month][metric_id] for month in sorted(by_month))
         for metric_id in P0_SALES_METRIC_IDS
     }
+
+
+def _expected_request_months(
+    execution_input: GovernedMonthlySalesExecutionInputV1,
+) -> tuple[date, ...]:
+    parameter_values = {
+        item.parameter_name: item.value for item in execution_input.parameter_bindings.parameters
+    }
+    period_start = parameter_values["period_start"]
+    period_end_exclusive = parameter_values["period_end_exclusive"]
+    months: list[date] = []
+    current = period_start
+    while current < period_end_exclusive:
+        months.append(current)
+        if len(months) > 120:
+            raise ValueError("monthly sales request exceeds the 120-month Evidence bound")
+        current = _next_month(current)
+    if not months or current != period_end_exclusive:
+        raise ValueError("monthly sales request must contain whole calendar months")
+    return tuple(months)
+
+
+def _next_month(value: date) -> date:
+    if value.month == 12:
+        return date(value.year + 1, 1, 1)
+    return date(value.year, value.month + 1, 1)
 
 
 def _admit_candidate(
