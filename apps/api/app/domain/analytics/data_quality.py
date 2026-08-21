@@ -28,7 +28,10 @@ from app.domain.analytics.sales_logistics_model import (
     ShipmentDriverRelation,
     ShipmentVehicleRelation,
 )
-from app.domain.analytics.source_binding import P0_OR_ORDER_SOURCE_BINDING_TEMPLATE_V2
+from app.domain.analytics.source_binding import (
+    P0_EP_EXPRESSORDER_SOURCE_BINDING_TEMPLATE_V2,
+    P0_OR_ORDER_SOURCE_BINDING_TEMPLATE_V2,
+)
 from app.domain.query_routing.hashing import canonical_sha256
 from app.domain.query_routing.query_envelope import ContractId, ContractModel, NonEmptyStr
 
@@ -415,6 +418,180 @@ def build_sales_order_profile_quality_gate(
                 "bridge",
             )
         ),
+        fact_row_count=resolved_profile.row_count,
+        child_relation_row_count=0,
+    )
+
+
+def build_logistics_shipment_profile_quality_gate(
+    *,
+    gate_id: str,
+    revision: int,
+    profile: SingleSourceDataProfileV1,
+    policy: SalesLogisticsDataQualityPolicyV1,
+) -> SalesLogisticsDataQualityGateV1:
+    """Build a shipment-grain gate from one aggregate-only EP profile.
+
+    The profile observes the complete ``EP_EXPRESSORDER`` shipment grain. Its
+    delivery-period observation is narrower by definition: only states 6, 7,
+    and 8 with a non-null ``LEAVEOUTDATE`` are actual outbound shipments.
+    Nothing in this gate allocates shipment tonnes to orders or products.
+    """
+
+    resolved_profile = SingleSourceDataProfileV1.model_validate(
+        profile.model_dump(mode="json", round_trip=True)
+    )
+    resolved_policy = SalesLogisticsDataQualityPolicyV1.model_validate(
+        policy.model_dump(mode="json", round_trip=True)
+    )
+    if (
+        resolved_profile.profile_family != OR_EP_OPERATIONAL_PROFILE_FAMILY
+        or resolved_profile.source_system != "ep-logistics-operational"
+        or resolved_profile.source_role != "logistics"
+        or resolved_profile.source_binding_version
+        != P0_EP_EXPRESSORDER_SOURCE_BINDING_TEMPLATE_V2.binding_version
+    ):
+        raise ValueError("logistics-shipment quality gate requires the EP operational profile")
+    if resolved_profile.row_count == 0:
+        raise ValueError("logistics-shipment quality gate requires a non-empty source observation")
+
+    shipment_key = next(
+        (
+            item
+            for item in resolved_profile.key_uniqueness
+            if item.semantic_key_id == "source_shipment_id"
+        ),
+        None,
+    )
+    if (
+        shipment_key is None
+        or shipment_key.observed_row_count != resolved_profile.row_count
+        or shipment_key.distinct_key_count != resolved_profile.row_count
+        or shipment_key.null_key_count != 0
+        or shipment_key.duplicate_key_count != 0
+        or not shipment_key.is_unique
+        or not shipment_key.is_non_null
+    ):
+        raise ValueError("source_shipment_id profile observation is not aggregation-safe")
+
+    outbound_period = next(
+        (
+            item
+            for item in resolved_profile.date_ranges
+            if item.time_role_id == "shipment_leave_out_period"
+        ),
+        None,
+    )
+    if (
+        outbound_period is None
+        or outbound_period.non_null_row_count == 0
+        or outbound_period.range_end != resolved_profile.data_as_of
+    ):
+        raise ValueError("shipment_leave_out_period profile observation is not aggregation-safe")
+
+    required_pass_ratios = (
+        "source_shipment_id_valid_ratio",
+        "source_shipment_id_unique_ratio",
+        "actual_outbound_transport_tonne_valid_ratio",
+    )
+    quality = {item.quality_metric_id: item for item in resolved_profile.data_quality}
+    if any(
+        quality_id not in quality
+        or quality[quality_id].unit != "ratio"
+        or quality[quality_id].value != Decimal("1")
+        or quality[quality_id].status != "pass"
+        or quality[quality_id].limitation_code is not None
+        for quality_id in required_pass_ratios
+    ):
+        raise ValueError("EP profile quality observations do not approve aggregation")
+    negative_presence = quality.get("actual_outbound_transport_tonne_negative_presence")
+    if (
+        negative_presence is None
+        or negative_presence.unit != "count"
+        or negative_presence.value != Decimal("0")
+        or negative_presence.status != "pass"
+        or negative_presence.limitation_code is not None
+    ):
+        raise ValueError("EP profile transport-tonne observations do not approve aggregation")
+    freight_semantics = quality.get("carrier_freight_semantics_confirmed_ratio")
+    if (
+        freight_semantics is None
+        or freight_semantics.unit != "ratio"
+        or freight_semantics.value != Decimal("0")
+        or freight_semantics.status != "unconfirmed"
+        or freight_semantics.limitation_code != "CARRIER_FREIGHT_RAW_SEMANTICS_UNCONFIRMED"
+        or set(resolved_profile.limitations) != {"CARRIER_FREIGHT_RAW_SEMANTICS_UNCONFIRMED"}
+    ):
+        raise ValueError("EP profile must retain the unconfirmed carrier-freight limitation")
+    if resolved_policy.sentinel_date_rules:
+        raise ValueError("profile-derived gate cannot claim unexecuted row-level policy rules")
+
+    empty_sales_grains = (
+        GrainGateV1(
+            entity_kind="sales_order",
+            dedupe_key_id="source_order_id",
+            input_row_count=0,
+            unique_row_count=0,
+            duplicate_row_count=0,
+            aggregation_eligible=True,
+        ),
+        GrainGateV1(
+            entity_kind="sales_order_item",
+            dedupe_key_id="source_order_item_id",
+            input_row_count=0,
+            unique_row_count=0,
+            duplicate_row_count=0,
+            aggregation_eligible=True,
+        ),
+    )
+    bridge_gate = GrainGateV1(
+        entity_kind="bridge",
+        dedupe_key_id="source_order_id+source_shipment_id",
+        input_row_count=0,
+        unique_row_count=0,
+        duplicate_row_count=0,
+        aggregation_eligible=True,
+    )
+    findings = tuple(
+        DataQualityFindingV1(
+            code="GRAIN_NOT_OBSERVED",
+            severity="limitation",
+            entity_kind=entity_kind,
+            record_ref="profile-scope",
+            field_name="grain",
+            limitation_code="GRAIN_NOT_OBSERVED",
+        )
+        for entity_kind in ("sales_order", "sales_order_item", "bridge")
+    ) + (
+        DataQualityFindingV1(
+            code="SOURCE_SEMANTICS_UNCONFIRMED",
+            severity="limitation",
+            entity_kind="logistics_shipment",
+            record_ref="profile-scope",
+            field_name="carrier_freight_raw",
+            limitation_code="CARRIER_FREIGHT_RAW_SEMANTICS_UNCONFIRMED",
+        ),
+    )
+    return SalesLogisticsDataQualityGateV1.create(
+        gate_id=gate_id,
+        revision=revision,
+        policy_ref=resolved_policy.to_ref(),
+        data_profile_refs=(resolved_profile.to_ref(),),
+        accepted_for_aggregation=True,
+        grain_gates=(
+            *empty_sales_grains,
+            GrainGateV1(
+                entity_kind="logistics_shipment",
+                dedupe_key_id="source_shipment_id",
+                input_row_count=resolved_profile.row_count,
+                unique_row_count=shipment_key.distinct_key_count,
+                duplicate_row_count=shipment_key.duplicate_key_count,
+                aggregation_eligible=True,
+            ),
+            bridge_gate,
+        ),
+        deduplicated_bridge_pairs=(),
+        findings=findings,
         fact_row_count=resolved_profile.row_count,
         child_relation_row_count=0,
     )
