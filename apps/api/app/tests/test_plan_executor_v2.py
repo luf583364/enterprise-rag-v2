@@ -3,19 +3,24 @@ from threading import Event
 
 import anyio
 import pytest
-from pydantic import Field
+from pydantic import Field, ValidationError
 
 from app.application.agent_tools import (
     AgentToolV2,
     ToolExecutionContext,
+    ToolExecutionContextV2,
     ToolResultEnvelope,
 )
 from app.application.current_orchestration_runtime import CurrentOrchestrationRuntime
+from app.application.execution_control_context import (
+    bind_execution_plan_v2,
+    build_execution_control_context_v2,
+)
 from app.application.execution_result_validator import ExecutionResultValidationError
 from app.application.orchestration_runtime import ExecutionRunOptions
 from app.application.plan_executor import PlanExecutor
 from app.domain.agent_run.budget import ExecutionCancellation
-from app.domain.agent_run.execution_plan import ExecutionNode
+from app.domain.agent_run.execution_plan import ExecutionNode, ExecutionPlan
 from app.domain.agent_run.execution_result import (
     AggregateMetric,
     AggregateMetricsPayload,
@@ -24,6 +29,7 @@ from app.domain.agent_run.execution_result import (
     Freshness,
     NodeRef,
     PolicyProof,
+    RequestRef,
     RequirementBinding,
     SourceProvenance,
 )
@@ -32,12 +38,11 @@ from app.domain.agent_run.execution_result_v2 import (
     ToolResultEnvelopeV2,
     describe_inline_payload_v2,
 )
-from app.domain.agent_run.versioned_refs import (
-    RuntimeLineageRefV1,
-    VersionedArtifactRefV1,
-)
+from app.domain.agent_run.versioned_refs import RuntimeLineageRefV1
+from app.domain.agent_run.governed_analytics_policy import P0_SALES_SOURCE_IDS
 from app.domain.query_routing.query_envelope import ContractModel
 from app.tests._execution_control_fixtures import NOW, bound_plan, tool_context
+from app.tests.test_governed_monthly_sales_execution import NOW as V2_NOW, _compiled
 
 
 class _NodeInput(ContractModel):
@@ -76,7 +81,7 @@ class _V2Tool:
     async def execute_v2(
         self,
         node: ExecutionNode,
-        context: ToolExecutionContext,
+        context: ToolExecutionContextV2,
         typed_input: ContractModel,
         runtime_lineage_ref: RuntimeLineageRefV1,
         cancellation: ExecutionCancellation,
@@ -125,7 +130,7 @@ class _V2Tool:
             tool_call_id=f"call-{node.node_id}",
             idempotency_key=f"{idempotency_key}:{node.node_id}:attempt-1",
             request_ref=request_ref,
-            plan_ref=context.control.plan_ref,
+            plan_ref=context.control.binding.plan_ref,
             scope_grant_ref=binding.scope_grant_ref,
             runtime_lineage_ref=runtime_lineage_ref,
             node_ref=NodeRef(
@@ -145,8 +150,8 @@ class _V2Tool:
                 authorized_source_ids=binding.authorized_source_ids,
                 authorized_entity_refs=binding.authorized_entity_ids,
                 decision="filtered",
-                row_policy_refs=binding.row_policy_refs,
-                field_policy_refs=binding.field_policy_refs,
+                row_policy_refs=tuple(item.artifact_id for item in binding.row_policy_refs),
+                field_policy_refs=tuple(item.artifact_id for item in binding.field_policy_refs),
                 output_classification="confidential",
                 policy_snapshot_version=runtime_lineage_ref.policy_snapshot_version,
             ),
@@ -159,8 +164,8 @@ class _V2Tool:
                     snapshot_id="snapshot-v2",
                     connector_id="test-v2-tool",
                     connector_version="v1",
-                    data_profile_id="smoke",
-                    data_profile_version="smoke-v1",
+                    data_profile_id=runtime_lineage_ref.runtime_data_profile_refs[0].artifact_id,
+                    data_profile_version="p0-sales-test-v1",
                     retrieved_at=NOW,
                 ),
             ),
@@ -201,29 +206,80 @@ class _V1Tool:
         )
 
 
-def _case():
-    node = ExecutionNode(
-        node_id="analytics",
-        tool_name="descriptive_analytics",
-        requirement_ids=["data"],
-        source_ids=("sales_smoke",),
-    )
-    plan = bound_plan([node])
-    context = tool_context(plan)
-    lineage = RuntimeLineageRefV1.build(
-        release_id="rel-1",
-        runtime_data_profile_refs=(
-            VersionedArtifactRefV1(
-                artifact_id="smoke",
-                artifact_schema_version="single-source-data-profile.v1",
-                revision=1,
-                artifact_hash="d" * 64,
-            ),
+def _case(
+    nodes: list[ExecutionNode] | None = None,
+    *,
+    execution_id: str = "exec-v2-1",
+    max_elapsed_ms: int = 1_000,
+    context_source_ids: tuple[str, ...] = P0_SALES_SOURCE_IDS,
+):
+    compiled = _compiled()
+    resolved_nodes = nodes or [
+        ExecutionNode(
+            node_id="analytics",
+            tool_name="descriptive_analytics",
+            capability_id="descriptive_analytics",
+            requirement_ids=["data"],
+            source_ids=P0_SALES_SOURCE_IDS,
+        )
+    ]
+    plan = ExecutionPlan(
+        execution_id=execution_id,
+        shape="single" if len(resolved_nodes) == 1 else "composite",
+        nodes=resolved_nodes,
+        dependencies={node.node_id: list(node.depends_on) for node in resolved_nodes},
+        approved_capabilities=["descriptive_analytics"],
+        source_binding_id=compiled.source_binding.binding_id,
+        required_evidence_ids=sorted(
+            {item for node in resolved_nodes for item in node.requirement_ids}
         ),
-        capability_registry_version="cap-v1",
-        source_binding_versions=("binding-v1",),
-        policy_snapshot_version="policy-v1",
+        requirement_types={"data": "aggregate_metric"},
+        max_calls=max(1, len(resolved_nodes)),
+        max_elapsed_ms=max_elapsed_ms,
     )
+    request = RequestRef(
+        request_id=compiled.scope_grant.request_id,
+        trace_id=compiled.scope_grant.trace_id,
+        agent_run_id="run:p0-sales-v2",
+        actor_id=compiled.scope_grant.actor_id,
+        workspace=compiled.scope_grant.workspace,
+        query_envelope_hash="a" * 64,
+        context_packet_id="context:p0-sales-v2",
+        context_packet_revision=1,
+    )
+    binding = bind_execution_plan_v2(
+        plan,
+        binding_id=f"binding:{execution_id}",
+        grant=compiled.scope_grant,
+        request_ref=request,
+        runtime_ref=compiled.runtime_lineage,
+        query_spec=compiled.query_spec,
+        data_profiles=(compiled.data_profile,),
+        source_bindings=(compiled.source_binding,),
+        row_policies=(compiled.row_policy,),
+        field_policies=(compiled.field_policy,),
+        route_plan_id="route:p0-sales-v2",
+        route_plan_revision=1,
+        route_plan_hash="b" * 64,
+    )
+    control = build_execution_control_context_v2(
+        plan,
+        context_id=f"context:{execution_id}",
+        binding=binding,
+        grant=compiled.scope_grant,
+        query_spec=compiled.query_spec,
+        data_profiles=(compiled.data_profile,),
+        source_bindings=(compiled.source_binding,),
+        row_policies=(compiled.row_policy,),
+        field_policies=(compiled.field_policy,),
+        validated_at=V2_NOW,
+    )
+    context = ToolExecutionContextV2(
+        control=control,
+        effective_query="safe test query",
+        source_ids=context_source_ids,
+    )
+    lineage = compiled.runtime_lineage
     options = ExecutionRunOptions(
         idempotency_key="shared-key",
         expected_plan_revision=plan.revision,
@@ -236,7 +292,7 @@ def test_execute_v2_injects_exact_frozen_input_lineage_and_cancellation() -> Non
     typed_input = _NodeInput(value="1")
     cancellation = ExecutionCancellation()
     tool = _V2Tool()
-    executor = PlanExecutor([], tools_v2=[tool], clock=lambda: NOW)
+    executor = PlanExecutor([], tools_v2=[tool], clock=lambda: V2_NOW)
 
     batch = asyncio.run(
         executor.execute_v2(
@@ -257,10 +313,81 @@ def test_execute_v2_injects_exact_frozen_input_lineage_and_cancellation() -> Non
     assert batch.results[0].requirement_bindings[0].requirement_id == "data"
 
 
+def test_v2_context_and_execute_v2_reject_v1_control_before_replay() -> None:
+    plan, context, lineage, options = _case()
+    v1_plan = bound_plan(
+        [
+            ExecutionNode(
+                node_id="analytics",
+                tool_name="descriptive_analytics",
+                requirement_ids=["data"],
+                source_ids=("sales_smoke",),
+            )
+        ]
+    )
+    v1_context = tool_context(v1_plan)
+    with pytest.raises(ValidationError):
+        ToolExecutionContextV2(
+            control=v1_context.control,
+            effective_query="cross-schema",
+        )
+
+    tool = _V2Tool()
+    executor = PlanExecutor([], tools_v2=[tool], clock=lambda: V2_NOW)
+    runtime = CurrentOrchestrationRuntime(executor, clock=lambda: V2_NOW)
+
+    async def run() -> None:
+        await runtime.execute_v2(
+            plan,
+            context,
+            options,
+            {"analytics": _NodeInput(value="1")},
+            lineage,
+        )
+        with pytest.raises(TypeError, match="ToolExecutionContextV2"):
+            await runtime.execute_v2(
+                plan,
+                v1_context,  # type: ignore[arg-type]
+                options,
+                {"analytics": _NodeInput(value="1")},
+                lineage,
+            )
+        with pytest.raises(TypeError, match="ToolExecutionContextV2"):
+            await executor.execute_v2(
+                plan,
+                v1_context,  # type: ignore[arg-type]
+                {"analytics": _NodeInput(value="1")},
+                lineage,
+            )
+
+    asyncio.run(run())
+    assert len(tool.calls) == 1
+
+
+def test_execute_v2_enforces_v2_scope_gate_before_tool_invocation() -> None:
+    plan, context, lineage, _ = _case(context_source_ids=("forged-source",))
+    tool = _V2Tool()
+    executor = PlanExecutor([], tools_v2=[tool], clock=lambda: V2_NOW)
+
+    batch = asyncio.run(
+        executor.execute_v2(
+            plan,
+            context,
+            {"analytics": _NodeInput(value="1")},
+            lineage,
+        )
+    )
+
+    assert tool.calls == []
+    assert batch.results[0].status == "denied"
+    assert batch.results[0].error is not None
+    assert batch.results[0].error.code == "SOURCE_SCOPE_MISMATCH"
+
+
 def test_execute_v2_rejects_missing_mutable_or_tampered_node_inputs_before_tool() -> None:
     plan, context, lineage, _ = _case()
     tool = _V2Tool()
-    executor = PlanExecutor([], tools_v2=[tool], clock=lambda: NOW)
+    executor = PlanExecutor([], tools_v2=[tool], clock=lambda: V2_NOW)
 
     invalid_inputs = (
         {},
@@ -291,12 +418,11 @@ def test_execute_v2_seals_safe_failure_timeout_cancel_and_validation_envelopes(
 ) -> None:
     plan, context, lineage, _ = _case()
     if expected_status == "timeout":
-        plan = bound_plan(plan.nodes, max_elapsed_ms=100)
-        context = tool_context(plan)
+        plan, context, lineage, _ = _case(max_elapsed_ms=100)
     cancellation = ExecutionCancellation()
     if cancelled:
         cancellation.cancel("OWNER_CANCELLED")
-    executor = PlanExecutor([], tools_v2=[tool], clock=lambda: NOW)
+    executor = PlanExecutor([], tools_v2=[tool], clock=lambda: V2_NOW)
 
     batch = asyncio.run(
         executor.execute_v2(
@@ -323,7 +449,7 @@ def test_execute_v2_normalizes_provider_error_after_inflight_cancel() -> None:
     plan, context, lineage, _ = _case()
     cancellation = ExecutionCancellation()
     tool = _V2Tool(block_until_cancel=True, raises=True)
-    executor = PlanExecutor([], tools_v2=[tool], clock=lambda: NOW)
+    executor = PlanExecutor([], tools_v2=[tool], clock=lambda: V2_NOW)
 
     async def execute_and_cancel() -> ExecutionResultBatchV2:
         async def cancel_after_provider_starts() -> None:
@@ -357,12 +483,24 @@ def test_current_runtime_v2_replays_exact_closure_and_rejects_input_conflict() -
     v1_tool = _V1Tool()
     v2_tool = _V2Tool()
     runtime = CurrentOrchestrationRuntime(
-        PlanExecutor([v1_tool], tools_v2=[v2_tool], clock=lambda: NOW),
-        clock=lambda: NOW,
+        PlanExecutor([v1_tool], tools_v2=[v2_tool], clock=lambda: V2_NOW),
+        clock=lambda: V2_NOW,
     )
 
     async def run():
-        v1 = await runtime.execute(plan, context, options)
+        v1_plan = bound_plan(
+            [
+                ExecutionNode(
+                    node_id="analytics",
+                    tool_name="descriptive_analytics",
+                    requirement_ids=["data"],
+                    source_ids=("sales_smoke",),
+                )
+            ],
+            now=V2_NOW,
+        )
+        v1_context = tool_context(v1_plan, validated_at=V2_NOW)
+        v1 = await runtime.execute(v1_plan, v1_context, options)
         first = await runtime.execute_v2(
             plan, context, options, {"analytics": _NodeInput(value="1")}, lineage
         )
@@ -390,14 +528,11 @@ def test_current_runtime_v2_rejects_all_idempotency_closure_conflicts() -> None:
     plan, context, lineage, options = _case()
     tool = _V2Tool()
     runtime = CurrentOrchestrationRuntime(
-        PlanExecutor([], tools_v2=[tool], clock=lambda: NOW),
-        clock=lambda: NOW,
+        PlanExecutor([], tools_v2=[tool], clock=lambda: V2_NOW),
+        clock=lambda: V2_NOW,
     )
-    different_plan = bound_plan(plan.nodes, execution_id="exec-other")
-    different_scope_plan = bound_plan(
-        plan.nodes,
-        source_ids=("kb_default", "sales_other", "sales_smoke"),
-    )
+    different_plan, different_context, _, _ = _case(execution_id="exec-v2-other")
+    different_context_value = context.model_copy(update={"effective_query": "different query"})
     different_runtime = RuntimeLineageRefV1.build(
         release_id="rel-other",
         runtime_data_profile_refs=lineage.runtime_data_profile_refs,
@@ -439,14 +574,14 @@ def test_current_runtime_v2_rejects_all_idempotency_closure_conflicts() -> None:
             ),
             (
                 different_plan,
-                tool_context(different_plan),
+                different_context,
                 options,
                 {"analytics": _NodeInput(value="1")},
                 lineage,
             ),
             (
-                different_scope_plan,
-                tool_context(different_scope_plan),
+                plan,
+                different_context_value,
                 options,
                 {"analytics": _NodeInput(value="1")},
                 lineage,
@@ -467,7 +602,7 @@ def test_current_runtime_v2_rejects_all_idempotency_closure_conflicts() -> None:
 def test_execute_v2_rejects_runtime_lineage_not_bound_to_current_context() -> None:
     plan, context, lineage, _ = _case()
     tool = _V2Tool()
-    executor = PlanExecutor([], tools_v2=[tool], clock=lambda: NOW)
+    executor = PlanExecutor([], tools_v2=[tool], clock=lambda: V2_NOW)
     wrong = RuntimeLineageRefV1.build(
         release_id="rel-other",
         runtime_data_profile_refs=lineage.runtime_data_profile_refs,
@@ -502,11 +637,11 @@ def test_execute_v2_reuses_dependency_scheduler_and_blocks_downstream_tool() -> 
         depends_on=["first"],
         source_ids=("sales_smoke",),
     )
-    plan = bound_plan([first, second])
-    context = tool_context(plan)
-    _, _, lineage, _ = _case()
+    first = first.model_copy(update={"source_ids": P0_SALES_SOURCE_IDS})
+    second = second.model_copy(update={"source_ids": P0_SALES_SOURCE_IDS})
+    plan, context, lineage, _ = _case([first, second])
     tool = _V2Tool(raises=True)
-    executor = PlanExecutor([], tools_v2=[tool], clock=lambda: NOW)
+    executor = PlanExecutor([], tools_v2=[tool], clock=lambda: V2_NOW)
 
     batch = asyncio.run(
         executor.execute_v2(
@@ -529,16 +664,14 @@ def test_execute_v2_timeout_cancels_shared_token_for_parallel_providers() -> Non
             node_id=node_id,
             tool_name="descriptive_analytics",
             requirement_ids=["data"],
-            source_ids=("sales_smoke",),
+            source_ids=P0_SALES_SOURCE_IDS,
         )
         for node_id in ("first", "second")
     ]
-    plan = bound_plan(nodes, max_elapsed_ms=100)
-    context = tool_context(plan)
-    _, _, lineage, _ = _case()
+    plan, context, lineage, _ = _case(nodes, max_elapsed_ms=100)
     cancellation = ExecutionCancellation()
     tool = _V2Tool(block_until_cancel=True)
-    executor = PlanExecutor([], tools_v2=[tool], clock=lambda: NOW)
+    executor = PlanExecutor([], tools_v2=[tool], clock=lambda: V2_NOW)
 
     batch = asyncio.run(
         executor.execute_v2(

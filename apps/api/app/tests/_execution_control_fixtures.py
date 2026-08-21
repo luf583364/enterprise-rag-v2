@@ -30,6 +30,7 @@ def bound_plan(
     request_actor_id: str = "user-1",
     request_workspace: str = "hybrid",
     requirement_types: dict[str, str] | None = None,
+    now: datetime = NOW,
 ) -> ExecutionPlan:
     capabilities = tuple(
         sorted(
@@ -73,8 +74,8 @@ def bound_plan(
         row_policy_refs=("row-v1",),
         field_policy_refs=("field-v1",),
         scope_outcome="full",
-        issued_at=NOW,
-        expires_at=NOW + timedelta(minutes=5),
+        issued_at=now,
+        expires_at=now + timedelta(minutes=5),
     )
     return bind_execution_plan(
         plan,
@@ -111,9 +112,10 @@ def tool_context(
     source_ids: tuple[str, ...] = (),
     document_ids: tuple[str, ...] = (),
     attachment_refs: tuple[str, ...] = (),
+    validated_at: datetime = NOW,
 ) -> ToolExecutionContext:
     return ToolExecutionContext(
-        control=build_execution_control_context(plan, validated_at=NOW),
+        control=build_execution_control_context(plan, validated_at=validated_at),
         effective_query="safe test query",
         knowledge_base_id=knowledge_base_id,
         source_ids=source_ids,

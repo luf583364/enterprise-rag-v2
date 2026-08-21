@@ -15,6 +15,7 @@ from app.application.agent_tools import (
     AgentTool,
     AgentToolV2,
     ToolExecutionContext,
+    ToolExecutionContextV2,
     ToolResultEnvelope,
 )
 from app.application.execution_control_context import ExecutionScopeViolation
@@ -179,7 +180,7 @@ class PlanExecutor:
     async def execute_v2(
         self,
         plan: ExecutionPlan,
-        context: ToolExecutionContext,
+        context: ToolExecutionContextV2,
         node_inputs: Mapping[str, ContractModel],
         runtime_lineage_ref: RuntimeLineageRefV1,
         *,
@@ -190,6 +191,8 @@ class PlanExecutor:
     ) -> ExecutionResultBatchV2:
         """Execute native V2 tools through the same scheduler used by V1."""
 
+        if not isinstance(context, ToolExecutionContextV2):
+            raise TypeError("execute_v2 requires ToolExecutionContextV2")
         if plan != context.control.plan:
             raise ValueError("execution plan does not match the scope-bound control context")
         if execution_round < 1 or superstep < 0:
@@ -242,7 +245,7 @@ class PlanExecutor:
             revision=1,
             idempotency_key=batch_key,
             request_ref=context.control.binding.request_ref,
-            plan_ref=context.control.plan_ref,
+            plan_ref=context.control.binding.plan_ref,
             scope_grant_ref=context.control.binding.scope_grant_ref,
             runtime_lineage_ref=runtime_lineage_ref,
             execution_round=execution_round,
@@ -278,7 +281,7 @@ class PlanExecutor:
     async def _run_scheduler(
         self,
         plan: ExecutionPlan,
-        context: ToolExecutionContext,
+        context: "_SchedulerToolExecutionContext",
         mode: "_ExecutionMode",
         *,
         cancellation: ExecutionCancellation,
@@ -346,7 +349,7 @@ class PlanExecutor:
     async def _execute_ready(
         self,
         nodes: list[ExecutionNode],
-        context: ToolExecutionContext,
+        context: "_SchedulerToolExecutionContext",
         mode: "_ExecutionMode",
         budget: ExecutionBudgetController,
         *,
@@ -373,7 +376,7 @@ class PlanExecutor:
     async def _invoke(
         self,
         node: ExecutionNode,
-        context: ToolExecutionContext,
+        context: "_SchedulerToolExecutionContext",
         mode: "_ExecutionMode",
         budget: ExecutionBudgetController,
         *,
@@ -504,6 +507,17 @@ class PlanExecutor:
 _ScheduledEnvelope = ToolResultEnvelope | ToolResultEnvelopeV2
 
 
+class _SchedulerToolExecutionContext(Protocol):
+    entity_refs: tuple[str, ...]
+
+    def assert_node_authorized(
+        self,
+        node: ExecutionNode,
+        *,
+        at: datetime | None = None,
+    ) -> None: ...
+
+
 @dataclass(frozen=True)
 class _ScheduleOutcome:
     completed: dict[str, _ScheduledEnvelope]
@@ -619,7 +633,7 @@ class _V1ExecutionMode:
 @dataclass(frozen=True)
 class _V2ExecutionMode:
     tools: dict[str, AgentToolV2]
-    context: ToolExecutionContext
+    context: ToolExecutionContextV2
     node_inputs: dict[str, ContractModel]
     runtime_lineage_ref: RuntimeLineageRefV1
     batch_idempotency_key: str
@@ -679,9 +693,11 @@ class _V2ExecutionMode:
         )
         proof = accepted.policy_proof
         scope_ref = binding.scope_grant_ref
+        row_policy_ids = tuple(item.artifact_id for item in binding.row_policy_refs)
+        field_policy_ids = tuple(item.artifact_id for item in binding.field_policy_refs)
         exact = (
             accepted.request_ref == binding.request_ref
-            and accepted.plan_ref == self.context.control.plan_ref
+            and accepted.plan_ref == self.context.control.binding.plan_ref
             and accepted.scope_grant_ref == scope_ref
             and accepted.runtime_lineage_ref == self.runtime_lineage_ref
             and accepted.node_ref == expected_node_ref
@@ -695,8 +711,8 @@ class _V2ExecutionMode:
             and proof.authorized_entity_refs == binding.authorized_entity_ids
             and proof.decision
             == ("filtered" if binding.row_policy_refs or binding.field_policy_refs else "allowed")
-            and proof.row_policy_refs == binding.row_policy_refs
-            and proof.field_policy_refs == binding.field_policy_refs
+            and proof.row_policy_refs == row_policy_ids
+            and proof.field_policy_refs == field_policy_ids
             and proof.policy_snapshot_version == self.runtime_lineage_ref.policy_snapshot_version
         )
         if not exact:
@@ -785,7 +801,7 @@ class _V2ExecutionMode:
             ),
             idempotency_key=(f"{self.batch_idempotency_key}:{node.node_id}:attempt-1"),
             request_ref=binding.request_ref,
-            plan_ref=self.context.control.plan_ref,
+            plan_ref=self.context.control.binding.plan_ref,
             scope_grant_ref=scope_ref,
             runtime_lineage_ref=self.runtime_lineage_ref,
             node_ref=NodeRef(
@@ -809,8 +825,8 @@ class _V2ExecutionMode:
                 authorized_source_ids=binding.authorized_source_ids,
                 authorized_entity_refs=binding.authorized_entity_ids,
                 decision="filtered" if filtered else "allowed",
-                row_policy_refs=binding.row_policy_refs,
-                field_policy_refs=binding.field_policy_refs,
+                row_policy_refs=tuple(item.artifact_id for item in binding.row_policy_refs),
+                field_policy_refs=tuple(item.artifact_id for item in binding.field_policy_refs),
                 output_classification="confidential",
                 policy_snapshot_version=self.runtime_lineage_ref.policy_snapshot_version,
             ),
@@ -863,23 +879,14 @@ def _require_node_inputs(
 
 
 def _require_runtime_lineage(
-    context: ToolExecutionContext,
+    context: ToolExecutionContextV2,
     runtime_lineage_ref: RuntimeLineageRefV1,
 ) -> RuntimeLineageRefV1:
     try:
         accepted = RuntimeLineageRefV1.model_validate(runtime_lineage_ref.model_dump())
     except ValidationError as exc:
         raise ValueError("runtime lineage failed contract validation") from exc
-    runtime = context.control.binding.runtime_ref
-    exact = (
-        accepted.release_id == runtime.release_id
-        and accepted.capability_registry_version == runtime.capability_registry_version
-        and accepted.policy_snapshot_version == runtime.policy_snapshot_version
-        and accepted.source_binding_versions == (runtime.source_binding_version,)
-        and len(accepted.runtime_data_profile_refs) == 1
-        and accepted.runtime_data_profile_refs[0].artifact_id == runtime.runtime_data_profile_id
-    )
-    if not exact:
+    if accepted != context.control.binding.runtime_ref:
         raise ValueError("runtime lineage does not exactly match the scope-bound context")
     return accepted
 
@@ -887,7 +894,7 @@ def _require_runtime_lineage(
 def _expected_requirement_bindings(
     node: ExecutionNode,
     plan: ExecutionPlan,
-    context: ToolExecutionContext,
+    context: _SchedulerToolExecutionContext,
 ) -> tuple[RequirementBinding, ...]:
     return tuple(
         RequirementBinding(

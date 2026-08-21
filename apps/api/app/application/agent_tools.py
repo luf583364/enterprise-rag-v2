@@ -13,6 +13,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 from app.application.business_service import BusinessAnalyticsRequest
 from app.application.execution_control_context import (
     ExecutionControlContext,
+    ExecutionControlContextV2,
     ExecutionScopeViolation,
 )
 from app.application.tool_payload_adapters import (
@@ -116,6 +117,76 @@ class ToolExecutionContext(BaseModel):
         )
 
 
+class ToolExecutionContextV2(BaseModel):
+    """Native-V2 invocation data bound to the full governed control closure."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    control: ExecutionControlContextV2
+    effective_query: NonEmptyStr
+    session_id: ContractId | None = None
+    knowledge_base_id: ContractId | None = None
+    source_ids: tuple[ContractId, ...] = Field(default=(), max_length=1)
+    entity_refs: tuple[ContractId, ...] = ()
+    document_ids: tuple[ContractId, ...] = ()
+    attachment_refs: tuple[ContractId, ...] = ()
+    period_start: date | None = None
+    period_end: date | None = None
+
+    @field_validator("source_ids", "entity_refs", "document_ids", "attachment_refs")
+    @classmethod
+    def _scope_sets_are_sorted_unique(cls, value: tuple[str, ...]) -> tuple[str, ...]:
+        if value != tuple(sorted(set(value))):
+            raise ValueError("tool execution scope fields must be sorted and unique")
+        return value
+
+    @model_validator(mode="after")
+    def _period_is_ordered(self) -> "ToolExecutionContextV2":
+        if (
+            self.period_start is not None
+            and self.period_end is not None
+            and self.period_end < self.period_start
+        ):
+            raise ValueError("tool execution period_end cannot precede period_start")
+        return self
+
+    @property
+    def agent_run_id(self) -> str:
+        return self.control.binding.request_ref.agent_run_id
+
+    @property
+    def context_packet_id(self) -> str:
+        return self.control.binding.request_ref.context_packet_id
+
+    @property
+    def role(self) -> str:
+        return self.control.binding.role
+
+    def assert_node_authorized(
+        self,
+        node: ExecutionNode,
+        *,
+        at: datetime | None = None,
+    ) -> None:
+        self.control.assert_can_invoke(
+            node,
+            source_ids=self.source_ids,
+            entity_refs=(
+                self.entity_refs
+                if node.tool_name in {"business_lookup", "descriptive_analytics"}
+                else ()
+            ),
+            knowledge_base_ids=(
+                (self.knowledge_base_id,)
+                if node.tool_name == "knowledge_search" and self.knowledge_base_id
+                else ()
+            ),
+            document_ids=self.document_ids,
+            attachment_refs=self.attachment_refs,
+            at=at,
+        )
+
+
 class ToolResultEnvelope(BaseModel):
     """A non-user-facing result that keeps source, permission and error provenance."""
 
@@ -174,7 +245,7 @@ class AgentToolV2(Protocol):
     async def execute_v2(
         self,
         node: ExecutionNode,
-        context: ToolExecutionContext,
+        context: ToolExecutionContextV2,
         typed_input: ContractModel,
         runtime_lineage_ref: RuntimeLineageRefV1,
         cancellation: ExecutionCancellation,

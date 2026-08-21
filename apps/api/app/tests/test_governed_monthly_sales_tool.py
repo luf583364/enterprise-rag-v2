@@ -7,10 +7,10 @@ from decimal import Decimal
 
 import pytest
 
-from app.application.agent_tools import AgentToolV2, ToolExecutionContext
+from app.application.agent_tools import AgentToolV2, ToolExecutionContextV2
 from app.application.execution_control_context import (
-    bind_execution_plan,
-    build_execution_control_context,
+    bind_execution_plan_v2,
+    build_execution_control_context_v2,
 )
 from app.application.governed_monthly_sales_execution import (
     GovernedMonthlySalesAggregateRowV1,
@@ -31,7 +31,6 @@ from app.domain.agent_run.execution_result import (
     BudgetUsage,
     DependencySummary,
     RequestRef,
-    RuntimeRef,
 )
 from app.domain.agent_run.execution_result_v2 import (
     AnalyticsDataViewPayloadV1,
@@ -96,7 +95,7 @@ def _runtime_fixture():
         nodes=[node],
         dependencies={node.node_id: []},
         approved_capabilities=["descriptive_analytics"],
-        source_binding_id=None,
+        source_binding_id=compiled.source_binding.binding_id,
         required_evidence_ids=["requirement:p0-monthly-sales"],
         requirement_types={"requirement:p0-monthly-sales": "aggregate_metric"},
         max_calls=1,
@@ -112,25 +111,35 @@ def _runtime_fixture():
         context_packet_id="context:p0-monthly-sales",
         context_packet_revision=1,
     )
-    runtime_ref = RuntimeRef(
-        release_id=compiled.runtime_lineage.release_id,
-        runtime_data_profile_id=compiled.data_profile.profile_id,
-        runtime_data_profile_version=compiled.data_profile.profile_version,
-        capability_registry_version=compiled.runtime_lineage.capability_registry_version,
-        source_binding_version=compiled.source_binding.binding_version,
-        policy_snapshot_version=compiled.runtime_lineage.policy_snapshot_version,
-    )
-    bound = bind_execution_plan(
+    binding = bind_execution_plan_v2(
         plan,
+        binding_id="execution-binding:p0-monthly-sales",
         grant=compiled.scope_grant,
         request_ref=request_ref,
-        runtime_ref=runtime_ref,
+        runtime_ref=compiled.runtime_lineage,
+        query_spec=compiled.query_spec,
+        data_profiles=(compiled.data_profile,),
+        source_bindings=(compiled.source_binding,),
+        row_policies=(compiled.row_policy,),
+        field_policies=(compiled.field_policy,),
         route_plan_id="route:p0-monthly-sales",
         route_plan_revision=1,
         route_plan_hash="b" * 64,
     )
-    context = ToolExecutionContext(
-        control=build_execution_control_context(bound, validated_at=NOW),
+    control = build_execution_control_context_v2(
+        plan,
+        context_id="execution-context:p0-monthly-sales",
+        binding=binding,
+        grant=compiled.scope_grant,
+        query_spec=compiled.query_spec,
+        data_profiles=(compiled.data_profile,),
+        source_bindings=(compiled.source_binding,),
+        row_policies=(compiled.row_policy,),
+        field_policies=(compiled.field_policy,),
+        validated_at=NOW,
+    )
+    context = ToolExecutionContextV2(
+        control=control,
         effective_query="monthly governed sales",
         source_ids=compiled.resolved_policies.source_ids,
         entity_refs=compiled.resolved_policies.entity_ids,

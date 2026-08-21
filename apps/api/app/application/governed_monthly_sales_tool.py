@@ -11,7 +11,7 @@ from time import monotonic_ns
 from typing import ClassVar
 import anyio
 
-from app.application.agent_tools import ToolExecutionContext
+from app.application.agent_tools import ToolExecutionContextV2
 from app.application.governed_monthly_sales_execution import (
     GovernedMonthlySalesAggregateRowV1,
     GovernedMonthlySalesExecutionInputV1,
@@ -91,7 +91,7 @@ class GovernedMonthlySalesToolV2:
     async def execute_v2(
         self,
         node: ExecutionNode,
-        context: ToolExecutionContext,
+        context: ToolExecutionContextV2,
         typed_input: ContractModel,
         runtime_lineage_ref: RuntimeLineageRefV1,
         cancellation: ExecutionCancellation,
@@ -167,7 +167,7 @@ class GovernedMonthlySalesToolV2:
                 ),
                 idempotency_key=f"{idempotency_key}:{node.node_id}:attempt-1",
                 request_ref=context.control.binding.request_ref,
-                plan_ref=context.control.plan_ref,
+                plan_ref=context.control.binding.plan_ref,
                 scope_grant_ref=resolved.scope_grant.to_execution_ref(),
                 runtime_lineage_ref=runtime_lineage_ref,
                 node_ref=NodeRef(
@@ -221,7 +221,7 @@ class GovernedMonthlySalesToolV2:
         self,
         *,
         node: ExecutionNode,
-        context: ToolExecutionContext,
+        context: ToolExecutionContextV2,
         typed_input: ContractModel,
         runtime_lineage_ref: RuntimeLineageRefV1,
     ) -> GovernedMonthlySalesExecutionInputV1:
@@ -245,8 +245,8 @@ class GovernedMonthlySalesToolV2:
             or binding.request_ref.trace_id != grant.trace_id
             or binding.authorized_source_ids != resolved.resolved_policies.source_ids
             or binding.authorized_entity_ids != resolved.resolved_policies.entity_ids
-            or binding.row_policy_refs != (resolved.row_policy.policy_id,)
-            or binding.field_policy_refs != (resolved.field_policy.policy_id,)
+            or binding.row_policy_refs != (resolved.row_policy.to_ref(),)
+            or binding.field_policy_refs != (resolved.field_policy.to_ref(),)
             or node.source_ids != resolved.resolved_policies.source_ids
             or context.source_ids != resolved.resolved_policies.source_ids
             or node.entity_refs != resolved.resolved_policies.entity_ids
@@ -262,15 +262,7 @@ class GovernedMonthlySalesToolV2:
             )
         ):
             raise ValueError("execution scope mismatch")
-        legacy_runtime = binding.runtime_ref
-        if (
-            legacy_runtime.release_id != runtime.release_id
-            or legacy_runtime.runtime_data_profile_id != resolved.data_profile.profile_id
-            or legacy_runtime.runtime_data_profile_version != resolved.data_profile.profile_version
-            or legacy_runtime.capability_registry_version != runtime.capability_registry_version
-            or legacy_runtime.source_binding_version != resolved.source_binding.binding_version
-            or legacy_runtime.policy_snapshot_version != runtime.policy_snapshot_version
-        ):
+        if binding.runtime_ref != runtime:
             raise ValueError("execution runtime mismatch")
         context.assert_node_authorized(node)
         return resolved
@@ -405,7 +397,7 @@ def _parameter_value(
 
 def _policy_proof(
     resolved: GovernedMonthlySalesExecutionInputV1,
-    context: ToolExecutionContext,
+    context: ToolExecutionContextV2,
 ) -> PolicyProof:
     grant_ref = resolved.scope_grant.to_execution_ref()
     binding = context.control.binding
@@ -417,8 +409,8 @@ def _policy_proof(
         authorized_source_ids=binding.authorized_source_ids,
         authorized_entity_refs=binding.authorized_entity_ids,
         decision="filtered",
-        row_policy_refs=binding.row_policy_refs,
-        field_policy_refs=binding.field_policy_refs,
+        row_policy_refs=tuple(item.artifact_id for item in binding.row_policy_refs),
+        field_policy_refs=tuple(item.artifact_id for item in binding.field_policy_refs),
         output_classification="confidential",
         policy_snapshot_version=resolved.runtime_lineage.policy_snapshot_version,
     )

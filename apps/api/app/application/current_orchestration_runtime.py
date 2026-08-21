@@ -9,7 +9,7 @@ from weakref import WeakValueDictionary
 
 import anyio
 
-from app.application.agent_tools import ToolExecutionContext
+from app.application.agent_tools import ToolExecutionContext, ToolExecutionContextV2
 from app.application.execution_result_validator import (
     ExecutionResultValidationError,
     ExecutionResultValidator,
@@ -109,7 +109,7 @@ class CurrentOrchestrationRuntime:
     async def execute_v2(
         self,
         plan: ExecutionPlan,
-        context: ToolExecutionContext,
+        context: ToolExecutionContextV2,
         options: ExecutionRunOptions,
         node_inputs: Mapping[str, ContractModel],
         runtime_lineage_ref: RuntimeLineageRefV1,
@@ -118,6 +118,8 @@ class CurrentOrchestrationRuntime:
     ) -> ExecutionResultBatchV2:
         """Run native V2 tools with a schema/hash-isolated replay namespace."""
 
+        if not isinstance(context, ToolExecutionContextV2):
+            raise TypeError("execute_v2 requires ToolExecutionContextV2")
         if options.expected_plan_revision != plan.revision:
             raise ExecutionResultValidationError("STALE_PLAN_REVISION")
         closure_hash = _v2_closure_hash(
@@ -235,7 +237,7 @@ class CurrentOrchestrationRuntime:
 
 def _v2_closure_hash(
     plan: ExecutionPlan,
-    context: ToolExecutionContext,
+    context: ToolExecutionContextV2,
     options: ExecutionRunOptions,
     node_inputs: Mapping[str, ContractModel],
     runtime_lineage_ref: RuntimeLineageRefV1,
@@ -253,7 +255,7 @@ def _v2_closure_hash(
         {
             "schema_version": EXECUTION_RESULT_BATCH_V2_SCHEMA_VERSION,
             "request_ref": context.control.binding.request_ref.model_dump(mode="json"),
-            "plan_ref": context.control.plan_ref.model_dump(mode="json"),
+            "plan_ref": context.control.binding.plan_ref.model_dump(mode="json"),
             "scope_grant_ref": context.control.binding.scope_grant_ref.model_dump(mode="json"),
             "runtime_lineage_ref": runtime_lineage_ref.model_dump(mode="json"),
             "execution_round": options.execution_round,
@@ -268,7 +270,7 @@ def _v2_closure_hash(
 def _validate_v2_batch(
     batch: ExecutionResultBatchV2,
     *,
-    context: ToolExecutionContext,
+    context: ToolExecutionContextV2,
     options: ExecutionRunOptions,
     runtime_lineage_ref: RuntimeLineageRefV1,
 ) -> ExecutionResultBatchV2:
@@ -279,7 +281,7 @@ def _validate_v2_batch(
     exact = (
         accepted.idempotency_key == options.idempotency_key
         and accepted.request_ref == context.control.binding.request_ref
-        and accepted.plan_ref == context.control.plan_ref
+        and accepted.plan_ref == context.control.binding.plan_ref
         and accepted.scope_grant_ref == context.control.binding.scope_grant_ref
         and accepted.runtime_lineage_ref == runtime_lineage_ref
         and accepted.execution_round == options.execution_round

@@ -1,9 +1,11 @@
 import inspect
+from typing import get_type_hints
 
 import pytest
 from pydantic import ValidationError
 
 from app.application.current_orchestration_runtime import CurrentOrchestrationRuntime
+from app.application.agent_tools import ToolExecutionContext, ToolExecutionContextV2
 from app.application.orchestration_runtime import (
     ExecutionRunOptions,
     OrchestrationRuntime,
@@ -36,6 +38,14 @@ def test_v1_runtime_protocol_does_not_require_native_v2_method() -> None:
 
     assert isinstance(runtime, OrchestrationRuntime)
     assert not isinstance(runtime, OrchestrationRuntimeV2)
+
+
+def test_runtime_protocols_keep_v1_and_v2_context_schemas_separate() -> None:
+    v1_hints = get_type_hints(OrchestrationRuntime.execute)
+    v2_hints = get_type_hints(OrchestrationRuntimeV2.execute_v2)
+
+    assert v1_hints["context"] is ToolExecutionContext
+    assert v2_hints["context"] is ToolExecutionContextV2
 
 
 def test_run_options_are_strict_immutable_control_data() -> None:

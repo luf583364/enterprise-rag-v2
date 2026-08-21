@@ -7,7 +7,7 @@ from typing import Protocol, runtime_checkable
 
 from pydantic import Field
 
-from app.application.agent_tools import ToolExecutionContext
+from app.application.agent_tools import ToolExecutionContext, ToolExecutionContextV2
 from app.domain.agent_run.budget import ExecutionCancellation
 from app.domain.agent_run.execution_plan import ExecutionPlan
 from app.domain.agent_run.execution_result import ExecutionResultBatch
@@ -51,7 +51,7 @@ class OrchestrationRuntimeV2(OrchestrationRuntime, Protocol):
     async def execute_v2(
         self,
         plan: ExecutionPlan,
-        context: ToolExecutionContext,
+        context: ToolExecutionContextV2,
         options: ExecutionRunOptions,
         node_inputs: Mapping[str, ContractModel],
         runtime_lineage_ref: RuntimeLineageRefV1,
