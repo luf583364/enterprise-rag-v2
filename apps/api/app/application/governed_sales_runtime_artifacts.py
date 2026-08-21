@@ -366,9 +366,27 @@ def _require_data_quality_gate_closure(
 ) -> None:
     if gate.data_profile_refs != (profile.to_ref(),):
         raise ValueError("data quality gate must bind the exact P0 DataProfile")
+    order_key = next(
+        (item for item in profile.key_uniqueness if item.semantic_key_id == "source_order_id"),
+        None,
+    )
+    if (
+        order_key is None
+        or not order_key.is_unique
+        or not order_key.is_non_null
+        or order_key.null_key_count != 0
+        or order_key.duplicate_key_count != 0
+    ):
+        raise ValueError("DataProfile source_order_id quality is not aggregation-safe")
     sales_grain = next(item for item in gate.grain_gates if item.entity_kind == "sales_order")
-    if sales_grain.dedupe_key_id != "source_order_id":
-        raise ValueError("data quality gate sales-order grain key mismatch")
+    if (
+        sales_grain.dedupe_key_id != "source_order_id"
+        or sales_grain.input_row_count != profile.row_count
+        or sales_grain.unique_row_count != order_key.distinct_key_count
+        or sales_grain.duplicate_row_count != order_key.duplicate_key_count
+        or not sales_grain.aggregation_eligible
+    ):
+        raise ValueError("data quality gate sales-order observation mismatch")
     gate.require_query_scope(
         data_profile_refs=(profile.to_ref(),),
         fact_grain="sales_order_head",

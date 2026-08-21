@@ -38,6 +38,7 @@ from app.domain.analytics.metric_registry import (
     SALES_ORDER_PERIOD_V1,
     governed_metric_by_id,
 )
+from app.domain.analytics.sales_logistics_model import SalesOrder
 from app.domain.analytics.semantic_refs import (
     DimensionRefV2,
     MetricRefV2,
@@ -65,20 +66,20 @@ def _profile(**updates: object) -> SingleSourceDataProfileV1:
         "content_fingerprint": "b" * 64,
         "source_observed_at": NOW,
         "data_as_of": datetime(2022, 6, 6, 18, tzinfo=UTC),
-        "row_count": 10,
+        "row_count": 2,
         "date_ranges": (
             {
                 "time_role_id": "sales_order_period",
                 "range_start": datetime(2020, 1, 1, tzinfo=UTC),
                 "range_end": datetime(2022, 6, 6, 18, tzinfo=UTC),
-                "non_null_row_count": 10,
+                "non_null_row_count": 2,
             },
         ),
         "key_uniqueness": (
             {
                 "semantic_key_id": "source_order_id",
-                "observed_row_count": 10,
-                "distinct_key_count": 10,
+                "observed_row_count": 2,
+                "distinct_key_count": 2,
                 "null_key_count": 0,
                 "duplicate_key_count": 0,
                 "is_unique": True,
@@ -176,6 +177,7 @@ def _quality_gate(
     profile: SingleSourceDataProfileV1,
     *,
     data_profile_refs: tuple[VersionedArtifactRefV1, ...] | None = None,
+    orders: tuple[SalesOrder, ...] | None = None,
 ) -> SalesLogisticsDataQualityGateV1:
     policy = SalesLogisticsDataQualityPolicyV1.create(
         policy_id="data-quality:p0-sales",
@@ -185,12 +187,27 @@ def _quality_gate(
     )
     return evaluate_sales_logistics_batch(
         gate_id="data-quality-gate:p0-sales-monthly",
-        orders=(),
+        orders=orders if orders is not None else _orders(profile.row_count),
         order_items=(),
         shipments=(),
         bridges=(),
         policy=policy,
         data_profile_refs=data_profile_refs or (profile.to_ref(),),
+    )
+
+
+def _orders(count: int) -> tuple[SalesOrder, ...]:
+    return tuple(
+        SalesOrder(
+            source_order_id=f"order-{index}",
+            order_num=f"SO-{index}",
+            order_date=datetime(2022, 6, 1 + index, tzinfo=UTC),
+            order_status=4,
+            sales_customer="governed-customer",
+            total_amount=Decimal("10"),
+            actual_payable_amount=Decimal("9"),
+        )
+        for index in range(count)
     )
 
 
@@ -443,8 +460,17 @@ def test_provider_rejects_gate_ref_hash_profile_grain_and_decision_mismatch(
     )
     rejected = SalesLogisticsDataQualityGateV1.create(**rejected_payload)
     forged = accepted.model_copy(update={"content_hash": "0" * 64})
+    zero_row_observation = _quality_gate(profile, orders=())
+    unrelated_count_observation = _quality_gate(profile, orders=_orders(1))
 
-    for candidate in (cross_profile, wrong_grain, rejected, forged):
+    for candidate in (
+        cross_profile,
+        wrong_grain,
+        rejected,
+        forged,
+        zero_row_observation,
+        unrelated_count_observation,
+    ):
         with pytest.raises(GovernedSalesRuntimeArtifactError):
             _provider(registry, profile, data_quality_gate=candidate).resolve(
                 profile_id=profile.profile_id,
