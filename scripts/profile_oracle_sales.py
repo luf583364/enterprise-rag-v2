@@ -1,4 +1,4 @@
-"""Build and publish an OR sales DataProfile through the governed DB boundary."""
+"""Build an OR Profile or publish its quality gate through governed boundaries."""
 
 from __future__ import annotations
 
@@ -18,8 +18,19 @@ from app.domain.analytics.data_profile import (  # noqa: E402
     OR_EP_OPERATIONAL_PROFILE_FAMILY,
     SingleSourceDataProfileV1,
 )
+from app.domain.agent_run.versioned_refs import VersionedArtifactRefV1  # noqa: E402
+from app.domain.analytics.data_quality import (  # noqa: E402
+    SalesLogisticsDataQualityPolicyV1,
+    build_sales_order_profile_quality_gate,
+)
 from app.domain.analytics.source_binding import (  # noqa: E402
     P0_OR_ORDER_SOURCE_BINDING_TEMPLATE_V2,
+)
+from app.application.analytics_data_profile_registry import (  # noqa: E402
+    FileSystemAnalyticsDataProfileRegistry,
+)
+from app.application.analytics_data_quality_gate_registry import (  # noqa: E402
+    FileSystemAnalyticsDataQualityGateRegistry,
 )
 from app.application.oracle_sales_profile_query import (  # noqa: E402
     GovernedOracleSalesProfileQuery,
@@ -29,6 +40,12 @@ from app.application.oracle_sales_profile_query import (  # noqa: E402
 from app.domain.db.catalog import ORACLE_SALES_PROFILE_QUERY_ID  # noqa: E402
 
 _RATIO_QUANTUM = Decimal("0.000000000001")
+
+# Owner-approved authority for the fixed profile-observation policy below.
+P0_SALES_ANALYTICS_OWNER_DECISION_REF = "2026-08-21-sales-logistics-analytics-five-layer-primary-v1"
+P0_OR_PROFILE_OBSERVATION_POLICY_ID = "data-quality-policy:or-sales-profile-observation"
+P0_OR_PROFILE_OBSERVATION_POLICY_VERSION = "or-sales-profile-observation.v1"
+P0_OR_PROFILE_OBSERVATION_POLICY_REVISION = 1
 
 
 def profile_oracle_sales(
@@ -99,9 +116,7 @@ def profile_oracle_sales(
             "unit": "ratio",
             "status": "pass" if observation.duplicate_order_id_count == 0 else "fail",
             "limitation_code": (
-                None
-                if observation.duplicate_order_id_count == 0
-                else "SOURCE_ORDER_ID_DUPLICATE"
+                None if observation.duplicate_order_id_count == 0 else "SOURCE_ORDER_ID_DUPLICATE"
             ),
         }
     )
@@ -118,9 +133,7 @@ def profile_oracle_sales(
             "value": order_date_ratio,
             "unit": "ratio",
             "status": (
-                "pass"
-                if observation.non_null_order_date_count == observation.row_count
-                else "fail"
+                "pass" if observation.non_null_order_date_count == observation.row_count else "fail"
             ),
             "limitation_code": (
                 None
@@ -177,19 +190,100 @@ def _ratio(numerator: int, denominator: int) -> Decimal:
         return (Decimal(numerator) / Decimal(denominator)).quantize(_RATIO_QUANTUM)
 
 
+def publish_sales_order_profile_quality_gate(
+    *,
+    profile_ref: VersionedArtifactRefV1,
+    profile_registry_root: Path,
+    quality_gate_registry_root: Path,
+    gate_id: str,
+    gate_revision: int,
+) -> dict[str, object]:
+    """Publish one exact Profile-derived gate without Oracle or runtime access."""
+
+    resolved_ref = VersionedArtifactRefV1.model_validate(
+        profile_ref.model_dump(mode="json", round_trip=True)
+    )
+    profile = FileSystemAnalyticsDataProfileRegistry(profile_registry_root).load(
+        resolved_ref,
+        expected_profile_family=OR_EP_OPERATIONAL_PROFILE_FAMILY,
+        expected_source_system="or-sales-operational",
+        expected_source_binding_version=(P0_OR_ORDER_SOURCE_BINDING_TEMPLATE_V2.binding_version),
+    )
+    policy = SalesLogisticsDataQualityPolicyV1.create(
+        policy_id=P0_OR_PROFILE_OBSERVATION_POLICY_ID,
+        revision=P0_OR_PROFILE_OBSERVATION_POLICY_REVISION,
+        policy_version=P0_OR_PROFILE_OBSERVATION_POLICY_VERSION,
+        sentinel_date_rules=(),
+    )
+    gate = build_sales_order_profile_quality_gate(
+        gate_id=gate_id,
+        revision=gate_revision,
+        profile=profile,
+        policy=policy,
+    )
+    gate_ref = FileSystemAnalyticsDataQualityGateRegistry(quality_gate_registry_root).publish(gate)
+    return {
+        "gate_ref": gate_ref.model_dump(mode="json", round_trip=True),
+        "profile_ref": profile.to_ref().model_dump(mode="json", round_trip=True),
+        "policy_ref": policy.to_ref().model_dump(mode="json", round_trip=True),
+        "row_counts": {
+            item.entity_kind: {
+                "input": item.input_row_count,
+                "unique": item.unique_row_count,
+                "duplicate": item.duplicate_row_count,
+            }
+            for item in gate.grain_gates
+        },
+    }
+
+
+def _publish_quality_gate_main(argv: list[str]) -> int:
+    parser = argparse.ArgumentParser(
+        prog="profile_oracle_sales.py publish-quality-gate",
+        description=(
+            "Publish the fixed OR Profile-observation quality gate authorized by ADR "
+            f"{P0_SALES_ANALYTICS_OWNER_DECISION_REF}."
+        ),
+    )
+    parser.add_argument("--profile-registry-root", type=Path, required=True)
+    parser.add_argument("--quality-gate-registry-root", type=Path, required=True)
+    parser.add_argument("--profile-id", required=True)
+    parser.add_argument("--profile-schema-version", required=True)
+    parser.add_argument("--profile-revision", type=int, required=True)
+    parser.add_argument("--profile-hash", required=True)
+    parser.add_argument("--gate-id", required=True)
+    parser.add_argument("--gate-revision", type=int, required=True)
+    args = parser.parse_args(argv)
+    result = publish_sales_order_profile_quality_gate(
+        profile_ref=VersionedArtifactRefV1(
+            artifact_id=args.profile_id,
+            artifact_schema_version=args.profile_schema_version,
+            revision=args.profile_revision,
+            artifact_hash=args.profile_hash,
+        ),
+        profile_registry_root=args.profile_registry_root,
+        quality_gate_registry_root=args.quality_gate_registry_root,
+        gate_id=args.gate_id,
+        gate_revision=args.gate_revision,
+    )
+    print(json.dumps(result, ensure_ascii=False, sort_keys=True))
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     """Run one explicit read-only profile observation and publish it once."""
+
+    arguments = list(argv) if argv is not None else sys.argv[1:]
+    if arguments and arguments[0] == "publish-quality-gate":
+        return _publish_quality_gate_main(arguments[1:])
 
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--artifact-root", type=Path, required=True)
     parser.add_argument("--profile-id", required=True)
     parser.add_argument("--profile-version", required=True)
     parser.add_argument("--revision", type=int, default=1)
-    args = parser.parse_args(argv)
+    args = parser.parse_args(arguments)
 
-    from app.application.analytics_data_profile_registry import (
-        FileSystemAnalyticsDataProfileRegistry,
-    )
     from app.application.oracle_sales_profile_query import (
         OracleSalesProfileQueryAdapter,
     )
