@@ -319,6 +319,39 @@ def test_execute_v2_seals_safe_failure_timeout_cancel_and_validation_envelopes(
         assert result.payload_descriptor.payload_kind == "analytics_data_view.v1"
 
 
+def test_execute_v2_normalizes_provider_error_after_inflight_cancel() -> None:
+    plan, context, lineage, _ = _case()
+    cancellation = ExecutionCancellation()
+    tool = _V2Tool(block_until_cancel=True, raises=True)
+    executor = PlanExecutor([], tools_v2=[tool], clock=lambda: NOW)
+
+    async def execute_and_cancel() -> ExecutionResultBatchV2:
+        async def cancel_after_provider_starts() -> None:
+            while not tool.calls:
+                await anyio.sleep(0)
+            cancellation.cancel("OWNER_CANCELLED")
+
+        async with anyio.create_task_group() as task_group:
+            task_group.start_soon(cancel_after_provider_starts)
+            return await executor.execute_v2(
+                plan,
+                context,
+                {"analytics": _NodeInput(value="1")},
+                lineage,
+                cancellation=cancellation,
+            )
+
+    batch = asyncio.run(execute_and_cancel())
+
+    result = batch.results[0]
+    assert result.status == "cancelled"
+    assert result.error is not None and result.error.code == "OWNER_CANCELLED"
+    assert cancellation.reason_code == "OWNER_CANCELLED"
+    assert tool.cancel_callback_reasons == ["OWNER_CANCELLED"]
+    assert tool.cancel_released.is_set()
+    assert "private V2 provider details" not in batch.model_dump_json()
+
+
 def test_current_runtime_v2_replays_exact_closure_and_rejects_input_conflict() -> None:
     plan, context, lineage, options = _case()
     v1_tool = _V1Tool()

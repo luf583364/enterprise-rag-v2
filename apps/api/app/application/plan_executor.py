@@ -482,6 +482,16 @@ class PlanExecutor:
                 self._clock,
             )
         except Exception:
+            if cancellation.is_cancelled:
+                reason_code = cancellation.reason_code or "EXECUTION_CANCELLED"
+                budget.cancel(reason_code)
+                return mode.with_duration(
+                    mode.cancelled(node, reason_code),
+                    started_ms,
+                    self._monotonic_ms,
+                    started_at,
+                    self._clock,
+                )
             return mode.with_duration(
                 mode.failed(node, "TOOL_EXECUTION_FAILED"),
                 started_ms,
