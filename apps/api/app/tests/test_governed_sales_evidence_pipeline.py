@@ -16,6 +16,10 @@ from app.application.governed_sales_evidence_pipeline import (
     build_governed_sales_evidence_pipeline,
 )
 from app.domain.agent_run.analysis import AnalysisBudget
+from app.domain.agent_run.evidence_v2 import (
+    EvidenceCandidateNormalizationRequest,
+    EvidenceCandidateV2,
+)
 from app.domain.agent_run.execution_plan import ExecutionNode, ExecutionPlan
 from app.domain.agent_run.execution_result import (
     BudgetUsage,
@@ -53,6 +57,11 @@ AMOUNT_METRICS = {
     "locked_sales_amount_total",
     "locked_sales_actual_payable_total",
 }
+
+
+def _shift_month(value: date, offset: int) -> date:
+    month_index = value.year * 12 + value.month - 1 + offset
+    return date(month_index // 12, month_index % 12 + 1, 1)
 
 
 def _requirements() -> tuple[str, ...]:
@@ -339,6 +348,107 @@ def test_pipeline_preserves_six_observations_and_builds_limited_closed_handoff()
     assert result.citation_catalog.bundle_ref == result.evidence_bundle.to_ref()
 
 
+def test_pipeline_closes_120_months_without_changing_observation_values() -> None:
+    period_start = date(2012, 7, 1)
+    compiled = _compiled(
+        period_start=period_start,
+        period_end_exclusive=_shift_month(period_start, 120),
+    )
+    provenance = _provenance(compiled)
+    rows = tuple(
+        _row(
+            period_month=_shift_month(period_start, offset),
+            sales_actual_payable_total=Decimal("100.1234567890123456789"),
+        )
+        for offset in range(120)
+    )
+    payload = _payload(compiled, provenance, rows=rows)
+    compiled, plan, batch = _batch(compiled=compiled, payload=payload)
+
+    result = _run(compiled, plan, batch)
+
+    assert len(result.evidence_bundle.items) == 720
+    source_values = {
+        observation.observation_id: observation.value_decimal
+        for observation in batch.results[0].payload.observations
+    }
+    evidence_values = {
+        item.candidate.content.observation.observation_id: (
+            item.candidate.content.observation.value_decimal
+        )
+        for item in result.evidence_bundle.items
+    }
+    assert evidence_values == source_values
+    assert all(
+        item.candidate.batch_ref.artifact_hash == batch.batch_hash
+        for item in result.evidence_bundle.items
+    )
+
+
+def test_bulk_normalizer_matches_safe_single_candidate_api_and_rejects_stale_envelope() -> None:
+    compiled, _, batch = _batch()
+    envelope = batch.results[0]
+    observation = envelope.payload.observations[0]
+    request = EvidenceCandidateNormalizationRequest(
+        observation_id=observation.observation_id,
+        requirement_id=f"metric:{observation.metric_id}",
+        candidate_id="candidate:normalization-equivalence",
+    )
+
+    single = EvidenceCandidateV2.from_execution(
+        batch=batch,
+        envelope=envelope,
+        observation_id=request.observation_id,
+        query_spec=compiled.query_spec,
+        requirement_id=request.requirement_id,
+        candidate_id=request.candidate_id,
+    )
+    bulk = EvidenceCandidateV2.normalize_many_from_execution(
+        batch=batch,
+        envelope=envelope,
+        query_spec=compiled.query_spec,
+        requests=(request,),
+    )
+
+    assert bulk == (single,)
+    assert single.batch_ref.artifact_hash == batch.batch_hash
+    stale_envelope = envelope.model_copy(update={"tool_call_id": "call:stale-envelope"})
+    with pytest.raises(ValueError, match="envelope must belong"):
+        EvidenceCandidateV2.normalize_many_from_execution(
+            batch=batch,
+            envelope=stale_envelope,
+            query_spec=compiled.query_spec,
+            requests=(request,),
+        )
+
+
+def test_pipeline_rejects_missing_month_from_120_month_payload() -> None:
+    period_start = date(2012, 7, 1)
+    compiled = _compiled(
+        period_start=period_start,
+        period_end_exclusive=_shift_month(period_start, 120),
+    )
+    provenance = _provenance(compiled)
+    payload = _payload(compiled, provenance)
+    missing_month = _shift_month(period_start, 37)
+    observations = tuple(
+        observation
+        for observation in payload.observations
+        if observation.period_start != missing_month
+    )
+    resealed_payload = AnalyticsDataViewPayloadV1.create(
+        resolved_query_specs=(compiled.query_spec,),
+        semantic_closures=payload.semantic_closures,
+        data_view_id="data-view:missing-month-120",
+        observations=observations,
+        row_count=payload.row_count,
+    )
+    compiled, plan, batch = _batch(compiled=compiled, payload=resealed_payload)
+
+    with pytest.raises(ValueError, match="six items per month"):
+        _run(compiled, plan, batch)
+
+
 def test_partial_cutoff_partitions_qualified_and_limited_months_per_metric() -> None:
     compiled = _compiled(data_as_of=NOW.replace(year=2022, month=7, day=6))
     provenance = _provenance(compiled)
@@ -584,6 +694,23 @@ def test_pipeline_rejects_stale_resealed_fake_value() -> None:
 
     with pytest.raises(ValidationError, match="payload content hash mismatch"):
         _run(compiled, plan, tampered_batch)
+
+
+def test_pipeline_rejects_resealed_freshness_beyond_data_profile_watermark() -> None:
+    compiled, plan, batch = _batch()
+    envelope = batch.results[0]
+    forged_envelope = envelope.model_copy(
+        update={
+            "freshness": Freshness(
+                status="known",
+                data_as_of=compiled.data_profile.data_as_of.replace(year=2030),
+            )
+        }
+    )
+    forged_batch = batch.model_copy(update={"results": (forged_envelope,)})
+
+    with pytest.raises(ValueError, match="resolved DataProfile watermark"):
+        _run(compiled, plan, forged_batch)
 
 
 def test_pipeline_rejects_generic_requirement_instead_of_metric_bindings() -> None:

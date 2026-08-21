@@ -20,6 +20,7 @@ from app.domain.agent_run.analysis import AnalysisBudget
 from app.domain.agent_run.analysis_input_v2 import AnalysisInputV2
 from app.domain.agent_run.evidence_v2 import (
     EvidenceCandidateV2,
+    EvidenceCandidateNormalizationRequest,
     EvidenceCitationCatalogV2,
     EvidenceSafeCitationV2,
     EvidenceSufficiencyDecisionV2,
@@ -104,9 +105,26 @@ def build_governed_sales_evidence_pipeline(
     items: list[GovernedEvidenceItemV2] = []
     coverages: list[RequirementCoverageV2] = []
     citations: list[EvidenceSafeCitationV2] = []
+    normalization_requests = tuple(
+        EvidenceCandidateNormalizationRequest(
+            observation_id=observation.observation_id,
+            requirement_id=_requirement_id(metric_id),
+            candidate_id=(f"{pipeline_id}:candidate:{metric_id}:{observation.period_start:%Y-%m}"),
+        )
+        for metric_id in P0_SALES_METRIC_IDS
+        for observation in observations[metric_id]
+    )
+    candidates_by_observation_id = {
+        candidate.content.observation.observation_id: candidate
+        for candidate in EvidenceCandidateV2.normalize_many_from_execution(
+            batch=resolved_batch,
+            envelope=envelope,
+            query_spec=resolved_input.query_spec,
+            requests=normalization_requests,
+        )
+    }
     for metric_id in P0_SALES_METRIC_IDS:
         metric_observations = observations[metric_id]
-        requirement_id = _requirement_id(metric_id)
         metric_candidates: list[EvidenceCandidateV2] = []
         metric_evidence_ids: list[str] = []
         qualified_evidence_ids: list[str] = []
@@ -115,14 +133,7 @@ def build_governed_sales_evidence_pipeline(
         for observation in metric_observations:
             month_key = f"{observation.period_start:%Y-%m}"
             evidence_id = f"{pipeline_id}:evidence:{metric_id}:{month_key}"
-            candidate = EvidenceCandidateV2.from_execution(
-                batch=resolved_batch,
-                envelope=envelope,
-                observation_id=observation.observation_id,
-                query_spec=resolved_input.query_spec,
-                requirement_id=requirement_id,
-                candidate_id=f"{pipeline_id}:candidate:{metric_id}:{month_key}",
-            )
+            candidate = candidates_by_observation_id[observation.observation_id]
             items.append(_admit_candidate(candidate=candidate, evidence_id=evidence_id))
             citations.append(
                 EvidenceSafeCitationV2(
@@ -300,6 +311,11 @@ def _validate_pipeline_ingress(
     envelope = batch.results[0]
     if envelope.status != "ok" or envelope.node_ref.node_id != plan.nodes[0].node_id:
         raise ValueError("pipeline result must be the successful planned node")
+    if (
+        envelope.freshness.status != "known"
+        or envelope.freshness.data_as_of != execution_input.data_profile.data_as_of
+    ):
+        raise ValueError("pipeline freshness must match the resolved DataProfile watermark")
     bindings = {item.requirement_id: item for item in envelope.requirement_bindings}
     if set(bindings) != set(expected_requirements) or any(
         item.evidence_kind != _EVIDENCE_KIND or item.subject_refs != directive.subject_refs

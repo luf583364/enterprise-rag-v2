@@ -6,8 +6,10 @@ execute tools and deliberately contains no Claim or CalculationLineage type.
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from datetime import date, datetime
-from typing import Annotated, Literal
+from types import MappingProxyType
+from typing import Annotated, Literal, Mapping
 
 from pydantic import Field, field_validator, model_validator
 
@@ -15,6 +17,7 @@ from app.domain.agent_run.evidence import CoverageStatus
 from app.domain.agent_run.execution_result import (
     PlanRef,
     RequestRef,
+    RequirementBinding,
     ScopeGrantRef,
 )
 from app.domain.agent_run.execution_result_v2 import (
@@ -57,6 +60,75 @@ EVIDENCE_SAFE_CITATION_V2_SCHEMA_VERSION = "evidence-safe-citation.v2"
 EVIDENCE_CITATION_CATALOG_V2_SCHEMA_VERSION = "evidence-citation-catalog.v2"
 
 Sha256 = Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
+
+
+@dataclass(frozen=True, slots=True)
+class EvidenceCandidateNormalizationRequest:
+    """Typed, non-contract request used by the Evidence bulk normalizer."""
+
+    observation_id: str
+    requirement_id: str
+    candidate_id: str
+
+
+@dataclass(frozen=True, slots=True)
+class _CandidateNormalizationContext:
+    """One deeply validated Execution closure shared by many candidates."""
+
+    batch: ExecutionResultBatchV2
+    envelope: ToolResultEnvelopeV2
+    query_spec: GovernedAnalyticsQuerySpecV1
+    semantic_closure: AnalyticsSemanticClosureV1
+    batch_ref: VersionedArtifactRefV1
+    envelope_ref: VersionedArtifactRefV1
+    observations_by_id: Mapping[str, AnalyticsObservationV1]
+    observation_hashes_by_id: Mapping[str, str]
+    bindings_by_requirement: Mapping[str, RequirementBinding]
+
+    @classmethod
+    def create(
+        cls,
+        *,
+        batch: ExecutionResultBatchV2,
+        envelope: ToolResultEnvelopeV2,
+        query_spec: GovernedAnalyticsQuerySpecV1,
+    ) -> "_CandidateNormalizationContext":
+        # Re-parse the complete closure once. The bulk path never trusts an
+        # unvalidated model_copy and does not amortize away the hash checks.
+        resolved_batch = ExecutionResultBatchV2.model_validate(batch.model_dump())
+        resolved_query_spec = GovernedAnalyticsQuerySpecV1.model_validate(query_spec.model_dump())
+        resolved_envelope = next(
+            (item for item in resolved_batch.results if item.tool_call_id == envelope.tool_call_id),
+            None,
+        )
+        if resolved_envelope is None or resolved_envelope != envelope:
+            raise ValueError("Evidence candidate envelope must belong to the V2 batch")
+        payload = resolved_envelope.payload
+        if not isinstance(payload, AnalyticsDataViewPayloadV1):
+            raise ValueError("Evidence V2 only normalizes analytics_data_view.v1")
+        semantic_closure = payload.require_resolved_query_spec(resolved_query_spec)
+        observations = {item.observation_id: item for item in payload.observations}
+        if len(observations) != len(payload.observations):
+            raise ValueError("Evidence payload observation ids must be unique")
+        bindings = {item.requirement_id: item for item in resolved_envelope.requirement_bindings}
+        if len(bindings) != len(resolved_envelope.requirement_bindings):
+            raise ValueError("Evidence envelope requirement bindings must be unique")
+        return cls(
+            batch=resolved_batch,
+            envelope=resolved_envelope,
+            query_spec=resolved_query_spec,
+            semantic_closure=semantic_closure,
+            batch_ref=_batch_ref(resolved_batch),
+            envelope_ref=resolved_envelope.to_ref(),
+            observations_by_id=MappingProxyType(observations),
+            observation_hashes_by_id=MappingProxyType(
+                {
+                    observation_id: canonical_sha256(observation)
+                    for observation_id, observation in observations.items()
+                }
+            ),
+            bindings_by_requirement=MappingProxyType(bindings),
+        )
 
 
 class AnalyticsObservationContentV1(ContractModel):
@@ -123,52 +195,82 @@ class EvidenceCandidateV2(ContractModel):
     ) -> "EvidenceCandidateV2":
         """Purely normalize one already-validated analytics observation."""
 
-        if envelope not in batch.results:
-            raise ValueError("Evidence candidate envelope must belong to the V2 batch")
-        payload = envelope.payload
-        if not isinstance(payload, AnalyticsDataViewPayloadV1):
-            raise ValueError("Evidence V2 only normalizes analytics_data_view.v1")
-        semantic_closure = payload.require_resolved_query_spec(query_spec)
-        observations = {item.observation_id: item for item in payload.observations}
-        if observation_id not in observations:
-            raise ValueError("Evidence observation ref does not resolve in the envelope")
-        binding = next(
-            (
-                item
-                for item in envelope.requirement_bindings
-                if item.requirement_id == requirement_id
+        return cls.normalize_many_from_execution(
+            batch=batch,
+            envelope=envelope,
+            query_spec=query_spec,
+            requests=(
+                EvidenceCandidateNormalizationRequest(
+                    observation_id=observation_id,
+                    requirement_id=requirement_id,
+                    candidate_id=candidate_id,
+                ),
             ),
-            None,
+        )[0]
+
+    @classmethod
+    def normalize_many_from_execution(
+        cls,
+        *,
+        batch: ExecutionResultBatchV2,
+        envelope: ToolResultEnvelopeV2,
+        query_spec: GovernedAnalyticsQuerySpecV1,
+        requests: tuple[EvidenceCandidateNormalizationRequest, ...],
+    ) -> tuple["EvidenceCandidateV2", ...]:
+        """Normalize many members after one deep Execution closure validation."""
+
+        if not requests:
+            return ()
+        context = _CandidateNormalizationContext.create(
+            batch=batch,
+            envelope=envelope,
+            query_spec=query_spec,
         )
+        return tuple(cls._from_normalization_context(context, request) for request in requests)
+
+    @classmethod
+    def _from_normalization_context(
+        cls,
+        context: _CandidateNormalizationContext,
+        request: EvidenceCandidateNormalizationRequest,
+    ) -> "EvidenceCandidateV2":
+        observation = context.observations_by_id.get(request.observation_id)
+        if observation is None:
+            raise ValueError("Evidence observation ref does not resolve in the envelope")
+        binding = context.bindings_by_requirement.get(request.requirement_id)
         if binding is None:
             raise ValueError("Evidence requirement ref does not resolve in the envelope")
+        envelope = context.envelope
+        payload = envelope.payload
+        assert isinstance(payload, AnalyticsDataViewPayloadV1)
         content = AnalyticsObservationContentV1(
-            observation=observations[observation_id],
-            source_query_refs=(query_spec.to_ref(),),
-            semantic_closure=semantic_closure,
+            observation=observation,
+            source_query_refs=(context.query_spec.to_ref(),),
+            semantic_closure=context.semantic_closure,
             source_row_count=payload.row_count,
         )
+        observation_member_hash = context.observation_hashes_by_id[request.observation_id]
         identity_payload = {
-            "batch_hash": batch.batch_hash,
-            "envelope_ref": envelope.to_ref().model_dump(mode="json", round_trip=True),
+            "batch_hash": context.batch_ref.artifact_hash,
+            "envelope_ref": context.envelope_ref.model_dump(mode="json", round_trip=True),
             "payload_content_hash": envelope.payload_descriptor.content_hash,
-            "observation_member_hash": canonical_sha256(content.observation),
-            "requirement_id": requirement_id,
+            "observation_member_hash": observation_member_hash,
+            "requirement_id": request.requirement_id,
             "content_hash": canonical_sha256(content),
         }
         return cls(
-            candidate_id=candidate_id,
-            batch_ref=_batch_ref(batch),
+            candidate_id=request.candidate_id,
+            batch_ref=context.batch_ref,
             tool_call_id=envelope.tool_call_id,
-            envelope_ref=envelope.to_ref(),
+            envelope_ref=context.envelope_ref,
             payload_content_hash=envelope.payload_descriptor.content_hash,
-            observation_member_hash=canonical_sha256(content.observation),
+            observation_member_hash=observation_member_hash,
             node_id=envelope.node_ref.node_id,
             request_ref=envelope.request_ref,
             plan_ref=envelope.plan_ref,
             scope_grant_ref=envelope.scope_grant_ref,
             runtime_lineage_ref=envelope.runtime_lineage_ref,
-            requirement_id=requirement_id,
+            requirement_id=request.requirement_id,
             subject_refs=binding.subject_refs,
             policy_proof_hash=envelope.policy_proof.proof_hash,
             data_classification=envelope.payload_descriptor.data_classification,
@@ -456,7 +558,24 @@ class GovernedEvidenceBundleV2(ContractModel):
             "coverage requirement ids",
         )
         evidence_by_id = {item.evidence_id: item for item in self.items}
+        evidence_ids = set(evidence_by_id)
         query_specs_by_ref = {item.to_ref(): item for item in self.query_specs}
+        envelopes_by_tool_call: dict[str, ToolResultEnvelopeV2] = {}
+        envelope_refs_by_tool_call: dict[str, VersionedArtifactRefV1] = {}
+        observations_by_tool_call: dict[str, dict[str, AnalyticsObservationV1]] = {}
+        for envelope in self.execution_batch.results:
+            if envelope.tool_call_id in envelopes_by_tool_call:
+                raise ValueError("Evidence execution tool call ids must be unique")
+            envelopes_by_tool_call[envelope.tool_call_id] = envelope
+            envelope_refs_by_tool_call[envelope.tool_call_id] = envelope.to_ref()
+            if isinstance(envelope.payload, AnalyticsDataViewPayloadV1):
+                indexed = {
+                    observation.observation_id: observation
+                    for observation in envelope.payload.observations
+                }
+                if len(indexed) != len(envelope.payload.observations):
+                    raise ValueError("Evidence payload observation ids must be unique")
+                observations_by_tool_call[envelope.tool_call_id] = indexed
         metric_definitions: dict[tuple[VersionedArtifactRefV1, str, str], MetricDefinitionV2] = {}
         for spec in self.query_specs:
             if spec.analysis_directive_ref != self.directive_ref:
@@ -470,28 +589,19 @@ class GovernedEvidenceBundleV2(ContractModel):
         coverage_by_requirement = {item.requirement_id: item for item in self.requirement_coverage}
         for item in self.items:
             candidate = item.candidate
-            envelope = next(
-                (
-                    value
-                    for value in self.execution_batch.results
-                    if value.tool_call_id == candidate.tool_call_id
-                ),
-                None,
-            )
-            if envelope is None or envelope.to_ref() != candidate.envelope_ref:
+            envelope = envelopes_by_tool_call.get(candidate.tool_call_id)
+            if (
+                envelope is None
+                or envelope_refs_by_tool_call[candidate.tool_call_id] != candidate.envelope_ref
+            ):
                 raise ValueError("Evidence candidate envelope does not resolve in batch")
             if envelope.payload_descriptor.content_hash != candidate.payload_content_hash:
                 raise ValueError("Evidence candidate payload hash mismatch")
             payload = envelope.payload
             if not isinstance(payload, AnalyticsDataViewPayloadV1):
                 raise ValueError("Evidence candidate requires an inline analytics payload")
-            source_observation = next(
-                (
-                    value
-                    for value in payload.observations
-                    if value.observation_id == candidate.content.observation.observation_id
-                ),
-                None,
+            source_observation = observations_by_tool_call[candidate.tool_call_id].get(
+                candidate.content.observation.observation_id
             )
             if (
                 source_observation is None
@@ -540,7 +650,7 @@ class GovernedEvidenceBundleV2(ContractModel):
                 | set(coverage.limited_item_ids)
                 | set(coverage.mismatched_item_ids)
             )
-            if not all_refs <= set(evidence_by_id):
+            if not all_refs <= evidence_ids:
                 raise ValueError("Evidence coverage contains an unresolved item ref")
             for evidence_id in all_refs:
                 item = evidence_by_id[evidence_id]
@@ -800,7 +910,18 @@ class EvidenceCitationCatalogV2(_EvidenceCitationCatalogPayloadV2):
         values.pop("schema_version", None)
         values.pop("content_hash", None)
         payload = _EvidenceCitationCatalogPayloadV2.model_validate(values)
-        return cls(**payload.model_dump(), content_hash=canonical_sha256(payload))
+        # The payload validator above deeply closes the embedded Bundle and all
+        # citation refs. Avoid parsing that same immutable graph twice more in
+        # the trusted factory; direct construction still runs every validator.
+        payload_values = {
+            field_name: getattr(payload, field_name)
+            for field_name in _EvidenceCitationCatalogPayloadV2.model_fields
+        }
+        return cls.model_construct(
+            schema_version=EVIDENCE_CITATION_CATALOG_V2_SCHEMA_VERSION,
+            **payload_values,
+            content_hash=canonical_sha256(payload),
+        )
 
     @model_validator(mode="after")
     def _content_hash_is_valid(self) -> "EvidenceCitationCatalogV2":
