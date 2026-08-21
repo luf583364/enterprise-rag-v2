@@ -190,7 +190,7 @@ LOGISTICS_TASK_VALIDITY_V1 = StatusPolicyDefinitionV1(
     source_entity="logistics_shipment",
     included_statuses=(5, 6, 7, 8),
     separately_reported_statuses=(),
-    excluded_statuses=(-1, 9),
+    excluded_statuses=(-1, 0, 1, 2, 3, 4, 9),
     required_non_null_fields=(),
     owner_decision_ref=P0_OWNER_DECISION_REF,
 )
@@ -203,7 +203,7 @@ ACTUAL_OUTBOUND_VALIDITY_V1 = StatusPolicyDefinitionV1(
     source_entity="logistics_shipment",
     included_statuses=(6, 7, 8),
     separately_reported_statuses=(),
-    excluded_statuses=(-1, 5, 9),
+    excluded_statuses=(-1, 0, 1, 2, 3, 4, 5, 9),
     required_non_null_fields=(_field("logistics_shipment", "leave_out_at"),),
     owner_decision_ref=P0_OWNER_DECISION_REF,
 )
@@ -449,7 +449,7 @@ DELIVERY_QUANTITY_TOTAL_V1 = MetricDefinitionV2(
     unit_semantics_status="CONFIRMED",
     time_role_id="shipment_leave_out_period",
     time_role_version="v1",
-    allowed_dimensions=(_dimension("logistics_customer"),),
+    allowed_dimensions=(_dimension("shipment_leave_out_month"),),
     status_policy_refs=(
         StatusPolicyRefV1(
             status_policy_id="actual_outbound_delivery_validity",
@@ -457,9 +457,9 @@ DELIVERY_QUANTITY_TOTAL_V1 = MetricDefinitionV2(
         ),
     ),
     null_policy="reject",
-    availability="disabled",
+    availability="production_ready",
     owner_decision_ref=P0_OWNER_DECISION_REF,
-    limitation_codes=("NOT_IN_P0_ENABLED_METRIC_SET",),
+    limitation_codes=(),
 )
 
 CARRIER_FREIGHT_RAW_V1 = MetricDefinitionV2(
@@ -565,9 +565,9 @@ SHIPMENT_LEAVE_OUT_PERIOD_V1 = TimeRoleDefinitionV1(
     logical_source_field=_field("logistics_shipment", "leave_out_at"),
     applicable_metric_refs=(_metric("delivery_quantity_total"),),
     semantic_kind="shipment_leave_out_period",
-    availability="disabled",
+    availability="production_ready",
     owner_decision_ref=P0_OWNER_DECISION_REF,
-    limitation_codes=("NOT_IN_P0_ENABLED_METRIC_SET",),
+    limitation_codes=(),
 )
 
 P0_TIME_ROLE_DEFINITIONS_V1 = (

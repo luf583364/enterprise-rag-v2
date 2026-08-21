@@ -125,6 +125,24 @@ SALES_YEAR_V1 = _sales_period_dimension("sales_year", "销售年")
 SALES_QUARTER_V1 = _sales_period_dimension("sales_quarter", "销售季度")
 SALES_MONTH_V1 = _sales_period_dimension("sales_month", "销售月")
 
+SHIPMENT_LEAVE_OUT_MONTH_V1 = DimensionDefinitionV2(
+    dimension_id="shipment_leave_out_month",
+    definition_version="v1",
+    display_name="配送出库月",
+    description="按运单出库归期逻辑值派生的月份，仅适用于运单粒度的配送指标。",
+    source_entity="logistics_shipment",
+    fact_grain="logistics_shipment",
+    logical_source_field=_field("logistics_shipment", "leave_out_at"),
+    normalization="exact",
+    semantic_role="period",
+    time_role_id="shipment_leave_out_period",
+    time_role_version="v1",
+    cross_domain_resolution="not_applicable",
+    availability="production_ready",
+    owner_decision_ref=P0_OWNER_DECISION_REF,
+    limitation_codes=(),
+)
+
 SALES_CUSTOMER_V1 = DimensionDefinitionV2(
     dimension_id="sales_customer",
     definition_version="v1",
@@ -177,6 +195,7 @@ GOVERNED_DIMENSION_DEFINITIONS_V2 = (
     SALES_YEAR_V1,
     SALES_QUARTER_V1,
     SALES_MONTH_V1,
+    SHIPMENT_LEAVE_OUT_MONTH_V1,
     SALES_CUSTOMER_V1,
     LOGISTICS_CUSTOMER_V1,
     PRODUCT_V1,
@@ -185,18 +204,26 @@ GOVERNED_DIMENSION_DEFINITIONS_V2 = (
 # The registry publishes the approved semantic vocabulary.  The first query
 # slice remains narrower and the Query Catalog/compiler may select only month.
 P0_FIRST_SLICE_DIMENSION_IDS = ("sales_month",)
+DA7A_FIRST_SLICE_DIMENSION_IDS = ("shipment_leave_out_month",)
 
 _DIMENSION_ALIASES = {
     "年": ("sales_year",),
     "年度": ("sales_year",),
     "季度": ("sales_quarter",),
-    "月": ("sales_month",),
-    "月份": ("sales_month",),
+    "月": ("sales_month", "shipment_leave_out_month"),
+    "月份": ("sales_month", "shipment_leave_out_month"),
+    "配送出库月": ("shipment_leave_out_month",),
+    "出库月": ("shipment_leave_out_month",),
     "销售客户": ("sales_customer",),
     "物流客户": ("logistics_customer",),
     "客户": ("sales_customer", "logistics_customer"),
     "产品": ("product",),
-    "时间": ("sales_year", "sales_quarter", "sales_month"),
+    "时间": (
+        "sales_year",
+        "sales_quarter",
+        "sales_month",
+        "shipment_leave_out_month",
+    ),
 }
 
 

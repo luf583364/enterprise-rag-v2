@@ -7,12 +7,14 @@ import pytest
 from pydantic import ValidationError
 
 from app.domain.analytics.dimension_registry import (
+    DA7A_FIRST_SLICE_DIMENSION_IDS,
     GOVERNED_DIMENSION_DEFINITIONS_V2,
     LOGISTICS_CUSTOMER_V1,
     P0_FIRST_SLICE_DIMENSION_IDS,
     PRODUCT_V1,
     SALES_CUSTOMER_V1,
     SALES_MONTH_V1,
+    SHIPMENT_LEAVE_OUT_MONTH_V1,
     governed_dimension_by_id,
     resolve_dimension_alias,
 )
@@ -27,15 +29,18 @@ from app.domain.analytics.metric_registry import (
     LOCKED_SALES_AMOUNT_TOTAL_V1,
     LOCKED_SALES_ORDER_COUNT_V1,
     LOCKED_SALES_ORDER_ONLY_V1,
+    LOGISTICS_TASK_VALIDITY_V1,
     P0_TIME_ROLE_DEFINITIONS_V1,
     SALES_ACTUAL_PAYABLE_TOTAL_V1,
     SALES_AMOUNT_TOTAL_V1,
     SALES_ORDER_COUNT_V1,
     SALES_ORDER_METRIC_VALIDITY_V1,
     SALES_QUANTITY_TOTAL_V1,
+    SHIPMENT_LEAVE_OUT_PERIOD_V1,
     aggregate_sales_order_metric_v2,
     governed_metric_by_id,
     resolve_metric_alias,
+    validate_metric_dimensions_v2,
 )
 from app.domain.analytics.sales_logistics_model import SalesOrder
 from app.domain.analytics.sales_model import MetricDefinitionV2
@@ -75,7 +80,7 @@ def _orders() -> tuple[SalesOrder, ...]:
     )
 
 
-def test_default_and_locked_companion_order_head_metrics_are_queryable_under_p0() -> None:
+def test_published_and_limited_governed_metrics_match_current_slices() -> None:
     queryable = {
         item.metric_id
         for item in GOVERNED_METRIC_DEFINITIONS_V2
@@ -89,6 +94,7 @@ def test_default_and_locked_companion_order_head_metrics_are_queryable_under_p0(
         "locked_sales_order_count",
         "locked_sales_amount_total",
         "locked_sales_actual_payable_total",
+        "delivery_quantity_total",
     }
     assert SALES_ORDER_COUNT_V1.require_production_ready() is SALES_ORDER_COUNT_V1
     assert LOCKED_SALES_ORDER_COUNT_V1.require_production_ready() is LOCKED_SALES_ORDER_COUNT_V1
@@ -224,14 +230,22 @@ def test_actual_payable_and_calculated_or_freight_labels_cannot_change_meaning()
     assert resolve_metric_alias("物流成本").status == "not_found"
 
 
-def test_cross_domain_quantity_metrics_stay_disabled_without_unit_conversion() -> None:
+def test_delivery_quantity_is_published_without_enabling_cross_unit_metrics() -> None:
     assert SALES_QUANTITY_TOTAL_V1.unit_semantics_status == "UNCONFIRMED"
+    assert SALES_QUANTITY_TOTAL_V1.availability == "disabled"
     assert DELIVERY_QUANTITY_TOTAL_V1.unit_code == "tonne"
+    assert DELIVERY_QUANTITY_TOTAL_V1.unit_semantics_status == "CONFIRMED"
+    assert DELIVERY_QUANTITY_TOTAL_V1.fact_grain == "logistics_shipment"
+    assert DELIVERY_QUANTITY_TOTAL_V1.dedupe_key_refs[0].logical_field_id == ("source_shipment_id")
+    assert DELIVERY_QUANTITY_TOTAL_V1.time_role_id == "shipment_leave_out_period"
+    assert DELIVERY_QUANTITY_TOTAL_V1.allowed_dimensions == (
+        DimensionRefV2(dimension_id="shipment_leave_out_month", definition_version="v1"),
+    )
+    assert DELIVERY_QUANTITY_TOTAL_V1.require_production_ready() is DELIVERY_QUANTITY_TOTAL_V1
     assert FULFILLMENT_RATIO_V1.availability == "disabled"
     assert "CROSS_UNIT_COMPARISON_DISABLED" in FULFILLMENT_RATIO_V1.limitation_codes
     for metric_id in (
         "sales_quantity_total",
-        "delivery_quantity_total",
         "fulfillment_ratio",
         "carrier_freight_raw",
     ):
@@ -243,6 +257,13 @@ def test_cross_domain_quantity_metrics_stay_disabled_without_unit_conversion() -
     ):
         with pytest.raises(KeyError):
             governed_metric_by_id(unapproved_metric_id)
+    for unapproved_alias in (
+        "未履约量",
+        "销售配送数量差异",
+        "实际送达时长",
+        "提货到送达时长",
+    ):
+        assert resolve_metric_alias(unapproved_alias).status == "not_found"
 
 
 def test_status_and_time_roles_match_owner_p0_without_delivery_time_inference() -> None:
@@ -250,10 +271,16 @@ def test_status_and_time_roles_match_owner_p0_without_delivery_time_inference() 
     assert SALES_ORDER_METRIC_VALIDITY_V1.separately_reported_statuses == (7,)
     assert LOCKED_SALES_ORDER_ONLY_V1.included_statuses == (7,)
     assert LOCKED_SALES_ORDER_ONLY_V1.separately_reported_statuses == ()
+    assert LOGISTICS_TASK_VALIDITY_V1.included_statuses == (5, 6, 7, 8)
+    assert LOGISTICS_TASK_VALIDITY_V1.excluded_statuses == (-1, 0, 1, 2, 3, 4, 9)
     assert ACTUAL_OUTBOUND_VALIDITY_V1.included_statuses == (6, 7, 8)
+    assert ACTUAL_OUTBOUND_VALIDITY_V1.excluded_statuses == (-1, 0, 1, 2, 3, 4, 5, 9)
     assert (
         ACTUAL_OUTBOUND_VALIDITY_V1.required_non_null_fields[0].logical_field_id == "leave_out_at"
     )
+    assert SHIPMENT_LEAVE_OUT_PERIOD_V1.availability == "production_ready"
+    assert SHIPMENT_LEAVE_OUT_PERIOD_V1.limitation_codes == ()
+    assert SHIPMENT_LEAVE_OUT_PERIOD_V1.logical_source_field.logical_field_id == "leave_out_at"
     assert {item.time_role_id for item in P0_TIME_ROLE_DEFINITIONS_V1} == {
         "sales_order_period",
         "shipment_leave_out_period",
@@ -265,9 +292,13 @@ def test_status_and_time_roles_match_owner_p0_without_delivery_time_inference() 
 
 
 def test_period_and_customer_dimensions_preserve_time_role_and_domain_grain() -> None:
-    assert len(GOVERNED_DIMENSION_DEFINITIONS_V2) == 6
+    assert len(GOVERNED_DIMENSION_DEFINITIONS_V2) == 7
     assert SALES_MONTH_V1.semantic_role == "period"
     assert SALES_MONTH_V1.time_role_id == "sales_order_period"
+    assert SHIPMENT_LEAVE_OUT_MONTH_V1.semantic_role == "period"
+    assert SHIPMENT_LEAVE_OUT_MONTH_V1.fact_grain == "logistics_shipment"
+    assert SHIPMENT_LEAVE_OUT_MONTH_V1.time_role_id == "shipment_leave_out_period"
+    assert SHIPMENT_LEAVE_OUT_MONTH_V1.availability == "production_ready"
     assert SALES_CUSTOMER_V1.fact_grain == "sales_order_head"
     assert SALES_CUSTOMER_V1.logical_source_field.logical_field_id == "sales_customer"
     assert LOGISTICS_CUSTOMER_V1.semantic_role == "logistics_customer"
@@ -276,16 +307,37 @@ def test_period_and_customer_dimensions_preserve_time_role_and_domain_grain() ->
     assert PRODUCT_V1.availability == "disabled"
     assert governed_dimension_by_id("sales_customer") is SALES_CUSTOMER_V1
     assert governed_dimension_by_id("sales_month") is SALES_MONTH_V1
+    assert governed_dimension_by_id("shipment_leave_out_month") is SHIPMENT_LEAVE_OUT_MONTH_V1
     with pytest.raises(KeyError):
         governed_dimension_by_id("month")
     assert P0_FIRST_SLICE_DIMENSION_IDS == ("sales_month",)
     assert SALES_CUSTOMER_V1.dimension_id not in P0_FIRST_SLICE_DIMENSION_IDS
+    assert DA7A_FIRST_SLICE_DIMENSION_IDS == ("shipment_leave_out_month",)
+
+
+def test_delivery_semantics_fail_closed_for_wrong_grain_unit_or_time_dimension() -> None:
+    wrong_grain = DELIVERY_QUANTITY_TOTAL_V1.model_dump()
+    wrong_grain["fact_grain"] = "sales_order_head"
+    with pytest.raises(ValidationError, match="fact grain"):
+        MetricDefinitionV2.model_validate(wrong_grain)
+
+    unconfirmed_unit = DELIVERY_QUANTITY_TOTAL_V1.model_dump()
+    unconfirmed_unit["unit_semantics_status"] = "UNCONFIRMED"
+    with pytest.raises(ValidationError, match="unconfirmed unit semantics"):
+        MetricDefinitionV2.model_validate(unconfirmed_unit)
+
+    with pytest.raises(ValueError, match="does not allow"):
+        validate_metric_dimensions_v2(
+            DELIVERY_QUANTITY_TOTAL_V1,
+            (DimensionRefV2(dimension_id="sales_month", definition_version="v1"),),
+        )
 
 
 def test_controlled_chinese_aliases_return_clarification_instead_of_guessing() -> None:
     amount = resolve_metric_alias("金额")
     customer = resolve_dimension_alias("客户")
     period = resolve_dimension_alias("时间")
+    month = resolve_dimension_alias("月")
 
     assert amount.status == "clarification_required"
     assert set(amount.candidate_ids) == {
@@ -296,8 +348,10 @@ def test_controlled_chinese_aliases_return_clarification_instead_of_guessing() -
     assert customer.status == "clarification_required"
     assert customer.resolved_id is None
     assert period.status == "clarification_required"
+    assert month.status == "clarification_required"
     assert resolve_metric_alias("实际应付金额").resolved_id == "sales_actual_payable_total"
     assert resolve_dimension_alias("销售客户").resolved_id == "sales_customer"
+    assert resolve_dimension_alias("出库月").resolved_id == "shipment_leave_out_month"
 
 
 def test_routing_facing_registry_repr_does_not_leak_physical_source_columns() -> None:
@@ -309,17 +363,25 @@ def test_routing_facing_registry_repr_does_not_leak_physical_source_columns() ->
             ACTUAL_OUTBOUND_VALIDITY_V1,
             P0_TIME_ROLE_DEFINITIONS_V1,
         )
-    )
+    ).upper()
 
     for forbidden in (
         "TOTALAMOUNT",
         "REALTOTALPRICE",
         "BUYCOMPANYNAME",
-        "TRANSPORT_TONNE",
+        "TRANSPORTTONNE",
+        "EXPRESSORDERID",
+        "LEAVEOUTDATE",
         "EXP_FREIGHT",
-        "DELIVERY_TIME",
+        "DELIVERYTIME",
+        "PICKDATE",
         "OR_ORDER",
-        "ORDER_DATE",
-        "SenderCompany",
+        "SENDERCOMPANY",
+        "CELLPHONE",
+        "IDCARD",
+        "SHIPTO",
+        "ADDRESS",
+        "DRIVER_PHONE",
+        "DRIVER_ID_CARD",
     ):
         assert forbidden not in public_registry_repr
