@@ -166,6 +166,22 @@ SALES_ORDER_METRIC_VALIDITY_V1 = StatusPolicyDefinitionV1(
     owner_decision_ref=P0_OWNER_DECISION_REF,
 )
 
+LOCKED_SALES_ORDER_ONLY_V1 = StatusPolicyDefinitionV1(
+    status_policy_id="locked_sales_order_only",
+    definition_version="v1",
+    display_name="Locked sales orders only",
+    description=(
+        "Includes only source status 7 for separate locked-order observations; "
+        "it never contributes to the default status 4/5 sales metrics."
+    ),
+    source_entity="sales_order",
+    included_statuses=(7,),
+    separately_reported_statuses=(),
+    excluded_statuses=(-1, 0, 1, 2, 3, 4, 5, 6),
+    required_non_null_fields=(),
+    owner_decision_ref=P0_OWNER_DECISION_REF,
+)
+
 LOGISTICS_TASK_VALIDITY_V1 = StatusPolicyDefinitionV1(
     status_policy_id="logistics_task_validity",
     definition_version="v1",
@@ -207,6 +223,7 @@ DELIVERED_COMPLETED_VALIDITY_V1 = StatusPolicyDefinitionV1(
 
 P0_STATUS_POLICY_DEFINITIONS_V1 = (
     SALES_ORDER_METRIC_VALIDITY_V1,
+    LOCKED_SALES_ORDER_ONLY_V1,
     LOGISTICS_TASK_VALIDITY_V1,
     ACTUAL_OUTBOUND_VALIDITY_V1,
     DELIVERED_COMPLETED_VALIDITY_V1,
@@ -218,6 +235,10 @@ _SALES_DIMENSIONS = tuple(
 _SALES_STATUS_REF = StatusPolicyRefV1(
     status_policy_id=SALES_ORDER_METRIC_VALIDITY_V1.status_policy_id,
     definition_version=SALES_ORDER_METRIC_VALIDITY_V1.definition_version,
+)
+_LOCKED_SALES_STATUS_REF = StatusPolicyRefV1(
+    status_policy_id=LOCKED_SALES_ORDER_ONLY_V1.status_policy_id,
+    definition_version=LOCKED_SALES_ORDER_ONLY_V1.definition_version,
 )
 
 SALES_ORDER_COUNT_V1 = MetricDefinitionV2(
@@ -280,6 +301,81 @@ SALES_ACTUAL_PAYABLE_TOTAL_V1 = MetricDefinitionV2(
     time_role_version="v1",
     allowed_dimensions=_SALES_DIMENSIONS,
     status_policy_refs=(_SALES_STATUS_REF,),
+    null_policy="reject",
+    availability="limited",
+    owner_decision_ref=P0_OWNER_DECISION_REF,
+    limitation_codes=(SOURCE_CURRENCY_UNCONFIRMED_LIMITATION,),
+)
+
+LOCKED_SALES_ORDER_COUNT_V1 = MetricDefinitionV2(
+    metric_id="locked_sales_order_count",
+    definition_version="v1",
+    display_name="Locked sales order count",
+    description=(
+        "Count of status 7 sales-order heads deduplicated by source_order_id; "
+        "reported separately from default sales_order_count."
+    ),
+    source_entity="sales_order",
+    fact_grain="sales_order_head",
+    dedupe_key_refs=(_field("sales_order", "source_order_id"),),
+    logical_source_field=_field("sales_order", "source_order_id"),
+    aggregation="count_distinct",
+    unit_code="count",
+    unit_semantics_status="CONFIRMED",
+    time_role_id="sales_order_period",
+    time_role_version="v1",
+    allowed_dimensions=_SALES_DIMENSIONS,
+    status_policy_refs=(_LOCKED_SALES_STATUS_REF,),
+    null_policy="reject",
+    availability="production_ready",
+    owner_decision_ref=P0_OWNER_DECISION_REF,
+    limitation_codes=(),
+)
+
+LOCKED_SALES_AMOUNT_TOTAL_V1 = MetricDefinitionV2(
+    metric_id="locked_sales_amount_total",
+    definition_version="v1",
+    display_name="Locked sales amount",
+    description=(
+        "Status 7 order-head total_amount deduplicated by source_order_id; "
+        "reported separately and never included in default sales_amount_total."
+    ),
+    source_entity="sales_order",
+    fact_grain="sales_order_head",
+    dedupe_key_refs=(_field("sales_order", "source_order_id"),),
+    logical_source_field=_field("sales_order", "total_amount"),
+    aggregation="sum",
+    unit_code="UNCONFIRMED",
+    unit_semantics_status="UNCONFIRMED",
+    time_role_id="sales_order_period",
+    time_role_version="v1",
+    allowed_dimensions=_SALES_DIMENSIONS,
+    status_policy_refs=(_LOCKED_SALES_STATUS_REF,),
+    null_policy="reject",
+    availability="limited",
+    owner_decision_ref=P0_OWNER_DECISION_REF,
+    limitation_codes=(SOURCE_CURRENCY_UNCONFIRMED_LIMITATION,),
+)
+
+LOCKED_SALES_ACTUAL_PAYABLE_TOTAL_V1 = MetricDefinitionV2(
+    metric_id="locked_sales_actual_payable_total",
+    definition_version="v1",
+    display_name="Locked sales actual payable amount",
+    description=(
+        "Status 7 order-head actual_payable_amount deduplicated by source_order_id; "
+        "it is not actual receipt, net revenue, or financial settlement."
+    ),
+    source_entity="sales_order",
+    fact_grain="sales_order_head",
+    dedupe_key_refs=(_field("sales_order", "source_order_id"),),
+    logical_source_field=_field("sales_order", "actual_payable_amount"),
+    aggregation="sum",
+    unit_code="UNCONFIRMED",
+    unit_semantics_status="UNCONFIRMED",
+    time_role_id="sales_order_period",
+    time_role_version="v1",
+    allowed_dimensions=_SALES_DIMENSIONS,
+    status_policy_refs=(_LOCKED_SALES_STATUS_REF,),
     null_policy="reject",
     availability="limited",
     owner_decision_ref=P0_OWNER_DECISION_REF,
@@ -426,6 +522,9 @@ GOVERNED_METRIC_DEFINITIONS_V2 = (
     SALES_ORDER_COUNT_V1,
     SALES_AMOUNT_TOTAL_V1,
     SALES_ACTUAL_PAYABLE_TOTAL_V1,
+    LOCKED_SALES_ORDER_COUNT_V1,
+    LOCKED_SALES_AMOUNT_TOTAL_V1,
+    LOCKED_SALES_ACTUAL_PAYABLE_TOTAL_V1,
     CALCULATED_LINE_SALES_AMOUNT_V1,
     SALES_QUANTITY_TOTAL_V1,
     DELIVERY_QUANTITY_TOTAL_V1,
@@ -446,6 +545,9 @@ SALES_ORDER_PERIOD_V1 = TimeRoleDefinitionV1(
             "sales_order_count",
             "sales_amount_total",
             "sales_actual_payable_total",
+            "locked_sales_order_count",
+            "locked_sales_amount_total",
+            "locked_sales_actual_payable_total",
         )
     ),
     semantic_kind="sales_order_period",
@@ -497,6 +599,13 @@ def governed_metric_by_id(metric_id: str) -> MetricDefinitionV2:
         if definition.metric_id == metric_id:
             return definition
     raise KeyError(metric_id)
+
+
+def governed_status_policy_by_id(status_policy_id: str) -> StatusPolicyDefinitionV1:
+    for definition in P0_STATUS_POLICY_DEFINITIONS_V1:
+        if definition.status_policy_id == status_policy_id:
+            return definition
+    raise KeyError(status_policy_id)
 
 
 def resolve_metric_alias(alias: str) -> SemanticAliasResolutionV1:
@@ -582,20 +691,37 @@ def aggregate_sales_order_metric_v2(
             raise ValueError("conflicting duplicate source_order_id cannot be aggregated")
         unique_orders[order.source_order_id] = order
 
-    included = tuple(order for order in unique_orders.values() if order.order_status in {4, 5})
+    policy_ref = definition.status_policy_refs[0]
+    policy = governed_status_policy_by_id(policy_ref.status_policy_id)
+    if policy.definition_version != policy_ref.definition_version:
+        raise ValueError("metric status policy version is not registered")
+    included_statuses = set(policy.included_statuses)
+    separate_statuses = set(policy.separately_reported_statuses)
+    included = tuple(
+        order for order in unique_orders.values() if order.order_status in included_statuses
+    )
     separately_reported = tuple(
-        order for order in unique_orders.values() if order.order_status == 7
+        order for order in unique_orders.values() if order.order_status in separate_statuses
     )
     excluded = tuple(
-        order for order in unique_orders.values() if order.order_status not in {4, 5, 7}
+        order
+        for order in unique_orders.values()
+        if order.order_status not in included_statuses | separate_statuses
     )
 
     def aggregate_selected(selected: tuple[SalesOrder, ...]) -> Decimal:
-        if metric_id == "sales_order_count":
+        if definition.aggregation == "count_distinct" and (
+            definition.logical_source_field is not None
+            and definition.logical_source_field.logical_field_id == "source_order_id"
+        ):
             return Decimal(len(selected))
-        if metric_id == "sales_amount_total":
+        if definition.logical_source_field is not None and (
+            definition.logical_source_field.logical_field_id == "total_amount"
+        ):
             return sum((order.total_amount for order in selected), start=Decimal("0"))
-        if metric_id == "sales_actual_payable_total":
+        if definition.logical_source_field is not None and (
+            definition.logical_source_field.logical_field_id == "actual_payable_amount"
+        ):
             return sum((order.actual_payable_amount for order in selected), start=Decimal("0"))
         raise ValueError("metric is not an approved order-head aggregation")
 

@@ -23,6 +23,10 @@ from app.domain.analytics.metric_registry import (
     DELIVERY_QUANTITY_TOTAL_V1,
     FULFILLMENT_RATIO_V1,
     GOVERNED_METRIC_DEFINITIONS_V2,
+    LOCKED_SALES_ACTUAL_PAYABLE_TOTAL_V1,
+    LOCKED_SALES_AMOUNT_TOTAL_V1,
+    LOCKED_SALES_ORDER_COUNT_V1,
+    LOCKED_SALES_ORDER_ONLY_V1,
     P0_TIME_ROLE_DEFINITIONS_V1,
     SALES_ACTUAL_PAYABLE_TOTAL_V1,
     SALES_AMOUNT_TOTAL_V1,
@@ -71,7 +75,7 @@ def _orders() -> tuple[SalesOrder, ...]:
     )
 
 
-def test_only_three_order_head_metrics_are_queryable_under_p0() -> None:
+def test_default_and_locked_companion_order_head_metrics_are_queryable_under_p0() -> None:
     queryable = {
         item.metric_id
         for item in GOVERNED_METRIC_DEFINITIONS_V2
@@ -82,14 +86,36 @@ def test_only_three_order_head_metrics_are_queryable_under_p0() -> None:
         "sales_order_count",
         "sales_amount_total",
         "sales_actual_payable_total",
+        "locked_sales_order_count",
+        "locked_sales_amount_total",
+        "locked_sales_actual_payable_total",
     }
     assert SALES_ORDER_COUNT_V1.require_production_ready() is SALES_ORDER_COUNT_V1
-    for amount_metric in (SALES_AMOUNT_TOTAL_V1, SALES_ACTUAL_PAYABLE_TOTAL_V1):
+    assert LOCKED_SALES_ORDER_COUNT_V1.require_production_ready() is LOCKED_SALES_ORDER_COUNT_V1
+    for amount_metric in (
+        SALES_AMOUNT_TOTAL_V1,
+        SALES_ACTUAL_PAYABLE_TOTAL_V1,
+        LOCKED_SALES_AMOUNT_TOTAL_V1,
+        LOCKED_SALES_ACTUAL_PAYABLE_TOTAL_V1,
+    ):
         assert amount_metric.availability == "limited"
         assert amount_metric.unit_code == "UNCONFIRMED"
         assert amount_metric.limitation_codes == ("SOURCE_CURRENCY_UNCONFIRMED",)
         with pytest.raises(ValueError, match="not production-ready"):
             amount_metric.require_production_ready()
+
+    assert {
+        item.status_policy_refs[0].status_policy_id
+        for item in (SALES_ORDER_COUNT_V1, SALES_AMOUNT_TOTAL_V1, SALES_ACTUAL_PAYABLE_TOTAL_V1)
+    } == {"sales_order_metric_validity"}
+    assert {
+        item.status_policy_refs[0].status_policy_id
+        for item in (
+            LOCKED_SALES_ORDER_COUNT_V1,
+            LOCKED_SALES_AMOUNT_TOTAL_V1,
+            LOCKED_SALES_ACTUAL_PAYABLE_TOTAL_V1,
+        )
+    } == {"locked_sales_order_only"}
 
 
 @pytest.mark.parametrize(
@@ -123,6 +149,31 @@ def test_each_enabled_metric_aggregates_order_heads_after_dedupe_and_status_filt
     assert result.excluded_order_ids == ("4", "5")
     assert result.excluded_order_count == 2
     assert "SALES_ORDER_STATUS_EXCLUDED_WITH_LIMITATION" in result.limitation_codes
+
+
+@pytest.mark.parametrize(
+    ("metric_id", "expected", "unit"),
+    (
+        ("locked_sales_order_count", Decimal("1"), "count"),
+        ("locked_sales_amount_total", Decimal("100"), "UNCONFIRMED"),
+        ("locked_sales_actual_payable_total", Decimal("90"), "UNCONFIRMED"),
+    ),
+)
+def test_locked_companion_metrics_use_only_status_seven_after_order_head_dedupe(
+    metric_id: str,
+    expected: Decimal,
+    unit: str,
+) -> None:
+    result = aggregate_sales_order_metric_v2(metric_id, _orders())
+
+    assert result.value == expected
+    assert isinstance(result.value, Decimal)
+    assert result.separately_reported_value == Decimal("0")
+    assert result.unit_code == unit
+    assert result.included_order_ids == ("3",)
+    assert result.separately_reported_order_ids == ()
+    assert result.excluded_order_ids == ("1", "2", "4", "5")
+    assert result.excluded_order_count == 4
 
 
 def test_conflicting_order_head_duplicates_fail_instead_of_double_counting() -> None:
@@ -197,6 +248,8 @@ def test_cross_domain_quantity_metrics_stay_disabled_without_unit_conversion() -
 def test_status_and_time_roles_match_owner_p0_without_delivery_time_inference() -> None:
     assert SALES_ORDER_METRIC_VALIDITY_V1.included_statuses == (4, 5)
     assert SALES_ORDER_METRIC_VALIDITY_V1.separately_reported_statuses == (7,)
+    assert LOCKED_SALES_ORDER_ONLY_V1.included_statuses == (7,)
+    assert LOCKED_SALES_ORDER_ONLY_V1.separately_reported_statuses == ()
     assert ACTUAL_OUTBOUND_VALIDITY_V1.included_statuses == (6, 7, 8)
     assert (
         ACTUAL_OUTBOUND_VALIDITY_V1.required_non_null_fields[0].logical_field_id == "leave_out_at"

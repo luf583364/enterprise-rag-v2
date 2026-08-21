@@ -22,6 +22,7 @@ from app.domain.analytics.data_profile import (
 )
 from app.domain.analytics.dimension_registry import P0_FIRST_SLICE_DIMENSION_IDS
 from app.domain.analytics.metric_registry import (
+    LOCKED_SALES_ORDER_ONLY_V1,
     SALES_ORDER_METRIC_VALIDITY_V1,
     SOURCE_CURRENCY_UNCONFIRMED_LIMITATION,
 )
@@ -41,25 +42,25 @@ _QUERY_START_RE = re.compile(r"^\s*(?:select|with)\b", re.IGNORECASE)
 P0_SALES_MONTHLY_QUERY_ID = "analytics.sales_order.monthly_summary.v1"
 P0_SALES_MONTHLY_QUERY_VERSION = "v1"
 P0_SALES_SOURCE_ID = "or-sales-operational"
-P0_SALES_METRIC_IDS = (
+P0_SALES_DEFAULT_METRIC_IDS = (
     "sales_order_count",
     "sales_amount_total",
     "sales_actual_payable_total",
+)
+P0_SALES_LOCKED_COMPANION_METRIC_IDS = (
+    "locked_sales_order_count",
+    "locked_sales_amount_total",
+    "locked_sales_actual_payable_total",
+)
+P0_SALES_METRIC_IDS = (
+    *P0_SALES_DEFAULT_METRIC_IDS,
+    *P0_SALES_LOCKED_COMPANION_METRIC_IDS,
 )
 P0_SALES_RESULT_FIELDS = (
     "period_month",
-    "sales_order_count",
-    "sales_amount_total",
-    "sales_actual_payable_total",
-    "locked_order_count",
-    "locked_sales_amount",
-    "locked_actual_payable_amount",
+    *P0_SALES_METRIC_IDS,
 )
-P0_SALES_LOCKED_RESULT_FIELDS = (
-    "locked_order_count",
-    "locked_sales_amount",
-    "locked_actual_payable_amount",
-)
+P0_SALES_LOCKED_RESULT_FIELDS = P0_SALES_LOCKED_COMPANION_METRIC_IDS
 P0_SALES_PARAMETER_NAMES = ("period_start", "period_end_exclusive")
 P0_SALES_DIMENSION_IDS = ("sales_month",)
 ORACLE_SALES_PROFILE_QUERY_ID = "analytics.sales_order.profile_observation.v1"
@@ -81,9 +82,9 @@ SELECT TO_CHAR(order_month, 'YYYY-MM') AS period_month,
        SUM(CASE WHEN order_state IN (4, 5) THEN 1 ELSE 0 END) AS sales_order_count,
        SUM(CASE WHEN order_state IN (4, 5) THEN total_amount ELSE 0 END) AS sales_amount_total,
        SUM(CASE WHEN order_state IN (4, 5) THEN actual_payable_amount ELSE 0 END) AS sales_actual_payable_total,
-       SUM(CASE WHEN order_state = 7 THEN 1 ELSE 0 END) AS locked_order_count,
-       SUM(CASE WHEN order_state = 7 THEN total_amount ELSE 0 END) AS locked_sales_amount,
-       SUM(CASE WHEN order_state = 7 THEN actual_payable_amount ELSE 0 END) AS locked_actual_payable_amount
+       SUM(CASE WHEN order_state = 7 THEN 1 ELSE 0 END) AS locked_sales_order_count,
+       SUM(CASE WHEN order_state = 7 THEN total_amount ELSE 0 END) AS locked_sales_amount_total,
+       SUM(CASE WHEN order_state = 7 THEN actual_payable_amount ELSE 0 END) AS locked_sales_actual_payable_total
 FROM (
     SELECT source_order_id,
            TRUNC(order_date, 'MM') AS order_month,
@@ -256,6 +257,19 @@ class QueryCatalog:
             raise ValueError("analytics result field is not registered")
         return fields
 
+    def require_analytics_metric_ids(
+        self,
+        query_id: str,
+        requested_metric_ids: Iterable[str],
+    ) -> tuple[str, ...]:
+        item = self.resolve_analytics(query_id)
+        metric_ids = tuple(requested_metric_ids)
+        if not metric_ids or len(metric_ids) != len(set(metric_ids)):
+            raise ValueError("analytics metric IDs must be non-empty and unique")
+        if not set(metric_ids) <= set(item.metric_ids):
+            raise ValueError("analytics metric ID is not registered")
+        return metric_ids
+
     def require_analytics_parameter_names(
         self,
         query_id: str,
@@ -338,6 +352,13 @@ def build_p0_sales_analytics_catalog(
         5,
     ) or SALES_ORDER_METRIC_VALIDITY_V1.separately_reported_statuses != (7,):
         raise ValueError("P0 catalog status buckets must match the canonical registry policy")
+    if (
+        LOCKED_SALES_ORDER_ONLY_V1.included_statuses != (7,)
+        or LOCKED_SALES_ORDER_ONLY_V1.separately_reported_statuses
+        or set(P0_SALES_LOCKED_RESULT_FIELDS) != set(P0_SALES_LOCKED_COMPANION_METRIC_IDS)
+        or P0_SALES_RESULT_FIELDS != ("period_month", *P0_SALES_METRIC_IDS)
+    ):
+        raise ValueError("P0 locked companion metrics must close the locked-only policy")
     _validate_p0_sales_sql(_P0_SALES_MONTHLY_SQL, row_limit=120)
     item = GovernedAnalyticsQueryCatalogItem(
         id=P0_SALES_MONTHLY_QUERY_ID,
@@ -347,7 +368,10 @@ def build_p0_sales_analytics_catalog(
         metric_ids=P0_SALES_METRIC_IDS,
         dimension_ids=P0_SALES_DIMENSION_IDS,
         time_role_id="sales_order_period",
-        status_policy_refs=("sales_order_metric_validity.v1",),
+        status_policy_refs=(
+            "sales_order_metric_validity.v1",
+            "locked_sales_order_only.v1",
+        ),
         included_statuses=(4, 5),
         separately_reported_statuses=(7,),
         separate_status_result_fields=P0_SALES_LOCKED_RESULT_FIELDS,
@@ -426,9 +450,9 @@ def _validate_p0_sales_sql(sql: str, *, row_limit: int) -> None:
         "SUM(CASE WHEN ORDER_STATE IN (4, 5) THEN 1 ELSE 0 END) AS SALES_ORDER_COUNT",
         "SUM(CASE WHEN ORDER_STATE IN (4, 5) THEN TOTAL_AMOUNT ELSE 0 END) AS SALES_AMOUNT_TOTAL",
         "SUM(CASE WHEN ORDER_STATE IN (4, 5) THEN ACTUAL_PAYABLE_AMOUNT ELSE 0 END) AS SALES_ACTUAL_PAYABLE_TOTAL",
-        "SUM(CASE WHEN ORDER_STATE = 7 THEN 1 ELSE 0 END) AS LOCKED_ORDER_COUNT",
-        "SUM(CASE WHEN ORDER_STATE = 7 THEN TOTAL_AMOUNT ELSE 0 END) AS LOCKED_SALES_AMOUNT",
-        "SUM(CASE WHEN ORDER_STATE = 7 THEN ACTUAL_PAYABLE_AMOUNT ELSE 0 END) AS LOCKED_ACTUAL_PAYABLE_AMOUNT",
+        "SUM(CASE WHEN ORDER_STATE = 7 THEN 1 ELSE 0 END) AS LOCKED_SALES_ORDER_COUNT",
+        "SUM(CASE WHEN ORDER_STATE = 7 THEN TOTAL_AMOUNT ELSE 0 END) AS LOCKED_SALES_AMOUNT_TOTAL",
+        "SUM(CASE WHEN ORDER_STATE = 7 THEN ACTUAL_PAYABLE_AMOUNT ELSE 0 END) AS LOCKED_SALES_ACTUAL_PAYABLE_TOTAL",
         ":PERIOD_START",
         ":PERIOD_END_EXCLUSIVE",
         f"FETCH FIRST {row_limit} ROWS ONLY",
