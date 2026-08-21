@@ -7,6 +7,7 @@ from app.application.current_orchestration_runtime import CurrentOrchestrationRu
 from app.application.orchestration_runtime import (
     ExecutionRunOptions,
     OrchestrationRuntime,
+    OrchestrationRuntimeV2,
 )
 from app.application.plan_executor import PlanExecutor
 from app.tests._execution_control_fixtures import NOW
@@ -16,8 +17,25 @@ def test_current_runtime_implements_framework_neutral_protocol() -> None:
     runtime = CurrentOrchestrationRuntime(PlanExecutor([], clock=lambda: NOW), clock=lambda: NOW)
 
     assert isinstance(runtime, OrchestrationRuntime)
+    assert isinstance(runtime, OrchestrationRuntimeV2)
     assert runtime.runtime_id == "current-service-runtime.v1"
     assert "langgraph" not in inspect.getsource(type(runtime)).lower()
+
+
+def test_v1_runtime_protocol_does_not_require_native_v2_method() -> None:
+    class LegacyRuntime:
+        runtime_id = "legacy"
+
+        async def execute(self, plan, context, options, *, cancellation=None):
+            raise NotImplementedError
+
+        def release(self, agent_run_id: str) -> None:
+            pass
+
+    runtime = LegacyRuntime()
+
+    assert isinstance(runtime, OrchestrationRuntime)
+    assert not isinstance(runtime, OrchestrationRuntimeV2)
 
 
 def test_run_options_are_strict_immutable_control_data() -> None:

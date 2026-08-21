@@ -1,3 +1,6 @@
+from concurrent.futures import ThreadPoolExecutor
+from threading import Lock
+
 import pytest
 
 from app.domain.agent_run.budget import (
@@ -6,6 +9,7 @@ from app.domain.agent_run.budget import (
     ExecutionCancellation,
 )
 from app.domain.agent_run.planning import AgentExecutionBudget
+from app.domain.db.executor import SqlCancellationToken
 
 
 def test_reservation_is_atomic_and_enforces_total_and_tool_limits() -> None:
@@ -69,3 +73,71 @@ def test_execution_cancellation_is_idempotent_and_first_reason_wins() -> None:
     assert cancellation.reason_code == "OWNER_CANCELLED"
     with pytest.raises(ValueError, match="must not be blank"):
         ExecutionCancellation().cancel("  ")
+
+
+def test_execution_cancellation_structurally_satisfies_sql_token_and_callbacks_once() -> None:
+    cancellation = ExecutionCancellation()
+    callback_lock = Lock()
+    callback_count = 0
+
+    def callback() -> None:
+        nonlocal callback_count
+        with callback_lock:
+            callback_count += 1
+
+    cancellation.register_cancel_callback(callback)
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        tuple(pool.map(cancellation.cancel, (f"REASON_{index}" for index in range(32))))
+
+    assert isinstance(cancellation, SqlCancellationToken)
+    assert cancellation.is_cancelled is True
+    assert callback_count == 1
+
+
+def test_execution_cancellation_late_registration_is_immediate_and_safe() -> None:
+    cancellation = ExecutionCancellation()
+    calls: list[str] = []
+    cancellation.cancel("OWNER_CANCELLED")
+
+    unregister = cancellation.register_cancel_callback(lambda: calls.append("called"))
+
+    def failed_callback() -> None:
+        calls.append("failed")
+        raise RuntimeError("private callback failure")
+
+    unregister_failed = cancellation.register_cancel_callback(failed_callback)
+    unregister()
+    unregister()
+    unregister_failed()
+
+    assert calls == ["called", "failed"]
+
+
+def test_execution_cancellation_unregister_prevents_callback() -> None:
+    cancellation = ExecutionCancellation()
+    calls: list[str] = []
+    unregister = cancellation.register_cancel_callback(lambda: calls.append("called"))
+
+    unregister()
+    unregister()
+    cancellation.cancel()
+
+    assert calls == []
+
+
+def test_execution_cancellation_callback_failure_does_not_block_other_callbacks() -> None:
+    cancellation = ExecutionCancellation()
+    calls: list[str] = []
+
+    def failed_callback() -> None:
+        calls.append("failed")
+        raise RuntimeError("private callback failure")
+
+    cancellation.register_cancel_callback(failed_callback)
+    cancellation.register_cancel_callback(lambda: calls.append("completed"))
+
+    cancellation.cancel("OWNER_CANCELLED")
+
+    assert cancellation.is_cancelled is True
+    assert cancellation.reason_code == "OWNER_CANCELLED"
+    assert calls == ["failed", "completed"]

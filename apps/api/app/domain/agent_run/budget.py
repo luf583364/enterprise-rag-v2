@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable
-from threading import Lock
+from threading import Lock, RLock
 from time import monotonic
 from uuid import uuid4
 
@@ -16,6 +16,35 @@ class BudgetExceededError(RuntimeError):
     """The plan has reached a terminal scheduling limit; callers must not retry implicitly."""
 
 
+class _CancellationCallback:
+    """One callback registration with an unregister/invoke race boundary."""
+
+    def __init__(self, callback: Callable[[], None]) -> None:
+        self._callback = callback
+        self._lock = RLock()
+        self._active = True
+        self._invoked = False
+
+    def unregister(self) -> None:
+        with self._lock:
+            self._active = False
+
+    def invoke(self) -> None:
+        # Keep the per-registration lock while invoking. An unregister call
+        # that returns is therefore guaranteed not to be followed by a future
+        # callback invocation. RLock also permits a callback to unregister itself.
+        with self._lock:
+            if not self._active or self._invoked:
+                return
+            self._invoked = True
+            try:
+                self._callback()
+            except Exception:
+                # Provider callback details must not escape cancellation or
+                # prevent the remaining registered callbacks from running.
+                pass
+
+
 class ExecutionCancellation:
     """Thread-safe cooperative cancellation without framework-specific types."""
 
@@ -23,14 +52,37 @@ class ExecutionCancellation:
         self._lock = Lock()
         self._cancelled = False
         self._reason_code: str | None = None
+        self._callbacks: list[_CancellationCallback] = []
 
     def cancel(self, reason_code: str = "EXECUTION_CANCELLED") -> None:
         if not reason_code.strip():
             raise ValueError("cancellation reason code must not be blank")
         with self._lock:
-            if not self._cancelled:
-                self._cancelled = True
-                self._reason_code = reason_code
+            if self._cancelled:
+                return
+            self._cancelled = True
+            self._reason_code = reason_code
+            callbacks = tuple(self._callbacks)
+            self._callbacks.clear()
+        for callback in callbacks:
+            callback.invoke()
+
+    def register_cancel_callback(self, callback: Callable[[], None]) -> Callable[[], None]:
+        registration = _CancellationCallback(callback)
+        with self._lock:
+            invoke_immediately = self._cancelled
+            if not invoke_immediately:
+                self._callbacks.append(registration)
+        if invoke_immediately:
+            registration.invoke()
+
+        def unregister() -> None:
+            registration.unregister()
+            with self._lock:
+                if registration in self._callbacks:
+                    self._callbacks.remove(registration)
+
+        return unregister
 
     @property
     def is_cancelled(self) -> bool:

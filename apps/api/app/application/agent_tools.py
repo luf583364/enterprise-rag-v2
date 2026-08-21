@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import inspect
 from datetime import date, datetime
-from typing import Any, Literal, Protocol
+from typing import Any, Literal, Protocol, runtime_checkable
 from uuid import uuid4
 
 import anyio
@@ -21,14 +21,22 @@ from app.application.tool_payload_adapters import (
     evidence_pack_to_document_excerpts,
 )
 from app.domain.agent_run.execution_plan import ExecutionNode
+from app.domain.agent_run.budget import ExecutionCancellation
 from app.domain.agent_run.execution_result import (
+    CapabilityRef,
     ToolPayload,
     ToolResultEnvelope as ToolResultEnvelopeV1,
 )
+from app.domain.agent_run.execution_result_v2 import ToolResultEnvelopeV2
+from app.domain.agent_run.versioned_refs import RuntimeLineageRefV1
 from app.domain.agent_run.planning import ToolName
 from app.domain.db.models import DbResultDTO
 from app.domain.retrieval.evidence import EvidencePack
-from app.domain.query_routing.query_envelope import ContractId, NonEmptyStr
+from app.domain.query_routing.query_envelope import (
+    ContractId,
+    ContractModel,
+    NonEmptyStr,
+)
 
 ToolResultStatus = Literal["ok", "empty", "denied", "failed", "timeout", "cancelled"]
 
@@ -154,6 +162,27 @@ class AgentTool(Protocol):
     async def execute(
         self, node: ExecutionNode, context: ToolExecutionContext
     ) -> ToolResultEnvelope: ...
+
+
+@runtime_checkable
+class AgentToolV2(Protocol):
+    """Native V2 tool boundary; control fields remain server supplied."""
+
+    tool_name: ToolName
+    capability_ref: CapabilityRef
+
+    async def execute_v2(
+        self,
+        node: ExecutionNode,
+        context: ToolExecutionContext,
+        typed_input: ContractModel,
+        runtime_lineage_ref: RuntimeLineageRefV1,
+        cancellation: ExecutionCancellation,
+        *,
+        idempotency_key: str,
+        execution_round: int,
+        superstep: int,
+    ) -> ToolResultEnvelopeV2: ...
 
 
 class DescriptiveAnalyticsTool:
