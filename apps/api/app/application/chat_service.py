@@ -1900,15 +1900,20 @@ def _sales_logistics_primary_interlock_required(
     """Block the legacy business path when governed sales cutover is requested."""
 
     try:
-        enabled = bool(getattr(get_settings().flags, "sales_logistics_analytics_v1", False))
+        enabled = bool(get_settings().flags.sales_logistics_analytics_v1)
     except Exception:
-        enabled = False
-    if not enabled or route_planning is None or route_planning.plan is None:
+        return True
+    if not enabled:
         return False
+    if (
+        route_planning is None
+        or route_planning.status != "planned"
+        or route_planning.plan is None
+        or route_planning.plan.disposition != "proceed"
+    ):
+        return True
     plan = route_planning.plan
-    return plan.disposition == "proceed" and any(
-        goal.goal_type == "business.descriptive_analysis" for goal in plan.goals
-    )
+    return any(goal.goal_type == "business.descriptive_analysis" for goal in plan.goals)
 
 
 def _context_budget_assembly_enabled() -> bool:

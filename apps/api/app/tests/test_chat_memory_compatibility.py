@@ -63,6 +63,7 @@ def test_shared_context_keeps_rag_memory_log_and_event_contract(monkeypatch, tmp
             flags=SimpleNamespace(
                 shared_context_tool=True,
                 conversation_memory_actions=True,
+                sales_logistics_analytics_v1=False,
             )
         ),
     )
@@ -146,6 +147,7 @@ def test_shared_context_is_passed_to_business_before_workspace_execution(monkeyp
             flags=SimpleNamespace(
                 shared_context_tool=True,
                 conversation_memory_actions=True,
+                sales_logistics_analytics_v1=False,
             )
         ),
     )
@@ -176,6 +178,7 @@ def test_conversation_memory_actions_need_their_own_explicit_gate(monkeypatch) -
             flags=SimpleNamespace(
                 shared_context_tool=True,
                 conversation_memory_actions=False,
+                sales_logistics_analytics_v1=False,
             )
         ),
     )
@@ -206,6 +209,7 @@ def test_disabled_memory_actions_keep_business_on_the_legacy_context_path(monkey
             flags=SimpleNamespace(
                 shared_context_tool=True,
                 conversation_memory_actions=False,
+                sales_logistics_analytics_v1=False,
             )
         ),
     )

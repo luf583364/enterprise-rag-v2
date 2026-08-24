@@ -121,6 +121,53 @@ def test_flag_on_does_not_intercept_a_non_target_business_goal(monkeypatch) -> N
     assert service.calls == 1
 
 
+def test_flag_on_without_a_route_plan_fails_closed(monkeypatch) -> None:
+    _configure(monkeypatch, enabled=True)
+    service = _CountingBusinessService()
+
+    events = _collect_without_route_plan(business_service=service)
+
+    assert service.calls == 0
+    assert events[1].reason == "GOVERNED_SALES_PRIMARY_NOT_CONFIGURED"
+    assert events[1].flags["execution_skipped"] is True
+
+
+def test_unreadable_flag_with_a_target_plan_fails_closed(monkeypatch) -> None:
+    _configure(monkeypatch, enabled=True)
+
+    def _settings_failure():
+        raise RuntimeError("configuration unavailable")
+
+    monkeypatch.setattr("app.application.chat_service.get_settings", _settings_failure)
+    service = _CountingBusinessService()
+
+    events = _collect(
+        goal_type="business.descriptive_analysis",
+        business_service=service,
+    )
+
+    assert service.calls == 0
+    assert events[1].reason == "GOVERNED_SALES_PRIMARY_NOT_CONFIGURED"
+    assert events[1].flags["execution_skipped"] is True
+
+
+def test_missing_flag_attribute_is_not_treated_as_explicitly_disabled(monkeypatch) -> None:
+    _configure(monkeypatch, enabled=True)
+    monkeypatch.setattr(
+        "app.application.chat_service.get_settings",
+        lambda: SimpleNamespace(flags=SimpleNamespace()),
+    )
+    service = _CountingBusinessService()
+
+    events = _collect(
+        goal_type="business.descriptive_analysis",
+        business_service=service,
+    )
+
+    assert service.calls == 0
+    assert events[1].reason == "GOVERNED_SALES_PRIMARY_NOT_CONFIGURED"
+
+
 def _configure(monkeypatch, *, enabled: bool) -> None:
     monkeypatch.setattr(
         "app.application.chat_service.get_settings",
@@ -143,6 +190,19 @@ def _collect(*, goal_type: str, business_service, observability_sink=None) -> li
                 legacy_execution_intent_adapter=_BusinessAdapter(),
                 business_service=business_service,
                 observability_sink=observability_sink,
+            )
+        ]
+
+    return asyncio.run(_run())
+
+
+def _collect_without_route_plan(*, business_service) -> list:
+    async def _run() -> list:
+        return [
+            event
+            async for event in run_chat_stream(
+                ChatRequest(message="governed business request", workspace_mode="business"),
+                business_service=business_service,
             )
         ]
 
