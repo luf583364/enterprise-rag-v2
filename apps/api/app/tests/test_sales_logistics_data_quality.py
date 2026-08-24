@@ -170,6 +170,52 @@ def test_duplicate_bridge_pairs_are_deduplicated_without_copying_shipment_fact()
     assert result.fact_row_count == 3
 
 
+def test_many_to_many_bridge_cannot_amplify_or_approve_cross_domain_quantity() -> None:
+    orders = (
+        _order(),
+        _order(source_order_id="order-2", order_num="RD0002"),
+    )
+    shipments = (
+        _shipment(),
+        _shipment(
+            source_shipment_id="shipment-2",
+            express_num="EXP0002",
+            transport_tonne=Decimal("7.5"),
+        ),
+    )
+    bridges = (
+        _bridge(),
+        _bridge(source_order_id="order-1", source_shipment_id="shipment-2"),
+        _bridge(source_order_id="order-2", source_shipment_id="shipment-1"),
+    )
+
+    result = _evaluate(orders=orders, shipments=shipments, bridges=bridges)
+
+    assert result.accepted_for_aggregation is True
+    assert {
+        (item.source_order_id, item.source_shipment_id) for item in result.deduplicated_bridge_pairs
+    } == {
+        ("order-1", "shipment-1"),
+        ("order-1", "shipment-2"),
+        ("order-2", "shipment-1"),
+    }
+    assert result.fact_row_count == len(orders) + 1 + len(shipments)
+    assert sum(item.transport_tonne for item in shipments) == Decimal("10.0")
+    assert all(
+        "transport_tonne" not in item.model_dump()
+        and "allocated_transport_tonne" not in item.model_dump()
+        and "allocation_ratio" not in item.model_dump()
+        for item in result.deduplicated_bridge_pairs
+    )
+
+    with pytest.raises(ValueError, match="unresolved cross-domain grain"):
+        result.require_query_scope(
+            data_profile_refs=(_profile_ref(),),
+            fact_grain="order_shipment_fulfillment",
+            dedupe_key_ids=("source_order_id", "source_shipment_id"),
+        )
+
+
 def test_negative_values_are_reported_and_original_decimals_are_not_repaired() -> None:
     order = _order(total_amount=Decimal("-1.25"))
     shipment = _shipment(transport_tonne=Decimal("-2.5"))
@@ -228,6 +274,36 @@ def test_1900_value_is_not_a_permanent_rule_and_requires_versioned_policy() -> N
     assert any(item.code == "SUSPECTED_DATE_SENTINEL" for item in with_rule.findings)
     assert with_rule.accepted_for_aggregation is False
     assert without_rule.policy_ref.artifact_hash != with_rule.policy_ref.artifact_hash
+
+
+def test_1900_retain_policy_is_accepted_only_after_row_level_evaluation() -> None:
+    policy = SalesLogisticsDataQualityPolicyV1.create(
+        policy_id="sales-logistics-quality-retain-1900",
+        policy_version="v1-retain-1900",
+        sentinel_date_rules=(
+            {
+                "rule_id": "suspected-1900-date-retain.v1",
+                "suspected_value": datetime(1900, 1, 1, tzinfo=UTC),
+                "affected_time_role_ids": ("shipment_leave_out_period",),
+                "disposition": "retain_with_limitation",
+                "limitation_code": "SUSPECTED_1900_DATE_RETAINED",
+            },
+        ),
+    )
+
+    result = _evaluate(
+        shipments=(_shipment(leave_out_at=datetime(1900, 1, 1, tzinfo=UTC)),),
+        policy=policy,
+    )
+
+    assert result.accepted_for_aggregation is True
+    assert any(
+        item.code == "SUSPECTED_DATE_SENTINEL"
+        and item.severity == "limitation"
+        and item.field_name == "leave_out_at"
+        and item.limitation_code == "SUSPECTED_1900_DATE_RETAINED"
+        for item in result.findings
+    )
 
 
 def test_driver_and_vehicle_children_never_increase_fact_row_count() -> None:

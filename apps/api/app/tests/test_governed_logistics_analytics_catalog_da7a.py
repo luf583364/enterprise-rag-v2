@@ -12,6 +12,7 @@ from app.domain.analytics.data_quality import (
     SalesLogisticsDataQualityPolicyV1,
     build_logistics_shipment_profile_quality_gate,
 )
+from app.domain.analytics.metric_registry import governed_metric_by_id
 from app.domain.analytics.source_binding import (
     P0_EP_EXPRESSORDER_SOURCE_BINDING_TEMPLATE_V2,
 )
@@ -427,6 +428,74 @@ def test_da7a_catalog_requires_an_explicit_quality_gate() -> None:
             profile=profile,
             grant=_grant(profile),
         )
+
+
+def test_da7a_profile_gate_rejects_unexecuted_1900_row_policy() -> None:
+    profile = _profile(
+        date_ranges=(
+            {
+                "time_role_id": "shipment_leave_out_period",
+                "range_start": datetime(1900, 1, 1, tzinfo=UTC),
+                "range_end": PROFILE_DATA_AS_OF,
+                "non_null_row_count": 8,
+            },
+        )
+    )
+    policy = SalesLogisticsDataQualityPolicyV1.create(
+        policy_id="data-quality-policy:ep-logistics-unexecuted-1900",
+        revision=1,
+        policy_version="ep-logistics-unexecuted-1900.v1",
+        sentinel_date_rules=(
+            {
+                "rule_id": "suspected-1900-date.v1",
+                "suspected_value": datetime(1900, 1, 1, tzinfo=UTC),
+                "affected_time_role_ids": ("shipment_leave_out_period",),
+                "disposition": "reject_time_aggregation",
+                "limitation_code": "SUSPECTED_1900_DATE",
+            },
+        ),
+    )
+
+    with pytest.raises(ValueError, match="unexecuted row-level policy rules"):
+        build_logistics_shipment_profile_quality_gate(
+            gate_id="data-quality-gate:ep-logistics-unexecuted-1900",
+            revision=1,
+            profile=profile,
+            policy=policy,
+        )
+
+
+@pytest.mark.parametrize(
+    "query_id",
+    (
+        "order_shipment_fulfillment",
+        "order_fulfillment_rate",
+    ),
+)
+def test_da7a_catalog_does_not_publish_disabled_fulfillment_queries(query_id: str) -> None:
+    with pytest.raises(ValueError, match="analytics query is not registered"):
+        _catalog().resolve_analytics(query_id)
+
+
+@pytest.mark.parametrize(
+    ("metric_id", "expected_availability"),
+    (
+        ("fulfillment_ratio", "disabled"),
+        ("order_fulfillment_rate", "disabled"),
+        ("order_shipment_quantity_gap", "disabled"),
+        ("shipment_delivery_rate", "pending_owner_confirmation"),
+    ),
+)
+def test_da7a_cannot_promote_disabled_or_pending_fulfillment_metrics(
+    metric_id: str,
+    expected_availability: str,
+) -> None:
+    definition = governed_metric_by_id(metric_id)
+
+    assert definition.availability == expected_availability
+    assert definition.limitation_codes
+    with pytest.raises(ValueError, match="not production-ready"):
+        definition.require_production_ready()
 
 
 @pytest.mark.parametrize(
