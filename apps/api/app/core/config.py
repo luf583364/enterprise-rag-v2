@@ -98,6 +98,11 @@ class FeatureFlags(BaseSettings):
     # image uploads, and individually detected low-quality PDF pages.
     glm_ocr_ingestion: bool = False
     db: bool = False
+    # Governed sales/logistics analytics over the owner-approved Oracle
+    # bindings. It requires QuerySpec, ScopeGrant, DataProfile, read-only
+    # enforcement, Evidence verification and the five-layer runtime. Off
+    # preserves the existing SQLite/legacy business compatibility paths.
+    sales_logistics_analytics_v1: bool = False
     # Deterministic answer-facing table labels, formats and progressive reveal
     # metadata. It runs only after DB result policy; off emits the legacy table.
     table_presentation_v1: bool = False

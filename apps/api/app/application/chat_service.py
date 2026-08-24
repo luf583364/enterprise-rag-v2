@@ -644,6 +644,30 @@ async def run_chat_stream(
     if (execution_intent is not None and execution_intent.route == "business") or (
         execution_intent is None and request.workspace_mode == "business"
     ):
+        if _sales_logistics_primary_interlock_required(route_planning):
+            async for event in _route_plan_terminal_events(
+                request=request,
+                request_id=request_id,
+                started=request_started,
+                disposition="reject",
+                message=("受治理销售分析主链尚未完成运行配置，当前请求不会回退到旧数据画像。"),
+                reason="GOVERNED_SALES_PRIMARY_NOT_CONFIGURED",
+                sink=sink,
+                badcase_store=badcase_store,
+                release_id=release_id,
+                terminal_stage="execution",
+                authorization_outcome=(
+                    route_planning.grant.scope_outcome
+                    if route_planning is not None and route_planning.grant is not None
+                    else "unavailable"
+                ),
+                workspace_trace_id=(
+                    str(request.routing_trace_id) if request.routing_trace_id else None
+                ),
+                additional_reason_codes=("GOVERNED_SALES_LEGACY_FALLBACK_BLOCKED",),
+            ):
+                yield event
+            return
         service = business_service or BusinessService(generator=generator)
         try:
             replay = await _capture_replay_snapshot(
@@ -1868,6 +1892,23 @@ def _shared_context_tool_enabled() -> bool:
         return bool(getattr(get_settings().flags, "shared_context_tool", False))
     except Exception:
         return False
+
+
+def _sales_logistics_primary_interlock_required(
+    route_planning: RoutePlanningResult | None,
+) -> bool:
+    """Block the legacy business path when governed sales cutover is requested."""
+
+    try:
+        enabled = bool(getattr(get_settings().flags, "sales_logistics_analytics_v1", False))
+    except Exception:
+        enabled = False
+    if not enabled or route_planning is None or route_planning.plan is None:
+        return False
+    plan = route_planning.plan
+    return plan.disposition == "proceed" and any(
+        goal.goal_type == "business.descriptive_analysis" for goal in plan.goals
+    )
 
 
 def _context_budget_assembly_enabled() -> bool:

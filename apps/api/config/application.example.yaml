@@ -82,6 +82,8 @@ feature_flags:
   # 按需 GLM-OCR；仅处理扫描件、图片和被 text-first 判定为低质量的页面，密钥由私有环境提供，安全模板默认关闭。
   glm_ocr_ingestion: false
   db: false
+  # 销售物流五层受治理分析；依赖 QuerySpec、ScopeGrant、真实 DataProfile/SourceBinding、Oracle 只读执行与 Evidence/Delivery；安全模板默认关闭，关闭后保留 SQLite/Legacy 兼容路径且不跨 Profile 回退。
+  sales_logistics_analytics_v1: false
   table_presentation_v1: false
   driver_waybill_lookup_v1: false
   compact_date_range_v1: false

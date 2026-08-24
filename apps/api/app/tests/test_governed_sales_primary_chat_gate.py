@@ -1,0 +1,149 @@
+from __future__ import annotations
+
+import asyncio
+from types import SimpleNamespace
+
+from app.application.chat_service import run_chat_stream
+from app.schemas.chat import ChatRequest
+from app.schemas.events import (
+    AnswerDeltaEvent,
+    CitationsEvent,
+    DoneEvent,
+    RetrievalEvent,
+    RouteEvent,
+    StartEvent,
+)
+from app.tests.test_route_plan_fixtures import _env
+
+
+class _FixedRoutePlanService:
+    def __init__(self, goal_type: str) -> None:
+        self._result = SimpleNamespace(
+            status="planned",
+            plan=SimpleNamespace(
+                disposition="proceed",
+                goals=(SimpleNamespace(goal_type=goal_type),),
+            ),
+            grant=SimpleNamespace(scope_outcome="full"),
+            reason_codes=(),
+        )
+
+    def plan(self, **_kwargs):
+        return self._result
+
+
+class _BusinessAdapter:
+    def adapt(self, **_kwargs):
+        return SimpleNamespace(route="business", role="analyst")
+
+
+class _CountingBusinessService:
+    def __init__(self) -> None:
+        self.calls = 0
+
+    async def stream(self, *_args, **_kwargs):
+        self.calls += 1
+        if False:  # pragma: no cover - keep this an async iterator without SSE noise
+            yield None
+
+
+class _CaptureSink:
+    def __init__(self) -> None:
+        self.queries = []
+
+    def record_query(self, record) -> None:
+        self.queries.append(record)
+
+    def record_span(self, _record) -> None:
+        return None
+
+    def record_audit(self, _record) -> None:
+        return None
+
+
+def test_flag_off_preserves_the_legacy_business_path(monkeypatch) -> None:
+    _configure(monkeypatch, enabled=False)
+    service = _CountingBusinessService()
+
+    events = _collect(
+        goal_type="business.descriptive_analysis",
+        business_service=service,
+    )
+
+    assert events == []
+    assert service.calls == 1
+
+
+def test_flag_on_refuses_when_the_governed_primary_runner_is_not_configured(
+    monkeypatch,
+) -> None:
+    _configure(monkeypatch, enabled=True)
+    service = _CountingBusinessService()
+    sink = _CaptureSink()
+
+    events = _collect(
+        goal_type="business.descriptive_analysis",
+        business_service=service,
+        observability_sink=sink,
+    )
+
+    assert [type(event) for event in events] == [
+        StartEvent,
+        RouteEvent,
+        RetrievalEvent,
+        AnswerDeltaEvent,
+        CitationsEvent,
+        DoneEvent,
+    ]
+    assert service.calls == 0
+    assert events[1].reason == "GOVERNED_SALES_PRIMARY_NOT_CONFIGURED"
+    assert events[1].flags["execution_skipped"] is True
+    assert events[2].planner == "route_plan_guard"
+    assert "不会回退到旧数据画像" in events[3].content
+    assert len(sink.queries) == 1
+    assert sink.queries[0].terminal_stage == "execution"
+    assert sink.queries[0].reason_codes == [
+        "GOVERNED_SALES_PRIMARY_NOT_CONFIGURED",
+        "GOVERNED_SALES_LEGACY_FALLBACK_BLOCKED",
+    ]
+
+
+def test_flag_on_does_not_intercept_a_non_target_business_goal(monkeypatch) -> None:
+    _configure(monkeypatch, enabled=True)
+    service = _CountingBusinessService()
+
+    events = _collect(
+        goal_type="business.order.lookup",
+        business_service=service,
+    )
+
+    assert events == []
+    assert service.calls == 1
+
+
+def _configure(monkeypatch, *, enabled: bool) -> None:
+    monkeypatch.setattr(
+        "app.application.chat_service.get_settings",
+        lambda: SimpleNamespace(flags=SimpleNamespace(sales_logistics_analytics_v1=enabled)),
+    )
+    monkeypatch.setattr("app.application.chat_service._shared_context_tool_enabled", lambda: True)
+    monkeypatch.setattr(
+        "app.application.chat_service._conversation_memory_actions_enabled", lambda: True
+    )
+
+
+def _collect(*, goal_type: str, business_service, observability_sink=None) -> list:
+    async def _run() -> list:
+        return [
+            event
+            async for event in run_chat_stream(
+                ChatRequest(message="governed business request", workspace_mode="business"),
+                query_envelope=_env("request-1"),
+                route_plan_service=_FixedRoutePlanService(goal_type),
+                legacy_execution_intent_adapter=_BusinessAdapter(),
+                business_service=business_service,
+                observability_sink=observability_sink,
+            )
+        ]
+
+    return asyncio.run(_run())
