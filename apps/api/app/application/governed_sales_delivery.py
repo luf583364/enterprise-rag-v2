@@ -14,6 +14,7 @@ from app.domain.agent_run.analysis_output_v2 import (
     P0_MONTHLY_SALES_TITLE_KEY,
     VerifiedDataViewV2,
     canonical_p0_sales_column_label_key,
+    is_p0_monthly_sales_view,
 )
 from app.domain.agent_run.answer_view_model import (
     CitationsBlockV1,
@@ -29,6 +30,8 @@ from app.domain.agent_run.answer_view_model_v2 import (
     DataTableBlockV2,
     DataTableCellV2,
     DataTableRowV2,
+    MetricGridBlockV2,
+    MetricItemV2,
 )
 from app.domain.agent_run.delivery_v1 import (
     ChartOptionsV1,
@@ -38,6 +41,7 @@ from app.domain.agent_run.delivery_v1 import (
     DeliveryRequestV1,
     DeliverySectionSpecV1,
     LimitationsOptionsV1,
+    MetricGridOptionsV1,
 )
 from app.domain.agent_run.delivery_v2 import (
     DeliveryContentInventoryV2,
@@ -62,7 +66,17 @@ _CHART_ACCESSIBLE_SUMMARY = (
     "\u56fe\u8868\u6570\u636e\u4e0e\u53ef\u8bbf\u95ee\u8868\u683c\u4e00\u81f4\u3002"
 )
 
-__all__ = ["DeliveryArtifactsV2", "GovernedSalesDeliveryCoordinator"]
+__all__ = [
+    "DeliveryArtifactsV2",
+    "GovernedSalesDeliveryCoordinator",
+    "project_governed_answer_blocks_v2",
+]
+
+_AMOUNT_METRICS = frozenset({"sales_amount_total", "sales_actual_payable_total"})
+_SOURCE_CURRENCY_UNCONFIRMED = "SOURCE_CURRENCY_UNCONFIRMED"
+_SAFE_PERIOD_SUM_BLOCK_KINDS = frozenset(
+    {"metric_grid", "data_table", "chart", "limitations", "citations"}
+)
 
 
 class GovernedSalesDeliveryCoordinator:
@@ -166,11 +180,18 @@ class GovernedSalesDeliveryCoordinator:
                 None,
             )
 
-        sections, blocks, degraded_reasons = _project_sections(
-            analysis_output,
-            delivery_request,
-            citation_catalog,
-        )
+        if snapshot.calculations:
+            sections, blocks, degraded_reasons = project_governed_answer_blocks_v2(
+                analysis_output,
+                delivery_request=delivery_request,
+                citation_catalog=citation_catalog,
+            )
+        else:
+            sections, blocks, degraded_reasons = _project_sections(
+                analysis_output,
+                delivery_request,
+                citation_catalog,
+            )
         if not sections or len(sections) > delivery_request.max_inline_blocks:
             return (
                 _terminal_result(
@@ -269,11 +290,21 @@ def _project_sections(
     output: AnalysisOutputEnvelopeV2,
     request: DeliveryRequestV1,
     catalog: EvidenceCitationCatalogV2,
+    *,
+    include_period_sums: bool = False,
 ) -> tuple[tuple[DeliverySectionSpecV1, ...], tuple[AnswerBlockV2, ...], tuple[str, ...]]:
     sections: list[DeliverySectionSpecV1] = []
     blocks: list[AnswerBlockV2] = []
     degraded: list[str] = []
     citation_by_evidence = {item.evidence_id: item.citation_id for item in catalog.citations}
+
+    if include_period_sums:
+        _append_period_sum_metric_grid(
+            output,
+            citation_by_evidence,
+            sections=sections,
+            blocks=blocks,
+        )
 
     for view in output.verified_data_views:
         if len(view.rows) > request.max_inline_rows:
@@ -285,7 +316,7 @@ def _project_sections(
         binding = _view_binding(view)
         table_section = _section(
             kind="data_table",
-            label_key=P0_MONTHLY_SALES_TITLE_KEY,
+            label_key=_view_label(view),
             binding=binding,
             options=DataTableOptionsV1(max_inline_rows=request.max_inline_rows),
             suffix=view.data_view_id,
@@ -295,7 +326,7 @@ def _project_sections(
         if chart is not None:
             chart_section = _section(
                 kind="chart",
-                label_key=P0_MONTHLY_SALES_TITLE_KEY,
+                label_key=_view_label(view),
                 binding=binding,
                 options=ChartOptionsV1(chart_type="line"),
                 suffix=view.data_view_id,
@@ -375,6 +406,95 @@ def _project_sections(
     return tuple(sections), tuple(blocks), tuple(dict.fromkeys(degraded))
 
 
+def project_governed_answer_blocks_v2(
+    output: AnalysisOutputEnvelopeV2,
+    *,
+    delivery_request: DeliveryRequestV1,
+    citation_catalog: EvidenceCitationCatalogV2,
+) -> tuple[tuple[DeliverySectionSpecV1, ...], tuple[AnswerBlockV2, ...], tuple[str, ...]]:
+    """Pure V2 projection; it performs no transport, persistence, or Report work."""
+
+    sections, blocks, degraded = _project_sections(
+        output,
+        delivery_request,
+        citation_catalog,
+        include_period_sums=True,
+    )
+    if any(block.kind not in _SAFE_PERIOD_SUM_BLOCK_KINDS for block in blocks):
+        raise ValueError("governed period_sum projection emitted an unsupported Answer block")
+    if any(isinstance(block, ChartBlockV2) and block.chart_type != "line" for block in blocks):
+        raise ValueError("governed period_sum projection only permits line charts")
+    return sections, blocks, degraded
+
+
+def _append_period_sum_metric_grid(
+    output: AnalysisOutputEnvelopeV2,
+    citation_by_evidence: dict[str, str],
+    *,
+    sections: list[DeliverySectionSpecV1],
+    blocks: list[AnswerBlockV2],
+) -> None:
+    snapshot = output.verified_snapshot
+    if snapshot is None or not snapshot.calculations:
+        return
+    calculations = tuple(
+        item for item in snapshot.calculations if item.calculation_kind == "period_sum"
+    )
+    if len(calculations) != len(snapshot.calculations):
+        raise ValueError("safe Answer projection only accepts period_sum calculations")
+    limitation_codes = {item.code for item in output.limitations}
+    if any(item.formula_id in _AMOUNT_METRICS for item in calculations) and (
+        _SOURCE_CURRENCY_UNCONFIRMED not in limitation_codes
+    ):
+        raise ValueError("amount period_sum requires the source currency limitation")
+    for item in calculations:
+        if item.formula_id in _AMOUNT_METRICS and item.unit is not None:
+            raise ValueError("unconfirmed amount period_sum cannot expose a currency unit")
+        if item.formula_id == "delivery_quantity_total" and item.unit != "tonne":
+            raise ValueError("delivery quantity period_sum must be presented in tonne")
+    evidence_ids = tuple(
+        dict.fromkeys(
+            evidence_id
+            for calculation in calculations
+            for evidence_id in calculation.input_evidence_ids
+        )
+    )
+    binding = ContentBindingV1(
+        calculation_ids=tuple(item.calculation_id for item in calculations),
+        evidence_ids=evidence_ids,
+    )
+    section = _section(
+        kind="metric_grid",
+        label_key="delivery.period_sum_metrics",
+        binding=binding,
+        options=MetricGridOptionsV1(),
+        suffix=canonical_sha256(binding),
+    ).model_copy(update={"order": len(sections)})
+    sections.append(section)
+    blocks.append(
+        MetricGridBlockV2(
+            block_id=section.section_id,
+            label=section.label_key,
+            order=section.order,
+            binding=binding,
+            citation_ids=_citation_ids(evidence_ids, citation_by_evidence),
+            items=tuple(
+                MetricItemV2(
+                    metric_id=item.formula_id,
+                    label=f"metric.{item.formula_id}",
+                    value_type="decimal",
+                    value=item.result_decimal,
+                    formatted_value=_format_value(item.result_decimal, item.unit),
+                    unit=item.unit,
+                    calculation_id=item.calculation_id,
+                    evidence_ids=item.input_evidence_ids,
+                )
+                for item in calculations
+            ),
+        )
+    )
+
+
 def _table_is_representable(view: VerifiedDataViewV2) -> bool:
     return bool(view.rows) and all(
         cell.status == "supported" and cell.value is not None
@@ -409,7 +529,7 @@ def _table_block(
     units = {item.column_id: item.unit for item in view.columns}
     return DataTableBlockV2(
         block_id=section.section_id,
-        label=P0_MONTHLY_SALES_TITLE_KEY,
+        label=_view_label(view),
         order=section.order,
         binding=section.binding,
         citation_ids=_citation_ids(section.binding.evidence_ids, citation_by_evidence),
@@ -417,7 +537,7 @@ def _table_block(
         columns=tuple(
             DataTableColumnV1(
                 column_id=item.column_id,
-                label=canonical_p0_sales_column_label_key(item.semantic_field_id),
+                label=_column_label(view, item.semantic_field_id, item.label_key),
                 value_type=item.value_type,
                 unit=item.unit,
             )
@@ -478,7 +598,7 @@ def _chart_block(
                     "chart-series",
                     {"data_view_id": view.data_view_id, "column_id": column.column_id},
                 ),
-                label=canonical_p0_sales_column_label_key(column.semantic_field_id),
+                label=_column_label(view, column.semantic_field_id, column.label_key),
                 value_type=column.value_type,
                 values=tuple(cell.value for cell in cells),
                 data_view_id=view.data_view_id,
@@ -491,12 +611,12 @@ def _chart_block(
         )
     return ChartBlockV2(
         block_id="chart-placeholder",
-        label=P0_MONTHLY_SALES_TITLE_KEY,
+        label=_view_label(view),
         order=0,
         binding=binding,
         citation_ids=table.citation_ids,
         chart_type="line",
-        title=P0_MONTHLY_SALES_TITLE_KEY,
+        title=_view_label(view),
         categories=categories,
         series=tuple(series),
         accessible_summary=_CHART_ACCESSIBLE_SUMMARY,
@@ -522,6 +642,18 @@ def _section(
         order=0,
         binding=binding,
         options=options,
+    )
+
+
+def _view_label(view: VerifiedDataViewV2) -> str:
+    return P0_MONTHLY_SALES_TITLE_KEY if is_p0_monthly_sales_view(view) else view.title_key
+
+
+def _column_label(view: VerifiedDataViewV2, semantic_field_id: str, label_key: str) -> str:
+    return (
+        canonical_p0_sales_column_label_key(semantic_field_id)
+        if is_p0_monthly_sales_view(view)
+        else label_key
     )
 
 

@@ -8,7 +8,7 @@ remains Analysis-owned and is never projected from an Execution payload.
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import date, datetime, timedelta
 from decimal import Decimal
 from typing import Literal
 
@@ -50,6 +50,15 @@ CALCULATION_LINEAGE_V3_SCHEMA_VERSION = "calculation-lineage.v3"
 COMPARISON_CELL_V3_SCHEMA_VERSION = "comparison-cell.v3"
 COMPARISON_MATRIX_V3_SCHEMA_VERSION = "comparison-matrix.v3"
 
+_AMOUNT_PERIOD_SUM_METRIC_IDS = frozenset(
+    {"sales_amount_total", "sales_actual_payable_total"}
+)
+_PERIOD_SUM_METRIC_IDS = _AMOUNT_PERIOD_SUM_METRIC_IDS | {
+    "sales_order_count",
+    "shipment_count",
+    "delivery_quantity_total",
+}
+
 __all__ = [
     "ANALYSIS_DIRECTIVE_V2_SCHEMA_VERSION",
     "ANALYSIS_INPUT_V2_SCHEMA_VERSION",
@@ -79,10 +88,21 @@ class CalculationLineageV3(ContractModel):
         CALCULATION_LINEAGE_V3_SCHEMA_VERSION
     )
     calculation_id: ContractId
+    calculation_kind: Literal["registered_formula", "period_sum"] = "registered_formula"
     formula_id: NonEmptyStr
     input_evidence_ids: tuple[ContractId, ...] = Field(min_length=1, max_length=256)
+    input_observation_refs: tuple[ContractId, ...] = Field(default_factory=tuple, max_length=256)
+    input_observation_kind: Literal["source_fact", "calculated"] | None = None
+    input_observation_hashes: tuple[str, ...] = Field(default_factory=tuple, max_length=256)
     result_decimal: Decimal
     unit: NonEmptyStr | None = None
+
+    @field_validator("input_observation_hashes")
+    @classmethod
+    def _observation_hashes_are_sha256(cls, values: tuple[str, ...]) -> tuple[str, ...]:
+        if any(len(value) != 64 or any(char not in "0123456789abcdef" for char in value) for value in values):
+            raise ValueError("Calculation input observation hashes must be lowercase SHA-256")
+        return values
 
     @field_validator("result_decimal", mode="before")
     @classmethod
@@ -102,6 +122,28 @@ class CalculationLineageV3(ContractModel):
     def _inputs_are_unique(self) -> "CalculationLineageV3":
         if len(self.input_evidence_ids) != len(set(self.input_evidence_ids)):
             raise ValueError("Calculation input Evidence IDs must be unique")
+        if self.calculation_kind == "registered_formula":
+            if (
+                self.input_observation_refs
+                or self.input_observation_hashes
+                or self.input_observation_kind is not None
+            ):
+                raise ValueError("registered formula lineage cannot carry observation members")
+            return self
+        if not self.input_observation_refs or not self.input_observation_hashes:
+            raise ValueError("period_sum requires input observation refs and hashes")
+        if self.input_observation_kind is None:
+            raise ValueError("period_sum requires one exact input observation kind")
+        if not (
+            len(self.input_evidence_ids)
+            == len(self.input_observation_refs)
+            == len(self.input_observation_hashes)
+        ):
+            raise ValueError("period_sum input Evidence, observation refs, and hashes must align")
+        if len(self.input_observation_refs) != len(set(self.input_observation_refs)):
+            raise ValueError("Calculation input observation refs must be unique")
+        if len(self.input_observation_hashes) != len(set(self.input_observation_hashes)):
+            raise ValueError("Calculation input observation hashes must be unique")
         return self
 
 
@@ -284,8 +326,12 @@ class VerifiedAnalysisSnapshotPayloadV3(ContractModel):
             raise ValueError("Verified Analysis limitations must equal deterministic verification")
         if self.data_as_of != recomputed.data_as_of:
             raise ValueError("Verified Analysis data_as_of must equal deterministic verification")
-        if self.calculations or self.comparison_matrices:
-            raise ValueError("fact-only Verified Analysis cannot carry calculations or matrices")
+        if self.comparison_matrices:
+            raise ValueError("fact-only Verified Analysis cannot carry comparison matrices")
+        if any(item.calculation_kind != "period_sum" for item in self.calculations):
+            raise ValueError(
+                "fact-only Verified Analysis only permits revalidated period_sum calculations"
+            )
         input_ref_pairs = (
             (self.request_ref, self.analysis_input.request_ref, "request"),
             (self.plan_ref, self.analysis_input.plan_ref, "plan"),
@@ -425,6 +471,7 @@ class VerifiedAnalysisSnapshotPayloadV3(ContractModel):
                 raise ValueError(
                     "Calculation formula must resolve to an enabled Analysis Input metric definition"
                 )
+            self._validate_period_sum(calculation)
         allowed_dimension_ids = {
             definition.dimension_id
             for definition in dimension_definitions.values()
@@ -435,6 +482,99 @@ class VerifiedAnalysisSnapshotPayloadV3(ContractModel):
                 raise ValueError(
                     "Comparison dimensions must resolve to enabled Analysis Input definitions"
                 )
+
+    def _validate_period_sum(self, calculation: CalculationLineageV3) -> None:
+        coverage = tuple(
+            item
+            for item in self.analysis_input.evidence.requirement_coverage
+            if item.metric_id == calculation.formula_id
+        )
+        if len(coverage) != 1:
+            raise ValueError("period_sum requires exactly one requested metric coverage")
+        requirement = coverage[0]
+        if requirement.status not in {"covered", "limited"}:
+            raise ValueError("period_sum requires complete requested monthly Evidence coverage")
+        requested_evidence_ids = tuple(requirement.matching_item_ids)
+        if set(requested_evidence_ids) != set(
+            (*requirement.qualified_item_ids, *requirement.limited_item_ids)
+        ):
+            raise ValueError("period_sum cannot include mismatched or unclassified Evidence")
+        evidence_by_id = {
+            item.evidence_id: item for item in self.analysis_input.evidence.items
+        }
+        try:
+            requested_items = tuple(evidence_by_id[item] for item in requested_evidence_ids)
+        except KeyError as exc:
+            raise ValueError("period_sum Evidence does not resolve in the governed Bundle") from exc
+        ordered = tuple(
+            sorted(
+                requested_items,
+                key=lambda item: (
+                    item.candidate.content.observation.period_start,
+                    item.candidate.content.observation.observation_id,
+                ),
+            )
+        )
+        observations = tuple(item.candidate.content.observation for item in ordered)
+        if not observations:
+            raise ValueError("period_sum requires monthly Evidence observations")
+        if any(
+            observation.metric_id != calculation.formula_id
+            or observation.metric_definition_version != requirement.metric_definition_version
+            or observation.source_query_ref != requirement.source_query_ref
+            or tuple(observation.filter_policy_refs)
+            != tuple(requirement.required_filter_policy_refs)
+            or observation.null_state != "present"
+            or observation.value_decimal is None
+            for observation in observations
+        ):
+            raise ValueError(
+                "period_sum inputs must share metric, QuerySpec, status policy, and Decimal values"
+            )
+        source_closures = {
+            (
+                tuple(item.candidate.content.semantic_closure.data_profile_refs),
+                tuple(
+                    binding.to_ref()
+                    for binding in item.candidate.content.semantic_closure.source_bindings
+                ),
+            )
+            for item in ordered
+        }
+        if len(source_closures) != 1:
+            raise ValueError("period_sum inputs must share one exact governed source")
+        observation_kinds = {item.observation_kind for item in observations}
+        if observation_kinds != {calculation.input_observation_kind}:
+            raise ValueError("period_sum input observation kind mismatch")
+        expected_periods = _complete_month_periods(
+            requirement.required_period_start,
+            requirement.required_period_end,
+        )
+        actual_periods = tuple(
+            (item.period_start, item.period_end) for item in observations
+        )
+        if actual_periods != expected_periods:
+            raise ValueError("period_sum requires complete requested monthly coverage")
+        expected_evidence_ids = tuple(item.evidence_id for item in ordered)
+        expected_observation_refs = tuple(item.observation_id for item in observations)
+        expected_observation_hashes = tuple(
+            item.candidate.observation_member_hash for item in ordered
+        )
+        if calculation.input_evidence_ids != expected_evidence_ids:
+            raise ValueError("period_sum Evidence refs must preserve deterministic month order")
+        if calculation.input_observation_refs != expected_observation_refs:
+            raise ValueError("period_sum observation refs must preserve deterministic month order")
+        if calculation.input_observation_hashes != expected_observation_hashes:
+            raise ValueError("period_sum observation hashes must match governed Evidence")
+        expected_unit = _period_sum_unit(calculation.formula_id, observations[0].unit_code)
+        if calculation.unit != expected_unit:
+            raise ValueError("period_sum unit does not match the governed metric semantics")
+        expected_result = sum(
+            (item.value_decimal for item in observations if item.value_decimal is not None),
+            Decimal("0"),
+        )
+        if calculation.result_decimal != expected_result:
+            raise ValueError("period_sum result must equal the exact Decimal observation sum")
 
 
 class VerifiedAnalysisSnapshotV3(VerifiedAnalysisSnapshotPayloadV3):
@@ -533,3 +673,41 @@ class VerifiedAnalysisSnapshotV3(VerifiedAnalysisSnapshotPayloadV3):
             revision=self.revision,
             artifact_hash=self.content_hash,
         )
+
+
+def _complete_month_periods(
+    period_start: date,
+    period_end: date,
+) -> tuple[tuple[date, date], ...]:
+    if period_start.day != 1 or period_end < period_start:
+        raise ValueError("period_sum requires complete natural-month boundaries")
+    exclusive_end = period_end + timedelta(days=1)
+    if exclusive_end.day != 1:
+        raise ValueError("period_sum coverage end must be the final natural-month day")
+    periods = []
+    cursor = period_start
+    while cursor < exclusive_end:
+        following = cursor.replace(
+            year=cursor.year + (1 if cursor.month == 12 else 0),
+            month=1 if cursor.month == 12 else cursor.month + 1,
+            day=1,
+        )
+        periods.append((cursor, following - timedelta(days=1)))
+        cursor = following
+    if cursor != exclusive_end:
+        raise ValueError("period_sum requested period must end on a natural-month boundary")
+    return tuple(periods)
+
+
+def _period_sum_unit(metric_id: str, source_unit: str) -> str | None:
+    if metric_id not in _PERIOD_SUM_METRIC_IDS:
+        raise ValueError("period_sum is not approved for this metric")
+    if metric_id in _AMOUNT_PERIOD_SUM_METRIC_IDS:
+        if source_unit != "UNCONFIRMED":
+            raise ValueError("amount period_sum requires unconfirmed source currency semantics")
+        return None
+    if metric_id in {"sales_order_count", "shipment_count"} and source_unit != "count":
+        raise ValueError("count period_sum requires count source observations")
+    if metric_id == "delivery_quantity_total" and source_unit != "tonne":
+        raise ValueError("delivery quantity period_sum requires tonne source observations")
+    return source_unit

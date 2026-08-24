@@ -15,6 +15,7 @@ from app.application.artifact_resolver import (
 from app.application.five_layer_runtime import (
     FiveLayerNode,
     FiveLayerNodeV3,
+    FiveLayerNodeV4,
     FiveLayerRunControlV3,
     FiveLayerRunOptions,
     is_owner_run_cancellation_reason,
@@ -34,6 +35,11 @@ from app.domain.agent_run.state_v3 import (
     AgentRunStatePatchV3,
     AgentRunStateV3,
     apply_state_patch_v3,
+)
+from app.domain.agent_run.state_v4 import (
+    AgentRunStatePatchV4,
+    AgentRunStateV4,
+    apply_state_patch_v4,
 )
 from app.domain.agent_run.versioned_refs import RuntimeLineageRefV1
 
@@ -72,6 +78,10 @@ class FiveLayerRuntimeV3NotConfigured(FiveLayerRuntimeError):
 
 
 class FiveLayerRuntimeV3RoutingNotClosed(FiveLayerRuntimeError):
+    pass
+
+
+class FiveLayerRuntimeV4NotConfigured(FiveLayerRuntimeError):
     pass
 
 
@@ -169,6 +179,49 @@ class _V3DispatchMode:
         return apply_state_patch_v3(state, patch)
 
 
+@dataclass(frozen=True)
+class _V4DispatchMode:
+    nodes: Mapping[AgentRunNodeIdV2, FiveLayerNodeV4]
+    artifacts: ArtifactResolverV3
+    cancellation: ExecutionCancellation
+
+    def has_node(self, node_id: AgentRunNodeIdV2) -> bool:
+        return node_id in self.nodes
+
+    async def invoke(
+        self,
+        node_id: AgentRunNodeIdV2,
+        state: AgentRunStateV4,
+    ) -> AgentRunStatePatchV4:
+        if node_id == "query_routing":
+            raise FiveLayerRuntimeV3RoutingNotClosed(
+                "V4 Artifact access requires an authorized post-Routing state"
+            )
+        grant = state.scope_grant_ref
+        if grant is None:
+            raise FiveLayerScopeExpired("ScopeGrant is required before V4 Artifact access")
+        bound = self.artifacts.bind_v3(
+            ArtifactAccessContextV3(
+                request_ref=state.request_ref,
+                scope_grant_ref=grant,
+                runtime_lineage_ref=state.runtime_lineage_ref,
+                stage=node_id,
+            )
+        )
+        return await self.nodes[node_id].run(
+            state,
+            bound,
+            cancellation=self.cancellation,
+        )
+
+    @staticmethod
+    def apply(
+        state: AgentRunStateV4,
+        patch: AgentRunStatePatchV4,
+    ) -> AgentRunStateV4:
+        return apply_state_patch_v4(state, patch)
+
+
 class CurrentFiveLayerRuntime:
     """Dispatch explicit layer nodes from safe state without owning tool DAGs."""
 
@@ -181,6 +234,8 @@ class CurrentFiveLayerRuntime:
         artifacts: ArtifactResolver,
         nodes_v3: Iterable[FiveLayerNodeV3] = (),
         artifacts_v3: ArtifactResolverV3 | None = None,
+        nodes_v4: Iterable[FiveLayerNodeV4] = (),
+        artifacts_v4: ArtifactResolverV3 | None = None,
         clock: Callable[[], datetime] | None = None,
     ) -> None:
         values = tuple(nodes)
@@ -193,10 +248,18 @@ class CurrentFiveLayerRuntime:
             raise ValueError("V3 five-layer node ids must be unique")
         if bool(values_v3) != (artifacts_v3 is not None):
             raise ValueError("V3 nodes and Artifact Resolver must be configured together")
+        values_v4 = tuple(nodes_v4)
+        by_id_v4 = {node.node_id: node for node in values_v4}
+        if len(by_id_v4) != len(values_v4):
+            raise ValueError("V4 five-layer node ids must be unique")
+        if bool(values_v4) != (artifacts_v4 is not None):
+            raise ValueError("V4 nodes and Artifact Resolver must be configured together")
         self._nodes = by_id
         self._artifacts = artifacts
         self._nodes_v3 = by_id_v3
         self._artifacts_v3 = artifacts_v3
+        self._nodes_v4 = by_id_v4
+        self._artifacts_v4 = artifacts_v4
         self._clock = clock or (lambda: datetime.now(UTC))
 
     async def run(
@@ -232,6 +295,28 @@ class CurrentFiveLayerRuntime:
             ),
         )
 
+    async def run_v4(
+        self,
+        state: AgentRunStateV4,
+        options: FiveLayerRunOptions,
+        *,
+        control: FiveLayerRunControlV3,
+    ) -> AgentRunStateV4:
+        artifacts = self._artifacts_v4
+        if artifacts is None or not self._nodes_v4:
+            raise FiveLayerRuntimeV4NotConfigured("V4 five-layer runtime is not configured")
+        if control.agent_run_id != state.agent_run_id:
+            raise FiveLayerRuntimeError("V4 run control must match agent_run_id")
+        return await self._dispatch(
+            state,
+            options,
+            _V4DispatchMode(
+                nodes=self._nodes_v4,
+                artifacts=artifacts,
+                cancellation=control.cancellation,
+            ),
+        )
+
     def release(
         self,
         agent_run_id: str,
@@ -254,6 +339,20 @@ class CurrentFiveLayerRuntime:
             runtime_lineage_ref=runtime_lineage_ref,
         )
 
+    def release_v4(
+        self,
+        agent_run_id: str,
+        *,
+        runtime_lineage_ref: RuntimeLineageRefV1,
+    ) -> None:
+        artifacts = self._artifacts_v4
+        if artifacts is None or not self._nodes_v4:
+            raise FiveLayerRuntimeV4NotConfigured("V4 five-layer runtime is not configured")
+        artifacts.release_v3(
+            agent_run_id,
+            runtime_lineage_ref=runtime_lineage_ref,
+        )
+
     async def _dispatch(
         self,
         state: StateT,
@@ -265,6 +364,8 @@ class CurrentFiveLayerRuntime:
         current = state
         for _ in range(options.max_transitions):
             if current.lifecycle in AGENT_RUN_TERMINAL_LIFECYCLES_V2:
+                return current
+            if current.next_action.action == options.stop_before_action:
                 return current
             self._raise_if_cancelled(current, mode.cancellation)
             node_id = _ACTION_TO_NODE.get(current.next_action.action)
@@ -286,6 +387,8 @@ class CurrentFiveLayerRuntime:
                 raise FiveLayerRuntimeError("node returned a patch owned by another layer")
             current = mode.apply(current, patch)
         if current.lifecycle in AGENT_RUN_TERMINAL_LIFECYCLES_V2:
+            return current
+        if current.next_action.action == options.stop_before_action:
             return current
         raise FiveLayerTransitionLimitExceeded(
             f"five-layer run exceeded {options.max_transitions} transitions"

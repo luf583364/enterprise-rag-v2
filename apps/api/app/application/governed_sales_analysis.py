@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 from datetime import date, datetime
+from decimal import Decimal
 from typing import Protocol
 
 from app.domain.agent_run.analysis_candidates import (
@@ -22,7 +23,10 @@ from app.domain.agent_run.analysis_verification import (
     AnalysisSnapshotBuildResultV3,
     AnalysisVerificationResultV3,
 )
-from app.domain.agent_run.claims_v3 import VerifiedAnalysisSnapshotV3
+from app.domain.agent_run.claims_v3 import (
+    CalculationLineageV3,
+    VerifiedAnalysisSnapshotV3,
+)
 from app.domain.agent_run.evidence_v2 import GovernedEvidenceItemV2
 from app.domain.agent_run.governed_analytics_policy import (
     P0_SALES_DIMENSION_IDS,
@@ -33,7 +37,7 @@ from app.domain.query_routing.hashing import canonical_sha256
 _SALES_MONTH = "sales_month"
 _MISSING_OBSERVATION = "ANALYSIS_OBSERVATION_VALUE_MISSING"
 
-__all__ = ["GovernedSalesAnalysisCoordinator"]
+__all__ = ["GovernedSalesAnalysisCoordinator", "with_period_sum_calculation"]
 
 
 class _AnalysisStrategyV2(Protocol):
@@ -115,7 +119,20 @@ class GovernedSalesAnalysisCoordinator:
             raise ValueError("Analysis Snapshot Candidate Set does not match the proposed artifact")
         if snapshot.verification_result_ref != verification.to_ref():
             raise ValueError("Analysis Snapshot does not bind the supplied Verification")
-        data_view = _build_monthly_sales_view(snapshot)
+        is_p0_sales = tuple(
+            item.metric_id for item in analysis_input.directive.metric_refs
+        ) == P0_SALES_METRIC_IDS
+        if is_p0_sales:
+            data_view = _build_monthly_sales_view(snapshot)
+        else:
+            metric_refs = analysis_input.directive.metric_refs
+            if len(metric_refs) != 1:
+                raise ValueError("governed LF Analysis requires exactly one approved metric")
+            snapshot = with_period_sum_calculation(
+                snapshot,
+                metric_id=metric_refs[0].metric_id,
+            )
+            data_view = _build_monthly_metric_view(snapshot)
         limitations = _build_limitations(snapshot, data_view)
         limited = bool(limitations)
         identity = {
@@ -140,6 +157,96 @@ class GovernedSalesAnalysisCoordinator:
             ),
             produced_at=produced_at,
         )
+
+
+def with_period_sum_calculation(
+    snapshot: VerifiedAnalysisSnapshotV3,
+    *,
+    metric_id: str,
+) -> VerifiedAnalysisSnapshotV3:
+    """Add one exact Decimal sum over the metric's complete requested months."""
+
+    resolved = VerifiedAnalysisSnapshotV3.model_validate(
+        snapshot.model_dump(mode="python", round_trip=True)
+    )
+    if any(item.formula_id == metric_id for item in resolved.calculations):
+        raise ValueError("period_sum metric calculation already exists")
+    coverage = tuple(
+        item
+        for item in resolved.analysis_input.evidence.requirement_coverage
+        if item.metric_id == metric_id
+    )
+    if len(coverage) != 1:
+        raise ValueError("period_sum requires exactly one requested metric coverage")
+    evidence_by_id = {
+        item.evidence_id: item for item in resolved.analysis_input.evidence.items
+    }
+    try:
+        ordered = tuple(
+            sorted(
+                (evidence_by_id[item] for item in coverage[0].matching_item_ids),
+                key=lambda item: (
+                    item.candidate.content.observation.period_start,
+                    item.candidate.content.observation.observation_id,
+                ),
+            )
+        )
+    except KeyError as exc:
+        raise ValueError("period_sum Evidence does not resolve in the governed Bundle") from exc
+    if not ordered:
+        raise ValueError("period_sum requires requested monthly Evidence")
+    observations = tuple(item.candidate.content.observation for item in ordered)
+    if any(item.value_decimal is None for item in observations):
+        raise ValueError("period_sum requires present Decimal monthly observations")
+    observation_kinds = {item.observation_kind for item in observations}
+    if len(observation_kinds) != 1:
+        raise ValueError("period_sum inputs must share one observation kind")
+    result = sum(
+        (item.value_decimal for item in observations if item.value_decimal is not None),
+        Decimal("0"),
+    )
+    input_evidence_ids = tuple(item.evidence_id for item in ordered)
+    input_observation_refs = tuple(item.observation_id for item in observations)
+    input_observation_hashes = tuple(
+        item.candidate.observation_member_hash for item in ordered
+    )
+    calculation_identity = {
+        "calculation_kind": "period_sum",
+        "formula_id": metric_id,
+        "input_evidence_ids": input_evidence_ids,
+        "input_observation_refs": input_observation_refs,
+        "input_observation_hashes": input_observation_hashes,
+        "result_decimal": str(result),
+    }
+    source_unit = observations[0].unit_code
+    unit = None if metric_id in {"sales_amount_total", "sales_actual_payable_total"} else source_unit
+    calculation = CalculationLineageV3(
+        calculation_id=_stable_id("period-sum", calculation_identity),
+        calculation_kind="period_sum",
+        formula_id=metric_id,
+        input_evidence_ids=input_evidence_ids,
+        input_observation_refs=input_observation_refs,
+        input_observation_kind=next(iter(observation_kinds)),
+        input_observation_hashes=input_observation_hashes,
+        result_decimal=result,
+        unit=unit,
+    )
+    payload = resolved.model_dump(
+        mode="python",
+        round_trip=True,
+        exclude={"schema_version", "content_hash", "verified_snapshot_id", "calculations"},
+    )
+    return VerifiedAnalysisSnapshotV3.create(
+        **payload,
+        verified_snapshot_id=_stable_id(
+            "verified-analysis-period-sum",
+            {
+                "source_snapshot_ref": resolved.to_ref().model_dump(mode="json"),
+                "calculation": calculation.model_dump(mode="json"),
+            },
+        ),
+        calculations=(*resolved.calculations, calculation),
+    )
 
 
 def _terminal_output(
@@ -281,6 +388,151 @@ def _build_monthly_sales_view(snapshot: VerifiedAnalysisSnapshotV3) -> VerifiedD
         kind="time_series",
         title_key="analysis.p0_monthly_sales",
         subject_refs=(subject_ref,),
+        columns=columns,
+        rows=rows,
+    )
+
+
+def _build_monthly_metric_view(snapshot: VerifiedAnalysisSnapshotV3) -> VerifiedDataViewV2:
+    analysis_input = snapshot.analysis_input
+    metric_refs = analysis_input.directive.metric_refs
+    dimension_refs = analysis_input.directive.dimension_refs
+    if len(metric_refs) != 1 or len(dimension_refs) != 1:
+        raise ValueError("governed LF Analysis requires one metric and one month dimension")
+    metric_ref = metric_refs[0]
+    dimension_ref = dimension_refs[0]
+    if metric_ref.metric_id not in {
+        "sales_order_count",
+        "sales_amount_total",
+        "sales_actual_payable_total",
+        "shipment_count",
+        "delivery_quantity_total",
+    }:
+        raise ValueError("governed LF Analysis metric is not approved")
+    facts_by_evidence = {
+        item.evidence_ref.evidence_id: item for item in snapshot.candidate_set.facts
+    }
+    verified_claim_ids = {item.claim_id for item in snapshot.verified_claims}
+    monthly: list[tuple[str, GovernedEvidenceItemV2, CandidateFactV2]] = []
+    for evidence in analysis_input.evidence.items:
+        observation = evidence.candidate.content.observation
+        if (
+            observation.metric_id != metric_ref.metric_id
+            or observation.metric_definition_version != metric_ref.definition_version
+        ):
+            raise ValueError("governed LF Evidence metric exceeds the Directive")
+        coordinates = tuple(
+            item
+            for item in observation.dimension_coordinates
+            if item.dimension_id == dimension_ref.dimension_id
+            and item.dimension_definition_version == dimension_ref.definition_version
+        )
+        if len(coordinates) != 1 or not isinstance(coordinates[0].coordinate_value, str):
+            raise ValueError("governed LF observation requires one month coordinate")
+        fact = facts_by_evidence.get(evidence.evidence_id)
+        if (
+            fact is None
+            or fact.claim_id not in verified_claim_ids
+            or observation.null_state != "present"
+            or observation.value_decimal is None
+        ):
+            raise ValueError("governed LF monthly observation requires one verified Decimal fact")
+        monthly.append((coordinates[0].coordinate_value, evidence, fact))
+    monthly.sort(
+        key=lambda item: (
+            item[1].candidate.content.observation.period_start,
+            item[0],
+        )
+    )
+    if not monthly or len({item[0] for item in monthly}) != len(monthly):
+        raise ValueError("governed LF month coordinates must be present and unique")
+    amount_metric = metric_ref.metric_id in {
+        "sales_amount_total",
+        "sales_actual_payable_total",
+    }
+    units = {
+        item[1].candidate.content.observation.unit_code for item in monthly
+    }
+    if len(units) != 1:
+        raise ValueError("one governed LF metric cannot mix units across months")
+    metric_unit = None if amount_metric else next(iter(units))
+    columns = (
+        VerifiedDataColumnV1(
+            column_id=dimension_ref.dimension_id,
+            semantic_field_id=dimension_ref.dimension_id,
+            label_key=f"dimension.{dimension_ref.dimension_id}",
+            value_type="string",
+            unit=None,
+            sensitivity="internal",
+        ),
+        VerifiedDataColumnV1(
+            column_id=metric_ref.metric_id,
+            semantic_field_id=metric_ref.metric_id,
+            label_key=f"metric.{metric_ref.metric_id}",
+            value_type="decimal",
+            unit=metric_unit,
+            sensitivity="internal",
+        ),
+    )
+    rows = tuple(
+        VerifiedDataRowV2(
+            row_id=_stable_id(
+                "analysis-data-row",
+                {
+                    "dimension_id": dimension_ref.dimension_id,
+                    "month": month,
+                    "evidence_id": evidence.evidence_id,
+                },
+            ),
+            subject_ref=(
+                evidence.candidate.subject_refs[0]
+                if len(evidence.candidate.subject_refs) == 1
+                else None
+            ),
+            cells=(
+                VerifiedDataCellV2(
+                    column_id=dimension_ref.dimension_id,
+                    value_type="string",
+                    value=month,
+                    status="supported",
+                    evidence_ids=(evidence.evidence_id,),
+                    dimension_id=dimension_ref.dimension_id,
+                    dimension_definition_version=dimension_ref.definition_version,
+                    period_start=fact.period_start,
+                    period_end=fact.period_end,
+                ),
+                VerifiedDataCellV2(
+                    column_id=metric_ref.metric_id,
+                    value_type="decimal",
+                    value=fact.value_decimal,
+                    status="supported",
+                    evidence_ids=(evidence.evidence_id,),
+                    metric_id=metric_ref.metric_id,
+                    metric_definition_version=metric_ref.definition_version,
+                    period_start=fact.period_start,
+                    period_end=fact.period_end,
+                ),
+            ),
+        )
+        for month, evidence, fact in monthly
+    )
+    identity = {
+        "snapshot_ref": snapshot.to_ref().model_dump(mode="json"),
+        "metric_id": metric_ref.metric_id,
+        "dimension_id": dimension_ref.dimension_id,
+    }
+    subject_refs = tuple(
+        dict.fromkeys(
+            subject
+            for evidence in analysis_input.evidence.items
+            for subject in evidence.candidate.subject_refs
+        )
+    )
+    return VerifiedDataViewV2.create(
+        data_view_id=_stable_id("analysis-data-view", identity),
+        kind="time_series",
+        title_key=f"analysis.{metric_ref.metric_id}_by_month",
+        subject_refs=subject_refs,
         columns=columns,
         rows=rows,
     )

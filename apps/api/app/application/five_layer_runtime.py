@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Final, Protocol, runtime_checkable
+from typing import Final, Literal, Protocol, runtime_checkable
 
 from pydantic import Field, TypeAdapter
 
@@ -19,6 +19,7 @@ from app.domain.agent_run.state_v2 import (
     AgentRunStateV2,
 )
 from app.domain.agent_run.state_v3 import AgentRunStatePatchV3, AgentRunStateV3
+from app.domain.agent_run.state_v4 import AgentRunStatePatchV4, AgentRunStateV4
 from app.domain.agent_run.versioned_refs import RuntimeLineageRefV1
 from app.domain.query_routing.query_envelope import ContractId, ContractModel
 
@@ -43,6 +44,7 @@ class FiveLayerRunOptions(ContractModel):
 
     thread_id: ContractId
     max_transitions: int = Field(default=32, ge=1, le=128)
+    stop_before_action: Literal["persist_delivery"] | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -85,6 +87,19 @@ class FiveLayerNodeV3(Protocol):
 
 
 @runtime_checkable
+class FiveLayerNodeV4(Protocol):
+    node_id: AgentRunNodeIdV2
+
+    async def run(
+        self,
+        state: AgentRunStateV4,
+        artifacts: BoundArtifactResolverV3,
+        *,
+        cancellation: ExecutionCancellation,
+    ) -> AgentRunStatePatchV4: ...
+
+
+@runtime_checkable
 class FiveLayerRuntime(Protocol):
     runtime_id: str
 
@@ -120,3 +135,22 @@ class FiveLayerRuntimeV3(FiveLayerRuntime, Protocol):
         runtime_lineage_ref: RuntimeLineageRefV1,
     ) -> None:
         """Release only the exact V3 runtime-lineage closure."""
+
+
+@runtime_checkable
+class FiveLayerRuntimeV4(FiveLayerRuntimeV3, Protocol):
+    async def run_v4(
+        self,
+        state: AgentRunStateV4,
+        options: FiveLayerRunOptions,
+        *,
+        control: FiveLayerRunControlV3,
+    ) -> AgentRunStateV4: ...
+
+    def release_v4(
+        self,
+        agent_run_id: str,
+        *,
+        runtime_lineage_ref: RuntimeLineageRefV1,
+    ) -> None:
+        """Release only the exact V4 runtime-lineage closure."""

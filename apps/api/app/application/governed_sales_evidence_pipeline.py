@@ -12,6 +12,9 @@ from calendar import monthrange
 from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
+from app.application.governed_analytics_execution_input_v2 import (
+    GovernedAnalyticsExecutionInputV2,
+)
 from app.application.governed_monthly_sales_execution import (
     PARTIAL_PERIOD_DATA_AS_OF,
     GovernedMonthlySalesExecutionInputV1,
@@ -53,7 +56,21 @@ _LIMITED_AMOUNT_METRICS = frozenset(
         "locked_sales_actual_payable_total",
     }
 )
-_COUNT_METRICS = frozenset(P0_SALES_METRIC_IDS) - _LIMITED_AMOUNT_METRICS
+_APPROVED_V2_QUERY_METRICS = {
+    "sales_order_count_by_month": "sales_order_count",
+    "sales_amount_total_by_month": "sales_amount_total",
+    "sales_actual_payable_by_month": "sales_actual_payable_total",
+    "shipment_count_by_outbound_month": "shipment_count",
+    "delivery_quantity_total_by_outbound_month": "delivery_quantity_total",
+}
+_SOURCE_LABEL_BY_GRAIN = {
+    "sales_order_head": "sales_order_analytics",
+    "logistics_shipment": "logistics_shipment_analytics",
+}
+
+GovernedEvidenceExecutionInput = (
+    GovernedMonthlySalesExecutionInputV1 | GovernedAnalyticsExecutionInputV2
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -70,7 +87,7 @@ def build_governed_sales_evidence_pipeline(
     *,
     pipeline_id: str,
     execution_batch: ExecutionResultBatchV2,
-    execution_input: GovernedMonthlySalesExecutionInputV1,
+    execution_input: GovernedEvidenceExecutionInput,
     execution_plan: ExecutionPlan,
     analysis_directive: AnalysisDirectiveV2,
     analysis_budget: AnalysisBudget,
@@ -78,9 +95,7 @@ def build_governed_sales_evidence_pipeline(
 ) -> GovernedSalesEvidencePipelineResult:
     """Seal Execution -> Evidence -> limited Analysis without copying values."""
 
-    resolved_input = GovernedMonthlySalesExecutionInputV1.model_validate(
-        execution_input.model_dump()
-    )
+    resolved_input = _resolve_execution_input(execution_input)
     resolved_directive = AnalysisDirectiveV2.model_validate(analysis_directive.model_dump())
     resolved_batch = ExecutionResultBatchV2.model_validate(execution_batch.model_dump())
     resolved_plan = validate_execution_plan_structure(
@@ -99,7 +114,22 @@ def build_governed_sales_evidence_pipeline(
     payload = envelope.payload
     assert isinstance(payload, AnalyticsDataViewPayloadV1)  # proved by ingress
     expected_months = _expected_request_months(resolved_input)
-    observations = _observations_by_metric(payload, expected_months=expected_months)
+    metric_ids = _metric_ids(resolved_input)
+    dimension_id, dimension_version = _monthly_dimension(resolved_input)
+    observations = _observations_by_metric(
+        payload,
+        expected_months=expected_months,
+        metric_ids=metric_ids,
+        dimension_id=dimension_id,
+        dimension_version=dimension_version,
+        time_role_id=resolved_input.query_spec.time_role_ref.time_role_id,
+        time_role_version=resolved_input.query_spec.time_role_ref.definition_version,
+        expected_filter_policy_refs=(
+            resolved_input.query_spec.filter_policy_refs
+            if isinstance(resolved_input, GovernedAnalyticsExecutionInputV2)
+            else None
+        ),
+    )
     required_period_start = expected_months[0]
     required_period_end = _next_month(expected_months[-1]) - timedelta(days=1)
     items: list[GovernedEvidenceItemV2] = []
@@ -111,7 +141,7 @@ def build_governed_sales_evidence_pipeline(
             requirement_id=_requirement_id(metric_id),
             candidate_id=(f"{pipeline_id}:candidate:{metric_id}:{observation.period_start:%Y-%m}"),
         )
-        for metric_id in P0_SALES_METRIC_IDS
+        for metric_id in metric_ids
         for observation in observations[metric_id]
     )
     candidates_by_observation_id = {
@@ -123,7 +153,8 @@ def build_governed_sales_evidence_pipeline(
             requests=normalization_requests,
         )
     }
-    for metric_id in P0_SALES_METRIC_IDS:
+    source_label_key = _source_label_key(resolved_input)
+    for metric_id in metric_ids:
         metric_observations = observations[metric_id]
         metric_candidates: list[EvidenceCandidateV2] = []
         metric_evidence_ids: list[str] = []
@@ -139,7 +170,7 @@ def build_governed_sales_evidence_pipeline(
                 EvidenceSafeCitationV2(
                     citation_id=f"{pipeline_id}:citation:{metric_id}:{month_key}",
                     evidence_id=evidence_id,
-                    source_label_key="sales_order_analytics",
+                    source_label_key=source_label_key,
                 )
             )
             metric_candidates.append(candidate)
@@ -214,15 +245,21 @@ def build_governed_sales_evidence_pipeline(
             }
         )
     )
+    decision_outcome = "stop_with_limitations" if unresolved else "sufficient"
+    decision_reasons = decision_limitations or ("EVIDENCE_REQUIREMENTS_SUFFICIENT",)
     decision = EvidenceSufficiencyDecisionV2.from_bundle(
         decision_id=f"{pipeline_id}:sufficiency",
         bundle=bundle,
-        outcome="stop_with_limitations",
+        outcome=decision_outcome,
         unresolved_requirement_ids=unresolved,
-        reason_codes=decision_limitations,
+        reason_codes=decision_reasons,
         next_action=NextAction(
-            action="continue_to_analysis_limited",
-            reason_code=decision_limitations[0],
+            action=(
+                "continue_to_analysis_limited"
+                if unresolved
+                else "continue_to_analysis"
+            ),
+            reason_code=decision_reasons[0],
             target_ref=bundle.bundle_id,
         ),
         assessed_at=coordinated_at,
@@ -251,7 +288,7 @@ def build_governed_sales_evidence_pipeline(
         evidence=bundle,
         sufficiency_decision_ref=decision_ref,
         sufficiency_decision=decision,
-        handoff_mode="limited",
+        handoff_mode="limited" if unresolved else "full",
         limitations=analysis_limitations,
         budget=resolved_budget,
         handoff_at=coordinated_at,
@@ -264,9 +301,54 @@ def build_governed_sales_evidence_pipeline(
     )
 
 
+def _resolve_execution_input(
+    execution_input: GovernedEvidenceExecutionInput,
+) -> GovernedEvidenceExecutionInput:
+    if isinstance(execution_input, GovernedAnalyticsExecutionInputV2):
+        return GovernedAnalyticsExecutionInputV2.model_validate(execution_input.model_dump())
+    return GovernedMonthlySalesExecutionInputV1.model_validate(execution_input.model_dump())
+
+
+def _metric_ids(execution_input: GovernedEvidenceExecutionInput) -> tuple[str, ...]:
+    metric_ids = tuple(item.metric_id for item in execution_input.query_spec.metric_refs)
+    if isinstance(execution_input, GovernedAnalyticsExecutionInputV2):
+        expected_metric = _APPROVED_V2_QUERY_METRICS.get(execution_input.query_spec.query_id)
+        if expected_metric is None or metric_ids != (expected_metric,):
+            raise ValueError("InputV2 Evidence supports exactly one approved metric/query")
+        return metric_ids
+    if metric_ids != P0_SALES_METRIC_IDS:
+        raise ValueError("V1 Evidence path requires the exact P0 sales metric set")
+    return metric_ids
+
+
+def _monthly_dimension(execution_input: GovernedEvidenceExecutionInput) -> tuple[str, str]:
+    dimensions = execution_input.query_spec.dimension_refs
+    if len(dimensions) != 1:
+        raise ValueError("monthly Evidence requires exactly one governed dimension")
+    return dimensions[0].dimension_id, dimensions[0].definition_version
+
+
+def _metric_definition(execution_input: GovernedEvidenceExecutionInput, metric_id: str):
+    definitions = tuple(
+        item
+        for item in execution_input.semantic_closure.metric_definitions
+        if item.metric_id == metric_id
+    )
+    if len(definitions) != 1:
+        raise ValueError("Evidence metric definition must resolve exactly once")
+    return definitions[0]
+
+
+def _source_label_key(execution_input: GovernedEvidenceExecutionInput) -> str:
+    try:
+        return _SOURCE_LABEL_BY_GRAIN[execution_input.query_spec.expected_fact_grain]
+    except KeyError as exc:
+        raise ValueError("monthly Evidence source grain has no safe Citation label") from exc
+
+
 def _validate_pipeline_ingress(
     *,
-    execution_input: GovernedMonthlySalesExecutionInputV1,
+    execution_input: GovernedEvidenceExecutionInput,
     directive: AnalysisDirectiveV2,
     batch: ExecutionResultBatchV2,
     plan: ExecutionPlan,
@@ -297,17 +379,18 @@ def _validate_pipeline_ingress(
         or batch.plan_ref.execution_plan_hash != canonical_sha256(plan)
     ):
         raise ValueError("pipeline ExecutionPlan does not match the sealed batch PlanRef")
-    expected_requirements = tuple(_requirement_id(value) for value in P0_SALES_METRIC_IDS)
+    metric_ids = _metric_ids(execution_input)
+    expected_requirements = tuple(_requirement_id(value) for value in metric_ids)
     if tuple(plan.required_evidence_ids) != expected_requirements or plan.requirement_types != {
         value: _EVIDENCE_KIND for value in expected_requirements
     }:
-        raise ValueError("pipeline requires one typed requirement per P0 metric")
+        raise ValueError("pipeline requires one typed requirement per governed metric")
     if len(plan.nodes) != 1 or set(plan.nodes[0].requirement_ids) != set(expected_requirements):
         raise ValueError("pipeline plan node must bind every metric requirement exactly once")
     if plan.nodes[0].capability_id != execution_input.query_spec.capability_id:
         raise ValueError("pipeline plan capability does not match QuerySpec")
     if len(batch.results) != 1:
-        raise ValueError("monthly sales first slice requires exactly one result envelope")
+        raise ValueError("governed monthly slice requires exactly one result envelope")
     envelope = batch.results[0]
     if envelope.status != "ok" or envelope.node_ref.node_id != plan.nodes[0].node_id:
         raise ValueError("pipeline result must be the successful planned node")
@@ -332,6 +415,16 @@ def _validate_pipeline_ingress(
     _observations_by_metric(
         payload,
         expected_months=_expected_request_months(execution_input),
+        metric_ids=metric_ids,
+        dimension_id=_monthly_dimension(execution_input)[0],
+        dimension_version=_monthly_dimension(execution_input)[1],
+        time_role_id=execution_input.query_spec.time_role_ref.time_role_id,
+        time_role_version=execution_input.query_spec.time_role_ref.definition_version,
+        expected_filter_policy_refs=(
+            execution_input.query_spec.filter_policy_refs
+            if isinstance(execution_input, GovernedAnalyticsExecutionInputV2)
+            else None
+        ),
     )
     for observation in payload.observations:
         expected_limitations = _expected_observation_limitations(
@@ -340,22 +433,27 @@ def _validate_pipeline_ingress(
         )
         if observation.limitation_codes != expected_limitations:
             raise ValueError("pipeline observation limitations do not match owner P0 semantics")
-        if observation.metric_id in _COUNT_METRICS and observation.unit_semantics_status != (
-            "confirmed"
-        ):
-            raise ValueError("pipeline count observations require confirmed unit semantics")
+        definition = _metric_definition(execution_input, observation.metric_id)
+        if observation.unit_semantics_status != definition.unit_semantics_status.lower():
+            raise ValueError("pipeline observation unit semantics must match the metric definition")
 
 
 def _expected_observation_limitations(
     *,
-    execution_input: GovernedMonthlySalesExecutionInputV1,
+    execution_input: GovernedEvidenceExecutionInput,
     observation: AnalyticsObservationV1,
 ) -> tuple[str, ...]:
-    limitations = (
-        (SOURCE_CURRENCY_UNCONFIRMED_LIMITATION,)
-        if observation.metric_id in _LIMITED_AMOUNT_METRICS
-        else ()
-    )
+    if isinstance(execution_input, GovernedAnalyticsExecutionInputV2):
+        limitations = _metric_definition(
+            execution_input,
+            observation.metric_id,
+        ).limitation_codes
+    else:
+        limitations = (
+            (SOURCE_CURRENCY_UNCONFIRMED_LIMITATION,)
+            if observation.metric_id in _LIMITED_AMOUNT_METRICS
+            else ()
+        )
     data_as_of_date = execution_input.data_profile.data_as_of.astimezone(
         ZoneInfo(execution_input.timezone)
     ).date()
@@ -368,17 +466,23 @@ def _observations_by_metric(
     payload: AnalyticsDataViewPayloadV1,
     *,
     expected_months: tuple[date, ...],
+    metric_ids: tuple[str, ...],
+    dimension_id: str,
+    dimension_version: str,
+    time_role_id: str,
+    time_role_version: str,
+    expected_filter_policy_refs: tuple[object, ...] | None,
 ) -> dict[str, tuple[AnalyticsObservationV1, ...]]:
     if payload.row_count != len(expected_months):
-        raise ValueError("monthly sales row count must equal the governed request month count")
-    if len(payload.observations) != len(P0_SALES_METRIC_IDS) * payload.row_count:
-        raise ValueError("monthly sales observations must contain six items per month")
+        raise ValueError("monthly row count must equal the governed request month count")
+    if len(payload.observations) != len(metric_ids) * payload.row_count:
+        raise ValueError("monthly observations must contain every requested metric per month")
     by_month: dict[date, dict[str, AnalyticsObservationV1]] = {}
     for observation in payload.observations:
-        if observation.metric_id not in P0_SALES_METRIC_IDS:
+        if observation.metric_id not in metric_ids:
             raise ValueError("pipeline contains an extra metric observation")
         if len(observation.dimension_coordinates) != 1:
-            raise ValueError("monthly sales observation requires one sales_month coordinate")
+            raise ValueError("monthly observation requires one governed month coordinate")
         coordinate = observation.dimension_coordinates[0]
         expected_period_end = date(
             observation.period_start.year,
@@ -386,13 +490,21 @@ def _observations_by_metric(
             monthrange(observation.period_start.year, observation.period_start.month)[1],
         )
         if (
-            coordinate.dimension_id != "sales_month"
-            or coordinate.dimension_definition_version != "v1"
+            coordinate.dimension_id != dimension_id
+            or coordinate.dimension_definition_version != dimension_version
             or coordinate.coordinate_value != f"{observation.period_start:%Y-%m}"
             or observation.period_start.day != 1
             or observation.period_end != expected_period_end
+            or observation.time_role_id != time_role_id
+            or observation.time_role_definition_version != time_role_version
+            or (
+                expected_filter_policy_refs is not None
+                and observation.filter_policy_refs != expected_filter_policy_refs
+            )
         ):
-            raise ValueError("sales_month coordinate must match the observation calendar period")
+            raise ValueError(
+                "month coordinate, time role and status policies must match the governed query"
+            )
         month = by_month.setdefault(observation.period_start, {})
         if observation.metric_id in month:
             raise ValueError("monthly sales metric/period observations must be unique")
@@ -400,17 +512,17 @@ def _observations_by_metric(
     if set(by_month) != set(expected_months):
         raise ValueError("monthly sales periods must exactly match the governed request months")
     if len(by_month) != payload.row_count or any(
-        set(values) != set(P0_SALES_METRIC_IDS) for values in by_month.values()
+        set(values) != set(metric_ids) for values in by_month.values()
     ):
-        raise ValueError("every observed month must contain all six P0 metrics")
+        raise ValueError("every observed month must contain every requested metric")
     return {
         metric_id: tuple(by_month[month][metric_id] for month in sorted(by_month))
-        for metric_id in P0_SALES_METRIC_IDS
+        for metric_id in metric_ids
     }
 
 
 def _expected_request_months(
-    execution_input: GovernedMonthlySalesExecutionInputV1,
+    execution_input: GovernedEvidenceExecutionInput,
 ) -> tuple[date, ...]:
     parameter_values = {
         item.parameter_name: item.value for item in execution_input.parameter_bindings.parameters

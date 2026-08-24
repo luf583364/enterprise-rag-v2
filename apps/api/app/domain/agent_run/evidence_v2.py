@@ -33,7 +33,9 @@ from app.domain.agent_run.execution_result_v2 import (
 )
 from app.domain.agent_run.governed_analytics_query_spec import (
     GOVERNED_ANALYTICS_QUERY_SPEC_SCHEMA_VERSION,
+    GOVERNED_ANALYTICS_QUERY_SPEC_V2_SCHEMA_VERSION,
     GovernedAnalyticsQuerySpecV1,
+    GovernedAnalyticsQuerySpecV2,
 )
 from app.domain.agent_run.state import NextAction
 from app.domain.agent_run.sufficiency import SufficiencyOutcomeV1
@@ -77,7 +79,7 @@ class _CandidateNormalizationContext:
 
     batch: ExecutionResultBatchV2
     envelope: ToolResultEnvelopeV2
-    query_spec: GovernedAnalyticsQuerySpecV1
+    query_spec: GovernedAnalyticsQuerySpecV1 | GovernedAnalyticsQuerySpecV2
     semantic_closure: AnalyticsSemanticClosureV1
     batch_ref: VersionedArtifactRefV1
     envelope_ref: VersionedArtifactRefV1
@@ -91,12 +93,12 @@ class _CandidateNormalizationContext:
         *,
         batch: ExecutionResultBatchV2,
         envelope: ToolResultEnvelopeV2,
-        query_spec: GovernedAnalyticsQuerySpecV1,
+        query_spec: GovernedAnalyticsQuerySpecV1 | GovernedAnalyticsQuerySpecV2,
     ) -> "_CandidateNormalizationContext":
         # Re-parse the complete closure once. The bulk path never trusts an
         # unvalidated model_copy and does not amortize away the hash checks.
         resolved_batch = ExecutionResultBatchV2.model_validate(batch.model_dump())
-        resolved_query_spec = GovernedAnalyticsQuerySpecV1.model_validate(query_spec.model_dump())
+        resolved_query_spec = _validate_query_spec(query_spec)
         resolved_envelope = next(
             (item for item in resolved_batch.results if item.tool_call_id == envelope.tool_call_id),
             None,
@@ -189,7 +191,7 @@ class EvidenceCandidateV2(ContractModel):
         batch: ExecutionResultBatchV2,
         envelope: ToolResultEnvelopeV2,
         observation_id: str,
-        query_spec: GovernedAnalyticsQuerySpecV1,
+        query_spec: GovernedAnalyticsQuerySpecV1 | GovernedAnalyticsQuerySpecV2,
         requirement_id: str,
         candidate_id: str,
     ) -> "EvidenceCandidateV2":
@@ -214,7 +216,7 @@ class EvidenceCandidateV2(ContractModel):
         *,
         batch: ExecutionResultBatchV2,
         envelope: ToolResultEnvelopeV2,
-        query_spec: GovernedAnalyticsQuerySpecV1,
+        query_spec: GovernedAnalyticsQuerySpecV1 | GovernedAnalyticsQuerySpecV2,
         requests: tuple[EvidenceCandidateNormalizationRequest, ...],
     ) -> tuple["EvidenceCandidateV2", ...]:
         """Normalize many members after one deep Execution closure validation."""
@@ -429,10 +431,10 @@ class RequirementCoverageV2(ContractModel):
             (item.dimension_id for item in self.required_dimension_refs),
             "required dimension refs",
         )
-        if (
-            self.source_query_ref.artifact_schema_version
-            != GOVERNED_ANALYTICS_QUERY_SPEC_SCHEMA_VERSION
-        ):
+        if self.source_query_ref.artifact_schema_version not in {
+            GOVERNED_ANALYTICS_QUERY_SPEC_SCHEMA_VERSION,
+            GOVERNED_ANALYTICS_QUERY_SPEC_V2_SCHEMA_VERSION,
+        }:
             raise ValueError("coverage requires a governed QuerySpec ref")
         if (
             self.data_quality_gate_ref.artifact_schema_version
@@ -508,7 +510,9 @@ class GovernedEvidenceBundleV2(ContractModel):
     scope_grant_ref: ScopeGrantRef
     runtime_lineage_ref: RuntimeLineageRefV1
     directive_ref: AnalysisDirectiveRefV2
-    query_specs: tuple[GovernedAnalyticsQuerySpecV1, ...] = Field(min_length=1)
+    query_specs: tuple[
+        GovernedAnalyticsQuerySpecV1 | GovernedAnalyticsQuerySpecV2, ...
+    ] = Field(min_length=1)
     items: tuple[GovernedEvidenceItemV2, ...]
     requirement_coverage: tuple[RequirementCoverageV2, ...] = Field(min_length=1)
     built_at: datetime
@@ -989,7 +993,7 @@ def _batch_ref(batch: ExecutionResultBatchV2) -> VersionedArtifactRefV1:
 
 def _require_coverage_query_spec_closure(
     coverage: RequirementCoverageV2,
-    spec: GovernedAnalyticsQuerySpecV1,
+    spec: GovernedAnalyticsQuerySpecV1 | GovernedAnalyticsQuerySpecV2,
     metric_definition: MetricDefinitionV2 | None,
 ) -> None:
     if coverage.data_quality_gate_ref != spec.data_quality_gate_ref:
@@ -1017,6 +1021,14 @@ def _assert_unique(values: object, label: str) -> None:
     materialized = tuple(values)  # type: ignore[arg-type]
     if len(materialized) != len(set(materialized)):
         raise ValueError(f"{label} must be unique")
+
+
+def _validate_query_spec(
+    query_spec: GovernedAnalyticsQuerySpecV1 | GovernedAnalyticsQuerySpecV2,
+) -> GovernedAnalyticsQuerySpecV1 | GovernedAnalyticsQuerySpecV2:
+    if isinstance(query_spec, GovernedAnalyticsQuerySpecV2):
+        return GovernedAnalyticsQuerySpecV2.model_validate(query_spec.model_dump())
+    return GovernedAnalyticsQuerySpecV1.model_validate(query_spec.model_dump())
 
 
 __all__ = [
