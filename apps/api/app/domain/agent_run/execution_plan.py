@@ -25,6 +25,7 @@ from app.domain.query_routing.query_envelope import ContractId, ContractModel, N
 
 EXECUTION_SCOPE_BINDING_V2_SCHEMA_VERSION = "execution-scope-binding.v2"
 GOVERNED_ANALYTICS_QUERY_SPEC_V1_SCHEMA_VERSION = "governed-analytics-query-spec.v1"
+GOVERNED_ANALYTICS_QUERY_SPEC_V2_SCHEMA_VERSION = "governed-analytics-query-spec.v2"
 
 
 class ExecutionScopeBinding(BaseModel):
@@ -122,9 +123,10 @@ class _ExecutionScopeBindingPayloadV2(ContractModel):
                 or parent.revision != self.revision - 1
             ):
                 raise ValueError("Execution binding parent must identify the prior revision")
-        if self.query_spec_ref.artifact_schema_version != (
-            GOVERNED_ANALYTICS_QUERY_SPEC_V1_SCHEMA_VERSION
-        ):
+        if self.query_spec_ref.artifact_schema_version not in {
+            GOVERNED_ANALYTICS_QUERY_SPEC_V1_SCHEMA_VERSION,
+            GOVERNED_ANALYTICS_QUERY_SPEC_V2_SCHEMA_VERSION,
+        }:
             raise ValueError("Execution binding requires a governed QuerySpec ref")
         if self.data_profile_refs != self.runtime_ref.runtime_data_profile_refs:
             raise ValueError("Execution binding DataProfile refs must equal runtime lineage")

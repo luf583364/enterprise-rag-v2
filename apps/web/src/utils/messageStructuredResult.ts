@@ -1,10 +1,7 @@
 import type { ChatMessage } from "@/stores/chat";
 import type { TableEvent } from "@/types/events";
-import type {
-  MessageStructuredResultDTO,
-  MessageStructuredResultV1DTO,
-} from "@/types/sessions";
-import type { AnswerViewModelV1 } from "@shared/answer-view-model";
+import type { MessageStructuredResultDTO, MessageStructuredResultV1DTO } from "@/types/sessions";
+import type { AnswerViewModel } from "@shared/answer-view-model";
 
 /**
  * Persisted structured results are a shared wire contract. Keep their
@@ -33,9 +30,14 @@ export function structuredResultFromMessage(
 
 export function answerViewFromStructuredResult(
   result: MessageStructuredResultDTO | null | undefined,
-): AnswerViewModelV1 | null {
-  return result?.version === "message-structured-result.v2"
-    ? result.answer_view_model
+): AnswerViewModel | null {
+  if (result?.version !== "message-structured-result.v2") {
+    return null;
+  }
+  const view = result.answer_view_model;
+  return view.schema_version === "answer-view-model.v1" ||
+    view.schema_version === "answer-view-model.v2"
+    ? view
     : null;
 }
 

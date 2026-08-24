@@ -7,6 +7,7 @@ from collections.abc import Callable, Sequence
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from functools import partial
+import logging
 import re
 from time import monotonic_ns
 from typing import ClassVar
@@ -39,7 +40,11 @@ from app.domain.agent_run.execution_result_v2 import (
 )
 from app.domain.agent_run.versioned_refs import RuntimeLineageRefV1
 from app.domain.analytics.metric_registry import SOURCE_CURRENCY_UNCONFIRMED_LIMITATION
-from app.domain.db.catalog import LF_ACCEPTANCE_QUERY_IDS, QueryCatalog
+from app.domain.db.catalog import (
+    LF_ACCEPTANCE_EXECUTION_RESULT_MAP,
+    LF_ACCEPTANCE_QUERY_IDS,
+    QueryCatalog,
+)
 from app.domain.db.executor import SqlExecutor
 from app.domain.db.sql_builder import compile_analytics_query, require_catalog_compiled_query
 from app.domain.query_routing.hashing import canonical_sha256
@@ -50,6 +55,7 @@ _ADAPTER_ID = "governed-lf-analytics"
 _POLICY_FILTER_COUNTS_UNAVAILABLE = "POLICY_FILTER_COUNTS_UNAVAILABLE"
 _ORACLE_MONTH_RE = re.compile(r"[0-9]{4}-(?:0[1-9]|1[0-2])", flags=re.ASCII)
 _ORACLE_DECIMAL_RE = re.compile(r"-?[0-9]+(?:\.[0-9]+)?", flags=re.ASCII)
+logger = logging.getLogger(__name__)
 
 
 class GovernedAnalyticsToolError(RuntimeError):
@@ -74,17 +80,22 @@ class GovernedAnalyticsToolV2:
     def __init__(
         self,
         *,
-        catalog: QueryCatalog,
+        catalog: QueryCatalog | None = None,
+        request_catalog_factory: Callable[[GovernedAnalyticsExecutionInputV2], QueryCatalog]
+        | None = None,
         executor: SqlExecutor,
         runtime_closure_provider: ExactLfRuntimeClosureProvider,
         clock: Callable[[], datetime] | None = None,
         monotonic_clock_ns: Callable[[], int] = monotonic_ns,
     ) -> None:
-        if tuple(item.id for item in catalog.analytics_all()) != tuple(
+        if (catalog is None) == (request_catalog_factory is None):
+            raise ValueError("LF tool requires exactly one catalog source")
+        if catalog is not None and tuple(item.id for item in catalog.analytics_all()) != tuple(
             sorted(LF_ACCEPTANCE_QUERY_IDS)
         ):
-            raise ValueError("LF tool requires exactly the five approved catalog queries")
+            raise ValueError("static LF tool catalog requires exactly the five approved queries")
         self._catalog = catalog
+        self._request_catalog_factory = request_catalog_factory
         self._executor = executor
         self._runtime_closure_provider = runtime_closure_provider
         self._clock = clock or (lambda: datetime.now(UTC))
@@ -116,6 +127,7 @@ class GovernedAnalyticsToolV2:
         except GovernedAnalyticsToolError:
             raise
         except Exception:
+            logger.exception("governed LF analytics input preflight failed")
             raise GovernedAnalyticsToolError("GOVERNED_ANALYTICS_INPUT_REJECTED") from None
         if cancellation.is_cancelled:
             raise GovernedAnalyticsToolError("GOVERNED_ANALYTICS_CANCELLED")
@@ -125,6 +137,7 @@ class GovernedAnalyticsToolV2:
                 abandon_on_cancel=True,
             )
         except Exception:
+            logger.exception("governed LF analytics Oracle execution failed")
             raise GovernedAnalyticsToolError("GOVERNED_ANALYTICS_EXECUTION_FAILED") from None
         try:
             rows = _validate_monthly_metric_rows(raw_rows, max_rows=query.result_limit)
@@ -175,7 +188,7 @@ class GovernedAnalyticsToolV2:
                         evidence_kind=context.control.plan.requirement_types.get(
                             requirement_id, "unspecified"
                         ),
-                        subject_refs=tuple(node.entity_refs or context.entity_refs),
+                        subject_refs=resolved.analysis_directive.subject_refs,
                     )
                     for requirement_id in node.requirement_ids
                 ),
@@ -217,6 +230,7 @@ class GovernedAnalyticsToolV2:
         except GovernedAnalyticsToolError:
             raise
         except Exception:
+            logger.exception("governed LF analytics result validation failed")
             raise GovernedAnalyticsToolError("GOVERNED_ANALYTICS_RESULT_REJECTED") from None
 
     def _preflight(
@@ -276,8 +290,18 @@ class GovernedAnalyticsToolV2:
         return resolved
 
     def _compile(self, resolved: GovernedAnalyticsExecutionInputV2):
+        catalog = (
+            self._catalog
+            if self._catalog is not None
+            else self._request_catalog_factory(resolved)
+        )
+        if catalog is None:
+            raise ValueError("LF request catalog is unavailable")
+        catalog_ids = tuple(item.id for item in catalog.analytics_all())
+        if self._catalog is None and catalog_ids != (resolved.query_spec.query_id,):
+            raise ValueError("LF request catalog must contain only the selected approved query")
         spec = resolved.query_spec
-        item = self._catalog.resolve_analytics(spec.query_id)
+        item = catalog.resolve_analytics(spec.query_id)
         if (
             item.id != spec.query_id
             or item.query_version != spec.query_version
@@ -306,18 +330,27 @@ class GovernedAnalyticsToolV2:
             or item.result_fields != ("period_month", "metric_value")
         ):
             raise ValueError("catalog closure mismatch")
-        query = compile_analytics_query(self._catalog, spec.query_id, _parameters(resolved))
-        require_catalog_compiled_query(query, self._catalog)
-        aliases = self._catalog.execution_result_aliases(spec.query_id)
-        if (
-            tuple(query.columns) != aliases
-            or aliases != ("period_month", "metric_value")
-            or query.db_slot != self._catalog.execution_db_slot(spec.query_id)
-            or query.timeout_ms != spec.budget.timeout_ms
-            or query.result_limit != spec.budget.row_limit
-            or query.byte_budget != spec.budget.byte_budget
-        ):
-            raise ValueError("compiled query closure mismatch")
+        query = compile_analytics_query(catalog, spec.query_id, _parameters(resolved))
+        require_catalog_compiled_query(query, catalog)
+        aliases = catalog.execution_result_aliases(spec.query_id)
+        mismatches = tuple(
+            name
+            for name, matches in (
+                ("columns", tuple(query.columns) == aliases),
+                (
+                    "aliases",
+                    aliases
+                    == tuple(alias for _, alias in LF_ACCEPTANCE_EXECUTION_RESULT_MAP),
+                ),
+                ("db_slot", query.db_slot == catalog.execution_db_slot(spec.query_id)),
+                ("timeout_ms", query.timeout_ms == spec.budget.timeout_ms),
+                ("result_limit", query.result_limit == spec.budget.row_limit),
+                ("byte_budget", query.byte_budget == spec.budget.byte_budget),
+            )
+            if not matches
+        )
+        if mismatches:
+            raise ValueError("compiled query closure mismatch: " + ",".join(mismatches))
         return query, item
 
     def _aware_now(self) -> datetime:

@@ -23,7 +23,10 @@ const option = computed<EChartsCoreOption>(() => {
         radius: ["48%", "72%"],
         data: chart.categories.map((name, index) => ({
           name,
-          value: Number(first?.values[index] ?? 0),
+          // Keep the governed scalar untouched. ECharts may format a numeric
+          // string for display, but the frontend must not replace the
+          // authoritative Decimal string with a JS number.
+          value: first?.values[index] ?? 0,
         })),
       }],
     };

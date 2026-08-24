@@ -22,7 +22,10 @@ from app.domain.agent_run.governed_analytics_policy import (
     FieldPolicyArtifactV1,
     RowPolicyArtifactV1,
 )
-from app.domain.agent_run.governed_analytics_query_spec import GovernedAnalyticsQuerySpecV1
+from app.domain.agent_run.governed_analytics_query_spec import (
+    GovernedAnalyticsQuerySpecV1,
+    GovernedAnalyticsQuerySpecV2,
+)
 from app.domain.agent_run.versioned_refs import RuntimeLineageRefV1, VersionedArtifactRefV1
 from app.domain.analytics.data_profile import SingleSourceDataProfileV1
 from app.domain.analytics.source_binding import SourceBindingV2
@@ -225,11 +228,15 @@ class _ExecutionControlContextPayloadV2(ContractModel):
     plan: ExecutionPlan
     binding: ExecutionScopeBindingV2
     grant: AuthorizedScopeGrant
-    query_spec: GovernedAnalyticsQuerySpecV1
+    query_spec: GovernedAnalyticsQuerySpecV2 | GovernedAnalyticsQuerySpecV1
     data_profiles: tuple[SingleSourceDataProfileV1, ...] = Field(min_length=1, max_length=32)
     source_bindings: tuple[SourceBindingV2, ...] = Field(min_length=1, max_length=32)
-    row_policies: tuple[RowPolicyArtifactV1, ...] = Field(min_length=1, max_length=32)
-    field_policies: tuple[FieldPolicyArtifactV1, ...] = Field(min_length=1, max_length=32)
+    row_policies: tuple[RowPolicyArtifactV1 | VersionedArtifactRefV1, ...] = Field(
+        min_length=1, max_length=32
+    )
+    field_policies: tuple[FieldPolicyArtifactV1 | VersionedArtifactRefV1, ...] = Field(
+        min_length=1, max_length=32
+    )
     validated_at: datetime
 
     @model_validator(mode="after")
@@ -347,11 +354,11 @@ def bind_execution_plan_v2(
     grant: AuthorizedScopeGrant,
     request_ref: RequestRef,
     runtime_ref: RuntimeLineageRefV1,
-    query_spec: GovernedAnalyticsQuerySpecV1,
+    query_spec: GovernedAnalyticsQuerySpecV2 | GovernedAnalyticsQuerySpecV1,
     data_profiles: tuple[SingleSourceDataProfileV1, ...],
     source_bindings: tuple[SourceBindingV2, ...],
-    row_policies: tuple[RowPolicyArtifactV1, ...],
-    field_policies: tuple[FieldPolicyArtifactV1, ...],
+    row_policies: tuple[RowPolicyArtifactV1 | VersionedArtifactRefV1, ...],
+    field_policies: tuple[FieldPolicyArtifactV1 | VersionedArtifactRefV1, ...],
     route_plan_id: str,
     route_plan_revision: int,
     route_plan_hash: str,
@@ -419,8 +426,8 @@ def bind_execution_plan_v2(
         data_profile_refs=tuple(item.to_ref() for item in data_profiles),
         source_binding_refs=tuple(item.to_ref() for item in source_bindings),
         source_binding_versions=tuple(item.binding_version for item in source_bindings),
-        row_policy_refs=tuple(item.to_ref() for item in row_policies),
-        field_policy_refs=tuple(item.to_ref() for item in field_policies),
+        row_policy_refs=tuple(_policy_ref(item) for item in row_policies),
+        field_policy_refs=tuple(_policy_ref(item) for item in field_policies),
         actor_id=grant.actor_id,
         role=grant.role,
         workspace=grant.workspace,
@@ -454,11 +461,11 @@ def build_execution_control_context_v2(
     context_id: str,
     binding: ExecutionScopeBindingV2,
     grant: AuthorizedScopeGrant,
-    query_spec: GovernedAnalyticsQuerySpecV1,
+    query_spec: GovernedAnalyticsQuerySpecV2 | GovernedAnalyticsQuerySpecV1,
     data_profiles: tuple[SingleSourceDataProfileV1, ...],
     source_bindings: tuple[SourceBindingV2, ...],
-    row_policies: tuple[RowPolicyArtifactV1, ...],
-    field_policies: tuple[FieldPolicyArtifactV1, ...],
+    row_policies: tuple[RowPolicyArtifactV1 | VersionedArtifactRefV1, ...],
+    field_policies: tuple[FieldPolicyArtifactV1 | VersionedArtifactRefV1, ...],
     validated_at: datetime,
 ) -> ExecutionControlContextV2:
     return ExecutionControlContextV2.create(
@@ -481,11 +488,11 @@ def _validate_v2_closure(
     plan: ExecutionPlan,
     binding: ExecutionScopeBindingV2,
     grant: AuthorizedScopeGrant,
-    query_spec: GovernedAnalyticsQuerySpecV1,
+    query_spec: GovernedAnalyticsQuerySpecV2 | GovernedAnalyticsQuerySpecV1,
     data_profiles: tuple[SingleSourceDataProfileV1, ...],
     source_bindings: tuple[SourceBindingV2, ...],
-    row_policies: tuple[RowPolicyArtifactV1, ...],
-    field_policies: tuple[FieldPolicyArtifactV1, ...],
+    row_policies: tuple[RowPolicyArtifactV1 | VersionedArtifactRefV1, ...],
+    field_policies: tuple[FieldPolicyArtifactV1 | VersionedArtifactRefV1, ...],
     validated_at: datetime,
 ) -> None:
     if validated_at.tzinfo is None or validated_at.utcoffset() is None:
@@ -566,19 +573,29 @@ def _validate_v2_closure(
         if profile.source_system not in grant.authorized_source_ids:
             raise ValueError("SourceBinding DataProfile source system is unauthorized")
 
-    row_refs = tuple(item.to_ref() for item in row_policies)
-    field_refs = tuple(item.to_ref() for item in field_policies)
+    row_refs = tuple(_policy_ref(item) for item in row_policies)
+    field_refs = tuple(_policy_ref(item) for item in field_policies)
     if row_refs != query_spec.row_policy_refs or row_refs != binding.row_policy_refs:
         raise ValueError("Execution V2 row-policy closure mismatch")
     if field_refs != query_spec.field_policy_refs or field_refs != binding.field_policy_refs:
         raise ValueError("Execution V2 field-policy closure mismatch")
-    if {item.policy_id for item in row_policies} != set(grant.row_policy_refs):
+    if {_policy_id(item) for item in row_policies} != set(grant.row_policy_refs):
         raise ValueError("Execution V2 row policies do not equal ScopeGrant")
-    if {item.policy_id for item in field_policies} != set(grant.field_policy_refs):
+    if {_policy_id(item) for item in field_policies} != set(grant.field_policy_refs):
         raise ValueError("Execution V2 field policies do not equal ScopeGrant")
     metric_ids = {item.metric_id for item in query_spec.metric_refs}
     dimension_ids = {item.dimension_id for item in query_spec.dimension_refs}
+    _validate_logical_policy_ref_schemas(
+        row_policies,
+        expected_schema="row-policy.lf-aggregate.v1",
+    )
+    _validate_logical_policy_ref_schemas(
+        field_policies,
+        expected_schema="field-policy.lf-aggregate.v1",
+    )
     for policy in (*row_policies, *field_policies):
+        if isinstance(policy, VersionedArtifactRefV1):
+            continue
         scope = policy.scope
         if not set(scope.authorized_source_ids) <= set(grant.authorized_source_ids):
             raise ValueError("Execution V2 policy broadens source scope")
@@ -612,6 +629,31 @@ def _validate_v2_closure(
         )
         if any(not set(selected) <= set(authorized) for selected, authorized in checks):
             raise ValueError("Execution V2 node scope exceeds ScopeGrant")
+
+
+def _policy_ref(
+    policy: RowPolicyArtifactV1 | FieldPolicyArtifactV1 | VersionedArtifactRefV1,
+) -> VersionedArtifactRefV1:
+    return policy if isinstance(policy, VersionedArtifactRefV1) else policy.to_ref()
+
+
+def _policy_id(
+    policy: RowPolicyArtifactV1 | FieldPolicyArtifactV1 | VersionedArtifactRefV1,
+) -> str:
+    return policy.artifact_id if isinstance(policy, VersionedArtifactRefV1) else policy.policy_id
+
+
+def _validate_logical_policy_ref_schemas(
+    policies: tuple[RowPolicyArtifactV1 | FieldPolicyArtifactV1 | VersionedArtifactRefV1, ...],
+    *,
+    expected_schema: str,
+) -> None:
+    for policy in policies:
+        if (
+            isinstance(policy, VersionedArtifactRefV1)
+            and policy.artifact_schema_version != expected_schema
+        ):
+            raise ValueError("Execution V2 logical policy ref schema mismatch")
 
 
 def _runtime_is_same_or_narrower(

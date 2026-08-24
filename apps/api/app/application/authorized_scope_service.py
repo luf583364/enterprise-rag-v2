@@ -50,6 +50,8 @@ class AuthorizedScopeService:
         resolved: ResolvedUnderstanding,
         grant_id: str,
         issued_at: datetime,
+        data_profile_version: str | None = None,
+        source_binding_version: str | None = None,
     ) -> AuthorizedScopeGrant:
         requested_goals = tuple(sorted(set(goal_types)))
         if not requested_goals:
@@ -166,8 +168,8 @@ class AuthorizedScopeService:
             role=envelope.actor_context.role,
             workspace=_workspace(requested_goals),
             capability_registry_version=runtime.capability_registry_version,
-            data_profile_version=runtime.data_profile_version,
-            source_binding_version=runtime.source_binding_version,
+            data_profile_version=data_profile_version or runtime.data_profile_version,
+            source_binding_version=source_binding_version or runtime.source_binding_version,
             requested_goal_types=requested_goals,
             authorized_goal_types=tuple(sorted(authorized_goals)),
             authorized_capability_ids=tuple(sorted(authorized_capabilities)),

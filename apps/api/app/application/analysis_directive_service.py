@@ -23,8 +23,11 @@ from app.domain.query_routing.analysis_directive_v2 import (
     StatusPolicyRefV1,
     TimeRoleRefV2,
 )
-from app.domain.agent_run.governed_analytics_policy import P0_SALES_METRIC_IDS
 from app.domain.analytics.metric_registry import governed_metric_by_id
+from app.application.lf_analytics_request import (
+    LfAnalyticsRequestRejected,
+    select_lf_analytics_request,
+)
 
 _GOAL_ANALYSIS_KIND: dict[str, AnalysisKind] = {
     "knowledge.question_answer": "grounded_answer",
@@ -163,7 +166,7 @@ class AnalysisDirectiveService:
         return AnalysisDirectiveBuildResult(decision=decision, directive=directive)
 
     def build_v2(self, plan: RoutePlan) -> AnalysisDirectiveBuildResultV2:
-        """Build only the fixed owner-approved P0 monthly-sales sidecar."""
+        """Build one directive for exactly one owner-approved LF metric."""
 
         RoutePlan.model_validate(plan.model_dump())
         supported = (
@@ -171,7 +174,11 @@ class AnalysisDirectiveService:
             and len(plan.goals) == 1
             and plan.goals[0].goal_type == "business.descriptive_analysis"
         )
-        if not supported:
+        try:
+            selection = select_lf_analytics_request(plan.query_resolution.effective_query)
+        except LfAnalyticsRequestRejected:
+            selection = None
+        if not supported or selection is None or plan.scope.scope_intent.time_scope is None:
             return _terminal_v2(plan, reason="ANALYSIS_DIRECTIVE_V2_ROUTE_UNSUPPORTED")
         goal = plan.goals[0]
         directive = AnalysisDirectiveV2(
@@ -179,33 +186,35 @@ class AnalysisDirectiveService:
             analysis_kind="descriptive_analysis",
             resolved_query=plan.query_resolution.effective_query,
             goal_refs=(goal.goal_id,),
-            subject_refs=("sales_order",),
-            metric_refs=tuple(
+            subject_refs=(selection.subject_ref,),
+            metric_refs=(
                 MetricRefV2(
-                    metric_id=metric_id,
-                    definition_version=governed_metric_by_id(metric_id).definition_version,
-                )
-                for metric_id in P0_SALES_METRIC_IDS
+                    metric_id=selection.metric_id,
+                    definition_version=governed_metric_by_id(
+                        selection.metric_id
+                    ).definition_version,
+                ),
             ),
-            dimension_refs=(DimensionRefV2(dimension_id="sales_month", definition_version="v1"),),
+            dimension_refs=(
+                DimensionRefV2(
+                    dimension_id=selection.dimension_id,
+                    definition_version="v1",
+                ),
+            ),
             time_scope=plan.scope.scope_intent.time_scope,
             time_role_ref=TimeRoleRefV2(
-                time_role_id="sales_order_period",
+                time_role_id=selection.time_role_id,
                 definition_version="v1",
             ),
             filter_policy_refs=(
                 StatusPolicyRefV1(
-                    status_policy_id="sales_order_metric_validity",
-                    definition_version="v1",
-                ),
-                StatusPolicyRefV1(
-                    status_policy_id="locked_sales_order_only",
+                    status_policy_id=selection.status_policy_id,
                     definition_version="v1",
                 ),
             ),
             semantic_registry_version="sales-logistics-semantics.v1",
-            requested_output_shapes=("answer", "table"),
-            reason_codes=("ANALYSIS_DIRECTIVE_V2_P0_MONTHLY_SALES_READY",),
+            requested_output_shapes=selection.requested_output_shapes,
+            reason_codes=("ANALYSIS_DIRECTIVE_V2_LF_METRIC_READY",),
         )
         decision = AnalysisDirectiveDecisionV2(
             decision_id=_v2_decision_id(plan, directive),
@@ -213,7 +222,7 @@ class AnalysisDirectiveService:
             route_plan_revision=plan.revision,
             outcome="ready",
             directive_ref=directive.to_ref(),
-            reason_codes=("ANALYSIS_DIRECTIVE_V2_P0_MONTHLY_SALES_READY",),
+            reason_codes=("ANALYSIS_DIRECTIVE_V2_LF_METRIC_READY",),
         )
         validate_analysis_directive_v2_sidecar(plan, decision, directive)
         return AnalysisDirectiveBuildResultV2(decision=decision, directive=directive)
@@ -312,7 +321,7 @@ def _v2_directive_id(plan: RoutePlan) -> str:
             "goal_refs": tuple(goal.goal_id for goal in plan.goals),
             "resolved_query": plan.query_resolution.effective_query,
             "time_scope": plan.scope.scope_intent.time_scope,
-            "template": "p0-monthly-sales.v1",
+            "template": "lf-fixed-metric.v1",
         }
     )
     return f"analysis-directive-v2:{fingerprint[:24]}"

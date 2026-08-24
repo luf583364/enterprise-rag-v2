@@ -27,7 +27,7 @@ import {
 } from "@/utils/messageStructuredResult";
 import { createTypewriter, type TypewriterHandle } from "@/utils/typewriter";
 import type { BusinessMessagePayload } from "@shared/business";
-import type { AnswerViewModelV1 } from "@shared/answer-view-model";
+import type { AnswerViewModel } from "@shared/answer-view-model";
 
 export type MessageRole = "user" | "assistant";
 export type MessageStatus = "streaming" | "complete" | "error";
@@ -44,7 +44,7 @@ export interface ChatMessage {
   citations: CitationItem[];
   table?: TableEvent | null;
   business?: BusinessMessagePayload | null;
-  answerView?: AnswerViewModelV1 | null;
+  answerView?: AnswerViewModel | null;
 }
 
 export interface TraceState {

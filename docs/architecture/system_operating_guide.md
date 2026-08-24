@@ -414,7 +414,10 @@ ReportSnapshot 为 24 个 ready，ReportJob 为 0。应用 Release `rel-20260721
 
 ### B.3 Answer View SSE
 
-状态：`IMPLEMENTED_DISABLED`。`FF_V2_DELIVERY_VIEW_SSE_V1=false`。内部文档 Primary 仍生成 AnswerViewModel，对外投影兼容 SSE 和 canonical Citation。
+状态：`LOCAL_VERIFICATION_ENABLED`。本地正式验收环境使用
+`FF_V2_DELIVERY_VIEW_SSE_V1=true`，安全示例仍保持 `false`。文档 RAG 继续投影
+`AnswerViewModelV1`；批准的 LF 销售物流分析投影 `AnswerViewModelV2`，两者复用同一个
+`answer_view` SSE 事件。
 
 ### B.4 当前未选择的 DB executor
 
@@ -445,3 +448,41 @@ MySQL 与 InMemory 均为 `IMPLEMENTED_DISABLED`：前者当前无 enabled slot�
 - [`knowledge_base_backup_recovery_v1.md`](../runbooks/knowledge_base_backup_recovery_v1.md)
 
 维护规则：主文档只更新当前真值；未来变更必须重新核对根 `.env`、Container、调用方、数据库与回归测试，不能只改标签。
+
+---
+
+## 附录 D：LF 销售物流普通聊天 V1
+
+状态：`LOCAL_VERIFICATION_ENABLED`（2026-08-24）。本批没有增加 Runtime、Orchestrator、
+State、Artifact Store、Outbox 或数据库迁移。
+
+普通 `/api/chat` 与 `/dialogue` 对批准问题使用唯一主链：
+
+`QueryEnvelope → GoalRouting → RoutePlan → ScopeGrant → CurrentFiveLayerRuntime`
+`→ AgentRunStateV4 → OracleReadOnlyExecutor → Evidence → VerifiedAnalysisSnapshotV3`
+`→ AnswerViewModelV2`
+
+运行在生成 AnswerView 后、`persist_delivery` 之前明确停止；聊天消息仅复用现有
+`structured_result_json` 保存 V2，不增加持久化合同。SSE 顺序保持现有合同：
+`start → context → route → answer_view → citations → done`。非 LF 文档问答仍使用
+原有 V1 投影和 RAG 路径。
+
+正式运行选择只接受以下精确来源闭包，任一版本、hash、DQ Gate 或 schema
+fingerprint 不匹配均 fail closed，且不得回退旧数据源：
+
+- 销售：`sales_lf_2024_2025`，`profile:sales-lf-2024-2025@1`，
+  `sales-lf-2024-2025-sales-order@1`，
+  `data-quality-gate:sales-lf-2024-2025@1`。
+- 物流：`logistics_lf_2024_2025`，`profile:logistics-lf-2024-2025@1`，
+  `logistics-lf-2024-2025-logistics-shipment@1`，
+  `data-quality-gate:logistics-lf-2024-2025@1`。
+
+固定 Query Catalog 仅开放销售订单数、销售总额、实际应付金额、物流运单数和实际
+出库吨数五项月度查询；年度结果由 Analysis 对 12 个月 evidence 做 `period_sum`。
+允许年度、单个完整月和按月趋势。比较、TopN、数量履约、物流成本、因果分析与报表
+仍未开放。
+
+运行开关为 `FF_V2_SALES_LOGISTICS_ANALYTICS_V1` 与
+`FF_V2_DELIVERY_VIEW_SSE_V1`；根 `.env` 和 local YAML 用于本地正式验收，示例配置
+保持默认关闭。关闭任一开关即回滚到原有非 LF 行为，但数据控制面与禁止旧源回退的
+约束不变；修改 `.env` 后需要重启 API。

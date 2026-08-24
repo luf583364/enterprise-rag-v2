@@ -27,6 +27,13 @@ sources:
     attachment_refs: []
   - source_id: sales_smoke
     source_type: analytics
+    status: draft
+  # LF 2024-2025 正式验收源；运行时仍须按固定 Query Catalog 与精确制品哈希解析。
+  - source_id: sales_lf_2024_2025
+    source_type: analytics
+    status: enabled
+  - source_id: logistics_lf_2024_2025
+    source_type: analytics
     status: enabled
   - source_id: customer_sales_prod
     source_type: analytics

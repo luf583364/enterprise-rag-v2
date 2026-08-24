@@ -8,6 +8,7 @@ from app.schemas.chat import ChatRequest
 from app.schemas.events import (
     AnswerDeltaEvent,
     CitationsEvent,
+    ContextEvent,
     DoneEvent,
     RetrievalEvent,
     RouteEvent,
@@ -33,7 +34,11 @@ class _FixedRoutePlanService:
 
 
 class _BusinessAdapter:
+    def __init__(self) -> None:
+        self.calls = 0
+
     def adapt(self, **_kwargs):
+        self.calls += 1
         return SimpleNamespace(route="business", role="analyst")
 
 
@@ -45,6 +50,20 @@ class _CountingBusinessService:
         self.calls += 1
         if False:  # pragma: no cover - keep this an async iterator without SSE noise
             yield None
+
+
+class _AnalyticsPrimary:
+    def __init__(self, *, error=None) -> None:
+        self.calls = 0
+        self.error = error
+        self.answer = SimpleNamespace(schema_version="answer-view-model.v2")
+
+    async def run(self, **kwargs):
+        self.calls += 1
+        self.kwargs = kwargs
+        if self.error is not None:
+            raise self.error
+        return self.answer
 
 
 class _CaptureSink:
@@ -106,6 +125,58 @@ def test_flag_on_refuses_when_the_governed_primary_runner_is_not_configured(
         "GOVERNED_SALES_PRIMARY_NOT_CONFIGURED",
         "GOVERNED_SALES_LEGACY_FALLBACK_BLOCKED",
     ]
+
+
+def test_flag_on_runs_the_governed_primary_without_legacy_fallback(monkeypatch) -> None:
+    _configure(monkeypatch, enabled=True)
+    legacy = _CountingBusinessService()
+    primary = _AnalyticsPrimary()
+    adapter = _BusinessAdapter()
+    accepted = []
+
+    events = _collect(
+        goal_type="business.descriptive_analysis",
+        business_service=legacy,
+        governed_analytics_chat_primary=primary,
+        delivery_view_consumer=accepted.append,
+        legacy_execution_intent_adapter=adapter,
+    )
+
+    assert [type(event) for event in events] == [
+        StartEvent,
+        ContextEvent,
+        RouteEvent,
+        CitationsEvent,
+        DoneEvent,
+    ]
+    assert events[1].standalone_query == "governed business request"
+    assert events[2].route == "db"
+    assert events[3].items == []
+    assert legacy.calls == 0
+    assert primary.calls == 1
+    assert adapter.calls == 0
+    assert accepted == [primary.answer]
+
+
+def test_primary_failure_is_terminal_and_never_falls_back(monkeypatch) -> None:
+    _configure(monkeypatch, enabled=True)
+    legacy = _CountingBusinessService()
+    error = RuntimeError("provider secret")
+    error.code = "LF_RUNTIME_SCHEMA_FINGERPRINT_MISMATCH"
+    primary = _AnalyticsPrimary(error=error)
+
+    events = _collect(
+        goal_type="business.descriptive_analysis",
+        business_service=legacy,
+        governed_analytics_chat_primary=primary,
+        delivery_view_consumer=lambda _answer: None,
+    )
+
+    assert legacy.calls == 0
+    assert events[1].reason == "LF_RUNTIME_SCHEMA_FINGERPRINT_MISMATCH"
+    assert "provider secret" not in "".join(
+        event.content for event in events if isinstance(event, AnswerDeltaEvent)
+    )
 
 
 def test_flag_on_does_not_intercept_a_non_target_business_goal(monkeypatch) -> None:
@@ -179,7 +250,15 @@ def _configure(monkeypatch, *, enabled: bool) -> None:
     )
 
 
-def _collect(*, goal_type: str, business_service, observability_sink=None) -> list:
+def _collect(
+    *,
+    goal_type: str,
+    business_service,
+    observability_sink=None,
+    governed_analytics_chat_primary=None,
+    delivery_view_consumer=None,
+    legacy_execution_intent_adapter=None,
+) -> list:
     async def _run() -> list:
         return [
             event
@@ -187,9 +266,13 @@ def _collect(*, goal_type: str, business_service, observability_sink=None) -> li
                 ChatRequest(message="governed business request", workspace_mode="business"),
                 query_envelope=_env("request-1"),
                 route_plan_service=_FixedRoutePlanService(goal_type),
-                legacy_execution_intent_adapter=_BusinessAdapter(),
+                legacy_execution_intent_adapter=(
+                    legacy_execution_intent_adapter or _BusinessAdapter()
+                ),
                 business_service=business_service,
                 observability_sink=observability_sink,
+                governed_analytics_chat_primary=governed_analytics_chat_primary,
+                delivery_view_consumer=delivery_view_consumer,
             )
         ]
 

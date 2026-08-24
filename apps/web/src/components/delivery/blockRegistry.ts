@@ -21,7 +21,21 @@ export const DELIVERY_BLOCK_KINDS = [
   "refusal",
 ] as const;
 
+/**
+ * Analytics AnswerViewModelV2 deliberately exposes only the presentation
+ * blocks approved for the first LF chat slice. Keep this allowlist separate
+ * from the V1 registry so document-RAG delivery keeps its existing surface.
+ */
+export const ANALYTICS_V2_BLOCK_KINDS = [
+  "metric_grid",
+  "data_table",
+  "chart",
+  "limitations",
+  "citations",
+] as const;
+
 export type DeliveryBlockKind = (typeof DELIVERY_BLOCK_KINDS)[number];
+export type AnalyticsV2BlockKind = (typeof ANALYTICS_V2_BLOCK_KINDS)[number];
 
 const BLOCK_REGISTRY: Readonly<Record<DeliveryBlockKind, Component>> = {
   summary: DeliveryNarrativeBlock,
@@ -40,6 +54,19 @@ export function isDeliveryBlockKind(value: unknown): value is DeliveryBlockKind 
   return typeof value === "string" && DELIVERY_BLOCK_KINDS.includes(value as DeliveryBlockKind);
 }
 
-export function resolveDeliveryBlockComponent(kind: unknown): Component {
+export function isAnalyticsV2BlockKind(value: unknown): value is AnalyticsV2BlockKind {
+  return (
+    typeof value === "string" &&
+    ANALYTICS_V2_BLOCK_KINDS.includes(value as AnalyticsV2BlockKind)
+  );
+}
+
+export function resolveDeliveryBlockComponent(
+  kind: unknown,
+  schemaVersion: unknown = "answer-view-model.v1",
+): Component {
+  if (schemaVersion === "answer-view-model.v2" && !isAnalyticsV2BlockKind(kind)) {
+    return UnknownDeliveryBlock;
+  }
   return isDeliveryBlockKind(kind) ? BLOCK_REGISTRY[kind] : UnknownDeliveryBlock;
 }

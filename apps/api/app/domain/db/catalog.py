@@ -1322,6 +1322,123 @@ def build_lf_acceptance_analytics_catalog(
     )
 
 
+def build_lf_request_analytics_catalog(
+    *,
+    query_id: str,
+    profile: SingleSourceDataProfileV1,
+    data_quality_gate: SalesLogisticsDataQualityGateV1,
+    grant: AuthorizedScopeGrant,
+) -> QueryCatalog:
+    """Bind one approved LF catalog item to one request-local ScopeGrant.
+
+    The server-owned SQL remains one of the same five immutable templates.  A
+    request catalog contains only the selected item because a ScopeGrant is
+    source-specific and must never be copied onto items for the other source.
+    """
+
+    if query_id not in LF_ACCEPTANCE_QUERY_IDS:
+        raise ValueError("LF request catalog accepts only the approved five IDs")
+    is_sales = query_id in _LF_SALES_QUERY_IDS
+    expected_source = LF_SALES_SOURCE_ID if is_sales else LF_LOGISTICS_SOURCE_ID
+    expected_role = "sales" if is_sales else "logistics"
+    expected_binding = (
+        LF_SALES_ORDER_SOURCE_BINDING_TEMPLATE_V2
+        if is_sales
+        else LF_LOGISTICS_SHIPMENT_SOURCE_BINDING_TEMPLATE_V2
+    )
+    time_role_id = "sales_order_period" if is_sales else "shipment_leave_out_period"
+    fact_grain = "sales_order_head" if is_sales else "logistics_shipment"
+    dedupe_key_refs = ("source_order_id",) if is_sales else ("source_shipment_id",)
+    resolved_profile = SingleSourceDataProfileV1.model_validate(
+        profile.model_dump(mode="json", round_trip=True)
+    )
+    resolved_gate = SalesLogisticsDataQualityGateV1.model_validate(
+        data_quality_gate.model_dump(mode="json", round_trip=True)
+    )
+    _require_lf_acceptance_profile(
+        resolved_profile,
+        source_id=expected_source,
+        source_role=expected_role,
+        binding_version=expected_binding.binding_version,
+        time_role_id=time_role_id,
+    )
+    resolved_gate.require_query_scope(
+        data_profile_refs=(resolved_profile.to_ref(),),
+        fact_grain=fact_grain,
+        dedupe_key_ids=dedupe_key_refs,
+    )
+    _require_lf_acceptance_scope(grant, profile=resolved_profile, source_id=expected_source)
+    binding = expected_binding.publish(profile=resolved_profile, status="enabled")
+    sql = {**_LF_SALES_SQL_TEMPLATES, **_LF_LOGISTICS_SQL_TEMPLATES}[query_id]
+    _validate_lf_acceptance_sql(query_id, sql, row_limit=120)
+    metric_id = {
+        "sales_order_count_by_month": "sales_order_count",
+        "sales_amount_total_by_month": "sales_amount_total",
+        "sales_actual_payable_by_month": "sales_actual_payable_total",
+        "shipment_count_by_outbound_month": "shipment_count",
+        "delivery_quantity_total_by_outbound_month": "delivery_quantity_total",
+    }[query_id]
+    item = GovernedAnalyticsQueryCatalogItem(
+        id=query_id,
+        query_version=LF_ACCEPTANCE_QUERY_VERSION,
+        capability_id="descriptive_analytics",
+        authorized_source_id=expected_source,
+        metric_ids=(metric_id,),
+        dimension_ids=("sales_month" if is_sales else "shipment_leave_out_month",),
+        time_role_id=time_role_id,
+        status_policy_refs=(
+            "sales_order_metric_validity.v1"
+            if is_sales
+            else "actual_outbound_delivery_validity.v1",
+        ),
+        included_statuses=((4, 5) if is_sales else (6, 7, 8)),
+        separately_reported_statuses=(),
+        separate_status_result_fields=(),
+        fact_grain=fact_grain,
+        dedupe_key_refs=dedupe_key_refs,
+        parameters=tuple(
+            AnalyticsQueryParameter(name=name, value_type="date")
+            for name in LF_ACCEPTANCE_PARAMETER_NAMES
+        ),
+        result_fields=LF_ACCEPTANCE_RESULT_FIELDS,
+        source_binding_ref=binding.to_ref(),
+        data_profile_ref=resolved_profile.to_ref(),
+        scope_grant_ref=grant.to_execution_ref(),
+        row_policy_refs=grant.row_policy_refs,
+        field_policy_refs=grant.field_policy_refs,
+        budget=QueryExecutionBudgetV1(timeout_ms=15_000, row_limit=120, byte_budget=1_048_576),
+        limitation_codes=(
+            (SOURCE_CURRENCY_UNCONFIRMED_LIMITATION,)
+            if metric_id in {"sales_amount_total", "sales_actual_payable_total"}
+            else ()
+        ),
+        sql_template_hash=sha256(sql.encode("utf-8")).hexdigest(),
+    )
+    return QueryCatalog(
+        [],
+        analytics_items=(item,),
+        analytics_sql_templates={query_id: sql},
+        analytics_execution_db_slots={
+            query_id: _LF_SALES_EXECUTION_DB_SLOT if is_sales else _LF_LOGISTICS_EXECUTION_DB_SLOT
+        },
+        analytics_execution_result_maps={query_id: LF_ACCEPTANCE_EXECUTION_RESULT_MAP},
+    )
+
+
+def lf_acceptance_execution_shape(query_id: str) -> tuple[str, str]:
+    """Return only the server-owned SQL template and DB slot for Oracle defense."""
+
+    templates = {**_LF_SALES_SQL_TEMPLATES, **_LF_LOGISTICS_SQL_TEMPLATES}
+    if query_id not in LF_ACCEPTANCE_QUERY_IDS:
+        raise ValueError("query is not an approved LF catalog item")
+    return (
+        templates[query_id],
+        _LF_SALES_EXECUTION_DB_SLOT
+        if query_id in _LF_SALES_QUERY_IDS
+        else _LF_LOGISTICS_EXECUTION_DB_SLOT,
+    )
+
+
 def _require_lf_acceptance_profile(
     profile: SingleSourceDataProfileV1,
     *,

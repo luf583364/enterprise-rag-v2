@@ -5,7 +5,12 @@ import { renderToString } from "vue/server-renderer";
 import { describe, expect, it } from "vitest";
 
 import AnswerViewRenderer from "./AnswerViewRenderer.vue";
-import type { AnswerBlockV1, AnswerViewModelV1 } from "@shared/answer-view-model";
+import type {
+  AnswerBlockV1,
+  AnswerBlockV2,
+  AnswerViewModelV1,
+  AnswerViewModelV2,
+} from "@shared/answer-view-model";
 import type { ContentBindingV1 } from "@shared/delivery";
 
 const binding: ContentBindingV1 = {
@@ -42,6 +47,42 @@ function view(
     reason_codes: [],
     created_at: "2026-07-27T04:00:00Z",
     content_hash: "sha256:view-test",
+  };
+}
+
+function analyticsView(blocks: AnswerBlockV2[]): AnswerViewModelV2 {
+  return {
+    schema_version: "answer-view-model.v2",
+    view_model_id: "view-lf-analytics",
+    revision: 1,
+    delivery_plan_ref: {
+      schema_version: "versioned-artifact-ref.v1",
+      artifact_id: "plan-lf-analytics",
+      artifact_schema_version: "delivery-plan.v2",
+      revision: 1,
+      artifact_hash: "b".repeat(64),
+    },
+    request_id: "request-lf-analytics",
+    trace_id: "request-lf-analytics",
+    status: "partial",
+    locale: "zh-CN",
+    timezone: "Asia/Shanghai",
+    data_as_of: "2025-12-31T00:00:00+08:00",
+    blocks,
+    citations: [
+      {
+        schema_version: "evidence-safe-citation.v2",
+        citation_id: "citation-lf",
+        evidence_id: "evidence-lf",
+        source_type: "analytics",
+        source_label_key: "sales_order_analytics",
+      },
+    ],
+    artifacts: [],
+    capabilities: [],
+    reason_codes: ["SOURCE_CURRENCY_UNCONFIRMED"],
+    created_at: "2026-08-24T09:00:00+08:00",
+    content_hash: "c".repeat(64),
   };
 }
 
@@ -142,5 +183,188 @@ describe("AnswerViewRenderer", () => {
     expect(tableSource).toContain("overflow-x: auto");
     expect(tableSource).toContain("white-space: pre-wrap");
     expect(tableSource).toContain('tabindex="0"');
+  });
+
+  it("dispatches analytics v2 blocks without changing Decimal strings", async () => {
+    const blocks: AnswerBlockV2[] = [
+      {
+        block_id: "metrics",
+        kind: "metric_grid",
+        label: "2025 年指标",
+        order: 1,
+        binding,
+        citation_ids: ["citation-lf"],
+        visibility: "primary",
+        items: [
+          {
+            metric_id: "sales_amount_total",
+            label: "销售总额",
+            value_type: "decimal",
+            value: "14204779443.75",
+            formatted_value: "14204779443.75",
+            unit: null,
+            trend: "unknown",
+            evidence_ids: ["evidence-lf"],
+          },
+          {
+            metric_id: "delivery_quantity_total",
+            label: "实际出库量",
+            value_type: "decimal",
+            value: "1890916.125",
+            formatted_value: "1890916.125 tonne",
+            unit: "tonne",
+            trend: "unknown",
+            evidence_ids: ["evidence-lf"],
+          },
+        ],
+      },
+      {
+        block_id: "table",
+        kind: "data_table",
+        label: "月度销售趋势",
+        order: 2,
+        binding,
+        citation_ids: ["citation-lf"],
+        visibility: "details",
+        data_view_id: "view-monthly-sales",
+        columns: [
+          { column_id: "month", label: "月份", value_type: "string", width_hint: "compact" },
+          {
+            column_id: "sales_amount_total",
+            label: "销售总额",
+            value_type: "decimal",
+            width_hint: "normal",
+          },
+        ],
+        rows: [
+          {
+            row_id: "2025-01",
+            cells: [
+              {
+                column_id: "month",
+                value_type: "string",
+                value: "2025-01",
+                formatted_value: "2025-01",
+                status: "supported",
+                citation_ids: ["citation-lf"],
+              },
+              {
+                column_id: "sales_amount_total",
+                value_type: "decimal",
+                value: "1418332346",
+                formatted_value: "1418332346",
+                status: "supported",
+                citation_ids: ["citation-lf"],
+              },
+            ],
+          },
+        ],
+        row_count: 1,
+        preview_row_count: 1,
+        overflow: "horizontal_scroll",
+        wrap_cells: true,
+        sticky_header: true,
+      },
+      {
+        block_id: "chart",
+        kind: "chart",
+        label: "月度销售趋势",
+        order: 3,
+        binding,
+        citation_ids: ["citation-lf"],
+        visibility: "primary",
+        chart_type: "line",
+        title: "月度销售趋势",
+        unit: null,
+        categories: ["2025-01"],
+        series: [
+          {
+            series_id: "sales-series",
+            label: "销售总额",
+            value_type: "decimal",
+            values: ["1418332346"],
+            data_view_id: "view-monthly-sales",
+            evidence_ids: ["evidence-lf"],
+          },
+        ],
+        accessible_summary: "图表数据与可访问表格一致。",
+        accessible_table_block_id: "table",
+      },
+      {
+        block_id: "limitations",
+        kind: "limitations",
+        label: "口径限制",
+        order: 4,
+        binding,
+        citation_ids: [],
+        visibility: "details",
+        items: [
+          {
+            limitation_id: "currency-unconfirmed",
+            code: "SOURCE_CURRENCY_UNCONFIRMED",
+            message: "金额单位尚未确认。",
+            severity: "warning",
+          },
+        ],
+      },
+      {
+        block_id: "citations",
+        kind: "citations",
+        label: "引用来源",
+        order: 5,
+        binding,
+        citation_ids: ["citation-lf"],
+        visibility: "details",
+        display: "capsules",
+      },
+    ];
+
+    const html = await renderToString(
+      h(AnswerViewRenderer, { viewModel: analyticsView(blocks) }),
+    );
+
+    expect(html).toContain("14204779443.75");
+    expect(html).toContain("1418332346");
+    expect(html.match(/1890916\.125 tonne/g)).toHaveLength(1);
+    expect(html).toContain("SOURCE_CURRENCY_UNCONFIRMED");
+    expect(html).toContain("金额单位尚未确认。");
+    expect(html).toContain("sales_order_analytics · citation-lf");
+    expect(html).not.toMatch(/CNY|人民币|美元/);
+
+    const chartSource = readFileSync(
+      fileURLToPath(new URL("./DeliveryChartBlock.vue", import.meta.url)),
+      "utf8",
+    );
+    expect(chartSource).not.toMatch(/Number\s*\(|parseFloat\s*\(|parseInt\s*\(/);
+    expect(chartSource).toContain("data: series.values");
+  });
+
+  it("degrades non-line analytics v2 charts without changing v1 delivery", async () => {
+    const unsupportedChart = {
+      block_id: "chart",
+      kind: "chart",
+      order: 1,
+      binding,
+      citation_ids: [],
+      visibility: "primary",
+      chart_type: "bar",
+      title: "不批准的图表",
+      categories: ["2025-01"],
+      series: [],
+      accessible_summary: "",
+      accessible_table_block_id: "table",
+    } as unknown as AnswerBlockV2;
+    const v2Html = await renderToString(
+      h(AnswerViewRenderer, { viewModel: analyticsView([unsupportedChart]) }),
+    );
+    const v1Html = await renderToString(
+      h(AnswerViewRenderer, { viewModel: view("ready", [summaryBlock]) }),
+    );
+
+    expect(v2Html).toContain("暂不支持的内容区块");
+    expect(v2Html).toContain("类型 <code");
+    expect(v2Html).toContain("chart");
+    expect(v1Html).toContain("已验证摘要");
+    expect(v1Html).toContain("&lt;strong&gt;这里不是 HTML&lt;/strong&gt;");
   });
 });

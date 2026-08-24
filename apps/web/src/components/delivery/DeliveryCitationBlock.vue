@@ -1,9 +1,16 @@
 <script setup lang="ts">
 import { computed } from "vue";
 
-import type { AnswerBlockV1, CitationItemV2, CitationsBlockV1 } from "@shared/answer-view-model";
+import type {
+  AnswerBlockV1,
+  CitationItemV2,
+  CitationsBlockV1,
+  EvidenceSafeCitationV2,
+} from "@shared/answer-view-model";
 
-const props = defineProps<{ block: AnswerBlockV1; citations?: CitationItemV2[] }>();
+type AnswerViewCitation = CitationItemV2 | EvidenceSafeCitationV2;
+
+const props = defineProps<{ block: AnswerBlockV1; citations?: AnswerViewCitation[] }>();
 const citationBlock = computed(() =>
   props.block.kind === "citations" ? (props.block as CitationsBlockV1) : null,
 );
@@ -12,12 +19,19 @@ const visibleCitations = computed(() => {
   return (props.citations ?? []).filter((citation) => !ids.size || ids.has(citation.citation_id));
 });
 
-function sourceLabel(citation: CitationItemV2): string {
-  if (citation.file_name) {
+function sourceLabel(citation: AnswerViewCitation): string {
+  if ("file_name" in citation && citation.file_name) {
     return `${citation.file_name}${citation.page ? ` · p.${citation.page}` : ""}`;
   }
-  if (citation.table_id) return `数据表 ${citation.table_id}`;
+  if ("table_id" in citation && citation.table_id) return `数据表 ${citation.table_id}`;
+  if ("source_label_key" in citation) {
+    return `${citation.source_label_key} · ${citation.citation_id}`;
+  }
   return `${citation.source_type} · ${citation.citation_id}`;
+}
+
+function citationPreview(citation: AnswerViewCitation): string | null {
+  return "preview_text" in citation ? (citation.preview_text ?? null) : null;
 }
 </script>
 
@@ -34,7 +48,7 @@ function sourceLabel(citation: CitationItemV2): string {
     <ol v-if="citationBlock.display === 'numbered_list'" class="citation-list">
       <li v-for="citation in visibleCitations" :key="citation.citation_id">
         <strong>{{ sourceLabel(citation) }}</strong>
-        <p v-if="citation.preview_text">{{ citation.preview_text }}</p>
+        <p v-if="citationPreview(citation)">{{ citationPreview(citation) }}</p>
       </li>
     </ol>
     <div v-else class="citation-capsules">
@@ -42,7 +56,7 @@ function sourceLabel(citation: CitationItemV2): string {
         v-for="citation in visibleCitations"
         :key="citation.citation_id"
         type="button"
-        :title="citation.preview_text || sourceLabel(citation)"
+        :title="citationPreview(citation) || sourceLabel(citation)"
         :aria-label="`${sourceLabel(citation)}，查看引用预览`"
       >
         {{ sourceLabel(citation) }}

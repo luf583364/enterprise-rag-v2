@@ -86,13 +86,14 @@ def test_catalog_to_adapter_to_executor_produces_real_profile_observation() -> N
 
     assert len(executor.queries) == 1
     query = executor.queries[0]
+    catalog_item = build_oracle_sales_profile_query_catalog().resolve(ORACLE_SALES_PROFILE_QUERY_ID)
     assert query.query_id == ORACLE_SALES_PROFILE_QUERY_ID
     assert query.params == ()
     assert query.columns == list(ORACLE_SALES_PROFILE_RESULT_FIELDS)
     assert query.db_slot == "sales_db"
     assert query.result_limit == 1
-    assert query.timeout_ms > 0
-    assert query.byte_budget > 0
+    assert catalog_item.timeout_ms == query.timeout_ms == 5_000
+    assert catalog_item.byte_budget == query.byte_budget == 1_048_576
     normalized = f" {query.sql.upper()} "
     normalized_shape = " ".join(normalized.split())
     assert normalized.lstrip().startswith("SELECT ")

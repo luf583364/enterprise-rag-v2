@@ -3,7 +3,13 @@ import { computed } from "vue";
 
 import type { AnswerBlockV1, MetricGridBlockV1 } from "@shared/answer-view-model";
 
-const props = defineProps<{ block: AnswerBlockV1 }>();
+const props = withDefaults(
+  defineProps<{
+    block: AnswerBlockV1;
+    schemaVersion?: "answer-view-model.v1" | "answer-view-model.v2";
+  }>(),
+  { schemaVersion: "answer-view-model.v1" },
+);
 const metricBlock = computed(() =>
   props.block.kind === "metric_grid" ? (props.block as MetricGridBlockV1) : null,
 );
@@ -14,6 +20,10 @@ const trendLabel = {
   flat: "持平",
   unknown: "无趋势",
 } as const;
+
+function showSeparateUnit(unit: string | null | undefined): boolean {
+  return props.schemaVersion === "answer-view-model.v1" && Boolean(unit);
+}
 </script>
 
 <template>
@@ -30,7 +40,7 @@ const trendLabel = {
         <dt>{{ item.label }}</dt>
         <dd>
           <strong>{{ item.formatted_value }}</strong>
-          <span v-if="item.unit">{{ item.unit }}</span>
+          <span v-if="showSeparateUnit(item.unit)">{{ item.unit }}</span>
         </dd>
         <p :class="`trend-${item.trend}`">
           {{ trendLabel[item.trend] }}

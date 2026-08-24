@@ -78,3 +78,12 @@ class RoutingSqlExecutor:
         if cancellation_token is None:
             return executor.execute(query)
         return executor.execute(query, cancellation_token=cancellation_token)
+
+    def readonly_metadata_connection(self, db_slot: str):
+        executor = self._executors.get(db_slot)
+        if executor is None:
+            raise DatabaseSlotNotConfigured(db_slot)
+        factory = getattr(executor, "readonly_metadata_connection", None)
+        if not callable(factory):
+            raise DatabaseSlotNotConfigured(db_slot)
+        return factory()

@@ -52,6 +52,7 @@ from app.application.sse import chat_event_stream
 from app.core.config import Settings, get_settings
 from app.core.flags import require_flag
 from app.domain.agent_run.answer_view_model import AnswerViewModelV1
+from app.domain.agent_run.answer_view_model_v2 import AnswerViewModelV2
 from app.schemas.chat import ChatRequest, ChatResponse
 from app.domain.reporting.snapshot import ReportSnapshot
 from app.domain.identity.models import IdentityPrincipal
@@ -320,6 +321,11 @@ async def chat(
             "authorized_resource_routing_service",
             None,
         ),
+        governed_analytics_chat_primary=getattr(
+            container,
+            "governed_analytics_chat_primary",
+            None,
+        ),
     )
     if delivery_view is not None and settings.flags.delivery_view_sse_v1:
         events = delivery_view.wrap_stream(events)
@@ -335,14 +341,18 @@ async def chat(
 
 
 def _consume_delivery_view(
-    view_model: AnswerViewModelV1,
+    view_model: AnswerViewModelV1 | AnswerViewModelV2,
     *,
     delivery_view,
     settings: Settings,
     principal: IdentityPrincipal | None,
     role: str,
     container: Container,
-) -> AnswerViewModelV1:
+) -> AnswerViewModelV1 | AnswerViewModelV2:
+    if isinstance(view_model, AnswerViewModelV2):
+        if delivery_view is not None:
+            delivery_view.accept(view_model)
+        return view_model
     report_requested = any(item.kind == "report" for item in view_model.artifacts)
     if (
         not settings.flags.governed_report_narratives_v1

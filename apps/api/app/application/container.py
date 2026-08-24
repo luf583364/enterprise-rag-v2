@@ -996,6 +996,131 @@ class Container:
         self.sql_executor = build_sql_executor(
             settings, app_config, secret_provider=self.secret_provider
         )
+        self.governed_analytics_chat_primary = None
+        if settings.flags.sales_logistics_analytics_v1:
+            from app.application.analytics_data_profile_registry import (
+                FileSystemAnalyticsDataProfileRegistry,
+            )
+            from app.application.analytics_data_quality_gate_registry import (
+                FileSystemAnalyticsDataQualityGateRegistry,
+            )
+            from app.application.analytics_source_binding_registry import (
+                FileSystemAnalyticsSourceBindingRegistry,
+            )
+            from app.application.artifact_resolver import RequestScopedArtifactResolver
+            from app.application.claim_verifier_v2 import ClaimVerifierV2
+            from app.application.current_five_layer_runtime import CurrentFiveLayerRuntime
+            from app.application.current_orchestration_runtime import CurrentOrchestrationRuntime
+            from app.application.governed_analytics_chat_primary import (
+                GovernedAnalyticsChatPrimary,
+                request_catalog_for_execution_input,
+            )
+            from app.application.governed_analytics_five_layer_nodes_v4 import (
+                GovernedAnalyticsAnalysisNodeV4,
+                GovernedAnalyticsDeliveryNodeV4,
+                GovernedAnalyticsEvidenceNodeV4,
+                GovernedAnalyticsExecutionNodeV4,
+            )
+            from app.application.governed_analytics_tool_v2 import GovernedAnalyticsToolV2
+            from app.application.governed_sales_analysis import GovernedSalesAnalysisCoordinator
+            from app.application.governed_sales_artifact_codecs import (
+                governed_analytics_artifact_codecs,
+            )
+            from app.application.governed_sales_delivery import GovernedSalesDeliveryCoordinator
+            from app.application.lf_runtime_closure import (
+                ExactLfRuntimeClosureProvider,
+                LfOracleSchemaFingerprintPreflight,
+            )
+            from app.application.structural_analysis_strategy import StructuralAnalysisStrategy
+            from app.application.verified_snapshot_builder_v2 import VerifiedSnapshotBuilderV2
+            from app.domain.agent_run.analysis import AnalysisBudget
+            from app.domain.agent_run.delivery_v1 import DeliveryRequestV1
+
+            lf_root = Path(__file__).resolve().parents[2] / "data" / "analytics-runtime" / "lf-acceptance"
+            def _lf_readonly_connection(source_id):
+                factory = getattr(self.sql_executor, "readonly_metadata_connection", None)
+                if not callable(factory):
+                    raise RuntimeError("LF analytics requires configured read-only Oracle slots")
+                slot_by_source = {
+                    "sales_lf_2024_2025": "sales_db",
+                    "logistics_lf_2024_2025": "express_db",
+                }
+                try:
+                    slot_id = slot_by_source[source_id]
+                except KeyError as exc:
+                    raise RuntimeError("LF analytics source is not approved") from exc
+                return factory(slot_id)
+
+            preflight = LfOracleSchemaFingerprintPreflight(
+                readonly_connection_for_source=_lf_readonly_connection
+            )
+            closure_provider = ExactLfRuntimeClosureProvider(
+                profile_registry=FileSystemAnalyticsDataProfileRegistry(
+                    lf_root / "data-profiles"
+                ),
+                source_binding_registry=FileSystemAnalyticsSourceBindingRegistry(
+                    lf_root / "source-bindings"
+                ),
+                data_quality_gate_registry=FileSystemAnalyticsDataQualityGateRegistry(
+                    lf_root / "quality-gates"
+                ),
+                schema_preflight=preflight,
+            )
+            lf_tool = GovernedAnalyticsToolV2(
+                request_catalog_factory=request_catalog_for_execution_input,
+                executor=self.sql_executor,
+                runtime_closure_provider=closure_provider,
+            )
+            lf_orchestration = CurrentOrchestrationRuntime(
+                PlanExecutor([], tools_v2=[lf_tool])
+            )
+            lf_artifacts = RequestScopedArtifactResolver(
+                governed_analytics_artifact_codecs()
+            )
+            analysis_coordinator = GovernedSalesAnalysisCoordinator(
+                strategy=StructuralAnalysisStrategy(),
+                verifier=ClaimVerifierV2(),
+                snapshot_builder=VerifiedSnapshotBuilderV2(),
+            )
+
+            def _chat_delivery_request(state):
+                return DeliveryRequestV1(
+                    delivery_request_id=f"delivery-request:lf-chat:{state.agent_run_id}",
+                    request_ref=state.request_ref,
+                    surface="chat",
+                    format="view_model",
+                    detail_level="standard",
+                    locale="zh-CN",
+                    timezone="Asia/Shanghai",
+                    requested_at=state.updated_at,
+                )
+
+            current_lf_runtime = CurrentFiveLayerRuntime(
+                nodes=(),
+                artifacts=lf_artifacts,
+                nodes_v4=(
+                    GovernedAnalyticsExecutionNodeV4(runtime=lf_orchestration),
+                    GovernedAnalyticsEvidenceNodeV4(
+                        analysis_budget=AnalysisBudget(
+                            max_claims=24,
+                            max_comparison_cells=128,
+                            max_output_tokens=2_048,
+                            max_duration_ms=5_000,
+                        )
+                    ),
+                    GovernedAnalyticsAnalysisNodeV4(coordinator=analysis_coordinator),
+                    GovernedAnalyticsDeliveryNodeV4(
+                        coordinator=GovernedSalesDeliveryCoordinator(),
+                        delivery_request_factory=_chat_delivery_request,
+                    ),
+                ),
+                artifacts_v4=lf_artifacts,
+            )
+            self.governed_analytics_chat_primary = GovernedAnalyticsChatPrimary(
+                runtime=current_lf_runtime,
+                artifacts=lf_artifacts,
+                closure_provider=closure_provider,
+            )
         self.query_catalog = build_query_catalog(app_config)
         self.db_service = DbService(
             self.sql_executor,

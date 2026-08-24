@@ -22,11 +22,17 @@ from __future__ import annotations
 import json
 from datetime import datetime
 from enum import Enum
-from typing import Any, Literal
+from typing import Annotated, Any, Literal, TypeAlias
 
 from pydantic import BaseModel, Field, model_validator
 
 from app.domain.agent_run.answer_view_model import AnswerViewModelV1
+from app.domain.agent_run.answer_view_model_v2 import AnswerViewModelV2
+
+AnswerViewModel: TypeAlias = Annotated[
+    AnswerViewModelV1 | AnswerViewModelV2,
+    Field(discriminator="schema_version"),
+]
 
 
 class EventType(str, Enum):
@@ -194,7 +200,7 @@ class AnswerViewEvent(BaseModel):
     """Final governed Delivery projection; legacy answer text remains compatible."""
 
     type: Literal[EventType.answer_view] = EventType.answer_view
-    view_model: AnswerViewModelV1
+    view_model: AnswerViewModel
 
 
 class WarningEvent(BaseModel):

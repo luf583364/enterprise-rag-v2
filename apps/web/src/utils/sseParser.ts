@@ -161,15 +161,92 @@ function validateAnswerView(event: Extract<ChatEvent, { type: "answer_view" }>):
   const view = event.view_model;
   if (
     !view ||
-    view.schema_version !== "answer-view-model.v1" ||
     typeof view.request_id !== "string" ||
     !view.request_id ||
     typeof view.content_hash !== "string" ||
-    view.content_hash.length !== 64 ||
+    !/^[0-9a-f]{64}$/.test(view.content_hash) ||
     !Array.isArray(view.blocks) ||
     !Array.isArray(view.citations)
   ) {
     throw new SseContractError("Invalid answer view model");
+  }
+  if (view.schema_version === "answer-view-model.v1") {
+    return;
+  }
+  if (view.schema_version === "answer-view-model.v2") {
+    validateAnswerViewV2(view);
+    return;
+  }
+  throw new SseContractError("Unsupported answer view model version");
+}
+
+const V2_BLOCK_KINDS = new Set(["metric_grid", "data_table", "chart", "limitations", "citations"]);
+const DECIMAL_VALUE_TYPES = new Set(["decimal", "percentage", "currency"]);
+const TEXT_VALUE_TYPES = new Set(["string", "date", "datetime", "status"]);
+const DECIMAL_TEXT_PATTERN = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/;
+
+function validateAnswerViewV2(
+  view: Extract<ChatEvent, { type: "answer_view" }>["view_model"],
+): void {
+  if (view.schema_version !== "answer-view-model.v2") {
+    throw new SseContractError("Invalid AnswerViewModelV2 dispatch");
+  }
+  const planRef = view.delivery_plan_ref;
+  if (
+    !Number.isInteger(view.revision) ||
+    view.revision < 1 ||
+    !planRef ||
+    planRef.schema_version !== "versioned-artifact-ref.v1" ||
+    planRef.artifact_schema_version !== "delivery-plan.v2" ||
+    typeof planRef.artifact_hash !== "string" ||
+    !/^[0-9a-f]{64}$/.test(planRef.artifact_hash) ||
+    !Array.isArray(view.reason_codes) ||
+    !Array.isArray(view.artifacts) ||
+    !Array.isArray(view.capabilities) ||
+    view.blocks.length === 0 ||
+    view.blocks.some((block) => !V2_BLOCK_KINDS.has(block.kind)) ||
+    view.citations.some(
+      (citation) =>
+        citation.schema_version !== "evidence-safe-citation.v2" ||
+        citation.source_type !== "analytics",
+    )
+  ) {
+    throw new SseContractError("Invalid AnswerViewModelV2");
+  }
+
+  for (const block of view.blocks) {
+    if (block.kind === "metric_grid") {
+      for (const item of block.items) {
+        validateGovernedValue(item.value, item.value_type);
+      }
+    } else if (block.kind === "data_table") {
+      for (const row of block.rows) {
+        for (const cell of row.cells) {
+          validateGovernedValue(cell.value, cell.value_type);
+        }
+      }
+    } else if (block.kind === "chart") {
+      for (const series of block.series) {
+        for (const value of series.values) {
+          validateGovernedValue(value, series.value_type);
+        }
+      }
+    }
+  }
+}
+
+function validateGovernedValue(value: unknown, valueType: string): void {
+  const valid = DECIMAL_VALUE_TYPES.has(valueType)
+    ? typeof value === "string" && DECIMAL_TEXT_PATTERN.test(value)
+    : valueType === "integer"
+      ? typeof value === "number" && Number.isSafeInteger(value)
+      : valueType === "boolean"
+        ? typeof value === "boolean"
+        : TEXT_VALUE_TYPES.has(valueType)
+          ? typeof value === "string"
+          : false;
+  if (!valid) {
+    throw new SseContractError("Invalid exact AnswerViewModelV2 value");
   }
 }
 

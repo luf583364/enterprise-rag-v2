@@ -79,7 +79,31 @@ def main() -> int:
             {"month": str(month), "value": _decimal_text(value)}
             for month, value in rows
         ]
-    print(json.dumps({"fingerprints": fingerprints, "queries": results}, ensure_ascii=False))
+    with connection_for(LF_SALES_SOURCE_ID) as connection:
+        cursor = connection.cursor()
+        try:
+            cursor.execute(
+                _sales_amount_payable_mismatch_audit_sql(),
+                period_start=date(2025, 1, 1),
+                period_end_exclusive=date(2026, 1, 1),
+            )
+            mismatch_rows = cursor.fetchall()
+        finally:
+            cursor.close()
+    if len(mismatch_rows) != 1 or len(mismatch_rows[0]) != 1:
+        raise ValueError("LF amount/payable mismatch audit returned an invalid shape")
+    print(
+        json.dumps(
+            {
+                "fingerprints": fingerprints,
+                "queries": results,
+                "sales_amount_payable_mismatch_order_count": _decimal_text(
+                    mismatch_rows[0][0]
+                ),
+            },
+            ensure_ascii=False,
+        )
+    )
     return 0
 
 
@@ -87,6 +111,22 @@ def _decimal_text(value: object) -> str:
     if isinstance(value, bool) or not isinstance(value, (int, Decimal)):
         raise TypeError("LF aggregate value must be Decimal-compatible and never float")
     return format(Decimal(value), "f")
+
+
+def _sales_amount_payable_mismatch_audit_sql() -> str:
+    """Reuse the exact catalog grain/status/time closure for one aggregate audit."""
+
+    template = _LF_SALES_SQL_TEMPLATES["sales_amount_total_by_month"]
+    cte, _ = template.split("SELECT lf_month AS lf_month,", 1)
+    filter_start = template.index("    WHERE state_name IN")
+    filter_end = template.index("    GROUP BY TRUNC(order_date, 'MM')")
+    filters = template[filter_start:filter_end].strip()
+    return (
+        f"{cte}SELECT CAST(COUNT(*) AS NUMBER(38,0)) mismatch_order_count\n"
+        "FROM consistent_orders\n"
+        f"{filters}\n"
+        "  AND DECODE(total_amount, real_total_price, 1, 0) = 0"
+    )
 
 
 if __name__ == "__main__":

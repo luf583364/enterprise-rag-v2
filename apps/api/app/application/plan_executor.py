@@ -19,6 +19,9 @@ from app.application.agent_tools import (
     ToolResultEnvelope,
 )
 from app.application.execution_control_context import ExecutionScopeViolation
+from app.application.governed_analytics_execution_input_v2 import (
+    GovernedAnalyticsExecutionInputV2,
+)
 from app.domain.agent_run.budget import (
     BudgetExceededError,
     ExecutionBudgetController,
@@ -484,7 +487,7 @@ class PlanExecutor:
                 started_at,
                 self._clock,
             )
-        except Exception:
+        except Exception as exc:
             if cancellation.is_cancelled:
                 reason_code = cancellation.reason_code or "EXECUTION_CANCELLED"
                 budget.cancel(reason_code)
@@ -495,8 +498,11 @@ class PlanExecutor:
                     started_at,
                     self._clock,
                 )
+            safe_code = getattr(exc, "code", "TOOL_EXECUTION_FAILED")
+            if not isinstance(safe_code, str) or not safe_code.startswith("GOVERNED_"):
+                safe_code = "TOOL_EXECUTION_FAILED"
             return mode.with_duration(
-                mode.failed(node, "TOOL_EXECUTION_FAILED"),
+                mode.failed(node, safe_code),
                 started_ms,
                 self._monotonic_ms,
                 started_at,
@@ -686,10 +692,17 @@ class _V2ExecutionMode:
             superstep=self.superstep,
         )
         expected_idempotency_key = f"{self.batch_idempotency_key}:{node.node_id}:attempt-1"
+        typed_input = self.node_inputs[node.node_id]
+        expected_subject_refs = (
+            typed_input.analysis_directive.subject_refs
+            if isinstance(typed_input, GovernedAnalyticsExecutionInputV2)
+            else None
+        )
         expected_requirements = _expected_requirement_bindings(
             node,
             self.context.control.plan,
             self.context,
+            subject_refs=expected_subject_refs,
         )
         proof = accepted.policy_proof
         scope_ref = binding.scope_grant_ref
@@ -895,12 +908,18 @@ def _expected_requirement_bindings(
     node: ExecutionNode,
     plan: ExecutionPlan,
     context: _SchedulerToolExecutionContext,
+    *,
+    subject_refs: tuple[str, ...] | None = None,
 ) -> tuple[RequirementBinding, ...]:
     return tuple(
         RequirementBinding(
             requirement_id=requirement_id,
             evidence_kind=plan.requirement_types.get(requirement_id, "unspecified"),
-            subject_refs=tuple(node.entity_refs or context.entity_refs),
+            subject_refs=(
+                subject_refs
+                if subject_refs is not None
+                else tuple(node.entity_refs or context.entity_refs)
+            ),
         )
         for requirement_id in node.requirement_ids
     )

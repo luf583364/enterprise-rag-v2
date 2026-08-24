@@ -128,6 +128,12 @@ _PERSIST_DELIVERY_ONLY = frozenset({"persist_delivery"})
 _EMIT_DELIVERY_ONLY = frozenset({"emit_delivery"})
 
 
+def context_packet_artifact_revision(message_store_revision: int) -> int:
+    """Map a zero-based conversation revision to a one-based Artifact revision."""
+
+    return max(1, message_store_revision)
+
+
 def governed_analytics_artifact_codecs() -> tuple[VersionedModelArtifactCodec, ...]:
     """Return the single fixed registry for governed analytics artifacts."""
 
@@ -175,7 +181,9 @@ def governed_analytics_artifact_codecs() -> tuple[VersionedModelArtifactCodec, .
             ref_type=VersionedArtifactRefV1,
             ref_builder=lambda value, _access: _base_ref(value.to_ref()),
             producer_stages=_EXECUTION_ONLY,
-            consumer_stages=frozenset({"execution", "analysis", "delivery"}),
+            consumer_stages=frozenset(
+                {"execution", "evidence", "analysis", "delivery"}
+            ),
         ),
         VersionedModelArtifactCodec(
             artifact_kind=EXECUTION_PLAN_ARTIFACT_KIND,
@@ -306,7 +314,9 @@ def governed_analytics_artifact_codecs() -> tuple[VersionedModelArtifactCodec, .
             ref_type=VersionedArtifactRefV1,
             ref_builder=lambda value, _access: _base_ref(value.to_ref()),
             producer_stages=_DELIVERY_ONLY,
-            consumer_stages=_EFFECTS,
+            # Ordinary Chat consumes the already-produced view in Delivery
+            # and stops before either persistence or a new transport effect.
+            consumer_stages=_DELIVERY_AND_EFFECTS,
         ),
         VersionedModelArtifactCodec(
             artifact_kind=REPORT_SNAPSHOT_ARTIFACT_KIND,
@@ -356,7 +366,13 @@ def _query_envelope_ref(
         value.request_context.request_id != request.request_id
         or value.request_context.trace_id != request.trace_id
         or value.actor_context.actor_id != request.actor_id
-        or value.workspace_preference != request.workspace
+        # ``auto`` is a client preference, not an execution authority. Query
+        # Routing resolves it to the grant/request workspace before this
+        # artifact is admitted. Explicit client workspaces must still match.
+        or (
+            value.workspace_preference != "auto"
+            and value.workspace_preference != request.workspace
+        )
     ):
         raise ArtifactAccessDenied("QueryEnvelope authority binding mismatch")
     artifact_hash = canonical_sha256(value)
@@ -383,7 +399,13 @@ def _context_packet_ref(
     return _canonical_ref(
         artifact_id=value.context_packet_id,
         schema_version=CONTEXT_PACKET_V1_SCHEMA_VERSION,
-        revision=access.request_ref.context_packet_revision,
+        # Message-store revision is zero on a conversation's first turn, while
+        # versioned Artifact refs are one-based. The request keeps the exact
+        # store revision; only the immutable ContextPacket artifact revision is
+        # normalized to its first published revision.
+        revision=context_packet_artifact_revision(
+            access.request_ref.context_packet_revision
+        ),
         value=value,
     )
 
@@ -399,7 +421,8 @@ def _route_plan_ref(
         or route_request.trace_id != request.trace_id
         or route_request.query_envelope_hash != request.query_envelope_hash
         or route_request.context_packet_id != request.context_packet_id
-        or route_request.context_packet_revision != request.context_packet_revision
+        or context_packet_artifact_revision(route_request.context_packet_revision)
+        != request.context_packet_revision
     ):
         raise ArtifactAccessDenied("RoutePlan request binding mismatch")
     route_grant = value.scope.authorized_scope_grant_ref
@@ -543,6 +566,7 @@ __all__ = [
     "REPORT_SNAPSHOT_ARTIFACT_KIND",
     "ROUTE_PLAN_ARTIFACT_KIND",
     "VERIFIED_SNAPSHOT_ARTIFACT_KIND",
+    "context_packet_artifact_revision",
     "governed_analytics_artifact_codecs",
     "governed_sales_artifact_codecs",
 ]

@@ -1,7 +1,7 @@
 // SSE event contract — FROZEN 2026-06-26. Canonical source; keep in lockstep
 // with apps/api/app/schemas/events.py (iron law #10: no silent contract change).
 // Event name decided: `answer_delta` (not `delta`).
-import type { AnswerViewModelV1 } from "./answer-view-model";
+import type { AnswerViewModel } from "./answer-view-model";
 
 export type EventType =
   | "start"
@@ -129,7 +129,7 @@ export interface CitationsEvent {
 }
 export interface AnswerViewEvent {
   type: "answer_view";
-  view_model: AnswerViewModelV1;
+  view_model: AnswerViewModel;
 }
 export interface WarningEvent {
   type: "warning";

@@ -432,7 +432,13 @@ def test_p0_catalog_compile_and_oracle_execution_close_dates_shape_and_fields() 
     assert query.timeout_ms == catalog.resolve_analytics(query.query_id).budget.timeout_ms
     assert query.byte_budget == catalog.resolve_analytics(query.query_id).budget.byte_budget
     assert query.sql.count("TO_DATE(%s, 'YYYY-MM-DD')") == 2
-    assert catalog.resolve_analytics(query.query_id).dimension_ids == ("sales_month",)
+    item = catalog.resolve_analytics(query.query_id)
+    assert item.dimension_ids == ("sales_month",)
+    assert tuple(query.columns) == catalog.execution_result_aliases(query.query_id)
+    assert tuple(query.allowed_fields) == tuple(query.columns)
+    assert tuple(query.columns) != item.result_fields
+    assert all(len(value.encode("ascii")) <= 30 for value in query.columns)
+    assert "locked_sales_actual_payable_total" not in query.sql
 
     columns = tuple(field.upper() for field in query.columns)
     connection = _Connection(_Result((("2022-06", 2, 100, 90, 1, 50, 45),), columns=columns))
@@ -444,6 +450,8 @@ def test_p0_catalog_compile_and_oracle_execution_close_dates_shape_and_fields() 
     assert "DISSUSER.OR_ORDER" in executed_sql
     assert "TO_DATE(:p0, 'YYYY-MM-DD')" in executed_sql
     assert "TO_DATE(:p1, 'YYYY-MM-DD')" in executed_sql
+    assert "WHERE ROWNUM <= 120" in executed_sql
+    assert "FETCH FIRST" not in executed_sql
     assert executed_params == {"p0": "2022-06-01", "p1": "2022-07-01"}
 
 
@@ -468,6 +476,7 @@ def test_p0_compile_and_executor_reject_extra_missing_forged_or_unsafe_inputs() 
     for forged in (
         query.model_copy(update={"sql": query.sql.replace("DISSUSER.OR_ORDER", "EVIL.SECRET")}),
         query.model_copy(update={"columns": [*query.columns, "PHONE"]}),
+        query.model_copy(update={"columns": list(reversed(query.columns))}),
         query.model_copy(update={"sql": query.sql.replace("%s", ":period_start", 1)}),
         query.model_copy(update={"params": ("2022-99-99", "2022-07-01")}),
         query.model_copy(update={"query_id": "analytics.unregistered.v1"}),
@@ -477,3 +486,14 @@ def test_p0_compile_and_executor_reject_extra_missing_forged_or_unsafe_inputs() 
         with pytest.raises(SqlExecutionError) as caught:
             _executor(_Connection(), catalog=catalog).execute(forged)
         assert caught.value.code == "oracle_catalog_rejected"
+
+    for actual_columns in (
+        tuple(reversed(query.columns)),
+        tuple(query.columns[:-1]),
+        (*query.columns[:-1], "UNKNOWN_ALIAS"),
+        (*query.columns[:-1], query.columns[0]),
+    ):
+        result = _Result((tuple(range(len(actual_columns))),), columns=actual_columns)
+        with pytest.raises(SqlExecutionError) as caught:
+            _executor(_Connection(result), catalog=catalog, timeout=20).execute(query)
+        assert caught.value.code == "oracle_field_not_allowed"

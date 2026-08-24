@@ -96,3 +96,25 @@ def test_committed_smoke_registry_binds_only_owner_approved_local_kb() -> None:
     assert source is not None
     assert source.knowledge_base_ids == {"kb_default", "pdf"}
     assert "kb1" not in source.knowledge_base_ids
+
+
+def test_committed_smoke_registry_enables_only_exact_lf_analytics_sources() -> None:
+    config_dir = Path(__file__).resolve().parents[2] / "config"
+    registry = AgentRunRegistry.from_yaml(config_dir / "agent_run_registry.smoke.yaml")
+
+    enabled_analytics = {
+        source.source_id for source in registry.enabled_sources("analytics")
+    }
+
+    assert enabled_analytics == {
+        "sales_lf_2024_2025",
+        "logistics_lf_2024_2025",
+    }
+    assert registry.enabled_source("sales_smoke") is None
+
+
+def test_example_registry_keeps_lf_analytics_sources_default_off() -> None:
+    config_dir = Path(__file__).resolve().parents[2] / "config"
+    registry = AgentRunRegistry.from_yaml(config_dir / "agent_run_registry.example.yaml")
+
+    assert registry.enabled_sources("analytics") == ()

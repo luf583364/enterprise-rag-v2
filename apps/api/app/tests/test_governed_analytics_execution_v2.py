@@ -8,6 +8,11 @@ import app.application.lf_runtime_closure as runtime_module
 from app.application.governed_analytics_execution_v2 import (
     compile_governed_lf_analytics_execution_v2,
 )
+from app.application.execution_control_context import (
+    bind_execution_plan_v2,
+    build_execution_control_context_v2,
+)
+from app.domain.agent_run.execution_result import RequestRef
 from app.application.lf_runtime_closure import ResolvedLfRuntimeClosure
 from app.domain.agent_run.governed_analytics_policy import (
     ResolvedGovernedAnalyticsPoliciesV1,
@@ -224,3 +229,83 @@ def test_compiler_rejects_unknown_query_and_partial_month(
     kwargs["query_id"] = "caller_sql"
     with pytest.raises(ValueError, match="five fixed"):
         compile_governed_lf_analytics_execution_v2(**kwargs)
+
+
+def test_execution_control_accepts_only_the_exact_lf_logical_policy_refs(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    query_id = LF_ACCEPTANCE_QUERY_IDS[0]
+    catalog, closure, grant, directive, runtime, row_refs, field_refs, policies = _fixture(
+        monkeypatch, query_id
+    )
+    execution_input, plan = compile_governed_lf_analytics_execution_v2(
+        execution_input_id=f"input:{query_id}:control",
+        catalog=catalog,
+        query_id=query_id,
+        closure=closure,
+        grant=grant,
+        query_envelope_ref=_ref(grant.request_id, QUERY_ENVELOPE_SCHEMA_VERSION, "c"),
+        route_plan_ref=_ref(f"route:{query_id}", ROUTE_PLAN_SCHEMA_VERSION, "d"),
+        directive=directive,
+        runtime_lineage=runtime,
+        row_policy_refs=row_refs,
+        field_policy_refs=field_refs,
+        resolved_policies=policies,
+        period_start=date(2025, 1, 1),
+        period_end_exclusive=date(2025, 3, 1),
+    )
+    request_ref = RequestRef(
+        request_id=grant.request_id,
+        trace_id=grant.trace_id,
+        agent_run_id="run:lf-control",
+        actor_id=grant.actor_id,
+        workspace=grant.workspace,
+        query_envelope_hash="c" * 64,
+        context_packet_id="context:lf-control",
+        context_packet_revision=1,
+    )
+    binding = bind_execution_plan_v2(
+        plan,
+        binding_id="binding:lf-control",
+        grant=grant,
+        request_ref=request_ref,
+        runtime_ref=runtime,
+        query_spec=execution_input.query_spec,
+        data_profiles=(closure.data_profile,),
+        source_bindings=(closure.source_binding,),
+        row_policies=row_refs,
+        field_policies=field_refs,
+        route_plan_id="route:lf-control",
+        route_plan_revision=1,
+        route_plan_hash="d" * 64,
+    )
+    context = build_execution_control_context_v2(
+        plan,
+        context_id="control:lf-control",
+        binding=binding,
+        grant=grant,
+        query_spec=execution_input.query_spec,
+        data_profiles=(closure.data_profile,),
+        source_bindings=(closure.source_binding,),
+        row_policies=row_refs,
+        field_policies=field_refs,
+        validated_at=grant.issued_at,
+    )
+
+    assert context.binding.row_policy_refs == row_refs
+    with pytest.raises(ValueError, match="row-policy"):
+        bind_execution_plan_v2(
+            plan,
+            binding_id="binding:lf-invalid",
+            grant=grant,
+            request_ref=request_ref,
+            runtime_ref=runtime,
+            query_spec=execution_input.query_spec,
+            data_profiles=(closure.data_profile,),
+            source_bindings=(closure.source_binding,),
+            row_policies=(row_refs[0].model_copy(update={"artifact_schema_version": "wrong.v1"}),),
+            field_policies=field_refs,
+            route_plan_id="route:lf-control",
+            route_plan_revision=1,
+            route_plan_hash="d" * 64,
+        )

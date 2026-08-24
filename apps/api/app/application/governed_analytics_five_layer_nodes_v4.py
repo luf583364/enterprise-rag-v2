@@ -8,7 +8,7 @@ this module.
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from datetime import date, timedelta
 
 from app.application.agent_tools import ToolExecutionContextV2
@@ -314,13 +314,33 @@ class GovernedAnalyticsAnalysisNodeV4:
 class GovernedAnalyticsDeliveryNodeV4:
     node_id = "delivery"
 
-    def __init__(self, *, coordinator: GovernedSalesDeliveryCoordinator, delivery_request: DeliveryRequestV1) -> None:
+    def __init__(
+        self,
+        *,
+        coordinator: GovernedSalesDeliveryCoordinator,
+        delivery_request: DeliveryRequestV1 | None = None,
+        delivery_request_factory: Callable[[AgentRunStateV4], DeliveryRequestV1]
+        | None = None,
+    ) -> None:
+        if (delivery_request is None) == (delivery_request_factory is None):
+            raise ValueError("Delivery node requires exactly one request source")
         self._coordinator = coordinator
-        self._delivery_request = DeliveryRequestV1.model_validate(delivery_request.model_dump())
+        self._delivery_request = (
+            DeliveryRequestV1.model_validate(delivery_request.model_dump())
+            if delivery_request is not None
+            else None
+        )
+        self._delivery_request_factory = delivery_request_factory
 
     async def run(self, state, artifacts, *, cancellation) -> AgentRunStatePatchV4:
         del cancellation
-        if self._delivery_request.request_ref != state.request_ref:
+        delivery_request = (
+            self._delivery_request
+            if self._delivery_request is not None
+            else self._delivery_request_factory(state)
+        )
+        delivery_request = DeliveryRequestV1.model_validate(delivery_request.model_dump())
+        if delivery_request.request_ref != state.request_ref:
             raise ValueError("Delivery request does not match the AgentRun request")
         if state.lifecycle in {"analysis_ready", "analysis_ready_limited"}:
             limited = state.lifecycle == "analysis_ready_limited"
@@ -343,10 +363,10 @@ class GovernedAnalyticsDeliveryNodeV4:
         directive = _resolve(
             artifacts, state.analysis_directive_ref, ANALYSIS_DIRECTIVE_ARTIFACT_KIND, AnalysisDirectiveV2
         )
-        frozen_at = max(state.updated_at, output.produced_at, self._delivery_request.requested_at)
+        frozen_at = max(state.updated_at, output.produced_at, delivery_request.requested_at)
         result, answer, report = self._coordinator.deliver(
             output,
-            delivery_request=self._delivery_request,
+            delivery_request=delivery_request,
             citation_catalog=catalog,
             analysis_directive=directive,
             frozen_at=frozen_at,

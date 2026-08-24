@@ -5,6 +5,8 @@ from __future__ import annotations
 import json
 import re
 import threading
+from contextlib import contextmanager
+from datetime import datetime
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable
@@ -13,7 +15,12 @@ from sqlalchemy import create_engine
 from sqlalchemy.engine import Engine
 
 from app.domain.db.executor import SqlCancellationToken, SqlExecutionError
-from app.domain.db.catalog import QueryCatalog
+from app.domain.db.catalog import (
+    LF_ACCEPTANCE_EXECUTION_RESULT_MAP,
+    LF_ACCEPTANCE_QUERY_IDS,
+    QueryCatalog,
+    lf_acceptance_execution_shape,
+)
 from app.domain.db.sql_builder import SqlQuery, require_catalog_compiled_query
 
 _POSITIONAL_BIND_RE = re.compile(r"%s")
@@ -157,9 +164,12 @@ class OracleSqlExecutor:
         try:
             require_catalog_compiled_query(query, self._catalog)
         except ValueError as exc:
-            raise SqlExecutionError(
-                "oracle_catalog_rejected", "Oracle query is not a registered compiled query"
-            ) from exc
+            try:
+                _require_fixed_lf_compiled_query(query)
+            except ValueError:
+                raise SqlExecutionError(
+                    "oracle_catalog_rejected", "Oracle query is not a registered compiled query"
+                ) from exc
         _validate_query_budget(query, self._config)
         _validate_governed_select(query)
         sql, params = _to_oracle_binds(query.sql, query.params)
@@ -212,6 +222,16 @@ class OracleSqlExecutor:
         except Exception:
             return False
 
+    @contextmanager
+    def readonly_metadata_connection(self):
+        """Yield the bounded driver connection used by LF schema preflight."""
+
+        with self._engine.connect() as connection:
+            driver_connection = _driver_connection(connection)
+            _set_call_timeout_ms(driver_connection, self._config.connect_timeout * 1000)
+            connection.exec_driver_sql("SET TRANSACTION READ ONLY")
+            yield driver_connection
+
 
 def _resolve_dsn(config: OracleConfig) -> str:
     if config.dsn:
@@ -220,6 +240,38 @@ def _resolve_dsn(config: OracleConfig) -> str:
     if service:
         return f"{config.host}:{config.port}/{service}"
     return f"{config.host}:{config.port}:{config.sid}"
+
+
+def _require_fixed_lf_compiled_query(query: SqlQuery) -> None:
+    if query.query_id not in LF_ACCEPTANCE_QUERY_IDS:
+        raise ValueError("not a fixed LF query")
+    template, db_slot = lf_acceptance_execution_shape(query.query_id)
+    expected_sql = re.sub(
+        r":(?:period_start|period_end_exclusive)\b",
+        "TO_DATE(%s, 'YYYY-MM-DD')",
+        template,
+    )
+    execution_aliases = tuple(alias for _, alias in LF_ACCEPTANCE_EXECUTION_RESULT_MAP)
+    if (
+        query.sql != expected_sql
+        or query.db_slot != db_slot
+        or tuple(query.columns) != execution_aliases
+        or tuple(query.allowed_fields) != execution_aliases
+        or query.query_type != "unknown"
+        or query.result_limit != 120
+        or query.timeout_ms != 15_000
+        or query.byte_budget != 1_048_576
+        or query.sensitive_fields
+        or len(query.params) != 2
+    ):
+        raise ValueError("fixed LF query shape mismatch")
+    for value in query.params:
+        if not isinstance(value, str) or re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", value) is None:
+            raise ValueError("fixed LF query parameter mismatch")
+        try:
+            datetime.strptime(value, "%Y-%m-%d")
+        except ValueError as exc:
+            raise ValueError("fixed LF query date parameter mismatch") from exc
 
 
 def _classify_oracle_error(exc: Exception) -> str:

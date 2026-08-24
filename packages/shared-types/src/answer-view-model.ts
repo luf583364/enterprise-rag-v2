@@ -32,7 +32,12 @@ export interface SummaryBlockV1 extends BaseAnswerBlockV1 {
 export interface KeyFindingItemV1 {
   finding_id: string;
   text: string;
-  statement_kind: "fact" | "calculation" | "comparison" | "inference" | "recommendation";
+  statement_kind:
+    | "fact"
+    | "calculation"
+    | "comparison"
+    | "inference"
+    | "recommendation";
   claim_id: string;
   citation_ids: string[];
   evidence_ids: string[];
@@ -207,3 +212,110 @@ export interface AnswerViewModelV1 {
   created_at: string;
   content_hash: string;
 }
+
+/**
+ * Exact scalar types carried by AnswerViewModelV2. Decimal-like values are
+ * serialized by the backend as strings; consumers must not coerce them to
+ * JavaScript numbers for authoritative storage or re-serialization.
+ */
+export type DataValueTypeV2 =
+  | "string"
+  | "integer"
+  | "decimal"
+  | "percentage"
+  | "currency"
+  | "date"
+  | "datetime"
+  | "boolean"
+  | "status";
+
+export type GovernedPresentationValueV2 = string | number | boolean | null;
+
+export interface MetricItemV2 extends Omit<MetricItemV1, "value"> {
+  value_type: DataValueTypeV2;
+  value: GovernedPresentationValueV2;
+}
+
+export interface MetricGridBlockV2 extends Omit<MetricGridBlockV1, "items"> {
+  items: MetricItemV2[];
+}
+
+export interface DataTableCellV2 extends Omit<DataTableCellV1, "value"> {
+  value_type: DataValueTypeV2;
+  value: GovernedPresentationValueV2;
+}
+
+export interface DataTableRowV2 extends Omit<DataTableRowV1, "cells"> {
+  cells: DataTableCellV2[];
+}
+
+export interface DataTableBlockV2 extends Omit<DataTableBlockV1, "rows"> {
+  rows: DataTableRowV2[];
+}
+
+export interface ChartSeriesV2 extends Omit<ChartSeriesV1, "values"> {
+  value_type: DataValueTypeV2;
+  values: GovernedPresentationValueV2[];
+}
+
+export interface ChartBlockV2 extends Omit<ChartBlockV1, "series"> {
+  series: ChartSeriesV2[];
+}
+
+export type AnswerBlockV2 =
+  | SummaryBlockV1
+  | KeyFindingsBlockV1
+  | MetricGridBlockV2
+  | DataTableBlockV2
+  | ChartBlockV2
+  | LimitationsBlockV1
+  | CitationsBlockV1
+  | ArtifactBlockV1
+  | ActionsBlockV1
+  | RefusalBlockV1;
+
+export interface VersionedArtifactRefV1 {
+  schema_version: "versioned-artifact-ref.v1";
+  artifact_id: string;
+  artifact_schema_version: string;
+  revision: number;
+  artifact_hash: string;
+}
+
+export interface DeliveryPlanRefV2 extends VersionedArtifactRefV1 {
+  artifact_schema_version: "delivery-plan.v2";
+}
+
+export interface EvidenceSafeCitationV2 {
+  schema_version: "evidence-safe-citation.v2";
+  citation_id: string;
+  evidence_id: string;
+  source_type: "analytics";
+  source_label_key:
+    | "sales_order_analytics"
+    | "sales_order_item_analytics"
+    | "logistics_shipment_analytics"
+    | "order_shipment_bridge_analytics";
+}
+
+export interface AnswerViewModelV2 {
+  schema_version: "answer-view-model.v2";
+  view_model_id: string;
+  revision: number;
+  delivery_plan_ref: DeliveryPlanRefV2;
+  request_id: string;
+  trace_id: string;
+  status: "ready" | "partial" | "refused" | "failed";
+  locale: string;
+  timezone: string;
+  data_as_of?: string | null;
+  blocks: AnswerBlockV2[];
+  citations: EvidenceSafeCitationV2[];
+  artifacts: ArtifactDescriptorV1[];
+  capabilities: DeliveryCapabilityV1[];
+  reason_codes: string[];
+  created_at: string;
+  content_hash: string;
+}
+
+export type AnswerViewModel = AnswerViewModelV1 | AnswerViewModelV2;

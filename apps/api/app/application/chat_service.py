@@ -53,6 +53,7 @@ from app.core.app_config import get_app_config
 from app.core.config import get_settings
 from app.domain.agent_run.models import AgentRunEnvelope, ContextPacket
 from app.domain.agent_run.answer_view_model import AnswerViewModelV1
+from app.domain.agent_run.answer_view_model_v2 import AnswerViewModelV2
 from app.domain.context.decomposer import QuestionDecomposer, looks_multi_question
 from app.domain.context.agent import ConversationQueryAgent
 from app.domain.context.history_executor import ConversationHistoryExecutor
@@ -276,9 +277,10 @@ async def run_chat_stream(
     route_plan_service: RoutePlanService | None = None,
     legacy_execution_intent_adapter: LegacyExecutionIntentAdapter | None = None,
     document_rag_primary_runtime: DocumentRagPrimaryRuntime | None = None,
-    delivery_view_consumer: Callable[[AnswerViewModelV1], None] | None = None,
+    delivery_view_consumer: Callable[[AnswerViewModelV1 | AnswerViewModelV2], None] | None = None,
     delivery_view_attempted: Callable[[], None] | None = None,
     authorized_resource_routing_service: AuthorizedResourceRoutingService | None = None,
+    governed_analytics_chat_primary: Any | None = None,
 ) -> AsyncIterator[BaseModel]:
     request_started = time.monotonic()
     envelope_request_id = (
@@ -458,7 +460,9 @@ async def run_chat_stream(
             finally:
                 route_plan_latency_ms = int((time.monotonic() - route_plan_started) * 1000)
 
-        if legacy_execution_intent_adapter is not None:
+        if legacy_execution_intent_adapter is not None and not (
+            _sales_logistics_primary_interlock_required(route_planning)
+        ):
             if (
                 route_planning is None
                 or route_planning.status != "planned"
@@ -641,10 +645,82 @@ async def run_chat_stream(
             return
 
     execution_role = execution_intent.role if execution_intent is not None else role
-    if (execution_intent is not None and execution_intent.route == "business") or (
-        execution_intent is None and request.workspace_mode == "business"
+    governed_lf_request = _sales_logistics_primary_interlock_required(route_planning)
+    if governed_lf_request or (
+        (execution_intent is not None and execution_intent.route == "business")
+        or (execution_intent is None and request.workspace_mode == "business")
     ):
-        if _sales_logistics_primary_interlock_required(route_planning):
+        if governed_lf_request:
+            if (
+                governed_analytics_chat_primary is not None
+                and query_envelope is not None
+                and shared_packet is not None
+                and route_planning is not None
+                and route_planning.status == "planned"
+                and route_planning.plan is not None
+                and route_planning.grant is not None
+                and delivery_view_consumer is not None
+            ):
+                try:
+                    if delivery_view_attempted is not None:
+                        delivery_view_attempted()
+                    answer_view = await governed_analytics_chat_primary.run(
+                        query_envelope=query_envelope,
+                        context_packet=shared_packet,
+                        route_plan=route_planning.plan,
+                        grant=route_planning.grant,
+                    )
+                    # The LF primary still uses the existing /api/chat SSE
+                    # contract.  Its authoritative AnswerView is computed
+                    # before emission, but `start` must remain the first wire
+                    # event so ordinary clients can accept the stream.
+                    yield StartEvent(
+                        request_id=request_id,
+                        session_id=request.session_id,
+                        timestamp=datetime.now(timezone.utc).isoformat(),
+                    )
+                    yield ContextEvent(
+                        dialogue_act="new_question",
+                        standalone_query=shared_packet.effective_query,
+                        inherits_previous_turn=False,
+                    )
+                    yield RouteEvent(
+                        route="db",
+                        reason="governed_lf_analytics",
+                        flags={"governed_analytics": True},
+                    )
+                    delivery_view_consumer(answer_view)
+                    yield CitationsEvent(items=[])
+                    yield DoneEvent(
+                        request_id=request_id,
+                        latency_ms=int((time.monotonic() - request_started) * 1000),
+                    )
+                    return
+                except Exception as exc:
+                    logger.exception(
+                        "governed LF analytics primary failed",
+                        extra={"request_id": request_id},
+                    )
+                    reason = getattr(exc, "code", "GOVERNED_LF_ANALYTICS_PRIMARY_FAILED")
+                    async for event in _route_plan_terminal_events(
+                        request=request,
+                        request_id=request_id,
+                        started=request_started,
+                        disposition="reject",
+                        message="受治理销售物流分析暂时无法完成，且不会回退到旧数据源。",
+                        reason=str(reason),
+                        sink=sink,
+                        badcase_store=badcase_store,
+                        release_id=release_id,
+                        terminal_stage="execution",
+                        authorization_outcome=route_planning.grant.scope_outcome,
+                        workspace_trace_id=(
+                            str(request.routing_trace_id) if request.routing_trace_id else None
+                        ),
+                        additional_reason_codes=("GOVERNED_SALES_LEGACY_FALLBACK_BLOCKED",),
+                    ):
+                        yield event
+                    return
             async for event in _route_plan_terminal_events(
                 request=request,
                 request_id=request_id,

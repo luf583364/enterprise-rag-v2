@@ -10,8 +10,7 @@ from collections.abc import AsyncIterator
 
 from pydantic import BaseModel
 
-from app.domain.agent_run.answer_view_model import AnswerViewModelV1
-from app.schemas.events import AnswerViewEvent, DoneEvent, WarningEvent
+from app.schemas.events import AnswerViewEvent, AnswerViewModel, DoneEvent, WarningEvent
 
 
 class DeliveryViewConflict(RuntimeError):
@@ -21,14 +20,14 @@ class DeliveryViewConflict(RuntimeError):
 class DeliveryViewCollectorV1:
     def __init__(self, expected_request_id: str) -> None:
         self._expected_request_id = expected_request_id
-        self._view_model: AnswerViewModelV1 | None = None
+        self._view_model: AnswerViewModel | None = None
         self._attempted = False
         self._conflict_reason: str | None = None
 
     def mark_attempted(self) -> None:
         self._attempted = True
 
-    def accept(self, view_model: AnswerViewModelV1) -> None:
+    def accept(self, view_model: AnswerViewModel) -> None:
         self._attempted = True
         if view_model.request_id != self._expected_request_id:
             self._conflict_reason = "answer view request_id does not match the stream"

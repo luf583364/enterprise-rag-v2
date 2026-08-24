@@ -10,6 +10,7 @@ from typing import Annotated, Any, Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.domain.agent_run.answer_view_model import AnswerViewModelV1
+from app.domain.agent_run.answer_view_model_v2 import AnswerViewModelV2
 
 SessionType = Literal["dialogue", "qa"]
 
@@ -54,7 +55,10 @@ class MessageStructuredResultV2DTO(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     version: Literal["message-structured-result.v2"]
-    answer_view_model: AnswerViewModelV1
+    answer_view_model: Annotated[
+        AnswerViewModelV1 | AnswerViewModelV2,
+        Field(discriminator="schema_version"),
+    ]
 
 
 MessageStructuredResultDTO = Annotated[

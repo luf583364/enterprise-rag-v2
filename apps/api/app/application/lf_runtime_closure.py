@@ -451,6 +451,13 @@ def _policy_for_query(query_id: str) -> _LfRuntimeSourcePolicy:
     return matches[0]
 
 
+def lf_runtime_versions_for_query(query_id: str) -> tuple[str, str]:
+    """Return the exact published profile/binding versions for one fixed query."""
+
+    policy = _policy_for_query(query_id)
+    return policy.profile_version, policy.binding_version
+
+
 def _require_scope(
     grant: AuthorizedScopeGrant,
     *,

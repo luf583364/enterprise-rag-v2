@@ -16,9 +16,18 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from app.application.authorized_scope_service import AuthorizedScopeService
+from app.application.lf_analytics_request import (
+    LfAnalyticsRequestRejected,
+    select_lf_analytics_request,
+)
+from app.application.lf_runtime_closure import lf_runtime_versions_for_query
 from app.domain.agent_run.models import ContextPacket
 from app.domain.agent_run.registry import AgentRunRegistry
-from app.domain.agent_run.resolver import DeterministicResolver, ResolvedUnderstanding
+from app.domain.agent_run.resolver import (
+    DeterministicResolver,
+    ResolvedUnderstanding,
+    SourceBindingReference,
+)
 from app.domain.agent_run.understanding import (
     DeliverableSpec,
     GoalUnderstandingCandidate,
@@ -196,7 +205,22 @@ class GoalRoutingService:
             packet=packet,
             envelope=envelope,
         )
+        try:
+            lf_selection = select_lf_analytics_request(packet.effective_query)
+        except LfAnalyticsRequestRejected as exc:
+            return GoalRoutingResult(
+                status="reject",
+                handling_action="unsupported",
+                reason_codes=(exc.code,),
+            )
         candidate = self._understanding.understand(packet)
+        if lf_selection is not None:
+            candidate = _fallback_candidate(
+                goal_type="business.descriptive_analysis",
+                objective="Run one approved governed LF metric query",
+                query=packet.effective_query,
+                workspace="business",
+            )
         mapping_origin: Literal["explicit_candidate", "taxonomy"] = "explicit_candidate"
         fallback_reason: tuple[str, ...] = ()
         preference_reason = tuple(filter(None, (preference.reason_code,)))
@@ -283,7 +307,10 @@ class GoalRoutingService:
                 reason_codes=("SOURCE_BINDING_VERSION_UNAVAILABLE",),
                 missing_requirements=("source_binding_version",),
             )
-        source_binding_registry = _SourceBindingAdapter(registry)
+        source_binding_registry = _SourceBindingAdapter(
+            registry,
+            source_id=(lf_selection.source_id if lf_selection is not None else None),
+        )
         entity_registry = (
             self._scope_registry_provider.entity_resolver(registry)
             if isinstance(
@@ -399,12 +426,19 @@ class GoalRoutingService:
         # Use the same request-pinned registry as entity resolution. Creating a
         # static adapter prevents a concurrent publish from widening/narrowing
         # this request's ScopeGrant after the envelope was frozen.
+        lf_versions = (
+            lf_runtime_versions_for_query(lf_selection.query_id)
+            if lf_selection is not None
+            else (None, None)
+        )
         grant = AuthorizedScopeService(registry).authorize(
             envelope=envelope,
             goal_types=goal_types,
             resolved=resolved,
             grant_id=self._grant_id_factory(),
             issued_at=self._clock(),
+            data_profile_version=lf_versions[0],
+            source_binding_version=lf_versions[1],
         )
         _record_grant(lineage, grant)
         compatibility = _execution_compatibility(goal_types)
@@ -547,10 +581,16 @@ class GoalRoutingService:
 
 
 class _SourceBindingAdapter:
-    def __init__(self, registry: AgentRunRegistry) -> None:
+    def __init__(self, registry: AgentRunRegistry, *, source_id: str | None = None) -> None:
         self._registry = registry
+        self._source_id = source_id
 
     def resolve(self, workspace: str):
+        if self._source_id is not None:
+            source = self._registry.enabled_source(self._source_id)
+            if workspace not in {"business", "hybrid"} or source is None:
+                return None
+            return SourceBindingReference(binding_id=self._source_id, status="enabled")
         return self._registry.analytics_binding(workspace)
 
 

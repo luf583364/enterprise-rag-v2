@@ -9,7 +9,9 @@ describe("SseParser", () => {
       'event: start\ndata: {"type":"start","request_id":"r1","session_id":"s1","timestamp":"t"}\n\n' +
         'event: answer_delta\ndata: {"type":"answer_delta","content":"hel',
     );
-    const second = parser.feed('lo"}\n\n' + 'event: done\ndata: {"type":"done","request_id":"r1","latency_ms":4}\n\n');
+    const second = parser.feed(
+      'lo"}\n\n' + 'event: done\ndata: {"type":"done","request_id":"r1","latency_ms":4}\n\n',
+    );
 
     expect(first.map((event) => event.type)).toEqual(["start"]);
     expect(second.map((event) => event.type)).toEqual(["answer_delta", "done"]);
@@ -151,6 +153,44 @@ describe("SseParser", () => {
     ).toThrow("answer_view emitted more than once");
   });
 
+  it("version-dispatches AnswerViewModelV2 without coercing Decimal strings", () => {
+    const parser = new SseParser();
+    const view = answerViewV2("14204779443.75");
+
+    const events = parser.feed(
+      'event: start\ndata: {"type":"start","request_id":"r1","session_id":"s1","timestamp":"t"}\n\n' +
+        `event: answer_view\ndata: ${JSON.stringify({ type: "answer_view", view_model: view })}\n\n`,
+    );
+
+    const event = events[1];
+    expect(event.type).toBe("answer_view");
+    if (
+      event.type !== "answer_view" ||
+      event.view_model.schema_version !== "answer-view-model.v2"
+    ) {
+      throw new Error("expected AnswerViewModelV2");
+    }
+    const block = event.view_model.blocks[0];
+    expect(block.kind).toBe("metric_grid");
+    if (block.kind !== "metric_grid") throw new Error("expected metric grid");
+    expect(block.items[0].value).toBe("14204779443.75");
+    expect(typeof block.items[0].value).toBe("string");
+  });
+
+  it("rejects a numeric Decimal value in AnswerViewModelV2", () => {
+    const parser = new SseParser();
+
+    expect(() =>
+      parser.feed(
+        'event: start\ndata: {"type":"start","request_id":"r1","session_id":"s1","timestamp":"t"}\n\n' +
+          `event: answer_view\ndata: ${JSON.stringify({
+            type: "answer_view",
+            view_model: answerViewV2(14204779443.75),
+          })}\n\n`,
+      ),
+    ).toThrow("Invalid exact AnswerViewModelV2 value");
+  });
+
   it("rejects answer_view after error", () => {
     const parser = new SseParser();
     parser.feed('event: error\ndata: {"type":"error","code":"x","message":"failed"}\n\n');
@@ -263,3 +303,66 @@ describe("SseParser", () => {
     ).toThrow("event emitted after done");
   });
 });
+
+function answerViewV2(value: string | number) {
+  return {
+    schema_version: "answer-view-model.v2",
+    view_model_id: "answer-view-1",
+    revision: 1,
+    delivery_plan_ref: {
+      schema_version: "versioned-artifact-ref.v1",
+      artifact_id: "delivery-plan-1",
+      artifact_schema_version: "delivery-plan.v2",
+      revision: 1,
+      artifact_hash: "b".repeat(64),
+    },
+    request_id: "r1",
+    trace_id: "r1",
+    status: "ready",
+    locale: "zh-CN",
+    timezone: "Asia/Shanghai",
+    blocks: [
+      {
+        block_id: "metric-grid-1",
+        kind: "metric_grid",
+        order: 1,
+        binding: {
+          claim_ids: [],
+          data_view_ids: [],
+          comparison_matrix_ids: [],
+          calculation_ids: ["calculation-1"],
+          limitation_ids: [],
+          evidence_ids: ["evidence-1"],
+        },
+        citation_ids: ["citation-1"],
+        visibility: "primary",
+        items: [
+          {
+            metric_id: "sales_amount_total",
+            label: "sales_amount_total",
+            value_type: "decimal",
+            value,
+            formatted_value: String(value),
+            trend: "unknown",
+            calculation_id: "calculation-1",
+            evidence_ids: ["evidence-1"],
+          },
+        ],
+      },
+    ],
+    citations: [
+      {
+        schema_version: "evidence-safe-citation.v2",
+        citation_id: "citation-1",
+        evidence_id: "evidence-1",
+        source_type: "analytics",
+        source_label_key: "sales_order_analytics",
+      },
+    ],
+    artifacts: [],
+    capabilities: [],
+    reason_codes: ["ANALYTICS_VERIFIED"],
+    created_at: "2026-08-24T00:00:00Z",
+    content_hash: "a".repeat(64),
+  };
+}

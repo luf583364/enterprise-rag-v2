@@ -5,7 +5,8 @@ import { AlertCircle, Clock3, LoaderCircle, ShieldAlert } from "@lucide/vue";
 import { resolveDeliveryBlockComponent } from "./blockRegistry";
 import type {
   AnswerBlockV1,
-  AnswerViewModelV1,
+  AnswerBlockV2,
+  AnswerViewModel,
   DeliveryActionV1,
 } from "@shared/answer-view-model";
 
@@ -13,7 +14,7 @@ type RendererState = "ready" | "loading" | "empty" | "error";
 
 const props = withDefaults(
   defineProps<{
-    viewModel?: AnswerViewModelV1 | null;
+    viewModel?: AnswerViewModel | null;
     state?: RendererState;
     errorMessage?: string;
   }>(),
@@ -36,8 +37,16 @@ const statusLabel = computed(() => {
 });
 const dataAsOf = computed(() => props.viewModel?.data_as_of || null);
 
-function blockKind(block: AnswerBlockV1): unknown {
-  return (block as { kind?: unknown }).kind;
+function renderableBlockKind(block: AnswerBlockV1 | AnswerBlockV2): unknown {
+  const kind = (block as { kind?: unknown }).kind;
+  if (
+    props.viewModel?.schema_version === "answer-view-model.v2" &&
+    kind === "chart" &&
+    (block as { chart_type?: unknown }).chart_type !== "line"
+  ) {
+    return "unsupported_v2_chart";
+  }
+  return kind;
 }
 </script>
 
@@ -84,10 +93,11 @@ function blockKind(block: AnswerBlockV1): unknown {
 
       <div class="block-stack">
         <component
-          :is="resolveDeliveryBlockComponent(blockKind(block))"
+          :is="resolveDeliveryBlockComponent(renderableBlockKind(block), viewModel.schema_version)"
           v-for="block in orderedBlocks"
           :key="block.block_id"
           :block="block"
+          :schema-version="viewModel.schema_version"
           :citations="viewModel.citations"
           @action="emit('action', $event)"
         />
