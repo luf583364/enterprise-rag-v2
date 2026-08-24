@@ -2,7 +2,7 @@
 
 状态日期：2026-08-24
 
-代码基线：`b73fc82`（`codex/da2-sales-logistics-contracts`）
+代码基线：`0a58194`（`codex/da2-sales-logistics-contracts`）
 
 用途：记录附件执行计划的当前完成证据、真实运行状态和人工门禁。本文是 DA-0
 基线矩阵的增量状态页，不替代业务口径、五层 ADR、API 合同或最终 DA-9 测试报告。
@@ -24,10 +24,10 @@
 |---|---|---|---|
 | DA-0 当前链审计 | `COMPLETE` | `docs/analytics/current_implementation_matrix.md`；`c87f98f` | 该文档是 DA-0 时间点基线，后续状态以本文和实际代码为准。 |
 | DA-1 粒度/字段审计 | `COMPLETE` | `docs/analytics/sales_logistics_data_grain_audit.md`；`55a957d`、`25868ab` | 无 Oracle DDL/DML；后续画像必须继续按 exact revision 使用。 |
-| DA-2 规范模型 | `PARTIAL` | `8b88036`、`bcdacd6`、`cc7baba`；空粒度 fail-closed 修复 `b73fc82`；SalesOrder/SalesOrderItem/LogisticsShipment/OrderShipmentBridge 合同、质量规则与模板 | 四实体合同已建立，但 SalesOrderItem、LogisticsShipment、OrderShipmentBridge 尚无完整发布、逻辑查询和真实行数等价验收；无 allocation 时仍禁止把运单吨数复制到订单/商品。 |
+| DA-2 规范模型 | `PARTIAL` | `8b88036`、`bcdacd6`、`cc7baba`；空粒度 fail-closed 修复 `b73fc82`；SalesOrderItem 候选只读画像 `0a58194`；四实体合同、质量规则与模板 | 四实体合同已建立，SalesOrderItem 已有固定 aggregate observation，但尚未发布 runtime Profile/Binding/Gate；LogisticsShipment、OrderShipmentBridge 也尚无完整发布、逻辑查询和真实行数等价验收。无 allocation 时仍禁止把运单吨数复制到订单/商品。 |
 | DA-3 Oracle Connector/权限 | `PARTIAL`（Connector/Execution boundary complete） | `349ca63`、`f4b1cd2`、`89b00c5`；只读事务、固定 Query Catalog、ScopeGrant/Profile/Binding/row/field policy 闭包 | Chat 开启时目前只会 fail closed；尚无 governed primary runner 真实执行。Entity Registry admin/filter 的运行装配仍是 `DenyAllEntityRegistryFields`；已有 P0 销售客户字段目录尚未接入，其他附件字段也未全部获得 exact mapping。 |
 | DA-4 指标/维度 | 治理注册 `COMPLETE`；业务可执行性 `PARTIAL` | `7db3dde`；32 metrics、20 dimensions、alias/availability/unit/status/grain closure | `disabled`/`pending_owner_confirmation` 仅完成注册，不等于指标可执行；附件要求的完整分析能力仍未闭环。 |
-| DA-5 五层 Primary | `PARTIAL` + `OWNER_GATE` | `21cd3fe` 之后的销售月度首切片提交；exact runtime selection `24748bf`；Chat interlock `3c963b0`、`6980cad` | Chat/Container 尚未执行 governed runner；durable persist/emit/completed 等待 DA-5X2；附件要求的销量、均价、Top 客户/产品、同比/环比尚未全部进入 Primary。 |
+| DA-5 五层 Primary | `PARTIAL` + `OWNER_GATE` | `21cd3fe` 之后的销售月度首切片提交；exact runtime selection `24748bf`；Chat interlock `3c963b0`、`6980cad`；backend-only V2/V3 API 合同文档 `0714298` | Chat/Container 尚未执行 governed runner；durable persist/emit/completed 等待 DA-5X2；附件要求的销量、均价、Top 客户/产品、同比/环比尚未全部进入 Primary。 |
 | DA-6 比较/贡献 | `OWNER_GATE` | DA-6A Proposed ADR `02d6631` | 尚无可运行 PeriodComparison；Top/Bottom、贡献/拖累、ShareChange、新增/流失、PriceVolumeMix、Drilldown 均未实现。接受 DA-6A 也只批准两个完整月份的同指标比较，不代表完整 DA-6 完成。 |
 | DA-7 销售物流联动 | `PARTIAL` + `OWNER_GATE` | 物流语义/profile/catalog：`9f22f05`、`ed0bf5a`、`49ce1ef`；安全回归 `b4a4cf3`；DA-7B Proposed ADR `cf9f8b3` | 物流月度吨数尚未接五层；1900 日期未分类；SALE_COUNT 与 tonne 单位未确认，履约率、未履约量和销售配送差异必须保持禁用；无正式分摊规则。 |
 | DA-8 报表/图表 | `OWNER_GATE` | ReportSnapshotV3 Proposed ADR `9db801c`；现有 V1/V2 snapshot/render/export 基础 | 尚无三类正式模板、V3 provenance projection、受控 ChartSpec 业务接线和同一治理快照四格式验收；持久化批次还受 `0029` 未落定阻断。 |
@@ -76,6 +76,8 @@ DA-9 转绿前必须满足以下之一：
 
 - DA-2 空粒度质量门：核心规则 20 passed；Profile 发布、QuerySpec、ExecutionResultV2、
   AnalysisInputV2、运行工件直接消费者 103 passed。
+- DA-2 SalesOrderItem 候选画像：新增测试 29 passed；P0 sales catalog、DA-7A logistics
+  catalog 与 Oracle logistics profile 干净相关回归 55 passed。
 - DA-5 Chat/config/runtime-selection/RoutePlan/Chat compatibility：35 passed；最终新增
   missing-flag 回归后的 gate/config/Chat 聚焦集：12 passed。
 - DA-7 M:N、日期质量、物流目录与 disabled/pending 指标门禁：44 passed。
