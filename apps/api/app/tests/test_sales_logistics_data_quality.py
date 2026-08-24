@@ -148,6 +148,68 @@ def test_gate_query_scope_rejects_profile_and_grain_mismatch() -> None:
         )
 
 
+@pytest.mark.parametrize(
+    ("empty_input", "fact_grain", "dedupe_key_ids", "entity_kind"),
+    (
+        ("orders", "sales_order_head", ("source_order_id",), "sales_order"),
+        (
+            "order_items",
+            "sales_order_item",
+            ("source_order_item_id",),
+            "sales_order_item",
+        ),
+        (
+            "shipments",
+            "logistics_shipment",
+            ("source_shipment_id",),
+            "logistics_shipment",
+        ),
+        (
+            "bridges",
+            "order_shipment_relation",
+            ("source_order_id", "source_shipment_id"),
+            "bridge",
+        ),
+    ),
+)
+def test_empty_grain_is_audited_and_cannot_approve_query_scope(
+    empty_input: str,
+    fact_grain: str,
+    dedupe_key_ids: tuple[str, ...],
+    entity_kind: str,
+) -> None:
+    gate = _evaluate(**{empty_input: ()})
+
+    assert any(
+        item.code == "GRAIN_NOT_OBSERVED"
+        and item.entity_kind == entity_kind
+        and item.severity == "limitation"
+        for item in gate.findings
+    )
+    with pytest.raises(ValueError, match="does not observe the requested grain"):
+        gate.require_query_scope(
+            data_profile_refs=(_profile_ref(),),
+            fact_grain=fact_grain,
+            dedupe_key_ids=dedupe_key_ids,
+        )
+
+
+def test_zero_row_grain_fails_closed_even_without_observation_finding() -> None:
+    gate = _evaluate(shipments=())
+    values = gate.model_dump(exclude={"schema_version", "content_hash"})
+    values["findings"] = tuple(
+        item for item in values["findings"] if item["entity_kind"] != "logistics_shipment"
+    )
+    rebuilt = SalesLogisticsDataQualityGateV1.create(**values)
+
+    with pytest.raises(ValueError, match="does not observe the requested grain"):
+        rebuilt.require_query_scope(
+            data_profile_refs=(_profile_ref(),),
+            fact_grain="logistics_shipment",
+            dedupe_key_ids=("source_shipment_id",),
+        )
+
+
 def test_duplicate_fact_keys_fail_gate_instead_of_silently_aggregating() -> None:
     result = _evaluate(
         orders=(_order(), _order(total_amount=Decimal("999.00"))),

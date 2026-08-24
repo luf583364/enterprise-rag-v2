@@ -266,9 +266,13 @@ class SalesLogisticsDataQualityGateV1(_DataQualityGatePayloadV1):
             raise ValueError("data quality gate cannot approve an unresolved cross-domain grain")
         entity_kind, expected_keys = expected
         gate = next(item for item in self.grain_gates if item.entity_kind == entity_kind)
-        if any(
-            item.code == "GRAIN_NOT_OBSERVED" and item.entity_kind == entity_kind
-            for item in self.findings
+        if (
+            gate.input_row_count == 0
+            or gate.unique_row_count == 0
+            or any(
+                item.code == "GRAIN_NOT_OBSERVED" and item.entity_kind == entity_kind
+                for item in self.findings
+            )
         ):
             raise ValueError("data quality gate does not observe the requested grain")
         if (
@@ -777,6 +781,17 @@ def _grain_gate(
     materialized = tuple(keys)
     counts = Counter(materialized)
     duplicate_rows = sum(count - 1 for count in counts.values())
+    if not materialized:
+        findings.append(
+            DataQualityFindingV1(
+                code="GRAIN_NOT_OBSERVED",
+                severity="limitation",
+                entity_kind=entity_kind,
+                record_ref="batch-scope",
+                field_name="grain",
+                limitation_code="GRAIN_NOT_OBSERVED",
+            )
+        )
     for key, count in sorted(counts.items()):
         if count > 1:
             findings.append(
