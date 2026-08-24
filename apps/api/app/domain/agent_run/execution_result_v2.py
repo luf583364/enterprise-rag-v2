@@ -43,7 +43,9 @@ from app.domain.agent_run.execution_result import (
 from app.domain.agent_run.versioned_refs import RuntimeLineageRefV1, VersionedArtifactRefV1
 from app.domain.agent_run.governed_analytics_query_spec import (
     GOVERNED_ANALYTICS_QUERY_SPEC_SCHEMA_VERSION,
+    GOVERNED_ANALYTICS_QUERY_SPEC_V2_SCHEMA_VERSION,
     GovernedAnalyticsQuerySpecV1,
+    GovernedAnalyticsQuerySpecV2,
 )
 from app.domain.analytics.sales_model import (
     DimensionDefinitionRefV2,
@@ -175,10 +177,10 @@ class AnalyticsObservationV1(ContractModel):
             raise ValueError("source facts cannot carry computation provenance")
         if self.unit_semantics_status == "unconfirmed" and not self.limitation_codes:
             raise ValueError("unconfirmed unit semantics require a limitation")
-        if (
-            self.source_query_ref.artifact_schema_version
-            != GOVERNED_ANALYTICS_QUERY_SPEC_SCHEMA_VERSION
-        ):
+        if self.source_query_ref.artifact_schema_version not in {
+            GOVERNED_ANALYTICS_QUERY_SPEC_SCHEMA_VERSION,
+            GOVERNED_ANALYTICS_QUERY_SPEC_V2_SCHEMA_VERSION,
+        }:
             raise ValueError("analytics observation requires a governed query spec ref")
         for field_ref in self.dedupe_key_refs:
             _reject_unsafe_projection_identifier(field_ref.logical_field_id)
@@ -197,10 +199,10 @@ class AnalyticsFieldPolicyProjectionV1(ContractModel):
 
     @model_validator(mode="after")
     def _projection_is_safe(self) -> "AnalyticsFieldPolicyProjectionV1":
-        if (
-            self.query_spec_ref.artifact_schema_version
-            != GOVERNED_ANALYTICS_QUERY_SPEC_SCHEMA_VERSION
-        ):
+        if self.query_spec_ref.artifact_schema_version not in {
+            GOVERNED_ANALYTICS_QUERY_SPEC_SCHEMA_VERSION,
+            GOVERNED_ANALYTICS_QUERY_SPEC_V2_SCHEMA_VERSION,
+        }:
             raise ValueError("field projection requires a governed query spec ref")
         _assert_unique(
             (item.artifact_id for item in self.field_policy_refs),
@@ -224,7 +226,7 @@ class AnalyticsFieldPolicyProjectionV1(ContractModel):
 class AnalyticsSemanticClosureV1(ContractModel):
     """Resolved QuerySpec and semantic definitions used to seal observations."""
 
-    query_spec: GovernedAnalyticsQuerySpecV1
+    query_spec: GovernedAnalyticsQuerySpecV1 | GovernedAnalyticsQuerySpecV2
     metric_definitions: tuple[MetricDefinitionV2, ...] = Field(min_length=1)
     dimension_definitions: tuple[DimensionDefinitionV2, ...] = ()
     time_role_definition: TimeRoleDefinitionV1
@@ -238,7 +240,10 @@ class AnalyticsSemanticClosureV1(ContractModel):
     @model_validator(mode="after")
     def _semantic_definitions_match_query_spec(self) -> "AnalyticsSemanticClosureV1":
         spec = self.query_spec
-        GovernedAnalyticsQuerySpecV1.model_validate(spec.model_dump())
+        if isinstance(spec, GovernedAnalyticsQuerySpecV2):
+            GovernedAnalyticsQuerySpecV2.model_validate(spec.model_dump())
+        else:
+            GovernedAnalyticsQuerySpecV1.model_validate(spec.model_dump())
         for definition in self.metric_definitions:
             MetricDefinitionV2.model_validate(definition.model_dump())
         for definition in self.dimension_definitions:
@@ -315,7 +320,9 @@ class AnalyticsDataViewPayloadV1(ContractModel):
     def create(
         cls,
         *,
-        resolved_query_specs: tuple[GovernedAnalyticsQuerySpecV1, ...],
+        resolved_query_specs: tuple[
+            GovernedAnalyticsQuerySpecV1 | GovernedAnalyticsQuerySpecV2, ...
+        ],
         semantic_closures: tuple[AnalyticsSemanticClosureV1, ...],
         **values: object,
     ) -> "AnalyticsDataViewPayloadV1":
@@ -361,13 +368,16 @@ class AnalyticsDataViewPayloadV1(ContractModel):
 
     def require_resolved_query_spec(
         self,
-        query_spec: GovernedAnalyticsQuerySpecV1,
+        query_spec: GovernedAnalyticsQuerySpecV1 | GovernedAnalyticsQuerySpecV2,
     ) -> AnalyticsSemanticClosureV1:
         """Resolve-and-verify hook used at Execution and Evidence ingress."""
 
         for closure in self.semantic_closures:
             if closure.query_spec_ref == query_spec.to_ref():
-                GovernedAnalyticsQuerySpecV1.model_validate(query_spec.model_dump())
+                if isinstance(query_spec, GovernedAnalyticsQuerySpecV2):
+                    GovernedAnalyticsQuerySpecV2.model_validate(query_spec.model_dump())
+                else:
+                    GovernedAnalyticsQuerySpecV1.model_validate(query_spec.model_dump())
                 return closure
         raise ValueError("resolved governed query spec does not match payload")
 

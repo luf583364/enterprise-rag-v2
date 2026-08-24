@@ -15,6 +15,7 @@ from pydantic import Field, field_validator, model_validator
 
 from app.domain.agent_run.artifact_schema_versions import (
     EXECUTION_CONTROL_CONTEXT_V2_SCHEMA_VERSION,
+    GOVERNED_ANALYTICS_EXECUTION_INPUT_V2_SCHEMA_VERSION,
     GOVERNED_MONTHLY_SALES_EXECUTION_INPUT_V1_SCHEMA_VERSION,
 )
 from app.domain.agent_run.analysis_input_v2 import ANALYSIS_INPUT_V2_SCHEMA_VERSION
@@ -183,10 +184,13 @@ class AgentRunStateV3(ContractModel):
             EXECUTION_PLAN_V1_SCHEMA_VERSION,
             "ExecutionPlan",
         )
+        execution_input_schema, execution_input_label = _execution_input_contract(
+            self.schema_version
+        )
         _validate_optional_schema(
             self.execution_input_ref,
-            GOVERNED_MONTHLY_SALES_EXECUTION_INPUT_V1_SCHEMA_VERSION,
-            "governed monthly sales Execution input",
+            execution_input_schema,
+            execution_input_label,
         )
         _validate_optional_schema(
             self.execution_control_context_ref,
@@ -283,7 +287,7 @@ class AgentRunStateV3(ContractModel):
         if self.parent_revision_ref is not None:
             _require_schema(
                 self.parent_revision_ref,
-                AGENT_RUN_STATE_V3_SCHEMA_VERSION,
+                self.schema_version,
                 "parent state",
             )
             if (
@@ -561,7 +565,7 @@ def apply_state_patch_v3(
         value = getattr(patch, field)
         if value is not None:
             update[field] = value
-    return AgentRunStateV3.model_validate({**state.model_dump(), **update})
+    return type(state).model_validate({**state.model_dump(), **update})
 
 
 _SCALAR_PATCH_FIELDS = (
@@ -593,6 +597,9 @@ _SCALAR_PATCH_FIELDS = (
 
 
 def _validate_patch_schemas(patch: AgentRunStatePatchV3) -> None:
+    execution_input_schema, execution_input_label = _execution_input_contract(
+        patch.schema_version
+    )
     expected = (
         (patch.context_packet_ref, CONTEXT_PACKET_V1_SCHEMA_VERSION, "ContextPacket"),
         (patch.route_plan_ref, ROUTE_PLAN_SCHEMA_VERSION, "RoutePlan"),
@@ -606,8 +613,8 @@ def _validate_patch_schemas(patch: AgentRunStatePatchV3) -> None:
         (patch.execution_plan_ref, EXECUTION_PLAN_V1_SCHEMA_VERSION, "ExecutionPlan"),
         (
             patch.execution_input_ref,
-            GOVERNED_MONTHLY_SALES_EXECUTION_INPUT_V1_SCHEMA_VERSION,
-            "governed monthly sales Execution input",
+            execution_input_schema,
+            execution_input_label,
         ),
         (
             patch.execution_control_context_ref,
@@ -649,6 +656,23 @@ def _validate_patch_schemas(patch: AgentRunStatePatchV3) -> None:
             EXECUTION_RESULT_BATCH_V2_SCHEMA_VERSION,
             "ExecutionResultBatch",
         )
+
+
+def _execution_input_contract(state_or_patch_schema: str) -> tuple[str, str]:
+    if state_or_patch_schema in {
+        AGENT_RUN_STATE_V3_SCHEMA_VERSION,
+        AGENT_RUN_STATE_PATCH_V3_SCHEMA_VERSION,
+    }:
+        return (
+            GOVERNED_MONTHLY_SALES_EXECUTION_INPUT_V1_SCHEMA_VERSION,
+            "governed monthly sales Execution input",
+        )
+    if state_or_patch_schema in {"agent-run-state.v4", "agent-run-state-patch.v4"}:
+        return (
+            GOVERNED_ANALYTICS_EXECUTION_INPUT_V2_SCHEMA_VERSION,
+            "governed analytics Execution input V2",
+        )
+    raise ValueError("unsupported AgentRun state schema")
 
 
 def _assert_bounded_delta_transition(

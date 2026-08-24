@@ -8,9 +8,10 @@ schema, provider, connector, connection, or free-form parameter fields.
 from __future__ import annotations
 
 from collections.abc import Iterable
-from typing import Annotated, Literal
+from datetime import date, datetime
+from typing import Annotated, ClassVar, Literal, Protocol
 
-from pydantic import Field, StringConstraints, model_validator
+from pydantic import Field, StringConstraints, field_validator, model_validator
 
 from app.domain.agent_run.execution_result import ScopeGrantRef
 from app.domain.agent_run.versioned_refs import VersionedArtifactRefV1
@@ -43,6 +44,10 @@ from app.domain.query_routing.hashing import canonical_sha256
 from app.domain.query_routing.query_envelope import ContractId, ContractModel, NonEmptyStr
 
 GOVERNED_ANALYTICS_QUERY_SPEC_SCHEMA_VERSION = "governed-analytics-query-spec.v1"
+GOVERNED_ANALYTICS_QUERY_SPEC_V2_SCHEMA_VERSION = "governed-analytics-query-spec.v2"
+GOVERNED_ANALYTICS_QUERY_CATALOG_ENTRY_SCHEMA_VERSION = (
+    "governed-analytics-query-catalog-entry.v1"
+)
 
 RegistryId = Annotated[
     str,
@@ -77,6 +82,7 @@ class QueryCancellationPolicyV1(ContractModel):
 
 
 class _GovernedAnalyticsQuerySpecPayloadV1(ContractModel):
+    _parent_schema_version: ClassVar[str] = GOVERNED_ANALYTICS_QUERY_SPEC_SCHEMA_VERSION
     spec_id: ContractId
     revision: int = Field(ge=1)
     parent_spec_ref: VersionedArtifactRefV1 | None = None
@@ -122,7 +128,7 @@ class _GovernedAnalyticsQuerySpecPayloadV1(ContractModel):
                 raise ValueError("revised query spec requires its immediate parent ref")
             if (
                 parent.artifact_id != self.spec_id
-                or parent.artifact_schema_version != GOVERNED_ANALYTICS_QUERY_SPEC_SCHEMA_VERSION
+                or parent.artifact_schema_version != self._parent_schema_version
                 or parent.revision != self.revision - 1
             ):
                 raise ValueError("query spec parent ref must identify the immediate revision")
@@ -302,6 +308,329 @@ class GovernedAnalyticsQuerySpecV1(_GovernedAnalyticsQuerySpecPayloadV1):
             expected_scope_grant_ref=current_scope_grant_ref,
         ):
             raise ValueError("V2 retry query spec must preserve or narrow every governed boundary")
+
+
+class FixedAnalyticsCatalogItem(Protocol):
+    """Read-only logical descriptor resolved from the server-owned fixed catalog."""
+
+    id: str
+    query_version: str
+    capability_id: str
+    authorized_source_id: str
+    metric_ids: tuple[str, ...]
+    dimension_ids: tuple[str, ...]
+    time_role_id: str
+    status_policy_refs: tuple[str, ...]
+    included_statuses: tuple[int, ...]
+    separately_reported_statuses: tuple[int, ...]
+    separate_status_result_fields: tuple[str, ...]
+    fact_grain: str
+    dedupe_key_refs: tuple[str, ...]
+    parameters: tuple[object, ...]
+    result_fields: tuple[str, ...]
+    source_binding_ref: VersionedArtifactRefV1
+    data_profile_ref: VersionedArtifactRefV1
+    scope_grant_ref: ScopeGrantRef
+    row_policy_refs: tuple[str, ...]
+    field_policy_refs: tuple[str, ...]
+    budget: QueryExecutionBudgetV1
+    limitation_codes: tuple[str, ...]
+    sql_template_hash: str
+
+
+class FixedParameterBindings(Protocol):
+    query_id: str
+    query_version: str
+    parameters: tuple[object, ...]
+
+    def to_ref(self) -> VersionedArtifactRefV1: ...
+
+
+class _GovernedAnalyticsQuerySpecPayloadV2(_GovernedAnalyticsQuerySpecPayloadV1):
+    _parent_schema_version: ClassVar[str] = GOVERNED_ANALYTICS_QUERY_SPEC_V2_SCHEMA_VERSION
+    query_template_hash: str = Field(pattern=r"^[0-9a-f]{64}$")
+    source_id: RegistryId
+    entity_id: RegistryId
+    metric_ids: tuple[RegistryId, ...] = Field(min_length=1, max_length=64)
+    dimension_ids: tuple[RegistryId, ...] = Field(default=(), max_length=64)
+    period_start: date
+    period_end_exclusive: date
+    grouping: Literal["month"] = "month"
+    parameters_hash: str = Field(pattern=r"^[0-9a-f]{64}$")
+    query_catalog_ref: VersionedArtifactRefV1
+
+    @field_validator("period_start", "period_end_exclusive", mode="before")
+    @classmethod
+    def _periods_are_dates_not_datetimes(cls, value: object) -> object:
+        if isinstance(value, datetime):
+            raise ValueError("QuerySpecV2 periods must be calendar dates")
+        return value
+
+    @model_validator(mode="after")
+    def _logical_catalog_projection_is_exact(self) -> "_GovernedAnalyticsQuerySpecPayloadV2":
+        if self.metric_ids != tuple(item.metric_id for item in self.metric_refs):
+            raise ValueError("QuerySpecV2 metric IDs must equal metric refs")
+        if self.dimension_ids != tuple(item.dimension_id for item in self.dimension_refs):
+            raise ValueError("QuerySpecV2 dimension IDs must equal dimension refs")
+        if (
+            isinstance(self.period_start, datetime)
+            or isinstance(self.period_end_exclusive, datetime)
+            or self.period_start >= self.period_end_exclusive
+            or self.period_start.day != 1
+            or self.period_end_exclusive.day != 1
+        ):
+            raise ValueError("QuerySpecV2 periods must be ordered calendar-month boundaries")
+        if self.parameters_hash != self.parameter_bindings_ref.artifact_hash:
+            raise ValueError("QuerySpecV2 parameters hash must equal the binding artifact hash")
+        if (
+            self.query_catalog_ref.artifact_schema_version
+            != GOVERNED_ANALYTICS_QUERY_CATALOG_ENTRY_SCHEMA_VERSION
+            or self.query_catalog_ref.artifact_id
+            != f"analytics-query-catalog-entry:{self.query_id}:{self.query_version}"
+        ):
+            raise ValueError("QuerySpecV2 catalog ref identity mismatch")
+        return self
+
+
+class GovernedAnalyticsQuerySpecV2(_GovernedAnalyticsQuerySpecPayloadV2):
+    """Catalog-closed QuerySpec without SQL or physical-source identifiers."""
+
+    schema_version: Literal[GOVERNED_ANALYTICS_QUERY_SPEC_V2_SCHEMA_VERSION] = (
+        GOVERNED_ANALYTICS_QUERY_SPEC_V2_SCHEMA_VERSION
+    )
+    content_hash: str = Field(pattern=r"^[0-9a-f]{64}$")
+
+    @classmethod
+    def create_from_catalog_item(
+        cls,
+        *,
+        catalog_item: FixedAnalyticsCatalogItem,
+        analysis_directive: AnalysisDirectiveV2,
+        metric_definitions: tuple[MetricDefinitionV2, ...],
+        dimension_definitions: tuple[DimensionDefinitionV2, ...],
+        time_role_definition: TimeRoleDefinitionV1,
+        status_policy_definitions: tuple[StatusPolicyDefinitionV1, ...],
+        source_bindings: tuple[SourceBindingV2, ...],
+        data_quality_gate: SalesLogisticsDataQualityGateV1,
+        row_policy_refs: tuple[VersionedArtifactRefV1, ...],
+        field_policy_refs: tuple[VersionedArtifactRefV1, ...],
+        parameter_bindings: FixedParameterBindings,
+        **values: object,
+    ) -> "GovernedAnalyticsQuerySpecV2":
+        """Create only from a descriptor already resolved by ``QueryCatalog``."""
+
+        for forbidden in (
+            "query_id",
+            "query_version",
+            "capability_id",
+            "query_template_hash",
+            "metric_refs",
+            "dimension_refs",
+            "time_role_ref",
+            "filter_policy_refs",
+            "source_binding_refs",
+            "data_profile_refs",
+            "scope_grant_ref",
+            "expected_fact_grain",
+            "dedupe_key_refs",
+            "budget",
+            "source_id",
+            "entity_id",
+            "metric_ids",
+            "dimension_ids",
+            "period_start",
+            "period_end_exclusive",
+            "grouping",
+            "parameters_hash",
+            "parameter_bindings_ref",
+            "data_quality_gate_ref",
+            "query_catalog_ref",
+        ):
+            if forbidden in values:
+                raise ValueError(f"{forbidden} must derive from the fixed analytics catalog")
+        if not metric_definitions:
+            raise ValueError("fixed analytics catalog requires resolved metric definitions")
+        resolved_metric_refs = tuple(
+            MetricRefV2(metric_id=item.metric_id, definition_version=item.definition_version)
+            for item in metric_definitions
+        )
+        resolved_dimension_refs = tuple(
+            DimensionRefV2(
+                dimension_id=item.dimension_id,
+                definition_version=item.definition_version,
+            )
+            for item in dimension_definitions
+        )
+        resolved_status_refs = tuple(
+            StatusPolicyRefV1(
+                status_policy_id=item.status_policy_id,
+                definition_version=item.definition_version,
+            )
+            for item in status_policy_definitions
+        )
+        if tuple(item.metric_id for item in resolved_metric_refs) != catalog_item.metric_ids:
+            raise ValueError("fixed catalog metrics do not match resolved definitions")
+        if tuple(item.dimension_id for item in resolved_dimension_refs) != catalog_item.dimension_ids:
+            raise ValueError("fixed catalog dimensions do not match resolved definitions")
+        if time_role_definition.time_role_id != catalog_item.time_role_id:
+            raise ValueError("fixed catalog time role does not match resolved definition")
+        if tuple(
+            f"{item.status_policy_id}.{item.definition_version}" for item in resolved_status_refs
+        ) != catalog_item.status_policy_refs:
+            raise ValueError("fixed catalog status policies do not match resolved definitions")
+        if tuple(item.logical_field_id for item in metric_definitions[0].dedupe_key_refs) != (
+            catalog_item.dedupe_key_refs
+        ):
+            raise ValueError("fixed catalog dedupe keys do not match metric definition")
+        if tuple(item.to_ref() for item in source_bindings) != (catalog_item.source_binding_ref,):
+            raise ValueError("fixed catalog SourceBinding does not match resolved artifact")
+        if tuple(item.artifact_id for item in row_policy_refs) != catalog_item.row_policy_refs:
+            raise ValueError("resolved row policy refs do not match the fixed catalog")
+        if tuple(item.artifact_id for item in field_policy_refs) != catalog_item.field_policy_refs:
+            raise ValueError("resolved field policy refs do not match the fixed catalog")
+        if (
+            parameter_bindings.query_id != catalog_item.id
+            or parameter_bindings.query_version != catalog_item.query_version
+        ):
+            raise ValueError("parameter bindings do not match the fixed catalog query")
+        parameter_values = {
+            getattr(item, "parameter_name", ""): getattr(item, "value", None)
+            for item in parameter_bindings.parameters
+        }
+        if set(parameter_values) != {"period_start", "period_end_exclusive"}:
+            raise ValueError("fixed monthly catalog requires exactly two period parameters")
+        parameter_bindings_ref = parameter_bindings.to_ref()
+        query_catalog_ref = _catalog_item_ref(catalog_item)
+
+        values.pop("schema_version", None)
+        values.pop("content_hash", None)
+        values.pop("analysis_directive_ref", None)
+        for derived in (
+            "metric_definition_refs",
+            "dimension_definition_refs",
+            "time_role_definition_ref",
+            "status_policy_definition_refs",
+            "data_quality_gate_ref",
+        ):
+            values.pop(derived, None)
+        payload = _GovernedAnalyticsQuerySpecPayloadV2.model_validate(
+            {
+                **values,
+                "analysis_directive_ref": analysis_directive.to_ref(),
+                "query_id": catalog_item.id,
+                "query_version": catalog_item.query_version,
+                "capability_id": catalog_item.capability_id,
+                "query_template_hash": catalog_item.sql_template_hash,
+                "source_id": catalog_item.authorized_source_id,
+                "entity_id": catalog_item.fact_grain,
+                "metric_ids": catalog_item.metric_ids,
+                "dimension_ids": catalog_item.dimension_ids,
+                "period_start": parameter_values["period_start"],
+                "period_end_exclusive": parameter_values["period_end_exclusive"],
+                "grouping": "month",
+                "parameters_hash": parameter_bindings_ref.artifact_hash,
+                "query_catalog_ref": query_catalog_ref,
+                "metric_refs": resolved_metric_refs,
+                "dimension_refs": resolved_dimension_refs,
+                "time_role_ref": TimeRoleRefV2(
+                    time_role_id=time_role_definition.time_role_id,
+                    definition_version=time_role_definition.definition_version,
+                ),
+                "filter_policy_refs": resolved_status_refs,
+                "metric_definition_refs": tuple(item.to_ref() for item in metric_definitions),
+                "dimension_definition_refs": tuple(item.to_ref() for item in dimension_definitions),
+                "time_role_definition_ref": time_role_definition.to_ref(),
+                "status_policy_definition_refs": tuple(
+                    item.to_ref() for item in status_policy_definitions
+                ),
+                "source_binding_refs": (catalog_item.source_binding_ref,),
+                "data_profile_refs": (catalog_item.data_profile_ref,),
+                "data_quality_gate_ref": data_quality_gate.to_ref(),
+                "scope_grant_ref": catalog_item.scope_grant_ref,
+                "row_policy_refs": row_policy_refs,
+                "field_policy_refs": field_policy_refs,
+                "expected_fact_grain": catalog_item.fact_grain,
+                "dedupe_key_refs": metric_definitions[0].dedupe_key_refs,
+                "parameter_bindings_ref": parameter_bindings_ref,
+                "budget": catalog_item.budget,
+                "cancellation_policy": QueryCancellationPolicyV1(),
+            }
+        )
+        _require_directive_semantic_closure(payload, analysis_directive)
+        _require_resolved_artifacts(
+            payload,
+            metric_definitions=metric_definitions,
+            dimension_definitions=dimension_definitions,
+            time_role_definition=time_role_definition,
+            status_policy_definitions=status_policy_definitions,
+            source_bindings=source_bindings,
+            data_quality_gate=data_quality_gate,
+        )
+        return cls(**payload.model_dump(), content_hash=canonical_sha256(payload))
+
+    @model_validator(mode="after")
+    def _content_hash_is_valid(self) -> "GovernedAnalyticsQuerySpecV2":
+        payload = _GovernedAnalyticsQuerySpecPayloadV2.model_validate(
+            self.model_dump(exclude={"schema_version", "content_hash"})
+        )
+        if self.content_hash != canonical_sha256(payload):
+            raise ValueError("governed analytics QuerySpecV2 content hash mismatch")
+        return self
+
+    def to_ref(self) -> VersionedArtifactRefV1:
+        return VersionedArtifactRefV1(
+            artifact_id=self.spec_id,
+            artifact_schema_version=self.schema_version,
+            revision=self.revision,
+            artifact_hash=self.content_hash,
+        )
+
+    def require_analysis_directive(self, directive: AnalysisDirectiveV2) -> None:
+        _require_directive_semantic_closure(self, directive)
+
+
+def _catalog_item_ref(item: FixedAnalyticsCatalogItem) -> VersionedArtifactRefV1:
+    """Seal the server-resolved logical catalog entry without exposing its SQL."""
+
+    payload = {
+        "schema_version": GOVERNED_ANALYTICS_QUERY_CATALOG_ENTRY_SCHEMA_VERSION,
+        "query_id": item.id,
+        "query_version": item.query_version,
+        "capability_id": item.capability_id,
+        "authorized_source_id": item.authorized_source_id,
+        "metric_ids": item.metric_ids,
+        "dimension_ids": item.dimension_ids,
+        "time_role_id": item.time_role_id,
+        "status_policy_refs": item.status_policy_refs,
+        "included_statuses": item.included_statuses,
+        "separately_reported_statuses": item.separately_reported_statuses,
+        "separate_status_result_fields": item.separate_status_result_fields,
+        "fact_grain": item.fact_grain,
+        "dedupe_key_refs": item.dedupe_key_refs,
+        "parameters": tuple(
+            {
+                "name": getattr(parameter, "name", ""),
+                "value_type": getattr(parameter, "value_type", ""),
+                "required": getattr(parameter, "required", True),
+            }
+            for parameter in item.parameters
+        ),
+        "result_fields": item.result_fields,
+        "source_binding_ref": item.source_binding_ref.model_dump(mode="json", round_trip=True),
+        "data_profile_ref": item.data_profile_ref.model_dump(mode="json", round_trip=True),
+        "scope_grant_ref": item.scope_grant_ref.model_dump(mode="json", round_trip=True),
+        "row_policy_refs": item.row_policy_refs,
+        "field_policy_refs": item.field_policy_refs,
+        "budget": item.budget.model_dump(mode="json", round_trip=True),
+        "limitation_codes": item.limitation_codes,
+        "query_template_hash": item.sql_template_hash,
+    }
+    return VersionedArtifactRefV1(
+        artifact_id=f"analytics-query-catalog-entry:{item.id}:{item.query_version}",
+        artifact_schema_version=GOVERNED_ANALYTICS_QUERY_CATALOG_ENTRY_SCHEMA_VERSION,
+        revision=1,
+        artifact_hash=canonical_sha256(payload),
+    )
 
 
 def _require_directive_semantic_closure(

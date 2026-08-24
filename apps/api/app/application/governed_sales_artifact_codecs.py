@@ -12,8 +12,12 @@ from app.application.execution_control_context import ExecutionControlContextV2
 from app.application.governed_monthly_sales_execution import (
     GovernedMonthlySalesExecutionInputV1,
 )
+from app.application.governed_analytics_execution_input_v2 import (
+    GovernedAnalyticsExecutionInputV2,
+)
 from app.domain.agent_run.artifact_schema_versions import (
     EXECUTION_CONTROL_CONTEXT_V2_SCHEMA_VERSION,
+    GOVERNED_ANALYTICS_EXECUTION_INPUT_V2_SCHEMA_VERSION,
     GOVERNED_MONTHLY_SALES_EXECUTION_INPUT_V1_SCHEMA_VERSION,
 )
 from app.domain.agent_run.analysis_candidates import (
@@ -105,6 +109,9 @@ ANALYSIS_DIRECTIVE_DECISION_ARTIFACT_KIND = ANALYSIS_DIRECTIVE_DECISION_V2_SCHEM
 ANALYSIS_DIRECTIVE_ARTIFACT_KIND = ANALYSIS_DIRECTIVE_V2_SCHEMA_VERSION
 EXECUTION_PLAN_ARTIFACT_KIND = EXECUTION_PLAN_V1_SCHEMA_VERSION
 EXECUTION_INPUT_ARTIFACT_KIND = GOVERNED_MONTHLY_SALES_EXECUTION_INPUT_V1_SCHEMA_VERSION
+ANALYTICS_EXECUTION_INPUT_ARTIFACT_KIND = (
+    GOVERNED_ANALYTICS_EXECUTION_INPUT_V2_SCHEMA_VERSION
+)
 EXECUTION_CONTROL_CONTEXT_ARTIFACT_KIND = EXECUTION_CONTROL_CONTEXT_V2_SCHEMA_VERSION
 PERSISTED_DELIVERY_RECEIPT_ARTIFACT_KIND = PERSISTED_DELIVERY_RECEIPT_V1_SCHEMA_VERSION
 DELIVERY_EMISSION_ARTIFACT_KIND = DELIVERY_EMISSION_V1_SCHEMA_VERSION
@@ -121,8 +128,8 @@ _PERSIST_DELIVERY_ONLY = frozenset({"persist_delivery"})
 _EMIT_DELIVERY_ONLY = frozenset({"emit_delivery"})
 
 
-def governed_sales_artifact_codecs() -> tuple[VersionedModelArtifactCodec, ...]:
-    """Return the fixed codec registry for P0 seeds and checkpoint artifacts."""
+def governed_analytics_artifact_codecs() -> tuple[VersionedModelArtifactCodec, ...]:
+    """Return the single fixed registry for governed analytics artifacts."""
 
     return (
         VersionedModelArtifactCodec(
@@ -190,6 +197,15 @@ def governed_sales_artifact_codecs() -> tuple[VersionedModelArtifactCodec, ...]:
             model_type=GovernedMonthlySalesExecutionInputV1,
             ref_type=VersionedArtifactRefV1,
             ref_builder=_execution_input_ref,
+            producer_stages=_EXECUTION_ONLY,
+            consumer_stages=frozenset({"execution", "evidence"}),
+        ),
+        VersionedModelArtifactCodec(
+            artifact_kind=ANALYTICS_EXECUTION_INPUT_ARTIFACT_KIND,
+            artifact_schema_version=GOVERNED_ANALYTICS_EXECUTION_INPUT_V2_SCHEMA_VERSION,
+            model_type=GovernedAnalyticsExecutionInputV2,
+            ref_type=VersionedArtifactRefV1,
+            ref_builder=_analytics_execution_input_ref,
             producer_stages=_EXECUTION_ONLY,
             consumer_stages=frozenset({"execution", "evidence"}),
         ),
@@ -422,6 +438,28 @@ def _execution_input_ref(
     return _base_ref(value.to_ref())
 
 
+def _analytics_execution_input_ref(
+    value: GovernedAnalyticsExecutionInputV2,
+    access: ArtifactAccessContextV3,
+) -> VersionedArtifactRefV1:
+    grant = value.scope_grant
+    request = access.request_ref
+    if (
+        grant.request_id != request.request_id
+        or grant.trace_id != request.trace_id
+        or grant.actor_id != request.actor_id
+        or grant.workspace != request.workspace
+        or grant.to_execution_ref() != access.scope_grant_ref
+        or value.runtime_lineage != access.runtime_lineage_ref
+    ):
+        raise ArtifactAccessDenied("analytics Execution input authority binding mismatch")
+    return _base_ref(value.to_ref())
+
+
+# Compatibility import only; both names resolve to the same registry function.
+governed_sales_artifact_codecs = governed_analytics_artifact_codecs
+
+
 def _execution_control_context_ref(
     value: ExecutionControlContextV2,
     access: ArtifactAccessContextV3,
@@ -483,6 +521,7 @@ def _canonical_ref(
 
 
 __all__ = [
+    "ANALYTICS_EXECUTION_INPUT_ARTIFACT_KIND",
     "ANALYSIS_CANDIDATE_SET_ARTIFACT_KIND",
     "ANALYSIS_DIRECTIVE_ARTIFACT_KIND",
     "ANALYSIS_DIRECTIVE_DECISION_ARTIFACT_KIND",
@@ -504,5 +543,6 @@ __all__ = [
     "REPORT_SNAPSHOT_ARTIFACT_KIND",
     "ROUTE_PLAN_ARTIFACT_KIND",
     "VERIFIED_SNAPSHOT_ARTIFACT_KIND",
+    "governed_analytics_artifact_codecs",
     "governed_sales_artifact_codecs",
 ]
