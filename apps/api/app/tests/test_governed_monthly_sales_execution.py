@@ -46,6 +46,7 @@ from app.domain.analytics.semantic_refs import (
     StatusPolicyRefV1,
     TimeRoleRefV2,
 )
+from app.domain.analytics.sales_logistics_model import SalesOrder
 from app.domain.analytics.source_binding import P0_OR_ORDER_SOURCE_BINDING_TEMPLATE_V2
 from app.domain.db.catalog import (
     P0_SALES_MONTHLY_QUERY_ID,
@@ -201,9 +202,18 @@ def _compiled(
         policy_version="p0-sales.v1",
         sentinel_date_rules=(),
     )
+    observed_order = SalesOrder(
+        source_order_id="source-order:p0-sales-fixture",
+        order_num="RD202206010001",
+        order_date=datetime(2022, 6, 1, 8, tzinfo=UTC),
+        order_status=4,
+        sales_customer="fixture-customer",
+        total_amount=Decimal("120.50"),
+        actual_payable_amount=Decimal("118.00"),
+    )
     gate = evaluate_sales_logistics_batch(
         gate_id="data-quality-gate:p0-sales-monthly",
-        orders=(),
+        orders=(observed_order,),
         order_items=(),
         shipments=(),
         bridges=(),

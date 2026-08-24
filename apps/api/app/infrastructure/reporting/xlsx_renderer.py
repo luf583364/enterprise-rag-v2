@@ -92,7 +92,12 @@ class XlsxReportRenderer:
         chart_rows = sum(len(chart.labels) for chart in model.charts)
         return len(model.kpis) + table_rows + chart_rows + detail_rows
 
-    def render(self, model: ReportRenderModel) -> bytes:
+    def render(
+        self,
+        model: ReportRenderModel,
+        *,
+        include_technical_lineage: bool = True,
+    ) -> bytes:
         self._validate(model)
         workbook = Workbook()
         workbook.iso_dates = True
@@ -101,10 +106,19 @@ class XlsxReportRenderer:
 
         summary = workbook.active
         summary.title = safe_sheet_name("报告摘要", used_names)
-        self._render_summary(summary, model, image_streams)
+        self._render_summary(
+            summary,
+            model,
+            image_streams,
+            include_technical_lineage=include_technical_lineage,
+        )
 
         if model.kpis:
-            self._render_kpis(workbook.create_sheet(safe_sheet_name("KPI 数据", used_names)), model)
+            kpi_sheet = workbook.create_sheet(safe_sheet_name("KPI 数据", used_names))
+            if include_technical_lineage:
+                self._render_kpis(kpi_sheet, model)
+            else:
+                self._render_business_kpis(kpi_sheet, model)
 
         trend_charts = [chart for chart in model.charts if chart.chart_type == "line"]
         if trend_charts:
@@ -123,22 +137,29 @@ class XlsxReportRenderer:
             )
 
         if model.charts:
-            self._render_chart_data(
-                workbook.create_sheet(safe_sheet_name("图表数据", used_names)), model
-            )
+            chart_sheet = workbook.create_sheet(safe_sheet_name("图表数据", used_names))
+            if include_technical_lineage:
+                self._render_chart_data(chart_sheet, model)
+            else:
+                self._render_business_chart_data(chart_sheet, model)
 
         if model.detail.available:
             detail = workbook.create_sheet(safe_sheet_name("订单明细", used_names))
             self._render_detail(detail, model)
 
         if model.kpis or model.lineage.metric_versions:
-            self._render_metric_definitions(
-                workbook.create_sheet(safe_sheet_name("指标口径", used_names)), model
-            )
+            definition_sheet = workbook.create_sheet(safe_sheet_name("指标口径", used_names))
+            if include_technical_lineage:
+                self._render_metric_definitions(definition_sheet, model)
+            else:
+                self._render_business_metric_definitions(definition_sheet, model)
 
-        self._render_lineage(
-            workbook.create_sheet(safe_sheet_name("口径与追溯", used_names)), model
-        )
+        scope_sheet_name = "口径与追溯" if include_technical_lineage else "口径与范围"
+        scope_sheet = workbook.create_sheet(safe_sheet_name(scope_sheet_name, used_names))
+        if include_technical_lineage:
+            self._render_lineage(scope_sheet, model)
+        else:
+            self._render_business_scope(scope_sheet, model)
 
         output = io.BytesIO()
         workbook.save(output)
@@ -171,6 +192,8 @@ class XlsxReportRenderer:
         sheet: Worksheet,
         model: ReportRenderModel,
         image_streams: list[io.BytesIO],
+        *,
+        include_technical_lineage: bool,
     ) -> None:
         sheet.merge_cells("A1:H2")
         title = sheet["A1"]
@@ -188,8 +211,9 @@ class XlsxReportRenderer:
             ("来源版本", model.report.source_version),
             ("数据截止时间", model.report.data_as_of),
             ("报告生成时间", model.report.report_created_at),
-            ("Snapshot Hash", model.report.snapshot_content_hash),
         )
+        if include_technical_lineage:
+            metadata += (("Snapshot Hash", model.report.snapshot_content_hash),)
         for row_index, (label, value) in enumerate(metadata, start=4):
             _set_cell(sheet.cell(row_index, 1), label)
             sheet.cell(row_index, 1).font = Font(bold=True, color=_BRAND_DARK)
@@ -229,7 +253,11 @@ class XlsxReportRenderer:
             end_column=8,
         )
         governed_narratives = [
-            f"{item.title}\n{item.body}\n依据：{' + '.join(item.citation_ids)}"
+            (
+                f"{item.title}\n{item.body}\n依据：{' + '.join(item.citation_ids)}"
+                if include_technical_lineage
+                else f"{item.title}\n{item.body}"
+            )
             for item in model.narratives
         ]
         narrative_text = "\n\n".join(
@@ -299,6 +327,25 @@ class XlsxReportRenderer:
                 if column == 7:
                     semantic = f"{semantic}_rate"
                 _set_cell(sheet.cell(row_index, column), value, semantic_name=semantic)
+            _zebra(sheet, row_index, len(headers))
+        _finalize_tabular_sheet(sheet, len(headers), max(sheet.max_row, 1))
+
+    def _render_business_kpis(self, sheet: Worksheet, model: ReportRenderModel) -> None:
+        headers = ("指标名称", "精确值", "展示值", "单位")
+        _write_header(sheet, headers)
+        for row_index, kpi in enumerate(model.kpis, start=2):
+            values = (
+                kpi.label,
+                kpi.raw_decimal_string,
+                kpi.display_value,
+                kpi.unit,
+            )
+            for column, value in enumerate(values, start=1):
+                _set_cell(
+                    sheet.cell(row_index, column),
+                    value,
+                    semantic_name=kpi.metric_id,
+                )
             _zebra(sheet, row_index, len(headers))
         _finalize_tabular_sheet(sheet, len(headers), max(sheet.max_row, 1))
 
@@ -378,6 +425,37 @@ class XlsxReportRenderer:
                     row_index += 1
         _finalize_tabular_sheet(sheet, len(headers), max(row_index - 1, 1))
 
+    def _render_business_chart_data(
+        self,
+        sheet: Worksheet,
+        model: ReportRenderModel,
+    ) -> None:
+        headers = ("图表标题", "类别", "系列", "精确值", "展示值", "单位")
+        _write_header(sheet, headers)
+        row_index = 2
+        for chart in model.charts:
+            for series in chart.series:
+                for index, label in enumerate(chart.labels):
+                    frozen = (
+                        series.decimal_values[index] if index < len(series.decimal_values) else ""
+                    )
+                    display = (
+                        series.display_values[index] if index < len(series.display_values) else ""
+                    )
+                    values = (
+                        chart.title,
+                        label,
+                        series.name,
+                        frozen,
+                        display,
+                        chart.unit,
+                    )
+                    for column, value in enumerate(values, start=1):
+                        _set_cell(sheet.cell(row_index, column), value)
+                    _zebra(sheet, row_index, len(headers))
+                    row_index += 1
+        _finalize_tabular_sheet(sheet, len(headers), max(row_index - 1, 1))
+
     def _render_detail(self, sheet: Worksheet, model: ReportRenderModel) -> None:
         _write_header(sheet, tuple(model.detail.columns))
         for row_index, row in enumerate(model.detail.rows, start=2):
@@ -405,6 +483,24 @@ class XlsxReportRenderer:
                 kpi.status,
                 model.lineage.metric_versions.get(kpi.metric_id, "未在快照中声明"),
                 "指标数值来自冻结快照；本工作簿不使用公式重新计算。",
+            )
+            for column, value in enumerate(values, start=1):
+                _set_cell(sheet.cell(row_index, column), value)
+            _zebra(sheet, row_index, len(headers))
+        _finalize_tabular_sheet(sheet, len(headers), max(sheet.max_row, 1))
+
+    def _render_business_metric_definitions(
+        self,
+        sheet: Worksheet,
+        model: ReportRenderModel,
+    ) -> None:
+        headers = ("指标名称", "单位", "口径说明")
+        _write_header(sheet, headers)
+        for row_index, kpi in enumerate(model.kpis, start=2):
+            values = (
+                kpi.label,
+                kpi.unit,
+                "指标数值来自同一冻结分析结果；本工作簿不重新计算。",
             )
             for column, value in enumerate(values, start=1):
                 _set_cell(sheet.cell(row_index, column), value)
@@ -443,6 +539,25 @@ class XlsxReportRenderer:
                 or "—",
             ),
             ("限制说明", "\n".join(model.executive_summary.limitations) or "—"),
+        )
+        for row_index, (label, value) in enumerate(rows, start=2):
+            _set_cell(sheet.cell(row_index, 1), label)
+            _set_cell(sheet.cell(row_index, 2), value)
+            sheet.cell(row_index, 2).alignment = Alignment(wrap_text=True, vertical="top")
+            _zebra(sheet, row_index, 2)
+        _finalize_tabular_sheet(sheet, 2, len(rows) + 1)
+
+    def _render_business_scope(self, sheet: Worksheet, model: ReportRenderModel) -> None:
+        _write_header(sheet, ("业务字段", "值"))
+        rows = (
+            ("报告名称", model.report.title),
+            ("统计期间", model.report.period_label),
+            ("数据来源", model.report.source_name),
+            ("来源版本", model.report.source_version),
+            ("数据截止时间", model.report.data_as_of),
+            ("报告创建时间", model.report.report_created_at),
+            ("创建者角色", model.report.report_created_by_role),
+            ("限制说明", "\n".join(model.executive_summary.limitations) or "无额外限制说明。"),
         )
         for row_index, (label, value) in enumerate(rows, start=2):
             _set_cell(sheet.cell(row_index, 1), label)

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 from datetime import datetime
-from decimal import Decimal
+from decimal import Decimal, ROUND_HALF_UP
 from typing import TypeAlias
 
 from pydantic import ValidationError
@@ -49,6 +49,10 @@ from app.domain.agent_run.delivery_v2 import (
     DeliveryPlanResultV2,
     DeliveryPlanV2,
 )
+from app.domain.agent_run.claims_v3 import (
+    PERIOD_ABSOLUTE_CHANGE_FORMULA_ID,
+    PERIOD_PERCENT_CHANGE_FORMULA_ID,
+)
 from app.domain.agent_run.evidence_v2 import EvidenceCitationCatalogV2
 from app.domain.query_routing.analysis_directive_v2 import AnalysisDirectiveV2
 from app.domain.query_routing.hashing import canonical_sha256
@@ -74,7 +78,7 @@ __all__ = [
 
 _AMOUNT_METRICS = frozenset({"sales_amount_total", "sales_actual_payable_total"})
 _SOURCE_CURRENCY_UNCONFIRMED = "SOURCE_CURRENCY_UNCONFIRMED"
-_SAFE_PERIOD_SUM_BLOCK_KINDS = frozenset(
+_SAFE_CALCULATION_BLOCK_KINDS = frozenset(
     {"metric_grid", "data_table", "chart", "limitations", "citations"}
 )
 
@@ -299,7 +303,7 @@ def _project_sections(
     citation_by_evidence = {item.evidence_id: item.citation_id for item in catalog.citations}
 
     if include_period_sums:
-        _append_period_sum_metric_grid(
+        _append_calculation_metric_grid(
             output,
             citation_by_evidence,
             sections=sections,
@@ -420,14 +424,14 @@ def project_governed_answer_blocks_v2(
         citation_catalog,
         include_period_sums=True,
     )
-    if any(block.kind not in _SAFE_PERIOD_SUM_BLOCK_KINDS for block in blocks):
-        raise ValueError("governed period_sum projection emitted an unsupported Answer block")
+    if any(block.kind not in _SAFE_CALCULATION_BLOCK_KINDS for block in blocks):
+        raise ValueError("governed calculation projection emitted an unsupported Answer block")
     if any(isinstance(block, ChartBlockV2) and block.chart_type != "line" for block in blocks):
         raise ValueError("governed period_sum projection only permits line charts")
     return sections, blocks, degraded
 
 
-def _append_period_sum_metric_grid(
+def _append_calculation_metric_grid(
     output: AnalysisOutputEnvelopeV2,
     citation_by_evidence: dict[str, str],
     *,
@@ -437,11 +441,20 @@ def _append_period_sum_metric_grid(
     snapshot = output.verified_snapshot
     if snapshot is None or not snapshot.calculations:
         return
-    calculations = tuple(
-        item for item in snapshot.calculations if item.calculation_kind == "period_sum"
-    )
-    if len(calculations) != len(snapshot.calculations):
-        raise ValueError("safe Answer projection only accepts period_sum calculations")
+    calculations = snapshot.calculations
+    approved_registered = {
+        PERIOD_ABSOLUTE_CHANGE_FORMULA_ID,
+        PERIOD_PERCENT_CHANGE_FORMULA_ID,
+    }
+    if any(
+        item.calculation_kind != "period_sum"
+        and (
+            item.calculation_kind != "registered_formula"
+            or item.formula_id not in approved_registered
+        )
+        for item in calculations
+    ):
+        raise ValueError("safe Answer projection received an unapproved calculation")
     limitation_codes = {item.code for item in output.limitations}
     if any(item.formula_id in _AMOUNT_METRICS for item in calculations) and (
         _SOURCE_CURRENCY_UNCONFIRMED not in limitation_codes
@@ -484,7 +497,7 @@ def _append_period_sum_metric_grid(
                     label=f"metric.{item.formula_id}",
                     value_type="decimal",
                     value=item.result_decimal,
-                    formatted_value=_format_value(item.result_decimal, item.unit),
+                    formatted_value=_format_calculation(item),
                     unit=item.unit,
                     calculation_id=item.calculation_id,
                     evidence_ids=item.input_evidence_ids,
@@ -493,6 +506,13 @@ def _append_period_sum_metric_grid(
             ),
         )
     )
+
+
+def _format_calculation(item) -> str:
+    if item.formula_id == PERIOD_PERCENT_CHANGE_FORMULA_ID:
+        displayed = item.result_decimal.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+        return f"{format(displayed, 'f')}%"
+    return _format_value(item.result_decimal, item.unit) or ""
 
 
 def _table_is_representable(view: VerifiedDataViewV2) -> bool:

@@ -169,16 +169,26 @@ class AnalysisDirectiveService:
         """Build one directive for exactly one owner-approved LF metric."""
 
         RoutePlan.model_validate(plan.model_dump())
-        supported = (
-            plan.disposition == "proceed"
-            and len(plan.goals) == 1
-            and plan.goals[0].goal_type == "business.descriptive_analysis"
-        )
+        goal_type = plan.goals[0].goal_type if len(plan.goals) == 1 else None
+        supported = plan.disposition == "proceed" and goal_type in {
+            "business.descriptive_analysis",
+            "business.comparison",
+        }
         try:
             selection = select_lf_analytics_request(plan.query_resolution.effective_query)
         except LfAnalyticsRequestRejected:
             selection = None
-        if not supported or selection is None or plan.scope.scope_intent.time_scope is None:
+        comparison_goal_mismatch = (
+            goal_type == "business.comparison"
+            and selection is not None
+            and not selection.comparison_requested
+        )
+        if (
+            not supported
+            or selection is None
+            or comparison_goal_mismatch
+            or plan.scope.scope_intent.time_scope is None
+        ):
             return _terminal_v2(plan, reason="ANALYSIS_DIRECTIVE_V2_ROUTE_UNSUPPORTED")
         goal = plan.goals[0]
         directive = AnalysisDirectiveV2(

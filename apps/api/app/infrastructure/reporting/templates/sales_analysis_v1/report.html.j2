@@ -219,12 +219,18 @@
         {{ page_heading('A', '数据口径与附录', '正文保持简洁；定义、范围、限制与可追溯信息集中在附录。', view.page_numbers['governance']) }}
         <div class="governance-grid">
           <article class="governance-card"><span class="governance-label">Scope</span><h3>统计范围</h3><dl><div><dt>期间</dt><dd>{{ model.report.period_label }}</dd></div><div><dt>时区</dt><dd>Asia/Shanghai</dd></div><div><dt>数据截止</dt><dd>{{ model.report.data_as_of }}</dd></div><div><dt>数据来源</dt><dd>{{ model.report.source_name }}</dd></div></dl></article>
-          <article class="governance-card"><span class="governance-label">Metric registry</span><h3>指标口径</h3>{% if model.kpis %}<ul>{% for kpi in model.kpis %}<li><b>{{ kpi.label }}</b><span>{{ model.lineage.metric_versions.get(kpi.metric_id, '快照未声明版本') }}</span></li>{% endfor %}</ul>{% else %}<p>快照未包含可展示的指标定义。</p>{% endif %}</article>
+          <article class="governance-card"><span class="governance-label">Metric registry</span><h3>指标口径</h3>{% if model.kpis %}<ul>{% for kpi in model.kpis %}<li><b>{{ kpi.label }}</b><span>{% if include_technical_lineage %}{{ model.lineage.metric_versions.get(kpi.metric_id, '快照未声明版本') }}{% else %}采用本报告冻结口径{% endif %}</span></li>{% endfor %}</ul>{% else %}<p>快照未包含可展示的指标定义。</p>{% endif %}</article>
           <article class="governance-card governance-card--wide"><span class="governance-label">Limitations</span><h3>数据限制</h3>{% if model.executive_summary.limitations %}<ul>{% for item in model.executive_summary.limitations %}<li>{{ item }}</li>{% endfor %}</ul>{% else %}<p>快照未记录额外数据限制。</p>{% endif %}</article>
+          {% if include_technical_lineage %}
           <article class="governance-card"><span class="governance-label">Artifact</span><h3>报告与版本</h3><dl><div><dt>报告 ID</dt><dd>{{ model.report.report_id }}</dd></div><div><dt>快照 Hash</dt><dd class="code">{{ model.report.snapshot_content_hash }}</dd></div><div><dt>渲染 Hash</dt><dd class="code">{{ model.render_input_hash }}</dd></div><div><dt>渲染器</dt><dd>{{ model.renderer_version }}</dd></div></dl></article>
           <article class="governance-card"><span class="governance-label">Access</span><h3>来源与权限</h3><dl><div><dt>来源版本</dt><dd>{{ model.report.source_version }}</dd></div><div><dt>生成时间</dt><dd>{{ model.report.report_created_at }}</dd></div><div><dt>生成主体</dt><dd>{{ model.report.report_created_by }} / {{ model.report.report_created_by_role }}</dd></div><div><dt>Trace ID</dt><dd>{{ model.report.trace_id or '—' }}</dd></div></dl></article>
+          {% else %}
+          <article class="governance-card"><span class="governance-label">Access</span><h3>报告信息</h3><dl><div><dt>来源版本</dt><dd>{{ model.report.source_version }}</dd></div><div><dt>生成时间</dt><dd>{{ model.report.report_created_at }}</dd></div><div><dt>创建者角色</dt><dd>{{ model.report.report_created_by_role }}</dd></div></dl></article>
+          {% endif %}
         </div>
+        {% if include_technical_lineage %}
         <section class="evidence-index"><h3>证据索引</h3>{% if view.source_query_ids %}<ol>{% for query_id in view.source_query_ids %}<li><code>{{ query_id }}</code></li>{% endfor %}</ol>{% else %}<p>快照未记录来源查询 ID。</p>{% endif %}</section>
+        {% endif %}
         <section class="detail-notice"><b>脱敏与访问说明</b><p>展示内容受报告快照和访问策略共同限制。未经授权的字段、明细或来源不会在本报告中补齐。</p></section>
         {{ narrative_blocks('口径解读', view.governance_narratives, '解释指标如何被阅读') }}
         <section class="report-usage"><b>报告使用说明</b><p>本报告用于管理层经营回顾和已验证结果沟通，不替代法定披露，也不用于推断未提供证据的变化原因。引用结论时，应同时保留统计期间、指标口径和局部限制。</p></section>

@@ -57,7 +57,7 @@ const option = computed<EChartsCoreOption>(() => {
       {{ chartBlock.accessible_summary }}
     </p>
     <p class="chart-note">
-      可访问数据表：{{ chartBlock.accessible_table_block_id }}
+      同一结果中的数据表提供完整可访问数据。
     </p>
   </section>
 </template>

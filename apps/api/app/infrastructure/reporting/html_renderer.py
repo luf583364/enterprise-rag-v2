@@ -78,7 +78,13 @@ class HtmlReportRenderer:
         self._loader = loader or ReportTemplateLoader()
         self._charts = charts or ChartRenderer()
 
-    def render(self, model: ReportRenderModel, *, max_detail_rows: int = 20) -> bytes:
+    def render(
+        self,
+        model: ReportRenderModel,
+        *,
+        max_detail_rows: int = 20,
+        include_technical_lineage: bool = True,
+    ) -> bytes:
         if max_detail_rows < 0 or max_detail_rows > 20:
             raise ValueError("HTML preview detail limit must be between 0 and 20")
         rows = model.detail.rows[:max_detail_rows]
@@ -91,9 +97,16 @@ class HtmlReportRenderer:
             detail_rows=rows,
             detail_caption=caption,
             formal_export=False,
+            include_technical_lineage=include_technical_lineage,
         )
 
-    def render_export(self, model: ReportRenderModel, *, max_detail_rows: int) -> bytes:
+    def render_export(
+        self,
+        model: ReportRenderModel,
+        *,
+        max_detail_rows: int,
+        include_technical_lineage: bool = True,
+    ) -> bytes:
         """Render a formal offline document from frozen rows only.
 
         Formal exports never truncate silently and never query a source system.
@@ -111,6 +124,7 @@ class HtmlReportRenderer:
             detail_rows=rows,
             detail_caption=caption,
             formal_export=True,
+            include_technical_lineage=include_technical_lineage,
         )
 
     def _render(
@@ -120,6 +134,7 @@ class HtmlReportRenderer:
         detail_rows: list[list[Any]],
         detail_caption: str,
         formal_export: bool,
+        include_technical_lineage: bool,
     ) -> bytes:
         definition = self._templates.for_report_type(model.report.report_type)
         if (
@@ -147,6 +162,7 @@ class HtmlReportRenderer:
             detail_rows=detail_rows,
             detail_caption=detail_caption,
             formal_export=formal_export,
+            include_technical_lineage=include_technical_lineage,
             report_css=Markup(self._loader.read_text(model.template_id, "report.css")),
             report_print_css=Markup(self._loader.read_text(model.template_id, "report_print.css")),
         )

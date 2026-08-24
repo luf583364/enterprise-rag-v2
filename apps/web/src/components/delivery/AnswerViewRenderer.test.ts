@@ -128,7 +128,7 @@ describe("AnswerViewRenderer", () => {
     );
 
     expect(loading).toContain("正在整理交付视图");
-    expect(empty).toContain("暂无交付内容");
+    expect(empty).toContain("暂无可展示结果");
     expect(error).toContain("受控失败");
     expect(error).toContain('role="alert"');
     expect(partial).toContain("部分交付");
@@ -164,9 +164,10 @@ describe("AnswerViewRenderer", () => {
 
     expect(html).toContain("已拒绝");
     expect(html).toContain("授权不足");
-    expect(html).toContain("AUTHORIZED_SCOPE_INSUFFICIENT");
+    expect(html).toContain("无法访问请求范围。");
+    expect(html).not.toContain("AUTHORIZED_SCOPE_INSUFFICIENT");
     expect(html).toContain("暂不支持的内容区块");
-    expect(html).toContain("future_rich_card");
+    expect(html).not.toContain("future_rich_card");
   });
 
   it("does not use v-html and keeps a bounded internal table scroller", () => {
@@ -326,9 +327,13 @@ describe("AnswerViewRenderer", () => {
     expect(html).toContain("14204779443.75");
     expect(html).toContain("1418332346");
     expect(html.match(/1890916\.125 tonne/g)).toHaveLength(1);
-    expect(html).toContain("SOURCE_CURRENCY_UNCONFIRMED");
     expect(html).toContain("金额单位尚未确认。");
-    expect(html).toContain("sales_order_analytics · citation-lf");
+    expect(html).toContain("销售订单数据");
+    expect(html).not.toContain("SOURCE_CURRENCY_UNCONFIRMED");
+    expect(html).not.toContain("sales_order_analytics");
+    expect(html).not.toContain("citation-lf");
+    expect(html).not.toContain("cccccccccccc");
+    expect(html).not.toContain("可访问数据表：table");
     expect(html).not.toMatch(/CNY|人民币|美元/);
 
     const chartSource = readFileSync(
@@ -362,8 +367,9 @@ describe("AnswerViewRenderer", () => {
     );
 
     expect(v2Html).toContain("暂不支持的内容区块");
-    expect(v2Html).toContain("类型 <code");
-    expect(v2Html).toContain("chart");
+    expect(v2Html).toContain("当前内容形式暂不支持展示");
+    expect(v2Html).not.toContain("unsupported_v2_chart");
+    expect(v2Html).not.toContain("类型 <code");
     expect(v1Html).toContain("已验证摘要");
     expect(v1Html).toContain("&lt;strong&gt;这里不是 HTML&lt;/strong&gt;");
   });

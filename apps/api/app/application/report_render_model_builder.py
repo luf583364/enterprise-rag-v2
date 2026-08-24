@@ -57,7 +57,7 @@ class ReportRenderModelBuilder:
         self._validate_snapshot(snapshot)
         template = self._templates.for_report_type(snapshot.report_type)
         options = deepcopy(render_options or {})
-        render_input_hash = _render_input_hash(
+        render_input_hash = report_render_input_hash(
             snapshot.content_hash,
             template,
             self._renderer_version,
@@ -122,12 +122,13 @@ class ReportRenderModelBuilder:
             raise ReportRenderHashMismatch("report snapshot content hash mismatch")
 
 
-def _render_input_hash(
+def report_render_input_hash(
     snapshot_content_hash: str,
     template: ReportTemplateDefinition,
     renderer_version: str,
     render_options: dict[str, Any],
 ) -> str:
+    """Return the single renderer provenance hash for every report generation."""
     payload = {
         "snapshot_content_hash": snapshot_content_hash,
         "render_model_schema_version": RENDER_MODEL_SCHEMA_VERSION,

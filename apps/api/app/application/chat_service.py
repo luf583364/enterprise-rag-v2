@@ -1989,7 +1989,10 @@ def _sales_logistics_primary_interlock_required(
     ):
         return True
     plan = route_planning.plan
-    return any(goal.goal_type == "business.descriptive_analysis" for goal in plan.goals)
+    return any(
+        goal.goal_type in {"business.descriptive_analysis", "business.comparison"}
+        for goal in plan.goals
+    )
 
 
 def _context_budget_assembly_enabled() -> bool:

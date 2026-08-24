@@ -10,6 +10,20 @@ import type {
 
 type AnswerViewCitation = CitationItemV2 | EvidenceSafeCitationV2;
 
+const analyticsSourceLabel: Record<EvidenceSafeCitationV2["source_label_key"], string> = {
+  sales_order_analytics: "销售订单数据",
+  sales_order_item_analytics: "销售商品明细数据",
+  logistics_shipment_analytics: "物流运单数据",
+  order_shipment_bridge_analytics: "订单与运单关联数据",
+};
+
+const governedSourceLabel: Record<CitationItemV2["source_type"], string> = {
+  table_fact: "结构化知识数据",
+  chunk: "知识库文档",
+  db_row: "业务数据",
+  analytics_snapshot: "已验证分析数据",
+};
+
 const props = defineProps<{ block: AnswerBlockV1; citations?: AnswerViewCitation[] }>();
 const citationBlock = computed(() =>
   props.block.kind === "citations" ? (props.block as CitationsBlockV1) : null,
@@ -23,11 +37,11 @@ function sourceLabel(citation: AnswerViewCitation): string {
   if ("file_name" in citation && citation.file_name) {
     return `${citation.file_name}${citation.page ? ` · p.${citation.page}` : ""}`;
   }
-  if ("table_id" in citation && citation.table_id) return `数据表 ${citation.table_id}`;
   if ("source_label_key" in citation) {
-    return `${citation.source_label_key} · ${citation.citation_id}`;
+    return analyticsSourceLabel[citation.source_label_key] ?? "受治理分析数据";
   }
-  return `${citation.source_type} · ${citation.citation_id}`;
+  if ("table_id" in citation && citation.table_id) return "结构化业务数据";
+  return governedSourceLabel[citation.source_type] ?? "受治理业务数据";
 }
 
 function citationPreview(citation: AnswerViewCitation): string | null {

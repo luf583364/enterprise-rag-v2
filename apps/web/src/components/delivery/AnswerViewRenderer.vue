@@ -66,8 +66,8 @@ function renderableBlockKind(block: AnswerBlockV1 | AnswerBlockV2): unknown {
 
     <div v-else-if="state === 'empty' || !viewModel" class="renderer-state">
       <Clock3 :size="28" />
-      <strong>暂无交付内容</strong>
-      <p>当前请求尚未生成可展示的 AnswerViewModel。</p>
+      <strong>暂无可展示结果</strong>
+      <p>当前请求尚未生成可展示内容。</p>
     </div>
 
     <template v-else>
@@ -75,10 +75,6 @@ function renderableBlockKind(block: AnswerBlockV1 | AnswerBlockV2): unknown {
         <div>
           <span :class="`status-${viewModel.status}`">{{ statusLabel }}</span>
           <p v-if="dataAsOf">数据截止：{{ dataAsOf }}</p>
-        </div>
-        <div class="view-provenance">
-          <span>{{ viewModel.locale }} · {{ viewModel.timezone }}</span>
-          <code :title="viewModel.content_hash">{{ viewModel.content_hash.slice(0, 12) }}</code>
         </div>
       </header>
 
@@ -88,7 +84,7 @@ function renderableBlockKind(block: AnswerBlockV1 | AnswerBlockV2): unknown {
       </aside>
       <aside v-else-if="viewModel.status === 'failed'" class="delivery-notice is-failed" role="alert">
         <AlertCircle :size="17" />
-        交付投影失败；页面不会回退为未治理的自由文本。
+        当前结果暂时无法展示，请稍后重试或联系管理员。
       </aside>
 
       <div class="block-stack">
@@ -120,23 +116,16 @@ function renderableBlockKind(block: AnswerBlockV1 | AnswerBlockV2): unknown {
   margin-bottom: 12px;
 }
 
-.view-meta > div,
-.view-provenance {
+.view-meta > div {
   display: flex;
   align-items: center;
   gap: 9px;
 }
 
-.view-meta p,
-.view-provenance span,
-.view-provenance code {
+.view-meta p {
   margin: 0;
   color: var(--c-text-muted);
   font-size: 11px;
-}
-
-.view-provenance code {
-  font-family: var(--font-mono);
 }
 
 .view-meta > div > span:first-child {
@@ -228,8 +217,7 @@ function renderableBlockKind(block: AnswerBlockV1 | AnswerBlockV2): unknown {
 
 @media (max-width: 720px) {
   .view-meta,
-  .view-meta > div,
-  .view-provenance {
+  .view-meta > div {
     align-items: flex-start;
   }
 
@@ -237,8 +225,7 @@ function renderableBlockKind(block: AnswerBlockV1 | AnswerBlockV2): unknown {
     flex-direction: column;
   }
 
-  .view-meta > div,
-  .view-provenance {
+  .view-meta > div {
     flex-wrap: wrap;
   }
 }

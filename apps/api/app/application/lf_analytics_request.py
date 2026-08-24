@@ -23,13 +23,18 @@ class LfAnalyticsRequestSelection:
     subject_ref: str
     status_policy_id: str
     requested_output_shapes: tuple[str, ...]
+    comparison_requested: bool
 
 
 _APPROVED = (
     (("实际应付金额", "实际应付"), "sales_actual_payable_by_month", "sales_actual_payable_total"),
     (("销售订单数", "订单数量"), "sales_order_count_by_month", "sales_order_count"),
     (("销售总额", "销售额"), "sales_amount_total_by_month", "sales_amount_total"),
-    (("实际出库吨数", "实际出库量", "配送吨数"), "delivery_quantity_total_by_outbound_month", "delivery_quantity_total"),
+    (
+        ("实际出库吨数", "实际出库量", "配送吨数"),
+        "delivery_quantity_total_by_outbound_month",
+        "delivery_quantity_total",
+    ),
     (("物流运单数", "运单数"), "shipment_count_by_outbound_month", "shipment_count"),
 )
 _BLOCKED = (
@@ -41,6 +46,17 @@ _BLOCKED = (
     "销售配送差异",
     "贡献度",
     "价量分解",
+)
+_COMPARISON_TERMS = (
+    "对比",
+    "比较",
+    "相比",
+    "环比",
+    "变化",
+    "增幅",
+    "增长率",
+    "compare",
+    "change",
 )
 
 
@@ -60,6 +76,7 @@ def select_lf_analytics_request(query: str) -> LfAnalyticsRequestSelection | Non
     query_id, metric_id = matches[0]
     is_sales = query_id.startswith("sales_")
     trend = any(term in normalized for term in ("趋势", "按月", "月度"))
+    comparison_requested = is_lf_two_month_comparison_request(normalized)
     return LfAnalyticsRequestSelection(
         query_id=query_id,
         metric_id=metric_id,
@@ -68,16 +85,21 @@ def select_lf_analytics_request(query: str) -> LfAnalyticsRequestSelection | Non
         time_role_id="sales_order_period" if is_sales else "shipment_leave_out_period",
         subject_ref="sales_order" if is_sales else "logistics_shipment",
         status_policy_id=(
-            "sales_order_metric_validity"
-            if is_sales
-            else "actual_outbound_delivery_validity"
+            "sales_order_metric_validity" if is_sales else "actual_outbound_delivery_validity"
         ),
         requested_output_shapes=("answer", "table", "chart") if trend else ("answer", "table"),
+        comparison_requested=comparison_requested,
     )
+
+
+def is_lf_two_month_comparison_request(query: str) -> bool:
+    normalized = "".join(query.split()).lower()
+    return any(term in normalized for term in _COMPARISON_TERMS)
 
 
 __all__ = [
     "LfAnalyticsRequestRejected",
     "LfAnalyticsRequestSelection",
+    "is_lf_two_month_comparison_request",
     "select_lf_analytics_request",
 ]

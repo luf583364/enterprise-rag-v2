@@ -158,6 +158,23 @@ def test_flag_on_runs_the_governed_primary_without_legacy_fallback(monkeypatch) 
     assert accepted == [primary.answer]
 
 
+def test_flag_on_routes_period_comparison_through_the_same_primary(monkeypatch) -> None:
+    _configure(monkeypatch, enabled=True)
+    legacy = _CountingBusinessService()
+    primary = _AnalyticsPrimary()
+
+    events = _collect(
+        goal_type="business.comparison",
+        business_service=legacy,
+        governed_analytics_chat_primary=primary,
+        delivery_view_consumer=lambda _answer: None,
+    )
+
+    assert any(isinstance(event, DoneEvent) for event in events)
+    assert legacy.calls == 0
+    assert primary.calls == 1
+
+
 def test_primary_failure_is_terminal_and_never_falls_back(monkeypatch) -> None:
     _configure(monkeypatch, enabled=True)
     legacy = _CountingBusinessService()

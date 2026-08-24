@@ -31,6 +31,33 @@ const findingKindLabel = {
   inference: "推断",
   recommendation: "建议",
 } as const;
+
+const limitationLabel = {
+  info: "说明",
+  warning: "请注意",
+  blocking: "当前限制",
+} as const;
+
+const limitationMessageByCode: Record<string, string> = {
+  SOURCE_CURRENCY_UNCONFIRMED: "金额单位尚未确认。",
+  PERIOD_PERCENT_CHANGE_UNDEFINED_ZERO_BASELINE:
+    "基准月份数值为零，因此本次只展示绝对变化，不展示变化率。",
+  INVALID_DATE_SENTINEL:
+    "部分源日期为无效占位值，已从月份汇总和时长计算中排除。",
+  ORDER_HEADER_CONFLICT:
+    "部分订单头信息存在冲突，相关订单未计入正式金额汇总。",
+  SHIPMENT_CONFLICT:
+    "部分运单核心信息存在冲突，相关运单未计入正式物流汇总。",
+};
+
+function limitationMessage(item: LimitationsBlockV1["items"][number]): string {
+  const approved = limitationMessageByCode[item.code];
+  if (approved) return approved;
+  if (item.message !== item.code && !/^[A-Z][A-Z0-9_:-]+$/.test(item.message)) {
+    return item.message;
+  }
+  return "当前结果存在数据口径或证据范围限制，请结合页面说明审慎使用。";
+}
 </script>
 
 <template>
@@ -79,8 +106,8 @@ const findingKindLabel = {
           :key="item.limitation_id"
           :class="`severity-${item.severity}`"
         >
-          <strong>{{ item.code }}</strong>
-          <p>{{ item.message }}</p>
+          <strong>{{ limitationLabel[item.severity] }}</strong>
+          <p>{{ limitationMessage(item) }}</p>
         </li>
       </ul>
     </template>
@@ -89,7 +116,6 @@ const findingKindLabel = {
       <p class="eyebrow">无法交付</p>
       <h2 :id="`${block.block_id}-title`">{{ refusal.title }}</h2>
       <p class="summary-copy">{{ refusal.message }}</p>
-      <p class="reason-code">原因代码：{{ refusal.reason_code }}</p>
       <ul v-if="refusal.suggested_actions.length" class="suggestion-list">
         <li v-for="action in refusal.suggested_actions" :key="action">{{ action }}</li>
       </ul>
@@ -124,8 +150,7 @@ header {
   gap: 16px;
 }
 
-header > span,
-.reason-code {
+header > span {
   color: var(--c-text-muted);
   font-size: 12px;
 }
@@ -208,10 +233,6 @@ h2 {
   display: block;
   margin-bottom: 3px;
   font-size: 12px;
-}
-
-.reason-code {
-  margin: 12px 0 0;
 }
 
 .suggestion-list {

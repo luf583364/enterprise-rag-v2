@@ -109,6 +109,8 @@ class GovernedAnalyticsChatPrimary:
             grant=grant,
         )
         start, end_exclusive = _whole_month_bounds(route_plan)
+        if selection.comparison_requested and _shift_month(start, 2) != end_exclusive:
+            raise GovernedAnalyticsChatPrimaryError("LF_ANALYTICS_COMPARISON_TWO_MONTHS_REQUIRED")
         runtime_lineage = RuntimeLineageRefV1.build(
             release_id=query_envelope.runtime_snapshot.release_id,
             runtime_data_profile_refs=(closure.data_profile.to_ref(),),
@@ -218,9 +220,7 @@ class GovernedAnalyticsChatPrimary:
                 "control": bound.put(EXECUTION_CONTROL_CONTEXT_ARTIFACT_KIND, control),
             }
             if refs["query"] != query_ref or refs["route"] != route_ref:
-                raise GovernedAnalyticsChatPrimaryError(
-                    "LF_ANALYTICS_ROUTING_CLOSURE_INVALID"
-                )
+                raise GovernedAnalyticsChatPrimaryError("LF_ANALYTICS_ROUTING_CLOSURE_INVALID")
             state = AgentRunStateV4(
                 state_id=f"state:lf-chat:{canonical_sha256(request_ref)[:24]}",
                 agent_run_id=request_ref.agent_run_id,
@@ -276,9 +276,7 @@ class GovernedAnalyticsChatPrimary:
                 or result.next_action.action != "persist_delivery"
                 or result.answer_view_ref is None
             ):
-                error = GovernedAnalyticsChatPrimaryError(
-                    "LF_ANALYTICS_DELIVERY_NOT_READY"
-                )
+                error = GovernedAnalyticsChatPrimaryError("LF_ANALYTICS_DELIVERY_NOT_READY")
                 error.add_note(
                     "internal_state="
                     f"{result.lifecycle}/{result.next_action.action}/"
@@ -357,6 +355,11 @@ def _whole_month_bounds(plan: RoutePlan) -> tuple[date, date]:
     if start.day != 1 or end_exclusive.day != 1 or start >= end_exclusive:
         raise GovernedAnalyticsChatPrimaryError("LF_ANALYTICS_WHOLE_MONTH_REQUIRED")
     return start, end_exclusive
+
+
+def _shift_month(value: date, months: int) -> date:
+    month_index = value.year * 12 + value.month - 1 + months
+    return date(month_index // 12, month_index % 12 + 1, 1)
 
 
 def _query_envelope_ref(envelope: QueryEnvelope) -> VersionedArtifactRefV1:

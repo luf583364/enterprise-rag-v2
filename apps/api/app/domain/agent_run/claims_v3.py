@@ -9,7 +9,7 @@ remains Analysis-owned and is never projected from an Execution payload.
 from __future__ import annotations
 
 from datetime import date, datetime, timedelta
-from decimal import Decimal
+from decimal import Decimal, ROUND_HALF_UP
 from typing import Literal
 
 from pydantic import Field, field_validator, model_validator
@@ -50,14 +50,19 @@ CALCULATION_LINEAGE_V3_SCHEMA_VERSION = "calculation-lineage.v3"
 COMPARISON_CELL_V3_SCHEMA_VERSION = "comparison-cell.v3"
 COMPARISON_MATRIX_V3_SCHEMA_VERSION = "comparison-matrix.v3"
 
-_AMOUNT_PERIOD_SUM_METRIC_IDS = frozenset(
-    {"sales_amount_total", "sales_actual_payable_total"}
-)
+_AMOUNT_PERIOD_SUM_METRIC_IDS = frozenset({"sales_amount_total", "sales_actual_payable_total"})
 _PERIOD_SUM_METRIC_IDS = _AMOUNT_PERIOD_SUM_METRIC_IDS | {
     "sales_order_count",
     "shipment_count",
     "delivery_quantity_total",
 }
+PERIOD_ABSOLUTE_CHANGE_FORMULA_ID = "period_absolute_change"
+PERIOD_PERCENT_CHANGE_FORMULA_ID = "period_percent_change"
+PERIOD_PERCENT_CHANGE_UNDEFINED_ZERO_BASELINE = "PERIOD_PERCENT_CHANGE_UNDEFINED_ZERO_BASELINE"
+_PERIOD_COMPARISON_FORMULA_IDS = frozenset(
+    {PERIOD_ABSOLUTE_CHANGE_FORMULA_ID, PERIOD_PERCENT_CHANGE_FORMULA_ID}
+)
+_PERCENT_QUANTUM = Decimal("0.0001")
 
 __all__ = [
     "ANALYSIS_DIRECTIVE_V2_SCHEMA_VERSION",
@@ -67,6 +72,9 @@ __all__ = [
     "COMPARISON_MATRIX_V3_SCHEMA_VERSION",
     "EVIDENCE_SUFFICIENCY_DECISION_V2_SCHEMA_VERSION",
     "GOVERNED_EVIDENCE_BUNDLE_V2_SCHEMA_VERSION",
+    "PERIOD_ABSOLUTE_CHANGE_FORMULA_ID",
+    "PERIOD_PERCENT_CHANGE_FORMULA_ID",
+    "PERIOD_PERCENT_CHANGE_UNDEFINED_ZERO_BASELINE",
     "VERIFIED_ANALYSIS_SNAPSHOT_V3_SCHEMA_VERSION",
     "CalculationLineageV2",
     "CalculationLineageV3",
@@ -100,7 +108,10 @@ class CalculationLineageV3(ContractModel):
     @field_validator("input_observation_hashes")
     @classmethod
     def _observation_hashes_are_sha256(cls, values: tuple[str, ...]) -> tuple[str, ...]:
-        if any(len(value) != 64 or any(char not in "0123456789abcdef" for char in value) for value in values):
+        if any(
+            len(value) != 64 or any(char not in "0123456789abcdef" for char in value)
+            for value in values
+        ):
             raise ValueError("Calculation input observation hashes must be lowercase SHA-256")
         return values
 
@@ -322,16 +333,16 @@ class VerifiedAnalysisSnapshotPayloadV3(ContractModel):
             raise ValueError("Verified Analysis rejections must equal deterministic verification")
         if self.evidence_refs != recomputed.evidence_refs:
             raise ValueError("Verified Analysis Evidence must equal deterministic verification")
-        if self.limitations != recomputed.limitations:
+        expected_limitations = _comparison_limitations(
+            recomputed.limitations,
+            self.calculations,
+        )
+        if self.limitations != expected_limitations:
             raise ValueError("Verified Analysis limitations must equal deterministic verification")
         if self.data_as_of != recomputed.data_as_of:
             raise ValueError("Verified Analysis data_as_of must equal deterministic verification")
         if self.comparison_matrices:
             raise ValueError("fact-only Verified Analysis cannot carry comparison matrices")
-        if any(item.calculation_kind != "period_sum" for item in self.calculations):
-            raise ValueError(
-                "fact-only Verified Analysis only permits revalidated period_sum calculations"
-            )
         input_ref_pairs = (
             (self.request_ref, self.analysis_input.request_ref, "request"),
             (self.plan_ref, self.analysis_input.plan_ref, "plan"),
@@ -466,7 +477,23 @@ class VerifiedAnalysisSnapshotPayloadV3(ContractModel):
             for definition in metric_definitions.values()
             if definition.availability not in {"disabled", "pending_owner_confirmation"}
         }
+        comparison_calculations = tuple(
+            item for item in self.calculations if item.calculation_kind == "registered_formula"
+        )
+        if comparison_calculations:
+            if any(
+                item.formula_id not in _PERIOD_COMPARISON_FORMULA_IDS
+                for item in comparison_calculations
+            ):
+                raise ValueError(
+                    "fact-only Verified Analysis rejects unapproved registered calculations"
+                )
+            self._validate_period_comparison(comparison_calculations)
         for calculation in self.calculations:
+            if calculation.calculation_kind == "registered_formula":
+                if calculation.formula_id not in _PERIOD_COMPARISON_FORMULA_IDS:
+                    raise ValueError("registered Analysis formula is not approved")
+                continue
             if calculation.formula_id not in calculated_metric_ids:
                 raise ValueError(
                     "Calculation formula must resolve to an enabled Analysis Input metric definition"
@@ -499,9 +526,7 @@ class VerifiedAnalysisSnapshotPayloadV3(ContractModel):
             (*requirement.qualified_item_ids, *requirement.limited_item_ids)
         ):
             raise ValueError("period_sum cannot include mismatched or unclassified Evidence")
-        evidence_by_id = {
-            item.evidence_id: item for item in self.analysis_input.evidence.items
-        }
+        evidence_by_id = {item.evidence_id: item for item in self.analysis_input.evidence.items}
         try:
             requested_items = tuple(evidence_by_id[item] for item in requested_evidence_ids)
         except KeyError as exc:
@@ -550,9 +575,7 @@ class VerifiedAnalysisSnapshotPayloadV3(ContractModel):
             requirement.required_period_start,
             requirement.required_period_end,
         )
-        actual_periods = tuple(
-            (item.period_start, item.period_end) for item in observations
-        )
+        actual_periods = tuple((item.period_start, item.period_end) for item in observations)
         if actual_periods != expected_periods:
             raise ValueError("period_sum requires complete requested monthly coverage")
         expected_evidence_ids = tuple(item.evidence_id for item in ordered)
@@ -575,6 +598,82 @@ class VerifiedAnalysisSnapshotPayloadV3(ContractModel):
         )
         if calculation.result_decimal != expected_result:
             raise ValueError("period_sum result must equal the exact Decimal observation sum")
+
+    def _validate_period_comparison(
+        self,
+        calculations: tuple[CalculationLineageV3, ...],
+    ) -> None:
+        by_formula = {item.formula_id: item for item in calculations}
+        if len(by_formula) != len(calculations):
+            raise ValueError("period comparison formulas must be unique")
+        if PERIOD_ABSOLUTE_CHANGE_FORMULA_ID not in by_formula:
+            raise ValueError("period comparison requires an absolute change")
+        if not set(by_formula) <= _PERIOD_COMPARISON_FORMULA_IDS:
+            raise ValueError("period comparison formula is not approved")
+        evidence_ids = by_formula[PERIOD_ABSOLUTE_CHANGE_FORMULA_ID].input_evidence_ids
+        if len(evidence_ids) != 2 or any(
+            item.input_evidence_ids != evidence_ids for item in calculations
+        ):
+            raise ValueError("period comparison requires the same two ordered Evidence inputs")
+        evidence_by_id = {item.evidence_id: item for item in self.analysis_input.evidence.items}
+        try:
+            evidence = tuple(evidence_by_id[item] for item in evidence_ids)
+        except KeyError as exc:
+            raise ValueError("period comparison Evidence does not resolve") from exc
+        observations = tuple(item.candidate.content.observation for item in evidence)
+        baseline, current = observations
+        if any(item.null_state != "present" or item.value_decimal is None for item in observations):
+            raise ValueError("period comparison requires present Decimal observations")
+        if not baseline.period_start < current.period_start:
+            raise ValueError("period comparison Evidence must preserve baseline/current order")
+        if any(
+            item.period_start.day != 1 or item.period_end != _month_end(item.period_start)
+            for item in observations
+        ):
+            raise ValueError("period comparison requires complete natural months")
+        if (
+            baseline.metric_id != current.metric_id
+            or baseline.metric_definition_version != current.metric_definition_version
+            or baseline.source_query_ref != current.source_query_ref
+            or baseline.filter_policy_refs != current.filter_policy_refs
+            or baseline.unit_code != current.unit_code
+            or baseline.unit_semantics_status != current.unit_semantics_status
+            or baseline.timezone != current.timezone
+        ):
+            raise ValueError(
+                "period comparison inputs must share metric, QuerySpec, status, unit, and timezone"
+            )
+        source_closures = {
+            (
+                tuple(item.candidate.content.semantic_closure.data_profile_refs),
+                tuple(
+                    binding.to_ref()
+                    for binding in item.candidate.content.semantic_closure.source_bindings
+                ),
+            )
+            for item in evidence
+        }
+        if len(source_closures) != 1:
+            raise ValueError("period comparison inputs must share one governed source")
+        assert baseline.value_decimal is not None
+        assert current.value_decimal is not None
+        expected_delta = current.value_decimal - baseline.value_decimal
+        absolute = by_formula[PERIOD_ABSOLUTE_CHANGE_FORMULA_ID]
+        expected_unit = _period_sum_unit(baseline.metric_id, baseline.unit_code)
+        if absolute.result_decimal != expected_delta or absolute.unit != expected_unit:
+            raise ValueError("period absolute change does not match governed observations")
+        percent = by_formula.get(PERIOD_PERCENT_CHANGE_FORMULA_ID)
+        if baseline.value_decimal == 0:
+            if percent is not None:
+                raise ValueError("zero baseline cannot produce a percent change")
+            return
+        if percent is None:
+            raise ValueError("non-zero baseline requires a percent change")
+        expected_percent = (expected_delta / baseline.value_decimal * Decimal("100")).quantize(
+            _PERCENT_QUANTUM, rounding=ROUND_HALF_UP
+        )
+        if percent.result_decimal != expected_percent or percent.unit != "percent":
+            raise ValueError("period percent change does not match governed observations")
 
 
 class VerifiedAnalysisSnapshotV3(VerifiedAnalysisSnapshotPayloadV3):
@@ -697,6 +796,35 @@ def _complete_month_periods(
     if cursor != exclusive_end:
         raise ValueError("period_sum requested period must end on a natural-month boundary")
     return tuple(periods)
+
+
+def _comparison_limitations(
+    verified_limitations: tuple[str, ...],
+    calculations: tuple[CalculationLineageV3, ...],
+) -> tuple[str, ...]:
+    formulas = {item.formula_id for item in calculations}
+    if (
+        PERIOD_ABSOLUTE_CHANGE_FORMULA_ID in formulas
+        and PERIOD_PERCENT_CHANGE_FORMULA_ID not in formulas
+    ):
+        return tuple(
+            dict.fromkeys(
+                (
+                    *verified_limitations,
+                    PERIOD_PERCENT_CHANGE_UNDEFINED_ZERO_BASELINE,
+                )
+            )
+        )
+    return verified_limitations
+
+
+def _month_end(period_start: date) -> date:
+    following = period_start.replace(
+        year=period_start.year + (1 if period_start.month == 12 else 0),
+        month=1 if period_start.month == 12 else period_start.month + 1,
+        day=1,
+    )
+    return following - timedelta(days=1)
 
 
 def _period_sum_unit(metric_id: str, source_unit: str) -> str | None:
