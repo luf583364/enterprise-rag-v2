@@ -665,8 +665,9 @@ def build_da7a_logistics_analytics_catalog(
         or tuple(ref.logical_field_id for ref in DELIVERY_QUANTITY_TOTAL_V1.dedupe_key_refs)
         != ("source_shipment_id",)
         or DELIVERY_QUANTITY_TOTAL_V1.time_role_id != "shipment_leave_out_period"
-        or tuple(ref.dimension_id for ref in DELIVERY_QUANTITY_TOTAL_V1.allowed_dimensions)
-        != DA7A_LOGISTICS_DIMENSION_IDS
+        or not set(DA7A_LOGISTICS_DIMENSION_IDS).issubset(
+            ref.dimension_id for ref in DELIVERY_QUANTITY_TOTAL_V1.allowed_dimensions
+        )
     ):
         raise ValueError("DA-7A catalog must match the governed delivery metric")
     if (

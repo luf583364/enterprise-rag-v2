@@ -239,13 +239,14 @@ class MetricDefinitionV2(ContractModel):
         "min",
         "max",
         "derived",
+        "unavailable",
     ]
     unit_code: NonEmptyStr
     unit_semantics_status: Literal["CONFIRMED", "UNCONFIRMED", "NOT_APPLICABLE"]
     time_role_id: SemanticId
     time_role_version: DefinitionVersion
     allowed_dimensions: tuple[DimensionDefinitionRefV2, ...]
-    status_policy_refs: tuple[StatusPolicyDefinitionRefV1, ...] = Field(min_length=1)
+    status_policy_refs: tuple[StatusPolicyDefinitionRefV1, ...] = ()
     null_policy: Literal["exclude_with_limitation", "preserve", "reject"]
     availability: DefinitionAvailabilityV2
     owner_decision_ref: NonEmptyStr
@@ -253,10 +254,18 @@ class MetricDefinitionV2(ContractModel):
 
     @model_validator(mode="after")
     def _metric_is_closed(self) -> "MetricDefinitionV2":
+        unavailable_definition = self.aggregation == "unavailable"
         derived = self.aggregation == "derived"
-        if derived != (self.formula is not None):
+        if unavailable_definition:
+            if self.logical_source_field is not None or self.formula is not None:
+                raise ValueError(
+                    "unavailable metrics cannot publish an executable source or formula"
+                )
+            if self.availability not in {"disabled", "pending_owner_confirmation"}:
+                raise ValueError("unavailable metrics must remain disabled or pending confirmation")
+        elif derived != (self.formula is not None):
             raise ValueError("derived aggregation requires exactly one typed formula")
-        if derived == (self.logical_source_field is not None):
+        if not unavailable_definition and derived == (self.logical_source_field is not None):
             raise ValueError(
                 "source metrics require a logical field; derived metrics must not have one"
             )
@@ -289,6 +298,8 @@ class MetricDefinitionV2(ContractModel):
             ((ref.status_policy_id, ref.definition_version) for ref in self.status_policy_refs),
             "status policy refs",
         )
+        if not self.status_policy_refs and self.availability != "pending_owner_confirmation":
+            raise ValueError("only pending metrics may omit an unconfirmed status policy")
         if len(self.limitation_codes) != len(set(self.limitation_codes)):
             raise ValueError("metric limitation codes must be unique")
         unavailable = self.availability != "production_ready"
@@ -337,6 +348,12 @@ class DimensionDefinitionV2(ContractModel):
         "sales_customer",
         "logistics_customer",
         "product",
+        "seller",
+        "producer",
+        "category",
+        "order_type",
+        "carrier",
+        "city",
         "status",
         "period",
     ]

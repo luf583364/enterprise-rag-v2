@@ -17,6 +17,7 @@ from app.domain.analytics.dimension_registry import (
     SHIPMENT_LEAVE_OUT_MONTH_V1,
     governed_dimension_by_id,
     resolve_dimension_alias,
+    validate_governed_dimension_registry_closure,
 )
 from app.domain.analytics.metric_registry import (
     ACTUAL_OUTBOUND_VALIDITY_V1,
@@ -40,6 +41,7 @@ from app.domain.analytics.metric_registry import (
     aggregate_sales_order_metric_v2,
     governed_metric_by_id,
     resolve_metric_alias,
+    validate_governed_metric_registry_closure,
     validate_metric_dimensions_v2,
 )
 from app.domain.analytics.sales_logistics_model import SalesOrder
@@ -95,6 +97,10 @@ def test_published_and_limited_governed_metrics_match_current_slices() -> None:
         "locked_sales_amount_total",
         "locked_sales_actual_payable_total",
         "delivery_quantity_total",
+        "sales_avg_order_amount",
+        "sales_customer_count",
+        "sales_completed_order_count",
+        "shipment_delivered_count",
     }
     assert SALES_ORDER_COUNT_V1.require_production_ready() is SALES_ORDER_COUNT_V1
     assert LOCKED_SALES_ORDER_COUNT_V1.require_production_ready() is LOCKED_SALES_ORDER_COUNT_V1
@@ -122,6 +128,89 @@ def test_published_and_limited_governed_metrics_match_current_slices() -> None:
             LOCKED_SALES_ACTUAL_PAYABLE_TOTAL_V1,
         )
     } == {"locked_sales_order_only"}
+
+
+def test_da4_registry_publishes_the_complete_governed_metric_vocabulary() -> None:
+    assert {item.metric_id for item in GOVERNED_METRIC_DEFINITIONS_V2} == {
+        "sales_order_count",
+        "sales_amount_total",
+        "sales_actual_payable_total",
+        "locked_sales_order_count",
+        "locked_sales_amount_total",
+        "locked_sales_actual_payable_total",
+        "calculated_line_sales_amount",
+        "sales_quantity_total",
+        "sales_no_send_quantity",
+        "sales_sent_quantity",
+        "sales_no_send_rate",
+        "sales_avg_order_amount",
+        "sales_avg_unit_price_weighted",
+        "sales_customer_count",
+        "sales_completed_order_count",
+        "sales_cancelled_order_count",
+        "sales_completion_rate",
+        "delivery_quantity_total",
+        "carrier_freight_raw",
+        "shipment_count",
+        "shipment_freight_total",
+        "shipment_delivered_count",
+        "shipment_delivery_rate",
+        "shipment_avg_order_to_outbound_days",
+        "shipment_avg_pickup_to_delivery_days",
+        "fulfillment_ratio",
+        "order_fulfillment_quantity",
+        "order_unfulfilled_quantity",
+        "order_fulfillment_rate",
+        "order_shipment_quantity_gap",
+        "unfulfilled_order_count",
+        "late_outbound_order_count",
+    }
+    validate_governed_dimension_registry_closure()
+    validate_governed_metric_registry_closure()
+
+
+@pytest.mark.parametrize(
+    "metric_id",
+    (
+        "sales_quantity_total",
+        "sales_no_send_quantity",
+        "sales_sent_quantity",
+        "sales_no_send_rate",
+        "sales_avg_unit_price_weighted",
+        "shipment_freight_total",
+        "shipment_avg_order_to_outbound_days",
+        "shipment_avg_pickup_to_delivery_days",
+        "order_fulfillment_quantity",
+        "order_unfulfilled_quantity",
+        "order_fulfillment_rate",
+        "order_shipment_quantity_gap",
+        "unfulfilled_order_count",
+    ),
+)
+def test_unavailable_da4_metrics_are_registered_but_fail_closed(metric_id: str) -> None:
+    definition = governed_metric_by_id(metric_id)
+    assert definition.availability == "disabled"
+    assert definition.limitation_codes
+    with pytest.raises(ValueError, match="not production-ready"):
+        definition.require_production_ready()
+
+
+@pytest.mark.parametrize(
+    "metric_id",
+    (
+        "sales_cancelled_order_count",
+        "sales_completion_rate",
+        "shipment_count",
+        "shipment_delivery_rate",
+        "late_outbound_order_count",
+    ),
+)
+def test_owner_semantic_gates_remain_explicitly_pending(metric_id: str) -> None:
+    definition = governed_metric_by_id(metric_id)
+    assert definition.availability == "pending_owner_confirmation"
+    assert definition.limitation_codes
+    with pytest.raises(ValueError, match="not production-ready"):
+        definition.require_production_ready()
 
 
 @pytest.mark.parametrize(
@@ -155,6 +244,43 @@ def test_each_enabled_metric_aggregates_order_heads_after_dedupe_and_status_filt
     assert result.excluded_order_ids == ("4", "5")
     assert result.excluded_order_count == 2
     assert "SALES_ORDER_STATUS_EXCLUDED_WITH_LIMITATION" in result.limitation_codes
+
+
+@pytest.mark.parametrize(
+    ("metric_id", "expected", "separate_expected", "unit"),
+    (
+        ("sales_customer_count", Decimal("1"), Decimal("1"), "count"),
+        ("sales_completed_order_count", Decimal("1"), Decimal("0"), "count"),
+        ("sales_avg_order_amount", Decimal("15.50"), Decimal("100"), "UNCONFIRMED"),
+    ),
+)
+def test_new_available_order_head_metrics_have_deterministic_aggregation(
+    metric_id: str,
+    expected: Decimal,
+    separate_expected: Decimal,
+    unit: str,
+) -> None:
+    result = aggregate_sales_order_metric_v2(metric_id, _orders())
+
+    assert result.value == expected
+    assert result.separately_reported_value == separate_expected
+    assert result.unit_code == unit
+    expected_ids = ("2",) if metric_id == "sales_completed_order_count" else ("1", "2")
+    assert result.included_order_ids == expected_ids
+    if metric_id == "sales_completed_order_count":
+        assert result.included_order_ids == ("2",)
+        assert result.separately_reported_order_ids == ()
+
+
+def test_average_order_amount_returns_null_with_limitation_for_zero_denominator() -> None:
+    result = aggregate_sales_order_metric_v2(
+        "sales_avg_order_amount",
+        (_order("1", status=1, total="10", payable="9"),),
+    )
+
+    assert result.value is None
+    assert result.separately_reported_value is None
+    assert "ZERO_DENOMINATOR_NULL" in result.limitation_codes
 
 
 @pytest.mark.parametrize(
@@ -218,6 +344,28 @@ def test_metric_contract_rejects_wrong_fact_grain() -> None:
         MetricDefinitionV2.model_validate(values)
 
 
+def test_unavailable_metric_contract_cannot_smuggle_executable_semantics() -> None:
+    definition = governed_metric_by_id("order_unfulfilled_quantity")
+    assert definition.aggregation == "unavailable"
+    assert definition.logical_source_field is None
+    assert definition.formula is None
+
+    executable = definition.model_dump()
+    executable["logical_source_field"] = {
+        "source_entity": "cross_domain",
+        "logical_field_id": "guessed_quantity",
+        "definition_version": "v1",
+    }
+    with pytest.raises(ValidationError, match="cannot publish an executable"):
+        MetricDefinitionV2.model_validate(executable)
+
+    promoted = definition.model_dump()
+    promoted["availability"] = "production_ready"
+    promoted["limitation_codes"] = ()
+    with pytest.raises(ValidationError, match="must remain disabled or pending"):
+        MetricDefinitionV2.model_validate(promoted)
+
+
 def test_actual_payable_and_calculated_or_freight_labels_cannot_change_meaning() -> None:
     assert SALES_ACTUAL_PAYABLE_TOTAL_V1.display_name == "实际应付金额"
     assert "不是实际收款、净收入或财务结算金额" in SALES_ACTUAL_PAYABLE_TOTAL_V1.description
@@ -238,9 +386,15 @@ def test_delivery_quantity_is_published_without_enabling_cross_unit_metrics() ->
     assert DELIVERY_QUANTITY_TOTAL_V1.fact_grain == "logistics_shipment"
     assert DELIVERY_QUANTITY_TOTAL_V1.dedupe_key_refs[0].logical_field_id == ("source_shipment_id")
     assert DELIVERY_QUANTITY_TOTAL_V1.time_role_id == "shipment_leave_out_period"
-    assert DELIVERY_QUANTITY_TOTAL_V1.allowed_dimensions == (
-        DimensionRefV2(dimension_id="shipment_leave_out_month", definition_version="v1"),
-    )
+    assert {item.dimension_id for item in DELIVERY_QUANTITY_TOTAL_V1.allowed_dimensions} == {
+        "shipment_leave_out_year",
+        "shipment_leave_out_quarter",
+        "shipment_leave_out_month",
+        "carrier",
+        "origin_city",
+        "destination_city",
+        "shipment_status",
+    }
     assert DELIVERY_QUANTITY_TOTAL_V1.require_production_ready() is DELIVERY_QUANTITY_TOTAL_V1
     assert FULFILLMENT_RATIO_V1.availability == "disabled"
     assert "CROSS_UNIT_COMPARISON_DISABLED" in FULFILLMENT_RATIO_V1.limitation_codes
@@ -248,22 +402,17 @@ def test_delivery_quantity_is_published_without_enabling_cross_unit_metrics() ->
         "sales_quantity_total",
         "fulfillment_ratio",
         "carrier_freight_raw",
+        "order_fulfillment_quantity",
+        "order_unfulfilled_quantity",
+        "order_fulfillment_rate",
+        "order_shipment_quantity_gap",
+        "unfulfilled_order_count",
     ):
         with pytest.raises(ValueError, match="not production-ready"):
             governed_metric_by_id(metric_id).require_production_ready()
-    for unapproved_metric_id in (
-        "unfulfilled_quantity",
-        "sales_delivery_quantity_difference",
-    ):
-        with pytest.raises(KeyError):
-            governed_metric_by_id(unapproved_metric_id)
-    for unapproved_alias in (
-        "未履约量",
-        "销售配送数量差异",
-        "实际送达时长",
-        "提货到送达时长",
-    ):
-        assert resolve_metric_alias(unapproved_alias).status == "not_found"
+    assert resolve_metric_alias("未履约数量").resolved_id == "order_unfulfilled_quantity"
+    assert resolve_metric_alias("销售配送数量差异").resolved_id == ("order_shipment_quantity_gap")
+    assert resolve_metric_alias("实际送达时长").status == "not_found"
 
 
 def test_status_and_time_roles_match_owner_p0_without_delivery_time_inference() -> None:
@@ -284,6 +433,8 @@ def test_status_and_time_roles_match_owner_p0_without_delivery_time_inference() 
     assert {item.time_role_id for item in P0_TIME_ROLE_DEFINITIONS_V1} == {
         "sales_order_period",
         "shipment_leave_out_period",
+        "flow_created_at",
+        "pickup_at_candidate",
     }
     assert all(
         item.logical_source_field.logical_field_id != "receipt_uploaded_at"
@@ -292,7 +443,28 @@ def test_status_and_time_roles_match_owner_p0_without_delivery_time_inference() 
 
 
 def test_period_and_customer_dimensions_preserve_time_role_and_domain_grain() -> None:
-    assert len(GOVERNED_DIMENSION_DEFINITIONS_V2) == 7
+    assert {item.dimension_id for item in GOVERNED_DIMENSION_DEFINITIONS_V2} == {
+        "sales_year",
+        "sales_quarter",
+        "sales_month",
+        "shipment_leave_out_year",
+        "shipment_leave_out_quarter",
+        "shipment_leave_out_month",
+        "sales_customer",
+        "logistics_customer",
+        "product",
+        "seller",
+        "order_type",
+        "order_status",
+        "producer",
+        "sales_category",
+        "shipment_category",
+        "shipment_product",
+        "carrier",
+        "origin_city",
+        "destination_city",
+        "shipment_status",
+    }
     assert SALES_MONTH_V1.semantic_role == "period"
     assert SALES_MONTH_V1.time_role_id == "sales_order_period"
     assert SHIPMENT_LEAVE_OUT_MONTH_V1.semantic_role == "period"
