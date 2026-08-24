@@ -98,6 +98,24 @@ ORACLE_SALES_PROFILE_RESULT_FIELDS = (
     "max_order_date",
     "schema_descriptor",
 )
+ORACLE_SALES_ITEM_PROFILE_QUERY_ID = "analytics.sales_order_item.profile_observation.v1"
+ORACLE_SALES_ITEM_PROFILE_RESULT_FIELDS = (
+    "row_count",
+    "distinct_order_item_id_count",
+    "null_order_item_id_count",
+    "duplicate_order_item_id_count",
+    "null_order_id_count",
+    "parent_order_match_count",
+    "orphan_order_id_count",
+    "ambiguous_parent_match_count",
+    "non_null_parent_order_date_count",
+    "min_parent_order_date",
+    "max_parent_order_date",
+    "null_sale_count_count",
+    "negative_sale_count_count",
+    "item_schema_descriptor",
+    "parent_order_schema_descriptor",
+)
 DA7A_LOGISTICS_MONTHLY_QUERY_ID = "analytics.logistics_shipment.monthly_outbound.v1"
 DA7A_LOGISTICS_MONTHLY_QUERY_VERSION = "v1"
 DA7A_LOGISTICS_SOURCE_ID = "ep-logistics-operational"
@@ -229,6 +247,124 @@ CROSS JOIN (
       AND TABLE_NAME = 'OR_ORDER'
 ) schema
 """.strip()
+_ORACLE_SALES_ITEM_PROFILE_SQL = """
+WITH item_source AS (
+    SELECT p.ORDERPRODUCTID AS source_order_item_id,
+           p.ORDERID AS source_order_id,
+           p.SALECOUNT AS sale_quantity
+    FROM DISSUSER.OR_ORDERPRODUCT p
+),
+parent_orders AS (
+    SELECT o.ORDERID AS source_order_id,
+           COUNT(*) AS parent_row_count,
+           COUNT(o.ORDERDATE) AS non_null_order_date_count,
+           MIN(o.ORDERDATE) AS min_order_date,
+           MAX(o.ORDERDATE) AS max_order_date
+    FROM DISSUSER.OR_ORDER o
+    GROUP BY o.ORDERID
+),
+item_observation AS (
+    SELECT COUNT(*) AS row_count,
+           COUNT(DISTINCT source_order_item_id) AS distinct_order_item_id_count,
+           NVL(SUM(CASE WHEN source_order_item_id IS NULL THEN 1 ELSE 0 END), 0)
+               AS null_order_item_id_count,
+           COUNT(source_order_item_id) - COUNT(DISTINCT source_order_item_id)
+               AS duplicate_order_item_id_count,
+           NVL(SUM(CASE WHEN source_order_id IS NULL THEN 1 ELSE 0 END), 0)
+               AS null_order_id_count,
+           NVL(SUM(CASE WHEN sale_quantity IS NULL THEN 1 ELSE 0 END), 0)
+               AS null_sale_count_count,
+           NVL(SUM(CASE WHEN sale_quantity < 0 THEN 1 ELSE 0 END), 0)
+               AS negative_sale_count_count
+    FROM item_source
+),
+relation_observation AS (
+    SELECT NVL(SUM(CASE
+                   WHEN i.source_order_id IS NOT NULL AND o.source_order_id IS NOT NULL
+                   THEN 1 ELSE 0
+               END), 0) AS parent_order_match_count,
+           NVL(SUM(CASE
+                   WHEN i.source_order_id IS NOT NULL AND o.source_order_id IS NULL
+                   THEN 1 ELSE 0
+               END), 0) AS orphan_order_id_count,
+           NVL(SUM(CASE WHEN o.parent_row_count > 1 THEN 1 ELSE 0 END), 0)
+               AS ambiguous_parent_match_count,
+           NVL(SUM(CASE
+                   WHEN o.parent_row_count = 1 AND o.non_null_order_date_count = 1
+                   THEN 1 ELSE 0
+               END), 0) AS non_null_parent_order_date_count,
+           MIN(CASE
+                   WHEN o.parent_row_count = 1 AND o.non_null_order_date_count = 1
+                   THEN o.min_order_date
+               END) AS min_parent_order_date,
+           MAX(CASE
+                   WHEN o.parent_row_count = 1 AND o.non_null_order_date_count = 1
+                   THEN o.max_order_date
+               END) AS max_parent_order_date
+    FROM item_source i
+    LEFT JOIN parent_orders o ON o.source_order_id = i.source_order_id
+)
+SELECT item.row_count,
+       item.distinct_order_item_id_count,
+       item.null_order_item_id_count,
+       item.duplicate_order_item_id_count,
+       item.null_order_id_count,
+       relation.parent_order_match_count,
+       relation.orphan_order_id_count,
+       relation.ambiguous_parent_match_count,
+       relation.non_null_parent_order_date_count,
+       relation.min_parent_order_date,
+       relation.max_parent_order_date,
+       item.null_sale_count_count,
+       item.negative_sale_count_count,
+       MAX(item_schema.schema_descriptor) AS item_schema_descriptor,
+       MAX(parent_schema.schema_descriptor) AS parent_order_schema_descriptor
+FROM item_observation item
+CROSS JOIN relation_observation relation
+CROSS JOIN (
+    SELECT LISTAGG(
+        TO_CHAR(COLUMN_ID, 'TM9') || CHR(31) ||
+        COLUMN_NAME || CHR(31) ||
+        DATA_TYPE || CHR(31) ||
+        TO_CHAR(DATA_LENGTH, 'TM9') || CHR(31) ||
+        NVL(TO_CHAR(DATA_PRECISION, 'TM9'), '~') || CHR(31) ||
+        NVL(TO_CHAR(DATA_SCALE, 'TM9'), '~') || CHR(31) ||
+        NULLABLE,
+        CHR(30)
+    ) WITHIN GROUP (ORDER BY COLUMN_ID) AS schema_descriptor
+    FROM ALL_TAB_COLUMNS
+    WHERE OWNER = 'DISSUSER'
+      AND TABLE_NAME = 'OR_ORDERPRODUCT'
+) item_schema
+CROSS JOIN (
+    SELECT LISTAGG(
+        TO_CHAR(COLUMN_ID, 'TM9') || CHR(31) ||
+        COLUMN_NAME || CHR(31) ||
+        DATA_TYPE || CHR(31) ||
+        TO_CHAR(DATA_LENGTH, 'TM9') || CHR(31) ||
+        NVL(TO_CHAR(DATA_PRECISION, 'TM9'), '~') || CHR(31) ||
+        NVL(TO_CHAR(DATA_SCALE, 'TM9'), '~') || CHR(31) ||
+        NULLABLE,
+        CHR(30)
+    ) WITHIN GROUP (ORDER BY COLUMN_ID) AS schema_descriptor
+    FROM ALL_TAB_COLUMNS
+    WHERE OWNER = 'DISSUSER'
+      AND TABLE_NAME = 'OR_ORDER'
+) parent_schema
+GROUP BY item.row_count,
+         item.distinct_order_item_id_count,
+         item.null_order_item_id_count,
+         item.duplicate_order_item_id_count,
+         item.null_order_id_count,
+         relation.parent_order_match_count,
+         relation.orphan_order_id_count,
+         relation.ambiguous_parent_match_count,
+         relation.non_null_parent_order_date_count,
+         relation.min_parent_order_date,
+         relation.max_parent_order_date,
+         item.null_sale_count_count,
+         item.negative_sale_count_count
+""".strip()
 _ORACLE_LOGISTICS_PROFILE_SQL = """
 SELECT COUNT(*) AS row_count,
        COUNT(DISTINCT e.EXPRESSORDERID) AS distinct_shipment_id_count,
@@ -279,6 +415,9 @@ CROSS JOIN (
 """.strip()
 ORACLE_SALES_PROFILE_SQL_TEMPLATE_HASH = sha256(
     _ORACLE_SALES_PROFILE_SQL.encode("utf-8")
+).hexdigest()
+ORACLE_SALES_ITEM_PROFILE_SQL_TEMPLATE_HASH = sha256(
+    _ORACLE_SALES_ITEM_PROFILE_SQL.encode("utf-8")
 ).hexdigest()
 ORACLE_LOGISTICS_PROFILE_SQL_TEMPLATE_HASH = sha256(
     _ORACLE_LOGISTICS_PROFILE_SQL.encode("utf-8")
@@ -513,6 +652,36 @@ def build_oracle_sales_profile_query_catalog() -> QueryCatalog:
         field_labels={},
         field_formats={},
         timeout_ms=DEFAULT_LOOKUP_QUERY_TIMEOUT_MS,
+        byte_budget=DEFAULT_LOOKUP_QUERY_BYTE_BUDGET,
+    )
+    return QueryCatalog([item])
+
+
+def build_oracle_sales_item_profile_query_catalog() -> QueryCatalog:
+    """Return the aggregate-only OR order-item candidate observation query."""
+
+    _validate_oracle_sales_item_profile_sql(_ORACLE_SALES_ITEM_PROFILE_SQL)
+    item = QueryCatalogItem(
+        id=ORACLE_SALES_ITEM_PROFILE_QUERY_ID,
+        query_type="unknown",
+        db_slot=_P0_SALES_EXECUTION_DB_SLOT,
+        description=(
+            "Observe aggregate OR sales-order-item quality without publishing a DataProfile."
+        ),
+        required_slots=(),
+        optional_slots=(),
+        roles=("system",),
+        max_rows=1,
+        sql=_ORACLE_SALES_ITEM_PROFILE_SQL,
+        result_fields=ORACLE_SALES_ITEM_PROFILE_RESULT_FIELDS,
+        sensitive_fields=(),
+        row_filters={},
+        role_fields={},
+        enum_labels={},
+        presentation_title="",
+        field_labels={},
+        field_formats={},
+        timeout_ms=15_000,
         byte_budget=DEFAULT_LOOKUP_QUERY_BYTE_BUDGET,
     )
     return QueryCatalog([item])
@@ -1024,6 +1193,96 @@ def _validate_oracle_sales_profile_sql(sql: str) -> None:
         raise ValueError("Oracle sales profile query must contain only the approved schema join")
     if ":" in sql or ";" in sql or _FORBIDDEN_SQL_RE.search(sql):
         raise ValueError("Oracle sales profile query must remain parameter-free and SELECT-only")
+
+
+def _validate_oracle_sales_item_profile_sql(sql: str) -> None:
+    normalized = " ".join(sql.upper().split())
+    required_fragments = (
+        "WITH ITEM_SOURCE AS (",
+        "P.ORDERPRODUCTID AS SOURCE_ORDER_ITEM_ID",
+        "P.ORDERID AS SOURCE_ORDER_ID",
+        "P.SALECOUNT AS SALE_QUANTITY",
+        "FROM DISSUSER.OR_ORDERPRODUCT P",
+        "O.ORDERID AS SOURCE_ORDER_ID",
+        "COUNT(*) AS PARENT_ROW_COUNT",
+        "COUNT(O.ORDERDATE) AS NON_NULL_ORDER_DATE_COUNT",
+        "FROM DISSUSER.OR_ORDER O",
+        "GROUP BY O.ORDERID",
+        "COUNT(DISTINCT SOURCE_ORDER_ITEM_ID) AS DISTINCT_ORDER_ITEM_ID_COUNT",
+        "COUNT(SOURCE_ORDER_ITEM_ID) - COUNT(DISTINCT SOURCE_ORDER_ITEM_ID) AS DUPLICATE_ORDER_ITEM_ID_COUNT",
+        "LEFT JOIN PARENT_ORDERS O ON O.SOURCE_ORDER_ID = I.SOURCE_ORDER_ID",
+        "AS PARENT_ORDER_MATCH_COUNT",
+        "AS ORPHAN_ORDER_ID_COUNT",
+        "AS AMBIGUOUS_PARENT_MATCH_COUNT",
+        "AS NON_NULL_PARENT_ORDER_DATE_COUNT",
+        "AS MIN_PARENT_ORDER_DATE",
+        "AS MAX_PARENT_ORDER_DATE",
+        "AS NULL_SALE_COUNT_COUNT",
+        "AS NEGATIVE_SALE_COUNT_COUNT",
+        "MAX(ITEM_SCHEMA.SCHEMA_DESCRIPTOR) AS ITEM_SCHEMA_DESCRIPTOR",
+        "MAX(PARENT_SCHEMA.SCHEMA_DESCRIPTOR) AS PARENT_ORDER_SCHEMA_DESCRIPTOR",
+        "FROM ALL_TAB_COLUMNS",
+        "OWNER = 'DISSUSER'",
+        "TABLE_NAME = 'OR_ORDERPRODUCT'",
+        "TABLE_NAME = 'OR_ORDER'",
+        "WITHIN GROUP (ORDER BY COLUMN_ID) AS SCHEMA_DESCRIPTOR",
+    )
+    if any(fragment not in normalized for fragment in required_fragments):
+        raise ValueError(
+            "Oracle sales item observation does not match the approved aggregate shape"
+        )
+    table_sources = set(re.findall(r"\b(?:FROM|JOIN)\s+([A-Z][A-Z0-9_$#.]+)", normalized))
+    approved_sources = {
+        "DISSUSER.OR_ORDERPRODUCT",
+        "DISSUSER.OR_ORDER",
+        "ITEM_SOURCE",
+        "PARENT_ORDERS",
+        "ITEM_OBSERVATION",
+        "RELATION_OBSERVATION",
+        "ALL_TAB_COLUMNS",
+    }
+    if table_sources - approved_sources:
+        raise ValueError("Oracle sales item observation exceeds the approved table scope")
+    if (
+        normalized.count("FROM DISSUSER.OR_ORDERPRODUCT P") != 1
+        or normalized.count("FROM DISSUSER.OR_ORDER O") != 1
+        or normalized.count("FROM ALL_TAB_COLUMNS") != 2
+        or normalized.count(" LEFT JOIN ") != 1
+        or normalized.count(" CROSS JOIN ") != 3
+        or normalized.count(" JOIN ") != 4
+    ):
+        raise ValueError("Oracle sales item observation has an unapproved join shape")
+    if any(
+        token in normalized
+        for token in (
+            " INNER JOIN ",
+            " RIGHT JOIN ",
+            " FULL JOIN ",
+            " NATURAL JOIN ",
+            "EP_EXPRESSORDER",
+            "BUYCOMPANYNAME",
+            "TOTALAMOUNT",
+            "REALTOTALPRICE",
+            "SALEPRICE",
+            "ORDERNUM",
+            "CELLPHONE",
+            "ADDRESS",
+            "DRIVER",
+            "VEHICLE",
+        )
+    ):
+        raise ValueError("Oracle sales item observation exceeds the approved field scope")
+    if (
+        ":" in sql
+        or ";" in sql
+        or "--" in sql
+        or "/*" in sql
+        or "*/" in sql
+        or _FORBIDDEN_SQL_RE.search(sql)
+    ):
+        raise ValueError("Oracle sales item observation must remain parameter-free and SELECT-only")
+    if sql != _ORACLE_SALES_ITEM_PROFILE_SQL:
+        raise ValueError("Oracle sales item observation must match the fixed approved template")
 
 
 def _validate_oracle_logistics_profile_sql(sql: str) -> None:
