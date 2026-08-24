@@ -10,6 +10,7 @@ from pydantic import ValidationError
 from app.domain.agent_run.versioned_refs import RuntimeLineageRefV1, VersionedArtifactRefV1
 from app.domain.analytics.data_profile import (
     CROSS_SOURCE_NOT_ATOMIC,
+    LF_ACCEPTANCE_PROFILE_FAMILY,
     OR_EP_OPERATIONAL_PROFILE_FAMILY,
     CompositeDataProfileV1,
     DataQualityObservationV1,
@@ -96,6 +97,43 @@ def test_single_source_hash_is_canonical_and_deterministic() -> None:
     assert "profile_family" not in VersionedArtifactRefV1.model_fields
     with pytest.raises(ValidationError):
         first.row_count = 11
+
+
+@pytest.mark.parametrize(
+    ("source_system", "source_role"),
+    (
+        ("sales_lf_2024_2025", "sales"),
+        ("logistics_lf_2024_2025", "logistics"),
+    ),
+)
+def test_lf_acceptance_profile_family_is_closed_to_exact_source_system_and_role(
+    source_system: str,
+    source_role: str,
+) -> None:
+    values = _single_values()
+    values.update(
+        profile_family=LF_ACCEPTANCE_PROFILE_FAMILY,
+        source_system=source_system,
+        source_role=source_role,
+    )
+
+    profile = SingleSourceDataProfileV1.create(**values)
+
+    assert profile.profile_family == LF_ACCEPTANCE_PROFILE_FAMILY
+    assert profile.source_system == source_system
+    assert profile.source_role == source_role
+
+
+def test_lf_acceptance_source_cannot_use_validation_family() -> None:
+    values = _single_values()
+    values.update(
+        profile_family="lf-validation.v1",
+        source_system="sales_lf_2024_2025",
+        source_role="sales",
+    )
+
+    with pytest.raises(ValidationError, match="source system, profile family"):
+        SingleSourceDataProfileV1.create(**values)
 
 
 @pytest.mark.parametrize(

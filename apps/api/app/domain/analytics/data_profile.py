@@ -24,6 +24,7 @@ SINGLE_SOURCE_DATA_PROFILE_SCHEMA_VERSION = SINGLE_SOURCE_DATA_PROFILE_V1_SCHEMA
 COMPOSITE_DATA_PROFILE_SCHEMA_VERSION = COMPOSITE_DATA_PROFILE_V1_SCHEMA_VERSION
 OR_EP_OPERATIONAL_PROFILE_FAMILY = "or-ep-operational.v1"
 LF_VALIDATION_PROFILE_FAMILY = "lf-validation.v1"
+LF_ACCEPTANCE_PROFILE_FAMILY = "lf-acceptance.v1"
 SQLITE_VALIDATION_PROFILE_FAMILY = "sqlite-validation.v1"
 CROSS_SOURCE_NOT_ATOMIC = "CROSS_SOURCE_NOT_ATOMIC"
 
@@ -34,6 +35,7 @@ Sha256 = Annotated[
 ProfileFamily = Literal[
     "or-ep-operational.v1",
     "lf-validation.v1",
+    "lf-acceptance.v1",
     "sqlite-validation.v1",
 ]
 SourceSystem = Literal[
@@ -41,6 +43,8 @@ SourceSystem = Literal[
     "ep-logistics-operational",
     "lf-sales-validation",
     "lf-logistics-validation",
+    "sales_lf_2024_2025",
+    "logistics_lf_2024_2025",
     "sqlite-validation",
 ]
 
@@ -158,6 +162,8 @@ class _SingleSourceDataProfilePayloadV1(ContractModel):
             "ep-logistics-operational": (OR_EP_OPERATIONAL_PROFILE_FAMILY, "logistics"),
             "lf-sales-validation": (LF_VALIDATION_PROFILE_FAMILY, "sales"),
             "lf-logistics-validation": (LF_VALIDATION_PROFILE_FAMILY, "logistics"),
+            "sales_lf_2024_2025": (LF_ACCEPTANCE_PROFILE_FAMILY, "sales"),
+            "logistics_lf_2024_2025": (LF_ACCEPTANCE_PROFILE_FAMILY, "logistics"),
             "sqlite-validation": (SQLITE_VALIDATION_PROFILE_FAMILY, "compatibility"),
         }[self.source_system]
         if (self.profile_family, self.source_role) != expected_family_and_role:

@@ -5,11 +5,18 @@ import pytest
 from pydantic import ValidationError
 
 from app.domain.agent_run.versioned_refs import VersionedArtifactRefV1
-from app.domain.analytics.data_profile import SingleSourceDataProfileV1
+from app.domain.analytics.data_profile import (
+    LF_ACCEPTANCE_PROFILE_FAMILY,
+    SingleSourceDataProfileV1,
+)
 from app.domain.analytics.semantic_refs import StatusPolicyRefV1
 from app.domain.analytics.sales_model import CanonicalSalesRecord
 from app.domain.analytics.source_binding import (
     DRAFT_SALES_SOURCE_BINDING,
+    LF_LOGISTICS_SHIPMENT_SOURCE_BINDING_TEMPLATE_V2,
+    LF_OWNER_DECISION_REF,
+    LF_SALES_ORDER_SOURCE_BINDING_TEMPLATE_V2,
+    LF_SALES_LOGISTICS_SOURCE_BINDING_TEMPLATES_V2,
     P0_EP_EXPRESSORDER_SOURCE_BINDING_TEMPLATE_V2,
     P0_OR_ORDERPRODUCT_SOURCE_BINDING_TEMPLATE_V2,
     P0_OR_ORDER_SOURCE_BINDING_TEMPLATE_V2,
@@ -26,12 +33,21 @@ def _profile(
     source_system: str = "or-sales-operational",
     binding_version: str = "or-order-sales-order.v1",
 ) -> SingleSourceDataProfileV1:
-    logistics = source_system == "ep-logistics-operational"
+    logistics = source_system in {
+        "ep-logistics-operational",
+        "logistics_lf_2024_2025",
+    }
+    lf_acceptance = source_system in {
+        "sales_lf_2024_2025",
+        "logistics_lf_2024_2025",
+    }
     return SingleSourceDataProfileV1.create(
         profile_id=f"profile:{source_system}:{binding_version}",
         revision=1,
         profile_version="observed-2026-08-21.1",
-        profile_family="or-ep-operational.v1",
+        profile_family=(
+            LF_ACCEPTANCE_PROFILE_FAMILY if lf_acceptance else "or-ep-operational.v1"
+        ),
         source_system=source_system,
         source_role="logistics" if logistics else "sales",
         source_binding_version=binding_version,
@@ -121,6 +137,81 @@ def test_p0_templates_preserve_reviewed_mappings_but_publish_no_fake_artifact() 
         not hasattr(item, "to_ref") for item in P0_SALES_LOGISTICS_SOURCE_BINDING_TEMPLATES_V2
     )
     assert P0_SALES_LOGISTICS_SOURCE_BINDINGS_V2 == ()
+
+
+def test_lf_templates_freeze_exact_owner_source_refs_and_candidate_keys() -> None:
+    assert LF_SALES_LOGISTICS_SOURCE_BINDING_TEMPLATES_V2 == (
+        LF_SALES_ORDER_SOURCE_BINDING_TEMPLATE_V2,
+        LF_LOGISTICS_SHIPMENT_SOURCE_BINDING_TEMPLATE_V2,
+    )
+    assert all(
+        item.owner_decision_ref == LF_OWNER_DECISION_REF
+        for item in LF_SALES_LOGISTICS_SOURCE_BINDING_TEMPLATES_V2
+    )
+    assert LF_SALES_ORDER_SOURCE_BINDING_TEMPLATE_V2.source_ref == "DISSUSER.LF_CESHI"
+    assert LF_SALES_ORDER_SOURCE_BINDING_TEMPLATE_V2.source_primary_key == ("ORDER_NUM",)
+    assert LF_LOGISTICS_SHIPMENT_SOURCE_BINDING_TEMPLATE_V2.source_ref == "EXPUSER.LF_CESHI"
+    assert LF_LOGISTICS_SHIPMENT_SOURCE_BINDING_TEMPLATE_V2.source_primary_key == (
+        "EXPRESS_NUM",
+    )
+    assert all(
+        item.status == "draft" and item.owner_confirmed
+        for item in LF_SALES_LOGISTICS_SOURCE_BINDING_TEMPLATES_V2
+    )
+
+
+def test_lf_templates_allow_only_primary_key_aliases_and_publish_against_exact_profiles() -> None:
+    sales = LF_SALES_ORDER_SOURCE_BINDING_TEMPLATE_V2.publish(
+        profile=_profile(
+            source_system="sales_lf_2024_2025",
+            binding_version="sales-lf-2024-2025-sales-order.v1",
+        ),
+        status="enabled",
+    )
+    logistics = LF_LOGISTICS_SHIPMENT_SOURCE_BINDING_TEMPLATE_V2.publish(
+        profile=_profile(
+            source_system="logistics_lf_2024_2025",
+            binding_version="logistics-lf-2024-2025-logistics-shipment.v1",
+        ),
+        status="enabled",
+    )
+
+    sales_mappings = {
+        item.logical_field: item.source_field for item in sales.field_mappings
+    }
+    logistics_mappings = {
+        item.logical_field: item.source_field for item in logistics.field_mappings
+    }
+    assert sales_mappings["source_order_id"] == sales_mappings["order_num"] == "ORDER_NUM"
+    assert (
+        logistics_mappings["source_shipment_id"]
+        == logistics_mappings["express_num"]
+        == "EXPRESS_NUM"
+    )
+    assert "ORDER_NUM" in logistics.approved_source_fields
+    assert "ORDER_NUM" not in {
+        item.source_field for item in logistics.field_mappings if item.source_field is not None
+    }
+    assert "OUT_TIME" not in logistics.approved_source_fields
+
+
+def test_lf_binding_rejects_profile_from_other_exact_source_ref() -> None:
+    with pytest.raises(ValueError, match="source system does not match binding source"):
+        LF_SALES_ORDER_SOURCE_BINDING_TEMPLATE_V2.publish(
+            profile=_profile(
+                source_system="logistics_lf_2024_2025",
+                binding_version="sales-lf-2024-2025-sales-order.v1",
+            ),
+            status="enabled",
+        )
+
+
+def test_source_binding_does_not_infer_source_system_from_schema_prefix() -> None:
+    values = _order_binding_values()
+    values["source_ref"] = "DISSUSER.UNRELATED"
+
+    with pytest.raises(ValueError, match="no exact source-system assignment"):
+        _create_order_from_values(values)
 
 
 def test_order_binding_freezes_order_head_key_time_status_and_amount_mappings() -> None:

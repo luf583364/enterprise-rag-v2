@@ -18,6 +18,41 @@ Analysis、AnswerView 与 ReportSnapshot 必须引用本决策编号和版本，
 - **只读审计事实**：描述 2026-08-21 所见 Oracle 结构和分布，不自动成为永久业务规则；
 - **未确认限制**：必须保持禁用、受限或显式 limitation，不能由模型或实现补全。
 
+### 1.1 2026-08-24 LF 正式验收源补充决策
+
+Owner 决策 `DA-LF-2024-2025-2026-08-24` 对本文件的数据源选择和验收时间锚点作如下覆盖；
+未被覆盖的指标语义、单位限制和五层边界继续有效：
+
+- 销售正式验收源固定为 `sales_lf_2024_2025` / `DISSUSER.LF_CESHI`；
+- 物流正式验收源固定为 `logistics_lf_2024_2025` / `EXPUSER.LF_CESHI`；
+- `OR_ORDER`、`OR_ORDERPRODUCT` 和 `EP_EXPRESSORDER` 仅保留为 validation-only，不能进入
+  本批 LF Runtime selection，也不能以 2022-06-06 作为 2024—2025 正式验收锚点；
+- 本批只发布 Profile、Binding、DQ Gate 与五项固定 Query Catalog；不接 Chat/Container，
+  不新增 AgentRunState、Outbox 或第二条执行管线。
+
+LF 源是 JOIN 后的候选事实。销售必须先按 `ORDER_NUM` 验证订单头字段一致性；物流必须先按
+`EXPRESS_NUM` 验证核心运单字段一致性。只有单变体业务键可折叠为逻辑事实；冲突组必须排除，
+禁止 `SUM(DISTINCT amount)`、取第一行、`MAX`、`MIN` 或最新行掩盖冲突。
+
+发布的固定目录仅包含：
+
+- `sales_order_count_by_month`
+- `sales_amount_total_by_month`
+- `sales_actual_payable_by_month`
+- `shipment_count_by_outbound_month`
+- `delivery_quantity_total_by_outbound_month`
+
+所有目录项只接受 `period_start` 与 `period_end_exclusive` 两个日期参数，物理表、字段、状态和 SQL
+均由服务端目录冻结。销售仅纳入“已定流向”“已完结”；物流实际出库仅纳入“运输中”“已送达”
+“已完结”，同时要求合法且非 `1900-01-01` 的 `LEAVE_OUT_DATE`。
+
+2026-08-24 正式发布引用如下（均为 revision 1）：
+
+| 来源 | DataProfile hash | SourceBinding hash | DataQualityGate hash |
+|---|---|---|---|
+| 销售 LF | `7c3bc6436f39abed25d7c6d8d7b2dc20d545885585006a8de8e8f4b93ca5ea40` | `b92710d7fdd9b81833d5099bec0fe2829ea3c69ed59de564e17c83dd166358c4` | `d0dbfcbaeda05424f0662985757d49db2979b7b5a36a59b2ebd95dfcf53c6f69` |
+| 物流 LF | `e6487bb980e568223602b5bf281f97621aa2728ec8b9b24f5272bcfdb50e4c67` | `9475db28fa2fdaf6a4a6ec8522d3c64955b24aa6e869a2fc3da65f075005481a` | `238323bded0d9902800f24c2a5f03c17464efa31d50ae90dd27b2b1370c2ddfa` |
+
 ## 2. 数据源与数据画像隔离
 
 | 用途 | 销售侧 | 物流侧 | 规则 |

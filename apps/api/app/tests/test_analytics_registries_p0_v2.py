@@ -100,6 +100,7 @@ def test_published_and_limited_governed_metrics_match_current_slices() -> None:
         "sales_avg_order_amount",
         "sales_customer_count",
         "sales_completed_order_count",
+        "shipment_count",
         "shipment_delivered_count",
     }
     assert SALES_ORDER_COUNT_V1.require_production_ready() is SALES_ORDER_COUNT_V1
@@ -200,7 +201,6 @@ def test_unavailable_da4_metrics_are_registered_but_fail_closed(metric_id: str) 
     (
         "sales_cancelled_order_count",
         "sales_completion_rate",
-        "shipment_count",
         "shipment_delivery_rate",
         "late_outbound_order_count",
     ),
@@ -211,6 +211,17 @@ def test_owner_semantic_gates_remain_explicitly_pending(metric_id: str) -> None:
     assert definition.limitation_codes
     with pytest.raises(ValueError, match="not production-ready"):
         definition.require_production_ready()
+
+
+def test_lf_shipment_count_is_frozen_to_actual_outbound_semantics() -> None:
+    definition = governed_metric_by_id("shipment_count")
+
+    assert definition.availability == "production_ready"
+    assert definition.time_role_id == "shipment_leave_out_period"
+    assert definition.status_policy_refs[0].status_policy_id == (
+        "actual_outbound_delivery_validity"
+    )
+    assert definition.limitation_codes == ()
 
 
 @pytest.mark.parametrize(

@@ -772,8 +772,8 @@ CARRIER_FREIGHT_RAW_V1 = MetricDefinitionV2(
 SHIPMENT_COUNT_V1 = MetricDefinitionV2(
     metric_id="shipment_count",
     definition_version="v1",
-    display_name="运单数量（默认归期待确认）",
-    description="有效状态 5、6、7、8 的运单按 source_shipment_id 去重计数；默认归期尚待确认。",
+    display_name="实际出库运单数量",
+    description="状态 6、7、8 且 leave_out_at 非空的运单按 source_shipment_id 去重计数。",
     source_entity="logistics_shipment",
     fact_grain="logistics_shipment",
     dedupe_key_refs=(_field("logistics_shipment", "source_shipment_id"),),
@@ -781,14 +781,19 @@ SHIPMENT_COUNT_V1 = MetricDefinitionV2(
     aggregation="count_distinct",
     unit_code="count",
     unit_semantics_status="CONFIRMED",
-    time_role_id="flow_created_at",
+    time_role_id="shipment_leave_out_period",
     time_role_version="v1",
     allowed_dimensions=_SHIPMENT_DIMENSIONS,
-    status_policy_refs=(_LOGISTICS_STATUS_REF,),
+    status_policy_refs=(
+        StatusPolicyRefV1(
+            status_policy_id="actual_outbound_delivery_validity",
+            definition_version="v1",
+        ),
+    ),
     null_policy="reject",
-    availability="pending_owner_confirmation",
+    availability="production_ready",
     owner_decision_ref=P0_OWNER_DECISION_REF,
-    limitation_codes=("SHIPMENT_COUNT_DEFAULT_TIME_ROLE_UNCONFIRMED",),
+    limitation_codes=(),
 )
 
 SHIPMENT_FREIGHT_TOTAL_V1 = MetricDefinitionV2(
@@ -1152,6 +1157,7 @@ SHIPMENT_LEAVE_OUT_PERIOD_V1 = TimeRoleDefinitionV1(
         _metric(item)
         for item in (
             "delivery_quantity_total",
+            "shipment_count",
             "carrier_freight_raw",
             "shipment_freight_total",
         )
@@ -1171,7 +1177,7 @@ FLOW_CREATED_AT_V1 = TimeRoleDefinitionV1(
     logical_source_field=_field("logistics_shipment", "flow_created_at"),
     applicable_metric_refs=tuple(
         _metric(item)
-        for item in ("shipment_count", "shipment_delivered_count", "shipment_delivery_rate")
+        for item in ("shipment_delivered_count", "shipment_delivery_rate")
     ),
     semantic_kind="flow_created_at",
     availability="production_ready",

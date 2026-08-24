@@ -17,6 +17,7 @@ from app.domain.agent_run.execution_result import ScopeGrantRef
 from app.domain.agent_run.governed_analytics_query_spec import QueryExecutionBudgetV1
 from app.domain.agent_run.versioned_refs import VersionedArtifactRefV1
 from app.domain.analytics.data_profile import (
+    LF_ACCEPTANCE_PROFILE_FAMILY,
     OR_EP_OPERATIONAL_PROFILE_FAMILY,
     SingleSourceDataProfileV1,
 )
@@ -33,6 +34,8 @@ from app.domain.analytics.metric_registry import (
     SOURCE_CURRENCY_UNCONFIRMED_LIMITATION,
 )
 from app.domain.analytics.source_binding import (
+    LF_LOGISTICS_SHIPMENT_SOURCE_BINDING_TEMPLATE_V2,
+    LF_SALES_ORDER_SOURCE_BINDING_TEMPLATE_V2,
     P0_EP_EXPRESSORDER_SOURCE_BINDING_TEMPLATE_V2,
     P0_OR_ORDER_SOURCE_BINDING_TEMPLATE_V2,
 )
@@ -128,6 +131,27 @@ _DA7A_LOGISTICS_EXECUTION_RESULT_MAP = (
     ("delivery_quantity_total", "l7_m01"),
 )
 _DA7A_LOGISTICS_EXECUTION_DB_SLOT = "express_db"
+
+LF_SALES_SOURCE_ID = "sales_lf_2024_2025"
+LF_LOGISTICS_SOURCE_ID = "logistics_lf_2024_2025"
+LF_ACCEPTANCE_QUERY_VERSION = "v1"
+LF_ACCEPTANCE_PARAMETER_NAMES = ("period_start", "period_end_exclusive")
+LF_ACCEPTANCE_RESULT_FIELDS = ("period_month", "metric_value")
+LF_ACCEPTANCE_EXECUTION_RESULT_MAP = (
+    ("period_month", "lf_month"),
+    ("metric_value", "lf_value"),
+)
+LF_ACCEPTANCE_QUERY_IDS = (
+    "sales_order_count_by_month",
+    "sales_amount_total_by_month",
+    "sales_actual_payable_by_month",
+    "shipment_count_by_outbound_month",
+    "delivery_quantity_total_by_outbound_month",
+)
+_LF_SALES_QUERY_IDS = LF_ACCEPTANCE_QUERY_IDS[:3]
+_LF_LOGISTICS_QUERY_IDS = LF_ACCEPTANCE_QUERY_IDS[3:]
+_LF_SALES_EXECUTION_DB_SLOT = "sales_db"
+_LF_LOGISTICS_EXECUTION_DB_SLOT = "express_db"
 ORACLE_LOGISTICS_PROFILE_QUERY_ID = "analytics.logistics_shipment.profile_observation.v1"
 ORACLE_LOGISTICS_PROFILE_RESULT_FIELDS = (
     "row_count",
@@ -221,6 +245,260 @@ FROM (
 )
 WHERE ROWNUM <= 120
 """.strip()
+
+
+def _build_lf_sales_monthly_sql(metric_expression: str) -> str:
+    """Build one fixed LF sales template from a server-owned metric expression."""
+
+    return f"""
+WITH header_variants (
+    order_num,
+    order_date,
+    order_type,
+    state_name,
+    buy_company_name,
+    total_amount,
+    real_total_price
+) AS (
+    SELECT DISTINCT
+           s.ORDER_NUM,
+           s.ORDER_DATE,
+           s.ORDER_TYPE,
+           s.STATE_NAME,
+           s.BUY_COMPANY_NAME,
+           s.TOTAL_AMOUNT,
+           s.REAL_TOTAL_PRICE
+    FROM DISSUSER.LF_CESHI s
+),
+variant_counts (order_num, variant_count) AS (
+    SELECT order_num,
+           COUNT(*)
+    FROM header_variants
+    WHERE order_num IS NOT NULL
+    GROUP BY order_num
+),
+consistent_orders (
+    order_num,
+    order_date,
+    order_type,
+    state_name,
+    buy_company_name,
+    total_amount,
+    real_total_price
+) AS (
+    SELECT h.order_num,
+           h.order_date,
+           h.order_type,
+           h.state_name,
+           h.buy_company_name,
+           h.total_amount,
+           h.real_total_price
+    FROM header_variants h
+    JOIN variant_counts v ON v.order_num = h.order_num
+    WHERE v.variant_count = 1
+)
+SELECT lf_month AS lf_month,
+       lf_value AS lf_value
+FROM (
+    SELECT TO_CHAR(TRUNC(order_date, 'MM'), 'YYYY-MM') lf_month,
+           {metric_expression} lf_value
+    FROM consistent_orders
+    WHERE state_name IN ('已定流向', '已完结')
+      AND order_date >= :period_start
+      AND order_date < :period_end_exclusive
+    GROUP BY TRUNC(order_date, 'MM')
+    ORDER BY TRUNC(order_date, 'MM')
+)
+WHERE ROWNUM <= 120
+""".strip()
+
+
+_LF_SALES_SQL_TEMPLATES = {
+    "sales_order_count_by_month": _build_lf_sales_monthly_sql(
+        "CAST(COUNT(*) AS NUMBER(38,0))"
+    ),
+    "sales_amount_total_by_month": _build_lf_sales_monthly_sql(
+        "CAST(SUM(total_amount) AS NUMBER(38,4))"
+    ),
+    "sales_actual_payable_by_month": _build_lf_sales_monthly_sql(
+        "CAST(SUM(real_total_price) AS NUMBER(38,4))"
+    ),
+}
+
+
+# Oracle 11g compatible conversion.  The outer CASE proves the shape and all
+# digit positions before the inner CASE evaluates TO_NUMBER/TO_DATE.  The
+# inner CASE validates calendar days (including leap years) and time ranges,
+# so conversion never relies on DEFAULT ON CONVERSION ERROR or
+# VALIDATE_CONVERSION, which are unavailable on the acceptance database.
+_LF_OUTBOUND_DATE_PARSE_EXPRESSION = """
+CASE
+    WHEN (
+        (LENGTH(outbound_text) = 10
+         AND SUBSTR(outbound_text, 5, 1) = '-'
+         AND SUBSTR(outbound_text, 8, 1) = '-')
+        OR
+        (LENGTH(outbound_text) = 19
+         AND (
+             (SUBSTR(outbound_text, 5, 1) = '-'
+              AND SUBSTR(outbound_text, 8, 1) = '-')
+             OR
+             (SUBSTR(outbound_text, 5, 1) = '/'
+              AND SUBSTR(outbound_text, 8, 1) = '/')
+         )
+         AND SUBSTR(outbound_text, 11, 1) = ' '
+         AND SUBSTR(outbound_text, 14, 1) = ':'
+         AND SUBSTR(outbound_text, 17, 1) = ':')
+    )
+    AND TRANSLATE(
+        SUBSTR(outbound_text, 1, 4)
+        || SUBSTR(outbound_text, 6, 2)
+        || SUBSTR(outbound_text, 9, 2),
+        '0123456789',
+        '0000000000'
+    ) = '00000000'
+    AND (
+        LENGTH(outbound_text) = 10
+        OR TRANSLATE(
+            SUBSTR(outbound_text, 12, 2)
+            || SUBSTR(outbound_text, 15, 2)
+            || SUBSTR(outbound_text, 18, 2),
+            '0123456789',
+            '0000000000'
+        ) = '000000'
+    )
+    AND SUBSTR(outbound_text, 1, 4) BETWEEN '0001' AND '9999'
+    THEN CASE
+        WHEN SUBSTR(outbound_text, 6, 2) BETWEEN '01' AND '12'
+         AND SUBSTR(outbound_text, 9, 2) BETWEEN '01' AND
+             CASE
+                 WHEN SUBSTR(outbound_text, 6, 2) IN ('04', '06', '09', '11')
+                     THEN '30'
+                 WHEN SUBSTR(outbound_text, 6, 2) = '02'
+                     THEN CASE
+                         WHEN MOD(TO_NUMBER(SUBSTR(outbound_text, 1, 4)), 400) = 0
+                           OR (
+                               MOD(TO_NUMBER(SUBSTR(outbound_text, 1, 4)), 4) = 0
+                               AND MOD(TO_NUMBER(SUBSTR(outbound_text, 1, 4)), 100) <> 0
+                           )
+                             THEN '29'
+                         ELSE '28'
+                     END
+                 ELSE '31'
+             END
+         AND (
+             LENGTH(outbound_text) = 10
+             OR (
+                 SUBSTR(outbound_text, 12, 2) BETWEEN '00' AND '23'
+                 AND SUBSTR(outbound_text, 15, 2) BETWEEN '00' AND '59'
+                 AND SUBSTR(outbound_text, 18, 2) BETWEEN '00' AND '59'
+             )
+         )
+        THEN TO_DATE(
+            CASE
+                WHEN LENGTH(outbound_text) = 10
+                    THEN REPLACE(outbound_text, '/', '-') || ' 00:00:00'
+                ELSE REPLACE(outbound_text, '/', '-')
+            END,
+            'YYYY-MM-DD HH24' || CHR(58) || 'MI' || CHR(58) || 'SS'
+        )
+    END
+END
+""".strip()
+
+
+def _build_lf_logistics_monthly_sql(metric_expression: str) -> str:
+    """Build one fixed LF logistics template from a server-owned expression."""
+
+    return f"""
+WITH shipment_variants (
+    express_num,
+    order_num,
+    transport_tonne,
+    leave_out_date,
+    exp_company,
+    exp_freight,
+    state_name
+) AS (
+    SELECT DISTINCT
+           l.EXPRESS_NUM,
+           l.ORDER_NUM,
+           l.TRANSPORT_TONNE,
+           l.LEAVE_OUT_DATE,
+           l.EXP_COMPANY,
+           l.EXP_FREIGHT,
+           l.STATE_NAME
+    FROM EXPUSER.LF_CESHI l
+),
+variant_counts (express_num, variant_count) AS (
+    SELECT express_num,
+           COUNT(*)
+    FROM shipment_variants
+    WHERE express_num IS NOT NULL
+    GROUP BY express_num
+),
+consistent_shipments (
+    express_num,
+    order_num,
+    transport_tonne,
+    outbound_text,
+    exp_company,
+    exp_freight,
+    state_name
+) AS (
+    SELECT s.express_num,
+           s.order_num,
+           s.transport_tonne,
+           TRIM(s.leave_out_date),
+           s.exp_company,
+           s.exp_freight,
+           s.state_name
+    FROM shipment_variants s
+    JOIN variant_counts v ON v.express_num = s.express_num
+    WHERE v.variant_count = 1
+),
+parsed_shipments (
+    express_num,
+    transport_tonne,
+    outbound_date,
+    state_code
+) AS (
+    SELECT express_num,
+           transport_tonne,
+           {_LF_OUTBOUND_DATE_PARSE_EXPRESSION},
+           CASE state_name
+               WHEN '运输中' THEN 6
+               WHEN '已送达' THEN 7
+               WHEN '已完结' THEN 8
+           END
+    FROM consistent_shipments
+)
+SELECT lf_month AS lf_month,
+       lf_value AS lf_value
+FROM (
+    SELECT TO_CHAR(TRUNC(outbound_date, 'MM'), 'YYYY-MM') lf_month,
+           {metric_expression} lf_value
+    FROM parsed_shipments
+    WHERE state_code IN (6, 7, 8)
+      AND outbound_date IS NOT NULL
+      AND outbound_date <> DATE '1900-01-01'
+      AND outbound_date >= :period_start
+      AND outbound_date < :period_end_exclusive
+    GROUP BY TRUNC(outbound_date, 'MM')
+    ORDER BY TRUNC(outbound_date, 'MM')
+)
+WHERE ROWNUM <= 120
+""".strip()
+
+
+_LF_LOGISTICS_SQL_TEMPLATES = {
+    "shipment_count_by_outbound_month": _build_lf_logistics_monthly_sql(
+        "CAST(COUNT(*) AS NUMBER(38,0))"
+    ),
+    "delivery_quantity_total_by_outbound_month": _build_lf_logistics_monthly_sql(
+        "CAST(SUM(transport_tonne) AS NUMBER(38,4))"
+    ),
+}
 _ORACLE_SALES_PROFILE_SQL = """
 SELECT COUNT(*) AS row_count,
        COUNT(DISTINCT o.ORDERID) AS distinct_order_id_count,
@@ -892,6 +1170,302 @@ def build_da7a_logistics_analytics_catalog(
         analytics_execution_db_slots={item.id: _DA7A_LOGISTICS_EXECUTION_DB_SLOT},
         analytics_execution_result_maps={item.id: _DA7A_LOGISTICS_EXECUTION_RESULT_MAP},
     )
+
+
+def build_lf_acceptance_analytics_catalog(
+    *,
+    sales_profile: SingleSourceDataProfileV1,
+    logistics_profile: SingleSourceDataProfileV1,
+    sales_data_quality_gate: SalesLogisticsDataQualityGateV1,
+    logistics_data_quality_gate: SalesLogisticsDataQualityGateV1,
+    sales_grant: AuthorizedScopeGrant,
+    logistics_grant: AuthorizedScopeGrant,
+) -> QueryCatalog:
+    """Publish exactly the five owner-approved LF acceptance queries.
+
+    This is an isolated catalog factory.  It validates already-published
+    Profile/Gate/Scope artifacts and publishes the existing LF binding
+    templates, but it does not connect the catalog to Chat or the runtime
+    container.
+    """
+
+    resolved_sales_profile = SingleSourceDataProfileV1.model_validate(
+        sales_profile.model_dump(mode="json", round_trip=True)
+    )
+    resolved_logistics_profile = SingleSourceDataProfileV1.model_validate(
+        logistics_profile.model_dump(mode="json", round_trip=True)
+    )
+    resolved_sales_gate = SalesLogisticsDataQualityGateV1.model_validate(
+        sales_data_quality_gate.model_dump(mode="json", round_trip=True)
+    )
+    resolved_logistics_gate = SalesLogisticsDataQualityGateV1.model_validate(
+        logistics_data_quality_gate.model_dump(mode="json", round_trip=True)
+    )
+
+    _require_lf_acceptance_profile(
+        resolved_sales_profile,
+        source_id=LF_SALES_SOURCE_ID,
+        source_role="sales",
+        binding_version=LF_SALES_ORDER_SOURCE_BINDING_TEMPLATE_V2.binding_version,
+        time_role_id="sales_order_period",
+    )
+    _require_lf_acceptance_profile(
+        resolved_logistics_profile,
+        source_id=LF_LOGISTICS_SOURCE_ID,
+        source_role="logistics",
+        binding_version=LF_LOGISTICS_SHIPMENT_SOURCE_BINDING_TEMPLATE_V2.binding_version,
+        time_role_id="shipment_leave_out_period",
+    )
+    resolved_sales_gate.require_query_scope(
+        data_profile_refs=(resolved_sales_profile.to_ref(),),
+        fact_grain="sales_order_head",
+        dedupe_key_ids=("source_order_id",),
+    )
+    resolved_logistics_gate.require_query_scope(
+        data_profile_refs=(resolved_logistics_profile.to_ref(),),
+        fact_grain="logistics_shipment",
+        dedupe_key_ids=("source_shipment_id",),
+    )
+    _require_lf_acceptance_scope(
+        sales_grant,
+        profile=resolved_sales_profile,
+        source_id=LF_SALES_SOURCE_ID,
+    )
+    _require_lf_acceptance_scope(
+        logistics_grant,
+        profile=resolved_logistics_profile,
+        source_id=LF_LOGISTICS_SOURCE_ID,
+    )
+
+    sales_binding = LF_SALES_ORDER_SOURCE_BINDING_TEMPLATE_V2.publish(
+        profile=resolved_sales_profile,
+        status="enabled",
+    )
+    logistics_binding = LF_LOGISTICS_SHIPMENT_SOURCE_BINDING_TEMPLATE_V2.publish(
+        profile=resolved_logistics_profile,
+        status="enabled",
+    )
+    sql_templates = {**_LF_SALES_SQL_TEMPLATES, **_LF_LOGISTICS_SQL_TEMPLATES}
+    if tuple(sql_templates) != LF_ACCEPTANCE_QUERY_IDS:
+        raise ValueError("LF acceptance catalog must publish exactly the approved five IDs")
+
+    metric_by_query = {
+        "sales_order_count_by_month": "sales_order_count",
+        "sales_amount_total_by_month": "sales_amount_total",
+        "sales_actual_payable_by_month": "sales_actual_payable_total",
+        "shipment_count_by_outbound_month": "shipment_count",
+        "delivery_quantity_total_by_outbound_month": "delivery_quantity_total",
+    }
+    items: list[GovernedAnalyticsQueryCatalogItem] = []
+    db_slots: dict[str, str] = {}
+    result_maps: dict[str, tuple[tuple[str, str], ...]] = {}
+    for query_id in LF_ACCEPTANCE_QUERY_IDS:
+        is_sales = query_id in _LF_SALES_QUERY_IDS
+        sql = sql_templates[query_id]
+        _validate_lf_acceptance_sql(query_id, sql, row_limit=120)
+        grant = sales_grant if is_sales else logistics_grant
+        profile = resolved_sales_profile if is_sales else resolved_logistics_profile
+        binding = sales_binding if is_sales else logistics_binding
+        metric_id = metric_by_query[query_id]
+        item = GovernedAnalyticsQueryCatalogItem(
+            id=query_id,
+            query_version=LF_ACCEPTANCE_QUERY_VERSION,
+            capability_id="descriptive_analytics",
+            authorized_source_id=(LF_SALES_SOURCE_ID if is_sales else LF_LOGISTICS_SOURCE_ID),
+            metric_ids=(metric_id,),
+            dimension_ids=("sales_month" if is_sales else "shipment_leave_out_month",),
+            time_role_id=("sales_order_period" if is_sales else "shipment_leave_out_period"),
+            status_policy_refs=(
+                "sales_order_metric_validity.v1"
+                if is_sales
+                else "actual_outbound_delivery_validity.v1",
+            ),
+            included_statuses=((4, 5) if is_sales else (6, 7, 8)),
+            separately_reported_statuses=(),
+            separate_status_result_fields=(),
+            fact_grain=("sales_order_head" if is_sales else "logistics_shipment"),
+            dedupe_key_refs=(("source_order_id",) if is_sales else ("source_shipment_id",)),
+            parameters=tuple(
+                AnalyticsQueryParameter(name=name, value_type="date")
+                for name in LF_ACCEPTANCE_PARAMETER_NAMES
+            ),
+            result_fields=LF_ACCEPTANCE_RESULT_FIELDS,
+            source_binding_ref=binding.to_ref(),
+            data_profile_ref=profile.to_ref(),
+            scope_grant_ref=grant.to_execution_ref(),
+            row_policy_refs=grant.row_policy_refs,
+            field_policy_refs=grant.field_policy_refs,
+            budget=QueryExecutionBudgetV1(
+                timeout_ms=15_000,
+                row_limit=120,
+                byte_budget=1_048_576,
+            ),
+            limitation_codes=(
+                (SOURCE_CURRENCY_UNCONFIRMED_LIMITATION,)
+                if metric_id in {"sales_amount_total", "sales_actual_payable_total"}
+                else ()
+            ),
+            sql_template_hash=sha256(sql.encode("utf-8")).hexdigest(),
+        )
+        items.append(item)
+        db_slots[query_id] = (
+            _LF_SALES_EXECUTION_DB_SLOT if is_sales else _LF_LOGISTICS_EXECUTION_DB_SLOT
+        )
+        result_maps[query_id] = LF_ACCEPTANCE_EXECUTION_RESULT_MAP
+
+    return QueryCatalog(
+        [],
+        analytics_items=tuple(items),
+        analytics_sql_templates=sql_templates,
+        analytics_execution_db_slots=db_slots,
+        analytics_execution_result_maps=result_maps,
+    )
+
+
+def _require_lf_acceptance_profile(
+    profile: SingleSourceDataProfileV1,
+    *,
+    source_id: str,
+    source_role: str,
+    binding_version: str,
+    time_role_id: str,
+) -> None:
+    if (
+        profile.profile_family != LF_ACCEPTANCE_PROFILE_FAMILY
+        or profile.source_system != source_id
+        or profile.source_role != source_role
+        or profile.source_binding_version != binding_version
+        or profile.row_count == 0
+    ):
+        raise ValueError("LF acceptance catalog requires the exact accepted source profile")
+    period = next((item for item in profile.date_ranges if item.time_role_id == time_role_id), None)
+    if period is None or period.non_null_row_count == 0 or period.range_end != profile.data_as_of:
+        raise ValueError("LF acceptance profile must close its governed period to data_as_of")
+
+
+def _require_lf_acceptance_scope(
+    grant: AuthorizedScopeGrant,
+    *,
+    profile: SingleSourceDataProfileV1,
+    source_id: str,
+) -> None:
+    if grant.scope_outcome == "denied" or grant.workspace not in {"business", "hybrid"}:
+        raise ValueError("LF acceptance analytics requires an authorized business scope")
+    if "business.descriptive_analysis" not in grant.authorized_goal_types:
+        raise ValueError("LF acceptance descriptive-analysis goal is not authorized")
+    if "descriptive_analytics" not in grant.authorized_capability_ids:
+        raise ValueError("LF acceptance analytics capability is not authorized")
+    if grant.authorized_source_ids != (source_id,):
+        raise ValueError("LF acceptance ScopeGrant must authorize exactly one LF source")
+    if grant.data_profile_version != profile.profile_version:
+        raise ValueError("LF acceptance ScopeGrant DataProfile version mismatch")
+    if grant.source_binding_version != profile.source_binding_version:
+        raise ValueError("LF acceptance ScopeGrant source binding version mismatch")
+    if not grant.row_policy_refs or not grant.field_policy_refs:
+        raise ValueError("LF acceptance analytics requires row and field policy refs")
+
+
+def _validate_lf_acceptance_sql(query_id: str, sql: str, *, row_limit: int) -> None:
+    expected_templates = {**_LF_SALES_SQL_TEMPLATES, **_LF_LOGISTICS_SQL_TEMPLATES}
+    expected = expected_templates.get(query_id)
+    if expected is None or sql != expected:
+        raise ValueError("LF acceptance SQL must match an exact fixed catalog template")
+    normalized = " ".join(sql.upper().split())
+    forbidden_fragments = (
+        "ROW_NUMBER",
+        "SUM(DISTINCT",
+        "MAX(",
+        "MIN(",
+        "FETCH FIRST",
+        " DEFAULT NULL ON CONVERSION ERROR",
+        "VALIDATE_CONVERSION",
+    )
+    if (
+        any(fragment in normalized for fragment in forbidden_fragments)
+        or re.search(r"\bLIMIT\b", normalized) is not None
+        or ";" in sql
+        or _FORBIDDEN_SQL_RE.search(sql)
+    ):
+        raise ValueError("LF acceptance SQL contains an unapproved construct")
+    if (
+        normalized.count(":PERIOD_START") != 1
+        or normalized.count(":PERIOD_END_EXCLUSIVE") != 1
+        or normalized.count("ROWNUM") != 1
+        or not normalized.endswith(f") WHERE ROWNUM <= {row_limit}")
+        or not normalized.startswith("WITH ")
+        or "SELECT LF_MONTH AS LF_MONTH, LF_VALUE AS LF_VALUE FROM (" not in normalized
+    ):
+        raise ValueError("LF acceptance SQL parameter or outer row-cap shape is invalid")
+    distinct_position = normalized.index("SELECT DISTINCT")
+    count_position = normalized.index("GROUP BY ORDER_NUM" if query_id in _LF_SALES_QUERY_IDS else "GROUP BY EXPRESS_NUM")
+    conflict_filter_position = normalized.index("VARIANT_COUNT = 1")
+    monthly_group_position = normalized.rfind(
+        "GROUP BY TRUNC(ORDER_DATE, 'MM')"
+        if query_id in _LF_SALES_QUERY_IDS
+        else "GROUP BY TRUNC(OUTBOUND_DATE, 'MM')"
+    )
+    monthly_order_position = normalized.rfind(
+        "ORDER BY TRUNC(ORDER_DATE, 'MM')"
+        if query_id in _LF_SALES_QUERY_IDS
+        else "ORDER BY TRUNC(OUTBOUND_DATE, 'MM')"
+    )
+    if not (
+        distinct_position < count_position < conflict_filter_position < monthly_group_position
+        < monthly_order_position
+    ):
+        raise ValueError("LF acceptance SQL must exclude conflicts before monthly aggregation")
+    if query_id in _LF_SALES_QUERY_IDS:
+        required = (
+            "FROM DISSUSER.LF_CESHI S",
+            "S.ORDER_NUM",
+            "S.ORDER_DATE",
+            "S.ORDER_TYPE",
+            "S.STATE_NAME",
+            "S.BUY_COMPANY_NAME",
+            "S.TOTAL_AMOUNT",
+            "S.REAL_TOTAL_PRICE",
+            "JOIN VARIANT_COUNTS V ON V.ORDER_NUM = H.ORDER_NUM",
+            "STATE_NAME IN ('已定流向', '已完结')",
+        )
+        if any(fragment not in normalized for fragment in required):
+            raise ValueError("LF sales SQL does not close the approved header-variant semantics")
+        if "EP_EXPRESSORDER" in normalized or "EXPUSER." in normalized:
+            raise ValueError("LF sales SQL exceeds the exact source scope")
+    else:
+        required = (
+            "FROM EXPUSER.LF_CESHI L",
+            "L.EXPRESS_NUM",
+            "L.ORDER_NUM",
+            "L.TRANSPORT_TONNE",
+            "L.LEAVE_OUT_DATE",
+            "L.EXP_COMPANY",
+            "L.EXP_FREIGHT",
+            "L.STATE_NAME",
+            "JOIN VARIANT_COUNTS V ON V.EXPRESS_NUM = S.EXPRESS_NUM",
+            "WHEN '运输中' THEN 6",
+            "WHEN '已送达' THEN 7",
+            "WHEN '已完结' THEN 8",
+            "STATE_CODE IN (6, 7, 8)",
+            "OUTBOUND_DATE <> DATE '1900-01-01'",
+            "'YYYY-MM-DD HH24' || CHR(58) || 'MI' || CHR(58) || 'SS'",
+        )
+        if any(fragment not in normalized for fragment in required):
+            raise ValueError("LF logistics SQL does not close the approved shipment semantics")
+        if "OR_ORDER" in normalized or "DISSUSER." in normalized:
+            raise ValueError("LF logistics SQL exceeds the exact source scope")
+
+    expected_cast = (
+        "CAST(COUNT(*) AS NUMBER(38,0))"
+        if query_id in {
+            "sales_order_count_by_month",
+            "shipment_count_by_outbound_month",
+        }
+        else "CAST(SUM("
+    )
+    if expected_cast not in normalized or (
+        expected_cast == "CAST(SUM(" and "AS NUMBER(38,4))" not in normalized
+    ):
+        raise ValueError("LF acceptance metric result type does not match the fixed contract")
 
 
 def _require_p0_sales_profile(profile: SingleSourceDataProfileV1) -> None:

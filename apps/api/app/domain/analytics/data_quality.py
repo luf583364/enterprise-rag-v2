@@ -9,7 +9,7 @@ no source-specific sentinel is embedded in these rules.
 from __future__ import annotations
 
 from collections import Counter
-from datetime import datetime
+from datetime import UTC, datetime
 from decimal import Decimal
 from typing import Iterable, Literal
 
@@ -17,6 +17,7 @@ from pydantic import Field, field_validator, model_validator
 
 from app.domain.agent_run.versioned_refs import VersionedArtifactRefV1
 from app.domain.analytics.data_profile import (
+    LF_ACCEPTANCE_PROFILE_FAMILY,
     OR_EP_OPERATIONAL_PROFILE_FAMILY,
     SingleSourceDataProfileV1,
 )
@@ -29,6 +30,8 @@ from app.domain.analytics.sales_logistics_model import (
     ShipmentVehicleRelation,
 )
 from app.domain.analytics.source_binding import (
+    LF_LOGISTICS_SHIPMENT_SOURCE_BINDING_TEMPLATE_V2,
+    LF_SALES_ORDER_SOURCE_BINDING_TEMPLATE_V2,
     P0_EP_EXPRESSORDER_SOURCE_BINDING_TEMPLATE_V2,
     P0_OR_ORDER_SOURCE_BINDING_TEMPLATE_V2,
 )
@@ -597,6 +600,439 @@ def build_logistics_shipment_profile_quality_gate(
         deduplicated_bridge_pairs=(),
         findings=findings,
         fact_row_count=resolved_profile.row_count,
+        child_relation_row_count=0,
+    )
+
+
+def build_lf_sales_order_profile_quality_gate(
+    *,
+    gate_id: str,
+    revision: int,
+    profile: SingleSourceDataProfileV1,
+    policy: SalesLogisticsDataQualityPolicyV1,
+) -> SalesLogisticsDataQualityGateV1:
+    """Build a logical-order gate from the LF joined-row profile.
+
+    The source profile counts raw joined rows. Only order groups whose header
+    fields are internally consistent are projected into the logical sales-order
+    grain. Conflicting groups have already been excluded by the governed SQL;
+    this builder retains their aggregate count as a limitation and never sees
+    or publishes their business keys.
+    """
+
+    resolved_profile, resolved_policy = _resolve_lf_profile_inputs(profile, policy)
+    if (
+        resolved_profile.profile_family != LF_ACCEPTANCE_PROFILE_FAMILY
+        or resolved_profile.source_system != "sales_lf_2024_2025"
+        or resolved_profile.source_role != "sales"
+        or resolved_profile.source_binding_version
+        != LF_SALES_ORDER_SOURCE_BINDING_TEMPLATE_V2.binding_version
+    ):
+        raise ValueError("LF sales quality gate requires the accepted LF sales profile")
+    if resolved_profile.row_count == 0:
+        raise ValueError("LF sales quality gate requires a non-empty source observation")
+    if resolved_policy.sentinel_date_rules:
+        raise ValueError("LF sales profile gate does not execute sentinel-date policy rules")
+
+    eligible = _required_profile_count(
+        resolved_profile, "eligible_logical_fact_count", anomaly=False
+    )
+    conflicts = _required_profile_count(
+        resolved_profile, "conflict_group_count", anomaly=True
+    )
+    joined_duplicates = _required_profile_count(
+        resolved_profile, "joined_duplicate_row_count", anomaly=True
+    )
+    order_key = _require_lf_joined_key(
+        resolved_profile,
+        semantic_key_id="source_order_id",
+        joined_duplicate_row_count=joined_duplicates,
+    )
+    if eligible == 0:
+        raise ValueError("LF sales profile has no aggregation-eligible logical orders")
+    if eligible + conflicts != order_key.distinct_key_count:
+        raise ValueError("LF sales logical-order counts do not close to distinct candidate keys")
+    _require_valid_profile_period(
+        resolved_profile,
+        time_role_id="sales_order_period",
+    )
+
+    findings = list(
+        _unobserved_grain_findings(
+            ("sales_order_item", "logistics_shipment", "bridge")
+        )
+    )
+    _append_profile_count_finding(
+        findings,
+        profile=resolved_profile,
+        quality_metric_id="conflict_group_count",
+        code="ORDER_HEADER_CONFLICT",
+        severity="warning",
+        entity_kind="sales_order",
+        field_name="source_order_id",
+    )
+    _append_profile_count_finding(
+        findings,
+        profile=resolved_profile,
+        quality_metric_id="joined_duplicate_row_count",
+        code="JOINED_DUPLICATE_ROWS_FOLDED",
+        severity="limitation",
+        entity_kind="sales_order",
+        field_name="source_order_id",
+    )
+    return _create_lf_profile_gate(
+        gate_id=gate_id,
+        revision=revision,
+        profile=resolved_profile,
+        policy=resolved_policy,
+        target_entity_kind="sales_order",
+        target_dedupe_key_id="source_order_id",
+        eligible_logical_fact_count=eligible,
+        findings=tuple(findings),
+    )
+
+
+def build_lf_logistics_shipment_profile_quality_gate(
+    *,
+    gate_id: str,
+    revision: int,
+    profile: SingleSourceDataProfileV1,
+    policy: SalesLogisticsDataQualityPolicyV1,
+) -> SalesLogisticsDataQualityGateV1:
+    """Build a logical-shipment gate from the LF joined-row profile.
+
+    Repeated driver, vehicle, order, and product rows are folded only when all
+    governed shipment-core fields agree. Conflict groups and invalid outbound
+    dates are retained as aggregate-only limitations and are not projected as
+    bridge pairs or shipment facts.
+    """
+
+    resolved_profile, resolved_policy = _resolve_lf_profile_inputs(profile, policy)
+    if (
+        resolved_profile.profile_family != LF_ACCEPTANCE_PROFILE_FAMILY
+        or resolved_profile.source_system != "logistics_lf_2024_2025"
+        or resolved_profile.source_role != "logistics"
+        or resolved_profile.source_binding_version
+        != LF_LOGISTICS_SHIPMENT_SOURCE_BINDING_TEMPLATE_V2.binding_version
+    ):
+        raise ValueError(
+            "LF logistics quality gate requires the accepted LF logistics profile"
+        )
+    if resolved_profile.row_count == 0:
+        raise ValueError("LF logistics quality gate requires a non-empty source observation")
+
+    eligible = _required_profile_count(
+        resolved_profile, "eligible_logical_fact_count", anomaly=False
+    )
+    conflicts = _required_profile_count(
+        resolved_profile, "conflict_group_count", anomaly=True
+    )
+    joined_duplicates = _required_profile_count(
+        resolved_profile, "joined_duplicate_row_count", anomaly=True
+    )
+    sentinel_count = _required_profile_count(
+        resolved_profile, "invalid_date_sentinel_count", anomaly=True
+    )
+    _required_profile_count(
+        resolved_profile, "invalid_leave_out_date_count", anomaly=True
+    )
+    _required_profile_count(
+        resolved_profile, "order_num_multivalue_cell_count", anomaly=True
+    )
+    shipment_key = _require_lf_joined_key(
+        resolved_profile,
+        semantic_key_id="source_shipment_id",
+        joined_duplicate_row_count=joined_duplicates,
+    )
+    if eligible == 0:
+        raise ValueError("LF logistics profile has no aggregation-eligible logical shipments")
+    if eligible + conflicts > shipment_key.distinct_key_count:
+        raise ValueError("LF shipment eligibility and conflict counts exceed candidate keys")
+    _require_valid_profile_period(
+        resolved_profile,
+        time_role_id="shipment_leave_out_period",
+    )
+    _require_lf_sentinel_policy_closure(
+        resolved_profile,
+        resolved_policy,
+        sentinel_count=sentinel_count,
+    )
+
+    findings = list(
+        _unobserved_grain_findings(("sales_order", "sales_order_item", "bridge"))
+    )
+    for quality_metric_id, code, severity, field_name in (
+        (
+            "conflict_group_count",
+            "SHIPMENT_CONFLICT",
+            "warning",
+            "source_shipment_id",
+        ),
+        (
+            "joined_duplicate_row_count",
+            "JOINED_DUPLICATE_ROWS_FOLDED",
+            "limitation",
+            "source_shipment_id",
+        ),
+        (
+            "invalid_date_sentinel_count",
+            "INVALID_DATE_SENTINEL",
+            "limitation",
+            "leave_out_at",
+        ),
+        (
+            "invalid_leave_out_date_count",
+            "INVALID_LEAVE_OUT_DATE",
+            "limitation",
+            "leave_out_at",
+        ),
+        (
+            "order_num_multivalue_cell_count",
+            "ORDER_NUM_MULTIVALUE_CELL",
+            "limitation",
+            "order_num",
+        ),
+    ):
+        _append_profile_count_finding(
+            findings,
+            profile=resolved_profile,
+            quality_metric_id=quality_metric_id,
+            code=code,
+            severity=severity,
+            entity_kind="logistics_shipment",
+            field_name=field_name,
+        )
+    return _create_lf_profile_gate(
+        gate_id=gate_id,
+        revision=revision,
+        profile=resolved_profile,
+        policy=resolved_policy,
+        target_entity_kind="logistics_shipment",
+        target_dedupe_key_id="source_shipment_id",
+        eligible_logical_fact_count=eligible,
+        findings=tuple(findings),
+    )
+
+
+def _resolve_lf_profile_inputs(
+    profile: SingleSourceDataProfileV1,
+    policy: SalesLogisticsDataQualityPolicyV1,
+) -> tuple[SingleSourceDataProfileV1, SalesLogisticsDataQualityPolicyV1]:
+    return (
+        SingleSourceDataProfileV1.model_validate(
+            profile.model_dump(mode="json", round_trip=True)
+        ),
+        SalesLogisticsDataQualityPolicyV1.model_validate(
+            policy.model_dump(mode="json", round_trip=True)
+        ),
+    )
+
+
+def _profile_quality_observation(
+    profile: SingleSourceDataProfileV1,
+    quality_metric_id: str,
+):
+    observation = next(
+        (
+            item
+            for item in profile.data_quality
+            if item.quality_metric_id == quality_metric_id
+        ),
+        None,
+    )
+    if observation is None:
+        raise ValueError(f"LF profile is missing {quality_metric_id}")
+    return observation
+
+
+def _required_profile_count(
+    profile: SingleSourceDataProfileV1,
+    quality_metric_id: str,
+    *,
+    anomaly: bool,
+) -> int:
+    observation = _profile_quality_observation(profile, quality_metric_id)
+    if observation.unit != "count" or observation.value != observation.value.to_integral_value():
+        raise ValueError(f"LF profile {quality_metric_id} must be a whole-number count")
+    value = int(observation.value)
+    if anomaly:
+        expected_status = "pass" if value == 0 else "warning"
+        expected_limitation = value > 0
+    else:
+        expected_status = "pass"
+        expected_limitation = False
+    if (
+        observation.status != expected_status
+        or (observation.limitation_code is not None) != expected_limitation
+    ):
+        raise ValueError(f"LF profile {quality_metric_id} status does not match its count")
+    return value
+
+
+def _require_lf_joined_key(
+    profile: SingleSourceDataProfileV1,
+    *,
+    semantic_key_id: str,
+    joined_duplicate_row_count: int,
+):
+    key = next(
+        (
+            item
+            for item in profile.key_uniqueness
+            if item.semantic_key_id == semantic_key_id
+        ),
+        None,
+    )
+    if (
+        key is None
+        or key.observed_row_count != profile.row_count
+        or key.null_key_count != 0
+        or not key.is_non_null
+        or key.distinct_key_count == 0
+        or key.duplicate_key_count != joined_duplicate_row_count
+        or profile.row_count - key.distinct_key_count != joined_duplicate_row_count
+        or key.is_unique != (joined_duplicate_row_count == 0)
+    ):
+        raise ValueError(f"LF {semantic_key_id} joined-row observations do not close")
+    return key
+
+
+def _require_valid_profile_period(
+    profile: SingleSourceDataProfileV1,
+    *,
+    time_role_id: str,
+) -> None:
+    period = next(
+        (item for item in profile.date_ranges if item.time_role_id == time_role_id),
+        None,
+    )
+    if (
+        period is None
+        or period.non_null_row_count == 0
+        or period.range_end != profile.data_as_of
+    ):
+        raise ValueError(f"LF {time_role_id} has no valid data-as-of range")
+
+
+def _require_lf_sentinel_policy_closure(
+    profile: SingleSourceDataProfileV1,
+    policy: SalesLogisticsDataQualityPolicyV1,
+    *,
+    sentinel_count: int,
+) -> None:
+    if not policy.sentinel_date_rules:
+        return
+    if len(policy.sentinel_date_rules) != 1:
+        raise ValueError("LF logistics profile supports exactly one fixed sentinel rule")
+    rule = policy.sentinel_date_rules[0]
+    observation = _profile_quality_observation(profile, "invalid_date_sentinel_count")
+    if (
+        rule.suspected_value.astimezone(UTC) != datetime(1900, 1, 1, tzinfo=UTC)
+        or tuple(rule.affected_time_role_ids) != ("shipment_leave_out_period",)
+        or rule.disposition != "reject_time_aggregation"
+        or rule.limitation_code != "INVALID_DATE_SENTINEL"
+        or (
+            sentinel_count > 0
+            and rule.limitation_code != observation.limitation_code
+        )
+    ):
+        raise ValueError("LF logistics sentinel policy does not close to the profile observation")
+
+
+def _unobserved_grain_findings(
+    entity_kinds: tuple[EntityKind, ...],
+) -> tuple[DataQualityFindingV1, ...]:
+    return tuple(
+        DataQualityFindingV1(
+            code="GRAIN_NOT_OBSERVED",
+            severity="limitation",
+            entity_kind=entity_kind,
+            record_ref="profile-scope",
+            field_name="grain",
+            limitation_code="GRAIN_NOT_OBSERVED",
+        )
+        for entity_kind in entity_kinds
+    )
+
+
+def _append_profile_count_finding(
+    findings: list[DataQualityFindingV1],
+    *,
+    profile: SingleSourceDataProfileV1,
+    quality_metric_id: str,
+    code: str,
+    severity: FindingSeverity,
+    entity_kind: EntityKind,
+    field_name: str,
+) -> None:
+    observation = _profile_quality_observation(profile, quality_metric_id)
+    if observation.value == 0:
+        return
+    if observation.limitation_code is None:
+        raise ValueError(f"LF profile {quality_metric_id} must retain a limitation code")
+    findings.append(
+        DataQualityFindingV1(
+            code=code,
+            severity=severity,
+            entity_kind=entity_kind,
+            record_ref="aggregate-scope",
+            field_name=field_name,
+            limitation_code=observation.limitation_code,
+        )
+    )
+
+
+def _create_lf_profile_gate(
+    *,
+    gate_id: str,
+    revision: int,
+    profile: SingleSourceDataProfileV1,
+    policy: SalesLogisticsDataQualityPolicyV1,
+    target_entity_kind: Literal["sales_order", "logistics_shipment"],
+    target_dedupe_key_id: Literal["source_order_id", "source_shipment_id"],
+    eligible_logical_fact_count: int,
+    findings: tuple[DataQualityFindingV1, ...],
+) -> SalesLogisticsDataQualityGateV1:
+    dedupe_keys = {
+        "sales_order": "source_order_id",
+        "sales_order_item": "source_order_item_id",
+        "logistics_shipment": "source_shipment_id",
+        "bridge": "source_order_id+source_shipment_id",
+    }
+    grain_gates = tuple(
+        GrainGateV1(
+            entity_kind=entity_kind,
+            dedupe_key_id=(
+                target_dedupe_key_id
+                if entity_kind == target_entity_kind
+                else dedupe_keys[entity_kind]
+            ),
+            input_row_count=(
+                eligible_logical_fact_count if entity_kind == target_entity_kind else 0
+            ),
+            unique_row_count=(
+                eligible_logical_fact_count if entity_kind == target_entity_kind else 0
+            ),
+            duplicate_row_count=0,
+            aggregation_eligible=True,
+        )
+        for entity_kind in (
+            "sales_order",
+            "sales_order_item",
+            "logistics_shipment",
+            "bridge",
+        )
+    )
+    return SalesLogisticsDataQualityGateV1.create(
+        gate_id=gate_id,
+        revision=revision,
+        policy_ref=policy.to_ref(),
+        data_profile_refs=(profile.to_ref(),),
+        accepted_for_aggregation=True,
+        grain_gates=grain_gates,
+        deduplicated_bridge_pairs=(),
+        findings=findings,
+        fact_row_count=eligible_logical_fact_count,
         child_relation_row_count=0,
     )
 

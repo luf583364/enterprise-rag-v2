@@ -77,6 +77,7 @@ DRAFT_SALES_SOURCE_BINDING = SalesSourceBinding(
 
 SOURCE_BINDING_V2_SCHEMA_VERSION = "sales-logistics-source-binding.v2"
 P0_OWNER_DECISION_REF = "DA-P0-2026-08-21"
+LF_OWNER_DECISION_REF = "DA-LF-2024-2025-2026-08-24"
 OR_EP_OPERATIONAL_PROFILE_FAMILY = "or-ep-operational.v1"
 
 NonEmptyStr = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
@@ -157,6 +158,17 @@ class _SourceBindingDefinitionV2(BaseModel):
         "LogisticsShipment": ("source_shipment_id",),
         "OrderShipmentBridge": ("source_order_id", "source_shipment_id"),
     }
+    _PRIMARY_KEY_ALIAS_FIELDS: ClassVar[dict[str, frozenset[str]]] = {
+        "SalesOrder": frozenset({"source_order_id", "order_num"}),
+        "LogisticsShipment": frozenset({"source_shipment_id", "express_num"}),
+    }
+    _EXPECTED_SOURCE_SYSTEM_BY_REF: ClassVar[dict[str, str]] = {
+        "DISSUSER.OR_ORDER": "or-sales-operational",
+        "DISSUSER.OR_ORDERPRODUCT": "or-sales-operational",
+        "EXPUSER.EP_EXPRESSORDER": "ep-logistics-operational",
+        "DISSUSER.LF_CESHI": "sales_lf_2024_2025",
+        "EXPUSER.LF_CESHI": "logistics_lf_2024_2025",
+    }
     _FORBIDDEN_SAFE_SOURCE_TOKENS: ClassVar[tuple[str, ...]] = (
         "PHONE",
         "MOBILE",
@@ -177,7 +189,7 @@ class _SourceBindingDefinitionV2(BaseModel):
     binding_id: NonEmptyStr
     revision: int = Field(default=1, ge=1)
     binding_version: NonEmptyStr
-    owner_decision_ref: Literal[P0_OWNER_DECISION_REF]
+    owner_decision_ref: Literal[P0_OWNER_DECISION_REF, LF_OWNER_DECISION_REF]
     entity_name: CanonicalEntityName
     source_ref: PhysicalSourceRef
     source_primary_key: tuple[PhysicalFieldName, ...] = Field(min_length=1)
@@ -208,8 +220,22 @@ class _SourceBindingDefinitionV2(BaseModel):
             raise ValueError("dedupe keys do not match the canonical fact grain")
         if len(logical_fields) != len(set(logical_fields)):
             raise ValueError("logical fields may only be mapped once")
-        if len(exact_source_fields) != len(set(exact_source_fields)):
-            raise ValueError("physical source fields may only be mapped once")
+        source_field_logical_fields: dict[str, set[str]] = {}
+        for item in self.field_mappings:
+            if item.mapping_status == "exact" and item.source_field is not None:
+                source_field_logical_fields.setdefault(item.source_field, set()).add(
+                    item.logical_field
+                )
+        allowed_alias_fields = self._PRIMARY_KEY_ALIAS_FIELDS.get(self.entity_name)
+        for source_field, mapped_logical_fields in source_field_logical_fields.items():
+            if len(mapped_logical_fields) == 1:
+                continue
+            if (
+                allowed_alias_fields is None
+                or mapped_logical_fields != allowed_alias_fields
+                or source_field not in self.source_primary_key
+            ):
+                raise ValueError("physical source fields may only be mapped once")
         unknown_logical_fields = set(logical_fields) - set(entity_model.model_fields)
         if unknown_logical_fields:
             raise ValueError(f"unknown logical fields: {sorted(unknown_logical_fields)}")
@@ -310,10 +336,12 @@ class SourceBindingV2(_SourceBindingPayloadV2):
             raise ValueError("DataProfile source binding version mismatch")
         source_ref = values.get("source_ref")
         expected_source_system = (
-            "or-sales-operational"
-            if isinstance(source_ref, str) and source_ref.startswith("DISSUSER.")
-            else "ep-logistics-operational"
+            cls._EXPECTED_SOURCE_SYSTEM_BY_REF.get(source_ref)
+            if isinstance(source_ref, str)
+            else None
         )
+        if expected_source_system is None:
+            raise ValueError("binding source_ref has no exact source-system assignment")
         if resolved_profile.source_system != expected_source_system:
             raise ValueError("DataProfile source system does not match binding source")
         values["profile_ref"] = resolved_profile.to_ref()
@@ -581,6 +609,217 @@ P0_EP_EXPRESSORDER_SOURCE_BINDING_TEMPLATE_V2 = SourceBindingDraftTemplateV2(
     ),
     status="draft",
     owner_confirmed=True,
+)
+
+
+LF_SALES_ORDER_SOURCE_BINDING_TEMPLATE_V2 = SourceBindingDraftTemplateV2(
+    binding_id="sales-lf-2024-2025-sales-order",
+    binding_version="sales-lf-2024-2025-sales-order.v1",
+    owner_decision_ref=LF_OWNER_DECISION_REF,
+    entity_name="SalesOrder",
+    source_ref="DISSUSER.LF_CESHI",
+    source_primary_key=("ORDER_NUM",),
+    fact_grain="sales_order_head",
+    dedupe_keys=("source_order_id",),
+    time_roles=(
+        SourceTimeRoleBindingV2(
+            time_role_id="sales_order_period",
+            logical_field="order_date",
+            source_field="ORDER_DATE",
+        ),
+    ),
+    status_policy_refs=(
+        StatusPolicyRefV1(
+            status_policy_id="sales_order_metric_validity",
+            definition_version="v1",
+        ),
+    ),
+    approved_source_fields=(
+        "ORDER_NUM",
+        "ORDER_DATE",
+        "ORDER_TYPE",
+        "STATE_NAME",
+        "BUY_COMPANY_NAME",
+        "TOTAL_AMOUNT",
+        "REAL_TOTAL_PRICE",
+    ),
+    field_mappings=(
+        SourceFieldMappingV2(
+            logical_field="source_order_id",
+            source_field="ORDER_NUM",
+            mapping_status="exact",
+            projection_policy="safe",
+        ),
+        SourceFieldMappingV2(
+            logical_field="order_num",
+            source_field="ORDER_NUM",
+            mapping_status="exact",
+            projection_policy="safe",
+        ),
+        SourceFieldMappingV2(
+            logical_field="order_date",
+            source_field="ORDER_DATE",
+            mapping_status="exact",
+            projection_policy="safe",
+        ),
+        SourceFieldMappingV2(
+            logical_field="order_type",
+            source_field="ORDER_TYPE",
+            mapping_status="exact",
+            projection_policy="safe",
+        ),
+        SourceFieldMappingV2(
+            logical_field="order_status",
+            source_field="STATE_NAME",
+            mapping_status="exact",
+            projection_policy="safe",
+        ),
+        SourceFieldMappingV2(
+            logical_field="sales_customer",
+            source_field="BUY_COMPANY_NAME",
+            mapping_status="exact",
+            projection_policy="safe",
+        ),
+        SourceFieldMappingV2(
+            logical_field="total_amount",
+            source_field="TOTAL_AMOUNT",
+            mapping_status="exact",
+            projection_policy="safe",
+        ),
+        SourceFieldMappingV2(
+            logical_field="actual_payable_amount",
+            source_field="REAL_TOTAL_PRICE",
+            mapping_status="exact",
+            projection_policy="safe",
+        ),
+    ),
+    status="draft",
+    owner_confirmed=True,
+)
+
+
+LF_LOGISTICS_SHIPMENT_SOURCE_BINDING_TEMPLATE_V2 = SourceBindingDraftTemplateV2(
+    binding_id="logistics-lf-2024-2025-logistics-shipment",
+    binding_version="logistics-lf-2024-2025-logistics-shipment.v1",
+    owner_decision_ref=LF_OWNER_DECISION_REF,
+    entity_name="LogisticsShipment",
+    source_ref="EXPUSER.LF_CESHI",
+    source_primary_key=("EXPRESS_NUM",),
+    fact_grain="logistics_shipment",
+    dedupe_keys=("source_shipment_id",),
+    time_roles=(
+        SourceTimeRoleBindingV2(
+            time_role_id="flow_created_at",
+            logical_field="flow_created_at",
+            source_field="ADD_TIME",
+        ),
+        SourceTimeRoleBindingV2(
+            time_role_id="pickup_at_candidate",
+            logical_field="pickup_at_candidate",
+            source_field="PICK_DATE",
+        ),
+        SourceTimeRoleBindingV2(
+            time_role_id="shipment_leave_out_period",
+            logical_field="leave_out_at",
+            source_field="LEAVE_OUT_DATE",
+        ),
+        SourceTimeRoleBindingV2(
+            time_role_id="receipt_uploaded_at",
+            logical_field="receipt_uploaded_at",
+            source_field="DELIVERY_TIME",
+        ),
+    ),
+    status_policy_refs=(
+        StatusPolicyRefV1(
+            status_policy_id="logistics_task_validity",
+            definition_version="v1",
+        ),
+    ),
+    approved_source_fields=(
+        "EXPRESS_NUM",
+        "ORDER_NUM",
+        "TRANSPORT_TONNE",
+        "LEAVE_OUT_DATE",
+        "DELIVERY_TIME",
+        "ADD_TIME",
+        "PICK_DATE",
+        "EXP_COMPANY",
+        "EXP_FREIGHT",
+        "STATE_NAME",
+    ),
+    field_mappings=(
+        SourceFieldMappingV2(
+            logical_field="source_shipment_id",
+            source_field="EXPRESS_NUM",
+            mapping_status="exact",
+            projection_policy="safe",
+        ),
+        SourceFieldMappingV2(
+            logical_field="express_num",
+            source_field="EXPRESS_NUM",
+            mapping_status="exact",
+            projection_policy="safe",
+        ),
+        SourceFieldMappingV2(
+            logical_field="transport_tonne",
+            source_field="TRANSPORT_TONNE",
+            mapping_status="exact",
+            projection_policy="safe",
+        ),
+        SourceFieldMappingV2(
+            logical_field="flow_created_at",
+            source_field="ADD_TIME",
+            mapping_status="exact",
+            projection_policy="safe",
+        ),
+        SourceFieldMappingV2(
+            logical_field="pickup_at_candidate",
+            source_field="PICK_DATE",
+            mapping_status="exact",
+            projection_policy="safe",
+        ),
+        SourceFieldMappingV2(
+            logical_field="leave_out_at",
+            source_field="LEAVE_OUT_DATE",
+            mapping_status="exact",
+            projection_policy="safe",
+        ),
+        SourceFieldMappingV2(
+            logical_field="receipt_uploaded_at",
+            source_field="DELIVERY_TIME",
+            mapping_status="exact",
+            projection_policy="safe",
+        ),
+        SourceFieldMappingV2(
+            logical_field="carrier",
+            source_field="EXP_COMPANY",
+            mapping_status="exact",
+            projection_policy="safe",
+        ),
+        SourceFieldMappingV2(
+            logical_field="carrier_freight_raw",
+            source_field="EXP_FREIGHT",
+            mapping_status="exact",
+            projection_policy="safe",
+        ),
+        SourceFieldMappingV2(
+            logical_field="state",
+            source_field="STATE_NAME",
+            mapping_status="exact",
+            projection_policy="safe",
+        ),
+    ),
+    status="draft",
+    owner_confirmed=True,
+)
+
+
+LF_SALES_LOGISTICS_SOURCE_BINDING_TEMPLATES_V2: tuple[
+    SourceBindingDraftTemplateV2,
+    SourceBindingDraftTemplateV2,
+] = (
+    LF_SALES_ORDER_SOURCE_BINDING_TEMPLATE_V2,
+    LF_LOGISTICS_SHIPMENT_SOURCE_BINDING_TEMPLATE_V2,
 )
 
 
