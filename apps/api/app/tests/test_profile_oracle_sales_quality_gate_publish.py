@@ -14,6 +14,9 @@ from app.application.analytics_data_profile_registry import (
 from app.application.analytics_data_quality_gate_registry import (
     FileSystemAnalyticsDataQualityGateRegistry,
 )
+from app.application.analytics_source_binding_registry import (
+    FileSystemAnalyticsSourceBindingRegistry,
+)
 from app.domain.agent_run.versioned_refs import VersionedArtifactRefV1
 from app.domain.analytics.data_quality import SalesLogisticsDataQualityGateRefV1
 
@@ -31,6 +34,7 @@ from scripts.profile_oracle_sales import (  # noqa: E402
     main,
     profile_oracle_sales,
     publish_sales_order_profile_quality_gate,
+    publish_sales_order_source_binding,
 )
 
 NOW = datetime(2026, 8, 21, 12, tzinfo=UTC)
@@ -126,6 +130,41 @@ def test_offline_function_publishes_exact_gate_idempotently_without_oracle(
     assert P0_OR_PROFILE_OBSERVATION_POLICY_VERSION == "or-sales-profile-observation.v1"
 
 
+def test_offline_function_publishes_exact_source_binding_idempotently_without_oracle(
+    tmp_path: Path,
+) -> None:
+    profile_root = tmp_path / "profiles"
+    binding_root = tmp_path / "bindings"
+    query, profile, profile_ref = _published_profile(profile_root)
+    calls_before_publish = tuple(query.calls)
+
+    first = publish_sales_order_source_binding(
+        profile_ref=profile_ref,
+        profile_registry_root=profile_root,
+        source_binding_registry_root=binding_root,
+    )
+    second = publish_sales_order_source_binding(
+        profile_ref=profile_ref,
+        profile_registry_root=profile_root,
+        source_binding_registry_root=binding_root,
+    )
+
+    assert first == second
+    assert tuple(query.calls) == calls_before_publish
+    assert set(first) == {"binding_ref", "profile_ref", "binding_version", "status"}
+    assert first["profile_ref"] == profile_ref.model_dump(mode="json", round_trip=True)
+    assert first["status"] == "enabled"
+
+    binding_ref = VersionedArtifactRefV1.model_validate(first["binding_ref"])
+    restored = FileSystemAnalyticsSourceBindingRegistry(binding_root).load(
+        binding_ref,
+        expected_binding_version=str(first["binding_version"]),
+        expected_profile_ref=profile_ref,
+    )
+    assert restored.profile_ref == profile.to_ref()
+    assert restored.source_ref == "DISSUSER.OR_ORDER"
+
+
 @pytest.mark.parametrize(
     "ref_field",
     ("artifact_id", "artifact_schema_version", "revision", "artifact_hash"),
@@ -211,3 +250,45 @@ def test_publish_quality_gate_cli_help_binds_owner_adr(
 
     assert stopped.value.code == 0
     assert P0_SALES_ANALYTICS_OWNER_DECISION_REF in capsys.readouterr().out
+
+
+def test_publish_source_binding_cli_is_offline_auditable_and_pii_safe(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    profile_root = tmp_path / "profiles"
+    binding_root = tmp_path / "bindings"
+    _, _, ref = _published_profile(profile_root)
+
+    result = main(
+        [
+            "publish-source-binding",
+            "--profile-registry-root",
+            str(profile_root),
+            "--source-binding-registry-root",
+            str(binding_root),
+            "--profile-id",
+            ref.artifact_id,
+            "--profile-schema-version",
+            ref.artifact_schema_version,
+            "--profile-revision",
+            str(ref.revision),
+            "--profile-hash",
+            ref.artifact_hash,
+        ]
+    )
+
+    assert result == 0
+    output = capsys.readouterr().out.strip()
+    payload = json.loads(output)
+    assert set(payload) == {"binding_ref", "profile_ref", "binding_version", "status"}
+    lowered = output.lower()
+    for forbidden in (
+        "totalamount",
+        "realtotalprice",
+        "buycompanyname",
+        "cellphone",
+        "address",
+        "select ",
+    ):
+        assert forbidden not in lowered

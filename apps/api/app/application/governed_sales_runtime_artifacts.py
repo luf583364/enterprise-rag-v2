@@ -78,6 +78,18 @@ class AnalyticsDataProfileRegistry(Protocol):
     ) -> SingleSourceDataProfileV1: ...
 
 
+class AnalyticsSourceBindingRegistry(Protocol):
+    """Narrow read boundary for one exact published SourceBinding artifact."""
+
+    def load(
+        self,
+        ref: VersionedArtifactRefV1,
+        *,
+        expected_binding_version: str,
+        expected_profile_ref: VersionedArtifactRefV1,
+    ) -> SourceBindingV2: ...
+
+
 class GovernedSalesRuntimeArtifactError(ValueError):
     """One resolved runtime artifact is absent, forged, or outside P0 scope."""
 
@@ -140,11 +152,13 @@ class GovernedP0SalesRuntimeArtifactProvider:
         self,
         *,
         profile_registry: AnalyticsDataProfileRegistry,
+        source_binding_registry: AnalyticsSourceBindingRegistry,
         row_policy_loader: RowPolicyLoader,
         field_policy_loader: FieldPolicyLoader,
         data_quality_gate_loader: DataQualityGateLoader,
     ) -> None:
         self._profile_registry = profile_registry
+        self._source_binding_registry = source_binding_registry
         self._row_policy_loader = row_policy_loader
         self._field_policy_loader = field_policy_loader
         self._data_quality_gate_loader = data_quality_gate_loader
@@ -155,6 +169,7 @@ class GovernedP0SalesRuntimeArtifactProvider:
         profile_id: str,
         profile_version: str,
         profile_ref: VersionedArtifactRefV1,
+        source_binding_ref: VersionedArtifactRefV1,
         data_quality_gate_ref: SalesLogisticsDataQualityGateRefV1,
         scope_grant: AuthorizedScopeGrant,
     ) -> GovernedP0SalesRuntimeArtifactBundleV1:
@@ -189,10 +204,19 @@ class GovernedP0SalesRuntimeArtifactProvider:
             grant = AuthorizedScopeGrant.model_validate(
                 scope_grant.model_dump(mode="json", round_trip=True)
             )
-            binding = P0_OR_ORDER_SOURCE_BINDING_TEMPLATE_V2.publish(
-                profile=profile,
-                status="enabled",
+            binding_ref = VersionedArtifactRefV1.model_validate(
+                source_binding_ref.model_dump(mode="json", round_trip=True)
             )
+            binding = self._source_binding_registry.load(
+                binding_ref,
+                expected_binding_version=P0_OR_ORDER_SOURCE_BINDING_TEMPLATE_V2.binding_version,
+                expected_profile_ref=profile.to_ref(),
+            )
+            binding = SourceBindingV2.model_validate(
+                binding.model_dump(mode="json", round_trip=True)
+            )
+            if binding.to_ref() != binding_ref:
+                raise ValueError("loaded SourceBinding identity does not match the request")
             _require_exact_grant_closure(grant, profile, binding)
 
             row_policy = _load_row_policy(
@@ -396,6 +420,7 @@ def _require_data_quality_gate_closure(
 
 __all__ = [
     "AnalyticsDataProfileRegistry",
+    "AnalyticsSourceBindingRegistry",
     "GovernedP0SalesRuntimeArtifactBundleV1",
     "GovernedP0SalesRuntimeArtifactProvider",
     "GovernedSalesRuntimeArtifactError",

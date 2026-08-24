@@ -45,7 +45,10 @@ from app.domain.analytics.semantic_refs import (
     StatusPolicyRefV1,
     TimeRoleRefV2,
 )
-from app.domain.analytics.source_binding import P0_OR_ORDER_SOURCE_BINDING_TEMPLATE_V2
+from app.domain.analytics.source_binding import (
+    P0_OR_ORDER_SOURCE_BINDING_TEMPLATE_V2,
+    SourceBindingV2,
+)
 from app.domain.db.catalog import P0_SALES_MONTHLY_QUERY_ID
 from app.domain.query_routing.analysis_directive_v2 import AnalysisDirectiveV2
 from app.domain.query_routing.scope_grant import AuthorizedScopeGrant
@@ -151,6 +154,30 @@ def _policies() -> tuple[RowPolicyArtifactV1, FieldPolicyArtifactV1]:
     )
 
 
+def _binding(profile: SingleSourceDataProfileV1) -> SourceBindingV2:
+    return P0_OR_ORDER_SOURCE_BINDING_TEMPLATE_V2.publish(profile=profile, status="enabled")
+
+
+class _SourceBindingRegistry:
+    def __init__(self, profile: SingleSourceDataProfileV1) -> None:
+        self.binding = _binding(profile)
+
+    def load(
+        self,
+        ref: VersionedArtifactRefV1,
+        *,
+        expected_binding_version: str,
+        expected_profile_ref: VersionedArtifactRefV1,
+    ) -> SourceBindingV2:
+        if (
+            ref != self.binding.to_ref()
+            or expected_binding_version != self.binding.binding_version
+            or expected_profile_ref != self.binding.profile_ref
+        ):
+            raise KeyError(ref)
+        return self.binding
+
+
 def _provider(
     registry: FileSystemAnalyticsDataProfileRegistry,
     profile: SingleSourceDataProfileV1,
@@ -165,6 +192,7 @@ def _provider(
     gate = data_quality_gate or _quality_gate(profile)
     return GovernedP0SalesRuntimeArtifactProvider(
         profile_registry=registry,
+        source_binding_registry=_SourceBindingRegistry(profile),
         row_policy_loader=lambda policy_id: {row.policy_id: row}[policy_id],
         field_policy_loader=lambda policy_id: {field.policy_id: field}[policy_id],
         data_quality_gate_loader=lambda gate_ref: (
@@ -251,6 +279,7 @@ def test_provider_resolves_real_profile_binding_policies_catalog_and_compiler(
         profile_id=profile.profile_id,
         profile_version=profile.profile_version,
         profile_ref=profile_ref,
+        source_binding_ref=_binding(profile).to_ref(),
         data_quality_gate_ref=gate.to_ref(),
         scope_grant=grant,
     )
@@ -295,6 +324,7 @@ def test_provider_rejects_wrong_explicit_profile_identity(
         "profile_id": profile.profile_id,
         "profile_version": profile.profile_version,
         "profile_ref": profile_ref,
+        "source_binding_ref": _binding(profile).to_ref(),
         "data_quality_gate_ref": _quality_gate(profile).to_ref(),
         "scope_grant": _grant(profile),
     }
@@ -334,10 +364,11 @@ def test_provider_rejects_wrong_profile_source_or_family(
 
     with pytest.raises(GovernedSalesRuntimeArtifactError):
         gate = _quality_gate(profile)
-        _provider(registry, profile, data_quality_gate=gate).resolve(
+        _provider(registry, _profile(), data_quality_gate=gate).resolve(
             profile_id=profile.profile_id,
             profile_version=profile.profile_version,
             profile_ref=profile_ref,
+            source_binding_ref=_binding(_profile()).to_ref(),
             data_quality_gate_ref=gate.to_ref(),
             scope_grant=_grant(profile),
         )
@@ -370,6 +401,7 @@ def test_provider_rejects_scope_cross_profile_or_policy_mismatch(
             profile_id=profile.profile_id,
             profile_version=profile.profile_version,
             profile_ref=profile_ref,
+            source_binding_ref=_binding(profile).to_ref(),
             data_quality_gate_ref=gate.to_ref(),
             scope_grant=grant,
         )
@@ -394,6 +426,7 @@ def test_provider_and_bundle_reject_tampered_policy_or_binding(tmp_path: Path) -
             profile_id=profile.profile_id,
             profile_version=profile.profile_version,
             profile_ref=profile_ref,
+            source_binding_ref=_binding(profile).to_ref(),
             data_quality_gate_ref=gate.to_ref(),
             scope_grant=grant,
         )
@@ -402,12 +435,32 @@ def test_provider_and_bundle_reject_tampered_policy_or_binding(tmp_path: Path) -
         profile_id=profile.profile_id,
         profile_version=profile.profile_version,
         profile_ref=profile_ref,
+        source_binding_ref=_binding(profile).to_ref(),
         data_quality_gate_ref=gate.to_ref(),
         scope_grant=grant,
     )
     forged_binding = bundle.source_binding.model_copy(update={"content_hash": "0" * 64})
     with pytest.raises(GovernedSalesRuntimeArtifactError):
         replace(bundle, source_binding=forged_binding)
+
+
+def test_provider_requires_the_exact_published_source_binding_ref(tmp_path: Path) -> None:
+    registry = FileSystemAnalyticsDataProfileRegistry(tmp_path)
+    profile = _profile()
+    profile_ref = registry.publish(profile)
+    gate = _quality_gate(profile)
+
+    with pytest.raises(GovernedSalesRuntimeArtifactError):
+        _provider(registry, profile, data_quality_gate=gate).resolve(
+            profile_id=profile.profile_id,
+            profile_version=profile.profile_version,
+            profile_ref=profile_ref,
+            source_binding_ref=_binding(profile)
+            .to_ref()
+            .model_copy(update={"artifact_hash": "0" * 64}),
+            data_quality_gate_ref=gate.to_ref(),
+            scope_grant=_grant(profile),
+        )
 
 
 def test_provider_rejects_gate_ref_hash_profile_grain_and_decision_mismatch(
@@ -425,6 +478,7 @@ def test_provider_rejects_gate_ref_hash_profile_grain_and_decision_mismatch(
             profile_id=profile.profile_id,
             profile_version=profile.profile_version,
             profile_ref=profile_ref,
+            source_binding_ref=_binding(profile).to_ref(),
             data_quality_gate_ref=wrong_ref,
             scope_grant=grant,
         )
@@ -476,6 +530,7 @@ def test_provider_rejects_gate_ref_hash_profile_grain_and_decision_mismatch(
                 profile_id=profile.profile_id,
                 profile_version=profile.profile_version,
                 profile_ref=profile_ref,
+                source_binding_ref=_binding(profile).to_ref(),
                 data_quality_gate_ref=candidate.to_ref(),
                 scope_grant=grant,
             )
@@ -492,6 +547,7 @@ def test_provider_has_no_latest_or_system_profile_fallback(tmp_path: Path) -> No
         provider.resolve(  # type: ignore[call-arg]
             profile_version=profile.profile_version,
             profile_ref=profile.to_ref(),
+            source_binding_ref=_binding(profile).to_ref(),
             data_quality_gate_ref=gate.to_ref(),
             scope_grant=_grant(profile),
         )
@@ -500,6 +556,7 @@ def test_provider_has_no_latest_or_system_profile_fallback(tmp_path: Path) -> No
             profile_id="profile:unpublished",
             profile_version=profile.profile_version,
             profile_ref=profile.to_ref().model_copy(update={"artifact_id": "profile:unpublished"}),
+            source_binding_ref=_binding(profile).to_ref(),
             data_quality_gate_ref=gate.to_ref(),
             scope_grant=_grant(profile),
         )

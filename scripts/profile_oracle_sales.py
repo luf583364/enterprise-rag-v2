@@ -32,6 +32,9 @@ from app.application.analytics_data_profile_registry import (  # noqa: E402
 from app.application.analytics_data_quality_gate_registry import (  # noqa: E402
     FileSystemAnalyticsDataQualityGateRegistry,
 )
+from app.application.analytics_source_binding_registry import (  # noqa: E402
+    FileSystemAnalyticsSourceBindingRegistry,
+)
 from app.application.oracle_sales_profile_query import (  # noqa: E402
     GovernedOracleSalesProfileQuery,
     OracleSalesProfileObservationV1,
@@ -237,6 +240,38 @@ def publish_sales_order_profile_quality_gate(
     }
 
 
+def publish_sales_order_source_binding(
+    *,
+    profile_ref: VersionedArtifactRefV1,
+    profile_registry_root: Path,
+    source_binding_registry_root: Path,
+) -> dict[str, object]:
+    """Publish the owner-approved OR_ORDER binding for one exact Profile."""
+
+    resolved_ref = VersionedArtifactRefV1.model_validate(
+        profile_ref.model_dump(mode="json", round_trip=True)
+    )
+    profile = FileSystemAnalyticsDataProfileRegistry(profile_registry_root).load(
+        resolved_ref,
+        expected_profile_family=OR_EP_OPERATIONAL_PROFILE_FAMILY,
+        expected_source_system="or-sales-operational",
+        expected_source_binding_version=P0_OR_ORDER_SOURCE_BINDING_TEMPLATE_V2.binding_version,
+    )
+    binding = P0_OR_ORDER_SOURCE_BINDING_TEMPLATE_V2.publish(
+        profile=profile,
+        status="enabled",
+    )
+    binding_ref = FileSystemAnalyticsSourceBindingRegistry(source_binding_registry_root).publish(
+        binding
+    )
+    return {
+        "binding_ref": binding_ref.model_dump(mode="json", round_trip=True),
+        "profile_ref": profile.to_ref().model_dump(mode="json", round_trip=True),
+        "binding_version": binding.binding_version,
+        "status": binding.status,
+    }
+
+
 def _publish_quality_gate_main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(
         prog="profile_oracle_sales.py publish-quality-gate",
@@ -270,12 +305,43 @@ def _publish_quality_gate_main(argv: list[str]) -> int:
     return 0
 
 
+def _publish_source_binding_main(argv: list[str]) -> int:
+    parser = argparse.ArgumentParser(
+        prog="profile_oracle_sales.py publish-source-binding",
+        description=(
+            "Publish the fixed OR_ORDER SourceBinding authorized by ADR "
+            f"{P0_SALES_ANALYTICS_OWNER_DECISION_REF}."
+        ),
+    )
+    parser.add_argument("--profile-registry-root", type=Path, required=True)
+    parser.add_argument("--source-binding-registry-root", type=Path, required=True)
+    parser.add_argument("--profile-id", required=True)
+    parser.add_argument("--profile-schema-version", required=True)
+    parser.add_argument("--profile-revision", type=int, required=True)
+    parser.add_argument("--profile-hash", required=True)
+    args = parser.parse_args(argv)
+    result = publish_sales_order_source_binding(
+        profile_ref=VersionedArtifactRefV1(
+            artifact_id=args.profile_id,
+            artifact_schema_version=args.profile_schema_version,
+            revision=args.profile_revision,
+            artifact_hash=args.profile_hash,
+        ),
+        profile_registry_root=args.profile_registry_root,
+        source_binding_registry_root=args.source_binding_registry_root,
+    )
+    print(json.dumps(result, ensure_ascii=False, sort_keys=True))
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     """Run one explicit read-only profile observation and publish it once."""
 
     arguments = list(argv) if argv is not None else sys.argv[1:]
     if arguments and arguments[0] == "publish-quality-gate":
         return _publish_quality_gate_main(arguments[1:])
+    if arguments and arguments[0] == "publish-source-binding":
+        return _publish_source_binding_main(arguments[1:])
 
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--artifact-root", type=Path, required=True)
