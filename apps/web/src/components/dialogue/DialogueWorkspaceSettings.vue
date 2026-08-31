@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { computed } from "vue";
+import { SlidersHorizontal } from "@lucide/vue";
 
 import AppIcon from "@/components/AppIcon.vue";
-import StreamingOutputToggle from "@/components/StreamingOutputToggle.vue";
 import AppSelect from "@/components/ui/AppSelect.vue";
 import type { AppSelectOption, AppSelectValue } from "@/components/ui/select";
 import type { RoutingPreference } from "@shared/workspace-routing";
@@ -45,7 +45,7 @@ function updateRoutingPreference(value: AppSelectValue): void {
         <strong>本次对话</strong>
         <span>发送前可调整</span>
       </div>
-      <AppIcon name="settings" :size="15" />
+      <SlidersHorizontal :size="15" :stroke-width="1.8" aria-hidden="true" />
     </header>
 
     <label class="setting-field">
@@ -73,17 +73,6 @@ function updateRoutingPreference(value: AppSelectValue): void {
         <small>系统将依据当前账号权限自动确定可查询范围</small>
       </div>
     </div>
-
-    <div class="streaming-setting">
-      <div>
-        <span class="field-label">
-          <AppIcon name="message" :size="14" />
-          回答方式
-        </span>
-        <small>开启后逐步显示知识回答</small>
-      </div>
-      <StreamingOutputToggle :disabled="disabled" />
-    </div>
   </section>
 </template>
 
@@ -93,15 +82,14 @@ function updateRoutingPreference(value: AppSelectValue): void {
   gap: 13px;
   border: 1px solid rgba(31, 35, 32, 0.09);
   border-radius: 16px;
-  background: rgba(255, 255, 252, 0.8);
+  background: #fffefa;
   box-shadow: 0 8px 24px rgba(36, 35, 31, 0.035);
   padding: 13px;
 }
 
 header,
 header > div,
-.setting-field,
-.streaming-setting > div {
+.setting-field {
   display: grid;
 }
 
@@ -123,8 +111,7 @@ header strong {
 }
 
 header span,
-.setting-field small,
-.streaming-setting small {
+.setting-field small {
   color: #8b897f;
   font-size: 10px;
   line-height: 1.45;
@@ -191,28 +178,4 @@ header span,
   line-height: 1.45;
 }
 
-.streaming-setting {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  border-top: 1px solid rgba(31, 35, 32, 0.08);
-  padding-top: 12px;
-}
-
-.streaming-setting > div {
-  min-width: 0;
-  gap: 3px;
-}
-
-.streaming-setting :deep(.streaming-toggle) {
-  min-width: 38px;
-  height: 34px;
-  border-radius: 11px;
-  padding: 0 9px;
-}
-
-.streaming-setting :deep(.streaming-toggle .label) {
-  display: none;
-}
 </style>

@@ -27,6 +27,7 @@ import type {
   OperationSnapshotDto,
 } from "@/modules/console/api/types";
 import type { OperationSnapshotV1 } from "@shared/operation-snapshot";
+import type { OperationReviewV1 } from "@shared/operation-review";
 import { ConsoleApiError } from "@/modules/console/api/types";
 
 export {
@@ -39,6 +40,12 @@ export {
   updateEntityDraft,
   validateEntityRegistry,
 } from "@/modules/console/api/entityRegistry";
+export {
+  explainEffectiveAccess,
+  getAccessReview,
+  getAuthorizationCutoverReadiness,
+} from "@/modules/console/api/authorizationOperations";
+export type { AccessReviewQuery } from "@/modules/console/api/authorizationOperations";
 
 // The operations console is an audit surface, not a demo.  Runtime builds must
 // read the API-backed records; mock payloads remain available only to tests.
@@ -72,6 +79,43 @@ export async function getOperationSnapshot(requestId: string): Promise<Operation
     return mapOperationSnapshot(snapshot);
   } catch (error) {
     throw mapOperationSnapshotError(error);
+  }
+}
+
+export async function getOperationReview(requestId: string): Promise<OperationReviewV1> {
+  try {
+    return await consoleFetchJson<OperationReviewV1>(
+      `/api/admin/operations/requests/${encodeURIComponent(requestId)}/review`,
+      undefined,
+      { credentialMode: "session-only" },
+    );
+  } catch (error) {
+    if (!(error instanceof ConsoleApiError)) throw error;
+    if (error.status === 403) {
+      throw new ConsoleApiError(
+        "permission-denied",
+        "Administrator access is required.",
+        403,
+        "operation_review_forbidden",
+      );
+    }
+    if (error.status === 404) {
+      throw new ConsoleApiError(
+        "empty",
+        "Operation review is unavailable.",
+        404,
+        "operation_review_not_found",
+      );
+    }
+    if (error.status === 503) {
+      throw new ConsoleApiError(
+        "error",
+        "Operation review is unavailable.",
+        503,
+        "operation_review_unavailable",
+      );
+    }
+    throw error;
   }
 }
 

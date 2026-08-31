@@ -68,8 +68,12 @@ feature_flags:
   table_facts: false
   # 知识库不可变版本管理；依赖 SQLite 0026 与内容寻址原文，不读取客户业务数据，关闭后恢复旧管理写路径。
   knowledge_base_release_pipeline: false
+  # 首次发布画像自动草稿审计镜像；只生成待人工核查的建议且不确认、不发布，安全模板默认关闭。
+  knowledge_base_profile_autodraft: false
   # 请求级知识库 Release 快照固定；依赖 SQLite 0028、已激活的 release_v1、Release 管线与受治理路由授权链，仅读取已授权且当前可运行知识库的固定版本，安全模板默认关闭，关闭后恢复活动索引解析兼容路径。
   knowledge_base_snapshot_pinning: false
+  # 当前用户只读知识库目录审计镜像；依赖资源授权 V2 与不可变 Release，仅返回 QUERY Grant 和 Active Release 交集；安全模板默认关闭。
+  knowledge_base_read_view: false
   # 授权安全画像语义选库；依赖 Release 管线、请求快照和授权资源路由，仅缩小授权范围，安全模板默认关闭，关闭后恢复词法选择。
   knowledge_base_semantic_routing_v1: false
   identifier_hybrid_retrieval: false
@@ -88,6 +92,8 @@ feature_flags:
   driver_waybill_lookup_v1: false
   compact_date_range_v1: false
   relative_time_v1: false
+  # 当前日期/时间只使用受信请求时间与时区；不访问客户数据、知识库或模型，安全模板默认关闭。
+  current_time_direct_answer_v1: false
   observability: false
   trace_lineage: false
   restricted_replay: false
@@ -113,6 +119,10 @@ feature_flags:
   unified_chat_ingress_v1: false
   # QR-08 请求级授权；依赖角色能力及来源/实体/行列策略，只允许收窄数据范围；关闭后不签发 Grant。
   authorized_scope_grant: false
+  # 资源授权 V2 影子控制面；依赖 SQLite 0033 与正式身份/Grant，不改变普通 Chat 或 ScopeGrant；安全模板默认关闭。
+  resource_authorization_v2: false
+  # 资源授权运行模式审计镜像；依赖 V2 控制面，安全模板保持 legacy，关闭资源授权切换时回退既有 V1 路径。
+  resource_authorization_runtime_mode: legacy
   # QR-09 澄清状态；依赖可信信封、ScopeGrant 和 SQLite，不保存原始问题或客户数据；关闭后使用无状态澄清。
   pending_route_state: false
   # QR-11 主路径；依赖已验证 RoutePlan/Grant 和兼容适配器，不扩大数据范围；关闭后使用旧 Router。
@@ -141,6 +151,10 @@ server_session_memory:
   max_turns: 40
   max_tokens: 4000
   turn_lease_seconds: 300
+
+# Batch 5 普通 USER_QUERY 授权模式镜像；shadow/enforce 必须同时启用资源授权 V2，安全模板固定 legacy 以保持 V1 兼容；修改根 .env 后重启，回滚设 legacy。
+resource_authorization_runtime:
+  mode: legacy
 
 # 安全模板默认关闭；密钥只允许由部署环境提供，不得写入本文件。
 restricted_replay:

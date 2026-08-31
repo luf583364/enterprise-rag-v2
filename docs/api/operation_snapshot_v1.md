@@ -1,11 +1,11 @@
 # OperationSnapshot v1 管理端只读合同
 
-状态：Batch A 已实现并通过 Task 6 安全与兼容验收；是否进入 Batch B 或生产切流仍由 Owner Gate 决定。
+状态：`CURRENT_PRIMARY`（管理控制面只读能力）。
 
 ## 1. 目的和边界
 
 `OperationSnapshotV1` 是管理员诊断一次已记录请求时使用的 payload-free 读取投影。它把
-现有 Query Log、Audit、Span、Evidence 统计和 Shadow/Comparison 状态收敛成五层视图，
+现有 Query Log、Audit、Span 和 Evidence 统计收敛成五层视图，
 但不替代这些数据的权威存储。
 
 本合同不是：
@@ -24,7 +24,7 @@ operation-snapshot.v1
 
 ## 2. API
 
-Batch A 只新增详情读取：
+当前详情读取接口：
 
 ```http
 GET /api/admin/operations/requests/{request_id}
@@ -83,7 +83,7 @@ clarification_required
 ```
 
 `complete` 只表示五层 Primary 运营投影闭合，不代表答案业务质量已经由人工确认。
-Shadow 结果不能把 `overall_status` 提升为 `complete`。
+Legacy QueryLog 结果不能把 `overall_status` 提升为 `complete`。
 
 ### 3.2 RuntimeVersionProjectionV1
 
@@ -132,7 +132,6 @@ limited
 failed
 rejected
 clarification_required
-shadow_only
 not_recorded
 not_applicable
 ```
@@ -141,7 +140,6 @@ not_applicable
 
 ```text
 primary
-shadow
 legacy
 none
 ```
@@ -153,9 +151,6 @@ query_log
 audit
 runtime_span
 evidence_store
-execution_evidence_comparison
-analysis_shadow
-delivery_shadow
 ```
 
 ### 3.4 SafeArtifactRefV1
@@ -190,7 +185,7 @@ value
 unit: count | ms | fraction | tokens | bytes
 ```
 
-Batch A 指标白名单：
+当前指标白名单：
 
 ```text
 routing.goal_count
@@ -244,7 +239,6 @@ reason_codes[]
 ```text
 Primary runtime span / authoritative Artifact ref
   > governed Primary store summary
-  > Shadow comparison
   > Legacy QueryLog aggregate
   > none
 ```
@@ -257,13 +251,12 @@ artifact ref 或 reason code。
 1. `request_id == trace_id`；
 2. `stages` 固定五项、顺序固定、层名唯一；
 3. `authority=none` 时不得携带 Artifact ref；
-4. `shadow_only` 必须使用 `authority=shadow`；
-5. `not_recorded/not_applicable` 不得伪造 duration 或成功 metric；
-6. reason code 去重并符合大写安全格式；
-7. metric 名必须在固定白名单内，值必须非负且有界；
-8. Artifact hash 如存在必须为小写 SHA-256；
-9. 合同 `extra=forbid`，未知字段拒绝；
-10. 响应不得包含 `query`、`answer`、`preview_text`、`sql`、`prompt`、`credential`、
+4. `not_recorded/not_applicable` 不得伪造 duration 或成功 metric；
+5. reason code 去重并符合大写安全格式；
+6. metric 名必须在固定白名单内，值必须非负且有界；
+7. Artifact hash 如存在必须为小写 SHA-256；
+8. 合同 `extra=forbid`，未知字段拒绝；
+9. 响应不得包含 `query`、`answer`、`preview_text`、`sql`、`prompt`、`credential`、
     `raw_row`、`connection` 或自由 `metadata` 字段。
 
 ## 6. 读取算法
@@ -276,11 +269,10 @@ artifact ref 或 reason code。
 5. initialize five not_recorded stages
 6. read and project allowlisted spans
 7. read Evidence counts/provenance summary
-8. read optional Comparison/Shadow safe projections
-9. aggregate safe Audit counts
-10. resolve authority and overall status deterministically
-11. validate OperationSnapshotV1
-12. return
+8. aggregate safe Audit counts
+9. resolve authority and overall status deterministically
+10. validate OperationSnapshotV1
+11. return
 ```
 
 步骤 6～9 的可选来源缺失可以产生部分快照。任何来源都不得在读取期间触发数据工具、
@@ -292,14 +284,15 @@ artifact ref 或 reason code。
 - 前端先在新详情可用时消费快照，失败时保留现有 Legacy QueryLog 页面；
 - 关闭 `FF_V2_UI` 或 `FF_V2_OBSERVABILITY` 并重启后，新管理读取不可用；
 - 回滚前端或取消新 router 注册不会影响聊天、SSE、Trace 写入或历史数据；
-- 不删除任何 Evidence、Span、Comparison、BadCase 或 Audit 数据。
+- 不删除任何 Evidence、Span、BadCase 或 Audit 数据；
+- 答案摘要、受限 Evidence preview 和 Bad Case 关联由独立的 [`OperationReviewV1`](operation_review_v1.md) 合同提供，不扩大本合同的 payload-free 边界。
 
 ## 8. 必须测试
 
 - 合同未知字段、非法 reason、非法 metric、非法 hash 拒绝；
 - 五层顺序和 authority/status 闭包；
 - 管理员成功，匿名/普通角色/普通 API Key 拒绝；
-- 完整 Primary、部分、Legacy、Shadow-only enrichment；
+- 完整 Primary、部分和 Legacy 投影；
 - Query Log 不存在时安全 404；
 - 可选 store 不可用时部分结果；
 - 响应 JSON 不包含 SQL、Prompt、客户行、凭证和自由 metadata；

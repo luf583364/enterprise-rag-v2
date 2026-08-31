@@ -34,6 +34,14 @@ def test_canonical_goal_allowlist_covers_every_supported_legacy_route(goal_types
     assert legacy_route_for_goal_types(goal_types) == expected
 
 
+def test_explicit_resource_scope_selects_structured_file_execution_for_order_lookup() -> None:
+    assert legacy_route_for_goal_types(
+        {"business.order.lookup"},
+        structured_file_lookup=True,
+    ) == "doc"
+    assert legacy_route_for_goal_types({"business.order.lookup"}) == "db"
+
+
 @pytest.mark.parametrize(
     "goal_types",
     [

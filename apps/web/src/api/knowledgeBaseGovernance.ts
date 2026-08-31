@@ -3,6 +3,10 @@ import type {
   KnowledgeBaseAccessGrant,
   KnowledgeBaseGovernance,
   KnowledgeBaseGrantStatus,
+  CreateUserKnowledgeBaseGrantInput,
+  ResourceAuthorizationDiagnostic,
+  ResourceAuthorizationPreviewInput,
+  UpsertKnowledgeBaseGrantMetadata,
   UpdateKnowledgeBaseGovernanceInput,
   UpdateKnowledgeBaseGrantInput,
 } from "@/types/knowledgeBaseGovernance";
@@ -47,10 +51,15 @@ export const knowledgeBaseGovernanceApi = {
       body: JSON.stringify(payload),
     }),
 
-  upsertDepartmentGrant: (kbId: string, departmentId: string, status: KnowledgeBaseGrantStatus) =>
+  upsertDepartmentGrant: (
+    kbId: string,
+    departmentId: string,
+    status: KnowledgeBaseGrantStatus,
+    metadata: UpsertKnowledgeBaseGrantMetadata = {},
+  ) =>
     request<KnowledgeBaseAccessGrant>(
       kbPath(kbId, `/query-grants/departments/${encodeURIComponent(departmentId)}`),
-      { method: "PUT", body: JSON.stringify({ status }) },
+      { method: "PUT", body: JSON.stringify({ status, ...metadata }) },
     ),
 
   upsertOrganizationGrant: (kbId: string, status: KnowledgeBaseGrantStatus) =>
@@ -64,4 +73,18 @@ export const knowledgeBaseGovernanceApi = {
       kbPath(kbId, `/query-grants/${encodeURIComponent(grantId)}`),
       { method: "PATCH", body: JSON.stringify(payload) },
     ),
+  upsertUserGrant: (kbId: string, userId: string, payload: CreateUserKnowledgeBaseGrantInput) =>
+    request<KnowledgeBaseAccessGrant>(
+      kbPath(kbId, `/query-grants/users/${encodeURIComponent(userId)}`),
+      { method: "POST", body: JSON.stringify(payload) },
+    ),
+  getUserAuthorizationComparison: (userId: string) =>
+    request<ResourceAuthorizationDiagnostic>(
+      `/api/admin/resource-authorization/users/${encodeURIComponent(userId)}/comparison`,
+    ),
+  previewResourceAuthorization: (payload: ResourceAuthorizationPreviewInput) =>
+    request<ResourceAuthorizationDiagnostic>("/api/admin/resource-authorization/preview", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
 };

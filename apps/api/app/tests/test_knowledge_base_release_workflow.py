@@ -13,7 +13,9 @@ from app.application.knowledge_base_operations_service import (
     KnowledgeBaseReleaseBuildOperationRequest,
 )
 from app.application.index_rebuild_service import KnowledgeBaseCandidateIndexBuildResult
-from app.domain.identity.models import UserRole
+from app.application.effective_capability_service import AuthorizationContext
+from app.domain.authorization.capabilities import capabilities_for_roles
+from app.domain.identity.models import UserStatus
 from app.domain.knowledge_base.documents import KnowledgeBaseContentVersion
 from app.domain.knowledge_base.errors import KnowledgeBaseOperationsError
 from app.domain.knowledge_base.releases import (
@@ -37,7 +39,15 @@ NOW = datetime(2026, 8, 17, 9, tzinfo=UTC)
 RETAIN = NOW + timedelta(days=361)
 ADMIN = {
     "actor_id": "admin-1",
-    "role": UserRole.ADMIN,
+    "role": AuthorizationContext(
+        actor_id="admin-1",
+        actor_username="admin-1",
+        user_status=UserStatus.ACTIVE,
+        role_keys=("admin",),
+        capability_keys=capabilities_for_roles(("admin",)),
+        authorization_revision=1,
+        credential_kind="auth_session",
+    ),
     "credential_kind": "auth_session",
     "auth_session_id": "session-admin",
 }
@@ -57,9 +67,15 @@ class _NoopValidator:
 
 
 class _AllowOperations:
-    def assert_can_operate(self, *, actor_id: str, role: object, kb_id: str | None) -> None:
-        assert actor_id == "admin-1"
-        assert role is UserRole.ADMIN
+    def assert_can_operate(
+        self,
+        *,
+        authorization: AuthorizationContext,
+        kb_id: str | None,
+        required_capability: str,
+    ) -> None:
+        assert authorization.actor_id == "admin-1"
+        assert authorization.has_capability(required_capability)
 
 
 class _AllowWorkflow:

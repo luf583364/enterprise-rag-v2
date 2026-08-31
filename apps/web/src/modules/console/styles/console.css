@@ -5,10 +5,10 @@
 .ai-console {
   --console-sidebar-width: var(--workspace-sidebar-w, 300px);
   --console-topbar-height: 60px;
-  --console-page-padding: clamp(18px, 1.55vw, 34px);
+  --console-page-padding: clamp(18px, 1.35vw, 26px);
   --console-section-gap: 16px;
   --console-section-gap-lg: 20px;
-  --console-card-radius: 10px;
+  --console-card-radius: 7px;
   --console-card-shadow: 0 14px 34px rgba(31, 31, 26, 0.055);
   --console-card-shadow-soft: 0 8px 22px rgba(31, 31, 26, 0.04);
 
@@ -37,7 +37,7 @@
   --console-border: #e8e3d8;
   --console-border-strong: #d9d2c1;
   --console-page-bg: #f7f5ef;
-  --console-card-bg: #ffffff;
+  --console-card-bg: rgba(255, 254, 250, 0.92);
 
   /* warm workspace rail — same family as the page canvas, one step lighter
      than the content area so it reads as a distinct panel without going dark. */
@@ -50,13 +50,16 @@
   --console-rail-border: #e8e3d8;
 
   color: var(--console-text-primary);
-  background: var(--console-page-bg);
+  background: transparent;
   font-family: var(--font-sans);
   font-size: 14px;
 }
 
 .ai-console .content > * {
   width: 100%;
+  max-width: var(--workspace-content-max, 1440px);
+  margin-right: auto;
+  margin-left: auto;
 }
 
 .ai-console .state-panel {
@@ -76,7 +79,7 @@
 
 @media (min-width: 1680px) {
   .ai-console {
-    --console-page-padding: 30px;
+    --console-page-padding: 26px;
     --console-section-gap: 18px;
     --console-section-gap-lg: 24px;
   }
@@ -84,6 +87,6 @@
 
 @media (min-width: 1920px) {
   .ai-console {
-    --console-page-padding: 34px;
+    --console-page-padding: 28px;
   }
 }

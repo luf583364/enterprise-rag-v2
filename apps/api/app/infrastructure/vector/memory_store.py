@@ -63,8 +63,8 @@ def _matches(metadata: dict[str, Any], where: dict[str, Any] | None) -> bool:
 class InMemoryVectorStore(VectorStore):
     def __init__(self, embedder: EmbeddingProvider | None = None) -> None:
         self._embedder = embedder
-        self._collections: dict[str, dict[str, VectorRecord]] = {}
-        self._embeddings: dict[str, dict[str, list[float]]] = {}
+        self._collections: dict[str, dict[tuple[str, str], VectorRecord]] = {}
+        self._embeddings: dict[str, dict[tuple[str, str], list[float]]] = {}
 
     def upsert(self, collection: str, records: list[VectorRecord]) -> None:
         bucket = self._collections.setdefault(collection, {})
@@ -74,49 +74,61 @@ class InMemoryVectorStore(VectorStore):
             ensure_embedding_count(texts, vectors, provider="vector_store")
 
         for record in records:
-            bucket[record.id] = record  # idempotent on re-index
+            bucket[_record_key(record)] = record  # idempotent within one KB
 
         if vectors:
             embedding_bucket = self._embeddings.setdefault(collection, {})
             for record, vector in zip(records, vectors, strict=True):
-                embedding_bucket[record.id] = vector
+                embedding_bucket[_record_key(record)] = vector
 
     def replace_by_file(
         self,
         collection: str,
         file_id: str,
         records: list[VectorRecord],
+        *,
+        kb_id: str | None = None,
     ) -> int:
         replacement = [record.model_copy(deep=True) for record in records]
         _validate_file_replacement(file_id, replacement)
+        replacement_kb_id = _replacement_kb_id(kb_id, replacement)
         texts = [record.text for record in replacement]
         vectors = self._embedder.embed_documents(texts) if self._embedder and replacement else []
         if self._embedder and replacement:
             ensure_embedding_count(texts, vectors, provider="vector_store")
 
         current_records = self._collections.get(collection, {})
-        replacement_ids = {record.id for record in replacement}
-        for record_id in replacement_ids:
-            existing = current_records.get(record_id)
+        replacement_keys = {_record_key(record) for record in replacement}
+        for record_key in replacement_keys:
+            existing = current_records.get(record_key)
             if existing is not None and existing.metadata.get("file_id") != file_id:
-                raise ValueError(f"record id {record_id!r} already belongs to another file")
+                raise ValueError(f"record id {record_key[1]!r} already belongs to another file")
 
         next_records = {
-            record_id: record
-            for record_id, record in current_records.items()
-            if record.metadata.get("file_id") != file_id
+            record_key: record
+            for record_key, record in current_records.items()
+            if not (
+                record.metadata.get("file_id") == file_id
+                and (
+                    replacement_kb_id is None
+                    or _metadata_kb_id(record.metadata) == replacement_kb_id
+                )
+            )
         }
-        next_records.update({record.id: record for record in replacement})
+        next_records.update({_record_key(record): record for record in replacement})
 
         current_embeddings = self._embeddings.get(collection, {})
         next_embeddings = {
-            record_id: vector
-            for record_id, vector in current_embeddings.items()
-            if record_id in next_records and record_id not in replacement_ids
+            record_key: vector
+            for record_key, vector in current_embeddings.items()
+            if record_key in next_records and record_key not in replacement_keys
         }
         if vectors:
             next_embeddings.update(
-                {record.id: vector for record, vector in zip(replacement, vectors, strict=True)}
+                {
+                    _record_key(record): vector
+                    for record, vector in zip(replacement, vectors, strict=True)
+                }
             )
         self._collections[collection] = next_records
         if next_embeddings:
@@ -155,29 +167,52 @@ class InMemoryVectorStore(VectorStore):
         scored.sort(key=lambda item: (-item.score, item.record.id))
         return scored[:top_k]
 
-    def delete_by_file(self, collection: str, file_id: str) -> int:
+    def delete_by_file(
+        self, collection: str, file_id: str, *, kb_id: str | None = None
+    ) -> int:
         bucket = self._collections.get(collection, {})
         embedding_bucket = self._embeddings.get(collection, {})
         to_drop = [
-            rid for rid, record in bucket.items() if record.metadata.get("file_id") == file_id
+            key
+            for key, record in bucket.items()
+            if record.metadata.get("file_id") == file_id
+            and (kb_id is None or _metadata_kb_id(record.metadata) == kb_id)
         ]
-        for rid in to_drop:
-            del bucket[rid]
-            embedding_bucket.pop(rid, None)
+        for key in to_drop:
+            del bucket[key]
+            embedding_bucket.pop(key, None)
         return len(to_drop)
 
-    def update_file_name(self, collection: str, file_id: str, file_name: str) -> int:
+    def update_file_name(
+        self,
+        collection: str,
+        file_id: str,
+        file_name: str,
+        *,
+        kb_id: str | None = None,
+    ) -> int:
         updated = 0
         for record in self._collections.get(collection, {}).values():
-            if record.metadata.get("file_id") == file_id:
+            if record.metadata.get("file_id") == file_id and (
+                kb_id is None or _metadata_kb_id(record.metadata) == kb_id
+            ):
                 record.metadata["file_name"] = file_name
                 updated += 1
         return updated
 
-    def set_file_enabled(self, collection: str, file_id: str, enabled: bool) -> int:
+    def set_file_enabled(
+        self,
+        collection: str,
+        file_id: str,
+        enabled: bool,
+        *,
+        kb_id: str | None = None,
+    ) -> int:
         updated = 0
         for record in self._collections.get(collection, {}).values():
-            if record.metadata.get("file_id") == file_id:
+            if record.metadata.get("file_id") == file_id and (
+                kb_id is None or _metadata_kb_id(record.metadata) == kb_id
+            ):
                 record.metadata["enabled"] = enabled
                 updated += 1
         return updated
@@ -185,23 +220,29 @@ class InMemoryVectorStore(VectorStore):
     def count(self, collection: str) -> int:
         return len(self._collections.get(collection, {}))
 
-    def list_by_file(self, collection: str, file_id: str) -> list[VectorRecord]:
-        return [
-            record
-            for record in self._collections.get(collection, {}).values()
-            if record.metadata.get("file_id") == file_id
-        ]
+    def list_by_file(
+        self, collection: str, file_id: str, *, kb_id: str | None = None
+    ) -> list[VectorRecord]:
+        return sorted(
+            [
+                record
+                for record in self._collections.get(collection, {}).values()
+                if record.metadata.get("file_id") == file_id
+                and (kb_id is None or _metadata_kb_id(record.metadata) == kb_id)
+            ],
+            key=lambda record: (_metadata_kb_id(record.metadata), record.id),
+        )
 
     def inspect_collection(self, collection: str) -> VectorCollectionArtifactInspection:
         embeddings = self._embeddings.get(collection, {})
         records = tuple(
             VectorRecordArtifactInspection.from_record(
                 record,
-                embedded=record.id in embeddings,
+                embedded=_record_key(record) in embeddings,
             )
             for record in sorted(
                 self._collections.get(collection, {}).values(),
-                key=lambda item: item.id,
+                key=lambda item: (_metadata_kb_id(item.metadata), item.id),
             )
         )
         return VectorCollectionArtifactInspection(
@@ -255,10 +296,10 @@ class InMemoryVectorStore(VectorStore):
         scored = [
             ScoredRecord(
                 record=record,
-                score=cosine_similarity(query_vector, embedding_bucket.get(record.id, [])),
+                score=cosine_similarity(query_vector, embedding_bucket.get(_record_key(record), [])),
             )
             for record in bucket.values()
-            if _matches(record.metadata, where) and record.id in embedding_bucket
+            if _matches(record.metadata, where) and _record_key(record) in embedding_bucket
         ]
         scored = [item for item in scored if item.score > 0]
         scored.sort(key=lambda item: item.score, reverse=True)
@@ -273,3 +314,23 @@ def _validate_file_replacement(file_id: str, records: list[VectorRecord]) -> Non
         if record.id in record_ids:
             raise ValueError(f"duplicate replacement record id: {record.id}")
         record_ids.add(record.id)
+
+
+def _metadata_kb_id(metadata: dict[str, Any]) -> str:
+    value = metadata.get("kb_id")
+    return str(value).strip() if value is not None else ""
+
+
+def _record_key(record: VectorRecord) -> tuple[str, str]:
+    return (_metadata_kb_id(record.metadata), record.id)
+
+
+def _replacement_kb_id(kb_id: str | None, records: list[VectorRecord]) -> str | None:
+    normalized = str(kb_id).strip() if kb_id is not None else None
+    record_kb_ids = {_metadata_kb_id(record.metadata) for record in records}
+    if len(record_kb_ids) > 1:
+        raise ValueError("replacement records must belong to one knowledge base")
+    record_kb_id = next(iter(record_kb_ids), normalized)
+    if normalized is not None and record_kb_id != normalized:
+        raise ValueError("replacement records do not match the requested kb_id")
+    return normalized if normalized is not None else record_kb_id

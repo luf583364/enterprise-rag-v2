@@ -24,7 +24,7 @@ from app.domain.agent_run.claims_v3 import (
     PERIOD_PERCENT_CHANGE_UNDEFINED_ZERO_BASELINE,
     VerifiedAnalysisSnapshotV3,
 )
-from app.domain.agent_run.answer_view_model_v2 import MetricGridBlockV2
+from app.domain.agent_run.answer_view_model_v2 import MetricGridBlockV2, _format_scalar
 from app.domain.agent_run.delivery_v1 import DeliveryRequestV1
 from app.domain.agent_run.evidence_v2 import (
     EvidenceCitationCatalogV2,
@@ -105,6 +105,10 @@ def test_decimal_comparison_uses_four_place_half_up_and_never_float() -> None:
     )
     with pytest.raises(TypeError, match="must be Decimal"):
         calculate_two_period_change(3.0, Decimal("4"))  # type: ignore[arg-type]
+
+
+def test_answer_view_formats_percent_change_with_two_place_half_up() -> None:
+    assert _format_scalar(Decimal("33.3350"), "percent", "zh-CN") == "33.34%"
 
 
 def test_two_complete_months_are_frozen_in_existing_v3_registered_formulas(

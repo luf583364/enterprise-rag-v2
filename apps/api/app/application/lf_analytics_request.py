@@ -26,6 +26,14 @@ class LfAnalyticsRequestSelection:
     comparison_requested: bool
 
 
+@dataclass(frozen=True, slots=True)
+class LfFixedSalesMonthlyReportSelection:
+    template_id: str
+    source_id: str
+    query_ids: tuple[str, ...]
+    metric_ids: tuple[str, ...]
+
+
 _APPROVED = (
     (("实际应付金额", "实际应付"), "sales_actual_payable_by_month", "sales_actual_payable_total"),
     (("销售订单数", "订单数量"), "sales_order_count_by_month", "sales_order_count"),
@@ -57,6 +65,17 @@ _COMPARISON_TERMS = (
     "增长率",
     "compare",
     "change",
+)
+_SALES_MONTHLY_REPORT_TERMS = ("销售月报", "销售月度报告", "销售月份报告")
+_FIXED_SALES_REPORT_QUERIES = (
+    "sales_order_count_by_month",
+    "sales_amount_total_by_month",
+    "sales_actual_payable_by_month",
+)
+_FIXED_SALES_REPORT_METRICS = (
+    "sales_order_count",
+    "sales_amount_total",
+    "sales_actual_payable_total",
 )
 
 
@@ -97,9 +116,31 @@ def is_lf_two_month_comparison_request(query: str) -> bool:
     return any(term in normalized for term in _COMPARISON_TERMS)
 
 
+def select_lf_fixed_sales_monthly_report(
+    query: str,
+) -> LfFixedSalesMonthlyReportSelection | None:
+    """Recognize only the owner-approved single-source fixed sales report."""
+
+    normalized = "".join(query.split()).lower()
+    if not normalized or any(term in normalized for term in _BLOCKED):
+        return None
+    if any(term in normalized for term in ("物流", "履约", "成本", "客户", "产品")):
+        return None
+    if not any(term in normalized for term in _SALES_MONTHLY_REPORT_TERMS):
+        return None
+    return LfFixedSalesMonthlyReportSelection(
+        template_id="sales_monthly_v1",
+        source_id=LF_SALES_SOURCE_ID,
+        query_ids=_FIXED_SALES_REPORT_QUERIES,
+        metric_ids=_FIXED_SALES_REPORT_METRICS,
+    )
+
+
 __all__ = [
+    "LfFixedSalesMonthlyReportSelection",
     "LfAnalyticsRequestRejected",
     "LfAnalyticsRequestSelection",
     "is_lf_two_month_comparison_request",
     "select_lf_analytics_request",
+    "select_lf_fixed_sales_monthly_report",
 ]

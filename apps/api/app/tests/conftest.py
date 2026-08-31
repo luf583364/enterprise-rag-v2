@@ -48,8 +48,20 @@ def _hermetic_env(monkeypatch: pytest.MonkeyPatch):
     # Keep this future-proof: every typed runtime flag is default-off in the
     # hermetic suite, including newly added rollout boundaries.
     for field_name in FeatureFlags.model_fields:
-        monkeypatch.setenv(f"FF_V2_{field_name.upper()}", "false")
+        # The Batch 5 selector is an enum, not a Boolean rollout switch.
+        # A deterministic legacy value keeps the full suite independent from
+        # the developer's real `.env=shadow` profile; focused shadow/enforce
+        # tests must override it explicitly.
+        value = "legacy" if field_name == "resource_authorization_runtime_mode" else "false"
+        monkeypatch.setenv(f"FF_V2_{field_name.upper()}", value)
 
     config.get_settings.cache_clear()
+    from app.api.authorization_reviews import _access_review_service
+    from app.api.effective_access_explain import _effective_access_explain_service
+
+    _access_review_service.cache_clear()
+    _effective_access_explain_service.cache_clear()
     yield
+    _access_review_service.cache_clear()
+    _effective_access_explain_service.cache_clear()
     config.get_settings.cache_clear()

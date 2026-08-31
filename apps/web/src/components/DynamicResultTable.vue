@@ -10,7 +10,7 @@ const props = withDefaults(defineProps<{
 }>(), {
   title: null,
   progressive: false,
-  rowBatchSize: 1,
+  rowBatchSize: 4,
 });
 
 const visibleRowCount = ref(props.progressive ? 0 : props.rows.length);
@@ -46,7 +46,7 @@ function scheduleNextBatch(): void {
       visibleRowCount.value + Math.max(1, props.rowBatchSize),
     );
     scheduleNextBatch();
-  }, 90);
+  }, 60);
 }
 
 function clearRevealTimer(): void {

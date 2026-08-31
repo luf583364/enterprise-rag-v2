@@ -18,12 +18,20 @@ from app.tests.test_route_plan_fixtures import _env
 
 
 class _FixedRoutePlanService:
-    def __init__(self, goal_type: str) -> None:
+    def __init__(
+        self,
+        goal_type: str,
+        *,
+        status: str = "planned",
+        disposition: str = "proceed",
+    ) -> None:
         self._result = SimpleNamespace(
-            status="planned",
+            status=status,
             plan=SimpleNamespace(
-                disposition="proceed",
+                disposition=disposition,
                 goals=(SimpleNamespace(goal_type=goal_type),),
+                scope=SimpleNamespace(scope_outcome="full"),
+                clarification=None,
             ),
             grant=SimpleNamespace(scope_outcome="full"),
             reason_codes=(),
@@ -209,6 +217,40 @@ def test_flag_on_does_not_intercept_a_non_target_business_goal(monkeypatch) -> N
     assert service.calls == 1
 
 
+def test_flag_on_preserves_route_plan_clarification(monkeypatch) -> None:
+    _configure(monkeypatch, enabled=True)
+    service = _CountingBusinessService()
+
+    events = _collect(
+        goal_type="business.descriptive_analysis",
+        business_service=service,
+        route_plan_status="planned",
+        route_plan_disposition="clarify",
+    )
+
+    assert service.calls == 0
+    assert events[1].reason == "ROUTE_PLAN_CLARIFY"
+    assert events[1].flags["route_plan_disposition"] == "clarify"
+    assert events[1].reason != "GOVERNED_SALES_PRIMARY_NOT_CONFIGURED"
+
+
+def test_flag_on_preserves_route_plan_rejection(monkeypatch) -> None:
+    _configure(monkeypatch, enabled=True)
+    service = _CountingBusinessService()
+
+    events = _collect(
+        goal_type="business.descriptive_analysis",
+        business_service=service,
+        route_plan_status="planned",
+        route_plan_disposition="reject",
+    )
+
+    assert service.calls == 0
+    assert events[1].reason == "ROUTE_PLAN_REJECT"
+    assert events[1].flags["route_plan_disposition"] == "reject"
+    assert events[1].reason != "GOVERNED_SALES_PRIMARY_NOT_CONFIGURED"
+
+
 def test_flag_on_without_a_route_plan_fails_closed(monkeypatch) -> None:
     _configure(monkeypatch, enabled=True)
     service = _CountingBusinessService()
@@ -275,6 +317,8 @@ def _collect(
     governed_analytics_chat_primary=None,
     delivery_view_consumer=None,
     legacy_execution_intent_adapter=None,
+    route_plan_status: str = "planned",
+    route_plan_disposition: str = "proceed",
 ) -> list:
     async def _run() -> list:
         return [
@@ -282,7 +326,11 @@ def _collect(
             async for event in run_chat_stream(
                 ChatRequest(message="governed business request", workspace_mode="business"),
                 query_envelope=_env("request-1"),
-                route_plan_service=_FixedRoutePlanService(goal_type),
+                route_plan_service=_FixedRoutePlanService(
+                    goal_type,
+                    status=route_plan_status,
+                    disposition=route_plan_disposition,
+                ),
                 legacy_execution_intent_adapter=(
                     legacy_execution_intent_adapter or _BusinessAdapter()
                 ),

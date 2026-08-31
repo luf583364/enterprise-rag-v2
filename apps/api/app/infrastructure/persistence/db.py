@@ -9,13 +9,15 @@ future schema change goes through a revision (AGENTS.md), not create_all.
 
 from __future__ import annotations
 
+from datetime import UTC, datetime
+
 from sqlalchemy import Engine, create_engine, event, inspect, text
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 from sqlalchemy.pool import StaticPool
 
 SessionFactory = sessionmaker[Session]
 
-_REQUIRED_ALEMBIC_REVISION = "20260819_0028"
+_REQUIRED_ALEMBIC_REVISION = "20260831_0035"
 
 
 class Base(DeclarativeBase):
@@ -56,6 +58,7 @@ def init_db(engine: Engine) -> None:
     existing_tables = set(inspector.get_table_names())
     if not existing_tables:
         Base.metadata.create_all(engine)
+        _seed_formal_rbac(engine)
         return
 
     if "alembic_version" in existing_tables:
@@ -87,4 +90,66 @@ def init_db(engine: Engine) -> None:
         raise RuntimeError(
             "existing database schema is incomplete; run `alembic upgrade head` before "
             f"starting ({'; '.join(details)})"
+        )
+
+
+def _seed_formal_rbac(engine: Engine) -> None:
+    """Mirror migration 0031 seeds for ephemeral/test ``create_all`` databases."""
+
+    from app.domain.authorization.capabilities import ROLE_CAPABILITY_KEYS
+    from app.domain.identity.models import UserRole
+    from app.infrastructure.persistence.tables import (
+        AuthorizationStateRow,
+        RoleCapabilityRow,
+        RoleRow,
+    )
+
+    timestamp = datetime(2026, 8, 25, tzinfo=UTC)
+    actor = "bootstrap:formal-rbac-v1"
+    names = {
+        UserRole.ADMIN: "管理员",
+        UserRole.ANALYST: "分析人员",
+        UserRole.VIEWER: "只读用户",
+    }
+    with Session(engine) as session, session.begin():
+        for role in (UserRole.ADMIN, UserRole.ANALYST, UserRole.VIEWER):
+            session.add(
+                RoleRow(
+                    role_id=f"builtin:{role.value}",
+                    role_key=role.value,
+                    name=names[role],
+                    description=f"Built-in {role.value} compatibility role",
+                    role_type="BUILTIN",
+                    status="ACTIVE",
+                    protected=True,
+                    version=1,
+                    created_at=timestamp,
+                    created_by=actor,
+                    updated_at=timestamp,
+                    updated_by=actor,
+                )
+            )
+        # The ORM rows intentionally have no relationship graph. Flush role
+        # parents explicitly before inserting restrictive capability FKs.
+        session.flush()
+        for role in (UserRole.ADMIN, UserRole.ANALYST, UserRole.VIEWER):
+            role_id = f"builtin:{role.value}"
+            for capability_key in sorted(ROLE_CAPABILITY_KEYS[role]):
+                session.add(
+                    RoleCapabilityRow(
+                        role_id=role_id,
+                        capability_key=capability_key,
+                        assigned_at=timestamp,
+                        assigned_by=actor,
+                        reason="Frozen built-in Capability seed",
+                    )
+                )
+        session.add(
+            AuthorizationStateRow(
+                state_id=1,
+                revision=1,
+                updated_at=timestamp,
+                updated_by=actor,
+                reason="Formal RBAC bootstrap",
+            )
         )

@@ -97,8 +97,14 @@ class AuthorizedKnowledgeBaseSnapshotService:
         trace_id: str,
         grant: AuthorizedScopeGrant,
         retrieval_target_ids: tuple[str, ...],
+        allow_structured_business_lookup: bool = False,
     ) -> AuthorizedKnowledgeBaseSnapshotCapture:
-        self._require_grant(request_id=request_id, trace_id=trace_id, grant=grant)
+        self._require_grant(
+            request_id=request_id,
+            trace_id=trace_id,
+            grant=grant,
+            allow_structured_business_lookup=allow_structured_business_lookup,
+        )
         if not retrieval_target_ids or retrieval_target_ids != tuple(
             sorted(set(retrieval_target_ids))
         ):
@@ -171,12 +177,18 @@ class AuthorizedKnowledgeBaseSnapshotService:
         request_id: str,
         trace_id: str,
         grant: AuthorizedScopeGrant,
+        allow_structured_business_lookup: bool = False,
     ) -> None:
         if grant.scope_outcome == "denied":
             raise KnowledgeBaseSnapshotError("KNOWLEDGE_BASE_SNAPSHOT_SCOPE_DENIED")
         if grant.request_id != request_id or grant.trace_id != trace_id:
             raise KnowledgeBaseSnapshotError("KNOWLEDGE_BASE_SNAPSHOT_REQUEST_MISMATCH")
-        if "knowledge.question_answer" not in grant.authorized_goal_types:
+        knowledge_access = "knowledge.question_answer" in grant.authorized_goal_types
+        structured_access = (
+            allow_structured_business_lookup
+            and "business.order.lookup" in grant.authorized_goal_types
+        )
+        if not knowledge_access and not structured_access:
             raise KnowledgeBaseSnapshotError("KNOWLEDGE_BASE_SNAPSHOT_GOAL_NOT_AUTHORIZED")
         if "knowledge_search" not in grant.authorized_capability_ids:
             raise KnowledgeBaseSnapshotError("KNOWLEDGE_BASE_SNAPSHOT_CAPABILITY_NOT_AUTHORIZED")

@@ -1,14 +1,15 @@
-"""Create or verify a dedicated local administrator for the showcase.
+"""Idempotently prepare one stable showcase administrator.
 
-The script is intentionally idempotent and never resets an existing password.
-Supply credentials only through ``SHOWCASE_USERNAME`` and
-``SHOWCASE_PASSWORD`` in the process environment.
+An existing active administrator performs every mutation through
+``IdentityService``. Target and operator credentials come only from the
+process environment and are never printed.
 """
 
 from __future__ import annotations
 
 import json
 import os
+import secrets
 import sys
 from collections.abc import Sequence
 from pathlib import Path
@@ -17,34 +18,28 @@ _REPO_ROOT = Path(__file__).resolve().parents[2]
 if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
-from scripts.showcase.shared import API_ROOT, credentials_from_environment  # noqa: E402
-
-
-class ExistingAccountCredentialsInvalid(RuntimeError):
-    """An existing account must be repaired explicitly, never overwritten."""
-
-
-def decide_account_action(*, account_exists: bool, credentials_valid: bool) -> str:
-    if not account_exists:
-        return "create"
-    if credentials_valid:
-        return "reuse"
-    raise ExistingAccountCredentialsInvalid(
-        "existing showcase account does not match the supplied credentials; refusing to overwrite it"
-    )
+from scripts.showcase.shared import (  # noqa: E402
+    API_ROOT,
+    credentials_from_environment,
+    operator_credentials_from_environment,
+)
 
 
 def prepare_account() -> dict[str, str]:
     username, password = credentials_from_environment()
+    operator_username, operator_password = operator_credentials_from_environment()
     if not username.startswith("showcase_"):
-        raise RuntimeError("SHOWCASE_USERNAME must start with 'showcase_' to protect ordinary accounts")
+        raise RuntimeError(
+            "SHOWCASE_USERNAME must start with 'showcase_' to protect ordinary accounts"
+        )
+    if username.casefold() == operator_username.casefold():
+        raise RuntimeError("showcase target and operator accounts must be different")
 
     sys.path.insert(0, str(API_ROOT))
     try:
         from app.application.identity_service import IdentityService
         from app.core.config import get_settings
-        from app.domain.identity.models import UserRole
-        from app.domain.identity.passwords import verify_password
+        from app.domain.identity.models import UserRole, UserStatus
         from app.infrastructure.persistence.db import init_db, make_engine, make_session_factory
         from app.infrastructure.persistence.identity_store import IdentityStore
 
@@ -58,26 +53,56 @@ def prepare_account() -> dict[str, str]:
             max_login_attempts=settings.auth_max_login_attempts,
             lockout_seconds=settings.auth_lockout_seconds,
         )
+        operator = service.login(operator_username, operator_password).principal
         existing = store.get_user_by_username(username)
-        credentials_valid = bool(
-            existing
-            and verify_password(password, existing.password_hash)
-            and existing.is_active
-            and existing.role is UserRole.ADMIN
-            and not existing.must_change_password
-        )
-        action = decide_account_action(
-            account_exists=existing is not None,
-            credentials_valid=credentials_valid,
-        )
-        if action == "create":
-            service.bootstrap_admin(
+        staging_password = secrets.token_urlsafe(32) + "!Aa1"
+        if existing is None:
+            existing = service.create_user(
+                actor=operator,
                 username=username,
                 display_name=os.environ.get("SHOWCASE_DISPLAY_NAME", "admin").strip() or "admin",
-                password=password,
+                password=staging_password,
+                role=UserRole.ADMIN,
             )
+            action = "create"
+        else:
+            action = "reuse"
+            if existing.status is UserStatus.ARCHIVED:
+                existing = service.restore_user(
+                    actor=operator,
+                    user_id=existing.user_id,
+                    reason="浏览器演示账号准备：恢复归档",
+                )
+            if existing.status is UserStatus.DISABLED:
+                existing = service.reactivate_user(
+                    actor=operator,
+                    user_id=existing.user_id,
+                    reason="浏览器演示账号准备：重新启用",
+                )
+            if existing.role is not UserRole.ADMIN:
+                existing = service.update_user(
+                    actor=operator,
+                    user_id=existing.user_id,
+                    role=UserRole.ADMIN,
+                )
+            service.reset_password(
+                actor=operator,
+                user_id=existing.user_id,
+                new_password=staging_password,
+            )
+        target_login = service.login(username, staging_password)
+        service.change_password(
+            actor=target_login.principal,
+            current_password=staging_password,
+            new_password=password,
+        )
         engine.dispose()
-        return {"schema": "showcase-account.v1", "action": action, "username": username, "role": "admin"}
+        return {
+            "schema": "showcase-account.v1",
+            "action": action,
+            "username": username,
+            "role": "admin",
+        }
     finally:
         try:
             sys.path.remove(str(API_ROOT))

@@ -1,7 +1,6 @@
 import { createPinia, setActivePinia } from "pinia";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import { useChatStore } from "./chat";
-import { useSettingsStore } from "./settings";
 
 describe("chat store", () => {
   beforeEach(() => {
@@ -9,10 +8,6 @@ describe("chat store", () => {
   });
 
   it("appends answer_delta chunks to one assistant message and seals it on done", () => {
-    // Streaming-output reveal is timer-based (see utils/typewriter); disable it
-    // here so these assertions can stay synchronous. The buffered path has its
-    // own coverage below.
-    useSettingsStore().setStreamingOutputEnabled(false);
     const store = useChatStore();
 
     store.beginTurn("s1", "新创碳谷生产什么型号的碳纤维？");
@@ -42,7 +37,6 @@ describe("chat store", () => {
   });
 
   it("stores retrieval trace and keeps citations out of assistant body", () => {
-    useSettingsStore().setStreamingOutputEnabled(false);
     const store = useChatStore();
 
     store.beginTurn("s1", "新创碳谷生产什么型号？");
@@ -94,7 +88,6 @@ describe("chat store", () => {
   });
 
   it("attaches the completed retrieval trace to the assistant message", () => {
-    useSettingsStore().setStreamingOutputEnabled(false);
     const store = useChatStore();
 
     store.beginTurn("s1", "辽宁奥亿达主要生产什么类型的碳纤维产品？");
@@ -134,7 +127,6 @@ describe("chat store", () => {
   });
 
   it("does not replace table-only results with an empty-answer fallback", () => {
-    useSettingsStore().setStreamingOutputEnabled(false);
     const store = useChatStore();
 
     store.beginTurn("s1", "查询订单列表");
@@ -152,7 +144,6 @@ describe("chat store", () => {
   });
 
   it("keeps retrieval progress as transient activity instead of assistant content", () => {
-    useSettingsStore().setStreamingOutputEnabled(false);
     const store = useChatStore();
 
     store.beginTurn("s1", "介绍一下东华能源");
@@ -172,45 +163,13 @@ describe("chat store", () => {
     expect(store.messages[1].status).toBe("complete");
   });
 
-  describe("streaming-output reveal (enabled by default)", () => {
-    beforeEach(() => {
-      vi.useFakeTimers();
-    });
+  it("renders each real answer_delta synchronously without a client-side typewriter queue", () => {
+    const store = useChatStore();
+    store.beginTurn("s1", "问题");
+    store.applyEvent({ type: "answer_delta", content: "hello " });
+    expect(store.messages[1].content).toBe("hello ");
 
-    afterEach(() => {
-      vi.useRealTimers();
-    });
-
-    it("reveals answer_delta content gradually instead of all at once", () => {
-      const store = useChatStore();
-      store.beginTurn("s1", "问题");
-      store.applyEvent({ type: "answer_delta", content: "hello world" });
-
-      // Nothing revealed yet — the reveal is paced by a timer, not synchronous.
-      expect(store.messages[1].content).toBe("");
-
-      vi.advanceTimersByTime(10000);
-      expect(store.messages[1].content).toBe("hello world");
-    });
-
-    it("done() flushes any still-buffered text so the tail is never lost", () => {
-      const store = useChatStore();
-      store.beginTurn("s1", "问题");
-      store.applyEvent({ type: "answer_delta", content: "hello world" });
-      store.applyEvent({ type: "done", request_id: "r1", latency_ms: 5 });
-
-      expect(store.messages[1].content).toBe("hello world");
-      expect(store.messages[1].status).toBe("complete");
-    });
-
-    it("error() flushes any still-buffered text before sealing", () => {
-      const store = useChatStore();
-      store.beginTurn("s1", "问题");
-      store.applyEvent({ type: "answer_delta", content: "partial answer" });
-      store.applyEvent({ type: "error", code: "chat_pipeline_error", message: "boom" });
-
-      expect(store.messages[1].content).toBe("partial answer");
-      expect(store.messages[1].status).toBe("error");
-    });
+    store.applyEvent({ type: "answer_delta", content: "world" });
+    expect(store.messages[1].content).toBe("hello world");
   });
 });

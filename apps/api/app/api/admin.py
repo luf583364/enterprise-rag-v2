@@ -204,7 +204,9 @@ def enable_file(
     container.file_store.set_enabled(job.kb_id, file_id, enabled)
     container.jobs[job.job_id] = job
     vectors_updated = sum(
-        container.vector_store.set_file_enabled(collection, file_id, enabled)
+        container.vector_store.set_file_enabled(
+            collection, file_id, enabled, kb_id=job.kb_id
+        )
         for collection in _collections_for_file(container, job)
     )
     return ActionResult(
@@ -290,6 +292,10 @@ def reprocess_file(
         return _reprocess_file_release_change(container, file_id, key, requested_kb_id=kb_id)
 
     job = _job_by_file(container, file_id)
+    return _reprocess_legacy_job_action(container, job)
+
+
+def _reprocess_legacy_job_action(container: Container, job: IngestionJob) -> ActionResult:
     result = _reprocess_job(container, job, enabled=job.enabled)
     if result.job.status not in {IngestionStatus.ready, IngestionStatus.pending_activation}:
         raise HTTPException(
@@ -297,13 +303,13 @@ def reprocess_file(
             detail={
                 "code": "reprocess_failed",
                 "message": "reprocessing failed; the previous queryable version was restored",
-                "file_id": file_id,
+                "file_id": job.file_id,
                 "failed_status": result.job.status.value,
                 "reason": result.job.error or "reprocessing did not become queryable",
             },
         )
     return ActionResult(
-        detail=f"reprocessed file {file_id}",
+        detail=f"reprocessed file {job.file_id}",
         fields={
             "status": result.job.status.value,
             "chunk_count": str(result.chunk_count),
@@ -537,7 +543,7 @@ def _release_file_chunks(
             or file_id not in inspection.document_ids
         ):
             raise ValueError("active document artifact binding mismatch")
-        records = container.vector_store.list_by_file(backend_ref, file_id)
+        records = container.vector_store.list_by_file(backend_ref, file_id, kb_id=kb_id)
         expected = {
             "kb_id": kb_id,
             "document_id": file_id,
@@ -656,6 +662,16 @@ def _reprocess_file_release_change(
         (job for job in container.jobs.values() if job.kb_id == kb_id and job.file_id == file_id),
         None,
     )
+    if _is_unversioned_legacy_job(
+        container,
+        store,
+        kb_id,
+        file_id,
+        source_job,
+        idempotency_key=idempotency_key,
+    ):
+        assert source_job is not None
+        return _reprocess_legacy_job_action(container, source_job)
     legacy_content = (
         container.file_store.read(kb_id, file_id)
         if requested_kb_id is None and source_job is not None
@@ -700,6 +716,37 @@ def _reprocess_file_release_change(
         expected_content_hash=content_hash,
         action="reprocess",
     )
+
+
+def _is_unversioned_legacy_job(
+    container: Container,
+    store: Any,
+    kb_id: str,
+    file_id: str,
+    source_job: IngestionJob | None,
+    *,
+    idempotency_key: str,
+) -> bool:
+    """Allow repairing an existing legacy row before the one-time baseline import.
+
+    This is intentionally narrower than the normal release change path: it never
+    creates a document or broadens scope, and it stops applying as soon as the
+    document has versioned lineage or the knowledge base leaves legacy mode.
+    """
+    if source_job is None:
+        return False
+    knowledge_base = container.kb_registry.get(kb_id)
+    if (
+        knowledge_base is None
+        or getattr(knowledge_base, "migration_state", None) != "legacy"
+        or getattr(knowledge_base, "active_release_id", None) is not None
+    ):
+        return False
+    try:
+        document = store.get_document(kb_id, file_id)
+    except Exception:
+        raise _change_unavailable(idempotency_key) from None
+    return document is None
 
 
 def _set_file_enabled_release_change(
@@ -886,6 +933,12 @@ def _reprocess_job(container: Container, job: IngestionJob, *, enabled: bool):
     path = container.file_store.path_for_file(job.kb_id, job.file_id)
     if path is None:
         raise HTTPException(status_code=404, detail="raw file not found")
+    content_hash = job.content_hash
+    if not content_hash:
+        try:
+            content_hash = hashlib.sha256(path.read_bytes()).hexdigest()
+        except OSError:
+            raise HTTPException(status_code=404, detail="raw file not found") from None
     previous = job.model_copy(deep=True)
     previous_quality = container.file_quality_stats.get(job.file_id)
     previous_raw_enabled = container.file_store.is_enabled(
@@ -899,7 +952,7 @@ def _reprocess_job(container: Container, job: IngestionJob, *, enabled: bool):
         file_id=job.file_id,
         file_name=job.file_name,
         content_type=job.content_type,
-        content_hash=job.content_hash,
+        content_hash=content_hash,
         knowledge_metadata=dict(job.knowledge_metadata),
         enabled=enabled,
         created_at=job.created_at,
@@ -961,7 +1014,7 @@ def _collections_for_file(container: Container, job: IngestionJob) -> list[str]:
     return [
         collection
         for collection in candidates
-        if container.vector_store.list_by_file(collection, job.file_id)
+        if container.vector_store.list_by_file(collection, job.file_id, kb_id=job.kb_id)
     ]
 
 
@@ -970,12 +1023,14 @@ def _records_for_file(container: Container, job: IngestionJob):
     collections = _collections_for_file(container, job)
     if not collections:
         return []
-    return container.vector_store.list_by_file(collections[0], job.file_id)
+    return container.vector_store.list_by_file(
+        collections[0], job.file_id, kb_id=job.kb_id
+    )
 
 
 def _delete_file_vectors(container: Container, job: IngestionJob) -> int:
     return sum(
-        container.vector_store.delete_by_file(collection, job.file_id)
+        container.vector_store.delete_by_file(collection, job.file_id, kb_id=job.kb_id)
         for collection in _collections_for_file(container, job)
     )
 

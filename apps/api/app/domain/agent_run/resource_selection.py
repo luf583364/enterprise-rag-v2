@@ -20,7 +20,7 @@ from pydantic import (
 
 from app.domain.query_routing.hashing import canonical_sha256
 
-RESOURCE_DESCRIPTOR_SCHEMA_VERSION = "resource-descriptor.v1"
+RESOURCE_DESCRIPTOR_SCHEMA_VERSION = "resource-descriptor.v2"
 RESOURCE_SELECTION_PLAN_SCHEMA_VERSION = "resource-selection-plan.v1"
 AUTHORIZED_RESOURCE_SELECTOR_VERSION = "authorized-resource-selector.v1"
 AUTHORIZED_RESOURCE_SEMANTIC_SELECTOR_VERSION = "authorized-resource-semantic-selector.v1"
@@ -62,6 +62,7 @@ class ResourceDescriptor(_ContractModel):
         min_length=1,
         max_length=5,
     )
+    capability_ids: tuple[NonEmptyStr, ...] = Field(default_factory=tuple, max_length=8)
     priority: int = Field(default=0, ge=0, le=100)
     release_id: NonEmptyStr
     index_version: NonEmptyStr
@@ -71,6 +72,7 @@ class ResourceDescriptor(_ContractModel):
         "entity_types",
         "routing_terms",
         "retrieval_capabilities",
+        "capability_ids",
     )
     @classmethod
     def _normalize_set_fields(cls, value: tuple[str, ...]) -> tuple[str, ...]:

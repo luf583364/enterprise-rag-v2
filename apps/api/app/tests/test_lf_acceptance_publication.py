@@ -100,6 +100,4 @@ def test_sales_profile_rejects_non_closing_or_unsafe_observations(
 
 def test_logistics_profile_rejects_unsafe_tonne_observation() -> None:
     with pytest.raises(ValueError, match="not aggregation-safe"):
-        build_lf_logistics_data_profile(
-            _logistics_observation(negative_transport_tonne_count=1)
-        )
+        build_lf_logistics_data_profile(_logistics_observation(negative_transport_tonne_count=1))

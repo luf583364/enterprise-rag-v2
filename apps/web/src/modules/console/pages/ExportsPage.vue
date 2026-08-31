@@ -17,7 +17,7 @@ import {
   createReportExport,
   downloadReportExport,
   getReportExportStatus,
-  listReportSnapshots,
+  listReportSnapshotsWithIntegrity,
   type ReportExportArtifact,
   type ReportExportFormat,
   type ReportSnapshotSummary,
@@ -37,6 +37,7 @@ const loading = ref(false);
 const exporting = ref(false);
 const errorMessage = ref("");
 const successMessage = ref("");
+const integrityFailureCount = ref<number | null>(null);
 
 const formats: Array<{
   value: AvailableFormat;
@@ -65,7 +66,9 @@ async function loadReports(): Promise<void> {
   loading.value = true;
   errorMessage.value = "";
   try {
-    reports.value = await listReportSnapshots({ headers: auth.authHeaders() });
+    const result = await listReportSnapshotsWithIntegrity({ headers: auth.authHeaders() });
+    reports.value = result.reports;
+    integrityFailureCount.value = result.integrityFailureCount;
     if (!reports.value.some((report) => report.report_id === selectedReportId.value)) {
       selectedReportId.value = reports.value[0]?.report_id ?? "";
     }
@@ -189,6 +192,11 @@ function shortHash(value: string): string {
             <span>刷新</span>
           </button>
         </header>
+
+        <div v-if="integrityFailureCount && integrityFailureCount > 0" class="notice warning">
+          <AlertCircle :size="18" />
+          部分历史报告完整性校验失败（{{ integrityFailureCount }} 条），已安全隔离，不影响其他报告。
+        </div>
 
         <div v-if="loading && reports.length === 0" class="state-box">
           <LoaderCircle class="spinning" :size="24" />
@@ -451,7 +459,7 @@ button:disabled {
   font-weight: 750;
 }
 .report-select {
-  width: 100%;
+  width: min(100%, 640px);
   height: 42px;
   padding: 0 12px;
   color: var(--console-text-primary);
@@ -613,6 +621,11 @@ button:disabled {
   color: #176d5c;
   background: #edf8f5;
   border: 1px solid #b9ded4;
+}
+.notice.warning {
+  color: #8a651e;
+  background: #fff7df;
+  border: 1px solid #ead9a9;
 }
 .state-box {
   display: grid;

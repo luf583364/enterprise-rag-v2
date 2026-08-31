@@ -25,14 +25,10 @@ from app.domain.query_routing.hashing import canonical_sha256
 SALES_LF_SOURCE_ID = "sales_lf_2024_2025"
 LOGISTICS_LF_SOURCE_ID = "logistics_lf_2024_2025"
 SOURCE_JOIN_DUPLICATE_ROWS_COLLAPSED = "SOURCE_JOIN_DUPLICATE_ROWS_COLLAPSED"
-SALES_STATUS_OUTSIDE_FORMAL_BUCKET_EXCLUDED = (
-    "SALES_STATUS_OUTSIDE_FORMAL_BUCKET_EXCLUDED"
-)
+SALES_STATUS_OUTSIDE_FORMAL_BUCKET_EXCLUDED = "SALES_STATUS_OUTSIDE_FORMAL_BUCKET_EXCLUDED"
 ORDER_NUM_MULTIVALUE_UNRESOLVED = "ORDER_NUM_MULTIVALUE_UNRESOLVED"
 RECEIPT_UPLOAD_DATE_NULL = "RECEIPT_UPLOAD_DATE_NULL"
-CARRIER_FREIGHT_RAW_SEMANTICS_UNCONFIRMED = (
-    "CARRIER_FREIGHT_RAW_SEMANTICS_UNCONFIRMED"
-)
+CARRIER_FREIGHT_RAW_SEMANTICS_UNCONFIRMED = "CARRIER_FREIGHT_RAW_SEMANTICS_UNCONFIRMED"
 _RATIO_QUANTUM = Decimal("0.000000000001")
 
 
@@ -66,10 +62,14 @@ class LfSalesAggregateObservation:
             for name, value in asdict(self).items()
             if name.endswith("_count") or name.endswith("_row_count")
         )
-        if any(isinstance(value, bool) or not isinstance(value, int) or value < 0 for value in counts):
+        if any(
+            isinstance(value, bool) or not isinstance(value, int) or value < 0 for value in counts
+        ):
             raise ValueError("LF sales observation counts must be non-negative integers")
-        if not _aware(self.observed_at) or not _aware(self.min_order_date) or not _aware(
-            self.max_order_date
+        if (
+            not _aware(self.observed_at)
+            or not _aware(self.min_order_date)
+            or not _aware(self.max_order_date)
         ):
             raise ValueError("LF sales observation timestamps must be timezone-aware")
         if self.max_order_date < self.min_order_date or self.max_order_date > self.observed_at:
@@ -114,11 +114,15 @@ class LfLogisticsAggregateObservation:
             for name, value in asdict(self).items()
             if name.endswith("_count") or name.endswith("_row_count")
         )
-        if any(isinstance(value, bool) or not isinstance(value, int) or value < 0 for value in counts):
+        if any(
+            isinstance(value, bool) or not isinstance(value, int) or value < 0 for value in counts
+        ):
             raise ValueError("LF logistics observation counts must be non-negative integers")
-        if not _aware(self.observed_at) or not _aware(
-            self.min_leave_out_date
-        ) or not _aware(self.max_leave_out_date):
+        if (
+            not _aware(self.observed_at)
+            or not _aware(self.min_leave_out_date)
+            or not _aware(self.max_leave_out_date)
+        ):
             raise ValueError("LF logistics observation timestamps must be timezone-aware")
         if (
             self.max_leave_out_date < self.min_leave_out_date
@@ -128,8 +132,7 @@ class LfLogisticsAggregateObservation:
         non_null_keys = self.row_count - self.null_express_num_count
         if (
             self.distinct_shipment_count > non_null_keys
-            or self.joined_duplicate_row_count
-            != non_null_keys - self.distinct_shipment_count
+            or self.joined_duplicate_row_count != non_null_keys - self.distinct_shipment_count
             or self.eligible_logical_fact_count + self.conflict_group_count
             != self.distinct_shipment_count
             or self.non_null_leave_out_date_count > self.row_count
@@ -222,9 +225,7 @@ def build_lf_sales_data_profile(
             "conflict_group_count",
             observation.conflict_group_count,
             limitation=(
-                "ORDER_HEADER_CONFLICT_EXCLUDED"
-                if observation.conflict_group_count
-                else None
+                "ORDER_HEADER_CONFLICT_EXCLUDED" if observation.conflict_group_count else None
             ),
         ),
         _quality(
@@ -246,9 +247,7 @@ def build_lf_sales_data_profile(
                 else None
             ),
             status=(
-                "fail"
-                if observation.non_null_order_date_count != observation.row_count
-                else "pass"
+                "fail" if observation.non_null_order_date_count != observation.row_count else "pass"
             ),
         ),
         _quality(
@@ -269,9 +268,7 @@ def build_lf_sales_data_profile(
         ),
     ]
     limitations.extend(
-        item["limitation_code"]
-        for item in quality
-        if item["limitation_code"] is not None
+        item["limitation_code"] for item in quality if item["limitation_code"] is not None
     )
     return SingleSourceDataProfileV1.create(
         profile_id=profile_id,
@@ -322,9 +319,7 @@ def build_lf_logistics_data_profile(
     if observation.null_transport_tonne_count or observation.negative_transport_tonne_count:
         raise ValueError("LF logistics tonne observations are not aggregation-safe")
     duplicate_limitation = (
-        SOURCE_JOIN_DUPLICATE_ROWS_COLLAPSED
-        if observation.joined_duplicate_row_count
-        else None
+        SOURCE_JOIN_DUPLICATE_ROWS_COLLAPSED if observation.joined_duplicate_row_count else None
     )
     quality = [
         _quality(
@@ -334,9 +329,7 @@ def build_lf_logistics_data_profile(
                 observation.row_count,
             ),
             unit="ratio",
-            limitation=(
-                "SOURCE_SHIPMENT_ID_NULL" if observation.null_express_num_count else None
-            ),
+            limitation=("SOURCE_SHIPMENT_ID_NULL" if observation.null_express_num_count else None),
             status="fail" if observation.null_express_num_count else "pass",
         ),
         _quality(
@@ -352,9 +345,7 @@ def build_lf_logistics_data_profile(
         _quality(
             "conflict_group_count",
             observation.conflict_group_count,
-            limitation=(
-                "SHIPMENT_CONFLICT_EXCLUDED" if observation.conflict_group_count else None
-            ),
+            limitation=("SHIPMENT_CONFLICT_EXCLUDED" if observation.conflict_group_count else None),
         ),
         _quality(
             "joined_duplicate_row_count",
@@ -365,18 +356,14 @@ def build_lf_logistics_data_profile(
             "invalid_date_sentinel_count",
             observation.invalid_date_sentinel_count,
             limitation=(
-                "INVALID_DATE_SENTINEL"
-                if observation.invalid_date_sentinel_count
-                else None
+                "INVALID_DATE_SENTINEL" if observation.invalid_date_sentinel_count else None
             ),
         ),
         _quality(
             "invalid_leave_out_date_count",
             observation.invalid_leave_out_date_count,
             limitation=(
-                "LEAVE_OUT_DATE_INVALID"
-                if observation.invalid_leave_out_date_count
-                else None
+                "LEAVE_OUT_DATE_INVALID" if observation.invalid_leave_out_date_count else None
             ),
         ),
         _quality(
@@ -416,9 +403,7 @@ def build_lf_logistics_data_profile(
             "receipt_upload_date_null_count",
             observation.receipt_upload_date_null_count,
             limitation=(
-                RECEIPT_UPLOAD_DATE_NULL
-                if observation.receipt_upload_date_null_count
-                else None
+                RECEIPT_UPLOAD_DATE_NULL if observation.receipt_upload_date_null_count else None
             ),
         ),
         _quality("out_time_mismatch_count", observation.out_time_mismatch_count),
@@ -446,9 +431,7 @@ def build_lf_logistics_data_profile(
         profile_family=LF_ACCEPTANCE_PROFILE_FAMILY,
         source_system=LOGISTICS_LF_SOURCE_ID,
         source_role="logistics",
-        source_binding_version=(
-            LF_LOGISTICS_SHIPMENT_SOURCE_BINDING_TEMPLATE_V2.binding_version
-        ),
+        source_binding_version=(LF_LOGISTICS_SHIPMENT_SOURCE_BINDING_TEMPLATE_V2.binding_version),
         schema_fingerprint=observation.schema_fingerprint,
         content_fingerprint=_observation_fingerprint(observation),
         source_observed_at=observation.observed_at,

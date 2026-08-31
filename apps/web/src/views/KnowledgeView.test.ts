@@ -22,6 +22,28 @@ describe("KnowledgeView truthful knowledge-space states", () => {
     expect(source).not.toContain("kb.demo");
   });
 
+  it("uses a separate grant-backed read view without calling management APIs", () => {
+    expect(source).toContain('auth.hasCapability("knowledge.kb.manage")');
+    expect(source).toContain('auth.hasCapability("knowledge.kb.read")');
+    expect(source).toContain('auth.hasCapability("knowledge.query.execute")');
+    expect(source).toContain("listAccessibleKnowledgeBases");
+    expect(source).toContain('v-if="readOnlyMode"');
+    expect(source).toContain("可访问知识库");
+    expect(source).toContain("当前没有可访问的知识库");
+    expect(source).toContain("管理员尚未向你或你的部门授予知识库查询范围");
+
+    const mounted = source.match(/onMounted\(\(\) => \{[\s\S]*?^\}\);/m)?.[0] ?? "";
+    expect(mounted).toContain("if (canManageKnowledge.value)");
+    expect(mounted).toContain("loadReadableKnowledgeBases");
+    expect(mounted).not.toContain("store.loadKbs");
+  });
+
+  it("keeps automatic server-side knowledge routing authoritative", () => {
+    expect(source).toContain("系统将在授权范围内自动选库");
+    expect(source).toContain('router.push("/dialogue")');
+    expect(source).not.toContain('router.push(`/dialogue?kb_id=');
+  });
+
   it("distinguishes loading, empty, and failed results without substituting examples", () => {
     expect(source).toContain('class="empty-overview"');
     expect(source).toContain('aria-live="polite"');
@@ -75,6 +97,14 @@ describe("KnowledgeView file retrieval switch", () => {
     expect(source).toContain("KNOWLEDGE_BASE_RELEASE_PIPELINE_UNSUPPORTED_OPERATION");
     expect(source).toContain("当前 API 尚未加载版本化启停能力");
     expect(source).not.toContain("return value.replace(/^\\d+\\s*/, \"\");");
+  });
+
+  it("explains legacy baseline and reprocess failures with actionable text", () => {
+    expect(source).toContain('code === "KNOWLEDGE_BASE_BASELINE_REQUIRED"');
+    expect(source).toContain("请先重新处理失败文件；全部解析成功后再导入并发布");
+    expect(source).toContain('code === "reprocess_failed"');
+    expect(source).toContain("原有数据未改变；请在任务中心查看该文件的失败原因");
+    expect(source).toContain("function adminErrorCode");
   });
 
   it("keeps enable and disable text out of the action icon group", () => {
@@ -200,6 +230,31 @@ describe("KnowledgeView one-click Release publishing", () => {
     expect(source).toContain("human_confirmed: true");
   });
 
+  it("auto-loads an editable profile draft but never auto-confirms it", () => {
+    expect(source).toContain("knowledgeBasePublishingApi.profileSuggestion");
+    expect(source).toContain("void loadProfileSuggestion(kbId)");
+    expect(source).toContain("profileConfirmed.value = false");
+    expect(source).toContain("自动画像草稿暂时不可用，你仍可手动填写并发布");
+    expect(source).toContain("疑似偏离主主题");
+    expect(source).toContain("重新生成");
+    expect(source).not.toContain("profileConfirmed.value = true");
+  });
+
+  it("binds the reviewed profile and publish request to the exact candidate manifest", () => {
+    expect(source).toContain(
+      "suggestion.content_version_id !== readiness.candidate_content_version_id",
+    );
+    expect(source).toContain(
+      "suggestion.content_manifest_hash !== readiness.candidate_content_manifest_hash",
+    );
+    expect(source).toContain(
+      "expected_content_version_id: readiness.candidate_content_version_id",
+    );
+    expect(source).toContain(
+      "expected_content_manifest_hash: readiness.candidate_content_manifest_hash",
+    );
+  });
+
   it("uses full-width wrapping tag editors for profile classification fields", () => {
     expect(source).toContain("ProfileTagEditor");
     expect(source).toContain('v-model="profileRoutingTerms"');
@@ -232,10 +287,32 @@ describe("KnowledgeView one-click Release publishing", () => {
     expect(source).toContain('readiness.status === "no_content" ? kb.file_count');
   });
 
-  it("keeps completed Release documents visible in the task center after refresh", () => {
-    expect(source).toContain("const fileRows = displayedFiles.value");
-    expect(source).toContain("当前处理任务与当前 Release 文件记录");
-    expect(source).toContain("暂无处理或发布记录");
+  it("shows only concrete files and keeps resolvable non-success history", () => {
+    const taskRows = source.match(/const taskRows = computed<TaskRow\[\]>\([\s\S]*?^\}\);/m)?.[0] ?? "";
+
+    expect(taskRows).toContain("jobsForKnowledgeBase(activeJobs.value, store.selectedKbId)");
+    expect(taskRows).toContain("persistedChangeJobs.value");
+    expect(taskRows).toContain("displayedFiles.value");
+    expect(taskRows).toContain("liveJobIds.has(job.change_job_id)");
+    expect(taskRows).toContain("job.target_document_id");
+    expect(taskRows).toContain('job.status !== "succeeded"');
+    expect(taskRows).toContain("releaseFilesById.has(job.target_document_id)");
+    expect(taskRows).not.toContain("changeJobTitle(job)");
+    expect(taskRows).toContain("liveFileIds.has(file.file_id)");
+    expect(taskRows).toContain("return [...liveRows, ...historyRows, ...releaseRows]");
+    expect(source).toContain("knowledgeBasePublishingApi.changeJobs");
+    expect(source).toContain("历史处理记录读取失败，请稍后刷新");
+    expect(source).toContain("仅显示可关联到具体文件的处理记录");
+    expect(source).toContain("<th>文件</th>");
+    expect(source).not.toContain("<th>文件 / 任务</th>");
+    expect(publishingApiSource).toContain("/jobs?kb_id=");
+  });
+
+  it("centers task metadata headers and cells while keeping file identity left aligned", () => {
+    expect(source).toContain(".task-table th:not(:first-child)");
+    expect(source).toContain(".task-table td:not(:first-child)");
+    expect(source).toContain(".task-table .progress-cell");
+    expect(source).toContain("justify-content: center;");
   });
 });
 
@@ -251,9 +328,9 @@ describe("KnowledgeView temporary legacy import", () => {
 });
 
 describe("KnowledgeView governance access control", () => {
-  it("shows access control only to a real administrator session", () => {
+  it("shows access control only to a session with grant-read capability", () => {
     expect(source).toContain("KnowledgeBaseAccessControl");
-    expect(source).toContain('v-if="auth.isAdmin"');
+    expect(source).toContain('v-if="auth.hasCapability(\'authorization.grant.read\')"');
     expect(source).toContain(':kb-id="selectedKb.kb_id"');
   });
 });

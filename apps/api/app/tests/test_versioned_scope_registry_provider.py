@@ -128,8 +128,8 @@ def test_runtime_snapshot_and_goal_routing_share_one_published_entity_version() 
     router = _router(provider)
 
     result = router.route(
-        packet=_packet("2020年 PP 销量"),
-        envelope=_envelope("2020年 PP 销量", runtime),
+        packet=_packet("2020年 PP 经营分析"),
+        envelope=_envelope("2020年 PP 经营分析", runtime),
     )
 
     assert result.status == "proceed", (result.reason_codes, result.missing_requirements)

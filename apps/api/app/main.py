@@ -13,6 +13,7 @@ from app.api.chat_attachments import router as chat_attachments_router
 from app.api.console import router as console_router
 from app.api.documents import router as documents_router
 from app.api.departments import router as departments_router
+from app.api.effective_access_explain import router as effective_access_explain_router
 from app.api.entity_registry import router as entity_registry_router
 from app.api.health import router as health_router
 from app.api.identity import admin_router as identity_admin_router
@@ -24,6 +25,9 @@ from app.api.mappings import router as mappings_router
 from app.api.observability import router as observability_router
 from app.api.operations import router as operations_router
 from app.api.reports import router as reports_router
+from app.api.resource_authorization import router as resource_authorization_router
+from app.api.authorization_reviews import router as authorization_reviews_router
+from app.api.roles import router as roles_router
 from app.api.sessions import router as sessions_router
 from app.api.workspace_routing import router as workspace_routing_router
 from app.core.config import get_settings
@@ -51,6 +55,7 @@ def create_app() -> FastAPI:
     app.include_router(health_router)
     app.include_router(identity_router)
     app.include_router(identity_admin_router)
+    app.include_router(roles_router)
     app.include_router(departments_router)
     app.include_router(chat_router)
     app.include_router(chat_attachments_router)
@@ -58,6 +63,9 @@ def create_app() -> FastAPI:
     app.include_router(sessions_router)
     app.include_router(knowledge_bases_router)
     app.include_router(knowledge_base_access_router)
+    app.include_router(resource_authorization_router)
+    app.include_router(effective_access_explain_router)
+    app.include_router(authorization_reviews_router)
     app.include_router(knowledge_base_releases_router)
     app.include_router(documents_router)
     app.include_router(entity_registry_router)

@@ -145,7 +145,19 @@ class AuthorizedResourceRoutingService:
             raise AuthorizedResourceRoutingError("RESOURCE_ROUTING_ROUTE_PLAN_UNAVAILABLE")
         if plan.disposition != "proceed":
             raise AuthorizedResourceRoutingError("RESOURCE_ROUTING_ROUTE_NOT_EXECUTABLE")
-        if not any(goal.goal_type == "knowledge.question_answer" for goal in plan.goals):
+        knowledge_goal_requested = any(
+            goal.goal_type == "knowledge.question_answer" for goal in plan.goals
+        )
+        structured_business_lookup = (
+            any(goal.goal_type == "business.order.lookup" for goal in plan.goals)
+            and not knowledge_goal_requested
+            and bool(
+                envelope.requested_resources.knowledge_base_ids
+                or envelope.requested_resources.document_ids
+                or envelope.requested_resources.attachment_refs
+            )
+        )
+        if not knowledge_goal_requested and not structured_business_lookup:
             raise AuthorizedResourceRoutingError("RESOURCE_ROUTING_KNOWLEDGE_GOAL_MISSING")
         if (
             grant.request_id != envelope.request_context.request_id
@@ -166,6 +178,7 @@ class AuthorizedResourceRoutingService:
             actor_id=envelope.actor_context.actor_id,
             role=envelope.actor_context.role,
             workspace_preference=envelope.workspace_preference,
+            authorization_revision=envelope.actor_context.authorization_revision,
             auth_session_id=envelope.actor_context.auth_session_id,
             identity_version=envelope.actor_context.identity_version,
             primary_department_id=envelope.actor_context.primary_department_id,
@@ -215,12 +228,15 @@ class AuthorizedResourceRoutingService:
                     # The production Container always injects the resolver.
                     retrieval_target_ids = tuple(sorted(set(grant.knowledge_base_ids)))
                 if retrieval_target_ids:
-                    capture = self._snapshot_service.capture(
+                    capture_kwargs = dict(
                         request_id=envelope.request_context.request_id,
                         trace_id=envelope.request_context.trace_id,
                         grant=grant,
                         retrieval_target_ids=retrieval_target_ids,
                     )
+                    if structured_business_lookup:
+                        capture_kwargs["allow_structured_business_lookup"] = True
+                    capture = self._snapshot_service.capture(**capture_kwargs)
                     versions = {
                         item.kb_id: item.document_index_version_id
                         for item in capture.snapshot.knowledge_bases
@@ -230,6 +246,7 @@ class AuthorizedResourceRoutingService:
                         registry=registry,
                         capture=capture,
                         release_id=self._release_id,
+                        allow_structured_business_lookup=structured_business_lookup,
                     )
                     if tuple(item.resource_id for item in descriptors) != retrieval_target_ids:
                         raise AuthorizedResourceRoutingError(
@@ -264,6 +281,7 @@ class AuthorizedResourceRoutingService:
                     release_id=str(self._release_id),
                     index_versions_by_kb=versions,
                     require_active_index_versions=self._require_active_index_versions,
+                    allow_structured_business_lookup=structured_business_lookup,
                 )
             except ResourceCatalogError as exc:
                 raise AuthorizedResourceRoutingError(exc.code) from exc

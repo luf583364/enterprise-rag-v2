@@ -516,7 +516,10 @@ def _route_current(
     registry: AgentRunRegistry | None = None,
 ):
     base = registry or _base_registry()
-    query = f"2026年7月 {entity_mention} 销量"
+    # This suite verifies versioned entity resolution, not an LF metric.  The
+    # former placeholder "销量" is now intentionally rejected by the frozen
+    # Sales & Logistics V1 selector, so keep the fixture metric-neutral.
+    query = f"2026年7月 {entity_mention} 经营分析"
     context = ScopeRegistryContext(
         actor_id="actor-test",
         role="analyst",

@@ -101,6 +101,7 @@ def test_catalog_projects_only_scope_grant_knowledge_bases() -> None:
     )
     assert {item.source_id for item in descriptors} == {"knowledge-main"}
     assert descriptors[0].index_version == "contract-v3"
+    assert descriptors[0].capability_ids == ("knowledge_text_search",)
     projection = str([item.model_dump() for item in descriptors])
     assert "must-not-leak" not in projection
     assert "physical-" not in projection

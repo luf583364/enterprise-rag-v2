@@ -32,7 +32,13 @@ from app.domain.knowledge_base.releases import (
 )
 from app.infrastructure.persistence.db import init_db, make_engine, make_session_factory
 from app.infrastructure.persistence.sqlite_registry import SqliteKnowledgeRegistry
-from app.infrastructure.persistence.tables import AuthSessionRow, UserRow
+from app.infrastructure.persistence.tables import (
+    AuthSessionRow,
+    RoleCapabilityRow,
+    RoleRow,
+    UserRoleAssignmentRow,
+    UserRow,
+)
 
 
 _NOW = datetime(2026, 8, 15, 1, 0, tzinfo=timezone.utc)
@@ -605,6 +611,46 @@ def _add_profile_index_fixture(
                     created_at=_NOW,
                     expires_at=_NOW + timedelta(days=3650),
                     last_seen_at=_NOW,
+                )
+            )
+            session.add(
+                RoleRow(
+                    role_id="fixture-profile-manager",
+                    role_key="fixture-profile-manager",
+                    name="Fixture Profile Manager",
+                    description="Test-only formal capability fixture",
+                    role_type="CUSTOM",
+                    status="ACTIVE",
+                    protected=False,
+                    version=1,
+                    created_at=_NOW,
+                    created_by="test",
+                    updated_at=_NOW,
+                    updated_by="test",
+                )
+            )
+            session.flush()
+            session.add(
+                RoleCapabilityRow(
+                    role_id="fixture-profile-manager",
+                    capability_key="knowledge.release.manage",
+                    assigned_at=_NOW,
+                    assigned_by="test",
+                    reason="Test-only formal capability fixture",
+                )
+            )
+            session.flush()
+            session.add(
+                UserRoleAssignmentRow(
+                    assignment_id="fixture-profile-manager-assignment",
+                    user_id="fixture-profile-admin",
+                    role_id="fixture-profile-manager",
+                    valid_from=None,
+                    valid_until=None,
+                    assigned_by="test",
+                    assign_reason="Test-only formal capability fixture",
+                    created_at=_NOW,
+                    updated_at=_NOW,
                 )
             )
     candidate = KnowledgeBaseProfileIndexCandidate.model_validate(

@@ -1,6 +1,6 @@
 # enterprise-rag-v2
 
-**Current release: `v0.3.0`** · Enterprise AI assistant for governed RAG,
+**Current release: `v0.4.0`** · Enterprise AI assistant for governed RAG,
 business-data lookup, descriptive analytics, and report delivery. Clean rebuild
 of V1 (`E:/TraeWorkStation/AICustomerService/demo`, frozen at tag
 `v1-baseline`).
@@ -23,7 +23,18 @@ of V1 (`E:/TraeWorkStation/AICustomerService/demo`, frozen at tag
 
 ## Version history
 
-### v0.3.0 — 2026-08-20 · current public release
+### v0.4.0 — 2026-08-31 · current public release
+
+- Completed the governed sales-and-logistics analytics contracts, execution,
+  evidence, analysis, delivery, and ordinary-chat integration.
+- Added formal RBAC, department membership, resource authorization, effective
+  access explanation, API capability checks, and access-review operations.
+- Strengthened knowledge-base isolation, readable-catalog controls, profile
+  drafting, release lifecycle administration, and related regression coverage.
+- Retains resource-authorization enforcement behind the documented P0/P1
+  remediation and owner-controlled cutover gate.
+
+### v0.3.0 — 2026-08-20 · public release
 
 - Added immutable document revisions, content/profile/index versions,
   knowledge-base releases, CAS activation/rollback, and request-level snapshot

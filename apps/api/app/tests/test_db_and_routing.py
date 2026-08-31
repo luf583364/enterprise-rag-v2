@@ -8,7 +8,12 @@ from app.domain.db.models import DbResultDTO
 from app.domain.db.result_formatter import format_result
 from app.domain.db.result_policy import apply_result_policy
 from app.domain.db.slots import extract_slots
-from app.domain.db.sql_builder import SqlQuery, build_query
+from app.domain.db.sql_builder import (
+    DEFAULT_LOOKUP_QUERY_BYTE_BUDGET,
+    DEFAULT_LOOKUP_QUERY_TIMEOUT_MS,
+    SqlQuery,
+    build_query,
+)
 from app.domain.routing.router import decide_route
 
 _ORDER = "RD0792504250068"
@@ -71,6 +76,8 @@ def test_build_query_is_parameterized_no_injection():
     assert q.params == (_ORDER,)
     assert "%s" in q.sql
     assert _ORDER not in q.sql
+    assert q.timeout_ms == DEFAULT_LOOKUP_QUERY_TIMEOUT_MS == 5_000
+    assert q.byte_budget == DEFAULT_LOOKUP_QUERY_BYTE_BUDGET == 1_048_576
 
 
 def test_build_query_binds_express_number():

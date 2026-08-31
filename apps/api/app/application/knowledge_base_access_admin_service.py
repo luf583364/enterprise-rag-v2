@@ -3,8 +3,9 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import datetime
 
-from app.domain.identity.models import IdentityPrincipal, UserRole
+from app.application.effective_capability_service import AuthorizationContext
 from app.domain.knowledge_base.access_grants import (
     GrantStatus,
     GrantSubjectType,
@@ -50,10 +51,10 @@ class KnowledgeBaseAccessAdminService:
     def get_access_control(
         self,
         *,
-        actor: IdentityPrincipal,
+        actor: AuthorizationContext,
         kb_id: str,
     ) -> KnowledgeBaseAccessControl:
-        self._require_session_admin(actor)
+        self._require_session_capability(actor, "authorization.grant.read")
         knowledge_base = self._require_knowledge_base(kb_id)
         return KnowledgeBaseAccessControl(
             knowledge_base=knowledge_base,
@@ -63,70 +64,102 @@ class KnowledgeBaseAccessAdminService:
     def update_governance(
         self,
         *,
-        actor: IdentityPrincipal,
+        actor: AuthorizationContext,
         kb_id: str,
         owner_department_id: str | None,
         classification_status: KnowledgeBaseClassificationStatus,
         expected_revision: int,
     ) -> KnowledgeBase:
-        self._require_session_admin(actor)
+        self._require_session_capability(actor, "knowledge.kb.manage")
         return self.store.update_governance(
             kb_id,
             owner_department_id=owner_department_id,
             classification_status=classification_status,
             expected_revision=expected_revision,
-            actor_id=actor.user_id,
+            actor_id=actor.actor_id,
         )
 
     def upsert_department_query_grant(
         self,
         *,
-        actor: IdentityPrincipal,
+        actor: AuthorizationContext,
         kb_id: str,
         department_id: str,
         status: GrantStatus,
+        valid_from: datetime | None = None,
+        valid_until: datetime | None = None,
+        grant_reason: str | None = None,
     ) -> KnowledgeBaseAccessGrant:
-        self._require_session_admin(actor)
+        self._require_session_capability(actor, "authorization.grant.manage")
         return self.store.upsert_grant(
             kb_id,
             subject_type=GrantSubjectType.DEPARTMENT,
             subject_id=department_id,
             status=status,
-            actor_id=actor.user_id,
+            actor_id=actor.actor_id,
+            **_grant_metadata(valid_from, valid_until, grant_reason),
         )
 
     def upsert_organization_query_grant(
         self,
         *,
-        actor: IdentityPrincipal,
+        actor: AuthorizationContext,
         kb_id: str,
         status: GrantStatus,
+        valid_from: datetime | None = None,
+        valid_until: datetime | None = None,
+        grant_reason: str | None = None,
     ) -> KnowledgeBaseAccessGrant:
-        self._require_session_admin(actor)
+        self._require_session_capability(actor, "authorization.grant.manage")
         return self.store.upsert_grant(
             kb_id,
             subject_type=GrantSubjectType.ORGANIZATION,
             subject_id=self.canonical_organization_id,
             status=status,
-            actor_id=actor.user_id,
+            actor_id=actor.actor_id,
+            **_grant_metadata(valid_from, valid_until, grant_reason),
+        )
+
+    def upsert_user_query_grant(
+        self,
+        *,
+        actor: AuthorizationContext,
+        kb_id: str,
+        user_id: str,
+        valid_from: datetime | None,
+        valid_until: datetime,
+        grant_reason: str,
+    ) -> KnowledgeBaseAccessGrant:
+        """Create/update a bounded exception; USER is never the default path."""
+
+        self._require_session_capability(actor, "authorization.grant.manage")
+        return self.store.upsert_grant(
+            kb_id,
+            subject_type=GrantSubjectType.USER,
+            subject_id=user_id,
+            status=GrantStatus.ACTIVE,
+            actor_id=actor.actor_id,
+            valid_from=valid_from,
+            valid_until=valid_until,
+            grant_reason=grant_reason,
         )
 
     def set_query_grant_status(
         self,
         *,
-        actor: IdentityPrincipal,
+        actor: AuthorizationContext,
         kb_id: str,
         grant_id: str,
         status: GrantStatus,
         expected_revision: int,
     ) -> KnowledgeBaseAccessGrant:
-        self._require_session_admin(actor)
+        self._require_session_capability(actor, "authorization.grant.manage")
         return self.store.set_grant_status(
             kb_id,
             grant_id,
             status=status,
             expected_revision=expected_revision,
-            actor_id=actor.user_id,
+            actor_id=actor.actor_id,
         )
 
     def _require_knowledge_base(self, kb_id: str) -> KnowledgeBase:
@@ -138,6 +171,24 @@ class KnowledgeBaseAccessAdminService:
         raise KnowledgeBaseNotFoundError()
 
     @staticmethod
-    def _require_session_admin(actor: IdentityPrincipal) -> None:
-        if actor.role is not UserRole.ADMIN or actor.credential_kind != "auth_session":
-            raise KnowledgeBaseAccessAdministrationForbidden("session administrator required")
+    def _require_session_capability(actor: AuthorizationContext, capability: str) -> None:
+        if actor.credential_kind != "auth_session" or not actor.has_capability(capability):
+            raise KnowledgeBaseAccessAdministrationForbidden("session Capability required")
+
+
+def _grant_metadata(
+    valid_from: datetime | None,
+    valid_until: datetime | None,
+    grant_reason: str | None,
+) -> dict[str, object]:
+    """Keep the historical Department/Organization service fake compatible."""
+
+    return {
+        key: value
+        for key, value in {
+            "valid_from": valid_from,
+            "valid_until": valid_until,
+            "grant_reason": grant_reason,
+        }.items()
+        if value is not None
+    }

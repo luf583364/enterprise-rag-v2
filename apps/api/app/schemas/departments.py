@@ -12,6 +12,7 @@ from app.domain.identity.departments import (
     DepartmentReference,
     DepartmentStatus,
     MembershipStatus,
+    MembershipType,
     UserDepartmentMembership,
 )
 
@@ -23,6 +24,8 @@ class DepartmentResponse(BaseModel):
     department_code: str
     display_name: str
     status: DepartmentStatus
+    parent_id: str | None
+    sort_order: int
     revision: int
     created_at: datetime
     updated_at: datetime
@@ -39,6 +42,8 @@ class DepartmentResponse(BaseModel):
                 department_code=value.department_code,
                 display_name=value.display_name,
                 status=value.status,
+                parent_id=value.parent_id,
+                sort_order=value.sort_order,
                 revision=value.revision,
                 created_at=value.created_at,
                 updated_at=value.updated_at,
@@ -55,6 +60,8 @@ class DepartmentReferenceResponse(BaseModel):
     department_code: str
     display_name: str
     status: DepartmentStatus
+    parent_id: str | None
+    sort_order: int
 
     @classmethod
     def from_domain(cls, value: DepartmentReference) -> "DepartmentReferenceResponse":
@@ -63,6 +70,8 @@ class DepartmentReferenceResponse(BaseModel):
             department_code=value.department_code,
             display_name=value.display_name,
             status=value.status,
+            parent_id=value.parent_id,
+            sort_order=value.sort_order,
         )
 
 
@@ -73,7 +82,13 @@ class MembershipResponse(BaseModel):
     user_id: str
     department_id: str
     is_primary: bool
+    membership_type: MembershipType
+    access_enabled: bool
     status: MembershipStatus
+    valid_from: datetime | None
+    valid_until: datetime | None
+    assigned_by: str
+    assign_reason: str
     revision: int
     created_at: datetime
     updated_at: datetime
@@ -87,7 +102,13 @@ class MembershipResponse(BaseModel):
             user_id=value.user_id,
             department_id=value.department_id,
             is_primary=value.is_primary,
+            membership_type=value.membership_type,
+            access_enabled=value.access_enabled,
             status=value.status,
+            valid_from=value.valid_from,
+            valid_until=value.valid_until,
+            assigned_by=value.assigned_by,
+            assign_reason=value.assign_reason,
             revision=value.revision,
             created_at=value.created_at,
             updated_at=value.updated_at,
@@ -102,6 +123,8 @@ class CreateDepartmentRequest(BaseModel):
     department_code: str = Field(min_length=1, max_length=64)
     display_name: str = Field(min_length=1, max_length=128)
     status: DepartmentStatus = DepartmentStatus.ACTIVE
+    parent_id: str | None = Field(default=None, min_length=1, max_length=64)
+    sort_order: int = Field(default=0, ge=0)
 
 
 class UpdateDepartmentRequest(BaseModel):
@@ -111,10 +134,15 @@ class UpdateDepartmentRequest(BaseModel):
     department_code: str | None = Field(default=None, min_length=1, max_length=64)
     display_name: str | None = Field(default=None, min_length=1, max_length=128)
     status: DepartmentStatus | None = None
+    parent_id: str | None = Field(default=None, min_length=1, max_length=64)
+    sort_order: int | None = Field(default=None, ge=0)
 
     @model_validator(mode="after")
     def require_change(self) -> "UpdateDepartmentRequest":
-        if self.department_code is None and self.display_name is None and self.status is None:
+        if not (
+            {"department_code", "display_name", "status", "parent_id", "sort_order"}
+            & self.model_fields_set
+        ):
             raise ValueError("at least one department field is required")
         return self
 
@@ -123,6 +151,53 @@ class SetPrimaryDepartmentRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     department_id: str = Field(min_length=1, max_length=64)
+
+
+class CreateMembershipRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    department_id: str = Field(min_length=1, max_length=64)
+    membership_type: MembershipType
+    access_enabled: bool = False
+    valid_from: datetime | None = None
+    valid_until: datetime | None = None
+    assign_reason: str = Field(min_length=1, max_length=256)
+
+
+class UpdateMembershipRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    expected_revision: int = Field(ge=0)
+    membership_type: MembershipType | None = None
+    access_enabled: bool | None = None
+    status: MembershipStatus | None = None
+    valid_from: datetime | None = None
+    valid_until: datetime | None = None
+    assign_reason: str | None = Field(default=None, min_length=1, max_length=256)
+
+    @model_validator(mode="after")
+    def require_change(self) -> "UpdateMembershipRequest":
+        if not (
+            {"membership_type", "access_enabled", "status", "valid_from", "valid_until", "assign_reason"}
+            & self.model_fields_set
+        ):
+            raise ValueError("at least one membership field is required")
+        return self
+
+
+class MembershipWithDepartmentResponse(MembershipResponse):
+    department: DepartmentReferenceResponse
+
+    @classmethod
+    def from_domain(
+        cls,
+        value: UserDepartmentMembership,
+        department: DepartmentReference,
+    ) -> "MembershipWithDepartmentResponse":
+        return cls(
+            **MembershipResponse.from_domain(value).model_dump(),
+            department=DepartmentReferenceResponse.from_domain(department),
+        )
 
 
 class PrimaryDepartmentAssignmentResponse(BaseModel):

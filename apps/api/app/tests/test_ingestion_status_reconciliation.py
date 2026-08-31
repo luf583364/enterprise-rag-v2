@@ -32,7 +32,13 @@ def test_reconciliation_dry_run_does_not_mutate_stale_job() -> None:
     jobs["stale"] = _job("stale", age_minutes=60)
     vectors.upsert(
         "kb_default",
-        [VectorRecord(id="stale:1", text="retrievable evidence", metadata={"file_id": "stale"})],
+        [
+            VectorRecord(
+                id="stale:1",
+                text="retrievable evidence",
+                metadata={"kb_id": "pdf", "file_id": "stale"},
+            )
+        ],
     )
 
     repairs = reconcile_stale_ingestion_jobs(
@@ -54,7 +60,13 @@ def test_reconciliation_applies_ready_state_and_appends_audit_log() -> None:
     jobs["stale"] = _job("stale", age_minutes=60)
     vectors.upsert(
         "kb_default",
-        [VectorRecord(id="stale:1", text="retrievable evidence", metadata={"file_id": "stale"})],
+        [
+            VectorRecord(
+                id="stale:1",
+                text="retrievable evidence",
+                metadata={"kb_id": "pdf", "file_id": "stale"},
+            )
+        ],
     )
 
     repairs = reconcile_stale_ingestion_jobs(
@@ -88,7 +100,7 @@ def test_reconciliation_ignores_recent_missing_and_failed_jobs() -> None:
                 VectorRecord(
                     id=f"{file_id}:1",
                     text="retrievable evidence",
-                    metadata={"file_id": file_id},
+                    metadata={"kb_id": "pdf", "file_id": file_id},
                 )
             ],
         )

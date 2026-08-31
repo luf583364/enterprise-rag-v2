@@ -31,6 +31,18 @@ class AuthorizedScopeGrant(ContractModel):
     trace_id: ContractId
     actor_id: ContractId
     role: NonEmptyStr
+    authorization_mode: Literal["legacy", "shadow", "enforce"] = "legacy"
+    authorization_revision: int = Field(default=0, ge=0)
+    knowledge_query_capability_granted: bool = False
+    authorization_source_kinds: tuple[NonEmptyStr, ...] = Field(
+        default_factory=tuple, max_length=16
+    )
+    authorized_resource_types: tuple[NonEmptyStr, ...] = Field(
+        default_factory=tuple, max_length=8
+    )
+    authorized_resource_actions: tuple[NonEmptyStr, ...] = Field(
+        default_factory=tuple, max_length=16
+    )
     workspace: Literal["knowledge", "business", "hybrid", "conversation"]
     capability_registry_version: NonEmptyStr
     data_profile_version: NonEmptyStr
@@ -53,6 +65,7 @@ class AuthorizedScopeGrant(ContractModel):
     denied_reason_codes: tuple[NonEmptyStr, ...] = Field(default_factory=tuple, max_length=32)
     issued_at: datetime
     expires_at: datetime
+    authorization_revalidate_at: datetime | None = None
     parent_grant_hash: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
 
     @field_validator(
@@ -68,6 +81,9 @@ class AuthorizedScopeGrant(ContractModel):
         "field_policy_refs",
         "limitation_codes",
         "denied_reason_codes",
+        "authorization_source_kinds",
+        "authorized_resource_types",
+        "authorized_resource_actions",
     )
     @classmethod
     def _sets_are_sorted_and_unique(cls, value: tuple[str, ...]) -> tuple[str, ...]:
@@ -75,9 +91,11 @@ class AuthorizedScopeGrant(ContractModel):
             raise ValueError("scope set fields must be sorted and unique")
         return value
 
-    @field_validator("issued_at", "expires_at")
+    @field_validator("issued_at", "expires_at", "authorization_revalidate_at")
     @classmethod
-    def _timestamps_are_aware(cls, value: datetime) -> datetime:
+    def _timestamps_are_aware(cls, value: datetime | None) -> datetime | None:
+        if value is None:
+            return value
         if value.tzinfo is None or value.utcoffset() is None:
             raise ValueError("grant timestamps must be timezone-aware")
         return value
@@ -88,6 +106,11 @@ class AuthorizedScopeGrant(ContractModel):
             raise ValueError("request_id must equal trace_id during compatibility rollout")
         if self.expires_at <= self.issued_at:
             raise ValueError("expires_at must be after issued_at")
+        if (
+            self.authorization_revalidate_at is not None
+            and not self.issued_at < self.authorization_revalidate_at <= self.expires_at
+        ):
+            raise ValueError("authorization_revalidate_at must be inside grant lifetime")
         if not set(self.authorized_goal_types).issubset(self.requested_goal_types):
             raise ValueError("authorized goals must be a subset of requested goals")
         if self.scope_outcome == "full":
@@ -132,6 +155,8 @@ class AuthorizedScopeGrant(ContractModel):
             grant_version=self.grant_version,
             grant_hash=self.grant_hash,
             expires_at=self.expires_at,
+            authorization_revision=self.authorization_revision,
+            authorization_revalidate_at=self.authorization_revalidate_at,
         )
 
     def to_execution_ref(self) -> "ScopeGrantRef":
@@ -148,6 +173,8 @@ class AuthorizedScopeGrant(ContractModel):
             scope_outcome=self.scope_outcome,
             issued_at=self.issued_at,
             expires_at=self.expires_at,
+            authorization_revision=self.authorization_revision,
+            authorization_revalidate_at=self.authorization_revalidate_at,
         )
 
 
@@ -160,6 +187,12 @@ _IDENTITY_FIELDS = (
     "trace_id",
     "actor_id",
     "role",
+    "authorization_mode",
+    "authorization_revision",
+    "knowledge_query_capability_granted",
+    "authorization_source_kinds",
+    "authorized_resource_types",
+    "authorized_resource_actions",
     "workspace",
     "capability_registry_version",
     "data_profile_version",

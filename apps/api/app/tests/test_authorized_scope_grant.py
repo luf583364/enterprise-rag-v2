@@ -7,7 +7,7 @@ from app.application.authorized_scope_service import AuthorizedScopeService
 from app.application.knowledge_scope_registry_provider import (
     ActiveKnowledgeScopeRegistryProvider,
 )
-from app.domain.agent_run.registry import AgentRunRegistry
+from app.domain.agent_run.registry import AgentRunRegistry, SourceRegistration
 from app.domain.knowledge_base.registry import InMemoryKnowledgeRegistry
 from app.domain.agent_run.resolver import (
     EntityReference,
@@ -473,6 +473,59 @@ def test_unrelated_requested_knowledge_resources_never_expand_business_scope() -
     assert grant.knowledge_base_ids == ()
     assert grant.document_ids == ()
     assert grant.authorized_source_ids == ("sales_smoke",)
+
+
+def test_explicit_knowledge_scope_binds_order_lookup_to_structured_file_capability() -> None:
+    grant = AuthorizedScopeService(_registry()).authorize(
+        envelope=_envelope(
+            requested_resources=RequestedResources(
+                knowledge_base_ids=("kb-default",),
+                document_ids=("doc-public",),
+            )
+        ),
+        goal_types=("business.order.lookup",),
+        resolved=_resolved(),
+        grant_id="grant-structured-file-lookup",
+        issued_at=NOW,
+    )
+
+    assert grant.scope_outcome == "full"
+    assert grant.authorized_goal_types == ("business.order.lookup",)
+    assert grant.authorized_capability_ids == ("business_lookup", "knowledge_search")
+    assert grant.authorized_source_ids == ("kb_default",)
+    assert grant.knowledge_base_ids == ("kb-default",)
+    assert grant.document_ids == ("doc-public",)
+
+
+def test_multiple_explicit_knowledge_bases_remain_bounded_for_structured_lookup() -> None:
+    base = _registry()
+    registry = base.model_copy(
+        update={
+            "sources": [
+                *base.sources,
+                SourceRegistration(
+                    source_id="kb_archive",
+                    source_type="knowledge",
+                    status="enabled",
+                    knowledge_base_ids=frozenset({"kb-archive"}),
+                ),
+            ]
+        }
+    )
+    grant = AuthorizedScopeService(registry).authorize(
+        envelope=_envelope(
+            requested_resources=RequestedResources(
+                knowledge_base_ids=("kb-default", "kb-archive"),
+            )
+        ),
+        goal_types=("business.order.lookup",),
+        resolved=_resolved(),
+        grant_id="grant-structured-file-multi-kb",
+        issued_at=NOW,
+    )
+
+    assert grant.authorized_source_ids == ("kb_archive", "kb_default")
+    assert grant.knowledge_base_ids == ("kb-archive", "kb-default")
 
 
 def test_active_kb_catalog_admits_new_kb_without_mutating_static_registry() -> None:

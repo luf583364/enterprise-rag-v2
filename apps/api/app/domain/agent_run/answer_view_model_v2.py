@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 from datetime import datetime
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 from typing import Annotated, Literal, TypeAlias
 
 from pydantic import Field, StrictBool, StrictInt, field_validator, model_validator
@@ -663,6 +663,9 @@ def _format_scalar(value: object, unit: str | None, locale: str) -> str | None:
             rendered = "是" if value else "否"
         else:
             rendered = "true" if value else "false"
+    elif isinstance(value, Decimal) and unit == "percent":
+        rendered = format(value.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP), "f")
+        return f"{rendered}%"
     elif isinstance(value, Decimal):
         rendered = format(value, "f")
     else:

@@ -67,11 +67,13 @@ class SqliteVectorStore(VectorStore):
 
         with self._sessions() as session:
             for index, record in enumerate(records):
-                row = session.get(VectorRecordRow, (collection, record.id))
+                record_kb_id = _kb_id(record.metadata)
+                row = session.get(VectorRecordRow, (collection, record_kb_id, record.id))
                 embedding = vectors[index] if vectors else None
                 if row is None:
                     row = VectorRecordRow(
                         collection=collection,
+                        kb_id=record_kb_id,
                         record_id=record.id,
                         file_id=_file_id(record.metadata),
                         text=record.text,
@@ -91,9 +93,12 @@ class SqliteVectorStore(VectorStore):
         collection: str,
         file_id: str,
         records: list[VectorRecord],
+        *,
+        kb_id: str | None = None,
     ) -> int:
         replacement = [record.model_copy(deep=True) for record in records]
         _validate_file_replacement(file_id, replacement)
+        replacement_kb_id = _replacement_kb_id(kb_id, replacement)
         texts = [record.text for record in replacement]
         vectors = self._embedder.embed_documents(texts) if self._embedder and replacement else []
         if self._embedder and replacement:
@@ -106,6 +111,7 @@ class SqliteVectorStore(VectorStore):
                     collisions = session.scalars(
                         select(VectorRecordRow).where(
                             VectorRecordRow.collection == collection,
+                            VectorRecordRow.kb_id == replacement_kb_id,
                             VectorRecordRow.record_id.in_(replacement_ids),
                             VectorRecordRow.file_id != file_id,
                         )
@@ -114,16 +120,20 @@ class SqliteVectorStore(VectorStore):
                         raise ValueError(
                             f"record id {collisions[0].record_id!r} already belongs to another file"
                         )
-                session.execute(
-                    delete(VectorRecordRow).where(
-                        VectorRecordRow.collection == collection,
-                        VectorRecordRow.file_id == file_id,
-                    )
+                delete_statement = delete(VectorRecordRow).where(
+                    VectorRecordRow.collection == collection,
+                    VectorRecordRow.file_id == file_id,
                 )
+                if kb_id is not None or replacement:
+                    delete_statement = delete_statement.where(
+                        VectorRecordRow.kb_id == replacement_kb_id
+                    )
+                session.execute(delete_statement)
                 for index, record in enumerate(replacement):
                     session.add(
                         VectorRecordRow(
                             collection=collection,
+                            kb_id=replacement_kb_id,
                             record_id=record.id,
                             file_id=file_id,
                             text=record.text,
@@ -164,10 +174,12 @@ class SqliteVectorStore(VectorStore):
             return []
         try:
             with self._sessions() as session:
+                statement = select(VectorRecordRow).where(
+                    VectorRecordRow.collection == collection
+                )
+                statement = _scope_statement(statement, _where_kb_id(where))
                 rows = session.scalars(
-                    select(VectorRecordRow)
-                    .where(VectorRecordRow.collection == collection)
-                    .order_by(VectorRecordRow.record_id)
+                    statement.order_by(VectorRecordRow.kb_id, VectorRecordRow.record_id)
                 ).all()
         except OperationalError as exc:
             raise RetrievalOperationalError("RETRIEVAL_READ_FAILURE") from exc
@@ -182,24 +194,33 @@ class SqliteVectorStore(VectorStore):
         scored.sort(key=lambda item: (-item.score, item.record.id))
         return scored[:top_k]
 
-    def delete_by_file(self, collection: str, file_id: str) -> int:
+    def delete_by_file(
+        self, collection: str, file_id: str, *, kb_id: str | None = None
+    ) -> int:
         with self._sessions() as session:
-            result = session.execute(
-                delete(VectorRecordRow).where(
-                    VectorRecordRow.collection == collection,
-                    VectorRecordRow.file_id == file_id,
-                )
+            statement = delete(VectorRecordRow).where(
+                VectorRecordRow.collection == collection,
+                VectorRecordRow.file_id == file_id,
             )
+            result = session.execute(_scope_statement(statement, kb_id))
             session.commit()
             return int(result.rowcount or 0)
 
-    def update_file_name(self, collection: str, file_id: str, file_name: str) -> int:
+    def update_file_name(
+        self,
+        collection: str,
+        file_id: str,
+        file_name: str,
+        *,
+        kb_id: str | None = None,
+    ) -> int:
         with self._sessions() as session:
+            statement = select(VectorRecordRow).where(
+                VectorRecordRow.collection == collection,
+                VectorRecordRow.file_id == file_id,
+            )
             rows = session.scalars(
-                select(VectorRecordRow).where(
-                    VectorRecordRow.collection == collection,
-                    VectorRecordRow.file_id == file_id,
-                )
+                _scope_statement(statement, kb_id)
             ).all()
             for row in rows:
                 metadata = dict(row.metadata_json or {})
@@ -208,13 +229,21 @@ class SqliteVectorStore(VectorStore):
             session.commit()
             return len(rows)
 
-    def set_file_enabled(self, collection: str, file_id: str, enabled: bool) -> int:
+    def set_file_enabled(
+        self,
+        collection: str,
+        file_id: str,
+        enabled: bool,
+        *,
+        kb_id: str | None = None,
+    ) -> int:
         with self._sessions() as session:
+            statement = select(VectorRecordRow).where(
+                VectorRecordRow.collection == collection,
+                VectorRecordRow.file_id == file_id,
+            )
             rows = session.scalars(
-                select(VectorRecordRow).where(
-                    VectorRecordRow.collection == collection,
-                    VectorRecordRow.file_id == file_id,
-                )
+                _scope_statement(statement, kb_id)
             ).all()
             for row in rows:
                 metadata = dict(row.metadata_json or {})
@@ -234,15 +263,18 @@ class SqliteVectorStore(VectorStore):
                 or 0
             )
 
-    def list_by_file(self, collection: str, file_id: str) -> list[VectorRecord]:
+    def list_by_file(
+        self, collection: str, file_id: str, *, kb_id: str | None = None
+    ) -> list[VectorRecord]:
         with self._sessions() as session:
+            statement = select(VectorRecordRow).where(
+                VectorRecordRow.collection == collection,
+                VectorRecordRow.file_id == file_id,
+            )
             rows = session.scalars(
-                select(VectorRecordRow)
-                .where(
-                    VectorRecordRow.collection == collection,
-                    VectorRecordRow.file_id == file_id,
+                _scope_statement(statement, kb_id).order_by(
+                    VectorRecordRow.kb_id, VectorRecordRow.record_id
                 )
-                .order_by(VectorRecordRow.record_id)
             ).all()
             return [_to_record(row) for row in rows]
 
@@ -251,7 +283,7 @@ class SqliteVectorStore(VectorStore):
             rows = session.scalars(
                 select(VectorRecordRow)
                 .where(VectorRecordRow.collection == collection)
-                .order_by(VectorRecordRow.record_id)
+                .order_by(VectorRecordRow.kb_id, VectorRecordRow.record_id)
             ).all()
         return VectorCollectionArtifactInspection(
             backend_ref=collection,
@@ -291,10 +323,12 @@ class SqliteVectorStore(VectorStore):
         where: dict[str, Any] | None,
     ) -> list[ScoredRecord]:
         with self._sessions() as session:
+            statement = select(VectorRecordRow).where(
+                VectorRecordRow.collection == collection
+            )
+            statement = _scope_statement(statement, _where_kb_id(where))
             rows = session.scalars(
-                select(VectorRecordRow)
-                .where(VectorRecordRow.collection == collection)
-                .order_by(VectorRecordRow.record_id)
+                statement.order_by(VectorRecordRow.kb_id, VectorRecordRow.record_id)
             ).all()
         scored = [
             ScoredRecord(record=_to_record(row), score=_overlap_score(text, row.text))
@@ -315,10 +349,12 @@ class SqliteVectorStore(VectorStore):
     ) -> list[ScoredRecord]:
         query_vector = self._embedder.embed_query(text) if self._embedder else []
         with self._sessions() as session:
+            statement = select(VectorRecordRow).where(
+                VectorRecordRow.collection == collection
+            )
+            statement = _scope_statement(statement, _where_kb_id(where))
             rows = session.scalars(
-                select(VectorRecordRow)
-                .where(VectorRecordRow.collection == collection)
-                .order_by(VectorRecordRow.record_id)
+                statement.order_by(VectorRecordRow.kb_id, VectorRecordRow.record_id)
             ).all()
         scored = [
             ScoredRecord(
@@ -338,9 +374,41 @@ def _file_id(metadata: dict[str, Any]) -> str | None:
     return str(value) if value is not None else None
 
 
+def _kb_id(metadata: dict[str, Any]) -> str:
+    value = metadata.get("kb_id")
+    return str(value).strip() if value is not None else ""
+
+
+def _replacement_kb_id(kb_id: str | None, records: list[VectorRecord]) -> str:
+    normalized = str(kb_id).strip() if kb_id is not None else None
+    record_kb_ids = {_kb_id(record.metadata) for record in records}
+    if len(record_kb_ids) > 1:
+        raise ValueError("replacement records must belong to one knowledge base")
+    record_kb_id = next(iter(record_kb_ids), normalized or "")
+    if normalized is not None and record_kb_id != normalized:
+        raise ValueError("replacement records do not match the requested kb_id")
+    return normalized if normalized is not None else record_kb_id
+
+
+def _where_kb_id(where: dict[str, Any] | None) -> str | None:
+    if not where or "kb_id" not in where:
+        return None
+    value = where.get("kb_id")
+    return str(value).strip() if value is not None else ""
+
+
+def _scope_statement(statement, kb_id: str | None):
+    if kb_id is None:
+        return statement
+    return statement.where(VectorRecordRow.kb_id == kb_id)
+
+
 def _to_record(row: VectorRecordRow) -> VectorRecord:
+    metadata = dict(row.metadata_json or {})
+    if _kb_id(metadata) != row.kb_id:
+        raise ValueError("VECTOR_RECORD_KB_OWNERSHIP_MISMATCH")
     return VectorRecord(
         id=row.record_id,
         text=row.text,
-        metadata=dict(row.metadata_json or {}),
+        metadata=metadata,
     )

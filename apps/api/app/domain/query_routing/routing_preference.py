@@ -63,7 +63,16 @@ class SelectionAwareRoutingPolicy:
             return RoutingPreferenceDecision(constraint="semantic")
 
         slots = extract_slots(packet.effective_query)
-        protected_identifier = slots.order_number or slots.express_no or slots.driver_name
+        protected_identifier = (
+            slots.order_number
+            or slots.express_no
+            or slots.driver_name
+            or (
+                slots.brand_number
+                if slots.query_type == "order_by_brand"
+                else None
+            )
+        )
         if protected_identifier:
             return RoutingPreferenceDecision(
                 constraint="business_identifier",

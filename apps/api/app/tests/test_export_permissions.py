@@ -5,12 +5,17 @@ from datetime import datetime
 from fastapi.testclient import TestClient
 from sqlalchemy import select
 
-from app.api.auth import require_authenticated_or_api_key
+from app.api.auth import get_authorization_context_or_api_key, require_authenticated_or_api_key
+from app.api.reports import require_report_export, require_report_read
 from app.application.container import get_container
 from app.domain.reporting.export_renderer import ExportFormat, ExportRenderer
 from app.infrastructure.persistence.tables import ExportArtifactRow
 from app.main import create_app
-from app.tests._report_export_fixtures import export_context, report_principal
+from app.tests._report_export_fixtures import (
+    export_context,
+    report_authorization,
+    report_principal,
+)
 
 
 def test_same_role_non_owner_is_denied_persisted_and_audited(tmp_path):
@@ -18,6 +23,9 @@ def test_same_role_non_owner_is_denied_persisted_and_audited(tmp_path):
     app = create_app()
     app.dependency_overrides[get_container] = lambda: container
     app.dependency_overrides[require_authenticated_or_api_key] = lambda: report_principal("reader")
+    app.dependency_overrides[get_authorization_context_or_api_key] = report_authorization
+    app.dependency_overrides[require_report_read] = report_authorization
+    app.dependency_overrides[require_report_export] = report_authorization
 
     with TestClient(app) as client:
         response = client.post(
@@ -28,13 +36,10 @@ def test_same_role_non_owner_is_denied_persisted_and_audited(tmp_path):
     assert response.status_code == 403
     assert not (tmp_path / "exports").exists()
     with sessions() as session:
-        artifact = session.scalar(select(ExportArtifactRow))
-        assert artifact is not None
-        assert artifact.status == "denied"
-        assert artifact.file_path == ""
+        assert session.scalar(select(ExportArtifactRow)) is None
     audit = outbox.pending()[-1]["payload"]
     assert audit["outcome"] == "denied"
-    assert audit["reason"] == "ownership_mismatch"
+    assert audit["reason"] == "report.export:ownership_mismatch"
 
 
 def test_authorized_export_downloads_with_chinese_filename(tmp_path):
@@ -42,6 +47,9 @@ def test_authorized_export_downloads_with_chinese_filename(tmp_path):
     app = create_app()
     app.dependency_overrides[get_container] = lambda: container
     app.dependency_overrides[require_authenticated_or_api_key] = report_principal
+    app.dependency_overrides[get_authorization_context_or_api_key] = report_authorization
+    app.dependency_overrides[require_report_read] = report_authorization
+    app.dependency_overrides[require_report_export] = report_authorization
 
     with TestClient(app) as client:
         created = client.post(
@@ -106,6 +114,9 @@ def test_historical_artifact_without_new_provenance_remains_downloadable(tmp_pat
     app = create_app()
     app.dependency_overrides[get_container] = lambda: container
     app.dependency_overrides[require_authenticated_or_api_key] = report_principal
+    app.dependency_overrides[get_authorization_context_or_api_key] = report_authorization
+    app.dependency_overrides[require_report_read] = report_authorization
+    app.dependency_overrides[require_report_export] = report_authorization
     with TestClient(app) as client:
         response = client.get(f"/api/reports/{snapshot.report_id}/export/{artifact_id}/download")
 

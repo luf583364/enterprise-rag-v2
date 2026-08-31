@@ -635,6 +635,34 @@ def test_admin_release_reprocess_creates_versioned_replace_without_legacy_mutati
         app.dependency_overrides.clear()
 
 
+def test_admin_release_reprocess_repairs_unversioned_legacy_job(tmp_path):
+    container = _container_with_text_file(tmp_path)
+    store = _FakeDocumentStore(set())
+    service = _FakeDeleteChangeService(store)
+    _enable_release_admin(container, service=service, store=store)
+    _enable_admin(container, api_key=_SECRET)
+    try:
+        response = client.post(
+            "/api/admin/files/f1/reprocess?kb_id=kb1",
+            headers={
+                "X-API-Key": _SECRET,
+                "Idempotency-Key": "legacy-repair-1",
+            },
+        )
+
+        assert response.status_code == 200
+        assert response.headers["idempotency-key"] == "legacy-repair-1"
+        assert response.json()["detail"] == "reprocessed file f1"
+        assert response.json()["fields"]["status"] == IngestionStatus.ready.value
+        assert container.jobs["j1"].status is IngestionStatus.ready
+        assert container.jobs["j1"].content_hash == hashlib.sha256(
+            container.file_store.read("kb1", "f1") or b""
+        ).hexdigest()
+        assert service.replace_calls == []
+    finally:
+        app.dependency_overrides.clear()
+
+
 @pytest.mark.parametrize(
     "job_overrides",
     [

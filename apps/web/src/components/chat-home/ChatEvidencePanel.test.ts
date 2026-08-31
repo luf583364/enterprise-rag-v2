@@ -18,12 +18,23 @@ describe("ChatEvidencePanel compact drawer", () => {
     expect(source).toContain('<section v-if="!compact" class="evidence-card">');
     expect(source).toContain('<section class="evidence-card">\n      <header class="panel-head">\n        <h2>本次检索过程</h2>');
     expect(source).toContain("处理时间");
-    expect(source).toContain("isDatabaseRoute.value ? \"数据查询\" : \"检索召回\"");
+    expect(source).toContain("const layerSteps = computed");
+    expect(source).toContain('label: "Query Routing"');
+    expect(source).toContain('label: "Execution"');
+    expect(source).toContain('label: "Evidence"');
+    expect(source).toContain('label: "Analysis"');
+    expect(source).toContain('label: "Delivery"');
     expect(source).toContain('step.failed ? "失败" : step.active ? "处理中" : "等待"');
     expect(source).toContain("done: Boolean(props.trace.context)");
     expect(source).toContain("done: Boolean(props.trace.route)");
     expect(source).toContain("done: executionDone.value");
-    expect(source).toContain("panelIsStreaming.value && executionDone.value");
+    expect(source).toContain('class="pulse-dot"');
+    expect(source).toContain("animation: stage-pulse");
+    expect(source).toContain("highlightCitationId?: string | null");
+    expect(source).toContain("const highlightedSourceGroup = computed");
+    expect(source).toContain("source-row.preview");
+    expect(source).toContain('name="resource-list"');
+    expect(source).toContain("animation: resource-list-enter 150ms ease-out both");
     expect(source).toContain("<dt>路由追踪ID</dt>");
   });
 
@@ -42,9 +53,9 @@ describe("ChatEvidencePanel compact drawer", () => {
       }),
     );
 
-    expect(stepText(html, "数据查询")).toContain("完成");
-    expect(stepText(html, "生成答案")).toContain("完成");
-    expect(stepText(html, "数据查询")).not.toContain("等待");
+    expect(stepText(html, "Execution")).toContain("完成");
+    expect(stepText(html, "Delivery")).toContain("完成");
+    expect(stepText(html, "Execution")).not.toContain("等待");
   });
 
   it("marks every stage complete for a persisted successful answer with partial trace data", async () => {
@@ -78,7 +89,7 @@ describe("ChatEvidencePanel compact drawer", () => {
     );
 
     expect(html).toContain("已完成");
-    for (const label of ["理解问题", "查询规划", "数据查询", "生成答案"]) {
+    for (const label of ["Query Routing", "Execution", "Evidence", "Analysis", "Delivery"]) {
       expect(stepText(html, label)).toContain("完成");
       expect(stepText(html, label)).not.toContain("等待");
     }
@@ -121,7 +132,7 @@ describe("ChatEvidencePanel compact drawer", () => {
       result,
     );
 
-    expect(stepText(html, "数据查询")).toContain("完成");
+    expect(stepText(html, "Execution")).toContain("完成");
   });
 
   it("marks a failed DB execution failed instead of leaving it waiting", async () => {
@@ -157,8 +168,8 @@ describe("ChatEvidencePanel compact drawer", () => {
       result,
     );
 
-    expect(stepText(html, "数据查询")).toContain("失败");
-    expect(stepText(html, "数据查询")).not.toContain("等待");
+    expect(stepText(html, "Execution")).toContain("失败");
+    expect(stepText(html, "Execution")).not.toContain("等待");
   });
 
   it("keeps document retrieval completion driven by the retrieval event", async () => {
@@ -177,8 +188,8 @@ describe("ChatEvidencePanel compact drawer", () => {
       assistant({ status: "complete", content: "知识回答。", table: null }),
     );
 
-    expect(stepText(html, "检索召回")).toContain("完成");
-    expect(stepText(html, "生成答案")).toContain("完成");
+    expect(stepText(html, "Execution")).toContain("完成");
+    expect(stepText(html, "Delivery")).toContain("完成");
   });
 
   it("shows governed resource names and actual hit states without exposing resource ids", async () => {

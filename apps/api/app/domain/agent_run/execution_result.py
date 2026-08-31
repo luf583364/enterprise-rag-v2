@@ -70,6 +70,8 @@ class ScopeGrantRef(ContractModel):
     scope_outcome: ScopeOutcome
     issued_at: datetime
     expires_at: datetime
+    authorization_revision: int = Field(default=0, ge=0)
+    authorization_revalidate_at: datetime | None = None
 
     @field_validator("issued_at", "expires_at")
     @classmethod

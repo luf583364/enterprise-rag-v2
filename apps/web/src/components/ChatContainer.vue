@@ -1,16 +1,23 @@
 <script setup lang="ts">
-import { nextTick, ref, watch } from "vue";
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 
 import MessageBubble from "@/components/MessageBubble.vue";
 import type { ChatMessage } from "@/stores/chat";
 import type { CitationItem } from "@/types/events";
 
-const props = defineProps<{
-  messages: ChatMessage[];
-}>();
+const props = withDefaults(
+  defineProps<{
+    messages: ChatMessage[];
+    showConversationNavigator?: boolean;
+  }>(),
+  {
+    showConversationNavigator: false,
+  },
+);
 
 const emit = defineEmits<{
   openCitationSource: [payload: { citation: CitationItem; message: ChatMessage }];
+  previewCitationSource: [payload: { citation: CitationItem | null; message: ChatMessage }];
   openProcessing: [message: ChatMessage];
   businessPrompt: [message: string];
 }>();
@@ -19,13 +26,63 @@ const scrollRef = ref<HTMLElement | null>(null);
 const bottomAnchorRef = ref<HTMLElement | null>(null);
 const shouldStickToBottom = ref(true);
 const showScrollBottomButton = ref(false);
+const navigatorStyle = ref<Record<string, string>>({});
+const navigatorAvailable = ref(false);
+const previewMessageId = ref<string | null>(null);
 const BOTTOM_THRESHOLD = 120;
+const NAVIGATOR_SNAP_RADIUS = 24;
 let previousMessageCount = props.messages.length;
+let navigatorResizeObserver: ResizeObserver | null = null;
+const messageElements = new Map<string, HTMLElement>();
+
+const navigatorEntries = computed(() => {
+  const userMessages = props.messages.filter((message) => message.role === "user");
+  const total = Math.max(userMessages.length - 1, 1);
+  const span = Math.min(74, Math.max(0, (userMessages.length - 1) * 9));
+  const start = 50 - span / 2;
+  return userMessages.map((message, index) => ({
+    id: message.id,
+    label: "用户消息",
+    preview: previewText(message),
+    role: message.role,
+    position: `${start + (index / total) * span}%`,
+  }));
+});
+const showConversationNavigator = computed(
+  () =>
+    props.showConversationNavigator
+    && navigatorAvailable.value
+    && navigatorEntries.value.length > 0,
+);
+const previewEntry = computed(
+  () => navigatorEntries.value.find((entry) => entry.id === previewMessageId.value) ?? null,
+);
+const previewStyle = computed(() => {
+  const entry = previewEntry.value;
+  return entry ? { top: `calc(${entry.position} - 28px)` } : {};
+});
+onMounted(() => {
+  void scrollToBottomIfNeeded(true);
+  window.addEventListener("resize", updateNavigatorPosition);
+  if (scrollRef.value && typeof ResizeObserver !== "undefined") {
+    navigatorResizeObserver = new ResizeObserver(updateNavigatorPosition);
+    navigatorResizeObserver.observe(scrollRef.value);
+  }
+  updateNavigatorPosition();
+});
+
+onBeforeUnmount(() => {
+  window.removeEventListener("resize", updateNavigatorPosition);
+  navigatorResizeObserver?.disconnect();
+  navigatorResizeObserver = null;
+  messageElements.clear();
+});
 
 function updateScrollState(): void {
   const el = scrollRef.value;
   if (!el) return;
-  const distanceToBottom = el.scrollHeight - el.scrollTop - el.clientHeight;
+  const scrollableHeight = Math.max(el.scrollHeight - el.clientHeight, 0);
+  const distanceToBottom = scrollableHeight - el.scrollTop;
   shouldStickToBottom.value = distanceToBottom < BOTTOM_THRESHOLD;
   showScrollBottomButton.value = !shouldStickToBottom.value;
 }
@@ -34,12 +91,88 @@ function onScroll(): void {
   updateScrollState();
 }
 
+function updateNavigatorPosition(): void {
+  const el = scrollRef.value;
+  if (!el) return;
+  navigatorAvailable.value = el.clientWidth >= 1180;
+  if (!navigatorAvailable.value) return;
+  const rect = el.getBoundingClientRect();
+  const height = Math.max(190, Math.min(420, Math.round(rect.height * 0.6)));
+  navigatorStyle.value = {
+    top: `${Math.round(rect.top + (rect.height - height) / 2)}px`,
+    left: `${Math.round(rect.left + 16)}px`,
+    height: `${height}px`,
+  };
+  updateScrollState();
+}
+
+function setMessageElement(messageId: string, element: Element | null): void {
+  if (element instanceof HTMLElement) {
+    messageElements.set(messageId, element);
+  } else {
+    messageElements.delete(messageId);
+  }
+}
+
+function navigateToMessage(messageId: string): void {
+  const scrollContainer = scrollRef.value;
+  const target = messageElements.get(messageId);
+  if (!scrollContainer || !target) return;
+  const offset = target.getBoundingClientRect().top
+    - scrollContainer.getBoundingClientRect().top
+    + scrollContainer.scrollTop;
+  scrollContainer.scrollTo({
+    top: Math.max(0, offset - scrollContainer.clientHeight * 0.28),
+    behavior: "smooth",
+  });
+}
+
+function previewNearestNavigatorEntry(event: PointerEvent): void {
+  const navigator = event.currentTarget as HTMLElement;
+  const rect = navigator.getBoundingClientRect();
+  const pointerY = event.clientY - rect.top;
+  let nearestId: string | null = null;
+  let nearestDistance = Number.POSITIVE_INFINITY;
+
+  for (const entry of navigatorEntries.value) {
+    const markY = rect.height * Number.parseFloat(entry.position) / 100;
+    const distance = Math.abs(pointerY - markY);
+    if (distance < nearestDistance) {
+      nearestDistance = distance;
+      nearestId = entry.id;
+    }
+  }
+
+  previewMessageId.value = nearestDistance <= NAVIGATOR_SNAP_RADIUS ? nearestId : null;
+}
+
+function navigateToPreviewedMessage(): void {
+  if (previewEntry.value) navigateToMessage(previewEntry.value.id);
+}
+
+function previewText(message: ChatMessage): string {
+  const text = message.content.replace(/\s+/g, " ").trim();
+  if (!text) return message.role === "assistant" ? "正在生成回答…" : "用户消息";
+  return text.length > 72 ? `${text.slice(0, 72)}…` : text;
+}
+
 watch(
   () => props.messages.length,
   async (nextCount) => {
     const forceScroll = nextCount > previousMessageCount;
     previousMessageCount = nextCount;
     await scrollToBottomIfNeeded(forceScroll);
+  },
+);
+
+// A session switch replaces the messages array.  Its message count may be
+// smaller than the previously viewed session, so the length watcher above
+// must not decide whether the new conversation opens at its latest message.
+watch(
+  () => props.messages,
+  async () => {
+    previousMessageCount = props.messages.length;
+    await scrollToBottomIfNeeded(true);
   },
 );
 
@@ -66,7 +199,12 @@ async function scrollToBottomIfNeeded(force = false): Promise<void> {
 }
 
 function scrollToBottom(behavior: ScrollBehavior = "smooth"): void {
-  bottomAnchorRef.value?.scrollIntoView({ behavior, block: "end" });
+  const scrollContainer = scrollRef.value;
+  if (scrollContainer) {
+    scrollContainer.scrollTo({ top: scrollContainer.scrollHeight, behavior });
+  } else {
+    bottomAnchorRef.value?.scrollIntoView({ behavior, block: "end" });
+  }
   shouldStickToBottom.value = true;
   showScrollBottomButton.value = false;
 }
@@ -74,15 +212,53 @@ function scrollToBottom(behavior: ScrollBehavior = "smooth"): void {
 
 <template>
   <section ref="scrollRef" class="chat-scroll" @scroll="onScroll">
+    <aside
+      v-if="showConversationNavigator"
+      class="conversation-navigator"
+      :style="navigatorStyle"
+      aria-label="对话预览导航"
+      @click.self="navigateToPreviewedMessage"
+      @mouseleave="previewMessageId = null"
+      @pointermove="previewNearestNavigatorEntry"
+    >
+      <button
+        v-for="entry in navigatorEntries"
+        :key="entry.id"
+        type="button"
+        class="conversation-navigator__mark"
+        :class="[`is-${entry.role}`, { 'is-previewed': previewMessageId === entry.id }]"
+        :style="{ top: entry.position }"
+        :aria-label="`跳转到${entry.label}：${entry.preview}`"
+        @click="navigateToMessage(entry.id)"
+        @focus="previewMessageId = entry.id"
+        @blur="previewMessageId = null"
+        @mouseenter="previewMessageId = entry.id"
+      />
+      <div
+        v-if="previewEntry"
+        class="conversation-navigator__preview"
+        :style="previewStyle"
+        role="tooltip"
+      >
+        <strong>{{ previewEntry.label }}</strong>
+        <span>{{ previewEntry.preview }}</span>
+      </div>
+    </aside>
     <div class="message-list">
-      <MessageBubble
+      <div
         v-for="message in messages"
         :key="message.id"
-        :message="message"
-        @open-citation-source="emit('openCitationSource', $event)"
-        @open-processing="emit('openProcessing', $event)"
-        @business-prompt="emit('businessPrompt', $event)"
-      />
+        :ref="(element) => setMessageElement(message.id, element as Element | null)"
+        class="message-anchor"
+      >
+        <MessageBubble
+          :message="message"
+          @open-citation-source="emit('openCitationSource', $event)"
+          @preview-citation-source="emit('previewCitationSource', $event)"
+          @open-processing="emit('openProcessing', $event)"
+          @business-prompt="emit('businessPrompt', $event)"
+        />
+      </div>
     </div>
     <div ref="bottomAnchorRef" class="scroll-anchor" aria-hidden="true" />
     <button
@@ -111,6 +287,102 @@ function scrollToBottom(behavior: ScrollBehavior = "smooth"): void {
   width: min(100%, 1040px);
   margin: 0 auto;
   padding: 14px clamp(18px, 1.8vw, 34px) 24px;
+}
+
+.message-anchor {
+  min-width: 0;
+}
+
+.conversation-navigator {
+  position: fixed;
+  z-index: 8;
+  width: 34px;
+  opacity: 0.48;
+  cursor: pointer;
+  transition: opacity 0.16s ease;
+}
+
+.conversation-navigator:hover,
+.conversation-navigator:focus-within {
+  opacity: 1;
+}
+
+.conversation-navigator__mark {
+  position: absolute;
+  right: 0;
+  left: 0;
+  height: 24px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  cursor: pointer;
+  transform: translateY(-50%);
+}
+
+.conversation-navigator__mark::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  right: 10px;
+  left: 10px;
+  height: 2px;
+  border-radius: 2px;
+  background: rgba(74, 81, 75, 0.56);
+  transform: translateY(-50%);
+  transition: inset 0.14s ease, height 0.14s ease, background 0.14s ease;
+}
+
+.conversation-navigator__mark:hover,
+.conversation-navigator__mark.is-previewed,
+.conversation-navigator__mark:focus-visible {
+  outline: 0;
+}
+
+.conversation-navigator__mark:hover::before,
+.conversation-navigator__mark.is-previewed::before,
+.conversation-navigator__mark:focus-visible::before {
+  right: 4px;
+  left: 4px;
+  height: 3px;
+  background: #2f6d55;
+}
+
+.conversation-navigator__preview {
+  position: absolute;
+  left: calc(100% + 16px);
+  z-index: 1;
+  display: grid;
+  gap: 4px;
+  width: 208px;
+  border: 1px solid rgba(31, 35, 32, 0.08);
+  border-radius: 10px;
+  background: rgba(255, 254, 250, 0.96);
+  box-shadow: 0 8px 18px rgba(36, 35, 31, 0.1);
+  padding: 9px 10px;
+  pointer-events: none;
+}
+
+.conversation-navigator__preview strong {
+  color: #2f6d55;
+  font-size: 11px;
+}
+
+.conversation-navigator__preview span {
+  display: -webkit-box;
+  overflow: hidden;
+  color: #555951;
+  font-size: 12px;
+  line-height: 1.5;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .conversation-navigator,
+  .conversation-navigator__mark,
+  .conversation-navigator__mark::before {
+    transition: none;
+  }
 }
 
 .scroll-anchor {

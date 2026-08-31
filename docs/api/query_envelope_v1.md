@@ -88,7 +88,9 @@ QueryEnvelope
 |  `- client_correlation_id?
 |- actor_context
 |  |- actor_id
-|  |- role
+|  |- role (compatibility/replay projection only; never an authorization input)
+|  |- authorization_revision
+|  |- formal_role_keys (server-derived formal assignments; no Capability dump)
 |  |- department?
 |  |- primary_department_id?
 |  |- auth_session_id
@@ -144,8 +146,9 @@ as the stable, sorted union of:
 - ACTIVE QUERY Grants for the configured canonical Organization.
 
 No primary Department means that only Organization Grants are considered.
-Inactive Departments, inactive Grants, stale or revoked sessions, role drift,
-and corrupt multiple-primary state fail closed. KB ownership and admin role do
+Inactive Departments, inactive Grants, stale or revoked sessions, formal
+authorization-revision drift, and corrupt multiple-primary state fail closed.
+KB ownership and platform-management Capability do
 not create ordinary-chat access. Classification, deletion/emergency state,
 Release readiness, Profile readiness and Snapshot eligibility are later
 runtime gates and are deliberately not authorization predicates.
@@ -165,7 +168,8 @@ continues to bind the complete server-derived `runtime_snapshot.source_binding_v
 
 - the value is a canonical hash of the logical source catalogue and the
   published entity projection plus QUERY-Grant authorization projection
-  visible to this exact actor/session, role, primary Department and workspace;
+  visible to this exact actor/session, formal authorization revision, primary
+  Department and workspace;
 - editable entity drafts never participate in the hash or runtime resolution;
 - `entity_content_version` is an entity-release audit token and cannot replace
   the complete `source_binding_version`;

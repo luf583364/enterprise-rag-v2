@@ -13,6 +13,7 @@ const props = defineProps<{
   latestAssistant: ChatMessage | null;
   isStreaming: boolean;
   selectedCitationId?: string | null;
+  highlightCitationId?: string | null;
   compact?: boolean;
 }>();
 
@@ -175,6 +176,48 @@ const steps = computed(() => [
     active: panelIsStreaming.value && executionDone.value && !terminalFailure.value,
   },
 ]);
+const layerSteps = computed(() => {
+  const [understanding, planning, execution, answer] = steps.value;
+  const evidenceDone = citations.value.length > 0 || terminalSuccess.value;
+  const analysisDone = Boolean(
+    answer.done ||
+      props.latestAssistant?.content ||
+      props.latestAssistant?.answerView ||
+      terminalSuccess.value,
+  );
+  return [
+    {
+      label: "Query Routing",
+      done: understanding.done && planning.done,
+      failed: false,
+      active: understanding.active || planning.active,
+    },
+    {
+      label: "Execution",
+      done: execution.done,
+      failed: execution.failed,
+      active: execution.active,
+    },
+    {
+      label: "Evidence",
+      done: evidenceDone,
+      failed: false,
+      active: panelIsStreaming.value && execution.done && !evidenceDone,
+    },
+    {
+      label: "Analysis",
+      done: analysisDone,
+      failed: false,
+      active: panelIsStreaming.value && evidenceDone && (answer.active || !analysisDone),
+    },
+    {
+      label: "Delivery",
+      done: terminalSuccess.value,
+      failed: terminalFailure.value && execution.done,
+      active: panelIsStreaming.value && analysisDone && !terminalSuccess.value,
+    },
+  ];
+});
 const runningSeconds = computed(() => {
   if (!panelIsStreaming.value || !props.trace.startedAt) {
     return "";
@@ -230,16 +273,17 @@ const sourceGroups = computed<CitationSourceGroup[]>(() => {
   }
   return [...groups.values()];
 });
-const activeSourceGroup = computed(() => {
-  if (!props.selectedCitationId) {
-    return null;
-  }
+function sourceGroupForCitation(citationId?: string | null): CitationSourceGroup | null {
+  if (!citationId) return null;
   return (
     sourceGroups.value.find((group) =>
-      group.items.some((item) => item.citation_id === props.selectedCitationId),
+      group.items.some((item) => item.citation_id === citationId),
     ) ?? null
   );
-});
+}
+
+const activeSourceGroup = computed(() => sourceGroupForCitation(props.selectedCitationId));
+const highlightedSourceGroup = computed(() => sourceGroupForCitation(props.highlightCitationId));
 
 watch(
   () => [panelIsStreaming.value, props.trace.startedAt] as const,
@@ -343,7 +387,7 @@ function sourceMeta(item: CitationItem): string {
       </header>
       <div v-if="hasTrace" class="step-list">
         <div
-          v-for="step in steps"
+          v-for="step in layerSteps"
           :key="step.label"
           class="step-row"
           :class="{ done: step.done, active: step.active, failed: step.failed }"
@@ -351,7 +395,7 @@ function sourceMeta(item: CitationItem): string {
           <span class="step-icon">
             <AppIcon v-if="step.done" name="check" :size="13" />
             <AppIcon v-else-if="step.failed" name="x" :size="13" />
-            <i v-else-if="step.active" class="spinner" aria-hidden="true" />
+            <i v-else-if="step.active" class="pulse-dot" aria-hidden="true" />
             <i v-else class="wait-dot" aria-hidden="true" />
           </span>
           <span>{{ step.label }}</span>
@@ -392,12 +436,16 @@ function sourceMeta(item: CitationItem): string {
               {{ resourceSelection.selected_count }}
             </small>
           </header>
-          <div v-if="selectedResourceRows.length" class="resource-trace-list">
-            <div v-for="resource in selectedResourceRows" :key="resource.resource_id">
+          <TransitionGroup v-if="selectedResourceRows.length" name="resource-list" tag="div" class="resource-trace-list">
+            <div
+              v-for="(resource, index) in selectedResourceRows"
+              :key="resource.resource_id"
+              :style="{ '--resource-entry-index': index }"
+            >
               <span>{{ resource.name }}</span>
               <small :class="`resource-state--${resource.tone}`">{{ resource.state }}</small>
             </div>
-          </div>
+          </TransitionGroup>
           <p v-else>没有可用候选资源，本次不会扩大检索范围。</p>
         </div>
         <p v-if="badCaseHint" class="badcase-hint">{{ badCaseHint }}</p>
@@ -415,7 +463,10 @@ function sourceMeta(item: CitationItem): string {
           v-for="(group, index) in sourceGroups"
           :key="group.key"
           class="source-row"
-          :class="{ active: activeSourceGroup?.key === group.key }"
+          :class="{
+            active: activeSourceGroup?.key === group.key,
+            preview: highlightedSourceGroup?.key === group.key && activeSourceGroup?.key !== group.key,
+          }"
         >
           <span class="source-index">{{ index + 1 }}</span>
           <div>
@@ -659,13 +710,12 @@ function sourceMeta(item: CitationItem): string {
   box-shadow: 0 0 0 4px rgba(47, 109, 85, 0.1);
 }
 
-.spinner {
-  width: 12px;
-  height: 12px;
-  border: 2px solid rgba(47, 109, 85, 0.2);
-  border-top-color: #2f6d55;
+.pulse-dot {
+  width: 7px;
+  height: 7px;
   border-radius: 999px;
-  animation: retrieval-spin 0.75s linear infinite;
+  background: currentColor;
+  animation: stage-pulse 1.15s ease-in-out infinite;
 }
 
 .wait-dot {
@@ -676,9 +726,15 @@ function sourceMeta(item: CitationItem): string {
   opacity: 0.55;
 }
 
-@keyframes retrieval-spin {
-  to {
-    transform: rotate(360deg);
+@keyframes stage-pulse {
+  0%,
+  100% {
+    opacity: 0.46;
+    transform: scale(0.82);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1);
   }
 }
 
@@ -739,6 +795,23 @@ function sourceMeta(item: CitationItem): string {
   min-height: 27px;
   border-top: 1px solid rgba(47, 109, 85, 0.1);
   padding-top: 5px;
+}
+
+.resource-list-enter-active {
+  animation: resource-list-enter 150ms ease-out both;
+  animation-delay: calc(var(--resource-entry-index, 0) * 55ms);
+}
+
+@keyframes resource-list-enter {
+  from {
+    opacity: 0;
+    transform: translateY(3px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 .resource-trace-list span {
@@ -819,6 +892,11 @@ function sourceMeta(item: CitationItem): string {
 .source-row.active {
   border-color: rgba(47, 109, 85, 0.22);
   background: #f4faf7;
+}
+
+.source-row.preview {
+  border-color: rgba(47, 109, 85, 0.16);
+  background: rgba(237, 246, 241, 0.72);
 }
 
 .source-index {

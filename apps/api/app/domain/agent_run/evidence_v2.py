@@ -510,9 +510,9 @@ class GovernedEvidenceBundleV2(ContractModel):
     scope_grant_ref: ScopeGrantRef
     runtime_lineage_ref: RuntimeLineageRefV1
     directive_ref: AnalysisDirectiveRefV2
-    query_specs: tuple[
-        GovernedAnalyticsQuerySpecV1 | GovernedAnalyticsQuerySpecV2, ...
-    ] = Field(min_length=1)
+    query_specs: tuple[GovernedAnalyticsQuerySpecV1 | GovernedAnalyticsQuerySpecV2, ...] = Field(
+        min_length=1
+    )
     items: tuple[GovernedEvidenceItemV2, ...]
     requirement_coverage: tuple[RequirementCoverageV2, ...] = Field(min_length=1)
     built_at: datetime

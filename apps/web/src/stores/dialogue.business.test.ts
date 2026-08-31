@@ -62,6 +62,54 @@ describe("dialogue business result isolation", () => {
     expect(store.messagesBySession["business-s2"][1].business?.text).toBe("business-s2-result");
   });
 
+  it("keeps a background response on its source session and marks it unread", async () => {
+    let resolveTurn: ((value: BusinessMessagePayload) => void) | undefined;
+    let emitEvent: ((event: ChatEvent) => void) | undefined;
+    runBusinessTurn.mockImplementationOnce(
+      async (
+        _request: unknown,
+        options: { onChatEvent?: (event: ChatEvent) => void },
+      ) => {
+        emitEvent = options.onChatEvent;
+        return await new Promise<BusinessMessagePayload>((resolve) => {
+          resolveTurn = resolve;
+        });
+      },
+    );
+    const store = useDialogueStore();
+    store.selectSession("background-s1");
+
+    const pending = store.sendMessage("后台生成回答");
+    await Promise.resolve();
+    expect(store.selectSession("foreground-s2")).toBe(true);
+    expect(store.messages).toHaveLength(0);
+
+    emitEvent?.({
+      type: "start",
+      request_id: "background-request",
+      session_id: "background-s1",
+      timestamp: "2026-08-25T00:00:00Z",
+    });
+    expect(store.trace.requestId).toBe("");
+    expect(store.messagesBySession["background-s1"][1].traceSnapshot?.requestId).toBe(
+      "background-request",
+    );
+
+    resolveTurn?.(payload("background-s1"));
+    await pending;
+
+    expect(store.messages).toHaveLength(0);
+    expect(store.messagesBySession["background-s1"][1]).toMatchObject({
+      content: "background-s1-result",
+      status: "complete",
+    });
+    expect(store.unreadSessionIds).toContain("background-s1");
+
+    expect(store.selectSession("background-s1")).toBe(true);
+    expect(store.unreadSessionIds).not.toContain("background-s1");
+    expect(store.messages[1].content).toBe("background-s1-result");
+  });
+
   it("always releases the input lock after a failed result", async () => {
     runBusinessTurn.mockResolvedValueOnce({
       ...payload("s1"),
@@ -450,7 +498,10 @@ function authenticate(): void {
     timezone: "Asia/Shanghai",
     language: "zh-CN",
     role: "admin",
+    status: "ACTIVE",
     is_active: true,
+    status_changed_at: null,
+    status_changed_by: null,
     must_change_password: false,
     failed_login_count: 0,
     locked_until: null,

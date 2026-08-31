@@ -1,0 +1,32 @@
+const businessLabels: Record<string, string> = {
+  "metric.sales_order_count": "销售订单数",
+  "metric.sales_amount_total": "销售总额",
+  "metric.sales_actual_payable_total": "实际应付金额",
+  "metric.shipment_count": "物流运单数",
+  "metric.delivery_quantity_total": "实际出库吨数",
+  "metric.period_absolute_change": "绝对变化",
+  "metric.period_percent_change": "变化率",
+  "dimension.sales_month": "销售月份",
+  "dimension.shipment_leave_out_month": "出库月份",
+  "analysis.p0_monthly_sales": "月度销售分析",
+  "analysis.sales_order_count_by_month": "销售订单数月度趋势",
+  "analysis.sales_amount_total_by_month": "销售总额月度趋势",
+  "analysis.sales_actual_payable_total_by_month": "实际应付金额月度趋势",
+  "analysis.shipment_count_by_month": "物流运单数月度趋势",
+  "analysis.delivery_quantity_total_by_month": "实际出库吨数月度趋势",
+};
+
+const safeFallbacks: Record<string, string> = {
+  metric: "受治理指标",
+  dimension: "统计维度",
+  analysis: "月度趋势",
+};
+
+export function businessDisplayLabel(value: string | null | undefined, fallback: string): string {
+  const normalized = String(value ?? "").trim();
+  if (!normalized) return fallback;
+  const approved = businessLabels[normalized];
+  if (approved) return approved;
+  const namespace = normalized.match(/^(metric|dimension|analysis)\./)?.[1];
+  return namespace ? safeFallbacks[namespace] : normalized;
+}

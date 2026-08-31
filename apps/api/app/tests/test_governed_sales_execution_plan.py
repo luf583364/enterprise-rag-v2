@@ -4,7 +4,11 @@ from datetime import date, datetime
 
 import pytest
 
-from app.application.analysis_directive_service import AnalysisDirectiveService
+from app.application.analysis_directive_service import (
+    AnalysisDirectiveBuildResultV2,
+    _v2_decision_id,
+    _v2_directive_id,
+)
 from app.application.governed_monthly_sales_execution import (
     compile_governed_monthly_sales_execution,
 )
@@ -15,6 +19,15 @@ from app.application.governed_sales_execution_plan import (
     route_time_scope_to_execution_bounds,
 )
 from app.domain.agent_run.governed_analytics_policy import P0_SALES_METRIC_IDS
+from app.domain.analytics.metric_registry import governed_metric_by_id
+from app.domain.query_routing.analysis_directive_v2 import (
+    AnalysisDirectiveDecisionV2,
+    AnalysisDirectiveV2,
+    DimensionRefV2,
+    MetricRefV2,
+    StatusPolicyRefV1,
+    TimeRoleRefV2,
+)
 from app.domain.db.catalog import (
     P0_SALES_MONTHLY_QUERY_ID,
     build_p0_sales_analytics_catalog,
@@ -48,6 +61,9 @@ def _route_plan(execution_input, *, time_scope: str = "2022-06-01/2022-07-31"):
     return base.model_copy(
         update={
             "request_ref": request_ref,
+            "query_resolution": base.query_resolution.model_copy(
+                update={"effective_query": "2025年1月销售订单数"}
+            ),
             "goals": (goal,),
             "scope": scope,
         }
@@ -57,7 +73,7 @@ def _route_plan(execution_input, *, time_scope: str = "2022-06-01/2022-07-31"):
 def _values():
     base = _compiled()
     route_plan = _route_plan(base)
-    sidecar = AnalysisDirectiveService().build_v2(route_plan)
+    sidecar = _legacy_p0_sidecar(route_plan)
     assert sidecar.directive is not None
     catalog = build_p0_sales_analytics_catalog(
         profile=base.data_profile,
@@ -79,6 +95,53 @@ def _values():
         period_end_exclusive=date(2022, 8, 1),
     )
     return route_plan, sidecar, catalog, execution_input
+
+
+def _legacy_p0_sidecar(route_plan) -> AnalysisDirectiveBuildResultV2:
+    """Keep the superseded six-metric compiler tests off the current LF builder."""
+
+    directive = AnalysisDirectiveV2(
+        directive_id=_v2_directive_id(route_plan),
+        analysis_kind="descriptive_analysis",
+        resolved_query=route_plan.query_resolution.effective_query,
+        goal_refs=(route_plan.goals[0].goal_id,),
+        subject_refs=("sales_order",),
+        metric_refs=tuple(
+            MetricRefV2(
+                metric_id=metric_id,
+                definition_version=governed_metric_by_id(metric_id).definition_version,
+            )
+            for metric_id in P0_SALES_METRIC_IDS
+        ),
+        dimension_refs=(DimensionRefV2(dimension_id="sales_month", definition_version="v1"),),
+        time_scope=route_plan.scope.scope_intent.time_scope,
+        time_role_ref=TimeRoleRefV2(
+            time_role_id="sales_order_period",
+            definition_version="v1",
+        ),
+        filter_policy_refs=(
+            StatusPolicyRefV1(
+                status_policy_id="sales_order_metric_validity",
+                definition_version="v1",
+            ),
+            StatusPolicyRefV1(
+                status_policy_id="locked_sales_order_only",
+                definition_version="v1",
+            ),
+        ),
+        semantic_registry_version="sales-logistics-semantics.v1",
+        requested_output_shapes=("answer", "table"),
+        reason_codes=("LEGACY_P0_TEST_FIXTURE",),
+    )
+    decision = AnalysisDirectiveDecisionV2(
+        decision_id=_v2_decision_id(route_plan, directive),
+        route_plan_id=route_plan.route_plan_id,
+        route_plan_revision=route_plan.revision,
+        outcome="ready",
+        directive_ref=directive.to_ref(),
+        reason_codes=("LEGACY_P0_TEST_FIXTURE",),
+    )
+    return AnalysisDirectiveBuildResultV2(decision=decision, directive=directive)
 
 
 def test_compiler_emits_one_closed_node_six_metric_requirements_and_catalog_budget() -> None:
@@ -172,7 +235,7 @@ def test_compiler_rejects_wrong_anchor_parameter_range_and_datetime_anchor() -> 
         )
 
     mismatched_route = _route_plan(execution_input, time_scope="2022-07-01/2022-07-31")
-    mismatched_sidecar = AnalysisDirectiveService().build_v2(mismatched_route)
+    mismatched_sidecar = _legacy_p0_sidecar(mismatched_route)
     mismatched_input = compile_governed_monthly_sales_execution(
         execution_input_id="execution-input:mismatched-time",
         catalog=catalog,

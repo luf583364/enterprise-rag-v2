@@ -50,14 +50,16 @@ class IngestionIndexPublisher:
             collection=collection,
             kb_id=kb_id,
             file_id=file_id,
-            old_records=self._vector_store.list_by_file(collection, file_id),
+            old_records=self._vector_store.list_by_file(collection, file_id, kb_id=kb_id),
             old_facts=[fact for fact in self._table_fact_repo.all(kb_id) if fact.file_id == file_id]
             if publish_facts
             else [],
             facts_published=publish_facts,
             _publisher=self,
         )
-        self._vector_store.replace_by_file(collection, file_id, prepared_records)
+        self._vector_store.replace_by_file(
+            collection, file_id, prepared_records, kb_id=kb_id
+        )
         try:
             if publish_facts:
                 self._replace_facts(file_id=file_id, facts=facts)
@@ -85,8 +87,8 @@ class IngestionIndexPublisher:
         self._replace_kb_facts(backup)
         return backup
 
-    def cleanup(self, *, collection: str, file_id: str) -> None:
-        self._vector_store.replace_by_file(collection, file_id, [])
+    def cleanup(self, *, collection: str, file_id: str, kb_id: str | None = None) -> None:
+        self._vector_store.replace_by_file(collection, file_id, [], kb_id=kb_id)
         self._table_fact_repo.delete_by_file(file_id)
 
     def _replace_facts(self, *, file_id: str, facts: list[TableFact]) -> None:
@@ -100,6 +102,7 @@ class IngestionIndexPublisher:
                 backup.collection,
                 backup.file_id,
                 backup.old_records,
+                kb_id=backup.kb_id,
             )
         except Exception as exc:
             vector_error = exc

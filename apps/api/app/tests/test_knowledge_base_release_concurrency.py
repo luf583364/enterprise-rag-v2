@@ -27,7 +27,9 @@ from app.infrastructure.persistence.tables import (
     KnowledgeBaseActivationEventRow,
     KnowledgeBaseRow,
     OutboxRow,
+    RoleRow,
     UserRow,
+    UserRoleAssignmentRow,
 )
 from app.tests.test_sqlite_knowledge_base_version_store import _add_lineage, _lineage
 
@@ -107,6 +109,21 @@ def test_two_concurrent_initial_activations_have_exactly_one_winner(
                 created_at=_NOW,
                 expires_at=_NOW.replace(hour=2),
                 last_seen_at=_NOW,
+            )
+        )
+        admin_role = session.scalar(select(RoleRow).where(RoleRow.role_key == "admin"))
+        assert admin_role is not None
+        session.add(
+            UserRoleAssignmentRow(
+                assignment_id="assignment-admin-role",
+                user_id="admin-1",
+                role_id=admin_role.role_id,
+                valid_from=None,
+                valid_until=None,
+                assigned_by="system",
+                assign_reason="concurrency test formal assignment",
+                created_at=_NOW,
+                updated_at=_NOW,
             )
         )
     start = Event()

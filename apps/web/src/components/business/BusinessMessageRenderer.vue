@@ -67,7 +67,7 @@ const showStatusCard = computed(() =>
         :columns="payload.lookup.columns"
         :rows="payload.lookup.rows"
         :progressive="payload.lookup.presentation?.progressive_reveal ?? false"
-        :row-batch-size="payload.lookup.presentation?.row_batch_size ?? 1"
+        :row-batch-size="payload.lookup.presentation?.row_batch_size ?? 4"
       />
       <p class="business-message__meta">
         {{ payload.lookup.rows.length }} 条结果 ·

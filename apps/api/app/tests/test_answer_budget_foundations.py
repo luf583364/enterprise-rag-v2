@@ -1,13 +1,17 @@
 import asyncio
+from dataclasses import replace
 from pathlib import Path
 
 from fastapi.testclient import TestClient
 
+from app.api.auth import resolve_role
+from app.api.chat import resolve_chat_memory_principal
 from app.application.answer_service import AnswerService, AnswerStream
 from app.application.chat_service import run_chat_stream
 from app.application.container import Container, get_container
 from app.core.flags import require_flag
 from app.domain.db.models import DbResultDTO
+from app.domain.identity.models import UserRole
 from app.domain.observability.models import QueryLogRecord
 from app.domain.query.classifier import classify_query
 from app.domain.retrieval.evidence import EvidenceItem, EvidencePack
@@ -21,6 +25,7 @@ from app.schemas.events import (
     ErrorEvent,
     RouteEvent,
 )
+from app.tests._report_export_fixtures import report_principal
 
 _QUERY_LOG_BUDGET_FIELDS = {
     "semantic_query_type": "",
@@ -76,6 +81,12 @@ def test_chat_api_persists_semantic_query_type_from_classifier(tmp_path: Path) -
     container.observability_sink = sink
     app.dependency_overrides[require_flag("chat_api")] = lambda: None
     app.dependency_overrides[get_container] = lambda: container
+    principal = replace(
+        report_principal("answer-budget", UserRole.ADMIN),
+        credential_kind="legacy_api_key",
+    )
+    app.dependency_overrides[resolve_role] = lambda: "system"
+    app.dependency_overrides[resolve_chat_memory_principal] = lambda: principal
 
     try:
         response = client.post("/api/chat", json={"message": query, "stream": False})

@@ -4,6 +4,7 @@ import yaml
 
 from app.core import app_config
 from app.core.app_config import get_app_config, load_app_config
+from app.core.config import FeatureFlags
 from app.tests._configuration_surface_fixtures import application_config_surfaces
 
 _QUERY_POLICY_KEYS = {
@@ -126,3 +127,26 @@ def test_example_and_local_query_policy_keys_match() -> None:
         assert set(document["query_policy"]) == _QUERY_POLICY_KEYS
         for block in ("context", "generation", "working_memory", "query_policy", "answer_strategy"):
             assert document[block] == documents[0][block]
+
+
+def test_resource_authorization_v2_flag_defaults_off_and_configuration_surfaces_match(
+    monkeypatch,
+) -> None:
+    root = Path(__file__).resolve().parents[4]
+    monkeypatch.delenv("FF_V2_RESOURCE_AUTHORIZATION_V2", raising=False)
+    monkeypatch.delenv("FF_V2_RESOURCE_AUTHORIZATION_RUNTIME_MODE", raising=False)
+    assert FeatureFlags(_env_file=None).resource_authorization_v2 is False
+    monkeypatch.setenv("FF_V2_RESOURCE_AUTHORIZATION_V2", "true")
+    assert FeatureFlags(_env_file=None).resource_authorization_v2 is True
+
+    assert "FF_V2_RESOURCE_AUTHORIZATION_V2=false" in (root / ".env.example").read_text(
+        encoding="utf-8"
+    )
+    example = yaml.safe_load(
+        (root / "apps/api/config/application.example.yaml").read_text(encoding="utf-8")
+    )
+    local = yaml.safe_load(
+        (root / "apps/api/config/application.local.yaml").read_text(encoding="utf-8")
+    )
+    assert example["feature_flags"]["resource_authorization_v2"] is False
+    assert local["feature_flags"]["resource_authorization_v2"] is True

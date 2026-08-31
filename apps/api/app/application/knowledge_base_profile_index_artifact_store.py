@@ -72,7 +72,7 @@ class FileSystemProfileIndexArtifactStore:
         profiles: tuple[KnowledgeBaseProfileVersion, ...],
         semantic_records: tuple[ProfileIndexSemanticRecord, ...] | None = None,
     ) -> PublishedProfileIndexArtifact:
-        artifact_id = _safe_id(profile_index_version_id)
+        artifact_id = _safe_artifact_id(profile_index_version_id)
         if (
             not isinstance(embedding_fingerprint, str)
             or not embedding_fingerprint.strip()
@@ -153,7 +153,7 @@ class FileSystemProfileIndexArtifactStore:
         *,
         profile_index_version_id: str,
     ) -> tuple[PublishedProfileIndexArtifact, tuple[ProfileIndexSemanticRecord, ...] | None]:
-        artifact_id = _safe_id(profile_index_version_id)
+        artifact_id = _safe_artifact_id(profile_index_version_id)
         path = self._artifact_path(artifact_id)
         payload = _read_payload(path)
         schema_version = payload.get("schema_version")
@@ -218,9 +218,21 @@ class FileSystemProfileIndexArtifactStore:
         return candidate
 
 
-def _safe_id(value: object) -> str:
+def _safe_artifact_id(value: object) -> str:
     if not isinstance(value, str) or _SAFE_ID.fullmatch(value) is None:
         raise ProfileIndexArtifactError("PROFILE_INDEX_ARTIFACT_ID_INVALID")
+    return value
+
+
+def _opaque_contract_id(value: object) -> str:
+    """Validate an embedded contract ID without treating it as a path segment."""
+
+    if (
+        not isinstance(value, str)
+        or not 1 <= len(value) <= 256
+        or value != value.strip()
+    ):
+        raise ProfileIndexArtifactError("PROFILE_INDEX_ARTIFACT_INVALID")
     return value
 
 
@@ -231,11 +243,8 @@ def _member(value: object) -> ProfileIndexArtifactMember:
         "profile_hash",
     }:
         raise ProfileIndexArtifactError("PROFILE_INDEX_ARTIFACT_INVALID")
-    try:
-        kb_id = _safe_id(value["kb_id"])
-        profile_version_id = _safe_id(value["profile_version_id"])
-    except ProfileIndexArtifactError as exc:
-        raise ProfileIndexArtifactError("PROFILE_INDEX_ARTIFACT_INVALID") from exc
+    kb_id = _opaque_contract_id(value["kb_id"])
+    profile_version_id = _opaque_contract_id(value["profile_version_id"])
     profile_hash = value["profile_hash"]
     if not isinstance(profile_hash, str) or _SHA256.fullmatch(profile_hash) is None:
         raise ProfileIndexArtifactError("PROFILE_INDEX_ARTIFACT_INVALID")
@@ -253,11 +262,8 @@ def _validate_members(members: tuple[ProfileIndexArtifactMember, ...]) -> None:
     if keys != tuple(sorted(set(keys))):
         raise ProfileIndexArtifactError("PROFILE_INDEX_ARTIFACT_INVALID")
     for member in members:
-        try:
-            _safe_id(member.kb_id)
-            _safe_id(member.profile_version_id)
-        except ProfileIndexArtifactError as exc:
-            raise ProfileIndexArtifactError("PROFILE_INDEX_ARTIFACT_INVALID") from exc
+        _opaque_contract_id(member.kb_id)
+        _opaque_contract_id(member.profile_version_id)
         if _SHA256.fullmatch(member.profile_hash) is None:
             raise ProfileIndexArtifactError("PROFILE_INDEX_ARTIFACT_INVALID")
 

@@ -549,6 +549,7 @@ function formatDateParts(date: Date, timeZone: string): string {
               class="switch-btn"
               type="button"
               role="switch"
+              aria-label="SSE 流式输出"
               :aria-checked="preferences.streaming_output"
               :disabled="savingPreference !== ''"
               @click="savePreference('streaming_output', !preferences.streaming_output)"
@@ -962,6 +963,7 @@ select {
 }
 
 .switch {
+  display: block;
   position: relative;
   flex: none;
   width: 34px;

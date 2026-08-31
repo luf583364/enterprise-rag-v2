@@ -34,6 +34,16 @@ describe("Unified dialogue entry boundaries", () => {
     expect(source).toContain("<template #controls>");
     expect(source).toContain("DialogueWorkspaceSettings");
     expect(source).toContain(':busy="dialogue.isStreaming"');
+    expect(source).toContain("sessions.selectSession(sessionId, attachmentUploadBusy.value)");
+    expect(source).toContain(':unread-session-ids="dialogue.unreadSessionIds"');
+    expect(source).toContain("show-conversation-navigator");
+    expect(source).toContain('<Transition name="session-workspace" mode="out-in">');
+    expect(source).toContain(':key="sessions.activeDialogueSessionId"');
+    expect(source).toContain("transition: opacity 160ms ease");
+    expect(source).not.toContain("dialogue-workspace-head");
+    expect(source).not.toContain("DHE WORKSPACE");
+    expect(source).not.toContain("统一理解与受控执行");
+    expect(source).not.toContain("sessions.selectSession(sessionId, dialogue.isStreaming)");
     expect(source).not.toContain("listKnowledgeBases");
     expect(source).not.toContain("dialogue.resourceScopeMode");
     expect(source).not.toContain("dialogue.resourceIds");
@@ -57,4 +67,5 @@ describe("Unified dialogue entry boundaries", () => {
     expect(source).toContain("function openProcessing");
     expect(source).not.toContain("AnalysisContextPanel");
   });
+
 });

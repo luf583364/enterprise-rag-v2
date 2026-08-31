@@ -1176,8 +1176,7 @@ FLOW_CREATED_AT_V1 = TimeRoleDefinitionV1(
     source_entity="logistics_shipment",
     logical_source_field=_field("logistics_shipment", "flow_created_at"),
     applicable_metric_refs=tuple(
-        _metric(item)
-        for item in ("shipment_delivered_count", "shipment_delivery_rate")
+        _metric(item) for item in ("shipment_delivered_count", "shipment_delivery_rate")
     ),
     semantic_kind="flow_created_at",
     availability="production_ready",

@@ -4,6 +4,29 @@ All notable changes to this project are documented here. Format loosely follows
 [Keep a Changelog](https://keepachangelog.com/); versioning follows
 [SemVer](https://semver.org/) (pre-1.0: breaking changes may land on any minor bump).
 
+## [0.4.0] — 2026-08-31
+
+Development release that consolidates the governed analytics work and the
+authorization / knowledge-base hardening work for continued verification.
+
+### Governed analytics and delivery
+- Completed the sales-and-logistics analytics contracts, source bindings,
+  execution, evidence, analysis, delivery, and ordinary-chat integration.
+- Added reproducible read-only data observations, governed metric vocabulary,
+  profile-driven quality gates, versioned artifacts, and delivery receipts.
+
+### Authorization and knowledge-base hardening
+- Added formal RBAC, department membership, resource authorization, effective
+  access explanation, API-boundary capability checks, access review, and
+  guarded legacy adapters.
+- Added knowledge-base isolation, readable-catalog controls, profile drafting,
+  release lifecycle work, related administration views, API contracts, tests,
+  and operational documentation.
+
+### Release note
+- This is a development release. Resource-authorization enforcement remains
+  subject to the documented P0/P1 security remediation and human cutover gate.
+
 ## [0.3.0] — 2026-08-20
 
 Major governed-runtime and knowledge-base release. This version makes

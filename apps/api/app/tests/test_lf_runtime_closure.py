@@ -3,6 +3,7 @@ from __future__ import annotations
 from contextlib import contextmanager
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -22,6 +23,7 @@ from app.application.lf_acceptance_publication import (
     build_lf_logistics_data_profile,
     build_lf_sales_data_profile,
 )
+from app.application.governed_analytics_chat_primary import _same_source_closure
 from app.application.lf_runtime_closure import (
     ExactLfRuntimeClosureProvider,
     LF_LOGISTICS_BINDING_REF,
@@ -317,13 +319,32 @@ def test_provider_loads_exact_filesystem_closure_and_preflights_once(
     assert tuple(item.artifact_id for item in first.field_policy_refs) == (
         "field-policy:analyst-smoke-v1",
     )
-    assert first.row_policy_refs[0].artifact_schema_version == (
-        "row-policy.lf-aggregate.v1"
-    )
-    assert first.field_policy_refs[0].artifact_schema_version == (
-        "field-policy.lf-aggregate.v1"
-    )
+    assert first.row_policy_refs[0].artifact_schema_version == ("row-policy.lf-aggregate.v1")
+    assert first.field_policy_refs[0].artifact_schema_version == ("field-policy.lf-aggregate.v1")
     assert calls == [source_id]
+
+
+def test_fixed_report_source_closure_comparison_allows_distinct_query_ids() -> None:
+    shared = {
+        "source_id": LF_SALES_SOURCE_ID,
+        "data_profile": object(),
+        "source_binding": object(),
+        "data_quality_gate": object(),
+        "schema_fingerprint": "schema-hash",
+        "row_policy_refs": ("row-policy",),
+        "field_policy_refs": ("field-policy",),
+    }
+    count = SimpleNamespace(query_id="sales_order_count_by_month", **shared)
+    amount = SimpleNamespace(query_id="sales_amount_total_by_month", **shared)
+
+    assert _same_source_closure(count, amount)
+    assert not _same_source_closure(
+        count,
+        SimpleNamespace(
+            query_id="sales_amount_total_by_month",
+            **{**shared, "schema_fingerprint": "drifted-schema-hash"},
+        ),
+    )
 
 
 def test_scope_failure_happens_before_registry_or_oracle(
@@ -363,12 +384,8 @@ def test_preflight_drift_and_read_failure_are_cached_fail_closed(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
 ) -> None:
-    exact, _, _, _, rows = _install_test_policy(
-        monkeypatch, tmp_path, source_id=LF_SALES_SOURCE_ID
-    )
-    drifted = rows + (
-        ("DISSUSER", "LF_CESHI", "UNEXPECTED", "NUMBER", "Y", 3, 0, 10, 0),
-    )
+    exact, _, _, _, rows = _install_test_policy(monkeypatch, tmp_path, source_id=LF_SALES_SOURCE_ID)
+    drifted = rows + (("DISSUSER", "LF_CESHI", "UNEXPECTED", "NUMBER", "Y", 3, 0, 10, 0),)
     calls: list[str] = []
 
     @contextmanager
@@ -376,9 +393,7 @@ def test_preflight_drift_and_read_failure_are_cached_fail_closed(
         calls.append(source_id)
         yield _Connection(drifted)
 
-    preflight = LfOracleSchemaFingerprintPreflight(
-        readonly_connection_for_source=drift_connection
-    )
+    preflight = LfOracleSchemaFingerprintPreflight(readonly_connection_for_source=drift_connection)
     for _ in range(2):
         with pytest.raises(LfRuntimeClosureError) as drift:
             preflight.verify(request_id="request-1", source_id=exact.source_id)
@@ -393,9 +408,7 @@ def test_preflight_drift_and_read_failure_are_cached_fail_closed(
         raise PermissionError("dictionary access denied")
         yield  # pragma: no cover
 
-    failed = LfOracleSchemaFingerprintPreflight(
-        readonly_connection_for_source=failed_connection
-    )
+    failed = LfOracleSchemaFingerprintPreflight(readonly_connection_for_source=failed_connection)
     for _ in range(2):
         with pytest.raises(LfRuntimeClosureError) as unavailable:
             failed.verify(request_id="request-2", source_id=exact.source_id)
@@ -446,9 +459,7 @@ def test_policy_refs_are_deterministic_and_unknown_grant_ids_fail_closed() -> No
     assert all(item.revision == 1 for refs in first for item in refs)
     assert all(len(item.artifact_hash) == 64 for refs in first for item in refs)
 
-    unknown = grant.model_copy(
-        update={"row_policy_refs": ("row-policy:unpublished-lf",)}
-    )
+    unknown = grant.model_copy(update={"row_policy_refs": ("row-policy:unpublished-lf",)})
     with pytest.raises(LfRuntimeClosureError) as failure:
         resolve_lf_policy_refs(grant=unknown, source_id=LF_SALES_SOURCE_ID)
     assert failure.value.code == "LF_RUNTIME_SCOPE_INVALID"

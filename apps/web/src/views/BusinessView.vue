@@ -158,7 +158,7 @@ onBeforeUnmount(() => {
   --console-danger-soft: var(--c-danger-soft);
   --console-purple: #78628f;
   --console-purple-soft: #f0ebf5;
-  min-height: 100vh;
+  min-height: 100%;
   background: linear-gradient(180deg, rgba(47, 109, 85, 0.05), transparent 260px), var(--c-bg);
   padding-bottom: 154px;
 }

@@ -30,11 +30,11 @@ function actionIcon(action: DeliveryActionV1) {
   <section v-if="artifact" class="artifact-block" :aria-labelledby="`${block.block_id}-title`">
     <span class="artifact-mark"><FileText :size="20" /></span>
     <div>
-      <p>受治理报告制品</p>
+      <p>已冻结正式报告</p>
       <h2 :id="`${block.block_id}-title`">{{ artifact.title }}</h2>
-      <small>状态：{{ artifact.status }} · 打开方式：{{ artifact.open_mode }}</small>
+      <small>{{ artifact.status === "ready" ? "可预览并下载" : "正在准备" }}</small>
     </div>
-    <ShieldCheck :size="18" class="shield" aria-label="制品引用已受治理" />
+    <ShieldCheck :size="18" class="shield" aria-label="报告已冻结" />
   </section>
 
   <section v-else-if="actions" class="actions-block" :aria-labelledby="`${block.block_id}-title`">

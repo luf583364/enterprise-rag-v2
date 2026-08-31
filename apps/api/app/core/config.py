@@ -9,7 +9,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Literal
 
-from pydantic import AliasChoices, Field, SecretStr
+from pydantic import AliasChoices, Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 # repo root = enterprise-rag-v2/ (this file is apps/api/app/core/config.py)
@@ -71,10 +71,18 @@ class FeatureFlags(BaseSettings):
     # requires SQLite at the current schema head and only records governed
     # control-plane metadata; disabling it restores the legacy write path.
     knowledge_base_release_pipeline: bool = False
+    # Human-review-only first-release profile suggestion. It requires the
+    # immutable release pipeline and reads only candidate-manifest documents;
+    # off restores the original blank manual profile form.
+    knowledge_base_profile_autodraft: bool = False
     # Request-local KB Release snapshot pinning. It requires the immutable
     # release pipeline and governed Query Routing/Scope/Resource seams; off
     # keeps the existing active-index resolution and legacy fallback path.
     knowledge_base_snapshot_pinning: bool = False
+    # Current-user read-only KB catalog. It requires Resource Authorization V2
+    # and immutable Releases, intersects read/query capabilities with QUERY
+    # Grants, and exposes only Active Release metadata. Off removes this route.
+    knowledge_base_read_view: bool = False
     # Authorized Profile semantic routing. It requires release snapshots and
     # the existing authorized resource seam; off preserves lexical selection.
     knowledge_base_semantic_routing_v1: bool = False
@@ -116,6 +124,10 @@ class FeatureFlags(BaseSettings):
     # source cutoff, while knowledge documents use the request timestamp in
     # the declared user timezone. Neither path reads an unbound server clock.
     relative_time_v1: bool = False
+    # Deterministic replies to narrow current-date/time questions. It reads
+    # only QueryEnvelope.received_at and the declared timezone, never customer
+    # data, knowledge bases, or model output; off restores ordinary chat.
+    current_time_direct_answer_v1: bool = False
     observability: bool = False
     # QR-04 typed parent-child lineage. Requires the observability sink; it
     # records only bounded schema/hash/ref/count/reason/status/duration fields.
@@ -145,6 +157,15 @@ class FeatureFlags(BaseSettings):
     # QR-08 request-scoped authorization intersection. It may only narrow
     # Goals/resources and cannot bypass role, source, row or field policies.
     authorized_scope_grant: bool = False
+    # Shadow-only Resource Authorization V2 management/diagnostics. It reads
+    # canonical identity and the existing KB grant authority, never changes
+    # normal chat, ScopeGrant, release selection, or owner/shared behavior.
+    resource_authorization_v2: bool = False
+    # Batch 5 runtime truth selector. This is deliberately independent from
+    # resource_authorization_v2: the latter enables the V2 control-plane,
+    # while this value selects legacy, sidecar shadow, or fail-closed enforce
+    # behavior for ordinary USER_QUERY authorization.
+    resource_authorization_runtime_mode: Literal["legacy", "shadow", "enforce"] = "legacy"
     # Admit active logical knowledge bases into the governed source catalog.
     # Existing role/request intersections still authorize every request; off
     # restores the static AgentRun YAML registry exactly.
@@ -188,6 +209,43 @@ class FeatureFlags(BaseSettings):
     # closed instead of falling back to demonstration data.
     kb_runtime_console: bool = False
     report_pdf: bool = False
+
+    @model_validator(mode="after")
+    def validate_resource_authorization_runtime_mode(self) -> "FeatureFlags":
+        """Reject V2 runtime modes unless the V2 control plane is enabled.
+
+        A malformed or contradictory deployment must not silently fall back to
+        legacy authorization, especially for ``enforce``.  Pydantic Settings
+        invokes this during application configuration load, before runtime
+        dependency construction.
+        """
+
+        if (
+            self.resource_authorization_runtime_mode != "legacy"
+            and not self.resource_authorization_v2
+        ):
+            raise ValueError(
+                "FF_V2_RESOURCE_AUTHORIZATION_RUNTIME_MODE="
+                f"{self.resource_authorization_runtime_mode} requires "
+                "FF_V2_RESOURCE_AUTHORIZATION_V2=true"
+            )
+        if self.knowledge_base_read_view:
+            missing = tuple(
+                name
+                for name, enabled in (
+                    ("FF_V2_RESOURCE_AUTHORIZATION_V2", self.resource_authorization_v2),
+                    (
+                        "FF_V2_KNOWLEDGE_BASE_RELEASE_PIPELINE",
+                        self.knowledge_base_release_pipeline,
+                    ),
+                )
+                if not enabled
+            )
+            if missing:
+                raise ValueError(
+                    "FF_V2_KNOWLEDGE_BASE_READ_VIEW=true requires " + ",".join(missing)
+                )
+        return self
 
 
 class Settings(BaseSettings):

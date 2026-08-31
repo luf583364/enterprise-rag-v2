@@ -1,87 +1,84 @@
-# 销售物流分析 DA-0～DA-9 当前执行状态
+# Sales & Logistics Analytics V1 执行状态
 
-状态日期：2026-08-24
+状态日期：2026-08-25
 
-代码基线：`0a58194`（`codex/da2-sales-logistics-contracts`）
+当前结论：`Sales & Logistics Analytics V1 = COMPLETED`。
 
-用途：记录附件执行计划的当前完成证据、真实运行状态和人工门禁。本文是 DA-0
-基线矩阵的增量状态页，不替代业务口径、五层 ADR、API 合同或最终 DA-9 测试报告。
+V1 已完成五项批准指标、月度趋势、两个完整自然月同口径比较，以及固定销售月报的普通 Chat 生成、`ReportSnapshotV3` 持久化、HTML 预览和 PDF/XLSX/CSV 下载。销售物流双源并列报告不再阻塞 V1，状态固定为 `DEFERRED_MULTI_SOURCE_CONTRACT`。
 
-## 判定规则
+## CURRENT_PRIMARY
 
-- `COMPLETE`：该 DA 的附件要求已有当前文件、提交和定向验证证据。
-- `PARTIAL`：已有可复用合同或实现，但尚不能满足该 DA 的完整业务能力与运行验收。
-- `OWNER_GATE`：下一步会改变业务语义、跨层版本或真实切流，必须由 Owner 明确接受。
-- `NOT_STARTED`：按附件顺序尚未进入，不得用窄测试或代码符号存在代替完成。
+| 能力 | 状态 | 正式来源 |
+|---|---|---|
+| 销售订单数 | `CURRENT_PRIMARY` | `sales_lf_2024_2025` |
+| 销售总额 | `CURRENT_PRIMARY` | `sales_lf_2024_2025` |
+| 实际应付金额 | `CURRENT_PRIMARY` | `sales_lf_2024_2025` |
+| 物流运单数 | `CURRENT_PRIMARY` | `logistics_lf_2024_2025` |
+| 实际出库吨数 | `CURRENT_PRIMARY` | `logistics_lf_2024_2025` |
+| 销售、物流月度趋势 | `CURRENT_PRIMARY` | 对应 LF 来源和批准月份维度 |
+| 两个完整自然月同口径比较 | `CURRENT_PRIMARY` | 同来源、同指标、同状态桶；内部变化率 4 位，普通展示 2 位 |
+| 固定销售月报 `sales_monthly_v1` | `CURRENT_PRIMARY` | 单一销售来源、三个既有单指标节点 |
 
-本地 feature flag 为 `true`、类或 DTO 已存在、单层测试通过，都不能单独证明 Primary
-可用。Primary 必须由真实 Chat/Container 入口运行同一条五层链，并保留精确授权、数据
-画像、SourceBinding、质量门、Evidence、Analysis 和 Delivery 闭包。
+普通页面只显示安全业务名称和限制说明，不显示内部 limitation code、Citation/Evidence ID、Trace、Artifact/Query hash、`metric_id`、`source_id` 或 Oracle 物理表。管理员 Trace 继续保留完整技术 lineage。
 
-## 当前状态矩阵
+## 固定销售月报执行闭环
 
-| 阶段 | 状态 | 已有权威证据 | 尚未满足的附件要求 |
-|---|---|---|---|
-| DA-0 当前链审计 | `COMPLETE` | `docs/analytics/current_implementation_matrix.md`；`c87f98f` | 该文档是 DA-0 时间点基线，后续状态以本文和实际代码为准。 |
-| DA-1 粒度/字段审计 | `COMPLETE` | `docs/analytics/sales_logistics_data_grain_audit.md`；`55a957d`、`25868ab` | 无 Oracle DDL/DML；后续画像必须继续按 exact revision 使用。 |
-| DA-2 规范模型 | `PARTIAL` | `8b88036`、`bcdacd6`、`cc7baba`；空粒度 fail-closed 修复 `b73fc82`；SalesOrderItem 候选只读画像 `0a58194`；四实体合同、质量规则与模板 | 四实体合同已建立，SalesOrderItem 已有固定 aggregate observation，但尚未发布 runtime Profile/Binding/Gate；LogisticsShipment、OrderShipmentBridge 也尚无完整发布、逻辑查询和真实行数等价验收。无 allocation 时仍禁止把运单吨数复制到订单/商品。 |
-| DA-3 Oracle Connector/权限 | `PARTIAL`（Connector/Execution boundary complete） | `349ca63`、`f4b1cd2`、`89b00c5`；只读事务、固定 Query Catalog、ScopeGrant/Profile/Binding/row/field policy 闭包 | Chat 开启时目前只会 fail closed；尚无 governed primary runner 真实执行。Entity Registry admin/filter 的运行装配仍是 `DenyAllEntityRegistryFields`；已有 P0 销售客户字段目录尚未接入，其他附件字段也未全部获得 exact mapping。 |
-| DA-4 指标/维度 | 治理注册 `COMPLETE`；业务可执行性 `PARTIAL` | `7db3dde`；32 metrics、20 dimensions、alias/availability/unit/status/grain closure | `disabled`/`pending_owner_confirmation` 仅完成注册，不等于指标可执行；附件要求的完整分析能力仍未闭环。 |
-| DA-5 五层 Primary | `PARTIAL` + `OWNER_GATE` | `21cd3fe` 之后的销售月度首切片提交；exact runtime selection `24748bf`；Chat interlock `3c963b0`、`6980cad`；backend-only V2/V3 API 合同文档 `0714298` | Chat/Container 尚未执行 governed runner；durable persist/emit/completed 等待 DA-5X2；附件要求的销量、均价、Top 客户/产品、同比/环比尚未全部进入 Primary。 |
-| DA-6 比较/贡献 | `OWNER_GATE` | DA-6A Proposed ADR `02d6631` | 尚无可运行 PeriodComparison；Top/Bottom、贡献/拖累、ShareChange、新增/流失、PriceVolumeMix、Drilldown 均未实现。接受 DA-6A 也只批准两个完整月份的同指标比较，不代表完整 DA-6 完成。 |
-| DA-7 销售物流联动 | `PARTIAL` + `OWNER_GATE` | 物流语义/profile/catalog：`9f22f05`、`ed0bf5a`、`49ce1ef`；安全回归 `b4a4cf3`；DA-7B Proposed ADR `cf9f8b3` | 物流月度吨数尚未接五层；1900 日期未分类；SALE_COUNT 与 tonne 单位未确认，履约率、未履约量和销售配送差异必须保持禁用；无正式分摊规则。 |
-| DA-8 报表/图表 | `OWNER_GATE` | ReportSnapshotV3 Proposed ADR `9db801c`；现有 V1/V2 snapshot/render/export 基础 | 尚无三类正式模板、V3 provenance projection、受控 ChartSpec 业务接线和同一治理快照四格式验收；持久化批次还受 `0029` 未落定阻断。 |
-| DA-9 统一验收 | `NOT_STARTED` | 仅有既有局部回归模式，不构成 DA-9 | 必须等待 DA-0～DA-8 完成后新增 30～50 条真实问题并统一运行后端、前端、构建、静态检查、四格式、Chromium 和端到端验收。 |
+一个 `delivery.report_request` 依赖三个 `business.descriptive_analysis` Goal：销售订单数、销售总额和实际应付金额。执行继续遵守 `1 GovernedAnalyticsExecutionInputV2 = 1 metric = 1 QuerySpec`，由现有 `ExecutionPlan`/`PlanExecutor` 形成三个节点；三个节点共享同一 request、actor、ScopeGrant、RuntimeLineage、销售来源和报告期间。
 
-## 已批准且必须保持的 P0 边界
+三个节点分别生成现有单指标 Verified Analysis，再由同一请求的三个已发布基础快照冻结一个 `ReportSnapshotV3`。报告组装不重新查询 Oracle、不调用模型、不重新解析时间，也不把单个 Directive 或 ExecutionInput 扩成多指标合同。
 
-权威口径见 `docs/analytics/sales_logistics_business_semantics_p0.md`。当前实现和后续
-验收至少保持：
+## ReportSnapshotV3 持久化与下载
 
-- `TOTALAMOUNT` 与 `REALTOTALPRICE` 都按订单头 `ORDERID` 去重；后者只能称“实际应付金额”。
-- `SALE_COUNT * SALE_PRICE` 仅是明细计算值，不能替代订单头金额。
-- 默认销售状态只含 4/5，状态 7 单列；物流实际出库只含 6/7/8 且出库日期非空。
-- `SALE_COUNT` 单位未确认前，禁止履约率、未履约量和销售—配送数量差异。
-- 销售客户是 `BUYCOMPANYNAME`；物流客户字段不自动等同。
-- 订单、明细、运单必须使用源 ID；司机和车辆是子关系，不能放大配送量。
-- OrderShipmentBridge 支持 M:N；无分摊规则时不能向多个订单或商品复制吨数。
-- `EXPFREIGHT` 只注册为语义/单位未确认的 raw value，不能作为最终物流成本。
+现有 `report_snapshots` 表仅增加两个 nullable 字段：
 
-## 当前真实数据覆盖门禁
+- `schema_version VARCHAR(64)`；
+- `snapshot_payload_json JSON`。
 
-2026-08-24 发布的销售 operational Profile 截止到
-`2022-06-06T11:45:43+08:00`，订单头和唯一 `source_order_id` 均为 38,142。附件 DA-9
-固定问题以 2025 年为主。因此当前画像不能证明 2025 年销售额、销量、订单数或报表数字；
-无观测数据必须返回 limitation/refusal，不能伪装成 0。
+旧记录两字段为 NULL 并继续按旧 `ReportSnapshot` 读取；V3 记录保存完整规范 payload，读取时重新验证 content hash。现有 ownership、下载权限、download audit、`report_export_artifacts` 和 HTML/PDF/XLSX/CSV renderer 继续复用；没有新增报告表、Artifact Store、Outbox、后台恢复或新报告平台。
 
-DA-9 转绿前必须满足以下之一：
+## 真实验收
 
-1. 发布覆盖 2025 年的 Owner-approved 销售 DataProfile、SourceBinding 与质量门 exact refs；或
-2. Owner 明确修改最终验收年份，并同步冻结问题集与 source snapshot。
+普通用户通过现有 session API 和 `/api/chat` 执行“生成2025年6月销售月报”，主链返回 `route=db / governed_lf_analytics` 和 `answer-view-model.v2`，并创建正式 V3 快照。
 
-## 下一组 Owner 门禁
+2025-06 冻结值与 Oracle 对账值一致：
 
-1. **DA-5X2**：接受 durable effect 的授权到期、取消竞态、最低 360 天保留、`0030`
-   等待 `0029`、受控 SSE/outbox 规则。
-2. **DA-6A**：接受两个完整自然月、同一已批准指标的比较范围，并固定 Decimal 精度/
-   舍入规则。贡献、价量组合等完整 DA-6 仍需各自已批准维度和公式。
-3. **DA-7B**：接受通用 ExecutionInput V2 + AgentRunState V4，并为 `1900-01-01`
-   选择版本化哨兵、受控窗口或真实日期语义。履约数量类指标仍等待单位/分摊规则。
-4. **DA-8**：接受 ReportSnapshotV3 方案、reporting period/creator provenance、持久化/
-   retention 和 SSE 兼容策略；数据库迁移必须等待当前 `0029` 正式落定。
+| 指标 | 冻结值 |
+|---|---:|
+| 销售订单数 | 2,107 |
+| 销售总额 | 1,133,068,677.50 |
+| 实际应付金额 | 1,133,068,677.50 |
 
-接受 Proposed ADR 只授权分批实现与本地验证，不等于 phase gate 通过或真实流量 cutover。
+月报包含 2025-05 → 2025-06 同口径比较和销售月度趋势；金额不附加未批准币种。三个指标的普通展示变化分别为：订单数 `+38 / +1.84%`，销售总额和实际应付金额均为 `-106,639,499.50 / -8.60%`。
 
-## 最近定向验证证据
+同一冻结快照完成真实用户交付：
 
-- DA-2 空粒度质量门：核心规则 20 passed；Profile 发布、QuerySpec、ExecutionResultV2、
-  AnalysisInputV2、运行工件直接消费者 103 passed。
-- DA-2 SalesOrderItem 候选画像：新增测试 29 passed；P0 sales catalog、DA-7A logistics
-  catalog 与 Oracle logistics profile 干净相关回归 55 passed。
-- DA-5 Chat/config/runtime-selection/RoutePlan/Chat compatibility：35 passed；最终新增
-  missing-flag 回归后的 gate/config/Chat 聚焦集：12 passed。
-- DA-7 M:N、日期质量、物流目录与 disabled/pending 指标门禁：44 passed。
-- 相关 Ruff lint、Ruff format 和 `git diff --check` 通过。
+| 交付 | 结果 |
+|---|---|
+| HTML 预览 | 200，可打开 |
+| HTML 导出 | 200，可下载 |
+| XLSX | 200，可下载 |
+| CSV | 200，可下载 |
+| PDF | 202 创建后 ready，200 可下载；真实 Chromium 渲染成功 |
 
-按附件要求，DA-0～DA-8 期间不执行全量测试。上述数字不得替代 DA-9 的唯一一次完整
-后端、前端、生产构建、导出和端到端验收。
+四格式使用相同 snapshot content hash 和相同 render-input hash，期间、`data_as_of=2025-12-31T16:42:29+08:00`、指标值和 limitations 一致。导出文件扫描未发现内部 limitation code、Evidence/Citation ID、Trace/Query/Artifact hash、物理来源或 source/metric ID。
+
+## Oracle 人工 SQL 对账
+
+| 期间 | 销售订单数 | 销售总额 | 实际应付金额 | 物流运单数 | 实际出库吨数 |
+|---|---:|---:|---:|---:|---:|
+| 2024 全年 | 27,769 | 16,351,300,772.75 | 16,351,300,772.75 | 74,627 | 2,058,617.825 |
+| 2025 全年 | 24,378 | 14,204,779,443.75 | 14,204,779,443.75 | 65,522 | 1,890,916.125 |
+| 2025-06 | 2,107 | 1,133,068,677.50 | 1,133,068,677.50 | 5,667 | 164,209.05 |
+
+正式 runtime 未回退 `OR_ORDER`、`EP_EXPRESSORDER` 或 SQLite validation snapshot。
+
+## 冻结边界
+
+- `sales_logistics_combined_report = DEFERRED_MULTI_SOURCE_CONTRACT`；V1 不修改多源 ScopeGrant、AuthorizedScopeService、ExecutionControlContext、RuntimeLineage、State、QuerySpec、ExecutionInput、Evidence、Runtime 或 Orchestrator。
+- `fulfillment_rate = DISABLED_PENDING_SEMANTICS`。
+- `logistics_cost = DISABLED_PENDING_SEMANTICS`。
+- `sales_quantity = DISABLED_PENDING_SEMANTICS`。
+- `customer_product_analysis = V2_BACKLOG`。
+- 产品/牌号销量、产品销售额、未履约量、销售配送差异、贡献度、TopN、价量分解和因果说明均未进入 V1。
+
+本状态不授权继续进入任何 V2 能力开发。

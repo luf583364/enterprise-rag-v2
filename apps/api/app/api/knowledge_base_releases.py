@@ -7,7 +7,11 @@ from typing import Annotated, Literal, TypeVar
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 
-from app.api.auth import require_authenticated_or_api_key
+from app.api.auth import (
+    get_authorization_context_or_api_key,
+    require_authenticated_or_api_key,
+)
+from app.application.effective_capability_service import AuthorizationContext
 from app.application.knowledge_base_operations_service import (
     CreateKnowledgeBaseProfileDraftRequest,
     KnowledgeBaseCandidateIndexBuildOperationRequest,
@@ -25,6 +29,7 @@ from app.application.knowledge_base_operations_service import (
     KnowledgeBaseReleaseValidationResult,
 )
 from app.application.index_rebuild_service import KnowledgeBaseCandidateIndexBuildResult
+from app.application.knowledge_base_profile_suggester import KnowledgeBaseProfileSuggestion
 from app.domain.identity.models import IdentityPrincipal
 from app.domain.knowledge_base.errors import KnowledgeBaseOperationsError
 from app.domain.knowledge_base.releases import (
@@ -86,12 +91,17 @@ OperationsService = Annotated[
     Depends(get_knowledge_base_operations_service),
 ]
 Principal = Annotated[IdentityPrincipal, Depends(require_authenticated_or_api_key)]
+Authorization = Annotated[
+    AuthorizationContext,
+    Depends(get_authorization_context_or_api_key),
+]
 
 
 @router.get("/jobs", response_model=list[KnowledgeBaseChangeJobResponse])
 def list_change_jobs(
     service: OperationsService,
     principal: Principal,
+    authorization: Authorization,
     kb_id: str | None = Query(default=None, min_length=1, max_length=64),
     job_status: Literal["queued", "running", "succeeded", "failed", "cancelled"] | None = Query(
         default=None, alias="status"
@@ -101,7 +111,7 @@ def list_change_jobs(
     jobs = _invoke(
         lambda: service.list_change_jobs(
             actor_id=principal.user_id,
-            role=principal.role,
+            role=authorization,
             kb_id=kb_id,
             status=job_status,
             limit=limit,
@@ -116,13 +126,14 @@ def get_change_job(
     change_job_id: str,
     service: OperationsService,
     principal: Principal,
+    authorization: Authorization,
 ) -> KnowledgeBaseChangeJobResponse:
     job = _invoke(
         lambda: service.get_change_job(
             kb_id,
             change_job_id,
             actor_id=principal.user_id,
-            role=principal.role,
+            role=authorization,
         )
     )
     return KnowledgeBaseChangeJobResponse.from_domain(job)
@@ -133,6 +144,7 @@ def claim_change_jobs(
     request: ClaimChangeJobsRequest,
     service: OperationsService,
     principal: Principal,
+    authorization: Authorization,
 ) -> tuple[KnowledgeBaseChangeJobLeaseResponse, ...]:
     leases = _invoke(
         lambda: service.claim_change_jobs(
@@ -140,7 +152,7 @@ def claim_change_jobs(
             worker_id=request.worker_id,
             limit=request.limit,
             actor_id=principal.user_id,
-            role=principal.role,
+            role=authorization,
         )
     )
     return tuple(KnowledgeBaseChangeJobLeaseResponse.from_domain(lease) for lease in leases)
@@ -156,6 +168,7 @@ def retry_change_job(
     request: RetryChangeJobRequest,
     service: OperationsService,
     principal: Principal,
+    authorization: Authorization,
 ) -> KnowledgeBaseChangeJobResponse:
     job = _invoke(
         lambda: service.retry_change_job(
@@ -165,7 +178,7 @@ def retry_change_job(
             lease_id=request.lease_id,
             fencing_token=request.fencing_token,
             actor_id=principal.user_id,
-            role=principal.role,
+            role=authorization,
         )
     )
     return KnowledgeBaseChangeJobResponse.from_domain(job)
@@ -180,13 +193,14 @@ def cancel_change_job(
     change_job_id: str,
     service: OperationsService,
     principal: Principal,
+    authorization: Authorization,
 ) -> KnowledgeBaseChangeJobResponse:
     job = _invoke(
         lambda: service.cancel_change_job(
             kb_id,
             change_job_id,
             actor_id=principal.user_id,
-            role=principal.role,
+            role=authorization,
         )
     )
     return KnowledgeBaseChangeJobResponse.from_domain(job)
@@ -197,13 +211,14 @@ def recover_change_jobs(
     request: RecoverChangeJobsRequest,
     service: OperationsService,
     principal: Principal,
+    authorization: Authorization,
 ) -> tuple[KnowledgeBaseChangeJobResponse, ...]:
     jobs = _invoke(
         lambda: service.recover_expired_change_jobs(
             kb_id=request.kb_id,
             limit=request.limit,
             actor_id=principal.user_id,
-            role=principal.role,
+            role=authorization,
         )
     )
     return tuple(KnowledgeBaseChangeJobResponse.from_domain(job) for job in jobs)
@@ -214,13 +229,14 @@ def list_releases(
     kb_id: str,
     service: OperationsService,
     principal: Principal,
+    authorization: Authorization,
     limit: int = Query(default=100, ge=1, le=100),
 ) -> tuple[KnowledgeBaseRelease, ...]:
     return _invoke(
         lambda: service.list_releases(
             kb_id,
             actor_id=principal.user_id,
-            role=principal.role,
+            role=authorization,
             limit=limit,
         )
     )
@@ -234,13 +250,14 @@ def list_activation_events(
     kb_id: str,
     service: OperationsService,
     principal: Principal,
+    authorization: Authorization,
     limit: int = Query(default=100, ge=1, le=100),
 ) -> tuple[KnowledgeBaseActivationEvent, ...]:
     return _invoke(
         lambda: service.list_activation_events(
             kb_id,
             actor_id=principal.user_id,
-            role=principal.role,
+            role=authorization,
             limit=limit,
         )
     )
@@ -254,12 +271,32 @@ def get_publish_readiness(
     kb_id: str,
     service: OperationsService,
     principal: Principal,
+    authorization: Authorization,
 ) -> KnowledgeBasePublishReadiness:
     return _invoke(
         lambda: service.get_publish_readiness(
             kb_id,
             actor_id=principal.user_id,
-            role=principal.role,
+            role=authorization,
+        )
+    )
+
+
+@router.get(
+    "/kb/{kb_id}/profile-suggestion",
+    response_model=KnowledgeBaseProfileSuggestion,
+)
+def get_profile_suggestion(
+    kb_id: str,
+    service: OperationsService,
+    principal: Principal,
+    authorization: Authorization,
+) -> KnowledgeBaseProfileSuggestion:
+    return _invoke(
+        lambda: service.suggest_profile(
+            kb_id,
+            actor_id=principal.user_id,
+            role=authorization,
         )
     )
 
@@ -272,12 +309,13 @@ def get_document_catalog(
     kb_id: str,
     service: OperationsService,
     principal: Principal,
+    authorization: Authorization,
 ) -> KnowledgeBaseDocumentCatalog:
     return _invoke(
         lambda: service.get_document_catalog(
             kb_id,
             actor_id=principal.user_id,
-            role=principal.role,
+            role=authorization,
         )
     )
 
@@ -290,12 +328,13 @@ def get_legacy_import_preview(
     kb_id: str,
     service: OperationsService,
     principal: Principal,
+    authorization: Authorization,
 ) -> KnowledgeBaseLegacyImportPreview:
     return _invoke(
         lambda: service.get_legacy_import_preview(
             kb_id,
             actor_id=principal.user_id,
-            role=principal.role,
+            role=authorization,
         )
     )
 
@@ -309,13 +348,14 @@ def import_legacy_files(
     request: ImportLegacyKnowledgeBaseFilesBody,
     service: OperationsService,
     principal: Principal,
+    authorization: Authorization,
 ) -> KnowledgeBaseLegacyImportResult:
     return _invoke(
         lambda: service.import_legacy_files(
             kb_id,
             expected_plan_hash=request.expected_plan_hash,
             actor_id=principal.user_id,
-            role=principal.role,
+            role=authorization,
         )
     )
 
@@ -329,6 +369,7 @@ def publish_pending_content(
     request: PublishKnowledgeBaseBody,
     service: OperationsService,
     principal: Principal,
+    authorization: Authorization,
 ) -> KnowledgeBasePublishResult:
     profile = request.first_release_profile
     return _invoke(
@@ -337,6 +378,8 @@ def publish_pending_content(
                 kb_id=kb_id,
                 expected_active_release_id=request.expected_active_release_id,
                 expected_row_version=request.expected_row_version,
+                expected_content_version_id=request.expected_content_version_id,
+                expected_content_manifest_hash=request.expected_content_manifest_hash,
                 reason=request.reason,
                 first_release_profile=(
                     KnowledgeBaseFirstReleaseProfile(**profile.model_dump())
@@ -345,7 +388,7 @@ def publish_pending_content(
                 ),
             ),
             actor_id=principal.user_id,
-            role=principal.role,
+            role=authorization,
             credential_kind=principal.credential_kind,
             auth_session_id=_auth_session_id(principal),
         )
@@ -361,12 +404,13 @@ def create_profile_draft(
     request: CreateKnowledgeBaseProfileDraftBody,
     service: OperationsService,
     principal: Principal,
+    authorization: Authorization,
 ) -> KnowledgeBaseProfileDraftResponse:
     draft = _invoke(
         lambda: service.create_profile_draft(
             CreateKnowledgeBaseProfileDraftRequest(kb_id=kb_id, **request.model_dump()),
             actor_id=principal.user_id,
-            role=principal.role,
+            role=authorization,
             credential_kind=principal.credential_kind,
             auth_session_id=_auth_session_id(principal),
         )
@@ -383,6 +427,7 @@ def publish_profile_version(
     request: PublishKnowledgeBaseProfileVersionBody,
     service: OperationsService,
     principal: Principal,
+    authorization: Authorization,
 ) -> KnowledgeBaseProfileVersion:
     return _invoke(
         lambda: service.publish_profile_version(
@@ -395,7 +440,7 @@ def publish_profile_version(
                 expected_row_version=request.expected_row_version,
             ),
             actor_id=principal.user_id,
-            role=principal.role,
+            role=authorization,
             credential_kind=principal.credential_kind,
             auth_session_id=_auth_session_id(principal),
         )
@@ -411,6 +456,7 @@ def build_candidate_indexes(
     request: BuildKnowledgeBaseCandidateIndexesBody,
     service: OperationsService,
     principal: Principal,
+    authorization: Authorization,
 ) -> KnowledgeBaseCandidateIndexBuildResult:
     return _invoke(
         lambda: service.build_candidate_indexes(
@@ -419,7 +465,7 @@ def build_candidate_indexes(
                 **request.model_dump(),
             ),
             actor_id=principal.user_id,
-            role=principal.role,
+            role=authorization,
             credential_kind=principal.credential_kind,
             auth_session_id=_auth_session_id(principal),
         )
@@ -435,12 +481,13 @@ def build_release_candidate(
     request: BuildKnowledgeBaseReleaseBody,
     service: OperationsService,
     principal: Principal,
+    authorization: Authorization,
 ) -> KnowledgeBaseRelease:
     return _invoke(
         lambda: service.build_release_candidate(
             KnowledgeBaseReleaseBuildOperationRequest(kb_id=kb_id, **request.model_dump()),
             actor_id=principal.user_id,
-            role=principal.role,
+            role=authorization,
             credential_kind=principal.credential_kind,
             auth_session_id=_auth_session_id(principal),
         )
@@ -456,13 +503,14 @@ def validate_release(
     release_id: str,
     service: OperationsService,
     principal: Principal,
+    authorization: Authorization,
 ) -> KnowledgeBaseReleaseValidationResult:
     return _invoke(
         lambda: service.validate_release(
             kb_id,
             release_id,
             actor_id=principal.user_id,
-            role=principal.role,
+            role=authorization,
         )
     )
 
@@ -475,12 +523,13 @@ def build_profile_index(
     request: KnowledgeBaseProfileIndexBuildOperationRequest,
     service: OperationsService,
     principal: Principal,
+    authorization: Authorization,
 ) -> KnowledgeBaseProfileIndexVersion:
     return _invoke(
         lambda: service.build_profile_index(
             request,
             actor_id=principal.user_id,
-            role=principal.role,
+            role=authorization,
             credential_kind=principal.credential_kind,
             auth_session_id=(
                 principal.session_id if principal.credential_kind == "auth_session" else None
@@ -495,8 +544,9 @@ def activate_release(
     request: ReleaseSwitchRequest,
     service: OperationsService,
     principal: Principal,
+    authorization: Authorization,
 ) -> KnowledgeBaseActivationEvent:
-    return _switch("activate", kb_id, request, service, principal)
+    return _switch("activate", kb_id, request, service, principal, authorization)
 
 
 @router.post("/kb/{kb_id}/rollback", response_model=KnowledgeBaseActivationEvent)
@@ -505,8 +555,9 @@ def rollback_release(
     request: ReleaseSwitchRequest,
     service: OperationsService,
     principal: Principal,
+    authorization: Authorization,
 ) -> KnowledgeBaseActivationEvent:
-    return _switch("rollback", kb_id, request, service, principal)
+    return _switch("rollback", kb_id, request, service, principal, authorization)
 
 
 def _switch(
@@ -515,6 +566,7 @@ def _switch(
     request: ReleaseSwitchRequest,
     service: KnowledgeBaseOperationsService,
     principal: IdentityPrincipal,
+    authorization: AuthorizationContext,
 ) -> KnowledgeBaseActivationEvent:
     return _invoke(
         lambda: service.switch_release(
@@ -524,7 +576,7 @@ def _switch(
             expected_active_release_id=request.expected_active_release_id,
             expected_row_version=request.expected_row_version,
             actor_id=principal.user_id,
-            role=principal.role,
+            role=authorization,
             reason=request.reason,
             credential_kind=principal.credential_kind,
             auth_session_id=(
@@ -565,6 +617,7 @@ def _operation_http_error(code: str) -> HTTPException:
         "KNOWLEDGE_BASE_NOTHING_TO_PUBLISH": 409,
         "KNOWLEDGE_BASE_LEGACY_IMPORT_CONFLICT": 409,
         "KNOWLEDGE_BASE_PROFILE_WORKFLOW_UNAVAILABLE": 503,
+        "KNOWLEDGE_BASE_PROFILE_SUGGESTION_UNAVAILABLE": 503,
         "KNOWLEDGE_BASE_CANDIDATE_INDEX_BUILDER_UNAVAILABLE": 503,
         "KNOWLEDGE_BASE_RELEASE_BUILDER_UNAVAILABLE": 503,
         "KNOWLEDGE_BASE_OPERATION_UNAVAILABLE": 503,

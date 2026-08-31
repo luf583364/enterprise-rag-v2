@@ -4,9 +4,11 @@ from __future__ import annotations
 
 from fastapi import APIRouter, BackgroundTasks, Depends
 
-from app.api.auth import resolve_role
+from app.api.auth import require_session_capability
 from app.application.container import Container, get_container
+from app.application.effective_capability_service import AuthorizationContext
 from app.core.flags import require_flag
+from app.domain.authorization.capabilities import KNOWLEDGE_QUERY_CAPABILITY
 from app.schemas.workspace_routing import WorkspaceRouteRequest, WorkspaceRouteResponse
 
 router = APIRouter(
@@ -15,15 +17,16 @@ router = APIRouter(
     dependencies=[Depends(require_flag("chat_api"))],
 )
 
+require_workspace_query = require_session_capability(KNOWLEDGE_QUERY_CAPABILITY)
+
 
 @router.post("/route", response_model=WorkspaceRouteResponse)
 async def route_workspace_turn(
     request: WorkspaceRouteRequest,
     background_tasks: BackgroundTasks,
+    _actor: AuthorizationContext = Depends(require_workspace_query),
     container: Container = Depends(get_container),
-    role: str = Depends(resolve_role),
 ) -> WorkspaceRouteResponse:
-    del role  # authentication/role resolution is still mandatory at the boundary
     outcome = await container.workspace_routing_service.decide(
         request.message,
         preference=request.routing_preference,

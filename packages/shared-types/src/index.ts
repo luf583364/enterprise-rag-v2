@@ -9,4 +9,7 @@ export * from "./analysis-output";
 export * from "./delivery";
 export * from "./answer-view-model";
 export * from "./operation-snapshot";
+export * from "./operation-review";
 export * from "./reporting";
+export * from "./authorization";
+export * from "./readable-knowledge-bases";

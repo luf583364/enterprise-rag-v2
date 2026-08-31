@@ -2,19 +2,27 @@
 
 from __future__ import annotations
 
+from typing import Literal
+
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
 
 from app.api.auth import (
+    enforce_capability,
+    get_authorization_context,
     get_identity_service,
-    require_admin,
+    require_capability,
     require_authenticated,
 )
+from app.application.effective_capability_service import AuthorizationContext
 from app.application.identity_service import (
     AdministratorRequired,
     DuplicateUsername,
     IdentityService,
     InvalidCredentials,
+    LifecycleTransitionForbidden,
     LastAdminRequired,
+    PurgeBlocked,
+    PurgeConfirmationMismatch,
     SelfDeactivationForbidden,
     InvalidPreference,
     SelfEditForbidden,
@@ -22,23 +30,33 @@ from app.application.identity_service import (
     UserNotFound,
 )
 from app.core.config import Settings, get_settings
-from app.domain.identity.models import IdentityPrincipal
+from app.domain.identity.models import IdentityPrincipal, StoredUser, UserStatus
 from app.schemas.identity import (
     ChangePasswordRequest,
+    AccessContextResponse,
     CreateUserRequest,
     LoginRequest,
     LoginResponse,
+    LifecycleActionRequest,
     ActivityResponse,
     MessageResponse,
     PreferencesResponse,
+    PurgeEligibilityResponse,
+    PurgeResultResponse,
+    PurgeUserRequest,
     ResetPasswordRequest,
     RevokeSessionsResponse,
     SessionResponse,
     UpdateOwnProfileRequest,
     UpdatePreferencesRequest,
     UpdateUserRequest,
+    UserActionAvailability,
+    UserDirectoryItemResponse,
+    UserDirectoryResponse,
     UserResponse,
+    UserStatusCountsResponse,
 )
+from app.schemas.authorization import RoleReferenceResponse
 
 
 def _client_ip(request: Request) -> str | None:
@@ -53,6 +71,16 @@ def _client_ip(request: Request) -> str | None:
 
 router = APIRouter(prefix="/api/auth", tags=["identity"])
 admin_router = APIRouter(prefix="/api/admin/users", tags=["identity-admin"])
+
+require_user_read = require_capability("identity.user.read")
+require_user_create = require_capability("identity.user.create")
+require_user_edit = require_capability("identity.user.edit")
+require_user_deactivate = require_capability("identity.user.deactivate")
+require_user_reactivate = require_capability("identity.user.reactivate")
+require_user_archive = require_capability("identity.user.archive")
+require_user_restore = require_capability("identity.user.restore")
+require_user_purge = require_capability("identity.user.purge")
+require_user_reset_password = require_capability("identity.user.reset_password")
 
 
 @router.post("/login", response_model=LoginResponse)
@@ -124,6 +152,13 @@ def me(
         )
     except UserNotFound:
         return UserResponse.from_principal(principal)
+
+
+@router.get("/me/access-context", response_model=AccessContextResponse)
+def access_context(
+    context: AuthorizationContext = Depends(get_authorization_context),
+) -> AccessContextResponse:
+    return AccessContextResponse.from_domain(context)
 
 
 @router.patch("/me", response_model=UserResponse)
@@ -298,18 +333,67 @@ def change_password(
     return MessageResponse(detail="password changed; sign in again")
 
 
-@admin_router.get("", response_model=list[UserResponse])
+@admin_router.get("", response_model=UserDirectoryResponse)
 def list_users(
-    principal: IdentityPrincipal = Depends(require_admin),
+    status_filter: Literal["ALL", "ACTIVE", "DISABLED", "ARCHIVED"] = Query(
+        default="ALL", alias="status"
+    ),
+    query: str = Query(default="", alias="q", max_length=128),
+    page: int = Query(default=1, ge=1),
+    page_size: int = Query(default=50, ge=1, le=200),
+    principal: AuthorizationContext = Depends(require_user_read),
     service: IdentityService = Depends(get_identity_service),
-) -> list[UserResponse]:
-    return [UserResponse.from_user(user) for user in service.list_users(actor=principal)]
+) -> UserDirectoryResponse:
+    statuses = (
+        (UserStatus.ACTIVE, UserStatus.DISABLED)
+        if status_filter == "ALL"
+        else (UserStatus(status_filter),)
+    )
+    directory = service.list_user_directory(
+        actor=principal,
+        statuses=statuses,
+        query=query,
+        page=page,
+        page_size=page_size,
+    )
+    role_by_id = {role.role_id: role for role in service.store.roles.list_roles()}
+    assignments_by_user = service.store.roles.list_user_role_assignments_for_users(
+        [user.user_id for user in directory.users]
+    )
+    active_manager_ids = set(service.store.roles.active_platform_manager_ids())
+    return UserDirectoryResponse(
+        items=[
+            _directory_item(
+                user,
+                actor_user_id=principal.user_id,
+                last_platform_manager=(
+                    user.user_id in active_manager_ids and len(active_manager_ids) <= 1
+                ),
+                roles=tuple(
+                    role_by_id[item.role_id]
+                    for item in assignments_by_user.get(user.user_id, ())
+                    if item.role_id in role_by_id
+                ),
+            )
+            for user in directory.users
+        ],
+        total=directory.total,
+        page=directory.page,
+        page_size=directory.page_size,
+        status_counts=UserStatusCountsResponse(
+            active=directory.status_counts[UserStatus.ACTIVE],
+            disabled=directory.status_counts[UserStatus.DISABLED],
+            archived=directory.status_counts[UserStatus.ARCHIVED],
+        ),
+        active_admin_count=directory.active_admin_count,
+        locked_count=directory.locked_count,
+    )
 
 
 @admin_router.post("", response_model=UserResponse, status_code=status.HTTP_201_CREATED)
 def create_user(
     payload: CreateUserRequest,
-    principal: IdentityPrincipal = Depends(require_admin),
+    principal: AuthorizationContext = Depends(require_user_create),
     service: IdentityService = Depends(get_identity_service),
 ) -> UserResponse:
     try:
@@ -325,10 +409,12 @@ def create_user(
 def update_user(
     user_id: str,
     payload: UpdateUserRequest,
-    principal: IdentityPrincipal = Depends(require_admin),
+    principal: AuthorizationContext = Depends(require_user_edit),
     service: IdentityService = Depends(get_identity_service),
 ) -> UserResponse:
     changes = payload.model_dump(exclude_unset=True)
+    if "role" in changes:
+        enforce_capability(principal, "identity.role.assign")
     try:
         return UserResponse.from_user(
             service.update_user(actor=principal, user_id=user_id, **changes)
@@ -337,15 +423,141 @@ def update_user(
         raise _http_error(exc) from None
 
 
-@admin_router.delete("/{user_id}", response_model=UserResponse)
+@admin_router.post("/{user_id}/deactivate", response_model=UserResponse)
 def deactivate_user(
     user_id: str,
-    principal: IdentityPrincipal = Depends(require_admin),
+    payload: LifecycleActionRequest,
+    request: Request,
+    principal: AuthorizationContext = Depends(require_user_deactivate),
     service: IdentityService = Depends(get_identity_service),
 ) -> UserResponse:
     try:
-        return UserResponse.from_user(service.deactivate_user(actor=principal, user_id=user_id))
+        return UserResponse.from_user(
+            service.deactivate_user(
+                actor=principal,
+                user_id=user_id,
+                reason=payload.reason,
+                ip_address=_client_ip(request),
+            )
+        )
     except IdentityApiErrors as exc:
+        _record_lifecycle_denial(
+            service, principal, request, user_id=user_id, action="USER_DEACTIVATE_DENIED", exc=exc
+        )
+        raise _http_error(exc) from None
+
+
+@admin_router.post("/{user_id}/reactivate", response_model=UserResponse)
+def reactivate_user(
+    user_id: str,
+    payload: LifecycleActionRequest,
+    request: Request,
+    principal: AuthorizationContext = Depends(require_user_reactivate),
+    service: IdentityService = Depends(get_identity_service),
+) -> UserResponse:
+    try:
+        return UserResponse.from_user(
+            service.reactivate_user(
+                actor=principal,
+                user_id=user_id,
+                reason=payload.reason,
+                ip_address=_client_ip(request),
+            )
+        )
+    except IdentityApiErrors as exc:
+        _record_lifecycle_denial(
+            service, principal, request, user_id=user_id, action="USER_REACTIVATE_DENIED", exc=exc
+        )
+        raise _http_error(exc) from None
+
+
+@admin_router.post("/{user_id}/archive", response_model=UserResponse)
+def archive_user(
+    user_id: str,
+    payload: LifecycleActionRequest,
+    request: Request,
+    principal: AuthorizationContext = Depends(require_user_archive),
+    service: IdentityService = Depends(get_identity_service),
+) -> UserResponse:
+    try:
+        return UserResponse.from_user(
+            service.archive_user(
+                actor=principal,
+                user_id=user_id,
+                reason=payload.reason,
+                ip_address=_client_ip(request),
+            )
+        )
+    except IdentityApiErrors as exc:
+        _record_lifecycle_denial(
+            service, principal, request, user_id=user_id, action="USER_ARCHIVE_DENIED", exc=exc
+        )
+        raise _http_error(exc) from None
+
+
+@admin_router.post("/{user_id}/restore", response_model=UserResponse)
+def restore_user(
+    user_id: str,
+    payload: LifecycleActionRequest,
+    request: Request,
+    principal: AuthorizationContext = Depends(require_user_restore),
+    service: IdentityService = Depends(get_identity_service),
+) -> UserResponse:
+    try:
+        return UserResponse.from_user(
+            service.restore_user(
+                actor=principal,
+                user_id=user_id,
+                reason=payload.reason,
+                ip_address=_client_ip(request),
+            )
+        )
+    except IdentityApiErrors as exc:
+        _record_lifecycle_denial(
+            service, principal, request, user_id=user_id, action="USER_RESTORE_DENIED", exc=exc
+        )
+        raise _http_error(exc) from None
+
+
+@admin_router.get(
+    "/{user_id}/purge-eligibility",
+    response_model=PurgeEligibilityResponse,
+)
+def purge_eligibility(
+    user_id: str,
+    principal: AuthorizationContext = Depends(require_user_purge),
+    service: IdentityService = Depends(get_identity_service),
+) -> PurgeEligibilityResponse:
+    try:
+        return PurgeEligibilityResponse.from_domain(
+            service.check_purge_eligibility(actor=principal, user_id=user_id)
+        )
+    except IdentityApiErrors as exc:
+        raise _http_error(exc) from None
+
+
+@admin_router.delete("/{user_id}", response_model=PurgeResultResponse)
+def purge_user(
+    user_id: str,
+    payload: PurgeUserRequest,
+    request: Request,
+    principal: AuthorizationContext = Depends(require_user_purge),
+    service: IdentityService = Depends(get_identity_service),
+) -> PurgeResultResponse:
+    try:
+        return PurgeResultResponse.from_domain(
+            service.purge_user(
+                actor=principal,
+                user_id=user_id,
+                username_confirmation=payload.username_confirmation,
+                reason=payload.reason,
+                ip_address=_client_ip(request),
+            )
+        )
+    except IdentityApiErrors as exc:
+        _record_lifecycle_denial(
+            service, principal, request, user_id=user_id, action="USER_PURGE_DENIED", exc=exc
+        )
         raise _http_error(exc) from None
 
 
@@ -353,7 +565,7 @@ def deactivate_user(
 def reset_password(
     user_id: str,
     payload: ResetPasswordRequest,
-    principal: IdentityPrincipal = Depends(require_admin),
+    principal: AuthorizationContext = Depends(require_user_reset_password),
     service: IdentityService = Depends(get_identity_service),
 ) -> UserResponse:
     try:
@@ -372,6 +584,9 @@ IdentityApiErrors = (
     AdministratorRequired,
     LastAdminRequired,
     SelfDeactivationForbidden,
+    LifecycleTransitionForbidden,
+    PurgeBlocked,
+    PurgeConfirmationMismatch,
     UserNotFound,
 )
 
@@ -381,4 +596,109 @@ def _http_error(exc: Exception) -> HTTPException:
         return HTTPException(status_code=404, detail="user not found")
     if isinstance(exc, AdministratorRequired):
         return HTTPException(status_code=403, detail="administrator role required")
+    if isinstance(exc, LifecycleTransitionForbidden):
+        return HTTPException(
+            status_code=409,
+            detail={"code": exc.code, "message": str(exc)},
+        )
+    if isinstance(exc, PurgeBlocked):
+        eligibility = PurgeEligibilityResponse.from_domain(exc.eligibility)
+        return HTTPException(
+            status_code=409,
+            detail={
+                "code": "PURGE_BLOCKED",
+                "message": str(exc),
+                "eligibility": eligibility.model_dump(mode="json"),
+            },
+        )
+    if isinstance(exc, PurgeConfirmationMismatch):
+        return HTTPException(
+            status_code=409,
+            detail={"code": "PURGE_CONFIRMATION_MISMATCH", "message": str(exc)},
+        )
     return HTTPException(status_code=409, detail=str(exc))
+
+
+def _record_lifecycle_denial(
+    service: IdentityService,
+    principal: IdentityPrincipal | AuthorizationContext,
+    request: Request,
+    *,
+    user_id: str,
+    action: str,
+    exc: Exception,
+) -> None:
+    code = getattr(exc, "code", type(exc).__name__)
+    service.record_activity(
+        user_id=principal.user_id,
+        username=(
+            principal.actor_username
+            if isinstance(principal, AuthorizationContext)
+            else principal.username
+        ),
+        action=action,
+        module="人员管理",
+        outcome="denied",
+        detail=str(code)[:64],
+        ip_address=_client_ip(request),
+        actor_user_id=principal.user_id,
+        metadata={"target_user_id": user_id, "error_code": str(code)},
+    )
+
+
+def _directory_item(
+    user: StoredUser,
+    *,
+    actor_user_id: str,
+    last_platform_manager: bool,
+    roles: tuple,
+) -> UserDirectoryItemResponse:
+    current_user = user.user_id == actor_user_id
+    last_admin = last_platform_manager
+
+    def availability(allowed: bool, reason: str | None = None) -> UserActionAvailability:
+        return UserActionAvailability(allowed=allowed, reason=None if allowed else reason)
+
+    status_value = user.status
+    actions = {
+        "edit": availability(status_value is not UserStatus.ARCHIVED, "归档账号需先恢复"),
+        "reset_password": availability(
+            status_value is not UserStatus.ARCHIVED,
+            "归档账号需先恢复",
+        ),
+        "deactivate": availability(
+            status_value is UserStatus.ACTIVE and not current_user and not last_admin,
+            "这是当前登录账号"
+            if current_user
+            else "这是最后一个有效平台管理员"
+            if last_admin
+            else "当前状态不可停用",
+        ),
+        "reactivate": availability(
+            status_value is UserStatus.DISABLED,
+            "只有已停用账号可以重新启用",
+        ),
+        "archive": availability(
+            status_value in {UserStatus.ACTIVE, UserStatus.DISABLED}
+            and not current_user
+            and not last_admin,
+            "这是当前登录账号"
+            if current_user
+            else "这是最后一个有效平台管理员"
+            if last_admin
+            else "当前状态不可归档",
+        ),
+        "restore": availability(
+            status_value is UserStatus.ARCHIVED,
+            "只有已归档账号可以恢复",
+        ),
+        "purge": availability(
+            status_value is UserStatus.ARCHIVED and not current_user,
+            "这是当前登录账号" if current_user else "账号必须先归档",
+        ),
+    }
+    return UserDirectoryItemResponse(
+        **UserResponse.from_user(user).model_dump(),
+        roles=[RoleReferenceResponse.from_domain(role) for role in roles],
+        actions=actions,
+    )

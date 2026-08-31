@@ -22,15 +22,16 @@ class ScopeRegistryVersionUnavailable(RuntimeError):
 class ScopeRegistryContext:
     """Trusted identity hints available to an ACL-aware provider.
 
-    The current provider applies the existing role/capability policy plus the
-    logical KB owner/shared boundary. Keeping the context in the port lets a
-    later department/tenant ACL provider narrow the catalog without changing
-    RoutePlan or Execution contracts.
+    ``role`` is a deprecated compatibility trace only. It must not be read by
+    resource authorization, cache keys, or identity validation. Formal
+    authorization is pinned by ``authorization_revision``; V1 resource scope
+    remains active primary Department plus active QUERY grants.
     """
 
     actor_id: str
     role: str
     workspace_preference: str
+    authorization_revision: int = 0
     auth_session_id: str | None = None
     identity_version: str | None = None
     primary_department_id: str | None = None

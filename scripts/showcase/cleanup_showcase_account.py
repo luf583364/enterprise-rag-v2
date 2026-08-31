@@ -1,9 +1,4 @@
-"""Deactivate the dedicated local account created for one showcase run.
-
-The account remains as an auditable inactive row, while every live session is
-revoked. Only ``showcase_*`` usernames from the process environment are
-accepted.
-"""
+"""Deactivate the stable showcase account through the production service."""
 
 from __future__ import annotations
 
@@ -17,7 +12,7 @@ _REPO_ROOT = Path(__file__).resolve().parents[2]
 if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
-from scripts.showcase.shared import API_ROOT  # noqa: E402
+from scripts.showcase.shared import API_ROOT, operator_credentials_from_environment  # noqa: E402
 
 
 def showcase_username_from_environment(environment: Mapping[str, str] | None = None) -> str:
@@ -30,15 +25,29 @@ def showcase_username_from_environment(environment: Mapping[str, str] | None = N
 
 def deactivate_account() -> dict[str, str]:
     username = showcase_username_from_environment()
+    operator_username, operator_password = operator_credentials_from_environment()
+    if username == operator_username.strip().casefold():
+        raise RuntimeError("showcase target and operator accounts must be different")
     sys.path.insert(0, str(API_ROOT))
     engine = None
     try:
+        from app.application.identity_service import IdentityService
         from app.core.config import get_settings
-        from app.infrastructure.persistence.db import make_engine, make_session_factory
+        from app.domain.identity.models import UserStatus
+        from app.infrastructure.persistence.db import init_db, make_engine, make_session_factory
         from app.infrastructure.persistence.identity_store import IdentityStore
 
-        engine = make_engine(get_settings().database_url)
+        settings = get_settings()
+        engine = make_engine(settings.database_url)
+        init_db(engine)
         store = IdentityStore(make_session_factory(engine))
+        service = IdentityService(
+            store,
+            session_ttl_seconds=settings.auth_session_ttl_seconds,
+            max_login_attempts=settings.auth_max_login_attempts,
+            lockout_seconds=settings.auth_lockout_seconds,
+        )
+        operator = service.login(operator_username, operator_password).principal
         existing = store.get_user_by_username(username)
         if existing is None:
             return {
@@ -46,12 +55,15 @@ def deactivate_account() -> dict[str, str]:
                 "action": "absent",
                 "username": username,
             }
-        store.revoke_user_sessions(existing.user_id)
-        if existing.is_active:
-            store.update_user(existing.user_id, is_active=False)
+        if existing.status is UserStatus.ACTIVE:
+            service.deactivate_user(
+                actor=operator,
+                user_id=existing.user_id,
+                reason="浏览器演示结束：停用稳定演示账号",
+            )
             action = "deactivate"
         else:
-            action = "already_inactive"
+            action = f"already_{existing.status.value.casefold()}"
         return {
             "schema": "showcase-account-cleanup.v1",
             "action": action,

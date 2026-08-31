@@ -118,6 +118,22 @@ def test_protected_order_identifier_still_escapes_manual_knowledge_scope() -> No
     assert decision.business_identifier == "RD3601803140042"
 
 
+def test_brand_identifier_with_order_lookup_intent_is_protected() -> None:
+    query = "查询牌号 Y40 的订单记录"
+
+    decision = SelectionAwareRoutingPolicy().decide(
+        packet=_packet(query),
+        envelope=_envelope(
+            query,
+            workspace="knowledge",
+            resources=RequestedResources(knowledge_base_ids=("procurement",)),
+        ),
+    )
+
+    assert decision.constraint == "business_identifier"
+    assert decision.business_identifier == "Y40"
+
+
 def test_auto_without_selected_resource_keeps_semantic_strategy_replaceable() -> None:
     query = "我国碳纤维主要生产厂商技术路线分析"
 

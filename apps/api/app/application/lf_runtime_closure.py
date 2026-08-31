@@ -198,9 +198,7 @@ _LF_RUNTIME_POLICIES: dict[str, _LfRuntimeSourcePolicy] = {
         table="LF_CESHI",
         profile_version="sales-lf-2024-2025.2026-08-24.v1",
         binding_version=LF_SALES_ORDER_SOURCE_BINDING_TEMPLATE_V2.binding_version,
-        schema_fingerprint=(
-            "c41486a566b64c154f2d844099dd2a271b2d84cfe465b9138a59fd83ff8600b5"
-        ),
+        schema_fingerprint=("c41486a566b64c154f2d844099dd2a271b2d84cfe465b9138a59fd83ff8600b5"),
         profile_ref=LF_SALES_PROFILE_REF,
         binding_ref=LF_SALES_BINDING_REF,
         gate_ref=LF_SALES_GATE_REF,
@@ -217,9 +215,7 @@ _LF_RUNTIME_POLICIES: dict[str, _LfRuntimeSourcePolicy] = {
         table="LF_CESHI",
         profile_version="logistics-lf-2024-2025.2026-08-24.v1",
         binding_version=LF_LOGISTICS_SHIPMENT_SOURCE_BINDING_TEMPLATE_V2.binding_version,
-        schema_fingerprint=(
-            "75541f95588ac4b6db677581208701b3b95e673676df035dfa1b64df7e1c3561"
-        ),
+        schema_fingerprint=("75541f95588ac4b6db677581208701b3b95e673676df035dfa1b64df7e1c3561"),
         profile_ref=LF_LOGISTICS_PROFILE_REF,
         binding_ref=LF_LOGISTICS_BINDING_REF,
         gate_ref=LF_LOGISTICS_GATE_REF,
@@ -508,10 +504,7 @@ def resolve_lf_policy_refs(
         )
     except Exception as exc:
         raise LfRuntimeClosureError("LF_RUNTIME_SCOPE_INVALID") from exc
-    if (
-        source_id not in _LF_RUNTIME_POLICIES
-        or resolved.authorized_source_ids != (source_id,)
-    ):
+    if source_id not in _LF_RUNTIME_POLICIES or resolved.authorized_source_ids != (source_id,):
         raise LfRuntimeClosureError("LF_RUNTIME_SCOPE_INVALID")
     row_refs = _refs_for_grant_ids(
         resolved.row_policy_refs,

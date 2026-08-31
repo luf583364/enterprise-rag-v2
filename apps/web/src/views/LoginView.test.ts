@@ -12,4 +12,24 @@ describe("LoginView", () => {
     expect(source).not.toContain("X-API-Key");
     expect(source).not.toContain("sessionStorage");
   });
+
+  it("uses the supplied brand seal in the existing left-side brand position", () => {
+    expect(source).toContain('import brandSealUrl from "@/assets/dhe-brand-seal-transparent.png"');
+    expect(source).toContain('<img :src="brandSealUrl" alt="东华能源标识" />');
+  });
+
+  it("keeps the desktop login composition wide enough for the two-line brand statement", () => {
+    expect(source).toContain("gap: clamp(64px, 5.2vw, 96px)");
+    expect(source).toContain("h1 { max-width: 636px");
+    expect(source).toContain("font-size: clamp(40px, 2.7vw, 48px)");
+  });
+
+    it("adds a subtle motion background with an accessible reduced-motion fallback", () => {
+      expect(source).toContain('class="login-background" aria-hidden="true"');
+      expect(source).toContain("class=\"ambient-grid\"");
+      expect(source).toContain('class="card-aura"');
+      expect(source).toContain("login-card-orbit");
+      expect(source).toContain("@media (prefers-reduced-motion: reduce)");
+      expect(source).toContain("animation: none");
+    });
 });

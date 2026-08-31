@@ -64,9 +64,7 @@ def build_audit_scenarios() -> dict[str, ReportSnapshot]:
             "退货率快照不完整，因此未展示退货率事实、趋势或建议。"
         ),
         narratives_snapshot=[
-            item
-            for item in complete.narratives_snapshot
-            if item.title != "退货率只展示当前状态"
+            item for item in complete.narratives_snapshot if item.title != "退货率只展示当前状态"
         ],
         source_snapshot={
             **complete.source_snapshot,
@@ -123,9 +121,7 @@ def render_audit_bundle(
 
     for slug, snapshot in build_audit_scenarios().items():
         model = service.build(snapshot)
-        html = _normalize_html_bytes(
-            html_renderer.render_export(model, max_detail_rows=100)
-        )
+        html = _normalize_html_bytes(html_renderer.render_export(model, max_detail_rows=100))
         html_path = output_dir / f"{slug}.html"
         html_path.write_bytes(html)
         files: dict[str, Any] = {
@@ -140,10 +136,14 @@ def render_audit_bundle(
                 pdf_pages = document.page_count
                 preview_records = []
                 for page_index in range(min(5, pdf_pages)):
-                    preview = document[page_index].get_pixmap(
-                        matrix=fitz.Matrix(1.6, 1.6),
-                        alpha=False,
-                    ).tobytes("png")
+                    preview = (
+                        document[page_index]
+                        .get_pixmap(
+                            matrix=fitz.Matrix(1.6, 1.6),
+                            alpha=False,
+                        )
+                        .tobytes("png")
+                    )
                     preview_path = output_dir / f"{slug}-page-{page_index + 1}.png"
                     preview_path.write_bytes(preview)
                     preview_records.append(_file_record(preview_path, preview))
@@ -538,8 +538,8 @@ def _index_html(entries: list[dict[str, Any]]) -> str:
             if kind in entry["files"]
         ]
         cards.append(
-            f'<article><span>{escape(slug)}</span><h2>{escape(title)}</h2>'
-            f'<p>{escape(summary)}</p><nav>{"".join(links)}</nav></article>'
+            f"<article><span>{escape(slug)}</span><h2>{escape(title)}</h2>"
+            f"<p>{escape(summary)}</p><nav>{''.join(links)}</nav></article>"
         )
     return f"""<!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">

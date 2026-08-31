@@ -216,18 +216,28 @@ class _VectorStore:
         self.partial = partial
         self.unknown_document = unknown_document
 
-    def replace_by_file(self, collection: str, file_id: str, records: list[VectorRecord]) -> int:
-        del file_id
+    def replace_by_file(
+        self,
+        collection: str,
+        file_id: str,
+        records: list[VectorRecord],
+        *,
+        kb_id: str | None = None,
+    ) -> int:
+        del file_id, kb_id
         self.records.setdefault(collection, []).extend(
             record.model_copy(deep=True) for record in records
         )
         return len(records)
 
-    def list_by_file(self, collection: str, file_id: str) -> list[VectorRecord]:
+    def list_by_file(
+        self, collection: str, file_id: str, *, kb_id: str | None = None
+    ) -> list[VectorRecord]:
         return [
             record
             for record in self.records.get(collection, [])
             if record.metadata.get("file_id") == file_id
+            and (kb_id is None or record.metadata.get("kb_id") == kb_id)
         ]
 
     def query(self, collection: str, text: str, *, top_k: int = 5, where=None):

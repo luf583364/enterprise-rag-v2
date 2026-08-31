@@ -205,6 +205,40 @@ def test_department_isolation_and_no_primary_falls_back_only_to_organization() -
     ) == ("kb-common", "kb-finance")
 
 
+def test_secondary_membership_with_future_access_marker_never_expands_v1_kb_scope() -> None:
+    """Batch 3 organization facts must not become a hidden Resource Grant path."""
+
+    _, _, departments, kbs, governance, user, session, provider = _stack()
+    sales = _department(departments, "sales")
+    finance = _department(departments, "finance")
+    departments.set_primary_department(
+        user_id=user.user_id,
+        department_id=sales.department_id,
+        updated_by="admin-1",
+        now=NOW,
+    )
+    departments.assign_membership(
+        user_id=user.user_id,
+        department_id=finance.department_id,
+        membership_type="SECONDARY",
+        access_enabled=True,
+        valid_from=None,
+        valid_until=None,
+        assigned_by="admin-1",
+        assign_reason="Cross-functional organization membership",
+        now=NOW,
+    )
+    for kb_id in ("kb-sales", "kb-finance"):
+        kbs.create(kb_id, kb_id)
+    _active_grant(governance, "kb-sales", GrantSubjectType.DEPARTMENT, sales.department_id)
+    _active_grant(governance, "kb-finance", GrantSubjectType.DEPARTMENT, finance.department_id)
+
+    assert _knowledge_ids(
+        provider,
+        _context(user, session, department_id=sales.department_id),
+    ) == ("kb-sales",)
+
+
 @pytest.mark.parametrize("inactive_subject", ["department", "grant"])
 def test_inactive_department_or_grant_is_ignored(inactive_subject: str) -> None:
     _, _, departments, kbs, governance, user, session, provider = _stack()

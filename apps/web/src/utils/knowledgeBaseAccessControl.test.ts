@@ -5,7 +5,7 @@ import { deriveQueryScope, planGrantSynchronization } from "./knowledgeBaseAcces
 
 function grant(
   grantId: string,
-  subjectType: "DEPARTMENT" | "ORGANIZATION",
+  subjectType: "DEPARTMENT" | "ORGANIZATION" | "USER",
   subjectId: string,
   status: "ACTIVE" | "INACTIVE" = "ACTIVE",
 ): KnowledgeBaseAccessGrant {
@@ -14,8 +14,14 @@ function grant(
     subject_type: subjectType,
     subject_id: subjectId,
     knowledge_base_id: "kb-1",
+    resource_type: "KNOWLEDGE_BASE",
     capability: "QUERY",
     status,
+    valid_from: null,
+    valid_until: null,
+    grant_reason: null,
+    revoked_at: null,
+    revoked_by: null,
     revision: 2,
     created_at: "2026-08-19T00:00:00Z",
     created_by: "admin",
@@ -81,6 +87,17 @@ describe("knowledge base access-control planning", () => {
     );
 
     expect(plan.desiredDepartmentIds).toEqual(["sales"]);
+    expect(plan.grantsToDeactivate).toEqual([]);
+  });
+
+  it("keeps V2 USER exceptions out of V1 query-scope synchronization", () => {
+    const userException = grant("g-user", "USER", "user-1");
+    const plan = planGrantSynchronization([userException], "specified_departments", null, ["sales"]);
+
+    expect(deriveQueryScope([userException], null)).toEqual({
+      mode: "specified_departments",
+      departmentIds: [],
+    });
     expect(plan.grantsToDeactivate).toEqual([]);
   });
 });

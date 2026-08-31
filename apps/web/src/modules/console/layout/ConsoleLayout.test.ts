@@ -6,10 +6,6 @@ const layoutSource = readFileSync(
   fileURLToPath(new URL("./ConsoleLayout.vue", import.meta.url)),
   "utf8",
 );
-const sidebarSource = readFileSync(
-  fileURLToPath(new URL("./ConsoleSidebar.vue", import.meta.url)),
-  "utf8",
-);
 const appShellSource = readFileSync(
   fileURLToPath(new URL("../../../components/AppShell.vue", import.meta.url)),
   "utf8",
@@ -25,8 +21,51 @@ describe("ConsoleLayout scroll ownership", () => {
     expect(layoutSource).not.toContain("overflow: auto;");
   });
 
-  it("keeps the console sidebar pinned to the viewport", () => {
-    expect(sidebarSource).toContain("position: sticky;");
-    expect(sidebarSource).toContain("height: 100vh;");
+  it("uses the primary navigation flyout instead of a second console rail", () => {
+    expect(layoutSource).not.toContain("<ConsoleSidebar");
+    expect(layoutSource).not.toContain("console-rail-resizer");
+    expect(appShellSource).toContain('class="navigation-submenu"');
+    expect(appShellSource).toContain("consoleNavigationForCapabilities");
+  });
+
+  it("renders flyout items through the shared console icon resolver", () => {
+    expect(appShellSource).toContain('<ConsoleIcon :name="item.icon" :size="17" />');
+    expect(appShellSource).toContain("function navigateToConsoleItem(to: string)");
+    expect(appShellSource).toContain('@click.stop="navigateToConsoleItem(item.to)"');
+    expect(appShellSource).toContain("await router.push(to)");
+  });
+
+  it("keeps the matching console navigation group open after child-route navigation", () => {
+    expect(appShellSource).toContain("function activeConsoleAreaForRoute(): ConsoleAreaId | null");
+    expect(appShellSource).toContain("openNavigationMenu.value = activeConsoleAreaForRoute();");
+    expect(appShellSource).not.toContain("closeNavigationMenu();\n  if (route.path === to)");
+  });
+
+  it("keeps the expanded navigation group open when the content area is clicked", () => {
+    expect(appShellSource).not.toContain("handleDocumentPointerDown");
+    expect(appShellSource).not.toContain(
+      'document.addEventListener("pointerdown", handleDocumentPointerDown)',
+    );
+  });
+
+  it("adds restrained motion to every routed page without changing page content", () => {
+    expect(appShellSource.match(/<Transition name="route-page" mode="out-in" appear>/g)).toHaveLength(
+      2,
+    );
+    const routeMotionStyles = appShellSource.slice(
+      appShellSource.indexOf(".route-page-enter-active"),
+      appShellSource.indexOf(".brand-row"),
+    );
+    expect(appShellSource).toContain(".route-page-enter-active {");
+    expect(appShellSource).toContain("scrollbar-gutter: stable;");
+    expect(routeMotionStyles).toContain("opacity");
+    expect(routeMotionStyles).not.toContain("transform");
+    expect(appShellSource).toContain("@media (prefers-reduced-motion: reduce)");
+  });
+
+  it("uses a quiet button reset for secondary navigation items", () => {
+    expect(appShellSource).toContain(".submenu-item {");
+    expect(appShellSource).toContain("border: 0;");
+    expect(appShellSource).toContain("background: transparent;");
   });
 });

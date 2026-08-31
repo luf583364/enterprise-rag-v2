@@ -50,6 +50,13 @@ describe("ingestion progress display", () => {
     expect(isTerminalIngestionStatus("pending_activation")).toBe(true);
   });
 
+  it("treats persisted change-job outcomes as terminal states", () => {
+    expect(ingestionStatusLabel("succeeded")).toBe("已完成");
+    expect(ingestionStatusLabel("cancelled")).toBe("已取消");
+    expect(isTerminalIngestionStatus("succeeded")).toBe(true);
+    expect(isTerminalIngestionStatus("cancelled")).toBe(true);
+  });
+
   it("keeps explicit backend progress authoritative and clamps invalid values", () => {
     expect(ingestionProgressValue({ status: "processing", stage: "parsing", progress: 42 })).toBe(42);
     expect(ingestionProgressValue({ status: "processing", stage: "parsing", progress: 150 })).toBe(100);

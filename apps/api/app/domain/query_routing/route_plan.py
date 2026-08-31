@@ -90,6 +90,8 @@ class AuthorizedScopeGrantRef(ContractModel):
     grant_version: NonEmptyStr
     grant_hash: str = Field(pattern=r"^[0-9a-f]{64}$")
     expires_at: datetime
+    authorization_revision: int = Field(default=0, ge=0)
+    authorization_revalidate_at: datetime | None = None
 
     @field_validator("expires_at")
     @classmethod

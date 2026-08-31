@@ -5,7 +5,8 @@ from types import SimpleNamespace
 
 from fastapi.testclient import TestClient
 
-from app.api.auth import require_authenticated_or_api_key
+from app.api.auth import get_authorization_context_or_api_key, require_authenticated_or_api_key
+from app.api.reports import require_report_export, require_report_read
 from app.application.container import get_container
 from app.application.report_service import ReportService, SmokeAnalyticsPlanExecutor
 from app.domain.reporting.snapshot import ReportRequest
@@ -13,7 +14,7 @@ from app.infrastructure.persistence.db import init_db, make_engine, make_session
 from app.infrastructure.persistence.sqlite_report_store import SqliteReportStore
 from app.infrastructure.observability.outbox import SqliteOutboxStore
 from app.main import create_app
-from app.tests._report_export_fixtures import report_principal
+from app.tests._report_export_fixtures import report_authorization, report_principal
 from app.domain.identity.models import UserRole
 from scripts.seed_sales_smoke_db import seed_sales_smoke_db
 
@@ -30,6 +31,9 @@ def test_background_job_pending_to_succeeded_and_history(tmp_path):
     app = create_app()
     app.dependency_overrides[get_container] = lambda: container
     app.dependency_overrides[require_authenticated_or_api_key] = report_principal
+    app.dependency_overrides[get_authorization_context_or_api_key] = report_authorization
+    app.dependency_overrides[require_report_read] = report_authorization
+    app.dependency_overrides[require_report_export] = report_authorization
 
     with TestClient(app) as client:
         created = client.post("/api/reports/generate", json=_payload()).json()
@@ -55,6 +59,9 @@ def test_background_failure_is_pollable(tmp_path):
     app = create_app()
     app.dependency_overrides[get_container] = lambda: container
     app.dependency_overrides[require_authenticated_or_api_key] = report_principal
+    app.dependency_overrides[get_authorization_context_or_api_key] = report_authorization
+    app.dependency_overrides[require_report_read] = report_authorization
+    app.dependency_overrides[require_report_export] = report_authorization
 
     with TestClient(app) as client:
         created = client.post("/api/reports/generate", json=_payload()).json()
@@ -70,6 +77,9 @@ def test_report_job_uses_server_identity_and_enforces_owner_or_admin(tmp_path):
     app = create_app()
     app.dependency_overrides[get_container] = lambda: container
     app.dependency_overrides[require_authenticated_or_api_key] = report_principal
+    app.dependency_overrides[get_authorization_context_or_api_key] = report_authorization
+    app.dependency_overrides[require_report_read] = report_authorization
+    app.dependency_overrides[require_report_export] = report_authorization
 
     with TestClient(app) as client:
         created = client.post("/api/reports/generate", json=_payload()).json()
@@ -92,6 +102,9 @@ def test_unknown_job_and_report_return_404(tmp_path):
     app = create_app()
     app.dependency_overrides[get_container] = lambda: container
     app.dependency_overrides[require_authenticated_or_api_key] = report_principal
+    app.dependency_overrides[get_authorization_context_or_api_key] = report_authorization
+    app.dependency_overrides[require_report_read] = report_authorization
+    app.dependency_overrides[require_report_export] = report_authorization
 
     with TestClient(app) as client:
         assert client.get("/api/reports/jobs/missing").status_code == 404

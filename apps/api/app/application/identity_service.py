@@ -10,17 +10,30 @@ from datetime import UTC, datetime, timedelta
 
 from sqlalchemy.exc import IntegrityError
 
+from app.application.effective_capability_service import (
+    AuthorizationContext,
+    CapabilityDenied,
+    CapabilityNotRegistered,
+    EffectiveCapabilityService,
+)
+from app.application.role_management_service import RoleManagementService
+from app.domain.authorization.capabilities import PLATFORM_MANAGEMENT_CAPABILITY
 from app.domain.identity.models import (
     IdentityPrincipal,
+    LifecycleAvailability,
+    PurgeEligibility,
+    PurgeResult,
     StoredSession,
     StoredUser,
     UserActivity,
+    UserDirectory,
     UserPreferences,
     UserRole,
+    UserStatus,
     normalize_username,
 )
 from app.domain.identity.passwords import hash_password, verify_password
-from app.infrastructure.persistence.identity_store import IdentityStore
+from app.infrastructure.persistence.identity_store import IdentityStore, IdentityStoreConflict
 
 _USERNAME_RE = re.compile(r"^[a-z0-9][a-z0-9_.-]{2,63}$")
 _DUMMY_PASSWORD_HASH = hash_password("not-a-real-user-password")
@@ -57,6 +70,26 @@ class SelfDeactivationForbidden(IdentityError):
     pass
 
 
+class SelfLifecycleForbidden(SelfDeactivationForbidden):
+    pass
+
+
+class LifecycleTransitionForbidden(IdentityError):
+    def __init__(self, code: str, message: str) -> None:
+        super().__init__(message)
+        self.code = code
+
+
+class PurgeBlocked(IdentityError):
+    def __init__(self, eligibility: PurgeEligibility) -> None:
+        super().__init__("user is not eligible for permanent purge")
+        self.eligibility = eligibility
+
+
+class PurgeConfirmationMismatch(IdentityError):
+    pass
+
+
 class SelfEditForbidden(IdentityError):
     pass
 
@@ -85,6 +118,12 @@ class IdentityService:
         lockout_seconds: int = 15 * 60,
     ) -> None:
         self.store = store
+        self.authorization = EffectiveCapabilityService(store)
+        self.roles = RoleManagementService(
+            store=store.roles,
+            identities=store,
+            authorization=self.authorization,
+        )
         self.session_ttl_seconds = max(300, int(session_ttl_seconds))
         self.max_login_attempts = max(3, int(max_login_attempts))
         self.lockout_seconds = max(60, int(lockout_seconds))
@@ -109,8 +148,8 @@ class IdentityService:
         candidate_hash = user.password_hash if user is not None else _DUMMY_PASSWORD_HASH
         password_matches = verify_password(password, candidate_hash)
         locked = bool(user and user.locked_until and _utc(user.locked_until) > timestamp)
-        if user is None or not password_matches or not user.is_active or locked:
-            if user is not None and user.is_active and not locked:
+        if user is None or not password_matches or user.status is not UserStatus.ACTIVE or locked:
+            if user is not None and user.status is UserStatus.ACTIVE and not locked:
                 failed_count = user.failed_login_count + 1
                 locked_until = (
                     timestamp + timedelta(seconds=self.lockout_seconds)
@@ -149,8 +188,25 @@ class IdentityService:
             self.store.revoke_session(principal.session_id, now=_utc(now))
 
     def list_users(self, *, actor: IdentityPrincipal) -> list[StoredUser]:
-        self._require_admin(actor)
+        self._require_capability(actor, "identity.user.read")
         return self.store.list_users()
+
+    def list_user_directory(
+        self,
+        *,
+        actor: IdentityPrincipal,
+        statuses: tuple[UserStatus, ...],
+        query: str = "",
+        page: int = 1,
+        page_size: int = 50,
+    ) -> UserDirectory:
+        self._require_capability(actor, "identity.user.read")
+        return self.store.list_user_directory(
+            statuses=statuses,
+            query=query,
+            page=page,
+            page_size=page_size,
+        )
 
     def create_user(
         self,
@@ -162,7 +218,7 @@ class IdentityService:
         role: UserRole,
         email: str | None = None,
     ) -> StoredUser:
-        self._require_admin(actor)
+        authorized = self._require_capability(actor, "identity.user.create")
         if self.store.get_user_by_username(username) is not None:
             raise DuplicateUsername("username already exists")
         return self._create_user(
@@ -173,7 +229,7 @@ class IdentityService:
             email=email,
             department=None,
             must_change_password=True,
-            created_by=actor.user_id,
+            created_by=authorized.actor_id,
         )
 
     def update_user(
@@ -184,32 +240,174 @@ class IdentityService:
         now: datetime | None = None,
         **changes: object,
     ) -> StoredUser:
-        self._require_admin(actor)
+        authorized = self._require_capability(actor, "identity.user.edit")
         if "department" in changes:
             raise ValueError("department must be managed through canonical membership")
-        current = self._user(user_id)
-        if changes.get("is_active") is False and actor.user_id == user_id:
-            raise SelfDeactivationForbidden("cannot deactivate the current administrator")
-        next_role = changes.get("role", current.role)
-        next_active = bool(changes.get("is_active", current.is_active))
-        removes_active_admin = (
-            current.role is UserRole.ADMIN
-            and current.is_active
-            and (next_role != UserRole.ADMIN or not next_active)
-        )
-        if removes_active_admin and self.store.count_active_admins() <= 1:
-            raise LastAdminRequired("at least one active administrator is required")
-        updated = self.store.update_user(user_id, now=_utc(now), **changes)
-        if updated is None:  # pragma: no cover - checked immediately above
-            raise UserNotFound("user not found")
-        if not updated.is_active:
-            self.store.revoke_user_sessions(user_id, now=_utc(now))
-        return updated
+        if "is_active" in changes or "status" in changes:
+            raise LifecycleTransitionForbidden(
+                "LIFECYCLE_ENDPOINT_REQUIRED",
+                "account status must be changed through a lifecycle endpoint",
+            )
+        if "role" in changes:
+            self._require_capability(authorized, "identity.role.assign")
+        try:
+            return self.store.update_user_as_platform_manager(
+                actor_user_id=authorized.actor_id,
+                user_id=user_id,
+                now=_utc(now),
+                **changes,
+            )
+        except IdentityStoreConflict as exc:
+            self._raise_store_conflict(exc)
+        raise AssertionError("unreachable")
 
     def deactivate_user(
-        self, *, actor: IdentityPrincipal, user_id: str, now: datetime | None = None
+        self,
+        *,
+        actor: IdentityPrincipal,
+        user_id: str,
+        reason: str = "管理员停用账号",
+        ip_address: str | None = None,
+        now: datetime | None = None,
     ) -> StoredUser:
-        return self.update_user(actor=actor, user_id=user_id, is_active=False, now=now)
+        return self._transition_user_status(
+            actor=actor,
+            user_id=user_id,
+            allowed_from=(UserStatus.ACTIVE,),
+            target_status=UserStatus.DISABLED,
+            action="USER_DEACTIVATED",
+            reason=reason,
+            ip_address=ip_address,
+            now=now,
+            forbid_self=True,
+            required_capability="identity.user.deactivate",
+        )
+
+    def reactivate_user(
+        self,
+        *,
+        actor: IdentityPrincipal,
+        user_id: str,
+        reason: str = "管理员重新启用账号",
+        ip_address: str | None = None,
+        now: datetime | None = None,
+    ) -> StoredUser:
+        return self._transition_user_status(
+            actor=actor,
+            user_id=user_id,
+            allowed_from=(UserStatus.DISABLED,),
+            target_status=UserStatus.ACTIVE,
+            action="USER_REACTIVATED",
+            reason=reason,
+            ip_address=ip_address,
+            now=now,
+            forbid_self=False,
+            required_capability="identity.user.reactivate",
+        )
+
+    def archive_user(
+        self,
+        *,
+        actor: IdentityPrincipal,
+        user_id: str,
+        reason: str = "管理员归档账号",
+        ip_address: str | None = None,
+        now: datetime | None = None,
+    ) -> StoredUser:
+        return self._transition_user_status(
+            actor=actor,
+            user_id=user_id,
+            allowed_from=(UserStatus.ACTIVE, UserStatus.DISABLED),
+            target_status=UserStatus.ARCHIVED,
+            action="USER_ARCHIVED",
+            reason=reason,
+            ip_address=ip_address,
+            now=now,
+            forbid_self=True,
+            required_capability="identity.user.archive",
+        )
+
+    def restore_user(
+        self,
+        *,
+        actor: IdentityPrincipal,
+        user_id: str,
+        reason: str = "管理员恢复归档账号",
+        ip_address: str | None = None,
+        now: datetime | None = None,
+    ) -> StoredUser:
+        return self._transition_user_status(
+            actor=actor,
+            user_id=user_id,
+            allowed_from=(UserStatus.ARCHIVED,),
+            target_status=UserStatus.DISABLED,
+            action="USER_RESTORED",
+            reason=reason,
+            ip_address=ip_address,
+            now=now,
+            forbid_self=False,
+            required_capability="identity.user.restore",
+        )
+
+    def check_purge_eligibility(
+        self, *, actor: IdentityPrincipal, user_id: str
+    ) -> PurgeEligibility:
+        authorized = self._require_capability(actor, "identity.user.purge")
+        try:
+            return self.store.check_purge_eligibility(
+                actor_user_id=authorized.actor_id,
+                user_id=user_id,
+            )
+        except IdentityStoreConflict as exc:
+            self._raise_store_conflict(exc)
+        raise AssertionError("unreachable")
+
+    def check_archive_availability(
+        self, *, actor: IdentityPrincipal, user_id: str
+    ) -> LifecycleAvailability:
+        """Read-only preview for operator tooling; the write rechecks atomically."""
+
+        authorized = self._require_capability(actor, "identity.user.archive")
+        target = self._user(user_id)
+        if target.user_id == authorized.actor_id:
+            return LifecycleAvailability(False, "CURRENT_USER_PROTECTED", "当前账号不能归档自己")
+        if target.status is UserStatus.ARCHIVED:
+            return LifecycleAvailability(False, "ALREADY_ARCHIVED", "账号已经归档")
+        if (
+            target.role.value in self.authorization.platform_manager_role_values
+            and target.status is UserStatus.ACTIVE
+            and self.store.count_active_admins() <= 1
+        ):
+            return LifecycleAvailability(
+                False, "LAST_ACTIVE_ADMIN", "最后一个有效平台管理员不能归档"
+            )
+        return LifecycleAvailability(True)
+
+    def purge_user(
+        self,
+        *,
+        actor: IdentityPrincipal,
+        user_id: str,
+        username_confirmation: str,
+        reason: str,
+        ip_address: str | None = None,
+        now: datetime | None = None,
+    ) -> PurgeResult:
+        authorized = self._require_capability(actor, "identity.user.purge")
+        target = self._user(user_id)
+        if normalize_username(username_confirmation) != target.username:
+            raise PurgeConfirmationMismatch("username confirmation does not match")
+        try:
+            return self.store.purge_user(
+                actor_user_id=authorized.actor_id,
+                user_id=user_id,
+                reason=_required_reason(reason),
+                ip_address=ip_address,
+                now=now,
+            )
+        except IdentityStoreConflict as exc:
+            self._raise_store_conflict(exc)
+        raise AssertionError("unreachable")
 
     def update_own_profile(
         self, *, actor: IdentityPrincipal, now: datetime | None = None, **changes: object
@@ -243,6 +441,11 @@ class IdentityService:
         outcome: str = "ok",
         detail: str = "",
         ip_address: str | None = None,
+        actor_user_id: str | None = None,
+        previous_status: UserStatus | None = None,
+        new_status: UserStatus | None = None,
+        reason: str | None = None,
+        metadata: dict[str, object] | None = None,
         now: datetime | None = None,
     ) -> None:
         """Never let the trail break the action it is describing: an audit write
@@ -257,6 +460,11 @@ class IdentityService:
                 outcome=outcome,
                 detail=detail,
                 ip_address=ip_address,
+                actor_user_id=actor_user_id,
+                previous_status=previous_status,
+                new_status=new_status,
+                reason=reason,
+                metadata=metadata,
                 now=_utc(now),
             )
         except Exception:  # pragma: no cover - defensive, storage-dependent
@@ -317,7 +525,7 @@ class IdentityService:
         new_password: str,
         now: datetime | None = None,
     ) -> StoredUser:
-        self._require_admin(actor)
+        self._require_capability(actor, "identity.user.reset_password")
         self._user(user_id)
         updated = self.store.update_password(
             user_id,
@@ -387,14 +595,78 @@ class IdentityService:
             raise UserNotFound("user not found")
         return user
 
+    def _transition_user_status(
+        self,
+        *,
+        actor: IdentityPrincipal,
+        user_id: str,
+        allowed_from: tuple[UserStatus, ...],
+        target_status: UserStatus,
+        action: str,
+        reason: str,
+        ip_address: str | None,
+        now: datetime | None,
+        forbid_self: bool,
+        required_capability: str,
+    ) -> StoredUser:
+        authorized = self._require_capability(actor, required_capability)
+        try:
+            return self.store.transition_user_status(
+                actor_user_id=authorized.actor_id,
+                user_id=user_id,
+                allowed_from=allowed_from,
+                target_status=target_status,
+                action=action,
+                reason=_required_reason(reason),
+                ip_address=ip_address,
+                now=now,
+                forbid_self=forbid_self,
+            )
+        except IdentityStoreConflict as exc:
+            self._raise_store_conflict(exc)
+        raise AssertionError("unreachable")
+
     @staticmethod
-    def _require_admin(actor: IdentityPrincipal) -> None:
-        if actor.role is not UserRole.ADMIN:
-            raise AdministratorRequired("administrator role required")
+    def _raise_store_conflict(exc: IdentityStoreConflict) -> None:
+        if exc.code == "USER_NOT_FOUND":
+            raise UserNotFound(str(exc)) from exc
+        if exc.code == "CURRENT_USER_PROTECTED":
+            raise SelfLifecycleForbidden(str(exc)) from exc
+        if exc.code == "LAST_ACTIVE_ADMIN":
+            raise LastAdminRequired(str(exc)) from exc
+        if exc.code == "ACTOR_NOT_ACTIVE_ADMIN":
+            raise AdministratorRequired(str(exc)) from exc
+        if exc.code == "PURGE_BLOCKED" and exc.eligibility is not None:
+            raise PurgeBlocked(exc.eligibility) from exc
+        raise LifecycleTransitionForbidden(exc.code, str(exc)) from exc
+
+    def _require_capability(
+        self,
+        actor: IdentityPrincipal | AuthorizationContext,
+        capability_key: str,
+    ) -> AuthorizationContext:
+        try:
+            return self.authorization.require(actor, capability_key)
+        except (CapabilityDenied, CapabilityNotRegistered) as exc:
+            raise AdministratorRequired("required Capability is missing") from exc
+
+    def _require_admin(
+        self, actor: IdentityPrincipal | AuthorizationContext
+    ) -> AuthorizationContext:
+        """Deprecated Batch 1 compatibility seam for direct service callers."""
+
+        return self._require_capability(actor, PLATFORM_MANAGEMENT_CAPABILITY)
 
 
 def _token_hash(token: str) -> str:
     return hashlib.sha256(token.encode("utf-8")).hexdigest()
+
+
+def _required_reason(value: str) -> str:
+    normalized = str(value or "").strip()
+    if len(normalized) < 3 or len(normalized) > 256:
+        raise ValueError("reason must contain 3-256 characters")
+    return normalized
 
 
 def _utc(value: datetime | None) -> datetime:

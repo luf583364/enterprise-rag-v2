@@ -14,9 +14,11 @@ from fastapi.testclient import TestClient
 from sqlalchemy import select
 
 from app.api.auth import (
+    get_authorization_context_or_api_key,
     get_identity_service,
     require_authenticated_or_api_key,
 )
+from app.application.effective_capability_service import AuthorizationContext
 from app.api.knowledge_base_releases import (
     get_knowledge_base_operations_service,
     router,
@@ -37,7 +39,7 @@ from app.domain.knowledge_base.change_jobs import (
     KnowledgeBaseChangeJobLease,
     SafeChangeJobError,
 )
-from app.domain.identity.models import StoredSession, StoredUser, UserRole
+from app.domain.identity.models import StoredSession, StoredUser, UserRole, UserStatus
 from app.domain.knowledge_base.errors import (
     KnowledgeBaseActivationAuthorizationDenied,
     KnowledgeBaseChangeConflict,
@@ -72,7 +74,31 @@ from app.schemas.knowledge_base_releases import KnowledgeBaseChangeJobResponse
 from app.tests.test_sqlite_knowledge_base_version_store import _add_lineage, _lineage
 
 NOW = datetime(2026, 8, 16, 12, 0, tzinfo=UTC)
-ADMIN = {"actor_id": "admin-1", "role": "admin"}
+def _authorization_context(
+    actor_id: str,
+    capabilities: frozenset[str] = frozenset(),
+) -> AuthorizationContext:
+    return AuthorizationContext(
+        actor_id=actor_id,
+        actor_username=actor_id,
+        user_status=UserStatus.ACTIVE,
+        role_keys=(),
+        capability_keys=capabilities,
+        authorization_revision=1,
+    )
+
+
+ADMIN_CONTEXT = _authorization_context(
+    "admin-1",
+    frozenset(
+        {
+            "knowledge.kb.manage",
+            "knowledge.release.manage",
+            "knowledge.release.activate",
+        }
+    ),
+)
+ADMIN = {"actor_id": "admin-1", "role": ADMIN_CONTEXT}
 
 
 class _Clock:
@@ -201,9 +227,15 @@ class _SwitchService:
 
 
 class _AllowAdmin:
-    def assert_can_operate(self, *, actor_id: str, role: object, kb_id: str | None) -> None:
-        assert actor_id == "admin-1"
-        assert role == "admin"
+    def assert_can_operate(
+        self,
+        *,
+        authorization: AuthorizationContext,
+        kb_id: str | None,
+        required_capability: str,
+    ) -> None:
+        assert authorization.actor_id == "admin-1"
+        assert authorization.has_capability(required_capability)
 
 
 def _event_from_request(request: object, action: str) -> KnowledgeBaseActivationEvent:
@@ -284,6 +316,7 @@ def test_safe_job_response_drops_internal_error_reference_and_request_payload() 
 
     payload = KnowledgeBaseChangeJobResponse.from_domain(failed).model_dump(mode="json")
 
+    assert payload["target_document_id"] == "doc-job-a"
     assert "idempotency_key" not in payload
     assert "change" not in payload
     assert "internal_error_ref" not in str(payload)
@@ -526,7 +559,7 @@ def test_release_history_validation_and_switch_reuse_existing_validator_and_cas_
         expected_active_release_id=None,
         expected_row_version=0,
         actor_id="admin-1",
-        role="admin",
+        role=ADMIN_CONTEXT,
         reason="approved",
     )
 
@@ -557,21 +590,60 @@ def test_validation_failure_is_typed_and_sanitized(tmp_path: Path) -> None:
     assert "customer" not in result.model_dump_json()
 
 
-def test_operations_authorizer_allows_only_admin_or_exact_persisted_owner() -> None:
+def test_operations_authorizer_requires_formal_capability_and_exact_scope() -> None:
     registry = InMemoryKnowledgeRegistry()
     registry.create("kb-a", "A", owner_actor_id="owner-a")
     registry.create("kb-b", "B", owner_actor_id="owner-b")
     authorizer = RegistryKnowledgeBaseOperationsAuthorizer(registry)
 
-    authorizer.assert_can_operate(actor_id="admin-1", role="admin", kb_id=None)
-    authorizer.assert_can_operate(actor_id="owner-a", role="analyst", kb_id="kb-a")
+    owner = AuthorizationContext(
+        actor_id="owner-a",
+        actor_username="owner-a",
+        user_status=UserStatus.ACTIVE,
+        role_keys=("viewer",),
+        capability_keys=frozenset(),
+        authorization_revision=1,
+    )
+    authorizer.assert_can_operate(
+        authorization=ADMIN_CONTEXT,
+        kb_id=None,
+        required_capability="knowledge.kb.manage",
+    )
+    scoped_manager = AuthorizationContext(
+        actor_id="owner-a",
+        actor_username="owner-a",
+        user_status=UserStatus.ACTIVE,
+        role_keys=("custom-manager",),
+        capability_keys=frozenset({"knowledge.kb.manage"}),
+        authorization_revision=1,
+    )
+    authorizer.assert_can_operate(
+        authorization=scoped_manager,
+        kb_id="kb-a",
+        required_capability="knowledge.kb.manage",
+    )
+    with pytest.raises(KnowledgeBaseOperationsError) as owner_without_capability:
+        authorizer.assert_can_operate(
+            authorization=owner,
+            kb_id="kb-a",
+            required_capability="knowledge.kb.manage",
+        )
     with pytest.raises(KnowledgeBaseOperationsError) as wrong_kb:
-        authorizer.assert_can_operate(actor_id="owner-a", role="analyst", kb_id="kb-b")
+        authorizer.assert_can_operate(
+            authorization=scoped_manager,
+            kb_id="kb-b",
+            required_capability="knowledge.kb.manage",
+        )
     with pytest.raises(KnowledgeBaseOperationsError) as unscoped:
-        authorizer.assert_can_operate(actor_id="owner-a", role="analyst", kb_id=None)
+        authorizer.assert_can_operate(
+            authorization=owner,
+            kb_id=None,
+            required_capability="knowledge.kb.manage",
+        )
 
     assert wrong_kb.value.code == "KNOWLEDGE_BASE_OPERATION_FORBIDDEN"
     assert unscoped.value.code == "KNOWLEDGE_BASE_OPERATION_FORBIDDEN"
+    assert owner_without_capability.value.code == "KNOWLEDGE_BASE_OPERATION_FORBIDDEN"
 
 
 class _Identities:
@@ -579,15 +651,21 @@ class _Identities:
         self,
         users: dict[str, StoredUser],
         sessions: dict[str, StoredSession] | None = None,
+        capabilities: dict[str, frozenset[str]] | None = None,
     ) -> None:
         self.users = users
         self.sessions = sessions or {}
+        self._capabilities = capabilities or {}
+        self.roles = SimpleNamespace(resolve_user_authorization=self._resolve_authorization)
 
     def get_user(self, user_id: str) -> StoredUser | None:
         return self.users.get(user_id)
 
     def get_session(self, session_id: str) -> StoredSession | None:
         return self.sessions.get(session_id)
+
+    def _resolve_authorization(self, user_id: str) -> object:
+        return SimpleNamespace(capability_keys=self._capabilities.get(user_id, frozenset()))
 
 
 def _stored_user(user_id: str, role: UserRole, *, active: bool = True) -> StoredUser:
@@ -641,6 +719,12 @@ def test_release_authorizer_reopens_identity_owner_and_rejects_legacy_credential
                 expires_at=NOW + timedelta(hours=1),
                 revoked_at=None,
             ),
+        },
+        capabilities={
+            "admin-1": frozenset(
+                {"knowledge.release.activate", "system.platform.manage"}
+            ),
+            "owner-a": frozenset({"knowledge.release.activate"}),
         },
     )
     strict = RegistryIdentityKnowledgeBaseReleaseAuthorizer(
@@ -875,6 +959,7 @@ def _client(service: object) -> TestClient:
         session_id="session-admin",
         credential_kind="auth_session",
     )
+    app.dependency_overrides[get_authorization_context_or_api_key] = lambda: ADMIN_CONTEXT
     return TestClient(app)
 
 
@@ -893,8 +978,10 @@ def test_admin_api_exposes_jobs_history_validation_activate_and_rollback() -> No
         json={"kb_id": "kb-a", "worker_id": "worker-a", "limit": 1},
     ).json()[0]
     assert lease_payload["fencing_token"] == 1
+    assert lease_payload["job"]["target_document_id"] == "doc-job-a"
     assert "idempotency_key" not in str(lease_payload)
-    assert "document_id" not in str(lease_payload)
+    assert "display_name" not in str(lease_payload)
+    assert "revision_id" not in str(lease_payload)
     assert (
         client.post(
             "/api/admin/knowledge-base-operations/jobs/kb-a/job-a/retry",
@@ -1286,7 +1373,7 @@ def test_each_kb_workflow_requires_explicit_expected_active_release(
     assert service.workflow_calls == []
 
 
-def test_create_app_owner_is_exactly_kb_scoped(tmp_path: Path) -> None:
+def test_create_app_scoped_manager_is_exactly_kb_scoped(tmp_path: Path) -> None:
     change_store = _change_store(tmp_path)
     change_store.create_bound("kb-a", _queued_job("kb-a", "job-a"), request_fingerprint="a" * 64)
     registry = InMemoryKnowledgeRegistry()
@@ -1305,6 +1392,9 @@ def test_create_app_owner_is_exactly_kb_scoped(tmp_path: Path) -> None:
     app.state.knowledge_base_operations_service = service
     app.dependency_overrides[require_authenticated_or_api_key] = lambda: SimpleNamespace(
         user_id="owner-a", role=UserRole.ANALYST
+    )
+    app.dependency_overrides[get_authorization_context_or_api_key] = lambda: _authorization_context(
+        "owner-a", frozenset({"knowledge.kb.manage"})
     )
 
     with TestClient(app) as client:
@@ -1375,6 +1465,16 @@ def test_create_app_validate_activate_and_rollback_use_temp_sqlite_cas(
         role=UserRole.ADMIN,
         session_id=auth_session.session_id,
         credential_kind="auth_session",
+    )
+    app.dependency_overrides[get_authorization_context_or_api_key] = lambda: _authorization_context(
+        admin.user_id,
+        frozenset(
+            {
+                "knowledge.kb.manage",
+                "knowledge.release.manage",
+                "knowledge.release.activate",
+            }
+        ),
     )
 
     with TestClient(app) as client:

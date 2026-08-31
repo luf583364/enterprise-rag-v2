@@ -320,9 +320,7 @@ describe("AnswerViewRenderer", () => {
       },
     ];
 
-    const html = await renderToString(
-      h(AnswerViewRenderer, { viewModel: analyticsView(blocks) }),
-    );
+    const html = await renderToString(h(AnswerViewRenderer, { viewModel: analyticsView(blocks) }));
 
     expect(html).toContain("14204779443.75");
     expect(html).toContain("1418332346");

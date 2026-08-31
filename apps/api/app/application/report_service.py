@@ -23,6 +23,7 @@ from app.domain.agent_run.answer_view_model import AnswerViewModelV1
 from app.domain.agent_run.delivery_ports import ReportDeliverySnapshotProjectorPort
 from app.domain.agent_run.snapshot import VerifiedAnalysisSnapshot
 from app.domain.reporting.period_resolver import resolve_period
+from app.domain.reporting.integrity import ReportSnapshotMetadata, ReportSnapshotReadResult
 from app.domain.reporting.snapshot import (
     ReportJob,
     ReportRequest,
@@ -30,6 +31,7 @@ from app.domain.reporting.snapshot import (
     report_governance_snapshot,
     snapshot_content_hash,
 )
+from app.domain.reporting.snapshot_v3 import ReportSnapshotV3
 from app.domain.reporting.template_registry import ReportTemplateRegistry
 from app.infrastructure.persistence.sqlite_report_store import SqliteReportStore
 
@@ -144,6 +146,23 @@ class ReportService:
             if existing is not None and existing.content_hash == snapshot.content_hash:
                 return existing
             raise ReportSnapshotConflict(f"report snapshot identity conflict: {snapshot.report_id}")
+
+    def save_snapshot_v3(self, snapshot: ReportSnapshotV3) -> ReportSnapshotV3:
+        """Persist one already-frozen V3 snapshot without reopening Analysis or source data."""
+
+        resolved = ReportSnapshotV3.model_validate(snapshot.model_dump())
+        try:
+            stored = self._store.save_snapshot(resolved)
+        except ValueError:
+            existing = self._store.get_snapshot(resolved.report_snapshot_id)
+            if isinstance(existing, ReportSnapshotV3) and existing == resolved:
+                return existing
+            raise ReportSnapshotConflict(
+                f"report snapshot identity conflict: {resolved.report_snapshot_id}"
+            ) from None
+        if not isinstance(stored, ReportSnapshotV3):
+            raise TypeError("ReportSnapshotV3 store returned a legacy snapshot")
+        return stored
 
     def create_verified_job(
         self,
@@ -459,13 +478,33 @@ class ReportService:
             raise KeyError(job_id)
         return job
 
-    def get_report(self, report_id: str) -> ReportSnapshot:
+    def get_report(self, report_id: str) -> ReportSnapshot | ReportSnapshotV3:
         snapshot = self._store.get_snapshot(report_id)
         if snapshot is None:
             raise KeyError(report_id)
         return snapshot
 
-    def list_reports(self, report_type: str | None = None) -> list[ReportSnapshot]:
+    def get_report_metadata(self, report_id: str) -> ReportSnapshotMetadata:
+        metadata = self._store.get_snapshot_metadata(report_id)
+        if metadata is None:
+            raise KeyError(report_id)
+        return metadata
+
+    def list_report_metadata(
+        self,
+        report_type: str | None = None,
+    ) -> list[ReportSnapshotMetadata]:
+        return self._store.list_snapshot_metadata(report_type)
+
+    def list_report_results(
+        self,
+        report_ids: tuple[str, ...],
+    ) -> list[ReportSnapshotReadResult]:
+        return self._store.list_snapshot_results(report_ids=report_ids)
+
+    def list_reports(
+        self, report_type: str | None = None
+    ) -> list[ReportSnapshot | ReportSnapshotV3]:
         return self._store.list_snapshots(report_type)
 
     def _now(self) -> datetime:

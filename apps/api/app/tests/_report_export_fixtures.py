@@ -3,8 +3,13 @@ from __future__ import annotations
 from datetime import date, datetime, timedelta, timezone
 from types import SimpleNamespace
 
+from fastapi import Depends
+
+from app.api.auth import require_authenticated_or_api_key
+from app.application.effective_capability_service import AuthorizationContext
 from app.application.report_service import ReportService
-from app.domain.identity.models import IdentityPrincipal, UserRole
+from app.domain.authorization.capabilities import capabilities_for_roles
+from app.domain.identity.models import IdentityPrincipal, UserRole, UserStatus
 from app.domain.reporting.snapshot import ReportSnapshot, snapshot_content_hash
 from app.infrastructure.observability.outbox import SqliteOutboxStore
 from app.infrastructure.persistence.db import init_db, make_engine, make_session_factory
@@ -27,6 +32,23 @@ def report_principal(
         must_change_password=False,
         session_id=f"session-{user_id}",
         expires_at=datetime(2026, 7, 15, tzinfo=SHANGHAI),
+    )
+
+
+def report_authorization(
+    principal: IdentityPrincipal = Depends(require_authenticated_or_api_key),
+) -> AuthorizationContext:
+    """Formal-RBAC test double paired with the report principal override."""
+
+    role_keys = (principal.role.value,)
+    return AuthorizationContext(
+        actor_id=principal.user_id,
+        actor_username=principal.username,
+        user_status=UserStatus.ACTIVE,
+        role_keys=role_keys,
+        capability_keys=capabilities_for_roles(role_keys),
+        authorization_revision=1,
+        credential_kind=principal.credential_kind,
     )
 
 

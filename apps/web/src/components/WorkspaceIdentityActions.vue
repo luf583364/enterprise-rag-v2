@@ -29,7 +29,7 @@ async function signOut(): Promise<void> {
 <template>
   <nav class="identity-actions" aria-label="账户操作">
     <button
-      v-if="auth.isAdmin"
+      v-if="auth.hasCapability('system.runtime.read')"
       class="icon-button"
       type="button"
       title="系统治理"

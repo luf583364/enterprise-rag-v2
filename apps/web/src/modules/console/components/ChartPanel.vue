@@ -154,12 +154,12 @@ function onChartClick(payload: unknown): void {
   background: var(--console-card-bg);
   border: 1px solid var(--console-border);
   border-radius: var(--console-card-radius);
-  padding: 17px 18px 15px;
+  padding: 14px 15px 13px;
   transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
 .chart-panel:hover {
   border-color: var(--console-border-strong);
-  box-shadow: var(--console-card-shadow-soft);
+  box-shadow: 0 6px 16px rgba(31, 31, 26, 0.035);
 }
 
 .chart-head {

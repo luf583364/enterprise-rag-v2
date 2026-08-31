@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import replace
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 
 import pytest
 
@@ -9,7 +9,9 @@ from app.application.knowledge_base_access_admin_service import (
     KnowledgeBaseAccessAdministrationForbidden,
     KnowledgeBaseAccessAdminService,
 )
-from app.domain.identity.models import IdentityPrincipal, UserRole
+from app.application.effective_capability_service import AuthorizationContext
+from app.domain.authorization.capabilities import capabilities_for_roles
+from app.domain.identity.models import UserRole, UserStatus
 from app.domain.knowledge_base.access_grants import (
     GrantCapability,
     GrantStatus,
@@ -26,17 +28,14 @@ def _principal(
     *,
     role: UserRole = UserRole.ADMIN,
     credential_kind: str = "auth_session",
-) -> IdentityPrincipal:
-    return IdentityPrincipal(
-        user_id="actor-1",
-        username="actor",
-        display_name="Actor",
-        email=None,
-        department=None,
-        role=role,
-        must_change_password=False,
-        session_id="session-1",
-        expires_at=datetime.now(UTC) + timedelta(hours=1),
+) -> AuthorizationContext:
+    return AuthorizationContext(
+        actor_id="actor-1",
+        actor_username="actor",
+        user_status=UserStatus.ACTIVE,
+        role_keys=(role.value,),
+        capability_keys=capabilities_for_roles((role.value,)),
+        authorization_revision=1,
         credential_kind=credential_kind,  # type: ignore[arg-type]
     )
 

@@ -2,8 +2,13 @@
 
 from __future__ import annotations
 
-from app.domain.identity.models import IdentityPrincipal, UserRole
+from app.application.effective_capability_service import AuthorizationContext
+from app.application.legacy_authorization_policy_adapter import LEGACY_AUTHORIZATION_POLICY
+from app.domain.reporting.integrity import ReportSnapshotMetadata
 from app.domain.reporting.snapshot import ReportJob, ReportSnapshot
+from app.domain.reporting.snapshot_v3 import ReportSnapshotV3
+
+ReportAccessSnapshot = ReportSnapshot | ReportSnapshotV3
 
 
 class ReportAccessDenied(PermissionError):
@@ -11,36 +16,65 @@ class ReportAccessDenied(PermissionError):
 
 
 class ReportAccessPolicy:
-    """Only the stable creator identity or an administrator may access a report."""
+    """Only the stable creator identity or the deprecated formal-RBAC bypass may access a report."""
 
     @staticmethod
     def can_access_snapshot(
-        principal: IdentityPrincipal,
-        snapshot: ReportSnapshot,
+        actor: AuthorizationContext,
+        snapshot: ReportAccessSnapshot,
     ) -> bool:
-        return principal.role is UserRole.ADMIN or snapshot.created_by == principal.user_id
+        return (
+            LEGACY_AUTHORIZATION_POLICY.can_bypass_report_ownership(actor)
+            or snapshot.created_by == actor.actor_id
+        )
 
     @staticmethod
-    def can_access_job(principal: IdentityPrincipal, job: ReportJob) -> bool:
+    def can_access_job(actor: AuthorizationContext, job: ReportJob) -> bool:
         return (
-            principal.role is UserRole.ADMIN or job.report_request.requested_by == principal.user_id
+            LEGACY_AUTHORIZATION_POLICY.can_bypass_report_ownership(actor)
+            or job.report_request.requested_by == actor.actor_id
+        )
+
+    @staticmethod
+    def can_access_metadata(
+        actor: AuthorizationContext,
+        metadata: ReportSnapshotMetadata,
+    ) -> bool:
+        return (
+            LEGACY_AUTHORIZATION_POLICY.can_bypass_report_ownership(actor)
+            or metadata.created_by == actor.actor_id
         )
 
     def require_snapshot(
         self,
-        principal: IdentityPrincipal,
-        snapshot: ReportSnapshot,
+        actor: AuthorizationContext,
+        snapshot: ReportAccessSnapshot,
     ) -> None:
-        if not self.can_access_snapshot(principal, snapshot):
+        if not self.can_access_snapshot(actor, snapshot):
             raise ReportAccessDenied("report access denied")
 
-    def require_job(self, principal: IdentityPrincipal, job: ReportJob) -> None:
-        if not self.can_access_job(principal, job):
+    def require_job(self, actor: AuthorizationContext, job: ReportJob) -> None:
+        if not self.can_access_job(actor, job):
             raise ReportAccessDenied("report job access denied")
+
+    def require_metadata(
+        self,
+        actor: AuthorizationContext,
+        metadata: ReportSnapshotMetadata,
+    ) -> None:
+        if not self.can_access_metadata(actor, metadata):
+            raise ReportAccessDenied("report access denied")
 
     def filter_snapshots(
         self,
-        principal: IdentityPrincipal,
-        snapshots: list[ReportSnapshot],
-    ) -> list[ReportSnapshot]:
-        return [item for item in snapshots if self.can_access_snapshot(principal, item)]
+        actor: AuthorizationContext,
+        snapshots: list[ReportAccessSnapshot],
+    ) -> list[ReportAccessSnapshot]:
+        return [item for item in snapshots if self.can_access_snapshot(actor, item)]
+
+    def filter_metadata(
+        self,
+        actor: AuthorizationContext,
+        values: list[ReportSnapshotMetadata],
+    ) -> list[ReportSnapshotMetadata]:
+        return [item for item in values if self.can_access_metadata(actor, item)]

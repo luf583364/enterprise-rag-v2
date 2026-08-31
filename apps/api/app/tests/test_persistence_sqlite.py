@@ -282,6 +282,40 @@ def test_vector_store_updates_file_enabled_metadata_without_deleting_records(
     assert store.list_by_file("kb_default", "f2")[0].metadata["enabled"] is True
 
 
+@pytest.mark.parametrize("backend", ["memory", "sqlite"])
+def test_vector_store_physically_isolates_same_record_and_file_ids_by_kb(
+    backend: str, tmp_path: Path
+):
+    store = _vector_store(backend, tmp_path)
+    store.upsert(
+        "shared",
+        [
+            VectorRecord(
+                id="same-record",
+                text="alpha owned by kb-a",
+                metadata={"kb_id": "kb-a", "file_id": "same-file", "enabled": True},
+            ),
+            VectorRecord(
+                id="same-record",
+                text="beta owned by kb-b",
+                metadata={"kb_id": "kb-b", "file_id": "same-file", "enabled": True},
+            ),
+        ],
+    )
+
+    assert [
+        item.record.text
+        for item in store.query("shared", "owned", where={"kb_id": "kb-a"})
+    ] == ["alpha owned by kb-a"]
+    assert [
+        record.text for record in store.list_by_file("shared", "same-file", kb_id="kb-b")
+    ] == ["beta owned by kb-b"]
+
+    assert store.delete_by_file("shared", "same-file", kb_id="kb-a") == 1
+    assert store.list_by_file("shared", "same-file", kb_id="kb-a") == []
+    assert len(store.list_by_file("shared", "same-file", kb_id="kb-b")) == 1
+
+
 class _FailingReplacementEmbedder:
     def __init__(self) -> None:
         self.fail = False
@@ -342,7 +376,8 @@ def test_alembic_empty_database_upgrade_head_adds_content_hash(tmp_path: Path):
     assert _has_owned_session_messages(db_path)
     assert _has_knowledge_base_owner(db_path)
     assert _has_report_narrative_snapshots(db_path)
-    assert _alembic_version(db_path) == "20260819_0028"
+    assert _has_vector_kb_identity(db_path)
+    assert _alembic_version(db_path) == "20260831_0035"
 
 
 def test_alembic_existing_baseline_stamp_upgrade_adds_content_hash(tmp_path: Path):
@@ -360,7 +395,8 @@ def test_alembic_existing_baseline_stamp_upgrade_adds_content_hash(tmp_path: Pat
     assert _has_report_pdf_artifact_state(db_path)
     assert _has_knowledge_base_owner(db_path)
     assert _has_report_narrative_snapshots(db_path)
-    assert _alembic_version(db_path) == "20260819_0028"
+    assert _has_vector_kb_identity(db_path)
+    assert _alembic_version(db_path) == "20260831_0035"
 
 
 def test_report_artifact_provenance_migration_downgrade_and_upgrade(tmp_path: Path):
@@ -413,6 +449,21 @@ def _has_content_hash(db_path: Path) -> bool:
     columns = {column["name"] for column in inspector.get_columns("ingestion_jobs")}
     indexes = {index["name"] for index in inspector.get_indexes("ingestion_jobs")}
     return "content_hash" in columns and "ix_ingestion_jobs_content_hash" in indexes
+
+
+def _has_vector_kb_identity(db_path: Path) -> bool:
+    inspector = inspect(make_engine(f"sqlite:///{db_path}"))
+    columns = {column["name"] for column in inspector.get_columns("vector_records")}
+    primary_key = tuple(
+        inspector.get_pk_constraint("vector_records").get("constrained_columns") or ()
+    )
+    indexes = {index["name"] for index in inspector.get_indexes("vector_records")}
+    return (
+        "kb_id" in columns
+        and primary_key == ("collection", "kb_id", "record_id")
+        and "ix_vector_records_kb_id" in indexes
+        and "ix_vector_records_collection_kb_file" in indexes
+    )
 
 
 def _has_knowledge_base_owner(db_path: Path) -> bool:

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from "vue";
 
+import { businessDisplayLabel } from "./businessDisplay";
 import type { AnswerBlockV1, MetricGridBlockV1 } from "@shared/answer-view-model";
 
 const props = withDefaults(
@@ -31,13 +32,13 @@ function showSeparateUnit(unit: string | null | undefined): boolean {
     <header>
       <div>
         <p>关键指标</p>
-        <h2 :id="`${block.block_id}-title`">{{ block.label || "指标概览" }}</h2>
+        <h2 :id="`${block.block_id}-title`">{{ businessDisplayLabel(block.label, "指标概览") }}</h2>
       </div>
       <span>{{ metricBlock.items.length }} 项</span>
     </header>
     <dl>
       <div v-for="item in metricBlock.items" :key="item.metric_id">
-        <dt>{{ item.label }}</dt>
+        <dt>{{ businessDisplayLabel(item.label, "受治理指标") }}</dt>
         <dd>
           <strong>{{ item.formatted_value }}</strong>
           <span v-if="showSeparateUnit(item.unit)">{{ item.unit }}</span>

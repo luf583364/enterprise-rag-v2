@@ -75,7 +75,10 @@ from app.infrastructure.persistence.tables import (
     KnowledgeBaseRow,
     KnowledgeBaseTableFactIndexVersionRow,
     OutboxRow,
+    RoleCapabilityRow,
+    RoleRow,
     UserRow,
+    UserRoleAssignmentRow,
 )
 
 _T = TypeVar("_T")
@@ -1807,7 +1810,7 @@ def _revalidate_workflow_authorization(
     expected_state: KnowledgeBaseWorkflowExpectedState,
     current_time: datetime,
 ) -> KnowledgeBaseRow:
-    """Re-open exact session, current role/owner, and KB head under the write lock."""
+    """Re-open exact session, formal capability/owner, and KB head under the write lock."""
 
     if (
         not isinstance(authorization, KnowledgeBaseWorkflowAuthorizationBinding)
@@ -1834,7 +1837,12 @@ def _revalidate_workflow_authorization(
         raise KnowledgeBaseNotFoundError()
     if kb.emergency_disabled:
         raise KnowledgeBaseEmergencyDisabledError()
-    if user.role != "admin" and kb.owner_actor_id != authorization.actor_id:
+    if (
+        not _user_has_capability(
+            session, authorization.actor_id, "knowledge.release.manage", current_time
+        )
+        and kb.owner_actor_id != authorization.actor_id
+    ):
         raise KnowledgeBaseActivationAuthorizationDenied()
     if (
         kb.active_release_id != expected_state.active_release_id
@@ -1854,7 +1862,7 @@ def _revalidate_release_authorization(
     authorization: KnowledgeBaseReleaseAuthorizationBinding,
     current_time: datetime,
 ) -> None:
-    """Re-open mutable identity, session, role, and owner inside the write lock."""
+    """Re-open mutable identity, formal capability, and owner inside the write lock."""
 
     if (
         not isinstance(authorization, KnowledgeBaseReleaseAuthorizationBinding)
@@ -1878,7 +1886,12 @@ def _revalidate_release_authorization(
         or _utc_datetime(auth_session.expires_at) <= current_time
     ):
         raise KnowledgeBaseActivationAuthorizationDenied()
-    if user.role != "admin" and kb.owner_actor_id != authorization.actor_id:
+    if (
+        not _user_has_capability(
+            session, authorization.actor_id, "knowledge.release.activate", current_time
+        )
+        and kb.owner_actor_id != authorization.actor_id
+    ):
         raise KnowledgeBaseActivationAuthorizationDenied()
 
 
@@ -1896,7 +1909,7 @@ def _revalidate_profile_index_authorization(
     authorization: KnowledgeBaseProfileIndexAuthorizationBinding,
     current_time: datetime,
 ) -> None:
-    """Require the exact current admin session while the global write lock is held."""
+    """Require the exact current formal Capability while the global write lock is held."""
 
     if (
         not isinstance(authorization, KnowledgeBaseProfileIndexAuthorizationBinding)
@@ -1910,13 +1923,42 @@ def _revalidate_profile_index_authorization(
     if (
         user is None
         or not user.is_active
-        or user.role != "admin"
         or auth_session is None
         or auth_session.user_id != authorization.actor_id
         or auth_session.revoked_at is not None
         or _utc_datetime(auth_session.expires_at) <= current_time
     ):
         raise KnowledgeBaseActivationAuthorizationDenied()
+    if not _user_has_capability(
+        session, authorization.actor_id, "knowledge.release.manage", current_time
+    ):
+        raise KnowledgeBaseActivationAuthorizationDenied()
+
+
+def _user_has_capability(
+    session: object,
+    user_id: str,
+    capability_key: str,
+    current_time: datetime,
+) -> bool:
+    """Resolve one formal effective Capability under the caller's write lock."""
+
+    statement = (
+        select(RoleCapabilityRow.capability_key)
+        .join(RoleRow, RoleRow.role_id == RoleCapabilityRow.role_id)
+        .join(UserRoleAssignmentRow, UserRoleAssignmentRow.role_id == RoleRow.role_id)
+        .where(
+            UserRoleAssignmentRow.user_id == user_id,
+            RoleCapabilityRow.capability_key == capability_key,
+            RoleRow.status == "ACTIVE",
+            (UserRoleAssignmentRow.valid_from.is_(None))
+            | (UserRoleAssignmentRow.valid_from <= current_time),
+            (UserRoleAssignmentRow.valid_until.is_(None))
+            | (UserRoleAssignmentRow.valid_until > current_time),
+        )
+        .limit(1)
+    )
+    return session.scalar(statement) is not None
 
 
 def _load_profile_index_version(

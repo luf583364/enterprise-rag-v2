@@ -102,9 +102,7 @@ def test_committed_smoke_registry_enables_only_exact_lf_analytics_sources() -> N
     config_dir = Path(__file__).resolve().parents[2] / "config"
     registry = AgentRunRegistry.from_yaml(config_dir / "agent_run_registry.smoke.yaml")
 
-    enabled_analytics = {
-        source.source_id for source in registry.enabled_sources("analytics")
-    }
+    enabled_analytics = {source.source_id for source in registry.enabled_sources("analytics")}
 
     assert enabled_analytics == {
         "sales_lf_2024_2025",

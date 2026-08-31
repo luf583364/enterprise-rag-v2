@@ -8,7 +8,8 @@ import pytest
 from fastapi.testclient import TestClient
 from openpyxl import load_workbook
 
-from app.api.auth import require_authenticated_or_api_key
+from app.api.auth import get_authorization_context_or_api_key, require_authenticated_or_api_key
+from app.api.reports import require_report_export, require_report_read
 from app.application.container import get_container
 from app.application.report_render_service import ReportRenderService
 from app.domain.reporting.export_renderer import ExportFormat, ExportRenderer
@@ -25,6 +26,7 @@ from app.infrastructure.reporting.xlsx_renderer import (
 from app.main import create_app
 from app.tests._report_export_fixtures import (
     export_context,
+    report_authorization,
     report_principal,
     sample_snapshot,
 )
@@ -140,6 +142,9 @@ def test_xlsx_export_api_persists_and_downloads_formal_business_workbook(tmp_pat
     app = create_app()
     app.dependency_overrides[get_container] = lambda: container
     app.dependency_overrides[require_authenticated_or_api_key] = report_principal
+    app.dependency_overrides[get_authorization_context_or_api_key] = report_authorization
+    app.dependency_overrides[require_report_read] = report_authorization
+    app.dependency_overrides[require_report_export] = report_authorization
 
     with TestClient(app) as client:
         response = client.post(

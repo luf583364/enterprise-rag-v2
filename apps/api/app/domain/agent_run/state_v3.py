@@ -597,9 +597,7 @@ _SCALAR_PATCH_FIELDS = (
 
 
 def _validate_patch_schemas(patch: AgentRunStatePatchV3) -> None:
-    execution_input_schema, execution_input_label = _execution_input_contract(
-        patch.schema_version
-    )
+    execution_input_schema, execution_input_label = _execution_input_contract(patch.schema_version)
     expected = (
         (patch.context_packet_ref, CONTEXT_PACKET_V1_SCHEMA_VERSION, "ContextPacket"),
         (patch.route_plan_ref, ROUTE_PLAN_SCHEMA_VERSION, "RoutePlan"),

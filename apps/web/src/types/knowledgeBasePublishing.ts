@@ -1,14 +1,73 @@
 export type KnowledgeBasePublishStatus = "no_content" | "profile_required" | "ready" | "up_to_date";
 
+export type KnowledgeBaseChangeJobStatus =
+  | "queued"
+  | "running"
+  | "succeeded"
+  | "failed"
+  | "cancelled";
+
+export type KnowledgeBaseChangeType =
+  | "add_document"
+  | "replace_document"
+  | "rename_document"
+  | "set_document_enabled"
+  | "delete_document";
+
+export interface KnowledgeBaseChangeJobError {
+  code: string;
+  message_key: string;
+  retryable: boolean;
+}
+
+export interface KnowledgeBaseChangeJob {
+  schema_version: "knowledge-base-change-job-response.v1";
+  change_job_id: string;
+  kb_id: string;
+  target_document_id: string;
+  status: KnowledgeBaseChangeJobStatus;
+  change_type: KnowledgeBaseChangeType;
+  attempt_count: number;
+  max_attempts: number;
+  base_content_version_id: string | null;
+  result_content_version_id: string | null;
+  created_at: string;
+  updated_at: string;
+  started_at: string | null;
+  completed_at: string | null;
+  error: KnowledgeBaseChangeJobError | null;
+}
+
 export interface KnowledgeBasePublishReadiness {
   schema_version: "knowledge-base-publish-readiness.v1";
   kb_id: string;
   status: KnowledgeBasePublishStatus;
   expected_active_release_id: string | null;
   expected_row_version: number;
+  candidate_content_version_id: string | null;
+  candidate_content_manifest_hash: string | null;
   candidate_document_count: number;
   active_document_count: number;
   profile_required: boolean;
+}
+
+export interface KnowledgeBaseProfileSuggestion {
+  schema_version: "knowledge-base-profile-suggestion.v1";
+  kb_id: string;
+  content_version_id: string;
+  content_manifest_hash: string;
+  name: string;
+  description: string;
+  routing_terms: string[];
+  business_domains: string[];
+  entity_types: string[];
+  generation_method: "model" | "deterministic_fallback";
+  confidence: "high" | "medium" | "low";
+  document_count: number;
+  analyzed_document_count: number;
+  evidence_documents: string[];
+  warnings: string[];
+  outlier_documents: string[];
 }
 
 export interface KnowledgeBaseDocumentCatalogItem {
@@ -66,6 +125,8 @@ export interface KnowledgeBaseFirstReleaseProfile {
 export interface PublishKnowledgeBaseRequest {
   expected_active_release_id: string | null;
   expected_row_version: number;
+  expected_content_version_id: string;
+  expected_content_manifest_hash: string;
   reason: string;
   first_release_profile?: KnowledgeBaseFirstReleaseProfile;
 }

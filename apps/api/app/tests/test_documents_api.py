@@ -16,14 +16,20 @@ from openpyxl import Workbook
 
 from app.api import documents as documents_api
 from app.api import upload_security
-from app.api.auth import optional_authenticated_or_api_key, require_authenticated_or_api_key
+from app.api.auth import (
+    get_identity_service,
+    optional_authenticated_or_api_key,
+    require_authenticated_or_api_key,
+)
+from app.application.effective_capability_service import AuthorizationContext
+from app.domain.authorization.capabilities import capabilities_for_roles
 from app.application.ingestion_service import IngestionService
 from app.application.container import Container, get_container
 from app.core.config import get_settings
 from app.core.flags import require_flag
 from app.domain.ingestion.models import IngestionJob, IngestionStatus
 from app.domain.ingestion.job_store import InMemoryIngestionJobStore
-from app.domain.identity.models import IdentityPrincipal, UserRole
+from app.domain.identity.models import IdentityPrincipal, UserRole, UserStatus
 from app.domain.knowledge_base.change_jobs import (
     AddDocumentChange,
     KnowledgeBaseChangeJob,
@@ -53,6 +59,21 @@ def _enable(container: Container) -> None:
     )
     app.dependency_overrides[optional_authenticated_or_api_key] = lambda: report_principal(
         "kb-creator", UserRole.ADMIN
+    )
+    def resolve(principal: IdentityPrincipal) -> AuthorizationContext:
+        capabilities = capabilities_for_roles((principal.role.value,))
+        if principal.user_id == "kb-creator":
+            capabilities = capabilities | frozenset({"knowledge.kb.manage"})
+        return AuthorizationContext(
+            actor_id=principal.user_id,
+            actor_username=principal.username,
+            user_status=UserStatus.ACTIVE,
+            role_keys=("test-role",),
+            capability_keys=capabilities,
+            authorization_revision=1,
+        )
+    app.dependency_overrides[get_identity_service] = lambda: SimpleNamespace(
+        authorization=SimpleNamespace(resolve=resolve)
     )
 
 
@@ -1021,13 +1042,13 @@ def test_release_pipeline_writes_require_identity_before_service(
 @pytest.mark.parametrize(
     ("kb_owner", "principal_id", "role", "expected_status"),
     [
-        ("owner", "owner", UserRole.ANALYST, 200),
+        ("owner", "owner", UserRole.ANALYST, 403),
         ("owner", "other", UserRole.ANALYST, 403),
         ("owner", "admin", UserRole.ADMIN, 200),
         (None, "owner", UserRole.ANALYST, 403),
     ],
 )
-def test_release_pipeline_write_allows_only_admin_or_exact_kb_owner(
+def test_release_pipeline_write_requires_management_capability_and_resource_scope(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
     kb_owner: str | None,
@@ -1086,7 +1107,7 @@ def test_release_pipeline_candidate_reads_require_identity_and_exact_owner(
 
         assert anonymous.status_code == 401
         assert other_owner.status_code == 403
-        assert owner.status_code == 200
+        assert owner.status_code == 403
     finally:
         app.dependency_overrides.clear()
 

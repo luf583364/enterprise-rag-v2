@@ -3,6 +3,7 @@ import { computed } from "vue";
 import type { EChartsCoreOption } from "echarts/core";
 
 import ChartPanel from "@/modules/console/components/ChartPanel.vue";
+import { businessDisplayLabel } from "./businessDisplay";
 import type { AnswerBlockV1, ChartBlockV1 } from "@shared/answer-view-model";
 
 const props = defineProps<{ block: AnswerBlockV1 }>();
@@ -17,25 +18,27 @@ const option = computed<EChartsCoreOption>(() => {
     const first = chart.series[0];
     return {
       tooltip: { trigger: "item" },
-      series: [{
-        name: first?.label ?? chart.title,
-        type: "pie",
-        radius: ["48%", "72%"],
-        data: chart.categories.map((name, index) => ({
-          name,
-          // Keep the governed scalar untouched. ECharts may format a numeric
-          // string for display, but the frontend must not replace the
-          // authoritative Decimal string with a JS number.
-          value: first?.values[index] ?? 0,
-        })),
-      }],
+      series: [
+        {
+          name: businessDisplayLabel(first?.label, businessDisplayLabel(chart.title, "月度趋势")),
+          type: "pie",
+          radius: ["48%", "72%"],
+          data: chart.categories.map((name, index) => ({
+            name,
+            // Keep the governed scalar untouched. ECharts may format a numeric
+            // string for display, but the frontend must not replace the
+            // authoritative Decimal string with a JS number.
+            value: first?.values[index] ?? 0,
+          })),
+        },
+      ],
     };
   }
   return {
     xAxis: { type: "category", data: chart.categories },
     yAxis: { type: "value" },
     series: chart.series.map((series) => ({
-      name: series.label,
+      name: businessDisplayLabel(series.label, "受治理指标"),
       type: chart.chart_type === "line" ? "line" : "bar",
       stack: chart.chart_type === "stacked_bar" ? "delivery" : undefined,
       data: series.values,
@@ -47,7 +50,7 @@ const option = computed<EChartsCoreOption>(() => {
 <template>
   <section v-if="chartBlock" class="chart-block" :aria-describedby="`${block.block_id}-summary`">
     <ChartPanel
-      :title="chartBlock.title"
+      :title="businessDisplayLabel(chartBlock.title, '月度趋势')"
       :unit="chartBlock.unit || ''"
       :option="option"
       :empty="chartBlock.series.length === 0"
@@ -56,9 +59,7 @@ const option = computed<EChartsCoreOption>(() => {
     <p :id="`${block.block_id}-summary`" class="accessible-summary">
       {{ chartBlock.accessible_summary }}
     </p>
-    <p class="chart-note">
-      同一结果中的数据表提供完整可访问数据。
-    </p>
+    <p class="chart-note">同一结果中的数据表提供完整可访问数据。</p>
   </section>
 </template>
 

@@ -54,10 +54,15 @@ describe("KnowledgeBaseAccessControl", () => {
     expect(source).toContain("toggleGrant(grant)");
   });
 
-  it("stays within the Batch 2 management boundary", () => {
-    for (const forbidden of ["审批", "版本历史", "Shadow", "覆盖人数", "回滚"]) {
-      expect(source).not.toContain(forbidden);
-    }
-    expect(source).toContain("本批不会改变普通用户聊天检索");
+  it("keeps V2 controls shadow-only and capability-gated", () => {
+    expect(source).toContain("RESOURCE AUTHORIZATION V2 · SHADOW / PRE-CUTOVER");
+    expect(source).toContain("authorization.grant.read");
+    expect(source).toContain("authorization.grant.manage");
+    expect(source).toContain("knowledgeBaseGovernanceApi.upsertUserGrant");
+    expect(source).toContain("knowledgeBaseGovernanceApi.getUserAuthorizationComparison");
+    expect(source).toContain("knowledgeBaseGovernanceApi.previewResourceAuthorization");
+    expect(source).toContain("不会调用聊天、ScopeGrant 或改变当前 V1 正常查询授权");
+    expect(source).not.toContain("/api/chat");
+    expect(source).not.toContain("ScopeGrantService");
   });
 });

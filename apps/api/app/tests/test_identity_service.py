@@ -71,12 +71,12 @@ def test_duplicate_username_and_last_admin_are_protected():
             role=UserRole.ADMIN,
         )
     with pytest.raises(SelfDeactivationForbidden):
-        service.update_user(actor=principal, user_id=admin.user_id, is_active=False)
+        service.deactivate_user(actor=principal, user_id=admin.user_id)
     with pytest.raises(LastAdminRequired):
         service.update_user(actor=principal, user_id=admin.user_id, role=UserRole.VIEWER)
 
 
-def test_admin_create_reset_and_soft_delete_revoke_sessions():
+def test_admin_create_reset_and_deactivate_revoke_sessions():
     service = _service()
     service.bootstrap_admin(
         username="admin",

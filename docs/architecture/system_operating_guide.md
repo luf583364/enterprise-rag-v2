@@ -15,17 +15,71 @@
 
 ---
 
+## 2026-08-31 P0 API 边界鉴权（CURRENT）
+
+`/api/chat`、`/api/workspace/route`、业务分析和全局观测/Bad Case 接口现按
+“交互式登录会话 -> `AuthorizationContext` -> Capability -> 业务服务”的顺序执行。
+部署 API Key 不再自动获得这些入口的管理员身份。全局观测历史记录尚未具备可靠的 actor
+所有者字段，因此当前只向 `system.audit.read` 开放，不提供普通用户按 `request_id` 猜测读取的路径。
+路由矩阵、401/403 语义、0035 数据迁移和回滚边界见
+[`API 边界鉴权加固 v1`](api_boundary_authorization_hardening_v1.md)。
+
+---
+
+## Batch 2.5 authorization convergence (CURRENT)
+
+Functional permissions are resolved from the server-side formal
+`AuthorizationContext`. Legacy `users.role`, ActorContext `role`, and
+ScopeRegistry `role` are compatibility metadata only and cannot enlarge an
+authorization outcome. The existing Department-to-KB QUERY Grant path remains
+Resource Authorization V1; platform-management capability does not create
+business KB query scope. See `legacy_role_security_convergence_v1.md` for the
+audited disposition and the sole fail-closed legacy data-policy adapter.
+
+## Batch 4 Resource Authorization V2 (SHADOW / PRE-CUTOVER)
+
+`FF_V2_RESOURCE_AUTHORIZATION_V2=true` enables only the administrative Resource
+Authorization V2 API, server-side preview, and V1/V2 comparator.  It does not
+replace the normal-chat `AuthorizedScopeGrant`, eligible-KB, snapshot, release,
+routing, or owner/shared compatibility paths.  The frozen V1 reader remains
+the active runtime authority: exactly one active primary membership plus active
+Department/Organization `QUERY` grants.
+
+V2 independently reads the existing `knowledge_base_access_grants` table and
+returns source-aware candidates for an active user.  An effective `PRIMARY` or
+`SECONDARY` membership (active Department, membership window, and
+`access_enabled=true`) may contribute an active, in-window Department
+`KNOWLEDGE_BASE/QUERY` grant; an active, in-window direct `USER` grant is an
+additional source.  V2 aggregates all sources per KB, but is diagnostic-only
+until an approved later cutover.  Direct user grants require both a reason and
+an expiry.  The `resource_grant_audit` history and `authorization_revision`
+are written together for changes that affect effective access; natural expiry
+and reason-only corrections do not increment the revision.  See
+[`Resource Authorization V2`](resource_authorization_v2.md) and
+[`Resource Authorization API V2`](../api/resource_authorization_v2.md).
+
+`FF_V2_KNOWLEDGE_BASE_READ_VIEW=true` additionally enables a bounded
+current-user UI projection at `GET /api/knowledge-bases/accessible`. This does
+not cut ordinary chat from V1/shadow to V2 authorization and does not modify
+ScopeGrant. It only intersects formal read/query capabilities, the current V2
+QUERY Grant candidate, and a valid ready Active Release so a read-only user can
+see which published knowledge spaces are available. Empty grants return an
+honest empty catalog; authorization or lineage integrity failures fail closed.
+The response excludes owner/shared compatibility fields, candidates, tasks,
+paths, and management controls. See
+[`Readable Knowledge Base Catalog v1`](../api/readable_knowledge_base_catalog_v1.md).
+
 ## 0. 当前运行真值
 
 ### 0.1 审计基线
 
 | 项目 | 当前值 |
 |---|---|
-| 审计时间 | 2026-08-20 15:18:16 +08:00 |
-| Git 分支 | `codex/batch-knowledge-base-release-snapshot` |
-| Git HEAD | `7093829bb4ea6bc42f1242981c16ed9d9806617f` |
-| 工作区 | 审计开始前已存在未提交修改；本轮只修改本文档，不归并或覆盖其他文件 |
-| Alembic 代码 head / `data/app.db` revision | `20260819_0028` / `20260819_0028` |
+| 审计时间 | 2026-08-25 +08:00 |
+| Git 分支 | `codex/da2-sales-logistics-contracts` |
+| Git HEAD | `8a1d29b285484076fff653eb802b0ce6aebf94d5` |
+| 工作区 | 审计开始前已存在未提交修改；Sales & Logistics Analytics V1 变更尚未提交 |
+| Alembic 代码 head / `data/app.db` revision | `20260825_0031` / `20260825_0031` |
 | 持久化 | `sqlite`，主状态库为 `data/app.db` |
 | 当前应用 Release manifest | `rel-20260721-073257`，hash 有效且 `active=true`；记录的 Git commit 是 `90a60d5e...`，不是当前 HEAD |
 | 配置优先级 | 根 `.env` 是运行真值；YAML 仅为审计镜像，不能单独启用能力 |
@@ -74,14 +128,15 @@ knowledge Goal + ScopeGrant
   -> 兼容 answer_delta + canonical citations
 ```
 
-当前 `FF_V2_DELIVERY_VIEW_SSE_V1=false`，所以内部 `AnswerViewModel` 投影为现有 SSE 文本和引用，不发布 `answer_view` SSE。
+当前本地正式验收环境 `FF_V2_DELIVERY_VIEW_SSE_V1=true`，普通聊天发布受控
+`answer_view` SSE；安全示例配置仍为 `false`。
 
 ### 0.3 当前主要开关
 
 - QueryEnvelope、Query Understanding Brain、GoalRouting、ScopeGrant、RoutePlan、统一聊天入口：均为 `true`，状态 `CURRENT_PRIMARY`。
 - 动态 Grant 目录、授权资源路由、KB Release pipeline、请求级 Snapshot、Document RAG Primary：均为 `true`，状态 `CURRENT_PRIMARY`。
 - Profile 语义选库：根 `.env=false`，状态 `IMPLEMENTED_DISABLED`；普通 `all_authorized` 主链也不调用该选择器。
-- Delivery View Model：`true`；Delivery View SSE：`false`，状态 `IMPLEMENTED_DISABLED`。
+- Delivery View Model 与 Delivery View SSE：本地均为 `true`，状态 `CURRENT_PRIMARY`；示例配置默认关闭。
 - Governed Report Narratives：`false`，状态 `IMPLEMENTED_DISABLED`。
 - Entity Registry：`true`，但无活动发布和字段映射，状态 `CONTROL_PLANE_ONLY`。
 
@@ -92,9 +147,9 @@ knowledge Goal + ScopeGrant
 - Active KB Release：1 条，属于 `policy-v2`；但该 KB 为 `PENDING` 且没有 QUERY Grant。
 - 被授权的 `pdf` 为 `CONFIRMED`，但仍是 `legacy` 且没有 Active Release。
 - 当前 Grant、分类、Release 与 artifact 条件的交集为 **0 个 Eligible Knowledge Base**。
-- Entity Registry：0 draft、0 release、无 runtime pointer、0 active entity；不存在真实销售/物流字段映射。
-- 经营分析快照：`apps/api/data/lf_ceshi_analytics.db`，`sales_orders` 13,736 行，日期范围 2018-01-02 至 2020-08-17；它是只读验证快照，不是 Oracle 实时查询。
-- 报表：24 个 ready snapshot、0 个当前 job。
+- Entity Registry：0 draft、0 release、无 runtime pointer、0 active entity；LF 分析不依赖该通用实体目录，而使用 Owner 批准的精确 Profile/Binding/Gate 闭包。
+- 销售物流分析正式源为只读 Oracle：销售 `DISSUSER.LF_CESHI`（2024-01-02..2025-12-31），物流 `EXPUSER.LF_CESHI`（2024-01-01..2025-12-31）。SQLite 快照只保留 validation-only，不能进入 LF runtime selection。
+- 报表：26 个 snapshot，其中 2 个为 `report-snapshot.v3`；0 个当前 job。
 
 ---
 
@@ -120,6 +175,10 @@ knowledge Goal + ScopeGrant
 ```
 
 管理 API 位于 `/api/admin/knowledge-base-operations`。`pending_activation` 只表示候选被冻结，不表示在线检索已经切换。
+
+一键发布的 readiness 会返回精确候选 `ContentVersion ID + manifest hash`。管理员核查的画像和最终 publish 请求都必须绑定这一组合；文件在核查期间发生变化时，旧画像自动失效，服务端在产物创建前再次 fail closed。
+
+向量存储从 Alembic `20260828_0034` 起使用 `(collection, kb_id, record_id)` 作为物理身份。共享 collection 只是基础设施复用，不代表状态互通；所有 KB-local 读、改、删都显式携带 `kb_id`，metadata 归属缺失或冲突不能由请求上下文补齐。历史派生数据仅可通过 `scripts/maintenance/knowledge_base_vector_hygiene.py` 按显式 KB dry-run 巡检；执行还需逐库二次确认，任何被 index、ContentVersion、Document 或当前 ingestion job 引用的记录都受保护。
 
 文件“检索”开关在 Release 模式下创建 `set_document_enabled` ChangeJob，只改变候选 ContentVersion manifest；只有后续 Release 构建、验证并激活后才影响新请求。
 
@@ -186,7 +245,7 @@ admin、analyst、viewer 的普通聊天都经过同一规则。管理员身份�
 
 | 路径 | 状态 | 当前含义 |
 |---|---|---|
-| Oracle sales/express | `CURRENT_PRIMARY` | 本地配置选中的 executor；本次未连接远端验证可达性 |
+| Oracle sales/express | `CURRENT_PRIMARY` | 本地配置选中的只读 executor；已完成 schema fingerprint 与真实聚合对账 |
 | MySQL | `IMPLEMENTED_DISABLED` | 实现存在，但当前无 enabled source slot |
 | InMemory | `IMPLEMENTED_DISABLED` | 只在 `app_env=test` 使用，不是业务数据源 |
 
@@ -194,29 +253,65 @@ admin、analyst、viewer 的普通聊天都经过同一规则。管理员身份�
 
 状态：`CURRENT_PRIMARY`。
 
-`RoutePlan -> business -> BusinessService -> 本地只读 SQLite validation snapshot` 是当前描述性分析路径。数据只在同步脚本刷新后变化，不能冒充 Oracle 实时分析或已批准的生产指标口径。
+LF 销售物流分析的当前主链由 `RoutePlan` 进入既有多节点 Execution 能力，并通过精确
+DataProfile / SourceBinding / DQ Gate 闭包访问只读 Oracle。SQLite validation snapshot
+仅保留给通用旧分析路径和验证用途，禁止进入 LF runtime selection，也不能作为 2024—2025
+正式验收来源。
 
 `BusinessService` 内部能力路由器只在已经确定的 business Goal 内分派 descriptive analytics、business lookup 和报告请求，不再拥有顶层 Query Routing 权限。
 
 #### Hybrid 与通用运行时基础
 
 - `hybrid` 适配到 `_run_hybrid_answer`，状态 `LEGACY_COMPATIBILITY`；尚未进入 Document RAG Primary 的完整 Evidence/Analysis 闭环。
-- Container 已构造通用 `PlanExecutor`、Evidence assembler、sufficiency judge、verified snapshot builder 和 delivery planner，但普通 business/db/hybrid 聊天没有调用整套编排，状态 `CONTROL_PLANE_ONLY`。
+- Container 已构造通用 `PlanExecutor`、Evidence assembler、sufficiency judge、verified snapshot builder 和 delivery planner；LF 指标与固定销售月报已使用该五层闭环，其他通用 business/db/hybrid 分支仍为 `CONTROL_PLANE_ONLY`。
 - 当前五层权威边界是 `Query Routing -> Execution -> Evidence -> Analysis -> Delivery`；Delivery 是独立第五层，只消费已验证 Analysis 输出和 Evidence 拥有的 Citation 身份，不是可绕过 Evidence 的数据访问层。
 
 ### 1.5 报表与 Delivery
 
-独立 `/api/reports` 状态为 `CURRENT_PRIMARY`：生成 job、读取 snapshot、预览、HTML 预览、导出状态、下载和列表均已接线。`POST /api/business/analytics/{detail_id}/report` 可把已冻结的 Business Analysis detail 保存为 ReportSnapshot。
+独立 `/api/reports` 状态为 `CURRENT_PRIMARY`：生成 job、读取 snapshot、预览、HTML 预览、导出状态、下载和列表均已接线。Report Store 按 `schema_version` 分派旧 Snapshot 与
+`ReportSnapshotV3`，旧记录继续按原格式读取。
 
-`/api/reports/generate` 读取同一 validation snapshot，不是客户 Oracle 实时报告。HTML、Markdown/CSV/XLSX 导出已实现；PDF 开关为 `true`，但本次只读审计没有启动 renderer，所以 Chromium/PDF 健康仍需环境确认。
+报告读取额外经过逐行完整性隔离：先认证与校验 `report.read` / `report.export`，再以不解析正文的元数据执行所有权过滤，最后才校验不可变 payload。合法历史 V3 由显式只读历史模型验证；真正异常的行保留在库中但不会拖垮列表，也不能进入详情、预览或导出。普通用户只收到统一安全的 409，具有 `system.audit.read` 的管理调用方可从列表响应头取得受控异常数量。完整契约、哈希规则和恢复流程见 `docs/api/report_snapshot_integrity_v1.md`。
+
+固定销售月报由普通 `/api/chat` 触发，将三个现有单指标节点的同请求验证结果冻结为一个
+`ReportSnapshotV3`。HTML/PDF/XLSX/CSV 均消费同一 Snapshot 与 ReportRenderModel，不在导出时
+查询 Oracle、调用模型、重新计算指标或重新解析时间。真实 Chromium PDF renderer 已完成验收。
 
 | 能力 | 状态 | 当前行为 |
 |---|---|---|
 | 文档 RAG 内部 `AnswerViewModel` | `CURRENT_PRIMARY` | 生成唯一视图，再投影兼容文本和 Citation |
-| `answer_view` SSE | `IMPLEMENTED_DISABLED` | `FF_V2_DELIVERY_VIEW_SSE_V1=false` |
-| Governed Report Narratives / 聊天报告 Artifact 自动落库 | `IMPLEMENTED_DISABLED` | `FF_V2_GOVERNED_REPORT_NARRATIVES_V1=false` |
+| `answer_view` SSE | `CURRENT_PRIMARY`（本地验收） | 根 `.env` 为 `true`；示例配置为 `false` |
+| 固定销售月报 Artifact 自动落库 | `CURRENT_PRIMARY` | 不依赖已关闭的任意 Governed Report Narratives 能力 |
+| Governed Report Narratives | `IMPLEMENTED_DISABLED` | `FF_V2_GOVERNED_REPORT_NARRATIVES_V1=false` |
 | BusinessService 的 `report_generation` | `NOT_IMPLEMENTED` | 明确返回 capability not ready |
 | 通用 AgentRun Delivery planner | `CONTROL_PLANE_ONLY` | 已装配，未成为普通 business/db/hybrid 主链 |
+
+### 1.6 人员账号生命周期
+
+状态：`CURRENT_PRIMARY`，属于不可绕过的身份控制面，不使用 Feature Flag。
+
+`users.status` 是唯一生命周期真值：`ACTIVE / DISABLED / ARCHIVED`。`is_active` 暂时保留为受数据库约束的兼容投影，只能等于 `status == ACTIVE`。普通用户编辑接口不再接受这两个字段；全部转换进入 `IdentityService`：
+
+```text
+ACTIVE -> DISABLED -> ACTIVE
+ACTIVE|DISABLED -> ARCHIVED -> DISABLED
+```
+
+恢复归档账号只回到 `DISABLED`，必须再次显式 reactivate 才能登录。停用或归档与 session 撤销在同一事务完成；鉴权每次联查 `users.status=ACTIVE`，所以旧 cookie 不能继续访问。当前没有 JWT、Refresh Token 或用户绑定 API Key。无持久用户身份的 legacy deployment API Key 不能执行危险生命周期和 purge。
+
+人员目录由服务端执行搜索、状态筛选、统计和分页。`status=ALL` 默认只返回 ACTIVE+DISABLED；ARCHIVED 必须显式查询。前端操作列使用“编辑 / 重置密码 / 更多”文字动作，危险操作需要原因；永久清除先展示结构化 blockers，再要求输入账号名确认。
+
+`DELETE /api/admin/users/{id}` 已从旧“软停用”语义改为真实、受控 purge；停用使用 `POST /{id}/deactivate`。仓库内未发现外部兼容承诺，所有内部调用均迁移。purge 只允许已归档且从未登录、无 session/偏好/部门历史、无正式 RoleAssignment、无非生命周期审计、无当前所有权、无历史引用、未创建其他用户的账号；检查和删除在串行化事务内重新执行。直接 FK 行必须为零，不依赖 `ON DELETE CASCADE` 清历史。成功后保留 SHA-256 账号摘要墓碑并匿名化该账号的生命周期审计标识。
+
+当前账号与最后一个 ACTIVE 平台管理员在后端受保护。判定依据是正式角色聚合后的最终 `system.platform.manage`，不是角色名；任意授权变更完成后还必须保留至少一个 ACTIVE、且有非过期管理角色锚点的用户。SQLite 使用 `BEGIN IMMEDIATE` 串行化 RBAC/管理员状态变更；其他方言使用行锁或 SERIALIZABLE 防止并发消除最后管理能力与 purge 幻读。
+
+Batch 2 已落地正式 RBAC：`roles`、`role_capabilities`、`user_role_assignments` 与 `authorization_state` 是持久化真值。`admin / analyst / viewer` 是只读 BUILTIN 角色；CUSTOM 角色可以更新元数据、状态和 Capability 集合，但不能删除。人员读取、角色管理、角色分配和全部生命周期入口继续使用既有细粒度 Capability Guard；赋权变更、版本检查、审计与 revision 递增在同一串行化事务完成。
+
+Capability Catalog 仍由代码权威定义，数据库只保存角色到已注册 Capability key 的绑定；admin 的 V1 快照显式固定为当前 35 个 key，不会自动继承未来新增 key。请求从服务端身份批量加载全部 ACTIVE 且有效的正式角色并聚合一次 `AuthorizationContext`；非 ACTIVE、未知角色、未注册 key、过期 assignment 均 fail closed。`GET /api/auth/me/access-context` 投影角色对象、Capability 和独立 `authorization_revision`，不返回 Resource Grant。`require_admin` 保留为兼容 seam，但内部统一检查 `system.platform.manage`；该能力不授予任何业务 KB 或数据源。
+
+这套控制属于不可绕过的身份/授权控制面，因此和账号生命周期一样不设可关闭的 Feature Flag。`authorization_state` 独立维护 effective-access revision；只有角色 Capability、角色启停、assignment 新增/撤销/有效期变化，以及会改变访问结果的账号生命周期变化才递增。`users.role` 仅保留为旧客户端的确定性兼容投影，多角色真值不得从该字段反推。成员关系/Resource Grant/ScopeGrant revision 仍属于后续批次，详见 [`RBAC Role Model v1`](rbac_role_model_v1.md)、[`Authorization Model v1`](authorization_model_v1.md) 与 [`Authorization API v1`](../api/authorization_api_v1.md)。
+
+测试隔离沿用仓库 autouse fixture：`APP_ENV=test`、`PERSISTENCE_BACKEND=memory`、`DATABASE_URL=sqlite:///:memory:`。浏览器演示污染来源已改为每阶段稳定账号 `showcase_<target>`；准备和收尾必须提供独立 operator，全部调用正式身份服务。历史账号不会自动归档或删除；受控工具 `scripts/maintenance/archive_accounts.py` 默认 dry-run，只支持显式筛选后的归档，不提供批量 purge。完整接口与 blocker 见 [`User Account Lifecycle v1`](../api/user_account_lifecycle_v1.md)。
 
 ---
 
@@ -257,17 +352,21 @@ admin、analyst、viewer 的普通聊天都经过同一规则。管理员身份�
 | Profile 语义选库 | `IMPLEMENTED_DISABLED` | `.env=false`，all_authorized 不调用 |
 | 文档 RAG + RRF + Evidence + Analysis + Delivery + Citation | `CURRENT_PRIMARY` | 当前唯一完整五层数据闭环 |
 | 精确 DB lookup | `CURRENT_PRIMARY` | 当前配置选用只读 Oracle slots |
-| 描述性 business analytics | `CURRENT_PRIMARY` | 读取本地 SQLite validation snapshot |
+| 五项 LF 销售物流指标、月度趋势 | `CURRENT_PRIMARY` | 普通 `/api/chat` 运行精确 LF Profile/Binding/Gate 与只读 Oracle 五层链 |
+| 两个完整自然月同口径比较 | `CURRENT_PRIMARY` | 同来源、同指标、同状态桶；内部变化率 4 位，普通展示 2 位 |
 | hybrid | `LEGACY_COMPATIBILITY` | RoutePlan 后的现有组合执行 |
-| Report REST API / PDF flag | `CURRENT_PRIMARY` | 已接线；PDF renderer 健康未实测 |
+| 既有 Report REST API / PDF flag | `CURRENT_PRIMARY` | 既有 snapshot 下载仍可用；真实 Chromium PDF renderer 已实测可用 |
 | 聊天自动报告叙事 | `IMPLEMENTED_DISABLED` | governed narratives 关闭 |
-| Business chat `report_generation` | `NOT_IMPLEMENTED` | capability not ready |
+| LF 固定销售月报 | `CURRENT_PRIMARY` | 同一 request 的三个既有单指标 Execution 节点收口为 V3，并复用四格式下载 |
+| 销售物流双源并列报告 | `DEFERRED_MULTI_SOURCE_CONTRACT` | V1 不修改单 Profile/Binding/RuntimeLineage 授权闭包 |
 | Entity Registry API/UI/版本存储 | `CONTROL_PLANE_ONLY` | 无活动发布、批准字段或 connector binding |
-| 销售/物流真实 Entity 映射 | `NOT_IMPLEMENTED` | 当前数据库中不存在 |
+| LF 销售/物流精确 SourceBinding | `CURRENT_PRIMARY` | 只绑定两个 LF 正式源；不依赖文本模糊映射 |
 | 通用 business/db/hybrid 五层 runtime | `CONTROL_PLANE_ONLY` | 五层服务基础已构造，未成为这些分支主链 |
 | Release 候选写入与 activate | `CURRENT_PRIMARY` | 当前管理写路径 |
 | legacy 即时摄入 | `LEGACY_COMPATIBILITY` | release pipeline flag-off 回滚路径 |
-| Answer View SSE | `IMPLEMENTED_DISABLED` | 当前仍发兼容 SSE |
+| Answer View SSE | `CURRENT_PRIMARY`（本地验收） | 当前发布安全的业务视图；管理员 Trace 保留技术 lineage |
+| 管理端请求诊断 / 五层链路对比 / 答案质量复核 | `CURRENT_PRIMARY` | `OperationSnapshotV1` 保持 payload-free；`OperationReviewV1` 只读聚合 QueryLog、五层记录、Evidence/Citation、Audit 与 Bad Case，不重新执行请求 |
+| Shadow / Canary / 双链模型与检索评测 | `SUPERSEDED` | 旧 sidecar 已退役；当前“对比”只比较权威五层期望与已记录事实 |
 
 ---
 
@@ -284,9 +383,9 @@ admin、analyst、viewer 的普通聊天都经过同一规则。管理员身份�
 | `KNOWLEDGE_BASE_SEMANTIC_ROUTING_V1` | **false** | **true** | false | `IMPLEMENTED_DISABLED`；镜像冲突 |
 | `TABLE_FACTS`, `IDENTIFIER_HYBRID_RETRIEVAL`, `MARKDOWN_STRUCTURAL_INGESTION`, `ENHANCED_XLSX_NORMALIZATION`, `PDF_LAYOUT_NOISE_FILTER`, `GLM_OCR_INGESTION` | true | true | false | 当前摄入/检索开启 |
 | `DB`, `TABLE_PRESENTATION_V1`, `DRIVER_WAYBILL_LOOKUP_V1`, `COMPACT_DATE_RANGE_V1`, `RELATIVE_TIME_V1` | true | true | false | 当前 DB/业务开关开启 |
-| `OBSERVABILITY`, `TRACE_LINEAGE`, `RESTRICTED_REPLAY` | true | true | false | 当前观测/回放开启 |
+| `OBSERVABILITY`, `TRACE_LINEAGE`, `RESTRICTED_REPLAY` | true | true | false | 当前观测/回放开启；管理员 Operation Snapshot/Review 复用 UI + Observability 边界 |
 | `ANALYSIS_DIRECTIVE_V1`, `DELIVERY_VIEW_MODEL_V1` | true | true | false | 文档 Primary 在用 |
-| `DELIVERY_VIEW_SSE_V1` | false | false | false | `IMPLEMENTED_DISABLED` |
+| `DELIVERY_VIEW_SSE_V1` | true | false | false | 本地正式验收启用；示例安全默认关闭 |
 | `GOVERNED_REPORT_NARRATIVES_V1` | **false** | **true** | false | `IMPLEMENTED_DISABLED`；镜像冲突 |
 | `REPORT_PDF` | true | true | false | API 已启用，健康依赖 renderer |
 | `ENTITY_REGISTRY_V1` | true | true | false | `CONTROL_PLANE_ONLY` |
@@ -339,13 +438,15 @@ admin、analyst、viewer 的普通聊天都经过同一规则。管理员身份�
 
 | 数据源 | 当前状态 | 真实边界 |
 |---|---|---|
-| `data/app.db` | 当前主状态库 | SQLite，Alembic `20260819_0028` |
-| `apps/api/data/lf_ceshi_analytics.db` | 描述性分析/报表验证快照 | 13,736 行，2018-01-02..2020-08-17，只读、非实时 |
-| sales / express Oracle slots | 配置 enabled | 精确 DbService 查询；本次未验证远端可达性 |
+| `data/app.db` | 当前主状态库 | SQLite，Alembic `20260825_0030`；原表增加两个 nullable V3 字段 |
+| `apps/api/data/lf_ceshi_analytics.db` | validation-only | 不得进入 LF 正式 runtime selection |
+| `sales_db` Oracle slot | `CURRENT_PRIMARY` | 精确绑定 `sales_lf_2024_2025`；只读可达并完成 2024、2025、2025-06 对账 |
+| `express_db` Oracle slot | `CURRENT_PRIMARY` | 精确绑定 `logistics_lf_2024_2025`；只读可达并完成 2024、2025、2025-06 对账 |
 | MySQL | 无 enabled slot | executor 已实现但未被本地选择 |
 | InMemory | test-only | 不代表本地或生产数据 |
 
-ReportSnapshot 为 24 个 ready，ReportJob 为 0。应用 Release `rel-20260721-073257` 的 Git commit 早于当前 HEAD；Container 只在进程启动时读取一次。
+ReportSnapshot 为 26 个，其中 2 个是 `report-snapshot.v3`；ReportJob 为 0。应用 Release
+`rel-20260721-073257` 的 Git commit 早于当前 HEAD；Container 只在进程启动时读取一次。
 
 ---
 
@@ -354,15 +455,15 @@ ReportSnapshot 为 24 个 ready，ReportJob 为 0。应用 Release `rel-20260721
 以下是缺口，不是本轮新增实施计划：
 
 1. 知识主链没有 Eligible target；需由 owner 决定给已发布且 CONFIRMED 的 KB 配 Grant，或为已授权 KB 完成 release-v1/Active Release，不能恢复前端选库绕过。
-2. Entity Registry 没有活动发布、批准字段或 connector 绑定；销售/物流语义必须由 owner 审核，不能从表名猜测。
-3. 描述性分析仍用 validation snapshot；生产实时口径、字段、状态和 row policy 尚未确认。
-4. Oracle slots 已配置，但本次未连接远端；可达性、只读权限和 schema 需运行环境确认。
-5. business/db/hybrid 未切入通用 Execution-Evidence-Analysis 闭环；只有文档 RAG 是完整闭环。
-6. Profile 语义选库、Governed Report Narratives、Answer View SSE 当前关闭。
-7. Business chat 的 `report_generation` 未实现；当前权威入口是 Report REST API 与冻结分析端点。
-8. PDF flag 已开，但 renderer 健康未在本次只读审计中验证。
-9. active 应用 Release manifest 的 Git commit 与当前 HEAD 不一致；是否生成新 manifest需发布责任人确认，本轮不发布。
-10. local YAML 与 `.env` 在 semantic routing、governed narratives 上不一致；真实值均以 `.env=false` 为准。
+2. 通用 Entity Registry 没有活动发布；LF 销售物流分析已单独使用 Owner 批准的精确 Profile/Binding/Gate，不得据此扩展其他业务字段。
+3. 销售物流双源并列报告为 `DEFERRED_MULTI_SOURCE_CONTRACT`；不得在 V1 中扩展多 SourceBinding、ScopeGrant、RuntimeLineage 或运行时合同。
+4. 销量、履约率、物流成本保持 `DISABLED_PENDING_SEMANTICS`；客户/产品分析为 `V2_BACKLOG`。
+5. Profile 语义选库与 Governed Report Narratives 当前关闭。
+6. PDF renderer、普通 Chat V3 快照生成、HTML 预览及 PDF/XLSX/CSV 下载均已完成真实用户验收。
+7. active 应用 Release manifest 的 Git commit 与当前 HEAD 不一致；是否生成新 manifest需发布责任人确认，本轮不发布。
+8. local YAML 与 `.env` 在 semantic routing、governed narratives 上不一致；真实值均以 `.env=false` 为准。
+9. 人员账号仍保留 `is_active` 和单角色 `users.role` 兼容投影；正式多角色已落地，但可靠 account type/provisioning source、SSO/service-account 分类尚未实现。
+10. RBAC 已使用独立 `authorization_state` revision；成员关系、Resource Grant 与 ScopeGrant revision 接入必须等待后续 Batch 单独验收。
 
 ---
 
@@ -381,7 +482,10 @@ ReportSnapshot 为 24 个 ready，ReportJob 为 0。应用 Release `rel-20260721
 | DB / Business / Report | `db_service.py` / `business_service.py` / `api/reports.py` |
 | Release 管理 | `api/knowledge_base_releases.py` / `knowledge_base_operations_service.py` |
 | 普通聊天前端 | `apps/web/src/api/business.ts`、`api/chat.ts`、`components/dialogue/DialogueWorkspaceSettings.vue` |
-| 核心合同 | [`QueryEnvelope`](../api/query_envelope_v1.md)、[`RoutePlan`](../api/route_plan_v1.md)、[`KB Snapshot`](../api/knowledge_base_release_snapshot_v1.md) |
+| 运行与质量诊断 | `api/operations.py` / `operation_snapshot_service.py` / `operation_review_service.py` / `apps/web/src/modules/console/pages/TracesPage.vue` |
+| 人员生命周期 / 受控清理 | `api/identity.py` / `application/identity_service.py` / `infrastructure/persistence/identity_store.py` / `scripts/maintenance/archive_accounts.py` |
+| Capability / Access Context | `domain/authorization/capabilities.py` / `application/effective_capability_service.py` / [`Authorization API`](../api/authorization_api_v1.md) |
+| 核心合同 | [`QueryEnvelope`](../api/query_envelope_v1.md)、[`RoutePlan`](../api/route_plan_v1.md)、[`KB Snapshot`](../api/knowledge_base_release_snapshot_v1.md)、[`Operation Snapshot`](../api/operation_snapshot_v1.md)、[`Operation Review`](../api/operation_review_v1.md) |
 
 ---
 
@@ -453,22 +557,19 @@ MySQL 与 InMemory 均为 `IMPLEMENTED_DISABLED`：前者当前无 enabled slot�
 
 ## 附录 D：LF 销售物流普通聊天 V1
 
-状态：`LOCAL_VERIFICATION_ENABLED`（2026-08-24）。本批没有增加 Runtime、Orchestrator、
-State、Artifact Store、Outbox 或数据库迁移。
+状态：`Sales & Logistics Analytics V1 = COMPLETED`（2026-08-25）。当前主功能包括五项
+已批准指标、销售/物流月度趋势、两个完整自然月的同口径比较，以及固定销售月报。销售物流
+双源并列报告已由 Owner 决定为 `DEFERRED_MULTI_SOURCE_CONTRACT`，不阻塞 V1 完成。
 
 普通 `/api/chat` 与 `/dialogue` 对批准问题使用唯一主链：
 
-`QueryEnvelope → GoalRouting → RoutePlan → ScopeGrant → CurrentFiveLayerRuntime`
-`→ AgentRunStateV4 → OracleReadOnlyExecutor → Evidence → VerifiedAnalysisSnapshotV3`
-`→ AnswerViewModelV2`
+`QueryEnvelope → GoalRouting → RoutePlan → ScopeGrant → PlanExecutor`
+`→ OracleReadOnlyExecutor → GovernedEvidenceBundleV2 → VerifiedAnalysisSnapshotV3`
+`→ AnswerViewModelV2 / ReportSnapshotV3`
 
-运行在生成 AnswerView 后、`persist_delivery` 之前明确停止；聊天消息仅复用现有
-`structured_result_json` 保存 V2，不增加持久化合同。SSE 顺序保持现有合同：
-`start → context → route → answer_view → citations → done`。非 LF 文档问答仍使用
-原有 V1 投影和 RAG 路径。
-
-正式运行选择只接受以下精确来源闭包，任一版本、hash、DQ Gate 或 schema
-fingerprint 不匹配均 fail closed，且不得回退旧数据源：
+正式运行选择只接受以下精确来源闭包，任一版本、hash、DQ Gate 或 schema fingerprint
+不匹配均 fail closed，且不得回退 `OR_ORDER`、`EP_EXPRESSORDER` 或 SQLite validation
+snapshot：
 
 - 销售：`sales_lf_2024_2025`，`profile:sales-lf-2024-2025@1`，
   `sales-lf-2024-2025-sales-order@1`，
@@ -477,12 +578,84 @@ fingerprint 不匹配均 fail closed，且不得回退旧数据源：
   `logistics-lf-2024-2025-logistics-shipment@1`，
   `data-quality-gate:logistics-lf-2024-2025@1`。
 
-固定 Query Catalog 仅开放销售订单数、销售总额、实际应付金额、物流运单数和实际
-出库吨数五项月度查询；年度结果由 Analysis 对 12 个月 evidence 做 `period_sum`。
-允许年度、单个完整月和按月趋势。比较、TopN、数量履约、物流成本、因果分析与报表
-仍未开放。
+固定 Query Catalog 只开放销售订单数、销售总额、实际应付金额、物流运单数和实际出库吨数。
+允许年度、单个完整月、按月趋势，以及两个完整自然月的同来源、同指标、同状态桶比较。
+变化率内部保留 4 位小数并使用 `ROUND_HALF_UP`，普通展示保留 2 位。
+
+### D.1 固定销售月报
+
+`sales_monthly_v1` 复用既有多节点 Execution：一个 report request 声明三个依赖 Goal，
+ExecutionPlan 形成三个节点，每个节点仍严格使用一个现有 `GovernedAnalyticsExecutionInputV2`
+和一个单指标 QuerySpec。三个节点必须共享 request、actor、ScopeGrant、RuntimeLineage、销售
+source 和 report period；Evidence 只接收计划精确声明的节点，不接受计划外节点或其他来源。
+
+Analysis 不重新查询或重算原始数据，而是把三个已验证单指标结果收口为一个
+`VerifiedAnalysisSnapshotV3`。Delivery 冻结为 `ReportSnapshotV3`，内容固定为统计期间、
+data_as_of、三项指标、与上月比较、月度趋势及数据限制说明。金额不附加未经批准的币种。
+
+2025-06 真实普通用户验收值：
+
+| 指标 | 冻结值 |
+|---|---:|
+| 销售订单数 | 2,107 |
+| 销售总额 | 1,133,068,677.50 |
+| 实际应付金额 | 1,133,068,677.50 |
+
+同一快照同时包含 2025-05 → 2025-06 的同口径比较和销售月度趋势。
+
+### D.2 V3 持久化与四格式交付
+
+Alembic `20260825_0030` 只在既有 `report_snapshots` 表新增 nullable
+`schema_version VARCHAR(64)` 与 `snapshot_payload_json JSON`。旧记录两列为 NULL 并按旧
+Snapshot 读取；V3 写入完整规范 payload，读取时重新验证 content hash。没有新增报告表、
+Artifact Store、Outbox、后台任务、Runtime、Orchestrator 或 State 版本。
+
+真实验收已从普通 Chat 创建 V3，并由同一个 ReportRenderModel 完成 HTML 预览及
+PDF/XLSX/CSV 下载。四格式的期间、data_as_of、指标、limitations、snapshot content hash
+一致；导出过程不查询 Oracle、不调用模型、不重新计算指标、不重新解析自然语言时间。
+
+普通用户视图和四种文件不显示内部 limitation code、Evidence/Citation ID、Trace、
+Query/Artifact hash、metric/source ID 或 Oracle 表名；管理员 Trace 继续保存完整技术 lineage。
+
+### D.3 冻结边界
+
+- `sales_logistics_combined_report = DEFERRED_MULTI_SOURCE_CONTRACT`
+- `fulfillment_rate = DISABLED_PENDING_SEMANTICS`
+- `logistics_cost = DISABLED_PENDING_SEMANTICS`
+- `sales_quantity = DISABLED_PENDING_SEMANTICS`
+- `customer_product_analysis = V2_BACKLOG`
+
+不得为双源报告修改 ScopeGrant 多源语义、AuthorizedScopeService、ExecutionControlContext、
+RuntimeLineage、AgentRunState、QuerySpec、ExecutionInput、Evidence 版本、Runtime 或 Orchestrator。
 
 运行开关为 `FF_V2_SALES_LOGISTICS_ANALYTICS_V1` 与
-`FF_V2_DELIVERY_VIEW_SSE_V1`；根 `.env` 和 local YAML 用于本地正式验收，示例配置
-保持默认关闭。关闭任一开关即回滚到原有非 LF 行为，但数据控制面与禁止旧源回退的
-约束不变；修改 `.env` 后需要重启 API。
+`FF_V2_DELIVERY_VIEW_SSE_V1`；根 `.env` 用于本地正式验收，示例配置保持默认关闭。关闭
+任一开关即回滚到原有非 LF 行为，但数据控制面与禁止旧源回退的约束不变；修改 `.env`
+后需要重启 API。
+
+## 附录 E：Batch 5 资源授权运行模式
+
+普通 `USER_QUERY` 的资源授权模式由根 `.env` 中独立的
+`FF_V2_RESOURCE_AUTHORIZATION_RUNTIME_MODE` 控制，可取 `legacy`、`shadow`
+或 `enforce`。这不是 Batch 4 的 V2 管理/诊断开关；当模式为 `shadow` 或
+`enforce` 时，`FF_V2_RESOURCE_AUTHORIZATION_V2` 必须为 `true`，否则 API
+在配置加载阶段失败，禁止静默回退到 legacy。
+
+- `legacy`：V1 是普通聊天的生产资源授权真值，保留既有兼容路径。
+- `shadow`：V1 仍是最终真值；V2 仅作 sidecar 计算和差异观测，不能改变
+  ScopeGrant、Snapshot、检索或交付结果。
+- `enforce`：V2 是普通 `USER_QUERY` 唯一资源授权真值；禁止 V1 与
+  owner/shared 授权 fallback，V2 异常必须 fail-closed。
+
+当前私有 `.env` 为 `shadow`，安全示例为 `legacy`；修改后必须重启 API。
+enforce 的人工切换、验收和回滚步骤见
+[`resource_authorization_v2_cutover.md`](../runbooks/resource_authorization_v2_cutover.md)。
+
+### E.1 Batch 5.1 cutover hold
+
+2026-08-26 的真实授权审计确认当前仍为 `shadow`，并决定
+`ORGANIZATION: UNRESOLVED`。单一 V1 Organization QUERY Grant 使四名 ACTIVE
+用户获得 `pdf`，但没有可验证的 Organization 实体或成员归属来源，不能安全
+纳入 V2，也不能仅凭代码推断为 legacy-only。故本轮未修改真实 Grant、
+Membership、用户或 V2 公式，且结论为 `NOT_READY_FOR_ENFORCE`。任何后续
+人工切换都必须先完成业务语义决策、绿色全量回归与重启后的 shadow 运行证据。

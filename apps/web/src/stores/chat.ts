@@ -3,7 +3,6 @@ import { computed, ref } from "vue";
 import { streamChat } from "@/api/chat";
 import { SessionsApiError, sessionsApi } from "@/api/sessions";
 import { useAuthStore } from "@/stores/auth";
-import { useSettingsStore } from "@/stores/settings";
 import type {
   ChatEvent,
   ChatTurn,
@@ -25,7 +24,6 @@ import {
   structuredResultFromMessage,
   tableFromStructuredResult,
 } from "@/utils/messageStructuredResult";
-import { createTypewriter, type TypewriterHandle } from "@/utils/typewriter";
 import type { BusinessMessagePayload } from "@shared/business";
 import type { AnswerViewModel } from "@shared/answer-view-model";
 
@@ -65,7 +63,6 @@ const RETRIEVAL_PROGRESS_PREFIX = "正在检索知识库并整理回答";
 
 export const useChatStore = defineStore("chat", () => {
   const auth = useAuthStore();
-  const settings = useSettingsStore();
   const sessionId = ref(DEFAULT_SESSION_ID);
   const messagesBySession = ref<Record<string, ChatMessage[]>>({ [DEFAULT_SESSION_ID]: [] });
   const messages = computed(() => currentMessages());
@@ -77,7 +74,6 @@ export const useChatStore = defineStore("chat", () => {
   let activeAssistantId: string | null = null;
   let activeStreamSessionId: string | null = null;
   let abortController: AbortController | null = null;
-  let typewriter: TypewriterHandle | null = null;
   let activeClientMessageWritesAllowed = true;
   const hydratedSessions = new Set<string>();
 
@@ -172,9 +168,6 @@ export const useChatStore = defineStore("chat", () => {
     activeAssistantId = newMessageId("assistant");
     activeStreamSessionId = targetSessionId;
     activeClientMessageWritesAllowed = options.persist ?? true;
-    typewriter = settings.streamingOutputEnabled
-      ? createTypewriter((text) => appendAssistantContent(text))
-      : null;
 
     currentMessages().push({
       id: options.userMessageId ?? newMessageId("user"),
@@ -247,8 +240,6 @@ export const useChatStore = defineStore("chat", () => {
 
   function abortStream(): void {
     abortController?.abort();
-    typewriter?.finish();
-    typewriter = null;
     const assistant = activeAssistant();
     if (assistant && assistant.status === "streaming") {
       assistant.status = "error";
@@ -299,11 +290,7 @@ export const useChatStore = defineStore("chat", () => {
           break;
         }
         patchAssistant({ activity: undefined });
-        if (typewriter) {
-          typewriter.push(event.content);
-        } else {
-          appendAssistantContent(event.content);
-        }
+        appendAssistantContent(event.content);
         break;
       case "table":
         patchAssistant({ table: event, activity: undefined });
@@ -319,15 +306,11 @@ export const useChatStore = defineStore("chat", () => {
         syncAssistantTrace();
         break;
       case "error":
-        typewriter?.finish();
-        typewriter = null;
         trace.value.error = `${event.code}: ${event.message}`;
         syncAssistantTrace();
         sealAssistant("error");
         break;
       case "done":
-        typewriter?.finish();
-        typewriter = null;
         trace.value.requestId = event.request_id;
         trace.value.latencyMs = event.latency_ms;
         syncAssistantTrace();
@@ -366,8 +349,6 @@ export const useChatStore = defineStore("chat", () => {
   }
 
   function applyClientError(error: unknown): void {
-    typewriter?.finish();
-    typewriter = null;
     trace.value.error = error instanceof Error ? error.message : String(error);
     const assistant = activeAssistant();
     if (assistant && !assistant.content) {

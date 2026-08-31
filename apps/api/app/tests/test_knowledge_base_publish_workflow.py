@@ -3,15 +3,20 @@ from __future__ import annotations
 from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 
+import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from app.api.auth import require_authenticated_or_api_key
+from app.api.auth import (
+    get_authorization_context_or_api_key,
+    require_authenticated_or_api_key,
+)
 from app.api.knowledge_base_releases import (
     get_knowledge_base_operations_service,
     router,
 )
 from app.application.index_rebuild_service import KnowledgeBaseCandidateIndexBuildResult
+from app.application.effective_capability_service import AuthorizationContext
 from app.application.knowledge_base_operations_service import (
     KnowledgeBaseFirstReleaseProfile,
     KnowledgeBaseLegacyImportResult,
@@ -20,13 +25,17 @@ from app.application.knowledge_base_operations_service import (
     KnowledgeBasePublishOperationRequest,
     KnowledgeBaseReleaseValidationResult,
 )
+from app.application.knowledge_base_profile_suggester import KnowledgeBaseProfileSuggestion
 from app.domain.knowledge_base.baseline import BaselineImportItemV1, BaselineImportPlanV1
+from app.domain.authorization.capabilities import capabilities_for_roles
+from app.domain.identity.models import UserStatus
 from app.domain.knowledge_base.documents import (
     ContentVersionManifestItem,
     DocumentRevision,
     KnowledgeBaseContentVersion,
     KnowledgeBaseDocument,
 )
+from app.domain.knowledge_base.errors import KnowledgeBaseOperationsError
 from app.domain.knowledge_base.index_registry import (
     DocumentIndexArtifactInspectionV1,
     KnowledgeBaseDocumentIndexVersion,
@@ -44,6 +53,29 @@ from app.domain.knowledge_base.releases import (
 
 NOW = datetime(2026, 8, 18, tzinfo=UTC)
 LATER = NOW + timedelta(days=360, hours=4)
+
+ADMIN_AUTHORIZATION = AuthorizationContext(
+    actor_id="admin-1",
+    actor_username="admin-1",
+    user_status=UserStatus.ACTIVE,
+    role_keys=("admin",),
+    capability_keys=capabilities_for_roles(("admin",)),
+    authorization_revision=1,
+    credential_kind="auth_session",
+)
+
+
+def _authenticated_principal() -> SimpleNamespace:
+    return SimpleNamespace(
+        user_id="admin-1",
+        credential_kind="auth_session",
+        session_id="session-admin",
+    )
+
+
+def _install_authenticated_admin(app: FastAPI) -> None:
+    app.dependency_overrides[require_authenticated_or_api_key] = _authenticated_principal
+    app.dependency_overrides[get_authorization_context_or_api_key] = lambda: ADMIN_AUTHORIZATION
 
 
 def _content(version: int) -> KnowledgeBaseContentVersion:
@@ -391,12 +423,14 @@ def test_legacy_import_preview_then_apply_reuses_exact_verified_plan() -> None:
     importer = _LegacyBaselineImporter(_legacy_plan())
     service = _LegacyImportHarness(importer)
 
-    preview = service.get_legacy_import_preview("kb-a", actor_id="admin-1", role="admin")
+    preview = service.get_legacy_import_preview(
+        "kb-a", actor_id="admin-1", role=ADMIN_AUTHORIZATION
+    )
     result = service.import_legacy_files(
         "kb-a",
         expected_plan_hash=preview.plan_hash or "",
         actor_id="admin-1",
-        role="admin",
+        role=ADMIN_AUTHORIZATION,
     )
 
     assert preview.status == "ready"
@@ -418,12 +452,7 @@ def test_legacy_import_http_contract_never_exposes_raw_paths() -> None:
     app = FastAPI()
     app.include_router(router)
     app.dependency_overrides[get_knowledge_base_operations_service] = lambda: service
-    app.dependency_overrides[require_authenticated_or_api_key] = lambda: SimpleNamespace(
-        user_id="admin-1",
-        role="admin",
-        credential_kind="auth_session",
-        session_id="session-admin",
-    )
+    _install_authenticated_admin(app)
 
     with TestClient(app) as client:
         preview = client.get("/api/admin/knowledge-base-operations/kb/kb-a/legacy-import/preview")
@@ -441,20 +470,22 @@ def test_legacy_import_http_contract_never_exposes_raw_paths() -> None:
 
 def test_first_release_requires_profile_then_runs_one_publish_chain() -> None:
     service = _first_release_harness()
-    readiness = service.get_publish_readiness("kb-a", actor_id="admin-1", role="admin")
+    readiness = service.get_publish_readiness("kb-a", actor_id="admin-1", role=ADMIN_AUTHORIZATION)
     assert readiness.status == "profile_required"
 
     request = KnowledgeBasePublishOperationRequest(
         kb_id="kb-a",
         expected_active_release_id=None,
         expected_row_version=0,
+        expected_content_version_id=readiness.candidate_content_version_id,
+        expected_content_manifest_hash=readiness.candidate_content_manifest_hash,
         reason="owner confirmed",
         first_release_profile=_profile(),
     )
     result = service.publish_pending_content(
         request,
         actor_id="admin-1",
-        role="admin",
+        role=ADMIN_AUTHORIZATION,
         credential_kind="auth_session",
         auth_session_id="session-admin",
     )
@@ -470,6 +501,90 @@ def test_first_release_requires_profile_then_runs_one_publish_chain() -> None:
         "validate",
         "activate",
     ]
+
+
+def test_publish_rejects_stale_candidate_before_creating_any_artifact() -> None:
+    service = _first_release_harness()
+    readiness = service.get_publish_readiness("kb-a", actor_id="admin-1", role=ADMIN_AUTHORIZATION)
+    assert readiness.candidate_content_version_id == "content-1"
+
+    service.content = _content(2)
+    service._releases = _ReleaseReader((service.content,))
+
+    with pytest.raises(KnowledgeBaseOperationsError, match="KNOWLEDGE_BASE_WORKFLOW_CONFLICT"):
+        service.publish_pending_content(
+            KnowledgeBasePublishOperationRequest(
+                kb_id="kb-a",
+                expected_active_release_id=None,
+                expected_row_version=0,
+                expected_content_version_id=readiness.candidate_content_version_id,
+                expected_content_manifest_hash=readiness.candidate_content_manifest_hash,
+                reason="reviewed content-1",
+                first_release_profile=_profile(),
+            ),
+            actor_id="admin-1",
+            role=ADMIN_AUTHORIZATION,
+            credential_kind="auth_session",
+            auth_session_id="session-admin",
+        )
+
+    assert service.calls == []
+
+
+class _ProfileSuggester:
+    def suggest(self, **kwargs: object) -> KnowledgeBaseProfileSuggestion:
+        content = kwargs["content_version"]
+        return KnowledgeBaseProfileSuggestion(
+            kb_id="kb-a",
+            content_version_id=content.content_version_id,
+            content_manifest_hash=content.manifest_hash,
+            name="企业制度",
+            description="包含制度与流程文件，适合查询已发布的企业规范。",
+            routing_terms=("企业制度",),
+            business_domains=("企业管理",),
+            entity_types=("制度",),
+            generation_method="model",
+            confidence="high",
+            document_count=1,
+            analyzed_document_count=1,
+            evidence_documents=("制度.pdf",),
+            warnings=(),
+            outlier_documents=(),
+        )
+
+
+def test_profile_suggestion_uses_current_candidate_and_never_publishes() -> None:
+    service = _first_release_harness()
+    service._profile_suggester = _ProfileSuggester()
+
+    suggestion = service.suggest_profile("kb-a", actor_id="admin-1", role=ADMIN_AUTHORIZATION)
+
+    assert suggestion.content_version_id == "content-1"
+    assert suggestion.content_manifest_hash == service.content.manifest_hash
+    assert service.calls == []
+    assert "human_confirmed" not in suggestion.model_dump()
+
+
+def test_profile_suggestion_http_contract_and_disabled_fallback() -> None:
+    service = _first_release_harness()
+    app = FastAPI()
+    app.include_router(router)
+    app.dependency_overrides[get_knowledge_base_operations_service] = lambda: service
+    _install_authenticated_admin(app)
+
+    with TestClient(app) as client:
+        disabled = client.get("/api/admin/knowledge-base-operations/kb/kb-a/profile-suggestion")
+        service._profile_suggester = _ProfileSuggester()
+        enabled = client.get("/api/admin/knowledge-base-operations/kb/kb-a/profile-suggestion")
+
+    assert disabled.status_code == 503
+    assert disabled.json()["detail"]["code"] == ("KNOWLEDGE_BASE_PROFILE_SUGGESTION_UNAVAILABLE")
+    assert enabled.status_code == 200
+    assert enabled.json()["generation_method"] == "model"
+    assert enabled.json()["evidence_documents"] == ["制度.pdf"]
+    assert "正文" not in enabled.text
+    assert "backend_ref" not in enabled.text
+    assert "collection" not in enabled.text
 
 
 def test_update_reuses_active_profile_and_only_builds_new_content_release() -> None:
@@ -489,17 +604,19 @@ def test_update_reuses_active_profile_and_only_builds_new_content_release() -> N
         active_content=active_content,
     )
 
-    readiness = service.get_publish_readiness("kb-a", actor_id="admin-1", role="admin")
+    readiness = service.get_publish_readiness("kb-a", actor_id="admin-1", role=ADMIN_AUTHORIZATION)
     assert readiness.status == "ready"
     result = service.publish_pending_content(
         KnowledgeBasePublishOperationRequest(
             kb_id="kb-a",
             expected_active_release_id="release-1",
             expected_row_version=3,
+            expected_content_version_id=readiness.candidate_content_version_id,
+            expected_content_manifest_hash=readiness.candidate_content_manifest_hash,
             reason="publish update",
         ),
         actor_id="admin-1",
-        role="admin",
+        role=ADMIN_AUTHORIZATION,
         credential_kind="auth_session",
         auth_session_id="session-admin",
     )
@@ -514,12 +631,7 @@ def test_publish_api_uses_authenticated_actor_and_returns_safe_result() -> None:
     app = FastAPI()
     app.include_router(router)
     app.dependency_overrides[get_knowledge_base_operations_service] = lambda: service
-    app.dependency_overrides[require_authenticated_or_api_key] = lambda: SimpleNamespace(
-        user_id="admin-1",
-        role="admin",
-        credential_kind="auth_session",
-        session_id="session-admin",
-    )
+    _install_authenticated_admin(app)
 
     with TestClient(app) as client:
         readiness = client.get("/api/admin/knowledge-base-operations/kb/kb-a/publish-readiness")
@@ -528,6 +640,8 @@ def test_publish_api_uses_authenticated_actor_and_returns_safe_result() -> None:
             json={
                 "expected_active_release_id": None,
                 "expected_row_version": 0,
+                "expected_content_version_id": readiness.json()["candidate_content_version_id"],
+                "expected_content_manifest_hash": readiness.json()["candidate_content_manifest_hash"],
                 "reason": "owner confirmed",
                 "first_release_profile": {
                     "name": "企业制度",
@@ -542,6 +656,8 @@ def test_publish_api_uses_authenticated_actor_and_returns_safe_result() -> None:
 
     assert readiness.status_code == 200
     assert readiness.json()["status"] == "profile_required"
+    assert readiness.json()["candidate_content_version_id"] == "content-1"
+    assert len(readiness.json()["candidate_content_manifest_hash"]) == 64
     assert published.status_code == 200
     assert published.json()["release"]["release_id"] == "release-new"
     assert "backend_ref" not in published.text
@@ -605,7 +721,7 @@ def test_active_document_catalog_projects_release_files_without_physical_referen
     artifact_reader = _DocumentArtifactReader({"doc-a": 7})
     service._document_artifact_reader = artifact_reader
 
-    catalog = service.get_document_catalog("kb-a", actor_id="admin-1", role="admin")
+    catalog = service.get_document_catalog("kb-a", actor_id="admin-1", role=ADMIN_AUTHORIZATION)
 
     assert catalog.document_count == 1
     assert catalog.chunk_count == 7
@@ -688,12 +804,7 @@ def test_document_catalog_http_endpoint_returns_current_release_projection() -> 
     app = FastAPI()
     app.include_router(router)
     app.dependency_overrides[get_knowledge_base_operations_service] = lambda: service
-    app.dependency_overrides[require_authenticated_or_api_key] = lambda: SimpleNamespace(
-        user_id="admin-1",
-        role="admin",
-        credential_kind="auth_session",
-        session_id="session-admin",
-    )
+    _install_authenticated_admin(app)
 
     with TestClient(app) as client:
         response = client.get("/api/admin/knowledge-base-operations/kb/kb-a/documents")
@@ -780,7 +891,7 @@ def test_document_catalog_does_not_assign_active_chunk_count_to_pending_revision
     )
     service._document_artifact_reader = _DocumentArtifactReader({"doc-a": 7})
 
-    catalog = service.get_document_catalog("kb-a", actor_id="admin-1", role="admin")
+    catalog = service.get_document_catalog("kb-a", actor_id="admin-1", role=ADMIN_AUTHORIZATION)
 
     assert catalog.chunk_count is None
     assert catalog.documents[0].status == "pending_activation"

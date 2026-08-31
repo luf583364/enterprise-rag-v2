@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 
-from app.domain.agent_run.registry import AgentRunRegistry
+from app.domain.agent_run.registry import AgentRunRegistry, SourceRegistration
 from app.domain.agent_run.resource_selection import ResourceDescriptor
 from app.application.authorized_knowledge_base_snapshot_service import (
     AuthorizedKnowledgeBaseSnapshotCapture,
@@ -40,10 +40,16 @@ class AuthorizedResourceCatalog:
         release_id: str,
         index_versions_by_kb: Mapping[str, str] | None = None,
         require_active_index_versions: bool = False,
+        allow_structured_business_lookup: bool = False,
     ) -> tuple[ResourceDescriptor, ...]:
         if grant.scope_outcome == "denied":
             raise ResourceCatalogError("RESOURCE_CATALOG_SCOPE_DENIED")
-        if "knowledge.question_answer" not in grant.authorized_goal_types:
+        knowledge_access = "knowledge.question_answer" in grant.authorized_goal_types
+        structured_access = (
+            allow_structured_business_lookup
+            and "business.order.lookup" in grant.authorized_goal_types
+        )
+        if not knowledge_access and not structured_access:
             raise ResourceCatalogError("RESOURCE_CATALOG_KNOWLEDGE_GOAL_NOT_AUTHORIZED")
         if "knowledge_search" not in grant.authorized_capability_ids:
             raise ResourceCatalogError("RESOURCE_CATALOG_CAPABILITY_NOT_AUTHORIZED")
@@ -66,13 +72,14 @@ class AuthorizedResourceCatalog:
             kb = kb_by_id.get(kb_id)
             if kb is None:
                 continue
-            source_id = _authorized_source_for_kb(
+            source = _authorized_source_for_kb(
                 kb_id,
                 registry=registry,
                 authorized_source_ids=authorized_sources,
             )
-            if source_id is None:
+            if source is None:
                 continue
+            source_id = source.source_id
             source_bound_count += 1
             index_version = str(versions.get(kb_id, "unavailable")).strip()
             if not index_version:
@@ -86,6 +93,7 @@ class AuthorizedResourceCatalog:
                     name=kb.name,
                     description="",
                     retrieval_capabilities=("dense",),
+                    capability_ids=tuple(sorted(source.capability_ids())),
                     priority=0,
                     release_id=release_id,
                     index_version=index_version,
@@ -102,6 +110,7 @@ class AuthorizedResourceCatalog:
         registry: AgentRunRegistry,
         capture: AuthorizedKnowledgeBaseSnapshotCapture,
         release_id: str,
+        allow_structured_business_lookup: bool = False,
     ) -> tuple[ResourceDescriptor, ...]:
         """Project Profile metadata bound to the already-captured KB Release refs.
 
@@ -112,7 +121,12 @@ class AuthorizedResourceCatalog:
 
         if grant.scope_outcome == "denied":
             raise ResourceCatalogError("RESOURCE_CATALOG_SCOPE_DENIED")
-        if "knowledge.question_answer" not in grant.authorized_goal_types:
+        knowledge_access = "knowledge.question_answer" in grant.authorized_goal_types
+        structured_access = (
+            allow_structured_business_lookup
+            and "business.order.lookup" in grant.authorized_goal_types
+        )
+        if not knowledge_access and not structured_access:
             raise ResourceCatalogError("RESOURCE_CATALOG_KNOWLEDGE_GOAL_NOT_AUTHORIZED")
         if "knowledge_search" not in grant.authorized_capability_ids:
             raise ResourceCatalogError("RESOURCE_CATALOG_CAPABILITY_NOT_AUTHORIZED")
@@ -134,13 +148,14 @@ class AuthorizedResourceCatalog:
         descriptors: list[ResourceDescriptor] = []
         authorized_sources = set(grant.authorized_source_ids)
         for kb_id in sorted(target_kbs):
-            source_id = _authorized_source_for_kb(
+            source = _authorized_source_for_kb(
                 kb_id,
                 registry=registry,
                 authorized_source_ids=authorized_sources,
             )
-            if source_id is None:
+            if source is None:
                 continue
+            source_id = source.source_id
             ref = refs[kb_id]
             routing = metadata[kb_id]
             descriptors.append(
@@ -153,6 +168,9 @@ class AuthorizedResourceCatalog:
                     entity_types=routing.entity_types,
                     routing_terms=routing.routing_terms,
                     retrieval_capabilities=("dense", "table_fact"),
+                    capability_ids=tuple(
+                        sorted({*source.capability_ids(), "structured_file_lookup"})
+                    ),
                     priority=0,
                     release_id=release_id,
                     index_version=ref.document_index_version_id,
@@ -171,10 +189,13 @@ def _authorized_source_for_kb(
     *,
     registry: AgentRunRegistry,
     authorized_source_ids: set[str],
-) -> str | None:
+) -> SourceRegistration | None:
     matches = sorted(
-        source.source_id
-        for source in registry.enabled_sources("knowledge")
-        if source.source_id in authorized_source_ids and kb_id in source.knowledge_base_ids
+        (
+            source
+            for source in registry.enabled_sources("knowledge")
+            if source.source_id in authorized_source_ids and kb_id in source.knowledge_base_ids
+        ),
+        key=lambda source: source.source_id,
     )
     return matches[0] if matches else None

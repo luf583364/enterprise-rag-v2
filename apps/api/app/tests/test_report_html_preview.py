@@ -4,7 +4,8 @@ from copy import deepcopy
 
 from fastapi.testclient import TestClient
 
-from app.api.auth import require_authenticated_or_api_key
+from app.api.auth import get_authorization_context_or_api_key, require_authenticated_or_api_key
+from app.api.reports import require_report_export, require_report_read
 from app.application.container import get_container
 from app.application.report_render_service import ReportRenderService
 from app.domain.reporting.snapshot import (
@@ -19,7 +20,12 @@ from app.infrastructure.reporting.chart_renderer import ChartRenderer
 from app.infrastructure.reporting.html_renderer import HtmlReportRenderer
 from app.infrastructure.reporting.template_loader import ReportTemplateLoader
 from app.main import create_app
-from app.tests._report_export_fixtures import export_context, report_principal, sample_snapshot
+from app.tests._report_export_fixtures import (
+    export_context,
+    report_authorization,
+    report_principal,
+    sample_snapshot,
+)
 
 
 def test_packaged_template_renders_formal_offline_html_without_json_paths():
@@ -488,6 +494,9 @@ def test_preview_html_is_authorized_audited_csp_protected_and_detail_limited(tmp
     app = create_app()
     app.dependency_overrides[get_container] = lambda: container
     app.dependency_overrides[require_authenticated_or_api_key] = report_principal
+    app.dependency_overrides[get_authorization_context_or_api_key] = report_authorization
+    app.dependency_overrides[require_report_read] = report_authorization
+    app.dependency_overrides[require_report_export] = report_authorization
 
     with TestClient(app) as client:
         owner = client.get("/api/reports/report-html-detail/preview.html")
@@ -514,6 +523,9 @@ def test_html_export_api_persists_and_downloads_the_same_formal_report(tmp_path)
     app = create_app()
     app.dependency_overrides[get_container] = lambda: container
     app.dependency_overrides[require_authenticated_or_api_key] = report_principal
+    app.dependency_overrides[get_authorization_context_or_api_key] = report_authorization
+    app.dependency_overrides[require_report_read] = report_authorization
+    app.dependency_overrides[require_report_export] = report_authorization
 
     with TestClient(app) as client:
         created = client.post(

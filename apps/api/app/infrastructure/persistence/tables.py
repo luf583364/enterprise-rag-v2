@@ -165,11 +165,21 @@ class VectorRecordRow(Base):
     """Brute-force persistent vector store row. Embedding stored as JSON
     list[float]; cosine scan happens in Python (fine at MVP scale, the
     VectorStore protocol hides this so a Chroma/Qdrant swap never touches
-    callers). `metadata_json` carries file_id/enabled/company for `where`."""
+    callers). Knowledge-base ownership is a physical primary-key component;
+    `metadata_json` repeats it for provider-neutral filtering and provenance."""
 
     __tablename__ = "vector_records"
+    __table_args__ = (
+        Index(
+            "ix_vector_records_collection_kb_file",
+            "collection",
+            "kb_id",
+            "file_id",
+        ),
+    )
 
     collection: Mapped[str] = mapped_column(String(128), primary_key=True)
+    kb_id: Mapped[str] = mapped_column(String(64), primary_key=True, default="", index=True)
     record_id: Mapped[str] = mapped_column(String(256), primary_key=True)
     file_id: Mapped[str | None] = mapped_column(String(64), index=True, nullable=True)
     text: Mapped[str] = mapped_column(Text)
@@ -250,7 +260,14 @@ class UserRow(Base):
     """Human identity persisted independently of the selected business data source."""
 
     __tablename__ = "users"
-    __table_args__ = (UniqueConstraint("username", name="uq_users_username"),)
+    __table_args__ = (
+        UniqueConstraint("username", name="uq_users_username"),
+        CheckConstraint(
+            "(status = 'ACTIVE' AND is_active = 1) OR "
+            "(status IN ('DISABLED', 'ARCHIVED') AND is_active = 0)",
+            name="ck_users_status_active_consistency",
+        ),
+    )
 
     user_id: Mapped[str] = mapped_column(String(36), primary_key=True)
     username: Mapped[str] = mapped_column(String(64), index=True)
@@ -263,7 +280,14 @@ class UserRow(Base):
     language: Mapped[str] = mapped_column(String(16), default="zh-CN")
     role: Mapped[str] = mapped_column(String(32), index=True)
     password_hash: Mapped[str] = mapped_column(String(512))
+    status: Mapped[str] = mapped_column(
+        String(16), default="ACTIVE", server_default="ACTIVE", index=True
+    )
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, index=True)
+    status_changed_at: Mapped[Any] = mapped_column(
+        DateTime(timezone=True), server_default=text("CURRENT_TIMESTAMP")
+    )
+    status_changed_by: Mapped[str | None] = mapped_column(String(36), nullable=True)
     must_change_password: Mapped[bool] = mapped_column(Boolean, default=True)
     failed_login_count: Mapped[int] = mapped_column(Integer, default=0)
     locked_until: Mapped[Any | None] = mapped_column(DateTime(timezone=True), nullable=True)
@@ -271,6 +295,127 @@ class UserRow(Base):
     created_at: Mapped[Any] = mapped_column(DateTime(timezone=True))
     updated_at: Mapped[Any] = mapped_column(DateTime(timezone=True))
     created_by: Mapped[str | None] = mapped_column(String(36), nullable=True)
+
+
+class RoleRow(Base):
+    """Formal RBAC role definition; role keys are stable authorization identifiers."""
+
+    __tablename__ = "roles"
+    __table_args__ = (
+        UniqueConstraint("role_key", name="uq_roles_role_key"),
+        CheckConstraint(
+            "role_key = lower(trim(role_key)) AND length(role_key) > 0",
+            name="ck_roles_normalized_key",
+        ),
+        CheckConstraint(
+            "length(trim(name)) > 0",
+            name="ck_roles_name",
+        ),
+        CheckConstraint(
+            "role_type IN ('BUILTIN', 'CUSTOM')",
+            name="ck_roles_role_type",
+        ),
+        CheckConstraint("status IN ('ACTIVE', 'DISABLED')", name="ck_roles_status"),
+        CheckConstraint("version >= 1", name="ck_roles_version"),
+    )
+
+    role_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    role_key: Mapped[str] = mapped_column(String(64))
+    name: Mapped[str] = mapped_column(String(128))
+    description: Mapped[str] = mapped_column(String(512), default="", server_default="")
+    role_type: Mapped[str] = mapped_column(
+        String(16), default="CUSTOM", server_default="CUSTOM"
+    )
+    status: Mapped[str] = mapped_column(
+        String(16), default="ACTIVE", server_default="ACTIVE", index=True
+    )
+    protected: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
+    version: Mapped[int] = mapped_column(Integer, default=1, server_default="1")
+    created_at: Mapped[Any] = mapped_column(DateTime(timezone=True))
+    created_by: Mapped[str] = mapped_column(String(64))
+    updated_at: Mapped[Any] = mapped_column(DateTime(timezone=True))
+    updated_by: Mapped[str] = mapped_column(String(64))
+
+
+class RoleCapabilityRow(Base):
+    """Assignment of a code-authoritative Capability key to a formal role."""
+
+    __tablename__ = "role_capabilities"
+    __table_args__ = (
+        CheckConstraint(
+            "capability_key = lower(trim(capability_key)) AND length(capability_key) > 0",
+            name="ck_role_capabilities_normalized_key",
+        ),
+    )
+
+    role_id: Mapped[str] = mapped_column(
+        String(64),
+        ForeignKey("roles.role_id", name="fk_role_capabilities_role", ondelete="RESTRICT"),
+        primary_key=True,
+    )
+    capability_key: Mapped[str] = mapped_column(String(128), primary_key=True, index=True)
+    assigned_at: Mapped[Any] = mapped_column(DateTime(timezone=True))
+    assigned_by: Mapped[str] = mapped_column(String(64))
+    reason: Mapped[str] = mapped_column(String(256))
+
+
+class UserRoleAssignmentRow(Base):
+    """Current many-role assignment; removal is audited before physical deletion."""
+
+    __tablename__ = "user_role_assignments"
+    __table_args__ = (
+        UniqueConstraint(
+            "user_id",
+            "role_id",
+            name="uq_user_role_assignments_user_role",
+        ),
+        CheckConstraint(
+            "valid_until IS NULL OR valid_from IS NULL OR valid_until > valid_from",
+            name="ck_user_role_assignments_valid_window",
+        ),
+        CheckConstraint(
+            "length(trim(assign_reason)) > 0",
+            name="ck_user_role_assignments_assign_reason",
+        ),
+    )
+
+    assignment_id: Mapped[str] = mapped_column(String(128), primary_key=True)
+    user_id: Mapped[str] = mapped_column(
+        String(36),
+        ForeignKey("users.user_id", name="fk_user_role_assignments_user", ondelete="RESTRICT"),
+        index=True,
+    )
+    role_id: Mapped[str] = mapped_column(
+        String(64),
+        ForeignKey("roles.role_id", name="fk_user_role_assignments_role", ondelete="RESTRICT"),
+        index=True,
+    )
+    valid_from: Mapped[Any | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    valid_until: Mapped[Any | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    assigned_by: Mapped[str] = mapped_column(String(64))
+    assign_reason: Mapped[str] = mapped_column(String(256))
+    created_at: Mapped[Any] = mapped_column(DateTime(timezone=True))
+    updated_at: Mapped[Any] = mapped_column(DateTime(timezone=True))
+
+
+class AuthorizationStateRow(Base):
+    """Singleton monotonic authorization revision, independent from audit retention."""
+
+    __tablename__ = "authorization_state"
+    __table_args__ = (
+        CheckConstraint("state_id = 1", name="ck_authorization_state_singleton"),
+        CheckConstraint("revision >= 1", name="ck_authorization_state_revision"),
+        CheckConstraint(
+            "length(trim(reason)) > 0",
+            name="ck_authorization_state_reason",
+        ),
+    )
+
+    state_id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    revision: Mapped[int] = mapped_column(Integer, default=1, server_default="1")
+    updated_at: Mapped[Any] = mapped_column(DateTime(timezone=True))
+    updated_by: Mapped[str] = mapped_column(String(64))
+    reason: Mapped[str] = mapped_column(String(256))
 
 
 class DepartmentRow(Base):
@@ -292,12 +437,26 @@ class DepartmentRow(Base):
             "length(trim(display_name)) > 0",
             name="ck_departments_display_name",
         ),
+        CheckConstraint("sort_order >= 0", name="ck_departments_sort_order"),
     )
 
     department_id: Mapped[str] = mapped_column(String(64), primary_key=True)
     department_code: Mapped[str] = mapped_column(String(64))
     display_name: Mapped[str] = mapped_column(String(128))
+    # The hierarchy is organizational metadata only in Batch 3.  It must not
+    # be read as a Resource Grant or ScopeGrant input.
+    parent_id: Mapped[str | None] = mapped_column(
+        String(64),
+        ForeignKey(
+            "departments.department_id",
+            name="fk_departments_parent_id",
+            ondelete="RESTRICT",
+        ),
+        nullable=True,
+        index=True,
+    )
     status: Mapped[str] = mapped_column(String(16), default="ACTIVE", server_default="ACTIVE")
+    sort_order: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     revision: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     created_at: Mapped[Any] = mapped_column(DateTime(timezone=True))
     updated_at: Mapped[Any] = mapped_column(DateTime(timezone=True))
@@ -323,6 +482,18 @@ class UserDepartmentMembershipRow(Base):
             "revision >= 0",
             name="ck_user_department_memberships_revision",
         ),
+        CheckConstraint(
+            "membership_type IN ('PRIMARY', 'SECONDARY')",
+            name="ck_user_department_memberships_type",
+        ),
+        CheckConstraint(
+            "valid_until IS NULL OR valid_from IS NULL OR valid_until > valid_from",
+            name="ck_user_department_memberships_valid_window",
+        ),
+        CheckConstraint(
+            "length(trim(assign_reason)) > 0",
+            name="ck_user_department_memberships_assign_reason",
+        ),
         Index(
             "uq_user_department_memberships_active_primary",
             "user_id",
@@ -334,7 +505,13 @@ class UserDepartmentMembershipRow(Base):
     membership_id: Mapped[str] = mapped_column(String(64), primary_key=True)
     user_id: Mapped[str] = mapped_column(
         String(36),
-        ForeignKey("users.user_id", ondelete="CASCADE"),
+        # Organizational history is authority data.  A user may not be
+        # physically purged while a Membership still references it.
+        ForeignKey(
+            "users.user_id",
+            name="fk_user_department_memberships_user",
+            ondelete="RESTRICT",
+        ),
         index=True,
     )
     department_id: Mapped[str] = mapped_column(
@@ -343,16 +520,64 @@ class UserDepartmentMembershipRow(Base):
         index=True,
     )
     is_primary: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
+    membership_type: Mapped[str] = mapped_column(
+        String(16),
+        default="SECONDARY",
+        server_default="SECONDARY",
+    )
+    # This is only future Resource Grant source eligibility.  No Batch 3
+    # query path may consume it to grant a KB, datasource, or catalog access.
+    access_enabled: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
+    valid_from: Mapped[Any | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    valid_until: Mapped[Any | None] = mapped_column(DateTime(timezone=True), nullable=True)
     status: Mapped[str] = mapped_column(String(16), default="ACTIVE", server_default="ACTIVE")
     revision: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     created_at: Mapped[Any] = mapped_column(DateTime(timezone=True))
     updated_at: Mapped[Any] = mapped_column(DateTime(timezone=True))
+    assigned_by: Mapped[str] = mapped_column(String(64), default="system", server_default="system")
+    assign_reason: Mapped[str] = mapped_column(
+        String(256),
+        default="Unspecified membership assignment",
+        server_default="Unspecified membership assignment",
+    )
     created_by: Mapped[str] = mapped_column(String(64))
     updated_by: Mapped[str] = mapped_column(String(64))
 
 
+class DepartmentMembershipAuditRow(Base):
+    """Durable, payload-safe audit records for organizational authority changes."""
+
+    __tablename__ = "department_membership_audit"
+    __table_args__ = (
+        CheckConstraint(
+            "length(trim(reason)) > 0",
+            name="ck_department_membership_audit_reason",
+        ),
+        CheckConstraint(
+            "authorization_revision >= 1",
+            name="ck_department_membership_audit_authorization_revision",
+        ),
+    )
+
+    audit_id: Mapped[str] = mapped_column(String(80), primary_key=True)
+    entity_type: Mapped[str] = mapped_column(String(32), index=True)
+    entity_id: Mapped[str] = mapped_column(String(80), index=True)
+    action: Mapped[str] = mapped_column(String(64), index=True)
+    actor_user_id: Mapped[str] = mapped_column(String(36), index=True)
+    department_id: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
+    target_user_id: Mapped[str | None] = mapped_column(String(36), nullable=True, index=True)
+    membership_id: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
+    old_parent_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    new_parent_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    previous_value_json: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
+    new_value_json: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
+    reason: Mapped[str] = mapped_column(String(256))
+    authorization_revision: Mapped[int] = mapped_column(Integer, index=True)
+    created_at: Mapped[Any] = mapped_column(DateTime(timezone=True), index=True)
+
+
 class KnowledgeBaseAccessGrantRow(Base):
-    """Canonical P0 QUERY authorization facts; not a runtime ScopeGrant."""
+    """Canonical P0/V2 resource-authorization facts; never a ScopeGrant."""
 
     __tablename__ = "knowledge_base_access_grants"
     __table_args__ = (
@@ -364,13 +589,35 @@ class KnowledgeBaseAccessGrantRow(Base):
             name="uq_kb_access_grants_subject_kb_capability",
         ),
         CheckConstraint(
-            "subject_type IN ('DEPARTMENT', 'ORGANIZATION')",
+            "subject_type IN ('DEPARTMENT', 'ORGANIZATION', 'USER')",
             name="ck_kb_access_grants_subject_type",
         ),
         CheckConstraint("capability = 'QUERY'", name="ck_kb_access_grants_capability"),
         CheckConstraint(
-            "status IN ('ACTIVE', 'INACTIVE')",
+            "status IN ('ACTIVE', 'INACTIVE', 'REVOKED')",
             name="ck_kb_access_grants_status",
+        ),
+        CheckConstraint(
+            "resource_type = 'KNOWLEDGE_BASE'",
+            name="ck_kb_access_grants_resource_type",
+        ),
+        CheckConstraint(
+            "valid_until IS NULL OR valid_from IS NULL OR valid_until > valid_from",
+            name="ck_kb_access_grants_valid_window",
+        ),
+        CheckConstraint(
+            "subject_type <> 'USER' OR valid_until IS NOT NULL",
+            name="ck_kb_access_grants_user_valid_until",
+        ),
+        CheckConstraint(
+            "(status = 'REVOKED' AND revoked_at IS NOT NULL AND "
+            "revoked_by IS NOT NULL AND length(trim(revoked_by)) > 0) OR "
+            "(status IN ('ACTIVE', 'INACTIVE') AND revoked_at IS NULL AND revoked_by IS NULL)",
+            name="ck_kb_access_grants_revocation_state",
+        ),
+        CheckConstraint(
+            "length(trim(grant_reason)) > 0",
+            name="ck_kb_access_grants_grant_reason",
         ),
         CheckConstraint("revision >= 0", name="ck_kb_access_grants_revision"),
     )
@@ -380,16 +627,102 @@ class KnowledgeBaseAccessGrantRow(Base):
     subject_id: Mapped[str] = mapped_column(String(64), index=True)
     knowledge_base_id: Mapped[str] = mapped_column(
         String(64),
-        ForeignKey("knowledge_bases.kb_id", ondelete="CASCADE"),
+        ForeignKey(
+            "knowledge_bases.kb_id",
+            name="fk_kb_access_grants_knowledge_base",
+            ondelete="RESTRICT",
+        ),
         index=True,
+    )
+    resource_type: Mapped[str] = mapped_column(
+        String(32), default="KNOWLEDGE_BASE", server_default="KNOWLEDGE_BASE"
     )
     capability: Mapped[str] = mapped_column(String(16), default="QUERY", server_default="QUERY")
     status: Mapped[str] = mapped_column(String(16), default="ACTIVE", server_default="ACTIVE")
+    valid_from: Mapped[Any | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    valid_until: Mapped[Any | None] = mapped_column(
+        DateTime(timezone=True), nullable=True, index=True
+    )
+    grant_reason: Mapped[str] = mapped_column(
+        String(256),
+        default="Unspecified resource grant",
+        server_default="Unspecified resource grant",
+    )
+    revoked_at: Mapped[Any | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    revoked_by: Mapped[str | None] = mapped_column(String(64), nullable=True)
     revision: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     created_at: Mapped[Any] = mapped_column(DateTime(timezone=True))
     created_by: Mapped[str] = mapped_column(String(64))
     updated_at: Mapped[Any] = mapped_column(DateTime(timezone=True))
     updated_by: Mapped[str] = mapped_column(String(64))
+
+
+class ResourceGrantAuditRow(Base):
+    """Immutable authorization-change history; it is not grant authority."""
+
+    __tablename__ = "resource_grant_audit"
+    __table_args__ = (
+        CheckConstraint(
+            "subject_type IN ('DEPARTMENT', 'ORGANIZATION', 'USER')",
+            name="ck_resource_grant_audit_subject_type",
+        ),
+        CheckConstraint(
+            "resource_type = 'KNOWLEDGE_BASE'",
+            name="ck_resource_grant_audit_resource_type",
+        ),
+        CheckConstraint(
+            "capability = 'QUERY'",
+            name="ck_resource_grant_audit_capability",
+        ),
+        CheckConstraint(
+            "valid_until IS NULL OR valid_from IS NULL OR valid_until > valid_from",
+            name="ck_resource_grant_audit_valid_window",
+        ),
+        CheckConstraint(
+            "length(trim(reason)) > 0",
+            name="ck_resource_grant_audit_reason",
+        ),
+        CheckConstraint(
+            "authorization_revision >= 1",
+            name="ck_resource_grant_audit_authorization_revision",
+        ),
+    )
+
+    audit_id: Mapped[str] = mapped_column(String(80), primary_key=True)
+    grant_id: Mapped[str] = mapped_column(
+        String(64),
+        ForeignKey(
+            "knowledge_base_access_grants.grant_id",
+            name="fk_resource_grant_audit_grant",
+            ondelete="RESTRICT",
+        ),
+        index=True,
+    )
+    actor_user_id: Mapped[str] = mapped_column(
+        String(36),
+        index=True,
+    )
+    subject_type: Mapped[str] = mapped_column(String(16), index=True)
+    subject_id: Mapped[str] = mapped_column(String(64), index=True)
+    resource_type: Mapped[str] = mapped_column(String(32), default="KNOWLEDGE_BASE")
+    knowledge_base_id: Mapped[str] = mapped_column(
+        String(64),
+        ForeignKey(
+            "knowledge_bases.kb_id",
+            name="fk_resource_grant_audit_knowledge_base",
+            ondelete="RESTRICT",
+        ),
+        index=True,
+    )
+    capability: Mapped[str] = mapped_column(String(16), default="QUERY")
+    action: Mapped[str] = mapped_column(String(64), index=True)
+    valid_from: Mapped[Any | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    valid_until: Mapped[Any | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    reason: Mapped[str] = mapped_column(String(256))
+    authorization_revision: Mapped[int] = mapped_column(Integer, index=True)
+    previous_value_json: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
+    new_value_json: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
+    created_at: Mapped[Any] = mapped_column(DateTime(timezone=True), index=True)
 
 
 class UserActivityRow(Base):
@@ -410,6 +743,11 @@ class UserActivityRow(Base):
     outcome: Mapped[str] = mapped_column(String(16), index=True)
     detail: Mapped[str] = mapped_column(String(256), default="")
     ip_address: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    actor_user_id: Mapped[str | None] = mapped_column(String(36), nullable=True, index=True)
+    previous_status: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    new_status: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    reason: Mapped[str | None] = mapped_column(String(256), nullable=True)
+    metadata_json: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
     created_at: Mapped[Any] = mapped_column(DateTime(timezone=True), index=True)
 
 
@@ -496,6 +834,8 @@ class ReportSnapshotRow(Base):
     export_artifacts_json: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
     content_hash: Mapped[str] = mapped_column(String(64), index=True)
     is_latest: Mapped[bool] = mapped_column(Boolean, default=True, index=True)
+    schema_version: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    snapshot_payload_json: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
 
 
 class ExportArtifactRow(Base):

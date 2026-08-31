@@ -9,6 +9,7 @@ import time
 import uuid
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from threading import Lock
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Response, status
 from fastapi.responses import FileResponse, HTMLResponse
@@ -16,25 +17,38 @@ from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 
-from app.api.auth import require_authenticated_or_api_key
+from app.api.auth import (
+    get_authorization_context_or_api_key,
+    require_authenticated_or_api_key,
+    require_session_capability,
+)
 from app.application.container import Container, get_container
+from app.application.effective_capability_service import AuthorizationContext
 from app.application.report_access_policy import ReportAccessDenied, ReportAccessPolicy
 from app.application.report_render_service import ReportRenderService
 from app.application.report_render_model_builder import ReportRenderHashMismatch
 from app.domain.identity.models import IdentityPrincipal
+from app.domain.authorization.capabilities import AUDIT_READ_CAPABILITY
 from app.domain.observability.models import AuditRecord
 from app.domain.reporting.export_renderer import (
     ExportArtifact,
     ExportFormat,
     ExportLimitExceeded,
     ExportRenderer,
+    RenderedExport,
     SnapshotHashMismatch,
     UnsupportedExportFormat,
     media_type_for,
 )
+from app.domain.reporting.snapshot_v3 import (
+    HistoricalReportSnapshotV3AuthorizationV1,
+    ReportSnapshotV3,
+)
+from app.domain.reporting.integrity import ReportSnapshotIntegrityError
+from app.infrastructure.reporting.business_csv_renderer import render_business_csv
 from app.domain.reporting.render_model import ReportPreviewModel
 from app.domain.reporting.snapshot import ReportJob, ReportRequest, ReportSnapshot
-from app.infrastructure.persistence.tables import ExportArtifactRow
+from app.infrastructure.persistence.tables import ExportArtifactRow, OutboxRow
 from app.infrastructure.reporting.html_renderer import HtmlReportRenderer
 from app.infrastructure.reporting.pdf_renderer import PdfRenderError
 from app.infrastructure.reporting.xlsx_renderer import (
@@ -48,6 +62,12 @@ DEFAULT_EXPORT_DIR = Path(__file__).resolve().parents[2] / "data" / "report_expo
 _ACCESS_POLICY = ReportAccessPolicy()
 _DEFAULT_RENDER_SERVICE = ReportRenderService()
 _DEFAULT_HTML_RENDERER = HtmlReportRenderer()
+require_report_read = require_session_capability("report.read")
+require_report_export = require_session_capability("report.export")
+REPORT_INTEGRITY_ERROR_CODE = "REPORT_SNAPSHOT_INTEGRITY_FAILED"
+REPORT_INTEGRITY_ERROR_MESSAGE = "报告完整性校验失败，当前不可查看或导出"
+REPORT_INTEGRITY_FAILURE_COUNT_HEADER = "X-Report-Integrity-Failure-Count"
+_INTEGRITY_AUDIT_LOCK = Lock()
 REPORT_PREVIEW_CSP = (
     "default-src 'none'; img-src data:; style-src 'unsafe-inline'; font-src 'none'; "
     "script-src 'none'; connect-src 'none'; frame-ancestors 'self'; base-uri 'none'; "
@@ -101,10 +121,13 @@ def generate_report(
     background_tasks: BackgroundTasks,
     container: Container = Depends(get_container),
     principal: IdentityPrincipal = Depends(require_authenticated_or_api_key),
+    actor: AuthorizationContext = Depends(get_authorization_context_or_api_key),
 ) -> ReportJob:
     secured_request = request.model_copy(
         update={
-            "requested_by": principal.user_id,
+            "requested_by": actor.actor_id,
+            # Historical snapshot metadata remains API-compatible only.  It is
+            # never consulted by ReportAccessPolicy.
             "requested_by_role": principal.role.value,
         }
     )
@@ -117,16 +140,16 @@ def generate_report(
 def get_report_job(
     job_id: str,
     container: Container = Depends(get_container),
-    principal: IdentityPrincipal = Depends(require_authenticated_or_api_key),
+    actor: AuthorizationContext = Depends(require_report_read),
 ) -> ReportJob:
     try:
         job = container.report_service.get_job(job_id)
     except KeyError as exc:
         raise HTTPException(status_code=404, detail="report job not found") from exc
     try:
-        _ACCESS_POLICY.require_job(principal, job)
+        _ACCESS_POLICY.require_job(actor, job)
     except ReportAccessDenied as exc:
-        _audit_access_denied(container, principal, job.report_id or job_id, "report.job")
+        _audit_access_denied(container, actor, job.report_id or job_id, "report.job")
         raise HTTPException(status_code=403, detail="report job access denied") from exc
     return job
 
@@ -134,7 +157,7 @@ def get_report_job(
 @router.get("/pdf/health", response_model=PdfRendererHealthResponse)
 def get_pdf_renderer_health(
     container: Container = Depends(get_container),
-    _principal: IdentityPrincipal = Depends(require_authenticated_or_api_key),
+    _actor: AuthorizationContext = Depends(require_report_export),
 ) -> PdfRendererHealthResponse:
     enabled = bool(getattr(container, "report_pdf_enabled", False))
     renderer = getattr(container, "report_pdf_renderer", None)
@@ -161,30 +184,21 @@ def export_report(
     background_tasks: BackgroundTasks,
     response: Response,
     container: Container = Depends(get_container),
-    principal: IdentityPrincipal = Depends(require_authenticated_or_api_key),
+    actor: AuthorizationContext = Depends(require_report_export),
 ) -> ExportArtifactResponse:
     started = time.perf_counter()
     request_id = f"report-export-{uuid.uuid4()}"
     outbox = _require_outbox(container)
-    try:
-        snapshot = container.report_service.get_report(report_id)
-    except KeyError as exc:
-        _audit(
-            outbox,
-            request_id=request_id,
-            report_id=report_id,
-            export_format=request.format,
-            outcome="error",
-            reason="report_not_found",
-            row_count=0,
-            release_id=getattr(container, "release_id", None),
-            started=started,
-        )
-        raise HTTPException(status_code=404, detail="report not found") from exc
+    snapshot = _load_authorized_report(
+        container,
+        actor,
+        report_id,
+        action="report.export",
+    )
 
     _audit_report_event(
         container,
-        principal,
+        actor,
         report_id=report_id,
         action="report.export_requested",
         outcome="ok",
@@ -194,36 +208,6 @@ def export_report(
         release_id=snapshot.release_id,
     )
     artifact_id = f"report-export-{uuid.uuid4()}"
-    if not _ACCESS_POLICY.can_access_snapshot(principal, snapshot):
-        artifact = ExportArtifact(
-            artifact_id=artifact_id,
-            report_id=report_id,
-            format=request.format,
-            file_path="",
-            file_size_bytes=0,
-            content_hash=snapshot.content_hash,
-            created_at=datetime.now(SHANGHAI),
-            created_by=principal.user_id,
-            row_count=None,
-            status="denied",
-            snapshot_content_hash=snapshot.content_hash,
-            media_type=media_type_for(request.format),
-            byte_size=0,
-            artifact_requested_by=principal.user_id,
-        )
-        _save_artifact(container, artifact)
-        _audit(
-            outbox,
-            request_id=request_id,
-            report_id=report_id,
-            export_format=request.format,
-            outcome="denied",
-            reason="ownership_mismatch",
-            row_count=0,
-            release_id=snapshot.release_id,
-            started=started,
-        )
-        raise HTTPException(status_code=403, detail="当前角色无权导出该报告")
 
     if request.format is ExportFormat.pdf:
         if not bool(getattr(container, "report_pdf_enabled", False)):
@@ -238,7 +222,7 @@ def export_report(
             raise HTTPException(status_code=400, detail="PDF 导出未启用")
         try:
             render_model = _render_service(container).build(snapshot)
-        except ReportRenderHashMismatch as exc:
+        except ReportRenderHashMismatch:
             _audit_export_failure(
                 outbox,
                 request_id,
@@ -247,10 +231,7 @@ def export_report(
                 "snapshot_hash_mismatch",
                 started,
             )
-            raise HTTPException(
-                status_code=409,
-                detail="报告快照一致性校验失败，已拒绝导出",
-            ) from exc
+            _raise_integrity_failed()
         idempotency_key = _pdf_idempotency_key(report_id, render_model.render_input_hash)
         existing = _find_artifact_by_idempotency(container, idempotency_key)
         if existing is not None and existing.status == "ready":
@@ -291,7 +272,7 @@ def export_report(
             file_size_bytes=0,
             content_hash=snapshot.content_hash,
             created_at=existing.created_at if existing is not None else queued_at,
-            created_by=principal.user_id,
+            created_by=actor.actor_id,
             row_count=render_model.detail.frozen_row_count,
             status="queued",
             snapshot_content_hash=snapshot.content_hash,
@@ -301,7 +282,7 @@ def export_report(
             renderer_version=render_model.renderer_version,
             media_type=media_type_for(ExportFormat.pdf),
             byte_size=0,
-            artifact_requested_by=principal.user_id,
+            artifact_requested_by=actor.actor_id,
             idempotency_key=idempotency_key,
             error_message=None,
         )
@@ -358,7 +339,11 @@ def export_report(
             xlsx_renderer=render_business_xlsx,
             xlsx_row_counter=lambda _snapshot: xlsx_renderer.business_row_count(render_model),
         )
-        rendered = renderer.render(snapshot, request.format)
+        rendered = (
+            _render_v3_export(snapshot, request.format, render_model, container)
+            if isinstance(snapshot, ReportSnapshotV3)
+            else renderer.render(snapshot, request.format)
+        )
     except UnsupportedExportFormat as exc:
         _audit_export_failure(
             outbox,
@@ -369,7 +354,7 @@ def export_report(
             started,
         )
         raise HTTPException(status_code=400, detail=str(exc)) from exc
-    except SnapshotHashMismatch as exc:
+    except SnapshotHashMismatch:
         _audit_export_failure(
             outbox,
             request_id,
@@ -378,11 +363,8 @@ def export_report(
             "snapshot_hash_mismatch",
             started,
         )
-        raise HTTPException(
-            status_code=409,
-            detail="报告快照一致性校验失败，已拒绝导出",
-        ) from exc
-    except ReportRenderHashMismatch as exc:
+        _raise_integrity_failed()
+    except ReportRenderHashMismatch:
         _audit_export_failure(
             outbox,
             request_id,
@@ -391,10 +373,7 @@ def export_report(
             "snapshot_hash_mismatch",
             started,
         )
-        raise HTTPException(
-            status_code=409,
-            detail="报告快照一致性校验失败，已拒绝导出",
-        ) from exc
+        _raise_integrity_failed()
     except ExportLimitExceeded as exc:
         _audit_export_failure(
             outbox,
@@ -419,7 +398,7 @@ def export_report(
         file_size_bytes=len(rendered.content),
         content_hash=snapshot.content_hash,
         created_at=rendered_at,
-        created_by=principal.user_id,
+        created_by=actor.actor_id,
         row_count=rendered.row_count,
         status="ready",
         snapshot_content_hash=snapshot.content_hash,
@@ -431,7 +410,7 @@ def export_report(
         media_type=rendered.media_type,
         byte_size=len(rendered.content),
         artifact_rendered_at=rendered_at,
-        artifact_requested_by=principal.user_id,
+        artifact_requested_by=actor.actor_id,
     )
     _save_artifact(container, artifact)
     _audit(
@@ -453,18 +432,17 @@ def get_report_export_status(
     report_id: str,
     artifact_id: str,
     container: Container = Depends(get_container),
-    principal: IdentityPrincipal = Depends(require_authenticated_or_api_key),
+    actor: AuthorizationContext = Depends(require_report_export),
 ) -> ExportArtifactResponse:
-    try:
-        snapshot = container.report_service.get_report(report_id)
-    except KeyError as exc:
-        raise HTTPException(status_code=404, detail="report not found") from exc
+    _load_authorized_report(
+        container,
+        actor,
+        report_id,
+        action="report.export_status",
+    )
     artifact = _get_artifact(container, artifact_id)
     if artifact is None or artifact.report_id != report_id:
         raise HTTPException(status_code=404, detail="export artifact not found")
-    if not _ACCESS_POLICY.can_access_snapshot(principal, snapshot):
-        _audit_access_denied(container, principal, report_id, "report.export_status")
-        raise HTTPException(status_code=403, detail="当前角色无权查看该导出任务")
     return ExportArtifactResponse.from_artifact(artifact)
 
 
@@ -473,26 +451,17 @@ def download_report_export(
     report_id: str,
     artifact_id: str,
     container: Container = Depends(get_container),
-    principal: IdentityPrincipal = Depends(require_authenticated_or_api_key),
+    actor: AuthorizationContext = Depends(require_report_export),
 ) -> FileResponse:
     started = time.perf_counter()
     request_id = f"report-export-download-{uuid.uuid4()}"
     outbox = _require_outbox(container)
-    try:
-        snapshot = container.report_service.get_report(report_id)
-    except KeyError as exc:
-        _audit(
-            outbox,
-            request_id=request_id,
-            report_id=report_id,
-            export_format=ExportFormat.markdown,
-            outcome="error",
-            reason="report_not_found",
-            row_count=0,
-            release_id=getattr(container, "release_id", None),
-            started=started,
-        )
-        raise HTTPException(status_code=404, detail="report not found") from exc
+    snapshot = _load_authorized_report(
+        container,
+        actor,
+        report_id,
+        action="report.download",
+    )
     artifact = _get_artifact(container, artifact_id)
     if artifact is None or artifact.report_id != report_id or artifact.status != "ready":
         _audit(
@@ -507,22 +476,12 @@ def download_report_export(
             started=started,
         )
         raise HTTPException(status_code=404, detail="export artifact not found")
-    if not _ACCESS_POLICY.can_access_snapshot(principal, snapshot):
-        _audit(
-            outbox,
-            request_id=request_id,
-            report_id=report_id,
-            export_format=artifact.format,
-            outcome="denied",
-            reason="ownership_mismatch",
-            row_count=artifact.row_count or 0,
-            release_id=snapshot.release_id,
-            started=started,
-        )
-        raise HTTPException(status_code=403, detail="当前角色无权下载该报告")
     try:
-        ExportRenderer().validate_snapshot(snapshot)
-    except SnapshotHashMismatch as exc:
+        if isinstance(snapshot, ReportSnapshotV3):
+            type(snapshot).model_validate(snapshot.model_dump())
+        else:
+            ExportRenderer().validate_snapshot(snapshot)
+    except SnapshotHashMismatch:
         _audit_export_failure(
             outbox,
             request_id,
@@ -531,7 +490,7 @@ def download_report_export(
             "snapshot_hash_mismatch",
             started,
         )
-        raise HTTPException(status_code=409, detail=str(exc)) from exc
+        _raise_integrity_failed()
     if artifact.content_hash != snapshot.content_hash:
         _audit_export_failure(
             outbox,
@@ -596,44 +555,34 @@ def download_report_export(
     )
 
 
-@router.get("/{report_id}", response_model=ReportSnapshot)
+@router.get(
+    "/{report_id}",
+    response_model=(
+        ReportSnapshot
+        | HistoricalReportSnapshotV3AuthorizationV1
+        | ReportSnapshotV3
+    ),
+)
 def get_report(
     report_id: str,
     container: Container = Depends(get_container),
-    principal: IdentityPrincipal = Depends(require_authenticated_or_api_key),
-) -> ReportSnapshot:
-    try:
-        snapshot = container.report_service.get_report(report_id)
-    except KeyError as exc:
-        raise HTTPException(status_code=404, detail="report not found") from exc
-    try:
-        _ACCESS_POLICY.require_snapshot(principal, snapshot)
-    except ReportAccessDenied as exc:
-        _audit_access_denied(container, principal, report_id, "report.detail")
-        raise HTTPException(status_code=403, detail="report access denied") from exc
-    return snapshot
+    actor: AuthorizationContext = Depends(require_report_read),
+) -> ReportSnapshot | ReportSnapshotV3:
+    return _load_authorized_report(container, actor, report_id, action="report.detail")
 
 
 @router.get("/{report_id}/preview", response_model=ReportPreviewModel)
 def preview_report(
     report_id: str,
     container: Container = Depends(get_container),
-    principal: IdentityPrincipal = Depends(require_authenticated_or_api_key),
+    actor: AuthorizationContext = Depends(require_report_read),
 ) -> ReportPreviewModel:
     started = time.perf_counter()
-    try:
-        snapshot = container.report_service.get_report(report_id)
-    except KeyError as exc:
-        raise HTTPException(status_code=404, detail="report not found") from exc
-    try:
-        _ACCESS_POLICY.require_snapshot(principal, snapshot)
-    except ReportAccessDenied as exc:
-        _audit_access_denied(container, principal, report_id, "report.preview")
-        raise HTTPException(status_code=403, detail="report preview access denied") from exc
+    snapshot = _load_authorized_report(container, actor, report_id, action="report.preview")
     preview = _render_service(container).preview(snapshot)
     _audit_report_event(
         container,
-        principal,
+        actor,
         report_id=report_id,
         action="report.preview",
         outcome="ok",
@@ -649,25 +598,22 @@ def preview_report(
 def preview_report_html(
     report_id: str,
     container: Container = Depends(get_container),
-    principal: IdentityPrincipal = Depends(require_authenticated_or_api_key),
+    actor: AuthorizationContext = Depends(require_report_read),
 ) -> HTMLResponse:
     started = time.perf_counter()
-    try:
-        snapshot = container.report_service.get_report(report_id)
-    except KeyError as exc:
-        raise HTTPException(status_code=404, detail="report not found") from exc
-    try:
-        _ACCESS_POLICY.require_snapshot(principal, snapshot)
-    except ReportAccessDenied as exc:
-        _audit_access_denied(container, principal, report_id, "report.preview_html")
-        raise HTTPException(status_code=403, detail="report preview access denied") from exc
+    snapshot = _load_authorized_report(
+        container,
+        actor,
+        report_id,
+        action="report.preview_html",
+    )
     try:
         model = _render_service(container).build(snapshot)
         content = _html_renderer(container).render(model, max_detail_rows=20)
-    except ReportRenderHashMismatch as exc:
+    except ReportRenderHashMismatch:
         _audit_report_event(
             container,
-            principal,
+            actor,
             report_id=report_id,
             action="report.hash_mismatch",
             outcome="error",
@@ -676,10 +622,10 @@ def preview_report_html(
             started=started,
             release_id=snapshot.release_id,
         )
-        raise HTTPException(status_code=409, detail=str(exc)) from exc
+        _raise_integrity_failed()
     _audit_report_event(
         container,
-        principal,
+        actor,
         report_id=report_id,
         action="report.preview",
         outcome="ok",
@@ -699,14 +645,112 @@ def preview_report_html(
     )
 
 
-@router.get("", response_model=list[ReportSnapshot])
+@router.get(
+    "",
+    response_model=list[
+        ReportSnapshot
+        | HistoricalReportSnapshotV3AuthorizationV1
+        | ReportSnapshotV3
+    ],
+)
 def list_reports(
+    response: Response,
     report_type: str | None = Query(default=None),
     container: Container = Depends(get_container),
-    principal: IdentityPrincipal = Depends(require_authenticated_or_api_key),
-) -> list[ReportSnapshot]:
-    snapshots = container.report_service.list_reports(report_type)
-    return _ACCESS_POLICY.filter_snapshots(principal, snapshots)
+    actor: AuthorizationContext = Depends(require_report_read),
+) -> list[
+    ReportSnapshot | HistoricalReportSnapshotV3AuthorizationV1 | ReportSnapshotV3
+]:
+    metadata = _ACCESS_POLICY.filter_metadata(
+        actor,
+        container.report_service.list_report_metadata(report_type),
+    )
+    results = container.report_service.list_report_results(
+        tuple(item.report_id for item in metadata)
+    )
+    failures = [item.failure for item in results if item.failure is not None]
+    for failure in failures:
+        _audit_integrity_failure_once(container, actor, failure)
+    if actor.has_capability(AUDIT_READ_CAPABILITY):
+        response.headers[REPORT_INTEGRITY_FAILURE_COUNT_HEADER] = str(len(failures))
+    return [item.snapshot for item in results if item.snapshot is not None]
+
+
+def _load_authorized_report(
+    container,
+    actor: AuthorizationContext,
+    report_id: str,
+    *,
+    action: str,
+) -> ReportSnapshot | ReportSnapshotV3:
+    """Authorize from payload-free metadata before validating immutable content."""
+
+    try:
+        metadata = container.report_service.get_report_metadata(report_id)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail="report not found") from exc
+    try:
+        _ACCESS_POLICY.require_metadata(actor, metadata)
+    except ReportAccessDenied as exc:
+        _audit_access_denied(container, actor, report_id, action)
+        raise HTTPException(status_code=403, detail="report access denied") from exc
+    try:
+        return container.report_service.get_report(report_id)
+    except ReportSnapshotIntegrityError as failure:
+        _audit_integrity_failure_once(container, actor, failure)
+        _raise_integrity_failed()
+
+
+def _raise_integrity_failed() -> None:
+    raise HTTPException(
+        status_code=status.HTTP_409_CONFLICT,
+        detail={
+            "code": REPORT_INTEGRITY_ERROR_CODE,
+            "message": REPORT_INTEGRITY_ERROR_MESSAGE,
+        },
+    )
+
+
+def _audit_integrity_failure_once(
+    container,
+    actor: AuthorizationContext,
+    failure: ReportSnapshotIntegrityError,
+) -> None:
+    fingerprint = hashlib.sha256(
+        f"{failure.report_snapshot_id}:{failure.validator_version}".encode("utf-8")
+    ).hexdigest()[:32]
+    request_id = f"report-integrity-{fingerprint}"
+    with _INTEGRITY_AUDIT_LOCK:
+        with _session_factory(container)() as session:
+            existing = session.scalar(
+                select(OutboxRow.id)
+                .where(
+                    OutboxRow.kind == "audit",
+                    OutboxRow.payload_json["request_id"].as_string() == request_id,
+                )
+                .limit(1)
+            )
+        if existing is not None:
+            return
+        record = AuditRecord(
+            request_id=request_id,
+            ts=datetime.now(SHANGHAI).isoformat(),
+            db_slot="report_snapshot",
+            query_id=failure.report_snapshot_id,
+            release_id=getattr(container, "release_id", None),
+            query_type="report_snapshot_integrity_failed",
+            slot_keys=[
+                "actor_id",
+                actor.actor_id,
+                "validator_version",
+                failure.validator_version,
+            ],
+            row_count=0,
+            outcome="denied",
+            reason=failure.reason_code,
+            latency_ms=0,
+        )
+        _require_outbox(container).enqueue("audit", record.model_dump(mode="json"))
 
 
 def _require_outbox(container):
@@ -918,7 +962,7 @@ def _run_pdf_export(container, artifact_id: str, report_id: str) -> None:
             )
 
 
-def _pdf_filename(snapshot: ReportSnapshot) -> str:
+def _pdf_filename(snapshot: ReportSnapshot | ReportSnapshotV3) -> str:
     report_names = {"sales_summary": "销售经营报告"}
     period_names = {
         "day": "日报",
@@ -939,6 +983,50 @@ def _pdf_filename(snapshot: ReportSnapshot) -> str:
 
 def _export_dir(container) -> Path:
     return Path(getattr(container, "report_export_dir", DEFAULT_EXPORT_DIR))
+
+
+def _render_v3_export(
+    snapshot: ReportSnapshotV3,
+    export_format: ExportFormat,
+    render_model,
+    container,
+) -> RenderedExport:
+    if export_format is ExportFormat.markdown:
+        raise UnsupportedExportFormat("ReportSnapshotV3 supports HTML/PDF/XLSX/CSV only")
+    max_rows = getattr(container, "report_export_max_rows", 100_000)
+    xlsx = XlsxReportRenderer(
+        max_rows=max_rows,
+        max_cells=getattr(container, "report_export_max_cells", 1_000_000),
+    )
+    row_count = xlsx.business_row_count(render_model)
+    if row_count > max_rows:
+        raise ExportLimitExceeded("report export row limit exceeded")
+    if export_format is ExportFormat.html:
+        content = _html_renderer(container).render_export(
+            render_model,
+            max_detail_rows=20,
+            include_technical_lineage=False,
+        )
+        extension = "html"
+    elif export_format is ExportFormat.xlsx:
+        content = xlsx.render(render_model, include_technical_lineage=False)
+        extension = "xlsx"
+    elif export_format is ExportFormat.csv:
+        content = render_business_csv(render_model, include_technical_lineage=False)
+        extension = "csv"
+    else:
+        raise UnsupportedExportFormat(str(export_format))
+    max_bytes = getattr(container, "report_export_max_file_size_bytes", 25 * 1024 * 1024)
+    if len(content) > max_bytes:
+        raise ExportLimitExceeded("report export file size limit exceeded")
+    filename = f"sales_monthly_{snapshot.period_start.isoformat()}_{snapshot.period_end.isoformat()}.{extension}"
+    return RenderedExport(
+        format=export_format,
+        filename=filename,
+        content=content,
+        media_type=media_type_for(export_format),
+        row_count=row_count,
+    )
 
 
 def _render_service(container) -> ReportRenderService:
@@ -971,13 +1059,13 @@ def _artifact_file_is_valid(container, artifact: ExportArtifact) -> bool:
 
 def _audit_access_denied(
     container,
-    principal: IdentityPrincipal,
+    actor: AuthorizationContext,
     report_id: str,
     action: str,
 ) -> None:
     _audit_report_event(
         container,
-        principal,
+        actor,
         report_id=report_id,
         action="report.access_denied",
         outcome="denied",
@@ -990,7 +1078,7 @@ def _audit_access_denied(
 
 def _audit_report_event(
     container,
-    principal: IdentityPrincipal,
+    actor: AuthorizationContext,
     *,
     report_id: str,
     action: str,
@@ -1008,7 +1096,7 @@ def _audit_report_event(
         query_id=report_id,
         release_id=release_id,
         query_type=action,
-        slot_keys=["actor_id", principal.user_id, "actor_role", principal.role.value],
+        slot_keys=["actor_id", actor.actor_id, "authorization_revision", str(actor.authorization_revision)],
         row_count=row_count,
         outcome=outcome,
         reason=reason,

@@ -21,6 +21,7 @@ sources:
   - source_id: kb_default
     source_type: knowledge
     status: enabled
+    capabilities: [knowledge_text_search, structured_file_lookup]
     # kb_default 是合同样例；pdf 是当前本地界面中“测试”知识库的真实 ID。
     knowledge_base_ids: [kb_default, pdf]
     document_ids: []
@@ -28,13 +29,16 @@ sources:
   - source_id: sales_smoke
     source_type: analytics
     status: draft
+    capabilities: [governed_database_lookup, aggregate_query]
   # LF 2024-2025 正式验收源；运行时仍须按固定 Query Catalog 与精确制品哈希解析。
   - source_id: sales_lf_2024_2025
     source_type: analytics
     status: enabled
+    capabilities: [governed_database_lookup, aggregate_query]
   - source_id: logistics_lf_2024_2025
     source_type: analytics
     status: enabled
+    capabilities: [governed_database_lookup, aggregate_query]
   - source_id: customer_sales_prod
     source_type: analytics
     status: draft

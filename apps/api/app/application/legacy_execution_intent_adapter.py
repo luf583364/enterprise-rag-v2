@@ -64,9 +64,11 @@ class LegacyExecutionIntentAdapter:
         validator: RoutePlanValidator,
         *,
         clock: Callable[[], datetime],
+        structured_file_lookup_enabled: bool = False,
     ) -> None:
         self._validator = validator
         self._clock = clock
+        self._structured_file_lookup_enabled = structured_file_lookup_enabled
 
     def adapt(
         self,
@@ -151,6 +153,11 @@ class LegacyExecutionIntentAdapter:
         elif plan_resources != envelope.requested_resources:
             raise LegacyExecutionIntentDenied("ROUTE_PLAN_RESOURCE_INTENT_MISMATCH")
         knowledge_goal_requested = "knowledge.question_answer" in requested
+        structured_file_lookup_requested = _structured_file_lookup_requested(
+            requested,
+            plan_resources,
+            enabled=self._structured_file_lookup_enabled,
+        )
         if knowledge_goal_requested:
             resource_checks = (
                 (plan_resources.knowledge_base_ids, grant.knowledge_base_ids),
@@ -159,9 +166,25 @@ class LegacyExecutionIntentAdapter:
             )
             if any(not set(wanted).issubset(allowed) for wanted, allowed in resource_checks):
                 raise LegacyExecutionIntentDenied("SCOPE_GRANT_RESOURCE_MISMATCH")
+        elif structured_file_lookup_requested:
+            if "knowledge_search" not in grant.authorized_capability_ids:
+                raise LegacyExecutionIntentDenied("SCOPE_GRANT_CAPABILITY_MISMATCH")
+            resource_checks = (
+                (plan_resources.knowledge_base_ids, grant.knowledge_base_ids),
+                (plan_resources.document_ids, grant.document_ids),
+                (plan_resources.attachment_refs, grant.attachment_refs),
+            )
+            if any(not set(wanted).issubset(allowed) for wanted, allowed in resource_checks):
+                raise LegacyExecutionIntentDenied("SCOPE_GRANT_RESOURCE_MISMATCH")
 
-        route = legacy_route_for_goal_types(requested)
-        if grant.workspace != _workspace_for_legacy_route(route):
+        route = legacy_route_for_goal_types(
+            requested,
+            structured_file_lookup=structured_file_lookup_requested,
+        )
+        if grant.workspace != _workspace_for_legacy_route(
+            route,
+            structured_file_lookup=structured_file_lookup_requested,
+        ):
             raise LegacyExecutionIntentDenied("SCOPE_GRANT_WORKSPACE_MISMATCH")
         if (
             validated.scope.scope_outcome != grant.scope_outcome
@@ -169,7 +192,7 @@ class LegacyExecutionIntentAdapter:
         ):
             raise LegacyExecutionIntentDenied("SCOPE_GRANT_PROJECTION_MISMATCH")
         period_start, period_end = _plan_time_range(validated)
-        ignored_knowledge_resource_intent = not knowledge_goal_requested and bool(
+        ignored_knowledge_resource_intent = not knowledge_goal_requested and not structured_file_lookup_requested and bool(
             plan_resources.knowledge_base_ids
             or plan_resources.document_ids
             or plan_resources.attachment_refs
@@ -210,11 +233,16 @@ class LegacyExecutionIntentAdapter:
                     if ignored_knowledge_resource_intent
                     else ()
                 ),
+                *(("STRUCTURED_FILE_LOOKUP_SOURCE_SELECTED",) if structured_file_lookup_requested else ()),
             ),
         )
 
 
-def legacy_route_for_goal_types(goal_types: set[str]) -> str:
+def legacy_route_for_goal_types(
+    goal_types: set[str],
+    *,
+    structured_file_lookup: bool = False,
+) -> str:
     """Canonical allowlist from governed Goal sets to the legacy seam.
 
     QR-10 comparison and QR-11 execution adaptation must use this single
@@ -247,6 +275,8 @@ def legacy_route_for_goal_types(goal_types: set[str]) -> str:
         return "chat"
     if goal_types == {"knowledge.question_answer"}:
         return "doc"
+    if goal_types == {"business.order.lookup"} and structured_file_lookup:
+        return "doc"
     if goal_types == {"business.order.lookup"}:
         return "db"
     if goal_types == {"knowledge.question_answer", "business.order.lookup"}:
@@ -260,14 +290,29 @@ def legacy_route_for_goal_types(goal_types: set[str]) -> str:
 
 def _workspace_for_legacy_route(
     route: Literal["doc", "db", "hybrid", "chat", "business"],
+    *,
+    structured_file_lookup: bool = False,
 ) -> Literal["knowledge", "business", "hybrid", "conversation"]:
     if route == "doc":
-        return "knowledge"
+        return "business" if structured_file_lookup else "knowledge"
     if route in {"db", "business"}:
         return "business"
     if route == "hybrid":
         return "hybrid"
     return "conversation"
+
+
+def _structured_file_lookup_requested(
+    goal_types: set[str],
+    resources: RequestedResources,
+    *,
+    enabled: bool,
+) -> bool:
+    """Select the file-backed execution capability from explicit scope only."""
+
+    return enabled and goal_types == {"business.order.lookup"} and bool(
+        resources.knowledge_base_ids or resources.document_ids or resources.attachment_refs
+    )
 
 
 def _plan_time_range(plan: RoutePlan) -> tuple[date | None, date | None]:

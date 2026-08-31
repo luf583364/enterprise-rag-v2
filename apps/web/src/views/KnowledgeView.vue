@@ -2,6 +2,7 @@
 import { computed, onMounted, ref, watch } from "vue";
 import { useRouter } from "vue-router";
 import {
+  AlertTriangle,
   ArrowLeft,
   BookOpen,
   ChevronLeft,
@@ -14,11 +15,16 @@ import {
   RefreshCw,
   Rocket,
   RotateCw,
+  Sparkles,
   Trash2,
   Upload,
 } from "@lucide/vue";
 
 import { adminApi } from "@/api/admin";
+import {
+  listAccessibleKnowledgeBases,
+  type ReadableKnowledgeBase,
+} from "@/api/knowledgeBases";
 import { knowledgeBasePublishingApi } from "@/api/knowledgeBasePublishing";
 import KnowledgeBaseAccessControl from "@/components/KnowledgeBaseAccessControl.vue";
 import ProfileTagEditor from "@/components/ui/ProfileTagEditor.vue";
@@ -26,8 +32,10 @@ import { useAdminStore } from "@/stores/admin";
 import { useAuthStore } from "@/stores/auth";
 import type { AdminFile, AdminKb, FileChunksResponse, IngestionJob } from "@/types/admin";
 import type {
+  KnowledgeBaseChangeJob,
   KnowledgeBaseDocumentCatalog,
   KnowledgeBaseLegacyImportPreview,
+  KnowledgeBaseProfileSuggestion,
   KnowledgeBasePublishReadiness,
   KnowledgeBasePublishResult,
   PublishKnowledgeBaseRequest,
@@ -99,6 +107,20 @@ interface KnowledgeSpace extends AdminKb {
 const auth = useAuthStore();
 const store = useAdminStore();
 const router = useRouter();
+const canManageKnowledge = computed(
+  () =>
+    auth.hasApiKey ||
+    (auth.hasUsableApiKey && auth.hasCapability("knowledge.kb.manage")),
+);
+const canReadKnowledge = computed(
+  () =>
+    auth.hasCapability("knowledge.kb.read") && auth.hasCapability("knowledge.query.execute"),
+);
+const readOnlyMode = computed(() => !canManageKnowledge.value && canReadKnowledge.value);
+const readableKnowledgeBases = ref<ReadableKnowledgeBase[]>([]);
+const readableKnowledgeLoading = ref(false);
+const readableKnowledgeError = ref("");
+const readableKnowledgeUnavailableCount = ref(0);
 
 const newKbId = ref("");
 const newKbName = ref("");
@@ -113,6 +135,8 @@ const chunkDialogChunks = ref<FileChunksResponse | null>(null);
 const chunkDialogLoading = ref(false);
 const chunkDialogError = ref<string | null>(null);
 const activeJobs = ref<IngestionJob[]>([]);
+const persistedChangeJobs = ref<KnowledgeBaseChangeJob[]>([]);
+const taskHistoryError = ref<string | null>(null);
 const filePage = ref(1);
 const taskPage = ref(1);
 const publishReadiness = ref<KnowledgeBasePublishReadiness | null>(null);
@@ -129,13 +153,25 @@ const profileRoutingTerms = ref<string[]>([]);
 const profileBusinessDomains = ref<string[]>([]);
 const profileEntityTypes = ref<string[]>([]);
 const profileConfirmed = ref(false);
+const profileSuggestion = ref<KnowledgeBaseProfileSuggestion | null>(null);
+const profileSuggestionLoading = ref(false);
+const profileSuggestionError = ref<string | null>(null);
 const UPLOAD_CONCURRENCY = 3;
 const KNOWLEDGE_SPACE_STATUS_CONCURRENCY = 4;
 const knowledgeSpaceSummaries = ref<Record<string, KnowledgeSpaceSummary>>({});
 let uploadSequence = 0;
 let knowledgeSpaceSummaryGeneration = 0;
+let profileSuggestionGeneration = 0;
 
 const selectedKb = computed(() => store.kbs.find((kb) => kb.kb_id === store.selectedKbId) ?? null);
+const profileSuggestionMethodLabel = computed(() => {
+  if (!profileSuggestion.value) return "";
+  return profileSuggestion.value.generation_method === "model" ? "AI 已生成草稿" : "基础草稿";
+});
+const profileSuggestionConfidenceLabel = computed(() => {
+  const confidence = profileSuggestion.value?.confidence;
+  return confidence ? { high: "高置信度", medium: "需重点核查", low: "低置信度" }[confidence] : "";
+});
 const selectedFile = computed(() => store.selectedFile);
 const chunkDialogFile = computed(
   () => store.files.find((file) => file.file_id === chunkDialogFileId.value) ?? selectedFile.value,
@@ -223,7 +259,7 @@ const displayedChunkCount = computed(
     displayedFiles.value.reduce((sum, file) => sum + (file.chunk_count ?? 0), 0),
 );
 const taskRows = computed<TaskRow[]>(() => {
-  const jobs = jobsForKnowledgeBase(activeJobs.value, store.selectedKbId).map((job) => ({
+  const liveRows = jobsForKnowledgeBase(activeJobs.value, store.selectedKbId).map((job) => ({
     id: job.job_id,
     fileId: job.file_id,
     fileName: job.file_name,
@@ -232,11 +268,30 @@ const taskRows = computed<TaskRow[]>(() => {
     progress: progressFromJob(job),
     error: job.error,
   }));
-  const jobFileIds = new Set(jobs.map((job) => job.fileId));
-  const fileRows = displayedFiles.value
-    .filter((file) => !jobFileIds.has(file.file_id))
+  const liveJobIds = new Set(liveRows.map((row) => row.id));
+  const liveFileIds = new Set(liveRows.map((row) => row.fileId));
+  const releaseFilesById = new Map(displayedFiles.value.map((file) => [file.file_id, file]));
+  const historyRows = persistedChangeJobs.value
+    .filter((job) => job.kb_id === store.selectedKbId && !liveJobIds.has(job.change_job_id))
+    .filter(
+      (job) =>
+        job.status !== "succeeded" &&
+        !liveFileIds.has(job.target_document_id) &&
+        releaseFilesById.has(job.target_document_id),
+    )
+    .map((job) => ({
+      id: `history-${job.change_job_id}`,
+      fileId: job.target_document_id,
+      fileName: releaseFilesById.get(job.target_document_id)!.filename,
+      stage: changeJobStage(job.change_type),
+      status: changeJobDisplayStatus(job.status),
+      progress: changeJobProgress(job.status),
+      error: changeJobError(job),
+    }));
+  const releaseRows = displayedFiles.value
+    .filter((file) => !liveFileIds.has(file.file_id))
     .map((file) => ({
-      id: `file-${file.file_id}`,
+      id: `release-${file.file_id}`,
       fileId: file.file_id,
       fileName: file.filename,
       stage: displayStage(file),
@@ -244,7 +299,7 @@ const taskRows = computed<TaskRow[]>(() => {
       progress: progressValue(file),
       error: file.error,
     }));
-  return [...jobs, ...fileRows];
+  return [...liveRows, ...historyRows, ...releaseRows];
 });
 const pendingActivationCount = computed(
   () => taskRows.value.filter((task) => task.status === "pending_activation").length,
@@ -317,6 +372,8 @@ watch(
     legacyImportPreview.value = null;
     publishResult.value = null;
     publishError.value = null;
+    persistedChangeJobs.value = [];
+    taskHistoryError.value = null;
   },
 );
 watch(
@@ -333,8 +390,49 @@ watch(
 );
 
 onMounted(() => {
-  if (auth.hasUsableApiKey) void refreshAll();
+  if (canManageKnowledge.value) {
+    void refreshAll();
+  } else if (readOnlyMode.value) {
+    void loadReadableKnowledgeBases();
+  }
 });
+
+async function loadReadableKnowledgeBases(): Promise<void> {
+  readableKnowledgeLoading.value = true;
+  readableKnowledgeError.value = "";
+  try {
+    const catalog = await listAccessibleKnowledgeBases();
+    readableKnowledgeBases.value = catalog.knowledge_bases;
+    readableKnowledgeUnavailableCount.value = catalog.unavailable_count;
+  } catch (caught) {
+    readableKnowledgeBases.value = [];
+    readableKnowledgeUnavailableCount.value = 0;
+    readableKnowledgeError.value =
+      caught instanceof Error ? caught.message : "可访问知识库暂时无法加载，请稍后重试。";
+  } finally {
+    readableKnowledgeLoading.value = false;
+  }
+}
+
+function readableGrantLabel(kb: ReadableKnowledgeBase): string {
+  if (kb.grant_sources.includes("direct_user")) return "管理员直接授权";
+  if (kb.grant_sources.includes("department")) return "部门授权";
+  return "资源授权";
+}
+
+function readableReleaseTime(value: string): string {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "已发布";
+  return new Intl.DateTimeFormat("zh-CN", {
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(date);
+}
+
+function openReadableDialogue(): void {
+  void router.push("/dialogue");
+}
 
 async function refreshAll(): Promise<void> {
   await store.loadKbs();
@@ -436,7 +534,20 @@ function closeCreateDialog(): void {
 
 async function openKb(kbId: string): Promise<void> {
   await store.selectKb(kbId);
-  await loadPublishReadiness(kbId);
+  await Promise.all([loadPublishReadiness(kbId), loadTaskHistory(kbId)]);
+}
+
+async function loadTaskHistory(kbId = store.selectedKbId): Promise<void> {
+  if (!kbId) return;
+  taskHistoryError.value = null;
+  try {
+    const jobs = await knowledgeBasePublishingApi.changeJobs(store.apiKey, kbId, 100);
+    if (store.selectedKbId === kbId) persistedChangeJobs.value = jobs;
+  } catch {
+    if (store.selectedKbId === kbId) {
+      taskHistoryError.value = "历史处理记录读取失败，请稍后刷新。";
+    }
+  }
 }
 
 async function loadPublishReadiness(kbId = store.selectedKbId): Promise<void> {
@@ -498,7 +609,7 @@ async function importLegacyFiles(): Promise<void> {
 
 async function refreshKnowledgeFiles(): Promise<void> {
   await store.refreshFiles();
-  await loadPublishReadiness();
+  await Promise.all([loadPublishReadiness(), loadTaskHistory()]);
 }
 
 function selectDisplayedFile(file: AdminFile): void {
@@ -520,18 +631,89 @@ async function openPublishFlow(): Promise<void> {
     profileBusinessDomains.value = [];
     profileEntityTypes.value = [];
     profileConfirmed.value = false;
+    profileSuggestion.value = null;
+    profileSuggestionError.value = null;
   }
   showPublishDialog.value = true;
+  if (readiness.profile_required) void loadProfileSuggestion(kbId);
 }
 
 function closePublishDialog(): void {
-  if (!publishLoading.value) showPublishDialog.value = false;
+  if (!publishLoading.value) {
+    profileSuggestionGeneration += 1;
+    profileSuggestionLoading.value = false;
+    showPublishDialog.value = false;
+  }
+}
+
+async function loadProfileSuggestion(kbId: string): Promise<void> {
+  if (profileSuggestionLoading.value || publishLoading.value) return;
+  const generation = ++profileSuggestionGeneration;
+  profileSuggestionLoading.value = true;
+  profileSuggestionError.value = null;
+  profileConfirmed.value = false;
+  try {
+    const suggestion = await knowledgeBasePublishingApi.profileSuggestion(store.apiKey, kbId);
+    if (
+      generation !== profileSuggestionGeneration ||
+      store.selectedKbId !== kbId ||
+      !showPublishDialog.value
+    ) {
+      return;
+    }
+    const readiness = publishReadiness.value;
+    if (
+      !readiness ||
+      suggestion.content_version_id !== readiness.candidate_content_version_id ||
+      suggestion.content_manifest_hash !== readiness.candidate_content_manifest_hash
+    ) {
+      profileSuggestion.value = null;
+      profileSuggestionError.value = "候选文件已发生变化，请刷新后重新生成画像。";
+      profileConfirmed.value = false;
+      return;
+    }
+    profileSuggestion.value = suggestion;
+    profileName.value = suggestion.name;
+    profileDescription.value = suggestion.description;
+    profileRoutingTerms.value = [...suggestion.routing_terms];
+    profileBusinessDomains.value = [...suggestion.business_domains];
+    profileEntityTypes.value = [...suggestion.entity_types];
+  } catch (caught) {
+    if (
+      generation !== profileSuggestionGeneration ||
+      store.selectedKbId !== kbId ||
+      !showPublishDialog.value
+    ) {
+      return;
+    }
+    profileSuggestion.value = null;
+    profileSuggestionError.value = profileSuggestionErrorMessage(caught);
+  } finally {
+    if (generation === profileSuggestionGeneration) profileSuggestionLoading.value = false;
+  }
+}
+
+function profileSuggestionErrorMessage(caught: unknown): string {
+  const value = caught instanceof Error ? caught.message : String(caught);
+  if (value.includes("KNOWLEDGE_BASE_NOTHING_TO_PUBLISH")) {
+    return "候选文件已经变化，请关闭窗口并刷新发布状态。";
+  }
+  return "自动画像草稿暂时不可用，你仍可手动填写并发布。";
+}
+
+function retryProfileSuggestion(): void {
+  const kbId = store.selectedKbId;
+  if (kbId) void loadProfileSuggestion(kbId);
 }
 
 async function publishKnowledgeBase(): Promise<void> {
   const kbId = store.selectedKbId;
   const readiness = publishReadiness.value;
-  if (!kbId || !readiness || publishLoading.value) return;
+  if (!kbId || !readiness || publishLoading.value || profileSuggestionLoading.value) return;
+  if (!readiness.candidate_content_version_id || !readiness.candidate_content_manifest_hash) {
+    publishError.value = "候选文件版本无效，请刷新发布状态后重试。";
+    return;
+  }
   if (readiness.profile_required) {
     if (!profileName.value.trim() || !profileDescription.value.trim()) {
       publishError.value = "首次发布需要填写画像名称和画像说明。";
@@ -546,6 +728,8 @@ async function publishKnowledgeBase(): Promise<void> {
   const request: PublishKnowledgeBaseRequest = {
     expected_active_release_id: readiness.expected_active_release_id,
     expected_row_version: readiness.expected_row_version,
+    expected_content_version_id: readiness.candidate_content_version_id,
+    expected_content_manifest_hash: readiness.candidate_content_manifest_hash,
     reason: "知识库页面一键构建并激活",
   };
   if (readiness.profile_required) {
@@ -568,10 +752,10 @@ async function publishKnowledgeBase(): Promise<void> {
     activeJobs.value = activeJobs.value.filter((job) => job.kb_id !== kbId);
     showPublishDialog.value = false;
     await store.selectKb(kbId);
-    await loadPublishReadiness(kbId);
+    await Promise.all([loadPublishReadiness(kbId), loadTaskHistory(kbId)]);
   } catch (caught) {
     const message = publishErrorMessage(caught);
-    await loadPublishReadiness(kbId);
+    await Promise.all([loadPublishReadiness(kbId), loadTaskHistory(kbId)]);
     publishError.value = message;
   } finally {
     publishLoading.value = false;
@@ -759,7 +943,7 @@ async function pollJobUntilDone(jobId: string, intervalMs = 500, maxAttempts = 3
     if (isTerminalStatus(job.status)) {
       if (store.selectedKbId === job.kb_id) {
         await store.selectKb(job.kb_id);
-        await loadPublishReadiness(job.kb_id);
+        await Promise.all([loadPublishReadiness(job.kb_id), loadTaskHistory(job.kb_id)]);
       }
       if (store.selectedFileId === job.file_id) await store.loadFileDetail(job.file_id);
       return;
@@ -774,7 +958,10 @@ async function lifecycle(action: () => Promise<unknown>): Promise<void> {
     if (store.selectedKbId) {
       await store.selectKb(store.selectedKbId);
       syncTaskJobsFromFiles();
-      await loadPublishReadiness(store.selectedKbId);
+      await Promise.all([
+        loadPublishReadiness(store.selectedKbId),
+        loadTaskHistory(store.selectedKbId),
+      ]);
     }
     if (selected && store.files.some((file) => file.file_id === selected)) {
       await store.selectFile(selected);
@@ -884,6 +1071,35 @@ function stageLabel(value: string | null | undefined): string {
   return ingestionStageLabel(value);
 }
 
+function changeJobStage(changeType: KnowledgeBaseChangeJob["change_type"]): string {
+  return {
+    add_document: "新增文件",
+    replace_document: "替换文件",
+    rename_document: "重命名文件",
+    set_document_enabled: "调整文件状态",
+    delete_document: "删除文件",
+  }[changeType];
+}
+
+function changeJobDisplayStatus(status: KnowledgeBaseChangeJob["status"]): string {
+  return {
+    queued: "queued",
+    running: "processing",
+    succeeded: "succeeded",
+    failed: "failed",
+    cancelled: "cancelled",
+  }[status];
+}
+
+function changeJobProgress(status: KnowledgeBaseChangeJob["status"]): number {
+  return { queued: 10, running: 55, succeeded: 100, failed: 100, cancelled: 100 }[status];
+}
+
+function changeJobError(job: KnowledgeBaseChangeJob): string | null {
+  if (!job.error) return null;
+  return job.error.retryable ? `${job.error.code}（可重试）` : job.error.code;
+}
+
 function parseMethod(file: AdminFile): string {
   const type = file.content_type.toLowerCase();
   const suffix = file.filename.includes(".") ? file.filename.split(".").pop()?.toLowerCase() : "";
@@ -940,14 +1156,34 @@ function formatAdminError(value: string | null): string | null {
   if (!value) return null;
   const featureMatch = value.match(/feature disabled:\s*([A-Z0-9_]+)/i);
   if (featureMatch) return `知识库管理能力暂未启用：${featureMatch[1]}`;
-  if (value.includes("KNOWLEDGE_BASE_RELEASE_PIPELINE_UNSUPPORTED_OPERATION")) {
+  const normalized = value.replace(/^\d+\s*/, "");
+  const code = adminErrorCode(normalized);
+  if (code === "KNOWLEDGE_BASE_BASELINE_REQUIRED") {
+    return "该知识库尚未完成历史数据导入，请先重新处理失败文件；全部解析成功后再导入并发布。";
+  }
+  if (code === "reprocess_failed") {
+    return "文件重新处理失败，原有数据未改变；请在任务中心查看该文件的失败原因。";
+  }
+  if (code === "KNOWLEDGE_BASE_DOCUMENT_NOT_FOUND") {
+    return "当前文件不在可操作的知识库版本中，请刷新文件状态后重试。";
+  }
+  if (code === "KNOWLEDGE_BASE_RELEASE_PIPELINE_UNSUPPORTED_OPERATION") {
     return "当前 API 尚未加载版本化启停能力，请重启服务后刷新页面重试。";
   }
-  const normalized = value.replace(/^\d+\s*/, "");
   if (normalized.trimStart().startsWith("{")) {
     return "知识库操作未完成，请刷新状态后重试。";
   }
   return normalized;
+}
+
+function adminErrorCode(value: string): string | null {
+  if (!value.trimStart().startsWith("{")) return null;
+  try {
+    const payload = JSON.parse(value) as { detail?: { code?: unknown } };
+    return typeof payload.detail?.code === "string" ? payload.detail.code : null;
+  } catch {
+    return null;
+  }
 }
 
 function sleep(ms: number): Promise<void> {
@@ -957,12 +1193,108 @@ function sleep(ms: number): Promise<void> {
 
 <template>
   <section class="knowledge-page">
-    <p v-if="!auth.hasUsableApiKey" class="notice">
-      当前账号没有知识库管理权限，请联系管理员调整角色。
+    <p v-if="!canManageKnowledge && !canReadKnowledge" class="notice">
+      当前账号没有知识库读取能力，请联系管理员核查角色配置。
     </p>
-    <p v-else-if="displayError" class="notice danger">{{ displayError }}</p>
+    <p v-else-if="canManageKnowledge && displayError" class="notice danger">{{ displayError }}</p>
 
-    <template v-if="auth.hasUsableApiKey && !selectedKb">
+    <template v-if="readOnlyMode">
+      <header class="kb-hero readable-hero">
+        <div>
+          <span class="hero-eyebrow">Accessible Knowledge</span>
+          <h1>可访问知识库</h1>
+          <p>
+            这里只显示当前账号已获查询授权且已经发布的知识库。知识问答时，系统会在这些范围内自动选择合适的知识库。
+          </p>
+        </div>
+        <div class="hero-actions">
+          <button
+            class="ghost-btn"
+            type="button"
+            :disabled="readableKnowledgeLoading"
+            @click="loadReadableKnowledgeBases"
+          >
+            <RefreshCw :size="16" />
+            <span>{{ readableKnowledgeLoading ? "刷新中" : "刷新" }}</span>
+          </button>
+          <button class="primary-btn" type="button" @click="openReadableDialogue">
+            <MessageCircle :size="16" />
+            <span>进入智能对话</span>
+          </button>
+        </div>
+      </header>
+
+      <p v-if="readableKnowledgeError" class="notice danger" aria-live="polite">
+        {{ readableKnowledgeError }}
+      </p>
+      <p
+        v-else-if="readableKnowledgeUnavailableCount > 0"
+        class="notice"
+        aria-live="polite"
+      >
+        另有 {{ readableKnowledgeUnavailableCount }} 个已授权知识库尚未发布或暂不可用，因此未显示。
+      </p>
+
+      <main class="space-grid readable-space-grid">
+        <article
+          v-for="kb in readableKnowledgeBases"
+          :key="kb.kb_id"
+          class="space-card readable-space-card"
+        >
+          <div class="space-card-top">
+            <span class="space-icon"><BookOpen :size="22" /></span>
+            <span class="space-badge public">已授权可查询</span>
+          </div>
+          <div>
+            <small class="readable-grant">{{ readableGrantLabel(kb) }}</small>
+            <h2>{{ kb.name }}</h2>
+          </div>
+          <p>{{ kb.description }}</p>
+          <div v-if="kb.business_domains.length" class="readable-tags">
+            <span v-for="domain in kb.business_domains" :key="domain">{{ domain }}</span>
+          </div>
+          <div class="space-metrics">
+            <span>
+              <small>已发布文件</small>
+              <strong>{{ kb.published_document_count }}</strong>
+            </span>
+            <span>
+              <small>当前版本</small>
+              <strong>{{ readableReleaseTime(kb.release_ready_at) }}</strong>
+            </span>
+          </div>
+          <footer>
+            <span>系统将在授权范围内自动选库</span>
+            <button class="readable-chat-link" type="button" @click="openReadableDialogue">
+              去提问 <ChevronRight :size="15" />
+            </button>
+          </footer>
+        </article>
+
+        <section
+          v-if="readableKnowledgeLoading && !readableKnowledgeBases.length"
+          class="empty-overview"
+          aria-live="polite"
+        >
+          <span class="empty-icon"><RefreshCw :size="24" aria-hidden="true" /></span>
+          <strong>正在读取授权范围</strong>
+          <p>正在核对角色能力、资源授权和当前发布版本。</p>
+        </section>
+
+        <section
+          v-else-if="!readableKnowledgeBases.length"
+          class="empty-overview readable-empty"
+          aria-live="polite"
+        >
+          <span class="empty-icon"><BookOpen :size="24" aria-hidden="true" /></span>
+          <strong>{{ readableKnowledgeError ? "授权知识库加载失败" : "当前没有可访问的知识库" }}</strong>
+          <p v-if="readableKnowledgeError">页面不会退回全量知识库或使用示例数据，请稍后重试。</p>
+          <p v-else>你的角色可以使用知识问答，但管理员尚未向你或你的部门授予知识库查询范围。</p>
+        </section>
+      </main>
+    </template>
+
+    <template v-else-if="canManageKnowledge && !selectedKb">
       <header class="kb-hero">
         <div>
           <span class="hero-eyebrow">Knowledge Spaces</span>
@@ -1051,7 +1383,7 @@ function sleep(ms: number): Promise<void> {
       </main>
     </template>
 
-    <template v-else-if="auth.hasUsableApiKey && selectedKb">
+    <template v-else-if="canManageKnowledge && selectedKb">
       <header class="detail-hero">
         <button class="back-btn" type="button" @click="backToOverview">
           <ArrowLeft :size="17" />
@@ -1094,7 +1426,7 @@ function sleep(ms: number): Promise<void> {
       </section>
 
       <KnowledgeBaseAccessControl
-        v-if="auth.isAdmin"
+        v-if="auth.hasCapability('authorization.grant.read')"
         :key="selectedKb.kb_id"
         :kb-id="selectedKb.kb_id"
       />
@@ -1114,7 +1446,7 @@ function sleep(ms: number): Promise<void> {
           accept=".txt,.md,.pdf,.docx,.xlsx,.png,.jpg,.jpeg"
           :disabled="!store.selectedKbId || uploading"
           @change="onFileSelected"
-        />
+        >
         <button
           class="upload-area"
           type="button"
@@ -1129,7 +1461,7 @@ function sleep(ms: number): Promise<void> {
         </button>
         <label>
           来源公司
-          <input v-model="docCompany" type="text" placeholder="可选" />
+          <input v-model="docCompany" type="text" placeholder="可选">
         </label>
 
         <section v-if="uploadQueue.length" class="upload-queue" aria-live="polite">
@@ -1386,7 +1718,7 @@ function sleep(ms: number): Promise<void> {
         <div class="section-head">
           <div>
             <h2>任务中心</h2>
-            <p>当前处理任务与当前 Release 文件记录；上传中的任务会实时刷新。</p>
+            <p>当前文件及其处理状态；仅显示可关联到具体文件的处理记录。</p>
           </div>
           <div class="section-head-actions">
             <button class="ghost-btn" type="button" @click="loadPublishReadiness()">
@@ -1446,11 +1778,14 @@ function sleep(ms: number): Promise<void> {
             请勿关闭页面
           </span>
         </div>
+        <p v-if="taskHistoryError" class="task-history-error" role="alert">
+          {{ taskHistoryError }}
+        </p>
         <div class="table-wrap task-table">
           <table>
             <thead>
               <tr>
-                <th>文件 / 任务</th>
+                <th>文件</th>
                 <th>文件ID</th>
                 <th>阶段</th>
                 <th>状态</th>
@@ -1480,7 +1815,7 @@ function sleep(ms: number): Promise<void> {
                 <td>{{ task.error || "-" }}</td>
               </tr>
               <tr v-if="!taskRows.length">
-                <td class="empty-row" colspan="6">暂无处理或发布记录。</td>
+                <td class="empty-row" colspan="6">暂无文件处理或发布记录。</td>
               </tr>
             </tbody>
           </table>
@@ -1542,48 +1877,119 @@ function sleep(ms: number): Promise<void> {
 
         <div v-if="publishReadiness?.profile_required" class="profile-form">
           <p class="profile-explanation">
-            画像用于自动选择知识库。请描述这个知识库适合回答什么问题；点击发布即表示人工确认。
+            系统会根据本次候选文件生成可编辑的画像草稿。请核查资料范围、离群文件和关键词；只有你勾选确认并点击发布后，画像才会生效。
           </p>
-          <label>
-            <span>画像名称</span>
-            <input v-model="profileName" maxlength="256" placeholder="例如：企业制度与员工规范" />
-          </label>
-          <label>
-            <span>画像说明</span>
-            <textarea
-              v-model="profileDescription"
-              maxlength="4000"
-              rows="4"
-              placeholder="说明知识库包含的资料、适用场景和不适用范围"
-            />
-          </label>
-          <div class="profile-classification-fields">
-            <ProfileTagEditor
-              v-model="profileRoutingTerms"
-              label="路由关键词"
-              placeholder="输入关键词，按 Enter 或逗号添加"
-              hint="填写用户可能使用的高信号表达；具体金额、城市和完整条款留给文档检索。"
-              :max-items="64"
-            />
-            <ProfileTagEditor
-              v-model="profileBusinessDomains"
-              label="业务领域"
-              placeholder="例如：考勤与工时管理"
-              hint="描述知识库负责的业务范围，不要只填写“管理”“流程”等宽泛词。"
-              :max-items="32"
-            />
-            <ProfileTagEditor
-              v-model="profileEntityTypes"
-              label="实体类型"
-              placeholder="例如：员工、请假申请、费用标准"
-              hint="填写文档中经常被查询的对象类型，用于增强自动选库判断。"
-              :max-items="32"
-            />
+          <div v-if="profileSuggestionLoading" class="profile-suggestion-state" role="status">
+            <RotateCw class="spin" :size="18" aria-hidden="true" />
+            <div>
+              <strong>正在阅读候选文件并生成草稿</strong>
+              <p>文件不会自动发布，生成后仍需你核查和确认。</p>
+            </div>
           </div>
-          <label class="profile-confirmation">
-            <input v-model="profileConfirmed" type="checkbox" />
-            <span>我已检查并确认以上画像，可用于知识库自动选择。</span>
-          </label>
+          <template v-else>
+            <section
+              v-if="profileSuggestion"
+              class="profile-suggestion-state ready"
+              aria-label="自动画像草稿信息"
+            >
+              <Sparkles :size="18" aria-hidden="true" />
+              <div>
+                <div class="profile-suggestion-title">
+                  <strong>{{ profileSuggestionMethodLabel }}</strong>
+                  <span :class="`confidence-${profileSuggestion.confidence}`">
+                    {{ profileSuggestionConfidenceLabel }}
+                  </span>
+                </div>
+                <p>
+                  已分析 {{ profileSuggestion.analyzed_document_count }} /
+                  {{ profileSuggestion.document_count }} 个候选文件；以下字段可以直接修改。
+                </p>
+              </div>
+              <button
+                class="ghost-btn profile-regenerate-btn"
+                type="button"
+                :disabled="publishLoading"
+                @click="retryProfileSuggestion"
+              >
+                重新生成
+              </button>
+            </section>
+            <section
+              v-else-if="profileSuggestionError"
+              class="profile-suggestion-state warning"
+              role="alert"
+            >
+              <AlertTriangle :size="18" aria-hidden="true" />
+              <div>
+                <strong>已保留手动填写</strong>
+                <p>{{ profileSuggestionError }}</p>
+              </div>
+              <button
+                class="ghost-btn profile-regenerate-btn"
+                type="button"
+                :disabled="publishLoading"
+                @click="retryProfileSuggestion"
+              >
+                重试
+              </button>
+            </section>
+
+            <div
+              v-if="profileSuggestion?.warnings.length || profileSuggestion?.outlier_documents.length"
+              class="profile-review-notes"
+            >
+              <strong><AlertTriangle :size="15" aria-hidden="true" /> 发布前请核查</strong>
+              <ul>
+                <li v-for="warning in profileSuggestion?.warnings" :key="warning">
+                  {{ warning }}
+                </li>
+                <li v-if="profileSuggestion?.outlier_documents.length">
+                  疑似偏离主主题：{{ profileSuggestion.outlier_documents.join("、") }}
+                </li>
+              </ul>
+            </div>
+
+            <label>
+              <span>画像名称</span>
+              <input v-model="profileName" maxlength="256" placeholder="例如：企业制度与员工规范">
+            </label>
+            <label>
+              <span>画像说明</span>
+              <textarea
+                v-model="profileDescription"
+                maxlength="4000"
+                rows="4"
+                placeholder="说明知识库包含的资料、适用场景和不适用范围"
+              />
+            </label>
+            <div class="profile-classification-fields">
+              <ProfileTagEditor
+                v-model="profileRoutingTerms"
+                label="路由关键词"
+                placeholder="输入关键词，按 Enter 或逗号添加"
+                hint="填写用户可能使用的高信号表达；具体金额、城市和完整条款留给文档检索。"
+                :max-items="64"
+              />
+              <ProfileTagEditor
+                v-model="profileBusinessDomains"
+                label="业务领域"
+                placeholder="例如：考勤与工时管理"
+                hint="描述知识库负责的业务范围，不要只填写“管理”“流程”等宽泛词。"
+                :max-items="32"
+              />
+              <ProfileTagEditor
+                v-model="profileEntityTypes"
+                label="实体类型"
+                placeholder="例如：员工、请假申请、费用标准"
+                hint="填写文档中经常被查询的对象类型，用于增强自动选库判断。"
+                :max-items="32"
+              />
+            </div>
+            <label class="profile-confirmation">
+              <input v-model="profileConfirmed" type="checkbox">
+              <span>我已检查并确认以上画像，可用于知识库自动选择。</span>
+            </label>
+          </template>
         </div>
         <div v-else class="publish-summary">
           <strong>系统将自动完成：</strong>
@@ -1607,7 +2013,7 @@ function sleep(ms: number): Promise<void> {
           <button
             class="primary-btn"
             type="button"
-            :disabled="publishLoading"
+            :disabled="publishLoading || profileSuggestionLoading"
             @click="publishKnowledgeBase"
           >
             <RotateCw v-if="publishLoading" class="spin" :size="15" />
@@ -1694,11 +2100,11 @@ function sleep(ms: number): Promise<void> {
 
         <label>
           kb_id
-          <input v-model="newKbId" autocomplete="off" placeholder="例如 product-manuals" />
+          <input v-model="newKbId" autocomplete="off" placeholder="例如 product-manuals">
         </label>
         <label>
           名称
-          <input v-model="newKbName" autocomplete="off" placeholder="例如 产品手册库" />
+          <input v-model="newKbName" autocomplete="off" placeholder="例如 产品手册库">
         </label>
 
         <footer>
@@ -1732,10 +2138,8 @@ function sleep(ms: number): Promise<void> {
   --kb-red-soft: #fae9e6;
   --kb-shadow: 0 18px 46px rgba(37, 35, 29, 0.08);
 
-  min-height: 100vh;
-  background:
-    radial-gradient(circle at 46% -8%, rgba(255, 255, 255, 0.92), transparent 26%),
-    linear-gradient(180deg, #fbfaf6 0%, var(--kb-bg) 42%);
+  min-height: 100%;
+  background: transparent;
   color: var(--kb-text);
   padding: var(--workspace-pad-y) var(--workspace-pad-x) 56px;
 }
@@ -1762,8 +2166,8 @@ function sleep(ms: number): Promise<void> {
   justify-content: space-between;
   gap: 20px;
   min-height: 178px;
-  border: 0;
-  border-radius: 8px;
+  border: 1px solid rgba(232, 227, 216, 0.88);
+  border-radius: 10px;
   background: rgba(255, 254, 250, 0.82);
   box-shadow: 0 16px 52px rgba(42, 39, 31, 0.06);
   padding: 34px 38px;
@@ -1782,7 +2186,8 @@ function sleep(ms: number): Promise<void> {
 .detail-title h1 {
   margin: 14px 0 10px;
   color: var(--kb-text);
-  font-size: clamp(30px, 3.4vw, 44px);
+  font-family: "Songti SC", "STSong", serif;
+  font-size: clamp(30px, 3vw, 42px);
   line-height: 1.12;
   letter-spacing: 0;
   text-wrap: balance;
@@ -1859,7 +2264,7 @@ function sleep(ms: number): Promise<void> {
 .chunk-card,
 .task-card {
   border: 1px solid var(--kb-border);
-  border-radius: 14px;
+  border-radius: 10px;
   background: var(--kb-surface);
   box-shadow: 0 10px 26px rgba(37, 35, 29, 0.04);
 }
@@ -1868,8 +2273,8 @@ function sleep(ms: number): Promise<void> {
   position: relative;
   display: grid;
   gap: 13px;
-  min-height: 310px;
-  padding: 20px;
+  min-height: 294px;
+  padding: 18px;
   cursor: pointer;
   overflow: hidden;
   transition:
@@ -1903,6 +2308,58 @@ function sleep(ms: number): Promise<void> {
   opacity: 1;
 }
 
+.readable-space-grid {
+  grid-template-columns: repeat(auto-fit, minmax(320px, 380px));
+}
+
+.readable-space-card {
+  min-height: 320px;
+  cursor: default;
+}
+
+.readable-space-card:hover {
+  transform: none;
+}
+
+.readable-grant {
+  display: block;
+  margin-bottom: 6px;
+  color: var(--kb-green);
+  font-size: 12px;
+  font-weight: 750;
+}
+
+.readable-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.readable-tags span {
+  border: 1px solid rgba(16, 115, 92, 0.16);
+  border-radius: 999px;
+  background: var(--kb-green-soft);
+  color: var(--kb-green);
+  padding: 5px 9px;
+  font-size: 12px;
+}
+
+.readable-chat-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border: 0;
+  background: transparent;
+  color: var(--kb-green);
+  padding: 5px 0;
+  font-size: 13px;
+  font-weight: 750;
+}
+
+.readable-chat-link:hover {
+  text-decoration: underline;
+}
+
 .space-card-top,
 .section-head,
 .detail-actions {
@@ -1920,9 +2377,9 @@ function sleep(ms: number): Promise<void> {
 .create-plus {
   display: grid;
   place-items: center;
-  width: 52px;
-  height: 52px;
-  border-radius: 13px;
+  width: 44px;
+  height: 44px;
+  border-radius: 11px;
   background: var(--kb-green-soft);
   color: var(--kb-green);
   transition:
@@ -1982,7 +2439,7 @@ function sleep(ms: number): Promise<void> {
 .section-head h2 {
   margin: 0;
   color: var(--kb-text);
-  font-size: 22px;
+  font-size: 20px;
   line-height: 1.25;
 }
 
@@ -2994,6 +3451,16 @@ td small {
   background: var(--kb-red-soft);
 }
 
+.task-history-error {
+  margin: -4px 0 12px;
+  border: 1px solid rgba(159, 63, 50, 0.18);
+  border-radius: 8px;
+  background: var(--kb-red-soft);
+  color: var(--kb-red);
+  padding: 9px 11px;
+  font-size: 12px;
+}
+
 .publish-icon {
   display: grid;
   place-items: center;
@@ -3067,6 +3534,100 @@ td small {
   padding: 12px 14px;
   font-size: 12px;
   line-height: 1.65;
+}
+
+.profile-suggestion-state {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: start;
+  min-height: 66px;
+  border: 1px solid var(--kb-border);
+  border-radius: 9px;
+  background: #fbfaf6;
+  color: var(--kb-green);
+  padding: 12px 14px;
+}
+
+.profile-suggestion-state.ready {
+  border-color: rgba(16, 115, 92, 0.2);
+  background: var(--kb-green-soft);
+}
+
+.profile-suggestion-state.warning {
+  border-color: rgba(184, 112, 34, 0.22);
+  background: #fff8eb;
+  color: #a25d17;
+}
+
+.profile-suggestion-state strong {
+  color: var(--kb-text);
+  font-size: 13px;
+}
+
+.profile-suggestion-state p {
+  margin: 4px 0 0;
+  color: var(--kb-sub);
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+.profile-suggestion-title {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.profile-suggestion-title span {
+  border-radius: 999px;
+  padding: 2px 8px;
+  font-size: 10px;
+  font-weight: 750;
+}
+
+.confidence-high {
+  background: rgba(16, 115, 92, 0.12);
+  color: var(--kb-green);
+}
+
+.confidence-medium {
+  background: #fff0ce;
+  color: #a25d17;
+}
+
+.confidence-low {
+  background: var(--kb-red-soft);
+  color: var(--kb-red);
+}
+
+.profile-regenerate-btn {
+  min-width: 82px;
+  height: 32px;
+  padding: 0 10px;
+  font-size: 11px;
+}
+
+.profile-review-notes {
+  border: 1px solid rgba(184, 112, 34, 0.2);
+  border-radius: 9px;
+  background: #fffaf1;
+  color: var(--kb-sub);
+  padding: 11px 13px;
+  font-size: 12px;
+}
+
+.profile-review-notes strong {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: #8f541a;
+}
+
+.profile-review-notes ul {
+  margin: 7px 0 0 20px;
+  padding: 0;
+  line-height: 1.6;
 }
 
 .profile-form label {
@@ -3149,6 +3710,24 @@ td small {
 
 .task-table table {
   min-width: 900px;
+}
+
+.task-table th:not(:first-child),
+.task-table td:not(:first-child) {
+  text-align: center;
+}
+
+.task-table .progress-cell {
+  justify-content: center;
+}
+
+.task-table th:not(:first-child),
+.task-table td:not(:first-child) {
+  text-align: center;
+}
+
+.task-table .progress-cell {
+  justify-content: center;
 }
 
 .task-identity {
@@ -3288,6 +3867,15 @@ td small {
   .publish-dialog {
     width: min(100%, calc(100vw - 24px));
     padding: 18px;
+  }
+
+  .profile-suggestion-state {
+    grid-template-columns: 20px minmax(0, 1fr);
+  }
+
+  .profile-regenerate-btn {
+    grid-column: 1 / -1;
+    width: 100%;
   }
 }
 </style>

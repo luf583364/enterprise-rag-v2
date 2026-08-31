@@ -32,7 +32,9 @@ export function ingestionStatusLabel(value: string | null | undefined, enabled =
   if (!enabled) return "已停用";
   const normalized = normalizeIngestionStatus(value);
   if (normalized === "ready" || normalized === "completed" || normalized === "complete") return "已解析";
+  if (normalized === "succeeded") return "已完成";
   if (normalized === "failed" || normalized.includes("fail") || normalized.includes("error")) return "失败";
+  if (normalized === "cancelled" || normalized === "canceled") return "已取消";
   if (normalized === "needs_ocr") return "需 OCR";
   if (normalized === "pending_activation") return "待激活";
   if (normalized.includes("pending") || normalized.includes("queue")) return "排队中";
@@ -61,6 +63,7 @@ export function ingestionStageLabel(value: string | null | undefined): string {
 export function ingestionStatusClass(value: string | null | undefined): "danger" | "neutral" | "success" | "warning" {
   const normalized = normalizeIngestionStatus(value);
   if (normalized.includes("fail") || normalized.includes("error")) return "danger";
+  if (normalized === "cancelled" || normalized === "canceled") return "neutral";
   if (
     normalized.includes("ocr") ||
     normalized.includes("pending") ||
@@ -83,7 +86,10 @@ export function isTerminalIngestionStatus(value: string | null | undefined): boo
     normalized === "ready" ||
     normalized === "completed" ||
     normalized === "complete" ||
+    normalized === "succeeded" ||
     normalized === "failed" ||
+    normalized === "cancelled" ||
+    normalized === "canceled" ||
     normalized === "needs_ocr" ||
     normalized === "pending_activation"
   );

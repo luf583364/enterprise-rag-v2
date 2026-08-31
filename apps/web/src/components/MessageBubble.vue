@@ -17,6 +17,7 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   openCitationSource: [payload: { citation: CitationItem; message: ChatMessage }];
+  previewCitationSource: [payload: { citation: CitationItem | null; message: ChatMessage }];
   openProcessing: [message: ChatMessage];
   businessPrompt: [message: string];
 }>();
@@ -100,7 +101,12 @@ function parseMarkdownTables(content: string): ContentBlock[] {
   const flushText = () => {
     const text = textBuffer.join("\n").trim();
     if (text) {
-      blocks.push({ type: "text", content: text });
+      for (const paragraph of text.split(/\n{2,}/)) {
+        const trimmed = paragraph.trim();
+        if (trimmed) {
+          blocks.push({ type: "text", content: trimmed });
+        }
+      }
     }
     textBuffer = [];
   };
@@ -181,12 +187,12 @@ function splitTableRow(line: string): string[] {
       @prompt="emit('businessPrompt', $event)"
     />
 
-    <template v-else-if="hasRenderableContent">
-      <template v-for="(block, index) in contentBlocks" :key="index">
+    <TransitionGroup v-else-if="hasRenderableContent" name="stream-block" tag="div" class="message__blocks">
+      <template v-for="(block, index) in contentBlocks" :key="`${block.type}-${index}`">
         <p v-if="block.type === 'text'" class="message__content">{{ block.content }}</p>
         <DynamicResultTable v-else title="表格结果" :columns="block.columns" :rows="block.rows" />
       </template>
-    </template>
+    </TransitionGroup>
     <p v-else-if="showRetrievalActivity" class="message__activity" aria-live="polite">
       正在检索知识库并整理回答，请稍等
       <span class="wave-dots" aria-hidden="true">
@@ -208,13 +214,14 @@ function splitTableRow(line: string): string[] {
       :columns="message.table.columns"
       :rows="message.table.rows"
       :progressive="message.table.presentation?.progressive_reveal ?? false"
-      :row-batch-size="message.table.presentation?.row_batch_size ?? 1"
+      :row-batch-size="message.table.presentation?.row_batch_size ?? 4"
     />
 
     <CitationBadges
       v-if="message.role === 'assistant' && !message.answerView"
       :citations="message.citations"
       @open-source="emit('openCitationSource', { citation: $event, message })"
+      @preview-source="emit('previewCitationSource', { citation: $event, message })"
     />
   </article>
 </template>
@@ -315,6 +322,26 @@ function splitTableRow(line: string): string[] {
   margin-top: 0.75rem;
 }
 
+.message__blocks {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.message__blocks .message__content + .message__content {
+  margin-top: 0;
+}
+
+.stream-block-enter-active {
+  transition:
+    opacity 160ms ease-out,
+    transform 160ms ease-out;
+}
+
+.stream-block-enter-from {
+  opacity: 0;
+  transform: translateY(4px);
+}
+
 .message__content--muted {
   color: #8a887e;
 }
@@ -373,6 +400,17 @@ function splitTableRow(line: string): string[] {
 
   .message--assistant {
     min-width: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .thinking-chip i,
+  .wave-dots span {
+    animation: none;
+  }
+
+  .stream-block-enter-active {
+    transition: none;
   }
 }
 </style>

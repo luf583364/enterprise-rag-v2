@@ -16,6 +16,22 @@ function citation(page: number, overrides: Partial<CitationItem> = {}): Citation
 }
 
 describe("CitationBadges", () => {
+  it("delays citation visibility until the streamed answer settles", async () => {
+    const source = await import("./CitationBadges.vue?raw");
+    expect(source.default).toContain("animation: citation-reveal 150ms ease-out 110ms both");
+    expect(source.default).toContain("@media (prefers-reduced-motion: reduce)");
+  });
+
+  it("provides pointer and keyboard preview events without changing the click action", async () => {
+    const source = await import("./CitationBadges.vue?raw");
+
+    expect(source.default).toContain("previewSource: [citation: CitationItem | null]");
+    expect(source.default).toContain("@mouseenter=\"emit('previewSource', group.first)\"");
+    expect(source.default).toContain("@focus=\"emit('previewSource', group.first)\"");
+    expect(source.default).toContain("@mouseleave=\"emit('previewSource', null)\"");
+    expect(source.default).toContain("@blur=\"emit('previewSource', null)\"");
+  });
+
   it("caps a single source's page list instead of listing every page", async () => {
     const citations = Array.from({ length: 26 }, (_, index) => citation(index + 1));
 

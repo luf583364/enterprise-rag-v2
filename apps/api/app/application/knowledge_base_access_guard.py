@@ -166,6 +166,7 @@ class CurrentKnowledgeBaseAuthorizationReader(Protocol):
         actor_id: str,
         role: str,
         workspace: str,
+        authorization_revision: int = 0,
         auth_session_id: str | None = None,
         identity_version: str | None = None,
     ) -> CurrentKnowledgeBaseAuthorizationState: ...
@@ -202,6 +203,7 @@ class ScopeRegistryCurrentKnowledgeBaseAuthorizationReader:
         actor_id: str,
         role: str,
         workspace: str,
+        authorization_revision: int = 0,
         auth_session_id: str | None = None,
         identity_version: str | None = None,
     ) -> CurrentKnowledgeBaseAuthorizationState:
@@ -212,7 +214,6 @@ class ScopeRegistryCurrentKnowledgeBaseAuthorizationReader:
             raise ValueError("identity security clock must be timezone-aware")
         session = self._identity_reader.get_session(auth_session_id)
         user = self._identity_reader.get_user(actor_id)
-        stored_role = getattr(getattr(user, "role", None), "value", None)
         identity_active = bool(
             session is not None
             and user is not None
@@ -222,7 +223,6 @@ class ScopeRegistryCurrentKnowledgeBaseAuthorizationReader:
             and getattr(session, "expires_at", checked_at) > checked_at
             and getattr(user, "user_id", None) == actor_id
             and getattr(user, "is_active", False) is True
-            and stored_role == role
             and identity_version == self._expected_identity_version
         )
         read_primary_department = getattr(
@@ -237,6 +237,7 @@ class ScopeRegistryCurrentKnowledgeBaseAuthorizationReader:
             actor_id=actor_id,
             role=role,
             workspace_preference=workspace,
+            authorization_revision=authorization_revision,
             auth_session_id=auth_session_id,
             identity_version=identity_version,
             primary_department_id=(
@@ -497,7 +498,7 @@ class DefaultKnowledgeBaseAccessGuard:
         identity_version: str | None,
     ) -> CurrentKnowledgeBaseAuthorizationState:
         try:
-            state = self._authorization_reader.inspect_current_authorization(
+            kwargs = dict(
                 grant_id=grant.grant_id,
                 actor_id=actor_id,
                 role=grant.role,
@@ -505,6 +506,9 @@ class DefaultKnowledgeBaseAccessGuard:
                 auth_session_id=auth_session_id,
                 identity_version=identity_version,
             )
+            if grant.authorization_mode == "enforce":
+                kwargs["authorization_revision"] = grant.authorization_revision
+            state = self._authorization_reader.inspect_current_authorization(**kwargs)
         except Exception:
             raise KnowledgeBaseRealtimeAccessDenied(
                 "KNOWLEDGE_BASE_SECURITY_STATE_UNAVAILABLE"

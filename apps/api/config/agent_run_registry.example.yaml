@@ -18,20 +18,25 @@ sources:
   - source_id: kb_default
     source_type: knowledge
     status: enabled
+    capabilities: [knowledge_text_search, structured_file_lookup]
     knowledge_base_ids: [kb_default]
     document_ids: []
     attachment_refs: []
   - source_id: sales_smoke
     source_type: analytics
     status: draft
+    capabilities: [governed_database_lookup, aggregate_query]
   # LF 正式源默认关闭；仅在精确 Profile/Binding/Gate 与只读 Oracle 就绪后启用。
   - source_id: sales_lf_2024_2025
     source_type: analytics
     status: draft
+    capabilities: [governed_database_lookup, aggregate_query]
   - source_id: logistics_lf_2024_2025
     source_type: analytics
     status: draft
+    capabilities: [governed_database_lookup, aggregate_query]
   - source_id: customer_sales_prod
     source_type: analytics
     status: draft
+    capabilities: [governed_database_lookup, aggregate_query]
 entities: []

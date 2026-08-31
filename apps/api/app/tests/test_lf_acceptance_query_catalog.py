@@ -57,9 +57,7 @@ def _profile(role: str, **updates: object) -> SingleSourceDataProfileV1:
         "row_count": 10,
         "date_ranges": (
             {
-                "time_role_id": (
-                    "sales_order_period" if is_sales else "shipment_leave_out_period"
-                ),
+                "time_role_id": ("sales_order_period" if is_sales else "shipment_leave_out_period"),
                 "range_start": datetime(2024, 1, 1, tzinfo=UTC),
                 "range_end": SALES_AS_OF if is_sales else LOGISTICS_AS_OF,
                 "non_null_row_count": 10,
@@ -206,9 +204,7 @@ def test_lf_sql_excludes_conflicts_before_monthly_aggregation_and_bans_masking()
 
         assert sql.index("SELECT DISTINCT") < sql.index(f"GROUP BY {key}")
         assert sql.index(f"GROUP BY {key}") < sql.index("VARIANT_COUNT = 1")
-        assert sql.index("VARIANT_COUNT = 1") < sql.rindex(
-            f"GROUP BY TRUNC({month_field}, 'MM')"
-        )
+        assert sql.index("VARIANT_COUNT = 1") < sql.rindex(f"GROUP BY TRUNC({month_field}, 'MM')")
         assert sql.endswith("WHERE ROWNUM <= 120")
         for forbidden in (
             "ROW_NUMBER",
@@ -254,9 +250,7 @@ def test_lf_compiler_accepts_only_two_typed_dates_and_fixed_metadata() -> None:
         query = compile_analytics_query(catalog, query_id, parameters)
         assert query.params == ("2025-01-01", "2025-02-01")
         assert query.columns == ["lf_month", "lf_value"]
-        assert query.db_slot == (
-            "sales_db" if query_id.startswith("sales_") else "express_db"
-        )
+        assert query.db_slot == ("sales_db" if query_id.startswith("sales_") else "express_db")
         require_catalog_compiled_query(query, catalog)
 
         with pytest.raises(ValueError, match="exactly match"):

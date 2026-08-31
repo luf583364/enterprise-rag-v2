@@ -3,17 +3,21 @@ import { computed, onMounted, ref } from "vue";
 import type { AuditRecord, QueryLogRecord } from "@/types/observability";
 
 import {
+  getOperationReview,
   getOperationSnapshot,
   getQueryDetail,
   getTraceQueries,
   isConsoleApiError,
 } from "@/modules/console/api";
+import type { OperationReviewV1 } from "@shared/operation-review";
 import type { OperationSnapshotDto, PageState } from "@/modules/console/api/types";
 import ConsolePageHeader from "@/modules/console/components/ConsolePageHeader.vue";
 import MetricCard from "@/modules/console/components/MetricCard.vue";
 import StatusBadge from "@/modules/console/components/StatusBadge.vue";
 import ContextBudgetTracePanel from "@/modules/console/components/ContextBudgetTracePanel.vue";
 import OperationSnapshotPanel from "@/modules/console/components/operations/OperationSnapshotPanel.vue";
+import ExecutionComparisonPanel from "@/modules/console/components/operations/ExecutionComparisonPanel.vue";
+import AnswerQualityReviewPanel from "@/modules/console/components/operations/AnswerQualityReviewPanel.vue";
 
 interface SpanStep {
   name: string;
@@ -34,6 +38,7 @@ const errorMessage = ref("");
 const search = ref("");
 const routeFilter = ref("all");
 const selectedRequestId = ref<string | null>(null);
+const activeView = ref<"diagnostics" | "comparison" | "quality">("diagnostics");
 // P2-1: detail endpoint join — the audit rows sharing this request_id.
 // Client-side aggregates above stay as-is; this is additive real evidence.
 const relatedAudit = ref<AuditRecord[]>([]);
@@ -43,6 +48,9 @@ const snapshotState = ref<"idle" | "loading" | "ready" | "legacy" | "permission-
   "idle",
 );
 const snapshotMessage = ref("");
+const operationReview = ref<OperationReviewV1 | null>(null);
+const reviewState = ref<"idle" | "loading" | "ready" | "error" | "permission-denied">("idle");
+const reviewMessage = ref("");
 const MAX_ANOMALY_ROWS = 8;
 
 const selectedRecord = computed(
@@ -196,6 +204,7 @@ async function loadDetail(requestId: string): Promise<void> {
   snapshotState.value = "loading";
   snapshotMessage.value = "";
   void loadOperationSnapshot(requestId);
+  void loadOperationReview(requestId);
   try {
     const detail = await getQueryDetail(requestId);
     if (selectedRequestId.value === requestId) relatedAudit.value = detail.audit;
@@ -203,6 +212,34 @@ async function loadDetail(requestId: string): Promise<void> {
     if (selectedRequestId.value === requestId) relatedAudit.value = [];
   } finally {
     if (selectedRequestId.value === requestId) detailLoading.value = false;
+  }
+}
+
+async function loadOperationReview(requestId: string): Promise<void> {
+  operationReview.value = null;
+  reviewState.value = "loading";
+  reviewMessage.value = "";
+  try {
+    const review = await getOperationReview(requestId);
+    if (selectedRequestId.value !== requestId) return;
+    operationReview.value = review;
+    reviewState.value = "ready";
+  } catch (error) {
+    if (selectedRequestId.value !== requestId) return;
+    operationReview.value = null;
+    if (isConsoleApiError(error) && error.kind === "permission-denied") {
+      reviewState.value = "permission-denied";
+      reviewMessage.value = "当前账号无权读取管理员复核视图。";
+      return;
+    }
+    reviewState.value = "error";
+    if (isConsoleApiError(error) && error.code === "operation_review_not_found") {
+      reviewMessage.value = "该历史请求没有可用的执行对比与质量复核记录。";
+    } else if (isConsoleApiError(error) && error.code === "operation_review_unavailable") {
+      reviewMessage.value = "执行对比与质量复核服务当前暂不可用。";
+    } else {
+      reviewMessage.value = "该请求的执行对比与质量复核暂不可用。";
+    }
   }
 }
 
@@ -259,7 +296,19 @@ function formatTime(value: string): string {
       </template>
     </ConsolePageHeader>
 
-    <template>
+    <nav class="trace-view-tabs" aria-label="Trace 诊断能力">
+      <button type="button" :class="{ active: activeView === 'diagnostics' }" @click="activeView = 'diagnostics'">
+        <span class="tab-index">01</span><span><strong>请求诊断</strong><small>定位请求与运行快照</small></span>
+      </button>
+      <button type="button" :class="{ active: activeView === 'comparison' }" @click="activeView = 'comparison'">
+        <span class="tab-index">02</span><span><strong>执行链路对比</strong><small>按五层核对实际记录</small></span>
+      </button>
+      <button type="button" :class="{ active: activeView === 'quality' }" @click="activeView = 'quality'">
+        <span class="tab-index">03</span><span><strong>答案质量复核</strong><small>检查证据、引用与审计</small></span>
+      </button>
+    </nav>
+
+    <template v-if="activeView === 'diagnostics'">
       <section v-if="pageState === 'loading'" class="state-panel">加载线上 Trace...</section>
       <section v-else-if="pageState === 'permission-denied'" class="state-panel">
         登录会话已失效，请重新登录。
@@ -503,6 +552,23 @@ function formatTime(value: string): string {
           </aside>
         </div>
       </template>
+    </template>
+
+    <template v-else>
+      <section v-if="pageState === 'loading' || reviewState === 'loading'" class="state-panel">加载请求复核视图...</section>
+      <section v-else-if="pageState === 'permission-denied' || reviewState === 'permission-denied'" class="state-panel">
+        {{ reviewMessage || "登录会话已失效，请重新登录。" }}
+      </section>
+      <section v-else-if="pageState === 'empty'" class="state-panel">暂无可复核的 Query Log。</section>
+      <section v-else-if="reviewState === 'error' || !operationReview" class="state-panel error">
+        <strong>复核视图不可用</strong><span>{{ reviewMessage }}</span>
+        <button v-if="selectedRequestId" type="button" class="ghost" @click="loadOperationReview(selectedRequestId)">重试</button>
+      </section>
+      <ExecutionComparisonPanel
+        v-else-if="activeView === 'comparison'"
+        :review="operationReview"
+      />
+      <AnswerQualityReviewPanel v-else :review="operationReview" />
     </template>
   </div>
 </template>

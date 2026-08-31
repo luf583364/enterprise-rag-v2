@@ -20,6 +20,8 @@ describe("运行观测路由", () => {
       "knowledge-bases",
       "query-catalog",
       "users",
+      "roles",
+      "authorization-operations",
       "policies",
       "exports",
       "dictionaries",
@@ -31,8 +33,20 @@ describe("运行观测路由", () => {
   });
 
   it("个人中心不要求管理员权限且不显示管理二级栏", () => {
-    expect(child("profile")?.meta?.requiresAdmin).toBe(false);
+    expect(child("profile")?.meta?.requiredAnyCapabilities).toBeUndefined();
     expect(child("profile")?.meta?.hideConsoleSidebar).toBe(true);
+  });
+
+  it("把页面所需 Capability 写入路由 meta", () => {
+    expect(child("users")?.meta?.requiredAnyCapabilities).toEqual(["identity.user.read"]);
+    expect(child("roles")?.meta?.requiredAnyCapabilities).toEqual(["system.platform.manage"]);
+    expect(child("authorization-operations")?.meta?.requiredAnyCapabilities).toEqual([
+      "authorization.grant.read",
+    ]);
+    expect(child("traces")?.meta?.requiredAnyCapabilities).toEqual(["system.audit.read"]);
+    expect(child("model-config")?.meta?.requiredAnyCapabilities).toEqual([
+      "system.platform.manage",
+    ]);
   });
 
   it("不再保留历史地址重定向", () => {

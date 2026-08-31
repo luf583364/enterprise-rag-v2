@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import datetime
 from enum import Enum
-from typing import Literal
+from typing import Any, Literal
 
 from app.domain.identity.departments import DepartmentReference
 
@@ -14,6 +14,12 @@ class UserRole(str, Enum):
     ADMIN = "admin"
     ANALYST = "analyst"
     VIEWER = "viewer"
+
+
+class UserStatus(str, Enum):
+    ACTIVE = "ACTIVE"
+    DISABLED = "DISABLED"
+    ARCHIVED = "ARCHIVED"
 
 
 @dataclass(frozen=True, slots=True)
@@ -39,6 +45,9 @@ class StoredUser:
     language: str = "zh-CN"
     primary_department_id: str | None = None
     primary_department: DepartmentReference | None = None
+    status: UserStatus = UserStatus.ACTIVE
+    status_changed_at: datetime | None = None
+    status_changed_by: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -62,6 +71,11 @@ class UserActivity:
     detail: str
     ip_address: str | None
     created_at: datetime
+    actor_user_id: str | None = None
+    previous_status: UserStatus | None = None
+    new_status: UserStatus | None = None
+    reason: str | None = None
+    metadata: dict[str, Any] | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -90,6 +104,47 @@ class IdentityPrincipal:
     credential_kind: Literal["auth_session", "legacy_api_key"] = "auth_session"
     primary_department_id: str | None = None
     primary_department: DepartmentReference | None = None
+    status: UserStatus = UserStatus.ACTIVE
+
+
+@dataclass(frozen=True, slots=True)
+class PurgeBlocker:
+    code: str
+    message: str
+    count: int | None = None
+    transferable: bool = False
+
+
+@dataclass(frozen=True, slots=True)
+class PurgeEligibility:
+    eligible: bool
+    target_user_id: str
+    current_status: UserStatus
+    blockers: tuple[PurgeBlocker, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class UserDirectory:
+    users: tuple[StoredUser, ...]
+    total: int
+    page: int
+    page_size: int
+    status_counts: dict[UserStatus, int]
+    active_admin_count: int
+    locked_count: int
+
+
+@dataclass(frozen=True, slots=True)
+class PurgeResult:
+    target_user_id: str
+    audit_activity_id: int
+
+
+@dataclass(frozen=True, slots=True)
+class LifecycleAvailability:
+    allowed: bool
+    code: str | None = None
+    reason: str | None = None
 
 
 def normalize_username(value: str) -> str:

@@ -51,9 +51,12 @@ __all__ = [
     "FIXED_SALES_MONTHLY_METRIC_IDS",
     "REPORT_SNAPSHOT_V3_SCHEMA_VERSION",
     "CreatorProvenanceV3",
+    "HistoricalReportSnapshotV3AuthorizationV1",
+    "HistoricalScopeGrantRefV1",
     "FixedReportKindV3",
     "ReportSnapshotV3",
     "ReportingPeriodV3",
+    "is_historical_v3_authorization_payload",
     "require_fixed_report_dimension_set",
     "require_fixed_report_metric_set",
 ]
@@ -114,6 +117,36 @@ class CreatorProvenanceV3(ContractModel):
         ):
             raise ValueError("Report Snapshot v3 creator authorization is not active")
         return self
+
+
+class HistoricalScopeGrantRefV1(ContractModel):
+    """Read-only ScopeGrant shape embedded by the first ReportSnapshotV3 writer."""
+
+    grant_id: ContractId
+    grant_version: NonEmptyStr
+    grant_hash: str = Field(pattern=r"^[0-9a-f]{64}$")
+    scope_outcome: Literal["full", "partial"]
+    issued_at: datetime
+    expires_at: datetime
+
+    @field_validator("issued_at", "expires_at")
+    @classmethod
+    def _timestamps_are_aware(cls, value: datetime) -> datetime:
+        if value.tzinfo is None or value.utcoffset() is None:
+            raise ValueError("historical ScopeGrant timestamps must be timezone-aware")
+        return value
+
+    @model_validator(mode="after")
+    def _expiry_is_ordered(self) -> "HistoricalScopeGrantRefV1":
+        if self.expires_at <= self.issued_at:
+            raise ValueError("historical ScopeGrant expires_at must be after issued_at")
+        return self
+
+
+class HistoricalCreatorProvenanceV3(CreatorProvenanceV3):
+    """Creator provenance before authorization revision revalidation was added."""
+
+    authorization_ref: HistoricalScopeGrantRefV1
 
 
 class _ReportSnapshotPayloadV3(ContractModel):
@@ -395,6 +428,81 @@ class ReportSnapshotV3(_ReportSnapshotPayloadV3):
             revision=self.revision,
             artifact_hash=self.content_hash,
         )
+
+    # Compatibility-only read properties for the existing report access,
+    # audit and download services. They are intentionally not model fields and
+    # therefore do not change the frozen V3 payload or its content hash.
+    @property
+    def report_id(self) -> str:
+        return self.report_snapshot_id
+
+    @property
+    def report_type(self) -> str:
+        return "sales_summary" if self.report_kind == "fixed_sales_monthly" else "analysis_result"
+
+    @property
+    def period_type(self) -> str:
+        return "month"
+
+    @property
+    def period_start(self) -> date:
+        return self.reporting_period.period_start
+
+    @property
+    def period_end(self) -> date:
+        return self.reporting_period.period_end
+
+    @property
+    def created_at(self) -> datetime:
+        return self.creator_provenance.created_at
+
+    @property
+    def created_by(self) -> str:
+        return self.creator_provenance.actor_ref
+
+    @property
+    def created_by_role(self) -> str:
+        return self.creator_provenance.role_id
+
+    @property
+    def release_id(self) -> None:
+        return None
+
+
+class _HistoricalReportSnapshotPayloadV3AuthorizationV1(_ReportSnapshotPayloadV3):
+    creator_provenance: HistoricalCreatorProvenanceV3
+
+
+class HistoricalReportSnapshotV3AuthorizationV1(ReportSnapshotV3):
+    """Read-only V3 variant frozen before ScopeGrant authorization revision fields."""
+
+    creator_provenance: HistoricalCreatorProvenanceV3
+
+    @model_validator(mode="after")
+    def _content_hash_is_valid(self) -> "HistoricalReportSnapshotV3AuthorizationV1":
+        payload = _HistoricalReportSnapshotPayloadV3AuthorizationV1.model_validate(
+            self.model_dump(exclude={"schema_version", "content_hash"})
+        )
+        if self.content_hash != canonical_sha256(payload):
+            raise ValueError("historical Report Snapshot v3 content hash mismatch")
+        return self
+
+
+def is_historical_v3_authorization_payload(value: object) -> bool:
+    """Return true only for the exact pre-revision authorization reference shape."""
+
+    if not isinstance(value, dict):
+        return False
+    creator = value.get("creator_provenance")
+    if not isinstance(creator, dict):
+        return False
+    authorization_ref = creator.get("authorization_ref")
+    if not isinstance(authorization_ref, dict):
+        return False
+    return (
+        "authorization_revision" not in authorization_ref
+        and "authorization_revalidate_at" not in authorization_ref
+    )
 
 
 def require_fixed_report_metric_set(

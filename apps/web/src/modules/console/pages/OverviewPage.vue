@@ -116,13 +116,19 @@ function kbHealthTone(status: KbHealthStatus): "success" | "info" | "warning" | 
 </script>
 
 <template>
-  <div>
-    <ConsolePageHeader crumb="工作台" title="总览" subtitle="查看平台请求、检索与问题处理的整体运行情况。">
-      <template #actions>
-        <StatusBadge tone="success">运行数据</StatusBadge>
-        <button type="button" class="ghost" @click="loadPage">刷新</button>
-      </template>
-    </ConsolePageHeader>
+  <div class="overview-page">
+    <section class="overview-intro">
+      <ConsolePageHeader
+        crumb="工作台"
+        title="总览"
+        subtitle="查看平台请求、检索与问题处理的整体运行情况。"
+      >
+        <template #actions>
+          <StatusBadge tone="success">运行数据</StatusBadge>
+          <button type="button" class="ghost" @click="loadPage">刷新</button>
+        </template>
+      </ConsolePageHeader>
+    </section>
 
     <section v-if="pageState === 'loading'" class="state-panel">加载总览数据...</section>
     <section v-else-if="pageState === 'permission-denied'" class="state-panel danger">
@@ -134,20 +140,26 @@ function kbHealthTone(status: KbHealthStatus): "success" | "info" | "warning" | 
     </section>
 
     <template v-else-if="payload">
-      <section class="kpis">
-        <MetricCard
-          v-for="m in payload.metrics"
-          :key="m.id"
-          :icon="m.icon"
-          :label="m.label"
-          :value="m.value"
-          :delta="m.delta"
-          :delta-up="m.deltaUp"
-          :tone="m.tone"
-        />
+      <section class="overview-summary" aria-label="运行摘要">
+        <div class="overview-summary-head">
+          <span>运行摘要</span>
+          <small>最近 7 日</small>
+        </div>
+        <section class="kpis">
+          <MetricCard
+            v-for="m in payload.metrics"
+            :key="m.id"
+            :icon="m.icon"
+            :label="m.label"
+            :value="m.value"
+            :delta="m.delta"
+            :delta-up="m.deltaUp"
+            :tone="m.tone"
+          />
+        </section>
       </section>
 
-      <section class="row-2">
+      <section class="row-2 overview-analytics">
         <ChartPanel title="请求趋势" subtitle="最近 7 天" unit="请求 / ms" :option="trendOption" :height="268" />
         <ChartPanel title="Route 分布" subtitle="最近 7 天占比" :option="routeOption" :height="252" />
       </section>
@@ -211,17 +223,55 @@ function kbHealthTone(status: KbHealthStatus): "success" | "info" | "warning" | 
 </template>
 
 <style scoped>
+.overview-page {
+  width: 100%;
+  margin: 0 auto;
+}
+
+.overview-intro {
+  padding-bottom: 4px;
+}
+
+.overview-summary {
+  margin-bottom: var(--console-section-gap);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.overview-summary-head {
+  display: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+  color: var(--console-text-primary);
+  font-size: 13px;
+  font-weight: 720;
+}
+
+.overview-summary-head small {
+  color: var(--console-text-muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+
 .kpis {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: var(--console-section-gap);
-  margin-bottom: var(--console-section-gap);
+  margin-bottom: 0;
 }
 .row-2 {
   display: grid;
-  grid-template-columns: minmax(0, 1.55fr) minmax(420px, 0.95fr);
+  grid-template-columns: minmax(0, 1.65fr) minmax(340px, 0.85fr);
   gap: var(--console-section-gap);
   margin-bottom: var(--console-section-gap);
+}
+
+.overview-analytics :deep(.chart-panel) {
+  min-height: 318px;
 }
 .row-3 {
   display: grid;

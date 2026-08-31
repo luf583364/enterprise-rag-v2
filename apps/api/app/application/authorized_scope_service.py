@@ -61,6 +61,7 @@ class AuthorizedScopeService:
             actor_id=envelope.actor_context.actor_id,
             role=envelope.actor_context.role,
             workspace_preference=envelope.workspace_preference,
+            authorization_revision=envelope.actor_context.authorization_revision,
             auth_session_id=envelope.actor_context.auth_session_id,
             identity_version=envelope.actor_context.identity_version,
             primary_department_id=envelope.actor_context.primary_department_id,
@@ -87,6 +88,12 @@ class AuthorizedScopeService:
         authorized_entities: set[str] = set()
         entity_limited = False
         uses_policy_refs = False
+        structured_file_lookup_authorized = False
+        requested_resource_scope = bool(
+            envelope.requested_resources.knowledge_base_ids
+            or envelope.requested_resources.document_ids
+            or envelope.requested_resources.attachment_refs
+        )
         knowledge_goal_requested = "knowledge.question_answer" in requested_goals
 
         for goal_type in requested_goals:
@@ -102,6 +109,19 @@ class AuthorizedScopeService:
                 if not resource_scope.goal_available:
                     continue
                 goal_sources.update(resource_scope.source_ids)
+            elif (
+                goal_type == "business.order.lookup"
+                and requested_resource_scope
+                and resource_scope.goal_available
+                and "knowledge_search" in role_policy.capabilities
+            ):
+                # A business-shaped question over an explicitly selected KB
+                # is a structured-file lookup, not a database lookup.  Keep
+                # the business intent while binding execution to the
+                # authorized knowledge source and its table-fact index.
+                goal_sources.update(resource_scope.source_ids)
+                authorized_capabilities.add("knowledge_search")
+                structured_file_lookup_authorized = True
             elif goal_type in _BUSINESS_DATA_GOALS:
                 business_scope = self._business_scope(
                     resolved,
@@ -123,7 +143,10 @@ class AuthorizedScopeService:
         limitations: set[str] = set()
         if authorized_goals != set(requested_goals):
             limitations.add("AUTHORIZED_GOALS_LIMITED")
-        if (knowledge_goal_requested and resource_scope.limited) or entity_limited:
+        if (
+            (knowledge_goal_requested or structured_file_lookup_authorized)
+            and resource_scope.limited
+        ) or entity_limited:
             limitations.add("REQUESTED_RESOURCES_LIMITED")
 
         if not authorized_goals:
@@ -146,6 +169,10 @@ class AuthorizedScopeService:
             )
             document_ids = resource_scope.document_ids if knowledge_goal_authorized else ()
             attachment_refs = resource_scope.attachment_refs if knowledge_goal_authorized else ()
+            if structured_file_lookup_authorized:
+                knowledge_base_ids = resource_scope.knowledge_base_ids
+                document_ids = resource_scope.document_ids
+                attachment_refs = resource_scope.attachment_refs
             row_policy_refs = (
                 tuple(sorted(role_policy.row_policy_refs))
                 if uses_policy_refs and role_policy is not None

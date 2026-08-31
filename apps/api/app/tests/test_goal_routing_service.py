@@ -49,7 +49,7 @@ class _Model:
 
 
 def _registries(
-    agent_registry_name: str = "agent_run_registry.example.yaml",
+    agent_registry_name: str = "agent_run_registry.smoke.yaml",
 ) -> tuple[GoalRegistry, AgentRunRegistry]:
     config_dir = Path(__file__).resolve().parents[2] / "config"
     return (
@@ -136,7 +136,7 @@ def _service(
     *,
     goal_enabled: bool = True,
     scope_enabled: bool = True,
-    agent_registry_name: str = "agent_run_registry.example.yaml",
+    agent_registry_name: str = "agent_run_registry.smoke.yaml",
     reference_date: date = date(2026, 7, 20),
     compact_date_range_enabled: bool = False,
     relative_time_enabled: bool = False,
@@ -704,16 +704,18 @@ def test_deterministic_business_identifier_outranks_explicit_knowledge_scope() -
     intent = LegacyExecutionIntentAdapter(
         RoutePlanValidator(goal_registry),
         clock=lambda: NOW,
+        structured_file_lookup_enabled=True,
     ).adapt(
         plan=planned.plan,
         grant=planned.grant,
         envelope=envelope,
     )
 
-    assert intent.route == "db"
+    assert intent.route == "doc"
+    assert "STRUCTURED_FILE_LOOKUP_SOURCE_SELECTED" in intent.reason_codes
     assert intent.workspace == "business"
-    assert intent.knowledge_base_ids == ()
-    assert "KNOWLEDGE_RESOURCE_INTENT_NOT_APPLICABLE" in intent.reason_codes
+    assert intent.knowledge_base_ids == ("kb_default",)
+    assert "KNOWLEDGE_RESOURCE_INTENT_NOT_APPLICABLE" not in intent.reason_codes
 
 
 def test_model_failure_does_not_silently_drop_second_compound_goal() -> None:
@@ -809,6 +811,88 @@ def test_business_identifier_constrains_slot_without_dropping_knowledge_goal() -
     assert intent.route == "hybrid"
 
 
+def test_identifier_field_lookup_does_not_require_analytics_time_scope() -> None:
+    query = "查询订单 RD3601803140042 的记录，输出数量和销售单价"
+    semantic_response = {
+        "workspace_candidate": "business",
+        "task_candidate": "business_lookup",
+        "capability_candidates": [],
+        "entity_mentions": [],
+        "time_expression": None,
+        "goal_candidates": [
+            {
+                "candidate_id": "model-lookup",
+                "ordinal": 1,
+                "goal_type": "business.order.lookup",
+                "objective": "查询订单记录",
+                "standalone_query": query,
+                "slot_candidates": [],
+                "depends_on_candidate_ids": [],
+                "confidence": 0.95,
+            },
+            {
+                "candidate_id": "model-analysis",
+                "ordinal": 2,
+                "goal_type": "business.descriptive_analysis",
+                "objective": "分析销售数据",
+                "standalone_query": query,
+                "slot_candidates": [],
+                "depends_on_candidate_ids": [],
+                "confidence": 0.95,
+            },
+        ],
+        "desired_output": "answer",
+        "deliverable_spec": {"response_mode": "answer_only", "report_mode": "none"},
+        "missing_information": [],
+        "confidence": 0.95,
+    }
+
+    result = _service(_Model(semantic_response)).route(
+        packet=_packet(query),
+        envelope=_envelope(query),
+    )
+
+    assert result.status == "proceed"
+    assert [goal.goal_type for goal in result.goals] == ["business.order.lookup"]
+    assert "UNSUPPORTED_ANALYTICS_GOAL_REMOVED" in result.reason_codes
+
+
+def test_brand_field_lookup_does_not_require_analytics_time_scope() -> None:
+    query = "查询牌号 Y40 的订单记录，输出数量和销售单价"
+    semantic_response = {
+        "workspace_candidate": "business",
+        "task_candidate": "business_lookup",
+        "capability_candidates": [],
+        "entity_mentions": [],
+        "time_expression": None,
+        "goal_candidates": [
+            {
+                "candidate_id": "model-analysis",
+                "ordinal": 1,
+                "goal_type": "business.descriptive_analysis",
+                "objective": "分析销售数据",
+                "standalone_query": query,
+                "slot_candidates": [],
+                "depends_on_candidate_ids": [],
+                "confidence": 0.95,
+            }
+        ],
+        "desired_output": "answer",
+        "deliverable_spec": {"response_mode": "answer_only", "report_mode": "none"},
+        "missing_information": [],
+        "confidence": 0.95,
+    }
+
+    result = _service(_Model(semantic_response)).route(
+        packet=_packet(query),
+        envelope=_envelope(query),
+    )
+
+    assert result.status == "proceed"
+    assert [goal.goal_type for goal in result.goals] == ["business.order.lookup"]
+    assert "UNSUPPORTED_ANALYTICS_GOAL_REMOVED" in result.reason_codes
+
+
 def test_full_authorization_denial_returns_safe_reject() -> None:
     model = _Model(_composite_response())
     query = "生成2020年销售分析报告"
@@ -902,8 +986,32 @@ def test_understood_but_unsupported_intent_does_not_become_clarification() -> No
     assert result.status == "reject"
     assert result.handling_action == "unsupported"
     assert result.grant is None
-    assert result.reason_codes == ("CAPABILITY_NOT_AVAILABLE",)
+    assert result.reason_codes == ("LF_ANALYTICS_METRIC_NOT_APPROVED",)
     assert result.missing_requirements == ()
+
+
+def test_fixed_sales_monthly_report_routes_three_metrics_before_delivery() -> None:
+    query = "生成2025年6月销售月报"
+    result = _service(_Model(RuntimeError("model must not decide fixed report"))).route(
+        packet=_packet(query),
+        envelope=_envelope(query),
+    )
+
+    assert result.status == "proceed"
+    assert tuple(goal.goal_type for goal in result.goals) == (
+        "business.descriptive_analysis",
+        "business.descriptive_analysis",
+        "business.descriptive_analysis",
+        "delivery.report_request",
+    )
+    report_goal = result.goals[-1]
+    assert report_goal.depends_on_goal_ids == tuple(goal.goal_id for goal in result.goals[:3])
+    assert result.grant is not None
+    assert result.grant.authorized_source_ids == ("sales_lf_2024_2025",)
+    assert set(result.grant.authorized_capability_ids) == {
+        "descriptive_analytics",
+        "report_generation",
+    }
 
 
 def test_general_conversation_routes_to_zero_tool_direct_answer() -> None:

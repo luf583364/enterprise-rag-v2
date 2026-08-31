@@ -20,7 +20,7 @@ describe("workspace identity action placement", () => {
     expect(homeSource).toContain("<WorkspaceIdentityActions />");
     expect(homeSource).toContain('class="home-topbar"');
     expect(identitySource).toContain('aria-label="账户操作"');
-    expect(identitySource).toContain('v-if="auth.isAdmin"');
+    expect(identitySource).toContain("auth.hasCapability('system.runtime.read')");
     expect(identitySource).toContain('router.push("/admin/datasources")');
     expect(identitySource).toContain('router.push("/admin/profile")');
     expect(identitySource).toContain('router.replace("/login")');

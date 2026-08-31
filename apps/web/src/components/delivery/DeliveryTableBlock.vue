@@ -2,17 +2,17 @@
 import { computed } from "vue";
 
 import DynamicResultTable from "@/components/DynamicResultTable.vue";
-import type {
-  AnswerBlockV1,
-  DataTableBlockV1,
-  DataTableCellV1,
-} from "@shared/answer-view-model";
+import { businessDisplayLabel } from "./businessDisplay";
+import type { AnswerBlockV1, DataTableBlockV1, DataTableCellV1 } from "@shared/answer-view-model";
 
 const props = defineProps<{ block: AnswerBlockV1 }>();
 const tableBlock = computed(() =>
   props.block.kind === "data_table" ? (props.block as DataTableBlockV1) : null,
 );
-const columns = computed(() => tableBlock.value?.columns.map((column) => column.label) ?? []);
+const columns = computed(
+  () =>
+    tableBlock.value?.columns.map((column) => businessDisplayLabel(column.label, "统计字段")) ?? [],
+);
 const rows = computed(() => {
   if (!tableBlock.value) return [];
   return tableBlock.value.rows.map((row) =>
@@ -34,16 +34,19 @@ function displayCell(cell?: DataTableCellV1): string {
 
 <template>
   <section v-if="tableBlock" class="table-block" :aria-labelledby="`${block.block_id}-title`">
-    <h2 :id="`${block.block_id}-title`" class="sr-only">{{ block.label || "数据表格" }}</h2>
+    <h2 :id="`${block.block_id}-title`" class="sr-only">
+      {{ businessDisplayLabel(block.label, "数据表格") }}
+    </h2>
     <DynamicResultTable
-      :title="block.label || '数据表格'"
+      :title="businessDisplayLabel(block.label, '数据表格')"
       :columns="columns"
       :rows="rows"
       :progressive="tableBlock.preview_row_count > 20"
-      :row-batch-size="10"
+      :row-batch-size="4"
     />
     <p v-if="tableBlock.row_count > tableBlock.rows.length" class="table-note">
-      当前展示 {{ tableBlock.rows.length }} / {{ tableBlock.row_count }} 行，完整结果请通过受治理制品查看。
+      当前展示 {{ tableBlock.rows.length }} /
+      {{ tableBlock.row_count }} 行，完整结果请通过受治理制品查看。
     </p>
   </section>
 </template>

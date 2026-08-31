@@ -30,9 +30,28 @@ class SourceRegistration(BaseModel):
     knowledge_base_ids: frozenset[str] = Field(default_factory=frozenset)
     document_ids: frozenset[str] = Field(default_factory=frozenset)
     attachment_refs: frozenset[str] = Field(default_factory=frozenset)
+    # Explicit execution capabilities.  Empty keeps compatibility with the
+    # legacy registry and is projected from source_type by ``capability_ids``.
+    capabilities: frozenset[
+        Literal[
+            "knowledge_text_search",
+            "structured_file_lookup",
+            "governed_database_lookup",
+            "aggregate_query",
+        ]
+    ] = Field(default_factory=frozenset)
     # Server-only authorization provenance. It participates in the immutable
     # source-binding hash but is never projected to public chat/SSE contracts.
     authorization_fingerprint: str | None = None
+
+    def capability_ids(self) -> frozenset[str]:
+        """Return the non-overridable capabilities of this source binding."""
+
+        if self.capabilities:
+            return self.capabilities
+        if self.source_type == "knowledge":
+            return frozenset({"knowledge_text_search"})
+        return frozenset({"governed_database_lookup", "aggregate_query"})
 
 
 class EntityRegistration(BaseModel):

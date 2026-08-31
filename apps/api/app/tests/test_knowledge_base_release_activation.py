@@ -38,6 +38,9 @@ from app.infrastructure.persistence.tables import (
     KnowledgeBaseRow,
     OutboxRow,
     AuthSessionRow,
+    RoleCapabilityRow,
+    RoleRow,
+    UserRoleAssignmentRow,
     UserRow,
 )
 from app.tests.test_sqlite_knowledge_base_version_store import _add_lineage, _lineage
@@ -316,13 +319,22 @@ def test_activation_rechecks_identity_session_role_and_owner_inside_cas_with_zer
                 last_seen_at=_NOW,
             )
         )
+        if initial_role == "admin":
+            _grant_release_activation(session, "owner-1", "owner-1-release-activation")
 
     def mutate_after_preflight() -> None:
         with sessions.begin() as session:
             if mutation == "deactivate":
-                session.get(UserRow, "owner-1").is_active = False
+                user = session.get(UserRow, "owner-1")
+                user.status = "DISABLED"
+                user.is_active = False
             elif mutation == "downgrade":
-                session.get(UserRow, "owner-1").role = "viewer"
+                assignment = session.get(
+                    UserRoleAssignmentRow,
+                    "owner-1-release-activation-assignment",
+                )
+                assert assignment is not None
+                session.delete(assignment)
             elif mutation == "revoke_session":
                 session.get(AuthSessionRow, "session-1").revoked_at = _NOW
             else:
@@ -636,7 +648,51 @@ def _seed(tmp_path: Path) -> tuple[SqliteKnowledgeBaseVersionStore, object]:
                 last_seen_at=_NOW,
             )
         )
+        _grant_release_activation(session, "admin-1", "admin-1-release-activation")
     return store, sessions
+
+
+def _grant_release_activation(session: object, user_id: str, prefix: str) -> None:
+    session.add(
+        RoleRow(
+            role_id=prefix,
+            role_key=prefix,
+            name="Test Release Activation",
+            description="Test-only formal capability fixture",
+            role_type="CUSTOM",
+            status="ACTIVE",
+            protected=False,
+            version=1,
+            created_at=_NOW,
+            created_by="test",
+            updated_at=_NOW,
+            updated_by="test",
+        )
+    )
+    session.flush()
+    session.add(
+        RoleCapabilityRow(
+            role_id=prefix,
+            capability_key="knowledge.release.activate",
+            assigned_at=_NOW,
+            assigned_by="test",
+            reason="Test-only formal capability fixture",
+        )
+    )
+    session.flush()
+    session.add(
+        UserRoleAssignmentRow(
+            assignment_id=f"{prefix}-assignment",
+            user_id=user_id,
+            role_id=prefix,
+            valid_from=None,
+            valid_until=None,
+            assigned_by="test",
+            assign_reason="Test-only formal capability fixture",
+            created_at=_NOW,
+            updated_at=_NOW,
+        )
+    )
 
 
 def _request(

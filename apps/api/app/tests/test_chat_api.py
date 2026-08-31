@@ -1,9 +1,13 @@
+from dataclasses import replace
 from types import SimpleNamespace
 
+import pytest
 from fastapi import HTTPException, status
 from fastapi.testclient import TestClient
 from openpyxl import Workbook
 
+from app.api.auth import resolve_role
+from app.api.chat import resolve_chat_memory_principal
 from app.application.db_service import DbService
 from app.application.container import Container, get_container
 from app.application.document_rag_primary_runtime import DocumentRagPrimaryError
@@ -14,7 +18,9 @@ from app.core.flags import require_flag
 from app.domain.db.catalog import QueryCatalog, build_query_catalog
 from app.domain.db.executor import InMemorySqlExecutor
 from app.domain.ingestion.models import IngestionJob, IngestionStatus
+from app.domain.identity.models import UserRole
 from app.main import app
+from app.tests._report_export_fixtures import report_principal
 
 client = TestClient(app)
 
@@ -30,6 +36,20 @@ _CITATION_KEYS = {
     "source_span",
     "preview_text",
 }
+
+
+@pytest.fixture(autouse=True)
+def _authenticated_chat_contract():
+    """Keep behavior-focused chat tests behind the governed identity seam."""
+
+    principal = replace(
+        report_principal("chat-contract", UserRole.ADMIN),
+        credential_kind="legacy_api_key",
+    )
+    app.dependency_overrides[resolve_role] = lambda: "system"
+    app.dependency_overrides[resolve_chat_memory_principal] = lambda: principal
+    yield
+    app.dependency_overrides.clear()
 
 
 class _TestDocumentPrimaryRuntime:

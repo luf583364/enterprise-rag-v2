@@ -72,6 +72,13 @@ _SAME_YEAR_DATE_RANGE_RE = re.compile(
     r"(?:到|至|[-~])\s*"
     r"(\d{1,2})\s*月\s*(\d{1,2})\s*(?:日|号)?"
 )
+_EXPLICIT_MONTH_RANGE_RE = re.compile(
+    r"(?P<start_year>(?:19|20)\d{2})\s*年\s*"
+    r"(?P<start_month>[一二三四五六七八九十]{1,3}|1[0-2]|0?[1-9])\s*(?:月|月份)\s*"
+    r"(?:和|与|及|、|到|至|-|~|—|–)\s*"
+    r"(?:(?P<end_year>(?:19|20)\d{2})\s*年\s*)?"
+    r"(?P<end_month>[一二三四五六七八九十]{1,3}|1[0-2]|0?[1-9])\s*(?:月|月份)"
+)
 _YEAR_RANGE_RE = re.compile(r"((?:19|20)\d{2})\s*年?\s*(?:到|至|[-~])\s*((?:19|20)\d{2})\s*年?")
 _QUARTER_RE = re.compile(
     r"((?:19|20)\d{2})\s*年?\s*(?:第\s*)?([一二三四1-4])\s*(?:季度|季)|"
@@ -193,6 +200,28 @@ def resolve_time_expression(
     if same_month_range:
         # Do not degrade the first month/day token to a single-day query while
         # the compact-range capability is disabled.
+        return TimeResolution(granularity=granularity, missing_slots=["time_range"])
+
+    explicit_month_range = _EXPLICIT_MONTH_RANGE_RE.search(normalized)
+    if explicit_month_range and compact_same_year_ranges:
+        start_year = int(explicit_month_range.group("start_year"))
+        end_year = int(explicit_month_range.group("end_year") or start_year)
+        start_month = _parse_month(explicit_month_range.group("start_month"))
+        end_month = _parse_month(explicit_month_range.group("end_month"))
+        start = date(start_year, start_month, 1)
+        end = date(end_year, end_month, calendar.monthrange(end_year, end_month)[1])
+        if end < start:
+            start, end = (
+                date(end_year, end_month, 1),
+                date(start_year, start_month, calendar.monthrange(start_year, start_month)[1]),
+            )
+        return TimeResolution(
+            time_range=TimeRange(period_type="custom", start=start, end=end),
+            granularity=granularity or TimeGranularity.month,
+        )
+    if explicit_month_range:
+        # Never widen two explicit calendar months to a year or one month when
+        # the existing compact-range capability is disabled.
         return TimeResolution(granularity=granularity, missing_slots=["time_range"])
 
     explicit_date = _ISO_DATE_RE.search(normalized) or _CHINESE_DATE_RE.search(normalized)
@@ -372,6 +401,10 @@ def _is_explicit_comparison(text: str) -> bool:
 
 def _year_range(year: int) -> TimeRange:
     return TimeRange(period_type="year", start=date(year, 1, 1), end=date(year, 12, 31))
+
+
+def _parse_month(value: str) -> int:
+    return int(value) if value.isdigit() else _CHINESE_MONTHS[value]
 
 
 def _resolve_relative_period(

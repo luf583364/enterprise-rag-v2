@@ -94,7 +94,9 @@ class AppConfig(BaseModel):
     version: int = 1
     app: dict[str, Any] = Field(default_factory=dict)
     api: dict[str, Any] = Field(default_factory=dict)
-    feature_flags: dict[str, bool] = Field(default_factory=dict)
+    feature_flags: dict[str, bool | Literal["legacy", "shadow", "enforce"]] = Field(
+        default_factory=dict
+    )
     persistence: dict[str, Any] = Field(default_factory=dict)
     analytics: dict[str, Any] = Field(default_factory=dict)
     workspace_routing: dict[str, Any] = Field(default_factory=dict)

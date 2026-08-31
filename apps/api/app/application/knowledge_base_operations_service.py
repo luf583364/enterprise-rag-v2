@@ -8,6 +8,7 @@ from typing import Any, Literal, Protocol
 
 from pydantic import Field, field_validator
 
+from app.application.effective_capability_service import AuthorizationContext
 from app.application.knowledge_base_release_service import (
     KnowledgeBaseReleaseActivationRequest,
 )
@@ -16,6 +17,7 @@ from app.application.index_rebuild_service import (
     KnowledgeBaseCandidateIndexBuildResult,
 )
 from app.application.knowledge_base_profile_index_builder import ProfileIndexBuildRequest
+from app.application.knowledge_base_profile_suggester import KnowledgeBaseProfileSuggestion
 from app.domain.knowledge_base.change_jobs import (
     KnowledgeBaseChangeJob,
     KnowledgeBaseChangeJobLease,
@@ -32,7 +34,7 @@ from app.domain.knowledge_base.documents import (
 from app.domain.knowledge_base.errors import KnowledgeBaseOperationsError
 from app.domain.knowledge_base.errors import KnowledgeBaseActivationAuthorizationDenied
 from app.domain.knowledge_base.index_registry import KnowledgeBaseDocumentIndexVersion
-from app.domain.identity.models import StoredSession, StoredUser, UserRole
+from app.domain.identity.models import StoredSession, StoredUser, UserStatus
 from app.domain.knowledge_base.ports import (
     KnowledgeBaseChangeJobStore,
     KnowledgeBaseReleaseStore,
@@ -169,6 +171,8 @@ class KnowledgeBasePublishOperationRequest(ContractModel):
     kb_id: str = Field(min_length=1, max_length=64)
     expected_active_release_id: ContractId | None
     expected_row_version: int = Field(ge=0)
+    expected_content_version_id: ContractId
+    expected_content_manifest_hash: str = Field(pattern=r"^[0-9a-f]{64}$")
     reason: str = Field(min_length=1, max_length=512)
     first_release_profile: KnowledgeBaseFirstReleaseProfile | None = None
 
@@ -181,6 +185,11 @@ class KnowledgeBasePublishReadiness(ContractModel):
     status: Literal["no_content", "profile_required", "ready", "up_to_date"]
     expected_active_release_id: ContractId | None
     expected_row_version: int = Field(ge=0)
+    candidate_content_version_id: ContractId | None
+    candidate_content_manifest_hash: str | None = Field(
+        default=None,
+        pattern=r"^[0-9a-f]{64}$",
+    )
     candidate_document_count: int = Field(ge=0, le=1_000)
     active_document_count: int = Field(ge=0, le=1_000)
     profile_required: bool
@@ -254,9 +263,9 @@ class KnowledgeBaseOperationsAuthorizer(Protocol):
     def assert_can_operate(
         self,
         *,
-        actor_id: str,
-        role: object,
+        authorization: AuthorizationContext,
         kb_id: str | None,
+        required_capability: str,
     ) -> None: ...
 
 
@@ -271,7 +280,7 @@ class CurrentIdentityReader(Protocol):
 
 
 class RegistryKnowledgeBaseOperationsAuthorizer:
-    """Allow an authenticated admin or the exact persisted KB owner."""
+    """Require a formal capability and, for scoped writes, management scope."""
 
     def __init__(self, registry: KnowledgeBaseRegistryReader) -> None:
         self._registry = registry
@@ -279,19 +288,25 @@ class RegistryKnowledgeBaseOperationsAuthorizer:
     def assert_can_operate(
         self,
         *,
-        actor_id: str,
-        role: object,
+        authorization: AuthorizationContext,
         kb_id: str | None,
+        required_capability: str,
     ) -> None:
-        if _role_value(role) == "admin":
-            return
-        if kb_id is None:
+        if (
+            authorization.user_status is not UserStatus.ACTIVE
+            or not authorization.has_capability(required_capability)
+        ):
             raise KnowledgeBaseOperationsError("KNOWLEDGE_BASE_OPERATION_FORBIDDEN")
+        if kb_id is None or authorization.has_capability("system.platform.manage"):
+            return
         try:
             candidate = self._registry.get(kb_id)
             if not isinstance(candidate, KnowledgeBase) or candidate.kb_id != kb_id:
                 raise KnowledgeBaseOperationsError("KNOWLEDGE_BASE_OPERATION_FORBIDDEN")
-            if candidate.owner_actor_id is None or candidate.owner_actor_id != actor_id:
+            if (
+                candidate.owner_actor_id is None
+                or candidate.owner_actor_id != authorization.actor_id
+            ):
                 raise KnowledgeBaseOperationsError("KNOWLEDGE_BASE_OPERATION_FORBIDDEN")
         except KnowledgeBaseOperationsError:
             raise
@@ -325,19 +340,22 @@ class RegistryIdentityKnowledgeBaseReleaseAuthorizer:
         if action not in {"activate", "rollback"}:
             raise KnowledgeBaseActivationAuthorizationDenied()
         try:
-            user = self._current_session_user(
+            self._current_session_user(
                 actor_id=actor_id,
                 credential_kind=credential_kind,
                 auth_session_id=auth_session_id,
             )
-            if user.role is not UserRole.ADMIN:
-                knowledge_base = self._registry.get(kb_id)
-                if (
-                    not isinstance(knowledge_base, KnowledgeBase)
-                    or knowledge_base.kb_id != kb_id
-                    or knowledge_base.owner_actor_id != actor_id
-                ):
-                    raise KnowledgeBaseActivationAuthorizationDenied()
+            knowledge_base = self._registry.get(kb_id)
+            if (
+                not self._has_capability(actor_id, "knowledge.release.activate")
+                or not isinstance(knowledge_base, KnowledgeBase)
+                or knowledge_base.kb_id != kb_id
+                or (
+                    not self._has_capability(actor_id, "system.platform.manage")
+                    and knowledge_base.owner_actor_id != actor_id
+                )
+            ):
+                raise KnowledgeBaseActivationAuthorizationDenied()
             return KnowledgeBaseReleaseAuthorizationBinding(
                 actor_id=actor_id,
                 action=action,
@@ -360,12 +378,12 @@ class RegistryIdentityKnowledgeBaseReleaseAuthorizer:
         if action != "build_profile_index":
             raise KnowledgeBaseActivationAuthorizationDenied()
         try:
-            user = self._current_session_user(
+            self._current_session_user(
                 actor_id=actor_id,
                 credential_kind=credential_kind,
                 auth_session_id=auth_session_id,
             )
-            if user.role is not UserRole.ADMIN:
+            if not self._has_capability(actor_id, "knowledge.release.manage"):
                 raise KnowledgeBaseActivationAuthorizationDenied()
             return KnowledgeBaseProfileIndexAuthorizationBinding(
                 actor_id=actor_id,
@@ -399,7 +417,7 @@ class RegistryIdentityKnowledgeBaseReleaseAuthorizer:
         if expected_row_version is None:
             raise KnowledgeBaseActivationAuthorizationDenied()
         try:
-            user = self._current_session_user(
+            self._current_session_user(
                 actor_id=actor_id,
                 credential_kind=credential_kind,
                 auth_session_id=auth_session_id,
@@ -411,7 +429,11 @@ class RegistryIdentityKnowledgeBaseReleaseAuthorizer:
                 or knowledge_base.emergency_disabled
                 or knowledge_base.active_release_id != expected_active_release_id
                 or knowledge_base.row_version != expected_row_version
-                or (user.role is not UserRole.ADMIN and knowledge_base.owner_actor_id != actor_id)
+                or not self._has_capability(actor_id, "knowledge.release.manage")
+                or (
+                    not self._has_capability(actor_id, "system.platform.manage")
+                    and knowledge_base.owner_actor_id != actor_id
+                )
             ):
                 raise KnowledgeBaseActivationAuthorizationDenied()
             return KnowledgeBaseWorkflowAuthorizationBinding(
@@ -449,6 +471,14 @@ class RegistryIdentityKnowledgeBaseReleaseAuthorizer:
         ):
             raise KnowledgeBaseActivationAuthorizationDenied()
         return user
+
+    def _has_capability(self, actor_id: str, capability_key: str) -> bool:
+        roles = getattr(self._identities, "roles", None)
+        resolve = getattr(roles, "resolve_user_authorization", None)
+        if not callable(resolve):
+            return False
+        resolved = resolve(actor_id)
+        return capability_key in getattr(resolved, "capability_keys", frozenset())
 
 
 class ReleaseValidator(Protocol):
@@ -545,6 +575,16 @@ class LegacyBaselineImporter(Protocol):
     ) -> KnowledgeBaseContentVersion: ...
 
 
+class KnowledgeBaseProfileSuggestionService(Protocol):
+    def suggest(
+        self,
+        *,
+        kb_id: str,
+        kb_name: str,
+        content_version: KnowledgeBaseContentVersion,
+    ) -> KnowledgeBaseProfileSuggestion: ...
+
+
 class KnowledgeBaseOperationsService:
     """One bounded, fail-closed control plane over existing persistence contracts."""
 
@@ -564,6 +604,7 @@ class KnowledgeBaseOperationsService:
         profile_workflow: KnowledgeBaseProfileWorkflow | None = None,
         candidate_index_builder: CandidateIndexBuilder | None = None,
         release_builder: ReleaseCandidateBuilder | None = None,
+        profile_suggester: KnowledgeBaseProfileSuggestionService | None = None,
         legacy_baseline_importer: LegacyBaselineImporter | None = None,
         document_artifact_reader: KnowledgeBaseCandidateIndexArtifactReader | None = None,
         candidate_embedding_fingerprint: str | None = None,
@@ -586,6 +627,7 @@ class KnowledgeBaseOperationsService:
         self._profile_workflow = profile_workflow
         self._candidate_index_builder = candidate_index_builder
         self._release_builder = release_builder
+        self._profile_suggester = profile_suggester
         self._legacy_baseline_importer = legacy_baseline_importer
         self._document_artifact_reader = document_artifact_reader
         self._candidate_embedding_fingerprint = candidate_embedding_fingerprint
@@ -822,10 +864,54 @@ class KnowledgeBaseOperationsService:
             status=status,
             expected_active_release_id=knowledge_base.active_release_id,
             expected_row_version=knowledge_base.row_version,
+            candidate_content_version_id=(
+                content_version.content_version_id if content_version is not None else None
+            ),
+            candidate_content_manifest_hash=(
+                content_version.manifest_hash if content_version is not None else None
+            ),
             candidate_document_count=candidate_count,
             active_document_count=active_count,
             profile_required=status == "profile_required",
         )
+
+    def suggest_profile(
+        self,
+        kb_id: str,
+        *,
+        actor_id: str,
+        role: object,
+    ) -> KnowledgeBaseProfileSuggestion:
+        knowledge_base, content_version, active_release = self._read_publish_state(
+            kb_id,
+            actor_id=actor_id,
+            role=role,
+        )
+        if active_release is not None or content_version is None or not content_version.manifest:
+            raise KnowledgeBaseOperationsError("KNOWLEDGE_BASE_NOTHING_TO_PUBLISH")
+        suggester = getattr(self, "_profile_suggester", None)
+        if suggester is None:
+            raise KnowledgeBaseOperationsError("KNOWLEDGE_BASE_PROFILE_SUGGESTION_UNAVAILABLE")
+        try:
+            suggestion = suggester.suggest(
+                kb_id=kb_id,
+                kb_name=knowledge_base.name,
+                content_version=content_version,
+            )
+        except Exception as exc:
+            raise KnowledgeBaseOperationsError(
+                "KNOWLEDGE_BASE_PROFILE_SUGGESTION_UNAVAILABLE"
+            ) from exc
+        if (
+            not isinstance(suggestion, KnowledgeBaseProfileSuggestion)
+            or suggestion.kb_id != kb_id
+            or suggestion.content_version_id != content_version.content_version_id
+            or suggestion.content_manifest_hash != content_version.manifest_hash
+            or suggestion.document_count
+            != len(tuple(item for item in content_version.manifest if item.enabled))
+        ):
+            raise KnowledgeBaseOperationsError("KNOWLEDGE_BASE_OPERATION_UNAVAILABLE")
+        return suggestion
 
     def get_legacy_import_preview(
         self,
@@ -1069,6 +1155,9 @@ class KnowledgeBaseOperationsService:
         if (
             readiness.expected_active_release_id != request.expected_active_release_id
             or readiness.expected_row_version != request.expected_row_version
+            or readiness.candidate_content_version_id != request.expected_content_version_id
+            or readiness.candidate_content_manifest_hash
+            != request.expected_content_manifest_hash
         ):
             raise KnowledgeBaseOperationsError("KNOWLEDGE_BASE_WORKFLOW_CONFLICT")
         if readiness.status == "no_content":
@@ -1083,6 +1172,11 @@ class KnowledgeBaseOperationsService:
         )
         if content_version is None or not content_version.manifest:
             raise KnowledgeBaseOperationsError("KNOWLEDGE_BASE_NOTHING_TO_PUBLISH")
+        if (
+            content_version.content_version_id != request.expected_content_version_id
+            or content_version.manifest_hash != request.expected_content_manifest_hash
+        ):
+            raise KnowledgeBaseOperationsError("KNOWLEDGE_BASE_WORKFLOW_CONFLICT")
 
         if active_release is None:
             profile_input = request.first_release_profile
@@ -1448,7 +1542,12 @@ class KnowledgeBaseOperationsService:
             or not fingerprint.strip()
         ):
             raise KnowledgeBaseOperationsError("KNOWLEDGE_BASE_OPERATION_UNAVAILABLE")
-        if _role_value(role) != "admin":
+        if (
+            not isinstance(role, AuthorizationContext)
+            or role.actor_id != actor_id
+            or role.user_status is not UserStatus.ACTIVE
+            or not role.has_capability("knowledge.release.manage")
+        ):
             raise KnowledgeBaseOperationsError("KNOWLEDGE_BASE_OPERATION_FORBIDDEN")
 
         def reauthorize() -> KnowledgeBaseProfileIndexAuthorizationBinding:
@@ -1670,12 +1769,20 @@ class KnowledgeBaseOperationsService:
             row_version=row_version,
         )
 
-    def _authorize(self, *, actor_id: str, role: object, kb_id: str | None) -> None:
+    def _authorize(
+        self,
+        *,
+        actor_id: str,
+        role: AuthorizationContext,
+        kb_id: str | None,
+    ) -> None:
+        if role.actor_id != actor_id:
+            raise KnowledgeBaseOperationsError("KNOWLEDGE_BASE_OPERATION_FORBIDDEN")
         try:
             result = self._authorizer.assert_can_operate(
-                actor_id=actor_id,
-                role=role,
+                authorization=role,
                 kb_id=kb_id,
+                required_capability="knowledge.kb.manage",
             )
         except KnowledgeBaseOperationsError:
             raise
@@ -1683,11 +1790,6 @@ class KnowledgeBaseOperationsService:
             raise KnowledgeBaseOperationsError("KNOWLEDGE_BASE_OPERATION_UNAVAILABLE") from exc
         if result is not None:
             raise KnowledgeBaseOperationsError("KNOWLEDGE_BASE_OPERATION_FORBIDDEN")
-
-
-def _role_value(role: object) -> str:
-    candidate = getattr(role, "value", role)
-    return candidate.strip().lower() if isinstance(candidate, str) else ""
 
 
 def _catalog_index_binding_is_valid(

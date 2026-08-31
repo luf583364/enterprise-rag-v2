@@ -17,12 +17,21 @@ class MembershipStatus(str, Enum):
     INACTIVE = "INACTIVE"
 
 
+class MembershipType(str, Enum):
+    """Organizational relationship only; it does not grant a resource action."""
+
+    PRIMARY = "PRIMARY"
+    SECONDARY = "SECONDARY"
+
+
 @dataclass(frozen=True, slots=True)
 class Department:
     department_id: str
     department_code: str
     display_name: str
     status: DepartmentStatus
+    parent_id: str | None
+    sort_order: int
     revision: int
     created_at: datetime
     updated_at: datetime
@@ -38,6 +47,8 @@ class DepartmentReference:
     department_code: str
     display_name: str
     status: DepartmentStatus
+    parent_id: str | None
+    sort_order: int
 
 
 @dataclass(frozen=True, slots=True)
@@ -46,7 +57,13 @@ class UserDepartmentMembership:
     user_id: str
     department_id: str
     is_primary: bool
+    membership_type: MembershipType
+    access_enabled: bool
     status: MembershipStatus
+    valid_from: datetime | None
+    valid_until: datetime | None
+    assigned_by: str
+    assign_reason: str
     revision: int
     created_at: datetime
     updated_at: datetime
@@ -80,6 +97,16 @@ class DepartmentNotFoundError(DepartmentIdentityError):
 class DepartmentUnavailableError(DepartmentIdentityError):
     def __init__(self) -> None:
         super().__init__("department_inactive")
+
+
+class DepartmentHierarchyCycleError(DepartmentIdentityError):
+    def __init__(self) -> None:
+        super().__init__("DEPARTMENT_HIERARCHY_CYCLE")
+
+
+class DepartmentMembershipNotFoundError(DepartmentIdentityError):
+    def __init__(self) -> None:
+        super().__init__("membership_not_found")
 
 
 class UserNotFoundError(DepartmentIdentityError):

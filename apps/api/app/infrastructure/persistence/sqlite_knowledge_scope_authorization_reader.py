@@ -16,6 +16,7 @@ from app.domain.query_routing.scope_registry_provider import (
 from app.infrastructure.persistence.db import SessionFactory
 from app.infrastructure.persistence.tables import (
     AuthSessionRow,
+    AuthorizationStateRow,
     DepartmentRow,
     KnowledgeBaseAccessGrantRow,
     UserDepartmentMembershipRow,
@@ -55,11 +56,15 @@ class SqliteKnowledgeScopeAuthorizationReader:
         with self._sessions() as session:
             auth_session = session.get(AuthSessionRow, context.auth_session_id)
             user = session.get(UserRow, context.actor_id)
+            authorization_state = session.get(AuthorizationStateRow, 1)
             if not _identity_is_current(
                 auth_session,
                 user,
                 actor_id=context.actor_id,
-                role=context.role,
+                authorization_revision=context.authorization_revision,
+                current_authorization_revision=(
+                    int(authorization_state.revision) if authorization_state is not None else None
+                ),
                 checked_at=checked_at,
             ):
                 raise ScopeRegistryVersionUnavailable("current identity is unavailable")
@@ -116,7 +121,7 @@ class SqliteKnowledgeScopeAuthorizationReader:
         fingerprint = "knowledge-scope.sha256:" + canonical_sha256(
             {
                 "actor_id": context.actor_id,
-                "role": context.role,
+                "authorization_revision": context.authorization_revision,
                 "auth_session_id": context.auth_session_id,
                 "identity_version": context.identity_version,
                 "primary_department": (
@@ -161,7 +166,8 @@ def _identity_is_current(
     user,
     *,
     actor_id: str,
-    role: str,
+    authorization_revision: int,
+    current_authorization_revision: int | None,
     checked_at: datetime,
 ) -> bool:
     return bool(
@@ -172,7 +178,12 @@ def _identity_is_current(
         and _aware_utc(auth_session.expires_at) > checked_at
         and user.user_id == actor_id
         and user.is_active is True
-        and user.role == role
+        and user.status == "ACTIVE"
+        and current_authorization_revision is not None
+        # A zero revision is retained only for compatibility callers that
+        # predate the formal snapshot field; it never reintroduces users.role
+        # as identity authority. New QueryEnvelope paths always pin revision.
+        and (authorization_revision == 0 or authorization_revision == current_authorization_revision)
     )
 
 

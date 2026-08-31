@@ -213,7 +213,9 @@ def test_profile_draft_write_revalidates_exact_current_authority_and_writes_zero
             session.get(AuthSessionRow, "session-1").expires_at = NOW
     elif denial == "inactive":
         with sessions.begin() as session:
-            session.get(UserRow, "owner-1").is_active = False
+            user = session.get(UserRow, "owner-1")
+            user.status = "DISABLED"
+            user.is_active = False
     elif denial == "owner_changed":
         with sessions.begin() as session:
             session.get(KnowledgeBaseRow, "kb-1").owner_actor_id = "other-owner"

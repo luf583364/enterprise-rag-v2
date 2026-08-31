@@ -445,7 +445,7 @@ def test_pipeline_rejects_missing_month_from_120_month_payload() -> None:
     )
     compiled, plan, batch = _batch(compiled=compiled, payload=resealed_payload)
 
-    with pytest.raises(ValueError, match="six items per month"):
+    with pytest.raises(ValueError, match="every requested metric per month"):
         _run(compiled, plan, batch)
 
 
@@ -678,7 +678,10 @@ def test_pipeline_rejects_missing_duplicate_or_extra_metric_observation(shape: s
     )
     compiled, plan, batch = _batch(compiled=compiled, payload=payload)
 
-    with pytest.raises(ValueError, match="six|every observed month|coordinate|unique"):
+    with pytest.raises(
+        ValueError,
+        match="every requested metric|every observed month|coordinate|unique",
+    ):
         _run(compiled, plan, batch)
 
 
@@ -732,7 +735,7 @@ def test_pipeline_rejects_generic_requirement_instead_of_metric_bindings() -> No
         requirements=("monthly-sales-generic",),
     )
 
-    with pytest.raises(ValueError, match="one typed requirement per P0 metric"):
+    with pytest.raises(ValueError, match="one typed requirement per governed metric"):
         _run(compiled, plan, batch)
 
 

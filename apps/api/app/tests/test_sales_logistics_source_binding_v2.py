@@ -45,9 +45,7 @@ def _profile(
         profile_id=f"profile:{source_system}:{binding_version}",
         revision=1,
         profile_version="observed-2026-08-21.1",
-        profile_family=(
-            LF_ACCEPTANCE_PROFILE_FAMILY if lf_acceptance else "or-ep-operational.v1"
-        ),
+        profile_family=(LF_ACCEPTANCE_PROFILE_FAMILY if lf_acceptance else "or-ep-operational.v1"),
         source_system=source_system,
         source_role="logistics" if logistics else "sales",
         source_binding_version=binding_version,
@@ -151,9 +149,7 @@ def test_lf_templates_freeze_exact_owner_source_refs_and_candidate_keys() -> Non
     assert LF_SALES_ORDER_SOURCE_BINDING_TEMPLATE_V2.source_ref == "DISSUSER.LF_CESHI"
     assert LF_SALES_ORDER_SOURCE_BINDING_TEMPLATE_V2.source_primary_key == ("ORDER_NUM",)
     assert LF_LOGISTICS_SHIPMENT_SOURCE_BINDING_TEMPLATE_V2.source_ref == "EXPUSER.LF_CESHI"
-    assert LF_LOGISTICS_SHIPMENT_SOURCE_BINDING_TEMPLATE_V2.source_primary_key == (
-        "EXPRESS_NUM",
-    )
+    assert LF_LOGISTICS_SHIPMENT_SOURCE_BINDING_TEMPLATE_V2.source_primary_key == ("EXPRESS_NUM",)
     assert all(
         item.status == "draft" and item.owner_confirmed
         for item in LF_SALES_LOGISTICS_SOURCE_BINDING_TEMPLATES_V2
@@ -176,9 +172,7 @@ def test_lf_templates_allow_only_primary_key_aliases_and_publish_against_exact_p
         status="enabled",
     )
 
-    sales_mappings = {
-        item.logical_field: item.source_field for item in sales.field_mappings
-    }
+    sales_mappings = {item.logical_field: item.source_field for item in sales.field_mappings}
     logistics_mappings = {
         item.logical_field: item.source_field for item in logistics.field_mappings
     }

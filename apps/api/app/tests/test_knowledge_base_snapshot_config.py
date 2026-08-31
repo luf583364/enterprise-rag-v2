@@ -28,7 +28,7 @@ _DEPENDENCIES = (
 )
 
 
-def _snapshot_pinning_runtime_values() -> dict[str, bool]:
+def _snapshot_pinning_runtime_values() -> dict[str, bool | str]:
     """Enable only the snapshot path and its declared transitive dependencies.
 
     This test must not turn on every unrelated rollout boundary.  Doing so
@@ -51,7 +51,15 @@ def _snapshot_pinning_runtime_values() -> dict[str, bool]:
         "route_plan_v1",
         "shared_context_tool",
     }
-    return {name: name in enabled for name in FeatureFlags.model_fields if name != _FIELD}
+    return {
+        name: (
+            "legacy"
+            if name == "resource_authorization_runtime_mode"
+            else name in enabled
+        )
+        for name in FeatureFlags.model_fields
+        if name != _FIELD
+    }
 
 
 def _env_flags_text(text: str) -> dict[str, str]:

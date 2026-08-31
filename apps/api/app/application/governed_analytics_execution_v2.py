@@ -48,6 +48,11 @@ from app.domain.query_routing.hashing import canonical_sha256
 from app.domain.query_routing.scope_grant import AuthorizedScopeGrant
 
 ANALYTICS_OBSERVATION_EVIDENCE_KIND = "analytics_observation"
+FIXED_SALES_MONTHLY_REPORT_QUERY_IDS = (
+    "sales_order_count_by_month",
+    "sales_amount_total_by_month",
+    "sales_actual_payable_by_month",
+)
 
 
 def compile_governed_lf_analytics_execution_v2(
@@ -84,10 +89,7 @@ def compile_governed_lf_analytics_execution_v2(
         or item.authorized_source_id not in grant.authorized_source_ids
     ):
         raise ValueError("LF catalog exceeds the resolved data or authorization closure")
-    if (
-        row_policy_refs != closure.row_policy_refs
-        or field_policy_refs != closure.field_policy_refs
-    ):
+    if row_policy_refs != closure.row_policy_refs or field_policy_refs != closure.field_policy_refs:
         raise ValueError("LF compiler policy refs must equal the resolved runtime closure")
     if (
         resolved_policies.request_id != grant.request_id
@@ -104,18 +106,13 @@ def compile_governed_lf_analytics_execution_v2(
     metric_definitions = tuple(governed_metric_by_id(value) for value in item.metric_ids)
     dimension_definitions = tuple(governed_dimension_by_id(value) for value in item.dimension_ids)
     time_role_definition = next(
-        (
-            value
-            for value in P0_TIME_ROLE_DEFINITIONS_V1
-            if value.time_role_id == item.time_role_id
-        ),
+        (value for value in P0_TIME_ROLE_DEFINITIONS_V1 if value.time_role_id == item.time_role_id),
         None,
     )
     if time_role_definition is None:
         raise ValueError("fixed catalog time role is not published")
     status_policy_definitions = tuple(
-        governed_status_policy_by_id(value.rsplit(".", 1)[0])
-        for value in item.status_policy_refs
+        governed_status_policy_by_id(value.rsplit(".", 1)[0]) for value in item.status_policy_refs
     )
 
     parameter_schemas = tuple(
@@ -247,9 +244,7 @@ def _single_node_plan(*, execution_input, route_plan_ref, item) -> ExecutionPlan
                     depends_on=[],
                     requirement_ids=list(requirements),
                     source_ids=(item.authorized_source_id,),
-                    entity_refs=tuple(
-                        sorted(execution_input.scope_grant.authorized_entity_ids)
-                    ),
+                    entity_refs=tuple(sorted(execution_input.scope_grant.authorized_entity_ids)),
                 )
             ],
             dependencies={node_id: []},
@@ -257,13 +252,74 @@ def _single_node_plan(*, execution_input, route_plan_ref, item) -> ExecutionPlan
             source_binding_id=execution_input.source_binding.binding_id,
             required_evidence_ids=list(requirements),
             requirement_types={
-                requirement: ANALYTICS_OBSERVATION_EVIDENCE_KIND
-                for requirement in requirements
+                requirement: ANALYTICS_OBSERVATION_EVIDENCE_KIND for requirement in requirements
             },
             max_calls=1,
             max_elapsed_ms=item.budget.timeout_ms,
         )
     )
+
+
+def combine_fixed_sales_monthly_report_execution_v2(
+    compiled: tuple[tuple[GovernedAnalyticsExecutionInputV2, ExecutionPlan], ...],
+) -> tuple[tuple[GovernedAnalyticsExecutionInputV2, ...], ExecutionPlan]:
+    """Combine exactly three existing single-metric inputs into one existing DAG contract."""
+
+    if len(compiled) != 3:
+        raise ValueError("fixed sales monthly report requires exactly three compiled inputs")
+    inputs = tuple(item[0] for item in compiled)
+    plans = tuple(item[1] for item in compiled)
+    if tuple(item.query_spec.query_id for item in inputs) != FIXED_SALES_MONTHLY_REPORT_QUERY_IDS:
+        raise ValueError("fixed sales monthly report query order/set mismatch")
+    if any(plan.shape != "single" or len(plan.nodes) != 1 for plan in plans):
+        raise ValueError("fixed sales monthly report sources must be single-node plans")
+    first = inputs[0]
+    for item in inputs[1:]:
+        if (
+            item.query_envelope_ref != first.query_envelope_ref
+            or item.route_plan_ref != first.route_plan_ref
+            or item.scope_grant != first.scope_grant
+            or item.runtime_lineage != first.runtime_lineage
+            or item.data_profile != first.data_profile
+            or item.source_binding != first.source_binding
+            or item.data_quality_gate != first.data_quality_gate
+            or item.parameter_bindings.parameters != first.parameter_bindings.parameters
+        ):
+            raise ValueError("fixed sales monthly report inputs do not share one closure")
+    nodes = tuple(plan.nodes[0] for plan in plans)
+    required_evidence = tuple(
+        requirement for plan in plans for requirement in plan.required_evidence_ids
+    )
+    identity = canonical_sha256(
+        {
+            "template": "sales_monthly_v1",
+            "input_refs": tuple(
+                item.to_ref().model_dump(mode="json", round_trip=True) for item in inputs
+            ),
+            "node_ids": tuple(node.node_id for node in nodes),
+        }
+    )
+    plan = validate_execution_plan_structure(
+        ExecutionPlan(
+            execution_id=f"execution:fixed-sales-monthly:{identity[:24]}",
+            revision=1,
+            shape="composite",
+            nodes=list(nodes),
+            dependencies={node.node_id: [] for node in nodes},
+            approved_capabilities=sorted(
+                {capability for item in plans for capability in item.approved_capabilities}
+            ),
+            source_binding_id=first.source_binding.binding_id,
+            required_evidence_ids=list(required_evidence),
+            requirement_types={
+                requirement: ANALYTICS_OBSERVATION_EVIDENCE_KIND
+                for requirement in required_evidence
+            },
+            max_calls=3,
+            max_elapsed_ms=max(item.max_elapsed_ms for item in plans),
+        )
+    )
+    return inputs, plan
 
 
 def _required_logical_fields(
@@ -320,4 +376,8 @@ def _require_whole_month_bounds(period_start: date, period_end_exclusive: date) 
         raise ValueError("governed LF periods must be ordered whole-month boundaries")
 
 
-__all__ = ["compile_governed_lf_analytics_execution_v2"]
+__all__ = [
+    "FIXED_SALES_MONTHLY_REPORT_QUERY_IDS",
+    "combine_fixed_sales_monthly_report_execution_v2",
+    "compile_governed_lf_analytics_execution_v2",
+]

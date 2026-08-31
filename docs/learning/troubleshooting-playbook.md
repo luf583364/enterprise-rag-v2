@@ -121,6 +121,7 @@
 - 下次优先检查：大量 `tmp_path` 用例同时 setup 失败时，先看异常路径和权限；若无临时目录用例仍绿，先切换受控 `--basetemp`，再判断业务回归。
 - 关联：`test_restricted_replay_store.py` / `test_replay_access_service.py` / `test_restricted_replay_runtime.py` / QR-08 全量回归记录
 - 2026-08-15 复发补充：Knowledge Base Release Batch 0 合并使用遗留 `.tmp/pytest-kb-release-audit` 时，在 fixture setup 出现 `36 errors, 18 passed`；改为五个新隔离 `--basetemp` 后 `15 + 5 + 18 + 4 + 12 = 54 passed`。Batch 1 继续使用三个新目录，合同/迁移/store 共 `39 passed`。三组仍有 `.pytest_cache` 无写权限 warning，但退出码为 0；因此应分别记录“basetemp 可用”和“cache warning 未清”，不要把警告升级成业务失败，也不要把通过包装成环境问题已根治。
+- 2026-08-25 复发补充：统一 Query Routing 的两个 registry 用例再次在宿主 Pytest 临时根因 ACL 拒绝而阻断；切换到项目内新的隔离 `--basetemp` 后可继续执行，并进一步暴露当前全量后端 12 项真实失败。判断顺序必须是“先消除 fixture 环境阻断，再读取业务断言结果”；不能把后续真实失败继续归类为 ACL，也不能删除无权限遗留目录来制造表面干净。
 
 ## 2026-07-21｜持久化模式与已开启会话能力不匹配导致 404/503
 
@@ -327,6 +328,7 @@
 - 验证：相关配置组合 `25 passed`；此前全量中的 6 个配置失败全部消失，2370 项全量只剩 1 个与 0026 备份 fixture/0028 ORM 相关的独立失败；该文件随后对齐 0028 后 `2 passed`，全量尚未重跑。
 - 下次优先检查：新 Flag 导致旧依赖测试改报其他错误时，先搜索“全部 flags=true”或字段全集遍历；每个依赖测试应构造最小显式前置，不应依赖 validator 的偶然顺序。
 - 关联：`apps/api/app/tests/test_knowledge_base_snapshot_config.py` / `apps/api/app/tests/test_governed_report_narratives_config.py` / `apps/api/app/application/container.py`
+- 2026-08-26 复发补充：Batch 5 新增枚举型 `FF_V2_RESOURCE_AUTHORIZATION_RUNTIME_MODE` 后，通用 fixture 仍把所有 `FF_V2_*` 统一写成布尔字符串，导致运行模式在目标断言前校验失败；修复为对该枚举显式使用 `legacy`，其余测试只设置最小依赖。收尾 Department/Resource Authorization/Explain/Review 聚焦 `30 passed`。这进一步证明 FeatureFlags 不能按名称前缀假设为同构布尔集合，配置测试必须按字段类型和能力依赖建模。
 
 ## 2026-08-20｜冻结验收 NodeID 随测试重命名失效
 
@@ -336,3 +338,54 @@
 - 验证：提交 `3206d26` 后 `tests/evaluation/test_knowledge_base_release_snapshot_acceptance_v1.py` 为 `10 passed in 43.44s`。
 - 下次优先检查：冻结验收报“NodeID 不存在”时，先比较版本化清单与测试收集结果；若行为合同未变，优先恢复公开测试名，不要静默改写冻结验收资产。
 - 关联：`tests/evaluation/test_knowledge_base_release_snapshot_acceptance_v1.py` / `apps/api/app/tests/test_knowledge_base_release_snapshot.py` / `3206d26`
+
+## 2026-08-21｜Oracle 11g 聚合限行与执行别名不兼容
+- 现象：销售聚合 SQL 使用公共逻辑字段作为 provider alias，并采用 `FETCH FIRST`，在 Oracle 11g/30 字节标识符边界下不可执行或不可稳定映射。
+- 根因：公共合同字段与数据库执行形状未分离，同时把较新 Oracle 限行语法当作通用能力。
+- 修复：生成固定短别名（如 `p0_month`、`p0_m01`～`p0_m06`），校验执行映射后再还原逻辑字段；只在 GROUP/ORDER 外层使用唯一 `ROWNUM <= 120`，禁止 `FETCH`、`LIMIT` 和 inner ROWNUM。
+- 验证：覆盖别名长度/顺序/泄漏、限行位置、Oracle int→Decimal 与篡改拒绝；销售切片聚焦 `221 passed / 2 skipped`，提交 `2605401`。
+- 下次优先检查：遇到 Oracle 聚合语法或字段映射异常时，依次核对数据库版本、alias 长度、逻辑字段到执行别名映射、ROWNUM 所在层级和结果反投影。
+- 关联：`apps/api/app/infrastructure/oracle/query_catalog.py` / `apps/api/app/tests/test_oracle_executor.py` / `2605401`
+
+## 2026-08-21｜取消后的 provider 异常被误判为执行失败
+- 现象：provider 调用已开始后收到取消，随后抛出的异常被包装为 provider failure，覆盖了用户取消的权威终态。
+- 根因：异常处理分支先归类 provider error，没有在包装前再次读取 cancellation token。
+- 修复：捕获异常后先重查取消状态；若已取消，则执行预算取消、返回权威取消原因并释放资源；只有仍未取消时才归类 provider failure，且不泄漏 provider 私有错误文本。
+- 验证：回归 `test_execute_v2_normalizes_provider_error_after_inflight_cancel` 覆盖 `OWNER_CANCELLED`、回调、资源释放与错误文本隔离；提交 `cc9551d`。
+- 下次优先检查：异步执行终态冲突时，按“授权/取消等权威状态 -> provider 返回或异常 -> 对外 envelope”的顺序裁决，禁止迟到异常反转已成立的取消。
+- 关联：`apps/api/app/application/execution_v2.py` / `apps/api/app/tests/test_execution_v2.py` / `cc9551d`
+
+## 2026-08-24｜受治理 Analytics 状态未知时静默退回 Legacy 数据画像
+- 现象：销售物流开关目标为受治理 Primary，但配置读取失败、字段缺失、RoutePlan 缺失或 runner 未装配时，旧逻辑可能把状态当作 false 并继续 BusinessService/旧数据画像。
+- 根因：`getattr(..., False)` 和异常返回 false 把“显式关闭”与“状态未知”折叠成同一状态；旧 interlock 又依赖完整 RoutePlan 才会阻断。
+- 修复：只有显式 false 允许兼容路径；配置异常、字段缺失、目标计划不完整、Primary 缺失或执行失败均返回稳定终态并禁止 Legacy fallback，非目标 goal 不受影响。
+- 验证：`test_governed_sales_primary_chat_gate.py` 覆盖 flag-off、missing/unreadable flag、无 RoutePlan、runner 缺失、Primary failure 与非目标 goal；当前 LF 聚焦组合 `59 passed`，提交 `3c963b0`、`6980cad`、`741cf3e`。
+- 下次优先检查：新 Primary 意外落回旧路径时，依次区分显式 off、配置未知、路由不完整、runner 未装配和执行失败；不要用布尔默认值吞掉未知状态。
+- 关联：`apps/api/app/application/chat_service.py` / `apps/api/app/tests/test_governed_sales_primary_chat_gate.py` / `3c963b0` / `6980cad`
+
+## 2026-08-25｜FastAPI 授权依赖重构破坏 dependency_overrides 兼容
+
+- 现象：Formal RBAC Batch 1 的功能能力检查已经正确，但首次后端全量仍有 8 项 Operation API 测试失败；旧测试通过 `app.dependency_overrides[require_admin]` 注入管理员上下文，重构后覆盖不再命中。
+- 根因：把稳定的 FastAPI dependency 对象或调用形状一起替换成了新的 capability guard；依赖对象本身不仅是内部实现，也是测试替身和集成扩展使用的接缝。授权语义迁移正确，不代表依赖注入合同可以静默改变。
+- 修复：保留 `require_admin` 的依赖身份和签名，在内部委托给 `system.platform.manage`；只在请求 AuthorizationContext 解析处提供受限兼容，不恢复 `users.role` 作为功能授权事实源。
+- 验证：相关 Operation API/能力控制 36 项通过；随后一次后端全量退出码为 0、2 skipped。最新工作树后续出现的 12 项失败属于另一验证快照，不能混写为本问题未修复或仍全绿。
+- 下次优先检查：安全依赖重构后若业务断言前大量 401/403 或 override 未生效，先比较路由 `Depends(...)` 引用的对象身份、签名和 override key；在保持稳定注入接缝的前提下迁移内部能力判断，不要让兼容层重新成为权限事实源。
+- 关联：Formal RBAC Batch 1、Operation API dependency overrides、`system.platform.manage`、`docs/security/authorization_model_v1.md`
+
+## 2026-08-27｜SQLite 时区朴素值导致角色成员接口 500
+
+- 现象：`GET /api/admin/roles/{role_id}/users` 在判断角色 assignment 有效期时返回 500，异常为 `can't compare offset-naive and offset-aware datetimes`。
+- 根因：SQLite 即使面对 `DateTime(timezone=True)` 也可能读回没有 `tzinfo` 的 datetime；应用层重复实现 `_is_effective`，直接拿该值与 aware UTC now 比较，绕开了领域层已有的规范化谓词。
+- 修复：在 `RoleStore._assignment` 持久化读取边界把 `valid_from` / `valid_until` 统一规范为 UTC-aware；角色管理和预览删除重复谓词，统一复用领域层 `assignment_is_effective`。
+- 验证：role management API 4 项 + role store 13 项，共 `17 passed`；没有数据库迁移、Feature Flag 或 API 合同变化。
+- 下次优先检查：遇到跨数据库时间比较异常时，先检查驱动实际读回的 `tzinfo`，再核对规范化是否位于 persistence adapter、所有消费者是否复用 canonical domain predicate；不要在 API/application 层逐处补 `replace(tzinfo=...)`。
+- 关联：`apps/api/app/infrastructure/role_store.py`、角色管理/预览 application service、领域层 `assignment_is_effective`、`.planning/2026-08-27-role-member-timezone-fix/`
+
+## 2026-08-28｜知识库基线预检被 orphan raw 文件阻断
+
+- 现象：`pdf` 知识库的 10 个 legacy ingestion job 已全部恢复为 ready，但首次 baseline preview 仍被完整性预检阻断，无法进入 Profile 审核与发布流程。
+- 根因：`data/raw_documents/pdf/` 直属目录存在 12 个没有任何 `ingestion_jobs` 行引用的历史 raw file ID；基线预检不能确认它们属于哪个受治理文档，因此按设计 fail closed。
+- 修复：先回填两条经显式重处理确认的历史 content hash，再把 12 个 orphan 文件精确移动到 `data/quarantine/kb-pdf-legacy-orphans-20260828/`，并写入恢复清单；没有删除文件，也没有把它们伪造为 ingestion record。
+- 验证：quarantine README 列出 12 个原路径/目标；之后 legacy preview 对 10 个文件返回 ready，总大小 18,945,875 bytes，baseline import 成功生成 `baseline-content-e27326b2c8965f2350760306627790d46e21f4f8bad9fb19`，readiness 进入 `profile_required`。
+- 下次优先检查：baseline integrity 报 orphan raw 时，逐一比对直属 raw 文件名、`ingestion_jobs.file_id` 与版本化 Document/Revision；不要直接删除、不自动补数据库行。只有找到合法 ingestion 归属才能恢复，否则保持 quarantine。
+- 关联：`data/quarantine/kb-pdf-legacy-orphans-20260828/README.md`、`docs/plans/2026-08-28-knowledge-base-legacy-reprocess-design.md`、`.planning/2026-08-28-kb-legacy-reprocess-release/`

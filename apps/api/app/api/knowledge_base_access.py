@@ -7,13 +7,14 @@ from pathlib import Path as FileSystemPath
 
 from fastapi import APIRouter, Depends, HTTPException, Path, status
 
-from app.api.auth import require_authenticated
+from app.api.auth import require_session_capability
+from app.application.effective_capability_service import AuthorizationContext
 from app.application.knowledge_base_access_admin_service import (
     KnowledgeBaseAccessAdministrationForbidden,
     KnowledgeBaseAccessAdminService,
 )
 from app.core.config import Settings, get_settings
-from app.domain.identity.models import IdentityPrincipal
+from app.core.flags import require_flag
 from app.domain.knowledge_base.access_grants import (
     KnowledgeBaseGovernanceError,
     KnowledgeBaseGovernanceRevisionConflictError,
@@ -34,6 +35,7 @@ from app.schemas.knowledge_base_access import (
     UpdateKnowledgeBaseGovernanceRequest,
     UpdateQueryGrantStatusRequest,
     UpsertQueryGrantRequest,
+    UpsertUserQueryGrantRequest,
 )
 
 router = APIRouter(prefix="/api/admin/knowledge-bases", tags=["knowledge-base-access-admin"])
@@ -75,12 +77,12 @@ def _knowledge_base_access_admin_service(
 )
 def get_access_control(
     kb_id: str = Path(min_length=1, max_length=64),
-    principal: IdentityPrincipal = Depends(require_authenticated),
+    actor: AuthorizationContext = Depends(require_session_capability("authorization.grant.read")),
     service: KnowledgeBaseAccessAdminService = Depends(get_knowledge_base_access_admin_service),
 ) -> KnowledgeBaseAccessControlResponse:
     try:
         return KnowledgeBaseAccessControlResponse.from_domain(
-            service.get_access_control(actor=principal, kb_id=kb_id)
+            service.get_access_control(actor=actor, kb_id=kb_id)
         )
     except KnowledgeBaseAccessAdministrationForbidden:
         raise _admin_required() from None
@@ -95,13 +97,13 @@ def get_access_control(
 def update_governance(
     payload: UpdateKnowledgeBaseGovernanceRequest,
     kb_id: str = Path(min_length=1, max_length=64),
-    principal: IdentityPrincipal = Depends(require_authenticated),
+    actor: AuthorizationContext = Depends(require_session_capability("knowledge.kb.manage")),
     service: KnowledgeBaseAccessAdminService = Depends(get_knowledge_base_access_admin_service),
 ) -> KnowledgeBaseGovernanceResponse:
     try:
         return KnowledgeBaseGovernanceResponse.from_domain(
             service.update_governance(
-                actor=principal,
+                actor=actor,
                 kb_id=kb_id,
                 **payload.model_dump(),
             )
@@ -120,13 +122,13 @@ def upsert_department_query_grant(
     payload: UpsertQueryGrantRequest,
     kb_id: str = Path(min_length=1, max_length=64),
     department_id: str = Path(min_length=1, max_length=64),
-    principal: IdentityPrincipal = Depends(require_authenticated),
+    actor: AuthorizationContext = Depends(require_session_capability("authorization.grant.manage")),
     service: KnowledgeBaseAccessAdminService = Depends(get_knowledge_base_access_admin_service),
 ) -> QueryGrantResponse:
     try:
         return QueryGrantResponse.from_domain(
             service.upsert_department_query_grant(
-                actor=principal,
+                actor=actor,
                 kb_id=kb_id,
                 department_id=department_id,
                 status=payload.status,
@@ -145,15 +147,42 @@ def upsert_department_query_grant(
 def upsert_organization_query_grant(
     payload: UpsertQueryGrantRequest,
     kb_id: str = Path(min_length=1, max_length=64),
-    principal: IdentityPrincipal = Depends(require_authenticated),
+    actor: AuthorizationContext = Depends(require_session_capability("authorization.grant.manage")),
     service: KnowledgeBaseAccessAdminService = Depends(get_knowledge_base_access_admin_service),
 ) -> QueryGrantResponse:
     try:
         return QueryGrantResponse.from_domain(
             service.upsert_organization_query_grant(
-                actor=principal,
+                actor=actor,
                 kb_id=kb_id,
                 status=payload.status,
+            )
+        )
+    except KnowledgeBaseAccessAdministrationForbidden:
+        raise _admin_required() from None
+    except KnowledgeBaseGovernanceError as exc:
+        raise _governance_error(exc) from None
+
+
+@router.post(
+    "/{kb_id}/query-grants/users/{user_id}",
+    response_model=QueryGrantResponse,
+    dependencies=[Depends(require_flag("resource_authorization_v2"))],
+)
+def upsert_user_query_grant(
+    payload: UpsertUserQueryGrantRequest,
+    kb_id: str = Path(min_length=1, max_length=64),
+    user_id: str = Path(min_length=1, max_length=64),
+    actor: AuthorizationContext = Depends(require_session_capability("authorization.grant.manage")),
+    service: KnowledgeBaseAccessAdminService = Depends(get_knowledge_base_access_admin_service),
+) -> QueryGrantResponse:
+    try:
+        return QueryGrantResponse.from_domain(
+            service.upsert_user_query_grant(
+                actor=actor,
+                kb_id=kb_id,
+                user_id=user_id,
+                **payload.model_dump(),
             )
         )
     except KnowledgeBaseAccessAdministrationForbidden:
@@ -170,13 +199,13 @@ def update_query_grant_status(
     payload: UpdateQueryGrantStatusRequest,
     kb_id: str = Path(min_length=1, max_length=64),
     grant_id: str = Path(min_length=1, max_length=64),
-    principal: IdentityPrincipal = Depends(require_authenticated),
+    actor: AuthorizationContext = Depends(require_session_capability("authorization.grant.manage")),
     service: KnowledgeBaseAccessAdminService = Depends(get_knowledge_base_access_admin_service),
 ) -> QueryGrantResponse:
     try:
         return QueryGrantResponse.from_domain(
             service.set_query_grant_status(
-                actor=principal,
+                actor=actor,
                 kb_id=kb_id,
                 grant_id=grant_id,
                 **payload.model_dump(),

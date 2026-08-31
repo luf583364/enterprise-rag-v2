@@ -9,6 +9,7 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   openSource: [citation: CitationItem];
+  previewSource: [citation: CitationItem | null];
 }>();
 
 const MAX_VISIBLE_PAGES = 4;
@@ -94,6 +95,10 @@ function sourceTitle(item: CitationItem): string {
       class="citation-badges__item"
       :title="group.pagesTitle ? `${group.title} · ${group.pagesTitle}` : group.title"
       @click="emit('openSource', group.first)"
+      @mouseenter="emit('previewSource', group.first)"
+      @mouseleave="emit('previewSource', null)"
+      @focus="emit('previewSource', group.first)"
+      @blur="emit('previewSource', null)"
     >
       <span>{{ group.title }}</span>
       <small v-if="group.pagesLabel">{{ group.pagesLabel }}</small>
@@ -108,6 +113,7 @@ function sourceTitle(item: CitationItem): string {
   flex-wrap: wrap;
   gap: 0.45rem;
   margin-top: 0.65rem;
+  animation: citation-reveal 150ms ease-out 110ms both;
 }
 
 .citation-badges__count,
@@ -171,5 +177,22 @@ function sourceTitle(item: CitationItem): string {
   background: #e5eee7;
   color: #2f6d55;
   font-size: 0.68rem;
+}
+
+@keyframes citation-reveal {
+  from {
+    opacity: 0;
+    transform: translateY(3px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .citation-badges {
+    animation: none;
+  }
 }
 </style>

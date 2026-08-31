@@ -18,6 +18,12 @@ from uuid import UUID
 import anyio
 from pydantic import BaseModel, Field
 
+from app.application.effective_capability_service import AuthorizationContext
+from app.application.legacy_authorization_policy_adapter import (
+    AnalyticsDataPolicy,
+    LEGACY_AUTHORIZATION_POLICY,
+)
+
 from app.domain.analytics.narrative import (
     CAUSAL_BOUNDARY_MESSAGE,
     NarrativeGenerator,
@@ -185,6 +191,8 @@ class BusinessAnalyticsResponse(BaseModel):
 class _DetailHandle:
     summary: AnalysisDetailSummary
     role: str
+    actor_id: str | None
+    authorization_revision: int | None
     rows: tuple[tuple[Any, ...], ...]
     plan: AnalyticsQueryPlan
     result: StructuredAnalysisResult
@@ -196,6 +204,43 @@ class _DetailHandle:
 class _ConversationHandle:
     plan: AnalyticsQueryPlan
     updated_at: float
+
+
+@dataclass(frozen=True)
+class _BusinessAccess:
+    role: str
+    actor_id: str | None
+    authorization_revision: int | None
+
+
+def _resolve_business_access(
+    *,
+    actor: AuthorizationContext | None,
+    role: str | None,
+) -> _BusinessAccess:
+    if actor is not None and role is not None:
+        raise ValueError("business access accepts actor or role, not both")
+    if actor is not None:
+        policy = LEGACY_AUTHORIZATION_POLICY.analytics_data_policy(actor)
+        if policy is AnalyticsDataPolicy.FULL:
+            resolved_role = LEGACY_AUTHORIZATION_POLICY.legacy_role(actor)
+        elif policy is AnalyticsDataPolicy.SUMMARY:
+            resolved_role = "viewer"
+        else:
+            resolved_role = "denied"
+        return _BusinessAccess(
+            role=resolved_role,
+            actor_id=actor.actor_id,
+            authorization_revision=actor.authorization_revision,
+        )
+    normalized_role = str(role or "").strip()
+    if not normalized_role:
+        raise ValueError("business access requires a server authorization context")
+    return _BusinessAccess(
+        role=normalized_role,
+        actor_id=None,
+        authorization_revision=None,
+    )
 
 
 class BusinessCapabilityRouter:
@@ -267,7 +312,7 @@ class BusinessService:
         self._source_semaphore = threading.BoundedSemaphore(self._query_budget.source_concurrency)
         self._source_version = file_source_version(self._database_path)
         self._detail_handles: OrderedDict[str, _DetailHandle] = OrderedDict()
-        self._conversation_contexts: OrderedDict[tuple[str, str, str], _ConversationHandle] = (
+        self._conversation_contexts: OrderedDict[tuple[str, str, str, str], _ConversationHandle] = (
             OrderedDict()
         )
         config = (
@@ -282,7 +327,14 @@ class BusinessService:
             ),
         )
 
-    def capabilities(self, *, role: str) -> AnalyticsCapabilitiesResponse:
+    def capabilities(
+        self,
+        *,
+        actor: AuthorizationContext | None = None,
+        role: str | None = None,
+    ) -> AnalyticsCapabilitiesResponse:
+        access = _resolve_business_access(actor=actor, role=role)
+        role = access.role
         metrics = (
             ["order_count"]
             if role == "viewer"
@@ -329,7 +381,7 @@ class BusinessService:
         self,
         request: ChatRequest,
         *,
-        role: str = "system",
+        role: str,
         context_packet: Any | None = None,
         request_id: str | None = None,
         capability_result_observer: Callable[[str, Any, int], None] | None = None,
@@ -408,9 +460,12 @@ class BusinessService:
         self,
         request: BusinessAnalyticsRequest,
         *,
-        role: str,
+        actor: AuthorizationContext | None = None,
+        role: str | None = None,
         request_id: str | None = None,
     ) -> BusinessAnalyticsResponse:
+        access = _resolve_business_access(actor=actor, role=role)
+        role = access.role
         audit_request_id = request_id or str(uuid.uuid4())
         workspace_trace_id = str(request.routing_trace_id) if request.routing_trace_id else None
         started = time.monotonic()
@@ -423,7 +478,8 @@ class BusinessService:
                 source=self._source,
                 trace_id=audit_request_id,
             )
-        context_key = (request.session_id, role, self._source_version)
+        actor_scope = access.actor_id or f"legacy-role:{role}"
+        context_key = (actor_scope, request.session_id, role, self._source_version)
         previous = self._active_context(context_key)
         if decision.plan is None and decision.reason in {
             "missing_year",
@@ -521,6 +577,8 @@ class BusinessService:
             detail = self._register_detail(
                 permitted_plan,
                 role=role,
+                actor_id=access.actor_id,
+                authorization_revision=access.authorization_revision,
                 query=query,
                 rows=rows,
                 data_as_of=result.data_as_of,
@@ -637,7 +695,7 @@ class BusinessService:
 
     def _active_context(
         self,
-        key: tuple[str, str, str],
+        key: tuple[str, str, str, str],
     ) -> _ConversationHandle | None:
         handle = self._conversation_contexts.get(key)
         if handle is None:
@@ -685,7 +743,7 @@ class BusinessService:
 
     def _remember_context(
         self,
-        key: tuple[str, str, str],
+        key: tuple[str, str, str, str],
         plan: AnalyticsQueryPlan,
     ) -> None:
         self._conversation_contexts[key] = _ConversationHandle(
@@ -700,13 +758,16 @@ class BusinessService:
         self,
         detail_id: str,
         *,
-        role: str,
+        actor: AuthorizationContext | None = None,
+        role: str | None = None,
         offset: int = 0,
         limit: int = 50,
         request_id: str | None = None,
     ) -> AnalysisDetailPage:
         """Read an immutable, role-bound projection; never reinterpret client filters."""
 
+        access = _resolve_business_access(actor=actor, role=role)
+        role = access.role
         started = time.monotonic()
         handle = self._detail_handles.get(detail_id)
         if handle is None:
@@ -734,6 +795,37 @@ class BusinessService:
                 "detail handle belongs to a different role",
                 denied_fields=handle.summary.columns,
             )
+        if handle.actor_id is not None and handle.actor_id != access.actor_id:
+            self._record_detail_audit(
+                request_id=request_id,
+                detail_id=detail_id,
+                role=role,
+                outcome="denied",
+                reason="detail_actor_mismatch",
+                row_count=0,
+                started=started,
+            )
+            raise AnalyticsAccessDenied(
+                "detail handle belongs to a different actor",
+                denied_fields=handle.summary.columns,
+            )
+        if (
+            handle.authorization_revision is not None
+            and handle.authorization_revision != access.authorization_revision
+        ):
+            self._record_detail_audit(
+                request_id=request_id,
+                detail_id=detail_id,
+                role=role,
+                outcome="denied",
+                reason="detail_authorization_revision_changed",
+                row_count=0,
+                started=started,
+            )
+            raise AnalyticsAccessDenied(
+                "detail handle authorization has changed",
+                denied_fields=handle.summary.columns,
+            )
 
         bounded_limit = min(max(limit, 1), 100)
         bounded_offset = max(offset, 0)
@@ -758,14 +850,30 @@ class BusinessService:
         self,
         detail_id: str,
         *,
-        role: str,
+        actor: AuthorizationContext | None = None,
+        role: str | None = None,
     ) -> FrozenAnalysisPayload:
+        access = _resolve_business_access(actor=actor, role=role)
+        role = access.role
         handle = self._detail_handles.get(detail_id)
         if handle is None:
             raise KeyError(detail_id)
         if handle.role != role:
             raise AnalyticsAccessDenied(
                 "detail handle belongs to a different role",
+                denied_fields=handle.summary.columns,
+            )
+        if handle.actor_id is not None and handle.actor_id != access.actor_id:
+            raise AnalyticsAccessDenied(
+                "detail handle belongs to a different actor",
+                denied_fields=handle.summary.columns,
+            )
+        if (
+            handle.authorization_revision is not None
+            and handle.authorization_revision != access.authorization_revision
+        ):
+            raise AnalyticsAccessDenied(
+                "detail handle authorization has changed",
                 denied_fields=handle.summary.columns,
             )
         detail = AnalysisDetailPage(
@@ -910,6 +1018,8 @@ class BusinessService:
         plan,
         *,
         role: str,
+        actor_id: str | None,
+        authorization_revision: int | None,
         query: SqlQuery,
         rows: list[list[Any]],
         data_as_of: datetime,
@@ -952,6 +1062,8 @@ class BusinessService:
         self._detail_handles[detail_id] = _DetailHandle(
             summary=summary,
             role=role,
+            actor_id=actor_id,
+            authorization_revision=authorization_revision,
             rows=tuple(tuple(row) for row in projection.rows),
             plan=plan.model_copy(deep=True),
             result=result.model_copy(deep=True),

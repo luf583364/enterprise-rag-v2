@@ -32,6 +32,8 @@ export const ANALYTICS_V2_BLOCK_KINDS = [
   "chart",
   "limitations",
   "citations",
+  "artifact",
+  "actions",
 ] as const;
 
 export type DeliveryBlockKind = (typeof DELIVERY_BLOCK_KINDS)[number];
@@ -56,8 +58,7 @@ export function isDeliveryBlockKind(value: unknown): value is DeliveryBlockKind 
 
 export function isAnalyticsV2BlockKind(value: unknown): value is AnalyticsV2BlockKind {
   return (
-    typeof value === "string" &&
-    ANALYTICS_V2_BLOCK_KINDS.includes(value as AnalyticsV2BlockKind)
+    typeof value === "string" && ANALYTICS_V2_BLOCK_KINDS.includes(value as AnalyticsV2BlockKind)
   );
 }
 

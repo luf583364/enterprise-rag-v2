@@ -68,6 +68,9 @@ class KnowledgeBaseGovernanceStore(Protocol):
         subject_id: str,
         status: GrantStatus,
         actor_id: str,
+        valid_from: datetime | None = None,
+        valid_until: datetime | None = None,
+        grant_reason: str | None = None,
     ) -> KnowledgeBaseAccessGrant: ...
 
     def set_grant_status(

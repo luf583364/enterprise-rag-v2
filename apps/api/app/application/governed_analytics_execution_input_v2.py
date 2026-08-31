@@ -88,7 +88,10 @@ class _GovernedAnalyticsExecutionInputPayloadV2(ContractModel):
             raise ValueError("Execution input RoutePlan ref must use the approved schema")
         if spec.data_profile_refs != (profile.to_ref(),):
             raise ValueError("Execution input DataProfile does not match QuerySpecV2")
-        if spec.source_binding_refs != (binding.to_ref(),) or binding.profile_ref != profile.to_ref():
+        if (
+            spec.source_binding_refs != (binding.to_ref(),)
+            or binding.profile_ref != profile.to_ref()
+        ):
             raise ValueError("Execution input SourceBinding lineage mismatch")
         if spec.data_quality_gate_ref != gate.to_ref():
             raise ValueError("Execution input data quality gate mismatch")
@@ -130,8 +133,7 @@ class _GovernedAnalyticsExecutionInputPayloadV2(ContractModel):
         if (
             self.runtime_lineage.runtime_data_profile_refs != (profile.to_ref(),)
             or self.runtime_lineage.source_binding_versions != (binding.binding_version,)
-            or self.runtime_lineage.capability_registry_version
-            != grant.capability_registry_version
+            or self.runtime_lineage.capability_registry_version != grant.capability_registry_version
         ):
             raise ValueError("runtime lineage does not match resolved grant and data artifacts")
         if (

@@ -74,7 +74,9 @@ def reconcile_stale_ingestion_jobs(
             kb_id=job.kb_id,
             default_collection=default_collection,
         )
-        active_chunk_count = len(vector_store.list_by_file(active_collection, job.file_id))
+        active_chunk_count = len(
+            vector_store.list_by_file(active_collection, job.file_id, kb_id=job.kb_id)
+        )
         if active_chunk_count <= 0:
             continue
 

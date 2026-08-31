@@ -258,7 +258,9 @@ def test_inactive_department_remains_visible_but_is_not_effective_for_session() 
         _login_admin(client)
         admin_users = client.get("/api/admin/users")
         assert admin_users.status_code == 200
-        listed = next(item for item in admin_users.json() if item["user_id"] == user.user_id)
+        listed = next(
+            item for item in admin_users.json()["items"] if item["user_id"] == user.user_id
+        )
         assert listed["primary_department_id"] == department["department_id"]
         assert listed["primary_department"]["status"] == "INACTIVE"
     finally:
@@ -283,5 +285,52 @@ def test_deployment_api_key_cannot_manage_departments_or_memberships() -> None:
         )
         assert assign.status_code == 401
         assert departments.store.list_departments() == ()
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_admin_manages_secondary_membership_without_claiming_resource_access() -> None:
+    identities, departments = _stack()
+    admin = identities.login("admin", "Admin-password-2026").principal
+    user = identities.create_user(
+        actor=admin,
+        username="cross-functional-user",
+        display_name="Cross functional user",
+        password="Analyst-password-2026",
+        role=UserRole.ANALYST,
+    )
+    client = _client(identities, departments)
+    try:
+        _login_admin(client)
+        department = client.post(
+            "/api/admin/departments",
+            json={"department_code": "FIN", "display_name": "Finance"},
+        ).json()
+        created = client.post(
+            f"/api/admin/users/{user.user_id}/memberships",
+            json={
+                "department_id": department["department_id"],
+                "membership_type": "SECONDARY",
+                "access_enabled": True,
+                "assign_reason": "Cross-functional work",
+            },
+        )
+        assert created.status_code == 201
+        payload = created.json()
+        assert payload["membership_type"] == "SECONDARY"
+        assert payload["is_primary"] is False
+        assert payload["access_enabled"] is True
+        assert payload["department"]["department_id"] == department["department_id"]
+
+        listed = client.get(f"/api/admin/users/{user.user_id}/memberships")
+        assert listed.status_code == 200
+        assert [item["membership_id"] for item in listed.json()] == [payload["membership_id"]]
+
+        updated = client.patch(
+            f"/api/admin/users/{user.user_id}/memberships/{payload['membership_id']}",
+            json={"expected_revision": payload["revision"], "status": "INACTIVE", "assign_reason": "Project ended"},
+        )
+        assert updated.status_code == 200
+        assert updated.json()["status"] == "INACTIVE"
     finally:
         app.dependency_overrides.clear()

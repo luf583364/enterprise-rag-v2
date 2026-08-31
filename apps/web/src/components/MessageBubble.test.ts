@@ -27,11 +27,16 @@ describe("MessageBubble retrieval activity", () => {
     );
     expect(source).toContain('v-if="message.answerView"');
     expect(source).toContain(':view-model="message.answerView"');
+    expect(source).toContain("previewCitationSource: [payload: { citation: CitationItem | null; message: ChatMessage }]");
+    expect(source).toContain("@preview-source=\"emit('previewCitationSource', { citation: $event, message })\"");
+    expect(source).toContain('name="stream-block"');
+    expect(source).toContain('text.split(/\\n{2,}/)');
+    expect(source).toContain("opacity 160ms ease-out");
     expect(source).toContain(
       ':progressive="message.table.presentation?.progressive_reveal ?? false"',
     );
     expect(source).toContain(
-      ':row-batch-size="message.table.presentation?.row_batch_size ?? 1"',
+      ':row-batch-size="message.table.presentation?.row_batch_size ?? 4"',
     );
   });
 });

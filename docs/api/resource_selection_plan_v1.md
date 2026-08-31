@@ -75,9 +75,12 @@ QueryEnvelope（查询信封）
 
 ## ResourceDescriptor（资源描述符）
 
-`ResourceDescriptor` 只能包含可安全用于答案链路的资源目录元数据：
+`ResourceDescriptor v2` 只能包含可安全用于答案链路的资源目录元数据：
 
 - `resource_id`、`source_id`；
+- `capability_ids`：来源能力投影（如 `knowledge_text_search`、
+  `structured_file_lookup`、`governed_database_lookup`），由服务端注册表和
+  已发布索引共同决定，模型和客户端不能填写或扩大；
 - `name`、`description`；
 - `business_domains`、`entity_types`、`routing_terms`；
 - `retrieval_capabilities`、`priority`；

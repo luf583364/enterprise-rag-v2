@@ -57,4 +57,3 @@ def downgrade() -> None:
     inspector = sa.inspect(op.get_bind())
     if "analysis_shadow_comparisons" in inspector.get_table_names():
         op.drop_table("analysis_shadow_comparisons")
-

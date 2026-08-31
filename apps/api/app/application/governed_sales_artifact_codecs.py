@@ -109,9 +109,7 @@ ANALYSIS_DIRECTIVE_DECISION_ARTIFACT_KIND = ANALYSIS_DIRECTIVE_DECISION_V2_SCHEM
 ANALYSIS_DIRECTIVE_ARTIFACT_KIND = ANALYSIS_DIRECTIVE_V2_SCHEMA_VERSION
 EXECUTION_PLAN_ARTIFACT_KIND = EXECUTION_PLAN_V1_SCHEMA_VERSION
 EXECUTION_INPUT_ARTIFACT_KIND = GOVERNED_MONTHLY_SALES_EXECUTION_INPUT_V1_SCHEMA_VERSION
-ANALYTICS_EXECUTION_INPUT_ARTIFACT_KIND = (
-    GOVERNED_ANALYTICS_EXECUTION_INPUT_V2_SCHEMA_VERSION
-)
+ANALYTICS_EXECUTION_INPUT_ARTIFACT_KIND = GOVERNED_ANALYTICS_EXECUTION_INPUT_V2_SCHEMA_VERSION
 EXECUTION_CONTROL_CONTEXT_ARTIFACT_KIND = EXECUTION_CONTROL_CONTEXT_V2_SCHEMA_VERSION
 PERSISTED_DELIVERY_RECEIPT_ARTIFACT_KIND = PERSISTED_DELIVERY_RECEIPT_V1_SCHEMA_VERSION
 DELIVERY_EMISSION_ARTIFACT_KIND = DELIVERY_EMISSION_V1_SCHEMA_VERSION
@@ -181,9 +179,7 @@ def governed_analytics_artifact_codecs() -> tuple[VersionedModelArtifactCodec, .
             ref_type=VersionedArtifactRefV1,
             ref_builder=lambda value, _access: _base_ref(value.to_ref()),
             producer_stages=_EXECUTION_ONLY,
-            consumer_stages=frozenset(
-                {"execution", "evidence", "analysis", "delivery"}
-            ),
+            consumer_stages=frozenset({"execution", "evidence", "analysis", "delivery"}),
         ),
         VersionedModelArtifactCodec(
             artifact_kind=EXECUTION_PLAN_ARTIFACT_KIND,
@@ -370,8 +366,7 @@ def _query_envelope_ref(
         # Routing resolves it to the grant/request workspace before this
         # artifact is admitted. Explicit client workspaces must still match.
         or (
-            value.workspace_preference != "auto"
-            and value.workspace_preference != request.workspace
+            value.workspace_preference != "auto" and value.workspace_preference != request.workspace
         )
     ):
         raise ArtifactAccessDenied("QueryEnvelope authority binding mismatch")
@@ -403,9 +398,7 @@ def _context_packet_ref(
         # versioned Artifact refs are one-based. The request keeps the exact
         # store revision; only the immutable ContextPacket artifact revision is
         # normalized to its first published revision.
-        revision=context_packet_artifact_revision(
-            access.request_ref.context_packet_revision
-        ),
+        revision=context_packet_artifact_revision(access.request_ref.context_packet_revision),
         value=value,
     )
 

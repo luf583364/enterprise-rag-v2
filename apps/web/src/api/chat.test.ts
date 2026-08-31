@@ -79,4 +79,38 @@ describe("chat api", () => {
       clarification: { pending_route_state_id: "pending-2" },
     });
   });
+
+  it("posts only the ordinary-chat payload", async () => {
+    const fetchMock = vi.fn(async () =>
+      new Response(
+        JSON.stringify({
+          answer: "ok",
+          table: null,
+          route: "knowledge",
+          citations: [],
+          request_id: "r3",
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      ),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    await postChat({
+      message: "hello",
+      session_id: "s1",
+      // Simulate a stale untyped caller: these fields must not cross the wire.
+      kb_id: "kb-1",
+      resource_ids: ["kb-2"],
+      resource_scope_mode: "scoped",
+      collection_name: "legacy-collection",
+    } as unknown as Parameters<typeof postChat>[0]);
+
+    const [, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    const body = JSON.parse(String(init.body)) as Record<string, unknown>;
+    expect(body).toMatchObject({ message: "hello", session_id: "s1", stream: false });
+    expect(body).not.toHaveProperty("kb_id");
+    expect(body).not.toHaveProperty("resource_ids");
+    expect(body).not.toHaveProperty("resource_scope_mode");
+    expect(body).not.toHaveProperty("collection_name");
+  });
 });

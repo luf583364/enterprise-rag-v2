@@ -2,11 +2,13 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
   createReportExport,
+  createReportExportById,
   downloadReportExport,
   getReportPreview,
   getReportPreviewHtml,
   getReportExportStatus,
   listReportSnapshots,
+  listReportSnapshotsWithIntegrity,
   type ReportExportArtifact,
   type ReportSnapshotSummary,
 } from "./reportExport";
@@ -23,9 +25,9 @@ describe("report snapshot export api", () => {
       .mockResolvedValueOnce(jsonResponse(artifact));
     vi.stubGlobal("fetch", fetchMock);
 
-    const reports = await listReportSnapshots({ headers: { "X-API-Key": "secret" } });
+    const reports = await listReportSnapshots({ headers: { Authorization: "session" } });
     const created = await createReportExport(reports[0], "xlsx", {
-      headers: { "X-API-Key": "secret" },
+      headers: { Authorization: "session" },
     });
 
     expect(created.artifact_id).toBe("artifact-1");
@@ -36,6 +38,60 @@ describe("report snapshot export api", () => {
       role: "system",
       created_by: "owner",
     });
+  });
+
+  it("returns the protected integrity count without changing the report array", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () =>
+        jsonResponse([report], { "X-Report-Integrity-Failure-Count": "2" }),
+      ),
+    );
+
+    const result = await listReportSnapshotsWithIntegrity();
+
+    expect(result.reports).toEqual([report]);
+    expect(result.integrityFailureCount).toBe(2);
+  });
+
+  it("renders the safe integrity message from a structured 409", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () =>
+        new Response(
+          JSON.stringify({
+            detail: {
+              code: "REPORT_SNAPSHOT_INTEGRITY_FAILED",
+              message: "报告完整性校验失败，当前不可查看或导出",
+            },
+          }),
+          { status: 409, headers: { "Content-Type": "application/json" } },
+        ),
+      ),
+    );
+
+    await expect(createReportExportById(report.report_id, "csv")).rejects.toThrow(
+      "报告完整性校验失败，当前不可查看或导出",
+    );
+  });
+
+  it("exports a report artifact directly from a chat delivery action", async () => {
+    const fetchMock = vi.fn().mockResolvedValueOnce(jsonResponse(artifact));
+    vi.stubGlobal("fetch", fetchMock);
+
+    const created = await createReportExportById(report.report_id, "csv", {
+      headers: { Authorization: "session" },
+    });
+
+    expect(created.artifact_id).toBe("artifact-1");
+    expect(fetchMock).toHaveBeenCalledWith(
+      "/api/reports/report-%E4%B8%AD%E6%96%87/export",
+      expect.objectContaining({
+        method: "POST",
+        headers: expect.objectContaining({ Authorization: "session" }),
+        body: JSON.stringify({ format: "csv" }),
+      }),
+    );
   });
 
   it("downloads the generated artifact and triggers the browser save action", async () => {
@@ -181,9 +237,9 @@ const preview = {
   limitations: [],
 };
 
-function jsonResponse(value: unknown): Response {
+function jsonResponse(value: unknown, headers: Record<string, string> = {}): Response {
   return new Response(JSON.stringify(value), {
     status: 200,
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", ...headers },
   });
 }

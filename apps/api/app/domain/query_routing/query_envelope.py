@@ -89,7 +89,12 @@ class RequestContext(ContractModel):
 
 class ActorContext(ContractModel):
     actor_id: ContractId
+    # Compatibility/replay projection only.  It is never a permission source;
+    # formal authorization is bound by ``authorization_revision`` and resolved
+    # from RoleAssignment/RoleCapability persistence at security boundaries.
     role: NonEmptyStr
+    authorization_revision: int = Field(default=0, ge=0)
+    formal_role_keys: tuple[ContractId, ...] = Field(default_factory=tuple, max_length=32)
     department: NonEmptyStr | None = None
     primary_department_id: ContractId | None = None
     auth_session_id: ContractId

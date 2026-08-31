@@ -6,14 +6,17 @@ from types import SimpleNamespace
 
 from fastapi.testclient import TestClient
 
-from app.api.auth import resolve_role
+from app.api.chat import require_business_analytics
 from app.application.business_service import (
     BusinessAnalyticsRequest,
     BusinessService,
 )
+from app.application.effective_capability_service import AuthorizationContext
 from app.application.container import get_container
 from app.core.flags import require_flag
 from app.domain.analytics.narrative import CAUSAL_BOUNDARY_MESSAGE, SECTION_LABELS
+from app.domain.authorization.capabilities import BUSINESS_ANALYTICS_CAPABILITY
+from app.domain.identity.models import UserStatus
 from app.domain.observability.models import AuditRecord
 from app.main import create_app
 from app.schemas.chat import ChatRequest
@@ -39,6 +42,17 @@ def _service(tmp_path: Path, *, sink: _AuditSink | None = None) -> BusinessServi
     database_path = tmp_path / "sales_smoke.db"
     seed_sales_smoke_db(database_path)
     return BusinessService(database_path=database_path, observability_sink=sink)
+
+
+def _actor() -> AuthorizationContext:
+    return AuthorizationContext(
+        actor_id="admin-1",
+        actor_username="admin-1",
+        user_status=UserStatus.ACTIVE,
+        role_keys=("admin",),
+        capability_keys=frozenset({BUSINESS_ANALYTICS_CAPABILITY}),
+        authorization_revision=7,
+    )
 
 
 def test_role_policy_changes_returned_fields_and_denied_access_is_audited(tmp_path: Path):
@@ -111,7 +125,7 @@ def test_business_analytics_route_returns_decimal_strings_and_fixed_sections(
     service = _service(tmp_path)
     app = create_app()
     app.dependency_overrides[get_container] = lambda: SimpleNamespace(business_service=service)
-    app.dependency_overrides[resolve_role] = lambda: "admin"
+    app.dependency_overrides[require_business_analytics] = _actor
     app.dependency_overrides[require_flag("chat_api")] = lambda: None
 
     with TestClient(app) as client:

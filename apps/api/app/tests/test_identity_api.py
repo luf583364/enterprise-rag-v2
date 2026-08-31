@@ -116,11 +116,15 @@ def test_admin_user_crud_is_persistent_and_password_reset_revokes_target_session
 
         users = client.get("/api/admin/users")
         assert users.status_code == 200
-        assert {item["username"] for item in users.json()} == {"admin", "analyst"}
+        assert {item["username"] for item in users.json()["items"]} == {"admin", "analyst"}
 
-        deleted = client.delete(f"/api/admin/users/{user_id}")
-        assert deleted.status_code == 200
-        assert deleted.json()["is_active"] is False
+        deactivated = client.post(
+            f"/api/admin/users/{user_id}/deactivate",
+            json={"reason": "测试停用"},
+        )
+        assert deactivated.status_code == 200
+        assert deactivated.json()["status"] == "DISABLED"
+        assert deactivated.json()["is_active"] is False
     finally:
         app.dependency_overrides.clear()
 
@@ -438,8 +442,8 @@ def test_activity_records_login_and_never_stores_the_password():
         )
         entries = client.get("/api/auth/me/activity").json()
 
-        assert len(entries) == 1
-        assert entries[0]["action"] == "login"
+        assert len(entries) == 2
+        assert [item["action"] for item in entries] == ["login", "USER_ROLE_ASSIGNED"]
         assert entries[0]["outcome"] == "ok"
         assert entries[0]["module"] == "用户认证"
         assert "Admin-password-2026" not in str(entries)
@@ -515,7 +519,7 @@ def test_activity_is_scoped_to_the_signed_in_user():
         entries = client.get("/api/auth/me/activity").json()
 
         # Only the viewer's own login — never the admin's rename.
-        assert [item["action"] for item in entries] == ["login"]
+        assert [item["action"] for item in entries] == ["login", "USER_ROLE_ASSIGNED"]
     finally:
         app.dependency_overrides.clear()
 

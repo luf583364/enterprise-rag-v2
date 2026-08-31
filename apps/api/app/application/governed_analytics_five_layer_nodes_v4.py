@@ -71,7 +71,10 @@ class GovernedAnalyticsExecutionNodeV4:
     ) -> AgentRunStatePatchV4:
         if state.lifecycle == "route_ready":
             plan, execution_input, control = _execution_closure(state, artifacts)
-            if plan != control.plan or execution_input.query_spec.query_id not in LF_ACCEPTANCE_QUERY_IDS:
+            if (
+                plan != control.plan
+                or execution_input.query_spec.query_id not in LF_ACCEPTANCE_QUERY_IDS
+            ):
                 raise ValueError("V4 Execution checkpoint does not close one fixed LF query")
             return AgentRunStatePatchV4(
                 agent_run_id=state.agent_run_id,
@@ -189,7 +192,9 @@ class GovernedAnalyticsEvidenceNodeV4:
             )
         if state.lifecycle != "evidence_processing":
             raise ValueError("governed analytics Evidence requires execution_ready")
-        plan = _resolve(artifacts, state.execution_plan_ref, EXECUTION_PLAN_ARTIFACT_KIND, ExecutionPlan)
+        plan = _resolve(
+            artifacts, state.execution_plan_ref, EXECUTION_PLAN_ARTIFACT_KIND, ExecutionPlan
+        )
         execution_input = _resolve(
             artifacts,
             state.execution_input_ref,
@@ -219,7 +224,9 @@ class GovernedAnalyticsEvidenceNodeV4:
             coordinated_at=coordinated_at,
         )
         if result.sufficiency_decision.outcome not in {"sufficient", "stop_with_limitations"}:
-            return _terminal(state, self.node_id, "EVIDENCE_BOUNDED_DELTA_UNAVAILABLE", coordinated_at)
+            return _terminal(
+                state, self.node_id, "EVIDENCE_BOUNDED_DELTA_UNAVAILABLE", coordinated_at
+            )
         bundle_ref = artifacts.put(EVIDENCE_BUNDLE_ARTIFACT_KIND, result.evidence_bundle)
         catalog_ref = artifacts.put(CITATION_CATALOG_ARTIFACT_KIND, result.citation_catalog)
         input_ref = artifacts.put(ANALYSIS_INPUT_ARTIFACT_KIND, result.analysis_input)
@@ -319,8 +326,7 @@ class GovernedAnalyticsDeliveryNodeV4:
         *,
         coordinator: GovernedSalesDeliveryCoordinator,
         delivery_request: DeliveryRequestV1 | None = None,
-        delivery_request_factory: Callable[[AgentRunStateV4], DeliveryRequestV1]
-        | None = None,
+        delivery_request_factory: Callable[[AgentRunStateV4], DeliveryRequestV1] | None = None,
     ) -> None:
         if (delivery_request is None) == (delivery_request_factory is None):
             raise ValueError("Delivery node requires exactly one request source")
@@ -355,13 +361,22 @@ class GovernedAnalyticsDeliveryNodeV4:
         if state.lifecycle != "delivery_planning":
             raise ValueError("governed analytics Delivery requires Analysis-ready state")
         output = _resolve(
-            artifacts, state.analysis_output_ref, ANALYSIS_OUTPUT_ARTIFACT_KIND, AnalysisOutputEnvelopeV2
+            artifacts,
+            state.analysis_output_ref,
+            ANALYSIS_OUTPUT_ARTIFACT_KIND,
+            AnalysisOutputEnvelopeV2,
         )
         catalog = _resolve(
-            artifacts, state.citation_catalog_ref, CITATION_CATALOG_ARTIFACT_KIND, EvidenceCitationCatalogV2
+            artifacts,
+            state.citation_catalog_ref,
+            CITATION_CATALOG_ARTIFACT_KIND,
+            EvidenceCitationCatalogV2,
         )
         directive = _resolve(
-            artifacts, state.analysis_directive_ref, ANALYSIS_DIRECTIVE_ARTIFACT_KIND, AnalysisDirectiveV2
+            artifacts,
+            state.analysis_directive_ref,
+            ANALYSIS_DIRECTIVE_ARTIFACT_KIND,
+            AnalysisDirectiveV2,
         )
         frozen_at = max(state.updated_at, output.produced_at, delivery_request.requested_at)
         result, answer, report = self._coordinator.deliver(
@@ -408,7 +423,9 @@ class GovernedAnalyticsDeliveryNodeV4:
 
 
 def _execution_closure(state, artifacts):
-    plan = _resolve(artifacts, state.execution_plan_ref, EXECUTION_PLAN_ARTIFACT_KIND, ExecutionPlan)
+    plan = _resolve(
+        artifacts, state.execution_plan_ref, EXECUTION_PLAN_ARTIFACT_KIND, ExecutionPlan
+    )
     execution_input = _resolve(
         artifacts,
         state.execution_input_ref,
@@ -427,8 +444,7 @@ def _execution_closure(state, artifacts):
         or execution_input.scope_grant.to_execution_ref() != state.scope_grant_ref
         or execution_input.query_envelope_ref != state.query_envelope_ref
         or execution_input.route_plan_ref != state.route_plan_ref
-        or _base_ref(execution_input.analysis_directive.to_ref())
-        != state.analysis_directive_ref
+        or _base_ref(execution_input.analysis_directive.to_ref()) != state.analysis_directive_ref
     ):
         raise ValueError("V4 Execution artifacts do not share one exact closure")
     return plan, execution_input, control

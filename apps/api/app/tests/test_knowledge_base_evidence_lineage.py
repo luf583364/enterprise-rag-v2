@@ -880,22 +880,22 @@ class _VectorStore(VectorStore):
     def upsert(self, collection, records):
         raise NotImplementedError
 
-    def replace_by_file(self, collection, file_id, records):
+    def replace_by_file(self, collection, file_id, records, *, kb_id=None):
         raise NotImplementedError
 
-    def delete_by_file(self, collection, file_id):
+    def delete_by_file(self, collection, file_id, *, kb_id=None):
         raise NotImplementedError
 
-    def update_file_name(self, collection, file_id, file_name):
+    def update_file_name(self, collection, file_id, file_name, *, kb_id=None):
         raise NotImplementedError
 
-    def set_file_enabled(self, collection, file_id, enabled):
+    def set_file_enabled(self, collection, file_id, enabled, *, kb_id=None):
         raise NotImplementedError
 
     def count(self, collection):
         return len(self._records)
 
-    def list_by_file(self, collection, file_id):
+    def list_by_file(self, collection, file_id, *, kb_id=None):
         return []
 
     def inspect_collection(self, collection):

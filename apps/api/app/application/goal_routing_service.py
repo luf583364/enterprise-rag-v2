@@ -16,9 +16,14 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from app.application.authorized_scope_service import AuthorizedScopeService
+from app.application.resource_authorization_runtime_service import (
+    ResourceAuthorizationRuntimeService,
+    RuntimeResourceAuthorizationUnavailable,
+)
 from app.application.lf_analytics_request import (
     LfAnalyticsRequestRejected,
     select_lf_analytics_request,
+    select_lf_fixed_sales_monthly_report,
 )
 from app.application.lf_runtime_closure import lf_runtime_versions_for_query
 from app.domain.agent_run.models import ContextPacket
@@ -38,6 +43,9 @@ from app.domain.agent_run.understanding import (
 from app.domain.db.slots import extract_slots
 from app.domain.observability.lineage import LineageProjection, TraceLineageRecorder
 from app.domain.query_routing.goal_registry import GoalDefinition, GoalRegistry
+from app.domain.query_routing.goal_adjudication import (
+    adjudicate_business_identifier_candidate,
+)
 from app.domain.query_routing.hashing import canonical_sha256
 from app.domain.query_routing.query_envelope import QueryEnvelope, RequestedResources
 from app.domain.query_routing.intent_taxonomy import mapped_goal_types
@@ -150,6 +158,7 @@ class GoalRoutingService:
         grant_id_factory: Callable[[], str],
         routing_preference_policy: RoutingPreferencePolicy | None = None,
         scope_registry_provider: ScopeRegistryProvider | None = None,
+        resource_authorization_runtime: ResourceAuthorizationRuntimeService | None = None,
     ) -> None:
         self._goal_registry = goal_registry
         self._agent_registry = agent_registry
@@ -163,12 +172,14 @@ class GoalRoutingService:
         self._clock = clock
         self._grant_id_factory = grant_id_factory
         self._routing_preference_policy = routing_preference_policy or SelectionAwareRoutingPolicy()
+        self._resource_authorization_runtime = resource_authorization_runtime
 
     def _registry_for_envelope(self, envelope: QueryEnvelope) -> AgentRunRegistry:
         context = ScopeRegistryContext(
             actor_id=envelope.actor_context.actor_id,
             role=envelope.actor_context.role,
             workspace_preference=envelope.workspace_preference,
+            authorization_revision=envelope.actor_context.authorization_revision,
             auth_session_id=envelope.actor_context.auth_session_id,
             identity_version=envelope.actor_context.identity_version,
             primary_department_id=envelope.actor_context.primary_department_id,
@@ -213,6 +224,7 @@ class GoalRoutingService:
                 handling_action="unsupported",
                 reason_codes=(exc.code,),
             )
+        fixed_sales_report = select_lf_fixed_sales_monthly_report(packet.effective_query)
         candidate = self._understanding.understand(packet)
         if lf_selection is not None:
             candidate = _fallback_candidate(
@@ -221,6 +233,8 @@ class GoalRoutingService:
                 query=packet.effective_query,
                 workspace="business",
             )
+        elif fixed_sales_report is not None:
+            candidate = _fixed_sales_monthly_candidate(packet.effective_query)
         mapping_origin: Literal["explicit_candidate", "taxonomy"] = "explicit_candidate"
         fallback_reason: tuple[str, ...] = ()
         preference_reason = tuple(filter(None, (preference.reason_code,)))
@@ -234,7 +248,16 @@ class GoalRoutingService:
                     business_identifier=preference.business_identifier or "",
                     registry=self._goal_registry,
                 )
-                fallback_reason = (constraint_reason,)
+                adjudication = adjudicate_business_identifier_candidate(
+                    candidate,
+                    packet.effective_query,
+                    business_identifier_present=True,
+                )
+                candidate = adjudication.candidate
+                fallback_reason = (
+                    constraint_reason,
+                    *adjudication.reason_codes,
+                )
         elif preference.constraint == "knowledge" and _candidate_requests_business(
             candidate,
             self._goal_registry,
@@ -309,7 +332,13 @@ class GoalRoutingService:
             )
         source_binding_registry = _SourceBindingAdapter(
             registry,
-            source_id=(lf_selection.source_id if lf_selection is not None else None),
+            source_id=(
+                lf_selection.source_id
+                if lf_selection is not None
+                else fixed_sales_report.source_id
+                if fixed_sales_report is not None
+                else None
+            ),
         )
         entity_registry = (
             self._scope_registry_provider.entity_resolver(registry)
@@ -405,6 +434,7 @@ class GoalRoutingService:
             )
 
         goal_types = tuple(goal.goal_type for goal in goals)
+        goal_type_facts = tuple(dict.fromkeys(goal_types))
         direct_answer = goal_types == ("conversation.social_reply",)
         scope_intent = (
             _direct_answer_scope_intent(resolved)
@@ -429,23 +459,68 @@ class GoalRoutingService:
         lf_versions = (
             lf_runtime_versions_for_query(lf_selection.query_id)
             if lf_selection is not None
+            else lf_runtime_versions_for_query(fixed_sales_report.query_ids[0])
+            if fixed_sales_report is not None
             else (None, None)
         )
+        issued_at = self._clock()
         grant = AuthorizedScopeService(registry).authorize(
             envelope=envelope,
             goal_types=goal_types,
             resolved=resolved,
             grant_id=self._grant_id_factory(),
-            issued_at=self._clock(),
+            issued_at=issued_at,
             data_profile_version=lf_versions[0],
             source_binding_version=lf_versions[1],
         )
+        if self._resource_authorization_runtime is not None:
+            try:
+                runtime_authorization = self._resource_authorization_runtime.decorate(
+                    envelope=envelope,
+                    grant=grant,
+                    issued_at=issued_at,
+                )
+            except RuntimeResourceAuthorizationUnavailable as exc:
+                denied_grant = grant.model_copy(
+                    update={
+                        "authorized_goal_types": (),
+                        "authorized_capability_ids": (),
+                        "authorized_source_ids": (),
+                        "authorized_entity_ids": (),
+                        "knowledge_base_ids": (),
+                        "document_ids": (),
+                        "attachment_refs": (),
+                        "row_policy_refs": (),
+                        "field_policy_refs": (),
+                        "scope_outcome": "denied",
+                        "limitation_codes": (),
+                        "denied_reason_codes": (str(exc),),
+                    }
+                )
+                return GoalRoutingResult(
+                    status="reject",
+                    handling_action="reject",
+                    candidate=candidate,
+                    resolved=resolved,
+                    goals=goals,
+                    scope_intent=scope_intent,
+                    grant=denied_grant,
+                    reason_codes=(str(exc),),
+                )
+            grant = runtime_authorization.grant
         _record_grant(lineage, grant)
+        if self._resource_authorization_runtime is not None:
+            _record_shadow_authorization(
+                lineage,
+                grant=grant,
+                comparison=runtime_authorization.shadow_comparison,
+                error=runtime_authorization.shadow_error,
+            )
         compatibility = _execution_compatibility(goal_types)
         decision = decide_query_handling(
             candidate=candidate,
             goal_mapping=GoalMappingFacts(
-                goal_types=goal_types,
+                goal_types=goal_type_facts,
                 mapping_origin=mapping_origin,
                 all_registered=True,
                 dag_valid=True,
@@ -872,6 +947,53 @@ def _fallback_candidate(
     )
 
 
+def _fixed_sales_monthly_candidate(query: str) -> UnderstandingCandidate:
+    metric_goals = (
+        ("sales-order-count", "销售订单数"),
+        ("sales-amount-total", "销售总额"),
+        ("sales-actual-payable", "实际应付金额"),
+    )
+    goals = tuple(
+        GoalUnderstandingCandidate(
+            candidate_id=candidate_id,
+            ordinal=ordinal,
+            goal_type="business.descriptive_analysis",
+            objective=f"按固定销售月报口径计算{label}",
+            standalone_query=f"{query}；指标：{label}；按月趋势",
+            confidence=1.0,
+        )
+        for ordinal, (candidate_id, label) in enumerate(metric_goals, start=1)
+    )
+    dependency_ids = tuple(item.candidate_id for item in goals)
+    return UnderstandingCandidate(
+        workspace_candidate="business",
+        task_candidate="fixed_sales_monthly_report",
+        capability_candidates=[],
+        goal_candidates=(
+            *goals,
+            GoalUnderstandingCandidate(
+                candidate_id="sales-monthly-report",
+                ordinal=4,
+                goal_type="delivery.report_request",
+                objective="从三个已验证销售指标生成固定销售月报",
+                standalone_query=query,
+                depends_on_candidate_ids=dependency_ids,
+                confidence=1.0,
+            ),
+        ),
+        desired_output="report",
+        deliverable_spec=DeliverableSpec(
+            response_mode="analysis_and_report",
+            inline_components=["summary", "kpi", "chart", "limitations"],
+            report_mode="auto",
+            report_type="sales_monthly_v1",
+            report_detail="full",
+            export_formats=["pdf", "xlsx"],
+        ),
+        confidence=1.0,
+    )
+
+
 def _scope_intent(envelope: QueryEnvelope, resolved: ResolvedUnderstanding) -> ScopeIntent:
     requested = envelope.requested_resources
     explicitly_selected = bool(
@@ -1012,3 +1134,51 @@ def _record_grant(
             status="ok",
         ),
     )
+
+
+def _record_shadow_authorization(
+    lineage: TraceLineageRecorder | None,
+    *,
+    grant: AuthorizedScopeGrant,
+    comparison,
+    error: str | None,
+) -> None:
+    if lineage is None or grant.authorization_mode != "shadow":
+        return
+    if error is not None:
+        projection = LineageProjection(
+            schema="route_shadow_comparison",
+            hash=f"sha256:{grant.grant_hash}",
+            ref="authorization:shadow-error",
+            count=0,
+            authorization_mode="shadow",
+            authorization_revision=grant.authorization_revision,
+            v1_resource_count=len(grant.knowledge_base_ids),
+            difference_reason_codes="SHADOW_AUTHORIZATION_ERROR",
+            reason="SHADOW_AUTHORIZATION_ERROR",
+            status="ok",
+        )
+    else:
+        assert comparison is not None
+        differences = comparison.differences
+        same = sum(1 for item in differences if item.kind.value == "SAME")
+        v2_only = sum(1 for item in differences if item.kind.value == "V2_ONLY")
+        legacy_only = sum(1 for item in differences if item.kind.value == "LEGACY_ONLY")
+        reason_codes = ",".join(sorted({item.reason for item in differences}))
+        projection = LineageProjection(
+            schema="route_shadow_comparison",
+            hash=f"sha256:{grant.grant_hash}",
+            ref="authorization:shadow",
+            count=len(differences),
+            authorization_mode="shadow",
+            authorization_revision=grant.authorization_revision,
+            v1_resource_count=len(comparison.v1_knowledge_base_ids),
+            v2_resource_count=len(comparison.v2.knowledge_base_ids()),
+            same_count=same,
+            v2_only_count=v2_only,
+            legacy_only_count=legacy_only,
+            difference_reason_codes=reason_codes or "NONE",
+            reason="SHADOW_COMPARED",
+            status="ok",
+        )
+    lineage.record("route.shadow.compared", projection)

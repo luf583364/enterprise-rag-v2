@@ -8,7 +8,11 @@ from app.domain.agent_run.artifact_schema_versions import (
     GOVERNED_ANALYTICS_EXECUTION_INPUT_V2_SCHEMA_VERSION,
     GOVERNED_MONTHLY_SALES_EXECUTION_INPUT_V1_SCHEMA_VERSION,
 )
-from app.domain.agent_run.state_v4 import AgentRunStatePatchV4, AgentRunStateV4, apply_state_patch_v4
+from app.domain.agent_run.state_v4 import (
+    AgentRunStatePatchV4,
+    AgentRunStateV4,
+    apply_state_patch_v4,
+)
 from app.tests.test_agent_run_state_v3 import NOW, _next, _ref, _state
 
 

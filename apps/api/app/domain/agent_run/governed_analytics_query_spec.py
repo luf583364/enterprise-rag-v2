@@ -45,9 +45,7 @@ from app.domain.query_routing.query_envelope import ContractId, ContractModel, N
 
 GOVERNED_ANALYTICS_QUERY_SPEC_SCHEMA_VERSION = "governed-analytics-query-spec.v1"
 GOVERNED_ANALYTICS_QUERY_SPEC_V2_SCHEMA_VERSION = "governed-analytics-query-spec.v2"
-GOVERNED_ANALYTICS_QUERY_CATALOG_ENTRY_SCHEMA_VERSION = (
-    "governed-analytics-query-catalog-entry.v1"
-)
+GOVERNED_ANALYTICS_QUERY_CATALOG_ENTRY_SCHEMA_VERSION = "governed-analytics-query-catalog-entry.v1"
 
 RegistryId = Annotated[
     str,
@@ -470,13 +468,20 @@ class GovernedAnalyticsQuerySpecV2(_GovernedAnalyticsQuerySpecPayloadV2):
         )
         if tuple(item.metric_id for item in resolved_metric_refs) != catalog_item.metric_ids:
             raise ValueError("fixed catalog metrics do not match resolved definitions")
-        if tuple(item.dimension_id for item in resolved_dimension_refs) != catalog_item.dimension_ids:
+        if (
+            tuple(item.dimension_id for item in resolved_dimension_refs)
+            != catalog_item.dimension_ids
+        ):
             raise ValueError("fixed catalog dimensions do not match resolved definitions")
         if time_role_definition.time_role_id != catalog_item.time_role_id:
             raise ValueError("fixed catalog time role does not match resolved definition")
-        if tuple(
-            f"{item.status_policy_id}.{item.definition_version}" for item in resolved_status_refs
-        ) != catalog_item.status_policy_refs:
+        if (
+            tuple(
+                f"{item.status_policy_id}.{item.definition_version}"
+                for item in resolved_status_refs
+            )
+            != catalog_item.status_policy_refs
+        ):
             raise ValueError("fixed catalog status policies do not match resolved definitions")
         if tuple(item.logical_field_id for item in metric_definitions[0].dedupe_key_refs) != (
             catalog_item.dedupe_key_refs

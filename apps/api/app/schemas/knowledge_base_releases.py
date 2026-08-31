@@ -130,6 +130,8 @@ class FirstReleaseProfileBody(_Request):
 class PublishKnowledgeBaseBody(_Request):
     expected_active_release_id: str | None = Field(max_length=256)
     expected_row_version: int = Field(ge=0)
+    expected_content_version_id: str = Field(min_length=1, max_length=256)
+    expected_content_manifest_hash: str = Field(pattern=r"^[0-9a-f]{64}$")
     reason: str = Field(min_length=1, max_length=512)
     first_release_profile: FirstReleaseProfileBody | None = None
 
@@ -152,6 +154,7 @@ class KnowledgeBaseChangeJobResponse(ContractModel):
     )
     change_job_id: str = Field(min_length=1, max_length=256)
     kb_id: str = Field(min_length=1, max_length=64)
+    target_document_id: str = Field(min_length=1, max_length=256)
     status: Literal["queued", "running", "succeeded", "failed", "cancelled"]
     change_type: Literal[
         "add_document",
@@ -175,6 +178,7 @@ class KnowledgeBaseChangeJobResponse(ContractModel):
         return cls(
             change_job_id=job.change_job_id,
             kb_id=job.kb_id,
+            target_document_id=job.change.document_id,
             status=job.status,
             change_type=job.change.change_type,
             attempt_count=job.attempt_count,

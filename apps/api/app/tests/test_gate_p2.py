@@ -10,11 +10,42 @@ from app.main import app
 client = TestClient(app)
 
 
-def _obs_env(monkeypatch: pytest.MonkeyPatch) -> None:
+def _obs_env(monkeypatch: pytest.MonkeyPatch, *, authorized: bool = False) -> None:
     monkeypatch.setenv("FF_V2_OBSERVABILITY", "true")
     from app.core import config
 
     config.get_settings.cache_clear()
+    if authorized:
+        from app.api.observability import (
+            require_audit_read,
+            require_badcase_manage,
+            require_badcase_read,
+        )
+        from app.application.effective_capability_service import AuthorizationContext
+        from app.domain.authorization.capabilities import (
+            AUDIT_READ_CAPABILITY,
+            BADCASE_MANAGE_CAPABILITY,
+            BADCASE_READ_CAPABILITY,
+        )
+        from app.domain.identity.models import UserStatus
+
+        actor = AuthorizationContext(
+            actor_id="audit-admin",
+            actor_username="audit-admin",
+            user_status=UserStatus.ACTIVE,
+            role_keys=("admin",),
+            capability_keys=frozenset(
+                {
+                    AUDIT_READ_CAPABILITY,
+                    BADCASE_READ_CAPABILITY,
+                    BADCASE_MANAGE_CAPABILITY,
+                }
+            ),
+            authorization_revision=3,
+        )
+        app.dependency_overrides[require_audit_read] = lambda: actor
+        app.dependency_overrides[require_badcase_read] = lambda: actor
+        app.dependency_overrides[require_badcase_manage] = lambda: actor
 
 
 # --- contract pins ------------------------------------------------------------
@@ -31,7 +62,7 @@ def _obs_env(monkeypatch: pytest.MonkeyPatch) -> None:
 def test_p2_endpoints_locked(monkeypatch: pytest.MonkeyPatch, path: str) -> None:
     _obs_env(monkeypatch)
     response = client.get(path)
-    assert response.status_code in {200, 404, 501}
+    assert response.status_code == 401
 
 
 # --- acceptance spec ----------------------------------------------------------
@@ -70,7 +101,7 @@ def test_p2_1_query_detail(tmp_path, monkeypatch: pytest.MonkeyPatch) -> None:
 
     container = Container()
     container.observability_sink = sink
-    _obs_env(monkeypatch)
+    _obs_env(monkeypatch, authorized=True)
     app.dependency_overrides[get_container] = lambda: container
     try:
         detail = client.get("/api/observability/queries/r1")
@@ -140,7 +171,7 @@ def test_p2_2_bad_candidates(tmp_path, monkeypatch: pytest.MonkeyPatch) -> None:
 
     container = Container()
     container.observability_sink = sink
-    _obs_env(monkeypatch)
+    _obs_env(monkeypatch, authorized=True)
     app.dependency_overrides[get_container] = lambda: container
     try:
         response = client.get("/api/observability/bad-candidates")
@@ -188,7 +219,7 @@ def test_p2_2_bad_candidate_capture_to_queue(tmp_path, monkeypatch: pytest.Monke
     container = Container()
     container.observability_sink = sink
     container.badcase_store = BadCaseStore()
-    _obs_env(monkeypatch)
+    _obs_env(monkeypatch, authorized=True)
     app.dependency_overrides[get_container] = lambda: container
     app.dependency_overrides[get_settings] = lambda: Settings(
         api_key="p2-gate-secret", admin_role="admin", _env_file=None
@@ -251,7 +282,7 @@ def test_p2_2_badcase_review_patch_and_terminal_status(monkeypatch: pytest.Monke
     case = store.capture_pending("a query never in the frozen eval set", label="unlabeled")
     container = Container()
     container.badcase_store = store
-    _obs_env(monkeypatch)
+    _obs_env(monkeypatch, authorized=True)
     app.dependency_overrides[get_container] = lambda: container
     app.dependency_overrides[get_settings] = lambda: Settings(
         api_key="p2-gate-secret", admin_role="admin", _env_file=None
@@ -324,7 +355,7 @@ def test_legacy_badcase_list_redacts_governed_review_metadata(
     )
     container = Container()
     container.badcase_store = store
-    _obs_env(monkeypatch)
+    _obs_env(monkeypatch, authorized=True)
     app.dependency_overrides[get_container] = lambda: container
     try:
         response = client.get("/api/observability/badcases?status=pending")
@@ -351,7 +382,7 @@ def test_p2_4_reject_badcase(monkeypatch: pytest.MonkeyPatch) -> None:
 
     container = Container()
     container.badcase_store = store
-    _obs_env(monkeypatch)
+    _obs_env(monkeypatch, authorized=True)
     app.dependency_overrides[get_container] = lambda: container
     app.dependency_overrides[get_settings] = lambda: Settings(
         api_key="p2-gate-secret", admin_role="admin", _env_file=None

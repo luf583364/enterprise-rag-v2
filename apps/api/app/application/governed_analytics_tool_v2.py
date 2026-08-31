@@ -221,9 +221,7 @@ class GovernedAnalyticsToolV2:
                 execution_metrics=ExecutionMetrics(
                     started_at=started_at,
                     completed_at=completed_at,
-                    duration_ms=max(
-                        0, (self._monotonic_clock_ns() - started_ns) // 1_000_000
-                    ),
+                    duration_ms=max(0, (self._monotonic_clock_ns() - started_ns) // 1_000_000),
                     cancellation_observed=cancellation.is_cancelled,
                 ),
             )
@@ -291,9 +289,7 @@ class GovernedAnalyticsToolV2:
 
     def _compile(self, resolved: GovernedAnalyticsExecutionInputV2):
         catalog = (
-            self._catalog
-            if self._catalog is not None
-            else self._request_catalog_factory(resolved)
+            self._catalog if self._catalog is not None else self._request_catalog_factory(resolved)
         )
         if catalog is None:
             raise ValueError("LF request catalog is unavailable")
@@ -316,13 +312,11 @@ class GovernedAnalyticsToolV2:
                 for ref in spec.filter_policy_refs
             )
             or item.fact_grain != spec.expected_fact_grain
-            or item.dedupe_key_refs
-            != tuple(ref.logical_field_id for ref in spec.dedupe_key_refs)
+            or item.dedupe_key_refs != tuple(ref.logical_field_id for ref in spec.dedupe_key_refs)
             or item.source_binding_ref != resolved.source_binding.to_ref()
             or item.data_profile_ref != resolved.data_profile.to_ref()
             or item.scope_grant_ref != resolved.scope_grant.to_execution_ref()
-            or item.row_policy_refs
-            != tuple(ref.artifact_id for ref in resolved.row_policy_refs)
+            or item.row_policy_refs != tuple(ref.artifact_id for ref in resolved.row_policy_refs)
             or item.field_policy_refs
             != tuple(ref.artifact_id for ref in resolved.field_policy_refs)
             or item.budget != spec.budget
@@ -339,8 +333,7 @@ class GovernedAnalyticsToolV2:
                 ("columns", tuple(query.columns) == aliases),
                 (
                     "aliases",
-                    aliases
-                    == tuple(alias for _, alias in LF_ACCEPTANCE_EXECUTION_RESULT_MAP),
+                    aliases == tuple(alias for _, alias in LF_ACCEPTANCE_EXECUTION_RESULT_MAP),
                 ),
                 ("db_slot", query.db_slot == catalog.execution_db_slot(spec.query_id)),
                 ("timeout_ms", query.timeout_ms == spec.budget.timeout_ms),
@@ -468,9 +461,7 @@ def _map_rows_to_payload(
 
 
 def _parameters(resolved: GovernedAnalyticsExecutionInputV2) -> dict[str, date]:
-    return {
-        item.parameter_name: item.value for item in resolved.parameter_bindings.parameters
-    }
+    return {item.parameter_name: item.value for item in resolved.parameter_bindings.parameters}
 
 
 def _limitation_codes(

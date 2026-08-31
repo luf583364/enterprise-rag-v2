@@ -1,7 +1,19 @@
 <script setup lang="ts">
-import { computed } from "vue";
+import { computed, ref } from "vue";
 import { AlertCircle, Clock3, LoaderCircle, ShieldAlert } from "@lucide/vue";
 
+import ReportPreviewDrawer from "@/components/business/ReportPreviewDrawer.vue";
+import {
+  createReportExportById,
+  downloadReportExport,
+  getReportExportStatus,
+  getReportPreview,
+  getReportPreviewHtml,
+  type ReportExportArtifact,
+  type ReportExportFormat,
+  type ReportPreviewModel,
+} from "@/api/reportExport";
+import { useAuthStore } from "@/stores/auth";
 import { resolveDeliveryBlockComponent } from "./blockRegistry";
 import type {
   AnswerBlockV1,
@@ -36,6 +48,13 @@ const statusLabel = computed(() => {
   return "已验证交付";
 });
 const dataAsOf = computed(() => props.viewModel?.data_as_of || null);
+const actionStatus = ref("");
+const previewOpen = ref(false);
+const previewStatus = ref<"idle" | "loading" | "ready" | "failed">("idle");
+const previewHtml = ref("");
+const previewError = ref("");
+const previewModel = ref<ReportPreviewModel | null>(null);
+const previewReportId = ref("");
 
 function renderableBlockKind(block: AnswerBlockV1 | AnswerBlockV2): unknown {
   const kind = (block as { kind?: unknown }).kind;
@@ -47,6 +66,78 @@ function renderableBlockKind(block: AnswerBlockV1 | AnswerBlockV2): unknown {
     return "unsupported_v2_chart";
   }
   return kind;
+}
+
+async function handleAction(action: DeliveryActionV1): Promise<void> {
+  emit("action", action);
+  if (!action.enabled || !action.target_artifact_id) return;
+  const auth = useAuthStore();
+  if (!auth.isAuthenticated) {
+    actionStatus.value = "登录会话已失效，请重新登录后操作报告。";
+    return;
+  }
+  const reportId = action.target_artifact_id;
+  if (action.action_type === "open_artifact") {
+    await openPreview(reportId);
+    return;
+  }
+  const formatByAction: Partial<Record<DeliveryActionV1["action_type"], ReportExportFormat>> = {
+    export_pdf: "pdf",
+    export_xlsx: "xlsx",
+    export_csv: "csv",
+  };
+  const format = formatByAction[action.action_type];
+  if (!format) return;
+  actionStatus.value = `正在生成 ${format.toUpperCase()}...`;
+  const options = { headers: auth.authHeaders() };
+  try {
+    let artifact = await createReportExportById(reportId, format, options);
+    if (format === "pdf" && artifact.status !== "ready") {
+      artifact = await waitForArtifact(artifact, options);
+    }
+    if (artifact.status !== "ready") throw new Error("报告导出尚未就绪，请稍后重试。");
+    await downloadReportExport(artifact, options);
+    actionStatus.value = `${format.toUpperCase()} 已生成并下载。`;
+  } catch (error) {
+    actionStatus.value = error instanceof Error ? error.message : "报告导出失败。";
+  }
+}
+
+async function openPreview(reportId: string): Promise<void> {
+  const auth = useAuthStore();
+  previewReportId.value = reportId;
+  previewOpen.value = true;
+  previewStatus.value = "loading";
+  previewError.value = "";
+  const options = { headers: auth.authHeaders() };
+  try {
+    const [model, html] = await Promise.all([
+      getReportPreview(reportId, options),
+      getReportPreviewHtml(reportId, options),
+    ]);
+    previewModel.value = model;
+    previewHtml.value = html;
+    previewStatus.value = "ready";
+  } catch (error) {
+    previewError.value = error instanceof Error ? error.message : "报告预览失败。";
+    previewStatus.value = "failed";
+  }
+}
+
+async function waitForArtifact(
+  initial: ReportExportArtifact,
+  options: { headers: HeadersInit },
+): Promise<ReportExportArtifact> {
+  let artifact = initial;
+  for (let attempt = 0; attempt < 80; attempt += 1) {
+    if (artifact.status === "ready") return artifact;
+    if (artifact.status === "failed" || artifact.status === "denied") {
+      throw new Error(artifact.error_message ?? "PDF 生成失败，请稍后重试。");
+    }
+    await new Promise((resolve) => window.setTimeout(resolve, 750));
+    artifact = await getReportExportStatus(artifact.report_id, artifact.artifact_id, options);
+  }
+  throw new Error("PDF 生成超时，请稍后从报告页重试。 ");
 }
 </script>
 
@@ -82,7 +173,11 @@ function renderableBlockKind(block: AnswerBlockV1 | AnswerBlockV2): unknown {
         <ShieldAlert :size="17" />
         当前结果只覆盖已验证证据，未覆盖部分已在“证据限制”中列出。
       </aside>
-      <aside v-else-if="viewModel.status === 'failed'" class="delivery-notice is-failed" role="alert">
+      <aside
+        v-else-if="viewModel.status === 'failed'"
+        class="delivery-notice is-failed"
+        role="alert"
+      >
         <AlertCircle :size="17" />
         当前结果暂时无法展示，请稍后重试或联系管理员。
       </aside>
@@ -95,11 +190,24 @@ function renderableBlockKind(block: AnswerBlockV1 | AnswerBlockV2): unknown {
           :block="block"
           :schema-version="viewModel.schema_version"
           :citations="viewModel.citations"
-          @action="emit('action', $event)"
+          @action="handleAction($event)"
         />
       </div>
+      <p v-if="actionStatus" class="report-action-status" role="status">{{ actionStatus }}</p>
     </template>
   </section>
+
+  <ReportPreviewDrawer
+    :open="previewOpen"
+    :status="previewStatus"
+    :html="previewHtml"
+    :error="previewError"
+    :report-title="previewModel?.report.title || '固定销售月报'"
+    :period-label="previewModel?.report.period_label || ''"
+    :data-as-of="previewModel?.data_as_of || ''"
+    @close="previewOpen = false"
+    @retry="openPreview(previewReportId)"
+  />
 </template>
 
 <style scoped>
@@ -175,6 +283,12 @@ function renderableBlockKind(block: AnswerBlockV1 | AnswerBlockV2): unknown {
   display: grid;
   min-width: 0;
   gap: 14px;
+}
+
+.report-action-status {
+  margin: 10px 0 0;
+  color: var(--c-text-sub);
+  font-size: 12px;
 }
 
 .renderer-state {

@@ -1,10 +1,28 @@
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref } from "vue";
-import { Building2, Check, KeyRound, Pencil, Plus, Power, RefreshCw, Search, ShieldCheck, UserRound, UserX, X } from "@lucide/vue";
+import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from "vue";
+import { Building2, Check, KeyRound, Pencil, Plus, Power, RefreshCw, Search, ShieldCheck, UserRound, X } from "@lucide/vue";
+import { useRouter } from "vue-router";
 
 import { identityApi, IdentityApiError } from "@/api/identity";
+import AppActionMenu from "@/components/ui/AppActionMenu.vue";
+import type { ActionMenuItem } from "@/components/ui/AppActionMenu.vue";
+import RoleBadgeList from "@/modules/console/components/authorization/RoleBadgeList.vue";
 import { useAuthStore } from "@/stores/auth";
-import type { Department, DepartmentStatus, IdentityUser, UpdateUserInput, UserRole } from "@/types/identity";
+import type { AuthorizationRoleReference } from "@/types/authorization";
+import type {
+  CapabilityKey,
+  Department,
+  DepartmentMembership,
+  DepartmentStatus,
+  MembershipStatus,
+  MembershipType,
+  PurgeEligibility,
+  UpdateUserInput,
+  UserDirectoryItem,
+  UserDirectoryResponse,
+  UserRole,
+  UserStatus,
+} from "@/types/identity";
 
 interface UserEditorForm {
   username: string;
@@ -19,30 +37,101 @@ interface DepartmentEditorForm {
   department_code: string;
   display_name: string;
   status: DepartmentStatus;
+  parent_id: string;
+  sort_order: number;
 }
 
+interface MembershipEditorForm {
+  department_id: string;
+  membership_type: MembershipType;
+  status: MembershipStatus;
+  access_enabled: boolean;
+  valid_from: string;
+  valid_until: string;
+  assign_reason: string;
+}
+
+interface DepartmentTreeItem {
+  department: Department;
+  depth: number;
+}
+
+type LifecycleAction = "deactivate" | "reactivate" | "archive" | "restore";
+
 const auth = useAuthStore();
-const users = ref<IdentityUser[]>([]);
+const router = useRouter();
+
+const emptyDirectory = (): UserDirectoryResponse => ({
+  items: [], total: 0, page: 1, page_size: 10,
+  status_counts: { active: 0, disabled: 0, archived: 0 },
+  active_admin_count: 0, locked_count: 0,
+});
+const directory = ref<UserDirectoryResponse>(emptyDirectory());
+const users = computed(() => directory.value.items);
 const departments = ref<Department[]>([]);
 const loading = ref(false);
 const saving = ref(false);
 const error = ref("");
 const notice = ref("");
 const searchText = ref("");
-const statusFilter = ref<"all" | "active" | "inactive">("all");
+const statusFilter = ref<"ALL" | UserStatus>("ALL");
+const page = ref(1);
+const pageSize = 10;
 const editorOpen = ref(false);
-const editing = ref<IdentityUser | null>(null);
-const resetTarget = ref<IdentityUser | null>(null);
+const editing = ref<UserDirectoryItem | null>(null);
+const resetTarget = ref<UserDirectoryItem | null>(null);
 const resetPassword = ref("");
 const departmentManagerOpen = ref(false);
 const departmentEditing = ref<Department | null>(null);
 const savingDepartment = ref(false);
 const departmentError = ref("");
+const membershipTarget = ref<UserDirectoryItem | null>(null);
+const memberships = ref<DepartmentMembership[]>([]);
+const membershipEditing = ref<DepartmentMembership | null>(null);
+const membershipLoading = ref(false);
+const membershipSaving = ref(false);
+const membershipError = ref("");
+const lifecycleTarget = ref<UserDirectoryItem | null>(null);
+const lifecycleAction = ref<LifecycleAction | null>(null);
+const lifecycleReason = ref("");
+const purgeTarget = ref<UserDirectoryItem | null>(null);
+const purgeEligibility = ref<PurgeEligibility | null>(null);
+const purgeConfirmation = ref("");
+const purgeReason = ref("");
+const purgeChecking = ref(false);
+const purgeSaving = ref(false);
+let searchTimer: ReturnType<typeof setTimeout> | undefined;
 
 const form = reactive<UserEditorForm>({ username: "", display_name: "", password: "", role: "viewer", email: "", department_id: "" });
-const departmentForm = reactive<DepartmentEditorForm>({ department_code: "", display_name: "", status: "ACTIVE" });
+const departmentForm = reactive<DepartmentEditorForm>({
+  department_code: "", display_name: "", status: "ACTIVE", parent_id: "", sort_order: 0,
+});
+const membershipForm = reactive<MembershipEditorForm>({
+  department_id: "", membership_type: "SECONDARY", status: "ACTIVE", access_enabled: false,
+  valid_from: "", valid_until: "", assign_reason: "",
+});
 const roleLabels: Record<UserRole, string> = { admin: "系统管理员", analyst: "分析人员", viewer: "只读用户" };
+const statusLabels: Record<UserStatus, string> = { ACTIVE: "使用中", DISABLED: "已停用", ARCHIVED: "已归档" };
+const lifecycleLabels: Record<LifecycleAction, string> = { deactivate: "停用账号", reactivate: "重新启用", archive: "归档账号", restore: "恢复账号" };
 const departmentStatusLabels: Record<Department["status"], string> = { ACTIVE: "使用中", INACTIVE: "已停用" };
+const lifecycleCapabilities: Record<LifecycleAction, CapabilityKey> = {
+  deactivate: "identity.user.deactivate",
+  reactivate: "identity.user.reactivate",
+  archive: "identity.user.archive",
+  restore: "identity.user.restore",
+};
+const canReadDepartments = computed(() => auth.hasCapability("identity.department.read"));
+const canManageDepartments = computed(
+  () => canReadDepartments.value && auth.hasCapability("identity.department.manage"),
+);
+const canAssignDepartment = computed(
+  () => canReadDepartments.value && auth.hasCapability("identity.department.assign"),
+);
+const canManageMemberships = computed(() => canAssignDepartment.value);
+const canAssignRole = computed(() => auth.hasCapability("identity.role.assign"));
+const canOpenRoleManagement = computed(
+  () => canAssignRole.value && auth.hasCapability("system.platform.manage"),
+);
 const departmentOptions = computed(() => [
   { value: "", label: "未分配主部门" },
   ...departments.value.map((department) => ({
@@ -51,49 +140,113 @@ const departmentOptions = computed(() => [
     disabled: department.status !== "ACTIVE",
   })),
 ]);
+const departmentTree = computed<DepartmentTreeItem[]>(() => {
+  const byParent = new Map<string | null, Department[]>();
+  for (const department of departments.value) {
+    const parentId = department.parent_id ?? null;
+    const current = byParent.get(parentId) ?? [];
+    current.push(department);
+    byParent.set(parentId, current);
+  }
+  const order = (items: Department[]) => [...items].sort(
+    (left, right) => left.sort_order - right.sort_order || left.department_code.localeCompare(right.department_code),
+  );
+  const result: DepartmentTreeItem[] = [];
+  const seen = new Set<string>();
+  const visit = (parentId: string | null, depth: number): void => {
+    for (const department of order(byParent.get(parentId) ?? [])) {
+      if (seen.has(department.department_id)) continue;
+      seen.add(department.department_id);
+      result.push({ department, depth });
+      visit(department.department_id, depth + 1);
+    }
+  };
+  visit(null, 0);
+  // Historic malformed parent links are surfaced instead of being hidden from administrators.
+  for (const department of order(departments.value)) {
+    if (!seen.has(department.department_id)) result.push({ department, depth: 0 });
+  }
+  return result;
+});
+const departmentParentOptions = computed(() => [
+  { value: "", label: "顶级部门" },
+  ...departmentTree.value
+    .filter(({ department }) => department.department_id !== departmentEditing.value?.department_id)
+    .map(({ department, depth }) => ({
+      value: department.department_id,
+      label: `${"· ".repeat(depth)}${department.department_code} · ${department.display_name}`,
+      disabled: department.status !== "ACTIVE",
+    })),
+]);
 const selectedDepartment = computed(() => departments.value.find((department) => department.department_id === form.department_id) ?? null);
 const canSaveDepartment = computed(() => departmentForm.department_code.trim().length > 0 && departmentForm.display_name.trim().length > 0 && !savingDepartment.value);
-const filteredUsers = computed(() => {
-  const keyword = searchText.value.trim().toLocaleLowerCase();
-  return users.value.filter((user) => {
-    const matchesStatus = statusFilter.value === "all" || (statusFilter.value === "active" ? user.is_active : !user.is_active);
-    const haystack = [
-      user.username,
-      user.display_name,
-      user.primary_department?.department_code,
-      user.primary_department?.display_name,
-      user.department,
-      user.email,
-    ].filter(Boolean).join(" ").toLocaleLowerCase();
-    return matchesStatus && (!keyword || haystack.includes(keyword));
-  });
-});
-const activeCount = computed(() => users.value.filter((user) => user.is_active).length);
-const adminCount = computed(() => users.value.filter((user) => user.is_active && user.role === "admin").length);
-const lockedCount = computed(() => users.value.filter((user) => isLocked(user)).length);
+const canSaveMembership = computed(() => Boolean(
+  membershipTarget.value
+  && membershipForm.department_id
+  && membershipForm.assign_reason.trim().length >= 3
+  && !membershipSaving.value,
+));
+const activeCount = computed(() => directory.value.status_counts.active);
+const allCount = computed(() => Object.values(directory.value.status_counts).reduce((sum, value) => sum + value, 0));
+const adminCount = computed(() => directory.value.active_admin_count);
+const lockedCount = computed(() => directory.value.locked_count);
+const totalPages = computed(() => Math.max(1, Math.ceil(directory.value.total / pageSize)));
 const canSave = computed(() => form.display_name.trim().length > 0 && (editing.value !== null || (form.username.trim().length >= 3 && form.password.length >= 10)) && !saving.value);
+const canSubmitLifecycle = computed(() => lifecycleReason.value.trim().length >= 3 && !saving.value);
+const canSubmitPurge = computed(() => Boolean(
+  purgeEligibility.value?.eligible
+  && purgeTarget.value
+  && purgeConfirmation.value.trim().toLocaleLowerCase() === purgeTarget.value.username.toLocaleLowerCase()
+  && purgeReason.value.trim().length >= 3
+  && !purgeSaving.value,
+));
 
-onMounted(loadUsers);
+onMounted(async () => {
+  await Promise.all([
+    loadUsers(),
+    canReadDepartments.value ? loadDepartments() : Promise.resolve(),
+  ]);
+});
+onBeforeUnmount(() => { if (searchTimer) clearTimeout(searchTimer); });
+watch([searchText, statusFilter], () => {
+  page.value = 1;
+  if (searchTimer) clearTimeout(searchTimer);
+  searchTimer = setTimeout(() => { void loadUsers(); }, 250);
+});
 
 async function loadUsers(): Promise<void> {
   loading.value = true; error.value = "";
   try {
-    [users.value, departments.value] = await Promise.all([
-      identityApi.listUsers(),
-      identityApi.listDepartments(),
-    ]);
+    directory.value = await identityApi.listUsers({
+      status: statusFilter.value,
+      query: searchText.value,
+      page: page.value,
+      pageSize,
+    });
   }
   catch (caught) { error.value = messageFor(caught); }
   finally { loading.value = false; }
 }
 
+async function loadDepartments(): Promise<void> {
+  try { departments.value = await identityApi.listDepartments(); }
+  catch (caught) { error.value = messageFor(caught); }
+}
+
+async function changePage(nextPage: number): Promise<void> {
+  page.value = Math.min(Math.max(nextPage, 1), totalPages.value);
+  await loadUsers();
+}
+
 function openCreate(): void {
+  if (!auth.hasCapability("identity.user.create")) return;
   editing.value = null;
   Object.assign(form, { username: "", display_name: "", password: "", role: "viewer", email: "", department_id: "" });
   editorOpen.value = true; error.value = "";
 }
 
-function openEdit(user: IdentityUser): void {
+function openEdit(user: UserDirectoryItem): void {
+  if (!auth.hasCapability("identity.user.edit") || !user.actions.edit.allowed) return;
   editing.value = user;
   Object.assign(form, {
     username: user.username,
@@ -107,28 +260,35 @@ function openEdit(user: IdentityUser): void {
 }
 
 function openDepartmentManager(): void {
+  if (!canReadDepartments.value) return;
   departmentManagerOpen.value = true;
   openCreateDepartment();
 }
 
 function openCreateDepartment(): void {
+  if (!canManageDepartments.value) return;
   departmentEditing.value = null;
-  Object.assign(departmentForm, { department_code: "", display_name: "", status: "ACTIVE" });
+  Object.assign(departmentForm, {
+    department_code: "", display_name: "", status: "ACTIVE", parent_id: "", sort_order: 0,
+  });
   departmentError.value = "";
 }
 
 function openEditDepartment(department: Department): void {
+  if (!canManageDepartments.value) return;
   departmentEditing.value = department;
   Object.assign(departmentForm, {
     department_code: department.department_code,
     display_name: department.display_name,
     status: department.status,
+    parent_id: department.parent_id ?? "",
+    sort_order: department.sort_order,
   });
   departmentError.value = "";
 }
 
 async function saveDepartment(): Promise<void> {
-  if (!canSaveDepartment.value) return;
+  if (!canManageDepartments.value || !canSaveDepartment.value) return;
   savingDepartment.value = true;
   departmentError.value = "";
   try {
@@ -136,6 +296,8 @@ async function saveDepartment(): Promise<void> {
       department_code: departmentForm.department_code.trim(),
       display_name: departmentForm.display_name.trim(),
       status: departmentForm.status,
+      parent_id: emptyToNull(departmentForm.parent_id),
+      sort_order: Number(departmentForm.sort_order) || 0,
     };
     if (departmentEditing.value) {
       await identityApi.updateDepartment(departmentEditing.value.department_id, {
@@ -147,10 +309,7 @@ async function saveDepartment(): Promise<void> {
       await identityApi.createDepartment(payload);
       notice.value = "规范部门已创建。";
     }
-    [users.value, departments.value] = await Promise.all([
-      identityApi.listUsers(),
-      identityApi.listDepartments(),
-    ]);
+    await Promise.all([loadUsers(), loadDepartments()]);
     openCreateDepartment();
   } catch (caught) {
     departmentError.value = messageFor(caught);
@@ -160,7 +319,8 @@ async function saveDepartment(): Promise<void> {
 }
 
 async function deactivateDepartment(department: Department): Promise<void> {
-  if (!window.confirm(`确认停用部门“${department.display_name}”吗？停用后该部门不再参与知识授权。`)) return;
+  if (!canManageDepartments.value) return;
+  if (!window.confirm(`确认停用部门“${department.display_name}”吗？这会停用组织目录节点，并保留既有关系记录。`)) return;
   savingDepartment.value = true;
   departmentError.value = "";
   try {
@@ -168,10 +328,7 @@ async function deactivateDepartment(department: Department): Promise<void> {
       expected_revision: department.revision,
       status: "INACTIVE",
     });
-    [users.value, departments.value] = await Promise.all([
-      identityApi.listUsers(),
-      identityApi.listDepartments(),
-    ]);
+    await Promise.all([loadUsers(), loadDepartments()]);
     openCreateDepartment();
     notice.value = "部门已停用。";
   } catch (caught) {
@@ -181,28 +338,116 @@ async function deactivateDepartment(department: Department): Promise<void> {
   }
 }
 
+async function openMembershipManager(user: UserDirectoryItem): Promise<void> {
+  if (!canReadDepartments.value) return;
+  membershipTarget.value = user;
+  membershipEditing.value = null;
+  membershipError.value = "";
+  resetMembershipForm();
+  membershipLoading.value = true;
+  try {
+    memberships.value = await identityApi.listUserDepartmentMemberships(user.user_id);
+  } catch (caught) {
+    membershipError.value = messageFor(caught);
+  } finally {
+    membershipLoading.value = false;
+  }
+}
+
+function resetMembershipForm(): void {
+  membershipEditing.value = null;
+  Object.assign(membershipForm, {
+    department_id: "", membership_type: "SECONDARY", status: "ACTIVE", access_enabled: false,
+    valid_from: "", valid_until: "", assign_reason: "",
+  });
+}
+
+function editMembership(membership: DepartmentMembership): void {
+  if (!canManageMemberships.value) return;
+  membershipEditing.value = membership;
+  Object.assign(membershipForm, {
+    department_id: membership.department_id,
+    membership_type: membership.membership_type,
+    status: membership.status,
+    access_enabled: membership.access_enabled,
+    valid_from: toLocalDateTimeValue(membership.valid_from),
+    valid_until: toLocalDateTimeValue(membership.valid_until),
+    assign_reason: membership.assign_reason ?? "",
+  });
+}
+
+async function saveMembership(): Promise<void> {
+  if (!membershipTarget.value || !canManageMemberships.value || !canSaveMembership.value) return;
+  membershipSaving.value = true;
+  membershipError.value = "";
+  const payload = {
+    membership_type: membershipForm.membership_type,
+    status: membershipForm.status,
+    access_enabled: membershipForm.access_enabled,
+    valid_from: toIsoOrNull(membershipForm.valid_from),
+    valid_until: toIsoOrNull(membershipForm.valid_until),
+    assign_reason: membershipForm.assign_reason.trim(),
+  };
+  try {
+    if (membershipEditing.value) {
+      await identityApi.updateUserDepartmentMembership(
+        membershipTarget.value.user_id,
+        membershipEditing.value.membership_id,
+        { expected_revision: membershipEditing.value.revision, ...payload },
+      );
+      notice.value = "组织关系已更新。";
+    } else {
+      await identityApi.createUserDepartmentMembership(membershipTarget.value.user_id, {
+        department_id: membershipForm.department_id,
+        membership_type: payload.membership_type,
+        access_enabled: payload.access_enabled,
+        valid_from: payload.valid_from,
+        valid_until: payload.valid_until,
+        assign_reason: payload.assign_reason,
+      });
+      notice.value = "组织关系已创建。";
+    }
+    memberships.value = await identityApi.listUserDepartmentMemberships(membershipTarget.value.user_id);
+    await Promise.all([loadUsers(), loadDepartments()]);
+    resetMembershipForm();
+  } catch (caught) {
+    membershipError.value = messageFor(caught);
+  } finally {
+    membershipSaving.value = false;
+  }
+}
+
 async function saveUser(): Promise<void> {
-  if (!canSave.value) return;
+  const canWrite = editing.value
+    ? auth.hasCapability("identity.user.edit") && editing.value.actions.edit.allowed
+    : auth.hasCapability("identity.user.create");
+  if (!canWrite || !canSave.value) return;
   saving.value = true; error.value = "";
   try {
     if (editing.value) {
-      const payload: UpdateUserInput = { display_name: form.display_name.trim(), role: form.role, email: emptyToNull(form.email) };
+      const payload: UpdateUserInput = {
+        display_name: form.display_name.trim(),
+        email: emptyToNull(form.email),
+      };
       await identityApi.updateUser(editing.value.user_id, payload);
-      await savePrimaryDepartment(editing.value.user_id, editing.value.primary_department_id ?? "");
+      if (canAssignDepartment.value) {
+        await savePrimaryDepartment(editing.value.user_id, editing.value.primary_department_id ?? "");
+      }
       notice.value = "人员信息已更新。";
     } else {
       const created = await identityApi.createUser({
         username: form.username.trim(),
         display_name: form.display_name.trim(),
         password: form.password,
-        role: form.role,
         email: emptyToNull(form.email),
+        ...(canAssignRole.value ? { role: form.role } : {}),
       });
-      if (form.department_id) {
+      if (canAssignDepartment.value && form.department_id) {
         try {
           await identityApi.setPrimaryDepartment(created.user_id, form.department_id);
         } catch (caught) {
           editorOpen.value = false;
+          await auth.loadAccessContext();
           await loadUsers();
           error.value = `账号已创建，但主部门分配失败：${messageFor(caught)}`;
           return;
@@ -210,6 +455,7 @@ async function saveUser(): Promise<void> {
       }
       notice.value = "人员账号已创建，首次登录需修改临时密码。";
     }
+    await auth.loadAccessContext();
     editorOpen.value = false;
     await loadUsers();
   } catch (caught) { error.value = messageFor(caught); }
@@ -217,26 +463,117 @@ async function saveUser(): Promise<void> {
 }
 
 async function savePrimaryDepartment(userId: string, originalDepartmentId: string): Promise<void> {
+  if (!canAssignDepartment.value) return;
   if (form.department_id === originalDepartmentId) return;
   if (form.department_id) await identityApi.setPrimaryDepartment(userId, form.department_id);
   else await identityApi.clearPrimaryDepartment(userId);
 }
 
-async function toggleActive(user: IdentityUser): Promise<void> {
-  const action = user.is_active ? "停用" : "启用";
-  if (!window.confirm(`确认${action}账号“${user.display_name}”吗？`)) return;
-  error.value = "";
-  try {
-    if (user.is_active) await identityApi.deactivateUser(user.user_id);
-    else await identityApi.updateUser(user.user_id, { is_active: true });
-    notice.value = `账号已${action}。`;
-    await loadUsers();
-  } catch (caught) { error.value = messageFor(caught); }
+function lifecycleMenuItems(user: UserDirectoryItem): ActionMenuItem[] {
+  const ids: LifecycleAction[] = user.status === "ACTIVE"
+    ? ["deactivate", "archive"]
+    : user.status === "DISABLED"
+      ? ["reactivate", "archive"]
+      : ["restore"];
+  const items: ActionMenuItem[] = ids
+    .filter((id) => auth.hasCapability(lifecycleCapabilities[id]))
+    .map((id) => ({
+    id,
+    label: lifecycleLabels[id],
+    disabled: !user.actions[id].allowed,
+    reason: user.actions[id].reason,
+    danger: id === "deactivate" || id === "archive",
+  }));
+  if (user.status === "ARCHIVED" && auth.hasCapability("identity.user.purge")) {
+    items.push({
+      id: "purge",
+      label: "永久清除",
+      disabled: !user.actions.purge.allowed,
+      reason: user.actions.purge.reason,
+      danger: true,
+    });
+  }
+  return items;
 }
 
-function openReset(user: IdentityUser): void { resetTarget.value = user; resetPassword.value = ""; error.value = ""; }
+function handleMenuAction(user: UserDirectoryItem, id: string): void {
+  if (id === "purge") { void openPurge(user); return; }
+  openLifecycle(user, id as LifecycleAction);
+}
+
+function openLifecycle(user: UserDirectoryItem, action: LifecycleAction): void {
+  if (!auth.hasCapability(lifecycleCapabilities[action]) || !user.actions[action].allowed) return;
+  lifecycleTarget.value = user;
+  lifecycleAction.value = action;
+  lifecycleReason.value = {
+    deactivate: "管理员确认停用",
+    reactivate: "管理员确认重新启用",
+    archive: "管理员确认归档",
+    restore: "管理员确认恢复",
+  }[action];
+  error.value = "";
+}
+
+async function submitLifecycle(): Promise<void> {
+  if (!lifecycleTarget.value || !lifecycleAction.value || !canSubmitLifecycle.value) return;
+  if (!auth.hasCapability(lifecycleCapabilities[lifecycleAction.value])) return;
+  saving.value = true; error.value = "";
+  try {
+    const target = lifecycleTarget.value;
+    const reason = lifecycleReason.value.trim();
+    if (lifecycleAction.value === "deactivate") await identityApi.deactivateUser(target.user_id, reason);
+    else if (lifecycleAction.value === "reactivate") await identityApi.reactivateUser(target.user_id, reason);
+    else if (lifecycleAction.value === "archive") await identityApi.archiveUser(target.user_id, reason);
+    else await identityApi.restoreUser(target.user_id, reason);
+    notice.value = `${lifecycleLabels[lifecycleAction.value]}已完成。`;
+    await auth.loadAccessContext();
+    lifecycleTarget.value = null;
+    lifecycleAction.value = null;
+    await loadUsers();
+  } catch (caught) { error.value = messageFor(caught); }
+  finally { saving.value = false; }
+}
+
+async function openPurge(user: UserDirectoryItem): Promise<void> {
+  if (!auth.hasCapability("identity.user.purge") || !user.actions.purge.allowed) return;
+  purgeTarget.value = user;
+  purgeEligibility.value = null;
+  purgeConfirmation.value = "";
+  purgeReason.value = "确认误建且无使用足迹";
+  purgeChecking.value = true;
+  error.value = "";
+  try { purgeEligibility.value = await identityApi.getPurgeEligibility(user.user_id); }
+  catch (caught) {
+    if (caught instanceof IdentityApiError && caught.eligibility) purgeEligibility.value = caught.eligibility;
+    else error.value = messageFor(caught);
+  } finally { purgeChecking.value = false; }
+}
+
+async function submitPurge(): Promise<void> {
+  if (!auth.hasCapability("identity.user.purge") || !purgeTarget.value || !canSubmitPurge.value) return;
+  purgeSaving.value = true; error.value = "";
+  try {
+    await identityApi.purgeUser(
+      purgeTarget.value.user_id,
+      purgeConfirmation.value.trim(),
+      purgeReason.value.trim(),
+    );
+    notice.value = "账号已永久清除，最小审计墓碑已保留。";
+    await auth.loadAccessContext();
+    purgeTarget.value = null;
+    await loadUsers();
+  } catch (caught) {
+    if (caught instanceof IdentityApiError && caught.eligibility) purgeEligibility.value = caught.eligibility;
+    error.value = messageFor(caught);
+  } finally { purgeSaving.value = false; }
+}
+
+function openReset(user: UserDirectoryItem): void {
+  if (!auth.hasCapability("identity.user.reset_password") || !user.actions.reset_password.allowed) return;
+  resetTarget.value = user; resetPassword.value = ""; error.value = "";
+}
 async function submitReset(): Promise<void> {
-  if (!resetTarget.value || resetPassword.value.length < 10) return;
+  if (!auth.hasCapability("identity.user.reset_password") || !resetTarget.value || resetPassword.value.length < 10) return;
   saving.value = true;
   try {
     await identityApi.resetPassword(resetTarget.value.user_id, resetPassword.value);
@@ -247,9 +584,26 @@ async function submitReset(): Promise<void> {
   finally { saving.value = false; }
 }
 
-function isLocked(user: IdentityUser): boolean { return Boolean(user.locked_until && Date.parse(user.locked_until) > Date.now()); }
+function isLocked(user: UserDirectoryItem): boolean { return Boolean(user.locked_until && Date.parse(user.locked_until) > Date.now()); }
+function effectiveRoles(user: UserDirectoryItem): AuthorizationRoleReference[] { return user.roles ?? []; }
+function openRoleManagement(user: UserDirectoryItem): void {
+  if (!canOpenRoleManagement.value) return;
+  void router.push({ path: "/admin/roles", query: { user_id: user.user_id } });
+}
 function emptyToNull(value?: string | null): string | null { return value?.trim() || null; }
 function formatDate(value: string | null): string { return value ? new Intl.DateTimeFormat("zh-CN", { dateStyle: "medium", timeStyle: "short" }).format(new Date(value)) : "尚未登录"; }
+function toLocalDateTimeValue(value: string | null): string {
+  if (!value) return "";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
+  const offset = date.getTimezoneOffset() * 60_000;
+  return new Date(date.getTime() - offset).toISOString().slice(0, 16);
+}
+function toIsoOrNull(value: string): string | null {
+  if (!value) return null;
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? null : date.toISOString();
+}
 function messageFor(caught: unknown): string { return caught instanceof IdentityApiError ? caught.message : "操作失败，请稍后重试。"; }
 </script>
 
@@ -258,13 +612,13 @@ function messageFor(caught: unknown): string { return caught instanceof Identity
     <header class="page-head">
       <div><p class="eyebrow">IDENTITY & ACCESS</p><h1>人员管理</h1><p>账号数据直接写入应用数据库。当前使用 SQLite，后续可通过同一 SQLAlchemy 模型迁移至 MySQL。</p></div>
       <div class="head-actions">
-        <button class="ghost" type="button" @click="openDepartmentManager"><Building2 :size="16" />部门目录</button>
-        <button class="primary" type="button" @click="openCreate"><Plus :size="16" />新增人员</button>
+        <button v-if="canReadDepartments" class="ghost" type="button" @click="openDepartmentManager"><Building2 :size="16" />部门目录</button>
+        <button v-if="auth.hasCapability('identity.user.create')" class="primary" type="button" @click="openCreate"><Plus :size="16" />新增人员</button>
       </div>
     </header>
 
     <div class="metrics">
-      <article><UserRound :size="18" /><div><span>全部人员</span><strong>{{ users.length }}</strong></div></article>
+      <article><UserRound :size="18" /><div><span>全部人员</span><strong>{{ allCount }}</strong></div></article>
       <article><Check :size="18" /><div><span>启用账号</span><strong>{{ activeCount }}</strong></div></article>
       <article><ShieldCheck :size="18" /><div><span>管理员</span><strong>{{ adminCount }}</strong></div></article>
       <article :class="{ warning: lockedCount > 0 }"><KeyRound :size="18" /><div><span>临时锁定</span><strong>{{ lockedCount }}</strong></div></article>
@@ -279,9 +633,10 @@ function messageFor(caught: unknown): string { return caught instanceof Identity
         <AppSelect
           v-model="statusFilter"
           :options="[
-            { value: 'all', label: '全部状态' },
-            { value: 'active', label: '已启用' },
-            { value: 'inactive', label: '已停用' },
+            { value: 'ALL', label: '全部（不含归档）' },
+            { value: 'ACTIVE', label: '使用中' },
+            { value: 'DISABLED', label: '已停用' },
+            { value: 'ARCHIVED', label: '已归档' },
           ]"
           size="small"
           aria-label="用户状态"
@@ -291,11 +646,11 @@ function messageFor(caught: unknown): string { return caught instanceof Identity
 
       <div class="table-wrap">
         <table>
-          <thead><tr><th>人员</th><th>角色</th><th>部门 / 邮箱</th><th>状态</th><th>最近登录</th><th class="actions">操作</th></tr></thead>
+          <thead><tr><th><span class="person-header-label">人员</span></th><th><span class="role-header-label">角色</span></th><th>部门 / 邮箱</th><th>状态</th><th>最近登录</th><th class="actions">操作</th></tr></thead>
           <tbody>
-            <tr v-for="user in filteredUsers" :key="user.user_id">
+            <tr v-for="user in users" :key="user.user_id">
               <td><div class="person"><span class="avatar">{{ (user.display_name || user.username).slice(0, 1).toUpperCase() }}</span><span><strong>{{ user.display_name }}</strong><small>@{{ user.username }}</small></span></div></td>
-              <td><span class="role" :class="user.role">{{ roleLabels[user.role] }}</span></td>
+              <td><RoleBadgeList :roles="effectiveRoles(user)" :assignments="user.role_assignments ?? []" :legacy-label="roleLabels[user.role]" /></td>
               <td>
                 <div v-if="user.primary_department" class="secondary department-cell">
                   <span>{{ user.primary_department.display_name }}</span>
@@ -308,15 +663,84 @@ function messageFor(caught: unknown): string { return caught instanceof Identity
                   <em>{{ user.email || "未设置邮箱" }}</em>
                 </div>
               </td>
-              <td><span class="status" :class="user.is_active ? (isLocked(user) ? 'locked' : 'active') : 'inactive'"><i />{{ user.is_active ? (isLocked(user) ? "已锁定" : "使用中") : "已停用" }}</span><small v-if="user.must_change_password" class="password-flag">待修改初始密码</small></td>
+              <td><span class="status" :class="user.status.toLocaleLowerCase()" :data-locked="isLocked(user) || undefined"><i />{{ isLocked(user) && user.status === 'ACTIVE' ? "已锁定" : statusLabels[user.status] }}</span><small v-if="user.must_change_password" class="password-flag">待修改初始密码</small></td>
               <td>{{ formatDate(user.last_login_at) }}</td>
-              <td class="actions"><button title="编辑" type="button" @click="openEdit(user)"><Pencil :size="15" /></button><button title="重置密码" type="button" @click="openReset(user)"><KeyRound :size="15" /></button><button :title="user.is_active ? '停用' : '启用'" type="button" :disabled="user.user_id === auth.user?.user_id" @click="toggleActive(user)"><UserX :size="15" /></button></td>
+              <td class="actions">
+                <div class="action-group">
+                  <button v-if="auth.hasCapability('identity.user.edit')" class="text-action" type="button" :disabled="!user.actions.edit.allowed" :title="user.actions.edit.reason ?? '编辑'" @click="openEdit(user)"><Pencil :size="15" />编辑</button>
+                  <button v-if="auth.hasCapability('identity.user.reset_password')" class="text-action" type="button" :disabled="!user.actions.reset_password.allowed" :title="user.actions.reset_password.reason ?? '重置密码'" @click="openReset(user)"><KeyRound :size="15" />重置密码</button>
+                  <button v-if="canReadDepartments" class="text-action" type="button" @click="openMembershipManager(user)"><Building2 :size="15" />组织</button>
+                  <button v-if="canOpenRoleManagement" class="text-action" type="button" @click="openRoleManagement(user)"><ShieldCheck :size="15" />角色</button>
+                  <AppActionMenu v-if="lifecycleMenuItems(user).length" :items="lifecycleMenuItems(user)" @select="handleMenuAction(user, $event)" />
+                </div>
+              </td>
             </tr>
-            <tr v-if="!loading && filteredUsers.length === 0"><td colspan="6" class="empty">没有符合当前条件的人员。</td></tr>
+            <tr v-if="!loading && users.length === 0"><td colspan="6" class="empty">没有符合当前条件的人员。</td></tr>
           </tbody>
         </table>
       </div>
+      <footer class="pagination">
+        <span>共 {{ directory.total }} 人 · 第 {{ page }} / {{ totalPages }} 页</span>
+        <div><button type="button" :disabled="page <= 1 || loading" @click="changePage(page - 1)">上一页</button><button type="button" :disabled="page >= totalPages || loading" @click="changePage(page + 1)">下一页</button></div>
+      </footer>
     </section>
+
+    <div v-if="lifecycleTarget && lifecycleAction" class="modal-backdrop" @click.self="lifecycleTarget = null">
+      <form class="modal compact" @submit.prevent="submitLifecycle">
+        <header><div><p class="eyebrow">ACCOUNT LIFECYCLE</p><h2>{{ lifecycleLabels[lifecycleAction] }}</h2></div><button type="button" @click="lifecycleTarget = null"><X :size="18" /></button></header>
+        <p class="modal-copy">
+          目标账号：<strong>@{{ lifecycleTarget.username }}</strong>。停用和归档会立即撤销现有会话；恢复只回到“已停用”，不会直接启用。
+        </p>
+        <label><span>操作原因</span><input v-model="lifecycleReason" maxlength="256" placeholder="至少 3 个字符"></label>
+        <footer><button type="button" class="ghost" @click="lifecycleTarget = null">取消</button><button type="submit" class="primary" :disabled="!canSubmitLifecycle">确认{{ lifecycleLabels[lifecycleAction] }}</button></footer>
+      </form>
+    </div>
+
+    <div v-if="purgeTarget" class="modal-backdrop" @click.self="purgeTarget = null">
+      <form class="modal compact purge-modal" @submit.prevent="submitPurge">
+        <header>
+          <div>
+            <p class="eyebrow" :class="{ 'danger-copy': purgeEligibility?.eligible }">
+              {{ purgeEligibility?.eligible ? "PERMANENT PURGE" : "ACCOUNT RETENTION" }}
+            </p>
+            <h2>{{ purgeChecking ? "检查清除资格" : purgeEligibility?.eligible ? "永久清除账号" : "此账号需要保留" }}</h2>
+          </div>
+          <button type="button" aria-label="关闭" @click="purgeTarget = null"><X :size="18" /></button>
+        </header>
+        <p v-if="purgeEligibility?.eligible" class="modal-copy">此操作不可恢复。系统会在提交时再次检查资格，绝不会级联删除业务历史。</p>
+        <p v-else-if="purgeEligibility && !purgeChecking" class="modal-copy">
+          该账号已处于归档状态，不能再登录或参与业务操作。为保证审计记录与业务历史可追溯，账号标识及相关历史必须继续保留。
+        </p>
+        <p v-if="purgeChecking" class="eligibility pending">正在检查清除资格…</p>
+        <section v-else-if="purgeEligibility" class="eligibility" :class="purgeEligibility.eligible ? 'eligible' : 'blocked'">
+          <div v-if="!purgeEligibility.eligible" class="retention-summary">
+            <span class="retention-icon"><ShieldCheck :size="18" /></span>
+            <div>
+              <strong>账号已安全归档，无需继续处理</strong>
+              <p>以下记录属于系统保护范围，不能通过永久清除移除。</p>
+            </div>
+          </div>
+          <strong v-else>资格检查通过</strong>
+          <ul v-if="purgeEligibility.blockers.length">
+            <li v-for="blocker in purgeEligibility.blockers" :key="blocker.code">
+              {{ blocker.message }}<span v-if="blocker.count !== null">（{{ blocker.count }}）</span>
+            </li>
+          </ul>
+        </section>
+        <template v-if="purgeEligibility?.eligible">
+          <label><span>清除原因</span><input v-model="purgeReason" maxlength="256" placeholder="至少 3 个字符"></label>
+          <label><span>输入账号名“{{ purgeTarget.username }}”确认</span><input v-model="purgeConfirmation" autocomplete="off"></label>
+        </template>
+        <footer v-if="purgeEligibility?.eligible">
+          <button type="button" class="ghost" @click="purgeTarget = null">取消</button>
+          <button type="submit" class="danger-action" :disabled="!canSubmitPurge">永久清除</button>
+        </footer>
+        <footer v-else class="retention-footer">
+          <span v-if="purgeEligibility && !purgeChecking">保持已归档即可</span>
+          <button type="button" class="primary" @click="purgeTarget = null">{{ purgeChecking ? "关闭" : "知道了" }}</button>
+        </footer>
+      </form>
+    </div>
 
     <div v-if="editorOpen" class="modal-backdrop" @click.self="editorOpen = false">
       <form class="modal" @submit.prevent="saveUser">
@@ -325,16 +749,17 @@ function messageFor(caught: unknown): string { return caught instanceof Identity
           <label><span>登录账号</span><input v-model="form.username" :disabled="Boolean(editing)" autocomplete="off" placeholder="例如 zhangsan"></label>
           <label><span>显示姓名</span><input v-model="form.display_name" placeholder="人员真实姓名"></label>
           <label v-if="!editing" class="wide"><span>临时密码</span><input v-model="form.password" type="password" autocomplete="new-password" placeholder="至少 10 位，首次登录必须修改"></label>
-          <label><span>角色</span><AppSelect
+          <label v-if="!editing && canAssignRole"><span>初始内置角色（兼容创建）</span><AppSelect
             v-model="form.role"
             :options="[
               { value: 'admin', label: '系统管理员' },
               { value: 'analyst', label: '分析人员' },
               { value: 'viewer', label: '只读用户' },
             ]"
-            aria-label="角色"
+            aria-label="初始内置角色"
           /></label>
-          <label>
+          <label v-else-if="!editing"><span>初始内置角色</span><input :value="roleLabels[form.role]" disabled></label>
+          <label v-if="canAssignDepartment">
             <span>主部门</span>
             <AppSelect
               v-model="form.department_id"
@@ -345,11 +770,11 @@ function messageFor(caught: unknown): string { return caught instanceof Identity
             <small v-if="selectedDepartment" class="field-help">
               {{ selectedDepartment.department_code }} · {{ departmentStatusLabels[selectedDepartment.status] }}
             </small>
-            <small v-else class="field-help">未分配时，用户不会获得部门知识库授权。</small>
+            <small v-else class="field-help">未分配主部门时，不会建立 V1 主部门绑定。</small>
           </label>
           <label class="wide"><span>邮箱</span><input v-model="form.email" type="email" placeholder="选填"></label>
         </div>
-        <aside><ShieldCheck :size="16" /><span>主部门是知识授权的权威来源，仅管理员可以从规范部门目录中维护。</span></aside>
+        <aside><ShieldCheck :size="16" /><span>PRIMARY 仅保留现有 V1 主部门绑定。部门关系本身不会自动产生知识库访问权限。</span></aside>
         <footer><button type="button" class="ghost" @click="editorOpen = false">取消</button><button type="submit" class="primary" :disabled="!canSave">{{ saving ? "正在保存…" : "保存" }}</button></footer>
       </form>
     </div>
@@ -365,29 +790,29 @@ function messageFor(caught: unknown): string { return caught instanceof Identity
           <section class="department-list" aria-label="部门列表">
             <div class="department-list-head">
               <div><strong>全部部门</strong><small>{{ departments.length }} 个规范部门</small></div>
-              <button class="ghost compact-action" type="button" @click="openCreateDepartment"><Plus :size="14" />新建</button>
             </div>
             <button
-              v-for="department in departments"
-              :key="department.department_id"
+              v-for="item in departmentTree"
+              :key="item.department.department_id"
               class="department-row"
-              :class="{ selected: departmentEditing?.department_id === department.department_id }"
+              :class="{ selected: departmentEditing?.department_id === item.department.department_id }"
               type="button"
-              @click="openEditDepartment(department)"
+              :disabled="!canManageDepartments"
+              @click="openEditDepartment(item.department)"
             >
-              <span class="department-mark"><Building2 :size="16" /></span>
+              <span class="department-mark" :style="{ marginInlineStart: `${item.depth * 16}px` }"><Building2 :size="16" /></span>
               <span class="department-row-copy">
-                <strong>{{ department.display_name }}</strong>
-                <small>{{ department.department_code }} · revision {{ department.revision }}</small>
+                <strong>{{ item.department.display_name }}</strong>
+                <small>{{ item.department.department_code }} · 排序 {{ item.department.sort_order }} · revision {{ item.department.revision }}</small>
               </span>
-              <span class="department-state" :class="department.status.toLocaleLowerCase()">
-                {{ departmentStatusLabels[department.status] }}
+              <span class="department-state" :class="item.department.status.toLocaleLowerCase()">
+                {{ departmentStatusLabels[item.department.status] }}
               </span>
             </button>
             <p v-if="departments.length === 0" class="department-empty">还没有规范部门，请先创建第一个部门。</p>
           </section>
 
-          <form class="department-editor" @submit.prevent="saveDepartment">
+          <form v-if="canManageDepartments" class="department-editor" @submit.prevent="saveDepartment">
             <div>
               <p class="eyebrow">{{ departmentEditing ? "EDIT DEPARTMENT" : "NEW DEPARTMENT" }}</p>
               <h3>{{ departmentEditing ? "编辑部门" : "创建部门" }}</h3>
@@ -395,6 +820,11 @@ function messageFor(caught: unknown): string { return caught instanceof Identity
             </div>
             <label><span>部门编码</span><input v-model="departmentForm.department_code" maxlength="64" placeholder="例如 HR" autocomplete="off"></label>
             <label><span>部门名称</span><input v-model="departmentForm.display_name" maxlength="128" placeholder="例如 人力资源部"></label>
+            <label>
+              <span>上级部门</span>
+              <AppSelect v-model="departmentForm.parent_id" :options="departmentParentOptions" aria-label="上级部门" />
+            </label>
+            <label><span>显示排序</span><input v-model.number="departmentForm.sort_order" min="0" step="1" type="number"></label>
             <label>
               <span>部门状态</span>
               <AppSelect
@@ -407,7 +837,7 @@ function messageFor(caught: unknown): string { return caught instanceof Identity
               />
             </label>
             <p v-if="departmentError" class="department-form-error" role="alert">{{ departmentError }}</p>
-            <aside><ShieldCheck :size="16" /><span>只有使用中的部门可以作为用户主部门并参与知识库授权。</span></aside>
+            <aside><ShieldCheck :size="16" /><span>只有使用中的部门可以被选为主部门或登记组织关系；资源授权仍由现有 V1 授予链独立决定。</span></aside>
             <footer>
               <button
                 v-if="departmentEditing?.status === 'ACTIVE'"
@@ -423,6 +853,71 @@ function messageFor(caught: unknown): string { return caught instanceof Identity
               </button>
             </footer>
           </form>
+          <section v-else class="department-editor" aria-label="部门目录只读说明">
+            <div>
+              <p class="eyebrow">READ ONLY</p>
+              <h3>部门目录为只读</h3>
+              <p>当前账号可以查看规范部门，但没有维护部门的功能权限。</p>
+            </div>
+          </section>
+        </div>
+      </section>
+    </div>
+
+    <div v-if="membershipTarget" class="modal-backdrop" @click.self="membershipTarget = null">
+      <section class="modal membership-modal" aria-label="组织关系管理">
+        <header>
+          <div><p class="eyebrow">ORGANIZATION MEMBERSHIPS</p><h2>{{ membershipTarget.display_name }} 的组织关系</h2></div>
+          <button type="button" @click="membershipTarget = null"><X :size="18" /></button>
+        </header>
+        <aside class="membership-boundary"><ShieldCheck :size="16" /><span>这里仅维护部门关系、有效期和生命周期。PRIMARY 保留现有 V1 部门绑定；PRIMARY、SECONDARY 和 access_enabled 都不会自动授予知识库访问权限。</span></aside>
+        <p v-if="membershipError" class="department-form-error" role="alert">{{ membershipError }}</p>
+        <div class="membership-workspace">
+          <section class="membership-list" aria-label="当前组织关系">
+            <div class="department-list-head"><div><strong>已登记关系</strong><small>{{ memberships.length }} 条记录 · 停用关系保留审计轨迹</small></div></div>
+            <p v-if="membershipLoading" class="department-empty">正在加载组织关系…</p>
+            <button
+              v-for="membership in memberships"
+              :key="membership.membership_id"
+              class="membership-row"
+              :class="{ selected: membershipEditing?.membership_id === membership.membership_id }"
+              type="button"
+              :disabled="!canManageMemberships"
+              @click="editMembership(membership)"
+            >
+              <span class="department-mark"><Building2 :size="16" /></span>
+              <span class="department-row-copy">
+                <strong>{{ membership.department.display_name }}</strong>
+                <small>{{ membership.department.department_code }} · {{ membership.membership_type }} · {{ membership.status }}</small>
+                <small>有效期：{{ membership.valid_from ? formatDate(membership.valid_from) : "未设开始" }} 至 {{ membership.valid_until ? formatDate(membership.valid_until) : "未设结束" }}</small>
+              </span>
+              <span class="membership-access">{{ membership.access_enabled ? "组织标记已开启" : "组织标记未开启" }}</span>
+            </button>
+            <p v-if="!membershipLoading && memberships.length === 0" class="department-empty">尚未登记组织关系。</p>
+          </section>
+          <form v-if="canManageMemberships" class="department-editor membership-editor" @submit.prevent="saveMembership">
+            <div>
+              <p class="eyebrow">{{ membershipEditing ? "EDIT MEMBERSHIP" : "NEW MEMBERSHIP" }}</p>
+              <h3>{{ membershipEditing ? "编辑组织关系" : "新增组织关系" }}</h3>
+              <p>停用关系用于生命周期留痕，不删除既有记录。</p>
+            </div>
+            <label><span>部门</span><AppSelect v-model="membershipForm.department_id" :options="departmentOptions.filter((option) => option.value)" :disabled="Boolean(membershipEditing)" aria-label="关系部门" /></label>
+            <label>
+              <span>关系类型</span>
+              <AppSelect v-model="membershipForm.membership_type" :options="[{ value: 'PRIMARY', label: 'PRIMARY（V1 主部门绑定）' }, { value: 'SECONDARY', label: 'SECONDARY（组织关系）' }]" aria-label="关系类型" />
+            </label>
+            <label>
+              <span>生命周期</span>
+              <AppSelect v-model="membershipForm.status" :options="[{ value: 'ACTIVE', label: '使用中' }, { value: 'INACTIVE', label: '已停用' }]" aria-label="关系状态" />
+            </label>
+            <label class="toggle-label"><input v-model="membershipForm.access_enabled" type="checkbox"><span>记录 access_enabled 组织标记</span></label>
+            <small class="field-help wide-help">此标记仅由后端记录；本界面不将它解释为任何资源、知识库或 ScopeGrant 权限。</small>
+            <label><span>有效开始</span><input v-model="membershipForm.valid_from" type="datetime-local"></label>
+            <label><span>有效结束</span><input v-model="membershipForm.valid_until" type="datetime-local"></label>
+            <label class="wide"><span>变更原因</span><input v-model="membershipForm.assign_reason" maxlength="256" placeholder="至少 3 个字符，用于审计"></label>
+            <footer><button v-if="membershipEditing" class="ghost" type="button" @click="resetMembershipForm">新建关系</button><button class="primary" type="submit" :disabled="!canSaveMembership">{{ membershipSaving ? "保存中…" : membershipEditing ? "保存关系" : "创建关系" }}</button></footer>
+          </form>
+          <section v-else class="department-editor" aria-label="组织关系只读说明"><div><p class="eyebrow">READ ONLY</p><h3>组织关系为只读</h3><p>当前账号可查看组织关系，但没有分配或修改组织关系的功能权限。</p></div></section>
         </div>
       </section>
     </div>
@@ -445,8 +940,8 @@ function messageFor(caught: unknown): string { return caught instanceof Identity
 .field-help { color: var(--console-text-muted); font-size: 10px; font-weight: 500; line-height: 1.45; }
 .head-actions { display: flex; align-items: center; gap: 9px; }
 .department-modal { width: min(920px, 100%); }
-.department-workspace { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(320px, .9fr); gap: 18px; min-height: 430px; }
-.department-list { overflow: auto; max-height: 520px; border: 1px solid var(--console-border); border-radius: 11px; background: #fbfaf6; padding: 9px; }
+.department-workspace { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(320px, .9fr); gap: 18px; height: min(646px, calc(100vh - 190px)); min-height: 430px; }
+.department-list { height: 100%; min-height: 0; overflow-x: hidden; overflow-y: auto; border: 1px solid var(--console-border); border-radius: 11px; background: #fbfaf6; padding: 9px; }
 .department-list-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 7px 7px 12px; }
 .department-list-head > div { display: grid; gap: 3px; }
 .department-list-head strong { color: var(--console-text-primary); font-size: 13px; }
@@ -463,12 +958,62 @@ function messageFor(caught: unknown): string { return caught instanceof Identity
 .department-state.active { background: var(--console-success-soft); color: var(--console-success); }
 .department-state.inactive { background: var(--console-neutral-soft); color: var(--console-text-muted); }
 .department-empty { margin: 42px 12px; color: var(--console-text-muted); font-size: 12px; text-align: center; }
-.department-editor { display: grid; align-content: start; gap: 14px; padding: 18px; border: 1px solid var(--console-border); border-radius: 11px; background: white; }
+.department-editor { display: grid; align-content: start; min-height: 0; overflow-y: auto; gap: 14px; padding: 18px; border: 1px solid var(--console-border); border-radius: 11px; background: white; }
 .department-editor h3 { margin: 3px 0 0; color: var(--console-text-primary); font-family: "Songti SC",serif; font-size: 20px; }
 .department-editor > div > p:last-child { margin: 7px 0 0; color: var(--console-text-muted); font-size: 11px; line-height: 1.6; }
 .department-form-error { margin: 0; padding: 9px 10px; border-radius: 8px; background: var(--console-danger-soft); color: var(--console-danger); font-size: 11px; }
 .department-editor footer { margin-top: auto; }
+.membership-modal { width: min(1040px, 100%); }
+.membership-boundary { background: var(--console-info-soft) !important; color: var(--console-info) !important; }
+.membership-workspace { display: grid; grid-template-columns: minmax(0, 1.18fr) minmax(340px, .82fr); gap: 18px; min-height: 430px; }
+.membership-list { overflow: auto; max-height: 540px; border: 1px solid var(--console-border); border-radius: 11px; background: #fbfaf6; padding: 9px; }
+.membership-row { display: grid; width: 100%; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px; margin-top: 7px; padding: 11px; border: 1px solid transparent; border-radius: 9px; background: transparent; color: var(--console-text-secondary); text-align: left; }
+.membership-row:hover,.membership-row.selected { border-color: var(--console-border); background: white; }
+.membership-row.selected { box-shadow: 0 6px 18px rgba(47,109,85,.08); }
+.membership-row:disabled { cursor: default; }
+.membership-access { min-width: 78px; padding: 4px 7px; border-radius: 999px; background: var(--console-neutral-soft); color: var(--console-text-muted); font-size: 9px; font-weight: 700; text-align: center; }
+.membership-editor { grid-template-columns: 1fr 1fr; }
+.membership-editor > div,.membership-editor footer,.membership-editor .wide,.membership-editor .wide-help { grid-column: 1 / -1; }
+.membership-editor label { min-width: 0; }
+.toggle-label { display: flex !important; align-items: center; gap: 8px; min-height: 39px; padding-top: 18px; font-weight: 500 !important; }
+.toggle-label input { width: 16px; height: 16px; padding: 0 !important; }
+.wide-help { margin-top: -7px; }
 .danger-action { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; margin-right: auto; padding: 0 12px; border: 1px solid rgba(183,77,69,.25); border-radius: 8px; background: white; color: var(--console-danger); font-size: 11px; font-weight: 700; }
 .danger-action:disabled { opacity: .45; }
-@media (max-width: 800px) { .department-workspace { grid-template-columns: 1fr; }.department-list { max-height: 260px; }.head-actions { align-items: stretch; flex-direction: column-reverse; } }
+@media (max-width: 800px) { .department-workspace,.membership-workspace { grid-template-columns: 1fr; }.department-list,.membership-list { max-height: 260px; }.membership-editor { grid-template-columns: 1fr; }.membership-editor > div,.membership-editor footer,.membership-editor .wide,.membership-editor .wide-help { grid-column: auto; }.head-actions { align-items: stretch; flex-direction: column-reverse; } }
+@media (max-width: 800px) { .department-workspace { height: auto; min-height: 0; }.department-list { height: auto; max-height: 260px; } }
+.status.disabled { color: var(--console-text-muted); }
+.status.archived { background: var(--console-neutral-soft); color: var(--console-neutral); }
+.status[data-locked="true"] { color: var(--console-warning); }
+.directory th:nth-child(n + 3), .directory td:nth-child(n + 3) { text-align: center; vertical-align: middle; }
+.directory thead th { color: var(--console-text-primary); font-size: 13px; font-weight: 750; letter-spacing: 0.02em; }
+.person-header-label, .role-header-label { position: relative; display: inline-block; }
+.person-header-label { left: -16px; }
+.role-header-label { left: 16px; }
+.directory th:first-child, .directory td:first-child { text-align: center; vertical-align: middle; }
+.directory td:first-child .person { display: inline-flex; width: min(190px, 100%); max-width: 100%; justify-content: flex-start; text-align: left; }
+th.actions, td.actions { display: table-cell; text-align: center; vertical-align: middle; }
+.action-group { display: flex; align-items: center; justify-content: center; gap: 4px; white-space: nowrap; }
+.actions .text-action { display: inline-flex; width: auto; min-height: 30px; height: auto; align-items: center; gap: 4px; margin: 0; padding: 0 8px; font-size: 11px; font-weight: 700; }
+.actions .text-action:disabled { cursor: not-allowed; opacity: .4; }
+.pagination { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 13px; border-top: 1px solid var(--console-border); color: var(--console-text-muted); font-size: 10px; }
+.pagination div { display: flex; gap: 6px; }
+.pagination button { min-height: 29px; padding: 0 10px; border: 1px solid var(--console-border); border-radius: 7px; background: white; color: var(--console-text-secondary); font-size: 10px; }
+.pagination button:disabled { opacity: .4; }
+.danger-copy { color: var(--console-danger) !important; }
+.eligibility { display: grid; gap: 8px; margin: 0; padding: 11px 12px; border-radius: 9px; font-size: 11px; line-height: 1.55; }
+.eligibility.eligible { background: var(--console-success-soft); color: var(--console-success); }
+.eligibility.blocked { border: 1px solid var(--console-border); background: var(--console-neutral-soft); color: var(--console-text-secondary); }
+.eligibility.pending { background: var(--console-neutral-soft); color: var(--console-text-secondary); }
+.eligibility ul { display: grid; gap: 5px; margin: 0; padding-left: 18px; }
+.retention-summary { display: flex; align-items: flex-start; gap: 10px; }
+.retention-summary p { margin: 3px 0 0; color: var(--console-text-muted); }
+.retention-icon { display: grid; flex: none; place-items: center; width: 30px; height: 30px; border-radius: 8px; background: var(--console-primary-soft); color: var(--console-primary); }
+.retention-footer { align-items: center; justify-content: space-between !important; }
+.retention-footer > span { color: var(--console-text-muted); font-size: 11px; }
+.purge-modal .danger-action { margin-right: 0; background: var(--console-danger); color: white; }
+.toolbar { align-items: center; }
+.toolbar > .app-select { flex: 1 1 260px; }
+.refresh { flex: 0 0 auto; min-width: 88px; white-space: nowrap; }
+.form-grid { align-items: start; }
 </style>

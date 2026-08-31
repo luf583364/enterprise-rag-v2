@@ -37,7 +37,7 @@ def test_evidence_route_locked(monkeypatch: pytest.MonkeyPatch) -> None:
     """Marked 501 until P7-2 lands; 200/404 after, never a silent absence."""
     _obs_env(monkeypatch)
     response = client.get("/api/observability/evidence/no-such-request")
-    assert response.status_code in {200, 404, 501}
+    assert response.status_code == 401
 
 
 def test_spans_route_locked(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -45,7 +45,7 @@ def test_spans_route_locked(monkeypatch: pytest.MonkeyPatch) -> None:
     404. 501 until P7-4 lands."""
     _obs_env(monkeypatch)
     response = client.get("/api/observability/spans/no-such-request")
-    assert response.status_code in {200, 501}
+    assert response.status_code == 401
 
 
 def test_dbservice_without_outbox_unchanged(tmp_path: Path) -> None:
@@ -158,10 +158,9 @@ def test_p7_2_retired_doc_fallback_does_not_persist_unverified_evidence(
     assert no_store_response.citations == []
 
 
-def test_p7_3_core_restricted_split_and_retention(tmp_path: Path) -> None:
-    """Non-admin reads redact restricted free text; admin API key sees full
-    values. Retention removes old JSONL, delivered outbox, and evidence rows
-    but never pending outbox rows."""
+def test_p7_3_audit_reader_full_detail_and_retention(tmp_path: Path) -> None:
+    """An authorized auditor reads full values. Retention removes old JSONL,
+    delivered outbox, and evidence rows but never pending outbox rows."""
     from app.domain.observability.models import QueryLogRecord
     from app.infrastructure.observability.evidence_store import SqliteEvidenceStore
     from app.infrastructure.observability.jsonl_sink import JsonlSink
@@ -207,20 +206,11 @@ def test_p7_3_core_restricted_split_and_retention(tmp_path: Path) -> None:
         SimpleNamespace(observability_sink=sink, evidence_store=store)
     )
     try:
-        core_list = client.get("/api/observability/queries").json()
-        assert core_list[0]["answer_preview"] == "[restricted]"
-        core_detail = client.get("/api/observability/queries/rid-restricted").json()
-        assert core_detail["query"]["answer_preview"] == "[restricted]"
-        core_evidence = client.get("/api/observability/evidence/rid-restricted").json()
-        assert core_evidence["standalone_query"] == "[restricted]"
-        assert core_evidence["items"][0]["preview_text"] == "[restricted]"
-
-        headers = {"X-API-Key": _API_KEY}
-        full_list = client.get("/api/observability/queries", headers=headers).json()
+        full_list = client.get("/api/observability/queries").json()
         assert full_list[0]["answer_preview"] == "full answer preview"
-        full_evidence = client.get(
-            "/api/observability/evidence/rid-restricted", headers=headers
-        ).json()
+        full_detail = client.get("/api/observability/queries/rid-restricted").json()
+        assert full_detail["query"]["answer_preview"] == "full answer preview"
+        full_evidence = client.get("/api/observability/evidence/rid-restricted").json()
         assert full_evidence["standalone_query"] == "full standalone query"
         assert full_evidence["items"][0]["preview_text"] == "full preview text"
     finally:
@@ -355,10 +345,24 @@ class _DocAnswerService:
 
 
 def _enable_observability_with_container(container) -> None:
+    from app.api.observability import require_audit_read
+    from app.application.effective_capability_service import AuthorizationContext
     from app.core.config import Settings, get_settings
     from app.core.flags import require_flag
+    from app.domain.authorization.capabilities import AUDIT_READ_CAPABILITY
+    from app.domain.identity.models import UserStatus
+
+    actor = AuthorizationContext(
+        actor_id="audit-admin",
+        actor_username="audit-admin",
+        user_status=UserStatus.ACTIVE,
+        role_keys=("admin",),
+        capability_keys=frozenset({AUDIT_READ_CAPABILITY}),
+        authorization_revision=3,
+    )
 
     app.dependency_overrides[require_flag("observability")] = lambda: None
+    app.dependency_overrides[require_audit_read] = lambda: actor
     app.dependency_overrides[get_container] = lambda: container
     app.dependency_overrides[get_settings] = lambda: Settings(
         api_key=_API_KEY, admin_role="admin", _env_file=None

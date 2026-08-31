@@ -16,4 +16,12 @@ describe("frontend startup route", () => {
     expect(routerSource).toContain('auth.user?.must_change_password ? "/change-password" : "/"');
     expect(routerSource).not.toContain("hasUsableApiKey");
   });
+
+  it("uses server-issued capabilities for protected console routes", () => {
+    expect(routerSource).toContain("requiredAnyCapabilities");
+    expect(routerSource).toContain("auth.hasCapability(key)");
+    expect(routerSource).not.toContain("auth.isAdmin");
+    expect(routerSource).not.toContain("requiresAdmin");
+  });
+
 });

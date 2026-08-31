@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from app.application.report_render_model_builder import ReportRenderModelBuilder
+from app.application.report_snapshot_v3_projection import ReportSnapshotV3RenderModelBuilder
 from app.domain.reporting.render_model import (
     PreviewDetailModel,
     PreviewExecutiveSummaryModel,
@@ -10,16 +11,24 @@ from app.domain.reporting.render_model import (
     ReportRenderModel,
 )
 from app.domain.reporting.snapshot import ReportSnapshot
+from app.domain.reporting.snapshot_v3 import ReportSnapshotV3
 
 
 class ReportRenderService:
-    def __init__(self, builder: ReportRenderModelBuilder | None = None) -> None:
+    def __init__(
+        self,
+        builder: ReportRenderModelBuilder | None = None,
+        builder_v3: ReportSnapshotV3RenderModelBuilder | None = None,
+    ) -> None:
         self._builder = builder or ReportRenderModelBuilder()
+        self._builder_v3 = builder_v3 or ReportSnapshotV3RenderModelBuilder()
 
-    def build(self, snapshot: ReportSnapshot) -> ReportRenderModel:
+    def build(self, snapshot: ReportSnapshot | ReportSnapshotV3) -> ReportRenderModel:
+        if isinstance(snapshot, ReportSnapshotV3):
+            return self._builder_v3.build(snapshot)
         return self._builder.build(snapshot)
 
-    def preview(self, snapshot: ReportSnapshot) -> ReportPreviewModel:
+    def preview(self, snapshot: ReportSnapshot | ReportSnapshotV3) -> ReportPreviewModel:
         model = self.build(snapshot)
         detail = PreviewDetailModel(
             available=model.detail.available,

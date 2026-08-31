@@ -15,16 +15,21 @@ def test_healthz_ok():
     r = client.get("/healthz")
     assert r.status_code == 200
     body = r.json()
+    assert set(body) == {"status", "version"}
     assert body["status"] == "ok"
-    assert "version" in body
 
 
-def test_readyz_reports_flags():
+def test_health_alias_is_the_same_minimal_public_contract():
+    assert client.get("/health").json() == client.get("/healthz").json()
+
+
+def test_readyz_does_not_expose_feature_flags_or_environment():
     r = client.get("/readyz")
     assert r.status_code == 200
     body = r.json()
+    assert set(body) == {"status", "version", "checks"}
     assert body["status"] == "ready"
-    assert "chat_api" in body["flags"]
+    assert body["checks"] == {"config": True}
 
 
 def test_sse_serializer_shape():

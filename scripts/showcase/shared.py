@@ -13,6 +13,8 @@ WEB_ROOT = REPO_ROOT / "apps" / "web"
 
 USERNAME_ENV = "SHOWCASE_USERNAME"
 PASSWORD_ENV = "SHOWCASE_PASSWORD"
+OPERATOR_USERNAME_ENV = "SHOWCASE_OPERATOR_USERNAME"
+OPERATOR_PASSWORD_ENV = "SHOWCASE_OPERATOR_PASSWORD"
 
 
 def credentials_from_environment(
@@ -31,5 +33,18 @@ def credentials_from_environment(
     if not username or not password:
         raise RuntimeError(
             "SHOWCASE_USERNAME and SHOWCASE_PASSWORD must both be provided in the environment"
+        )
+    return username, password
+
+
+def operator_credentials_from_environment(
+    environment: Mapping[str, str] | None = None,
+) -> tuple[str, str]:
+    source = os.environ if environment is None else environment
+    username = str(source.get(OPERATOR_USERNAME_ENV, "")).strip()
+    password = str(source.get(OPERATOR_PASSWORD_ENV, ""))
+    if not username or not password:
+        raise RuntimeError(
+            "SHOWCASE_OPERATOR_USERNAME and SHOWCASE_OPERATOR_PASSWORD must both be provided"
         )
     return username, password

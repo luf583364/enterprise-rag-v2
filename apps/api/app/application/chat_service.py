@@ -55,6 +55,7 @@ from app.domain.agent_run.models import AgentRunEnvelope, ContextPacket
 from app.domain.agent_run.answer_view_model import AnswerViewModelV1
 from app.domain.agent_run.answer_view_model_v2 import AnswerViewModelV2
 from app.domain.context.decomposer import QuestionDecomposer, looks_multi_question
+from app.domain.context.current_time import render_current_time_reply
 from app.domain.context.agent import ConversationQueryAgent
 from app.domain.context.history_executor import ConversationHistoryExecutor
 from app.domain.context.memory_comparison import (
@@ -601,7 +602,21 @@ async def run_chat_stream(
         authorized_resource_routing_service is not None
         and route_planning is not None
         and route_planning.plan is not None
-        and any(goal.goal_type == "knowledge.question_answer" for goal in route_planning.plan.goals)
+        and (
+            any(goal.goal_type == "knowledge.question_answer" for goal in route_planning.plan.goals)
+            or (
+                any(
+                    goal.goal_type == "business.order.lookup"
+                    for goal in route_planning.plan.goals
+                )
+                and query_envelope is not None
+                and bool(
+                    query_envelope.requested_resources.knowledge_base_ids
+                    or query_envelope.requested_resources.document_ids
+                    or query_envelope.requested_resources.attachment_refs
+                )
+            )
+        )
     ):
         assert query_envelope is not None
         try:
@@ -1450,10 +1465,19 @@ async def run_chat_stream(
             )
             query_log.observe(event)
             yield event
-            async for chunk in _generate_reply(resolution, generator=generator, history=memory):
-                event = AnswerDeltaEvent(content=chunk)
+            current_time_reply = _current_time_direct_reply(
+                query=resolution.standalone_query,
+                query_envelope=query_envelope,
+            )
+            if current_time_reply is not None:
+                event = AnswerDeltaEvent(content=current_time_reply)
                 query_log.observe(event)
                 yield event
+            else:
+                async for chunk in _generate_reply(resolution, generator=generator, history=memory):
+                    event = AnswerDeltaEvent(content=chunk)
+                    query_log.observe(event)
+                    yield event
             yield CitationsEvent(items=[])
         _finish_span(
             sink,
@@ -1970,10 +1994,51 @@ def _shared_context_tool_enabled() -> bool:
         return False
 
 
+def _current_time_direct_reply(
+    *,
+    query: str,
+    query_envelope: QueryEnvelope | None,
+) -> str | None:
+    """Return a replay-stable clock answer without involving the LLM."""
+
+    try:
+        enabled = bool(getattr(get_settings().flags, "current_time_direct_answer_v1", False))
+    except Exception:
+        return None
+    if not enabled:
+        return None
+    if query_envelope is None:
+        # Compatibility ingress has no immutable request timestamp, so it
+        # retains the old generic-chat behavior instead of reading a second
+        # clock after routing.
+        return None
+    return render_current_time_reply(
+        query,
+        received_at=query_envelope.request_context.received_at,
+        timezone_name=query_envelope.query_input.timezone,
+    )
+
+
 def _sales_logistics_primary_interlock_required(
     route_planning: RoutePlanningResult | None,
 ) -> bool:
-    """Block the legacy business path when governed sales cutover is requested."""
+    """Block the legacy business path for an executable governed sales plan.
+
+    Route-plan terminal states (clarify/reject) must be handled by the route
+    plan guard so their original reason is preserved.  They are not evidence
+    that the governed analytics primary is missing.  Only an executable,
+    ``proceed`` plan containing a governed analytics goal is eligible for this
+    interlock; a missing route plan remains fail-closed for compatibility
+    callers that bypass the governed planner entirely.
+    """
+
+    if route_planning is not None:
+        if (
+            route_planning.status != "planned"
+            or route_planning.plan is None
+            or route_planning.plan.disposition != "proceed"
+        ):
+            return False
 
     try:
         enabled = bool(get_settings().flags.sales_logistics_analytics_v1)
@@ -1981,12 +2046,7 @@ def _sales_logistics_primary_interlock_required(
         return True
     if not enabled:
         return False
-    if (
-        route_planning is None
-        or route_planning.status != "planned"
-        or route_planning.plan is None
-        or route_planning.plan.disposition != "proceed"
-    ):
+    if route_planning is None:
         return True
     plan = route_planning.plan
     return any(

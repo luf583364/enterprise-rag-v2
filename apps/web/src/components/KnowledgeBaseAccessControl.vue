@@ -4,16 +4,19 @@ import { Building2, Check, RefreshCw, ShieldCheck } from "@lucide/vue";
 
 import { identityApi } from "@/api/identity";
 import { knowledgeBaseGovernanceApi } from "@/api/knowledgeBaseGovernance";
+import { useAuthStore } from "@/stores/auth";
 import type { Department } from "@/types/identity";
 import type {
   KnowledgeBaseAccessControl,
   KnowledgeBaseAccessGrant,
   KnowledgeBaseClassificationStatus,
   KnowledgeBaseQueryScopeMode,
+  ResourceAuthorizationDiagnostic,
 } from "@/types/knowledgeBaseGovernance";
 import { deriveQueryScope, planGrantSynchronization } from "@/utils/knowledgeBaseAccessControl";
 
 const props = defineProps<{ kbId: string }>();
+const auth = useAuthStore();
 
 const accessControl = ref<KnowledgeBaseAccessControl | null>(null);
 const departments = ref<Department[]>([]);
@@ -25,6 +28,16 @@ const loading = ref(false);
 const saving = ref(false);
 const error = ref("");
 const notice = ref("");
+const directUserId = ref("");
+const directUserValidUntil = ref("");
+const directUserReason = ref("");
+const diagnostic = ref<ResourceAuthorizationDiagnostic | null>(null);
+const diagnosticLoading = ref(false);
+const diagnosticError = ref("");
+
+const canReadAccessControl = computed(() => auth.hasCapability("authorization.grant.read"));
+const canManageGrants = computed(() => auth.hasCapability("authorization.grant.manage"));
+const canManageGovernance = computed(() => auth.hasCapability("knowledge.kb.manage"));
 
 const classificationOptions: Array<{
   value: KnowledgeBaseClassificationStatus;
@@ -57,7 +70,20 @@ const departmentById = computed(
   () => new Map(departments.value.map((department) => [department.department_id, department])),
 );
 const currentGrants = computed(() => accessControl.value?.grants ?? []);
-const canSubmit = computed(() => !loading.value && !saving.value && accessControl.value !== null);
+const canSubmit = computed(() => Boolean(
+  canManageGrants.value
+  && canManageGovernance.value
+  && !loading.value
+  && !saving.value
+  && accessControl.value !== null,
+));
+const canSubmitUserGrant = computed(() => Boolean(
+  canManageGrants.value
+  && directUserId.value.trim()
+  && directUserValidUntil.value
+  && directUserReason.value.trim().length >= 3
+  && !saving.value,
+));
 
 onMounted(loadAccessControl);
 watch(
@@ -68,6 +94,7 @@ watch(
 );
 
 async function loadAccessControl(): Promise<void> {
+  if (!canReadAccessControl.value) return;
   loading.value = true;
   error.value = "";
   notice.value = "";
@@ -102,7 +129,7 @@ function selectQueryScope(mode: KnowledgeBaseQueryScopeMode): void {
 
 async function saveAccessControl(): Promise<void> {
   const current = accessControl.value;
-  if (!current || saving.value) return;
+  if (!current || saving.value || !canManageGrants.value || !canManageGovernance.value) return;
   error.value = "";
   notice.value = "";
   if (classificationStatus.value === "CONFIRMED" && !ownerDepartmentId.value) {
@@ -165,7 +192,7 @@ async function synchronizeGrants(existingGrants: KnowledgeBaseAccessGrant[]): Pr
 }
 
 async function toggleGrant(grant: KnowledgeBaseAccessGrant): Promise<void> {
-  if (saving.value) return;
+  if (saving.value || !canManageGrants.value) return;
   saving.value = true;
   error.value = "";
   notice.value = "";
@@ -187,10 +214,60 @@ async function toggleGrant(grant: KnowledgeBaseAccessGrant): Promise<void> {
 
 function grantSubjectLabel(grant: KnowledgeBaseAccessGrant): string {
   if (grant.subject_type === "ORGANIZATION") return "企业全员";
+  if (grant.subject_type === "USER") return `用户 · ${grant.subject_id}`;
   const department = departmentById.value.get(grant.subject_id);
   return department
     ? `${department.display_name} · ${department.department_code}`
     : `已移除部门 · ${grant.subject_id}`;
+}
+
+async function createShadowUserGrant(): Promise<void> {
+  if (!canSubmitUserGrant.value) return;
+  saving.value = true;
+  error.value = "";
+  notice.value = "";
+  try {
+    await knowledgeBaseGovernanceApi.upsertUserGrant(props.kbId, directUserId.value.trim(), {
+      valid_until: new Date(directUserValidUntil.value).toISOString(),
+      grant_reason: directUserReason.value.trim(),
+    });
+    directUserId.value = "";
+    directUserValidUntil.value = "";
+    directUserReason.value = "";
+    await loadAccessControl();
+    notice.value = "用户例外已作为 V2 影子数据保存，尚未进入正常查询授权。";
+  } catch (caught) {
+    error.value = messageFor(caught, "无法保存用户例外；服务端未接受该影子授权变更。 ");
+  } finally {
+    saving.value = false;
+  }
+}
+
+async function loadShadowDiagnostic(mode: "comparison" | "preview"): Promise<void> {
+  const userId = directUserId.value.trim();
+  if (!userId || !canReadAccessControl.value || diagnosticLoading.value) return;
+  diagnosticLoading.value = true;
+  diagnosticError.value = "";
+  try {
+    diagnostic.value = mode === "comparison"
+      ? await knowledgeBaseGovernanceApi.getUserAuthorizationComparison(userId)
+      : await knowledgeBaseGovernanceApi.previewResourceAuthorization({
+        subject_type: "USER",
+        subject_id: userId,
+        knowledge_base_id: props.kbId,
+        valid_until: new Date(directUserValidUntil.value).toISOString(),
+        grant_reason: directUserReason.value.trim(),
+      });
+  } catch (caught) {
+    diagnostic.value = null;
+    diagnosticError.value = messageFor(caught, "无法读取 V1/V2 影子诊断结果。 ");
+  } finally {
+    diagnosticLoading.value = false;
+  }
+}
+
+function diagnosticText(value: ResourceAuthorizationDiagnostic): string {
+  return JSON.stringify(value, null, 2);
 }
 
 function messageFor(caught: unknown, fallback: string): string {
@@ -332,6 +409,30 @@ function messageFor(caught: unknown, fallback: string): string {
           </li>
         </ul>
         <p v-else class="empty-grants">当前没有查询授权，保存查询范围后将创建 Grant。</p>
+      </section>
+
+      <section class="shadow-section" aria-label="Resource Authorization V2 shadow controls">
+        <header>
+          <div>
+            <p>RESOURCE AUTHORIZATION V2 · SHADOW / PRE-CUTOVER</p>
+            <h3>用户直接例外与 V1/V2 诊断</h3>
+            <span>仅用于管理诊断和预演；不会调用聊天、ScopeGrant 或改变当前 V1 正常查询授权。</span>
+          </div>
+        </header>
+        <div class="shadow-grid">
+          <label><span>用户 ID</span><input v-model="directUserId" maxlength="64" autocomplete="off" placeholder="服务端用户 ID"></label>
+          <label v-if="canManageGrants"><span>到期时间（用户例外必填）</span><input v-model="directUserValidUntil" type="datetime-local"></label>
+          <label v-if="canManageGrants" class="shadow-wide"><span>例外原因（用户例外必填）</span><input v-model="directUserReason" maxlength="256" placeholder="至少 3 个字符，写入服务端审计"></label>
+        </div>
+        <div class="shadow-actions">
+          <button v-if="canManageGrants" type="button" :disabled="!canSubmitUserGrant" @click="createShadowUserGrant">保存 V2 用户例外</button>
+          <button type="button" :disabled="!directUserId.trim() || diagnosticLoading" @click="loadShadowDiagnostic('comparison')">读取 V1 / V2 比较</button>
+          <button v-if="canManageGrants" type="button" :disabled="!canSubmitUserGrant || diagnosticLoading" @click="loadShadowDiagnostic('preview')">预演本知识库</button>
+        </div>
+        <p v-if="!canManageGrants" class="shadow-readonly">当前会话可读取诊断，但没有 `authorization.grant.manage`，因此没有写入入口。</p>
+        <p v-if="diagnosticLoading" class="shadow-state">正在读取服务端影子诊断…</p>
+        <p v-else-if="diagnosticError" class="access-error" role="alert">{{ diagnosticError }}</p>
+        <pre v-else-if="diagnostic" class="diagnostic-output">{{ diagnosticText(diagnostic) }}</pre>
       </section>
 
       <footer class="access-footer">
@@ -625,6 +726,29 @@ function messageFor(caught: unknown, fallback: string): string {
   border-radius: 10px;
   overflow: hidden;
 }
+.shadow-section {
+  display: grid;
+  gap: 12px;
+  margin-top: 16px;
+  padding: 16px;
+  border: 1px dashed rgba(66, 105, 156, 0.42);
+  border-radius: 10px;
+  background: linear-gradient(135deg, rgba(240, 246, 255, 0.94), rgba(255, 255, 255, 0.92));
+}
+.shadow-section header { display: grid; gap: 4px; }
+.shadow-section header p { margin: 0; color: var(--console-info); font-size: 10px; font-weight: 850; letter-spacing: .08em; }
+.shadow-section header h3 { margin: 0; color: var(--kb-text); font-size: 14px; }
+.shadow-section header span,.shadow-readonly,.shadow-state { color: var(--kb-muted); font-size: 11px; line-height: 1.55; }
+.shadow-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.shadow-grid label { display: grid; gap: 6px; color: var(--kb-sub); font-size: 11px; font-weight: 750; }
+.shadow-grid input { min-width: 0; height: 36px; border: 1px solid var(--kb-border); border-radius: 8px; background: white; padding: 0 10px; color: var(--kb-text); }
+.shadow-wide { grid-column: 1 / -1; }
+.shadow-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.shadow-actions button { min-height: 33px; border: 1px solid var(--kb-border); border-radius: 8px; background: white; color: var(--kb-sub); padding: 0 10px; font-size: 11px; font-weight: 750; }
+.shadow-actions button:first-child { border-color: var(--console-info); color: var(--console-info); }
+.shadow-actions button:disabled { cursor: not-allowed; opacity: .46; }
+.shadow-readonly,.shadow-state { margin: 0; padding: 8px 10px; border-radius: 7px; background: rgba(255,255,255,.72); }
+.diagnostic-output { max-height: 260px; overflow: auto; margin: 0; border: 1px solid rgba(66, 105, 156, 0.2); border-radius: 8px; background: #17212f; color: #dceaff; padding: 11px; font: 10px/1.55 var(--font-mono, ui-monospace, monospace); white-space: pre-wrap; overflow-wrap: anywhere; }
 .grant-section > header {
   display: flex;
   align-items: center;

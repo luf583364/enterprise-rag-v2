@@ -133,6 +133,8 @@ def downgrade() -> None:
 
 
 def _create_index_if_missing(index_name: str, table_name: str, columns: list[str]) -> None:
-    existing_indexes = {index["name"] for index in sa.inspect(op.get_bind()).get_indexes(table_name)}
+    existing_indexes = {
+        index["name"] for index in sa.inspect(op.get_bind()).get_indexes(table_name)
+    }
     if index_name not in existing_indexes:
         op.create_index(index_name, table_name, columns, unique=False)

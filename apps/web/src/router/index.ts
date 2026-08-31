@@ -2,6 +2,7 @@ import { createRouter, createWebHistory } from "vue-router";
 
 import { consoleRoutes } from "@/modules/console/routes";
 import { useAuthStore } from "@/stores/auth";
+import type { CapabilityKey } from "@/types/identity";
 
 export const router = createRouter({
   history: createWebHistory(),
@@ -44,7 +45,13 @@ router.beforeEach(async (to) => {
   if (auth.user?.must_change_password && to.name !== "change-password") {
     return "/change-password";
   }
-  if (to.meta.requiresAdmin === true && !auth.isAdmin) {
+  const requiredAnyCapabilities = to.meta.requiredAnyCapabilities as
+    | CapabilityKey[]
+    | undefined;
+  if (
+    requiredAnyCapabilities?.length &&
+    !requiredAnyCapabilities.some((key) => auth.hasCapability(key))
+  ) {
     return "/";
   }
   return true;

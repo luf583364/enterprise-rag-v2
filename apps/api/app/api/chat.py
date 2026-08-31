@@ -13,9 +13,9 @@ from pydantic import BaseModel, ValidationError
 
 from app.api.auth import (
     get_identity_service,
+    enforce_capability,
     optional_authenticated_or_api_key,
-    require_api_key,
-    require_authenticated_or_api_key,
+    require_session_capability,
     resolve_role,
 )
 from app.application.business_service import (
@@ -38,6 +38,7 @@ from app.application.query_envelope_service import (
     QueryEnvelopeAuthenticationRequired,
     QueryEnvelopeSessionDenied,
 )
+from app.application.effective_capability_service import AuthorizationContext
 from app.application.runtime_snapshot_provider import RuntimeSnapshotUnavailable
 from app.application.server_memory_service import (
     ServerMemoryConfigurationError,
@@ -56,6 +57,7 @@ from app.domain.agent_run.answer_view_model_v2 import AnswerViewModelV2
 from app.schemas.chat import ChatRequest, ChatResponse
 from app.domain.reporting.snapshot import ReportSnapshot
 from app.domain.identity.models import IdentityPrincipal
+from app.domain.authorization.capabilities import BUSINESS_ANALYTICS_CAPABILITY
 from app.domain.observability.replay import ReplayProjectionPolicy
 from app.domain.observability.sink import NullSink
 from app.domain.observability.span import new_span_id
@@ -71,6 +73,8 @@ from app.domain.context.chat_attachment import ChatAttachmentNotFound
 from app.domain.query_routing.query_envelope import QueryEnvelope
 
 router = APIRouter(tags=["chat"], dependencies=[Depends(require_flag("chat_api"))])
+
+require_business_analytics = require_session_capability(BUSINESS_ANALYTICS_CAPABILITY)
 
 
 class FreezeAnalysisRequest(BaseModel):
@@ -99,8 +103,8 @@ def resolve_chat_memory_principal(
 @router.post("/api/chat", response_model=None)
 async def chat(
     request: ChatRequest,
-    container: Container = Depends(get_container),
     role: str = Depends(resolve_role),
+    container: Container = Depends(get_container),
     settings: Settings = Depends(get_settings),
     principal: IdentityPrincipal | None = Depends(resolve_chat_memory_principal),
 ) -> ChatResponse:
@@ -137,11 +141,15 @@ async def chat(
         try:
             ingress = container.legacy_chat_ingress_adapter.to_ingress(request)
             assert principal is not None
+            authorization_context: AuthorizationContext = get_identity_service(
+                settings
+            ).authorization.resolve(principal)
             runtime_snapshot = container.runtime_snapshot_provider.freeze(
                 ScopeRegistryContext(
                     actor_id=principal.user_id,
                     role=principal.role.value,
                     workspace_preference=ingress.workspace_preference,
+                    authorization_revision=authorization_context.authorization_revision,
                     auth_session_id=principal.session_id,
                     identity_version="identity.v1",
                     primary_department_id=principal.primary_department_id,
@@ -150,6 +158,7 @@ async def chat(
             query_envelope = container.query_envelope_service.build(
                 ingress,
                 principal=principal,
+                authorization_context=authorization_context,
                 session_revisions=owned_sessions,
                 runtime_snapshot=runtime_snapshot,
                 request_id=request_id_override,
@@ -475,10 +484,10 @@ def _consume_attachment_resource_refs(
 @router.post("/api/business/analytics", response_model=BusinessAnalyticsResponse)
 async def business_analytics(
     request: BusinessAnalyticsRequest,
+    actor: AuthorizationContext = Depends(require_business_analytics),
     container: Container = Depends(get_container),
-    role: str = Depends(resolve_role),
 ) -> BusinessAnalyticsResponse:
-    return await _business_service(container).analyze(request, role=role)
+    return await _business_service(container).analyze(request, actor=actor)
 
 
 @router.get(
@@ -486,28 +495,27 @@ async def business_analytics(
     response_model=AnalyticsCapabilitiesResponse,
 )
 async def business_analytics_capabilities(
+    actor: AuthorizationContext = Depends(require_business_analytics),
     container: Container = Depends(get_container),
-    role: str = Depends(resolve_role),
 ) -> AnalyticsCapabilitiesResponse:
-    return _business_service(container).capabilities(role=role)
+    return _business_service(container).capabilities(actor=actor)
 
 
 @router.get(
     "/api/business/analytics/{detail_id}/details",
     response_model=AnalysisDetailPage,
-    dependencies=[Depends(require_api_key)],
 )
 async def business_analytics_details(
     detail_id: str,
     offset: int = Query(default=0, ge=0),
     limit: int = Query(default=50, ge=1, le=100),
+    actor: AuthorizationContext = Depends(require_business_analytics),
     container: Container = Depends(get_container),
-    role: str = Depends(resolve_role),
 ) -> AnalysisDetailPage:
     try:
         return _business_service(container).get_details(
             detail_id,
-            role=role,
+            actor=actor,
             offset=offset,
             limit=limit,
         )
@@ -528,18 +536,18 @@ async def business_analytics_details(
 async def freeze_business_analysis_report(
     detail_id: str,
     request: FreezeAnalysisRequest,
+    actor: AuthorizationContext = Depends(require_business_analytics),
     container: Container = Depends(get_container),
-    principal: IdentityPrincipal = Depends(require_authenticated_or_api_key),
 ) -> ReportSnapshot:
-    role = principal.role.value
+    enforce_capability(actor, "report.generate")
     try:
-        payload = _business_service(container).get_frozen_analysis(detail_id, role=role)
+        payload = _business_service(container).get_frozen_analysis(detail_id, actor=actor)
     except KeyError as exc:
         raise HTTPException(status_code=404, detail="detail not found") from exc
     except PermissionError as exc:
         raise HTTPException(status_code=403, detail="detail access denied") from exc
     del request  # accepted for backward compatibility; identity always comes from the server
-    return container.report_service.freeze_analysis(payload, created_by=principal.user_id)
+    return container.report_service.freeze_analysis(payload, created_by=actor.actor_id)
 
 
 def _should_stream_response(requested_stream: bool, settings: Settings) -> bool:

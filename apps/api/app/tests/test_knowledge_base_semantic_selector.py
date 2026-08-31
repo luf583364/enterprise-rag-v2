@@ -29,6 +29,9 @@ from app.domain.knowledge_base.releases import (
     KnowledgeBaseProfileVersion,
     ProfileIndexMember,
 )
+from app.infrastructure.persistence.db import init_db, make_engine, make_session_factory
+from app.infrastructure.persistence.identity_store import IdentityStore
+from app.tests._formal_authorization_fixtures import create_formal_actor
 
 
 class _FakeSemanticIndex:
@@ -137,6 +140,17 @@ def test_operations_build_with_embedding_survives_restart_and_semantic_search(
     tmp_path: Path,
 ) -> None:
     now = datetime(2026, 8, 18, 8, tzinfo=UTC)
+    engine = make_engine(f"sqlite:///{(tmp_path / 'semantic-selector-auth.db').as_posix()}")
+    init_db(engine)
+    sessions = make_session_factory(engine)
+    identities = IdentityStore(sessions)
+    formal_actor = create_formal_actor(
+        sessions=sessions,
+        identities=identities,
+        username="semantic-selector-admin",
+        formal_role_key="admin",
+        now=now,
+    )
     profiles = (
         _approved_profile("kb-hr", "profile-kb-hr", "人事制度", now),
         _approved_profile("kb-procurement", "profile-kb-procurement", "采购付款", now),
@@ -173,8 +187,8 @@ def test_operations_build_with_embedding_survives_restart_and_semantic_search(
                 for profile in profiles
             )
         ),
-        actor_id="admin-1",
-        role="admin",
+        actor_id=formal_actor.actor_id,
+        role=formal_actor,
         credential_kind="auth_session",
         auth_session_id="session-1",
     )

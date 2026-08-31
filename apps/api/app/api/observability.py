@@ -1,7 +1,8 @@
-"""P4-A observability read APIs.
+"""Capability-gated observability and bad-case APIs.
 
-Mutation auth lands in P4-B; the promote route is feature-gated here and keeps a
-TODO where the API-key dependency will be attached.
+These global records intentionally require an interactive authenticated
+session. The legacy deployment API key is not an actor identity and therefore
+cannot read audit data or mutate bad cases.
 """
 
 from __future__ import annotations
@@ -14,9 +15,12 @@ from typing import Any, Literal
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel, Field, field_validator
 
-from app.api.auth import require_api_key, resolve_role
+from app.api.auth import (
+    require_session_capability,
+)
 from app.application.container import Container, get_container
-from app.core.config import get_settings
+from app.application.effective_capability_service import AuthorizationContext
+from app.application.legacy_authorization_policy_adapter import LEGACY_AUTHORIZATION_POLICY
 from app.core.flags import require_flag
 from app.domain.observability.badcase import BadCaseNotPending, BadCaseRecord, IsolationBlocked
 from app.domain.observability.badcase_review_link import BADCASE_REVIEW_METADATA_KEY
@@ -24,6 +28,11 @@ from app.domain.observability.models import (
     EVIDENCE_ANSWER_CONTRADICTION,
     AuditRecord,
     QueryLogRecord,
+)
+from app.domain.authorization.capabilities import (
+    AUDIT_READ_CAPABILITY,
+    BADCASE_MANAGE_CAPABILITY,
+    BADCASE_READ_CAPABILITY,
 )
 
 _REPO_ROOT = Path(__file__).resolve().parents[4]
@@ -38,6 +47,10 @@ router = APIRouter(
     tags=["observability"],
     dependencies=[Depends(require_flag("observability"))],
 )
+
+require_audit_read = require_session_capability(AUDIT_READ_CAPABILITY)
+require_badcase_read = require_session_capability(BADCASE_READ_CAPABILITY)
+require_badcase_manage = require_session_capability(BADCASE_MANAGE_CAPABILITY)
 
 
 class BadCandidateCaptureRequest(BaseModel):
@@ -68,20 +81,21 @@ class BadCaseReviewRequest(BaseModel):
 def list_queries(
     limit: int = Query(default=100, ge=1, le=1000),
     since: str | None = None,
+    actor: AuthorizationContext = Depends(require_audit_read),
     container: Container = Depends(get_container),
-    role: str = Depends(resolve_role),
 ) -> list[dict[str, Any]]:
     sink = container.observability_sink
     if not hasattr(sink, "read_queries"):
         return []
     records = list(sink.read_queries(limit=limit, since=since))
     records.sort(key=lambda record: record.ts, reverse=True)
-    return [_query_payload(record, role=role) for record in records]
+    return [_query_payload(record, actor=actor) for record in records]
 
 
 @router.get("/audit")
 def list_audit(
     limit: int = Query(default=100, ge=1, le=1000),
+    _actor: AuthorizationContext = Depends(require_audit_read),
     container: Container = Depends(get_container),
 ) -> list[dict[str, Any]]:
     sink = container.observability_sink
@@ -93,6 +107,7 @@ def list_audit(
 @router.get("/badcases")
 def list_badcases(
     status_filter: Literal["pending", "promoted"] | None = Query(default=None, alias="status"),
+    _actor: AuthorizationContext = Depends(require_badcase_read),
     container: Container = Depends(get_container),
 ) -> list[dict[str, Any]]:
     return [
@@ -118,8 +133,8 @@ def _not_implemented(phase: str) -> HTTPException:
 @router.get("/queries/{request_id}")
 def query_detail(
     request_id: str,
+    actor: AuthorizationContext = Depends(require_audit_read),
     container: Container = Depends(get_container),
-    role: str = Depends(resolve_role),
 ) -> dict[str, Any]:
     """P2-1: full trace detail for one request — the QueryLogRecord plus any
     audit rows sharing the request_id. 404 when the id is not in the sink
@@ -134,7 +149,7 @@ def query_detail(
         record for record in _read_audit(container, limit=1000) if record.request_id == request_id
     ]
     return {
-        "query": _query_payload(query, role=role),
+        "query": _query_payload(query, actor=actor),
         "audit": [record.model_dump(mode="json") for record in audit],
     }
 
@@ -142,8 +157,8 @@ def query_detail(
 @router.get("/bad-candidates")
 def bad_candidates(
     limit: int = Query(default=50, ge=1, le=500),
+    actor: AuthorizationContext = Depends(require_audit_read),
     container: Container = Depends(get_container),
-    role: str = Depends(resolve_role),
 ) -> list[dict[str, Any]]:
     """P2-2: auto-screen recent queries for bad-case candidates (V1 semantics):
     refused==True, or zero retrieval hits on doc/hybrid routes, or
@@ -154,16 +169,17 @@ def bad_candidates(
         reason = _candidate_reason(record)
         if reason is None:
             continue
-        payload = _query_payload(record, role=role)
+        payload = _query_payload(record, actor=actor)
         payload["candidate_reason"] = reason
         candidates.append(payload)
     return candidates[:limit]
 
 
-@router.post("/bad-candidates/{request_id}/capture", dependencies=[Depends(require_api_key)])
+@router.post("/bad-candidates/{request_id}/capture")
 def capture_bad_candidate(
     request_id: str,
     payload: BadCandidateCaptureRequest,
+    _actor: AuthorizationContext = Depends(require_badcase_manage),
     container: Container = Depends(get_container),
 ) -> dict[str, Any]:
     queries = _read_queries(container, limit=1000)
@@ -188,7 +204,10 @@ def capture_bad_candidate(
 
 
 @router.get("/router-report")
-def router_report(container: Container = Depends(get_container)) -> dict[str, Any]:
+def router_report(
+    _actor: AuthorizationContext = Depends(require_audit_read),
+    container: Container = Depends(get_container),
+) -> dict[str, Any]:
     """P2-3: route distribution + refusal rate + per-route p50/p95 over the
     sink window, grouped by day. Pure aggregation of read_queries."""
     records = _read_queries(container, limit=2000)
@@ -198,8 +217,12 @@ def router_report(container: Container = Depends(get_container)) -> dict[str, An
     }
 
 
-@router.post("/badcases/{case_id}/reject", dependencies=[Depends(require_api_key)])
-def reject_badcase(case_id: str, container: Container = Depends(get_container)) -> dict[str, Any]:
+@router.post("/badcases/{case_id}/reject")
+def reject_badcase(
+    case_id: str,
+    _actor: AuthorizationContext = Depends(require_badcase_manage),
+    container: Container = Depends(get_container),
+) -> dict[str, Any]:
     """P2-4: mark a pending case rejected (terminal). No isolation check —
     rejecting never touches the frozen eval set."""
     try:
@@ -216,10 +239,11 @@ def reject_badcase(case_id: str, container: Container = Depends(get_container)) 
     return _badcase_payload(rejected)
 
 
-@router.patch("/badcases/{case_id}/review", dependencies=[Depends(require_api_key)])
+@router.patch("/badcases/{case_id}/review")
 def update_badcase_review(
     case_id: str,
     payload: BadCaseReviewRequest,
+    _actor: AuthorizationContext = Depends(require_badcase_manage),
     container: Container = Depends(get_container),
 ) -> dict[str, Any]:
     try:
@@ -240,8 +264,12 @@ def update_badcase_review(
     return _badcase_payload(reviewed)
 
 
-@router.post("/badcases/{case_id}/promote", dependencies=[Depends(require_api_key)])
-def promote_badcase(case_id: str, container: Container = Depends(get_container)) -> dict[str, Any]:
+@router.post("/badcases/{case_id}/promote")
+def promote_badcase(
+    case_id: str,
+    _actor: AuthorizationContext = Depends(require_badcase_manage),
+    container: Container = Depends(get_container),
+) -> dict[str, Any]:
     try:
         promoted = container.badcase_store.promote(
             case_id, frozen_eval_texts=_load_frozen_eval_inputs()
@@ -284,25 +312,27 @@ def _badcase_payload(record: BadCaseRecord) -> dict[str, Any]:
 @router.get("/evidence/{request_id}")
 def evidence_detail(
     request_id: str,
+    actor: AuthorizationContext = Depends(require_audit_read),
     container: Container = Depends(get_container),
-    role: str = Depends(resolve_role),
 ) -> dict[str, Any]:
     """P7-2: the persisted evidence pack for one request — what the model
     actually saw, with content_hash/result_hash. 404 unknown request_id.
-    P7-3 restricted split applies: without a valid API key,
-    `standalone_query` and each item's `preview_text` read "[restricted]"."""
+    Access requires ``system.audit.read``; callers without that capability are
+    rejected before this handler executes."""
     store = getattr(container, "evidence_store", None)
     if store is None:
         raise HTTPException(status_code=404, detail=f"unknown request_id: {request_id}")
     pack = store.get(request_id)
     if pack is None:
         raise HTTPException(status_code=404, detail=f"unknown request_id: {request_id}")
-    return _evidence_payload(pack, role=role)
+    return _evidence_payload(pack, actor=actor)
 
 
 @router.get("/spans/{request_id}")
 def spans_for_request(
-    request_id: str, container: Container = Depends(get_container)
+    request_id: str,
+    _actor: AuthorizationContext = Depends(require_audit_read),
+    container: Container = Depends(get_container),
 ) -> list[dict[str, Any]]:
     """P7-4: real execution-time spans for one request (trace_id ==
     request_id), start-ordered. Empty list when the request predates span
@@ -316,7 +346,10 @@ def spans_for_request(
 
 
 @router.get("/export-health")
-def export_health(container: Container = Depends(get_container)) -> dict[str, Any]:
+def export_health(
+    _actor: AuthorizationContext = Depends(require_audit_read),
+    container: Container = Depends(get_container),
+) -> dict[str, Any]:
     """P11-2: adapter name, last delivery time, failure count, and whether
     the HMAC key is present (boolean only — NEVER echo key material)."""
     raise _not_implemented("P11-2")
@@ -338,22 +371,26 @@ def _read_audit(container: Container, *, limit: int) -> list[AuditRecord]:
     return list(reader(limit=limit))
 
 
-def _is_admin(role: str) -> bool:
-    return role == get_settings().admin_role
-
-
-def _query_payload(record: QueryLogRecord, *, role: str) -> dict[str, Any]:
+def _query_payload(
+    record: QueryLogRecord,
+    *,
+    actor: AuthorizationContext,
+) -> dict[str, Any]:
     payload = record.model_dump(mode="json")
-    if not _is_admin(role):
+    if actor is None or not LEGACY_AUTHORIZATION_POLICY.can_read_restricted_observability(actor):
         payload["answer_preview"] = "[restricted]"
         payload["standalone_query"] = "[restricted]"
     return payload
 
 
-def _evidence_payload(pack: dict[str, Any], *, role: str) -> dict[str, Any]:
+def _evidence_payload(
+    pack: dict[str, Any],
+    *,
+    actor: AuthorizationContext,
+) -> dict[str, Any]:
     payload = dict(pack)
     payload["items"] = [dict(item) for item in pack.get("items", [])]
-    if _is_admin(role):
+    if actor is not None and LEGACY_AUTHORIZATION_POLICY.can_read_restricted_observability(actor):
         return payload
     payload["standalone_query"] = "[restricted]"
     for item in payload["items"]:

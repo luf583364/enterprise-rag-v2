@@ -102,7 +102,7 @@ def build_governed_sales_evidence_pipeline(
         ExecutionPlan.model_validate(execution_plan.model_dump())
     )
     resolved_budget = AnalysisBudget.model_validate(analysis_budget.model_dump())
-    _validate_pipeline_ingress(
+    envelope = _validate_pipeline_ingress(
         execution_input=resolved_input,
         directive=resolved_directive,
         batch=resolved_batch,
@@ -110,7 +110,6 @@ def build_governed_sales_evidence_pipeline(
         coordinated_at=coordinated_at,
     )
 
-    envelope = resolved_batch.results[0]
     payload = envelope.payload
     assert isinstance(payload, AnalyticsDataViewPayloadV1)  # proved by ingress
     expected_months = _expected_request_months(resolved_input)
@@ -204,7 +203,7 @@ def build_governed_sales_evidence_pipeline(
         bundle_id=f"{pipeline_id}:bundle",
         execution_batch=resolved_batch,
         execution_batch_ref=_batch_ref(resolved_batch),
-        execution_envelope_hashes=(envelope.envelope_hash,),
+        execution_envelope_hashes=tuple(item.envelope_hash for item in resolved_batch.results),
         request_ref=resolved_batch.request_ref,
         plan_ref=resolved_batch.plan_ref,
         scope_grant_ref=resolved_batch.scope_grant_ref,
@@ -254,11 +253,7 @@ def build_governed_sales_evidence_pipeline(
         unresolved_requirement_ids=unresolved,
         reason_codes=decision_reasons,
         next_action=NextAction(
-            action=(
-                "continue_to_analysis_limited"
-                if unresolved
-                else "continue_to_analysis"
-            ),
+            action=("continue_to_analysis_limited" if unresolved else "continue_to_analysis"),
             reason_code=decision_reasons[0],
             target_ref=bundle.bundle_id,
         ),
@@ -353,7 +348,7 @@ def _validate_pipeline_ingress(
     batch: ExecutionResultBatchV2,
     plan: ExecutionPlan,
     coordinated_at: datetime,
-) -> None:
+):
     if directive != execution_input.analysis_directive:
         raise ValueError("pipeline Directive must equal the Execution input Directive")
     if batch.scope_grant_ref != execution_input.scope_grant.to_execution_ref():
@@ -381,18 +376,49 @@ def _validate_pipeline_ingress(
         raise ValueError("pipeline ExecutionPlan does not match the sealed batch PlanRef")
     metric_ids = _metric_ids(execution_input)
     expected_requirements = tuple(_requirement_id(value) for value in metric_ids)
-    if tuple(plan.required_evidence_ids) != expected_requirements or plan.requirement_types != {
+    expected_plan_requirements = set(expected_requirements)
+    if isinstance(execution_input, GovernedAnalyticsExecutionInputV2) and plan.shape == "composite":
+        fixed_requirements = {
+            "metric:sales_order_count",
+            "metric:sales_amount_total",
+            "metric:sales_actual_payable_total",
+        }
+        if (
+            len(plan.nodes) != 3
+            or set(plan.required_evidence_ids) != fixed_requirements
+            or set(plan.requirement_types) != fixed_requirements
+            or any(plan.requirement_types[item] != _EVIDENCE_KIND for item in fixed_requirements)
+            or any(len(node.requirement_ids) != 1 for node in plan.nodes)
+            or {node.requirement_ids[0] for node in plan.nodes} != fixed_requirements
+        ):
+            raise ValueError("fixed sales report requires exactly three planned metric nodes")
+    elif tuple(plan.required_evidence_ids) != expected_requirements or plan.requirement_types != {
         value: _EVIDENCE_KIND for value in expected_requirements
     }:
         raise ValueError("pipeline requires one typed requirement per governed metric")
-    if len(plan.nodes) != 1 or set(plan.nodes[0].requirement_ids) != set(expected_requirements):
-        raise ValueError("pipeline plan node must bind every metric requirement exactly once")
-    if plan.nodes[0].capability_id != execution_input.query_spec.capability_id:
+    selected_nodes = tuple(
+        node for node in plan.nodes if set(node.requirement_ids) == expected_plan_requirements
+    )
+    if len(selected_nodes) != 1:
+        raise ValueError("pipeline metric must resolve to exactly one planned node")
+    selected_node = selected_nodes[0]
+    if selected_node.capability_id != execution_input.query_spec.capability_id:
         raise ValueError("pipeline plan capability does not match QuerySpec")
-    if len(batch.results) != 1:
-        raise ValueError("governed monthly slice requires exactly one result envelope")
-    envelope = batch.results[0]
-    if envelope.status != "ok" or envelope.node_ref.node_id != plan.nodes[0].node_id:
+    planned_node_ids = {node.node_id for node in plan.nodes}
+    if (
+        len(batch.results) != len(plan.nodes)
+        or {item.node_ref.node_id for item in batch.results} != planned_node_ids
+    ):
+        raise ValueError("pipeline batch must close every planned result node exactly once")
+    selected_envelopes = tuple(
+        item for item in batch.results if item.node_ref.node_id == selected_node.node_id
+    )
+    if len(selected_envelopes) != 1:
+        raise ValueError("pipeline result must resolve the selected planned node exactly once")
+    if any(item.status != "ok" for item in batch.results):
+        raise ValueError("pipeline requires every planned result node to succeed")
+    envelope = selected_envelopes[0]
+    if envelope.status != "ok" or envelope.node_ref.node_id != selected_node.node_id:
         raise ValueError("pipeline result must be the successful planned node")
     if (
         envelope.freshness.status != "known"
@@ -436,6 +462,7 @@ def _validate_pipeline_ingress(
         definition = _metric_definition(execution_input, observation.metric_id)
         if observation.unit_semantics_status != definition.unit_semantics_status.lower():
             raise ValueError("pipeline observation unit semantics must match the metric definition")
+    return envelope
 
 
 def _expected_observation_limitations(

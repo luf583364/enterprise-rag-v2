@@ -6,16 +6,23 @@ import hashlib
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 from fastapi.testclient import TestClient
 
 from app.api import upload_security
-from app.api.auth import optional_authenticated_or_api_key, require_authenticated_or_api_key
+from app.api.auth import (
+    get_identity_service,
+    optional_authenticated_or_api_key,
+    require_authenticated_or_api_key,
+)
 from app.application.container import Container, get_container
+from app.application.effective_capability_service import AuthorizationContext
 from app.core.config import Settings
 from app.core.flags import require_flag
-from app.domain.identity.models import UserRole
+from app.domain.authorization.capabilities import capabilities_for_roles
+from app.domain.identity.models import IdentityPrincipal, UserRole, UserStatus
 from app.domain.ingestion.parsers.advanced import AdvancedPdfParser, OcrPage, OcrResult
 from app.domain.ingestion.parsers.router import ParserRouter
 from app.domain.knowledge_base.change_jobs import (
@@ -342,6 +349,22 @@ def _enable(container: Container) -> None:
     app.dependency_overrides[get_container] = lambda: container
     app.dependency_overrides[require_authenticated_or_api_key] = lambda: principal
     app.dependency_overrides[optional_authenticated_or_api_key] = lambda: principal
+
+    def resolve(actor: IdentityPrincipal) -> AuthorizationContext:
+        role_keys = (actor.role.value,)
+        return AuthorizationContext(
+            actor_id=actor.user_id,
+            actor_username=actor.username,
+            user_status=UserStatus.ACTIVE,
+            role_keys=role_keys,
+            capability_keys=capabilities_for_roles(role_keys),
+            authorization_revision=1,
+            credential_kind=actor.credential_kind,
+        )
+
+    app.dependency_overrides[get_identity_service] = lambda: SimpleNamespace(
+        authorization=SimpleNamespace(resolve=resolve)
+    )
 
 
 def _post_image(file_name: str, content_type: str):

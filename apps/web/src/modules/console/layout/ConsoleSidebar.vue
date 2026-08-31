@@ -3,14 +3,18 @@ import { computed } from "vue";
 import { RouterLink, useRoute } from "vue-router";
 
 import ConsoleIcon from "@/modules/console/components/ConsoleIcon.vue";
-import { consoleNavigationAreas } from "@/modules/console/nav";
+import { consoleNavigationForCapabilities } from "@/navigation/registry";
 import type { ConsoleAreaId } from "@/modules/console/nav";
+import { useAuthStore } from "@/stores/auth";
 
 const props = defineProps<{ collapsed: boolean; area: ConsoleAreaId }>();
 const emit = defineEmits<{ toggle: [] }>();
 
 const route = useRoute();
-const navigation = computed(() => consoleNavigationAreas[props.area]);
+const auth = useAuthStore();
+const navigation = computed(() =>
+  consoleNavigationForCapabilities(props.area, auth.capabilities),
+);
 function isActive(to: string): boolean {
   return route.path === to || route.path.startsWith(`${to}/`);
 }
@@ -67,10 +71,11 @@ function isActive(to: string): boolean {
   flex-direction: column;
   width: var(--console-sidebar-width);
   height: 100vh;
-  background: var(--console-rail-bg);
+  background: rgba(255, 254, 250, 0.68);
   color: var(--console-rail-text);
   border-right: 1px solid var(--console-rail-border);
   overflow: hidden;
+  backdrop-filter: blur(16px);
 }
 .rail.collapsed {
   width: var(--workspace-sidebar-w-collapsed, 60px);
@@ -102,7 +107,8 @@ function isActive(to: string): boolean {
 .brand-copy strong {
   overflow: hidden;
   color: var(--console-text-primary);
-  font-size: 14px;
+  font-family: "Songti SC", "STSong", serif;
+  font-size: 16px;
   font-weight: 700;
   text-overflow: ellipsis;
   white-space: nowrap;

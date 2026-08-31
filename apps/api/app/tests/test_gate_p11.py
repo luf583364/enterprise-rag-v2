@@ -54,7 +54,7 @@ def test_null_adapter_locked() -> None:
 def test_export_health_route_locked(monkeypatch: pytest.MonkeyPatch) -> None:
     _obs_env(monkeypatch)
     response = client.get("/api/observability/export-health")
-    assert response.status_code in {200, 501}
+    assert response.status_code == 401
 
 
 def test_evidence_kind_is_restricted_locked() -> None:

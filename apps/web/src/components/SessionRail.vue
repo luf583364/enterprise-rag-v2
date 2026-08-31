@@ -1,13 +1,15 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from "vue";
-import { MoreHorizontal, Pencil, Plus, Trash2 } from "@lucide/vue";
+import { MoreHorizontal, Pencil, Plus, SlidersHorizontal, Trash2 } from "@lucide/vue";
 import type { ChatSession } from "@/stores/sessions";
 
 const props = withDefaults(
   defineProps<{
     sessions: ChatSession[];
     activeSessionId: string;
-    locked: boolean;
+    actionsLocked: boolean;
+    navigationLocked: boolean;
+    unreadSessionIds: string[];
     title: string;
     description: string;
     createLabel?: string;
@@ -26,13 +28,17 @@ const emit = defineEmits<{
 
 const railRef = ref<HTMLElement | null>(null);
 const menuRef = ref<HTMLElement | null>(null);
+const controlsRef = ref<HTMLElement | null>(null);
 const openMenuSessionId = ref<string | null>(null);
+const controlsOpen = ref(false);
 const menuPosition = ref({ top: 0, left: 0 });
 const openMenuSession = computed(
   () => props.sessions.find((session) => session.id === openMenuSessionId.value) ?? null,
 );
+const unreadSessionIdSet = computed(() => new Set(props.unreadSessionIds));
 
 function toggleMenu(sessionId: string, event: Event): void {
+  controlsOpen.value = false;
   if (openMenuSessionId.value === sessionId) {
     closeMenu();
     return;
@@ -47,6 +53,15 @@ function toggleMenu(sessionId: string, event: Event): void {
 
 function closeMenu(): void {
   openMenuSessionId.value = null;
+}
+
+function toggleControls(): void {
+  closeMenu();
+  controlsOpen.value = !controlsOpen.value;
+}
+
+function closeControls(): void {
+  controlsOpen.value = false;
 }
 
 function positionMenu(anchor: HTMLElement): void {
@@ -115,39 +130,83 @@ function formatSessionTime(session: ChatSession): string {
 
 function onDocumentPointerDown(event: PointerEvent): void {
   const target = event.target as Node | null;
-  if (!target || railRef.value?.contains(target) || menuRef.value?.contains(target)) {
+  if (!target) {
     return;
   }
-  closeMenu();
+
+  if (!railRef.value?.contains(target) && !menuRef.value?.contains(target)) {
+    closeMenu();
+  }
+  if (!controlsRef.value?.contains(target)) {
+    closeControls();
+  }
 }
 
 onMounted(() => {
   document.addEventListener("pointerdown", onDocumentPointerDown);
   window.addEventListener("resize", closeMenu);
+  window.addEventListener("resize", closeControls);
   window.addEventListener("scroll", closeMenu, true);
+  window.addEventListener("scroll", closeControls, true);
 });
 
 onBeforeUnmount(() => {
   document.removeEventListener("pointerdown", onDocumentPointerDown);
   window.removeEventListener("resize", closeMenu);
+  window.removeEventListener("resize", closeControls);
   window.removeEventListener("scroll", closeMenu, true);
+  window.removeEventListener("scroll", closeControls, true);
 });
 </script>
 
 <template>
   <section ref="railRef" class="session-rail" aria-label="会话列表">
     <div class="rail-head">
-      <div>
+      <div class="rail-head-copy">
         <strong>{{ title }}</strong>
         <span>{{ description }}</span>
       </div>
-      <button type="button" :disabled="locked" :title="createLabel" @click="emit('create')">
-        <Plus :size="16" />
-      </button>
+      <div class="rail-head-actions">
+        <div v-if="$slots.controls" ref="controlsRef" class="rail-settings-control">
+          <button
+            type="button"
+            class="rail-icon-button"
+            :class="{ active: controlsOpen }"
+            title="对话偏好设置"
+            aria-label="对话偏好设置"
+            aria-controls="dialogue-workspace-settings"
+            :aria-expanded="controlsOpen"
+            @click="toggleControls"
+            @keydown.esc="closeControls"
+          >
+            <SlidersHorizontal :size="16" :stroke-width="1.8" />
+          </button>
+          <div
+            v-if="controlsOpen"
+            id="dialogue-workspace-settings"
+            class="rail-controls-popover"
+            role="region"
+            aria-label="对话偏好设置"
+            @keydown.esc="closeControls"
+          >
+            <slot name="controls" />
+          </div>
+        </div>
+        <button
+          type="button"
+          class="rail-icon-button"
+          :disabled="actionsLocked"
+          :title="createLabel"
+          @click="emit('create')"
+        >
+          <Plus :size="16" />
+        </button>
+      </div>
     </div>
 
-    <div v-if="$slots.controls" class="rail-controls">
-      <slot name="controls" />
+    <div class="session-list-heading">
+      <span>对话历史</span>
+      <small>{{ props.sessions.length }}</small>
     </div>
 
     <div class="session-list">
@@ -163,10 +222,18 @@ onBeforeUnmount(() => {
         <button
           type="button"
           class="session-main"
-          :disabled="locked && session.id !== activeSessionId"
+          :disabled="navigationLocked && session.id !== activeSessionId"
           @click="emit('select', session.id)"
         >
-          <span class="session-title">{{ session.title }}</span>
+          <span class="session-title-row">
+            <span class="session-title">{{ session.title }}</span>
+            <span
+              v-if="unreadSessionIdSet.has(session.id)"
+              class="session-unread-dot"
+              role="status"
+              aria-label="有未读回答"
+            />
+          </span>
           <small>{{ formatSessionTime(session) }}</small>
         </button>
 
@@ -174,7 +241,7 @@ onBeforeUnmount(() => {
           <button
             type="button"
             class="more-btn"
-            :disabled="locked"
+            :disabled="actionsLocked"
             aria-label="更多会话操作"
             :aria-expanded="openMenuSessionId === session.id"
             @click.stop="toggleMenu(session.id, $event)"
@@ -184,8 +251,6 @@ onBeforeUnmount(() => {
         </div>
       </article>
     </div>
-
-    <p v-if="locked" class="lock-note">正在生成，暂时不能切换会话。</p>
   </section>
 
   <Teleport to="body">
@@ -210,14 +275,16 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .session-rail {
+  position: relative;
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 12px;
   min-height: 0;
   width: 100%;
   border-right: 1px solid rgba(31, 35, 32, 0.08);
-  background: rgba(255, 254, 250, 0.78);
-  padding: 18px 12px 14px;
+  background: rgba(255, 254, 250, 0.84);
+  backdrop-filter: blur(10px);
+  padding: 14px 10px 12px;
 }
 
 .rail-head {
@@ -227,7 +294,7 @@ onBeforeUnmount(() => {
   gap: 10px;
 }
 
-.rail-head div {
+.rail-head-copy {
   min-width: 0;
   display: grid;
   gap: 3px;
@@ -245,7 +312,17 @@ onBeforeUnmount(() => {
   line-height: 1.4;
 }
 
-.rail-head button {
+.rail-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.rail-settings-control {
+  position: static;
+}
+
+.rail-icon-button {
   display: grid;
   place-items: center;
   flex: none;
@@ -257,13 +334,49 @@ onBeforeUnmount(() => {
   color: #2f6d55;
 }
 
-.rail-head button:hover:not(:disabled) {
+.rail-icon-button:hover:not(:disabled),
+.rail-icon-button.active {
+  border-color: rgba(47, 123, 93, 0.24);
   background: #edf6f1;
 }
 
-.rail-controls {
-  flex: none;
+.rail-icon-button:focus-visible {
+  outline: 2px solid rgba(47, 123, 93, 0.34);
+  outline-offset: 2px;
+}
+
+.rail-controls-popover {
+  position: absolute;
+  z-index: 30;
+  top: 56px;
+  right: 10px;
+  left: 10px;
   min-width: 0;
+  filter: drop-shadow(0 14px 28px rgba(31, 35, 32, 0.12));
+}
+
+.session-list-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 2px;
+  color: #777b72;
+  font-size: 11px;
+  font-weight: 750;
+  letter-spacing: 0.05em;
+}
+
+.session-list-heading small {
+  display: grid;
+  place-items: center;
+  min-width: 20px;
+  height: 20px;
+  border-radius: 999px;
+  background: rgba(47, 109, 85, 0.08);
+  color: #2f6d55;
+  font-size: 10px;
+  letter-spacing: 0;
 }
 
 .session-list {
@@ -322,6 +435,7 @@ onBeforeUnmount(() => {
   opacity: 0.62;
 }
 
+.session-title-row,
 .session-title,
 .session-main small {
   min-width: 0;
@@ -330,9 +444,24 @@ onBeforeUnmount(() => {
   white-space: nowrap;
 }
 
+.session-title-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
 .session-title {
   font-size: 13px;
   font-weight: 750;
+}
+
+.session-unread-dot {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #13866a;
+  box-shadow: 0 0 0 3px rgba(19, 134, 106, 0.1);
 }
 
 .session-main small {
@@ -428,10 +557,4 @@ onBeforeUnmount(() => {
   color: #8f3e35;
 }
 
-.lock-note {
-  margin: 0;
-  color: #9b6b24;
-  font-size: 12px;
-  line-height: 1.4;
-}
 </style>

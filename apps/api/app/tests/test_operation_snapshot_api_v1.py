@@ -8,6 +8,7 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from app.api.auth import get_identity_service
+from app.application.effective_capability_service import AuthorizationContext, CapabilityDenied
 from app.api.operations import get_operation_snapshot_service, router
 from app.application.container import Container
 from app.application.operation_snapshot_service import (
@@ -16,7 +17,8 @@ from app.application.operation_snapshot_service import (
 )
 from app.core.config import Settings, get_settings
 from app.core.flags import require_flag
-from app.domain.identity.models import IdentityPrincipal, UserRole
+from app.domain.authorization.capabilities import capabilities_for_roles
+from app.domain.identity.models import IdentityPrincipal, UserRole, UserStatus
 from app.domain.observability.operation_snapshot import (
     AuditSummaryV1,
     AvailabilityV1,
@@ -46,9 +48,33 @@ def _principal(role: UserRole) -> IdentityPrincipal:
 class _IdentityService:
     def __init__(self, principal: IdentityPrincipal | None) -> None:
         self.principal = principal
+        self.authorization = _Authorization()
 
     def authenticate(self, _token: str | None) -> IdentityPrincipal | None:
         return self.principal
+
+
+class _Authorization:
+    def resolve(self, principal: IdentityPrincipal) -> AuthorizationContext:
+        role_keys = (principal.role.value,)
+        return AuthorizationContext(
+            actor_id=principal.user_id,
+            actor_username=principal.username,
+            user_status=principal.status,
+            role_keys=role_keys,
+            capability_keys=(
+                capabilities_for_roles(role_keys)
+                if principal.status is UserStatus.ACTIVE
+                else frozenset()
+            ),
+            authorization_revision=1,
+            credential_kind=principal.credential_kind,
+        )
+
+    def require(self, context: AuthorizationContext, capability: str) -> AuthorizationContext:
+        if context.has_capability(capability):
+            return context
+        raise CapabilityDenied((capability,))
 
 
 class _StubService:

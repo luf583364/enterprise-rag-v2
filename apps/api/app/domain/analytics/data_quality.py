@@ -637,9 +637,7 @@ def build_lf_sales_order_profile_quality_gate(
     eligible = _required_profile_count(
         resolved_profile, "eligible_logical_fact_count", anomaly=False
     )
-    conflicts = _required_profile_count(
-        resolved_profile, "conflict_group_count", anomaly=True
-    )
+    conflicts = _required_profile_count(resolved_profile, "conflict_group_count", anomaly=True)
     joined_duplicates = _required_profile_count(
         resolved_profile, "joined_duplicate_row_count", anomaly=True
     )
@@ -658,9 +656,7 @@ def build_lf_sales_order_profile_quality_gate(
     )
 
     findings = list(
-        _unobserved_grain_findings(
-            ("sales_order_item", "logistics_shipment", "bridge")
-        )
+        _unobserved_grain_findings(("sales_order_item", "logistics_shipment", "bridge"))
     )
     _append_profile_count_finding(
         findings,
@@ -715,30 +711,22 @@ def build_lf_logistics_shipment_profile_quality_gate(
         or resolved_profile.source_binding_version
         != LF_LOGISTICS_SHIPMENT_SOURCE_BINDING_TEMPLATE_V2.binding_version
     ):
-        raise ValueError(
-            "LF logistics quality gate requires the accepted LF logistics profile"
-        )
+        raise ValueError("LF logistics quality gate requires the accepted LF logistics profile")
     if resolved_profile.row_count == 0:
         raise ValueError("LF logistics quality gate requires a non-empty source observation")
 
     eligible = _required_profile_count(
         resolved_profile, "eligible_logical_fact_count", anomaly=False
     )
-    conflicts = _required_profile_count(
-        resolved_profile, "conflict_group_count", anomaly=True
-    )
+    conflicts = _required_profile_count(resolved_profile, "conflict_group_count", anomaly=True)
     joined_duplicates = _required_profile_count(
         resolved_profile, "joined_duplicate_row_count", anomaly=True
     )
     sentinel_count = _required_profile_count(
         resolved_profile, "invalid_date_sentinel_count", anomaly=True
     )
-    _required_profile_count(
-        resolved_profile, "invalid_leave_out_date_count", anomaly=True
-    )
-    _required_profile_count(
-        resolved_profile, "order_num_multivalue_cell_count", anomaly=True
-    )
+    _required_profile_count(resolved_profile, "invalid_leave_out_date_count", anomaly=True)
+    _required_profile_count(resolved_profile, "order_num_multivalue_cell_count", anomaly=True)
     shipment_key = _require_lf_joined_key(
         resolved_profile,
         semantic_key_id="source_shipment_id",
@@ -758,9 +746,7 @@ def build_lf_logistics_shipment_profile_quality_gate(
         sentinel_count=sentinel_count,
     )
 
-    findings = list(
-        _unobserved_grain_findings(("sales_order", "sales_order_item", "bridge"))
-    )
+    findings = list(_unobserved_grain_findings(("sales_order", "sales_order_item", "bridge")))
     for quality_metric_id, code, severity, field_name in (
         (
             "conflict_group_count",
@@ -819,9 +805,7 @@ def _resolve_lf_profile_inputs(
     policy: SalesLogisticsDataQualityPolicyV1,
 ) -> tuple[SingleSourceDataProfileV1, SalesLogisticsDataQualityPolicyV1]:
     return (
-        SingleSourceDataProfileV1.model_validate(
-            profile.model_dump(mode="json", round_trip=True)
-        ),
+        SingleSourceDataProfileV1.model_validate(profile.model_dump(mode="json", round_trip=True)),
         SalesLogisticsDataQualityPolicyV1.model_validate(
             policy.model_dump(mode="json", round_trip=True)
         ),
@@ -833,11 +817,7 @@ def _profile_quality_observation(
     quality_metric_id: str,
 ):
     observation = next(
-        (
-            item
-            for item in profile.data_quality
-            if item.quality_metric_id == quality_metric_id
-        ),
+        (item for item in profile.data_quality if item.quality_metric_id == quality_metric_id),
         None,
     )
     if observation is None:
@@ -876,11 +856,7 @@ def _require_lf_joined_key(
     joined_duplicate_row_count: int,
 ):
     key = next(
-        (
-            item
-            for item in profile.key_uniqueness
-            if item.semantic_key_id == semantic_key_id
-        ),
+        (item for item in profile.key_uniqueness if item.semantic_key_id == semantic_key_id),
         None,
     )
     if (
@@ -906,11 +882,7 @@ def _require_valid_profile_period(
         (item for item in profile.date_ranges if item.time_role_id == time_role_id),
         None,
     )
-    if (
-        period is None
-        or period.non_null_row_count == 0
-        or period.range_end != profile.data_as_of
-    ):
+    if period is None or period.non_null_row_count == 0 or period.range_end != profile.data_as_of:
         raise ValueError(f"LF {time_role_id} has no valid data-as-of range")
 
 
@@ -931,10 +903,7 @@ def _require_lf_sentinel_policy_closure(
         or tuple(rule.affected_time_role_ids) != ("shipment_leave_out_period",)
         or rule.disposition != "reject_time_aggregation"
         or rule.limitation_code != "INVALID_DATE_SENTINEL"
-        or (
-            sentinel_count > 0
-            and rule.limitation_code != observation.limitation_code
-        )
+        or (sentinel_count > 0 and rule.limitation_code != observation.limitation_code)
     ):
         raise ValueError("LF logistics sentinel policy does not close to the profile observation")
 

@@ -3,8 +3,9 @@
 from __future__ import annotations
 
 from datetime import UTC, date, datetime, timedelta
-from typing import Callable
+from typing import TYPE_CHECKING, Callable
 
+from app.application.agent_tools import ToolExecutionContextV2
 from app.application.analysis_directive_service import AnalysisDirectiveService
 from app.application.artifact_resolver import (
     ArtifactAccessContextV3,
@@ -17,6 +18,7 @@ from app.application.execution_control_context import (
 )
 from app.application.five_layer_runtime import FiveLayerRunControlV3, FiveLayerRunOptions
 from app.application.governed_analytics_execution_v2 import (
+    combine_fixed_sales_monthly_report_execution_v2,
     compile_governed_lf_analytics_execution_v2,
 )
 from app.application.governed_sales_artifact_codecs import (
@@ -35,11 +37,36 @@ from app.application.governed_sales_artifact_codecs import (
 from app.application.lf_analytics_request import (
     LfAnalyticsRequestRejected,
     select_lf_analytics_request,
+    select_lf_fixed_sales_monthly_report,
 )
-from app.application.lf_runtime_closure import ExactLfRuntimeClosureProvider
+from app.application.lf_runtime_closure import (
+    ExactLfRuntimeClosureProvider,
+    ResolvedLfRuntimeClosure,
+)
+from app.application.governed_sales_evidence_pipeline import (
+    build_governed_sales_evidence_pipeline,
+)
+from app.application.orchestration_runtime import ExecutionRunOptions, OrchestrationRuntimeV2
+from app.application.governed_sales_analysis import GovernedSalesAnalysisCoordinator
+from app.application.governed_sales_delivery import GovernedSalesDeliveryCoordinator
+from app.domain.agent_run.analysis import AnalysisBudget
+from app.domain.agent_run.answer_view_model import (
+    ActionsBlockV1,
+    ArtifactBlockV1,
+    ArtifactDescriptorV1,
+    DeliveryActionV1,
+)
 from app.domain.agent_run.answer_view_model_v2 import AnswerViewModelV2
 from app.domain.agent_run.budget import ExecutionCancellation
-from app.domain.agent_run.execution_result import RequestRef
+from app.domain.agent_run.delivery_v1 import (
+    ActionOptionsV1,
+    ArtifactOptionsV1,
+    ContentBindingV1,
+    DeliveryRequestV1,
+    DeliverySectionSpecV1,
+)
+from app.domain.agent_run.delivery_v2 import DeliveryPlanV2
+from app.domain.agent_run.execution_result import ArtifactRef, RequestRef
 from app.domain.agent_run.execution_result_v2 import ExecutionResultBatchV2
 from app.domain.agent_run.governed_analytics_policy import (
     ResolvedGovernedAnalyticsPoliciesV1,
@@ -53,6 +80,14 @@ from app.domain.db.catalog import QueryCatalog, build_lf_request_analytics_catal
 from app.domain.query_routing.hashing import canonical_sha256
 from app.domain.query_routing.query_envelope import QUERY_ENVELOPE_SCHEMA_VERSION, QueryEnvelope
 from app.domain.query_routing.route_plan import ROUTE_PLAN_SCHEMA_VERSION, RoutePlan
+from app.domain.reporting.snapshot_v3 import (
+    CreatorProvenanceV3,
+    ReportSnapshotV3,
+    ReportingPeriodV3,
+)
+
+if TYPE_CHECKING:
+    from app.application.report_service import ReportService
 
 
 class GovernedAnalyticsChatPrimaryError(RuntimeError):
@@ -70,12 +105,32 @@ class GovernedAnalyticsChatPrimary:
         runtime: CurrentFiveLayerRuntime,
         artifacts: RequestScopedArtifactResolver,
         closure_provider: ExactLfRuntimeClosureProvider,
+        orchestration: OrchestrationRuntimeV2 | None = None,
+        analysis_coordinator: GovernedSalesAnalysisCoordinator | None = None,
+        delivery_coordinator: GovernedSalesDeliveryCoordinator | None = None,
+        report_service: "ReportService | None" = None,
+        analysis_budget: AnalysisBudget | None = None,
         clock: Callable[[], datetime] | None = None,
     ) -> None:
         self._runtime = runtime
         self._artifacts = artifacts
         self._closures = closure_provider
+        self._orchestration = orchestration
+        self._analysis = analysis_coordinator
+        self._delivery = delivery_coordinator
+        self._reports = report_service
+        self._analysis_budget = analysis_budget or AnalysisBudget(
+            max_claims=24,
+            max_comparison_cells=128,
+            max_output_tokens=2_048,
+            max_duration_ms=5_000,
+        )
         self._clock = clock or (lambda: datetime.now(UTC))
+
+    def attach_report_service(self, report_service: "ReportService") -> None:
+        """Complete the existing container's late-bound report persistence dependency."""
+
+        self._reports = report_service
 
     async def run(
         self,
@@ -86,6 +141,18 @@ class GovernedAnalyticsChatPrimary:
         grant,
     ) -> AnswerViewModelV2:
         now = self._aware_now()
+        fixed_report = select_lf_fixed_sales_monthly_report(
+            route_plan.query_resolution.effective_query
+        )
+        if fixed_report is not None:
+            return await self._run_fixed_sales_monthly_report(
+                query_envelope=query_envelope,
+                context_packet=context_packet,
+                route_plan=route_plan,
+                grant=grant,
+                selection=fixed_report,
+                started_at=now,
+            )
         try:
             selection = select_lf_analytics_request(route_plan.query_resolution.effective_query)
         except LfAnalyticsRequestRejected as exc:
@@ -327,6 +394,303 @@ class GovernedAnalyticsChatPrimary:
                     runtime_lineage_ref=runtime_lineage,
                 )
 
+    async def _run_fixed_sales_monthly_report(
+        self,
+        *,
+        query_envelope: QueryEnvelope,
+        context_packet: ContextPacket,
+        route_plan: RoutePlan,
+        grant,
+        selection,
+        started_at: datetime,
+    ) -> AnswerViewModelV2:
+        if (
+            self._orchestration is None
+            or self._analysis is None
+            or self._delivery is None
+            or self._reports is None
+        ):
+            raise GovernedAnalyticsChatPrimaryError("LF_SALES_REPORT_RUNTIME_NOT_READY")
+        report_start, report_end_exclusive = _whole_month_bounds(route_plan)
+        if _shift_month(report_start, 1) != report_end_exclusive:
+            raise GovernedAnalyticsChatPrimaryError("LF_SALES_REPORT_ONE_MONTH_REQUIRED")
+        descriptive_goals = tuple(
+            goal for goal in route_plan.goals if goal.goal_type == "business.descriptive_analysis"
+        )
+        report_goals = tuple(
+            goal for goal in route_plan.goals if goal.goal_type == "delivery.report_request"
+        )
+        if (
+            len(descriptive_goals) != 3
+            or len(report_goals) != 1
+            or report_goals[0].depends_on_goal_ids
+            != tuple(goal.goal_id for goal in descriptive_goals)
+            or tuple(selection.query_ids)
+            != (
+                "sales_order_count_by_month",
+                "sales_amount_total_by_month",
+                "sales_actual_payable_by_month",
+            )
+        ):
+            raise GovernedAnalyticsChatPrimaryError("LF_SALES_REPORT_GOAL_GRAPH_INVALID")
+
+        analysis_start = _shift_month(report_start, -1)
+        analysis_end_exclusive = report_end_exclusive
+        child_plans = tuple(
+            _fixed_report_metric_route(
+                route_plan,
+                goal=goal,
+                metric_id=metric_id,
+                analysis_start=analysis_start,
+                analysis_end_exclusive=analysis_end_exclusive,
+            )
+            for goal, metric_id in zip(
+                descriptive_goals,
+                selection.metric_ids,
+                strict=True,
+            )
+        )
+        directive_results = tuple(AnalysisDirectiveService().build_v2(plan) for plan in child_plans)
+        if any(
+            item.directive is None or item.decision.outcome != "ready" for item in directive_results
+        ):
+            raise GovernedAnalyticsChatPrimaryError("LF_SALES_REPORT_DIRECTIVE_NOT_READY")
+        directives = tuple(item.directive for item in directive_results)
+        if any(item is None for item in directives):
+            raise GovernedAnalyticsChatPrimaryError("LF_SALES_REPORT_DIRECTIVE_NOT_READY")
+
+        closures = tuple(
+            self._closures.resolve(
+                query_id=query_id,
+                scope_grant=grant,
+                request_id=query_envelope.request_context.request_id,
+                now=started_at,
+            )
+            for query_id in selection.query_ids
+        )
+        closure = closures[0]
+        if any(not _same_source_closure(closure, item) for item in closures[1:]):
+            raise GovernedAnalyticsChatPrimaryError("LF_SALES_REPORT_SOURCE_CLOSURE_MISMATCH")
+        runtime_lineage = _runtime_lineage(query_envelope, grant, closure)
+        request_ref = _execution_request_ref(
+            query_envelope=query_envelope,
+            context_packet=context_packet,
+            route_plan=route_plan,
+            grant=grant,
+        )
+        query_ref = _query_envelope_ref(query_envelope)
+        route_ref = _route_plan_ref(route_plan)
+        compiled = []
+        for query_id, metric_id, directive, item_closure in zip(
+            selection.query_ids,
+            selection.metric_ids,
+            directives,
+            closures,
+            strict=True,
+        ):
+            assert directive is not None
+            catalog = build_lf_request_analytics_catalog(
+                query_id=query_id,
+                profile=item_closure.data_profile,
+                data_quality_gate=item_closure.data_quality_gate,
+                grant=grant,
+            )
+            policies = ResolvedGovernedAnalyticsPoliciesV1(
+                request_id=grant.request_id,
+                trace_id=grant.trace_id,
+                source_ids=(selection.source_id,),
+                entity_ids=tuple(sorted(grant.authorized_entity_ids)),
+                metric_ids=(metric_id,),
+                dimension_ids=("sales_month",),
+                row_policy_refs=item_closure.row_policy_refs,
+                field_policy_refs=item_closure.field_policy_refs,
+            )
+            compiled.append(
+                compile_governed_lf_analytics_execution_v2(
+                    execution_input_id=(
+                        "execution-input:lf-sales-report:"
+                        f"{metric_id}:{canonical_sha256(route_plan)[:20]}"
+                    ),
+                    catalog=catalog,
+                    query_id=query_id,
+                    closure=item_closure,
+                    grant=grant,
+                    query_envelope_ref=query_ref,
+                    route_plan_ref=route_ref,
+                    directive=directive,
+                    runtime_lineage=runtime_lineage,
+                    row_policy_refs=item_closure.row_policy_refs,
+                    field_policy_refs=item_closure.field_policy_refs,
+                    resolved_policies=policies,
+                    period_start=analysis_start,
+                    period_end_exclusive=analysis_end_exclusive,
+                    timezone=query_envelope.query_input.timezone,
+                )
+            )
+        inputs, plan = combine_fixed_sales_monthly_report_execution_v2(tuple(compiled))
+        binding = bind_execution_plan_v2(
+            plan,
+            binding_id=f"execution-binding:lf-sales-report:{canonical_sha256(plan)[:24]}",
+            grant=grant,
+            request_ref=request_ref,
+            runtime_ref=runtime_lineage,
+            query_spec=inputs[0].query_spec,
+            data_profiles=(closure.data_profile,),
+            source_bindings=(closure.source_binding,),
+            row_policies=closure.row_policy_refs,
+            field_policies=closure.field_policy_refs,
+            route_plan_id=route_plan.route_plan_id,
+            route_plan_revision=route_plan.revision,
+            route_plan_hash=canonical_sha256(route_plan),
+        )
+        control = build_execution_control_context_v2(
+            plan,
+            context_id=f"execution-control:lf-sales-report:{canonical_sha256(binding)[:24]}",
+            binding=binding,
+            grant=grant,
+            query_spec=inputs[0].query_spec,
+            data_profiles=(closure.data_profile,),
+            source_bindings=(closure.source_binding,),
+            row_policies=closure.row_policy_refs,
+            field_policies=closure.field_policy_refs,
+            validated_at=started_at,
+        )
+        context = ToolExecutionContextV2(
+            control=control,
+            effective_query=route_plan.query_resolution.effective_query,
+            source_ids=(selection.source_id,),
+            entity_refs=tuple(sorted(grant.authorized_entity_ids)),
+            period_start=analysis_start,
+            period_end=analysis_end_exclusive - timedelta(days=1),
+        )
+        node_inputs = {
+            node.node_id: execution_input
+            for node, execution_input in zip(plan.nodes, inputs, strict=True)
+        }
+        cancellation = ExecutionCancellation()
+        try:
+            batch = await self._orchestration.execute_v2(
+                plan,
+                context,
+                ExecutionRunOptions(
+                    idempotency_key=(
+                        "lf-sales-monthly-report:"
+                        f"{request_ref.request_id}:{canonical_sha256(plan)[:20]}"
+                    ),
+                    expected_plan_revision=plan.revision,
+                ),
+                node_inputs,
+                runtime_lineage,
+                cancellation=cancellation,
+            )
+            coordinated_at = max(self._aware_now(), batch.completed_at)
+            delivery_results = []
+            answers = []
+            base_snapshots = []
+            outputs = []
+            pipelines = []
+            for metric_id, execution_input, directive in zip(
+                selection.metric_ids,
+                inputs,
+                directives,
+                strict=True,
+            ):
+                assert directive is not None
+                pipeline = build_governed_sales_evidence_pipeline(
+                    pipeline_id=f"lf-sales-report:{request_ref.request_id}:{metric_id}",
+                    execution_batch=batch,
+                    execution_input=execution_input,
+                    execution_plan=plan,
+                    analysis_directive=directive,
+                    analysis_budget=self._analysis_budget,
+                    coordinated_at=coordinated_at,
+                )
+                output = self._analysis.analyze(
+                    pipeline.analysis_input,
+                    produced_at=coordinated_at,
+                )
+                delivery_request = DeliveryRequestV1(
+                    delivery_request_id=(
+                        f"delivery-request:lf-sales-report:{request_ref.request_id}:{metric_id}"
+                    ),
+                    request_ref=request_ref,
+                    surface="chat",
+                    format="view_model",
+                    detail_level="standard",
+                    locale="zh-CN",
+                    timezone=query_envelope.query_input.timezone,
+                    requested_at=coordinated_at,
+                )
+                delivery_result, answer, base_snapshot = self._delivery.deliver(
+                    output,
+                    delivery_request=delivery_request,
+                    citation_catalog=pipeline.citation_catalog,
+                    analysis_directive=directive,
+                    frozen_at=coordinated_at,
+                )
+                if answer is None or base_snapshot is None or delivery_result.plan is None:
+                    raise GovernedAnalyticsChatPrimaryError("LF_SALES_REPORT_DELIVERY_NOT_READY")
+                delivery_results.append(delivery_result)
+                answers.append(answer)
+                base_snapshots.append(base_snapshot)
+                outputs.append(output)
+                pipelines.append(pipeline)
+
+            frozen_at = max(
+                self._aware_now(),
+                *(item.frozen_at for item in base_snapshots),
+            )
+            reporting_period = ReportingPeriodV3(
+                period_start=report_start,
+                period_end=report_end_exclusive - timedelta(days=1),
+                timezone=query_envelope.query_input.timezone,
+                period_label=f"{report_start.year}年{report_start.month}月",
+                source_refs=tuple(item.to_ref() for item in directives if item is not None),
+            )
+            creator = CreatorProvenanceV3(
+                actor_ref=grant.actor_id,
+                role_id=grant.role,
+                role_version="identity-role.v1",
+                authorization_ref=grant.to_execution_ref(),
+                created_at=frozen_at,
+            )
+            limitations = tuple(
+                limitation for output in outputs for limitation in output.limitations
+            )
+            report = ReportSnapshotV3.freeze_published(
+                report_snapshot_id=(
+                    "report-snapshot:lf-sales-monthly:"
+                    f"{request_ref.request_id}:{report_start:%Y-%m}"
+                ),
+                report_kind="fixed_sales_monthly",
+                reporting_period=reporting_period,
+                creator_provenance=creator,
+                base_snapshots=tuple(base_snapshots),
+                metric_definition_versions=tuple(
+                    metric_ref
+                    for directive in directives
+                    if directive is not None
+                    for metric_ref in directive.metric_refs
+                ),
+                dimension_definition_versions=tuple(
+                    dimension_ref
+                    for directive in directives
+                    if directive is not None
+                    for dimension_ref in directive.dimension_refs
+                ),
+                limitations=limitations,
+            )
+            stored = self._reports.save_snapshot_v3(report)
+            return _answer_with_report_artifact(
+                answer=answers[0],
+                delivery_plan=delivery_results[0].plan,
+                analysis_output=outputs[0],
+                citation_catalog=pipelines[0].citation_catalog,
+                report=stored,
+            )
+        finally:
+            self._orchestration.release(request_ref.agent_run_id)
+
     def _aware_now(self) -> datetime:
         value = self._clock()
         if value.tzinfo is None or value.utcoffset() is None:
@@ -360,6 +724,234 @@ def _whole_month_bounds(plan: RoutePlan) -> tuple[date, date]:
 def _shift_month(value: date, months: int) -> date:
     month_index = value.year * 12 + value.month - 1 + months
     return date(month_index // 12, month_index % 12 + 1, 1)
+
+
+def _fixed_report_metric_route(
+    plan: RoutePlan,
+    *,
+    goal,
+    metric_id: str,
+    analysis_start: date,
+    analysis_end_exclusive: date,
+) -> RoutePlan:
+    labels = {
+        "sales_order_count": "销售订单数",
+        "sales_amount_total": "销售总额",
+        "sales_actual_payable_total": "实际应付金额",
+    }
+    try:
+        label = labels[metric_id]
+    except KeyError as exc:
+        raise GovernedAnalyticsChatPrimaryError("LF_SALES_REPORT_METRIC_NOT_APPROVED") from exc
+    baseline = analysis_start
+    current = _shift_month(analysis_end_exclusive, -1)
+    effective_query = (
+        f"比较{baseline.year}年{baseline.month}月和"
+        f"{current.year}年{current.month}月{label}，按月趋势"
+    )
+    child_goal = goal.model_copy(
+        update={
+            "standalone_query": effective_query,
+            "depends_on_goal_ids": (),
+        }
+    )
+    query_resolution = plan.query_resolution.model_copy(update={"effective_query": effective_query})
+    scope_intent = plan.scope.scope_intent.model_copy(
+        update={
+            "time_scope": (
+                f"{analysis_start.isoformat()}/"
+                f"{(analysis_end_exclusive - timedelta(days=1)).isoformat()}"
+            )
+        }
+    )
+    scope = plan.scope.model_copy(update={"scope_intent": scope_intent})
+    return RoutePlan.model_validate(
+        plan.model_copy(
+            update={
+                "query_resolution": query_resolution,
+                "goals": (child_goal,),
+                "scope": scope,
+            }
+        ).model_dump(mode="python", round_trip=True)
+    )
+
+
+def _same_source_closure(
+    left: ResolvedLfRuntimeClosure,
+    right: ResolvedLfRuntimeClosure,
+) -> bool:
+    """Compare shared controls while allowing each node its own query id."""
+
+    return (
+        left.source_id == right.source_id
+        and left.data_profile == right.data_profile
+        and left.source_binding == right.source_binding
+        and left.data_quality_gate == right.data_quality_gate
+        and left.schema_fingerprint == right.schema_fingerprint
+        and left.row_policy_refs == right.row_policy_refs
+        and left.field_policy_refs == right.field_policy_refs
+    )
+
+
+def _runtime_lineage(query_envelope, grant, closure) -> RuntimeLineageRefV1:
+    return RuntimeLineageRefV1.build(
+        release_id=query_envelope.runtime_snapshot.release_id,
+        runtime_data_profile_refs=(closure.data_profile.to_ref(),),
+        capability_registry_version=grant.capability_registry_version,
+        source_binding_versions=(closure.source_binding.binding_version,),
+        policy_snapshot_version=(
+            "policy-snapshot.sha256:"
+            + canonical_sha256(
+                {
+                    "row_policy_refs": tuple(sorted(grant.row_policy_refs)),
+                    "field_policy_refs": tuple(sorted(grant.field_policy_refs)),
+                }
+            )
+        ),
+    )
+
+
+def _execution_request_ref(
+    *,
+    query_envelope: QueryEnvelope,
+    context_packet: ContextPacket,
+    route_plan: RoutePlan,
+    grant,
+) -> RequestRef:
+    route_request_ref = route_plan.request_ref
+    return RequestRef(
+        request_id=route_request_ref.request_id,
+        trace_id=route_request_ref.trace_id,
+        agent_run_id=context_packet.envelope.agent_run_id,
+        actor_id=query_envelope.actor_context.actor_id,
+        workspace=grant.workspace,
+        query_envelope_hash=route_request_ref.query_envelope_hash,
+        context_packet_id=route_request_ref.context_packet_id,
+        context_packet_revision=context_packet_artifact_revision(
+            route_request_ref.context_packet_revision
+        ),
+    )
+
+
+def _answer_with_report_artifact(
+    *,
+    answer: AnswerViewModelV2,
+    delivery_plan: DeliveryPlanV2,
+    analysis_output,
+    citation_catalog,
+    report: ReportSnapshotV3,
+) -> AnswerViewModelV2:
+    verified_snapshot = analysis_output.verified_snapshot
+    if verified_snapshot is None:
+        raise GovernedAnalyticsChatPrimaryError("LF_SALES_REPORT_VERIFIED_ANALYSIS_MISSING")
+    next_order = max(item.order for item in delivery_plan.sections) + 1
+    if next_order + 1 > 31:
+        raise GovernedAnalyticsChatPrimaryError("LF_SALES_REPORT_DELIVERY_BLOCK_LIMIT")
+    artifact_id = report.report_snapshot_id
+    artifact_binding = delivery_plan.sections[0].binding
+    artifact_section = DeliverySectionSpecV1(
+        section_id=f"section:lf-sales-report:{report.content_hash[:20]}",
+        kind="artifact",
+        label_key="销售月报",
+        order=next_order,
+        binding=artifact_binding,
+        options=ArtifactOptionsV1(open_mode="drawer"),
+    )
+    actions_section = DeliverySectionSpecV1(
+        section_id=f"section:lf-sales-report-actions:{report.content_hash[:20]}",
+        kind="actions",
+        label_key="报告操作",
+        order=next_order + 1,
+        binding=ContentBindingV1(),
+        options=ActionOptionsV1(
+            allowed_actions=(
+                "open_artifact",
+                "export_pdf",
+                "export_xlsx",
+                "export_csv",
+            )
+        ),
+    )
+    sections = (*delivery_plan.sections, artifact_section, actions_section)
+    augmented_plan = DeliveryPlanV2.create(
+        delivery_plan_id=(
+            "delivery-plan:lf-sales-report:"
+            f"{canonical_sha256({'delivery_plan_ref': delivery_plan.to_ref().model_dump(mode='json'), 'report_ref': report.to_ref().model_dump(mode='json')})[:24]}"
+        ),
+        revision=1,
+        analysis_output_ref=analysis_output.to_ref(),
+        analysis_output_hash=analysis_output.content_hash,
+        request_ref=analysis_output.request_ref,
+        content_inventory=delivery_plan.content_inventory,
+        surface=delivery_plan.surface,
+        format=delivery_plan.format,
+        detail_level=delivery_plan.detail_level,
+        locale=delivery_plan.locale,
+        timezone=delivery_plan.timezone,
+        sections=sections,
+        citation_ids=delivery_plan.citation_ids,
+        artifact_policy=delivery_plan.artifact_policy,
+        created_at=report.frozen_at,
+    )
+    artifact = ArtifactDescriptorV1(
+        artifact_id=artifact_id,
+        kind="report",
+        version=report.schema_version,
+        title=f"{report.reporting_period.period_label}销售月报",
+        status="ready",
+        snapshot_ref=ArtifactRef(
+            artifact_id=artifact_id,
+            revision=report.revision,
+            artifact_hash=report.content_hash,
+        ),
+        available_formats=("html", "pdf", "xlsx", "csv"),
+        created_at=report.frozen_at,
+    )
+    artifact_block = ArtifactBlockV1(
+        block_id=artifact_section.section_id,
+        label="销售月报",
+        order=artifact_section.order,
+        binding=artifact_binding,
+        artifact_id=artifact_id,
+        title=artifact.title,
+        status="ready",
+        open_mode="drawer",
+    )
+    actions_block = ActionsBlockV1(
+        block_id=actions_section.section_id,
+        label="报告操作",
+        order=actions_section.order,
+        binding=ContentBindingV1(),
+        actions=tuple(
+            DeliveryActionV1(
+                action_id=f"action:{action_type}:{report.content_hash[:20]}",
+                action_type=action_type,
+                label=label,
+                enabled=True,
+                target_artifact_id=artifact_id,
+            )
+            for action_type, label in (
+                ("open_artifact", "打开 HTML 预览"),
+                ("export_pdf", "下载 PDF"),
+                ("export_xlsx", "下载 XLSX"),
+                ("export_csv", "下载 CSV"),
+            )
+        ),
+    )
+    return AnswerViewModelV2.create_from_plan(
+        view_model_id=f"answer-view:lf-sales-report:{report.content_hash[:24]}",
+        delivery_plan=augmented_plan,
+        content_inventory=augmented_plan.content_inventory,
+        analysis_output=analysis_output,
+        verified_snapshot=verified_snapshot,
+        citation_catalog=citation_catalog,
+        status=answer.status,
+        blocks=(*answer.blocks, artifact_block, actions_block),
+        reason_codes=tuple(dict.fromkeys((*answer.reason_codes, "SALES_MONTHLY_REPORT_READY"))),
+        created_at=report.frozen_at,
+        artifacts=(artifact,),
+        capabilities=answer.capabilities,
+    )
 
 
 def _query_envelope_ref(envelope: QueryEnvelope) -> VersionedArtifactRefV1:

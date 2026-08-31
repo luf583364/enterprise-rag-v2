@@ -2157,3 +2157,343 @@
 - 新的 `2026-08-20-governed-capability-mainline-v1.md` 恢复 DB lookup、business analytics、workspace route、report API 与 hybrid 兼容适配器，同时坚持 `/api/chat` 单入口、服务端授权/选库和不可绕过的数据控制面。
 - Document RAG 仍是当前唯一完成 Execution -> Evidence -> Analysis -> Delivery 闭环的路径；恢复独立业务能力不等于宣称它们已全部迁入同一五层闭环，兼容与 control-plane-only 状态必须继续如实标注。
 - Shadow、Comparison、实验管理、RoutePlan 观察、Context Budget Cutover 和 Canary 侧车没有因能力恢复而重新引入。
+
+## 2026-08-21｜销售物流五层受治理分析第一切片 v1
+
+### 解决的问题
+- 企业业务分析不能继续停留在独立 SQL/报表旁路；首个 Oracle 销售切片需要进入唯一五层主链，同时保留只读、授权、证据、质量和回滚边界。
+
+### 核心设计
+- Owner Accepted ADR 固定首切片为 `business.descriptive_analysis`、`DISSUSER.OR_ORDER`、月度 `sales_order_period`。
+- 默认只统计状态 4/5 的订单数、销售额与实付额；状态 7 只能进入显式 `locked_*` 指标；`ORDERID` 是去重键，未知币种保持 `UNCONFIRMED`。
+- 合同链为 `QueryEnvelope -> RoutePlanV1 + AnalysisDirectiveV2 -> GovernedAnalyticsQuerySpecV1 -> ExecutionResultBatchV2 -> EvidenceBundleV2 -> AnalysisInputV2 -> VerifiedAnalysisSnapshotV3 -> AnswerViewV2/ReportSnapshotV2`。
+- Oracle 逻辑字段与短执行别名分离；Oracle 11g 使用外层唯一 `ROWNUM <= 120`，禁止 `FETCH FIRST`、`LIMIT` 和聚合前 inner ROWNUM。
+
+### 为什么这样设计
+- 公共合同表达业务语义，provider 执行形状处理数据库方言；两者分离才能同时保证可读合同、30 字节别名边界和无字段泄漏。
+- Feature Flag 只能控制能力接入，不能绕过 Profile、只读、授权、Evidence verification 或跨 Profile 静默 fallback。
+
+### 验证证据
+- 截至 `8f45768`，DA-0～DA-5 已提交；销售切片聚焦 `221 passed / 2 skipped`。
+- `FF_V2_SALES_LOGISTICS_ANALYTICS_V1` 本地 true，代码默认与 example false；修改后需重启。
+
+### 当前边界与风险
+- 明确排除 item/shipment/bridge、吨位、运费/成本、自然语言 report_request 与切流。
+- 尚未完成真实生产 Oracle 数据验收和最终 Owner Gate；不能把首切片写成整个销售物流域已迁移。
+
+### 可复用结论
+- 先冻结指标口径、粒度、去重键与未知值语义，再生成 provider 方言安全执行形状；Evidence 和 Delivery 都不能补写缺失业务事实。
+
+### 60 秒面试表达
+> 我把首个 Oracle 销售月度分析切片接入企业 RAG 的五层主链：只读执行、来源与质量治理、确定性 Claim 验证和受控交付分层完成；同时用短执行别名和外层 ROWNUM 兼容 Oracle 11g，未知币种保持 UNCONFIRMED。聚焦 221 项通过，但真实数据与最终切流继续保留 Owner Gate。
+
+## 2026-08-21｜人员账号生命周期 v1
+
+### 解决的问题
+- 仅靠 `is_active` 不能区分停用、归档和可清理状态，也无法保证会话撤销、最后管理员保护与历史引用保留。
+
+### 核心设计
+- `users.status` 成为 ACTIVE/DISABLED/ARCHIVED 唯一事实源，`is_active` 只保留兼容投影；restore 只回到 DISABLED。
+- disable/archive 与会话撤销事务化；purge 仅允许已归档、从未使用、没有真实 FK/非 FK 引用的账号，并保留脱敏 tombstone。
+- 当前用户与最后一个活动管理员的高风险操作 fail closed；浏览器 session 每次请求重新检查当前状态。
+
+### 验证证据
+- 账号生命周期聚焦 `47 passed`；Alembic current/head 唯一为 `20260821_0029`。
+
+### 当前边界与风险
+- 迁移 0029、API、服务、UI 与维护工具仍在未提交工作树；最终后端全量、前端构建与静态 Gate 尚未在最新快照全绿。
+- 这是身份安全控制面，不应使用功能开关绕过；当前证据不能写成已经可合并或上线。
+
+### 可复用结论
+- 账号删除应拆成状态迁移、凭据撤销、引用证明和最终清理；“恢复”与“重新激活”必须是两个不同的授权动作。
+
+### 60 秒面试表达
+> 我把账号布尔启停升级为三态生命周期，停用和归档会事务化撤销会话，恢复只到 DISABLED；永久清理要求账号从未使用且没有任何真实引用，并保留脱敏墓碑。47 项聚焦通过，但迁移与全量 Gate 仍在收口，所以没有提前宣称可上线。
+
+### 2026-08-21 补充｜Governed Analysis v2 确定性闭包
+- 在既有“执行计划到 Verified Analysis Snapshot”知识上继续推进 `AnalysisInputV2 -> deterministic candidates -> Claim verification -> VerifiedAnalysisSnapshotV3 -> AnalysisOutput/AnswerView/ReportSnapshot V2`。
+- Renderer/Delivery 只投影已验证 Claim 与限制，不从自由文本创造事实；聚焦组合最终 `52 passed`，但并发编辑期间出现过漂移失败，静态 Gate 仍红且代码未提交。
+- 因此当前应表述为“合同和聚焦闭包已形成，最终集成待验证”，不能写成五层 Analysis/Delivery 已完成切流。
+
+### 2026-08-21 补充｜OperationReview v1 恢复只读运营复核
+- 在既有 Operation Snapshot 与 BadCase 复核知识上增加固定五层比较、Answer/Evidence/Citation/Audit/BadCase Review Link 的只读聚合视图。
+- OperationReview 不重跑检索、SQL、模型、Analysis 或 Delivery，也不恢复 Shadow/Comparison 双跑；后端聚焦 `7 passed`。
+- 当前后端、共享类型、Web 面板与文档仍未提交，前端生产构建仍红；只能视为待收口控制面，不是已上线能力。
+
+## 2026-08-24｜LF 2024—2025 正式验收源与普通聊天五层闭环 v1
+
+### 解决的问题
+- 8 月 21 日的 OR_ORDER 首切片只有局部合同与验证数据，无法回答 2024—2025 正式验收问题，也尚未进入普通聊天的完整五层路径。
+- 直接查询 LF JOIN 表会把重复行、冲突业务键和旧 Profile fallback 误当正式事实。
+
+### 做了什么
+- Owner 决策把销售 `DISSUSER.LF_CESHI`、物流 `EXPUSER.LF_CESHI` 固定为正式验收源；旧 OR/EP 源退为 validation-only。
+- 发布 2024—2025 DataProfile、SourceBinding、DataQualityGate 与五项固定月度 Query Catalog；销售按 `ORDER_NUM`、物流按 `EXPRESS_NUM` 验证单变体逻辑事实，冲突组排除。
+- 新增 V2 ExecutionInput/Result、AgentRunStateV4 与 exact runtime closure，经 CurrentFiveLayerRuntime 进入 Evidence、VerifiedAnalysisSnapshotV3 和 AnswerViewModelV2。
+- 普通 `/api/chat` 接入 LF Primary，SSE 以 V1/V2 版本联合保持文档 RAG 兼容，前端只渲染批准的 MetricGrid、DataTable、LineChart、Limitations、Citations。
+
+### 为什么这样设计
+- “验收源”必须是 Source + Schema fingerprint + Profile + Binding + Gate + Catalog 的闭包，不能只靠表名或 feature flag 判定。
+- Query Routing 只识别五个指标和完整年/月；SQL、物理字段与连接信息只存在于 Execution 目录，防止模型或客户端扩大范围。
+- V2 与 V1 共用入口和传输序列，不增加第二 Runtime/Orchestrator；Decimal 权威值保持字符串，避免前端浮点重写事实。
+
+### 核心链路 / 关键文件
+- `docs/analytics/sales_logistics_business_semantics_p0.md`：Owner 验收源、逻辑事实、状态与五项指标边界。
+- `apps/api/app/application/lf_acceptance_publication.py`：Profile、Binding 与 Gate 的确定性发布。
+- `apps/api/app/application/lf_runtime_closure.py`：精确工件与 Schema fingerprint 运行选择。
+- `apps/api/app/application/governed_analytics_chat_primary.py`：普通聊天 LF Primary 入口。
+- `apps/api/app/application/current_five_layer_runtime.py`：唯一五层运行时。
+- `packages/shared-types/src/answer-view-model.ts`：V1/V2 Delivery 传输联合。
+
+### 验证证据
+- 今日 19 个提交；正式数据锚点为销售 52,436 行、物流 140,161 行，范围覆盖 2024—2025。
+- 状态页留档多组定向证据；收尾当前快照聚焦后端 `59 passed in 8.54s`、前端 `5 files / 31 tests passed`，`git diff --check` 通过。
+- 当前 ReportSnapshotV3 有 5 项失败，前端 build 与 Ruff 仍红；DA-9 按冻结计划未执行。
+
+### 我必须理解的技术点
+- JOIN 后候选行必须先按业务键证明单一事实；`SUM(DISTINCT)`、首行、MAX/MIN 都不能修复语义冲突。
+- 只有显式关闭开关才能走兼容路径；配置未知、RoutePlan 不完整或 Primary 失败属于安全不确定性，必须终止。
+- 年度结果是 12 个获准月度 Evidence 的注册公式 `period_sum`，不是另建年度 SQL 或让 Delivery 求和。
+
+### 当前边界与风险
+- 状态为 `LOCAL_VERIFICATION_ENABLED`，不是生产 cutover；真实 `/api/chat` + Oracle 页面手工验收输出尚未留档。
+- Phase 2 两月比较与 ReportSnapshotV3 仍在未提交工作树；DA-5X2、完整 DA-6～DA-8 与 DA-9 未完成。
+- 金额币种和销售数量单位仍未确认，履约率、数量差与成本分析继续禁用。
+
+### 60 秒面试表达
+> 我把销售物流分析从验证路径迁入 LF 2024—2025 正式验收源，并接进普通聊天唯一五层主链。系统先验证 JOIN 业务键，再固定 Profile、Binding、DQ Gate 和五项目录；Execution、Evidence、Analysis、Delivery 分层完成，V2 AnswerView 复用现有 SSE 且保持 Decimal 字符串。任何配置或工件不确定都 fail closed，不回退旧数据画像。当前聚焦后端 59 项、前端 31 项通过，完整 DA-9 仍保留独立 Gate。
+
+## 2026-08-25｜Sales & Logistics Analytics V1 真实验收与固定月报闭环
+
+### 解决的问题
+- 单指标聊天闭环不能证明固定管理月报可交付；如果把三个指标揉进一条 SQL、让 Delivery 重查 Oracle，或让模型在导出时补写事实，就会破坏授权、provenance 和跨格式一致性。
+- “接口返回成功”也不足以作为验收，需要真实普通用户、正式 LF 数据、双月比较、快照回读、四类导出和不泄露内部标识的联合证据。
+
+### 核心设计
+- 固定 `sales_monthly_v1` 由三个描述性分析节点组成，仍保持 `1 ExecutionInputV2 = 1 metric = 1 QuerySpec`；节点共享 request、actor、ScopeGrant、runtime profile、source 和 period。
+- 三个分析结果冻结为一份 ReportSnapshotV3；复用 `report_snapshots`，以可空 `schema_version` 和 `snapshot_payload_json` 兼容旧行，并在读取时重验内容哈希。
+- HTML 预览/导出、XLSX、CSV 和异步 PDF 都只读取同一快照，继续复用所有权、下载审计和导出工件；导出阶段不重查 Oracle、不调用模型、不创建第二报告平台。
+
+### 验证证据
+- 普通用户真实请求“生成2025年6月销售月报”返回：订单 2,107 笔，销售额/实付额各 1,133,068,677.50；May→June 订单 `+38 / +1.84%`，金额 `-106,639,499.50 / -8.60%`。
+- HTML 预览/导出、XLSX、CSV 均成功；PDF 202 后 ready，真实 Chromium 生成并下载成功。各格式绑定同一 snapshot、content 和 render-input 哈希，`data_as_of=2025-12-31T16:42:29+08:00`。
+- 2024、2025 与 2025-06 销售/物流指标均已和正式 LF Oracle 对账；没有回退 OR_ORDER、EP_EXPRESSORDER 或 SQLite，也没有向用户泄露技术 ID、哈希或来源标识。
+
+### 当前边界与风险
+- Sales & Logistics Analytics V1 的工程验收已完成，但所有 8 月 25 日成果仍在未提交工作树；这不是版本控制、合并、发布或生产 cutover 完成。
+- 销售+物流组合报告继续等待多源合同；履约率、物流成本、销售数量因业务语义未确认保持禁用；customer_product_analysis 留在 V2 backlog。
+- 权威状态页标记 COMPLETED，但阶段 `.planning` 追踪文件仍显示 Phase 2 进行中；最新仓库全量后端还有 12 项失败，必须先对齐状态并恢复全绿 Gate。
+
+### 可复用结论
+- 复合管理报告应组合多个受治理的单指标结果，再冻结成不可变快照；不要用“大 SQL”或 Delivery 二次计算替代层间合同。
+- 多格式一致性应靠同一 snapshot/content/render-input 哈希证明，而不是逐格式人工比对外观。
+
+### 60 秒面试表达
+> 我把正式 LF Oracle 的销售分析推进到固定月报闭环，但没有把三个指标揉成一条大 SQL。每个指标仍独立通过 Execution、Evidence 和 Analysis，并共享同一授权范围和期间，最后冻结为 ReportSnapshotV3。HTML、XLSX、CSV、PDF 全部只读这份快照，真实普通用户的 2025 年 6 月月报、双月差异和四类导出均已对账。当前工程验收完成，但全量 Gate 仍红且代码未提交，所以没有提前宣称合并或切流。
+
+## 2026-08-25｜正式 RBAC v1 与 Legacy Role 安全收敛
+
+### 解决的问题
+- `users.role` 同时承担显示、功能权限和部分资源安全判断，会让新增角色、兼容代码和 KB 范围互相污染；“管理员”还可能被误解为天然拥有全部知识库。
+- 授权变更若不与审计、revision 和最后平台管理员保护放在同一事务中，会产生无法重放或短暂失控的安全状态。
+
+### 核心设计
+- 建立 roles、role_capabilities、user_role_assignments 与 authorization_state；有效功能能力是 ACTIVE 用户、ACTIVE 角色和有效分配的显式并集。
+- 35 个代码能力键与 admin/analyst/viewer 内置角色使用显式快照，不让内置角色自动继承未来新增能力；授权 revision 是 QueryEnvelope 绑定的单调事实。
+- 高风险写操作、审计、revision 和最后平台管理员校验进入同一串行事务；`users.role` 只作显示/迁移兼容投影，不再是功能授权事实源。
+- Formal RBAC 只回答“能执行什么功能”；KB、source、entity、row、field 和 resource scope 继续由独立数据控制面决定。平台管理能力不会产生全 KB 访问。
+- Batch 2.5 通过集中式 `LegacyAuthorizationPolicyAdapter` 收敛剩余数据/报告策略，未知或不完整授权状态 fail closed。
+
+### 验证证据
+- Batch 2 聚焦后端 84 项、迁移往返 7 项、前端 79 files / 313 tests 通过；完整后端曾以 3349 collected、exit 0 收口，typecheck/build 通过，ESLint 0 errors。
+- 真实 `data/app.db` 已到 `20260825_0031`：3 个内置角色、44 个角色能力绑定、22 个用户角色分配、authorization revision 1，外键违规 0。
+- 角色控制面、请求 AuthorizationContext、access-context API 与前端 capability gating 已接通；KB reader 不再读取 `users.role`。
+
+### 当前边界与风险
+- Department membership 改动会直接改变实时 KB Resource Authorization，且真实库有 20 个未分配用户、两个无法安全映射的旧部门文本，因此前置分析已 STOP，等待与资源授权迁移一起决策。
+- 当前最终工作树的全量后端又出现 12 项失败，集中在 OperationReview/快照授权测试替身和角色/账号生命周期不变量；不能用较早全量绿覆盖最新红灯。
+- Formal RBAC/Batch 2.5 仍未提交，也没有 Owner 接受或生产切流。
+
+### 可复用结论
+- 功能能力和数据范围必须正交建模：RoleCapability 不能隐式生成 ScopeGrant，资源 owner 也不能反向生成平台能力。
+- 兼容字段可以保留投影，但所有安全决定必须经过一个集中、可审计、fail-closed 的权威接缝；迁移期间尤其禁止“双事实源”。
+
+### 60 秒面试表达
+> 我把 legacy 单角色字段升级成正式 RBAC：能力目录、角色能力和用户分配都是显式快照，有效能力按 ACTIVE 状态求并集，所有高风险变更与审计、单调 revision、最后平台管理员保护在一个事务里完成。同时我坚持功能权限与数据范围正交，平台管理员不会因此获得全部 KB，`users.role` 只保留兼容投影。真实数据库迁移和 3000 级全量验证曾通过，但最新工作树仍有 12 项回归，所以当前只称控制面收敛完成，不称已合并上线。
+
+## 2026-08-26｜从 Department Membership 到 ScopeGrant V2 的双轨授权演进
+
+### 解决的问题
+- Formal RBAC 只回答“能做什么”，不能回答“能访问哪些 KB”；旧运行时又依赖 PRIMARY membership 和 canonical Organization Grant，直接替换会让真实用户静默扩权或全部失去范围。
+- Membership/Grant 的自然到期不一定产生 revision 写入，仅靠 revision 无法保证长请求在执行时仍然有权。
+
+### 做了什么
+- Batch 3 原地硬化 Department 与 Membership：树、生命周期、PRIMARY/SECONDARY、有效期、`access_enabled`、audit 和 revision；冻结 V1 reader，SECONDARY 不获得当前 KB 权限。
+- Batch 4 原地演进 `knowledge_base_access_grants`，构建 Department/User Direct Grant 的 V2 resolver 与 V1/V2 comparator，不创建第二 Grant authority。
+- Batch 5 增加 `legacy|shadow|enforce` 三态；shadow 只记录聚合差异，enforce 才把 V2 结果冻结进 request-local ScopeGrant，并在 snapshot/execution 前重校验。
+- Batch 5.1 对真实库全部 4 个 ACTIVE 用户做只读审计；Batch 6 增加 Effective Access Explain、Access Review 和 Cutover Readiness，只投影现有事实，不修复数据或生成授权决定。
+
+### 为什么这样设计
+- V1/V2 可以双轨计算，但授权事实仍只有一套 Grant 表，线上最终真值也必须由明确 runtime mode 唯一选择，避免双写、双裁决和静默 fallback。
+- 授权先于资源可用性：先形成 ScopeGrant，再过滤 release/snapshot；“无可用索引”不能被误写成“新授权”，owner/shared 也不能补成权限来源。
+- ScopeGrant 同时绑定 authorization revision 与 `authorization_revalidate_at`；到达写变更或时间边界时重新计算，并只与原集合求交，禁止请求中途扩权。
+
+### 核心链路 / 关键文件
+- `apps/api/app/application/department_membership_service.py`：组织事实、有效成员关系、revision/audit 边界。
+- `apps/api/app/application/resource_authorization_service.py`：V2 资源解析与 V1/V2 comparator。
+- `apps/api/app/application/resource_authorization_runtime_service.py`：legacy/shadow/enforce 运行选择与 ScopeGrant 投影。
+- `apps/api/app/domain/query_routing/scope_grant.py`：请求级不可变授权和重校验边界。
+- `docs/runbooks/resource_authorization_v2_cutover.md`：人工 enforce 与 rollback 流程。
+
+### 验证证据
+- Alembic heads/current 均为 `20260826_0033`；Batch 4 聚焦 45、Batch 5 聚焦 60、收尾跨 Batch 3～6 聚焦 30 项通过。
+- 收尾前端全量 `85 files / 332 tests passed`，生产构建通过，ESLint 0 errors / 65 warnings。
+- 真实只读对比：ACTIVE 4、legacy-only 4、V2 empty 4、unassigned 3、high-impact 4、unexpected 0；授权数据无写入。
+
+### 我必须理解的技术点
+- PRIMARY/SECONDARY 是组织属性；V1 把 PRIMARY 当兼容谓词，不代表 V2 应继续把它当权限等级。
+- `UNEXPECTED=0` 只说明实现可以继续，不说明真实环境可以 enforce；每个 high-impact 差异仍需业务批准。
+- Explain、Review 和 comparator 是观察面，不是 Authorization Decision；它们不能生成 Grant、Membership 或 ScopeGrant。
+
+### 当前边界与风险
+- 唯一 ACTIVE Organization Grant 让 4 个用户在 V1 获得 `pdf`，但没有正式 Organization 实体/membership authority；结论是 `ORGANIZATION: UNRESOLVED`、`NOT_READY_FOR_ENFORCE`。
+- 真实环境保持 V2 enabled + `shadow`，尚无重启后的真实 shadow Trace；后端全量、Ruff 和 format Gate 未绿，代码未提交。
+
+### 60 秒面试表达
+> 我把资源授权迁移拆成四段：先冻结 V1 PRIMARY/Organization 谓词并硬化 Department Membership，再在同一 Grant authority 上构建 V2 resolver，用 shadow comparator 审计真实用户，最后才允许 V2 ScopeGrant 进入 enforce。ScopeGrant 不只绑定 revision，还绑定最近有效期边界，重校验只能缩权。真实审计显示 4 个用户全部 legacy-only，而 Organization 又缺正式成员关系，所以系统明确 NOT_READY_FOR_ENFORCE；Explain 和 Review 只做只读投影，没有为通过门禁而伪造授权数据。
+
+## 2026-08-26｜真实 SSE 驱动的聊天流式体验
+
+### 解决的问题
+- 客户端 typewriter 队列会在 SSE 已到达后再次延迟答案，造成“后端已完成、页面仍在编造进度”的错觉；动效若自行推断五层状态或引用到达时间，也会形成第二套运行事实。
+
+### 做了什么
+- 移除 chat/dialogue 两套客户端打字队列，`answer_delta` 到达即更新活动消息；段落、引用、抽屉和表格动效只作用于已收到内容。
+- 五层状态只投影真实 trace/event，fail-closed 与完成态不互相覆盖；所有关键动效提供 reduced-motion 回退并保持键盘访问。
+
+### 为什么这样设计
+- 流式体验的职责是降低感知延迟和解释真实执行，不是模拟模型仍在工作；业务状态由 SSE/Store 决定，CSS transition 只负责呈现。
+
+### 核心链路 / 关键文件
+- `apps/web/src/stores/chat.ts` / `stores/dialogue.ts`：真实 delta 与终态状态机。
+- `apps/web/src/components/chat-home/ChatEvidencePanel.vue`：受治理 Evidence/trace 呈现。
+- `apps/web/src/components/MessageBubble.vue`：已接收内容的表现层动画。
+
+### 验证证据
+- 改动聚焦 42 assertions、lint 和生产构建通过；收尾当前前端全量 `85 files / 332 tests passed`，构建通过。
+
+### 当前边界与风险
+- 没有改变 API/SSE 合同、授权、引用对应或业务语义；当前 ESLint 有 65 个 warning，且后端全量 Gate 与整个工作树提交边界仍未收口。
+
+### 60 秒面试表达
+> 我优化流式聊天时没有新增“假进度”。我删除了 SSE 之后的二次 typewriter 缓冲，让 answer_delta 到达即渲染；五层执行状态、引用和失败终态全部只读真实事件，动画只负责显示已存在的事实，并提供 reduced-motion。这样既降低感知延迟，也避免前端成为第二个运行状态机。当前前端 332 项和生产构建通过，但没有借 UI 全绿掩盖后端全量 Gate 尚未收口。
+
+## 2026-08-27｜治理控制台的合同保真本地化与可审计大列表
+
+### 解决的问题
+- 授权诊断页的英文状态和 finding code 不利于中文运维，但直接翻译 API 枚举会破坏请求、筛选和升级兼容；大量 finding 又缺少稳定浏览边界。
+
+### 做了什么
+- 建立 typed `authorizationDisplay.ts`，集中映射当前 20 个 finding code、协议状态、严重性、类别与模式；中文只作为显示标签，英文 code/value 保持为协议事实，未知值原样回退。
+- 诊断列表按 20 条做表现层分页，筛选/刷新回到第一页并重置选择；原始 ID 和展开后的技术证据保持可核验。
+- Role/Capability 管理只消费服务端能力目录，分组高度由内容决定，外层滚动有界；Policies 表格对受限/脱敏字段做稳定换行和语义区分。
+
+### 为什么这样设计
+- 本地化不能成为合同变更，UI 也不能凭旧角色或自由文本创造能力；展示映射、协议值和原始证据必须各守边界。
+
+### 核心链路 / 关键文件
+- `apps/web/src/modules/admin/authorizationDisplay.ts`
+- `apps/web/src/modules/admin/pages/AuthorizationPage.vue`
+- `apps/web/src/modules/admin/components/CapabilityCatalogPicker.vue`
+- `apps/web/src/modules/console/pages/PoliciesPage.vue`
+
+### 验证证据
+- 授权诊断聚焦 `9 passed`；当前前端全量 `87 files / 355 tests passed`，生产构建通过，ESLint 0 errors / 14 warnings。
+
+### 当前边界与风险
+- 没有修改后端 DTO、API 枚举、授权决策或资源范围；未知码显示原值是诊断安全机制。后端全量与 Ruff/format Gate 尚未全绿。
+
+### 60 秒面试表达
+> 我把授权控制台中文化做成合同保真映射：20 个 finding code 和状态在 typed display map 中转成中文，但 API value、查询参数、ID 和原始证据保持英文，未知码原样回退。再以 20 条表现层分页和服务端能力目录改善可审计操作，避免前端成为第二套授权事实源。聚焦 9 项和前端 355 项通过，构建通过。
+
+## 2026-08-27｜能力驱动导航与可调整会话工作区
+
+### 解决的问题
+- 基于旧角色硬编码菜单会与 Formal RBAC 能力事实漂移；固定会话栏和假路由动效又会挤压内容或制造并不存在的页面位移。
+
+### 做了什么
+- AppShell 菜单与 flyout 从 `auth.capabilities` 派生，只消费服务端能力事实。
+- 抽出 `useResizableRail.ts`，统一持久化、边界夹取、指针/键盘调整和清理；对话区补齐未读会话、引用悬浮预览与上传期间的精确切换锁定。
+- 路由、会话和证据抽屉只做 opacity transition，并为 reduced-motion 提供回退；Playwright 约束页面模块不发生 transform/resize。
+
+### 为什么这样设计
+- 前端导航是授权结果的投影，不是权限引擎；可调整布局和动效必须保持真实事件、键盘访问及几何稳定性。
+
+### 核心链路 / 关键文件
+- `apps/web/src/components/AppShell.vue`
+- `apps/web/src/composables/useResizableRail.ts`
+- `apps/web/src/modules/dialogue/`
+- `apps/web/e2e/route-motion.spec.ts`
+
+### 验证证据
+- 当前前端全量 `87 files / 355 tests passed`，生产构建通过；Playwright 最近一次运行为 passed，失败测试为空。
+
+### 当前边界与风险
+- 导航隐藏不替代后端鉴权，会话未读与布局宽度也不改变 SSE/授权合同；当前工作树仍跨多个批次且未提交。
+
+### 60 秒面试表达
+> 我把管理端导航从旧角色判断改成服务端 capabilities 的纯投影，并把会话栏抽成可持久化、可夹取、支持指针和键盘的通用 rail。路由和证据动效只改变透明度，Playwright 明确禁止页面模块 transform/resize，避免“看起来顺滑”却破坏布局或制造假状态。前端 355 项和生产构建通过。
+
+### 2026-08-27 补充｜人员管理操作手册
+- `docs/runbooks/personnel-management-guide.md` 把账号生命周期变成管理员可执行流程：禁用与归档必须撤销会话，恢复后停在 DISABLED，经过复核后才能启用；永久清理只用于从未使用的误建/测试账号，当前管理员、最后管理员、存在历史或归属关系的账号均须阻断。
+- Department、Role 与 Resource Authorization 是三条独立控制线：部门不自动给资源范围，角色不等于全部知识库/数据权限；危险生命周期与 purge 不接受 API key 代替浏览器管理员会话。
+
+## 2026-08-28｜知识库逻辑仓隔离与向量物理所有权
+
+### 解决的问题
+- 每个知识库应表现为独立逻辑数据仓，但旧路径把六个知识库的 8,193 条向量放在共享 `kb_default` collection，`kb_id` 只存在于 metadata；只要有一次查询漏传过滤条件，就可能扩大为跨知识库读取。
+- 管理界面还会混合上传任务、候选文档和活动 Release；管理员审阅画像期间若候选清单变化，旧草稿可能错误地发布新候选版本。
+
+### 核心设计
+- Alembic `20260828_0034` 将向量物理身份改为 `(collection, kb_id, record_id)`，SQLite 与内存存储的查询、读取、更新和删除都使用一等 `kb_id`；metadata 只保留 provenance，不再单独承担隔离责任。
+- 发布 readiness、画像草稿和 publish 请求共同绑定候选 `content_version_id + content_manifest_hash`，服务端在生成工件前再次检查竞态；失配时拒绝发布。
+- 前端把 ingestion task、candidate document 和 active release 分开展示，并为知识库切换与文件详情读取增加请求 generation；迟到响应不能覆盖当前选择。
+- 向量卫生工具默认 dry-run，apply 需要重复精确 KB 确认；生产修改另需显式确认，且只能清理由当前 job、document、content version 和 published index 都无法引用的精确归属行。
+
+### 验证证据
+- 迁移前备份：`data/backups/app-before-kb-isolation-20260828-1558.db`，SHA-256 `BB1AC5CF22B700D322AC3BFEB100CC64087712B3E1C851AE62A2E694BBF68266`。
+- 迁移后物理主键为 `(collection, kb_id, record_id)`；所有权不一致、无所有者和重复物理身份均为 0。
+- 精确清理 `kb1` 2 条、`pdf` 1,047 条孤儿向量，共 1,049 条；保留 8,697 条，复查无剩余候选。
+- 受影响后端回归 140 项、前端隔离回归 37 项和生产构建通过；首次后端全量发现 7 个迁移合同失败，修正旧 head 断言和 ORM 索引镜像后，四个受影响迁移文件 24 项通过。最新完整后端尚未重跑，不能宣称全量 Gate 已绿。
+
+### 当前边界与风险
+- 真实数据库已迁移并做过不可恢复的精确孤儿向量清理，因此备份及其哈希必须与变更一起保留。
+- 旧 ingestion/global file-id 兼容接口仍需逐步退出；没有完整全量回归和独立切流批准前，不应把“数据不一致为 0”写成所有知识库已完成 release-v1 迁移。
+
+### 可复用结论
+- 逻辑隔离不能只靠 API 参数或 JSON metadata；共享物理表必须让所有权进入主键、索引和每个读写谓词，并对缺失/矛盾 provenance fail closed。
+- 人工审阅工作流必须把草稿绑定到不可变候选身份；“同一个知识库”不足以证明审阅前后仍是同一批内容。
+
+## 2026-08-28｜Markdown 文档资产的主题聚合与临时证据保留
+
+### 解决的问题
+- 仓库 Markdown 同时包含现行合同、ADR、操作手册、实施方案、测试证据、日报与 `.planning` 临时外部记忆；逐文件复制到 Obsidian 会造成重复、旧方案覆盖当前事实和无法维护的碎片。
+- `findings.md` 在任务执行中有价值，但任务完成后若结论已经进入正式文档或知识库，长期保留整组 planning 文件只会增加噪声。
+
+### 核心方法
+- 按主题聚合 design / implementation / contract / handoff / test，并在一张时间线卡中保留源路径、形成日期与状态；当前权威顺序固定为 operating guide → accepted ADR → versioned API → capability ADR → plans/handoffs/reports。
+- 使用迁移 manifest 记录源文档、目标笔记、类型、状态和迁移日期；写入后回读正文、固定 H2、UTF-8、双向链接和项目索引。
+- `.planning` 默认保留最近一周；到期目录逐个按重要度审查。未完成、Owner 决策、生产/真实数据审计、事故、安全、迁移切流、未解决 blocker 或唯一测试证据必须保留；已完成但未沉淀的先提炼；只有重复且可再生的低重要度目录才能精确删除。
+
+### 验证证据
+- 本批从当前 350 个 tracked 和 37 个 untracked Markdown 可信候选中，聚合写入 15 张 Obsidian 笔记：11 张工程知识、2 张决策、1 张任务索引和 1 张 resolved 问题卡。
+- 15/15 staging 正文回读一致，固定章节正确，双向链接缺失 0；索引重建 `note_count=172`。首次发现的 4 个不精确旧标题链接在备份 3 张目标卡后修正。
+- 仓库 manifest 为 `docs/learning/obsidian-document-migration-manifest.md`；原始产品数据、备份正文和 quarantine 内容没有复制到个人 Vault。
+
+### 当前边界与风险
+- `.planning` 的 checkbox 和状态字段可能漂移，目录日期也不能证明已完成；到期清理必须结合正文、正式文档和 Obsidian 覆盖情况判断，拿不准就保留。
+- 删除后的 planning 目录无法恢复；非临时资产、受 ACL 影响的 pytest 目录和活动计划目标不属于清理范围。
+
+### 可复用结论
+- 长期知识库保存“可复用结论 + 权威来源 + 时间线”，临时 planning 保存“当前推理轨迹 + 过程检查点”；二者职责不同，不能互相替代。
+- 一周保留期只提供候选窗口，最终删除权来自重要度审查和沉淀回读，而不是日期或 checkbox。

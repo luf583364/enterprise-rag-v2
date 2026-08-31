@@ -37,7 +37,6 @@ from app.application.governed_sales_artifact_codecs import (
     governed_sales_artifact_codecs,
 )
 from app.application.claim_verifier_v2 import ClaimVerifierV2
-from app.application.analysis_directive_service import AnalysisDirectiveService
 from app.application.execution_control_context import (
     bind_execution_plan_v2,
     build_execution_control_context_v2,
@@ -62,7 +61,7 @@ from app.domain.query_routing.hashing import canonical_sha256
 from app.tests.test_governed_analysis_v2 import _analysis_input
 from app.tests.test_governed_sales_analysis import _coordinator
 from app.tests.test_governed_sales_delivery import _catalog, _deliver
-from app.tests.test_governed_sales_execution_plan import _values
+from app.tests.test_governed_sales_execution_plan import _legacy_p0_sidecar, _values
 from app.tests.test_route_plan_fixtures import _env, _packet
 
 
@@ -122,7 +121,7 @@ def _seed_artifacts():
             ),
         }
     )
-    sidecar = AnalysisDirectiveService().build_v2(route_plan)
+    sidecar = _legacy_p0_sidecar(route_plan)
     assert sidecar.directive is not None
     parameters = {
         item.parameter_name: item.value

@@ -73,4 +73,48 @@ describe("knowledge base governance api", () => {
       }),
     );
   });
+
+  it("uses guarded server routes for V2 user exceptions and diagnostics", async () => {
+    const fetchMock = vi.fn(async () => new Response(JSON.stringify({ grant_id: "grant-user" })));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await knowledgeBaseGovernanceApi.upsertUserGrant("kb-1", "user-1", {
+      valid_until: "2026-09-01T00:00:00.000Z",
+      grant_reason: "temporary escalation",
+    });
+    await knowledgeBaseGovernanceApi.getUserAuthorizationComparison("user-1");
+    await knowledgeBaseGovernanceApi.previewResourceAuthorization({
+      subject_type: "USER",
+      subject_id: "user-1",
+      knowledge_base_id: "kb-1",
+      valid_until: "2026-09-01T00:00:00.000Z",
+      grant_reason: "temporary escalation",
+    });
+
+    expect(fetchMock).toHaveBeenNthCalledWith(1, "/api/admin/knowledge-bases/kb-1/query-grants/users/user-1", {
+      method: "POST",
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        valid_until: "2026-09-01T00:00:00.000Z",
+        grant_reason: "temporary escalation",
+      }),
+    });
+    expect(fetchMock).toHaveBeenNthCalledWith(2, "/api/admin/resource-authorization/users/user-1/comparison", {
+      credentials: "include",
+      headers: {},
+    });
+    expect(fetchMock).toHaveBeenNthCalledWith(3, "/api/admin/resource-authorization/preview", {
+      method: "POST",
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        subject_type: "USER",
+        subject_id: "user-1",
+        knowledge_base_id: "kb-1",
+        valid_until: "2026-09-01T00:00:00.000Z",
+        grant_reason: "temporary escalation",
+      }),
+    });
+  });
 });

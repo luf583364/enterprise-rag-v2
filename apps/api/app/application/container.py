@@ -24,6 +24,7 @@ from app.application.goal_routing_service import GoalRoutingService
 from app.application.mapping_resolution_service import MappingResolutionService
 from app.application.operating_analysis_service import OperatingAnalysisService
 from app.application.operation_snapshot_service import OperationSnapshotService
+from app.application.operation_review_service import OperationReviewService
 from app.application.outbox_worker import drain
 from app.application.plan_executor import PlanExecutor
 from app.application.report_service import ReportService, SmokeAnalyticsPlanExecutor
@@ -65,6 +66,7 @@ from app.infrastructure.embedding.factory import build_embedding_provider
 from app.infrastructure.embedding.base import EmbeddingError, embedding_fingerprint
 from app.infrastructure.db.factory import build_sql_executor
 from app.infrastructure.llm.factory import (
+    build_knowledge_base_profile_generator,
     build_knowledge_base_rerank_generator,
     build_llm_generator,
     build_query_rewriter,
@@ -452,6 +454,11 @@ class Container:
         self.knowledge_base_release_pipeline_enabled = bool(
             settings.flags.knowledge_base_release_pipeline
         )
+        if (
+            settings.flags.knowledge_base_profile_autodraft
+            and not self.knowledge_base_release_pipeline_enabled
+        ):
+            raise RuntimeError("knowledge base profile auto-draft requires the release pipeline")
         self.knowledge_base_change_store = None
         self.knowledge_base_change_service = None
         self.knowledge_base_version_store = None
@@ -465,6 +472,7 @@ class Container:
         self.knowledge_base_release_service = None
         self.knowledge_base_legacy_import_service = None
         self.knowledge_base_operations_service = None
+        self.knowledge_base_profile_suggester = None
         if self.knowledge_base_release_pipeline_enabled:
             if session_factory is None:
                 raise RuntimeError("knowledge base release pipeline requires SQLite persistence")
@@ -557,6 +565,20 @@ class Container:
                 now=lambda: datetime.now(UTC),
                 id_factory=lambda prefix: f"{prefix}-{uuid4().hex}",
             )
+            if settings.flags.knowledge_base_profile_autodraft:
+                from app.application.knowledge_base_profile_suggester import (
+                    KnowledgeBaseProfileSuggester,
+                    VectorStoreProfileEvidenceReader,
+                )
+
+                self.knowledge_base_profile_suggester = KnowledgeBaseProfileSuggester(
+                    evidence_reader=VectorStoreProfileEvidenceReader(
+                        self.vector_store,
+                        ingestion_collection_for_kb=self.ingestion_collection_for_kb,
+                        query_collection_for_kb=self.collection_for_kb,
+                    ),
+                    generator=build_knowledge_base_profile_generator(settings, app_config),
+                )
 
         self._replay_store = None
         self.replay_capture_service = None
@@ -594,6 +616,12 @@ class Container:
                 self.observability_sink if hasattr(self.observability_sink, "read_spans") else None
             ),
             evidence_reader=self.evidence_store,
+        )
+        self.operation_review_service = OperationReviewService(
+            snapshot_service=self.operation_snapshot_service,
+            query_reader=self.observability_sink,
+            evidence_reader=self.evidence_store,
+            badcase_reader=self.badcase_store,
         )
 
         self.pending_route_store = None
@@ -754,20 +782,46 @@ class Container:
 
         if settings.flags.dynamic_kb_scope_catalog and session_factory is None:
             raise RuntimeError("grant-backed knowledge scope requires SQLite persistence")
-        if settings.flags.dynamic_kb_scope_catalog:
+        # Enforce mode must never leave the static/V1 catalog selected merely
+        # because the historical dynamic-catalog flag is off.  It still uses
+        # the same ScopeGrant carrier, but its source binding is V2-only.
+        if (
+            settings.flags.dynamic_kb_scope_catalog
+            or settings.flags.resource_authorization_runtime_mode == "enforce"
+        ):
             from app.infrastructure.persistence.sqlite_knowledge_scope_authorization_reader import (
                 SqliteKnowledgeScopeAuthorizationReader,
             )
 
-            base_scope_registry_provider = GrantBackedKnowledgeScopeRegistryProvider(
-                base_registry=self.agent_run_registry,
-                knowledge_registry=self.kb_registry,
-                authorization_reader=SqliteKnowledgeScopeAuthorizationReader(
-                    session_factory,
-                    canonical_organization_id=settings.canonical_organization_id,
-                    clock=lambda: datetime.now(UTC),
-                ),
-            )
+            if settings.flags.resource_authorization_runtime_mode == "enforce":
+                from app.infrastructure.persistence.identity_store import IdentityStore
+                from app.infrastructure.persistence.sqlite_resource_authorization_store import (
+                    SqliteResourceAuthorizationStore,
+                )
+                from app.application.knowledge_scope_registry_provider import (
+                    V2GrantBackedKnowledgeScopeRegistryProvider,
+                )
+
+                identities = IdentityStore(session_factory)
+                base_scope_registry_provider = V2GrantBackedKnowledgeScopeRegistryProvider(
+                    base_registry=self.agent_run_registry,
+                    knowledge_registry=self.kb_registry,
+                    authorization_store=SqliteResourceAuthorizationStore(
+                        session_factory,
+                        canonical_organization_id=settings.canonical_organization_id,
+                    ),
+                    authorization_context_reader=identities.roles,
+                )
+            else:
+                base_scope_registry_provider = GrantBackedKnowledgeScopeRegistryProvider(
+                    base_registry=self.agent_run_registry,
+                    knowledge_registry=self.kb_registry,
+                    authorization_reader=SqliteKnowledgeScopeAuthorizationReader(
+                        session_factory,
+                        canonical_organization_id=settings.canonical_organization_id,
+                        clock=lambda: datetime.now(UTC),
+                    ),
+                )
         else:
             base_scope_registry_provider = StaticScopeRegistryProvider(self.agent_run_registry)
         self.entity_registry_store, self.scope_registry_provider = build_entity_registry_runtime(
@@ -775,6 +829,31 @@ class Container:
             base_provider=base_scope_registry_provider,
             session_factory=session_factory,
         )
+        from app.application.resource_authorization_runtime_service import (
+            ResourceAuthorizationRuntimeService,
+        )
+
+        self.resource_authorization_runtime_mode = (
+            settings.flags.resource_authorization_runtime_mode
+        )
+        if self.resource_authorization_runtime_mode == "legacy":
+            self.resource_authorization_runtime_service = ResourceAuthorizationRuntimeService(
+                mode="legacy"
+            )
+        else:
+            from app.infrastructure.persistence.identity_store import IdentityStore
+            from app.infrastructure.persistence.sqlite_resource_authorization_store import (
+                SqliteResourceAuthorizationStore,
+            )
+
+            self.resource_authorization_runtime_service = ResourceAuthorizationRuntimeService(
+                mode=self.resource_authorization_runtime_mode,
+                authorization_store=SqliteResourceAuthorizationStore(
+                    session_factory,
+                    canonical_organization_id=settings.canonical_organization_id,
+                ),
+                authorization_context_reader=IdentityStore(session_factory).roles,
+            )
         if self.knowledge_base_snapshot_pinning_enabled:
             if (
                 self.knowledge_base_access_guard is None
@@ -859,6 +938,7 @@ class Container:
             clock=lambda: datetime.now(UTC),
             grant_id_factory=lambda: f"grant:{uuid4().hex}",
             scope_registry_provider=self.scope_registry_provider,
+            resource_authorization_runtime=self.resource_authorization_runtime_service,
         )
         self.route_plan_service = None
         if settings.flags.route_plan_v1:
@@ -949,6 +1029,7 @@ class Container:
             self.legacy_execution_intent_adapter = LegacyExecutionIntentAdapter(
                 self.route_plan_validator,
                 clock=lambda: datetime.now(UTC),
+                structured_file_lookup_enabled=settings.flags.authorized_resource_routing,
             )
         self.question_decomposer = build_question_decomposer(settings, app_config)
         self.query_rewriter = build_query_rewriter(settings, app_config)
@@ -1036,7 +1117,10 @@ class Container:
             from app.domain.agent_run.analysis import AnalysisBudget
             from app.domain.agent_run.delivery_v1 import DeliveryRequestV1
 
-            lf_root = Path(__file__).resolve().parents[2] / "data" / "analytics-runtime" / "lf-acceptance"
+            lf_root = (
+                Path(__file__).resolve().parents[2] / "data" / "analytics-runtime" / "lf-acceptance"
+            )
+
             def _lf_readonly_connection(source_id):
                 factory = getattr(self.sql_executor, "readonly_metadata_connection", None)
                 if not callable(factory):
@@ -1055,9 +1139,7 @@ class Container:
                 readonly_connection_for_source=_lf_readonly_connection
             )
             closure_provider = ExactLfRuntimeClosureProvider(
-                profile_registry=FileSystemAnalyticsDataProfileRegistry(
-                    lf_root / "data-profiles"
-                ),
+                profile_registry=FileSystemAnalyticsDataProfileRegistry(lf_root / "data-profiles"),
                 source_binding_registry=FileSystemAnalyticsSourceBindingRegistry(
                     lf_root / "source-bindings"
                 ),
@@ -1071,12 +1153,8 @@ class Container:
                 executor=self.sql_executor,
                 runtime_closure_provider=closure_provider,
             )
-            lf_orchestration = CurrentOrchestrationRuntime(
-                PlanExecutor([], tools_v2=[lf_tool])
-            )
-            lf_artifacts = RequestScopedArtifactResolver(
-                governed_analytics_artifact_codecs()
-            )
+            lf_orchestration = CurrentOrchestrationRuntime(PlanExecutor([], tools_v2=[lf_tool]))
+            lf_artifacts = RequestScopedArtifactResolver(governed_analytics_artifact_codecs())
             analysis_coordinator = GovernedSalesAnalysisCoordinator(
                 strategy=StructuralAnalysisStrategy(),
                 verifier=ClaimVerifierV2(),
@@ -1120,6 +1198,9 @@ class Container:
                 runtime=current_lf_runtime,
                 artifacts=lf_artifacts,
                 closure_provider=closure_provider,
+                orchestration=lf_orchestration,
+                analysis_coordinator=analysis_coordinator,
+                delivery_coordinator=GovernedSalesDeliveryCoordinator(),
             )
         self.query_catalog = build_query_catalog(app_config)
         self.db_service = DbService(
@@ -1238,6 +1319,8 @@ class Container:
                 governed_narratives_enabled=settings.flags.governed_report_narratives_v1
             ),
         )
+        if self.governed_analytics_chat_primary is not None:
+            self.governed_analytics_chat_primary.attach_report_service(self.report_service)
         self.delivery_planner = DeliveryPlanner(report_service=self.report_service)
         self.report_render_service = ReportRenderService()
         self.report_html_renderer = HtmlReportRenderer()
@@ -1303,6 +1386,7 @@ class Container:
                 profile_workflow=self.knowledge_base_version_store,
                 candidate_index_builder=self.knowledge_base_candidate_index_builder,
                 release_builder=self.knowledge_base_release_builder,
+                profile_suggester=self.knowledge_base_profile_suggester,
                 legacy_baseline_importer=self.knowledge_base_legacy_import_service,
                 document_artifact_reader=self.knowledge_base_candidate_artifact_reader,
                 id_factory=lambda: uuid4().hex,

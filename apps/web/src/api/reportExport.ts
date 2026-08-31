@@ -15,6 +15,11 @@ export interface ReportSnapshotSummary {
   is_latest: boolean;
 }
 
+export interface ReportSnapshotListResult {
+  reports: ReportSnapshotSummary[];
+  integrityFailureCount: number | null;
+}
+
 export interface ReportExportArtifact {
   artifact_id: string;
   report_id: string;
@@ -136,11 +141,24 @@ export class ReportExportApiError extends Error {
 export async function listReportSnapshots(
   options: ReportExportOptions = {},
 ): Promise<ReportSnapshotSummary[]> {
+  return (await listReportSnapshotsWithIntegrity(options)).reports;
+}
+
+export async function listReportSnapshotsWithIntegrity(
+  options: ReportExportOptions = {},
+): Promise<ReportSnapshotListResult> {
   const response = await fetch("/api/reports", {
     headers: { Accept: "application/json", ...options.headers },
     signal: options.signal,
   });
-  return parseJson<ReportSnapshotSummary[]>(response);
+  const values = await parseJson<unknown[]>(response);
+  const rawCount = response.headers.get("X-Report-Integrity-Failure-Count");
+  const parsedCount = rawCount === null ? null : Number.parseInt(rawCount, 10);
+  return {
+    reports: values.map(normalizeReportSnapshot),
+    integrityFailureCount:
+      parsedCount !== null && Number.isFinite(parsedCount) ? parsedCount : null,
+  };
 }
 
 export async function createReportExport(
@@ -156,6 +174,24 @@ export async function createReportExport(
       ...options.headers,
     },
     body: JSON.stringify({ format, role: report.created_by_role, created_by: report.created_by }),
+    signal: options.signal,
+  });
+  return parseJson<ReportExportArtifact>(response);
+}
+
+export async function createReportExportById(
+  reportId: string,
+  format: ReportExportFormat,
+  options: ReportExportOptions = {},
+): Promise<ReportExportArtifact> {
+  const response = await fetch(`/api/reports/${encodeURIComponent(reportId)}/export`, {
+    method: "POST",
+    headers: {
+      Accept: "application/json",
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+    body: JSON.stringify({ format }),
     signal: options.signal,
   });
   return parseJson<ReportExportArtifact>(response);
@@ -229,11 +265,59 @@ async function responseMessage(response: Response): Promise<string> {
   const body = await response.text();
   if (!body) return `导出请求失败（HTTP ${response.status}）`;
   try {
-    const parsed = JSON.parse(body) as { detail?: unknown };
-    return typeof parsed.detail === "string" ? parsed.detail : body;
+    const parsed = JSON.parse(body) as {
+      code?: unknown;
+      message?: unknown;
+      detail?: unknown;
+    };
+    if (typeof parsed.message === "string") return parsed.message;
+    if (typeof parsed.detail === "string") return parsed.detail;
+    if (isRecord(parsed.detail) && typeof parsed.detail.message === "string") {
+      return parsed.detail.message;
+    }
+    return `导出请求失败（HTTP ${response.status}）`;
   } catch {
     return body;
   }
+}
+
+function normalizeReportSnapshot(value: unknown): ReportSnapshotSummary {
+  if (!isRecord(value)) throw new Error("报告快照响应格式无效");
+  if (typeof value.report_id === "string") return value as unknown as ReportSnapshotSummary;
+  const period = value.reporting_period;
+  const creator = value.creator_provenance;
+  if (
+    typeof value.report_snapshot_id !== "string" ||
+    typeof value.report_kind !== "string" ||
+    typeof value.content_hash !== "string" ||
+    !isRecord(period) ||
+    !isRecord(creator) ||
+    typeof period.period_start !== "string" ||
+    typeof period.period_end !== "string" ||
+    typeof creator.created_at !== "string" ||
+    typeof creator.actor_ref !== "string" ||
+    typeof creator.role_id !== "string"
+  ) {
+    throw new Error("报告快照响应格式无效");
+  }
+  return {
+    report_id: value.report_snapshot_id,
+    report_type: value.report_kind === "fixed_sales_monthly" ? "sales_summary" : "analysis_result",
+    period_type: "month",
+    period_start: period.period_start,
+    period_end: period.period_end,
+    data_as_of: String(value.data_as_of),
+    created_at: creator.created_at,
+    created_by: creator.actor_ref,
+    created_by_role: creator.role_id,
+    status: "ready",
+    content_hash: value.content_hash,
+    is_latest: true,
+  };
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 function dispositionFilename(value: string | null): string | null {

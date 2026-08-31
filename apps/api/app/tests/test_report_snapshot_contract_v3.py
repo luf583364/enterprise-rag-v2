@@ -27,6 +27,9 @@ from app.domain.reporting.snapshot_v3 import (
     ReportingPeriodV3,
     require_fixed_report_metric_set,
 )
+from app.infrastructure.persistence.db import init_db, make_engine, make_session_factory
+from app.infrastructure.persistence.sqlite_report_store import SqliteReportStore
+from app.domain.reporting.integrity import ReportSnapshotIntegrityError
 from app.tests.test_report_snapshot_contract_v2 import _freeze as _freeze_v2
 from app.tests.test_report_snapshot_contract_v2 import _sources
 from app.tests.test_governed_sales_delivery import _analysis_output, _deliver
@@ -102,6 +105,26 @@ def test_v3_freezes_period_creator_analysis_versions_and_limitations() -> None:
     }
     assert report.dimension_definition_versions[0].dimension_id == "sales_month"
     assert report.to_ref().artifact_hash == report.content_hash
+
+
+def test_v3_persists_in_existing_report_store_and_revalidates_hash(tmp_path) -> None:
+    report = _freeze_v3()
+    engine = make_engine(f"sqlite:///{(tmp_path / 'report-v3.db').as_posix()}")
+    init_db(engine)
+    store = SqliteReportStore(make_session_factory(engine))
+
+    assert store.save_snapshot(report) == report
+    assert store.get_snapshot(report.report_snapshot_id) == report
+    assert store.list_snapshots("sales_summary") == [report]
+
+    with engine.begin() as connection:
+        connection.exec_driver_sql(
+            "UPDATE report_snapshots SET content_hash = ? WHERE report_id = ?",
+            ("0" * 64, report.report_snapshot_id),
+        )
+    with pytest.raises(ReportSnapshotIntegrityError) as failure:
+        store.get_snapshot(report.report_snapshot_id)
+    assert failure.value.reason_code == "IMMUTABLE_FIELD_MUTATED"
 
 
 def test_v3_tamper_period_and_creator_mismatches_fail_closed() -> None:

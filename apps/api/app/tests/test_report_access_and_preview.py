@@ -2,12 +2,17 @@ from __future__ import annotations
 
 from fastapi.testclient import TestClient
 
-from app.api.auth import require_authenticated_or_api_key
+from app.api.auth import get_authorization_context_or_api_key, require_authenticated_or_api_key
+from app.api.reports import require_report_export, require_report_read
 from app.application.container import get_container
 from app.domain.identity.models import UserRole
 from app.infrastructure.persistence.tables import ReportSnapshotRow
 from app.main import create_app
-from app.tests._report_export_fixtures import export_context, report_principal
+from app.tests._report_export_fixtures import (
+    export_context,
+    report_authorization,
+    report_principal,
+)
 
 
 def test_report_endpoints_require_authentication(tmp_path):
@@ -28,6 +33,9 @@ def test_same_role_users_cannot_read_or_preview_each_others_reports(tmp_path):
     app.dependency_overrides[require_authenticated_or_api_key] = lambda: report_principal(
         "other-analyst"
     )
+    app.dependency_overrides[get_authorization_context_or_api_key] = report_authorization
+    app.dependency_overrides[require_report_read] = report_authorization
+    app.dependency_overrides[require_report_export] = report_authorization
 
     with TestClient(app) as client:
         detail = client.get(f"/api/reports/{snapshot.report_id}")
@@ -51,6 +59,9 @@ def test_owner_and_admin_can_preview_and_preview_is_audited(tmp_path):
     app = create_app()
     app.dependency_overrides[get_container] = lambda: container
     app.dependency_overrides[require_authenticated_or_api_key] = report_principal
+    app.dependency_overrides[get_authorization_context_or_api_key] = report_authorization
+    app.dependency_overrides[require_report_read] = report_authorization
+    app.dependency_overrides[require_report_export] = report_authorization
 
     with TestClient(app) as client:
         owner = client.get(f"/api/reports/{snapshot.report_id}/preview")
@@ -90,6 +101,9 @@ def test_unreliable_historical_creator_is_admin_only(tmp_path):
     app = create_app()
     app.dependency_overrides[get_container] = lambda: container
     app.dependency_overrides[require_authenticated_or_api_key] = report_principal
+    app.dependency_overrides[get_authorization_context_or_api_key] = report_authorization
+    app.dependency_overrides[require_report_read] = report_authorization
+    app.dependency_overrides[require_report_export] = report_authorization
     with TestClient(app) as client:
         non_admin = client.get(f"/api/reports/{snapshot.report_id}")
         app.dependency_overrides[require_authenticated_or_api_key] = lambda: report_principal(

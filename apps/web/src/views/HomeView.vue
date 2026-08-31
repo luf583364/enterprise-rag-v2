@@ -29,6 +29,13 @@ const router = useRouter();
 const auth = useAuthStore();
 const sessions = useSessionsStore();
 const quickQuestion = ref("");
+const exampleQuestions = [
+  "上季度销售趋势如何？",
+  "各地区客户增长情况对比",
+  "近 7 天系统告警汇总",
+  "产品文档更新了哪些内容？",
+  "主要客户合同到期提醒",
+];
 
 // 系统概览 KPIs are driven by the real /api/admin/overview payload; the static
 // list below is the graceful fallback when the endpoint is unreachable (no API
@@ -76,9 +83,14 @@ const featureCards = computed(() =>
       icon: Activity,
       tone: "purple",
       to: "/admin/overview",
-      requiresAdmin: true,
+      requiredCapability: "system.runtime.read" as const,
     },
-  ].filter((card) => !card.requiresAdmin || auth.isAdmin),
+  ].filter(
+    (card) =>
+      !("requiredCapability" in card) ||
+      card.requiredCapability === undefined ||
+      auth.hasCapability(card.requiredCapability),
+  ),
 );
 
 const fallbackKpis = [
@@ -263,41 +275,64 @@ function openDialogue(question = quickQuestion.value): void {
 <template>
   <section class="home-dashboard">
     <header class="home-topbar">
-      <div />
+      <div class="home-context" aria-label="当前页面">
+        <strong>企业智能工作台</strong>
+        <span>首页</span>
+      </div>
       <div class="top-actions" aria-label="首页工具">
-        <span class="live-source">运行数据</span>
+        <div class="runtime-status" :class="{ 'is-muted': !overview }" aria-live="polite">
+          <span class="runtime-dot" aria-hidden="true" />
+          <span class="runtime-copy">
+            <strong>{{ overview ? "系统运行正常" : "运行数据暂不可用" }}</strong>
+            <small>{{ overview ? "当前账户可访问实时记录" : "可以继续使用智能对话" }}</small>
+          </span>
+        </div>
         <WorkspaceIdentityActions />
       </div>
     </header>
 
     <div class="home-content">
-      <section class="welcome-block">
-        <h1>您好，{{ displayName }} <span aria-hidden="true">👋</span></h1>
-        <p>欢迎使用企业智能知识助手，基于企业知识与大模型能力，助力高效问答与经营分析。</p>
-      </section>
+      <section class="home-query-stage" aria-label="工作台入口">
+        <section class="welcome-block">
+          <span class="welcome-kicker">DHE 企业智能工作台</span>
+          <h1>您好，{{ displayName }} <span aria-hidden="true">👋</span></h1>
+          <p>欢迎使用企业智能知识助手，基于企业知识与大模型能力，助力高效问答与经营分析。</p>
+        </section>
 
-      <form class="ask-panel" aria-label="快速提问" @submit.prevent="openDialogue()">
-        <label class="ask-field">
-          <MessageSquare :size="18" />
-          <textarea
-            v-model="quickQuestion"
-            rows="1"
-            placeholder="输入问题后将在智能对话中处理，例如：查询上季度销售趋势"
-            aria-label="输入问题"
-            @keydown.enter.exact.prevent="openDialogue()"
-          />
-        </label>
-        <div class="ask-footer">
-          <div class="ask-status">
-            <span v-if="overview">统计数据来自当前登录账号可访问的运行记录。</span>
-            <span v-else>运行统计暂不可用；仍可进入智能对话发起问题。</span>
+        <form class="ask-panel" aria-label="快速提问" @submit.prevent="openDialogue()">
+          <label class="ask-field">
+            <MessageSquare :size="18" />
+            <textarea
+              v-model="quickQuestion"
+              rows="1"
+              placeholder="输入问题后将在智能对话中处理，例如：查询上季度销售趋势"
+              aria-label="输入问题"
+              @keydown.enter.exact.prevent="openDialogue()"
+            />
+          </label>
+          <div class="ask-footer">
+            <div class="ask-status">
+              <span v-if="overview">统计数据来自当前登录账号可访问的运行记录。</span>
+              <span v-else>运行统计暂不可用；仍可进入智能对话发起问题。</span>
+            </div>
+            <button class="send-btn" type="submit">
+              <SendHorizontal :size="15" />
+              <span>进入对话</span>
+            </button>
           </div>
-          <button class="send-btn" type="submit">
-            <SendHorizontal :size="15" />
-            <span>进入对话</span>
-          </button>
-        </div>
-      </form>
+          <div class="ask-examples" aria-label="示例问题">
+            <span class="ask-examples-label">试试这样问：</span>
+            <button
+              v-for="question in exampleQuestions"
+              :key="question"
+              type="button"
+              @click="quickQuestion = question"
+            >
+              {{ question }}
+            </button>
+          </div>
+        </form>
+      </section>
 
       <section class="feature-grid" aria-label="核心功能">
         <button
@@ -339,7 +374,10 @@ function openDialogue(question = quickQuestion.value): void {
         </div>
       </section>
 
-      <section class="bottom-grid" :class="{ 'two-column': !auth.isAdmin }">
+      <section
+        class="bottom-grid"
+        :class="{ 'two-column': !auth.hasCapability('system.runtime.read') }"
+      >
         <article class="list-card">
           <div class="section-head compact">
             <h2>最近会话</h2>
@@ -397,7 +435,10 @@ function openDialogue(question = quickQuestion.value): void {
           </button>
         </article>
 
-        <article v-if="auth.isAdmin" class="list-card status-card">
+        <article
+          v-if="auth.hasCapability('system.runtime.read')"
+          class="list-card status-card"
+        >
           <div class="section-head compact">
             <h2>系统状态 / 待处理事项</h2>
             <button class="text-link" type="button" @click="navigateTo('/admin/overview')">
@@ -430,15 +471,15 @@ function openDialogue(question = quickQuestion.value): void {
 
 <style scoped>
 .home-dashboard {
-  --dashboard-bg: #f7f5ef;
-  --dashboard-surface: #fffefa;
+  --dashboard-bg: #f4f1e9;
+  --dashboard-surface: rgba(255, 254, 250, 0.92);
   --dashboard-text-primary: #20231f;
   --dashboard-text-secondary: #6f746d;
   --dashboard-text-muted: #9b9a92;
   --dashboard-border: #ebe6dd;
   --dashboard-border-strong: #e1ddd3;
-  --dashboard-shadow: 0 4px 18px rgba(36, 35, 31, 0.035);
-  --dashboard-shadow-card: 0 8px 24px rgba(36, 35, 31, 0.055);
+  --dashboard-shadow: 0 8px 22px rgba(36, 35, 31, 0.04);
+  --dashboard-shadow-card: 0 14px 34px rgba(36, 35, 31, 0.055);
   --dashboard-primary: #2f6d55;
   --dashboard-success: #2f8d63;
   --dashboard-warning: #d67c2f;
@@ -446,20 +487,156 @@ function openDialogue(question = quickQuestion.value): void {
   --dashboard-info: #587dc7;
   --dashboard-purple: #7f69d8;
 
-  min-height: 100vh;
-  background: var(--dashboard-bg);
+  min-height: 100%;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background: transparent;
   color: var(--dashboard-text-primary);
   font-family: var(--font-sans);
 }
 
+.home-background {
+  display: none;
+}
+
+.home-background::before {
+  content: "";
+  position: absolute;
+  inset: -20%;
+  background:
+    radial-gradient(circle at 16% 34%, rgba(119, 171, 143, 0.25), transparent 28%),
+    radial-gradient(circle at 78% 8%, rgba(216, 204, 174, 0.18), transparent 24%),
+    radial-gradient(circle at 58% 88%, rgba(170, 199, 183, 0.14), transparent 30%);
+  filter: blur(24px);
+  animation: home-ambient-drift 22s ease-in-out infinite alternate;
+}
+
+.home-background::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(rgba(47, 109, 85, 0.026) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(47, 109, 85, 0.026) 1px, transparent 1px),
+    linear-gradient(115deg, rgba(255, 255, 252, 0.05), transparent 40%),
+    radial-gradient(circle at 48% 48%, transparent 0 42%, rgba(247, 243, 233, 0.24) 92%);
+  background-size: 92px 92px, 92px 92px, auto, auto;
+}
+
+.home-halo {
+  position: absolute;
+  border: 1px solid rgba(47, 109, 85, 0.14);
+  border-radius: 50%;
+  box-shadow: 0 0 0 22px rgba(47, 109, 85, 0.025), 0 0 54px rgba(47, 109, 85, 0.08);
+  opacity: 0.34;
+  animation: home-halo-breathe 18s ease-in-out infinite alternate;
+}
+
+.home-halo-left {
+  top: -25%;
+  left: -19%;
+  width: min(46vw, 680px);
+  aspect-ratio: 1;
+}
+
+.home-halo-right {
+  right: -15%;
+  bottom: -28%;
+  width: min(38vw, 560px);
+  aspect-ratio: 1;
+  animation-delay: -7s;
+}
+
+.home-contours {
+  position: absolute;
+  inset: 0;
+  opacity: 0.62;
+}
+
+.home-contour {
+  position: absolute;
+  display: block;
+  width: 78vw;
+  height: 25vw;
+  border: 1px solid rgba(47, 109, 85, 0.18);
+  border-radius: 50%;
+  transform: rotate(-12deg);
+  animation: home-contour-drift 24s ease-in-out infinite alternate;
+}
+
+.home-contour-top {
+  top: -18vw;
+  right: -16vw;
+}
+
+.home-contour-bottom {
+  bottom: -18vw;
+  left: -22vw;
+  opacity: 0.7;
+  animation-delay: -11s;
+}
+
+.home-node {
+  position: absolute;
+  display: block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: rgba(47, 109, 85, 0.45);
+  box-shadow: 0 0 0 5px rgba(47, 109, 85, 0.06), 0 0 20px rgba(47, 109, 85, 0.16);
+  animation: home-node-pulse 6s ease-in-out infinite;
+}
+
+.home-node-one {
+  top: 16%;
+  left: 28%;
+}
+
+.home-node-two {
+  top: 28%;
+  right: 24%;
+  animation-delay: -2.3s;
+}
+
+.home-node-three {
+  bottom: 18%;
+  left: 11%;
+  animation-delay: -4.5s;
+}
+
 .home-topbar {
+  position: relative;
+  z-index: 1;
   display: flex;
   align-items: center;
   justify-content: space-between;
   height: 60px;
   border-bottom: 1px solid var(--dashboard-border);
-  background: rgba(255, 253, 248, 0.9);
+  background: rgba(255, 253, 248, 0.72);
+  backdrop-filter: blur(10px);
   padding: 0 28px;
+}
+
+.home-context {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  min-width: 0;
+}
+
+.home-context strong {
+  overflow: hidden;
+  color: var(--dashboard-text-primary);
+  font-size: 13px;
+  font-weight: 750;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.home-context span {
+  color: var(--dashboard-text-muted);
+  font-size: 12px;
 }
 
 .top-actions {
@@ -468,32 +645,97 @@ function openDialogue(question = quickQuestion.value): void {
   gap: 16px;
 }
 
-.live-source {
-  color: var(--dashboard-primary);
+.runtime-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 154px;
+  color: var(--dashboard-text-secondary);
+}
+
+.runtime-dot {
+  width: 7px;
+  height: 7px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--dashboard-success);
+  box-shadow: 0 0 0 4px rgba(47, 141, 99, 0.1);
+}
+
+.runtime-copy {
+  display: grid;
+  gap: 1px;
+}
+
+.runtime-copy strong {
+  color: var(--dashboard-text-primary);
   font-size: 12px;
   font-weight: 750;
+  line-height: 1.25;
+}
+
+.runtime-copy small {
+  color: var(--dashboard-text-muted);
+  font-size: 10px;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+
+.runtime-status.is-muted .runtime-dot {
+  background: #a8aaa3;
+  box-shadow: 0 0 0 4px rgba(168, 170, 163, 0.12);
+}
+
+.runtime-status.is-muted .runtime-copy strong {
+  color: var(--dashboard-text-secondary);
 }
 
 .home-content {
+  position: relative;
+  z-index: 1;
   box-sizing: border-box;
   width: 100%;
+  max-width: var(--workspace-content-max, 1440px);
   display: grid;
   grid-template-rows: auto;
-  gap: 14px;
-  margin: 0;
-  padding: var(--workspace-pad-y) var(--workspace-pad-x) 56px;
+  gap: 16px;
+  margin: 0 auto;
+  padding: clamp(18px, 1.7vw, 28px) var(--workspace-pad-x) 48px;
+}
+
+.home-topbar {
+  display: none;
+}
+
+.home-query-stage {
+  display: grid;
+  grid-template-columns: 1fr;
+  align-items: stretch;
+  gap: 12px;
+  padding: 0;
 }
 
 .welcome-block {
   display: grid;
-  gap: 6px;
+  align-content: center;
+  gap: 8px;
   margin-bottom: 0;
+  padding: 2px;
+}
+
+.welcome-kicker {
+  color: var(--dashboard-primary);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
 }
 
 .welcome-block h1 {
   margin: 0;
   color: var(--dashboard-text-primary);
-  font-size: 30px;
+  font-family: "Songti SC", "STSong", serif;
+  font-size: clamp(25px, 2vw, 31px);
   line-height: 1.2;
   font-weight: 800;
   letter-spacing: 0;
@@ -516,10 +758,11 @@ function openDialogue(question = quickQuestion.value): void {
 }
 
 .ask-panel {
-  min-height: 105px;
-  border-radius: 13px;
-  padding: 15px 18px;
+  min-height: 92px;
+  border-radius: 7px;
+  padding: 11px 14px 10px;
   margin-bottom: 0;
+  box-shadow: 0 12px 30px rgba(36, 35, 31, 0.055);
 }
 
 .ask-field {
@@ -588,21 +831,62 @@ function openDialogue(question = quickQuestion.value): void {
   line-height: 1.5;
 }
 
+.ask-examples {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid rgba(225, 221, 211, 0.78);
+}
+
+.ask-examples-label {
+  color: var(--dashboard-primary);
+  font-size: 12px;
+  font-weight: 750;
+  white-space: nowrap;
+}
+
+.ask-examples button {
+  border: 1px solid rgba(225, 221, 211, 0.95);
+  border-radius: 999px;
+  background: rgba(255, 254, 250, 0.56);
+  color: var(--dashboard-text-secondary);
+  padding: 6px 11px;
+  font-size: 12px;
+  line-height: 1;
+  transition:
+    border-color 0.2s ease,
+    background-color 0.2s ease,
+    color 0.2s ease,
+    transform 0.2s ease;
+}
+
+.ask-examples button:hover,
+.ask-examples button:focus-visible {
+  border-color: rgba(47, 109, 85, 0.34);
+  background: #fffefa;
+  color: var(--dashboard-primary);
+  transform: translateY(-1px);
+  outline: none;
+}
+
 .feature-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-  gap: 18px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
   margin-bottom: 0;
 }
 
 .feature-card {
   position: relative;
   display: grid;
-  grid-template-columns: 58px 1fr;
-  gap: 14px;
-  min-height: 149px;
-  border-radius: 13px;
-  padding: 24px 42px 22px 20px;
+  grid-template-columns: 38px 1fr;
+  gap: 12px;
+  min-height: 98px;
+  border-radius: 7px;
+  padding: 14px 36px 14px 14px;
   text-align: left;
   overflow: hidden;
   transition:
@@ -625,10 +909,10 @@ function openDialogue(question = quickQuestion.value): void {
 
 .feature-card:hover,
 .feature-card:focus-visible {
-  transform: translateY(-6px);
-  border-color: rgba(47, 118, 109, 0.42);
+  transform: translateY(-2px);
+  border-color: rgba(47, 118, 109, 0.3);
   background: #fffefa;
-  box-shadow: 0 18px 40px rgba(36, 35, 31, 0.13);
+  box-shadow: 0 10px 24px rgba(36, 35, 31, 0.075);
   outline: none;
 }
 
@@ -638,16 +922,16 @@ function openDialogue(question = quickQuestion.value): void {
 }
 
 .feature-card:active {
-  transform: translateY(-2px);
-  box-shadow: 0 10px 22px rgba(36, 35, 31, 0.1);
+  transform: translateY(0);
+  box-shadow: 0 6px 16px rgba(36, 35, 31, 0.07);
 }
 
 .feature-icon {
   display: grid;
   place-items: center;
-  width: 52px;
-  height: 52px;
-  border-radius: 9999px;
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
   transition:
     transform 0.2s ease,
     box-shadow 0.2s ease,
@@ -656,20 +940,20 @@ function openDialogue(question = quickQuestion.value): void {
 
 .feature-card:hover .feature-icon,
 .feature-card:focus-visible .feature-icon {
-  transform: scale(1.08);
-  box-shadow: 0 10px 24px rgba(36, 35, 31, 0.12);
+  transform: translateY(-1px);
+  box-shadow: 0 6px 14px rgba(36, 35, 31, 0.08);
 }
 
 .feature-copy {
   display: grid;
   align-content: center;
-  gap: 7px;
+  gap: 5px;
   min-width: 0;
 }
 
 .feature-copy strong {
   color: var(--dashboard-text-primary);
-  font-size: 17px;
+  font-size: 16px;
   font-weight: 800;
   line-height: 1.35;
 }
@@ -677,18 +961,18 @@ function openDialogue(question = quickQuestion.value): void {
 .feature-copy span {
   white-space: pre-line;
   color: var(--dashboard-text-secondary);
-  font-size: 13px;
-  line-height: 1.65;
+  font-size: 12px;
+  line-height: 1.58;
 }
 
 .card-arrow {
   position: absolute;
-  right: 20px;
-  bottom: 18px;
+  right: 12px;
+  bottom: 12px;
   display: grid;
   place-items: center;
-  width: 28px;
-  height: 28px;
+  width: 24px;
+  height: 24px;
   border: 1px solid #d6d9d3;
   border-radius: 9999px;
   color: #6e736d;
@@ -732,13 +1016,18 @@ function openDialogue(question = quickQuestion.value): void {
   color: var(--dashboard-purple);
 }
 
+.feature-card .feature-icon {
+  background: #e7f1ec;
+  color: var(--dashboard-primary);
+}
+
 .kpi-card.tone-red .kpi-icon {
   background: #fae6e8;
   color: var(--dashboard-danger);
 }
 
 .system-card {
-  border-radius: 13px;
+  border-radius: 7px;
   padding: 12px 16px;
   margin-bottom: 0;
 }
@@ -787,13 +1076,13 @@ function openDialogue(question = quickQuestion.value): void {
 .kpi-card {
   display: flex;
   align-items: center;
-  gap: 16px;
+  gap: 12px;
   min-height: 0;
-  height: 90px;
+  height: 84px;
   border: 1px solid var(--dashboard-border-strong);
-  border-radius: 12px;
+  border-radius: 7px;
   background: var(--dashboard-surface);
-  padding: 10px 22px;
+  padding: 10px 16px;
   transition:
     transform 0.2s ease,
     box-shadow 0.2s ease,
@@ -803,19 +1092,19 @@ function openDialogue(question = quickQuestion.value): void {
 
 .kpi-card:hover,
 .kpi-card:focus-within {
-  transform: translateY(-4px);
-  border-color: rgba(47, 118, 109, 0.35);
+  transform: translateY(-2px);
+  border-color: rgba(47, 118, 109, 0.28);
   background: #fffefa;
-  box-shadow: 0 14px 30px rgba(36, 35, 31, 0.11);
+  box-shadow: 0 9px 20px rgba(36, 35, 31, 0.07);
 }
 
 .kpi-icon {
   display: grid;
   flex: none;
   place-items: center;
-  width: 42px;
-  height: 42px;
-  border-radius: 9999px;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
   transition:
     transform 0.2s ease,
     box-shadow 0.2s ease;
@@ -823,8 +1112,8 @@ function openDialogue(question = quickQuestion.value): void {
 
 .kpi-card:hover .kpi-icon,
 .kpi-card:focus-within .kpi-icon {
-  transform: scale(1.1);
-  box-shadow: 0 8px 18px rgba(36, 35, 31, 0.1);
+  transform: translateY(-1px);
+  box-shadow: 0 5px 12px rgba(36, 35, 31, 0.07);
 }
 
 .kpi-card div {
@@ -839,7 +1128,7 @@ function openDialogue(question = quickQuestion.value): void {
 
 .kpi-card strong {
   color: var(--dashboard-text-primary);
-  font-size: 23px;
+  font-size: 22px;
   line-height: 1.15;
   font-weight: 800;
 }
@@ -876,7 +1165,7 @@ function openDialogue(question = quickQuestion.value): void {
 
 .list-card {
   min-height: 0;
-  border-radius: 13px;
+  border-radius: 7px;
   overflow: hidden;
 }
 
@@ -1040,6 +1329,60 @@ function openDialogue(question = quickQuestion.value): void {
   color: #9ba09a;
 }
 
+@keyframes home-ambient-drift {
+  from {
+    transform: translate3d(-1%, -1%, 0) scale(1);
+  }
+  to {
+    transform: translate3d(3%, 2%, 0) scale(1.05);
+  }
+}
+
+@keyframes home-halo-breathe {
+  from {
+    transform: scale(0.98) rotate(-5deg);
+    opacity: 0.24;
+  }
+  to {
+    transform: scale(1.04) rotate(4deg);
+    opacity: 0.46;
+  }
+}
+
+@keyframes home-contour-drift {
+  from {
+    transform: translate3d(-1%, 1%, 0) rotate(-12deg) scale(0.98);
+  }
+  to {
+    transform: translate3d(2%, -1%, 0) rotate(-9deg) scale(1.03);
+  }
+}
+
+@keyframes home-node-pulse {
+  0%,
+  100% {
+    opacity: 0.28;
+    transform: scale(0.76);
+  }
+  50% {
+    opacity: 0.86;
+    transform: scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .home-background::before,
+  .home-halo,
+  .home-contour,
+  .home-node {
+    animation: none;
+  }
+
+  .home-background::before {
+    transform: none;
+  }
+}
+
 @media (max-width: 1439px) {
   .home-content {
     width: 100%;
@@ -1057,6 +1400,11 @@ function openDialogue(question = quickQuestion.value): void {
 }
 
 @media (max-width: 900px) {
+  .home-query-stage {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+
   .home-content {
     width: calc(100vw - 64px - 32px);
   }
@@ -1069,6 +1417,19 @@ function openDialogue(question = quickQuestion.value): void {
   .feature-grid,
   .kpi-grid {
     grid-template-columns: 1fr;
+  }
+
+  .home-contour {
+    width: 130vw;
+    height: 48vw;
+  }
+
+  .home-halo-left {
+    left: -52%;
+  }
+
+  .home-halo-right {
+    right: -48%;
   }
 }
 </style>

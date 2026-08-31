@@ -179,7 +179,14 @@ async function load(): Promise<void> {
             角色由代码强制（内置三角色），此处为只读投影；受管查询目录的变更走配置评审。
           </div>
           <div class="table-wrap">
-            <table v-if="roleMatrix.length">
+            <table v-if="roleMatrix.length" class="matrix-table">
+              <colgroup>
+                <col class="query-column">
+                <col class="datasource-column">
+                <col class="filter-column">
+                <col class="field-column">
+                <col class="field-column">
+              </colgroup>
               <thead>
                 <tr>
                   <th>受管查询</th><th>数据源</th><th>行级过滤</th><th>字段限制</th><th>脱敏字段</th>
@@ -193,16 +200,23 @@ async function load(): Promise<void> {
                     <code v-if="row.rowFilter">{{ row.rowFilter }}</code>
                     <span v-else class="mark allow">✓ 无限制</span>
                   </td>
-                  <td>
-                    <span v-if="row.restrictedFields.length" class="mark partial">
-                      仅 {{ row.restrictedFields.join("、") }}
-                    </span>
+                  <td class="field-cell">
+                    <div v-if="row.restrictedFields.length" class="restricted-field-list">
+                      <span class="field-prefix">仅</span>
+                      <ul class="field-list" aria-label="受限字段">
+                        <li v-for="field in row.restrictedFields" :key="field" class="field-chip">
+                          {{ field }}
+                        </li>
+                      </ul>
+                    </div>
                     <span v-else class="mark allow">✓ 全部字段</span>
                   </td>
-                  <td>
-                    <span v-if="row.maskedFields.length" class="mark partial">
-                      {{ row.maskedFields.join("、") }}
-                    </span>
+                  <td class="field-cell">
+                    <ul v-if="row.maskedFields.length" class="field-list" aria-label="脱敏字段">
+                      <li v-for="field in row.maskedFields" :key="field" class="field-chip">
+                        {{ field }}
+                      </li>
+                    </ul>
                     <span v-else>-</span>
                   </td>
                 </tr>
@@ -234,14 +248,26 @@ async function load(): Promise<void> {
           <p v-else class="empty-hint">受管查询目录当前未启用行过滤策略。</p>
         </article>
 
-        <article class="panel">
+        <article class="panel mask-policy-card">
           <header><h3>字段脱敏策略</h3></header>
-          <table v-if="maskedFields.length">
+          <table v-if="maskedFields.length" class="mask-policy-table">
+            <caption class="sr-only">字段脱敏策略明细</caption>
+            <colgroup>
+              <col class="mask-field-column">
+              <col class="mask-state-column">
+              <col class="mask-query-column">
+            </colgroup>
             <tbody>
               <tr v-for="item in maskedFields" :key="`${item.queryId}-${item.field}`">
-                <td>{{ item.field }}</td>
-                <td>结果脱敏</td>
-                <td>{{ item.queryId }}</td>
+                <td class="mask-field-cell">
+                  <code class="mask-field-name" :title="item.field">{{ item.field }}</code>
+                </td>
+                <td class="mask-state-cell">
+                  <span class="mask-state">结果脱敏</span>
+                </td>
+                <td class="mask-query-cell">
+                  <code class="mask-query-name" :title="item.queryId">{{ item.queryId }}</code>
+                </td>
               </tr>
             </tbody>
           </table>
@@ -318,7 +344,17 @@ input, select {
 h3 { margin: 0; font-size: 16px; }
 .matrix-panel p { margin: 6px 0 0; color: var(--console-text-secondary); }
 .legend { display: flex; justify-content: flex-end; gap: 18px; margin: 12px 0; color: var(--console-text-secondary); }
-.ok, .mid, .no, .mark { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; font-weight: 800; }
+.mark {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  font-weight: 800;
+  line-height: 1.35;
+  white-space: normal;
+}
+.ok, .mid, .no { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; font-weight: 800; }
 .ok, .allow { background: var(--console-success-soft); color: var(--console-success); }
 .mid, .partial { background: var(--console-neutral-soft); color: var(--console-neutral); }
 .no, .deny { background: var(--console-danger-soft); color: var(--console-danger); }
@@ -327,7 +363,106 @@ table { width: 100%; border-collapse: collapse; font-size: 13px; }
 th, td { padding: 12px; border-bottom: 1px solid var(--console-border); text-align: center; white-space: nowrap; }
 th:first-child, td:first-child { text-align: left; font-weight: 700; }
 thead { background: #faf8f2; }
+.matrix-table { table-layout: fixed; min-width: 760px; }
+.matrix-table .query-column { width: 24%; }
+.matrix-table .datasource-column { width: 14%; }
+.matrix-table .filter-column { width: 18%; }
+.matrix-table .field-column { width: 22%; }
+.matrix-table th, .matrix-table td {
+  height: 48px;
+  vertical-align: middle;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.matrix-table code { white-space: normal; overflow-wrap: anywhere; }
+.matrix-table .field-cell { text-align: center; }
+.restricted-field-list { display: flex; align-items: center; justify-content: center; gap: 6px; }
+.field-prefix { flex: 0 0 auto; color: var(--console-text-secondary); font-weight: 700; }
+.field-list {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.field-chip {
+  max-width: 100%;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: var(--console-neutral-soft);
+  color: var(--console-text-secondary);
+  font-weight: 750;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
 .policy-cards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--console-section-gap); }
+.mask-policy-card header {
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--console-border);
+}
+.mask-policy-card h3 {
+  color: var(--console-text-primary);
+  font-size: 15px;
+  font-weight: 760;
+  letter-spacing: 0.01em;
+}
+.mask-policy-table {
+  table-layout: fixed;
+  margin-top: 2px;
+}
+.mask-policy-table .mask-field-column { width: 36%; }
+.mask-policy-table .mask-state-column { width: 22%; }
+.mask-policy-table .mask-query-column { width: 42%; }
+.mask-policy-table td,
+.mask-policy-table td:first-child {
+  padding: 12px 8px;
+  text-align: left;
+  vertical-align: middle;
+  white-space: normal;
+  font-weight: 400;
+}
+.mask-policy-table tbody tr:last-child td { border-bottom: 0; }
+.mask-field-name,
+.mask-query-name {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mask-field-name {
+  color: var(--console-text-primary);
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  font-weight: 680;
+  line-height: 1.45;
+  letter-spacing: 0;
+}
+.mask-state {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  padding: 3px 6px;
+  border: 1px solid rgba(47, 109, 85, 0.14);
+  border-radius: 999px;
+  background: var(--console-primary-soft);
+  color: var(--console-primary);
+  font-size: 11px;
+  font-weight: 650;
+  line-height: 1.35;
+  white-space: nowrap;
+}
+.mask-query-name {
+  color: var(--console-text-secondary);
+  font-family: var(--font-sans);
+  font-size: 10.5px;
+  font-weight: 500;
+  line-height: 1.5;
+  letter-spacing: -0.012em;
+}
 .tag-row { display: flex; align-items: center; gap: 8px; padding: 10px; border: 1px solid var(--console-border); border-radius: 8px; background: #fffefa; }
 pre { margin: 12px 0; padding: 12px; border-radius: 8px; background: #f8f5ed; color: var(--console-text-secondary); white-space: pre-wrap; }
 .policy-cards p { color: var(--console-text-secondary); }

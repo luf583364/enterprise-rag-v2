@@ -7,7 +7,8 @@ from pathlib import Path
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 
-from app.api.auth import require_authenticated
+from app.api.auth import require_session_capability
+from app.application.effective_capability_service import AuthorizationContext
 from app.application.department_membership_service import (
     DepartmentAdministrationForbidden,
     DepartmentMembershipService,
@@ -23,14 +24,16 @@ from app.domain.identity.departments import (
     DepartmentUnavailableError,
     UserNotFoundError,
 )
-from app.domain.identity.models import IdentityPrincipal
 from app.infrastructure.persistence.db import init_db, make_engine, make_session_factory
 from app.infrastructure.persistence.department_membership_store import DepartmentMembershipStore
 from app.schemas.departments import (
+    CreateMembershipRequest,
     CreateDepartmentRequest,
     DepartmentResponse,
+    MembershipWithDepartmentResponse,
     PrimaryDepartmentAssignmentResponse,
     SetPrimaryDepartmentRequest,
+    UpdateMembershipRequest,
     UpdateDepartmentRequest,
 )
 
@@ -57,13 +60,13 @@ def _department_membership_service(database_url: str) -> DepartmentMembershipSer
 @router.get("/departments", response_model=list[DepartmentResponse])
 def list_departments(
     department_status: DepartmentStatus | None = Query(default=None, alias="status"),
-    principal: IdentityPrincipal = Depends(require_authenticated),
+    actor: AuthorizationContext = Depends(require_session_capability("identity.department.read")),
     service: DepartmentMembershipService = Depends(get_department_membership_service),
 ) -> list[DepartmentResponse]:
     try:
         return [
             DepartmentResponse.from_domain(item)
-            for item in service.list_departments(actor=principal, status=department_status)
+            for item in service.list_departments(actor=actor, status=department_status)
         ]
     except DepartmentAdministrationForbidden:
         raise _admin_required() from None
@@ -76,12 +79,12 @@ def list_departments(
 )
 def create_department(
     payload: CreateDepartmentRequest,
-    principal: IdentityPrincipal = Depends(require_authenticated),
+    actor: AuthorizationContext = Depends(require_session_capability("identity.department.manage")),
     service: DepartmentMembershipService = Depends(get_department_membership_service),
 ) -> DepartmentResponse:
     try:
         return DepartmentResponse.from_domain(
-            service.create_department(actor=principal, **payload.model_dump())
+            service.create_department(actor=actor, **payload.model_dump())
         )
     except DepartmentAdministrationForbidden:
         raise _admin_required() from None
@@ -93,15 +96,16 @@ def create_department(
 def update_department(
     department_id: str,
     payload: UpdateDepartmentRequest,
-    principal: IdentityPrincipal = Depends(require_authenticated),
+    actor: AuthorizationContext = Depends(require_session_capability("identity.department.manage")),
     service: DepartmentMembershipService = Depends(get_department_membership_service),
 ) -> DepartmentResponse:
     try:
         return DepartmentResponse.from_domain(
             service.update_department(
                 department_id,
-                actor=principal,
+                actor=actor,
                 **payload.model_dump(exclude_unset=True),
+                set_parent="parent_id" in payload.model_fields_set,
             )
         )
     except DepartmentAdministrationForbidden:
@@ -117,13 +121,13 @@ def update_department(
 def set_primary_department(
     user_id: str,
     payload: SetPrimaryDepartmentRequest,
-    principal: IdentityPrincipal = Depends(require_authenticated),
+    actor: AuthorizationContext = Depends(require_session_capability("identity.department.assign")),
     service: DepartmentMembershipService = Depends(get_department_membership_service),
 ) -> PrimaryDepartmentAssignmentResponse:
     try:
         return PrimaryDepartmentAssignmentResponse.from_domain(
             service.set_primary_department(
-                actor=principal,
+                actor=actor,
                 user_id=user_id,
                 department_id=payload.department_id,
             )
@@ -140,13 +144,102 @@ def set_primary_department(
 )
 def clear_primary_department(
     user_id: str,
-    principal: IdentityPrincipal = Depends(require_authenticated),
+    actor: AuthorizationContext = Depends(require_session_capability("identity.department.assign")),
     service: DepartmentMembershipService = Depends(get_department_membership_service),
 ) -> PrimaryDepartmentAssignmentResponse:
     try:
         return PrimaryDepartmentAssignmentResponse.from_domain(
-            service.clear_primary_department(actor=principal, user_id=user_id)
+            service.clear_primary_department(actor=actor, user_id=user_id)
         )
+    except DepartmentAdministrationForbidden:
+        raise _admin_required() from None
+    except (DepartmentIdentityError, ValueError) as exc:
+        raise _department_error(exc) from None
+
+
+@router.get(
+    "/users/{user_id}/memberships",
+    response_model=list[MembershipWithDepartmentResponse],
+)
+def list_user_memberships(
+    user_id: str,
+    actor: AuthorizationContext = Depends(require_session_capability("identity.department.read")),
+    service: DepartmentMembershipService = Depends(get_department_membership_service),
+) -> list[MembershipWithDepartmentResponse]:
+    try:
+        references = {
+            department.department_id: department
+            for department in service.list_departments(actor=actor)
+        }
+        return [
+            MembershipWithDepartmentResponse.from_domain(membership, references[membership.department_id])
+            for membership in service.list_memberships(actor=actor, user_id=user_id)
+            if membership.department_id in references
+        ]
+    except DepartmentAdministrationForbidden:
+        raise _admin_required() from None
+    except (DepartmentIdentityError, ValueError) as exc:
+        raise _department_error(exc) from None
+
+
+@router.post(
+    "/users/{user_id}/memberships",
+    response_model=MembershipWithDepartmentResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+def create_user_membership(
+    user_id: str,
+    payload: CreateMembershipRequest,
+    actor: AuthorizationContext = Depends(require_session_capability("identity.department.assign")),
+    service: DepartmentMembershipService = Depends(get_department_membership_service),
+) -> MembershipWithDepartmentResponse:
+    try:
+        membership = service.assign_membership(
+            actor=actor,
+            user_id=user_id,
+            **payload.model_dump(),
+        )
+        department = next(
+            item
+            for item in service.list_departments(actor=actor)
+            if item.department_id == membership.department_id
+        )
+        return MembershipWithDepartmentResponse.from_domain(membership, department)
+    except DepartmentAdministrationForbidden:
+        raise _admin_required() from None
+    except (DepartmentIdentityError, ValueError) as exc:
+        raise _department_error(exc) from None
+
+
+@router.patch(
+    "/users/{user_id}/memberships/{membership_id}",
+    response_model=MembershipWithDepartmentResponse,
+)
+def update_user_membership(
+    user_id: str,
+    membership_id: str,
+    payload: UpdateMembershipRequest,
+    actor: AuthorizationContext = Depends(require_session_capability("identity.department.assign")),
+    service: DepartmentMembershipService = Depends(get_department_membership_service),
+) -> MembershipWithDepartmentResponse:
+    try:
+        membership = service.update_membership(
+            membership_id,
+            actor=actor,
+            **payload.model_dump(exclude_unset=True),
+            valid_from_set="valid_from" in payload.model_fields_set,
+            valid_until_set="valid_until" in payload.model_fields_set,
+        )
+        if membership.user_id != user_id:
+            raise DepartmentNotFoundError()
+        department = next(
+            item
+            for item in service.list_departments(actor=actor)
+            if item.department_id == membership.department_id
+        )
+        return MembershipWithDepartmentResponse.from_domain(membership, department)
+    except StopIteration:
+        raise HTTPException(status_code=409, detail="membership_department_unavailable") from None
     except DepartmentAdministrationForbidden:
         raise _admin_required() from None
     except (DepartmentIdentityError, ValueError) as exc:

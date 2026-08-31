@@ -28,12 +28,14 @@ from fastapi import (
 )
 
 from app.api import upload_security
-from app.api.auth import optional_authenticated_or_api_key
+from app.api.auth import get_identity_service, optional_authenticated_or_api_key
+from app.application.effective_capability_service import AuthorizationContext
+from app.application.identity_service import IdentityService
 from app.api.upload_security import UploadRejected, UploadValidation
 from app.application.container import Container, get_container
 from app.core.config import get_settings
 from app.core.flags import require_flag
-from app.domain.identity.models import IdentityPrincipal, UserRole
+from app.domain.identity.models import IdentityPrincipal, UserStatus
 from app.domain.ingestion.models import IngestionJob, IngestionStatus, progress_for_status
 from app.domain.knowledge_base.change_jobs import KnowledgeBaseChangeJob
 from app.domain.knowledge_base.errors import KnowledgeBaseChangeError
@@ -85,10 +87,11 @@ async def upload_document(
     idempotency_key: str | None = Header(default=None, alias="Idempotency-Key"),
     container: Container = Depends(get_container),
     principal: IdentityPrincipal | None = Depends(optional_authenticated_or_api_key),
+    identity_service: IdentityService = Depends(get_identity_service),
 ) -> IngestionJob | DocumentWriteResponse:
     release_enabled = _release_pipeline_enabled(container)
     if release_enabled:
-        _authorize_release_kb(container, kb_id, principal)
+        _authorize_release_kb(container, kb_id, principal, identity_service.authorization.resolve)
     elif container.kb_registry.get(kb_id) is None:
         raise HTTPException(status_code=404, detail=f"unknown kb: {kb_id}")
 
@@ -168,9 +171,10 @@ def rename_file(
     idempotency_key: str | None = Header(default=None, alias="Idempotency-Key"),
     container: Container = Depends(get_container),
     principal: IdentityPrincipal | None = Depends(optional_authenticated_or_api_key),
+    identity_service: IdentityService = Depends(get_identity_service),
 ) -> IngestionJob | DocumentWriteResponse:
     if _release_pipeline_enabled(container):
-        _authorize_release_kb(container, kb_id, principal)
+        _authorize_release_kb(container, kb_id, principal, identity_service.authorization.resolve)
         key = _prepare_idempotency_key(idempotency_key)
         response.headers["Idempotency-Key"] = key
         service = _change_service(container, key)
@@ -209,7 +213,9 @@ def rename_file(
     )
     container.jobs[updated.job_id] = updated
     collection = container.ingestion_service.collection_for_kb(kb_id)
-    container.vector_store.update_file_name(collection, file_id, request.file_name)
+    container.vector_store.update_file_name(
+        collection, file_id, request.file_name, kb_id=kb_id
+    )
     return updated
 
 
@@ -229,9 +235,10 @@ async def replace_file(
     idempotency_key: str | None = Header(default=None, alias="Idempotency-Key"),
     container: Container = Depends(get_container),
     principal: IdentityPrincipal | None = Depends(optional_authenticated_or_api_key),
+    identity_service: IdentityService = Depends(get_identity_service),
 ) -> IngestionJob | DocumentWriteResponse:
     if _release_pipeline_enabled(container):
-        _authorize_release_kb(container, kb_id, principal)
+        _authorize_release_kb(container, kb_id, principal, identity_service.authorization.resolve)
         key = _prepare_idempotency_key(idempotency_key)
         response.headers["Idempotency-Key"] = key
         _reject_release_pipeline_metadata(
@@ -378,6 +385,9 @@ def _authorize_release_kb(
     container: Container,
     kb_id: str,
     principal: IdentityPrincipal | None,
+    resolve_authorization: Callable[[IdentityPrincipal], AuthorizationContext],
+    *,
+    required_capability: str = "knowledge.kb.manage",
 ) -> KnowledgeBase:
     authenticated = _require_release_principal(principal)
     try:
@@ -396,7 +406,13 @@ def _authorize_release_kb(
     except Exception:
         raise _change_unavailable(None) from None
 
-    if authenticated.role is UserRole.ADMIN:
+    authorization = resolve_authorization(authenticated)
+    if (
+        authorization.user_status is not UserStatus.ACTIVE
+        or not authorization.has_capability(required_capability)
+    ):
+        raise HTTPException(status_code=403, detail="knowledge base access denied")
+    if authorization.has_capability("system.platform.manage"):
         return knowledge_base
     if (
         knowledge_base.owner_actor_id is None
@@ -728,6 +744,7 @@ def get_job(
     job_id: str,
     container: Container = Depends(get_container),
     principal: IdentityPrincipal | None = Depends(optional_authenticated_or_api_key),
+    identity_service: IdentityService = Depends(get_identity_service),
 ) -> IngestionJob | DocumentWriteResponse:
     release_enabled = _release_pipeline_enabled(container)
     if release_enabled:
@@ -739,10 +756,14 @@ def get_job(
         raise _ambiguous_change_job_scope()
     if job is not None:
         if release_enabled:
-            _authorize_release_kb(container, job.kb_id, principal)
+            _authorize_release_kb(
+                container, job.kb_id, principal, identity_service.authorization.resolve
+            )
         return job
     if change_job is not None:
-        _authorize_release_kb(container, change_job.kb_id, principal)
+        _authorize_release_kb(
+            container, change_job.kb_id, principal, identity_service.authorization.resolve
+        )
         current = _job_by_file(container, change_job.kb_id, change_job.change.document_id)
         return _change_projection(
             change_job,
@@ -760,6 +781,7 @@ def get_job_logs(
     job_id: str,
     container: Container = Depends(get_container),
     principal: IdentityPrincipal | None = Depends(optional_authenticated_or_api_key),
+    identity_service: IdentityService = Depends(get_identity_service),
 ) -> list[dict]:
     """P1-1: per-stage ingest logs for the upload progress UI, oldest→newest.
     404 for an unknown job_id."""
@@ -773,10 +795,14 @@ def get_job_logs(
         raise _ambiguous_change_job_scope()
     if legacy_job is not None:
         if release_enabled:
-            _authorize_release_kb(container, legacy_job.kb_id, principal)
+            _authorize_release_kb(
+                container, legacy_job.kb_id, principal, identity_service.authorization.resolve
+            )
         return container.jobs.read_logs(job_id)
     if change_job is not None:
-        _authorize_release_kb(container, change_job.kb_id, principal)
+        _authorize_release_kb(
+            container, change_job.kb_id, principal, identity_service.authorization.resolve
+        )
         projection = _change_projection(change_job)
         message = "knowledge base change candidate pending activation"
         if projection.status == IngestionStatus.failed:
@@ -848,9 +874,16 @@ def query_table_facts(
     company: str,
     container: Container = Depends(get_container),
     principal: IdentityPrincipal | None = Depends(optional_authenticated_or_api_key),
+    identity_service: IdentityService = Depends(get_identity_service),
 ) -> list[TableFact]:
     if _release_pipeline_enabled(container):
-        _authorize_release_kb(container, kb_id, principal)
+        _authorize_release_kb(
+            container,
+            kb_id,
+            principal,
+            identity_service.authorization.resolve,
+            required_capability="knowledge.query.execute",
+        )
     return [
         fact
         for fact in container.table_fact_repo.query_by_company(kb_id, company)

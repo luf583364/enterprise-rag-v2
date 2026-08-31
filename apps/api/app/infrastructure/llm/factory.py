@@ -153,6 +153,36 @@ def build_knowledge_base_rerank_generator(
     return _build_glm(glm_cfg)
 
 
+def build_knowledge_base_profile_generator(
+    settings: Settings, app_config: AppConfig | None = None
+) -> Generator | None:
+    """Build the bounded JSON-only model for an unapproved profile suggestion."""
+
+    if settings.app_env == "test":
+        return None
+    cfg = (app_config or get_app_config()).llm
+    provider_order = [str(item).lower() for item in cfg.get("provider_order", [])]
+    if "glm" not in provider_order:
+        return None
+    glm_cfg = dict(cfg.get("glm", {}))
+    glm_cfg["model"] = str(
+        glm_cfg.get("knowledge_base_profile_model")
+        or glm_cfg.get("understanding_model")
+        or glm_cfg.get("rewrite_model")
+        or "glm-4-flash"
+    )
+    glm_cfg["timeout_seconds"] = _configured_value(
+        glm_cfg, "knowledge_base_profile_timeout_seconds", 30
+    )
+    glm_cfg["retry_times"] = _configured_value(glm_cfg, "knowledge_base_profile_retry_times", 0)
+    glm_cfg["temperature"] = _configured_value(glm_cfg, "knowledge_base_profile_temperature", 0.0)
+    glm_cfg["max_tokens"] = _configured_value(glm_cfg, "knowledge_base_profile_max_tokens", 1_200)
+    glm_cfg["max_chars"] = _configured_value(glm_cfg, "knowledge_base_profile_max_chars", 24_000)
+    glm_cfg["thinking_type"] = "disabled"
+    glm_cfg["response_format"] = "json_object"
+    return _build_glm(glm_cfg)
+
+
 def build_workspace_intent_fallback(
     settings: Settings, app_config: AppConfig | None = None
 ) -> GeneratorWorkspaceIntentFallback | None:

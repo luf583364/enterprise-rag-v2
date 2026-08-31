@@ -36,10 +36,13 @@ def _monthly_sales_route_plan():
         }
     )
     scope_intent = base.scope.scope_intent.model_copy(
-        update={"time_scope": "2022-06-01/2022-07-31"}
+        update={"time_scope": "2025-01-01/2025-01-31"}
     )
     return base.model_copy(
         update={
+            "query_resolution": base.query_resolution.model_copy(
+                update={"effective_query": "2025年1月销售订单数"}
+            ),
             "goals": (goal,),
             "scope": base.scope.model_copy(update={"scope_intent": scope_intent}),
         }
@@ -57,11 +60,6 @@ def test_v2_sidecar_builds_only_fixed_singleton_monthly_sales_semantics() -> Non
     assert result.directive.goal_refs == (plan.goals[0].goal_id,)
     assert tuple(value.metric_id for value in result.directive.metric_refs) == (
         "sales_order_count",
-        "sales_amount_total",
-        "sales_actual_payable_total",
-        "locked_sales_order_count",
-        "locked_sales_amount_total",
-        "locked_sales_actual_payable_total",
     )
     assert tuple(value.dimension_id for value in result.directive.dimension_refs) == (
         "sales_month",
@@ -248,7 +246,7 @@ def test_route_plan_service_flag_adds_an_adjacent_artifact_without_changing_plan
 
 def test_route_plan_service_explicit_v2_flag_can_emit_ready_sales_sidecar() -> None:
     routed = _proceed()
-    time_scope = "2022-06-01/2022-07-31"
+    time_scope = "2025-01-01/2025-01-31"
     requirement = (
         routed.goals[0]
         .evidence_requirements[0]
@@ -288,7 +286,7 @@ def test_route_plan_service_explicit_v2_flag_can_emit_ready_sales_sidecar() -> N
         pending_enabled=False,
         clock=lambda: NOW,
         analysis_directive_v2_enabled=True,
-    ).plan(packet=_packet("governed query", "request-1"), envelope=_env("request-1"))
+    ).plan(packet=_packet("2025年1月销售订单数", "request-1"), envelope=_env("request-1"))
 
     assert result.analysis_directive is None
     assert result.analysis_directive_decision is None

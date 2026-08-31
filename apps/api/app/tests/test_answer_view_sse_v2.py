@@ -74,9 +74,7 @@ def test_answer_view_event_version_dispatches_v1_and_v2() -> None:
     grid = next(
         block for block in v2_event.view_model.blocks if isinstance(block, MetricGridBlockV2)
     )
-    wire_value = v2_event.model_dump(mode="json")["view_model"]["blocks"][0]["items"][0][
-        "value"
-    ]
+    wire_value = v2_event.model_dump(mode="json")["view_model"]["blocks"][0]["items"][0]["value"]
     assert wire_value == str(grid.items[0].value)
     assert isinstance(wire_value, str)
 

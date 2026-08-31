@@ -145,7 +145,9 @@ class IndexRebuildService:
                 self._jobs[job.job_id] = job
                 per_file[existing.file_id] = result.chunk_count
                 total_chunks += result.chunk_count
-                records = self._vector_store.list_by_file(new_collection, existing.file_id)
+                records = self._vector_store.list_by_file(
+                    new_collection, existing.file_id, kb_id=kb_id
+                )
                 sample_queries.extend(_sample_text(record.text) for record in records[:2])
 
             sample_query_hits = [
@@ -699,7 +701,7 @@ class KnowledgeBaseCandidateIndexBuilder:
             )
             expected_ids = {item.document_id for item in content_version.manifest if item.enabled}
             vector_inspection = self._vector_store.inspect_collection(collection)
-            smoke_ids = self._smoke_documents(collection, expected_ids)
+            smoke_ids = self._smoke_documents(collection, expected_ids, kb_id=kb_id)
             document_artifact = _document_artifact_inspection(
                 kb_id=content_version.kb_id,
                 content_version_id=content_version.content_version_id,
@@ -902,10 +904,14 @@ class KnowledgeBaseCandidateIndexBuilder:
                 )
         return facts
 
-    def _smoke_documents(self, collection: str, expected_ids: set[str]) -> tuple[str, ...]:
+    def _smoke_documents(
+        self, collection: str, expected_ids: set[str], *, kb_id: str
+    ) -> tuple[str, ...]:
         passed: list[str] = []
         for document_id in sorted(expected_ids):
-            records = self._vector_store.list_by_file(collection, document_id)
+            records = self._vector_store.list_by_file(
+                collection, document_id, kb_id=kb_id
+            )
             if not records:
                 raise CandidateIndexBuildError("DOCUMENT_INDEX_MISSING_DOCUMENT")
             query = _sample_text(records[0].text)

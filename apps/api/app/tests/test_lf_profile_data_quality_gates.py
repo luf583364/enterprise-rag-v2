@@ -52,16 +52,12 @@ def _sales_profile(
         _count_observation(
             "conflict_group_count",
             conflict_groups,
-            limitation_code=(
-                "ORDER_HEADER_CONFLICT_EXCLUDED" if conflict_groups else None
-            ),
+            limitation_code=("ORDER_HEADER_CONFLICT_EXCLUDED" if conflict_groups else None),
         ),
         _count_observation(
             "joined_duplicate_row_count",
             duplicate_rows,
-            limitation_code=(
-                "SOURCE_JOIN_DUPLICATE_ROWS_COLLAPSED" if duplicate_rows else None
-            ),
+            limitation_code=("SOURCE_JOIN_DUPLICATE_ROWS_COLLAPSED" if duplicate_rows else None),
         ),
     )
     return SingleSourceDataProfileV1.create(
@@ -98,9 +94,7 @@ def _sales_profile(
         ),
         data_quality=observations,
         limitations=tuple(
-            item["limitation_code"]
-            for item in observations
-            if item["limitation_code"] is not None
+            item["limitation_code"] for item in observations if item["limitation_code"] is not None
         ),
     )
 
@@ -126,9 +120,7 @@ def _logistics_profile(
         _count_observation(
             "joined_duplicate_row_count",
             duplicate_rows,
-            limitation_code=(
-                "SOURCE_JOIN_DUPLICATE_ROWS_COLLAPSED" if duplicate_rows else None
-            ),
+            limitation_code=("SOURCE_JOIN_DUPLICATE_ROWS_COLLAPSED" if duplicate_rows else None),
         ),
         _count_observation(
             "invalid_date_sentinel_count",
@@ -143,9 +135,7 @@ def _logistics_profile(
         _count_observation(
             "order_num_multivalue_cell_count",
             multivalue_count,
-            limitation_code=(
-                "ORDER_NUM_MULTIVALUE_UNRESOLVED" if multivalue_count else None
-            ),
+            limitation_code=("ORDER_NUM_MULTIVALUE_UNRESOLVED" if multivalue_count else None),
         ),
     )
     return SingleSourceDataProfileV1.create(
@@ -155,9 +145,7 @@ def _logistics_profile(
         profile_family=LF_ACCEPTANCE_PROFILE_FAMILY,
         source_system="logistics_lf_2024_2025",
         source_role="logistics",
-        source_binding_version=(
-            LF_LOGISTICS_SHIPMENT_SOURCE_BINDING_TEMPLATE_V2.binding_version
-        ),
+        source_binding_version=(LF_LOGISTICS_SHIPMENT_SOURCE_BINDING_TEMPLATE_V2.binding_version),
         schema_fingerprint="c" * 64,
         content_fingerprint="d" * 64,
         source_observed_at=OBSERVED_AT,
@@ -184,9 +172,7 @@ def _logistics_profile(
         ),
         data_quality=observations,
         limitations=tuple(
-            item["limitation_code"]
-            for item in observations
-            if item["limitation_code"] is not None
+            item["limitation_code"] for item in observations if item["limitation_code"] is not None
         ),
     )
 
@@ -277,8 +263,7 @@ def test_lf_logistics_twelve_joined_rows_fold_without_shipment_conflict() -> Non
     assert gate.grain_gates[2].duplicate_row_count == 0
     assert gate.deduplicated_bridge_pairs == ()
     assert any(
-        item.code == "GRAIN_NOT_OBSERVED" and item.entity_kind == "bridge"
-        for item in gate.findings
+        item.code == "GRAIN_NOT_OBSERVED" and item.entity_kind == "bridge" for item in gate.findings
     )
     gate.require_query_scope(
         data_profile_refs=(profile.to_ref(),),

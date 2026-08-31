@@ -1,7 +1,9 @@
 import type {
+  KnowledgeBaseChangeJob,
   KnowledgeBaseDocumentCatalog,
   KnowledgeBaseLegacyImportPreview,
   KnowledgeBaseLegacyImportResult,
+  KnowledgeBaseProfileSuggestion,
   KnowledgeBasePublishReadiness,
   KnowledgeBasePublishResult,
   PublishKnowledgeBaseRequest,
@@ -22,6 +24,22 @@ async function parseJson<T>(response: Response): Promise<T> {
 }
 
 export const knowledgeBasePublishingApi = {
+  changeJobs: async (
+    apiKey: string,
+    kbId: string,
+    limit = 100,
+  ): Promise<KnowledgeBaseChangeJob[]> => {
+    const boundedLimit = Math.max(1, Math.min(100, Math.trunc(limit) || 100));
+    const response = await fetch(
+      `${PREFIX}/jobs?kb_id=${encodeURIComponent(kbId)}&limit=${boundedLimit}`,
+      {
+        credentials: "include",
+        headers: authHeaders(apiKey),
+      },
+    );
+    return parseJson<KnowledgeBaseChangeJob[]>(response);
+  },
+
   documents: async (apiKey: string, kbId: string): Promise<KnowledgeBaseDocumentCatalog> => {
     const response = await fetch(`${PREFIX}/kb/${encodeURIComponent(kbId)}/documents`, {
       credentials: "include",
@@ -36,6 +54,17 @@ export const knowledgeBasePublishingApi = {
       headers: authHeaders(apiKey),
     });
     return parseJson<KnowledgeBasePublishReadiness>(response);
+  },
+
+  profileSuggestion: async (
+    apiKey: string,
+    kbId: string,
+  ): Promise<KnowledgeBaseProfileSuggestion> => {
+    const response = await fetch(`${PREFIX}/kb/${encodeURIComponent(kbId)}/profile-suggestion`, {
+      credentials: "include",
+      headers: authHeaders(apiKey),
+    });
+    return parseJson<KnowledgeBaseProfileSuggestion>(response);
   },
 
   legacyImportPreview: async (

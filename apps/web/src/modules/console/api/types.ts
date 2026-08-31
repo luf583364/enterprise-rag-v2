@@ -29,6 +29,21 @@ export type {
   SafeArtifactRefV1,
   SafeMetricV1,
 } from "@shared/operation-snapshot";
+export type {
+  AnswerQualityReviewV1,
+  ComparisonAssessment,
+  ComparisonVerdict,
+  EvidencePreviewV1,
+  ExecutionComparisonV1,
+  LinkedBadCaseV1,
+  OperationComparisonRowV1,
+  OperationQuerySummaryV1,
+  OperationReviewV1,
+  QualityCheckId,
+  QualityCheckStatus,
+  QualityCheckV1,
+  QualityVerdict,
+} from "@shared/operation-review";
 export type PageState = "loading" | "ready" | "empty" | "error" | "permission-denied";
 
 export type RunStatus = "completed" | "running" | "failed";
@@ -234,6 +249,107 @@ export interface KnowledgeBaseRuntimeSnapshot {
     attentionDocuments: number;
   };
   knowledgeBases: KnowledgeBaseRuntimeItem[];
+}
+
+// Batch 6 is deliberately a diagnostic projection. These payloads come from
+// the authorization control plane and must never be re-derived in the browser.
+export type AuthorizationDecision = "ALLOW" | "DENY";
+export type AuthorizationRuntimeMode = "legacy" | "shadow" | "enforce";
+export type AccessReviewSeverity = "INFO" | "WARNING" | "HIGH" | "BLOCKER";
+export type AccessReviewCategory =
+  | "SECURITY"
+  | "DATA_GOVERNANCE"
+  | "LEGACY_COMPATIBILITY"
+  | "EXPIRY"
+  | "OPERATIONAL";
+
+export interface AuthorizationExplainRequest {
+  user_id: string;
+  resource_type: "KNOWLEDGE_BASE";
+  resource_id: string;
+  action: "QUERY";
+}
+
+export interface AuthorizationExplainResponse {
+  actor_id: string;
+  resource_type: "KNOWLEDGE_BASE";
+  resource_id: string;
+  action: "QUERY";
+  decision: AuthorizationDecision;
+  runtime_mode: AuthorizationRuntimeMode;
+  authorization_revision: number;
+  effective_decision_source: "V1" | "V2";
+  account_status: string;
+  functional_capability: string;
+  functional_capability_allowed: boolean;
+  roles: Array<{ role_id: string; role_key: string; name: string }>;
+  memberships: Array<{
+    membership_id: string;
+    department_id: string;
+    department_code: string | null;
+    department_name: string | null;
+    department_status: string | null;
+    membership_type: string;
+    membership_status: string;
+    access_enabled: boolean;
+    valid_from: string | null;
+    valid_until: string | null;
+    participates_in_v2: boolean;
+    reason_codes: string[];
+  }>;
+  v1_allowed: boolean;
+  v2_allowed: boolean;
+  resource_available: boolean;
+  availability_reason: string | null;
+  resource_sources: Array<{
+    source_kind: string;
+    grant_id: string;
+    subject_type: string;
+    subject_id: string;
+    membership_id: string | null;
+    membership_type: string | null;
+    status: string | null;
+    valid_from: string | null;
+    valid_until: string | null;
+    grant_reason: string | null;
+  }>;
+  reason_codes: string[];
+  evaluated_at: string;
+}
+
+export interface AccessReviewFinding {
+  code: string;
+  severity: AccessReviewSeverity;
+  category: AccessReviewCategory;
+  subject_id: string | null;
+  resource_id: string | null;
+  summary: string;
+  evidence: string[];
+  recommended_action: string;
+}
+
+export interface AccessReviewSummary {
+  BLOCKER: number;
+  HIGH: number;
+  WARNING: number;
+  INFO: number;
+}
+
+export interface AccessReviewResponse {
+  findings: AccessReviewFinding[];
+  summary: AccessReviewSummary;
+  evaluated_revision: number;
+  evaluated_at: string;
+}
+
+export interface AuthorizationCutoverReadiness {
+  status: "READY" | "NOT_READY";
+  runtime_mode: AuthorizationRuntimeMode;
+  blocker_codes: string[];
+  high_impact_count: number;
+  unexpected_count: number;
+  evaluated_revision: number;
+  evaluated_at: string;
 }
 
 export interface OperationRuntimeVersionDto {

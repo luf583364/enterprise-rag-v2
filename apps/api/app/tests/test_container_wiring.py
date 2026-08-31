@@ -19,7 +19,10 @@ from app.application.container import (
 )
 from app.application.entity_registry_service import EntityDraftChange, EntityRegistryService
 from app.domain.entity_registry.models import EntityAlias, EntitySourceBinding
-from app.application.knowledge_scope_registry_provider import StaticScopeRegistryProvider
+from app.application.knowledge_scope_registry_provider import (
+    StaticScopeRegistryProvider,
+    V2GrantBackedKnowledgeScopeRegistryProvider,
+)
 from app.application.versioned_scope_registry_provider import (
     VersionedEntityScopeRegistryProvider,
 )
@@ -650,6 +653,47 @@ def test_release_pipeline_wires_sqlite_store_and_service(tmp_path: Path):
         container.knowledge_base_operations_service._release_builder
         is container.knowledge_base_release_builder
     )
+
+
+def test_resource_authorization_runtime_wires_v2_provider_only_in_isolated_enforce_mode(
+    tmp_path: Path,
+):
+    settings = Settings(
+        app_env="test",
+        persistence_backend="sqlite",
+        database_url=f"sqlite:///{tmp_path / 'authorization-state.db'}",
+        _env_file=None,
+    )
+    flags = _query_routing_flags(
+        resource_authorization_v2=True,
+        resource_authorization_runtime_mode="enforce",
+    )
+    runtime_settings = SimpleNamespace(**settings.model_dump(), flags=flags)
+
+    with patch("app.application.container.get_settings", return_value=runtime_settings):
+        enforce = Container()
+
+    assert enforce.resource_authorization_runtime_mode == "enforce"
+    assert isinstance(
+        enforce.scope_registry_provider,
+        V2GrantBackedKnowledgeScopeRegistryProvider,
+    )
+    assert enforce.resource_authorization_runtime_service._mode == "enforce"
+
+    rollback_flags = _query_routing_flags(
+        resource_authorization_v2=True,
+        resource_authorization_runtime_mode="shadow",
+    )
+    rollback_settings = SimpleNamespace(**settings.model_dump(), flags=rollback_flags)
+    with patch("app.application.container.get_settings", return_value=rollback_settings):
+        shadow = Container()
+
+    assert shadow.resource_authorization_runtime_mode == "shadow"
+    assert not isinstance(
+        shadow.scope_registry_provider,
+        V2GrantBackedKnowledgeScopeRegistryProvider,
+    )
+    assert shadow.resource_authorization_runtime_service._mode == "shadow"
 
 
 def test_snapshot_pinning_wires_only_pinned_runtime_dependencies(tmp_path: Path):

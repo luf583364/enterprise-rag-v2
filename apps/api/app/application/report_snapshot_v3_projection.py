@@ -16,6 +16,10 @@ from app.domain.agent_run.answer_view_model_v2 import (
     DataTableBlockV2,
     MetricGridBlockV2,
 )
+from app.domain.agent_run.claims_v3 import (
+    PERIOD_ABSOLUTE_CHANGE_FORMULA_ID,
+    PERIOD_PERCENT_CHANGE_FORMULA_ID,
+)
 from app.domain.reporting.chart_spec import NormalizedChartSeries, NormalizedChartSpec
 from app.domain.reporting.render_model import (
     ExecutiveSummaryModel,
@@ -53,7 +57,9 @@ class ReportSnapshotV3RenderModelBuilder:
         self._renderer_version = renderer_version
 
     def build(self, snapshot: ReportSnapshotV3) -> ReportRenderModel:
-        resolved = ReportSnapshotV3.model_validate(snapshot.model_dump())
+        # Historical V3 variants have their own immutable hash validator.  Reuse
+        # the concrete read model instead of coercing them into the current V3.
+        resolved = type(snapshot).model_validate(snapshot.model_dump())
         report_type = _legacy_report_type(resolved)
         template = self._templates.for_report_type(report_type)
         blocks = tuple(
@@ -98,7 +104,11 @@ class ReportSnapshotV3RenderModelBuilder:
                 limitations=_friendly_limitations(resolved),
             ),
             narratives=[],
-            kpis=_kpis(blocks, metric_ids),
+            kpis=(
+                _fixed_sales_monthly_kpis(resolved, metric_ids)
+                if resolved.report_kind == "fixed_sales_monthly"
+                else _kpis(blocks, metric_ids)
+            ),
             charts=_charts(blocks, metric_ids),
             tables=_tables(blocks, metric_ids | dimension_ids),
             detail=FrozenDetailModel(
@@ -143,6 +153,98 @@ def _kpis(blocks, metric_ids: set[str]) -> list[RenderKpi]:
                 )
             )
     return result
+
+
+def _fixed_sales_monthly_kpis(
+    snapshot: ReportSnapshotV3,
+    metric_ids: set[str],
+) -> list[RenderKpi]:
+    current_month = f"{snapshot.reporting_period.period_start:%Y-%m}"
+    result: list[RenderKpi] = []
+    resolved_metrics: set[str] = set()
+    for base in snapshot.base_snapshots:
+        blocks = base.answer_view.blocks
+        grids = tuple(item for item in blocks if isinstance(item, MetricGridBlockV2))
+        absolute_change = next(
+            (
+                item
+                for grid in grids
+                for item in grid.items
+                if item.metric_id == PERIOD_ABSOLUTE_CHANGE_FORMULA_ID
+            ),
+            None,
+        )
+        percent_change = next(
+            (
+                item
+                for grid in grids
+                for item in grid.items
+                if item.metric_id == PERIOD_PERCENT_CHANGE_FORMULA_ID
+            ),
+            None,
+        )
+        for table in (item for item in blocks if isinstance(item, DataTableBlockV2)):
+            table_metric_ids = tuple(
+                column.column_id for column in table.columns if column.column_id in metric_ids
+            )
+            if not table_metric_ids:
+                continue
+            current_rows = tuple(
+                row
+                for row in table.rows
+                if any(
+                    cell.column_id == "sales_month" and cell.value == current_month
+                    for cell in row.cells
+                )
+            )
+            if len(current_rows) != 1:
+                raise ValueError("fixed sales report current month must resolve exactly once")
+            cells = {cell.column_id: cell for cell in current_rows[0].cells}
+            columns = {column.column_id: column for column in table.columns}
+            for metric_id in table_metric_ids:
+                if metric_id in resolved_metrics:
+                    raise ValueError("fixed sales report metric resolves more than once")
+                cell = cells[metric_id]
+                resolved_metrics.add(metric_id)
+                result.append(
+                    RenderKpi(
+                        metric_id=metric_id,
+                        label=_business_label(metric_id),
+                        raw_decimal_string=_exact_text(cell.value),
+                        display_value=_fixed_sales_display(metric_id, cell.value),
+                        unit=columns[metric_id].unit,
+                        comparison_value=(
+                            absolute_change.formatted_value
+                            if absolute_change is not None and len(table_metric_ids) == 1
+                            else None
+                        ),
+                        comparison_rate=(
+                            percent_change.formatted_value
+                            if percent_change is not None and len(table_metric_ids) == 1
+                            else None
+                        ),
+                        status="ready",
+                    )
+                )
+    if resolved_metrics != metric_ids:
+        raise ValueError("fixed sales report KPI set does not match the frozen metric set")
+    return sorted(result, key=lambda item: _fixed_sales_metric_order(item.metric_id))
+
+
+def _fixed_sales_display(metric_id: str, value: object) -> str:
+    if not isinstance(value, Decimal):
+        return str(value)
+    if metric_id == "sales_order_count":
+        return f"{value:,.0f}"
+    return f"{value:,.2f}"
+
+
+def _fixed_sales_metric_order(metric_id: str) -> int:
+    return (
+        "sales_order_count",
+        "sales_amount_total",
+        "sales_actual_payable_total",
+    ).index(metric_id)
 
 
 def _tables(blocks, allowed_column_ids: set[str]) -> list[RenderTable]:

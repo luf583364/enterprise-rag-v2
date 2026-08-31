@@ -22,8 +22,8 @@ LineageStage = Literal[
     "understanding.candidate.created",
     "slots.resolved",
     "scope.authorized",
-    "route.plan.created",
     "route.shadow.compared",
+    "route.plan.created",
     "replay.snapshot.created",
     "legacy.execution.adapted",
     "resource.catalog.snapshot.bound",
@@ -39,8 +39,8 @@ LINEAGE_STAGE_ORDER: tuple[LineageStage, ...] = (
     "understanding.candidate.created",
     "slots.resolved",
     "scope.authorized",
-    "route.plan.created",
     "route.shadow.compared",
+    "route.plan.created",
     "resource.catalog.snapshot.bound",
     "replay.snapshot.created",
     "legacy.execution.adapted",
@@ -74,6 +74,7 @@ LineageReason = Literal[
     "SCOPE_AUTHORIZED",
     "ROUTE_PLANNED",
     "SHADOW_COMPARED",
+    "SHADOW_AUTHORIZATION_ERROR",
     "RESTRICTED_REPLAY_CAPTURED",
     "LEGACY_ADAPTED",
     "AUTHORIZED_KB_SNAPSHOT_BOUND",
@@ -94,6 +95,16 @@ class LineageProjection(BaseModel):
     object_hash: str | None = Field(default=None, alias="hash")
     object_ref: str | None = Field(default=None, alias="ref")
     count: int | None = Field(default=None, ge=0, le=1_000_000_000)
+    # Optional aggregate-only authorization comparison attributes.  They are
+    # trace/operation-review metadata, never answer-facing resource details.
+    authorization_mode: Literal["legacy", "shadow", "enforce"] | None = None
+    authorization_revision: int | None = Field(default=None, ge=0)
+    v1_resource_count: int | None = Field(default=None, ge=0, le=1_000_000_000)
+    v2_resource_count: int | None = Field(default=None, ge=0, le=1_000_000_000)
+    same_count: int | None = Field(default=None, ge=0, le=1_000_000_000)
+    v2_only_count: int | None = Field(default=None, ge=0, le=1_000_000_000)
+    legacy_only_count: int | None = Field(default=None, ge=0, le=1_000_000_000)
+    difference_reason_codes: str | None = Field(default=None, max_length=512)
     reason: LineageReason
     status: TraceStatus = "ok"
     duration_ms: int = Field(default=0, ge=0, le=86_400_000)

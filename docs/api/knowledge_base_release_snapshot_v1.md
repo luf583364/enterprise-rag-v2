@@ -60,6 +60,8 @@
 embedding fingerprint、chunk count 和构建状态。ready 必须有 artifact hash 与 `ready_at`；
 该安全 DTO 不暴露后端引用。
 
+底层向量后端可以共享，但记录身份必须为 `(collection, kb_id, record_id)`；`kb_id` 是物理主键和查询前置条件，不得仅依赖 metadata 软过滤。metadata 中的 `kb_id/document_id` 仍用于端到端 provenance 复核，缺失或与物理列冲突时 fail closed。
+
 ### `KnowledgeBaseTableFactIndexVersion`
 
 表格事实是 Release 的正式索引产物。该 DTO 精确绑定 `kb_id`、`content_version_id` 和
@@ -156,6 +158,9 @@ ContentVersion。状态为
 `queued / running / succeeded / failed / cancelled`，attempt 不得超过 `max_attempts`；失败只
 保存 allowlisted code、message key、retryable 和可选 internal error ref。cancelled 必须有
 `completed_at` 且不得携带 result/error；`updated_at` 不得早于 started/completed 时间。
+
+管理端任务历史响应额外投影安全的 `target_document_id`，用于把成功的历史任务与当前文档目录
+按文档身份合并展示；请求载荷、幂等键、内部错误引用和文件系统路径仍不得进入公开响应。
 
 Batch 1 持久化把 `succeeded / failed / cancelled` 视为不可变终态。`retryable` 是安全错误分类，
 不是绕过终态不变量的写权限；任务领取、重试和恢复协议在后续 Batch 单独定义。
@@ -269,9 +274,12 @@ token，并只连接 loopback origin；不接受自报 actor、`--all` 或部署
 ### 页面一键发布
 
 管理页面通过 `GET /api/admin/knowledge-base-operations/kb/{kb_id}/publish-readiness`
-读取服务端观察到的活动 Release、row version、候选/活动文档数和首次画像要求。随后可调用
+读取服务端观察到的活动 Release、row version、`candidate_content_version_id`、
+`candidate_content_manifest_hash`、候选/活动文档数和首次画像要求。随后可调用
 `POST /api/admin/knowledge-base-operations/kb/{kb_id}/publish`，回传相同的 expected pointer 与
-row version。应用服务只编排现有的 Profile、candidate indexes、Release validate 与 activate
+row version，并必须把候选身份回传为 `expected_content_version_id + expected_content_manifest_hash`。
+服务端在创建任何产物前及进入构建前再次读取候选身份，任一漂移均以 workflow conflict 拒绝且不创建产物。
+应用服务只编排现有的 Profile、candidate indexes、Release validate 与 activate
 入口，不新增活动指针写旁路。
 
 首次发布必须携带人工确认的画像；已有活动 Release 时复用其已批准 ProfileVersion 与

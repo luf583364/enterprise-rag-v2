@@ -35,6 +35,8 @@ export const useAdminStore = defineStore("admin", () => {
   const loading = ref(false);
   const detailLoading = ref(false);
   const uploading = ref(false);
+  let selectionGeneration = 0;
+  let detailGeneration = 0;
 
   const selectedFile = computed<AdminFile | null>(
     () => files.value.find((file) => file.file_id === selectedFileId.value) ?? null,
@@ -56,12 +58,29 @@ export const useAdminStore = defineStore("admin", () => {
   }
 
   async function selectKb(kbId: string): Promise<void> {
+    const generation = ++selectionGeneration;
+    detailGeneration += 1;
     selectedKbId.value = kbId;
     selectedFileId.value = null;
+    files.value = [];
     fileChunks.value = null;
-    await run(async () => {
-      files.value = await adminApi.listFiles(apiKey.value, kbId);
-    });
+    detailLoading.value = false;
+    loading.value = true;
+    error.value = null;
+    try {
+      const loadedFiles = await adminApi.listFiles(apiKey.value, kbId);
+      if (generation === selectionGeneration && selectedKbId.value === kbId) {
+        files.value = loadedFiles;
+      }
+    } catch (caught) {
+      if (generation === selectionGeneration && selectedKbId.value === kbId) {
+        error.value = caught instanceof Error ? caught.message : String(caught);
+      }
+    } finally {
+      if (generation === selectionGeneration && selectedKbId.value === kbId) {
+        loading.value = false;
+      }
+    }
   }
 
   async function selectFile(fileId: string): Promise<void> {
@@ -70,24 +89,48 @@ export const useAdminStore = defineStore("admin", () => {
   }
 
   async function loadFileDetail(fileId: string): Promise<void> {
+    const kbId = selectedKbId.value;
+    if (!kbId) {
+      error.value = "Select a knowledge base before loading file details.";
+      return;
+    }
+    const generation = ++detailGeneration;
+    const selectedGeneration = selectionGeneration;
     detailLoading.value = true;
     error.value = null;
     try {
       const [chunks, queries, audit, vectorStats] = await Promise.all([
-        adminApi.fileChunks(apiKey.value, fileId),
+        adminApi.fileChunks(apiKey.value, fileId, kbId),
         adminApi.queryLogs(apiKey.value),
         adminApi.auditLogs(apiKey.value),
         adminApi.vectorCollections(apiKey.value),
       ]);
+      if (
+        generation !== detailGeneration ||
+        selectedGeneration !== selectionGeneration ||
+        selectedKbId.value !== kbId ||
+        selectedFileId.value !== fileId
+      ) {
+        return;
+      }
       fileChunks.value = chunks;
       patchFileChunkCount(fileId, chunks.chunks.length);
       queryLogs.value = queries;
       auditLogs.value = audit;
       collections.value = vectorStats;
     } catch (caught) {
-      error.value = caught instanceof Error ? caught.message : String(caught);
+      if (
+        generation === detailGeneration &&
+        selectedGeneration === selectionGeneration &&
+        selectedKbId.value === kbId &&
+        selectedFileId.value === fileId
+      ) {
+        error.value = caught instanceof Error ? caught.message : String(caught);
+      }
     } finally {
-      detailLoading.value = false;
+      if (generation === detailGeneration) {
+        detailLoading.value = false;
+      }
     }
   }
 
@@ -119,15 +162,18 @@ export const useAdminStore = defineStore("admin", () => {
   }
 
   async function uploadDocument(file: File, docCompany: string): Promise<void> {
-    if (!selectedKbId.value) {
+    const kbId = selectedKbId.value;
+    if (!kbId) {
       error.value = "Select a knowledge base before uploading.";
       return;
     }
     uploading.value = true;
     error.value = null;
     try {
-      const job = await adminApi.uploadDocument(apiKey.value, selectedKbId.value, file, docCompany);
-      await selectKb(selectedKbId.value);
+      const job = await adminApi.uploadDocument(apiKey.value, kbId, file, docCompany);
+      if (selectedKbId.value === kbId) {
+        await selectKb(kbId);
+      }
       // Async pipeline (P1-1): don't block the dropzone on the full ingest —
       // poll in the background and patch the file row's progress in place.
       void pollJobUntilDone(job.job_id);
@@ -156,7 +202,7 @@ export const useAdminStore = defineStore("admin", () => {
             return;
           }
         }
-        if (selectedFileId.value === job.file_id) {
+        if (selectedKbId.value === job.kb_id && selectedFileId.value === job.file_id) {
           await loadFileDetail(job.file_id);
         }
         return;
@@ -165,6 +211,9 @@ export const useAdminStore = defineStore("admin", () => {
   }
 
   function patchFileFromJob(job: IngestionJob): void {
+    if (selectedKbId.value !== job.kb_id) {
+      return;
+    }
     const index = files.value.findIndex((file) => file.file_id === job.file_id);
     if (index === -1) {
       return;

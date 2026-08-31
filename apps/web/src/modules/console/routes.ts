@@ -11,6 +11,9 @@ const REAL_PAGES: Record<string, () => Promise<RouteComponent>> = {
   "/admin/knowledge-bases": () => import("@/modules/console/pages/KnowledgeBasesPage.vue"),
   "/admin/query-catalog": () => import("@/modules/console/pages/QueryCatalogPage.vue"),
   "/admin/users": () => import("@/modules/console/pages/UserManagementPage.vue"),
+  "/admin/roles": () => import("@/modules/console/pages/RoleManagementPage.vue"),
+  "/admin/authorization-operations": () =>
+    import("@/modules/console/pages/AuthorizationOperationsPage.vue"),
   "/admin/policies": () => import("@/modules/console/pages/PoliciesPage.vue"),
   "/admin/exports": () => import("@/modules/console/pages/ExportsPage.vue"),
   "/admin/dictionaries": () => import("@/modules/console/pages/DataDictionaryPage.vue"),
@@ -21,14 +24,17 @@ const visibleChildren: RouteRecordRaw[] = allNavItems.map((item) => ({
   path: item.to.replace(/^\/admin\//, ""),
   name: `admin:${item.to}`,
   component: REAL_PAGES[item.to],
-  meta: { title: item.label, consoleArea: item.area },
+  meta: {
+    title: item.label,
+    consoleArea: item.area,
+    requiredAnyCapabilities: item.requiredAnyCapabilities,
+  },
 }));
 
 export const consoleRoutes: RouteRecordRaw[] = [
   {
     path: "/admin",
     component: ConsoleLayout,
-    meta: { requiresAdmin: true },
     children: [
       { path: "", redirect: "/admin/overview" },
       ...visibleChildren,
@@ -38,7 +44,6 @@ export const consoleRoutes: RouteRecordRaw[] = [
         component: () => import("@/modules/console/pages/ProfileCenterPage.vue"),
         meta: {
           title: "个人中心",
-          requiresAdmin: false,
           hideConsoleSidebar: true,
         },
       },

@@ -5,7 +5,6 @@ import { sessionsApi } from "@/api/sessions";
 import { useAuthStore } from "@/stores/auth";
 import { useSessionsStore } from "@/stores/sessions";
 import type { ChatMessage, TraceState } from "@/stores/chat";
-import { useSettingsStore } from "@/stores/settings";
 import type { ChatEvent, ChatTurn, CitationItem } from "@/types/events";
 import type { MessageDTO, MessageStructuredResultDTO } from "@/types/sessions";
 import {
@@ -13,7 +12,6 @@ import {
   structuredResultFromMessage,
   tableFromStructuredResult,
 } from "@/utils/messageStructuredResult";
-import { createTypewriter, type TypewriterHandle } from "@/utils/typewriter";
 import type { BusinessExecutionStatus, BusinessMessagePayload } from "@shared/business";
 import type { RoutingPreference } from "@shared/workspace-routing";
 
@@ -27,14 +25,17 @@ const RETRIEVAL_PROGRESS_PREFIX = "正在检索知识库并整理回答";
 export const useDialogueStore = defineStore("dialogue", () => {
   const auth = useAuthStore();
   const sessions = useSessionsStore();
-  const settings = useSettingsStore();
   const sessionId = ref(DEFAULT_DIALOGUE_SESSION_ID);
   const routingPreference = ref<RoutingPreference>("auto");
   const messagesBySession = ref<Record<string, ChatMessage[]>>({
     [DEFAULT_DIALOGUE_SESSION_ID]: [],
   });
   const isStreaming = ref(false);
-  const trace = ref<TraceState>(emptyTrace(DEFAULT_DIALOGUE_SESSION_ID));
+  const tracesBySession = ref<Record<string, TraceState>>({
+    [DEFAULT_DIALOGUE_SESSION_ID]: emptyTrace(DEFAULT_DIALOGUE_SESSION_ID),
+  });
+  const unreadSessionIds = ref<string[]>([]);
+  const trace = computed(() => traceForSession(sessionId.value));
   const inputLocked = computed(() => isStreaming.value);
   const messages = computed(() => currentMessages());
   const latestBusinessPayload = computed<BusinessMessagePayload | null>(() => {
@@ -46,16 +47,14 @@ export const useDialogueStore = defineStore("dialogue", () => {
   let activeAssistantId: string | null = null;
   let activeStreamSessionId: string | null = null;
   let abortController: AbortController | null = null;
-  let typewriter: TypewriterHandle | null = null;
   let answerStarted = false;
   const hydratedSessions = new Set<string>();
 
   function selectSession(targetSessionId: string): boolean {
     ensureSession(targetSessionId);
-    if (isStreaming.value) return false;
     sessionId.value = targetSessionId;
-    trace.value = emptyTrace(targetSessionId);
-    activeAssistantId = null;
+    traceForSession(targetSessionId);
+    markSessionRead(targetSessionId);
     void hydrateMessages(targetSessionId);
     return true;
   }
@@ -116,16 +115,13 @@ export const useDialogueStore = defineStore("dialogue", () => {
     abortController = new AbortController();
     const current = currentMessages();
     const targetSessionId = sessionId.value;
-    trace.value = emptyTrace(targetSessionId);
-    trace.value.startedAt = Date.now();
+    tracesBySession.value[targetSessionId] = emptyTrace(targetSessionId);
+    traceForSession(targetSessionId).startedAt = Date.now();
+    markSessionRead(targetSessionId);
     isStreaming.value = true;
     activeAssistantId = newMessageId("assistant");
     activeStreamSessionId = targetSessionId;
     answerStarted = false;
-    typewriter?.cancel();
-    typewriter = settings.streamingOutputEnabled
-      ? createTypewriter((text) => appendBusinessAnswer(text))
-      : null;
     current.push({
       id: newMessageId("user"),
       role: "user",
@@ -143,7 +139,7 @@ export const useDialogueStore = defineStore("dialogue", () => {
       table: null,
       status: "streaming",
       business: pendingPayload("submitting"),
-      traceSnapshot: cloneTrace(trace.value),
+      traceSnapshot: cloneTrace(activeTrace()),
     });
 
     try {
@@ -163,11 +159,6 @@ export const useDialogueStore = defineStore("dialogue", () => {
           onChatEvent: applyChatEvent,
         },
       );
-      // The server may finish its SSE response before the client-side
-      // typewriter has revealed its buffered answer.  Drain it at the selected
-      // pace so a complete response does not visually jump in all at once.
-      await typewriter?.drain();
-      typewriter = null;
       finalizeTrace(result);
       patchAssistant({
         content: result.text,
@@ -192,9 +183,11 @@ export const useDialogueStore = defineStore("dialogue", () => {
 
   function deleteSessionData(targetSessionId: string, nextSessionId: string): void {
     delete messagesBySession.value[targetSessionId];
+    delete tracesBySession.value[targetSessionId];
+    markSessionRead(targetSessionId);
     sessionId.value = nextSessionId;
     ensureSession(nextSessionId);
-    trace.value = emptyTrace(nextSessionId);
+    traceForSession(nextSessionId);
     activeAssistantId = null;
     activeStreamSessionId = null;
   }
@@ -202,6 +195,27 @@ export const useDialogueStore = defineStore("dialogue", () => {
   function currentMessages(): ChatMessage[] {
     ensureSession(sessionId.value);
     return messagesBySession.value[sessionId.value];
+  }
+
+  function traceForSession(targetSessionId: string): TraceState {
+    if (!tracesBySession.value[targetSessionId]) {
+      tracesBySession.value[targetSessionId] = emptyTrace(targetSessionId);
+    }
+    return tracesBySession.value[targetSessionId];
+  }
+
+  function activeTrace(): TraceState {
+    return traceForSession(activeStreamSessionId ?? sessionId.value);
+  }
+
+  function markSessionRead(targetSessionId: string): void {
+    unreadSessionIds.value = unreadSessionIds.value.filter((id) => id !== targetSessionId);
+  }
+
+  function markSessionUnread(targetSessionId: string): void {
+    if (!unreadSessionIds.value.includes(targetSessionId)) {
+      unreadSessionIds.value = [...unreadSessionIds.value, targetSessionId];
+    }
   }
 
   function activeAssistant(): ChatMessage | null {
@@ -227,12 +241,13 @@ export const useDialogueStore = defineStore("dialogue", () => {
   function sealAssistant(status: "complete" | "error"): void {
     const assistant = activeAssistant();
     const targetSessionId = activeStreamSessionId ?? sessionId.value;
+    const runTrace = activeTrace();
     if (assistant) {
       assistant.status = status;
       assistant.activity = undefined;
-      assistant.traceSnapshot = cloneTrace(trace.value);
+      assistant.traceSnapshot = cloneTrace(runTrace);
       if (!assistant.content && status === "complete") {
-        assistant.content = emptyCompletionText(trace.value);
+        assistant.content = emptyCompletionText(runTrace);
       }
       if (status === "complete") {
         void persistMessage(targetSessionId, {
@@ -244,19 +259,18 @@ export const useDialogueStore = defineStore("dialogue", () => {
         });
       }
     }
+    if (sessionId.value !== targetSessionId) {
+      markSessionUnread(targetSessionId);
+    }
     isStreaming.value = false;
-    typewriter?.cancel();
-    typewriter = null;
     answerStarted = false;
     activeAssistantId = null;
     activeStreamSessionId = null;
   }
 
   function applyClientError(error: unknown): void {
-    typewriter?.cancel();
-    typewriter = null;
     const assistant = activeAssistant();
-    trace.value.error = error instanceof Error ? error.message : String(error);
+    activeTrace().error = error instanceof Error ? error.message : String(error);
     if (assistant) {
       assistant.content = error instanceof Error ? error.message : "请求失败，请稍后重试。";
       assistant.business = failedPayload(assistant.content);
@@ -276,8 +290,7 @@ export const useDialogueStore = defineStore("dialogue", () => {
       return;
     }
     patchAssistant({ activity: undefined });
-    if (!settings.streamingOutputEnabled) return;
-    typewriter?.push(content);
+    appendBusinessAnswer(content);
   }
 
   function appendBusinessAnswer(content: string): void {
@@ -298,21 +311,22 @@ export const useDialogueStore = defineStore("dialogue", () => {
    * so the drawer never invents a progress step.
    */
   function applyChatEvent(event: ChatEvent): void {
+    const runTrace = activeTrace();
     switch (event.type) {
       case "start":
-        trace.value.requestId = event.request_id;
-        trace.value.sessionId = event.session_id;
-        trace.value.startedAt = trace.value.startedAt ?? Date.now();
+        runTrace.requestId = event.request_id;
+        runTrace.sessionId = event.session_id;
+        runTrace.startedAt = runTrace.startedAt ?? Date.now();
         patchAssistant({ requestId: event.request_id });
         break;
       case "context":
-        trace.value.context = event;
+        runTrace.context = event;
         break;
       case "route":
-        trace.value.route = event;
+        runTrace.route = event;
         break;
       case "retrieval":
-        trace.value.retrieval = event;
+        runTrace.retrieval = event;
         break;
       case "answer_delta":
         if (isRetrievalProgressDelta(event.content)) {
@@ -329,34 +343,35 @@ export const useDialogueStore = defineStore("dialogue", () => {
         patchAssistant({ citations: event.items });
         break;
       case "warning":
-        trace.value.warnings.push(event);
+        runTrace.warnings.push(event);
         break;
       case "error":
-        trace.value.error = `${event.code}: ${event.message}`;
+        runTrace.error = `${event.code}: ${event.message}`;
         break;
       case "done":
-        trace.value.requestId = event.request_id;
-        trace.value.latencyMs = event.latency_ms;
+        runTrace.requestId = event.request_id;
+        runTrace.latencyMs = event.latency_ms;
         break;
     }
     syncAssistantTrace();
   }
 
   function finalizeTrace(result: BusinessMessagePayload): void {
+    const runTrace = activeTrace();
     if (result.diagnostics.request_id) {
-      trace.value.requestId = result.diagnostics.request_id;
+      runTrace.requestId = result.diagnostics.request_id;
     }
-    if (trace.value.latencyMs === null) {
-      trace.value.latencyMs = result.diagnostics.latency_ms;
+    if (runTrace.latencyMs === null) {
+      runTrace.latencyMs = result.diagnostics.latency_ms;
     }
-    if (result.status === "failed" && !trace.value.error) {
-      trace.value.error = result.diagnostics.error_code ?? result.text;
+    if (result.status === "failed" && !runTrace.error) {
+      runTrace.error = result.diagnostics.error_code ?? result.text;
     }
     syncAssistantTrace();
   }
 
   function syncAssistantTrace(): void {
-    patchAssistant({ traceSnapshot: cloneTrace(trace.value) });
+    patchAssistant({ traceSnapshot: cloneTrace(activeTrace()) });
   }
 
   function setRoutingPreference(preference: RoutingPreference): void {
@@ -370,6 +385,7 @@ export const useDialogueStore = defineStore("dialogue", () => {
     messagesBySession,
     latestBusinessPayload,
     trace,
+    unreadSessionIds,
     isStreaming,
     inputLocked,
     selectSession,

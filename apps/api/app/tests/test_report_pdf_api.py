@@ -6,7 +6,8 @@ import fitz
 from fastapi.testclient import TestClient
 from sqlalchemy import func, select
 
-from app.api.auth import require_authenticated_or_api_key
+from app.api.auth import get_authorization_context_or_api_key, require_authenticated_or_api_key
+from app.api.reports import require_report_export, require_report_read
 from app.application.container import get_container
 from app.application.report_service import ReportService
 from app.domain.identity.models import UserRole
@@ -14,7 +15,11 @@ from app.infrastructure.observability.outbox import SqliteOutboxStore
 from app.infrastructure.persistence.sqlite_report_store import SqliteReportStore
 from app.infrastructure.persistence.tables import ExportArtifactRow
 from app.main import create_app
-from app.tests._report_export_fixtures import export_context, report_principal
+from app.tests._report_export_fixtures import (
+    export_context,
+    report_authorization,
+    report_principal,
+)
 
 
 class ControlledPdfRenderer:
@@ -46,6 +51,9 @@ def test_pdf_feature_flag_is_off_by_default_and_audited(tmp_path):
     app = create_app()
     app.dependency_overrides[get_container] = lambda: container
     app.dependency_overrides[require_authenticated_or_api_key] = report_principal
+    app.dependency_overrides[get_authorization_context_or_api_key] = report_authorization
+    app.dependency_overrides[require_report_read] = report_authorization
+    app.dependency_overrides[require_report_export] = report_authorization
 
     with TestClient(app) as client:
         response = client.post(
@@ -67,6 +75,9 @@ def test_pdf_export_runs_in_background_persists_and_reuses_ready_artifact(tmp_pa
     app = create_app()
     app.dependency_overrides[get_container] = lambda: container
     app.dependency_overrides[require_authenticated_or_api_key] = report_principal
+    app.dependency_overrides[get_authorization_context_or_api_key] = report_authorization
+    app.dependency_overrides[require_report_read] = report_authorization
+    app.dependency_overrides[require_report_export] = report_authorization
 
     with TestClient(app) as client:
         first = client.post(
@@ -109,6 +120,9 @@ def test_failed_pdf_is_sanitized_retryable_and_does_not_break_xlsx(tmp_path):
     app = create_app()
     app.dependency_overrides[get_container] = lambda: container
     app.dependency_overrides[require_authenticated_or_api_key] = report_principal
+    app.dependency_overrides[get_authorization_context_or_api_key] = report_authorization
+    app.dependency_overrides[require_report_read] = report_authorization
+    app.dependency_overrides[require_report_export] = report_authorization
 
     with TestClient(app) as client:
         failed_request = client.post(
@@ -145,6 +159,9 @@ def test_ready_pdf_survives_container_restart_and_access_is_owner_scoped(tmp_pat
     app = create_app()
     app.dependency_overrides[get_container] = lambda: container
     app.dependency_overrides[require_authenticated_or_api_key] = report_principal
+    app.dependency_overrides[get_authorization_context_or_api_key] = report_authorization
+    app.dependency_overrides[require_report_read] = report_authorization
+    app.dependency_overrides[require_report_export] = report_authorization
 
     with TestClient(app) as client:
         created = client.post(
@@ -161,6 +178,9 @@ def test_ready_pdf_survives_container_restart_and_access_is_owner_scoped(tmp_pat
     restarted_app = create_app()
     restarted_app.dependency_overrides[get_container] = lambda: restarted
     restarted_app.dependency_overrides[require_authenticated_or_api_key] = report_principal
+    restarted_app.dependency_overrides[get_authorization_context_or_api_key] = report_authorization
+    restarted_app.dependency_overrides[require_report_read] = report_authorization
+    restarted_app.dependency_overrides[require_report_export] = report_authorization
     with TestClient(restarted_app) as client:
         status = client.get(f"/api/reports/{snapshot.report_id}/export/{created['artifact_id']}")
         download = client.get(

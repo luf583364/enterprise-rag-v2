@@ -1,6 +1,6 @@
 from fastapi.testclient import TestClient
 
-from app.api.auth import _is_valid_api_key
+from app.api.auth import _is_valid_api_key, resolve_role
 from app.application.container import Container, get_container
 from app.application.db_service import DbService
 from app.core.app_config import AppConfig, GovernedQueryConfig, QueryCatalogItemConfig
@@ -37,7 +37,7 @@ def test_legacy_api_key_accepts_valid_key():
     assert _is_valid_api_key(_SECRET, settings) is True
 
 
-def test_observability_promote_requires_api_key_and_accepts_valid_key(monkeypatch):
+def test_observability_promote_rejects_legacy_api_key_without_service_identity(monkeypatch):
     container = Container()
     container.badcase_store = BadCaseStore()
     badcase = container.badcase_store.capture_pending("new owner case", label="review")
@@ -49,20 +49,19 @@ def test_observability_promote_requires_api_key_and_accepts_valid_key(monkeypatc
             f"/api/observability/badcases/{badcase.case_id}/promote",
             headers={"X-API-Key": "wrong"},
         )
-        ok = client.post(
+        legacy_key = client.post(
             f"/api/observability/badcases/{badcase.case_id}/promote",
             headers={"X-API-Key": _SECRET},
         )
 
         assert missing.status_code == 401
         assert wrong.status_code == 401
-        assert ok.status_code == 200
-        assert ok.json()["status"] == "promoted"
+        assert legacy_key.status_code == 401
     finally:
         app.dependency_overrides.clear()
 
 
-def test_chat_stays_open_but_role_threads_into_access_policy():
+def test_chat_rejects_anonymous_and_legacy_deployment_key_without_service_identity():
     container = _container_with_admin_only_db(extra_internal_values=[])
     _enable_chat(container, api_key=_SECRET)
     try:
@@ -76,12 +75,8 @@ def test_chat_stays_open_but_role_threads_into_access_policy():
             headers={"X-API-Key": _SECRET},
         )
 
-        assert public.status_code == 200
-        assert public.json()["route"] == "db"
-        assert public.json()["table"] is None
-        assert public.json()["citations"] == []
-        assert admin.status_code == 200
-        assert admin.json()["table"]["rows"] == [[_ORDER]]
+        assert public.status_code == 401
+        assert admin.status_code == 401
     finally:
         app.dependency_overrides.clear()
 
@@ -89,11 +84,11 @@ def test_chat_stays_open_but_role_threads_into_access_policy():
 def test_db_result_and_citation_boundary_do_not_leak_internal_columns():
     container = _container_with_admin_only_db(extra_internal_values=_INTERNAL_VALUES)
     _enable_chat(container, api_key=_SECRET)
+    app.dependency_overrides[resolve_role] = lambda: "admin"
     try:
         response = client.post(
             "/api/chat",
             json={"message": f"\u8ba2\u5355 {_ORDER} \u8be6\u60c5", "stream": False},
-            headers={"X-API-Key": _SECRET},
         )
 
         assert response.status_code == 200

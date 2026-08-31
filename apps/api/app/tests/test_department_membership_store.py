@@ -12,10 +12,12 @@ from app.domain.identity.departments import (
     DepartmentStatus,
     DepartmentUnavailableError,
     MembershipStatus,
+    MembershipType,
 )
 from app.infrastructure.persistence.db import init_db, make_engine, make_session_factory
 from app.infrastructure.persistence.department_membership_store import DepartmentMembershipStore
 from app.infrastructure.persistence.identity_store import IdentityStore
+from app.infrastructure.persistence.role_store import RoleStore
 
 
 def _stores():
@@ -216,3 +218,59 @@ def test_multiple_active_primary_rows_fail_closed_with_typed_error() -> None:
     ) as exc_info:
         store.get_primary_department(user.user_id)
     assert exc_info.value.code == "multiple_active_primary_departments"
+
+
+def test_membership_security_changes_are_audited_and_primary_cannot_be_scheduled() -> None:
+    engine, identity, store = _stores()
+    user = _create_user(identity)
+    revision_before = RoleStore(store._sessions).get_authorization_revision()
+    department = store.create_department(
+        department_code="sales",
+        display_name="Sales",
+        created_by="admin-1",
+    )
+    revision_after_create = RoleStore(store._sessions).get_authorization_revision()
+    assert revision_after_create == revision_before + 1
+
+    # Presentation-only changes retain the global authorization revision.
+    store.update_department(
+        department.department_id,
+        expected_revision=department.revision,
+        display_name="Sales operations",
+        sort_order=4,
+        updated_by="admin-1",
+    )
+    assert RoleStore(store._sessions).get_authorization_revision() == revision_after_create
+
+    membership = store.assign_membership(
+        user_id=user.user_id,
+        department_id=department.department_id,
+        membership_type=MembershipType.SECONDARY,
+        access_enabled=True,
+        valid_from=None,
+        valid_until=None,
+        assigned_by="admin-1",
+        assign_reason="Cross-functional work",
+    )
+    assert membership.is_primary is False
+    assert membership.membership_type is MembershipType.SECONDARY
+    assert RoleStore(store._sessions).get_authorization_revision() == revision_after_create + 1
+    with engine.connect() as connection:
+        assert connection.execute(
+            text("SELECT action FROM department_membership_audit ORDER BY created_at DESC LIMIT 1")
+        ).scalar_one() == "DEPARTMENT_MEMBERSHIP_ASSIGNED"
+
+    with pytest.raises(
+        DepartmentMembershipIntegrityError,
+        match="primary_membership_must_be_currently_effective",
+    ):
+        store.assign_membership(
+            user_id=user.user_id,
+            department_id=department.department_id,
+            membership_type=MembershipType.PRIMARY,
+            access_enabled=False,
+            valid_from=datetime(2030, 1, 1, tzinfo=UTC),
+            valid_until=None,
+            assigned_by="admin-1",
+            assign_reason="Future transfer",
+        )

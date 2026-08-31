@@ -49,6 +49,7 @@ const presentation = computed(() => {
   background: var(--c-surface-2);
   color: var(--c-text-sub);
   padding: 13px 14px;
+  animation: status-card-enter 120ms ease-out both;
 }
 
 .status-card strong,
@@ -75,5 +76,20 @@ const presentation = computed(() => {
   border-color: color-mix(in srgb, var(--c-danger) 20%, transparent);
   background: var(--c-danger-soft);
   color: var(--c-danger);
+}
+
+@keyframes status-card-enter {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .status-card {
+    animation: none;
+  }
 }
 </style>

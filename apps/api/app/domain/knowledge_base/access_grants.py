@@ -10,15 +10,23 @@ from enum import Enum
 class GrantSubjectType(str, Enum):
     DEPARTMENT = "DEPARTMENT"
     ORGANIZATION = "ORGANIZATION"
+    USER = "USER"
 
 
 class GrantCapability(str, Enum):
+    """Compatibility column name for the first Resource Authorization action."""
+
     QUERY = "QUERY"
+
+
+class ResourceType(str, Enum):
+    KNOWLEDGE_BASE = "KNOWLEDGE_BASE"
 
 
 class GrantStatus(str, Enum):
     ACTIVE = "ACTIVE"
     INACTIVE = "INACTIVE"
+    REVOKED = "REVOKED"
 
 
 @dataclass(frozen=True, slots=True)
@@ -34,6 +42,18 @@ class KnowledgeBaseAccessGrant:
     created_by: str
     updated_at: datetime
     updated_by: str
+    resource_type: ResourceType = ResourceType.KNOWLEDGE_BASE
+    valid_from: datetime | None = None
+    valid_until: datetime | None = None
+    grant_reason: str | None = None
+    revoked_at: datetime | None = None
+    revoked_by: str | None = None
+
+    @property
+    def action(self) -> GrantCapability:
+        """V2 terminology without changing the V1 database/API compatibility field."""
+
+        return self.capability
 
 
 class KnowledgeBaseGovernanceError(ValueError):

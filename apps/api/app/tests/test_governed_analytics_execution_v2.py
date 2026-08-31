@@ -6,6 +6,8 @@ import pytest
 
 import app.application.lf_runtime_closure as runtime_module
 from app.application.governed_analytics_execution_v2 import (
+    FIXED_SALES_MONTHLY_REPORT_QUERY_IDS,
+    combine_fixed_sales_monthly_report_execution_v2,
     compile_governed_lf_analytics_execution_v2,
 )
 from app.application.execution_control_context import (
@@ -24,7 +26,12 @@ from app.domain.analytics.metric_registry import (
     governed_metric_by_id,
     governed_status_policy_by_id,
 )
-from app.domain.analytics.semantic_refs import DimensionRefV2, MetricRefV2, StatusPolicyRefV1, TimeRoleRefV2
+from app.domain.analytics.semantic_refs import (
+    DimensionRefV2,
+    MetricRefV2,
+    StatusPolicyRefV1,
+    TimeRoleRefV2,
+)
 from app.domain.analytics.source_binding import (
     LF_LOGISTICS_SHIPMENT_SOURCE_BINDING_TEMPLATE_V2,
     LF_SALES_ORDER_SOURCE_BINDING_TEMPLATE_V2,
@@ -86,9 +93,7 @@ def _fixture(monkeypatch: pytest.MonkeyPatch, query_id: str):
     )
     binding = template.publish(profile=profile, status="enabled")
     source_id = LF_SALES_SOURCE_ID if is_sales else LF_LOGISTICS_SOURCE_ID
-    source_queries = (
-        LF_ACCEPTANCE_QUERY_IDS[:3] if is_sales else LF_ACCEPTANCE_QUERY_IDS[3:]
-    )
+    source_queries = LF_ACCEPTANCE_QUERY_IDS[:3] if is_sales else LF_ACCEPTANCE_QUERY_IDS[3:]
     policy = runtime_module._LfRuntimeSourcePolicy(
         source_id=source_id,
         source_role="sales" if is_sales else "logistics",
@@ -132,17 +137,29 @@ def _fixture(monkeypatch: pytest.MonkeyPatch, query_id: str):
         value for value in P0_TIME_ROLE_DEFINITIONS_V1 if value.time_role_id == item.time_role_id
     )
     statuses = tuple(
-        governed_status_policy_by_id(value.rsplit(".", 1)[0])
-        for value in item.status_policy_refs
+        governed_status_policy_by_id(value.rsplit(".", 1)[0]) for value in item.status_policy_refs
     )
     directive = AnalysisDirectiveV2(
         directive_id=f"directive:{query_id}",
         analysis_kind="descriptive_analysis",
         resolved_query=f"fixed LF query {query_id}",
-        metric_refs=(MetricRefV2(metric_id=metric.metric_id, definition_version=metric.definition_version),),
-        dimension_refs=(DimensionRefV2(dimension_id=dimension.dimension_id, definition_version=dimension.definition_version),),
-        time_role_ref=TimeRoleRefV2(time_role_id=time_role.time_role_id, definition_version=time_role.definition_version),
-        filter_policy_refs=tuple(StatusPolicyRefV1(status_policy_id=value.status_policy_id, definition_version=value.definition_version) for value in statuses),
+        metric_refs=(
+            MetricRefV2(metric_id=metric.metric_id, definition_version=metric.definition_version),
+        ),
+        dimension_refs=(
+            DimensionRefV2(
+                dimension_id=dimension.dimension_id, definition_version=dimension.definition_version
+            ),
+        ),
+        time_role_ref=TimeRoleRefV2(
+            time_role_id=time_role.time_role_id, definition_version=time_role.definition_version
+        ),
+        filter_policy_refs=tuple(
+            StatusPolicyRefV1(
+                status_policy_id=value.status_policy_id, definition_version=value.definition_version
+            )
+            for value in statuses
+        ),
         semantic_registry_version="analytics-registry.v1",
     )
     policies = ResolvedGovernedAnalyticsPoliciesV1(
@@ -229,6 +246,48 @@ def test_compiler_rejects_unknown_query_and_partial_month(
     kwargs["query_id"] = "caller_sql"
     with pytest.raises(ValueError, match="five fixed"):
         compile_governed_lf_analytics_execution_v2(**kwargs)
+
+
+def test_fixed_sales_monthly_report_combines_three_single_metric_nodes(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    route_ref = _ref("route:fixed-sales-monthly", ROUTE_PLAN_SCHEMA_VERSION, "d")
+    compiled = []
+    for query_id in FIXED_SALES_MONTHLY_REPORT_QUERY_IDS:
+        catalog, closure, grant, directive, runtime, row_refs, field_refs, policies = _fixture(
+            monkeypatch, query_id
+        )
+        compiled.append(
+            compile_governed_lf_analytics_execution_v2(
+                execution_input_id=f"input:fixed-report:{query_id}",
+                catalog=catalog,
+                query_id=query_id,
+                closure=closure,
+                grant=grant,
+                query_envelope_ref=_ref(grant.request_id, QUERY_ENVELOPE_SCHEMA_VERSION, "c"),
+                route_plan_ref=route_ref,
+                directive=directive,
+                runtime_lineage=runtime,
+                row_policy_refs=row_refs,
+                field_policy_refs=field_refs,
+                resolved_policies=policies,
+                period_start=date(2025, 6, 1),
+                period_end_exclusive=date(2025, 7, 1),
+            )
+        )
+
+    inputs, plan = combine_fixed_sales_monthly_report_execution_v2(tuple(compiled))
+
+    assert len(inputs) == 3
+    assert all(len(item.query_spec.metric_refs) == 1 for item in inputs)
+    assert plan.shape == "composite"
+    assert len(plan.nodes) == 3
+    assert plan.max_calls == 3
+    assert plan.required_evidence_ids == [
+        "metric:sales_order_count",
+        "metric:sales_amount_total",
+        "metric:sales_actual_payable_total",
+    ]
 
 
 def test_execution_control_accepts_only_the_exact_lf_logical_policy_refs(

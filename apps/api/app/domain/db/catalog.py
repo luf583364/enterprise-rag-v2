@@ -314,9 +314,7 @@ WHERE ROWNUM <= 120
 
 
 _LF_SALES_SQL_TEMPLATES = {
-    "sales_order_count_by_month": _build_lf_sales_monthly_sql(
-        "CAST(COUNT(*) AS NUMBER(38,0))"
-    ),
+    "sales_order_count_by_month": _build_lf_sales_monthly_sql("CAST(COUNT(*) AS NUMBER(38,0))"),
     "sales_amount_total_by_month": _build_lf_sales_monthly_sql(
         "CAST(SUM(total_amount) AS NUMBER(38,4))"
     ),
@@ -1514,7 +1512,9 @@ def _validate_lf_acceptance_sql(query_id: str, sql: str, *, row_limit: int) -> N
     ):
         raise ValueError("LF acceptance SQL parameter or outer row-cap shape is invalid")
     distinct_position = normalized.index("SELECT DISTINCT")
-    count_position = normalized.index("GROUP BY ORDER_NUM" if query_id in _LF_SALES_QUERY_IDS else "GROUP BY EXPRESS_NUM")
+    count_position = normalized.index(
+        "GROUP BY ORDER_NUM" if query_id in _LF_SALES_QUERY_IDS else "GROUP BY EXPRESS_NUM"
+    )
     conflict_filter_position = normalized.index("VARIANT_COUNT = 1")
     monthly_group_position = normalized.rfind(
         "GROUP BY TRUNC(ORDER_DATE, 'MM')"
@@ -1527,7 +1527,10 @@ def _validate_lf_acceptance_sql(query_id: str, sql: str, *, row_limit: int) -> N
         else "ORDER BY TRUNC(OUTBOUND_DATE, 'MM')"
     )
     if not (
-        distinct_position < count_position < conflict_filter_position < monthly_group_position
+        distinct_position
+        < count_position
+        < conflict_filter_position
+        < monthly_group_position
         < monthly_order_position
     ):
         raise ValueError("LF acceptance SQL must exclude conflicts before monthly aggregation")
@@ -1573,7 +1576,8 @@ def _validate_lf_acceptance_sql(query_id: str, sql: str, *, row_limit: int) -> N
 
     expected_cast = (
         "CAST(COUNT(*) AS NUMBER(38,0))"
-        if query_id in {
+        if query_id
+        in {
             "sales_order_count_by_month",
             "shipment_count_by_outbound_month",
         }

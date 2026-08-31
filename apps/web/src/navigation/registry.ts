@@ -1,4 +1,5 @@
-export type AppRole = "admin" | "analyst" | "viewer";
+import type { CapabilityKey } from "@/types/identity";
+
 export type PrimaryNavigationIcon = "home" | "dialogue" | "knowledge" | "operations" | "governance";
 export type ConsoleAreaId = "operations" | "governance";
 
@@ -8,7 +9,7 @@ export interface PrimaryNavigationItem {
   to: string;
   icon: PrimaryNavigationIcon;
   activePaths: string[];
-  roles?: AppRole[];
+  requiredAnyCapabilities?: CapabilityKey[];
 }
 
 export interface PrimaryNavigationGroup {
@@ -22,6 +23,7 @@ export interface ConsoleNavigationItem {
   label: string;
   to: string;
   icon: string;
+  requiredAnyCapabilities: CapabilityKey[];
 }
 
 export interface ConsoleNavigationGroup {
@@ -84,7 +86,11 @@ export const primaryNavigationGroups: PrimaryNavigationGroup[] = [
         to: "/admin/overview",
         icon: "operations",
         activePaths: ["/admin/overview", "/admin/traces", "/admin/bad-cases"],
-        roles: ["admin"],
+        requiredAnyCapabilities: [
+          "system.runtime.read",
+          "system.audit.read",
+          "system.badcase.manage",
+        ],
       },
       {
         id: "governance",
@@ -96,12 +102,23 @@ export const primaryNavigationGroups: PrimaryNavigationGroup[] = [
           "/admin/knowledge-bases",
           "/admin/query-catalog",
           "/admin/users",
+          "/admin/roles",
+          "/admin/authorization-operations",
           "/admin/policies",
           "/admin/exports",
           "/admin/dictionaries",
           "/admin/model-config",
         ],
-        roles: ["admin"],
+        requiredAnyCapabilities: [
+          "system.runtime.read",
+          "knowledge.kb.read",
+          "system.entity_registry.read",
+          "system.data_policy.read",
+          "identity.user.read",
+          "system.platform.manage",
+          "report.read",
+          "report.export",
+        ],
       },
     ],
   },
@@ -117,14 +134,32 @@ export const consoleNavigationAreas: Record<ConsoleAreaId, ConsoleNavigationArea
       {
         title: "运行",
         items: [
-          { id: "overview", label: "运行总览", to: "/admin/overview", icon: "home" },
-          { id: "traces", label: "请求诊断", to: "/admin/traces", icon: "route" },
+          {
+            id: "overview",
+            label: "运行总览",
+            to: "/admin/overview",
+            icon: "home",
+            requiredAnyCapabilities: ["system.runtime.read"],
+          },
+          {
+            id: "traces",
+            label: "请求诊断",
+            to: "/admin/traces",
+            icon: "route",
+            requiredAnyCapabilities: ["system.audit.read"],
+          },
         ],
       },
       {
         title: "质量",
         items: [
-          { id: "bad-cases", label: "问题闭环", to: "/admin/bad-cases", icon: "bug" },
+          {
+            id: "bad-cases",
+            label: "问题闭环",
+            to: "/admin/bad-cases",
+            icon: "bug",
+            requiredAnyCapabilities: ["system.badcase.manage"],
+          },
         ],
       },
     ],
@@ -138,32 +173,67 @@ export const consoleNavigationAreas: Record<ConsoleAreaId, ConsoleNavigationArea
       {
         title: "数据与知识",
         items: [
-          { id: "datasources", label: "数据源", to: "/admin/datasources", icon: "database" },
+          {
+            id: "datasources",
+            label: "数据源",
+            to: "/admin/datasources",
+            icon: "server",
+            requiredAnyCapabilities: ["system.runtime.read"],
+          },
           {
             id: "knowledge-runtime",
             label: "知识库运行状态",
             to: "/admin/knowledge-bases",
-            icon: "book",
+            icon: "library",
+            requiredAnyCapabilities: ["knowledge.kb.read"],
           },
           {
             id: "dictionaries",
             label: "数据字典",
             to: "/admin/dictionaries",
-            icon: "dictionary",
+            icon: "book-open-text",
+            requiredAnyCapabilities: ["system.entity_registry.read"],
           },
           {
             id: "query-catalog",
             label: "Query Catalog",
             to: "/admin/query-catalog",
-            icon: "list",
+            icon: "list-tree",
+            requiredAnyCapabilities: ["system.data_policy.read"],
           },
         ],
       },
       {
         title: "组织与权限",
         items: [
-          { id: "users", label: "人员管理", to: "/admin/users", icon: "users" },
-          { id: "policies", label: "权限策略", to: "/admin/policies", icon: "shield" },
+          {
+            id: "users",
+            label: "人员管理",
+            to: "/admin/users",
+            icon: "users",
+            requiredAnyCapabilities: ["identity.user.read"],
+          },
+          {
+            id: "roles",
+            label: "角色管理",
+            to: "/admin/roles",
+            icon: "badge-check",
+            requiredAnyCapabilities: ["system.platform.manage"],
+          },
+          {
+            id: "authorization-operations",
+            label: "权限诊断",
+            to: "/admin/authorization-operations",
+            icon: "scan-search",
+            requiredAnyCapabilities: ["authorization.grant.read"],
+          },
+          {
+            id: "policies",
+            label: "权限策略",
+            to: "/admin/policies",
+            icon: "shield-check",
+            requiredAnyCapabilities: ["system.data_policy.read"],
+          },
         ],
       },
       {
@@ -173,9 +243,16 @@ export const consoleNavigationAreas: Record<ConsoleAreaId, ConsoleNavigationArea
             id: "model-config",
             label: "模型配置",
             to: "/admin/model-config",
-            icon: "settings",
+            icon: "sliders-horizontal",
+            requiredAnyCapabilities: ["system.platform.manage"],
           },
-          { id: "exports", label: "报告导出", to: "/admin/exports", icon: "upload" },
+          {
+            id: "exports",
+            label: "报告导出",
+            to: "/admin/exports",
+            icon: "file-down",
+            requiredAnyCapabilities: ["report.read", "report.export"],
+          },
         ],
       },
     ],
@@ -188,15 +265,51 @@ export const allConsoleNavigationItems: ConsoleNavigationEntry[] = (
   area.groups.flatMap((group) => group.items.map((item) => ({ ...item, area: area.id }))),
 );
 
-export function primaryNavigationForRole(role?: string): PrimaryNavigationGroup[] {
+export function primaryNavigationForCapabilities(
+  capabilities: readonly CapabilityKey[],
+): PrimaryNavigationGroup[] {
   return primaryNavigationGroups
     .map((group) => ({
       ...group,
-      items: group.items.filter(
-        (item) => item.roles === undefined || item.roles.includes(role as AppRole),
-      ),
+      items: group.items
+        .filter((item) => hasAnyCapability(capabilities, item.requiredAnyCapabilities))
+        .map((item) => {
+          if (item.id !== "operations" && item.id !== "governance") return item;
+          const firstVisible = consoleNavigationForCapabilities(item.id, capabilities).groups
+            .flatMap((navigationGroup) => navigationGroup.items)[0];
+          return firstVisible ? { ...item, to: firstVisible.to } : item;
+        }),
     }))
     .filter((group) => group.items.length > 0);
+}
+
+export function consoleNavigationForCapabilities(
+  area: ConsoleAreaId,
+  capabilities: readonly CapabilityKey[],
+): ConsoleNavigationArea {
+  const navigation = consoleNavigationAreas[area];
+  return {
+    ...navigation,
+    groups: navigation.groups
+      .map((group) => ({
+        ...group,
+        items: group.items.filter((item) =>
+          hasAnyCapability(capabilities, item.requiredAnyCapabilities),
+        ),
+      }))
+      .filter((group) => group.items.length > 0),
+  };
+}
+
+export function hasAnyCapability(
+  capabilities: readonly CapabilityKey[],
+  required?: readonly CapabilityKey[],
+): boolean {
+  return (
+    required === undefined ||
+    required.length === 0 ||
+    required.some((key) => capabilities.includes(key))
+  );
 }
 
 export function isPrimaryNavigationActive(

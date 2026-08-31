@@ -1,10 +1,6 @@
 import type { ChatEvent, ChatRequest, ChatResponse } from "@/types/events";
 import { SseParser } from "@/utils/sseParser";
 
-export type ChatRequestWithAttachments = ChatRequest & {
-  attachment_refs?: string[];
-};
-
 export type OrdinaryChatRequest = Omit<
   ChatRequest,
   "kb_id" | "resource_ids" | "resource_scope_mode" | "collection_name"
@@ -77,13 +73,21 @@ export async function streamChat(
   }
 }
 
-export async function postChat(request: ChatRequestWithAttachments): Promise<ChatResponse> {
+export async function postChat(request: OrdinaryChatRequest): Promise<ChatResponse> {
+  // `postChat` is a legacy, non-production convenience call. Keep it on the
+  // ordinary-chat contract even if an untyped caller supplies stale V1/V2
+  // resource-selection fields at runtime.
+  const ordinaryRequest = { ...(request as ChatRequest) };
+  delete ordinaryRequest.kb_id;
+  delete ordinaryRequest.resource_ids;
+  delete ordinaryRequest.resource_scope_mode;
+  delete ordinaryRequest.collection_name;
   const response = await fetch("/api/chat", {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
     },
-    body: JSON.stringify({ ...request, stream: false }),
+    body: JSON.stringify({ ...ordinaryRequest, stream: false }),
   });
 
   if (!response.ok) {

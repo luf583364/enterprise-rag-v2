@@ -17,9 +17,7 @@ AGENT_RUN_STATE_PATCH_V4_SCHEMA_VERSION = "agent-run-state-patch.v4"
 class AgentRunStateV4(AgentRunStateV3):
     """V3 semantics with only the Execution input contract advanced to V2."""
 
-    schema_version: Literal[AGENT_RUN_STATE_V4_SCHEMA_VERSION] = (
-        AGENT_RUN_STATE_V4_SCHEMA_VERSION
-    )
+    schema_version: Literal[AGENT_RUN_STATE_V4_SCHEMA_VERSION] = AGENT_RUN_STATE_V4_SCHEMA_VERSION
 
 
 class AgentRunStatePatchV4(AgentRunStatePatchV3):

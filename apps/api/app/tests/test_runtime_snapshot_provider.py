@@ -157,12 +157,10 @@ def test_dynamic_catalog_narrows_non_admin_to_shared_and_owned_resources() -> No
         "kb-owned",
         "static-governed",
     }
-    assert _knowledge_base_ids(admin) == {
-        "kb-shared",
-        "kb-owned",
-        "kb-other",
-        "static-governed",
-    }
+    # Owner/admin classification is not a V1 knowledge resource grant. The
+    # active catalog therefore cannot broaden a caller beyond the grant-backed
+    # authorization chain.
+    assert _knowledge_base_ids(admin) == {"kb-shared", "static-governed"}
 
 
 def test_versioned_registry_unavailable_is_exposed_as_runtime_snapshot_unavailable() -> None:

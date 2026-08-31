@@ -40,6 +40,7 @@ const router = useRouter();
 const draft = ref("");
 const evidenceDrawerOpen = ref(false);
 const selectedCitationId = ref<string | null>(null);
+const previewCitationId = ref<string | null>(null);
 const selectedEvidenceMessageId = ref<string | null>(null);
 const composerAttachments = ref<ChatAttachmentDraft[]>([]);
 const attachmentPreparationBusy = ref(false);
@@ -47,9 +48,9 @@ const attachmentControllers = new Map<string, AbortController>();
 const workspaceRail = useResizableRail({
   storageKey: "app_workspace_sidebar_width",
   cssVar: "--workspace-sidebar-w",
-  defaultWidth: 300,
-  minWidth: 220,
-  maxWidth: 460,
+  defaultWidth: 196,
+  minWidth: 176,
+  maxWidth: 260,
 });
 
 const dialogueSessions = computed(() => sessions.sessionsByType("dialogue"));
@@ -98,6 +99,7 @@ watch(
     dialogue.selectSession(sessionId);
     evidenceDrawerOpen.value = false;
     selectedCitationId.value = null;
+    previewCitationId.value = null;
     selectedEvidenceMessageId.value = null;
   },
   { immediate: true },
@@ -112,7 +114,7 @@ function createNewSession(): void {
 }
 
 function selectSession(sessionId: string): void {
-  if (sessions.selectSession(sessionId, dialogue.isStreaming)) {
+  if (sessions.selectSession(sessionId, attachmentUploadBusy.value)) {
     dialogue.selectSession(sessionId);
     draft.value = "";
   }
@@ -153,6 +155,7 @@ async function submit(message: string): Promise<void> {
   }
   evidenceDrawerOpen.value = false;
   selectedCitationId.value = null;
+  previewCitationId.value = null;
   selectedEvidenceMessageId.value = null;
   await dialogue.sendMessage(message);
 }
@@ -166,6 +169,7 @@ async function submitWithAttachments(payload: DialogueSubmitPayload): Promise<vo
   }
   evidenceDrawerOpen.value = false;
   selectedCitationId.value = null;
+  previewCitationId.value = null;
   selectedEvidenceMessageId.value = null;
   await dialogue.sendMessage(payload.message, attachmentRefs);
 }
@@ -290,12 +294,24 @@ function validateAttachment(file: File): string | null {
 
 function openCitationSource(payload: { citation: CitationItem; message: ChatMessage }): void {
   selectedCitationId.value = payload.citation.citation_id;
+  previewCitationId.value = null;
   selectedEvidenceMessageId.value = payload.message.id;
   evidenceDrawerOpen.value = true;
 }
 
+function previewCitationSource(payload: {
+  citation: CitationItem | null;
+  message: ChatMessage;
+}): void {
+  if (!evidenceDrawerOpen.value || evidenceAssistant.value?.id !== payload.message.id) {
+    return;
+  }
+  previewCitationId.value = payload.citation?.citation_id ?? null;
+}
+
 function openProcessing(message: ChatMessage): void {
   selectedCitationId.value = null;
+  previewCitationId.value = null;
   selectedEvidenceMessageId.value = message.id;
   evidenceDrawerOpen.value = true;
 }
@@ -336,7 +352,9 @@ onMounted(async () => {
       create-label="新建业务对话"
       :sessions="dialogueSessions"
       :active-session-id="sessions.activeDialogueSessionId"
-      :locked="workspaceLocked"
+      :actions-locked="workspaceLocked"
+      :navigation-locked="attachmentUploadBusy"
+      :unread-session-ids="dialogue.unreadSessionIds"
       @create="createNewSession"
       @select="selectSession"
       @rename="renameSession"
@@ -360,12 +378,17 @@ onMounted(async () => {
 
     <main class="dialogue-main">
       <template v-if="hasMessages">
-        <ChatContainer
-          :messages="dialogue.messages"
-          @business-prompt="submit"
-          @open-citation-source="openCitationSource"
-          @open-processing="openProcessing"
-        />
+        <Transition name="session-workspace" mode="out-in">
+          <ChatContainer
+            :key="sessions.activeDialogueSessionId"
+            :messages="dialogue.messages"
+            show-conversation-navigator
+            @business-prompt="submit"
+            @open-citation-source="openCitationSource"
+            @preview-citation-source="previewCitationSource"
+            @open-processing="openProcessing"
+          />
+        </Transition>
         <DialogueComposer
           v-model="draft"
           :disabled="dialogue.inputLocked || attachmentPreparationBusy"
@@ -439,6 +462,7 @@ onMounted(async () => {
         :latest-assistant="evidenceAssistant"
         :is-streaming="evidenceIsStreaming"
         :selected-citation-id="selectedCitationId"
+        :highlight-citation-id="previewCitationId"
       />
     </aside>
   </section>
@@ -449,9 +473,9 @@ onMounted(async () => {
   position: relative;
   display: grid;
   grid-template-columns: var(--workspace-sidebar-w, 300px) 8px minmax(0, 1fr);
-  height: 100vh;
+  height: 100%;
   min-height: 0;
-  background: #f7f5ef;
+  background: transparent;
   overflow: hidden;
 }
 
@@ -482,6 +506,16 @@ onMounted(async () => {
   min-height: 0;
   display: flex;
   flex-direction: column;
+}
+
+.session-workspace-enter-active,
+.session-workspace-leave-active {
+  transition: opacity 160ms ease;
+}
+
+.session-workspace-enter-from,
+.session-workspace-leave-to {
+  opacity: 0;
 }
 
 .agentos-empty {
@@ -540,7 +574,7 @@ h1 {
   gap: 10px;
   width: 100%;
   border: 1px solid var(--c-border);
-  border-radius: 14px;
+  border-radius: 7px;
   background: rgba(255, 254, 250, 0.78);
   padding: 14px;
 }
@@ -572,7 +606,7 @@ h1 {
 .example-grid button {
   min-height: 58px;
   border: 1px solid rgba(31, 35, 32, 0.1);
-  border-radius: 14px;
+  border-radius: 7px;
   background: #fffefa;
   color: #30322d;
   padding: 0 16px;
@@ -610,12 +644,22 @@ h1 {
   background: #f7f5ef;
   box-shadow: -16px 0 42px rgba(36, 35, 31, 0.16);
   padding: 16px;
-  transform: translateX(100%);
-  transition: transform 0.22s ease;
+  opacity: 0;
+  pointer-events: none;
+  transform: translateX(16px);
+  transition:
+    opacity 0.2s ease,
+    transform 0.2s ease,
+    visibility 0s linear 0.2s;
+  visibility: hidden;
 }
 
 .evidence-column.drawer-open {
+  opacity: 1;
+  pointer-events: auto;
   transform: translateX(0);
+  transition-delay: 0s;
+  visibility: visible;
 }
 
 .drawer-close {
@@ -645,6 +689,15 @@ h1 {
 .evidence-backdrop.open {
   opacity: 1;
   pointer-events: auto;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .evidence-column,
+  .evidence-backdrop,
+  .session-workspace-enter-active,
+  .session-workspace-leave-active {
+    transition: none;
+  }
 }
 
 .empty-dialogue-composer :deep(.composer-card) {

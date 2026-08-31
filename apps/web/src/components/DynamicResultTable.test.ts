@@ -45,7 +45,7 @@ describe("DynamicResultTable", () => {
 
     expect(source).toContain(':aria-busy="isRevealing"');
     expect(source).toContain("visibleRowCount.value + Math.max(1, props.rowBatchSize)");
-    expect(source).toContain("}, 90);");
+    expect(source).toContain("}, 60);");
     expect(source).toContain("@media (prefers-reduced-motion: reduce)");
   });
 

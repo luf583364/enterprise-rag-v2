@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from app.application.knowledge_base_access_admin_service import (
     KnowledgeBaseAccessControl,
@@ -14,6 +14,7 @@ from app.domain.knowledge_base.access_grants import (
     GrantStatus,
     GrantSubjectType,
     KnowledgeBaseAccessGrant,
+    ResourceType,
 )
 from app.domain.knowledge_base.registry import (
     KnowledgeBase,
@@ -48,8 +49,14 @@ class QueryGrantResponse(BaseModel):
     subject_type: GrantSubjectType
     subject_id: str
     knowledge_base_id: str
+    resource_type: ResourceType
     capability: GrantCapability
     status: GrantStatus
+    valid_from: datetime | None
+    valid_until: datetime | None
+    grant_reason: str | None
+    revoked_at: datetime | None
+    revoked_by: str | None
     revision: int
     created_at: datetime
     created_by: str
@@ -63,8 +70,14 @@ class QueryGrantResponse(BaseModel):
             subject_type=value.subject_type,
             subject_id=value.subject_id,
             knowledge_base_id=value.knowledge_base_id,
+            resource_type=value.resource_type,
             capability=value.capability,
             status=value.status,
+            valid_from=value.valid_from,
+            valid_until=value.valid_until,
+            grant_reason=value.grant_reason,
+            revoked_at=value.revoked_at,
+            revoked_by=value.revoked_by,
             revision=value.revision,
             created_at=value.created_at,
             created_by=value.created_by,
@@ -99,6 +112,23 @@ class UpsertQueryGrantRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     status: GrantStatus
+    valid_from: datetime | None = None
+    valid_until: datetime | None = None
+    grant_reason: str | None = Field(default=None, min_length=3, max_length=256)
+
+
+class UpsertUserQueryGrantRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    valid_from: datetime | None = None
+    valid_until: datetime
+    grant_reason: str = Field(min_length=3, max_length=256)
+
+    @model_validator(mode="after")
+    def _window(self) -> "UpsertUserQueryGrantRequest":
+        if self.valid_from is not None and self.valid_until <= self.valid_from:
+            raise ValueError("valid_until must be later than valid_from")
+        return self
 
 
 class UpdateQueryGrantStatusRequest(BaseModel):
@@ -106,3 +136,29 @@ class UpdateQueryGrantStatusRequest(BaseModel):
 
     status: GrantStatus
     expected_revision: int = Field(ge=0)
+
+
+class ResourceAuthorizationPreviewRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    subject_type: GrantSubjectType
+    subject_id: str = Field(min_length=1, max_length=64)
+    knowledge_base_id: str = Field(min_length=1, max_length=64)
+    valid_from: datetime | None = None
+    valid_until: datetime | None = None
+    grant_reason: str = Field(min_length=3, max_length=256)
+
+
+class ResourceAuthorizationPreviewResponse(BaseModel):
+    model_config = ConfigDict(extra="forbid", use_enum_values=True)
+
+    mutation: bool = False
+    subject_type: GrantSubjectType
+    subject_id: str
+    knowledge_base_id: str
+    action: GrantCapability = GrantCapability.QUERY
+    current_v2_authorized: bool | None
+    proposed_v2_authorized: bool | None
+    affected_users: dict[str, int]
+    authorization_revision: int
+    evaluated_at: datetime

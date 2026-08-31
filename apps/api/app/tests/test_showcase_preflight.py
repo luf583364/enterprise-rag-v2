@@ -157,12 +157,15 @@ def test_collect_snapshot_revokes_the_probe_session(monkeypatch: pytest.MonkeyPa
     assert ("http://api.test/api/auth/logout", "POST") in calls
 
 
-def test_existing_showcase_account_is_never_silently_overwritten() -> None:
-    with pytest.raises(account.ExistingAccountCredentialsInvalid):
-        account.decide_account_action(account_exists=True, credentials_valid=False)
-
-    assert account.decide_account_action(account_exists=False, credentials_valid=False) == "create"
-    assert account.decide_account_action(account_exists=True, credentials_valid=True) == "reuse"
+def test_showcase_account_mutations_require_a_separate_operator() -> None:
+    with pytest.raises(RuntimeError, match="SHOWCASE_OPERATOR_USERNAME"):
+        account.operator_credentials_from_environment({})
+    assert account.operator_credentials_from_environment(
+        {
+            "SHOWCASE_OPERATOR_USERNAME": " admin ",
+            "SHOWCASE_OPERATOR_PASSWORD": "private-operator-pass",
+        }
+    ) == ("admin", "private-operator-pass")
 
 
 def test_showcase_cleanup_rejects_ordinary_accounts() -> None:
@@ -173,3 +176,53 @@ def test_showcase_cleanup_rejects_ordinary_accounts() -> None:
         cleanup.showcase_username_from_environment({"SHOWCASE_USERNAME": " Showcase_Record_01 "})
         == "showcase_record_01"
     )
+
+
+def test_showcase_account_is_stable_reusable_and_managed_through_identity_service(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from app.application.identity_service import IdentityService, InvalidCredentials
+    from app.core import config as app_config
+    from app.domain.identity.models import UserStatus
+    from app.infrastructure.persistence.db import init_db, make_engine, make_session_factory
+    from app.infrastructure.persistence.identity_store import IdentityStore
+
+    database_url = f"sqlite:///{(tmp_path / 'showcase-identity.db').as_posix()}"
+    monkeypatch.setenv("DATABASE_URL", database_url)
+    app_config.get_settings.cache_clear()
+    engine = make_engine(database_url)
+    init_db(engine)
+    store = IdentityStore(make_session_factory(engine))
+    service = IdentityService(store, session_ttl_seconds=3600)
+    service.bootstrap_admin(
+        username="operator",
+        display_name="Operator",
+        password="Operator-password-2026",
+    )
+    engine.dispose()
+    monkeypatch.setenv("SHOWCASE_USERNAME", "showcase_record")
+    monkeypatch.setenv("SHOWCASE_PASSWORD", "Target-password-2026-a")
+    monkeypatch.setenv("SHOWCASE_OPERATOR_USERNAME", "operator")
+    monkeypatch.setenv("SHOWCASE_OPERATOR_PASSWORD", "Operator-password-2026")
+
+    first = account.prepare_account()
+    stopped = cleanup.deactivate_account()
+    monkeypatch.setenv("SHOWCASE_PASSWORD", "Target-password-2026-b")
+    second = account.prepare_account()
+
+    verify_engine = make_engine(database_url)
+    verify_store = IdentityStore(make_session_factory(verify_engine))
+    verify_service = IdentityService(verify_store, session_ttl_seconds=3600)
+    target = verify_store.get_user_by_username("showcase_record")
+    assert first["action"] == "create"
+    assert stopped["action"] == "deactivate"
+    assert second["action"] == "reuse"
+    assert target is not None and target.status is UserStatus.ACTIVE
+    with pytest.raises(InvalidCredentials):
+        verify_service.login("showcase_record", "Target-password-2026-a")
+    assert (
+        verify_service.login("showcase_record", "Target-password-2026-b").principal.user_id
+        == target.user_id
+    )
+    verify_engine.dispose()

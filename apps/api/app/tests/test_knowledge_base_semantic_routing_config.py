@@ -50,7 +50,10 @@ def test_semantic_routing_is_disabled_in_runtime_and_safe_templates() -> None:
 
 
 def test_semantic_routing_requires_release_snapshot_and_authorized_routing() -> None:
-    values = {name: True for name in FeatureFlags.model_fields}
+    values = {
+        name: ("legacy" if name == "resource_authorization_runtime_mode" else True)
+        for name in FeatureFlags.model_fields
+    }
     flags = FeatureFlags(_env_file=None, **values)
     validate_query_routing_runtime_dependencies(flags, persistence_backend="sqlite")
 

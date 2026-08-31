@@ -17,7 +17,12 @@ from app.domain.analytics.metric_registry import (
     governed_metric_by_id,
     governed_status_policy_by_id,
 )
-from app.domain.analytics.semantic_refs import DimensionRefV2, MetricRefV2, StatusPolicyRefV1, TimeRoleRefV2
+from app.domain.analytics.semantic_refs import (
+    DimensionRefV2,
+    MetricRefV2,
+    StatusPolicyRefV1,
+    TimeRoleRefV2,
+)
 from app.domain.analytics.source_binding import LF_SALES_ORDER_SOURCE_BINDING_TEMPLATE_V2
 from app.domain.db.catalog import LF_SALES_SOURCE_ID, build_lf_acceptance_analytics_catalog
 from app.domain.query_routing.analysis_directive_v2 import AnalysisDirectiveV2
@@ -71,10 +76,24 @@ def _spec() -> GovernedAnalyticsQuerySpecV2:
         directive_id="directive:lf-sales-count",
         analysis_kind="descriptive_analysis",
         resolved_query="LF sales count by month",
-        metric_refs=(MetricRefV2(metric_id=metric.metric_id, definition_version=metric.definition_version),),
-        dimension_refs=(DimensionRefV2(dimension_id=dimension.dimension_id, definition_version=dimension.definition_version),),
-        time_role_ref=TimeRoleRefV2(time_role_id=SALES_ORDER_PERIOD_V1.time_role_id, definition_version=SALES_ORDER_PERIOD_V1.definition_version),
-        filter_policy_refs=(StatusPolicyRefV1(status_policy_id=status.status_policy_id, definition_version=status.definition_version),),
+        metric_refs=(
+            MetricRefV2(metric_id=metric.metric_id, definition_version=metric.definition_version),
+        ),
+        dimension_refs=(
+            DimensionRefV2(
+                dimension_id=dimension.dimension_id, definition_version=dimension.definition_version
+            ),
+        ),
+        time_role_ref=TimeRoleRefV2(
+            time_role_id=SALES_ORDER_PERIOD_V1.time_role_id,
+            definition_version=SALES_ORDER_PERIOD_V1.definition_version,
+        ),
+        filter_policy_refs=(
+            StatusPolicyRefV1(
+                status_policy_id=status.status_policy_id,
+                definition_version=status.definition_version,
+            ),
+        ),
         semantic_registry_version="analytics-registry.v1",
     )
     binding = LF_SALES_ORDER_SOURCE_BINDING_TEMPLATE_V2.publish(profile=sales, status="enabled")
@@ -97,11 +116,15 @@ def _spec() -> GovernedAnalyticsQuerySpecV2:
         source_bindings=(binding,),
         data_quality_gate=sales_gate,
         row_policy_refs=tuple(_ref(value, "row-policy.v1", "a") for value in item.row_policy_refs),
-        field_policy_refs=tuple(_ref(value, "field-policy.v1", "b") for value in item.field_policy_refs),
+        field_policy_refs=tuple(
+            _ref(value, "field-policy.v1", "b") for value in item.field_policy_refs
+        ),
         parameter_bindings=parameter_bindings,
         spec_id="query-spec:lf-sales-count",
         revision=1,
-        result_schema_ref=_ref("result:lf-month-value", "analytics-data-view.lf-month-value.v1", "c"),
+        result_schema_ref=_ref(
+            "result:lf-month-value", "analytics-data-view.lf-month-value.v1", "c"
+        ),
     )
 
 
@@ -129,9 +152,10 @@ def test_v2_is_catalog_closed_and_contains_no_physical_or_sql_fields() -> None:
 
 
 def test_v2_rejects_caller_selected_query_identity_and_hash_tamper() -> None:
-    assert "query_id" not in inspect.signature(
-        GovernedAnalyticsQuerySpecV2.create_from_catalog_item
-    ).parameters
+    assert (
+        "query_id"
+        not in inspect.signature(GovernedAnalyticsQuerySpecV2.create_from_catalog_item).parameters
+    )
     payload = _spec().model_dump()
     payload["query_template_hash"] = "f" * 64
     with pytest.raises(ValidationError, match="content hash mismatch"):

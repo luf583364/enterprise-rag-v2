@@ -2,7 +2,7 @@ import { defineStore } from "pinia";
 import { computed, ref } from "vue";
 
 import { identityApi, IdentityApiError } from "@/api/identity";
-import type { IdentityUser } from "@/types/identity";
+import type { AccessContext, CapabilityKey, IdentityUser } from "@/types/identity";
 
 // This is only a probe hint. The HttpOnly cookie and backend remain the
 // authentication source of truth; the value contains no identity or token.
@@ -10,6 +10,8 @@ export const AUTH_SESSION_HINT_KEY = "enterprise-rag-v2:session-present";
 
 export const useAuthStore = defineStore("auth", () => {
   const user = ref<IdentityUser | null>(null);
+  const accessContext = ref<AccessContext | null>(null);
+  const accessContextError = ref("");
   const initialized = ref(false);
   const loading = ref(false);
   const error = ref("");
@@ -20,13 +22,32 @@ export const useAuthStore = defineStore("auth", () => {
   const normalizedApiKey = computed(() => apiKey.value.trim());
   const hasApiKey = computed(() => normalizedApiKey.value.length > 0);
   const isAuthenticated = computed(() => user.value !== null);
-  const isAdmin = computed(() => user.value?.role === "admin");
+  const capabilities = computed<CapabilityKey[]>(() => {
+    const context = accessContext.value;
+    if (
+      !context ||
+      context.status !== "ACTIVE" ||
+      user.value?.status !== "ACTIVE" ||
+      context.user_id !== user.value.user_id
+    ) {
+      return [];
+    }
+    return context.capabilities;
+  });
+  const isAdmin = computed(() => hasCapability("system.platform.manage"));
+  // Compatibility seam for management clients that still accept a deployment
+  // key. Authorization for session users comes from AccessContext.
   const hasUsableApiKey = computed(() => isAdmin.value || hasApiKey.value);
+
+  function hasCapability(key: CapabilityKey): boolean {
+    return capabilities.value.includes(key);
+  }
 
   async function initialize(force = false): Promise<void> {
     if (initialized.value && !force) return;
     if (!force && !hasSessionHint()) {
       user.value = null;
+      clearAccessContext();
       error.value = "";
       initialized.value = true;
       loading.value = false;
@@ -34,9 +55,11 @@ export const useAuthStore = defineStore("auth", () => {
     }
     loading.value = true;
     error.value = "";
+    clearAccessContext();
     try {
       user.value = await identityApi.me();
       rememberSessionHint();
+      await loadAccessContext();
     } catch (caught) {
       user.value = null;
       if (caught instanceof IdentityApiError && caught.status === 401) {
@@ -53,11 +76,13 @@ export const useAuthStore = defineStore("auth", () => {
   async function login(username: string, password: string): Promise<IdentityUser> {
     loading.value = true;
     error.value = "";
+    clearAccessContext();
     try {
       const result = await identityApi.login(username, password);
       user.value = result.user;
       initialized.value = true;
       rememberSessionHint();
+      await loadAccessContext();
       return result.user;
     } catch (caught) {
       error.value = loginErrorMessage(caught);
@@ -77,6 +102,7 @@ export const useAuthStore = defineStore("auth", () => {
 
   function clearSession(): void {
     user.value = null;
+    clearAccessContext();
     apiKey.value = "";
     initialized.value = true;
     forgetSessionHint();
@@ -94,8 +120,28 @@ export const useAuthStore = defineStore("auth", () => {
     return hasApiKey.value ? { "X-API-Key": normalizedApiKey.value } : {};
   }
 
+  async function loadAccessContext(): Promise<void> {
+    accessContext.value = null;
+    accessContextError.value = "";
+    try {
+      accessContext.value = await identityApi.accessContext();
+    } catch (caught) {
+      accessContext.value = null;
+      accessContextError.value = "权限上下文暂时不可用，管理功能已安全关闭。";
+      if (caught instanceof IdentityApiError && caught.status === 401) clearSession();
+    }
+  }
+
+  function clearAccessContext(): void {
+    accessContext.value = null;
+    accessContextError.value = "";
+  }
+
   return {
     user,
+    accessContext,
+    accessContextError,
+    capabilities,
     initialized,
     loading,
     error,
@@ -105,10 +151,12 @@ export const useAuthStore = defineStore("auth", () => {
     hasUsableApiKey,
     isAuthenticated,
     isAdmin,
+    hasCapability,
     initialize,
     login,
     logout,
     clearSession,
+    loadAccessContext,
     setApiKey,
     clearApiKey,
     authHeaders,

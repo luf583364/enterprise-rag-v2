@@ -15,4 +15,10 @@ describe("ProfileCenterPage department authority", () => {
   it("never sends department through the self-service profile endpoint", () => {
     expect(source).not.toContain("department: profileForm.department");
   });
+
+  it("renders the SSE preference as a complete switch instead of a detached thumb", () => {
+    expect(source).toContain('aria-label="SSE 流式输出"');
+    expect(source).toMatch(/\.switch\s*\{[^}]*display:\s*block;/s);
+    expect(source).toMatch(/\.switch\s*\{[^}]*width:\s*34px;[^}]*height:\s*18px;/s);
+  });
 });

@@ -29,6 +29,10 @@ try {
     if (-not (Test-Path -LiteralPath $webRoot -PathType Container)) {
         throw 'SHOWCASE_RUN_FAILED:WEB_ROOT_NOT_FOUND'
     }
+    if ([string]::IsNullOrWhiteSpace($env:SHOWCASE_OPERATOR_USERNAME) -or
+        [string]::IsNullOrWhiteSpace($env:SHOWCASE_OPERATOR_PASSWORD)) {
+        throw 'SHOWCASE_RUN_FAILED:OPERATOR_CREDENTIALS_REQUIRED'
+    }
 
     $randomBytes = New-Object byte[] 24
     $random = [Security.Cryptography.RandomNumberGenerator]::Create()
@@ -40,9 +44,7 @@ try {
     }
     $encoded = [Convert]::ToBase64String($randomBytes).TrimEnd('=')
     $password = $encoded.Replace('+', 'A').Replace('/', 'B') + '!Aa1'
-    $runSuffix = [Guid]::NewGuid().ToString('N').Substring(0, 10)
-
-    $env:SHOWCASE_USERNAME = 'showcase_{0}_{1}' -f $Target, $runSuffix
+    $env:SHOWCASE_USERNAME = 'showcase_{0}' -f $Target
     $env:SHOWCASE_PASSWORD = $password
     $env:SHOWCASE_DISPLAY_NAME = 'admin'
     $env:SHOWCASE_DWELL_SCALE = $DwellScale.ToString(

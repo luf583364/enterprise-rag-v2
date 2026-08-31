@@ -249,7 +249,7 @@ function fileType(name: string): string {
             :accept="ACCEPTED_FILE_TYPES"
             :disabled="disabled || busy"
             @change="onFileChange"
-          />
+          >
           <button
             class="paperclip-btn"
             type="button"
@@ -302,10 +302,8 @@ function fileType(name: string): string {
 }
 
 .composer-card:focus-within {
-  border-color: rgba(47, 123, 93, 0.72);
-  box-shadow:
-    0 0 0 3px rgba(47, 123, 93, 0.1),
-    0 20px 48px rgba(36, 35, 31, 0.09);
+  border-color: rgba(47, 123, 93, 0.42);
+  box-shadow: 0 18px 46px rgba(36, 35, 31, 0.085);
 }
 
 .composer-card.is-dragging {
@@ -328,6 +326,11 @@ textarea {
   font-family: inherit;
   font-size: 15px;
   line-height: 1.65;
+}
+
+textarea:focus-visible {
+  outline: 0;
+  box-shadow: none;
 }
 
 textarea::placeholder {

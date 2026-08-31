@@ -7,12 +7,15 @@ from types import SimpleNamespace
 import pytest
 from fastapi.testclient import TestClient
 
-from app.api.auth import require_api_key, resolve_role
+from app.api.chat import require_business_analytics
 from app.application.business_service import BusinessAnalyticsRequest, BusinessService
+from app.application.effective_capability_service import AuthorizationContext
 from app.application.report_service import ReportService
 from app.application.container import get_container
 from app.core.flags import require_flag
 from app.domain.analytics.query_builder import AnalyticsAccessDenied
+from app.domain.authorization.capabilities import BUSINESS_ANALYTICS_CAPABILITY
+from app.domain.identity.models import UserStatus
 from app.domain.observability.models import AuditRecord
 from app.main import create_app
 from app.infrastructure.persistence.db import init_db, make_engine, make_session_factory
@@ -38,6 +41,17 @@ def _service(tmp_path: Path, sink: _AuditSink | None = None) -> BusinessService:
     database_path = tmp_path / "sales_smoke.db"
     seed_sales_smoke_db(database_path)
     return BusinessService(database_path=database_path, observability_sink=sink)
+
+
+def _actor() -> AuthorizationContext:
+    return AuthorizationContext(
+        actor_id="admin-1",
+        actor_username="admin-1",
+        user_status=UserStatus.ACTIVE,
+        role_keys=("admin",),
+        capability_keys=frozenset({BUSINESS_ANALYTICS_CAPABILITY}),
+        authorization_revision=7,
+    )
 
 
 def test_details_are_range_scoped_paged_and_immutable(tmp_path: Path) -> None:
@@ -88,18 +102,18 @@ def test_viewer_projection_hides_amount_and_cross_role_access_is_denied(tmp_path
 
 def test_details_route_requires_auth_and_accepts_only_paging_parameters(tmp_path: Path) -> None:
     service = _service(tmp_path)
+    actor = _actor()
     response = asyncio.run(
         service.analyze(BusinessAnalyticsRequest(message="本月销售额"), role="admin")
     )
     assert response.detail is not None
     app = create_app()
     app.dependency_overrides[get_container] = lambda: SimpleNamespace(business_service=service)
-    app.dependency_overrides[resolve_role] = lambda: "admin"
     app.dependency_overrides[require_flag("chat_api")] = lambda: None
 
     with TestClient(app) as client:
         unauthorized = client.get(f"/api/business/analytics/{response.detail.detail_id}/details")
-        app.dependency_overrides[require_api_key] = lambda: None
+        app.dependency_overrides[require_business_analytics] = lambda: actor
         page = client.get(
             f"/api/business/analytics/{response.detail.detail_id}/details",
             params={"offset": 0, "limit": 1},

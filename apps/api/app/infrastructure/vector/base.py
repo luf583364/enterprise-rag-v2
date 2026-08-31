@@ -87,9 +87,9 @@ class VectorCollectionArtifactInspection(BaseModel):
 
     @model_validator(mode="after")
     def _records_are_canonical(self) -> "VectorCollectionArtifactInspection":
-        record_ids = tuple(record.record_id for record in self.records)
-        if record_ids != tuple(sorted(set(record_ids))):
-            raise ValueError("artifact records must be sorted and unique by record_id")
+        record_keys = tuple((record.kb_id or "", record.record_id) for record in self.records)
+        if record_keys != tuple(sorted(set(record_keys))):
+            raise ValueError("artifact records must be sorted and unique by kb_id and record_id")
         return self
 
     @property
@@ -111,6 +111,8 @@ class VectorStore(ABC):
         collection: str,
         file_id: str,
         records: list[VectorRecord],
+        *,
+        kb_id: str | None = None,
     ) -> int:
         """Atomically replace one file's records after preparing all embeddings."""
 
@@ -136,19 +138,37 @@ class VectorStore(ABC):
         """Return exact generic identifier matches without provider semantics."""
 
     @abstractmethod
-    def delete_by_file(self, collection: str, file_id: str) -> int: ...
+    def delete_by_file(
+        self, collection: str, file_id: str, *, kb_id: str | None = None
+    ) -> int: ...
 
     @abstractmethod
-    def update_file_name(self, collection: str, file_id: str, file_name: str) -> int: ...
+    def update_file_name(
+        self,
+        collection: str,
+        file_id: str,
+        file_name: str,
+        *,
+        kb_id: str | None = None,
+    ) -> int: ...
 
     @abstractmethod
-    def set_file_enabled(self, collection: str, file_id: str, enabled: bool) -> int: ...
+    def set_file_enabled(
+        self,
+        collection: str,
+        file_id: str,
+        enabled: bool,
+        *,
+        kb_id: str | None = None,
+    ) -> int: ...
 
     @abstractmethod
     def count(self, collection: str) -> int: ...
 
     @abstractmethod
-    def list_by_file(self, collection: str, file_id: str) -> list[VectorRecord]: ...
+    def list_by_file(
+        self, collection: str, file_id: str, *, kb_id: str | None = None
+    ) -> list[VectorRecord]: ...
 
     @abstractmethod
     def inspect_collection(self, collection: str) -> VectorCollectionArtifactInspection:

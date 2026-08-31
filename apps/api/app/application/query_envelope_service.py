@@ -7,6 +7,7 @@ from typing import Protocol
 
 from app.domain.context.session_store import SessionNotFound
 from app.domain.identity.models import IdentityPrincipal
+from app.application.effective_capability_service import AuthorizationContext
 from app.domain.query_routing.query_envelope import (
     ActorContext,
     ConversationContext,
@@ -54,6 +55,7 @@ class QueryEnvelopeService:
         ingress: ChatIngressRequest,
         *,
         principal: IdentityPrincipal | None,
+        authorization_context: AuthorizationContext | None = None,
         session_revisions: OwnedSessionRevisionSource | None,
         runtime_snapshot: RuntimeSnapshot,
         request_id: str,
@@ -88,6 +90,14 @@ class QueryEnvelopeService:
             actor_context=ActorContext(
                 actor_id=principal.user_id,
                 role=principal.role.value,
+                authorization_revision=(
+                    authorization_context.authorization_revision
+                    if authorization_context is not None
+                    else 0
+                ),
+                formal_role_keys=(
+                    authorization_context.role_keys if authorization_context is not None else ()
+                ),
                 department=principal.department,
                 primary_department_id=principal.primary_department_id,
                 auth_session_id=principal.session_id,

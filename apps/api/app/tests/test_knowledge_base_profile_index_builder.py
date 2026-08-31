@@ -19,7 +19,6 @@ from app.application.knowledge_base_profile_index_builder import (
 )
 from app.application.knowledge_base_release_validator import KnowledgeBaseReleaseValidator
 from app.domain.knowledge_base.errors import KnowledgeBaseOperationsError
-from app.domain.identity.models import UserRole
 from app.domain.knowledge_base.index_registry import (
     DocumentIndexArtifactInspectionV1,
     TableFactIndexArtifactInspectionV1,
@@ -43,6 +42,7 @@ from app.infrastructure.persistence.tables import (
     KnowledgeBaseProfileIndexVersionRow,
     KnowledgeBaseRow,
 )
+from app.tests._formal_authorization_fixtures import create_formal_actor
 from app.tests.test_sqlite_knowledge_base_version_store import _lineage
 
 
@@ -155,6 +155,22 @@ def _profile(kb_id: str, profile_id: str) -> KnowledgeBaseProfileVersion:
         approved_at=NOW - timedelta(hours=1),
         retain_until=RETAIN,
     )
+
+
+def test_profile_artifact_store_preserves_unicode_knowledge_base_id(
+    tmp_path: Path,
+) -> None:
+    publisher = FileSystemProfileIndexArtifactStore(tmp_path)
+    profile = _profile("知识库", "profile-version-unicode")
+
+    published = publisher.publish(
+        profile_index_version_id="profile-index-unicode",
+        embedding_fingerprint="embed-v1",
+        profiles=(profile,),
+    )
+
+    assert published.members[0].kb_id == "知识库"
+    assert publisher.inspect(profile_index_version_id="profile-index-unicode") == published
 
 
 def _build(
@@ -443,24 +459,21 @@ def test_sqlite_operations_build_survives_restart_and_release_validation_without
     identities = IdentityStore(sessions)
     lineage = _lineage("kb-1")
     lineage_time = lineage["profile_index"].created_at
-    admin = identities.create_user(
+    admin = create_formal_actor(
+        sessions=sessions,
+        identities=identities,
         username="profile-admin",
-        display_name="Profile Admin",
-        password_hash="test-only",
-        role=UserRole.ADMIN,
-        email=None,
+        formal_role_key="admin",
         department="operations",
-        must_change_password=False,
-        created_by="test",
         now=lineage_time,
     )
     auth_session = identities.create_session(
-        user_id=admin.user_id,
+        user_id=admin.actor_id,
         token_hash="c" * 64,
         expires_at=lineage_time + timedelta(hours=2),
         now=lineage_time,
     )
-    registry.create("kb-1", "One", owner_actor_id=admin.user_id)
+    registry.create("kb-1", "One", owner_actor_id=admin.actor_id)
     store = SqliteKnowledgeBaseVersionStore(sessions, clock=lambda: lineage_time)
     for method_name, key in (
         ("add_document", "document"),
@@ -503,8 +516,8 @@ def test_sqlite_operations_build_survives_restart_and_release_validation_without
 
     built = operations.build_profile_index(
         request,
-        actor_id=admin.user_id,
-        role="admin",
+        actor_id=admin.actor_id,
+        role=admin,
         credential_kind="auth_session",
         auth_session_id=auth_session.session_id,
     )
@@ -540,7 +553,20 @@ def test_sqlite_operations_build_survives_restart_and_release_validation_without
         assert kb.active_release_id is None and kb.row_version == 0
 
 
-def test_operations_profile_build_fails_closed_when_builder_dependency_is_missing() -> None:
+def test_operations_profile_build_fails_closed_when_builder_dependency_is_missing(
+    tmp_path: Path,
+) -> None:
+    engine = make_engine(f"sqlite:///{(tmp_path / 'profile-unavailable.db').as_posix()}")
+    init_db(engine)
+    sessions = make_session_factory(engine)
+    identities = IdentityStore(sessions)
+    formal_actor = create_formal_actor(
+        sessions=sessions,
+        identities=identities,
+        username="profile-unavailable-admin",
+        formal_role_key="admin",
+        now=NOW,
+    )
     operations = KnowledgeBaseOperationsService(
         change_store=object(),
         release_store=object(),
@@ -557,8 +583,8 @@ def test_operations_profile_build_fails_closed_when_builder_dependency_is_missin
     with pytest.raises(KnowledgeBaseOperationsError) as captured:
         operations.build_profile_index(
             request,
-            actor_id="admin-1",
-            role="admin",
+            actor_id=formal_actor.actor_id,
+            role=formal_actor,
             credential_kind="auth_session",
             auth_session_id="session-admin",
         )
@@ -579,24 +605,20 @@ def test_profile_build_rejects_ordinary_kb_owner_before_global_namespace_write(
     sessions = make_session_factory(engine)
     registry = SqliteKnowledgeRegistry(sessions)
     identities = IdentityStore(sessions)
-    owner = identities.create_user(
+    owner = create_formal_actor(
+        sessions=sessions,
+        identities=identities,
         username="profile-owner",
-        display_name="Profile Owner",
-        password_hash="test-only",
-        role=UserRole.ANALYST,
-        email=None,
-        department=None,
-        must_change_password=False,
-        created_by="test",
+        formal_role_key="analyst",
         now=NOW,
     )
     auth_session = identities.create_session(
-        user_id=owner.user_id,
+        user_id=owner.actor_id,
         token_hash="d" * 64,
         expires_at=NOW + timedelta(hours=1),
         now=NOW,
     )
-    registry.create("kb-1", "One", owner_actor_id=owner.user_id)
+    registry.create("kb-1", "One", owner_actor_id=owner.actor_id)
     operations = KnowledgeBaseOperationsService(
         change_store=object(),
         release_store=object(),
@@ -619,8 +641,8 @@ def test_profile_build_rejects_ordinary_kb_owner_before_global_namespace_write(
             KnowledgeBaseProfileIndexBuildOperationRequest(
                 members=(ProfileIndexMember(kb_id="kb-1", profile_version_id="profile-1"),)
             ),
-            actor_id=owner.user_id,
-            role=UserRole.ANALYST,
+            actor_id=owner.actor_id,
+            role=owner,
             credential_kind="auth_session",
             auth_session_id=auth_session.session_id,
         )
@@ -638,24 +660,27 @@ def test_profile_build_reauthorizes_after_artifact_publish_and_keeps_database_em
     sessions = make_session_factory(engine)
     identities = IdentityStore(sessions)
     registry = SqliteKnowledgeRegistry(sessions)
-    admin = identities.create_user(
+    admin = create_formal_actor(
+        sessions=sessions,
+        identities=identities,
         username=f"admin-{drift}",
-        display_name="Admin",
-        password_hash="test-only",
-        role=UserRole.ADMIN,
-        email=None,
-        department=None,
-        must_change_password=False,
-        created_by="test",
+        formal_role_key="admin",
         now=NOW,
     )
     auth_session = identities.create_session(
-        user_id=admin.user_id,
+        user_id=admin.actor_id,
         token_hash=("e" if drift == "deactivate" else "f") * 64,
         expires_at=NOW + timedelta(hours=1),
         now=NOW,
     )
-    registry.create("kb-1", "One", owner_actor_id=admin.user_id)
+    create_formal_actor(
+        sessions=sessions,
+        identities=identities,
+        username=f"admin-anchor-{drift}",
+        formal_role_key="admin",
+        now=NOW,
+    )
+    registry.create("kb-1", "One", owner_actor_id=admin.actor_id)
     store = SqliteKnowledgeBaseVersionStore(sessions, clock=lambda: NOW)
     profile = _profile("kb-1", "profile-1")
     store.add_profile_version("kb-1", profile)
@@ -664,7 +689,7 @@ def test_profile_build_reauthorizes_after_artifact_publish_and_keeps_database_em
         def publish(self, **values: object):
             artifact = super().publish(**values)
             if drift == "deactivate":
-                identities.update_user(admin.user_id, is_active=False, now=NOW)
+                identities.update_user(admin.actor_id, is_active=False, now=NOW)
             else:
                 identities.revoke_session(auth_session.session_id, now=NOW)
             return artifact
@@ -697,8 +722,8 @@ def test_profile_build_reauthorizes_after_artifact_publish_and_keeps_database_em
             KnowledgeBaseProfileIndexBuildOperationRequest(
                 members=(ProfileIndexMember(kb_id="kb-1", profile_version_id="profile-1"),)
             ),
-            actor_id=admin.user_id,
-            role=UserRole.ADMIN,
+            actor_id=admin.actor_id,
+            role=admin,
             credential_kind="auth_session",
             auth_session_id=auth_session.session_id,
         )
@@ -722,24 +747,27 @@ def test_profile_build_revalidates_inside_write_after_pre_persist_check(
     sessions = make_session_factory(engine)
     identities = IdentityStore(sessions)
     registry = SqliteKnowledgeRegistry(sessions)
-    admin = identities.create_user(
+    admin = create_formal_actor(
+        sessions=sessions,
+        identities=identities,
         username=f"write-race-admin-{drift}",
-        display_name="Admin",
-        password_hash="test-only",
-        role=UserRole.ADMIN,
-        email=None,
-        department=None,
-        must_change_password=False,
-        created_by="test",
+        formal_role_key="admin",
         now=NOW,
     )
     auth_session = identities.create_session(
-        user_id=admin.user_id,
+        user_id=admin.actor_id,
         token_hash=("1" if drift == "deactivate" else "2") * 64,
         expires_at=NOW + timedelta(hours=1),
         now=NOW,
     )
-    registry.create("kb-1", "One", owner_actor_id=admin.user_id)
+    create_formal_actor(
+        sessions=sessions,
+        identities=identities,
+        username=f"write-race-anchor-{drift}",
+        formal_role_key="admin",
+        now=NOW,
+    )
+    registry.create("kb-1", "One", owner_actor_id=admin.actor_id)
     store = SqliteKnowledgeBaseVersionStore(sessions, clock=lambda: NOW)
     store.add_profile_version("kb-1", _profile("kb-1", "profile-1"))
     delegate = RegistryIdentityKnowledgeBaseReleaseAuthorizer(
@@ -756,7 +784,7 @@ def test_profile_build_revalidates_inside_write_after_pre_persist_check(
             self.calls += 1
             if self.calls == 2:
                 if drift == "deactivate":
-                    identities.update_user(admin.user_id, is_active=False, now=NOW)
+                    identities.update_user(admin.actor_id, is_active=False, now=NOW)
                 else:
                     identities.revoke_session(auth_session.session_id, now=NOW)
             return authorization
@@ -784,8 +812,8 @@ def test_profile_build_revalidates_inside_write_after_pre_persist_check(
             KnowledgeBaseProfileIndexBuildOperationRequest(
                 members=(ProfileIndexMember(kb_id="kb-1", profile_version_id="profile-1"),)
             ),
-            actor_id=admin.user_id,
-            role=UserRole.ADMIN,
+            actor_id=admin.actor_id,
+            role=admin,
             credential_kind="auth_session",
             auth_session_id=auth_session.session_id,
         )
