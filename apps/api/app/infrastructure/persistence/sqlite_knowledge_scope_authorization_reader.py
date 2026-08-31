@@ -183,7 +183,9 @@ def _identity_is_current(
         # A zero revision is retained only for compatibility callers that
         # predate the formal snapshot field; it never reintroduces users.role
         # as identity authority. New QueryEnvelope paths always pin revision.
-        and (authorization_revision == 0 or authorization_revision == current_authorization_revision)
+        and (
+            authorization_revision == 0 or authorization_revision == current_authorization_revision
+        )
     )
 
 

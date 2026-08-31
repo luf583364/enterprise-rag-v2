@@ -8,7 +8,9 @@ from app.application.legacy_authorization_policy_adapter import (
 from app.domain.identity.models import UserStatus
 
 
-def _context(*, roles: tuple[str, ...], capabilities: frozenset[str] = frozenset()) -> AuthorizationContext:
+def _context(
+    *, roles: tuple[str, ...], capabilities: frozenset[str] = frozenset()
+) -> AuthorizationContext:
     return AuthorizationContext(
         actor_id="user-1",
         actor_username="user",
@@ -20,12 +22,16 @@ def _context(*, roles: tuple[str, ...], capabilities: frozenset[str] = frozenset
 
 
 def test_legacy_policy_uses_formal_assignments_and_fails_closed_for_custom_only() -> None:
-    assert LEGACY_AUTHORIZATION_POLICY.analytics_data_policy(
-        _context(roles=("viewer", "custom-report"))
-    ) is AnalyticsDataPolicy.SUMMARY
-    assert LEGACY_AUTHORIZATION_POLICY.analytics_data_policy(
-        _context(roles=("custom-report",))
-    ) is AnalyticsDataPolicy.DENY
+    assert (
+        LEGACY_AUTHORIZATION_POLICY.analytics_data_policy(
+            _context(roles=("viewer", "custom-report"))
+        )
+        is AnalyticsDataPolicy.SUMMARY
+    )
+    assert (
+        LEGACY_AUTHORIZATION_POLICY.analytics_data_policy(_context(roles=("custom-report",)))
+        is AnalyticsDataPolicy.DENY
+    )
     assert LEGACY_AUTHORIZATION_POLICY.can_bypass_report_ownership(
         _context(roles=("admin", "custom-report"))
     )

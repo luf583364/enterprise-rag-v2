@@ -8,7 +8,6 @@ import yaml
 
 from app.application.chat_service import run_chat_stream
 from app.application.legacy_execution_intent_adapter import LegacyExecutionIntentAdapter
-from app.application.route_plan_service import RoutePlanService
 from app.core import config
 from app.core.config import FeatureFlags
 from app.domain.context.current_time import render_current_time_reply

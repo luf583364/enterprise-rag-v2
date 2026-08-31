@@ -127,9 +127,7 @@ class VectorStoreProfileEvidenceReader:
         )
         records: dict[tuple[str, str], VectorRecord] = {}
         for collection in collections:
-            for record in self._vectors.list_by_file(
-                collection, document_id, kb_id=kb_id
-            ):
+            for record in self._vectors.list_by_file(collection, document_id, kb_id=kb_id):
                 record_kb_id = record.metadata.get("kb_id")
                 record_document_id = record.metadata.get(
                     "document_id", record.metadata.get("file_id")

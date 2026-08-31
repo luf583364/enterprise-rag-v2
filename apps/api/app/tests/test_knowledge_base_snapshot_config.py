@@ -52,11 +52,7 @@ def _snapshot_pinning_runtime_values() -> dict[str, bool | str]:
         "shared_context_tool",
     }
     return {
-        name: (
-            "legacy"
-            if name == "resource_authorization_runtime_mode"
-            else name in enabled
-        )
+        name: ("legacy" if name == "resource_authorization_runtime_mode" else name in enabled)
         for name in FeatureFlags.model_fields
         if name != _FIELD
     }

@@ -20,7 +20,9 @@ def test_converged_security_modules_do_not_read_legacy_user_role() -> None:
     offenders = {
         relative: [
             number
-            for number, line in enumerate((root / relative).read_text(encoding="utf-8").splitlines(), 1)
+            for number, line in enumerate(
+                (root / relative).read_text(encoding="utf-8").splitlines(), 1
+            )
             if _LEGACY_USER_ROLE_READ.search(line)
         ]
         for relative in _SECURITY_MODULES

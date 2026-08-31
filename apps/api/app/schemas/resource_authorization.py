@@ -60,7 +60,9 @@ class ResourceAuthorizationResultResponse(BaseModel):
     evaluated_at: datetime
 
     @classmethod
-    def from_domain(cls, value: ResourceAuthorizationResult) -> "ResourceAuthorizationResultResponse":
+    def from_domain(
+        cls, value: ResourceAuthorizationResult
+    ) -> "ResourceAuthorizationResultResponse":
         return cls(
             actor_id=value.actor_id,
             authorization_revision=value.authorization_revision,
@@ -168,7 +170,9 @@ class AccessReviewResponse(BaseModel):
                 severity: sum(item.severity.value == severity for item in value.findings)
                 for severity in ("BLOCKER", "HIGH", "WARNING", "INFO")
             },
-            findings=tuple(AccessReviewFindingResponse.from_domain(item) for item in value.findings),
+            findings=tuple(
+                AccessReviewFindingResponse.from_domain(item) for item in value.findings
+            ),
         )
 
 

@@ -213,9 +213,7 @@ def rename_file(
     )
     container.jobs[updated.job_id] = updated
     collection = container.ingestion_service.collection_for_kb(kb_id)
-    container.vector_store.update_file_name(
-        collection, file_id, request.file_name, kb_id=kb_id
-    )
+    container.vector_store.update_file_name(collection, file_id, request.file_name, kb_id=kb_id)
     return updated
 
 
@@ -407,9 +405,8 @@ def _authorize_release_kb(
         raise _change_unavailable(None) from None
 
     authorization = resolve_authorization(authenticated)
-    if (
-        authorization.user_status is not UserStatus.ACTIVE
-        or not authorization.has_capability(required_capability)
+    if authorization.user_status is not UserStatus.ACTIVE or not authorization.has_capability(
+        required_capability
     ):
         raise HTTPException(status_code=403, detail="knowledge base access denied")
     if authorization.has_capability("system.platform.manage"):

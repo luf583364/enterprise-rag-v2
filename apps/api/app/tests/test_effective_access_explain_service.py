@@ -211,7 +211,9 @@ def test_explain_api_requires_an_interactive_grant_read_session(monkeypatch) -> 
     application.include_router(identity_api.router)
     application.include_router(explain_api.router)
     application.dependency_overrides[get_identity_service] = lambda: identity_service
-    application.dependency_overrides[explain_api.get_effective_access_explain_service] = lambda: service
+    application.dependency_overrides[explain_api.get_effective_access_explain_service] = lambda: (
+        service
+    )
     application.dependency_overrides[get_settings] = lambda: Settings(
         app_env="test",
         auth_cookie_secure=False,
@@ -219,17 +221,33 @@ def test_explain_api_requires_an_interactive_grant_read_session(monkeypatch) -> 
         _env_file=None,
     )
     client = TestClient(application)
-    assert client.post(
-        "/api/admin/authorization/explain",
-        json={"user_id": user.user_id, "resource_type": "KNOWLEDGE_BASE", "resource_id": "pdf", "action": "QUERY"},
-    ).status_code == 401
-    assert client.post(
-        "/api/auth/login",
-        json={"username": "admin", "password": "Admin-password-2026"},
-    ).status_code == 200
+    assert (
+        client.post(
+            "/api/admin/authorization/explain",
+            json={
+                "user_id": user.user_id,
+                "resource_type": "KNOWLEDGE_BASE",
+                "resource_id": "pdf",
+                "action": "QUERY",
+            },
+        ).status_code
+        == 401
+    )
+    assert (
+        client.post(
+            "/api/auth/login",
+            json={"username": "admin", "password": "Admin-password-2026"},
+        ).status_code
+        == 200
+    )
     response = client.post(
         "/api/admin/authorization/explain",
-        json={"user_id": user.user_id, "resource_type": "KNOWLEDGE_BASE", "resource_id": "pdf", "action": "QUERY"},
+        json={
+            "user_id": user.user_id,
+            "resource_type": "KNOWLEDGE_BASE",
+            "resource_id": "pdf",
+            "action": "QUERY",
+        },
     )
     assert response.status_code == 200
     assert response.json()["reason_codes"] == [

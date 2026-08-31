@@ -160,7 +160,8 @@ def test_builtin_capabilities_are_read_only_and_stale_role_version_conflicts() -
     try:
         _login_admin(client)
         admin_role = next(
-            item for item in client.get("/api/admin/roles").json()["items"]
+            item
+            for item in client.get("/api/admin/roles").json()["items"]
             if item["key"] == "admin"
         )
         denied = client.put(
@@ -222,7 +223,8 @@ def test_preview_is_read_only_and_viewer_cannot_call_role_admin_api() -> None:
     try:
         _login_admin(client)
         admin_role = next(
-            item for item in client.get("/api/admin/roles").json()["items"]
+            item
+            for item in client.get("/api/admin/roles").json()["items"]
             if item["key"] == "admin"
         )
         revision = service.store.roles.get_authorization_revision()
@@ -261,7 +263,8 @@ def test_preview_blocks_revoking_a_users_last_builtin_base_role() -> None:
     try:
         _login_admin(client)
         viewer_role = next(
-            item for item in client.get("/api/admin/roles").json()["items"]
+            item
+            for item in client.get("/api/admin/roles").json()["items"]
             if item["key"] == "viewer"
         )
 

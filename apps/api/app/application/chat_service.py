@@ -605,10 +605,7 @@ async def run_chat_stream(
         and (
             any(goal.goal_type == "knowledge.question_answer" for goal in route_planning.plan.goals)
             or (
-                any(
-                    goal.goal_type == "business.order.lookup"
-                    for goal in route_planning.plan.goals
-                )
+                any(goal.goal_type == "business.order.lookup" for goal in route_planning.plan.goals)
                 and query_envelope is not None
                 and bool(
                     query_envelope.requested_resources.knowledge_base_ids

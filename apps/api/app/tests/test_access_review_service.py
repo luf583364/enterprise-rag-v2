@@ -93,7 +93,12 @@ def test_review_reports_expiry_disabled_membership_and_direct_grant() -> None:
 
     codes = {item.code for item in service.review(actor=_actor(), evaluated_at=NOW).findings}
 
-    assert {"DIRECT_USER_GRANT", "DIRECT_USER_GRANT_EXPIRING", "MEMBERSHIP_ACCESS_DISABLED", "MEMBERSHIP_EXPIRING"} <= codes
+    assert {
+        "DIRECT_USER_GRANT",
+        "DIRECT_USER_GRANT_EXPIRING",
+        "MEMBERSHIP_ACCESS_DISABLED",
+        "MEMBERSHIP_EXPIRING",
+    } <= codes
     assert "EXPIRED_GRANT" in codes
 
 
@@ -127,7 +132,9 @@ def test_review_filter_keeps_stable_evaluation_metadata() -> None:
         actor_id=user.user_id,
     )
     service = AccessReviewService(
-        SqliteAccessReviewReader(sessions), canonical_organization_id="org-dhe", runtime_mode="shadow"
+        SqliteAccessReviewReader(sessions),
+        canonical_organization_id="org-dhe",
+        runtime_mode="shadow",
     )
     report = service.review(actor=_actor(), evaluated_at=NOW)
 

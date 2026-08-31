@@ -63,8 +63,6 @@ def _resource_authorization_service(
     )
 
 
-
-
 @router.get(
     "/users/{user_id}",
     response_model=ResourceAuthorizationResultResponse,
@@ -120,10 +118,12 @@ def preview_resource_grant(
     except ResourceAuthorizationForbidden:
         raise _forbidden() from None
     except ValueError as exc:
-        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc)) from None
-
-
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc)
+        ) from None
 
 
 def _forbidden() -> HTTPException:
-    return HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="session capability required")
+    return HTTPException(
+        status_code=status.HTTP_403_FORBIDDEN, detail="session capability required"
+    )

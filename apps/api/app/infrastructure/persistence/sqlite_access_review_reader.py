@@ -53,7 +53,9 @@ class SqliteAccessReviewReader:
                 authorization_revision=int(state.revision) if state is not None else 0,
                 users=tuple(session.scalars(select(UserRow).order_by(UserRow.user_id)).all()),
                 departments=tuple(
-                    session.scalars(select(DepartmentRow).order_by(DepartmentRow.department_id)).all()
+                    session.scalars(
+                        select(DepartmentRow).order_by(DepartmentRow.department_id)
+                    ).all()
                 ),
                 memberships=tuple(
                     session.scalars(
@@ -82,9 +84,7 @@ class SqliteAccessReviewReader:
                 ),
                 role_assignments=tuple(
                     session.scalars(
-                        select(UserRoleAssignmentRow).order_by(
-                            UserRoleAssignmentRow.assignment_id
-                        )
+                        select(UserRoleAssignmentRow).order_by(UserRoleAssignmentRow.assignment_id)
                     ).all()
                 ),
             )

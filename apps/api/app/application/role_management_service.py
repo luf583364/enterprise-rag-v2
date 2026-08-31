@@ -175,9 +175,7 @@ class RoleManagementService:
         roles_by_id = {role.role_id: role for role in self.store.list_roles()}
         assignments = self.store.list_user_role_assignments(user_id)
         roles = tuple(
-            roles_by_id[item.role_id]
-            for item in assignments
-            if item.role_id in roles_by_id
+            roles_by_id[item.role_id] for item in assignments if item.role_id in roles_by_id
         )
         return UserRoleOverview(
             user=user,

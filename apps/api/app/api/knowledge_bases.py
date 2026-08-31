@@ -147,6 +147,4 @@ def _require_capability(
 ) -> AuthorizationContext:
     """Apply a formal functional gate without changing KB ownership semantics."""
 
-    return enforce_capability(
-        identity_service.authorization.resolve(principal), capability_key
-    )
+    return enforce_capability(identity_service.authorization.resolve(principal), capability_key)

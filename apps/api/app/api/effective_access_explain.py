@@ -87,6 +87,10 @@ def explain_effective_access(
             service.explain(actor=actor, **payload.model_dump())
         )
     except EffectiveAccessExplainForbidden:
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="session capability required") from None
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN, detail="session capability required"
+        ) from None
     except EffectiveAccessExplainUnsupported as exc:
-        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc)) from None
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc)
+        ) from None

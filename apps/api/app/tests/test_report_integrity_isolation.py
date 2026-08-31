@@ -42,7 +42,11 @@ def test_historical_v3_uses_explicit_read_only_validator(tmp_path) -> None:
     authorization.pop("authorization_revision")
     authorization.pop("authorization_revalidate_at")
     payload["content_hash"] = canonical_sha256(
-        {key: value for key, value in payload.items() if key not in {"schema_version", "content_hash"}}
+        {
+            key: value
+            for key, value in payload.items()
+            if key not in {"schema_version", "content_hash"}
+        }
     )
     with sessions.begin() as session:
         row = session.get(ReportSnapshotRow, current.report_snapshot_id)
@@ -88,7 +92,11 @@ def test_historical_v3_remains_listable_viewable_previewable_and_exportable(tmp_
     authorization.pop("authorization_revision")
     authorization.pop("authorization_revalidate_at")
     payload["content_hash"] = canonical_sha256(
-        {key: value for key, value in payload.items() if key not in {"schema_version", "content_hash"}}
+        {
+            key: value
+            for key, value in payload.items()
+            if key not in {"schema_version", "content_hash"}
+        }
     )
     with sessions.begin() as session:
         row = session.get(ReportSnapshotRow, current.report_snapshot_id)
@@ -116,9 +124,7 @@ def test_historical_v3_remains_listable_viewable_previewable_and_exportable(tmp_
         )
 
     assert listed.status_code == 200
-    assert [item["report_snapshot_id"] for item in listed.json()] == [
-        current.report_snapshot_id
-    ]
+    assert [item["report_snapshot_id"] for item in listed.json()] == [current.report_snapshot_id]
     assert detail.status_code == 200
     assert detail.json()["content_hash"] == payload["content_hash"]
     assert preview.status_code == 200
@@ -218,7 +224,13 @@ def test_invalid_detail_preview_html_and_all_export_surfaces_return_safe_409(tmp
             "message": REPORT_INTEGRITY_ERROR_MESSAGE,
         }
         body = response.text.lower()
-        for forbidden in ("content_hash", "recomputed", "traceback", "sqlite", "mutated-after-freeze"):
+        for forbidden in (
+            "content_hash",
+            "recomputed",
+            "traceback",
+            "sqlite",
+            "mutated-after-freeze",
+        ):
             assert forbidden not in body
 
 
@@ -276,7 +288,10 @@ def test_report_routes_fail_closed_without_login(tmp_path) -> None:
     with TestClient(app) as client:
         assert client.get("/api/reports").status_code == 401
         assert client.get("/api/reports/report-valid").status_code == 401
-        assert client.post("/api/reports/report-valid/export", json={"format": "csv"}).status_code == 401
+        assert (
+            client.post("/api/reports/report-valid/export", json={"format": "csv"}).status_code
+            == 401
+        )
 
 
 def test_report_routes_preserve_capability_denial(tmp_path) -> None:
@@ -291,7 +306,10 @@ def test_report_routes_preserve_capability_denial(tmp_path) -> None:
     app.dependency_overrides[require_report_export] = denied
     with TestClient(app) as client:
         assert client.get("/api/reports").status_code == 403
-        assert client.post("/api/reports/report-valid/export", json={"format": "csv"}).status_code == 403
+        assert (
+            client.post("/api/reports/report-valid/export", json={"format": "csv"}).status_code
+            == 403
+        )
 
 
 def test_canonical_hash_is_stable_for_unicode_timezone_null_decimal_and_key_order() -> None:

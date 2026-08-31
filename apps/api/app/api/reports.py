@@ -557,11 +557,7 @@ def download_report_export(
 
 @router.get(
     "/{report_id}",
-    response_model=(
-        ReportSnapshot
-        | HistoricalReportSnapshotV3AuthorizationV1
-        | ReportSnapshotV3
-    ),
+    response_model=(ReportSnapshot | HistoricalReportSnapshotV3AuthorizationV1 | ReportSnapshotV3),
 )
 def get_report(
     report_id: str,
@@ -648,9 +644,7 @@ def preview_report_html(
 @router.get(
     "",
     response_model=list[
-        ReportSnapshot
-        | HistoricalReportSnapshotV3AuthorizationV1
-        | ReportSnapshotV3
+        ReportSnapshot | HistoricalReportSnapshotV3AuthorizationV1 | ReportSnapshotV3
     ],
 )
 def list_reports(
@@ -658,9 +652,7 @@ def list_reports(
     report_type: str | None = Query(default=None),
     container: Container = Depends(get_container),
     actor: AuthorizationContext = Depends(require_report_read),
-) -> list[
-    ReportSnapshot | HistoricalReportSnapshotV3AuthorizationV1 | ReportSnapshotV3
-]:
+) -> list[ReportSnapshot | HistoricalReportSnapshotV3AuthorizationV1 | ReportSnapshotV3]:
     metadata = _ACCESS_POLICY.filter_metadata(
         actor,
         container.report_service.list_report_metadata(report_type),
@@ -1096,7 +1088,12 @@ def _audit_report_event(
         query_id=report_id,
         release_id=release_id,
         query_type=action,
-        slot_keys=["actor_id", actor.actor_id, "authorization_revision", str(actor.authorization_revision)],
+        slot_keys=[
+            "actor_id",
+            actor.actor_id,
+            "authorization_revision",
+            str(actor.authorization_revision),
+        ],
         row_count=row_count,
         outcome=outcome,
         reason=reason,

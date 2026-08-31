@@ -81,11 +81,7 @@ class RoleStore:
         with self._sessions() as session:
             revision = self._authorization_revision_in_session(session)
             user = session.get(UserRow, user_id)
-            if (
-                user is None
-                or user.status != UserStatus.ACTIVE.value
-                or not bool(user.is_active)
-            ):
+            if user is None or user.status != UserStatus.ACTIVE.value or not bool(user.is_active):
                 return ResolvedRoleAuthorization((), frozenset(), revision)
             rows = session.scalars(
                 select(RoleRow)
@@ -331,11 +327,7 @@ class RoleStore:
                 session,
                 target=actor,
                 actor_user_id=actor_user_id,
-                action=(
-                    "ROLE_ACTIVATED"
-                    if status is RoleStatus.ACTIVE
-                    else "ROLE_DEACTIVATED"
-                ),
+                action=("ROLE_ACTIVATED" if status is RoleStatus.ACTIVE else "ROLE_DEACTIVATED"),
                 reason=_required_reason(reason),
                 metadata={
                     "role_id": row.role_id,
@@ -382,7 +374,10 @@ class RoleStore:
             current = tuple(sorted(item.capability_key for item in current_rows))
             if current == requested:
                 return _role(row), tuple(
-                    sorted((_role_capability(item) for item in current_rows), key=lambda item: item.capability_key)
+                    sorted(
+                        (_role_capability(item) for item in current_rows),
+                        key=lambda item: item.capability_key,
+                    )
                 )
             session.execute(delete(RoleCapabilityRow).where(RoleCapabilityRow.role_id == role_id))
             for key in requested:
@@ -816,7 +811,9 @@ class RoleStore:
         try:
             session.flush()
         except IntegrityError as exc:
-            raise RoleStoreConflict("ASSIGNMENT_CONFLICT", "role is already assigned to user") from exc
+            raise RoleStoreConflict(
+                "ASSIGNMENT_CONFLICT", "role is already assigned to user"
+            ) from exc
         return _assignment(row)
 
     def revoke_assignment_in_session(
@@ -1054,9 +1051,7 @@ class RoleStore:
         if not role_ids:
             return frozenset()
         keys = session.scalars(
-            select(RoleCapabilityRow.capability_key).where(
-                RoleCapabilityRow.role_id.in_(role_ids)
-            )
+            select(RoleCapabilityRow.capability_key).where(RoleCapabilityRow.role_id.in_(role_ids))
         ).all()
         return frozenset(key for key in keys if is_registered_capability(key))
 

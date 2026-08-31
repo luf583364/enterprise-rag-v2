@@ -31,9 +31,7 @@ def create_formal_actor(
 
     user_id = str(uuid4())
     with sessions.begin() as session:
-        role = session.scalar(
-            select(RoleRow).where(RoleRow.role_key == formal_role_key)
-        )
+        role = session.scalar(select(RoleRow).where(RoleRow.role_key == formal_role_key))
         if role is None:
             raise AssertionError(f"formal role is not seeded: {formal_role_key}")
         session.add(

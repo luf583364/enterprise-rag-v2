@@ -204,9 +204,7 @@ def enable_file(
     container.file_store.set_enabled(job.kb_id, file_id, enabled)
     container.jobs[job.job_id] = job
     vectors_updated = sum(
-        container.vector_store.set_file_enabled(
-            collection, file_id, enabled, kb_id=job.kb_id
-        )
+        container.vector_store.set_file_enabled(collection, file_id, enabled, kb_id=job.kb_id)
         for collection in _collections_for_file(container, job)
     )
     return ActionResult(
@@ -1023,9 +1021,7 @@ def _records_for_file(container: Container, job: IngestionJob):
     collections = _collections_for_file(container, job)
     if not collections:
         return []
-    return container.vector_store.list_by_file(
-        collections[0], job.file_id, kb_id=job.kb_id
-    )
+    return container.vector_store.list_by_file(collections[0], job.file_id, kb_id=job.kb_id)
 
 
 def _delete_file_vectors(container: Container, job: IngestionJob) -> int:

@@ -243,8 +243,7 @@ class V2GrantBackedKnowledgeScopeRegistryProvider:
         if has_query_capability and compatibility_policy is not None:
             roles[context.role] = compatibility_policy.model_copy(
                 update={
-                    "capabilities": set(compatibility_policy.capabilities)
-                    | {"knowledge_search"}
+                    "capabilities": set(compatibility_policy.capabilities) | {"knowledge_search"}
                 }
             )
         registry = self._base_registry.model_copy(

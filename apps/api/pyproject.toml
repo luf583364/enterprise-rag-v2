@@ -51,7 +51,8 @@ ocr = [
 dev = [
     "pytest>=8.0",
     "httpx>=0.27",
-    "ruff>=0.5",
+    # Keep local and GitHub CI lint/format behavior deterministic.
+    "ruff==0.15.22",
 ]
 
 [build-system]

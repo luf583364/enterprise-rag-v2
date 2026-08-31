@@ -138,9 +138,7 @@ class VectorStore(ABC):
         """Return exact generic identifier matches without provider semantics."""
 
     @abstractmethod
-    def delete_by_file(
-        self, collection: str, file_id: str, *, kb_id: str | None = None
-    ) -> int: ...
+    def delete_by_file(self, collection: str, file_id: str, *, kb_id: str | None = None) -> int: ...
 
     @abstractmethod
     def update_file_name(

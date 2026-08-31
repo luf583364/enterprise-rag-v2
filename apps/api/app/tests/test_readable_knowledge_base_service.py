@@ -119,9 +119,7 @@ def test_catalog_intersects_capabilities_grant_and_active_release() -> None:
     availability = _Availability((_record(),))
     service = _service(_authorization(resources=(_resource(),)), availability)
 
-    result = service.list_accessible(
-        actor=_actor("knowledge.kb.read", "knowledge.query.execute")
-    )
+    result = service.list_accessible(actor=_actor("knowledge.kb.read", "knowledge.query.execute"))
 
     assert [item.kb_id for item in result.knowledge_bases] == ["kb-1"]
     assert result.knowledge_bases[0].published_document_count == 2
@@ -163,9 +161,9 @@ def test_catalog_omits_granted_kb_without_active_release() -> None:
     availability = _Availability(
         error=KnowledgeBaseSnapshotError("KNOWLEDGE_BASE_LEGACY_RELEASE_MIX_FORBIDDEN")
     )
-    result = _service(
-        _authorization(resources=(_resource(),)), availability
-    ).list_accessible(actor=_actor("knowledge.kb.read", "knowledge.query.execute"))
+    result = _service(_authorization(resources=(_resource(),)), availability).list_accessible(
+        actor=_actor("knowledge.kb.read", "knowledge.query.execute")
+    )
 
     assert result.knowledge_bases == ()
     assert result.unavailable_count == 1
@@ -174,12 +172,8 @@ def test_catalog_omits_granted_kb_without_active_release() -> None:
 def test_catalog_fails_closed_on_release_integrity_error() -> None:
     service = _service(
         _authorization(resources=(_resource(),)),
-        _Availability(
-            error=KnowledgeBaseSnapshotError("KNOWLEDGE_BASE_SNAPSHOT_RELEASE_INVALID")
-        ),
+        _Availability(error=KnowledgeBaseSnapshotError("KNOWLEDGE_BASE_SNAPSHOT_RELEASE_INVALID")),
     )
 
     with pytest.raises(ReadableKnowledgeBaseUnavailable):
-        service.list_accessible(
-            actor=_actor("knowledge.kb.read", "knowledge.query.execute")
-        )
+        service.list_accessible(actor=_actor("knowledge.kb.read", "knowledge.query.execute"))

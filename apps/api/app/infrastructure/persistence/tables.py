@@ -323,9 +323,7 @@ class RoleRow(Base):
     role_key: Mapped[str] = mapped_column(String(64))
     name: Mapped[str] = mapped_column(String(128))
     description: Mapped[str] = mapped_column(String(512), default="", server_default="")
-    role_type: Mapped[str] = mapped_column(
-        String(16), default="CUSTOM", server_default="CUSTOM"
-    )
+    role_type: Mapped[str] = mapped_column(String(16), default="CUSTOM", server_default="CUSTOM")
     status: Mapped[str] = mapped_column(
         String(16), default="ACTIVE", server_default="ACTIVE", index=True
     )

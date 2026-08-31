@@ -328,7 +328,11 @@ def test_admin_manages_secondary_membership_without_claiming_resource_access() -
 
         updated = client.patch(
             f"/api/admin/users/{user.user_id}/memberships/{payload['membership_id']}",
-            json={"expected_revision": payload["revision"], "status": "INACTIVE", "assign_reason": "Project ended"},
+            json={
+                "expected_revision": payload["revision"],
+                "status": "INACTIVE",
+                "assign_reason": "Project ended",
+            },
         )
         assert updated.status_code == 200
         assert updated.json()["status"] == "INACTIVE"

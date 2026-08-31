@@ -304,12 +304,11 @@ def test_vector_store_physically_isolates_same_record_and_file_ids_by_kb(
     )
 
     assert [
-        item.record.text
-        for item in store.query("shared", "owned", where={"kb_id": "kb-a"})
+        item.record.text for item in store.query("shared", "owned", where={"kb_id": "kb-a"})
     ] == ["alpha owned by kb-a"]
-    assert [
-        record.text for record in store.list_by_file("shared", "same-file", kb_id="kb-b")
-    ] == ["beta owned by kb-b"]
+    assert [record.text for record in store.list_by_file("shared", "same-file", kb_id="kb-b")] == [
+        "beta owned by kb-b"
+    ]
 
     assert store.delete_by_file("shared", "same-file", kb_id="kb-a") == 1
     assert store.list_by_file("shared", "same-file", kb_id="kb-a") == []

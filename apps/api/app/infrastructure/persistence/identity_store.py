@@ -129,9 +129,7 @@ class IdentityStore:
         with self._serialized_write() as session:
             session.add(row)
             session.flush()
-            formal_role = session.scalar(
-                select(RoleRow).where(RoleRow.role_key == role.value)
-            )
+            formal_role = session.scalar(select(RoleRow).where(RoleRow.role_key == role.value))
             if formal_role is None:
                 raise IdentityStoreConflict(
                     "ROLE_NOT_FOUND",
@@ -370,9 +368,7 @@ class IdentityStore:
                     if isinstance(requested_role, UserRole)
                     else str(requested_role)
                 )
-                formal_role = session.scalar(
-                    select(RoleRow).where(RoleRow.role_key == role_key)
-                )
+                formal_role = session.scalar(select(RoleRow).where(RoleRow.role_key == role_key))
                 if formal_role is None:
                     raise IdentityStoreConflict("ROLE_NOT_FOUND", "role not found")
                 try:
@@ -944,9 +940,7 @@ class IdentityStore:
         # immediately before deleting the user. They are therefore teardown
         # work, not retained usage footprint; every other reference remains a
         # hard blocker, including Department history.
-        direct_checks = tuple(
-            item for item in direct_checks if item[0] != "HAS_ROLE_ASSIGNMENTS"
-        )
+        direct_checks = tuple(item for item in direct_checks if item[0] != "HAS_ROLE_ASSIGNMENTS")
         for code, message, table_name, columns in direct_checks:
             count = self._reference_count(
                 session,

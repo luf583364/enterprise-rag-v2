@@ -256,9 +256,14 @@ def test_membership_security_changes_are_audited_and_primary_cannot_be_scheduled
     assert membership.membership_type is MembershipType.SECONDARY
     assert RoleStore(store._sessions).get_authorization_revision() == revision_after_create + 1
     with engine.connect() as connection:
-        assert connection.execute(
-            text("SELECT action FROM department_membership_audit ORDER BY created_at DESC LIMIT 1")
-        ).scalar_one() == "DEPARTMENT_MEMBERSHIP_ASSIGNED"
+        assert (
+            connection.execute(
+                text(
+                    "SELECT action FROM department_membership_audit ORDER BY created_at DESC LIMIT 1"
+                )
+            ).scalar_one()
+            == "DEPARTMENT_MEMBERSHIP_ASSIGNED"
+        )
 
     with pytest.raises(
         DepartmentMembershipIntegrityError,

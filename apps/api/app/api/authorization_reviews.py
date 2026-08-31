@@ -98,4 +98,6 @@ def _filter_report(
 
 
 def _forbidden() -> HTTPException:
-    return HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="session capability required")
+    return HTTPException(
+        status_code=status.HTTP_403_FORBIDDEN, detail="session capability required"
+    )

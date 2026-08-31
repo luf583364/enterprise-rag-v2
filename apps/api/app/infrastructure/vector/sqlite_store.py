@@ -174,9 +174,7 @@ class SqliteVectorStore(VectorStore):
             return []
         try:
             with self._sessions() as session:
-                statement = select(VectorRecordRow).where(
-                    VectorRecordRow.collection == collection
-                )
+                statement = select(VectorRecordRow).where(VectorRecordRow.collection == collection)
                 statement = _scope_statement(statement, _where_kb_id(where))
                 rows = session.scalars(
                     statement.order_by(VectorRecordRow.kb_id, VectorRecordRow.record_id)
@@ -194,9 +192,7 @@ class SqliteVectorStore(VectorStore):
         scored.sort(key=lambda item: (-item.score, item.record.id))
         return scored[:top_k]
 
-    def delete_by_file(
-        self, collection: str, file_id: str, *, kb_id: str | None = None
-    ) -> int:
+    def delete_by_file(self, collection: str, file_id: str, *, kb_id: str | None = None) -> int:
         with self._sessions() as session:
             statement = delete(VectorRecordRow).where(
                 VectorRecordRow.collection == collection,
@@ -219,9 +215,7 @@ class SqliteVectorStore(VectorStore):
                 VectorRecordRow.collection == collection,
                 VectorRecordRow.file_id == file_id,
             )
-            rows = session.scalars(
-                _scope_statement(statement, kb_id)
-            ).all()
+            rows = session.scalars(_scope_statement(statement, kb_id)).all()
             for row in rows:
                 metadata = dict(row.metadata_json or {})
                 metadata["file_name"] = file_name
@@ -242,9 +236,7 @@ class SqliteVectorStore(VectorStore):
                 VectorRecordRow.collection == collection,
                 VectorRecordRow.file_id == file_id,
             )
-            rows = session.scalars(
-                _scope_statement(statement, kb_id)
-            ).all()
+            rows = session.scalars(_scope_statement(statement, kb_id)).all()
             for row in rows:
                 metadata = dict(row.metadata_json or {})
                 metadata["enabled"] = enabled
@@ -323,9 +315,7 @@ class SqliteVectorStore(VectorStore):
         where: dict[str, Any] | None,
     ) -> list[ScoredRecord]:
         with self._sessions() as session:
-            statement = select(VectorRecordRow).where(
-                VectorRecordRow.collection == collection
-            )
+            statement = select(VectorRecordRow).where(VectorRecordRow.collection == collection)
             statement = _scope_statement(statement, _where_kb_id(where))
             rows = session.scalars(
                 statement.order_by(VectorRecordRow.kb_id, VectorRecordRow.record_id)
@@ -349,9 +339,7 @@ class SqliteVectorStore(VectorStore):
     ) -> list[ScoredRecord]:
         query_vector = self._embedder.embed_query(text) if self._embedder else []
         with self._sessions() as session:
-            statement = select(VectorRecordRow).where(
-                VectorRecordRow.collection == collection
-            )
+            statement = select(VectorRecordRow).where(VectorRecordRow.collection == collection)
             statement = _scope_statement(statement, _where_kb_id(where))
             rows = session.scalars(
                 statement.order_by(VectorRecordRow.kb_id, VectorRecordRow.record_id)

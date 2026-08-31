@@ -86,7 +86,9 @@ class SqliteResourceAuthorizationStore:
                 )
                 .order_by(UserDepartmentMembershipRow.membership_id)
             ).all()
-            membership_by_department: dict[str, list[UserDepartmentMembershipRow]] = defaultdict(list)
+            membership_by_department: dict[str, list[UserDepartmentMembershipRow]] = defaultdict(
+                list
+            )
             for membership in memberships:
                 membership_by_department[membership.department_id].append(membership)
 
@@ -162,8 +164,7 @@ class SqliteResourceAuthorizationStore:
                 )
             boundary_grants = session.scalars(
                 select(KnowledgeBaseAccessGrantRow).where(
-                    KnowledgeBaseAccessGrantRow.resource_type
-                    == ResourceType.KNOWLEDGE_BASE.value,
+                    KnowledgeBaseAccessGrantRow.resource_type == ResourceType.KNOWLEDGE_BASE.value,
                     KnowledgeBaseAccessGrantRow.capability == GrantCapability.QUERY.value,
                     KnowledgeBaseAccessGrantRow.status == "ACTIVE",
                     _or_all(boundary_subjects),
@@ -303,7 +304,10 @@ class SqliteResourceAuthorizationStore:
             rows = session.scalars(
                 select(UserDepartmentMembershipRow)
                 .join(UserRow, UserRow.user_id == UserDepartmentMembershipRow.user_id)
-                .join(DepartmentRow, DepartmentRow.department_id == UserDepartmentMembershipRow.department_id)
+                .join(
+                    DepartmentRow,
+                    DepartmentRow.department_id == UserDepartmentMembershipRow.department_id,
+                )
                 .where(
                     UserDepartmentMembershipRow.department_id == subject_id,
                     UserDepartmentMembershipRow.status == "ACTIVE",

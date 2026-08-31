@@ -909,9 +909,7 @@ class KnowledgeBaseCandidateIndexBuilder:
     ) -> tuple[str, ...]:
         passed: list[str] = []
         for document_id in sorted(expected_ids):
-            records = self._vector_store.list_by_file(
-                collection, document_id, kb_id=kb_id
-            )
+            records = self._vector_store.list_by_file(collection, document_id, kb_id=kb_id)
             if not records:
                 raise CandidateIndexBuildError("DOCUMENT_INDEX_MISSING_DOCUMENT")
             query = _sample_text(records[0].text)

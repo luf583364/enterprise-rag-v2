@@ -641,7 +641,9 @@ def test_publish_api_uses_authenticated_actor_and_returns_safe_result() -> None:
                 "expected_active_release_id": None,
                 "expected_row_version": 0,
                 "expected_content_version_id": readiness.json()["candidate_content_version_id"],
-                "expected_content_manifest_hash": readiness.json()["candidate_content_manifest_hash"],
+                "expected_content_manifest_hash": readiness.json()[
+                    "candidate_content_manifest_hash"
+                ],
                 "reason": "owner confirmed",
                 "first_release_profile": {
                     "name": "企业制度",

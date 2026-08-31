@@ -113,9 +113,7 @@ def adjudicate_business_identifier_candidate(
                 changed = True
 
     retained = [
-        item
-        for item in candidate.goal_candidates
-        if item.candidate_id not in removable_types
+        item for item in candidate.goal_candidates if item.candidate_id not in removable_types
     ]
     if not retained:
         return GoalAdjudication(candidate)

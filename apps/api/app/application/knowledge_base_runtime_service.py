@@ -152,9 +152,7 @@ class KnowledgeBaseRuntimeService:
         collection_error: str | None = None
         for collection in candidates:
             try:
-                records = list(
-                    self._vectors.list_by_file(collection, job.file_id, kb_id=job.kb_id)
-                )
+                records = list(self._vectors.list_by_file(collection, job.file_id, kb_id=job.kb_id))
             except Exception as exc:  # vector availability is health data, not a page crash.
                 records = []
                 collection_error = str(exc) or exc.__class__.__name__

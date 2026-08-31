@@ -292,9 +292,8 @@ class RegistryKnowledgeBaseOperationsAuthorizer:
         kb_id: str | None,
         required_capability: str,
     ) -> None:
-        if (
-            authorization.user_status is not UserStatus.ACTIVE
-            or not authorization.has_capability(required_capability)
+        if authorization.user_status is not UserStatus.ACTIVE or not authorization.has_capability(
+            required_capability
         ):
             raise KnowledgeBaseOperationsError("KNOWLEDGE_BASE_OPERATION_FORBIDDEN")
         if kb_id is None or authorization.has_capability("system.platform.manage"):
@@ -1156,8 +1155,7 @@ class KnowledgeBaseOperationsService:
             readiness.expected_active_release_id != request.expected_active_release_id
             or readiness.expected_row_version != request.expected_row_version
             or readiness.candidate_content_version_id != request.expected_content_version_id
-            or readiness.candidate_content_manifest_hash
-            != request.expected_content_manifest_hash
+            or readiness.candidate_content_manifest_hash != request.expected_content_manifest_hash
         ):
             raise KnowledgeBaseOperationsError("KNOWLEDGE_BASE_WORKFLOW_CONFLICT")
         if readiness.status == "no_content":

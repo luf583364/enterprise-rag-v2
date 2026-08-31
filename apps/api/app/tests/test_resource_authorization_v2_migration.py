@@ -155,7 +155,10 @@ def test_0033_enforces_user_windows_subject_integrity_and_audit_history(tmp_path
     with pytest.raises(RuntimeError, match="would discard Resource Grant audit history"):
         command.downgrade(config, _PREVIOUS)
     with engine.connect() as connection:
-        assert connection.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == _REVISION
+        assert (
+            connection.execute(text("SELECT version_num FROM alembic_version")).scalar_one()
+            == _REVISION
+        )
 
 
 def test_0033_downgrade_refuses_v2_grant_metadata_even_without_audit(tmp_path: Path) -> None:

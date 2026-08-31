@@ -88,7 +88,11 @@ class EffectiveAccessExplainService:
         )
         v1_allowed = resource_id in comparison.v1_knowledge_base_ids
         v2_resource = next(
-            (item for item in comparison.v2.authorized_resources if item.resource_id == resource_id),
+            (
+                item
+                for item in comparison.v2.authorized_resources
+                if item.resource_id == resource_id
+            ),
             None,
         )
         v2_allowed = v2_resource is not None
@@ -108,8 +112,16 @@ class EffectiveAccessExplainService:
             if availability_reason:
                 reasons.append(availability_reason)
         if v1_allowed and not v2_allowed and self._has_organization_grant(grants):
-            reasons.extend(("LEGACY_ORGANIZATION_GRANT", "ORGANIZATION_POLICY_UNRESOLVED", "REQUIRES_BUSINESS_DECISION"))
-        decision = "ALLOW" if capability_allowed and effective_resource_allowed and available else "DENY"
+            reasons.extend(
+                (
+                    "LEGACY_ORGANIZATION_GRANT",
+                    "ORGANIZATION_POLICY_UNRESOLVED",
+                    "REQUIRES_BUSINESS_DECISION",
+                )
+            )
+        decision = (
+            "ALLOW" if capability_allowed and effective_resource_allowed and available else "DENY"
+        )
         return EffectiveAccessExplanation(
             actor_id=user_id,
             resource_type=resource_type,
@@ -141,7 +153,9 @@ class EffectiveAccessExplainService:
             # unavailable descriptive metadata must not change its decision.
             return ()
 
-    def _sources(self, sources, grants: tuple[KnowledgeBaseAccessGrant, ...]) -> tuple[ExplainedGrantSource, ...]:
+    def _sources(
+        self, sources, grants: tuple[KnowledgeBaseAccessGrant, ...]
+    ) -> tuple[ExplainedGrantSource, ...]:
         by_id = {grant.grant_id: grant for grant in grants}
         return tuple(
             ExplainedGrantSource(
@@ -151,19 +165,31 @@ class EffectiveAccessExplainService:
                 subject_id=source.subject_id,
                 membership_id=source.membership_id,
                 membership_type=source.membership_type,
-                status=by_id.get(source.grant_id).status.value if source.grant_id in by_id else None,
-                valid_from=by_id.get(source.grant_id).valid_from if source.grant_id in by_id else None,
-                valid_until=by_id.get(source.grant_id).valid_until if source.grant_id in by_id else None,
-                grant_reason=by_id.get(source.grant_id).grant_reason if source.grant_id in by_id else None,
+                status=by_id.get(source.grant_id).status.value
+                if source.grant_id in by_id
+                else None,
+                valid_from=by_id.get(source.grant_id).valid_from
+                if source.grant_id in by_id
+                else None,
+                valid_until=by_id.get(source.grant_id).valid_until
+                if source.grant_id in by_id
+                else None,
+                grant_reason=by_id.get(source.grant_id).grant_reason
+                if source.grant_id in by_id
+                else None,
             )
             for source in sources
         )
 
-    def _memberships_for(self, user_id: str, sources: tuple[ExplainedGrantSource, ...], now: datetime) -> tuple[ExplainedMembership, ...]:
+    def _memberships_for(
+        self, user_id: str, sources: tuple[ExplainedGrantSource, ...], now: datetime
+    ) -> tuple[ExplainedMembership, ...]:
         departments = {item.department_id: item for item in self._memberships.list_departments()}
         source_ids = {item.membership_id for item in sources if item.membership_id}
         return tuple(
-            self._membership_projection(item, departments.get(item.department_id), item.membership_id in source_ids, now)
+            self._membership_projection(
+                item, departments.get(item.department_id), item.membership_id in source_ids, now
+            )
             for item in self._memberships.list_memberships(user_id)
         )
 
@@ -213,11 +239,16 @@ class EffectiveAccessExplainService:
 
     @staticmethod
     def _has_organization_grant(grants: tuple[KnowledgeBaseAccessGrant, ...]) -> bool:
-        return any(grant.subject_type.value == "ORGANIZATION" and grant.status.value == "ACTIVE" for grant in grants)
+        return any(
+            grant.subject_type.value == "ORGANIZATION" and grant.status.value == "ACTIVE"
+            for grant in grants
+        )
 
     @staticmethod
     def _require(actor: AuthorizationContext) -> None:
-        if actor.credential_kind != "auth_session" or not actor.has_capability("authorization.grant.read"):
+        if actor.credential_kind != "auth_session" or not actor.has_capability(
+            "authorization.grant.read"
+        ):
             raise EffectiveAccessExplainForbidden("session Capability required")
 
     def _aware_now(self) -> datetime:

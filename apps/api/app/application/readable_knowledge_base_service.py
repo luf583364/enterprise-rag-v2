@@ -91,18 +91,11 @@ class ReadableKnowledgeBaseService:
             authorization.actor_id != actor.actor_id
             or authorization.authorization_revision != actor.authorization_revision
         ):
-            raise ReadableKnowledgeBaseUnavailable(
-                "KNOWLEDGE_BASE_READ_AUTHORIZATION_STALE"
-            )
+            raise ReadableKnowledgeBaseUnavailable("KNOWLEDGE_BASE_READ_AUTHORIZATION_STALE")
 
         source_labels = {
             resource.resource_id: tuple(
-                sorted(
-                    {
-                        _source_label(source.source_kind)
-                        for source in resource.sources
-                    }
-                )
+                sorted({_source_label(source.source_kind) for source in resource.sources})
             )
             for resource in authorization.authorized_resources
             if resource.resource_id in authorization.knowledge_base_ids()

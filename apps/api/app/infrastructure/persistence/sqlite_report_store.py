@@ -322,10 +322,7 @@ def _to_v3_snapshot(row: ReportSnapshotRow) -> PersistedReportSnapshot:
         for key, value in payload.items()
         if key not in {"schema_version", "content_hash"}
     }
-    if (
-        payload.get("report_snapshot_id") != row.report_id
-        or payload_hash != row.content_hash
-    ):
+    if payload.get("report_snapshot_id") != row.report_id or payload_hash != row.content_hash:
         raise _integrity_failure(row, "IMMUTABLE_FIELD_MUTATED")
     if not isinstance(payload_hash, str) or canonical_sha256(raw_payload) != payload_hash:
         raise _integrity_failure(row, "PAYLOAD_CORRUPTED")

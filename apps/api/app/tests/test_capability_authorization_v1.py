@@ -346,9 +346,7 @@ def test_access_context_endpoint_returns_only_safe_authorization_projection() ->
     payload = response.json()
     assert payload["user_id"] == "admin-1"
     assert payload["status"] == "ACTIVE"
-    assert payload["roles"] == [
-        {"key": "admin", "name": "管理员", "type": "BUILTIN"}
-    ]
+    assert payload["roles"] == [{"key": "admin", "name": "管理员", "type": "BUILTIN"}]
     assert set(payload["capabilities"]) == {
         "identity.user.read",
         "system.runtime.read",

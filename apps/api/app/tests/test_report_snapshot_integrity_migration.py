@@ -71,11 +71,14 @@ def test_pre_v3_report_survives_upgrade_downgrade_and_reupgrade(tmp_path: Path) 
         autoload_with=engine,
     )
     with engine.connect() as connection:
-        assert connection.scalar(
-            select(downgraded_table.c.report_id).where(
-                downgraded_table.c.report_id == snapshot.report_id
+        assert (
+            connection.scalar(
+                select(downgraded_table.c.report_id).where(
+                    downgraded_table.c.report_id == snapshot.report_id
+                )
             )
-        ) == snapshot.report_id
+            == snapshot.report_id
+        )
 
     command.upgrade(config, _HEAD_REVISION)
     restored_again = SqliteReportStore(make_session_factory(engine)).get_snapshot(

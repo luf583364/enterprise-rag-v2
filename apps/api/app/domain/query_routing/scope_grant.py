@@ -37,9 +37,7 @@ class AuthorizedScopeGrant(ContractModel):
     authorization_source_kinds: tuple[NonEmptyStr, ...] = Field(
         default_factory=tuple, max_length=16
     )
-    authorized_resource_types: tuple[NonEmptyStr, ...] = Field(
-        default_factory=tuple, max_length=8
-    )
+    authorized_resource_types: tuple[NonEmptyStr, ...] = Field(default_factory=tuple, max_length=8)
     authorized_resource_actions: tuple[NonEmptyStr, ...] = Field(
         default_factory=tuple, max_length=16
     )

@@ -167,9 +167,7 @@ class InMemoryVectorStore(VectorStore):
         scored.sort(key=lambda item: (-item.score, item.record.id))
         return scored[:top_k]
 
-    def delete_by_file(
-        self, collection: str, file_id: str, *, kb_id: str | None = None
-    ) -> int:
+    def delete_by_file(self, collection: str, file_id: str, *, kb_id: str | None = None) -> int:
         bucket = self._collections.get(collection, {})
         embedding_bucket = self._embeddings.get(collection, {})
         to_drop = [
@@ -296,7 +294,9 @@ class InMemoryVectorStore(VectorStore):
         scored = [
             ScoredRecord(
                 record=record,
-                score=cosine_similarity(query_vector, embedding_bucket.get(_record_key(record), [])),
+                score=cosine_similarity(
+                    query_vector, embedding_bucket.get(_record_key(record), [])
+                ),
             )
             for record in bucket.values()
             if _matches(record.metadata, where) and _record_key(record) in embedding_bucket

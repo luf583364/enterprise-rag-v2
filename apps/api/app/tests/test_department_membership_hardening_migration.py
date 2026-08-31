@@ -76,7 +76,12 @@ def test_0032_hardens_existing_memberships_without_changing_the_v1_projection(
             "Migrated from legacy Department membership",
         )
         # This migration creates no new business-resource grant facts.
-        assert connection.execute(text("SELECT count(*) FROM knowledge_base_access_grants")).scalar_one() == 0
+        assert (
+            connection.execute(
+                text("SELECT count(*) FROM knowledge_base_access_grants")
+            ).scalar_one()
+            == 0
+        )
 
     command.downgrade(config, _PREVIOUS)
     command.upgrade(config, _REVISION)
@@ -108,7 +113,10 @@ def test_0032_downgrade_refuses_to_drop_hardened_membership_data(tmp_path: Path)
     with pytest.raises(RuntimeError, match="would discard hardened Membership authority data"):
         command.downgrade(config, _PREVIOUS)
     with engine.connect() as connection:
-        assert connection.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == _REVISION
+        assert (
+            connection.execute(text("SELECT version_num FROM alembic_version")).scalar_one()
+            == _REVISION
+        )
 
 
 def test_0032_accepts_the_current_create_all_schema(tmp_path: Path) -> None:
@@ -121,7 +129,10 @@ def test_0032_accepts_the_current_create_all_schema(tmp_path: Path) -> None:
     command.upgrade(config, _REVISION)
 
     with engine.connect() as connection:
-        assert connection.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == _REVISION
+        assert (
+            connection.execute(text("SELECT version_num FROM alembic_version")).scalar_one()
+            == _REVISION
+        )
 
 
 def _insert_legacy_department_membership(engine) -> None:

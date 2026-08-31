@@ -57,9 +57,7 @@ class IngestionIndexPublisher:
             facts_published=publish_facts,
             _publisher=self,
         )
-        self._vector_store.replace_by_file(
-            collection, file_id, prepared_records, kb_id=kb_id
-        )
+        self._vector_store.replace_by_file(collection, file_id, prepared_records, kb_id=kb_id)
         try:
             if publish_facts:
                 self._replace_facts(file_id=file_id, facts=facts)

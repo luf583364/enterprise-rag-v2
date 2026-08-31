@@ -655,9 +655,10 @@ def test_admin_release_reprocess_repairs_unversioned_legacy_job(tmp_path):
         assert response.json()["detail"] == "reprocessed file f1"
         assert response.json()["fields"]["status"] == IngestionStatus.ready.value
         assert container.jobs["j1"].status is IngestionStatus.ready
-        assert container.jobs["j1"].content_hash == hashlib.sha256(
-            container.file_store.read("kb1", "f1") or b""
-        ).hexdigest()
+        assert (
+            container.jobs["j1"].content_hash
+            == hashlib.sha256(container.file_store.read("kb1", "f1") or b"").hexdigest()
+        )
         assert service.replace_calls == []
     finally:
         app.dependency_overrides.clear()

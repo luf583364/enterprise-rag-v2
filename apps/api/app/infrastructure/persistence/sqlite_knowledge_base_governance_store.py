@@ -185,7 +185,9 @@ class SqliteKnowledgeBaseGovernanceStore:
                 row.valid_until = end
                 row.grant_reason = reason
                 row.revoked_at = now if grant_status is GrantStatus.REVOKED else None
-                row.revoked_by = normalized_actor_id if grant_status is GrantStatus.REVOKED else None
+                row.revoked_by = (
+                    normalized_actor_id if grant_status is GrantStatus.REVOKED else None
+                )
                 if authorization_changed or not reason_changed:
                     # Preserve the established V1 no-op grant revision behaviour,
                     # while keeping audit-only reason edits out of authorization state.

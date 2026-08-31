@@ -61,8 +61,7 @@ def list_capabilities(
     service: RoleManagementService = Depends(get_role_management_service),
 ) -> list[CapabilityDefinitionResponse]:
     return [
-        CapabilityDefinitionResponse.from_domain(item)
-        for item in service.catalog(actor=principal)
+        CapabilityDefinitionResponse.from_domain(item) for item in service.catalog(actor=principal)
     ]
 
 
@@ -172,9 +171,7 @@ def list_role_capabilities(
         summary = service.get_role(actor=principal, role_id=role_id)
         return RoleCapabilitiesResponse(
             role=_role_response(summary),
-            capabilities=[
-                CapabilityDefinitionResponse.from_domain(item) for item in capabilities
-            ],
+            capabilities=[CapabilityDefinitionResponse.from_domain(item) for item in capabilities],
         )
     except RoleStoreConflict as exc:
         raise _role_error(exc) from None

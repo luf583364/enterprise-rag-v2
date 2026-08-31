@@ -60,6 +60,7 @@ def _enable(container: Container) -> None:
     app.dependency_overrides[optional_authenticated_or_api_key] = lambda: report_principal(
         "kb-creator", UserRole.ADMIN
     )
+
     def resolve(principal: IdentityPrincipal) -> AuthorizationContext:
         capabilities = capabilities_for_roles((principal.role.value,))
         if principal.user_id == "kb-creator":
@@ -72,6 +73,7 @@ def _enable(container: Container) -> None:
             capability_keys=capabilities,
             authorization_revision=1,
         )
+
     app.dependency_overrides[get_identity_service] = lambda: SimpleNamespace(
         authorization=SimpleNamespace(resolve=resolve)
     )

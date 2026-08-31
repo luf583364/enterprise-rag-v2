@@ -227,11 +227,7 @@ def _safe_artifact_id(value: object) -> str:
 def _opaque_contract_id(value: object) -> str:
     """Validate an embedded contract ID without treating it as a path segment."""
 
-    if (
-        not isinstance(value, str)
-        or not 1 <= len(value) <= 256
-        or value != value.strip()
-    ):
+    if not isinstance(value, str) or not 1 <= len(value) <= 256 or value != value.strip():
         raise ProfileIndexArtifactError("PROFILE_INDEX_ARTIFACT_INVALID")
     return value
 

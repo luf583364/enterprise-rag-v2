@@ -199,9 +199,13 @@ class AccessReviewService:
         for user in snapshot.users:
             if user.status != "ARCHIVED":
                 continue
-            related = bool(memberships_by_user.get(user.user_id)) or any(
-                assignment.user_id == user.user_id for assignment in snapshot.role_assignments
-            ) or bool(grants_by_subject.get(("USER", user.user_id)))
+            related = (
+                bool(memberships_by_user.get(user.user_id))
+                or any(
+                    assignment.user_id == user.user_id for assignment in snapshot.role_assignments
+                )
+                or bool(grants_by_subject.get(("USER", user.user_id)))
+            )
             if related:
                 findings.append(
                     _finding(
@@ -335,19 +339,66 @@ class AccessReviewService:
                 )
         for role in snapshot.roles:
             if role.role_type == "CUSTOM" and role.role_id not in assigned_role_ids:
-                findings.append(_finding("CUSTOM_ROLE_UNUSED", AccessReviewSeverity.INFO, AccessReviewCategory.OPERATIONAL, role.role_id, None, "Custom Role has no assignment history.", (), "Review whether the unused Role should remain."))
+                findings.append(
+                    _finding(
+                        "CUSTOM_ROLE_UNUSED",
+                        AccessReviewSeverity.INFO,
+                        AccessReviewCategory.OPERATIONAL,
+                        role.role_id,
+                        None,
+                        "Custom Role has no assignment history.",
+                        (),
+                        "Review whether the unused Role should remain.",
+                    )
+                )
             if role.status == "DISABLED" and role.role_id in assigned_role_ids:
-                findings.append(_finding("DISABLED_ROLE_WITH_ASSIGNMENTS", AccessReviewSeverity.INFO, AccessReviewCategory.OPERATIONAL, role.role_id, None, "Disabled Role retains assignment history and is not effective.", (), "Retain history or review cleanup under its own approved process."))
+                findings.append(
+                    _finding(
+                        "DISABLED_ROLE_WITH_ASSIGNMENTS",
+                        AccessReviewSeverity.INFO,
+                        AccessReviewCategory.OPERATIONAL,
+                        role.role_id,
+                        None,
+                        "Disabled Role retains assignment history and is not effective.",
+                        (),
+                        "Retain history or review cleanup under its own approved process.",
+                    )
+                )
         for binding in snapshot.role_capabilities:
             if binding.capability_key not in CAPABILITY_BY_KEY:
-                findings.append(_finding("UNKNOWN_CAPABILITY_BINDING", AccessReviewSeverity.HIGH, AccessReviewCategory.SECURITY, binding.role_id, None, "Role Capability binding is absent from the code-authoritative catalog.", (f"capability:{binding.capability_key}",), "Remove or formally register the binding through an approved RBAC change."))
+                findings.append(
+                    _finding(
+                        "UNKNOWN_CAPABILITY_BINDING",
+                        AccessReviewSeverity.HIGH,
+                        AccessReviewCategory.SECURITY,
+                        binding.role_id,
+                        None,
+                        "Role Capability binding is absent from the code-authoritative catalog.",
+                        (f"capability:{binding.capability_key}",),
+                        "Remove or formally register the binding through an approved RBAC change.",
+                    )
+                )
         platform_users = set()
         for user_id, role_ids in effective_roles_by_user.items():
             for binding in snapshot.role_capabilities:
-                if binding.role_id in role_ids and binding.capability_key == "system.platform.manage":
+                if (
+                    binding.role_id in role_ids
+                    and binding.capability_key == "system.platform.manage"
+                ):
                     platform_users.add(user_id)
         for user_id in sorted(platform_users):
-            findings.append(_finding("PLATFORM_MANAGER", AccessReviewSeverity.INFO, AccessReviewCategory.SECURITY, user_id, None, "Active user has system.platform.manage; this does not grant Knowledge Base access.", (), "Review platform administration coverage separately from resource Grants."))
+            findings.append(
+                _finding(
+                    "PLATFORM_MANAGER",
+                    AccessReviewSeverity.INFO,
+                    AccessReviewCategory.SECURITY,
+                    user_id,
+                    None,
+                    "Active user has system.platform.manage; this does not grant Knowledge Base access.",
+                    (),
+                    "Review platform administration coverage separately from resource Grants.",
+                )
+            )
         high_risk_by_user: dict[str, set[str]] = defaultdict(set)
         for user_id, role_ids in effective_roles_by_user.items():
             for binding in snapshot.role_capabilities:
@@ -355,7 +406,8 @@ class AccessReviewService:
                 if (
                     binding.role_id in role_ids
                     and definition is not None
-                    and definition.risk_level in {CapabilityRiskLevel.HIGH, CapabilityRiskLevel.CRITICAL}
+                    and definition.risk_level
+                    in {CapabilityRiskLevel.HIGH, CapabilityRiskLevel.CRITICAL}
                 ):
                     high_risk_by_user[user_id].add(binding.capability_key)
         for user_id, capability_keys in sorted(high_risk_by_user.items()):
@@ -372,9 +424,30 @@ class AccessReviewService:
                 )
             )
         if len(platform_users) == 1:
-            findings.append(_finding("SINGLE_PLATFORM_MANAGER", AccessReviewSeverity.WARNING, AccessReviewCategory.OPERATIONAL, next(iter(platform_users)), None, "Only one active platform manager is currently effective.", (), "Review operational continuity; one permanent anchor is permitted."))
+            findings.append(
+                _finding(
+                    "SINGLE_PLATFORM_MANAGER",
+                    AccessReviewSeverity.WARNING,
+                    AccessReviewCategory.OPERATIONAL,
+                    next(iter(platform_users)),
+                    None,
+                    "Only one active platform manager is currently effective.",
+                    (),
+                    "Review operational continuity; one permanent anchor is permitted.",
+                )
+            )
 
-    def _append_resource_findings(self, findings, snapshot, active_grants, effective_resources, memberships_by_department, departments, kbs, now) -> None:
+    def _append_resource_findings(
+        self,
+        findings,
+        snapshot,
+        active_grants,
+        effective_resources,
+        memberships_by_department,
+        departments,
+        kbs,
+        now,
+    ) -> None:
         active_users_by_resource: dict[str, set[str]] = defaultdict(set)
         for user_id, resource_ids in effective_resources.items():
             for resource_id in resource_ids:
@@ -384,45 +457,116 @@ class AccessReviewService:
                 eligible = [
                     membership
                     for membership in memberships_by_department.get(grant.subject_id, ())
-                    if _effective_membership(membership, departments.get(membership.department_id), now)
+                    if _effective_membership(
+                        membership, departments.get(membership.department_id), now
+                    )
                 ]
                 if not eligible:
-                    findings.append(_finding("GRANT_WITH_NO_EFFECTIVE_SUBJECTS", AccessReviewSeverity.WARNING, AccessReviewCategory.DATA_GOVERNANCE, grant.subject_id, grant.knowledge_base_id, "Department Grant has no effective access-enabled subject.", (f"grant:{grant.grant_id}",), "Review Department membership eligibility or the Grant's continued need."))
+                    findings.append(
+                        _finding(
+                            "GRANT_WITH_NO_EFFECTIVE_SUBJECTS",
+                            AccessReviewSeverity.WARNING,
+                            AccessReviewCategory.DATA_GOVERNANCE,
+                            grant.subject_id,
+                            grant.knowledge_base_id,
+                            "Department Grant has no effective access-enabled subject.",
+                            (f"grant:{grant.grant_id}",),
+                            "Review Department membership eligibility or the Grant's continued need.",
+                        )
+                    )
             if not active_users_by_resource.get(grant.knowledge_base_id):
-                findings.append(_finding("RESOURCE_WITH_NO_EFFECTIVE_USERS", AccessReviewSeverity.INFO, AccessReviewCategory.OPERATIONAL, None, grant.knowledge_base_id, "Granted Knowledge Base has no active effective V2 consumer.", (f"grant:{grant.grant_id}",), "Review whether the resource Grant is still required."))
+                findings.append(
+                    _finding(
+                        "RESOURCE_WITH_NO_EFFECTIVE_USERS",
+                        AccessReviewSeverity.INFO,
+                        AccessReviewCategory.OPERATIONAL,
+                        None,
+                        grant.knowledge_base_id,
+                        "Granted Knowledge Base has no active effective V2 consumer.",
+                        (f"grant:{grant.grant_id}",),
+                        "Review whether the resource Grant is still required.",
+                    )
+                )
         for resource_id, user_ids in active_users_by_resource.items():
             kb = kbs.get(resource_id)
-            if kb is None or kb.status != "active" or kb.emergency_disabled or not kb.active_release_id:
-                findings.append(_finding("AUTHORIZED_RESOURCE_UNAVAILABLE", AccessReviewSeverity.WARNING, AccessReviewCategory.OPERATIONAL, ",".join(sorted(user_ids)), resource_id, "V2-authorized Knowledge Base is not currently available for runtime use.", (), "Restore a valid active release or review the Grant."))
+            if (
+                kb is None
+                or kb.status != "active"
+                or kb.emergency_disabled
+                or not kb.active_release_id
+            ):
+                findings.append(
+                    _finding(
+                        "AUTHORIZED_RESOURCE_UNAVAILABLE",
+                        AccessReviewSeverity.WARNING,
+                        AccessReviewCategory.OPERATIONAL,
+                        ",".join(sorted(user_ids)),
+                        resource_id,
+                        "V2-authorized Knowledge Base is not currently available for runtime use.",
+                        (),
+                        "Restore a valid active release or review the Grant.",
+                    )
+                )
 
     @staticmethod
     def _require(actor: AuthorizationContext) -> None:
-        if actor.credential_kind != "auth_session" or not actor.has_capability("authorization.grant.read"):
+        if actor.credential_kind != "auth_session" or not actor.has_capability(
+            "authorization.grant.read"
+        ):
             raise AccessReviewForbidden("session authorization.grant.read Capability required")
 
 
-def _finding(code, severity, category, subject_id, resource_id, summary, evidence, recommended_action):
-    return AccessReviewFinding(code, severity, category, subject_id, resource_id, summary, tuple(evidence), recommended_action)
+def _finding(
+    code, severity, category, subject_id, resource_id, summary, evidence, recommended_action
+):
+    return AccessReviewFinding(
+        code,
+        severity,
+        category,
+        subject_id,
+        resource_id,
+        summary,
+        tuple(evidence),
+        recommended_action,
+    )
 
 
 def _active_query_grant(grant, now: datetime) -> bool:
-    return bool(grant.resource_type == "KNOWLEDGE_BASE" and grant.capability == "QUERY" and grant.status == "ACTIVE" and _window_active(grant.valid_from, grant.valid_until, now))
+    return bool(
+        grant.resource_type == "KNOWLEDGE_BASE"
+        and grant.capability == "QUERY"
+        and grant.status == "ACTIVE"
+        and _window_active(grant.valid_from, grant.valid_until, now)
+    )
 
 
 def _membership_current(membership, now: datetime) -> bool:
-    return bool(membership.status == "ACTIVE" and _window_active(membership.valid_from, membership.valid_until, now))
+    return bool(
+        membership.status == "ACTIVE"
+        and _window_active(membership.valid_from, membership.valid_until, now)
+    )
 
 
 def _effective_membership(membership, department, now: datetime) -> bool:
-    return bool(_membership_current(membership, now) and membership.access_enabled is True and department is not None and department.status == "ACTIVE")
+    return bool(
+        _membership_current(membership, now)
+        and membership.access_enabled is True
+        and department is not None
+        and department.status == "ACTIVE"
+    )
 
 
 def _effective_assignment(assignment, role, now: datetime) -> bool:
-    return bool(role.status == "ACTIVE" and _window_active(assignment.valid_from, assignment.valid_until, now))
+    return bool(
+        role.status == "ACTIVE"
+        and _window_active(assignment.valid_from, assignment.valid_until, now)
+    )
 
 
 def _window_active(valid_from, valid_until, now: datetime) -> bool:
-    return (valid_from is None or _utc(valid_from) <= now) and (valid_until is None or _utc(valid_until) > now)
+    return (valid_from is None or _utc(valid_from) <= now) and (
+        valid_until is None or _utc(valid_until) > now
+    )
 
 
 def _utc(value: datetime) -> datetime:
@@ -430,11 +574,25 @@ def _utc(value: datetime) -> datetime:
 
 
 def _expired_grant_finding(grant) -> AccessReviewFinding:
-    return _finding("EXPIRED_GRANT", AccessReviewSeverity.INFO, AccessReviewCategory.EXPIRY, grant.subject_id, grant.knowledge_base_id, "Expired Grant is retained as normal authorization history.", (f"grant:{grant.grant_id}",), "No automatic deletion; review only if retention policy requires action.")
+    return _finding(
+        "EXPIRED_GRANT",
+        AccessReviewSeverity.INFO,
+        AccessReviewCategory.EXPIRY,
+        grant.subject_id,
+        grant.knowledge_base_id,
+        "Expired Grant is retained as normal authorization history.",
+        (f"grant:{grant.grant_id}",),
+        "No automatic deletion; review only if retention policy requires action.",
+    )
 
 
 def _severity_rank(value: AccessReviewSeverity) -> int:
-    return {AccessReviewSeverity.BLOCKER: 0, AccessReviewSeverity.HIGH: 1, AccessReviewSeverity.WARNING: 2, AccessReviewSeverity.INFO: 3}[value]
+    return {
+        AccessReviewSeverity.BLOCKER: 0,
+        AccessReviewSeverity.HIGH: 1,
+        AccessReviewSeverity.WARNING: 2,
+        AccessReviewSeverity.INFO: 3,
+    }[value]
 
 
 def _dedupe_findings(findings: list[AccessReviewFinding]) -> list[AccessReviewFinding]:
@@ -444,7 +602,10 @@ def _dedupe_findings(findings: list[AccessReviewFinding]) -> list[AccessReviewFi
     for finding in sorted(
         findings,
         key=lambda item: (
-            _severity_rank(item.severity), item.code, item.subject_id or "", item.resource_id or ""
+            _severity_rank(item.severity),
+            item.code,
+            item.subject_id or "",
+            item.resource_id or "",
         ),
     ):
         key = (finding.code, finding.subject_id, finding.resource_id)
@@ -465,6 +626,9 @@ def _dedupe_findings(findings: list[AccessReviewFinding]) -> list[AccessReviewFi
     return sorted(
         merged.values(),
         key=lambda item: (
-            _severity_rank(item.severity), item.code, item.subject_id or "", item.resource_id or ""
+            _severity_rank(item.severity),
+            item.code,
+            item.subject_id or "",
+            item.resource_id or "",
         ),
     )

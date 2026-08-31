@@ -178,7 +178,14 @@ class UpdateMembershipRequest(BaseModel):
     @model_validator(mode="after")
     def require_change(self) -> "UpdateMembershipRequest":
         if not (
-            {"membership_type", "access_enabled", "status", "valid_from", "valid_until", "assign_reason"}
+            {
+                "membership_type",
+                "access_enabled",
+                "status",
+                "valid_from",
+                "valid_until",
+                "assign_reason",
+            }
             & self.model_fields_set
         ):
             raise ValueError("at least one membership field is required")

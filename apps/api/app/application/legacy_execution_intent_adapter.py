@@ -192,10 +192,14 @@ class LegacyExecutionIntentAdapter:
         ):
             raise LegacyExecutionIntentDenied("SCOPE_GRANT_PROJECTION_MISMATCH")
         period_start, period_end = _plan_time_range(validated)
-        ignored_knowledge_resource_intent = not knowledge_goal_requested and not structured_file_lookup_requested and bool(
-            plan_resources.knowledge_base_ids
-            or plan_resources.document_ids
-            or plan_resources.attachment_refs
+        ignored_knowledge_resource_intent = (
+            not knowledge_goal_requested
+            and not structured_file_lookup_requested
+            and bool(
+                plan_resources.knowledge_base_ids
+                or plan_resources.document_ids
+                or plan_resources.attachment_refs
+            )
         )
         direct_answer_reason = ("DIRECT_ANSWER_NO_TOOLS",) if direct_answer_requested else ()
         return LegacyExecutionIntent(
@@ -233,7 +237,11 @@ class LegacyExecutionIntentAdapter:
                     if ignored_knowledge_resource_intent
                     else ()
                 ),
-                *(("STRUCTURED_FILE_LOOKUP_SOURCE_SELECTED",) if structured_file_lookup_requested else ()),
+                *(
+                    ("STRUCTURED_FILE_LOOKUP_SOURCE_SELECTED",)
+                    if structured_file_lookup_requested
+                    else ()
+                ),
             ),
         )
 
@@ -310,8 +318,12 @@ def _structured_file_lookup_requested(
 ) -> bool:
     """Select the file-backed execution capability from explicit scope only."""
 
-    return enabled and goal_types == {"business.order.lookup"} and bool(
-        resources.knowledge_base_ids or resources.document_ids or resources.attachment_refs
+    return (
+        enabled
+        and goal_types == {"business.order.lookup"}
+        and bool(
+            resources.knowledge_base_ids or resources.document_ids or resources.attachment_refs
+        )
     )
 
 

@@ -172,7 +172,9 @@ def list_user_memberships(
             for department in service.list_departments(actor=actor)
         }
         return [
-            MembershipWithDepartmentResponse.from_domain(membership, references[membership.department_id])
+            MembershipWithDepartmentResponse.from_domain(
+                membership, references[membership.department_id]
+            )
             for membership in service.list_memberships(actor=actor, user_id=user_id)
             if membership.department_id in references
         ]

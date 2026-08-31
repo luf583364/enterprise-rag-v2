@@ -38,7 +38,9 @@ class ResourceAuthorizationRuntimeService:
         self._mode = mode
         self._store = authorization_store
         self._formal = authorization_context_reader
-        if mode != "legacy" and (authorization_store is None or authorization_context_reader is None):
+        if mode != "legacy" and (
+            authorization_store is None or authorization_context_reader is None
+        ):
             raise ValueError("V2 runtime mode requires resource authorization dependencies")
 
     @property

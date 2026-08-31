@@ -140,14 +140,18 @@ def test_legacy_and_shadow_preserve_the_v1_scope_outcome() -> None:
         ),
     )
     shadow = ResourceAuthorizationRuntimeService(
-        mode="shadow", authorization_store=_Store(comparison=comparison), authorization_context_reader=_Formal()
+        mode="shadow",
+        authorization_store=_Store(comparison=comparison),
+        authorization_context_reader=_Formal(),
     ).decorate(envelope=_envelope(), grant=base, issued_at=NOW)
     assert shadow.grant.authorization_mode == "shadow"
     assert shadow.grant.knowledge_base_ids == ("kb-v1",)
     assert shadow.shadow_comparison == comparison
 
     degraded = ResourceAuthorizationRuntimeService(
-        mode="shadow", authorization_store=_Store(error=RuntimeError("offline")), authorization_context_reader=_Formal()
+        mode="shadow",
+        authorization_store=_Store(error=RuntimeError("offline")),
+        authorization_context_reader=_Formal(),
     ).decorate(envelope=_envelope(), grant=base, issued_at=NOW)
     assert degraded.grant.knowledge_base_ids == ("kb-v1",)
     assert degraded.shadow_comparison is None
@@ -158,7 +162,8 @@ def test_enforce_requires_formal_capability_and_bounds_revalidation() -> None:
     base = _grant()
     revalidate_at = NOW + timedelta(minutes=20)
     service = ResourceAuthorizationRuntimeService(
-        mode="enforce", authorization_store=_Store(result=_result(revalidate_at=revalidate_at)),
+        mode="enforce",
+        authorization_store=_Store(result=_result(revalidate_at=revalidate_at)),
         authorization_context_reader=_Formal("knowledge.query.execute"),
     )
     decorated = service.decorate(envelope=_envelope(), grant=base, issued_at=NOW)
@@ -174,7 +179,9 @@ def test_enforce_requires_formal_capability_and_bounds_revalidation() -> None:
     assert decorated.grant.knowledge_base_ids == ("kb-v1",)
 
     denied = ResourceAuthorizationRuntimeService(
-        mode="enforce", authorization_store=_Store(result=_result()), authorization_context_reader=_Formal()
+        mode="enforce",
+        authorization_store=_Store(result=_result()),
+        authorization_context_reader=_Formal(),
     ).decorate(envelope=_envelope(), grant=base, issued_at=NOW)
     assert denied.grant.scope_outcome == "denied"
     assert denied.grant.denied_reason_codes == ("KNOWLEDGE_QUERY_CAPABILITY_DENIED",)
@@ -184,14 +191,18 @@ def test_enforce_requires_formal_capability_and_bounds_revalidation() -> None:
 def test_enforce_fails_closed_for_stale_or_unavailable_v2_state() -> None:
     base = _grant()
     service = ResourceAuthorizationRuntimeService(
-        mode="enforce", authorization_store=_Store(result=_result(revision=8)),
+        mode="enforce",
+        authorization_store=_Store(result=_result(revision=8)),
         authorization_context_reader=_Formal("knowledge.query.execute"),
     )
-    with pytest.raises(RuntimeResourceAuthorizationUnavailable, match="AUTHORIZATION_REVISION_CHANGED"):
+    with pytest.raises(
+        RuntimeResourceAuthorizationUnavailable, match="AUTHORIZATION_REVISION_CHANGED"
+    ):
         service.decorate(envelope=_envelope(revision=7), grant=base, issued_at=NOW)
 
     unavailable = ResourceAuthorizationRuntimeService(
-        mode="enforce", authorization_store=_Store(error=RuntimeError("offline")),
+        mode="enforce",
+        authorization_store=_Store(error=RuntimeError("offline")),
         authorization_context_reader=_Formal("knowledge.query.execute"),
     )
     with pytest.raises(RuntimeResourceAuthorizationUnavailable, match="SECURITY_STATE_UNAVAILABLE"):

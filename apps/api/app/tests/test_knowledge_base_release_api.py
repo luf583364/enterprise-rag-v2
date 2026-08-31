@@ -74,6 +74,8 @@ from app.schemas.knowledge_base_releases import KnowledgeBaseChangeJobResponse
 from app.tests.test_sqlite_knowledge_base_version_store import _add_lineage, _lineage
 
 NOW = datetime(2026, 8, 16, 12, 0, tzinfo=UTC)
+
+
 def _authorization_context(
     actor_id: str,
     capabilities: frozenset[str] = frozenset(),
@@ -721,9 +723,7 @@ def test_release_authorizer_reopens_identity_owner_and_rejects_legacy_credential
             ),
         },
         capabilities={
-            "admin-1": frozenset(
-                {"knowledge.release.activate", "system.platform.manage"}
-            ),
+            "admin-1": frozenset({"knowledge.release.activate", "system.platform.manage"}),
             "owner-a": frozenset({"knowledge.release.activate"}),
         },
     )

@@ -67,11 +67,7 @@ class SelectionAwareRoutingPolicy:
             slots.order_number
             or slots.express_no
             or slots.driver_name
-            or (
-                slots.brand_number
-                if slots.query_type == "order_by_brand"
-                else None
-            )
+            or (slots.brand_number if slots.query_type == "order_by_brand" else None)
         )
         if protected_identifier:
             return RoutingPreferenceDecision(
