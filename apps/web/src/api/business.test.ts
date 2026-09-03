@@ -72,6 +72,27 @@ describe("unified dialogue api", () => {
     });
   });
 
+  it("forwards the server-memory turn identifiers without changing the chat endpoint", async () => {
+    const fetchMock = mockFetch(() =>
+      sseResponse([
+        event("start", start("memory-1")),
+        event("done", { type: "done", request_id: "memory-1", latency_ms: 1 }),
+      ]),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    await runBusinessTurn({
+      ...turn("继续分析"),
+      clientCorrelationId: "turn-123",
+      expectedSessionRevision: 4,
+    });
+
+    expect(JSON.parse(String((fetchMock.mock.calls[0][1] as RequestInit).body))).toMatchObject({
+      client_correlation_id: "turn-123",
+      expected_session_revision: 4,
+    });
+  });
+
   it("ignores poisoned legacy knowledge scope fields on an ordinary chat request", async () => {
     const fetchMock = mockFetch(() => sseResponse([event("start", start("scope-1")), event("done", { type: "done", request_id: "scope-1", latency_ms: 1 })]));
     vi.stubGlobal("fetch", fetchMock);

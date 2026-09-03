@@ -7,21 +7,28 @@ import type { ChatEvent } from "@/types/events";
 import type { IdentityUser } from "@/types/identity";
 import type { MessageDTO } from "@/types/sessions";
 
-const { appendMessage, createSession, listMessages, listSessions, runBusinessTurn } = vi.hoisted(() => ({
+const { appendMessage, createSession, listMessages, listSessions, memoryCapability, runBusinessTurn } = vi.hoisted(() => ({
   appendMessage: vi.fn(),
   createSession: vi.fn(),
   listMessages: vi.fn(),
   listSessions: vi.fn(),
+  memoryCapability: vi.fn(),
   runBusinessTurn: vi.fn(),
 }));
 
 vi.mock("@/api/business", () => ({ runBusinessTurn }));
 vi.mock("@/api/sessions", () => ({
+  SessionsApiError: class SessionsApiError extends Error {
+    constructor(message: string, readonly status: number) {
+      super(message);
+    }
+  },
   sessionsApi: {
     listMessages,
     list: listSessions,
     appendMessage,
     create: createSession,
+    memoryCapability,
   },
 }));
 
@@ -40,6 +47,17 @@ describe("dialogue business result isolation", () => {
     listMessages.mockResolvedValue([]);
     listSessions.mockReset();
     listSessions.mockResolvedValue([]);
+    memoryCapability.mockReset();
+    memoryCapability.mockResolvedValue({
+      session_id: "dialogue-default",
+      enabled: false,
+      mode: "disabled",
+      session_revision: 0,
+      turn_state: "ready",
+      client_history_required: true,
+      client_message_writes_allowed: true,
+      expected_revision_required: false,
+    });
     runBusinessTurn.mockReset();
     runBusinessTurn.mockImplementation(async ({ sessionId }: { sessionId: string }) =>
       payload(sessionId),
@@ -130,6 +148,28 @@ describe("dialogue business result isolation", () => {
     expect(store.messages[1].status).toBe("error");
     expect(store.messages[1].content).toBe("授权知识资源暂时无法检索，请稍后重试。");
     expect(store.messages[1].content).not.toContain("未返回答案内容");
+  });
+
+  it("does not feed a failed round back into the next routing history", async () => {
+    runBusinessTurn.mockResolvedValueOnce({
+      ...payload("s1"),
+      status: "failed",
+      text: "授权知识资源暂时无法检索，请稍后重试。",
+      diagnostics: {
+        ...payload("s1").diagnostics,
+        error_code: "authorized_resource_retrieval_unavailable",
+      },
+    });
+    const store = useDialogueStore();
+    store.selectSession("s1");
+
+    await store.sendMessage("公司的年休假制度是什么样的啊？");
+    await store.sendMessage("公司的年休假制度是什么样的啊？");
+
+    expect(runBusinessTurn).toHaveBeenLastCalledWith(
+      expect.objectContaining({ history: [] }),
+      expect.any(Object),
+    );
   });
 
   it("renders immediate pending feedback and applies streamed knowledge deltas", async () => {
@@ -322,6 +362,47 @@ describe("dialogue business result isolation", () => {
     );
   });
 
+  it("uses the server-owned memory turn contract for an authenticated dialogue", async () => {
+    vi.stubGlobal("crypto", { randomUUID: () => "00000000-0000-4000-8000-000000000001" });
+    authenticate();
+    listSessions.mockResolvedValueOnce([
+      {
+        session_id: "dialogue-primary",
+        session_type: "dialogue",
+        title: "智能对话",
+        message_revision: 4,
+        created_at: "2026-09-03T00:00:00Z",
+        updated_at: "2026-09-03T00:00:00Z",
+      },
+    ]);
+    memoryCapability.mockResolvedValueOnce({
+      session_id: "dialogue-primary",
+      enabled: true,
+      mode: "primary",
+      session_revision: 4,
+      turn_state: "ready",
+      client_history_required: false,
+      client_message_writes_allowed: false,
+      expected_revision_required: true,
+    });
+    const sessions = useSessionsStore();
+    await sessions.ensureHydrated();
+    const store = useDialogueStore();
+    store.selectSession("dialogue-primary");
+
+    await store.sendMessage("继续分析附件");
+
+    expect(runBusinessTurn).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        history: [],
+        clientCorrelationId: "turn-00000000-0000-4000-8000-000000000001",
+        expectedSessionRevision: 4,
+      }),
+      expect.any(Object),
+    );
+    expect(appendMessage).not.toHaveBeenCalled();
+  });
+
   it("bounds persisted session history to the workspace routing contract", async () => {
     const store = useDialogueStore();
     store.messagesBySession[store.sessionId] = Array.from({ length: 24 }, (_, index) => ({
@@ -429,6 +510,48 @@ describe("dialogue business result isolation", () => {
     await vi.waitFor(() => expect(store.messages).toHaveLength(1));
 
     expect(store.messages[0].answerView).toEqual(view);
+  });
+
+  it("restores a failed server-memory turn as failed and excludes it from history", async () => {
+    authenticate();
+    listSessions.mockResolvedValueOnce([
+      {
+        session_id: "failed-session",
+        session_type: "dialogue",
+        title: "智能对话",
+        created_at: "2026-09-03T02:01:00Z",
+      },
+    ]);
+    listMessages.mockResolvedValueOnce([
+      {
+        message_id: "failed-user-turn",
+        session_id: "failed-session",
+        role: "user",
+        content: "公司的年休假制度是什么样的啊？",
+        citations: null,
+        structured_result: null,
+        request_id: null,
+        ordinal: 1,
+        session_revision: 1,
+        idempotent_replay: false,
+        delivery_status: "failed",
+        error_code: "chat_pipeline_error",
+        created_at: "2026-09-03T02:01:00Z",
+      } satisfies MessageDTO,
+    ]);
+    const sessions = useSessionsStore();
+    await sessions.ensureHydrated();
+    const store = useDialogueStore();
+
+    store.selectSession("failed-session");
+    await vi.waitFor(() => expect(store.messages).toHaveLength(1));
+    expect(store.messages[0].status).toBe("error");
+
+    await store.sendMessage("请重新查询年休假制度");
+    expect(runBusinessTurn).toHaveBeenLastCalledWith(
+      expect.objectContaining({ history: [] }),
+      expect.any(Object),
+    );
   });
 
   it("does not probe or create an unknown local-only session", async () => {

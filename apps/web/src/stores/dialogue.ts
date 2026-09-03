@@ -1,17 +1,22 @@
 import { defineStore } from "pinia";
 import { computed, ref } from "vue";
 import { runBusinessTurn } from "@/api/business";
-import { sessionsApi } from "@/api/sessions";
+import { SessionsApiError, sessionsApi } from "@/api/sessions";
 import { useAuthStore } from "@/stores/auth";
 import { useSessionsStore } from "@/stores/sessions";
 import type { ChatMessage, TraceState } from "@/stores/chat";
-import type { ChatEvent, ChatTurn, CitationItem } from "@/types/events";
-import type { MessageDTO, MessageStructuredResultDTO } from "@/types/sessions";
+import type { ChatEvent, CitationItem } from "@/types/events";
+import type {
+  MessageDTO,
+  MessageStructuredResultDTO,
+  SessionMemoryCapabilityDTO,
+} from "@/types/sessions";
 import {
   answerViewFromStructuredResult,
   structuredResultFromMessage,
   tableFromStructuredResult,
 } from "@/utils/messageStructuredResult";
+import { chatMessageStatus, completedChatHistory } from "@/utils/chatHistory";
 import type { BusinessExecutionStatus, BusinessMessagePayload } from "@shared/business";
 import type { RoutingPreference } from "@shared/workspace-routing";
 
@@ -30,6 +35,7 @@ export const useDialogueStore = defineStore("dialogue", () => {
   const messagesBySession = ref<Record<string, ChatMessage[]>>({
     [DEFAULT_DIALOGUE_SESSION_ID]: [],
   });
+  const historyLoadErrorsBySession = ref<Record<string, string | undefined>>({});
   const isStreaming = ref(false);
   const tracesBySession = ref<Record<string, TraceState>>({
     [DEFAULT_DIALOGUE_SESSION_ID]: emptyTrace(DEFAULT_DIALOGUE_SESSION_ID),
@@ -38,6 +44,7 @@ export const useDialogueStore = defineStore("dialogue", () => {
   const trace = computed(() => traceForSession(sessionId.value));
   const inputLocked = computed(() => isStreaming.value);
   const messages = computed(() => currentMessages());
+  const historyLoadError = computed(() => historyLoadErrorsBySession.value[sessionId.value] ?? null);
   const latestBusinessPayload = computed<BusinessMessagePayload | null>(() => {
     const assistant = [...messages.value]
       .reverse()
@@ -48,6 +55,8 @@ export const useDialogueStore = defineStore("dialogue", () => {
   let activeStreamSessionId: string | null = null;
   let abortController: AbortController | null = null;
   let answerStarted = false;
+  let activeClientMessageWritesAllowed = true;
+  let submissionPreparing = false;
   const hydratedSessions = new Set<string>();
 
   function selectSession(targetSessionId: string): boolean {
@@ -72,16 +81,27 @@ export const useDialogueStore = defineStore("dialogue", () => {
     try {
       if (!(await sessions.ensurePersistedSession(targetSessionId))) {
         hydratedSessions.delete(targetSessionId);
+        historyLoadErrorsBySession.value[targetSessionId] = "会话未能同步到服务端，请恢复服务后重试。";
         return;
       }
       const remote = await sessionsApi.listMessages(targetSessionId, auth.normalizedApiKey);
       if (remote.length > 0 && (messagesBySession.value[targetSessionId]?.length ?? 0) === 0) {
         messagesBySession.value[targetSessionId] = remote.map(toChatMessage);
       }
+      delete historyLoadErrorsBySession.value[targetSessionId];
     } catch {
       hydratedSessions.delete(targetSessionId);
+      historyLoadErrorsBySession.value[targetSessionId] =
+        "该会话历史暂时无法加载，请检查服务后重试。";
       // backend 501 / offline / unknown session — stay on local-only history
     }
+  }
+
+  async function retryHistoryLoad(): Promise<void> {
+    const targetSessionId = sessionId.value;
+    hydratedSessions.delete(targetSessionId);
+    delete historyLoadErrorsBySession.value[targetSessionId];
+    await hydrateMessages(targetSessionId);
   }
 
   async function persistMessage(
@@ -110,11 +130,16 @@ export const useDialogueStore = defineStore("dialogue", () => {
 
   async function sendMessage(content: string, attachmentRefs: string[] = []): Promise<void> {
     const message = content.trim();
-    if (!message || isStreaming.value) return;
+    if (!message || isStreaming.value || submissionPreparing) return;
 
+    submissionPreparing = true;
     abortController = new AbortController();
-    const current = currentMessages();
     const targetSessionId = sessionId.value;
+    const capability = auth.isAuthenticated
+      ? await resolveMemoryCapability(targetSessionId)
+      : disabledMemoryCapability(targetSessionId);
+    const correlationId = `turn-${crypto.randomUUID()}`;
+    const current = currentMessages();
     tracesBySession.value[targetSessionId] = emptyTrace(targetSessionId);
     traceForSession(targetSessionId).startedAt = Date.now();
     markSessionRead(targetSessionId);
@@ -122,19 +147,25 @@ export const useDialogueStore = defineStore("dialogue", () => {
     activeAssistantId = newMessageId("assistant");
     activeStreamSessionId = targetSessionId;
     answerStarted = false;
+    activeClientMessageWritesAllowed = capability.client_message_writes_allowed;
+    const turnStartedAt = new Date().toISOString();
     current.push({
       id: newMessageId("user"),
       role: "user",
       content: message,
+      createdAt: turnStartedAt,
       citations: [],
       status: "complete",
     });
     hydratedSessions.add(targetSessionId);
-    void persistMessage(targetSessionId, { role: "user", content: message });
+    if (activeClientMessageWritesAllowed) {
+      void persistMessage(targetSessionId, { role: "user", content: message });
+    }
     current.push({
       id: activeAssistantId,
       role: "assistant",
       content: "",
+      createdAt: turnStartedAt,
       citations: [],
       table: null,
       status: "streaming",
@@ -147,8 +178,13 @@ export const useDialogueStore = defineStore("dialogue", () => {
         {
           message,
           sessionId: targetSessionId,
-          history: toHistory(current.slice(0, -2)),
+          history: capability.client_history_required
+            ? completedChatHistory(current.slice(0, -2), MAX_ROUTING_HISTORY_TURNS)
+            : [],
           routingPreference: routingPreference.value,
+          clientCorrelationId: capability.mode === "primary" ? correlationId : undefined,
+          expectedSessionRevision:
+            capability.mode === "primary" ? capability.session_revision : undefined,
           attachmentRefs: [...new Set(attachmentRefs.filter(Boolean))],
         },
         {
@@ -172,6 +208,7 @@ export const useDialogueStore = defineStore("dialogue", () => {
       applyClientError(error);
     } finally {
       abortController = null;
+      submissionPreparing = false;
     }
   }
 
@@ -249,7 +286,7 @@ export const useDialogueStore = defineStore("dialogue", () => {
       if (!assistant.content && status === "complete") {
         assistant.content = emptyCompletionText(runTrace);
       }
-      if (status === "complete") {
+      if (status === "complete" && activeClientMessageWritesAllowed) {
         void persistMessage(targetSessionId, {
           role: "assistant",
           content: assistant.content,
@@ -266,6 +303,23 @@ export const useDialogueStore = defineStore("dialogue", () => {
     answerStarted = false;
     activeAssistantId = null;
     activeStreamSessionId = null;
+    activeClientMessageWritesAllowed = true;
+  }
+
+  async function resolveMemoryCapability(
+    targetSessionId: string,
+  ): Promise<SessionMemoryCapabilityDTO> {
+    if (!(await sessions.ensurePersistedSession(targetSessionId))) {
+      return disabledMemoryCapability(targetSessionId);
+    }
+    try {
+      return await sessionsApi.memoryCapability(targetSessionId, auth.normalizedApiKey);
+    } catch (error) {
+      if (error instanceof SessionsApiError && error.status === 404) {
+        return disabledMemoryCapability(targetSessionId);
+      }
+      return disabledMemoryCapability(targetSessionId);
+    }
   }
 
   function applyClientError(error: unknown): void {
@@ -317,7 +371,7 @@ export const useDialogueStore = defineStore("dialogue", () => {
         runTrace.requestId = event.request_id;
         runTrace.sessionId = event.session_id;
         runTrace.startedAt = runTrace.startedAt ?? Date.now();
-        patchAssistant({ requestId: event.request_id });
+        patchAssistant({ requestId: event.request_id, createdAt: event.timestamp });
         break;
       case "context":
         runTrace.context = event;
@@ -383,27 +437,35 @@ export const useDialogueStore = defineStore("dialogue", () => {
     routingPreference,
     messages,
     messagesBySession,
+    historyLoadError,
     latestBusinessPayload,
     trace,
     unreadSessionIds,
     isStreaming,
     inputLocked,
     selectSession,
+    retryHistoryLoad,
     sendMessage,
     setRoutingPreference,
     deleteSessionData,
   };
 });
 
-function toHistory(messages: ChatMessage[]): ChatTurn[] {
-  return messages
-    .filter((message) => message.content)
-    .map((message) => ({ role: message.role, content: message.content }))
-    .slice(-MAX_ROUTING_HISTORY_TURNS);
-}
-
 function newMessageId(role: "user" | "assistant"): string {
   return `${role}-${crypto.randomUUID()}`;
+}
+
+function disabledMemoryCapability(sessionId: string): SessionMemoryCapabilityDTO {
+  return {
+    session_id: sessionId,
+    enabled: false,
+    mode: "disabled",
+    session_revision: 0,
+    turn_state: "ready",
+    client_history_required: true,
+    client_message_writes_allowed: true,
+    expected_revision_required: false,
+  };
 }
 
 function emptyTrace(sessionId: string): TraceState {
@@ -457,8 +519,9 @@ function toChatMessage(dto: MessageDTO): ChatMessage {
     id: dto.message_id,
     role: dto.role,
     content: dto.content,
+    createdAt: dto.created_at,
     requestId: dto.request_id ?? undefined,
-    status: "complete",
+    status: chatMessageStatus(dto.delivery_status),
     citations: dto.citations ?? [],
     answerView: answerViewFromStructuredResult(dto.structured_result),
     table: tableFromStructuredResult(dto.structured_result),

@@ -86,6 +86,10 @@ export interface BusinessTurnRequest {
   sessionId: string;
   history: ChatTurn[];
   routingPreference?: RoutingPreference;
+  /** Required only when the server owns the conversation memory. */
+  clientCorrelationId?: string;
+  /** Server-issued session revision used to reject stale concurrent turns. */
+  expectedSessionRevision?: number;
   /** Opaque, session-scoped references returned by the chat attachment API. */
   attachmentRefs?: string[];
 }
@@ -134,6 +138,8 @@ async function runChatTurn(
         history: request.history,
         stream: true,
         workspace_mode: workspacePreference(request.routingPreference),
+        client_correlation_id: request.clientCorrelationId,
+        expected_session_revision: request.expectedSessionRevision,
         attachment_refs: request.attachmentRefs ?? [],
       },
       {
