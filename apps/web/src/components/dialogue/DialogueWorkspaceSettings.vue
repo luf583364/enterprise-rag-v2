@@ -24,7 +24,7 @@ const emit = defineEmits<{
 const routeDescription = computed(() => {
   if (props.routingPreference === "analytics") return "作为经营数据偏好提交；后端仍执行授权与能力校验";
   if (props.routingPreference === "knowledge") return "作为企业知识偏好提交；后端仍执行授权与能力校验";
-  return "由后端理解大脑统一判断，页面不会在提交前拦截问题";
+  return "由后端统一判断；订单、运单等业务查询会优先走业务数据。";
 });
 
 const routingOptions: readonly AppSelectOption[] = [
@@ -69,8 +69,8 @@ function updateRoutingPreference(value: AppSelectValue): void {
         <AppIcon name="book" :size="15" />
       </span>
       <div>
-        <strong>自动检索已授权企业知识</strong>
-        <small>系统将依据当前账号权限自动确定可查询范围</small>
+        <strong>按需检索已授权企业知识</strong>
+        <small>若要直接检索知识库，请将处理偏好设为“偏好企业知识”。</small>
       </div>
     </div>
   </section>

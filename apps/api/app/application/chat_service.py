@@ -83,6 +83,7 @@ from app.domain.generation.map_reduce import (
 )
 from app.domain.generation.strategy import decide_answer_strategy
 from app.domain.generation.structured_answers import render_structured_answer
+from app.domain.knowledge_base.errors import KnowledgeBaseRealtimeAccessDenied
 from app.domain.observability.models import (
     EVIDENCE_ANSWER_CONTRADICTION,
     QueryLogRecord,
@@ -102,6 +103,9 @@ from app.domain.observability.replay import (
 from app.domain.observability.span import SpanRecord
 from app.domain.query_routing.hashing import canonical_sha256
 from app.domain.query_routing.query_envelope import QueryEnvelope
+from app.domain.query_routing.query_handling_policy import (
+    SEMANTIC_UNDERSTANDING_UNAVAILABLE,
+)
 from app.domain.query_routing.route_plan import ClarificationRequest
 from app.domain.query.classifier import QueryClass, _wants_model_grade_enumeration, classify_query
 from app.domain.retrieval.evidence import EvidencePack
@@ -187,7 +191,12 @@ def _plain_chat_prompt(resolution: ContextResolution, history: list[Any]) -> str
     turns.append(f"user: {resolution.standalone_query}")
     return (
         "你是企业智能知识助手的普通智能对话模式。"
-        "不要调用知识库、数据库或引用来源；仅根据用户输入进行通用对话。\n" + "\n".join(turns)
+        "本轮不要调用知识库、数据库、会话附件或引用来源，仅根据用户输入进行通用对话。"
+        "这是本轮的执行策略，不代表整个系统缺少这些能力；不得声称自己无法调用知识库、"
+        "数据库或读取文件。若用户询问你的身份或能力，应准确说明：系统可以在请求需要、"
+        "相关能力已启用且用户有权访问时，调用受治理的企业知识库和业务数据能力，也可以"
+        "读取用户主动上传到当前会话的受支持文件；不能任意读取用户设备、未上传文件或"
+        "未授权的外部位置。\n" + "\n".join(turns)
     )
 
 
@@ -278,6 +287,9 @@ async def run_chat_stream(
     route_plan_service: RoutePlanService | None = None,
     legacy_execution_intent_adapter: LegacyExecutionIntentAdapter | None = None,
     document_rag_primary_runtime: DocumentRagPrimaryRuntime | None = None,
+    fixed_e0_chat_primary: Any | None = None,
+    attachment_full_text_primary: Any | None = None,
+    attachment_primary_dispatcher: Any | None = None,
     delivery_view_consumer: Callable[[AnswerViewModelV1 | AnswerViewModelV2], None] | None = None,
     delivery_view_attempted: Callable[[], None] | None = None,
     authorized_resource_routing_service: AuthorizedResourceRoutingService | None = None,
@@ -461,8 +473,22 @@ async def run_chat_stream(
             finally:
                 route_plan_latency_ms = int((time.monotonic() - route_plan_started) * 1000)
 
-        if legacy_execution_intent_adapter is not None and not (
-            _sales_logistics_primary_interlock_required(route_planning)
+        # A configured RoutePlan service owns failures from its own build.
+        # Preserve that terminal routing reason before consulting the sales
+        # compatibility interlock: the interlock treats a wholly absent plan
+        # as fail-closed for callers that bypass planning, but it must not mask
+        # a planner exception as "sales primary not configured".
+        if legacy_execution_intent_adapter is not None and (
+            route_planning is None
+            or route_planning.status != "planned"
+            or route_planning.plan is None
+            or (
+                not _sales_logistics_primary_interlock_required(route_planning)
+                and not _attachment_primary_interlock_required(route_planning)
+                and not _fixed_e0_cockpit_interlock_required(
+                    route_planning, primary_configured=fixed_e0_chat_primary is not None
+                )
+            )
         ):
             if (
                 route_planning is None
@@ -498,9 +524,17 @@ async def run_chat_stream(
                 return
             plan_result = route_planning.plan
             if plan_result.disposition in {"clarify", "reject"}:
+                rejection = getattr(plan_result, "rejection", None)
+                semantic_understanding_unavailable = (
+                    rejection is not None
+                    and getattr(rejection, "rejection_code", None)
+                    == SEMANTIC_UNDERSTANDING_UNAVAILABLE
+                )
                 message = (
                     plan_result.clarification.safe_question
                     if plan_result.clarification is not None
+                    else "语义理解服务暂时不可用，请稍后重试。"
+                    if semantic_understanding_unavailable
                     else "当前授权范围无法完成该请求。"
                 )
                 async for event in _route_plan_terminal_events(
@@ -515,9 +549,16 @@ async def run_chat_stream(
                     badcase_store=badcase_store,
                     release_id=release_id,
                     terminal_stage=(
-                        "authorization" if plan_result.disposition == "reject" else "routing"
+                        "routing"
+                        if semantic_understanding_unavailable
+                        or plan_result.disposition == "clarify"
+                        else "authorization"
                     ),
-                    authorization_outcome=plan_result.scope.scope_outcome,
+                    authorization_outcome=(
+                        "unavailable"
+                        if semantic_understanding_unavailable
+                        else plan_result.scope.scope_outcome
+                    ),
                     workspace_trace_id=(
                         str(request.routing_trace_id) if request.routing_trace_id else None
                     ),
@@ -655,6 +696,284 @@ async def run_chat_stream(
             ):
                 yield event
             return
+
+    fixed_e0_cockpit_request = _fixed_e0_cockpit_interlock_required(
+        route_planning, primary_configured=fixed_e0_chat_primary is not None
+    )
+    if fixed_e0_cockpit_request:
+        if (
+            fixed_e0_chat_primary is not None
+            and query_envelope is not None
+            and shared_packet is not None
+            and route_planning is not None
+            and route_planning.status == "planned"
+            and route_planning.plan is not None
+            and route_planning.grant is not None
+            and resource_routing_decision is not None
+            and delivery_view_consumer is not None
+        ):
+            try:
+                if delivery_view_attempted is not None:
+                    delivery_view_attempted()
+                primary = await fixed_e0_chat_primary.run(
+                    query_envelope=query_envelope,
+                    context_packet=shared_packet,
+                    route_plan=route_planning.plan,
+                    grant=route_planning.grant,
+                    resource_routing=resource_routing_decision,
+                    analysis_directive=route_planning.analysis_directive,
+                    analysis_directive_decision=route_planning.analysis_directive_decision,
+                )
+                yield StartEvent(
+                    request_id=request_id,
+                    session_id=request.session_id,
+                    timestamp=datetime.now(timezone.utc).isoformat(),
+                )
+                yield ContextEvent(
+                    dialogue_act="new_question",
+                    standalone_query=shared_packet.effective_query,
+                    inherits_previous_turn=False,
+                )
+                yield RouteEvent(
+                    route="doc",
+                    reason="fixed_e0_skill_primary",
+                    flags={
+                        "fixed_e0_primary": True,
+                        "skill_id": primary.skill_id,
+                        "skill_version": primary.skill_version,
+                    },
+                )
+                yield RetrievalEvent(
+                    planner="fixed_e0_execution_plan.v1",
+                    table_fact_hits=0,
+                    vector_hits=0,
+                    rerank_hits=0,
+                )
+                delivery_view_consumer(primary.view_model)
+                yield CitationsEvent(
+                    items=[_project_primary_citation(item) for item in primary.citations]
+                )
+                yield DoneEvent(
+                    request_id=request_id,
+                    latency_ms=int((time.monotonic() - request_started) * 1000),
+                )
+                return
+            except Exception as exc:
+                logger.exception(
+                    "fixed E0 cockpit primary failed",
+                    extra={"request_id": request_id},
+                )
+                reason = getattr(exc, "code", "FIXED_E0_COCKPIT_PRIMARY_FAILED")
+                async for event in _route_plan_terminal_events(
+                    request=request,
+                    request_id=request_id,
+                    started=request_started,
+                    disposition="reject",
+                    message="受治理知识问答暂时无法完成，当前请求不会回退到未受控的执行路径。",
+                    reason=str(reason),
+                    sink=sink,
+                    badcase_store=badcase_store,
+                    release_id=release_id,
+                    terminal_stage="execution",
+                    authorization_outcome=route_planning.grant.scope_outcome,
+                    workspace_trace_id=(
+                        str(request.routing_trace_id) if request.routing_trace_id else None
+                    ),
+                    additional_reason_codes=("FIXED_E0_LEGACY_FALLBACK_BLOCKED",),
+                ):
+                    yield event
+                return
+        async for event in _route_plan_terminal_events(
+            request=request,
+            request_id=request_id,
+            started=request_started,
+            disposition="reject",
+            message="受治理知识问答主链尚未完成运行配置，当前请求不会回退到旧的知识问答路径。",
+            reason="FIXED_E0_COCKPIT_PRIMARY_NOT_CONFIGURED",
+            sink=sink,
+            badcase_store=badcase_store,
+            release_id=release_id,
+            terminal_stage="execution",
+            authorization_outcome=(
+                route_planning.grant.scope_outcome
+                if route_planning is not None and route_planning.grant is not None
+                else "unavailable"
+            ),
+            workspace_trace_id=(
+                str(request.routing_trace_id) if request.routing_trace_id else None
+            ),
+            additional_reason_codes=("FIXED_E0_LEGACY_FALLBACK_BLOCKED",),
+        ):
+            yield event
+        return
+
+    governed_attachment_request = _attachment_primary_interlock_required(route_planning)
+    if governed_attachment_request:
+        attachment_goal = _attachment_primary_goal(route_planning)
+        targeted_attachment_request = attachment_goal == "knowledge.attachment_targeted_question"
+        if (
+            (attachment_primary_dispatcher is not None or attachment_full_text_primary is not None)
+            and query_envelope is not None
+            and shared_packet is not None
+            and route_planning is not None
+            and route_planning.status == "planned"
+            and route_planning.plan is not None
+            and route_planning.grant is not None
+            and delivery_view_consumer is not None
+        ):
+            try:
+                if delivery_view_attempted is not None:
+                    delivery_view_attempted()
+                if attachment_primary_dispatcher is not None:
+                    async def _run_attachment_profile(profile: Any):
+                        return await profile.run(
+                            query_envelope=query_envelope,
+                            context_packet=shared_packet,
+                            route_plan=route_planning.plan,
+                            grant=route_planning.grant,
+                            session_id=request.session_id,
+                        )
+
+                    primary = await attachment_primary_dispatcher.dispatch(
+                        route_plan=route_planning.plan,
+                        run_profile=_run_attachment_profile,
+                    )
+                else:
+                    # Compatibility injection is intentionally restricted to
+                    # the frozen full-text Goal. A selected targeted Goal must
+                    # never be reinterpreted as the full-text primary.
+                    if _attachment_primary_goal(route_planning) != "knowledge.attachment_full_text_analysis":
+                        raise RuntimeError("ATTACHMENT_TARGETED_PRIMARY_NOT_CONFIGURED")
+                    primary = await attachment_full_text_primary.run(
+                        query_envelope=query_envelope,
+                        context_packet=shared_packet,
+                        route_plan=route_planning.plan,
+                        grant=route_planning.grant,
+                        session_id=request.session_id,
+                    )
+                compatibility_text = str(getattr(primary, "compatibility_text", "")).strip()
+                if not compatibility_text:
+                    raise RuntimeError("ATTACHMENT_PRIMARY_EMPTY_DELIVERY")
+                # This request-local primary owns Execution -> Evidence -> Analysis
+                # -> Delivery.  The frozen chat wire contract only receives its
+                # deterministic Delivery projection; it never receives raw chunks.
+                yield StartEvent(
+                    request_id=request_id,
+                    session_id=request.session_id,
+                    timestamp=datetime.now(timezone.utc).isoformat(),
+                )
+                yield ContextEvent(
+                    dialogue_act="new_question",
+                    standalone_query=shared_packet.effective_query,
+                    inherits_previous_turn=False,
+                )
+                yield RouteEvent(
+                    route="doc",
+                    reason=(
+                        "attachment_targeted_primary"
+                        if _attachment_primary_goal(route_planning)
+                        == "knowledge.attachment_targeted_question"
+                        else "attachment_full_text_primary"
+                    ),
+                    flags=(
+                        {"attachment_targeted_primary": True}
+                        if _attachment_primary_goal(route_planning)
+                        == "knowledge.attachment_targeted_question"
+                        else {"attachment_full_text_primary": True}
+                    ),
+                )
+                yield RetrievalEvent(
+                    planner=(
+                        "attachment_targeted_primary"
+                        if _attachment_primary_goal(route_planning)
+                        == "knowledge.attachment_targeted_question"
+                        else "attachment_full_text_primary"
+                    ),
+                    table_fact_hits=0,
+                    vector_hits=0,
+                    rerank_hits=0,
+                )
+                yield AnswerDeltaEvent(content=compatibility_text)
+                # Temporary-attachment CitationItemV2 is intentionally carried
+                # only by AnswerView.  The legacy CitationsEvent cannot represent
+                # its source type without a contract change.
+                yield CitationsEvent(items=[])
+                delivery_view_consumer(primary.view_model)
+                yield DoneEvent(
+                    request_id=request_id,
+                    latency_ms=int((time.monotonic() - request_started) * 1000),
+                )
+                return
+            except Exception as exc:
+                failure_reason_codes = _safe_attachment_failure_reason_codes(exc)
+                reason = (
+                    failure_reason_codes[0]
+                    if failure_reason_codes
+                    else "ATTACHMENT_PRIMARY_FAILED"
+                )
+                logger.exception(
+                    "attachment primary failed",
+                    extra={
+                        "request_id": request_id,
+                        "failure_code": reason,
+                        "failure_reason_codes": failure_reason_codes,
+                    },
+                )
+                async for event in _route_plan_terminal_events(
+                    request=request,
+                    request_id=request_id,
+                    started=request_started,
+                    disposition="reject",
+                    message="附件全文分析暂时无法完成，当前请求不会回退到旧的截断预览路径。",
+                    reason=str(reason),
+                    sink=sink,
+                    badcase_store=badcase_store,
+                    release_id=release_id,
+                    terminal_stage="execution",
+                    authorization_outcome=route_planning.grant.scope_outcome,
+                    workspace_trace_id=(
+                        str(request.routing_trace_id) if request.routing_trace_id else None
+                    ),
+                    additional_reason_codes=(
+                        *failure_reason_codes,
+                        "ATTACHMENT_TARGETED_LEGACY_FALLBACK_BLOCKED"
+                        if targeted_attachment_request
+                        else "ATTACHMENT_FULL_TEXT_LEGACY_FALLBACK_BLOCKED",
+                    ),
+                ):
+                    yield event
+                return
+        async for event in _route_plan_terminal_events(
+            request=request,
+            request_id=request_id,
+            started=request_started,
+            disposition="reject",
+            message="附件全文分析主链尚未完成运行配置，当前请求不会回退到旧的截断预览路径。",
+            reason=(
+                "ATTACHMENT_TARGETED_PRIMARY_NOT_CONFIGURED"
+                if targeted_attachment_request
+                else "ATTACHMENT_FULL_TEXT_PRIMARY_NOT_CONFIGURED"
+            ),
+            sink=sink,
+            badcase_store=badcase_store,
+            release_id=release_id,
+            terminal_stage="execution",
+            authorization_outcome=(
+                route_planning.grant.scope_outcome
+                if route_planning is not None and route_planning.grant is not None
+                else "unavailable"
+            ),
+            workspace_trace_id=(
+                str(request.routing_trace_id) if request.routing_trace_id else None
+            ),
+            additional_reason_codes=(
+                "ATTACHMENT_TARGETED_LEGACY_FALLBACK_BLOCKED"
+                if targeted_attachment_request
+                else "ATTACHMENT_FULL_TEXT_LEGACY_FALLBACK_BLOCKED",
+            ),
+        ):
+            yield event
+        return
 
     execution_role = execution_intent.role if execution_intent is not None else role
     governed_lf_request = _sales_logistics_primary_interlock_required(route_planning)
@@ -1455,7 +1774,7 @@ async def run_chat_stream(
                 yield event
         else:
             event = RetrievalEvent(
-                planner=("direct_answer_no_tools" if direct_answer_no_tools else "p1_stub"),
+                planner="direct_answer_no_tools" if direct_answer_no_tools else "p1_stub",
                 table_fact_hits=0,
                 vector_hits=0,
                 rerank_hits=0,
@@ -1528,8 +1847,25 @@ async def run_chat_stream(
             code=exc.code.lower(),
             message="文档证据未通过主链治理，未生成未验证答案。",
         )
+    except KnowledgeBaseRealtimeAccessDenied as exc:
+        query_log.refused = True
+        query_log.reason_codes = list(dict.fromkeys((*query_log.reason_codes, exc.code)))
+        _record_lineage(
+            lineage,
+            "legacy.execution.adapted",
+            LineageProjection(
+                schema="legacy_execution",
+                reason="STAGE_FAILED",
+                status="error",
+            ),
+        )
+        yield ErrorEvent(
+            code=exc.code.lower(),
+            message="知识库访问权限或资源状态已变化，请重新发起查询。",
+        )
     except AuthorizedResourceRetrievalError as exc:
         query_log.refused = True
+        query_log.terminal_stage = "execution"
         query_log.reason_codes = list(dict.fromkeys((*query_log.reason_codes, exc.code)))
         _record_lineage(
             lineage,
@@ -2052,6 +2388,97 @@ def _sales_logistics_primary_interlock_required(
     )
 
 
+def _attachment_full_text_primary_interlock_required(
+    route_planning: RoutePlanningResult | None,
+) -> bool:
+    """Select the attachment primary only for one executable native Goal.
+
+    The feature flag deliberately does not infer intent from request attachments:
+    the RoutePlan and its scope grant are the authority.  This keeps ordinary
+    attachment chat byte-compatible when the rollout is disabled, and prevents
+    any selected full-text request from being adapted back into legacy execution.
+    """
+
+    if (
+        route_planning is None
+        or route_planning.status != "planned"
+        or route_planning.plan is None
+        or route_planning.plan.disposition != "proceed"
+    ):
+        return False
+    try:
+        enabled = bool(
+            getattr(get_settings().flags, "chat_attachment_full_text_analysis_v1", False)
+        )
+    except Exception:
+        return False
+    return (
+        enabled
+        and len(route_planning.plan.goals) == 1
+        and (route_planning.plan.goals[0].goal_type == "knowledge.attachment_full_text_analysis")
+    )
+
+
+def _attachment_primary_goal(route_planning: RoutePlanningResult | None) -> str | None:
+    """Return one already-validated attachment Goal; never classify from text."""
+
+    if (
+        route_planning is None
+        or route_planning.status != "planned"
+        or route_planning.plan is None
+        or route_planning.plan.disposition != "proceed"
+        or len(route_planning.plan.goals) != 1
+    ):
+        return None
+    goal_type = route_planning.plan.goals[0].goal_type
+    if goal_type in {
+        "knowledge.attachment_full_text_analysis",
+        "knowledge.attachment_targeted_question",
+    }:
+        return goal_type
+    return None
+
+
+def _attachment_primary_interlock_required(
+    route_planning: RoutePlanningResult | None,
+) -> bool:
+    """Block legacy execution after either attachment primary Goal is selected.
+
+    A stale targeted RoutePlan remains terminal even if its flag was switched
+    off after routing; interpreting it as full-text or legacy execution would
+    broaden/reclassify an already authorized request.
+    """
+
+    goal_type = _attachment_primary_goal(route_planning)
+    if goal_type == "knowledge.attachment_targeted_question":
+        return True
+    return _attachment_full_text_primary_interlock_required(route_planning)
+
+
+def _fixed_e0_cockpit_interlock_required(
+    route_planning: RoutePlanningResult | None,
+    *,
+    primary_configured: bool,
+) -> bool:
+    """Select only the one reviewed, fixed E0 knowledge-answer surface."""
+
+    if (
+        route_planning is None
+        or route_planning.status != "planned"
+        or route_planning.plan is None
+        or route_planning.plan.disposition != "proceed"
+        or len(route_planning.plan.goals) != 1
+        or route_planning.plan.goals[0].goal_type != "knowledge.question_answer"
+    ):
+        return False
+    if not primary_configured:
+        return False
+    try:
+        return bool(getattr(get_settings().flags, "skill_fixed_e0_chat_primary_v1", False))
+    except Exception:
+        return False
+
+
 def _context_budget_assembly_enabled() -> bool:
     """Keep budget-driven context selection independently reversible."""
 
@@ -2192,6 +2619,25 @@ async def _route_plan_terminal_events(
     )
     _record_query_after_done(sink, record)
     _capture_system_terminal_badcase(badcase_store, record)
+
+
+def _safe_attachment_failure_reason_codes(exc: Exception) -> tuple[str, ...]:
+    """Return only stable, payload-free nested attachment failure codes."""
+
+    candidates = [getattr(exc, "code", None)]
+    nested = getattr(exc, "reason_codes", ())
+    if isinstance(nested, (tuple, list)):
+        candidates.extend(nested)
+    return tuple(
+        dict.fromkeys(
+            value
+            for value in candidates
+            if isinstance(value, str)
+            and value
+            and len(value) <= 128
+            and value.replace("_", "").isalnum()
+        )
+    )
 
 
 def _legacy_route_preview(request: ChatRequest, packet: ContextPacket | None) -> str:
@@ -2447,6 +2893,9 @@ async def _run_doc_answer(
                     "failed_resource_count": exc.failed_resource_count,
                 }
             )
+        elif isinstance(exc, KnowledgeBaseRealtimeAccessDenied):
+            attributes["failure_code"] = exc.code
+            query_log.terminal_stage = "execution"
         _finish_span(
             span_sink,
             request_id=request_id,

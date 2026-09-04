@@ -27,6 +27,7 @@ SourceKind = Literal[
     "vector_index",
     "analytics_snapshot",
     "context_packet",
+    "temporary_attachment",
 ]
 ScalarValue: TypeAlias = str | int | float | bool | None
 
@@ -327,6 +328,130 @@ class DocumentExcerptsPayload(ContractModel):
         return self
 
 
+class AttachmentChunkFactV1(ContractModel):
+    chunk_id: ContractId
+    segment_id: ContractId
+    attachment_ref: ContractId
+    file_name: NonEmptyStr
+    text: str = Field(min_length=1, max_length=16_000)
+    content_hash: str = Field(pattern=r"^[0-9a-f]{64}$")
+    source_content_hash: str = Field(pattern=r"^[0-9a-f]{64}$")
+    manifest_hash: str = Field(pattern=r"^[0-9a-f]{64}$")
+    manifest_schema_version: NonEmptyStr
+    chunk_manifest_hash: str = Field(pattern=r"^[0-9a-f]{64}$")
+    parser_name: NonEmptyStr
+    parser_version: NonEmptyStr
+    chunker_version: NonEmptyStr
+    chunk_target_tokens: int = Field(ge=128, le=4_000)
+    processing_status: Literal["processed"] = "processed"
+    token_estimate: int = Field(ge=1)
+    page: int | None = Field(default=None, ge=1)
+    heading_path: tuple[NonEmptyStr, ...] = ()
+    sheet_name: NonEmptyStr | None = None
+    table_id: ContractId | None = None
+    row_start: int | None = Field(default=None, ge=1)
+    row_end: int | None = Field(default=None, ge=1)
+    source_span: NonEmptyStr | None = None
+    char_start: int | None = Field(default=None, ge=0)
+    char_end: int | None = Field(default=None, ge=0)
+
+    @model_validator(mode="after")
+    def _locator_ranges_are_ordered(self) -> "AttachmentChunkFactV1":
+        if (self.row_start is None) != (self.row_end is None):
+            raise ValueError("attachment row locator requires both bounds")
+        if (
+            self.row_start is not None
+            and self.row_end is not None
+            and self.row_end < self.row_start
+        ):
+            raise ValueError("attachment row locator is reversed")
+        if (self.char_start is None) != (self.char_end is None):
+            raise ValueError("attachment character locator requires both bounds")
+        if (
+            self.char_start is not None
+            and self.char_end is not None
+            and self.char_end <= self.char_start
+        ):
+            raise ValueError("attachment character locator must be non-empty and ordered")
+        return self
+
+
+class AttachmentChunkFactsPayloadV1(ContractModel):
+    payload_kind: Literal["attachment_chunk_facts.v1"] = "attachment_chunk_facts.v1"
+    excerpts: tuple[AttachmentChunkFactV1, ...] = Field(min_length=1)
+    manifest_set_hash: str = Field(pattern=r"^[0-9a-f]{64}$")
+    chunk_manifest_hashes: tuple[str, ...] = Field(min_length=1)
+    total_chunks: int = Field(ge=1)
+    processed_chunks: int = Field(ge=1)
+    failed_chunks: int = Field(default=0, ge=0)
+    timed_out_chunks: int = Field(default=0, ge=0)
+    unprocessed_chunks: int = Field(default=0, ge=0)
+    source_truncated: bool = False
+
+    @model_validator(mode="after")
+    def _coverage_matches_excerpts(self) -> "AttachmentChunkFactsPayloadV1":
+        _assert_unique((item.chunk_id for item in self.excerpts), "attachment chunk ids")
+        _assert_unique(self.chunk_manifest_hashes, "attachment chunk manifest hashes")
+        if self.processed_chunks != len(self.excerpts):
+            raise ValueError("processed attachment chunks must match inline excerpts")
+        if self.processed_chunks > self.total_chunks:
+            raise ValueError("processed attachment chunks cannot exceed total chunks")
+        if (
+            self.processed_chunks
+            + self.failed_chunks
+            + self.timed_out_chunks
+            + self.unprocessed_chunks
+            != self.total_chunks
+        ):
+            raise ValueError("attachment chunk status counts must cover the manifest")
+        return self
+
+
+class AttachmentRetrievedChunkFactV1(AttachmentChunkFactV1):
+    """A selected attachment chunk with bounded, Evidence-safe retrieval lineage."""
+
+    retrieval_rank: int = Field(ge=1, le=8)
+    match_kind: Literal["exact_locator", "lexical", "semantic", "neighbor"]
+    fused_score: float = Field(ge=0)
+    retrieval_universe_hash: str = Field(pattern=r"^[0-9a-f]{64}$")
+    index_content_hash: str = Field(pattern=r"^[0-9a-f]{64}$")
+    protected_locator_match: bool = False
+
+    @model_validator(mode="after")
+    def _exact_match_is_protected(self) -> "AttachmentRetrievedChunkFactV1":
+        if self.match_kind == "exact_locator" and not self.protected_locator_match:
+            raise ValueError("exact locator retrieval result must be protected")
+        if self.match_kind != "exact_locator" and self.protected_locator_match:
+            raise ValueError("only exact locator result may be protected")
+        return self
+
+
+class AttachmentTargetedRetrievalPayloadV1(ContractModel):
+    """Partial retrieval payload, deliberately distinct from full-text coverage."""
+
+    payload_kind: Literal["attachment_targeted_retrieval.v1"] = "attachment_targeted_retrieval.v1"
+    excerpts: tuple[AttachmentRetrievedChunkFactV1, ...] = Field(min_length=1, max_length=8)
+    retrieval_universe_hash: str = Field(pattern=r"^[0-9a-f]{64}$")
+    manifest_set_hash: str = Field(pattern=r"^[0-9a-f]{64}$")
+    attachment_refs: tuple[ContractId, ...] = Field(min_length=1, max_length=32)
+    retrieval_policy_version: Literal["attachment-targeted-retrieval-policy.v1"] = (
+        "attachment-targeted-retrieval-policy.v1"
+    )
+    source_truncated: bool = False
+
+    @model_validator(mode="after")
+    def _partial_retrieval_is_closed_and_ranked(self) -> "AttachmentTargetedRetrievalPayloadV1":
+        _assert_unique((item.chunk_id for item in self.excerpts), "targeted attachment chunk ids")
+        _assert_unique((item.retrieval_rank for item in self.excerpts), "targeted retrieval ranks")
+        if self.attachment_refs != tuple(sorted(set(self.attachment_refs))):
+            raise ValueError("targeted attachment refs must be sorted and unique")
+        if any(item.retrieval_universe_hash != self.retrieval_universe_hash for item in self.excerpts):
+            raise ValueError("targeted retrieval chunk universe mismatch")
+        if any(item.attachment_ref not in self.attachment_refs for item in self.excerpts):
+            raise ValueError("targeted retrieval chunk is outside attachment scope")
+        return self
+
+
 class ConversationContextPayload(ContractModel):
     payload_kind: Literal["conversation_context.v1"] = "conversation_context.v1"
     context_packet_id: ContractId
@@ -343,6 +468,8 @@ ToolPayload = Annotated[
     BusinessRecordsPayload
     | AggregateMetricsPayload
     | DocumentExcerptsPayload
+    | AttachmentChunkFactsPayloadV1
+    | AttachmentTargetedRetrievalPayloadV1
     | ConversationContextPayload,
     Field(discriminator="payload_kind"),
 ]
@@ -353,6 +480,8 @@ class PayloadDescriptor(ContractModel):
         "business_records.v1",
         "aggregate_metrics.v1",
         "document_excerpts.v1",
+        "attachment_chunk_facts.v1",
+        "attachment_targeted_retrieval.v1",
         "conversation_context.v1",
     ]
     storage_mode: Literal["inline_ephemeral", "restricted_ref", "none"]
@@ -778,5 +907,9 @@ def _payload_item_count(payload: ToolPayload) -> int:
     if isinstance(payload, AggregateMetricsPayload):
         return len(payload.metrics)
     if isinstance(payload, DocumentExcerptsPayload):
+        return len(payload.excerpts)
+    if isinstance(payload, AttachmentChunkFactsPayloadV1):
+        return len(payload.excerpts)
+    if isinstance(payload, AttachmentTargetedRetrievalPayloadV1):
         return len(payload.excerpts)
     return len(payload.selected_turn_refs)

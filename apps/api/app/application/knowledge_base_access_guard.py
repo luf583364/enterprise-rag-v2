@@ -503,11 +503,10 @@ class DefaultKnowledgeBaseAccessGuard:
                 actor_id=actor_id,
                 role=grant.role,
                 workspace=grant.workspace,
+                authorization_revision=grant.authorization_revision,
                 auth_session_id=auth_session_id,
                 identity_version=identity_version,
             )
-            if grant.authorization_mode == "enforce":
-                kwargs["authorization_revision"] = grant.authorization_revision
             state = self._authorization_reader.inspect_current_authorization(**kwargs)
         except Exception:
             raise KnowledgeBaseRealtimeAccessDenied(

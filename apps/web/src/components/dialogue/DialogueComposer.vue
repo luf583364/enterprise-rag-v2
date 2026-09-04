@@ -90,7 +90,7 @@ function submit(): void {
   if (!canSubmit.value) return;
   const message =
     props.modelValue.trim() ||
-    "请分析我上传的文件，按【文件概述】【核心内容】【重要结论】输出。";
+    "请分析我上传的文件。请先给出结论，再按文件概览、核心发现和行动建议清晰排版。";
   emit("sendMessage", {
     message,
     attachmentRefs: readyAttachments.value
@@ -144,13 +144,13 @@ function hasFiles(event: DragEvent): boolean {
 }
 
 function applyAttachmentAction(action: "summary" | "key-points" | "risks"): void {
-  const names = readyAttachments.value.map((attachment) => `“${attachment.name}”`).join("、");
+  const names = readyAttachments.value.map((attachment) => attachment.name).join("、");
   if (!names) return;
-  const target = readyAttachments.value.length === 1 ? names : `已上传的文件（${names}）`;
+  const target = readyAttachments.value.length === 1 ? `文件：${names}` : `以下文件：${names}`;
   const prompts = {
-    summary: `请分析${target}，按【文件概述】【核心内容】【重要结论】输出。`,
-    "key-points": `请分析${target}，提取关键要点，按编号要点输出并引用页/表位置（若可识别）。`,
-    risks: `请分析${target}，识别其中的风险或异常，按【风险点】【依据】【影响】【建议】输出。`,
+    summary: `请分析${target}。请先给出结论，再按文件概览、核心发现和行动建议清晰排版。`,
+    "key-points": `请分析${target}。请先概括主题，再用编号提取关键要点，并标明可识别的页码或表格位置。`,
+    risks: `请分析${target}。请先给出风险结论，再按风险点、依据、影响和建议清晰排版。`,
   } as const;
   emit("update:modelValue", prompts[action]);
   void nextTick(() => {
@@ -261,7 +261,7 @@ function fileType(name: string): string {
             <AppIcon name="paperclip" :size="21" />
           </button>
           <span v-if="isDragging" class="drop-prompt">松开即可上传</span>
-          <span v-else class="file-support">图片、PDF、Office 或文本</span>
+          <span v-else class="file-support">图片、PDF、Word、Excel 或文本</span>
         </div>
         <div class="composer-bottom-actions">
           <span class="keyboard-hint"><kbd>Enter</kbd> 发送 / <kbd>Shift + Enter</kbd> 换行</span>
@@ -338,8 +338,8 @@ textarea::placeholder {
 }
 
 .attachment-list {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr));
+  display: flex;
+  flex-wrap: wrap;
   gap: 8px;
   margin: 2px 0 10px;
 }
@@ -348,6 +348,8 @@ textarea::placeholder {
   display: grid;
   grid-template-columns: 40px minmax(0, 1fr) 28px;
   align-items: center;
+  flex: 0 1 220px;
+  width: min(220px, 100%);
   gap: 9px;
   min-width: 0;
   border: 1px solid var(--c-border);

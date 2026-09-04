@@ -6,6 +6,9 @@ change to this contract must update, in the same PR: packages/shared-types/ +
 apps/web/src/types/events.ts + apps/web/src/utils/sseParser.ts + the regression
 cases (iron law #10 — no silent contract change).
 
+Temporary-attachment Citations are emitted only inside AnswerViewModelV1 as
+CitationItemV2.  The legacy CitationsEvent item shape remains byte-compatible.
+
 Canonical event order on the wire:
   start → context? → route → retrieval? → (answer_delta* | table) → citations? →
   warning* → (error)? → done

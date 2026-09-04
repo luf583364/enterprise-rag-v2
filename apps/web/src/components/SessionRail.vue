@@ -30,12 +30,29 @@ const railRef = ref<HTMLElement | null>(null);
 const menuRef = ref<HTMLElement | null>(null);
 const controlsRef = ref<HTMLElement | null>(null);
 const openMenuSessionId = ref<string | null>(null);
+const previewSessionId = ref<string | null>(null);
 const controlsOpen = ref(false);
 const menuPosition = ref({ top: 0, left: 0 });
+const previewPosition = ref({ top: 0, left: 0 });
 const openMenuSession = computed(
   () => props.sessions.find((session) => session.id === openMenuSessionId.value) ?? null,
 );
+const sessionPreview = computed(
+  () => props.sessions.find((session) => session.id === previewSessionId.value) ?? null,
+);
 const unreadSessionIdSet = computed(() => new Set(props.unreadSessionIds));
+const sessionPreviewStatus = computed(() => {
+  const session = sessionPreview.value;
+  if (!session) {
+    return "";
+  }
+
+  const labels = [session.id === props.activeSessionId ? "当前会话" : "历史会话"];
+  if (unreadSessionIdSet.value.has(session.id)) {
+    labels.push("有未读回答");
+  }
+  return labels.join(" · ");
+});
 
 function toggleMenu(sessionId: string, event: Event): void {
   controlsOpen.value = false;
@@ -62,6 +79,42 @@ function toggleControls(): void {
 
 function closeControls(): void {
   controlsOpen.value = false;
+}
+
+function showSessionPreview(session: ChatSession, event: Event): void {
+  previewSessionId.value = session.id;
+  const anchor = event.currentTarget as HTMLElement | null;
+  if (!anchor) {
+    return;
+  }
+
+  const rect = anchor.getBoundingClientRect();
+  const gap = 10;
+  const viewportPadding = 12;
+  const previewWidth = Math.min(320, window.innerWidth - viewportPadding * 2);
+  let left = rect.right + gap;
+  if (left + previewWidth > window.innerWidth - viewportPadding) {
+    left = Math.max(viewportPadding, rect.left - previewWidth - gap);
+  }
+
+  previewPosition.value = {
+    top: Math.min(
+      Math.max(viewportPadding, rect.top),
+      Math.max(viewportPadding, window.innerHeight - 180),
+    ),
+    left,
+  };
+}
+
+function closeSessionPreview(sessionId?: string): void {
+  if (sessionId && previewSessionId.value !== sessionId) {
+    return;
+  }
+  previewSessionId.value = null;
+}
+
+function closeSessionPreviewOnViewportChange(): void {
+  closeSessionPreview();
 }
 
 function positionMenu(anchor: HTMLElement): void {
@@ -128,6 +181,21 @@ function formatSessionTime(session: ChatSession): string {
   });
 }
 
+function formatSessionDetailTime(session: ChatSession): string {
+  const time = new Date(session.createdAt);
+  if (!Number.isFinite(time.getTime()) || time.getTime() === 0) {
+    return "默认会话";
+  }
+  return time.toLocaleString("zh-CN", {
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  });
+}
+
 function onDocumentPointerDown(event: PointerEvent): void {
   const target = event.target as Node | null;
   if (!target) {
@@ -146,16 +214,20 @@ onMounted(() => {
   document.addEventListener("pointerdown", onDocumentPointerDown);
   window.addEventListener("resize", closeMenu);
   window.addEventListener("resize", closeControls);
+  window.addEventListener("resize", closeSessionPreviewOnViewportChange);
   window.addEventListener("scroll", closeMenu, true);
   window.addEventListener("scroll", closeControls, true);
+  window.addEventListener("scroll", closeSessionPreviewOnViewportChange, true);
 });
 
 onBeforeUnmount(() => {
   document.removeEventListener("pointerdown", onDocumentPointerDown);
   window.removeEventListener("resize", closeMenu);
   window.removeEventListener("resize", closeControls);
+  window.removeEventListener("resize", closeSessionPreviewOnViewportChange);
   window.removeEventListener("scroll", closeMenu, true);
   window.removeEventListener("scroll", closeControls, true);
+  window.removeEventListener("scroll", closeSessionPreviewOnViewportChange, true);
 });
 </script>
 
@@ -167,6 +239,7 @@ onBeforeUnmount(() => {
         <span>{{ description }}</span>
       </div>
       <div class="rail-head-actions">
+        <slot name="actions" />
         <div v-if="$slots.controls" ref="controlsRef" class="rail-settings-control">
           <button
             type="button"
@@ -218,11 +291,17 @@ onBeforeUnmount(() => {
           active: session.id === activeSessionId,
           'menu-open': openMenuSessionId === session.id,
         }"
+        @mouseenter="showSessionPreview(session, $event)"
+        @mouseleave="closeSessionPreview(session.id)"
       >
         <button
           type="button"
           class="session-main"
           :disabled="navigationLocked && session.id !== activeSessionId"
+          :aria-describedby="sessionPreview?.id === session.id ? 'session-detail-preview' : undefined"
+          @focus="showSessionPreview(session, $event)"
+          @blur="closeSessionPreview(session.id)"
+          @keydown.esc="closeSessionPreview(session.id)"
           @click="emit('select', session.id)"
         >
           <span class="session-title-row">
@@ -269,6 +348,20 @@ onBeforeUnmount(() => {
         <Trash2 :size="14" />
         <span>删除会话</span>
       </button>
+    </div>
+    <div
+      v-if="sessionPreview"
+      id="session-detail-preview"
+      class="session-detail-preview"
+      role="tooltip"
+      :style="{ top: `${previewPosition.top}px`, left: `${previewPosition.left}px` }"
+    >
+      <span class="session-detail-label">会话详情</span>
+      <strong>{{ sessionPreview.title }}</strong>
+      <div class="session-detail-meta">
+        <span>{{ formatSessionDetailTime(sessionPreview) }}</span>
+        <span>{{ sessionPreviewStatus }}</span>
+      </div>
     </div>
   </Teleport>
 </template>
@@ -555,6 +648,49 @@ onBeforeUnmount(() => {
 :global(.session-menu button.danger:hover) {
   background: #f8ebe7;
   color: #8f3e35;
+}
+
+:global(.session-detail-preview) {
+  position: fixed;
+  z-index: 1100;
+  display: grid;
+  gap: 8px;
+  width: min(320px, calc(100vw - 24px));
+  max-height: calc(100vh - 24px);
+  overflow: auto;
+  padding: 12px 14px;
+  border: 1px solid rgba(31, 35, 32, 0.13);
+  border-radius: 12px;
+  background: rgba(255, 254, 250, 0.98);
+  color: #2f332e;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.8),
+    0 16px 34px rgba(31, 35, 32, 0.16);
+  pointer-events: none;
+}
+
+:global(.session-detail-preview strong) {
+  overflow-wrap: anywhere;
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+:global(.session-detail-label) {
+  color: #2f6d55;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+}
+
+:global(.session-detail-meta) {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 6px 12px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(31, 35, 32, 0.08);
+  color: #777b72;
+  font-size: 12px;
 }
 
 </style>

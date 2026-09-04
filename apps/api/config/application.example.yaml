@@ -51,8 +51,14 @@ api:
 
 feature_flags:
   chat_api: false
+  # 会话首问模型短标题安全模板；依赖 SQLite 归属会话、服务端记忆与现有 GLM，仅处理首问文本且不读取附件或业务数据，关闭后保留默认会话名。
+  conversation_title_generation_v1: false
   # 聊天附件安全模板默认关闭；启用时依赖归属会话、QueryEnvelope、SQLite 和解析/OCR Provider，仅允许当前用户当前会话访问，图片可能发送到所配 OCR Provider。
   chat_attachments_v1: false
+  # 聊天附件全文分块分析安全模板默认关闭；依赖聊天 API、聊天附件、QueryEnvelope、服务端会话记忆和 SQLite，仅处理当前用户当前会话的私有附件，不访问知识库或客户业务数据；关闭后恢复每文件 20000 字的既有直读路径。
+  chat_attachment_full_text_analysis_v1: false
+  # 聊天附件精准片段检索安全模板默认关闭；依赖全文主链、DeliveryView、QueryEnvelope、SQLite 与 Embedding Provider，仅限当前用户当前会话已授权附件，可能向 Provider 发送查询与附件片段；关闭后回到全文分析。
+  chat_attachment_targeted_retrieval_v1: false
   context: false
   shared_context_tool: false
   conversation_memory_actions: false
@@ -74,6 +80,8 @@ feature_flags:
   knowledge_base_snapshot_pinning: false
   # 当前用户只读知识库目录审计镜像；依赖资源授权 V2 与不可变 Release，仅返回 QUERY Grant 和 Active Release 交集；安全模板默认关闭。
   knowledge_base_read_view: false
+  # 平台管理员已发布知识库目录全览审计镜像；仅用于目录只读展示，仍需平台管理和知识库读/查询能力，不放宽聊天 ScopeGrant；安全模板默认关闭。
+  platform_manager_all_published_kb_read: false
   # 授权安全画像语义选库；依赖 Release 管线、请求快照和授权资源路由，仅缩小授权范围，安全模板默认关闭，关闭后恢复词法选择。
   knowledge_base_semantic_routing_v1: false
   identifier_hybrid_retrieval: false
@@ -115,6 +123,8 @@ feature_flags:
   query_understanding_brain_v1: false
   # 版本化实体字典；依赖 SQLite/QueryEnvelope/GoalRouting/ScopeGrant，只读取管理员发布的不可变逻辑实体绑定并进入路由/授权/逻辑过滤编译；不连接业务数据库，安全模板默认关闭并恢复 YAML 注册表。
   entity_registry_v1: false
+  # 销售客户实体绑定目录；依赖实体字典与受治理销售来源，只暴露已审批逻辑字段；安全默认关闭，关闭时字段目录 fail-closed。
+  entity_registry_sales_customer_binding_v1: false
   # 统一聊天入口；依赖 QueryEnvelope/GLM-5.1/GoalRouting/ScopeGrant/Pending/RoutePlan，只提交非权威偏好且不访问客户数据；关闭后回滚旧预检入口。
   unified_chat_ingress_v1: false
   # QR-08 请求级授权；依赖角色能力及来源/实体/行列策略，只允许收窄数据范围；关闭后不签发 Grant。
@@ -134,6 +144,18 @@ feature_flags:
   ui: false
   # 知识库运行态只读快照；依赖持久化注册表/任务/向量/索引版本，安全模板默认关闭。
   kb_runtime_console: false
+  # 安全模板默认关闭；仅管理员运行态目录读取内置、固定的 E0 Skill 安全摘要，不执行或解析 Skill。
+  skill_catalog_v1: false
+  # 安全模板默认关闭；仅允许固定 E0 Pin 经既有 ScopeGrant/PlanValidator 编译为 ExecutionPlan，不选择、不执行 Tool。
+  skill_fixed_e0_compilation_v1: false
+  # 安全模板默认关闭；Skill Resolver Shadow 只记录安全候选/校验摘要，不改变真实选择或执行 Tool。
+  skill_resolver_shadow_v1: false
+  # 安全模板默认关闭；P3 固定 E0 主链只能经 P2 编译和既有 PlanExecutor 执行一份只读计划，不创建 Tool 直连、第二套 DAG 或动态修订。
+  skill_fixed_e0_primary_v1: false
+  # 安全模板默认关闭；固定 E0 驾驶舱接入只允许单一已授权知识源/知识库，复用现有 chat SSE，不新增执行入口。
+  skill_fixed_e0_chat_primary_v1: false
+  # 安全模板默认关闭；任务进度仅是封存计划、批次和状态的只读投影，不能触发执行、重试或恢复。
+  task_progress_view_v1: false
   report_pdf: false
 
 agent_run:
@@ -252,6 +274,15 @@ llm:
     understanding_max_tokens: 1024
     understanding_max_chars: 16000
     understanding_thinking_type: disabled
+    # 附件全文语义分析只通过受限分组提示调用；此上限必须覆盖策略允许的单次提示，
+    # 适配器超限即失败，绝不截断中间正文或静默切换到 Ollama。
+    attachment_semantic_model: glm-5.1
+    attachment_semantic_timeout_seconds: 45
+    attachment_semantic_retry_times: 0
+    attachment_semantic_retry_delay_seconds: 0.5
+    attachment_semantic_temperature: 0.0
+    attachment_semantic_max_prompt_chars: 65536
+    attachment_semantic_thinking_type: disabled
     base_url: https://open.bigmodel.cn/api/paas/v4
     timeout_seconds: 60
     retry_times: 2
@@ -295,7 +326,7 @@ retrieval:
     enable_json_repair: true
   reranker:
     enabled: false
-    shadow: true
+    shadow: false
     model_path: ${RERANKER_MODEL_PATH}
     device: auto
     max_length: 512
@@ -303,7 +334,7 @@ retrieval:
     top_n: 20
   query_rewrite:
     enabled: false
-    shadow: true
+    shadow: false
     timeout_seconds: 2.0
     max_rewrites: 2
     cache_size: 256
@@ -393,7 +424,7 @@ intent:
 
 router_lora:
   router_lora_enabled: false
-  router_lora_shadow: true
+  router_lora_shadow: false
   router_lora_override_chat: true
   router_lora_override_doc: true
   router_lora_override_db: false

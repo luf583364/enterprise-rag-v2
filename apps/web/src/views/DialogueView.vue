@@ -1,14 +1,21 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
+import { Paperclip } from "@lucide/vue";
 
 import ChatContainer from "@/components/ChatContainer.vue";
 import SessionRail from "@/components/SessionRail.vue";
 import ChatEvidencePanel from "@/components/chat-home/ChatEvidencePanel.vue";
 import DialogueComposer from "@/components/dialogue/DialogueComposer.vue";
+import SessionAttachmentDrawer from "@/components/dialogue/SessionAttachmentDrawer.vue";
 import DialogueWorkspaceSettings from "@/components/dialogue/DialogueWorkspaceSettings.vue";
 import { requestAnalyticsCapabilities } from "@/api/business";
-import { uploadChatAttachment } from "@/api/chatAttachments";
+import {
+  deleteChatAttachment,
+  fetchChatAttachment,
+  listChatAttachments,
+  uploadChatAttachment,
+} from "@/api/chatAttachments";
 import { useResizableRail } from "@/composables/useResizableRail";
 import { useDialogueStore } from "@/stores/dialogue";
 import { useAuthStore } from "@/stores/auth";
@@ -16,9 +23,11 @@ import type { ChatMessage, TraceState } from "@/stores/chat";
 import { useSessionsStore } from "@/stores/sessions";
 import type {
   ChatAttachmentDraft,
+  ChatAttachmentItem,
   DialogueSubmitPayload,
 } from "@/types/chatAttachments";
 import type { CitationItem } from "@/types/events";
+import { buildDialoguePersonalization } from "@/utils/dialoguePersonalization";
 
 const CHAT_ATTACHMENT_SUFFIXES = new Set([
   ".png",
@@ -43,8 +52,14 @@ const selectedCitationId = ref<string | null>(null);
 const previewCitationId = ref<string | null>(null);
 const selectedEvidenceMessageId = ref<string | null>(null);
 const composerAttachments = ref<ChatAttachmentDraft[]>([]);
+const attachmentDrawerOpen = ref(false);
+const sessionAttachments = ref<ChatAttachmentItem[]>([]);
+const attachmentListLoading = ref(false);
+const attachmentListError = ref("");
+const deletingAttachmentRef = ref<string | null>(null);
 const attachmentPreparationBusy = ref(false);
 const attachmentControllers = new Map<string, AbortController>();
+let attachmentListRequest = 0;
 const workspaceRail = useResizableRail({
   storageKey: "app_workspace_sidebar_width",
   cssVar: "--workspace-sidebar-w",
@@ -60,7 +75,24 @@ const attachmentUploadBusy = computed(
     attachmentPreparationBusy.value ||
     composerAttachments.value.some((attachment) => attachment.status === "uploading"),
 );
-const workspaceLocked = computed(() => dialogue.inputLocked || attachmentUploadBusy.value);
+const historySyncBlocked = computed(
+  () => sessions.isHydrating || Boolean(sessions.hydrationError || dialogue.historyLoadError),
+);
+const historySyncMessage = computed(
+  () => sessions.hydrationError || dialogue.historyLoadError,
+);
+const workspaceLocked = computed(
+  () => dialogue.inputLocked || attachmentUploadBusy.value || historySyncBlocked.value,
+);
+const canUseAnalytics = computed(() => auth.hasCapability("business.analytics.execute"));
+const canUseKnowledge = computed(() => auth.hasCapability("knowledge.query.execute"));
+const dialogueGuide = computed(() =>
+  buildDialoguePersonalization({
+    departmentName: auth.user?.primary_department?.display_name,
+    canUseKnowledge: canUseKnowledge.value,
+    canUseAnalytics: canUseAnalytics.value,
+  }),
+);
 const latestAssistant = computed<ChatMessage | null>(
   () => [...dialogue.messages].reverse().find((message) => message.role === "assistant") ?? null,
 );
@@ -101,6 +133,8 @@ watch(
     selectedCitationId.value = null;
     previewCitationId.value = null;
     selectedEvidenceMessageId.value = null;
+    attachmentDrawerOpen.value = false;
+    void loadSessionAttachments(sessionId);
   },
   { immediate: true },
 );
@@ -108,6 +142,7 @@ watch(
 onBeforeUnmount(clearComposerAttachments);
 
 function createNewSession(): void {
+  if (historySyncBlocked.value) return;
   const session = sessions.createSession("dialogue");
   dialogue.selectSession(session.id);
   draft.value = "";
@@ -128,6 +163,7 @@ function deleteSession(sessionId: string): void {
   dialogue.deleteSessionData(result.sessionId, result.nextSessionId);
   if (result.deletedWasActive) {
     draft.value = "";
+    sessionAttachments.value = [];
   }
 }
 
@@ -149,10 +185,9 @@ function consumeHomeQuestion(): void {
 }
 
 async function submit(message: string): Promise<void> {
+  if (historySyncBlocked.value) return;
   const active = sessions.activeSessionFor("dialogue");
-  if (!hasMessages.value && active.title.startsWith("智能对话 ")) {
-    sessions.renameSession(active.id, message.slice(0, 24));
-  }
+  requestGeneratedTitle(active.id, active.title, message);
   evidenceDrawerOpen.value = false;
   selectedCitationId.value = null;
   previewCitationId.value = null;
@@ -161,12 +196,11 @@ async function submit(message: string): Promise<void> {
 }
 
 async function submitWithAttachments(payload: DialogueSubmitPayload): Promise<void> {
+  if (historySyncBlocked.value) return;
   const attachmentRefs = [...payload.attachmentRefs];
   clearComposerAttachments();
   const active = sessions.activeSessionFor("dialogue");
-  if (!hasMessages.value && active.title.startsWith("智能对话 ")) {
-    sessions.renameSession(active.id, payload.message.slice(0, 24));
-  }
+  requestGeneratedTitle(active.id, active.title, payload.message);
   evidenceDrawerOpen.value = false;
   selectedCitationId.value = null;
   previewCitationId.value = null;
@@ -174,8 +208,28 @@ async function submitWithAttachments(payload: DialogueSubmitPayload): Promise<vo
   await dialogue.sendMessage(payload.message, attachmentRefs);
 }
 
+async function retryHistorySync(): Promise<void> {
+  const hydrated = await sessions.ensureHydrated();
+  if (hydrated) {
+    dialogue.selectSession(sessions.activeDialogueSessionId);
+    await dialogue.retryHistoryLoad();
+    return;
+  }
+  await dialogue.retryHistoryLoad();
+}
+
+function requestGeneratedTitle(sessionId: string, currentTitle: string, firstMessage: string): void {
+  if (
+    hasMessages.value ||
+    !(currentTitle === "普通对话" || currentTitle.startsWith("智能对话 "))
+  ) {
+    return;
+  }
+  void sessions.generateTitleFromFirstMessage(sessionId, firstMessage, currentTitle);
+}
+
 async function handleFilesSelected(files: File[]): Promise<void> {
-  if (!files.length || dialogue.inputLocked || attachmentPreparationBusy.value) return;
+  if (!files.length || workspaceLocked.value || attachmentPreparationBusy.value) return;
   const validFiles: File[] = [];
   for (const file of files) {
     const error = validateAttachment(file);
@@ -205,6 +259,110 @@ async function handleFilesSelected(files: File[]): Promise<void> {
     return uploadAttachment(targetSessionId, file, draft);
   });
   await Promise.allSettled(uploads);
+  await loadSessionAttachments(targetSessionId);
+}
+
+async function loadSessionAttachments(
+  sessionId = sessions.activeDialogueSessionId,
+): Promise<void> {
+  const requestId = ++attachmentListRequest;
+  if (!sessions.isPersistedSession(sessionId)) {
+    sessionAttachments.value = [];
+    attachmentListError.value = "";
+    attachmentListLoading.value = false;
+    return;
+  }
+  attachmentListLoading.value = true;
+  attachmentListError.value = "";
+  try {
+    const items = await listChatAttachments(sessionId, auth.normalizedApiKey);
+    if (requestId !== attachmentListRequest || sessionId !== sessions.activeDialogueSessionId) {
+      return;
+    }
+    sessionAttachments.value = items;
+  } catch (error) {
+    if (requestId !== attachmentListRequest || sessionId !== sessions.activeDialogueSessionId) {
+      return;
+    }
+    sessionAttachments.value = [];
+    attachmentListError.value =
+      error instanceof Error ? error.message : "会话附件暂时无法加载";
+  } finally {
+    if (requestId === attachmentListRequest) {
+      attachmentListLoading.value = false;
+    }
+  }
+}
+
+function openAttachmentDrawer(): void {
+  evidenceDrawerOpen.value = false;
+  attachmentDrawerOpen.value = true;
+  void loadSessionAttachments();
+}
+
+async function previewAttachment(item: ChatAttachmentItem): Promise<void> {
+  const previewWindow = window.open("about:blank", "_blank");
+  if (previewWindow) previewWindow.opener = null;
+  try {
+    const blob = await fetchChatAttachment(
+      sessions.activeDialogueSessionId,
+      item.attachment_ref,
+      auth.normalizedApiKey,
+    );
+    const url = URL.createObjectURL(blob);
+    if (previewWindow) {
+      previewWindow.location.replace(url);
+    } else {
+      const anchor = document.createElement("a");
+      anchor.href = url;
+      anchor.target = "_blank";
+      anchor.rel = "noopener noreferrer";
+      anchor.click();
+    }
+    window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  } catch (error) {
+    previewWindow?.close();
+    window.alert(error instanceof Error ? error.message : "附件暂时无法打开");
+  }
+}
+
+async function downloadAttachment(item: ChatAttachmentItem): Promise<void> {
+  try {
+    const blob = await fetchChatAttachment(
+      sessions.activeDialogueSessionId,
+      item.attachment_ref,
+      auth.normalizedApiKey,
+    );
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = item.file_name;
+    anchor.click();
+    URL.revokeObjectURL(url);
+  } catch (error) {
+    window.alert(error instanceof Error ? error.message : "附件暂时无法下载");
+  }
+}
+
+async function removeSessionAttachment(item: ChatAttachmentItem): Promise<void> {
+  deletingAttachmentRef.value = item.attachment_ref;
+  try {
+    await deleteChatAttachment(
+      sessions.activeDialogueSessionId,
+      item.attachment_ref,
+      auth.normalizedApiKey,
+    );
+    sessionAttachments.value = sessionAttachments.value.filter(
+      (attachment) => attachment.attachment_ref !== item.attachment_ref,
+    );
+    composerAttachments.value = composerAttachments.value.filter(
+      (attachment) => attachment.attachmentRef !== item.attachment_ref,
+    );
+  } catch (error) {
+    window.alert(error instanceof Error ? error.message : "附件暂时无法删除");
+  } finally {
+    deletingAttachmentRef.value = null;
+  }
 }
 
 async function ensureAttachmentSession(): Promise<string | null> {
@@ -335,6 +493,7 @@ const examples = ref<string[]>([]);
 
 onMounted(async () => {
   consumeHomeQuestion();
+  if (!canUseAnalytics.value) return;
   try {
     const capabilities = await requestAnalyticsCapabilities({ apiKey: auth.normalizedApiKey });
     examples.value = capabilities.recommended_questions;
@@ -348,7 +507,7 @@ onMounted(async () => {
   <section class="dialogue-page" :style="workspaceRail.style.value">
     <SessionRail
       title="智能对话"
-      description="业务查询与描述性分析"
+      :description="dialogueGuide.railDescription"
       create-label="新建业务对话"
       :sessions="dialogueSessions"
       :active-session-id="sessions.activeDialogueSessionId"
@@ -360,6 +519,20 @@ onMounted(async () => {
       @rename="renameSession"
       @remove="deleteSession"
     >
+      <template #actions>
+        <button
+          type="button"
+          class="session-attachment-trigger"
+          :class="{ active: attachmentDrawerOpen }"
+          :disabled="historySyncBlocked"
+          title="查看本会话附件"
+          aria-label="查看本会话附件"
+          :aria-expanded="attachmentDrawerOpen"
+          @click="openAttachmentDrawer"
+        >
+          <Paperclip :size="16" :stroke-width="1.8" />
+        </button>
+      </template>
       <template #controls>
         <DialogueWorkspaceSettings
           :routing-preference="dialogue.routingPreference"
@@ -377,6 +550,13 @@ onMounted(async () => {
     />
 
     <main class="dialogue-main">
+      <div v-if="historySyncBlocked" class="history-sync-notice" role="status">
+        <div>
+          <strong>{{ sessions.isHydrating ? "正在恢复历史会话" : "历史会话未加载" }}</strong>
+          <p>{{ sessions.isHydrating ? "正在从服务端恢复当前账号的历史记录。" : historySyncMessage }}</p>
+        </div>
+        <button v-if="!sessions.isHydrating" type="button" @click="retryHistorySync">重试加载</button>
+      </div>
       <template v-if="hasMessages">
         <Transition name="session-workspace" mode="out-in">
           <ChatContainer
@@ -394,7 +574,7 @@ onMounted(async () => {
           :disabled="dialogue.inputLocked || attachmentPreparationBusy"
           :busy="dialogue.isStreaming"
           :attachments="composerAttachments"
-          placeholder="输入订单号、销售指标或其他业务问题..."
+          :placeholder="dialogueGuide.placeholder"
           :hint="composerHint"
           @files-selected="handleFilesSelected"
           @remove-attachment="removeComposerAttachment"
@@ -403,23 +583,21 @@ onMounted(async () => {
       </template>
       <section v-else class="agentos-empty">
         <div class="empty-card">
-          <p class="eyebrow">Business Workspace · Validation</p>
-          <h1>从一个业务问题开始</h1>
-          <p class="subtitle">
-            支持订单精确查询、销售描述性分析与普通对话。结果会按问题动态呈现，不预设固定经营看板。
-          </p>
-          <div class="source-state" aria-label="当前数据源状态">
+          <p class="eyebrow">{{ dialogueGuide.eyebrow }}</p>
+          <h1>{{ dialogueGuide.title }}</h1>
+          <p class="subtitle">{{ dialogueGuide.subtitle }}</p>
+          <div class="source-state" aria-label="当前账号可用范围">
             <div>
-              <span>source_profile</span>
-              <strong>由后端响应决定</strong>
+              <span>{{ dialogueGuide.scopeLabel }}</span>
+              <strong>{{ dialogueGuide.scopeValue }}</strong>
             </div>
             <div>
-              <span>freshness</span>
-              <strong>提交问题后显示</strong>
+              <span>{{ dialogueGuide.routeLabel }}</span>
+              <strong>{{ dialogueGuide.routeValue }}</strong>
             </div>
-            <p>当前来源与限制以每次分析响应中的数据源说明为准。</p>
+            <p>{{ dialogueGuide.scopeNote }}</p>
           </div>
-          <div class="example-grid">
+          <div v-if="examples.length" class="example-grid">
             <button v-for="item in examples" :key="item" type="button" @click="useExample(item)">
               {{ item }}
             </button>
@@ -431,7 +609,7 @@ onMounted(async () => {
           :disabled="dialogue.inputLocked || attachmentPreparationBusy"
           :busy="dialogue.isStreaming"
           :attachments="composerAttachments"
-          placeholder="输入订单号、销售指标或其他业务问题..."
+          :placeholder="dialogueGuide.placeholder"
           :hint="composerHint"
           @files-selected="handleFilesSelected"
           @remove-attachment="removeComposerAttachment"
@@ -465,6 +643,19 @@ onMounted(async () => {
         :highlight-citation-id="previewCitationId"
       />
     </aside>
+
+    <SessionAttachmentDrawer
+      :open="attachmentDrawerOpen"
+      :items="sessionAttachments"
+      :loading="attachmentListLoading"
+      :error="attachmentListError"
+      :deleting-ref="deletingAttachmentRef"
+      @close="attachmentDrawerOpen = false"
+      @retry="loadSessionAttachments()"
+      @preview="previewAttachment"
+      @download="downloadAttachment"
+      @remove="removeSessionAttachment"
+    />
   </section>
 </template>
 
@@ -501,11 +692,75 @@ onMounted(async () => {
   background: rgba(47, 109, 85, 0.34);
 }
 
+.session-attachment-trigger {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 30px;
+  height: 30px;
+  border: 1px solid rgba(31, 35, 32, 0.12);
+  border-radius: 9px;
+  background: var(--c-surface-soft);
+  color: var(--c-brand);
+}
+
+.session-attachment-trigger:hover:not(:disabled),
+.session-attachment-trigger.active {
+  border-color: rgba(47, 123, 93, 0.24);
+  background: var(--c-brand-soft);
+}
+
 .dialogue-main {
   min-width: 0;
   min-height: 0;
   display: flex;
   flex-direction: column;
+}
+
+.history-sync-notice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin: 14px var(--workspace-pad-x) 0;
+  border: 1px solid rgba(166, 112, 38, 0.24);
+  border-radius: 10px;
+  background: rgba(255, 249, 234, 0.92);
+  color: #684a1d;
+  padding: 12px 14px;
+}
+
+.history-sync-notice strong,
+.history-sync-notice p {
+  display: block;
+  margin: 0;
+}
+
+.history-sync-notice strong {
+  font-size: 13px;
+}
+
+.history-sync-notice p {
+  margin-top: 3px;
+  color: #8a6a38;
+  font-size: 12px;
+}
+
+.history-sync-notice button {
+  flex: none;
+  border: 1px solid rgba(133, 90, 32, 0.25);
+  border-radius: 7px;
+  background: #fffefa;
+  color: #765021;
+  padding: 7px 10px;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.history-sync-notice button:hover {
+  background: #fff4d7;
 }
 
 .session-workspace-enter-active,

@@ -68,6 +68,43 @@ def test_explicit_trend_keeps_descriptive_analysis_goal() -> None:
     assert result.reason_codes == ()
 
 
+def test_total_amount_field_projection_removes_unsubstantiated_analytics_goal() -> None:
+    candidate = _candidate(
+        {"candidate_id": "lookup", "goal_type": "business.order.lookup"},
+        {"candidate_id": "analysis", "goal_type": "business.descriptive_analysis"},
+    )
+
+    result = adjudicate_business_identifier_candidate(
+        candidate,
+        "查询牌号 T03 的订单/销售记录，输出成交方式、数量、销售单价、销售总额、采购单价、采购总额、交期。",
+        business_identifier_present=True,
+    )
+
+    assert [item.goal_type for item in result.candidate.goal_candidates] == [
+        "business.order.lookup"
+    ]
+    assert result.reason_codes == ("UNSUPPORTED_ANALYTICS_GOAL_REMOVED",)
+
+
+def test_explicit_total_aggregation_keeps_descriptive_analysis_goal() -> None:
+    candidate = _candidate(
+        {"candidate_id": "lookup", "goal_type": "business.order.lookup"},
+        {"candidate_id": "analysis", "goal_type": "business.descriptive_analysis"},
+    )
+
+    result = adjudicate_business_identifier_candidate(
+        candidate,
+        "查询牌号 T03 的订单记录，并统计销售总额。",
+        business_identifier_present=True,
+    )
+
+    assert [item.goal_type for item in result.candidate.goal_candidates] == [
+        "business.order.lookup",
+        "business.descriptive_analysis",
+    ]
+    assert result.reason_codes == ()
+
+
 def test_identifier_lookup_does_not_remove_knowledge_goal_from_compound_request() -> None:
     candidate = _candidate(
         {"candidate_id": "lookup", "goal_type": "business.order.lookup"},

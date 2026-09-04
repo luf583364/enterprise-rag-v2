@@ -25,6 +25,7 @@ export interface ReadableKnowledgeBaseCatalog {
   authorization_revision: number;
   evaluated_at: string;
   authorization_revalidate_at: string | null;
+  catalog_visibility: "granted" | "platform_manager";
   knowledge_bases: ReadableKnowledgeBase[];
   unavailable_count: number;
 }

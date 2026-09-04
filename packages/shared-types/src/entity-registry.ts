@@ -16,6 +16,21 @@ export interface EntitySourceBinding {
   match_value: string;
 }
 
+/** A server-reviewed logical field that may be selected for an entity binding. */
+export interface EntityRegistryBindingOption {
+  source_id: string;
+  logical_field_ref: string;
+  display_name: string;
+}
+
+/** An enabled runtime source; it may be visible without supporting field binding. */
+export interface EntityRegistryBindingSource {
+  source_id: string;
+  display_name: string;
+  source_type: "knowledge" | "analytics";
+  binding_enabled: boolean;
+}
+
 export interface EntityDraft {
   entity_id: string;
   revision: number;

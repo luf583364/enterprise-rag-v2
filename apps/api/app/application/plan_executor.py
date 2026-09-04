@@ -30,8 +30,10 @@ from app.domain.agent_run.budget import (
 from app.domain.agent_run.execution_plan import ExecutionNode, ExecutionPlan
 from app.domain.agent_run.execution_result import (
     BudgetUsage,
+    AttachmentTargetedRetrievalPayloadV1,
     CapabilityRef,
     DependencySummary,
+    DocumentExcerptsPayload,
     ExecutionMetrics,
     ExecutionResultBatch,
     Freshness,
@@ -59,6 +61,7 @@ from app.domain.agent_run.execution_result_v2 import (
 )
 from app.domain.agent_run.planning import AgentExecutionBudget
 from app.domain.agent_run.versioned_refs import RuntimeLineageRefV1
+from app.domain.knowledge_base.evidence_lineage import KnowledgeBaseEvidenceLineageV1
 from app.domain.query_routing.hashing import canonical_sha256
 from app.domain.query_routing.query_envelope import ContractModel
 
@@ -918,7 +921,7 @@ def _expected_requirement_bindings(
             subject_refs=(
                 subject_refs
                 if subject_refs is not None
-                else tuple(node.entity_refs or context.entity_refs)
+                else _requirement_subject_refs(node, context)
             ),
         )
         for requirement_id in node.requirement_ids
@@ -941,6 +944,20 @@ def _to_canonical_result(
     payload = legacy.typed_payload if legacy.status == "ok" else None
     status = legacy.status
     error_code = legacy.error_code
+    document_lineages = _document_lineages(payload)
+    result_document_ids = tuple(sorted({item.document_id for item in document_lineages})) or tuple(
+        node.document_ids
+    )
+    if (
+        result_document_ids
+        and context.control.binding.document_ids
+        and not set(result_document_ids) <= set(context.control.binding.document_ids)
+    ):
+        status = "failed"
+        payload = None
+        document_lineages = ()
+        result_document_ids = ()
+        error_code = "DOCUMENT_SCOPE_MISMATCH"
     source_id = _source_id(node, plan, context)
     if status == "ok" and payload is None:
         status = "failed"
@@ -965,6 +982,30 @@ def _to_canonical_result(
     provenance = (
         tuple(
             SourceProvenance(
+                source_kind="vector_index",
+                source_id=lineage.kb_id,
+                source_version=f"kb-release:{lineage.kb_release_id}",
+                release_id=context.control.binding.runtime_ref.release_id,
+                snapshot_id=lineage.content_version_id,
+                index_version=(
+                    lineage.document_index_version_id
+                    if lineage.source_kind == "chunk"
+                    else lineage.table_fact_index_version_id
+                ),
+                document_id=lineage.document_id,
+                connector_id=f"legacy-{node.tool_name}-connector",
+                connector_version="v1",
+                data_profile_id=context.control.binding.runtime_ref.runtime_data_profile_id,
+                data_profile_version=(
+                    context.control.binding.runtime_ref.runtime_data_profile_version
+                ),
+                retrieved_at=legacy.completed_at or batch_completed_at,
+            )
+            for lineage in document_lineages
+        )
+        if status in {"ok", "empty"} and document_lineages
+        else tuple(
+            SourceProvenance(
                 source_kind=_source_kind(node.tool_name),
                 source_id=source_id,
                 source_version=str(version),
@@ -988,9 +1029,30 @@ def _to_canonical_result(
         if status in {"ok", "empty"} and source_id is not None
         else ()
     )
+    if (
+        status in {"ok", "empty"}
+        and node.tool_name == "attachment_targeted_retrieval"
+        and isinstance(payload, AttachmentTargetedRetrievalPayloadV1)
+        and source_id is not None
+    ):
+        provenance = _targeted_attachment_provenance(
+            payload=payload,
+            source_id=source_id,
+            context=context,
+            legacy=legacy,
+            retrieved_at=batch_completed_at,
+        )
     freshness = (
         Freshness(status="known", data_as_of=legacy.data_as_of)
         if legacy.data_as_of is not None
+        else Freshness(
+            status="not_applicable",
+            reason_code="ATTACHMENT_CONTENT_FRESHNESS_NOT_APPLICABLE",
+        )
+        if status in {"ok", "empty"} and node.tool_name in {
+            "attachment_full_text_analysis",
+            "attachment_targeted_retrieval",
+        }
         else Freshness(
             status=("unknown" if status in {"ok", "empty"} else "not_applicable"),
             reason_code=("SOURCE_FRESHNESS_NOT_EXPOSED" if status in {"ok", "empty"} else None),
@@ -1029,7 +1091,7 @@ def _to_canonical_result(
             RequirementBinding(
                 requirement_id=requirement_id,
                 evidence_kind=plan.requirement_types.get(requirement_id, "unspecified"),
-                subject_refs=tuple(node.entity_refs or context.entity_refs),
+                subject_refs=_requirement_subject_refs(node, context),
             )
             for requirement_id in node.requirement_ids
         ),
@@ -1060,7 +1122,7 @@ def _to_canonical_result(
             if node.tool_name == "knowledge_search" and context.knowledge_base_id
             else node.knowledge_base_ids
         ),
-        document_ids=node.document_ids,
+        document_ids=result_document_ids,
         temporal_scope=TemporalScope(
             period_start=legacy.period_start,
             period_end=legacy.period_end,
@@ -1166,6 +1228,8 @@ def _source_kind(tool_name: str) -> str:
         "business_lookup": "governed_database",
         "descriptive_analytics": "analytics_snapshot",
         "knowledge_search": "vector_index",
+        "attachment_full_text_analysis": "temporary_attachment",
+        "attachment_targeted_retrieval": "temporary_attachment",
         "report_generate": "governed_api",
     }[tool_name]
 
@@ -1175,6 +1239,8 @@ def _payload_kind(tool_name: str) -> str:
         "business_lookup": "business_records.v1",
         "descriptive_analytics": "aggregate_metrics.v1",
         "knowledge_search": "document_excerpts.v1",
+        "attachment_full_text_analysis": "attachment_chunk_facts.v1",
+        "attachment_targeted_retrieval": "attachment_targeted_retrieval.v1",
         "report_generate": "aggregate_metrics.v1",
     }[tool_name]
 
@@ -1202,6 +1268,73 @@ def _payload_count(payload) -> int:
 
 def _capability_for_tool(tool_name: str) -> str:
     return "report_generation" if tool_name == "report_generate" else tool_name
+
+
+def _requirement_subject_refs(
+    node: ExecutionNode,
+    context: ToolExecutionContext | ToolExecutionContextV2,
+) -> tuple[str, ...]:
+    if node.tool_name in {"attachment_full_text_analysis", "attachment_targeted_retrieval"}:
+        return tuple(node.attachment_refs or context.attachment_refs)
+    return tuple(node.entity_refs or context.entity_refs)
+
+
+def _targeted_attachment_provenance(
+    *,
+    payload: AttachmentTargetedRetrievalPayloadV1,
+    source_id: str,
+    context: ToolExecutionContext,
+    legacy: ToolResultEnvelope,
+    retrieved_at: datetime,
+) -> tuple[SourceProvenance, ...]:
+    """Preserve targeted retrieval universe and every selected-index identity."""
+
+    common = {
+        "source_kind": "temporary_attachment",
+        "source_id": source_id,
+        "release_id": context.control.binding.runtime_ref.release_id,
+        "connector_id": "legacy-attachment_targeted_retrieval-connector",
+        "connector_version": "v1",
+        "data_profile_id": context.control.binding.runtime_ref.runtime_data_profile_id,
+        "data_profile_version": context.control.binding.runtime_ref.runtime_data_profile_version,
+        "retrieved_at": legacy.completed_at or retrieved_at,
+    }
+    versions = (
+        payload.manifest_set_hash,
+        payload.retrieval_universe_hash,
+        payload.retrieval_policy_version,
+    )
+    indexes = tuple(sorted({item.index_content_hash for item in payload.excerpts}))
+    return tuple(
+        SourceProvenance(source_version=version, index_version=None, **common)
+        for version in versions
+    ) + tuple(
+        SourceProvenance(
+            source_version=payload.retrieval_universe_hash,
+            index_version=index_version,
+            **common,
+        )
+        for index_version in indexes
+    )
+
+
+def _document_lineages(payload: object) -> tuple[KnowledgeBaseEvidenceLineageV1, ...]:
+    if not isinstance(payload, DocumentExcerptsPayload):
+        return ()
+    unique = {}
+    for excerpt in payload.excerpts:
+        lineage = excerpt.knowledge_base_lineage
+        if lineage is None:
+            continue
+        key = (
+            lineage.kb_id,
+            lineage.document_id,
+            lineage.source_kind,
+            lineage.chunk_id,
+            lineage.table_fact_id,
+        )
+        unique.setdefault(key, lineage)
+    return tuple(unique[key] for key in sorted(unique))
 
 
 def _budget_error_code(error: BudgetExceededError) -> str:

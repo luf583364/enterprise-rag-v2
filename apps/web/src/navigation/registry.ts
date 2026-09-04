@@ -182,10 +182,10 @@ export const consoleNavigationAreas: Record<ConsoleAreaId, ConsoleNavigationArea
           },
           {
             id: "knowledge-runtime",
-            label: "知识库运行状态",
+            label: "知识库运行健康",
             to: "/admin/knowledge-bases",
             icon: "library",
-            requiredAnyCapabilities: ["knowledge.kb.read"],
+            requiredAnyCapabilities: ["system.runtime.read"],
           },
           {
             id: "dictionaries",

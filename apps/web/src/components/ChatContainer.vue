@@ -29,10 +29,16 @@ const showScrollBottomButton = ref(false);
 const navigatorStyle = ref<Record<string, string>>({});
 const navigatorAvailable = ref(false);
 const previewMessageId = ref<string | null>(null);
+const navigatorPointerActive = ref(false);
+const navigatorRevealed = ref(false);
+const navigatorRef = ref<HTMLElement | null>(null);
 const BOTTOM_THRESHOLD = 120;
-const NAVIGATOR_SNAP_RADIUS = 24;
+const NAVIGATOR_SNAP_RADIUS = 32;
+const NAVIGATOR_AUTO_HIDE_THRESHOLD = 12;
+const NAVIGATOR_REVEAL_MS = 1400;
 let previousMessageCount = props.messages.length;
 let navigatorResizeObserver: ResizeObserver | null = null;
+let navigatorRevealTimer: number | null = null;
 const messageElements = new Map<string, HTMLElement>();
 
 const navigatorEntries = computed(() => {
@@ -53,6 +59,9 @@ const showConversationNavigator = computed(
     props.showConversationNavigator
     && navigatorAvailable.value
     && navigatorEntries.value.length > 0,
+);
+const navigatorIsCrowded = computed(
+  () => navigatorEntries.value.length > NAVIGATOR_AUTO_HIDE_THRESHOLD,
 );
 const previewEntry = computed(
   () => navigatorEntries.value.find((entry) => entry.id === previewMessageId.value) ?? null,
@@ -75,6 +84,7 @@ onBeforeUnmount(() => {
   window.removeEventListener("resize", updateNavigatorPosition);
   navigatorResizeObserver?.disconnect();
   navigatorResizeObserver = null;
+  clearNavigatorRevealTimer();
   messageElements.clear();
 });
 
@@ -89,6 +99,51 @@ function updateScrollState(): void {
 
 function onScroll(): void {
   updateScrollState();
+}
+
+function clearNavigatorRevealTimer(): void {
+  if (navigatorRevealTimer !== null) {
+    window.clearTimeout(navigatorRevealTimer);
+    navigatorRevealTimer = null;
+  }
+}
+
+function revealNavigator(holdWhilePointerActive = false): void {
+  if (!navigatorIsCrowded.value) return;
+  navigatorRevealed.value = true;
+  clearNavigatorRevealTimer();
+  if (holdWhilePointerActive) return;
+  navigatorRevealTimer = window.setTimeout(() => {
+    if (!navigatorPointerActive.value && !navigatorRef.value?.contains(document.activeElement)) {
+      navigatorRevealed.value = false;
+      previewMessageId.value = null;
+    }
+  }, NAVIGATOR_REVEAL_MS);
+}
+
+function hideNavigatorWhenIdle(): void {
+  navigatorPointerActive.value = false;
+  previewMessageId.value = null;
+  if (!navigatorIsCrowded.value) return;
+  clearNavigatorRevealTimer();
+  navigatorRevealTimer = window.setTimeout(() => {
+    if (!navigatorRef.value?.contains(document.activeElement)) {
+      navigatorRevealed.value = false;
+      previewMessageId.value = null;
+    }
+  }, NAVIGATOR_REVEAL_MS);
+}
+
+function onNavigatorFocusOut(): void {
+  window.setTimeout(() => {
+    if (!navigatorRef.value?.contains(document.activeElement)) {
+      hideNavigatorWhenIdle();
+    }
+  });
+}
+
+function revealNavigatorFromWheel(): void {
+  revealNavigator();
 }
 
 function updateNavigatorPosition(): void {
@@ -128,6 +183,7 @@ function navigateToMessage(messageId: string): void {
 }
 
 function previewNearestNavigatorEntry(event: PointerEvent): void {
+  revealNavigator(true);
   const navigator = event.currentTarget as HTMLElement;
   const rect = navigator.getBoundingClientRect();
   const pointerY = event.clientY - rect.top;
@@ -163,6 +219,16 @@ watch(
     previousMessageCount = nextCount;
     await scrollToBottomIfNeeded(forceScroll);
   },
+);
+
+watch(
+  navigatorIsCrowded,
+  (crowded) => {
+    clearNavigatorRevealTimer();
+    navigatorRevealed.value = !crowded;
+    if (!crowded) previewMessageId.value = null;
+  },
+  { immediate: true },
 );
 
 // A session switch replaces the messages array.  Its message count may be
@@ -211,15 +277,28 @@ function scrollToBottom(behavior: ScrollBehavior = "smooth"): void {
 </script>
 
 <template>
-  <section ref="scrollRef" class="chat-scroll" @scroll="onScroll">
+  <section
+    ref="scrollRef"
+    class="chat-scroll"
+    @scroll="onScroll"
+    @wheel.passive="revealNavigatorFromWheel"
+  >
     <aside
       v-if="showConversationNavigator"
+      ref="navigatorRef"
       class="conversation-navigator"
+      :class="{
+        'is-crowded': navigatorIsCrowded,
+        'is-revealed': navigatorRevealed,
+      }"
       :style="navigatorStyle"
       aria-label="对话预览导航"
       @click.self="navigateToPreviewedMessage"
-      @mouseleave="previewMessageId = null"
+      @pointerenter="() => { navigatorPointerActive = true; revealNavigator(true); }"
+      @pointerleave="hideNavigatorWhenIdle"
       @pointermove="previewNearestNavigatorEntry"
+      @focusin="revealNavigator(true)"
+      @focusout="onNavigatorFocusOut"
     >
       <button
         v-for="entry in navigatorEntries"
@@ -296,22 +375,27 @@ function scrollToBottom(behavior: ScrollBehavior = "smooth"): void {
 .conversation-navigator {
   position: fixed;
   z-index: 8;
-  width: 34px;
-  opacity: 0.48;
+  width: 22px;
+  opacity: 0.38;
   cursor: pointer;
-  transition: opacity 0.16s ease;
+  transition: opacity var(--motion-standard) ease;
 }
 
 .conversation-navigator:hover,
-.conversation-navigator:focus-within {
+.conversation-navigator:focus-within,
+.conversation-navigator.is-crowded.is-revealed {
   opacity: 1;
+}
+
+.conversation-navigator.is-crowded:not(.is-revealed) {
+  opacity: 0;
 }
 
 .conversation-navigator__mark {
   position: absolute;
   right: 0;
   left: 0;
-  height: 24px;
+  height: 22px;
   border: 0;
   border-radius: 8px;
   background: transparent;
@@ -323,13 +407,17 @@ function scrollToBottom(behavior: ScrollBehavior = "smooth"): void {
   content: "";
   position: absolute;
   top: 50%;
-  right: 10px;
-  left: 10px;
-  height: 2px;
+  right: 7px;
+  left: 7px;
+  height: 1px;
   border-radius: 2px;
   background: rgba(74, 81, 75, 0.56);
   transform: translateY(-50%);
-  transition: inset 0.14s ease, height 0.14s ease, background 0.14s ease;
+  transition:
+    inset var(--motion-fast) ease,
+    height var(--motion-fast) ease,
+    background var(--motion-fast) ease,
+    opacity var(--motion-fast) ease;
 }
 
 .conversation-navigator__mark:hover,
@@ -341,8 +429,8 @@ function scrollToBottom(behavior: ScrollBehavior = "smooth"): void {
 .conversation-navigator__mark:hover::before,
 .conversation-navigator__mark.is-previewed::before,
 .conversation-navigator__mark:focus-visible::before {
-  right: 4px;
-  left: 4px;
+  right: 1px;
+  left: 1px;
   height: 3px;
   background: #2f6d55;
 }

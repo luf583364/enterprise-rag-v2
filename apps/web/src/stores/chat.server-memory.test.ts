@@ -117,7 +117,7 @@ describe("chat server memory policy", () => {
     expect(store.messages.at(-1)?.content).toBe("server answer");
   });
 
-  it("shadow keeps client history and the existing best-effort mirror", async () => {
+  it("shadow keeps only completed client rounds and the existing best-effort mirror", async () => {
     mocks.memoryCapability.mockResolvedValue({
       session_id: "default",
       enabled: true,
@@ -141,9 +141,7 @@ describe("chat server memory policy", () => {
     await vi.waitFor(() => expect(mocks.appendMessage).toHaveBeenCalledTimes(2));
 
     const request = mocks.streamChat.mock.calls[0][0];
-    expect(request.history).toEqual([
-      { role: "user", content: "trusted browser history" },
-    ]);
+    expect(request.history).toEqual([]);
     expect(request.client_correlation_id).toBeUndefined();
     expect(request.expected_session_revision).toBeUndefined();
     const assistantWrite = mocks.appendMessage.mock.calls.find(

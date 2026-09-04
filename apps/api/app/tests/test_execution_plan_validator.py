@@ -1,6 +1,6 @@
 import pytest
 
-from app.domain.agent_run.execution_plan import ExecutionPlanCompiler
+from app.domain.agent_run.execution_plan import ExecutionNode, ExecutionPlan, ExecutionPlanCompiler
 from app.domain.agent_run.plan_validator import PlanValidationError, PlanValidator
 from app.domain.agent_run.planning import (
     AgentExecutionBudget,
@@ -110,3 +110,39 @@ def test_validator_rejects_an_unregistered_source_binding() -> None:
 
     with pytest.raises(PlanValidationError, match="source binding"):
         validator.validate(ExecutionPlanCompiler().compile(_plan()))
+
+
+def test_validator_honors_explicit_versioned_capability_and_keeps_legacy_fallback() -> None:
+    attachment_node = ExecutionNode(
+        node_id="attachment",
+        tool_name="attachment_full_text_analysis",
+        capability_id="attachment_full_text_analysis.v1",
+        requirement_ids=["attachment-evidence"],
+    )
+    attachment_plan = ExecutionPlan(
+        execution_id="execution-attachment",
+        shape="single",
+        nodes=[attachment_node],
+        dependencies={"attachment": []},
+        approved_capabilities=["attachment_full_text_analysis.v1"],
+        source_binding_id="temporary-chat-attachment-store-v1",
+        required_evidence_ids=["attachment-evidence"],
+        max_calls=1,
+        max_elapsed_ms=60_000,
+    )
+    PlanValidator(
+        approved_capabilities={"attachment_full_text_analysis.v1"},
+        approved_source_bindings={"temporary-chat-attachment-store-v1"},
+    ).validate(attachment_plan)
+
+    with pytest.raises(PlanValidationError, match="not approved"):
+        PlanValidator(
+            approved_capabilities={"attachment_full_text_analysis"},
+            approved_source_bindings={"temporary-chat-attachment-store-v1"},
+        ).validate(attachment_plan)
+
+    legacy_plan = ExecutionPlanCompiler().compile(_plan())
+    PlanValidator(
+        approved_capabilities={"descriptive_analytics"},
+        approved_source_bindings={"sales_smoke"},
+    ).validate(legacy_plan)

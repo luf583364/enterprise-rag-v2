@@ -21,6 +21,7 @@ GoalDomain: TypeAlias = Literal["knowledge", "business", "conversation"]
 EvidenceKind: TypeAlias = Literal[
     "business_record",
     "governed_document",
+    "temporary_attachment",
     "aggregate_metric",
     "comparison_baseline",
     "conversation_context",

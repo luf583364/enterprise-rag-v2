@@ -118,11 +118,18 @@ def _stack(
     )
 
 
-def _context(user, session, *, department_id: str | None) -> ScopeRegistryContext:
+def _context(
+    user,
+    session,
+    *,
+    department_id: str | None,
+    authorization_revision: int = 0,
+) -> ScopeRegistryContext:
     return ScopeRegistryContext(
         actor_id=user.user_id,
         role=user.role.value,
         workspace_preference="knowledge",
+        authorization_revision=authorization_revision,
         auth_session_id=session.session_id,
         identity_version="identity.v1",
         primary_department_id=department_id,
@@ -650,6 +657,101 @@ def test_access_guard_reopens_query_grants_at_each_security_stage(
             checked_at=NOW,
         )
     assert denied.value.code == "KNOWLEDGE_BASE_ACCESS_REVOKED"
+
+
+@pytest.mark.parametrize("authorization_mode", ["legacy", "shadow"])
+@pytest.mark.parametrize("stage", ["backend_read", "evidence_ingress", "delivery"])
+def test_access_guard_reuses_the_pinned_revision_for_v1_backed_runtime_modes(
+    authorization_mode: str,
+    stage: str,
+) -> None:
+    (
+        _,
+        identities,
+        departments,
+        kbs,
+        governance,
+        user,
+        session,
+        provider,
+    ) = _stack()
+    sales = _department(departments, "sales")
+    departments.set_primary_department(
+        user_id=user.user_id,
+        department_id=sales.department_id,
+        updated_by="admin-1",
+        now=NOW,
+    )
+    kbs.create("kb-policy", "Policy")
+    _active_grant(
+        governance,
+        "kb-policy",
+        GrantSubjectType.DEPARTMENT,
+        sales.department_id,
+    )
+    authorization_revision = identities.roles.resolve_user_authorization(
+        user.user_id
+    ).authorization_revision
+    context = _context(
+        user,
+        session,
+        department_id=sales.department_id,
+        authorization_revision=authorization_revision,
+    )
+    runtime_grant = AuthorizedScopeGrant(
+        grant_id="runtime-grant-pinned-revision",
+        request_id="request-pinned-revision",
+        trace_id="request-pinned-revision",
+        actor_id=user.user_id,
+        role=user.role.value,
+        workspace="knowledge",
+        authorization_mode=authorization_mode,
+        authorization_revision=authorization_revision,
+        capability_registry_version="capabilities-v1",
+        data_profile_version="data-profile-v1",
+        source_binding_version=provider.source_binding_version(provider.snapshot(context)),
+        requested_goal_types=("knowledge.question_answer",),
+        authorized_goal_types=("knowledge.question_answer",),
+        authorized_capability_ids=("knowledge_search",),
+        authorized_source_ids=("knowledge-main",),
+        knowledge_base_ids=("kb-policy",),
+        scope_outcome="full",
+        issued_at=NOW - timedelta(minutes=1),
+        expires_at=NOW + timedelta(minutes=4),
+    )
+    guard = DefaultKnowledgeBaseAccessGuard(
+        authorization_reader=ScopeRegistryCurrentKnowledgeBaseAuthorizationReader(
+            registry_provider=provider,
+            identity_reader=identities,
+            clock=lambda: NOW,
+        ),
+        document_state_reader=_KnowledgeBaseAdmissionReader(),
+        require_identity_session=True,
+    )
+
+    approval = guard.require_access(
+        stage=stage,
+        grant=runtime_grant,
+        actor_id=user.user_id,
+        auth_session_id=session.session_id,
+        identity_version="identity.v1",
+        targets=(
+            KnowledgeBaseAccessTarget(
+                kb_id="kb-policy",
+                document_id=None,
+                source_id="knowledge-main",
+            ),
+        ),
+        source_bindings=(
+            KnowledgeBaseSourceBinding(
+                source_id="knowledge-main",
+                kb_id="kb-policy",
+            ),
+        ),
+        checked_at=NOW,
+    )
+
+    assert approval.stage == stage
 
 
 def test_corrupt_multiple_active_primary_departments_fail_closed() -> None:

@@ -153,6 +153,60 @@ describe("SseParser", () => {
     ).toThrow("answer_view emitted more than once");
   });
 
+  it("validates native temporary attachment citations in AnswerViewModelV1", () => {
+    const view = {
+      schema_version: "answer-view-model.v1",
+      request_id: "r1",
+      content_hash: "a".repeat(64),
+      blocks: [],
+      citations: [
+        {
+          schema_version: "citation-item.v2",
+          citation_id: "c-att",
+          evidence_id: "e-att",
+          source_type: "temporary_attachment",
+          file_id: "att_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        },
+      ],
+    };
+    const parser = new SseParser();
+
+    expect(
+      parser.feed(
+        'event: start\ndata: {"type":"start","request_id":"r1","session_id":"s1","timestamp":"t"}\n\n' +
+          `event: answer_view\ndata: ${JSON.stringify({ type: "answer_view", view_model: view })}\n\n`,
+      )[1],
+    ).toMatchObject({ type: "answer_view", view_model: view });
+
+    const invalidSource = new SseParser();
+    expect(() =>
+      invalidSource.feed(
+        'event: start\ndata: {"type":"start","request_id":"r1","session_id":"s1","timestamp":"t"}\n\n' +
+          `event: answer_view\ndata: ${JSON.stringify({
+            type: "answer_view",
+            view_model: {
+              ...view,
+              citations: [{ ...view.citations[0], source_type: "unknown" }],
+            },
+          })}\n\n`,
+      ),
+    ).toThrow("Invalid Citation item");
+
+    const missingLocator = new SseParser();
+    expect(() =>
+      missingLocator.feed(
+        'event: start\ndata: {"type":"start","request_id":"r1","session_id":"s1","timestamp":"t"}\n\n' +
+          `event: answer_view\ndata: ${JSON.stringify({
+            type: "answer_view",
+            view_model: {
+              ...view,
+              citations: [{ ...view.citations[0], file_id: null }],
+            },
+          })}\n\n`,
+      ),
+    ).toThrow("Invalid Citation item");
+  });
+
   it("version-dispatches AnswerViewModelV2 without coercing Decimal strings", () => {
     const parser = new SseParser();
     const view = answerViewV2("14204779443.75");

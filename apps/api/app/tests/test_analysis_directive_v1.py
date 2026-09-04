@@ -8,9 +8,13 @@ from app.application.analysis_directive_state_projector import (
 )
 from app.application.analysis_shadow_runner import AnalysisShadowRunner
 from app.application.legacy_capability_projector import LegacyCapabilityProjection
+from app.application.route_plan_analysis_directive_resolver import (
+    RoutePlanAnalysisDirectiveResolver,
+)
 from app.application.route_plan_service import RoutePlanService, RoutePlanningResult
 from app.domain.query_routing.analysis_directive import AnalysisDirective
 from app.tests._analysis_v2_fixtures import (
+    attachment_input,
     comparison_input,
     metric_envelope,
     requirement,
@@ -35,9 +39,11 @@ def _monthly_sales_route_plan():
             "entity_refs": ("sales_order",),
         }
     )
+
     scope_intent = base.scope.scope_intent.model_copy(
         update={"time_scope": "2025-01-01/2025-01-31"}
     )
+
     return base.model_copy(
         update={
             "query_resolution": base.query_resolution.model_copy(
@@ -47,6 +53,38 @@ def _monthly_sales_route_plan():
             "scope": base.scope.model_copy(update={"scope_intent": scope_intent}),
         }
     )
+
+
+def _attachment_route_plan(
+    attachment_refs: tuple[str, ...] = ("att_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",),
+):
+    base = _planned_proceed().plan
+    source_requirement = base.goals[0].evidence_requirements[0]
+    attachment_requirement = source_requirement.model_copy(
+        update={
+            "requirement_id": "requirement-attachment-full-text",
+            "evidence_kind": "temporary_attachment",
+            "subject_refs": attachment_refs,
+        }
+    )
+    unrelated_requirement = source_requirement.model_copy(
+        update={
+            "requirement_id": "requirement-unrelated-document",
+            "evidence_kind": "knowledge_excerpt",
+            "subject_refs": ("knowledge-base-subject",),
+        }
+    )
+    goal = base.goals[0].model_copy(
+        update={
+            "goal_type": "knowledge.attachment_full_text_analysis",
+            "entity_refs": ("entity-ref-must-not-expand-attachment-scope",),
+            "evidence_requirements": (
+                attachment_requirement,
+                unrelated_requirement,
+            ),
+        }
+    )
+    return base.model_copy(update={"goals": (goal,)})
 
 
 def test_v2_sidecar_builds_only_fixed_singleton_monthly_sales_semantics() -> None:
@@ -143,6 +181,76 @@ def test_non_comparison_directive_preserves_governed_subject_refs() -> None:
     assert result.directive is not None
     assert result.directive.analysis_kind == "grounded_answer"
     assert result.directive.subject_refs == ("governed-subject-a",)
+
+
+def test_attachment_goal_builds_document_directive_from_only_temporary_requirements() -> None:
+    plan = _attachment_route_plan()
+
+    result = AnalysisDirectiveService().build(plan)
+
+    assert result.decision.outcome == "ready"
+    assert result.directive is not None
+    assert result.directive.analysis_kind == "document_analysis"
+    assert result.directive.subject_refs == ("att_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",)
+    assert result.directive.goal_refs == (plan.goals[0].goal_id,)
+    assert result.directive.requested_output_shapes == ("answer",)
+
+
+def test_targeted_attachment_goal_builds_grounded_directive_with_full_attachment_universe() -> None:
+    base = _attachment_route_plan()
+    plan = base.model_copy(
+        update={
+            "goals": (
+                base.goals[0].model_copy(
+                    update={"goal_type": "knowledge.attachment_targeted_question"}
+                ),
+            )
+        }
+    )
+
+    result = AnalysisDirectiveService().build(plan)
+
+    assert result.decision.outcome == "ready"
+    assert result.directive is not None
+    assert result.directive.analysis_kind == "grounded_answer"
+    assert result.directive.subject_refs == ("att_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",)
+
+
+def test_attachment_goal_without_temporary_requirement_subjects_is_rejected() -> None:
+    plan = _attachment_route_plan(())
+
+    result = AnalysisDirectiveService().build(plan)
+
+    assert result.directive is None
+    assert result.decision.outcome == "rejected"
+    assert result.decision.reason_codes == ("ANALYSIS_DIRECTIVE_ATTACHMENT_SUBJECTS_MISSING",)
+
+
+def test_legacy_resolver_closes_document_analysis_over_matching_attachment_evidence() -> None:
+    plan = _attachment_route_plan()
+    analysis_input = attachment_input()
+
+    resolved = RoutePlanAnalysisDirectiveResolver().resolve(
+        plan,
+        analysis_input.evidence,
+    )
+
+    assert resolved.directive is not None
+    assert resolved.directive.analysis_kind == "document_analysis"
+    assert resolved.directive.subject_refs == ("att_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",)
+
+
+def test_legacy_resolver_rejects_attachment_subject_scope_mismatch() -> None:
+    plan = _attachment_route_plan(("att_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",))
+    analysis_input = attachment_input()
+
+    resolved = RoutePlanAnalysisDirectiveResolver().resolve(
+        plan,
+        analysis_input.evidence,
+    )
+
+    assert resolved.directive is None
+    assert resolved.reason_codes == ("ANALYSIS_ROUTE_ATTACHMENT_SUBJECT_SCOPE_MISMATCH",)
 
 
 def test_grounded_answer_wording_does_not_predecide_delivery_shape() -> None:

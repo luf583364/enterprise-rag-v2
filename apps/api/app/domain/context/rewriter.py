@@ -121,6 +121,9 @@ _UNDERSTANDING_SYSTEM = (
     "comparative_analysis 指比较两个或多个时期、对象或指标；analytical_delivery 配合 subtype 表示因果解释或报告交付。"
     "询问“流程是什么”属于知识问答，不是 descriptive_analysis；牛顿定律等公开常识属于 general_conversation，"
     "不得路由到企业知识库。\n"
+    "字段列举不是聚合：例如“查询牌号 T03 的记录，输出销售总额、采购总额”中的销售总额和采购总额是字段，"
+    "应优先作为 business_lookup 或 enterprise_knowledge 的事实查询处理；只有用户明确要求统计、汇总、合计、"
+    "平均、趋势、同比、环比、分布或按时间分组时，才能使用 descriptive_analysis。\n"
     "强制示例：输入“你好，请简要介绍你能提供哪些帮助”时，intent_families 必须为 "
     '["general_conversation"]，唯一 goal_type 必须为 "conversation.social_reply"；'
     "输入“解释一下牛顿第一定律”时也必须使用同一 general_conversation/social_reply，"

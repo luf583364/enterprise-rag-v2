@@ -52,6 +52,7 @@ function createMessage(role: "user" | "assistant", content: string): ChatMessage
     id: `${role}-${crypto.randomUUID()}`,
     role,
     content,
+    createdAt: new Date().toISOString(),
     status: "complete",
     citations: [],
   };

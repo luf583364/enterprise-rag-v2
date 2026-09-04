@@ -13,7 +13,7 @@ from dataclasses import dataclass
 
 from app.domain.agent_run.understanding import UnderstandingCandidate
 
-_ANALYTICS_TOKENS = (
+_ANALYTICS_ACTION_TOKENS = (
     "统计",
     "汇总",
     "趋势",
@@ -23,8 +23,6 @@ _ANALYTICS_TOKENS = (
     "排名",
     "分布",
     "占比",
-    "合计",
-    "总额",
     "变化",
     "按月",
     "按季度",
@@ -34,7 +32,6 @@ _ANALYTICS_TOKENS = (
     "average",
     "ranking",
     "summarize",
-    "total",
 )
 _COMPARISON_TOKENS = (
     "比较",
@@ -90,7 +87,13 @@ def adjudicate_business_identifier_candidate(
     if not has_lookup_signal:
         return GoalAdjudication(candidate)
 
-    has_analytics_signal = any(token.casefold() in query_text for token in _ANALYTICS_TOKENS)
+    # Metric-like field names (for example, "销售总额" and "采购总额") are
+    # common in row projections.  They are not aggregation instructions by
+    # themselves.  Require an explicit analytical action before retaining an
+    # analytics goal that would otherwise introduce a time-scope blocker.
+    has_analytics_signal = any(
+        token.casefold() in query_text for token in _ANALYTICS_ACTION_TOKENS
+    )
     has_comparison_signal = any(token.casefold() in query_text for token in _COMPARISON_TOKENS)
     removable_types: set[str] = set()
     for item in candidate.goal_candidates:

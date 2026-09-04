@@ -30,6 +30,8 @@ from app.schemas.entity_registry import (
     ActivateEntityRegistryReleaseRequest,
     CreateEntityRequest,
     EntityDraftResponse,
+    EntityRegistryBindingOptionResponse,
+    EntityRegistryBindingSourceResponse,
     EntityRegistryOverviewResponse,
     EntityRegistryPublicationPreviewResponse,
     EntityRegistryReleaseResponse,
@@ -75,6 +77,51 @@ def registry_overview(
 def list_entities(service: EntityRegistryService = Depends(_service)) -> list[EntityDraftResponse]:
     with _translate_registry_errors():
         return [_draft(item) for item in service.list_drafts()]
+
+
+@router.get("/binding-options", response_model=list[EntityRegistryBindingOptionResponse])
+def list_binding_options(
+    service: EntityRegistryService = Depends(_service),
+) -> list[EntityRegistryBindingOptionResponse]:
+    """Return only owner-approved logical source/field choices.
+
+    This is a selection aid, not schema discovery: it never reads a business
+    database and never returns physical table, column, SQL, or credential data.
+    """
+
+    with _translate_registry_errors():
+        return [
+            EntityRegistryBindingOptionResponse(
+                source_id=item.source_id,
+                logical_field_ref=item.logical_field_ref,
+                display_name=item.display_name,
+            )
+            for item in service.approved_binding_fields()
+        ]
+
+
+@router.get("/binding-sources", response_model=list[EntityRegistryBindingSourceResponse])
+def list_binding_sources(
+    service: EntityRegistryService = Depends(_service),
+) -> list[EntityRegistryBindingSourceResponse]:
+    """Return the current enabled source catalogue for entity administration.
+
+    An entry can be visible but non-bindable: knowledge sources participate in
+    retrieval, whereas structured entity bindings require an independently
+    reviewed logical field.  No source may be selected merely because it is
+    displayed here.
+    """
+
+    with _translate_registry_errors():
+        return [
+            EntityRegistryBindingSourceResponse(
+                source_id=item.source_id,
+                display_name=item.display_name,
+                source_type=item.source_type,
+                binding_enabled=item.binding_enabled,
+            )
+            for item in service.binding_sources()
+        ]
 
 
 @router.post(

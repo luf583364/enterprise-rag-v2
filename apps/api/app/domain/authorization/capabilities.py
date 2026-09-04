@@ -159,7 +159,7 @@ CAPABILITY_CATALOG: Final[tuple[CapabilityDefinition, ...]] = (
         "knowledge.kb.read",
         "knowledge",
         "查看知识库",
-        "查看知识库及其运行状态",
+        "查看当前账号被授权使用的知识库",
         CapabilityRiskLevel.MEDIUM,
     ),
     _capability(
@@ -215,7 +215,7 @@ CAPABILITY_CATALOG: Final[tuple[CapabilityDefinition, ...]] = (
         "system.runtime.read",
         "system",
         "查看运行控制台",
-        "查看运行、数据源和查询目录状态",
+        "查看运行、数据源、知识库运行健康和查询目录状态",
         CapabilityRiskLevel.HIGH,
     ),
     _capability(

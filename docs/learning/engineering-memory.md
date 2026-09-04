@@ -2497,3 +2497,131 @@
 ### 可复用结论
 - 长期知识库保存“可复用结论 + 权威来源 + 时间线”，临时 planning 保存“当前推理轨迹 + 过程检查点”；二者职责不同，不能互相替代。
 - 一周保留期只提供候选窗口，最终删除权来自重要度审查和沉淀回读，而不是日期或 checkbox。
+
+## 2026-08-31｜v0.4.0 受治理运行时发布与 API 三段式授权边界
+
+### 解决的问题
+- 多日的销售物流分析、RBAC、部门成员关系、资源授权、知识库 Release 与隔离改动长期共处于脏工作树，难以形成可验证的发布基线。
+- 业务分析、workspace、观测、Bad Case 与报告入口曾混用默认角色、API Key、Feature Flag 或晚于业务反序列化的鉴权，导致匿名访问、越权读取或完整性错误先于所有权判断的风险。
+
+### 做了什么
+- 发布开发版本 `v0.4.0`（提交 `28d0240`），将受治理销售物流链路、Formal RBAC、Department Membership、Resource Authorization、可读知识库目录、Profile 草稿和知识库 Release 管理收敛到一个可继续验证的基线；随后提交 `2ecee2d` 修正确定性 Ruff CI gate。
+- P0 API 边界统一为“认证身份 → 服务端重算能力 → 资源范围/所有权 → 业务服务”：新增 `business.analytics.execute` 与 `system.badcase.read` 能力，观测全局端点收紧为审计能力，业务 detail 绑定 `actor_id + authorization_revision`，聊天入口拒绝匿名和仅部署 API Key 的管理员替代。
+- Alembic `20260831_0035` 只为内置角色补齐增量能力绑定，并提升授权 revision；历史 0031 冻结契约不被回写。
+- 可读知识库页独立于管理 API：`FF_V2_KNOWLEDGE_BASE_READ_VIEW` 在本地验证开启、示例关闭，只投影当前 actor 的 QUERY Grant 与 active Release，草稿、任务和管理状态不泄露给只读用户。
+
+### 为什么这样设计
+- Feature Flag 只能控制能力是否暴露，不能取代身份或能力判断；API 进入业务层前必须已获得服务端 AuthorizationContext。
+- 角色能力、资源范围和数据版本是正交控制面：有 `knowledge.kb.read` 不等于能管理 KB，有 QUERY Grant 也不等于可读未发布候选。
+- 迁移要保持历史版本不可变；当前角色目录增加能力时，用新 revision 明确升级而非篡改已执行 migration。
+
+### 核心链路 / 关键文件
+- `apps/api/app/api/auth.py` / `application/effective_capability_service.py`：认证与能力事实源。
+- `apps/api/app/api/observability.py`、`api/chat.py`、`api/workspace_routing.py`：先鉴权再进入受保护 API 的入口。
+- `apps/api/alembic/versions/20260831_0035_api_boundary_capabilities.py`：内置角色增量能力绑定。
+- `apps/api/app/application/readable_knowledge_base_service.py`：QUERY Grant × active Release 的安全可读投影。
+
+### 验证证据
+- API P0 定向业务/鉴权/健康集合 `52 passed`；观测 P2/P7/P11 `20 passed, 3 skipped`；0031/0035 迁移回归 `9 passed`。
+- 当前本地库已升级至 `20260831_0035`；RoleStore 回读确认 admin 获得业务分析与 Bad Case 读取、analyst 获得业务分析，authorization revision 为 26。
+- 可读知识库目录相关后端 44 项、文档 API 59 项、前端 36 项、配置同步 26 项及生产构建通过；真实 Zhang San 投影为 0 QUERY Grant/0 可见 KB，页面如实显示无范围而非管理权限错误。
+
+### 我必须理解的技术点
+- 401 表示没有可信身份，403 表示身份已确认但缺少显式能力；范围/所有权检查不能被放到 payload 解析之后。
+- 只读资源目录是授权事实的投影，不能成为浏览器手选检索范围或 admin DTO 的兼容出口。
+- `v0.4.0` 是开发发布，不等于 Resource Authorization 已获 enforce/cutover 批准。
+
+### 当前边界与风险
+- 当前 HEAD 已在 `v0.4.0` 标签之后追加 Ruff gate 提交；发布后还有报告完整性、附件路由、企业制度问答路由和会话标题的未提交工作。
+- 当前未重跑一个干净工作树上的完整后端/前端 Gate；资源授权 enforce 仍受 P0/P1 修复与人工切流门禁约束。
+
+### 60 秒面试表达
+> 我把一批跨越分析、知识库和授权的改动收敛成 v0.4.0 开发发布，但没有把“发布”说成“自动切流”。核心是把受保护 API 统一为认证、服务端能力、资源范围/所有权再进入业务服务：匿名是 401，缺能力是结构化 403，观测、业务详情和报告不再靠默认角色或晚到的校验兜底。与此同时，只读知识库页只展示 QUERY Grant 与 active Release 的交集，管理候选和后台 DTO 不会泄露给普通会话。定向 API、观测和迁移回归通过，但完整 Gate 与资源授权 enforce 仍明确保留人工门禁。
+
+## 2026-09-01｜声明式 Skill 必须编译进唯一 ExecutionPlan
+
+### 解决的问题
+
+- 企业系统需要扩展 Skill/Agent 能力，但动态 `SKILL.md`、模型候选或 Catalog 若直接成为执行入口，会新增授权事实源、调度器、数据访问路径和不可复现的版本解析。
+
+### 核心设计
+
+- Skill 是 Execution 层的固定版本声明，不是 Capability、Tool、插件代码或 Todo。P1 仅发布代码定义、哈希封存的管理员只读 Catalog；不扫描目录、数据库或网络，不启用模型选择或执行。
+- P2 只接受服务端生成的 exact pin：分别核验 functional permission、execution capability、source capability、有效 ScopeGrant、预算与 `PlanValidator`，然后经既有 `ExecutionScopeBinding` 生成一个 scope-bound `ExecutionPlan`。
+- `ExecutionPlan` 仍是唯一 capability DAG，`PlanExecutor` 仍是唯一 micro-DAG 调度器；Skill 本身不能携带 SQL、凭据、物理资源、Tool callable、重试/并发控制，也不能直达 Evidence、Analysis、Citation 或 Delivery。
+
+### 验证证据
+
+- P1 定向 P1/domain/executor 回归 `36 passed`，Ruff 通过。
+- P2 单元/负向与相邻 ExecutionPlan/ScopeGrant 回归通过；后端全量 `3,545 passed, 0 failed, 0 errors, 8 skipped`。
+
+### 当前边界与风险
+
+- P3 的 ExecutionBatch-first 五层适配与 TaskProgressView 尚在实施；设计接受和 default-off 编译基础不等于 chat/SSE/生产流量已经接入。
+- Evidence 不足必须停在既有链路中，不能由 Skill 或进度投影暗中重建计划、重新检索或扩大范围。
+
+### 可复用结论
+
+- 扩展能力的安全顺序是：**固定 pin/效果级别 → 三类权限命名空间 → ScopeGrant/预算/计划校验 → 唯一 ExecutionPlan → 唯一 PlanExecutor → Evidence → Analysis → Delivery**。任何跳过其中一层的“方便接线”都应按新的跨层能力处理，先有 ADR 和 Owner Gate。
+
+## 2026-09-02｜P3 用真实唯一执行器闭合 ExecutionBatch-first 五层路径
+
+### 解决的问题
+
+- P1/P2 已能发布和编译固定 E0 Skill，但若 P3 只在 fake 或历史 raw `EvidencePack` 路径上验证，就无法证明它保留了唯一 `ExecutionPlan`、一次执行 batch、Evidence 谱系与 Analysis/Delivery 权威边界。
+
+### 做了什么
+
+- P3 将 exact P2 compilation、Routing-owned Analysis Directive/Decision、ScopeGrant、runtime、Evidence requirement、locale/timezone 封入 `FixedE0PrimaryContextPacketV1`；只让既有 `CurrentOrchestrationRuntime -> PlanExecutor` 产生一个 sealed `ExecutionResultBatch`。
+- Evidence 只接收该 batch，缺证据即产生有限结果且剩余检索为零；Analysis 通过 V2 handoff 消费封存的 Routing 权威，Delivery 只使用 Evidence-owned citation identity 和 canonical catalog hash。
+- `TaskProgressViewV1` 只投影 sealed plan/batch/AgentRunStateV2，不执行、重试、恢复、扩大范围或写 Todo。
+
+### 验证证据
+
+- 定向 Skill/Execution/Evidence/Citation `128 passed`，配置同步 `5 passed`，完整后端 `3,601 collected / exit 0`，评测 `117 passed, 31 skipped`，相关 Ruff PASS。
+- 正向链路用真实 `PlanExecutor` 一次 Tool 调用到达 `delivery_ready`；授权 scope 和 stale plan 的负例均为零 Tool 调用。
+
+### 当前边界与风险
+
+- P3 是内部、default-off 技术 Gate，不接 chat、HTTP/SSE、持久化或生产流量；关闭 `FF_V2_SKILL_FIXED_E0_PRIMARY_V1` 与 `FF_V2_TASK_PROGRESS_VIEW_V1` 后既有行为不变。
+- P3.5 的真实 Bad Case 三阶段因果证据为零，动态 Delta/PlanAmendment 仍必须停在证据 Gate 外。
+
+### 可复用结论
+
+- 对跨层新能力，最有价值的验收不是“每层 fake 都能通过”，而是**以唯一真实执行器生成的 sealed batch 驱动完整的 Evidence → Analysis → Delivery 链路**；若发现 handoff 版本或对象属性不一致，应修正合同闭包，不得在下游重建路由、执行或引用事实。
+
+## 2026-09-03｜先封存副作用准入，再让附件能力由 Delivery 唯一投影
+
+### 解决的问题
+
+- 新 Effect 与临时附件分析都可能诱发“聊天层直接执行、下游补授权或失败退回旧链路”的跨层越界；副作用的持久化设计还暴露出 Snapshot、Outbox 与 Record 互相哈希时不可构造的风险。
+
+### 做了什么
+
+- P4-A1 仅新增不可变的 Governed Effect 领域合同和纯 admission validator，精确绑定 Request、Plan、ScopeGrant、Runtime、E1/E2、审批、幂等和过期；没有接入 Tool、数据库、路由、SSE 或真实写入。
+- 附件全文能力按单一 `ExecutionPlan/PlanExecutor → Evidence → verified Analysis → Delivery` 链路扩展到 feature-gated Primary facade；ChatService 只在已授权 RoutePlan 后投影 Delivery 兼容文本，不能读附件、建引用、执行工具或回落 legacy。
+- P4-A2 的持久化草稿在发现密封哈希循环后撤回，保留为待 Owner 审阅的设计问题，而不是以不可审计的“先落库再修”继续推进。
+
+### 为什么这样设计
+
+- 不可变 ref 和稳定拒绝码先把“是否有资格产生 Effect”变成纯可重放判断；真实写入、Outbox、重试和补偿才能有受审计的后续位置。
+- Attachment 的事实、覆盖范围和 citation identity 必须分别由 Evidence、Analysis、Delivery 持有；聊天 transport 不能重新解释它们。
+
+### 核心链路 / 关键文件
+
+- `apps/api/app/domain/agent_run/governed_effect.py`：P4-A1 纯合同与准入校验。
+- `docs/reports/skill-runtime/p4-a1-gate-2026-09-03.md`：P4-A1 无流量 Gate 证据。
+- `apps/api/app/application/chat_service.py` / `apps/api/app/application/delivery_planner_v1.py`：附件受控投影边界。
+
+### 验证证据
+
+- P4-A1 合同 `12 passed`、相邻 Execution/Skill `73` 项、冻结评测 `117 passed, 31 skipped`；稳定工作树完整后端 `3,634` 项 exit 0。
+- 附件 Batch 6 聚焦/相邻后端 `231 passed`，前端 `95 files / 423 tests passed`，生产构建和真实 `Container()` 构造通过。
+
+### 当前边界与风险
+
+- P4-A2/P4-A3/P4-B 尚未实现；真实 Effect 和 E1 语义仍需 Owner 决定。附件真实聊天人工验收与全局 Resource Authorization cutover 也未完成。
+
+### 可复用结论
+
+- **跨层能力先闭合 authority，再接持久化或 transport。** 先冻结 refs/拒绝码和唯一执行链，再用真实执行器做 Evidence→Analysis→Delivery 回归；若存储拓扑无法构造，应停在设计 Gate，而非以 Chat、数据库或 fallback 暗中绕开。

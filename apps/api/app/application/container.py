@@ -16,6 +16,7 @@ from uuid import uuid4
 
 from app.application.answer_service import AnswerService
 from app.application.business_service import BusinessService, resolve_source_reference_date
+from app.application.conversation_title_service import ConversationTitleService
 from app.application.db_service import DbService
 from app.application.delivery_planner import DeliveryPlanner
 from app.application.evidence_assembler import EvidenceAssembler
@@ -66,6 +67,8 @@ from app.infrastructure.embedding.factory import build_embedding_provider
 from app.infrastructure.embedding.base import EmbeddingError, embedding_fingerprint
 from app.infrastructure.db.factory import build_sql_executor
 from app.infrastructure.llm.factory import (
+    build_attachment_semantic_completion,
+    build_conversation_title_generator,
     build_knowledge_base_profile_generator,
     build_knowledge_base_rerank_generator,
     build_llm_generator,
@@ -146,7 +149,7 @@ def build_entity_registry_runtime(
     )
 
 
-def build_entity_execution_filter_runtime(*, enabled: bool, snapshots):
+def build_entity_execution_filter_runtime(*, enabled: bool, snapshots, fields):
     """Expose the generic Execution filter compiler without wiring a connector."""
 
     if not enabled:
@@ -154,18 +157,17 @@ def build_entity_execution_filter_runtime(*, enabled: bool, snapshots):
     if snapshots is None:
         raise RuntimeError("Entity execution filters require a published snapshot provider")
     from app.application.entity_execution_filter_compiler import EntityExecutionFilterCompiler
-    from app.application.entity_registry_approval_catalog import DenyAllEntityRegistryFields
     from app.domain.entity_registry.execution_bindings import (
         EntityExecutionBindingResolver,
     )
 
     return EntityExecutionFilterCompiler(
         snapshots=snapshots,
-        resolver=EntityExecutionBindingResolver(fields=DenyAllEntityRegistryFields()),
+        resolver=EntityExecutionBindingResolver(fields=fields),
     )
 
 
-def build_entity_registry_admin_service(*, enabled: bool, store, source_registry):
+def build_entity_registry_admin_service(*, enabled: bool, store, source_registry, fields):
     """Build the admin application service without attaching a business DB."""
 
     if not enabled:
@@ -173,16 +175,13 @@ def build_entity_registry_admin_service(*, enabled: bool, store, source_registry
     if store is None:
         raise RuntimeError("Entity Registry administration requires the registry store")
 
-    from app.application.entity_registry_approval_catalog import (
-        AgentRunApprovedEntitySources,
-        DenyAllEntityRegistryFields,
-    )
+    from app.application.entity_registry_approval_catalog import AgentRunApprovedEntitySources
     from app.application.entity_registry_service import EntityRegistryService
 
     return EntityRegistryService(
         store=store,
         sources=AgentRunApprovedEntitySources(source_registry),
-        fields=DenyAllEntityRegistryFields(),
+        fields=fields,
     )
 
 
@@ -205,6 +204,63 @@ def validate_query_routing_runtime_dependencies(
         if missing:
             raise RuntimeError(
                 "chat attachments missing dependencies: " + ",".join(sorted(missing))
+            )
+
+    if flags.chat_attachment_full_text_analysis_v1:
+        full_text_attachment_requirements = {
+            "chat_api": flags.chat_api,
+            "chat_attachments_v1": flags.chat_attachments_v1,
+            "authorized_scope_grant": flags.authorized_scope_grant,
+            "goal_routing_v1": flags.goal_routing_v1,
+            "query_envelope_v1": flags.query_envelope_v1,
+            "route_plan_v1": flags.route_plan_v1,
+            "server_session_memory": flags.server_session_memory,
+        }
+        missing = sorted(
+            name for name, enabled in full_text_attachment_requirements.items() if not enabled
+        )
+        if persistence_backend != "sqlite":
+            missing.append("sqlite_persistence")
+        if missing:
+            raise RuntimeError(
+                "chat attachment full-text analysis missing dependencies: "
+                + ",".join(sorted(missing))
+            )
+
+    if flags.chat_attachment_targeted_retrieval_v1:
+        targeted_attachment_requirements = {
+            "chat_api": flags.chat_api,
+            "chat_attachments_v1": flags.chat_attachments_v1,
+            "chat_attachment_full_text_analysis_v1": flags.chat_attachment_full_text_analysis_v1,
+            "authorized_scope_grant": flags.authorized_scope_grant,
+            "delivery_view_sse_v1": flags.delivery_view_sse_v1,
+            "goal_routing_v1": flags.goal_routing_v1,
+            "query_envelope_v1": flags.query_envelope_v1,
+            "route_plan_v1": flags.route_plan_v1,
+            "server_session_memory": flags.server_session_memory,
+        }
+        missing = sorted(
+            name for name, enabled in targeted_attachment_requirements.items() if not enabled
+        )
+        if persistence_backend != "sqlite":
+            missing.append("sqlite_persistence")
+        if missing:
+            raise RuntimeError(
+                "chat attachment targeted retrieval missing dependencies: "
+                + ",".join(sorted(missing))
+            )
+
+    if flags.conversation_title_generation_v1:
+        title_requirements = {
+            "chat_api": flags.chat_api,
+            "server_session_memory": flags.server_session_memory,
+        }
+        missing = sorted(name for name, enabled in title_requirements.items() if not enabled)
+        if persistence_backend != "sqlite":
+            missing.append("sqlite_persistence")
+        if missing:
+            raise RuntimeError(
+                "conversation title generation missing dependencies: " + ",".join(sorted(missing))
             )
 
     if flags.knowledge_base_semantic_routing_v1:
@@ -303,6 +359,8 @@ def validate_query_routing_runtime_dependencies(
         )
         if missing:
             raise RuntimeError("Entity Registry v1 missing dependencies: " + ",".join(missing))
+    if flags.entity_registry_sales_customer_binding_v1 and not flags.entity_registry_v1:
+        raise RuntimeError("Entity Registry sales-customer binding requires entity_registry_v1")
 
     if flags.unified_chat_ingress_v1:
         ingress_requirements = {
@@ -380,6 +438,12 @@ class Container:
         self.observability_sink = build_observability_sink(settings)
         self.embedding_provider = build_embedding_provider(settings, app_config)
         self.embedding_fingerprint = embedding_fingerprint(self.embedding_provider)
+        if settings.flags.chat_attachment_targeted_retrieval_v1 and (
+            self.embedding_provider is None or not self.embedding_fingerprint
+        ):
+            raise RuntimeError(
+                "attachment targeted retrieval requires a fingerprinted embedding provider"
+            )
         self.knowledge_base_workflow_embedding_fingerprint = (
             self.embedding_fingerprint or _UNCONFIGURED_EMBEDDING_FINGERPRINT
         )
@@ -391,6 +455,9 @@ class Container:
         self.secret_provider = EnvSecretProvider()
         self.chat_attachment_store = None
         self.chat_attachment_service = None
+        self.temporary_attachment_scope_resolver = None
+        self.temporary_attachment_execution_plan_compiler = None
+        self.temporary_attachment_targeted_plan_compiler = None
         if settings.flags.chat_attachments_v1:
             from app.application.chat_attachment_service import ChatAttachmentService
             from app.infrastructure.storage.chat_attachment_store import (
@@ -402,6 +469,35 @@ class Container:
                 store=self.chat_attachment_store,
                 parser_router=self.parser_router,
             )
+            if settings.flags.chat_attachment_full_text_analysis_v1:
+                from app.application.temporary_attachment_scope_resolver import (
+                    TemporaryAttachmentScopeResolver,
+                )
+
+                self.temporary_attachment_scope_resolver = TemporaryAttachmentScopeResolver(
+                    self.chat_attachment_store
+                )
+                from app.application.temporary_attachment_execution_plan_compiler import (
+                    AttachmentFullTextExecutionPlanCompiler,
+                )
+
+                self.temporary_attachment_execution_plan_compiler = (
+                    AttachmentFullTextExecutionPlanCompiler(
+                        scope_resolver=self.temporary_attachment_scope_resolver,
+                        enabled=True,
+                    )
+                )
+                if settings.flags.chat_attachment_targeted_retrieval_v1:
+                    from app.application.temporary_attachment_targeted_plan_compiler import (
+                        AttachmentTargetedExecutionPlanCompiler,
+                    )
+
+                    self.temporary_attachment_targeted_plan_compiler = (
+                        AttachmentTargetedExecutionPlanCompiler(
+                            scope_resolver=self.temporary_attachment_scope_resolver,
+                            enabled=True,
+                        )
+                    )
 
         # P0-1 (plan doc): persistence_backend=sqlite swaps EVERY app-state
         # store to the durable implementations behind unchanged interfaces —
@@ -768,6 +864,11 @@ class Container:
             clock=lambda: datetime.now(UTC),
         )
         self.generator = build_llm_generator(settings, app_config)
+        self.conversation_title_service = (
+            ConversationTitleService(build_conversation_title_generator(settings, app_config))
+            if settings.flags.conversation_title_generation_v1
+            else None
+        )
         agent_run_registry_path = Path(
             app_config.agent_run.get("registry_path")
             or Path(__file__).resolve().parents[2] / "config" / "agent_run_registry.example.yaml"
@@ -879,14 +980,26 @@ class Container:
                     require_identity_session=True,
                 )
             )
+        from app.application.entity_registry_approval_catalog import (
+            DenyAllEntityRegistryFields,
+            P0SalesAnalyticsApprovedEntityFields,
+        )
+
+        self.entity_registry_fields = (
+            P0SalesAnalyticsApprovedEntityFields()
+            if settings.flags.entity_registry_sales_customer_binding_v1
+            else DenyAllEntityRegistryFields()
+        )
         self.entity_registry_service = build_entity_registry_admin_service(
             enabled=settings.flags.entity_registry_v1,
             store=self.entity_registry_store,
             source_registry=self.agent_run_registry,
+            fields=self.entity_registry_fields,
         )
         self.entity_execution_filter_compiler = build_entity_execution_filter_runtime(
             enabled=settings.flags.entity_registry_v1,
             snapshots=(self.scope_registry_provider if settings.flags.entity_registry_v1 else None),
+            fields=self.entity_registry_fields,
         )
         goal_registry_path = Path(app_config.goal_registry.registry_path)
         if not goal_registry_path.is_absolute():
@@ -939,6 +1052,13 @@ class Container:
             grant_id_factory=lambda: f"grant:{uuid4().hex}",
             scope_registry_provider=self.scope_registry_provider,
             resource_authorization_runtime=self.resource_authorization_runtime_service,
+            attachment_full_text_analysis_enabled=(
+                settings.flags.chat_attachment_full_text_analysis_v1
+            ),
+            attachment_targeted_retrieval_enabled=(
+                settings.flags.chat_attachment_targeted_retrieval_v1
+            ),
+            temporary_attachment_scope_resolver=self.temporary_attachment_scope_resolver,
         )
         self.route_plan_service = None
         if settings.flags.route_plan_v1:
@@ -1239,18 +1359,209 @@ class Container:
             ReportGenerateTool,
         )
 
-        self.plan_executor = PlanExecutor(
-            [
-                DescriptiveAnalyticsTool(self.business_service),
-                BusinessLookupTool(self.db_service),
-                KnowledgeSearchTool(self.retrieval_service),
-                ReportGenerateTool(),
-            ]
-        )
+        execution_tools = [
+            DescriptiveAnalyticsTool(self.business_service),
+            BusinessLookupTool(self.db_service),
+            KnowledgeSearchTool(self.retrieval_service),
+            ReportGenerateTool(),
+        ]
+        if settings.flags.chat_attachment_full_text_analysis_v1:
+            if (
+                self.chat_attachment_store is None
+                or self.temporary_attachment_scope_resolver is None
+            ):
+                raise RuntimeError("attachment full-text Execution dependencies unavailable")
+            from app.application.temporary_attachment_full_text_tool import (
+                TemporaryAttachmentFullTextTool,
+            )
+
+            execution_tools.append(
+                TemporaryAttachmentFullTextTool(
+                    store=self.chat_attachment_store,
+                    scope_resolver=self.temporary_attachment_scope_resolver,
+                )
+            )
+        if settings.flags.chat_attachment_targeted_retrieval_v1:
+            if (
+                self.chat_attachment_store is None
+                or self.temporary_attachment_scope_resolver is None
+                or self.embedding_provider is None
+            ):
+                raise RuntimeError("attachment targeted retrieval Execution dependencies unavailable")
+            from app.application.temporary_attachment_targeted_tool import (
+                TemporaryAttachmentTargetedTool,
+            )
+
+            execution_tools.append(
+                TemporaryAttachmentTargetedTool(
+                    store=self.chat_attachment_store,
+                    embedding_provider=self.embedding_provider,
+                    scope_resolver=self.temporary_attachment_scope_resolver,
+                )
+            )
+        self.plan_executor = PlanExecutor(execution_tools)
         # EE-06: contract-only Evidence ingress. It receives the already sealed
         # ExecutionResultBatch and never imports or calls tools/data providers.
         self.evidence_ingress = EvidenceAssembler(default_normalizer_registry())
         self.evidence_assembler = self.evidence_ingress
+        self.fixed_e0_chat_primary = None
+        if settings.flags.skill_fixed_e0_chat_primary_v1:
+            from app.application.current_orchestration_runtime import CurrentOrchestrationRuntime
+            from app.application.fixed_e0_chat_primary import FixedE0ChatPrimary
+            from app.application.fixed_e0_primary_runtime import build_fixed_e0_primary_runtime
+            from app.application.fixed_e0_skill_plan_compiler import (
+                build_fixed_e0_skill_plan_compiler,
+            )
+            from app.application.skill_catalog_provider import get_builtin_skill_catalog_provider
+            from app.domain.evidence.decisions import default_admission_policy
+            from app.domain.evidence.ingestion import EvidenceAdmissionGate
+
+            catalog_provider = get_builtin_skill_catalog_provider()
+            compiler = build_fixed_e0_skill_plan_compiler(
+                catalog_provider=catalog_provider,
+                source_capability_reader=self.agent_run_registry,
+                flags=settings.flags,
+            )
+            primary = build_fixed_e0_primary_runtime(
+                flags=settings.flags,
+                orchestration_runtime=CurrentOrchestrationRuntime(self.plan_executor),
+                evidence_assembler=self.evidence_ingress,
+                evidence_admission_gate=lambda runtime_ref: EvidenceAdmissionGate(
+                    default_admission_policy(
+                        policy_snapshot_version=runtime_ref.policy_snapshot_version
+                    )
+                ),
+            )
+            if primary is None:
+                raise RuntimeError("Fixed E0 cockpit primary is unavailable")
+            self.fixed_e0_chat_primary = FixedE0ChatPrimary(
+                catalog_provider=catalog_provider,
+                compiler=compiler,
+                runtime=primary,
+            )
+        self.attachment_full_text_primary = None
+        self.attachment_targeted_primary = None
+        self.attachment_primary_dispatcher = None
+        if settings.flags.chat_attachment_full_text_analysis_v1:
+            if self.temporary_attachment_execution_plan_compiler is None:
+                raise RuntimeError("attachment full-text Execution compiler unavailable")
+            from app.application.attachment_full_text_analysis import (
+                AttachmentFullTextAnalysisCoordinator,
+            )
+            from app.application.attachment_full_text_primary_runtime import (
+                AttachmentFullTextPrimaryRuntime,
+            )
+            from app.application.attachment_semantic_analysis_strategy import (
+                AttachmentSemanticAnalysisStrategy,
+            )
+            from app.application.attachment_semantic_entailment_verifier import (
+                AttachmentSemanticEntailmentVerifier,
+            )
+            from app.application.claim_verifier_v2 import ClaimVerifierV2
+            from app.application.current_orchestration_runtime import CurrentOrchestrationRuntime
+            from app.application.execution_evidence_orchestrator import (
+                ExecutionEvidenceOrchestrator,
+            )
+            from app.domain.agent_run.plan_validator import PlanValidator
+            from app.domain.context.temporary_attachment_scope import (
+                TEMPORARY_ATTACHMENT_FULL_TEXT_CAPABILITY_ID,
+                TEMPORARY_ATTACHMENT_FULL_TEXT_GOAL,
+                TEMPORARY_ATTACHMENT_SOURCE_ID,
+            )
+            from app.domain.evidence.decisions import default_admission_policy
+            from app.domain.evidence.ingestion import EvidenceAdmissionGate
+
+            completion = build_attachment_semantic_completion(settings, app_config)
+            if completion is None:
+                raise RuntimeError(
+                    "attachment full-text Analysis requires a dedicated GLM completion provider"
+                )
+
+            def attachment_execution_evidence(runtime_ref):
+                return ExecutionEvidenceOrchestrator(
+                    runtime=CurrentOrchestrationRuntime(self.plan_executor),
+                    plan_validator=PlanValidator(
+                        approved_capabilities={TEMPORARY_ATTACHMENT_FULL_TEXT_CAPABILITY_ID},
+                        approved_source_bindings={TEMPORARY_ATTACHMENT_SOURCE_ID},
+                    ),
+                    evidence_assembler=self.evidence_ingress,
+                    admission_gate=EvidenceAdmissionGate(
+                        default_admission_policy(
+                            policy_snapshot_version=runtime_ref.policy_snapshot_version
+                        )
+                    ),
+                )
+
+            self.attachment_full_text_primary = AttachmentFullTextPrimaryRuntime(
+                runtime_data_profile_id="temporary-chat-attachment-store-v1",
+                execution_compiler=self.temporary_attachment_execution_plan_compiler,
+                execution_evidence_factory=attachment_execution_evidence,
+                analysis=AttachmentFullTextAnalysisCoordinator(
+                    strategy=AttachmentSemanticAnalysisStrategy(completion),
+                    verifier=ClaimVerifierV2(
+                        semantic_verifier=AttachmentSemanticEntailmentVerifier(completion)
+                    ),
+                ),
+            )
+            from app.application.attachment_primary_dispatcher import (
+                AttachmentFullTextPrimaryProfile,
+                AttachmentPrimaryDispatcher,
+            )
+
+            attachment_primary_profiles = {
+                TEMPORARY_ATTACHMENT_FULL_TEXT_GOAL: AttachmentFullTextPrimaryProfile(
+                    self.attachment_full_text_primary
+                )
+            }
+            if settings.flags.chat_attachment_targeted_retrieval_v1:
+                if self.temporary_attachment_targeted_plan_compiler is None:
+                    raise RuntimeError("attachment targeted Execution compiler unavailable")
+                from app.application.attachment_targeted_analysis import (
+                    AttachmentTargetedAnalysisCoordinator,
+                )
+                from app.application.attachment_targeted_analysis_strategy import (
+                    AttachmentTargetedAnalysisStrategy,
+                )
+                from app.application.attachment_targeted_primary_runtime import (
+                    AttachmentTargetedPrimaryRuntime,
+                )
+                from app.domain.context.temporary_attachment_scope import (
+                    TEMPORARY_ATTACHMENT_TARGETED_CAPABILITY_ID,
+                    TEMPORARY_ATTACHMENT_TARGETED_GOAL,
+                )
+
+                def targeted_attachment_execution_evidence(runtime_ref):
+                    return ExecutionEvidenceOrchestrator(
+                        runtime=CurrentOrchestrationRuntime(self.plan_executor),
+                        plan_validator=PlanValidator(
+                            approved_capabilities={TEMPORARY_ATTACHMENT_TARGETED_CAPABILITY_ID},
+                            approved_source_bindings={TEMPORARY_ATTACHMENT_SOURCE_ID},
+                        ),
+                        evidence_assembler=self.evidence_ingress,
+                        admission_gate=EvidenceAdmissionGate(
+                            default_admission_policy(
+                                policy_snapshot_version=runtime_ref.policy_snapshot_version
+                            )
+                        ),
+                    )
+
+                self.attachment_targeted_primary = AttachmentTargetedPrimaryRuntime(
+                    runtime_data_profile_id="temporary-chat-attachment-store-v1",
+                    execution_compiler=self.temporary_attachment_targeted_plan_compiler,
+                    execution_evidence_factory=targeted_attachment_execution_evidence,
+                    analysis=AttachmentTargetedAnalysisCoordinator(
+                        strategy=AttachmentTargetedAnalysisStrategy(completion),
+                        verifier=ClaimVerifierV2(
+                            semantic_verifier=AttachmentSemanticEntailmentVerifier(completion)
+                        ),
+                    ),
+                )
+                attachment_primary_profiles[TEMPORARY_ATTACHMENT_TARGETED_GOAL] = (
+                    self.attachment_targeted_primary
+                )
+            self.attachment_primary_dispatcher = AttachmentPrimaryDispatcher(
+                attachment_primary_profiles
+            )
         self.document_rag_primary_runtime = None
         if settings.flags.document_rag_primary_v1:
             from app.application.analysis_passive_shadow import AnalysisPassiveShadow

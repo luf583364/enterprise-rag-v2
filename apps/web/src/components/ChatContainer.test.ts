@@ -26,12 +26,26 @@ describe("ChatContainer", () => {
     expect(source).toContain("navigatorEntries.value.length > 0");
   });
 
+  it("keeps the dense navigator narrow, proximity-revealed, and wheel-recoverable", () => {
+    expect(source).toContain("const NAVIGATOR_SNAP_RADIUS = 32;");
+    expect(source).toContain("const NAVIGATOR_AUTO_HIDE_THRESHOLD = 12;");
+    expect(source).toContain("const NAVIGATOR_REVEAL_MS = 1400;");
+    expect(source).toContain("function revealNavigatorFromWheel");
+    expect(source).toContain('@wheel.passive="revealNavigatorFromWheel"');
+    expect(source).toContain("'is-crowded': navigatorIsCrowded");
+    expect(source).toContain("'is-revealed': navigatorRevealed");
+    expect(source).toContain(".conversation-navigator.is-crowded:not(.is-revealed)");
+    expect(source).toContain("width: 22px;");
+    expect(source).toContain("opacity: 0;");
+  });
+
   it("snaps pointer previews to nearby conversation marks with a larger hit area", () => {
-    expect(source).toContain("const NAVIGATOR_SNAP_RADIUS = 24;");
     expect(source).toContain("function previewNearestNavigatorEntry");
     expect(source).toContain('@pointermove="previewNearestNavigatorEntry"');
+    expect(source).toContain("@pointerenter");
+    expect(source).toContain("@pointerleave");
     expect(source).toContain('@click.self="navigateToPreviewedMessage"');
-    expect(source).toContain("height: 24px;");
+    expect(source).toContain("height: 22px;");
     expect(source).toContain("conversation-navigator__mark.is-previewed");
     expect(source).not.toContain("background: rgba(47, 109, 85, 0.06)");
     expect(source).not.toContain("background: rgba(47, 109, 85, 0.1)");

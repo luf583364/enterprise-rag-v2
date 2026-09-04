@@ -25,9 +25,31 @@ interface CitationSourceGroup {
   items: CitationItem[];
 }
 
+const ROUTE_LABELS: Record<NonNullable<TraceState["route"]>["route"], string> = {
+  doc: "知识库检索",
+  db: "业务数据查询",
+  chat: "智能对话",
+  hybrid: "混合检索",
+  clarify: "需要澄清",
+};
+const SOURCE_TYPE_LABELS: Record<CitationItem["source_type"], string> = {
+  table_fact: "表格事实",
+  chunk: "文档片段",
+  db_row: "数据库记录",
+};
+
 const now = ref(Date.now());
 let timer: ReturnType<typeof setInterval> | null = null;
 const citations = computed<CitationItem[]>(() => props.latestAssistant?.citations ?? []);
+const routeLabel = computed(() => {
+  const disposition = props.trace.route?.flags?.route_plan_disposition;
+  if (disposition === "reject") return "请求已终止";
+  const route = props.trace.route?.route;
+  return route ? ROUTE_LABELS[route] : "";
+});
+const fixedE0Primary = computed(
+  () => props.trace.route?.flags?.fixed_e0_primary === true,
+);
 const hasTrace = computed(() =>
   Boolean(
     props.trace.requestId ||
@@ -179,39 +201,34 @@ const steps = computed(() => [
 const layerSteps = computed(() => {
   const [understanding, planning, execution, answer] = steps.value;
   const evidenceDone = citations.value.length > 0 || terminalSuccess.value;
-  const analysisDone = Boolean(
-    answer.done ||
-      props.latestAssistant?.content ||
-      props.latestAssistant?.answerView ||
-      terminalSuccess.value,
-  );
+  const analysisDone = Boolean(props.latestAssistant?.answerView || terminalSuccess.value);
   return [
     {
-      label: "Query Routing",
+      label: "查询路由",
       done: understanding.done && planning.done,
       failed: false,
       active: understanding.active || planning.active,
     },
     {
-      label: "Execution",
+      label: "执行处理",
       done: execution.done,
       failed: execution.failed,
       active: execution.active,
     },
     {
-      label: "Evidence",
+      label: "证据整理",
       done: evidenceDone,
       failed: false,
       active: panelIsStreaming.value && execution.done && !evidenceDone,
     },
     {
-      label: "Analysis",
+      label: "分析生成",
       done: analysisDone,
       failed: false,
       active: panelIsStreaming.value && evidenceDone && (answer.active || !analysisDone),
     },
     {
-      label: "Delivery",
+      label: "结果交付",
       done: terminalSuccess.value,
       failed: terminalFailure.value && execution.done,
       active: panelIsStreaming.value && analysisDone && !terminalSuccess.value,
@@ -222,10 +239,10 @@ const runningSeconds = computed(() => {
   if (!panelIsStreaming.value || !props.trace.startedAt) {
     return "";
   }
-  return `${Math.max(0, (now.value - props.trace.startedAt) / 1000).toFixed(1)}s`;
+  return `${Math.max(0, (now.value - props.trace.startedAt) / 1000).toFixed(1)} 秒`;
 });
 const finalLatency = computed(() =>
-  props.trace.latencyMs !== null ? `${(props.trace.latencyMs / 1000).toFixed(2)}s` : "",
+  props.trace.latencyMs !== null ? `${(props.trace.latencyMs / 1000).toFixed(2)} 秒` : "",
 );
 const processStatus = computed(() => {
   if (terminalFailure.value) {
@@ -243,10 +260,10 @@ const badCaseHint = computed(() => {
   const content = props.latestAssistant?.content ?? "";
   const looksLikeNoAnswer = /未在知识库中找到|未找到|暂无相关|没有找到|引用来源：无/.test(content);
   if (props.trace.error || props.latestAssistant?.status === "error") {
-    return "建议收入 Bad Case：执行错误，需要排查接口、数据库或检索链路。";
+    return "建议收入异常案例：执行错误，需要排查接口、数据库或检索链路。";
   }
   if (looksLikeNoAnswer && retrievalTotal.value > 0) {
-    return "建议收入 Bad Case：检索有召回，但答案仍未命中或证据未覆盖。";
+    return "建议收入异常案例：检索有召回，但答案仍未命中或证据未覆盖。";
   }
   if (looksLikeNoAnswer && props.latestAssistant?.status === "complete") {
     return "建议人工判断：可能是知识库缺口，也可能是召回失败。";
@@ -327,14 +344,16 @@ function sourceTitle(item: CitationItem): string {
   if (item.file_id) {
     return `文档 ${item.file_id.slice(0, 8)}...`;
   }
-  return item.source_type || item.citation_id;
+  return SOURCE_TYPE_LABELS[item.source_type] || item.citation_id;
 }
 
 function sourceMeta(item: CitationItem): string {
   const meta: string[] = [];
   if (item.page) meta.push(`第 ${item.page} 页`);
   if (item.source_span) meta.push(item.source_span);
-  if (item.score !== null && item.score !== undefined) meta.push(`score ${item.score.toFixed(2)}`);
+  if (item.score !== null && item.score !== undefined) {
+    meta.push(`相关度 ${item.score.toFixed(2)}`);
+  }
   return meta.join(" · ");
 }
 </script>
@@ -410,7 +429,11 @@ function sourceMeta(item: CitationItem): string {
           </div>
           <div v-if="trace.route">
             <dt>路由</dt>
-            <dd>{{ trace.route.route }}</dd>
+            <dd>{{ routeLabel }}</dd>
+          </div>
+          <div v-if="fixedE0Primary">
+            <dt>执行能力</dt>
+            <dd><span class="runtime-chip">固定知识问答 · E0 只读</span></dd>
           </div>
           <div v-if="retrievalSummary">
             <dt>召回状态</dt>
@@ -654,6 +677,20 @@ function sourceMeta(item: CitationItem): string {
   color: #292a25;
   font-size: 15px;
   font-weight: 750;
+}
+
+.runtime-chip {
+  display: inline-flex;
+  align-items: center;
+  min-height: 22px;
+  border: 1px solid #cfe4d8;
+  border-radius: 999px;
+  background: #eef7f1;
+  color: #2f7057;
+  padding: 0 8px;
+  font-size: 12px;
+  font-weight: 750;
+  line-height: 1;
 }
 
 .step-list {

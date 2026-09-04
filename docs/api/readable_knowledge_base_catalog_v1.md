@@ -17,6 +17,15 @@ The endpoint is guarded by `FF_V2_KNOWLEDGE_BASE_READ_VIEW` and requires:
 These conditions are intersected. Resource ownership, platform-management
 status, a KB name, and a client-supplied identifier do not create query scope.
 
+When `FF_V2_PLATFORM_MANAGER_ALL_PUBLISHED_KB_READ=true`, an actor that also
+has `system.platform.manage` receives a read-only **published catalog** rather
+than the ordinary grant projection. It still requires the same active session
+and formal knowledge read/query capabilities. The catalog contains only active
+`release_v1` knowledge bases with a valid ready Active Release, and it exposes
+no management controls. This exception is only for directory visibility:
+ordinary chat retrieval and every `ScopeGrant` continue to use the normal
+resource authorization boundary.
+
 ## Response
 
 The response schema is `readable-knowledge-base-catalog.v1`:
@@ -27,6 +36,7 @@ The response schema is `readable-knowledge-base-catalog.v1`:
   "authorization_revision": 7,
   "evaluated_at": "2026-08-29T09:00:00Z",
   "authorization_revalidate_at": null,
+  "catalog_visibility": "granted",
   "knowledge_bases": [
     {
       "kb_id": "quality-kb",
@@ -47,6 +57,11 @@ The response schema is `readable-knowledge-base-catalog.v1`:
 `grant_sources` is deliberately reduced to `department` or `direct_user`.
 Grant IDs, subject IDs, membership IDs, audit reasons, and internal policy data
 are not answer-facing fields.
+
+`catalog_visibility` is `granted` for the standard Query Grant projection or
+`platform_manager` for the enabled read-only platform-manager catalog. In the
+latter case `grant_sources` is always empty and must not be interpreted as an
+implicit query authorization.
 
 The catalog must not contain owners, collection names, raw file paths,
 candidate content versions, drafts, task history, inactive Releases, or any

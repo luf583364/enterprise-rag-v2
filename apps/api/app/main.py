@@ -11,6 +11,7 @@ from app.api.admin import router as admin_router
 from app.api.chat import router as chat_router
 from app.api.chat_attachments import router as chat_attachments_router
 from app.api.console import router as console_router
+from app.api.console import runtime_router as console_runtime_router
 from app.api.documents import router as documents_router
 from app.api.departments import router as departments_router
 from app.api.effective_access_explain import router as effective_access_explain_router
@@ -29,6 +30,7 @@ from app.api.resource_authorization import router as resource_authorization_rout
 from app.api.authorization_reviews import router as authorization_reviews_router
 from app.api.roles import router as roles_router
 from app.api.sessions import router as sessions_router
+from app.api.skill_catalog import router as skill_catalog_router
 from app.api.workspace_routing import router as workspace_routing_router
 from app.core.config import get_settings
 from app.core.logging import setup_logging
@@ -75,6 +77,8 @@ def create_app() -> FastAPI:
     app.include_router(reports_router)
     app.include_router(admin_router)
     app.include_router(console_router)
+    app.include_router(console_runtime_router)
+    app.include_router(skill_catalog_router)
     return app
 
 

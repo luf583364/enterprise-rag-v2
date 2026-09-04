@@ -123,16 +123,24 @@ class AnalysisInputV1(ContractModel):
             raise ValueError("Analysis ScopeGrant ref must match Evidence Bundle")
         if self.runtime_ref != bundle.runtime_ref:
             raise ValueError("Analysis runtime ref must match Evidence Bundle")
-        if self.directive.analysis_kind == "comparison":
+        if self.directive.analysis_kind in {"comparison", "document_analysis"}:
             requirement_subjects = {
                 subject_ref
                 for requirement in bundle.requirements
+                if (
+                    self.directive.analysis_kind != "document_analysis"
+                    or requirement.evidence_kind == "temporary_attachment"
+                )
                 for subject_ref in requirement.subject_refs
             }
-            if not set(self.directive.subject_refs) <= requirement_subjects:
-                raise ValueError(
-                    "comparison Analysis subjects must be declared by Evidence requirements"
+            subjects_are_covered = set(self.directive.subject_refs) <= requirement_subjects
+            if self.directive.analysis_kind == "document_analysis":
+                subjects_are_covered = (
+                    bool(requirement_subjects)
+                    and set(self.directive.subject_refs) == requirement_subjects
                 )
+            if not subjects_are_covered:
+                raise ValueError("Analysis subjects must be declared by Evidence requirements")
         if decision.outcome not in {"sufficient", "stop_with_limitations"}:
             raise ValueError(f"Evidence outcome {decision.outcome!r} cannot enter Analysis")
         expected_mode: AnalysisHandoffMode = (

@@ -9,7 +9,7 @@
 - 启动前端：`cd apps/web` 后 `npm run dev`（Vite 5173，`/api` 代理到 5100；5173 被占时会自动跳 5174）。
 - `<API_KEY>` = 根 `.env` 里 `API_KEY` 的值。管理接口都要 `X-API-Key: <API_KEY>`。〔工作树漂移〕当前前端有 `/login` 登录页，密钥存 sessionStorage（键 `v2_api_key`，仅本次会话）。
 - 查 SQLite 统一用：`apps/api/.venv/Scripts/python.exe -c "import sqlite3,json; con=sqlite3.connect('data/app.db'); print(json.dumps(con.execute('<SQL>').fetchall(), ensure_ascii=False, default=str))"`（在仓库根执行，替换 `<SQL>`）。
-- JSONL 观测文件在 `logs/query_log/`：`queries.jsonl` / `audit.jsonl` / `spans.jsonl`（仅 `FF_V2_OBSERVABILITY=true` 时写入；dev 当前为 true）。
+- JSONL 观测文件在 `logs/query_log/`：`queries.jsonl` / `audit.jsonl` / `spans.jsonl`（仅 `FF_V2_OBSERVABILITY=true` 时写入；dev 当前为 true）。附件主链失败时，`queries.jsonl.reason_codes` 同时记录外层失败码和安全的下层 Analysis/Verification 原因码；不得写入附件正文、路径、密钥或原始异常文本。
 
 ---
 

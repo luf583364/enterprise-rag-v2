@@ -25,6 +25,9 @@ class SourceRegistration(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     source_id: str
+    # The stable source_id remains the contract key.  This label is the
+    # administrator-facing name used by source-aware management screens.
+    display_name: str = ""
     source_type: Literal["knowledge", "analytics"]
     status: Literal["draft", "enabled", "disabled"]
     knowledge_base_ids: frozenset[str] = Field(default_factory=frozenset)
@@ -107,6 +110,16 @@ class AgentRunRegistry(BaseModel):
             ),
             None,
         )
+
+    def capability_ids_for(self, source_binding_id: str) -> frozenset[str] | None:
+        """Return one enabled source binding's server-owned capability set.
+
+        This is a read-only projection used by the fixed E0 plan compiler.  It
+        never selects a source or widens a request's authorized scope.
+        """
+
+        source = self.enabled_source(source_binding_id)
+        return source.capability_ids() if source is not None else None
 
     def entity_is_bound_to_source(self, entity_id: str, source_id: str) -> bool:
         return any(

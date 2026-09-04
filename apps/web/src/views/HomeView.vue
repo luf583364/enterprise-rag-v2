@@ -3,109 +3,193 @@ import { computed, onMounted, ref } from "vue";
 import { useRouter } from "vue-router";
 import {
   Activity,
-  BarChart3,
   BookOpen,
   ChevronRight,
   Clock3,
   Database,
   FileText,
-  Info,
   Layers3,
   MessageCircle,
   MessageSquare,
-  PackageCheck,
   SendHorizontal,
   ShieldAlert,
-  TriangleAlert,
 } from "@lucide/vue";
 
 import WorkspaceIdentityActions from "@/components/WorkspaceIdentityActions.vue";
+import {
+  listAccessibleKnowledgeBases,
+  type ReadableKnowledgeBase,
+} from "@/api/knowledgeBases";
 import { getOverview } from "@/modules/console/api";
 import type { OverviewPayload } from "@/modules/console/api/types";
 import { useAuthStore } from "@/stores/auth";
 import { useSessionsStore } from "@/stores/sessions";
+import { buildDialoguePersonalization } from "@/utils/dialoguePersonalization";
 
 const router = useRouter();
 const auth = useAuthStore();
 const sessions = useSessionsStore();
 const quickQuestion = ref("");
-const exampleQuestions = [
-  "上季度销售趋势如何？",
-  "各地区客户增长情况对比",
-  "近 7 天系统告警汇总",
-  "产品文档更新了哪些内容？",
-  "主要客户合同到期提醒",
-];
 
-// 系统概览 KPIs are driven by the real /api/admin/overview payload; the static
-// list below is the graceful fallback when the endpoint is unreachable (no API
-// key / not authorized), so the dashboard still renders.
+const canViewRuntime = computed(() => auth.hasCapability("system.runtime.read"));
+const canUseAnalytics = computed(() => auth.hasCapability("business.analytics.execute"));
+const canUseKnowledge = computed(
+  () =>
+    auth.hasCapability("knowledge.kb.read") && auth.hasCapability("knowledge.query.execute"),
+);
+const canManageKnowledge = computed(
+  () => auth.hasUsableApiKey && auth.hasCapability("knowledge.kb.manage"),
+);
+const dialogueGuide = computed(() =>
+  buildDialoguePersonalization({
+    departmentName: auth.user?.primary_department?.display_name,
+    canUseKnowledge: canUseKnowledge.value,
+    canUseAnalytics: canUseAnalytics.value,
+  }),
+);
+const exampleQuestions = computed(() => {
+  if (canUseKnowledge.value && canUseAnalytics.value) {
+    return [
+      "上季度销售趋势如何？",
+      "公司有哪些常用制度？",
+      "产品文档更新了哪些内容？",
+      "主要客户合同到期提醒",
+    ];
+  }
+  if (canUseAnalytics.value) {
+    return [
+      "上季度销售趋势如何？",
+      "各地区客户增长情况对比",
+      "近 7 天业务指标有什么变化？",
+      "主要客户合同到期提醒",
+    ];
+  }
+  if (canUseKnowledge.value) {
+    return [
+      "公司有哪些常用制度？",
+      "请总结已授权知识中的重点内容",
+      "查找与当前工作相关的流程说明",
+      "知识库中有哪些常见问题？",
+    ];
+  }
+  return ["如何申请开通知识查询权限？"];
+});
+
+// Runtime statistics and authorized knowledge are loaded from their respective
+// server-side authorization boundaries. The home page never substitutes one
+// data source for another when a caller lacks permission.
 const overview = ref<OverviewPayload | null>(null);
+const overviewLoading = ref(false);
+const overviewError = ref("");
+const accessibleKnowledgeBases = ref<ReadableKnowledgeBase[]>([]);
+const accessibleKnowledgeLoading = ref(false);
+const accessibleKnowledgeError = ref("");
+const accessibleKnowledgeUnavailableCount = ref(0);
+const accessibleKnowledgeCatalogVisibility = ref<"granted" | "platform_manager">("granted");
+const accessibleKnowledgeTitle = computed(() =>
+  accessibleKnowledgeCatalogVisibility.value === "platform_manager" ? "已发布知识库" : "已授权知识库",
+);
 
 onMounted(() => {
-  void loadOverview();
+  if (canViewRuntime.value) void loadOverview();
+  if (canUseKnowledge.value) void loadAccessibleKnowledgeBases();
 });
 
 async function loadOverview(): Promise<void> {
+  if (!canViewRuntime.value) return;
+  overviewLoading.value = true;
+  overviewError.value = "";
   try {
     overview.value = await getOverview();
-  } catch {
+  } catch (caught) {
     overview.value = null;
+    overviewError.value = caught instanceof Error ? caught.message : "运行统计暂时无法加载。";
+  } finally {
+    overviewLoading.value = false;
   }
 }
 
-const featureCards = computed(() =>
-  [
+async function loadAccessibleKnowledgeBases(): Promise<void> {
+  if (!canUseKnowledge.value) return;
+  accessibleKnowledgeLoading.value = true;
+  accessibleKnowledgeError.value = "";
+  try {
+    const catalog = await listAccessibleKnowledgeBases();
+    accessibleKnowledgeBases.value = catalog.knowledge_bases;
+    accessibleKnowledgeUnavailableCount.value = catalog.unavailable_count;
+    accessibleKnowledgeCatalogVisibility.value = catalog.catalog_visibility;
+  } catch (caught) {
+    accessibleKnowledgeBases.value = [];
+    accessibleKnowledgeUnavailableCount.value = 0;
+    accessibleKnowledgeCatalogVisibility.value = "granted";
+    accessibleKnowledgeError.value =
+      caught instanceof Error ? caught.message : "已授权知识库暂时无法加载。";
+  } finally {
+    accessibleKnowledgeLoading.value = false;
+  }
+}
+
+const featureCards = computed(() => {
+  const cards = [
     {
       title: "智能对话",
-      desc: "统一访问企业知识与经营数据\n自动选择合适的处理引擎",
+      desc: canUseKnowledge.value
+        ? canUseAnalytics.value
+          ? "问知识、查数据，系统自动选择处理方式"
+          : "从当前账号已授权的企业知识开始提问"
+        : canUseAnalytics.value
+          ? "查询获授权的经营数据并进行分析"
+          : "查看当前账号可用的工作能力",
       icon: MessageCircle,
       tone: "green",
       to: "/dialogue",
     },
-    {
+  ];
+
+  if (canManageKnowledge.value) {
+    cards.push({
       title: "知识库管理",
-      desc: "管理企业知识资产\n构建与维护知识库体系",
+      desc: "管理知识资产、文件与发布版本",
       icon: BookOpen,
       tone: "blue",
       to: "/knowledge",
-    },
-    {
-      title: "业务数据查询",
-      desc: "连接业务数据源\n进行多维查询与分析",
+    });
+  } else if (canUseKnowledge.value) {
+    cards.push({
+      title: "文件解读",
+      desc: "上传图片、PDF、Word 或 Excel 文档并提炼内容",
+      icon: FileText,
+      tone: "blue",
+      to: "/dialogue",
+    });
+  }
+
+  if (canUseAnalytics.value) {
+    cards.push({
+      title: "业务分析",
+      desc: "查询获授权的经营数据并生成分析",
       icon: Database,
       tone: "orange",
       to: "/dialogue",
-    },
-    {
+    });
+  }
+
+  if (canViewRuntime.value) {
+    cards.push({
       title: "运行观测",
-      desc: "监控系统运行状态\n追踪模型与检索表现",
+      desc: "查看系统运行、检索与审核状态",
       icon: Activity,
       tone: "purple",
       to: "/admin/overview",
-      requiredCapability: "system.runtime.read" as const,
-    },
-  ].filter(
-    (card) =>
-      !("requiredCapability" in card) ||
-      card.requiredCapability === undefined ||
-      auth.hasCapability(card.requiredCapability),
-  ),
-);
+    });
+  }
 
-const fallbackKpis = [
-  { label: "知识库数量", value: "—", delta: "", icon: Layers3, tone: "green" },
-  { label: "文件数", value: "—", delta: "", icon: FileText, tone: "blue" },
-  { label: "今日问答量", value: "—", delta: "", icon: MessageCircle, tone: "orange" },
-  { label: "平均响应时间", value: "—", delta: "", icon: Clock3, tone: "purple" },
-  { label: "待审核 Bad Case", value: "—", delta: "", icon: ShieldAlert, tone: "red" },
-];
+  return cards;
+});
 
 const kpis = computed(() => {
   const data = overview.value;
-  if (!data) {
-    return fallbackKpis;
-  }
+  if (!data) return [];
   const trend = data.trend;
   const today = trend[trend.length - 1];
   const prev = trend.length > 1 ? trend[trend.length - 2] : undefined;
@@ -194,57 +278,23 @@ const recentSessions = computed(() =>
 );
 
 const recentKbs = computed(() =>
-  (overview.value?.kbHealth ?? []).slice(0, 3).map((kb, index) => ({
+  accessibleKnowledgeBases.value.slice(0, 3).map((kb) => ({
     ...kb,
-    desc: `${kb.fileCount} 个文件 · ${kb.indexNote || "暂无索引说明"}`,
-    icon: index === 0 ? BookOpen : BarChart3,
-    tone:
-      kb.canQuery || ["ready", "partial_ready", "stale", "healthy"].includes(kb.status)
-        ? "green"
-        : ["indexing"].includes(kb.status)
-          ? "blue"
-          : "orange",
+    desc: `${kb.published_document_count} 个已发布文件 · ${
+      accessibleKnowledgeCatalogVisibility.value === "platform_manager"
+        ? "管理员全览"
+        : knowledgeGrantLabel(kb)
+    }`,
+    icon: BookOpen,
+    tone: "green",
   })),
 );
 
-const systemItems = computed(() => {
-  const data = overview.value;
-  if (!data) return [];
-
-  const healthyCount = data.kbHealth.filter(
-    (item) => item.canQuery || ["ready", "partial_ready", "stale", "healthy"].includes(item.status),
-  ).length;
-  const indexedCount = data.kbHealth.length;
-  const pendingCount = data.pendingBadCases.length;
-  const requestCount = data.trend.reduce((sum, item) => sum + item.requests, 0);
-  const healthTone = healthyCount === indexedCount ? "green" : indexedCount ? "orange" : "blue";
-
-  return [
-    {
-      title: "知识库索引状态",
-      desc: indexedCount
-        ? `${healthyCount}/${indexedCount} 个知识库索引健康`
-        : "当前没有可展示的知识库索引",
-      value: indexedCount ? `${healthyCount}/${indexedCount}` : "—",
-      tone: healthTone,
-      icon: healthyCount === indexedCount && indexedCount ? PackageCheck : Info,
-    },
-    {
-      title: "待处理 Bad Case",
-      desc: pendingCount ? "需要人工复核后才能进入优化闭环" : "当前没有待处理的 Bad Case",
-      value: `${pendingCount} 条`,
-      tone: pendingCount ? "orange" : "green",
-      icon: pendingCount ? TriangleAlert : PackageCheck,
-    },
-    {
-      title: "近 7 日请求",
-      desc: "基于已记录的运行 Trace 统计",
-      value: `${requestCount} 次`,
-      tone: "blue",
-      icon: Activity,
-    },
-  ];
-});
+function knowledgeGrantLabel(kb: ReadableKnowledgeBase): string {
+  if (kb.grant_sources.includes("direct_user")) return "管理员直接授权";
+  if (kb.grant_sources.includes("department")) return "部门授权";
+  return "资源授权";
+}
 
 function formatSessionTime(value: string): string {
   const date = new Date(value);
@@ -296,7 +346,7 @@ function openDialogue(question = quickQuestion.value): void {
         <section class="welcome-block">
           <span class="welcome-kicker">DHE 企业智能工作台</span>
           <h1>您好，{{ displayName }} <span aria-hidden="true">👋</span></h1>
-          <p>欢迎使用企业智能知识助手，基于企业知识与大模型能力，助力高效问答与经营分析。</p>
+          <p>{{ dialogueGuide.subtitle }}</p>
         </section>
 
         <form class="ask-panel" aria-label="快速提问" @submit.prevent="openDialogue()">
@@ -305,15 +355,16 @@ function openDialogue(question = quickQuestion.value): void {
             <textarea
               v-model="quickQuestion"
               rows="1"
-              placeholder="输入问题后将在智能对话中处理，例如：查询上季度销售趋势"
+              :placeholder="dialogueGuide.placeholder"
               aria-label="输入问题"
               @keydown.enter.exact.prevent="openDialogue()"
             />
           </label>
           <div class="ask-footer">
             <div class="ask-status">
-              <span v-if="overview">统计数据来自当前登录账号可访问的运行记录。</span>
-              <span v-else>运行统计暂不可用；仍可进入智能对话发起问题。</span>
+              <span v-if="canViewRuntime && overview">统计数据来自当前登录账号可访问的运行记录。</span>
+              <span v-else-if="canViewRuntime">运行统计暂不可用；仍可进入智能对话发起问题。</span>
+              <span v-else>{{ dialogueGuide.scopeNote }}</span>
             </div>
             <button class="send-btn" type="submit">
               <SendHorizontal :size="15" />
@@ -334,30 +385,36 @@ function openDialogue(question = quickQuestion.value): void {
         </form>
       </section>
 
-      <section class="feature-grid" aria-label="核心功能">
-        <button
-          v-for="card in featureCards"
-          :key="card.title"
-          class="feature-card"
-          :class="`tone-${card.tone}`"
-          type="button"
-          @click="navigateTo(card.to)"
-        >
-          <span class="feature-icon"><component :is="card.icon" :size="34" /></span>
-          <span class="feature-copy">
-            <strong>{{ card.title }}</strong>
-            <span>{{ card.desc }}</span>
-          </span>
-          <span class="card-arrow"><ChevronRight :size="20" /></span>
-        </button>
+      <section class="feature-section" aria-labelledby="feature-section-title">
+        <div class="section-head feature-head">
+          <h2 id="feature-section-title">常用入口</h2>
+          <span class="section-note">按当前账号权限显示</span>
+        </div>
+        <div class="feature-grid">
+          <button
+            v-for="card in featureCards"
+            :key="card.title"
+            class="feature-card"
+            :class="`tone-${card.tone}`"
+            type="button"
+            @click="navigateTo(card.to)"
+          >
+            <span class="feature-icon"><component :is="card.icon" :size="28" /></span>
+            <span class="feature-copy">
+              <strong>{{ card.title }}</strong>
+              <span>{{ card.desc }}</span>
+            </span>
+            <span class="card-arrow" aria-hidden="true"><ChevronRight :size="17" /></span>
+          </button>
+        </div>
       </section>
 
-      <section class="system-card">
+      <section v-if="canViewRuntime" class="system-card" aria-labelledby="system-overview-title">
         <div class="section-head">
-          <h2>系统概览</h2>
+          <h2 id="system-overview-title">系统概览</h2>
           <span class="section-note">近 7 日运行记录</span>
         </div>
-        <div class="kpi-grid">
+        <div v-if="overview" class="kpi-grid">
           <article
             v-for="item in kpis"
             :key="item.label"
@@ -372,13 +429,17 @@ function openDialogue(question = quickQuestion.value): void {
             </div>
           </article>
         </div>
+        <div v-else class="overview-state" :class="{ 'is-error': overviewError }" aria-live="polite">
+          <span>{{ overviewLoading ? "正在读取运行统计…" : overviewError || "运行统计暂不可用。" }}</span>
+          <button v-if="!overviewLoading" type="button" @click="loadOverview">重新加载</button>
+        </div>
       </section>
 
       <section
         class="bottom-grid"
-        :class="{ 'two-column': !auth.hasCapability('system.runtime.read') }"
+        :class="{ 'single-column': !canUseKnowledge }"
       >
-        <article class="list-card">
+        <article class="list-card recent-card">
           <div class="section-head compact">
             <h2>最近会话</h2>
             <button class="text-link" type="button" @click="navigateTo('/dialogue')">
@@ -402,14 +463,11 @@ function openDialogue(question = quickQuestion.value): void {
             </button>
           </div>
           <p v-else class="empty-list">还没有可展示的真实会话记录。</p>
-          <button class="card-bottom-link" type="button" @click="navigateTo('/dialogue')">
-            查看全部会话 <ChevronRight :size="15" />
-          </button>
         </article>
 
-        <article class="list-card">
+        <article v-if="canUseKnowledge" class="list-card knowledge-card">
           <div class="section-head compact">
-            <h2>已接入知识库</h2>
+            <h2>{{ accessibleKnowledgeTitle }}</h2>
             <button class="text-link arrow-link" type="button" @click="navigateTo('/knowledge')">
               查看更多 <ChevronRight :size="13" />
             </button>
@@ -429,40 +487,20 @@ function openDialogue(question = quickQuestion.value): void {
               </span>
             </button>
           </div>
-          <p v-else class="empty-list">暂无可展示的知识库运行数据。</p>
-          <button class="card-bottom-link" type="button" @click="navigateTo('/knowledge')">
-            查看全部知识库 <ChevronRight :size="15" />
-          </button>
-        </article>
-
-        <article
-          v-if="auth.hasCapability('system.runtime.read')"
-          class="list-card status-card"
-        >
-          <div class="section-head compact">
-            <h2>系统状态 / 待处理事项</h2>
-            <button class="text-link" type="button" @click="navigateTo('/admin/overview')">
-              查看全部
+          <p v-else-if="accessibleKnowledgeLoading" class="empty-list" aria-live="polite">
+            正在读取当前账号的授权知识库…
+          </p>
+          <div v-else class="empty-list knowledge-empty" :class="{ 'is-error': accessibleKnowledgeError }">
+            <strong>{{ accessibleKnowledgeError ? "授权知识库加载失败" : "当前没有可访问的知识库" }}</strong>
+            <span v-if="accessibleKnowledgeError">不会回退到全量知识库或示例数据，请稍后重试。</span>
+            <span v-else-if="accessibleKnowledgeUnavailableCount">
+              有 {{ accessibleKnowledgeUnavailableCount }} 个已授权知识库尚未发布或暂不可用。
+            </span>
+            <span v-else>如需访问企业知识，请联系管理员配置资源授权。</span>
+            <button v-if="accessibleKnowledgeError" type="button" @click="loadAccessibleKnowledgeBases">
+              重新加载
             </button>
           </div>
-          <div v-if="systemItems.length" class="status-stack">
-            <button
-              v-for="item in systemItems"
-              :key="item.title"
-              class="status-row"
-              type="button"
-              @click="navigateTo('/admin/overview')"
-            >
-              <span class="status-icon" :class="`tone-${item.tone}`"><component :is="item.icon" :size="20" /></span>
-              <span class="row-copy">
-                <strong>{{ item.title }}</strong>
-                <small>{{ item.desc }}</small>
-              </span>
-              <span class="status-value" :class="`tone-${item.tone}`">{{ item.value }}</span>
-              <ChevronRight class="muted-chevron" :size="16" />
-            </button>
-          </div>
-          <p v-else class="empty-list">运行状态暂不可用，请检查后端服务和登录权限。</p>
         </article>
       </section>
     </div>
@@ -695,10 +733,10 @@ function openDialogue(question = quickQuestion.value): void {
   z-index: 1;
   box-sizing: border-box;
   width: 100%;
-  max-width: var(--workspace-content-max, 1440px);
+  max-width: var(--workspace-wide, 1680px);
   display: grid;
   grid-template-rows: auto;
-  gap: 16px;
+  gap: var(--workspace-gap-lg, 20px);
   margin: 0 auto;
   padding: clamp(18px, 1.7vw, 28px) var(--workspace-pad-x) 48px;
 }
@@ -872,9 +910,19 @@ function openDialogue(question = quickQuestion.value): void {
   outline: none;
 }
 
+.feature-section {
+  display: grid;
+  gap: 8px;
+}
+
+.feature-head {
+  margin-bottom: 0;
+  padding: 0 2px;
+}
+
 .feature-grid {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
   gap: 12px;
   margin-bottom: 0;
 }
@@ -882,11 +930,12 @@ function openDialogue(question = quickQuestion.value): void {
 .feature-card {
   position: relative;
   display: grid;
-  grid-template-columns: 38px 1fr;
-  gap: 12px;
-  min-height: 98px;
-  border-radius: 7px;
-  padding: 14px 36px 14px 14px;
+  grid-template-columns: 34px 1fr;
+  align-items: center;
+  gap: 11px;
+  min-height: 80px;
+  border-radius: 8px;
+  padding: 11px 34px 11px 13px;
   text-align: left;
   overflow: hidden;
   transition:
@@ -929,8 +978,8 @@ function openDialogue(question = quickQuestion.value): void {
 .feature-icon {
   display: grid;
   place-items: center;
-  width: 36px;
-  height: 36px;
+  width: 32px;
+  height: 32px;
   border-radius: 8px;
   transition:
     transform 0.2s ease,
@@ -947,47 +996,49 @@ function openDialogue(question = quickQuestion.value): void {
 .feature-copy {
   display: grid;
   align-content: center;
-  gap: 5px;
+  gap: 3px;
   min-width: 0;
 }
 
 .feature-copy strong {
   color: var(--dashboard-text-primary);
-  font-size: 16px;
+  font-size: 15px;
   font-weight: 800;
   line-height: 1.35;
 }
 
 .feature-copy span {
-  white-space: pre-line;
   color: var(--dashboard-text-secondary);
   font-size: 12px;
-  line-height: 1.58;
+  line-height: 1.45;
 }
 
 .card-arrow {
   position: absolute;
-  right: 12px;
-  bottom: 12px;
+  top: 50%;
+  right: 11px;
   display: grid;
   place-items: center;
-  width: 24px;
-  height: 24px;
-  border: 1px solid #d6d9d3;
+  width: 22px;
+  height: 22px;
+  border: 0;
   border-radius: 9999px;
   color: #6e736d;
-  background: #fffefa;
+  background: transparent;
+  opacity: 0;
+  transform: translate(-3px, -50%);
   transition:
     transform 0.2s ease,
     border-color 0.2s ease,
     color 0.2s ease,
-    background-color 0.2s ease;
+    background-color 0.2s ease,
+    opacity 0.16s ease;
 }
 
 .feature-card:hover .card-arrow,
 .feature-card:focus-visible .card-arrow {
-  transform: translateX(5px);
-  border-color: rgba(47, 109, 85, 0.34);
+  opacity: 1;
+  transform: translate(0, -50%);
   background: var(--dashboard-primary);
   color: #fff;
 }
@@ -1028,12 +1079,14 @@ function openDialogue(question = quickQuestion.value): void {
 
 .system-card {
   border-radius: 7px;
-  padding: 12px 16px;
+  padding: 12px 0 0;
   margin-bottom: 0;
+  overflow: hidden;
 }
 
 .system-card .section-head {
-  margin-bottom: 5px;
+  margin-bottom: 10px;
+  padding: 0 16px;
 }
 
 .section-head {
@@ -1070,7 +1123,7 @@ function openDialogue(question = quickQuestion.value): void {
 .kpi-grid {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 15px;
+  border-top: 1px solid var(--dashboard-border);
 }
 
 .kpi-card {
@@ -1078,42 +1131,25 @@ function openDialogue(question = quickQuestion.value): void {
   align-items: center;
   gap: 12px;
   min-height: 0;
-  height: 84px;
-  border: 1px solid var(--dashboard-border-strong);
-  border-radius: 7px;
-  background: var(--dashboard-surface);
-  padding: 10px 16px;
-  transition:
-    transform 0.2s ease,
-    box-shadow 0.2s ease,
-    border-color 0.2s ease,
-    background 0.2s ease;
+  height: 74px;
+  border: 0;
+  border-right: 1px solid var(--dashboard-border);
+  border-radius: 0;
+  background: transparent;
+  padding: 10px 15px;
 }
 
-.kpi-card:hover,
-.kpi-card:focus-within {
-  transform: translateY(-2px);
-  border-color: rgba(47, 118, 109, 0.28);
-  background: #fffefa;
-  box-shadow: 0 9px 20px rgba(36, 35, 31, 0.07);
+.kpi-card:last-child {
+  border-right: 0;
 }
 
 .kpi-icon {
   display: grid;
   flex: none;
   place-items: center;
-  width: 36px;
-  height: 36px;
-  border-radius: 10px;
-  transition:
-    transform 0.2s ease,
-    box-shadow 0.2s ease;
-}
-
-.kpi-card:hover .kpi-icon,
-.kpi-card:focus-within .kpi-icon {
-  transform: translateY(-1px);
-  box-shadow: 0 5px 12px rgba(36, 35, 31, 0.07);
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
 }
 
 .kpi-card div {
@@ -1128,7 +1164,7 @@ function openDialogue(question = quickQuestion.value): void {
 
 .kpi-card strong {
   color: var(--dashboard-text-primary);
-  font-size: 22px;
+  font-size: 20px;
   line-height: 1.15;
   font-weight: 800;
 }
@@ -1152,19 +1188,60 @@ function openDialogue(question = quickQuestion.value): void {
   color: var(--dashboard-danger);
 }
 
-.bottom-grid {
-  display: grid;
-  grid-template-columns: 1.04fr 0.98fr 1.18fr;
-  gap: 18px;
-  align-items: start;
+.overview-state {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 64px;
+  border-top: 1px solid var(--dashboard-border);
+  padding: 12px 16px;
+  color: var(--dashboard-text-secondary);
+  font-size: 13px;
 }
 
-.bottom-grid.two-column {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+.overview-state.is-error {
+  color: var(--dashboard-danger);
+}
+
+.overview-state button,
+.knowledge-empty button {
+  flex: none;
+  border: 1px solid var(--dashboard-border-strong);
+  border-radius: 7px;
+  background: #fffefa;
+  padding: 6px 10px;
+  color: var(--dashboard-primary);
+  cursor: pointer;
+  font-size: 12px;
+}
+
+.bottom-grid {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: var(--workspace-gap-lg, 20px);
+  align-items: stretch;
+}
+
+.bottom-grid > .recent-card {
+  grid-column: span 6;
+}
+
+.bottom-grid > .knowledge-card {
+  grid-column: span 6;
+}
+
+.bottom-grid.single-column {
+  grid-template-columns: 1fr;
+}
+
+.bottom-grid.single-column > .list-card {
+  grid-column: 1 / -1;
 }
 
 .list-card {
-  min-height: 0;
+  min-height: clamp(172px, 12vw, 210px);
+  height: 100%;
   border-radius: 7px;
   overflow: hidden;
 }
@@ -1183,11 +1260,11 @@ function openDialogue(question = quickQuestion.value): void {
   border: 0;
   background: transparent;
   color: var(--dashboard-text-secondary);
+  cursor: pointer;
   font-size: 13px;
 }
 
-.list-stack,
-.status-stack {
+.list-stack {
   display: grid;
 }
 
@@ -1204,8 +1281,27 @@ function openDialogue(question = quickQuestion.value): void {
   line-height: 1.6;
 }
 
-.list-row,
-.status-row {
+.knowledge-empty {
+  display: grid;
+  align-content: center;
+  justify-items: start;
+  gap: 6px;
+}
+
+.knowledge-empty strong {
+  color: var(--dashboard-text-primary);
+  font-size: 13px;
+}
+
+.knowledge-empty.is-error strong {
+  color: var(--dashboard-danger);
+}
+
+.knowledge-empty button {
+  margin-top: 4px;
+}
+
+.list-row {
   display: grid;
   width: 100%;
   border: 0;
@@ -1225,8 +1321,7 @@ function openDialogue(question = quickQuestion.value): void {
   grid-template-columns: 32px 1fr;
 }
 
-.row-icon,
-.status-icon {
+.row-icon {
   display: grid;
   place-items: center;
   width: 25px;
@@ -1234,20 +1329,17 @@ function openDialogue(question = quickQuestion.value): void {
   border-radius: 8px;
 }
 
-.row-icon.tone-green,
-.status-icon.tone-green {
+.row-icon.tone-green {
   background: #e3f1eb;
   color: var(--dashboard-primary);
 }
 
-.row-icon.tone-blue,
-.status-icon.tone-blue {
+.row-icon.tone-blue {
   background: #e9eef8;
   color: var(--dashboard-info);
 }
 
-.row-icon.tone-orange,
-.status-icon.tone-orange {
+.row-icon.tone-orange {
   background: #fbecdc;
   color: var(--dashboard-warning);
 }
@@ -1276,57 +1368,6 @@ function openDialogue(question = quickQuestion.value): void {
 .list-row time {
   color: var(--dashboard-text-secondary);
   font-size: 12px;
-}
-
-.card-bottom-link {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  width: 100%;
-  height: 38px;
-  border: 0;
-  background: transparent;
-  color: var(--dashboard-text-secondary);
-  font-size: 13px;
-}
-
-.status-stack {
-  padding: 1px 0 0;
-}
-
-.status-row {
-  grid-template-columns: 34px 1fr auto 18px;
-  align-items: center;
-  gap: 10px;
-  min-height: 52px;
-  border-bottom: 1px solid var(--dashboard-border);
-  padding: 0 18px;
-}
-
-.status-row:last-child {
-  border-bottom: 0;
-}
-
-.status-value {
-  font-size: 13px;
-  font-weight: 750;
-}
-
-.status-value.tone-green {
-  color: var(--dashboard-primary);
-}
-
-.status-value.tone-orange {
-  color: var(--dashboard-warning);
-}
-
-.status-value.tone-blue {
-  color: var(--dashboard-info);
-}
-
-.muted-chevron {
-  color: #9ba09a;
 }
 
 @keyframes home-ambient-drift {
@@ -1389,13 +1430,27 @@ function openDialogue(question = quickQuestion.value): void {
     padding: 28px 28px 40px;
   }
 
-  .feature-grid,
   .kpi-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
+  .kpi-card {
+    border-bottom: 1px solid var(--dashboard-border);
+  }
+
+  .kpi-card:nth-child(2n) {
+    border-right: 0;
+  }
+}
+
+@media (max-width: 1180px) {
   .bottom-grid {
     grid-template-columns: 1fr;
+  }
+
+  .bottom-grid > .recent-card,
+  .bottom-grid > .knowledge-card {
+    grid-column: 1 / -1;
   }
 }
 
@@ -1406,7 +1461,8 @@ function openDialogue(question = quickQuestion.value): void {
   }
 
   .home-content {
-    width: calc(100vw - 64px - 32px);
+    width: 100%;
+    padding: 22px 20px 36px;
   }
 
   .ask-footer {
@@ -1417,6 +1473,10 @@ function openDialogue(question = quickQuestion.value): void {
   .feature-grid,
   .kpi-grid {
     grid-template-columns: 1fr;
+  }
+
+  .kpi-card {
+    border-right: 0;
   }
 
   .home-contour {

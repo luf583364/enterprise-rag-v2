@@ -282,7 +282,7 @@ async function waitForArtifact(
 .block-stack {
   display: grid;
   min-width: 0;
-  gap: 14px;
+  gap: 0;
 }
 
 .report-action-status {

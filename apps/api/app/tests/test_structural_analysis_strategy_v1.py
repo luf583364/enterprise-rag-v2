@@ -1,9 +1,25 @@
 from app.application.structural_analysis_strategy import StructuralAnalysisStrategy
 from app.tests._analysis_v2_fixtures import (
+    attachment_input,
     comparison_input,
     metric_envelope,
     requirement,
 )
+
+
+def test_attachment_chunk_becomes_an_exact_excerpt_candidate() -> None:
+    analysis_input = attachment_input()
+    evidence_item = analysis_input.evidence.items[0]
+
+    candidates = StructuralAnalysisStrategy().propose(analysis_input)
+
+    assert candidates.outcome == "ready"
+    assert len(candidates.claims) == 1
+    claim = candidates.claims[0]
+    assert claim.text == evidence_item.candidate.content.text
+    assert claim.evidence_ids == (evidence_item.evidence_id,)
+    assert claim.verification_mode == "exact_excerpt"
+    assert claim.scope.subject_refs == ("att_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",)
 
 
 def test_comparison_builds_every_requested_subject_dimension_cell() -> None:

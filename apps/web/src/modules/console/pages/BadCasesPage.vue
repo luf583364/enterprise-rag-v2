@@ -13,6 +13,7 @@ import {
 } from "@/modules/console/api";
 import type { BadCandidate, PageState } from "@/modules/console/api/types";
 import ConsolePageHeader from "@/modules/console/components/ConsolePageHeader.vue";
+import ConsoleRefreshButton from "@/modules/console/components/ConsoleRefreshButton.vue";
 import StatusBadge from "@/modules/console/components/StatusBadge.vue";
 import { formatDateTime24 } from "@/utils/dateTime";
 
@@ -577,7 +578,7 @@ function inferRootCause(record: BadCaseRecord): string {
     >
       <template #actions>
         <StatusBadge tone="info">离线飞轮</StatusBadge>
-        <button type="button" class="ghost" @click="loadPage">刷新</button>
+        <ConsoleRefreshButton :loading="pageState === 'loading'" @refresh="loadPage" />
       </template>
     </ConsolePageHeader>
 

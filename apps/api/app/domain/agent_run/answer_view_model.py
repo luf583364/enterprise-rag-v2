@@ -31,7 +31,13 @@ class CitationItemV2(ContractModel):
     schema_version: Literal[CITATION_ITEM_V2] = CITATION_ITEM_V2
     citation_id: ContractId
     evidence_id: ContractId
-    source_type: Literal["table_fact", "chunk", "db_row", "analytics_snapshot"]
+    source_type: Literal[
+        "table_fact",
+        "chunk",
+        "db_row",
+        "analytics_snapshot",
+        "temporary_attachment",
+    ]
     file_id: ContractId | None = None
     file_name: NonEmptyStr | None = None
     page: int | None = Field(default=None, ge=1)
@@ -46,6 +52,12 @@ class CitationItemV2(ContractModel):
         if value is not None and not isfinite(value):
             raise ValueError("Citation score must be finite")
         return value
+
+    @model_validator(mode="after")
+    def _temporary_attachment_has_locator(self) -> "CitationItemV2":
+        if self.source_type == "temporary_attachment" and self.file_id is None:
+            raise ValueError("temporary attachment Citation requires file_id locator")
+        return self
 
 
 class FindingItemV1(ContractModel):

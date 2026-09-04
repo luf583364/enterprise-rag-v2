@@ -9,6 +9,12 @@ from pydantic import BaseModel, ConfigDict, Field
 from app.domain.agent_run.models import ContextPacket
 from app.domain.agent_run.resolver import ResolvedUnderstanding
 from app.domain.db.slots import extract_slots
+from app.domain.context.temporary_attachment_scope import (
+    TEMPORARY_ATTACHMENT_FULL_TEXT_CAPABILITY_ID,
+    TEMPORARY_ATTACHMENT_FULL_TEXT_GOAL,
+    TEMPORARY_ATTACHMENT_TARGETED_CAPABILITY_ID,
+    TEMPORARY_ATTACHMENT_TARGETED_GOAL,
+)
 
 
 # Authorization capabilities are policy concepts, not execution tool IDs. This
@@ -16,6 +22,12 @@ from app.domain.db.slots import extract_slots
 # from authorization and execution implementation choices.
 GOAL_CAPABILITY_REQUIREMENTS: dict[str, frozenset[str]] = {
     "knowledge.question_answer": frozenset({"knowledge_search"}),
+    TEMPORARY_ATTACHMENT_FULL_TEXT_GOAL: frozenset(
+        {TEMPORARY_ATTACHMENT_FULL_TEXT_CAPABILITY_ID}
+    ),
+    TEMPORARY_ATTACHMENT_TARGETED_GOAL: frozenset(
+        {TEMPORARY_ATTACHMENT_TARGETED_CAPABILITY_ID}
+    ),
     "business.order.lookup": frozenset({"business_lookup"}),
     "business.descriptive_analysis": frozenset({"descriptive_analytics"}),
     "business.comparison": frozenset({"descriptive_analytics"}),

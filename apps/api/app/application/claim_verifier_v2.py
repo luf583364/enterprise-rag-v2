@@ -33,6 +33,8 @@ from app.domain.agent_run.claims import (
 from app.domain.agent_run.evidence import GovernedEvidenceItem
 from app.domain.agent_run.execution_result import ArtifactRef
 from app.domain.evidence.candidates import (
+    AttachmentChunkSupportContentV1,
+    AttachmentRetrievedChunkSupportContentV1,
     BusinessRecordContent,
     DocumentSupportContent,
     MetricObservationContent,
@@ -84,12 +86,16 @@ class ClaimVerifierV2:
             *calculation_rejections,
         ]
         pending_interpretations: list[CandidateClaimV1] = []
+        pending_semantic_claims: list[CandidateClaimV1] = []
         matrix_by_id = {matrix.matrix_id: matrix for matrix in matrices}
         calculation_ids = {item.calculation_id for item in calculations}
 
         for claim in candidates.claims:
             if claim.verification_mode == "premise_bound_interpretation":
                 pending_interpretations.append(claim)
+                continue
+            if claim.verification_mode == "semantic_entailment" and claim.premise_claim_ids:
+                pending_semantic_claims.append(claim)
                 continue
             accepted, reason_code, refs = self._verify_claim(
                 claim,
@@ -110,6 +116,38 @@ class ClaimVerifierV2:
                 rejected.append(_rejection(claim, reason_code))
 
         verified_by_id = {claim.claim_id: claim for claim in verified}
+        while pending_semantic_claims:
+            deferred: list[CandidateClaimV1] = []
+            progress = False
+            for claim in pending_semantic_claims:
+                if not set(claim.premise_claim_ids) <= set(verified_by_id):
+                    deferred.append(claim)
+                    continue
+                accepted, reason_code, refs = self._verify_claim(
+                    claim,
+                    evidence,
+                    analysis_input.evidence,
+                    matrix_by_id=matrix_by_id,
+                    calculation_ids=calculation_ids,
+                )
+                if accepted:
+                    verified_claim = _verified_claim(
+                        claim,
+                        refs,
+                        reason_code=reason_code,
+                    )
+                    verified.append(verified_claim)
+                    verified_by_id[verified_claim.claim_id] = verified_claim
+                else:
+                    rejected.append(_rejection(claim, reason_code))
+                progress = True
+            if not progress:
+                rejected.extend(
+                    _rejection(claim, "ANALYSIS_PREMISE_NOT_VERIFIED") for claim in deferred
+                )
+                break
+            pending_semantic_claims = deferred
+
         for claim in pending_interpretations:
             premises = tuple(
                 verified_by_id[premise_id]
@@ -256,12 +294,18 @@ class ClaimVerifierV2:
             if self._semantic_verifier is None:
                 return False, "ANALYSIS_SEMANTIC_VERIFIER_UNAVAILABLE", ()
             decision = self._semantic_verifier.verify(claim, bundle)
+            if decision.outcome == "supported" and not decision.evidence_ids:
+                return False, "ANALYSIS_SEMANTIC_VERIFIER_EMPTY_SUPPORT", ()
             if not set(decision.evidence_ids) <= set(claim.evidence_ids):
                 return False, "ANALYSIS_SEMANTIC_VERIFIER_SCOPE_MISMATCH", ()
+            approved_refs = tuple(
+                _evidence_ref(evidence[evidence_id])
+                for evidence_id in sorted(decision.evidence_ids)
+            )
             return (
                 decision.outcome == "supported",
                 decision.reason_code,
-                refs if decision.outcome == "supported" else (),
+                approved_refs if decision.outcome == "supported" else (),
             )
         return False, "ANALYSIS_VERIFICATION_MODE_UNSUPPORTED", ()
 
@@ -463,13 +507,34 @@ def _exact_excerpt_supported(
 ) -> bool:
     return (
         _scope_matches(claim, item)
-        and isinstance(item.candidate.content, DocumentSupportContent)
+        and isinstance(
+            item.candidate.content,
+            (
+                DocumentSupportContent,
+                AttachmentChunkSupportContentV1,
+                AttachmentRetrievedChunkSupportContentV1,
+            ),
+        )
         and claim.text in item.candidate.content.text
     )
 
 
 def _scope_matches(claim: CandidateClaimV1, item: GovernedEvidenceItem) -> bool:
     candidate = item.candidate
+    if isinstance(candidate.content, AttachmentRetrievedChunkSupportContentV1):
+        # A targeted candidate retains the complete requested universe in its
+        # requirement binding, while one claim may truthfully concern only the
+        # attachment that supplied its cited hit.  Full-text attachment
+        # candidates keep the original exact-universe comparison below.
+        return (
+            candidate.content.attachment_ref in claim.scope.subject_refs
+            and set(claim.scope.subject_refs)
+            <= set(candidate.content.retrieval_scope_attachment_refs)
+            and claim.scope.entity_refs == candidate.entity_refs
+            and claim.scope.period_start == candidate.temporal_scope.period_start
+            and claim.scope.period_end == candidate.temporal_scope.period_end
+            and claim.scope.data_as_of == candidate.freshness.data_as_of
+        )
     return (
         claim.scope.subject_refs == candidate.subject_refs
         and claim.scope.entity_refs == candidate.entity_refs

@@ -14,4 +14,31 @@ describe("DialogueComposer focus treatment", () => {
     expect(source).toContain("textarea:focus-visible");
     expect(source).toContain("box-shadow: none");
   });
+
+  it("keeps selected attachments at a compact content width", () => {
+    const source = readFileSync(
+      fileURLToPath(new URL("./DialogueComposer.vue", import.meta.url)),
+      "utf8",
+    );
+
+    expect(source).toContain("display: flex");
+    expect(source).toContain("flex-wrap: wrap");
+    expect(source).toContain("flex: 0 1 220px");
+    expect(source).toContain("width: min(220px, 100%)");
+    expect(source).toContain("removeAttachment");
+    expect(source).toContain("attachment.status === 'ready'");
+    expect(source).toContain("图片、PDF、Word、Excel 或文本");
+  });
+
+  it("asks for conclusion-first report formatting without decorative quote marks", () => {
+    const source = readFileSync(
+      fileURLToPath(new URL("./DialogueComposer.vue", import.meta.url)),
+      "utf8",
+    );
+
+    expect(source).toContain("请先给出结论");
+    expect(source).toContain("文件概览、核心发现和行动建议");
+    expect(source).not.toContain("`“${attachment.name}”`");
+    expect(source).not.toContain("【文件概述】");
+  });
 });

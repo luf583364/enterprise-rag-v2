@@ -48,9 +48,9 @@ class SelectionAwareRoutingPolicy:
 
     Order, waybill and explicitly phrased driver identifiers are governed,
     deterministic business signals. Product grades/model numbers are ambiguous
-    across documents and databases, so they do not override an explicit
-    knowledge selection. With ``workspace_preference=auto`` and no selected
-    knowledge resource, semantic understanding remains authoritative.
+    across documents and databases, so an explicit knowledge workspace takes
+    precedence for them. With ``workspace_preference=auto`` and no selected
+    knowledge resource, a brand lookup remains a deterministic business signal.
     """
 
     def decide(
@@ -62,20 +62,6 @@ class SelectionAwareRoutingPolicy:
         if packet.query_plan.action == "memory_read":
             return RoutingPreferenceDecision(constraint="semantic")
 
-        slots = extract_slots(packet.effective_query)
-        protected_identifier = (
-            slots.order_number
-            or slots.express_no
-            or slots.driver_name
-            or (slots.brand_number if slots.query_type == "order_by_brand" else None)
-        )
-        if protected_identifier:
-            return RoutingPreferenceDecision(
-                constraint="business_identifier",
-                reason_code="PROTECTED_BUSINESS_IDENTIFIER_SELECTED",
-                business_identifier=protected_identifier,
-            )
-
         requested = envelope.requested_resources
         selected_knowledge_resource = bool(
             requested.knowledge_base_ids or requested.document_ids or requested.attachment_refs
@@ -83,10 +69,31 @@ class SelectionAwareRoutingPolicy:
         explicit_knowledge = envelope.workspace_preference == "knowledge" or (
             envelope.workspace_preference == "auto" and selected_knowledge_resource
         )
+
+        slots = extract_slots(packet.effective_query)
+        protected_identifier = slots.order_number or slots.express_no or slots.driver_name
+        if protected_identifier:
+            return RoutingPreferenceDecision(
+                constraint="business_identifier",
+                reason_code="PROTECTED_BUSINESS_IDENTIFIER_SELECTED",
+                business_identifier=protected_identifier,
+            )
+
+        # A product grade is a business identifier only in automatic routing.
+        # In an explicit knowledge workspace it is more often the document's
+        # retrieval subject, and forcing business routing would skip the KB
+        # before the model candidate and hard goal adjudicator can be applied.
         if explicit_knowledge:
             return RoutingPreferenceDecision(
                 constraint="knowledge",
                 reason_code="EXPLICIT_KNOWLEDGE_SCOPE_SELECTED",
+            )
+
+        if slots.brand_number and slots.query_type == "order_by_brand":
+            return RoutingPreferenceDecision(
+                constraint="business_identifier",
+                reason_code="PROTECTED_BUSINESS_IDENTIFIER_SELECTED",
+                business_identifier=slots.brand_number,
             )
 
         return RoutingPreferenceDecision(constraint="semantic")

@@ -4,6 +4,7 @@ import { onMounted, ref } from "vue";
 import { getQueryCatalog, isConsoleApiError } from "@/modules/console/api";
 import type { PageState, QueryCatalogEntry } from "@/modules/console/api/types";
 import ConsolePageHeader from "@/modules/console/components/ConsolePageHeader.vue";
+import ConsoleRefreshButton from "@/modules/console/components/ConsoleRefreshButton.vue";
 import StatusBadge from "@/modules/console/components/StatusBadge.vue";
 
 const entries = ref<QueryCatalogEntry[]>([]);
@@ -36,7 +37,7 @@ async function loadPage(): Promise<void> {
     >
       <template #actions>
         <StatusBadge tone="info">只读</StatusBadge>
-        <button type="button" class="ghost" @click="loadPage">刷新</button>
+        <ConsoleRefreshButton :loading="pageState === 'loading'" @refresh="loadPage" />
       </template>
     </ConsolePageHeader>
 

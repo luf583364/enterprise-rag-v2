@@ -4,10 +4,29 @@
 
 ## 安全边界
 
-- 同时要求 `FF_V2_UI=true`、`FF_V2_KB_RUNTIME_CONSOLE=true` 和现有管理端认证。
+- 同时要求 `FF_V2_UI=true`、`FF_V2_KB_RUNTIME_CONSOLE=true` 和正式
+  `system.runtime.read` Capability。交互式浏览器通过 HttpOnly Session 访问；现有部署
+  API key 仅作为受控兼容入口，并映射到同一 Capability 校验，不再由 API-key-only
+  router 决定页面权限。
+- `knowledge.kb.read` 只允许查看当前账号获授权使用的知识库，不授予系统级运行健康；
+  `knowledge.kb.manage` 只控制“新建知识库/导入文档”等管理操作。
 - 只读取知识库注册表、摄取任务、受管向量集合和索引版本；不执行检索、不修改
   集合、不扩大 actor/tenant/source 范围。
 - 关闭专项开关返回 503。前端禁止回退到 mock 或静态样例。
+
+## 控制台显示约定
+
+后端 `health` 和 `retrievable` 始终是真值。前端仅为降低操作认知成本，把原始健康值
+分成四个显示组，不能据此扩大检索资格：
+
+- `可检索`：`ready`、`healthy`。
+- `处理中`：`indexing`。
+- `部分可检索`：`partial_ready`、`stale`。
+- `待处理`：`staging_only`、`no_vectors`、`index_unavailable`、
+  `needs_attention`、`empty`、`degraded`。
+
+权限不足、服务错误、空数据必须分别展示。权限不足不提供无效重试；服务错误才提供
+重试。Chunk、集合、模型和存储字段默认收纳在“技术详情”中。
 
 ## 计数语义
 
@@ -31,5 +50,5 @@
 
 ## 空值
 
-知识库注册表当前没有负责人、标签、用途描述和业务版本号。契约不伪造这些字段；
-前端显示“未配置/暂无数据”。
+知识库注册表当前没有标签、用途描述和业务版本号。契约不伪造这些字段；前端也不展示
+虚假的业务占位。历史记录没有负责人时才显示明确的“未记录创建人”。

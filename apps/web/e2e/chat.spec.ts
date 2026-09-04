@@ -40,6 +40,88 @@ test("unauthenticated users land on the secure workspace sign-in", async ({ page
   await expect(page.getByText("受控访问", { exact: true })).toBeVisible();
 });
 
+test("knowledge-only HR users see personalized guidance without sales claims", async ({ page }) => {
+  await page.addInitScript(() => {
+    window.localStorage.setItem("enterprise-rag-v2:session-present", "1");
+  });
+  let analyticsCapabilityRequests = 0;
+  await page.route("**/*", async (route) => {
+    const path = new URL(route.request().url()).pathname;
+    if (!path.startsWith("/api/")) {
+      await route.fallback();
+      return;
+    }
+    if (path === "/api/auth/me") {
+      await route.fulfill({
+        json: {
+          user_id: "hr-viewer-e2e",
+          username: "hr-viewer",
+          display_name: "人事用户",
+          email: null,
+          department: "人事部",
+          primary_department_id: "department-hr",
+          primary_department: {
+            department_id: "department-hr",
+            department_code: "hr",
+            display_name: "人事部",
+          },
+          phone: null,
+          position: null,
+          timezone: "Asia/Shanghai",
+          language: "zh-CN",
+          role: "viewer",
+          status: "ACTIVE",
+          is_active: true,
+          status_changed_at: null,
+          status_changed_by: null,
+          must_change_password: false,
+          failed_login_count: 0,
+          locked_until: null,
+          last_login_at: null,
+          created_at: null,
+          updated_at: null,
+        },
+      });
+      return;
+    }
+    if (path === "/api/auth/me/access-context") {
+      await route.fulfill({
+        json: {
+          user_id: "hr-viewer-e2e",
+          status: "ACTIVE",
+          roles: ["viewer"],
+          capabilities: ["knowledge.kb.read", "knowledge.query.execute", "report.read"],
+          authorization_revision: 1,
+        },
+      });
+      return;
+    }
+    if (path === "/api/business/analytics/capabilities") {
+      analyticsCapabilityRequests += 1;
+      await route.fulfill({ status: 403, json: { detail: "CAPABILITY_DENIED" } });
+      return;
+    }
+    if (path === "/api/auth/me/preferences") {
+      await route.fulfill({
+        json: { default_kb_id: null, page_size: 20, streaming_output: true, updated_at: null },
+      });
+      return;
+    }
+    await route.fulfill({ json: [] });
+  });
+
+  await page.goto("/dialogue");
+
+  await expect(page.getByRole("heading", { name: "从人事部已授权知识开始" })).toBeVisible();
+  await expect(page.getByText("人事部 · 已授权知识查询", { exact: true })).toBeVisible();
+  await expect(page.getByLabel("输入对话问题")).toHaveAttribute(
+    "placeholder",
+    "输入想了解的知识问题，或上传资料开始...",
+  );
+  await expect(page.getByText(/销售|订单|经营数据/)).toHaveCount(0);
+  expect(analyticsCapabilityRequests).toBe(0);
+});
+
 test("shared dropdown renders the governed dialogue choices and supports keyboard selection", async ({
   page,
 }) => {

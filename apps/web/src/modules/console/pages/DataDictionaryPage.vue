@@ -4,10 +4,10 @@ import { computed, onMounted, ref } from "vue";
 import {
   AlertTriangle,
   CheckCircle2,
+  ClipboardPaste,
   History,
   Pencil,
   Plus,
-  RefreshCw,
   RotateCcw,
   ShieldCheck,
   UploadCloud,
@@ -17,6 +17,8 @@ import {
 import type {
   CreateEntityRequest,
   EntityDraft,
+  EntityRegistryBindingOption,
+  EntityRegistryBindingSource,
   EntityRegistryOverview,
   EntityRegistryRelease,
   EntityRegistryValidationResult,
@@ -27,6 +29,8 @@ import {
   activateEntityRegistryRelease,
   createEntityDraft,
   getEntityRegistryOverview,
+  listEntityRegistryBindingOptions,
+  listEntityRegistryBindingSources,
   listEntityDrafts,
   listEntityRegistryReleases,
   publishEntityRegistry,
@@ -35,17 +39,22 @@ import {
 } from "@/modules/console/api/entityRegistry";
 import { ConsoleApiError, type PageState } from "@/modules/console/api/types";
 import ConsolePageHeader from "@/modules/console/components/ConsolePageHeader.vue";
+import ConsoleRefreshButton from "@/modules/console/components/ConsoleRefreshButton.vue";
+import EntityBatchImportDialog from "@/modules/console/components/entity-registry/EntityBatchImportDialog.vue";
 import EntityDraftEditor from "@/modules/console/components/entity-registry/EntityDraftEditor.vue";
 import StatusBadge from "@/modules/console/components/StatusBadge.vue";
 
 const overview = ref<EntityRegistryOverview | null>(null);
 const drafts = ref<EntityDraft[]>([]);
 const releases = ref<EntityRegistryRelease[]>([]);
+const bindingOptions = ref<EntityRegistryBindingOption[]>([]);
+const bindingSources = ref<EntityRegistryBindingSource[]>([]);
 const pageState = ref<PageState>("loading");
-const busyAction = ref<"" | "save" | "validate" | "publish" | "rollback">("");
+const busyAction = ref<"" | "save" | "bulk-save" | "validate" | "publish" | "rollback">("");
 const errorMessage = ref("");
 const noticeMessage = ref("");
 const editorOpen = ref(false);
+const batchOpen = ref(false);
 const editorDraft = ref<EntityDraft | null>(null);
 const publishConfirmOpen = ref(false);
 const rollbackTarget = ref<EntityRegistryRelease | null>(null);
@@ -55,6 +64,11 @@ const runtime = computed(() => overview.value?.runtime_state ?? null);
 const validation = computed(() => overview.value?.preview.validation ?? null);
 const blockers = computed(() => validation.value?.blocking_issues ?? []);
 const enabledDraftCount = computed(() => drafts.value.filter((draft) => draft.enabled).length);
+const entityTypes = computed(() =>
+  Array.from(new Set(drafts.value.map((draft) => draft.entity_type))).sort((left, right) =>
+    left.localeCompare(right, "zh-CN"),
+  ),
+);
 const canPublish = computed(() =>
   Boolean(drafts.value.length && validation.value?.valid && !busyAction.value),
 );
@@ -67,14 +81,18 @@ async function loadPage(): Promise<void> {
   pageState.value = "loading";
   errorMessage.value = "";
   try {
-    const [nextOverview, nextDrafts, nextReleases] = await Promise.all([
+    const [nextOverview, nextDrafts, nextReleases, nextBindingOptions, nextBindingSources] = await Promise.all([
       getEntityRegistryOverview(),
       listEntityDrafts(),
       listEntityRegistryReleases(),
+      listEntityRegistryBindingOptions(),
+      listEntityRegistryBindingSources(),
     ]);
     overview.value = nextOverview;
     drafts.value = nextDrafts;
     releases.value = nextReleases;
+    bindingOptions.value = nextBindingOptions;
+    bindingSources.value = nextBindingSources;
     pageState.value = "ready";
   } catch (caught) {
     pageState.value =
@@ -88,6 +106,11 @@ async function loadPage(): Promise<void> {
 function openCreate(): void {
   editorDraft.value = null;
   editorOpen.value = true;
+  clearMessages();
+}
+
+function openBatchCreate(): void {
+  batchOpen.value = true;
   clearMessages();
 }
 
@@ -112,6 +135,41 @@ async function saveDraft(payload: CreateEntityRequest | UpdateEntityRequest): Pr
     await refreshData();
   } catch (caught) {
     errorMessage.value = messageFor(caught, "保存实体草稿失败。");
+  } finally {
+    busyAction.value = "";
+  }
+}
+
+async function saveBatchDrafts(payloads: CreateEntityRequest[]): Promise<void> {
+  busyAction.value = "bulk-save";
+  clearMessages();
+  const failures: string[] = [];
+  let created = 0;
+
+  try {
+    for (let index = 0; index < payloads.length; index += 8) {
+      const batch = payloads.slice(index, index + 8);
+      const results = await Promise.allSettled(batch.map((payload) => createEntityDraft(payload)));
+      results.forEach((result, resultIndex) => {
+        if (result.status === "fulfilled") {
+          created += 1;
+        } else {
+          failures.push(batch[resultIndex]?.canonical_name ?? "未知实体");
+        }
+      });
+    }
+
+    batchOpen.value = false;
+    await refreshData();
+    if (created) {
+      noticeMessage.value = `已创建 ${created} 个停用草稿；补充绑定并校验后再发布。`;
+    }
+    if (failures.length) {
+      const preview = failures.slice(0, 4).join("、");
+      errorMessage.value = `${failures.length} 个草稿创建失败：${preview}${failures.length > 4 ? " 等" : ""}。成功项已保留，请勿整批重复提交。`;
+    }
+  } catch (caught) {
+    errorMessage.value = messageFor(caught, "批量创建实体草稿失败。");
   } finally {
     busyAction.value = "";
   }
@@ -189,14 +247,16 @@ async function confirmRollback(): Promise<void> {
 }
 
 async function refreshData(): Promise<void> {
-  const [nextOverview, nextDrafts, nextReleases] = await Promise.all([
+  const [nextOverview, nextDrafts, nextReleases, nextBindingOptions] = await Promise.all([
     getEntityRegistryOverview(),
     listEntityDrafts(),
     listEntityRegistryReleases(),
+    listEntityRegistryBindingOptions(),
   ]);
   overview.value = nextOverview;
   drafts.value = nextDrafts;
   releases.value = nextReleases;
+  bindingOptions.value = nextBindingOptions;
   pageState.value = "ready";
 }
 
@@ -244,11 +304,17 @@ function formatDate(value: string | null | undefined): string {
         <StatusBadge :tone="runtime ? 'success' : 'warning'">
           {{ runtime ? `运行 v${runtime.active_release_version}` : "待首次发布" }}
         </StatusBadge>
-        <button type="button" class="ghost" :disabled="pageState === 'loading'" @click="loadPage">
-          <RefreshCw :size="15" :class="{ spin: pageState === 'loading' }" />刷新
+        <ConsoleRefreshButton :loading="pageState === 'loading'" @refresh="loadPage" />
+        <button
+          type="button"
+          class="ghost"
+          :disabled="pageState !== 'ready'"
+          @click="openBatchCreate"
+        >
+          <ClipboardPaste :size="15" />批量粘贴
         </button>
         <button type="button" class="primary" :disabled="pageState !== 'ready'" @click="openCreate">
-          <Plus :size="15" />新增实体
+          <Plus :size="15" />快速新增
         </button>
       </template>
     </ConsolePageHeader>
@@ -285,10 +351,12 @@ function formatDate(value: string | null | undefined): string {
       <aside class="boundary-note">
         <ShieldCheck :size="19" />
         <div>
-          <strong>当前仅开放受控字典能力</strong>
-          <span
-            >尚未连接销售或物流数据库。逻辑字段目录保持 fail-closed，未经 owner
-            批准的绑定不能发布。</span
+          <strong>仅可选择已批准的逻辑字段</strong>
+          <span v-if="bindingOptions.length"
+            >已接入 {{ bindingOptions.length }} 个受控来源字段。创建绑定时请选择字段，并手动确认匹配值；不会显示数据库表、列或 SQL。</span
+          >
+          <span v-else
+            >当前没有可绑定的逻辑字段。字段目录保持 fail-closed，草稿可保存但不能启用发布。</span
           >
         </div>
       </aside>
@@ -325,9 +393,14 @@ function formatDate(value: string | null | undefined): string {
           <div v-if="!drafts.length" class="empty-state">
             <strong>还没有实体草稿</strong>
             <span>新增草稿不会影响当前运行时，只有发布版本才会生效。</span>
-            <button type="button" class="primary" @click="openCreate">
-              <Plus :size="15" />新增第一个实体
-            </button>
+            <div class="empty-actions">
+              <button type="button" class="ghost" @click="openBatchCreate">
+                <ClipboardPaste :size="15" />从 Excel 批量粘贴
+              </button>
+              <button type="button" class="primary" @click="openCreate">
+                <Plus :size="15" />快速新增
+              </button>
+            </div>
           </div>
           <div v-else class="table-wrap">
             <table>
@@ -506,8 +579,20 @@ function formatDate(value: string | null | undefined): string {
       :draft="editorDraft"
       :saving="busyAction === 'save'"
       :error="errorMessage"
+      :entity-types="entityTypes"
+      :binding-options="bindingOptions"
+      :binding-sources="bindingSources"
       @close="editorOpen = false"
       @save="saveDraft"
+    />
+
+    <EntityBatchImportDialog
+      v-if="batchOpen"
+      :saving="busyAction === 'bulk-save'"
+      :error="errorMessage"
+      :entity-types="entityTypes"
+      @close="batchOpen = false"
+      @save="saveBatchDrafts"
     />
 
     <div
@@ -661,9 +746,6 @@ function formatDate(value: string | null | undefined): string {
 .ghost:disabled,
 .rollback:disabled {
   opacity: 0.42;
-}
-.spin {
-  animation: spin 1s linear infinite;
 }
 .state-panel {
   display: grid;
@@ -874,6 +956,12 @@ tbody tr:hover td {
 .empty-state.compact {
   min-height: 120px;
 }
+.empty-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
 .validation-panel {
   padding-bottom: 14px;
 }
@@ -1043,16 +1131,6 @@ tbody tr:hover td {
 }
 .confirm-dialog > footer {
   justify-content: flex-end;
-}
-@keyframes spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .spin {
-    animation: none;
-  }
 }
 @media (max-width: 1120px) {
   .metrics {

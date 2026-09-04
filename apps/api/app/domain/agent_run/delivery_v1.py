@@ -68,7 +68,13 @@ class DeliveryRequestV1(ContractModel):
 class CitationCatalogItemV1(ContractModel):
     evidence_id: ContractId
     citation_id: ContractId
-    source_type: Literal["table_fact", "chunk", "db_row", "analytics_snapshot"]
+    source_type: Literal[
+        "table_fact",
+        "chunk",
+        "db_row",
+        "analytics_snapshot",
+        "temporary_attachment",
+    ]
     file_id: ContractId | None = None
     file_name: NonEmptyStr | None = None
     page: int | None = Field(default=None, ge=1)
@@ -76,6 +82,12 @@ class CitationCatalogItemV1(ContractModel):
     source_span: NonEmptyStr | None = None
     preview_text: str | None = Field(default=None, max_length=1_000)
     score: float | None = None
+
+    @model_validator(mode="after")
+    def _temporary_attachment_has_locator(self) -> "CitationCatalogItemV1":
+        if self.source_type == "temporary_attachment" and self.file_id is None:
+            raise ValueError("temporary attachment Citation requires file_id locator")
+        return self
 
 
 class CitationCatalogV1(ContractModel):

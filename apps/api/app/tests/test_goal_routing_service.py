@@ -4,13 +4,21 @@ from pathlib import Path
 
 import pytest
 
-from app.application.goal_routing_service import GoalRoutingService
+from app.application.goal_routing_service import (
+    GoalRoutingService,
+    _execution_compatibility,
+)
 from app.application.legacy_execution_intent_adapter import LegacyExecutionIntentAdapter
 from app.application.route_plan_service import RoutePlanService
 from app.domain.agent_run.models import AgentRunEnvelope, ContextPacket
 from app.domain.agent_run.registry import AgentRunRegistry
 from app.domain.agent_run.understanding import SemanticUnderstanding
 from app.domain.context.query_plan import QueryPlan
+from app.domain.context.temporary_attachment_scope import (
+    TemporaryAttachmentManifestBindingV1,
+    TemporaryAttachmentScopeResolutionV1,
+    owner_session_binding_hash,
+)
 from app.domain.observability.lineage import TraceLineageRecorder
 from app.domain.observability.replay import (
     ReplayCaptureInput,
@@ -46,6 +54,32 @@ class _Model:
         if isinstance(self.response, str):
             return self.response
         return json.dumps(self.response, ensure_ascii=False)
+
+
+class _TemporaryAttachmentScopeResolver:
+    def __init__(self) -> None:
+        self.calls: list[tuple[str, str, tuple[str, ...]]] = []
+
+    def resolve(
+        self,
+        *,
+        actor_id: str,
+        session_id: str,
+        attachment_refs: tuple[str, ...],
+    ) -> TemporaryAttachmentScopeResolutionV1:
+        self.calls.append((actor_id, session_id, attachment_refs))
+        owner_hash = owner_session_binding_hash(actor_id=actor_id, session_id=session_id)
+        bindings = tuple(
+            TemporaryAttachmentManifestBindingV1(
+                attachment_ref=attachment_ref,
+                content_hash=f"{index:064x}",
+                manifest_hash=f"{index + 10:064x}",
+                source_truncated=False,
+                owner_session_binding_hash=owner_hash,
+            )
+            for index, attachment_ref in enumerate(sorted(attachment_refs), start=1)
+        )
+        return TemporaryAttachmentScopeResolutionV1.create(manifest_bindings=bindings)
 
 
 def _registries(
@@ -140,6 +174,9 @@ def _service(
     reference_date: date = date(2026, 7, 20),
     compact_date_range_enabled: bool = False,
     relative_time_enabled: bool = False,
+    attachment_full_text_analysis_enabled: bool = False,
+    attachment_targeted_retrieval_enabled: bool = False,
+    temporary_attachment_scope_resolver: _TemporaryAttachmentScopeResolver | None = None,
 ):
     goal_registry, agent_registry = _registries(agent_registry_name)
     return GoalRoutingService(
@@ -149,10 +186,13 @@ def _service(
         reference_date=reference_date,
         compact_date_range_enabled=compact_date_range_enabled,
         relative_time_enabled=relative_time_enabled,
+        attachment_full_text_analysis_enabled=attachment_full_text_analysis_enabled,
+        attachment_targeted_retrieval_enabled=attachment_targeted_retrieval_enabled,
         goal_routing_enabled=goal_enabled,
         authorized_scope_enabled=scope_enabled,
         clock=lambda: NOW,
         grant_id_factory=lambda: "grant-qr08",
+        temporary_attachment_scope_resolver=temporary_attachment_scope_resolver,  # type: ignore[arg-type]
     )
 
 
@@ -284,7 +324,7 @@ def test_model_failure_can_proceed_for_deterministic_driver_waybill_goal() -> No
     assert result.goals[0].resolved_slot_refs[0].startswith("slot:business_identifier:")
 
 
-def test_model_failure_or_low_confidence_never_uses_legacy_router_for_knowledge() -> None:
+def test_model_failure_or_low_confidence_reports_retryable_semantic_unavailability() -> None:
     for response in (
         TimeoutError("timeout"),
         "not-json",
@@ -295,10 +335,12 @@ def test_model_failure_or_low_confidence_never_uses_legacy_router_for_knowledge(
 
         result = _service(model).route(packet=_packet(query), envelope=_envelope(query))
 
-        assert result.status == "clarify"
+        assert result.status == "reject"
+        assert result.handling_action == "unavailable"
         assert result.goals == ()
         assert result.grant is None
-        assert result.reason_codes == ("SEMANTIC_CANDIDATE_UNAVAILABLE",)
+        assert result.reason_codes == ("SEMANTIC_UNDERSTANDING_UNAVAILABLE",)
+        assert result.missing_requirements == ()
 
 
 def test_model_failure_uses_explicit_governed_knowledge_scope() -> None:
@@ -551,6 +593,84 @@ def test_explicit_knowledge_overrides_business_analysis_candidate() -> None:
     assert result.grant.knowledge_base_ids == ("pdf",)
 
 
+def test_explicit_knowledge_does_not_bind_lf_profile_for_document_field_names() -> None:
+    query = "查询牌号 T03 的订单记录，输出销售总额和采购总额"
+    resources = RequestedResources(knowledge_base_ids=("pdf",))
+    envelope = _envelope(
+        query,
+        workspace_preference="knowledge",
+        requested_resources=resources,
+    )
+    goal_registry, _ = _registries("agent_run_registry.smoke.yaml")
+    planned = RoutePlanService(
+        goal_routing=_service(
+            _Model(_composite_response()),
+            agent_registry_name="agent_run_registry.smoke.yaml",
+        ),
+        validator=RoutePlanValidator(goal_registry),
+        clarification=None,
+        pending_enabled=False,
+        clock=lambda: NOW,
+    ).plan(
+        packet=_packet(query, workspace_mode="knowledge"),
+        envelope=envelope,
+    )
+
+    assert planned.status == "planned"
+    assert planned.plan is not None
+    assert planned.grant is not None
+    assert [goal.goal_type for goal in planned.plan.goals] == ["knowledge.question_answer"]
+    assert planned.grant.data_profile_version == envelope.runtime_snapshot.data_profile_version
+    assert planned.grant.source_binding_version == envelope.runtime_snapshot.source_binding_version
+
+    intent = LegacyExecutionIntentAdapter(
+        RoutePlanValidator(goal_registry),
+        clock=lambda: NOW,
+    ).adapt(
+        plan=planned.plan,
+        grant=planned.grant,
+        envelope=envelope,
+    )
+
+    assert intent.route == "doc"
+    assert intent.workspace == "knowledge"
+    assert intent.knowledge_base_ids == ("pdf",)
+
+
+def test_explicit_knowledge_overrides_taxonomy_only_business_candidate() -> None:
+    query = "公司的年休假制度是什么样的啊？"
+    model = _Model(
+        {
+            "workspace_candidate": "knowledge",
+            "task_candidate": "analyze company leave policy",
+            "intent_families": ["descriptive_analysis"],
+            "intent_subtypes": [],
+            "entity_mentions": ["公司年休假制度"],
+            "time_expression": None,
+            "goal_candidates": [],
+            "desired_output": "answer",
+            "deliverable_spec": {"response_mode": "answer_only"},
+            "missing_information": [],
+            "confidence": 0.91,
+        }
+    )
+
+    result = _service(model, agent_registry_name="agent_run_registry.smoke.yaml").route(
+        packet=_packet(query, workspace_mode="knowledge"),
+        envelope=_envelope(
+            query,
+            workspace_preference="knowledge",
+            requested_resources=RequestedResources(selection_mode="all_authorized"),
+        ),
+    )
+
+    assert result.status == "proceed"
+    assert tuple(goal.goal_type for goal in result.goals) == ("knowledge.question_answer",)
+    assert result.grant is not None
+    assert result.grant.knowledge_base_ids == ("kb_default", "pdf")
+    assert "EXPLICIT_KNOWLEDGE_GOAL_OVERRIDE" in result.reason_codes
+
+
 def test_explicit_knowledge_keeps_product_grade_on_knowledge_fallback() -> None:
     query = "聚丙烯腈基碳纤维GQ3522的性能指标"
     resources = RequestedResources(knowledge_base_ids=("pdf",))
@@ -610,7 +730,48 @@ def test_explicit_knowledge_scope_keeps_unregistered_terms_as_retrieval_text() -
     assert "UNRESOLVED_KNOWLEDGE_TERM_PRESERVED" in result.reason_codes
 
 
-def test_unscoped_knowledge_request_still_clarifies_unregistered_entity() -> None:
+@pytest.mark.parametrize("workspace_preference", ("auto", "knowledge"))
+def test_all_authorized_knowledge_scope_keeps_policy_term_as_retrieval_text(
+    workspace_preference: str,
+) -> None:
+    query = "公司的年休假制度是什么样的啊？"
+    model = _Model(
+        {
+            "workspace_candidate": "knowledge",
+            "task_candidate": "answer company policy question",
+            "intent_families": ["enterprise_knowledge"],
+            "intent_subtypes": [],
+            "entity_mentions": ["公司年休假制度"],
+            "time_expression": None,
+            "goal_candidates": [],
+            "desired_output": "answer",
+            "deliverable_spec": {"response_mode": "answer_only"},
+            "missing_information": [],
+            "confidence": 0.97,
+        }
+    )
+
+    result = _service(model, agent_registry_name="agent_run_registry.smoke.yaml").route(
+        packet=_packet(query, workspace_mode="knowledge"),
+        envelope=_envelope(
+            query,
+            workspace_preference=workspace_preference,
+            requested_resources=RequestedResources(selection_mode="all_authorized"),
+        ),
+    )
+
+    assert result.status == "proceed"
+    assert tuple(goal.goal_type for goal in result.goals) == ("knowledge.question_answer",)
+    assert result.resolved is not None
+    assert result.resolved.entity_refs == []
+    assert result.scope_intent is not None
+    assert result.scope_intent.requested_resource_refs.selection_mode == "all_authorized"
+    assert result.grant is not None
+    assert result.grant.knowledge_base_ids == ("kb_default", "pdf")
+    assert "UNRESOLVED_KNOWLEDGE_TERM_PRESERVED" in result.reason_codes
+
+
+def test_auto_unscoped_knowledge_request_still_clarifies_unregistered_entity() -> None:
     query = "Does the knowledge workspace mention PP?"
     model = _Model(
         {
@@ -629,10 +790,10 @@ def test_unscoped_knowledge_request_still_clarifies_unregistered_entity() -> Non
     )
 
     result = _service(model, agent_registry_name="agent_run_registry.smoke.yaml").route(
-        packet=_packet(query, workspace_mode="knowledge"),
+        packet=_packet(query),
         envelope=_envelope(
             query,
-            workspace_preference="knowledge",
+            workspace_preference="auto",
             requested_resources=RequestedResources(),
         ),
     )
@@ -731,10 +892,11 @@ def test_model_failure_does_not_silently_drop_second_compound_goal() -> None:
         ),
     )
 
-    assert result.status == "clarify"
+    assert result.status == "reject"
+    assert result.handling_action == "unavailable"
     assert result.goals == ()
-    assert result.reason_codes == ("SEMANTIC_CANDIDATE_UNAVAILABLE",)
-    assert result.missing_requirements == ("semantic_understanding",)
+    assert result.reason_codes == ("SEMANTIC_UNDERSTANDING_UNAVAILABLE",)
+    assert result.missing_requirements == ()
 
 
 def test_business_identifier_constrains_slot_without_dropping_knowledge_goal() -> None:
@@ -858,7 +1020,9 @@ def test_identifier_field_lookup_does_not_require_analytics_time_scope() -> None
 
 
 def test_brand_field_lookup_does_not_require_analytics_time_scope() -> None:
-    query = "查询牌号 Y40 的订单记录，输出数量和销售单价"
+    query = (
+        "查询牌号 T03 的订单/销售记录，输出成交方式、数量、销售单价、销售总额、采购单价、采购总额"
+    )
     semantic_response = {
         "workspace_candidate": "business",
         "task_candidate": "business_lookup",
@@ -891,6 +1055,8 @@ def test_brand_field_lookup_does_not_require_analytics_time_scope() -> None:
     assert result.status == "proceed"
     assert [goal.goal_type for goal in result.goals] == ["business.order.lookup"]
     assert "UNSUPPORTED_ANALYTICS_GOAL_REMOVED" in result.reason_codes
+    assert result.grant is not None
+    assert result.grant.data_profile_version == "profile-smoke-v1"
 
 
 def test_full_authorization_denial_returns_safe_reject() -> None:
@@ -1049,6 +1215,296 @@ def test_general_conversation_routes_to_zero_tool_direct_answer() -> None:
     assert result.grant is not None
     assert result.grant.authorized_source_ids == ()
     assert "DIRECT_ANSWER_NO_TOOLS" in result.reason_codes
+
+
+@pytest.mark.parametrize(
+    "query",
+    (
+        "请总结我上传的考勤截图.png",
+        "请分析我上传的事业合伙人协议与修改建议汇总.docx",
+        "请总结附件；附件正文包含订单号 RD3601803140042",
+    ),
+)
+def test_validated_chat_attachment_routes_to_zero_tool_direct_analysis_when_full_text_flag_off(
+    query: str,
+) -> None:
+    model = _Model(
+        {
+            "workspace_candidate": "business",
+            "task_candidate": "descriptive_analysis",
+            "intent_families": ["descriptive_analysis"],
+            "intent_subtypes": [],
+            "entity_mentions": [],
+            "time_expression": None,
+            "goal_candidates": [
+                {
+                    "candidate_id": "analysis",
+                    "ordinal": 1,
+                    "goal_type": "business.descriptive_analysis",
+                    "objective": "Analyze the requested object",
+                    "standalone_query": query,
+                    "slot_candidates": [],
+                    "confidence": 0.94,
+                }
+            ],
+            "desired_output": "answer",
+            "deliverable_spec": {"response_mode": "answer_only"},
+            "missing_information": ["entity"],
+            "confidence": 0.94,
+        }
+    )
+
+    result = _service(model, attachment_full_text_analysis_enabled=False).route(
+        packet=_packet(query),
+        envelope=_envelope(
+            query,
+            requested_resources=RequestedResources(
+                selection_mode="scoped",
+                attachment_refs=("att_" + "a" * 32,),
+            ),
+        ),
+    )
+
+    assert model.calls == []
+    assert result.status == "proceed"
+    assert result.handling_action == "direct_answer_no_tools"
+    assert tuple(goal.goal_type for goal in result.goals) == ("conversation.social_reply",)
+    assert result.scope_intent is not None
+    assert result.scope_intent.requested_resource_refs == RequestedResources()
+    assert result.grant is not None
+    assert result.grant.attachment_refs == ()
+    assert result.grant.authorized_source_ids == ()
+    assert "ATTACHMENT_CONTEXT_DIRECT_ANALYSIS" in result.reason_codes
+    assert "DIRECT_ANSWER_NO_TOOLS" in result.reason_codes
+
+
+def test_full_text_attachment_flag_routes_sales_terms_to_native_attachment_goal() -> None:
+    query = "分析附件中的销售总额并给出结论"
+    attachment_refs = ("att_" + "a" * 32, "att_" + "b" * 32)
+    requested = RequestedResources(
+        selection_mode="scoped",
+        attachment_refs=attachment_refs,
+    )
+    model = _Model(RuntimeError("attachment routing must not call semantic understanding"))
+
+    result = _service(
+        model,
+        attachment_full_text_analysis_enabled=True,
+        scope_enabled=False,
+    ).route(
+        packet=_packet(query),
+        envelope=_envelope(query, requested_resources=requested),
+    )
+
+    assert result.status == "clarify"
+    assert result.handling_action == "clarify"
+    assert model.calls == []
+    assert result.candidate is not None
+    assert result.candidate.goal_candidates[0].standalone_query == query
+    assert tuple(goal.goal_type for goal in result.goals) == (
+        "knowledge.attachment_full_text_analysis",
+    )
+    assert all(goal.goal_type != "business.descriptive_analysis" for goal in result.goals)
+    assert result.goals[0].evidence_requirements[0].evidence_kind == "temporary_attachment"
+    assert result.goals[0].evidence_requirements[0].subject_refs == attachment_refs
+    assert result.scope_intent is not None
+    assert result.scope_intent.requested_resource_refs == requested
+
+
+def test_targeted_attachment_question_routes_to_native_targeted_goal() -> None:
+    query = "第八条的违约责任怎么规定？"
+    attachment_ref = "att_" + "a" * 32
+    result = _service(
+        _Model(RuntimeError("attachment routing must not call semantic understanding")),
+        attachment_full_text_analysis_enabled=True,
+        attachment_targeted_retrieval_enabled=True,
+        scope_enabled=False,
+    ).route(
+        packet=_packet(query),
+        envelope=_envelope(
+            query,
+            requested_resources=RequestedResources(
+                selection_mode="scoped",
+                attachment_refs=(attachment_ref,),
+            ),
+        ),
+    )
+
+    assert result.status == "clarify"
+    assert tuple(goal.goal_type for goal in result.goals) == (
+        "knowledge.attachment_targeted_question",
+    )
+
+
+def test_targeted_attachment_flag_keeps_full_document_request_on_full_text_goal() -> None:
+    query = "总结全文并重点看第八条"
+    result = _service(
+        _Model(RuntimeError("attachment routing must not call semantic understanding")),
+        attachment_full_text_analysis_enabled=True,
+        attachment_targeted_retrieval_enabled=True,
+        scope_enabled=False,
+    ).route(
+        packet=_packet(query),
+        envelope=_envelope(
+            query,
+            requested_resources=RequestedResources(
+                selection_mode="scoped",
+                attachment_refs=("att_" + "a" * 32,),
+            ),
+        ),
+    )
+
+    assert tuple(goal.goal_type for goal in result.goals) == (
+        "knowledge.attachment_full_text_analysis",
+    )
+
+
+def test_full_text_attachment_flag_without_refs_uses_existing_semantic_route() -> None:
+    query = "你好"
+    result = _service(
+        _Model(
+            {
+                "workspace_candidate": "general_chat",
+                "task_candidate": "friendly_reply",
+                "intent_families": ["general_conversation"],
+                "intent_subtypes": [],
+                "entity_mentions": [],
+                "time_expression": None,
+                "goal_candidates": [],
+                "desired_output": "answer",
+                "deliverable_spec": {"response_mode": "answer_only"},
+                "missing_information": [],
+                "confidence": 0.98,
+            }
+        ),
+        attachment_full_text_analysis_enabled=True,
+    ).route(
+        packet=_packet(query),
+        envelope=_envelope(query),
+    )
+
+    assert result.status == "proceed"
+    assert tuple(goal.goal_type for goal in result.goals) == ("conversation.social_reply",)
+
+
+def test_native_attachment_goal_is_execution_compatible_without_legacy_adapter() -> None:
+    compatibility = _execution_compatibility(("knowledge.attachment_full_text_analysis",))
+
+    assert compatibility.outcome == "available"
+    assert compatibility.reason_codes == ()
+
+
+def test_targeted_attachment_goal_is_execution_compatible_without_legacy_adapter() -> None:
+    compatibility = _execution_compatibility(("knowledge.attachment_targeted_question",))
+
+    assert compatibility.outcome == "available"
+    assert compatibility.reason_codes == ()
+
+
+def test_owned_attachment_goal_receives_exact_dynamic_scope_in_query_routing() -> None:
+    query = "分析附件中的销售总额并给出结论"
+    attachment_refs = ("att_" + "b" * 32, "att_" + "a" * 32)
+    resolver = _TemporaryAttachmentScopeResolver()
+
+    result = _service(
+        _Model(RuntimeError("attachment routing must not call semantic understanding")),
+        attachment_full_text_analysis_enabled=True,
+        temporary_attachment_scope_resolver=resolver,
+    ).route(
+        packet=_packet(query),
+        envelope=_envelope(
+            query,
+            requested_resources=RequestedResources(
+                selection_mode="scoped",
+                attachment_refs=attachment_refs,
+            ),
+        ),
+    )
+
+    assert result.status == "proceed"
+    assert result.grant is not None
+    assert result.grant.scope_outcome == "full"
+    assert result.grant.authorized_goal_types == ("knowledge.attachment_full_text_analysis",)
+    assert result.grant.authorized_capability_ids == ("attachment_full_text_analysis.v1",)
+    assert result.grant.authorized_source_ids == ("temporary-chat-attachment-store-v1",)
+    assert result.grant.attachment_refs == tuple(sorted(attachment_refs))
+    assert result.grant.knowledge_base_ids == ()
+    assert result.grant.document_ids == ()
+    assert result.grant.authorized_entity_ids == ()
+    assert result.grant.row_policy_refs == ()
+    assert result.grant.field_policy_refs == ()
+    assert resolver.calls == [("user-1", "session-1", attachment_refs)]
+
+
+def test_long_validated_attachment_context_does_not_overflow_or_steer_routing() -> None:
+    user_query = "请分析上传文件，先给出结论，再总结核心发现和行动建议。"
+    attachment_context = (
+        f"{user_query}\n\n<<<CHAT_ATTACHMENT_CONTEXT_V1_BEGIN>>>\n"
+        + ("销售总额、采购总额、订单明细。" * 1_500)
+        + "\n<<<CHAT_ATTACHMENT_CONTEXT_V1_END>>>"
+    )
+    attachment_ref = "att_" + "a" * 32
+
+    model = _Model({})
+    result = _service(model).route(
+        packet=_packet(attachment_context),
+        envelope=_envelope(
+            user_query,
+            requested_resources=RequestedResources(
+                selection_mode="scoped",
+                attachment_refs=(attachment_ref,),
+            ),
+        ),
+    )
+
+    assert len(attachment_context) > 16_000
+    assert model.calls == []
+    assert result.status == "proceed"
+    assert result.handling_action == "direct_answer_no_tools"
+    assert tuple(goal.goal_type for goal in result.goals) == ("conversation.social_reply",)
+    assert result.candidate is not None
+    assert result.candidate.goal_candidates[0].standalone_query == user_query
+    assert "ATTACHMENT_CONTEXT_DIRECT_ANALYSIS" in result.reason_codes
+    assert "DIRECT_ANSWER_NO_TOOLS" in result.reason_codes
+
+    goal_registry, _ = _registries()
+    planned = RoutePlanService(
+        goal_routing=_service(_Model({})),
+        validator=RoutePlanValidator(goal_registry),
+        clarification=None,
+        pending_enabled=False,
+        clock=lambda: NOW,
+    ).plan(
+        packet=_packet(attachment_context),
+        envelope=_envelope(
+            user_query,
+            requested_resources=RequestedResources(
+                selection_mode="scoped",
+                attachment_refs=(attachment_ref,),
+            ),
+        ),
+    )
+
+    assert planned.status == "planned"
+    assert planned.plan is not None
+    assert planned.plan.query_resolution.effective_query == attachment_context
+    assert planned.plan.goals[0].standalone_query == user_query
+    intent = LegacyExecutionIntentAdapter(
+        RoutePlanValidator(goal_registry),
+        clock=lambda: NOW,
+    ).adapt(
+        plan=planned.plan,
+        grant=planned.grant,
+        envelope=_envelope(
+            user_query,
+            requested_resources=RequestedResources(
+                selection_mode="scoped",
+                attachment_refs=(attachment_ref,),
+            ),
+        ),
+    )
+    assert intent.route == "chat"
+    assert "DIRECT_ANSWER_NO_TOOLS" in intent.reason_codes
 
 
 def test_lossy_composite_is_rejected_without_dropping_a_goal() -> None:

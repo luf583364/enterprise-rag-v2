@@ -4,6 +4,9 @@ from __future__ import annotations
 
 from app.core.app_config import AppConfig, get_app_config
 from app.core.config import Settings
+from app.domain.agent_run.attachment_semantic_analysis_ports import (
+    AttachmentSemanticCompletionPort,
+)
 from app.domain.agent_run.understanding import SemanticUnderstander
 from app.domain.context.decomposer import LlmQuestionDecomposer, QuestionDecomposer
 from app.domain.context.rewriter import (
@@ -18,6 +21,9 @@ from app.infrastructure.llm.generator import (
     GLMGenerator,
     OllamaConfig,
     OllamaGenerator,
+)
+from app.infrastructure.llm.attachment_semantic_completion import (
+    GLMAttachmentSemanticCompletion,
 )
 from app.infrastructure.llm.workspace_intent import GeneratorWorkspaceIntentFallback
 
@@ -94,6 +100,81 @@ def build_query_rewriter(
     if generator is None:
         return None
     return LlmQueryRewriter(generator)
+
+
+def build_conversation_title_generator(
+    settings: Settings, app_config: AppConfig | None = None
+) -> Generator | None:
+    """Build the existing small GLM model with a tight title-only budget."""
+
+    if settings.app_env == "test":
+        return None
+    cfg = (app_config or get_app_config()).llm
+    provider_order = [str(item).lower() for item in cfg.get("provider_order", [])]
+    if "glm" not in provider_order:
+        return None
+    glm_cfg = dict(cfg.get("glm", {}))
+    glm_cfg["model"] = str(glm_cfg.get("rewrite_model") or "glm-4-flash")
+    glm_cfg["timeout_seconds"] = 5
+    glm_cfg["retry_times"] = 0
+    glm_cfg["temperature"] = 0.0
+    glm_cfg["max_tokens"] = 64
+    glm_cfg["max_chars"] = 4_000
+    glm_cfg["thinking_type"] = "disabled"
+    glm_cfg["response_format"] = "json_object"
+    return _build_glm(glm_cfg)
+
+
+def build_attachment_semantic_completion(
+    settings: Settings, app_config: AppConfig | None = None
+) -> AttachmentSemanticCompletionPort | None:
+    """Build the dedicated, no-truncation completion port for attachment Analysis.
+
+    This is deliberately GLM-only: unlike grounded answer generation, a silent
+    provider fallback could use a smaller context window and invalidate the
+    no-truncation guarantee.  A missing dedicated provider is surfaced to the
+    caller so the attachment primary chain can fail closed.
+    """
+
+    if settings.app_env == "test":
+        return None
+    cfg = (app_config or get_app_config()).llm
+    provider_order = [str(item).lower() for item in cfg.get("provider_order", [])]
+    if "glm" not in provider_order:
+        return None
+
+    glm_cfg = dict(cfg.get("glm", {}))
+    api_key = str(glm_cfg.get("api_key") or "").strip()
+    if not api_key:
+        return None
+    max_prompt_chars = int(
+        _configured_value(glm_cfg, "attachment_semantic_max_prompt_chars", 65_536)
+    )
+    if max_prompt_chars < 1:
+        raise ValueError("attachment semantic max prompt chars must be positive")
+    config = GLMConfig(
+        api_key=api_key,
+        model=str(
+            glm_cfg.get("attachment_semantic_model")
+            or glm_cfg.get("understanding_model")
+            or glm_cfg.get("model")
+            or "glm-5.1"
+        ),
+        base_url=str(glm_cfg.get("base_url") or "https://open.bigmodel.cn/api/paas/v4"),
+        timeout_seconds=int(_configured_value(glm_cfg, "attachment_semantic_timeout_seconds", 45)),
+        retry_times=int(_configured_value(glm_cfg, "attachment_semantic_retry_times", 0)),
+        retry_delay_seconds=float(
+            _configured_value(glm_cfg, "attachment_semantic_retry_delay_seconds", 0.5)
+        ),
+        temperature=float(_configured_value(glm_cfg, "attachment_semantic_temperature", 0.0)),
+        # The port supplies each actual output budget.  Keep a positive config
+        # value for provider construction only.
+        max_tokens=1,
+        max_chars=max_prompt_chars,
+        thinking_type=str(glm_cfg.get("attachment_semantic_thinking_type") or "disabled"),
+        response_format="json_object",
+    )
+    return GLMAttachmentSemanticCompletion(config, max_prompt_chars=max_prompt_chars)
 
 
 def build_semantic_understander(

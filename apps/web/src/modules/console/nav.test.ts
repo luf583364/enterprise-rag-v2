@@ -40,7 +40,7 @@ describe("类型化导航注册表", () => {
       ),
     ).toEqual([
       "数据源",
-      "知识库运行状态",
+      "知识库运行健康",
       "数据字典",
       "Query Catalog",
       "人员管理",
@@ -79,6 +79,22 @@ describe("类型化导航注册表", () => {
         .flatMap((group) => group.items)
         .find((item) => item.id === "operations")?.to,
     ).toBe("/admin/traces");
+  });
+
+  it("只向具备运行态权限的账号展示知识库运行健康入口", () => {
+    const runtimeItem = allConsoleNavigationItems.find((item) => item.id === "knowledge-runtime");
+    expect(runtimeItem?.label).toBe("知识库运行健康");
+    expect(runtimeItem?.requiredAnyCapabilities).toEqual(["system.runtime.read"]);
+    expect(
+      consoleNavigationForCapabilities("governance", ["knowledge.kb.read"])
+        .groups.flatMap((group) => group.items)
+        .some((item) => item.id === "knowledge-runtime"),
+    ).toBe(false);
+    expect(
+      consoleNavigationForCapabilities("governance", ["system.runtime.read"])
+        .groups.flatMap((group) => group.items)
+        .some((item) => item.id === "knowledge-runtime"),
+    ).toBe(true);
   });
 
   it("角色控制面只使用现有平台管理 Capability，不注册重复角色管理 key", () => {

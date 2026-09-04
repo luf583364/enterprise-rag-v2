@@ -32,9 +32,13 @@ export const useSessionsStore = defineStore("sessions", () => {
     qa: DEFAULT_QA_SESSION_ID,
   });
   const activeSessionId = computed(() => activeSessionIds.value.qa);
+  const isHydrating = ref(false);
+  const hydrationError = ref<string | null>(null);
   let hydrationStarted = false;
+  let hydrationRequest: Promise<boolean> | null = null;
   const persistedSessionIds = new Set<string>();
   const pendingPersistence = new Map<string, Promise<boolean>>();
+  const pendingTitleGeneration = new Set<string>();
 
   const activeSession = computed(() =>
     sessions.value.find((session) => session.id === activeSessionId.value) ?? sessionsByType("qa")[0],
@@ -47,8 +51,12 @@ export const useSessionsStore = defineStore("sessions", () => {
     (authenticated) => {
       if (authenticated) return;
       hydrationStarted = false;
+      hydrationRequest = null;
+      isHydrating.value = false;
+      hydrationError.value = null;
       persistedSessionIds.clear();
       pendingPersistence.clear();
+      pendingTitleGeneration.clear();
       sessions.value = [defaultSession("qa"), defaultSession("dialogue")];
       activeSessionIds.value = {
         dialogue: DEFAULT_DIALOGUE_SESSION_ID,
@@ -82,11 +90,22 @@ export const useSessionsStore = defineStore("sessions", () => {
 
   /** Hydrate the local session list from the server once per app load. Silently
    * keeps the local-only defaults when the backend 501s or is unreachable. */
-  async function ensureHydrated(): Promise<void> {
-    if (!auth.isAuthenticated || hydrationStarted) {
-      return;
+  async function ensureHydrated(): Promise<boolean> {
+    if (!auth.isAuthenticated) return false;
+    if (hydrationRequest) return hydrationRequest;
+    if (hydrationStarted) return true;
+    hydrationRequest = hydrateSessionList();
+    try {
+      return await hydrationRequest;
+    } finally {
+      hydrationRequest = null;
     }
+  }
+
+  async function hydrateSessionList(): Promise<boolean> {
     hydrationStarted = true;
+    isHydrating.value = true;
+    hydrationError.value = null;
     try {
       const remote = await sessionsApi.list(undefined, auth.normalizedApiKey);
       persistedSessionIds.clear();
@@ -109,10 +128,19 @@ export const useSessionsStore = defineStore("sessions", () => {
       // The dialogue workspace always has a local empty-state placeholder.
       // Persist it before any message-history GET so a missing default never
       // produces a deliberate 404 in the browser console.
-      await ensurePersistedSession(activeSessionIds.value.dialogue);
+      if (!(await ensurePersistedSession(activeSessionIds.value.dialogue))) {
+        hydrationStarted = false;
+        hydrationError.value = "会话暂时无法同步到服务端，请检查服务后重试。";
+        return false;
+      }
+      return true;
     } catch {
       // backend 501 or offline — keep the local-only default sessions
       hydrationStarted = false;
+      hydrationError.value = "历史会话暂时无法加载，请检查服务后重试。";
+      return false;
+    } finally {
+      isHydrating.value = false;
     }
   }
 
@@ -178,6 +206,50 @@ export const useSessionsStore = defineStore("sessions", () => {
     return true;
   }
 
+  async function generateTitleFromFirstMessage(
+    sessionId: string,
+    firstMessage: string,
+    expectedTitle: string,
+  ): Promise<boolean> {
+    const message = firstMessage.trim();
+    const session = sessions.value.find((item) => item.id === sessionId);
+    if (
+      !auth.isAuthenticated ||
+      !message ||
+      !session ||
+      session.type !== "dialogue" ||
+      session.title !== expectedTitle ||
+      pendingTitleGeneration.has(sessionId)
+    ) {
+      return false;
+    }
+    pendingTitleGeneration.add(sessionId);
+    try {
+      if (!(await ensurePersistedSession(sessionId))) return false;
+      const suggestion = await sessionsApi.suggestTitle(
+        sessionId,
+        { first_message: message },
+        auth.normalizedApiKey,
+      );
+      const current = sessions.value.find((item) => item.id === sessionId);
+      const nextTitle = suggestion.title.trim();
+      // A manual rename made while the model was working always wins.
+      if (!current || current.title !== expectedTitle || !nextTitle) return false;
+      current.title = nextTitle;
+      try {
+        await sessionsApi.rename(sessionId, { title: nextTitle }, auth.normalizedApiKey);
+        return true;
+      } catch {
+        if (current.title === nextTitle) current.title = expectedTitle;
+        return false;
+      }
+    } catch {
+      return false;
+    } finally {
+      pendingTitleGeneration.delete(sessionId);
+    }
+  }
+
   function deleteSession(sessionId: string, locked: boolean): DeleteSessionResult {
     const session = sessions.value.find((item) => item.id === sessionId);
     if (locked || !session) {
@@ -235,11 +307,14 @@ export const useSessionsStore = defineStore("sessions", () => {
     activeDialogueSessionId,
     activeQaSessionId,
     activeSession,
+    isHydrating,
+    hydrationError,
     activeSessionFor,
     sessionsByType,
     createSession,
     selectSession,
     renameSession,
+    generateTitleFromFirstMessage,
     deleteSession,
     ensureHydrated,
     ensurePersistedSession,

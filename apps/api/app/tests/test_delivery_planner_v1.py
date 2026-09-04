@@ -1,8 +1,10 @@
 from datetime import timedelta
+from typing import Literal
 
 import pytest
 
 from app.application.analysis_output_adapter_v1 import AnalysisOutputAdapterV1
+from app.application.answer_view_projector_v1 import DeterministicAnswerViewProjectorV1
 from app.application.delivery_planner_v1 import DeterministicDeliveryPlannerV1
 from app.application.delivery_shadow_v1 import DeliveryShadowV1
 from app.domain.agent_run.analysis_output import (
@@ -16,6 +18,7 @@ from app.domain.agent_run.claims import (
     CalculationLineageV2,
     ClaimScopeV2,
     EvidenceReferenceV2,
+    StatementKindV2,
     VerifiedAnalysisSnapshotV2,
     VerifiedClaimV2,
 )
@@ -156,6 +159,128 @@ def _delivery_case(
     )
     result = DeterministicDeliveryPlannerV1().plan(request, snapshot)
     return handoff, snapshot, output, catalog, request, result
+
+
+def _attachment_delivery_case(
+    claim_texts: tuple[str, ...],
+    *,
+    statement_kinds: tuple[StatementKindV2, ...] | None = None,
+    verification_reason_code: str = "ANALYSIS_EXACT_EXCERPT_VERIFIED",
+    verification_reason_codes: tuple[str, ...] | None = None,
+    detail_level: Literal["concise", "standard", "detailed"] = "standard",
+    locale: str = "zh-CN",
+):
+    handoff = _accepted_result_v2()
+    assert handoff.analysis_input is not None
+    source_evidence = handoff.analysis_input.evidence.items[0]
+    requirement_id = source_evidence.candidate.requirement_binding.requirement_id
+    evidence_refs = tuple(
+        EvidenceReferenceV2(
+            evidence_id=f"attachment-evidence-{index:02d}",
+            evidence_hash=f"{index:064x}",
+            requirement_id=requirement_id,
+        )
+        for index in range(1, len(claim_texts) + 1)
+    )
+    resolved_kinds = statement_kinds or tuple("fact" for _ in claim_texts)
+    if len(resolved_kinds) != len(claim_texts):
+        raise ValueError("attachment claim kinds must match claim texts")
+    resolved_reason_codes = verification_reason_codes or tuple(
+        verification_reason_code for _ in claim_texts
+    )
+    if len(resolved_reason_codes) != len(claim_texts):
+        raise ValueError("attachment verification reasons must match claim texts")
+    factual_claim_ids = tuple(
+        f"attachment-claim-{index:02d}"
+        for index, statement_kind in enumerate(resolved_kinds, start=1)
+        if statement_kind in {"fact", "calculation", "comparison"}
+    )
+    claims = tuple(
+        VerifiedClaimV2(
+            claim_id=f"attachment-claim-{index:02d}",
+            statement_kind=statement_kind,
+            text=text,
+            scope=ClaimScopeV2(
+                subject_refs=("att_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",),
+            ),
+            evidence_refs=(evidence_refs[index - 1],),
+            premise_claim_ids=(
+                factual_claim_ids if statement_kind in {"inference", "recommendation"} else ()
+            ),
+            verification_reason_code=resolved_reason_codes[index - 1],
+        )
+        for index, (text, statement_kind) in enumerate(
+            zip(claim_texts, resolved_kinds, strict=True),
+            start=1,
+        )
+    )
+    produced_at = handoff.decision.decided_at + timedelta(seconds=1)
+    snapshot = VerifiedAnalysisSnapshotV2.create(
+        verified_snapshot_id="verified-snapshot-temporary-attachment",
+        request_ref=handoff.decision.request_ref,
+        plan_ref=handoff.decision.plan_ref,
+        evidence_bundle_ref=handoff.decision.evidence_bundle_ref,
+        sufficiency_decision_ref=handoff.decision.sufficiency_decision_ref,
+        directive_id=handoff.decision.directive_ref.directive_id,
+        verified_claims=claims,
+        evidence_refs=evidence_refs,
+        limitations=("ANALYSIS_DATA_AS_OF_UNKNOWN",),
+    )
+    snapshot_result = AnalysisSnapshotBuildResultV2(
+        build_result_id="snapshot-build-temporary-attachment",
+        verification_result_ref=ArtifactRef(
+            artifact_id="verification-temporary-attachment",
+            revision=1,
+            artifact_hash="e" * 64,
+        ),
+        outcome="built",
+        snapshot=snapshot,
+        reason_codes=("ANALYSIS_SNAPSHOT_BUILT",),
+    )
+    output = AnalysisOutputAdapterV1().adapt(
+        handoff,
+        snapshot_result,
+        produced_at=produced_at,
+    )
+    catalog = CitationCatalogV1(
+        evidence_bundle_ref=snapshot.evidence_bundle_ref,
+        items=tuple(
+            CitationCatalogItemV1(
+                evidence_id=reference.evidence_id,
+                citation_id=f"attachment-citation-{index:02d}",
+                source_type="temporary_attachment",
+                file_id="att_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                file_name="approved-attachment.docx",
+                source_span=f"paragraph:{index}",
+                preview_text=text[:1_000],
+            )
+            for index, (reference, text) in enumerate(
+                zip(evidence_refs, claim_texts, strict=True),
+                start=1,
+            )
+        ),
+    )
+    delivery_request = DeliveryRequestV1(
+        delivery_request_id="delivery-request-temporary-attachment",
+        request_ref=output.request_ref,
+        surface="chat",
+        format="view_model",
+        detail_level=detail_level,
+        locale=locale,
+        timezone="Asia/Shanghai",
+        max_inline_rows=50,
+        max_inline_blocks=16,
+        requested_at=produced_at + timedelta(seconds=1),
+    )
+    request = DeliveryPlanRequestV1(
+        idempotency_key="delivery-temporary-attachment",
+        analysis_output=output,
+        analysis_output_ref=output.to_ref(),
+        delivery_request=delivery_request,
+        citation_catalog=catalog,
+    )
+    result = DeterministicDeliveryPlannerV1().plan(request, snapshot)
+    return snapshot, output, catalog, result
 
 
 def _record_view(evidence_id: str) -> VerifiedDataViewV1:
@@ -317,6 +442,187 @@ def test_optional_chart_degrades_without_removing_the_accessible_table() -> None
     assert "chart" not in kinds
     assert {"metric_grid", "data_table"} <= kinds
     assert "DELIVERY_OPTIONAL_CHART_NOT_REPRESENTABLE" in result.reason_codes
+
+
+def test_temporary_attachment_exact_excerpts_skip_summary_without_truncating_claims() -> None:
+    claim_texts = ("A" * 16_000, "B" * 16_000, "C" * 16_000)
+    snapshot, output, catalog, result = _attachment_delivery_case(
+        claim_texts,
+        locale="en-US",
+    )
+
+    assert result.outcome == "planned"
+    assert result.plan is not None
+    assert tuple(section.kind for section in result.plan.sections) == (
+        "key_findings",
+        "limitations",
+        "citations",
+    )
+    view = DeterministicAnswerViewProjectorV1().project(
+        result,
+        output,
+        snapshot,
+        catalog,
+    )
+    findings = next(block for block in view.blocks if block.kind == "key_findings")
+    assert findings.label == "Verified excerpts"
+    assert tuple(item.text for item in findings.items) == claim_texts
+    assert all(len(item.text) == 16_000 for item in findings.items)
+
+
+def test_temporary_attachment_excerpt_visibility_limit_is_explicitly_degraded() -> None:
+    claim_texts = tuple(f"exact excerpt {index}" for index in range(13))
+    snapshot, output, catalog, result = _attachment_delivery_case(
+        claim_texts,
+        detail_level="detailed",
+    )
+
+    assert result.outcome == "planned_degraded"
+    assert result.plan is not None
+    assert "DELIVERY_ATTACHMENT_EXCERPTS_VISIBILITY_LIMITED" in result.reason_codes
+    view = DeterministicAnswerViewProjectorV1().project(
+        result,
+        output,
+        snapshot,
+        catalog,
+    )
+    findings = next(block for block in view.blocks if block.kind == "key_findings")
+    assert view.status == "partial"
+    assert findings.label == "已验证原文片段"
+    assert len(findings.items) == 12
+    assert tuple(item.text for item in findings.items) == claim_texts[:12]
+    assert len(result.plan.citation_ids) == 12
+    assert len(view.citations) == 12
+
+
+def test_temporary_attachment_semantic_claims_separate_overview_from_findings() -> None:
+    claim_texts = (
+        "核心条款要求在正式签署前完成授权核验。",
+        "该文件概述了产品规划、风险和后续安排。",
+        "建议由法务复核授权附件后再推进签署。",
+    )
+    snapshot, output, catalog, result = _attachment_delivery_case(
+        claim_texts,
+        statement_kinds=("fact", "inference", "recommendation"),
+        verification_reason_code="ATTACHMENT_SEMANTIC_ENTAILMENT_VERIFIED",
+    )
+
+    assert result.outcome == "planned"
+    assert result.plan is not None
+    assert tuple(section.kind for section in result.plan.sections) == (
+        "summary",
+        "key_findings",
+        "limitations",
+        "citations",
+    )
+    view = DeterministicAnswerViewProjectorV1().project(
+        result,
+        output,
+        snapshot,
+        catalog,
+    )
+    summary = next(block for block in view.blocks if block.kind == "summary")
+    findings = next(block for block in view.blocks if block.kind == "key_findings")
+    assert summary.body == claim_texts[1]
+    assert summary.binding.claim_ids == ("attachment-claim-02",)
+    assert findings.label == "核心发现与行动建议"
+    assert tuple(item.text for item in findings.items) == (
+        claim_texts[0],
+        claim_texts[2],
+    )
+    assert tuple(item.statement_kind for item in findings.items) == (
+        "fact",
+        "recommendation",
+    )
+    assert findings.binding.claim_ids == (
+        "attachment-claim-01",
+        "attachment-claim-03",
+    )
+
+
+def test_temporary_attachment_mixed_exact_premises_are_not_presented() -> None:
+    exact_text = "FULL SOURCE CHUNK MUST REMAIN INTERNAL"
+    claim_texts = (
+        exact_text,
+        "该文件主要说明审批范围与交付条件。",
+        "建议在执行前复核审批附件。",
+    )
+    snapshot, output, catalog, result = _attachment_delivery_case(
+        claim_texts,
+        statement_kinds=("fact", "inference", "recommendation"),
+        verification_reason_codes=(
+            "ANALYSIS_EXACT_EXCERPT_VERIFIED",
+            "ATTACHMENT_SEMANTIC_ENTAILMENT_VERIFIED",
+            "ATTACHMENT_SEMANTIC_ENTAILMENT_VERIFIED",
+        ),
+    )
+
+    assert result.outcome == "planned"
+    assert result.plan is not None
+    view = DeterministicAnswerViewProjectorV1().project(
+        result,
+        output,
+        snapshot,
+        catalog,
+    )
+    rendered = "\n".join(
+        block.body if block.kind == "summary" else "\n".join(item.text for item in block.items)
+        for block in view.blocks
+        if block.kind in {"summary", "key_findings"}
+    )
+    assert exact_text not in rendered
+    assert view.citations
+    assert {item.evidence_id for item in view.citations} == {
+        "attachment-evidence-02",
+        "attachment-evidence-03",
+    }
+    assert result.plan.citation_ids == (
+        "attachment-citation-02",
+        "attachment-citation-03",
+    )
+
+
+def test_temporary_attachment_unknown_claim_profile_is_refused() -> None:
+    _, _, _, result = _attachment_delivery_case(
+        ("unclassified attachment claim",),
+        verification_reason_code="UNKNOWN_ATTACHMENT_VERIFICATION",
+    )
+
+    assert result.outcome == "refused"
+    assert result.plan is None
+    assert result.reason_codes == ("DELIVERY_ATTACHMENT_CLAIM_PROFILE_UNSUPPORTED",)
+
+
+def test_temporary_attachment_catalog_does_not_override_a_data_view_plan() -> None:
+    _, snapshot, _, catalog, request, _ = _delivery_case("db")
+    source = catalog.items[0]
+    attachment_catalog = CitationCatalogV1(
+        evidence_bundle_ref=catalog.evidence_bundle_ref,
+        items=(
+            CitationCatalogItemV1(
+                evidence_id=source.evidence_id,
+                citation_id=source.citation_id,
+                source_type="temporary_attachment",
+                file_id="att_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                file_name="approved-attachment.xlsx",
+                source_span="sheet:1/row:1",
+                preview_text=source.preview_text,
+            ),
+        ),
+    )
+
+    result = DeterministicDeliveryPlannerV1().plan(
+        request.model_copy(update={"citation_catalog": attachment_catalog}),
+        snapshot,
+    )
+
+    assert result.outcome == "planned"
+    assert result.plan is not None
+    assert tuple(section.kind for section in result.plan.sections) == (
+        "summary",
+        "data_table",
+        "citations",
+    )
 
 
 def test_snapshot_or_citation_closure_failure_is_typed_refusal() -> None:

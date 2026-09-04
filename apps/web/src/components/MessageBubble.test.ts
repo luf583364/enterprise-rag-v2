@@ -22,16 +22,32 @@ describe("MessageBubble retrieval activity", () => {
     expect(source).toContain(
       "usesBusinessRenderer && message.business && message.status !== 'streaming'",
     );
-    expect(source).toContain(
-      'v-if="message.table && !usesBusinessRenderer && !message.answerView"',
-    );
-    expect(source).toContain('v-if="message.answerView"');
+    expect(source).toContain("const usesAttachmentMarkdownReport = computed");
+    expect(source).toContain('citation.source_type === "temporary_attachment"');
+    expect(source).toContain("const rendersAnswerView = computed");
+    expect(source).toContain('v-if="message.table && !usesBusinessRenderer && !rendersAnswerView"');
+    expect(source).toContain('v-if="rendersAnswerView && message.answerView"');
     expect(source).toContain(':view-model="message.answerView"');
     expect(source).toContain("previewCitationSource: [payload: { citation: CitationItem | null; message: ChatMessage }]");
     expect(source).toContain("@preview-source=\"emit('previewCitationSource', { citation: $event, message })\"");
-    expect(source).toContain('name="stream-block"');
-    expect(source).toContain('text.split(/\\n{2,}/)');
-    expect(source).toContain("opacity 160ms ease-out");
+    expect(source).toContain("SafeMarkdownContent");
+    expect(source).toContain(':content="message.content"');
+    expect(source).toContain("copyPlainText(props.message.content)");
+    expect(source).toContain('import { formatMessageTimestamp } from "@/utils/dateTime"');
+    expect(source).toContain("const messageTimestamp = computed");
+    expect(source).toContain("formatMessageTimestamp(props.message.createdAt)");
+    expect(source).toContain('v-if="canCopy || messageTimestamp"');
+    expect(source).toContain('class="message__timestamp"');
+    expect(source).toContain("复制用户问题");
+    expect(source).toContain("复制助手回答");
+    expect(source).toContain('copyState === "copied"');
+    expect(source).toContain(".message:hover .message__actions");
+    expect(source).toContain(".message:focus-within .message__actions");
+    expect(source).toContain("@media (hover: none), (pointer: coarse)");
+    expect(source).toContain(".message__timestamp {");
+    expect(source).toContain(":class=\"{ 'is-visible': copyState !== 'idle' }\"");
+    expect(source).not.toContain("v-html");
+    expect(source).toContain("max-width: min(88%, 960px)");
     expect(source).toContain(
       ':progressive="message.table.presentation?.progressive_reveal ?? false"',
     );

@@ -3,6 +3,8 @@
 // best-effort by the stores — callers decide how to fall back on failure.
 import type {
   AppendMessageRequest,
+  ConversationTitleSuggestionDTO,
+  ConversationTitleSuggestionRequest,
   CreateSessionRequest,
   MessageDTO,
   RenameSessionRequest,
@@ -61,6 +63,17 @@ export const sessionsApi = {
     send<SessionDTO>("/api/sessions", "POST", req, apiKey),
   rename: (sessionId: string, req: RenameSessionRequest, apiKey?: string) =>
     send<SessionDTO>(`/api/sessions/${sessionId}`, "PATCH", req, apiKey),
+  suggestTitle: (
+    sessionId: string,
+    req: ConversationTitleSuggestionRequest,
+    apiKey?: string,
+  ) =>
+    send<ConversationTitleSuggestionDTO>(
+      `/api/sessions/${sessionId}/title-suggestion`,
+      "POST",
+      req,
+      apiKey,
+    ),
   remove: (sessionId: string, apiKey?: string) =>
     send<void>(`/api/sessions/${sessionId}`, "DELETE", undefined, apiKey),
   listMessages: (sessionId: string, apiKey?: string) =>

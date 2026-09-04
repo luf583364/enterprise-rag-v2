@@ -172,6 +172,20 @@ def _directive_is_covered(
     request: AnalysisHandoffRequestV1 | AnalysisHandoffRequestV2,
 ) -> bool:
     directive = request.directive
+    if directive.analysis_kind == "document_analysis":
+        attachment_requirements = tuple(
+            requirement
+            for requirement in request.evidence.requirements
+            if requirement.evidence_kind == "temporary_attachment"
+        )
+        if not attachment_requirements:
+            return False
+        requirement_subjects = {
+            subject_ref
+            for requirement in attachment_requirements
+            for subject_ref in requirement.subject_refs
+        }
+        return set(directive.subject_refs) == requirement_subjects
     if directive.analysis_kind != "comparison":
         return True
     requirement_subjects = {
@@ -204,7 +218,30 @@ def _build_analysis_input(
             "budget": request.budget.model_dump(mode="json"),
         }
     )
-    limitations = request.limitations or decision.reason_codes if limited else ()
+    if not limited:
+        limitations = ()
+    else:
+        attachment_limitations = (
+            tuple(
+                code
+                for item in bundle.items
+                for code in (
+                    *item.candidate.limitation_codes,
+                    *item.admission_limitation_codes,
+                )
+            )
+            if request.directive.analysis_kind == "document_analysis"
+            else ()
+        )
+        limitations = tuple(
+            dict.fromkeys(
+                (
+                    *request.limitations,
+                    *decision.reason_codes,
+                    *(attachment_limitations),
+                )
+            )
+        )
     return AnalysisInputV1(
         analysis_input_id=f"analysis-input-{fingerprint[:24]}",
         request_ref=bundle.request_ref,

@@ -16,7 +16,13 @@ export interface ChatAttachmentUploadResponse {
   file_name: string;
   content_type: string;
   size_bytes: number;
+  source_type: "image" | "document";
   status?: string;
+  content_truncated: boolean;
+}
+
+export interface ChatAttachmentItem extends ChatAttachmentUploadResponse {
+  created_at: string;
 }
 
 export interface DialogueSubmitPayload {

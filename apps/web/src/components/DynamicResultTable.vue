@@ -157,7 +157,6 @@ function cellText(value: unknown): string {
   padding-bottom: 2px;
   overscroll-behavior-inline: contain;
   scrollbar-color: var(--c-text-muted) var(--c-surface-2);
-  scrollbar-gutter: stable;
   scrollbar-width: auto;
 }
 

@@ -8,13 +8,19 @@ this store from the chat context path; memory cutover belongs to QR-03.
 
 from __future__ import annotations
 
+import logging
 from collections.abc import Callable
 from typing import TypeVar
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request, status
 
-from app.api.auth import get_identity_service, optional_authenticated_or_api_key
+from app.api.auth import (
+    get_identity_service,
+    optional_authenticated_or_api_key,
+    require_authenticated_or_api_key,
+)
 from app.application.container import Container, get_container
+from app.application.conversation_title_service import ConversationTitleService
 from app.application.session_message_service import SessionMessageService
 from app.application.server_memory_service import (
     ServerMemoryConfigurationError,
@@ -22,6 +28,7 @@ from app.application.server_memory_service import (
 )
 from app.core.config import Settings, get_settings
 from app.core.flags import require_flag
+from app.domain.context.chat_attachment import ChatAttachmentNotFound
 from app.domain.context.session_store import (
     AppendedConversationMessage,
     IdempotencyConflict,
@@ -38,6 +45,8 @@ from app.infrastructure.persistence.sqlite_session_message_store import (
 )
 from app.schemas.sessions import (
     AppendMessageRequest,
+    ConversationTitleSuggestionDTO,
+    ConversationTitleSuggestionRequest,
     CreateSessionRequest,
     MessageDTO,
     RenameSessionRequest,
@@ -53,6 +62,7 @@ router = APIRouter(
 )
 
 T = TypeVar("T")
+logger = logging.getLogger(__name__)
 
 
 def resolve_session_principal(
@@ -105,6 +115,18 @@ def get_session_message_service(
         owned_mode=owned_mode,
         actor_id=principal.user_id if principal is not None else None,
     )
+
+
+def get_conversation_title_service(
+    container: Container = Depends(get_container),
+) -> ConversationTitleService:
+    service = getattr(container, "conversation_title_service", None)
+    if not isinstance(service, ConversationTitleService):
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="conversation title generator unavailable",
+        )
+    return service
 
 
 def _to_session_dto(record: StoredConversationSession) -> SessionDTO:
@@ -210,12 +232,48 @@ def rename_session(
     return _to_session_dto(_run(lambda: service.rename_session(session_id, req.title)))
 
 
+@router.post(
+    "/{session_id}/title-suggestion",
+    response_model=ConversationTitleSuggestionDTO,
+    dependencies=[Depends(require_flag("conversation_title_generation_v1"))],
+)
+def suggest_conversation_title(
+    session_id: str,
+    req: ConversationTitleSuggestionRequest,
+    _principal: IdentityPrincipal = Depends(require_authenticated_or_api_key),
+    session_service: SessionMessageService = Depends(get_session_message_service),
+    title_service: ConversationTitleService = Depends(get_conversation_title_service),
+) -> ConversationTitleSuggestionDTO:
+    # This ownership-scoped read is intentionally performed before any model
+    # call. A caller cannot use the endpoint for another actor's session.
+    _run(lambda: session_service.list_messages(session_id, limit=1))
+    suggestion = title_service.suggest(req.first_message)
+    return ConversationTitleSuggestionDTO(title=suggestion.title, source=suggestion.source)
+
+
 @router.delete("/{session_id}", status_code=204)
 def delete_session(
     session_id: str,
     service: SessionMessageService = Depends(get_session_message_service),
+    container: Container = Depends(get_container),
+    principal: IdentityPrincipal | None = Depends(resolve_session_principal),
 ) -> None:
     _run(lambda: service.delete_session(session_id))
+    attachment_service = getattr(container, "chat_attachment_service", None)
+    if principal is None or attachment_service is None:
+        return
+    try:
+        attachment_service.delete_session_attachments(
+            actor_id=principal.user_id,
+            session_id=session_id,
+        )
+    except (ChatAttachmentNotFound, OSError):
+        # The session is already gone and the orphaned files remain inaccessible.
+        # Keep deletion successful while making cleanup failures observable.
+        logger.exception(
+            "chat attachment cleanup failed after session deletion",
+            extra={"actor_id": principal.user_id, "session_id": session_id},
+        )
 
 
 @router.get("/{session_id}/messages", response_model=list[MessageDTO])

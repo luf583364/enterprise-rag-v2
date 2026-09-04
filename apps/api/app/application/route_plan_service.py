@@ -35,6 +35,9 @@ from app.domain.query_routing.pending_state import (
     PendingRouteState,
     PendingRouteStateUnavailable,
 )
+from app.domain.query_routing.query_handling_policy import (
+    SEMANTIC_UNDERSTANDING_UNAVAILABLE,
+)
 from app.domain.query_routing.query_envelope import QueryEnvelope, RequestedResources
 from app.domain.query_routing.route_plan import (
     ClarificationRequest,
@@ -302,7 +305,7 @@ class RoutePlanService:
             rejection = RejectionDecision(
                 rejection_code=code,
                 safe_message_key=_safe_rejection_message_key(code),
-                retryable=False,
+                retryable=code == SEMANTIC_UNDERSTANDING_UNAVAILABLE,
                 audit_ref=_stable_id("audit", envelope.request_context.request_id, code),
                 internal_reason_ref=_stable_id(
                     "reason",
@@ -423,6 +426,8 @@ def _default_scope_intent(envelope: QueryEnvelope) -> ScopeIntent:
 
 
 def _safe_rejection_message_key(code: str) -> str:
+    if code == SEMANTIC_UNDERSTANDING_UNAVAILABLE:
+        return "route.semantic_understanding.unavailable"
     if code == "CLARIFICATION_ATTEMPTS_EXHAUSTED":
         return "route.clarification.exhausted"
     if code in {

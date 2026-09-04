@@ -10,11 +10,23 @@ const editorSource = readFileSync(
   fileURLToPath(new URL("../components/entity-registry/EntityDraftEditor.vue", import.meta.url)),
   "utf-8",
 );
+const batchSource = readFileSync(
+  fileURLToPath(
+    new URL("../components/entity-registry/EntityBatchImportDialog.vue", import.meta.url),
+  ),
+  "utf-8",
+);
+const refreshButtonSource = readFileSync(
+  fileURLToPath(new URL("../components/ConsoleRefreshButton.vue", import.meta.url)),
+  "utf-8",
+);
 
 describe("DataDictionaryPage entity registry runtime", () => {
   it("loads the versioned registry instead of displaying planned static content", () => {
     expect(source).toContain("getEntityRegistryOverview");
     expect(source).toContain("listEntityDrafts");
+    expect(source).toContain("listEntityRegistryBindingOptions");
+    expect(source).toContain("listEntityRegistryBindingSources");
     expect(source).toContain("listEntityRegistryReleases");
     expect(source).toContain("数据字典 · 实体治理");
     expect(source).not.toContain("PLANNED CAPABILITY");
@@ -31,9 +43,10 @@ describe("DataDictionaryPage entity registry runtime", () => {
     expect(source).toContain('aria-live="polite"');
   });
 
-  it("keeps the no-business-database boundary visible and removes fake examples", () => {
-    expect(source).toContain("尚未连接销售或物流数据库");
-    expect(source).toContain("逻辑字段目录保持 fail-closed");
+  it("keeps the reviewed-field boundary visible and removes fake examples", () => {
+    expect(source).toContain("仅可选择已批准的逻辑字段");
+    expect(source).toContain("不会显示数据库表、列或 SQL");
+    expect(source).toContain("字段目录保持 fail-closed");
     expect(source).not.toContain("CUST_TYPE");
     expect(source).not.toContain("const groups");
     expect(source).not.toContain("const entries");
@@ -68,19 +81,39 @@ describe("DataDictionaryPage entity registry runtime", () => {
   it("limits the editor to governed logical fields and accessible controls", () => {
     expect(editorSource).toContain("实体 ID");
     expect(editorSource).toContain("别名（每行一个）");
-    expect(editorSource).toContain("来源 ID");
+    expect(editorSource).toContain("数据源");
     expect(editorSource).toContain("逻辑字段");
     expect(editorSource).toContain("匹配值");
+    expect(editorSource).toContain("bindingOptions");
+    expect(editorSource).toContain("bindingSources");
+    expect(editorSource).toContain("sourceChoicesFor(binding)");
+    expect(editorSource).toContain("<AppSelect");
+    expect(editorSource).toContain("sourceSelectOptionsFor(binding)");
+    expect(editorSource).toContain("fieldSelectOptionsFor(binding)");
+    expect(editorSource).toContain("仅检索，待字段审批");
+    expect(editorSource).toContain("optionsFor(binding)");
     expect(editorSource).toContain("不会接收数据库地址、表名、物理列或");
-    expect(editorSource).toContain("SQL。所有绑定仍需通过服务端来源与逻辑字段目录校验");
+    expect(editorSource).toMatch(/SQL[。；]所有绑定仍需通过服务端来源与逻辑字段目录校验/);
     expect(editorSource).toContain('role="dialog"');
     expect(editorSource).toContain('aria-label="关闭编辑器"');
     expect(editorSource).toContain("@keydown.esc");
     expect(editorSource).toContain('class="dialog-error" role="alert"');
   });
 
+  it("supports quick drafts and governed Excel-column batch creation", () => {
+    expect(source).toContain("批量粘贴");
+    expect(source).toContain("saveBatchDrafts");
+    expect(source).toContain("Promise.allSettled");
+    expect(editorSource).toContain("快速新增实体");
+    expect(editorSource).toContain("系统会自动生成标识与主别名");
+    expect(editorSource).toContain("form.enabled = false");
+    expect(batchSource).toContain("从 Excel 复制一列名称");
+    expect(batchSource).toContain("不会自动发布");
+    expect(batchSource).toContain('role="dialog"');
+  });
+
   it("provides reduced-motion and responsive acceptance boundaries", () => {
-    expect(source).toContain("prefers-reduced-motion: reduce");
+    expect(refreshButtonSource).toContain("prefers-reduced-motion: reduce");
     expect(source).toContain("@media (max-width: 1120px)");
     expect(source).toContain("@media (max-width: 680px)");
     expect(editorSource).toContain("@media (max-width: 700px)");

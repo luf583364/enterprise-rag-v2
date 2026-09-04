@@ -9,9 +9,11 @@ from app.application.readable_knowledge_base_service import (
     ReadableKnowledgeBaseService,
     ReadableKnowledgeBaseUnavailable,
 )
+from app.application.resource_authorization_runtime_service import RuntimeAuthorizationMode
 from app.domain.identity.models import UserStatus
 from app.domain.identity.resource_authorization import (
     AuthorizedResource,
+    ResourceAuthorizationComparison,
     ResourceAuthorizationResult,
     ResourceGrantSource,
     ResourceGrantSourceKind,
@@ -65,26 +67,58 @@ def _resource(kb_id: str = "kb-1") -> AuthorizedResource:
 
 
 class _AuthorizationStore:
-    def __init__(self, result: ResourceAuthorizationResult) -> None:
+    def __init__(
+        self,
+        result: ResourceAuthorizationResult,
+        *,
+        v1_knowledge_base_ids: tuple[str, ...] = (),
+    ) -> None:
         self.result = result
-        self.calls: list[tuple[str, datetime | None]] = []
+        self.v1_knowledge_base_ids = v1_knowledge_base_ids
+        self.resolve_calls: list[tuple[str, datetime | None]] = []
+        self.compare_calls: list[tuple[str, datetime | None]] = []
 
     def resolve(self, *, actor_id: str, evaluated_at: datetime | None = None):
-        self.calls.append((actor_id, evaluated_at))
+        self.resolve_calls.append((actor_id, evaluated_at))
         return self.result
+
+    def compare_v1_and_v2(self, *, actor_id: str, evaluated_at: datetime | None = None):
+        self.compare_calls.append((actor_id, evaluated_at))
+        return ResourceAuthorizationComparison(
+            actor_id=actor_id,
+            v1_knowledge_base_ids=self.v1_knowledge_base_ids,
+            v2=self.result,
+            differences=(),
+        )
 
 
 class _Availability:
-    def __init__(self, records=(), error: Exception | None = None) -> None:
+    def __init__(
+        self,
+        records=(),
+        error: Exception | None = None,
+        *,
+        published_release_ids: tuple[str, ...] = (),
+    ) -> None:
         self.records = records
         self.error = error
+        self.published_release_ids = published_release_ids
         self.calls: list[tuple[str, ...]] = []
+
+    def list_published_release_ids(self) -> tuple[str, ...]:
+        if self.error is not None:
+            raise self.error
+        return self.published_release_ids
 
     def read_authorized_release_records(self, knowledge_base_ids: tuple[str, ...]):
         self.calls.append(knowledge_base_ids)
         if self.error is not None:
             raise self.error
-        return self.records
+        return tuple(
+            record
+            for record in self.records
+            if record.knowledge_base.kb_id in knowledge_base_ids
+        )
 
 
 def _record(kb_id: str = "kb-1"):
@@ -107,10 +141,22 @@ def _record(kb_id: str = "kb-1"):
     )
 
 
-def _service(result: ResourceAuthorizationResult, availability: _Availability):
+def _service(
+    result: ResourceAuthorizationResult,
+    availability: _Availability,
+    *,
+    mode: RuntimeAuthorizationMode = "enforce",
+    v1_knowledge_base_ids: tuple[str, ...] = (),
+    platform_manager_all_published: bool = False,
+):
     return ReadableKnowledgeBaseService(
-        resource_authorization=_AuthorizationStore(result),
+        resource_authorization=_AuthorizationStore(
+            result,
+            v1_knowledge_base_ids=v1_knowledge_base_ids,
+        ),
         availability=availability,
+        authorization_mode=mode,
+        platform_manager_all_published=platform_manager_all_published,
         clock=lambda: NOW,
     )
 
@@ -124,7 +170,44 @@ def test_catalog_intersects_capabilities_grant_and_active_release() -> None:
     assert [item.kb_id for item in result.knowledge_bases] == ["kb-1"]
     assert result.knowledge_bases[0].published_document_count == 2
     assert result.knowledge_bases[0].grant_sources == ("department",)
+    assert result.catalog_visibility == "granted"
     assert availability.calls == [("kb-1",)]
+
+
+def test_platform_manager_catalog_lists_all_valid_published_releases_without_query_grants() -> None:
+    availability = _Availability(
+        (_record("kb-1"), _record("kb-2")),
+        published_release_ids=("kb-1", "kb-2"),
+    )
+    result = _service(
+        _authorization(),
+        availability,
+        platform_manager_all_published=True,
+    ).list_accessible(
+        actor=_actor(
+            "knowledge.kb.read",
+            "knowledge.query.execute",
+            "system.platform.manage",
+        )
+    )
+
+    assert [item.kb_id for item in result.knowledge_bases] == ["kb-1", "kb-2"]
+    assert result.catalog_visibility == "platform_manager"
+    assert result.authorization_revision == 7
+    assert availability.calls == [("kb-1",), ("kb-2",)]
+
+
+def test_platform_catalog_flag_does_not_expand_an_ordinary_user_query_scope() -> None:
+    availability = _Availability((_record("kb-1"),), published_release_ids=("kb-1",))
+    result = _service(
+        _authorization(),
+        availability,
+        platform_manager_all_published=True,
+    ).list_accessible(actor=_actor("knowledge.kb.read", "knowledge.query.execute"))
+
+    assert result.knowledge_bases == ()
+    assert result.catalog_visibility == "granted"
+    assert availability.calls == []
 
 
 def test_catalog_returns_truthful_empty_result_when_no_query_grant() -> None:
@@ -135,6 +218,37 @@ def test_catalog_returns_truthful_empty_result_when_no_query_grant() -> None:
 
     assert result.knowledge_bases == ()
     assert result.unavailable_count == 0
+    assert availability.calls == []
+
+
+@pytest.mark.parametrize("mode", ("legacy", "shadow"))
+def test_catalog_uses_v1_truth_in_legacy_and_shadow_modes(
+    mode: RuntimeAuthorizationMode,
+) -> None:
+    availability = _Availability((_record("policy-v2"),))
+    result = _service(
+        _authorization(),
+        availability,
+        mode=mode,
+        v1_knowledge_base_ids=("policy-v2",),
+    ).list_accessible(actor=_actor("knowledge.kb.read", "knowledge.query.execute"))
+
+    assert [item.kb_id for item in result.knowledge_bases] == ["policy-v2"]
+    assert result.knowledge_bases[0].grant_sources == ()
+    assert result.authorization_revalidate_at is None
+    assert availability.calls == [("policy-v2",)]
+
+
+def test_catalog_uses_v2_truth_in_enforce_mode() -> None:
+    availability = _Availability()
+    result = _service(
+        _authorization(),
+        availability,
+        mode="enforce",
+        v1_knowledge_base_ids=("policy-v2",),
+    ).list_accessible(actor=_actor("knowledge.kb.read", "knowledge.query.execute"))
+
+    assert result.knowledge_bases == ()
     assert availability.calls == []
 
 
@@ -149,6 +263,20 @@ def test_catalog_fails_closed_when_authorization_revision_is_stale() -> None:
     service = _service(
         _authorization(revision=8, resources=(_resource(),)),
         _Availability((_record(),)),
+    )
+
+    with pytest.raises(ReadableKnowledgeBaseUnavailable):
+        service.list_accessible(
+            actor=_actor("knowledge.kb.read", "knowledge.query.execute", revision=7)
+        )
+
+
+def test_catalog_fails_closed_when_shadow_comparison_revision_is_stale() -> None:
+    service = _service(
+        _authorization(revision=8),
+        _Availability((_record("policy-v2"),)),
+        mode="shadow",
+        v1_knowledge_base_ids=("policy-v2",),
     )
 
     with pytest.raises(ReadableKnowledgeBaseUnavailable):

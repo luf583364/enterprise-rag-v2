@@ -10,10 +10,12 @@ from sqlalchemy.exc import OperationalError
 
 from app.api.auth import require_admin
 from app.application.container import get_container
+from app.application.entity_registry_approval_catalog import ApprovedEntityRegistryField
 from app.application.entity_registry_service import EntityRegistryService
 from app.core.config import FeatureFlags, Settings, get_settings
 from app.core.flags import require_flag
 from app.domain.identity.models import IdentityPrincipal, UserRole
+from app.domain.entity_registry.ports import EnabledEntityRegistrySource
 from app.infrastructure.persistence.db import init_db, make_engine, make_session_factory
 from app.infrastructure.persistence.sqlite_entity_registry_store import SqliteEntityRegistryStore
 from app.main import app
@@ -25,6 +27,20 @@ class _ApprovedSources:
     def is_source_enabled(self, source_id: str) -> bool:
         return source_id == "source-test"
 
+    def enabled_sources(self) -> tuple[EnabledEntityRegistrySource, ...]:
+        return (
+            EnabledEntityRegistrySource(
+                source_id="source-test",
+                display_name="测试销售数据源",
+                source_type="analytics",
+            ),
+            EnabledEntityRegistrySource(
+                source_id="knowledge-test",
+                display_name="测试知识库",
+                source_type="knowledge",
+            ),
+        )
+
 
 class _ApprovedFields:
     def __init__(self, *, allow: bool = True) -> None:
@@ -35,6 +51,15 @@ class _ApprovedFields:
             "source-test",
             "product.logical_code",
         )
+
+    def approved_fields(self) -> tuple[ApprovedEntityRegistryField, ...]:
+        return (
+            ApprovedEntityRegistryField(
+                source_id="source-test",
+                logical_field_ref="product.logical_code",
+                display_name="测试产品编码",
+            ),
+        ) if self._allow else ()
 
 
 @pytest.fixture(autouse=True)
@@ -123,6 +148,33 @@ def test_entity_registry_admin_api_create_publish_update_and_rollback(tmp_path):
     assert empty.status_code == 200
     assert empty.json()["runtime_state"] is None
     assert empty.json()["preview"]["validation"]["valid"] is False
+
+    binding_options = client.get("/api/admin/entity-registry/binding-options")
+    assert binding_options.status_code == 200
+    assert binding_options.json() == [
+        {
+            "source_id": "source-test",
+            "logical_field_ref": "product.logical_code",
+            "display_name": "测试产品编码",
+        }
+    ]
+
+    binding_sources = client.get("/api/admin/entity-registry/binding-sources")
+    assert binding_sources.status_code == 200
+    assert binding_sources.json() == [
+        {
+            "source_id": "source-test",
+            "display_name": "测试销售数据源",
+            "source_type": "analytics",
+            "binding_enabled": True,
+        },
+        {
+            "source_id": "knowledge-test",
+            "display_name": "测试知识库",
+            "source_type": "knowledge",
+            "binding_enabled": False,
+        },
+    ]
 
     created = client.post("/api/admin/entity-registry/entities", json=_create_body())
     assert created.status_code == 201

@@ -9,6 +9,8 @@ from pydantic import Field, field_validator, model_validator
 
 from app.domain.agent_run.execution_result import SourceKind
 from app.domain.evidence.candidates import (
+    AttachmentChunkSupportContentV1,
+    AttachmentRetrievedChunkSupportContentV1,
     DocumentSupportContent,
     EvidenceCandidate,
     EvidenceCandidateKind,
@@ -116,6 +118,14 @@ def default_provenance_policy() -> EvidenceProvenancePolicy:
                 require_index_version=True,
             ),
             ProvenanceRule(
+                candidate_kind="attachment_chunk_support",
+                allowed_source_kinds=("temporary_attachment",),
+            ),
+            ProvenanceRule(
+                candidate_kind="attachment_retrieved_chunk_support",
+                allowed_source_kinds=("temporary_attachment",),
+            ),
+            ProvenanceRule(
                 candidate_kind="context_reference",
                 allowed_source_kinds=("context_packet",),
                 require_snapshot_id=True,
@@ -169,6 +179,26 @@ def assess_provenance(
                 for provenance in candidate.provenance
             ):
                 reasons.append("KNOWLEDGE_BASE_LINEAGE_PROVENANCE_MISMATCH")
+    if isinstance(candidate.content, AttachmentChunkSupportContentV1):
+        source_versions = {item.source_version for item in candidate.provenance}
+        if candidate.content.manifest_set_hash not in source_versions:
+            reasons.append("ATTACHMENT_MANIFEST_SET_PROVENANCE_MISMATCH")
+        if candidate.content.chunker_version not in source_versions:
+            reasons.append("ATTACHMENT_CHUNKER_PROVENANCE_MISMATCH")
+    if isinstance(candidate.content, AttachmentRetrievedChunkSupportContentV1):
+        source_versions = {item.source_version for item in candidate.provenance}
+        if candidate.content.manifest_set_hash not in source_versions:
+            reasons.append("ATTACHMENT_TARGETED_MANIFEST_SET_PROVENANCE_MISMATCH")
+        if candidate.content.retrieval_universe_hash not in source_versions:
+            reasons.append("ATTACHMENT_TARGETED_UNIVERSE_PROVENANCE_MISMATCH")
+        if candidate.content.retrieval_policy_version not in source_versions:
+            reasons.append("ATTACHMENT_TARGETED_POLICY_PROVENANCE_MISMATCH")
+        if not any(
+            item.source_kind == "temporary_attachment"
+            and item.index_version == candidate.content.index_content_hash
+            for item in candidate.provenance
+        ):
+            reasons.append("ATTACHMENT_TARGETED_INDEX_PROVENANCE_MISMATCH")
     unique_reasons = tuple(dict.fromkeys(reasons))
     status = "rejected" if unique_reasons else "verified"
     if not unique_reasons:

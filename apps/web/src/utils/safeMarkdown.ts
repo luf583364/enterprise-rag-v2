@@ -1,0 +1,177 @@
+export type InlineToken =
+  | { type: "text"; content: string }
+  | { type: "strong"; content: string }
+  | { type: "code"; content: string };
+
+export interface MarkdownListItem {
+  text: string;
+  depth: number;
+}
+
+export type SafeMarkdownBlock =
+  | { type: "heading"; level: 2 | 3; text: string }
+  | { type: "paragraph"; text: string }
+  | { type: "blockquote"; text: string }
+  | { type: "list"; ordered: boolean; items: MarkdownListItem[] }
+  | { type: "table"; columns: string[]; rows: string[][] }
+  | { type: "rule" };
+
+const LIST_RE = /^(\s*)([-+*]|\d+[.)])\s+(.+)$/;
+const HEADING_RE = /^(#{1,3})\s+(.+)$/;
+const STANDALONE_STRONG_RE = /^\*\*(.+?)\*\*\s*[:：]?$/;
+const RULE_RE = /^\s{0,3}([-*_])(?:\s*\1){2,}\s*$/;
+
+export function parseSafeMarkdown(content: string): SafeMarkdownBlock[] {
+  const lines = String(content || "").split(/\r?\n/);
+  const blocks: SafeMarkdownBlock[] = [];
+  let index = 0;
+
+  while (index < lines.length) {
+    const line = lines[index];
+    if (!line.trim()) {
+      index += 1;
+      continue;
+    }
+
+    if (isMarkdownTableStart(lines, index)) {
+      const columns = splitTableRow(line).map(plainTextFromMarkdown);
+      index += 2;
+      const rows: string[][] = [];
+      while (index < lines.length && isPipeRow(lines[index])) {
+        rows.push(splitTableRow(lines[index]).map(plainTextFromMarkdown));
+        index += 1;
+      }
+      blocks.push({ type: "table", columns, rows });
+      continue;
+    }
+
+    const heading = line.trim().match(HEADING_RE);
+    if (heading) {
+      blocks.push({
+        type: "heading",
+        level: heading[1].length <= 2 ? 2 : 3,
+        text: normalizeHeading(heading[2]),
+      });
+      index += 1;
+      continue;
+    }
+
+    const standaloneStrong = line.trim().match(STANDALONE_STRONG_RE);
+    if (standaloneStrong) {
+      blocks.push({ type: "heading", level: 2, text: normalizeHeading(standaloneStrong[1]) });
+      index += 1;
+      continue;
+    }
+
+    if (RULE_RE.test(line)) {
+      blocks.push({ type: "rule" });
+      index += 1;
+      continue;
+    }
+
+    if (line.trimStart().startsWith(">")) {
+      const quote: string[] = [];
+      while (index < lines.length && lines[index].trimStart().startsWith(">")) {
+        quote.push(lines[index].trimStart().replace(/^>\s?/, ""));
+        index += 1;
+      }
+      blocks.push({ type: "blockquote", text: quote.join(" ").trim() });
+      continue;
+    }
+
+    const listItem = line.match(LIST_RE);
+    if (listItem) {
+      const ordered = /^\d/.test(listItem[2]);
+      const items: MarkdownListItem[] = [];
+      while (index < lines.length) {
+        const match = lines[index].match(LIST_RE);
+        if (!match || /^\d/.test(match[2]) !== ordered) break;
+        items.push({
+          text: match[3].trim(),
+          depth: Math.min(2, Math.floor(match[1].replace(/\t/g, "  ").length / 2)),
+        });
+        index += 1;
+      }
+      blocks.push({ type: "list", ordered, items });
+      continue;
+    }
+
+    const paragraph: string[] = [line.trim()];
+    index += 1;
+    while (index < lines.length && lines[index].trim() && !startsBlock(lines, index)) {
+      paragraph.push(lines[index].trim());
+      index += 1;
+    }
+    blocks.push({ type: "paragraph", text: paragraph.join(" ") });
+  }
+
+  return blocks;
+}
+
+export function parseInlineMarkdown(content: string): InlineToken[] {
+  const source = String(content || "");
+  const tokens: InlineToken[] = [];
+  const marker = /(\*\*[^*\n]+\*\*|`[^`\n]+`)/g;
+  let cursor = 0;
+  for (const match of source.matchAll(marker)) {
+    const offset = match.index ?? 0;
+    if (offset > cursor) tokens.push({ type: "text", content: source.slice(cursor, offset) });
+    const value = match[0];
+    tokens.push(
+      value.startsWith("**")
+        ? { type: "strong", content: value.slice(2, -2) }
+        : { type: "code", content: value.slice(1, -1) },
+    );
+    cursor = offset + value.length;
+  }
+  if (cursor < source.length) tokens.push({ type: "text", content: source.slice(cursor) });
+  return tokens.length ? tokens : [{ type: "text", content: source }];
+}
+
+export function plainTextFromMarkdown(content: string): string {
+  return parseInlineMarkdown(content)
+    .map((token) => token.content)
+    .join("")
+    .trim();
+}
+
+function startsBlock(lines: string[], index: number): boolean {
+  const value = lines[index];
+  return (
+    isMarkdownTableStart(lines, index) ||
+    HEADING_RE.test(value.trim()) ||
+    STANDALONE_STRONG_RE.test(value.trim()) ||
+    RULE_RE.test(value) ||
+    value.trimStart().startsWith(">") ||
+    LIST_RE.test(value)
+  );
+}
+
+function normalizeHeading(value: string): string {
+  return plainTextFromMarkdown(value)
+    .replace(/^【(.+)】$/, "$1")
+    .replace(/^\[(.+)]$/, "$1")
+    .trim();
+}
+
+function isMarkdownTableStart(lines: string[], index: number): boolean {
+  return isPipeRow(lines[index]) && index + 1 < lines.length && isSeparatorRow(lines[index + 1]);
+}
+
+function isPipeRow(line: string): boolean {
+  return line.trim().includes("|");
+}
+
+function isSeparatorRow(line: string): boolean {
+  const cells = splitTableRow(line);
+  return cells.length > 0 && cells.every((cell) => /^:?-{3,}:?$/.test(cell.trim()));
+}
+
+function splitTableRow(line: string): string[] {
+  return line
+    .trim()
+    .replace(/^\|/, "")
+    .replace(/\|$/, "")
+    .split("|")
+    .map((cell) => cell.trim());
+}

@@ -66,7 +66,7 @@ _GUARD_TESTS = {
     ),
     "model_failure": (
         "apps/api/app/tests/test_goal_routing_service.py",
-        "test_model_failure_or_low_confidence_never_uses_legacy_router_for_knowledge",
+        "test_model_failure_or_low_confidence_reports_retryable_semantic_unavailability",
     ),
     "invalid_model_json": (
         "apps/api/app/tests/test_query_understanding_prompt_v1.py",

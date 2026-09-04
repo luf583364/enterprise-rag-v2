@@ -358,6 +358,54 @@ def test_unsupported_projects_to_non_retryable_capability_rejection() -> None:
     assert result.plan.rejection.retryable is False
 
 
+def test_semantic_unavailability_is_retryable_and_reports_routing_failure(monkeypatch) -> None:
+    _enable_shared_context(monkeypatch)
+    routed = _clarify().model_copy(
+        update={
+            "status": "reject",
+            "handling_action": "unavailable",
+            "reason_codes": ("SEMANTIC_UNDERSTANDING_UNAVAILABLE",),
+            "missing_requirements": (),
+        }
+    )
+    planned = RoutePlanService(
+        goal_routing=_FakeGoalRouting(routed),
+        validator=_validator(),
+        clarification=None,
+        pending_enabled=False,
+        clock=lambda: NOW,
+    ).plan(packet=_packet("knowledge question", "request-1"), envelope=_env("request-1"))
+
+    assert planned.plan is not None
+    assert planned.plan.clarification is None
+    assert planned.pending_state is None
+    assert planned.plan.rejection is not None
+    assert planned.plan.rejection.safe_message_key == "route.semantic_understanding.unavailable"
+    assert planned.plan.rejection.retryable is True
+
+    sink = _CaptureSink()
+    events = _collect(
+        ChatRequest(message="knowledge question", kb_id="kb-1"),
+        query_envelope=_env("request-1"),
+        route_plan_service=_FixedRoutePlanService(planned),
+        legacy_execution_intent_adapter=LegacyExecutionIntentAdapter(
+            _validator(), clock=lambda: NOW
+        ),
+        answer_service=_ForbiddenTool(),
+        db_service=_ForbiddenTool(),
+        business_service=_ForbiddenTool(),
+        observability_sink=sink,
+    )
+
+    answer = "".join(event.content for event in events if isinstance(event, AnswerDeltaEvent))
+    assert answer == "语义理解服务暂时不可用，请稍后重试。"
+    assert events[1].flags["route_plan_disposition"] == "reject"
+    assert events[2].planner == "route_plan_guard"
+    assert sink.queries[0].terminal_stage == "routing"
+    assert sink.queries[0].authorization_outcome == "unavailable"
+    assert sink.queries[0].retrieval_invoked is False
+
+
 @pytest.mark.parametrize("adapter", [_DenyingAdapter(), _ExplodingAdapter()])
 def test_adapter_failure_is_terminal_and_never_falls_back_to_the_old_router(
     monkeypatch, adapter
@@ -389,6 +437,10 @@ def test_adapter_failure_is_terminal_and_never_falls_back_to_the_old_router(
 
 def test_main_route_plan_build_failure_is_terminal_without_legacy_execution(monkeypatch) -> None:
     _enable_shared_context(monkeypatch)
+    monkeypatch.setattr(
+        "app.application.chat_service.get_settings",
+        lambda: SimpleNamespace(flags=SimpleNamespace(sales_logistics_analytics_v1=True)),
+    )
     forbidden = _ForbiddenTool()
 
     sink = _CaptureSink()
@@ -458,6 +510,409 @@ def test_main_path_records_route_plan_and_adapter_once_on_the_same_trace(monkeyp
     assert len(route_plan_spans) == 1
     assert adapter_spans == []
     assert route_plan_spans[0].trace_id == "request-1"
+
+
+def test_attachment_full_text_primary_bypasses_legacy_adapter_and_emits_delivery_text(
+    monkeypatch,
+) -> None:
+    _enable_shared_context(monkeypatch)
+    monkeypatch.setattr(
+        "app.application.chat_service.get_settings",
+        lambda: SimpleNamespace(
+            flags=SimpleNamespace(
+                chat_attachment_full_text_analysis_v1=True,
+                sales_logistics_analytics_v1=False,
+            )
+        ),
+    )
+    base = _planned_proceed()
+    attachment_goal = base.plan.goals[0].model_copy(
+        update={"goal_type": "knowledge.attachment_full_text_analysis"}
+    )
+    planned = base.model_copy(
+        update={"plan": base.plan.model_copy(update={"goals": (attachment_goal,)})}
+    )
+    delivered = []
+    attempted = []
+
+    class _AttachmentPrimary:
+        async def run(self, **kwargs):
+            assert kwargs["session_id"] == "default"
+            assert kwargs["route_plan"] == planned.plan
+            return SimpleNamespace(
+                view_model=SimpleNamespace(status="ready"),
+                compatibility_text="受治理的附件全文结论",
+            )
+
+    events = _collect(
+        ChatRequest(message="分析已上传附件", kb_id="kb-1"),
+        query_envelope=_env("request-1"),
+        route_plan_service=_FixedRoutePlanService(planned),
+        legacy_execution_intent_adapter=_ExplodingAdapter(),
+        attachment_full_text_primary=_AttachmentPrimary(),
+        answer_service=_ForbiddenTool(),
+        db_service=_ForbiddenTool(),
+        business_service=_ForbiddenTool(),
+        delivery_view_consumer=delivered.append,
+        delivery_view_attempted=lambda: attempted.append(True),
+    )
+
+    assert [event.type.value for event in events] == [
+        "start",
+        "context",
+        "route",
+        "retrieval",
+        "answer_delta",
+        "citations",
+        "done",
+    ]
+    assert _answer_text(events) == "受治理的附件全文结论"
+    assert events[2].flags == {"attachment_full_text_primary": True}
+    assert events[5].items == []
+    assert len(delivered) == 1
+    assert attempted == [True]
+
+
+def test_attachment_full_text_primary_failure_is_terminal_without_legacy_fallback(
+    monkeypatch,
+) -> None:
+    _enable_shared_context(monkeypatch)
+    monkeypatch.setattr(
+        "app.application.chat_service.get_settings",
+        lambda: SimpleNamespace(
+            flags=SimpleNamespace(
+                chat_attachment_full_text_analysis_v1=True,
+                sales_logistics_analytics_v1=False,
+            )
+        ),
+    )
+    base = _planned_proceed()
+    attachment_goal = base.plan.goals[0].model_copy(
+        update={"goal_type": "knowledge.attachment_full_text_analysis"}
+    )
+    planned = base.model_copy(
+        update={"plan": base.plan.model_copy(update={"goals": (attachment_goal,)})}
+    )
+
+    class _PrimaryUnavailable(RuntimeError):
+        code = "ATTACHMENT_FULL_TEXT_PRIMARY_UNAVAILABLE"
+        reason_codes = (
+            "ATTACHMENT_FULL_TEXT_PRIMARY_UNAVAILABLE",
+            "ANALYSIS_CLAIM_NOT_BACKED",
+        )
+
+    class _AttachmentPrimary:
+        async def run(self, **_kwargs):
+            raise _PrimaryUnavailable()
+
+    sink = _CaptureSink()
+    events = _collect(
+        ChatRequest(message="分析已上传附件", kb_id="kb-1"),
+        query_envelope=_env("request-1"),
+        route_plan_service=_FixedRoutePlanService(planned),
+        legacy_execution_intent_adapter=_ExplodingAdapter(),
+        attachment_full_text_primary=_AttachmentPrimary(),
+        answer_service=_ForbiddenTool(),
+        db_service=_ForbiddenTool(),
+        business_service=_ForbiddenTool(),
+        delivery_view_consumer=lambda _view: None,
+        observability_sink=sink,
+    )
+
+    assert [event.type.value for event in events] == [
+        "start",
+        "route",
+        "retrieval",
+        "answer_delta",
+        "citations",
+        "done",
+    ]
+    assert events[1].flags["route_plan_disposition"] == "reject"
+    assert "ATTACHMENT_FULL_TEXT_PRIMARY_UNAVAILABLE" in events[1].reason
+    assert sink.queries[0].reason_codes == [
+        "ATTACHMENT_FULL_TEXT_PRIMARY_UNAVAILABLE",
+        "ANALYSIS_CLAIM_NOT_BACKED",
+        "ATTACHMENT_FULL_TEXT_LEGACY_FALLBACK_BLOCKED",
+    ]
+
+
+def test_attachment_targeted_primary_dispatches_once_without_full_text_or_legacy_fallback(
+    monkeypatch,
+) -> None:
+    _enable_shared_context(monkeypatch)
+    base = _planned_proceed()
+    targeted_goal = base.plan.goals[0].model_copy(
+        update={"goal_type": "knowledge.attachment_targeted_question"}
+    )
+    planned = base.model_copy(
+        update={"plan": base.plan.model_copy(update={"goals": (targeted_goal,)})}
+    )
+    delivered = []
+    selected = []
+
+    class _TargetedProfile:
+        async def run(self, **kwargs):
+            assert kwargs["route_plan"] == planned.plan
+            return SimpleNamespace(
+                view_model=SimpleNamespace(status="ready"),
+                compatibility_text="定向片段结论",
+                citations=(),
+                lineage_refs=(),
+                reason_codes=("ATTACHMENT_TARGETED_DELIVERY_COMPLETED_WITH_LIMITATIONS",),
+            )
+
+    class _Dispatcher:
+        async def dispatch(self, *, route_plan, run_profile):
+            assert route_plan == planned.plan
+            profile = _TargetedProfile()
+            selected.append(profile)
+            return await run_profile(profile)
+
+    class _FullTextMustNotRun:
+        async def run(self, **_kwargs):
+            raise AssertionError("targeted Goal must not invoke full-text profile")
+
+    events = _collect(
+        ChatRequest(message="第八条违约责任是什么？", kb_id="kb-1"),
+        query_envelope=_env("request-1"),
+        route_plan_service=_FixedRoutePlanService(planned),
+        legacy_execution_intent_adapter=_ExplodingAdapter(),
+        attachment_full_text_primary=_FullTextMustNotRun(),
+        attachment_primary_dispatcher=_Dispatcher(),
+        answer_service=_ForbiddenTool(),
+        db_service=_ForbiddenTool(),
+        business_service=_ForbiddenTool(),
+        delivery_view_consumer=delivered.append,
+    )
+
+    assert len(selected) == 1
+    assert _answer_text(events) == "定向片段结论"
+    route = next(event for event in events if isinstance(event, RouteEvent))
+    assert route.reason == "attachment_targeted_primary"
+    assert route.flags == {"attachment_targeted_primary": True}
+    assert next(event for event in events if isinstance(event, CitationsEvent)).items == []
+    assert len(delivered) == 1
+
+
+def test_targeted_primary_failure_is_terminal_without_full_text_or_legacy_fallback(
+    monkeypatch,
+) -> None:
+    _enable_shared_context(monkeypatch)
+    base = _planned_proceed()
+    targeted_goal = base.plan.goals[0].model_copy(
+        update={"goal_type": "knowledge.attachment_targeted_question"}
+    )
+    planned = base.model_copy(
+        update={"plan": base.plan.model_copy(update={"goals": (targeted_goal,)})}
+    )
+
+    class _TargetedFailure(RuntimeError):
+        code = "ATTACHMENT_TARGETED_RETRIEVAL_NO_HIT"
+
+    class _Dispatcher:
+        async def dispatch(self, *, route_plan, run_profile):
+            del route_plan, run_profile
+            raise _TargetedFailure()
+
+    class _FullTextMustNotRun:
+        async def run(self, **_kwargs):
+            raise AssertionError("targeted failure must not fall back to full-text")
+
+    events = _collect(
+        ChatRequest(message="第九十九条在哪里？", kb_id="kb-1"),
+        query_envelope=_env("request-1"),
+        route_plan_service=_FixedRoutePlanService(planned),
+        legacy_execution_intent_adapter=_ExplodingAdapter(),
+        attachment_full_text_primary=_FullTextMustNotRun(),
+        attachment_primary_dispatcher=_Dispatcher(),
+        answer_service=_ForbiddenTool(),
+        db_service=_ForbiddenTool(),
+        business_service=_ForbiddenTool(),
+        delivery_view_consumer=lambda _view: None,
+    )
+
+    assert [event.type.value for event in events] == [
+        "start",
+        "route",
+        "retrieval",
+        "answer_delta",
+        "citations",
+        "done",
+    ]
+    assert "ATTACHMENT_TARGETED_RETRIEVAL_NO_HIT" in events[1].reason
+
+
+def test_fixed_e0_cockpit_primary_uses_existing_sse_and_bypasses_legacy_execution(
+    monkeypatch,
+) -> None:
+    _enable_shared_context(monkeypatch)
+    monkeypatch.setattr(
+        "app.application.chat_service.get_settings",
+        lambda: SimpleNamespace(
+            flags=SimpleNamespace(
+                skill_fixed_e0_chat_primary_v1=True,
+                chat_attachment_full_text_analysis_v1=False,
+                sales_logistics_analytics_v1=False,
+            )
+        ),
+    )
+    planned = _planned_proceed()
+    delivered = []
+
+    class _ResourceRouter:
+        def select(self, **_kwargs):
+            return SimpleNamespace(
+                plan=SimpleNamespace(selected_resource_ids=("kb-1",)),
+                knowledge_base_snapshot_ref=None,
+                knowledge_base_snapshot=None,
+            )
+
+        def bind_answer_service(self, answer_service, _decision):
+            return answer_service
+
+    class _FixedE0Primary:
+        async def run(self, **kwargs):
+            assert kwargs["route_plan"] == planned.plan
+            assert kwargs["grant"] == planned.grant
+            assert kwargs["resource_routing"].plan.selected_resource_ids == ("kb-1",)
+            return SimpleNamespace(
+                view_model=SimpleNamespace(status="ready"),
+                citations=(
+                    SimpleNamespace(
+                        citation_id="citation-fixed-e0-1",
+                        source_type="chunk",
+                        file_id="file-1",
+                        file_name="制度.pdf",
+                        page=1,
+                        table_id=None,
+                        score=0.99,
+                        source_span="p1:c1",
+                        preview_text="已授权证据",
+                    ),
+                ),
+                skill_id="knowledge.answer-policy",
+                skill_version="1.0.0",
+            )
+
+    events = _collect(
+        ChatRequest(message="公司年休假制度是什么？", kb_id="kb-1"),
+        query_envelope=_env("request-1"),
+        route_plan_service=_FixedRoutePlanService(planned),
+        legacy_execution_intent_adapter=_ExplodingAdapter(),
+        fixed_e0_chat_primary=_FixedE0Primary(),
+        authorized_resource_routing_service=_ResourceRouter(),
+        answer_service=_ForbiddenTool(),
+        db_service=_ForbiddenTool(),
+        business_service=_ForbiddenTool(),
+        delivery_view_consumer=delivered.append,
+    )
+
+    assert [event.type.value for event in events] == [
+        "start",
+        "context",
+        "route",
+        "retrieval",
+        "citations",
+        "done",
+    ]
+    assert events[2].flags == {
+        "fixed_e0_primary": True,
+        "skill_id": "knowledge.answer-policy",
+        "skill_version": "1.0.0",
+    }
+    assert events[4].items[0].citation_id == "citation-fixed-e0-1"
+    assert len(delivered) == 1
+
+
+def test_fixed_e0_cockpit_primary_failure_is_terminal_without_legacy_fallback(monkeypatch) -> None:
+    _enable_shared_context(monkeypatch)
+    monkeypatch.setattr(
+        "app.application.chat_service.get_settings",
+        lambda: SimpleNamespace(
+            flags=SimpleNamespace(
+                skill_fixed_e0_chat_primary_v1=True,
+                chat_attachment_full_text_analysis_v1=False,
+                sales_logistics_analytics_v1=False,
+            )
+        ),
+    )
+    planned = _planned_proceed()
+
+    class _ResourceRouter:
+        def select(self, **_kwargs):
+            return SimpleNamespace(
+                plan=SimpleNamespace(selected_resource_ids=("kb-1",)),
+                knowledge_base_snapshot_ref=None,
+                knowledge_base_snapshot=None,
+            )
+
+        def bind_answer_service(self, answer_service, _decision):
+            return answer_service
+
+    class _Failure(RuntimeError):
+        code = "FIXED_E0_SCOPE_NOT_EXECUTABLE"
+
+    class _FixedE0Primary:
+        async def run(self, **_kwargs):
+            raise _Failure()
+
+    events = _collect(
+        ChatRequest(message="公司年休假制度是什么？", kb_id="kb-1"),
+        query_envelope=_env("request-1"),
+        route_plan_service=_FixedRoutePlanService(planned),
+        legacy_execution_intent_adapter=_ExplodingAdapter(),
+        fixed_e0_chat_primary=_FixedE0Primary(),
+        authorized_resource_routing_service=_ResourceRouter(),
+        answer_service=_ForbiddenTool(),
+        db_service=_ForbiddenTool(),
+        business_service=_ForbiddenTool(),
+        delivery_view_consumer=lambda _view: None,
+    )
+
+    assert [event.type.value for event in events] == [
+        "start",
+        "route",
+        "retrieval",
+        "answer_delta",
+        "citations",
+        "done",
+    ]
+    assert events[1].flags["execution_skipped"] is True
+    assert "FIXED_E0_SCOPE_NOT_EXECUTABLE" in events[1].reason
+
+
+def test_fixed_e0_cockpit_switch_off_keeps_the_existing_document_path(monkeypatch) -> None:
+    _enable_shared_context(monkeypatch)
+    monkeypatch.setattr(
+        "app.application.chat_service.get_settings",
+        lambda: SimpleNamespace(
+            flags=SimpleNamespace(
+                skill_fixed_e0_chat_primary_v1=False,
+                chat_attachment_full_text_analysis_v1=False,
+                sales_logistics_analytics_v1=False,
+            )
+        ),
+    )
+    planned = _planned_proceed()
+
+    class _FixedE0MustNotRun:
+        async def run(self, **_kwargs):
+            raise AssertionError("fixed E0 must not run when its cockpit switch is off")
+
+    events = _collect(
+        ChatRequest(message="公司年休假制度是什么？", kb_id="kb-1"),
+        query_envelope=_env("request-1"),
+        route_plan_service=_FixedRoutePlanService(planned),
+        legacy_execution_intent_adapter=LegacyExecutionIntentAdapter(
+            _validator(), clock=lambda: NOW
+        ),
+        fixed_e0_chat_primary=_FixedE0MustNotRun(),
+        answer_service=_AnswerService(),
+        document_rag_primary_runtime=_PrimaryRuntime(),
+    )
+
+    assert _route_label(events) == "doc"
+    assert _answer_text(events).endswith("governed answer")
 
 
 def _planned_proceed():

@@ -223,7 +223,7 @@ CitationItemV2
   schema_version = "citation-item.v2"
   citation_id
   evidence_id
-  source_type: "table_fact" | "chunk" | "db_row"
+  source_type: "table_fact" | "chunk" | "db_row" | "analytics_snapshot" | "temporary_attachment"
   file_id
   file_name
   page
@@ -240,6 +240,8 @@ Block -> Claim/DataView -> Evidence ID -> Citation ID -> Source locator
 ```
 
 这是后端唯一映射链。Frontend 只展示，不重新关联。
+
+`temporary_attachment` 只扩展 `source_type`，并使用现有 `file_id` 定位槽承载附件引用。Frontend 必须依据 source type 展示为“上传附件”，不得将其解释为知识库文件。未增加默认 null 字段，因此旧 AnswerView JSON/hash 保持不变。
 
 ## 6. ArtifactDescriptorV1
 

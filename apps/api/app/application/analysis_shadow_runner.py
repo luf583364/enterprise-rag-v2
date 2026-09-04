@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Callable
-from dataclasses import dataclass
 from datetime import datetime, timedelta
 from time import perf_counter_ns
 
@@ -12,7 +11,6 @@ from app.application.analysis_handoff_service import (
     AnalysisHandoffService,
     AnalysisHandoffServiceV2,
 )
-from app.application.analysis_directive_service import resolve_analysis_output_shapes
 from app.application.analysis_state_projector import project_analysis_state
 from app.application.claim_verifier_v2 import ClaimVerifierV2
 from app.application.evidence_bundle_reader import EvidenceBundleReader
@@ -20,6 +18,9 @@ from app.application.document_table_data_view_projector_v1 import (
     DocumentTableDataViewProjectorV1,
 )
 from app.application.legacy_capability_projector import LegacyCapabilityProjection
+from app.application.route_plan_analysis_directive_resolver import (
+    RoutePlanAnalysisDirectiveResolver,
+)
 from app.application.structural_analysis_strategy import StructuralAnalysisStrategy
 from app.application.verified_snapshot_builder_v2 import VerifiedSnapshotBuilderV2
 from app.domain.agent_run.analysis import AnalysisBudget
@@ -52,121 +53,6 @@ from app.domain.query_routing.hashing import canonical_sha256
 from app.domain.query_routing.route_plan import RoutePlan
 
 logger = logging.getLogger(__name__)
-
-_GOAL_ANALYSIS_KIND: dict[str, AnalysisKind] = {
-    "knowledge.question_answer": "grounded_answer",
-    "business.order.lookup": "grounded_answer",
-    "business.descriptive_analysis": "descriptive_analysis",
-    "business.comparison": "comparison",
-    "delivery.report_request": "report",
-}
-_KIND_PRIORITY: tuple[AnalysisKind, ...] = (
-    "report",
-    "comparison",
-    "descriptive_analysis",
-    "document_analysis",
-    "grounded_answer",
-)
-
-
-@dataclass(frozen=True)
-class AnalysisDirectiveResolution:
-    directive: AnalysisDirective | None
-    reason_codes: tuple[str, ...]
-
-
-class RoutePlanAnalysisDirectiveResolver:
-    """Resolve only governed RoutePlan and admitted Evidence fields.
-
-    It never parses the natural-language query.  Until RoutePlan publishes a
-    first-class AnalysisDirective, comparison dimensions are inventoried from
-    admitted typed Evidence and explicitly marked as a Shadow fallback.
-    """
-
-    def resolve(
-        self,
-        route_plan: RoutePlan,
-        evidence: GovernedEvidenceBundle,
-        *,
-        analysis_directive: AnalysisDirective | None = None,
-        analysis_directive_decision: AnalysisDirectiveDecision | None = None,
-    ) -> AnalysisDirectiveResolution:
-        if analysis_directive_decision is not None:
-            if analysis_directive_decision.outcome != "ready":
-                return AnalysisDirectiveResolution(
-                    directive=None,
-                    reason_codes=analysis_directive_decision.reason_codes,
-                )
-            if (
-                analysis_directive is None
-                or analysis_directive_decision.route_plan_id != route_plan.route_plan_id
-                or analysis_directive_decision.route_plan_revision != route_plan.revision
-                or analysis_directive_decision.directive_ref != analysis_directive.to_ref()
-            ):
-                return AnalysisDirectiveResolution(
-                    directive=None,
-                    reason_codes=("ANALYSIS_ROUTING_DIRECTIVE_ARTIFACT_MISMATCH",),
-                )
-            return AnalysisDirectiveResolution(
-                directive=analysis_directive,
-                reason_codes=(
-                    "ANALYSIS_DIRECTIVE_CONSUMED_FROM_ROUTING",
-                    *analysis_directive.reason_codes,
-                ),
-            )
-        reader = EvidenceBundleReader(evidence)
-        kinds = {
-            _GOAL_ANALYSIS_KIND[goal.goal_type]
-            for goal in route_plan.goals
-            if goal.goal_type in _GOAL_ANALYSIS_KIND
-        }
-        if not kinds:
-            return AnalysisDirectiveResolution(
-                directive=None,
-                reason_codes=("ANALYSIS_ROUTE_GOAL_NOT_SUPPORTED",),
-            )
-        analysis_kind = next(kind for kind in _KIND_PRIORITY if kind in kinds)
-        subjects = reader.subject_refs()
-        dimensions = reader.dimension_ids() if analysis_kind == "comparison" else ()
-        if analysis_kind == "comparison" and len(subjects) < 2:
-            return AnalysisDirectiveResolution(
-                directive=None,
-                reason_codes=("ANALYSIS_ROUTE_COMPARISON_SUBJECTS_MISSING",),
-            )
-        if analysis_kind == "comparison" and not dimensions:
-            return AnalysisDirectiveResolution(
-                directive=None,
-                reason_codes=("ANALYSIS_ROUTE_COMPARISON_DIMENSIONS_MISSING",),
-            )
-        output_shapes = resolve_analysis_output_shapes(route_plan, analysis_kind)
-        fingerprint = canonical_sha256(
-            {
-                "route_plan_id": route_plan.route_plan_id,
-                "route_plan_revision": route_plan.revision,
-                "analysis_kind": analysis_kind,
-                "goal_refs": [goal.goal_id for goal in route_plan.goals],
-                "subjects": subjects,
-                "dimensions": dimensions,
-                "output_shapes": output_shapes,
-            }
-        )
-        reasons = ["ANALYSIS_DIRECTIVE_RESOLVED_FROM_GOVERNED_ROUTE"]
-        if analysis_kind == "comparison":
-            reasons.append("ANALYSIS_DIMENSIONS_INVENTORIED_FROM_ADMITTED_EVIDENCE")
-        return AnalysisDirectiveResolution(
-            directive=AnalysisDirective(
-                directive_id=f"analysis-directive-{fingerprint[:24]}",
-                analysis_kind=analysis_kind,
-                resolved_query=route_plan.query_resolution.effective_query,
-                goal_refs=tuple(goal.goal_id for goal in route_plan.goals),
-                subject_refs=subjects if analysis_kind == "comparison" else (),
-                dimension_ids=dimensions,
-                requested_output_shapes=output_shapes,
-                derivation="legacy_fallback",
-                reason_codes=tuple(reasons),
-            ),
-            reason_codes=tuple(reasons),
-        )
 
 
 class AnalysisShadowRunner:

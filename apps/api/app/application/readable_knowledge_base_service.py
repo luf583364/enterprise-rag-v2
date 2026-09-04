@@ -1,4 +1,4 @@
-"""Read-only catalog of QUERY-granted, active knowledge-base releases."""
+"""Read-only catalog of runtime-authorized, active knowledge-base releases."""
 
 from __future__ import annotations
 
@@ -10,12 +10,15 @@ from app.application.authorized_knowledge_base_snapshot_service import (
     AuthorizedKnowledgeBaseSnapshotSource,
 )
 from app.application.effective_capability_service import AuthorizationContext
+from app.application.resource_authorization_runtime_service import RuntimeAuthorizationMode
+from app.domain.authorization.capabilities import PLATFORM_MANAGEMENT_CAPABILITY
 from app.domain.identity.models import UserStatus
 from app.domain.identity.ports import ResourceAuthorizationStorePort
 from app.domain.identity.resource_authorization import ResourceGrantSourceKind
 from app.domain.knowledge_base.errors import KnowledgeBaseSnapshotError
 
 GrantSourceLabel = Literal["department", "direct_user"]
+CatalogVisibility = Literal["granted", "platform_manager"]
 
 _OMIT_UNAVAILABLE_CODES = frozenset(
     {
@@ -53,22 +56,29 @@ class ReadableKnowledgeBaseCatalog:
     authorization_revision: int
     evaluated_at: datetime
     authorization_revalidate_at: datetime | None
+    catalog_visibility: CatalogVisibility
     knowledge_bases: tuple[ReadableKnowledgeBase, ...]
     unavailable_count: int
 
 
 class ReadableKnowledgeBaseService:
-    """Intersect formal read/query capabilities, QUERY Grants, and Active Releases."""
+    """Intersect runtime-effective QUERY scope, capabilities, and Active Releases."""
 
     def __init__(
         self,
         *,
         resource_authorization: ResourceAuthorizationStorePort,
         availability: AuthorizedKnowledgeBaseSnapshotSource,
+        authorization_mode: RuntimeAuthorizationMode,
+        platform_manager_all_published: bool = False,
         clock=None,
     ) -> None:
+        if authorization_mode not in {"legacy", "shadow", "enforce"}:
+            raise ValueError("invalid_resource_authorization_runtime_mode")
         self._resource_authorization = resource_authorization
         self._availability = availability
+        self._authorization_mode = authorization_mode
+        self._platform_manager_all_published = platform_manager_all_published
         self._clock = clock or (lambda: datetime.now(UTC))
 
     def list_accessible(
@@ -78,31 +88,65 @@ class ReadableKnowledgeBaseService:
     ) -> ReadableKnowledgeBaseCatalog:
         self._require_reader(actor)
         evaluated_at = self._clock()
-        try:
-            authorization = self._resource_authorization.resolve(
-                actor_id=actor.actor_id,
-                evaluated_at=evaluated_at,
-            )
-        except Exception as exc:
-            raise ReadableKnowledgeBaseUnavailable(
-                "KNOWLEDGE_BASE_READ_AUTHORIZATION_UNAVAILABLE"
-            ) from exc
-        if (
-            authorization.actor_id != actor.actor_id
-            or authorization.authorization_revision != actor.authorization_revision
-        ):
-            raise ReadableKnowledgeBaseUnavailable("KNOWLEDGE_BASE_READ_AUTHORIZATION_STALE")
+        platform_manager_catalog = (
+            self._platform_manager_all_published
+            and actor.has_capability(PLATFORM_MANAGEMENT_CAPABILITY)
+        )
+        if platform_manager_catalog:
+            try:
+                effective_knowledge_base_ids = self._availability.list_published_release_ids()
+            except KnowledgeBaseSnapshotError as exc:
+                raise ReadableKnowledgeBaseUnavailable(
+                    "KNOWLEDGE_BASE_READ_SNAPSHOT_UNAVAILABLE"
+                ) from exc
+            except Exception as exc:
+                raise ReadableKnowledgeBaseUnavailable(
+                    "KNOWLEDGE_BASE_READ_SNAPSHOT_UNAVAILABLE"
+                ) from exc
+            authorization_revision = actor.authorization_revision
+            authorization_revalidate_at = None
+            source_labels: dict[str, tuple[GrantSourceLabel, ...]] = {}
+        else:
+            try:
+                if self._authorization_mode == "enforce":
+                    authorization = self._resource_authorization.resolve(
+                        actor_id=actor.actor_id,
+                        evaluated_at=evaluated_at,
+                    )
+                    effective_knowledge_base_ids = authorization.knowledge_base_ids()
+                else:
+                    comparison = self._resource_authorization.compare_v1_and_v2(
+                        actor_id=actor.actor_id,
+                        evaluated_at=evaluated_at,
+                    )
+                    authorization = comparison.v2
+                    effective_knowledge_base_ids = comparison.v1_knowledge_base_ids
+            except Exception as exc:
+                raise ReadableKnowledgeBaseUnavailable(
+                    "KNOWLEDGE_BASE_READ_AUTHORIZATION_UNAVAILABLE"
+                ) from exc
+            if (
+                authorization.actor_id != actor.actor_id
+                or authorization.authorization_revision != actor.authorization_revision
+            ):
+                raise ReadableKnowledgeBaseUnavailable("KNOWLEDGE_BASE_READ_AUTHORIZATION_STALE")
 
-        source_labels = {
-            resource.resource_id: tuple(
-                sorted({_source_label(source.source_kind) for source in resource.sources})
+            source_labels = {
+                resource.resource_id: tuple(
+                    sorted({_source_label(source.source_kind) for source in resource.sources})
+                )
+                for resource in authorization.authorized_resources
+                if resource.resource_id in authorization.knowledge_base_ids()
+            }
+            authorization_revision = authorization.authorization_revision
+            authorization_revalidate_at = (
+                authorization.authorization_revalidate_at
+                if self._authorization_mode == "enforce"
+                else None
             )
-            for resource in authorization.authorized_resources
-            if resource.resource_id in authorization.knowledge_base_ids()
-        }
         visible: list[ReadableKnowledgeBase] = []
         unavailable_count = 0
-        for kb_id in authorization.knowledge_base_ids():
+        for kb_id in effective_knowledge_base_ids:
             try:
                 records = self._availability.read_authorized_release_records((kb_id,))
             except KnowledgeBaseSnapshotError as exc:
@@ -142,9 +186,10 @@ class ReadableKnowledgeBaseService:
 
         return ReadableKnowledgeBaseCatalog(
             actor_id=actor.actor_id,
-            authorization_revision=authorization.authorization_revision,
-            evaluated_at=authorization.evaluated_at,
-            authorization_revalidate_at=authorization.authorization_revalidate_at,
+            authorization_revision=authorization_revision,
+            evaluated_at=evaluated_at,
+            authorization_revalidate_at=authorization_revalidate_at,
+            catalog_visibility=("platform_manager" if platform_manager_catalog else "granted"),
             knowledge_bases=tuple(visible),
             unavailable_count=unavailable_count,
         )

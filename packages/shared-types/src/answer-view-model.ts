@@ -5,7 +5,12 @@ export interface CitationItemV2 {
   schema_version: "citation-item.v2";
   citation_id: string;
   evidence_id: string;
-  source_type: "table_fact" | "chunk" | "db_row" | "analytics_snapshot";
+  source_type:
+    | "table_fact"
+    | "chunk"
+    | "db_row"
+    | "analytics_snapshot"
+    | "temporary_attachment";
   file_id?: string | null;
   file_name?: string | null;
   page?: number | null;

@@ -20,6 +20,7 @@ from app.application.readable_knowledge_base_service import (
     ReadableKnowledgeBaseService,
     ReadableKnowledgeBaseUnavailable,
 )
+from app.application.resource_authorization_runtime_service import RuntimeAuthorizationMode
 from app.core.config import Settings, get_settings
 from app.core.flags import require_flag
 from app.domain.knowledge_base.registry import DuplicateKnowledgeBase, KnowledgeBase
@@ -52,6 +53,8 @@ def get_readable_knowledge_base_service(
     return _readable_knowledge_base_service(
         settings.database_url,
         settings.canonical_organization_id,
+        settings.flags.resource_authorization_runtime_mode,
+        settings.flags.platform_manager_all_published_kb_read,
     )
 
 
@@ -59,6 +62,8 @@ def get_readable_knowledge_base_service(
 def _readable_knowledge_base_service(
     database_url: str,
     canonical_organization_id: str,
+    authorization_mode: RuntimeAuthorizationMode,
+    platform_manager_all_published: bool,
 ) -> ReadableKnowledgeBaseService:
     engine = make_engine(database_url)
     sessions = make_session_factory(engine)
@@ -68,6 +73,8 @@ def _readable_knowledge_base_service(
             canonical_organization_id=canonical_organization_id,
         ),
         availability=SqliteAuthorizedKnowledgeBaseSnapshotSource(sessions),
+        authorization_mode=authorization_mode,
+        platform_manager_all_published=platform_manager_all_published,
     )
 
 

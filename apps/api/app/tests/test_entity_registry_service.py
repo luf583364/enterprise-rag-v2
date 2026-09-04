@@ -10,7 +10,9 @@ from app.application.entity_registry_service import (
     EntityRegistryPublishBlocked,
     EntityRegistryService,
 )
+from app.application.entity_registry_approval_catalog import ApprovedEntityRegistryField
 from app.domain.entity_registry.models import EntityAlias, EntitySourceBinding
+from app.domain.entity_registry.ports import EnabledEntityRegistrySource
 from app.infrastructure.persistence.db import init_db, make_engine, make_session_factory
 from app.infrastructure.persistence.sqlite_entity_registry_store import SqliteEntityRegistryStore
 
@@ -19,10 +21,33 @@ class _Sources:
     def is_source_enabled(self, source_id: str) -> bool:
         return source_id == "source-sales"
 
+    def enabled_sources(self) -> tuple[EnabledEntityRegistrySource, ...]:
+        return (
+            EnabledEntityRegistrySource(
+                source_id="source-sales",
+                display_name="销售数据源",
+                source_type="analytics",
+            ),
+            EnabledEntityRegistrySource(
+                source_id="knowledge-default",
+                display_name="企业知识库",
+                source_type="knowledge",
+            ),
+        )
+
 
 class _Fields:
     def is_logical_field_approved(self, source_id: str, logical_field_ref: str) -> bool:
         return (source_id, logical_field_ref) == ("source-sales", "sales.product_code")
+
+    def approved_fields(self) -> tuple[ApprovedEntityRegistryField, ...]:
+        return (
+            ApprovedEntityRegistryField(
+                source_id="source-sales",
+                logical_field_ref="sales.product_code",
+                display_name="产品编码",
+            ),
+        )
 
 
 _NOW = datetime(2026, 8, 13, 8, 0, tzinfo=UTC)
@@ -41,6 +66,25 @@ def test_create_update_and_validate_draft_without_publishing() -> None:
     assert updated.revision == 2
     assert service.validate_current_drafts().valid
     assert service._store.get_runtime_pointer() is None
+
+
+def test_binding_sources_show_the_enabled_catalog_but_keep_unapproved_sources_unbindable() -> None:
+    service = _service()
+
+    assert [item.__dict__ for item in service.binding_sources()] == [
+        {
+            "source_id": "source-sales",
+            "display_name": "销售数据源",
+            "source_type": "analytics",
+            "binding_enabled": True,
+        },
+        {
+            "source_id": "knowledge-default",
+            "display_name": "企业知识库",
+            "source_type": "knowledge",
+            "binding_enabled": False,
+        },
+    ]
 
 
 def test_publish_is_idempotent_and_never_republishes_changed_drafts() -> None:

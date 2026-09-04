@@ -26,9 +26,10 @@ class LegacyChatIngressAdapter:
             requested_ids = (request.kb_id,)
         selection_mode = request.resource_scope_mode
         if request.attachment_refs and not requested_ids:
-            # QueryEnvelope carries the untrusted refs through its existing
-            # bounded resource field. The chat boundary consumes them after
-            # actor/session validation and restores the caller's KB mode.
+            # QueryEnvelope carries refs through its bounded resource field.
+            # The chat boundary validates actor/session ownership; Query
+            # Routing then uses their presence only to select temporary,
+            # no-tools attachment analysis (never a KB scope grant).
             selection_mode = "scoped"
         elif selection_mode is None:
             selection_mode = "scoped" if requested_ids or request.attachment_refs else "auto"

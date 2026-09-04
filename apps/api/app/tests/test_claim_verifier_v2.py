@@ -1,3 +1,6 @@
+import pytest
+from pydantic import ValidationError
+
 from app.application.claim_verifier_v2 import ClaimVerifierV2
 from app.application.structural_analysis_strategy import StructuralAnalysisStrategy
 from app.domain.agent_run.analysis_candidates import (
@@ -14,10 +17,30 @@ from app.domain.agent_run.analysis_verification import (
     SemanticVerificationDecisionV1,
 )
 from app.tests._analysis_v2_fixtures import (
+    attachment_input,
     comparison_input,
     metric_envelope,
     requirement,
 )
+
+
+def test_verifier_accepts_attachment_chunk_as_exact_excerpt_evidence() -> None:
+    analysis_input = attachment_input()
+    candidates = StructuralAnalysisStrategy().propose(analysis_input)
+
+    verification = ClaimVerifierV2().verify(analysis_input, candidates)
+
+    assert verification.outcome == "verified_with_limitations"
+    assert len(verification.verified_claims) == 1
+    assert verification.rejected_claims == ()
+    assert (
+        verification.verified_claims[0].verification_reason_code
+        == "ANALYSIS_EXACT_EXCERPT_VERIFIED"
+    )
+    assert verification.verified_claims[0].evidence_refs[0].evidence_id == (
+        analysis_input.evidence.items[0].evidence_id
+    )
+    assert "ANALYSIS_DATA_AS_OF_UNKNOWN" in verification.limitations
 
 
 def _complete_input():
@@ -44,6 +67,83 @@ def _complete_input():
             requirement("req-gq", ("GQ3522",)),
             requirement("req-gm", ("GM3035",)),
         ),
+    )
+
+
+def _scope_for(item) -> ClaimScopeV2:
+    candidate = item.candidate
+    return ClaimScopeV2(
+        subject_refs=candidate.subject_refs,
+        entity_refs=candidate.entity_refs,
+        period_start=candidate.temporal_scope.period_start,
+        period_end=candidate.temporal_scope.period_end,
+        data_as_of=candidate.freshness.data_as_of,
+    )
+
+
+def _semantic_claim(
+    item,
+    *,
+    claim_id: str = "semantic-claim",
+    evidence_ids: tuple[str, ...] | None = None,
+    premise_claim_ids: tuple[str, ...] = (),
+) -> CandidateClaimV1:
+    return CandidateClaimV1(
+        claim_id=claim_id,
+        statement_kind="inference" if premise_claim_ids else "fact",
+        text=f"Semantic statement for {claim_id}.",
+        scope=_scope_for(item),
+        evidence_ids=evidence_ids or (item.evidence_id,),
+        verification_mode="semantic_entailment",
+        premise_claim_ids=premise_claim_ids,
+    )
+
+
+def _candidate_set(analysis_input, claims: tuple[CandidateClaimV1, ...]) -> AnalysisCandidateSetV1:
+    structural = StructuralAnalysisStrategy().propose(analysis_input)
+    return AnalysisCandidateSetV1(
+        candidate_set_id="semantic-hardening-candidates",
+        analysis_input_ref=structural.analysis_input_ref,
+        analysis_input_hash=structural.analysis_input_hash,
+        strategy_ref=structural.strategy_ref,
+        outcome="ready",
+        claims=claims,
+        budget_usage=AnalysisBudgetUsageV1(
+            required_claims=len(claims),
+            produced_claims=len(claims),
+            required_comparison_cells=0,
+            produced_comparison_cells=0,
+            elapsed_ms=0,
+        ),
+        reason_codes=("ANALYSIS_SEMANTIC_CANDIDATE_READY",),
+    )
+
+
+class _SemanticVerifier:
+    verifier_id = "semantic-test-verifier"
+    verifier_version = "v1"
+
+    def __init__(self, decision: SemanticVerificationDecisionV1) -> None:
+        self.decision = decision
+        self.calls: list[str] = []
+
+    def verify(self, claim, evidence):
+        del evidence
+        self.calls.append(claim.claim_id)
+        return self.decision
+
+
+def _exact_strength_claim(item, *, claim_id: str, asserted_value: int) -> CandidateClaimV1:
+    return CandidateClaimV1(
+        claim_id=claim_id,
+        statement_kind="fact",
+        text=f"Strength is {asserted_value} MPa.",
+        scope=_scope_for(item),
+        evidence_ids=(item.evidence_id,),
+        verification_mode="exact_scalar",
+        metric_id="strength",
+        asserted_value=asserted_value,
+        unit="MPa",
     )
 
 
@@ -180,3 +280,164 @@ def test_semantic_claim_fails_closed_without_verifier_and_accepts_fake_port() ->
     assert isinstance(fake, SemanticEntailmentVerifierPort)
     assert accepted.outcome == "verified"
     assert accepted.verified_claims[0].verification_reason_code == ("FAKE_SEMANTIC_SUPPORT")
+
+
+def test_supported_semantic_decision_requires_evidence_and_verifier_rejects_bypass() -> None:
+    with pytest.raises(ValidationError, match="supported semantic verification requires Evidence"):
+        SemanticVerificationDecisionV1(
+            outcome="supported",
+            evidence_ids=(),
+            reason_code="SEMANTIC_SUPPORTED_WITHOUT_EVIDENCE",
+            verifier_id="broken-semantic-verifier",
+            verifier_version="v1",
+        )
+
+    analysis_input = _complete_input()
+    claim = _semantic_claim(analysis_input.evidence.items[0])
+    bypassed = SemanticVerificationDecisionV1.model_construct(
+        outcome="supported",
+        evidence_ids=(),
+        reason_code="SEMANTIC_SUPPORTED_WITHOUT_EVIDENCE",
+        verifier_id="broken-semantic-verifier",
+        verifier_version="v1",
+    )
+    verification = ClaimVerifierV2(semantic_verifier=_SemanticVerifier(bypassed)).verify(
+        analysis_input, _candidate_set(analysis_input, (claim,))
+    )
+
+    assert verification.outcome == "refused"
+    assert verification.verified_claims == ()
+    assert verification.rejected_claims[0].reason_code == (
+        "ANALYSIS_SEMANTIC_VERIFIER_EMPTY_SUPPORT"
+    )
+
+
+def test_semantic_verifier_projects_only_approved_evidence_subset() -> None:
+    analysis_input = _complete_input()
+    first, second = analysis_input.evidence.items
+    claim = _semantic_claim(
+        first,
+        evidence_ids=(first.evidence_id, second.evidence_id),
+    )
+    verifier = _SemanticVerifier(
+        SemanticVerificationDecisionV1(
+            outcome="supported",
+            evidence_ids=(second.evidence_id,),
+            reason_code="SEMANTIC_SUBSET_SUPPORTED",
+            verifier_id=_SemanticVerifier.verifier_id,
+            verifier_version=_SemanticVerifier.verifier_version,
+        )
+    )
+
+    verification = ClaimVerifierV2(semantic_verifier=verifier).verify(
+        analysis_input,
+        _candidate_set(analysis_input, (claim,)),
+    )
+
+    assert verification.outcome == "verified"
+    assert verifier.calls == [claim.claim_id]
+    assert tuple(
+        reference.evidence_id for reference in verification.verified_claims[0].evidence_refs
+    ) == (second.evidence_id,)
+    assert tuple(reference.evidence_id for reference in verification.evidence_refs) == (
+        second.evidence_id,
+    )
+
+
+def test_semantic_verifier_rejects_evidence_outside_candidate_scope() -> None:
+    analysis_input = _complete_input()
+    first, second = analysis_input.evidence.items
+    claim = _semantic_claim(first)
+    verifier = _SemanticVerifier(
+        SemanticVerificationDecisionV1(
+            outcome="supported",
+            evidence_ids=(second.evidence_id,),
+            reason_code="SEMANTIC_WRONG_SCOPE",
+            verifier_id=_SemanticVerifier.verifier_id,
+            verifier_version=_SemanticVerifier.verifier_version,
+        )
+    )
+
+    verification = ClaimVerifierV2(semantic_verifier=verifier).verify(
+        analysis_input,
+        _candidate_set(analysis_input, (claim,)),
+    )
+
+    assert verification.outcome == "refused"
+    assert verification.verified_claims == ()
+    assert verification.rejected_claims[0].reason_code == (
+        "ANALYSIS_SEMANTIC_VERIFIER_SCOPE_MISMATCH"
+    )
+
+
+def test_semantic_claim_with_unverified_premise_never_calls_verifier() -> None:
+    analysis_input = _complete_input()
+    first, second = analysis_input.evidence.items
+    premise = _exact_strength_claim(
+        first,
+        claim_id="premise-claim",
+        asserted_value=9999,
+    )
+    semantic = _semantic_claim(
+        second,
+        claim_id="dependent-semantic-claim",
+        premise_claim_ids=(premise.claim_id,),
+    )
+    verifier = _SemanticVerifier(
+        SemanticVerificationDecisionV1(
+            outcome="supported",
+            evidence_ids=(second.evidence_id,),
+            reason_code="SEMANTIC_DEPENDENCY_SUPPORTED",
+            verifier_id=_SemanticVerifier.verifier_id,
+            verifier_version=_SemanticVerifier.verifier_version,
+        )
+    )
+
+    verification = ClaimVerifierV2(semantic_verifier=verifier).verify(
+        analysis_input,
+        _candidate_set(analysis_input, (semantic, premise)),
+    )
+
+    assert verification.outcome == "refused"
+    assert verifier.calls == []
+    rejections = {item.claim_id: item.reason_code for item in verification.rejected_claims}
+    assert rejections[premise.claim_id] == "ANALYSIS_SCALAR_OR_SCOPE_NOT_BACKED"
+    assert rejections[semantic.claim_id] == "ANALYSIS_PREMISE_NOT_VERIFIED"
+
+
+def test_semantic_claim_waits_for_verified_premise_then_calls_verifier() -> None:
+    analysis_input = _complete_input()
+    first, second = analysis_input.evidence.items
+    premise = _exact_strength_claim(
+        first,
+        claim_id="premise-claim",
+        asserted_value=3500,
+    )
+    semantic = _semantic_claim(
+        second,
+        claim_id="dependent-semantic-claim",
+        premise_claim_ids=(premise.claim_id,),
+    )
+    verifier = _SemanticVerifier(
+        SemanticVerificationDecisionV1(
+            outcome="supported",
+            evidence_ids=(second.evidence_id,),
+            reason_code="SEMANTIC_DEPENDENCY_SUPPORTED",
+            verifier_id=_SemanticVerifier.verifier_id,
+            verifier_version=_SemanticVerifier.verifier_version,
+        )
+    )
+
+    verification = ClaimVerifierV2(semantic_verifier=verifier).verify(
+        analysis_input,
+        _candidate_set(analysis_input, (semantic, premise)),
+    )
+
+    assert verification.outcome == "verified"
+    assert verifier.calls == [semantic.claim_id]
+    verified = {item.claim_id: item for item in verification.verified_claims}
+    assert semantic.claim_id in verified
+    assert verified[semantic.claim_id].premise_claim_ids == (premise.claim_id,)
+    assert tuple(
+        reference.evidence_id for reference in verified[semantic.claim_id].evidence_refs
+    ) == (second.evidence_id,)

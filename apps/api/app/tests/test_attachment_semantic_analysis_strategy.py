@@ -1,0 +1,418 @@
+from __future__ import annotations
+
+import json
+from datetime import timedelta
+
+from app.application.analysis_handoff_service import AnalysisHandoffService
+from app.application.attachment_semantic_analysis_strategy import (
+    AttachmentSemanticAnalysisStrategy,
+)
+from app.domain.agent_run.analysis import AnalysisBudget, AnalysisDirective, AnalysisInputV1
+from app.domain.agent_run.analysis_handoff import AnalysisHandoffRequestV1
+from app.domain.agent_run.analysis_strategy_ports import AnalysisStrategyPort
+from app.domain.agent_run.attachment_semantic_analysis_ports import (
+    AttachmentSemanticCompletionPort,
+    AttachmentSemanticCompletionRequest,
+)
+from app.domain.agent_run.evidence import EvidenceRequirementSpec
+from app.domain.agent_run.execution_result import (
+    AttachmentChunkFactV1,
+    AttachmentChunkFactsPayloadV1,
+    Freshness,
+    ToolResultEnvelope,
+)
+from app.domain.agent_run.sufficiency import (
+    EvidenceSufficiencyJudge,
+    SufficiencyEvaluationContext,
+)
+from app.tests._analysis_v2_fixtures import attachment_input
+from app.tests._evidence_bundle_fixtures import admit, assembler
+from app.tests._evidence_ingress_fixtures import NOW, result as evidence_result
+from app.tests.test_analysis_contract_v1 import _bundle_ref
+
+
+class QueueCompletion:
+    provider_id = "fake-proposal"
+    provider_version = "v1"
+
+    def __init__(self, *responses: str | Exception) -> None:
+        self.responses = list(responses)
+        self.requests: list[AttachmentSemanticCompletionRequest] = []
+
+    def complete(self, request: AttachmentSemanticCompletionRequest) -> str:
+        self.requests.append(request)
+        response = self.responses.pop(0)
+        if isinstance(response, Exception):
+            raise response
+        return response
+
+
+def _payload(*claims: dict) -> str:
+    return json.dumps({"claims": list(claims)}, ensure_ascii=False)
+
+
+def _attachment_envelope(*, suffix: str, attachment_ref: str, text: str) -> ToolResultEnvelope:
+    payload = AttachmentChunkFactsPayloadV1(
+        excerpts=(
+            AttachmentChunkFactV1(
+                chunk_id=f"attachment-chunk-{suffix}",
+                segment_id=f"paragraph-{suffix}",
+                attachment_ref=attachment_ref,
+                file_name=f"attachment-{suffix}.docx",
+                text=text,
+                content_hash=suffix * 64,
+                source_content_hash=("c" if suffix == "a" else "d") * 64,
+                manifest_hash=("e" if suffix == "a" else "f") * 64,
+                manifest_schema_version="attachment-analysis-manifest.v1",
+                chunk_manifest_hash=("1" if suffix == "a" else "2") * 64,
+                parser_name="python-docx",
+                parser_version="1.1.2",
+                chunker_version="attachment-structural-chunker.v1",
+                chunk_target_tokens=2_000,
+                token_estimate=12,
+                source_span="paragraph:1",
+                char_start=0,
+                char_end=len(text),
+            ),
+        ),
+        manifest_set_hash=("3" if suffix == "a" else "4") * 64,
+        chunk_manifest_hashes=(("1" if suffix == "a" else "2") * 64,),
+        total_chunks=1,
+        processed_chunks=1,
+    )
+    envelope = evidence_result(
+        payload=payload,
+        tool_call_id=f"call-attachment-{suffix}",
+        node_id=f"node-attachment-{suffix}",
+        capability_id="attachment_full_text_analysis.v1",
+        source_kind="temporary_attachment",
+        source_id="temporary-chat-attachment-store-v1",
+        requirement_id=f"requirement-attachment-{suffix}",
+        evidence_kind="temporary_attachment",
+        subject_refs=(attachment_ref,),
+    )
+    base = envelope.provenance[0]
+    return envelope.model_copy(
+        update={
+            "provenance": (
+                base.model_copy(
+                    update={"source_version": payload.manifest_set_hash, "snapshot_id": None}
+                ),
+                base.model_copy(
+                    update={
+                        "source_version": payload.excerpts[0].chunker_version,
+                        "snapshot_id": None,
+                    }
+                ),
+            ),
+            "freshness": Freshness(
+                status="not_applicable",
+                reason_code="ATTACHMENT_CONTENT_FRESHNESS_NOT_APPLICABLE",
+            ),
+        }
+    )
+
+
+def multi_attachment_input() -> AnalysisInputV1:
+    refs = (
+        "att_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "att_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    )
+    envelopes = (
+        _attachment_envelope(suffix="a", attachment_ref=refs[0], text="Alpha is approved."),
+        _attachment_envelope(suffix="b", attachment_ref=refs[1], text="Beta is deferred."),
+    )
+    requirements = tuple(
+        EvidenceRequirementSpec(
+            requirement_id=f"requirement-attachment-{suffix}",
+            evidence_kind="temporary_attachment",
+            subject_refs=(attachment_ref,),
+            minimum_distinct_items=1,
+        )
+        for suffix, attachment_ref in zip(("a", "b"), refs, strict=True)
+    )
+    bundle = assembler().assemble_bundle(admit(*envelopes), requirements, built_at=NOW)
+    decision = EvidenceSufficiencyJudge().judge(
+        bundle,
+        SufficiencyEvaluationContext(
+            expected_bundle_ref=_bundle_ref(bundle),
+            request_ref=bundle.request_ref,
+            plan_ref=bundle.plan_ref,
+            scope_grant_ref=bundle.scope_grant_ref,
+            runtime_ref=bundle.runtime_ref,
+            assessed_at=NOW + timedelta(seconds=1),
+            delta_attempts_used=0,
+            remaining_calls=1,
+            remaining_elapsed_ms=500,
+        ),
+    )
+    handoff = AnalysisHandoffService().prepare(
+        AnalysisHandoffRequestV1(
+            idempotency_key="multi-attachment-semantic-fixture",
+            evidence=bundle,
+            sufficiency_decision=decision,
+            directive=AnalysisDirective(
+                directive_id="analysis-directive-multi-attachment",
+                analysis_kind="document_analysis",
+                resolved_query="analyze both approved attachments",
+                subject_refs=refs,
+                requested_output_shapes=("answer",),
+            ),
+            budget=AnalysisBudget(
+                max_claims=32,
+                max_comparison_cells=64,
+                max_output_tokens=8192,
+                max_duration_ms=15_000,
+            ),
+            handoff_at=NOW + timedelta(seconds=2),
+        )
+    )
+    assert handoff.analysis_input is not None, handoff
+    return handoff.analysis_input
+
+
+def test_strategy_maps_all_evidence_then_emits_unverified_semantic_candidates() -> None:
+    analysis_input = attachment_input()
+    evidence_id = analysis_input.evidence.items[0].evidence_id
+    completion = QueueCompletion(
+        _payload(
+            {
+                "role": "finding",
+                "text": "The attachment approves Alpha.",
+                "evidence_ids": [evidence_id],
+            }
+        ),
+        _payload(
+            {
+                "role": "overview",
+                "text": "The attachment concerns Alpha approval.",
+                "evidence_ids": [evidence_id],
+            },
+            {
+                "role": "finding",
+                "text": "The attachment approves Alpha.",
+                "evidence_ids": [evidence_id],
+            },
+            {
+                "role": "action",
+                "text": "Confirm Alpha before implementation.",
+                "evidence_ids": [evidence_id],
+            },
+        ),
+    )
+
+    result = AttachmentSemanticAnalysisStrategy(completion).propose(analysis_input)
+
+    assert result.outcome == "ready"
+    assert [item.statement_kind for item in result.claims] == [
+        "fact",
+        "fact",
+        "recommendation",
+        "inference",
+    ]
+    assert result.claims[0].verification_mode == "exact_excerpt"
+    assert all(item.verification_mode == "semantic_entailment" for item in result.claims[1:])
+    assert all(item.evidence_ids == (evidence_id,) for item in result.claims)
+    semantic_fact_id = result.claims[1].claim_id
+    assert result.claims[1].premise_claim_ids == ()
+    assert all(item.premise_claim_ids == (semantic_fact_id,) for item in result.claims[2:])
+    assert [item.operation for item in completion.requests] == [
+        "proposal_map",
+        "proposal_reduce",
+    ]
+    assert evidence_id in completion.requests[0].prompt
+    assert analysis_input.evidence.items[0].candidate.content.text in completion.requests[0].prompt
+    assert isinstance(completion, AttachmentSemanticCompletionPort)
+    assert isinstance(AttachmentSemanticAnalysisStrategy(completion), AnalysisStrategyPort)
+
+
+def test_strategy_ids_are_deterministic_for_the_same_proposals() -> None:
+    analysis_input = attachment_input()
+    evidence_id = analysis_input.evidence.items[0].evidence_id
+    responses = (
+        _payload({"role": "finding", "text": "Alpha is approved.", "evidence_ids": [evidence_id]}),
+        _payload({"role": "finding", "text": "Alpha is approved.", "evidence_ids": [evidence_id]}),
+    )
+
+    first = AttachmentSemanticAnalysisStrategy(QueueCompletion(*responses)).propose(analysis_input)
+    second = AttachmentSemanticAnalysisStrategy(QueueCompletion(*responses)).propose(analysis_input)
+
+    assert first == second
+    assert first.candidate_set_hash == second.candidate_set_hash
+
+
+def test_strategy_fails_closed_for_provider_malformed_and_scope_outputs() -> None:
+    analysis_input = attachment_input()
+    missing_id = "evidence-outside-authorized-bundle"
+
+    provider_failure = AttachmentSemanticAnalysisStrategy(
+        QueueCompletion(RuntimeError("provider down"))
+    ).propose(analysis_input)
+    malformed = AttachmentSemanticAnalysisStrategy(QueueCompletion("```json\n{}\n```"))
+    malformed_result = malformed.propose(analysis_input)
+    escaped_scope = AttachmentSemanticAnalysisStrategy(
+        QueueCompletion(
+            _payload({"role": "finding", "text": "Unbound claim", "evidence_ids": [missing_id]})
+        )
+    ).propose(analysis_input)
+
+    for result in (provider_failure, malformed_result, escaped_scope):
+        assert result.outcome == "unsupported"
+        assert result.claims == ()
+        assert result.reason_codes == ("ATTACHMENT_SEMANTIC_PROPOSAL_UNAVAILABLE",)
+
+
+def test_strategy_returns_no_partial_candidates_when_input_budget_is_exceeded() -> None:
+    analysis_input = attachment_input(text="A" * 8_000)
+    completion = QueueCompletion()
+
+    result = AttachmentSemanticAnalysisStrategy(
+        completion,
+        max_input_tokens=256,
+    ).propose(analysis_input)
+
+    assert result.outcome == "budget_exceeded"
+    assert result.claims == ()
+    assert result.reason_codes == ("ATTACHMENT_SEMANTIC_ANALYSIS_BUDGET_EXCEEDED",)
+    assert completion.requests == []
+
+
+def test_strategy_builds_interpretation_premises_only_from_final_reduce_findings() -> None:
+    analysis_input = attachment_input()
+    evidence_id = analysis_input.evidence.items[0].evidence_id
+    completion = QueueCompletion(
+        _payload(
+            {
+                "role": "overview",
+                "text": "An overview without findings.",
+                "evidence_ids": [evidence_id],
+            },
+            {
+                "role": "action",
+                "text": "An action without findings.",
+                "evidence_ids": [evidence_id],
+            },
+        ),
+        _payload(
+            {"role": "finding", "text": "Bound finding.", "evidence_ids": [evidence_id]},
+            {
+                "role": "action",
+                "text": "Unbound by reduce selection.",
+                "evidence_ids": [evidence_id],
+            },
+        ),
+    )
+
+    result = AttachmentSemanticAnalysisStrategy(completion).propose(analysis_input)
+
+    # The final reduce finding, rather than an intermediate model draft, is the
+    # only premise promoted into the public candidate set.
+    assert result.outcome == "ready"
+    assert [item.verification_mode for item in result.claims] == [
+        "exact_excerpt",
+        "semantic_entailment",
+        "semantic_entailment",
+    ]
+
+
+def test_strategy_closes_atomic_multi_attachment_subjects_and_exact_coverage() -> None:
+    analysis_input = multi_attachment_input()
+    evidence_ids = tuple(item.evidence_id for item in analysis_input.evidence.items)
+    completion = QueueCompletion(
+        _payload(
+            {"role": "finding", "text": "Alpha is approved.", "evidence_ids": [evidence_ids[0]]},
+            {"role": "finding", "text": "Beta is deferred.", "evidence_ids": [evidence_ids[1]]},
+        ),
+        _payload(
+            {
+                "role": "overview",
+                "text": "The attachments record different decisions.",
+                "evidence_ids": list(evidence_ids),
+            },
+            {"role": "finding", "text": "Alpha is approved.", "evidence_ids": [evidence_ids[0]]},
+            {"role": "finding", "text": "Beta is deferred.", "evidence_ids": [evidence_ids[1]]},
+        ),
+    )
+
+    result = AttachmentSemanticAnalysisStrategy(completion).propose(analysis_input)
+
+    assert result.outcome == "ready"
+    coverage = tuple(claim for claim in result.claims if claim.verification_mode == "exact_excerpt")
+    semantic = tuple(
+        claim for claim in result.claims if claim.verification_mode == "semantic_entailment"
+    )
+    assert len(coverage) == len(evidence_ids) == 2
+    assert {claim.evidence_ids[0] for claim in coverage} == set(evidence_ids)
+    assert {subject for claim in coverage for subject in claim.scope.subject_refs} == set(
+        analysis_input.directive.subject_refs
+    )
+    findings = tuple(claim for claim in semantic if claim.statement_kind == "fact")
+    overview = next(claim for claim in semantic if claim.statement_kind == "inference")
+    assert {claim.scope.subject_refs for claim in findings} == {
+        ("att_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",),
+        ("att_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",),
+    }
+    assert set(overview.scope.subject_refs) == set(analysis_input.directive.subject_refs)
+    assert all(claim.premise_claim_ids == () for claim in findings)
+    assert overview.premise_claim_ids
+
+
+def test_strategy_rejects_atomic_evidence_outside_directive_subject_closure() -> None:
+    analysis_input = multi_attachment_input()
+    narrowed_directive = analysis_input.directive.model_copy(
+        update={"subject_refs": (analysis_input.directive.subject_refs[0],)}
+    )
+    tampered = analysis_input.model_copy(update={"directive": narrowed_directive})
+    completion = QueueCompletion()
+
+    result = AttachmentSemanticAnalysisStrategy(completion).propose(tampered)
+
+    assert result.outcome == "unsupported"
+    assert result.reason_codes == ("ATTACHMENT_SEMANTIC_INPUT_UNSUPPORTED",)
+    assert completion.requests == []
+
+
+def test_strategy_counts_exact_and_semantic_claims_in_one_budget() -> None:
+    analysis_input = attachment_input()
+    limited = analysis_input.model_copy(
+        update={"budget": analysis_input.budget.model_copy(update={"max_claims": 1})}
+    )
+    evidence_id = analysis_input.evidence.items[0].evidence_id
+    completion = QueueCompletion(
+        _payload({"role": "finding", "text": "Alpha is approved.", "evidence_ids": [evidence_id]}),
+        _payload({"role": "finding", "text": "Alpha is approved.", "evidence_ids": [evidence_id]}),
+    )
+
+    result = AttachmentSemanticAnalysisStrategy(completion).propose(limited)
+
+    assert result.outcome == "budget_exceeded"
+    assert result.claims == ()
+    assert result.budget_usage.required_claims == 2
+
+
+def test_strategy_does_not_duplicate_a_long_chunk_into_coverage_output_budget() -> None:
+    analysis_input = attachment_input(text="A" * 16_000)
+    evidence_id = analysis_input.evidence.items[0].evidence_id
+    completion = QueueCompletion(
+        _payload(
+            {
+                "role": "finding",
+                "text": "The long attachment is present.",
+                "evidence_ids": [evidence_id],
+            }
+        ),
+        _payload(
+            {
+                "role": "finding",
+                "text": "The long attachment is present.",
+                "evidence_ids": [evidence_id],
+            }
+        ),
+    )
+
+    result = AttachmentSemanticAnalysisStrategy(completion).propose(analysis_input)
+
+    assert result.outcome == "ready"
+    coverage = next(claim for claim in result.claims if claim.verification_mode == "exact_excerpt")
+    assert coverage.text == "A" * 256
+    assert len(coverage.text) < len(analysis_input.evidence.items[0].candidate.content.text)

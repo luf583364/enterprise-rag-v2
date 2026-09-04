@@ -1,4 +1,7 @@
-import type { ChatAttachmentUploadResponse } from "@/types/chatAttachments";
+import type {
+  ChatAttachmentItem,
+  ChatAttachmentUploadResponse,
+} from "@/types/chatAttachments";
 
 export interface ChatAttachmentUploadOptions {
   apiKey?: string;
@@ -74,6 +77,85 @@ export function uploadChatAttachment(
     }
     xhr.send(body);
   });
+}
+
+export async function listChatAttachments(
+  sessionId: string,
+  apiKey?: string,
+): Promise<ChatAttachmentItem[]> {
+  const response = await fetch(
+    `/api/chat/attachments?session_id=${encodeURIComponent(sessionId)}`,
+    {
+      headers: requestHeaders(apiKey),
+      credentials: "include",
+    },
+  );
+  if (!response.ok) {
+    throw new ChatAttachmentApiError(await readFetchError(response), response.status);
+  }
+  return (await response.json()) as ChatAttachmentItem[];
+}
+
+export async function fetchChatAttachment(
+  sessionId: string,
+  attachmentRef: string,
+  apiKey?: string,
+): Promise<Blob> {
+  const response = await fetch(
+    `/api/chat/attachments/${encodeURIComponent(attachmentRef)}/content?session_id=${encodeURIComponent(sessionId)}`,
+    {
+      headers: requestHeaders(apiKey),
+      credentials: "include",
+    },
+  );
+  if (!response.ok) {
+    throw new ChatAttachmentApiError(await readFetchError(response), response.status);
+  }
+  return response.blob();
+}
+
+export async function deleteChatAttachment(
+  sessionId: string,
+  attachmentRef: string,
+  apiKey?: string,
+): Promise<void> {
+  const response = await fetch(
+    `/api/chat/attachments/${encodeURIComponent(attachmentRef)}?session_id=${encodeURIComponent(sessionId)}`,
+    {
+      method: "DELETE",
+      headers: requestHeaders(apiKey),
+      credentials: "include",
+    },
+  );
+  if (!response.ok) {
+    throw new ChatAttachmentApiError(await readFetchError(response), response.status);
+  }
+}
+
+function requestHeaders(apiKey?: string): HeadersInit {
+  return {
+    Accept: "application/json",
+    ...(apiKey ? { "X-API-Key": apiKey } : {}),
+  };
+}
+
+async function readFetchError(response: Response): Promise<string> {
+  const text = await response.text();
+  if (!text) return `附件操作失败（${response.status}）`;
+  try {
+    const payload = JSON.parse(text) as {
+      detail?: string | { message?: string };
+      message?: string;
+    };
+    if (typeof payload.detail === "string") return payload.detail;
+    if (payload.detail && typeof payload.detail.message === "string") {
+      return payload.detail.message;
+    }
+    if (typeof payload.message === "string") return payload.message;
+  } catch {
+    return text;
+  }
+  return `附件操作失败（${response.status}）`;
 }
 
 function readErrorMessage(xhr: XMLHttpRequest): string {

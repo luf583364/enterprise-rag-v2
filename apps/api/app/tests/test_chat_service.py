@@ -7,6 +7,7 @@ from app.application.answer_service import (
     AuthorizedResourceRetrievalError,
 )
 from app.application.chat_service import run_chat, run_chat_stream
+from app.domain.knowledge_base.errors import KnowledgeBaseRealtimeAccessDenied
 from app.domain.retrieval.evidence import EvidenceItem, EvidencePack
 from app.infrastructure.observability.jsonl_sink import JsonlSink
 from app.schemas.chat import ChatRequest, ChatTurn
@@ -158,6 +159,39 @@ def test_all_authorized_resources_unavailable_emits_safe_error_then_done(
     )
     assert retrieval_span.attributes["failed_resource_count"] == 2
     assert "AUTHORIZED_RESOURCE_RETRIEVAL_UNAVAILABLE" in sink.read_queries()[0].reason_codes
+
+
+def test_realtime_knowledge_access_denial_stays_typed_and_marks_execution_terminal(
+    tmp_path: Path,
+) -> None:
+    class RevokedAnswerService:
+        def stream_answer(self, *_args, **_kwargs):
+            raise KnowledgeBaseRealtimeAccessDenied("KNOWLEDGE_BASE_ACCESS_REVOKED")
+
+    sink = JsonlSink(tmp_path)
+
+    async def collect():
+        return [
+            event
+            async for event in run_chat_stream(
+                ChatRequest(message="公司的年休假制度是什么样的啊？", kb_id="kb-a", stream=True),
+                answer_service=RevokedAnswerService(),
+                emit_retrieval_progress=False,
+                observability_sink=sink,
+            )
+        ]
+
+    events = asyncio.run(collect())
+    failure = next(event for event in events if isinstance(event, ErrorEvent))
+    record = sink.read_queries()[0]
+
+    assert failure.code == "knowledge_base_access_revoked"
+    assert failure.message == "知识库访问权限或资源状态已变化，请重新发起查询。"
+    assert isinstance(events[-1], DoneEvent)
+    assert record.terminal_stage == "execution"
+    assert "KNOWLEDGE_BASE_ACCESS_REVOKED" in record.reason_codes
+    retrieval_span = next(span for span in sink.read_spans() if span.name == "chat.retrieval")
+    assert retrieval_span.attributes["failure_code"] == "KNOWLEDGE_BASE_ACCESS_REVOKED"
 
 
 def test_chat_route_prompt_uses_latest_five_effective_rounds_only():

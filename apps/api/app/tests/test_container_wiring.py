@@ -18,6 +18,7 @@ from app.application.container import (
     validate_query_routing_runtime_dependencies,
 )
 from app.application.entity_registry_service import EntityDraftChange, EntityRegistryService
+from app.application.entity_registry_approval_catalog import DenyAllEntityRegistryFields
 from app.domain.entity_registry.models import EntityAlias, EntitySourceBinding
 from app.application.knowledge_scope_registry_provider import (
     StaticScopeRegistryProvider,
@@ -151,6 +152,27 @@ def test_pending_route_state_requires_sqlite_before_runtime_wiring():
         validate_query_routing_runtime_dependencies(flags, persistence_backend="memory")
 
 
+@pytest.mark.parametrize(
+    "missing_flag",
+    [
+        "authorized_scope_grant",
+        "goal_routing_v1",
+        "route_plan_v1",
+    ],
+)
+def test_attachment_full_text_primary_requires_complete_governed_chain(missing_flag):
+    flags = _query_routing_flags(
+        chat_api=True,
+        chat_attachments_v1=True,
+        chat_attachment_full_text_analysis_v1=True,
+        route_plan_v1=True,
+        server_session_memory=True,
+    ).model_copy(update={missing_flag: False})
+
+    with pytest.raises(RuntimeError, match="attachment full-text analysis missing dependencies"):
+        validate_query_routing_runtime_dependencies(flags, persistence_backend="sqlite")
+
+
 def test_entity_registry_requires_sqlite_and_governed_routing_dependencies():
     flags = _query_routing_flags(entity_registry_v1=True)
 
@@ -163,6 +185,13 @@ def test_entity_registry_requires_sqlite_and_governed_routing_dependencies():
                 flags.model_copy(update={missing_flag: False, "pending_route_state": False}),
                 persistence_backend="sqlite",
             )
+
+
+def test_sales_customer_binding_requires_entity_registry_runtime():
+    flags = _query_routing_flags(entity_registry_sales_customer_binding_v1=True)
+
+    with pytest.raises(RuntimeError, match="sales-customer binding requires entity_registry_v1"):
+        validate_query_routing_runtime_dependencies(flags, persistence_backend="sqlite")
 
 
 def test_entity_registry_runtime_flag_off_preserves_exact_base_provider():
@@ -204,6 +233,7 @@ def test_entity_registry_admin_service_is_flag_bound_and_field_fail_closed():
             enabled=False,
             store=None,
             source_registry=registry,
+            fields=DenyAllEntityRegistryFields(),
         )
         is None
     )
@@ -211,6 +241,7 @@ def test_entity_registry_admin_service_is_flag_bound_and_field_fail_closed():
         enabled=True,
         store=store,
         source_registry=registry,
+        fields=DenyAllEntityRegistryFields(),
     )
 
     assert isinstance(service, EntityRegistryService)
@@ -240,9 +271,20 @@ def test_entity_registry_admin_service_is_flag_bound_and_field_fail_closed():
 def test_entity_execution_filter_runtime_is_only_exposed_when_flag_is_on():
     snapshots = object()
 
-    assert build_entity_execution_filter_runtime(enabled=False, snapshots=None) is None
+    assert (
+        build_entity_execution_filter_runtime(
+            enabled=False,
+            snapshots=None,
+            fields=DenyAllEntityRegistryFields(),
+        )
+        is None
+    )
     assert isinstance(
-        build_entity_execution_filter_runtime(enabled=True, snapshots=snapshots),
+        build_entity_execution_filter_runtime(
+            enabled=True,
+            snapshots=snapshots,
+            fields=DenyAllEntityRegistryFields(),
+        ),
         EntityExecutionFilterCompiler,
     )
 

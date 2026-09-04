@@ -59,6 +59,14 @@ class AuthorizedKnowledgeBaseSnapshotSource(Protocol):
         knowledge_base_ids: tuple[str, ...],
     ) -> tuple[AuthorizedKnowledgeBaseSnapshotRecord, ...]: ...
 
+    def list_published_release_ids(self) -> tuple[str, ...]:
+        """Return only platform-visible, active Release candidates.
+
+        This global catalog read is reserved for the platform-manager's
+        read-only administration view. Ordinary retrieval continues to use
+        ``read_authorized_release_records`` with ScopeGrant-authorized IDs.
+        """
+
 
 class AuthorizedKnowledgeBaseRoutingMetadata(ContractModel):
     """Safe, ephemeral Profile projection used only by resource selection."""

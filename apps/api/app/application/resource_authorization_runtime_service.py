@@ -64,7 +64,21 @@ class ResourceAuthorizationRuntimeService:
             return RuntimeAuthorizationDecoration(grant=base)
         if self._mode == "shadow":
             try:
-                assert self._store is not None
+                assert self._store is not None and self._formal is not None
+                formal = self._formal.resolve_user_authorization(
+                    envelope.actor_context.actor_id
+                )
+                # Shadow keeps the V1 resource set authoritative, but the
+                # downstream governed executor still needs the independently
+                # verified functional permission carried in this exact grant.
+                # This flag cannot add a KB, source, document, goal, or tool.
+                base = base.model_copy(
+                    update={
+                        "knowledge_query_capability_granted": (
+                            "knowledge.query.execute" in formal.capability_keys
+                        )
+                    }
+                )
                 comparison = self._store.compare_v1_and_v2(actor_id=envelope.actor_context.actor_id)
             except Exception as exc:  # Shadow must not alter the V1 outcome.
                 return RuntimeAuthorizationDecoration(grant=base, shadow_error=type(exc).__name__)

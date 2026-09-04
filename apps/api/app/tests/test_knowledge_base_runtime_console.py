@@ -5,12 +5,18 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
+from app.api.auth import get_identity_service
+from app.api.console import require_knowledge_runtime_actor, runtime_router
+from app.application.identity_service import IdentityService
 from app.application.knowledge_base_runtime_service import KnowledgeBaseRuntimeService
 from app.application.overview_service import OverviewService
 from app.domain.ingestion.models import IngestionJob, IngestionStatus
+from app.domain.identity.models import UserRole
 from app.domain.knowledge_base.registry import InMemoryKnowledgeRegistry
 from app.infrastructure.vector.base import VectorRecord
 from app.infrastructure.vector.memory_store import InMemoryVectorStore
+from app.infrastructure.persistence.db import init_db, make_engine, make_session_factory
+from app.infrastructure.persistence.identity_store import IdentityStore
 from app.main import app
 from app.tests._configuration_surface_fixtures import (
     local_application_config,
@@ -212,6 +218,73 @@ def test_runtime_route_returns_typed_live_snapshot_when_enabled(
         "indexingKnowledgeBases",
         "attentionDocuments",
     } <= payload["kpis"].keys()
+
+
+def test_runtime_route_uses_the_formal_runtime_read_capability_boundary() -> None:
+    route = next(
+        route
+        for route in runtime_router.routes
+        if getattr(route, "path", "") == "/api/admin/knowledge-bases/runtime"
+    )
+    dependency_calls = {dependency.call for dependency in route.dependant.dependencies}
+    assert require_knowledge_runtime_actor in dependency_calls
+    registered = [
+        route
+        for route in app.routes
+        if getattr(route, "path", "") == "/api/admin/knowledge-bases/runtime"
+        and "GET" in getattr(route, "methods", set())
+    ]
+    assert len(registered) == 1
+
+
+def test_runtime_route_rejects_missing_credentials(monkeypatch: pytest.MonkeyPatch) -> None:
+    _console_env(monkeypatch, runtime=True)
+    assert TestClient(app).get("/api/admin/knowledge-bases/runtime").status_code == 401
+
+
+def test_runtime_route_accepts_an_admin_session_without_a_deployment_key(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _console_env(monkeypatch, runtime=True)
+    engine = make_engine("sqlite:///:memory:")
+    init_db(engine)
+    identities = IdentityService(IdentityStore(make_session_factory(engine)))
+    identities.bootstrap_admin(
+        username="admin",
+        display_name="系统管理员",
+        password="Admin-password-2026",
+    )
+    admin = identities.login("admin", "Admin-password-2026").principal
+    identities.create_user(
+        actor=admin,
+        username="viewer",
+        display_name="只读用户",
+        password="Viewer-password-2026",
+        role=UserRole.VIEWER,
+    )
+    previous_identity_override = app.dependency_overrides.get(get_identity_service)
+    app.dependency_overrides[get_identity_service] = lambda: identities
+    try:
+        admin_client = TestClient(app)
+        login = admin_client.post(
+            "/api/auth/login",
+            json={"username": "admin", "password": "Admin-password-2026"},
+        )
+        assert login.status_code == 200
+        assert admin_client.get("/api/admin/knowledge-bases/runtime").status_code == 200
+
+        viewer_client = TestClient(app)
+        viewer_login = viewer_client.post(
+            "/api/auth/login",
+            json={"username": "viewer", "password": "Viewer-password-2026"},
+        )
+        assert viewer_login.status_code == 200
+        assert viewer_client.get("/api/admin/knowledge-bases/runtime").status_code == 403
+    finally:
+        if previous_identity_override is None:
+            app.dependency_overrides.pop(get_identity_service, None)
+        else:
+            app.dependency_overrides[get_identity_service] = previous_identity_override
 
 
 def test_runtime_console_flag_is_mirrored_in_all_configuration_surfaces() -> None:

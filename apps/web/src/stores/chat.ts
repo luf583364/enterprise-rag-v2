@@ -5,7 +5,6 @@ import { SessionsApiError, sessionsApi } from "@/api/sessions";
 import { useAuthStore } from "@/stores/auth";
 import type {
   ChatEvent,
-  ChatTurn,
   ClarificationResume,
   CitationItem,
   ContextEvent,
@@ -24,6 +23,7 @@ import {
   structuredResultFromMessage,
   tableFromStructuredResult,
 } from "@/utils/messageStructuredResult";
+import { chatMessageStatus, completedChatHistory } from "@/utils/chatHistory";
 import type { BusinessMessagePayload } from "@shared/business";
 import type { AnswerViewModel } from "@shared/answer-view-model";
 
@@ -35,6 +35,7 @@ export interface ChatMessage {
   id: string;
   role: MessageRole;
   content: string;
+  createdAt?: string;
   requestId?: string;
   status?: MessageStatus;
   activity?: MessageActivity;
@@ -168,11 +169,13 @@ export const useChatStore = defineStore("chat", () => {
     activeAssistantId = newMessageId("assistant");
     activeStreamSessionId = targetSessionId;
     activeClientMessageWritesAllowed = options.persist ?? true;
+    const turnStartedAt = new Date().toISOString();
 
     currentMessages().push({
       id: options.userMessageId ?? newMessageId("user"),
       role: "user",
       content,
+      createdAt: turnStartedAt,
       citations: [],
       status: "complete",
     });
@@ -185,6 +188,7 @@ export const useChatStore = defineStore("chat", () => {
       id: activeAssistantId,
       role: "assistant",
       content: "",
+      createdAt: turnStartedAt,
       citations: [],
       table: null,
       answerView: null,
@@ -202,7 +206,7 @@ export const useChatStore = defineStore("chat", () => {
 
     abortController = new AbortController();
     const targetSessionId = sessionId.value;
-    const priorHistory = toHistory(currentMessages());
+    const priorHistory = completedChatHistory(currentMessages());
     const capability = await resolveMemoryCapability(targetSessionId);
     const correlationId = `turn-${crypto.randomUUID()}`;
     const assistantMessageId = beginTurn(targetSessionId, message, {
@@ -259,7 +263,7 @@ export const useChatStore = defineStore("chat", () => {
         trace.value.requestId = event.request_id;
         trace.value.sessionId = event.session_id;
         trace.value.startedAt = trace.value.startedAt ?? Date.now();
-        patchAssistant({ requestId: event.request_id });
+        patchAssistant({ requestId: event.request_id, createdAt: event.timestamp });
         syncAssistantTrace();
         break;
       case "context":
@@ -330,6 +334,7 @@ export const useChatStore = defineStore("chat", () => {
       id: newMessageId("assistant"),
       role: "assistant",
       content,
+      createdAt: new Date().toISOString(),
       citations: [],
       table: null,
       answerView: null,
@@ -499,12 +504,6 @@ function isRetrievalProgressDelta(content: string): boolean {
   return content.trim().startsWith(RETRIEVAL_PROGRESS_PREFIX);
 }
 
-function toHistory(messages: ChatMessage[]): ChatTurn[] {
-  return messages
-    .filter((message) => message.content)
-    .map((message) => ({ role: message.role, content: message.content }));
-}
-
 function newMessageId(prefix: MessageRole): string {
   return `${prefix}-${crypto.randomUUID()}`;
 }
@@ -514,8 +513,9 @@ function toChatMessage(dto: MessageDTO): ChatMessage {
     id: dto.message_id,
     role: dto.role,
     content: dto.content,
+    createdAt: dto.created_at,
     requestId: dto.request_id ?? undefined,
-    status: "complete",
+    status: chatMessageStatus(dto.delivery_status),
     citations: dto.citations ?? [],
     answerView: answerViewFromStructuredResult(dto.structured_result),
     table: tableFromStructuredResult(dto.structured_result),

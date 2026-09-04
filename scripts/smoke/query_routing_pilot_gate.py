@@ -33,6 +33,12 @@ QR_FLAGS = {
     "FF_V2_ROUTE_PLAN_V1",
     "FF_V2_QUERY_UNDERSTANDING_BRAIN_V1",
 }
+ENUM_FLAGS = {
+    "FF_V2_RESOURCE_AUTHORIZATION_RUNTIME_MODE": {
+        "allowed": {"legacy", "shadow", "enforce"},
+        "safe_example": "legacy",
+    }
+}
 FROZEN_EVAL_PATH = "tests/evaluation/route_plan_frozen_eval_v1.jsonl"
 FROZEN_EVAL_SHA256 = "e2578d8388900728183de5442dee51d88c29921bccc63923b0476cca3eee28a9"
 REQUIRED_ARTIFACTS = (
@@ -79,6 +85,7 @@ def _yaml_flag_values(path: Path) -> dict[str, object]:
 
 def _configuration_checks() -> list[Check]:
     expected = {f"FF_V2_{name.upper()}" for name in FeatureFlags.model_fields}
+    boolean_flags = expected - set(ENUM_FLAGS)
     env_paths = (REPO_ROOT / ".env", REPO_ROOT / ".env.example")
     yaml_paths = (
         API_ROOT / "config" / "application.local.yaml",
@@ -133,20 +140,32 @@ def _configuration_checks() -> list[Check]:
             Check(
                 "example_defaults_false",
                 "PASS"
-                if all(example_values.get(name) == "false" for name in expected)
-                and all(example_yaml.get(name) is False for name in expected)
+                if all(example_values.get(name) == "false" for name in boolean_flags)
+                and all(example_yaml.get(name) is False for name in boolean_flags)
+                and all(
+                    example_values.get(name) == spec["safe_example"]
+                    and example_yaml.get(name) == spec["safe_example"]
+                    for name, spec in ENUM_FLAGS.items()
+                )
                 else "FAIL",
-                "example switches are safe false defaults",
+                "example switches use safe typed defaults",
             ),
             Check(
-                "strict_boolean_values",
+                "strict_typed_values",
                 "PASS"
-                if all(value in {"true", "false"} for value in root_values.values())
-                and all(value in {"true", "false"} for value in example_values.values())
-                and all(type(value) is bool for value in local_yaml.values())
-                and all(type(value) is bool for value in example_yaml.values())
+                if all(root_values.get(name) in {"true", "false"} for name in boolean_flags)
+                and all(example_values.get(name) in {"true", "false"} for name in boolean_flags)
+                and all(type(local_yaml.get(name)) is bool for name in boolean_flags)
+                and all(type(example_yaml.get(name)) is bool for name in boolean_flags)
+                and all(
+                    root_values.get(name) in spec["allowed"]
+                    and example_values.get(name) in spec["allowed"]
+                    and local_yaml.get(name) in spec["allowed"]
+                    and example_yaml.get(name) in spec["allowed"]
+                    for name, spec in ENUM_FLAGS.items()
+                )
                 else "FAIL",
-                "all mirrored feature flag values are strict booleans",
+                "all mirrored feature flag values satisfy their typed domains",
             ),
         )
     )

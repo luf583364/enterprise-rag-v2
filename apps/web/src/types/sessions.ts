@@ -24,6 +24,15 @@ export interface RenameSessionRequest {
   title: string;
 }
 
+export interface ConversationTitleSuggestionRequest {
+  first_message: string;
+}
+
+export interface ConversationTitleSuggestionDTO {
+  title: string;
+  source: "model" | "fallback";
+}
+
 export interface StructuredResultBlockDTO {
   kind: string;
   payload: unknown;

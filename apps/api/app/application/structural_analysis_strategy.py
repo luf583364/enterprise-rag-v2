@@ -29,6 +29,7 @@ from app.domain.agent_run.analysis_candidates import (
 from app.domain.agent_run.claims import ClaimScopeV2, EvidenceReferenceV2
 from app.domain.agent_run.execution_result import ArtifactRef, ScalarValue
 from app.domain.evidence.candidates import (
+    AttachmentChunkSupportContentV1,
     BusinessRecordContent,
     DocumentSupportContent,
     MetricObservationContent,
@@ -373,7 +374,10 @@ class StructuralAnalysisStrategy:
                     for column in content.columns
                     if column in content.values and content.values[column] is not None
                 )
-            elif isinstance(content, DocumentSupportContent):
+            elif isinstance(
+                content,
+                (DocumentSupportContent, AttachmentChunkSupportContentV1),
+            ):
                 fingerprint = canonical_sha256(
                     {
                         "analysis_input_hash": analysis_input.analysis_input_hash,

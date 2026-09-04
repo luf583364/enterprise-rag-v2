@@ -18,6 +18,15 @@ def test_two_month_comparison_uses_one_approved_metric_selection() -> None:
     assert selection.comparison_requested is True
 
 
+def test_order_record_field_projection_does_not_select_lf_metric() -> None:
+    assert (
+        select_lf_analytics_request(
+            "查询牌号 T03 的订单/销售记录，输出成交方式、数量、销售单价、销售总额、采购单价、采购总额"
+        )
+        is None
+    )
+
+
 def test_fixed_report_and_unapproved_fulfillment_metric_do_not_expand_selector() -> None:
     assert select_lf_analytics_request("生成 2025 年 1 月销售月报") is None
     report = select_lf_fixed_sales_monthly_report("生成 2025 年 1 月销售月报")

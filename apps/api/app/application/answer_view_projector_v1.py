@@ -556,6 +556,8 @@ def _label(key: str, locale: str) -> str:
     labels = {
         "delivery.summary": ("摘要", "Summary"),
         "delivery.key_findings": ("关键发现", "Key findings"),
+        "delivery.verified_excerpts": ("已验证原文片段", "Verified excerpts"),
+        "delivery.attachment_findings": ("核心发现与行动建议", "Findings and actions"),
         "delivery.limitations": ("限制说明", "Limitations"),
         "delivery.citations": ("引用来源", "Sources"),
         "delivery.report": ("分析报告", "Analysis report"),

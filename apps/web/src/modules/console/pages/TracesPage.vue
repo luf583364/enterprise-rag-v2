@@ -12,6 +12,7 @@ import {
 import type { OperationReviewV1 } from "@shared/operation-review";
 import type { OperationSnapshotDto, PageState } from "@/modules/console/api/types";
 import ConsolePageHeader from "@/modules/console/components/ConsolePageHeader.vue";
+import ConsoleRefreshButton from "@/modules/console/components/ConsoleRefreshButton.vue";
 import MetricCard from "@/modules/console/components/MetricCard.vue";
 import StatusBadge from "@/modules/console/components/StatusBadge.vue";
 import ContextBudgetTracePanel from "@/modules/console/components/ContextBudgetTracePanel.vue";
@@ -292,7 +293,7 @@ function formatTime(value: string): string {
     >
       <template #actions>
         <StatusBadge tone="info">Track A</StatusBadge>
-        <button type="button" class="ghost" @click="loadPage">刷新</button>
+        <ConsoleRefreshButton :loading="pageState === 'loading'" @refresh="loadPage" />
       </template>
     </ConsolePageHeader>
 

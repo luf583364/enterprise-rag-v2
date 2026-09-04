@@ -1,7 +1,7 @@
 # QR-07 语义目标注册表。只描述“用户要达成什么”，不描述如何执行。
 # 禁止写入工具名、SQL、物理表、客户名、连接器、模型或检索参数。
 schema_version: goal-registry.v1
-registry_version: 2026-07-20.1
+registry_version: 2026-09-01.1
 
 goals:
   # 当前知识问答必须由受治理文档支撑。
@@ -9,6 +9,20 @@ goals:
     domain: knowledge
     allowed_evidence_kinds: [governed_document]
     required_evidence_kinds: [governed_document]
+    blocking_slot_types: []
+
+  # 临时会话附件必须通过独立的受治理证据类型进入五层主链；这里仅声明用户语义目标，不选择工具或知识库。
+  - goal_type: knowledge.attachment_full_text_analysis
+    domain: knowledge
+    allowed_evidence_kinds: [temporary_attachment]
+    required_evidence_kinds: [temporary_attachment]
+    blocking_slot_types: []
+
+  # 临时会话附件的具体条款、标题、页码、表格或主题问题；仅声明语义目标和附件证据，实际检索能力由 Execution 在精确 ScopeGrant 后选择。
+  - goal_type: knowledge.attachment_targeted_question
+    domain: knowledge
+    allowed_evidence_kinds: [temporary_attachment]
+    required_evidence_kinds: [temporary_attachment]
     blocking_slot_types: []
 
   # 订单、运单或牌号查询共享一个业务标识符语义槽；物理字段由后续受控绑定解析。

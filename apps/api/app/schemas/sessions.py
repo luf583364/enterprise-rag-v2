@@ -37,6 +37,15 @@ class RenameSessionRequest(BaseModel):
     title: str
 
 
+class ConversationTitleSuggestionRequest(BaseModel):
+    first_message: str = Field(min_length=1, max_length=4_000)
+
+
+class ConversationTitleSuggestionDTO(BaseModel):
+    title: str = Field(min_length=2, max_length=18)
+    source: Literal["model", "fallback"]
+
+
 class StructuredResultBlockDTO(BaseModel):
     model_config = ConfigDict(extra="forbid")
 

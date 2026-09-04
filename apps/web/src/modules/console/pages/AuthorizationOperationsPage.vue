@@ -15,6 +15,7 @@ import type {
   PageState,
 } from "@/modules/console/api/types";
 import ConsolePageHeader from "@/modules/console/components/ConsolePageHeader.vue";
+import ConsoleRefreshButton from "@/modules/console/components/ConsoleRefreshButton.vue";
 import MetricCard from "@/modules/console/components/MetricCard.vue";
 import StatusBadge from "@/modules/console/components/StatusBadge.vue";
 import AppSelect from "@/components/ui/AppSelect.vue";
@@ -152,7 +153,7 @@ function changeReviewPage(nextPage: number): void {
         <StatusBadge :tone="readiness?.status === 'READY' ? 'success' : 'danger'">
           {{ displayProtocolValue(readiness?.status ?? "LOADING") }}
         </StatusBadge>
-        <button type="button" class="ghost" @click="loadPage">刷新</button>
+        <ConsoleRefreshButton :loading="pageState === 'loading'" @refresh="loadPage" />
       </template>
     </ConsolePageHeader>
 

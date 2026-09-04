@@ -4,6 +4,7 @@ import { onMounted, ref } from "vue";
 import { getDatasources, isConsoleApiError } from "@/modules/console/api";
 import type { DatasourceInfo, DatasourceStatus, PageState } from "@/modules/console/api/types";
 import ConsolePageHeader from "@/modules/console/components/ConsolePageHeader.vue";
+import ConsoleRefreshButton from "@/modules/console/components/ConsoleRefreshButton.vue";
 import StatusBadge from "@/modules/console/components/StatusBadge.vue";
 
 const sources = ref<DatasourceInfo[]>([]);
@@ -48,7 +49,7 @@ function statusLabel(status: DatasourceStatus): string {
     >
       <template #actions>
         <StatusBadge tone="info">只读</StatusBadge>
-        <button type="button" class="ghost" @click="loadPage">刷新</button>
+        <ConsoleRefreshButton :loading="pageState === 'loading'" @refresh="loadPage" />
       </template>
     </ConsolePageHeader>
 

@@ -86,29 +86,31 @@ def test_server_memory_runtime_values_and_yaml_audit_mirrors() -> None:
     example_yaml = yaml.safe_load(
         (repo_root / "apps/api/config/application.example.yaml").read_text(encoding="utf-8")
     )["server_session_memory"]
-    expected = {
+    example_expected = {
         "SERVER_SESSION_MEMORY_MODE": "shadow",
         "SESSION_MEMORY_MAX_TURNS": "40",
         "SESSION_MEMORY_MAX_TOKENS": "4000",
         "SESSION_MEMORY_TURN_LEASE_SECONDS": "300",
     }
 
-    assert {name: example[name] for name in expected} == expected
-    expected_yaml = {
+    assert {name: example[name] for name in example_expected} == example_expected
+    example_yaml_expected = {
         "mode": "shadow",
         "max_turns": 40,
         "max_tokens": 4000,
         "turn_lease_seconds": 300,
     }
-    assert example_yaml == expected_yaml
+    assert example_yaml == example_yaml_expected
+    local_expected = {**example_expected, "SERVER_SESSION_MEMORY_MODE": "primary"}
+    local_yaml_expected = {**example_yaml_expected, "mode": "primary"}
     if runtime is not None:
-        assert {name: runtime[name] for name in expected} == expected
+        assert {name: runtime[name] for name in local_expected} == local_expected
     if local_yaml is not None:
-        assert local_yaml == expected_yaml
+        assert local_yaml == local_yaml_expected
 
     for path in environment_surfaces(repo_root):
         lines = path.read_text(encoding="utf-8").splitlines()
-        for name in expected:
+        for name in example_expected:
             index = next(i for i, line in enumerate(lines) if line.startswith(f"{name}="))
             assert lines[index - 1].startswith("#")
 

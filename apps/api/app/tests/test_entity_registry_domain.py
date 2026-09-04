@@ -6,6 +6,7 @@ import pytest
 from pydantic import ValidationError
 
 from app.application.entity_registry_approval_catalog import (
+    DenyAllEntityRegistryFields,
     P0SalesAnalyticsApprovedEntityFields,
 )
 from app.domain.entity_registry.matcher import PublishedEntityMatcher, normalize_entity_text
@@ -73,7 +74,11 @@ def test_domain_models_reject_unknown_fields() -> None:
 def test_p0_sales_entity_field_catalog_approves_only_sales_customer() -> None:
     fields = P0SalesAnalyticsApprovedEntityFields()
 
-    assert fields.is_logical_field_approved("or-sales-operational", "sales_customer")
+    assert fields.is_logical_field_approved("sales_lf_2024_2025", "sales_customer")
+    assert [(item.source_id, item.logical_field_ref, item.display_name) for item in fields.approved_fields()] == [
+        ("sales_lf_2024_2025", "sales_customer", "销售客户"),
+    ]
+    assert DenyAllEntityRegistryFields().approved_fields() == ()
     for rejected in (
         "logistics_customer",
         "receiver_phone",
@@ -83,8 +88,30 @@ def test_p0_sales_entity_field_catalog_approves_only_sales_customer() -> None:
         "vehicle_number",
         "BUYCOMPANYNAME",
     ):
-        assert not fields.is_logical_field_approved("or-sales-operational", rejected)
+        assert not fields.is_logical_field_approved("sales_lf_2024_2025", rejected)
     assert not fields.is_logical_field_approved("unapproved-source", "sales_customer")
+
+
+def test_p0_sales_entity_field_catalog_matches_the_enabled_runtime_source() -> None:
+    result = validate_entity_registry_snapshot(
+        EntityRegistrySnapshot(
+            entities=(
+                _entity(
+                    "customer_dhe",
+                    name="东华能源",
+                    aliases=("东华",),
+                    bindings=(
+                        ("sales_lf_2024_2025", "sales_customer", "东华能源"),
+                    ),
+                ),
+            )
+        ),
+        sources=_Sources(("sales_lf_2024_2025",)),
+        fields=P0SalesAnalyticsApprovedEntityFields(),
+    )
+
+    assert result.valid
+    assert result.blocking_issues == ()
 
 
 def test_validation_accepts_a_governed_snapshot() -> None:

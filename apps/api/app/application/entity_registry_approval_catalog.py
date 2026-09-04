@@ -2,7 +2,24 @@
 
 from __future__ import annotations
 
+from dataclasses import dataclass
+
 from app.domain.agent_run.registry import AgentRunRegistry
+from app.domain.entity_registry.ports import EnabledEntityRegistrySource
+
+
+@dataclass(frozen=True)
+class ApprovedEntityRegistryField:
+    """One selectable, owner-approved logical entity-binding field.
+
+    This deliberately contains no physical schema, query, or credential data.
+    The object is projected to the administration UI only so operators select a
+    reviewed source/field pair instead of typing identifiers from memory.
+    """
+
+    source_id: str
+    logical_field_ref: str
+    display_name: str
 
 
 class AgentRunApprovedEntitySources:
@@ -14,6 +31,17 @@ class AgentRunApprovedEntitySources:
     def is_source_enabled(self, source_id: str) -> bool:
         return self._registry.enabled_source(source_id) is not None
 
+    def enabled_sources(self) -> tuple[EnabledEntityRegistrySource, ...]:
+        return tuple(
+            EnabledEntityRegistrySource(
+                source_id=source.source_id,
+                display_name=source.display_name or source.source_id,
+                source_type=source.source_type,
+            )
+            for source in self._registry.sources
+            if source.status == "enabled"
+        )
+
 
 class DenyAllEntityRegistryFields:
     """Fail closed until an owner-approved logical field catalog is attached."""
@@ -21,6 +49,9 @@ class DenyAllEntityRegistryFields:
     def is_logical_field_approved(self, source_id: str, logical_field_ref: str) -> bool:
         del source_id, logical_field_ref
         return False
+
+    def approved_fields(self) -> tuple[ApprovedEntityRegistryField, ...]:
+        return ()
 
 
 class P0SalesAnalyticsApprovedEntityFields:
@@ -31,7 +62,23 @@ class P0SalesAnalyticsApprovedEntityFields:
     by physical-column names.
     """
 
-    _APPROVED = frozenset({("or-sales-operational", "sales_customer")})
+    _APPROVED_FIELDS = (
+        ApprovedEntityRegistryField(
+            # The Entity Registry stores the governed runtime source binding,
+            # not the lower-level analytics source-system label.  The LF
+            # acceptance registry is the enabled sales source in the local
+            # runtime; ``or-sales-operational`` remains analytics provenance.
+            source_id="sales_lf_2024_2025",
+            logical_field_ref="sales_customer",
+            display_name="销售客户",
+        ),
+    )
+    _APPROVED = frozenset(
+        (item.source_id, item.logical_field_ref) for item in _APPROVED_FIELDS
+    )
 
     def is_logical_field_approved(self, source_id: str, logical_field_ref: str) -> bool:
         return (source_id.strip(), logical_field_ref.strip()) in self._APPROVED
+
+    def approved_fields(self) -> tuple[ApprovedEntityRegistryField, ...]:
+        return self._APPROVED_FIELDS

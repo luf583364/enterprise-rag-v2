@@ -32,10 +32,23 @@ class FeatureFlags(BaseSettings):
     )
 
     chat_api: bool = False
+    # Model-backed concise titles for actor-owned conversations. It reads only
+    # the submitted first question, never attachment bytes or business data;
+    # disabling it keeps the existing session and chat paths unchanged.
+    conversation_title_generation_v1: bool = False
     # Actor/session-bound temporary file analysis for chat. Uploads are parsed
     # into bounded untrusted model context; disabling it refuses attachment
     # uploads/references without changing ordinary text chat.
     chat_attachments_v1: bool = False
+    # Attachment full-text analysis is scoped to actor/session-owned temporary
+    # files. It requires chat ingress, owned attachments, QueryEnvelope,
+    # server session memory, and SQLite; disabling it restores the existing
+    # per-file bounded direct-read attachment path.
+    chat_attachment_full_text_analysis_v1: bool = False
+    # Precise clause/block questions over actor/session-owned temporary
+    # attachments. It is additive to full-text analysis and remains off until
+    # the governed retrieval, Evidence, Analysis, and Delivery path is ready.
+    chat_attachment_targeted_retrieval_v1: bool = False
     context: bool = False
     # Shared top-level conversation context. Kept separate from the existing
     # context flag so the RAG compatibility rollout can be reversed alone.
@@ -83,6 +96,10 @@ class FeatureFlags(BaseSettings):
     # and immutable Releases, intersects read/query capabilities with QUERY
     # Grants, and exposes only Active Release metadata. Off removes this route.
     knowledge_base_read_view: bool = False
+    # Platform managers may view every valid published KB in the read-only
+    # administration catalog. This never grants retrieval ScopeGrant access;
+    # disabling it restores the ordinary per-resource QUERY Grant projection.
+    platform_manager_all_published_kb_read: bool = False
     # Authorized Profile semantic routing. It requires release snapshots and
     # the existing authorized resource seam; off preserves lexical selection.
     knowledge_base_semantic_routing_v1: bool = False
@@ -150,6 +167,11 @@ class FeatureFlags(BaseSettings):
     # immutable releases on the governed registry; drafts never enter Query
     # Routing. Requires SQLite, QueryEnvelope, GoalRouting and ScopeGrant.
     entity_registry_v1: bool = False
+    # Exposes only the owner-approved sales-customer logical field to the
+    # entity-registry administration UI and validation/compiler boundary. It
+    # never exposes physical database details or enables arbitrary filters;
+    # disabling it restores the deny-all field catalogue.
+    entity_registry_sales_customer_binding_v1: bool = False
     # UI-01 makes /api/chat the sole interactive ingress. It passes only a
     # non-authoritative workspace preference into Query Routing; disabling it
     # keeps legacy clients and their workspace preflight path available.
@@ -208,6 +230,29 @@ class FeatureFlags(BaseSettings):
     # grants retrieval scope or mutates an index; off makes the console fail
     # closed instead of falling back to demonstration data.
     kb_runtime_console: bool = False
+    # P1 fixed built-in E0 Skill Catalog management read. It exposes only
+    # code-published safe metadata through an existing runtime-read boundary;
+    # off removes this surface and never affects authorization or execution.
+    skill_catalog_v1: bool = False
+    # P2 fixed-pin E0 plan compilation. It accepts only one reviewed built-in
+    # Skill pin and still requires existing ScopeGrant and PlanValidator gates;
+    # off rejects compilation before any plan, Tool, or data access is created.
+    skill_fixed_e0_compilation_v1: bool = False
+    # Passive model-proposal observation for Skill selection. It validates a
+    # safe candidate against the exact authorized snapshot, records only safe
+    # hashes/decisions/reasons, and cannot alter Primary or invoke a Tool.
+    skill_resolver_shadow_v1: bool = False
+    # P3 ExecutionBatch-first fixed E0 primary. It can run only the P2-bound
+    # plan through the existing PlanExecutor once, then consumes its sealed
+    # batch through Evidence/Analysis/Delivery; off preserves the prior path.
+    skill_fixed_e0_primary_v1: bool = False
+    # Cockpit exposure for the fixed E0 primary. It requires one authorized
+    # knowledge source/KB and reuses the canonical chat SSE Delivery projection;
+    # off keeps the existing document chat route and invokes no fixed-E0 plan.
+    skill_fixed_e0_chat_primary_v1: bool = False
+    # P3 read-only TaskProgress projection. It reads sealed AgentRun facts only
+    # and cannot schedule work, resume a run, or expose Tool payloads.
+    task_progress_view_v1: bool = False
     report_pdf: bool = False
 
     @model_validator(mode="after")
@@ -244,6 +289,45 @@ class FeatureFlags(BaseSettings):
             if missing:
                 raise ValueError(
                     "FF_V2_KNOWLEDGE_BASE_READ_VIEW=true requires " + ",".join(missing)
+                )
+        if self.platform_manager_all_published_kb_read:
+            missing = tuple(
+                name
+                for name, enabled in (
+                    ("FF_V2_KNOWLEDGE_BASE_READ_VIEW", self.knowledge_base_read_view),
+                    ("FF_V2_RESOURCE_AUTHORIZATION_V2", self.resource_authorization_v2),
+                    (
+                        "FF_V2_KNOWLEDGE_BASE_RELEASE_PIPELINE",
+                        self.knowledge_base_release_pipeline,
+                    ),
+                )
+                if not enabled
+            )
+            if missing:
+                raise ValueError(
+                    "FF_V2_PLATFORM_MANAGER_ALL_PUBLISHED_KB_READ=true requires "
+                    + ",".join(missing)
+                )
+        if self.skill_fixed_e0_chat_primary_v1:
+            missing = tuple(
+                name
+                for name, enabled in (
+                    ("FF_V2_QUERY_ENVELOPE_V1", self.query_envelope_v1),
+                    ("FF_V2_ROUTE_PLAN_V1", self.route_plan_v1),
+                    ("FF_V2_ANALYSIS_DIRECTIVE_V1", self.analysis_directive_v1),
+                    ("FF_V2_AUTHORIZED_RESOURCE_ROUTING", self.authorized_resource_routing),
+                    ("FF_V2_KNOWLEDGE_BASE_SNAPSHOT_PINNING", self.knowledge_base_snapshot_pinning),
+                    ("FF_V2_DELIVERY_VIEW_MODEL_V1", self.delivery_view_model_v1),
+                    ("FF_V2_DELIVERY_VIEW_SSE_V1", self.delivery_view_sse_v1),
+                    ("FF_V2_SKILL_CATALOG_V1", self.skill_catalog_v1),
+                    ("FF_V2_SKILL_FIXED_E0_COMPILATION_V1", self.skill_fixed_e0_compilation_v1),
+                    ("FF_V2_SKILL_FIXED_E0_PRIMARY_V1", self.skill_fixed_e0_primary_v1),
+                )
+                if not enabled
+            )
+            if missing:
+                raise ValueError(
+                    "FF_V2_SKILL_FIXED_E0_CHAT_PRIMARY_V1=true requires " + ",".join(missing)
                 )
         return self
 

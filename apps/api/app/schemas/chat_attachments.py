@@ -17,3 +17,7 @@ class ChatAttachmentUploadResponse(BaseModel):
     source_type: Literal["image", "document"]
     status: Literal["ready"] = "ready"
     content_truncated: bool = False
+
+
+class ChatAttachmentItemResponse(ChatAttachmentUploadResponse):
+    created_at: str

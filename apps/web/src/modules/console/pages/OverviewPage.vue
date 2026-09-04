@@ -6,6 +6,7 @@ import { getOverview, isConsoleApiError } from "@/modules/console/api";
 import type { KbHealthStatus, OverviewPayload, PageState } from "@/modules/console/api/types";
 import ChartPanel from "@/modules/console/components/ChartPanel.vue";
 import ConsolePageHeader from "@/modules/console/components/ConsolePageHeader.vue";
+import ConsoleRefreshButton from "@/modules/console/components/ConsoleRefreshButton.vue";
 import MetricCard from "@/modules/console/components/MetricCard.vue";
 import StatusBadge from "@/modules/console/components/StatusBadge.vue";
 
@@ -125,7 +126,7 @@ function kbHealthTone(status: KbHealthStatus): "success" | "info" | "warning" | 
       >
         <template #actions>
           <StatusBadge tone="success">运行数据</StatusBadge>
-          <button type="button" class="ghost" @click="loadPage">刷新</button>
+          <ConsoleRefreshButton :loading="pageState === 'loading'" @refresh="loadPage" />
         </template>
       </ConsolePageHeader>
     </section>

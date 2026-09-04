@@ -22,6 +22,7 @@ const governedSourceLabel: Record<CitationItemV2["source_type"], string> = {
   chunk: "知识库文档",
   db_row: "业务数据",
   analytics_snapshot: "已验证分析数据",
+  temporary_attachment: "上传附件",
 };
 
 const props = defineProps<{ block: AnswerBlockV1; citations?: AnswerViewCitation[] }>();
@@ -50,11 +51,7 @@ function citationPreview(citation: AnswerViewCitation): string | null {
 </script>
 
 <template>
-  <section
-    v-if="citationBlock"
-    class="citation-block"
-    :aria-labelledby="`${block.block_id}-title`"
-  >
+  <section v-if="citationBlock" class="citation-block" :aria-labelledby="`${block.block_id}-title`">
     <header>
       <h2 :id="`${block.block_id}-title`">{{ block.label || "引用来源" }}</h2>
       <span>{{ visibleCitations.length }} 条</span>

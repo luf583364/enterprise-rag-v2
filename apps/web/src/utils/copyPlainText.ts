@@ -1,0 +1,58 @@
+export interface ClipboardWriter {
+  writeText(value: string): Promise<void>;
+}
+
+export interface ClipboardFallbackDocument {
+  body: {
+    appendChild(node: HTMLTextAreaElement): unknown;
+  };
+  createElement(tagName: "textarea"): HTMLTextAreaElement;
+  execCommand(commandId: string): boolean;
+}
+
+export async function copyPlainText(
+  value: string,
+  clipboard: ClipboardWriter | undefined = globalThis.navigator?.clipboard,
+  documentRef: ClipboardFallbackDocument | undefined = globalThis.document,
+): Promise<boolean> {
+  const text = String(value || "");
+  if (!text.trim()) return false;
+
+  if (clipboard?.writeText) {
+    try {
+      await clipboard.writeText(text);
+      return true;
+    } catch {
+      // Some embedded or non-secure browser contexts reject Clipboard API access.
+    }
+  }
+
+  return copyWithSelection(text, documentRef);
+}
+
+function copyWithSelection(
+  value: string,
+  documentRef: ClipboardFallbackDocument | undefined,
+): boolean {
+  if (!documentRef?.body || !documentRef.execCommand) return false;
+
+  const textarea = documentRef.createElement("textarea");
+  textarea.value = value;
+  textarea.setAttribute("readonly", "");
+  textarea.setAttribute("aria-hidden", "true");
+  textarea.style.position = "fixed";
+  textarea.style.top = "0";
+  textarea.style.left = "0";
+  textarea.style.opacity = "0";
+  textarea.style.pointerEvents = "none";
+  documentRef.body.appendChild(textarea);
+  textarea.select();
+
+  try {
+    return documentRef.execCommand("copy");
+  } catch {
+    return false;
+  } finally {
+    textarea.remove();
+  }
+}

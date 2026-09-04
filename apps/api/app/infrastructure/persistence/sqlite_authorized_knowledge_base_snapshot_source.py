@@ -71,6 +71,25 @@ class SqliteAuthorizedKnowledgeBaseSnapshotSource:
         except Exception as exc:
             raise KnowledgeBaseSnapshotError("KNOWLEDGE_BASE_SNAPSHOT_SOURCE_UNAVAILABLE") from exc
 
+    def list_published_release_ids(self) -> tuple[str, ...]:
+        """List candidates for the platform-manager read-only catalog only."""
+
+        try:
+            with self._sessions() as session:
+                rows = session.scalars(
+                    select(KnowledgeBaseRow.kb_id)
+                    .where(
+                        KnowledgeBaseRow.status == "active",
+                        KnowledgeBaseRow.migration_state == "release_v1",
+                        KnowledgeBaseRow.active_release_id.is_not(None),
+                        KnowledgeBaseRow.emergency_disabled.is_(False),
+                    )
+                    .order_by(KnowledgeBaseRow.kb_id)
+                ).all()
+                return tuple(rows)
+        except Exception as exc:
+            raise KnowledgeBaseSnapshotError("KNOWLEDGE_BASE_SNAPSHOT_SOURCE_UNAVAILABLE") from exc
+
     def _load_record(
         self,
         session: object,

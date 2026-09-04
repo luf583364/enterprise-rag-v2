@@ -127,7 +127,7 @@ describe("console observability api", () => {
       "/api/admin/knowledge-bases/runtime",
       expect.objectContaining({
         credentials: "include",
-        headers: expect.objectContaining({ "X-API-Key": "console-secret" }),
+        headers: expect.not.objectContaining({ "X-API-Key": expect.anything() }),
       }),
     );
   });

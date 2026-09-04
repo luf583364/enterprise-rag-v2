@@ -11,7 +11,11 @@ FF_V2_RESOURCE_AUTHORIZATION_RUNTIME_MODE=shadow
 
 `shadow` leaves V1 as the final normal-chat authorization truth. It is not an
 enforce rollout. Never move to `enforce` merely because the code or configuration
-supports it.
+supports it. The request-scoped grant still carries the independently resolved
+`knowledge.query.execute` functional permission so the governed executor can
+honor an already-authorized V1 knowledge scope. This marker cannot add a knowledge
+base, source, document, Goal, or execution capability; all resource selection
+continues to come from the V1 scope while in `shadow`.
 
 ## Manual enforcement procedure
 
@@ -50,13 +54,21 @@ authorization truth, and inspect shadow differences. Do not modify Grant or
 membership data as part of rollback. `legacy` is a further rollback option when
 sidecar computation itself must be disabled, but it removes runtime comparison.
 
-## Batch 5.1 hold point
+## Current hold point
 
-As of 2026-08-26 the required decision is `NOT_READY_FOR_ENFORCE`.
-`ORGANIZATION_POLICY_UNRESOLVED` blocks the cutover: one active Organization
-grant currently gives the V1 `pdf` scope to four active users, while V2 has no
-verified Organization membership source. Do not alter real grants,
-memberships, users, or this runtime mode to remove the difference. The next
-manual preflight must also show a green full backend suite and real restarted
-shadow trace evidence with no `SHADOW_AUTHORIZATION_ERROR` before this runbook
-may be used for an enforce decision.
+The 2026-09-03 read-only preflight still requires `NOT_READY_FOR_ENFORCE`.
+Authorization revision 27 contains one active `ORGANIZATION` Query grant from
+`organization-default` to `policy-v2`, plus three active department grants to
+`PP`, `pdf`, and `xlsx`. The active users resolve to six `LEGACY_ONLY`
+knowledge-base assignments in total and zero V2 assignments. Every stored
+department membership is currently `access_enabled=false`, and V2 has no
+verified Organization-membership authority.
+
+Changing the runtime mode to `enforce` in this state would remove all currently
+visible knowledge bases for all three active users. Do not mutate grants,
+memberships, users, or this runtime mode merely to make the preflight green.
+The owner must first decide whether `organization-default` means every active
+user or a narrower population, which department owns `policy-v2`, and which
+stored department memberships are data-access-bearing. After that decision is
+implemented through the governed authorization operations, rerun the exact
+V1/V2 comparison and require zero unexplained differences before enforce.

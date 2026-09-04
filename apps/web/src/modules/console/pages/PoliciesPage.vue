@@ -4,6 +4,7 @@ import { computed, onMounted, ref } from "vue";
 import { getPolicies, isConsoleApiError } from "@/modules/console/api";
 import type { PageState, PoliciesPayload, PolicyRoleSummary } from "@/modules/console/api/types";
 import ConsolePageHeader from "@/modules/console/components/ConsolePageHeader.vue";
+import ConsoleRefreshButton from "@/modules/console/components/ConsoleRefreshButton.vue";
 import MetricCard from "@/modules/console/components/MetricCard.vue";
 import StatusBadge from "@/modules/console/components/StatusBadge.vue";
 
@@ -94,7 +95,7 @@ async function load(): Promise<void> {
       subtitle="通过角色与策略管理数据访问权限，支持细粒度控制到数据行与字段级别，保障数据安全合规。"
     >
       <template #actions>
-        <button class="ghost-btn" type="button" @click="load">刷新</button>
+        <ConsoleRefreshButton :loading="pageState === 'loading'" @refresh="load" />
       </template>
     </ConsolePageHeader>
 

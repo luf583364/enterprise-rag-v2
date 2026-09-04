@@ -45,6 +45,7 @@ class _Service:
             authorization_revision=7,
             evaluated_at=NOW,
             authorization_revalidate_at=None,
+            catalog_visibility="granted",
             knowledge_bases=(
                 ReadableKnowledgeBase(
                     kb_id="kb-1",
@@ -82,6 +83,7 @@ def test_accessible_catalog_exposes_only_safe_active_release_projection() -> Non
     assert service.actors == ["viewer-1"]
     assert payload["knowledge_bases"][0]["kb_id"] == "kb-1"
     assert payload["knowledge_bases"][0]["published_document_count"] == 12
+    assert payload["catalog_visibility"] == "granted"
     serialized = response.text
     for forbidden_field in (
         "actor_id",

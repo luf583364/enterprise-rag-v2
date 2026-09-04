@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref, watch } from "vue";
-import { Check, Plus, RefreshCw, ShieldCheck, UserPlus, X } from "@lucide/vue";
+import { Check, Plus, ShieldCheck, UserPlus, X } from "@lucide/vue";
 import { useRoute } from "vue-router";
 
 import { authorizationApi, AuthorizationApiError } from "@/api/authorization";
@@ -11,6 +11,7 @@ import AppSelect from "@/components/ui/AppSelect.vue";
 import CapabilityCatalogPicker from "@/modules/console/components/authorization/CapabilityCatalogPicker.vue";
 import RoleBadgeList from "@/modules/console/components/authorization/RoleBadgeList.vue";
 import ConsolePageHeader from "@/modules/console/components/ConsolePageHeader.vue";
+import ConsoleRefreshButton from "@/modules/console/components/ConsoleRefreshButton.vue";
 import StatusBadge from "@/modules/console/components/StatusBadge.vue";
 import { useAuthStore } from "@/stores/auth";
 import type {
@@ -442,7 +443,7 @@ function displayCapabilityList(keys: readonly CapabilityKey[]): string {
       subtitle="角色决定账号可以执行哪些操作；具体业务资源访问仍由后续 Resource Grant 独立控制。"
     >
       <template #actions>
-        <button class="ghost" type="button" :disabled="loading" @click="loadWorkspace"><RefreshCw :size="15" />刷新</button>
+        <ConsoleRefreshButton :loading="loading" @refresh="loadWorkspace" />
         <button v-if="canManageRoles" class="primary" type="button" @click="openCreateRole"><Plus :size="15" />创建自定义角色</button>
       </template>
     </ConsolePageHeader>
@@ -531,10 +532,11 @@ function displayCapabilityList(keys: readonly CapabilityKey[]): string {
         <section v-else class="members-panel">
           <header><div><h3>角色成员</h3><p>有效期和账号状态由后端计算，不在浏览器推断授权。</p></div><button v-if="canAssignRoles" class="primary" type="button" @click="openAssignment"><UserPlus :size="15" />分配成员</button></header>
           <p v-if="!members.length" class="member-empty" role="status">此角色暂无成员。</p>
-          <table v-else>
-            <thead><tr><th>人员</th><th>分配状态</th><th>有效期</th><th>原因</th><th /></tr></thead>
+          <table v-else class="member-table">
+            <colgroup><col class="member-person-column"><col class="member-status-column"><col class="member-validity-column"><col class="member-reason-column"><col class="member-action-column"></colgroup>
+            <thead><tr><th scope="col">人员</th><th scope="col">分配状态</th><th scope="col">有效期</th><th scope="col">原因</th><th scope="col"><span class="sr-only">操作</span></th></tr></thead>
             <tbody>
-              <tr v-for="member in members" :key="member.assignment.assignment_id"><td><b>{{ member.display_name }}</b><small>@{{ member.username }} · {{ member.status }}</small></td><td>{{ member.assignment.effective ? "有效" : "未生效" }}</td><td>{{ member.assignment.valid_from || "立即" }} — {{ member.assignment.valid_until || "长期" }}</td><td>{{ member.assignment.reason }}</td><td><button v-if="canAssignRoles" class="danger-link" type="button" @click="openRevoke(member)">撤销</button></td></tr>
+              <tr v-for="member in members" :key="member.assignment.assignment_id"><td><div class="member-identity"><b>{{ member.display_name }}</b><small>@{{ member.username }} · {{ member.status }}</small></div></td><td>{{ member.assignment.effective ? "有效" : "未生效" }}</td><td>{{ member.assignment.valid_from || "立即" }} — {{ member.assignment.valid_until || "长期" }}</td><td>{{ member.assignment.reason }}</td><td><button v-if="canAssignRoles" class="danger-link" type="button" @click="openRevoke(member)">撤销</button></td></tr>
             </tbody>
           </table>
         </section>
@@ -590,6 +592,44 @@ function displayCapabilityList(keys: readonly CapabilityKey[]): string {
   color: var(--console-text-muted);
   text-align: center;
 }
+.members-panel .member-table {
+  width: 100%;
+  align-self: start;
+  table-layout: fixed;
+  border-collapse: collapse;
+}
+.member-table .member-person-column { width: 33%; }
+.member-table .member-status-column { width: 14%; }
+.member-table .member-validity-column { width: 25%; }
+.member-table .member-reason-column { width: 20%; }
+.member-table .member-action-column { width: 8%; }
+.member-table th,
+.member-table td {
+  padding: 12px 10px;
+  border-bottom: 1px solid var(--console-border);
+  vertical-align: middle;
+  font-size: 11px;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.member-table th {
+  color: var(--console-text-primary);
+  font-weight: 800;
+}
+.member-table th:first-child,
+.member-table td:first-child {
+  display: table-cell;
+  text-align: left;
+}
+.member-identity {
+  display: grid;
+  justify-items: start;
+  gap: 3px;
+  min-width: 0;
+  text-align: left;
+}
+.member-identity small { color: var(--console-text-muted); }
+.member-table .danger-link { display: inline-flex; justify-content: center; }
 @media (min-width: 981px) {
   .role-workspace {
     height: clamp(560px, calc(100dvh - 230px), 720px);

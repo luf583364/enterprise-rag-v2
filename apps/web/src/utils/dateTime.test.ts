@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { formatDateTime24 } from "@/utils/dateTime";
+import { formatDateTime24, formatMessageTimestamp } from "@/utils/dateTime";
 
 describe("formatDateTime24", () => {
   it("converts UTC timestamps to the business timezone with a 24-hour clock", () => {
@@ -14,5 +14,32 @@ describe("formatDateTime24", () => {
   it("preserves invalid source values and supports an explicit empty label", () => {
     expect(formatDateTime24("not-a-date")).toBe("not-a-date");
     expect(formatDateTime24(null, "Asia/Shanghai", "暂无数据")).toBe("暂无数据");
+  });
+});
+
+describe("formatMessageTimestamp", () => {
+  const now = new Date("2026-09-01T12:00:00+08:00");
+
+  it("shows only the time for messages from today", () => {
+    expect(formatMessageTimestamp("2026-09-01T09:40:00+08:00", "Asia/Shanghai", now)).toBe(
+      "09:40",
+    );
+  });
+
+  it("shows weekday and time for the previous seven days", () => {
+    expect(formatMessageTimestamp("2026-08-30T19:40:00+08:00", "Asia/Shanghai", now)).toBe(
+      "周日 19:40",
+    );
+  });
+
+  it("shows month, day, and time for older messages", () => {
+    expect(formatMessageTimestamp("2026-08-24T19:40:00+08:00", "Asia/Shanghai", now)).toBe(
+      "8月24日 19:40",
+    );
+  });
+
+  it("hides missing or invalid values", () => {
+    expect(formatMessageTimestamp(null, "Asia/Shanghai", now)).toBe("");
+    expect(formatMessageTimestamp("not-a-date", "Asia/Shanghai", now)).toBe("");
   });
 });

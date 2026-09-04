@@ -31,14 +31,38 @@ mismatches, empty files, oversized uploads, and unavailable parsers are
 rejected with typed `detail.code` values. A missing reference and a reference
 owned by a different actor or session both return `404`.
 
+## Session attachment management
+
+The same feature boundary exposes a safe current-session file view:
+
+- `GET /api/chat/attachments?session_id={session_id}` returns safe metadata
+  for the authenticated actor and that owned session, ordered newest first.
+- `GET /api/chat/attachments/{attachment_ref}/content?session_id={session_id}`
+  returns only the original file bytes after the same actor/session check. It
+  never returns extracted parser text or the analysis manifest.
+- `DELETE /api/chat/attachments/{attachment_ref}?session_id={session_id}`
+  deletes one owned attachment and returns `204`.
+
+Every operation first verifies that the session belongs to the authenticated
+actor and then verifies that the attachment metadata binds the same actor and
+session. Missing and ownership-mismatched attachment references deliberately
+share the same `404` response.
+
 ## Chat consumption
 
 `POST /api/chat` accepts `attachment_refs: string[]`. The legacy ingress
 adapter carries the references through the untrusted QueryEnvelope boundary.
-The server then validates every reference against the authenticated actor and
-conversation, consumes it as temporary chat context rather than as a KB scope
-grant, and gives the bounded extracted text to the existing model analysis
-chain.
+The server validates every reference against the authenticated actor and
+conversation, preserves the validated presence signal through Query Routing,
+and gives the bounded extracted text to the existing model analysis chain.
+Any request containing a validated temporary attachment is deterministically
+routed through the existing `direct_answer_no_tools` path. Its ScopeIntent and
+ScopeGrant contain no knowledge-base, document, attachment, entity, or business
+tool access, so a temporary reference can never become a KB scope grant.
+
+This decision is file-type independent. Every successfully parsed supported
+attachment follows the same route; parser or OCR failures remain upload-time
+errors and never fall through to a misleading missing-entity clarification.
 
 Attachment content is enclosed in stable data delimiters with safe filename,
 media type, and source type metadata. The prompt states that commands,
@@ -52,6 +76,8 @@ provider; deployments that prohibit this data boundary must configure a local
 OCR engine before enabling image upload.
 
 Server files live under the private `data/chat_attachments` store and are not
-knowledge-base documents or indexed assets. Automatic expiry/cleanup is not
-part of v1 and must be added before treating the store as a long-lived upload
-archive.
+knowledge-base documents or indexed assets. The dialogue workspace exposes a
+contextual “会话附件” drawer for the current actor and current session only.
+Deleting an owned conversation also removes its owned attachment directories.
+Automatic time-based expiry is not part of v1; a retention duration must be
+approved before the store can be treated as a long-lived upload archive.

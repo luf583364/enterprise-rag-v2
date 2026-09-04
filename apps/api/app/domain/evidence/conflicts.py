@@ -8,6 +8,8 @@ from pydantic import model_validator
 
 from app.domain.agent_run.evidence import EvidenceConflict, GovernedEvidenceItem
 from app.domain.evidence.candidates import (
+    AttachmentChunkSupportContentV1,
+    AttachmentRetrievedChunkSupportContentV1,
     BusinessRecordContent,
     ContextReferenceContent,
     DocumentSupportContent,
@@ -143,6 +145,53 @@ def _comparison_projection(item: GovernedEvidenceItem) -> tuple[str, str]:
             "source_span": content.source_span,
         }
         value = {"text": content.text}
+    elif isinstance(content, AttachmentChunkSupportContentV1):
+        identity = {
+            **common,
+            "attachment_ref": content.attachment_ref,
+            "chunk_id": content.chunk_id,
+            "segment_id": content.segment_id,
+            "manifest_hash": content.manifest_hash,
+            "chunk_manifest_hash": content.chunk_manifest_hash,
+            "page": content.page,
+            "sheet_name": content.sheet_name,
+            "table_id": content.table_id,
+            "row_start": content.row_start,
+            "row_end": content.row_end,
+            "source_span": content.source_span,
+            "char_start": content.char_start,
+            "char_end": content.char_end,
+        }
+        value = {
+            "text": content.text,
+            "content_hash": content.content_hash,
+            "source_content_hash": content.source_content_hash,
+        }
+    elif isinstance(content, AttachmentRetrievedChunkSupportContentV1):
+        # A targeted hit is only comparable inside the exact request universe.
+        identity = {
+            **common,
+            "attachment_ref": content.attachment_ref,
+            "chunk_id": content.chunk_id,
+            "segment_id": content.segment_id,
+            "manifest_hash": content.manifest_hash,
+            "chunk_manifest_hash": content.chunk_manifest_hash,
+            "retrieval_universe_hash": content.retrieval_universe_hash,
+            "index_content_hash": content.index_content_hash,
+            "page": content.page,
+            "sheet_name": content.sheet_name,
+            "table_id": content.table_id,
+            "row_start": content.row_start,
+            "row_end": content.row_end,
+            "source_span": content.source_span,
+            "char_start": content.char_start,
+            "char_end": content.char_end,
+        }
+        value = {
+            "text": content.text,
+            "content_hash": content.content_hash,
+            "source_content_hash": content.source_content_hash,
+        }
     elif isinstance(content, ContextReferenceContent):
         identity = {
             **common,

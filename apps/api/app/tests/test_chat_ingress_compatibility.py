@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import base64
+import importlib
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from types import SimpleNamespace
@@ -179,6 +180,153 @@ def test_query_envelope_runtime_flag_enabled_builds_before_legacy_chat(
     assert response.route == "chat"
     assert provider.calls == 1
     assert sessions.revision_reads == [("conversation-1", "owner-1")]
+
+
+def test_validated_attachment_ref_reaches_query_routing_boundary(monkeypatch) -> None:
+    monkeypatch.setenv("FF_V2_QUERY_ENVELOPE_V1", "true")
+    monkeypatch.setenv("FF_V2_CHAT_ATTACHMENTS_V1", "true")
+    # The full-text capability is a real rollback boundary: when it is off,
+    # the existing bounded attachment-context path remains the only path.
+    monkeypatch.setenv("FF_V2_CHAT_ATTACHMENT_FULL_TEXT_ANALYSIS_V1", "false")
+    monkeypatch.setenv("FF_V2_SERVER_SESSION_MEMORY", "false")
+    monkeypatch.setenv("FF_V2_RESTRICTED_REPLAY", "false")
+    attachment_ref = "att_" + "a" * 32
+    captured: dict[str, object] = {}
+
+    class _AttachmentService:
+        def build_model_context(self, **kwargs) -> str:
+            assert kwargs == {
+                "actor_id": "owner-1",
+                "session_id": "conversation-1",
+                "attachment_refs": [attachment_ref],
+            }
+            return "validated bounded attachment text"
+
+    chat_module = importlib.import_module("app.api.chat")
+
+    def _capture_stream(request, **kwargs):
+        captured["request"] = request
+        captured["query_envelope"] = kwargs["query_envelope"]
+
+        async def _empty_events():
+            if False:
+                yield None
+
+        return _empty_events()
+
+    async def _finish_without_events(events):
+        del events
+        return SimpleNamespace(route="chat")
+
+    monkeypatch.setattr(chat_module, "run_chat_stream", _capture_stream)
+    monkeypatch.setattr(chat_module, "chat_response_from_stream", _finish_without_events)
+    container = _chat_container(
+        runtime_snapshot_provider=_RuntimeProvider(),
+        session_message_store=_EnvelopeSessionStore(),
+        chat_attachment_service=_AttachmentService(),
+    )
+
+    response = asyncio.run(
+        chat_endpoint(
+            ChatRequest(
+                message="请总结附件",
+                session_id="conversation-1",
+                attachment_refs=[attachment_ref],
+                stream=False,
+            ),
+            container=container,
+            role="analyst",
+            settings=Settings(
+                _env_file=None,
+                server_session_memory_mode="disabled",
+            ),
+            principal=_principal(),
+        )
+    )
+
+    assert response.route == "chat"
+    envelope = captured["query_envelope"]
+    assert isinstance(envelope, QueryEnvelope)
+    assert envelope.requested_resources.attachment_refs == (attachment_ref,)
+    assert envelope.requested_resources.selection_mode == "scoped"
+    effective_request = captured["request"]
+    assert isinstance(effective_request, ChatRequest)
+    assert effective_request.attachment_refs == [attachment_ref]
+    assert "validated bounded attachment text" in effective_request.message
+
+
+def test_full_text_attachment_route_skips_preview_and_legacy_ingress(monkeypatch) -> None:
+    monkeypatch.setenv("FF_V2_QUERY_ENVELOPE_V1", "true")
+    monkeypatch.setenv("FF_V2_CHAT_ATTACHMENTS_V1", "true")
+    monkeypatch.setenv("FF_V2_CHAT_ATTACHMENT_FULL_TEXT_ANALYSIS_V1", "true")
+    monkeypatch.setenv("FF_V2_SERVER_SESSION_MEMORY", "false")
+    monkeypatch.setenv("FF_V2_RESTRICTED_REPLAY", "false")
+    attachment_ref = "att_" + "b" * 32
+    captured: dict[str, object] = {}
+
+    class _AttachmentService:
+        def build_model_context(self, **_kwargs) -> str:
+            raise AssertionError("full-text route must not read capped attachment preview")
+
+    class _NoLegacyAdapter(LegacyChatIngressAdapter):
+        def to_legacy(self, *_args, **_kwargs):
+            raise AssertionError("full-text route must not enter legacy ingress")
+
+    chat_module = importlib.import_module("app.api.chat")
+
+    def _capture_stream(request, **kwargs):
+        captured["request"] = request
+        captured["query_envelope"] = kwargs["query_envelope"]
+        captured["attachment_primary"] = kwargs["attachment_full_text_primary"]
+        captured["attachment_dispatcher"] = kwargs["attachment_primary_dispatcher"]
+
+        async def _empty_events():
+            if False:
+                yield None
+
+        return _empty_events()
+
+    async def _finish_without_events(events):
+        del events
+        return SimpleNamespace(route="chat")
+
+    monkeypatch.setattr(chat_module, "run_chat_stream", _capture_stream)
+    monkeypatch.setattr(chat_module, "chat_response_from_stream", _finish_without_events)
+    primary = object()
+    dispatcher = object()
+    container = _chat_container(
+        runtime_snapshot_provider=_RuntimeProvider(),
+        session_message_store=_EnvelopeSessionStore(),
+        chat_attachment_service=_AttachmentService(),
+        legacy_chat_ingress_adapter=_NoLegacyAdapter(),
+        attachment_full_text_primary=primary,
+        attachment_primary_dispatcher=dispatcher,
+    )
+
+    response = asyncio.run(
+        chat_endpoint(
+            ChatRequest(
+                message="分析已上传附件",
+                session_id="conversation-1",
+                attachment_refs=[attachment_ref],
+                stream=False,
+            ),
+            container=container,
+            role="analyst",
+            settings=Settings(_env_file=None, server_session_memory_mode="disabled"),
+            principal=_principal(),
+        )
+    )
+
+    assert response.route == "chat"
+    envelope = captured["query_envelope"]
+    assert isinstance(envelope, QueryEnvelope)
+    assert envelope.requested_resources.attachment_refs == (attachment_ref,)
+    effective_request = captured["request"]
+    assert isinstance(effective_request, ChatRequest)
+    assert effective_request.message == "分析已上传附件"
+    assert captured["attachment_primary"] is primary
+    assert captured["attachment_dispatcher"] is dispatcher
 
 
 def test_query_envelope_runtime_flag_disabled_is_exact_legacy_rollback(

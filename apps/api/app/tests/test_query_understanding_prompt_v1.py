@@ -74,6 +74,14 @@ def test_prompt_distinguishes_open_knowledge_enterprise_knowledge_and_analysis()
     assert "goal_candidates 必须为 []" in prompt
 
 
+def test_prompt_treats_total_amount_as_a_field_without_an_aggregation_action() -> None:
+    prompt = build_understanding_prompt("查询牌号 T03 的订单记录", [])
+
+    assert "字段列举不是聚合" in prompt
+    assert "输出销售总额、采购总额" in prompt
+    assert "只有用户明确要求统计、汇总、合计、平均、趋势、同比、环比、分布或按时间分组" in prompt
+
+
 @pytest.mark.parametrize(
     "forbidden",
     ["SQL", "物理表", "列名", "连接器", "知识库 ID", "工具参数", "角色", "授权"],

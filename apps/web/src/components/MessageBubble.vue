@@ -1,11 +1,15 @@
 <script setup lang="ts">
 import { computed, defineAsyncComponent, onBeforeUnmount, ref, watch } from "vue";
+import { Check, Copy } from "@lucide/vue";
 
 import CitationBadges from "@/components/CitationBadges.vue";
 import DynamicResultTable from "@/components/DynamicResultTable.vue";
+import SafeMarkdownContent from "@/components/chat-home/SafeMarkdownContent.vue";
 import AnswerViewRenderer from "@/components/delivery/AnswerViewRenderer.vue";
 import type { ChatMessage } from "@/stores/chat";
 import type { CitationItem } from "@/types/events";
+import { copyPlainText } from "@/utils/copyPlainText";
+import { formatMessageTimestamp } from "@/utils/dateTime";
 
 const BusinessMessageRenderer = defineAsyncComponent(
   () => import("@/components/business/BusinessMessageRenderer.vue"),
@@ -25,6 +29,8 @@ const emit = defineEmits<{
 const elapsedMs = ref(0);
 let thinkingStartedAt = Date.now();
 let timer: ReturnType<typeof setInterval> | null = null;
+const copyState = ref<"idle" | "copied" | "error">("idle");
+let copyResetTimer: ReturnType<typeof setTimeout> | null = null;
 
 const isThinking = computed(
   () =>
@@ -35,13 +41,32 @@ const isThinking = computed(
     !props.message.answerView,
 );
 const thinkingSeconds = computed(() => Math.max(0, elapsedMs.value / 1000).toFixed(1));
-const contentBlocks = computed(() => parseMarkdownTables(props.message.content));
-const hasRenderableContent = computed(() =>
-  contentBlocks.value.some((block) => block.type === "table" || block.content.trim().length > 0),
+const hasRenderableContent = computed(() => props.message.content.trim().length > 0);
+const canCopy = computed(
+  () => hasRenderableContent.value && props.message.status !== "streaming",
+);
+const messageTimestamp = computed(() =>
+  props.message.createdAt
+    ? formatMessageTimestamp(props.message.createdAt)
+    : "",
 );
 const usesBusinessRenderer = computed(
   () =>
     props.message.business?.kind === "analytics" || props.message.business?.kind === "lookup",
+);
+// Temporary-attachment reports retain an AnswerView for governed persistence,
+// citations and exports.  Their chat surface, however, is intentionally the
+// continuous Markdown reading layout used for document reviews.
+const usesAttachmentMarkdownReport = computed(
+  () =>
+    hasRenderableContent.value &&
+    props.message.answerView?.schema_version === "answer-view-model.v1" &&
+    props.message.answerView.citations.some(
+      (citation) => citation.source_type === "temporary_attachment",
+    ),
+);
+const rendersAnswerView = computed(
+  () => Boolean(props.message.answerView) && !usesAttachmentMarkdownReport.value,
 );
 const showRetrievalActivity = computed(
   () =>
@@ -69,7 +94,10 @@ watch(
   { immediate: true },
 );
 
-onBeforeUnmount(stopTimer);
+onBeforeUnmount(() => {
+  stopTimer();
+  if (copyResetTimer) clearTimeout(copyResetTimer);
+});
 
 function stopTimer(): void {
   if (!timer) {
@@ -79,79 +107,13 @@ function stopTimer(): void {
   timer = null;
 }
 
-interface TextBlock {
-  type: "text";
-  content: string;
-}
-
-interface TableBlock {
-  type: "table";
-  columns: string[];
-  rows: string[][];
-}
-
-type ContentBlock = TextBlock | TableBlock;
-
-function parseMarkdownTables(content: string): ContentBlock[] {
-  const lines = content.split(/\r?\n/);
-  const blocks: ContentBlock[] = [];
-  let textBuffer: string[] = [];
-  let index = 0;
-
-  const flushText = () => {
-    const text = textBuffer.join("\n").trim();
-    if (text) {
-      for (const paragraph of text.split(/\n{2,}/)) {
-        const trimmed = paragraph.trim();
-        if (trimmed) {
-          blocks.push({ type: "text", content: trimmed });
-        }
-      }
-    }
-    textBuffer = [];
-  };
-
-  while (index < lines.length) {
-    if (isMarkdownTableStart(lines, index)) {
-      flushText();
-      const columns = splitTableRow(lines[index]);
-      index += 2;
-      const rows: string[][] = [];
-      while (index < lines.length && isPipeRow(lines[index])) {
-        rows.push(splitTableRow(lines[index]));
-        index += 1;
-      }
-      blocks.push({ type: "table", columns, rows });
-      continue;
-    }
-    textBuffer.push(lines[index]);
-    index += 1;
-  }
-
-  flushText();
-  return blocks;
-}
-
-function isMarkdownTableStart(lines: string[], index: number): boolean {
-  return isPipeRow(lines[index]) && index + 1 < lines.length && isSeparatorRow(lines[index + 1]);
-}
-
-function isPipeRow(line: string): boolean {
-  return line.trim().includes("|");
-}
-
-function isSeparatorRow(line: string): boolean {
-  const cells = splitTableRow(line);
-  return cells.length > 0 && cells.every((cell) => /^:?-{3,}:?$/.test(cell.trim()));
-}
-
-function splitTableRow(line: string): string[] {
-  return line
-    .trim()
-    .replace(/^\|/, "")
-    .replace(/\|$/, "")
-    .split("|")
-    .map((cell) => cell.trim());
+async function copyMessage(): Promise<void> {
+  if (!canCopy.value) return;
+  copyState.value = (await copyPlainText(props.message.content)) ? "copied" : "error";
+  if (copyResetTimer) clearTimeout(copyResetTimer);
+  copyResetTimer = setTimeout(() => {
+    copyState.value = "idle";
+  }, 1_800);
 }
 </script>
 
@@ -177,7 +139,7 @@ function splitTableRow(line: string): string[] {
     </header>
 
     <AnswerViewRenderer
-      v-if="message.answerView"
+      v-if="rendersAnswerView && message.answerView"
       :view-model="message.answerView"
     />
 
@@ -187,12 +149,7 @@ function splitTableRow(line: string): string[] {
       @prompt="emit('businessPrompt', $event)"
     />
 
-    <TransitionGroup v-else-if="hasRenderableContent" name="stream-block" tag="div" class="message__blocks">
-      <template v-for="(block, index) in contentBlocks" :key="`${block.type}-${index}`">
-        <p v-if="block.type === 'text'" class="message__content">{{ block.content }}</p>
-        <DynamicResultTable v-else title="表格结果" :columns="block.columns" :rows="block.rows" />
-      </template>
-    </TransitionGroup>
+    <SafeMarkdownContent v-else-if="hasRenderableContent" :content="message.content" />
     <p v-else-if="showRetrievalActivity" class="message__activity" aria-live="polite">
       正在检索知识库并整理回答，请稍等
       <span class="wave-dots" aria-hidden="true">
@@ -209,7 +166,7 @@ function splitTableRow(line: string): string[] {
     </p>
 
     <DynamicResultTable
-      v-if="message.table && !usesBusinessRenderer && !message.answerView"
+      v-if="message.table && !usesBusinessRenderer && !rendersAnswerView"
       :title="message.table.table_name || '结构化查询结果'"
       :columns="message.table.columns"
       :rows="message.table.rows"
@@ -218,17 +175,51 @@ function splitTableRow(line: string): string[] {
     />
 
     <CitationBadges
-      v-if="message.role === 'assistant' && !message.answerView"
+      v-if="message.role === 'assistant' && !rendersAnswerView"
       :citations="message.citations"
       @open-source="emit('openCitationSource', { citation: $event, message })"
       @preview-source="emit('previewCitationSource', { citation: $event, message })"
     />
+
+    <footer
+      v-if="canCopy || messageTimestamp"
+      class="message__actions"
+      :class="{ 'is-visible': copyState !== 'idle' }"
+    >
+      <p class="sr-only" role="status" aria-live="polite">
+        {{ copyState === "copied" ? "内容已复制" : copyState === "error" ? "复制失败" : "" }}
+      </p>
+      <time
+        v-if="messageTimestamp"
+        class="message__timestamp"
+        :datetime="message.createdAt"
+      >
+        {{ messageTimestamp }}
+      </time>
+      <button
+        v-if="canCopy"
+        type="button"
+        class="copy-action"
+        :class="{ 'is-copied': copyState === 'copied', 'is-error': copyState === 'error' }"
+        :aria-label="message.role === 'user' ? '复制用户问题' : '复制助手回答'"
+        :title="
+          copyState === 'copied' ? '已复制' : copyState === 'error' ? '复制失败，请重试' : '复制内容'
+        "
+        @click="copyMessage"
+      >
+        <Check v-if="copyState === 'copied'" :size="14" aria-hidden="true" />
+        <Copy v-else :size="14" aria-hidden="true" />
+        <span class="sr-only">
+          {{ copyState === "copied" ? "已复制" : copyState === "error" ? "重试复制" : "复制" }}
+        </span>
+      </button>
+    </footer>
   </article>
 </template>
 
 <style scoped>
 .message {
-  max-width: min(88%, 1120px);
+  max-width: min(88%, 960px);
   border: 1px solid rgba(31, 35, 32, 0.1);
   border-radius: 16px;
   background: #fffefa;
@@ -318,32 +309,65 @@ function splitTableRow(line: string): string[] {
   overflow-wrap: anywhere;
 }
 
-.message__content + .message__content {
-  margin-top: 0.75rem;
-}
-
-.message__blocks {
-  display: grid;
-  gap: 0.75rem;
-}
-
-.message__blocks .message__content + .message__content {
-  margin-top: 0;
-}
-
-.stream-block-enter-active {
-  transition:
-    opacity 160ms ease-out,
-    transform 160ms ease-out;
-}
-
-.stream-block-enter-from {
-  opacity: 0;
-  transform: translateY(4px);
-}
-
 .message__content--muted {
   color: #8a887e;
+}
+
+.message__actions {
+  display: flex;
+  gap: 6px;
+  justify-content: flex-end;
+  min-height: 24px;
+  margin-top: 4px;
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(2px);
+  transition:
+    opacity 120ms ease-out,
+    transform 120ms ease-out;
+}
+
+.message__timestamp {
+  color: var(--c-text-muted);
+  font-size: 11px;
+  line-height: 24px;
+  white-space: nowrap;
+}
+
+.message:hover .message__actions,
+.message:focus-within .message__actions,
+.message__actions.is-visible {
+  opacity: 1;
+  pointer-events: auto;
+  transform: translateY(0);
+}
+
+.copy-action {
+  display: inline-flex;
+  width: 26px;
+  height: 24px;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: var(--r-md);
+  background: transparent;
+  padding: 0;
+  color: var(--c-text-muted);
+  cursor: pointer;
+}
+
+.copy-action:hover,
+.copy-action:focus-visible {
+  background: var(--c-surface-hover);
+  color: var(--c-brand);
+}
+
+.copy-action.is-copied {
+  color: var(--c-success);
+}
+
+.copy-action.is-error {
+  color: var(--c-danger);
 }
 
 .message__activity {
@@ -403,13 +427,25 @@ function splitTableRow(line: string): string[] {
   }
 }
 
+@media (hover: none), (pointer: coarse) {
+  .message__actions {
+    opacity: 0.62;
+    pointer-events: auto;
+    transform: none;
+  }
+
+  .message__timestamp {
+    display: none;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .thinking-chip i,
   .wave-dots span {
     animation: none;
   }
 
-  .stream-block-enter-active {
+  .message__actions {
     transition: none;
   }
 }

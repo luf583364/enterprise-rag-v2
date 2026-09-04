@@ -24,8 +24,11 @@ QueryHandlingAction: TypeAlias = Literal[
     "unsupported",
     "clarify",
     "reject",
+    "unavailable",
     "direct_answer_no_tools",
 ]
+
+SEMANTIC_UNDERSTANDING_UNAVAILABLE = "SEMANTIC_UNDERSTANDING_UNAVAILABLE"
 
 
 class GoalMappingFacts(BaseModel):
@@ -84,7 +87,7 @@ def decide_query_handling(
     execution_compatibility: ExecutionCompatibility,
     policy_access: PolicyAccessFacts,
 ) -> QueryHandlingDecision:
-    """Select one of seven controlled actions from immutable facts."""
+    """Select one controlled action from immutable facts."""
 
     goals = goal_mapping.goal_types
     if policy_access.outcome == "prohibited":

@@ -11,7 +11,12 @@ from app.domain.agent_run.resolver import ResolvedUnderstanding
 from app.domain.agent_run.router import MainRouteDecision
 
 ToolName = Literal[
-    "descriptive_analytics", "business_lookup", "knowledge_search", "report_generate"
+    "descriptive_analytics",
+    "business_lookup",
+    "knowledge_search",
+    "attachment_full_text_analysis",
+    "attachment_targeted_retrieval",
+    "report_generate",
 ]
 
 

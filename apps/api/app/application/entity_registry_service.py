@@ -80,6 +80,16 @@ class EntityRegistryPublicationPreview:
     removed_entity_ids: tuple[str, ...]
 
 
+@dataclass(frozen=True)
+class EntityRegistryBindingSource:
+    """One enabled system source and whether it has a reviewed binding field."""
+
+    source_id: str
+    display_name: str
+    source_type: str
+    binding_enabled: bool
+
+
 class EntityRegistryService:
     def __init__(
         self,
@@ -116,6 +126,32 @@ class EntityRegistryService:
 
     def list_drafts(self) -> tuple[EntityDraft, ...]:
         return tuple(_draft_from_stored(item) for item in self._store.list_drafts())
+
+    def approved_binding_fields(self) -> tuple[object, ...]:
+        """Project reviewed logical field choices without exposing DB topology."""
+
+        return self._fields.approved_fields()
+
+    def binding_sources(self) -> tuple[EntityRegistryBindingSource, ...]:
+        """Return all enabled system sources, not only bindable database fields.
+
+        Knowledge sources are intentionally visible here so the administration
+        UI mirrors the system source catalog.  They remain non-bindable until a
+        separate, owner-approved document entity-binding contract exists.
+        """
+
+        approved_source_ids = {
+            item.source_id for item in self._fields.approved_fields()
+        }
+        return tuple(
+            EntityRegistryBindingSource(
+                source_id=source.source_id,
+                display_name=source.display_name,
+                source_type=source.source_type,
+                binding_enabled=source.source_id in approved_source_ids,
+            )
+            for source in self._sources.enabled_sources()
+        )
 
     def validate_current_drafts(self) -> EntityRegistryValidationResult:
         return self._validate_snapshot(self._current_snapshot())

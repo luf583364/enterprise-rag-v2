@@ -4,6 +4,9 @@ import pytest
 from pydantic import ValidationError
 
 from app.application.authorized_scope_service import AuthorizedScopeService
+from app.application.temporary_attachment_scope_resolver import (
+    TemporaryAttachmentScopeResolutionError,
+)
 from app.application.knowledge_scope_registry_provider import (
     ActiveKnowledgeScopeRegistryProvider,
 )
@@ -30,6 +33,12 @@ from app.domain.query_routing.scope_grant import (
     AuthorizedScopeGrant,
     ScopeBroadeningError,
     assert_scope_not_broadened,
+)
+from app.domain.context.temporary_attachment_scope import (
+    TemporaryAttachmentManifestBindingV1,
+    TemporaryAttachmentScopeReasonCode,
+    TemporaryAttachmentScopeResolutionV1,
+    owner_session_binding_hash,
 )
 
 NOW = datetime(2026, 7, 20, 8, 30, tzinfo=UTC)
@@ -338,6 +347,133 @@ def _registry() -> AgentRunRegistry:
             ],
         }
     )
+
+
+class _TemporaryAttachmentScopeResolver:
+    def __init__(self, *, error_code: TemporaryAttachmentScopeReasonCode | None = None) -> None:
+        self.error_code = error_code
+        self.calls: list[tuple[str, str, tuple[str, ...]]] = []
+
+    def resolve(
+        self,
+        *,
+        actor_id: str,
+        session_id: str,
+        attachment_refs: tuple[str, ...],
+    ) -> TemporaryAttachmentScopeResolutionV1:
+        self.calls.append((actor_id, session_id, attachment_refs))
+        if self.error_code is not None:
+            raise TemporaryAttachmentScopeResolutionError(self.error_code)
+        bindings = tuple(
+            TemporaryAttachmentManifestBindingV1(
+                attachment_ref=attachment_ref,
+                content_hash=("a" if attachment_ref == "att-a" else "b") * 64,
+                manifest_hash=("c" if attachment_ref == "att-a" else "d") * 64,
+                source_truncated=False,
+                owner_session_binding_hash=owner_session_binding_hash(
+                    actor_id=actor_id,
+                    session_id=session_id,
+                ),
+            )
+            for attachment_ref in sorted(attachment_refs)
+        )
+        return TemporaryAttachmentScopeResolutionV1.create(manifest_bindings=bindings)
+
+
+def _attachment_scope_service(
+    *,
+    enabled: bool,
+    error_code: TemporaryAttachmentScopeReasonCode | None = None,
+) -> tuple[AuthorizedScopeService, _TemporaryAttachmentScopeResolver]:
+    registry = _registry()
+    registry.roles["analyst"].capabilities.add("attachment_full_text_analysis.v1")
+    resolver = _TemporaryAttachmentScopeResolver(error_code=error_code)
+    return (
+        AuthorizedScopeService(
+            registry,
+            temporary_attachment_scope_resolver=resolver,  # type: ignore[arg-type]
+            attachment_full_text_analysis_enabled=enabled,
+        ),
+        resolver,
+    )
+
+
+def test_owned_temporary_attachments_receive_an_exact_dynamic_scope_grant() -> None:
+    service, resolver = _attachment_scope_service(enabled=True)
+
+    grant = service.authorize(
+        envelope=_envelope(
+            requested_resources=RequestedResources(attachment_refs=("att-b", "att-a"))
+        ),
+        goal_types=("knowledge.attachment_full_text_analysis",),
+        resolved=_resolved(),
+        grant_id="grant-attachment",
+        issued_at=NOW,
+    )
+
+    assert grant.scope_outcome == "full"
+    assert grant.authorized_goal_types == ("knowledge.attachment_full_text_analysis",)
+    assert grant.authorized_capability_ids == ("attachment_full_text_analysis.v1",)
+    assert grant.authorized_source_ids == ("temporary-chat-attachment-store-v1",)
+    assert grant.attachment_refs == ("att-a", "att-b")
+    assert grant.knowledge_base_ids == ()
+    assert grant.document_ids == ()
+    assert grant.authorized_entity_ids == ()
+    assert grant.row_policy_refs == ()
+    assert grant.field_policy_refs == ()
+    assert resolver.calls == [("user-1", "session-1", ("att-b", "att-a"))]
+
+
+def test_attachment_full_text_scope_flag_off_keeps_dynamic_scope_denied() -> None:
+    service, resolver = _attachment_scope_service(enabled=False)
+
+    grant = service.authorize(
+        envelope=_envelope(requested_resources=RequestedResources(attachment_refs=("att-a",))),
+        goal_types=("knowledge.attachment_full_text_analysis",),
+        resolved=_resolved(),
+        grant_id="grant-attachment-disabled",
+        issued_at=NOW,
+    )
+
+    assert grant.scope_outcome == "denied"
+    assert grant.denied_reason_codes == ("SCOPE_NOT_AVAILABLE",)
+    assert resolver.calls == []
+
+
+def test_missing_or_cross_session_attachment_is_denied_without_exposing_it() -> None:
+    service, resolver = _attachment_scope_service(
+        enabled=True,
+        error_code="TEMPORARY_ATTACHMENT_SCOPE_UNAVAILABLE",
+    )
+
+    grant = service.authorize(
+        envelope=_envelope(requested_resources=RequestedResources(attachment_refs=("att-hidden",))),
+        goal_types=("knowledge.attachment_full_text_analysis",),
+        resolved=_resolved(),
+        grant_id="grant-attachment-denied",
+        issued_at=NOW,
+    )
+
+    assert grant.scope_outcome == "denied"
+    assert grant.denied_reason_codes == ("SCOPE_NOT_AVAILABLE",)
+    assert "att-hidden" not in grant.model_dump_json()
+    assert resolver.calls == [("user-1", "session-1", ("att-hidden",))]
+
+
+def test_other_goals_do_not_call_the_temporary_attachment_scope_resolver() -> None:
+    service, resolver = _attachment_scope_service(enabled=True)
+
+    grant = service.authorize(
+        envelope=_envelope(role="viewer"),
+        goal_types=("knowledge.question_answer",),
+        resolved=_resolved(),
+        grant_id="grant-knowledge-unchanged",
+        issued_at=NOW,
+    )
+
+    assert grant.scope_outcome == "full"
+    assert grant.authorized_capability_ids == ("knowledge_search",)
+    assert resolver.calls == []
 
 
 def test_authorization_intersects_role_goals_source_entity_and_policy_refs() -> None:

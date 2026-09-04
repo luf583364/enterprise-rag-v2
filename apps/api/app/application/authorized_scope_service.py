@@ -4,11 +4,22 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta
 
+from app.application.temporary_attachment_scope_resolver import (
+    TemporaryAttachmentScopeResolutionError,
+    TemporaryAttachmentScopeResolver,
+)
 from app.domain.agent_run.execution_plan import ExecutionPlan
 from app.domain.agent_run.execution_result import RequestRef, RuntimeRef
 from app.domain.agent_run.policy import GOAL_CAPABILITY_REQUIREMENTS
 from app.domain.agent_run.registry import AgentRunRegistry, RolePolicy, SourceRegistration
 from app.domain.agent_run.resolver import ResolvedUnderstanding
+from app.domain.context.temporary_attachment_scope import (
+    TEMPORARY_ATTACHMENT_FULL_TEXT_CAPABILITY_ID,
+    TEMPORARY_ATTACHMENT_FULL_TEXT_GOAL,
+    TEMPORARY_ATTACHMENT_SOURCE_ID,
+    TEMPORARY_ATTACHMENT_TARGETED_CAPABILITY_ID,
+    TEMPORARY_ATTACHMENT_TARGETED_GOAL,
+)
 from app.domain.query_routing.query_envelope import QueryEnvelope, RequestedResources
 from app.domain.query_routing.scope_grant import AuthorizedScopeGrant
 from app.domain.query_routing.scope_registry_provider import (
@@ -25,8 +36,6 @@ _BUSINESS_DATA_GOALS = frozenset(
         "business.comparison",
     }
 )
-
-
 class AuthorizedScopeService:
     """Intersect trusted identity, registries, resolved bindings and user requests."""
 
@@ -35,11 +44,17 @@ class AuthorizedScopeService:
         registry: AgentRunRegistry,
         *,
         registry_provider: ScopeRegistryProvider | None = None,
+        temporary_attachment_scope_resolver: TemporaryAttachmentScopeResolver | None = None,
+        attachment_full_text_analysis_enabled: bool = False,
+        attachment_targeted_retrieval_enabled: bool = False,
         ttl_seconds: int = 300,
     ) -> None:
         if ttl_seconds <= 0:
             raise ValueError("scope grant ttl must be positive")
         self._registry_provider = registry_provider or StaticScopeRegistryProvider(registry)
+        self._temporary_attachment_scope_resolver = temporary_attachment_scope_resolver
+        self._attachment_full_text_analysis_enabled = attachment_full_text_analysis_enabled
+        self._attachment_targeted_retrieval_enabled = attachment_targeted_retrieval_enabled
         self._ttl_seconds = ttl_seconds
 
     def authorize(
@@ -89,6 +104,7 @@ class AuthorizedScopeService:
         entity_limited = False
         uses_policy_refs = False
         structured_file_lookup_authorized = False
+        temporary_attachment_scope = None
         requested_resource_scope = bool(
             envelope.requested_resources.knowledge_base_ids
             or envelope.requested_resources.document_ids
@@ -105,7 +121,54 @@ class AuthorizedScopeService:
 
             goal_sources: set[str] = set()
             goal_entities: set[str] = set()
-            if goal_type == "knowledge.question_answer":
+            if goal_type in {
+                TEMPORARY_ATTACHMENT_FULL_TEXT_GOAL,
+                TEMPORARY_ATTACHMENT_TARGETED_GOAL,
+            }:
+                expected_capability = (
+                    TEMPORARY_ATTACHMENT_TARGETED_CAPABILITY_ID
+                    if goal_type == TEMPORARY_ATTACHMENT_TARGETED_GOAL
+                    else TEMPORARY_ATTACHMENT_FULL_TEXT_CAPABILITY_ID
+                )
+                enabled = (
+                    self._attachment_targeted_retrieval_enabled
+                    if goal_type == TEMPORARY_ATTACHMENT_TARGETED_GOAL
+                    else self._attachment_full_text_analysis_enabled
+                )
+                if (
+                    required_capabilities
+                    != frozenset({expected_capability})
+                    or not enabled
+                    or self._temporary_attachment_scope_resolver is None
+                    or requested_goals != (goal_type,)
+                    or envelope.requested_resources.knowledge_base_ids
+                    or envelope.requested_resources.document_ids
+                ):
+                    continue
+                try:
+                    resolved_attachment_scope = (
+                        self._temporary_attachment_scope_resolver.resolve(
+                            actor_id=envelope.actor_context.actor_id,
+                            session_id=envelope.conversation_context.conversation_session_id,
+                            attachment_refs=envelope.requested_resources.attachment_refs,
+                        )
+                    )
+                except TemporaryAttachmentScopeResolutionError:
+                    # Ownership, absence, and malformed manifests intentionally
+                    # collapse to the ordinary authorization-denial shape.
+                    continue
+                requested_attachment_refs = tuple(
+                    sorted(envelope.requested_resources.attachment_refs)
+                )
+                resolved_attachment_refs = tuple(
+                    binding.attachment_ref
+                    for binding in resolved_attachment_scope.manifest_bindings
+                )
+                if resolved_attachment_refs != requested_attachment_refs:
+                    continue
+                temporary_attachment_scope = resolved_attachment_scope
+                goal_sources.add(TEMPORARY_ATTACHMENT_SOURCE_ID)
+            elif goal_type == "knowledge.question_answer":
                 if not resource_scope.goal_available:
                     continue
                 goal_sources.update(resource_scope.source_ids)
@@ -173,6 +236,16 @@ class AuthorizedScopeService:
                 knowledge_base_ids = resource_scope.knowledge_base_ids
                 document_ids = resource_scope.document_ids
                 attachment_refs = resource_scope.attachment_refs
+            if {
+                TEMPORARY_ATTACHMENT_FULL_TEXT_GOAL,
+                TEMPORARY_ATTACHMENT_TARGETED_GOAL,
+            } & authorized_goals:
+                if temporary_attachment_scope is None:
+                    raise ValueError("authorized temporary attachment scope is unavailable")
+                attachment_refs = tuple(
+                    binding.attachment_ref
+                    for binding in temporary_attachment_scope.manifest_bindings
+                )
             row_policy_refs = (
                 tuple(sorted(role_policy.row_policy_refs))
                 if uses_policy_refs and role_policy is not None

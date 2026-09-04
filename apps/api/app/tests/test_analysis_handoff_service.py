@@ -47,7 +47,7 @@ def test_sufficient_evidence_builds_deterministic_full_analysis_input() -> None:
     assert first.result_hash == replay.result_hash
     assert first.decision.outcome == "accepted"
     assert first.analysis_input is not None
-    assert first.analysis_input.analysis_input_id == "analysis-input-97e6e4647b2b0f938011519d"
+    assert first.analysis_input.analysis_input_id == "analysis-input-168e1711ba80e0308ed942cb"
     assert first.analysis_input.handoff_mode == "full"
     assert first.analysis_input.scope_grant_ref.authorization_revision == 0
     assert first.analysis_input.scope_grant_ref.authorization_revalidate_at is None
@@ -71,7 +71,10 @@ def test_limited_evidence_builds_explicit_limited_analysis_input() -> None:
     assert result.decision.outcome == "accepted_with_limitations"
     assert result.analysis_input is not None
     assert result.analysis_input.handoff_mode == "limited"
-    assert result.analysis_input.limitations == request.limitations
+    assert result.analysis_input.limitations == (
+        *request.limitations,
+        "DELTA_BUDGET_UNAVAILABLE",
+    )
 
 
 def test_delta_is_not_ready_instead_of_policy_refusal() -> None:

@@ -35,6 +35,7 @@ class ReadableKnowledgeBaseCatalogResponse(BaseModel):
     authorization_revision: int
     evaluated_at: datetime
     authorization_revalidate_at: datetime | None
+    catalog_visibility: Literal["granted", "platform_manager"]
     knowledge_bases: tuple[ReadableKnowledgeBaseResponse, ...]
     unavailable_count: int
 
@@ -47,6 +48,7 @@ class ReadableKnowledgeBaseCatalogResponse(BaseModel):
             authorization_revision=value.authorization_revision,
             evaluated_at=value.evaluated_at,
             authorization_revalidate_at=value.authorization_revalidate_at,
+            catalog_visibility=value.catalog_visibility,
             knowledge_bases=tuple(
                 ReadableKnowledgeBaseResponse(
                     kb_id=item.kb_id,

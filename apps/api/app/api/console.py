@@ -18,7 +18,7 @@ from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Response
 
-from app.api.auth import get_identity_service, require_admin, require_api_key
+from app.api.auth import get_identity_service, require_admin, require_api_key, require_capability
 from app.application import governance_service, release_service
 from app.application.container import Container, get_container
 from app.application.identity_service import IdentityService
@@ -44,6 +44,16 @@ router = APIRouter(
     tags=["console"],
     dependencies=[Depends(require_flag("ui")), Depends(require_api_key)],
 )
+
+# The knowledge-runtime view is an interactive governance surface.  It keeps
+# the legacy deployment-key compatibility seam through require_capability,
+# while session users are authorized by the formal runtime-read capability.
+runtime_router = APIRouter(
+    prefix="/api/admin",
+    tags=["console"],
+    dependencies=[Depends(require_flag("ui"))],
+)
+require_knowledge_runtime_actor = require_capability("system.runtime.read")
 
 
 def _not_implemented(phase: str) -> HTTPException:
@@ -90,10 +100,13 @@ def overview(
     ).build()
 
 
-@router.get(
+@runtime_router.get(
     "/knowledge-bases/runtime",
     response_model=KnowledgeBaseRuntimeSnapshot,
-    dependencies=[Depends(require_flag("kb_runtime_console"))],
+    dependencies=[
+        Depends(require_flag("kb_runtime_console")),
+        Depends(require_knowledge_runtime_actor),
+    ],
 )
 def knowledge_base_runtime(
     container: Container = Depends(get_container),

@@ -5,6 +5,11 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Literal, Protocol
 
+from app.domain.context.attachment_retrieval_index import (
+    AttachmentEmbeddingFingerprintV1,
+    AttachmentRetrievalIndexV1,
+)
+
 
 AttachmentSourceType = Literal["image", "document"]
 
@@ -30,6 +35,7 @@ class ChatAttachmentStore(Protocol):
         original: bytes,
         suffix: str,
         extracted_text: str,
+        analysis_manifest_json: str,
     ) -> None: ...
 
     def read_owned(
@@ -39,6 +45,60 @@ class ChatAttachmentStore(Protocol):
         actor_id: str,
         session_id: str,
     ) -> tuple[ChatAttachmentRecord, str]: ...
+
+    def read_owned_analysis_manifest(
+        self,
+        attachment_ref: str,
+        *,
+        actor_id: str,
+        session_id: str,
+    ) -> tuple[ChatAttachmentRecord, str]: ...
+
+    def write_owned_retrieval_index(
+        self,
+        attachment_ref: str,
+        *,
+        actor_id: str,
+        session_id: str,
+        index: AttachmentRetrievalIndexV1,
+    ) -> None: ...
+
+    def read_owned_retrieval_index(
+        self,
+        attachment_ref: str,
+        *,
+        actor_id: str,
+        session_id: str,
+        expected_manifest_hash: str,
+        expected_chunk_manifest_hash: str,
+        expected_chunker_version: str,
+        expected_embedding_fingerprint: AttachmentEmbeddingFingerprintV1,
+    ) -> tuple[ChatAttachmentRecord, AttachmentRetrievalIndexV1]: ...
+
+    def list_owned(
+        self,
+        *,
+        actor_id: str,
+        session_id: str,
+    ) -> list[ChatAttachmentRecord]: ...
+
+    def read_owned_original(
+        self,
+        attachment_ref: str,
+        *,
+        actor_id: str,
+        session_id: str,
+    ) -> tuple[ChatAttachmentRecord, bytes]: ...
+
+    def delete_owned(
+        self,
+        attachment_ref: str,
+        *,
+        actor_id: str,
+        session_id: str,
+    ) -> None: ...
+
+    def delete_session_owned(self, *, actor_id: str, session_id: str) -> int: ...
 
 
 class ChatAttachmentNotFound(LookupError):
@@ -50,3 +110,11 @@ class ChatAttachmentRejected(ValueError):
         self.code = code
         self.status_code = status_code
         super().__init__(message)
+
+
+class ChatAttachmentDerivedIndexStale(ValueError):
+    """A derived index is absent, corrupt, or no longer bound to current input."""
+
+    def __init__(self, reason_code: str) -> None:
+        self.reason_code = reason_code
+        super().__init__(reason_code)

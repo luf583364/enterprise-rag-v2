@@ -34,6 +34,8 @@ export {
   activateEntityRegistryRelease,
   createEntityDraft,
   getEntityRegistryOverview,
+  listEntityRegistryBindingOptions,
+  listEntityRegistryBindingSources,
   listEntityDrafts,
   listEntityRegistryReleases,
   publishEntityRegistry,
@@ -66,7 +68,11 @@ export async function getOverview(): Promise<OverviewPayload> {
 }
 
 export async function getKnowledgeBaseRuntime(): Promise<KnowledgeBaseRuntimeSnapshot> {
-  return consoleFetchJson<KnowledgeBaseRuntimeSnapshot>("/api/admin/knowledge-bases/runtime");
+  return consoleFetchJson<KnowledgeBaseRuntimeSnapshot>(
+    "/api/admin/knowledge-bases/runtime",
+    undefined,
+    { credentialMode: "session-only" },
+  );
 }
 
 export async function getOperationSnapshot(requestId: string): Promise<OperationSnapshotDto> {

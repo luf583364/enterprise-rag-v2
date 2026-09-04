@@ -1,6 +1,8 @@
 // SSE event contract — FROZEN 2026-06-26. Canonical source; keep in lockstep
 // with apps/api/app/schemas/events.py (iron law #10: no silent contract change).
 // Event name decided: `answer_delta` (not `delta`).
+// Temporary-attachment Citations live only in AnswerViewModelV1.citations;
+// the legacy CitationsEvent item shape remains byte-compatible.
 import type { AnswerViewModel } from "./answer-view-model";
 
 export type EventType =

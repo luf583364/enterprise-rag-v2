@@ -26,10 +26,12 @@ class _CountingGenerator:
     def __init__(self) -> None:
         self.calls = 0
         self.evidence_sizes: list[int] = []
+        self.prompts: list[str] = []
 
-    def stream_generate(self, _prompt, evidence):
+    def stream_generate(self, prompt, evidence):
         self.calls += 1
         self.evidence_sizes.append(len(evidence.items))
+        self.prompts.append(prompt)
         yield "这是一次不调用业务工具的直接回答。"
 
 
@@ -98,6 +100,11 @@ def test_direct_answer_calls_only_the_plain_generator(monkeypatch, query: str) -
     assert route.flags["retrieval_skipped"] is True
     assert generator.calls == 1
     assert generator.evidence_sizes == [0]
+    assert len(generator.prompts) == 1
+    assert "这是本轮的执行策略，不代表整个系统缺少这些能力" in generator.prompts[0]
+    assert "不得声称自己无法调用知识库、数据库或读取文件" in generator.prompts[0]
+    assert "用户主动上传到当前会话的受支持文件" in generator.prompts[0]
+    assert "不能任意读取用户设备、未上传文件或未授权的外部位置" in generator.prompts[0]
     assert retrieval.planner == "direct_answer_no_tools"
     assert retrieval.table_fact_hits == retrieval.vector_hits == retrieval.rerank_hits == 0
     assert citations.items == []

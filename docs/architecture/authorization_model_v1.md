@@ -1,15 +1,17 @@
 # Authorization Model v1
 
 > **Batch 5 update (2026-08-26):** normal-query runtime mode is explicit:
-> `legacy`, `shadow`, or `enforce`. The current local profile is `shadow`, so
-> V1 remains production truth while V2 is compared as a sidecar. `enforce` is
-> implemented only behind an independent configuration selector and requires
-> explicit human cutover; it has no V1 or owner/shared authorization fallback.
+> `legacy`, `shadow`, or `enforce`. The current local first-development
+> profile is `enforce`, so V2 is the final authorization truth for ordinary
+> queries. `shadow` remains available only as a comparison mode; `enforce` has
+> no V1 or owner/shared authorization fallback.
 > See `resource_authorization_v2.md` and `scope_grant_v2_runtime_cutover.md`.
 
 状态：Batch 1–6 Authorization Control Plane V1 已实现，等待最终封版验收（2026-08-26）。
 
-本文记录人员、组织与权限控制面的当前真值和兼容路径。正式多角色、Department Membership、Resource Authorization V2、ScopeGrant runtime cutover、Explain 和 Access Review 均已实现；当前真实正常查询运行于 `shadow`，V1 仍是最终授权真值，V2 为 sidecar。
+本文记录人员、组织与权限控制面的当前真值和兼容路径。正式多角色、Department Membership、Resource Authorization V2、ScopeGrant runtime cutover、Explain 和 Access Review 均已实现；当前本地首轮开发查询运行于 `enforce`，V2 是最终授权真值；`shadow` 仅保留为可回滚的比较模式。
+
+面向普通用户的“可访问知识库”目录必须跟随同一个 runtime selector：`legacy`/`shadow` 使用 V1 有效知识库集合，`enforce` 使用 V2 集合。目录只在授权集合内继续检查 Active Release；它不得在 `shadow` 阶段提前切换到 V2，也不得在 `enforce` 阶段恢复 Organization 或 owner/shared 兼容兜底。V1-only 资源不会伪造 V2 Department/User 来源标签。
 
 ## 1. 状态标记
 

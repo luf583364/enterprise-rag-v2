@@ -118,7 +118,7 @@ def test_protected_order_identifier_still_escapes_manual_knowledge_scope() -> No
     assert decision.business_identifier == "RD3601803140042"
 
 
-def test_brand_identifier_with_order_lookup_intent_is_protected() -> None:
+def test_brand_identifier_honors_explicit_knowledge_workspace() -> None:
     query = "查询牌号 Y40 的订单记录"
 
     decision = SelectionAwareRoutingPolicy().decide(
@@ -126,8 +126,20 @@ def test_brand_identifier_with_order_lookup_intent_is_protected() -> None:
         envelope=_envelope(
             query,
             workspace="knowledge",
-            resources=RequestedResources(knowledge_base_ids=("procurement",)),
+            resources=RequestedResources(selection_mode="all_authorized"),
         ),
+    )
+
+    assert decision.constraint == "knowledge"
+    assert decision.business_identifier is None
+
+
+def test_brand_identifier_remains_protected_in_automatic_workspace() -> None:
+    query = "查询牌号 Y40 的订单记录"
+
+    decision = SelectionAwareRoutingPolicy().decide(
+        packet=_packet(query),
+        envelope=_envelope(query, workspace="auto"),
     )
 
     assert decision.constraint == "business_identifier"

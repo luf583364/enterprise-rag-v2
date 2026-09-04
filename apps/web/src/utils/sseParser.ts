@@ -171,6 +171,7 @@ function validateAnswerView(event: Extract<ChatEvent, { type: "answer_view" }>):
     throw new SseContractError("Invalid answer view model");
   }
   if (view.schema_version === "answer-view-model.v1") {
+    validateCitationItems(view.citations);
     return;
   }
   if (view.schema_version === "answer-view-model.v2") {
@@ -178,6 +179,36 @@ function validateAnswerView(event: Extract<ChatEvent, { type: "answer_view" }>):
     return;
   }
   throw new SseContractError("Unsupported answer view model version");
+}
+
+const V1_CITATION_SOURCE_TYPES = new Set([
+  "table_fact",
+  "chunk",
+  "db_row",
+  "analytics_snapshot",
+  "temporary_attachment",
+]);
+
+function validateCitationItems(items: unknown[]): void {
+  const invalid = items.some((value) => {
+    if (!value || typeof value !== "object") return true;
+    const citation = value as Record<string, unknown>;
+    const sourceType = citation.source_type;
+    return (
+      typeof citation.citation_id !== "string" ||
+      !citation.citation_id ||
+      typeof sourceType !== "string" ||
+      !V1_CITATION_SOURCE_TYPES.has(sourceType) ||
+      citation.schema_version !== "citation-item.v2" ||
+      typeof citation.evidence_id !== "string" ||
+      !citation.evidence_id ||
+      (sourceType === "temporary_attachment" &&
+        (typeof citation.file_id !== "string" || !citation.file_id))
+    );
+  });
+  if (invalid) {
+    throw new SseContractError("Invalid Citation item");
+  }
 }
 
 const V2_BLOCK_KINDS = new Set(["metric_grid", "data_table", "chart", "limitations", "citations"]);

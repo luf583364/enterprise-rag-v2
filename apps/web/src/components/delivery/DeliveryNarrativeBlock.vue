@@ -126,21 +126,30 @@ function limitationMessage(item: LimitationsBlockV1["items"][number]): string {
 <style scoped>
 .narrative-block {
   min-width: 0;
-  border: var(--panel-border);
-  border-radius: var(--r-lg);
-  background: var(--panel-bg);
-  padding: clamp(16px, 2vw, 24px);
-  box-shadow: var(--panel-shadow-soft);
+  padding: 0 0 20px;
+}
+
+.narrative-block + .narrative-block {
+  margin-top: 18px;
+  padding-top: 18px;
+  border-top: 1px solid var(--c-border);
 }
 
 .narrative-block.is-limitation {
+  margin-top: 18px;
   border-color: color-mix(in srgb, var(--c-warning) 28%, transparent);
+  border-width: 1px;
+  border-style: solid;
+  border-radius: 10px;
   background: var(--c-warning-soft);
+  padding: 18px;
 }
 
 .narrative-block.is-refusal {
-  border-color: color-mix(in srgb, var(--c-danger) 24%, transparent);
+  border: 1px solid color-mix(in srgb, var(--c-danger) 24%, transparent);
+  border-radius: 10px;
   background: var(--c-danger-soft);
+  padding: 18px;
 }
 
 header {
@@ -164,10 +173,18 @@ header > span {
 }
 
 h2 {
-  margin: 0;
+  margin: 0 0 12px;
+  border-bottom: 1px solid var(--c-border);
+  border-left: 3px solid var(--c-brand);
+  padding: 0 0 9px 10px;
   color: var(--c-text);
   font-size: clamp(17px, 1.6vw, 21px);
   line-height: 1.35;
+}
+
+.narrative-block > .eyebrow + h2,
+.narrative-block header h2 {
+  margin-bottom: 0;
 }
 
 .summary-copy {

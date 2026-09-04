@@ -14,6 +14,8 @@ from app.domain.agent_run.delivery_v1 import (
 from app.domain.agent_run.evidence import GovernedEvidenceBundle, GovernedEvidenceItem
 from app.domain.agent_run.execution_result import ArtifactRef
 from app.domain.evidence.candidates import (
+    AttachmentChunkSupportContentV1,
+    AttachmentRetrievedChunkSupportContentV1,
     BusinessRecordContent,
     DocumentSupportContent,
     MetricObservationContent,
@@ -120,6 +122,24 @@ def _catalog_item(item: GovernedEvidenceItem) -> CitationCatalogItemV1 | None:
             "table_id": _primary_source_id(item),
             "source_span": f"metric:{content.metric_id}",
         }
+    elif isinstance(
+        content,
+        (AttachmentChunkSupportContentV1, AttachmentRetrievedChunkSupportContentV1),
+    ):
+        source_type = "temporary_attachment"
+        fields = {
+            "file_id": content.attachment_ref,
+            "file_name": content.file_name,
+            "page": content.page,
+            "table_id": content.table_id,
+            "source_span": _attachment_source_span(content),
+            "preview_text": content.text[:1_000],
+            "score": (
+                content.fused_score
+                if isinstance(content, AttachmentRetrievedChunkSupportContentV1)
+                else None
+            ),
+        }
     else:
         return None
 
@@ -140,6 +160,19 @@ def _catalog_item(item: GovernedEvidenceItem) -> CitationCatalogItemV1 | None:
         source_type=source_type,
         **fields,
     )
+
+
+def _attachment_source_span(
+    content: AttachmentChunkSupportContentV1 | AttachmentRetrievedChunkSupportContentV1,
+) -> str:
+    parts = [content.source_span or f"segment:{content.segment_id}"]
+    if content.sheet_name is not None:
+        parts.append(f"sheet:{content.sheet_name}")
+    if content.row_start is not None and content.row_end is not None:
+        parts.append(f"rows:{content.row_start}-{content.row_end}")
+    if content.char_start is not None and content.char_end is not None:
+        parts.append(f"chars:{content.char_start}-{content.char_end}")
+    return " | ".join(parts)
 
 
 def _primary_source_id(item: GovernedEvidenceItem) -> str:

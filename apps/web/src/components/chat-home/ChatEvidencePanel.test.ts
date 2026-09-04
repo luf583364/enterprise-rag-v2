@@ -19,11 +19,14 @@ describe("ChatEvidencePanel compact drawer", () => {
     expect(source).toContain('<section class="evidence-card">\n      <header class="panel-head">\n        <h2>本次检索过程</h2>');
     expect(source).toContain("处理时间");
     expect(source).toContain("const layerSteps = computed");
-    expect(source).toContain('label: "Query Routing"');
-    expect(source).toContain('label: "Execution"');
-    expect(source).toContain('label: "Evidence"');
-    expect(source).toContain('label: "Analysis"');
-    expect(source).toContain('label: "Delivery"');
+    expect(source).toContain('label: "查询路由"');
+    expect(source).toContain('label: "执行处理"');
+    expect(source).toContain('label: "证据整理"');
+    expect(source).toContain('label: "分析生成"');
+    expect(source).toContain('label: "结果交付"');
+    expect(source).toContain("routeLabel");
+    expect(source).toContain("相关度");
+    expect(source).not.toContain("Bad Case");
     expect(source).toContain('step.failed ? "失败" : step.active ? "处理中" : "等待"');
     expect(source).toContain("done: Boolean(props.trace.context)");
     expect(source).toContain("done: Boolean(props.trace.route)");
@@ -36,6 +39,8 @@ describe("ChatEvidencePanel compact drawer", () => {
     expect(source).toContain('name="resource-list"');
     expect(source).toContain("animation: resource-list-enter 150ms ease-out both");
     expect(source).toContain("<dt>路由追踪ID</dt>");
+    expect(source).toContain("const fixedE0Primary = computed");
+    expect(source).toContain("固定知识问答 · E0 只读");
   });
 
   it("marks a successful DB execution complete without requiring a retrieval event", async () => {
@@ -53,9 +58,9 @@ describe("ChatEvidencePanel compact drawer", () => {
       }),
     );
 
-    expect(stepText(html, "Execution")).toContain("完成");
-    expect(stepText(html, "Delivery")).toContain("完成");
-    expect(stepText(html, "Execution")).not.toContain("等待");
+    expect(stepText(html, "执行处理")).toContain("完成");
+    expect(stepText(html, "结果交付")).toContain("完成");
+    expect(stepText(html, "执行处理")).not.toContain("等待");
   });
 
   it("marks every stage complete for a persisted successful answer with partial trace data", async () => {
@@ -89,7 +94,7 @@ describe("ChatEvidencePanel compact drawer", () => {
     );
 
     expect(html).toContain("已完成");
-    for (const label of ["Query Routing", "Execution", "Evidence", "Analysis", "Delivery"]) {
+    for (const label of ["查询路由", "执行处理", "证据整理", "分析生成", "结果交付"]) {
       expect(stepText(html, label)).toContain("完成");
       expect(stepText(html, label)).not.toContain("等待");
     }
@@ -132,7 +137,7 @@ describe("ChatEvidencePanel compact drawer", () => {
       result,
     );
 
-    expect(stepText(html, "Execution")).toContain("完成");
+    expect(stepText(html, "执行处理")).toContain("完成");
   });
 
   it("marks a failed DB execution failed instead of leaving it waiting", async () => {
@@ -168,8 +173,56 @@ describe("ChatEvidencePanel compact drawer", () => {
       result,
     );
 
-    expect(stepText(html, "Execution")).toContain("失败");
-    expect(stepText(html, "Execution")).not.toContain("等待");
+    expect(stepText(html, "执行处理")).toContain("失败");
+    expect(stepText(html, "执行处理")).not.toContain("等待");
+  });
+
+  it("does not mark downstream knowledge stages complete after execution fails", async () => {
+    const result = assistant({
+      status: "error",
+      content: "请求处理失败，请稍后重试并向管理员提供请求 ID。",
+      table: null,
+    });
+    result.business = {
+      kind: "text",
+      capability: "general_chat",
+      status: "failed",
+      text: result.content,
+      decision: null,
+      analytics: null,
+      lookup: null,
+      source: {
+        source_profile: "unknown",
+        freshness: "本次请求未完成",
+        data_as_of: null,
+        limitations: [],
+        production_binding_enabled: false,
+      },
+      diagnostics: {
+        request_id: "request-kb-failed",
+        endpoint: "/api/chat",
+        http_status: 200,
+        latency_ms: 19_950,
+        error_code: "chat_pipeline_error",
+      },
+      raw_response: null,
+    };
+
+    const html = await renderPanel(
+      trace({
+        requestId: "request-kb-failed",
+        route: route("doc"),
+        retrieval: null,
+        error: "chat_pipeline_error: 请求处理失败",
+        latencyMs: 19_950,
+      }),
+      result,
+    );
+
+    expect(stepText(html, "执行处理")).toContain("失败");
+    expect(stepText(html, "证据整理")).not.toContain("完成");
+    expect(stepText(html, "分析生成")).not.toContain("完成");
+    expect(stepText(html, "结果交付")).not.toContain("完成");
   });
 
   it("keeps document retrieval completion driven by the retrieval event", async () => {
@@ -188,8 +241,8 @@ describe("ChatEvidencePanel compact drawer", () => {
       assistant({ status: "complete", content: "知识回答。", table: null }),
     );
 
-    expect(stepText(html, "Execution")).toContain("完成");
-    expect(stepText(html, "Delivery")).toContain("完成");
+    expect(stepText(html, "执行处理")).toContain("完成");
+    expect(stepText(html, "结果交付")).toContain("完成");
   });
 
   it("shows governed resource names and actual hit states without exposing resource ids", async () => {
@@ -251,7 +304,29 @@ describe("ChatEvidencePanel compact drawer", () => {
 
     expect(html).toContain("已完成");
     expect(html).not.toContain("处理中");
-    expect(html).not.toMatch(/思考\s*\d+\.\d+s/);
+    expect(html).not.toMatch(/思考\s*\d+\.\d+\s*秒/);
+  });
+
+  it("localizes route values instead of exposing backend enum names", async () => {
+    const html = await renderPanel(
+      trace({ route: route("clarify"), retrieval: null, latencyMs: 100 }),
+      assistant({ status: "complete", content: "请明确需要分析的对象。" }),
+    );
+
+    expect(html).toContain("需要澄清");
+    expect(html).not.toContain(">clarify<");
+  });
+
+  it("does not present a terminal rejection as a clarification", async () => {
+    const rejectedRoute = route("clarify");
+    rejectedRoute.flags = { route_plan_disposition: "reject" };
+    const html = await renderPanel(
+      trace({ route: rejectedRoute, retrieval: null, latencyMs: 100 }),
+      assistant({ status: "complete", content: "当前请求已安全终止。" }),
+    );
+
+    expect(html).toContain("请求已终止");
+    expect(html).not.toContain("需要澄清");
   });
 });
 
@@ -276,7 +351,7 @@ function trace(patch: Partial<TraceState>): TraceState {
   };
 }
 
-function route(routeName: "db" | "doc") {
+function route(routeName: "doc" | "db" | "chat" | "hybrid" | "clarify") {
   return {
     type: "route" as const,
     route: routeName,

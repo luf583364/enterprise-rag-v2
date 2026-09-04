@@ -121,6 +121,7 @@
 - 下次优先检查：大量 `tmp_path` 用例同时 setup 失败时，先看异常路径和权限；若无临时目录用例仍绿，先切换受控 `--basetemp`，再判断业务回归。
 - 关联：`test_restricted_replay_store.py` / `test_replay_access_service.py` / `test_restricted_replay_runtime.py` / QR-08 全量回归记录
 - 2026-08-15 复发补充：Knowledge Base Release Batch 0 合并使用遗留 `.tmp/pytest-kb-release-audit` 时，在 fixture setup 出现 `36 errors, 18 passed`；改为五个新隔离 `--basetemp` 后 `15 + 5 + 18 + 4 + 12 = 54 passed`。Batch 1 继续使用三个新目录，合同/迁移/store 共 `39 passed`。三组仍有 `.pytest_cache` 无写权限 warning，但退出码为 0；因此应分别记录“basetemp 可用”和“cache warning 未清”，不要把警告升级成业务失败，也不要把通过包装成环境问题已根治。
+- 2026-09-03 复发补充：P4-A1 首次完整后端回归再次在 `C:\Users\19161\AppData\Local\Temp\pytest-of-19161` 的目录枚举阶段失败；新的仓库内隔离 `--basetemp` 完整重跑至 `3,634` 项、exit 0。测试期间若工作树配置镜像被并发修改，另行固定修订后复跑，不能把混合快照的配置失败归因于业务代码。
 - 2026-08-25 复发补充：统一 Query Routing 的两个 registry 用例再次在宿主 Pytest 临时根因 ACL 拒绝而阻断；切换到项目内新的隔离 `--basetemp` 后可继续执行，并进一步暴露当前全量后端 12 项真实失败。判断顺序必须是“先消除 fixture 环境阻断，再读取业务断言结果”；不能把后续真实失败继续归类为 ACL，也不能删除无权限遗留目录来制造表面干净。
 
 ## 2026-07-21｜持久化模式与已开启会话能力不匹配导致 404/503
@@ -389,3 +390,21 @@
 - 验证：quarantine README 列出 12 个原路径/目标；之后 legacy preview 对 10 个文件返回 ready，总大小 18,945,875 bytes，baseline import 成功生成 `baseline-content-e27326b2c8965f2350760306627790d46e21f4f8bad9fb19`，readiness 进入 `profile_required`。
 - 下次优先检查：baseline integrity 报 orphan raw 时，逐一比对直属 raw 文件名、`ingestion_jobs.file_id` 与版本化 Document/Revision；不要直接删除、不自动补数据库行。只有找到合法 ingestion 归属才能恢复，否则保持 quarantine。
 - 关联：`data/quarantine/kb-pdf-legacy-orphans-20260828/README.md`、`docs/plans/2026-08-28-knowledge-base-legacy-reprocess-design.md`、`.planning/2026-08-28-kb-legacy-reprocess-release/`
+
+## 2026-08-31｜历史 ReportSnapshotV3 被新增默认字段误判为哈希损坏
+
+- 现象：一条 `ReportSnapshotV3 content hash mismatch` 会让 `/api/reports` 列表整体 500；详情、预览和导出还可能在所有权判断前先暴露内部完整性异常。
+- 根因：历史 V3 payload 缺少后来加入 `ScopeGrantRef` 的 `authorization_revision` 与 `authorization_revalidate_at`；当前 Pydantic 模型读入时补默认值，再用新序列化形状重算 hash，合法历史内容被误判为损坏。
+- 修复：为精确缺字段且原始 canonical hash 一致的记录增加只读历史 V3 验证分支；列表逐条隔离，先以无 payload 元数据完成授权/所有权判断，异常详情/预览/导出统一返回安全 `409 / REPORT_SNAPSHOT_INTEGRITY_FAILED`，审计不记录正文或 hash。
+- 验证：SQLite 只读复扫 26 条快照＝24 条合法 legacy、2 条合法历史 V3、0 条无效；报告测试 101 项、鉴权/安全 84 项、前端 10 项、构建与 Ruff 通过。运行服务重启/认证 smoke 尚在计划中。
+- 下次优先检查：版本化哈希异常先比较冻结时原始 JSON 与当前模型是否新增默认字段；不要关闭校验、重写旧 hash 或让单行解析失败中断整个列表。
+- 关联：`apps/api/app/domain/reporting/snapshot_v3.py`、`apps/api/app/infrastructure/persistence/sqlite_report_store.py`、`apps/api/app/tests/test_report_integrity_isolation.py`、`.planning/2026-08-31-report-snapshot-integrity-isolation/`
+
+## 2026-09-02｜P3 真实链路暴露 V1/V2 handoff 与 CitationCatalog 属性假设失配
+
+- 现象：P3 首个真实 `PlanExecutor -> Evidence -> Analysis -> Delivery` 正向测试在 Analysis handoff 和 Delivery 指纹阶段失败。
+- 根因：初稿把 V1 handoff 传给只接收 `AnalysisHandoffResultV2` 的 adapter，并假定不可变 `CitationCatalogV1` 存在 `content_hash` 属性。
+- 修复：将 Routing-owned Directive/Decision 封入 P3 context，通过 `AnalysisHandoffServiceV2` 交接；Delivery 使用 canonical catalog hash。
+- 验证：P3 合同/相邻层、完整后端和评测 Gate 通过；scope/stale-plan 负例仍零 Tool 调用。
+- 下次优先检查：新增跨层主路径先运行一次真实唯一执行器；逐项核对 handoff 的版本、拥有层、实际字段和 canonical hash API，不能以“对象不可变”推断字段存在。
+- 关联：`fixed_e0_primary_runtime.py` / `test_fixed_e0_primary_contract.py` / `docs/reports/skill-runtime/p3-prerequisite-gate-2026-09-02.md`

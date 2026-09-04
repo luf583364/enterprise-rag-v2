@@ -9,6 +9,8 @@ from typing import Protocol
 
 from app.domain.agent_run.execution_result import (
     AggregateMetricsPayload,
+    AttachmentChunkFactsPayloadV1,
+    AttachmentTargetedRetrievalPayloadV1,
     BusinessRecordsPayload,
     ConversationContextPayload,
     DocumentExcerptsPayload,
@@ -17,6 +19,8 @@ from app.domain.agent_run.execution_result import (
     ToolResultEnvelope,
 )
 from app.domain.evidence.candidates import (
+    AttachmentChunkSupportContentV1,
+    AttachmentRetrievedChunkSupportContentV1,
     BusinessRecordContent,
     CandidateContent,
     ContextReferenceContent,
@@ -154,6 +158,189 @@ class DocumentExcerptsNormalizer:
         )
 
 
+class AttachmentChunkFactsNormalizer:
+    key: NormalizerKey = ("attachment_chunk_facts", "v1")
+
+    def normalize(
+        self,
+        envelope: ToolResultEnvelope,
+        batch: ExecutionResultBatch,
+    ) -> tuple[EvidenceCandidate, ...]:
+        payload = envelope.payload
+        if not isinstance(payload, AttachmentChunkFactsPayloadV1):
+            raise EvidenceNormalizationError("PAYLOAD_TYPE_MISMATCH")
+        candidates: list[EvidenceCandidate] = []
+        for binding in envelope.requirement_bindings:
+            subjects = set(binding.subject_refs)
+            payload_subjects = {excerpt.attachment_ref for excerpt in payload.excerpts}
+            if not payload_subjects <= subjects:
+                raise EvidenceNormalizationError("ATTACHMENT_SUBJECT_BINDING_MISMATCH")
+            if payload_subjects != subjects:
+                raise EvidenceNormalizationError("ATTACHMENT_SUBJECT_COVERAGE_MISMATCH")
+            coverage_complete = (
+                payload.processed_chunks == payload.total_chunks
+                and payload.failed_chunks == 0
+                and payload.timed_out_chunks == 0
+                and payload.unprocessed_chunks == 0
+                and not payload.source_truncated
+            )
+            coverage_limitations = tuple(
+                code
+                for applies, code in (
+                    (payload.failed_chunks > 0, "ATTACHMENT_CHUNKS_FAILED"),
+                    (payload.timed_out_chunks > 0, "ATTACHMENT_CHUNKS_TIMED_OUT"),
+                    (payload.unprocessed_chunks > 0, "ATTACHMENT_CHUNKS_UNPROCESSED"),
+                    (payload.source_truncated, "ATTACHMENT_SOURCE_TRUNCATED"),
+                )
+                if applies
+            )
+            for excerpt in payload.excerpts:
+                if excerpt.attachment_ref not in subjects:
+                    raise EvidenceNormalizationError("ATTACHMENT_SUBJECT_BINDING_MISMATCH")
+                if excerpt.chunk_manifest_hash not in payload.chunk_manifest_hashes:
+                    raise EvidenceNormalizationError("ATTACHMENT_CHUNK_MANIFEST_MISMATCH")
+                candidates.append(
+                    _candidate(
+                        envelope,
+                        batch,
+                        binding,
+                        content=AttachmentChunkSupportContentV1(
+                            chunk_id=excerpt.chunk_id,
+                            segment_id=excerpt.segment_id,
+                            attachment_ref=excerpt.attachment_ref,
+                            file_name=excerpt.file_name,
+                            text=excerpt.text,
+                            content_hash=excerpt.content_hash,
+                            source_content_hash=excerpt.source_content_hash,
+                            manifest_set_hash=payload.manifest_set_hash,
+                            manifest_hash=excerpt.manifest_hash,
+                            manifest_schema_version=excerpt.manifest_schema_version,
+                            chunk_manifest_hash=excerpt.chunk_manifest_hash,
+                            parser_name=excerpt.parser_name,
+                            parser_version=excerpt.parser_version,
+                            chunker_version=excerpt.chunker_version,
+                            chunk_target_tokens=excerpt.chunk_target_tokens,
+                            processing_status=excerpt.processing_status,
+                            token_estimate=excerpt.token_estimate,
+                            page=excerpt.page,
+                            heading_path=excerpt.heading_path,
+                            sheet_name=excerpt.sheet_name,
+                            table_id=excerpt.table_id,
+                            row_start=excerpt.row_start,
+                            row_end=excerpt.row_end,
+                            source_span=excerpt.source_span,
+                            char_start=excerpt.char_start,
+                            char_end=excerpt.char_end,
+                            total_chunks=payload.total_chunks,
+                            processed_chunks=payload.processed_chunks,
+                            failed_chunks=payload.failed_chunks,
+                            timed_out_chunks=payload.timed_out_chunks,
+                            unprocessed_chunks=payload.unprocessed_chunks,
+                            coverage_status=("complete" if coverage_complete else "limited"),
+                            source_truncated=payload.source_truncated,
+                        ),
+                        item_identity=excerpt.chunk_id,
+                        normalizer_key=self.key,
+                        limitation_codes=coverage_limitations,
+                    )
+                )
+        return tuple(candidates)
+
+
+class AttachmentTargetedRetrievalNormalizer:
+    """Normalize partial, scoped attachment retrieval without full-text semantics."""
+
+    key: NormalizerKey = ("attachment_targeted_retrieval", "v1")
+
+    def normalize(
+        self,
+        envelope: ToolResultEnvelope,
+        batch: ExecutionResultBatch,
+    ) -> tuple[EvidenceCandidate, ...]:
+        payload = envelope.payload
+        if not isinstance(payload, AttachmentTargetedRetrievalPayloadV1):
+            raise EvidenceNormalizationError("PAYLOAD_TYPE_MISMATCH")
+        candidates: list[EvidenceCandidate] = []
+        for binding in envelope.requirement_bindings:
+            authorized_refs = tuple(sorted(set(binding.subject_refs)))
+            if binding.subject_refs != authorized_refs:
+                raise EvidenceNormalizationError("ATTACHMENT_TARGETED_SUBJECT_BINDING_NOT_CANONICAL")
+            if not authorized_refs or payload.attachment_refs != authorized_refs:
+                raise EvidenceNormalizationError("ATTACHMENT_TARGETED_SUBJECT_COVERAGE_MISMATCH")
+            source_versions = {item.source_version for item in envelope.provenance}
+            required_versions = {
+                payload.manifest_set_hash,
+                payload.retrieval_universe_hash,
+                payload.retrieval_policy_version,
+            }
+            if not required_versions <= source_versions:
+                raise EvidenceNormalizationError("ATTACHMENT_TARGETED_RETRIEVAL_LINEAGE_MISMATCH")
+            index_versions = {
+                item.index_version
+                for item in envelope.provenance
+                if item.source_kind == "temporary_attachment" and item.index_version is not None
+            }
+            expected_indexes = {excerpt.index_content_hash for excerpt in payload.excerpts}
+            if not expected_indexes <= index_versions:
+                raise EvidenceNormalizationError("ATTACHMENT_TARGETED_INDEX_LINEAGE_MISMATCH")
+            limitations = (
+                ("ATTACHMENT_TARGETED_SOURCE_TRUNCATED",)
+                if payload.source_truncated
+                else ()
+            )
+            for excerpt in payload.excerpts:
+                if excerpt.attachment_ref not in authorized_refs:
+                    raise EvidenceNormalizationError("ATTACHMENT_TARGETED_HIT_SCOPE_MISMATCH")
+                candidates.append(
+                    _candidate(
+                        envelope,
+                        batch,
+                        binding,
+                        content=AttachmentRetrievedChunkSupportContentV1(
+                            chunk_id=excerpt.chunk_id,
+                            segment_id=excerpt.segment_id,
+                            attachment_ref=excerpt.attachment_ref,
+                            file_name=excerpt.file_name,
+                            text=excerpt.text,
+                            content_hash=excerpt.content_hash,
+                            source_content_hash=excerpt.source_content_hash,
+                            manifest_set_hash=payload.manifest_set_hash,
+                            manifest_hash=excerpt.manifest_hash,
+                            manifest_schema_version=excerpt.manifest_schema_version,
+                            chunk_manifest_hash=excerpt.chunk_manifest_hash,
+                            parser_name=excerpt.parser_name,
+                            parser_version=excerpt.parser_version,
+                            chunker_version=excerpt.chunker_version,
+                            chunk_target_tokens=excerpt.chunk_target_tokens,
+                            processing_status=excerpt.processing_status,
+                            token_estimate=excerpt.token_estimate,
+                            page=excerpt.page,
+                            heading_path=excerpt.heading_path,
+                            sheet_name=excerpt.sheet_name,
+                            table_id=excerpt.table_id,
+                            row_start=excerpt.row_start,
+                            row_end=excerpt.row_end,
+                            source_span=excerpt.source_span,
+                            char_start=excerpt.char_start,
+                            char_end=excerpt.char_end,
+                            retrieval_rank=excerpt.retrieval_rank,
+                            match_kind=excerpt.match_kind,
+                            fused_score=excerpt.fused_score,
+                            protected_locator_match=excerpt.protected_locator_match,
+                            retrieval_universe_hash=payload.retrieval_universe_hash,
+                            retrieval_scope_attachment_refs=payload.attachment_refs,
+                            retrieval_policy_version=payload.retrieval_policy_version,
+                            index_content_hash=excerpt.index_content_hash,
+                            source_truncated=payload.source_truncated,
+                        ),
+                        item_identity=excerpt.chunk_id,
+                        normalizer_key=self.key,
+                        limitation_codes=limitations,
+                    )
+                )
+        return tuple(candidates)
+
+
 class ConversationContextNormalizer:
     key: NormalizerKey = ("conversation_context", "v1")
 
@@ -230,6 +417,8 @@ def default_normalizer_registry() -> EvidenceNormalizerRegistry:
         (
             BusinessRecordsNormalizer(),
             AggregateMetricsNormalizer(),
+            AttachmentChunkFactsNormalizer(),
+            AttachmentTargetedRetrievalNormalizer(),
             DocumentExcerptsNormalizer(),
             ConversationContextNormalizer(),
         )
@@ -251,6 +440,7 @@ def _candidate(
     content: CandidateContent,
     item_identity: str,
     normalizer_key: NormalizerKey,
+    limitation_codes: tuple[str, ...] = (),
 ) -> EvidenceCandidate:
     canonical_identity = canonical_sha256(
         {
@@ -307,7 +497,7 @@ def _candidate(
         policy_proof_hash=envelope.policy_proof.proof_hash,
         data_classification=envelope.payload_descriptor.data_classification,
         warning_codes=envelope.warning_codes,
-        limitation_codes=envelope.limitation_codes,
+        limitation_codes=tuple(dict.fromkeys((*envelope.limitation_codes, *limitation_codes))),
         content=content,
         canonical_identity=canonical_identity,
     )

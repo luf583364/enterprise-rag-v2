@@ -31,6 +31,8 @@ from app.application.lf_analytics_request import (
 
 _GOAL_ANALYSIS_KIND: dict[str, AnalysisKind] = {
     "knowledge.question_answer": "grounded_answer",
+    "knowledge.attachment_full_text_analysis": "document_analysis",
+    "knowledge.attachment_targeted_question": "grounded_answer",
     "business.order.lookup": "grounded_answer",
     "business.descriptive_analysis": "descriptive_analysis",
     "business.comparison": "comparison",
@@ -61,7 +63,9 @@ class AnalysisDirectiveService:
     """Publish governed Analysis intent without reading Evidence or source data."""
 
     def build(self, plan: RoutePlan) -> AnalysisDirectiveBuildResult:
-        supported = tuple(goal for goal in plan.goals if goal.goal_type in _GOAL_ANALYSIS_KIND)
+        supported = tuple(
+            goal for goal in plan.goals if analysis_kind_for_goal(goal.goal_type) is not None
+        )
         if plan.disposition != "proceed":
             return self._terminal(
                 plan,
@@ -75,11 +79,35 @@ class AnalysisDirectiveService:
                 reason_codes=("ANALYSIS_DIRECTIVE_GOAL_NOT_APPLICABLE",),
             )
 
-        kinds = {_GOAL_ANALYSIS_KIND[goal.goal_type] for goal in supported}
+        kinds = {
+            kind
+            for goal in supported
+            if (kind := analysis_kind_for_goal(goal.goal_type)) is not None
+        }
         analysis_kind = next(kind for kind in _KIND_PRIORITY if kind in kinds)
-        subjects = tuple(
-            dict.fromkeys(entity_ref for goal in supported for entity_ref in goal.entity_refs)
+        attachment_subjects = temporary_attachment_subject_refs(plan)
+        attachment_goal_present = any(
+            goal.goal_type.startswith("knowledge.attachment_") for goal in supported
         )
+        if attachment_goal_present and not attachment_subjects:
+            return self._terminal(
+                plan,
+                outcome="rejected",
+                reason_codes=("ANALYSIS_DIRECTIVE_ATTACHMENT_SUBJECTS_MISSING",),
+            )
+        subjects = (
+            attachment_subjects
+            if attachment_subjects
+            else tuple(
+                dict.fromkeys(entity_ref for goal in supported for entity_ref in goal.entity_refs)
+            )
+        )
+        if analysis_kind == "document_analysis" and not subjects:
+            return self._terminal(
+                plan,
+                outcome="rejected",
+                reason_codes=("ANALYSIS_DIRECTIVE_ATTACHMENT_SUBJECTS_MISSING",),
+            )
         if analysis_kind == "comparison" and len(subjects) < 2:
             return self._terminal(
                 plan,
@@ -265,6 +293,27 @@ class AnalysisDirectiveService:
             ),
             directive=None,
         )
+
+
+def analysis_kind_for_goal(goal_type: str) -> AnalysisKind | None:
+    """Resolve the single governed goal-to-Analysis-kind mapping."""
+
+    return _GOAL_ANALYSIS_KIND.get(goal_type)
+
+
+def temporary_attachment_subject_refs(plan: RoutePlan) -> tuple[str, ...]:
+    """Close document Analysis scope over its temporary-attachment requirements."""
+
+    return tuple(
+        dict.fromkeys(
+            subject_ref
+            for goal in plan.goals
+            if goal.goal_type.startswith("knowledge.attachment_")
+            for requirement in goal.evidence_requirements
+            if requirement.evidence_kind == "temporary_attachment"
+            for subject_ref in requirement.subject_refs
+        )
+    )
 
 
 def resolve_analysis_output_shapes(

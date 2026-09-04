@@ -3,10 +3,12 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { create, list, listMessages } = vi.hoisted(() => ({
+const { create, list, listMessages, rename, suggestTitle } = vi.hoisted(() => ({
   create: vi.fn(),
   list: vi.fn(),
   listMessages: vi.fn(),
+  rename: vi.fn(),
+  suggestTitle: vi.fn(),
 }));
 
 vi.mock("@/api/sessions", () => ({
@@ -16,7 +18,8 @@ vi.mock("@/api/sessions", () => ({
     list,
     listMessages,
     remove: vi.fn(),
-    rename: vi.fn(),
+    rename,
+    suggestTitle,
   },
 }));
 
@@ -71,6 +74,10 @@ describe("authenticated session bootstrap", () => {
     list.mockResolvedValue([]);
     listMessages.mockReset();
     listMessages.mockResolvedValue([]);
+    rename.mockReset();
+    rename.mockResolvedValue({});
+    suggestTitle.mockReset();
+    suggestTitle.mockResolvedValue({ title: "考勤文件要点", source: "model" });
   });
 
   it("does not request session state before authentication completes", async () => {
@@ -112,5 +119,86 @@ describe("authenticated session bootstrap", () => {
     expect(persisted).toBe(false);
     expect(create).not.toHaveBeenCalled();
     expect(sessions.isPersistedSession("dialogue-default")).toBe(false);
+  });
+
+  it("surfaces a failed history bootstrap and allows it to be retried", async () => {
+    const auth = useAuthStore();
+    auth.user = admin;
+    list.mockRejectedValueOnce(new Error("service unavailable"));
+    const sessions = useSessionsStore();
+
+    await expect(sessions.ensureHydrated()).resolves.toBe(false);
+    expect(sessions.hydrationError).toBe("历史会话暂时无法加载，请检查服务后重试。");
+
+    list.mockResolvedValueOnce([]);
+    await expect(sessions.ensureHydrated()).resolves.toBe(true);
+    expect(sessions.hydrationError).toBeNull();
+  });
+
+  it("does not hide a failed message-history request behind an empty conversation", async () => {
+    const auth = useAuthStore();
+    auth.user = admin;
+    const sessions = useSessionsStore();
+    const dialogue = useDialogueStore();
+    await sessions.ensureHydrated();
+    const activeSessionId = sessions.activeDialogueSessionId;
+    listMessages.mockRejectedValueOnce(new Error("service unavailable"));
+
+    dialogue.selectSession(activeSessionId);
+    await vi.waitFor(() => expect(dialogue.historyLoadError).not.toBeNull());
+    expect(dialogue.historyLoadError).toBe("该会话历史暂时无法加载，请检查服务后重试。");
+
+    listMessages.mockResolvedValueOnce([]);
+    await dialogue.retryHistoryLoad();
+    expect(dialogue.historyLoadError).toBeNull();
+  });
+
+  it("persists a concise model title without copying the first question", async () => {
+    const auth = useAuthStore();
+    auth.user = admin;
+    const sessions = useSessionsStore();
+    const created = sessions.createSession("dialogue");
+    await vi.waitFor(() => expect(sessions.isPersistedSession(created.id)).toBe(true));
+
+    const applied = await sessions.generateTitleFromFirstMessage(
+      created.id,
+      "请分析考勤4.png，并按文件概述、核心内容和重要结论输出",
+      created.title,
+    );
+
+    expect(applied).toBe(true);
+    expect(created.title).toBe("考勤文件要点");
+    expect(suggestTitle).toHaveBeenCalledWith(
+      created.id,
+      { first_message: "请分析考勤4.png，并按文件概述、核心内容和重要结论输出" },
+      "",
+    );
+    expect(rename).toHaveBeenCalledWith(created.id, { title: "考勤文件要点" }, "");
+  });
+
+  it("does not overwrite a manual rename while the model title is pending", async () => {
+    const auth = useAuthStore();
+    auth.user = admin;
+    const sessions = useSessionsStore();
+    const created = sessions.createSession("dialogue");
+    await vi.waitFor(() => expect(sessions.isPersistedSession(created.id)).toBe(true));
+    let resolveSuggestion!: (value: { title: string; source: "model" }) => void;
+    suggestTitle.mockReturnValueOnce(
+      new Promise((resolve) => {
+        resolveSuggestion = resolve;
+      }),
+    );
+    const generated = sessions.generateTitleFromFirstMessage(
+      created.id,
+      "请总结人事制度",
+      created.title,
+    );
+    await vi.waitFor(() => expect(suggestTitle).toHaveBeenCalled());
+
+    sessions.renameSession(created.id, "我手动设置的标题");
+    resolveSuggestion({ title: "人事制度总结", source: "model" });
+
+    expect(await generated).toBe(false);
+    expect(created.title).toBe("我手动设置的标题");
   });
 });

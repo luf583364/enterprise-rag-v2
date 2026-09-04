@@ -1,0 +1,199 @@
+"""Analysis-stage coordinator for admitted temporary-attachment Evidence."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from datetime import datetime
+from typing import Literal
+
+from app.application.analysis_handoff_service import AnalysisHandoffServiceV2
+from app.application.analysis_output_adapter_v1 import AnalysisOutputAdapterV1
+from app.application.claim_verifier_v2 import ClaimVerifierV2
+from app.application.structural_analysis_strategy import StructuralAnalysisStrategy
+from app.application.verified_snapshot_builder_v2 import VerifiedSnapshotBuilderV2
+from app.domain.agent_run.analysis_candidates import AnalysisCandidateSetV1
+from app.domain.agent_run.analysis_handoff import AnalysisHandoffRequestV2
+from app.domain.agent_run.analysis_output import AnalysisOutputEnvelopeV1
+from app.domain.agent_run.analysis_strategy_ports import AnalysisStrategyPort
+from app.domain.agent_run.analysis_verification import (
+    AnalysisSnapshotBuildResultV2,
+    AnalysisVerificationResultV2,
+)
+from app.domain.agent_run.attachment_full_text_analysis import (
+    AttachmentFullTextVerifiedAnalysisV1,
+)
+from app.domain.agent_run.execution_result import ArtifactRef
+from app.domain.evidence.candidates import AttachmentChunkSupportContentV1
+from app.domain.query_routing.hashing import canonical_sha256
+
+
+@dataclass(frozen=True)
+class AttachmentFullTextAnalysisRunResult:
+    outcome: Literal["verified", "not_ready", "refused"]
+    artifact: AttachmentFullTextVerifiedAnalysisV1 | None
+    analysis_output: AnalysisOutputEnvelopeV1 | None
+    reason_codes: tuple[str, ...]
+
+
+class AttachmentFullTextAnalysisCoordinator:
+    """Reuse the standard handoff/candidate/verifier/Snapshot/output sequence."""
+
+    def __init__(
+        self,
+        *,
+        handoff_service: AnalysisHandoffServiceV2 | None = None,
+        strategy: AnalysisStrategyPort | None = None,
+        verifier: ClaimVerifierV2 | None = None,
+        snapshot_builder: VerifiedSnapshotBuilderV2 | None = None,
+        output_adapter: AnalysisOutputAdapterV1 | None = None,
+    ) -> None:
+        self._handoff_service = handoff_service or AnalysisHandoffServiceV2()
+        self._strategy = strategy or StructuralAnalysisStrategy()
+        self._verifier = verifier or ClaimVerifierV2()
+        self._snapshot_builder = snapshot_builder or VerifiedSnapshotBuilderV2()
+        self._output_adapter = output_adapter or AnalysisOutputAdapterV1()
+
+    def analyze(
+        self,
+        request: AnalysisHandoffRequestV2,
+        *,
+        produced_at: datetime,
+    ) -> AttachmentFullTextAnalysisRunResult:
+        attachment_refs = _validate_attachment_request(request)
+        if produced_at.tzinfo is None or produced_at.utcoffset() is None:
+            raise ValueError("attachment Analysis produced_at must be timezone-aware")
+        if produced_at < request.handoff_at:
+            raise ValueError("attachment Analysis cannot predate its handoff")
+        if produced_at >= request.evidence.scope_grant_ref.expires_at:
+            raise ValueError("attachment Analysis requires an active ScopeGrant")
+
+        handoff = self._handoff_service.prepare(request)
+        if handoff.analysis_input is None:
+            return AttachmentFullTextAnalysisRunResult(
+                outcome="not_ready" if handoff.decision.outcome == "not_ready" else "refused",
+                artifact=None,
+                analysis_output=None,
+                reason_codes=handoff.decision.reason_codes,
+            )
+
+        analysis_input = handoff.analysis_input
+        candidates = self._strategy.propose(analysis_input)
+        verification = self._verifier.verify(analysis_input, candidates)
+        snapshot_result = self._snapshot_builder.build(analysis_input, verification)
+        analysis_output = self._output_adapter.adapt(
+            handoff,
+            snapshot_result,
+            produced_at=produced_at,
+        )
+        if snapshot_result.outcome != "built":
+            return AttachmentFullTextAnalysisRunResult(
+                outcome="not_ready" if snapshot_result.outcome == "not_ready" else "refused",
+                artifact=None,
+                analysis_output=analysis_output,
+                reason_codes=_non_deliverable_reason_codes(
+                    snapshot_result.reason_codes,
+                    verification.reason_codes,
+                ),
+            )
+
+        artifact = _build_artifact(
+            analysis_input_id=analysis_input.analysis_input_id,
+            analysis_input_hash=analysis_input.analysis_input_hash,
+            candidates=candidates,
+            verification=verification,
+            snapshot_result=snapshot_result,
+            analysis_output=analysis_output,
+            attachment_refs=attachment_refs,
+            created_at=produced_at,
+        )
+        return AttachmentFullTextAnalysisRunResult(
+            outcome="verified",
+            artifact=artifact,
+            analysis_output=analysis_output,
+            reason_codes=analysis_output.reason_codes,
+        )
+
+
+def _validate_attachment_request(request: AnalysisHandoffRequestV2) -> tuple[str, ...]:
+    if request.directive.analysis_kind != "document_analysis":
+        raise ValueError("attachment Analysis requires document_analysis")
+    requirements = tuple(
+        requirement
+        for requirement in request.evidence.requirements
+        if requirement.evidence_kind == "temporary_attachment"
+    )
+    if len(requirements) != len(request.evidence.requirements) or not requirements:
+        raise ValueError("attachment Analysis accepts only temporary_attachment requirements")
+    attachment_refs = tuple(
+        dict.fromkeys(
+            subject_ref for requirement in requirements for subject_ref in requirement.subject_refs
+        )
+    )
+    if not attachment_refs or set(request.directive.subject_refs) != set(attachment_refs):
+        raise ValueError("attachment Analysis subject closure mismatch")
+    if any(
+        not isinstance(item.candidate.content, AttachmentChunkSupportContentV1)
+        or not set(item.candidate.subject_refs) <= set(attachment_refs)
+        for item in request.evidence.items
+    ):
+        raise ValueError("attachment Analysis accepts only attachment chunk Evidence")
+    return attachment_refs
+
+
+def _non_deliverable_reason_codes(
+    snapshot_reason_codes: tuple[str, ...],
+    verification_reason_codes: tuple[str, ...],
+) -> tuple[str, ...]:
+    """Retain the Analysis rejection cause beside its Snapshot projection.
+
+    The snapshot reason identifies the boundary that stopped Delivery, while
+    the Verification reason identifies the concrete budget or claim check that
+    led there. Both are safe typed codes and contain no attachment content.
+    """
+
+    return tuple(dict.fromkeys((*snapshot_reason_codes, *verification_reason_codes)))
+
+
+def _build_artifact(
+    *,
+    analysis_input_id: str,
+    analysis_input_hash: str,
+    candidates: AnalysisCandidateSetV1,
+    verification: AnalysisVerificationResultV2,
+    snapshot_result: AnalysisSnapshotBuildResultV2,
+    analysis_output: AnalysisOutputEnvelopeV1,
+    attachment_refs: tuple[str, ...],
+    created_at: datetime,
+) -> AttachmentFullTextVerifiedAnalysisV1:
+    analysis_input_ref = ArtifactRef(
+        artifact_id=analysis_input_id,
+        revision=1,
+        artifact_hash=analysis_input_hash,
+    )
+    candidate_set_ref = ArtifactRef(
+        artifact_id=candidates.candidate_set_id,
+        revision=1,
+        artifact_hash=candidates.candidate_set_hash,
+    )
+    verification_result_ref = ArtifactRef(
+        artifact_id=verification.verification_result_id,
+        revision=1,
+        artifact_hash=verification.verification_result_hash,
+    )
+    identity = {
+        "analysis_input_ref": analysis_input_ref.model_dump(mode="json"),
+        "candidate_set_ref": candidate_set_ref.model_dump(mode="json"),
+        "verification_result_ref": verification_result_ref.model_dump(mode="json"),
+        "analysis_output_ref": analysis_output.to_ref().model_dump(mode="json"),
+        "attachment_refs": attachment_refs,
+    }
+    return AttachmentFullTextVerifiedAnalysisV1(
+        analysis_artifact_id=(f"attachment-full-text-analysis-{canonical_sha256(identity)[:24]}"),
+        analysis_input_ref=analysis_input_ref,
+        candidate_set_ref=candidate_set_ref,
+        verification_result_ref=verification_result_ref,
+        snapshot_result=snapshot_result,
+        analysis_output=analysis_output,
+        attachment_refs=attachment_refs,
+        created_at=created_at,
+    )

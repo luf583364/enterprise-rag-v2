@@ -20,7 +20,7 @@
 7. 实体字典只作为现有 Query Routing -> Execution 主链的受控注册表输入，不新增第二条路由、检索、分析或回答链。
 8. Batch 6 只增加 Execution 调用前的通用逻辑过滤编译器。它读取请求固定的发布快照和 `ExecutionScopeBinding`，输出 `GovernedEntityFilter`；不连接销售/物流数据库，不生成 SQL。未来物理映射属于 connector 自身适配器。
 9. Batch 7 使用独立的管理员 HTTP 路由接入同一个 Entity Registry 应用服务和 SQLite store。路由复用现有 `require_admin`，同时受 `FF_V2_ENTITY_REGISTRY_V1` 控制；发布与激活请求必须携带活动版本 compare-and-set 条件。
-10. 在 owner 批准逻辑字段目录并接入 connector 前，真实 Container 的字段批准端口保持 deny-all。HTTP 测试中的允许目录只验证通用发布/回滚合同，不代表任何生产字段映射。
+10. 在 owner 批准逻辑字段目录并接入 connector 前，真实 Container 的字段批准端口保持 deny-all。已批准的最小销售客户切片由独立开关 `FF_V2_ENTITY_REGISTRY_SALES_CUSTOMER_BINDING_V1` 控制；开启时仅允许运行注册表中已启用的 `sales_lf_2024_2025` / `sales_customer`，并通过只读选择目录暴露给管理端。管理端同时从运行注册表展示所有已启用来源（包括企业知识库），但无批准逻辑字段的来源仅可见、不可绑定；知识库不得伪装为结构化字段来源。`or-sales-operational` 仅保留为底层分析溯源标识，不能作为实体绑定的运行来源 ID。HTTP 测试中的其他允许目录只验证通用发布/回滚合同，不代表任何生产字段映射。
 11. Batch 8 复用既有 `DataDictionaryPage.vue` 作为唯一实体治理页面。前端只调用管理员合同，展示服务端校验结果与版本状态，不在浏览器重新计算发布有效性，也不保存物理数据源映射。
 12. Batch 9 使用合成实体把应用服务发布、请求版本冻结、确定性解析、ScopeGrant 和 Execution 逻辑过滤编译串成同版本验收，并以离线冻结目录绑定真实测试节点。该门禁止于 connector-neutral DTO，不宣称已接业务数据库，也不恢复任何质量侧车。
 

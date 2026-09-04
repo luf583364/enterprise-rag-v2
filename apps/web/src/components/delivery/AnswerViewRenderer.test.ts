@@ -186,6 +186,22 @@ describe("AnswerViewRenderer", () => {
     expect(tableSource).toContain('tabindex="0"');
   });
 
+  it("keeps narrative delivery in a continuous reading layout instead of separate cards", () => {
+    const rendererSource = readFileSync(
+      fileURLToPath(new URL("./AnswerViewRenderer.vue", import.meta.url)),
+      "utf8",
+    );
+    const narrativeSource = readFileSync(
+      fileURLToPath(new URL("./DeliveryNarrativeBlock.vue", import.meta.url)),
+      "utf8",
+    );
+
+    expect(rendererSource).toContain("gap: 0");
+    expect(narrativeSource).toContain("border-top: 1px solid var(--c-border)");
+    expect(narrativeSource).toContain("border-left: 3px solid var(--c-brand)");
+    expect(narrativeSource).not.toContain("box-shadow: var(--panel-shadow-soft)");
+  });
+
   it("dispatches analytics v2 blocks without changing Decimal strings", async () => {
     const blocks: AnswerBlockV2[] = [
       {

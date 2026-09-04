@@ -146,6 +146,7 @@ def test_legacy_and_shadow_preserve_the_v1_scope_outcome() -> None:
     ).decorate(envelope=_envelope(), grant=base, issued_at=NOW)
     assert shadow.grant.authorization_mode == "shadow"
     assert shadow.grant.knowledge_base_ids == ("kb-v1",)
+    assert shadow.grant.knowledge_query_capability_granted is False
     assert shadow.shadow_comparison == comparison
 
     degraded = ResourceAuthorizationRuntimeService(
@@ -156,6 +157,29 @@ def test_legacy_and_shadow_preserve_the_v1_scope_outcome() -> None:
     assert degraded.grant.knowledge_base_ids == ("kb-v1",)
     assert degraded.shadow_comparison is None
     assert degraded.shadow_error == "RuntimeError"
+
+
+def test_shadow_carries_formal_query_capability_without_broadening_v1_scope() -> None:
+    base = _grant()
+    comparison = ResourceAuthorizationComparison(
+        actor_id="actor-batch5",
+        v1_knowledge_base_ids=("kb-v1",),
+        v2=_result(),
+        differences=(),
+    )
+    decorated = ResourceAuthorizationRuntimeService(
+        mode="shadow",
+        authorization_store=_Store(comparison=comparison),
+        authorization_context_reader=_Formal("knowledge.query.execute"),
+    ).decorate(envelope=_envelope(), grant=base, issued_at=NOW)
+
+    assert decorated.grant.authorization_mode == "shadow"
+    assert decorated.grant.knowledge_query_capability_granted is True
+    assert decorated.grant.knowledge_base_ids == base.knowledge_base_ids
+    assert decorated.grant.authorized_source_ids == base.authorized_source_ids
+    assert decorated.grant.authorized_goal_types == base.authorized_goal_types
+    assert decorated.grant.authorized_capability_ids == base.authorized_capability_ids
+    assert decorated.shadow_comparison == comparison
 
 
 def test_enforce_requires_formal_capability_and_bounds_revalidation() -> None:

@@ -16,6 +16,9 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from app.application.authorized_scope_service import AuthorizedScopeService
+from app.application.temporary_attachment_scope_resolver import (
+    TemporaryAttachmentScopeResolver,
+)
 from app.application.resource_authorization_runtime_service import (
     ResourceAuthorizationRuntimeService,
     RuntimeResourceAuthorizationUnavailable,
@@ -40,6 +43,11 @@ from app.domain.agent_run.understanding import (
     SlotCandidate,
     UnderstandingCandidate,
 )
+from app.domain.context.temporary_attachment_scope import (
+    TEMPORARY_ATTACHMENT_FULL_TEXT_GOAL,
+    TEMPORARY_ATTACHMENT_TARGETED_GOAL,
+)
+from app.domain.context.attachment_query_strategy import select_attachment_query_strategy
 from app.domain.db.slots import extract_slots
 from app.domain.observability.lineage import LineageProjection, TraceLineageRecorder
 from app.domain.query_routing.goal_registry import GoalDefinition, GoalRegistry
@@ -54,6 +62,7 @@ from app.domain.query_routing.query_handling_policy import (
     GoalMappingFacts,
     PolicyAccessFacts,
     QueryHandlingAction,
+    SEMANTIC_UNDERSTANDING_UNAVAILABLE,
     SlotResolutionFacts,
     decide_query_handling,
 )
@@ -131,12 +140,25 @@ class GoalRoutingResult(BaseModel):
                 raise ValueError("proceed cannot contain blocking requirements")
         if self.status == "clarify" and not self.missing_requirements:
             raise ValueError("clarify requires a missing requirement")
-        if self.status == "reject" and self.handling_action != "unsupported":
+        if self.status == "reject" and self.handling_action not in {
+            "unsupported",
+            "unavailable",
+        }:
             if self.grant is None or self.grant.scope_outcome not in {"partial", "denied"}:
                 raise ValueError("policy reject requires a limited or denied scope grant")
         if self.handling_action == "unsupported":
             if self.status != "reject" or self.grant is not None or self.missing_requirements:
                 raise ValueError("unsupported routing must be a grant-free terminal reject")
+        if self.handling_action == "unavailable":
+            if (
+                self.status != "reject"
+                or self.grant is not None
+                or self.missing_requirements
+                or self.reason_codes != (SEMANTIC_UNDERSTANDING_UNAVAILABLE,)
+            ):
+                raise ValueError(
+                    "unavailable routing must be a retryable grant-free terminal reject"
+                )
         return self
 
 
@@ -154,11 +176,14 @@ class GoalRoutingService:
         authorized_scope_enabled: bool,
         compact_date_range_enabled: bool = False,
         relative_time_enabled: bool = False,
+        attachment_full_text_analysis_enabled: bool = False,
+        attachment_targeted_retrieval_enabled: bool = False,
         clock: Callable[[], datetime],
         grant_id_factory: Callable[[], str],
         routing_preference_policy: RoutingPreferencePolicy | None = None,
         scope_registry_provider: ScopeRegistryProvider | None = None,
         resource_authorization_runtime: ResourceAuthorizationRuntimeService | None = None,
+        temporary_attachment_scope_resolver: TemporaryAttachmentScopeResolver | None = None,
     ) -> None:
         self._goal_registry = goal_registry
         self._agent_registry = agent_registry
@@ -166,6 +191,8 @@ class GoalRoutingService:
         self._source_reference_date = reference_date
         self._compact_date_range_enabled = compact_date_range_enabled
         self._relative_time_enabled = relative_time_enabled
+        self._attachment_full_text_analysis_enabled = attachment_full_text_analysis_enabled
+        self._attachment_targeted_retrieval_enabled = attachment_targeted_retrieval_enabled
         self._scope_registry_provider = scope_registry_provider
         self._goal_routing_enabled = goal_routing_enabled
         self._authorized_scope_enabled = authorized_scope_enabled
@@ -173,6 +200,7 @@ class GoalRoutingService:
         self._grant_id_factory = grant_id_factory
         self._routing_preference_policy = routing_preference_policy or SelectionAwareRoutingPolicy()
         self._resource_authorization_runtime = resource_authorization_runtime
+        self._temporary_attachment_scope_resolver = temporary_attachment_scope_resolver
 
     def _registry_for_envelope(self, envelope: QueryEnvelope) -> AgentRunRegistry:
         context = ScopeRegistryContext(
@@ -216,29 +244,69 @@ class GoalRoutingService:
             packet=packet,
             envelope=envelope,
         )
-        try:
-            lf_selection = select_lf_analytics_request(packet.effective_query)
-        except LfAnalyticsRequestRejected as exc:
-            return GoalRoutingResult(
-                status="reject",
-                handling_action="unsupported",
-                reason_codes=(exc.code,),
-            )
-        fixed_sales_report = select_lf_fixed_sales_monthly_report(packet.effective_query)
-        candidate = self._understanding.understand(packet)
-        if lf_selection is not None:
-            candidate = _fallback_candidate(
-                goal_type="business.descriptive_analysis",
-                objective="Run one approved governed LF metric query",
-                query=packet.effective_query,
-                workspace="business",
-            )
-        elif fixed_sales_report is not None:
-            candidate = _fixed_sales_monthly_candidate(packet.effective_query)
-        mapping_origin: Literal["explicit_candidate", "taxonomy"] = "explicit_candidate"
+        attachment_context_requested = bool(envelope.requested_resources.attachment_refs)
         fallback_reason: tuple[str, ...] = ()
-        preference_reason = tuple(filter(None, (preference.reason_code,)))
-        if preference.constraint == "business_identifier":
+        if attachment_context_requested:
+            # Attachment ownership and session binding are validated by the
+            # API before Query Routing. Keep temporary attachments out of the
+            # governed KB/business scope. The disabled flag keeps the existing
+            # no-tools answer path; the enabled flag emits the native temporary
+            # attachment Goal without selecting a capability. The ContextPacket
+            # may contain complete bounded attachment context, which is
+            # intentionally larger than the routing candidate contract. Route
+            # on the original user query so attachment bytes cannot overflow or
+            # steer the Goal candidate; the full context remains available to
+            # generation.
+            lf_selection = None
+            fixed_sales_report = None
+            candidate = _attachment_analysis_candidate(
+                envelope.query_input.raw_query,
+                full_text_analysis_enabled=self._attachment_full_text_analysis_enabled,
+                targeted_retrieval_enabled=self._attachment_targeted_retrieval_enabled,
+            )
+            fallback_reason = (
+                ("ATTACHMENT_TARGETED_RETRIEVAL_ROUTED",)
+                if candidate.task_candidate == TEMPORARY_ATTACHMENT_TARGETED_GOAL
+                else ("ATTACHMENT_FULL_TEXT_ANALYSIS_ROUTED",)
+                if self._attachment_full_text_analysis_enabled
+                else ("ATTACHMENT_CONTEXT_DIRECT_ANALYSIS",)
+            )
+        else:
+            candidate = self._understanding.understand(packet)
+            lf_selection = None
+            fixed_sales_report = None
+            # An explicitly selected knowledge workspace owns the request's
+            # resource scope.  Do not preselect an LF metric merely because a
+            # document field happens to contain a label such as “销售总额”.
+            # Otherwise the later knowledge-goal override leaves the LF
+            # DataProfile/SourceBinding versions on the ScopeGrant, which
+            # cannot match this request's knowledge-runtime snapshot.
+            if preference.constraint != "knowledge":
+                try:
+                    lf_selection = select_lf_analytics_request(packet.effective_query)
+                except LfAnalyticsRequestRejected as exc:
+                    return GoalRoutingResult(
+                        status="reject",
+                        handling_action="unsupported",
+                        reason_codes=(exc.code,),
+                    )
+                fixed_sales_report = select_lf_fixed_sales_monthly_report(
+                    packet.effective_query
+                )
+                if lf_selection is not None:
+                    candidate = _fallback_candidate(
+                        goal_type="business.descriptive_analysis",
+                        objective="Run one approved governed LF metric query",
+                        query=packet.effective_query,
+                        workspace="business",
+                    )
+                elif fixed_sales_report is not None:
+                    candidate = _fixed_sales_monthly_candidate(packet.effective_query)
+        mapping_origin: Literal["explicit_candidate", "taxonomy"] = "explicit_candidate"
+        preference_reason = (
+            () if attachment_context_requested else tuple(filter(None, (preference.reason_code,)))
+        )
+        if not attachment_context_requested and preference.constraint == "business_identifier":
             if candidate.goal_candidates or not _has_unresolved_composite_intent(
                 packet.effective_query
             ):
@@ -258,9 +326,13 @@ class GoalRoutingService:
                     constraint_reason,
                     *adjudication.reason_codes,
                 )
-        elif preference.constraint == "knowledge" and _candidate_requests_business(
-            candidate,
-            self._goal_registry,
+        elif (
+            not attachment_context_requested
+            and preference.constraint == "knowledge"
+            and _candidate_requests_business(
+                candidate,
+                self._goal_registry,
+            )
         ):
             candidate = _knowledge_candidate(packet.effective_query)
             preference_reason = (
@@ -297,10 +369,9 @@ class GoalRoutingService:
                 if fallback_candidate is None:
                     _record_candidate(lineage, candidate)
                     return GoalRoutingResult(
-                        status="clarify",
-                        handling_action="clarify",
-                        reason_codes=("SEMANTIC_CANDIDATE_UNAVAILABLE",),
-                        missing_requirements=("semantic_understanding",),
+                        status="reject",
+                        handling_action="unavailable",
+                        reason_codes=(SEMANTIC_UNDERSTANDING_UNAVAILABLE,),
                     )
                 candidate = fallback_candidate
                 fallback_reason = ("DETERMINISTIC_GOAL_FALLBACK",)
@@ -405,6 +476,7 @@ class GoalRoutingService:
             request_id=envelope.request_context.request_id,
             candidate=candidate,
             resolved=resolved,
+            attachment_refs=envelope.requested_resources.attachment_refs,
         )
         if isinstance(goal_build, tuple) and goal_build and isinstance(goal_build[0], str):
             if goal_build == ("registered_goal",):
@@ -464,7 +536,16 @@ class GoalRoutingService:
             else (None, None)
         )
         issued_at = self._clock()
-        grant = AuthorizedScopeService(registry).authorize(
+        grant = AuthorizedScopeService(
+            registry,
+            temporary_attachment_scope_resolver=self._temporary_attachment_scope_resolver,
+            attachment_full_text_analysis_enabled=(
+                self._attachment_full_text_analysis_enabled
+            ),
+            attachment_targeted_retrieval_enabled=(
+                self._attachment_targeted_retrieval_enabled
+            ),
+        ).authorize(
             envelope=envelope,
             goal_types=goal_types,
             resolved=resolved,
@@ -575,6 +656,7 @@ class GoalRoutingService:
         request_id: str,
         candidate: UnderstandingCandidate,
         resolved: ResolvedUnderstanding,
+        attachment_refs: tuple[str, ...],
     ) -> tuple[GoalSpec, ...] | tuple[str, ...]:
         definitions: dict[str, GoalDefinition] = {}
         for item in candidate.goal_candidates:
@@ -617,7 +699,11 @@ class GoalRoutingService:
                         evidence_kind,
                     ),
                     evidence_kind=evidence_kind,
-                    subject_refs=tuple(entity.entity_id for entity in resolved.entity_refs),
+                    subject_refs=(
+                        attachment_refs
+                        if evidence_kind == "temporary_attachment"
+                        else tuple(entity.entity_id for entity in resolved.entity_refs)
+                    ),
                     time_scope=time_scope,
                 )
                 for evidence_kind in definition.required_evidence_kinds
@@ -716,16 +802,21 @@ def _can_preserve_unresolved_knowledge_term(
     envelope: QueryEnvelope,
     registry: GoalRegistry,
 ) -> bool:
-    """Keep unregistered words as retrieval text only in an exact KB scope.
+    """Keep unregistered words as retrieval text in a governed KB scope.
 
     Entity resolution remains fail-closed for business/conversation Goals. A
-    pure knowledge Goal has no entity slot requirement: its user-selected KB,
-    document or attachment scope is already frozen in the QueryEnvelope, so an
-    unregistered product term cannot broaden the authorized read boundary.
+    pure knowledge Goal has no entity slot requirement. Its concrete selection
+    or server-owned all-authorized knowledge scope is frozen in QueryEnvelope,
+    so an unregistered policy/product term cannot broaden the authorized read
+    boundary.
     """
 
     requested = envelope.requested_resources
-    if not (requested.knowledge_base_ids or requested.document_ids or requested.attachment_refs):
+    has_concrete_scope = bool(
+        requested.knowledge_base_ids or requested.document_ids or requested.attachment_refs
+    )
+    has_server_authorized_scope = requested.selection_mode == "all_authorized"
+    if not (has_concrete_scope or has_server_authorized_scope):
         return False
     if not candidate.goal_candidates:
         return False
@@ -770,6 +861,11 @@ def _taxonomy_candidate(
 
 
 def _execution_compatibility(goal_types: tuple[str, ...]) -> ExecutionCompatibility:
+    if goal_types in {
+        (TEMPORARY_ATTACHMENT_FULL_TEXT_GOAL,),
+        (TEMPORARY_ATTACHMENT_TARGETED_GOAL,),
+    }:
+        return ExecutionCompatibility(outcome="available")
     try:
         legacy_route_for_goal_types(set(goal_types))
     except LegacyExecutionIntentDenied as exc:
@@ -793,6 +889,39 @@ def _knowledge_candidate(query: str) -> UnderstandingCandidate:
     return _fallback_candidate(
         goal_type="knowledge.question_answer",
         objective="Answer from the explicitly selected governed knowledge scope",
+        query=query,
+        workspace="knowledge",
+    )
+
+
+def _attachment_analysis_candidate(
+    query: str,
+    *,
+    full_text_analysis_enabled: bool,
+    targeted_retrieval_enabled: bool,
+) -> UnderstandingCandidate:
+    strategy = select_attachment_query_strategy(query)
+    targeted = (
+        full_text_analysis_enabled
+        and targeted_retrieval_enabled
+        and strategy.strategy == "targeted"
+    )
+    return _fallback_candidate(
+        goal_type=(
+            TEMPORARY_ATTACHMENT_TARGETED_GOAL
+            if targeted
+            else TEMPORARY_ATTACHMENT_FULL_TEXT_GOAL
+            if full_text_analysis_enabled
+            else "conversation.social_reply"
+        ),
+        objective=(
+            "Answer a bounded question from the validated temporary chat attachment"
+            if targeted
+            else
+            "Analyze the validated temporary chat attachment through governed evidence"
+            if full_text_analysis_enabled
+            else "Analyze the validated temporary chat attachment"
+        ),
         query=query,
         workspace="knowledge",
     )
@@ -909,9 +1038,15 @@ def _candidate_requests_business(
 ) -> bool:
     if candidate.workspace_candidate in {"business", "hybrid"}:
         return True
-    for goal in candidate.goal_candidates:
+    goal_types = tuple(goal.goal_type for goal in candidate.goal_candidates)
+    if not goal_types:
+        goal_types = mapped_goal_types(
+            candidate.intent_families,
+            candidate.intent_subtypes,
+        )
+    for goal_type in goal_types:
         try:
-            if registry.require(goal.goal_type).domain == "business":
+            if registry.require(goal_type).domain == "business":
                 return True
         except KeyError:
             continue

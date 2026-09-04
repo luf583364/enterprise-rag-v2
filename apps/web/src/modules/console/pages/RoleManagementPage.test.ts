@@ -47,10 +47,23 @@ describe("RoleManagementPage", () => {
 
   it("centers the member empty state instead of rendering an empty table row", () => {
     expect(source).toContain('v-if="!members.length" class="member-empty" role="status"');
-    expect(source).toContain('<table v-else>');
+    expect(source).toContain('<table v-else class="member-table">');
     expect(source).toContain(".member-empty {");
     expect(source).toContain("place-content: center");
     expect(source).not.toContain('<tr v-if="!members.length">');
+  });
+
+  it("keeps the role member columns aligned and emphasizes their centered headings", () => {
+    expect(source).toContain('<table v-else class="member-table">');
+    expect(source).toContain('<colgroup><col class="member-person-column"><col class="member-status-column"><col class="member-validity-column"><col class="member-reason-column"><col class="member-action-column"></colgroup>');
+    expect(source).toContain('<th scope="col">人员</th><th scope="col">分配状态</th><th scope="col">有效期</th><th scope="col">原因</th>');
+    expect(source).toContain('class="member-identity"');
+    expect(source).toContain('table-layout: fixed');
+    expect(source).toContain('align-self: start');
+    expect(source).toContain('font-weight: 800');
+    expect(source).toContain('text-align: center');
+    expect(source).toContain('.member-table th:first-child,');
+    expect(source).toContain('justify-items: start');
   });
 
   it("supports custom role lifecycle, catalog selection and member assignment without hard delete", () => {

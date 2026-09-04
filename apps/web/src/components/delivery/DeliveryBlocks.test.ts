@@ -90,6 +90,32 @@ describe("delivery blocks", () => {
     expect(html).toContain("1 条");
   });
 
+  it("labels a temporary attachment citation without exposing its locator", async () => {
+    const block: AnswerBlockV1 = {
+      block_id: "citations",
+      kind: "citations",
+      order: 1,
+      binding,
+      citation_ids: ["citation-attachment"],
+      visibility: "details",
+      display: "capsules",
+    };
+    const citations: CitationItemV2[] = [
+      {
+        schema_version: "citation-item.v2",
+        citation_id: "citation-attachment",
+        evidence_id: "evidence-attachment",
+        source_type: "temporary_attachment",
+        file_id: "att_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      },
+    ];
+
+    const html = await renderToString(h(DeliveryCitationBlock, { block, citations }));
+
+    expect(html).toContain("上传附件");
+    expect(html).not.toContain("att_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa");
+  });
+
   it("keeps database citation lineage out of the ordinary user label", async () => {
     const block: AnswerBlockV1 = {
       block_id: "citations",

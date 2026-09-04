@@ -2,6 +2,8 @@ import type {
   ActivateEntityRegistryReleaseRequest,
   CreateEntityRequest,
   EntityDraft,
+  EntityRegistryBindingOption,
+  EntityRegistryBindingSource,
   EntityRegistryOverview,
   EntityRegistryRelease,
   EntityRegistryRuntimeState,
@@ -22,6 +24,14 @@ export async function getEntityRegistryOverview(): Promise<EntityRegistryOvervie
 
 export async function listEntityDrafts(): Promise<EntityDraft[]> {
   return request<EntityDraft[]>(`${ROOT}/entities`);
+}
+
+export async function listEntityRegistryBindingOptions(): Promise<EntityRegistryBindingOption[]> {
+  return request<EntityRegistryBindingOption[]>(`${ROOT}/binding-options`);
+}
+
+export async function listEntityRegistryBindingSources(): Promise<EntityRegistryBindingSource[]> {
+  return request<EntityRegistryBindingSource[]>(`${ROOT}/binding-sources`);
 }
 
 export async function createEntityDraft(payload: CreateEntityRequest): Promise<EntityDraft> {

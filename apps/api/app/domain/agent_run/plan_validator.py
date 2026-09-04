@@ -38,7 +38,7 @@ class PlanValidator:
             raise PlanValidationError("source binding is not approved")
         for node in plan.nodes:
             dependencies = plan.dependencies[node.node_id]
-            capability = (
+            capability = node.capability_id or (
                 "report_generation" if node.tool_name == "report_generate" else node.tool_name
             )
             if (

@@ -99,6 +99,27 @@ $py="E:\TraeWorkStation\.venv\Scripts\python.exe"
 
 门禁包含：固定文件 hash、严格 schema、敏感内容拒绝、16 个能力形态、单次记忆、来源读取上限、guard node 可解析、训练集 exact/normalized/Jaccard 隔离，以及全部真实行为守卫。更新 catalogue 与固定 hash 必须由 owner 审核。
 
+## Chat attachment targeted retrieval v1
+
+`attachment_targeted_retrieval_cases_v1.jsonl` is a separate, synthetic and
+owner-reviewed acceptance catalogue for long temporary chat attachments. It is
+not a frozen V1/V2 catalogue and must never be merged into a frozen file or a
+training set. It covers exact clause/page/table/heading retrieval, keyword and
+semantic retrieval, multi-file tie ordering, no-hit refusal, and full-text /
+composite / ambiguous routing back to the existing all-chunk profile.
+
+Run the deterministic gate with:
+
+```powershell
+pytest tests/evaluation/test_attachment_targeted_retrieval_v1.py -q
+```
+
+The gate verifies explicit-locator Recall@8 at 100%, heading/keyword at 95%,
+semantic paraphrase at 90%, real no-fallback guard bindings, and training/eval
+isolation at exact, normalized and literal-Jaccard (0.8) boundaries. Runtime
+cutover still requires the full attachment, API/SSE, frozen-evaluation and
+rollback gates described in the targeted-retrieval implementation plan.
+
 ## Knowledge Base Release/Snapshot v1 冻结门禁
 
 `knowledge_base_release_snapshot_acceptance_v1.jsonl` 冻结 12 个离线合同场景，

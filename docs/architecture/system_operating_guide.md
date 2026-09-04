@@ -59,14 +59,18 @@ and reason-only corrections do not increment the revision.  See
 [`Resource Authorization API V2`](../api/resource_authorization_v2.md).
 
 `FF_V2_KNOWLEDGE_BASE_READ_VIEW=true` additionally enables a bounded
-current-user UI projection at `GET /api/knowledge-bases/accessible`. This does
-not cut ordinary chat from V1/shadow to V2 authorization and does not modify
-ScopeGrant. It only intersects formal read/query capabilities, the current V2
-QUERY Grant candidate, and a valid ready Active Release so a read-only user can
-see which published knowledge spaces are available. Empty grants return an
-honest empty catalog; authorization or lineage integrity failures fail closed.
-The response excludes owner/shared compatibility fields, candidates, tasks,
-paths, and management controls. See
+current-user UI projection at `GET /api/knowledge-bases/accessible`. For an
+ordinary user it intersects formal read/query capabilities, the selected
+runtime authorization truth, and a valid ready Active Release so the user sees
+only queryable published knowledge spaces. With
+`FF_V2_PLATFORM_MANAGER_ALL_PUBLISHED_KB_READ=true`, an active actor that also
+has `system.platform.manage` sees every valid published Release in this
+**read-only catalog only**; the response marks it with
+`catalog_visibility=platform_manager`. This does not modify chat retrieval,
+ScopeGrant, row/field policy, or ordinary resource authorization. Empty grants
+return an honest empty catalog; authorization or lineage integrity failures
+fail closed. The response excludes owner/shared compatibility fields,
+candidates, tasks, paths, and management controls. See
 [`Readable Knowledge Base Catalog v1`](../api/readable_knowledge_base_catalog_v1.md).
 
 ## 0. 当前运行真值
@@ -198,7 +202,9 @@ Release 模式关闭后的即时 raw/vector/TableFact 摄入状态为 `LEGACY_CO
 8. `DocumentRagPrimaryRuntime` 把同一次结果收口为 Execution、Evidence、Verified Analysis 和 Answer View，不进行第二次隐藏检索。
 9. Citation 从同一 Evidence/Citation Catalog 投影，前端不重建引用。
 
-普通常识或闲聊走 `general_conversation -> direct_answer_no_tools`，只调用回答 Generator，不进入知识检索、数据库或业务工具。状态：`CURRENT_PRIMARY`。
+普通常识或闲聊走 `general_conversation -> direct_answer_no_tools`，只调用回答 Generator，不进入知识检索、数据库或业务工具。这里的“no tools”只描述当前请求的执行策略，不代表系统缺少知识库、受治理业务数据或当前会话附件能力；助手不得把本轮未调用表述为全局无法调用。状态：`CURRENT_PRIMARY`。
+
+当专用语义理解 Provider 超时、连接失败、返回空响应/非法 JSON，或候选低于受理置信度且没有安全的确定性 Goal 兜底时，Query Routing 返回可重试的 `SEMANTIC_UNDERSTANDING_UNAVAILABLE` 拒绝。Delivery 对用户显示“语义理解服务暂时不可用，请稍后重试”，不创建 Pending 澄清状态，也不得把系统故障描述为用户任务不明确。该请求在路由阶段终止，不进入授权、检索或执行。
 
 当前 Eligible 集为空，所以知识问答会在生成前得到安全的无候选结果；这不是前端选库问题，而是 Grant 与 Active Release 没有形成可运行交集。
 
@@ -233,7 +239,32 @@ admin、analyst、viewer 的普通聊天都经过同一规则。管理员身份�
 - 普通用户页面没有知识库选择器，也没有 scoped/all-authorized 手工范围选择。
 - Snapshot 前、检索前、Evidence ingress 和 Delivery/Citation 前重验授权与 lineage；撤权、会话撤销、emergency 或错绑均 fail closed。
 
-### 1.4 DB 与业务分析
+### 1.4 会话附件持久化与用户入口
+
+状态：`CURRENT_PRIMARY`（受 `FF_V2_CHAT_ATTACHMENTS_V1` 保护）。
+
+附件原文件、提取文本、分析清单和安全元数据保存在私有
+`data/chat_attachments/<attachment_ref>/` 目录，因此 API 服务重启不会清空附件。
+智能对话页的“会话附件”抽屉只调用 actor/session 双重校验后的列表、原文件读取和删除接口，
+不读取提取文本，也不把附件解释为知识库文档。切换会话会重新读取该会话列表；上传和删除后
+数量即时刷新。删除 owned session 后同步删除该 actor/session 的附件目录；跨账号、跨会话和
+不存在的引用统一不可见。
+
+当前生命周期文案为“随会话保留”。自动 TTL 仍未配置，因为保留天数属于 Owner 决策；未来
+引入 TTL 时必须保持相同授权边界、审计和回滚语义。
+
+长文本附件的五层基础链已经具备独立的范围授权、全清单 Execution、Evidence 闭包、
+exact-excerpt Analysis、`temporary_attachment` Citation 和确定性 Delivery seam。附件 Citation
+只进入受治理的 `AnswerViewModelV1.citations`，使用既有 `file_id` 承载附件引用；旧
+`CitationsEvent` 形状与知识库引用语义不变，附件预览也不写入长期 Citation catalog。
+
+当前状态仍是“内部语义 Analysis/Delivery 已实现、生产聊天未切换”。语义候选会覆盖全部
+受治理片段，并由独立 verifier 按 Claim 引用的 Evidence 逐项验证；未通过的候选不会进入
+Delivery。因此即使本地 `FF_V2_CHAT_ATTACHMENT_FULL_TEXT_ANALYSIS_V1=true`，GoalRouting/chat
+入口仍未绑定这条新链。在线请求继续走原 20,000 字/文件、48,000 字/请求的稳定兼容路径。
+下一阶段只做单主链 facade/chat/SSE 切换、非流式行为定案和 flag-off 回滚验收。
+
+### 1.5 DB 与业务分析
 
 #### 精确 DB 查询
 
@@ -266,7 +297,7 @@ DataProfile / SourceBinding / DQ Gate 闭包访问只读 Oracle。SQLite validat
 - Container 已构造通用 `PlanExecutor`、Evidence assembler、sufficiency judge、verified snapshot builder 和 delivery planner；LF 指标与固定销售月报已使用该五层闭环，其他通用 business/db/hybrid 分支仍为 `CONTROL_PLANE_ONLY`。
 - 当前五层权威边界是 `Query Routing -> Execution -> Evidence -> Analysis -> Delivery`；Delivery 是独立第五层，只消费已验证 Analysis 输出和 Evidence 拥有的 Citation 身份，不是可绕过 Evidence 的数据访问层。
 
-### 1.5 报表与 Delivery
+### 1.6 报表与 Delivery
 
 独立 `/api/reports` 状态为 `CURRENT_PRIMARY`：生成 job、读取 snapshot、预览、HTML 预览、导出状态、下载和列表均已接线。Report Store 按 `schema_version` 分派旧 Snapshot 与
 `ReportSnapshotV3`，旧记录继续按原格式读取。
@@ -286,7 +317,7 @@ DataProfile / SourceBinding / DQ Gate 闭包访问只读 Oracle。SQLite validat
 | BusinessService 的 `report_generation` | `NOT_IMPLEMENTED` | 明确返回 capability not ready |
 | 通用 AgentRun Delivery planner | `CONTROL_PLANE_ONLY` | 已装配，未成为普通 business/db/hybrid 主链 |
 
-### 1.6 人员账号生命周期
+### 1.7 人员账号生命周期
 
 状态：`CURRENT_PRIMARY`，属于不可绕过的身份控制面，不使用 Feature Flag。
 
@@ -312,6 +343,20 @@ Capability Catalog 仍由代码权威定义，数据库只保存角色到已注�
 这套控制属于不可绕过的身份/授权控制面，因此和账号生命周期一样不设可关闭的 Feature Flag。`authorization_state` 独立维护 effective-access revision；只有角色 Capability、角色启停、assignment 新增/撤销/有效期变化，以及会改变访问结果的账号生命周期变化才递增。`users.role` 仅保留为旧客户端的确定性兼容投影，多角色真值不得从该字段反推。成员关系/Resource Grant/ScopeGrant revision 仍属于后续批次，详见 [`RBAC Role Model v1`](rbac_role_model_v1.md)、[`Authorization Model v1`](authorization_model_v1.md) 与 [`Authorization API v1`](../api/authorization_api_v1.md)。
 
 测试隔离沿用仓库 autouse fixture：`APP_ENV=test`、`PERSISTENCE_BACKEND=memory`、`DATABASE_URL=sqlite:///:memory:`。浏览器演示污染来源已改为每阶段稳定账号 `showcase_<target>`；准备和收尾必须提供独立 operator，全部调用正式身份服务。历史账号不会自动归档或删除；受控工具 `scripts/maintenance/archive_accounts.py` 默认 dry-run，只支持显式筛选后的归档，不提供批量 purge。完整接口与 blocker 见 [`User Account Lifecycle v1`](../api/user_account_lifecycle_v1.md)。
+
+### 1.8 知识库运行健康控制台
+
+状态：`CURRENT_PRIMARY`，由 `FF_V2_UI` 与 `FF_V2_KB_RUNTIME_CONSOLE` 共同控制。
+
+`GET /api/admin/knowledge-bases/runtime` 从注册表、摄取任务、受管向量集合和索引版本生成
+一个后端权威只读快照。交互式页面必须通过 Session 持有 `system.runtime.read`；
+`knowledge.kb.read` 只负责当前账号获授权知识库的工作区视图，不能进入系统运行控制台。
+部署 API key 仍保留兼容入口，但进入与 Session 相同的 Capability 校验，不能形成第二套授权语义。
+
+前端只把后端原始 health 收敛为“可检索、处理中、部分可检索、待处理”四个显示组，
+不重算 `retrievable` 或健康真值。Chunk、集合、模型和存储字段默认放在“技术详情”；
+权限不足、服务错误和空数据分别展示。`knowledge.kb.manage` 只控制新建和导入按钮。
+详细契约见 [`KnowledgeBaseRuntimeSnapshot v1`](../api/knowledge_base_runtime_snapshot_v1.md)。
 
 ---
 
@@ -378,7 +423,7 @@ Capability Catalog 仍由代码权威定义，数据库只保存角色到已注�
 |---|---:|---:|---:|---|
 | `CHAT_API`, `CHAT_ATTACHMENTS_V1`, `UI` | true | true | false | `CURRENT_PRIMARY` |
 | `QUERY_ENVELOPE_V1`, `QUERY_UNDERSTANDING_BRAIN_V1`, `GOAL_ROUTING_V1`, `AUTHORIZED_SCOPE_GRANT`, `PENDING_ROUTE_STATE`, `ROUTE_PLAN_V1`, `UNIFIED_CHAT_INGRESS_V1` | true | true | false | 顶层路由 `CURRENT_PRIMARY` |
-| `CONTEXT`, `SHARED_CONTEXT_TOOL`, `CONVERSATION_MEMORY_ACTIONS`, `SERVER_SESSION_MEMORY`, `CONTEXT_BUDGET_ASSEMBLY` | true | true | false | 当前开启；server memory mode=`shadow` |
+| `CONTEXT`, `SHARED_CONTEXT_TOOL`, `CONVERSATION_MEMORY_ACTIONS`, `SERVER_SESSION_MEMORY`, `CONTEXT_BUDGET_ASSEMBLY` | true | true | false | 当前开启；server memory mode=`primary`，服务端是会话单写与历史唯一真值；回滚为 `shadow` |
 | `DYNAMIC_KB_SCOPE_CATALOG`, `AUTHORIZED_RESOURCE_ROUTING`, `KNOWLEDGE_BASE_RELEASE_PIPELINE`, `KNOWLEDGE_BASE_SNAPSHOT_PINNING`, `DOCUMENT_RAG_PRIMARY_V1` | true | true | false | 知识主链 `CURRENT_PRIMARY` |
 | `KNOWLEDGE_BASE_SEMANTIC_ROUTING_V1` | **false** | **true** | false | `IMPLEMENTED_DISABLED`；镜像冲突 |
 | `TABLE_FACTS`, `IDENTIFIER_HYBRID_RETRIEVAL`, `MARKDOWN_STRUCTURAL_INGESTION`, `ENHANCED_XLSX_NORMALIZATION`, `PDF_LAYOUT_NOISE_FILTER`, `GLM_OCR_INGESTION` | true | true | false | 当前摄入/检索开启 |
@@ -651,11 +696,208 @@ RuntimeLineage、AgentRunState、QuerySpec、ExecutionInput、Evidence 版本、
 enforce 的人工切换、验收和回滚步骤见
 [`resource_authorization_v2_cutover.md`](../runbooks/resource_authorization_v2_cutover.md)。
 
+## E. Chat attachment full-text analysis
+
+Status: `CURRENT_PRIMARY / CHAT_CUTOVER_COMPLETE` when
+`FF_V2_CHAT_ATTACHMENT_FULL_TEXT_ANALYSIS_V1=true`.
+
+Uploads now persist a private `attachment-analysis-manifest.v1` beside the
+compatibility `content.txt`. The manifest is derived from the parser's blocks and
+tables, capped by the existing 200,000-character storage limit, and preserves
+page, heading, sheet, table, row, source-span, and character-range locators.
+`attachment-structural-chunker.v1` deterministically produces token-bounded chunks
+with stable hashes and order. Parser/version, manifest hash, chunker/version,
+target-token budget, segment ID, locator, ordinal, and chunk hash remain bound in
+the Execution output. Ownership-mismatched reads still look identical to missing
+data, and neither manifest text nor chunk text is exposed by upload DTOs.
+
+The control-plane path now includes the semantic attachment Goal, actor/session
+dynamic ScopeGrant, `AttachmentFullTextExecutionRequestV1`, and a deterministic
+single-node compiler. The compiler recomputes the RoutePlan hash, re-resolves the
+owned manifest set, binds exact attachment refs to the existing
+`bind_execution_plan` boundary, and fixes budgets at one call, one parallel node,
+and 60 seconds. The same PlanExecutor owns invocation, timeout, cancellation, and
+result sealing; no attachment-specific scheduler exists.
+
+The Execution result now enters the ordinary Evidence chain as one atomic item
+per processed chunk. Manifest/parser/chunker hashes and safe locators remain in
+the Evidence-owned content; incomplete, failed, timed-out, unprocessed, or
+truncated manifests carry explicit limitations. Uploaded-content freshness is
+`not_applicable`, and multi-attachment scope must close exactly.
+
+The Analysis seam reuses the ordinary Evidence handoff, claim verifier,
+verified Snapshot, and output adapter. Its
+`AttachmentFullTextVerifiedAnalysisV1` artifact contains only closed artifact
+refs and verified output—not attachment-store access. The attachment-only
+semantic strategy processes every governed chunk in bounded proposal groups,
+then a separate verifier checks each semantic Claim against all Evidence cited
+by that Claim in one bounded prompt. Oversized or unsupported verification is a
+typed refusal. Bounded exact-excerpt sentinels keep the Snapshot closed over the
+full Evidence bundle; Delivery hides these internal sentinels and shows only
+verified overview/findings/actions with their supporting citations.
+
+This is not a second answer path. With the flag enabled, production GoalRouting
+receives the private resolver and emits only the attachment Goal. The primary
+facade runs the single `Execution -> Evidence -> Analysis -> Delivery` chain
+after the exact RoutePlan/ScopeGrant; the API does not construct the bounded
+preview or call legacy ingress for that request. The current SSE vocabulary
+remains unchanged: Delivery's `AnswerView` carries attachment citations while a
+deterministic Delivery-owned compatibility projection supports non-stream and
+older answer consumers. Any primary failure is terminal and cannot fall back to
+preview text. With the flag disabled, the original 20,000-character-per-file and
+48,000-character-per-request preview path remains unchanged for new requests.
+
+The generic typed Execution binding is used because it already closes
+`attachment_refs`, capability/source scope, RoutePlan hash, and ScopeGrant hash.
+The separately named `ExecutionScopeBindingV2` remains analytics-specific and is
+not supplied with fabricated QuerySpec, DataProfile, or row/field policy artifacts.
+
+Feature switch: `FF_V2_CHAT_ATTACHMENT_FULL_TEXT_ANALYSIS_V1`; local `.env` is
+`true`, safe example configuration is `false`. Configuration changes require an
+API restart. Setting the switch to `false` removes compiler/tool construction and
+keeps the bounded compatibility path; it never bypasses ownership or ScopeGrant.
+
 ### E.1 Batch 5.1 cutover hold
 
-2026-08-26 的真实授权审计确认当前仍为 `shadow`，并决定
-`ORGANIZATION: UNRESOLVED`。单一 V1 Organization QUERY Grant 使四名 ACTIVE
-用户获得 `pdf`，但没有可验证的 Organization 实体或成员归属来源，不能安全
-纳入 V2，也不能仅凭代码推断为 legacy-only。故本轮未修改真实 Grant、
-Membership、用户或 V2 公式，且结论为 `NOT_READY_FOR_ENFORCE`。任何后续
-人工切换都必须先完成业务语义决策、绿色全量回归与重启后的 shadow 运行证据。
+2026-09-03 的真实授权审计确认当前仍必须为 `shadow`，并决定
+`NOT_READY_FOR_ENFORCE`。授权修订 27 中，`organization-default` 的 QUERY
+Grant 让 V1 向三名 ACTIVE 用户提供 `policy-v2`；另有三个 Department Grant
+指向 `PP`、`pdf`、`xlsx`，但所有正式 Membership 均为
+`access_enabled=false`。精确 V1/V2 对比为六项 `LEGACY_ONLY`、零项 V2。
+当前缺少可验证的 Organization 成员来源，也没有“哪些 Membership 承载数据
+访问”的业务决定；直接 enforce 会清空三名用户的现有知识库范围。本轮不通过
+改 Grant、Membership 或用户来伪造绿色结果。人工必须先确认组织与部门归属，
+再通过受治理操作落地并将 V1/V2 未解释差异清零。
+
+### E.1 Chat attachment targeted retrieval
+
+Status: `IMPLEMENTED / DEFAULT_OFF / ROLLOUT_PENDING` when
+`FF_V2_CHAT_ATTACHMENT_TARGETED_RETRIEVAL_V1=true` and the existing full-text
+attachment primary remains enabled.
+
+This is an additive profile for a bounded, specific attachment question—not a
+replacement for full-document analysis. Query Routing selects
+`knowledge.attachment_targeted_question` only for an explicit clause, page,
+table row, heading, or bounded topic. Full-document, composite, and ambiguous
+requests retain `knowledge.attachment_full_text_analysis`. A validated Goal is
+then sent to the neutral attachment-primary dispatcher exactly once; Chat only
+projects the resulting Delivery view and cannot inspect attachment contents,
+retrieve chunks, or choose another profile.
+
+The targeted Execution capability builds or reuses a private, actor/session
+owned `retrieval_index.json` for each exact attachment. The index is bound to
+the manifest/chunk-manifest hash, chunker and embedding fingerprint and stores
+only derived vectors, chunk identities and hashes. A request creates a
+non-persisted ordered universe over those exact attachment indices. Ranking is
+deterministic: protected exact locator hit, lexical and semantic rankings, RRF
+fusion, one same-file neighbour on each side, stable tie-break, and a 12,000
+estimated-token cap. A stale, corrupt, foreign, expired or fingerprint-mismatched
+index is rebuilt or refused; it is never reused.
+
+Targeted Evidence is a distinct retrieved-hit contract and proves only its
+actual cited subset, never whole-document coverage. Analysis accepts only that
+Evidence and verifies each claim. Delivery reuses the existing AnswerView and
+CitationItem surfaces, always displays “仅覆盖与问题相关的召回片段，不代表全文审查”, and
+keeps attachment citations out of the frozen legacy CitationsEvent. No hit, low
+confidence, provider failure, timeout, tampering, missing profile, or a
+targeted plan resumed after rollback produces a terminal typed refusal; no path
+falls back to full-text, preview, legacy execution, old RAG, or KB retrieval.
+
+Turning off only the targeted flag before routing returns all attachment
+requests to the current full-text primary. Setting targeted on while full-text
+is off is a startup refusal. The root `.env` stays false until the synthetic
+targeted evaluation, full-text regression, API/SSE privacy checks and manual
+DOCX/XLSX/PDF cited-answer review are accepted; every configuration change
+requires an API restart.
+
+## Appendix F: Enterprise Skill P3 internal runtime and Resolver Shadow
+
+Status: `DEFAULT-OFF / FIXED SINGLE-RESOURCE E0 CHAT VALIDATION ONLY`.
+
+The only P3 execution path is:
+
+```text
+fixed Skill pin + authorized snapshot
+  -> FixedE0SkillPlanCompiler
+  -> versioned and scope-bound ExecutionPlan
+  -> CurrentOrchestrationRuntime
+  -> PlanValidator
+  -> the single PlanExecutor
+  -> sealed ExecutionResultBatch
+  -> Evidence ingress/admission/sufficiency
+  -> verified Analysis
+  -> Delivery with Evidence-owned citation identity
+  -> existing Chat AnswerView + Citation SSE projection
+```
+
+The existing intelligent-chat cockpit is the only P3 exposure. It does not add
+a page or a second SSE protocol: the existing five-layer trace, answer and
+citation panel display the Delivery result, with the marker `固定知识问答 · E0
+只读`. Entry requires exactly one `knowledge.question_answer` goal and exactly
+one server-authorized source binding / knowledge base. A multi-resource request
+is not silently selected or expanded. The adapter has no Tool or executor
+handle; only the sealed P2 plan reaches the existing `PlanExecutor`.
+
+The positive P3 contract test uses this real runtime/executor composition and
+one registered read-only `knowledge_search` tool. It does not use a successful
+fake runtime. Rejected authorization, stale plan revision, or invalid binding
+ends before Tool invocation. Evidence insufficiency is terminal in P3: there is
+no delta, amendment, second execution batch, hidden retry, or second DAG.
+
+`SkillResolverShadowV1` is independent of that Primary path. It may receive an
+already-produced safe `SkillSelectionCandidateV1`, apply the same deterministic
+server validator, and append a frozen hash-sealed audit record. It does not call
+a model, Tool, SQL, knowledge base, filesystem, or network; it does not compile
+or execute a plan and cannot change routing or the five-layer result. Audit sink
+failure is contained.
+
+Feature switches:
+
+- `FF_V2_SKILL_RESOLVER_SHADOW_V1`: local verification `false`, safe example
+  `false`; the passive observer is not part of Primary execution. Enabling it
+  only restores a hash-sealed audit record and cannot change routing or Tool execution.
+- `FF_V2_SKILL_FIXED_E0_COMPILATION_V1`: local verification `true`, safe
+  example `false`; disabling refuses before plan construction.
+- `FF_V2_SKILL_FIXED_E0_PRIMARY_V1`: local verification `true`, safe example
+  `false`; disabling prevents internal P3 Primary construction.
+- `FF_V2_SKILL_FIXED_E0_CHAT_PRIMARY_V1`: local verification `true`, safe
+  example `false`; disabling leaves the previous document-chat route and SSE
+  contract unchanged.
+- `FF_V2_TASK_PROGRESS_VIEW_V1`: local verification `true`, safe example
+  `false`; disabling prevents the read-only projection.
+
+All changes require an API restart. None of these flags can bypass RBAC,
+ScopeGrant, PlanValidator, PlanExecutor, Evidence, Analysis, Delivery, or
+citation governance. The current checkpoint does not implement
+`PlanAmendment`, connect chat/SSE, add persistence, or authorize P3.5.
+
+## Appendix G: P4-A1 governed Effect foundation
+
+Status: `IMPLEMENTED / FOCUSED_GATE_GREEN / REPOSITORY_GATE_GREEN / NO EFFECT TRAFFIC`.
+
+P4-A1 adds only immutable Execution-layer contracts and a pure admission
+decision. A future effect candidate must bind the exact RequestRef, PlanRef
+(including ExecutionPlan revision/hash), ScopeGrantRef, RuntimeLineageRef,
+server-published operation ref, logical target snapshot, parameter hash,
+idempotency key and expiry. E1 is restricted to the requesting actor's own
+logical target; E2 additionally requires one exact, unexpired, one-shot approval
+receipt. E3 remains unrepresentable and prohibited.
+
+The current code does not call this validator from chat, a route, a Skill
+compiler or PlanExecutor. It has no database, Tool, provider, filesystem,
+network, Outbox, Inbox, retry, compensation or reconciliation dependency. Its
+`admitted` result is an inert contract decision and cannot cause a write.
+Existing E0 behavior and feature switches are unchanged, so P4-A1 needs no
+runtime feature flag. Any later construction boundary must add a complete
+default-off `FF_V2_*` switch and disabled rollback tests.
+
+`P4-A2` (durable atomic storage and Outbox/Inbox) now has a design proposal but
+no DTO, migration, Store or runtime implementation. The proposal keeps one
+short acceptance transaction and treats its Outbox as a non-executable durable
+fact; it adds no worker, scheduler or retryer. `P4-A3`
+(compensation/reconciliation/audit) and `P4-B` (one Owner-approved business
+effect) are not implemented. Business Todo semantics remain deferred. P3.5 is
+still independently deferred and no PlanAmendment exists.
+
+P4-A2 proposal:
+`docs/decisions/2026-09-03-governed-effect-durable-store-p4-a2-proposed-v1.md`.

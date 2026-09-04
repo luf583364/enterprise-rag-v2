@@ -53,6 +53,8 @@ class SemanticVerificationDecisionV1(ContractModel):
     def _semantic_refs_are_unique(self) -> "SemanticVerificationDecisionV1":
         if len(self.evidence_ids) != len(set(self.evidence_ids)):
             raise ValueError("Semantic verification Evidence IDs must be unique")
+        if self.outcome == "supported" and not self.evidence_ids:
+            raise ValueError("supported semantic verification requires Evidence")
         return self
 
 

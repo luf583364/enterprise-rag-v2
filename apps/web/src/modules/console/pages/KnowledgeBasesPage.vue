@@ -4,6 +4,7 @@ import { useRouter } from "vue-router";
 
 import ConsoleIcon from "@/modules/console/components/ConsoleIcon.vue";
 import ConsolePageHeader from "@/modules/console/components/ConsolePageHeader.vue";
+import ConsoleRefreshButton from "@/modules/console/components/ConsoleRefreshButton.vue";
 import StatusBadge from "@/modules/console/components/StatusBadge.vue";
 import { getKnowledgeBaseRuntime, isConsoleApiError } from "@/modules/console/api";
 import type {
@@ -13,9 +14,11 @@ import type {
   KnowledgeBaseRuntimeSnapshot,
   PageState,
 } from "@/modules/console/api/types";
+import { useAuthStore } from "@/stores/auth";
 import { formatDateTime24 } from "@/utils/dateTime";
 
 const router = useRouter();
+const authStore = useAuthStore();
 const pageState = ref<PageState>("loading");
 const errorMessage = ref("");
 const snapshot = ref<KnowledgeBaseRuntimeSnapshot | null>(null);
@@ -29,18 +32,19 @@ const knowledgeBasePageSize = ref(10);
 const documentPage = ref(1);
 const documentPageSize = ref(10);
 const activeTab = ref("文档列表");
-const tabs = ["文档列表", "索引版本", "检索测试", "变更记录"];
+const tabs = ["文档列表", "索引版本"];
+const canManageKnowledge = computed(() => authStore.hasCapability("knowledge.kb.manage"));
 
 const knowledgeBases = computed(() => snapshot.value?.knowledgeBases ?? []);
-const selected = computed<KnowledgeBaseRuntimeItem | null>(() =>
-  knowledgeBases.value.find((kb) => kb.kbId === selectedId.value) ?? knowledgeBases.value[0] ?? null,
-);
 const filteredKnowledgeBases = computed(() =>
   knowledgeBases.value.filter((kb) => {
     const matchesText = !search.value || kb.name.includes(search.value) || kb.kbId.includes(search.value);
-    const matchesStatus = statusFilter.value === "all" || kb.health === statusFilter.value;
+    const matchesStatus = statusFilter.value === "all" || runtimeHealthGroup(kb.health) === statusFilter.value;
     return matchesText && matchesStatus;
   }),
+);
+const selected = computed<KnowledgeBaseRuntimeItem | null>(() =>
+  knowledgeBases.value.find((kb) => kb.kbId === selectedId.value) ?? knowledgeBases.value[0] ?? null,
 );
 const knowledgeBasePageCount = computed(() => pageCount(filteredKnowledgeBases.value.length, knowledgeBasePageSize.value));
 const pagedKnowledgeBases = computed(() => paginate(filteredKnowledgeBases.value, knowledgeBasePage.value, knowledgeBasePageSize.value));
@@ -57,15 +61,15 @@ const kpis = computed(() => {
   const values = snapshot.value?.kpis;
   return [
     { icon: "book", tone: "blue", label: "知识库总数", value: values?.totalKnowledgeBases ?? 0, sub: "后端注册表" },
-    { icon: "gauge", tone: "success", label: "正常运行", value: values?.healthyKnowledgeBases ?? 0, sub: "活动索引可用" },
+    { icon: "gauge", tone: "success", label: "具备检索能力", value: values?.healthyKnowledgeBases ?? 0, sub: "至少部分可检索" },
     { icon: "user", tone: "info", label: "索引中", value: values?.indexingKnowledgeBases ?? 0, sub: "任务实时状态" },
     { icon: "file", tone: "danger", label: "需处理文档", value: values?.attentionDocuments ?? 0, sub: "失败、缺失或仅暂存" },
   ];
 });
 const activeCoverage = computed(() => {
-  if (!selected.value?.readyFileCount) return 0;
-  const activeReady = selected.value.documents.filter((doc) => doc.status === "ready" && doc.activeChunkCount > 0).length;
-  return Math.round((activeReady / selected.value.readyFileCount) * 1000) / 10;
+  if (!selected.value?.fileCount) return 0;
+  const retrievable = selected.value.documents.filter((doc) => doc.retrievable).length;
+  return Math.round((retrievable / selected.value.fileCount) * 1000) / 10;
 });
 const activeIndex = computed(() => selected.value?.indexes.find((index) => index.status === "active") ?? null);
 
@@ -86,25 +90,22 @@ async function loadRuntime(): Promise<void> {
 }
 
 function healthLabel(status: KnowledgeBaseRuntimeHealth): string {
-  return {
-    ready: "可检索",
-    partial_ready: "部分可检索",
-    indexing: "处理中",
-    staging_only: "待激活索引",
-    no_vectors: "无向量",
-    index_unavailable: "索引不可用",
-    stale: "待更新",
-    needs_attention: "待处理",
-    empty: "空库",
-    healthy: "可检索",
-    degraded: "待处理",
-  }[status];
+  return runtimeHealthGroup(status);
+}
+
+function runtimeHealthGroup(
+  status: KnowledgeBaseRuntimeHealth,
+): "可检索" | "处理中" | "部分可检索" | "待处理" {
+  if (["ready", "healthy"].includes(status)) return "可检索";
+  if (status === "indexing") return "处理中";
+  if (["partial_ready", "stale"].includes(status)) return "部分可检索";
+  return "待处理";
 }
 
 function healthTone(status: KnowledgeBaseRuntimeHealth): "success" | "info" | "warning" | "danger" | "neutral" {
-  if (["ready", "stale", "healthy"].includes(status)) return "success";
+  if (["ready", "healthy"].includes(status)) return "success";
   if (status === "indexing") return "info";
-  if (["partial_ready", "staging_only", "needs_attention", "degraded"].includes(status)) return "warning";
+  if (["partial_ready", "stale", "staging_only", "needs_attention", "degraded", "empty"].includes(status)) return "warning";
   if (["no_vectors", "index_unavailable"].includes(status)) return "danger";
   return "neutral";
 }
@@ -124,7 +125,7 @@ function stateLabel(state: KnowledgeBaseDocumentState): string {
 function stateTone(state: KnowledgeBaseDocumentState): "success" | "info" | "warning" | "danger" | "neutral" {
   if (state === "active") return "success";
   if (state === "processing") return "info";
-  if (state === "failed") return "danger";
+  if (["failed", "index_unavailable"].includes(state)) return "danger";
   if (["staged_only", "missing"].includes(state)) return "warning";
   return "neutral";
 }
@@ -172,6 +173,11 @@ function selectKnowledgeBase(kbId: string): void {
 watch([search, statusFilter, knowledgeBasePageSize], () => {
   knowledgeBasePage.value = 1;
 });
+watch(filteredKnowledgeBases, (items) => {
+  if (items.length && !items.some((kb) => kb.kbId === selectedId.value)) {
+    selectKnowledgeBase(items[0].kbId);
+  }
+});
 watch([documentSearch, documentStateFilter, documentPageSize], () => {
   documentPage.value = 1;
 });
@@ -187,23 +193,29 @@ onMounted(loadRuntime);
 
 <template>
   <div>
-    <ConsolePageHeader crumb="工作台" title="知识库">
+    <ConsolePageHeader crumb="系统治理 / 数据与知识" title="知识库运行健康">
       <template #actions>
-        <button type="button" class="primary" @click="goToKnowledgeManagement"><ConsoleIcon name="book" :size="15" /> 新建知识库</button>
-        <button type="button" class="ghost" @click="goToKnowledgeManagement"><ConsoleIcon name="upload" :size="15" /> 导入文档</button>
-        <button type="button" class="ghost" :disabled="pageState === 'loading'" @click="loadRuntime"><ConsoleIcon name="gauge" :size="15" /> 刷新运行态</button>
+        <button v-if="canManageKnowledge" type="button" class="primary" @click="goToKnowledgeManagement"><ConsoleIcon name="book" :size="15" /> 新建知识库</button>
+        <button v-if="canManageKnowledge" type="button" class="ghost" @click="goToKnowledgeManagement"><ConsoleIcon name="upload" :size="15" /> 导入文档</button>
+        <ConsoleRefreshButton v-if="pageState !== 'permission-denied'" :loading="pageState === 'loading'" @refresh="loadRuntime" />
       </template>
     </ConsolePageHeader>
 
-    <section v-if="pageState === 'loading'" class="state-panel">正在从后端读取知识库运行态...</section>
-    <section v-else-if="pageState === 'permission-denied' || pageState === 'error'" class="state-panel error-state">
-      <strong>知识库运行态不可用</strong>
+    <section v-if="pageState === 'loading'" class="state-panel" role="status" aria-live="polite">正在读取知识库运行健康...</section>
+    <section v-else-if="pageState === 'permission-denied'" class="state-panel permission-state" role="alert">
+      <strong>无权查看知识库运行健康</strong>
+      <span>此页面包含系统运行与索引信息，需要“查看运行控制台”权限。</span>
+      <button type="button" class="ghost" @click="goToKnowledgeManagement">返回知识库</button>
+    </section>
+    <section v-else-if="pageState === 'error'" class="state-panel error-state" role="alert">
+      <strong>知识库运行健康加载失败</strong>
       <span>{{ errorMessage }}</span>
-      <button type="button" class="ghost" @click="loadRuntime">重新加载</button>
+      <button type="button" class="ghost" @click="loadRuntime">重试</button>
     </section>
     <section v-else-if="pageState === 'empty'" class="state-panel">
-      <strong>后端注册表中暂无知识库</strong>
-      <span>当前页面没有使用任何演示数据。</span>
+      <strong>暂无知识库运行记录</strong>
+      <span>创建知识库并导入文档后，这里会展示真实的检索可用情况。</span>
+      <button v-if="canManageKnowledge" type="button" class="primary" @click="goToKnowledgeManagement">新建知识库</button>
     </section>
 
     <template v-else-if="snapshot && selected">
@@ -222,35 +234,30 @@ onMounted(loadRuntime);
         <section class="panel list-panel">
           <div class="panel-title"><h3>知识库列表</h3></div>
           <div class="list-filters">
-            <div class="search"><ConsoleIcon name="search" :size="15" /><input v-model="search" placeholder="搜索名称或真实 ID..."></div>
+            <div class="search"><ConsoleIcon name="search" :size="15" /><input v-model="search" aria-label="搜索知识库" placeholder="搜索名称或 ID..."></div>
             <AppSelect
               v-model="statusFilter"
               :options="[
                 { value: 'all', label: '全部状态' },
-                { value: 'ready', label: '可检索' },
-                { value: 'partial_ready', label: '部分可检索' },
-                { value: 'indexing', label: '处理中' },
-                { value: 'staging_only', label: '待激活索引' },
-                { value: 'no_vectors', label: '无向量' },
-                { value: 'index_unavailable', label: '索引不可用' },
-                { value: 'stale', label: '待更新' },
-                { value: 'needs_attention', label: '待处理' },
-                { value: 'empty', label: '空库' },
+                { value: '可检索', label: '可检索' },
+                { value: '处理中', label: '处理中' },
+                { value: '部分可检索', label: '部分可检索' },
+                { value: '待处理', label: '待处理' },
               ]"
               size="small"
               aria-label="知识库状态"
             />
           </div>
           <div class="kb-list">
-            <button v-for="kb in pagedKnowledgeBases" :key="kb.kbId" type="button" class="kb-card" :class="{ active: kb.kbId === selectedId }" @click="selectKnowledgeBase(kb.kbId)">
+            <button v-for="kb in pagedKnowledgeBases" :key="kb.kbId" type="button" class="kb-card" :class="{ active: kb.kbId === selectedId }" :aria-pressed="kb.kbId === selectedId" @click="selectKnowledgeBase(kb.kbId)">
               <div class="kb-card-head">
                 <ConsoleIcon name="book" :size="16" /><strong>{{ kb.name }}</strong>
                 <span class="kb-status" :class="healthTone(kb.health)">● {{ healthLabel(kb.health) }}</span>
               </div>
               <div class="kb-card-stats">
-                <div><span>文件数</span><b>{{ kb.fileCount }}</b></div>
-                <div><span>活动 Chunk</span><b>{{ kb.activeChunkCount.toLocaleString() }}</b></div>
-                <div><span>存储 Chunk</span><b>{{ kb.storedChunkCount.toLocaleString() }}</b></div>
+                <div><span>可用文档</span><b>{{ kb.documents.filter((doc) => doc.retrievable).length }} / {{ kb.fileCount }}</b></div>
+                <div><span>处理中</span><b>{{ kb.processingFileCount }}</b></div>
+                <div><span>需处理</span><b>{{ kb.attentionFileCount }}</b></div>
                 <div class="kb-tags"><span>更新时间</span><b>{{ formatTime(kb.updatedAt) }}</b></div>
               </div>
             </button>
@@ -275,7 +282,7 @@ onMounted(loadRuntime);
           </footer>
         </section>
 
-        <section class="panel detail-panel">
+        <section v-if="filteredKnowledgeBases.length" class="panel detail-panel">
           <div class="detail-head">
             <div class="detail-title"><h2>{{ selected.name }}</h2><StatusBadge :tone="healthTone(selected.health)">{{ healthLabel(selected.health) }}</StatusBadge></div>
             <span class="kb-id">知识库 ID: {{ selected.kbId }}</span>
@@ -283,7 +290,7 @@ onMounted(loadRuntime);
 
           <div class="detail-cols">
             <div class="detail-main">
-              <div class="field"><span class="fl">用途</span><p>未配置：当前知识库注册表没有用途字段，页面不会补造。</p></div>
+              <div class="field"><span class="fl">运行说明</span><p>{{ selected.healthNote }}</p></div>
               <div class="meta-grid">
                 <div>
                   <span>负责人</span>
@@ -291,42 +298,45 @@ onMounted(loadRuntime);
                     {{ selected.ownerDisplayName || "历史数据（未记录创建人）" }}
                   </b>
                 </div>
-                <div><span>活动可检索文件</span><b>{{ selected.documents.filter((doc) => doc.retrievable).length }}</b></div>
-                <div><span>健康状态</span><b>{{ selected.healthNote }}</b></div>
+                <div><span>可用文档 / 总数</span><b>{{ selected.documents.filter((doc) => doc.retrievable).length }} / {{ selected.fileCount }}</b></div>
+                <div><span>处理中</span><b>{{ selected.processingFileCount }}</b></div>
+                <div><span>需处理</span><b>{{ selected.attentionFileCount }}</b></div>
                 <div><span>创建时间</span><b>{{ formatTime(selected.createdAt) }}</b></div>
                 <div><span>更新时间</span><b>{{ formatTime(selected.updatedAt) }}</b></div>
               </div>
-              <div class="field"><span class="fl">标签</span><div class="tag-row"><span class="tag soft">未配置</span></div></div>
-              <div class="field"><span class="fl">描述</span><p>未配置：数据库当前没有知识库描述字段。</p></div>
-              <div class="config-grid">
-                <div><span>嵌入模型</span><b>{{ snapshot.embeddingModel || "未配置" }}</b></div>
-                <div><span>活动检索集合</span><b>{{ selected.activeCollection }}</b></div>
-                <div><span>索引版本</span><b>{{ activeIndex ? `v${activeIndex.version} · ${activeIndex.indexId}` : "Legacy（无活动版本记录）" }}</b></div>
-                <div><span>注册集合 / 暂存集合</span><b>{{ selected.registryCollection }} / {{ selected.stagingCollection }}</b></div>
-                <div><span>运行态数据源</span><b>{{ snapshot.persistenceBackend }}</b></div>
-                <div><span>快照时间</span><b>{{ formatTime(snapshot.generatedAt) }}</b></div>
-              </div>
+              <details class="technical-details">
+                <summary>技术详情</summary>
+                <div class="config-grid">
+                  <div><span>活动 Chunk</span><b>{{ selected.activeChunkCount.toLocaleString() }}</b></div>
+                  <div><span>物理存储 Chunk</span><b>{{ selected.storedChunkCount.toLocaleString() }}</b></div>
+                  <div><span>唯一 Chunk</span><b>{{ selected.uniqueChunkCount.toLocaleString() }}</b></div>
+                  <div><span>嵌入模型</span><b>{{ snapshot.embeddingModel || "未配置" }}</b></div>
+                  <div><span>活动检索集合</span><b>{{ selected.activeCollection }}</b></div>
+                  <div><span>索引版本</span><b>{{ activeIndex ? `v${activeIndex.version} · ${activeIndex.indexId}` : "Legacy（无活动版本记录）" }}</b></div>
+                  <div><span>注册集合 / 暂存集合</span><b>{{ selected.registryCollection }} / {{ selected.stagingCollection }}</b></div>
+                  <div><span>运行态数据源</span><b>{{ snapshot.persistenceBackend }}</b></div>
+                  <div><span>快照时间</span><b>{{ formatTime(snapshot.generatedAt) }}</b></div>
+                </div>
+              </details>
             </div>
 
             <aside class="health-card">
-              <div class="health-head"><span>活动索引覆盖</span><StatusBadge :tone="healthTone(selected.health)">{{ healthLabel(selected.health) }}</StatusBadge></div>
-              <div class="health-stat"><span>已完成文档中存在活动 Chunk 的比例</span><div class="health-value">{{ activeCoverage }}%</div></div>
+              <div class="health-head"><span>运行概况</span><StatusBadge :tone="healthTone(selected.health)">{{ healthLabel(selected.health) }}</StatusBadge></div>
+              <div class="health-stat"><span>可用文档覆盖率</span><div class="health-value">{{ activeCoverage }}%</div></div>
               <div class="health-facts">
-                <div><span>活动 Chunk</span><b>{{ selected.activeChunkCount.toLocaleString() }}</b></div>
-                <div><span>物理存储 Chunk</span><b>{{ selected.storedChunkCount.toLocaleString() }}</b></div>
-                <div><span>唯一 Chunk</span><b>{{ selected.uniqueChunkCount.toLocaleString() }}</b></div>
+                <div><span>可用文档</span><b>{{ selected.documents.filter((doc) => doc.retrievable).length }}</b></div>
+                <div><span>文档总数</span><b>{{ selected.fileCount }}</b></div>
                 <div><span>处理中</span><b>{{ selected.processingFileCount }}</b></div>
                 <div><span>需处理</span><b>{{ selected.attentionFileCount }}</b></div>
-                <div><span>文件总数</span><b>{{ selected.fileCount }}</b></div>
               </div>
             </aside>
           </div>
 
-          <div class="tabs"><button v-for="tab in tabs" :key="tab" type="button" :class="{ active: tab === activeTab }" @click="activeTab = tab">{{ tab }}</button></div>
+          <div class="tabs" role="tablist" aria-label="知识库运行详情"><button v-for="tab in tabs" :key="tab" type="button" role="tab" :aria-selected="tab === activeTab" :class="{ active: tab === activeTab }" @click="activeTab = tab">{{ tab }}</button></div>
 
           <template v-if="activeTab === '文档列表'">
             <div class="doc-filters">
-              <div class="search flex1"><ConsoleIcon name="search" :size="15" /><input v-model="documentSearch" placeholder="搜索文档名称或文件 ID..."></div>
+              <div class="search flex1"><ConsoleIcon name="search" :size="15" /><input v-model="documentSearch" aria-label="搜索文档" placeholder="搜索文档名称或文件 ID..."></div>
               <AppSelect
                 v-model="documentStateFilter"
                 :options="[
@@ -337,6 +347,7 @@ onMounted(loadRuntime);
                   { value: 'missing', label: '切片缺失' },
                   { value: 'processing', label: '处理中' },
                   { value: 'failed', label: '失败' },
+                  { value: 'index_unavailable', label: '索引不可用' },
                 ]"
                 size="small"
                 aria-label="文档状态"
@@ -388,8 +399,6 @@ onMounted(loadRuntime);
             </div>
             <div v-else class="inline-empty">数据库中没有该知识库的索引版本记录，当前使用 Legacy 活动集合。</div>
           </template>
-          <div v-else-if="activeTab === '检索测试'" class="inline-empty">本页没有伪造检索指标；请到“检索测试”模块运行真实测试。</div>
-          <div v-else class="inline-empty">数据库尚未记录知识库级变更日志，因此这里不生成示例记录。</div>
         </section>
       </div>
     </template>
@@ -399,6 +408,7 @@ onMounted(loadRuntime);
 <style scoped>
 .panel { min-width: 0; background: var(--console-card-bg); border: 1px solid var(--console-border); border-radius: var(--console-card-radius); box-shadow: var(--console-card-shadow-soft); padding: 16px 18px; }
 .state-panel { display: grid; gap: 10px; justify-items: start; padding: 28px; background: var(--console-card-bg); border: 1px solid var(--console-border); border-radius: var(--console-card-radius); color: var(--console-text-secondary); }
+.permission-state { border-color: rgba(179, 116, 0, 0.28); }
 .error-state { border-color: rgba(184, 66, 54, 0.28); }
 .kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--console-section-gap); margin-bottom: var(--console-section-gap); }
 .kpi { display: flex; gap: 12px; padding: 16px 18px; background: var(--console-card-bg); border: 1px solid var(--console-border); border-radius: var(--console-card-radius); box-shadow: var(--console-card-shadow-soft); }
@@ -406,15 +416,15 @@ onMounted(loadRuntime);
 .tone-blue .kpi-ic { color: var(--console-primary); background: var(--console-primary-soft); }.tone-success .kpi-ic { color: var(--console-success); background: var(--console-success-soft); }.tone-info .kpi-ic { color: var(--console-info); background: var(--console-info-soft); }.tone-danger .kpi-ic { color: var(--console-danger); background: var(--console-danger-soft); }
 .kpi-label { color: var(--console-text-secondary); font-size: 13px; }.kpi-value { margin: 6px 0 4px; color: var(--console-text-primary); font-size: 26px; font-weight: 780; }.kpi-sub { font-size: 12px; }.kpi-sub.neutral { color: var(--console-text-muted); }
 .main-grid { display: grid; grid-template-columns: minmax(320px, 400px) minmax(0, 1fr); gap: var(--console-section-gap); align-items: stretch; }.list-panel { display: flex; flex-direction: column; min-height: 760px; }.detail-panel { min-height: 760px; }.panel-title { margin-bottom: 14px; }.panel-title h3 { margin: 0; font-size: 17px; font-weight: 700; }
-.list-filters,.doc-filters { display: flex; gap: 10px; margin-bottom: 14px; }.search { display: flex; align-items: center; gap: 8px; flex: 1; height: 36px; padding: 0 10px; border: 1px solid var(--console-border-strong); border-radius: 8px; background: #fff; color: var(--console-text-muted); }.search input { flex: 1; border: 0; outline: none; background: transparent; color: var(--console-text-primary); font-size: 13px; }.flex1 { flex: 1; }
-.kb-list { display: grid; gap: 12px; }.kb-card { width: 100%; padding: 13px 14px; text-align: left; background: #fff; border: 1px solid var(--console-border); border-radius: 11px; cursor: pointer; transition: transform .18s ease,border-color .18s ease,box-shadow .18s ease; }.kb-card:hover { transform: translateY(-2px); border-color: rgba(47,109,85,.38); box-shadow: 0 12px 26px rgba(31,31,26,.09); }.kb-card.active { border-color: rgba(47,109,85,.55); background: var(--console-primary-soft); }.kb-card-head { display: flex; align-items: center; gap: 8px; color: var(--console-primary); }.kb-card-head strong { color: var(--console-text-primary); font-size: 14px; }.kb-status { margin-left: auto; font-size: 12px; }.kb-status.success { color: var(--console-success); }.kb-status.info { color: var(--console-info); }.kb-status.warning { color: #b37400; }.kb-status.neutral { color: var(--console-text-muted); }
+.list-filters,.doc-filters { display: flex; gap: 10px; margin-bottom: 14px; }.search { display: flex; align-items: center; gap: 8px; flex: 1; height: 36px; padding: 0 10px; border: 1px solid var(--console-border-strong); border-radius: 8px; background: #fff; color: var(--console-text-muted); }.search:focus-within { border-color: var(--console-primary); box-shadow: 0 0 0 3px var(--console-primary-soft); }.search input { flex: 1; border: 0; outline: none; background: transparent; color: var(--console-text-primary); font-size: 13px; }.flex1 { flex: 1; }
+.kb-list { display: grid; gap: 12px; }.kb-card { width: 100%; padding: 13px 14px; text-align: left; background: #fff; border: 1px solid var(--console-border); border-radius: 11px; cursor: pointer; transition: transform .18s ease,border-color .18s ease,box-shadow .18s ease; }.kb-card:hover { transform: translateY(-2px); border-color: rgba(47,109,85,.38); box-shadow: 0 12px 26px rgba(31,31,26,.09); }.kb-card.active { border-color: rgba(47,109,85,.55); background: var(--console-primary-soft); }.kb-card-head { display: flex; align-items: center; gap: 8px; color: var(--console-primary); }.kb-card-head strong { color: var(--console-text-primary); font-size: 14px; }.kb-status { margin-left: auto; font-size: 12px; }.kb-status.success { color: var(--console-success); }.kb-status.info { color: var(--console-info); }.kb-status.warning { color: #b37400; }.kb-status.danger { color: var(--console-danger); }.kb-status.neutral { color: var(--console-text-muted); }
 .kb-card-stats { display: grid; grid-template-columns: repeat(3,1fr); gap: 8px 12px; margin-top: 12px; }.kb-card-stats>div { display: grid; gap: 2px; }.kb-card-stats span { color: var(--console-text-muted); font-size: 11px; }.kb-card-stats b { color: var(--console-text-secondary); font-size: 13px; font-weight: 600; }.kb-tags { grid-column: 1/-1; }
 .detail-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding-bottom: 14px; border-bottom: 1px solid var(--console-border); }.detail-title { display: flex; align-items: center; gap: 10px; }.detail-title h2 { margin: 0; font-size: 20px; font-weight: 780; }.kb-id { color: var(--console-text-muted); font-size: 12px; }
-.detail-cols { display: grid; grid-template-columns: minmax(0,1fr) minmax(280px,320px); gap: 20px; padding: 16px 0; border-bottom: 1px solid var(--console-border); }.field { margin-bottom: 14px; }.fl { display: block; margin-bottom: 6px; color: var(--console-text-muted); font-size: 12px; }.field p { margin: 0; color: var(--console-text-secondary); font-size: 13px; line-height: 1.6; }.meta-grid { display: grid; grid-template-columns: repeat(3,1fr); gap: 14px; margin-bottom: 14px; }.meta-grid>div,.config-grid>div { display: grid; gap: 4px; }.meta-grid span,.config-grid span { color: var(--console-text-muted); font-size: 12px; }.meta-grid b,.config-grid b { color: var(--console-text-primary); font-size: 13px; font-weight: 600; }.config-grid { display: grid; grid-template-columns: repeat(2,1fr); gap: 14px; }.tag-row { display: flex; gap: 8px; }.tag { display: inline-flex; align-items: center; height: 22px; padding: 0 9px; border-radius: 6px; background: var(--console-neutral-soft); color: var(--console-text-secondary); font-size: 12px; }.tag.soft { background: var(--console-primary-soft); color: var(--console-primary); }
+.detail-cols { display: grid; grid-template-columns: minmax(0,1fr) minmax(280px,320px); gap: 20px; padding: 16px 0; border-bottom: 1px solid var(--console-border); }.field { margin-bottom: 14px; }.fl { display: block; margin-bottom: 6px; color: var(--console-text-muted); font-size: 12px; }.field p { margin: 0; color: var(--console-text-secondary); font-size: 13px; line-height: 1.6; }.meta-grid { display: grid; grid-template-columns: repeat(3,1fr); gap: 14px; margin-bottom: 14px; }.meta-grid>div,.config-grid>div { display: grid; gap: 4px; min-width: 0; }.meta-grid span,.config-grid span { color: var(--console-text-muted); font-size: 12px; }.meta-grid b,.config-grid b { color: var(--console-text-primary); font-size: 13px; font-weight: 600; overflow-wrap: anywhere; }.config-grid { display: grid; grid-template-columns: repeat(2,1fr); gap: 14px; }.technical-details { padding-top: 12px; border-top: 1px solid var(--console-border); }.technical-details summary { color: var(--console-primary); font-size: 13px; font-weight: 650; cursor: pointer; }.technical-details .config-grid { margin-top: 14px; }
 .health-card { padding: 14px; background: #fbfaf5; border: 1px solid var(--console-border); border-radius: 12px; }.health-head { display: flex; align-items: center; justify-content: space-between; color: var(--console-text-secondary); font-size: 13px; font-weight: 600; }.health-stat { margin: 12px 0; }.health-stat>span { color: var(--console-text-muted); font-size: 12px; }.health-value { margin-top: 4px; color: var(--console-text-primary); font-size: 24px; font-weight: 780; }.health-facts { display: grid; grid-template-columns: repeat(2,1fr); gap: 10px; }.health-facts div { display: grid; gap: 3px; padding: 8px; background: #fff; border-radius: 8px; }.health-facts span { color: var(--console-text-muted); font-size: 11px; }.health-facts b { font-size: 14px; }
 .tabs { display: flex; gap: 22px; margin: 16px 0 14px; border-bottom: 1px solid var(--console-border); }.tabs button { position: relative; padding: 0 0 12px; border: 0; background: transparent; color: var(--console-text-secondary); font-size: 14px; font-weight: 600; cursor: pointer; }.tabs button.active { color: var(--console-primary); }.tabs button.active::after { content:""; position:absolute; left:0; right:0; bottom:-1px; height:2px; background:var(--console-primary); }
 .table-scroll { overflow-x: auto; }table { width:100%; border-collapse:collapse; font-size:13px; }thead th { padding:11px 10px; color:var(--console-text-secondary); font-weight:600; text-align:right; white-space:nowrap; border-bottom:1px solid var(--console-border); }thead th.left { text-align:left; }tbody td { padding:12px 10px; text-align:right; border-bottom:1px solid var(--console-border); color:var(--console-text-primary); vertical-align:top; }tbody td.left { text-align:left; }tbody tr:hover td { background:#fbfaf5; }.num { font-variant-numeric:tabular-nums; }.muted { color:var(--console-text-secondary); }.nowrap { white-space:nowrap; }.doc-name { display:inline-flex; align-items:center; gap:6px; color:var(--console-primary); font-weight:600; }.row-id { display:block; margin-top:4px; color:var(--console-text-muted); max-width:260px; overflow:hidden; text-overflow:ellipsis; }.error-text { max-width:220px; color:var(--console-danger); word-break:break-word; }
 .inline-empty { padding:24px; text-align:center; color:var(--console-text-muted); background:#fbfaf5; border-radius:10px; }.list-foot { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; margin-top:14px; color:var(--console-text-secondary); font-size:13px; }.panel-pagination { margin-top:auto; padding-top:14px; }.pager { display:flex; align-items:center; gap:6px; }.pg { min-width:30px; height:30px; padding:0 8px; border:1px solid var(--console-border); border-radius:7px; background:#fff; color:var(--console-text-secondary); cursor:pointer; }.pg:hover:not(:disabled) { border-color:var(--console-primary); color:var(--console-primary); }.pg.active { border-color:var(--console-primary); background:var(--console-primary-soft); color:var(--console-primary); font-weight:700; }.pg:disabled { opacity:.42; cursor:not-allowed; }.ellipsis { display:inline-grid; place-items:center; min-width:22px; color:var(--console-text-muted); }
 select { height:36px; padding:0 10px; border:1px solid var(--console-border-strong); border-radius:8px; background:#fff; color:var(--console-text-primary); font-size:13px; }.primary,.ghost { display:inline-flex; align-items:center; gap:6px; height:34px; padding:0 14px; border-radius:8px; font-size:13px; font-weight:650; cursor:pointer; }.primary { color:#fff; background:var(--console-primary); border:0; }.ghost { color:var(--console-text-secondary); background:#fff; border:1px solid var(--console-border-strong); }.ghost:disabled { opacity:.55; cursor:not-allowed; }
-@media (max-width:1400px){.kpis{grid-template-columns:repeat(2,1fr)}.main-grid,.detail-cols{grid-template-columns:1fr}.main-grid{align-items:start}.list-panel,.detail-panel{width:100%;min-height:0}.panel-pagination{margin-top:14px}}@media (max-width:900px){.meta-grid,.config-grid{grid-template-columns:1fr}.pager{width:100%;overflow-x:auto;padding-bottom:2px}}
+@media (max-width:1400px){.kpis{grid-template-columns:repeat(2,1fr)}.main-grid,.detail-cols{grid-template-columns:1fr}.main-grid{align-items:start}.list-panel,.detail-panel{width:100%;min-height:0}.panel-pagination{margin-top:14px}}@media (max-width:900px){.kpis,.meta-grid,.config-grid{grid-template-columns:1fr}.list-filters,.doc-filters{flex-direction:column}.pager{width:100%;overflow-x:auto;padding-bottom:2px}}@media (prefers-reduced-motion:reduce){.kb-card{transition:none}.kb-card:hover{transform:none}}
 </style>

@@ -32,4 +32,22 @@ describe("SessionRail", () => {
     expect(source).toContain('@keydown.esc="closeControls"');
     expect(source).not.toContain('class="rail-controls"');
   });
+
+  it("shows complete session metadata on hover and keyboard focus", () => {
+    const source = readFileSync(
+      fileURLToPath(new URL("./SessionRail.vue", import.meta.url)),
+      "utf8",
+    );
+
+    expect(source).toContain('@mouseenter="showSessionPreview(session, $event)"');
+    expect(source).toContain('@mouseleave="closeSessionPreview(session.id)"');
+    expect(source).toContain('@focus="showSessionPreview(session, $event)"');
+    expect(source).toContain('@blur="closeSessionPreview(session.id)"');
+    expect(source).toContain(':aria-describedby="sessionPreview?.id === session.id');
+    expect(source).toContain('id="session-detail-preview"');
+    expect(source).toContain('role="tooltip"');
+    expect(source).toContain("{{ sessionPreview.title }}");
+    expect(source).toContain("formatSessionDetailTime(sessionPreview)");
+    expect(source).toContain("sessionPreviewStatus");
+  });
 });

@@ -63,6 +63,23 @@ class EntityDraftResponse(_StrictWireModel):
     updated_at: datetime
 
 
+class EntityRegistryBindingOptionResponse(_StrictWireModel):
+    """A safe, reviewed source/field choice for the administration UI."""
+
+    source_id: str
+    logical_field_ref: str
+    display_name: str
+
+
+class EntityRegistryBindingSourceResponse(_StrictWireModel):
+    """An enabled system source and its entity-binding availability."""
+
+    source_id: str
+    display_name: str
+    source_type: str
+    binding_enabled: bool
+
+
 class EntityRegistryValidationIssueResponse(_StrictWireModel):
     code: str
     path: str

@@ -10,3 +10,5 @@ export type * from "@shared/chat";
 // AnswerViewEvent version-dispatches AnswerViewModelV1/V2 on schema_version;
 // legacy answer_delta stays intact and the SSE event name is unchanged.
 // RetrievalEvent.resource_selection is an authorized, payload-free Execution projection.
+// Temporary attachment Citations exist only in nested AnswerViewModelV1.citations;
+// the legacy CitationsEvent item shape stays unchanged.

@@ -115,6 +115,7 @@ of V1 (`E:/TraeWorkStation/AICustomerService/demo`, frozen at tag
 ```
 apps/api     FastAPI backend (app/{api,schemas,application,domain,infrastructure,core,tests})
 apps/web     Vue 3 + Vite frontend shell
+apps/desktop Electron development shell for the existing FastAPI + Vite stack
 packages/shared-types   Canonical TS types (SSE event contract, chat DTOs)
 data         raw_documents (copy) · migrated · evaluation · legacy_backup · generated_indexes (rebuilt)
 scripts      migration · rebuild · maintenance
@@ -140,3 +141,18 @@ cd apps\web
 npm install
 npm run dev                                  # http://127.0.0.1:5173
 ```
+
+Development desktop client (Windows):
+```powershell
+cd apps\desktop
+npm install                                  # first run only
+cd ..\..
+.\start-desktop-dev.ps1
+```
+
+The desktop entry verifies local Node.js, npm, and Electron dependencies, then
+opens the existing Vue application in Electron while FastAPI and Vite remain in
+development mode. It does not install dependencies automatically, require
+administrator rights, build an installer, or create a desktop shortcut. See
+[apps/desktop/README.md](apps/desktop/README.md) for screenshots, developer
+tools, logs, and process ownership behavior.

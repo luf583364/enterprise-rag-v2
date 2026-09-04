@@ -52,6 +52,54 @@ describe("Unified dialogue entry boundaries", () => {
     expect(source).not.toContain("route.query.kb_id");
   });
 
+  it("personalizes the empty state from formal capabilities and primary department", () => {
+    const source = readFileSync(
+      fileURLToPath(new URL("./DialogueView.vue", import.meta.url)),
+      "utf8",
+    );
+
+    expect(source).toContain("buildDialoguePersonalization");
+    expect(source).toContain('auth.hasCapability("business.analytics.execute")');
+    expect(source).toContain('auth.hasCapability("knowledge.query.execute")');
+    expect(source).toContain("auth.user?.primary_department?.display_name");
+    expect(source).toContain("if (!canUseAnalytics.value) return;");
+    expect(source).toContain(":placeholder=\"dialogueGuide.placeholder\"");
+    expect(source).not.toContain("支持订单精确查询、销售描述性分析与普通对话");
+  });
+
+  it("summarizes the first question into a model-generated session title", () => {
+    const source = readFileSync(
+      fileURLToPath(new URL("./DialogueView.vue", import.meta.url)),
+      "utf8",
+    );
+
+    expect(source).toContain("generateTitleFromFirstMessage");
+    expect(source).toContain("requestGeneratedTitle");
+    expect(source).not.toContain("message.slice(0, 24)");
+    expect(source).not.toContain("payload.message.slice(0, 24)");
+  });
+
+  it("exposes only the active session's attachments from a contextual drawer", () => {
+    const source = readFileSync(
+      fileURLToPath(new URL("./DialogueView.vue", import.meta.url)),
+      "utf8",
+    );
+    const railSource = readFileSync(
+      fileURLToPath(new URL("../components/SessionRail.vue", import.meta.url)),
+      "utf8",
+    );
+
+    expect(railSource).toContain('<slot name="actions" />');
+    expect(source).toContain("<template #actions>");
+    expect(source).toContain("SessionAttachmentDrawer");
+    expect(source).toContain("listChatAttachments(sessionId");
+    expect(source).toContain("sessions.isPersistedSession(sessionId)");
+    expect(source).toContain('@remove="removeSessionAttachment"');
+    expect(source).toContain("Paperclip");
+    expect(source).not.toContain("attachment-count");
+    expect(source).not.toContain("attachmentCount");
+  });
+
   it("opens the reusable evidence drawer only from a citation click", () => {
     const source = readFileSync(
       fileURLToPath(new URL("./DialogueView.vue", import.meta.url)),

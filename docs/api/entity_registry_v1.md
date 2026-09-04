@@ -41,6 +41,30 @@ This object is deliberately closed. It contains exactly these fields:
 
 The following are forbidden: connection strings, hostnames, schema/table/column names, SQL, arbitrary filters, credentials, token values and provider-specific physical expressions.
 
+### `EntityRegistryBindingOption`
+
+`GET /api/admin/entity-registry/binding-options` returns reviewed logical
+source/field pairs for the administration selector. Each item contains only
+`source_id`, `logical_field_ref`, and a display-only `display_name`; it never
+discovers a database schema or returns physical table/column names, SQL,
+credentials, or arbitrary filters. An empty list means the catalogue is
+fail-closed: drafts can be saved but cannot be enabled and published with a
+binding.
+
+### `EntityRegistryBindingSource`
+
+`GET /api/admin/entity-registry/binding-sources` returns every currently
+enabled source in the governed runtime registry, including the knowledge
+source. Each item has `source_id`, `display_name`, `source_type`, and
+`binding_enabled`.
+
+- `binding_enabled: true` means that source has at least one independently
+  approved logical field and may appear as an active entity-binding selection.
+- `binding_enabled: false` means that the source is visible for system
+  consistency only. Knowledge sources are document-retrieval sources; they
+  must not be treated as structured entity fields until a separate reviewed
+  document-binding contract is introduced.
+
 ### `EntityDraft`
 
 | Field | Type | Required | Meaning |
@@ -144,6 +168,8 @@ must explicitly support this contract; otherwise it must return
 |---|---|---:|---|
 | GET | `/api/admin/entity-registry` | 200 | 401 unauthenticated; 403 not administrator; 503 registry unavailable |
 | GET | `/api/admin/entity-registry/entities` | 200 | 401, 403, 503 |
+| GET | `/api/admin/entity-registry/binding-options` | 200 | 401, 403, 503 |
+| GET | `/api/admin/entity-registry/binding-sources` | 200 | 401, 403, 503 |
 | POST | `/api/admin/entity-registry/entities` | 201 | 401, 403, 409 duplicate entity, 422 invalid body, 503 |
 | PATCH | `/api/admin/entity-registry/entities/{entity_id}` | 200 | 401, 403, 404 absent entity, 409 stale revision, 422 invalid body, 503 |
 | POST | `/api/admin/entity-registry/validate` | 200 | 401, 403, 422 invalid body, 503 |
@@ -185,6 +211,8 @@ query, production entity mapping, physical field or connector configuration.
 The acceptance chain ends at `GovernedEntityFilter`. The test-only approved
 catalog uses synthetic identifiers and proves contract/version consistency; it
 does not prove that a sales or logistics database accepts the filter. The real
-Container still uses a deny-all logical-field catalogue, so enabled production
-entities remain publication-blocked until the owner approves their semantics
-and a connector-owned parameterized adapter is installed.
+Container uses a deny-all logical-field catalogue by default. The independently
+gated `FF_V2_ENTITY_REGISTRY_SALES_CUSTOMER_BINDING_V1` slice may expose only
+the already owner-approved `sales_lf_2024_2025` / `sales_customer` logical
+pair; all other fields remain blocked until their semantics and connector-owned
+parameterized support are approved.

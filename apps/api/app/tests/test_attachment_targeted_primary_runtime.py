@@ -1,0 +1,208 @@
+from __future__ import annotations
+
+import asyncio
+from datetime import timedelta
+from pathlib import Path
+
+from app.application.attachment_targeted_primary_runtime import AttachmentTargetedPrimaryRuntime
+from app.application.current_orchestration_runtime import CurrentOrchestrationRuntime
+from app.application.evidence_assembler import EvidenceAssembler
+from app.application.execution_evidence_orchestrator import ExecutionEvidenceOrchestrator
+from app.application.plan_executor import PlanExecutor
+from app.application.temporary_attachment_scope_resolver import TemporaryAttachmentScopeResolver
+from app.application.temporary_attachment_targeted_plan_compiler import AttachmentTargetedExecutionPlanCompiler
+from app.application.temporary_attachment_targeted_tool import TemporaryAttachmentTargetedTool
+from app.domain.agent_run.execution_result import RuntimeRef
+from app.domain.agent_run.models import AgentRunEnvelope, ContextPacket
+from app.domain.agent_run.plan_validator import PlanValidator
+from app.domain.context.attachment_analysis import project_attachment_manifest
+from app.domain.context.chat_attachment import ChatAttachmentRecord
+from app.domain.context.query_plan import QueryPlan
+from app.domain.context.temporary_attachment_scope import (
+    TEMPORARY_ATTACHMENT_SOURCE_ID,
+    TEMPORARY_ATTACHMENT_TARGETED_CAPABILITY_ID,
+)
+from app.domain.evidence.decisions import default_admission_policy
+from app.domain.evidence.ingestion import EvidenceAdmissionGate
+from app.domain.evidence.normalizers import default_normalizer_registry
+from app.domain.ingestion.parsers.base import ParsedBlock, ParsedDocument
+from app.domain.query_routing.analysis_directive import AnalysisDirective, AnalysisDirectiveDecision
+from app.domain.query_routing.hashing import canonical_sha256
+from app.domain.query_routing.query_envelope import (
+    ActorContext,
+    ConversationContext,
+    DeliveryPreference,
+    QueryEnvelope,
+    QueryInput,
+    ReplayPolicy,
+    RequestContext,
+    RequestedResources,
+    RuntimeSnapshot,
+)
+from app.infrastructure.storage.chat_attachment_store import FileChatAttachmentStore
+from app.tests.test_temporary_attachment_targeted_plan_compiler import (
+    ATTACHMENT_REFS,
+    NOW,
+    QUERY,
+    _grant,
+    _route_plan,
+)
+
+
+class _EmbeddingProvider:
+    fingerprint = "test:targeted-primary-v1"
+
+    def embed_documents(self, texts: list[str]) -> list[list[float]]:
+        return [[1.0, float(len(text) % 5 + 1)] for text in texts]
+
+    def embed_query(self, text: str) -> list[float]:
+        return [1.0, float(len(text) % 5 + 1)]
+
+
+class _NoHitEmbeddingProvider(_EmbeddingProvider):
+    fingerprint = "test:targeted-primary-no-hit-v1"
+
+    def embed_documents(self, texts: list[str]) -> list[list[float]]:
+        return [[1.0, 0.0] for _ in texts]
+
+    def embed_query(self, text: str) -> list[float]:
+        return [-1.0, 0.0]
+
+
+def _store(tmp_path: Path) -> FileChatAttachmentStore:
+    store = FileChatAttachmentStore(tmp_path / "attachments")
+    for number, attachment_ref in enumerate(ATTACHMENT_REFS, start=1):
+        document = ParsedDocument(
+            file_id=attachment_ref,
+            file_name=f"contract-{number}.docx",
+            content_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+            blocks=[
+                ParsedBlock(
+                    block_id="paragraph-8",
+                    kind="paragraph",
+                    text=("第八条：违约责任由双方另行书面约定。" if number == 1 else "第一条：本合同适用于双方合作。"),
+                    page=8 if number == 1 else 1,
+                    heading_path=["合同条款"],
+                    source_span="paragraph:8",
+                )
+            ],
+        )
+        manifest = project_attachment_manifest(document, attachment_ref=attachment_ref, source_truncated=False)
+        store.save(
+            ChatAttachmentRecord(
+                attachment_ref=attachment_ref,
+                actor_id="user-1",
+                session_id="session-1",
+                file_name=document.file_name,
+                content_type=document.content_type,
+                size_bytes=128,
+                source_type="document",
+                content_truncated=False,
+                created_at=NOW.isoformat(),
+            ),
+            original=b"fixture",
+            suffix=".docx",
+            extracted_text=document.blocks[0].text,
+            analysis_manifest_json=manifest.model_dump_json(),
+        )
+    return store
+
+
+def _envelope(query: str = QUERY) -> QueryEnvelope:
+    return QueryEnvelope(
+        request_context=RequestContext(request_id="req-targeted", trace_id="req-targeted", root_span_id="root", received_at=NOW),
+        actor_context=ActorContext(actor_id="user-1", role="analyst", auth_session_id="auth", identity_version="identity-v1"),
+        conversation_context=ConversationContext(conversation_session_id="session-1", message_store_revision=1),
+        query_input=QueryInput(raw_query=query, locale="zh-CN", timezone="Asia/Shanghai"),
+        workspace_preference="knowledge",
+        requested_resources=RequestedResources(selection_mode="scoped", attachment_refs=ATTACHMENT_REFS),
+        delivery_preference=DeliveryPreference(mode="analysis", stream=True),
+        runtime_snapshot=RuntimeSnapshot(release_id="release-1", configuration_version="policy-v1", capability_registry_version="capability-v1", standard_business_model_version="business-v1", data_profile_version="profile-v1", source_binding_version="binding-v1"),
+        replay_policy=ReplayPolicy(trace_detail_level="standard", restricted_snapshot_enabled=True),
+    )
+
+
+def _packet(query: str = QUERY) -> ContextPacket:
+    return ContextPacket(
+        context_packet_id="context-targeted",
+        envelope=AgentRunEnvelope(agent_run_id="run-targeted", request_id="req-targeted", session_id="session-1", workspace_mode="knowledge", raw_query=query),
+        effective_query=query,
+        query_plan=QueryPlan(raw_query=query, action="pass_through", relation_type="standalone", effective_query=query, history_scope="none"),
+    )
+
+
+def _route_and_grant(query: str = QUERY):
+    grant = _grant().model_copy(update={"issued_at": NOW - timedelta(seconds=1)})
+    route = _route_plan(grant, query=query)
+    envelope, packet = _envelope(query), _packet(query)
+    route = route.model_copy(update={
+        "request_ref": route.request_ref.model_copy(update={"query_envelope_hash": canonical_sha256(envelope), "context_packet_id": packet.context_packet_id, "context_packet_revision": 1}),
+        "query_resolution": route.query_resolution.model_copy(update={"effective_query": query}),
+    })
+    directive = AnalysisDirective(
+        directive_id="directive-targeted-primary",
+        analysis_kind="grounded_answer",
+        resolved_query=query,
+        goal_refs=(route.goals[0].goal_type,),
+        subject_refs=ATTACHMENT_REFS,
+        requested_output_shapes=("answer",),
+    )
+    directive_decision = AnalysisDirectiveDecision(
+        decision_id="directive-decision-targeted-primary",
+        route_plan_id=route.route_plan_id,
+        route_plan_revision=route.revision,
+        outcome="ready",
+        directive_ref=directive.to_ref(),
+        reason_codes=("ANALYSIS_DIRECTIVE_ROUTING_READY",),
+    )
+    return envelope, packet, route, grant, directive, directive_decision
+
+
+def _runtime(
+    store: FileChatAttachmentStore,
+    provider: _EmbeddingProvider | None = None,
+) -> AttachmentTargetedPrimaryRuntime:
+    resolver = TemporaryAttachmentScopeResolver(store)
+    runtime = CurrentOrchestrationRuntime(
+        PlanExecutor([TemporaryAttachmentTargetedTool(store=store, embedding_provider=provider or _EmbeddingProvider(), scope_resolver=resolver)], clock=lambda: NOW),
+        clock=lambda: NOW,
+    )
+    execution_evidence = ExecutionEvidenceOrchestrator(
+        runtime=runtime,
+        plan_validator=PlanValidator(approved_capabilities={TEMPORARY_ATTACHMENT_TARGETED_CAPABILITY_ID}, approved_source_bindings={TEMPORARY_ATTACHMENT_SOURCE_ID}),
+        evidence_assembler=EvidenceAssembler(default_normalizer_registry()),
+        admission_gate=EvidenceAdmissionGate(default_admission_policy(policy_snapshot_version="policy-v1")),
+    )
+    return AttachmentTargetedPrimaryRuntime(
+        runtime_ref=RuntimeRef(release_id="release-1", runtime_data_profile_id="temporary-attachment-profile", runtime_data_profile_version="profile-v1", capability_registry_version="capability-v1", source_binding_version="binding-v1", policy_snapshot_version="policy-v1"),
+        execution_compiler=AttachmentTargetedExecutionPlanCompiler(scope_resolver=resolver, enabled=True, clock=lambda: NOW),
+        execution_evidence=execution_evidence,
+        clock=lambda: NOW,
+    )
+
+
+def test_targeted_primary_uses_signed_request_query_and_returns_minimal_hit_subset(tmp_path: Path) -> None:
+    envelope, packet, route, grant, directive, decision = _route_and_grant()
+    result = asyncio.run(_runtime(_store(tmp_path)).run(query_envelope=envelope, context_packet=packet, route_plan=route, grant=grant, analysis_directive=directive, analysis_directive_decision=decision))
+
+    assert result.outcome == "delivered_with_limitations"
+    assert result.compatibility_text
+    assert result.compatibility_text.startswith("## ")
+    assert result.view_model is not None
+    assert result.citations
+    assert all(item.source_type == "temporary_attachment" for item in result.citations)
+    assert len(result.lineage_refs) == 4
+    assert not hasattr(result, "execution")
+    assert not hasattr(result, "evidence")
+
+
+def test_targeted_primary_projects_no_hit_as_refusal_without_full_text_fallback(tmp_path: Path) -> None:
+    query = "第九十九条的仲裁地点是什么？"
+    envelope, packet, route, grant, directive, decision = _route_and_grant(query)
+    result = asyncio.run(_runtime(_store(tmp_path), _NoHitEmbeddingProvider()).run(query_envelope=envelope, context_packet=packet, route_plan=route, grant=grant, analysis_directive=directive, analysis_directive_decision=decision))
+
+    assert result.outcome == "refused"
+    assert result.view_model is not None
+    assert result.view_model.status == "refused"
+    assert result.citations == ()
+    assert "ATTACHMENT_TARGETED_RETRIEVAL_NO_HIT" in result.reason_codes

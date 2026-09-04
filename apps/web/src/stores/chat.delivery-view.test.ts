@@ -178,6 +178,32 @@ describe("chat D5 delivery view", () => {
       answer_view_model: answerView,
     });
   });
+
+  it("uses the continuous Markdown report layout for a temporary attachment", async () => {
+    const attachmentView: AnswerViewModelV1 = {
+      ...answerView,
+      citations: [
+        {
+          ...answerView.citations[0],
+          source_type: "temporary_attachment",
+          file_name: "考勤制度.png",
+        },
+      ],
+    };
+    const html = await renderMessage({
+      id: "attachment-answer",
+      role: "assistant",
+      content: "## 结论\n\n考勤制度的关键要求已经整理。\n\n## 核心发现\n\n- 未审批请假视为旷工。",
+      citations: [],
+      answerView: attachmentView,
+      status: "complete",
+    });
+
+    expect(html).toContain('class="safe-markdown"');
+    expect(html).toContain("结论");
+    expect(html).toContain("核心发现");
+    expect(html).not.toContain("已验证交付");
+  });
 });
 
 async function renderMessage(message: ChatMessage) {

@@ -28,6 +28,8 @@ EvidenceCandidateKind = Literal[
     "metric_observation",
     "document_support",
     "context_reference",
+    "attachment_chunk_support",
+    "attachment_retrieved_chunk_support",
 ]
 
 
@@ -84,6 +86,156 @@ class DocumentSupportContent(ContractModel):
         return self
 
 
+class AttachmentChunkSupportContentV1(ContractModel):
+    content_kind: Literal["attachment_chunk_support"] = "attachment_chunk_support"
+    chunk_id: ContractId
+    segment_id: ContractId
+    attachment_ref: ContractId
+    file_name: NonEmptyStr
+    text: str = Field(min_length=1, max_length=16_000)
+    content_hash: str = Field(pattern=r"^[0-9a-f]{64}$")
+    source_content_hash: str = Field(pattern=r"^[0-9a-f]{64}$")
+    manifest_set_hash: str = Field(pattern=r"^[0-9a-f]{64}$")
+    manifest_hash: str = Field(pattern=r"^[0-9a-f]{64}$")
+    manifest_schema_version: NonEmptyStr
+    chunk_manifest_hash: str = Field(pattern=r"^[0-9a-f]{64}$")
+    parser_name: NonEmptyStr
+    parser_version: NonEmptyStr
+    chunker_version: NonEmptyStr
+    chunk_target_tokens: int = Field(ge=128, le=4_000)
+    processing_status: Literal["processed"] = "processed"
+    token_estimate: int = Field(ge=1)
+    page: int | None = Field(default=None, ge=1)
+    heading_path: tuple[NonEmptyStr, ...] = ()
+    sheet_name: NonEmptyStr | None = None
+    table_id: ContractId | None = None
+    row_start: int | None = Field(default=None, ge=1)
+    row_end: int | None = Field(default=None, ge=1)
+    source_span: NonEmptyStr | None = None
+    char_start: int | None = Field(default=None, ge=0)
+    char_end: int | None = Field(default=None, ge=0)
+    total_chunks: int = Field(ge=1)
+    processed_chunks: int = Field(ge=1)
+    failed_chunks: int = Field(default=0, ge=0)
+    timed_out_chunks: int = Field(default=0, ge=0)
+    unprocessed_chunks: int = Field(default=0, ge=0)
+    coverage_status: Literal["complete", "limited"]
+    source_truncated: bool = False
+
+    @model_validator(mode="after")
+    def _coverage_and_locators_are_closed(self) -> "AttachmentChunkSupportContentV1":
+        if (
+            self.processed_chunks
+            + self.failed_chunks
+            + self.timed_out_chunks
+            + self.unprocessed_chunks
+            != self.total_chunks
+        ):
+            raise ValueError("attachment Evidence counts must cover the manifest")
+        complete = (
+            self.processed_chunks == self.total_chunks
+            and self.failed_chunks == 0
+            and self.timed_out_chunks == 0
+            and self.unprocessed_chunks == 0
+            and not self.source_truncated
+        )
+        if (self.coverage_status == "complete") != complete:
+            raise ValueError("attachment Evidence coverage status mismatch")
+        if (self.row_start is None) != (self.row_end is None):
+            raise ValueError("attachment Evidence row locator requires both bounds")
+        if (
+            self.row_start is not None
+            and self.row_end is not None
+            and self.row_end < self.row_start
+        ):
+            raise ValueError("attachment Evidence row locator is reversed")
+        if (self.char_start is None) != (self.char_end is None):
+            raise ValueError("attachment Evidence character locator requires both bounds")
+        if (
+            self.char_start is not None
+            and self.char_end is not None
+            and self.char_end <= self.char_start
+        ):
+            raise ValueError("attachment Evidence character locator must be ordered")
+        return self
+
+
+class AttachmentRetrievedChunkSupportContentV1(ContractModel):
+    """Evidence-safe support from a bounded attachment retrieval result.
+
+    This deliberately does *not* carry full-text chunk accounting.  The
+    retrieval universe closes the authorized request range, while this one
+    item records only an actual hit inside that range.  Treating a hit as a
+    complete-document observation would make a precise question appear to
+    have received a whole-document review.
+    """
+
+    content_kind: Literal["attachment_retrieved_chunk_support"] = (
+        "attachment_retrieved_chunk_support"
+    )
+    chunk_id: ContractId
+    segment_id: ContractId
+    attachment_ref: ContractId
+    file_name: NonEmptyStr
+    text: str = Field(min_length=1, max_length=16_000)
+    content_hash: str = Field(pattern=r"^[0-9a-f]{64}$")
+    source_content_hash: str = Field(pattern=r"^[0-9a-f]{64}$")
+    manifest_set_hash: str = Field(pattern=r"^[0-9a-f]{64}$")
+    manifest_hash: str = Field(pattern=r"^[0-9a-f]{64}$")
+    manifest_schema_version: NonEmptyStr
+    chunk_manifest_hash: str = Field(pattern=r"^[0-9a-f]{64}$")
+    parser_name: NonEmptyStr
+    parser_version: NonEmptyStr
+    chunker_version: NonEmptyStr
+    chunk_target_tokens: int = Field(ge=128, le=4_000)
+    processing_status: Literal["processed"] = "processed"
+    token_estimate: int = Field(ge=1)
+    page: int | None = Field(default=None, ge=1)
+    heading_path: tuple[NonEmptyStr, ...] = ()
+    sheet_name: NonEmptyStr | None = None
+    table_id: ContractId | None = None
+    row_start: int | None = Field(default=None, ge=1)
+    row_end: int | None = Field(default=None, ge=1)
+    source_span: NonEmptyStr | None = None
+    char_start: int | None = Field(default=None, ge=0)
+    char_end: int | None = Field(default=None, ge=0)
+    retrieval_rank: int = Field(ge=1, le=8)
+    match_kind: Literal["exact_locator", "lexical", "semantic", "neighbor"]
+    fused_score: float = Field(ge=0)
+    protected_locator_match: bool = False
+    retrieval_universe_hash: str = Field(pattern=r"^[0-9a-f]{64}$")
+    retrieval_scope_attachment_refs: tuple[ContractId, ...] = Field(min_length=1, max_length=32)
+    retrieval_policy_version: Literal["attachment-targeted-retrieval-policy.v1"] = (
+        "attachment-targeted-retrieval-policy.v1"
+    )
+    index_content_hash: str = Field(pattern=r"^[0-9a-f]{64}$")
+    source_truncated: bool = False
+
+    @model_validator(mode="after")
+    def _retrieval_scope_and_locators_are_closed(
+        self,
+    ) -> "AttachmentRetrievedChunkSupportContentV1":
+        if self.retrieval_scope_attachment_refs != tuple(
+            sorted(set(self.retrieval_scope_attachment_refs))
+        ):
+            raise ValueError("targeted attachment retrieval scope refs must be sorted and unique")
+        if self.attachment_ref not in self.retrieval_scope_attachment_refs:
+            raise ValueError("targeted attachment hit is outside retrieval scope")
+        if self.match_kind == "exact_locator" and not self.protected_locator_match:
+            raise ValueError("exact locator Evidence hit must be protected")
+        if self.match_kind != "exact_locator" and self.protected_locator_match:
+            raise ValueError("only exact locator Evidence hit may be protected")
+        if (self.row_start is None) != (self.row_end is None):
+            raise ValueError("targeted attachment Evidence row locator requires both bounds")
+        if self.row_start is not None and self.row_end is not None and self.row_end < self.row_start:
+            raise ValueError("targeted attachment Evidence row locator is reversed")
+        if (self.char_start is None) != (self.char_end is None):
+            raise ValueError("targeted attachment Evidence character locator requires both bounds")
+        if self.char_start is not None and self.char_end is not None and self.char_end <= self.char_start:
+            raise ValueError("targeted attachment Evidence character locator must be ordered")
+        return self
+
+
 class ContextReferenceContent(ContractModel):
     content_kind: Literal["context_reference"] = "context_reference"
     context_packet_id: ContractId
@@ -95,6 +247,8 @@ CandidateContent = Annotated[
     BusinessRecordContent
     | MetricObservationContent
     | DocumentSupportContent
+    | AttachmentChunkSupportContentV1
+    | AttachmentRetrievedChunkSupportContentV1
     | ContextReferenceContent,
     Field(discriminator="content_kind"),
 ]
@@ -160,6 +314,22 @@ class EvidenceCandidate(ContractModel):
                     for source in self.provenance
                 ):
                     raise ValueError("knowledge base lineage provenance mismatch")
+        if isinstance(self.content, AttachmentRetrievedChunkSupportContentV1):
+            if self.subject_refs != self.content.retrieval_scope_attachment_refs:
+                raise ValueError("targeted attachment Evidence scope mismatch")
+            source_versions = {source.source_version for source in self.provenance}
+            if self.content.manifest_set_hash not in source_versions:
+                raise ValueError("targeted attachment manifest-set provenance mismatch")
+            if self.content.retrieval_universe_hash not in source_versions:
+                raise ValueError("targeted attachment retrieval-universe provenance mismatch")
+            if self.content.retrieval_policy_version not in source_versions:
+                raise ValueError("targeted attachment retrieval-policy provenance mismatch")
+            if not any(
+                source.source_kind == "temporary_attachment"
+                and source.index_version == self.content.index_content_hash
+                for source in self.provenance
+            ):
+                raise ValueError("targeted attachment index provenance mismatch")
         return self
 
     @property

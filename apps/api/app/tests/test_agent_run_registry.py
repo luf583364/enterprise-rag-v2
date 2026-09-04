@@ -94,6 +94,7 @@ def test_committed_smoke_registry_binds_only_owner_approved_local_kb() -> None:
     source = registry.enabled_source("kb_default")
 
     assert source is not None
+    assert source.display_name == "企业知识库"
     assert source.knowledge_base_ids == {"kb_default", "pdf"}
     assert "kb1" not in source.knowledge_base_ids
 
@@ -108,6 +109,7 @@ def test_committed_smoke_registry_enables_only_exact_lf_analytics_sources() -> N
         "sales_lf_2024_2025",
         "logistics_lf_2024_2025",
     }
+    assert registry.enabled_source("sales_lf_2024_2025").display_name == "销售订单验收数据源"
     assert registry.enabled_source("sales_smoke") is None
 
 
@@ -116,3 +118,15 @@ def test_example_registry_keeps_lf_analytics_sources_default_off() -> None:
     registry = AgentRunRegistry.from_yaml(config_dir / "agent_run_registry.example.yaml")
 
     assert registry.enabled_sources("analytics") == ()
+
+
+def test_committed_registries_allow_temporary_attachment_analysis_without_static_source() -> None:
+    config_dir = Path(__file__).resolve().parents[2] / "config"
+
+    for name in ("agent_run_registry.example.yaml", "agent_run_registry.smoke.yaml"):
+        registry = AgentRunRegistry.from_yaml(config_dir / name)
+        assert all(
+            "attachment_full_text_analysis.v1" in registry.authorization_for(role).allowed_capabilities
+            for role in ("viewer", "analyst", "admin")
+        )
+        assert registry.enabled_source("temporary-chat-attachment-store-v1") is None

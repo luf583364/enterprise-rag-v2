@@ -49,7 +49,7 @@ describe("DynamicResultTable", () => {
     expect(source).toContain("@media (prefers-reduced-motion: reduce)");
   });
 
-  it("wraps complete cell content and exposes an accessible bottom scrollbar", () => {
+  it("wraps complete cell content and exposes an accessible bottom scrollbar without reserving a blank column", () => {
     const source = readFileSync(
       fileURLToPath(new URL("./DynamicResultTable.vue", import.meta.url)),
       "utf8",
@@ -59,7 +59,7 @@ describe("DynamicResultTable", () => {
     expect(source).toContain('tabindex="0"');
     expect(source).toContain('aria-label="表格内容，可横向滚动查看所有列"');
     expect(source).toContain("overflow-x: auto");
-    expect(source).toContain("scrollbar-gutter: stable");
+    expect(source).not.toContain("scrollbar-gutter");
     expect(source).toContain(".result-table__scroll::-webkit-scrollbar");
     expect(source).toContain("overflow-wrap: anywhere");
     expect(cellRule).toContain("white-space: pre-wrap");

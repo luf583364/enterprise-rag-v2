@@ -141,7 +141,12 @@ class EvidenceConflict(ContractModel):
     conflict_id: ContractId
     requirement_id: ContractId
     comparison_kind: Literal[
-        "business_record", "metric_observation", "document_support", "context_reference"
+        "business_record",
+        "metric_observation",
+        "document_support",
+        "attachment_chunk_support",
+        "attachment_retrieved_chunk_support",
+        "context_reference",
     ]
     comparison_key: str = Field(pattern=r"^[0-9a-f]{64}$")
     item_ids: tuple[ContractId, ...] = Field(min_length=2)
