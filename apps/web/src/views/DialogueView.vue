@@ -81,6 +81,7 @@ const historySyncBlocked = computed(
 const historySyncMessage = computed(
   () => sessions.hydrationError || dialogue.historyLoadError,
 );
+const submissionError = computed(() => dialogue.submissionError);
 const workspaceLocked = computed(
   () => dialogue.inputLocked || attachmentUploadBusy.value || historySyncBlocked.value,
 );
@@ -192,12 +193,15 @@ async function submit(message: string): Promise<void> {
   selectedCitationId.value = null;
   previewCitationId.value = null;
   selectedEvidenceMessageId.value = null;
-  await dialogue.sendMessage(message);
+  if (!(await dialogue.sendMessage(message))) {
+    draft.value = message;
+  }
 }
 
 async function submitWithAttachments(payload: DialogueSubmitPayload): Promise<void> {
   if (historySyncBlocked.value) return;
   const attachmentRefs = [...payload.attachmentRefs];
+  const submittedAttachments = [...composerAttachments.value];
   clearComposerAttachments();
   const active = sessions.activeSessionFor("dialogue");
   requestGeneratedTitle(active.id, active.title, payload.message);
@@ -205,7 +209,12 @@ async function submitWithAttachments(payload: DialogueSubmitPayload): Promise<vo
   selectedCitationId.value = null;
   previewCitationId.value = null;
   selectedEvidenceMessageId.value = null;
-  await dialogue.sendMessage(payload.message, attachmentRefs);
+  if (!(await dialogue.sendMessage(payload.message, attachmentRefs))) {
+    draft.value = payload.message;
+    // The server rejected the turn before it accepted any attachment reference.
+    // Keep the already uploaded drafts available for a deliberate retry.
+    composerAttachments.value = submittedAttachments;
+  }
 }
 
 async function retryHistorySync(): Promise<void> {
@@ -556,6 +565,18 @@ onMounted(async () => {
           <p>{{ sessions.isHydrating ? "正在从服务端恢复当前账号的历史记录。" : historySyncMessage }}</p>
         </div>
         <button v-if="!sessions.isHydrating" type="button" @click="retryHistorySync">重试加载</button>
+      </div>
+      <div
+        v-else-if="submissionError"
+        class="history-sync-notice"
+        role="alert"
+        aria-live="assertive"
+      >
+        <div>
+          <strong>本次消息未发送</strong>
+          <p>{{ submissionError }}</p>
+        </div>
+        <button type="button" @click="dialogue.clearSubmissionError">知道了</button>
       </div>
       <template v-if="hasMessages">
         <Transition name="session-workspace" mode="out-in">

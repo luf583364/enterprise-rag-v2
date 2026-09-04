@@ -91,8 +91,12 @@ class AttachmentFullTextAnalysisCoordinator:
                 artifact=None,
                 analysis_output=analysis_output,
                 reason_codes=_non_deliverable_reason_codes(
-                    snapshot_result.reason_codes,
-                    verification.reason_codes,
+                    candidate_reason_codes=candidates.reason_codes,
+                    snapshot_reason_codes=snapshot_result.reason_codes,
+                    verification_reason_codes=verification.reason_codes,
+                    rejected_claim_reason_codes=tuple(
+                        item.reason_code for item in verification.rejected_claims
+                    ),
                 ),
             )
 
@@ -141,17 +145,30 @@ def _validate_attachment_request(request: AnalysisHandoffRequestV2) -> tuple[str
 
 
 def _non_deliverable_reason_codes(
+    *,
+    candidate_reason_codes: tuple[str, ...],
     snapshot_reason_codes: tuple[str, ...],
     verification_reason_codes: tuple[str, ...],
+    rejected_claim_reason_codes: tuple[str, ...],
 ) -> tuple[str, ...]:
     """Retain the Analysis rejection cause beside its Snapshot projection.
 
-    The snapshot reason identifies the boundary that stopped Delivery, while
-    the Verification reason identifies the concrete budget or claim check that
-    led there. Both are safe typed codes and contain no attachment content.
+    Candidate, rejected-claim, Verification and Snapshot codes are all safe,
+    typed values. Keeping the deepest cause first lets traces distinguish a
+    transient provider failure from a legitimate evidence/scope refusal
+    without exposing attachment content.
     """
 
-    return tuple(dict.fromkeys((*snapshot_reason_codes, *verification_reason_codes)))
+    return tuple(
+        dict.fromkeys(
+            (
+                *candidate_reason_codes,
+                *rejected_claim_reason_codes,
+                *verification_reason_codes,
+                *snapshot_reason_codes,
+            )
+        )
+    )
 
 
 def _build_artifact(

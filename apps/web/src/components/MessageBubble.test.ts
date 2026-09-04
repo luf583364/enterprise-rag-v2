@@ -22,9 +22,9 @@ describe("MessageBubble retrieval activity", () => {
     expect(source).toContain(
       "usesBusinessRenderer && message.business && message.status !== 'streaming'",
     );
-    expect(source).toContain("const usesAttachmentMarkdownReport = computed");
-    expect(source).toContain('citation.source_type === "temporary_attachment"');
     expect(source).toContain("const rendersAnswerView = computed");
+    expect(source).toContain("Delivery owns every approved AnswerView");
+    expect(source).not.toContain("usesAttachmentMarkdownReport");
     expect(source).toContain('v-if="message.table && !usesBusinessRenderer && !rendersAnswerView"');
     expect(source).toContain('v-if="rendersAnswerView && message.answerView"');
     expect(source).toContain(':view-model="message.answerView"');

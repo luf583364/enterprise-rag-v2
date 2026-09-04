@@ -324,6 +324,88 @@ def test_model_failure_can_proceed_for_deterministic_driver_waybill_goal() -> No
     assert result.goals[0].resolved_slot_refs[0].startswith("slot:business_identifier:")
 
 
+@pytest.mark.parametrize(
+    "query",
+    (
+        "\u4ecb\u7ecd\u4e00\u4e0b\u4e1c\u534e\u80fd\u6e90",
+        "\u6211\u56fd\u78b3\u7ea4\u7ef4\u4e3b\u8981\u751f\u4ea7\u5382\u5546\u6280\u672f\u8def\u7ebf\u5206\u6790",
+    ),
+)
+def test_auto_unscoped_model_failure_falls_back_to_authorized_knowledge_scope(
+    query: str,
+) -> None:
+    result = _service(
+        _Model(TimeoutError("semantic provider unavailable")),
+        agent_registry_name="agent_run_registry.smoke.yaml",
+    ).route(
+        packet=_packet(query),
+        envelope=_envelope(
+            query,
+            workspace_preference="auto",
+            requested_resources=RequestedResources(),
+        ),
+    )
+
+    assert result.status == "proceed"
+    assert tuple(goal.goal_type for goal in result.goals) == ("knowledge.question_answer",)
+    assert result.scope_intent is not None
+    assert result.scope_intent.requested_resource_refs == RequestedResources()
+    assert result.grant is not None
+    assert result.grant.scope_outcome == "full"
+    assert result.grant.knowledge_base_ids == ("kb_default", "pdf")
+    assert "DETERMINISTIC_GOAL_FALLBACK" in result.reason_codes
+
+
+def test_auto_unscoped_model_failure_keeps_role_authorization_fail_closed() -> None:
+    query = "\u4ecb\u7ecd\u4e00\u4e0b\u4e1c\u534e\u80fd\u6e90"
+
+    result = _service(
+        _Model(TimeoutError("semantic provider unavailable")),
+        agent_registry_name="agent_run_registry.smoke.yaml",
+    ).route(
+        packet=_packet(query),
+        envelope=_envelope(
+            query,
+            role="unassigned-role",
+            workspace_preference="auto",
+            requested_resources=RequestedResources(),
+        ),
+    )
+
+    assert result.status == "reject"
+    assert result.handling_action == "reject"
+    assert result.grant is not None
+    assert result.grant.scope_outcome == "denied"
+    assert result.grant.knowledge_base_ids == ()
+    assert result.reason_codes == ("SCOPE_NOT_AVAILABLE",)
+
+
+def test_auto_no_retrieval_turn_keeps_zero_tool_conversation_fallback() -> None:
+    query = "\u4f60\u597d"
+    packet = _packet(query)
+    packet = packet.model_copy(
+        update={
+            "query_plan": packet.query_plan.model_copy(
+                update={"reason_tags": ["no_retrieval"]}
+            )
+        }
+    )
+
+    result = _service(
+        _Model(TimeoutError("semantic provider unavailable")),
+        agent_registry_name="agent_run_registry.smoke.yaml",
+    ).route(
+        packet=packet,
+        envelope=_envelope(query, workspace_preference="auto"),
+    )
+
+    assert result.status == "proceed"
+    assert result.handling_action == "direct_answer_no_tools"
+    assert tuple(goal.goal_type for goal in result.goals) == ("conversation.social_reply",)
+    assert result.grant is not None
+    assert result.grant.authorized_source_ids == ()
+
+
 def test_model_failure_or_low_confidence_reports_retryable_semantic_unavailability() -> None:
     for response in (
         TimeoutError("timeout"),

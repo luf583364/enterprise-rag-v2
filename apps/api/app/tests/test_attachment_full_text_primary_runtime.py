@@ -9,6 +9,7 @@ import pytest
 from app.application.attachment_full_text_primary_runtime import (
     AttachmentFullTextPrimaryError,
     AttachmentFullTextPrimaryRuntime,
+    _safe_reason_codes,
 )
 from app.application.current_orchestration_runtime import CurrentOrchestrationRuntime
 from app.application.evidence_assembler import EvidenceAssembler
@@ -283,3 +284,19 @@ def test_primary_runtime_refuses_route_lineage_mismatch_before_attachment_access
         )
 
     assert caught.value.code == "ATTACHMENT_PRIMARY_ROUTING_LINEAGE_MISMATCH"
+
+
+def test_primary_reason_projection_retains_nested_safe_analysis_diagnostics() -> None:
+    error = AttachmentFullTextPrimaryError(
+        "ATTACHMENT_PRIMARY_ANALYSIS_NOT_DELIVERABLE",
+        reason_codes=(
+            "ATTACHMENT_SEMANTIC_PROPOSAL_PROVIDER_UNAVAILABLE",
+            "ANALYSIS_VERIFICATION_REFUSED",
+        ),
+    )
+
+    assert _safe_reason_codes(error) == (
+        "ATTACHMENT_PRIMARY_ANALYSIS_NOT_DELIVERABLE",
+        "ATTACHMENT_SEMANTIC_PROPOSAL_PROVIDER_UNAVAILABLE",
+        "ANALYSIS_VERIFICATION_REFUSED",
+    )

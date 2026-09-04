@@ -116,4 +116,15 @@ describe("Unified dialogue entry boundaries", () => {
     expect(source).not.toContain("AnalysisContextPanel");
   });
 
+  it("keeps a rejected attachment turn available for an explicit retry", () => {
+    const source = readFileSync(
+      fileURLToPath(new URL("./DialogueView.vue", import.meta.url)),
+      "utf8",
+    );
+
+    expect(source).toContain("const submittedAttachments = [...composerAttachments.value]");
+    expect(source).toContain("composerAttachments.value = submittedAttachments");
+    expect(source).toContain("draft.value = payload.message");
+  });
+
 });

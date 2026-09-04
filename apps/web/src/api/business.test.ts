@@ -93,6 +93,28 @@ describe("unified dialogue api", () => {
     });
   });
 
+  it.each([
+    [409, "session_revision_conflict"],
+    [422, "server_memory_request_invalid"],
+  ])("preserves the typed primary-memory ingress code for HTTP %i", async (status, code) => {
+    const fetchMock = mockFetch(
+      () =>
+        new Response(JSON.stringify({ detail: { code } }), {
+          status,
+          headers: { "Content-Type": "application/json" },
+        }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    const result = await runBusinessTurn(turn("primary memory request"));
+
+    expect(result.status).toBe("failed");
+    expect(result.diagnostics).toMatchObject({
+      http_status: status,
+      error_code: code,
+    });
+  });
+
   it("ignores poisoned legacy knowledge scope fields on an ordinary chat request", async () => {
     const fetchMock = mockFetch(() => sseResponse([event("start", start("scope-1")), event("done", { type: "done", request_id: "scope-1", latency_ms: 1 })]));
     vi.stubGlobal("fetch", fetchMock);

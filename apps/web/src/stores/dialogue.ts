@@ -36,6 +36,7 @@ export const useDialogueStore = defineStore("dialogue", () => {
     [DEFAULT_DIALOGUE_SESSION_ID]: [],
   });
   const historyLoadErrorsBySession = ref<Record<string, string | undefined>>({});
+  const submissionErrorsBySession = ref<Record<string, string | undefined>>({});
   const isStreaming = ref(false);
   const tracesBySession = ref<Record<string, TraceState>>({
     [DEFAULT_DIALOGUE_SESSION_ID]: emptyTrace(DEFAULT_DIALOGUE_SESSION_ID),
@@ -45,6 +46,7 @@ export const useDialogueStore = defineStore("dialogue", () => {
   const inputLocked = computed(() => isStreaming.value);
   const messages = computed(() => currentMessages());
   const historyLoadError = computed(() => historyLoadErrorsBySession.value[sessionId.value] ?? null);
+  const submissionError = computed(() => submissionErrorsBySession.value[sessionId.value] ?? null);
   const latestBusinessPayload = computed<BusinessMessagePayload | null>(() => {
     const assistant = [...messages.value]
       .reverse()
@@ -128,16 +130,26 @@ export const useDialogueStore = defineStore("dialogue", () => {
     }
   }
 
-  async function sendMessage(content: string, attachmentRefs: string[] = []): Promise<void> {
+  async function sendMessage(content: string, attachmentRefs: string[] = []): Promise<boolean> {
     const message = content.trim();
-    if (!message || isStreaming.value || submissionPreparing) return;
+    if (!message || isStreaming.value || submissionPreparing) return false;
 
     submissionPreparing = true;
     abortController = new AbortController();
     const targetSessionId = sessionId.value;
-    const capability = auth.isAuthenticated
-      ? await resolveMemoryCapability(targetSessionId)
-      : disabledMemoryCapability(targetSessionId);
+    let capability: SessionMemoryCapabilityDTO;
+    try {
+      capability = auth.isAuthenticated
+        ? await resolveMemoryCapability(targetSessionId)
+        : disabledMemoryCapability(targetSessionId);
+    } catch (error) {
+      submissionErrorsBySession.value[targetSessionId] = memoryPreparationErrorText(error);
+      abortController = null;
+      submissionPreparing = false;
+      return false;
+    }
+
+    delete submissionErrorsBySession.value[targetSessionId];
     const correlationId = `turn-${crypto.randomUUID()}`;
     const current = currentMessages();
     tracesBySession.value[targetSessionId] = emptyTrace(targetSessionId);
@@ -149,8 +161,9 @@ export const useDialogueStore = defineStore("dialogue", () => {
     answerStarted = false;
     activeClientMessageWritesAllowed = capability.client_message_writes_allowed;
     const turnStartedAt = new Date().toISOString();
+    const userMessageId = newMessageId("user");
     current.push({
-      id: newMessageId("user"),
+      id: userMessageId,
       role: "user",
       content: message,
       createdAt: turnStartedAt,
@@ -174,27 +187,42 @@ export const useDialogueStore = defineStore("dialogue", () => {
     });
 
     try {
-      const result = await runBusinessTurn(
-        {
-          message,
-          sessionId: targetSessionId,
-          history: capability.client_history_required
-            ? completedChatHistory(current.slice(0, -2), MAX_ROUTING_HISTORY_TURNS)
-            : [],
-          routingPreference: routingPreference.value,
-          clientCorrelationId: capability.mode === "primary" ? correlationId : undefined,
-          expectedSessionRevision:
-            capability.mode === "primary" ? capability.session_revision : undefined,
-          attachmentRefs: [...new Set(attachmentRefs.filter(Boolean))],
-        },
-        {
-          apiKey: auth.normalizedApiKey,
-          signal: abortController.signal,
-          onStatus: updatePendingStatus,
-          onAnswerDelta: receiveAnswerDelta,
-          onChatEvent: applyChatEvent,
-        },
+      let result = await executeBusinessTurn({
+        message,
+        targetSessionId,
+        current,
+        capability,
+        correlationId,
+        attachmentRefs,
+      });
+
+      const refreshedCapability = await refreshedPrimaryCapabilityForRetry(
+        result,
+        capability,
+        targetSessionId,
       );
+      if (refreshedCapability) {
+        capability = refreshedCapability;
+        result = await executeBusinessTurn({
+          message,
+          targetSessionId,
+          current,
+          capability,
+          correlationId,
+          attachmentRefs,
+        });
+      }
+
+      if (isRejectedPrimaryIngress(result, capability)) {
+        discardProvisionalTurn(targetSessionId, userMessageId, activeAssistantId);
+        await refreshPrimaryTranscript(targetSessionId);
+        submissionErrorsBySession.value[targetSessionId] = primaryIngressErrorText(
+          result.diagnostics.error_code,
+        );
+        releaseRejectedSubmission();
+        return false;
+      }
+
       finalizeTrace(result);
       patchAssistant({
         content: result.text,
@@ -204,12 +232,137 @@ export const useDialogueStore = defineStore("dialogue", () => {
         traceSnapshot: cloneTrace(trace.value),
       });
       sealAssistant(result.status === "failed" ? "error" : "complete");
+      return true;
     } catch (error) {
       applyClientError(error);
+      return true;
     } finally {
       abortController = null;
       submissionPreparing = false;
     }
+  }
+
+  async function executeBusinessTurn(input: {
+    message: string;
+    targetSessionId: string;
+    current: ChatMessage[];
+    capability: SessionMemoryCapabilityDTO;
+    correlationId: string;
+    attachmentRefs: string[];
+  }): Promise<BusinessMessagePayload> {
+    return runBusinessTurn(
+      {
+        message: input.message,
+        sessionId: input.targetSessionId,
+        history: input.capability.client_history_required
+          ? completedChatHistory(input.current.slice(0, -2), MAX_ROUTING_HISTORY_TURNS)
+          : [],
+        routingPreference: routingPreference.value,
+        clientCorrelationId:
+          input.capability.mode === "primary" ? input.correlationId : undefined,
+        expectedSessionRevision:
+          input.capability.mode === "primary" ? input.capability.session_revision : undefined,
+        attachmentRefs: [...new Set(input.attachmentRefs.filter(Boolean))],
+      },
+      {
+        apiKey: auth.normalizedApiKey,
+        signal: abortController?.signal,
+        onStatus: updatePendingStatus,
+        onAnswerDelta: receiveAnswerDelta,
+        onChatEvent: applyChatEvent,
+      },
+    );
+  }
+
+  async function refreshedPrimaryCapabilityForRetry(
+    result: BusinessMessagePayload,
+    previous: SessionMemoryCapabilityDTO,
+    targetSessionId: string,
+  ): Promise<SessionMemoryCapabilityDTO | null> {
+    if (
+      previous.mode !== "primary" ||
+      result.status !== "failed" ||
+      result.diagnostics.error_code !== "session_revision_conflict"
+    ) {
+      return null;
+    }
+    try {
+      const refreshed = await sessionsApi.memoryCapability(targetSessionId, auth.normalizedApiKey);
+      return (
+        refreshed.mode === "primary" &&
+        refreshed.turn_state === "ready" &&
+        refreshed.session_revision !== previous.session_revision
+      )
+        ? refreshed
+        : null;
+    } catch {
+      return null;
+    }
+  }
+
+  function isRejectedPrimaryIngress(
+    result: BusinessMessagePayload,
+    capability: SessionMemoryCapabilityDTO,
+  ): boolean {
+    return (
+      capability.mode === "primary" &&
+      result.status === "failed" &&
+      [
+        "session_revision_conflict",
+        "session_turn_in_progress",
+        "session_turn_conflict",
+        "server_memory_request_invalid",
+      ].includes(result.diagnostics.error_code ?? "")
+    );
+  }
+
+  function discardProvisionalTurn(
+    targetSessionId: string,
+    userMessageId: string,
+    assistantMessageId: string | null,
+  ): void {
+    messagesBySession.value[targetSessionId] = (
+      messagesBySession.value[targetSessionId] ?? []
+    ).filter((item) => item.id !== userMessageId && item.id !== assistantMessageId);
+  }
+
+  async function refreshPrimaryTranscript(targetSessionId: string): Promise<void> {
+    try {
+      const remote = await sessionsApi.listMessages(targetSessionId, auth.normalizedApiKey);
+      messagesBySession.value[targetSessionId] = remote.map(toChatMessage);
+      hydratedSessions.add(targetSessionId);
+      delete historyLoadErrorsBySession.value[targetSessionId];
+    } catch {
+      // The rejection itself remains actionable even when the history refresh
+      // cannot complete. Never recreate the rejected optimistic user message.
+    }
+  }
+
+  function releaseRejectedSubmission(): void {
+    isStreaming.value = false;
+    answerStarted = false;
+    activeAssistantId = null;
+    activeStreamSessionId = null;
+    activeClientMessageWritesAllowed = true;
+  }
+
+  function primaryIngressErrorText(errorCode: string | null): string {
+    switch (errorCode) {
+      case "session_revision_conflict":
+        return "会话内容已更新，请查看同步后的记录后重新发送。";
+      case "session_turn_in_progress":
+        return "当前会话仍在处理上一条请求，请稍候再试。";
+      case "session_turn_conflict":
+        return "当前会话状态已变化，请同步会话后重新发送。";
+      case "server_memory_request_invalid":
+        return "会话服务已更新，请刷新页面后重新发送。";
+      default:
+        return "会话提交未被服务端接收，请重新发送。";
+    }
+  }
+
+  function memoryPreparationErrorText(_error: unknown): string {
+    return "暂时无法确认会话状态，未发送本次消息。请恢复服务连接后重试。";
   }
 
   function ensureSession(targetSessionId: string): void {
@@ -310,16 +463,20 @@ export const useDialogueStore = defineStore("dialogue", () => {
     targetSessionId: string,
   ): Promise<SessionMemoryCapabilityDTO> {
     if (!(await sessions.ensurePersistedSession(targetSessionId))) {
-      return disabledMemoryCapability(targetSessionId);
+      throw new Error("session_persistence_unavailable");
     }
     try {
       return await sessionsApi.memoryCapability(targetSessionId, auth.normalizedApiKey);
     } catch (error) {
       if (error instanceof SessionsApiError && error.status === 404) {
-        return disabledMemoryCapability(targetSessionId);
+        throw new Error("session_memory_capability_missing");
       }
-      return disabledMemoryCapability(targetSessionId);
+      throw error;
     }
+  }
+
+  function clearSubmissionError(): void {
+    delete submissionErrorsBySession.value[sessionId.value];
   }
 
   function applyClientError(error: unknown): void {
@@ -438,6 +595,7 @@ export const useDialogueStore = defineStore("dialogue", () => {
     messages,
     messagesBySession,
     historyLoadError,
+    submissionError,
     latestBusinessPayload,
     trace,
     unreadSessionIds,
@@ -445,6 +603,7 @@ export const useDialogueStore = defineStore("dialogue", () => {
     inputLocked,
     selectSession,
     retryHistoryLoad,
+    clearSubmissionError,
     sendMessage,
     setRoutingPreference,
     deleteSessionData,

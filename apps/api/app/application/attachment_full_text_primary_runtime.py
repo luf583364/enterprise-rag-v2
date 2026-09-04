@@ -486,10 +486,20 @@ def _compatibility_text(view: AnswerViewModelV1) -> str:
 
 
 def _safe_reason_codes(exc: Exception) -> tuple[str, ...]:
-    code = getattr(exc, "code", None)
-    if isinstance(code, str) and code and len(code) <= 128 and code.replace("_", "").isalnum():
-        return (code,)
-    return ()
+    candidates = [getattr(exc, "code", None)]
+    nested = getattr(exc, "reason_codes", ())
+    if isinstance(nested, (tuple, list)):
+        candidates.extend(nested)
+    return tuple(
+        dict.fromkeys(
+            value
+            for value in candidates
+            if isinstance(value, str)
+            and value
+            and len(value) <= 128
+            and value.replace("_", "").isalnum()
+        )
+    )
 
 
 def _aware(value: datetime) -> datetime:

@@ -777,6 +777,18 @@ def _deterministic_fallback(
             preference.business_identifier or "",
         )
 
+    # The UI's default is ``workspace_preference=auto``.  A transient semantic
+    # provider failure must not turn an otherwise ordinary, unscoped knowledge
+    # question into a terminal clarification.  Route it through the existing
+    # knowledge Goal instead: AuthorizedScopeService will still intersect the
+    # actor's role with the request-pinned enabled sources before any retrieval
+    # can occur.  This does not manufacture a resource selection or widen a
+    # previous grant.
+    if envelope.workspace_preference == "auto":
+        if "no_retrieval" in packet.query_plan.reason_tags:
+            return _conversation_candidate(packet.effective_query)
+        return _knowledge_candidate(packet.effective_query)
+
     slots = extract_slots(packet.effective_query)
     business_identifier = (
         slots.order_number or slots.express_no or slots.brand_number or slots.driver_name
@@ -891,6 +903,15 @@ def _knowledge_candidate(query: str) -> UnderstandingCandidate:
         objective="Answer from the explicitly selected governed knowledge scope",
         query=query,
         workspace="knowledge",
+    )
+
+
+def _conversation_candidate(query: str) -> UnderstandingCandidate:
+    return _fallback_candidate(
+        goal_type="conversation.social_reply",
+        objective="Answer a no-retrieval general conversation turn",
+        query=query,
+        workspace="general_chat",
     )
 
 
@@ -1058,7 +1079,7 @@ def _fallback_candidate(
     goal_type: str,
     objective: str,
     query: str,
-    workspace: Literal["knowledge", "business"],
+    workspace: Literal["knowledge", "business", "general_chat"],
     slot: SlotCandidate | None = None,
 ) -> UnderstandingCandidate:
     return UnderstandingCandidate(

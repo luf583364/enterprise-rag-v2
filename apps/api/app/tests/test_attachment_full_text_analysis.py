@@ -257,13 +257,16 @@ class _QueueCompletion:
     provider_id = "attachment-semantic-integration-fake"
     provider_version = "v1"
 
-    def __init__(self, *responses: str) -> None:
+    def __init__(self, *responses: str | Exception) -> None:
         self.responses = list(responses)
         self.requests: list[AttachmentSemanticCompletionRequest] = []
 
     def complete(self, request: AttachmentSemanticCompletionRequest) -> str:
         self.requests.append(request)
-        return self.responses.pop(0)
+        response = self.responses.pop(0)
+        if isinstance(response, Exception):
+            raise response
+        return response
 
 
 def test_attachment_analysis_reuses_standard_verified_analysis_chain() -> None:
@@ -354,7 +357,28 @@ def test_injected_semantic_verifier_failure_closes_without_artifact() -> None:
     assert result.artifact is None
     assert result.analysis_output is not None
     assert result.analysis_output.outcome == "refused"
-    assert result.reason_codes == ("ANALYSIS_VERIFICATION_REFUSED",)
+    assert result.reason_codes == (
+        "ANALYSIS_SEMANTIC_ATTACHMENT_CANDIDATE_READY",
+        "SEMANTIC_ATTACHMENT_UNSUPPORTED",
+        "ANALYSIS_VERIFICATION_REFUSED",
+    )
+
+
+def test_attachment_analysis_preserves_transient_provider_reason_for_safe_retry_diagnosis() -> None:
+    request = _two_chunk_request()
+    result = AttachmentFullTextAnalysisCoordinator(
+        strategy=AttachmentSemanticAnalysisStrategy(
+            _QueueCompletion(RuntimeError("temporary provider failure"))
+        ),
+        verifier=ClaimVerifierV2(),
+    ).analyze(
+        request,
+        produced_at=NOW + timedelta(seconds=3),
+    )
+
+    assert result.outcome == "refused"
+    assert result.artifact is None
+    assert result.reason_codes == ("ATTACHMENT_SEMANTIC_PROPOSAL_PROVIDER_UNAVAILABLE",)
 
 
 def test_real_semantic_components_preserve_full_bundle_closure() -> None:

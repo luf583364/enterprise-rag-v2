@@ -54,20 +54,10 @@ const usesBusinessRenderer = computed(
   () =>
     props.message.business?.kind === "analytics" || props.message.business?.kind === "lookup",
 );
-// Temporary-attachment reports retain an AnswerView for governed persistence,
-// citations and exports.  Their chat surface, however, is intentionally the
-// continuous Markdown reading layout used for document reviews.
-const usesAttachmentMarkdownReport = computed(
-  () =>
-    hasRenderableContent.value &&
-    props.message.answerView?.schema_version === "answer-view-model.v1" &&
-    props.message.answerView.citations.some(
-      (citation) => citation.source_type === "temporary_attachment",
-    ),
-);
-const rendersAnswerView = computed(
-  () => Boolean(props.message.answerView) && !usesAttachmentMarkdownReport.value,
-);
+// Delivery owns every approved AnswerView, including temporary-attachment
+// analyses. Rendering one common view prevents a document response from
+// bypassing the verified headings, limitations, citations, and table rules.
+const rendersAnswerView = computed(() => Boolean(props.message.answerView));
 const showRetrievalActivity = computed(
   () =>
     props.message.role === "assistant" &&

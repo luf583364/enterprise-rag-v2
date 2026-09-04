@@ -278,7 +278,8 @@ llm:
     # 适配器超限即失败，绝不截断中间正文或静默切换到 Ollama。
     attachment_semantic_model: glm-5.1
     attachment_semantic_timeout_seconds: 45
-    attachment_semantic_retry_times: 0
+    # 仅对同一份受治理提示进行一次 GLM 瞬时故障重试；总时限仍由调用预算约束。
+    attachment_semantic_retry_times: 1
     attachment_semantic_retry_delay_seconds: 0.5
     attachment_semantic_temperature: 0.0
     attachment_semantic_max_prompt_chars: 65536

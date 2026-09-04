@@ -123,6 +123,16 @@ def _llm_defaults(llm: dict[str, Any]) -> dict[str, Any]:
             "understanding_max_tokens": 1024,
             "understanding_max_chars": 16000,
             "understanding_thinking_type": "disabled",
+            "attachment_semantic_model": llm.get("attachment_semantic_model")
+            or llm.get("glm_model")
+            or llm.get("model")
+            or "glm-5.1",
+            "attachment_semantic_timeout_seconds": 45,
+            "attachment_semantic_retry_times": 1,
+            "attachment_semantic_retry_delay_seconds": 0.5,
+            "attachment_semantic_temperature": 0.0,
+            "attachment_semantic_max_prompt_chars": 65536,
+            "attachment_semantic_thinking_type": "disabled",
             "base_url": llm.get("glm_base_url", "https://open.bigmodel.cn/api/paas/v4"),
             "timeout_seconds": llm.get("timeout", 60),
             "retry_times": llm.get("retry_times", 2),

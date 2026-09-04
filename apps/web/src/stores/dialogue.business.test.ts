@@ -605,7 +605,105 @@ describe("dialogue business result isolation", () => {
     );
     expect(store.messages[1].content).not.toContain("选择知识库");
   });
+  it("retries a primary-memory turn once after synchronizing a newer revision", async () => {
+    authenticate();
+    await hydratePrimaryDialogueSession("primary-retry");
+    memoryCapability
+      .mockResolvedValueOnce(primaryCapability("primary-retry", 2))
+      .mockResolvedValueOnce(primaryCapability("primary-retry", 4));
+    runBusinessTurn
+      .mockResolvedValueOnce(failedPayload("session_revision_conflict"))
+      .mockResolvedValueOnce(payload("primary-retry"));
+    const store = useDialogueStore();
+    store.selectSession("primary-retry");
+
+    const accepted = await store.sendMessage("retry after concurrent update");
+
+    expect(accepted).toBe(true);
+    expect(runBusinessTurn).toHaveBeenCalledTimes(2);
+    expect(runBusinessTurn.mock.calls[0][0]).toMatchObject({
+      sessionId: "primary-retry",
+      expectedSessionRevision: 2,
+    });
+    expect(runBusinessTurn.mock.calls[1][0]).toMatchObject({
+      sessionId: "primary-retry",
+      expectedSessionRevision: 4,
+    });
+    expect(store.messages).toHaveLength(2);
+    expect(store.messages.map((message) => message.role)).toEqual(["user", "assistant"]);
+    expect(store.submissionError).toBeNull();
+  });
+
+  it("removes the optimistic pair when primary ingress rejects it", async () => {
+    authenticate();
+    await hydratePrimaryDialogueSession("primary-invalid");
+    memoryCapability.mockResolvedValueOnce(primaryCapability("primary-invalid", 2));
+    runBusinessTurn.mockResolvedValueOnce(failedPayload("server_memory_request_invalid"));
+    const store = useDialogueStore();
+    store.selectSession("primary-invalid");
+
+    const accepted = await store.sendMessage("do not leave a ghost turn");
+
+    expect(accepted).toBe(false);
+    expect(store.messages).toEqual([]);
+    expect(store.submissionError).toContain("刷新页面");
+    expect(store.inputLocked).toBe(false);
+  });
+
+  it("does not append a user message when the primary-memory capability cannot be verified", async () => {
+    authenticate();
+    await hydratePrimaryDialogueSession("primary-unavailable");
+    memoryCapability.mockRejectedValueOnce(new Error("capability unavailable"));
+    const store = useDialogueStore();
+    store.selectSession("primary-unavailable");
+
+    const accepted = await store.sendMessage("do not send without a memory contract");
+
+    expect(accepted).toBe(false);
+    expect(runBusinessTurn).not.toHaveBeenCalled();
+    expect(store.messages).toEqual([]);
+    expect(store.submissionError).toContain("未发送本次消息");
+    expect(store.inputLocked).toBe(false);
+  });
 });
+
+async function hydratePrimaryDialogueSession(sessionId: string): Promise<void> {
+  listSessions.mockResolvedValueOnce([
+    {
+      session_id: sessionId,
+      session_type: "dialogue",
+      title: "Primary dialogue",
+      created_at: "2026-09-04T00:00:00Z",
+    },
+  ]);
+  await useSessionsStore().ensureHydrated();
+}
+
+function primaryCapability(sessionId: string, revision: number) {
+  return {
+    session_id: sessionId,
+    enabled: true,
+    mode: "primary" as const,
+    session_revision: revision,
+    turn_state: "ready" as const,
+    client_history_required: false,
+    client_message_writes_allowed: false,
+    expected_revision_required: true,
+  };
+}
+
+function failedPayload(errorCode: string): BusinessMessagePayload {
+  return {
+    ...payload("primary-failed"),
+    status: "failed",
+    text: "request rejected before persistence",
+    diagnostics: {
+      ...payload("primary-failed").diagnostics,
+      http_status: errorCode === "server_memory_request_invalid" ? 422 : 409,
+      error_code: errorCode,
+    },
+  };
+}
 
 function authenticate(): void {
   const user: IdentityUser = {

@@ -24,6 +24,12 @@ import type {
 import type { RoutingPreference } from "@shared/workspace-routing";
 
 const CHAT_ENDPOINT = "/api/chat" as const;
+const SESSION_MEMORY_INGRESS_CODES = new Set([
+  "session_revision_conflict",
+  "session_turn_in_progress",
+  "session_turn_conflict",
+  "server_memory_request_invalid",
+]);
 const RETRIEVAL_PROGRESS_PREFIX = "正在检索知识库并整理回答";
 const ORDER_ID_RE = /\b(?:SM\d{10,}|RD\d{8,16})\b/i;
 
@@ -259,6 +265,7 @@ function failurePayload(
   const status =
     error instanceof AnalyticsApiError || error instanceof ChatApiError ? error.status : null;
   const executionStatus = status === 401 || status === 403 ? "permission_denied" : "failed";
+  const ingressCode = chatIngressErrorCode(error);
   return {
     kind: "text",
     capability: "general_chat",
@@ -275,12 +282,35 @@ function failurePayload(
       endpoint,
       status,
       startedAt,
-      executionStatus === "permission_denied" ? "permission_denied" : "request_failed",
+      executionStatus === "permission_denied"
+        ? "permission_denied"
+        : ingressCode ?? "request_failed",
     ),
     raw_response: {
       error: error instanceof Error ? error.message : String(error),
     },
   };
+}
+
+/**
+ * FastAPI returns structured ingress errors as { detail: { code, ... } }.
+ * Keep only supported memory-contract codes at this boundary. The dialogue
+ * store can then recover a stale revision without parsing server prose.
+ */
+function chatIngressErrorCode(error: unknown): string | null {
+  if (!(error instanceof ChatApiError)) return null;
+  try {
+    const parsed: unknown = JSON.parse(error.message);
+    if (!parsed || typeof parsed !== "object") return null;
+    const detail = (parsed as { detail?: unknown }).detail;
+    if (!detail || typeof detail !== "object") return null;
+    const code = (detail as { code?: unknown }).code;
+    return typeof code === "string" && SESSION_MEMORY_INGRESS_CODES.has(code)
+      ? code
+      : null;
+  } catch {
+    return null;
+  }
 }
 
 function workspacePreference(

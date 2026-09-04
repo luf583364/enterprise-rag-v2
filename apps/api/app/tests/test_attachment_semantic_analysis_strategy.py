@@ -256,10 +256,14 @@ def test_strategy_fails_closed_for_provider_malformed_and_scope_outputs() -> Non
         )
     ).propose(analysis_input)
 
-    for result in (provider_failure, malformed_result, escaped_scope):
+    for result, reason_code in (
+        (provider_failure, "ATTACHMENT_SEMANTIC_PROPOSAL_PROVIDER_UNAVAILABLE"),
+        (malformed_result, "ATTACHMENT_SEMANTIC_PROPOSAL_RESPONSE_INVALID"),
+        (escaped_scope, "ATTACHMENT_SEMANTIC_PROPOSAL_SCOPE_MISMATCH"),
+    ):
         assert result.outcome == "unsupported"
         assert result.claims == ()
-        assert result.reason_codes == ("ATTACHMENT_SEMANTIC_PROPOSAL_UNAVAILABLE",)
+        assert result.reason_codes == (reason_code,)
 
 
 def test_strategy_returns_no_partial_candidates_when_input_budget_is_exceeded() -> None:

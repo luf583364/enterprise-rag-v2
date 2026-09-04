@@ -162,7 +162,11 @@ def build_attachment_semantic_completion(
         ),
         base_url=str(glm_cfg.get("base_url") or "https://open.bigmodel.cn/api/paas/v4"),
         timeout_seconds=int(_configured_value(glm_cfg, "attachment_semantic_timeout_seconds", 45)),
-        retry_times=int(_configured_value(glm_cfg, "attachment_semantic_retry_times", 0)),
+        # Attachment semantic calls are deterministic, scope-closed JSON
+        # requests. One bounded same-provider retry handles transient GLM
+        # transport/provider failures without introducing a legacy or
+        # cross-provider fallback.
+        retry_times=int(_configured_value(glm_cfg, "attachment_semantic_retry_times", 1)),
         retry_delay_seconds=float(
             _configured_value(glm_cfg, "attachment_semantic_retry_delay_seconds", 0.5)
         ),

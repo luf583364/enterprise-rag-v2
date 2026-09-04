@@ -56,11 +56,20 @@ class _Draft:
 
 
 class _ProviderFailure(RuntimeError):
-    pass
+    def __init__(self, reason_code: str) -> None:
+        self.reason_code = reason_code
+        super().__init__(reason_code)
 
 
 class _BudgetExceeded(RuntimeError):
-    pass
+    def __init__(
+        self,
+        message: str,
+        *,
+        reason_code: str = "ATTACHMENT_SEMANTIC_ANALYSIS_BUDGET_EXCEEDED",
+    ) -> None:
+        self.reason_code = reason_code
+        super().__init__(message)
 
 
 class AttachmentSemanticAnalysisStrategy:
@@ -172,17 +181,17 @@ class AttachmentSemanticAnalysisStrategy:
                 if len(reduced) >= len(drafts):
                     raise _BudgetExceeded("semantic reduce did not converge")
                 drafts = reduced
-        except _BudgetExceeded:
+        except _BudgetExceeded as exc:
             return self._terminal(
                 analysis_input,
                 outcome="budget_exceeded",
-                reason_code="ATTACHMENT_SEMANTIC_ANALYSIS_BUDGET_EXCEEDED",
+                reason_code=exc.reason_code,
             )
-        except (_ProviderFailure, ValueError):
+        except _ProviderFailure as exc:
             return self._terminal(
                 analysis_input,
                 outcome="unsupported",
-                reason_code="ATTACHMENT_SEMANTIC_PROPOSAL_UNAVAILABLE",
+                reason_code=exc.reason_code,
             )
 
         expected_ids = {item.evidence_id for item in items}
@@ -203,7 +212,7 @@ class AttachmentSemanticAnalysisStrategy:
             return self._terminal(
                 analysis_input,
                 outcome="unsupported",
-                reason_code="ATTACHMENT_SEMANTIC_PROPOSAL_UNAVAILABLE",
+                reason_code="ATTACHMENT_SEMANTIC_CANDIDATE_SCOPE_INVALID",
             )
         if not claims:
             return self._terminal(
@@ -283,17 +292,24 @@ class AttachmentSemanticAnalysisStrategy:
         try:
             raw = self._completion.complete(request)
         except Exception as exc:
-            raise _ProviderFailure("semantic proposal provider failed") from exc
+            raise _ProviderFailure(
+                "ATTACHMENT_SEMANTIC_PROPOSAL_PROVIDER_UNAVAILABLE"
+            ) from exc
         used = estimate_tokens(raw)
         if used < 1:
-            raise _ProviderFailure("semantic proposal provider returned empty output")
+            raise _ProviderFailure("ATTACHMENT_SEMANTIC_PROPOSAL_RESPONSE_EMPTY")
         if used > request.max_output_tokens:
-            raise _BudgetExceeded("semantic proposal output budget exceeded")
+            raise _BudgetExceeded(
+                "semantic proposal output budget exceeded",
+                reason_code="ATTACHMENT_SEMANTIC_PROPOSAL_OUTPUT_BUDGET_EXCEEDED",
+            )
         try:
             decoded = json.loads(raw)
             return _ProposalPayload.model_validate(decoded), used
         except (json.JSONDecodeError, TypeError, ValidationError, ValueError) as exc:
-            raise _ProviderFailure("semantic proposal response is invalid") from exc
+            raise _ProviderFailure(
+                "ATTACHMENT_SEMANTIC_PROPOSAL_RESPONSE_INVALID"
+            ) from exc
 
     def _terminal(
         self,
@@ -460,7 +476,7 @@ def _reduce_prompt(query: str, drafts: tuple[_Draft, ...]) -> str:
 
 def _validate_claim_evidence(claims: tuple[_ProposedClaim, ...], allowed: set[str]) -> None:
     if any(not set(claim.evidence_ids) <= allowed for claim in claims):
-        raise ValueError("semantic proposal references out-of-scope Evidence")
+        raise _ProviderFailure("ATTACHMENT_SEMANTIC_PROPOSAL_SCOPE_MISMATCH")
 
 
 def _candidate_claims(

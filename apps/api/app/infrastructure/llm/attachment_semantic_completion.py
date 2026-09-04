@@ -12,6 +12,7 @@ governed attachment-analysis prompt would be an unsafe, silent degradation.
 from __future__ import annotations
 
 from dataclasses import replace
+from math import ceil
 
 from app.domain.agent_run.attachment_semantic_analysis_ports import (
     AttachmentSemanticCompletionRequest,
@@ -42,9 +43,15 @@ class GLMAttachmentSemanticCompletion:
         # The domain port carries a per-call wall-clock budget.  Configuring a
         # fresh immutable provider for each call prevents a proposal/reduction
         # request from inheriting a looser generic-answer timeout or char limit.
+        # When the dedicated provider has a bounded retry policy, split the
+        # request-owned wall-clock budget across all attempts.  Otherwise one
+        # slow first attempt could consume the entire Analysis budget before a
+        # transient retry has any chance to run.  This remains one identical,
+        # scope-closed prompt per attempt; it is not a fallback to another
+        # provider or a different attachment projection.
         call_config = replace(
             self._config,
-            timeout_seconds=max(1, (request.timeout_ms + 999) // 1000),
+            timeout_seconds=_per_attempt_timeout_seconds(self._config, request.timeout_ms),
             max_tokens=request.max_output_tokens,
             max_chars=self._max_prompt_chars,
         )
@@ -54,6 +61,15 @@ class GLMAttachmentSemanticCompletion:
             EvidencePack(query=f"attachment-semantic:{request.operation}"),
             max_tokens=request.max_output_tokens,
         )
+
+
+def _per_attempt_timeout_seconds(config: GLMConfig, request_timeout_ms: int) -> int:
+    """Reserve retry delay inside the caller's immutable request budget."""
+
+    attempts = max(1, config.retry_times + 1)
+    retry_delay_ms = max(0, ceil(config.retry_delay_seconds * 1_000))
+    available_ms = max(1, request_timeout_ms - retry_delay_ms * (attempts - 1))
+    return max(1, min(config.timeout_seconds, available_ms // (attempts * 1_000)))
 
 
 __all__ = ["GLMAttachmentSemanticCompletion"]

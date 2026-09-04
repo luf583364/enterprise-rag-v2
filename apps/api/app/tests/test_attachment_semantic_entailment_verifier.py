@@ -94,9 +94,9 @@ def test_verifier_rejects_empty_scope_escape_and_unsupported_decisions() -> None
     ]
 
     assert [item.outcome for item in decisions] == ["unsupported"] * 4
-    assert decisions[0].reason_code == "ATTACHMENT_SEMANTIC_VERIFIER_UNAVAILABLE"
+    assert decisions[0].reason_code == "ATTACHMENT_SEMANTIC_VERIFIER_RESPONSE_INVALID"
     assert decisions[1].reason_code == "ATTACHMENT_SEMANTIC_VERIFIER_SCOPE_MISMATCH"
-    assert decisions[2].reason_code == "ATTACHMENT_SEMANTIC_VERIFIER_UNAVAILABLE"
+    assert decisions[2].reason_code == "ATTACHMENT_SEMANTIC_VERIFIER_RESPONSE_INVALID"
     assert decisions[3].reason_code == "ATTACHMENT_SEMANTIC_NOT_ENTAILED"
     assert all(item.evidence_ids == () for item in decisions)
 
@@ -112,9 +112,8 @@ def test_verifier_fails_closed_for_provider_or_strict_json_failure() -> None:
     ).verify(claim, analysis_input.evidence)
 
     assert provider.outcome == markdown.outcome == "unsupported"
-    assert (
-        provider.reason_code == markdown.reason_code == ("ATTACHMENT_SEMANTIC_VERIFIER_UNAVAILABLE")
-    )
+    assert provider.reason_code == "ATTACHMENT_SEMANTIC_VERIFIER_PROVIDER_UNAVAILABLE"
+    assert markdown.reason_code == "ATTACHMENT_SEMANTIC_VERIFIER_RESPONSE_INVALID"
 
 
 def test_verifier_never_reads_unreferenced_bundle_evidence() -> None:

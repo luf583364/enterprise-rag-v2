@@ -34,7 +34,20 @@ class _VerificationPayload(ContractModel):
 
 
 class _VerificationBudgetExceeded(RuntimeError):
-    pass
+    def __init__(
+        self,
+        message: str,
+        *,
+        reason_code: str = "ATTACHMENT_SEMANTIC_VERIFICATION_BUDGET_EXCEEDED",
+    ) -> None:
+        self.reason_code = reason_code
+        super().__init__(message)
+
+
+class _VerificationProviderFailure(RuntimeError):
+    def __init__(self, reason_code: str) -> None:
+        self.reason_code = reason_code
+        super().__init__(reason_code)
 
 
 class AttachmentSemanticEntailmentVerifier:
@@ -83,10 +96,10 @@ class AttachmentSemanticEntailmentVerifier:
                 started_ns,
                 prompt=_verification_prompt(claim, selected),
             )
-        except _VerificationBudgetExceeded:
-            return self._unsupported("ATTACHMENT_SEMANTIC_VERIFICATION_BUDGET_EXCEEDED")
-        except (RuntimeError, ValueError):
-            return self._unsupported("ATTACHMENT_SEMANTIC_VERIFIER_UNAVAILABLE")
+        except _VerificationBudgetExceeded as exc:
+            return self._unsupported(exc.reason_code)
+        except _VerificationProviderFailure as exc:
+            return self._unsupported(exc.reason_code)
 
         if not set(final.evidence_ids) <= set(claim.evidence_ids):
             return self._unsupported("ATTACHMENT_SEMANTIC_VERIFIER_SCOPE_MISMATCH")
@@ -120,13 +133,24 @@ class AttachmentSemanticEntailmentVerifier:
         try:
             raw = self._completion.complete(request)
         except Exception as exc:
-            raise RuntimeError("semantic verification provider failed") from exc
-        if not raw.strip() or estimate_tokens(raw) > request.max_output_tokens:
-            raise RuntimeError("semantic verification output budget exceeded")
+            raise _VerificationProviderFailure(
+                "ATTACHMENT_SEMANTIC_VERIFIER_PROVIDER_UNAVAILABLE"
+            ) from exc
+        if not raw.strip():
+            raise _VerificationProviderFailure(
+                "ATTACHMENT_SEMANTIC_VERIFIER_RESPONSE_EMPTY"
+            )
+        if estimate_tokens(raw) > request.max_output_tokens:
+            raise _VerificationBudgetExceeded(
+                "semantic verification output budget exceeded",
+                reason_code="ATTACHMENT_SEMANTIC_VERIFIER_OUTPUT_BUDGET_EXCEEDED",
+            )
         try:
             return _VerificationPayload.model_validate(json.loads(raw))
         except (json.JSONDecodeError, TypeError, ValidationError, ValueError) as exc:
-            raise RuntimeError("semantic verification response is invalid") from exc
+            raise _VerificationProviderFailure(
+                "ATTACHMENT_SEMANTIC_VERIFIER_RESPONSE_INVALID"
+            ) from exc
 
     def _unsupported(self, reason_code: str) -> SemanticVerificationDecisionV1:
         return SemanticVerificationDecisionV1(
