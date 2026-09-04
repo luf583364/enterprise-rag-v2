@@ -92,7 +92,7 @@ def _explain(service, actor, user_id: str, kb_id: str):
     )
 
 
-def test_shadow_explain_keeps_v1_effective_and_marks_organization_blocker() -> None:
+def test_shadow_explain_matches_v1_and_v2_for_canonical_organization_grant() -> None:
     _, _, kbs, governance, user, actor, service = _stack()
     kbs.create("pdf", "PDF")
     governance.upsert_grant(
@@ -108,12 +108,9 @@ def test_shadow_explain_keeps_v1_effective_and_marks_organization_blocker() -> N
     assert result.decision == "ALLOW"
     assert result.effective_decision_source == "V1"
     assert result.v1_allowed is True
-    assert result.v2_allowed is False
-    assert result.reason_codes == (
-        "LEGACY_ORGANIZATION_GRANT",
-        "ORGANIZATION_POLICY_UNRESOLVED",
-        "REQUIRES_BUSINESS_DECISION",
-    )
+    assert result.v2_allowed is True
+    assert result.resource_sources[0].source_kind == "ORGANIZATION_GRANT"
+    assert result.reason_codes == ()
 
 
 def test_enforce_explain_uses_v2_and_preserves_secondary_grant_source() -> None:
@@ -250,8 +247,6 @@ def test_explain_api_requires_an_interactive_grant_read_session(monkeypatch) -> 
         },
     )
     assert response.status_code == 200
-    assert response.json()["reason_codes"] == [
-        "LEGACY_ORGANIZATION_GRANT",
-        "ORGANIZATION_POLICY_UNRESOLVED",
-        "REQUIRES_BUSINESS_DECISION",
-    ]
+    assert response.json()["reason_codes"] == []
+    assert response.json()["v2_allowed"] is True
+    assert response.json()["resource_sources"][0]["source_kind"] == "ORGANIZATION_GRANT"

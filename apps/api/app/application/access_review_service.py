@@ -116,12 +116,20 @@ class AccessReviewService:
         active_query_grants = tuple(
             grant for grant in snapshot.grants if _active_query_grant(grant, now)
         )
+        organization_grants = tuple(
+            grant
+            for grant in active_query_grants
+            if grant.subject_type == "ORGANIZATION"
+            and grant.subject_id == self._canonical_organization_id
+        )
         grants_by_kb: dict[str, list[object]] = defaultdict(list)
         for grant in active_query_grants:
             grants_by_kb[grant.knowledge_base_id].append(grant)
 
         effective_v2_resources: dict[str, set[str]] = defaultdict(set)
         for user in active_users:
+            for grant in organization_grants:
+                effective_v2_resources[user.user_id].add(grant.knowledge_base_id)
             for grant in grants_by_subject.get(("USER", user.user_id), ()):
                 if _active_query_grant(grant, now):
                     effective_v2_resources[user.user_id].add(grant.knowledge_base_id)
@@ -131,26 +139,6 @@ class AccessReviewService:
                         effective_v2_resources[user.user_id].add(grant.knowledge_base_id)
 
         findings: list[AccessReviewFinding] = []
-        organization_grants = tuple(
-            grant
-            for grant in active_query_grants
-            if grant.subject_type == "ORGANIZATION"
-            and grant.subject_id == self._canonical_organization_id
-        )
-        if organization_grants:
-            findings.append(
-                _finding(
-                    "ORGANIZATION_POLICY_UNRESOLVED",
-                    AccessReviewSeverity.BLOCKER,
-                    AccessReviewCategory.LEGACY_COMPATIBILITY,
-                    None,
-                    None,
-                    "Active V1 Organization grants have no frozen V2 subject semantics.",
-                    tuple(f"grant:{grant.grant_id}" for grant in organization_grants),
-                    "Obtain an owner-approved Organization authorization decision before enforce.",
-                )
-            )
-
         for user in active_users:
             effective_memberships = effective_memberships_by_user[user.user_id]
             if not effective_memberships:
@@ -168,33 +156,18 @@ class AccessReviewService:
                 )
             v2_resources = effective_v2_resources[user.user_id]
             if not v2_resources:
-                legacy_org = bool(organization_grants)
                 findings.append(
                     _finding(
                         "ACTIVE_USER_WITHOUT_V2_RESOURCE",
-                        AccessReviewSeverity.HIGH if legacy_org else AccessReviewSeverity.WARNING,
+                        AccessReviewSeverity.WARNING,
                         AccessReviewCategory.DATA_GOVERNANCE,
                         user.user_id,
                         None,
                         "Active user has no effective V2 Knowledge Base QUERY resource.",
-                        ("v1:organization_grant" if legacy_org else "v1:unknown_or_empty",),
-                        "Review formal Department/User grants; do not infer Organization semantics.",
+                        ("v1:unknown_or_empty",),
+                        "Review formal Organization, Department, and User grants.",
                     )
                 )
-            if organization_grants:
-                for grant in organization_grants:
-                    findings.append(
-                        _finding(
-                            "LEGACY_ONLY_RESOURCE_ACCESS",
-                            AccessReviewSeverity.HIGH,
-                            AccessReviewCategory.LEGACY_COMPATIBILITY,
-                            user.user_id,
-                            grant.knowledge_base_id,
-                            "V1 Organization Grant may allow access that V2 does not model.",
-                            (f"grant:{grant.grant_id}", "reason:ORGANIZATION_POLICY_UNRESOLVED"),
-                            "Resolve Organization policy; do not copy or reinterpret the Grant automatically.",
-                        )
-                    )
 
         for user in snapshot.users:
             if user.status != "ARCHIVED":

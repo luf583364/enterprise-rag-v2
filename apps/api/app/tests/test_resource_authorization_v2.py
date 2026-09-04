@@ -4,6 +4,10 @@ from datetime import UTC, datetime, timedelta
 
 from app.domain.identity.departments import DepartmentStatus, MembershipType
 from app.domain.identity.models import UserRole
+from app.domain.identity.resource_authorization import (
+    ResourceGrantSource,
+    ResourceGrantSourceKind,
+)
 from app.domain.knowledge_base.access_grants import GrantStatus, GrantSubjectType
 from app.infrastructure.persistence.db import init_db, make_engine, make_session_factory
 from app.infrastructure.persistence.department_membership_store import DepartmentMembershipStore
@@ -161,6 +165,61 @@ def test_v2_uses_effective_primary_and_secondary_and_preserves_all_sources() -> 
         (secondary.membership_id, "DEPARTMENT_GRANT"),
         (None, "DIRECT_USER_GRANT"),
     }
+
+
+def test_canonical_organization_grant_applies_to_every_active_user_and_preserves_source() -> None:
+    _, _, _, kbs, governance, resolver, user = _stack()
+    kbs.create("kb-org", "Organization")
+    grant = _grant(
+        governance,
+        kb_id="kb-org",
+        subject_type=GrantSubjectType.ORGANIZATION,
+        subject_id="org-dhe",
+        actor_id=user.user_id,
+        valid_until=NOW + timedelta(days=2),
+    )
+
+    result = resolver.resolve(actor_id=user.user_id, evaluated_at=NOW)
+    comparison = resolver.compare_v1_and_v2(actor_id=user.user_id, evaluated_at=NOW)
+
+    assert result.knowledge_base_ids() == ("kb-org",)
+    assert result.authorization_revalidate_at == NOW + timedelta(days=2)
+    assert result.authorized_resources[0].sources == (
+        ResourceGrantSource(
+            source_kind=ResourceGrantSourceKind.ORGANIZATION_GRANT,
+            grant_id=grant.grant_id,
+            subject_type="ORGANIZATION",
+            subject_id="org-dhe",
+        ),
+    )
+    assert [(item.resource_id, item.kind.value) for item in comparison.differences] == [
+        ("kb-org", "SAME")
+    ]
+
+
+def test_organization_grant_is_exactly_scoped_and_never_applies_to_disabled_user() -> None:
+    sessions, _, _, kbs, governance, resolver, user = _stack()
+    kbs.create("kb-org", "Organization")
+    _grant(
+        governance,
+        kb_id="kb-org",
+        subject_type=GrantSubjectType.ORGANIZATION,
+        subject_id="org-dhe",
+        actor_id=user.user_id,
+    )
+
+    other_organization = SqliteResourceAuthorizationStore(
+        sessions, canonical_organization_id="another-org"
+    )
+    assert other_organization.resolve(actor_id=user.user_id, evaluated_at=NOW).knowledge_base_ids() == ()
+
+    with sessions() as session:
+        row = session.get(UserRow, user.user_id)
+        assert row is not None
+        row.status = "DISABLED"
+        row.is_active = False
+        session.commit()
+    assert resolver.resolve(actor_id=user.user_id, evaluated_at=NOW).knowledge_base_ids() == ()
 
 
 def test_v2_excludes_disabled_or_temporally_ineffective_memberships_and_grants() -> None:

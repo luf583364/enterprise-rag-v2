@@ -6,16 +6,15 @@ The repository-root local runtime profile (an untracked deployment configuration
 
 ```text
 FF_V2_RESOURCE_AUTHORIZATION_V2=true
-FF_V2_RESOURCE_AUTHORIZATION_RUNTIME_MODE=shadow
+FF_V2_RESOURCE_AUTHORIZATION_RUNTIME_MODE=enforce
 ```
 
-`shadow` leaves V1 as the final normal-chat authorization truth. It is not an
-enforce rollout. Never move to `enforce` merely because the code or configuration
-supports it. The request-scoped grant still carries the independently resolved
-`knowledge.query.execute` functional permission so the governed executor can
-honor an already-authorized V1 knowledge scope. This marker cannot add a knowledge
-base, source, document, Goal, or execution capability; all resource selection
-continues to come from the V1 scope while in `shadow`.
+`enforce` makes V2 the only final normal-chat resource truth. It was selected
+after the owner confirmed canonical Organization and Sales primary-membership
+semantics and the real-data V1/V2 comparison reached zero differences. The
+request-scoped grant still requires the independently resolved
+`knowledge.query.execute` functional permission. This marker cannot add a
+knowledge base, source, document, Goal, or execution capability.
 
 ## Manual enforcement procedure
 
@@ -56,19 +55,25 @@ sidecar computation itself must be disabled, but it removes runtime comparison.
 
 ## Current hold point
 
-The 2026-09-03 read-only preflight still requires `NOT_READY_FOR_ENFORCE`.
+The 2026-09-04 owner decision resolved the Organization semantic:
+`organization-default` represents every ACTIVE, enabled user. Resource
+Authorization V2 now models that Grant directly and preserves it as an
+`ORGANIZATION_GRANT` source. The earlier Organization-policy blocker no longer
+applies.
+
+The environment passed the Resource Authorization enforce preflight after the
+confirmed Department membership update.
 Authorization revision 27 contains one active `ORGANIZATION` Query grant from
 `organization-default` to `policy-v2`, plus three active department grants to
-`PP`, `pdf`, and `xlsx`. The active users resolve to six `LEGACY_ONLY`
-knowledge-base assignments in total and zero V2 assignments. Every stored
-department membership is currently `access_enabled=false`, and V2 has no
-verified Organization-membership authority.
+`PP`, `pdf`, and `xlsx`. Every stored department membership is currently
+`access_enabled=false`.
 
-Changing the runtime mode to `enforce` in this state would remove all currently
-visible knowledge bases for all three active users. Do not mutate grants,
-memberships, users, or this runtime mode merely to make the preflight green.
-The owner must first decide whether `organization-default` means every active
-user or a narrower population, which department owns `policy-v2`, and which
-stored department memberships are data-access-bearing. After that decision is
-implemented through the governed authorization operations, rerun the exact
-V1/V2 comparison and require zero unexplained differences before enforce.
+The 2026-09-04 real-data comparator reports all seven user/resource projections
+as `SAME`: `policy-v2` for all three ACTIVE users and `PP`, `pdf`, `xlsx` for
+`dhe04750`. Its ACTIVE primary Sales membership now has `access_enabled=true`;
+the Logistics secondary membership and all unrelated memberships remain
+unchanged.
+
+Authorization revision 28 records the owner-confirmed governed membership
+change. Production promotion remains separately subject to release, deployment,
+and authenticated smoke gates.

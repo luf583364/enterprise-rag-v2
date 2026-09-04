@@ -291,6 +291,7 @@ const recentKbs = computed(() =>
 );
 
 function knowledgeGrantLabel(kb: ReadableKnowledgeBase): string {
+  if (kb.grant_sources.includes("organization")) return "全员授权";
   if (kb.grant_sources.includes("direct_user")) return "管理员直接授权";
   if (kb.grant_sources.includes("department")) return "部门授权";
   return "资源授权";

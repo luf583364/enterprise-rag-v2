@@ -46,7 +46,8 @@ the active runtime authority: exactly one active primary membership plus active
 Department/Organization `QUERY` grants.
 
 V2 independently reads the existing `knowledge_base_access_grants` table and
-returns source-aware candidates for an active user.  An effective `PRIMARY` or
+returns source-aware candidates for an active user. The configured canonical
+Organization Grant applies to every ACTIVE, enabled user. An effective `PRIMARY` or
 `SECONDARY` membership (active Department, membership window, and
 `access_enabled=true`) may contribute an active, in-window Department
 `KNOWLEDGE_BASE/QUERY` grant; an active, in-window direct `USER` grant is an
@@ -759,15 +760,13 @@ keeps the bounded compatibility path; it never bypasses ownership or ScopeGrant.
 
 ### E.1 Batch 5.1 cutover hold
 
-2026-09-03 的真实授权审计确认当前仍必须为 `shadow`，并决定
-`NOT_READY_FOR_ENFORCE`。授权修订 27 中，`organization-default` 的 QUERY
-Grant 让 V1 向三名 ACTIVE 用户提供 `policy-v2`；另有三个 Department Grant
-指向 `PP`、`pdf`、`xlsx`，但所有正式 Membership 均为
-`access_enabled=false`。精确 V1/V2 对比为六项 `LEGACY_ONLY`、零项 V2。
-当前缺少可验证的 Organization 成员来源，也没有“哪些 Membership 承载数据
-访问”的业务决定；直接 enforce 会清空三名用户的现有知识库范围。本轮不通过
-改 Grant、Membership 或用户来伪造绿色结果。人工必须先确认组织与部门归属，
-再通过受治理操作落地并将 V1/V2 未解释差异清零。
+2026-09-04 负责人确认 `organization-default` 代表所有 ACTIVE 且未禁用用户；
+V2 已按该动态用户集合解析规范 Organization Grant，并记录
+`ORGANIZATION_GRANT` 来源，不再依赖虚构的 Organization membership。
+负责人随后确认 `dhe04750` 的 ACTIVE 销售主成员关系承载知识库访问；受治理
+更新将其 `access_enabled` 设为 true，授权修订升至 28。真实数据 V1/V2 对比
+全部为 `SAME`，本地资源授权已切至 `enforce`。生产发布仍需独立通过 Release、
+部署与认证冒烟门禁。
 
 ### E.1 Chat attachment targeted retrieval
 

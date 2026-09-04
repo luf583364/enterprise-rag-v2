@@ -1,4 +1,4 @@
-"""Batched, shadow-only resolver for Resource Authorization V2.
+"""Batched resolver for Resource Authorization V2.
 
 It deliberately owns no ScopeGrant, chat, release or snapshot behavior.  The
 legacy V1 projection below exists solely for administrator diagnostics.
@@ -93,6 +93,11 @@ class SqliteResourceAuthorizationStore:
                 membership_by_department[membership.department_id].append(membership)
 
             subjects = [
+                (KnowledgeBaseAccessGrantRow.subject_type == "ORGANIZATION")
+                & (
+                    KnowledgeBaseAccessGrantRow.subject_id
+                    == self._canonical_organization_id
+                ),
                 (KnowledgeBaseAccessGrantRow.subject_type == "USER")
                 & (KnowledgeBaseAccessGrantRow.subject_id == actor_id)
             ]
@@ -129,6 +134,16 @@ class SqliteResourceAuthorizationStore:
 
             source_map: dict[str, list[ResourceGrantSource]] = defaultdict(list)
             for grant in grants:
+                if grant.subject_type == "ORGANIZATION":
+                    source_map[grant.knowledge_base_id].append(
+                        ResourceGrantSource(
+                            source_kind=ResourceGrantSourceKind.ORGANIZATION_GRANT,
+                            grant_id=grant.grant_id,
+                            subject_type=grant.subject_type,
+                            subject_id=grant.subject_id,
+                        )
+                    )
+                    continue
                 if grant.subject_type == "USER":
                     source_map[grant.knowledge_base_id].append(
                         ResourceGrantSource(
@@ -154,6 +169,11 @@ class SqliteResourceAuthorizationStore:
                 sorted({membership.department_id for membership in all_memberships})
             )
             boundary_subjects = [
+                (KnowledgeBaseAccessGrantRow.subject_type == "ORGANIZATION")
+                & (
+                    KnowledgeBaseAccessGrantRow.subject_id
+                    == self._canonical_organization_id
+                ),
                 (KnowledgeBaseAccessGrantRow.subject_type == "USER")
                 & (KnowledgeBaseAccessGrantRow.subject_id == actor_id)
             ]
@@ -231,7 +251,11 @@ class SqliteResourceAuthorizationStore:
                 reason = (
                     "DIRECT_USER_GRANT"
                     if ResourceGrantSourceKind.DIRECT_USER_GRANT in source_kinds
-                    else "SECONDARY_OR_V2_EFFECTIVE_DEPARTMENT_GRANT"
+                    else (
+                        "CANONICAL_ORGANIZATION_GRANT"
+                        if ResourceGrantSourceKind.ORGANIZATION_GRANT in source_kinds
+                        else "SECONDARY_OR_V2_EFFECTIVE_DEPARTMENT_GRANT"
+                    )
                 )
                 differences.append(
                     ResourceAuthorizationDifference(

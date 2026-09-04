@@ -13,7 +13,7 @@ authorization sources, V1 and V2 decisions, effective runtime decision source,
 availability, reason codes and authorization revision. `legacy` and `shadow`
 take V1 as the effective source; `enforce` takes V2.
 
-Organization remains `UNRESOLVED`: an observed V1 Organization-only allow is
-reported with `LEGACY_ORGANIZATION_GRANT`, `ORGANIZATION_POLICY_UNRESOLVED`,
-and `REQUIRES_BUSINESS_DECISION`; Explain never maps it to a Department or V2
-grant.
+The configured canonical Organization represents all ACTIVE, enabled users.
+Explain reports its V2 source as `ORGANIZATION_GRANT`; it does not map that
+source to a Department or fabricate memberships. Non-canonical Organization
+IDs and inactive users remain denied.

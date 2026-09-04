@@ -51,14 +51,14 @@ def test_runtime_mode_configuration_surfaces_are_safe_and_synchronized() -> None
     )
 
     assert "FF_V2_RESOURCE_AUTHORIZATION_RUNTIME_MODE=legacy" in example_env
-    assert "FF_V2_RESOURCE_AUTHORIZATION_RUNTIME_MODE=shadow" in local_env
+    assert "FF_V2_RESOURCE_AUTHORIZATION_RUNTIME_MODE=enforce" in local_env
     assert example_yaml["resource_authorization_runtime"]["mode"] == "legacy"
-    assert local_yaml["resource_authorization_runtime"]["mode"] == "shadow"
+    assert local_yaml["resource_authorization_runtime"]["mode"] == "enforce"
     assert example_yaml["feature_flags"]["resource_authorization_runtime_mode"] == "legacy"
-    assert local_yaml["feature_flags"]["resource_authorization_runtime_mode"] == "shadow"
+    assert local_yaml["feature_flags"]["resource_authorization_runtime_mode"] == "enforce"
 
 
 def test_application_yaml_accepts_the_runtime_mode_audit_mirror() -> None:
     config = load_app_config()
 
-    assert config.feature_flags["resource_authorization_runtime_mode"] == "shadow"
+    assert config.feature_flags["resource_authorization_runtime_mode"] == "enforce"

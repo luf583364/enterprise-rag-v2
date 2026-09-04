@@ -48,14 +48,17 @@ def _authorization(
     )
 
 
-def _resource(kb_id: str = "kb-1") -> AuthorizedResource:
+def _resource(
+    kb_id: str = "kb-1",
+    source_kind: ResourceGrantSourceKind = ResourceGrantSourceKind.DEPARTMENT_GRANT,
+) -> AuthorizedResource:
     return AuthorizedResource(
         resource_type=ResourceType.KNOWLEDGE_BASE,
         resource_id=kb_id,
         actions=(GrantCapability.QUERY,),
         sources=(
             ResourceGrantSource(
-                source_kind=ResourceGrantSourceKind.DEPARTMENT_GRANT,
+                source_kind=source_kind,
                 grant_id="grant-1",
                 subject_type="DEPARTMENT",
                 subject_id="department-1",
@@ -172,6 +175,16 @@ def test_catalog_intersects_capabilities_grant_and_active_release() -> None:
     assert result.knowledge_bases[0].grant_sources == ("department",)
     assert result.catalog_visibility == "granted"
     assert availability.calls == [("kb-1",)]
+
+
+def test_catalog_labels_canonical_organization_grant_without_calling_it_department() -> None:
+    availability = _Availability((_record(),))
+    resource = _resource(source_kind=ResourceGrantSourceKind.ORGANIZATION_GRANT)
+    service = _service(_authorization(resources=(resource,)), availability)
+
+    result = service.list_accessible(actor=_actor("knowledge.kb.read", "knowledge.query.execute"))
+
+    assert result.knowledge_bases[0].grant_sources == ("organization",)
 
 
 def test_platform_manager_catalog_lists_all_valid_published_releases_without_query_grants() -> None:

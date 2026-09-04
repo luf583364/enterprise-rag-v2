@@ -17,7 +17,7 @@ export interface ReadableKnowledgeBase {
   active_release_id: string;
   release_ready_at: string;
   published_document_count: number;
-  grant_sources: Array<"department" | "direct_user">;
+  grant_sources: Array<"organization" | "department" | "direct_user">;
 }
 
 export interface ReadableKnowledgeBaseCatalog {

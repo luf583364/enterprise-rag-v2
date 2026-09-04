@@ -1,4 +1,4 @@
-export type ReadableKnowledgeBaseGrantSource = "department" | "direct_user";
+export type ReadableKnowledgeBaseGrantSource = "organization" | "department" | "direct_user";
 
 export interface ReadableKnowledgeBaseV1 {
   kb_id: string;

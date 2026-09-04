@@ -111,14 +111,6 @@ class EffectiveAccessExplainService:
             reasons.append("AUTHORIZED_BUT_UNAVAILABLE")
             if availability_reason:
                 reasons.append(availability_reason)
-        if v1_allowed and not v2_allowed and self._has_organization_grant(grants):
-            reasons.extend(
-                (
-                    "LEGACY_ORGANIZATION_GRANT",
-                    "ORGANIZATION_POLICY_UNRESOLVED",
-                    "REQUIRES_BUSINESS_DECISION",
-                )
-            )
         decision = (
             "ALLOW" if capability_allowed and effective_resource_allowed and available else "DENY"
         )
@@ -236,13 +228,6 @@ class EffectiveAccessExplainService:
             return False, str(exc)
         except Exception:
             return False, "KNOWLEDGE_BASE_AVAILABILITY_UNAVAILABLE"
-
-    @staticmethod
-    def _has_organization_grant(grants: tuple[KnowledgeBaseAccessGrant, ...]) -> bool:
-        return any(
-            grant.subject_type.value == "ORGANIZATION" and grant.status.value == "ACTIVE"
-            for grant in grants
-        )
 
     @staticmethod
     def _require(actor: AuthorizationContext) -> None:

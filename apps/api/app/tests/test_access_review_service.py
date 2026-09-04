@@ -25,7 +25,7 @@ def _actor() -> AuthorizationContext:
     )
 
 
-def test_review_surfaces_organization_cutover_blocker_without_repairing_it() -> None:
+def test_review_treats_canonical_organization_grant_as_effective_for_all_active_users() -> None:
     sessions, _, _, kbs, governance, _, user = _stack()
     kbs.create("kb-org", "Organization")
     _grant(
@@ -43,19 +43,12 @@ def test_review_surfaces_organization_cutover_blocker_without_repairing_it() -> 
     readiness = service.cutover_readiness(actor=_actor(), evaluated_at=NOW)
 
     assert [(item.code, item.severity.value) for item in report.findings] == [
-        ("ORGANIZATION_POLICY_UNRESOLVED", "BLOCKER"),
-        ("ACTIVE_USER_WITHOUT_V2_RESOURCE", "HIGH"),
-        ("LEGACY_ONLY_RESOURCE_ACCESS", "HIGH"),
         ("ACTIVE_USER_WITHOUT_DEPARTMENT", "WARNING"),
+        ("AUTHORIZED_RESOURCE_UNAVAILABLE", "WARNING"),
         ("HIGH_RISK_CAPABILITY_HOLDER", "INFO"),
-        ("RESOURCE_WITH_NO_EFFECTIVE_USERS", "INFO"),
     ]
-    assert readiness.status == "NOT_READY"
-    assert readiness.blocker_codes == (
-        "ACTIVE_USER_WITHOUT_V2_RESOURCE",
-        "LEGACY_ONLY_RESOURCE_ACCESS",
-        "ORGANIZATION_POLICY_UNRESOLVED",
-    )
+    assert readiness.status == "READY"
+    assert readiness.blocker_codes == ()
 
 
 def test_review_reports_expiry_disabled_membership_and_direct_grant() -> None:
@@ -140,15 +133,15 @@ def test_review_filter_keeps_stable_evaluation_metadata() -> None:
 
     filtered = _filter_report(
         report,
-        severity="BLOCKER",
-        category="LEGACY_COMPATIBILITY",
-        code="ORGANIZATION_POLICY_UNRESOLVED",
-        user_id=None,
+        severity="WARNING",
+        category="DATA_GOVERNANCE",
+        code="ACTIVE_USER_WITHOUT_DEPARTMENT",
+        user_id=user.user_id,
     )
     readiness = service.cutover_readiness(actor=_actor(), evaluated_at=NOW)
 
     assert filtered.evaluated_at == report.evaluated_at
     assert filtered.evaluated_revision == report.evaluated_revision
-    assert [item.code for item in filtered.findings] == ["ORGANIZATION_POLICY_UNRESOLVED"]
+    assert [item.code for item in filtered.findings] == ["ACTIVE_USER_WITHOUT_DEPARTMENT"]
     assert readiness.runtime_mode == "shadow"
-    assert readiness.high_impact_count == 2
+    assert readiness.high_impact_count == 0

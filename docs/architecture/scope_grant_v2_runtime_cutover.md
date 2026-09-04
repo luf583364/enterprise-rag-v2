@@ -88,3 +88,10 @@ Organization identity or membership authority. Batch 5.1 therefore does not
 add Organization to the V2 formula, copy this grant, create memberships, or
 switch the real environment to `enforce`. Any later cutover requires an
 owner-approved Organization policy decision and a new read-only preflight.
+
+This historical hold was partially resolved on 2026-09-04: the owner confirmed
+that the configured canonical Organization represents all ACTIVE, enabled
+users, and V2 now includes that exact predicate with `ORGANIZATION_GRANT`
+provenance. Department-membership differences and the full production gate
+remain open; this historical paragraph must not be used as the current
+Organization policy.

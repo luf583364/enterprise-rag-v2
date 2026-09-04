@@ -47,14 +47,15 @@ The response schema is `readable-knowledge-base-catalog.v1`:
       "active_release_id": "release-7",
       "release_ready_at": "2026-08-29T08:00:00Z",
       "published_document_count": 12,
-      "grant_sources": ["department"]
+      "grant_sources": ["organization"]
     }
   ],
   "unavailable_count": 0
 }
 ```
 
-`grant_sources` is deliberately reduced to `department` or `direct_user`.
+`grant_sources` is deliberately reduced to `organization`, `department`, or
+`direct_user`.
 Grant IDs, subject IDs, membership IDs, audit reasons, and internal policy data
 are not answer-facing fields.
 

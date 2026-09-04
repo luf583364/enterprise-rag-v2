@@ -23,7 +23,7 @@ class ReadableKnowledgeBaseResponse(BaseModel):
     active_release_id: str
     release_ready_at: datetime
     published_document_count: int
-    grant_sources: tuple[Literal["department", "direct_user"], ...]
+    grant_sources: tuple[Literal["organization", "department", "direct_user"], ...]
 
 
 class ReadableKnowledgeBaseCatalogResponse(BaseModel):

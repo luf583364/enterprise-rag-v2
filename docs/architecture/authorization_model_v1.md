@@ -70,7 +70,7 @@ api/identity.py::login
 - capability 固定为 QUERY；
 - status 为 ACTIVE/INACTIVE，带有效期、撤销原因和审计元数据。
 
-**CURRENT** Resource Authorization V2 是“有效 membership + access_enabled + Department QUERY Grant”与“有效 User Direct QUERY Grant”的并集。Organization Grant 仅保留 V1 compatibility；其长期 V2 subject 语义为 **UNRESOLVED**，不得自动迁移、转换或推导。
+**CURRENT** Resource Authorization V2 是“ACTIVE 用户 + 规范 Organization QUERY Grant”、“有效 membership + access_enabled + Department QUERY Grant”与“有效 User Direct QUERY Grant”的并集。负责人已确认规范 Organization 代表所有 ACTIVE 且未禁用用户；非规范 Organization ID 不参与授权，且不复制为逐用户 Grant。
 
 ### 2.5 ScopeGrant、Snapshot 和 Execution
 

@@ -17,7 +17,7 @@ from app.domain.identity.ports import ResourceAuthorizationStorePort
 from app.domain.identity.resource_authorization import ResourceGrantSourceKind
 from app.domain.knowledge_base.errors import KnowledgeBaseSnapshotError
 
-GrantSourceLabel = Literal["department", "direct_user"]
+GrantSourceLabel = Literal["organization", "department", "direct_user"]
 CatalogVisibility = Literal["granted", "platform_manager"]
 
 _OMIT_UNAVAILABLE_CODES = frozenset(
@@ -206,6 +206,8 @@ class ReadableKnowledgeBaseService:
 
 
 def _source_label(source_kind: ResourceGrantSourceKind) -> GrantSourceLabel:
+    if source_kind is ResourceGrantSourceKind.ORGANIZATION_GRANT:
+        return "organization"
     if source_kind is ResourceGrantSourceKind.DIRECT_USER_GRANT:
         return "direct_user"
     return "department"

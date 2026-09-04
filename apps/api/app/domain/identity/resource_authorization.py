@@ -14,6 +14,7 @@ from app.domain.knowledge_base.access_grants import GrantCapability, ResourceTyp
 
 
 class ResourceGrantSourceKind(str, Enum):
+    ORGANIZATION_GRANT = "ORGANIZATION_GRANT"
     DEPARTMENT_GRANT = "DEPARTMENT_GRANT"
     DIRECT_USER_GRANT = "DIRECT_USER_GRANT"
 
