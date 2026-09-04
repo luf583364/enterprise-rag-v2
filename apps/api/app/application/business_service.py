@@ -1141,7 +1141,10 @@ class BusinessService:
         if self._generator is None:
             yield _GENERAL_CHAT_FALLBACK
             return
-        prompt = "你是企业智能助手的业务工作区通用对话模式。不要查询知识库或数据库。\n" + (
+        prompt = (
+            "你是企业智能助手的业务工作区通用对话模式。不要查询知识库或数据库。"
+            "使用清晰 Markdown：先给出“结论：”的直接答复；需要展开时再用项目符号逐条说明。"
+            "不要编造业务事实、数据、引用或无依据建议。\n"
             f"user: {request.message}"
         )
         evidence = EvidencePack(query=request.message, items=[])
