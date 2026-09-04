@@ -59,10 +59,11 @@ def test_adapter_preserves_accepted_prompt_and_request_budgets_without_shrinking
     assert _CapturingGenerator.calls[0][2] == 321
     assert _CapturingGenerator.configs[0].max_chars == 256
     assert _CapturingGenerator.configs[0].max_tokens == 321
-    assert _CapturingGenerator.configs[0].timeout_seconds == 1
+    assert _CapturingGenerator.configs[0].timeout_seconds == 1.501
+    assert _CapturingGenerator.configs[0].retry_times == 0
 
 
-def test_adapter_splits_one_request_budget_across_bounded_glm_retries():
+def test_adapter_preserves_one_complete_request_budget_without_internal_retries():
     _CapturingGenerator.configs = []
     _CapturingGenerator.calls = []
     adapter = GLMAttachmentSemanticCompletion(
@@ -81,8 +82,8 @@ def test_adapter_splits_one_request_budget_across_bounded_glm_retries():
     ):
         adapter.complete(_request(timeout_ms=45_000))
 
-    # 22s + 0.5s + 22s stays within the request-owned 45s wall-clock budget.
-    assert _CapturingGenerator.configs[0].timeout_seconds == 22
+    assert _CapturingGenerator.configs[0].timeout_seconds == 45
+    assert _CapturingGenerator.configs[0].retry_times == 0
 
 
 def test_adapter_rejects_over_limit_prompt_before_provider_construction():
@@ -118,7 +119,8 @@ def test_factory_builds_glm_only_no_truncation_port_from_dedicated_config():
     assert completion.provider_id == "glm"
     assert completion.provider_version == "glm-attachment"
     assert completion._max_prompt_chars == 77777
-    assert completion._config.retry_times == 1
+    assert completion._config.retry_times == 0
+    assert completion._config.timeout_seconds == 60
     assert completion._config.response_format == "json_object"
 
 

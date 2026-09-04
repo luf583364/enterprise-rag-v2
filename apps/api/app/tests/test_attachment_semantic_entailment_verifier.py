@@ -116,6 +116,24 @@ def test_verifier_fails_closed_for_provider_or_strict_json_failure() -> None:
     assert markdown.reason_code == "ATTACHMENT_SEMANTIC_VERIFIER_RESPONSE_INVALID"
 
 
+def test_verifier_logs_provider_failure_with_request_context_but_without_prompt(caplog) -> None:
+    analysis_input, claim = _claim(evidence_text="sensitive verifier marker")
+
+    with caplog.at_level(
+        "WARNING",
+        logger="app.application.attachment_semantic_entailment_verifier",
+    ):
+        decision = AttachmentSemanticEntailmentVerifier(
+            QueueCompletion(RuntimeError("synthetic verifier timeout"))
+        ).verify(claim, analysis_input.evidence)
+
+    assert decision.reason_code == "ATTACHMENT_SEMANTIC_VERIFIER_PROVIDER_UNAVAILABLE"
+    assert analysis_input.request_ref.request_id in caplog.text
+    assert "verification_reduce" in caplog.text
+    assert "fake-verifier" in caplog.text
+    assert "sensitive verifier marker" not in caplog.text
+
+
 def test_verifier_never_reads_unreferenced_bundle_evidence() -> None:
     analysis_input, claim = _claim()
     outside = claim.model_copy(update={"evidence_ids": ("missing-evidence",)})

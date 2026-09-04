@@ -277,9 +277,9 @@ llm:
     # 附件全文语义分析只通过受限分组提示调用；此上限必须覆盖策略允许的单次提示，
     # 适配器超限即失败，绝不截断中间正文或静默切换到 Ollama。
     attachment_semantic_model: glm-5.1
-    attachment_semantic_timeout_seconds: 45
-    # 仅对同一份受治理提示进行一次 GLM 瞬时故障重试；总时限仍由调用预算约束。
-    attachment_semantic_retry_times: 1
+    attachment_semantic_timeout_seconds: 60
+    # 保留完整的单次 GLM 生成窗口，避免把慢但有效的附件分析拆成两次短超时。
+    attachment_semantic_retry_times: 0
     attachment_semantic_retry_delay_seconds: 0.5
     attachment_semantic_temperature: 0.0
     attachment_semantic_max_prompt_chars: 65536

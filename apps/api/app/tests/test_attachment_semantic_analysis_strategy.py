@@ -113,14 +113,18 @@ def _attachment_envelope(*, suffix: str, attachment_ref: str, text: str) -> Tool
     )
 
 
-def multi_attachment_input() -> AnalysisInputV1:
+def multi_attachment_input(*, padding: str = "") -> AnalysisInputV1:
     refs = (
         "att_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
         "att_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
     )
     envelopes = (
-        _attachment_envelope(suffix="a", attachment_ref=refs[0], text="Alpha is approved."),
-        _attachment_envelope(suffix="b", attachment_ref=refs[1], text="Beta is deferred."),
+        _attachment_envelope(
+            suffix="a", attachment_ref=refs[0], text=f"Alpha is approved.{padding}"
+        ),
+        _attachment_envelope(
+            suffix="b", attachment_ref=refs[1], text=f"Beta is deferred.{padding}"
+        ),
     )
     requirements = tuple(
         EvidenceRequirementSpec(
@@ -177,13 +181,6 @@ def test_strategy_maps_all_evidence_then_emits_unverified_semantic_candidates() 
     completion = QueueCompletion(
         _payload(
             {
-                "role": "finding",
-                "text": "The attachment approves Alpha.",
-                "evidence_ids": [evidence_id],
-            }
-        ),
-        _payload(
-            {
                 "role": "overview",
                 "text": "The attachment concerns Alpha approval.",
                 "evidence_ids": [evidence_id],
@@ -216,10 +213,7 @@ def test_strategy_maps_all_evidence_then_emits_unverified_semantic_candidates() 
     semantic_fact_id = result.claims[1].claim_id
     assert result.claims[1].premise_claim_ids == ()
     assert all(item.premise_claim_ids == (semantic_fact_id,) for item in result.claims[2:])
-    assert [item.operation for item in completion.requests] == [
-        "proposal_map",
-        "proposal_reduce",
-    ]
+    assert [item.operation for item in completion.requests] == ["proposal_map"]
     assert evidence_id in completion.requests[0].prompt
     assert analysis_input.evidence.items[0].candidate.content.text in completion.requests[0].prompt
     assert isinstance(completion, AttachmentSemanticCompletionPort)
@@ -230,7 +224,6 @@ def test_strategy_ids_are_deterministic_for_the_same_proposals() -> None:
     analysis_input = attachment_input()
     evidence_id = analysis_input.evidence.items[0].evidence_id
     responses = (
-        _payload({"role": "finding", "text": "Alpha is approved.", "evidence_ids": [evidence_id]}),
         _payload({"role": "finding", "text": "Alpha is approved.", "evidence_ids": [evidence_id]}),
     )
 
@@ -266,6 +259,26 @@ def test_strategy_fails_closed_for_provider_malformed_and_scope_outputs() -> Non
         assert result.reason_codes == (reason_code,)
 
 
+def test_strategy_logs_provider_failure_with_request_context_but_without_prompt(
+    caplog,
+) -> None:
+    analysis_input = attachment_input(text="sensitive attachment marker")
+
+    with caplog.at_level(
+        "WARNING",
+        logger="app.application.attachment_semantic_analysis_strategy",
+    ):
+        result = AttachmentSemanticAnalysisStrategy(
+            QueueCompletion(RuntimeError("synthetic provider timeout"))
+        ).propose(analysis_input)
+
+    assert result.reason_codes == ("ATTACHMENT_SEMANTIC_PROPOSAL_PROVIDER_UNAVAILABLE",)
+    assert analysis_input.request_ref.request_id in caplog.text
+    assert "proposal_map" in caplog.text
+    assert "fake-proposal" in caplog.text
+    assert "sensitive attachment marker" not in caplog.text
+
+
 def test_strategy_returns_no_partial_candidates_when_input_budget_is_exceeded() -> None:
     analysis_input = attachment_input(text="A" * 8_000)
     completion = QueueCompletion()
@@ -281,27 +294,15 @@ def test_strategy_returns_no_partial_candidates_when_input_budget_is_exceeded() 
     assert completion.requests == []
 
 
-def test_strategy_builds_interpretation_premises_only_from_final_reduce_findings() -> None:
+def test_strategy_builds_interpretation_premises_from_single_map_findings() -> None:
     analysis_input = attachment_input()
     evidence_id = analysis_input.evidence.items[0].evidence_id
     completion = QueueCompletion(
         _payload(
-            {
-                "role": "overview",
-                "text": "An overview without findings.",
-                "evidence_ids": [evidence_id],
-            },
-            {
-                "role": "action",
-                "text": "An action without findings.",
-                "evidence_ids": [evidence_id],
-            },
-        ),
-        _payload(
             {"role": "finding", "text": "Bound finding.", "evidence_ids": [evidence_id]},
             {
                 "role": "action",
-                "text": "Unbound by reduce selection.",
+                "text": "Bound by the map finding.",
                 "evidence_ids": [evidence_id],
             },
         ),
@@ -309,8 +310,6 @@ def test_strategy_builds_interpretation_premises_only_from_final_reduce_findings
 
     result = AttachmentSemanticAnalysisStrategy(completion).propose(analysis_input)
 
-    # The final reduce finding, rather than an intermediate model draft, is the
-    # only premise promoted into the public candidate set.
     assert result.outcome == "ready"
     assert [item.verification_mode for item in result.claims] == [
         "exact_excerpt",
@@ -323,10 +322,6 @@ def test_strategy_closes_atomic_multi_attachment_subjects_and_exact_coverage() -
     analysis_input = multi_attachment_input()
     evidence_ids = tuple(item.evidence_id for item in analysis_input.evidence.items)
     completion = QueueCompletion(
-        _payload(
-            {"role": "finding", "text": "Alpha is approved.", "evidence_ids": [evidence_ids[0]]},
-            {"role": "finding", "text": "Beta is deferred.", "evidence_ids": [evidence_ids[1]]},
-        ),
         _payload(
             {
                 "role": "overview",
@@ -361,6 +356,48 @@ def test_strategy_closes_atomic_multi_attachment_subjects_and_exact_coverage() -
     assert overview.premise_claim_ids
 
 
+def test_strategy_reduces_multiple_map_groups_without_skipping_cross_group_merge() -> None:
+    analysis_input = multi_attachment_input(padding=" Alpha" * 40)
+    ordered_items = tuple(
+        sorted(
+            analysis_input.evidence.items,
+            key=lambda item: item.candidate.content.attachment_ref,
+        )
+    )
+    evidence_ids = tuple(item.evidence_id for item in ordered_items)
+    completion = QueueCompletion(
+        _payload(
+            {"role": "finding", "text": "Alpha approved.", "evidence_ids": [evidence_ids[0]]}
+        ),
+        _payload(
+            {"role": "finding", "text": "Beta deferred.", "evidence_ids": [evidence_ids[1]]}
+        ),
+        _payload(
+            {"role": "finding", "text": "Alpha approved.", "evidence_ids": [evidence_ids[0]]},
+            {"role": "finding", "text": "Beta deferred.", "evidence_ids": [evidence_ids[1]]},
+            {
+                "role": "overview",
+                "text": "The attachments record different decisions.",
+                "evidence_ids": list(evidence_ids),
+            }
+        ),
+    )
+
+    result = AttachmentSemanticAnalysisStrategy(
+        completion,
+        max_input_tokens=256,
+    ).propose(analysis_input)
+
+    assert result.outcome == "ready"
+    assert [request.operation for request in completion.requests] == [
+        "proposal_map",
+        "proposal_map",
+        "proposal_reduce",
+    ]
+    coverage = tuple(claim for claim in result.claims if claim.verification_mode == "exact_excerpt")
+    assert {claim.evidence_ids[0] for claim in coverage} == set(evidence_ids)
+
+
 def test_strategy_rejects_atomic_evidence_outside_directive_subject_closure() -> None:
     analysis_input = multi_attachment_input()
     narrowed_directive = analysis_input.directive.model_copy(
@@ -384,7 +421,6 @@ def test_strategy_counts_exact_and_semantic_claims_in_one_budget() -> None:
     evidence_id = analysis_input.evidence.items[0].evidence_id
     completion = QueueCompletion(
         _payload({"role": "finding", "text": "Alpha is approved.", "evidence_ids": [evidence_id]}),
-        _payload({"role": "finding", "text": "Alpha is approved.", "evidence_ids": [evidence_id]}),
     )
 
     result = AttachmentSemanticAnalysisStrategy(completion).propose(limited)
@@ -398,13 +434,6 @@ def test_strategy_does_not_duplicate_a_long_chunk_into_coverage_output_budget() 
     analysis_input = attachment_input(text="A" * 16_000)
     evidence_id = analysis_input.evidence.items[0].evidence_id
     completion = QueueCompletion(
-        _payload(
-            {
-                "role": "finding",
-                "text": "The long attachment is present.",
-                "evidence_ids": [evidence_id],
-            }
-        ),
         _payload(
             {
                 "role": "finding",

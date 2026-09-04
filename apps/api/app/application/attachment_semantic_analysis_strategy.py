@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import time
 from dataclasses import dataclass
 from typing import Callable, Literal
@@ -31,6 +32,8 @@ _STRATEGY_ID = "attachment-semantic-analysis"
 _STRATEGY_VERSION = "v1"
 _MAX_REDUCE_DEPTH = 8
 _COVERAGE_EXCERPT_MAX_CHARS = 256
+
+logger = logging.getLogger(__name__)
 
 
 class _ProposedClaim(ContractModel):
@@ -139,48 +142,57 @@ class AttachmentSemanticAnalysisStrategy:
                     )
                 )
 
-            depth = 0
-            while True:
-                depth += 1
-                if depth > _MAX_REDUCE_DEPTH:
-                    raise _BudgetExceeded("semantic reduce depth exceeded")
-                reduce_groups = _group_drafts(
-                    analysis_input.directive.resolved_query,
-                    drafts,
-                    token_budget=self._max_input_tokens,
-                )
-                reduced: list[_Draft] = []
-                for group in reduce_groups:
-                    prompt = _reduce_prompt(analysis_input.directive.resolved_query, group)
-                    payload, used = self._complete(
-                        analysis_input,
-                        started_ns=started_ns,
-                        output_tokens_used=output_tokens_used,
-                        operation="proposal_reduce",
-                        prompt=prompt,
+            if len(drafts) == 1:
+                # A single map group already covers the complete authorized
+                # Evidence set.  Reducing it again cannot merge information and
+                # only adds another provider call inside the same wall-clock
+                # budget.
+                final = drafts[0]
+            else:
+                depth = 0
+                while True:
+                    depth += 1
+                    if depth > _MAX_REDUCE_DEPTH:
+                        raise _BudgetExceeded("semantic reduce depth exceeded")
+                    reduce_groups = _group_drafts(
+                        analysis_input.directive.resolved_query,
+                        drafts,
+                        token_budget=self._max_input_tokens,
                     )
-                    output_tokens_used += used
-                    covered = tuple(
-                        dict.fromkeys(
+                    reduced: list[_Draft] = []
+                    for group in reduce_groups:
+                        prompt = _reduce_prompt(analysis_input.directive.resolved_query, group)
+                        payload, used = self._complete(
+                            analysis_input,
+                            started_ns=started_ns,
+                            output_tokens_used=output_tokens_used,
+                            operation="proposal_reduce",
+                            prompt=prompt,
+                        )
+                        output_tokens_used += used
+                        covered = tuple(
+                            dict.fromkeys(
+                                evidence_id
+                                for draft in group
+                                for evidence_id in draft.covered_evidence_ids
+                            )
+                        )
+                        proposal_ids = {
                             evidence_id
                             for draft in group
-                            for evidence_id in draft.covered_evidence_ids
+                            for claim in draft.claims
+                            for evidence_id in claim.evidence_ids
+                        }
+                        _validate_claim_evidence(payload.claims, proposal_ids)
+                        reduced.append(
+                            _Draft(claims=payload.claims, covered_evidence_ids=covered)
                         )
-                    )
-                    proposal_ids = {
-                        evidence_id
-                        for draft in group
-                        for claim in draft.claims
-                        for evidence_id in claim.evidence_ids
-                    }
-                    _validate_claim_evidence(payload.claims, proposal_ids)
-                    reduced.append(_Draft(claims=payload.claims, covered_evidence_ids=covered))
-                if len(reduced) == 1:
-                    final = reduced[0]
-                    break
-                if len(reduced) >= len(drafts):
-                    raise _BudgetExceeded("semantic reduce did not converge")
-                drafts = reduced
+                    if len(reduced) == 1:
+                        final = reduced[0]
+                        break
+                    if len(reduced) >= len(drafts):
+                        raise _BudgetExceeded("semantic reduce did not converge")
+                    drafts = reduced
         except _BudgetExceeded as exc:
             return self._terminal(
                 analysis_input,
@@ -292,6 +304,18 @@ class AttachmentSemanticAnalysisStrategy:
         try:
             raw = self._completion.complete(request)
         except Exception as exc:
+            request_id = analysis_input.request_ref.request_id
+            logger.warning(
+                "attachment semantic proposal provider unavailable "
+                "request_id=%s operation=%s provider=%s model=%s timeout_ms=%s",
+                request_id,
+                request.operation,
+                getattr(self._completion, "provider_id", "unknown"),
+                getattr(self._completion, "provider_version", "unknown"),
+                request.timeout_ms,
+                extra={"request_id": request_id},
+                exc_info=True,
+            )
             raise _ProviderFailure(
                 "ATTACHMENT_SEMANTIC_PROPOSAL_PROVIDER_UNAVAILABLE"
             ) from exc

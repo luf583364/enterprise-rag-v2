@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import asyncio
+import threading
+import time
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
@@ -203,7 +205,11 @@ def _route_and_grant():
     )
 
 
-def _runtime(store: FileChatAttachmentStore) -> AttachmentFullTextPrimaryRuntime:
+def _runtime(
+    store: FileChatAttachmentStore,
+    *,
+    analysis=None,
+) -> AttachmentFullTextPrimaryRuntime:
     resolver = TemporaryAttachmentScopeResolver(store)
     execution_runtime = CurrentOrchestrationRuntime(
         PlanExecutor(
@@ -238,8 +244,20 @@ def _runtime(store: FileChatAttachmentStore) -> AttachmentFullTextPrimaryRuntime
             clock=lambda: NOW,
         ),
         execution_evidence=execution_evidence,
+        analysis=analysis,
         clock=lambda: NOW,
     )
+
+
+class _SlowFailingAnalysis:
+    def __init__(self) -> None:
+        self.started = threading.Event()
+
+    def analyze(self, handoff, *, produced_at):
+        del handoff, produced_at
+        self.started.set()
+        time.sleep(0.15)
+        raise RuntimeError("synthetic analysis failure")
 
 
 def test_primary_runtime_runs_one_closed_attachment_chain_to_delivery(tmp_path: Path) -> None:
@@ -265,6 +283,33 @@ def test_primary_runtime_runs_one_closed_attachment_chain_to_delivery(tmp_path: 
     assert not hasattr(result, "execution")
     assert not hasattr(result, "evidence")
     assert not hasattr(result, "analysis_artifact")
+
+
+def test_primary_runtime_does_not_block_event_loop_during_sync_analysis(tmp_path: Path) -> None:
+    route, grant = _route_and_grant()
+    analysis = _SlowFailingAnalysis()
+
+    async def scenario() -> None:
+        task = asyncio.create_task(
+            _runtime(_store(tmp_path), analysis=analysis).run(
+                query_envelope=_envelope(),
+                context_packet=_packet(),
+                route_plan=route,
+                grant=grant,
+            )
+        )
+        for _ in range(100):
+            if analysis.started.is_set():
+                break
+            await asyncio.sleep(0.002)
+        assert analysis.started.is_set()
+        await asyncio.sleep(0.02)
+        assert not task.done()
+        with pytest.raises(AttachmentFullTextPrimaryError) as caught:
+            await task
+        assert caught.value.code == "ATTACHMENT_PRIMARY_ANALYSIS_FAILED"
+
+    asyncio.run(scenario())
 
 
 def test_primary_runtime_refuses_route_lineage_mismatch_before_attachment_access(

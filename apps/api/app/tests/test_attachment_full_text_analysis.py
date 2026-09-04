@@ -388,11 +388,6 @@ def test_real_semantic_components_preserve_full_bundle_closure() -> None:
         "claims": [
             {"role": "finding", "text": "Alpha is approved.", "evidence_ids": [first_id]},
             {"role": "finding", "text": "Beta is deferred.", "evidence_ids": [second_id]},
-        ]
-    }
-    reduced_claims = {
-        "claims": [
-            *map_claims["claims"],
             {
                 "role": "overview",
                 "text": "The attachment records two decisions.",
@@ -400,10 +395,7 @@ def test_real_semantic_components_preserve_full_bundle_closure() -> None:
             },
         ]
     }
-    proposal_completion = _QueueCompletion(
-        json.dumps(map_claims),
-        json.dumps(reduced_claims),
-    )
+    proposal_completion = _QueueCompletion(json.dumps(map_claims))
     verification_completion = _QueueCompletion(
         json.dumps({"outcome": "supported", "evidence_ids": [first_id]}),
         json.dumps({"outcome": "supported", "evidence_ids": [second_id]}),
@@ -437,10 +429,7 @@ def test_real_semantic_components_preserve_full_bundle_closure() -> None:
         first_id,
         second_id,
     }
-    assert [item.operation for item in proposal_completion.requests] == [
-        "proposal_map",
-        "proposal_reduce",
-    ]
+    assert [item.operation for item in proposal_completion.requests] == ["proposal_map"]
     assert {item.operation for item in verification_completion.requests} == {"verification_reduce"}
 
 

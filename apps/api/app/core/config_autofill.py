@@ -127,8 +127,8 @@ def _llm_defaults(llm: dict[str, Any]) -> dict[str, Any]:
             or llm.get("glm_model")
             or llm.get("model")
             or "glm-5.1",
-            "attachment_semantic_timeout_seconds": 45,
-            "attachment_semantic_retry_times": 1,
+            "attachment_semantic_timeout_seconds": 60,
+            "attachment_semantic_retry_times": 0,
             "attachment_semantic_retry_delay_seconds": 0.5,
             "attachment_semantic_temperature": 0.0,
             "attachment_semantic_max_prompt_chars": 65536,

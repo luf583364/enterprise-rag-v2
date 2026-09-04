@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import time
 from typing import Callable, Literal
 
@@ -18,6 +19,8 @@ from app.domain.agent_run.evidence import GovernedEvidenceBundle
 from app.domain.evidence.candidates import AttachmentChunkSupportContentV1
 from app.domain.query_routing.query_envelope import ContractId, ContractModel
 from app.domain.tokens.estimator import estimate_tokens
+
+logger = logging.getLogger(__name__)
 
 
 class _VerificationPayload(ContractModel):
@@ -94,6 +97,7 @@ class AttachmentSemanticEntailmentVerifier:
         try:
             final = self._complete(
                 started_ns,
+                request_id=evidence.request_ref.request_id,
                 prompt=_verification_prompt(claim, selected),
             )
         except _VerificationBudgetExceeded as exc:
@@ -118,6 +122,7 @@ class AttachmentSemanticEntailmentVerifier:
         self,
         started_ns: int,
         *,
+        request_id: str,
         prompt: str,
     ) -> _VerificationPayload:
         elapsed_ms = _elapsed_ms(started_ns, self._clock())
@@ -133,6 +138,17 @@ class AttachmentSemanticEntailmentVerifier:
         try:
             raw = self._completion.complete(request)
         except Exception as exc:
+            logger.warning(
+                "attachment semantic verifier provider unavailable "
+                "request_id=%s operation=%s provider=%s model=%s timeout_ms=%s",
+                request_id,
+                request.operation,
+                getattr(self._completion, "provider_id", "unknown"),
+                getattr(self._completion, "provider_version", "unknown"),
+                request.timeout_ms,
+                extra={"request_id": request_id},
+                exc_info=True,
+            )
             raise _VerificationProviderFailure(
                 "ATTACHMENT_SEMANTIC_VERIFIER_PROVIDER_UNAVAILABLE"
             ) from exc

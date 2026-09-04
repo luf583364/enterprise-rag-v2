@@ -26,7 +26,7 @@ class GLMConfig:
     api_key: str
     model: str = "glm-4-flash"
     base_url: str = "https://open.bigmodel.cn/api/paas/v4"
-    timeout_seconds: int = 60
+    timeout_seconds: float = 60
     retry_times: int = 2
     retry_delay_seconds: float = 1.0
     temperature: float = 0.05

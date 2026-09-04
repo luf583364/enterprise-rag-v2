@@ -9,6 +9,7 @@ Answer View.
 
 from __future__ import annotations
 
+import asyncio
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -241,7 +242,11 @@ class AttachmentFullTextPrimaryRuntime:
                 ),
                 handoff_at=observed_at,
             )
-            analysis_result = self._analysis.analyze(handoff, produced_at=observed_at)
+            analysis_result = await asyncio.to_thread(
+                self._analysis.analyze,
+                handoff,
+                produced_at=observed_at,
+            )
         except Exception as exc:
             raise AttachmentFullTextPrimaryError(
                 "ATTACHMENT_PRIMARY_ANALYSIS_FAILED",

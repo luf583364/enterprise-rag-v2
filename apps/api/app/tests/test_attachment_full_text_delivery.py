@@ -143,11 +143,6 @@ def test_semantic_attachment_delivery_hides_exact_coverage_claims() -> None:
         "claims": [
             {"role": "finding", "text": "Alpha is approved.", "evidence_ids": [first_id]},
             {"role": "finding", "text": "Beta is deferred.", "evidence_ids": [second_id]},
-        ]
-    }
-    reduced_claims = {
-        "claims": [
-            *map_claims["claims"],
             {
                 "role": "overview",
                 "text": "The attachment records two decisions.",
@@ -160,7 +155,7 @@ def test_semantic_attachment_delivery_hides_exact_coverage_claims() -> None:
             },
         ]
     }
-    proposal = _QueueCompletion(json.dumps(map_claims), json.dumps(reduced_claims))
+    proposal = _QueueCompletion(json.dumps(map_claims))
     verification = _QueueCompletion(
         json.dumps({"outcome": "supported", "evidence_ids": [first_id]}),
         json.dumps({"outcome": "supported", "evidence_ids": [second_id]}),
