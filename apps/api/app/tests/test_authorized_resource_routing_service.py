@@ -308,7 +308,10 @@ def test_semantic_routing_uses_one_exact_profile_index_and_caps_all_modes_at_thr
 
     assert semantic.calls == [
         {
-            "profile_index_version_id": "profile-index-shared",
+            "profile_index_version_ids_by_kb": {
+                "kb-hr": "profile-index-shared",
+                "kb-procurement": "profile-index-shared",
+            },
             "query": "采购制度有哪些要求",
             "allowed_kb_ids": ("kb-hr", "kb-procurement"),
             "top_k": 3,
@@ -405,30 +408,30 @@ def test_semantic_multi_candidate_uses_one_reranker_call_before_authoritative_pl
     assert decision.plan.candidates[0].score == 950_000
 
 
-def test_semantic_routing_rejects_mixed_profile_index_versions_before_search() -> None:
+def test_semantic_routing_uses_exact_per_kb_profile_index_versions() -> None:
     semantic = _FakeSemanticSelector((_profile_match("kb-hr", score=1.0),))
     envelope = _envelope(RequestedResources(selection_mode="auto"))
 
-    with pytest.raises(
-        AuthorizedResourceRoutingError,
-        match="RESOURCE_ROUTING_PROFILE_INDEX_VERSION_UNAVAILABLE",
-    ):
-        _semantic_service(
-            semantic=semantic,
-            reranker=_FakeReranker(()),
-            profile_index_version_by_kb={
-                "kb-hr": "profile-index-a",
-                "kb-procurement": "profile-index-b",
-            },
-        ).select(
-            envelope=envelope,
-            route_planning=_routing(
-                envelope,
-                _grant(("kb-hr", "kb-procurement")),
-            ),
-        )
+    decision = _semantic_service(
+        semantic=semantic,
+        reranker=_FakeReranker(()),
+        profile_index_version_by_kb={
+            "kb-hr": "profile-index-a",
+            "kb-procurement": "profile-index-b",
+        },
+    ).select(
+        envelope=envelope,
+        route_planning=_routing(
+            envelope,
+            _grant(("kb-hr", "kb-procurement")),
+        ),
+    )
 
-    assert semantic.calls == []
+    assert decision.plan.selected_resource_ids == ("kb-hr",)
+    assert semantic.calls[0]["profile_index_version_ids_by_kb"] == {
+        "kb-hr": "profile-index-a",
+        "kb-procurement": "profile-index-b",
+    }
 
 
 def test_semantic_zero_candidate_returns_typed_plan_without_lexical_fanout() -> None:
@@ -480,10 +483,10 @@ def test_semantic_routing_missing_reader_or_model_fails_closed_without_lexical_f
         ).select(envelope=envelope, route_planning=routing)
 
 
-def test_mainline_uses_all_eligible_targets_and_ignores_client_scope_and_profile_versions() -> None:
+def test_mainline_semantic_routing_narrows_the_candidate_snapshot() -> None:
     granted = ("kb-a", "kb-b", "kb-c", "kb-d", "kb-e")
     eligible = ("kb-b", "kb-d")
-    semantic = _FakeSemanticSelector((_profile_match("kb-a", score=1.0),))
+    semantic = _FakeSemanticSelector((_profile_match("kb-d", score=1.0),))
     service, resolver, snapshot = _mainline_service(
         granted,
         eligible,
@@ -500,14 +503,41 @@ def test_mainline_uses_all_eligible_targets_and_ignores_client_scope_and_profile
 
     assert resolver.calls == [granted]
     assert snapshot.calls == [eligible]
-    assert semantic.calls == []
+    assert semantic.calls[0]["profile_index_version_ids_by_kb"] == {
+        "kb-b": "profile-index-b",
+        "kb-d": "profile-index-d",
+    }
     assert decision.selection_mode == "all_authorized"
     assert decision.plan.hard_scope_applied is False
     assert decision.plan.eligible_resource_ids == eligible
-    assert decision.plan.selected_resource_ids == eligible
+    assert decision.plan.selected_resource_ids == ("kb-d",)
     assert (
         tuple(item.kb_id for item in decision.knowledge_base_snapshot.knowledge_bases) == eligible
     )
+
+
+def test_mainline_disabled_semantic_routing_keeps_all_eligible_targets() -> None:
+    granted = ("kb-a", "kb-b", "kb-c")
+    eligible = ("kb-a", "kb-c")
+    service, resolver, snapshot = _mainline_service(
+        granted,
+        eligible,
+        profile_index_version_by_kb={
+            "kb-a": "profile-index-a",
+            "kb-c": "profile-index-c",
+        },
+        semantic=None,
+    )
+    envelope = _envelope(RequestedResources(selection_mode="auto"))
+
+    decision = service.select(
+        envelope=envelope,
+        route_planning=_routing(envelope, _grant(granted)),
+    )
+
+    assert resolver.calls == [granted]
+    assert snapshot.calls == [eligible]
+    assert decision.plan.selected_resource_ids == eligible
 
 
 def test_mainline_zero_eligible_returns_no_candidate_without_snapshot_or_model() -> None:

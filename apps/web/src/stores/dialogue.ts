@@ -142,8 +142,8 @@ export const useDialogueStore = defineStore("dialogue", () => {
       capability = auth.isAuthenticated
         ? await resolveMemoryCapability(targetSessionId)
         : disabledMemoryCapability(targetSessionId);
-    } catch (error) {
-      submissionErrorsBySession.value[targetSessionId] = memoryPreparationErrorText(error);
+    } catch {
+      submissionErrorsBySession.value[targetSessionId] = memoryPreparationErrorText();
       abortController = null;
       submissionPreparing = false;
       return false;
@@ -361,7 +361,7 @@ export const useDialogueStore = defineStore("dialogue", () => {
     }
   }
 
-  function memoryPreparationErrorText(_error: unknown): string {
+  function memoryPreparationErrorText(): string {
     return "暂时无法确认会话状态，未发送本次消息。请恢复服务连接后重试。";
   }
 

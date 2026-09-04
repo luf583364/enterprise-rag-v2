@@ -327,12 +327,16 @@ class AuthorizedResourceRoutingService:
         )
         ranked_candidates: tuple[AuthorizedResourceRankSeed, ...] | None = None
         selector_version = None
-        if self._semantic_routing_enabled and not mainline_targets_enabled:
-            ranked_candidates = self._semantic_ranked_candidates(
-                capture=capture,
-                allowed_kb_ids=active_resource_ids,
-                query=plan.query_resolution.effective_query,
-                max_selected=max_selected,
+        if self._semantic_routing_enabled:
+            ranked_candidates = (
+                self._semantic_ranked_candidates(
+                    capture=capture,
+                    allowed_kb_ids=active_resource_ids,
+                    query=plan.query_resolution.effective_query,
+                    max_selected=max_selected,
+                )
+                if active_resource_ids
+                else ()
             )
             selector_version = AUTHORIZED_RESOURCE_SEMANTIC_SELECTOR_VERSION
         try:
@@ -356,8 +360,10 @@ class AuthorizedResourceRoutingService:
             selection = self._selector.select(**selector_values)
         except ResourceSelectionError as exc:
             raise AuthorizedResourceRoutingError(exc.code) from exc
-        if mainline_targets_enabled and tuple(selection.selected_resource_ids) != (
-            retrieval_target_ids
+        if (
+            mainline_targets_enabled
+            and not self._semantic_routing_enabled
+            and tuple(selection.selected_resource_ids) != retrieval_target_ids
         ):
             raise AuthorizedResourceRoutingError(
                 "RESOURCE_ROUTING_RETRIEVAL_TARGET_SELECTION_MISMATCH"
@@ -432,17 +438,12 @@ class AuthorizedResourceRoutingService:
         refs_by_kb = {item.kb_id: item for item in capture.snapshot.knowledge_bases}
         if not set(allowed_kb_ids).issubset(refs_by_kb):
             raise AuthorizedResourceRoutingError("RESOURCE_ROUTING_SEMANTIC_UNAVAILABLE")
-        profile_index_versions = {
-            refs_by_kb[kb_id].profile_index_version_id for kb_id in allowed_kb_ids
-        }
-        if len(profile_index_versions) != 1:
-            raise AuthorizedResourceRoutingError(
-                "RESOURCE_ROUTING_PROFILE_INDEX_VERSION_UNAVAILABLE"
-            )
-        profile_index_version_id = next(iter(profile_index_versions))
         try:
             matches = self._semantic_selector.select(
-                profile_index_version_id=profile_index_version_id,
+                profile_index_version_ids_by_kb={
+                    kb_id: refs_by_kb[kb_id].profile_index_version_id
+                    for kb_id in allowed_kb_ids
+                },
                 query=query,
                 allowed_kb_ids=allowed_kb_ids,
                 top_k=max_selected,

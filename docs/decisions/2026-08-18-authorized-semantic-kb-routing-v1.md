@@ -1,6 +1,6 @@
 # ADR：授权语义自动选库与跨库 Evidence 主链 v1
 
-**Status:** Implemented behind a default-off feature flag; development verification only
+**Status:** Primary in the owner's local full-verification environment
 **Date:** 2026-08-18
 **Owning layers:** Query Routing / Execution / Evidence
 **Extension point:** `AuthorizedScopeGrant -> ResourceSelectionPlan -> knowledge_search`
@@ -22,7 +22,7 @@ Comparison、Canary 或第二条检索/引用管线。
 ```text
 QueryEnvelope / RoutePlan / AuthorizedScopeGrant
   -> request-pinned AuthorizedKnowledgeBaseCatalogSnapshot
-  -> exact shared ProfileIndex version + authorized/scoped KB allowlist
+  -> exact snapshot-bound ProfileIndex/ProfileVersion set + authorized KB allowlist
   -> safe approved-profile semantic recall (Top 1–3)
   -> zero: no_candidate / one: deterministic direct selection
      / multiple: one strict structured reranker call
@@ -42,10 +42,13 @@ QueryEnvelope / RoutePlan / AuthorizedScopeGrant
   routing terms, business domains and entity types.
 - Knowledge body, ACL detail, physical collection/backend reference, database URL and credentials are
   not Profile routing fields.
-- Runtime search reopens one immutable `profile_index_version_id`, validates the embedding fingerprint,
-  and applies the caller-provided KB allowlist before embedding/ranking results are returned.
-- A candidate must match the request snapshot's exact `(kb_id, profile_version_id)` pair. Mixed
-  ProfileIndex versions fail closed.
+- Runtime search reopens only the immutable `profile_index_version_id` values pinned by the request
+  snapshot. It validates every exact KB/ProfileVersion binding and requires all artifacts to match the
+  configured embedding fingerprint before one query vector is generated and candidates are ranked.
+- A candidate must match the request snapshot's exact
+  `(kb_id, profile_index_version_id, profile_version_id)` binding. Different ProfileIndex version IDs are
+  allowed only when all artifacts are in the same fingerprinted vector space; binding or fingerprint
+  mismatch fails closed.
 
 ### Authorized selection
 
@@ -92,8 +95,8 @@ all-authorized modes, and render selected/searched/hit states by authorized reso
 
 - Feature flag: `FF_V2_KNOWLEDGE_BASE_SEMANTIC_ROUTING_V1`
 - Typed setting: `knowledge_base_semantic_routing_v1`
-- Code default, repository `.env`, `.env.example` and example YAML: `false`
-- Local YAML audit mirror: `true`; it is not a runtime source of truth and does not enable the feature
+- Code default, `.env.example` and example YAML: `false`
+- Repository `.env` and local YAML audit mirror: `true`; `.env` is the runtime source of truth
 - Required flags/services: authorized resource routing, KB Release pipeline, request snapshot pinning,
   ready shared semantic ProfileIndex, the configured embedding provider, and the dedicated structured
   KB reranker provider
@@ -116,10 +119,10 @@ is the documented compatibility rollback; no rollback drill is part of this deve
 
 ## Verification scope
 
-Development verification uses synthetic approved Profile/Release/Snapshot fixtures, a fake embedding
-provider, a fake structured reranker response and synthetic per-KB Evidence. It proves two authorized KBs
-can traverse selection, pinned parallel retrieval, RRF, Citation and ResourceSelectionTrace; scoped requests
-stay bounded and an unauthorized third Profile never reaches reranking, retrieval or public output.
+Verification uses synthetic approved Profile/Release/Snapshot fixtures, separate immutable ProfileIndex
+artifacts with one shared embedding fingerprint, a fake structured reranker response and synthetic per-KB
+Evidence. It proves snapshot-bound multi-index selection uses one query embedding, stays within authorization,
+preserves flag-off full-target rollback, and traverses pinned retrieval, Evidence and Citation unchanged.
 
 Deferred to a separate owner-approved plan: a second real KB migration, real Embedding/GLM calibration,
 R1/R2/rollback drills, revocation/tombstone/emergency/timeout fault injection, Shadow/Comparison/Canary,

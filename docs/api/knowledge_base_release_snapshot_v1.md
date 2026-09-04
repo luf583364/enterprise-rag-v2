@@ -337,15 +337,18 @@ Registry 中 legacy KB 的 `active_release_id` 必须为空；`migration_state=r
 | 序列化大小 | 最大 512 KiB，不含文档正文 |
 
 普通聊天主链先从 ScopeGrant 内解析 `EligibleKnowledgeBaseSet`，再构造排序、去重的精确
-`RetrievalTargets`。普通不可运行状态（PENDING、SPLIT_REQUIRED、EXCLUDED、emergency、无
+候选 `RetrievalTargets`。普通不可运行状态（PENDING、SPLIT_REQUIRED、EXCLUDED、emergency、无
 ready Active Release 或不可重开的派生产物）只从 Eligible 集合排除；lineage/binding 错绑、授权
 或会话失效继续 fail closed。`RetrievalTargets` 当前等于全部 Eligible KB，最多 10 个；超过 10 个
-明确拒绝，不能截断或调用 Profile Selector。
+明确拒绝，不能静默截断。
 
 Snapshot 只读取 `RetrievalTargets`，并在读取前验证它是 ScopeGrant 的排序唯一子集；返回 KB 集合
 必须与 targets 完全一致。每个 KB 独立固定自己的 Release、ContentVersion、DocumentIndexVersion、
 TableFactIndexVersion、ProfileVersion 和 ProfileIndexVersion，因此多 KB 不要求共享同一个
-ProfileIndexVersion。资源选择、Answer、Retrieval 与 Planner 传递同一组 snapshot refs；文档集合
+ProfileIndexVersion。语义选库启用时，selector 只重开这些精确索引并校验所有 artifact 使用同一
+embedding fingerprint，以及每个候选精确匹配 Snapshot 中的 ProfileVersion；随后在授权候选内
+选择最多 3 个执行目标。语义选库关闭时，执行目标仍等于全部 1–10 个 Eligible KB。资源选择、
+Answer、Retrieval 与 Planner 传递同一组 snapshot refs；文档集合
 和表格事实都从快照指定的不可变 descriptor 解析。检索期间不得重新解析 active index、读取当前
 可变 table-fact 仓库或回退 `kb_default`。
 

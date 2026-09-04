@@ -30,7 +30,7 @@ def test_semantic_routing_defaults_off(monkeypatch) -> None:
     assert FeatureFlags(_env_file=None).knowledge_base_semantic_routing_v1 is False
 
 
-def test_semantic_routing_is_disabled_in_runtime_and_safe_templates() -> None:
+def test_semantic_routing_is_primary_in_runtime_and_disabled_in_safe_templates() -> None:
     root = Path(__file__).resolve().parents[4]
     runtime_text = local_environment_text(root)
     runtime = _env_flags(runtime_text) if runtime_text is not None else None
@@ -44,7 +44,7 @@ def test_semantic_routing_is_disabled_in_runtime_and_safe_templates() -> None:
     assert example[_ENV] == "false"
     assert example_yaml[_FIELD] is False
     if runtime is not None:
-        assert runtime[_ENV] == "false"
+        assert runtime[_ENV] == "true"
     if local_yaml is not None:
         assert local_yaml[_FIELD] is True
 

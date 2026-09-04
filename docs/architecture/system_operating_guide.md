@@ -140,9 +140,9 @@ knowledge Goal + ScopeGrant
 
 - QueryEnvelope、Query Understanding Brain、GoalRouting、ScopeGrant、RoutePlan、统一聊天入口：均为 `true`，状态 `CURRENT_PRIMARY`。
 - 动态 Grant 目录、授权资源路由、KB Release pipeline、请求级 Snapshot、Document RAG Primary：均为 `true`，状态 `CURRENT_PRIMARY`。
-- Profile 语义选库：根 `.env=false`，状态 `IMPLEMENTED_DISABLED`；普通 `all_authorized` 主链也不调用该选择器。
+- Profile 语义选库：根 `.env=true`，状态 `CURRENT_PRIMARY`；在授权且可运行的候选快照内选择最多 3 个 KB。
 - Delivery View Model 与 Delivery View SSE：本地均为 `true`，状态 `CURRENT_PRIMARY`；示例配置默认关闭。
-- Governed Report Narratives：`false`，状态 `IMPLEMENTED_DISABLED`。
+- Governed Report Narratives：`true`，状态 `CURRENT_PRIMARY`（仅消费已核验 AnswerView/ReportSnapshot）。
 - Entity Registry：`true`，但无活动发布和字段映射，状态 `CONTROL_PLANE_ONLY`。
 
 ### 0.4 当前真实数据摘要
@@ -197,7 +197,7 @@ Release 模式关闭后的即时 raw/vector/TableFact 摄入状态为 `LEGACY_CO
 2. `/api/chat` 从认证 principal、owned session 和活动应用 Release 构建可信 `QueryEnvelope`；旧客户端资源字段也只是 requested scope，不是授权。
 3. Query Routing 只读取一次共享上下文。Query Understanding Brain 只输出不可执行候选，确定性订单号、时间、实体和授权事实优先。
 4. `GoalRoutingService` 产生 Goal，`AuthorizedScopeService` 签发 `ScopeGrant`，`RoutePlanService` 产生并校验 `RoutePlan`。
-5. knowledge Goal 使用全部 Eligible targets，不做 Profile Top-N 语义选择。
+5. knowledge Goal 先固定全部 Eligible 候选快照，再按精确 ProfileIndex/ProfileVersion 绑定做 Profile Top-3 语义选择。
 6. `AnswerService` 对每个固定 target 最多检索一次；跨库 RRF 比较 rank，不比较不同索引的 raw cosine score。
 7. 只有通过 KB、Release、Document/Revision 和 artifact lineage 校验的结果进入一个 `EvidencePack`。
 8. `DocumentRagPrimaryRuntime` 把同一次结果收口为 Execution、Evidence、Verified Analysis 和 Answer View，不进行第二次隐藏检索。
@@ -227,16 +227,16 @@ admin、analyst、viewer 的普通聊天都经过同一规则。管理员身份�
 |---|---|---|
 | `AuthorizedScopeGrant` | 固定 capability/source/KB/document/row/field 最大授权边界及版本/hash | 不保证每个 KB 可检索 |
 | `EligibleKnowledgeBaseSet` | 在 Grant 内检查 CONFIRMED、非 emergency、`release_v1`、ready Active Release 和 artifacts | 不固定本次读取版本 |
-| `RetrievalTargets` | 稳定排序、去重的精确执行集合；最多 10 个 | 不代表同时并发 10 个 |
+| `RetrievalTargets` | 稳定排序、去重的精确候选集合；最多 10 个 | 语义选库启用后不代表全部执行 |
 | `AuthorizedKnowledgeBaseSnapshot` | 只固定精确 targets 的 Release、内容、文档索引、TableFact 索引、Profile 和 ProfileIndex | 不捕获整个 ScopeGrant |
 
 硬边界：
 
-- 普通 `all_authorized` 主链最多 10 个 targets；第 11 个明确拒绝，不静默截断。
-- 最大并发数是 3；这是同时运行的任务数，不是“最多查询 3 个库”。1–10 个 targets 都会进入队列。
+- 普通主链最多固定 10 个候选 targets；第 11 个明确拒绝，不静默截断。
+- 语义选库从候选快照中选择最多 3 个 KB；检索最大并发数仍为 3。
 - 完成先后不改变 Evidence 顺序，结果按受治理 route order 合并。
-- 不同 KB 可以固定不同 `ProfileIndexVersion`；当前主链不要求共用一个版本。
-- 普通 `all_authorized` 主链不调用 Profile 语义选库，也不做 Top 3 截断。
+- 不同 KB 可以固定不同 `ProfileIndexVersion`；联合搜索要求这些 artifact 使用同一 embedding fingerprint，并逐 KB 校验精确 ProfileVersion。
+- 语义开关关闭并重启后，主链恢复执行全部 1–10 个 Eligible KB。
 - 普通用户页面没有知识库选择器，也没有 scoped/all-authorized 手工范围选择。
 - Snapshot 前、检索前、Evidence ingress 和 Delivery/Citation 前重验授权与 lineage；撤权、会话撤销、emergency 或错绑均 fail closed。
 
@@ -313,8 +313,8 @@ DataProfile / SourceBinding / DQ Gate 闭包访问只读 Oracle。SQLite validat
 |---|---|---|
 | 文档 RAG 内部 `AnswerViewModel` | `CURRENT_PRIMARY` | 生成唯一视图，再投影兼容文本和 Citation |
 | `answer_view` SSE | `CURRENT_PRIMARY`（本地验收） | 根 `.env` 为 `true`；示例配置为 `false` |
-| 固定销售月报 Artifact 自动落库 | `CURRENT_PRIMARY` | 不依赖已关闭的任意 Governed Report Narratives 能力 |
-| Governed Report Narratives | `IMPLEMENTED_DISABLED` | `FF_V2_GOVERNED_REPORT_NARRATIVES_V1=false` |
+| 固定销售月报 Artifact 自动落库 | `CURRENT_PRIMARY` | 复用已开启的受治理叙事投影，不重新查询或计算 |
+| Governed Report Narratives | `CURRENT_PRIMARY` | `FF_V2_GOVERNED_REPORT_NARRATIVES_V1=true`；只投影已核验内容 |
 | BusinessService 的 `report_generation` | `NOT_IMPLEMENTED` | 明确返回 capability not ready |
 | 通用 AgentRun Delivery planner | `CONTROL_PLANE_ONLY` | 已装配，未成为普通 business/db/hybrid 主链 |
 
@@ -373,7 +373,7 @@ Capability Catalog 仍由代码权威定义，数据库只保存角色到已注�
 | `EligibleKnowledgeBaseSet` | resolver -> target builder | 只含当前可运行的授权 KB | `CURRENT_PRIMARY` |
 | `RetrievalTargets` | builder -> snapshot/AnswerService | 精确、稳定、去重，最多 10 个 | `CURRENT_PRIMARY` |
 | `AuthorizedKnowledgeBaseSnapshot` | snapshot service -> retrieval/guards | 只固定 targets；每 KB 保留自己的 lineage | `CURRENT_PRIMARY` |
-| `ResourceSelectionPlan` | resource router -> AnswerService | 当前 mainline selected 必须等于 targets | `CURRENT_PRIMARY` |
+| `ResourceSelectionPlan` | resource router -> AnswerService | 语义开启时 selected 是候选快照的授权子集，最多 3 个 | `CURRENT_PRIMARY` |
 | `EvidencePack` | Retrieval/RRF -> Document Primary/Citation | 保留 KB、Release、index、Document/Revision provenance | `CURRENT_PRIMARY` |
 | `ExecutionResultBatch` | document adapter -> Evidence | payload 与 provenance/policy proof 一起封口 | `CURRENT_PRIMARY`（文档） |
 | Governed Evidence / Sufficiency | Evidence -> Analysis | Evidence 不调用工具 | `CURRENT_PRIMARY`（文档） |
@@ -394,15 +394,15 @@ Capability Catalog 仍由代码权威定义，数据库只保存角色到已注�
 | Department / Organization QUERY Grant | `CURRENT_PRIMARY` | 普通用户与 admin 统一授权来源 |
 | `owner_actor_id=NULL` 公共库语义 | `SUPERSEDED` | 不产生授权 |
 | Eligible / targets / exact snapshot | `CURRENT_PRIMARY` | 授权、可运行集合、执行集合和固定版本分层 |
-| 1–10 targets、最大并发 3 | `CURRENT_PRIMARY` | 3 是并发数，不是库数上限 |
-| Profile 语义选库 | `IMPLEMENTED_DISABLED` | `.env=false`，all_authorized 不调用 |
+| 1–10 候选 targets、最多选择/并发 3 | `CURRENT_PRIMARY` | 10 是候选上限，3 是语义选择和并发上限 |
+| Profile 语义选库 | `CURRENT_PRIMARY` | `.env=true`，按请求快照精确绑定联合排序 |
 | 文档 RAG + RRF + Evidence + Analysis + Delivery + Citation | `CURRENT_PRIMARY` | 当前唯一完整五层数据闭环 |
 | 精确 DB lookup | `CURRENT_PRIMARY` | 当前配置选用只读 Oracle slots |
 | 五项 LF 销售物流指标、月度趋势 | `CURRENT_PRIMARY` | 普通 `/api/chat` 运行精确 LF Profile/Binding/Gate 与只读 Oracle 五层链 |
 | 两个完整自然月同口径比较 | `CURRENT_PRIMARY` | 同来源、同指标、同状态桶；内部变化率 4 位，普通展示 2 位 |
 | hybrid | `LEGACY_COMPATIBILITY` | RoutePlan 后的现有组合执行 |
 | 既有 Report REST API / PDF flag | `CURRENT_PRIMARY` | 既有 snapshot 下载仍可用；真实 Chromium PDF renderer 已实测可用 |
-| 聊天自动报告叙事 | `IMPLEMENTED_DISABLED` | governed narratives 关闭 |
+| 聊天自动报告叙事 | `CURRENT_PRIMARY` | 只投影已核验 AnswerView/ReportSnapshot |
 | LF 固定销售月报 | `CURRENT_PRIMARY` | 同一 request 的三个既有单指标 Execution 节点收口为 V3，并复用四格式下载 |
 | 销售物流双源并列报告 | `DEFERRED_MULTI_SOURCE_CONTRACT` | V1 不修改单 Profile/Binding/RuntimeLineage 授权闭包 |
 | Entity Registry API/UI/版本存储 | `CONTROL_PLANE_ONLY` | 无活动发布、批准字段或 connector binding |
@@ -426,13 +426,13 @@ Capability Catalog 仍由代码权威定义，数据库只保存角色到已注�
 | `QUERY_ENVELOPE_V1`, `QUERY_UNDERSTANDING_BRAIN_V1`, `GOAL_ROUTING_V1`, `AUTHORIZED_SCOPE_GRANT`, `PENDING_ROUTE_STATE`, `ROUTE_PLAN_V1`, `UNIFIED_CHAT_INGRESS_V1` | true | true | false | 顶层路由 `CURRENT_PRIMARY` |
 | `CONTEXT`, `SHARED_CONTEXT_TOOL`, `CONVERSATION_MEMORY_ACTIONS`, `SERVER_SESSION_MEMORY`, `CONTEXT_BUDGET_ASSEMBLY` | true | true | false | 当前开启；server memory mode=`primary`，服务端是会话单写与历史唯一真值；回滚为 `shadow` |
 | `DYNAMIC_KB_SCOPE_CATALOG`, `AUTHORIZED_RESOURCE_ROUTING`, `KNOWLEDGE_BASE_RELEASE_PIPELINE`, `KNOWLEDGE_BASE_SNAPSHOT_PINNING`, `DOCUMENT_RAG_PRIMARY_V1` | true | true | false | 知识主链 `CURRENT_PRIMARY` |
-| `KNOWLEDGE_BASE_SEMANTIC_ROUTING_V1` | **false** | **true** | false | `IMPLEMENTED_DISABLED`；镜像冲突 |
+| `KNOWLEDGE_BASE_SEMANTIC_ROUTING_V1` | **true** | **true** | false | `CURRENT_PRIMARY`；关闭并重启恢复全部 Eligible targets |
 | `TABLE_FACTS`, `IDENTIFIER_HYBRID_RETRIEVAL`, `MARKDOWN_STRUCTURAL_INGESTION`, `ENHANCED_XLSX_NORMALIZATION`, `PDF_LAYOUT_NOISE_FILTER`, `GLM_OCR_INGESTION` | true | true | false | 当前摄入/检索开启 |
 | `DB`, `TABLE_PRESENTATION_V1`, `DRIVER_WAYBILL_LOOKUP_V1`, `COMPACT_DATE_RANGE_V1`, `RELATIVE_TIME_V1` | true | true | false | 当前 DB/业务开关开启 |
 | `OBSERVABILITY`, `TRACE_LINEAGE`, `RESTRICTED_REPLAY` | true | true | false | 当前观测/回放开启；管理员 Operation Snapshot/Review 复用 UI + Observability 边界 |
 | `ANALYSIS_DIRECTIVE_V1`, `DELIVERY_VIEW_MODEL_V1` | true | true | false | 文档 Primary 在用 |
 | `DELIVERY_VIEW_SSE_V1` | true | false | false | 本地正式验收启用；示例安全默认关闭 |
-| `GOVERNED_REPORT_NARRATIVES_V1` | **false** | **true** | false | `IMPLEMENTED_DISABLED`；镜像冲突 |
+| `GOVERNED_REPORT_NARRATIVES_V1` | **true** | **true** | false | `CURRENT_PRIMARY`；只投影已核验内容 |
 | `REPORT_PDF` | true | true | false | API 已启用，健康依赖 renderer |
 | `ENTITY_REGISTRY_V1` | true | true | false | `CONTROL_PLANE_ONLY` |
 | `AGENT_RUN_PLANNER`, `EXECUTOR`, `EVIDENCE_BUNDLE`, `EVIDENCE_JUDGE`, `VERIFIED_SNAPSHOT`, `AGENT_RUN_DELIVERY` | true | true | false | 文档 Primary 使用专用闭环；通用链为 `CONTROL_PLANE_ONLY` |
@@ -450,18 +450,18 @@ Capability Catalog 仍由代码权威定义，数据库只保存角色到已注�
 
 | KB ID | 名称 | 状态 | 分类 | 迁移状态 | Active Release | Eligible |
 |---|---|---|---|---|---|---|
-| `PP` | 数据相关 | active | PENDING | legacy | 无 | 否 |
-| `kb1` | Gate KB | active | PENDING | legacy | 无 | 否 |
-| `pdf` | 测试 | active | CONFIRMED | legacy | 无 | 已授权但否 |
-| `policy-v2` | 企业制度知识库 V2 | active | PENDING | release_v1 | `release-0313b7afdf934836a6570a9e9f9b5e98` ready | 无 Grant 且未确认，否 |
+| `PP` | 数据相关 | active | CONFIRMED | release_v1 | `release-c92fa2d5ba5f48f8aa601d2a25ce559c` ready | 销售部门 active 用户 |
+| `kb1` | Gate KB | deleted | PENDING | legacy | 无 | 否 |
+| `pdf` | 测试 | active | CONFIRMED | release_v1 | `release-a511091c0c2e4e9c9b06e5df8523a1cf` ready | 销售部门 active 用户 |
+| `policy-v2` | 企业制度知识库 V2 | active | CONFIRMED | release_v1 | `release-2c88d55c170149d4b287b5b4bcaf27b6` ready | 组织内 active 用户 |
 | `procurement-v2` | 采购款知识库 V2 | active | PENDING | legacy | 无 | 否 |
-| `xlsx` | 采购款 | active | PENDING | legacy | 无 | 否 |
+| `xlsx` | 采购款 | active | CONFIRMED | release_v1 | `release-5682f7ba9aba476d820b3c95d2c42843` ready | 销售部门 active 用户 |
 | `xls和xlsx` | PP发货 | active | PENDING | legacy | 无 | 否 |
-| `知识库` | 知识库 | active | PENDING | legacy | 无 | 否 |
+| `知识库` | 知识库 | active | PENDING | release_v1 | ready | 无有效 Grant 且分类未确认，否 |
 | `smoke` | — | deleted | EXCLUDED | legacy | 无 | 否 |
 | `word` | — | deleted | EXCLUDED | legacy | 无 | 否 |
 
-当前唯一 ACTIVE QUERY Grant 是 `Organization organization-default -> pdf`。当前唯一 ready Active KB Release 属于 `policy-v2`。二者无交集，RetrievalTargets 为空。名称、表名和文件名只作记录标识，本文不据此推断业务语义。
+当前共有 10 个 KB（7 active、3 deleted）、4 条 ACTIVE QUERY Grant 和 5 个 Active Release 指针。销售部门 Grant 覆盖 `PP`、`pdf`、`xlsx`；Organization Grant 覆盖 `policy-v2`。因此 Eligible 集合按 actor 不同：组织内 active 用户至少可查询 `policy-v2`，具备 active 销售主成员关系的用户还可查询前述 3 个销售部门 KB。旧的 `Organization -> pdf` Grant 已是 INACTIVE，不能作为授权来源。名称、表名和文件名只作记录标识，本文不据此推断业务语义。
 
 ### 5.2 部门与成员
 
@@ -500,14 +500,14 @@ ReportSnapshot 为 26 个，其中 2 个是 `report-snapshot.v3`；ReportJob 为
 
 以下是缺口，不是本轮新增实施计划：
 
-1. 知识主链没有 Eligible target；需由 owner 决定给已发布且 CONFIRMED 的 KB 配 Grant，或为已授权 KB 完成 release-v1/Active Release，不能恢复前端选库绕过。
+1. 知识主链已有按 actor 计算的 Eligible targets；`procurement-v2`、`xls和xlsx` 与 `知识库` 仍因分类、发布或 Grant 闭包不完整而不进入运行检索，不能恢复前端选库绕过。
 2. 通用 Entity Registry 没有活动发布；LF 销售物流分析已单独使用 Owner 批准的精确 Profile/Binding/Gate，不得据此扩展其他业务字段。
 3. 销售物流双源并列报告为 `DEFERRED_MULTI_SOURCE_CONTRACT`；不得在 V1 中扩展多 SourceBinding、ScopeGrant、RuntimeLineage 或运行时合同。
 4. 销量、履约率、物流成本保持 `DISABLED_PENDING_SEMANTICS`；客户/产品分析为 `V2_BACKLOG`。
-5. Profile 语义选库与 Governed Report Narratives 当前关闭。
+5. Profile 语义选库与 Governed Report Narratives 已在本地完整验证环境切为 Primary；安全示例仍默认关闭。
 6. PDF renderer、普通 Chat V3 快照生成、HTML 预览及 PDF/XLSX/CSV 下载均已完成真实用户验收。
 7. active 应用 Release manifest 的 Git commit 与当前 HEAD 不一致；是否生成新 manifest需发布责任人确认，本轮不发布。
-8. local YAML 与 `.env` 在 semantic routing、governed narratives 上不一致；真实值均以 `.env=false` 为准。
+8. local YAML 与 `.env` 在 semantic routing、governed narratives 上均为 `true`；example 配置保持 `false`。
 9. 人员账号仍保留 `is_active` 和单角色 `users.role` 兼容投影；正式多角色已落地，但可靠 account type/provisioning source、SSO/service-account 分类尚未实现。
 10. RBAC 已使用独立 `authorization_state` revision；成员关系、Resource Grant 与 ScopeGrant revision 接入必须等待后续 Batch 单独验收。
 
@@ -556,11 +556,11 @@ ReportSnapshot 为 26 个，其中 2 个是 `report-snapshot.v3`；ReportJob 为
 
 ### B.1 Profile 语义选库
 
-状态：`IMPLEMENTED_DISABLED`。`FF_V2_KNOWLEDGE_BASE_SEMANTIC_ROUTING_V1=false`。当前 `all_authorized` 直接使用全部 1–10 个 exact targets。语义分支曾要求同一语义 ProfileIndex；当前 Snapshot 则允许每个 KB 固定不同 ProfileIndexVersion。
+状态：`CURRENT_PRIMARY`。`FF_V2_KNOWLEDGE_BASE_SEMANTIC_ROUTING_V1=true`。当前主线先固定全部 Eligible 候选，再精确重开每个 Snapshot 绑定的 ProfileIndex，校验统一 embedding fingerprint 和 ProfileVersion 后选择最多 3 个 KB。关闭并重启后恢复全部候选检索。
 
 ### B.2 Governed Report Narratives
 
-状态：`IMPLEMENTED_DISABLED`。`FF_V2_GOVERNED_REPORT_NARRATIVES_V1=false`。聊天 Report Artifact 自动落库和受治理叙事不运行；独立 Report REST API 不受影响。
+状态：`CURRENT_PRIMARY`。`FF_V2_GOVERNED_REPORT_NARRATIVES_V1=true`。聊天 Report Artifact 自动落库和受治理叙事只消费已核验 AnswerView；独立 Report REST API 保持原路径。
 
 ### B.3 Answer View SSE
 
@@ -693,7 +693,7 @@ RuntimeLineage、AgentRunState、QuerySpec、ExecutionInput、Evidence 版本、
 - `enforce`：V2 是普通 `USER_QUERY` 唯一资源授权真值；禁止 V1 与
   owner/shared 授权 fallback，V2 异常必须 fail-closed。
 
-当前私有 `.env` 为 `shadow`，安全示例为 `legacy`；修改后必须重启 API。
+当前私有 `.env` 为 `enforce`，安全示例为 `legacy`；修改后必须重启 API。
 enforce 的人工切换、验收和回滚步骤见
 [`resource_authorization_v2_cutover.md`](../runbooks/resource_authorization_v2_cutover.md)。
 

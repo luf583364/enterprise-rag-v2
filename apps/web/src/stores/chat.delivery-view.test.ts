@@ -179,7 +179,7 @@ describe("chat D5 delivery view", () => {
     });
   });
 
-  it("uses the continuous Markdown report layout for a temporary attachment", async () => {
+  it("keeps temporary attachments inside the verified AnswerView renderer", async () => {
     const attachmentView: AnswerViewModelV1 = {
       ...answerView,
       citations: [
@@ -199,10 +199,10 @@ describe("chat D5 delivery view", () => {
       status: "complete",
     });
 
-    expect(html).toContain('class="safe-markdown"');
-    expect(html).toContain("结论");
-    expect(html).toContain("核心发现");
-    expect(html).not.toContain("已验证交付");
+    expect(html).toContain('class="answer-view"');
+    expect(html).toContain("已验证交付");
+    expect(html).toContain("这是由同一 AnswerViewModel 恢复的内容。");
+    expect(html).not.toContain('class="safe-markdown"');
   });
 });
 

@@ -56,6 +56,15 @@ class KnowledgeBaseProfileSemanticIndex(Protocol):
         top_k: int,
     ) -> tuple[KnowledgeBaseProfileMatch, ...]: ...
 
+    def search_snapshot(
+        self,
+        *,
+        profile_index_version_ids_by_kb: dict[str, str],
+        expected_profile_version_ids_by_kb: dict[str, str],
+        query: str,
+        top_k: int,
+    ) -> tuple[KnowledgeBaseProfileMatch, ...]: ...
+
 
 class FileSystemKnowledgeBaseProfileSemanticIndex:
     """Search one named artifact after applying the caller's KB allowlist."""
@@ -133,6 +142,90 @@ class FileSystemKnowledgeBaseProfileSemanticIndex:
         )
         return tuple(ordered[: min(top_k, len(ordered))])
 
+    def search_snapshot(
+        self,
+        *,
+        profile_index_version_ids_by_kb: dict[str, str],
+        expected_profile_version_ids_by_kb: dict[str, str],
+        query: str,
+        top_k: int,
+    ) -> tuple[KnowledgeBaseProfileMatch, ...]:
+        """Search exact per-KB snapshot artifacts in one compatible vector space."""
+
+        normalized_query = _validated_query(query)
+        if isinstance(top_k, bool) or not isinstance(top_k, int) or not 1 <= top_k <= _MAX_TOP_K:
+            raise ProfileSemanticIndexError("PROFILE_SEMANTIC_TOP_K_INVALID")
+        bindings = _validated_snapshot_bindings(
+            profile_index_version_ids_by_kb,
+            expected_profile_version_ids_by_kb,
+        )
+        if not bindings:
+            return ()
+
+        provider_fingerprint = embedding_fingerprint(self._embedding_provider)
+        if not provider_fingerprint:
+            raise ProfileSemanticIndexError("PROFILE_SEMANTIC_INDEX_INCOMPATIBLE")
+        opened_by_version: dict[str, OpenedProfileIndexArtifact] = {}
+        try:
+            for _kb_id, profile_index_version_id, _profile_version_id in bindings:
+                if profile_index_version_id not in opened_by_version:
+                    opened_by_version[profile_index_version_id] = (
+                        self._artifact_store.open_semantic(
+                            profile_index_version_id=profile_index_version_id
+                        )
+                    )
+        except Exception as exc:
+            raise ProfileSemanticIndexError("PROFILE_SEMANTIC_INDEX_UNAVAILABLE") from exc
+
+        records = []
+        for kb_id, profile_index_version_id, profile_version_id in bindings:
+            artifact = opened_by_version[profile_index_version_id]
+            if artifact.embedding_fingerprint != provider_fingerprint:
+                raise ProfileSemanticIndexError("PROFILE_SEMANTIC_INDEX_INCOMPATIBLE")
+            exact = tuple(
+                record
+                for record in artifact.records
+                if record.document.kb_id == kb_id
+                and record.document.profile_version_id == profile_version_id
+            )
+            if len(exact) != 1:
+                raise ProfileSemanticIndexError("PROFILE_SEMANTIC_INDEX_INCOMPATIBLE")
+            records.append(exact[0])
+
+        try:
+            query_embedding = _embedding_vector(
+                self._embedding_provider.embed_query(normalized_query)
+            )
+        except ProfileSemanticIndexError:
+            raise
+        except Exception as exc:
+            raise ProfileSemanticIndexError("PROFILE_SEMANTIC_INDEX_UNAVAILABLE") from exc
+        if any(len(record.embedding) != len(query_embedding) for record in records):
+            raise ProfileSemanticIndexError("PROFILE_SEMANTIC_INDEX_INCOMPATIBLE")
+
+        matches = tuple(
+            KnowledgeBaseProfileMatch.from_document(
+                record.document,
+                similarity_score=max(
+                    -1.0,
+                    min(
+                        1.0,
+                        cosine_similarity(list(query_embedding), list(record.embedding)),
+                    ),
+                ),
+            )
+            for record in records
+        )
+        ordered = sorted(
+            matches,
+            key=lambda match: (
+                -match.similarity_score,
+                match.kb_id,
+                match.profile_version_id,
+            ),
+        )
+        return tuple(ordered[: min(top_k, len(ordered))])
+
 
 def _validated_id(value: object) -> str:
     if not isinstance(value, str) or _SAFE_ID.fullmatch(value) is None:
@@ -158,6 +251,31 @@ def _validated_allowlist(values: object) -> frozenset[str]:
             raise ProfileSemanticIndexError("PROFILE_SEMANTIC_ALLOWLIST_INVALID")
         allowed.add(value)
     return frozenset(allowed)
+
+
+def _validated_snapshot_bindings(
+    profile_index_version_ids_by_kb: object,
+    expected_profile_version_ids_by_kb: object,
+) -> tuple[tuple[str, str, str], ...]:
+    if (
+        not isinstance(profile_index_version_ids_by_kb, dict)
+        or not isinstance(expected_profile_version_ids_by_kb, dict)
+        or set(profile_index_version_ids_by_kb) != set(expected_profile_version_ids_by_kb)
+        or len(profile_index_version_ids_by_kb) > 10
+    ):
+        raise ProfileSemanticIndexError("PROFILE_SEMANTIC_ALLOWLIST_INVALID")
+    bindings: list[tuple[str, str, str]] = []
+    for kb_id in sorted(profile_index_version_ids_by_kb):
+        profile_index_version_id = profile_index_version_ids_by_kb[kb_id]
+        profile_version_id = expected_profile_version_ids_by_kb[kb_id]
+        bindings.append(
+            (
+                _validated_id(kb_id),
+                _validated_id(profile_index_version_id),
+                _validated_id(profile_version_id),
+            )
+        )
+    return tuple(bindings)
 
 
 def _embedding_vector(value: object) -> tuple[float, ...]:

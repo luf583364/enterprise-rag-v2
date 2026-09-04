@@ -15,7 +15,7 @@
 - 三类 business Goal 虽已进入主用 Query Routing，但 `chat_service.run_chat_stream` 仍通过 `LegacyExecutionIntentAdapter` 落到 business 路径，并记录 `LEGACY_ADAPTED`；
 - `DbService` 已通过统一 Query Catalog + RoutingSqlExecutor 访问启用的 Oracle slot，但它负责受管业务 lookup，不等于描述性分析 Oracle Primary；
 - 生产 Metric/Dimension 与 SalesSourceBinding 明确处于 `pending_owner_confirmation`/`draft`；
-- 正式 Delivery 已能从 Verified Analysis 规划表格、图表、限制和引用，但报告叙事运行时开关当前为关闭；
+- 正式 Delivery 已能从 Verified Analysis 规划表格、图表、限制和引用，受治理报告叙事已在本地完整验证环境切为主用；
 - 报表快照、渲染模型与 HTML/PDF/XLSX/CSV 已存在，DA-8 应扩展分析投影而不是重建导出系统。
 
 因此，本阶段应复用现有五层 extension points，把真实 Oracle 的规范实体与已批准语义接入 Execution；不能把现有 SQLite 宽表代码直接换 DSN，也不能再建第二套业务查询/证据/报表框架。
@@ -28,7 +28,7 @@
 | 受管 DB | `FF_V2_DB=true`；`sales_db`、`express_db` 为 enabled Oracle slots | `CURRENT_PRIMARY`（DbService lookup） |
 | 经营分析数据源 | `analytics.database_path=apps/api/data/lf_ceshi_analytics.db`；`source_profile=validation_snapshot` | `CURRENT_PRIMARY`（现有经营分析） |
 | Oracle 经营分析 | 未装配进 `BusinessService` 的 analytics query builder | `IMPLEMENTED_DISABLED` |
-| 报告叙事 | `governed_report_narratives_v1=false` | `IMPLEMENTED_DISABLED` |
+| 报告叙事 | `governed_report_narratives_v1=true` | `CURRENT_PRIMARY`（已核验 AnswerView/ReportSnapshot 投影） |
 | PDF | `report_pdf=true` | `CURRENT_PRIMARY`（现有报告导出） |
 | compact/relative time | `compact_date_range_v1=true`、`relative_time_v1=true` | `CURRENT_PRIMARY` |
 
@@ -106,7 +106,7 @@
 | V1 snapshot projector | `application/report_delivery_snapshot_v1.py`::`ReportDeliverySnapshotProjectorV1.project` | `CURRENT_PRIMARY`（纯投影） | 是 | DA-8 |
 | ReportService | `application/report_service.py`::`ReportService` | 混合：旧 generate 为 compatibility；freeze/verified snapshot 可复用 | 有条件复用 | DA-8 |
 | ReportRenderModel | `application/report_render_model_builder.py`::`ReportRenderModelBuilder.build` | `CURRENT_PRIMARY` | 是 | DA-8 |
-| Governed narratives | `application/governed_report_narrative_projector_v1.py`（由开关控制） | `IMPLEMENTED_DISABLED` | 是 | DA-8 |
+| Governed narratives | `application/governed_report_narrative_projector_v1.py`（由开关控制） | `CURRENT_PRIMARY`（已核验投影边界） | 是 | DA-8 |
 | HTML | `domain/reporting/markdown_renderer.py`/`infrastructure/reporting/html_renderer.py` | `CURRENT_PRIMARY` | 是 | DA-8 |
 | PDF | `infrastructure/reporting/pdf_renderer.py` + report API | `CURRENT_PRIMARY` | 是 | DA-8/DA-9 健康检查 |
 | XLSX | report API/render adapter | `CURRENT_PRIMARY` | 是 | DA-8 |

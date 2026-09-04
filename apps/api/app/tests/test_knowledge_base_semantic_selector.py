@@ -43,6 +43,10 @@ class _FakeSemanticIndex:
         self.calls.append(dict(kwargs))
         return self.matches
 
+    def search_snapshot(self, **kwargs: object) -> tuple[KnowledgeBaseProfileMatch, ...]:
+        self.calls.append(dict(kwargs))
+        return self.matches
+
 
 def test_semantic_selector_passes_only_the_authorized_allowlist_and_stably_ranks() -> None:
     index = _FakeSemanticIndex(
@@ -134,6 +138,59 @@ def test_semantic_selector_filters_old_profile_versions_before_final_top_three()
         ("kb-b", "profile-kb-b"),
     )
     assert index.calls[0]["top_k"] == 3
+
+
+def test_semantic_selector_passes_exact_snapshot_index_and_profile_bindings() -> None:
+    index = _FakeSemanticIndex((_match("kb-b", score=0.9),))
+
+    selected = KnowledgeBaseSemanticSelector(index).select(
+        profile_index_version_ids_by_kb={
+            "kb-a": "profile-index-a",
+            "kb-b": "profile-index-b",
+        },
+        query="采购付款要求",
+        allowed_kb_ids=("kb-a", "kb-b"),
+        top_k=3,
+        expected_profile_version_ids_by_kb={
+            "kb-a": "profile-kb-a",
+            "kb-b": "profile-kb-b",
+        },
+    )
+
+    assert tuple(item.kb_id for item in selected) == ("kb-b",)
+    assert index.calls == [
+        {
+            "profile_index_version_ids_by_kb": {
+                "kb-a": "profile-index-a",
+                "kb-b": "profile-index-b",
+            },
+            "expected_profile_version_ids_by_kb": {
+                "kb-a": "profile-kb-a",
+                "kb-b": "profile-kb-b",
+            },
+            "query": "采购付款要求",
+            "top_k": 3,
+        }
+    ]
+
+
+def test_semantic_selector_rejects_incomplete_snapshot_bindings() -> None:
+    selector = KnowledgeBaseSemanticSelector(_FakeSemanticIndex(()))
+
+    with pytest.raises(
+        KnowledgeBaseSemanticSelectorError,
+        match="KNOWLEDGE_BASE_SEMANTIC_SELECTION_INVALID",
+    ):
+        selector.select(
+            profile_index_version_ids_by_kb={"kb-a": "profile-index-a"},
+            query="采购付款要求",
+            allowed_kb_ids=("kb-a", "kb-b"),
+            top_k=3,
+            expected_profile_version_ids_by_kb={
+                "kb-a": "profile-kb-a",
+                "kb-b": "profile-kb-b",
+            },
+        )
 
 
 def test_operations_build_with_embedding_survives_restart_and_semantic_search(

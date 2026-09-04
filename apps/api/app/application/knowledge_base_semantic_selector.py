@@ -29,7 +29,7 @@ class KnowledgeBaseSemanticSelectorError(ValueError):
 
 
 class KnowledgeBaseSemanticSelector:
-    """Search one exact ProfileIndex version within a caller-supplied allowlist."""
+    """Search exact snapshot-bound ProfileIndex versions within an authorized allowlist."""
 
     def __init__(self, semantic_index: KnowledgeBaseProfileSemanticIndex) -> None:
         self._semantic_index = semantic_index
@@ -37,7 +37,8 @@ class KnowledgeBaseSemanticSelector:
     def select(
         self,
         *,
-        profile_index_version_id: str,
+        profile_index_version_id: str | None = None,
+        profile_index_version_ids_by_kb: dict[str, str] | None = None,
         query: str,
         allowed_kb_ids: tuple[str, ...],
         top_k: int,
@@ -55,18 +56,37 @@ class KnowledgeBaseSemanticSelector:
             expected_profile_version_ids_by_kb
         ) != set(allowed_kb_ids):
             raise KnowledgeBaseSemanticSelectorError("KNOWLEDGE_BASE_SEMANTIC_SELECTION_INVALID")
+        snapshot_mode = profile_index_version_ids_by_kb is not None
+        if snapshot_mode == (profile_index_version_id is not None):
+            raise KnowledgeBaseSemanticSelectorError("KNOWLEDGE_BASE_SEMANTIC_SELECTION_INVALID")
+        if snapshot_mode and (
+            expected_profile_version_ids_by_kb is None
+            or set(profile_index_version_ids_by_kb or {}) != set(allowed_kb_ids)
+        ):
+            raise KnowledgeBaseSemanticSelectorError("KNOWLEDGE_BASE_SEMANTIC_SELECTION_INVALID")
         bounded_top_k = (
             top_k
             if expected_profile_version_ids_by_kb is not None
             else min(top_k, len(allowed_kb_ids))
         )
         try:
-            matches = self._semantic_index.search(
-                profile_index_version_id=profile_index_version_id,
-                query=query,
-                allowed_kb_ids=allowed_kb_ids,
-                top_k=bounded_top_k,
-            )
+            if snapshot_mode:
+                assert profile_index_version_ids_by_kb is not None
+                assert expected_profile_version_ids_by_kb is not None
+                matches = self._semantic_index.search_snapshot(
+                    profile_index_version_ids_by_kb=profile_index_version_ids_by_kb,
+                    expected_profile_version_ids_by_kb=expected_profile_version_ids_by_kb,
+                    query=query,
+                    top_k=bounded_top_k,
+                )
+            else:
+                assert profile_index_version_id is not None
+                matches = self._semantic_index.search(
+                    profile_index_version_id=profile_index_version_id,
+                    query=query,
+                    allowed_kb_ids=allowed_kb_ids,
+                    top_k=bounded_top_k,
+                )
         except Exception as exc:
             raise KnowledgeBaseSemanticSelectorError(
                 "KNOWLEDGE_BASE_SEMANTIC_SELECTION_UNAVAILABLE"

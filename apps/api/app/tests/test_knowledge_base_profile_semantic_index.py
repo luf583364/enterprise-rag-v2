@@ -496,3 +496,94 @@ def test_search_rejects_embedding_fingerprint_mismatch(tmp_path: Path) -> None:
             allowed_kb_ids=("kb-policy",),
             top_k=1,
         )
+
+
+def test_snapshot_search_joins_exact_per_kb_indexes_with_one_query_embedding(
+    tmp_path: Path,
+) -> None:
+    profiles = _approved_profiles()
+    embedding = _FakeEmbedding()
+    artifact_store = FileSystemProfileIndexArtifactStore(tmp_path)
+    store = _Store(profiles)
+    builder = KnowledgeBaseProfileIndexBuilder(
+        store=store,
+        publisher=artifact_store,
+        embedding_provider=embedding,
+        now=lambda: NOW,
+    )
+    index_ids: dict[str, str] = {}
+    for profile in profiles:
+        index_id = f"profile-index-{profile.kb_id}"
+        built = builder.build(
+            ProfileIndexBuildRequest(
+                profile_index_version_id=index_id,
+                members=(
+                    ProfileIndexMember(
+                        kb_id=profile.kb_id,
+                        profile_version_id=profile.profile_version_id,
+                    ),
+                ),
+                embedding_fingerprint=embedding.fingerprint,
+                started_at=NOW - timedelta(minutes=1),
+                retain_until=RETAIN,
+            ),
+            authorization=AUTHORIZATION,
+        )
+        assert built.status == "ready"
+        index_ids[profile.kb_id] = index_id
+
+    restarted = FileSystemKnowledgeBaseProfileSemanticIndex(
+        artifact_store=FileSystemProfileIndexArtifactStore(tmp_path),
+        embedding_provider=embedding,
+    )
+    query_calls = len(embedding.query_calls)
+    matches = restarted.search_snapshot(
+        profile_index_version_ids_by_kb=index_ids,
+        expected_profile_version_ids_by_kb={
+            profile.kb_id: profile.profile_version_id for profile in profiles
+        },
+        query="supplier invoice payment",
+        top_k=3,
+    )
+
+    assert tuple(match.kb_id for match in matches) == (
+        "kb-procurement",
+        "kb-policy",
+    )
+    assert len(embedding.query_calls) == query_calls + 1
+
+
+def test_snapshot_search_rejects_profile_or_embedding_mismatch_before_query(
+    tmp_path: Path,
+) -> None:
+    artifact_store, embedding = _build_index(tmp_path)
+    restarted = FileSystemKnowledgeBaseProfileSemanticIndex(
+        artifact_store=artifact_store,
+        embedding_provider=embedding,
+    )
+    query_calls = len(embedding.query_calls)
+
+    with pytest.raises(ProfileSemanticIndexError, match="PROFILE_SEMANTIC_INDEX_INCOMPATIBLE"):
+        restarted.search_snapshot(
+            profile_index_version_ids_by_kb={
+                "kb-policy": "profile-index-v1",
+                "kb-procurement": "profile-index-v1",
+            },
+            expected_profile_version_ids_by_kb={
+                "kb-policy": "profile-policy-old",
+                "kb-procurement": "profile-procurement-v1",
+            },
+            query="policy",
+            top_k=3,
+        )
+
+    assert len(embedding.query_calls) == query_calls
+    embedding.fingerprint = "different-fake-model"
+    with pytest.raises(ProfileSemanticIndexError, match="PROFILE_SEMANTIC_INDEX_INCOMPATIBLE"):
+        restarted.search_snapshot(
+            profile_index_version_ids_by_kb={"kb-policy": "profile-index-v1"},
+            expected_profile_version_ids_by_kb={"kb-policy": "profile-policy-v1"},
+            query="policy",
+            top_k=1,
+        )
+    assert len(embedding.query_calls) == query_calls

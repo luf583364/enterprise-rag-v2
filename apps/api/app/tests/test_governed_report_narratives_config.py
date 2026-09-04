@@ -45,10 +45,8 @@ def test_governed_report_narratives_configuration_surfaces_are_auditable() -> No
     assert f"{_ENV}=false" in example_text
     assert example_yaml["feature_flags"][_FIELD] is False
     if runtime_text is not None:
-        # The private root .env drives the running local stack and keeps the
-        # incomplete report delivery chain disabled.  application.local.yaml
-        # remains an audit mirror of the intended verification configuration.
-        assert f"{_ENV}=false" in runtime_text
+        # The private root .env drives the owner's full-verification stack.
+        assert f"{_ENV}=true" in runtime_text
     if local_yaml is not None:
         assert local_yaml["feature_flags"][_FIELD] is True
     comment = example_text.split(f"{_ENV}=false", 1)[0].splitlines()[-1]
