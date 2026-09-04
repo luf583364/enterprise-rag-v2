@@ -356,6 +356,12 @@ RouteEvent.clarification / ChatResponse.clarification
 `- expires_at
 ```
 
+A terminal `RouteEvent` may additionally carry `terminal_stage` with one of
+`routing | authorization | execution | evidence | analysis | delivery`. The
+field is the typed, server-owned failure projection used by observability and
+the frontend; clients must not infer a stage from free-form error text or from
+provider-specific reason-code substrings.
+
 The next untrusted `ChatRequest` may return only
 `clarification_resume { pending_route_state_id, resume_token }`. Query Routing
 binds that credential to the trusted QueryEnvelope actor/session and compares

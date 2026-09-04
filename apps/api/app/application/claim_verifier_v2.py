@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+import time
+from collections.abc import Callable, Iterable
 
 from app.domain.agent_run.analysis import AnalysisInputV1
 from app.domain.agent_run.analysis_input_v2 import AnalysisInputV2
@@ -48,14 +49,18 @@ class ClaimVerifierV2:
         *,
         semantic_verifier: SemanticEntailmentVerifierPort | None = None,
         calculation_verifier: CalculationVerifierPort | None = None,
+        monotonic_clock_ns: Callable[[], int] = time.monotonic_ns,
     ) -> None:
         self._semantic_verifier = semantic_verifier
         self._calculation_verifier = calculation_verifier
+        self._clock = monotonic_clock_ns
 
     def verify(
         self,
         analysis_input: AnalysisInputV1,
         candidates: AnalysisCandidateSetV1,
+        *,
+        deadline_ns: int | None = None,
     ) -> AnalysisVerificationResultV2:
         _validate_candidate_binding(analysis_input, candidates)
         if candidates.outcome == "budget_exceeded":
@@ -103,6 +108,7 @@ class ClaimVerifierV2:
                 analysis_input.evidence,
                 matrix_by_id=matrix_by_id,
                 calculation_ids=calculation_ids,
+                deadline_ns=deadline_ns,
             )
             if accepted:
                 verified.append(
@@ -129,6 +135,7 @@ class ClaimVerifierV2:
                     analysis_input.evidence,
                     matrix_by_id=matrix_by_id,
                     calculation_ids=calculation_ids,
+                    deadline_ns=deadline_ns,
                 )
                 if accepted:
                     verified_claim = _verified_claim(
@@ -240,6 +247,7 @@ class ClaimVerifierV2:
         *,
         matrix_by_id: dict[str, ComparisonMatrixV2],
         calculation_ids: set[str],
+        deadline_ns: int | None,
     ) -> tuple[bool, str, tuple[EvidenceReferenceV2, ...]]:
         referenced = tuple(
             evidence[evidence_id] for evidence_id in claim.evidence_ids if evidence_id in evidence
@@ -293,7 +301,17 @@ class ClaimVerifierV2:
         if claim.verification_mode == "semantic_entailment":
             if self._semantic_verifier is None:
                 return False, "ANALYSIS_SEMANTIC_VERIFIER_UNAVAILABLE", ()
-            decision = self._semantic_verifier.verify(claim, bundle)
+            if deadline_ns is None:
+                decision = self._semantic_verifier.verify(claim, bundle)
+            else:
+                remaining_ms = max(0, (deadline_ns - self._clock()) // 1_000_000)
+                if remaining_ms < 1:
+                    return False, "ATTACHMENT_SEMANTIC_VERIFICATION_BUDGET_EXCEEDED", ()
+                decision = self._semantic_verifier.verify(
+                    claim,
+                    bundle,
+                    timeout_ms=remaining_ms,
+                )
             if decision.outcome == "supported" and not decision.evidence_ids:
                 return False, "ANALYSIS_SEMANTIC_VERIFIER_EMPTY_SUPPORT", ()
             if not set(decision.evidence_ids) <= set(claim.evidence_ids):

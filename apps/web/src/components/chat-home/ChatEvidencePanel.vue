@@ -3,7 +3,7 @@ import { computed, onBeforeUnmount, ref, watch } from "vue";
 
 import AppIcon from "@/components/AppIcon.vue";
 import type { ChatMessage, TraceState } from "@/stores/chat";
-import type { CitationItem } from "@/types/events";
+import type { CitationItem, RouteTerminalStage } from "@/types/events";
 
 const props = defineProps<{
   bound: boolean;
@@ -47,9 +47,7 @@ const routeLabel = computed(() => {
   const route = props.trace.route?.route;
   return route ? ROUTE_LABELS[route] : "";
 });
-const fixedE0Primary = computed(
-  () => props.trace.route?.flags?.fixed_e0_primary === true,
-);
+const fixedE0Primary = computed(() => props.trace.route?.flags?.fixed_e0_primary === true);
 const hasTrace = computed(() =>
   Boolean(
     props.trace.requestId ||
@@ -135,17 +133,23 @@ const panelIsStreaming = computed(
 );
 const terminalFailure = computed(
   () =>
-    Boolean(props.trace.error || props.latestAssistant?.status === "error") ||
+    Boolean(
+      props.trace.error ||
+      props.latestAssistant?.status === "error" ||
+      props.trace.route?.flags?.route_plan_disposition === "reject",
+    ) ||
     [
       "capability_not_ready",
       "source_binding_not_ready",
       "permission_denied",
       "source_unavailable",
       "failed",
-    ].includes(
-      props.latestAssistant?.business?.status ?? "",
-    ),
+    ].includes(props.latestAssistant?.business?.status ?? ""),
 );
+const terminalFailureStage = computed<RouteTerminalStage | null>(() => {
+  if (!terminalFailure.value) return null;
+  return props.trace.route?.terminal_stage ?? "execution";
+});
 const terminalSuccess = computed(
   () =>
     !terminalFailure.value &&
@@ -153,20 +157,25 @@ const terminalSuccess = computed(
     (props.latestAssistant?.status === "complete" || props.trace.latencyMs !== null),
 );
 const executionDone = computed(() => {
-  if (terminalFailure.value) return false;
+  if (terminalFailure.value) {
+    return ["evidence", "analysis", "delivery"].includes(terminalFailureStage.value ?? "execution");
+  }
   if (terminalSuccess.value) return true;
   if (isDatabaseRoute.value) {
     return Boolean(
       props.latestAssistant?.table ||
-        (!panelIsStreaming.value &&
-          props.latestAssistant?.status === "complete" &&
-          props.trace.latencyMs !== null),
+      (!panelIsStreaming.value &&
+        props.latestAssistant?.status === "complete" &&
+        props.trace.latencyMs !== null),
     );
   }
   return Boolean(props.trace.retrieval);
 });
 const executionFailed = computed(
-  () => Boolean(props.trace.route) && terminalFailure.value && !executionDone.value,
+  () =>
+    Boolean(props.trace.route) &&
+    terminalFailure.value &&
+    terminalFailureStage.value === "execution",
 );
 const steps = computed(() => [
   {
@@ -200,13 +209,19 @@ const steps = computed(() => [
 ]);
 const layerSteps = computed(() => {
   const [understanding, planning, execution, answer] = steps.value;
-  const evidenceDone = citations.value.length > 0 || terminalSuccess.value;
-  const analysisDone = Boolean(props.latestAssistant?.answerView || terminalSuccess.value);
+  const routingFailed = ["routing", "authorization"].includes(terminalFailureStage.value ?? "");
+  const evidenceFailed = terminalFailureStage.value === "evidence";
+  const analysisFailed = terminalFailureStage.value === "analysis";
+  const deliveryFailed = terminalFailureStage.value === "delivery";
+  const evidenceDone =
+    citations.value.length > 0 || terminalSuccess.value || analysisFailed || deliveryFailed;
+  const analysisDone =
+    Boolean(props.latestAssistant?.answerView || terminalSuccess.value) || deliveryFailed;
   return [
     {
       label: "查询路由",
-      done: understanding.done && planning.done,
-      failed: false,
+      done: !routingFailed && understanding.done && planning.done,
+      failed: routingFailed,
       active: understanding.active || planning.active,
     },
     {
@@ -218,19 +233,19 @@ const layerSteps = computed(() => {
     {
       label: "证据整理",
       done: evidenceDone,
-      failed: false,
+      failed: evidenceFailed,
       active: panelIsStreaming.value && execution.done && !evidenceDone,
     },
     {
       label: "分析生成",
       done: analysisDone,
-      failed: false,
+      failed: analysisFailed,
       active: panelIsStreaming.value && evidenceDone && (answer.active || !analysisDone),
     },
     {
       label: "结果交付",
       done: terminalSuccess.value,
-      failed: terminalFailure.value && execution.done,
+      failed: deliveryFailed,
       active: panelIsStreaming.value && analysisDone && !terminalSuccess.value,
     },
   ];
@@ -459,7 +474,12 @@ function sourceMeta(item: CitationItem): string {
               {{ resourceSelection.selected_count }}
             </small>
           </header>
-          <TransitionGroup v-if="selectedResourceRows.length" name="resource-list" tag="div" class="resource-trace-list">
+          <TransitionGroup
+            v-if="selectedResourceRows.length"
+            name="resource-list"
+            tag="div"
+            class="resource-trace-list"
+          >
             <div
               v-for="(resource, index) in selectedResourceRows"
               :key="resource.resource_id"
@@ -488,13 +508,16 @@ function sourceMeta(item: CitationItem): string {
           class="source-row"
           :class="{
             active: activeSourceGroup?.key === group.key,
-            preview: highlightedSourceGroup?.key === group.key && activeSourceGroup?.key !== group.key,
+            preview:
+              highlightedSourceGroup?.key === group.key && activeSourceGroup?.key !== group.key,
           }"
         >
           <span class="source-index">{{ index + 1 }}</span>
           <div>
             <strong>{{ group.title }}</strong>
-            <small>{{ group.count }} 个引用<template v-if="group.meta"> · {{ group.meta }}</template></small>
+            <small>
+              {{ group.count }} 个引用<template v-if="group.meta"> · {{ group.meta }}</template>
+            </small>
             <div v-if="activeSourceGroup?.key === group.key" class="source-detail-list">
               <p v-for="item in group.items" :key="item.citation_id">
                 <b>{{ item.citation_id }}</b>

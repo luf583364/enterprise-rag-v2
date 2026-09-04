@@ -99,12 +99,23 @@ class RouteClarificationEvent(BaseModel):
         return self
 
 
+RouteTerminalStage: TypeAlias = Literal[
+    "routing",
+    "authorization",
+    "execution",
+    "evidence",
+    "analysis",
+    "delivery",
+]
+
+
 class RouteEvent(BaseModel):
     type: Literal[EventType.route] = EventType.route
     route: Literal["doc", "db", "chat", "hybrid", "clarify"]
     reason: str = ""
     flags: dict[str, Any] = Field(default_factory=dict)
     clarification: RouteClarificationEvent | None = None
+    terminal_stage: RouteTerminalStage | None = None
 
 
 class SelectedResourceMeta(BaseModel):

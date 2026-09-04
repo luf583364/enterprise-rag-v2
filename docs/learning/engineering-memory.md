@@ -2625,3 +2625,39 @@
 ### 可复用结论
 
 - **跨层能力先闭合 authority，再接持久化或 transport。** 先冻结 refs/拒绝码和唯一执行链，再用真实执行器做 Evidence→Analysis→Delivery 回归；若存储拓扑无法构造，应停在设计 Gate，而非以 Chat、数据库或 fallback 暗中绕开。
+
+## 2026-09-04｜Canonical Organization 授权与 Release-bound 多 KB 语义选库
+
+### 解决的问题
+
+- V1 的 Organization Grant 与 V2 Department membership 不是同一授权事实，强行 enforce 会让 ACTIVE 用户失去全员政策库；多个活动 KB 各自固定不同 ProfileIndexVersion，也不能以“统一索引”为由重发全部 Release。
+
+### 做了什么
+
+- Owner 将 `organization-default` 定义为所有 `ACTIVE && is_active` 用户的唯一动态群体。V2 只接受服务器配置的该 ID，保留 `ORGANIZATION_GRANT` 来源、Grant 有效期和独立 `knowledge.query.execute` 前置；真实比较收敛后本地模式切为 `enforce`。
+- 语义选库使用授权候选的 request snapshot，逐个验证每个 KB 的 Release/Profile/embedding fingerprint，只生成一次 query embedding 后联合召回；`AuthorizedResourceSelector` 仍是唯一 rerank 与 Execution 计划权威。
+- `kb1` 通过受治理 registry 软删除；两份有文档但无 Release 的 legacy KB 只完成 hash-verified 资料审查，因 first-Release profile 尚待 Owner 确认而不发布。
+
+### 为什么这样设计
+
+- 动态群体授权不能退化为 per-user Grant 或 synthetic membership；两者都会制造会漂移的第二授权事实源。
+- Snapshot 允许每个 KB 各自固定不可变 ProfileIndex。只要 fingerprint 相同，联合检索不需要重发 Release；任何版本或范围错绑应 fail closed。
+
+### 核心链路 / 关键文件
+
+- `docs/decisions/2026-09-04-canonical-organization-active-user-authorization-v1.md`：动态 Organization 语义与回滚边界。
+- `apps/api/app/application/authorized_resource_routing_service.py`：snapshot-bound 候选闭包。
+- `apps/api/app/application/knowledge_base_profile_semantic_index.py`：独立 ProfileIndex 联合查询。
+
+### 验证证据
+
+- 实际七项用户/资源投影全部 `SAME`，Access Review `READY`，authorization revision 为 28。
+- 后端完整 `3,923` 项零失败；前端 `95 files / 430 tests`、生产构建、Ruff 和 API readiness 通过。
+
+### 当前边界与风险
+
+- 本地 `enforce` 不等于生产批准；两个 legacy KB 仍无 Release，API runtime `0.0.0` 与发布 manifest `0.4.0` 仍需以正式发布处理。
+
+### 可复用结论
+
+- **动态授权与语义选库都必须以封存服务器事实为输入。** 先把群体/ScopeGrant 语义与真实 comparator 闭合，再在精确 Release/Profile snapshot 内联合检索；不要以复制权限、重发全部索引或低置信度草稿替代 Owner 决策。

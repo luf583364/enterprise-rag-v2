@@ -16,7 +16,9 @@ from app.schemas.events import (
     AnswerDeltaEvent,
     AnswerViewEvent,
     DoneEvent,
+    RouteEvent,
     StartEvent,
+    WarningEvent,
 )
 from app.tests.test_delivery_planner_v1 import _delivery_case
 from app.core.config import Settings
@@ -109,6 +111,31 @@ def test_conflicting_view_models_keep_compatible_answer_and_emit_warning() -> No
 
     assert [event.type.value for event in events] == ["warning", "done"]
     assert events[0].code == "delivery_view_conflict"
+
+
+def test_unavailable_attachment_view_keeps_typed_analysis_terminal_stage() -> None:
+    collector = DeliveryViewCollectorV1("request-attachment-analysis-failed")
+    collector.mark_attempted()
+
+    async def terminal_stream():
+        yield RouteEvent(
+            route="clarify",
+            reason="ATTACHMENT_PRIMARY_ANALYSIS_NOT_DELIVERABLE",
+            terminal_stage="analysis",
+            flags={"route_plan_disposition": "reject"},
+        )
+        yield DoneEvent(request_id="request-attachment-analysis-failed", latency_ms=29_220)
+
+    async def consume():
+        return [event async for event in collector.wrap_stream(terminal_stream())]
+
+    events = asyncio.run(consume())
+
+    assert [event.type.value for event in events] == ["route", "warning", "done"]
+    assert isinstance(events[0], RouteEvent)
+    assert events[0].terminal_stage == "analysis"
+    assert isinstance(events[1], WarningEvent)
+    assert events[1].code == "delivery_view_unavailable"
 
 
 def test_governed_report_runtime_persists_only_report_artifact_views(monkeypatch) -> None:

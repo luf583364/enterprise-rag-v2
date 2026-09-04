@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import time
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Literal
@@ -46,12 +48,14 @@ class AttachmentFullTextAnalysisCoordinator:
         verifier: ClaimVerifierV2 | None = None,
         snapshot_builder: VerifiedSnapshotBuilderV2 | None = None,
         output_adapter: AnalysisOutputAdapterV1 | None = None,
+        monotonic_clock_ns: Callable[[], int] = time.monotonic_ns,
     ) -> None:
         self._handoff_service = handoff_service or AnalysisHandoffServiceV2()
         self._strategy = strategy or StructuralAnalysisStrategy()
         self._verifier = verifier or ClaimVerifierV2()
         self._snapshot_builder = snapshot_builder or VerifiedSnapshotBuilderV2()
         self._output_adapter = output_adapter or AnalysisOutputAdapterV1()
+        self._clock = monotonic_clock_ns
 
     def analyze(
         self,
@@ -59,6 +63,7 @@ class AttachmentFullTextAnalysisCoordinator:
         *,
         produced_at: datetime,
     ) -> AttachmentFullTextAnalysisRunResult:
+        started_ns = self._clock()
         attachment_refs = _validate_attachment_request(request)
         if produced_at.tzinfo is None or produced_at.utcoffset() is None:
             raise ValueError("attachment Analysis produced_at must be timezone-aware")
@@ -78,7 +83,11 @@ class AttachmentFullTextAnalysisCoordinator:
 
         analysis_input = handoff.analysis_input
         candidates = self._strategy.propose(analysis_input)
-        verification = self._verifier.verify(analysis_input, candidates)
+        verification = self._verifier.verify(
+            analysis_input,
+            candidates,
+            deadline_ns=(started_ns + analysis_input.budget.max_duration_ms * 1_000_000),
+        )
         snapshot_result = self._snapshot_builder.build(analysis_input, verification)
         analysis_output = self._output_adapter.adapt(
             handoff,

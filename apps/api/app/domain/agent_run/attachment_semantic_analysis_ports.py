@@ -14,6 +14,8 @@ from typing import Literal, Protocol, runtime_checkable
 AttachmentSemanticOperation = Literal[
     "proposal_map",
     "proposal_reduce",
+    "proposal_retry",
+    "proposal_repair",
     "verification_map",
     "verification_reduce",
     "targeted_answer",

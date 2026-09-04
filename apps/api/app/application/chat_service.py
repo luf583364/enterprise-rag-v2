@@ -29,6 +29,7 @@ from app.application.answer_service import (
     AnswerStream,
     AuthorizedResourceRetrievalError,
 )
+from app.application.attachment_primary_dispatcher import AttachmentPrimaryDispatcherError
 from app.application.authorized_resource_routing_service import (
     AuthorizedResourceRoutingError,
     AuthorizedResourceRoutingService,
@@ -749,7 +750,15 @@ async def run_chat_stream(
                     vector_hits=0,
                     rerank_hits=0,
                 )
-                delivery_view_consumer(primary.view_model)
+                try:
+                    delivery_view_consumer(primary.view_model)
+                except Exception as exc:
+                    raise AttachmentPrimaryDispatcherError(
+                        "ATTACHMENT_PRIMARY_DELIVERY_VIEW_CONSUMER_FAILED",
+                        terminal_stage="delivery",
+                        execution_invoked=True,
+                        retrieval_invoked=True,
+                    ) from exc
                 yield CitationsEvent(
                     items=[_project_primary_citation(item) for item in primary.citations]
                 )
@@ -825,6 +834,7 @@ async def run_chat_stream(
                 if delivery_view_attempted is not None:
                     delivery_view_attempted()
                 if attachment_primary_dispatcher is not None:
+
                     async def _run_attachment_profile(profile: Any):
                         return await profile.run(
                             query_envelope=query_envelope,
@@ -842,8 +852,13 @@ async def run_chat_stream(
                     # Compatibility injection is intentionally restricted to
                     # the frozen full-text Goal. A selected targeted Goal must
                     # never be reinterpreted as the full-text primary.
-                    if _attachment_primary_goal(route_planning) != "knowledge.attachment_full_text_analysis":
-                        raise RuntimeError("ATTACHMENT_TARGETED_PRIMARY_NOT_CONFIGURED")
+                    if (
+                        _attachment_primary_goal(route_planning)
+                        != "knowledge.attachment_full_text_analysis"
+                    ):
+                        raise AttachmentPrimaryDispatcherError(
+                            "ATTACHMENT_TARGETED_PRIMARY_NOT_CONFIGURED"
+                        )
                     primary = await attachment_full_text_primary.run(
                         query_envelope=query_envelope,
                         context_packet=shared_packet,
@@ -853,7 +868,21 @@ async def run_chat_stream(
                     )
                 compatibility_text = str(getattr(primary, "compatibility_text", "")).strip()
                 if not compatibility_text:
-                    raise RuntimeError("ATTACHMENT_PRIMARY_EMPTY_DELIVERY")
+                    raise AttachmentPrimaryDispatcherError(
+                        "ATTACHMENT_PRIMARY_EMPTY_DELIVERY",
+                        terminal_stage="delivery",
+                        execution_invoked=True,
+                        retrieval_invoked=True,
+                    )
+                try:
+                    delivery_view_consumer(primary.view_model)
+                except Exception as exc:
+                    raise AttachmentPrimaryDispatcherError(
+                        "ATTACHMENT_PRIMARY_DELIVERY_VIEW_CONSUMER_FAILED",
+                        terminal_stage="delivery",
+                        execution_invoked=True,
+                        retrieval_invoked=True,
+                    ) from exc
                 # This request-local primary owns Execution -> Evidence -> Analysis
                 # -> Delivery.  The frozen chat wire contract only receives its
                 # deterministic Delivery projection; it never receives raw chunks.
@@ -898,7 +927,6 @@ async def run_chat_stream(
                 # only by AnswerView.  The legacy CitationsEvent cannot represent
                 # its source type without a contract change.
                 yield CitationsEvent(items=[])
-                delivery_view_consumer(primary.view_model)
                 yield DoneEvent(
                     request_id=request_id,
                     latency_ms=int((time.monotonic() - request_started) * 1000),
@@ -906,10 +934,9 @@ async def run_chat_stream(
                 return
             except Exception as exc:
                 failure_reason_codes = _safe_attachment_failure_reason_codes(exc)
+                failure_projection = _safe_attachment_failure_projection(exc)
                 reason = (
-                    failure_reason_codes[0]
-                    if failure_reason_codes
-                    else "ATTACHMENT_PRIMARY_FAILED"
+                    failure_reason_codes[0] if failure_reason_codes else "ATTACHMENT_PRIMARY_FAILED"
                 )
                 logger.exception(
                     "attachment primary failed",
@@ -929,8 +956,10 @@ async def run_chat_stream(
                     sink=sink,
                     badcase_store=badcase_store,
                     release_id=release_id,
-                    terminal_stage="execution",
+                    terminal_stage=failure_projection.terminal_stage,
                     authorization_outcome=route_planning.grant.scope_outcome,
+                    execution_invoked=failure_projection.execution_invoked,
+                    retrieval_invoked=failure_projection.retrieval_invoked,
                     workspace_trace_id=(
                         str(request.routing_trace_id) if request.routing_trace_id else None
                     ),
@@ -2243,7 +2272,14 @@ def _capture_system_terminal_badcase(
         for existing in store.list():
             if existing.metadata.get("source_request_id") == record.request_id:
                 return None
-        target_module = "execution" if record.terminal_stage == "execution" else "routing"
+        target_module = {
+            "routing": "routing",
+            "authorization": "authorization",
+            "execution": "execution",
+            "evidence": "evidence_mapping",
+            "analysis": "analysis",
+            "delivery": "other",
+        }.get(record.terminal_stage, "routing")
         store.capture_pending(
             record.standalone_query.strip() or record.request_id,
             label="governed_route_terminal_failure",
@@ -2557,13 +2593,18 @@ async def _route_plan_terminal_events(
     sink: ObservabilitySink,
     badcase_store: Any | None,
     release_id: str | None,
-    terminal_stage: Literal["routing", "authorization", "execution"],
+    terminal_stage: Literal[
+        "routing", "authorization", "execution", "evidence", "analysis", "delivery"
+    ],
     authorization_outcome: Literal["full", "partial", "denied", "unavailable"],
     workspace_trace_id: str | None,
     additional_reason_codes: tuple[str, ...] = (),
+    execution_invoked: bool = False,
+    retrieval_invoked: bool = False,
 ) -> AsyncIterator[BaseModel]:
-    """Return an SSE-compatible refusal without invoking any data tool."""
+    """Return an SSE-compatible terminal response with truthful execution state."""
 
+    reason_codes = list(dict.fromkeys((reason, *additional_reason_codes)))
     yield StartEvent(
         request_id=request_id,
         session_id=request.session_id,
@@ -2572,11 +2613,12 @@ async def _route_plan_terminal_events(
     yield RouteEvent(
         route="clarify",
         reason=reason,
+        terminal_stage=terminal_stage,
         flags={
             "route_plan_disposition": disposition,
-            "retrieval_skipped": True,
-            "execution_skipped": True,
-            "reason_codes": [reason],
+            "retrieval_skipped": not retrieval_invoked,
+            "execution_skipped": not execution_invoked,
+            "reason_codes": reason_codes,
         },
         clarification=(
             RouteClarificationEvent(
@@ -2598,7 +2640,6 @@ async def _route_plan_terminal_events(
         latency_ms=int((time.monotonic() - started) * 1000),
     )
     yield done
-    reason_codes = list(dict.fromkeys((reason, *additional_reason_codes)))
     record = QueryLogRecord(
         request_id=request_id,
         workspace_trace_id=workspace_trace_id,
@@ -2612,8 +2653,8 @@ async def _route_plan_terminal_events(
         disposition=disposition,
         terminal_stage=terminal_stage,
         authorization_outcome=authorization_outcome,
-        execution_invoked=False,
-        retrieval_invoked=False,
+        execution_invoked=execution_invoked,
+        retrieval_invoked=retrieval_invoked,
         standalone_query=request.message,
         answer_preview=message,
     )
@@ -2637,6 +2678,44 @@ def _safe_attachment_failure_reason_codes(exc: Exception) -> tuple[str, ...]:
             and len(value) <= 128
             and value.replace("_", "").isalnum()
         )
+    )
+
+
+@dataclass(frozen=True)
+class _AttachmentFailureProjection:
+    terminal_stage: Literal[
+        "routing", "authorization", "execution", "evidence", "analysis", "delivery"
+    ]
+    execution_invoked: bool
+    retrieval_invoked: bool
+
+
+def _safe_attachment_failure_projection(exc: Exception) -> _AttachmentFailureProjection:
+    """Read only the typed, internal failure projection; never infer from text."""
+
+    allowed_stages = {
+        "routing",
+        "authorization",
+        "execution",
+        "evidence",
+        "analysis",
+        "delivery",
+    }
+    terminal_stage = getattr(exc, "terminal_stage", None)
+    if terminal_stage not in allowed_stages:
+        terminal_stage = "execution"
+    execution_invoked = getattr(exc, "execution_invoked", False)
+    retrieval_invoked = getattr(exc, "retrieval_invoked", False)
+    if not isinstance(execution_invoked, bool):
+        execution_invoked = False
+    if not isinstance(retrieval_invoked, bool):
+        retrieval_invoked = False
+    if retrieval_invoked and not execution_invoked:
+        retrieval_invoked = False
+    return _AttachmentFailureProjection(
+        terminal_stage=terminal_stage,
+        execution_invoked=execution_invoked,
+        retrieval_invoked=retrieval_invoked,
     )
 
 

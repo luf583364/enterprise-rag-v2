@@ -78,6 +78,8 @@ class AttachmentSemanticEntailmentVerifier:
         self,
         claim: CandidateClaimV1,
         evidence: GovernedEvidenceBundle,
+        *,
+        timeout_ms: int | None = None,
     ) -> SemanticVerificationDecisionV1:
         if claim.verification_mode != "semantic_entailment" or not claim.evidence_ids:
             return self._unsupported("ATTACHMENT_SEMANTIC_VERIFICATION_MODE_UNSUPPORTED")
@@ -93,12 +95,18 @@ class AttachmentSemanticEntailmentVerifier:
         if not _scope_matches_selected_evidence(claim, selected):
             return self._unsupported("ATTACHMENT_SEMANTIC_VERIFICATION_SCOPE_MISMATCH")
 
+        if timeout_ms is not None and timeout_ms < 1:
+            return self._unsupported("ATTACHMENT_SEMANTIC_VERIFICATION_BUDGET_EXCEEDED")
+        max_duration_ms = (
+            self._max_duration_ms if timeout_ms is None else min(self._max_duration_ms, timeout_ms)
+        )
         started_ns = self._clock()
         try:
             final = self._complete(
                 started_ns,
                 request_id=evidence.request_ref.request_id,
                 prompt=_verification_prompt(claim, selected),
+                max_duration_ms=max_duration_ms,
             )
         except _VerificationBudgetExceeded as exc:
             return self._unsupported(exc.reason_code)
@@ -124,9 +132,10 @@ class AttachmentSemanticEntailmentVerifier:
         *,
         request_id: str,
         prompt: str,
+        max_duration_ms: int,
     ) -> _VerificationPayload:
         elapsed_ms = _elapsed_ms(started_ns, self._clock())
-        remaining_ms = self._max_duration_ms - elapsed_ms
+        remaining_ms = max_duration_ms - elapsed_ms
         if remaining_ms < 1 or estimate_tokens(prompt) > self._max_input_tokens:
             raise _VerificationBudgetExceeded("semantic verification budget exceeded")
         request = AttachmentSemanticCompletionRequest(
@@ -140,22 +149,23 @@ class AttachmentSemanticEntailmentVerifier:
         except Exception as exc:
             logger.warning(
                 "attachment semantic verifier provider unavailable "
-                "request_id=%s operation=%s provider=%s model=%s timeout_ms=%s",
+                "request_id=%s operation=%s provider=%s model=%s "
+                "timeout_ms=%s exception_type=%s",
                 request_id,
                 request.operation,
                 getattr(self._completion, "provider_id", "unknown"),
                 getattr(self._completion, "provider_version", "unknown"),
                 request.timeout_ms,
+                type(exc).__name__,
                 extra={"request_id": request_id},
-                exc_info=True,
             )
             raise _VerificationProviderFailure(
                 "ATTACHMENT_SEMANTIC_VERIFIER_PROVIDER_UNAVAILABLE"
             ) from exc
+        if _elapsed_ms(started_ns, self._clock()) >= max_duration_ms:
+            raise _VerificationBudgetExceeded("semantic verification wall-clock budget exceeded")
         if not raw.strip():
-            raise _VerificationProviderFailure(
-                "ATTACHMENT_SEMANTIC_VERIFIER_RESPONSE_EMPTY"
-            )
+            raise _VerificationProviderFailure("ATTACHMENT_SEMANTIC_VERIFIER_RESPONSE_EMPTY")
         if estimate_tokens(raw) > request.max_output_tokens:
             raise _VerificationBudgetExceeded(
                 "semantic verification output budget exceeded",

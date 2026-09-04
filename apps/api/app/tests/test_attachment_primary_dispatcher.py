@@ -58,5 +58,9 @@ def test_dispatcher_rejects_unregistered_or_non_proceed_plan() -> None:
     async def never(_):
         raise AssertionError("profile must not run")
 
-    with pytest.raises(AttachmentPrimaryDispatcherError, match="PROFILE_NOT_AVAILABLE"):
+    with pytest.raises(AttachmentPrimaryDispatcherError, match="PROFILE_NOT_AVAILABLE") as caught:
         asyncio.run(dispatcher.dispatch(route_plan=_Plan(), run_profile=never))
+
+    assert caught.value.terminal_stage == "execution"
+    assert caught.value.execution_invoked is False
+    assert caught.value.retrieval_invoked is False

@@ -7,6 +7,8 @@ export type * from "@shared/chat";
 // TableEvent.presentation and TableEvent.source are optional for wire compatibility.
 // The source object carries only a governed source identity, never connection details.
 // RouteEvent.clarification is an ephemeral QR-09 credential and is never persisted as chat data.
+// RouteEvent.terminal_stage is an optional six-stage terminal projection; missing/null means
+// that the route event has no terminal-stage projection.
 // AnswerViewEvent version-dispatches AnswerViewModelV1/V2 on schema_version;
 // legacy answer_delta stays intact and the SSE event name is unchanged.
 // RetrievalEvent.resource_selection is an authorized, payload-free Execution projection.

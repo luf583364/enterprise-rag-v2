@@ -1,4 +1,4 @@
-import type { ChatEvent, EventType } from "@/types/events";
+import type { ChatEvent, EventType, RouteTerminalStage } from "@/types/events";
 
 const EVENT_TYPES = new Set<EventType>([
   "start",
@@ -12,6 +12,15 @@ const EVENT_TYPES = new Set<EventType>([
   "warning",
   "error",
   "done",
+]);
+
+const ROUTE_TERMINAL_STAGES = new Set<RouteTerminalStage>([
+  "routing",
+  "authorization",
+  "execution",
+  "evidence",
+  "analysis",
+  "delivery",
 ]);
 
 export class SseContractError extends Error {
@@ -84,6 +93,7 @@ export class SseParser {
       validateTablePresentation(payload);
       validateTableSource(payload);
     } else if (payload.type === "route") {
+      validateRouteTerminalStage(payload);
       validateRouteClarification(payload);
     } else if (payload.type === "retrieval") {
       validateResourceSelection(payload);
@@ -278,6 +288,14 @@ function validateGovernedValue(value: unknown, valueType: string): void {
           : false;
   if (!valid) {
     throw new SseContractError("Invalid exact AnswerViewModelV2 value");
+  }
+}
+
+function validateRouteTerminalStage(event: Extract<ChatEvent, { type: "route" }>): void {
+  const terminalStage = event.terminal_stage;
+  if (terminalStage === null || terminalStage === undefined) return;
+  if (typeof terminalStage !== "string" || !ROUTE_TERMINAL_STAGES.has(terminalStage)) {
+    throw new SseContractError("Invalid route terminal stage");
   }
 }
 

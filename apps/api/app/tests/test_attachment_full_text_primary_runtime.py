@@ -308,6 +308,9 @@ def test_primary_runtime_does_not_block_event_loop_during_sync_analysis(tmp_path
         with pytest.raises(AttachmentFullTextPrimaryError) as caught:
             await task
         assert caught.value.code == "ATTACHMENT_PRIMARY_ANALYSIS_FAILED"
+        assert caught.value.terminal_stage == "analysis"
+        assert caught.value.execution_invoked is True
+        assert caught.value.retrieval_invoked is True
 
     asyncio.run(scenario())
 
@@ -329,6 +332,9 @@ def test_primary_runtime_refuses_route_lineage_mismatch_before_attachment_access
         )
 
     assert caught.value.code == "ATTACHMENT_PRIMARY_ROUTING_LINEAGE_MISMATCH"
+    assert caught.value.terminal_stage == "routing"
+    assert caught.value.execution_invoked is False
+    assert caught.value.retrieval_invoked is False
 
 
 def test_primary_reason_projection_retains_nested_safe_analysis_diagnostics() -> None:
@@ -338,6 +344,9 @@ def test_primary_reason_projection_retains_nested_safe_analysis_diagnostics() ->
             "ATTACHMENT_SEMANTIC_PROPOSAL_PROVIDER_UNAVAILABLE",
             "ANALYSIS_VERIFICATION_REFUSED",
         ),
+        terminal_stage="analysis",
+        execution_invoked=True,
+        retrieval_invoked=True,
     )
 
     assert _safe_reason_codes(error) == (
@@ -345,3 +354,6 @@ def test_primary_reason_projection_retains_nested_safe_analysis_diagnostics() ->
         "ATTACHMENT_SEMANTIC_PROPOSAL_PROVIDER_UNAVAILABLE",
         "ANALYSIS_VERIFICATION_REFUSED",
     )
+    assert error.terminal_stage == "analysis"
+    assert error.execution_invoked is True
+    assert error.retrieval_invoked is True

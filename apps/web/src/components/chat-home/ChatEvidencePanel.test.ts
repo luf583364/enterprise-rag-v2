@@ -16,7 +16,9 @@ describe("ChatEvidencePanel compact drawer", () => {
 
     expect(source).toContain('<section v-if="!compact" class="evidence-card context-card">');
     expect(source).toContain('<section v-if="!compact" class="evidence-card">');
-    expect(source).toContain('<section class="evidence-card">\n      <header class="panel-head">\n        <h2>本次检索过程</h2>');
+    expect(source).toContain(
+      '<section class="evidence-card">\n      <header class="panel-head">\n        <h2>本次检索过程</h2>',
+    );
     expect(source).toContain("处理时间");
     expect(source).toContain("const layerSteps = computed");
     expect(source).toContain('label: "查询路由"');
@@ -223,6 +225,73 @@ describe("ChatEvidencePanel compact drawer", () => {
     expect(stepText(html, "证据整理")).not.toContain("完成");
     expect(stepText(html, "分析生成")).not.toContain("完成");
     expect(stepText(html, "结果交付")).not.toContain("完成");
+  });
+
+  it("marks a governed attachment analysis failure at the Analysis layer", async () => {
+    const failedRoute = {
+      ...route("clarify"),
+      reason: "ATTACHMENT_PRIMARY_ANALYSIS_NOT_DELIVERABLE",
+      terminal_stage: "analysis" as const,
+      flags: {
+        route_plan_disposition: "reject",
+        reason_codes: [
+          "ATTACHMENT_PRIMARY_ANALYSIS_NOT_DELIVERABLE",
+          "ATTACHMENT_SEMANTIC_PROPOSAL_RETRY_RESPONSE_INVALID",
+        ],
+      },
+    };
+
+    const html = await renderPanel(
+      trace({
+        requestId: "request-attachment-analysis-failed",
+        route: failedRoute,
+        retrieval: {
+          type: "retrieval",
+          planner: "route_plan_guard",
+          table_fact_hits: 0,
+          vector_hits: 0,
+          rerank_hits: 0,
+        },
+        warnings: [
+          {
+            type: "warning",
+            code: "delivery_view_unavailable",
+            message: "结构化交付不可用。",
+          },
+        ],
+        latencyMs: 29_220,
+      }),
+      assistant({
+        status: "complete",
+        content: "附件全文分析暂时无法完成。",
+      }),
+    );
+
+    expect(stepText(html, "查询路由")).toContain("完成");
+    expect(stepText(html, "执行处理")).toContain("完成");
+    expect(stepText(html, "证据整理")).toContain("完成");
+    expect(stepText(html, "分析生成")).toContain("失败");
+    expect(stepText(html, "结果交付")).toContain("等待");
+    expect(stepText(html, "结果交付")).not.toContain("失败");
+  });
+
+  it("does not infer an analysis failure from uncontrolled free text", async () => {
+    const failedRoute = route("doc");
+    failedRoute.reason = "upstream ANALYSIS proxy failed";
+    failedRoute.flags = { reason_codes: ["NOT_A_GOVERNED_FAILURE_CODE"] };
+
+    const html = await renderPanel(
+      trace({
+        route: failedRoute,
+        retrieval: null,
+        error: "chat_pipeline_error",
+        latencyMs: 100,
+      }),
+      assistant({ status: "error", content: "请求失败。" }),
+    );
+
+    expect(stepText(html, "执行处理")).toContain("失败");
+    expect(stepText(html, "分析生成")).not.toContain("失败");
   });
 
   it("keeps document retrieval completion driven by the retrieval event", async () => {

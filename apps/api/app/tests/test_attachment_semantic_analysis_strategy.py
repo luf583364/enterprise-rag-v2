@@ -214,6 +214,8 @@ def test_strategy_maps_all_evidence_then_emits_unverified_semantic_candidates() 
     assert result.claims[1].premise_claim_ids == ()
     assert all(item.premise_claim_ids == (semantic_fact_id,) for item in result.claims[2:])
     assert [item.operation for item in completion.requests] == ["proposal_map"]
+    assert completion.requests[0].max_output_tokens == 2_048
+    assert "at most 1 overview, 6 findings, and 4 actions" in completion.requests[0].prompt
     assert evidence_id in completion.requests[0].prompt
     assert analysis_input.evidence.items[0].candidate.content.text in completion.requests[0].prompt
     assert isinstance(completion, AttachmentSemanticCompletionPort)
@@ -241,7 +243,9 @@ def test_strategy_fails_closed_for_provider_malformed_and_scope_outputs() -> Non
     provider_failure = AttachmentSemanticAnalysisStrategy(
         QueueCompletion(RuntimeError("provider down"))
     ).propose(analysis_input)
-    malformed = AttachmentSemanticAnalysisStrategy(QueueCompletion("```json\n{}\n```"))
+    malformed = AttachmentSemanticAnalysisStrategy(
+        QueueCompletion("```json\n{}\n```", "still not valid JSON")
+    )
     malformed_result = malformed.propose(analysis_input)
     escaped_scope = AttachmentSemanticAnalysisStrategy(
         QueueCompletion(
@@ -251,7 +255,7 @@ def test_strategy_fails_closed_for_provider_malformed_and_scope_outputs() -> Non
 
     for result, reason_code in (
         (provider_failure, "ATTACHMENT_SEMANTIC_PROPOSAL_PROVIDER_UNAVAILABLE"),
-        (malformed_result, "ATTACHMENT_SEMANTIC_PROPOSAL_RESPONSE_INVALID"),
+        (malformed_result, "ATTACHMENT_SEMANTIC_PROPOSAL_RETRY_RESPONSE_INVALID"),
         (escaped_scope, "ATTACHMENT_SEMANTIC_PROPOSAL_SCOPE_MISMATCH"),
     ):
         assert result.outcome == "unsupported"
@@ -276,7 +280,186 @@ def test_strategy_logs_provider_failure_with_request_context_but_without_prompt(
     assert analysis_input.request_ref.request_id in caplog.text
     assert "proposal_map" in caplog.text
     assert "fake-proposal" in caplog.text
+    assert "synthetic provider timeout" not in caplog.text
     assert "sensitive attachment marker" not in caplog.text
+
+
+def test_strategy_repairs_one_invalid_schema_response_inside_remaining_budget() -> None:
+    analysis_input = attachment_input()
+    evidence_id = analysis_input.evidence.items[0].evidence_id
+    completion = QueueCompletion(
+        json.dumps(
+            {
+                "claims": [
+                    {
+                        "role": "conclusion",
+                        "text": "Alpha is approved.",
+                        "evidence_ids": [evidence_id],
+                    }
+                ]
+            }
+        ),
+        _payload(
+            {
+                "role": "finding",
+                "text": "Alpha is approved.",
+                "evidence_ids": [evidence_id],
+            }
+        ),
+    )
+
+    result = AttachmentSemanticAnalysisStrategy(completion).propose(analysis_input)
+
+    assert result.outcome == "ready"
+    assert [request.operation for request in completion.requests] == [
+        "proposal_map",
+        "proposal_repair",
+    ]
+    assert "Alpha is approved." in completion.requests[1].prompt
+    assert all(claim.evidence_ids == (evidence_id,) for claim in result.claims)
+
+
+def test_strategy_retries_the_original_evidence_prompt_after_invalid_json() -> None:
+    analysis_input = attachment_input()
+    evidence_id = analysis_input.evidence.items[0].evidence_id
+    completion = QueueCompletion(
+        '{"claims":[',
+        _payload(
+            {
+                "role": "finding",
+                "text": "Alpha is approved.",
+                "evidence_ids": [evidence_id],
+            }
+        ),
+    )
+
+    result = AttachmentSemanticAnalysisStrategy(completion).propose(analysis_input)
+
+    assert result.outcome == "ready"
+    assert [request.operation for request in completion.requests] == [
+        "proposal_map",
+        "proposal_retry",
+    ]
+    assert completion.requests[1].prompt == completion.requests[0].prompt
+    assert analysis_input.evidence.items[0].candidate.content.text in completion.requests[1].prompt
+
+
+def test_strategy_logs_schema_diagnostics_without_logging_attachment_or_response(
+    caplog,
+) -> None:
+    analysis_input = attachment_input(text="private attachment marker")
+    completion = QueueCompletion(
+        '{"claims":[{"role":"invalid-private-response-marker"}]}',
+        "invalid repair response",
+    )
+
+    with caplog.at_level(
+        "WARNING",
+        logger="app.application.attachment_semantic_analysis_strategy",
+    ):
+        result = AttachmentSemanticAnalysisStrategy(completion).propose(analysis_input)
+
+    assert result.reason_codes == ("ATTACHMENT_SEMANTIC_PROPOSAL_REPAIR_RESPONSE_INVALID",)
+    assert analysis_input.request_ref.request_id in caplog.text
+    assert "claims.[].role:literal_error" in caplog.text
+    assert "proposal_repair" in caplog.text
+    assert "response_chars=" in caplog.text
+    assert "response_tokens=" in caplog.text
+    assert "private attachment marker" not in caplog.text
+    assert "invalid-private-response-marker" not in caplog.text
+
+
+def test_strategy_does_not_log_provider_controlled_extra_field_names(caplog) -> None:
+    analysis_input = attachment_input()
+    evidence_id = analysis_input.evidence.items[0].evidence_id
+    sensitive_key = "sensitive attachment field name"
+    completion = QueueCompletion(
+        json.dumps(
+            {
+                "claims": [
+                    {
+                        "role": "finding",
+                        "text": "Alpha is approved.",
+                        "evidence_ids": [evidence_id],
+                        sensitive_key: "private value",
+                    }
+                ]
+            }
+        ),
+        _payload(
+            {
+                "role": "finding",
+                "text": "Alpha is approved.",
+                "evidence_ids": [evidence_id],
+            }
+        ),
+    )
+
+    with caplog.at_level(
+        "WARNING",
+        logger="app.application.attachment_semantic_analysis_strategy",
+    ):
+        result = AttachmentSemanticAnalysisStrategy(completion).propose(analysis_input)
+
+    assert result.outcome == "ready"
+    assert "claims.[].<unknown_field>:extra_forbidden" in caplog.text
+    assert sensitive_key not in caplog.text
+    assert "private value" not in caplog.text
+
+
+def test_strategy_fails_closed_when_repair_has_no_finding() -> None:
+    analysis_input = attachment_input()
+    completion = QueueCompletion(_payload(), _payload())
+
+    result = AttachmentSemanticAnalysisStrategy(completion).propose(analysis_input)
+
+    assert result.outcome == "unsupported"
+    assert result.claims == ()
+    assert result.reason_codes == ("ATTACHMENT_SEMANTIC_PROPOSAL_REPAIR_RESPONSE_INVALID",)
+    assert [request.operation for request in completion.requests] == [
+        "proposal_map",
+        "proposal_repair",
+    ]
+
+
+def test_strategy_does_not_retry_after_analysis_budget_is_exhausted() -> None:
+    analysis_input = attachment_input()
+    deadline_ns = analysis_input.budget.max_duration_ms * 1_000_000
+    clock_values = iter((0, 0, deadline_ns - 1, deadline_ns))
+    completion = QueueCompletion("invalid JSON")
+
+    result = AttachmentSemanticAnalysisStrategy(
+        completion,
+        monotonic_clock_ns=lambda: next(clock_values),
+    ).propose(analysis_input)
+
+    assert result.outcome == "budget_exceeded"
+    assert result.reason_codes == ("ATTACHMENT_SEMANTIC_PROPOSAL_RETRY_BUDGET_EXCEEDED",)
+    assert [request.operation for request in completion.requests] == ["proposal_map"]
+
+
+def test_strategy_rejects_a_response_returned_after_the_wall_clock_budget() -> None:
+    analysis_input = attachment_input()
+    evidence_id = analysis_input.evidence.items[0].evidence_id
+    clock_values = iter((0, 0, analysis_input.budget.max_duration_ms * 1_000_000))
+    completion = QueueCompletion(
+        _payload(
+            {
+                "role": "finding",
+                "text": "Alpha is approved.",
+                "evidence_ids": [evidence_id],
+            }
+        )
+    )
+
+    result = AttachmentSemanticAnalysisStrategy(
+        completion,
+        monotonic_clock_ns=lambda: next(clock_values),
+    ).propose(analysis_input)
+
+    assert result.outcome == "budget_exceeded"
+    assert result.reason_codes == ("ATTACHMENT_SEMANTIC_ANALYSIS_BUDGET_EXCEEDED",)
+    assert [request.operation for request in completion.requests] == ["proposal_map"]
 
 
 def test_strategy_returns_no_partial_candidates_when_input_budget_is_exceeded() -> None:
@@ -285,7 +468,7 @@ def test_strategy_returns_no_partial_candidates_when_input_budget_is_exceeded() 
 
     result = AttachmentSemanticAnalysisStrategy(
         completion,
-        max_input_tokens=256,
+        max_input_tokens=300,
     ).propose(analysis_input)
 
     assert result.outcome == "budget_exceeded"
@@ -366,12 +549,8 @@ def test_strategy_reduces_multiple_map_groups_without_skipping_cross_group_merge
     )
     evidence_ids = tuple(item.evidence_id for item in ordered_items)
     completion = QueueCompletion(
-        _payload(
-            {"role": "finding", "text": "Alpha approved.", "evidence_ids": [evidence_ids[0]]}
-        ),
-        _payload(
-            {"role": "finding", "text": "Beta deferred.", "evidence_ids": [evidence_ids[1]]}
-        ),
+        _payload({"role": "finding", "text": "Alpha approved.", "evidence_ids": [evidence_ids[0]]}),
+        _payload({"role": "finding", "text": "Beta deferred.", "evidence_ids": [evidence_ids[1]]}),
         _payload(
             {"role": "finding", "text": "Alpha approved.", "evidence_ids": [evidence_ids[0]]},
             {"role": "finding", "text": "Beta deferred.", "evidence_ids": [evidence_ids[1]]},
@@ -379,13 +558,13 @@ def test_strategy_reduces_multiple_map_groups_without_skipping_cross_group_merge
                 "role": "overview",
                 "text": "The attachments record different decisions.",
                 "evidence_ids": list(evidence_ids),
-            }
+            },
         ),
     )
 
     result = AttachmentSemanticAnalysisStrategy(
         completion,
-        max_input_tokens=256,
+        max_input_tokens=300,
     ).propose(analysis_input)
 
     assert result.outcome == "ready"
@@ -396,6 +575,51 @@ def test_strategy_reduces_multiple_map_groups_without_skipping_cross_group_merge
     ]
     coverage = tuple(claim for claim in result.claims if claim.verification_mode == "exact_excerpt")
     assert {claim.evidence_ids[0] for claim in coverage} == set(evidence_ids)
+
+
+def test_strategy_fails_closed_when_map_omits_authorized_evidence() -> None:
+    analysis_input = multi_attachment_input()
+    evidence_ids = tuple(item.evidence_id for item in analysis_input.evidence.items)
+    completion = QueueCompletion(
+        _payload(
+            {
+                "role": "finding",
+                "text": "Only one attachment was summarized.",
+                "evidence_ids": [evidence_ids[0]],
+            }
+        )
+    )
+
+    result = AttachmentSemanticAnalysisStrategy(completion).propose(analysis_input)
+
+    assert result.outcome == "unsupported"
+    assert result.claims == ()
+    assert result.reason_codes == ("ATTACHMENT_SEMANTIC_PROPOSAL_EVIDENCE_COVERAGE_INCOMPLETE",)
+
+
+def test_strategy_fails_closed_when_reduce_drops_a_mapped_evidence_id() -> None:
+    analysis_input = multi_attachment_input(padding=" Alpha" * 40)
+    ordered_items = tuple(
+        sorted(
+            analysis_input.evidence.items,
+            key=lambda item: item.candidate.content.attachment_ref,
+        )
+    )
+    evidence_ids = tuple(item.evidence_id for item in ordered_items)
+    completion = QueueCompletion(
+        _payload({"role": "finding", "text": "Alpha approved.", "evidence_ids": [evidence_ids[0]]}),
+        _payload({"role": "finding", "text": "Beta deferred.", "evidence_ids": [evidence_ids[1]]}),
+        _payload({"role": "finding", "text": "Alpha approved.", "evidence_ids": [evidence_ids[0]]}),
+    )
+
+    result = AttachmentSemanticAnalysisStrategy(
+        completion,
+        max_input_tokens=300,
+    ).propose(analysis_input)
+
+    assert result.outcome == "unsupported"
+    assert result.claims == ()
+    assert result.reason_codes == ("ATTACHMENT_SEMANTIC_PROPOSAL_EVIDENCE_COVERAGE_INCOMPLETE",)
 
 
 def test_strategy_rejects_atomic_evidence_outside_directive_subject_closure() -> None:

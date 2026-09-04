@@ -62,9 +62,22 @@ AttachmentFullTextPrimaryOutcome = Literal[
 class AttachmentFullTextPrimaryError(RuntimeError):
     """Payload-free terminal error for the attachment primary runtime."""
 
-    def __init__(self, code: str, *, reason_codes: tuple[str, ...] = ()) -> None:
+    def __init__(
+        self,
+        code: str,
+        *,
+        reason_codes: tuple[str, ...] = (),
+        terminal_stage: Literal[
+            "routing", "authorization", "execution", "evidence", "analysis", "delivery"
+        ] = "execution",
+        execution_invoked: bool = False,
+        retrieval_invoked: bool = False,
+    ) -> None:
         self.code = code
         self.reason_codes = tuple(dict.fromkeys((code, *reason_codes)))
+        self.terminal_stage = terminal_stage
+        self.execution_invoked = execution_invoked
+        self.retrieval_invoked = retrieval_invoked
         super().__init__(code)
 
 
@@ -154,7 +167,10 @@ class AttachmentFullTextPrimaryRuntime:
             session_id is not None
             and session_id != query_envelope.conversation_context.conversation_session_id
         ):
-            raise AttachmentFullTextPrimaryError("ATTACHMENT_PRIMARY_SESSION_MISMATCH")
+            raise AttachmentFullTextPrimaryError(
+                "ATTACHMENT_PRIMARY_SESSION_MISMATCH",
+                terminal_stage="routing",
+            )
         runtime_ref = self._runtime_ref_for(query_envelope, route_plan)
         request_ref = _request_ref(query_envelope, context_packet, grant)
         _validate_routing_closure(
@@ -172,6 +188,7 @@ class AttachmentFullTextPrimaryRuntime:
             analysis_directive_decision=analysis_directive_decision,
         )
 
+        execution_invoked = False
         try:
             compilation = self._execution_compiler.compile(
                 route_plan=route_plan,
@@ -191,10 +208,13 @@ class AttachmentFullTextPrimaryRuntime:
                 source_ids=(TEMPORARY_ATTACHMENT_SOURCE_ID,),
                 attachment_refs=compilation.execution_request.attachment_refs,
             )
-            execution = await self._execution_evidence_for(runtime_ref).run(
+            execution_evidence = self._execution_evidence_for(runtime_ref)
+            requirements = _requirements(route_plan)
+            execution_invoked = True
+            execution = await execution_evidence.run(
                 compilation.execution_plan,
                 execution_context,
-                _requirements(route_plan),
+                requirements,
                 ExecutionRunOptions(
                     idempotency_key=(
                         "attachment-full-text-primary:"
@@ -210,6 +230,7 @@ class AttachmentFullTextPrimaryRuntime:
             raise AttachmentFullTextPrimaryError(
                 "ATTACHMENT_PRIMARY_EXECUTION_OR_EVIDENCE_FAILED",
                 reason_codes=_safe_reason_codes(exc),
+                execution_invoked=execution_invoked,
             ) from exc
 
         evidence = execution.bundles[-1]
@@ -251,11 +272,17 @@ class AttachmentFullTextPrimaryRuntime:
             raise AttachmentFullTextPrimaryError(
                 "ATTACHMENT_PRIMARY_ANALYSIS_FAILED",
                 reason_codes=_safe_reason_codes(exc),
+                terminal_stage="analysis",
+                execution_invoked=True,
+                retrieval_invoked=True,
             ) from exc
         if analysis_result.outcome != "verified" or analysis_result.artifact is None:
             raise AttachmentFullTextPrimaryError(
                 "ATTACHMENT_PRIMARY_ANALYSIS_NOT_DELIVERABLE",
                 reason_codes=analysis_result.reason_codes,
+                terminal_stage="analysis",
+                execution_invoked=True,
+                retrieval_invoked=True,
             )
 
         try:
@@ -270,6 +297,9 @@ class AttachmentFullTextPrimaryRuntime:
             raise AttachmentFullTextPrimaryError(
                 "ATTACHMENT_PRIMARY_DELIVERY_FAILED",
                 reason_codes=_safe_reason_codes(exc),
+                terminal_stage="delivery",
+                execution_invoked=True,
+                retrieval_invoked=True,
             ) from exc
         if (
             delivery_result.outcome not in {"delivered", "delivered_with_limitations"}
@@ -280,6 +310,9 @@ class AttachmentFullTextPrimaryRuntime:
             raise AttachmentFullTextPrimaryError(
                 "ATTACHMENT_PRIMARY_DELIVERY_NOT_DELIVERABLE",
                 reason_codes=delivery_result.reason_codes,
+                terminal_stage="delivery",
+                execution_invoked=True,
+                retrieval_invoked=True,
             )
 
         view = delivery_result.answer_view
@@ -288,10 +321,18 @@ class AttachmentFullTextPrimaryRuntime:
             raise AttachmentFullTextPrimaryError(
                 "ATTACHMENT_PRIMARY_EMPTY_DELIVERY",
                 reason_codes=view.reason_codes,
+                terminal_stage="delivery",
+                execution_invoked=True,
+                retrieval_invoked=True,
             )
         citations = tuple(view.citations)
         if any(item.source_type != "temporary_attachment" for item in citations):
-            raise AttachmentFullTextPrimaryError("ATTACHMENT_PRIMARY_CITATION_TYPE_INVALID")
+            raise AttachmentFullTextPrimaryError(
+                "ATTACHMENT_PRIMARY_CITATION_TYPE_INVALID",
+                terminal_stage="delivery",
+                execution_invoked=True,
+                retrieval_invoked=True,
+            )
         return AttachmentFullTextPrimaryResult(
             outcome=delivery_result.outcome,
             view_model=view,
@@ -351,7 +392,10 @@ class AttachmentFullTextPrimaryRuntime:
         analysis_directive_decision: AnalysisDirectiveDecision | None,
     ) -> tuple[AnalysisDirective, AnalysisDirectiveDecision]:
         if (analysis_directive is None) != (analysis_directive_decision is None):
-            raise AttachmentFullTextPrimaryError("ATTACHMENT_PRIMARY_DIRECTIVE_INCOMPLETE")
+            raise AttachmentFullTextPrimaryError(
+                "ATTACHMENT_PRIMARY_DIRECTIVE_INCOMPLETE",
+                terminal_stage="routing",
+            )
         if analysis_directive is None:
             built = self._directives.build(route_plan)
             analysis_directive, analysis_directive_decision = built.directive, built.decision
@@ -365,7 +409,10 @@ class AttachmentFullTextPrimaryRuntime:
             or set(analysis_directive.subject_refs)
             != set(route_plan.scope.scope_intent.requested_resource_refs.attachment_refs)
         ):
-            raise AttachmentFullTextPrimaryError("ATTACHMENT_PRIMARY_DIRECTIVE_INVALID")
+            raise AttachmentFullTextPrimaryError(
+                "ATTACHMENT_PRIMARY_DIRECTIVE_INVALID",
+                terminal_stage="routing",
+            )
         return analysis_directive, analysis_directive_decision
 
 
@@ -397,7 +444,10 @@ def _validate_routing_closure(
     observed_at: datetime,
 ) -> None:
     if not grant.issued_at <= observed_at < grant.expires_at:
-        raise AttachmentFullTextPrimaryError("ATTACHMENT_PRIMARY_SCOPE_GRANT_INACTIVE")
+        raise AttachmentFullTextPrimaryError(
+            "ATTACHMENT_PRIMARY_SCOPE_GRANT_INACTIVE",
+            terminal_stage="authorization",
+        )
     route_ref = route_plan.request_ref
     if (
         route_plan.disposition != "proceed"
@@ -429,7 +479,10 @@ def _validate_routing_closure(
         or query_envelope.runtime_snapshot.source_binding_version
         != runtime_ref.source_binding_version
     ):
-        raise AttachmentFullTextPrimaryError("ATTACHMENT_PRIMARY_ROUTING_LINEAGE_MISMATCH")
+        raise AttachmentFullTextPrimaryError(
+            "ATTACHMENT_PRIMARY_ROUTING_LINEAGE_MISMATCH",
+            terminal_stage="routing",
+        )
 
 
 def _requirements(route_plan: RoutePlan) -> tuple[EvidenceRequirementSpec, ...]:
@@ -466,7 +519,12 @@ def _validate_execution_lineage(
     ):
         # The final comparison deliberately contains only typed lineage values;
         # it never needs attachment content to prove closure.
-        raise AttachmentFullTextPrimaryError("ATTACHMENT_PRIMARY_EVIDENCE_LINEAGE_MISMATCH")
+        raise AttachmentFullTextPrimaryError(
+            "ATTACHMENT_PRIMARY_EVIDENCE_LINEAGE_MISMATCH",
+            terminal_stage="evidence",
+            execution_invoked=True,
+            retrieval_invoked=True,
+        )
 
 
 def _compatibility_text(view: AnswerViewModelV1) -> str:
@@ -483,7 +541,9 @@ def _compatibility_text(view: AnswerViewModelV1) -> str:
             items = "\n".join(f"- {item.text.strip()}" for item in block.items if item.text.strip())
             sections.append(f"## {title}\n\n{items}" if items else f"## {title}")
         elif block.kind == "limitations":
-            items = "\n".join(f"- {item.message.strip()}" for item in block.items if item.message.strip())
+            items = "\n".join(
+                f"- {item.message.strip()}" for item in block.items if item.message.strip()
+            )
             sections.append(f"## 限制说明\n\n{items}" if items else "## 限制说明")
         elif block.kind == "refusal":
             sections.append(f"## {block.title.strip()}\n\n{block.message.strip()}")

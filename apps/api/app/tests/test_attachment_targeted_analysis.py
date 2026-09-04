@@ -50,8 +50,18 @@ class _SemanticVerifier:
     verifier_id = "targeted-answer-test-verifier"
     verifier_version = "v1"
 
-    def verify(self, claim, evidence) -> SemanticVerificationDecisionV1:
+    def __init__(self) -> None:
+        self.timeouts: list[int | None] = []
+
+    def verify(
+        self,
+        claim,
+        evidence,
+        *,
+        timeout_ms: int | None = None,
+    ) -> SemanticVerificationDecisionV1:
         assert evidence.items
+        self.timeouts.append(timeout_ms)
         return SemanticVerificationDecisionV1(
             outcome="supported",
             evidence_ids=claim.evidence_ids,
@@ -263,6 +273,35 @@ def test_targeted_semantic_answer_is_strictly_bound_to_selected_evidence() -> No
     assert tuple(ref.evidence_id for ref in snapshot.verified_claims[0].evidence_refs) == (
         evidence_id,
     )
+
+
+def test_targeted_analysis_uses_one_request_wide_deadline_for_semantic_verification() -> None:
+    request = _request()
+    evidence_id = request.evidence.items[0].evidence_id
+    completion = _Completion(
+        {
+            "claims": [
+                {
+                    "text": "Deadline-bound answer.",
+                    "evidence_ids": [evidence_id],
+                }
+            ]
+        }
+    )
+    semantic_verifier = _SemanticVerifier()
+    coordinator = AttachmentTargetedAnalysisCoordinator(
+        strategy=AttachmentTargetedAnalysisStrategy(completion),
+        verifier=ClaimVerifierV2(
+            semantic_verifier=semantic_verifier,
+            monotonic_clock_ns=lambda: 8_250_000_000,
+        ),
+        monotonic_clock_ns=lambda: 7_000_000_000,
+    )
+
+    outcome = coordinator.analyze(request, produced_at=NOW + timedelta(seconds=3))
+
+    assert outcome.outcome == "verified"
+    assert semantic_verifier.timeouts == [13_750]
 
 
 def test_targeted_no_hit_is_a_refusal_not_a_negative_document_fact() -> None:

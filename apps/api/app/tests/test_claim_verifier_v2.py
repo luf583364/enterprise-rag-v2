@@ -126,10 +126,12 @@ class _SemanticVerifier:
     def __init__(self, decision: SemanticVerificationDecisionV1) -> None:
         self.decision = decision
         self.calls: list[str] = []
+        self.timeouts: list[int | None] = []
 
-    def verify(self, claim, evidence):
+    def verify(self, claim, evidence, *, timeout_ms: int | None = None):
         del evidence
         self.calls.append(claim.claim_id)
+        self.timeouts.append(timeout_ms)
         return self.decision
 
 
@@ -259,7 +261,8 @@ def test_semantic_claim_fails_closed_without_verifier_and_accepts_fake_port() ->
         verifier_id = "fake-semantic"
         verifier_version = "v1"
 
-        def verify(self, claim, evidence):
+        def verify(self, claim, evidence, *, timeout_ms: int | None = None):
+            del timeout_ms
             assert evidence == analysis_input.evidence
             return SemanticVerificationDecisionV1(
                 outcome="supported",
@@ -341,6 +344,37 @@ def test_semantic_verifier_projects_only_approved_evidence_subset() -> None:
     ) == (second.evidence_id,)
     assert tuple(reference.evidence_id for reference in verification.evidence_refs) == (
         second.evidence_id,
+    )
+
+
+def test_semantic_claim_does_not_call_verifier_after_analysis_deadline() -> None:
+    analysis_input = _complete_input()
+    claim = _semantic_claim(analysis_input.evidence.items[0])
+    verifier = _SemanticVerifier(
+        SemanticVerificationDecisionV1(
+            outcome="supported",
+            evidence_ids=claim.evidence_ids,
+            reason_code="SEMANTIC_SUPPORTED",
+            verifier_id=_SemanticVerifier.verifier_id,
+            verifier_version=_SemanticVerifier.verifier_version,
+        )
+    )
+    deadline_ns = 125_000_000
+
+    verification = ClaimVerifierV2(
+        semantic_verifier=verifier,
+        monotonic_clock_ns=lambda: deadline_ns,
+    ).verify(
+        analysis_input,
+        _candidate_set(analysis_input, (claim,)),
+        deadline_ns=deadline_ns,
+    )
+
+    assert verification.outcome == "refused"
+    assert verifier.calls == []
+    assert verifier.timeouts == []
+    assert verification.rejected_claims[0].reason_code == (
+        "ATTACHMENT_SEMANTIC_VERIFICATION_BUDGET_EXCEEDED"
     )
 
 

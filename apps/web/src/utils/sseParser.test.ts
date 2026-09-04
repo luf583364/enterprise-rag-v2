@@ -1,5 +1,15 @@
 import { describe, expect, it } from "vitest";
+import type { RouteTerminalStage } from "@/types/events";
 import { SseContractError, SseParser } from "./sseParser";
+
+const ROUTE_TERMINAL_STAGES = [
+  "routing",
+  "authorization",
+  "execution",
+  "evidence",
+  "analysis",
+  "delivery",
+] as const satisfies readonly RouteTerminalStage[];
 
 describe("SseParser", () => {
   it("dispatches events by explicit SSE event type across chunk boundaries", () => {
@@ -342,6 +352,51 @@ describe("SseParser", () => {
           'event: route\ndata: {"type":"route","route":"clarify","reason":"ROUTE_PLAN_CLARIFY","flags":{},"clarification":{"pending_route_state_id":"pending-1","resume_token":"short","attempt":3,"max_attempts":2,"expires_at":"invalid"}}\n\n',
       ),
     ).toThrow("Invalid route clarification credential");
+  });
+
+  it.each(ROUTE_TERMINAL_STAGES)(
+    "validates and preserves the %s route terminal stage",
+    (terminalStage) => {
+      const parser = new SseParser();
+      const events = parser.feed(
+        'event: start\ndata: {"type":"start","request_id":"r1","session_id":"s1","timestamp":"t"}\n\n' +
+          `event: route\ndata: ${JSON.stringify({
+            type: "route",
+            route: "doc",
+            reason: "TERMINAL_FAILURE",
+            flags: {},
+            terminal_stage: terminalStage,
+          })}\n\n`,
+      );
+
+      expect(events[1]).toMatchObject({ type: "route", terminal_stage: terminalStage });
+    },
+  );
+
+  it("accepts missing or null route terminal stage projections", () => {
+    const start =
+      'event: start\ndata: {"type":"start","request_id":"r1","session_id":"s1","timestamp":"t"}\n\n';
+    const missing = new SseParser().feed(
+      start + 'event: route\ndata: {"type":"route","route":"doc","reason":"","flags":{}}\n\n',
+    );
+    const explicitNull = new SseParser().feed(
+      start +
+        'event: route\ndata: {"type":"route","route":"doc","reason":"","flags":{},"terminal_stage":null}\n\n',
+    );
+
+    expect(missing[1]).not.toHaveProperty("terminal_stage");
+    expect(explicitNull[1]).toMatchObject({ type: "route", terminal_stage: null });
+  });
+
+  it("rejects an unknown non-null route terminal stage", () => {
+    const parser = new SseParser();
+
+    expect(() =>
+      parser.feed(
+        'event: start\ndata: {"type":"start","request_id":"r1","session_id":"s1","timestamp":"t"}\n\n' +
+          'event: route\ndata: {"type":"route","route":"doc","reason":"TERMINAL_FAILURE","flags":{},"terminal_stage":"planning"}\n\n',
+      ),
+    ).toThrow("Invalid route terminal stage");
   });
 
   it("rejects events after done", () => {

@@ -26,6 +26,13 @@ export type DialogueAct =
   | "correction";
 
 export type RouteName = "doc" | "db" | "chat" | "hybrid" | "clarify";
+export type RouteTerminalStage =
+  | "routing"
+  | "authorization"
+  | "execution"
+  | "evidence"
+  | "analysis"
+  | "delivery";
 
 export interface CitationItem {
   citation_id: string;
@@ -64,6 +71,7 @@ export interface RouteEvent {
   reason: string;
   flags: Record<string, unknown>;
   clarification?: RouteClarification | null;
+  terminal_stage?: RouteTerminalStage | null;
 }
 export interface RetrievalEvent {
   type: "retrieval";

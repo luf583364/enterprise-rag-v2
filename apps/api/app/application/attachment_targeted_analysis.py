@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import time
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Literal
@@ -50,12 +52,14 @@ class AttachmentTargetedAnalysisCoordinator:
         verifier: ClaimVerifierV2 | None = None,
         snapshot_builder: VerifiedSnapshotBuilderV2 | None = None,
         output_adapter: AnalysisOutputAdapterV1 | None = None,
+        monotonic_clock_ns: Callable[[], int] = time.monotonic_ns,
     ) -> None:
         self._handoff_service = handoff_service or AnalysisHandoffServiceV2()
         self._strategy = strategy or AttachmentTargetedAnalysisStrategy()
         self._verifier = verifier or ClaimVerifierV2()
         self._snapshot_builder = snapshot_builder or VerifiedSnapshotBuilderV2()
         self._output_adapter = output_adapter or AnalysisOutputAdapterV1()
+        self._clock = monotonic_clock_ns
 
     def analyze(
         self,
@@ -63,6 +67,7 @@ class AttachmentTargetedAnalysisCoordinator:
         *,
         produced_at: datetime,
     ) -> AttachmentTargetedAnalysisRunResult:
+        started_ns = self._clock()
         requested_refs = _validate_targeted_request(request)
         if produced_at.tzinfo is None or produced_at.utcoffset() is None:
             raise ValueError("targeted attachment Analysis produced_at must be timezone-aware")
@@ -83,7 +88,11 @@ class AttachmentTargetedAnalysisCoordinator:
         analysis_input = handoff.analysis_input
         candidates = self._strategy.propose(analysis_input)
         _validate_candidate_claim_closure(analysis_input, candidates)
-        verification = self._verifier.verify(analysis_input, candidates)
+        verification = self._verifier.verify(
+            analysis_input,
+            candidates,
+            deadline_ns=(started_ns + analysis_input.budget.max_duration_ms * 1_000_000),
+        )
         snapshot_result = self._snapshot_builder.build(analysis_input, verification)
         analysis_output = self._output_adapter.adapt(
             handoff,
@@ -122,18 +131,21 @@ class AttachmentTargetedAnalysisCoordinator:
 
 def _validate_targeted_request(request: AnalysisHandoffRequestV2) -> tuple[str, ...]:
     directive = request.directive
-    if (
-        directive.analysis_kind != "grounded_answer"
-        or directive.goal_refs != (TEMPORARY_ATTACHMENT_TARGETED_GOAL,)
+    if directive.analysis_kind != "grounded_answer" or directive.goal_refs != (
+        TEMPORARY_ATTACHMENT_TARGETED_GOAL,
     ):
-        raise ValueError("targeted attachment Analysis requires only the targeted grounded-answer Goal")
+        raise ValueError(
+            "targeted attachment Analysis requires only the targeted grounded-answer Goal"
+        )
     requirements = tuple(
         requirement
         for requirement in request.evidence.requirements
         if requirement.evidence_kind == "temporary_attachment"
     )
     if len(requirements) != len(request.evidence.requirements) or not requirements:
-        raise ValueError("targeted attachment Analysis accepts only temporary_attachment requirements")
+        raise ValueError(
+            "targeted attachment Analysis accepts only temporary_attachment requirements"
+        )
     requested_refs = tuple(
         sorted(
             {
@@ -199,7 +211,9 @@ def _validate_candidate_claim_closure(analysis_input, candidates: AnalysisCandid
         if not set(claim.evidence_ids) <= set(target_evidence):
             raise ValueError("targeted attachment Claim references non-targeted Evidence")
         expected_subjects = tuple(
-            sorted({target_evidence[evidence_id].attachment_ref for evidence_id in claim.evidence_ids})
+            sorted(
+                {target_evidence[evidence_id].attachment_ref for evidence_id in claim.evidence_ids}
+            )
         )
         if claim.scope.subject_refs != expected_subjects:
             raise ValueError("targeted attachment Claim subject scope exceeds cited hits")

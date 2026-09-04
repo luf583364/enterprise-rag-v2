@@ -69,8 +69,20 @@ class AttachmentFullTextPrimaryProfile:
 
 
 class AttachmentPrimaryDispatcherError(RuntimeError):
-    def __init__(self, code: str) -> None:
+    def __init__(
+        self,
+        code: str,
+        *,
+        terminal_stage: Literal[
+            "routing", "authorization", "execution", "evidence", "analysis", "delivery"
+        ] = "execution",
+        execution_invoked: bool = False,
+        retrieval_invoked: bool = False,
+    ) -> None:
         self.code = code
+        self.terminal_stage = terminal_stage
+        self.execution_invoked = execution_invoked
+        self.retrieval_invoked = retrieval_invoked
         super().__init__(code)
 
 
@@ -95,14 +107,22 @@ class AttachmentPrimaryDispatcher:
         run_profile: Callable[[AttachmentPrimaryProfile], Awaitable[AttachmentPrimaryResultV1]],
     ) -> AttachmentPrimaryResultV1:
         if route_plan.disposition != "proceed" or len(route_plan.goals) != 1:
-            raise AttachmentPrimaryDispatcherError("ATTACHMENT_PRIMARY_ROUTE_NOT_EXECUTABLE")
+            raise AttachmentPrimaryDispatcherError(
+                "ATTACHMENT_PRIMARY_ROUTE_NOT_EXECUTABLE",
+                terminal_stage="routing",
+            )
         goal_type = route_plan.goals[0].goal_type
         profile = self._profiles.get(goal_type)
         if profile is None:
             raise AttachmentPrimaryDispatcherError("ATTACHMENT_PRIMARY_PROFILE_NOT_AVAILABLE")
         result = await run_profile(profile)
         if not isinstance(result, AttachmentPrimaryResultV1):
-            raise AttachmentPrimaryDispatcherError("ATTACHMENT_PRIMARY_PROFILE_RESULT_INVALID")
+            raise AttachmentPrimaryDispatcherError(
+                "ATTACHMENT_PRIMARY_PROFILE_RESULT_INVALID",
+                terminal_stage="delivery",
+                execution_invoked=True,
+                retrieval_invoked=True,
+            )
         return result
 
 

@@ -34,6 +34,8 @@ class SemanticEntailmentVerifierPort(Protocol):
         self,
         claim: CandidateClaimV1,
         evidence: GovernedEvidenceBundle,
+        *,
+        timeout_ms: int | None = None,
     ) -> SemanticVerificationDecisionV1: ...
 
 

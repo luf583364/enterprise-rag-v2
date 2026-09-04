@@ -237,7 +237,14 @@ class _SemanticAttachmentVerifier:
         self._supported = supported
         self.calls: list[str] = []
 
-    def verify(self, claim, evidence) -> SemanticVerificationDecisionV1:
+    def verify(
+        self,
+        claim,
+        evidence,
+        *,
+        timeout_ms: int | None = None,
+    ) -> SemanticVerificationDecisionV1:
+        assert timeout_ms is None or timeout_ms > 0
         self.calls.append(claim.claim_id)
         assert evidence.items
         return SemanticVerificationDecisionV1(

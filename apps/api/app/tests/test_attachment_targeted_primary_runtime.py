@@ -4,13 +4,20 @@ import asyncio
 from datetime import timedelta
 from pathlib import Path
 
-from app.application.attachment_targeted_primary_runtime import AttachmentTargetedPrimaryRuntime
+import pytest
+
+from app.application.attachment_targeted_primary_runtime import (
+    AttachmentTargetedPrimaryError,
+    AttachmentTargetedPrimaryRuntime,
+)
 from app.application.current_orchestration_runtime import CurrentOrchestrationRuntime
 from app.application.evidence_assembler import EvidenceAssembler
 from app.application.execution_evidence_orchestrator import ExecutionEvidenceOrchestrator
 from app.application.plan_executor import PlanExecutor
 from app.application.temporary_attachment_scope_resolver import TemporaryAttachmentScopeResolver
-from app.application.temporary_attachment_targeted_plan_compiler import AttachmentTargetedExecutionPlanCompiler
+from app.application.temporary_attachment_targeted_plan_compiler import (
+    AttachmentTargetedExecutionPlanCompiler,
+)
 from app.application.temporary_attachment_targeted_tool import TemporaryAttachmentTargetedTool
 from app.domain.agent_run.execution_result import RuntimeRef
 from app.domain.agent_run.models import AgentRunEnvelope, ContextPacket
@@ -80,14 +87,20 @@ def _store(tmp_path: Path) -> FileChatAttachmentStore:
                 ParsedBlock(
                     block_id="paragraph-8",
                     kind="paragraph",
-                    text=("第八条：违约责任由双方另行书面约定。" if number == 1 else "第一条：本合同适用于双方合作。"),
+                    text=(
+                        "第八条：违约责任由双方另行书面约定。"
+                        if number == 1
+                        else "第一条：本合同适用于双方合作。"
+                    ),
                     page=8 if number == 1 else 1,
                     heading_path=["合同条款"],
                     source_span="paragraph:8",
                 )
             ],
         )
-        manifest = project_attachment_manifest(document, attachment_ref=attachment_ref, source_truncated=False)
+        manifest = project_attachment_manifest(
+            document, attachment_ref=attachment_ref, source_truncated=False
+        )
         store.save(
             ChatAttachmentRecord(
                 attachment_ref=attachment_ref,
@@ -110,14 +123,32 @@ def _store(tmp_path: Path) -> FileChatAttachmentStore:
 
 def _envelope(query: str = QUERY) -> QueryEnvelope:
     return QueryEnvelope(
-        request_context=RequestContext(request_id="req-targeted", trace_id="req-targeted", root_span_id="root", received_at=NOW),
-        actor_context=ActorContext(actor_id="user-1", role="analyst", auth_session_id="auth", identity_version="identity-v1"),
-        conversation_context=ConversationContext(conversation_session_id="session-1", message_store_revision=1),
+        request_context=RequestContext(
+            request_id="req-targeted", trace_id="req-targeted", root_span_id="root", received_at=NOW
+        ),
+        actor_context=ActorContext(
+            actor_id="user-1",
+            role="analyst",
+            auth_session_id="auth",
+            identity_version="identity-v1",
+        ),
+        conversation_context=ConversationContext(
+            conversation_session_id="session-1", message_store_revision=1
+        ),
         query_input=QueryInput(raw_query=query, locale="zh-CN", timezone="Asia/Shanghai"),
         workspace_preference="knowledge",
-        requested_resources=RequestedResources(selection_mode="scoped", attachment_refs=ATTACHMENT_REFS),
+        requested_resources=RequestedResources(
+            selection_mode="scoped", attachment_refs=ATTACHMENT_REFS
+        ),
         delivery_preference=DeliveryPreference(mode="analysis", stream=True),
-        runtime_snapshot=RuntimeSnapshot(release_id="release-1", configuration_version="policy-v1", capability_registry_version="capability-v1", standard_business_model_version="business-v1", data_profile_version="profile-v1", source_binding_version="binding-v1"),
+        runtime_snapshot=RuntimeSnapshot(
+            release_id="release-1",
+            configuration_version="policy-v1",
+            capability_registry_version="capability-v1",
+            standard_business_model_version="business-v1",
+            data_profile_version="profile-v1",
+            source_binding_version="binding-v1",
+        ),
         replay_policy=ReplayPolicy(trace_detail_level="standard", restricted_snapshot_enabled=True),
     )
 
@@ -125,9 +156,21 @@ def _envelope(query: str = QUERY) -> QueryEnvelope:
 def _packet(query: str = QUERY) -> ContextPacket:
     return ContextPacket(
         context_packet_id="context-targeted",
-        envelope=AgentRunEnvelope(agent_run_id="run-targeted", request_id="req-targeted", session_id="session-1", workspace_mode="knowledge", raw_query=query),
+        envelope=AgentRunEnvelope(
+            agent_run_id="run-targeted",
+            request_id="req-targeted",
+            session_id="session-1",
+            workspace_mode="knowledge",
+            raw_query=query,
+        ),
         effective_query=query,
-        query_plan=QueryPlan(raw_query=query, action="pass_through", relation_type="standalone", effective_query=query, history_scope="none"),
+        query_plan=QueryPlan(
+            raw_query=query,
+            action="pass_through",
+            relation_type="standalone",
+            effective_query=query,
+            history_scope="none",
+        ),
     )
 
 
@@ -135,10 +178,20 @@ def _route_and_grant(query: str = QUERY):
     grant = _grant().model_copy(update={"issued_at": NOW - timedelta(seconds=1)})
     route = _route_plan(grant, query=query)
     envelope, packet = _envelope(query), _packet(query)
-    route = route.model_copy(update={
-        "request_ref": route.request_ref.model_copy(update={"query_envelope_hash": canonical_sha256(envelope), "context_packet_id": packet.context_packet_id, "context_packet_revision": 1}),
-        "query_resolution": route.query_resolution.model_copy(update={"effective_query": query}),
-    })
+    route = route.model_copy(
+        update={
+            "request_ref": route.request_ref.model_copy(
+                update={
+                    "query_envelope_hash": canonical_sha256(envelope),
+                    "context_packet_id": packet.context_packet_id,
+                    "context_packet_revision": 1,
+                }
+            ),
+            "query_resolution": route.query_resolution.model_copy(
+                update={"effective_query": query}
+            ),
+        }
+    )
     directive = AnalysisDirective(
         directive_id="directive-targeted-primary",
         analysis_kind="grounded_answer",
@@ -164,26 +217,60 @@ def _runtime(
 ) -> AttachmentTargetedPrimaryRuntime:
     resolver = TemporaryAttachmentScopeResolver(store)
     runtime = CurrentOrchestrationRuntime(
-        PlanExecutor([TemporaryAttachmentTargetedTool(store=store, embedding_provider=provider or _EmbeddingProvider(), scope_resolver=resolver)], clock=lambda: NOW),
+        PlanExecutor(
+            [
+                TemporaryAttachmentTargetedTool(
+                    store=store,
+                    embedding_provider=provider or _EmbeddingProvider(),
+                    scope_resolver=resolver,
+                )
+            ],
+            clock=lambda: NOW,
+        ),
         clock=lambda: NOW,
     )
     execution_evidence = ExecutionEvidenceOrchestrator(
         runtime=runtime,
-        plan_validator=PlanValidator(approved_capabilities={TEMPORARY_ATTACHMENT_TARGETED_CAPABILITY_ID}, approved_source_bindings={TEMPORARY_ATTACHMENT_SOURCE_ID}),
+        plan_validator=PlanValidator(
+            approved_capabilities={TEMPORARY_ATTACHMENT_TARGETED_CAPABILITY_ID},
+            approved_source_bindings={TEMPORARY_ATTACHMENT_SOURCE_ID},
+        ),
         evidence_assembler=EvidenceAssembler(default_normalizer_registry()),
-        admission_gate=EvidenceAdmissionGate(default_admission_policy(policy_snapshot_version="policy-v1")),
+        admission_gate=EvidenceAdmissionGate(
+            default_admission_policy(policy_snapshot_version="policy-v1")
+        ),
     )
     return AttachmentTargetedPrimaryRuntime(
-        runtime_ref=RuntimeRef(release_id="release-1", runtime_data_profile_id="temporary-attachment-profile", runtime_data_profile_version="profile-v1", capability_registry_version="capability-v1", source_binding_version="binding-v1", policy_snapshot_version="policy-v1"),
-        execution_compiler=AttachmentTargetedExecutionPlanCompiler(scope_resolver=resolver, enabled=True, clock=lambda: NOW),
+        runtime_ref=RuntimeRef(
+            release_id="release-1",
+            runtime_data_profile_id="temporary-attachment-profile",
+            runtime_data_profile_version="profile-v1",
+            capability_registry_version="capability-v1",
+            source_binding_version="binding-v1",
+            policy_snapshot_version="policy-v1",
+        ),
+        execution_compiler=AttachmentTargetedExecutionPlanCompiler(
+            scope_resolver=resolver, enabled=True, clock=lambda: NOW
+        ),
         execution_evidence=execution_evidence,
         clock=lambda: NOW,
     )
 
 
-def test_targeted_primary_uses_signed_request_query_and_returns_minimal_hit_subset(tmp_path: Path) -> None:
+def test_targeted_primary_uses_signed_request_query_and_returns_minimal_hit_subset(
+    tmp_path: Path,
+) -> None:
     envelope, packet, route, grant, directive, decision = _route_and_grant()
-    result = asyncio.run(_runtime(_store(tmp_path)).run(query_envelope=envelope, context_packet=packet, route_plan=route, grant=grant, analysis_directive=directive, analysis_directive_decision=decision))
+    result = asyncio.run(
+        _runtime(_store(tmp_path)).run(
+            query_envelope=envelope,
+            context_packet=packet,
+            route_plan=route,
+            grant=grant,
+            analysis_directive=directive,
+            analysis_directive_decision=decision,
+        )
+    )
 
     assert result.outcome == "delivered_with_limitations"
     assert result.compatibility_text
@@ -196,13 +283,75 @@ def test_targeted_primary_uses_signed_request_query_and_returns_minimal_hit_subs
     assert not hasattr(result, "evidence")
 
 
-def test_targeted_primary_projects_no_hit_as_refusal_without_full_text_fallback(tmp_path: Path) -> None:
+def test_targeted_primary_projects_no_hit_as_refusal_without_full_text_fallback(
+    tmp_path: Path,
+) -> None:
     query = "第九十九条的仲裁地点是什么？"
     envelope, packet, route, grant, directive, decision = _route_and_grant(query)
-    result = asyncio.run(_runtime(_store(tmp_path), _NoHitEmbeddingProvider()).run(query_envelope=envelope, context_packet=packet, route_plan=route, grant=grant, analysis_directive=directive, analysis_directive_decision=decision))
+    result = asyncio.run(
+        _runtime(_store(tmp_path), _NoHitEmbeddingProvider()).run(
+            query_envelope=envelope,
+            context_packet=packet,
+            route_plan=route,
+            grant=grant,
+            analysis_directive=directive,
+            analysis_directive_decision=decision,
+        )
+    )
 
     assert result.outcome == "refused"
     assert result.view_model is not None
     assert result.view_model.status == "refused"
     assert result.citations == ()
     assert "ATTACHMENT_TARGETED_RETRIEVAL_NO_HIT" in result.reason_codes
+
+
+def test_targeted_primary_classifies_an_inactive_scope_grant_as_authorization(
+    tmp_path: Path,
+) -> None:
+    envelope, packet, route, grant, directive, decision = _route_and_grant()
+    inactive_grant = grant.model_copy(update={"expires_at": NOW})
+    route = route.model_copy(
+        update={
+            "scope": route.scope.model_copy(
+                update={"authorized_scope_grant_ref": inactive_grant.to_ref()}
+            )
+        }
+    )
+
+    with pytest.raises(AttachmentTargetedPrimaryError) as captured:
+        asyncio.run(
+            _runtime(_store(tmp_path)).run(
+                query_envelope=envelope,
+                context_packet=packet,
+                route_plan=route,
+                grant=inactive_grant,
+                analysis_directive=directive,
+                analysis_directive_decision=decision,
+            )
+        )
+
+    assert captured.value.code == "ATTACHMENT_TARGETED_PRIMARY_SCOPE_GRANT_INACTIVE"
+    assert captured.value.terminal_stage == "authorization"
+    assert captured.value.execution_invoked is False
+    assert captured.value.retrieval_invoked is False
+
+
+def test_targeted_primary_classifies_invalid_directive_as_routing(tmp_path: Path) -> None:
+    envelope, packet, route, grant, directive, decision = _route_and_grant()
+    invalid_decision = decision.model_copy(update={"outcome": "refused"})
+
+    with pytest.raises(AttachmentTargetedPrimaryError) as captured:
+        asyncio.run(
+            _runtime(_store(tmp_path)).run(
+                query_envelope=envelope,
+                context_packet=packet,
+                route_plan=route,
+                grant=grant,
+                analysis_directive=directive,
+                analysis_directive_decision=invalid_decision,
+            )
+        )
+
+    assert captured.value.code == "ATTACHMENT_TARGETED_PRIMARY_DIRECTIVE_INVALID"
+    assert captured.value.terminal_stage == "routing"

@@ -7,7 +7,7 @@ from types import SimpleNamespace
 import pytest
 
 from app.application.answer_service import AnswerResult
-from app.application.chat_service import run_chat_stream
+from app.application.chat_service import _capture_system_terminal_badcase, run_chat_stream
 from app.application.legacy_execution_intent_adapter import (
     LegacyExecutionIntentAdapter,
     LegacyExecutionIntentDenied,
@@ -15,6 +15,8 @@ from app.application.legacy_execution_intent_adapter import (
 from app.application.route_plan_service import RoutePlanService
 from app.domain.retrieval.evidence import EvidenceItem, EvidencePack
 from app.domain.observability.badcase import BadCaseStore
+from app.domain.observability.badcase_review_link import BadCaseReviewInputV1
+from app.domain.observability.models import QueryLogRecord
 from app.schemas.chat import ChatRequest
 from app.schemas.events import (
     AnswerDeltaEvent,
@@ -595,11 +597,14 @@ def test_attachment_full_text_primary_failure_is_terminal_without_legacy_fallbac
     )
 
     class _PrimaryUnavailable(RuntimeError):
-        code = "ATTACHMENT_FULL_TEXT_PRIMARY_UNAVAILABLE"
+        code = "ATTACHMENT_PRIMARY_ANALYSIS_NOT_DELIVERABLE"
         reason_codes = (
-            "ATTACHMENT_FULL_TEXT_PRIMARY_UNAVAILABLE",
+            "ATTACHMENT_PRIMARY_ANALYSIS_NOT_DELIVERABLE",
             "ANALYSIS_CLAIM_NOT_BACKED",
         )
+        terminal_stage = "analysis"
+        execution_invoked = True
+        retrieval_invoked = True
 
     class _AttachmentPrimary:
         async def run(self, **_kwargs):
@@ -628,12 +633,105 @@ def test_attachment_full_text_primary_failure_is_terminal_without_legacy_fallbac
         "done",
     ]
     assert events[1].flags["route_plan_disposition"] == "reject"
-    assert "ATTACHMENT_FULL_TEXT_PRIMARY_UNAVAILABLE" in events[1].reason
+    assert events[1].flags["execution_skipped"] is False
+    assert events[1].reason == "ATTACHMENT_PRIMARY_ANALYSIS_NOT_DELIVERABLE"
+    assert events[1].terminal_stage == "analysis"
+    assert events[1].flags["retrieval_skipped"] is False
     assert sink.queries[0].reason_codes == [
-        "ATTACHMENT_FULL_TEXT_PRIMARY_UNAVAILABLE",
+        "ATTACHMENT_PRIMARY_ANALYSIS_NOT_DELIVERABLE",
         "ANALYSIS_CLAIM_NOT_BACKED",
         "ATTACHMENT_FULL_TEXT_LEGACY_FALLBACK_BLOCKED",
     ]
+    assert sink.queries[0].terminal_stage == "analysis"
+    assert sink.queries[0].execution_invoked is True
+    assert sink.queries[0].retrieval_invoked is True
+
+
+def test_attachment_delivery_view_consumer_failure_is_projected_as_delivery(
+    monkeypatch,
+) -> None:
+    _enable_shared_context(monkeypatch)
+    monkeypatch.setattr(
+        "app.application.chat_service.get_settings",
+        lambda: SimpleNamespace(
+            flags=SimpleNamespace(
+                chat_attachment_full_text_analysis_v1=True,
+                sales_logistics_analytics_v1=False,
+            )
+        ),
+    )
+    base = _planned_proceed()
+    attachment_goal = base.plan.goals[0].model_copy(
+        update={"goal_type": "knowledge.attachment_full_text_analysis"}
+    )
+    planned = base.model_copy(
+        update={"plan": base.plan.model_copy(update={"goals": (attachment_goal,)})}
+    )
+
+    class _AttachmentPrimary:
+        async def run(self, **_kwargs):
+            return SimpleNamespace(
+                view_model=SimpleNamespace(status="ready"),
+                compatibility_text="受治理的附件全文结论",
+            )
+
+    def _consumer_failure(_view) -> None:
+        raise RuntimeError("synthetic delivery view consumer failure")
+
+    sink = _CaptureSink()
+    events = _collect(
+        ChatRequest(message="分析已上传附件", kb_id="kb-1"),
+        query_envelope=_env("request-1"),
+        route_plan_service=_FixedRoutePlanService(planned),
+        legacy_execution_intent_adapter=_ExplodingAdapter(),
+        attachment_full_text_primary=_AttachmentPrimary(),
+        answer_service=_ForbiddenTool(),
+        db_service=_ForbiddenTool(),
+        business_service=_ForbiddenTool(),
+        delivery_view_consumer=_consumer_failure,
+        observability_sink=sink,
+    )
+
+    terminal_route = next(event for event in events if isinstance(event, RouteEvent))
+    assert terminal_route.reason == "ATTACHMENT_PRIMARY_DELIVERY_VIEW_CONSUMER_FAILED"
+    assert terminal_route.terminal_stage == "delivery"
+    assert terminal_route.flags["execution_skipped"] is False
+    assert terminal_route.flags["retrieval_skipped"] is False
+    assert sink.queries[0].terminal_stage == "delivery"
+    assert sink.queries[0].execution_invoked is True
+    assert sink.queries[0].retrieval_invoked is True
+
+
+@pytest.mark.parametrize(
+    ("terminal_stage", "target_module"),
+    (("evidence", "evidence_mapping"), ("delivery", "other")),
+)
+def test_system_terminal_badcase_maps_runtime_stage_to_review_contract(
+    terminal_stage: str,
+    target_module: str,
+) -> None:
+    store = BadCaseStore()
+    record = QueryLogRecord(
+        request_id=f"request-{terminal_stage}",
+        route="route_guard",
+        query_type="route_terminal",
+        latency_ms=10,
+        reason_codes=["SCOPE_GRANT_TEST_FAILURE"],
+        disposition="reject",
+        terminal_stage=terminal_stage,
+        authorization_outcome="full",
+    )
+
+    _capture_system_terminal_badcase(store, record)
+
+    captured = store.list()
+    assert len(captured) == 1
+    assert captured[0].metadata["target_module"] == target_module
+    validated = BadCaseReviewInputV1(
+        label="governed_route_terminal_failure",
+        target_module=captured[0].metadata["target_module"],
+    )
+    assert validated.target_module == target_module
 
 
 def test_attachment_targeted_primary_dispatches_once_without_full_text_or_legacy_fallback(

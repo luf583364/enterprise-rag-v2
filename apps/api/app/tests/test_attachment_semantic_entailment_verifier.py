@@ -183,6 +183,50 @@ def test_verifier_fails_closed_when_all_raw_evidence_cannot_fit_one_prompt() -> 
     assert completion.requests == []
 
 
+def test_verifier_clips_provider_timeout_to_external_budget() -> None:
+    analysis_input, claim = _claim()
+    completion = QueueCompletion(
+        json.dumps({"outcome": "supported", "evidence_ids": list(claim.evidence_ids)})
+    )
+
+    decision = AttachmentSemanticEntailmentVerifier(
+        completion,
+        max_duration_ms=1_000,
+        monotonic_clock_ns=lambda: 0,
+    ).verify(
+        claim,
+        analysis_input.evidence,
+        timeout_ms=125,
+    )
+
+    assert decision.outcome == "supported"
+    assert len(completion.requests) == 1
+    assert completion.requests[0].timeout_ms == 125
+
+
+def test_verifier_rejects_provider_response_returned_after_external_timeout() -> None:
+    analysis_input, claim = _claim()
+    completion = QueueCompletion(
+        json.dumps({"outcome": "supported", "evidence_ids": list(claim.evidence_ids)})
+    )
+    clock_values = iter((0, 0, 125_000_000))
+
+    decision = AttachmentSemanticEntailmentVerifier(
+        completion,
+        max_duration_ms=1_000,
+        monotonic_clock_ns=lambda: next(clock_values),
+    ).verify(
+        claim,
+        analysis_input.evidence,
+        timeout_ms=125,
+    )
+
+    assert decision.outcome == "unsupported"
+    assert decision.reason_code == "ATTACHMENT_SEMANTIC_VERIFICATION_BUDGET_EXCEEDED"
+    assert len(completion.requests) == 1
+    assert completion.requests[0].timeout_ms == 125
+
+
 def test_verifier_uses_one_raw_evidence_prompt_for_multi_attachment_claim() -> None:
     analysis_input = multi_attachment_input()
     items = analysis_input.evidence.items

@@ -88,6 +88,11 @@ Cell 状态：
 
 `max_output_tokens` 属于后续 Delivery 预算；本合同不生成最终文本。
 
+`AnalysisBudget.max_duration_ms` 是一次 Analysis 请求的统一墙钟预算，从协调器
+接收请求时开始计算，并覆盖候选生成和全部 Claim 验证。语义验证器的每次调用
+必须裁剪到该请求的剩余时间；预算耗尽后不得继续调用模型，也不得把未验证的
+候选降级为旧式正文摘录交付。
+
 ## 6. LangGraph 边界
 
 Candidate Set 包含业务 Claim 和 Matrix，因此是请求生命周期内载荷，不进入普通
