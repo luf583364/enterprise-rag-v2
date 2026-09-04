@@ -9,7 +9,10 @@ from typing import Literal, Protocol
 from pydantic import ValidationError
 
 from app.application.answer_view_projector_v1 import DeterministicAnswerViewProjectorV1
-from app.application.delivery_planner_v1 import DeterministicDeliveryPlannerV1
+from app.application.delivery_planner_v1 import (
+    DeterministicDeliveryPlannerV1,
+    is_non_material_attachment_limitation,
+)
 from app.application.evidence_citation_catalog_v1 import EvidenceCitationCatalogBuilderV1
 from app.domain.agent_run.answer_view_model import AnswerViewModelV1
 from app.domain.agent_run.attachment_full_text_analysis import (
@@ -209,7 +212,10 @@ class AttachmentFullTextDeliveryCoordinator:
         except Exception:
             return _refused("ATTACHMENT_DELIVERY_PROJECTION_FAILED")
 
-        if output.outcome == "deliverable_with_limitations" and not any(
+        material_limitations = tuple(
+            item for item in output.limitations if not is_non_material_attachment_limitation(item)
+        )
+        if material_limitations and not any(
             block.kind == "limitations" for block in answer_view.blocks
         ):
             return _refused("ATTACHMENT_DELIVERY_LIMITATION_NOT_VISIBLE")

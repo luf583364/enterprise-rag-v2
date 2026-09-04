@@ -23,14 +23,8 @@ const limitations = computed(() =>
 const refusal = computed(() =>
   props.block.kind === "refusal" ? (props.block as RefusalBlockV1) : null,
 );
-
-const findingKindLabel = {
-  fact: "事实",
-  calculation: "计算",
-  comparison: "对比",
-  inference: "推断",
-  recommendation: "建议",
-} as const;
+const isConclusion = computed(() => summary.value?.label === "结论");
+const isActionList = computed(() => findings.value?.label === "行动建议");
 
 const limitationLabel = {
   info: "说明",
@@ -42,26 +36,64 @@ const limitationMessageByCode: Record<string, string> = {
   SOURCE_CURRENCY_UNCONFIRMED: "金额单位尚未确认。",
   PERIOD_PERCENT_CHANGE_UNDEFINED_ZERO_BASELINE:
     "基准月份数值为零，因此本次只展示绝对变化，不展示变化率。",
-  INVALID_DATE_SENTINEL:
-    "部分源日期为无效占位值，已从月份汇总和时长计算中排除。",
-  ORDER_HEADER_CONFLICT:
-    "部分订单头信息存在冲突，相关订单未计入正式金额汇总。",
-  SHIPMENT_CONFLICT:
-    "部分运单核心信息存在冲突，相关运单未计入正式物流汇总。",
+  INVALID_DATE_SENTINEL: "部分源日期为无效占位值，已从月份汇总和时长计算中排除。",
+  ORDER_HEADER_CONFLICT: "部分订单头信息存在冲突，相关订单未计入正式金额汇总。",
+  SHIPMENT_CONFLICT: "部分运单核心信息存在冲突，相关运单未计入正式物流汇总。",
+  ANALYSIS_DATA_AS_OF_UNKNOWN:
+    "附件未标注可用于时效判断的业务日期，本次结论仅反映所上传文件的内容。",
+  ANALYSIS_CANDIDATE_CLAIMS_REJECTED: "部分候选表述未通过证据校验，已从最终结果中剔除。",
+  ATTACHMENT_SEMANTIC_INTERPRETATION_WITHOUT_PREMISE:
+    "部分结论或建议缺少已验证事实前提，已从结果中移除；请以已展示的核心发现为准。",
+  ATTACHMENT_CHUNKS_UNPROCESSED: "附件仍有未完成处理的内容，本次结果只覆盖已成功读取的部分。",
+  ATTACHMENT_SOURCE_TRUNCATED: "附件内容未被完整读取，本次结果只覆盖当前可用的文件内容。",
 };
 
 function limitationMessage(item: LimitationsBlockV1["items"][number]): string {
-  const approved = limitationMessageByCode[item.code];
+  const resolvedCode =
+    item.code === "ANALYSIS_LIMITATION_LEGACY_TEXT" && /^[A-Z][A-Z0-9_:-]+$/.test(item.message)
+      ? item.message
+      : item.code;
+  const approved = limitationMessageByCode[resolvedCode];
   if (approved) return approved;
   if (item.message !== item.code && !/^[A-Z][A-Z0-9_:-]+$/.test(item.message)) {
     return item.message;
   }
   return "当前结果存在数据口径或证据范围限制，请结合页面说明审慎使用。";
 }
+
+function emphasisParts(text: string): { lead: string; body: string } {
+  const matched = text.match(/^([^：:\n]{1,32}[：:])\s*(.*)$/u);
+  return matched ? { lead: matched[1], body: matched[2] } : { lead: "", body: text };
+}
+
+const displayFindings = computed(() =>
+  (findings.value?.items ?? []).map((item, index) => ({
+    ...item,
+    index: index + 1,
+    ...emphasisParts(item.text),
+  })),
+);
+
+const displayLimitations = computed(() => {
+  const seen = new Set<string>();
+  return (limitations.value?.items ?? []).flatMap((item) => {
+    const displayMessage = limitationMessage(item);
+    if (seen.has(displayMessage)) return [];
+    seen.add(displayMessage);
+    return [{ ...item, displayMessage }];
+  });
+});
+
+const hasVisibleContent = computed(
+  () =>
+    Boolean(summary.value || findings.value || refusal.value) ||
+    displayLimitations.value.length > 0,
+);
 </script>
 
 <template>
   <section
+    v-if="hasVisibleContent"
     class="narrative-block"
     :class="{
       'is-limitation': limitations,
@@ -70,44 +102,48 @@ function limitationMessage(item: LimitationsBlockV1["items"][number]): string {
     :aria-labelledby="`${block.block_id}-title`"
   >
     <template v-if="summary">
-      <p class="eyebrow">摘要</p>
-      <h2 v-if="summary.headline" :id="`${block.block_id}-title`">{{ summary.headline }}</h2>
-      <h2 v-else :id="`${block.block_id}-title`" class="sr-only">摘要</h2>
-      <p class="summary-copy">{{ summary.body }}</p>
+      <p class="eyebrow">结构化分析</p>
+      <h2 :id="`${block.block_id}-title`">{{ summary.headline || block.label || "摘要" }}</h2>
+      <p class="summary-copy" :class="{ 'is-conclusion-copy': isConclusion }">
+        {{ summary.body }}
+      </p>
     </template>
 
     <template v-else-if="findings">
       <header>
         <div>
-          <p class="eyebrow">核心发现</p>
+          <p class="eyebrow">分析要点</p>
           <h2 :id="`${block.block_id}-title`">{{ block.label || "已验证结论" }}</h2>
         </div>
-        <span>{{ findings.items.length }} 项</span>
+        <span>{{ displayFindings.length }} 项</span>
       </header>
-      <ol class="finding-list">
-        <li v-for="item in findings.items" :key="item.finding_id">
-          <span>{{ findingKindLabel[item.statement_kind] }}</span>
-          <p>{{ item.text }}</p>
+      <ol class="finding-list" :class="{ 'is-action-list': isActionList }">
+        <li v-for="item in displayFindings" :key="item.finding_id">
+          <span class="item-index">{{ item.index }}.</span>
+          <p>
+            <strong v-if="item.lead">{{ item.lead }}</strong>
+            {{ item.body }}
+          </p>
         </li>
       </ol>
     </template>
 
-    <template v-else-if="limitations">
+    <template v-else-if="limitations && displayLimitations.length">
       <header>
         <div>
           <p class="eyebrow">证据限制</p>
           <h2 :id="`${block.block_id}-title`">{{ block.label || "阅读前请注意" }}</h2>
         </div>
-        <span>{{ limitations.items.length }} 项</span>
+        <span>{{ displayLimitations.length }} 项</span>
       </header>
       <ul class="limitation-list">
         <li
-          v-for="item in limitations.items"
+          v-for="item in displayLimitations"
           :key="item.limitation_id"
           :class="`severity-${item.severity}`"
         >
           <strong>{{ limitationLabel[item.severity] }}</strong>
-          <p>{{ limitationMessage(item) }}</p>
+          <p>{{ item.displayMessage }}</p>
         </li>
       </ul>
     </template>
@@ -196,6 +232,10 @@ h2 {
   white-space: pre-wrap;
 }
 
+.summary-copy.is-conclusion-copy {
+  font-weight: 700;
+}
+
 .finding-list,
 .limitation-list,
 .suggestion-list {
@@ -206,10 +246,6 @@ h2 {
   list-style: none;
 }
 
-.finding-list {
-  counter-reset: finding;
-}
-
 .finding-list li {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
@@ -217,13 +253,13 @@ h2 {
   align-items: start;
 }
 
-.finding-list li > span {
-  border-radius: var(--r-pill);
-  background: var(--c-brand-soft);
-  padding: 3px 8px;
+.finding-list .item-index {
+  min-width: 22px;
+  padding-top: 1px;
   color: var(--c-brand-deep);
-  font-size: 11px;
-  font-weight: 750;
+  font-size: 14px;
+  font-weight: 800;
+  text-align: right;
 }
 
 .finding-list p,
@@ -231,6 +267,10 @@ h2 {
   margin: 0;
   line-height: 1.7;
   overflow-wrap: anywhere;
+}
+
+.finding-list p strong {
+  font-weight: 800;
 }
 
 .limitation-list li {

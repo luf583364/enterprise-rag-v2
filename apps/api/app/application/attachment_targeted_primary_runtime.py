@@ -612,7 +612,13 @@ def _compatibility_text(view) -> str:
             sections.append(f"## {title}\n\n{body}" if body else f"## {title}")
         elif block.kind == "key_findings":
             title = block.label.strip() or "核心发现"
-            items = "\n".join(f"- {item.text.strip()}" for item in block.items if item.text.strip())
+            lines = []
+            for index, item in enumerate(block.items, start=1):
+                if not item.text.strip():
+                    continue
+                marker = f"{index}." if block.label.strip() == "行动建议" else "-"
+                lines.append(f"{marker} {item.text.strip()}")
+            items = "\n".join(lines)
             sections.append(f"## {title}\n\n{items}" if items else f"## {title}")
         elif block.kind == "limitations":
             items = "\n".join(

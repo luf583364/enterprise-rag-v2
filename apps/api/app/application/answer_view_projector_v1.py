@@ -101,7 +101,15 @@ class DeterministicAnswerViewProjectorV1:
                 if not isinstance(options, SummaryOptionsV1):
                     raise ValueError("summary section options mismatch")
                 selected = _bound_claims(section.binding.claim_ids, claims)[: options.max_claims]
-                body = "\n".join(item.text for item in selected) or _empty_summary(plan.locale)
+                body = (
+                    _attachment_overview(
+                        section.binding.evidence_ids,
+                        catalog_by_evidence,
+                        plan.locale,
+                    )
+                    if section.label_key == "delivery.attachment_overview"
+                    else "\n".join(item.text for item in selected) or _empty_summary(plan.locale)
+                )
                 blocks.append(SummaryBlockV1(**common, body=body))
             elif section.kind == "key_findings":
                 options = section.options
@@ -557,7 +565,10 @@ def _label(key: str, locale: str) -> str:
         "delivery.summary": ("摘要", "Summary"),
         "delivery.key_findings": ("关键发现", "Key findings"),
         "delivery.verified_excerpts": ("已验证原文片段", "Verified excerpts"),
-        "delivery.attachment_findings": ("核心发现与行动建议", "Findings and actions"),
+        "delivery.attachment_conclusion": ("结论", "Conclusion"),
+        "delivery.attachment_overview": ("文件概览", "File overview"),
+        "delivery.attachment_core_findings": ("核心发现", "Core findings"),
+        "delivery.attachment_actions": ("行动建议", "Recommended actions"),
         "delivery.limitations": ("限制说明", "Limitations"),
         "delivery.citations": ("引用来源", "Sources"),
         "delivery.report": ("分析报告", "Analysis report"),
@@ -572,6 +583,29 @@ def _label(key: str, locale: str) -> str:
     if translated is None:
         return key
     return translated[0] if locale.lower().startswith("zh") else translated[1]
+
+
+def _attachment_overview(evidence_ids, catalog_by_evidence, locale: str) -> str:
+    names = tuple(
+        dict.fromkeys(
+            item.file_name or item.file_id or "uploaded attachment"
+            for evidence_id in evidence_ids
+            if (item := catalog_by_evidence[evidence_id]) is not None
+        )
+    )
+    if locale.lower().startswith("zh"):
+        named = "、".join(f"《{name}》" for name in names[:3]) or "已上传附件"
+        suffix = f"等 {len(names)} 份附件" if len(names) > 3 else ""
+        return (
+            f"本次分析基于附件{named}{suffix}，围绕用户提出的任务整理结论、核心发现与"
+            "行动建议；所有内容均绑定到可定位的附件证据。"
+        )
+    named = ", ".join(names[:3]) or "the uploaded attachment"
+    suffix = f" and {len(names) - 3} more" if len(names) > 3 else ""
+    return (
+        f"This analysis is based on {named}{suffix} and organizes the verified conclusion, "
+        "core findings, and recommended actions requested by the user."
+    )
 
 
 def _empty_summary(locale: str) -> str:

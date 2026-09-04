@@ -169,6 +169,7 @@ def _attachment_delivery_case(
     verification_reason_codes: tuple[str, ...] | None = None,
     detail_level: Literal["concise", "standard", "detailed"] = "standard",
     locale: str = "zh-CN",
+    limitations: tuple[str, ...] = ("ANALYSIS_DATA_AS_OF_UNKNOWN",),
 ):
     handoff = _accepted_result_v2()
     assert handoff.analysis_input is not None
@@ -224,7 +225,7 @@ def _attachment_delivery_case(
         directive_id=handoff.decision.directive_ref.directive_id,
         verified_claims=claims,
         evidence_refs=evidence_refs,
-        limitations=("ANALYSIS_DATA_AS_OF_UNKNOWN",),
+        limitations=limitations,
     )
     snapshot_result = AnalysisSnapshotBuildResultV2(
         build_result_id="snapshot-build-temporary-attachment",
@@ -504,15 +505,24 @@ def test_temporary_attachment_semantic_claims_separate_overview_from_findings() 
     snapshot, output, catalog, result = _attachment_delivery_case(
         claim_texts,
         statement_kinds=("fact", "inference", "recommendation"),
-        verification_reason_code="ATTACHMENT_SEMANTIC_ENTAILMENT_VERIFIED",
+        verification_reason_codes=(
+            "ATTACHMENT_SEMANTIC_ENTAILMENT_VERIFIED",
+            "ANALYSIS_INTERPRETATION_PREMISES_VERIFIED",
+            "ANALYSIS_INTERPRETATION_PREMISES_VERIFIED",
+        ),
+        limitations=(
+            "ANALYSIS_DATA_AS_OF_UNKNOWN",
+            "ANALYSIS_CANDIDATE_CLAIMS_REJECTED",
+        ),
     )
 
     assert result.outcome == "planned"
     assert result.plan is not None
     assert tuple(section.kind for section in result.plan.sections) == (
         "summary",
+        "summary",
         "key_findings",
-        "limitations",
+        "key_findings",
         "citations",
     )
     view = DeterministicAnswerViewProjectorV1().project(
@@ -521,23 +531,31 @@ def test_temporary_attachment_semantic_claims_separate_overview_from_findings() 
         snapshot,
         catalog,
     )
-    summary = next(block for block in view.blocks if block.kind == "summary")
-    findings = next(block for block in view.blocks if block.kind == "key_findings")
-    assert summary.body == claim_texts[1]
-    assert summary.binding.claim_ids == ("attachment-claim-02",)
-    assert findings.label == "核心发现与行动建议"
-    assert tuple(item.text for item in findings.items) == (
-        claim_texts[0],
-        claim_texts[2],
+    summaries = tuple(block for block in view.blocks if block.kind == "summary")
+    findings = tuple(block for block in view.blocks if block.kind == "key_findings")
+    assert tuple(block.label for block in summaries) == ("结论", "文件概览")
+    assert summaries[0].body == claim_texts[1]
+    assert "approved-attachment.docx" in summaries[1].body
+    assert tuple(block.label for block in findings) == ("核心发现", "行动建议")
+    assert tuple(item.text for item in findings[0].items) == (claim_texts[0],)
+    assert tuple(item.text for item in findings[1].items) == (claim_texts[2],)
+    assert all(block.kind != "limitations" for block in view.blocks)
+
+
+def test_temporary_attachment_keeps_material_limitations_visible() -> None:
+    _, _, _, result = _attachment_delivery_case(
+        ("已核验主要条款。", "该文件可进入复核环节。", "建议补齐缺失页。"),
+        statement_kinds=("fact", "inference", "recommendation"),
+        verification_reason_codes=(
+            "ATTACHMENT_SEMANTIC_ENTAILMENT_VERIFIED",
+            "ANALYSIS_INTERPRETATION_PREMISES_VERIFIED",
+            "ANALYSIS_INTERPRETATION_PREMISES_VERIFIED",
+        ),
+        limitations=("ANALYSIS_DATA_AS_OF_UNKNOWN", "ATTACHMENT_SOURCE_TRUNCATED"),
     )
-    assert tuple(item.statement_kind for item in findings.items) == (
-        "fact",
-        "recommendation",
-    )
-    assert findings.binding.claim_ids == (
-        "attachment-claim-01",
-        "attachment-claim-03",
-    )
+
+    assert result.plan is not None
+    assert "limitations" in tuple(section.kind for section in result.plan.sections)
 
 
 def test_temporary_attachment_mixed_exact_premises_are_not_presented() -> None:

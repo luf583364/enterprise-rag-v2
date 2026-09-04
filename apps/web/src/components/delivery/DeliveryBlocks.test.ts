@@ -170,4 +170,87 @@ describe("delivery blocks", () => {
     expect(html).toContain("基准月份数值为零");
     expect(html).not.toContain("PERIOD_PERCENT_CHANGE_UNDEFINED_ZERO_BASELINE");
   });
+
+  it("renders the requested section label and emphasizes structured findings", async () => {
+    const block: AnswerBlockV1 = {
+      block_id: "actions",
+      kind: "key_findings",
+      label: "行动建议",
+      order: 1,
+      binding: { ...binding, claim_ids: ["claim-1"] },
+      citation_ids: [],
+      visibility: "primary",
+      items: [
+        {
+          finding_id: "finding-1",
+          text: "落实书面文件：所有协商结果必须形成盖章文本。",
+          statement_kind: "recommendation",
+          claim_id: "claim-1",
+          citation_ids: [],
+          evidence_ids: [],
+        },
+      ],
+    };
+
+    const html = await renderToString(h(DeliveryNarrativeBlock, { block }));
+
+    expect(html).toContain("行动建议");
+    expect(html).toContain(">落实书面文件：</strong>");
+    expect(html).toContain("1.");
+  });
+
+  it("deduplicates legacy limitation messages after safe projection", async () => {
+    const block: AnswerBlockV1 = {
+      block_id: "limitations",
+      kind: "limitations",
+      order: 1,
+      binding,
+      citation_ids: [],
+      visibility: "secondary",
+      items: [
+        {
+          limitation_id: "limitation-1",
+          code: "ANALYSIS_LIMITATION_LEGACY_TEXT",
+          message: "ANALYSIS_DATA_AS_OF_UNKNOWN",
+          severity: "warning",
+        },
+        {
+          limitation_id: "limitation-2",
+          code: "ANALYSIS_LIMITATION_LEGACY_TEXT",
+          message: "ANALYSIS_DATA_AS_OF_UNKNOWN",
+          severity: "warning",
+        },
+      ],
+    };
+
+    const html = await renderToString(h(DeliveryNarrativeBlock, { block }));
+
+    expect(html.match(/附件未标注可用于时效判断的业务日期/g)).toHaveLength(1);
+    expect(html).toContain("1 项");
+    expect(html).not.toContain("ANALYSIS_DATA_AS_OF_UNKNOWN");
+  });
+
+  it("explains material attachment limitations without a generic warning", async () => {
+    const block: AnswerBlockV1 = {
+      block_id: "limitations",
+      kind: "limitations",
+      order: 1,
+      binding,
+      citation_ids: [],
+      visibility: "secondary",
+      items: [
+        {
+          limitation_id: "limitation-1",
+          code: "ANALYSIS_LIMITATION_LEGACY_TEXT",
+          message: "ATTACHMENT_SOURCE_TRUNCATED",
+          severity: "warning",
+        },
+      ],
+    };
+
+    const html = await renderToString(h(DeliveryNarrativeBlock, { block }));
+
+    expect(html).toContain("附件内容未被完整读取");
+    expect(html).not.toContain("数据口径或证据范围限制");
+  });
 });

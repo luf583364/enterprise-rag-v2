@@ -30,6 +30,11 @@ _CATEGORY_TYPES = {"string", "date", "datetime", "status"}
 _KEY_FINDINGS_LIMIT_BY_DETAIL = {"concise": 4, "standard": 8, "detailed": 12}
 _ATTACHMENT_EXACT_REASON = "ANALYSIS_EXACT_EXCERPT_VERIFIED"
 _ATTACHMENT_SEMANTIC_REASON = "ATTACHMENT_SEMANTIC_ENTAILMENT_VERIFIED"
+_ATTACHMENT_INTERPRETATION_REASON = "ANALYSIS_INTERPRETATION_PREMISES_VERIFIED"
+_NON_MATERIAL_ATTACHMENT_LIMITATIONS = {
+    "ANALYSIS_CANDIDATE_CLAIMS_REJECTED",
+    "ANALYSIS_DATA_AS_OF_UNKNOWN",
+}
 
 
 class DeterministicDeliveryPlannerV1:
@@ -82,7 +87,8 @@ class DeterministicDeliveryPlannerV1:
         semantic_attachment_claims = tuple(
             claim
             for claim in claims
-            if claim.verification_reason_code == _ATTACHMENT_SEMANTIC_REASON
+            if claim.verification_reason_code
+            in {_ATTACHMENT_SEMANTIC_REASON, _ATTACHMENT_INTERPRETATION_REASON}
         )
         if temporary_attachment_source_profile and len(exact_attachment_claims) + len(
             semantic_attachment_claims
@@ -102,48 +108,71 @@ class DeterministicDeliveryPlannerV1:
         summary_limit = {"concise": 2, "standard": 4, "detailed": 8}[
             request.delivery_request.detail_level
         ]
-        summary_claims = (
-            tuple(
-                claim for claim in semantic_attachment_claims if claim.statement_kind == "inference"
-            )[:summary_limit]
-            if temporary_attachment_semantic_profile
-            else claims
+        semantic_conclusion_candidates = tuple(
+            claim for claim in semantic_attachment_claims if claim.statement_kind == "inference"
         )
-        finding_candidates = (
-            tuple(
-                claim for claim in semantic_attachment_claims if claim.statement_kind != "inference"
-            )
-            if temporary_attachment_semantic_profile
-            else claims
+        semantic_finding_candidates = tuple(
+            claim
+            for claim in semantic_attachment_claims
+            if claim.statement_kind in {"fact", "calculation", "comparison"}
+        )
+        semantic_action_candidates = tuple(
+            claim
+            for claim in semantic_attachment_claims
+            if claim.statement_kind == "recommendation"
         )
         findings_limit = _KEY_FINDINGS_LIMIT_BY_DETAIL[request.delivery_request.detail_level]
+        conclusion_claims = semantic_conclusion_candidates[:1]
+        if temporary_attachment_semantic_profile and not conclusion_claims:
+            conclusion_claims = semantic_finding_candidates[:1]
+        finding_candidates = (
+            semantic_finding_candidates if temporary_attachment_semantic_profile else claims
+        )
         finding_claims = finding_candidates[:findings_limit]
-        if temporary_attachment_source_profile and len(finding_candidates) > findings_limit:
+        action_limit = min(4, findings_limit)
+        action_claims = semantic_action_candidates[:action_limit]
+        if temporary_attachment_source_profile and (
+            len(finding_candidates) > findings_limit
+            or len(semantic_action_candidates) > action_limit
+        ):
             degraded_reasons.append(
                 "DELIVERY_ATTACHMENT_EXCERPTS_VISIBILITY_LIMITED"
                 if temporary_attachment_exact_excerpt_profile
                 else "DELIVERY_ATTACHMENT_FINDINGS_VISIBILITY_LIMITED"
             )
-        summary_binding = (
-            _claim_binding_from_claims(summary_claims)
-            if temporary_attachment_semantic_profile
-            else ContentBindingV1(
-                claim_ids=tuple(item.claim_id for item in claims),
-                data_view_ids=tuple(item.data_view_id for item in views),
-                comparison_matrix_ids=tuple(
-                    item.matrix_id
-                    for item in sorted(
-                        snapshot.comparison_matrices, key=lambda item: item.matrix_id
-                    )
-                ),
-                calculation_ids=tuple(
-                    item.calculation_id
-                    for item in sorted(snapshot.calculations, key=lambda item: item.calculation_id)
-                ),
-                evidence_ids=tuple(sorted(all_evidence)),
-            )
+        summary_binding = ContentBindingV1(
+            claim_ids=tuple(item.claim_id for item in claims),
+            data_view_ids=tuple(item.data_view_id for item in views),
+            comparison_matrix_ids=tuple(
+                item.matrix_id
+                for item in sorted(snapshot.comparison_matrices, key=lambda item: item.matrix_id)
+            ),
+            calculation_ids=tuple(
+                item.calculation_id
+                for item in sorted(snapshot.calculations, key=lambda item: item.calculation_id)
+            ),
+            evidence_ids=tuple(sorted(all_evidence)),
         )
-        if (
+        if temporary_attachment_semantic_profile:
+            if conclusion_claims:
+                sections.append(
+                    _section(
+                        "summary",
+                        "delivery.attachment_conclusion",
+                        _claim_binding_from_claims(conclusion_claims),
+                        SummaryOptionsV1(max_claims=1),
+                    )
+                )
+            overview_claims = _unique_claims((*conclusion_claims, *finding_claims, *action_claims))
+            sections.append(
+                _section(
+                    "summary",
+                    "delivery.attachment_overview",
+                    _claim_binding_from_claims(overview_claims),
+                    SummaryOptionsV1(max_claims=min(8, max(1, len(overview_claims)))),
+                )
+            )
+        elif (
             not temporary_attachment_exact_excerpt_profile
             and summary_binding.claim_ids
             and not _canonical_table_summary_is_redundant(claims, views)
@@ -170,13 +199,23 @@ class DeterministicDeliveryPlannerV1:
                         "delivery.verified_excerpts"
                         if temporary_attachment_exact_excerpt_profile
                         else (
-                            "delivery.attachment_findings"
+                            "delivery.attachment_core_findings"
                             if temporary_attachment_semantic_profile
                             else "delivery.key_findings"
                         )
                     ),
                     _claim_binding_from_claims(finding_claims),
                     KeyFindingsOptionsV1(max_items=findings_limit),
+                )
+            )
+
+        if temporary_attachment_semantic_profile and action_claims:
+            sections.append(
+                _section(
+                    "key_findings",
+                    "delivery.attachment_actions",
+                    _claim_binding_from_claims(action_claims),
+                    KeyFindingsOptionsV1(max_items=action_limit),
                 )
             )
 
@@ -217,7 +256,7 @@ class DeterministicDeliveryPlannerV1:
             )
 
         presented_attachment_claims = (
-            (*summary_claims, *finding_claims)
+            _unique_claims((*conclusion_claims, *finding_claims, *action_claims))
             if temporary_attachment_semantic_profile
             else finding_claims
         )
@@ -235,7 +274,11 @@ class DeterministicDeliveryPlannerV1:
             for evidence_id in sorted(presented_evidence)
         )
 
-        if output.limitations:
+        presentable_limitations = _presentable_limitations(
+            output.limitations,
+            suppress_attachment_internals=temporary_attachment_semantic_profile,
+        )
+        if presentable_limitations:
             sections.append(
                 _section(
                     "limitations",
@@ -244,7 +287,7 @@ class DeterministicDeliveryPlannerV1:
                         limitation_ids=tuple(
                             item.limitation_id
                             for item in sorted(
-                                output.limitations,
+                                presentable_limitations,
                                 key=lambda item: item.limitation_id,
                             )
                         )
@@ -439,6 +482,37 @@ def _claim_binding_from_claims(claims: Iterable[VerifiedClaimV2]) -> ContentBind
         evidence_ids=tuple(
             sorted({reference.evidence_id for item in claims for reference in item.evidence_refs})
         ),
+    )
+
+
+def _unique_claims(claims: Iterable[VerifiedClaimV2]) -> tuple[VerifiedClaimV2, ...]:
+    return tuple({claim.claim_id: claim for claim in claims}.values())
+
+
+def _presentable_limitations(
+    limitations: Iterable,
+    *,
+    suppress_attachment_internals: bool,
+) -> tuple:
+    presented = []
+    seen: set[tuple[str, str, str]] = set()
+    for item in limitations:
+        if suppress_attachment_internals and is_non_material_attachment_limitation(item):
+            continue
+        identity = (item.code, item.message, item.severity)
+        if identity in seen:
+            continue
+        seen.add(identity)
+        presented.append(item)
+    return tuple(presented)
+
+
+def is_non_material_attachment_limitation(item) -> bool:
+    """Identify audit-only attachment states that do not constrain delivered content."""
+
+    return (
+        item.code == "ANALYSIS_LIMITATION_LEGACY_TEXT"
+        and item.message in _NON_MATERIAL_ATTACHMENT_LIMITATIONS
     )
 
 

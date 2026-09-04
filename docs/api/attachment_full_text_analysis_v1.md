@@ -123,20 +123,24 @@ its subject set is derived only from `temporary_attachment` requirements. The
 standard handoff, `ClaimVerifierV2`, `VerifiedSnapshotBuilderV2`, and
 `AnalysisOutputAdapterV1` are reused. The attachment semantic strategy presents
 every governed chunk to a bounded map call, hierarchically reduces only
-unverified drafts, and emits overview, finding, and action candidates bound to
-original Evidence IDs. A separate semantic verifier independently checks each
-candidate against all of its referenced governed Evidence in one bounded prompt;
-claims that do not fit the verification budget fail closed instead of reducing
-verdict labels without source text.
+unverified drafts, and emits conclusion, finding, and action candidates bound to
+original Evidence IDs. A separate semantic verifier independently checks factual
+findings against their referenced governed Evidence; conclusions and actions are
+accepted only through the existing premise-bound interpretation mode after all
+of their factual premises verify. Claims that do not fit the verification budget
+fail closed instead of reducing verdict labels without source text.
 
 Every Evidence item also receives a deterministic, bounded exact-excerpt
 coverage sentinel. These internal facts keep the verified Snapshot closed over
 the complete admitted bundle without copying full chunks into the Analysis
 output budget. Delivery positively recognizes the semantic verifier reason,
-hides exact coverage sentinels, presents only verified semantic claims, and
-publishes citations only for presented claims while still checking the complete
-Snapshot-to-catalog closure. Unknown attachment verification profiles are
-refused. `AttachmentFullTextVerifiedAnalysisV1` continues to close the Analysis
+hides exact coverage sentinels, and presents verified semantic claims in the
+fixed reading order `Conclusion -> File overview -> Core findings -> Recommended
+actions`. Delivery suppresses non-material internal audit states (unknown
+business as-of for static uploads and rejected candidate drafts) while retaining
+material source, coverage, and evidence limitations. It publishes citations only
+for presented claims while still checking the complete Snapshot-to-catalog closure.
+Unknown attachment verification profiles are refused. `AttachmentFullTextVerifiedAnalysisV1` continues to close the Analysis
 input, candidate, verification, Snapshot, output, and attachment refs without
 attachment-store access.
 

@@ -180,6 +180,12 @@ def test_semantic_attachment_delivery_hides_exact_coverage_claims() -> None:
 
     assert result.outcome == "delivered_with_limitations"
     assert result.answer_view is not None
+    assert tuple(
+        block.label
+        for block in result.answer_view.blocks
+        if block.kind in {"summary", "key_findings"}
+    ) == ("结论", "文件概览", "核心发现", "行动建议")
+    assert all(block.kind != "limitations" for block in result.answer_view.blocks)
     narrative = "\n".join(
         block.body if block.kind == "summary" else "\n".join(item.text for item in block.items)
         for block in result.answer_view.blocks

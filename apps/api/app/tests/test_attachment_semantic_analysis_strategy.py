@@ -204,11 +204,15 @@ def test_strategy_maps_all_evidence_then_emits_unverified_semantic_candidates() 
     assert [item.statement_kind for item in result.claims] == [
         "fact",
         "fact",
-        "recommendation",
         "inference",
+        "recommendation",
     ]
     assert result.claims[0].verification_mode == "exact_excerpt"
-    assert all(item.verification_mode == "semantic_entailment" for item in result.claims[1:])
+    assert [item.verification_mode for item in result.claims[1:]] == [
+        "semantic_entailment",
+        "premise_bound_interpretation",
+        "premise_bound_interpretation",
+    ]
     assert all(item.evidence_ids == (evidence_id,) for item in result.claims)
     semantic_fact_id = result.claims[1].claim_id
     assert result.claims[1].premise_claim_ids == ()
@@ -497,7 +501,7 @@ def test_strategy_builds_interpretation_premises_from_single_map_findings() -> N
     assert [item.verification_mode for item in result.claims] == [
         "exact_excerpt",
         "semantic_entailment",
-        "semantic_entailment",
+        "premise_bound_interpretation",
     ]
 
 
@@ -520,9 +524,7 @@ def test_strategy_closes_atomic_multi_attachment_subjects_and_exact_coverage() -
 
     assert result.outcome == "ready"
     coverage = tuple(claim for claim in result.claims if claim.verification_mode == "exact_excerpt")
-    semantic = tuple(
-        claim for claim in result.claims if claim.verification_mode == "semantic_entailment"
-    )
+    semantic = tuple(claim for claim in result.claims if claim.verification_mode != "exact_excerpt")
     assert len(coverage) == len(evidence_ids) == 2
     assert {claim.evidence_ids[0] for claim in coverage} == set(evidence_ids)
     assert {subject for claim in coverage for subject in claim.scope.subject_refs} == set(
