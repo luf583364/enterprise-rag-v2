@@ -261,6 +261,7 @@ A runtime capability is not complete until it has:
 
 ## Coding rules
 
+- 在完成功能的前提下，以精简并删除历史冗余代码为荣，以堆砌重复实现、维持历史冗余为耻。
 - Backend: Python ≥ 3.11, FastAPI, Pydantic v2, SQLAlchemy/Alembic. Prefer pure
   functions for Context Resolution and the Retrieval Planner.
 - Frontend: Vue 3, TypeScript, Pinia, Vite. Keep modules small and typed.
