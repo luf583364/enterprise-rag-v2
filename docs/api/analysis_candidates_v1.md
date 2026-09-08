@@ -54,6 +54,10 @@ Outcome：
 
 Strategy 只能声明需要哪种验证，不能自行把 Candidate 标记为 Verified。
 
+`premise_bound_interpretation` 不授予正文核验豁免。共同 Verifier 等全部前提
+通过后，再独立核验解释/建议正文。其 Evidence 只能来自已验证前提；省略的
+Evidence IDs 从前提的已验证支持解析。该模式的事实与数字同样必须有证据支撑。
+
 ## 4. Comparison Matrix
 
 对比 Strategy 必须先构造完整：

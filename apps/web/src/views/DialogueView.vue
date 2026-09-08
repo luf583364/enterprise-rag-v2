@@ -28,18 +28,7 @@ import type {
 } from "@/types/chatAttachments";
 import type { CitationItem } from "@/types/events";
 import { buildDialoguePersonalization } from "@/utils/dialoguePersonalization";
-
-const CHAT_ATTACHMENT_SUFFIXES = new Set([
-  ".png",
-  ".jpg",
-  ".jpeg",
-  ".pdf",
-  ".docx",
-  ".xlsx",
-  ".txt",
-  ".md",
-]);
-const MAX_CHAT_ATTACHMENT_BYTES = 50 * 1024 * 1024;
+import { validateUploadFile } from "@/utils/uploadFileValidation";
 
 const dialogue = useDialogueStore();
 const auth = useAuthStore();
@@ -58,8 +47,10 @@ const attachmentListLoading = ref(false);
 const attachmentListError = ref("");
 const deletingAttachmentRef = ref<string | null>(null);
 const attachmentPreparationBusy = ref(false);
+const examples = ref<string[]>([]);
 const attachmentControllers = new Map<string, AbortController>();
 let attachmentListRequest = 0;
+let viewActive = true;
 const workspaceRail = useResizableRail({
   storageKey: "app_workspace_sidebar_width",
   cssVar: "--workspace-sidebar-w",
@@ -140,7 +131,30 @@ watch(
   { immediate: true },
 );
 
-onBeforeUnmount(clearComposerAttachments);
+watch(() => auth.identityRevision, () => {
+  draft.value = "";
+  clearComposerAttachments();
+  attachmentListRequest += 1;
+  sessionAttachments.value = [];
+  attachmentListLoading.value = false;
+  attachmentListError.value = "";
+  attachmentPreparationBusy.value = false;
+  deletingAttachmentRef.value = null;
+  examples.value = [];
+  evidenceDrawerOpen.value = false;
+  attachmentDrawerOpen.value = false;
+}, { flush: "sync" });
+
+onBeforeUnmount(() => {
+  viewActive = false;
+  attachmentListRequest += 1;
+  clearComposerAttachments();
+});
+
+function captureWorkspaceRequest(sessionId = sessions.activeDialogueSessionId): () => boolean {
+  const revision = auth.identityRevision;
+  return () => viewActive && revision === auth.identityRevision && sessionId === sessions.activeDialogueSessionId;
+}
 
 function createNewSession(): void {
   if (historySyncBlocked.value) return;
@@ -157,7 +171,7 @@ function selectSession(sessionId: string): void {
 }
 
 function deleteSession(sessionId: string): void {
-  const result = sessions.deleteSession(sessionId, dialogue.isStreaming);
+  const result = sessions.deleteSession(sessionId, dialogue.inputLocked);
   if (!result.deleted || !result.nextSessionId) {
     return;
   }
@@ -187,19 +201,21 @@ function consumeHomeQuestion(): void {
 
 async function submit(message: string): Promise<void> {
   if (historySyncBlocked.value) return;
+  const isCurrent = captureWorkspaceRequest();
   const active = sessions.activeSessionFor("dialogue");
   requestGeneratedTitle(active.id, active.title, message);
   evidenceDrawerOpen.value = false;
   selectedCitationId.value = null;
   previewCitationId.value = null;
   selectedEvidenceMessageId.value = null;
-  if (!(await dialogue.sendMessage(message))) {
+  if (!(await dialogue.sendMessage(message)) && isCurrent()) {
     draft.value = message;
   }
 }
 
 async function submitWithAttachments(payload: DialogueSubmitPayload): Promise<void> {
   if (historySyncBlocked.value) return;
+  const isCurrent = captureWorkspaceRequest();
   const attachmentRefs = [...payload.attachmentRefs];
   const submittedAttachments = [...composerAttachments.value];
   clearComposerAttachments();
@@ -209,7 +225,7 @@ async function submitWithAttachments(payload: DialogueSubmitPayload): Promise<vo
   selectedCitationId.value = null;
   previewCitationId.value = null;
   selectedEvidenceMessageId.value = null;
-  if (!(await dialogue.sendMessage(payload.message, attachmentRefs))) {
+  if (!(await dialogue.sendMessage(payload.message, attachmentRefs)) && isCurrent()) {
     draft.value = payload.message;
     // The server rejected the turn before it accepted any attachment reference.
     // Keep the already uploaded drafts available for a deliberate retry.
@@ -218,7 +234,9 @@ async function submitWithAttachments(payload: DialogueSubmitPayload): Promise<vo
 }
 
 async function retryHistorySync(): Promise<void> {
+  const revision = auth.identityRevision;
   const hydrated = await sessions.ensureHydrated();
+  if (!viewActive || revision !== auth.identityRevision) return;
   if (hydrated) {
     dialogue.selectSession(sessions.activeDialogueSessionId);
     await dialogue.retryHistoryLoad();
@@ -238,10 +256,12 @@ function requestGeneratedTitle(sessionId: string, currentTitle: string, firstMes
 }
 
 async function handleFilesSelected(files: File[]): Promise<void> {
+  // 没有选择文件、工作区不可操作或已有准备任务时，不再启动新的上传流程。
   if (!files.length || workspaceLocked.value || attachmentPreparationBusy.value) return;
   const validFiles: File[] = [];
+  // 先逐个校验：不合规的文件立即显示错误，合规文件留待后续上传。
   for (const file of files) {
-    const error = validateAttachment(file);
+    const error = validateUploadFile(file);
     if (error) {
       composerAttachments.value.push(createAttachmentDraft(file, "error", error));
     } else {
@@ -250,10 +270,23 @@ async function handleFilesSelected(files: File[]): Promise<void> {
   }
   if (!validFiles.length) return;
 
+  // 接下来需要异步创建或确认会话，先锁定附件准备操作，避免重复发起。
   attachmentPreparationBusy.value = true;
+  // 记录当前身份与工作区；await 期间用户可能切换账号、会话或离开页面。
+  const revision = auth.identityRevision;
+  const isOriginalWorkspaceCurrent = captureWorkspaceRequest();
+  // 等待获得一个可持久化、可接收附件的会话 ID。
   const targetSessionId = await ensureAttachmentSession();
+  // 身份或页面已变化时停止，避免把后续结果写入不再有效的界面。
+  if (!viewActive || revision !== auth.identityRevision) return;
+  // 会话准备结束，解除“正在准备附件”的界面状态。
   attachmentPreparationBusy.value = false;
+  // 若会话已切换，不把文件上传到用户当前正在查看的另一个会话。
+  if (targetSessionId && targetSessionId !== sessions.activeDialogueSessionId) return;
+  // 新会话未创建成功且原工作区已变化时，也不能在旧上下文展示错误。
+  if (!targetSessionId && !isOriginalWorkspaceCurrent()) return;
   if (!targetSessionId) {
+    // 无法获得上传目标时，将每个原本合规的文件标记为失败，供用户重试。
     for (const file of validFiles) {
       composerAttachments.value.push(
         createAttachmentDraft(file, "error", "无法创建可上传的会话，请稍后重试"),
@@ -262,18 +295,25 @@ async function handleFilesSelected(files: File[]): Promise<void> {
     return;
   }
 
+  // 每个文件独立生成“上传中”草稿，并立即开始上传，多个文件可并发进行。
   const uploads = validFiles.map((file) => {
     const draft = createAttachmentDraft(file, "uploading");
     composerAttachments.value.push(draft);
     return uploadAttachment(targetSessionId, file, draft);
   });
+  // 上传结束后再次确认目标会话仍是当前会话，防止过期结果覆盖新会话界面。
+  const isCurrent = captureWorkspaceRequest(targetSessionId);
+  // 等待全部上传结束；单个文件失败不会阻止其他文件完成。
   await Promise.allSettled(uploads);
-  await loadSessionAttachments(targetSessionId);
+  // 从服务端刷新附件列表，使界面状态与实际持久化结果一致。
+  if (isCurrent()) await loadSessionAttachments(targetSessionId);
 }
 
 async function loadSessionAttachments(
   sessionId = sessions.activeDialogueSessionId,
 ): Promise<void> {
+  const isCurrent = captureWorkspaceRequest(sessionId);
+  if (!isCurrent()) return;
   const requestId = ++attachmentListRequest;
   if (!sessions.isPersistedSession(sessionId)) {
     sessionAttachments.value = [];
@@ -285,19 +325,19 @@ async function loadSessionAttachments(
   attachmentListError.value = "";
   try {
     const items = await listChatAttachments(sessionId, auth.normalizedApiKey);
-    if (requestId !== attachmentListRequest || sessionId !== sessions.activeDialogueSessionId) {
+    if (requestId !== attachmentListRequest || !isCurrent()) {
       return;
     }
     sessionAttachments.value = items;
   } catch (error) {
-    if (requestId !== attachmentListRequest || sessionId !== sessions.activeDialogueSessionId) {
+    if (requestId !== attachmentListRequest || !isCurrent()) {
       return;
     }
     sessionAttachments.value = [];
     attachmentListError.value =
       error instanceof Error ? error.message : "会话附件暂时无法加载";
   } finally {
-    if (requestId === attachmentListRequest) {
+    if (requestId === attachmentListRequest && isCurrent()) {
       attachmentListLoading.value = false;
     }
   }
@@ -310,6 +350,7 @@ function openAttachmentDrawer(): void {
 }
 
 async function previewAttachment(item: ChatAttachmentItem): Promise<void> {
+  const isCurrent = captureWorkspaceRequest();
   const previewWindow = window.open("about:blank", "_blank");
   if (previewWindow) previewWindow.opener = null;
   try {
@@ -318,6 +359,10 @@ async function previewAttachment(item: ChatAttachmentItem): Promise<void> {
       item.attachment_ref,
       auth.normalizedApiKey,
     );
+    if (!isCurrent()) {
+      previewWindow?.close();
+      return;
+    }
     const url = URL.createObjectURL(blob);
     if (previewWindow) {
       previewWindow.location.replace(url);
@@ -331,17 +376,20 @@ async function previewAttachment(item: ChatAttachmentItem): Promise<void> {
     window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
   } catch (error) {
     previewWindow?.close();
+    if (!isCurrent()) return;
     window.alert(error instanceof Error ? error.message : "附件暂时无法打开");
   }
 }
 
 async function downloadAttachment(item: ChatAttachmentItem): Promise<void> {
+  const isCurrent = captureWorkspaceRequest();
   try {
     const blob = await fetchChatAttachment(
       sessions.activeDialogueSessionId,
       item.attachment_ref,
       auth.normalizedApiKey,
     );
+    if (!isCurrent()) return;
     const url = URL.createObjectURL(blob);
     const anchor = document.createElement("a");
     anchor.href = url;
@@ -349,11 +397,13 @@ async function downloadAttachment(item: ChatAttachmentItem): Promise<void> {
     anchor.click();
     URL.revokeObjectURL(url);
   } catch (error) {
+    if (!isCurrent()) return;
     window.alert(error instanceof Error ? error.message : "附件暂时无法下载");
   }
 }
 
 async function removeSessionAttachment(item: ChatAttachmentItem): Promise<void> {
+  const isCurrent = captureWorkspaceRequest();
   deletingAttachmentRef.value = item.attachment_ref;
   try {
     await deleteChatAttachment(
@@ -361,6 +411,7 @@ async function removeSessionAttachment(item: ChatAttachmentItem): Promise<void> 
       item.attachment_ref,
       auth.normalizedApiKey,
     );
+    if (!isCurrent()) return;
     sessionAttachments.value = sessionAttachments.value.filter(
       (attachment) => attachment.attachment_ref !== item.attachment_ref,
     );
@@ -368,20 +419,25 @@ async function removeSessionAttachment(item: ChatAttachmentItem): Promise<void> 
       (attachment) => attachment.attachmentRef !== item.attachment_ref,
     );
   } catch (error) {
+    if (!isCurrent()) return;
     window.alert(error instanceof Error ? error.message : "附件暂时无法删除");
   } finally {
-    deletingAttachmentRef.value = null;
+    if (isCurrent()) deletingAttachmentRef.value = null;
   }
 }
 
 async function ensureAttachmentSession(): Promise<string | null> {
+  const isCurrent = captureWorkspaceRequest();
   let active = sessions.activeSessionFor("dialogue");
-  if (await sessions.ensurePersistedSession(active.id)) return active.id;
+  const persisted = await sessions.ensurePersistedSession(active.id);
+  if (!isCurrent()) return null;
+  if (persisted) return active.id;
   if (active.id !== "dialogue-default") return null;
 
   active = sessions.createSession("dialogue");
   dialogue.selectSession(active.id);
-  return (await sessions.ensurePersistedSession(active.id)) ? active.id : null;
+  const isCreatedSessionCurrent = captureWorkspaceRequest(active.id);
+  return (await sessions.ensurePersistedSession(active.id)) && isCreatedSessionCurrent() ? active.id : null;
 }
 
 async function uploadAttachment(
@@ -389,6 +445,7 @@ async function uploadAttachment(
   file: File,
   draft: ChatAttachmentDraft,
 ): Promise<void> {
+  const isCurrent = captureWorkspaceRequest(targetSessionId);
   const controller = new AbortController();
   attachmentControllers.set(draft.id, controller);
   try {
@@ -396,10 +453,12 @@ async function uploadAttachment(
       apiKey: auth.normalizedApiKey,
       signal: controller.signal,
       onProgress: (progress) => {
+        if (!isCurrent() || controller.signal.aborted) return;
         const current = composerAttachments.value.find((item) => item.id === draft.id);
         if (current) current.progress = progress;
       },
     });
+    if (!isCurrent() || controller.signal.aborted) return;
     const current = composerAttachments.value.find((item) => item.id === draft.id);
     if (!current) return;
     current.name = result.file_name || current.name;
@@ -409,12 +468,13 @@ async function uploadAttachment(
     current.progress = 100;
     current.status = "ready";
   } catch (error) {
+    if (!isCurrent() || controller.signal.aborted) return;
     const current = composerAttachments.value.find((item) => item.id === draft.id);
     if (!current || (error instanceof DOMException && error.name === "AbortError")) return;
     current.status = "error";
     current.error = error instanceof Error ? error.message : "附件上传失败";
   } finally {
-    attachmentControllers.delete(draft.id);
+    if (attachmentControllers.get(draft.id) === controller) attachmentControllers.delete(draft.id);
   }
 }
 
@@ -446,17 +506,6 @@ function createAttachmentDraft(
     progress: status === "uploading" ? 0 : 100,
     error,
   };
-}
-
-function validateAttachment(file: File): string | null {
-  const suffixIndex = file.name.lastIndexOf(".");
-  const suffix = suffixIndex >= 0 ? file.name.slice(suffixIndex).toLowerCase() : "";
-  if (!CHAT_ATTACHMENT_SUFFIXES.has(suffix)) {
-    return "仅支持 PNG、JPG、PDF、DOCX、XLSX、TXT、MD";
-  }
-  if (file.size === 0) return "文件内容为空";
-  if (file.size > MAX_CHAT_ATTACHMENT_BYTES) return "文件不能超过 50 MB";
-  return null;
 }
 
 function openCitationSource(payload: { citation: CitationItem; message: ChatMessage }): void {
@@ -498,15 +547,16 @@ function frozenMessageTrace(message: ChatMessage | null): TraceState {
   };
 }
 
-const examples = ref<string[]>([]);
-
 onMounted(async () => {
   consumeHomeQuestion();
   if (!canUseAnalytics.value) return;
+  const revision = auth.identityRevision;
   try {
     const capabilities = await requestAnalyticsCapabilities({ apiKey: auth.normalizedApiKey });
+    if (!viewActive || revision !== auth.identityRevision) return;
     examples.value = capabilities.recommended_questions;
   } catch {
+    if (!viewActive || revision !== auth.identityRevision) return;
     examples.value = [];
   }
 });

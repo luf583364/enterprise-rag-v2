@@ -23,13 +23,27 @@ def test_health_alias_is_the_same_minimal_public_contract():
     assert client.get("/health").json() == client.get("/healthz").json()
 
 
-def test_readyz_does_not_expose_feature_flags_or_environment():
+def test_readyz_does_not_expose_feature_flags_or_environment(monkeypatch):
+    monkeypatch.setattr("app.api.health.get_container", lambda: object())
     r = client.get("/readyz")
     assert r.status_code == 200
     body = r.json()
     assert set(body) == {"status", "version", "checks"}
     assert body["status"] == "ready"
-    assert body["checks"] == {"config": True}
+    assert body["checks"] == {"config": True, "runtime": True}
+
+
+def test_readyz_rejects_broken_runtime_while_liveness_stays_available(monkeypatch):
+    def unavailable():
+        raise RuntimeError("private-path password=private")
+
+    monkeypatch.setattr("app.api.health.get_container", unavailable)
+    response = client.get("/readyz")
+    assert response.status_code == 503
+    assert response.json()["status"] == "not_ready"
+    assert response.json()["checks"] == {"config": True, "runtime": False}
+    assert "private" not in response.text
+    assert client.get("/healthz").status_code == 200
 
 
 def test_sse_serializer_shape():

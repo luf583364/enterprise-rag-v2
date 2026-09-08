@@ -159,8 +159,8 @@ def test_semantic_attachment_delivery_hides_exact_coverage_claims() -> None:
     verification = _QueueCompletion(
         json.dumps({"outcome": "supported", "evidence_ids": [first_id]}),
         json.dumps({"outcome": "supported", "evidence_ids": [second_id]}),
-        json.dumps({"outcome": "supported", "evidence_ids": [second_id]}),
         json.dumps({"outcome": "supported", "evidence_ids": [first_id, second_id]}),
+        json.dumps({"outcome": "supported", "evidence_ids": [second_id]}),
     )
     analysis = AttachmentFullTextAnalysisCoordinator(
         strategy=AttachmentSemanticAnalysisStrategy(proposal),
@@ -184,7 +184,7 @@ def test_semantic_attachment_delivery_hides_exact_coverage_claims() -> None:
         block.label
         for block in result.answer_view.blocks
         if block.kind in {"summary", "key_findings"}
-    ) == ("结论", "文件概览", "核心发现", "行动建议")
+    ) == ("结论", "核心发现", "行动建议")
     assert all(block.kind != "limitations" for block in result.answer_view.blocks)
     narrative = "\n".join(
         block.body if block.kind == "summary" else "\n".join(item.text for item in block.items)

@@ -8,6 +8,15 @@ describe("chat api", () => {
     vi.unstubAllGlobals();
   });
 
+  it("rejects EOF without done, delivers the final partial block, and releases the reader", async () => {
+    const response = new Response('event: start\r\ndata: {"type":"start"}\r\n\r\nevent: answer_delta\r\ndata: {"type":"answer_delta","content":"partial"}', { headers: { "Content-Type": "text/event-stream" } });
+    vi.stubGlobal("fetch", vi.fn(async () => response));
+    const events: ChatEvent[] = [];
+    await expect(streamChat({ message: "q" }, { onEvent: (event) => events.push(event) })).rejects.toMatchObject({ code: "stream_incomplete" });
+    expect(events.at(-1)).toMatchObject({ type: "answer_delta", content: "partial" });
+    expect(response.body?.locked).toBe(false);
+  });
+
   it("adapts a forced JSON response for stream callers", async () => {
     const events: ChatEvent[] = [];
     vi.stubGlobal(

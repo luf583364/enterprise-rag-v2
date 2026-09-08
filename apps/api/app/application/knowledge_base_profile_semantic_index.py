@@ -6,7 +6,10 @@ import math
 import re
 from typing import Protocol
 
+from pydantic import TypeAdapter, ValidationError
+
 from app.application.knowledge_base_profile_index_builder import OpenedProfileIndexArtifact
+from app.domain.knowledge_base.documents import KnowledgeBaseId
 from app.domain.knowledge_base.profile_routing import KnowledgeBaseProfileMatch
 from app.infrastructure.embedding.base import (
     EmbeddingProvider,
@@ -18,6 +21,7 @@ from app.infrastructure.embedding.base import (
 _SAFE_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,255}$")
 _MAX_QUERY_LENGTH = 8_000
 _MAX_TOP_K = 3
+_KB_ID_ADAPTER = TypeAdapter(KnowledgeBaseId)
 
 
 class ProfileSemanticIndexError(ValueError):
@@ -245,12 +249,17 @@ def _validated_query(value: object) -> str:
 def _validated_allowlist(values: object) -> frozenset[str]:
     if not isinstance(values, tuple) or len(values) > 10_000:
         raise ProfileSemanticIndexError("PROFILE_SEMANTIC_ALLOWLIST_INVALID")
-    allowed: set[str] = set()
-    for value in values:
-        if not isinstance(value, str) or _SAFE_ID.fullmatch(value) is None:
-            raise ProfileSemanticIndexError("PROFILE_SEMANTIC_ALLOWLIST_INVALID")
-        allowed.add(value)
-    return frozenset(allowed)
+    return frozenset(_validated_kb_id(value) for value in values)
+
+
+def _validated_kb_id(value: object) -> str:
+    try:
+        kb_id = _KB_ID_ADAPTER.validate_python(value)
+    except ValidationError as exc:
+        raise ProfileSemanticIndexError("PROFILE_SEMANTIC_ALLOWLIST_INVALID") from exc
+    if kb_id != value:
+        raise ProfileSemanticIndexError("PROFILE_SEMANTIC_ALLOWLIST_INVALID")
+    return kb_id
 
 
 def _validated_snapshot_bindings(
@@ -270,7 +279,7 @@ def _validated_snapshot_bindings(
         profile_version_id = expected_profile_version_ids_by_kb[kb_id]
         bindings.append(
             (
-                _validated_id(kb_id),
+                _validated_kb_id(kb_id),
                 _validated_id(profile_index_version_id),
                 _validated_id(profile_version_id),
             )

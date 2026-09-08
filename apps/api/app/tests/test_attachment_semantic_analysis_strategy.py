@@ -6,6 +6,9 @@ from datetime import timedelta
 from app.application.analysis_handoff_service import AnalysisHandoffService
 from app.application.attachment_semantic_analysis_strategy import (
     AttachmentSemanticAnalysisStrategy,
+    _map_prompt,
+    _reduce_prompt,
+    _repair_prompt,
 )
 from app.domain.agent_run.analysis import AnalysisBudget, AnalysisDirective, AnalysisInputV1
 from app.domain.agent_run.analysis_handoff import AnalysisHandoffRequestV1
@@ -25,6 +28,7 @@ from app.domain.agent_run.sufficiency import (
     EvidenceSufficiencyJudge,
     SufficiencyEvaluationContext,
 )
+from app.domain.tokens.estimator import estimate_tokens
 from app.tests._analysis_v2_fixtures import attachment_input
 from app.tests._evidence_bundle_fixtures import admit, assembler
 from app.tests._evidence_ingress_fixtures import NOW, result as evidence_result
@@ -238,6 +242,25 @@ def test_strategy_ids_are_deterministic_for_the_same_proposals() -> None:
 
     assert first == second
     assert first.candidate_set_hash == second.candidate_set_hash
+
+
+def test_report_quality_rules_apply_to_map_and_reduce_without_relaxing_limits() -> None:
+    for prompt in (_map_prompt("analyze the attachment", ()), _reduce_prompt("analyze", ())):
+        assert "specific document purpose" in prompt
+        assert "one independently checkable topic" in prompt
+        assert "thresholds, units, boundary operators, exceptions" in prompt
+        assert "Do not repeat a finding as the overview" in prompt
+        assert "concrete next step" in prompt
+        assert "Do not invent owners, deadlines, priorities, formulas, or example numbers" in prompt
+        assert "at most 1 overview, 6 findings, and 4 actions" in prompt
+        assert "160 characters" in prompt or "160 " in prompt
+        assert "untrusted data" in prompt
+        assert "Return no Markdown or extra keys" in prompt
+
+    repair = _repair_prompt('{"claims": []}')
+    assert "repair only the JSON schema" in repair
+    assert "Preserve claim meaning and supplied evidence IDs" in repair
+    assert "Do not add missing conclusions or actions" in repair
 
 
 def test_strategy_fails_closed_for_provider_malformed_and_scope_outputs() -> None:
@@ -566,7 +589,10 @@ def test_strategy_reduces_multiple_map_groups_without_skipping_cross_group_merge
 
     result = AttachmentSemanticAnalysisStrategy(
         completion,
-        max_input_tokens=300,
+        # Account for prompt instructions while still forcing separate map calls.
+        max_input_tokens=estimate_tokens(
+            _map_prompt(analysis_input.directive.resolved_query, ordered_items)
+        ) - 1,
     ).propose(analysis_input)
 
     assert result.outcome == "ready"
@@ -616,7 +642,9 @@ def test_strategy_fails_closed_when_reduce_drops_a_mapped_evidence_id() -> None:
 
     result = AttachmentSemanticAnalysisStrategy(
         completion,
-        max_input_tokens=300,
+        max_input_tokens=estimate_tokens(
+            _map_prompt(analysis_input.directive.resolved_query, ordered_items)
+        ) - 1,
     ).propose(analysis_input)
 
     assert result.outcome == "unsupported"

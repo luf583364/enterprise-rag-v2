@@ -30,6 +30,16 @@ describe("DialogueComposer focus treatment", () => {
     expect(source).toContain("图片、PDF、Word、Excel 或文本");
   });
 
+  it("uses the shared upload suffix list for the file picker", () => {
+    const source = readFileSync(
+      fileURLToPath(new URL("./DialogueComposer.vue", import.meta.url)),
+      "utf8",
+    );
+
+    expect(source).toContain('from "@/utils/uploadFileValidation"');
+    expect(source).toContain("`${UPLOAD_FILE_ACCEPT},image/png,image/jpeg,application/pdf`");
+  });
+
   it("asks for conclusion-first report formatting without decorative quote marks", () => {
     const source = readFileSync(
       fileURLToPath(new URL("./DialogueComposer.vue", import.meta.url)),

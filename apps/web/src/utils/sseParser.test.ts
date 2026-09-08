@@ -12,6 +12,17 @@ const ROUTE_TERMINAL_STAGES = [
 ] as const satisfies readonly RouteTerminalStage[];
 
 describe("SseParser", () => {
+  it.each(["", 'event: start\ndata: {"type":"start"}\n\n', 'event: error\ndata: {"type":"error","code":"unavailable","message":"failed"}\n\n'])("requires done at EOF even for empty/error streams (%s)", (source) => {
+    const parser = new SseParser(); parser.feed(source);
+    expect(() => parser.finish()).toThrow(expect.objectContaining({ code: "stream_incomplete" }));
+  });
+
+  it("preserves CRLF boundaries split across reads and accepts an unterminated done block", () => {
+    const parser = new SseParser();
+    expect(parser.feed('event: start\r\ndata: {"type":"start"}\r\n\r')).toEqual([]);
+    expect(parser.feed('\nevent: done\r\ndata: {"type":"done","request_id":"r1","latency_ms":1}')).toEqual([{ type: "start" }]);
+    expect(parser.finish()).toEqual([{ type: "done", request_id: "r1", latency_ms: 1 }]);
+  });
   it("dispatches events by explicit SSE event type across chunk boundaries", () => {
     const parser = new SseParser();
 

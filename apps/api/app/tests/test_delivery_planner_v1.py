@@ -496,7 +496,7 @@ def test_temporary_attachment_excerpt_visibility_limit_is_explicitly_degraded() 
     assert len(view.citations) == 12
 
 
-def test_temporary_attachment_semantic_claims_separate_overview_from_findings() -> None:
+def test_temporary_attachment_semantic_claims_do_not_manufacture_a_file_overview() -> None:
     claim_texts = (
         "核心条款要求在正式签署前完成授权核验。",
         "该文件概述了产品规划、风险和后续安排。",
@@ -507,8 +507,8 @@ def test_temporary_attachment_semantic_claims_separate_overview_from_findings() 
         statement_kinds=("fact", "inference", "recommendation"),
         verification_reason_codes=(
             "ATTACHMENT_SEMANTIC_ENTAILMENT_VERIFIED",
-            "ANALYSIS_INTERPRETATION_PREMISES_VERIFIED",
-            "ANALYSIS_INTERPRETATION_PREMISES_VERIFIED",
+            "ATTACHMENT_SEMANTIC_ENTAILMENT_VERIFIED",
+            "ATTACHMENT_SEMANTIC_ENTAILMENT_VERIFIED",
         ),
         limitations=(
             "ANALYSIS_DATA_AS_OF_UNKNOWN",
@@ -516,13 +516,13 @@ def test_temporary_attachment_semantic_claims_separate_overview_from_findings() 
         ),
     )
 
-    assert result.outcome == "planned"
+    assert result.outcome == "planned_degraded"
     assert result.plan is not None
     assert tuple(section.kind for section in result.plan.sections) == (
         "summary",
-        "summary",
         "key_findings",
         "key_findings",
+        "limitations",
         "citations",
     )
     view = DeterministicAnswerViewProjectorV1().project(
@@ -533,13 +533,64 @@ def test_temporary_attachment_semantic_claims_separate_overview_from_findings() 
     )
     summaries = tuple(block for block in view.blocks if block.kind == "summary")
     findings = tuple(block for block in view.blocks if block.kind == "key_findings")
-    assert tuple(block.label for block in summaries) == ("结论", "文件概览")
+    assert tuple(block.label for block in summaries) == ("结论",)
     assert summaries[0].body == claim_texts[1]
-    assert "approved-attachment.docx" in summaries[1].body
     assert tuple(block.label for block in findings) == ("核心发现", "行动建议")
     assert tuple(item.text for item in findings[0].items) == (claim_texts[0],)
     assert tuple(item.text for item in findings[1].items) == (claim_texts[2],)
-    assert all(block.kind != "limitations" for block in view.blocks)
+    assert view.status == "partial"
+    limitations = next(block for block in view.blocks if block.kind == "limitations")
+    assert len(limitations.items) == 1
+    assert limitations.items[0].code == "ANALYSIS_CANDIDATE_CLAIMS_REJECTED"
+
+
+def test_attachment_facts_do_not_become_an_arbitrary_conclusion_or_empty_actions() -> None:
+    claim_texts = ("事前申请未获批准的情形须按原文规则处理。", "满一年不满十年的年休假为五天。")
+    snapshot, output, catalog, result = _attachment_delivery_case(
+        claim_texts,
+        verification_reason_code="ATTACHMENT_SEMANTIC_ENTAILMENT_VERIFIED",
+    )
+
+    assert result.plan is not None
+    view = DeterministicAnswerViewProjectorV1().project(result, output, snapshot, catalog)
+    assert tuple(block.kind for block in view.blocks) == ("key_findings", "citations")
+    findings = view.blocks[0]
+    assert findings.label == "核心发现"
+    assert tuple(item.text for item in findings.items) == claim_texts
+    assert len(view.citations) == 2
+
+
+def test_existing_overview_plan_uses_bound_claim_text_not_filename_boilerplate() -> None:
+    claim_text = "文件说明了授权范围与交付条件。"
+    snapshot, output, catalog, result = _attachment_delivery_case(
+        ("授权和交付条件在文件中列明。", claim_text),
+        statement_kinds=("fact", "inference"),
+        verification_reason_codes=(
+            "ATTACHMENT_SEMANTIC_ENTAILMENT_VERIFIED",
+            "ATTACHMENT_SEMANTIC_ENTAILMENT_VERIFIED",
+        ),
+    )
+    assert result.plan is not None
+    # The existing summary block contract remains readable, including an older
+    # caller's overview label. Presentation must not replace its bound facts.
+    summary, *remaining = result.plan.sections
+    changed_plan = result.plan.model_copy(
+        update={
+            "sections": (
+                summary.model_copy(update={"label_key": "delivery.attachment_overview"}),
+                *remaining,
+            ),
+        }
+    )
+    view = DeterministicAnswerViewProjectorV1().project(
+        result.model_copy(update={"plan": changed_plan}),
+        output,
+        snapshot,
+        catalog,
+    )
+    assert view.blocks[0].label == "文件概览"
+    assert view.blocks[0].body == claim_text
+    assert "围绕用户提出的任务" not in view.blocks[0].body
 
 
 def test_temporary_attachment_keeps_material_limitations_visible() -> None:
@@ -548,14 +599,62 @@ def test_temporary_attachment_keeps_material_limitations_visible() -> None:
         statement_kinds=("fact", "inference", "recommendation"),
         verification_reason_codes=(
             "ATTACHMENT_SEMANTIC_ENTAILMENT_VERIFIED",
-            "ANALYSIS_INTERPRETATION_PREMISES_VERIFIED",
-            "ANALYSIS_INTERPRETATION_PREMISES_VERIFIED",
+            "ATTACHMENT_SEMANTIC_ENTAILMENT_VERIFIED",
+            "ATTACHMENT_SEMANTIC_ENTAILMENT_VERIFIED",
         ),
         limitations=("ANALYSIS_DATA_AS_OF_UNKNOWN", "ATTACHMENT_SOURCE_TRUNCATED"),
     )
 
     assert result.plan is not None
     assert "limitations" in tuple(section.kind for section in result.plan.sections)
+
+
+@pytest.mark.parametrize(
+    "code", ["KNOWLEDGE_SOURCE_UNAVAILABLE", "KNOWLEDGE_SOURCES_PARTIALLY_UNAVAILABLE"]
+)
+def test_source_loss_is_partial_with_material_limitations(code):
+    snapshot, output, catalog, result = _attachment_delivery_case(
+        ("Supported finding.",),
+        verification_reason_code="ATTACHMENT_SEMANTIC_ENTAILMENT_VERIFIED",
+        limitations=("ANALYSIS_DATA_AS_OF_UNKNOWN", code),
+    )
+    assert result.outcome == "planned_degraded"
+    assert (
+        DeterministicAnswerViewProjectorV1()
+        .project(
+            result,
+            output,
+            snapshot,
+            catalog,
+        )
+        .status
+        == "partial"
+    )
+
+
+def test_missing_freshness_metadata_remains_visible_without_content_failure():
+    snapshot, output, catalog, result = _attachment_delivery_case(
+        ("Supported finding.",),
+        verification_reason_code="ATTACHMENT_SEMANTIC_ENTAILMENT_VERIFIED",
+        limitations=("ANALYSIS_DATA_AS_OF_UNKNOWN", "SOURCE_FRESHNESS_NOT_EXPOSED"),
+    )
+    assert result.outcome == "planned"
+    view = DeterministicAnswerViewProjectorV1().project(result, output, snapshot, catalog)
+    assert view.status == "ready"
+    assert any(block.kind == "limitations" for block in view.blocks)
+
+
+def test_legacy_premise_only_marker_is_not_sufficient_for_new_attachment_delivery():
+    _, _, _, result = _attachment_delivery_case(
+        ("Verified finding.", "Existing premise-only conclusion."),
+        statement_kinds=("fact", "inference"),
+        verification_reason_codes=(
+            "ATTACHMENT_SEMANTIC_ENTAILMENT_VERIFIED",
+            "ANALYSIS_INTERPRETATION_PREMISES_VERIFIED",
+        ),
+    )
+    assert result.outcome == "refused"
+    assert result.reason_codes == ("DELIVERY_ATTACHMENT_CLAIM_PROFILE_UNSUPPORTED",)
 
 
 def test_temporary_attachment_mixed_exact_premises_are_not_presented() -> None:

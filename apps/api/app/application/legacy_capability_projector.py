@@ -122,21 +122,46 @@ class LegacyCapabilityProjector:
                 result,
                 expected_knowledge_base_id=knowledge_base_id,
             )
+            has_failure = bool(
+                result.failed_resource_ids
+                or result.partial_result
+                or result.unavailable_source_count
+            )
+            failed_here = knowledge_base_id in result.failed_resource_ids or (
+                has_failure and not result.failed_resource_ids
+            )
+            status = (
+                "partial"
+                if has_failure and payload.excerpts
+                else "failed"
+                if failed_here
+                else "completed"
+            )
+            failure_codes = (
+                (
+                    "KNOWLEDGE_SOURCE_UNAVAILABLE"
+                    if status == "failed"
+                    else "KNOWLEDGE_SOURCES_PARTIALLY_UNAVAILABLE",
+                )
+                if has_failure
+                else ()
+            )
             return CanonicalCapabilityProjection(
                 capability_id=capability_id,
-                result_status="completed",
+                result_status=status,
                 dimensions=_rag_dimensions_from_excerpts(payload.excerpts),
                 payload=payload,
                 item_count=len(payload.excerpts),
                 data_access_count=1,
                 data_as_of=None,
                 index_version=result.index_version,
-                warning_codes=(),
+                warning_codes=failure_codes,
                 limitation_codes=tuple(
                     code
                     for code in (
                         "SOURCE_FRESHNESS_NOT_EXPOSED",
                         ("INDEX_VERSION_NOT_EXPOSED" if result.index_version is None else None),
+                        *failure_codes,
                     )
                     if code is not None
                 ),

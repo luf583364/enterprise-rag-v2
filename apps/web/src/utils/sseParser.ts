@@ -24,7 +24,7 @@ const ROUTE_TERMINAL_STAGES = new Set<RouteTerminalStage>([
 ]);
 
 export class SseContractError extends Error {
-  constructor(message: string) {
+  constructor(message: string, readonly code = "sse_contract_invalid") {
     super(message);
     this.name = "SseContractError";
   }
@@ -62,22 +62,17 @@ export class SseParser {
   }
 
   finish(): ChatEvent[] {
-    if (!this.buffer.trim()) {
-      this.buffer = "";
-      return [];
-    }
-    const event = this.parseEvent(this.buffer);
+    const events = this.buffer.trim() ? [this.parseEvent(this.buffer)] : [];
     this.buffer = "";
-    return [event];
+    if (!this.seenDone) {
+      throw new SseContractError("回答传输已中断：未收到完成事件。", "stream_incomplete");
+    }
+    return events;
   }
 
   private findBlockSeparator(): { index: number; length: number } | -1 {
-    const normalized = this.buffer.replaceAll("\r\n", "\n");
-    const index = normalized.indexOf("\n\n");
-    if (index === -1) {
-      return -1;
-    }
-    return { index, length: this.buffer.startsWith(normalized) ? 2 : 4 };
+    const match = /\r?\n\r?\n/.exec(this.buffer);
+    return match ? { index: match.index, length: match[0].length } : -1;
   }
 
   private parseEvent(rawBlock: string): ChatEvent {

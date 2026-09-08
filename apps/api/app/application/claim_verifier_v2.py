@@ -43,6 +43,21 @@ from app.domain.evidence.candidates import (
 from app.domain.query_routing.hashing import canonical_sha256
 
 
+# Operational failures are not evidence judgments. Keep their exact causes in
+# verification diagnostics and a stable, material limitation in the Snapshot.
+_SEMANTIC_VERIFICATION_INCOMPLETE_REASONS = frozenset(
+    {
+        "ANALYSIS_SEMANTIC_VERIFIER_UNAVAILABLE",
+        "ANALYSIS_SEMANTIC_VERIFIER_EMPTY_SUPPORT",
+        "ATTACHMENT_SEMANTIC_VERIFIER_PROVIDER_UNAVAILABLE",
+        "ATTACHMENT_SEMANTIC_VERIFIER_RESPONSE_EMPTY",
+        "ATTACHMENT_SEMANTIC_VERIFIER_RESPONSE_INVALID",
+        "ATTACHMENT_SEMANTIC_VERIFIER_OUTPUT_BUDGET_EXCEEDED",
+        "ATTACHMENT_SEMANTIC_VERIFICATION_BUDGET_EXCEEDED",
+    }
+)
+
+
 class ClaimVerifierV2:
     def __init__(
         self,
@@ -90,16 +105,15 @@ class ClaimVerifierV2:
             *matrix_rejections,
             *calculation_rejections,
         ]
-        pending_interpretations: list[CandidateClaimV1] = []
         pending_semantic_claims: list[CandidateClaimV1] = []
         matrix_by_id = {matrix.matrix_id: matrix for matrix in matrices}
         calculation_ids = {item.calculation_id for item in calculations}
 
         for claim in candidates.claims:
-            if claim.verification_mode == "premise_bound_interpretation":
-                pending_interpretations.append(claim)
-                continue
-            if claim.verification_mode == "semantic_entailment" and claim.premise_claim_ids:
+            if (
+                claim.verification_mode in {"semantic_entailment", "premise_bound_interpretation"}
+                and claim.premise_claim_ids
+            ):
                 pending_semantic_claims.append(claim)
                 continue
             accepted, reason_code, refs = self._verify_claim(
@@ -129,6 +143,24 @@ class ClaimVerifierV2:
                 if not set(claim.premise_claim_ids) <= set(verified_by_id):
                     deferred.append(claim)
                     continue
+                premise_evidence_ids = {
+                    ref.evidence_id
+                    for premise_id in claim.premise_claim_ids
+                    for ref in verified_by_id[premise_id].evidence_refs
+                }
+                if (
+                    claim.verification_mode == "premise_bound_interpretation"
+                    and not set(claim.evidence_ids) <= premise_evidence_ids
+                ):
+                    rejected.append(_rejection(claim, "ANALYSIS_PREMISE_EVIDENCE_MISMATCH"))
+                    progress = True
+                    continue
+                # The contract permits premise-only bindings. Resolve them from
+                # already verified support without acquiring any new Evidence.
+                if not claim.evidence_ids:
+                    claim = claim.model_copy(
+                        update={"evidence_ids": tuple(sorted(premise_evidence_ids))}
+                    )
                 accepted, reason_code, refs = self._verify_claim(
                     claim,
                     evidence,
@@ -155,26 +187,6 @@ class ClaimVerifierV2:
                 break
             pending_semantic_claims = deferred
 
-        for claim in pending_interpretations:
-            premises = tuple(
-                verified_by_id[premise_id]
-                for premise_id in claim.premise_claim_ids
-                if premise_id in verified_by_id
-            )
-            if len(premises) != len(claim.premise_claim_ids):
-                rejected.append(_rejection(claim, "ANALYSIS_PREMISE_NOT_VERIFIED"))
-                continue
-            refs = _unique_evidence_refs(
-                reference for premise in premises for reference in premise.evidence_refs
-            )
-            verified_claim = _verified_claim(
-                claim,
-                refs,
-                reason_code="ANALYSIS_INTERPRETATION_PREMISES_VERIFIED",
-            )
-            verified.append(verified_claim)
-            verified_by_id[verified_claim.claim_id] = verified_claim
-
         used_evidence_ids = {
             reference.evidence_id for claim in verified for reference in claim.evidence_refs
         }
@@ -192,6 +204,15 @@ class ClaimVerifierV2:
         limitations = list(candidates.limitations)
         if rejected:
             limitations.append("ANALYSIS_CANDIDATE_CLAIMS_REJECTED")
+        incomplete_reasons = tuple(
+            dict.fromkeys(
+                item.reason_code
+                for item in rejected
+                if item.reason_code in _SEMANTIC_VERIFICATION_INCOMPLETE_REASONS
+            )
+        )
+        if incomplete_reasons:
+            limitations.append("ANALYSIS_SEMANTIC_VERIFICATION_INCOMPLETE")
         if any(cell.status != "supported" for matrix in matrices for cell in matrix.cells):
             limitations.append("ANALYSIS_COMPARISON_HAS_UNRESOLVED_CELLS")
         data_as_of = _data_as_of(
@@ -226,7 +247,7 @@ class ClaimVerifierV2:
             calculations=calculations if has_output else (),
             evidence_refs=evidence_refs if has_output else (),
             limitations=tuple(limitations) if has_output else (),
-            reason_codes=reasons,
+            reason_codes=(*reasons, *incomplete_reasons),
             data_as_of=data_as_of if has_output else None,
         )
 
@@ -298,20 +319,23 @@ class ClaimVerifierV2:
                 ),
                 refs if supported else (),
             )
-        if claim.verification_mode == "semantic_entailment":
+        if claim.verification_mode in {"semantic_entailment", "premise_bound_interpretation"}:
             if self._semantic_verifier is None:
                 return False, "ANALYSIS_SEMANTIC_VERIFIER_UNAVAILABLE", ()
-            if deadline_ns is None:
-                decision = self._semantic_verifier.verify(claim, bundle)
-            else:
-                remaining_ms = max(0, (deadline_ns - self._clock()) // 1_000_000)
-                if remaining_ms < 1:
-                    return False, "ATTACHMENT_SEMANTIC_VERIFICATION_BUDGET_EXCEEDED", ()
-                decision = self._semantic_verifier.verify(
-                    claim,
-                    bundle,
-                    timeout_ms=remaining_ms,
-                )
+            try:
+                if deadline_ns is None:
+                    decision = self._semantic_verifier.verify(claim, bundle)
+                else:
+                    remaining_ms = max(0, (deadline_ns - self._clock()) // 1_000_000)
+                    if remaining_ms < 1:
+                        return False, "ATTACHMENT_SEMANTIC_VERIFICATION_BUDGET_EXCEEDED", ()
+                    decision = self._semantic_verifier.verify(
+                        claim,
+                        bundle,
+                        timeout_ms=remaining_ms,
+                    )
+            except Exception:
+                return False, "ANALYSIS_SEMANTIC_VERIFIER_UNAVAILABLE", ()
             if decision.outcome == "supported" and not decision.evidence_ids:
                 return False, "ANALYSIS_SEMANTIC_VERIFIER_EMPTY_SUPPORT", ()
             if not set(decision.evidence_ids) <= set(claim.evidence_ids):
@@ -597,13 +621,6 @@ def _evidence_ref(item: GovernedEvidenceItem) -> EvidenceReferenceV2:
         evidence_hash=item.evidence_hash,
         requirement_id=item.candidate.requirement_binding.requirement_id,
     )
-
-
-def _unique_evidence_refs(
-    refs: Iterable[EvidenceReferenceV2],
-) -> tuple[EvidenceReferenceV2, ...]:
-    by_id = {reference.evidence_id: reference for reference in refs}
-    return tuple(by_id[evidence_id] for evidence_id in sorted(by_id))
 
 
 def _data_as_of(items: Iterable[GovernedEvidenceItem]):

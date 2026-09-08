@@ -950,7 +950,7 @@ def _tool_result_provenance(
 
 
 def _tool_status(projected: CanonicalCapabilityProjection):
-    if projected.result_status == "completed":
+    if projected.result_status in {"completed", "partial"}:
         return "ok" if projected.item_count else "empty"
     if projected.result_status == "denied":
         return "denied"
@@ -1144,6 +1144,11 @@ def _knowledge_observation_for_kb(
     index_version = next(iter(versions), None)
     if index_version is None and len(_expected_pack_resources(source)) == 1:
         index_version = source.index_version
+    unavailable_source_count = (
+        max(source.unavailable_source_count, len(set(source.failed_resource_ids)))
+        if items
+        else int(knowledge_base_id in source.failed_resource_ids)
+    )
     scoped = source.model_copy(
         update={
             "index_version": index_version,
@@ -1156,6 +1161,8 @@ def _knowledge_observation_for_kb(
             "failed_resource_ids": (
                 [knowledge_base_id] if knowledge_base_id in source.failed_resource_ids else []
             ),
+            "partial_result": unavailable_source_count > 0,
+            "unavailable_source_count": unavailable_source_count,
         }
     )
     return CapturedCapabilityResult(
@@ -1211,14 +1218,14 @@ def _merge_canonical_projections(
 
 
 def _merged_projection_status(statuses: tuple[str, ...]):
-    if all(item == "completed" for item in statuses):
-        return "completed"
-    if any(item == "failed" for item in statuses):
-        return "failed"
     if any(item == "denied" for item in statuses):
         return "denied"
     if any(item == "cancelled" for item in statuses):
         return "cancelled"
+    if all(item == "completed" for item in statuses):
+        return "completed"
+    if any(item == "failed" for item in statuses):
+        return "partial" if any(item in {"completed", "partial"} for item in statuses) else "failed"
     return "partial"
 
 

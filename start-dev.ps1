@@ -226,7 +226,7 @@ if ($apiAlreadyRunning) {
     Write-LauncherEvent -State 'WAITING_FOR_API' -Status 'running' `
         -Message 'Waiting for the API health check.' -Service 'api'
     try {
-        Wait-ForHttpEndpoint -Uri 'http://127.0.0.1:5100/healthz' -Name 'Backend'
+        Wait-ForHttpEndpoint -Uri 'http://127.0.0.1:5100/readyz' -Name 'Backend'
     }
     catch {
         Write-LauncherEvent -State 'API_TIMEOUT' -Status 'error' `
@@ -280,7 +280,7 @@ else {
     Write-LauncherEvent -State 'WAITING_FOR_API' -Status 'running' `
         -Message 'Waiting for the API health check.' -Service 'api'
     try {
-        Wait-ForHttpEndpoint -Uri 'http://127.0.0.1:5100/healthz' -Name 'Backend'
+        Wait-ForHttpEndpoint -Uri 'http://127.0.0.1:5100/readyz' -Name 'Backend'
     }
     catch {
         Write-LauncherEvent -State 'API_TIMEOUT' -Status 'error' `

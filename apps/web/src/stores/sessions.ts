@@ -47,9 +47,8 @@ export const useSessionsStore = defineStore("sessions", () => {
   const activeQaSessionId = computed(() => activeSessionIds.value.qa);
 
   watch(
-    () => auth.isAuthenticated,
-    (authenticated) => {
-      if (authenticated) return;
+    () => auth.identityRevision,
+    () => {
       hydrationStarted = false;
       hydrationRequest = null;
       isHydrating.value = false;
@@ -63,6 +62,7 @@ export const useSessionsStore = defineStore("sessions", () => {
         qa: DEFAULT_QA_SESSION_ID,
       };
     },
+    { flush: "sync" },
   );
 
   function sessionsByType(type: SessionType): ChatSession[] {
@@ -94,20 +94,23 @@ export const useSessionsStore = defineStore("sessions", () => {
     if (!auth.isAuthenticated) return false;
     if (hydrationRequest) return hydrationRequest;
     if (hydrationStarted) return true;
-    hydrationRequest = hydrateSessionList();
+    const request = hydrateSessionList();
+    hydrationRequest = request;
     try {
-      return await hydrationRequest;
+      return await request;
     } finally {
-      hydrationRequest = null;
+      if (hydrationRequest === request) hydrationRequest = null;
     }
   }
 
   async function hydrateSessionList(): Promise<boolean> {
+    const revision = auth.identityRevision;
     hydrationStarted = true;
     isHydrating.value = true;
     hydrationError.value = null;
     try {
       const remote = await sessionsApi.list(undefined, auth.normalizedApiKey);
+      if (revision !== auth.identityRevision) return false;
       persistedSessionIds.clear();
       remote.forEach((session) => persistedSessionIds.add(session.session_id));
       const hydrated = remote.map(toChatSession);
@@ -129,18 +132,20 @@ export const useSessionsStore = defineStore("sessions", () => {
       // Persist it before any message-history GET so a missing default never
       // produces a deliberate 404 in the browser console.
       if (!(await ensurePersistedSession(activeSessionIds.value.dialogue))) {
+        if (revision !== auth.identityRevision) return false;
         hydrationStarted = false;
         hydrationError.value = "会话暂时无法同步到服务端，请检查服务后重试。";
         return false;
       }
-      return true;
+      return revision === auth.identityRevision;
     } catch {
+      if (revision !== auth.identityRevision) return false;
       // backend 501 or offline — keep the local-only default sessions
       hydrationStarted = false;
       hydrationError.value = "历史会话暂时无法加载，请检查服务后重试。";
       return false;
     } finally {
-      isHydrating.value = false;
+      if (revision === auth.identityRevision) isHydrating.value = false;
     }
   }
 
@@ -149,6 +154,7 @@ export const useSessionsStore = defineStore("sessions", () => {
   }
 
   async function ensurePersistedSession(sessionId: string): Promise<boolean> {
+    const revision = auth.identityRevision;
     if (!auth.isAuthenticated || isPersistedSession(sessionId)) {
       return auth.isAuthenticated && isPersistedSession(sessionId);
     }
@@ -166,16 +172,18 @@ export const useSessionsStore = defineStore("sessions", () => {
           { session_id: local.id, session_type: local.type, title: local.title },
           auth.normalizedApiKey,
         );
+        if (revision !== auth.identityRevision) return false;
         persistedSessionIds.add(sessionId);
         return true;
       } catch (error) {
+        if (revision !== auth.identityRevision) return false;
         if (hasHttpStatus(error, 409)) {
           persistedSessionIds.add(sessionId);
           return true;
         }
         return false;
       } finally {
-        pendingPersistence.delete(sessionId);
+        if (revision === auth.identityRevision) pendingPersistence.delete(sessionId);
       }
     })();
     pendingPersistence.set(sessionId, request);
@@ -211,6 +219,7 @@ export const useSessionsStore = defineStore("sessions", () => {
     firstMessage: string,
     expectedTitle: string,
   ): Promise<boolean> {
+    const revision = auth.identityRevision;
     const message = firstMessage.trim();
     const session = sessions.value.find((item) => item.id === sessionId);
     if (
@@ -226,11 +235,13 @@ export const useSessionsStore = defineStore("sessions", () => {
     pendingTitleGeneration.add(sessionId);
     try {
       if (!(await ensurePersistedSession(sessionId))) return false;
+      if (revision !== auth.identityRevision) return false;
       const suggestion = await sessionsApi.suggestTitle(
         sessionId,
         { first_message: message },
         auth.normalizedApiKey,
       );
+      if (revision !== auth.identityRevision) return false;
       const current = sessions.value.find((item) => item.id === sessionId);
       const nextTitle = suggestion.title.trim();
       // A manual rename made while the model was working always wins.
@@ -238,15 +249,15 @@ export const useSessionsStore = defineStore("sessions", () => {
       current.title = nextTitle;
       try {
         await sessionsApi.rename(sessionId, { title: nextTitle }, auth.normalizedApiKey);
-        return true;
+        return revision === auth.identityRevision;
       } catch {
-        if (current.title === nextTitle) current.title = expectedTitle;
+        if (revision === auth.identityRevision && current.title === nextTitle) current.title = expectedTitle;
         return false;
       }
     } catch {
       return false;
     } finally {
-      pendingTitleGeneration.delete(sessionId);
+      if (revision === auth.identityRevision) pendingTitleGeneration.delete(sessionId);
     }
   }
 
@@ -263,9 +274,12 @@ export const useSessionsStore = defineStore("sessions", () => {
     }
 
     if (auth.isAuthenticated && isPersistedSession(sessionId)) {
+      const revision = auth.identityRevision;
       void sessionsApi
         .remove(sessionId, auth.normalizedApiKey)
-        .then(() => persistedSessionIds.delete(sessionId))
+        .then(() => {
+          if (revision === auth.identityRevision) persistedSessionIds.delete(sessionId);
+        })
         .catch(() => {});
     }
 

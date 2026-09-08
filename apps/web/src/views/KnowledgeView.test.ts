@@ -205,6 +205,16 @@ describe("KnowledgeView batch upload", () => {
     expect(source).toContain("retryFailedUploads");
   });
 
+  it("queues rejected files locally and submits only validated files", () => {
+    expect(source).toContain('from "@/utils/uploadFileValidation"');
+    expect(source).toContain("const error = validateUploadFile(file)");
+    expect(source).toContain('status: error ? "failed" : "queued"');
+    expect(source).toContain('items.filter((item) => item.status === "queued")');
+    expect(source).toContain('item.status === "failed" && validateUploadFile(item.file) === null');
+    expect(source).toContain('v-if="retryableUploadItems.length && !uploading"');
+    expect(source).toContain(':accept="UPLOAD_FILE_ACCEPT"');
+  });
+
   it("renders an accessible upload queue with truthful async wording", () => {
     expect(source).toContain('class="upload-queue"');
     expect(source).toContain('aria-live="polite"');

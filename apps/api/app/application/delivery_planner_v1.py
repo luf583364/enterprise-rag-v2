@@ -30,11 +30,24 @@ _CATEGORY_TYPES = {"string", "date", "datetime", "status"}
 _KEY_FINDINGS_LIMIT_BY_DETAIL = {"concise": 4, "standard": 8, "detailed": 12}
 _ATTACHMENT_EXACT_REASON = "ANALYSIS_EXACT_EXCERPT_VERIFIED"
 _ATTACHMENT_SEMANTIC_REASON = "ATTACHMENT_SEMANTIC_ENTAILMENT_VERIFIED"
-_ATTACHMENT_INTERPRETATION_REASON = "ANALYSIS_INTERPRETATION_PREMISES_VERIFIED"
 _NON_MATERIAL_ATTACHMENT_LIMITATIONS = {
-    "ANALYSIS_CANDIDATE_CLAIMS_REJECTED",
     "ANALYSIS_DATA_AS_OF_UNKNOWN",
 }
+_PARTIAL_CONTENT_LIMITATIONS = frozenset(
+    {
+        "KNOWLEDGE_SOURCE_UNAVAILABLE",
+        "KNOWLEDGE_SOURCES_PARTIALLY_UNAVAILABLE",
+        "ANALYSIS_SEMANTIC_VERIFICATION_INCOMPLETE",
+        "ANALYSIS_CANDIDATE_CLAIMS_REJECTED",
+        "ANALYSIS_COMPARISON_HAS_UNRESOLVED_CELLS",
+        "ATTACHMENT_SEMANTIC_INTERPRETATION_WITHOUT_PREMISE",
+        "ATTACHMENT_CHUNKS_FAILED",
+        "ATTACHMENT_CHUNKS_TIMED_OUT",
+        "ATTACHMENT_CHUNKS_UNPROCESSED",
+        "ATTACHMENT_SOURCE_TRUNCATED",
+        "ATTACHMENT_TARGETED_SOURCE_TRUNCATED",
+    }
+)
 
 
 class DeterministicDeliveryPlannerV1:
@@ -87,8 +100,7 @@ class DeterministicDeliveryPlannerV1:
         semantic_attachment_claims = tuple(
             claim
             for claim in claims
-            if claim.verification_reason_code
-            in {_ATTACHMENT_SEMANTIC_REASON, _ATTACHMENT_INTERPRETATION_REASON}
+            if claim.verification_reason_code == _ATTACHMENT_SEMANTIC_REASON
         )
         if temporary_attachment_source_profile and len(exact_attachment_claims) + len(
             semantic_attachment_claims
@@ -123,8 +135,6 @@ class DeterministicDeliveryPlannerV1:
         )
         findings_limit = _KEY_FINDINGS_LIMIT_BY_DETAIL[request.delivery_request.detail_level]
         conclusion_claims = semantic_conclusion_candidates[:1]
-        if temporary_attachment_semantic_profile and not conclusion_claims:
-            conclusion_claims = semantic_finding_candidates[:1]
         finding_candidates = (
             semantic_finding_candidates if temporary_attachment_semantic_profile else claims
         )
@@ -163,15 +173,10 @@ class DeterministicDeliveryPlannerV1:
                         SummaryOptionsV1(max_claims=1),
                     )
                 )
-            overview_claims = _unique_claims((*conclusion_claims, *finding_claims, *action_claims))
-            sections.append(
-                _section(
-                    "summary",
-                    "delivery.attachment_overview",
-                    _claim_binding_from_claims(overview_claims),
-                    SummaryOptionsV1(max_claims=min(8, max(1, len(overview_claims)))),
-                )
-            )
+            # The current Analysis contract has a single overview/conclusion
+            # interpretation, not a separate document-description Claim. Do not
+            # manufacture a file overview or promote a hash-sorted fact into a
+            # conclusion merely to fill the requested report headings.
         elif (
             not temporary_attachment_exact_excerpt_profile
             and summary_binding.claim_ids
@@ -279,6 +284,8 @@ class DeterministicDeliveryPlannerV1:
             suppress_attachment_internals=temporary_attachment_semantic_profile,
         )
         if presentable_limitations:
+            if any(_limitation_reduces_content(item) for item in presentable_limitations):
+                degraded_reasons.append("DELIVERY_ANALYSIS_LIMITATIONS_PRESENT")
             sections.append(
                 _section(
                     "limitations",
@@ -514,6 +521,13 @@ def is_non_material_attachment_limitation(item) -> bool:
         item.code == "ANALYSIS_LIMITATION_LEGACY_TEXT"
         and item.message in _NON_MATERIAL_ATTACHMENT_LIMITATIONS
     )
+
+
+def _limitation_reduces_content(item) -> bool:
+    # Missing metadata can remain visible without calling a complete answer
+    # partial. Content/source/verification loss and blocking limits cannot.
+    code = item.message if item.code == "ANALYSIS_LIMITATION_LEGACY_TEXT" else item.code
+    return item.severity == "blocking" or code in _PARTIAL_CONTENT_LIMITATIONS
 
 
 def _view_binding(view: VerifiedDataViewV1) -> ContentBindingV1:

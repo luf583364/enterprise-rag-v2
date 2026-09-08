@@ -407,11 +407,90 @@ def test_connect_timeout_is_passed_to_python_oracledb(monkeypatch) -> None:
         return _Engine(_Connection())
 
     monkeypatch.setattr("app.infrastructure.db.oracle_executor.create_engine", fake_create_engine)
-    OracleSqlExecutor(
+    executor = OracleSqlExecutor(
         OracleConfig(user="readonly", dsn="test", connect_timeout=9),
         catalog=_catalog(),
     )
+    assert captured == {}
+    executor.health_check()
     assert captured["connect_args"]["tcp_connect_timeout"] == 9
+
+
+def test_native_client_failure_is_lazy_safe_and_retryable(monkeypatch) -> None:
+    from app.infrastructure.db import oracle_executor as module
+
+    attempts = []
+
+    def fail_init(_path):
+        attempts.append(_path)
+        raise RuntimeError("DPI-1072 password=private-driver-detail")
+
+    monkeypatch.setattr(module, "_init_oracle_client", fail_init)
+    executor = OracleSqlExecutor(
+        OracleConfig(user="readonly", dsn="test", oracle_client_lib_dir="unavailable"),
+        catalog=_catalog(),
+    )
+    assert attempts == []
+    with pytest.raises(SqlExecutionError) as rejected:
+        executor.execute(_query("DELETE FROM OR_ORDER"))
+    assert rejected.value.code == "oracle_catalog_rejected"
+    assert attempts == []
+    with pytest.raises(SqlExecutionError) as failed:
+        executor.execute(_query())
+    assert failed.value.code == "oracle_execution_failed"
+    assert "private-driver-detail" not in str(failed.value)
+    assert executor.health_check() is False
+    with pytest.raises(SqlExecutionError):
+        with executor.readonly_metadata_connection():
+            pytest.fail("Unavailable Oracle must never yield a metadata connection")
+    assert len(attempts) == 3  # One attempt per call, no hidden retry loop.
+
+    monkeypatch.setattr(module, "_init_oracle_client", lambda _path: None)
+    connection = _Connection(_Result((("order-1",),)))
+    monkeypatch.setattr(module, "create_engine", lambda *_args, **_kwargs: _Engine(connection))
+    assert executor.execute(_query()) == [["order-1"]]
+    assert connection.calls[0] == ("SET TRANSACTION READ ONLY", None)
+
+
+def test_concurrent_slots_initialize_one_native_client_and_one_engine_per_slot(monkeypatch) -> None:
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Barrier
+    import time
+    import oracledb
+    from app.infrastructure.db import oracle_executor as module
+
+    starts = Barrier(8)
+    native_calls = []
+    engines = []
+
+    def init(**kwargs):
+        native_calls.append(kwargs)
+        time.sleep(0.02)  # Let concurrent callers reach the initialization boundary.
+
+    def engine(*_args, **_kwargs):
+        result = _Engine(_Connection(_Result(((1,),))))
+        engines.append(result)
+        return result
+
+    monkeypatch.setattr(module, "_ORACLE_CLIENT_INITIALIZED", False)
+    monkeypatch.setattr(oracledb, "init_oracle_client", init)
+    monkeypatch.setattr(module, "create_engine", engine)
+    slots = [
+        OracleSqlExecutor(
+            OracleConfig(user="readonly", dsn="test", oracle_client_lib_dir="client"),
+            catalog=_catalog(),
+        )
+        for _ in range(2)
+    ]
+
+    def probe(index):
+        starts.wait(timeout=5)
+        return slots[index % 2].health_check()
+
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        assert all(pool.map(probe, range(8)))
+    assert len(native_calls) == 1
+    assert len(engines) == 2
 
 
 def test_p0_catalog_compile_and_oracle_execution_close_dates_shape_and_fields() -> None:

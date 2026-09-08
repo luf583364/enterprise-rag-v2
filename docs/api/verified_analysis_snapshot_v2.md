@@ -52,6 +52,10 @@ VerifiedAnalysisSnapshotV2
 每个 Verified Claim 至少引用一个 `EvidenceReferenceV2`。Calculation Claim
 还必须引用一个 `CalculationLineageV2`；Comparison Claim 必须引用 Matrix；
 Inference/Recommendation 必须引用已验证 premise。非对应类型不得伪带引用。
+前提引用闭合只是必要条件，不能替代正文的独立核验；解释中新加入的事实与关键
+数字仍须得到 Evidence 支持。附件新 Delivery 不再接受仅具有旧
+`ANALYSIS_INTERPRETATION_PREMISES_VERIFIED` 标记的解释，须重新核验生成；已持久化
+的历史 AnswerView 仍按原有展示合同读取，不据此追加或改写事实。
 
 `EvidenceReferenceV2` 只包含：
 

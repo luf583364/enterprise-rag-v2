@@ -10,6 +10,12 @@ const admin = {
   display_name: "系统管理员",
   email: null,
   department: "信息部",
+  primary_department_id: null,
+  primary_department: null,
+  phone: null,
+  position: null,
+  timezone: "Asia/Shanghai",
+  language: "zh-CN",
   role: "admin" as const,
   status: "ACTIVE" as const,
   is_active: true,
@@ -229,7 +235,63 @@ describe("database-backed authentication store", () => {
     expect(auth.capabilities).toEqual([]);
     expect(auth.isAdmin).toBe(false);
   });
+
+  it("does not restore an old identity after logout while the session probe is pending", async () => {
+    const late = deferred<Response>();
+    vi.stubGlobal("fetch", vi.fn(() => late.promise));
+    const auth = useAuthStore();
+    const pending = auth.initialize(true);
+    auth.clearSession();
+    late.resolve(new Response(JSON.stringify(admin), { status: 200 }));
+    await pending;
+    expect(auth.user).toBeNull();
+    expect(auth.accessContext).toBeNull();
+    expect(localStorage.getItem(AUTH_SESSION_HINT_KEY)).toBeNull();
+  });
+
+  it("ignores a late access-context response after an identity switch", async () => {
+    const late = deferred<Response>();
+    vi.stubGlobal("fetch", vi.fn(() => late.promise));
+    const auth = useAuthStore(); auth.user = admin;
+    const pending = auth.loadAccessContext();
+    auth.clearSession(); auth.user = { ...admin, user_id: "user-B" };
+    late.resolve(new Response(JSON.stringify(accessContext()), { status: 200 }));
+    await pending;
+    expect(auth.user?.user_id).toBe("user-B");
+    expect(auth.accessContext).toBeNull();
+    expect(auth.capabilities).toEqual([]);
+  });
+
+  it("clears immediately on logout and does not clear a later identity when logout settles", async () => {
+    const late = deferred<Response>();
+    vi.stubGlobal("fetch", vi.fn(() => late.promise));
+    const auth = useAuthStore(); auth.user = admin;
+    const pending = auth.logout();
+    expect(auth.user).toBeNull();
+    auth.user = { ...admin, user_id: "user-B" };
+    late.resolve(new Response(JSON.stringify({ success: true }), { status: 200 }));
+    await pending;
+    expect(auth.user?.user_id).toBe("user-B");
+  });
+
+  it("rejects a stale login rather than reporting it successful after logout", async () => {
+    const late = deferred<Response>();
+    vi.stubGlobal("fetch", vi.fn(() => late.promise));
+    const auth = useAuthStore();
+    const pending = auth.login("admin", "not-returned-to-the-ui");
+    const assertion = expect(pending).rejects.toMatchObject({ name: "AbortError" });
+    auth.clearSession();
+    late.resolve(new Response(JSON.stringify({ user: admin }), { status: 200 }));
+    await assertion;
+    expect(auth.user).toBeNull(); expect(auth.loading).toBe(false);
+  });
 });
+
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>((done) => { resolve = done; });
+  return { promise, resolve };
+}
 
 function memoryStorage(): Storage {
   const values = new Map<string, string>();

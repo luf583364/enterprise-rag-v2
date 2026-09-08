@@ -24,57 +24,96 @@ export class ChatAttachmentApiError extends Error {
  * the Fetch API does not expose request-body upload progress in browsers.
  */
 export function uploadChatAttachment(
+  // 指定附件归属的服务端会话；后端会据此校验当前账号是否拥有该会话。
   sessionId: string,
+  // 浏览器选中的原始文件对象，包含文件内容、名称、大小和类型等信息。
   file: File,
+  // 可选控制参数：认证密钥、上传进度回调和取消信号；未传入时使用空对象。
   options: ChatAttachmentUploadOptions = {},
+  // 函数立即返回 Promise；上传成功时得到服务端生成的附件信息，失败时进入 reject。
 ): Promise<ChatAttachmentUploadResponse> {
+  // 手动创建 Promise，将 XMLHttpRequest 的事件形式转换为 await 可等待的结果。
   return new Promise((resolve, reject) => {
+    // 创建 XMLHttpRequest；这里不用 fetch，是因为浏览器的 fetch 无法提供请求体上传进度。
     const xhr = new XMLHttpRequest();
+    // 创建 multipart/form-data 请求体，用于同时传递文本字段和二进制文件。
     const body = new FormData();
+    // 写入会话 ID，服务端据此绑定附件的账号与会话归属。
     body.append("session_id", sessionId);
+    // 写入文件内容，并显式带上原始文件名。
     body.append("file", file, file.name);
 
+    // 配置请求方法和后端附件上传地址，但此时尚未真正发出请求。
     xhr.open("POST", "/api/chat/attachments");
+    // 声明期望服务端返回 JSON，便于后续解析附件引用等信息。
     xhr.setRequestHeader("Accept", "application/json");
+    // 只有调用方提供 API Key 时才附带认证请求头。
     if (options.apiKey) {
+      // 将 API Key 写入后端约定的认证头。
       xhr.setRequestHeader("X-API-Key", options.apiKey);
     }
 
+    // 监听浏览器上传请求体时产生的进度事件。
     xhr.upload.addEventListener("progress", (event) => {
+      // 无法确定总大小时不能计算百分比，保留当前界面状态即可。
       if (!event.lengthComputable) return;
+      // 将已上传字节数换算为整数百分比，最高暂报 99%，100% 只在服务端成功响应后显示。
       options.onProgress?.(Math.min(99, Math.round((event.loaded / event.total) * 100)));
     });
+    // 请求完成并收到服务端响应时执行；完成不代表 HTTP 请求一定成功。
     xhr.addEventListener("load", () => {
+      // 非 2xx 状态码视为上传失败，保留服务端返回的安全错误信息和状态码。
       if (xhr.status < 200 || xhr.status >= 300) {
+        // 让调用方的 await 抛出统一的附件 API 错误。
         reject(new ChatAttachmentApiError(readErrorMessage(xhr), xhr.status));
+        // 失败后不再继续解析响应。
         return;
       }
+      // 成功响应仍可能是无效 JSON，因此继续在 try/catch 中解析。
       try {
+        // 将服务端响应文本转换为约定的附件上传结果类型。
         const payload = JSON.parse(xhr.responseText) as ChatAttachmentUploadResponse;
+        // attachment_ref 是后续提问、下载和删除附件所需的服务端引用，缺失时不能视为成功。
         if (!payload.attachment_ref) {
+          // 返回可识别的协议错误，而不是让无效结果进入页面状态。
           reject(new ChatAttachmentApiError("附件服务未返回 attachment_ref", xhr.status));
+          // 缺少必要引用时结束本次成功处理。
           return;
         }
+        // 服务端已确认保存附件，此时才将进度明确更新为 100%。
         options.onProgress?.(100);
+        // 兑现 Promise，使调用方拿到可用的附件引用和元数据。
         resolve(payload);
+      // JSON 解析失败或响应结构异常时，转换为统一的可展示错误。
       } catch {
+        // 拒绝 Promise，避免页面把未知响应误认为上传成功。
         reject(new ChatAttachmentApiError("附件服务返回了无效响应", xhr.status));
       }
     });
+    // 网络断开、跨域失败等未获得正常 HTTP 响应的情况会触发 error。
     xhr.addEventListener("error", () => {
+      // 将底层网络异常转换为用户可理解的上传错误。
       reject(new ChatAttachmentApiError("附件上传失败，请检查网络后重试", xhr.status));
     });
+    // 调用 xhr.abort() 后触发 abort，调用方可据此区分取消和普通失败。
     xhr.addEventListener("abort", () => {
+      // 使用标准 AbortError，方便上层逻辑静默处理用户主动取消。
       reject(new DOMException("附件上传已取消", "AbortError"));
     });
 
+    // 调用方传入 AbortSignal 时，将其取消动作连接到当前 XMLHttpRequest。
     if (options.signal) {
+      // 信号在开始上传前已取消时，立即中止请求，不再发送文件。
       if (options.signal.aborted) {
+        // 主动触发 xhr 的 abort 事件，并由上方监听器结束 Promise。
         xhr.abort();
+        // 已取消的请求不应继续执行 send。
         return;
       }
+      // 之后只要上层调用 abort()，就中止本次上传；once 防止重复监听。
       options.signal.addEventListener("abort", () => xhr.abort(), { once: true });
     }
+    // 真正将 multipart 请求体发送到服务端；后续结果由上面的事件监听器处理。
     xhr.send(body);
   });
 }

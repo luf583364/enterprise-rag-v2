@@ -149,6 +149,85 @@ def _exact_strength_claim(item, *, claim_id: str, asserted_value: int) -> Candid
     )
 
 
+@pytest.mark.parametrize("deadline_ns", [None, 0])
+def test_premise_interpretation_cannot_bypass_missing_verifier_or_expired_budget(deadline_ns):
+    analysis_input = attachment_input()
+    premise = StructuralAnalysisStrategy().propose(analysis_input).claims[0]
+    interpretation = CandidateClaimV1(
+        claim_id="premise-only-interpretation",
+        statement_kind="inference",
+        text="An additional obligation follows from this paragraph.",
+        scope=premise.scope,
+        evidence_ids=premise.evidence_ids,
+        verification_mode="premise_bound_interpretation",
+        premise_claim_ids=(premise.claim_id,),
+    )
+    semantic = _SemanticVerifier(
+        SemanticVerificationDecisionV1(
+            outcome="supported",
+            evidence_ids=premise.evidence_ids,
+            reason_code="TEST_SUPPORTED",
+            verifier_id="test",
+            verifier_version="v1",
+        )
+    )
+    result = ClaimVerifierV2(
+        semantic_verifier=semantic if deadline_ns is not None else None,
+        monotonic_clock_ns=lambda: 0,
+    ).verify(
+        analysis_input,
+        _candidate_set(analysis_input, (interpretation, premise)),
+        deadline_ns=deadline_ns,
+    )
+    assert [item.claim_id for item in result.verified_claims] == [premise.claim_id]
+    assert [item.claim_id for item in result.rejected_claims] == [interpretation.claim_id]
+    assert "ANALYSIS_SEMANTIC_VERIFICATION_INCOMPLETE" in result.limitations
+    assert semantic.calls == []
+
+
+def test_premise_interpretation_cannot_add_evidence_outside_verified_premises():
+    analysis_input = _complete_input()
+    first, second = analysis_input.evidence.items
+    premise = _exact_strength_claim(first, claim_id="premise", asserted_value=3500)
+    interpretation = _semantic_claim(
+        second,
+        premise_claim_ids=(premise.claim_id,),
+    ).model_copy(update={"verification_mode": "premise_bound_interpretation"})
+    semantic = _SemanticVerifier(
+        SemanticVerificationDecisionV1(
+            outcome="supported",
+            evidence_ids=(second.evidence_id,),
+            reason_code="TEST_SUPPORTED",
+            verifier_id="test",
+            verifier_version="v1",
+        )
+    )
+    result = ClaimVerifierV2(semantic_verifier=semantic).verify(
+        analysis_input,
+        _candidate_set(analysis_input, (premise, interpretation)),
+    )
+    assert result.rejected_claims[0].reason_code == "ANALYSIS_PREMISE_EVIDENCE_MISMATCH"
+    assert semantic.calls == []
+
+
+def test_common_semantic_provider_exception_is_not_a_negative_evidence_judgment():
+    analysis_input = attachment_input()
+    premise = StructuralAnalysisStrategy().propose(analysis_input).claims[0]
+    claim = _semantic_claim(analysis_input.evidence.items[0])
+
+    class UnavailableVerifier:
+        def verify(self, *args, **kwargs):
+            raise TimeoutError("synthetic verifier unavailable")
+
+    result = ClaimVerifierV2(semantic_verifier=UnavailableVerifier()).verify(
+        analysis_input,
+        _candidate_set(analysis_input, (premise, claim)),
+    )
+    assert result.outcome == "verified_with_limitations"
+    assert "ANALYSIS_SEMANTIC_VERIFICATION_INCOMPLETE" in result.limitations
+    assert "ANALYSIS_SEMANTIC_VERIFIER_UNAVAILABLE" in result.reason_codes
+
+
 def test_verifier_preserves_complete_comparison_matrix() -> None:
     analysis_input = _complete_input()
     candidates = StructuralAnalysisStrategy().propose(analysis_input)

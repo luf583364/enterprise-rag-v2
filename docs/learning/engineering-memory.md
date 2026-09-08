@@ -2661,3 +2661,22 @@
 ### 可复用结论
 
 - **动态授权与语义选库都必须以封存服务器事实为输入。** 先把群体/ScopeGrant 语义与真实 comparator 闭合，再在精确 Release/Profile snapshot 内联合检索；不要以复制权限、重发全部索引或低置信度草稿替代 Owner 决策。
+
+## 2026-09-07｜端到端能力先按可信边界状态机验收
+
+### 解决的问题
+
+- 附件功能容易被“上传成功”“SSE 已建立”或页面局部状态误判为可信回答已完成，导致权限、路由、执行、核验、交付和会话恢复中的真实失败边界被掩盖。
+
+### 核心方法
+
+- 按固定顺序追踪：可信身份与版本 → QueryEnvelope/共享上下文 → RoutePlan/ScopeGrant → 单一 Execution 链 → Evidence → verified Analysis → Delivery/SSE → 同一身份和会话下的持久化恢复。
+- 每一步只验证该边界能证明的事实：上传只证明准备资源；SSE 只证明传输；`/healthz`/`/readyz` 只证明服务可响应；任何一个都不替代端到端业务验收。
+
+### 形成依据
+
+- `docs/reports/2026-09-05-system-security-remediation.md` 记录后端 3,877 passed、评测 120 passed、前端 493 passed 及分层复测；`docs/architecture/owner-learning/01-attachment-end-to-end.md` 的隔离附件链路测试为 20 passed。
+
+### 可复用结论
+
+- **以可信边界状态机而非 UI 症状验收五层能力。** 取消、拒绝、partial、服务不可用与成功必须保留不同终态；若某一步没有对应证据，就只能报告该边界未验证，不能把上游或下游的成功外推为整体成功。

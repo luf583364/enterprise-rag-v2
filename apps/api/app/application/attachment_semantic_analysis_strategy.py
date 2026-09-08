@@ -587,6 +587,18 @@ def _group_drafts(
     return groups
 
 
+_REPORT_CONTENT_RULES = (
+    "Write clear professional prose. The overview should connect the specific document purpose "
+    "to its principal evidence-supported conclusion, not describe the analysis process. "
+    "Do not repeat a finding as the overview. Each finding covers one independently checkable "
+    "topic with a short topic lead and colon. Prioritize distinct material topics; retain "
+    "thresholds, units, boundary operators, exceptions, and required procedures when relevant. "
+    "Each action gives a concrete next step grounded in the findings. "
+    "Do not invent owners, deadlines, priorities, formulas, or example numbers. "
+    "Omit unsupported overview/actions instead of filling headings with boilerplate. "
+)
+
+
 def _map_prompt(query: str, items: tuple) -> str:
     evidence = [
         {
@@ -611,7 +623,8 @@ def _map_prompt(query: str, items: tuple) -> str:
         "candidates, not final answers. Order a decisive overview, material findings, then "
         "evidence-grounded actions. Return at most 1 overview, 6 findings, and 4 actions; collectively "
         "reference every supplied Evidence ID, and keep every claim text concise (at most 160 "
-        "characters). Return no Markdown or extra keys.\n"
+        "characters). "
+        f"{_REPORT_CONTENT_RULES}Return no Markdown or extra keys.\n"
         f"EVIDENCE_DATA_START\n{data}\nEVIDENCE_DATA_END"
     )
 
@@ -638,7 +651,8 @@ def _reduce_prompt(query: str, drafts: tuple[_Draft, ...]) -> str:
         "do not mark anything verified. Order a decisive overview, material findings, then "
         "evidence-grounded actions. Return at most 1 overview, 6 findings, and 4 actions; collectively "
         "preserve every Evidence ID present in the drafts, and keep every claim text concise "
-        "(at most 160 characters). Return no Markdown or extra keys.\n"
+        "(at most 160 characters). "
+        f"{_REPORT_CONTENT_RULES}Return no Markdown or extra keys.\n"
         f"DRAFT_DATA_START\n{data}\nDRAFT_DATA_END"
     )
 
@@ -656,7 +670,8 @@ def _repair_prompt(raw: str) -> str:
         "external knowledge. Return exactly one JSON object with only key claims. Each claim "
         "must contain only role, text, and evidence_ids. Normalize equivalent summary or "
         "conclusion labels to overview, observations to finding, and recommendations to action. "
-        "Preserve claim meaning and supplied evidence IDs. Omit any item that cannot be safely "
+        "Preserve claim meaning and supplied evidence IDs. Do not add missing conclusions or actions. "
+        "Omit any item that cannot be safely "
         "represented. Return at most 1 overview, 6 findings, and 4 actions; keep every claim "
         "text concise (at most 160 characters). Return no Markdown or extra keys.\n"
         f"RESPONSE_DATA_START\n{data}\nRESPONSE_DATA_END"

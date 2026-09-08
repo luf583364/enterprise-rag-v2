@@ -124,10 +124,15 @@ standard handoff, `ClaimVerifierV2`, `VerifiedSnapshotBuilderV2`, and
 `AnalysisOutputAdapterV1` are reused. The attachment semantic strategy presents
 every governed chunk to a bounded map call, hierarchically reduces only
 unverified drafts, and emits conclusion, finding, and action candidates bound to
-original Evidence IDs. A separate semantic verifier independently checks factual
-findings against their referenced governed Evidence; conclusions and actions are
-accepted only through the existing premise-bound interpretation mode after all
-of their factual premises verify. Claims that do not fit the verification budget
+original Evidence IDs. A separate semantic verifier independently checks every
+finding, conclusion, and action against its referenced governed Evidence.
+The existing premise-bound interpretation mode first requires all factual
+premises to verify, then independently verifies the new candidate text; it is
+not an exemption for facts or numbers embedded in an interpretation. Premise
+support bounds the interpretation's Evidence IDs. Evidence-supported inferences
+and recommendations need not be verbatim excerpts, but unsupported amounts,
+deadlines, obligations, and other new factual assertions are refused. All calls
+share the original verification deadline. Claims that do not fit that budget
 fail closed instead of reducing verdict labels without source text.
 
 Every Evidence item also receives a deterministic, bounded exact-excerpt
@@ -135,10 +140,22 @@ coverage sentinel. These internal facts keep the verified Snapshot closed over
 the complete admitted bundle without copying full chunks into the Analysis
 output budget. Delivery positively recognizes the semantic verifier reason,
 hides exact coverage sentinels, and presents verified semantic claims in the
-fixed reading order `Conclusion -> File overview -> Core findings -> Recommended
-actions`. Delivery suppresses non-material internal audit states (unknown
-business as-of for static uploads and rejected candidate drafts) while retaining
-material source, coverage, and evidence limitations. It publishes citations only
+reading order `Conclusion -> Core findings -> Recommended actions`, omitting
+sections without verified claims. The existing `overview` proposal role remains
+a conclusion/inference; it does not also supply an independent file-description
+claim. Delivery must not replace missing interpretations with the first
+hash-sorted fact, or manufacture a file overview from filenames and boilerplate.
+An existing summary plan labelled `File overview` remains readable, but projects
+only its bound verified claim text. This presentation correction is documented in
+`docs/decisions/2026-09-05-attachment-document-reading.md`; no DTO or SSE field
+changes. Delivery suppresses only non-material unknown business as-of for static
+uploads. Rejected candidates remain visible. A provider error, malformed/empty
+verdict, or exhausted verification budget additionally carries
+`ANALYSIS_SEMANTIC_VERIFICATION_INCOMPLETE`, separate from an evidence-supported
+negative judgment. Content/source/verification loss yields a partial AnswerView
+with visible limitations; missing freshness metadata alone does not mark a
+complete answer partial. Old premise-only verification markers cannot authorize
+a new Delivery plan. Delivery publishes citations only
 for presented claims while still checking the complete Snapshot-to-catalog closure.
 Unknown attachment verification profiles are refused. `AttachmentFullTextVerifiedAnalysisV1` continues to close the Analysis
 input, candidate, verification, Snapshot, output, and attachment refs without

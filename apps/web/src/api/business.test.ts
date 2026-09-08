@@ -5,6 +5,44 @@ import { freezeAnalysisReport, requestAnalysisDetails, runBusinessTurn } from ".
 type FetchMock = Mock<[input: RequestInfo | URL, init?: RequestInit], Promise<Response>>;
 
 describe("unified dialogue api", () => {
+  it("marks EOF without done as interrupted while preserving received text", async () => {
+    vi.stubGlobal("fetch", mockFetch(() => sseResponse([
+      event("start", start("interrupted-1")),
+      event("answer_delta", { type: "answer_delta", content: "partial answer" }),
+    ])));
+    const response = await runBusinessTurn(turn("question"));
+    expect(response.status).toBe("failed");
+    expect(response.text).toContain("partial answer");
+    expect(response.text).toContain("中断");
+    expect(response.diagnostics.error_code).toBe("stream_incomplete");
+    expect(response.diagnostics.request_id).toBe("interrupted-1");
+  });
+
+  it("preserves partial text and request identity when the network reader fails", async () => {
+    let reads = 0;
+    const body = new ReadableStream<Uint8Array>({ pull(controller) {
+      if (reads++ === 0) controller.enqueue(new TextEncoder().encode([
+        event("start", start("broken-network")),
+        event("answer_delta", { type: "answer_delta", content: "network partial" }), "",
+      ].join("\n\n")));
+      else controller.error(new TypeError("connection lost"));
+    } });
+    vi.stubGlobal("fetch", mockFetch(() => new Response(body, { headers: { "Content-Type": "text/event-stream" } })));
+    const response = await runBusinessTurn(turn("question"));
+    expect(response.status).toBe("failed");
+    expect(response.text).toContain("network partial");
+    expect(response.diagnostics).toMatchObject({ request_id: "broken-network", error_code: "stream_incomplete" });
+  });
+
+  it("forwards clarification continuation to the existing chat ingress", async () => {
+    const fetchMock = mockFetch(() => sseResponse([
+      event("start", start("resume-1")), event("done", { type: "done", request_id: "resume-1", latency_ms: 1 }),
+    ]));
+    vi.stubGlobal("fetch", fetchMock);
+    await runBusinessTurn({ ...turn("2025"), clarificationResume: { pending_route_state_id: "pending-1", resume_token: "a".repeat(32) } });
+    expect(JSON.parse(String(fetchMock.mock.calls[0][1]?.body)).clarification_resume).toEqual({ pending_route_state_id: "pending-1", resume_token: "a".repeat(32) });
+  });
+
   afterEach(() => {
     vi.unstubAllGlobals();
   });

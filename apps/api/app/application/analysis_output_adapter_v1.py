@@ -15,6 +15,15 @@ from app.domain.agent_run.claims import VerifiedAnalysisSnapshotV2
 from app.domain.agent_run.execution_result import ArtifactRef
 from app.domain.query_routing.hashing import canonical_sha256
 
+_LIMITATION_MESSAGES = {
+    "KNOWLEDGE_SOURCE_UNAVAILABLE": "知识源暂时不可用，暂时无法生成可靠回答。",
+    "KNOWLEDGE_SOURCES_PARTIALLY_UNAVAILABLE": "部分知识源暂时不可用，回答基于当前可用资料。",
+    "ANALYSIS_SEMANTIC_VERIFICATION_INCOMPLETE": (
+        "部分内容未能在本次服务或预算范围内完成核验，当前仅交付已核验的内容。"
+    ),
+    "ANALYSIS_CANDIDATE_CLAIMS_REJECTED": "已移除缺少证据支持或不满足证据约束的候选内容。",
+}
+
 
 class AnalysisOutputAdapterV1:
     """Close Analysis output without querying Evidence, tools, or persistence."""
@@ -83,8 +92,8 @@ class AnalysisOutputAdapterV1:
                         "text": text,
                     },
                 ),
-                code="ANALYSIS_LIMITATION_LEGACY_TEXT",
-                message=text,
+                code=(text if text in _LIMITATION_MESSAGES else "ANALYSIS_LIMITATION_LEGACY_TEXT"),
+                message=_LIMITATION_MESSAGES.get(text, text),
                 severity="warning",
             )
             for text in snapshot.limitations

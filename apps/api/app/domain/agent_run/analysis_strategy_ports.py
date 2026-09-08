@@ -27,6 +27,13 @@ class AnalysisStrategyPort(Protocol):
 
 @runtime_checkable
 class SemanticEntailmentVerifierPort(Protocol):
+    """Independently check candidate text, including premise-bound interpretations.
+
+    Verified premises establish eligibility, not textual support. Every new
+    assertion and material number must still be supported by the bound Evidence.
+    Provider errors must never be returned as a successful support decision.
+    """
+
     verifier_id: str
     verifier_version: str
 

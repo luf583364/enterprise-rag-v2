@@ -199,9 +199,14 @@ describe("chat D5 delivery view", () => {
       status: "complete",
     });
 
-    expect(html).toContain('class="answer-view"');
-    expect(html).toContain("已验证交付");
+    const reportClasses = html
+      .match(/<section class="([^"]+)" aria-label="附件分析报告"/)?.[1]
+      .split(" ");
+    expect(reportClasses).toEqual(expect.arrayContaining(["answer-view", "is-document"]));
+    expect(html).not.toContain("已验证交付");
     expect(html).toContain("这是由同一 AnswerViewModel 恢复的内容。");
+    expect(html).not.toContain("考勤制度的关键要求已经整理。");
+    expect(html).not.toContain("未审批请假视为旷工。");
     expect(html).not.toContain('class="safe-markdown"');
   });
 });

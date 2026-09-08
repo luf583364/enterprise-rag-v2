@@ -43,6 +43,7 @@ import type {
 import { formatAdminFileUploadTime, formatAdminKbCreatedTime } from "@/utils/adminFileFormat";
 import { mapWithConcurrency } from "@/utils/boundedBatch";
 import { normalizedProfileTerms } from "@/utils/profileTerms";
+import { UPLOAD_FILE_ACCEPT, validateUploadFile } from "@/utils/uploadFileValidation";
 import {
   KNOWLEDGE_TABLE_PAGE_SIZE,
   clampPage,
@@ -185,6 +186,11 @@ const releaseManagementEnabled = computed(
   () => publishReadiness.value !== null && documentCatalog.value !== null,
 );
 const uploadQueue = computed(() => itemsForKnowledgeBase(uploadItems.value, store.selectedKbId));
+const retryableUploadItems = computed(() =>
+  uploadQueue.value.filter(
+    (item) => item.status === "failed" && validateUploadFile(item.file) === null,
+  ),
+);
 const uploading = computed(() =>
   uploadQueue.value.some((item) => item.status === "queued" || item.status === "uploading"),
 );
@@ -837,17 +843,20 @@ async function startUploadBatch(files: File[]): Promise<void> {
   }
   const company = docCompany.value.trim();
   const kbId = store.selectedKbId;
-  const items = files.map<UploadQueueItem>((file) => ({
-    id: `upload-${Date.now()}-${(uploadSequence += 1)}`,
-    kbId,
-    file,
-    company,
-    status: "queued",
-    jobId: null,
-    error: null,
-  }));
+  const items = files.map<UploadQueueItem>((file) => {
+    const error = validateUploadFile(file);
+    return {
+      id: `upload-${Date.now()}-${(uploadSequence += 1)}`,
+      kbId,
+      file,
+      company,
+      status: error ? "failed" : "queued",
+      jobId: null,
+      error,
+    };
+  });
   uploadItems.value = [...uploadItems.value.filter((item) => item.kbId !== kbId), ...items];
-  await submitUploadItems(items);
+  await submitUploadItems(items.filter((item) => item.status === "queued"));
   if (docCompany.value.trim() === company) docCompany.value = "";
 }
 
@@ -892,7 +901,7 @@ async function submitUploadItems(items: UploadQueueItem[]): Promise<void> {
 
 async function retryFailedUploads(): Promise<void> {
   if (uploading.value) return;
-  const failedItems = uploadQueue.value.filter((item) => item.status === "failed");
+  const failedItems = [...retryableUploadItems.value];
   for (const item of failedItems) patchUploadItem(item.id, { status: "queued", error: null });
   await submitUploadItems(failedItems);
 }
@@ -1444,7 +1453,7 @@ function sleep(ms: number): Promise<void> {
           class="file-input"
           type="file"
           multiple
-          accept=".txt,.md,.pdf,.docx,.xlsx,.png,.jpg,.jpeg"
+          :accept="UPLOAD_FILE_ACCEPT"
           :disabled="!store.selectedKbId || uploading"
           @change="onFileSelected"
         >
@@ -1473,7 +1482,7 @@ function sleep(ms: number): Promise<void> {
             </div>
             <div class="queue-actions">
               <button
-                v-if="uploadStats.failed && !uploading"
+                v-if="retryableUploadItems.length && !uploading"
                 type="button"
                 @click="retryFailedUploads"
               >

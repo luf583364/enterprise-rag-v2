@@ -1,5 +1,5 @@
 import { defineStore } from "pinia";
-import { computed, ref } from "vue";
+import { computed, ref, watch } from "vue";
 import { streamChat } from "@/api/chat";
 import { SessionsApiError, sessionsApi } from "@/api/sessions";
 import { useAuthStore } from "@/stores/auth";
@@ -69,7 +69,8 @@ export const useChatStore = defineStore("chat", () => {
   const messages = computed(() => currentMessages());
   const trace = ref<TraceState>(emptyTrace(DEFAULT_SESSION_ID));
   const isStreaming = ref(false);
-  const inputLocked = computed(() => isStreaming.value);
+  const submissionPreparing = ref(false);
+  const inputLocked = computed(() => isStreaming.value || submissionPreparing.value);
   const pendingClarificationsBySession = ref<Record<string, ClarificationResume | undefined>>({});
 
   let activeAssistantId: string | null = null;
@@ -78,10 +79,19 @@ export const useChatStore = defineStore("chat", () => {
   let activeClientMessageWritesAllowed = true;
   const hydratedSessions = new Set<string>();
 
+  watch(() => auth.identityRevision, () => {
+    abortStream();
+    sessionId.value = DEFAULT_SESSION_ID;
+    messagesBySession.value = { [DEFAULT_SESSION_ID]: [] };
+    trace.value = emptyTrace(DEFAULT_SESSION_ID);
+    pendingClarificationsBySession.value = {};
+    hydratedSessions.clear();
+  }, { flush: "sync" });
+
   function selectSession(targetSessionId: string): boolean {
     ensureSession(targetSessionId);
-    if (isStreaming.value && targetSessionId !== activeStreamSessionId) {
-      return false;
+    if (inputLocked.value) {
+      return targetSessionId === (activeStreamSessionId ?? sessionId.value);
     }
     sessionId.value = targetSessionId;
     trace.value = emptyTrace(targetSessionId);
@@ -93,6 +103,7 @@ export const useChatStore = defineStore("chat", () => {
   /** Best-effort load of server-persisted history (P1-2) — only fills in when
    * this session has no local messages yet, never clobbers in-flight state. */
   async function hydrateMessages(targetSessionId: string): Promise<void> {
+    const revision = auth.identityRevision;
     if (hydratedSessions.has(targetSessionId)) {
       return;
     }
@@ -102,6 +113,8 @@ export const useChatStore = defineStore("chat", () => {
     }
     try {
       const remote = await sessionsApi.listMessages(targetSessionId, auth.normalizedApiKey);
+      if (revision !== auth.identityRevision) return;
+      if (!messagesBySession.value[targetSessionId]) return;
       if (remote.length > 0 && (messagesBySession.value[targetSessionId]?.length ?? 0) === 0) {
         messagesBySession.value[targetSessionId] = remote.map(toChatMessage);
       }
@@ -200,21 +213,27 @@ export const useChatStore = defineStore("chat", () => {
 
   async function sendMessage(content: string): Promise<void> {
     const message = content.trim();
-    if (!message || isStreaming.value) {
+    if (!message || inputLocked.value) {
       return;
     }
 
-    abortController = new AbortController();
+    submissionPreparing.value = true;
+    const revision = auth.identityRevision;
+    const controller = new AbortController();
+    abortController = controller;
+    const isCurrent = () => revision === auth.identityRevision && abortController === controller;
     const targetSessionId = sessionId.value;
+    activeStreamSessionId = targetSessionId;
     const priorHistory = completedChatHistory(currentMessages());
-    const capability = await resolveMemoryCapability(targetSessionId);
-    const correlationId = `turn-${crypto.randomUUID()}`;
-    const assistantMessageId = beginTurn(targetSessionId, message, {
-      persist: capability.client_message_writes_allowed,
-      userMessageId: `user-${correlationId}`,
-    });
 
     try {
+      const capability = await resolveMemoryCapability(targetSessionId, isCurrent);
+      if (!isCurrent()) return;
+      const correlationId = `turn-${crypto.randomUUID()}`;
+      const assistantMessageId = beginTurn(targetSessionId, message, {
+        persist: capability.client_message_writes_allowed,
+        userMessageId: `user-${correlationId}`,
+      });
       await streamChat(
         {
           message,
@@ -228,22 +247,28 @@ export const useChatStore = defineStore("chat", () => {
         },
         {
           apiKey: auth.normalizedApiKey,
-          signal: abortController.signal,
-          onEvent: applyEvent,
+          signal: controller.signal,
+          onEvent: (event) => { if (isCurrent()) applyEvent(event); },
         },
       );
+      if (!isCurrent()) return;
       if (capability.client_message_writes_allowed) {
         await persistCompletedAssistant(targetSessionId, assistantMessageId);
       }
     } catch (error) {
-      applyClientError(error);
+      if (isCurrent()) applyClientError(error);
     } finally {
-      abortController = null;
+      if (isCurrent()) {
+        abortController = null;
+        submissionPreparing.value = false;
+      }
     }
   }
 
   function abortStream(): void {
     abortController?.abort();
+    abortController = null;
+    submissionPreparing.value = false;
     const assistant = activeAssistant();
     if (assistant && assistant.status === "streaming") {
       assistant.status = "error";
@@ -344,13 +369,13 @@ export const useChatStore = defineStore("chat", () => {
   }
 
   function deleteSessionData(targetSessionId: string, nextSessionId: string): void {
+    if (activeStreamSessionId === targetSessionId) abortStream();
+    hydratedSessions.delete(targetSessionId);
     delete messagesBySession.value[targetSessionId];
     delete pendingClarificationsBySession.value[targetSessionId];
     sessionId.value = nextSessionId;
     ensureSession(nextSessionId);
-    trace.value = emptyTrace(nextSessionId);
-    activeAssistantId = null;
-    activeStreamSessionId = null;
+    if (!inputLocked.value) trace.value = emptyTrace(nextSessionId);
   }
 
   function applyClientError(error: unknown): void {
@@ -404,10 +429,12 @@ export const useChatStore = defineStore("chat", () => {
 
   async function resolveMemoryCapability(
     targetSessionId: string,
+    isCurrent: () => boolean,
   ): Promise<SessionMemoryCapabilityDTO> {
     try {
       return await sessionsApi.memoryCapability(targetSessionId, auth.normalizedApiKey);
     } catch (error) {
+      if (!isCurrent()) throw error;
       if (error instanceof SessionsApiError && error.status === 404) {
         try {
           await sessionsApi.create(
@@ -415,10 +442,12 @@ export const useChatStore = defineStore("chat", () => {
             auth.normalizedApiKey,
           );
         } catch (createError) {
+          if (!isCurrent()) throw createError;
           if (!(createError instanceof SessionsApiError) || createError.status !== 409) {
             return disabledMemoryCapability(targetSessionId);
           }
         }
+        if (!isCurrent()) throw new DOMException("身份已变化。", "AbortError");
         try {
           return await sessionsApi.memoryCapability(targetSessionId, auth.normalizedApiKey);
         } catch {

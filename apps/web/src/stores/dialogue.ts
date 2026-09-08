@@ -1,11 +1,11 @@
 import { defineStore } from "pinia";
-import { computed, ref } from "vue";
+import { computed, ref, watch } from "vue";
 import { runBusinessTurn } from "@/api/business";
 import { SessionsApiError, sessionsApi } from "@/api/sessions";
 import { useAuthStore } from "@/stores/auth";
 import { useSessionsStore } from "@/stores/sessions";
 import type { ChatMessage, TraceState } from "@/stores/chat";
-import type { ChatEvent, CitationItem } from "@/types/events";
+import type { ChatEvent, CitationItem, ClarificationResume } from "@/types/events";
 import type {
   MessageDTO,
   MessageStructuredResultDTO,
@@ -38,12 +38,14 @@ export const useDialogueStore = defineStore("dialogue", () => {
   const historyLoadErrorsBySession = ref<Record<string, string | undefined>>({});
   const submissionErrorsBySession = ref<Record<string, string | undefined>>({});
   const isStreaming = ref(false);
+  const submissionPreparing = ref(false);
+  const pendingClarificationsBySession = ref<Record<string, ClarificationResume | undefined>>({});
   const tracesBySession = ref<Record<string, TraceState>>({
     [DEFAULT_DIALOGUE_SESSION_ID]: emptyTrace(DEFAULT_DIALOGUE_SESSION_ID),
   });
   const unreadSessionIds = ref<string[]>([]);
   const trace = computed(() => traceForSession(sessionId.value));
-  const inputLocked = computed(() => isStreaming.value);
+  const inputLocked = computed(() => isStreaming.value || submissionPreparing.value);
   const messages = computed(() => currentMessages());
   const historyLoadError = computed(() => historyLoadErrorsBySession.value[sessionId.value] ?? null);
   const submissionError = computed(() => submissionErrorsBySession.value[sessionId.value] ?? null);
@@ -58,8 +60,20 @@ export const useDialogueStore = defineStore("dialogue", () => {
   let abortController: AbortController | null = null;
   let answerStarted = false;
   let activeClientMessageWritesAllowed = true;
-  let submissionPreparing = false;
   const hydratedSessions = new Set<string>();
+
+  watch(() => auth.identityRevision, () => {
+    abortStream();
+    sessionId.value = DEFAULT_DIALOGUE_SESSION_ID;
+    routingPreference.value = "auto";
+    messagesBySession.value = { [DEFAULT_DIALOGUE_SESSION_ID]: [] };
+    tracesBySession.value = { [DEFAULT_DIALOGUE_SESSION_ID]: emptyTrace(DEFAULT_DIALOGUE_SESSION_ID) };
+    historyLoadErrorsBySession.value = {};
+    submissionErrorsBySession.value = {};
+    pendingClarificationsBySession.value = {};
+    unreadSessionIds.value = [];
+    hydratedSessions.clear();
+  }, { flush: "sync" });
 
   function selectSession(targetSessionId: string): boolean {
     ensureSession(targetSessionId);
@@ -73,6 +87,7 @@ export const useDialogueStore = defineStore("dialogue", () => {
   /** Best-effort load of server-persisted history (P1-2) — only fills in when
    * this session has no local messages yet, never clobbers in-flight state. */
   async function hydrateMessages(targetSessionId: string): Promise<void> {
+    const revision = auth.identityRevision;
     if (hydratedSessions.has(targetSessionId)) {
       return;
     }
@@ -82,16 +97,21 @@ export const useDialogueStore = defineStore("dialogue", () => {
     }
     try {
       if (!(await sessions.ensurePersistedSession(targetSessionId))) {
+        if (revision !== auth.identityRevision) return;
         hydratedSessions.delete(targetSessionId);
         historyLoadErrorsBySession.value[targetSessionId] = "会话未能同步到服务端，请恢复服务后重试。";
         return;
       }
+      if (revision !== auth.identityRevision) return;
       const remote = await sessionsApi.listMessages(targetSessionId, auth.normalizedApiKey);
+      if (revision !== auth.identityRevision) return;
+      if (!messagesBySession.value[targetSessionId]) return;
       if (remote.length > 0 && (messagesBySession.value[targetSessionId]?.length ?? 0) === 0) {
         messagesBySession.value[targetSessionId] = remote.map(toChatMessage);
       }
       delete historyLoadErrorsBySession.value[targetSessionId];
     } catch {
+      if (revision !== auth.identityRevision) return;
       hydratedSessions.delete(targetSessionId);
       historyLoadErrorsBySession.value[targetSessionId] =
         "该会话历史暂时无法加载，请检查服务后重试。";
@@ -116,8 +136,10 @@ export const useDialogueStore = defineStore("dialogue", () => {
       requestId?: string;
     },
   ): Promise<void> {
+    const revision = auth.identityRevision;
     try {
       if (!(await sessions.ensurePersistedSession(targetSessionId))) return;
+      if (revision !== auth.identityRevision) return;
       await sessionsApi.appendMessage(targetSessionId, {
         role: message.role,
         content: message.content,
@@ -132,26 +154,36 @@ export const useDialogueStore = defineStore("dialogue", () => {
 
   async function sendMessage(content: string, attachmentRefs: string[] = []): Promise<boolean> {
     const message = content.trim();
-    if (!message || isStreaming.value || submissionPreparing) return false;
+    if (!message || inputLocked.value) return false;
 
-    submissionPreparing = true;
-    abortController = new AbortController();
+    submissionPreparing.value = true;
+    const revision = auth.identityRevision;
+    const controller = new AbortController();
+    abortController = controller;
+    const isCurrent = () => revision === auth.identityRevision && abortController === controller;
     const targetSessionId = sessionId.value;
+    activeStreamSessionId = targetSessionId;
+    const preference = routingPreference.value;
+    const clarificationResume = pendingClarificationsBySession.value[targetSessionId];
     let capability: SessionMemoryCapabilityDTO;
     try {
       capability = auth.isAuthenticated
         ? await resolveMemoryCapability(targetSessionId)
         : disabledMemoryCapability(targetSessionId);
     } catch {
+      if (!isCurrent()) return false;
       submissionErrorsBySession.value[targetSessionId] = memoryPreparationErrorText();
       abortController = null;
-      submissionPreparing = false;
+      submissionPreparing.value = false;
+      releaseRejectedSubmission();
       return false;
     }
+    if (!isCurrent()) return false;
 
     delete submissionErrorsBySession.value[targetSessionId];
     const correlationId = `turn-${crypto.randomUUID()}`;
-    const current = currentMessages();
+    ensureSession(targetSessionId);
+    const current = messagesBySession.value[targetSessionId];
     tracesBySession.value[targetSessionId] = emptyTrace(targetSessionId);
     traceForSession(targetSessionId).startedAt = Date.now();
     markSessionRead(targetSessionId);
@@ -186,36 +218,46 @@ export const useDialogueStore = defineStore("dialogue", () => {
       traceSnapshot: cloneTrace(activeTrace()),
     });
 
-    try {
-      let result = await executeBusinessTurn({
+    const execute = () => runBusinessTurn(
+      {
         message,
-        targetSessionId,
-        current,
-        capability,
-        correlationId,
-        attachmentRefs,
-      });
+        sessionId: targetSessionId,
+        history: capability.client_history_required
+          ? completedChatHistory(current.slice(0, -2), MAX_ROUTING_HISTORY_TURNS) : [],
+        routingPreference: preference,
+        clientCorrelationId: capability.mode === "primary" ? correlationId : undefined,
+        expectedSessionRevision: capability.mode === "primary" ? capability.session_revision : undefined,
+        attachmentRefs: [...new Set(attachmentRefs.filter(Boolean))],
+        clarificationResume,
+      },
+      {
+        apiKey: auth.normalizedApiKey,
+        signal: controller.signal,
+        onStatus: (status) => { if (isCurrent()) updatePendingStatus(status); },
+        onAnswerDelta: (content) => { if (isCurrent()) receiveAnswerDelta(content); },
+        onChatEvent: (event) => { if (isCurrent()) applyChatEvent(event); },
+      },
+    );
+    try {
+      let result = await execute();
+      if (!isCurrent()) return false;
 
       const refreshedCapability = await refreshedPrimaryCapabilityForRetry(
         result,
         capability,
         targetSessionId,
       );
+      if (!isCurrent()) return false;
       if (refreshedCapability) {
         capability = refreshedCapability;
-        result = await executeBusinessTurn({
-          message,
-          targetSessionId,
-          current,
-          capability,
-          correlationId,
-          attachmentRefs,
-        });
+        result = await execute();
+        if (!isCurrent()) return false;
       }
 
       if (isRejectedPrimaryIngress(result, capability)) {
         discardProvisionalTurn(targetSessionId, userMessageId, activeAssistantId);
-        await refreshPrimaryTranscript(targetSessionId);
+        await refreshPrimaryTranscript(targetSessionId, isCurrent);
+        if (!isCurrent()) return false;
         submissionErrorsBySession.value[targetSessionId] = primaryIngressErrorText(
           result.diagnostics.error_code,
         );
@@ -229,49 +271,20 @@ export const useDialogueStore = defineStore("dialogue", () => {
         requestId: result.diagnostics.request_id || undefined,
         business: result,
         citations: result.citations ?? [],
-        traceSnapshot: cloneTrace(trace.value),
+        traceSnapshot: cloneTrace(activeTrace()),
       });
       sealAssistant(result.status === "failed" ? "error" : "complete");
       return true;
     } catch (error) {
+      if (!isCurrent()) return false;
       applyClientError(error);
       return true;
     } finally {
-      abortController = null;
-      submissionPreparing = false;
+      if (isCurrent()) {
+        abortController = null;
+        submissionPreparing.value = false;
+      }
     }
-  }
-
-  async function executeBusinessTurn(input: {
-    message: string;
-    targetSessionId: string;
-    current: ChatMessage[];
-    capability: SessionMemoryCapabilityDTO;
-    correlationId: string;
-    attachmentRefs: string[];
-  }): Promise<BusinessMessagePayload> {
-    return runBusinessTurn(
-      {
-        message: input.message,
-        sessionId: input.targetSessionId,
-        history: input.capability.client_history_required
-          ? completedChatHistory(input.current.slice(0, -2), MAX_ROUTING_HISTORY_TURNS)
-          : [],
-        routingPreference: routingPreference.value,
-        clientCorrelationId:
-          input.capability.mode === "primary" ? input.correlationId : undefined,
-        expectedSessionRevision:
-          input.capability.mode === "primary" ? input.capability.session_revision : undefined,
-        attachmentRefs: [...new Set(input.attachmentRefs.filter(Boolean))],
-      },
-      {
-        apiKey: auth.normalizedApiKey,
-        signal: abortController?.signal,
-        onStatus: updatePendingStatus,
-        onAnswerDelta: receiveAnswerDelta,
-        onChatEvent: applyChatEvent,
-      },
-    );
   }
 
   async function refreshedPrimaryCapabilityForRetry(
@@ -326,9 +339,10 @@ export const useDialogueStore = defineStore("dialogue", () => {
     ).filter((item) => item.id !== userMessageId && item.id !== assistantMessageId);
   }
 
-  async function refreshPrimaryTranscript(targetSessionId: string): Promise<void> {
+  async function refreshPrimaryTranscript(targetSessionId: string, isCurrent: () => boolean): Promise<void> {
     try {
       const remote = await sessionsApi.listMessages(targetSessionId, auth.normalizedApiKey);
+      if (!isCurrent()) return;
       messagesBySession.value[targetSessionId] = remote.map(toChatMessage);
       hydratedSessions.add(targetSessionId);
       delete historyLoadErrorsBySession.value[targetSessionId];
@@ -344,6 +358,24 @@ export const useDialogueStore = defineStore("dialogue", () => {
     activeAssistantId = null;
     activeStreamSessionId = null;
     activeClientMessageWritesAllowed = true;
+  }
+
+  function abortStream(): void {
+    const controller = abortController;
+    abortController = null;
+    controller?.abort();
+    submissionPreparing.value = false;
+    if (isStreaming.value) {
+      activeTrace().error = "请求已中断。";
+      const assistant = activeAssistant();
+      if (assistant) {
+        assistant.content = [assistant.content, "请求已中断，当前内容不完整。"].filter(Boolean).join("\n\n");
+        assistant.business = failedPayload(assistant.content);
+      }
+      sealAssistant("error");
+    } else {
+      releaseRejectedSubmission();
+    }
   }
 
   function primaryIngressErrorText(errorCode: string | null): string {
@@ -372,14 +404,17 @@ export const useDialogueStore = defineStore("dialogue", () => {
   }
 
   function deleteSessionData(targetSessionId: string, nextSessionId: string): void {
+    if (activeStreamSessionId === targetSessionId) abortStream();
+    delete pendingClarificationsBySession.value[targetSessionId];
+    hydratedSessions.delete(targetSessionId);
     delete messagesBySession.value[targetSessionId];
     delete tracesBySession.value[targetSessionId];
+    delete historyLoadErrorsBySession.value[targetSessionId];
+    delete submissionErrorsBySession.value[targetSessionId];
     markSessionRead(targetSessionId);
     sessionId.value = nextSessionId;
     ensureSession(nextSessionId);
     traceForSession(nextSessionId);
-    activeAssistantId = null;
-    activeStreamSessionId = null;
   }
 
   function currentMessages(): ChatMessage[] {
@@ -462,9 +497,11 @@ export const useDialogueStore = defineStore("dialogue", () => {
   async function resolveMemoryCapability(
     targetSessionId: string,
   ): Promise<SessionMemoryCapabilityDTO> {
+    const revision = auth.identityRevision;
     if (!(await sessions.ensurePersistedSession(targetSessionId))) {
       throw new Error("session_persistence_unavailable");
     }
+    if (revision !== auth.identityRevision) throw new DOMException("身份已变化。", "AbortError");
     try {
       return await sessionsApi.memoryCapability(targetSessionId, auth.normalizedApiKey);
     } catch (error) {
@@ -535,6 +572,14 @@ export const useDialogueStore = defineStore("dialogue", () => {
         break;
       case "route":
         runTrace.route = event;
+        if (event.clarification) {
+          pendingClarificationsBySession.value[activeStreamSessionId ?? sessionId.value] = {
+            pending_route_state_id: event.clarification.pending_route_state_id,
+            resume_token: event.clarification.resume_token,
+          };
+        } else {
+          delete pendingClarificationsBySession.value[activeStreamSessionId ?? sessionId.value];
+        }
         break;
       case "retrieval":
         runTrace.retrieval = event;
@@ -605,6 +650,7 @@ export const useDialogueStore = defineStore("dialogue", () => {
     retryHistoryLoad,
     clearSubmissionError,
     sendMessage,
+    abortStream,
     setRoutingPreference,
     deleteSessionData,
   };

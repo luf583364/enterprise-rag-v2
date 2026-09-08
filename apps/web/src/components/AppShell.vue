@@ -94,12 +94,14 @@ const primaryIcons: Record<PrimaryNavigationIcon, VueComponent> = {
 // unified dialogue pool at whichever session ends up active. Auth-only pages skip
 // this because the session API is workspace state and may be stubbed as 501.
 watch(
-  [isAuthRoute, () => auth.isAuthenticated],
-  ([authOnly, authenticated]) => {
-    if (authOnly || !authenticated) {
+  [isAuthRoute, () => auth.identityRevision],
+  ([authOnly]) => {
+    if (authOnly || !auth.isAuthenticated) {
       return;
     }
-    void sessionsStore.ensureHydrated().then(() => {
+    const identityRevision = auth.identityRevision;
+    void sessionsStore.ensureHydrated().then((hydrated) => {
+      if (!hydrated || identityRevision !== auth.identityRevision) return;
       if (!sessionsStore.isPersistedSession(sessionsStore.activeDialogueSessionId)) return;
       dialogueStore.selectSession(sessionsStore.activeDialogueSessionId);
     });

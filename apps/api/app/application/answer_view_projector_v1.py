@@ -1,4 +1,4 @@
-"""Pure DeliveryPlanV1 -> AnswerViewModelV1 projection."""
+"""Pure Delivery view projection and attachment compatibility text."""
 
 from __future__ import annotations
 
@@ -101,15 +101,7 @@ class DeterministicAnswerViewProjectorV1:
                 if not isinstance(options, SummaryOptionsV1):
                     raise ValueError("summary section options mismatch")
                 selected = _bound_claims(section.binding.claim_ids, claims)[: options.max_claims]
-                body = (
-                    _attachment_overview(
-                        section.binding.evidence_ids,
-                        catalog_by_evidence,
-                        plan.locale,
-                    )
-                    if section.label_key == "delivery.attachment_overview"
-                    else "\n".join(item.text for item in selected) or _empty_summary(plan.locale)
-                )
+                body = "\n".join(item.text for item in selected) or _empty_summary(plan.locale)
                 blocks.append(SummaryBlockV1(**common, body=body))
             elif section.kind == "key_findings":
                 options = section.options
@@ -302,6 +294,35 @@ class DeterministicAnswerViewProjectorV1:
             reason_codes=result.reason_codes,
             created_at=plan.created_at,
         )
+
+
+def attachment_compatibility_text(view: AnswerViewModelV1) -> str:
+    """Project an attachment Delivery view into continuous-reading Markdown."""
+
+    sections: list[str] = []
+    for block in view.blocks:
+        if block.kind == "summary":
+            body = block.body.strip()
+            title = (block.headline or "").strip() or (block.label or "").strip() or "结论"
+            sections.append(f"## {title}\n\n{body}" if body else f"## {title}")
+        elif block.kind == "key_findings":
+            title = (block.label or "").strip() or "核心发现"
+            lines = []
+            for index, item in enumerate(block.items, start=1):
+                if not item.text.strip():
+                    continue
+                marker = f"{index}." if title == "行动建议" else "-"
+                lines.append(f"{marker} {item.text.strip()}")
+            items = "\n".join(lines)
+            sections.append(f"## {title}\n\n{items}" if items else f"## {title}")
+        elif block.kind == "limitations":
+            items = "\n".join(
+                f"- {item.message.strip()}" for item in block.items if item.message.strip()
+            )
+            sections.append(f"## 限制说明\n\n{items}" if items else "## 限制说明")
+        elif block.kind == "refusal":
+            sections.append(f"## {block.title.strip()}\n\n{block.message.strip()}")
+    return "\n\n".join(section for section in sections if section.strip()).strip()
 
 
 def _validate_projection_inputs(
@@ -583,29 +604,6 @@ def _label(key: str, locale: str) -> str:
     if translated is None:
         return key
     return translated[0] if locale.lower().startswith("zh") else translated[1]
-
-
-def _attachment_overview(evidence_ids, catalog_by_evidence, locale: str) -> str:
-    names = tuple(
-        dict.fromkeys(
-            item.file_name or item.file_id or "uploaded attachment"
-            for evidence_id in evidence_ids
-            if (item := catalog_by_evidence[evidence_id]) is not None
-        )
-    )
-    if locale.lower().startswith("zh"):
-        named = "、".join(f"《{name}》" for name in names[:3]) or "已上传附件"
-        suffix = f"等 {len(names)} 份附件" if len(names) > 3 else ""
-        return (
-            f"本次分析基于附件{named}{suffix}，围绕用户提出的任务整理结论、核心发现与"
-            "行动建议；所有内容均绑定到可定位的附件证据。"
-        )
-    named = ", ".join(names[:3]) or "the uploaded attachment"
-    suffix = f" and {len(names) - 3} more" if len(names) > 3 else ""
-    return (
-        f"This analysis is based on {named}{suffix} and organizes the verified conclusion, "
-        "core findings, and recommended actions requested by the user."
-    )
 
 
 def _empty_summary(locale: str) -> str:

@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 from fastapi import APIRouter
+from fastapi.responses import JSONResponse
 
 from app import __version__
+from app.application.container import get_container
 
 router = APIRouter(tags=["health"])
 
@@ -17,10 +19,23 @@ async def healthz() -> dict:
 
 
 @router.get("/readyz")
-async def readyz() -> dict:
-    """Readiness: dependencies are reachable. P0 stub — wired to DB/vector/LLM in later phases."""
-    return {
-        "status": "ready",
-        "version": __version__,
-        "checks": {"config": True},
-    }
+def readyz() -> JSONResponse:
+    """Check shared runtime construction; external tools have independent health.
+
+    Run in the worker pool, like the request dependencies this check exercises.
+    Never expose initialization exceptions or configuration on the public route.
+    """
+    try:
+        get_container()
+    except Exception:
+        runtime_ready = False
+    else:
+        runtime_ready = True
+    return JSONResponse(
+        status_code=200 if runtime_ready else 503,
+        content={
+            "status": "ready" if runtime_ready else "not_ready",
+            "version": __version__,
+            "checks": {"config": True, "runtime": runtime_ready},
+        },
+    )

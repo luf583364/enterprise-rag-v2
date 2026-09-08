@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import re
 import threading
 from contextlib import contextmanager
@@ -33,6 +34,7 @@ _FORBIDDEN_SQL_RE = re.compile(
 )
 _SAFE_FIELD_RE = re.compile(r"^[A-Za-z][A-Za-z0-9_$#]*$")
 _FETCH_BATCH_SIZE = 100
+logger = logging.getLogger(__name__)
 _ORACLE_NETWORK_ERROR_MARKERS = (
     "ORA-12170",
     "ORA-12514",
@@ -142,18 +144,34 @@ class OracleSqlExecutor:
             )
         self._config = config
         self._catalog = catalog
-        _init_oracle_client(config.oracle_client_lib_dir)
-        self._engine = engine or create_engine(
-            "oracle+oracledb://",
-            pool_size=max(1, config.pool_size),
-            pool_pre_ping=True,
-            connect_args={
-                "user": config.user,
-                "password": config.password,
-                "dsn": _resolve_dsn(config),
-                "tcp_connect_timeout": config.connect_timeout,
-            },
-        )
+        # Driver availability belongs to this execution capability. Constructing
+        # the shared Container must not require a working Oracle installation.
+        self._engine = engine
+        self._engine_lock = threading.Lock()
+
+    def _get_engine(self) -> Engine:
+        with self._engine_lock:
+            if self._engine is None:
+                config = self._config
+                try:
+                    _init_oracle_client(config.oracle_client_lib_dir)
+                    self._engine = create_engine(
+                        "oracle+oracledb://",
+                        pool_size=max(1, config.pool_size),
+                        pool_pre_ping=True,
+                        connect_args={
+                            "user": config.user,
+                            "password": config.password,
+                            "dsn": _resolve_dsn(config),
+                            "tcp_connect_timeout": config.connect_timeout,
+                        },
+                    )
+                except Exception as exc:
+                    logger.error("Oracle executor initialization failed (%s)", type(exc).__name__)
+                    raise SqlExecutionError(
+                        "oracle_execution_failed", "Oracle client initialization failed"
+                    ) from exc
+            return self._engine
 
     def execute(
         self,
@@ -177,7 +195,7 @@ class OracleSqlExecutor:
             raise SqlExecutionError("oracle_cancelled", "Oracle query was cancelled")
         unregister_cancel: Callable[[], None] | None = None
         try:
-            with self._engine.connect() as connection:
+            with self._get_engine().connect() as connection:
                 driver_connection = _driver_connection(connection)
                 _set_call_timeout_ms(driver_connection, query.timeout_ms)
                 if cancellation_token is not None:
@@ -214,7 +232,7 @@ class OracleSqlExecutor:
         """Probe Oracle without exposing driver or connection details."""
 
         try:
-            with self._engine.connect() as connection:
+            with self._get_engine().connect() as connection:
                 driver_connection = _driver_connection(connection)
                 _set_call_timeout_ms(driver_connection, self._config.connect_timeout * 1000)
                 result = connection.exec_driver_sql("SELECT 1 FROM DUAL")
@@ -226,7 +244,7 @@ class OracleSqlExecutor:
     def readonly_metadata_connection(self):
         """Yield the bounded driver connection used by LF schema preflight."""
 
-        with self._engine.connect() as connection:
+        with self._get_engine().connect() as connection:
             driver_connection = _driver_connection(connection)
             _set_call_timeout_ms(driver_connection, self._config.connect_timeout * 1000)
             connection.exec_driver_sql("SET TRANSACTION READ ONLY")
@@ -293,16 +311,20 @@ def _safe_oracle_error_message(code: str) -> str:
 
 
 _ORACLE_CLIENT_INITIALIZED = False
+_ORACLE_CLIENT_LOCK = threading.Lock()
 
 
 def _init_oracle_client(lib_dir: str) -> None:
     global _ORACLE_CLIENT_INITIALIZED
-    if _ORACLE_CLIENT_INITIALIZED or not lib_dir:
+    if not lib_dir:
         return
     import oracledb
 
-    oracledb.init_oracle_client(lib_dir=str(Path(lib_dir)))
-    _ORACLE_CLIENT_INITIALIZED = True
+    # Multiple slots share one native client, including concurrent first calls.
+    with _ORACLE_CLIENT_LOCK:
+        if not _ORACLE_CLIENT_INITIALIZED:
+            oracledb.init_oracle_client(lib_dir=str(Path(lib_dir)))
+            _ORACLE_CLIENT_INITIALIZED = True
 
 
 def _to_oracle_binds(sql: str, params: tuple[str, ...]) -> tuple[str, dict[str, str]]:

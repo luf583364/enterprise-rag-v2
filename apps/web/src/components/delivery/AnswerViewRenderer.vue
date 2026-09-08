@@ -41,6 +41,15 @@ const emit = defineEmits<{ action: [action: DeliveryActionV1] }>();
 const orderedBlocks = computed(() =>
   [...(props.viewModel?.blocks ?? [])].sort((left, right) => left.order - right.order),
 );
+const isAttachmentDocument = computed(
+  () =>
+    props.viewModel?.schema_version === "answer-view-model.v1" &&
+    props.viewModel.citations.length > 0 &&
+    props.viewModel.citations.every((citation) => citation.source_type === "temporary_attachment"),
+);
+const showStatus = computed(
+  () => !isAttachmentDocument.value || props.viewModel?.status !== "ready",
+);
 const statusLabel = computed(() => {
   if (props.viewModel?.status === "partial") return "部分交付";
   if (props.viewModel?.status === "refused") return "已拒绝";
@@ -66,6 +75,13 @@ function renderableBlockKind(block: AnswerBlockV1 | AnswerBlockV2): unknown {
     return "unsupported_v2_chart";
   }
   return kind;
+}
+
+function documentBlockProps(block: AnswerBlockV1 | AnswerBlockV2): { documentMode?: true } {
+  return isAttachmentDocument.value &&
+    ["summary", "key_findings", "limitations", "refusal", "citations"].includes(block.kind)
+    ? { documentMode: true }
+    : {};
 }
 
 async function handleAction(action: DeliveryActionV1): Promise<void> {
@@ -142,7 +158,11 @@ async function waitForArtifact(
 </script>
 
 <template>
-  <section class="answer-view" aria-label="结构化交付结果">
+  <section
+    class="answer-view"
+    :class="{ 'is-document': isAttachmentDocument }"
+    :aria-label="isAttachmentDocument ? '附件分析报告' : '结构化交付结果'"
+  >
     <div v-if="state === 'loading'" class="renderer-state" role="status" aria-live="polite">
       <LoaderCircle class="spinner" :size="28" />
       <strong>正在整理交付视图</strong>
@@ -162,9 +182,9 @@ async function waitForArtifact(
     </div>
 
     <template v-else>
-      <header class="view-meta">
+      <header v-if="showStatus || dataAsOf" class="view-meta">
         <div>
-          <span :class="`status-${viewModel.status}`">{{ statusLabel }}</span>
+          <span v-if="showStatus" :class="`status-${viewModel.status}`">{{ statusLabel }}</span>
           <p v-if="dataAsOf">数据截止：{{ dataAsOf }}</p>
         </div>
       </header>
@@ -190,6 +210,7 @@ async function waitForArtifact(
           :block="block"
           :schema-version="viewModel.schema_version"
           :citations="viewModel.citations"
+          v-bind="documentBlockProps(block)"
           @action="handleAction($event)"
         />
       </div>
@@ -283,6 +304,12 @@ async function waitForArtifact(
   display: grid;
   min-width: 0;
   gap: 0;
+}
+
+.is-document .block-stack {
+  gap: var(--sp-6);
+  font-size: 15px;
+  line-height: 1.78;
 }
 
 .report-action-status {

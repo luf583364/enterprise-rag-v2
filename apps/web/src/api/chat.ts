@@ -58,18 +58,25 @@ export async function streamChat(
   const decoder = new TextDecoder();
   const reader = response.body.getReader();
 
-  while (true) {
-    const { done, value } = await reader.read();
-    if (done) {
-      for (const event of parser.finish()) {
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      // Deliver a final unterminated block before enforcing the mandatory done
+      // event, so an interrupted response retains the text already received.
+      const chunk = done ? `${decoder.decode()}\n\n` : decoder.decode(value, { stream: true });
+      for (const event of parser.feed(chunk)) {
         options.onEvent(event);
       }
-      return { status: response.status };
+      if (done) {
+        for (const event of parser.finish()) options.onEvent(event);
+        return { status: response.status };
+      }
     }
-    const chunk = decoder.decode(value, { stream: true });
-    for (const event of parser.feed(chunk)) {
-      options.onEvent(event);
-    }
+  } catch (error) {
+    await reader.cancel().catch(() => {});
+    throw error;
+  } finally {
+    reader.releaseLock();
   }
 }
 

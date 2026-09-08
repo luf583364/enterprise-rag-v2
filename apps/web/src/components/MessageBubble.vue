@@ -128,6 +128,14 @@ async function copyMessage(): Promise<void> {
       <span v-else-if="message.citations.length">{{ message.citations.length }} 条引用</span>
     </header>
 
+    <p
+      v-if="message.status === 'error' && (rendersAnswerView || usesBusinessRenderer)"
+      class="message__interruption"
+      role="alert"
+    >
+      本次回答未完成，当前展示内容可能不完整，请重试。
+    </p>
+
     <AnswerViewRenderer
       v-if="rendersAnswerView && message.answerView"
       :view-model="message.answerView"
@@ -208,6 +216,14 @@ async function copyMessage(): Promise<void> {
 </template>
 
 <style scoped>
+.message__interruption {
+  padding: 10px 12px;
+  border: 1px solid #dcaaa2;
+  border-radius: 8px;
+  color: #9b3328;
+  background: #fff2ee;
+}
+
 .message {
   max-width: min(88%, 960px);
   border: 1px solid rgba(31, 35, 32, 0.1);

@@ -15,6 +15,7 @@ from typing import Literal
 
 from app.application.agent_tools import ToolExecutionContext
 from app.application.analysis_directive_service import AnalysisDirectiveService
+from app.application.answer_view_projector_v1 import attachment_compatibility_text
 from app.application.attachment_primary_dispatcher import AttachmentPrimaryResultV1
 from app.application.attachment_targeted_analysis import AttachmentTargetedAnalysisCoordinator
 from app.application.attachment_targeted_delivery import AttachmentTargetedDeliveryCoordinator
@@ -236,7 +237,7 @@ class AttachmentTargetedPrimaryRuntime:
                     return AttachmentPrimaryResultV1(
                         outcome="refused",
                         view_model=refusal.answer_view,
-                        compatibility_text=_compatibility_text(refusal.answer_view),
+                        compatibility_text=attachment_compatibility_text(refusal.answer_view),
                         citations=(),
                         lineage_refs=tuple(
                             item
@@ -301,7 +302,7 @@ class AttachmentTargetedPrimaryRuntime:
                 retrieval_invoked=True,
             )
         view = delivered.answer_view
-        compatibility_text = _compatibility_text(view)
+        compatibility_text = attachment_compatibility_text(view)
         if not compatibility_text:
             raise AttachmentTargetedPrimaryError(
                 "ATTACHMENT_TARGETED_PRIMARY_EMPTY_DELIVERY",
@@ -601,33 +602,6 @@ def _bundle_ref(bundle: GovernedEvidenceBundle) -> ArtifactRef:
     return ArtifactRef(
         artifact_id=bundle.bundle_id, revision=bundle.revision, artifact_hash=bundle.bundle_hash
     )
-
-
-def _compatibility_text(view) -> str:
-    sections: list[str] = []
-    for block in view.blocks:
-        if block.kind == "summary":
-            body = block.body.strip()
-            title = block.headline.strip() or block.label.strip() or "结论"
-            sections.append(f"## {title}\n\n{body}" if body else f"## {title}")
-        elif block.kind == "key_findings":
-            title = block.label.strip() or "核心发现"
-            lines = []
-            for index, item in enumerate(block.items, start=1):
-                if not item.text.strip():
-                    continue
-                marker = f"{index}." if block.label.strip() == "行动建议" else "-"
-                lines.append(f"{marker} {item.text.strip()}")
-            items = "\n".join(lines)
-            sections.append(f"## {title}\n\n{items}" if items else f"## {title}")
-        elif block.kind == "limitations":
-            items = "\n".join(
-                f"- {item.message.strip()}" for item in block.items if item.message.strip()
-            )
-            sections.append(f"## 限制说明\n\n{items}" if items else "## 限制说明")
-        elif block.kind == "refusal":
-            sections.append(f"## {block.title.strip()}\n\n{block.message.strip()}")
-    return "\n\n".join(section for section in sections if section.strip()).strip()
 
 
 def _safe_reason_codes(exc: Exception) -> tuple[str, ...]:

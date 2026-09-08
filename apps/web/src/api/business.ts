@@ -1,8 +1,10 @@
 import { AnalyticsApiError, type AnalyticsRequestOptions } from "@/api/analytics";
 import { ChatApiError, streamChat } from "@/api/chat";
+import { SseContractError } from "@/utils/sseParser";
 import type {
   ChatEvent,
   ChatTurn,
+  ClarificationResume,
   CitationItem,
   ErrorEvent,
   ResourceSelectionTrace,
@@ -98,6 +100,7 @@ export interface BusinessTurnRequest {
   expectedSessionRevision?: number;
   /** Opaque, session-scoped references returned by the chat attachment API. */
   attachmentRefs?: string[];
+  clarificationResume?: ClarificationResume;
 }
 
 export interface BusinessTurnOptions {
@@ -147,6 +150,7 @@ async function runChatTurn(
         client_correlation_id: request.clientCorrelationId,
         expected_session_revision: request.expectedSessionRevision,
         attachment_refs: request.attachmentRefs ?? [],
+        clarification_resume: request.clarificationResume,
       },
       {
         apiKey: options.apiKey,
@@ -209,7 +213,15 @@ async function runChatTurn(
       citations,
     };
   } catch (error) {
-    return failurePayload(error, CHAT_ENDPOINT, startedAt);
+    const failed = failurePayload(error, CHAT_ENDPOINT, startedAt);
+    if (events.length || (error instanceof SseContractError && error.code === "stream_incomplete")) {
+      failed.text = [answerParts.join(""), "回答传输已中断，当前内容不完整，请重试。"].filter(Boolean).join("\n\n");
+      failed.diagnostics.request_id = requestId;
+      failed.diagnostics.error_code = error instanceof SseContractError ? error.code : "stream_incomplete";
+      failed.raw_response = { events };
+      failed.citations = citations;
+    }
+    return failed;
   }
 }
 

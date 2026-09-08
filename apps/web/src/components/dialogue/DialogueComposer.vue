@@ -6,9 +6,10 @@ import type {
   ChatAttachmentDraft,
   DialogueSubmitPayload,
 } from "@/types/chatAttachments";
+import { UPLOAD_FILE_ACCEPT } from "@/utils/uploadFileValidation";
 
 const ACCEPTED_FILE_TYPES =
-  ".png,.jpg,.jpeg,.pdf,.docx,.xlsx,.txt,.md,image/png,image/jpeg,application/pdf";
+  `${UPLOAD_FILE_ACCEPT},image/png,image/jpeg,application/pdf`;
 
 const props = withDefaults(
   defineProps<{

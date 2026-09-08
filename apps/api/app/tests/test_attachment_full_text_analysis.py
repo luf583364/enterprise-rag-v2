@@ -430,20 +430,16 @@ def test_real_semantic_components_preserve_full_bundle_closure() -> None:
         for claim in snapshot.verified_claims
         if claim.verification_reason_code == "ATTACHMENT_SEMANTIC_ENTAILMENT_VERIFIED"
     )
-    interpretation_claims = tuple(
-        claim
-        for claim in snapshot.verified_claims
-        if claim.verification_reason_code == "ANALYSIS_INTERPRETATION_PREMISES_VERIFIED"
-    )
     assert len(exact_claims) == 2
-    assert len(semantic_claims) == 2
-    assert len(interpretation_claims) == 1
+    assert len(semantic_claims) == 3
+    assert sum(claim.statement_kind == "inference" for claim in semantic_claims) == 1
     assert {reference.evidence_id for reference in snapshot.evidence_refs} == {
         first_id,
         second_id,
     }
     assert [item.operation for item in proposal_completion.requests] == ["proposal_map"]
     assert [item.operation for item in verification_completion.requests] == [
+        "verification_reduce",
         "verification_reduce",
         "verification_reduce",
     ]

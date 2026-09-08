@@ -1,6 +1,9 @@
 <script setup lang="ts">
 import { computed } from "vue";
 
+import SafeInlineText from "@/components/chat-home/SafeInlineText.vue";
+import { parseInlineMarkdown } from "@/utils/safeMarkdown";
+
 import type {
   AnswerBlockV1,
   KeyFindingsBlockV1,
@@ -9,7 +12,7 @@ import type {
   SummaryBlockV1,
 } from "@shared/answer-view-model";
 
-const props = defineProps<{ block: AnswerBlockV1 }>();
+const props = defineProps<{ block: AnswerBlockV1; documentMode?: boolean }>();
 
 const summary = computed(() =>
   props.block.kind === "summary" ? (props.block as SummaryBlockV1) : null,
@@ -67,11 +70,14 @@ function emphasisParts(text: string): { lead: string; body: string } {
 }
 
 const displayFindings = computed(() =>
-  (findings.value?.items ?? []).map((item, index) => ({
-    ...item,
-    index: index + 1,
-    ...emphasisParts(item.text),
-  })),
+  (findings.value?.items ?? []).map((item, index) => {
+    const parts = emphasisParts(item.text);
+    if (props.documentMode) {
+      if (parseInlineMarkdown(item.text).some((token) => token.type !== "text")) parts.lead = "";
+      parts.body = item.text.slice(parts.lead.length);
+    }
+    return { ...item, index: index + 1, ...parts };
+  }),
 );
 
 const displayLimitations = computed(() => {
@@ -98,31 +104,35 @@ const hasVisibleContent = computed(
     :class="{
       'is-limitation': limitations,
       'is-refusal': refusal,
+      'is-document': documentMode,
     }"
     :aria-labelledby="`${block.block_id}-title`"
   >
     <template v-if="summary">
-      <p class="eyebrow">结构化分析</p>
+      <p v-if="!documentMode" class="eyebrow">结构化分析</p>
       <h2 :id="`${block.block_id}-title`">{{ summary.headline || block.label || "摘要" }}</h2>
       <p class="summary-copy" :class="{ 'is-conclusion-copy': isConclusion }">
-        {{ summary.body }}
+        <SafeInlineText v-if="documentMode" :text="summary.body" />
+        <template v-else>{{ summary.body }}</template>
       </p>
     </template>
 
     <template v-else-if="findings">
       <header>
         <div>
-          <p class="eyebrow">分析要点</p>
+          <p v-if="!documentMode" class="eyebrow">分析要点</p>
           <h2 :id="`${block.block_id}-title`">{{ block.label || "已验证结论" }}</h2>
         </div>
-        <span>{{ displayFindings.length }} 项</span>
+        <span v-if="!documentMode">{{ displayFindings.length }} 项</span>
       </header>
       <ol class="finding-list" :class="{ 'is-action-list': isActionList }">
         <li v-for="item in displayFindings" :key="item.finding_id">
           <span class="item-index">{{ item.index }}.</span>
           <p>
-            <strong v-if="item.lead">{{ item.lead }}</strong>
-            {{ item.body }}
+            <strong v-if="item.lead" v-text="item.lead" /><SafeInlineText
+              v-if="documentMode"
+              :text="item.body"
+            /><template v-else> {{ item.body }}</template>
           </p>
         </li>
       </ol>
@@ -131,10 +141,10 @@ const hasVisibleContent = computed(
     <template v-else-if="limitations && displayLimitations.length">
       <header>
         <div>
-          <p class="eyebrow">证据限制</p>
+          <p v-if="!documentMode" class="eyebrow">证据限制</p>
           <h2 :id="`${block.block_id}-title`">{{ block.label || "阅读前请注意" }}</h2>
         </div>
-        <span>{{ displayLimitations.length }} 项</span>
+        <span v-if="!documentMode">{{ displayLimitations.length }} 项</span>
       </header>
       <ul class="limitation-list">
         <li
@@ -299,5 +309,69 @@ h2 {
 
 .suggestion-list li {
   line-height: 1.65;
+}
+
+.narrative-block.is-document {
+  margin: 0;
+  padding: 0;
+}
+
+.narrative-block.is-document:not(.is-limitation):not(.is-refusal) {
+  border-top: 0;
+}
+
+.is-document h2,
+.is-document header h2 {
+  margin: 0 0 var(--sp-3);
+  padding: 0 0 var(--sp-2) var(--sp-3);
+  font-size: 18px;
+  line-height: 1.5;
+}
+
+.is-document header > div {
+  min-width: 0;
+  width: 100%;
+}
+
+.is-document .summary-copy {
+  margin: 0;
+  font-size: inherit;
+  line-height: inherit;
+}
+
+.is-document .is-conclusion-copy {
+  font-weight: 400;
+}
+
+.is-document .finding-list,
+.is-document .limitation-list,
+.is-document .suggestion-list {
+  margin-top: 0;
+  gap: var(--sp-3);
+}
+
+.is-document .finding-list p,
+.is-document .limitation-list p,
+.is-document .suggestion-list li {
+  line-height: inherit;
+  white-space: pre-wrap;
+}
+
+.is-document :deep(strong) {
+  font-weight: 700;
+}
+
+.is-document :deep(code) {
+  border-radius: var(--r-sm);
+  background: var(--c-surface-2);
+  padding: 1px var(--sp-1);
+  font-family: var(--font-mono);
+  font-size: 0.9em;
+  overflow-wrap: anywhere;
+}
+
+.is-document.is-limitation,
+.is-document.is-refusal {
+  padding: var(--sp-4);
 }
 </style>

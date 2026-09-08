@@ -34,37 +34,65 @@ router = APIRouter(
 )
 
 
+# 将 POST /api/chat/attachments 绑定到下面的函数；成功时按响应模型序列化，并返回 201（已创建）。
 @router.post("", response_model=ChatAttachmentUploadResponse, status_code=201)
+# async 表示函数内部可以在等待文件读取、线程任务完成时让出服务端处理权，不阻塞其他请求。
 async def upload_chat_attachment(
+    # 从 multipart/form-data 表单读取会话 ID；长度限制先在接口边界拦截异常输入。
     session_id: str = Form(..., min_length=1, max_length=256),
+    # 从 multipart/form-data 表单读取上传文件；FastAPI 将它包装为可异步读取的 UploadFile。
     file: UploadFile = File(...),
+    # 依赖注入应用容器，用于取得会话存储和附件服务等已配置组件。
     container: Container = Depends(get_container),
+    # 依赖注入当前已认证主体；它可能来自登录态或 API Key，但都会归一为用户身份。
     principal: IdentityPrincipal = Depends(require_authenticated_or_api_key),
 ) -> ChatAttachmentUploadResponse:
+    # 先确认当前用户拥有该会话；未通过时立即拒绝，后续不会读取或保存文件。
     _require_owned_session(container, actor_id=principal.user_id, session_id=session_id)
+    # 从容器取得附件应用服务；路由层只负责 HTTP 边界，不直接处理文件解析和落盘。
     service = _attachment_service(container)
+    # 异步读取文件内容；额外读取 1 字节，让服务层能准确识别“超过最大大小”的文件。
     data = await file.read(MAX_CHAT_ATTACHMENT_BYTES + 1)
     try:
+        # 文件解析和本地存储是同步操作，放到工作线程执行，避免阻塞 FastAPI 的异步事件循环。
         record = await anyio.to_thread.run_sync(
+            # 将本次上传需要的已校验归属和文件信息交给应用服务处理。
             lambda: service.upload(
+                # 原始用户 ID 会写入附件归属信息，供后续查询、下载和删除再次校验。
                 actor_id=principal.user_id,
+                # 原始会话 ID 将附件绑定到当前会话，防止跨会话引用。
                 session_id=session_id,
+                # 使用浏览器提交的文件名；服务层会继续执行安全校验与规范化。
                 file_name=file.filename,
+                # 使用浏览器提交的 MIME 类型；服务层会结合后缀和文件内容进行验证。
                 content_type=file.content_type,
+                # 传入刚读取的二进制内容，供校验、解析、生成清单和保存。
                 data=data,
             )
         )
+    # 服务层已将预期的格式、大小、解析等业务失败统一转换为 ChatAttachmentRejected。
     except ChatAttachmentRejected as exc:
+        # 再转换为 HTTP 错误响应，保留安全错误码和可展示信息，不暴露内部异常栈。
         raise HTTPException(
+            # 使用服务层规定的 HTTP 状态码，例如文件不合法时的 4xx 或解析服务不可用时的 5xx。
             status_code=exc.status_code,
+            # 返回稳定 code 和说明文字，前端据此把草稿附件标记为失败。
             detail={"code": exc.code, "message": str(exc)},
+            # 保留异常因果链，便于服务端日志与排障追踪。
         ) from exc
+    # 只有服务层已经成功保存附件后，才构造并返回“附件可用”的响应。
     return ChatAttachmentUploadResponse(
+        # 附件唯一引用；后续提问、列表、下载和删除都通过它定位附件。
         attachment_ref=record.attachment_ref,
+        # 返回服务端规范化后的文件名，而不是盲目信任前端显示值。
         file_name=record.file_name,
+        # 返回服务端确认后的内容类型，供前端决定图标或预览方式。
         content_type=record.content_type,
+        # 返回服务端实际保存的字节数。
         size_bytes=record.size_bytes,
+        # 区分图片和文档，供后续聊天处理选择合适能力。
         source_type=record.source_type,
+        # 标记提取文本是否因上下文上限被截断，避免调用方误以为拿到了完整内容。
         content_truncated=record.content_truncated,
     )
 

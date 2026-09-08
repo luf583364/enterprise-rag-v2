@@ -17,6 +17,7 @@ from typing import Literal
 
 from app.application.agent_tools import ToolExecutionContext
 from app.application.analysis_directive_service import AnalysisDirectiveService
+from app.application.answer_view_projector_v1 import attachment_compatibility_text
 from app.application.attachment_full_text_analysis import (
     AttachmentFullTextAnalysisCoordinator,
 )
@@ -316,7 +317,7 @@ class AttachmentFullTextPrimaryRuntime:
             )
 
         view = delivery_result.answer_view
-        text = _compatibility_text(view)
+        text = attachment_compatibility_text(view)
         if not text:
             raise AttachmentFullTextPrimaryError(
                 "ATTACHMENT_PRIMARY_EMPTY_DELIVERY",
@@ -525,35 +526,6 @@ def _validate_execution_lineage(
             execution_invoked=True,
             retrieval_invoked=True,
         )
-
-
-def _compatibility_text(view: AnswerViewModelV1) -> str:
-    """Deterministic continuous-reading Markdown projection of the Delivery view."""
-
-    sections: list[str] = []
-    for block in view.blocks:
-        if block.kind == "summary":
-            body = block.body.strip()
-            title = block.headline.strip() or block.label.strip() or "结论"
-            sections.append(f"## {title}\n\n{body}" if body else f"## {title}")
-        elif block.kind == "key_findings":
-            title = block.label.strip() or "核心发现"
-            lines = []
-            for index, item in enumerate(block.items, start=1):
-                if not item.text.strip():
-                    continue
-                marker = f"{index}." if block.label.strip() == "行动建议" else "-"
-                lines.append(f"{marker} {item.text.strip()}")
-            items = "\n".join(lines)
-            sections.append(f"## {title}\n\n{items}" if items else f"## {title}")
-        elif block.kind == "limitations":
-            items = "\n".join(
-                f"- {item.message.strip()}" for item in block.items if item.message.strip()
-            )
-            sections.append(f"## 限制说明\n\n{items}" if items else "## 限制说明")
-        elif block.kind == "refusal":
-            sections.append(f"## {block.title.strip()}\n\n{block.message.strip()}")
-    return "\n\n".join(item for item in sections if item.strip()).strip()
 
 
 def _safe_reason_codes(exc: Exception) -> tuple[str, ...]:

@@ -1,8 +1,24 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { h } from "vue";
+import { renderToString } from "vue/server-renderer";
+import MessageBubble from "./MessageBubble.vue";
+import type { AnswerViewModel } from "@shared/answer-view-model";
 
 describe("MessageBubble retrieval activity", () => {
+  it("keeps an explicit interruption visible when an approved view arrived before transport failed", async () => {
+    const html = await renderToString(h(MessageBubble, { message: {
+      id: "interrupted", role: "assistant", status: "error", citations: [],
+      content: "hidden partial text", answerView: {
+        schema_version: "answer-view-model.v1", view_model_id: "view", request_id: "request",
+        status: "ready", blocks: [], citations: [], artifacts: [], capabilities: [], reason_codes: [],
+      } as unknown as AnswerViewModel,
+    } }));
+    expect(html).toContain('role="alert"');
+    expect(html).toContain("本次回答未完成");
+    expect(html).toContain("可能不完整");
+  });
   it("shows an animated retrieval state only while the assistant is streaming", () => {
     const source = readFileSync(
       fileURLToPath(new URL("./MessageBubble.vue", import.meta.url)),

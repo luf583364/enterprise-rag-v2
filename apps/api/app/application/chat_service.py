@@ -12,12 +12,14 @@ import re
 import time
 import uuid
 from collections.abc import AsyncIterator, Callable, Mapping
+from contextlib import aclosing
 from dataclasses import dataclass, field
 from datetime import date, datetime, timezone
 from typing import Any, Literal
 
 import anyio
 from pydantic import BaseModel
+from starlette.concurrency import iterate_in_threadpool
 
 from app.api.citations import (
     citation_items_from_db_result,
@@ -129,6 +131,7 @@ from app.schemas.events import (
     TableEvent,
     TablePresentationMeta,
     TableSourceMeta,
+    WarningEvent,
 )
 
 logger = logging.getLogger(__name__)
@@ -250,14 +253,15 @@ async def _generate_reply(
     try:
         stream_generate = getattr(generator, "stream_generate", None)
         if callable(stream_generate):
-            for chunk in stream_generate(prompt, evidence):
-                if chunk:
-                    yield str(chunk)
-                    await anyio.lowlevel.checkpoint()
+            chunks = await anyio.to_thread.run_sync(stream_generate, prompt, evidence)
+            async with aclosing(_answer_events_from_chunks(chunks)) as events:
+                async for event in events:
+                    yield event.content
             return
         text = await anyio.to_thread.run_sync(generator.generate, prompt, evidence)
     except Exception:
         text = "当前模型服务暂时不可用，请稍后再试。"
+    await anyio.lowlevel.checkpoint()
     async for chunk in _stream_text(str(text), chunk_size=64):
         yield chunk
 
@@ -659,10 +663,13 @@ async def run_chat_stream(
     ):
         assert query_envelope is not None
         try:
-            resource_routing_decision = authorized_resource_routing_service.select(
-                envelope=query_envelope,
-                route_planning=route_planning,
+            resource_routing_decision = await anyio.to_thread.run_sync(
+                lambda: authorized_resource_routing_service.select(
+                    envelope=query_envelope,
+                    route_planning=route_planning,
+                )
             )
+            await anyio.lowlevel.checkpoint()
             answer_service = authorized_resource_routing_service.bind_answer_service(
                 answer_service,
                 resource_routing_decision,
@@ -680,7 +687,7 @@ async def run_chat_stream(
                 request_id=request_id,
                 started=request_started,
                 disposition="reject",
-                message="当前授权资源中没有可安全检索的知识范围。",
+                message=_resource_routing_error_text(exc.code),
                 reason=exc.code,
                 sink=sink,
                 badcase_store=badcase_store,
@@ -922,6 +929,11 @@ async def run_chat_stream(
                     vector_hits=0,
                     rerank_hits=0,
                 )
+                if primary.view_model.status == "partial":
+                    yield WarningEvent(
+                        code="attachment_analysis_partial",
+                        message="附件分析仅完成部分内容，请查看结果中的限制说明。",
+                    )
                 yield AnswerDeltaEvent(content=compatibility_text)
                 # Temporary-attachment CitationItemV2 is intentionally carried
                 # only by AnswerView.  The legacy CitationsEvent cannot represent
@@ -1726,8 +1738,6 @@ async def run_chat_stream(
                 auth_session_id=query_envelope.actor_context.auth_session_id,
                 identity_version=query_envelope.actor_context.identity_version,
             )
-            if delivery_view_consumer is not None:
-                delivery_view_consumer(primary.view_model)
             return primary
 
         if decision.route == "clarify":
@@ -1759,6 +1769,7 @@ async def run_chat_stream(
                 context_assembly_enabled=use_budget_assembly,
                 observe_context_assembly=observe_budget_assembly,
                 document_primary_consumer=run_document_primary,
+                delivery_view_consumer=delivery_view_consumer,
             ):
                 query_log.observe(event)
                 yield event
@@ -1778,29 +1789,34 @@ async def run_chat_stream(
         elif decision.route == "hybrid":
             if show_retrieval_progress and not pinned_knowledge_base_request:
                 yield AnswerDeltaEvent(content=RETRIEVAL_PROGRESS_TEXT)
-            async for event in _run_hybrid_answer(
-                resolution,
-                request,
-                answer_service=answer_service,
-                db_service=db_service,
-                request_id=request_id,
-                query_log=query_log,
-                query_class=query_class,
-                query_type=query_class.query_type,
-                generator=generator,
-                role=execution_role,
-                span_sink=sink,
-                release_id=release_id,
-                period_start=(
-                    execution_intent.period_start if execution_intent is not None else None
-                ),
-                period_end=(execution_intent.period_end if execution_intent is not None else None),
-                capability_result_observer=None,
-                context_assembly_enabled=use_budget_assembly,
-                observe_context_assembly=observe_budget_assembly,
-            ):
-                query_log.observe(event)
-                yield event
+            async with aclosing(
+                _run_hybrid_answer(
+                    resolution,
+                    request,
+                    answer_service=answer_service,
+                    db_service=db_service,
+                    request_id=request_id,
+                    query_log=query_log,
+                    query_class=query_class,
+                    query_type=query_class.query_type,
+                    generator=generator,
+                    role=execution_role,
+                    span_sink=sink,
+                    release_id=release_id,
+                    period_start=(
+                        execution_intent.period_start if execution_intent is not None else None
+                    ),
+                    period_end=(
+                        execution_intent.period_end if execution_intent is not None else None
+                    ),
+                    capability_result_observer=None,
+                    context_assembly_enabled=use_budget_assembly,
+                    observe_context_assembly=observe_budget_assembly,
+                )
+            ) as hybrid_events:
+                async for event in hybrid_events:
+                    query_log.observe(event)
+                    yield event
         else:
             event = RetrievalEvent(
                 planner="direct_answer_no_tools" if direct_answer_no_tools else "p1_stub",
@@ -1819,10 +1835,13 @@ async def run_chat_stream(
                 query_log.observe(event)
                 yield event
             else:
-                async for chunk in _generate_reply(resolution, generator=generator, history=memory):
-                    event = AnswerDeltaEvent(content=chunk)
-                    query_log.observe(event)
-                    yield event
+                async with aclosing(
+                    _generate_reply(resolution, generator=generator, history=memory)
+                ) as reply:
+                    async for chunk in reply:
+                        event = AnswerDeltaEvent(content=chunk)
+                        query_log.observe(event)
+                        yield event
             yield CitationsEvent(items=[])
         _finish_span(
             sink,
@@ -2581,6 +2600,42 @@ def _record_knowledge_base_snapshot_lineage(
     )
 
 
+def _resource_routing_error_text(code: str) -> str:
+    """Explain a typed failure without exposing catalog data or changing scope."""
+
+    if code in {
+        "KNOWLEDGE_BASE_SEMANTIC_SELECTION_UNAVAILABLE",
+        "MODEL_RESOURCE_SELECTION_UNAVAILABLE",
+        "RESOURCE_ROUTING_SEMANTIC_UNAVAILABLE",
+    }:
+        return "知识库选库服务暂时不可用，本次未执行检索，请稍后重试。"
+    if code in {"RESOURCE_ROUTING_NO_CANDIDATE", "RESOURCE_SELECTION_NO_CANDIDATE"}:
+        return "当前授权范围内没有可用的知识库，请确认知识库已发布且可查询。"
+    if code in {
+        "REQUESTED_RESOURCE_OUTSIDE_AUTHORIZED_SCOPE",
+        "KNOWLEDGE_BASE_ELIGIBILITY_SCOPE_DENIED",
+    }:
+        return "请求的知识资源不在当前授权范围内，本次未执行检索。"
+    if code == "RESOURCE_ROUTING_GRANT_EXPIRED":
+        return "当前授权状态已变化或过期，请刷新页面后重试。"
+    if code == "RESOURCE_ROUTING_AUTHORIZATION_UNAVAILABLE":
+        return "知识库授权校验服务暂时不可用，本次未执行检索，请稍后重试。"
+    if code in {
+        "RESOURCE_ROUTING_SNAPSHOT_SERVICE_UNAVAILABLE",
+        "RESOURCE_ROUTING_SNAPSHOT_UNAVAILABLE",
+        "RESOURCE_ROUTING_INDEX_VERSION_UNAVAILABLE",
+        "RESOURCE_ROUTING_INDEX_CATALOG_INCOMPLETE",
+        "KNOWLEDGE_BASE_ELIGIBILITY_SOURCE_UNAVAILABLE",
+        "KNOWLEDGE_BASE_ELIGIBILITY_ARTIFACT_UNAVAILABLE",
+        "KNOWLEDGE_BASE_SNAPSHOT_ARTIFACT_UNAVAILABLE",
+        "KNOWLEDGE_BASE_SNAPSHOT_CONTENT_VERSION_UNAVAILABLE",
+    }:
+        return "知识库版本暂时不可用，本次未执行检索，请稍后重试或联系管理员。"
+    if code == "RESOURCE_ROUTING_RETRIEVER_UNAVAILABLE":
+        return "知识库检索服务暂时不可用，本次未执行检索，请稍后重试。"
+    return "请求的知识库安全校验未通过，本次未执行检索，请刷新后重试或联系管理员。"
+
+
 async def _route_plan_terminal_events(
     *,
     request: ChatRequest,
@@ -2931,6 +2986,7 @@ async def _run_doc_answer(
     context_assembly_enabled: bool | None = None,
     observe_context_assembly: bool = False,
     document_primary_consumer: Callable[[EvidencePack, int], DocumentRagPrimaryResult],
+    delivery_view_consumer: Callable[[AnswerViewModelV1], None] | None = None,
 ) -> AsyncIterator[BaseModel]:
     if answer_service is None:
         raise RuntimeError("answer service is not configured")
@@ -2945,17 +3001,20 @@ async def _run_doc_answer(
         results = []
         for query in queries:
             capability_started = time.monotonic()
-            result = _stream_answer_from_service(
-                answer_service,
-                query,
-                request.kb_id or "",
-                company=company,
-                query_type=query_type,
-                period_start=period_start,
-                period_end=period_end,
-                context_assembly_enabled=context_assembly_enabled,
-                observe_context_assembly=observe_context_assembly,
+            result = await anyio.to_thread.run_sync(
+                lambda: _stream_answer_from_service(
+                    answer_service,
+                    query,
+                    request.kb_id or "",
+                    company=company,
+                    query_type=query_type,
+                    period_start=period_start,
+                    period_end=period_end,
+                    context_assembly_enabled=context_assembly_enabled,
+                    observe_context_assembly=observe_context_assembly,
+                )
             )
+            await anyio.lowlevel.checkpoint()
             results.append(result)
             if capability_result_observer is not None:
                 capability_result_observer(
@@ -2974,7 +3033,8 @@ async def _run_doc_answer(
             )
         elif isinstance(exc, KnowledgeBaseRealtimeAccessDenied):
             attributes["failure_code"] = exc.code
-            query_log.terminal_stage = "execution"
+            if query_log is not None:
+                query_log.terminal_stage = "execution"
         _finish_span(
             span_sink,
             request_id=request_id,
@@ -3013,13 +3073,18 @@ async def _run_doc_answer(
         query_log.refused = all_refused
         _observe_retrieval_diagnostics(query_log, [result.evidence for result in results])
 
-    primary_result = document_primary_consumer(
+    primary_result = await anyio.to_thread.run_sync(
+        document_primary_consumer,
         _merge_document_evidence(
             resolution.standalone_query,
             [result.evidence for result in results],
         ),
         int((time.monotonic() - retrieval_started) * 1000),
     )
+    await anyio.lowlevel.checkpoint()
+    if delivery_view_consumer is not None:
+        await anyio.to_thread.run_sync(delivery_view_consumer, primary_result.view_model)
+        await anyio.lowlevel.checkpoint()
 
     yield RetrievalEvent(
         planner="table_fact_first_vector_fallback",
@@ -3032,6 +3097,11 @@ async def _run_doc_answer(
     if query_log is not None:
         query_log.answer_strategy = "governed_document_primary_v1"
         query_log.refused = primary_result.view_model.status == "refused"
+    if getattr(getattr(primary_result, "view_model", None), "status", None) == "partial":
+        yield WarningEvent(
+            code="document_answer_partial",
+            message="本次知识问答仅完成部分内容，请查看结果中的限制说明。",
+        )
     yield AnswerDeltaEvent(content=primary_result.compatibility_text)
     yield CitationsEvent(
         items=[_project_primary_citation(item) for item in primary_result.citations]
@@ -3318,7 +3388,12 @@ async def _run_db_answer(
         raise RuntimeError("db service is not configured")
     span_started, span_start_ts = _start_span()
     try:
-        result = db_service.query(query, role=role, request_id=request_id or None)
+        result = await anyio.to_thread.run_sync(
+            lambda: db_service.query(query, role=role, request_id=request_id or None)
+        )
+        # Keep the worker slot until bounded I/O completes, then honor pending
+        # cancellation before publishing results or starting another capability.
+        await anyio.lowlevel.checkpoint()
     except Exception:
         _finish_span(
             span_sink,
@@ -3386,17 +3461,20 @@ async def _run_hybrid_answer(
 
     span_started, span_start_ts = _start_span()
     try:
-        doc_result = _stream_answer_from_service(
-            answer_service,
-            resolution.standalone_query,
-            request.kb_id or "",
-            company=resolution.entities.get("company"),
-            query_type=query_type,
-            period_start=period_start,
-            period_end=period_end,
-            context_assembly_enabled=context_assembly_enabled,
-            observe_context_assembly=observe_context_assembly,
+        doc_result = await anyio.to_thread.run_sync(
+            lambda: _stream_answer_from_service(
+                answer_service,
+                resolution.standalone_query,
+                request.kb_id or "",
+                company=resolution.entities.get("company"),
+                query_type=query_type,
+                period_start=period_start,
+                period_end=period_end,
+                context_assembly_enabled=context_assembly_enabled,
+                observe_context_assembly=observe_context_assembly,
+            )
         )
+        await anyio.lowlevel.checkpoint()
     except Exception:
         _finish_span(
             span_sink,
@@ -3433,11 +3511,14 @@ async def _run_hybrid_answer(
 
     span_started, span_start_ts = _start_span()
     try:
-        db_result = db_service.query(
-            resolution.standalone_query,
-            role=role,
-            request_id=request_id or None,
+        db_result = await anyio.to_thread.run_sync(
+            lambda: db_service.query(
+                resolution.standalone_query,
+                role=role,
+                request_id=request_id or None,
+            )
         )
+        await anyio.lowlevel.checkpoint()
     except Exception:
         _finish_span(
             span_sink,
@@ -3517,8 +3598,9 @@ async def _run_hybrid_answer(
             )
         )
     else:
-        async for event in _answer_events_from_chunks(doc_result.chunks):
-            yield event
+        async with aclosing(_answer_events_from_chunks(doc_result.chunks)) as events:
+            async for event in events:
+                yield event
     _observe_answer_usage(query_log, doc_result)
     _observe_context_assembly_result(query_log, doc_result)
     if query_log is not None:
@@ -3534,10 +3616,22 @@ async def _run_hybrid_answer(
 
 
 async def _answer_events_from_chunks(chunks: Any) -> AsyncIterator[AnswerDeltaEvent]:
-    for chunk in chunks:
-        if chunk:
-            yield AnswerDeltaEvent(content=str(chunk))
+    iterator = iter(chunks)
+    try:
+        # Use the installed transport helper and its bounded AnyIO worker pool.
+        # A synchronous provider's next() may perform network I/O.
+        async for chunk in iterate_in_threadpool(iterator):
             await anyio.lowlevel.checkpoint()
+            if chunk:
+                yield AnswerDeltaEvent(content=str(chunk))
+    finally:
+        close = getattr(iterator, "close", None)
+        if callable(close):
+            with anyio.CancelScope(shield=True):
+                try:
+                    await anyio.to_thread.run_sync(close)
+                except Exception:
+                    logger.warning("answer stream cleanup failed")
 
 
 def _stream_answer_from_service(
@@ -3735,6 +3829,19 @@ def _merge_document_evidence(
         for pack in packs
         if pack.index_version is not None and str(pack.index_version).strip()
     }
+    failed_resource_ids = _ordered_unique(
+        resource_id for pack in packs for resource_id in pack.failed_resource_ids
+    )
+    # Known IDs are counted once across sub-questions. Count-only legacy packs
+    # retain their explicit limitations without exposing inaccessible names.
+    unavailable_source_count = min(
+        10,
+        len(failed_resource_ids)
+        + sum(
+            max(0, pack.unavailable_source_count - len(set(pack.failed_resource_ids)))
+            for pack in packs
+        ),
+    )
     return EvidencePack(
         query=query,
         index_version=(next(iter(versions)) if len(versions) == 1 else None),
@@ -3772,9 +3879,9 @@ def _merge_document_evidence(
         hit_resource_ids=_ordered_unique(
             resource_id for pack in packs for resource_id in pack.hit_resource_ids
         ),
-        failed_resource_ids=_ordered_unique(
-            resource_id for pack in packs for resource_id in pack.failed_resource_ids
-        ),
+        failed_resource_ids=failed_resource_ids,
+        partial_result=unavailable_source_count > 0,
+        unavailable_source_count=unavailable_source_count,
     )
 
 
