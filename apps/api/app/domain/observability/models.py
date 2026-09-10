@@ -13,7 +13,7 @@ from typing import Literal
 from pydantic import BaseModel, Field, field_validator
 
 SCHEMA_VERSION = 1
-QUERY_LOG_SCHEMA_VERSION = 5
+QUERY_LOG_SCHEMA_VERSION = 6
 ANSWER_PREVIEW_CHARS = 240
 EVIDENCE_ANSWER_CONTRADICTION = "EVIDENCE_ANSWER_CONTRADICTION"
 TraceStatus = Literal["ok", "error", "denied", "skipped"]
@@ -36,6 +36,13 @@ def sanitize_answer_preview(text: str, *, max_chars: int = ANSWER_PREVIEW_CHARS)
 
 class QueryLogRecord(BaseModel):
     request_id: str
+    # Trusted ingress identity, never copied from the client request body.
+    actor_id: str | None = None
+    actor_username: str | None = None
+    actor_display_name: str | None = None
+    actor_department: str | None = None
+    session_id: str | None = None
+    record_source: Literal["runtime", "session_history"] = "runtime"
     workspace_trace_id: str | None = None
     ts: str = Field(default_factory=utc_now_iso)
     route: str

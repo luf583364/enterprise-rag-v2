@@ -1,5 +1,7 @@
 import type {
+  ChatAttachmentCapabilityV1,
   ChatAttachmentItem,
+  ChatAttachmentJobV1,
   ChatAttachmentUploadResponse,
 } from "@/types/chatAttachments";
 
@@ -17,6 +19,114 @@ export class ChatAttachmentApiError extends Error {
     super(message);
     this.name = "ChatAttachmentApiError";
   }
+}
+
+export async function getChatAttachmentCapability(
+  sessionId: string,
+  options: ChatAttachmentUploadOptions = {},
+): Promise<ChatAttachmentCapabilityV1> {
+  const response = await fetch(
+    `/api/chat/attachments/capability?session_id=${encodeURIComponent(sessionId)}`,
+    {
+      headers: requestHeaders(options.apiKey),
+      credentials: "include",
+      signal: options.signal,
+    },
+  );
+  if (!response.ok) {
+    throw new ChatAttachmentApiError(await readFetchError(response), response.status);
+  }
+  return (await response.json()) as ChatAttachmentCapabilityV1;
+}
+
+export function createChatAttachmentJob(
+  sessionId: string,
+  file: File,
+  clientCorrelationId: string,
+  options: ChatAttachmentUploadOptions = {},
+): Promise<ChatAttachmentJobV1> {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    const body = new FormData();
+    body.append("session_id", sessionId);
+    body.append("client_correlation_id", clientCorrelationId);
+    body.append("file", file, file.name);
+    xhr.open("POST", "/api/chat/attachments/jobs");
+    xhr.withCredentials = true;
+    xhr.setRequestHeader("Accept", "application/json");
+    if (options.apiKey) xhr.setRequestHeader("X-API-Key", options.apiKey);
+    xhr.upload.addEventListener("progress", (event) => {
+      if (!event.lengthComputable) return;
+      options.onProgress?.(Math.min(99, Math.round((event.loaded / event.total) * 100)));
+    });
+    xhr.addEventListener("load", () => {
+      if (xhr.status < 200 || xhr.status >= 300) {
+        reject(new ChatAttachmentApiError(readErrorMessage(xhr), xhr.status));
+        return;
+      }
+      try {
+        const payload = JSON.parse(xhr.responseText) as ChatAttachmentJobV1;
+        if (payload.schema_version !== "chat-attachment-job.v1" || !payload.job_id) {
+          throw new Error("invalid attachment job response");
+        }
+        resolve(payload);
+      } catch {
+        reject(new ChatAttachmentApiError("附件服务返回了无效响应", xhr.status));
+      }
+    });
+    xhr.addEventListener("error", () => {
+      reject(new ChatAttachmentApiError("附件上传失败，请检查网络后重试", xhr.status));
+    });
+    xhr.addEventListener("abort", () => {
+      reject(new DOMException("附件上传已取消", "AbortError"));
+    });
+    if (options.signal) {
+      if (options.signal.aborted) {
+        xhr.abort();
+        return;
+      }
+      options.signal.addEventListener("abort", () => xhr.abort(), { once: true });
+    }
+    xhr.send(body);
+  });
+}
+
+export async function getChatAttachmentJob(
+  sessionId: string,
+  jobId: string,
+  options: ChatAttachmentUploadOptions = {},
+): Promise<ChatAttachmentJobV1> {
+  const response = await fetch(
+    `/api/chat/attachments/jobs/${encodeURIComponent(jobId)}?session_id=${encodeURIComponent(sessionId)}`,
+    {
+      headers: requestHeaders(options.apiKey),
+      credentials: "include",
+      signal: options.signal,
+    },
+  );
+  if (!response.ok) {
+    throw new ChatAttachmentApiError(await readFetchError(response), response.status);
+  }
+  return (await response.json()) as ChatAttachmentJobV1;
+}
+
+export async function cancelChatAttachmentJob(
+  sessionId: string,
+  jobId: string,
+  apiKey?: string,
+): Promise<ChatAttachmentJobV1> {
+  const response = await fetch(
+    `/api/chat/attachments/jobs/${encodeURIComponent(jobId)}?session_id=${encodeURIComponent(sessionId)}`,
+    {
+      method: "DELETE",
+      headers: requestHeaders(apiKey),
+      credentials: "include",
+    },
+  );
+  if (!response.ok) {
+    throw new ChatAttachmentApiError(await readFetchError(response), response.status);
+  }
+  return (await response.json()) as ChatAttachmentJobV1;
 }
 
 /**

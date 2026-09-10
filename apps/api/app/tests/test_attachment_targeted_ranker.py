@@ -84,7 +84,9 @@ def test_clause_locator_is_protected_ahead_of_semantic_result() -> None:
         ("表2第3行", _chunk("table-row", 1, "应付金额", table_id="table-2", row_start=3)),
     ),
 )
-def test_structural_locators_are_deterministic(query: str, chunk: AttachmentTargetedChunkV1) -> None:
+def test_structural_locators_are_deterministic(
+    query: str, chunk: AttachmentTargetedChunkV1
+) -> None:
     result = rank_attachment_targeted_chunks(
         query=query,
         universe=_universe("attachment-a"),
@@ -149,9 +151,10 @@ def test_neighbour_expansion_stays_inside_attachment_and_context_budget() -> Non
 
 def test_empty_and_low_confidence_are_explicit() -> None:
     universe = _universe("attachment-a")
-    assert rank_attachment_targeted_chunks(
-        query="付款", universe=universe, chunks=()
-    ).outcome == "empty"
+    assert (
+        rank_attachment_targeted_chunks(query="付款", universe=universe, chunks=()).outcome
+        == "empty"
+    )
     low = rank_attachment_targeted_chunks(
         query="完全无关的外部问题",
         universe=universe,

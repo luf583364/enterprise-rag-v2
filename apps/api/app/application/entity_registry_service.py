@@ -140,9 +140,7 @@ class EntityRegistryService:
         separate, owner-approved document entity-binding contract exists.
         """
 
-        approved_source_ids = {
-            item.source_id for item in self._fields.approved_fields()
-        }
+        approved_source_ids = {item.source_id for item in self._fields.approved_fields()}
         return tuple(
             EntityRegistryBindingSource(
                 source_id=source.source_id,

@@ -1,6 +1,8 @@
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, datetime, timedelta
+from decimal import Decimal
+from zoneinfo import ZoneInfo
 
 import pytest
 
@@ -9,6 +11,15 @@ from app.application.governed_analytics_execution_v2 import (
     FIXED_SALES_MONTHLY_REPORT_QUERY_IDS,
     combine_fixed_sales_monthly_report_execution_v2,
     compile_governed_lf_analytics_execution_v2,
+)
+from app.application.standard_sales_report_plan_compiler import (
+    SalesMetricCompilationSource,
+    compile_standard_sales_report_plan,
+)
+from app.application.governed_analytics_tool_v2 import (
+    GovernedAnalyticsToolError,
+    _map_rows_to_payload,
+    _require_precise_time_support,
 )
 from app.application.execution_control_context import (
     bind_execution_plan_v2,
@@ -19,6 +30,7 @@ from app.application.lf_runtime_closure import ResolvedLfRuntimeClosure
 from app.domain.agent_run.governed_analytics_policy import (
     ResolvedGovernedAnalyticsPoliciesV1,
 )
+from app.domain.agent_run.planning import MAX_EXECUTION_ELAPSED_MS
 from app.domain.agent_run.versioned_refs import RuntimeLineageRefV1, VersionedArtifactRefV1
 from app.domain.analytics.dimension_registry import governed_dimension_by_id
 from app.domain.analytics.metric_registry import (
@@ -43,8 +55,15 @@ from app.domain.db.catalog import (
     build_lf_acceptance_analytics_catalog,
 )
 from app.domain.query_routing.analysis_directive_v2 import AnalysisDirectiveV2
+from app.domain.query_routing.hashing import canonical_sha256
 from app.domain.query_routing.query_envelope import QUERY_ENVELOPE_SCHEMA_VERSION
 from app.domain.query_routing.route_plan import ROUTE_PLAN_SCHEMA_VERSION
+from app.domain.reporting.report_period_policy import resolve_report_period
+from app.domain.reporting.request_plan_v1 import (
+    ReportRequestPlanV1,
+    ReportingPeriodRequestV1,
+    StandardReportRequestV1,
+)
 from app.tests.test_lf_acceptance_query_catalog import _gate, _grant, _profile
 
 
@@ -57,8 +76,14 @@ def _ref(artifact_id: str, schema: str, seed: str) -> VersionedArtifactRefV1:
     )
 
 
-def _fixture(monkeypatch: pytest.MonkeyPatch, query_id: str):
-    sales_profile = _profile("sales")
+def _fixture(
+    monkeypatch: pytest.MonkeyPatch,
+    query_id: str,
+    *,
+    report_authorized: bool = False,
+    sales_profile_updates: dict[str, object] | None = None,
+):
+    sales_profile = _profile("sales", **(sales_profile_updates or {}))
     logistics_profile = _profile("logistics")
     sales_gate = _gate(sales_profile, "sales")
     logistics_gate = _gate(logistics_profile, "logistics")
@@ -66,12 +91,48 @@ def _fixture(monkeypatch: pytest.MonkeyPatch, query_id: str):
         update={
             "row_policy_refs": ("row-policy:analyst-smoke-v1",),
             "field_policy_refs": ("field-policy:analyst-smoke-v1",),
+            **(
+                {
+                    "requested_goal_types": (
+                        "business.descriptive_analysis",
+                        "delivery.report_request",
+                    ),
+                    "authorized_goal_types": (
+                        "business.descriptive_analysis",
+                        "delivery.report_request",
+                    ),
+                    "authorized_capability_ids": (
+                        "descriptive_analytics",
+                        "report_generation",
+                    ),
+                }
+                if report_authorized
+                else {}
+            ),
         }
     )
     logistics_grant = _grant(logistics_profile, LF_LOGISTICS_SOURCE_ID).model_copy(
         update={
             "row_policy_refs": ("row-policy:analyst-smoke-v1",),
             "field_policy_refs": ("field-policy:analyst-smoke-v1",),
+            **(
+                {
+                    "requested_goal_types": (
+                        "business.descriptive_analysis",
+                        "delivery.report_request",
+                    ),
+                    "authorized_goal_types": (
+                        "business.descriptive_analysis",
+                        "delivery.report_request",
+                    ),
+                    "authorized_capability_ids": (
+                        "descriptive_analytics",
+                        "report_generation",
+                    ),
+                }
+                if report_authorized
+                else {}
+            ),
         }
     )
     catalog = build_lf_acceptance_analytics_catalog(
@@ -368,3 +429,260 @@ def test_execution_control_accepts_only_the_exact_lf_logical_policy_refs(
             route_plan_revision=1,
             route_plan_hash="d" * 64,
         )
+
+
+def _standard_report_compilation(
+    monkeypatch: pytest.MonkeyPatch,
+    granularity: str,
+    *,
+    period_mode: str = "completed",
+    sales_profile_updates: dict[str, object] | None = None,
+):
+    as_of = datetime(2025, 12, 15, 12, 30, tzinfo=ZoneInfo("Asia/Shanghai"))
+    policy = resolve_report_period(
+        granularity=granularity,
+        period_mode=period_mode,
+        as_of=as_of,
+        timezone="Asia/Shanghai",
+    )
+    metric_sources = []
+    common = None
+    for query_id in FIXED_SALES_MONTHLY_REPORT_QUERY_IDS:
+        values = _fixture(
+            monkeypatch,
+            query_id,
+            report_authorized=True,
+            sales_profile_updates=sales_profile_updates,
+        )
+        catalog, closure, grant, directive, runtime, row_refs, field_refs, policies = values
+        common = catalog, grant, runtime, row_refs, field_refs
+        metric_sources.append(
+            SalesMetricCompilationSource(
+                query_id=query_id,
+                closure=closure,
+                directive=directive,
+                resolved_policies=policies,
+            )
+        )
+    assert common is not None
+    catalog, grant, runtime, row_refs, field_refs = common
+    query_ref = _ref(grant.request_id, QUERY_ENVELOPE_SCHEMA_VERSION, "c")
+    route_ref = _ref("route:standard-sales", ROUTE_PLAN_SCHEMA_VERSION, "d")
+    request = StandardReportRequestV1(
+        report_family_id="sales_standard_v1",
+        main_period=ReportingPeriodRequestV1(
+            period_type=granularity,
+            period_start=policy.primary_window.start_at.date(),
+            period_end=(policy.primary_window.end_at_exclusive - timedelta(microseconds=1)).date(),
+        ),
+        period_mode=period_mode,
+        timezone="Asia/Shanghai",
+        locale="zh-CN",
+        report_profile_ref=VersionedArtifactRefV1(
+            artifact_id=f"report-profile:sales_standard_v1:{granularity}",
+            artifact_schema_version="report-profile.v1",
+            revision=1,
+            artifact_hash=canonical_sha256(
+                {
+                    "family": "sales_standard_v1",
+                    "granularity": granularity,
+                    "revision": 1,
+                }
+            ),
+        ),
+    )
+    report_plan = ReportRequestPlanV1(
+        report_request_plan_id=f"report-request-plan:{granularity}:{period_mode}",
+        request_id=grant.request_id,
+        trace_id=grant.trace_id,
+        query_envelope_ref=query_ref,
+        route_plan_ref=route_ref,
+        report_goal_id="goal:standard-sales-report",
+        request=request,
+    )
+    compilation = compile_standard_sales_report_plan(
+        report_request_plan=report_plan,
+        period_policy=policy,
+        catalog=catalog,
+        metric_sources=tuple(metric_sources),
+        grant=grant,
+        runtime_lineage=runtime,
+        row_policy_refs=row_refs,
+        field_policy_refs=field_refs,
+    )
+    return compilation, report_plan, policy, tuple(metric_sources), common
+
+
+@pytest.mark.parametrize(
+    ("granularity", "expected_nodes", "expected_roles"),
+    [
+        ("day", 27, {"primary", "previous_period", "trend"}),
+        ("week", 63, {"primary", "previous_period", "trend"}),
+        ("month", 45, {"primary", "previous_period", "trend", "year_over_year"}),
+    ],
+)
+def test_standard_sales_profiles_compile_exact_registered_window_nodes(
+    monkeypatch: pytest.MonkeyPatch,
+    granularity: str,
+    expected_nodes: int,
+    expected_roles: set[str],
+) -> None:
+    compilation, report_plan, _, _, _ = _standard_report_compilation(monkeypatch, granularity)
+
+    assert len(compilation.inputs) == expected_nodes
+    assert len(compilation.plan.nodes) == expected_nodes
+    assert compilation.plan.max_calls == expected_nodes
+    assert compilation.plan.max_elapsed_ms == MAX_EXECUTION_ELAPSED_MS
+    assert all(item.query_spec.budget.timeout_ms == 15_000 for item in compilation.inputs)
+    assert tuple(compilation.node_inputs) == tuple(node.node_id for node in compilation.plan.nodes)
+    assert {item.report_window.window_role for item in compilation.inputs} == expected_roles
+    assert all(item.report_window is not None for item in compilation.inputs)
+    assert all(
+        item.report_window.report_request_plan_ref.model_dump() == report_plan.to_ref().model_dump()
+        for item in compilation.inputs
+    )
+    assert all(node.tool_name == "descriptive_analytics" for node in compilation.plan.nodes)
+    assert all(node.tool_name != "report_generate" for node in compilation.plan.nodes)
+    assert compilation.plan.execution_id.startswith("execution:standard-report:sales_standard_v1:")
+    assert all(
+        item.execution_input_id.startswith("input:standard-report:sales_standard_v1:")
+        for item in compilation.inputs
+    )
+
+
+def test_current_to_date_keeps_exact_aware_primary_and_prior_period_local_progress(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    compilation, _, policy, _, _ = _standard_report_compilation(
+        monkeypatch,
+        "day",
+        period_mode="current_to_date",
+    )
+    primary = [
+        item.report_window
+        for item in compilation.inputs
+        if item.report_window is not None and item.report_window.window_role == "primary"
+    ][0]
+    comparison = [
+        item.report_window
+        for item in compilation.inputs
+        if item.report_window is not None and item.report_window.window_role == "previous_period"
+    ][0]
+
+    assert primary.start_at == policy.primary_window.start_at
+    assert primary.end_at_exclusive == policy.primary_window.end_at_exclusive
+    assert comparison.start_at == datetime(2025, 12, 14, tzinfo=ZoneInfo("Asia/Shanghai"))
+    assert primary.end_at_exclusive.replace(tzinfo=None) - primary.start_at.replace(
+        tzinfo=None
+    ) == comparison.end_at_exclusive.replace(tzinfo=None) - comparison.start_at.replace(tzinfo=None)
+
+
+def test_standard_sales_compiler_rejects_reordered_metrics_and_period_mismatch(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    compilation, report_plan, policy, metric_sources, common = _standard_report_compilation(
+        monkeypatch, "day"
+    )
+    assert compilation.plan.nodes
+    catalog, grant, runtime, row_refs, field_refs = common
+    with pytest.raises(ValueError, match="missing, duplicated, or reordered"):
+        compile_standard_sales_report_plan(
+            report_request_plan=report_plan,
+            period_policy=policy,
+            catalog=catalog,
+            metric_sources=tuple(reversed(metric_sources)),
+            grant=grant,
+            runtime_lineage=runtime,
+            row_policy_refs=row_refs,
+            field_policy_refs=field_refs,
+        )
+    wrong_policy = resolve_report_period(
+        granularity="day",
+        period_mode="completed",
+        as_of=datetime(2025, 12, 16, 12, tzinfo=ZoneInfo("Asia/Shanghai")),
+        timezone="Asia/Shanghai",
+    )
+    with pytest.raises(ValueError, match="profile or period"):
+        compile_standard_sales_report_plan(
+            report_request_plan=report_plan,
+            period_policy=wrong_policy,
+            catalog=catalog,
+            metric_sources=metric_sources,
+            grant=grant,
+            runtime_lineage=runtime,
+            row_policy_refs=row_refs,
+            field_policy_refs=field_refs,
+        )
+
+
+def test_report_window_projection_preserves_exact_day_without_month_alias() -> None:
+    monkeypatch = pytest.MonkeyPatch()
+    try:
+        compilation, _, _, _, _ = _standard_report_compilation(monkeypatch, "day")
+        execution_input = compilation.inputs[0]
+        window = execution_input.report_window
+        assert window is not None
+        payload = _map_rows_to_payload(
+            execution_input,
+            rows=((window.start_at.date().replace(day=1), Decimal("3")),),
+            data_view_id="view:report-day",
+            source_provenance_hash="f" * 64,
+        )
+        observation = payload.observations[0]
+        assert observation.report_window == window
+        assert observation.period_start == window.start_at.date()
+        assert (
+            observation.period_end == (window.end_at_exclusive - timedelta(microseconds=1)).date()
+        )
+        assert observation.dimension_coordinates[0].coordinate_value.endswith("-12")
+        with pytest.raises(GovernedAnalyticsToolError, match="RESULT_REJECTED"):
+            _map_rows_to_payload(
+                execution_input,
+                rows=((date(2025, 11, 1), Decimal("3")),),
+                data_view_id="view:wrong-month",
+                source_provenance_hash="f" * 64,
+            )
+    finally:
+        monkeypatch.undo()
+
+
+def test_report_window_rejects_a_connector_without_precise_datetime_support() -> None:
+    monkeypatch = pytest.MonkeyPatch()
+    try:
+        compilation, _, _, _, _ = _standard_report_compilation(
+            monkeypatch,
+            "day",
+            period_mode="current_to_date",
+        )
+        with pytest.raises(GovernedAnalyticsToolError, match="PRECISE_TIME_UNAVAILABLE"):
+            _require_precise_time_support(object(), compilation.inputs[0])
+    finally:
+        monkeypatch.undo()
+
+
+def test_monthly_optional_trend_and_yoy_are_omitted_without_source_coverage() -> None:
+    monkeypatch = pytest.MonkeyPatch()
+    try:
+        compilation, _, _, _, _ = _standard_report_compilation(
+            monkeypatch,
+            "month",
+            sales_profile_updates={
+                "date_ranges": (
+                    {
+                        "time_role_id": "sales_order_period",
+                        "range_start": datetime(2025, 1, 1, tzinfo=ZoneInfo("UTC")),
+                        "range_end": datetime(2025, 12, 31, 16, 42, 29, tzinfo=ZoneInfo("UTC")),
+                        "non_null_row_count": 10,
+                    },
+                )
+            },
+        )
+        roles = {
+            item.report_window.window_role
+            for item in compilation.inputs
+            if item.report_window is not None
+        }
+        assert roles == {"primary", "previous_period"}
+        assert len(compilation.plan.nodes) == 6
+    finally:
+        monkeypatch.undo()

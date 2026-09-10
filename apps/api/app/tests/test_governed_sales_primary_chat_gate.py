@@ -4,6 +4,7 @@ import asyncio
 from types import SimpleNamespace
 
 from app.application.chat_service import run_chat_stream
+from app.application.execution_progress import observe_phase
 from app.schemas.chat import ChatRequest
 from app.schemas.events import (
     AnswerDeltaEvent,
@@ -13,6 +14,7 @@ from app.schemas.events import (
     RetrievalEvent,
     RouteEvent,
     StartEvent,
+    TaskProgressEvent,
 )
 from app.tests.test_route_plan_fixtures import _env
 
@@ -64,11 +66,16 @@ class _AnalyticsPrimary:
     def __init__(self, *, error=None) -> None:
         self.calls = 0
         self.error = error
-        self.answer = SimpleNamespace(schema_version="answer-view-model.v2")
+        self.answer = SimpleNamespace(
+            schema_version="answer-view-model.v2",
+            status="ready",
+        )
 
     async def run(self, **kwargs):
         self.calls += 1
         self.kwargs = kwargs
+        observe_phase("request-1", "execution")
+        observe_phase("request-1", "analysis")
         if self.error is not None:
             raise self.error
         return self.answer
@@ -181,6 +188,35 @@ def test_flag_on_routes_period_comparison_through_the_same_primary(monkeypatch) 
     assert any(isinstance(event, DoneEvent) for event in events)
     assert legacy.calls == 0
     assert primary.calls == 1
+
+
+def test_flag_on_streams_monotonic_progress_for_the_governed_primary(monkeypatch) -> None:
+    _configure(monkeypatch, enabled=True, progress_enabled=True)
+    primary = _AnalyticsPrimary()
+
+    events = _collect(
+        goal_type="business.descriptive_analysis",
+        business_service=_CountingBusinessService(),
+        governed_analytics_chat_primary=primary,
+        delivery_view_consumer=lambda _answer: None,
+        execution_progress=True,
+    )
+
+    progress = [event.progress for event in events if isinstance(event, TaskProgressEvent)]
+    assert progress
+    assert progress[0].phase == "planning"
+    assert progress[-1].status == "completed"
+    sequences = [item.sequence for item in progress]
+    assert sequences == sorted(set(sequences))
+    phase_order = {
+        name: index
+        for index, name in enumerate(("planning", "execution", "evidence", "analysis", "delivery"))
+    }
+    assert [phase_order[item.phase] for item in progress] == sorted(
+        phase_order[item.phase] for item in progress
+    )
+    assert [type(item) for item in events].count(StartEvent) == 1
+    assert isinstance(events[-1], DoneEvent)
 
 
 def test_primary_failure_is_terminal_and_never_falls_back(monkeypatch) -> None:
@@ -298,10 +334,15 @@ def test_missing_flag_attribute_is_not_treated_as_explicitly_disabled(monkeypatc
     assert events[1].reason == "GOVERNED_SALES_PRIMARY_NOT_CONFIGURED"
 
 
-def _configure(monkeypatch, *, enabled: bool) -> None:
+def _configure(monkeypatch, *, enabled: bool, progress_enabled: bool = False) -> None:
     monkeypatch.setattr(
         "app.application.chat_service.get_settings",
-        lambda: SimpleNamespace(flags=SimpleNamespace(sales_logistics_analytics_v1=enabled)),
+        lambda: SimpleNamespace(
+            flags=SimpleNamespace(
+                sales_logistics_analytics_v1=enabled,
+                execution_progress_sse_v1=progress_enabled,
+            )
+        ),
     )
     monkeypatch.setattr("app.application.chat_service._shared_context_tool_enabled", lambda: True)
     monkeypatch.setattr(
@@ -319,12 +360,19 @@ def _collect(
     legacy_execution_intent_adapter=None,
     route_plan_status: str = "planned",
     route_plan_disposition: str = "proceed",
+    execution_progress: bool = False,
 ) -> list:
     async def _run() -> list:
         return [
             event
             async for event in run_chat_stream(
-                ChatRequest(message="governed business request", workspace_mode="business"),
+                ChatRequest(
+                    message="governed business request",
+                    workspace_mode="business",
+                    execution_progress_version=(
+                        "execution-task-progress.v2" if execution_progress else None
+                    ),
+                ),
                 query_envelope=_env("request-1"),
                 route_plan_service=_FixedRoutePlanService(
                     goal_type,

@@ -152,7 +152,15 @@ def _to_message_dto(
         role=record.role,
         content=record.content,
         citations=record.citations,
-        structured_result=record.structured_result,
+        structured_result=(
+            {
+                key: value
+                for key, value in record.structured_result.items()
+                if key != "attachment_analysis_reuse_key"
+            }
+            if record.structured_result is not None
+            else None
+        ),
         request_id=record.request_id,
         ordinal=record.ordinal,
         session_revision=session_revision,
@@ -258,6 +266,14 @@ def delete_session(
     container: Container = Depends(get_container),
     principal: IdentityPrincipal | None = Depends(resolve_session_principal),
 ) -> None:
+    attachment_store = getattr(container, "chat_attachment_store", None)
+    if principal is not None and hasattr(attachment_store, "prepare_session_delete"):
+        try:
+            attachment_store.prepare_session_delete(
+                actor_id=principal.user_id, session_id=session_id
+            )
+        except ChatAttachmentNotFound as exc:
+            raise HTTPException(status_code=404, detail="session not found") from exc
     _run(lambda: service.delete_session(session_id))
     attachment_service = getattr(container, "chat_attachment_service", None)
     if principal is None or attachment_service is None:

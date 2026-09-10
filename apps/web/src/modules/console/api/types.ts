@@ -416,6 +416,7 @@ export interface OperationSnapshotDto {
 export interface QueryDetail {
   query: QueryLogRecord;
   audit: AuditRecord[];
+  conversation?: import("@shared/observability").QueryConversationV1 | null;
 }
 
 // P2-2: auto-screened bad-case candidate (read-only; capturing into the

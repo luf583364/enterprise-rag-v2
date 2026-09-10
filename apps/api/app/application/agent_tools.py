@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 import inspect
-from datetime import date, datetime
+from datetime import UTC, date, datetime
+from collections.abc import Callable
 from typing import Any, Literal, Protocol, runtime_checkable
 from uuid import uuid4
 
@@ -33,6 +34,9 @@ from app.domain.agent_run.versioned_refs import RuntimeLineageRefV1
 from app.domain.agent_run.planning import ToolName
 from app.domain.db.models import DbResultDTO
 from app.domain.retrieval.evidence import EvidencePack
+from app.domain.skill_runtime.knowledge_scope import KnowledgeSkillScopeV1
+from app.domain.retrieval.snapshot_validation import require_pack_matches_snapshot
+from app.application.knowledge_base_access_guard import KnowledgeBaseSourceBinding
 from app.domain.query_routing.query_envelope import (
     ContractId,
     ContractModel,
@@ -62,6 +66,33 @@ class ToolExecutionContext(BaseModel):
     attachment_refs: tuple[ContractId, ...] = ()
     period_start: date | None = None
     period_end: date | None = None
+
+    knowledge_scope: KnowledgeSkillScopeV1 | None = None
+
+    def for_node(self, node: ExecutionNode) -> "ToolExecutionContext":
+        """Derive one invocation from the sealed selection, without widening it."""
+        scope = self.knowledge_scope
+        if scope is None:
+            return self
+        if (
+            scope.grant.to_execution_ref() != self.control.binding.scope_grant_ref
+            or node not in self.control.plan.nodes
+            or node.tool_name != "knowledge_search"
+        ):
+            raise ExecutionScopeViolation("KNOWLEDGE_SKILL_NODE_SCOPE_MISMATCH")
+        source = next(
+            (item for item in scope.sources if node.knowledge_base_ids == (item.kb_id,)), None
+        )
+        if source is None or node.source_ids != (source.source_id,):
+            raise ExecutionScopeViolation("KNOWLEDGE_SKILL_NODE_SCOPE_MISMATCH")
+        return self.model_copy(
+            update={
+                "knowledge_base_id": source.kb_id,
+                "source_ids": (source.source_id,),
+                "document_ids": node.document_ids,
+                "attachment_refs": node.attachment_refs,
+            }
+        )
 
     @field_validator("source_ids", "entity_refs", "document_ids", "attachment_refs")
     @classmethod
@@ -98,21 +129,22 @@ class ToolExecutionContext(BaseModel):
         *,
         at: datetime | None = None,
     ) -> None:
+        scoped = self.for_node(node)
         self.control.assert_can_invoke(
             node,
-            source_ids=self.source_ids,
+            source_ids=scoped.source_ids,
             entity_refs=(
                 self.entity_refs
                 if node.tool_name in {"business_lookup", "descriptive_analytics"}
                 else ()
             ),
             knowledge_base_ids=(
-                (self.knowledge_base_id,)
-                if node.tool_name == "knowledge_search" and self.knowledge_base_id
+                (scoped.knowledge_base_id,)
+                if node.tool_name == "knowledge_search" and scoped.knowledge_base_id
                 else ()
             ),
-            document_ids=self.document_ids,
-            attachment_refs=self.attachment_refs,
+            document_ids=scoped.document_ids,
+            attachment_refs=scoped.attachment_refs,
             at=at,
         )
 
@@ -363,8 +395,16 @@ class BusinessLookupTool:
 class KnowledgeSearchTool:
     tool_name: ToolName = "knowledge_search"
 
-    def __init__(self, service: Any) -> None:
+    def __init__(
+        self,
+        service: Any,
+        *,
+        membership_verifier: Any | None = None,
+        clock: Callable[[], datetime] = lambda: datetime.now(UTC),
+    ) -> None:
         self._service = service
+        self._membership_verifier = membership_verifier
+        self._clock = clock
 
     async def execute(
         self, node: ExecutionNode, context: ToolExecutionContext
@@ -374,14 +414,52 @@ class KnowledgeSearchTool:
             raise ValueError("knowledge search requires a scope-bound knowledge_base_id")
         if context.document_ids or context.attachment_refs:
             raise ExecutionScopeViolation("DOCUMENT_FILTER_NOT_ENFORCED")
+        scope = context.knowledge_scope
+        retrieval_kwargs = {}
+        snapshot_ref = None
+        if scope is not None:
+            scope.require_current(self._clock())
+            snapshot_ref = next(
+                ref
+                for ref in scope.snapshot.knowledge_bases
+                if ref.kb_id == context.knowledge_base_id
+            )
+            retrieval_kwargs = {
+                "scope_grant": scope.grant,
+                "source_bindings": tuple(
+                    KnowledgeBaseSourceBinding(**item.model_dump())
+                    for item in scope.sources
+                    if item.kb_id == context.knowledge_base_id
+                ),
+                "auth_session_id": scope.auth_session_id,
+                "identity_version": scope.identity_version,
+            }
         pack: EvidencePack = await anyio.to_thread.run_sync(
             lambda: self._service.retrieve(
                 context.effective_query,
                 context.knowledge_base_id,
                 period_start=context.period_start,
                 period_end=context.period_end,
+                **({"snapshot_ref": snapshot_ref, **retrieval_kwargs} if scope is not None else {}),
             )
         )
+        if snapshot_ref is not None:
+            require_pack_matches_snapshot(pack, snapshot_ref)
+            if pack.items:
+                if self._membership_verifier is None:
+                    raise ExecutionScopeViolation("KNOWLEDGE_BASE_EVIDENCE_MEMBERSHIP_UNAVAILABLE")
+                await anyio.to_thread.run_sync(
+                    lambda: self._membership_verifier.require_membership(
+                        tuple(item.knowledge_base_lineage for item in pack.items)
+                    )
+                )
+            await anyio.to_thread.run_sync(
+                lambda: self._service.revalidate_snapshot_access(
+                    stage="evidence_ingress", snapshot_refs=(snapshot_ref,), **retrieval_kwargs
+                )
+            )
+            if pack.partial_result or pack.failed_resource_ids:
+                raise ExecutionScopeViolation("KNOWLEDGE_SKILL_RETRIEVAL_INCOMPLETE")
         if not pack.items:
             return _envelope(
                 node,

@@ -35,6 +35,7 @@ from app.application.lf_runtime_closure import (
     LfOracleSchemaFingerprintPreflight,
     LfRuntimeClosureError,
     lf_schema_fingerprint_from_rows,
+    require_lf_execution_policy_scope,
     resolve_lf_policy_refs,
 )
 from app.domain.analytics.data_quality import (
@@ -51,6 +52,36 @@ from app.domain.db.catalog import LF_LOGISTICS_SOURCE_ID, LF_SALES_SOURCE_ID
 from app.domain.query_routing.scope_grant import AuthorizedScopeGrant
 
 NOW = datetime(2026, 8, 24, 12, tzinfo=UTC)
+
+
+def test_execution_policy_scope_binds_each_query_to_exact_metric_and_dimension() -> None:
+    policy = runtime_module._LF_RUNTIME_POLICIES[LF_SALES_SOURCE_ID]
+    grant = _grant(
+        source_id=LF_SALES_SOURCE_ID,
+        profile_version=policy.profile_version,
+        binding_version=policy.binding_version,
+    )
+    row_refs, field_refs = resolve_lf_policy_refs(
+        grant=grant,
+        source_id=LF_SALES_SOURCE_ID,
+    )
+    require_lf_execution_policy_scope(
+        query_id="sales_order_count_by_month",
+        source_id=LF_SALES_SOURCE_ID,
+        row_policy_refs=row_refs,
+        field_policy_refs=field_refs,
+        metric_ids=("sales_order_count",),
+        dimension_ids=("sales_month",),
+    )
+    with pytest.raises(LfRuntimeClosureError, match="LF_RUNTIME_POLICY_SCOPE_INVALID"):
+        require_lf_execution_policy_scope(
+            query_id="sales_order_count_by_month",
+            source_id=LF_SALES_SOURCE_ID,
+            row_policy_refs=row_refs,
+            field_policy_refs=field_refs,
+            metric_ids=("sales_amount_total",),
+            dimension_ids=("sales_month",),
+        )
 
 
 class _Cursor:

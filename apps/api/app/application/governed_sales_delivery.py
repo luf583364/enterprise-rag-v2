@@ -73,6 +73,7 @@ _CHART_ACCESSIBLE_SUMMARY = (
 __all__ = [
     "DeliveryArtifactsV2",
     "GovernedSalesDeliveryCoordinator",
+    "GovernedStandardDeliveryCoordinator",
     "project_governed_answer_blocks_v2",
 ]
 
@@ -718,3 +719,7 @@ def _terminal_result(
 
 def _stable_id(prefix: str, value: object) -> str:
     return f"{prefix}-{canonical_sha256(value)[:24]}"
+
+
+# Neutral public name for additional governed standard report families.
+GovernedStandardDeliveryCoordinator = GovernedSalesDeliveryCoordinator

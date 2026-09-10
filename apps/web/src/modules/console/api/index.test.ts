@@ -5,6 +5,8 @@ import {
   captureBadCandidate,
   getKnowledgeBaseRuntime,
   getOperationSnapshot,
+  getQueryActors,
+  getTraceQueries,
   updateBadCaseReview,
 } from "@/modules/console/api";
 import { ConsoleApiError } from "@/modules/console/api/types";
@@ -18,6 +20,20 @@ describe("console observability api", () => {
 
   afterEach(() => {
     vi.unstubAllGlobals();
+  });
+
+  it("filters request records by the selected account on the server", async () => {
+    const fetchMock = vi.fn(async () => new Response("[]"));
+    vi.stubGlobal("fetch", fetchMock);
+    await getTraceQueries(200, "actor /人事");
+    expect(fetchMock).toHaveBeenCalledWith(
+      `/api/observability/queries?limit=200&actor_id=${encodeURIComponent("actor /人事")}`,
+      expect.anything(),
+    );
+    await getQueryActors();
+    expect(fetchMock).toHaveBeenLastCalledWith("/api/observability/query-actors", expect.anything());
+    await getTraceQueries(200);
+    expect(fetchMock).toHaveBeenLastCalledWith("/api/observability/queries?limit=200", expect.anything());
   });
 
   it("captures an auto-screened candidate into the bad-case queue", async () => {

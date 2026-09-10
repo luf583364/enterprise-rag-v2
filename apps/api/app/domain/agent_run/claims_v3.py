@@ -511,6 +511,20 @@ class VerifiedAnalysisSnapshotPayloadV3(ContractModel):
                 )
 
     def _validate_period_sum(self, calculation: CalculationLineageV3) -> None:
+        evidence_by_id = {item.evidence_id: item for item in self.analysis_input.evidence.items}
+        try:
+            calculation_items = tuple(
+                evidence_by_id[item] for item in calculation.input_evidence_ids
+            )
+        except KeyError as exc:
+            raise ValueError("period_sum Evidence does not resolve in the governed Bundle") from exc
+        report_windows = tuple(
+            item.candidate.content.observation.report_window for item in calculation_items
+        )
+        if any(window is not None for window in report_windows):
+            self._validate_report_window_period_sum(calculation, calculation_items)
+            return
+
         coverage = tuple(
             item
             for item in self.analysis_input.evidence.requirement_coverage
@@ -526,7 +540,6 @@ class VerifiedAnalysisSnapshotPayloadV3(ContractModel):
             (*requirement.qualified_item_ids, *requirement.limited_item_ids)
         ):
             raise ValueError("period_sum cannot include mismatched or unclassified Evidence")
-        evidence_by_id = {item.evidence_id: item for item in self.analysis_input.evidence.items}
         try:
             requested_items = tuple(evidence_by_id[item] for item in requested_evidence_ids)
         except KeyError as exc:
@@ -598,6 +611,117 @@ class VerifiedAnalysisSnapshotPayloadV3(ContractModel):
         )
         if calculation.result_decimal != expected_result:
             raise ValueError("period_sum result must equal the exact Decimal observation sum")
+
+    def _validate_report_window_period_sum(
+        self,
+        calculation: CalculationLineageV3,
+        requested_items: tuple[object, ...],
+    ) -> None:
+        """Validate an exact report-role sum without weakening the legacy month rule."""
+
+        observations = tuple(item.candidate.content.observation for item in requested_items)
+        if not observations or any(item.report_window is None for item in observations):
+            raise ValueError("report period_sum requires report windows on every input")
+        windows = tuple(item.report_window for item in observations)
+        if any(
+            item.metric_id != calculation.formula_id
+            or item.null_state != "present"
+            or item.value_decimal is None
+            for item in observations
+        ):
+            raise ValueError("report period_sum requires present values for one metric")
+        first = windows[0]
+        assert first is not None
+        if first.window_role not in {"primary", "previous_period"}:
+            raise ValueError("report period_sum accepts only primary or previous_period windows")
+        if any(
+            window is None
+            or window.window_role != first.window_role
+            or window.report_request_plan_ref != first.report_request_plan_ref
+            or window.period_type != first.period_type
+            or window.point_count != first.point_count
+            or window.timezone != first.timezone
+            for window in windows
+        ):
+            raise ValueError("report period_sum inputs must share one verified report role")
+
+        ordered = tuple(
+            sorted(
+                requested_items,
+                key=lambda item: item.candidate.content.observation.report_window.point_index,
+            )
+        )
+        ordered_observations = tuple(item.candidate.content.observation for item in ordered)
+        ordered_windows = tuple(item.report_window for item in ordered_observations)
+        if tuple(item.point_index for item in ordered_windows) != tuple(range(first.point_count)):
+            raise ValueError("report period_sum requires every report point exactly once")
+        if any(
+            left.end_at_exclusive != right.start_at
+            for left, right in zip(ordered_windows, ordered_windows[1:])
+        ):
+            raise ValueError("report period_sum windows must be non-overlapping and contiguous")
+
+        same_role_items = tuple(
+            item
+            for item in self.analysis_input.evidence.items
+            if item.candidate.content.observation.metric_id == calculation.formula_id
+            and item.candidate.content.observation.report_window is not None
+            and item.candidate.content.observation.report_window.window_role == first.window_role
+        )
+        if {item.evidence_id for item in ordered} != {item.evidence_id for item in same_role_items}:
+            raise ValueError("report period_sum must close the complete verified role")
+        coverage_by_evidence = {
+            evidence_id: coverage
+            for coverage in self.analysis_input.evidence.requirement_coverage
+            for evidence_id in coverage.matching_item_ids
+        }
+        if any(
+            item.evidence_id not in coverage_by_evidence
+            or coverage_by_evidence[item.evidence_id].status not in {"covered", "limited"}
+            or item.evidence_id
+            not in {
+                *coverage_by_evidence[item.evidence_id].qualified_item_ids,
+                *coverage_by_evidence[item.evidence_id].limited_item_ids,
+            }
+            for item in ordered
+        ):
+            raise ValueError("report period_sum requires classified Evidence coverage")
+        source_closures = {
+            (
+                tuple(item.candidate.content.semantic_closure.data_profile_refs),
+                tuple(
+                    binding.to_ref()
+                    for binding in item.candidate.content.semantic_closure.source_bindings
+                ),
+            )
+            for item in ordered
+        }
+        if len(source_closures) != 1:
+            raise ValueError("report period_sum inputs must share one exact governed source")
+        if {item.observation_kind for item in ordered_observations} != {
+            calculation.input_observation_kind
+        }:
+            raise ValueError("report period_sum input observation kind mismatch")
+        expected_evidence_ids = tuple(item.evidence_id for item in ordered)
+        expected_observation_refs = tuple(item.observation_id for item in ordered_observations)
+        expected_observation_hashes = tuple(
+            item.candidate.observation_member_hash for item in ordered
+        )
+        if calculation.input_evidence_ids != expected_evidence_ids:
+            raise ValueError("report period_sum Evidence refs must preserve point order")
+        if calculation.input_observation_refs != expected_observation_refs:
+            raise ValueError("report period_sum observation refs must preserve point order")
+        if calculation.input_observation_hashes != expected_observation_hashes:
+            raise ValueError("report period_sum observation hashes must match governed Evidence")
+        expected_unit = _period_sum_unit(calculation.formula_id, ordered_observations[0].unit_code)
+        if calculation.unit != expected_unit:
+            raise ValueError("report period_sum unit does not match metric semantics")
+        expected_result = sum(
+            (item.value_decimal for item in ordered_observations if item.value_decimal is not None),
+            Decimal("0"),
+        )
+        if calculation.result_decimal != expected_result:
+            raise ValueError("report period_sum result must equal the exact Decimal point sum")
 
     def _validate_period_comparison(
         self,

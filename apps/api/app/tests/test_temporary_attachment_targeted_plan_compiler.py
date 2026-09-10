@@ -184,7 +184,9 @@ def _route_plan(
     )
 
 
-def _compiler(resolver: _Resolver, *, enabled: bool = True) -> AttachmentTargetedExecutionPlanCompiler:
+def _compiler(
+    resolver: _Resolver, *, enabled: bool = True
+) -> AttachmentTargetedExecutionPlanCompiler:
     return AttachmentTargetedExecutionPlanCompiler(
         scope_resolver=resolver,  # type: ignore[arg-type]
         enabled=enabled,
@@ -304,7 +306,12 @@ def test_compiler_rejects_grant_or_evidence_scope_broadening_before_resolution()
     assert resolver.calls == []
 
     widened = grant.model_copy(
-        update={"authorized_capability_ids": (TEMPORARY_ATTACHMENT_TARGETED_CAPABILITY_ID, "knowledge_search")}
+        update={
+            "authorized_capability_ids": (
+                TEMPORARY_ATTACHMENT_TARGETED_CAPABILITY_ID,
+                "knowledge_search",
+            )
+        }
     )
     with pytest.raises(
         AttachmentTargetedExecutionCompileError,

@@ -127,6 +127,74 @@ def test_answer_for_a_later_blocker_does_not_skip_the_current_entity_question(
     )
 
 
+def test_report_scope_resumes_through_the_generic_clarification_mode(tmp_path) -> None:
+    engine = make_engine(f"sqlite:///{(tmp_path / 'report-scope-resume.db').as_posix()}")
+    init_db(engine)
+    service = RouteClarificationService(
+        SqlitePendingRouteStore(make_session_factory(engine)),
+        token_factory=lambda: "resume-token-value-with-at-least-24-chars",
+        state_id_factory=lambda: "pending-1",
+    )
+    issued = service.open(
+        envelope=_envelope(),
+        route_plan_id="plan-1",
+        route_plan_revision=1,
+        unresolved_goal_types=("delivery.report_request",),
+        resolved_slot_refs=(),
+        missing_requirements=("report_scope",),
+        scope_intent=_scope(),
+        grant_ref=None,
+        now=NOW,
+    )
+    answer = _packet("2025年6月销售月报").model_copy(update={"mode": "clarification"})
+
+    resumed = service.pending_for_packet(
+        envelope=_envelope(),
+        packet=answer,
+        continuation=PendingRouteResume(
+            pending_route_state_id=issued.state.pending_state_id,
+            resume_token=issued.resume_token,
+        ),
+        now=NOW,
+    )
+
+    assert resumed == issued.state
+    assert resumed.missing_requirements == ("report_scope",)
+
+
+def test_explicit_sales_report_scope_resumes_without_generic_mode(tmp_path) -> None:
+    engine = make_engine(f"sqlite:///{(tmp_path / 'explicit-report-scope.db').as_posix()}")
+    init_db(engine)
+    service = RouteClarificationService(
+        SqlitePendingRouteStore(make_session_factory(engine)),
+        token_factory=lambda: "resume-token-value-with-at-least-24-chars",
+        state_id_factory=lambda: "pending-1",
+    )
+    issued = service.open(
+        envelope=_envelope(),
+        route_plan_id="plan-1",
+        route_plan_revision=1,
+        unresolved_goal_types=("delivery.report_request",),
+        resolved_slot_refs=(),
+        missing_requirements=("report_scope",),
+        scope_intent=_scope(),
+        grant_ref=None,
+        now=NOW,
+    )
+
+    resumed = service.pending_for_packet(
+        envelope=_envelope(),
+        packet=_packet("2025年6月销售月报"),
+        continuation=PendingRouteResume(
+            pending_route_state_id=issued.state.pending_state_id,
+            resume_token=issued.resume_token,
+        ),
+        now=NOW,
+    )
+
+    assert resumed == issued.state
+
+
 def _packet(query: str) -> ContextPacket:
     return ContextPacket(
         context_packet_id="context-1",

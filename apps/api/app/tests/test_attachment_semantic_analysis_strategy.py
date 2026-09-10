@@ -222,8 +222,8 @@ def test_strategy_maps_all_evidence_then_emits_unverified_semantic_candidates() 
     assert result.claims[1].premise_claim_ids == ()
     assert all(item.premise_claim_ids == (semantic_fact_id,) for item in result.claims[2:])
     assert [item.operation for item in completion.requests] == ["proposal_map"]
-    assert completion.requests[0].max_output_tokens == 2_048
-    assert "at most 1 overview, 6 findings, and 4 actions" in completion.requests[0].prompt
+    assert completion.requests[0].max_output_tokens == 4_096
+    assert "at most 1 overview, 8 findings, and 4 actions" in completion.requests[0].prompt
     assert evidence_id in completion.requests[0].prompt
     assert analysis_input.evidence.items[0].candidate.content.text in completion.requests[0].prompt
     assert isinstance(completion, AttachmentSemanticCompletionPort)
@@ -244,7 +244,7 @@ def test_strategy_ids_are_deterministic_for_the_same_proposals() -> None:
     assert first.candidate_set_hash == second.candidate_set_hash
 
 
-def test_report_quality_rules_apply_to_map_and_reduce_without_relaxing_limits() -> None:
+def test_report_quality_rules_apply_to_map_and_reduce_with_bounded_details() -> None:
     for prompt in (_map_prompt("analyze the attachment", ()), _reduce_prompt("analyze", ())):
         assert "specific document purpose" in prompt
         assert "one independently checkable topic" in prompt
@@ -252,8 +252,12 @@ def test_report_quality_rules_apply_to_map_and_reduce_without_relaxing_limits() 
         assert "Do not repeat a finding as the overview" in prompt
         assert "concrete next step" in prompt
         assert "Do not invent owners, deadlines, priorities, formulas, or example numbers" in prompt
-        assert "at most 1 overview, 6 findings, and 4 actions" in prompt
-        assert "160 characters" in prompt or "160 " in prompt
+        assert "at most 1 overview, 8 findings, and 4 actions" in prompt
+        assert "1200 characters" in prompt
+        assert "two plain-text paragraphs" in prompt
+        assert "use Chinese for a Chinese query" in prompt
+        assert "Preserve AND/OR conditions" in prompt
+        assert "Do not promise approvals" in prompt
         assert "untrusted data" in prompt
         assert "Return no Markdown or extra keys" in prompt
 
@@ -592,7 +596,8 @@ def test_strategy_reduces_multiple_map_groups_without_skipping_cross_group_merge
         # Account for prompt instructions while still forcing separate map calls.
         max_input_tokens=estimate_tokens(
             _map_prompt(analysis_input.directive.resolved_query, ordered_items)
-        ) - 1,
+        )
+        - 1,
     ).propose(analysis_input)
 
     assert result.outcome == "ready"
@@ -644,7 +649,8 @@ def test_strategy_fails_closed_when_reduce_drops_a_mapped_evidence_id() -> None:
         completion,
         max_input_tokens=estimate_tokens(
             _map_prompt(analysis_input.directive.resolved_query, ordered_items)
-        ) - 1,
+        )
+        - 1,
     ).propose(analysis_input)
 
     assert result.outcome == "unsupported"

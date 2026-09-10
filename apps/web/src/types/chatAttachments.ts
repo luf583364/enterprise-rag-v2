@@ -1,4 +1,15 @@
-export type ChatAttachmentStatus = "uploading" | "ready" | "error";
+export type {
+  ChatAttachmentAssetV1,
+  ChatAttachmentCatalogPageV1,
+  ChatAttachmentCatalogCapabilityV1,
+  ChatAttachmentCapabilityMode,
+  ChatAttachmentCapabilityV1,
+  ChatAttachmentJobStage,
+  ChatAttachmentJobStatus,
+  ChatAttachmentJobV1,
+} from "@shared/chat-attachments";
+
+export type ChatAttachmentStatus = "uploading" | "processing" | "ready" | "error";
 
 export interface ChatAttachmentDraft {
   id: string;
@@ -7,6 +18,10 @@ export interface ChatAttachmentDraft {
   contentType: string;
   status: ChatAttachmentStatus;
   progress: number;
+  sessionId?: string;
+  jobId?: string;
+  jobStage?: import("@shared/chat-attachments").ChatAttachmentJobStage;
+  canRefreshJob?: boolean;
   attachmentRef?: string;
   error?: string;
 }

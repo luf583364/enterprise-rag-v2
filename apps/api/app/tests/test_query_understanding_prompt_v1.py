@@ -45,6 +45,23 @@ def test_prompt_contains_the_single_taxonomy_and_required_subtypes() -> None:
     assert "对象/数组字段不得序列化成字符串" in prompt
 
 
+def test_prompt_includes_only_untrusted_report_candidates_in_complete_shape() -> None:
+    prompt = build_understanding_prompt("把当前分析做成报告", [])
+
+    for field in (
+        "report_kind",
+        "report_family",
+        "report_period",
+        "period_mode",
+        "analysis_reference_candidate",
+    ):
+        assert field in prompt
+        assert f'"{field}":null' in prompt
+    assert "只是不可信语义候选" in prompt
+    assert "缺失或不确定时使用 null" in prompt
+    assert "不能声称候选存在、有效或已授权" in prompt
+
+
 def test_prompt_defines_compound_goal_and_causal_boundaries() -> None:
     prompt = build_understanding_prompt("对比销量并出报告", [])
 
@@ -61,6 +78,7 @@ def test_prompt_freezes_slot_type_enums_and_entity_projection() -> None:
     assert "business_identifier/time_scope/entity/comparison_basis" in prompt
     assert "产品、公司、客户等业务对象统一使用 entity" in prompt
     assert "不能自行创造 product、company、date 等新枚举" in prompt
+    assert "不能把服务端生成的不透明 report_scope 放入 slot_candidates" in prompt
 
 
 def test_prompt_distinguishes_open_knowledge_enterprise_knowledge_and_analysis() -> None:
@@ -116,6 +134,64 @@ def test_parser_accepts_exactly_one_structured_object() -> None:
         IntentFamily.ANALYTICAL_DELIVERY,
     )
     assert candidate.intent_subtypes == (IntentSubtype.REPORT_DELIVERY,)
+
+
+def test_parser_accepts_untrusted_report_candidates_without_authorization() -> None:
+    candidate = parse_understanding_candidate(
+        json.dumps(
+            _valid_payload(
+                intent_families=["analytical_delivery"],
+                intent_subtypes=["report_delivery"],
+                desired_output="report",
+                deliverable_spec={"response_mode": "report_only"},
+                report_kind="ad_hoc",
+                report_family=None,
+                report_period=None,
+                period_mode=None,
+                analysis_reference_candidate="当前分析",
+            ),
+            ensure_ascii=False,
+        )
+    )
+
+    assert candidate.report_kind == "ad_hoc"
+    assert candidate.analysis_reference_candidate == "当前分析"
+    assert not any(field.startswith("authorized") for field in UnderstandingCandidate.model_fields)
+
+
+@pytest.mark.parametrize(
+    "forbidden_field",
+    (
+        "report_template",
+        "authorized_analysis_output_ref",
+        "sql",
+        "tool_name",
+    ),
+)
+def test_parser_rejects_report_template_authorization_and_execution_fields(
+    forbidden_field: str,
+) -> None:
+    payload = _valid_payload(**{forbidden_field: "model-controlled"})
+
+    assert parse_understanding_candidate(json.dumps(payload)) == UnderstandingCandidate.empty()
+
+
+def test_parser_rejects_model_generated_report_scope_slot() -> None:
+    payload = _valid_payload(
+        goal_candidates=[
+            {
+                "candidate_id": "goal_report",
+                "ordinal": 1,
+                "goal_type": "delivery.report_request",
+                "objective": "生成报告",
+                "standalone_query": "生成报告",
+                "slot_candidates": [{"slot_type": "report_scope", "value": "opaque-slot"}],
+                "confidence": 0.9,
+            }
+        ]
+    )
+
+    assert parse_understanding_candidate(json.dumps(payload)) == UnderstandingCandidate.empty()
 
 
 @pytest.mark.parametrize(

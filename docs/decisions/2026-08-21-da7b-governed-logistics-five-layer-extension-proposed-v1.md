@@ -2,9 +2,16 @@
 
 ## 状态
 
-**Proposed — 等待 Owner 明确接受；接受前不得接线、启用或切流。**
+**Proposed — 仅正式 `EP_EXPRESSORDER` 扩展及其切流仍等待 Owner 明确接受；当前 LF 验收切片不在该待审范围内。**
 
-本提案是已接受的[销售物流分析五层主链 ADR](./2026-08-21-sales-logistics-analytics-five-layer-primary-v1.md)的 DA-7B 增量决策，不替代其中的边界、安全控制或 Owner phase gate。DA-7A 已发布物流语义、只读 Query Catalog、真实 Oracle DataProfile 候选和 Data Quality Gate 候选；本 ADR 只决定如何把该安全切片接到现有主链，不批准新的业务口径，也不批准真实流量切换。
+本提案是已接受的[销售物流分析五层主链 ADR](./2026-08-21-sales-logistics-analytics-five-layer-primary-v1.md)的 DA-7B 增量决策，不替代其中的边界、安全控制或 Owner phase gate。本文原始正文记录 2026-08-21 对正式 `EP_EXPRESSORDER` 扩展的提案；Owner 后续通过 `DA-LF-2024-2025-2026-08-24` 单独批准了 `EXPUSER.LF_CESHI` 验收切片。该 LF 决策不批准正式 EP 扩展，也不批准真实报表流量切换。
+
+> **历史范围说明（2026-09-09）：** 下文 2026-08-21 原始章节中的 EP Profile 候选、
+> `1900-01-01` 待分类和“实现前 Owner review gate”只约束正式 `EP_EXPRESSORDER` 扩展。
+> 当前 LF 报表实现与 2026-09-08 对账应按
+> [`sales_logistics_business_semantics_p0.md` §1.1](../analytics/sales_logistics_business_semantics_p0.md)
+> 判断：LF 源、状态、有效且非 1900 的出库日期、单位及 exact Profile/Binding/DQ 已获批准。
+> 仍未批准的是正式 EP 扩展、物流报表 rollout 和最终 cutover。
 
 ## 背景与当前状态
 
@@ -392,3 +399,60 @@ pytest -q
 - [AgentRunState V3 决策](./2026-08-21-governed-analytics-agent-run-state-v3.md)
 - [Five-layer runtime V3 adapter](./2026-08-21-five-layer-runtime-v3-adapter.md)
 - [系统运行指南](../architecture/system_operating_guide.md)
+
+## 2026-09-08 reconciliation note
+
+This proposal remains **Proposed** and does not authorize runtime cutover. The
+unified governed reporting contracts now supersede the older monthly-only and
+ReportSnapshot V2 descriptions in this document: standard logistics reports
+must enter through `ReportRequestPlanV1`, resolve a versioned report
+definition/profile, execute through the shared standard report coordinator,
+and freeze `ReportSnapshotV4` before Delivery export.
+
+The first governed logistics report slice is limited to day, week, and month
+profiles with exactly two core metrics: `shipment_count` and
+`delivery_quantity_total`. It does not authorize sales/logistics joins,
+customer/product/cost/region analysis, cross-unit calculations, or a separate
+logistics orchestration path.
+
+Report rollout is guarded by the independent
+`FF_V2_GOVERNED_LOGISTICS_REPORTS_V1` flag in addition to the existing governed
+standard report and governed analytics prerequisites. This independent flag
+replaces the shared-flag report rollout wording above; it is default-off and is
+currently false in the local runtime mirror. Disabling it returns logistics
+report requests to the unsupported/refusal behavior while leaving the existing
+analytics capability and sales report path unchanged.
+
+Owner decision `DA-LF-2024-2025-2026-08-24` already fixes this LF slice to
+`EXPUSER.LF_CESHI`, shipment grain keyed by `EXPRESS_NUM`, states 6/7/8,
+non-null and non-`1900-01-01` `LEAVE_OUT_DATE`, and `TRANSPORT_TONNE` in
+tonnes. It also approves the revision-1 LF Profile, Binding, DQ Gate, and
+versioned quality-policy closure. `lf_runtime_closure.py` pins those exact refs
+and the LF query catalog excludes the invalid date before aggregation; neither
+path discovers a latest artifact or falls back to `EP_EXPRESSORDER`, a sales
+source, or SQLite. The older EP Profile and sentinel discussion above remains
+pending only for a future formal EP extension.
+
+The logistics report flag remains false because logistics report rollout and
+final cutover still require the separate Owner gate. Keeping it false is not
+evidence that the approved LF source/status/date/unit semantics are pending.
+
+The approved LF mapping was reconciled read-only against Oracle on 2026-09-08 at
+`2025-12-01T08:00:00+08:00`. Day, week, and month all matched the governed
+pipeline for both current and comparison windows: current shipment counts were
+`135`, `1,104`, and `5,437`; current delivery quantities were `3,901.5`,
+`32,346.9`, and `157,191.4` tonnes. Comparison counts were `135`, `1,314`, and
+`5,730`; comparison quantities were `3,873`, `37,776`, and `166,159.85`
+tonnes. The evidence record hash is
+`8112f6afd4cf2635647fe11c190bba9710ba08531214c28cd4a30c059cb564ea`, the
+profile ref hash is
+`e6487bb980e568223602b5bf281f97621aa2728ec8b9b24f5272bcfdb50e4c67`, and
+the binding hash is
+`9475db28fa2fdaf6a4a6ec8522d3c64955b24aa6e869a2fc3da65f075005481a`.
+The exact DQ Gate hash used by the same closure is
+`238323bded0d9902800f24c2a5f03c17464efa31d50ae90dd27b2b1370c2ddfa`, and
+its versioned quality-policy hash is
+`bd1c397440ee9231661c5325397e2b35708df3393bc4b7e43ec0c72b8ee329b6`.
+This is reconciliation evidence for the already approved LF slice. It does
+not accept the formal EP extension, enable the logistics report flag, or
+approve rollout/cutover.

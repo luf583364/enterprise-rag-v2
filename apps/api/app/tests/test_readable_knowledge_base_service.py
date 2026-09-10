@@ -118,9 +118,7 @@ class _Availability:
         if self.error is not None:
             raise self.error
         return tuple(
-            record
-            for record in self.records
-            if record.knowledge_base.kb_id in knowledge_base_ids
+            record for record in self.records if record.knowledge_base.kb_id in knowledge_base_ids
         )
 
 

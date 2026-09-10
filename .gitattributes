@@ -5,3 +5,7 @@
 *.pdf binary
 *.docx binary
 *.xlsx binary
+
+# Generated report fixtures retain renderer whitespace and their manifest hashes.
+docs/reports/governed-report-analysis-reviewed/report.html whitespace=-blank-at-eol
+docs/reports/governed-report-skill-sample/report.html whitespace=-blank-at-eol

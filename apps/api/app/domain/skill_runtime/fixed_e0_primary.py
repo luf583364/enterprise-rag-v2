@@ -29,6 +29,7 @@ from app.domain.query_routing.route_plan import RoutePlan
 from app.domain.skill_runtime.fixed_e0_compile import (
     FixedE0SkillCompileRequestV1,
     FixedE0SkillPlanCompilationV1,
+    KnowledgeSkillCompileRequestV2,
 )
 
 FIXED_E0_PRIMARY_CONTEXT_PACKET_V1 = "fixed-e0-primary-context-packet.v1"
@@ -42,7 +43,7 @@ class _FixedE0PrimaryContextPacketPayloadV1(ContractModel):
     context_packet_id: ContractId
     revision: int = Field(ge=1)
     request_ref: RequestRef
-    compile_request: FixedE0SkillCompileRequestV1
+    compile_request: KnowledgeSkillCompileRequestV2 | FixedE0SkillCompileRequestV1
     compilation: FixedE0SkillPlanCompilationV1
     route_plan: RoutePlan
     analysis_directive: AnalysisDirective

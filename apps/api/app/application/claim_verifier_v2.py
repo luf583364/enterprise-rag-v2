@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import time
 from collections.abc import Callable, Iterable
+from concurrent.futures import ThreadPoolExecutor
 
 from app.domain.agent_run.analysis import AnalysisInputV1
 from app.domain.agent_run.analysis_input_v2 import AnalysisInputV2
@@ -31,7 +32,7 @@ from app.domain.agent_run.claims import (
     EvidenceReferenceV2,
     VerifiedClaimV2,
 )
-from app.domain.agent_run.evidence import GovernedEvidenceItem
+from app.domain.agent_run.evidence import GovernedEvidenceBundle, GovernedEvidenceItem
 from app.domain.agent_run.execution_result import ArtifactRef
 from app.domain.evidence.candidates import (
     AttachmentChunkSupportContentV1,
@@ -65,10 +66,14 @@ class ClaimVerifierV2:
         semantic_verifier: SemanticEntailmentVerifierPort | None = None,
         calculation_verifier: CalculationVerifierPort | None = None,
         monotonic_clock_ns: Callable[[], int] = time.monotonic_ns,
+        max_semantic_concurrency: int = 1,
     ) -> None:
+        if not 1 <= max_semantic_concurrency <= 4:
+            raise ValueError("semantic verification concurrency must be between 1 and 4")
         self._semantic_verifier = semantic_verifier
         self._calculation_verifier = calculation_verifier
         self._clock = monotonic_clock_ns
+        self._max_semantic_concurrency = max_semantic_concurrency
 
     def verify(
         self,
@@ -109,6 +114,7 @@ class ClaimVerifierV2:
         matrix_by_id = {matrix.matrix_id: matrix for matrix in matrices}
         calculation_ids = {item.calculation_id for item in calculations}
 
+        independent_claims: list[CandidateClaimV1] = []
         for claim in candidates.claims:
             if (
                 claim.verification_mode in {"semantic_entailment", "premise_bound_interpretation"}
@@ -116,14 +122,15 @@ class ClaimVerifierV2:
             ):
                 pending_semantic_claims.append(claim)
                 continue
-            accepted, reason_code, refs = self._verify_claim(
-                claim,
-                evidence,
-                analysis_input.evidence,
-                matrix_by_id=matrix_by_id,
-                calculation_ids=calculation_ids,
-                deadline_ns=deadline_ns,
-            )
+            independent_claims.append(claim)
+        for claim, (accepted, reason_code, refs) in self._verify_claim_group(
+            independent_claims,
+            evidence,
+            analysis_input.evidence,
+            matrix_by_id=matrix_by_id,
+            calculation_ids=calculation_ids,
+            deadline_ns=deadline_ns,
+        ):
             if accepted:
                 verified.append(
                     _verified_claim(
@@ -138,6 +145,7 @@ class ClaimVerifierV2:
         verified_by_id = {claim.claim_id: claim for claim in verified}
         while pending_semantic_claims:
             deferred: list[CandidateClaimV1] = []
+            eligible: list[CandidateClaimV1] = []
             progress = False
             for claim in pending_semantic_claims:
                 if not set(claim.premise_claim_ids) <= set(verified_by_id):
@@ -161,14 +169,15 @@ class ClaimVerifierV2:
                     claim = claim.model_copy(
                         update={"evidence_ids": tuple(sorted(premise_evidence_ids))}
                     )
-                accepted, reason_code, refs = self._verify_claim(
-                    claim,
-                    evidence,
-                    analysis_input.evidence,
-                    matrix_by_id=matrix_by_id,
-                    calculation_ids=calculation_ids,
-                    deadline_ns=deadline_ns,
-                )
+                eligible.append(claim)
+            for claim, (accepted, reason_code, refs) in self._verify_claim_group(
+                eligible,
+                evidence,
+                analysis_input.evidence,
+                matrix_by_id=matrix_by_id,
+                calculation_ids=calculation_ids,
+                deadline_ns=deadline_ns,
+            ):
                 if accepted:
                     verified_claim = _verified_claim(
                         claim,
@@ -250,6 +259,39 @@ class ClaimVerifierV2:
             reason_codes=(*reasons, *incomplete_reasons),
             data_as_of=data_as_of if has_output else None,
         )
+
+    def _verify_claim_group(
+        self,
+        claims: list[CandidateClaimV1],
+        evidence: dict[str, GovernedEvidenceItem],
+        bundle: GovernedEvidenceBundle,
+        *,
+        matrix_by_id: dict[str, ComparisonMatrixV2],
+        calculation_ids: set[str],
+        deadline_ns: int | None,
+    ) -> Iterable[tuple[CandidateClaimV1, tuple[bool, str, tuple[EvidenceReferenceV2, ...]]]]:
+        """Check one dependency-ready group without changing its output order.
+
+        Every worker goes through the existing scope checks and reads the same
+        absolute deadline when it actually starts. No new Evidence is acquired.
+        The provider must honor timeout_ms; the attachment adapter already does.
+        """
+
+        def verify(claim: CandidateClaimV1):
+            return self._verify_claim(
+                claim,
+                evidence,
+                bundle,
+                matrix_by_id=matrix_by_id,
+                calculation_ids=calculation_ids,
+                deadline_ns=deadline_ns,
+            )
+
+        if self._max_semantic_concurrency == 1 or len(claims) < 2:
+            yield from zip(claims, map(verify, claims), strict=True)
+        else:
+            with ThreadPoolExecutor(max_workers=self._max_semantic_concurrency) as executor:
+                yield from zip(claims, executor.map(verify, claims), strict=True)
 
     def verify_v2(
         self,

@@ -220,7 +220,9 @@ class AuthorizedSkillSnapshotV1(_AuthorizedSkillSnapshotPayloadV1):
             if expected is None:
                 raise ValueError("Authorized Skill summary is not present in Catalog release")
             if summary != expected:
-                raise ValueError("Authorized Skill summary must exactly match Catalog safe metadata")
+                raise ValueError(
+                    "Authorized Skill summary must exactly match Catalog safe metadata"
+                )
         values.pop("schema_version", None)
         values.pop("content_hash", None)
         payload = _AuthorizedSkillSnapshotPayloadV1.model_validate(

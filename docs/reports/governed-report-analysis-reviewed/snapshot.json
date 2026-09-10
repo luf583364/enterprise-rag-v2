@@ -1,0 +1,401 @@
+{
+  "report_id": "offline-analytical-report-demo",
+  "report_type": "analysis_result",
+  "period_type": "custom",
+  "period_start": "2026-06-01",
+  "period_end": "2026-07-31",
+  "data_as_of": "2026-08-11T15:00:00+08:00",
+  "template_id": "sales_summary",
+  "template_version": "1.0",
+  "metrics_snapshot": [
+    {
+      "section_id": "summary",
+      "items": [
+        {
+          "metric_id": "revenue",
+          "label": "7 月收入",
+          "value": "1200",
+          "display_value": "1,200",
+          "unit": "万元",
+          "comparison_value": "1000",
+          "comparison_rate": "20.0"
+        },
+        {
+          "metric_id": "gross_profit",
+          "label": "7 月毛利额",
+          "value": "216",
+          "display_value": "216",
+          "unit": "万元",
+          "comparison_value": "200",
+          "comparison_rate": "8.0"
+        },
+        {
+          "metric_id": "gross_margin_rate",
+          "label": "7 月毛利率",
+          "value": "18",
+          "display_value": "18.0",
+          "unit": "%",
+          "comparison_value": "20.0"
+        }
+      ]
+    }
+  ],
+  "charts_snapshot": [
+    {
+      "section_id": "trend",
+      "items": [
+        {
+          "title": "收入与毛利的增长分化（指数：6月=100）",
+          "chart_type": "line",
+          "unit": "指数（6月=100）",
+          "labels": [
+            "2026-06",
+            "2026-07"
+          ],
+          "series": [
+            {
+              "name": "收入指数",
+              "values": [
+                "100",
+                "120"
+              ]
+            },
+            {
+              "name": "毛利指数",
+              "values": [
+                "100",
+                "108"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "section_id": "product",
+      "items": [
+        {
+          "title": "产品毛利对比：B减少，A与C增加",
+          "chart_type": "bar",
+          "unit": "万元",
+          "labels": [
+            "产品 A",
+            "产品 B",
+            "产品 C"
+          ],
+          "series": [
+            {
+              "name": "6 月毛利（万元）",
+              "values": [
+                "30",
+                "135",
+                "35"
+              ]
+            },
+            {
+              "name": "7 月毛利（万元）",
+              "values": [
+                "52",
+                "123",
+                "41"
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "tables_snapshot": [
+    {
+      "section_id": "trend",
+      "items": [
+        {
+          "title": "两期对照：指数统一以6月为100；金额单位为万元",
+          "columns": [
+            "月份",
+            "收入指数",
+            "毛利指数",
+            "收入",
+            "毛利额",
+            "毛利率（%）"
+          ],
+          "rows": [
+            [
+              "2026-06",
+              "100",
+              "100",
+              "1000",
+              "200",
+              "20.0"
+            ],
+            [
+              "2026-07",
+              "120",
+              "108",
+              "1200",
+              "216",
+              "18.0"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "section_id": "product",
+      "items": [
+        {
+          "title": "产品收入与毛利变动明细（单位：万元）",
+          "columns": [
+            "产品",
+            "6月收入",
+            "7月收入",
+            "收入变化",
+            "6月毛利",
+            "7月毛利",
+            "毛利变化"
+          ],
+          "rows": [
+            [
+              "产品 A",
+              "300",
+              "520",
+              "220",
+              "30",
+              "52",
+              "22"
+            ],
+            [
+              "产品 B",
+              "450",
+              "410",
+              "-40",
+              "135",
+              "123",
+              "-12"
+            ],
+            [
+              "产品 C",
+              "250",
+              "270",
+              "20",
+              "35",
+              "41",
+              "6"
+            ]
+          ]
+        }
+      ]
+    }
+  ],
+  "narrative": "本期收入增长20%，毛利额只增长8%。毛利率由20%降至18%，使新增规模的毛利增益被部分抵消。产品B的毛利减少与产品A的低毛利率增长，是下一步应优先复核的两项变化。",
+  "source_query_ids": [
+    "demo-financials",
+    "demo-products",
+    "demo-gross-profit-bridge"
+  ],
+  "narratives_snapshot": [
+    {
+      "schema_version": "report-narrative-snapshot.v1",
+      "narrative_id": "demo-narrative-1",
+      "placement": "executive",
+      "audience": "management",
+      "title": "收入增长20%，毛利额仅增长8%",
+      "body": "7 月收入达到 1,200 万元，较 6 月增加 200 万元；毛利额从 200 万元增至 216 万元。规模在扩大，但新增收入没有按原有毛利率转化为毛利。关注点应从收入是否增长，转向增长的质量。",
+      "claim_text_hash": "4c3eab2890f16dc143a9850cfeeda313a8a4f06ef4e3ddb4987ade243e2ee04d",
+      "claim_ids": [
+        "demo-claim-1"
+      ],
+      "data_view_ids": [],
+      "citation_ids": [
+        "CIT-DEMO-01"
+      ],
+      "evidence_ids": [
+        "demo-financials"
+      ]
+    },
+    {
+      "schema_version": "report-narrative-snapshot.v1",
+      "narrative_id": "demo-narrative-2",
+      "placement": "executive",
+      "audience": "management",
+      "title": "产品B回落，是本期最值得核查的负向变化",
+      "body": "产品 A 和 C 合计新增毛利 28 万元，产品 B 减少 12 万元，最终净增 16 万元。建议优先核查产品 B 的收入回落，同时检查产品 A 的低毛利率增量是否符合经营目标。",
+      "claim_text_hash": "f41b8878e967f4ec3f3cb9b937b1757d9524ec6550b9cea545ed8cb5c3045431",
+      "claim_ids": [
+        "demo-claim-2"
+      ],
+      "data_view_ids": [],
+      "citation_ids": [
+        "CIT-DEMO-02"
+      ],
+      "evidence_ids": [
+        "demo-products"
+      ]
+    },
+    {
+      "schema_version": "report-narrative-snapshot.v1",
+      "narrative_id": "demo-narrative-3",
+      "placement": "performance",
+      "audience": "management",
+      "title": "毛利率回落，抵消了24万元规模增益",
+      "body": "以 6 月 20% 的毛利率作为固定比较基准，7 月 1,200 万元收入对应 240 万元毛利；实际只有 216 万元。24 万元差额量化了毛利率回落的影响，但不能据此认定是降价或成本上涨。",
+      "claim_text_hash": "d42e0628d1df2d4b94ee86e17921581effffb6b16a3d9c3dc0407c2718b00624",
+      "claim_ids": [
+        "demo-claim-3"
+      ],
+      "data_view_ids": [
+        "trend"
+      ],
+      "citation_ids": [
+        "CIT-DEMO-01",
+        "CIT-DEMO-03"
+      ],
+      "evidence_ids": [
+        "demo-financials",
+        "demo-gross-profit-bridge"
+      ]
+    },
+    {
+      "schema_version": "report-narrative-snapshot.v1",
+      "narrative_id": "demo-narrative-4",
+      "placement": "performance",
+      "audience": "management",
+      "title": "40 − 24 = 16：毛利增量的算术拆解",
+      "body": "规模项：（1,200 − 1,000）× 20% = +40 万元。毛利率项：1,200 ×（18% − 20%）= −24 万元。两项合计 +16 万元，与实际毛利增量一致。该拆解是会计恒等式，不是业务因果识别。",
+      "claim_text_hash": "3d3c809425017ebf27572a28bb8ed0bc61c9ee91310d64ea5eba40dee7f5cedf",
+      "claim_ids": [
+        "demo-claim-4"
+      ],
+      "data_view_ids": [
+        "trend"
+      ],
+      "citation_ids": [
+        "CIT-DEMO-03"
+      ],
+      "evidence_ids": [
+        "demo-gross-profit-bridge"
+      ]
+    },
+    {
+      "schema_version": "report-narrative-snapshot.v1",
+      "narrative_id": "demo-narrative-5",
+      "placement": "dimension",
+      "audience": "management",
+      "title": "产品B毛利减少12万元，是主要负向贡献",
+      "body": "产品 A 毛利增加 22 万元，产品 C 增加 6 万元，产品 B 减少 12 万元。B 的两期毛利率均为 30%，本例中的毛利减少对应收入从 450 万元降至 410 万元，而不是该产品毛利率下降。",
+      "claim_text_hash": "36fe8338f5b3785aca67ec3bc6ebdb9766e322bccebb39f62e6994ba3d50b552",
+      "claim_ids": [
+        "demo-claim-5"
+      ],
+      "data_view_ids": [
+        "product"
+      ],
+      "citation_ids": [
+        "CIT-DEMO-02"
+      ],
+      "evidence_ids": [
+        "demo-products"
+      ]
+    },
+    {
+      "schema_version": "report-narrative-snapshot.v1",
+      "narrative_id": "demo-narrative-6",
+      "placement": "dimension",
+      "audience": "management",
+      "title": "产品A承担主要收入增量，但毛利率仍为10%",
+      "body": "A 的收入增加 220 万元，超过公司净增收入 200 万元；B 减少 40 万元、C 增加 20 万元形成抵消。A 两期毛利率均为 10%，低于整体水平；因此只看收入增长，容易忽略不同产品的毛利贡献。",
+      "claim_text_hash": "f23bed4856a45b88e8f2c49da88c2fc0d2ab227bad0d1bdb547efdffab252418",
+      "claim_ids": [
+        "demo-claim-6"
+      ],
+      "data_view_ids": [
+        "product"
+      ],
+      "citation_ids": [
+        "CIT-DEMO-02"
+      ],
+      "evidence_ids": [
+        "demo-products"
+      ]
+    },
+    {
+      "schema_version": "report-narrative-snapshot.v1",
+      "narrative_id": "demo-narrative-7",
+      "placement": "governance",
+      "audience": "management",
+      "title": "优先核查：产品B的收入为什么回落",
+      "body": "建议在已授权范围内核对产品 B 的订单减少、取消或延期及确认时点，区分真实需求变化与统计时点差异。复核结果应与收入减少 40 万元、毛利减少 12 万元逐项对齐，再决定是否采取客户或销售动作。",
+      "claim_text_hash": "7ddd2c36040b17e79b5238f25dff5af3ff9ffd608e13697b625cad566782d218",
+      "claim_ids": [
+        "demo-claim-7"
+      ],
+      "data_view_ids": [],
+      "citation_ids": [
+        "CIT-DEMO-02"
+      ],
+      "evidence_ids": [
+        "demo-products"
+      ]
+    },
+    {
+      "schema_version": "report-narrative-snapshot.v1",
+      "narrative_id": "demo-narrative-8",
+      "placement": "governance",
+      "audience": "management",
+      "title": "持续跟踪：产品A增量是否符合盈利目标",
+      "body": "建议在下次经营复盘同时列示 A 的收入、毛利额及毛利率。本例 A 新增收入 220 万元对应毛利增加 22 万元；是否接受该增长结构，需要另行确认预算和经营目标，不能仅凭本表给出调价建议。",
+      "claim_text_hash": "e23b532653830d2b10c0c353965a29dceca5bf0adcd632006de903d1ba34d959",
+      "claim_ids": [
+        "demo-claim-8"
+      ],
+      "data_view_ids": [],
+      "citation_ids": [
+        "CIT-DEMO-02"
+      ],
+      "evidence_ids": [
+        "demo-products"
+      ]
+    }
+  ],
+  "plans_snapshot": [],
+  "detail_projection": [],
+  "source_snapshot": {
+    "fixture_kind": "synthetic_report_demo",
+    "source_name": "演示数据 · 非真实经营结果",
+    "source_version": "synthetic-analysis-demo-2",
+    "limitations": [
+      "全部数据与引用为合成演示；毛利额不等同于净利润。",
+      "未提供价格、销量及成本明细；算术分解不代表业务因果。",
+      "未提供预算与经营目标，不能判断达标或直接制定价格。"
+    ],
+    "citations": [
+      {
+        "citation_id": "CIT-DEMO-01",
+        "evidence_id": "demo-financials"
+      },
+      {
+        "citation_id": "CIT-DEMO-02",
+        "evidence_id": "demo-products"
+      },
+      {
+        "citation_id": "CIT-DEMO-03",
+        "evidence_id": "demo-gross-profit-bridge"
+      }
+    ]
+  },
+  "metric_versions": {
+    "revenue": "demo.revenue.v1",
+    "gross_profit": "demo.gross-profit.v1",
+    "gross_margin_rate": "demo.gross-margin.v1"
+  },
+  "trace_id": "trace-report-skill-audit",
+  "release_id": "report-skill-incubation-v1",
+  "workspace_mode": "business",
+  "created_at": "2026-08-11T15:00:00+08:00",
+  "created_by": "offline-audit-fixture",
+  "created_by_role": "owner",
+  "status": "ready",
+  "export_artifacts": {},
+  "content_hash": "335dadcc6b744397f97ca8352ea31035460b30cd2f5d715d3f1ed7ed3fedc810",
+  "is_latest": true
+}

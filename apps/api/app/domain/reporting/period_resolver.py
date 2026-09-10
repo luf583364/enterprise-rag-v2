@@ -1,4 +1,8 @@
-"""Stateless resolution of natural reporting periods and comparison ranges."""
+"""Legacy inclusive-date resolution for the original six reporting periods.
+
+New governed day/week/month reports use ``report_period_policy``. This module's
+public API and inclusive-date behavior remain frozen for compatibility callers.
+"""
 
 from __future__ import annotations
 

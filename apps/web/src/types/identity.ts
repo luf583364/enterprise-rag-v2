@@ -43,7 +43,9 @@ export type CapabilityKey =
   | "system.entity_registry.publish"
   | "report.generate"
   | "report.read"
-  | "report.export";
+  | "report.export"
+  | "report.schedule.manage"
+  | "report.template.manage";
 
 export interface AccessContext {
   user_id: string;

@@ -1,4 +1,4 @@
-import type { ArtifactRef, ScalarValue } from "./analysis-output";
+import type { AnalysisLimitationV1, ArtifactRef, ScalarValue } from "./analysis-output";
 import type { ContentBindingV1 } from "./delivery";
 
 export interface CitationItemV2 {
@@ -303,6 +303,29 @@ export interface EvidenceSafeCitationV2 {
     | "order_shipment_bridge_analytics";
 }
 
+export interface ReportInlineKpiV1 {
+  metric_id: string;
+  label: string;
+  raw_decimal_string?: string | null;
+  display_value: string;
+  unit?: string | null;
+  comparison_value?: string | null;
+  comparison_rate?: string | null;
+  status: "ready" | "limited";
+}
+
+export interface ReportInlineSummaryV1 {
+  schema_version: "report-inline-summary.v1";
+  snapshot_ref: VersionedArtifactRefV1 & {
+    artifact_schema_version: "report-snapshot.v4";
+  };
+  report_family: "sales_standard_v1" | "logistics_standard_v1" | "ad_hoc";
+  period_label: string;
+  quality: "complete" | "limited";
+  kpis: ReportInlineKpiV1[];
+  limitations: AnalysisLimitationV1[];
+}
+
 export interface AnswerViewModelV2 {
   schema_version: "answer-view-model.v2";
   view_model_id: string;
@@ -317,6 +340,7 @@ export interface AnswerViewModelV2 {
   blocks: AnswerBlockV2[];
   citations: EvidenceSafeCitationV2[];
   artifacts: ArtifactDescriptorV1[];
+  report_summary?: ReportInlineSummaryV1 | null;
   capabilities: DeliveryCapabilityV1[];
   reason_codes: string[];
   created_at: string;

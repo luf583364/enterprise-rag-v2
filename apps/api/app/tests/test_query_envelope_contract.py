@@ -5,16 +5,27 @@ from pydantic import ValidationError
 
 from app.domain.query_routing.hashing import canonical_json, canonical_sha256
 from app.domain.query_routing.query_envelope import (
+    AnalysisOutputArtifactRefV2,
     ActorContext,
     ConversationContext,
     DeliveryPreference,
     QueryEnvelope,
+    QueryEnvelopeV2,
     QueryInput,
     ReplayPolicy,
     RequestContext,
     RequestedResources,
     RuntimeSnapshot,
 )
+
+
+def _analysis_output_ref() -> AnalysisOutputArtifactRefV2:
+    return AnalysisOutputArtifactRefV2(
+        artifact_id="analysis-output-42",
+        artifact_schema_version="analysis-output-envelope.v2",
+        revision=3,
+        artifact_hash="a" * 64,
+    )
 
 
 def _envelope(**overrides: object) -> QueryEnvelope:
@@ -164,3 +175,45 @@ def test_canonical_hash_is_stable_and_sensitive_to_contract_changes() -> None:
     assert canonical_sha256(envelope) == canonical_sha256(equivalent)
     assert canonical_sha256(envelope) != canonical_sha256(changed)
     assert len(canonical_sha256(envelope)) == 64
+
+
+def test_query_envelope_v2_adds_one_exact_historical_analysis_ref() -> None:
+    payload = _envelope(
+        delivery_preference=DeliveryPreference(mode="report", stream=True)
+    ).model_dump(mode="json")
+    payload.update(
+        schema_version="query-envelope.v2",
+        requested_analysis_output_ref=_analysis_output_ref().model_dump(mode="json"),
+    )
+
+    envelope = QueryEnvelopeV2.model_validate(payload)
+    restored = QueryEnvelopeV2.model_validate_json(envelope.model_dump_json())
+
+    assert restored == envelope
+    assert restored.requested_analysis_output_ref.revision == 3
+    assert restored.requested_analysis_output_ref.artifact_hash == "a" * 64
+
+
+def test_query_envelope_v1_remains_closed_to_historical_analysis_selection() -> None:
+    payload = _envelope().model_dump(mode="json")
+    payload["requested_analysis_output_ref"] = _analysis_output_ref().model_dump(mode="json")
+
+    with pytest.raises(ValidationError):
+        QueryEnvelope.model_validate(payload)
+
+
+def test_query_envelope_v2_requires_report_delivery_and_an_exact_revision() -> None:
+    payload = _envelope().model_dump(mode="json")
+    payload.update(
+        schema_version="query-envelope.v2",
+        requested_analysis_output_ref=_analysis_output_ref().model_dump(mode="json"),
+    )
+    with pytest.raises(ValidationError, match="requires report delivery"):
+        QueryEnvelopeV2.model_validate(payload)
+
+    payload["delivery_preference"] = DeliveryPreference(mode="report", stream=True).model_dump(
+        mode="json"
+    )
+    payload["requested_analysis_output_ref"]["revision"] = 0
+    with pytest.raises(ValidationError):
+        QueryEnvelopeV2.model_validate(payload)

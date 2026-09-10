@@ -14,6 +14,10 @@ from app.application.claim_verifier_v2 import ClaimVerifierV2
 from app.application.structural_analysis_strategy import StructuralAnalysisStrategy
 from app.application.verified_snapshot_builder_v2 import VerifiedSnapshotBuilderV2
 from app.domain.agent_run.analysis_candidates import AnalysisCandidateSetV1
+from app.domain.agent_run.attachment_document_proposal import (
+    AttachmentDocumentStrategyPort,
+    verified_attachment_record_views,
+)
 from app.domain.agent_run.analysis_handoff import AnalysisHandoffRequestV2
 from app.domain.agent_run.analysis_output import AnalysisOutputEnvelopeV1
 from app.domain.agent_run.analysis_strategy_ports import AnalysisStrategyPort
@@ -82,7 +86,16 @@ class AttachmentFullTextAnalysisCoordinator:
             )
 
         analysis_input = handoff.analysis_input
-        candidates = self._strategy.propose(analysis_input)
+        document_proposal = (
+            self._strategy.propose_document(analysis_input)
+            if isinstance(self._strategy, AttachmentDocumentStrategyPort)
+            else None
+        )
+        candidates = (
+            document_proposal.candidates
+            if document_proposal
+            else self._strategy.propose(analysis_input)
+        )
         verification = self._verifier.verify(
             analysis_input,
             candidates,
@@ -92,6 +105,9 @@ class AttachmentFullTextAnalysisCoordinator:
         analysis_output = self._output_adapter.adapt(
             handoff,
             snapshot_result,
+            verified_data_views=verified_attachment_record_views(document_proposal, verification)
+            if document_proposal
+            else (),
             produced_at=produced_at,
         )
         if snapshot_result.outcome != "built":

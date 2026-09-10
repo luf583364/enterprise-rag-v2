@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from datetime import timedelta
+from datetime import date, timedelta
 
 import pytest
 
@@ -20,6 +20,7 @@ from app.application.governed_sales_five_layer_nodes import (
     GovernedSalesEvidenceNode,
     GovernedSalesExecutionNode,
     GovernedSalesSeedIngress,
+    _require_analysis_citation_closure,
 )
 from app.application.governed_sales_artifact_codecs import (
     ANALYSIS_DIRECTIVE_ARTIFACT_KIND,
@@ -61,7 +62,8 @@ from app.domain.query_routing.query_envelope import QueryEnvelope
 from app.domain.query_routing.route_plan import RoutePlan
 from app.tests.test_governed_sales_artifact_codecs import _seed_artifacts
 from app.tests.test_governed_sales_analysis import _coordinator
-from app.tests.test_governed_sales_evidence_pipeline import _batch
+from app.tests.test_governed_monthly_sales_execution import _compiled
+from app.tests.test_governed_sales_evidence_pipeline import _batch, _run
 from app.tests.test_governed_sales_runtime_artifacts import _quality_gate
 
 
@@ -74,6 +76,25 @@ class _RecordingStore:
 
     def bind_v3(self, access: ArtifactAccessContextV3):
         return _BoundStore(self, access)
+
+
+def test_analysis_citation_mismatch_fails_before_delivery() -> None:
+    first_input, first_plan, first_batch = _batch()
+    first = _run(first_input, first_plan, first_batch)
+    coordinator, _ = _coordinator()
+    output = coordinator.analyze(
+        first.analysis_input,
+        produced_at=first.analysis_input.handoff_at,
+    )
+    other_input = _compiled(
+        period_start=date(2022, 7, 1),
+        period_end_exclusive=date(2022, 8, 1),
+    )
+    other_input, other_plan, other_batch = _batch(compiled=other_input)
+    other = _run(other_input, other_plan, other_batch)
+
+    with pytest.raises(ValueError, match="citation catalog"):
+        _require_analysis_citation_closure(output, other.citation_catalog)
 
 
 class _BoundStore:

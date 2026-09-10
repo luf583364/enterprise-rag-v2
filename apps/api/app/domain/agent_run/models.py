@@ -10,6 +10,8 @@ from pydantic import BaseModel, ConfigDict, Field
 from app.domain.context.query_plan import QueryPlan
 from app.schemas.chat import ChatTurn
 
+CONTEXT_PACKET_SCHEMA_VERSION = "context-packet.v1"
+
 
 class AgentRunEnvelope(BaseModel):
     """Non-sensitive identity and release metadata for a single user request."""
@@ -30,6 +32,7 @@ class ContextPacket(BaseModel):
 
     model_config = ConfigDict(frozen=True)
 
+    schema_version: Literal["context-packet.v1"] = CONTEXT_PACKET_SCHEMA_VERSION
     context_packet_id: str = Field(default_factory=lambda: str(uuid4()))
     envelope: AgentRunEnvelope
     effective_query: str

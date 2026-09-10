@@ -1,8 +1,9 @@
 # enterprise-rag-v2 当前结构与数据流（Archify 审阅）
 
-> 生成日期：2026-09-01
+> 首次生成：2026-09-01；架构全景最后更新：2026-09-09。
 > 依据：仓库当前代码、`system_operating_guide.md`、五层运行时 ADR 与现有接口/服务边界。
 > 图中的“层”是运行时职责，不等同于 Python/Vue 的目录层级。
+> 本次更新既有架构全景 JSON 和 HTML；查询时序图、知识库发布数据流图仍是 2026-09-01 版本。
 
 ## 一句话结论
 
@@ -27,6 +28,45 @@
    - 看上传或更新文件后，Revision、ContentVersion、画像、索引、Release、激活和查询快照如何变化。
    - 适合排查知识库串数据、文件更新不生效、画像过期和发布状态混乱。
 
+## 2026-09-09 架构全景更新
+
+原文件位置保持不变：[可编辑 JSON](./diagrams/enterprise-rag-v2-current.architecture.json)、[交互 HTML](./diagrams/enterprise-rag-v2-current.architecture.html)。全景包含 12 个主要节点、13 条关系、5 个引导视图，保留唯一五层运行时链。
+
+| 更新点 | 当前实现与边界 | 核对依据 |
+| --- | --- | --- |
+| 交互工作台 | Vue 页面由浏览器或 Electron 开发壳承载；消费服务端交付模型与真实执行进度 | `apps/web/src`、`apps/desktop`、[执行进度契约](../api/execution_task_progress_v2.md) |
+| 记忆与路由 | 普通对话只在 Query Routing 读取一次短期记忆；RoutePlanService 决策后，GoalExecutionResolver 绑定执行目标，不重新路由。长期记忆仅有 Proposed 边界文档，尚未接入运行时 | [系统运行指南](./system_operating_guide.md)、[记忆边界 ADR](../decisions/2026-09-08-long-term-memory-boundary-v1.md) |
+| 固定计划执行 | 固定 E0 使用 LangGraph 适配层串联五层步骤；PlanExecutor 仍是唯一执行器，知识库固定计划支持 1–3 个已选目标。没有动态模型 Planner | [受控执行规划 ADR](../decisions/2026-09-08-controlled-execution-planning-v1.md)、`apps/api/app/infrastructure/orchestration/langgraph_five_layer_runtime.py` |
+| 会话附件 | SQLite 保存目录元数据，文件与索引沿用现有存储。只汇总当前用户现存会话；删除会话同步撤销并清理附件。首版支持查找、预览、下载、删除，不跨会话复用。上传准备进度与问答执行进度分离 | [系统运行指南的任务 3、4 说明](./system_operating_guide.md) |
+| 统一报表 | 标准报表走同一五层链；临时报表复用精确已验证分析闭包。Delivery 冻结 ReportSnapshotV4 和 HTML，PDF/XLSX/CSV 从同一渲染模型按需导出；兼容 V3 不因该图省略而消失 | [统一报表 ADR](../decisions/2026-09-08-unified-governed-reporting-v1.md)、`apps/api/app/application/container.py` |
+| 周期触发 | ReportScheduleWorker/Coordinator 属于控制面；重新鉴权、检查数据就绪后提交服务端请求，路由做确定性校验，不读取对话记忆。请求内执行继续复用五层链，不建立第二个执行器 | `apps/api/app/application/report_schedule_coordinator.py`、`report_schedule_worker.py`、`apps/api/app/main.py` |
+
+全景的箭头是主要运行时依赖与交付关系，不枚举附件 CRUD、管理接口或所有持久化读写。控制面到接入/路由的两条示意箭头也不意味着权限、隔离、审计仅在这两处生效。
+
+本地 `.env` 定向核对：`FF_V2_EXECUTION_LANGGRAPH_V1`、`FF_V2_EXECUTION_PROGRESS_SSE_V1`、`FF_V2_GOAL_EXECUTION_RESOLUTION_V1`、`FF_V2_GOVERNED_STANDARD_REPORTS_V1`、`FF_V2_GOVERNED_REPORT_SCHEDULES_V1`、`FF_V2_GOVERNED_REPORT_NARRATIVES_V1` 均为 `true`；`FF_V2_GOVERNED_LOGISTICS_REPORTS_V1=false`。因此删除原图“受治理报告叙事仍关闭”的过时结论。物流已有实现，但本地开关保持关闭；这些值不是服务已加载配置或 Owner 已放量的证明。
+
+本次只校验架构图，不运行应用全量回归，不修改业务代码、配置、数据库或服务进程。图反映 2026-09-09 工作区代码与配置，不能等同于某个已发布 Git 提交。
+
+### 图表检查与交付凭据
+
+- Archify `architecture` / `showcase`：**9/9**，composition **0 errors / 0 warnings**。
+- 桌面包含性：1440×900、1600×1000、1920×1080、2048×1320 均无横向或纵向页面溢出。
+- 人工查看 1440×900 与 2048×1320 的浅色、深色共 4 张截图：标签与节点无重叠，连线归属清楚，大屏主图与说明卡片分布均衡。`visual_review: passed`，`correction_rounds: 0`（指截图审阅后的修正次数）。
+- 定向交互：5 个引导视图、附件节点搜索、聚焦及详情关闭通过；SVG 导出包含全部 12 个节点标签，XML 有效，无脚本和浏览器查看器控件；无页面脚本错误。
+- [视觉自动检查与截图索引](./diagrams/enterprise-rag-v2-current.architecture.visual-check.json)、[截图对照页](./diagrams/enterprise-rag-v2-current.architecture.visual-check.html)、[交互检查记录](./diagrams/enterprise-rag-v2-current.architecture.interaction-check.json)。自动视觉凭据中的 `visualReview: pending` 按工具原样保留，人工结论单独记录在本页。
+
+以下 SHA-256 来自同一次成功的 `deliver`，绑定此处检查过的源文件和 HTML：
+
+```text
+diagram_type: architecture
+output: E:/TraeWorkStation/enterprise-rag-v2/docs/architecture/diagrams/enterprise-rag-v2-current.architecture.html
+specification_sha256: 34741d256678e9b6007a0dfa37c5637e7678611f44b6a2211aad787e5c450481
+artifact_sha256: 6291d61d6c10d338ba484245f13ccef6468da7fba664fb73b92ee1b751a50f65
+validation: 9/9 showcase, 0 errors, 0 warnings
+visual_review: passed
+correction_rounds: 0
+```
+
 ## 代码目录怎么理解
 
 | 目录 | 主要作用 | 注意事项 |
@@ -45,11 +85,11 @@
 2. 接入层认证身份，服务端构造 `QueryEnvelope` 与 `RuntimeSnapshot`；不接受客户端角色作为可信授权依据。
 3. Query Routing 只读取一次短期记忆，生成 `ContextPacket`，完成语义理解、确定性槽位、Goal 和请求范围闭合。
 4. 授权服务把身份、能力、部门/资源/行列策略收敛为 `AuthorizedScopeGrant`。
-5. Execution 根据 `RoutePlan` 调用文档检索、参数化只读 SQL 或其他注册能力，重试不得扩大授权范围。
+5. Execution 根据 `RoutePlan` 及执行目标绑定调用固定计划中的文档检索、附件读取、参数化只读 SQL 或其他注册能力，重试不得扩大授权范围；固定 E0 的 LangGraph 适配层不替代 `PlanExecutor`。
 6. 所有结果统一进入 Evidence，完成来源/Release 血缘、去重、冲突、覆盖度、充分性和唯一 `CitationCatalog`。
 7. Analysis 只能基于证据形成事实、计算、推断与建议；无 Evidence ID 的关键结论必须删除或拒答。
 8. Delivery 把已验证结果组织为 Chat、Artifact、Report 或 Export，并生成 `AnswerViewModel`。
-9. API 通过 SSE 返回 `answer_delta` 和同一套 canonical citations；前端不做第二次引用映射。
+9. API 通过 SSE 返回 `answer_delta` 和同一套 canonical citations；前端不做第二次引用映射。协商 `execution-task-progress.v2` 的已接入路径还返回 `task_progress`，工具完成不等于答案已验证完成。
 
 ## 文档问答里的知识库选择
 

@@ -17,11 +17,12 @@ from app.domain.authorization.capabilities import is_registered_capability
 from app.domain.query_routing.hashing import canonical_sha256
 from app.domain.skill_runtime.catalog import SkillCatalogEntryV1, SkillCatalogReleaseV1
 from app.domain.skill_runtime.manifest import SkillBudgetCeilingV1, SkillManifestV1, SkillPinV1
+from app.domain.agent_run.resource_selection import AUTO_MAX_SELECTED
 
 BUILTIN_SKILL_CATALOG_RELEASE_ID: Final[str] = "builtin-e0-skill-catalog"
 BUILTIN_SKILL_CATALOG_POLICY_SNAPSHOT_VERSION: Final[str] = "skill-catalog-policy-v1"
-_BUILTIN_CATALOG_APPLICATION_RELEASE_ID: Final[str] = "enterprise-rag-v2-skill-catalog-p1"
-_BUILTIN_CATALOG_CREATED_AT: Final[datetime] = datetime(2026, 9, 1, tzinfo=UTC)
+_BUILTIN_CATALOG_APPLICATION_RELEASE_ID: Final[str] = "enterprise-rag-v2-knowledge-skill-scope-v1"
+_BUILTIN_CATALOG_CREATED_AT: Final[datetime] = datetime(2026, 9, 8, tzinfo=UTC)
 
 
 class SkillCatalogLookupError(ValueError):
@@ -71,7 +72,9 @@ class BuiltInSkillCatalogProvider:
         raise SkillCatalogLookupError("SKILL_MANIFEST_NOT_FOUND")
 
 
-def _declared_contract_ref(artifact_id: str, artifact_schema_version: str) -> VersionedArtifactRefV1:
+def _declared_contract_ref(
+    artifact_id: str, artifact_schema_version: str
+) -> VersionedArtifactRefV1:
     """Create an exact declaration ref without resolving an executable artifact.
 
     P1 exposes neither these references nor a resolver over them.  Their
@@ -98,8 +101,8 @@ def _declared_contract_ref(artifact_id: str, artifact_schema_version: str) -> Ve
 def _knowledge_answer_manifest() -> SkillManifestV1:
     return SkillManifestV1.build(
         skill_id="knowledge.answer-policy",
-        revision=1,
-        skill_version="1.0.0",
+        revision=2,
+        skill_version="1.1.0",
         origin="builtin",
         display_name="授权知识问答",
         safe_description="在已授权的知识范围内检索并回答问题。",
@@ -112,12 +115,12 @@ def _knowledge_answer_manifest() -> SkillManifestV1:
         tool_contract_refs=(
             _declared_contract_ref("knowledge-search-tool-contract", "tool-contract.v1"),
         ),
-        input_schema_ref=_declared_contract_ref("knowledge-answer-input", "skill-input.v1"),
+        input_schema_ref=_declared_contract_ref("knowledge-answer-input", "skill-input.v2"),
         output_schema_ref=_declared_contract_ref("knowledge-answer-output", "skill-output.v1"),
         plan_template_ref=_declared_contract_ref(
-            "knowledge-answer-plan-template", "skill-plan-template.v1"
+            "knowledge-answer-plan-template", "skill-plan-template.v2"
         ),
-        budget_ceiling=SkillBudgetCeilingV1(max_calls=1, max_elapsed_ms=10_000),
+        budget_ceiling=SkillBudgetCeilingV1(max_calls=AUTO_MAX_SELECTED, max_elapsed_ms=10_000),
         created_at=_BUILTIN_CATALOG_CREATED_AT,
     )
 
@@ -133,7 +136,7 @@ def get_builtin_skill_catalog_provider() -> BuiltInSkillCatalogProvider:
     )
     release = SkillCatalogReleaseV1.build(
         catalog_release_id=BUILTIN_SKILL_CATALOG_RELEASE_ID,
-        revision=1,
+        revision=2,
         application_release_id=_BUILTIN_CATALOG_APPLICATION_RELEASE_ID,
         policy_snapshot_version=BUILTIN_SKILL_CATALOG_POLICY_SNAPSHOT_VERSION,
         entries=entries,

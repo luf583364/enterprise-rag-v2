@@ -106,7 +106,6 @@ class AppConfig(BaseModel):
     vectorstore: dict[str, Any] = Field(default_factory=dict)
     knowledge_admin: dict[str, Any] = Field(default_factory=dict)
     intent: dict[str, Any] = Field(default_factory=dict)
-    router_lora: dict[str, Any] = Field(default_factory=dict)
     docs: dict[str, Any] = Field(default_factory=dict)
     context: dict[str, Any] = Field(default_factory=dict)
     generation: dict[str, Any] = Field(default_factory=dict)

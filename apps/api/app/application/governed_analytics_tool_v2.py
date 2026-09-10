@@ -101,6 +101,16 @@ class GovernedAnalyticsToolV2:
         self._clock = clock or (lambda: datetime.now(UTC))
         self._monotonic_clock_ns = monotonic_clock_ns
 
+    @property
+    def supports_timezone_aware_datetime_parameters(self) -> bool:
+        return bool(
+            getattr(
+                self._executor,
+                "supports_timezone_aware_datetime_parameters",
+                False,
+            )
+        )
+
     async def execute_v2(
         self,
         node: ExecutionNode,
@@ -157,7 +167,11 @@ class GovernedAnalyticsToolV2:
             payload = _map_rows_to_payload(
                 resolved,
                 rows=rows,
-                data_view_id=(f"lf-monthly:{node.node_id}:{execution_round}:{superstep}"),
+                data_view_id=(
+                    f"lf-report-window:{node.node_id}:{execution_round}:{superstep}"
+                    if resolved.report_window is not None
+                    else f"lf-monthly:{node.node_id}:{execution_round}:{superstep}"
+                ),
                 source_provenance_hash=provenance.provenance_hash,
             )
             completed_at = self._aware_now()
@@ -210,8 +224,16 @@ class GovernedAnalyticsToolV2:
                 provenance=(provenance,),
                 entity_refs=context.entity_refs,
                 temporal_scope=TemporalScope(
-                    period_start=parameters["period_start"],
-                    period_end=parameters["period_end_exclusive"] - timedelta(days=1),
+                    period_start=(
+                        parameters["period_start"].date()
+                        if isinstance(parameters["period_start"], datetime)
+                        else parameters["period_start"]
+                    ),
+                    period_end=(
+                        (parameters["period_end_exclusive"] - timedelta(microseconds=1)).date()
+                        if isinstance(parameters["period_end_exclusive"], datetime)
+                        else parameters["period_end_exclusive"] - timedelta(days=1)
+                    ),
                     timezone=resolved.timezone,
                 ),
                 freshness=Freshness(status="known", data_as_of=resolved.data_profile.data_as_of),
@@ -250,6 +272,10 @@ class GovernedAnalyticsToolV2:
         spec = resolved.query_spec
         binding = context.control.binding
         parameters = _parameters(resolved)
+        report_window = resolved.report_window
+        if report_window is not None:
+            _require_report_node_binding(node, resolved)
+            _require_precise_time_support(self._executor, resolved)
         if (
             spec.query_id not in LF_ACCEPTANCE_QUERY_IDS
             or node.tool_name != self.tool_name
@@ -266,8 +292,11 @@ class GovernedAnalyticsToolV2:
             or context.source_ids != (spec.source_id,)
             or node.entity_refs != resolved.resolved_policies.entity_ids
             or context.entity_refs != resolved.resolved_policies.entity_ids
-            or context.period_start != parameters["period_start"]
-            or context.period_end != parameters["period_end_exclusive"] - timedelta(days=1)
+            or (report_window is None and context.period_start != parameters["period_start"])
+            or (
+                report_window is None
+                and context.period_end != parameters["period_end_exclusive"] - timedelta(days=1)
+            )
         ):
             raise ValueError("execution scope mismatch")
         context.assert_node_authorized(node, at=now)
@@ -406,9 +435,18 @@ def _map_rows_to_payload(
         raise ValueError("LF tool requires one catalog metric and month dimension")
     dimension = resolved.semantic_closure.dimension_definitions[0]
     data_as_of_date = resolved.data_profile.data_as_of.astimezone(UTC).date()
+    report_window = resolved.report_window
+    if report_window is not None:
+        if len(rows) != 1 or rows[0][0] != report_window.start_at.date().replace(day=1):
+            raise GovernedAnalyticsToolError("GOVERNED_ANALYTICS_RESULT_REJECTED")
     observations = []
     for month, value in rows:
-        period_end = date(month.year, month.month, monthrange(month.year, month.month)[1])
+        period_start = report_window.start_at.date() if report_window is not None else month
+        period_end = (
+            (report_window.end_at_exclusive - timedelta(microseconds=1)).date()
+            if report_window is not None
+            else date(month.year, month.month, monthrange(month.year, month.month)[1])
+        )
         limitations = list(metric.limitation_codes)
         if metric.unit_semantics_status == "UNCONFIRMED" and (
             SOURCE_CURRENCY_UNCONFIRMED_LIMITATION not in limitations
@@ -418,7 +456,12 @@ def _map_rows_to_payload(
             limitations.append("PARTIAL_PERIOD_DATA_AS_OF")
         observations.append(
             AnalyticsObservationV1(
-                observation_id=f"{data_view_id}:{month:%Y-%m}:{metric.metric_id}",
+                observation_id=(
+                    f"{data_view_id}:{report_window.window_role}:"
+                    f"{report_window.point_index}:{metric.metric_id}"
+                    if report_window is not None
+                    else f"{data_view_id}:{month:%Y-%m}:{metric.metric_id}"
+                ),
                 observation_kind="source_fact",
                 metric_id=metric.metric_id,
                 metric_definition_version=metric.definition_version,
@@ -442,9 +485,10 @@ def _map_rows_to_payload(
                 ),
                 time_role_id=metric.time_role_id,
                 time_role_definition_version=metric.time_role_version,
-                period_start=month,
+                period_start=period_start,
                 period_end=period_end,
                 timezone=resolved.timezone,
+                report_window=report_window,
                 filter_policy_refs=metric.status_policy_refs,
                 source_query_ref=spec.to_ref(),
                 source_provenance_refs=(source_provenance_hash,),
@@ -460,8 +504,45 @@ def _map_rows_to_payload(
     )
 
 
-def _parameters(resolved: GovernedAnalyticsExecutionInputV2) -> dict[str, date]:
+def _parameters(
+    resolved: GovernedAnalyticsExecutionInputV2,
+) -> dict[str, date | datetime]:
     return {item.parameter_name: item.value for item in resolved.parameter_bindings.parameters}
+
+
+def _require_report_node_binding(
+    node: ExecutionNode,
+    resolved: GovernedAnalyticsExecutionInputV2,
+) -> None:
+    window = resolved.report_window
+    if window is None:
+        raise ValueError("report node binding requires a report window")
+    expected = {
+        "execution_input_id": resolved.execution_input_id,
+        "execution_input_hash": resolved.content_hash,
+        "report_request_plan_id": window.report_request_plan_ref.artifact_id,
+        "report_request_plan_hash": window.report_request_plan_ref.artifact_hash,
+        "report_window_role": window.window_role,
+        "report_period_type": window.period_type,
+        "report_point_index": str(window.point_index),
+        "report_point_count": str(window.point_count),
+        "period_start_at": window.start_at.isoformat(),
+        "period_end_at_exclusive": window.end_at_exclusive.isoformat(),
+    }
+    if node.inputs != expected:
+        raise ValueError("execution node does not exactly bind its report input window")
+
+
+def _require_precise_time_support(
+    executor: SqlExecutor,
+    resolved: GovernedAnalyticsExecutionInputV2,
+) -> None:
+    if resolved.report_window is not None and not getattr(
+        executor,
+        "supports_timezone_aware_datetime_parameters",
+        False,
+    ):
+        raise GovernedAnalyticsToolError("GOVERNED_ANALYTICS_PRECISE_TIME_UNAVAILABLE")
 
 
 def _limitation_codes(

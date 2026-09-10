@@ -75,7 +75,10 @@ def test_p0_sales_entity_field_catalog_approves_only_sales_customer() -> None:
     fields = P0SalesAnalyticsApprovedEntityFields()
 
     assert fields.is_logical_field_approved("sales_lf_2024_2025", "sales_customer")
-    assert [(item.source_id, item.logical_field_ref, item.display_name) for item in fields.approved_fields()] == [
+    assert [
+        (item.source_id, item.logical_field_ref, item.display_name)
+        for item in fields.approved_fields()
+    ] == [
         ("sales_lf_2024_2025", "sales_customer", "销售客户"),
     ]
     assert DenyAllEntityRegistryFields().approved_fields() == ()
@@ -100,9 +103,7 @@ def test_p0_sales_entity_field_catalog_matches_the_enabled_runtime_source() -> N
                     "customer_dhe",
                     name="东华能源",
                     aliases=("东华",),
-                    bindings=(
-                        ("sales_lf_2024_2025", "sales_customer", "东华能源"),
-                    ),
+                    bindings=(("sales_lf_2024_2025", "sales_customer", "东华能源"),),
                 ),
             )
         ),

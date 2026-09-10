@@ -3,6 +3,7 @@ import { computed, defineAsyncComponent, onBeforeUnmount, ref, watch } from "vue
 import { Check, Copy } from "@lucide/vue";
 
 import CitationBadges from "@/components/CitationBadges.vue";
+import ExecutionTaskProgress from "@/components/ExecutionTaskProgress.vue";
 import DynamicResultTable from "@/components/DynamicResultTable.vue";
 import SafeMarkdownContent from "@/components/chat-home/SafeMarkdownContent.vue";
 import AnswerViewRenderer from "@/components/delivery/AnswerViewRenderer.vue";
@@ -24,6 +25,7 @@ const emit = defineEmits<{
   previewCitationSource: [payload: { citation: CitationItem | null; message: ChatMessage }];
   openProcessing: [message: ChatMessage];
   businessPrompt: [message: string];
+  reanalyzeAttachment: [message: ChatMessage];
 }>();
 
 const elapsedMs = ref(0);
@@ -45,6 +47,12 @@ const hasRenderableContent = computed(() => props.message.content.trim().length 
 const canCopy = computed(
   () => hasRenderableContent.value && props.message.status !== "streaming",
 );
+const canReanalyze = computed(() => {
+  const view = props.message.answerView;
+  return props.message.role === "assistant" && props.message.status !== "streaming"
+    && view?.schema_version === "answer-view-model.v1"
+    && view?.citations.length && view.citations.every((item) => item.source_type === "temporary_attachment");
+});
 const messageTimestamp = computed(() =>
   props.message.createdAt
     ? formatMessageTimestamp(props.message.createdAt)
@@ -128,13 +136,11 @@ async function copyMessage(): Promise<void> {
       <span v-else-if="message.citations.length">{{ message.citations.length }} 条引用</span>
     </header>
 
-    <p
-      v-if="message.status === 'error' && (rendersAnswerView || usesBusinessRenderer)"
-      class="message__interruption"
-      role="alert"
-    >
-      本次回答未完成，当前展示内容可能不完整，请重试。
-    </p>
+    <ExecutionTaskProgress
+      v-if="message.executionProgress"
+      :progress="message.executionProgress"
+      :interrupted="message.status === 'error'"
+    />
 
     <AnswerViewRenderer
       v-if="rendersAnswerView && message.answerView"
@@ -179,6 +185,14 @@ async function copyMessage(): Promise<void> {
       @preview-source="emit('previewCitationSource', { citation: $event, message })"
     />
 
+    <p
+      v-if="message.status === 'error' && (rendersAnswerView || usesBusinessRenderer)"
+      class="message__interruption"
+      role="alert"
+    >
+      本次回答未完成，当前展示内容可能不完整，请重试。
+    </p>
+
     <footer
       v-if="canCopy || messageTimestamp"
       class="message__actions"
@@ -194,6 +208,7 @@ async function copyMessage(): Promise<void> {
       >
         {{ messageTimestamp }}
       </time>
+      <button v-if="canReanalyze" type="button" class="copy-action" @click="emit('reanalyzeAttachment', message)">重新分析</button>
       <button
         v-if="canCopy"
         type="button"

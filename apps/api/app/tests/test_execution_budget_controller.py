@@ -2,13 +2,14 @@ from concurrent.futures import ThreadPoolExecutor
 from threading import Lock
 
 import pytest
+from pydantic import ValidationError
 
 from app.domain.agent_run.budget import (
     BudgetExceededError,
     ExecutionBudgetController,
     ExecutionCancellation,
 )
-from app.domain.agent_run.planning import AgentExecutionBudget
+from app.domain.agent_run.planning import AgentExecutionBudget, MAX_EXECUTION_ELAPSED_MS
 from app.domain.db.executor import SqlCancellationToken
 
 
@@ -28,6 +29,15 @@ def test_reservation_is_atomic_and_enforces_total_and_tool_limits() -> None:
     controller.reserve("knowledge_search")
     with pytest.raises(BudgetExceededError, match="total call limit"):
         controller.reserve("knowledge_search")
+
+
+def test_execution_elapsed_budget_uses_the_shared_bounded_maximum() -> None:
+    assert (
+        AgentExecutionBudget(max_calls=1, max_elapsed_ms=MAX_EXECUTION_ELAPSED_MS).max_elapsed_ms
+        == MAX_EXECUTION_ELAPSED_MS
+    )
+    with pytest.raises(ValidationError):
+        AgentExecutionBudget(max_calls=1, max_elapsed_ms=MAX_EXECUTION_ELAPSED_MS + 1)
 
 
 def test_timeout_and_cancellation_are_terminal_without_implicit_retry() -> None:

@@ -14,10 +14,14 @@ describe("ReportPreviewDrawer", () => {
       reportTitle: "销售分析报告",
       periodLabel: "2025-12",
       dataAsOf: "2026-07-16T09:00:00+08:00",
+      quality: "limited",
+      limitations: ["客户维度数据暂不可用"],
     });
     expect(ready).toContain("sandbox=\"\"");
     expect(ready).toContain("销售分析报告");
     expect(ready).toContain("2025-12");
+    expect(ready).toContain("受限报告");
+    expect(ready).toContain("客户维度数据暂不可用");
 
     expect(await drawerHtml({ status: "failed", error: "报告预览失败" })).toContain(
       "报告预览失败",

@@ -16,7 +16,7 @@ from typing import Annotated, Literal, TypeAlias
 
 from pydantic import Field, StrictBool, StrictInt, field_validator, model_validator
 
-from app.domain.agent_run.analysis_output import DataValueType
+from app.domain.agent_run.analysis_output import AnalysisLimitationV1, DataValueType
 from app.domain.agent_run.analysis_output_v2 import (
     AnalysisOutputEnvelopeV2,
     P0_MONTHLY_SALES_TITLE_KEY,
@@ -63,6 +63,7 @@ from app.domain.query_routing.hashing import canonical_sha256
 from app.domain.query_routing.query_envelope import ContractId, ContractModel, NonEmptyStr
 
 ANSWER_VIEW_MODEL_V2 = "answer-view-model.v2"
+REPORT_INLINE_SUMMARY_V1 = "report-inline-summary.v1"
 GovernedPresentationValueV2: TypeAlias = str | StrictInt | Decimal | StrictBool | None
 _CONTROLLED_NARRATIVE_TEMPLATES = frozenset(
     {
@@ -84,6 +85,9 @@ __all__ = [
     "DataTableRowV2",
     "MetricGridBlockV2",
     "MetricItemV2",
+    "REPORT_INLINE_SUMMARY_V1",
+    "ReportInlineKpiV1",
+    "ReportInlineSummaryV1",
 ]
 
 
@@ -179,6 +183,37 @@ AnswerBlockV2 = Annotated[
 ]
 
 
+class ReportInlineKpiV1(ContractModel):
+    metric_id: ContractId
+    label: NonEmptyStr
+    raw_decimal_string: str | None = None
+    display_value: NonEmptyStr
+    unit: str | None = None
+    comparison_value: str | None = None
+    comparison_rate: str | None = None
+    status: Literal["ready", "limited"] = "ready"
+
+
+class ReportInlineSummaryV1(ContractModel):
+    """Snapshot-bound report summary rendered before the ordinary block flow."""
+
+    schema_version: Literal[REPORT_INLINE_SUMMARY_V1] = REPORT_INLINE_SUMMARY_V1
+    snapshot_ref: VersionedArtifactRefV1
+    report_family: Literal["sales_standard_v1", "logistics_standard_v1", "ad_hoc"]
+    period_label: NonEmptyStr
+    quality: Literal["complete", "limited"]
+    kpis: tuple[ReportInlineKpiV1, ...] = Field(min_length=1, max_length=32)
+    limitations: tuple[AnalysisLimitationV1, ...] = Field(default_factory=tuple, max_length=64)
+
+    @model_validator(mode="after")
+    def _is_one_v4_snapshot_projection(self) -> "ReportInlineSummaryV1":
+        if self.snapshot_ref.artifact_schema_version != "report-snapshot.v4":
+            raise ValueError("inline report summary requires report-snapshot.v4")
+        _assert_unique((item.metric_id for item in self.kpis), "inline report KPI IDs")
+        _assert_unique((item.limitation_id for item in self.limitations), "inline limitation IDs")
+        return self
+
+
 class _AnswerViewModelPayloadV2(ContractModel):
     view_model_id: ContractId
     revision: int = Field(default=1, ge=1)
@@ -192,6 +227,7 @@ class _AnswerViewModelPayloadV2(ContractModel):
     blocks: tuple[AnswerBlockV2, ...] = Field(min_length=1, max_length=32)
     citations: tuple[EvidenceSafeCitationV2, ...] = Field(default_factory=tuple, max_length=2_048)
     artifacts: tuple[ArtifactDescriptorV1, ...] = Field(default_factory=tuple, max_length=32)
+    report_summary: ReportInlineSummaryV1 | None = None
     capabilities: tuple[DeliveryCapabilityV1, ...] = Field(default_factory=tuple, max_length=32)
     reason_codes: tuple[NonEmptyStr, ...] = Field(min_length=1, max_length=64)
     created_at: datetime
@@ -219,6 +255,20 @@ class _AnswerViewModelPayloadV2(ContractModel):
         _assert_unique((item.artifact_id for item in self.artifacts), "Artifact IDs")
         _assert_unique((item.capability_id for item in self.capabilities), "capability IDs")
         _assert_unique(self.reason_codes, "Answer View reason codes")
+        if self.report_summary is not None:
+            report_ref = self.report_summary.snapshot_ref
+            matching_artifacts = tuple(
+                item for item in self.artifacts if item.artifact_id == report_ref.artifact_id
+            )
+            if len(matching_artifacts) != 1:
+                raise ValueError("inline report summary requires its declared Artifact")
+            artifact = matching_artifacts[0]
+            if (
+                artifact.version != report_ref.artifact_schema_version
+                or artifact.snapshot_ref.revision != report_ref.revision
+                or artifact.snapshot_ref.artifact_hash != report_ref.artifact_hash
+            ):
+                raise ValueError("inline report summary Artifact lineage mismatch")
         citation_ids = {item.citation_id for item in self.citations}
         evidence_by_citation = {item.citation_id: item.evidence_id for item in self.citations}
         for block in self.blocks:
@@ -272,6 +322,7 @@ class AnswerViewModelV2(_AnswerViewModelPayloadV2):
         revision: int = 1,
         artifacts: Iterable[ArtifactDescriptorV1] = (),
         capabilities: Iterable[DeliveryCapabilityV1] = (),
+        report_summary: ReportInlineSummaryV1 | None = None,
     ) -> "AnswerViewModelV2":
         """Derive immutable view lineage and citations from one sealed plan."""
 
@@ -328,6 +379,7 @@ class AnswerViewModelV2(_AnswerViewModelPayloadV2):
             blocks=resolved_blocks,
             citations=citations,
             artifacts=resolved_artifacts,
+            report_summary=report_summary,
             capabilities=resolved_capabilities,
             reason_codes=tuple(reason_codes),
             created_at=created_at,

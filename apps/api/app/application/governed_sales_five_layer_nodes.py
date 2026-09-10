@@ -605,6 +605,14 @@ class GovernedSalesAnalysisNode:
         )
         produced_at = max(state.updated_at, analysis_input.handoff_at)
         output = self._coordinator.analyze(analysis_input, produced_at=produced_at)
+        if output.outcome in {"deliverable", "deliverable_with_limitations"}:
+            catalog = _resolve(
+                artifacts,
+                state.citation_catalog_ref,
+                CITATION_CATALOG_ARTIFACT_KIND,
+                EvidenceCitationCatalogV2,
+            )
+            _require_analysis_citation_closure(output, catalog)
         output_ref = artifacts.put(ANALYSIS_OUTPUT_ARTIFACT_KIND, output)
         _require_ref(output_ref, _base_ref(output.to_ref()), "Analysis output")
         if output.outcome == "not_ready":
@@ -642,6 +650,20 @@ class GovernedSalesAnalysisNode:
             append_reason_codes=(reason,),
             updated_at=produced_at,
         )
+
+
+def _require_analysis_citation_closure(
+    output: AnalysisOutputEnvelopeV2,
+    catalog: EvidenceCitationCatalogV2,
+) -> None:
+    snapshot = output.verified_snapshot
+    if snapshot is None or output.verified_snapshot_ref != snapshot.to_ref():
+        raise ValueError("deliverable Analysis output requires its verified Snapshot")
+    if catalog.bundle_ref != snapshot.analysis_input.evidence_bundle_ref:
+        raise ValueError("Analysis citation catalog does not match verified Evidence")
+    evidence_ids = {item.evidence_id for item in snapshot.analysis_input.evidence.items}
+    if {item.evidence_id for item in catalog.citations} != evidence_ids:
+        raise ValueError("Analysis citation catalog does not close every Evidence ID")
 
 
 class GovernedSalesDeliveryNode:

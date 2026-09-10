@@ -15,6 +15,7 @@ from app.application.delivery_planner_v1 import (
 )
 from app.application.evidence_citation_catalog_v1 import EvidenceCitationCatalogBuilderV1
 from app.domain.agent_run.answer_view_model import AnswerViewModelV1
+from app.domain.agent_run.attachment_document_template import ATTACHMENT_TEMPLATE_VERSION
 from app.domain.agent_run.attachment_full_text_analysis import (
     AttachmentFullTextVerifiedAnalysisV1,
 )
@@ -162,7 +163,7 @@ class AttachmentFullTextDeliveryCoordinator:
             "catalog": catalog.model_dump(mode="json"),
             "locale": locale.strip(),
             "timezone": timezone.strip(),
-            "observed_at": observed_at.isoformat(),
+            "template_version": ATTACHMENT_TEMPLATE_VERSION,
         }
         request_hash = canonical_sha256(fingerprint)
         try:
@@ -174,7 +175,7 @@ class AttachmentFullTextDeliveryCoordinator:
                 detail_level="standard",
                 locale=locale.strip(),
                 timezone=timezone.strip(),
-                requested_at=observed_at,
+                requested_at=resolved_analysis.created_at,
             )
             plan_request = DeliveryPlanRequestV1(
                 idempotency_key=f"attachment-delivery:{request_hash}",

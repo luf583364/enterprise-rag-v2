@@ -60,10 +60,17 @@ class MessageStructuredResultV1DTO(BaseModel):
     blocks: list[StructuredResultBlockDTO] = Field(default_factory=list, max_length=16)
 
 
+class AttachmentAnalysisRequestDTO(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    message: str = Field(min_length=1, max_length=16_000)
+    attachment_refs: list[str] = Field(min_length=1, max_length=32)
+
+
 class MessageStructuredResultV2DTO(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     version: Literal["message-structured-result.v2"]
+    attachment_analysis_request: AttachmentAnalysisRequestDTO | None = None
     answer_view_model: Annotated[
         AnswerViewModelV1 | AnswerViewModelV2,
         Field(discriminator="schema_version"),

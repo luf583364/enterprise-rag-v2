@@ -26,6 +26,7 @@ from app.infrastructure.db.oracle_executor import (
     OracleCancellationToken,
     OracleConfig,
     OracleSqlExecutor,
+    _to_oracle_binds,
 )
 
 
@@ -36,6 +37,30 @@ class _DriverConnection:
 
     def cancel(self) -> None:
         self.cancel_count += 1
+
+
+def test_oracle_bind_conversion_ignores_colons_inside_format_literals() -> None:
+    sql, params = _to_oracle_binds(
+        "SELECT TO_TIMESTAMP(%s, 'YYYY-MM-DD\"T\"HH24:MI:SS.FF6') FROM dual",
+        ("2025-12-01T00:00:00.000000+08:00",),
+    )
+
+    assert "TO_TIMESTAMP(:p0, 'YYYY-MM-DD\"T\"HH24:MI:SS.FF6')" in sql
+    assert params == {"p0": "2025-12-01T00:00:00.000000+08:00"}
+    with pytest.raises(SqlExecutionError, match="named binds"):
+        _to_oracle_binds("SELECT :caller_bind FROM dual", ())
+
+
+def test_oracle_bind_conversion_only_replaces_unquoted_positional_tokens() -> None:
+    sql = (
+        "SELECT '%sales%' AS pattern, 'it''s :literal and %safe' AS text, "
+        '"quoted:%s" AS quoted_identifier, %s AS bound_value FROM dual'
+    )
+
+    converted, params = _to_oracle_binds(sql, ("value",))
+
+    assert converted == sql.replace("%s AS bound_value", ":p0 AS bound_value")
+    assert params == {"p0": "value"}
 
 
 class _Result:

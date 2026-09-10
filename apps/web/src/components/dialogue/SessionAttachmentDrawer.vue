@@ -1,5 +1,9 @@
 <script setup lang="ts">
-import { nextTick, ref, watch } from "vue";
+import { nextTick, onBeforeUnmount, ref, watch } from "vue";
+import { RouterLink } from "vue-router";
+import { useAuthStore } from "@/stores/auth";
+import { getAttachmentCatalogCapability } from "@/api/attachmentAssets";
+import { canPreviewAttachment as canPreview, formatAttachmentSize as formatSize, formatAttachmentTime as formatUploadedAt } from "@/utils/attachmentPresentation";
 import {
   Download,
   ExternalLink,
@@ -54,31 +58,21 @@ function fileIcon(item: ChatAttachmentItem) {
   return FileText;
 }
 
-function canPreview(item: ChatAttachmentItem): boolean {
-  return (
-    item.source_type === "image" ||
-    item.content_type === "application/pdf" ||
-    item.content_type.startsWith("text/")
-  );
-}
-
-function formatSize(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-}
-
-function formatUploadedAt(value: string): string {
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "上传时间未知";
-  return date.toLocaleString("zh-CN", {
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: false,
-  });
-}
+const auth = useAuthStore();
+const catalogEnabled = ref(false);
+let catalogController: AbortController | undefined;
+watch([() => props.open, () => auth.identityRevision], async ([open]) => {
+  catalogController?.abort();
+  catalogEnabled.value = false;
+  if (!open) return;
+  const controller = new AbortController();
+  catalogController = controller;
+  try {
+    const enabled = await getAttachmentCatalogCapability(controller.signal);
+    if (!controller.signal.aborted) catalogEnabled.value = enabled;
+  } catch { /* The current-session drawer remains available without the catalog. */ }
+}, { immediate: true, flush: "sync" });
+onBeforeUnmount(() => catalogController?.abort());
 </script>
 
 <template>
@@ -113,6 +107,7 @@ function formatUploadedAt(value: string): string {
           </button>
         </header>
 
+        <RouterLink v-if="catalogEnabled" to="/attachments" class="catalog-link" @click="emit('close')">我的附件</RouterLink>
         <div class="drawer-summary">
           <span>{{ items.length }} 个文件</span>
           <span>随会话保留</span>

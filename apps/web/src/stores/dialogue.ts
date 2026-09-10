@@ -19,6 +19,7 @@ import {
 import { chatMessageStatus, completedChatHistory } from "@/utils/chatHistory";
 import type { BusinessExecutionStatus, BusinessMessagePayload } from "@shared/business";
 import type { RoutingPreference } from "@shared/workspace-routing";
+import type { RequestedAnalysisOutputRefV2 } from "@shared/chat";
 
 const DEFAULT_DIALOGUE_SESSION_ID = "dialogue-default";
 // Keep this in sync with WorkspaceRouteRequest.history (max_length=20).
@@ -152,7 +153,12 @@ export const useDialogueStore = defineStore("dialogue", () => {
     }
   }
 
-  async function sendMessage(content: string, attachmentRefs: string[] = []): Promise<boolean> {
+  async function sendMessage(
+    content: string,
+    attachmentRefs: string[] = [],
+    requestedAnalysisOutputRef?: RequestedAnalysisOutputRefV2,
+    attachmentAnalysisRefresh = false,
+  ): Promise<boolean> {
     const message = content.trim();
     if (!message || inputLocked.value) return false;
 
@@ -210,6 +216,7 @@ export const useDialogueStore = defineStore("dialogue", () => {
       id: activeAssistantId,
       role: "assistant",
       content: "",
+      attachmentAnalysisRequest: attachmentRefs.length ? { message, attachment_refs: [...attachmentRefs] } : null,
       createdAt: turnStartedAt,
       citations: [],
       table: null,
@@ -228,7 +235,9 @@ export const useDialogueStore = defineStore("dialogue", () => {
         clientCorrelationId: capability.mode === "primary" ? correlationId : undefined,
         expectedSessionRevision: capability.mode === "primary" ? capability.session_revision : undefined,
         attachmentRefs: [...new Set(attachmentRefs.filter(Boolean))],
+        attachmentAnalysisRefresh,
         clarificationResume,
+        requestedAnalysisOutputRef,
       },
       {
         apiKey: auth.normalizedApiKey,
@@ -274,6 +283,9 @@ export const useDialogueStore = defineStore("dialogue", () => {
         traceSnapshot: cloneTrace(activeTrace()),
       });
       sealAssistant(result.status === "failed" ? "error" : "complete");
+      if (result.diagnostics.error_code === "attachment_analysis_reused" && capability.mode === "primary") {
+        await refreshPrimaryTranscript(targetSessionId, isCurrent);
+      }
       return true;
     } catch (error) {
       if (!isCurrent()) return false;
@@ -729,6 +741,8 @@ function toChatMessage(dto: MessageDTO): ChatMessage {
     status: chatMessageStatus(dto.delivery_status),
     citations: dto.citations ?? [],
     answerView: answerViewFromStructuredResult(dto.structured_result),
+    attachmentAnalysisRequest: dto.structured_result?.version === "message-structured-result.v2"
+      ? dto.structured_result.attachment_analysis_request : null,
     table: tableFromStructuredResult(dto.structured_result),
   };
 }

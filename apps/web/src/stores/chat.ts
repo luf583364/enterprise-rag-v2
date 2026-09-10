@@ -1,6 +1,11 @@
 import { defineStore } from "pinia";
 import { computed, ref, watch } from "vue";
 import { streamChat } from "@/api/chat";
+import {
+  recoverReportByRequest,
+  ReportExportApiError,
+  type ReportRequestRecovery,
+} from "@/api/reportExport";
 import { SessionsApiError, sessionsApi } from "@/api/sessions";
 import { useAuthStore } from "@/stores/auth";
 import type {
@@ -26,12 +31,14 @@ import {
 import { chatMessageStatus, completedChatHistory } from "@/utils/chatHistory";
 import type { BusinessMessagePayload } from "@shared/business";
 import type { AnswerViewModel } from "@shared/answer-view-model";
+import type { ExecutionTaskProgressV2 } from "@shared/events";
 
 export type MessageRole = "user" | "assistant";
 export type MessageStatus = "streaming" | "complete" | "error";
 export type MessageActivity = "retrieving";
 
 export interface ChatMessage {
+  attachmentAnalysisRequest?: { message: string; attachment_refs: string[] } | null;
   id: string;
   role: MessageRole;
   content: string;
@@ -44,6 +51,7 @@ export interface ChatMessage {
   table?: TableEvent | null;
   business?: BusinessMessagePayload | null;
   answerView?: AnswerViewModel | null;
+  executionProgress?: ExecutionTaskProgressV2;
 }
 
 export interface TraceState {
@@ -241,6 +249,7 @@ export const useChatStore = defineStore("chat", () => {
           history: capability.client_history_required ? priorHistory : undefined,
           stream: true,
           client_correlation_id: capability.mode === "primary" ? correlationId : undefined,
+          execution_progress_version: "execution-task-progress.v2",
           expected_session_revision:
             capability.mode === "primary" ? capability.session_revision : undefined,
           clarification_resume: pendingClarificationsBySession.value[targetSessionId],
@@ -256,7 +265,26 @@ export const useChatStore = defineStore("chat", () => {
         await persistCompletedAssistant(targetSessionId, assistantMessageId);
       }
     } catch (error) {
-      if (isCurrent()) applyClientError(error);
+      if (isCurrent()) {
+        const assistant = activeAssistant();
+        const recovered = trace.value.requestId
+          ? await recoverCompletedReport(
+              trace.value.requestId,
+              auth.normalizedApiKey,
+              controller.signal,
+              assistant?.executionProgress ? 12 : 1,
+            )
+          : null;
+        if (!isCurrent()) return;
+        if (recovered) {
+          patchAssistant({
+            content: `报表已在后台完成。[打开报表](${recovered.secure_report_path})`,
+          });
+          sealAssistant("complete");
+        } else {
+          applyClientError(error);
+        }
+      }
     } finally {
       if (isCurrent()) {
         abortController = null;
@@ -330,6 +358,19 @@ export const useChatStore = defineStore("chat", () => {
       case "answer_view":
         patchAssistant({ answerView: event.view_model, activity: undefined });
         break;
+      case "task_progress": {
+        const assistant = activeAssistant();
+        const next = event.progress;
+        const previous = assistant?.executionProgress;
+        if (!isStreaming.value || assistant?.status !== "streaming" ||
+            trace.value.sessionId !== activeStreamSessionId ||
+            next.request_id !== assistant.requestId ||
+            (previous && (previous.status !== "running" ||
+              next.sequence <= previous.sequence || next.plan_revision < previous.plan_revision ||
+              (previous.agent_run_id !== null && previous.agent_run_id !== next.agent_run_id)))) break;
+        patchAssistant({ executionProgress: next });
+        break;
+      }
       case "warning":
         trace.value.warnings.push(event);
         syncAssistantTrace();
@@ -562,4 +603,24 @@ function disabledMemoryCapability(sessionId: string): SessionMemoryCapabilityDTO
     client_message_writes_allowed: true,
     expected_revision_required: false,
   };
+}
+
+async function recoverCompletedReport(
+  requestId: string,
+  apiKey: string,
+  signal: AbortSignal,
+  maxAttempts = 12,
+): Promise<ReportRequestRecovery | null> {
+  for (let attempt = 0; attempt < maxAttempts && !signal.aborted; attempt += 1) {
+    try {
+      return await recoverReportByRequest(requestId, {
+        headers: apiKey ? { "X-API-Key": apiKey } : undefined,
+        signal,
+      });
+    } catch (error) {
+      if (!(error instanceof ReportExportApiError) || error.status !== 404) return null;
+      if (attempt < maxAttempts - 1) await new Promise((resolve) => setTimeout(resolve, 500));
+    }
+  }
+  return null;
 }

@@ -31,6 +31,12 @@ from app.tests._report_export_fixtures import (
     sample_snapshot,
 )
 from app.tests.test_report_snapshot_contract_v3 import _freeze_v3
+from app.tests.test_report_snapshot_v4_projection import _v4
+
+
+class _AllowCurrentReportScope:
+    def is_currently_authorized(self, *, actor, snapshot, action: str) -> bool:
+        return actor.actor_id == snapshot.creator_provenance.actor_ref
 
 
 def test_historical_v3_uses_explicit_read_only_validator(tmp_path) -> None:
@@ -81,6 +87,40 @@ def test_current_v3_list_returns_200(tmp_path) -> None:
     assert response.status_code == 200
     assert response.json()[0]["report_snapshot_id"] == current.report_snapshot_id
     assert response.json()[0]["content_hash"] == current.content_hash
+
+
+def test_v4_detail_and_list_use_the_versioned_api_union(tmp_path) -> None:
+    store, sessions, outbox = _store_context(tmp_path)
+    snapshot, *_ = _v4()
+    report_service = ReportService(store)
+    stored = report_service.save_snapshot_v4(
+        snapshot,
+        canonical_html=b"<html>canonical</html>",
+        template_id="sales-analysis-v1",
+        template_version="1",
+        renderer_version="renderer-v1",
+    ).snapshot
+    container = SimpleNamespace(
+        report_service=report_service,
+        state_sessions=sessions,
+        outbox=outbox,
+        release_id="release-test",
+        report_export_dir=tmp_path / "exports",
+        report_artifact_scope_revalidator=_AllowCurrentReportScope(),
+    )
+    actor = report_authorization(report_principal(stored.creator_provenance.actor_ref))
+    app = _authorized_app(container, actor)
+
+    with TestClient(app) as client:
+        listed = client.get("/api/reports")
+        detail = client.get(f"/api/reports/{stored.report_snapshot_id}")
+
+    assert listed.status_code == 200
+    assert listed.json()[0]["schema_version"] == "report-snapshot-summary.v4"
+    assert detail.status_code == 200
+    assert detail.json()["schema_version"] == "report-snapshot-summary.v4"
+    assert detail.json()["report_snapshot_id"] == stored.report_snapshot_id
+    assert "content_hash" not in detail.json()
 
 
 def test_historical_v3_remains_listable_viewable_previewable_and_exportable(tmp_path) -> None:

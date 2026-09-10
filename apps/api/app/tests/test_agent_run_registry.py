@@ -126,7 +126,8 @@ def test_committed_registries_allow_temporary_attachment_analysis_without_static
     for name in ("agent_run_registry.example.yaml", "agent_run_registry.smoke.yaml"):
         registry = AgentRunRegistry.from_yaml(config_dir / name)
         assert all(
-            "attachment_full_text_analysis.v1" in registry.authorization_for(role).allowed_capabilities
+            "attachment_full_text_analysis.v1"
+            in registry.authorization_for(role).allowed_capabilities
             for role in ("viewer", "analyst", "admin")
         )
         assert registry.enabled_source("temporary-chat-attachment-store-v1") is None

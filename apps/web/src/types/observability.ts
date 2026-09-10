@@ -1,8 +1,12 @@
+import type { QueryActorIdentityV1 } from "@shared/observability";
+
 export type JsonPrimitive = string | number | boolean | null;
 export type JsonValue = JsonPrimitive | JsonValue[] | { [key: string]: JsonValue };
 
-export interface QueryLogRecord {
+export interface QueryLogRecord extends Partial<QueryActorIdentityV1> {
   request_id: string;
+  session_id?: string | null;
+  record_source?: "runtime" | "session_history";
   ts: string;
   route: string;
   query_type: string;
@@ -45,6 +49,10 @@ export interface QueryLogRecord {
   retrieval_invoked?: boolean;
   answer_preview: string;
   schema_version: number;
+}
+
+export interface QueryActor extends QueryActorIdentityV1 {
+  actor_id: string;
 }
 
 export interface AuditRecord {

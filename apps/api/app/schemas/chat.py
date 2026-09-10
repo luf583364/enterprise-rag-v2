@@ -9,6 +9,7 @@ from pydantic import BaseModel, Field, model_validator
 
 from app.domain.workspace.models import WorkspaceMode
 from app.domain.query_routing.pending_state import PendingRouteResume
+from app.domain.query_routing.query_envelope import AnalysisOutputArtifactRefV2
 from app.schemas.events import CitationItem, RouteClarificationEvent
 
 
@@ -18,6 +19,7 @@ class ChatTurn(BaseModel):
 
 
 class ChatRequest(BaseModel):
+    attachment_analysis_refresh: bool = False
     message: str
     session_id: str = "default"
     kb_id: str | None = None
@@ -27,6 +29,12 @@ class ChatRequest(BaseModel):
     collection_name: str | None = None
     history: list[ChatTurn] = Field(default_factory=list)
     stream: bool = True
+    # Untrusted presentation intent. Query Routing reconciles it with a
+    # verified Goal; omitted legacy requests keep answer delivery.
+    delivery_preference: Literal["answer", "analysis", "report"] = "answer"
+    # Untrusted selection from a server-provided artifact list. The server must
+    # still resolve and authorize the exact revision and transitive closure.
+    requested_analysis_output_ref: AnalysisOutputArtifactRefV2 | None = None
     # Client preference only. Query Routing owns the final route and tool
     # selection. ``knowledge`` remains the legacy-client default; the unified
     # dialogue UI sends ``auto`` explicitly.
@@ -35,6 +43,7 @@ class ChatRequest(BaseModel):
     # Client-generated retry correlation only. The server remains authoritative
     # for request_id/trace_id and binds this value to the owned session.
     client_correlation_id: str | None = Field(default=None, min_length=1, max_length=64)
+    execution_progress_version: Literal["execution-task-progress.v2"] | None = None
     expected_session_revision: int | None = Field(default=None, ge=0)
     clarification_resume: PendingRouteResume | None = None
 
@@ -63,6 +72,8 @@ class ChatRequest(BaseModel):
             raise ValueError("automatic resource selection cannot include explicit resources")
         if self.kb_id and normalized_ids and normalized_ids != [self.kb_id.strip()]:
             raise ValueError("kb_id and resource_ids must identify the same legacy scope")
+        if self.requested_analysis_output_ref is not None and self.delivery_preference != "report":
+            raise ValueError("historical AnalysisOutput selection requires report delivery")
         self.resource_ids[:] = normalized_ids
         self.attachment_refs[:] = normalized_attachments
         return self

@@ -26,7 +26,7 @@ from app.application.delivery_planner_v1 import DeterministicDeliveryPlannerV1
 from app.application.evidence_assembler import EvidenceAssembler
 from app.application.evidence_citation_catalog_v1 import EvidenceCitationCatalogBuilderV1
 from app.application.execution_control_context import build_execution_control_context
-from app.application.five_layer_runtime import FiveLayerRunOptions
+from app.application.five_layer_runtime import FiveLayerRunOptions, FiveLayerRuntime
 from app.application.orchestration_runtime import ExecutionRunOptions, OrchestrationRuntime
 from app.application.route_plan_analysis_directive_resolver import (
     RoutePlanAnalysisDirectiveResolver,
@@ -55,6 +55,7 @@ from app.domain.agent_run.sufficiency import (
 )
 from app.domain.evidence.ingestion import EvidenceAdmissionGate
 from app.domain.evidence.ports import EvidenceIngressContext
+from app.domain.evidence.knowledge_skill_fusion import fuse_knowledge_candidates
 from app.domain.query_routing.hashing import canonical_sha256
 from app.domain.query_routing.route_plan import RoutePlan
 from app.domain.skill_runtime.fixed_e0_primary import (
@@ -64,6 +65,7 @@ from app.domain.skill_runtime.fixed_e0_primary import (
     FixedE0PrimaryContextPacketV1,
     FixedE0PrimaryRunResultV1,
 )
+from app.domain.skill_runtime.fixed_e0_compile import KnowledgeSkillCompileRequestV2
 
 
 class FixedE0PrimaryRuntimeError(RuntimeError):
@@ -273,6 +275,11 @@ class _ExecutionNode:
                 plan, validated_at=packet.compile_request.scope_grant.issued_at
             )
             node = plan.nodes[0]
+            knowledge_scope = (
+                packet.compile_request.knowledge_scope
+                if isinstance(packet.compile_request, KnowledgeSkillCompileRequestV2)
+                else None
+            )
             context = ToolExecutionContext(
                 control=control,
                 effective_query=packet.route_plan.query_resolution.effective_query,
@@ -280,6 +287,7 @@ class _ExecutionNode:
                 source_ids=tuple(sorted(node.source_ids)),
                 document_ids=tuple(sorted(node.document_ids)),
                 attachment_refs=tuple(sorted(node.attachment_refs)),
+                knowledge_scope=knowledge_scope,
             )
             try:
                 batch = await self._runtime.execute(
@@ -360,6 +368,12 @@ class _EvidenceNode:
                 state,
                 "evidence",
             )
+            if isinstance(packet.compile_request, KnowledgeSkillCompileRequestV2) and any(
+                item.status not in {"ok", "empty"} for item in batch.results
+            ):
+                # Preserve the failed batch and budget for audit, but never
+                # interpret a denied/unavailable backend as absence of evidence.
+                raise FixedE0PrimaryRuntimeError("KNOWLEDGE_SKILL_RETRIEVAL_UNAVAILABLE")
             ingress = EvidenceIngressContext(
                 request_ref=batch.request_ref,
                 plan_ref=batch.plan_ref,
@@ -370,6 +384,13 @@ class _EvidenceNode:
                 expected_batch_hash=batch.batch_hash,
             )
             processing = self._assembler.ingest(batch, ingress)
+            if isinstance(packet.compile_request, KnowledgeSkillCompileRequestV2):
+                processing = fuse_knowledge_candidates(
+                    processing,
+                    tuple(
+                        source.kb_id for source in packet.compile_request.knowledge_scope.sources
+                    ),
+                )
             admitted = self._admission.admit(processing, assessed_at=self._clock())
             bundle = self._assembler.assemble_bundle(
                 admitted, packet.evidence_requirements, built_at=self._clock()
@@ -584,6 +605,7 @@ class FixedE0PrimaryRuntime:
         analysis_service: FixedE0AnalysisPort | None = None,
         delivery_service: FixedE0DeliveryPort | None = None,
         clock: Callable[[], datetime] | None = None,
+        macro_runtime_factory: Callable[..., FiveLayerRuntime] = CurrentFiveLayerRuntime,
     ) -> None:
         self._flags, self._clock = flags, (clock or (lambda: datetime.now(UTC)))
         self._artifacts = RequestScopedArtifactResolver(_codecs(), clock=self._clock)
@@ -592,17 +614,18 @@ class FixedE0PrimaryRuntime:
         self._evidence_admission_gate = evidence_admission_gate
         self._analysis_service = analysis_service or BatchFirstDocumentAnalysis()
         self._delivery_service = delivery_service or BatchFirstDocumentDelivery()
+        self._macro_runtime_factory = macro_runtime_factory
 
     def _macro(
         self,
         *,
         packet: FixedE0PrimaryContextPacketV1,
         delivery_sink: Callable[[FixedE0DeliveryArtifactV1], None] | None,
-    ) -> CurrentFiveLayerRuntime:
+    ) -> FiveLayerRuntime:
         admission = self._evidence_admission_gate
         if callable(admission):
             admission = admission(packet.compile_request.runtime_ref)
-        return CurrentFiveLayerRuntime(
+        return self._macro_runtime_factory(
             nodes=(
                 _ExecutionNode(self._orchestration_runtime, self._clock),
                 _EvidenceNode(self._evidence_assembler, admission, self._clock),
@@ -902,6 +925,7 @@ def build_fixed_e0_primary_runtime(
     evidence_assembler: EvidenceAssembler,
     evidence_admission_gate: EvidenceAdmissionGate,
     clock: Callable[[], datetime] | None = None,
+    macro_runtime_factory: Callable[..., FiveLayerRuntime] = CurrentFiveLayerRuntime,
 ) -> FixedE0PrimaryRuntime | None:
     """Feature-flagged construction boundary; disabled leaves the legacy path intact."""
     if not flags.skill_fixed_e0_primary_v1:
@@ -912,4 +936,5 @@ def build_fixed_e0_primary_runtime(
         evidence_assembler=evidence_assembler,
         evidence_admission_gate=evidence_admission_gate,
         clock=clock,
+        macro_runtime_factory=macro_runtime_factory,
     )

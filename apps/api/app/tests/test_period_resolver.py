@@ -1,9 +1,10 @@
 from datetime import date
+from typing import get_args
 
 import pytest
 
 from app.domain.analytics.time_model import ComparisonType
-from app.domain.reporting.period_resolver import resolve_period
+from app.domain.reporting.period_resolver import ReportPeriod, resolve_period
 
 
 @pytest.mark.parametrize(
@@ -57,3 +58,30 @@ def test_mom_resolves_previous_natural_month():
     assert resolved.comparison is not None
     assert resolved.comparison.start == date(2025, 12, 1)
     assert resolved.comparison.end == date(2025, 12, 31)
+
+
+def test_legacy_six_period_api_remains_inclusive_and_unchanged():
+    assert set(get_args(ReportPeriod)) == {
+        "day",
+        "week",
+        "month",
+        "quarter",
+        "half_year",
+        "year",
+    }
+    resolved = resolve_period("month", date(2024, 2, 29))
+    assert resolved.model_dump(mode="json") == {
+        "current": {
+            "period_type": "month",
+            "start": "2024-02-01",
+            "end": "2024-02-29",
+            "timezone": "Asia/Shanghai",
+        },
+        "comparison": {
+            "period_type": "month",
+            "start": "2024-01-03",
+            "end": "2024-01-31",
+            "timezone": "Asia/Shanghai",
+        },
+        "comparison_type": "previous_period",
+    }

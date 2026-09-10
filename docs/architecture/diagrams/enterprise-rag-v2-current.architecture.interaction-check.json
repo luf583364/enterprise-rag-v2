@@ -1,0 +1,18 @@
+{
+  "date": "2026-09-09",
+  "artifact_sha256": "6291d61d6c10d338ba484245f13ccef6468da7fba664fb73b92ee1b751a50f65",
+  "checks": {
+    "guided_views": "5/5",
+    "attachment_search": "passed",
+    "node_focus_and_passport_close": "passed",
+    "svg_export": {
+      "valid": true,
+      "root": "svg",
+      "scriptFree": true,
+      "labels": true,
+      "viewerFree": true
+    },
+    "page_errors": []
+  },
+  "scope": "Local architecture HTML only; no application regression suite."
+}

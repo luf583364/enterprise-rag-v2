@@ -181,11 +181,12 @@ class AttachmentTargetedAnalysisStrategy:
 
 def _validate_targeted_input(analysis_input: AnalysisInputV1) -> tuple[_TargetedEvidence, ...]:
     directive = analysis_input.directive
-    if (
-        directive.analysis_kind != "grounded_answer"
-        or directive.goal_refs != (TEMPORARY_ATTACHMENT_TARGETED_GOAL,)
+    if directive.analysis_kind != "grounded_answer" or directive.goal_refs != (
+        TEMPORARY_ATTACHMENT_TARGETED_GOAL,
     ):
-        raise ValueError("targeted attachment Analysis strategy requires the targeted grounded-answer Goal")
+        raise ValueError(
+            "targeted attachment Analysis strategy requires the targeted grounded-answer Goal"
+        )
     requested_refs = tuple(sorted(set(directive.subject_refs)))
     evidence: list[_TargetedEvidence] = []
     for item in analysis_input.evidence.items:
@@ -229,7 +230,7 @@ def _targeted_answer_prompt(
     )
     return (
         "Answer only the exact user question from the governed retrieval hits. "
-        "Return strict JSON: {\"claims\":[{\"text\":string,\"evidence_ids\":[string]}]}. "
+        'Return strict JSON: {"claims":[{"text":string,"evidence_ids":[string]}]}. '
         "Every claim must cite one or more supplied evidence IDs. Do not assert absence.\n"
         f"Question: {analysis_input.directive.resolved_query}\n\n"
         f"Retrieval hits:\n{blocks}"
@@ -323,13 +324,16 @@ def _terminal(
 
 
 def _claim_id(analysis_input: AnalysisInputV1, evidence_key: str, text: str) -> str:
-    return "attachment-targeted-claim-" + canonical_sha256(
-        {
-            "analysis_input_hash": analysis_input.analysis_input_hash,
-            "evidence_key": evidence_key,
-            "text": text,
-        }
-    )[:24]
+    return (
+        "attachment-targeted-claim-"
+        + canonical_sha256(
+            {
+                "analysis_input_hash": analysis_input.analysis_input_hash,
+                "evidence_key": evidence_key,
+                "text": text,
+            }
+        )[:24]
+    )
 
 
 assert isinstance(AttachmentTargetedAnalysisStrategy(), AnalysisStrategyPort)

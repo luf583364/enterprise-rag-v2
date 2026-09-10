@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from copy import deepcopy
 
+import pytest
 from fastapi.testclient import TestClient
 
 from app.api.auth import get_authorization_context_or_api_key, require_authenticated_or_api_key
@@ -18,7 +19,10 @@ from app.domain.query_routing.hashing import canonical_sha256
 from app.infrastructure.persistence.sqlite_report_store import SqliteReportStore
 from app.infrastructure.reporting.chart_renderer import ChartRenderer
 from app.infrastructure.reporting.html_renderer import HtmlReportRenderer
-from app.infrastructure.reporting.template_loader import ReportTemplateLoader
+from app.infrastructure.reporting.template_loader import (
+    ReportTemplateLoader,
+    ReportTemplateResourceError,
+)
 from app.main import create_app
 from app.tests._report_export_fixtures import (
     export_context,
@@ -45,6 +49,44 @@ def test_packaged_template_renders_formal_offline_html_without_json_paths():
     assert ReportTemplateLoader().template_exists("sales_analysis_v1", "report.html.j2")
 
 
+def test_formal_template_uses_the_approved_governed_enterprise_cover():
+    model = ReportRenderService().build(sample_snapshot())
+
+    html = HtmlReportRenderer().render(model).decode("utf-8")
+
+    assert 'class="cover-brand-logo"' in html
+    assert 'src="data:image/png;base64,' in html
+    assert "内部资料 · 受控分发" in html
+    assert "企业专题分析报告" in html
+    assert "报告 / 01" in html
+    assert "结构化交付" in html
+    assert "管理摘要" in html
+    assert "关键发现" in html
+    assert "数据视图" in html
+    assert "证据与限制" in html
+    assert "报告范围" in html
+    assert "数据截至" in html
+    assert "报告版本" in html
+    assert "报告编号将由系统自动生成" in html
+    assert "ENTERPRISE INTELLIGENCE" not in html
+    assert "MANAGEMENT PERFORMANCE REPORT" not in html
+    assert "管理层决策版" not in html
+    assert "file://" not in html
+
+
+def test_report_brand_asset_is_packaged_and_path_allowlisted():
+    loader = ReportTemplateLoader()
+
+    data_uri = loader.read_data_uri(
+        "sales_analysis_v1",
+        "dhe-brand-seal-transparent.png",
+    )
+
+    assert data_uri.startswith("data:image/png;base64,iVBOR")
+    with pytest.raises(ReportTemplateResourceError):
+        loader.read_data_uri("sales_analysis_v1", "../../untrusted.png")
+
+
 def test_formal_template_skips_unavailable_analysis_pages_without_empty_placeholders():
     snapshot = sample_snapshot().model_copy(
         update={
@@ -69,7 +111,7 @@ def test_formal_template_skips_unavailable_analysis_pages_without_empty_placehol
     model = ReportRenderService().build(snapshot)
     html = HtmlReportRenderer().render(model).decode("utf-8")
 
-    assert model.template_version == "2.4.0"
+    assert model.template_version == "2.6.1"
     # Cover, executive summary, and the combined appendix remain; KPI/trend/
     # dimension and detail pages are omitted rather than rendered as blanks.
     assert html.count('class="report-page') == 3

@@ -33,6 +33,7 @@ from app.application.knowledge_base_semantic_selector import (
 )
 from app.application.route_plan_service import RoutePlanningResult
 from app.domain.agent_run.resource_selection import (
+    AUTO_MAX_SELECTED,
     AUTHORIZED_RESOURCE_SEMANTIC_SELECTOR_VERSION,
     AuthorizedResourceRankSeed,
     AuthorizedResourceSelector,
@@ -53,7 +54,6 @@ from app.domain.query_routing.scope_registry_provider import (
     SourceBindingVersionedScopeRegistryProvider,
 )
 
-AUTO_MAX_SELECTED = 3
 ALL_AUTHORIZED_MAX_SELECTED = 10
 
 
@@ -441,8 +441,7 @@ class AuthorizedResourceRoutingService:
         try:
             matches = self._semantic_selector.select(
                 profile_index_version_ids_by_kb={
-                    kb_id: refs_by_kb[kb_id].profile_index_version_id
-                    for kb_id in allowed_kb_ids
+                    kb_id: refs_by_kb[kb_id].profile_index_version_id for kb_id in allowed_kb_ids
                 },
                 query=query,
                 allowed_kb_ids=allowed_kb_ids,

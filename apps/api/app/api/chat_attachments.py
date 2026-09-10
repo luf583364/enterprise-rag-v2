@@ -5,13 +5,25 @@ from __future__ import annotations
 import anyio
 from urllib.parse import quote
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Response, UploadFile, status
+from fastapi import (
+    APIRouter,
+    BackgroundTasks,
+    Depends,
+    File,
+    Form,
+    HTTPException,
+    Query,
+    Response,
+    UploadFile,
+    status,
+)
 
 from app.api.auth import require_authenticated_or_api_key
 from app.application.chat_attachment_service import (
     MAX_CHAT_ATTACHMENT_BYTES,
     ChatAttachmentService,
 )
+from app.application.chat_attachment_job_service import ChatAttachmentJobService
 from app.application.container import Container, get_container
 from app.application.session_message_service import SessionMessageService
 from app.core.flags import require_flag
@@ -20,11 +32,21 @@ from app.domain.context.chat_attachment import (
     ChatAttachmentRecord,
     ChatAttachmentRejected,
 )
+from app.domain.context.chat_attachment_job import (
+    ChatAttachmentJobConflict,
+    ChatAttachmentJobNotFound,
+    ChatAttachmentJobRecord,
+    ChatAttachmentJobTransitionConflict,
+)
 from app.domain.context.session_store import SessionNotFound
 from app.domain.identity.models import IdentityPrincipal
 from app.schemas.chat_attachments import (
     ChatAttachmentItemResponse,
     ChatAttachmentUploadResponse,
+)
+from app.schemas.chat_attachment_jobs import (
+    ChatAttachmentCapabilityResponse,
+    ChatAttachmentJobResponse,
 )
 
 router = APIRouter(
@@ -113,6 +135,120 @@ async def list_chat_attachments(
     return [_to_item_response(record) for record in records]
 
 
+@router.get("/capability", response_model=ChatAttachmentCapabilityResponse)
+async def get_chat_attachment_capability(
+    session_id: str = Query(..., min_length=1, max_length=256),
+    container: Container = Depends(get_container),
+    principal: IdentityPrincipal = Depends(require_authenticated_or_api_key),
+) -> ChatAttachmentCapabilityResponse:
+    _require_owned_session(container, actor_id=principal.user_id, session_id=session_id)
+    mode = (
+        "async_job_v1"
+        if getattr(container, "chat_attachment_job_service", None) is not None
+        else "sync_v1"
+    )
+    return ChatAttachmentCapabilityResponse(mode=mode)
+
+
+@router.post(
+    "/jobs",
+    response_model=ChatAttachmentJobResponse,
+    status_code=status.HTTP_202_ACCEPTED,
+    dependencies=[Depends(require_flag("chat_attachment_async_jobs"))],
+)
+async def create_chat_attachment_job(
+    background_tasks: BackgroundTasks,
+    session_id: str = Form(..., min_length=1, max_length=256),
+    client_correlation_id: str = Form(..., min_length=1, max_length=96),
+    file: UploadFile = File(...),
+    container: Container = Depends(get_container),
+    principal: IdentityPrincipal = Depends(require_authenticated_or_api_key),
+) -> ChatAttachmentJobResponse:
+    _require_owned_session(container, actor_id=principal.user_id, session_id=session_id)
+    service = _attachment_job_service(container)
+    data = await file.read(MAX_CHAT_ATTACHMENT_BYTES + 1)
+    try:
+        record, created = await anyio.to_thread.run_sync(
+            lambda: service.create_job(
+                actor_id=principal.user_id,
+                session_id=session_id,
+                client_correlation_id=client_correlation_id,
+                file_name=file.filename,
+                content_type=file.content_type,
+                data=data,
+            )
+        )
+    except ChatAttachmentJobConflict as exc:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={"code": "ATTACHMENT_JOB_CONFLICT", "message": str(exc)},
+        ) from exc
+    if created:
+        background_tasks.add_task(
+            service.process_job,
+            record.job_id,
+            actor_id=principal.user_id,
+            session_id=session_id,
+            data=data,
+        )
+    return _to_job_response(record)
+
+
+@router.get(
+    "/jobs/{job_id}",
+    response_model=ChatAttachmentJobResponse,
+    dependencies=[Depends(require_flag("chat_attachment_async_jobs"))],
+)
+async def get_chat_attachment_job(
+    job_id: str,
+    session_id: str = Query(..., min_length=1, max_length=256),
+    container: Container = Depends(get_container),
+    principal: IdentityPrincipal = Depends(require_authenticated_or_api_key),
+) -> ChatAttachmentJobResponse:
+    _require_owned_session(container, actor_id=principal.user_id, session_id=session_id)
+    try:
+        record = await anyio.to_thread.run_sync(
+            lambda: _attachment_job_service(container).get_job(
+                job_id,
+                actor_id=principal.user_id,
+                session_id=session_id,
+            )
+        )
+    except ChatAttachmentJobNotFound as exc:
+        raise HTTPException(status_code=404, detail="attachment job not found") from exc
+    return _to_job_response(record)
+
+
+@router.delete(
+    "/jobs/{job_id}",
+    response_model=ChatAttachmentJobResponse,
+    dependencies=[Depends(require_flag("chat_attachment_async_jobs"))],
+)
+async def cancel_chat_attachment_job(
+    job_id: str,
+    session_id: str = Query(..., min_length=1, max_length=256),
+    container: Container = Depends(get_container),
+    principal: IdentityPrincipal = Depends(require_authenticated_or_api_key),
+) -> ChatAttachmentJobResponse:
+    _require_owned_session(container, actor_id=principal.user_id, session_id=session_id)
+    try:
+        record = await anyio.to_thread.run_sync(
+            lambda: _attachment_job_service(container).cancel_job(
+                job_id,
+                actor_id=principal.user_id,
+                session_id=session_id,
+            )
+        )
+    except ChatAttachmentJobNotFound as exc:
+        raise HTTPException(status_code=404, detail="attachment job not found") from exc
+    except ChatAttachmentJobTransitionConflict as exc:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={"code": "ATTACHMENT_JOB_CONFLICT", "message": str(exc)},
+        ) from exc
+    return _to_job_response(record)
+
+
 @router.get("/{attachment_ref}/content")
 async def download_chat_attachment(
     attachment_ref: str,
@@ -137,7 +273,7 @@ async def download_chat_attachment(
         media_type=record.content_type,
         headers={
             "Content-Disposition": (
-                f'inline; filename="attachment"; filename*=UTF-8\'\'{encoded_name}'
+                f"inline; filename=\"attachment\"; filename*=UTF-8''{encoded_name}"
             )
         },
     )
@@ -176,12 +312,37 @@ def _to_item_response(record: ChatAttachmentRecord) -> ChatAttachmentItemRespons
     )
 
 
+def _to_job_response(record: ChatAttachmentJobRecord) -> ChatAttachmentJobResponse:
+    return ChatAttachmentJobResponse(
+        job_id=record.job_id,
+        session_id=record.session_id,
+        status=record.status,
+        stage=record.stage,
+        progress=record.progress,
+        attachment_ref=record.attachment_ref,
+        error_code=record.error_code,
+        created_at=record.created_at,
+        updated_at=record.updated_at,
+        expires_at=record.expires_at,
+    )
+
+
 def _attachment_service(container: Container) -> ChatAttachmentService:
     service = getattr(container, "chat_attachment_service", None)
     if service is None:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="feature disabled: FF_V2_CHAT_ATTACHMENTS_V1",
+        )
+    return service
+
+
+def _attachment_job_service(container: Container) -> ChatAttachmentJobService:
+    service = getattr(container, "chat_attachment_job_service", None)
+    if service is None:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="feature disabled: FF_V2_CHAT_ATTACHMENT_ASYNC_JOBS",
         )
     return service
 

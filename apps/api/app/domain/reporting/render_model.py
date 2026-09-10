@@ -10,6 +10,15 @@ from pydantic import BaseModel, Field
 from app.domain.reporting.chart_spec import NormalizedChartSpec
 from app.domain.reporting.snapshot import ReportNarrativeSnapshotV1
 
+REPORT_LIMITATION_MESSAGES = {
+    "SOURCE_CURRENCY_UNCONFIRMED": "销售金额币种尚未确认，报告保留源金额口径。",
+    "PERIOD_PERCENT_CHANGE_UNDEFINED_ZERO_BASELINE": "基期为零时不展示变化率。",
+    "INVALID_DATE_SENTINEL": "无效日期哨兵值已排除在月份聚合之外。",
+    "ORDER_HEADER_CONFLICT": "存在订单头冲突，受影响订单已排除。",
+    "SHIPMENT_CONFLICT": "存在运单核心字段冲突，受影响运单已排除。",
+    "POLICY_FILTER_COUNTS_UNAVAILABLE": "当前快照未提供筛选或脱敏的数据条数；这些数量未知，不能按零处理。",
+}
+
 
 class ReportHeaderModel(BaseModel):
     report_id: str
@@ -73,6 +82,10 @@ class ReportLineageModel(BaseModel):
     release_id: str | None = None
 
 
+def is_standard_report_family(report_type: str) -> bool:
+    return report_type in {"sales_standard_v1", "logistics_standard_v1"}
+
+
 class ReportRenderModel(BaseModel):
     schema_version: int
     template_id: str
@@ -87,6 +100,16 @@ class ReportRenderModel(BaseModel):
     tables: list[RenderTable] = Field(default_factory=list)
     detail: FrozenDetailModel
     lineage: ReportLineageModel
+
+    def business_narratives(self) -> list[ReportNarrativeSnapshotV1]:
+        """Standard business reports use frozen KPI/table facts, never rewrite Claims.
+
+        Keep the exact verified prose and its references in the frozen model.
+        Ad hoc reports retain their selected analysis prose.
+        """
+        if is_standard_report_family(self.report.report_type):
+            return []
+        return self.narratives
 
 
 class PreviewDetailModel(BaseModel):

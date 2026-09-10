@@ -351,8 +351,8 @@ class _GovernedAnalyticsQuerySpecPayloadV2(_GovernedAnalyticsQuerySpecPayloadV1)
     entity_id: RegistryId
     metric_ids: tuple[RegistryId, ...] = Field(min_length=1, max_length=64)
     dimension_ids: tuple[RegistryId, ...] = Field(default=(), max_length=64)
-    period_start: date
-    period_end_exclusive: date
+    period_start: date | datetime
+    period_end_exclusive: date | datetime
     grouping: Literal["month"] = "month"
     parameters_hash: str = Field(pattern=r"^[0-9a-f]{64}$")
     query_catalog_ref: VersionedArtifactRefV1
@@ -360,8 +360,8 @@ class _GovernedAnalyticsQuerySpecPayloadV2(_GovernedAnalyticsQuerySpecPayloadV1)
     @field_validator("period_start", "period_end_exclusive", mode="before")
     @classmethod
     def _periods_are_dates_not_datetimes(cls, value: object) -> object:
-        if isinstance(value, datetime):
-            raise ValueError("QuerySpecV2 periods must be calendar dates")
+        if isinstance(value, datetime) and (value.tzinfo is None or value.utcoffset() is None):
+            raise ValueError("QuerySpecV2 datetime periods must be timezone-aware")
         return value
 
     @model_validator(mode="after")
@@ -370,14 +370,14 @@ class _GovernedAnalyticsQuerySpecPayloadV2(_GovernedAnalyticsQuerySpecPayloadV1)
             raise ValueError("QuerySpecV2 metric IDs must equal metric refs")
         if self.dimension_ids != tuple(item.dimension_id for item in self.dimension_refs):
             raise ValueError("QuerySpecV2 dimension IDs must equal dimension refs")
-        if (
-            isinstance(self.period_start, datetime)
-            or isinstance(self.period_end_exclusive, datetime)
-            or self.period_start >= self.period_end_exclusive
-            or self.period_start.day != 1
-            or self.period_end_exclusive.day != 1
+        if type(self.period_start) is not type(self.period_end_exclusive):
+            raise ValueError("QuerySpecV2 period boundaries must use one temporal type")
+        if self.period_start >= self.period_end_exclusive:
+            raise ValueError("QuerySpecV2 periods must be ordered")
+        if not isinstance(self.period_start, datetime) and (
+            self.period_start.day != 1 or self.period_end_exclusive.day != 1
         ):
-            raise ValueError("QuerySpecV2 periods must be ordered calendar-month boundaries")
+            raise ValueError("QuerySpecV2 date periods must be calendar-month boundaries")
         if self.parameters_hash != self.parameter_bindings_ref.artifact_hash:
             raise ValueError("QuerySpecV2 parameters hash must equal the binding artifact hash")
         if (
@@ -503,7 +503,7 @@ class GovernedAnalyticsQuerySpecV2(_GovernedAnalyticsQuerySpecPayloadV2):
             for item in parameter_bindings.parameters
         }
         if set(parameter_values) != {"period_start", "period_end_exclusive"}:
-            raise ValueError("fixed monthly catalog requires exactly two period parameters")
+            raise ValueError("fixed analytics catalog requires exactly two period parameters")
         parameter_bindings_ref = parameter_bindings.to_ref()
         query_catalog_ref = _catalog_item_ref(catalog_item)
 

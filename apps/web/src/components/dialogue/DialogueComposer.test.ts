@@ -27,6 +27,9 @@ describe("DialogueComposer focus treatment", () => {
     expect(source).toContain("width: min(220px, 100%)");
     expect(source).toContain("removeAttachment");
     expect(source).toContain("attachment.status === 'ready'");
+    expect(source).toContain("attachment.status === 'processing'");
+    expect(source).toContain("chatAttachmentStageLabel");
+    expect(source).toContain("刷新状态");
     expect(source).toContain("图片、PDF、Word、Excel 或文本");
   });
 

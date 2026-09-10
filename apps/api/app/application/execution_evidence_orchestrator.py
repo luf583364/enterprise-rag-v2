@@ -10,6 +10,7 @@ from pydantic import model_validator
 
 from app.application.agent_tools import ToolExecutionContext
 from app.application.evidence_assembler import EvidenceAssembler
+from app.application.execution_progress import observe_phase
 from app.application.execution_control_context import ExecutionControlContext
 from app.application.orchestration_runtime import (
     ExecutionRunOptions,
@@ -345,6 +346,7 @@ class ExecutionEvidenceOrchestrator:
         assessed_at: datetime,
         previous_bundle: GovernedEvidenceBundle | None = None,
     ) -> tuple[EvidenceAdmissionResult, GovernedEvidenceBundle]:
+        observe_phase(batch.request_ref.request_id, "evidence")
         execution_mode: ExecutionMode = (
             "bounded_delta" if batch.execution_mode == "bounded_delta" else "initial"
         )

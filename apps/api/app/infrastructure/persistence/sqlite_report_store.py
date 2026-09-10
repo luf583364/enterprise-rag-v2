@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
-from datetime import date, datetime
+import hashlib
+from datetime import date, datetime, timedelta
 
 from pydantic import ValidationError
-from sqlalchemy import select
+from sqlalchemy import select, text
 from sqlalchemy.exc import IntegrityError
 
 from app.domain.query_routing.hashing import canonical_sha256
@@ -22,11 +23,21 @@ from app.domain.reporting.snapshot_v3 import (
     ReportSnapshotV3,
     is_historical_v3_authorization_payload,
 )
+from app.domain.reporting.snapshot_v4 import (
+    REPORT_SNAPSHOT_V4_SCHEMA_VERSION,
+    ReportSnapshotRequestAssociationV1,
+    ReportSnapshotV4,
+)
 from app.infrastructure.persistence.db import SessionFactory
-from app.infrastructure.persistence.tables import ReportJobRow, ReportSnapshotRow
+from app.infrastructure.persistence.tables import (
+    ReportJobRow,
+    ReportSnapshotRow,
+    ReportSnapshotV4RequestLinkRow,
+    ReportSnapshotV4Row,
+)
 
 
-PersistedReportSnapshot = ReportSnapshot | ReportSnapshotV3
+PersistedReportSnapshot = ReportSnapshot | ReportSnapshotV3 | ReportSnapshotV4
 
 
 class SqliteReportStore:
@@ -61,6 +72,8 @@ class SqliteReportStore:
     def save_snapshot(self, snapshot: PersistedReportSnapshot) -> PersistedReportSnapshot:
         """Insert once and atomically flip prior versions' is_latest flag."""
 
+        if isinstance(snapshot, ReportSnapshotV4):
+            raise ValueError("ReportSnapshotV4 requires a durable canonical HTML artifact")
         if isinstance(snapshot, HistoricalReportSnapshotV3AuthorizationV1):
             raise ValueError("historical ReportSnapshotV3 is read-only")
 
@@ -87,16 +100,336 @@ class SqliteReportStore:
                 raise ValueError(f"report snapshot already exists: {report_id}") from exc
         return snapshot
 
+    def save_snapshot_v4(
+        self,
+        snapshot: ReportSnapshotV4,
+        *,
+        series_key: str,
+        idempotency_key: str,
+        canonical_html: bytes,
+        template_id: str,
+        template_version: str,
+        renderer_version: str,
+        runtime_retry_metadata: dict[str, object] | None = None,
+        request_association: ReportSnapshotRequestAssociationV1 | None = None,
+    ) -> ReportSnapshotV4:
+        """Persist HTML and immutable payload together before exposing generated state."""
+
+        resolved = ReportSnapshotV4.model_validate(snapshot.model_dump(mode="json"))
+        if not canonical_html:
+            raise ValueError("ReportSnapshotV4 canonical HTML must not be empty")
+        for label, value in (("series_key", series_key), ("idempotency_key", idempotency_key)):
+            if len(value) != 64 or any(character not in "0123456789abcdef" for character in value):
+                raise ValueError(f"ReportSnapshotV4 {label} must be a SHA-256 digest")
+        html_hash = hashlib.sha256(canonical_html).hexdigest()
+        period = resolved.reporting_period
+        supersedes = resolved.supersedes
+        if request_association is not None and (
+            request_association.actor_id != resolved.creator_provenance.actor_ref
+            or request_association.request_id != resolved.request_ref.request_id
+            or request_association.report_snapshot_ref != resolved.to_ref()
+        ):
+            raise ValueError("ReportSnapshotV4 request association mismatch")
+        row = ReportSnapshotV4Row(
+            report_snapshot_id=resolved.report_snapshot_id,
+            revision=resolved.revision,
+            series_key=series_key,
+            idempotency_key=idempotency_key,
+            report_family=resolved.report_family,
+            period_granularity=period.granularity,
+            period_mode=period.period_mode,
+            period_start=period.primary_window.start_at.isoformat(),
+            period_end_exclusive=period.primary_window.end_at_exclusive.isoformat(),
+            created_by=resolved.creator_provenance.actor_ref,
+            created_at=resolved.frozen_at.isoformat(),
+            data_as_of=resolved.data_as_of.isoformat(),
+            snapshot_payload_json=resolved.model_dump(mode="json", round_trip=True),
+            content_hash=resolved.content_hash,
+            canonical_html=canonical_html,
+            canonical_html_sha256=html_hash,
+            template_id=template_id,
+            template_version=template_version,
+            renderer_version=renderer_version,
+            status="generated",
+            supersedes_report_snapshot_id=(supersedes.artifact_id if supersedes else None),
+            supersedes_revision=(supersedes.revision if supersedes else None),
+            is_latest=True,
+            is_archived=False,
+            archived_at=None,
+            archived_by=None,
+            runtime_retry_metadata_json=dict(runtime_retry_metadata or {}),
+        )
+        with self._sessions() as session:
+            session.execute(text("BEGIN IMMEDIATE"))
+            if (
+                session.scalar(
+                    select(ReportSnapshotV4Row).where(
+                        ReportSnapshotV4Row.idempotency_key == idempotency_key
+                    )
+                )
+                is not None
+            ):
+                raise ValueError("ReportSnapshotV4 idempotency key already exists")
+            previous = session.scalars(
+                select(ReportSnapshotV4Row).where(
+                    ReportSnapshotV4Row.series_key == series_key,
+                    ReportSnapshotV4Row.is_latest.is_(True),
+                )
+            ).all()
+            for item in previous:
+                item.is_latest = False
+            session.add(row)
+            try:
+                session.flush()
+                if request_association is not None:
+                    _upsert_v4_request_association(session, request_association)
+                session.commit()
+            except IntegrityError as exc:
+                session.rollback()
+                raise ValueError("ReportSnapshotV4 lifecycle conflict") from exc
+        return resolved
+
     def get_snapshot(self, report_id: str) -> PersistedReportSnapshot | None:
         with self._sessions() as session:
             row = session.get(ReportSnapshotRow, report_id)
-            return _to_snapshot(row) if row is not None else None
+            if row is not None:
+                return _to_snapshot(row)
+            v4_row = session.scalar(
+                select(ReportSnapshotV4Row).where(
+                    ReportSnapshotV4Row.report_snapshot_id == report_id,
+                    ReportSnapshotV4Row.is_latest.is_(True),
+                )
+            )
+            return _to_v4_snapshot(v4_row) if v4_row is not None else None
+
+    def get_snapshot_v4(
+        self,
+        report_snapshot_id: str,
+        *,
+        revision: int | None = None,
+        actor_id: str | None = None,
+    ) -> ReportSnapshotV4 | None:
+        statement = select(ReportSnapshotV4Row).where(
+            ReportSnapshotV4Row.report_snapshot_id == report_snapshot_id
+        )
+        if revision is None:
+            statement = statement.where(ReportSnapshotV4Row.is_latest.is_(True))
+        else:
+            statement = statement.where(ReportSnapshotV4Row.revision == revision)
+        if actor_id is not None:
+            statement = statement.where(ReportSnapshotV4Row.created_by == actor_id)
+        with self._sessions() as session:
+            row = session.scalar(statement)
+            return _to_v4_snapshot(row) if row is not None else None
+
+    def get_snapshot_v4_by_idempotency_key(
+        self,
+        idempotency_key: str,
+        *,
+        actor_id: str,
+    ) -> ReportSnapshotV4 | None:
+        with self._sessions() as session:
+            row = session.scalar(
+                select(ReportSnapshotV4Row).where(
+                    ReportSnapshotV4Row.idempotency_key == idempotency_key,
+                    ReportSnapshotV4Row.created_by == actor_id,
+                )
+            )
+            return _to_v4_snapshot(row) if row is not None else None
+
+    def get_snapshot_v4_by_request_id(
+        self,
+        request_id: str,
+        *,
+        actor_id: str,
+    ) -> ReportSnapshotV4 | None:
+        """Resolve one exact V4 revision through its durable actor/request link."""
+
+        with self._sessions() as session:
+            association_row = session.get(
+                ReportSnapshotV4RequestLinkRow,
+                (request_id, actor_id),
+            )
+            if association_row is None:
+                return None
+            association = _to_v4_request_association(association_row)
+            row = session.get(
+                ReportSnapshotV4Row,
+                (
+                    association.report_snapshot_ref.artifact_id,
+                    association.report_snapshot_ref.revision,
+                ),
+            )
+            if row is None or row.created_by != actor_id:
+                raise ReportSnapshotIntegrityError(
+                    report_snapshot_id=association.report_snapshot_ref.artifact_id,
+                    reason_code="REQUEST_ASSOCIATION_BROKEN",
+                    schema_version=REPORT_SNAPSHOT_V4_SCHEMA_VERSION,
+                )
+            snapshot = _to_v4_snapshot(row)
+            if snapshot.to_ref() != association.report_snapshot_ref:
+                raise _v4_integrity_failure(row, "REQUEST_ASSOCIATION_BROKEN")
+            return snapshot
+
+    def get_snapshot_v4_request_association(
+        self,
+        request_id: str,
+        *,
+        actor_id: str,
+    ) -> ReportSnapshotRequestAssociationV1 | None:
+        with self._sessions() as session:
+            row = session.get(ReportSnapshotV4RequestLinkRow, (request_id, actor_id))
+            return _to_v4_request_association(row) if row is not None else None
+
+    def associate_snapshot_v4_request(
+        self,
+        association: ReportSnapshotRequestAssociationV1,
+        *,
+        idempotency_key: str,
+        runtime_retry_metadata: dict[str, object] | None = None,
+    ) -> ReportSnapshotRequestAssociationV1:
+        """Atomically bind a reused revision to its current request."""
+
+        resolved = ReportSnapshotRequestAssociationV1.model_validate(
+            association.model_dump(mode="json")
+        )
+        with self._sessions() as session:
+            snapshot_row = session.scalar(
+                select(ReportSnapshotV4Row).where(
+                    ReportSnapshotV4Row.idempotency_key == idempotency_key,
+                    ReportSnapshotV4Row.created_by == resolved.actor_id,
+                )
+            )
+            if snapshot_row is None:
+                raise KeyError(idempotency_key)
+            snapshot = _to_v4_snapshot(snapshot_row)
+            if snapshot.to_ref() != resolved.report_snapshot_ref:
+                raise ValueError("ReportSnapshotV4 reused request association mismatch")
+            if runtime_retry_metadata is not None:
+                snapshot_row.runtime_retry_metadata_json = dict(runtime_retry_metadata)
+            _upsert_v4_request_association(session, resolved)
+            session.commit()
+        return resolved
+
+    def get_latest_snapshot_v4_by_series(
+        self,
+        series_key: str,
+        *,
+        actor_id: str,
+    ) -> ReportSnapshotV4 | None:
+        with self._sessions() as session:
+            row = session.scalar(
+                select(ReportSnapshotV4Row).where(
+                    ReportSnapshotV4Row.series_key == series_key,
+                    ReportSnapshotV4Row.created_by == actor_id,
+                    ReportSnapshotV4Row.is_latest.is_(True),
+                )
+            )
+            return _to_v4_snapshot(row) if row is not None else None
+
+    def get_canonical_html_v4(
+        self,
+        report_snapshot_id: str,
+        *,
+        revision: int | None = None,
+        actor_id: str | None = None,
+    ) -> bytes | None:
+        statement = select(ReportSnapshotV4Row).where(
+            ReportSnapshotV4Row.report_snapshot_id == report_snapshot_id
+        )
+        if revision is None:
+            statement = statement.where(ReportSnapshotV4Row.is_latest.is_(True))
+        else:
+            statement = statement.where(ReportSnapshotV4Row.revision == revision)
+        if actor_id is not None:
+            statement = statement.where(ReportSnapshotV4Row.created_by == actor_id)
+        with self._sessions() as session:
+            row = session.scalar(statement)
+            if row is None:
+                return None
+            _to_v4_snapshot(row)
+            _validate_v4_html(row)
+            return bytes(row.canonical_html)
+
+    def get_snapshot_v4_render_identity(
+        self,
+        report_snapshot_id: str,
+        *,
+        revision: int,
+        actor_id: str,
+    ) -> tuple[str, str, str] | None:
+        """Return the verified template and renderer identity for one V4 revision."""
+
+        with self._sessions() as session:
+            row = session.scalar(
+                select(ReportSnapshotV4Row).where(
+                    ReportSnapshotV4Row.report_snapshot_id == report_snapshot_id,
+                    ReportSnapshotV4Row.revision == revision,
+                    ReportSnapshotV4Row.created_by == actor_id,
+                )
+            )
+            if row is None:
+                return None
+            _to_v4_snapshot(row)
+            _validate_v4_html(row)
+            return row.template_id, row.template_version, row.renderer_version
+
+    def update_v4_runtime_retry_metadata(
+        self,
+        idempotency_key: str,
+        *,
+        actor_id: str,
+        metadata: dict[str, object],
+    ) -> None:
+        with self._sessions() as session:
+            row = session.scalar(
+                select(ReportSnapshotV4Row).where(
+                    ReportSnapshotV4Row.idempotency_key == idempotency_key,
+                    ReportSnapshotV4Row.created_by == actor_id,
+                )
+            )
+            if row is None:
+                raise KeyError(idempotency_key)
+            row.runtime_retry_metadata_json = dict(metadata)
+            session.commit()
+
+    def set_snapshot_v4_archived(
+        self,
+        report_snapshot_id: str,
+        *,
+        actor_id: str,
+        archived: bool,
+        changed_at: datetime,
+    ) -> None:
+        with self._sessions() as session:
+            rows = session.scalars(
+                select(ReportSnapshotV4Row).where(
+                    ReportSnapshotV4Row.report_snapshot_id == report_snapshot_id,
+                    ReportSnapshotV4Row.created_by == actor_id,
+                )
+            ).all()
+            if not rows:
+                raise KeyError(report_snapshot_id)
+            for row in rows:
+                row.is_archived = archived
+                row.archived_at = changed_at.isoformat() if archived else None
+                row.archived_by = actor_id if archived else None
+            session.commit()
 
     def get_snapshot_metadata(self, report_id: str) -> ReportSnapshotMetadata | None:
         statement = _metadata_statement().where(ReportSnapshotRow.report_id == report_id)
         with self._sessions() as session:
             row = session.execute(statement).one_or_none()
-        return _to_metadata(row) if row is not None else None
+        if row is not None:
+            return _to_metadata(row)
+        with self._sessions() as session:
+            v4_row = session.scalar(
+                select(ReportSnapshotV4Row).where(
+                    ReportSnapshotV4Row.report_snapshot_id == report_id,
+                    ReportSnapshotV4Row.is_latest.is_(True),
+                )
+            )
+        return _to_v4_metadata(v4_row) if v4_row is not None else None
 
     def list_snapshot_metadata(
         self,
@@ -110,7 +443,15 @@ class SqliteReportStore:
         )
         with self._sessions() as session:
             rows = session.execute(statement).all()
-        return [_to_metadata(row) for row in rows]
+            v4_statement = select(ReportSnapshotV4Row)
+            if report_type is not None:
+                v4_statement = v4_statement.where(ReportSnapshotV4Row.report_family == report_type)
+            v4_rows = session.scalars(v4_statement).all()
+        metadata = [
+            *(_to_metadata(row) for row in rows),
+            *(_to_v4_metadata(row) for row in v4_rows),
+        ]
+        return sorted(metadata, key=lambda item: (item.created_at, item.report_id), reverse=True)
 
     def list_snapshot_results(
         self,
@@ -130,6 +471,14 @@ class SqliteReportStore:
         )
         with self._sessions() as session:
             rows = session.scalars(statement).all()
+            v4_statement = select(ReportSnapshotV4Row)
+            if report_ids is not None:
+                v4_statement = v4_statement.where(
+                    ReportSnapshotV4Row.report_snapshot_id.in_(report_ids)
+                )
+            if report_type is not None:
+                v4_statement = v4_statement.where(ReportSnapshotV4Row.report_family == report_type)
+            v4_rows = session.scalars(v4_statement).all()
         results: list[ReportSnapshotReadResult] = []
         for row in rows:
             metadata = _to_metadata(row)
@@ -139,6 +488,19 @@ class SqliteReportStore:
                 results.append(ReportSnapshotReadResult(metadata=metadata, failure=failure))
             else:
                 results.append(ReportSnapshotReadResult(metadata=metadata, snapshot=snapshot))
+        for row in v4_rows:
+            metadata = _to_v4_metadata(row)
+            try:
+                snapshot = _to_v4_snapshot(row)
+                _validate_v4_html(row)
+            except ReportSnapshotIntegrityError as failure:
+                results.append(ReportSnapshotReadResult(metadata=metadata, failure=failure))
+            else:
+                results.append(ReportSnapshotReadResult(metadata=metadata, snapshot=snapshot))
+        results.sort(
+            key=lambda item: (item.metadata.created_at, item.metadata.report_id),
+            reverse=True,
+        )
         return results
 
     def list_snapshots(self, report_type: str | None = None) -> list[PersistedReportSnapshot]:
@@ -337,6 +699,87 @@ def _to_v3_snapshot(row: ReportSnapshotRow) -> PersistedReportSnapshot:
         raise _integrity_failure(row, "UNKNOWN_INTEGRITY_FAILURE") from None
 
 
+def _to_v4_snapshot(row: ReportSnapshotV4Row) -> ReportSnapshotV4:
+    payload = row.snapshot_payload_json
+    if not isinstance(payload, dict):
+        raise _v4_integrity_failure(row, "PAYLOAD_CORRUPTED")
+    if (
+        payload.get("schema_version") != REPORT_SNAPSHOT_V4_SCHEMA_VERSION
+        or payload.get("report_snapshot_id") != row.report_snapshot_id
+        or payload.get("revision") != row.revision
+        or payload.get("content_hash") != row.content_hash
+    ):
+        raise _v4_integrity_failure(row, "IMMUTABLE_FIELD_MUTATED")
+    try:
+        snapshot = ReportSnapshotV4.model_validate(payload)
+    except (TypeError, ValueError, ValidationError):
+        raise _v4_integrity_failure(row, "PAYLOAD_CORRUPTED") from None
+    _validate_v4_html(row)
+    return snapshot
+
+
+def _upsert_v4_request_association(
+    session,
+    association: ReportSnapshotRequestAssociationV1,
+) -> None:
+    with session.no_autoflush:
+        row = session.get(
+            ReportSnapshotV4RequestLinkRow,
+            (association.request_id, association.actor_id),
+        )
+    values = {
+        "report_snapshot_id": association.report_snapshot_ref.artifact_id,
+        "report_snapshot_revision": association.report_snapshot_ref.revision,
+        "report_snapshot_hash": association.report_snapshot_ref.artifact_hash,
+        "associated_at": association.associated_at.isoformat(),
+    }
+    if row is None:
+        session.add(
+            ReportSnapshotV4RequestLinkRow(
+                request_id=association.request_id,
+                actor_id=association.actor_id,
+                **values,
+            )
+        )
+        return
+    if (
+        row.report_snapshot_id != association.report_snapshot_ref.artifact_id
+        or row.report_snapshot_revision != association.report_snapshot_ref.revision
+        or row.report_snapshot_hash != association.report_snapshot_ref.artifact_hash
+    ):
+        raise ValueError("ReportSnapshotV4 request association conflict")
+    for field, value in values.items():
+        setattr(row, field, value)
+
+
+def _to_v4_request_association(
+    row: ReportSnapshotV4RequestLinkRow,
+) -> ReportSnapshotRequestAssociationV1:
+    try:
+        return ReportSnapshotRequestAssociationV1(
+            request_id=row.request_id,
+            actor_id=row.actor_id,
+            report_snapshot_ref={
+                "artifact_id": row.report_snapshot_id,
+                "artifact_schema_version": REPORT_SNAPSHOT_V4_SCHEMA_VERSION,
+                "revision": row.report_snapshot_revision,
+                "artifact_hash": row.report_snapshot_hash,
+            },
+            associated_at=row.associated_at,
+        )
+    except (TypeError, ValueError, ValidationError):
+        raise ReportSnapshotIntegrityError(
+            report_snapshot_id=row.report_snapshot_id,
+            reason_code="REQUEST_ASSOCIATION_CORRUPTED",
+            schema_version=REPORT_SNAPSHOT_V4_SCHEMA_VERSION,
+        ) from None
+
+
+def _validate_v4_html(row: ReportSnapshotV4Row) -> None:
+    if hashlib.sha256(bytes(row.canonical_html)).hexdigest() != row.canonical_html_sha256:
+        raise _v4_integrity_failure(row, "PAYLOAD_CORRUPTED")
+
+
 def _metadata_statement():
     return select(
         ReportSnapshotRow.report_id,
@@ -357,6 +800,19 @@ def _to_metadata(row) -> ReportSnapshotMetadata:
     )
 
 
+def _to_v4_metadata(row: ReportSnapshotV4Row) -> ReportSnapshotMetadata:
+    return ReportSnapshotMetadata(
+        report_id=row.report_snapshot_id,
+        report_type=row.report_family,
+        created_at=row.created_at,
+        created_by=row.created_by,
+        schema_version=REPORT_SNAPSHOT_V4_SCHEMA_VERSION,
+        revision=row.revision,
+        is_latest=row.is_latest,
+        is_archived=row.is_archived,
+    )
+
+
 def _integrity_failure(row: ReportSnapshotRow, reason_code) -> ReportSnapshotIntegrityError:
     return ReportSnapshotIntegrityError(
         report_snapshot_id=row.report_id,
@@ -365,7 +821,17 @@ def _integrity_failure(row: ReportSnapshotRow, reason_code) -> ReportSnapshotInt
     )
 
 
+def _v4_integrity_failure(row: ReportSnapshotV4Row, reason_code) -> ReportSnapshotIntegrityError:
+    return ReportSnapshotIntegrityError(
+        report_snapshot_id=row.report_snapshot_id,
+        reason_code=reason_code,
+        schema_version=REPORT_SNAPSHOT_V4_SCHEMA_VERSION,
+    )
+
+
 def _report_type(snapshot: PersistedReportSnapshot) -> str:
+    if isinstance(snapshot, ReportSnapshotV4):
+        return snapshot.report_family
     if isinstance(snapshot, ReportSnapshotV3):
         return (
             "sales_summary" if snapshot.report_kind == "fixed_sales_monthly" else "analysis_result"
@@ -376,16 +842,20 @@ def _report_type(snapshot: PersistedReportSnapshot) -> str:
 def _report_id(snapshot: PersistedReportSnapshot) -> str:
     return (
         snapshot.report_snapshot_id
-        if isinstance(snapshot, ReportSnapshotV3)
+        if isinstance(snapshot, (ReportSnapshotV3, ReportSnapshotV4))
         else snapshot.report_id
     )
 
 
 def _period_type(snapshot: PersistedReportSnapshot) -> str:
+    if isinstance(snapshot, ReportSnapshotV4):
+        return snapshot.reporting_period.granularity
     return "month" if isinstance(snapshot, ReportSnapshotV3) else snapshot.period_type
 
 
 def _period_start(snapshot: PersistedReportSnapshot) -> date:
+    if isinstance(snapshot, ReportSnapshotV4):
+        return snapshot.reporting_period.primary_window.start_at.date()
     return (
         snapshot.reporting_period.period_start
         if isinstance(snapshot, ReportSnapshotV3)
@@ -394,6 +864,10 @@ def _period_start(snapshot: PersistedReportSnapshot) -> date:
 
 
 def _period_end(snapshot: PersistedReportSnapshot) -> date:
+    if isinstance(snapshot, ReportSnapshotV4):
+        return (
+            snapshot.reporting_period.primary_window.end_at_exclusive - timedelta(microseconds=1)
+        ).date()
     return (
         snapshot.reporting_period.period_end
         if isinstance(snapshot, ReportSnapshotV3)

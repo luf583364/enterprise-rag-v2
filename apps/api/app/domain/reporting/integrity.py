@@ -13,6 +13,8 @@ ReportSnapshotIntegrityReason = Literal[
     "SERIALIZATION_MISMATCH",
     "IMMUTABLE_FIELD_MUTATED",
     "PAYLOAD_CORRUPTED",
+    "REQUEST_ASSOCIATION_BROKEN",
+    "REQUEST_ASSOCIATION_CORRUPTED",
     "UNKNOWN_INTEGRITY_FAILURE",
 ]
 
@@ -26,6 +28,9 @@ class ReportSnapshotMetadata:
     created_at: str
     created_by: str
     schema_version: str | None
+    revision: int | None = None
+    is_latest: bool = True
+    is_archived: bool = False
 
 
 class ReportSnapshotIntegrityError(ValueError):

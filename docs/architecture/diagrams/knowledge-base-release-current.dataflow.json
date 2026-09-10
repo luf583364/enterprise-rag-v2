@@ -1,0 +1,47 @@
+{
+  "schema_version": 1,
+  "diagram_type": "dataflow",
+  "meta": {
+    "title": "知识库：文件变更到独立 Release 的当前数据流",
+    "locale": "zh-CN",
+    "subtitle": "不可变修订、精确画像绑定、离线重建、显式激活与查询快照",
+    "output": "knowledge-base-release-current.dataflow.html",
+    "animation": "trace",
+    "visual_preset": "blueprint",
+    "quality_profile": "showcase",
+    "viewBox": [1080, 700],
+    "views": [
+      { "id": "candidate-truth", "label": "候选内容真值", "focus": ["operations", "revision", "content-version", "profile"], "note": "每次文件变化生成不可变 Revision 与新候选 manifest；画像绑定精确 ID 与哈希。" },
+      { "id": "offline-build", "label": "离线构建", "focus": ["profile", "release-build"], "note": "DocumentIndex、TableFactIndex 和 KnowledgeBaseRelease 从候选内容重新构建并校验。" },
+      { "id": "activation-and-query", "label": "激活与查询隔离", "focus": ["release-build", "active-snapshot"], "note": "只有显式激活后的 active_release_id 影响新请求；请求内冻结精确 Release。" }
+    ]
+  },
+  "stages": [
+    { "label": "文件变更" },
+    { "label": "候选真值" },
+    { "label": "画像核查" },
+    { "label": "离线构建" },
+    { "label": "激活与查询" }
+  ],
+  "nodes": [
+    { "id": "operations", "type": "backend", "label": "知识库操作 API", "sublabel": "上传 / 更新 / 启停", "stage": 0, "row": 1, "width": 150, "tag": "kb_id 必填" },
+    { "id": "revision", "type": "database", "label": "Document Revision", "sublabel": "不可变文件修订", "stage": 1, "row": 0, "width": 150, "tag": "content hash" },
+    { "id": "content-version", "type": "database", "label": "ContentVersion", "sublabel": "候选 manifest", "stage": 1, "row": 2, "width": 150, "tag": "ID + manifest hash" },
+    { "id": "profile", "type": "security", "label": "ProfileVersion", "sublabel": "AI 草稿 + 人工核查", "stage": 2, "row": 1, "width": 150, "tag": "绑定精确候选" },
+    { "id": "release-build", "type": "backend", "label": "索引与 Release 构建", "sublabel": "Document / TableFact / readiness", "stage": 3, "row": 1, "width": 170, "tag": "未激活不生效" },
+    { "id": "active-snapshot", "type": "security", "label": "Active Release Snapshot", "sublabel": "CAS 激活 + 请求内冻结", "stage": 4, "row": 1, "width": 170, "tag": "运行时真值" }
+  ],
+  "flows": [
+    { "id": "operation-to-revision", "from": "operations", "to": "revision", "label": "安全校验后的文件", "classification": "kb-local", "variant": "emphasis" },
+    { "id": "operation-to-content", "from": "operations", "to": "content-version", "label": "候选文件清单", "classification": "kb-local", "variant": "emphasis" },
+    { "id": "revision-to-profile", "from": "revision", "to": "profile", "label": "revision_id + content hash", "classification": "immutable lineage", "variant": "default" },
+    { "id": "content-to-profile", "from": "content-version", "to": "profile", "label": "候选 ID + manifest hash", "classification": "exact binding", "variant": "security" },
+    { "id": "profile-to-build", "from": "profile", "to": "release-build", "label": "确认画像 + 精确 manifest", "classification": "approved release input", "variant": "emphasis", "fromSide": "right", "toSide": "left", "route": "straight", "labelAt": [653, 314] },
+    { "id": "build-to-active", "from": "release-build", "to": "active-snapshot", "label": "显式发布 / CAS 激活", "classification": "audited release", "variant": "emphasis", "fromSide": "right", "toSide": "left", "route": "straight", "labelAt": [875, 314] }
+  ],
+  "cards": [
+    { "dot": "cyan", "title": "每个知识库独立", "items": ["文件、Revision、ContentVersion、Profile、索引与 Release 都以 kb_id 为边界", "共享向量 collection 只是基础设施复用，不代表知识库状态互通", "写入、删除、重建和查询必须同时携带 kb_id"] },
+    { "dot": "rose", "title": "文件变化会使旧核查失效", "items": ["画像和 readiness 绑定 ContentVersion ID + manifest hash", "核查后若文件再次变化，必须重新生成画像并重新发布", "pending_activation 不是已上线状态"] },
+    { "dot": "emerald", "title": "只有激活版本可查询", "items": ["离线构建会重建 DocumentIndexVersion 与 TableFactIndexVersion", "构建成功只产生候选 KnowledgeBaseRelease，不影响在线请求", "查询冻结 Grant 与 active_release_id 的交集，避免请求中途漂移"] }
+  ]
+}

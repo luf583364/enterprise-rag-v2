@@ -38,16 +38,24 @@ from app.domain.query_routing.pending_state import (
 from app.domain.query_routing.query_handling_policy import (
     SEMANTIC_UNDERSTANDING_UNAVAILABLE,
 )
-from app.domain.query_routing.query_envelope import QueryEnvelope, RequestedResources
+from app.domain.query_routing.query_envelope import (
+    DeliveryPreference,
+    QueryEnvelope,
+    QueryEnvelopeV2,
+    RequestedResources,
+)
 from app.domain.query_routing.route_plan import (
     ClarificationRequest,
     PolicySummary,
     QueryResolution,
     RejectionDecision,
     RequestRef,
+    REPORT_REQUEST_GOAL_TYPE,
     RoutePlan,
+    RoutePlanV2,
     RoutePlanLineage,
     RouteScope,
+    RouteScopeV2,
     ScopeIntent,
 )
 from app.domain.query_routing.route_plan_validator import RoutePlanValidator
@@ -315,7 +323,19 @@ class RoutePlanService:
             )
 
         resolved = routed.resolved
-        return RoutePlan(
+        scope_values = dict(
+            scope_intent=routed.scope_intent or _default_scope_intent(envelope),
+            authorized_scope_grant_ref=grant_ref,
+            scope_outcome=scope_outcome,
+            limitation_codes=limitations,
+        )
+        scope = (
+            RouteScopeV2(**scope_values)
+            if isinstance(envelope, QueryEnvelopeV2)
+            else RouteScope(**scope_values)
+        )
+        plan_type = RoutePlanV2 if isinstance(envelope, QueryEnvelopeV2) else RoutePlan
+        return plan_type(
             route_plan_id=route_plan_id,
             revision=revision,
             disposition=disposition,
@@ -334,13 +354,8 @@ class RoutePlanService:
                 memory_selection_ref=packet.context_packet_id,
             ),
             goals=routed.goals,
-            scope=RouteScope(
-                scope_intent=routed.scope_intent or _default_scope_intent(envelope),
-                authorized_scope_grant_ref=grant_ref,
-                scope_outcome=scope_outcome,
-                limitation_codes=limitations,
-            ),
-            delivery_intent=envelope.delivery_preference,
+            scope=scope,
+            delivery_intent=_resolved_delivery_intent(envelope, routed),
             policy_summary=PolicySummary(
                 semantic_confidence=(
                     routed.candidate.confidence if routed.candidate is not None else 0.0
@@ -423,6 +438,20 @@ def _default_scope_intent(envelope: QueryEnvelope) -> ScopeIntent:
         requested_resource_refs=requested or RequestedResources(),
         derivation="explicit_user_selection" if explicit else "llm_candidate",
     )
+
+
+def _resolved_delivery_intent(
+    envelope: QueryEnvelope,
+    routed: GoalRoutingResult,
+) -> DeliveryPreference:
+    """Bind report delivery to the governed Goal rather than an input hint."""
+
+    has_report_goal = any(goal.goal_type == REPORT_REQUEST_GOAL_TYPE for goal in routed.goals)
+    requested_mode = envelope.delivery_preference.mode
+    mode: Literal["answer", "analysis", "report"] = (
+        "report" if has_report_goal else "answer" if requested_mode == "report" else requested_mode
+    )
+    return envelope.delivery_preference.model_copy(update={"mode": mode})
 
 
 def _safe_rejection_message_key(code: str) -> str:

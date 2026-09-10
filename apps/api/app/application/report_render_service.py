@@ -4,6 +4,10 @@ from __future__ import annotations
 
 from app.application.report_render_model_builder import ReportRenderModelBuilder
 from app.application.report_snapshot_v3_projection import ReportSnapshotV3RenderModelBuilder
+from app.application.report_snapshot_v4_projection import ReportSnapshotV4RenderModelBuilder
+from app.domain.agent_run.analysis_output_v2 import AnalysisOutputEnvelopeV2
+from app.domain.agent_run.delivery_v2 import DeliveryPlanV2
+from app.domain.agent_run.evidence_v2 import EvidenceCitationCatalogV2
 from app.domain.reporting.render_model import (
     PreviewDetailModel,
     PreviewExecutiveSummaryModel,
@@ -12,6 +16,7 @@ from app.domain.reporting.render_model import (
 )
 from app.domain.reporting.snapshot import ReportSnapshot
 from app.domain.reporting.snapshot_v3 import ReportSnapshotV3
+from app.domain.reporting.snapshot_v4 import ReportSnapshotV4
 
 
 class ReportRenderService:
@@ -19,17 +24,52 @@ class ReportRenderService:
         self,
         builder: ReportRenderModelBuilder | None = None,
         builder_v3: ReportSnapshotV3RenderModelBuilder | None = None,
+        builder_v4: ReportSnapshotV4RenderModelBuilder | None = None,
     ) -> None:
         self._builder = builder or ReportRenderModelBuilder()
         self._builder_v3 = builder_v3 or ReportSnapshotV3RenderModelBuilder()
+        self._builder_v4 = builder_v4 or ReportSnapshotV4RenderModelBuilder()
 
-    def build(self, snapshot: ReportSnapshot | ReportSnapshotV3) -> ReportRenderModel:
+    def build(
+        self,
+        snapshot: ReportSnapshot | ReportSnapshotV3 | ReportSnapshotV4,
+        *,
+        analysis_outputs: tuple[AnalysisOutputEnvelopeV2, ...] = (),
+        citation_catalogs: tuple[EvidenceCitationCatalogV2, ...] = (),
+        delivery_plans: tuple[DeliveryPlanV2, ...] = (),
+    ) -> ReportRenderModel:
+        if isinstance(snapshot, ReportSnapshotV4):
+            return self._builder_v4.build(
+                snapshot,
+                analysis_outputs=analysis_outputs,
+                citation_catalogs=citation_catalogs,
+                delivery_plans=delivery_plans,
+            )
         if isinstance(snapshot, ReportSnapshotV3):
             return self._builder_v3.build(snapshot)
         return self._builder.build(snapshot)
 
-    def preview(self, snapshot: ReportSnapshot | ReportSnapshotV3) -> ReportPreviewModel:
-        model = self.build(snapshot)
+    def preview(
+        self,
+        snapshot: ReportSnapshot | ReportSnapshotV3 | ReportSnapshotV4,
+        *,
+        analysis_outputs: tuple[AnalysisOutputEnvelopeV2, ...] = (),
+        citation_catalogs: tuple[EvidenceCitationCatalogV2, ...] = (),
+        delivery_plans: tuple[DeliveryPlanV2, ...] = (),
+    ) -> ReportPreviewModel:
+        model = (
+            self.restore_v4(snapshot)
+            if isinstance(snapshot, ReportSnapshotV4)
+            and not analysis_outputs
+            and not citation_catalogs
+            and not delivery_plans
+            else self.build(
+                snapshot,
+                analysis_outputs=analysis_outputs,
+                citation_catalogs=citation_catalogs,
+                delivery_plans=delivery_plans,
+            )
+        )
         detail = PreviewDetailModel(
             available=model.detail.available,
             unavailable_reason=model.detail.unavailable_reason,
@@ -68,3 +108,8 @@ class ReportRenderService:
             source=safe_source,
             limitations=list(model.executive_summary.limitations),
         )
+
+    def restore_v4(self, snapshot: ReportSnapshotV4) -> ReportRenderModel:
+        """Restore only from the content-hashed Delivery presentation snapshot."""
+
+        return self._builder_v4.restore(snapshot)

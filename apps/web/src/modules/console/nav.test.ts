@@ -49,8 +49,10 @@ describe("类型化导航注册表", () => {
       "权限策略",
       "模型配置",
       "报告导出",
+      "定时报告",
+      "报告通知",
     ]);
-    expect(allConsoleNavigationItems).toHaveLength(13);
+    expect(allConsoleNavigationItems).toHaveLength(15);
   });
 
   it("没有管理 Capability 时只看到工作区，具备 Capability 时显示管理入口", () => {

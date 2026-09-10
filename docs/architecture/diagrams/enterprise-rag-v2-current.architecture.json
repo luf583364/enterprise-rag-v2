@@ -1,0 +1,430 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "enterprise-rag-v2 当前架构全景",
+    "locale": "zh-CN",
+    "output": "enterprise-rag-v2-current.architecture.html",
+    "quality_profile": "showcase",
+    "viewBox": [
+      1320,
+      760
+    ],
+    "views": [
+      {
+        "id": "runtime-main-chain",
+        "label": "五层主链",
+        "focus": [
+          "web-frontend",
+          "api-ingress",
+          "query-routing",
+          "execution",
+          "evidence",
+          "analysis",
+          "delivery"
+        ],
+        "note": "2026-09-09 代码与本地配置快照。RoutePlanService 决策后，GoalExecutionResolver 只绑定执行目标；前端在五层之外。"
+      },
+      {
+        "id": "memory-and-execution",
+        "label": "记忆与执行",
+        "focus": [
+          "api-ingress",
+          "query-routing",
+          "execution",
+          "knowledge-platform",
+          "evidence"
+        ],
+        "note": "普通对话只在路由读取一次短期记忆。固定 E0 的 LangGraph 适配器只编排层间步骤，PlanExecutor 执行固定计划；动态 Planner、长期记忆尚未接入。"
+      },
+      {
+        "id": "authorization-and-data",
+        "label": "授权与数据",
+        "focus": [
+          "authorization-control",
+          "api-ingress",
+          "query-routing",
+          "execution",
+          "knowledge-platform",
+          "session-attachments",
+          "business-sources"
+        ],
+        "note": "授权与数据隔离贯穿所有层；检索或 SQL 只在 Execution 发生。知识库绑定已激活 Release，附件绑定当前用户及现存会话。"
+      },
+      {
+        "id": "attachment-lifecycle",
+        "label": "会话附件",
+        "focus": [
+          "web-frontend",
+          "api-ingress",
+          "session-attachments",
+          "execution",
+          "evidence",
+          "delivery"
+        ],
+        "note": "附件中心汇总现存会话，支持查找、预览、下载、删除；删除会话同步撤销并清理附件。上传准备任务与问答执行进度分离，首版不支持跨会话复用。"
+      },
+      {
+        "id": "evidence-to-delivery",
+        "label": "报表与交付",
+        "focus": [
+          "authorization-control",
+          "query-routing",
+          "execution",
+          "business-sources",
+          "evidence",
+          "analysis",
+          "delivery",
+          "delivery-artifacts"
+        ],
+        "note": "标准报表沿同一五层链；周期 worker 只重新鉴权并触发请求。临时报表复用精确已验证分析闭包；V4 快照冻结后再导出，不重新查询或分析。"
+      }
+    ]
+  },
+  "components": [
+    {
+      "id": "web-frontend",
+      "type": "frontend",
+      "label": "交互工作台",
+      "sublabel": "Vue · Electron 开发壳",
+      "tag": "对话 / 附件 / 报表",
+      "pos": [
+        1160,
+        200
+      ],
+      "size": [
+        160,
+        72
+      ]
+    },
+    {
+      "id": "api-ingress",
+      "type": "backend",
+      "label": "FastAPI 接入层",
+      "sublabel": "认证后的 HTTP / SSE",
+      "tag": "DTO + 兼容入口",
+      "pos": [
+        960,
+        200
+      ],
+      "size": [
+        160,
+        72
+      ]
+    },
+    {
+      "id": "query-routing",
+      "type": "backend",
+      "label": "Query Routing",
+      "sublabel": "槽位 / Goal / 授权范围",
+      "tag": "单次短期记忆读取",
+      "pos": [
+        740,
+        200
+      ],
+      "size": [
+        170,
+        72
+      ]
+    },
+    {
+      "id": "execution",
+      "type": "backend",
+      "label": "Execution",
+      "sublabel": "固定计划 / 能力调用",
+      "tag": "唯一 PlanExecutor",
+      "pos": [
+        520,
+        200
+      ],
+      "size": [
+        170,
+        72
+      ]
+    },
+    {
+      "id": "evidence",
+      "type": "security",
+      "label": "Evidence",
+      "sublabel": "血缘 / 冲突 / 充分性 / 引用",
+      "tag": "唯一 CitationCatalog",
+      "pos": [
+        520,
+        430
+      ],
+      "size": [
+        170,
+        72
+      ]
+    },
+    {
+      "id": "analysis",
+      "type": "backend",
+      "label": "Analysis",
+      "sublabel": "事实 / 计算 / 推断 / 建议",
+      "tag": "Verified Analysis",
+      "pos": [
+        740,
+        430
+      ],
+      "size": [
+        170,
+        72
+      ]
+    },
+    {
+      "id": "delivery",
+      "type": "backend",
+      "label": "Delivery",
+      "sublabel": "Chat / Report / Export",
+      "tag": "AnswerViewModel",
+      "pos": [
+        960,
+        430
+      ],
+      "size": [
+        180,
+        72
+      ]
+    },
+    {
+      "id": "authorization-control",
+      "type": "security",
+      "label": "跨层控制面",
+      "sublabel": "授权 / 审计 / 周期触发",
+      "tag": "ScopeGrant · Trace · Release",
+      "pos": [
+        925,
+        50
+      ],
+      "size": [
+        230,
+        78
+      ]
+    },
+    {
+      "id": "knowledge-platform",
+      "type": "database",
+      "label": "知识库与检索制品",
+      "sublabel": "Revision / Release / Vector / Fact",
+      "tag": "按 kb_id 与 Release 隔离",
+      "pos": [
+        140,
+        100
+      ],
+      "size": [
+        220,
+        78
+      ]
+    },
+    {
+      "id": "session-attachments",
+      "type": "database",
+      "label": "会话附件",
+      "sublabel": "SQLite 目录 / 文件 / 索引",
+      "tag": "用户 + 会话 · 异步准备",
+      "pos": [
+        140,
+        285
+      ],
+      "size": [
+        220,
+        78
+      ]
+    },
+    {
+      "id": "business-sources",
+      "type": "database",
+      "label": "受治理业务数据源",
+      "sublabel": "Oracle / Query Catalog",
+      "tag": "参数化只读 SQL",
+      "pos": [
+        140,
+        470
+      ],
+      "size": [
+        220,
+        78
+      ]
+    },
+    {
+      "id": "delivery-artifacts",
+      "type": "cloud",
+      "label": "交付快照与导出制品",
+      "sublabel": "ReportSnapshotV4 / 站内交付",
+      "tag": "HTML / PDF / XLSX / CSV",
+      "pos": [
+        1080,
+        560
+      ],
+      "size": [
+        220,
+        78
+      ]
+    }
+  ],
+  "connections": [
+    {
+      "id": "frontend-to-api",
+      "from": "web-frontend",
+      "to": "api-ingress",
+      "label": "HTTP / SSE",
+      "variant": "emphasis",
+      "fromSide": "left",
+      "toSide": "right",
+      "labelAt": [
+        1140,
+        196
+      ]
+    },
+    {
+      "id": "api-to-routing",
+      "from": "api-ingress",
+      "to": "query-routing",
+      "label": "QueryEnvelope",
+      "variant": "emphasis",
+      "fromSide": "left",
+      "toSide": "right",
+      "labelAt": [
+        935,
+        196
+      ]
+    },
+    {
+      "id": "routing-to-execution",
+      "from": "query-routing",
+      "to": "execution",
+      "label": "RoutePlan",
+      "variant": "emphasis",
+      "fromSide": "left",
+      "toSide": "right"
+    },
+    {
+      "id": "execution-to-evidence",
+      "from": "execution",
+      "to": "evidence",
+      "label": "Tool Results",
+      "variant": "emphasis",
+      "fromSide": "bottom",
+      "toSide": "top",
+      "labelAt": [
+        650,
+        350
+      ]
+    },
+    {
+      "id": "evidence-to-analysis",
+      "from": "evidence",
+      "to": "analysis",
+      "label": "Evidence",
+      "variant": "emphasis",
+      "fromSide": "right",
+      "toSide": "left"
+    },
+    {
+      "id": "analysis-to-delivery",
+      "from": "analysis",
+      "to": "delivery",
+      "label": "Verified",
+      "variant": "emphasis",
+      "fromSide": "right",
+      "toSide": "left"
+    },
+    {
+      "id": "delivery-to-frontend",
+      "from": "delivery",
+      "to": "web-frontend",
+      "label": "AnswerViewModel",
+      "variant": "dashed",
+      "fromSide": "right",
+      "toSide": "bottom"
+    },
+    {
+      "id": "auth-to-api",
+      "from": "authorization-control",
+      "to": "api-ingress",
+      "label": "认证身份",
+      "variant": "security",
+      "fromSide": "bottom",
+      "toSide": "top",
+      "labelAt": [
+        1080,
+        150
+      ]
+    },
+    {
+      "id": "auth-to-routing",
+      "from": "authorization-control",
+      "to": "query-routing",
+      "label": "授权 / 定时请求",
+      "variant": "security",
+      "fromSide": "left",
+      "toSide": "top"
+    },
+    {
+      "id": "execution-to-knowledge",
+      "from": "execution",
+      "to": "knowledge-platform",
+      "label": "授权检索",
+      "fromSide": "left",
+      "toSide": "right"
+    },
+    {
+      "id": "execution-to-attachments",
+      "from": "execution",
+      "to": "session-attachments",
+      "label": "全文 / 检索",
+      "fromSide": "left",
+      "toSide": "right",
+      "labelAt": [
+        395,
+        304
+      ]
+    },
+    {
+      "id": "execution-to-business",
+      "from": "execution",
+      "to": "business-sources",
+      "label": "只读查询",
+      "fromSide": "left",
+      "toSide": "right"
+    },
+    {
+      "id": "delivery-to-artifacts",
+      "from": "delivery",
+      "to": "delivery-artifacts",
+      "label": "冻结 / 导出",
+      "fromSide": "bottom",
+      "toSide": "top"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "执行与真实进度",
+      "items": [
+        "固定 E0：LangGraph 串联层间步骤",
+        "PlanExecutor 唯一执行；已选知识库 1–3 个",
+        "task_progress v2 反映实际计划与状态"
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "授权与证据边界",
+      "items": [
+        "ScopeGrant、数据隔离与版本血缘贯穿五层",
+        "周期触发重新鉴权，再进入同一主链",
+        "Evidence 维护唯一引用；Delivery 只呈现"
+      ]
+    },
+    {
+      "dot": "emerald",
+      "title": "本地配置 · 2026-09-09",
+      "items": [
+        "标准销售报表、周期计划、报告叙事：开启",
+        "物流报表：已有实现，开关关闭",
+        "配置状态不代表服务已重启或 Owner 放量"
+      ]
+    }
+  ]
+}

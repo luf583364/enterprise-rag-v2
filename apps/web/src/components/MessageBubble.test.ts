@@ -18,6 +18,7 @@ describe("MessageBubble retrieval activity", () => {
     expect(html).toContain('role="alert"');
     expect(html).toContain("本次回答未完成");
     expect(html).toContain("可能不完整");
+    expect(html.indexOf("本次回答未完成")).toBeGreaterThan(html.indexOf('class="answer-view"'));
   });
   it("shows an animated retrieval state only while the assistant is streaming", () => {
     const source = readFileSync(

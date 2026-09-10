@@ -23,7 +23,9 @@ def _case():
     return request.evidence, analysis.artifact
 
 
-def test_targeted_delivery_limits_citations_to_actual_hit_subset_and_surfaces_scope_notice() -> None:
+def test_targeted_delivery_limits_citations_to_actual_hit_subset_and_surfaces_scope_notice() -> (
+    None
+):
     evidence, analysis = _case()
 
     result = AttachmentTargetedDeliveryCoordinator().deliver(
@@ -58,9 +60,7 @@ def test_targeted_delivery_limits_citations_to_actual_hit_subset_and_surfaces_sc
         if isinstance(block, LimitationsBlockV1)
         for item in block.items
     ]
-    assert ATTACHMENT_TARGETED_SCOPE_LIMITATION_MESSAGE in {
-        item.message for item in limitations
-    }
+    assert ATTACHMENT_TARGETED_SCOPE_LIMITATION_MESSAGE in {item.message for item in limitations}
     assert "ATTACHMENT_TARGETED_SCOPE_LIMITATION_VISIBLE" in result.answer_view.reason_codes
 
 

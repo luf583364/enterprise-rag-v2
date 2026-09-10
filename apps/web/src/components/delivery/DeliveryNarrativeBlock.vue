@@ -2,6 +2,7 @@
 import { computed } from "vue";
 
 import SafeInlineText from "@/components/chat-home/SafeInlineText.vue";
+import SafeMarkdownContent from "@/components/chat-home/SafeMarkdownContent.vue";
 import { parseInlineMarkdown } from "@/utils/safeMarkdown";
 
 import type {
@@ -12,7 +13,8 @@ import type {
   SummaryBlockV1,
 } from "@shared/answer-view-model";
 
-const props = defineProps<{ block: AnswerBlockV1; documentMode?: boolean }>();
+const props = defineProps<{ block: AnswerBlockV1; documentMode?: boolean; findingStart?: number; continuation?: boolean; actionGroup?: boolean }>();
+const hasOutline = (text: string) => /(?:^|\n)\s*(?:[-*+] |\d+[.)] )/.test(text);
 
 const summary = computed(() =>
   props.block.kind === "summary" ? (props.block as SummaryBlockV1) : null,
@@ -27,7 +29,7 @@ const refusal = computed(() =>
   props.block.kind === "refusal" ? (props.block as RefusalBlockV1) : null,
 );
 const isConclusion = computed(() => summary.value?.label === "结论");
-const isActionList = computed(() => findings.value?.label === "行动建议");
+const isActionList = computed(() => props.actionGroup || findings.value?.label === "行动建议");
 
 const limitationLabel = {
   info: "说明",
@@ -65,7 +67,7 @@ function limitationMessage(item: LimitationsBlockV1["items"][number]): string {
 }
 
 function emphasisParts(text: string): { lead: string; body: string } {
-  const matched = text.match(/^([^：:\n]{1,32}[：:])\s*(.*)$/u);
+  const matched = text.match(/^([^：:\n]{1,32}[：:])\s*(.*)$/su);
   return matched ? { lead: matched[1], body: matched[2] } : { lead: "", body: text };
 }
 
@@ -76,9 +78,10 @@ const displayFindings = computed(() =>
       if (parseInlineMarkdown(item.text).some((token) => token.type !== "text")) parts.lead = "";
       parts.body = item.text.slice(parts.lead.length);
     }
-    return { ...item, index: index + 1, ...parts };
+    return { ...item, index: index + (props.findingStart ?? 1), ...parts };
   }),
 );
+const groupedActions = computed(() => !props.actionGroup && props.documentMode && isActionList.value && displayFindings.value.every((item) => item.lead && hasOutline(item.body)));
 
 const displayLimitations = computed(() => {
   const seen = new Set<string>();
@@ -106,36 +109,40 @@ const hasVisibleContent = computed(
       'is-refusal': refusal,
       'is-document': documentMode,
     }"
-    :aria-labelledby="`${block.block_id}-title`"
+    :aria-labelledby="continuation ? undefined : `${block.block_id}-title`"
   >
     <template v-if="summary">
       <p v-if="!documentMode" class="eyebrow">结构化分析</p>
       <h2 :id="`${block.block_id}-title`">{{ summary.headline || block.label || "摘要" }}</h2>
-      <p class="summary-copy" :class="{ 'is-conclusion-copy': isConclusion }">
-        <SafeInlineText v-if="documentMode" :text="summary.body" />
+      <div class="summary-copy" :class="{ 'is-conclusion-copy': isConclusion }">
+        <SafeMarkdownContent v-if="documentMode && hasOutline(summary.body)" :content="summary.body" :allow-tables="false" />
+        <SafeInlineText v-else-if="documentMode" :text="summary.body" />
         <template v-else>{{ summary.body }}</template>
-      </p>
+      </div>
     </template>
 
     <template v-else-if="findings">
-      <header>
+      <header v-if="!continuation">
         <div>
           <p v-if="!documentMode" class="eyebrow">分析要点</p>
-          <h2 :id="`${block.block_id}-title`">{{ block.label || "已验证结论" }}</h2>
+          <h2 :id="`${block.block_id}-title`">{{ actionGroup ? "行动建议" : block.label || "已验证结论" }}</h2>
         </div>
         <span v-if="!documentMode">{{ displayFindings.length }} 项</span>
       </header>
-      <ol class="finding-list" :class="{ 'is-action-list': isActionList }">
+      <h3 v-if="actionGroup">{{ block.label }}</h3>
+      <component :is="groupedActions ? 'ul' : 'ol'" :start="groupedActions ? undefined : findingStart || 1" class="finding-list" :class="{ 'is-action-list': isActionList, 'is-grouped': groupedActions }">
         <li v-for="item in displayFindings" :key="item.finding_id">
-          <span class="item-index">{{ item.index }}.</span>
-          <p>
-            <strong v-if="item.lead" v-text="item.lead" /><SafeInlineText
-              v-if="documentMode"
+          <span v-if="!groupedActions" class="item-index">{{ item.index }}.</span>
+          <div class="finding-copy">
+            <strong v-if="item.lead" v-text="item.lead" />
+            <SafeMarkdownContent v-if="documentMode && hasOutline(item.body)" :content="item.body" :allow-tables="false" />
+            <SafeInlineText
+              v-else-if="documentMode"
               :text="item.body"
             /><template v-else> {{ item.body }}</template>
-          </p>
+          </div>
         </li>
-      </ol>
+      </component>
     </template>
 
     <template v-else-if="limitations && displayLimitations.length">
@@ -272,14 +279,14 @@ h2 {
   text-align: right;
 }
 
-.finding-list p,
+.finding-list .finding-copy,
 .limitation-list p {
   margin: 0;
   line-height: 1.7;
   overflow-wrap: anywhere;
 }
 
-.finding-list p strong {
+.finding-list .finding-copy strong {
   font-weight: 800;
 }
 
@@ -337,6 +344,7 @@ h2 {
   margin: 0;
   font-size: inherit;
   line-height: inherit;
+  white-space: pre-wrap;
 }
 
 .is-document .is-conclusion-copy {
@@ -350,7 +358,7 @@ h2 {
   gap: var(--sp-3);
 }
 
-.is-document .finding-list p,
+.is-document .finding-list .finding-copy,
 .is-document .limitation-list p,
 .is-document .suggestion-list li {
   line-height: inherit;
@@ -359,6 +367,17 @@ h2 {
 
 .is-document :deep(strong) {
   font-weight: 700;
+}
+
+.finding-copy > .safe-markdown {
+  margin-top: 8px;
+  white-space: normal;
+}
+.finding-list.is-grouped > li {
+  display: block;
+}
+.finding-list.is-grouped > li + li {
+  margin-top: 12px;
 }
 
 .is-document :deep(code) {

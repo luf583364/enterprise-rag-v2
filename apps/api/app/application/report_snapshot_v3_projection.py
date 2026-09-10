@@ -22,6 +22,7 @@ from app.domain.agent_run.claims_v3 import (
 )
 from app.domain.reporting.chart_spec import NormalizedChartSeries, NormalizedChartSpec
 from app.domain.reporting.render_model import (
+    REPORT_LIMITATION_MESSAGES,
     ExecutiveSummaryModel,
     FrozenDetailModel,
     RenderKpi,
@@ -341,16 +342,9 @@ def _business_source_name(snapshot: ReportSnapshotV3) -> str:
 
 
 def _friendly_limitations(snapshot: ReportSnapshotV3) -> list[str]:
-    messages = {
-        "SOURCE_CURRENCY_UNCONFIRMED": "销售金额币种尚未确认，报告保留源金额口径。",
-        "PERIOD_PERCENT_CHANGE_UNDEFINED_ZERO_BASELINE": "基期为零时不展示变化率。",
-        "INVALID_DATE_SENTINEL": "无效日期哨兵值已排除在月份聚合之外。",
-        "ORDER_HEADER_CONFLICT": "存在订单头冲突，受影响订单已排除。",
-        "SHIPMENT_CONFLICT": "存在运单核心字段冲突，受影响运单已排除。",
-    }
     result: list[str] = []
     for item in snapshot.limitations:
-        message = messages.get(item.code)
+        message = REPORT_LIMITATION_MESSAGES.get(item.code)
         if message is None and item.message != item.code:
             message = item.message
         if message is None and re.fullmatch(r"[A-Z0-9_]+", item.code):

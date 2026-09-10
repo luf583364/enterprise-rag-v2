@@ -68,11 +68,42 @@ _SALES_SUMMARY = ReportTemplate(
     ),
 )
 
+_LOGISTICS_SUMMARY = ReportTemplate(
+    template_id="logistics_summary",
+    template_version="1.0",
+    display_name="Logistics operations report",
+    supported_periods=("day", "week", "month"),
+    sections=("Core metrics", "Time trend"),
+    chart_granularity={
+        "day": "day",
+        "week": "day",
+        "month": "month",
+    },
+    detail_level="standard",
+    plans=(
+        ReportPlanSpec(
+            section_id="summary",
+            analysis_type=AnalysisType.total,
+            metric_ids=["shipment_count", "delivery_quantity_total"],
+            comparison=ComparisonType.previous_period,
+        ),
+        ReportPlanSpec(
+            section_id="trend",
+            analysis_type=AnalysisType.trend,
+            metric_ids=["shipment_count", "delivery_quantity_total"],
+            dimension_ids=["time"],
+        ),
+    ),
+)
+
 
 class ReportTemplateRegistry:
     """Read-only lookup; period differences are data, never service branches."""
 
-    def __init__(self, templates: tuple[ReportTemplate, ...] = (_SALES_SUMMARY,)) -> None:
+    def __init__(
+        self,
+        templates: tuple[ReportTemplate, ...] = (_SALES_SUMMARY, _LOGISTICS_SUMMARY),
+    ) -> None:
         self._templates = {template.template_id: template for template in templates}
 
     def get(self, template_id: str, period_type: ReportPeriod) -> ReportTemplate:

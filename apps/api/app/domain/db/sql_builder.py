@@ -147,7 +147,15 @@ def compile_analytics_query(
     template = catalog.execution_sql_template(query_id)
     if sha256(template.encode("utf-8")).hexdigest() != item.sql_template_hash:
         raise ValueError("analytics SQL template hash mismatch")
-    sql, ordered_names = _compile_analytics_template(template, item.parameters)
+    parameter_types = {
+        name: "datetime" if isinstance(value, datetime) else "date"
+        for name, value in parameters.items()
+    }
+    sql, ordered_names = _compile_analytics_template(
+        template,
+        item.parameters,
+        parameter_types=parameter_types,
+    )
     execution_aliases = catalog.execution_result_aliases(query_id)
     values = tuple(
         _serialize_analytics_parameter(
@@ -216,15 +224,25 @@ def _require_compiled_analytics_query(query: SqlQuery, catalog: QueryCatalog) ->
     template = catalog.execution_sql_template(query.query_id)
     if sha256(template.encode("utf-8")).hexdigest() != item.sql_template_hash:
         raise ValueError("analytics SQL template hash mismatch")
-    expected_sql, ordered_names = _compile_analytics_template(template, item.parameters)
+    expected_date_sql, ordered_names = _compile_analytics_template(template, item.parameters)
+    expected_datetime_sql, datetime_ordered_names = _compile_analytics_template(
+        template,
+        item.parameters,
+        parameter_types={item.name: "datetime" for item in item.parameters},
+    )
     execution_aliases = catalog.execution_result_aliases(query.query_id)
-    if query.sql != expected_sql:
+    if query.sql not in {expected_date_sql, expected_datetime_sql}:
         raise ValueError("compiled analytics SQL does not match its registered catalog shape")
+    parameter_kind = "datetime" if query.sql == expected_datetime_sql else "date"
+    if ordered_names != datetime_ordered_names:
+        raise ValueError("compiled analytics parameter order mismatch")
     if len(query.params) != len(ordered_names):
         raise ValueError("compiled analytics parameters do not match the registered schema")
     declarations = {parameter.name: parameter for parameter in item.parameters}
     for name, value in zip(ordered_names, query.params, strict=True):
-        _validate_serialized_analytics_parameter(declarations[name], value)
+        _validate_serialized_analytics_parameter(
+            declarations[name], value, parameter_kind=parameter_kind
+        )
     if (
         tuple(query.columns) != execution_aliases
         or tuple(query.allowed_fields) != execution_aliases
@@ -241,6 +259,8 @@ def _require_compiled_analytics_query(query: SqlQuery, catalog: QueryCatalog) ->
 def _compile_analytics_template(
     template: str,
     declarations: tuple[AnalyticsQueryParameter, ...],
+    *,
+    parameter_types: Mapping[str, str] | None = None,
 ) -> tuple[str, tuple[str, ...]]:
     by_name = {parameter.name: parameter for parameter in declarations}
     ordered: list[str] = []
@@ -252,6 +272,8 @@ def _compile_analytics_template(
             raise ValueError("analytics SQL template contains an undeclared parameter")
         ordered.append(name)
         if declaration.value_type == "date":
+            if parameter_types is not None and parameter_types.get(name) == "datetime":
+                return "TO_TIMESTAMP(SUBSTR(%s, 1, 26), 'YYYY-MM-DD\"T\"HH24:MI:SS.FF6')"
             return "TO_DATE(%s, 'YYYY-MM-DD')"
         raise ValueError("analytics parameter type is not supported")
 
@@ -264,22 +286,47 @@ def _compile_analytics_template(
 
 def _serialize_analytics_parameter(declaration: AnalyticsQueryParameter, value: object) -> str:
     if declaration.value_type == "date":
-        if isinstance(value, datetime) or not isinstance(value, date):
+        if isinstance(value, datetime):
+            if value.tzinfo is None or value.utcoffset() is None:
+                raise ValueError(
+                    f"analytics parameter {declaration.name} requires an aware datetime"
+                )
+            return value.isoformat(timespec="microseconds")
+        if not isinstance(value, date):
             raise ValueError(f"analytics parameter {declaration.name} requires a date")
         return value.isoformat()
     raise ValueError("analytics parameter type is not supported")
 
 
 def _validate_serialized_analytics_parameter(
-    declaration: AnalyticsQueryParameter, value: str
+    declaration: AnalyticsQueryParameter,
+    value: str,
+    *,
+    parameter_kind: str = "date",
 ) -> None:
     if declaration.value_type != "date":
         raise ValueError("analytics parameter type is not supported")
+    if parameter_kind == "datetime":
+        try:
+            parsed_datetime = datetime.fromisoformat(value)
+        except (TypeError, ValueError) as exc:
+            raise ValueError(
+                f"analytics parameter {declaration.name} is not an ISO datetime"
+            ) from exc
+        if (
+            parsed_datetime.tzinfo is None
+            or parsed_datetime.utcoffset() is None
+            or parsed_datetime.isoformat(timespec="microseconds") != value
+        ):
+            raise ValueError(
+                f"analytics parameter {declaration.name} is not a canonical aware datetime"
+            )
+        return
     try:
-        parsed = date.fromisoformat(value)
+        parsed_date = date.fromisoformat(value)
     except (TypeError, ValueError) as exc:
         raise ValueError(f"analytics parameter {declaration.name} is not an ISO date") from exc
-    if parsed.isoformat() != value:
+    if parsed_date.isoformat() != value:
         raise ValueError(f"analytics parameter {declaration.name} is not a canonical ISO date")
 
 

@@ -152,12 +152,15 @@ def test_shadow_contract_is_frozen_hash_sealed_and_strict() -> None:
 
 
 def test_shadow_feature_flag_is_the_only_construction_boundary() -> None:
-    assert build_skill_resolver_shadow_v1(
-        flags=FeatureFlags(skill_resolver_shadow_v1=False)
-    ) is None
-    assert build_skill_resolver_shadow_v1(
-        flags=FeatureFlags(skill_resolver_shadow_v1=True), clock=lambda: NOW
-    ) is not None
+    assert (
+        build_skill_resolver_shadow_v1(flags=FeatureFlags(skill_resolver_shadow_v1=False)) is None
+    )
+    assert (
+        build_skill_resolver_shadow_v1(
+            flags=FeatureFlags(skill_resolver_shadow_v1=True), clock=lambda: NOW
+        )
+        is not None
+    )
 
 
 def test_shadow_flag_is_synchronized_and_safe_default_off() -> None:
@@ -173,9 +176,9 @@ def test_shadow_flag_is_synchronized_and_safe_default_off() -> None:
 
 
 def test_shadow_module_has_no_tool_data_model_or_scheduler_access() -> None:
-    source = (
-        Path(__file__).parents[1] / "application" / "skill_resolver_shadow.py"
-    ).read_text(encoding="utf-8")
+    source = (Path(__file__).parents[1] / "application" / "skill_resolver_shadow.py").read_text(
+        encoding="utf-8"
+    )
     forbidden = (
         "PlanExecutor",
         "CurrentOrchestrationRuntime",

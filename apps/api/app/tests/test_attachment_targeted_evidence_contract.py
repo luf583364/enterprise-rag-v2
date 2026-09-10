@@ -24,7 +24,9 @@ UNIVERSE_HASH = "e" * 64
 INDEX_HASH = "f" * 64
 
 
-def _payload(*, attachment_refs: tuple[str, ...] = (ATTACHMENT_A, ATTACHMENT_B)) -> AttachmentTargetedRetrievalPayloadV1:
+def _payload(
+    *, attachment_refs: tuple[str, ...] = (ATTACHMENT_A, ATTACHMENT_B)
+) -> AttachmentTargetedRetrievalPayloadV1:
     return AttachmentTargetedRetrievalPayloadV1(
         excerpts=(
             AttachmentRetrievedChunkFactV1(

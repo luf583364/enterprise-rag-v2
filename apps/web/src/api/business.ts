@@ -24,6 +24,7 @@ import type {
   BusinessSourceMetadata,
 } from "@shared/business";
 import type { RoutingPreference } from "@shared/workspace-routing";
+import type { RequestedAnalysisOutputRefV2 } from "@shared/chat";
 
 const CHAT_ENDPOINT = "/api/chat" as const;
 const SESSION_MEMORY_INGRESS_CODES = new Set([
@@ -100,7 +101,9 @@ export interface BusinessTurnRequest {
   expectedSessionRevision?: number;
   /** Opaque, session-scoped references returned by the chat attachment API. */
   attachmentRefs?: string[];
+  attachmentAnalysisRefresh?: boolean;
   clarificationResume?: ClarificationResume;
+  requestedAnalysisOutputRef?: RequestedAnalysisOutputRefV2;
 }
 
 export interface BusinessTurnOptions {
@@ -150,7 +153,10 @@ async function runChatTurn(
         client_correlation_id: request.clientCorrelationId,
         expected_session_revision: request.expectedSessionRevision,
         attachment_refs: request.attachmentRefs ?? [],
+        attachment_analysis_refresh: request.attachmentAnalysisRefresh ?? false,
         clarification_resume: request.clarificationResume,
+        delivery_preference: request.requestedAnalysisOutputRef ? "report" : "answer",
+        requested_analysis_output_ref: request.requestedAnalysisOutputRef,
       },
       {
         apiKey: options.apiKey,
@@ -181,7 +187,11 @@ async function runChatTurn(
     // facts and never infers an engine from a separate preflight decision.
     const capability = chatCapability(request.message, table, warnings);
     const terminalError = errors.at(-1) ?? null;
-    const responseStatus = terminalError ? "failed" : chatStatus(capability, table, warnings);
+    const answerView = [...events].reverse().find((event) => event.type === "answer_view");
+    const responseStatus = terminalError || answerView?.view_model.status === "failed"
+      ? "failed"
+      : chatStatus(capability, table, warnings, Boolean(answerView &&
+        ["ready", "partial"].includes(answerView.view_model.status)));
     return {
       kind: table ? "lookup" : "text",
       capability,
@@ -245,10 +255,11 @@ function chatStatus(
   capability: BusinessCapability,
   table: TableEvent | null,
   warnings: WarningEvent[],
+  hasAnswerView = false,
 ): BusinessExecutionStatus {
   const warningStatus = statusFromWarnings(
     warnings.map((warning) => warning.code),
-    Boolean(table),
+    Boolean(table) || hasAnswerView,
   );
   if (warningStatus !== "success") return warningStatus;
   if (capability === "business_lookup" && !table) return "no_data";

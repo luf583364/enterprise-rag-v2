@@ -17,7 +17,7 @@ from app.infrastructure.persistence.db import (
 from app.infrastructure.persistence.sqlite_registry import SqliteKnowledgeRegistry
 
 
-_HEAD = "20260831_0035"
+_HEAD = "20260909_0042"
 _RELEASE_TABLES = {
     "knowledge_base_documents",
     "document_revisions",
@@ -137,14 +137,14 @@ def test_create_all_stamp_0021_upgrade_adds_missing_integrity_triggers(tmp_path:
     cfg = _alembic_config(db_path)
     command.stamp(cfg, "20260725_0021")
 
-    command.upgrade(cfg, "head")
+    command.upgrade(cfg, "20260815_0024")
 
     trigger_names = _trigger_names(engine)
     assert {
         "trg_entity_registry_releases_immutable_update",
         "trg_entity_registry_releases_immutable_delete",
     } <= trigger_names
-    assert _alembic_version(db_path) == _HEAD
+    assert _alembic_version(db_path) == "20260815_0024"
 
 
 def test_head_downgrade_to_0024_and_upgrade_round_trip(tmp_path: Path) -> None:

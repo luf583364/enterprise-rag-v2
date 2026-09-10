@@ -13,6 +13,8 @@ const props = withDefaults(
     reportTitle?: string;
     periodLabel?: string;
     dataAsOf?: string;
+    quality?: "complete" | "limited" | "unknown";
+    limitations?: string[];
   }>(),
   {
     status: "idle",
@@ -21,6 +23,8 @@ const props = withDefaults(
     reportTitle: "正式分析报告",
     periodLabel: "",
     dataAsOf: "",
+    quality: "unknown",
+    limitations: () => [],
   },
 );
 
@@ -66,6 +70,12 @@ const formattedDataAsOf = computed(() => {
         <div v-if="periodLabel || formattedDataAsOf" class="report-preview-drawer__context">
           <span v-if="periodLabel"><CalendarDays :size="14" /> {{ periodLabel }}</span>
           <span v-if="formattedDataAsOf">数据截止 {{ formattedDataAsOf }}</span>
+          <span class="report-preview-drawer__quality" :class="`is-${quality}`">
+            {{ quality === "limited" ? "受限报告" : quality === "complete" ? "完整报告" : "历史兼容" }}
+          </span>
+          <span v-if="limitations.length" class="report-preview-drawer__limitation">
+            {{ limitations.join("；") }}
+          </span>
         </div>
 
         <div v-if="status === 'loading'" class="report-preview-drawer__state" aria-live="polite">
@@ -192,6 +202,23 @@ const formattedDataAsOf = computed(() => {
 
 .report-preview-drawer__context span {
   gap: 6px;
+}
+
+.report-preview-drawer__quality {
+  border-radius: 999px;
+  background: var(--c-brand-soft);
+  padding: 3px 8px;
+  color: var(--c-brand);
+  font-weight: 750;
+}
+
+.report-preview-drawer__quality.is-limited,
+.report-preview-drawer__limitation {
+  color: #8a651e;
+}
+
+.report-preview-drawer__limitation {
+  flex-basis: 100%;
 }
 
 .report-preview-drawer__state {

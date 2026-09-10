@@ -16,13 +16,19 @@ from app.application.query_envelope_service import (
 from app.application.session_message_service import SessionMessageService
 from app.core.config import Settings
 from app.domain.identity.models import IdentityPrincipal, UserRole
-from app.domain.query_routing.query_envelope import RuntimeSnapshot
+from app.domain.query_routing.query_envelope import (
+    AnalysisOutputArtifactRefV2,
+    QueryEnvelope,
+    QueryEnvelopeV2,
+    RuntimeSnapshot,
+)
 from app.infrastructure.persistence.db import init_db, make_engine, make_session_factory
 from app.infrastructure.persistence.sqlite_session_message_store import (
     SqliteSessionMessageStore,
 )
 from app.schemas.chat_ingress import (
     ChatIngressRequest,
+    ChatIngressRequestV2,
     DeliveryPreferenceInput,
     RequestedResourcesInput,
 )
@@ -180,6 +186,68 @@ def test_ordinary_chat_ignores_client_kb_and_document_scope_without_grant_fields
     }
     assert "authorized_scope" not in payload
     assert "scope_grant" not in payload
+
+
+def test_builder_selects_v2_only_for_historical_analysis_and_rechecks_report_mode() -> None:
+    service = QueryEnvelopeService()
+    ordinary = service.build(
+        _ingress(),
+        principal=_principal("owner-1", UserRole.ANALYST),
+        session_revisions=_RevisionSource(0),
+        runtime_snapshot=_runtime(),
+        request_id="request-v1",
+        root_span_id="span-v1",
+        restricted_snapshot_enabled=False,
+    )
+    assert type(ordinary) is QueryEnvelope
+
+    historical_ref = AnalysisOutputArtifactRefV2(
+        artifact_id="analysis-output-42",
+        artifact_schema_version="analysis-output-envelope.v2",
+        revision=3,
+        artifact_hash="a" * 64,
+    )
+    report_ingress = ChatIngressRequestV2(
+        **_ingress().model_dump(exclude={"contract_version", "delivery_preference"}),
+        contract_version="chat-ingress.v2",
+        delivery_preference=DeliveryPreferenceInput(mode="report", stream=True),
+        requested_analysis_output_ref=historical_ref,
+    )
+    with pytest.raises(
+        ValidationError,
+        match="historical AnalysisOutput selection requires report delivery",
+    ):
+        ChatIngressRequestV2(
+            **_ingress().model_dump(exclude={"contract_version", "delivery_preference"}),
+            contract_version="chat-ingress.v2",
+            delivery_preference=DeliveryPreferenceInput(mode="analysis", stream=True),
+            requested_analysis_output_ref=historical_ref,
+        )
+    historical = service.build(
+        report_ingress,
+        principal=_principal("owner-1", UserRole.ANALYST),
+        session_revisions=_RevisionSource(0),
+        runtime_snapshot=_runtime(),
+        request_id="request-v2",
+        root_span_id="span-v2",
+        restricted_snapshot_enabled=False,
+    )
+    assert isinstance(historical, QueryEnvelopeV2)
+    assert historical.requested_analysis_output_ref == historical_ref
+
+    invalid_ingress = report_ingress.model_copy(
+        update={"delivery_preference": DeliveryPreferenceInput(mode="answer", stream=True)}
+    )
+    with pytest.raises(ValueError, match="historical AnalysisOutput selection requires report"):
+        service.build(
+            invalid_ingress,
+            principal=_principal("owner-1", UserRole.ANALYST),
+            session_revisions=_RevisionSource(0),
+            runtime_snapshot=_runtime(),
+            request_id="request-invalid",
+            root_span_id="span-invalid",
+            restricted_snapshot_enabled=False,
+        )
 
 
 def _ingress() -> ChatIngressRequest:

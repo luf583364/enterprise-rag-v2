@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
+from pathlib import Path
 
 import pytest
 
@@ -19,7 +20,9 @@ from app.tests.test_governed_sales_evidence_pipeline import (
     _payload,
     _provenance,
     _run,
+    _standard_result,
 )
+from app.tests.test_governed_analytics_execution_v2 import _standard_report_compilation
 
 _AMOUNT_METRICS = {
     "sales_amount_total",
@@ -119,6 +122,96 @@ def test_coordinator_runs_one_verifier_and_builds_exact_p0_time_series() -> None
         metric_cells["sales_order_count"].evidence_ids
         != metric_cells["locked_sales_order_count"].evidence_ids
     )
+
+
+@pytest.mark.parametrize("granularity", ["day", "week", "month"])
+def test_standard_report_analysis_sums_only_primary_and_previous_roles(
+    monkeypatch: pytest.MonkeyPatch,
+    granularity: str,
+) -> None:
+    compilation, *_ = _standard_report_compilation(monkeypatch, granularity)
+    evidence = _standard_result(compilation)
+    coordinator, _ = _coordinator()
+
+    for metric_result in evidence.metric_results:
+        analysis_input = metric_result.analysis_input
+        output = coordinator.analyze(analysis_input, produced_at=analysis_input.handoff_at)
+        snapshot = output.verified_snapshot
+        assert snapshot is not None
+        assert len(snapshot.calculations) == 2
+        calculation_roles = {
+            next(
+                item.candidate.content.observation.report_window.window_role
+                for item in analysis_input.evidence.items
+                if item.evidence_id == calculation.input_evidence_ids[0]
+            )
+            for calculation in snapshot.calculations
+        }
+        assert calculation_roles == {"primary", "previous_period"}
+        assert {view.title_key for view in output.verified_data_views} >= {
+            "analysis.report.primary",
+            "analysis.report.previous_period",
+        }
+        trend_ids = {
+            item.evidence_id
+            for item in analysis_input.evidence.items
+            if item.candidate.content.observation.report_window.window_role == "trend"
+        }
+        assert all(
+            not trend_ids.intersection(calculation.input_evidence_ids)
+            for calculation in snapshot.calculations
+        )
+        assert all(
+            item.verification_mode == "exact_analytics_observation"
+            for item in snapshot.candidate_set.facts
+        )
+        assert snapshot.comparison_matrices == ()
+
+
+def test_standard_analysis_preserves_exact_omitted_sections_as_limitations(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    compilation, *_ = _standard_report_compilation(
+        monkeypatch,
+        "month",
+        sales_profile_updates={
+            "date_ranges": (
+                {
+                    "time_role_id": "sales_order_period",
+                    "range_start": datetime(2025, 1, 1, tzinfo=UTC),
+                    "range_end": datetime(2025, 12, 31, 16, 42, 29, tzinfo=UTC),
+                    "non_null_row_count": 10,
+                },
+            )
+        },
+    )
+    metric_result = _standard_result(compilation).metric_results[0]
+    coordinator, _ = _coordinator()
+
+    output = coordinator.analyze(
+        metric_result.analysis_input,
+        produced_at=metric_result.analysis_input.handoff_at,
+    )
+
+    assert output.outcome == "deliverable_with_limitations"
+    assert {item.code for item in output.limitations} >= {
+        "REPORT_SECTION_TREND_OMITTED_MISSING_EVIDENCE",
+        "REPORT_SECTION_YEAR_OVER_YEAR_OMITTED_MISSING_EVIDENCE",
+    }
+    assert {view.title_key for view in output.verified_data_views} == {
+        "analysis.report.primary",
+        "analysis.report.previous_period",
+    }
+
+
+def test_analysis_module_has_no_oracle_or_execution_tool_dependency() -> None:
+    source = Path(GovernedSalesAnalysisCoordinator.__module__.replace(".", "/") + ".py")
+    module_source = (Path(__file__).parents[1] / source.relative_to("app")).read_text(
+        encoding="utf-8"
+    )
+
+    assert "oracle" not in module_source.lower()
+    assert "governed_analytics_tool" not in module_source
 
 
 def test_coordinator_sorts_months_without_copying_metric_evidence() -> None:

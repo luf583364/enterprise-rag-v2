@@ -1,5 +1,28 @@
 # Enterprise Skill Runtime Contracts V1
 
+## 2026-09-08 selected-scope extension (current local configuration)
+
+The current Catalog revision is 2 and publishes `knowledge.answer-policy@1.1.0`.
+With `FF_V2_SKILL_KNOWLEDGE_SELECTED_SCOPE_V1=true`, chat compiles
+`KnowledgeSkillCompileRequestV2` (`knowledge-skill-compile-request.v2`). Its
+`KnowledgeSkillScopeV1` binds the original grant, authorized catalog snapshot,
+ordered selected source/KB pairs (1–3), authentication session and identity version.
+It never replaces a grant with a client/model-created narrower grant.
+
+Selection must match the current RoutePlan and be a subset of the grant, snapshot
+and explicit scoped request. The existing executor schedules one node per selected
+KB in one batch, sharing a 10-second budget with at most one call per KB. Retrieval
+uses pinned snapshots, current authorization and exact Evidence membership checks;
+Evidence reuses cross-KB RRF and one citation pipeline. Delivery rechecks access.
+Any selected backend failure is explicit and terminal; this extension currently
+does not deliver partial backend successes.
+
+The sealed P3 context accepts either the original V1 compile request or the new
+versioned V2 request. V1 is retained for rollback. Turning the new flag off restores
+the old fixed single-resource adapter described below. No public API/SSE DTO changes.
+See [the accepted extension decision](../decisions/2026-09-08-knowledge-skill-selected-scope-v1.md).
+The remaining P1–P4 descriptions below record the original limited rollout.
+
 - Status: `P1 CATALOG + P2 FIXED-PIN COMPILATION + PASSIVE RESOLVER SHADOW + P3 FIXED E0 COCKPIT VALIDATION / DEFAULT-OFF`
 - Date: 2026-09-03
 - Governing decisions:
@@ -34,6 +57,8 @@ contract instance does not itself grant access or cause work to execute.
 | `ValidatedSkillSelectionV1` | Pure validation boundary | Exact candidate/snapshot closure result; not an `ExecutionPlan` |
 | `SkillResolverShadowRecordV1` | Passive Execution-planning observation | Hash-sealed model suggestion, deterministic validation result and safe rejection reasons; never authoritative |
 | `FixedE0SkillCompileRequestV1` | Server-side P2 input | Exact Catalog pin, RoutePlan, ScopeGrant, runtime and source-binding closure |
+| `KnowledgeSkillScopeV1` | Server-side Execution input | Original grant, pinned catalog snapshot, ordered selected source/KB pairs and authenticated identity |
+| `KnowledgeSkillCompileRequestV2` | Server-side P2 input | Versioned selected-scope compilation; retains the same Catalog/RoutePlan/runtime closure |
 | `FixedE0SkillPlanCompilationV1` | P2 compiler output | Hash-sealed record containing exactly one scope-bound existing `ExecutionPlan` |
 | `FixedE0PrimaryContextPacketV1` | P3 macro input | Exact P2/RoutePlan/Routing Analysis authority/ScopeGrant/runtime/evidence closure; no Tool handle or raw result |
 | `FixedE0PrimaryRunResultV1` | P3 cockpit adapter output | One delivery-ready `AgentRunStateV2` and the existing verified Delivery artifact |

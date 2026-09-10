@@ -1,0 +1,113 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { createSSRApp, onServerPrefetch, nextTick } from "vue";
+import { renderToString } from "@vue/server-renderer";
+import type { QueryLogRecord } from "@/types/observability";
+import TracesPage from "./TracesPage.vue";
+
+const api = vi.hoisted(() => ({
+  getTraceQueries: vi.fn(), getQueryActors: vi.fn(), getQueryDetail: vi.fn(),
+  getOperationSnapshot: vi.fn(), getOperationReview: vi.fn(),
+}));
+vi.mock("@/modules/console/api", () => ({ ...api, isConsoleApiError: () => false }));
+
+// SSR executes the real page setup and computed bindings without a DOM dependency.
+type PageState = {
+  loadPage: () => Promise<void>;
+  actorFilter: { value: string };
+  search: { value: string };
+};
+async function settle() { for (let index = 0; index < 8; index++) await nextTick(); }
+async function renderPage(interact?: (state: PageState) => Promise<void>) {
+  const originalSetup = TracesPage.setup!;
+  const component = {
+    ...TracesPage,
+    setup(props: Parameters<typeof originalSetup>[0], context: Parameters<typeof originalSetup>[1]) {
+      const state = originalSetup(props, context) as unknown as PageState;
+      onServerPrefetch(async () => {
+        await state.loadPage();
+        await settle();
+        if (interact) await interact(state);
+        await settle();
+      });
+      return state;
+    },
+  };
+  const app = createSSRApp(component);
+  app.component("AppSelect", { props: { options: Array }, template: '<select><option v-for="option in options" :key="option.value">{{ option.label }}</option></select>' });
+  return renderToString(app);
+}
+function record(id: string, overrides: Partial<QueryLogRecord> = {}): QueryLogRecord {
+  return {
+    request_id: id, ts: "2026-09-10T02:00:00Z", route: "rag", query_type: "knowledge",
+    kb_id: null, db_query_id: null, latency_ms: 42, table_fact_hits: 1,
+    vector_hits: 1, rerank_hits: 1, refused: false, reason_codes: [],
+    standalone_query: "报销流程是什么", answer_preview: "先填写报销单", schema_version: 6,
+    ...overrides,
+  };
+}
+const hr = record("hr-request", {
+  actor_id: "hr-actor", actor_username: "zhangsan", actor_display_name: "涨三", actor_department: "人事部",
+});
+const admin = record("admin-request", { actor_id: "admin", actor_username: "admin", standalone_query: "销售日报" });
+
+beforeEach(() => {
+  vi.resetAllMocks();
+  api.getTraceQueries.mockImplementation(async (_limit, actorId) => [hr, admin].filter((row) => !actorId || row.actor_id === actorId));
+  api.getQueryActors.mockResolvedValue([hr, admin]);
+  api.getQueryDetail.mockResolvedValue({ query: hr, audit: [], conversation: { question: "完整的报销流程问题", answer: "完整回答包含附件要求及审核流程" } });
+  api.getOperationSnapshot.mockRejectedValue(new Error("legacy"));
+  api.getOperationReview.mockRejectedValue(new Error("legacy"));
+});
+afterEach(() => { vi.unstubAllGlobals(); });
+
+describe("admin account question records", () => {
+  it("shows account ownership and complete persisted question and answer", async () => {
+    const html = await renderPage();
+    expect(html).toContain("涨三（zhangsan） · 人事部");
+    expect(html).toContain("完整的报销流程问题");
+    expect(html).toContain("完整回答包含附件要求及审核流程");
+    expect(html).not.toContain("此记录未关联可读取的完整会话");
+  });
+
+  it("loads account-filtered records from the backend and can switch back", async () => {
+    const html = await renderPage(async (state) => {
+      state.actorFilter.value = "hr-actor";
+      await state.loadPage();
+    });
+    expect(api.getTraceQueries).toHaveBeenLastCalledWith(200, "hr-actor");
+    expect(html).toContain("hr-request");
+    expect(html).not.toContain("admin-request");
+    const all = await renderPage(async (state) => {
+      state.actorFilter.value = "hr-actor";
+      await state.loadPage();
+      state.actorFilter.value = "";
+      await state.loadPage();
+    });
+    expect(api.getTraceQueries).toHaveBeenLastCalledWith(200, undefined);
+    expect(all).toContain("admin-request");
+  });
+
+  it("searches account names, departments, and question text in the rendered records", async () => {
+    for (const keyword of ["涨三", "人事部", "报销流程"]) {
+      const html = await renderPage(async (state) => { state.search.value = keyword; });
+      const rows = html.match(/<tbody\b[^>]*>([\s\S]*?)<\/tbody>/)?.[1] ?? "";
+      expect(rows).toContain("hr-request");
+      expect(rows).not.toContain("admin-request");
+    }
+  });
+
+  it("keeps legacy previews and does not present imported zero metrics as a failed request", async () => {
+    api.getTraceQueries.mockResolvedValue([record("old", {
+      record_source: "session_history", latency_ms: 0, table_fact_hits: 0, vector_hits: 0, rerank_hits: 0,
+    })]);
+    api.getQueryActors.mockRejectedValue(new Error("unavailable"));
+    api.getQueryDetail.mockResolvedValue({ query: record("old"), audit: [], conversation: null });
+    const html = await renderPage();
+    expect(html).toContain("历史记录未记录账号");
+    expect(html).toContain("历史补录 · 耗时未知");
+    expect(html).toContain("此记录未关联可读取的完整会话");
+    expect(html).toContain("账号列表暂不可用");
+    expect(html).not.toContain("无检索命中");
+    expect(html).not.toContain('class="request-row');
+  });
+});

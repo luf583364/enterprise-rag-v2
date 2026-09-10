@@ -9,6 +9,8 @@ Answer View.
 
 from __future__ import annotations
 
+from app.application.execution_progress import observe_phase
+
 import asyncio
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -243,6 +245,7 @@ class AttachmentFullTextPrimaryRuntime:
             grant=grant,
         )
         try:
+            observe_phase(request_ref.request_id, "analysis")
             handoff = AnalysisHandoffRequestV2.create(
                 handoff_request_id=(
                     "attachment-primary-handoff-"
@@ -287,6 +290,7 @@ class AttachmentFullTextPrimaryRuntime:
             )
 
         try:
+            observe_phase(request_ref.request_id, "delivery")
             delivery_result = self._delivery.deliver(
                 evidence,
                 analysis_result.artifact,

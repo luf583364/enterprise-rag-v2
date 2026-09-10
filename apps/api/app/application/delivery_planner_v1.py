@@ -5,6 +5,8 @@ from __future__ import annotations
 from collections.abc import Iterable
 
 from app.domain.agent_run.analysis_output import VerifiedDataViewV1
+from app.domain.agent_run.attachment_document_proposal import attachment_record_from_view
+from app.domain.agent_run.attachment_document_template import document_content
 from app.domain.agent_run.claims import VerifiedAnalysisSnapshotV2, VerifiedClaimV2
 from app.domain.agent_run.delivery_v1 import (
     ActionOptionsV1,
@@ -48,6 +50,12 @@ _PARTIAL_CONTENT_LIMITATIONS = frozenset(
         "ATTACHMENT_TARGETED_SOURCE_TRUNCATED",
     }
 )
+
+
+def attachment_summary_parts(text: str) -> tuple[str, str]:
+    """Partition an already verified summary; never infer or add document facts."""
+    conclusion, _, overview = text.partition("\n\n")
+    return conclusion, overview
 
 
 class DeterministicDeliveryPlannerV1:
@@ -94,6 +102,10 @@ class DeterministicDeliveryPlannerV1:
             citation_by_evidence,
             views,
         )
+        if temporary_attachment_source_profile:
+            # The snapshot retains proposal order. Hash IDs identify claims;
+            # they do not describe the reading order of topics and procedures.
+            claims = snapshot.verified_claims
         exact_attachment_claims = tuple(
             claim for claim in claims if claim.verification_reason_code == _ATTACHMENT_EXACT_REASON
         )
@@ -102,6 +114,29 @@ class DeterministicDeliveryPlannerV1:
             for claim in claims
             if claim.verification_reason_code == _ATTACHMENT_SEMANTIC_REASON
         )
+        record_views = {}
+        if temporary_attachment_source_profile:
+            for view in views:
+                record = attachment_record_from_view(view)
+                if record is None:
+                    continue
+                matches = [
+                    claim
+                    for claim in semantic_attachment_claims
+                    if claim.statement_kind == "fact"
+                    and claim.text == record.claim_text
+                    and set(view.subject_refs) == set(claim.scope.subject_refs)
+                    and all(
+                        set(cell.evidence_ids) == {ref.evidence_id for ref in claim.evidence_refs}
+                        for row in view.rows
+                        for cell in row.cells
+                    )
+                ]
+                if len(matches) != 1 or matches[0].claim_id in record_views:
+                    return _result(
+                        outcome="refused", reason_codes=("DELIVERY_ATTACHMENT_RECORD_NOT_VERIFIED",)
+                    )
+                record_views[matches[0].claim_id] = view
         if temporary_attachment_source_profile and len(exact_attachment_claims) + len(
             semantic_attachment_claims
         ) != len(claims):
@@ -133,13 +168,25 @@ class DeterministicDeliveryPlannerV1:
             for claim in semantic_attachment_claims
             if claim.statement_kind == "recommendation"
         )
+        document_profiles = {
+            claim.claim_id: document_content(claim.text) for claim in semantic_attachment_claims
+        }
+        fixed_document = temporary_attachment_semantic_profile and any(document_profiles.values())
         findings_limit = _KEY_FINDINGS_LIMIT_BY_DETAIL[request.delivery_request.detail_level]
-        conclusion_claims = semantic_conclusion_candidates[:1]
+        conclusion_claims = tuple(
+            claim
+            for claim in semantic_conclusion_candidates
+            if not fixed_document
+            or (
+                document_profiles[claim.claim_id]
+                and document_profiles[claim.claim_id].slot == "conclusion"
+            )
+        )[:1]
         finding_candidates = (
             semantic_finding_candidates if temporary_attachment_semantic_profile else claims
         )
         finding_claims = finding_candidates[:findings_limit]
-        action_limit = min(4, findings_limit)
+        action_limit = 12 if fixed_document else min(4, findings_limit)
         action_claims = semantic_action_candidates[:action_limit]
         if temporary_attachment_source_profile and (
             len(finding_candidates) > findings_limit
@@ -163,7 +210,27 @@ class DeterministicDeliveryPlannerV1:
             ),
             evidence_ids=tuple(sorted(all_evidence)),
         )
-        if temporary_attachment_semantic_profile:
+        if fixed_document:
+            for slot in ("conclusion", "overview"):
+                selected = tuple(
+                    claim
+                    for claim in semantic_conclusion_candidates
+                    if document_profiles[claim.claim_id]
+                    and document_profiles[claim.claim_id].slot == slot
+                )[:1]
+                sections.append(
+                    _section(
+                        "summary",
+                        f"delivery.attachment_{slot}",
+                        (
+                            _claim_binding_from_claims(selected)
+                            if selected
+                            else ContentBindingV1(evidence_ids=tuple(sorted(all_evidence)))
+                        ),
+                        SummaryOptionsV1(max_claims=1),
+                    )
+                )
+        elif temporary_attachment_semantic_profile:
             if conclusion_claims:
                 sections.append(
                     _section(
@@ -173,10 +240,15 @@ class DeterministicDeliveryPlannerV1:
                         SummaryOptionsV1(max_claims=1),
                     )
                 )
-            # The current Analysis contract has a single overview/conclusion
-            # interpretation, not a separate document-description Claim. Do not
-            # manufacture a file overview or promote a hash-sorted fact into a
-            # conclusion merely to fill the requested report headings.
+                if attachment_summary_parts(conclusion_claims[0].text)[1]:
+                    sections.append(
+                        _section(
+                            "summary",
+                            "delivery.attachment_overview",
+                            _claim_binding_from_claims(conclusion_claims),
+                            SummaryOptionsV1(max_claims=1),
+                        )
+                    )
         elif (
             not temporary_attachment_exact_excerpt_profile
             and summary_binding.claim_ids
@@ -192,7 +264,33 @@ class DeterministicDeliveryPlannerV1:
             )
 
         comparison_views = tuple(item for item in views if item.kind == "comparison_matrix")
-        if finding_claims and (
+        if record_views and temporary_attachment_semantic_profile:
+            for claim in finding_claims:
+                if (record_view := record_views.get(claim.claim_id)) is not None:
+                    sections.append(
+                        _section(
+                            "data_table",
+                            record_view.title_key,
+                            _view_binding(record_view).model_copy(
+                                update={"claim_ids": (claim.claim_id,)}
+                            ),
+                            DataTableOptionsV1(
+                                max_inline_rows=request.delivery_request.max_inline_rows
+                            ),
+                            suffix=claim.claim_id,
+                        )
+                    )
+                else:
+                    sections.append(
+                        _section(
+                            "key_findings",
+                            "delivery.attachment_core_findings",
+                            _claim_binding_from_claims((claim,)),
+                            KeyFindingsOptionsV1(max_items=1),
+                            suffix=claim.claim_id,
+                        )
+                    )
+        elif finding_claims and (
             not views
             or comparison_views
             or request.delivery_request.surface in {"artifact", "report_preview", "export"}
@@ -209,22 +307,61 @@ class DeterministicDeliveryPlannerV1:
                             else "delivery.key_findings"
                         )
                     ),
-                    _claim_binding_from_claims(finding_claims),
+                    _claim_binding_from_claims(
+                        finding_claims,
+                        preserve_order=temporary_attachment_semantic_profile,
+                    ),
                     KeyFindingsOptionsV1(max_items=findings_limit),
                 )
             )
 
-        if temporary_attachment_semantic_profile and action_claims:
+        if fixed_document and action_claims:
+            audiences = tuple(
+                dict.fromkeys(
+                    document_profiles[claim.claim_id].audience
+                    for claim in action_claims
+                    if document_profiles[claim.claim_id]
+                )
+            )
+            for audience in audiences:
+                selected = tuple(
+                    claim
+                    for claim in action_claims
+                    if document_profiles[claim.claim_id]
+                    and document_profiles[claim.claim_id].audience == audience
+                )
+                sections.append(
+                    _section(
+                        "key_findings",
+                        audience,
+                        _claim_binding_from_claims(selected, preserve_order=True),
+                        KeyFindingsOptionsV1(max_items=12),
+                        suffix=canonical_sha256(audience)[:16],
+                    )
+                )
+        elif temporary_attachment_semantic_profile and action_claims:
             sections.append(
                 _section(
                     "key_findings",
                     "delivery.attachment_actions",
-                    _claim_binding_from_claims(action_claims),
+                    _claim_binding_from_claims(action_claims, preserve_order=True),
                     KeyFindingsOptionsV1(max_items=action_limit),
                 )
             )
 
+        if fixed_document and not action_claims:
+            sections.append(
+                _section(
+                    "summary",
+                    "delivery.attachment_actions",
+                    ContentBindingV1(evidence_ids=tuple(sorted(all_evidence))),
+                    SummaryOptionsV1(max_claims=1),
+                )
+            )
+
         for view in views:
+            if temporary_attachment_semantic_profile and view in record_views.values():
+                continue
             binding = _view_binding(view)
             if view.kind in {"metric_set", "time_series"} and _has_metric_lineage(snapshot, view):
                 sections.append(
@@ -261,7 +398,13 @@ class DeterministicDeliveryPlannerV1:
             )
 
         presented_attachment_claims = (
-            _unique_claims((*conclusion_claims, *finding_claims, *action_claims))
+            _unique_claims(
+                (
+                    *(semantic_conclusion_candidates if fixed_document else conclusion_claims),
+                    *finding_claims,
+                    *action_claims,
+                )
+            )
             if temporary_attachment_semantic_profile
             else finding_claims
         )
@@ -400,7 +543,7 @@ def _is_temporary_attachment_profile(
 ) -> bool:
     return (
         bool(evidence_ids)
-        and not views
+        and (not views or all(attachment_record_from_view(view) is not None for view in views))
         and all(
             citation_by_evidence[evidence_id].source_type == "temporary_attachment"
             for evidence_id in evidence_ids
@@ -470,8 +613,14 @@ def _claim_binding(snapshot: VerifiedAnalysisSnapshotV2) -> ContentBindingV1:
     return _claim_binding_from_claims(snapshot.verified_claims)
 
 
-def _claim_binding_from_claims(claims: Iterable[VerifiedClaimV2]) -> ContentBindingV1:
-    claims = tuple(sorted(claims, key=lambda item: item.claim_id))
+def _claim_binding_from_claims(
+    claims: Iterable[VerifiedClaimV2],
+    *,
+    preserve_order: bool = False,
+) -> ContentBindingV1:
+    claims = (
+        tuple(claims) if preserve_order else tuple(sorted(claims, key=lambda item: item.claim_id))
+    )
     return ContentBindingV1(
         claim_ids=tuple(item.claim_id for item in claims),
         comparison_matrix_ids=tuple(

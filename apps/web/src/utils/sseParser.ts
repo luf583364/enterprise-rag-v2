@@ -9,6 +9,7 @@ const EVENT_TYPES = new Set<EventType>([
   "table",
   "citations",
   "answer_view",
+  "task_progress",
   "warning",
   "error",
   "done",
@@ -94,6 +95,8 @@ export class SseParser {
       validateResourceSelection(payload);
     } else if (payload.type === "answer_view") {
       validateAnswerView(payload);
+    } else if (payload.type === "task_progress") {
+      validateTaskProgress(payload);
     }
     this.enforceSequence(payload);
     return payload;
@@ -106,7 +109,7 @@ export class SseParser {
     if (!this.seenAny && event.type !== "start" && event.type !== "error") {
       throw new SseContractError("SSE invariant violated: start must be first");
     }
-    if (this.seenError && ["answer_delta", "answer_view"].includes(event.type)) {
+    if (this.seenError && ["answer_delta", "answer_view", "task_progress"].includes(event.type)) {
       throw new SseContractError(`SSE invariant violated: ${event.type} emitted after error`);
     }
     if (event.type === "answer_view" && this.seenAnswerView) {
@@ -123,6 +126,25 @@ export class SseParser {
     if (event.type === "answer_view") {
       this.seenAnswerView = true;
     }
+  }
+}
+
+function validateTaskProgress(event: Extract<ChatEvent, { type: "task_progress" }>): void {
+  const p = event.progress;
+  if (!p || p.schema_version !== "execution-task-progress.v2" ||
+      typeof p.request_id !== "string" || !p.request_id ||
+      !(p.agent_run_id === null || (typeof p.agent_run_id === "string" && p.agent_run_id)) ||
+      !Number.isInteger(p.sequence) || p.sequence < 1 ||
+      !Number.isInteger(p.plan_revision) || p.plan_revision < 0 ||
+      !["planning", "execution", "evidence", "analysis", "delivery"].includes(p.phase) ||
+      !["running", "completed", "limited", "refused", "failed", "cancelled"].includes(p.status) ||
+      !Array.isArray(p.nodes) || p.nodes.length > 128 ||
+      (p.nodes.length > 0 && (!p.agent_run_id || p.plan_revision < 1)) ||
+      p.nodes.some((n, i) => !n || !/^step-[0-9a-f]{16}$/.test(n.node_id) ||
+        n.ordinal !== i + 1 ||
+        !["pending", "running", "completed", "failed", "cancelled", "blocked"].includes(n.status)) ||
+      new Set(p.nodes.map((n) => n.node_id)).size !== p.nodes.length) {
+    throw new SseContractError("Invalid execution task progress");
   }
 }
 
@@ -216,7 +238,18 @@ function validateCitationItems(items: unknown[]): void {
   }
 }
 
-const V2_BLOCK_KINDS = new Set(["metric_grid", "data_table", "chart", "limitations", "citations"]);
+const V2_BLOCK_KINDS = new Set([
+  "summary",
+  "key_findings",
+  "metric_grid",
+  "data_table",
+  "chart",
+  "limitations",
+  "citations",
+  "artifact",
+  "actions",
+  "refusal",
+]);
 const DECIMAL_VALUE_TYPES = new Set(["decimal", "percentage", "currency"]);
 const TEXT_VALUE_TYPES = new Set(["string", "date", "datetime", "status"]);
 const DECIMAL_TEXT_PATTERN = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/;
@@ -249,6 +282,7 @@ function validateAnswerViewV2(
   ) {
     throw new SseContractError("Invalid AnswerViewModelV2");
   }
+  validateInlineReportSummary(view);
 
   for (const block of view.blocks) {
     if (block.kind === "metric_grid") {
@@ -268,6 +302,78 @@ function validateAnswerViewV2(
         }
       }
     }
+  }
+}
+
+function validateInlineReportSummary(
+  view: Extract<ChatEvent, { type: "answer_view" }>["view_model"],
+): void {
+  if (view.schema_version !== "answer-view-model.v2" || view.report_summary == null) return;
+  const summary = view.report_summary;
+  const ref = summary.snapshot_ref;
+  const metricIds = Array.isArray(summary.kpis)
+    ? summary.kpis.map((item) => item?.metric_id)
+    : [];
+  const limitationIds = Array.isArray(summary.limitations)
+    ? summary.limitations.map((item) => item?.limitation_id)
+    : [];
+  const artifact = view.artifacts.find((item) => item.artifact_id === ref?.artifact_id);
+  if (
+    summary.schema_version !== "report-inline-summary.v1" ||
+    !ref ||
+    ref.schema_version !== "versioned-artifact-ref.v1" ||
+    ref.artifact_schema_version !== "report-snapshot.v4" ||
+    !Number.isInteger(ref.revision) ||
+    ref.revision < 1 ||
+    typeof ref.artifact_hash !== "string" ||
+    !/^[0-9a-f]{64}$/.test(ref.artifact_hash) ||
+    !["sales_standard_v1", "logistics_standard_v1", "ad_hoc"].includes(
+      summary.report_family,
+    ) ||
+    typeof summary.period_label !== "string" ||
+    !summary.period_label ||
+    !["complete", "limited"].includes(summary.quality) ||
+    !Array.isArray(summary.kpis) ||
+    summary.kpis.length === 0 ||
+    summary.kpis.length > 32 ||
+    metricIds.length !== new Set(metricIds).size ||
+    summary.kpis.some(
+      (item) =>
+        !item ||
+        typeof item.metric_id !== "string" ||
+        !item.metric_id ||
+        typeof item.label !== "string" ||
+        !item.label ||
+        typeof item.display_value !== "string" ||
+        !item.display_value ||
+        !(item.raw_decimal_string == null || typeof item.raw_decimal_string === "string") ||
+        !(item.unit == null || typeof item.unit === "string") ||
+        !["ready", "limited"].includes(item.status),
+    ) ||
+    !Array.isArray(summary.limitations) ||
+    summary.limitations.length > 64 ||
+    limitationIds.length !== new Set(limitationIds).size ||
+    summary.limitations.some(
+      (item) =>
+        !item ||
+        item.schema_version !== "analysis-limitation.v1" ||
+        typeof item.limitation_id !== "string" ||
+        !item.limitation_id ||
+        typeof item.code !== "string" ||
+        !item.code ||
+        typeof item.message !== "string" ||
+        !item.message ||
+        !["info", "warning", "blocking"].includes(item.severity) ||
+        !Array.isArray(item.related_claim_ids) ||
+        !Array.isArray(item.related_data_view_ids) ||
+        !Array.isArray(item.evidence_ids),
+    ) ||
+    !artifact ||
+    artifact.version !== ref.artifact_schema_version ||
+    artifact.snapshot_ref.revision !== ref.revision ||
+    artifact.snapshot_ref.artifact_hash !== ref.artifact_hash
+  ) {
+    throw new SseContractError("Invalid inline report summary");
   }
 }
 

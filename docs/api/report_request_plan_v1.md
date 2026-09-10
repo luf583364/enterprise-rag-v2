@@ -1,0 +1,92 @@
+# ReportRequestPlan v1
+
+状态：已定义 Query Routing 相邻 sidecar 合同；尚未接入 RoutePlan、ScopeGrant、Execution 或流量路径。
+
+## 目的
+
+`ReportRequestPlanV1` 是一个由服务端确定性生成的报表请求 sidecar。它把一个报表请求紧密绑定到精确的 `QueryEnvelope`、`RoutePlan` revision 和唯一 `delivery.report_request` Goal，同时只表达后续层需要的最小报表请求语义。
+
+它不是第二份 RoutePlan，也不是执行计划。它不能决定 disposition、复制 Goal DAG 或 ScopeGrant，也不能携带 capability、Tool、指标、SQL、模板、比较 DAG 或执行节点。
+
+权威关系是：
+
+```text
+QueryEnvelope
+  -> RoutePlan + matching ReportRequestPlanV1
+  -> verified ScopeGrant
+  -> Execution compilation
+```
+
+## 顶层合同
+
+```text
+ReportRequestPlanV1
+  schema_version = report-request-plan.v1
+  report_request_plan_id
+  revision
+  request_id
+  trace_id
+  query_envelope_ref -> VersionedArtifactRefV1
+  route_plan_ref -> VersionedArtifactRefV1
+  report_goal_id
+  request = StandardReportRequestV1 | AdHocReportRequestV1
+```
+
+`query_envelope_ref` 必须指向 `query-envelope.v1` 或 additive `query-envelope.v2`，其 `artifact_id` 必须等于 `request_id`，revision 必须为 `1`。`route_plan_ref` 必须指向 `route-plan.v1` 或 additive `route-plan.v2`，并携带精确的 RoutePlan ID、revision 和 canonical hash。
+
+`report_goal_id` 必须解析到该 RoutePlan 中唯一的 `delivery.report_request` Goal。sidecar 不复制 Goal 内容；构建器和消费者必须通过绑定的 RoutePlan hash 核验 Goal。
+
+`request_id` 与 `trace_id` 分别冻结，不由 sidecar 推断。当前 QueryEnvelope V1/V2 compatibility 规则要求二者相等，因此 sidecar 同样 fail closed；未来若上游显式发布新的身份合同，sidecar 也必须显式版本化，不能静默放宽。
+
+## 标准报表判别支路
+
+```text
+StandardReportRequestV1
+  kind = standard
+  report_family_id = sales_standard_v1 | logistics_standard_v1
+  main_period
+    schema_version = reporting-period-request.v1
+    period_type = day | week | month
+    period_start / period_end
+  period_mode = completed | current_to_date | exact
+  timezone
+  locale
+  report_profile_ref -> report-profile.v1
+```
+
+`main_period` 只表达主统计窗口，不包含比较或趋势窗口。日报必须为一个日历日；周报从周一开始且不得跨出该自然周；月报从月初开始且不得跨月。`completed` 和 `exact` 必须覆盖完整自然周期；`current_to_date` 可以在自然周期结束前截止。
+
+`report_profile_ref` 是代码权威、带 revision 和 SHA-256 hash 的 `VersionedArtifactRefV1`。自然语言不能选择指标公式、状态桶、物理来源或模板。
+
+## 临时报表判别支路
+
+```text
+AdHocReportRequestV1
+  kind = ad_hoc
+  authorized_analysis_output_ref
+    -> analysis-output-envelope.v2
+```
+
+临时报表只接受一个精确的 AnalysisOutput artifact ref。字段名中的 `authorized` 不创建授权：该 ref 必须已经由同一请求的 additive ScopeGrant 合同批准，并在进入 Delivery 前解析和验证其完整 Analysis、VerifiedAnalysisSnapshot、Citation、Directive、Request 与 Scope 闭包。
+
+因此 ad-hoc sidecar 的 `query_envelope_ref` 与 `route_plan_ref` 必须分别是 additive V2；V1 引用没有历史 AnalysisOutput 授权位，必须拒绝。
+
+sidecar 不携带 ScopeGrant 副本，也不能把客户端提交或猜测的 artifact ID 提升为授权引用。
+
+## 完整性与哈希
+
+所有 artifact ref 都复用 `VersionedArtifactRefV1`，包含 artifact ID、artifact schema version、revision 和 SHA-256 hash。`ReportRequestPlanV1.plan_hash` 是完整 sidecar 的 canonical SHA-256；`to_ref()` 产生只指向该精确 revision 的 `ReportRequestPlanRefV1`。
+
+未知字段在顶层及两个判别支路中均被拒绝。缺少 `kind`、混合 standard/ad-hoc 字段、未知判别值、错误 artifact schema 或不完整字段都会 fail closed。
+
+## 层级边界
+
+- Query Routing 生成并绑定 sidecar，但不生成执行节点。
+- Execution 只能同时消费已验证 RoutePlan、matching sidecar 和 verified ScopeGrant；sidecar 不能单独执行。
+- comparison/trend 窗口由 Execution 按受治理 report profile 编译，不能写入 sidecar。
+- Evidence、Analysis 和 Delivery 不得用 sidecar 扩大授权或重新解释原始自然语言。
+- 报告模板由 Delivery 的服务端 registry 选择，不能由 sidecar 或客户端指定。
+
+## 回滚
+
+该合同本身不改变运行时行为。关闭后续统一受治理报表 Feature Flag 时停止生成新的 sidecar；现有固定销售月报 V3 和旧 `/api/reports/generate` compatibility 路径保持各自现状。已持久化的 sidecar 只能作为不可变审计 artifact 读取，不能触发执行。

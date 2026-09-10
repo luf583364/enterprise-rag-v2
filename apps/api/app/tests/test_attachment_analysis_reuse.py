@@ -1,0 +1,246 @@
+"""Focused reuse identity, durability, refresh and isolation checks."""
+
+import asyncio
+from types import SimpleNamespace
+
+import pytest
+from fastapi import HTTPException
+
+from app.application.attachment_analysis_reuse import attachment_reuse_key, reusable_attachment_view
+from app.application.legacy_chat_ingress_adapter import LegacyChatIngressAdapter
+from app.core.config import FeatureFlags, Settings
+from app.domain.context.chat_attachment import ChatAttachmentNotFound
+from app.domain.observability.sink import NullSink
+from app.domain.query_routing.query_envelope import RequestedResources
+from app.schemas.chat import ChatRequest
+from app.schemas.events import AnswerDeltaEvent, AnswerViewEvent, DoneEvent, StartEvent
+from app.tests.test_attachment_document_template import document_result
+from app.tests.test_query_envelope_contract import _envelope
+from app.tests.test_server_memory_primary import _service, _principal
+
+
+class Attachments:
+    manifest = "source-version-1"
+    missing = False
+
+    def read_owned_analysis_manifest(self, ref, *, actor_id, session_id):
+        if self.missing:
+            raise ChatAttachmentNotFound(ref)
+        return SimpleNamespace(file_name="document.txt"), self.manifest
+
+
+def envelope():
+    original = _envelope(
+        requested_resources=RequestedResources(
+            attachment_refs=("att_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",)
+        )
+    )
+    return original.model_copy(
+        update={
+            "actor_context": original.actor_context.model_copy(update={"actor_id": "actor-a"}),
+            "conversation_context": original.conversation_context.model_copy(
+                update={"conversation_session_id": "session-1", "message_store_revision": 0}
+            ),
+        }
+    )
+
+
+@pytest.mark.parametrize(
+    "field,change",
+    [
+        ("actor_context", {"actor_id": "actor-b"}),
+        ("actor_context", {"authorization_revision": 2}),
+        ("conversation_context", {"conversation_session_id": "session-2"}),
+        ("query_input", {"raw_query": "another question"}),
+        ("runtime_snapshot", {"configuration_version": "new-model"}),
+        ("runtime_snapshot", {"data_profile_version": "other-profile"}),
+    ],
+)
+def test_scope_and_input_changes_never_share_results(field, change):
+    original = envelope()
+    changed = original.model_copy(
+        update={field: getattr(original, field).model_copy(update=change)}
+    )
+    assert attachment_reuse_key(original, Attachments()) != attachment_reuse_key(
+        changed, Attachments()
+    )
+
+
+def test_manifest_template_version_change_and_deleted_attachment_invalidate(monkeypatch):
+    import app.application.attachment_analysis_reuse as reuse
+
+    store = Attachments()
+    key = attachment_reuse_key(envelope(), store)
+    store.manifest = "updated-parser-or-content"
+    assert attachment_reuse_key(envelope(), store) != key
+    store.manifest = "source-version-1"
+    monkeypatch.setattr(reuse, "ATTACHMENT_TEMPLATE_VERSION", "attachment-document.v3")
+    assert attachment_reuse_key(envelope(), store) != key
+    store.missing = True
+    with pytest.raises(ChatAttachmentNotFound):
+        attachment_reuse_key(envelope(), store)
+
+
+def test_request_id_clock_and_transcript_revision_do_not_change_analysis_identity():
+    first = envelope()
+    second = first.model_copy(
+        update={
+            "request_context": first.request_context.model_copy(update={"request_id": "repeat"}),
+            "conversation_context": first.conversation_context.model_copy(
+                update={"message_store_revision": 10}
+            ),
+        }
+    )
+    assert attachment_reuse_key(first, Attachments()) == attachment_reuse_key(second, Attachments())
+
+
+def test_api_reuses_after_restart_refreshes_on_demand_and_rechecks_ownership(tmp_path, monkeypatch):
+    import app.api.chat as api
+
+    service = _service(tmp_path)
+    service.create_session(session_type="dialogue", title="test", session_id="session-1")
+    _, view, _ = document_result()
+    scope = envelope()
+    flags = FeatureFlags(
+        _env_file=None,
+        query_envelope_v1=True,
+        server_session_memory=True,
+        shared_context_tool=True,
+        conversation_memory_actions=True,
+        chat_attachment_full_text_analysis_v1=True,
+        attachment_document_template_v1=True,
+        attachment_analysis_reuse_v1=True,
+        unified_chat_ingress_v1=True,
+    )
+    settings = Settings(_env_file=None, flags=flags, server_session_memory_mode="primary")
+    monkeypatch.setattr(Settings, "flags", property(lambda _: flags))
+    store = Attachments()
+    container = SimpleNamespace(
+        session_message_store=service._store,
+        legacy_chat_ingress_adapter=LegacyChatIngressAdapter(),
+        runtime_snapshot_provider=SimpleNamespace(freeze=lambda _: scope.runtime_snapshot),
+        query_envelope_service=SimpleNamespace(build=lambda *a, **kw: scope),
+        chat_attachment_store=store,
+        observability_sink=NullSink(),
+        release_id="test",
+        answer_service=None,
+        db_service=None,
+        generator=None,
+    )
+    monkeypatch.setattr(
+        api,
+        "get_identity_service",
+        lambda _: SimpleNamespace(
+            authorization=SimpleNamespace(
+                resolve=lambda _: SimpleNamespace(authorization_revision=0)
+            )
+        ),
+    )
+    calls = []
+
+    async def generated(request, **kwargs):
+        calls.append(request)
+        yield StartEvent(
+            request_id=view.request_id, session_id="session-1", timestamp="2026-09-10T00:00:00Z"
+        )
+        yield AnswerDeltaEvent(content="verified answer")
+        yield AnswerViewEvent(view_model=view)
+        yield DoneEvent(request_id=view.request_id, latency_ms=1)
+
+    monkeypatch.setattr(api, "run_chat_stream", generated)
+
+    async def submit(*, refresh=False, correlation=None, revision=None):
+        request = ChatRequest(
+            message="analyze attachment",
+            session_id="session-1",
+            attachment_refs=["att_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"],
+            stream=False,
+            client_correlation_id=correlation or f"turn-{len(calls)}",
+            expected_session_revision=service.current_revision("session-1")
+            if revision is None
+            else revision,
+            attachment_analysis_refresh=refresh,
+        )
+        return await api.chat(
+            request,
+            role="analyst",
+            container=container,
+            settings=settings,
+            principal=_principal("actor-a"),
+        )
+
+    asyncio.run(submit())
+    assert len(calls) == 1
+    key = attachment_reuse_key(scope, store)
+    assert service.find_attachment_analysis("session-1", key) is not None
+    from app.api.sessions import _to_message_dto
+
+    saved = service.find_attachment_analysis("session-1", key)
+    public = _to_message_dto(saved).model_dump(mode="json")
+    assert "attachment_analysis_reuse_key" not in public["structured_result"]
+    assert public["structured_result"]["attachment_analysis_request"]["attachment_refs"] == [
+        "att_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    ]
+    from app.application.session_message_service import SessionMessageService
+    from app.domain.context.session_store import SessionNotFound
+
+    foreign = SessionMessageService(service._store, owned_mode=True, actor_id="actor-b")
+    with pytest.raises(SessionNotFound):
+        foreign.find_attachment_analysis("session-1", key)
+    container.session_message_store = _service(tmp_path)._store  # reopen actual SQLite
+    result = asyncio.run(submit())
+    assert result.answer == "verified answer" and len(calls) == 1
+    assert service.current_revision("session-1") == 2  # no duplicate message pair
+    asyncio.run(submit(refresh=True))
+    assert len(calls) == 2 and service.current_revision("session-1") == 4
+    asyncio.run(submit(refresh=True, correlation="turn-1", revision=2))
+    assert len(calls) == 2 and service.current_revision("session-1") == 4
+    store.missing = True
+    with pytest.raises(HTTPException) as error:
+        asyncio.run(submit())
+    assert error.value.status_code == 404 and len(calls) == 2
+    store.missing = False
+    flags.attachment_analysis_reuse_v1 = False
+    asyncio.run(submit())
+    assert len(calls) == 3
+
+
+def test_cache_rejects_transient_failure_and_tampered_view():
+    from app.domain.agent_run.answer_view_model import AnswerViewModelV1
+
+    _, view, _ = document_result()
+    assert reusable_attachment_view(view.model_dump()) is not None
+    assert reusable_attachment_view(view.model_dump(), ["other-attachment"]) is None
+    tampered = view.model_dump()
+    tampered["blocks"][0]["body"] = "tampered"
+    assert reusable_attachment_view(tampered) is None
+    failed = AnswerViewModelV1.create(
+        **{**view.model_dump(exclude={"schema_version", "content_hash"}), "status": "failed"}
+    )
+    assert reusable_attachment_view(failed.model_dump()) is None
+    _, partial, _ = document_result(reject_step="建议建立材料核验台账。")
+    values = partial.model_dump(exclude={"schema_version", "content_hash"})
+    for block in values["blocks"]:
+        if block["kind"] == "limitations":
+            block["items"][0]["code"] = "ANALYSIS_SEMANTIC_VERIFICATION_INCOMPLETE"
+    transient = AnswerViewModelV1.create(**values)
+    assert reusable_attachment_view(transient.model_dump()) is None
+
+
+def test_reuse_flag_default_and_mirrors(monkeypatch):
+    from pathlib import Path
+    import yaml
+
+    flag = "FF_V2_ATTACHMENT_ANALYSIS_REUSE_V1"
+    monkeypatch.delenv(flag, raising=False)
+    assert not FeatureFlags(_env_file=None).attachment_analysis_reuse_v1
+    root = Path(__file__).resolve().parents[4]
+    for path, value in [(".env", "true"), (".env.example", "false")]:
+        assert f"{flag}={value}" in (root / path).read_text(encoding="utf8")
+    for profile, value in [("local", True), ("example", False)]:
+        assert (
+            yaml.safe_load(
+                (root / f"apps/api/config/application.{profile}.yaml").read_text(encoding="utf8")
+            )["feature_flags"]["attachment_analysis_reuse_v1"]
+            is value
+        )

@@ -38,8 +38,17 @@ const props = withDefaults(
 );
 const emit = defineEmits<{ action: [action: DeliveryActionV1] }>();
 
-const orderedBlocks = computed(() =>
-  [...(props.viewModel?.blocks ?? [])].sort((left, right) => left.order - right.order),
+const orderedBlocks = computed(() => {
+  const blocks = [...(props.viewModel?.blocks ?? [])].sort((left, right) => left.order - right.order);
+  return isAttachmentDocument.value
+    ? [...blocks.filter((block) => block.kind !== "limitations" && block.kind !== "refusal"),
+      ...blocks.filter((block) => block.kind === "limitations" || block.kind === "refusal")]
+    : blocks;
+});
+const inlineReportSummary = computed(() =>
+  props.viewModel?.schema_version === "answer-view-model.v2"
+    ? (props.viewModel.report_summary ?? null)
+    : null,
 );
 const isAttachmentDocument = computed(
   () =>
@@ -48,7 +57,7 @@ const isAttachmentDocument = computed(
     props.viewModel.citations.every((citation) => citation.source_type === "temporary_attachment"),
 );
 const showStatus = computed(
-  () => !isAttachmentDocument.value || props.viewModel?.status !== "ready",
+  () => !isAttachmentDocument.value,
 );
 const statusLabel = computed(() => {
   if (props.viewModel?.status === "partial") return "部分交付";
@@ -77,11 +86,24 @@ function renderableBlockKind(block: AnswerBlockV1 | AnswerBlockV2): unknown {
   return kind;
 }
 
-function documentBlockProps(block: AnswerBlockV1 | AnswerBlockV2): { documentMode?: true } {
-  return isAttachmentDocument.value &&
-    ["summary", "key_findings", "limitations", "refusal", "citations"].includes(block.kind)
-    ? { documentMode: true }
-    : {};
+function documentBlockProps(block: AnswerBlockV1 | AnswerBlockV2) {
+  if (!isAttachmentDocument.value) return {};
+  const prior = orderedBlocks.value.slice(0, orderedBlocks.value.findIndex((item) => item.block_id === block.block_id));
+  const findingCount = prior.reduce((count, item) => {
+    if (item.kind === "data_table" && item.binding.claim_ids.length) return count + 1;
+    if (item.kind === "key_findings" && item.items.every((finding) => finding.statement_kind !== "recommendation")) return count + item.items.length;
+    return count;
+  }, 0);
+  if (block.kind === "data_table" && block.binding.claim_ids.length) {
+    return { documentMode: true, findingStart: findingCount + 1 };
+  }
+  if (block.kind === "key_findings") {
+    const isCore = block.items.every((item) => item.statement_kind !== "recommendation");
+    const actionGroup = !isCore && block.label !== "行动建议" && block.items.every((item) => item.statement_kind === "recommendation");
+    const actionsStarted = prior.some((item) => item.kind === "key_findings" && item.items.every((finding) => finding.statement_kind === "recommendation"));
+    return { documentMode: true, actionGroup, findingStart: isCore ? findingCount + 1 : 1, continuation: isCore ? findingCount > 0 : actionGroup && actionsStarted };
+  }
+  return ["summary", "limitations", "refusal", "citations"].includes(block.kind) ? { documentMode: true } : {};
 }
 
 async function handleAction(action: DeliveryActionV1): Promise<void> {
@@ -182,25 +204,55 @@ async function waitForArtifact(
     </div>
 
     <template v-else>
-      <header v-if="showStatus || dataAsOf" class="view-meta">
+      <header v-if="showStatus || (dataAsOf && !isAttachmentDocument)" class="view-meta">
         <div>
           <span v-if="showStatus" :class="`status-${viewModel.status}`">{{ statusLabel }}</span>
           <p v-if="dataAsOf">数据截止：{{ dataAsOf }}</p>
         </div>
       </header>
 
-      <aside v-if="viewModel.status === 'partial'" class="delivery-notice is-partial" role="status">
+      <aside v-if="viewModel.status === 'partial' && !isAttachmentDocument" class="delivery-notice is-partial" role="status">
         <ShieldAlert :size="17" />
-        当前结果只覆盖已验证证据，未覆盖部分已在“证据限制”中列出。
+        当前结果只覆盖已验证证据，未覆盖部分已在“限制说明”中列出。
       </aside>
       <aside
-        v-else-if="viewModel.status === 'failed'"
+        v-else-if="viewModel.status === 'failed' && !isAttachmentDocument"
         class="delivery-notice is-failed"
         role="alert"
       >
         <AlertCircle :size="17" />
         当前结果暂时无法展示，请稍后重试或联系管理员。
       </aside>
+
+      <section
+        v-if="inlineReportSummary"
+        class="report-inline-summary"
+        aria-label="报表核心指标"
+      >
+        <header>
+          <strong>{{ inlineReportSummary.period_label }}</strong>
+          <span :class="{ 'is-limited': inlineReportSummary.quality === 'limited' }">
+            {{ inlineReportSummary.quality === "complete" ? "数据完整" : "数据受限" }}
+          </span>
+        </header>
+        <div class="report-kpi-grid">
+          <article v-for="kpi in inlineReportSummary.kpis" :key="kpi.metric_id">
+            <span>{{ kpi.label }}</span>
+            <p>
+              <strong>{{ kpi.display_value }}</strong>
+              <small v-if="kpi.unit">{{ kpi.unit }}</small>
+            </p>
+            <small v-if="kpi.comparison_value || kpi.comparison_rate" class="comparison">
+              {{ kpi.comparison_value }}{{ kpi.comparison_rate ? ` (${kpi.comparison_rate})` : "" }}
+            </small>
+          </article>
+        </div>
+        <ul v-if="inlineReportSummary.limitations.length" class="report-limitations">
+          <li v-for="item in inlineReportSummary.limitations" :key="item.limitation_id">
+            {{ item.message }}
+          </li>
+        </ul>
+      </section>
 
       <div class="block-stack">
         <component
@@ -214,6 +266,11 @@ async function waitForArtifact(
           @action="handleAction($event)"
         />
       </div>
+      <footer v-if="isAttachmentDocument && (viewModel.status !== 'ready' || dataAsOf)" class="document-status" :role="viewModel.status === 'failed' ? 'alert' : 'status'">
+        <span v-if="viewModel.status !== 'ready'" :class="`status-${viewModel.status}`">{{ statusLabel }}</span>
+        <span v-if="viewModel.status === 'partial'">本次仅展示已核验内容。</span>
+        <span v-if="dataAsOf">数据截止：{{ dataAsOf }}</span>
+      </footer>
       <p v-if="actionStatus" class="report-action-status" role="status">{{ actionStatus }}</p>
     </template>
   </section>
@@ -298,6 +355,88 @@ async function waitForArtifact(
 .delivery-notice.is-failed {
   border-color: color-mix(in srgb, var(--c-danger) 24%, transparent);
   background: var(--c-danger-soft);
+}
+
+.document-status {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 14px;
+  color: var(--c-text-muted);
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.document-status .status-partial {
+  color: var(--c-warning);
+}
+.document-status .status-failed,
+.document-status .status-refused {
+  color: var(--c-danger);
+}
+
+.report-inline-summary {
+  display: grid;
+  gap: 12px;
+  margin-bottom: 16px;
+  border: 1px solid var(--c-border);
+  border-radius: var(--r-lg);
+  background: var(--panel-bg-soft);
+  padding: 16px;
+}
+
+.report-inline-summary > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.report-inline-summary > header > span {
+  color: var(--c-success);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.report-inline-summary > header > span.is-limited {
+  color: var(--c-warning);
+}
+
+.report-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 10px;
+}
+
+.report-kpi-grid article {
+  min-width: 0;
+  border-left: 3px solid var(--c-brand);
+  padding: 8px 10px;
+}
+
+.report-kpi-grid article > span,
+.report-kpi-grid .comparison {
+  color: var(--c-text-muted);
+  font-size: 12px;
+}
+
+.report-kpi-grid p {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  margin: 4px 0 0;
+}
+
+.report-kpi-grid p strong {
+  overflow-wrap: anywhere;
+  font-size: 22px;
+}
+
+.report-limitations {
+  margin: 0;
+  padding-left: 20px;
+  color: var(--c-warning);
+  font-size: 12px;
 }
 
 .block-stack {

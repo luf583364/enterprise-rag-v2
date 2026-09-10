@@ -6,7 +6,12 @@ from collections.abc import Mapping, Sequence
 from typing import Any
 
 from app.domain.query_routing.goal_registry import GoalDefinition, GoalRegistry
-from app.domain.query_routing.route_plan import GoalSpec, RoutePlan
+from app.domain.query_routing.route_plan import (
+    ROUTE_PLAN_V2_SCHEMA_VERSION,
+    GoalSpec,
+    RoutePlan,
+    RoutePlanV2,
+)
 
 _FORBIDDEN_EXECUTION_FIELDS = frozenset(
     {
@@ -67,7 +72,12 @@ class RoutePlanValidator:
 
         # Re-validate even existing instances. model_copy/model_construct are useful
         # internally but must not bypass the routing boundary.
-        plan = RoutePlan.model_validate(raw_payload)
+        plan_type = (
+            RoutePlanV2
+            if raw_payload.get("schema_version") == ROUTE_PLAN_V2_SCHEMA_VERSION
+            else RoutePlan
+        )
+        plan = plan_type.model_validate(raw_payload)
         self._validate_registry_version(plan)
         self._validate_ordinals_and_dependency_order(plan)
         self._validate_goals(plan)

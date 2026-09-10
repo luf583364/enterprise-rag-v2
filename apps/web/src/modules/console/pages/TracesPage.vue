@@ -1,16 +1,17 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from "vue";
-import type { AuditRecord, QueryLogRecord } from "@/types/observability";
+import type { AuditRecord, QueryActor, QueryLogRecord } from "@/types/observability";
 
 import {
   getOperationReview,
   getOperationSnapshot,
   getQueryDetail,
+  getQueryActors,
   getTraceQueries,
   isConsoleApiError,
 } from "@/modules/console/api";
 import type { OperationReviewV1 } from "@shared/operation-review";
-import type { OperationSnapshotDto, PageState } from "@/modules/console/api/types";
+import type { OperationSnapshotDto, PageState, QueryDetail } from "@/modules/console/api/types";
 import ConsolePageHeader from "@/modules/console/components/ConsolePageHeader.vue";
 import ConsoleRefreshButton from "@/modules/console/components/ConsoleRefreshButton.vue";
 import MetricCard from "@/modules/console/components/MetricCard.vue";
@@ -38,12 +39,17 @@ const pageState = ref<PageState>("loading");
 const errorMessage = ref("");
 const search = ref("");
 const routeFilter = ref("all");
+const actorFilter = ref("");
+const actors = ref<QueryActor[]>([]);
+const actorsMessage = ref("");
+let loadVersion = 0;
 const selectedRequestId = ref<string | null>(null);
 const activeView = ref<"diagnostics" | "comparison" | "quality">("diagnostics");
 // P2-1: detail endpoint join — the audit rows sharing this request_id.
 // Client-side aggregates above stay as-is; this is additive real evidence.
 const relatedAudit = ref<AuditRecord[]>([]);
 const detailLoading = ref(false);
+const conversation = ref<QueryDetail["conversation"]>(null);
 const operationSnapshot = ref<OperationSnapshotDto | null>(null);
 const snapshotState = ref<"idle" | "loading" | "ready" | "legacy" | "permission-denied">(
   "idle",
@@ -68,7 +74,9 @@ const filteredRecords = computed(() => {
     if (!keyword) {
       return true;
     }
-    return [record.request_id, record.route, record.query_type, record.answer_preview]
+    return [record.request_id, record.route, record.query_type, record.answer_preview,
+      record.standalone_query, record.actor_id, record.actor_username,
+      record.actor_display_name, record.actor_department]
       .join(" ")
       .toLowerCase()
       .includes(keyword);
@@ -76,9 +84,20 @@ const filteredRecords = computed(() => {
 });
 
 const routes = computed(() => Array.from(new Set(records.value.map((record) => record.route))).sort());
+const runtimeRecords = computed(() => records.value.filter((record) => record.record_source !== "session_history"));
+
+function actorLabel(record: Pick<QueryLogRecord, "actor_id" | "actor_username" | "actor_display_name" | "actor_department">): string {
+  const name = record.actor_display_name || record.actor_username || record.actor_id || "历史记录未记录账号";
+  const username = record.actor_username && record.actor_username !== name ? `（${record.actor_username}）` : "";
+  return `${name}${username}${record.actor_department ? ` · ${record.actor_department}` : ""}`;
+}
+
+function latencyLabel(record: QueryLogRecord): string {
+  return record.record_source === "session_history" ? "历史补录 · 耗时未知" : `${record.latency_ms} ms`;
+}
 
 const p95Latency = computed(() => {
-  const sorted = records.value.map((record) => record.latency_ms).filter(Number.isFinite).sort((a, b) => a - b);
+  const sorted = runtimeRecords.value.map((record) => record.latency_ms).filter(Number.isFinite).sort((a, b) => a - b);
   if (!sorted.length) {
     return "-";
   }
@@ -86,19 +105,19 @@ const p95Latency = computed(() => {
   return `${sorted[index]} ms`;
 });
 
-const refusedCount = computed(() => records.value.filter((record) => record.refused).length);
+const refusedCount = computed(() => runtimeRecords.value.filter((record) => record.refused).length);
 
 const noHitCount = computed(
   () =>
-    records.value.filter(
+    runtimeRecords.value.filter(
       (record) => record.table_fact_hits + record.vector_hits + record.rerank_hits === 0,
     ).length,
 );
 
 const anomalyRecords = computed(() => {
-  const latencies = records.value.map((record) => record.latency_ms).filter(Number.isFinite).sort((a, b) => a - b);
+  const latencies = runtimeRecords.value.map((record) => record.latency_ms).filter(Number.isFinite).sort((a, b) => a - b);
   const p75 = latencies.length ? latencies[Math.min(latencies.length - 1, Math.ceil(latencies.length * 0.75) - 1)] : 0;
-  return records.value
+  return filteredRecords.value.filter((record) => record.record_source !== "session_history")
     .filter(
       (record) =>
         record.refused ||
@@ -112,6 +131,9 @@ const selectedSeverity = computed(() => {
   if (!record) {
     return { tone: "neutral" as const, label: "未选择", reason: "选择请求后查看诊断。" };
   }
+  if (record.record_source === "session_history") {
+    return { tone: "neutral" as const, label: "历史补录", reason: "来自已保存会话；未保存的耗时与检索指标不可追溯。" };
+  }
   if (record.refused) {
     return { tone: "warning" as const, label: "需要复核", reason: "该请求进入 refused / clarify 路径。" };
   }
@@ -123,7 +145,7 @@ const selectedSeverity = computed(() => {
 
 const spanSteps = computed<SpanStep[]>(() => {
   const record = selectedRecord.value;
-  if (!record) {
+  if (!record || record.record_source === "session_history") {
     return [];
   }
   const routeMs = Math.max(4, Math.round(record.latency_ms * 0.08));
@@ -150,7 +172,7 @@ const spanSteps = computed<SpanStep[]>(() => {
 
 const evidenceRows = computed<EvidenceRow[]>(() => {
   const record = selectedRecord.value;
-  if (!record) {
+  if (!record || record.record_source === "session_history") {
     return [];
   }
   return [
@@ -179,16 +201,38 @@ onMounted(() => {
 });
 
 async function loadPage(): Promise<void> {
+  const version = ++loadVersion;
   pageState.value = "loading";
   errorMessage.value = "";
   try {
-    records.value = (await getTraceQueries(200)).sort((left, right) => right.ts.localeCompare(left.ts));
+    const [queries, actorResult] = await Promise.allSettled([
+      getTraceQueries(200, actorFilter.value || undefined),
+      getQueryActors(),
+    ]);
+    if (version !== loadVersion) return;
+    if (queries.status === "rejected") throw queries.reason;
+    records.value = queries.value.sort((left, right) => right.ts.localeCompare(left.ts));
+    actorsMessage.value = actorResult.status === "rejected" ? "账号列表暂不可用，仅列出已加载记录中的账号。" : "";
+    if (actorResult.status === "fulfilled") actors.value = actorResult.value;
+    else {
+      const available = new Map(actors.value.map((actor) => [actor.actor_id, actor]));
+      for (const record of records.value) {
+        if (record.actor_id) available.set(record.actor_id, {
+          actor_id: record.actor_id,
+          actor_username: record.actor_username ?? null,
+          actor_display_name: record.actor_display_name ?? null,
+          actor_department: record.actor_department ?? null,
+        });
+      }
+      actors.value = [...available.values()];
+    }
     selectedRequestId.value = records.value[0]?.request_id ?? null;
     pageState.value = records.value.length ? "ready" : "empty";
     if (selectedRequestId.value) {
       void loadDetail(selectedRequestId.value);
     }
   } catch (error) {
+    if (version !== loadVersion) return;
     pageState.value = isConsoleApiError(error) && error.kind === "permission-denied" ? "permission-denied" : "error";
     errorMessage.value = error instanceof Error ? error.message : "加载 Trace 失败。";
   }
@@ -201,6 +245,8 @@ function selectRecord(record: QueryLogRecord): void {
 
 async function loadDetail(requestId: string): Promise<void> {
   detailLoading.value = true;
+  conversation.value = null;
+  relatedAudit.value = [];
   operationSnapshot.value = null;
   snapshotState.value = "loading";
   snapshotMessage.value = "";
@@ -208,7 +254,10 @@ async function loadDetail(requestId: string): Promise<void> {
   void loadOperationReview(requestId);
   try {
     const detail = await getQueryDetail(requestId);
-    if (selectedRequestId.value === requestId) relatedAudit.value = detail.audit;
+    if (selectedRequestId.value === requestId) {
+      relatedAudit.value = detail.audit;
+      conversation.value = detail.conversation ?? null;
+    }
   } catch {
     if (selectedRequestId.value === requestId) relatedAudit.value = [];
   } finally {
@@ -289,7 +338,7 @@ function formatTime(value: string): string {
     <ConsolePageHeader
       crumb="工作台"
       title="线上 Trace 诊断"
-      subtitle="按请求追踪路由、检索、证据与模型回答摘要，优先定位异常请求和链路断点。"
+      subtitle="查看各账号的提问与回答记录，按账号筛选并追踪请求链路。"
     >
       <template #actions>
         <StatusBadge tone="info">Track A</StatusBadge>
@@ -310,6 +359,38 @@ function formatTime(value: string): string {
     </nav>
 
     <template v-if="activeView === 'diagnostics'">
+      <section class="filters panel">
+        <label>
+          搜索请求
+          <input v-model="search" type="search" placeholder="账号 / 部门 / 问题 / 回答 / 请求 ID">
+        </label>
+        <label>
+          提问账号
+          <AppSelect
+            v-model="actorFilter"
+            :options="[
+              { value: '', label: '全部账号' },
+              ...actors.map((actor) => ({ value: actor.actor_id, label: actorLabel(actor) })),
+            ]"
+            size="small"
+            aria-label="提问账号"
+            @update:model-value="loadPage"
+          />
+        </label>
+        <label>
+          Route
+          <AppSelect
+            v-model="routeFilter"
+            :options="[
+              { value: 'all', label: '全部' },
+              ...routes.map((route) => ({ value: route, label: route })),
+            ]"
+            size="small"
+            aria-label="Route"
+          />
+        </label>
+        <p v-if="actorsMessage" class="filter-note" role="status">{{ actorsMessage }}</p>
+      </section>
       <section v-if="pageState === 'loading'" class="state-panel">加载线上 Trace...</section>
       <section v-else-if="pageState === 'permission-denied'" class="state-panel">
         登录会话已失效，请重新登录。
@@ -332,7 +413,9 @@ function formatTime(value: string): string {
         <section class="diagnostic-hero panel">
           <div class="hero-main">
             <StatusBadge :tone="selectedSeverity.tone">{{ selectedSeverity.label }}</StatusBadge>
-            <h2>{{ selectedRecord?.answer_preview || "选择请求查看诊断摘要" }}</h2>
+            <h2>{{ selectedRecord?.standalone_query || selectedRecord?.answer_preview || "选择请求查看诊断摘要" }}</h2>
+            <p v-if="selectedRecord">提问账号：{{ actorLabel(selectedRecord) }}</p>
+            <p v-if="selectedRecord?.answer_preview">回答摘要：{{ selectedRecord.answer_preview }}</p>
             <p>{{ selectedSeverity.reason }}</p>
           </div>
           <div v-if="selectedRecord" class="hero-facts">
@@ -346,32 +429,26 @@ function formatTime(value: string): string {
             </div>
             <div>
               <span>Latency</span>
-              <strong>{{ selectedRecord.latency_ms }} ms</strong>
+              <strong>{{ latencyLabel(selectedRecord) }}</strong>
             </div>
             <div>
               <span>Hits</span>
-              <strong>T{{ selectedRecord.table_fact_hits }} / V{{ selectedRecord.vector_hits }} / R{{ selectedRecord.rerank_hits }}</strong>
+              <strong v-if="selectedRecord.record_source === 'session_history'">未记录</strong>
+              <strong v-else>T{{ selectedRecord.table_fact_hits }} / V{{ selectedRecord.vector_hits }} / R{{ selectedRecord.rerank_hits }}</strong>
             </div>
           </div>
         </section>
 
-        <section class="filters panel">
-          <label>
-            搜索请求
-            <input v-model="search" type="search" placeholder="request_id / route / answer preview">
-          </label>
-          <label>
-            Route
-            <AppSelect
-              v-model="routeFilter"
-              :options="[
-                { value: 'all', label: '全部' },
-                ...routes.map((route) => ({ value: route, label: route })),
-              ]"
-              size="small"
-              aria-label="Route"
-            />
-          </label>
+        <section v-if="selectedRecord" class="panel conversation-panel" aria-label="问答记录">
+          <h3>问答记录 · {{ actorLabel(selectedRecord) }}</h3>
+          <p v-if="detailLoading" role="status">正在加载完整问答...</p>
+          <template v-else>
+            <h4>问题</h4>
+            <p>{{ conversation?.question || selectedRecord.standalone_query || "未保存问题" }}</p>
+            <h4>{{ conversation ? "回答" : "回答摘要" }}</h4>
+            <p>{{ conversation?.answer || selectedRecord.answer_preview || "未保存回答" }}</p>
+            <small v-if="!conversation">此记录未关联可读取的完整会话，当前仅展示日志摘要。</small>
+          </template>
         </section>
 
         <div class="trace-workbench">
@@ -392,7 +469,8 @@ function formatTime(value: string): string {
                 @click="selectRecord(record)"
               >
                 <div>
-                  <strong>{{ record.answer_preview || record.request_id }}</strong>
+                  <strong>{{ record.standalone_query || record.answer_preview || record.request_id }}</strong>
+                  <span>{{ actorLabel(record) }}</span>
                   <span>{{ formatTime(record.ts) }} · {{ record.route }} · {{ record.query_type }}</span>
                 </div>
                 <b>{{ record.latency_ms }} ms</b>
@@ -451,7 +529,8 @@ function formatTime(value: string): string {
                 <thead>
                   <tr>
                     <th>Time</th>
-                    <th>Request</th>
+                    <th>提问账号</th>
+                    <th>问题 / Request</th>
                     <th>Route</th>
                     <th>Hits</th>
                     <th>Latency</th>
@@ -465,13 +544,19 @@ function formatTime(value: string): string {
                     @click="selectRecord(record)"
                   >
                     <td>{{ formatTime(record.ts) }}</td>
-                    <td class="mono">{{ record.request_id }}</td>
+                    <td>{{ actorLabel(record) }}</td>
+                    <td class="question-cell">
+                      <span>{{ record.standalone_query || "历史记录未保存问题" }}</span>
+                      <small class="mono" :title="record.request_id">{{ record.request_id }}</small>
+                    </td>
                     <td><span class="route-pill">{{ record.route }}</span></td>
-                    <td>T{{ record.table_fact_hits }} / V{{ record.vector_hits }} / R{{ record.rerank_hits }}</td>
-                    <td>{{ record.latency_ms }} ms</td>
+                    <td v-if="record.record_source === 'session_history'">未记录</td>
+                    <td v-else>T{{ record.table_fact_hits }} / V{{ record.vector_hits }} / R{{ record.rerank_hits }}</td>
+                    <td>{{ latencyLabel(record) }}</td>
                   </tr>
                 </tbody>
               </table>
+              <p v-if="!filteredRecords.length" class="filter-note">没有符合筛选条件的请求。</p>
             </div>
           </section>
 
@@ -484,6 +569,10 @@ function formatTime(value: string): string {
             </div>
 
             <dl v-if="selectedRecord" class="summary">
+              <div><dt>提问账号</dt><dd>{{ actorLabel(selectedRecord) }}</dd></div>
+              <div><dt>账号 ID</dt><dd>{{ selectedRecord.actor_id || "未记录" }}</dd></div>
+              <div><dt>问题</dt><dd>{{ selectedRecord.standalone_query || "未记录" }}</dd></div>
+              <div><dt>回答摘要</dt><dd>{{ selectedRecord.answer_preview || "未记录" }}</dd></div>
               <div>
                 <dt>reason_codes</dt>
                 <dd class="reason-codes">
@@ -729,7 +818,7 @@ function formatTime(value: string): string {
 
 .filters {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(180px, 220px);
+  grid-template-columns: minmax(0, 1fr) minmax(200px, 260px) minmax(160px, 200px);
   gap: 12px;
   margin-bottom: var(--console-section-gap);
   box-shadow: none;
@@ -965,9 +1054,31 @@ select {
 
 table {
   width: 100%;
+  min-width: 840px;
   border-collapse: collapse;
   font-size: 13px;
   table-layout: fixed;
+}
+
+.question-cell span,
+.question-cell small {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+.filter-note {
+  grid-column: 1 / -1;
+  color: var(--console-text-secondary);
+  font-size: 12px;
+}
+
+.conversation-panel {
+  margin-bottom: var(--console-section-gap);
+}
+
+.conversation-panel p {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
 th,

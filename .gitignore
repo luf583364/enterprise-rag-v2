@@ -83,3 +83,36 @@ data/backups/
 Thumbs.db
 .idea/
 .vscode/
+
+# Local test workspaces, database rehearsals and release scratch output
+**/.p/
+**/.pef*/
+**/.pf*/
+**/.pt-*/
+**/.tmp-*/
+**/.tmp_*/
+**/.reporting-migration-*/
+/.admin-query-*.xml
+/.pt-*.xml
+/.tmp-*.json
+/_backups/
+/docs/learning/backups/
+
+# Private uploaded content and real-data report acceptance artifacts
+/data/chat_attachments/
+/data/quarantine/
+/data/*.bak
+/docs/reports/governed-standard-*-real-*/
+**/.artifacts_*/
+**/.pdel*/
+**/.pt_*/
+**/.pv3*/
+**/.pt-*.xml
+**/.pt-*.json
+**/.tmp-*.err
+**/.tmp-*.out
+**/.tmp-*.db
+/apps/web/.audit/
+/apps/api/data/app.db
+/apps/api/data/analytics-runtime/
+/apps/api/data/analytics_quality_gates/

@@ -79,7 +79,7 @@ def test_temp_sqlite_backup_restores_integrity_schema_active_release_and_citatio
         assert connection.exec_driver_sql("PRAGMA integrity_check").scalar_one() == "ok"
         assert (
             connection.execute(text("SELECT version_num FROM alembic_version")).scalar_one()
-            == "20260831_0035"
+            == "20260909_0042"
         )
     restored_sessions = make_session_factory(restored_engine)
     active = SqliteAuthorizedKnowledgeBaseSnapshotSource(

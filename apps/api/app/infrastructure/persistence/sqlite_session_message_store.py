@@ -89,7 +89,15 @@ class SqliteSessionMessageStore(SessionPersistenceStore):
 
     def delete_session(self, *, session_id: str, actor_id: str | None) -> None:
         with self._sessions() as session:
+            from sqlalchemy import text
+            from app.infrastructure.persistence.sqlite_chat_attachment_catalog import (
+                revoke_session_in_transaction,
+            )
+
+            session.execute(text("BEGIN IMMEDIATE"))
             row = _scoped_session(session, session_id=session_id, actor_id=actor_id)
+            if actor_id is not None:
+                revoke_session_in_transaction(session, actor_id, session_id)
             session.execute(delete(MessageRow).where(MessageRow.session_id == session_id))
             session.delete(row)
             session.commit()
@@ -111,6 +119,27 @@ class SqliteSessionMessageStore(SessionPersistenceStore):
                 .limit(limit)
             ).all()
             return [_message_record(row) for row in rows]
+
+    def find_attachment_analysis(
+        self, *, session_id: str, actor_id: str, reuse_key: str, correlation_id: str | None = None
+    ):
+        with self._sessions() as session:
+            _scoped_session(session, session_id=session_id, actor_id=actor_id)
+            query = select(MessageRow).where(
+                MessageRow.session_id == session_id,
+                MessageRow.actor_id == actor_id,
+                MessageRow.role == "assistant",
+                MessageRow.delivery_status == "complete",
+                MessageRow.error_code.is_(None),
+                MessageRow.structured_result_json["attachment_analysis_reuse_key"].as_string()
+                == reuse_key,
+            )
+            if correlation_id is not None:
+                query = query.where(
+                    MessageRow.idempotency_key == f"turn:{correlation_id}:assistant"
+                )
+            row = session.scalar(query.order_by(MessageRow.ordinal.desc()).limit(1))
+            return _message_record(row) if row is not None else None
 
     def read(self, *, session_id: str | None) -> list[ChatTurn]:
         if session_id is None:

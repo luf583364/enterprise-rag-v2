@@ -181,8 +181,7 @@ class _GovernedEffectIntentPayloadV1(_EffectAuthorityClosureV1):
         ):
             raise ValueError("Effect intent must remain inside ScopeGrant validity")
         if self.requested_by_skill_ref is not None and (
-            self.requested_by_skill_ref.artifact_schema_version
-            != SKILL_MANIFEST_V1_SCHEMA_VERSION
+            self.requested_by_skill_ref.artifact_schema_version != SKILL_MANIFEST_V1_SCHEMA_VERSION
         ):
             raise ValueError("Effect intent Skill ref must be an exact Skill manifest v1")
         if self.effect_class == "E1_REVERSIBLE_USER_WRITE":
@@ -244,7 +243,10 @@ class _EffectApprovalRequestPayloadV1(_EffectAuthorityClosureV1):
 
     @model_validator(mode="after")
     def _approval_policy_and_time_are_exact(self) -> "_EffectApprovalRequestPayloadV1":
-        if self.effect_intent_ref.artifact_schema_version != GOVERNED_EFFECT_INTENT_V1_SCHEMA_VERSION:
+        if (
+            self.effect_intent_ref.artifact_schema_version
+            != GOVERNED_EFFECT_INTENT_V1_SCHEMA_VERSION
+        ):
             raise ValueError("approval request requires a governed Effect intent v1 ref")
         if (
             self.approval_policy_ref.artifact_schema_version
@@ -329,9 +331,15 @@ class _EffectApprovalReceiptPayloadV1(_EffectAuthorityClosureV1):
 
     @model_validator(mode="after")
     def _approver_and_time_are_exact(self) -> "_EffectApprovalReceiptPayloadV1":
-        if self.approval_request_ref.artifact_schema_version != EFFECT_APPROVAL_REQUEST_V1_SCHEMA_VERSION:
+        if (
+            self.approval_request_ref.artifact_schema_version
+            != EFFECT_APPROVAL_REQUEST_V1_SCHEMA_VERSION
+        ):
             raise ValueError("approval receipt requires an approval request v1 ref")
-        if self.effect_intent_ref.artifact_schema_version != GOVERNED_EFFECT_INTENT_V1_SCHEMA_VERSION:
+        if (
+            self.effect_intent_ref.artifact_schema_version
+            != GOVERNED_EFFECT_INTENT_V1_SCHEMA_VERSION
+        ):
             raise ValueError("approval receipt requires a governed Effect intent v1 ref")
         if (
             self.approval_policy_ref.artifact_schema_version
@@ -423,7 +431,10 @@ class _DurableEffectRecordPayloadV1(ContractModel):
 
     @model_validator(mode="after")
     def _refs_are_exact(self) -> "_DurableEffectRecordPayloadV1":
-        if self.effect_intent_ref.artifact_schema_version != GOVERNED_EFFECT_INTENT_V1_SCHEMA_VERSION:
+        if (
+            self.effect_intent_ref.artifact_schema_version
+            != GOVERNED_EFFECT_INTENT_V1_SCHEMA_VERSION
+        ):
             raise ValueError("durable Effect record requires a governed Effect intent v1 ref")
         if self.approval_receipt_ref is not None and (
             self.approval_receipt_ref.artifact_schema_version
@@ -521,7 +532,11 @@ def validate_governed_effect_admission(
     """Return one fail-closed decision; this function has no execution port."""
 
     _validate_aware(now, field_name="Effect admission now")
-    raw = candidate.model_dump(mode="json") if isinstance(candidate, GovernedEffectIntentV1) else dict(candidate)
+    raw = (
+        candidate.model_dump(mode="json")
+        if isinstance(candidate, GovernedEffectIntentV1)
+        else dict(candidate)
+    )
     candidate_hash = canonical_sha256(raw)
     if raw.get("effect_class") not in {
         "E1_REVERSIBLE_USER_WRITE",
@@ -568,12 +583,8 @@ def validate_governed_effect_admission(
         if approval_request is None or approval_receipt is None:
             return _denied("EFFECT_APPROVAL_REQUIRED", candidate_hash, now, intent)
         try:
-            approval_request = EffectApprovalRequestV1.model_validate(
-                approval_request.model_dump()
-            )
-            approval_receipt = EffectApprovalReceiptV1.model_validate(
-                approval_receipt.model_dump()
-            )
+            approval_request = EffectApprovalRequestV1.model_validate(approval_request.model_dump())
+            approval_receipt = EffectApprovalReceiptV1.model_validate(approval_receipt.model_dump())
         except ValueError:
             return _denied("EFFECT_APPROVAL_MISMATCH", candidate_hash, now, intent)
         if not _approval_request_matches_intent(approval_request, intent):
@@ -680,10 +691,9 @@ def _raw_e1_owner_mismatch(value: Mapping[str, Any]) -> bool:
     target_binding = value.get("target_binding")
     if not isinstance(request_ref, Mapping) or not isinstance(target_binding, Mapping):
         return False
-    return (
-        target_binding.get("target_kind") != "user_owned"
-        or target_binding.get("owner_actor_id") != request_ref.get("actor_id")
-    )
+    return target_binding.get("target_kind") != "user_owned" or target_binding.get(
+        "owner_actor_id"
+    ) != request_ref.get("actor_id")
 
 
 def _denied(

@@ -46,6 +46,7 @@ export interface MessageStructuredResultV1DTO {
 export interface MessageStructuredResultV2DTO {
   version: "message-structured-result.v2";
   answer_view_model: AnswerViewModel;
+  attachment_analysis_request?: { message: string; attachment_refs: string[] } | null;
 }
 
 export type MessageStructuredResultDTO =

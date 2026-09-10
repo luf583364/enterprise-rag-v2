@@ -28,6 +28,18 @@ from app.domain.query_routing.scope_registry_provider import (
     SourceBindingVersionedScopeRegistryProvider,
 )
 from app.application.knowledge_scope_registry_provider import StaticScopeRegistryProvider
+from app.domain.db.catalog import LF_LOGISTICS_SOURCE_ID, LF_SALES_SOURCE_ID
+
+
+def lf_authorization_source(subject_ref: str | None) -> str | None:
+    """Existing governed source binding for an approved semantic subject."""
+    if subject_ref is None:
+        return None
+    return {
+        "sales_order": LF_SALES_SOURCE_ID,
+        "logistics_shipment": LF_LOGISTICS_SOURCE_ID,
+    }[subject_ref]
+
 
 _BUSINESS_DATA_GOALS = frozenset(
     {
@@ -36,6 +48,8 @@ _BUSINESS_DATA_GOALS = frozenset(
         "business.comparison",
     }
 )
+
+
 class AuthorizedScopeService:
     """Intersect trusted identity, registries, resolved bindings and user requests."""
 
@@ -67,7 +81,17 @@ class AuthorizedScopeService:
         issued_at: datetime,
         data_profile_version: str | None = None,
         source_binding_version: str | None = None,
+        lf_subject_ref: str | None = None,
     ) -> AuthorizedScopeGrant:
+        if lf_subject_ref is not None:
+            from app.application.lf_runtime_closure import lf_runtime_versions_for_source
+
+            source_id = lf_authorization_source(lf_subject_ref)
+            assert source_id is not None
+            versions = lf_runtime_versions_for_source(source_id)
+            if data_profile_version is not None or source_binding_version is not None:
+                raise ValueError("LF subject binding cannot override explicit versions")
+            data_profile_version, source_binding_version = versions
         requested_goals = tuple(sorted(set(goal_types)))
         if not requested_goals:
             raise ValueError("authorization requires at least one requested goal")
@@ -136,8 +160,7 @@ class AuthorizedScopeService:
                     else self._attachment_full_text_analysis_enabled
                 )
                 if (
-                    required_capabilities
-                    != frozenset({expected_capability})
+                    required_capabilities != frozenset({expected_capability})
                     or not enabled
                     or self._temporary_attachment_scope_resolver is None
                     or requested_goals != (goal_type,)
@@ -146,12 +169,10 @@ class AuthorizedScopeService:
                 ):
                     continue
                 try:
-                    resolved_attachment_scope = (
-                        self._temporary_attachment_scope_resolver.resolve(
-                            actor_id=envelope.actor_context.actor_id,
-                            session_id=envelope.conversation_context.conversation_session_id,
-                            attachment_refs=envelope.requested_resources.attachment_refs,
-                        )
+                    resolved_attachment_scope = self._temporary_attachment_scope_resolver.resolve(
+                        actor_id=envelope.actor_context.actor_id,
+                        session_id=envelope.conversation_context.conversation_session_id,
+                        attachment_refs=envelope.requested_resources.attachment_refs,
                     )
                 except TemporaryAttachmentScopeResolutionError:
                     # Ownership, absence, and malformed manifests intentionally

@@ -40,11 +40,20 @@ class FeatureFlags(BaseSettings):
     # into bounded untrusted model context; disabling it refuses attachment
     # uploads/references without changing ordinary text chat.
     chat_attachments_v1: bool = False
+    # Durable, actor/session-bound background processing for chat attachments.
+    # It requires the base attachment capability and SQLite; disabling it keeps
+    # the synchronous upload route available as the compatibility path.
+    chat_attachment_async_jobs: bool = False
+    # Owned catalog UI/API; revocation and write tracking remain active on rollback.
+    chat_attachment_catalog: bool = False
     # Attachment full-text analysis is scoped to actor/session-owned temporary
     # files. It requires chat ingress, owned attachments, QueryEnvelope,
     # server session memory, and SQLite; disabling it restores the existing
     # per-file bounded direct-read attachment path.
     chat_attachment_full_text_analysis_v1: bool = False
+    # Verified attachment records and document template; no new data access.
+    attachment_document_template_v1: bool = False
+    attachment_analysis_reuse_v1: bool = False
     # Precise clause/block questions over actor/session-owned temporary
     # attachments. It is additive to full-text analysis and remains off until
     # the governed retrieval, Evidence, Analysis, and Delivery path is ready.
@@ -128,6 +137,17 @@ class FeatureFlags(BaseSettings):
     # enforcement, Evidence verification and the five-layer runtime. Off
     # preserves the existing SQLite/legacy business compatibility paths.
     sales_logistics_analytics_v1: bool = False
+    # Phase 1 销售日报、周报、月报与临时报表 V4 写入入口；依赖可信路由、
+    # ScopeGrant、RoutePlan、销售分析和 DeliveryView，只读取已授权业务证据；
+    # 关闭后恢复固定销售月报 V3 写入与旧报表只读路径。
+    governed_standard_reports_v1: bool = False
+    # Phase 3 独立物流日报、周报、月报入口；依赖已批准的精确物流 SourceBinding、
+    # 1900 日期策略、只读执行和标准报表五层闭包；只读授权物流聚合字段；关闭后拒绝
+    # logistics_standard_v1 报表且不影响销售报表。Owner 口径未批准前必须保持 false。
+    governed_logistics_reports_v1: bool = False
+    # Phase 2 报表计划、运行和站内投递控制面；依赖受治理标准报表 V1 与已授权的
+    # Owner/组织/部门/收件人范围，不直接读取业务表；关闭后停止新调度并保留历史只读。
+    governed_report_schedules_v1: bool = False
     # Deterministic answer-facing table labels, formats and progressive reveal
     # metadata. It runs only after DB result policy; off emits the legacy table.
     table_presentation_v1: bool = False
@@ -202,6 +222,8 @@ class FeatureFlags(BaseSettings):
     # QR-11 makes a validated RoutePlan authoritative at the Execution seam.
     # Off is the one-switch rollback to the existing router and execution path.
     route_plan_v1: bool = False
+    # Task 5: bind Goals directly; off preserves the legacy projection seam.
+    goal_execution_resolution_v1: bool = False
     # AN-05 publishes a framework-neutral AnalysisDirective from governed
     # RoutePlan semantics. It never reads Evidence or changes Legacy delivery;
     # off removes the adjacent Routing artifact and keeps the AN-04 fallback.
@@ -250,9 +272,17 @@ class FeatureFlags(BaseSettings):
     # knowledge source/KB and reuses the canonical chat SSE Delivery projection;
     # off keeps the existing document chat route and invokes no fixed-E0 plan.
     skill_fixed_e0_chat_primary_v1: bool = False
+    # Bind the selected 1–3 KBs, pinned releases and current access checks to
+    # the existing knowledge Skill plan. Off restores the fixed single-KB path.
+    skill_knowledge_selected_scope_v1: bool = False
     # P3 read-only TaskProgress projection. It reads sealed AgentRun facts only
     # and cannot schedule work, resume a run, or expose Tool payloads.
     task_progress_view_v1: bool = False
+    # Request-local macro adapter for the existing fixed E0 cockpit. Tools and
+    # authorization stay in the current executor; off selects Current runtime.
+    execution_langgraph_v1: bool = False
+    # Negotiated, payload-free execution progress on the existing chat stream.
+    execution_progress_sse_v1: bool = False
     report_pdf: bool = False
 
     @model_validator(mode="after")
@@ -308,6 +338,10 @@ class FeatureFlags(BaseSettings):
                     "FF_V2_PLATFORM_MANAGER_ALL_PUBLISHED_KB_READ=true requires "
                     + ",".join(missing)
                 )
+        if self.skill_knowledge_selected_scope_v1 and not self.skill_fixed_e0_chat_primary_v1:
+            raise ValueError(
+                "FF_V2_SKILL_KNOWLEDGE_SELECTED_SCOPE_V1 requires FF_V2_SKILL_FIXED_E0_CHAT_PRIMARY_V1"
+            )
         if self.skill_fixed_e0_chat_primary_v1:
             missing = tuple(
                 name
@@ -329,6 +363,60 @@ class FeatureFlags(BaseSettings):
                 raise ValueError(
                     "FF_V2_SKILL_FIXED_E0_CHAT_PRIMARY_V1=true requires " + ",".join(missing)
                 )
+        if self.execution_langgraph_v1 and not self.skill_fixed_e0_chat_primary_v1:
+            raise ValueError("FF_V2_EXECUTION_LANGGRAPH_V1 requires fixed E0 chat primary")
+        if self.execution_progress_sse_v1 and not (
+            self.skill_fixed_e0_chat_primary_v1
+            or self.chat_attachment_full_text_analysis_v1
+            or self.chat_attachment_targeted_retrieval_v1
+        ):
+            raise ValueError("FF_V2_EXECUTION_PROGRESS_SSE_V1 requires a governed chat primary")
+        if self.goal_execution_resolution_v1:
+            missing = [
+                name
+                for name in (
+                    "query_envelope_v1",
+                    "goal_routing_v1",
+                    "authorized_scope_grant",
+                    "route_plan_v1",
+                )
+                if not getattr(self, name)
+            ]
+            if missing:
+                raise ValueError("FF_V2_GOAL_EXECUTION_RESOLUTION_V1 requires " + ",".join(missing))
+        if self.governed_standard_reports_v1:
+            missing = tuple(
+                name
+                for name, enabled in (
+                    ("FF_V2_QUERY_ENVELOPE_V1", self.query_envelope_v1),
+                    ("FF_V2_GOAL_ROUTING_V1", self.goal_routing_v1),
+                    ("FF_V2_AUTHORIZED_SCOPE_GRANT", self.authorized_scope_grant),
+                    ("FF_V2_ROUTE_PLAN_V1", self.route_plan_v1),
+                    (
+                        "FF_V2_SALES_LOGISTICS_ANALYTICS_V1",
+                        self.sales_logistics_analytics_v1,
+                    ),
+                    ("FF_V2_DELIVERY_VIEW_MODEL_V1", self.delivery_view_model_v1),
+                )
+                if not enabled
+            )
+            if missing:
+                raise ValueError(
+                    "FF_V2_GOVERNED_STANDARD_REPORTS_V1=true requires " + ",".join(missing)
+                )
+        if self.governed_report_schedules_v1 and not self.governed_standard_reports_v1:
+            raise ValueError(
+                "FF_V2_GOVERNED_REPORT_SCHEDULES_V1=true requires "
+                "FF_V2_GOVERNED_STANDARD_REPORTS_V1=true"
+            )
+        if self.governed_logistics_reports_v1 and not (
+            self.governed_standard_reports_v1 and self.sales_logistics_analytics_v1
+        ):
+            raise ValueError(
+                "FF_V2_GOVERNED_LOGISTICS_REPORTS_V1=true requires "
+                "FF_V2_GOVERNED_STANDARD_REPORTS_V1=true and "
+                "FF_V2_SALES_LOGISTICS_ANALYTICS_V1=true"
+            )
         return self
 
 

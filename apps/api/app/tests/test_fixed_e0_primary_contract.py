@@ -553,8 +553,9 @@ def test_fixed_e0_primary_reaches_delivery_ready_through_real_plan_executor() ->
     assert delivery.result is not None
     assert len(delivery.result.delivery_plan.citation_ids) == 1
     assert len(delivery.result.answer_view.citations) == 1
-    assert delivery.result.answer_view.citations[0].citation_id == (
-        delivery.result.delivery_plan.citation_ids[0]
+    assert (
+        delivery.result.answer_view.citations[0].citation_id
+        == (delivery.result.delivery_plan.citation_ids[0])
     )
     assert delivered.delivery_artifact == delivery.result
     assert admission_runtime_refs == [packet.compile_request.runtime_ref]
@@ -588,7 +589,7 @@ def test_fixed_e0_primary_reaches_delivery_ready_through_real_plan_executor() ->
     assert packet.compilation.compile_request_hash == packet.compile_request.content_hash
     assert packet.compilation.catalog_release_ref == packet.compile_request.catalog_release_ref
     assert packet.compilation.skill_pin == packet.compile_request.skill_pin
-    assert packet.compilation.skill_pin.skill_version == "1.0.0"
+    assert packet.compilation.skill_pin.skill_version == "1.1.0"
     assert packet.compilation.skill_pin.skill_version != "latest"
     assert replay.scope_grant_ref == packet.compile_request.scope_grant.to_execution_ref()
     assert replay.runtime_ref == packet.compile_request.runtime_ref

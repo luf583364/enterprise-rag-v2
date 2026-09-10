@@ -1,4 +1,4 @@
-"""Top-level route planning for the single dialogue entry."""
+"""Legacy workspace suggestion API; /api/chat owns authoritative RoutePlan routing."""
 
 from __future__ import annotations
 

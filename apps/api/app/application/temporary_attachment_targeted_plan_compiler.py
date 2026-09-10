@@ -93,9 +93,7 @@ class AttachmentTargetedExecutionPlanCompiler:
         conversation_session_id: str,
     ) -> AttachmentTargetedExecutionCompilationV1:
         if not self.enabled:
-            raise AttachmentTargetedExecutionCompileError(
-                "ATTACHMENT_TARGETED_EXECUTION_DISABLED"
-            )
+            raise AttachmentTargetedExecutionCompileError("ATTACHMENT_TARGETED_EXECUTION_DISABLED")
         now = self._aware_now()
         goal, requirement_ids, attachment_refs = self._validate_route_closure(
             route_plan=route_plan,
@@ -111,25 +109,19 @@ class AttachmentTargetedExecutionPlanCompiler:
                 attachment_refs=attachment_refs,
             )
         except TemporaryAttachmentScopeResolutionError as exc:
-            raise AttachmentTargetedExecutionCompileError(
-                "ATTACHMENT_SCOPE_NOT_AVAILABLE"
-            ) from exc
+            raise AttachmentTargetedExecutionCompileError("ATTACHMENT_SCOPE_NOT_AVAILABLE") from exc
 
         expected_owner_hash = owner_session_binding_hash(
             actor_id=scope_grant.actor_id,
             session_id=conversation_session_id,
         )
-        if (
-            tuple(binding.attachment_ref for binding in resolution.manifest_bindings)
-            != attachment_refs
-            or any(
-                binding.owner_session_binding_hash != expected_owner_hash
-                for binding in resolution.manifest_bindings
-            )
+        if tuple(
+            binding.attachment_ref for binding in resolution.manifest_bindings
+        ) != attachment_refs or any(
+            binding.owner_session_binding_hash != expected_owner_hash
+            for binding in resolution.manifest_bindings
         ):
-            raise AttachmentTargetedExecutionCompileError(
-                "ATTACHMENT_SCOPE_BINDING_MISMATCH"
-            )
+            raise AttachmentTargetedExecutionCompileError("ATTACHMENT_SCOPE_BINDING_MISMATCH")
 
         execution_request = AttachmentTargetedExecutionRequestV1.create(
             request_ref=request_ref,
@@ -194,9 +186,7 @@ class AttachmentTargetedExecutionPlanCompiler:
             )
         goal = route_plan.goals[0]
         if goal.goal_type != TEMPORARY_ATTACHMENT_TARGETED_GOAL:
-            raise AttachmentTargetedExecutionCompileError(
-                "ATTACHMENT_TARGETED_ROUTE_GOAL_MISMATCH"
-            )
+            raise AttachmentTargetedExecutionCompileError("ATTACHMENT_TARGETED_ROUTE_GOAL_MISMATCH")
         if route_plan.scope.authorized_scope_grant_ref != scope_grant.to_ref():
             raise AttachmentTargetedExecutionCompileError(
                 "ATTACHMENT_TARGETED_ROUTE_GRANT_MISMATCH"
@@ -225,9 +215,7 @@ class AttachmentTargetedExecutionPlanCompiler:
                 "ATTACHMENT_TARGETED_EXECUTION_RUNTIME_MISMATCH"
             )
         if not scope_grant.issued_at <= now < scope_grant.expires_at:
-            raise AttachmentTargetedExecutionCompileError(
-                "ATTACHMENT_TARGETED_SCOPE_GRANT_EXPIRED"
-            )
+            raise AttachmentTargetedExecutionCompileError("ATTACHMENT_TARGETED_SCOPE_GRANT_EXPIRED")
         exact_scope = (
             scope_grant.scope_outcome == "full"
             and scope_grant.requested_goal_types == (TEMPORARY_ATTACHMENT_TARGETED_GOAL,)
@@ -243,9 +231,7 @@ class AttachmentTargetedExecutionPlanCompiler:
             and not scope_grant.field_policy_refs
         )
         if not exact_scope:
-            raise AttachmentTargetedExecutionCompileError(
-                "ATTACHMENT_TARGETED_SCOPE_NOT_EXACT"
-            )
+            raise AttachmentTargetedExecutionCompileError("ATTACHMENT_TARGETED_SCOPE_NOT_EXACT")
         requirements = goal.evidence_requirements
         if not requirements or any(
             item.evidence_kind != "temporary_attachment" or not item.required
@@ -302,9 +288,7 @@ class AttachmentTargetedExecutionPlanCompiler:
                             request.owner_session_binding_hash
                         ),
                         ATTACHMENT_CHUNKER_VERSION_INPUT: request.chunker_version,
-                        ATTACHMENT_CHUNK_TARGET_TOKENS_INPUT: str(
-                            request.chunk_target_tokens
-                        ),
+                        ATTACHMENT_CHUNK_TARGET_TOKENS_INPUT: str(request.chunk_target_tokens),
                     },
                     depends_on=[],
                     requirement_ids=list(request.requirement_ids),
@@ -317,8 +301,7 @@ class AttachmentTargetedExecutionPlanCompiler:
             source_binding_id=TEMPORARY_ATTACHMENT_SOURCE_ID,
             required_evidence_ids=list(request.requirement_ids),
             requirement_types={
-                requirement_id: "temporary_attachment"
-                for requirement_id in request.requirement_ids
+                requirement_id: "temporary_attachment" for requirement_id in request.requirement_ids
             },
             max_calls=request.max_calls,
             max_elapsed_ms=request.max_elapsed_ms,

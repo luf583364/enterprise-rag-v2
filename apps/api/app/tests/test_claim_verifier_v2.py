@@ -1,4 +1,5 @@
 import pytest
+from threading import Barrier, Lock
 from pydantic import ValidationError
 
 from app.application.claim_verifier_v2 import ClaimVerifierV2
@@ -133,6 +134,87 @@ class _SemanticVerifier:
         self.calls.append(claim.claim_id)
         self.timeouts.append(timeout_ms)
         return self.decision
+
+
+def test_parallel_semantic_verification_preserves_order_and_verified_premises():
+    analysis_input = attachment_input()
+    item = analysis_input.evidence.items[0]
+    facts = tuple(_semantic_claim(item, claim_id=f"fact-{n}") for n in range(4))
+    conclusion = _semantic_claim(item, claim_id="conclusion", premise_claim_ids=("fact-0",))
+    blocked = _semantic_claim(item, claim_id="blocked", premise_claim_ids=("fact-3",))
+    barrier = Barrier(4, timeout=3)
+    completed: set[str] = set()
+    calls: list[str] = []
+    lock = Lock()
+
+    class Verifier:
+        def verify(self, claim, evidence, *, timeout_ms=None):
+            assert evidence is analysis_input.evidence
+            with lock:
+                calls.append(claim.claim_id)
+                assert set(claim.premise_claim_ids) <= completed
+            if not claim.premise_claim_ids:
+                barrier.wait()  # A serial implementation cannot pass this gate.
+            supported = claim.claim_id != "fact-3"
+            with lock:
+                if supported:
+                    completed.add(claim.claim_id)
+            return SemanticVerificationDecisionV1(
+                outcome="supported" if supported else "unsupported",
+                evidence_ids=(item.evidence_id,) if supported else (),
+                reason_code="TEST_VERDICT",
+                verifier_id="test",
+                verifier_version="v1",
+            )
+
+    result = ClaimVerifierV2(semantic_verifier=Verifier(), max_semantic_concurrency=4).verify(
+        analysis_input,
+        _candidate_set(analysis_input, (conclusion, *facts, blocked)),
+    )
+    assert [claim.claim_id for claim in result.verified_claims] == [
+        "fact-0",
+        "fact-1",
+        "fact-2",
+        "conclusion",
+    ]
+    assert {claim.claim_id for claim in result.rejected_claims} == {"fact-3", "blocked"}
+    assert "blocked" not in calls
+    assert "ANALYSIS_CANDIDATE_CLAIMS_REJECTED" in result.limitations
+
+
+def test_parallel_queued_claims_share_the_original_deadline():
+    analysis_input = attachment_input()
+    item = analysis_input.evidence.items[0]
+    claims = tuple(_semantic_claim(item, claim_id=f"fact-{n}") for n in range(8))
+    now = [0]
+    barrier = Barrier(4, action=lambda: now.__setitem__(0, 10_000_000), timeout=3)
+    calls: list[str] = []
+
+    class Verifier:
+        def verify(self, claim, evidence, *, timeout_ms=None):
+            assert timeout_ms == 10
+            calls.append(claim.claim_id)
+            barrier.wait()
+            return SemanticVerificationDecisionV1(
+                outcome="supported",
+                evidence_ids=(item.evidence_id,),
+                reason_code="TEST_VERDICT",
+                verifier_id="test",
+                verifier_version="v1",
+            )
+
+    result = ClaimVerifierV2(
+        semantic_verifier=Verifier(),
+        max_semantic_concurrency=4,
+        monotonic_clock_ns=lambda: now[0],
+    ).verify(analysis_input, _candidate_set(analysis_input, claims), deadline_ns=10_000_000)
+    assert set(calls) == {f"fact-{n}" for n in range(4)}
+    assert len(result.verified_claims) == 4
+    assert len(result.rejected_claims) == 4
+    assert {claim.reason_code for claim in result.rejected_claims} == {
+        "ATTACHMENT_SEMANTIC_VERIFICATION_BUDGET_EXCEEDED",
+    }
+    assert "ANALYSIS_SEMANTIC_VERIFICATION_INCOMPLETE" in result.limitations
 
 
 def _exact_strength_claim(item, *, claim_id: str, asserted_value: int) -> CandidateClaimV1:

@@ -466,7 +466,7 @@ def test_owned_session_migration_roundtrip_preserves_legacy_rows(tmp_path: Path)
         )
 
     command.upgrade(cfg, "head")
-    assert _alembic_version(engine) == "20260831_0035"
+    assert _alembic_version(engine) == "20260909_0042"
 
 
 def _alembic_config(db_path: Path) -> Config:

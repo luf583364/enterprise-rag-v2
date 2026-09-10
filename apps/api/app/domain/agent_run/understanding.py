@@ -7,15 +7,16 @@ role, form a database query, or produce an executable tool invocation.
 from __future__ import annotations
 
 import json
-from typing import Literal, Protocol
+from typing import Annotated, Literal, Protocol
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
 from app.domain.agent_run.models import ContextPacket
 from app.domain.query_routing.intent_taxonomy import IntentFamily, IntentSubtype
 
 
 _MAX_UNDERSTANDING_RESPONSE_CHARS = 65_536
+ReportCandidateStr = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
 
 
 class DeliverableSpec(BaseModel):
@@ -77,6 +78,16 @@ class UnderstandingCandidate(BaseModel):
     )
     desired_output: Literal["answer", "analysis", "report"] = "answer"
     deliverable_spec: DeliverableSpec
+    # Report fields are untrusted semantic candidates. Deterministic resolvers
+    # and authorization must produce the governed report_scope separately.
+    report_kind: Literal["standard", "ad_hoc"] | None = None
+    report_family: ReportCandidateStr | None = Field(default=None, max_length=128)
+    report_period: ReportCandidateStr | None = Field(default=None, max_length=256)
+    period_mode: Literal["completed", "current_to_date", "exact"] | None = None
+    analysis_reference_candidate: ReportCandidateStr | None = Field(
+        default=None,
+        max_length=512,
+    )
     missing_information: list[str] = Field(default_factory=list, max_length=8)
     confidence: float = Field(ge=0.0, le=1.0)
 

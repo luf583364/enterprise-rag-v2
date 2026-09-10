@@ -115,6 +115,47 @@ class EffectiveCapabilityService:
             role_details=role_details,
         )
 
+    def resolve_actor(self, actor_id: str) -> AuthorizationContext:
+        """Resolve a persisted actor without inventing an authentication principal."""
+
+        user = self.store.get_user(actor_id)
+        if user is None:
+            return AuthorizationContext(
+                actor_id=actor_id,
+                actor_username=actor_id,
+                user_status=UserStatus.ARCHIVED,
+                role_keys=(),
+                capability_keys=frozenset(),
+                authorization_revision=self.store.get_authorization_revision(),
+                credential_kind="persisted_actor",
+            )
+        formal_roles = getattr(self.store, "roles", None)
+        if formal_roles is not None:
+            resolved = formal_roles.resolve_user_authorization(user.user_id)
+            role_keys = resolved.role_keys
+            capabilities = resolved.capability_keys
+            revision = resolved.authorization_revision
+            role_details = resolved.roles
+        else:  # compatibility for focused IdentityStore doubles
+            role_keys = (user.role.value,)
+            capabilities = (
+                capabilities_for_roles(role_keys)
+                if user.status is UserStatus.ACTIVE
+                else frozenset()
+            )
+            revision = self.store.get_authorization_revision()
+            role_details = ()
+        return AuthorizationContext(
+            actor_id=user.user_id,
+            actor_username=user.username,
+            user_status=user.status,
+            role_keys=role_keys,
+            capability_keys=capabilities,
+            authorization_revision=revision,
+            credential_kind="persisted_actor",
+            role_details=role_details,
+        )
+
     def require(
         self,
         actor: IdentityPrincipal | AuthorizationContext,

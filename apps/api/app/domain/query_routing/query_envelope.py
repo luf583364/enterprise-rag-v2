@@ -15,6 +15,7 @@ from pydantic import (
 )
 
 QUERY_ENVELOPE_SCHEMA_VERSION = "query-envelope.v1"
+QUERY_ENVELOPE_V2_SCHEMA_VERSION = "query-envelope.v2"
 
 NonEmptyStr = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
 ContractId = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=256)]
@@ -134,6 +135,15 @@ class ReplayPolicy(ContractModel):
     restricted_snapshot_enabled: bool
 
 
+class AnalysisOutputArtifactRefV2(ContractModel):
+    """Untrusted selection of one exact historical AnalysisOutput revision."""
+
+    artifact_id: ContractId
+    artifact_schema_version: NonEmptyStr
+    revision: int = Field(ge=1)
+    artifact_hash: str = Field(pattern=r"^[0-9a-f]{64}$")
+
+
 class QueryEnvelope(ContractModel):
     """Frozen, server-derived ingress accepted by Query Routing."""
 
@@ -147,3 +157,16 @@ class QueryEnvelope(ContractModel):
     delivery_preference: DeliveryPreference
     runtime_snapshot: RuntimeSnapshot
     replay_policy: ReplayPolicy
+
+
+class QueryEnvelopeV2(QueryEnvelope):
+    """Additive ingress used only when a report selects historical analysis."""
+
+    schema_version: Literal[QUERY_ENVELOPE_V2_SCHEMA_VERSION] = QUERY_ENVELOPE_V2_SCHEMA_VERSION
+    requested_analysis_output_ref: AnalysisOutputArtifactRefV2
+
+    @model_validator(mode="after")
+    def _historical_analysis_is_a_report_request(self) -> "QueryEnvelopeV2":
+        if self.delivery_preference.mode != "report":
+            raise ValueError("historical AnalysisOutput selection requires report delivery")
+        return self

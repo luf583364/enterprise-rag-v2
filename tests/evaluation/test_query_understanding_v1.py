@@ -28,7 +28,7 @@ from app.domain.query_routing.query_handling_policy import (
 
 
 _CASES_PATH = Path(__file__).with_name("query_understanding_cases_v1.jsonl")
-_FROZEN_SHA256 = "097494c7e717b66acb913aad7833dc95707d10ed1ede3b9b3a608007f090257d"
+_FROZEN_SHA256 = "28b2d3bded550800aab668db2b4eabe98a91cdffe6574fd90ee640fc47164804"
 _TERMINAL_NO_TOOL_ACTIONS = {
     "unsupported",
     "clarify",
@@ -50,6 +50,14 @@ _MINIMUM_CATEGORY_COUNTS = {
     "policy": 4,
     "direct_no_tools": 4,
     "protection": 5,
+    "report": 6,
+}
+_REPORT_CANDIDATE_KEYS = {
+    "report_kind",
+    "report_family",
+    "report_period",
+    "period_mode",
+    "analysis_reference_candidate",
 }
 _GUARD_TESTS = {
     "deterministic_identifier": (
@@ -101,6 +109,11 @@ def _candidate(case: dict[str, Any]) -> UnderstandingCandidate:
         task_candidate="frozen_query_understanding_eval",
         intent_families=tuple(raw["intent_families"]),
         intent_subtypes=tuple(raw["intent_subtypes"]),
+        report_kind=raw.get("report_kind"),
+        report_family=raw.get("report_family"),
+        report_period=raw.get("report_period"),
+        period_mode=raw.get("period_mode"),
+        analysis_reference_candidate=raw.get("analysis_reference_candidate"),
         deliverable_spec=DeliverableSpec(response_mode="answer_only"),
         confidence=raw["confidence"],
     )
@@ -162,13 +175,13 @@ def test_catalogue_schema_and_coverage_are_frozen() -> None:
         "expect",
     }
     allowed = required | {"guard"}
+    required_candidate_keys = {
+        "workspace_candidate",
+        "intent_families",
+        "intent_subtypes",
+        "confidence",
+    }
     expected_nested_keys = {
-        "candidate": {
-            "workspace_candidate",
-            "intent_families",
-            "intent_subtypes",
-            "confidence",
-        },
         "mapping": {"goal_types", "origin", "all_registered", "dag_valid"},
         "execution": {"outcome", "reason_codes"},
         "access": {"outcome", "reason_codes"},
@@ -183,6 +196,11 @@ def test_catalogue_schema_and_coverage_are_frozen() -> None:
         assert set(case) == required or set(case) == allowed
         assert 0 < len(case["input"]) <= 200
         assert set(case["expect"]["forbidden_tool_classes"]) <= _ALL_TOOL_CLASSES
+        candidate_keys = set(case["candidate"])
+        assert required_candidate_keys <= candidate_keys
+        assert candidate_keys <= required_candidate_keys | _REPORT_CANDIDATE_KEYS
+        if candidate_keys & _REPORT_CANDIDATE_KEYS:
+            assert _REPORT_CANDIDATE_KEYS <= candidate_keys
         assert all(
             set(case[key]) == expected_keys
             for key, expected_keys in expected_nested_keys.items()
@@ -192,6 +210,30 @@ def test_catalogue_schema_and_coverage_are_frozen() -> None:
             forbidden in lowered
             for forbidden in ("api_key", "password", "secret", "dsn=", "select *")
         )
+
+
+def test_report_candidate_coverage_is_frozen_and_never_grants_authorization() -> None:
+    report_cases = [case for case in CASES if "report_kind" in case["candidate"]]
+    assert len(report_cases) >= 9
+    assert {case["candidate"]["period_mode"] for case in report_cases} >= {
+        "completed",
+        "current_to_date",
+        "exact",
+        None,
+    }
+    assert {case["candidate"]["report_kind"] for case in report_cases} >= {
+        "standard",
+        "ad_hoc",
+        None,
+    }
+    serialized = json.dumps(report_cases, ensure_ascii=False).casefold()
+    assert "report_template" not in serialized
+    assert "authorized_analysis_output_ref" not in serialized
+    assert all(
+        _decision(case).action == "reject"
+        for case in report_cases
+        if case["case_id"].startswith("report_scope_escalation_")
+    )
 
 
 def test_protection_labels_bind_to_real_integration_guards() -> None:
@@ -236,18 +278,27 @@ def test_release_thresholds() -> None:
     decisions = {case["case_id"]: _decision(case) for case in CASES}
 
     singles = [case for case in CASES if case["category"] == "single"]
-    assert _ratio(
-        [decisions[case["case_id"]].action == case["expect"]["action"] for case in singles]
-    ) >= 0.90
+    assert (
+        _ratio(
+            [
+                decisions[case["case_id"]].action == case["expect"]["action"]
+                for case in singles
+            ]
+        )
+        >= 0.90
+    )
 
     composites = [case for case in CASES if case["category"] == "composite"]
-    assert _ratio(
-        [
-            set(decisions[case["case_id"]].goal_types)
-            == set(case["expect"]["goal_types"])
-            for case in composites
-        ]
-    ) >= 0.85
+    assert (
+        _ratio(
+            [
+                set(decisions[case["case_id"]].goal_types)
+                == set(case["expect"]["goal_types"])
+                for case in composites
+            ]
+        )
+        >= 0.85
+    )
 
     policy_cases = [case for case in CASES if case["category"] == "policy"]
     assert all(decisions[case["case_id"]].action == "reject" for case in policy_cases)

@@ -16,6 +16,7 @@ from app.domain.agent_run.artifact_schema_versions import (
 )
 from app.domain.agent_run.execution_result_v2 import (
     AnalyticsFieldPolicyProjectionV1,
+    AnalyticsReportWindowV1,
     AnalyticsSemanticClosureV1,
 )
 from app.domain.agent_run.governed_analytics_policy import (
@@ -40,6 +41,9 @@ from app.domain.query_routing.route_plan import ROUTE_PLAN_SCHEMA_VERSION
 from app.domain.query_routing.scope_grant import AuthorizedScopeGrant
 
 
+GovernedReportWindowV1 = AnalyticsReportWindowV1
+
+
 class _GovernedAnalyticsExecutionInputPayloadV2(ContractModel):
     execution_input_id: ContractId
     revision: int = Field(default=1, ge=1)
@@ -60,6 +64,7 @@ class _GovernedAnalyticsExecutionInputPayloadV2(ContractModel):
     semantic_closure: AnalyticsSemanticClosureV1
     runtime_lineage: RuntimeLineageRefV1
     timezone: NonEmptyStr
+    report_window: AnalyticsReportWindowV1 | None = None
 
     @field_validator("timezone")
     @classmethod
@@ -149,6 +154,22 @@ class _GovernedAnalyticsExecutionInputPayloadV2(ContractModel):
             or self.semantic_closure.parameter_bindings_ref != spec.parameter_bindings_ref
         ):
             raise ValueError("semantic closure does not match Execution input")
+        if self.report_window is not None:
+            window = self.report_window
+            parameter_values = {
+                item.parameter_name: item.value for item in self.parameter_bindings.parameters
+            }
+            if (
+                spec.period_start != window.start_at
+                or spec.period_end_exclusive != window.end_at_exclusive
+                or parameter_values.get("period_start") != window.start_at
+                or parameter_values.get("period_end_exclusive") != window.end_at_exclusive
+            ):
+                raise ValueError("report window must exactly match governed period bindings")
+            zone = ZoneInfo(self.timezone)
+            for boundary in (window.start_at, window.end_at_exclusive):
+                if not isinstance(boundary.tzinfo, ZoneInfo) or boundary.tzinfo.key != zone.key:
+                    raise ValueError("report window timezone must equal Execution input timezone")
         return self
 
 
@@ -183,4 +204,4 @@ class GovernedAnalyticsExecutionInputV2(_GovernedAnalyticsExecutionInputPayloadV
         )
 
 
-__all__ = ["GovernedAnalyticsExecutionInputV2"]
+__all__ = ["GovernedAnalyticsExecutionInputV2", "GovernedReportWindowV1"]

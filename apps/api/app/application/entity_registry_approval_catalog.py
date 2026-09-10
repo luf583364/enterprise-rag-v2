@@ -73,9 +73,7 @@ class P0SalesAnalyticsApprovedEntityFields:
             display_name="销售客户",
         ),
     )
-    _APPROVED = frozenset(
-        (item.source_id, item.logical_field_ref) for item in _APPROVED_FIELDS
-    )
+    _APPROVED = frozenset((item.source_id, item.logical_field_ref) for item in _APPROVED_FIELDS)
 
     def is_logical_field_approved(self, source_id: str, logical_field_ref: str) -> bool:
         return (source_id.strip(), logical_field_ref.strip()) in self._APPROVED

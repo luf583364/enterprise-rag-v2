@@ -18,7 +18,11 @@ from app.application.governed_sales_execution_plan import (
     compile_governed_sales_execution_plan,
     route_time_scope_to_execution_bounds,
 )
+from app.application.standard_sales_report_plan_compiler import (
+    compile_ad_hoc_report_no_execution,
+)
 from app.domain.agent_run.governed_analytics_policy import P0_SALES_METRIC_IDS
+from app.domain.agent_run.versioned_refs import VersionedArtifactRefV1
 from app.domain.analytics.metric_registry import governed_metric_by_id
 from app.domain.query_routing.analysis_directive_v2 import (
     AnalysisDirectiveDecisionV2,
@@ -28,11 +32,18 @@ from app.domain.query_routing.analysis_directive_v2 import (
     StatusPolicyRefV1,
     TimeRoleRefV2,
 )
+from app.domain.query_routing.query_envelope import QUERY_ENVELOPE_V2_SCHEMA_VERSION
+from app.domain.query_routing.route_plan import ROUTE_PLAN_V2_SCHEMA_VERSION
+from app.domain.reporting.request_plan_v1 import (
+    AdHocReportRequestV1,
+    ReportRequestPlanV1,
+)
 from app.domain.db.catalog import (
     P0_SALES_MONTHLY_QUERY_ID,
     build_p0_sales_analytics_catalog,
 )
 from app.tests.test_governed_monthly_sales_execution import _compiled
+from app.tests.test_authorized_scope_grant_v2 import _grant as _v2_report_grant
 from app.tests.test_route_plan_cutover import _planned_proceed
 
 
@@ -142,6 +153,43 @@ def _legacy_p0_sidecar(route_plan) -> AnalysisDirectiveBuildResultV2:
         reason_codes=("LEGACY_P0_TEST_FIXTURE",),
     )
     return AnalysisDirectiveBuildResultV2(decision=decision, directive=directive)
+
+
+def test_ad_hoc_report_returns_exact_no_execution_handoff() -> None:
+    grant = _v2_report_grant()
+    analysis_ref = VersionedArtifactRefV1.model_validate(
+        grant.authorized_analysis_output_ref.model_dump()
+    )
+    query_ref = VersionedArtifactRefV1(
+        artifact_id=grant.request_id,
+        artifact_schema_version=QUERY_ENVELOPE_V2_SCHEMA_VERSION,
+        revision=1,
+        artifact_hash="a" * 64,
+    )
+    route_ref = VersionedArtifactRefV1(
+        artifact_id="route:ad-hoc-report",
+        artifact_schema_version=ROUTE_PLAN_V2_SCHEMA_VERSION,
+        revision=1,
+        artifact_hash="b" * 64,
+    )
+    report_plan = ReportRequestPlanV1(
+        report_request_plan_id="report-request-plan:ad-hoc",
+        request_id=grant.request_id,
+        trace_id=grant.trace_id,
+        query_envelope_ref=query_ref,
+        route_plan_ref=route_ref,
+        report_goal_id="goal:ad-hoc-report",
+        request=AdHocReportRequestV1(authorized_analysis_output_ref=analysis_ref),
+    )
+
+    handoff = compile_ad_hoc_report_no_execution(
+        report_request_plan=report_plan,
+        grant=grant,
+    )
+
+    assert handoff.disposition == "no_execution"
+    assert handoff.authorized_analysis_output_ref == analysis_ref
+    assert not hasattr(handoff, "plan")
 
 
 def test_compiler_emits_one_closed_node_six_metric_requirements_and_catalog_budget() -> None:

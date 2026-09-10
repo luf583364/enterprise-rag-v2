@@ -19,6 +19,7 @@ from app.application.agent_tools import (
     ToolResultEnvelope,
 )
 from app.application.execution_control_context import ExecutionScopeViolation
+from app.application.execution_progress import observe_node, observe_plan
 from app.application.governed_analytics_execution_input_v2 import (
     GovernedAnalyticsExecutionInputV2,
 )
@@ -60,7 +61,7 @@ from app.domain.agent_run.execution_result_v2 import (
     summarize_failures_v2,
 )
 from app.domain.agent_run.planning import AgentExecutionBudget
-from app.domain.agent_run.versioned_refs import RuntimeLineageRefV1
+from app.domain.agent_run.versioned_refs import RuntimeLineageRefV1, VersionedArtifactRefV1
 from app.domain.knowledge_base.evidence_lineage import KnowledgeBaseEvidenceLineageV1
 from app.domain.query_routing.hashing import canonical_sha256
 from app.domain.query_routing.query_envelope import ContractModel
@@ -133,7 +134,7 @@ class PlanExecutor:
                 completed[node.node_id],
                 node=node,
                 plan=plan,
-                context=context,
+                context=context.for_node(node),
                 batch_idempotency_key=batch_key,
                 execution_round=execution_round,
                 superstep=superstep,
@@ -204,7 +205,12 @@ class PlanExecutor:
         if execution_round < 1 or superstep < 0:
             raise ValueError("execution round/superstep is out of range")
         runtime_lineage_ref = _require_runtime_lineage(context, runtime_lineage_ref)
-        inputs = _require_node_inputs(plan, node_inputs)
+        inputs = _require_node_inputs(
+            plan,
+            node_inputs,
+            context=context,
+            runtime_lineage_ref=runtime_lineage_ref,
+        )
         batch_key = idempotency_key or (
             f"{context.agent_run_id}:{plan.execution_id}:round-{execution_round}:step-{superstep}"
         )
@@ -301,6 +307,7 @@ class PlanExecutor:
             ),
             now_ms=self._monotonic_ms,
         )
+        observe_plan(plan, context.control.binding.request_ref.request_id, context.agent_run_id)
         remaining = {node.node_id: node for node in plan.nodes}
         completed: dict[str, _ScheduledEnvelope] = {}
         max_parallel_nodes = 1
@@ -318,6 +325,7 @@ class PlanExecutor:
                         node,
                         cancellation.reason_code or "EXECUTION_CANCELLED",
                     )
+                    observe_node(node.node_id, "cancelled")
                     del remaining[node.node_id]
                 continue
             runnable = [
@@ -331,6 +339,7 @@ class PlanExecutor:
             for node in ready:
                 if node not in runnable:
                     completed[node.node_id] = mode.denied(node, "DEPENDENCY_UNAVAILABLE")
+                    observe_node(node.node_id, "blocked")
                     del remaining[node.node_id]
             if runnable:
                 max_parallel_nodes = max(max_parallel_nodes, len(runnable))
@@ -372,6 +381,13 @@ class PlanExecutor:
                 budget,
                 cancellation=cancellation,
                 max_elapsed_ms=max_elapsed_ms,
+            )
+            status = mode.status(results[node.node_id])
+            observe_node(
+                node.node_id,
+                "completed"
+                if status in {"ok", "empty"}
+                else ("cancelled" if status == "cancelled" else "failed"),
             )
 
         async with anyio.create_task_group() as task_group:
@@ -435,6 +451,7 @@ class PlanExecutor:
                 0.001,
                 (max_elapsed_ms - budget.snapshot().elapsed_ms) / 1000,
             )
+            observe_node(node.node_id, "running")
             with anyio.fail_after(remaining_seconds):
                 envelope = await mode.invoke(node, cancellation)
             if cancellation.is_cancelled:
@@ -589,7 +606,7 @@ class _V1ExecutionMode:
         cancellation: ExecutionCancellation,
     ) -> ToolResultEnvelope:
         del cancellation
-        return await self.tools[node.tool_name].execute(node, self.context)
+        return await self.tools[node.tool_name].execute(node, self.context.for_node(node))
 
     def validate_result(
         self,
@@ -658,6 +675,13 @@ class _V2ExecutionMode:
             node.capability_id or _capability_for_tool(node.tool_name)
         ):
             return "TOOL_CAPABILITY_MISMATCH"
+        typed_input = self.node_inputs[node.node_id]
+        if (
+            isinstance(typed_input, GovernedAnalyticsExecutionInputV2)
+            and typed_input.report_window is not None
+            and getattr(tool, "supports_timezone_aware_datetime_parameters", None) is False
+        ):
+            return "PRECISE_DATETIME_UNAVAILABLE"
         return None
 
     async def invoke(
@@ -877,11 +901,20 @@ class _ToolResultValidationError(ValueError):
 def _require_node_inputs(
     plan: ExecutionPlan,
     node_inputs: Mapping[str, ContractModel],
+    *,
+    context: ToolExecutionContextV2,
+    runtime_lineage_ref: RuntimeLineageRefV1,
 ) -> dict[str, ContractModel]:
     expected = {node.node_id for node in plan.nodes}
     if set(node_inputs) != expected:
         raise ValueError("node input keys must exactly match the execution plan nodes")
+    if tuple(node_inputs) != tuple(node.node_id for node in plan.nodes):
+        raise ValueError("node inputs must preserve the execution plan order")
     accepted: dict[str, ContractModel] = {}
+    report_input_ids: set[str] = set()
+    report_input_hashes: set[str] = set()
+    report_plan_refs: set[VersionedArtifactRefV1] = set()
+    nodes_by_id = {node.node_id: node for node in plan.nodes}
     for node_id, value in node_inputs.items():
         if not isinstance(value, ContractModel):
             raise ValueError(f"node input {node_id!r} must be a frozen ContractModel")
@@ -891,6 +924,70 @@ def _require_node_inputs(
             accepted[node_id] = type(value).model_validate(value.model_dump())
         except ValidationError as exc:
             raise ValueError(f"node input {node_id!r} failed contract validation") from exc
+        resolved = accepted[node_id]
+        if isinstance(resolved, GovernedAnalyticsExecutionInputV2) and (
+            resolved.report_window is not None
+        ):
+            from app.application.lf_runtime_closure import (
+                require_lf_execution_policy_scope,
+            )
+
+            require_lf_execution_policy_scope(
+                query_id=resolved.query_spec.query_id,
+                source_id=resolved.data_profile.source_system,
+                row_policy_refs=resolved.row_policy_refs,
+                field_policy_refs=resolved.field_policy_refs,
+                metric_ids=tuple(item.metric_id for item in resolved.query_spec.metric_refs),
+                dimension_ids=tuple(
+                    item.dimension_id for item in resolved.query_spec.dimension_refs
+                ),
+            )
+            node = nodes_by_id[node_id]
+            window = resolved.report_window
+            expected_metadata = {
+                "execution_input_id": resolved.execution_input_id,
+                "execution_input_hash": resolved.content_hash,
+                "report_request_plan_id": window.report_request_plan_ref.artifact_id,
+                "report_request_plan_hash": window.report_request_plan_ref.artifact_hash,
+                "report_window_role": window.window_role,
+                "report_period_type": window.period_type,
+                "report_point_index": str(window.point_index),
+                "report_point_count": str(window.point_count),
+                "period_start_at": window.start_at.isoformat(),
+                "period_end_at_exclusive": window.end_at_exclusive.isoformat(),
+            }
+            binding = context.control.binding
+            request_ref = binding.request_ref
+            if (
+                node.inputs != expected_metadata
+                or resolved.scope_grant.to_execution_ref() != binding.scope_grant_ref
+                or resolved.runtime_lineage != runtime_lineage_ref
+                or resolved.data_profile.to_ref() not in binding.data_profile_refs
+                or resolved.query_spec.data_profile_refs != binding.data_profile_refs
+                or resolved.source_binding.to_ref() not in binding.source_binding_refs
+                or resolved.query_spec.source_binding_refs != binding.source_binding_refs
+                or resolved.query_spec.capability_id not in binding.authorized_capability_ids
+                or resolved.row_policy_refs != binding.row_policy_refs
+                or resolved.query_spec.row_policy_refs != binding.row_policy_refs
+                or resolved.field_policy_refs != binding.field_policy_refs
+                or resolved.query_spec.field_policy_refs != binding.field_policy_refs
+                or resolved.query_envelope_ref.artifact_id != request_ref.request_id
+                or resolved.query_envelope_ref.artifact_hash != request_ref.query_envelope_hash
+                or resolved.route_plan_ref.artifact_id != binding.plan_ref.route_plan_id
+                or resolved.route_plan_ref.revision != binding.plan_ref.route_plan_revision
+                or resolved.route_plan_ref.artifact_hash != binding.plan_ref.route_plan_hash
+            ):
+                raise ValueError(f"node input {node_id!r} report period or scope mismatch")
+            if (
+                resolved.execution_input_id in report_input_ids
+                or resolved.content_hash in report_input_hashes
+            ):
+                raise ValueError("report node inputs must be unique")
+            report_input_ids.add(resolved.execution_input_id)
+            report_input_hashes.add(resolved.content_hash)
+            report_plan_refs.add(window.report_request_plan_ref)
+    if len(report_plan_refs) > 1:
+        raise ValueError("report node inputs must bind one ReportRequestPlan")
     return accepted
 
 
@@ -983,7 +1080,7 @@ def _to_canonical_result(
         tuple(
             SourceProvenance(
                 source_kind="vector_index",
-                source_id=lineage.kb_id,
+                source_id=(source_id if context.knowledge_scope is not None else lineage.kb_id),
                 source_version=f"kb-release:{lineage.kb_release_id}",
                 release_id=context.control.binding.runtime_ref.release_id,
                 snapshot_id=lineage.content_version_id,
@@ -1029,6 +1126,10 @@ def _to_canonical_result(
         if status in {"ok", "empty"} and source_id is not None
         else ()
     )
+    # Several chunks from one document share a source-level provenance row;
+    # excerpt-level lineage remains intact in the payload.
+    if document_lineages:
+        provenance = tuple({item.provenance_hash: item for item in provenance}.values())
     if (
         status in {"ok", "empty"}
         and node.tool_name == "attachment_targeted_retrieval"
@@ -1049,7 +1150,9 @@ def _to_canonical_result(
             status="not_applicable",
             reason_code="ATTACHMENT_CONTENT_FRESHNESS_NOT_APPLICABLE",
         )
-        if status in {"ok", "empty"} and node.tool_name in {
+        if status in {"ok", "empty"}
+        and node.tool_name
+        in {
             "attachment_full_text_analysis",
             "attachment_targeted_retrieval",
         }

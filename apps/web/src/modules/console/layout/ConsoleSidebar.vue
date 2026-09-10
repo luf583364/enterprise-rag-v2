@@ -42,6 +42,7 @@ function isActive(to: string): boolean {
           :title="collapsed ? item.label : undefined"
           :aria-label="collapsed ? item.label : undefined"
           :aria-current="isActive(item.to) ? 'page' : undefined"
+          :data-schedule-control="item.id === 'report-schedules' ? 'true' : undefined"
         >
           <span class="nav-icon"><ConsoleIcon :name="item.icon" :size="17" /></span>
           <span v-if="!collapsed" class="nav-label">{{ item.label }}</span>

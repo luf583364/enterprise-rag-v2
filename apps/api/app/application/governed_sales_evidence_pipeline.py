@@ -10,6 +10,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from calendar import monthrange
 from datetime import date, datetime, timedelta
+from typing import Literal
 from zoneinfo import ZoneInfo
 
 from app.application.governed_analytics_execution_input_v2 import (
@@ -39,6 +40,7 @@ from app.domain.agent_run.execution_result_v2 import (
     AnalyticsDataViewPayloadV1,
     AnalyticsObservationV1,
     ExecutionResultBatchV2,
+    ToolResultEnvelopeV2,
 )
 from app.domain.agent_run.governed_analytics_policy import P0_SALES_METRIC_IDS
 from app.domain.agent_run.state import NextAction
@@ -67,6 +69,15 @@ _SOURCE_LABEL_BY_GRAIN = {
     "sales_order_head": "sales_order_analytics",
     "logistics_shipment": "logistics_shipment_analytics",
 }
+_STANDARD_SALES_METRIC_IDS = (
+    "sales_order_count",
+    "sales_amount_total",
+    "sales_actual_payable_total",
+)
+_OPTIONAL_REPORT_REASON = {
+    "trend": "REPORT_SECTION_TREND_OMITTED_MISSING_EVIDENCE",
+    "year_over_year": "REPORT_SECTION_YEAR_OVER_YEAR_OMITTED_MISSING_EVIDENCE",
+}
 
 GovernedEvidenceExecutionInput = (
     GovernedMonthlySalesExecutionInputV1 | GovernedAnalyticsExecutionInputV2
@@ -81,6 +92,122 @@ class GovernedSalesEvidencePipelineResult:
     sufficiency_decision: EvidenceSufficiencyDecisionV2
     citation_catalog: EvidenceCitationCatalogV2
     analysis_input: AnalysisInputV2
+
+
+@dataclass(frozen=True, slots=True)
+class GovernedSalesOmittedSection:
+    section_id: Literal["trend", "year_over_year"]
+    reason_code: str
+
+
+@dataclass(frozen=True, slots=True)
+class GovernedStandardSalesEvidenceResult:
+    metric_results: tuple[GovernedSalesEvidencePipelineResult, ...]
+    omitted_sections: tuple[GovernedSalesOmittedSection, ...]
+
+
+GovernedStandardEvidenceResult = GovernedStandardSalesEvidenceResult
+
+
+def build_governed_standard_sales_evidence_pipelines(
+    *,
+    pipeline_id: str,
+    execution_batch: ExecutionResultBatchV2,
+    execution_inputs: tuple[GovernedAnalyticsExecutionInputV2, ...],
+    execution_plan: ExecutionPlan,
+    analysis_budget: AnalysisBudget,
+    coordinated_at: datetime,
+) -> GovernedStandardSalesEvidenceResult:
+    """Normalize one standard sales report DAG into three metric Analysis inputs."""
+
+    return build_governed_standard_evidence_pipelines(
+        pipeline_id=pipeline_id,
+        execution_batch=execution_batch,
+        execution_inputs=execution_inputs,
+        execution_plan=execution_plan,
+        analysis_budget=analysis_budget,
+        coordinated_at=coordinated_at,
+        core_metric_ids=_STANDARD_SALES_METRIC_IDS,
+    )
+
+
+def build_governed_standard_evidence_pipelines(
+    *,
+    pipeline_id: str,
+    execution_batch: ExecutionResultBatchV2,
+    execution_inputs: tuple[GovernedAnalyticsExecutionInputV2, ...],
+    execution_plan: ExecutionPlan,
+    analysis_budget: AnalysisBudget,
+    coordinated_at: datetime,
+    core_metric_ids: tuple[str, ...],
+) -> GovernedStandardSalesEvidenceResult:
+    """Normalize one approved independent report family without changing closure rules."""
+
+    inputs = tuple(
+        GovernedAnalyticsExecutionInputV2.model_validate(item.model_dump())
+        for item in execution_inputs
+    )
+    batch = ExecutionResultBatchV2.model_validate(execution_batch.model_dump())
+    plan = validate_execution_plan_structure(
+        ExecutionPlan.model_validate(execution_plan.model_dump())
+    )
+    budget = AnalysisBudget.model_validate(analysis_budget.model_dump())
+    if not inputs:
+        raise ValueError("standard sales Evidence requires compiled report inputs")
+    _validate_standard_report_batch(
+        inputs,
+        batch,
+        plan,
+        core_metric_ids=core_metric_ids,
+        coordinated_at=coordinated_at,
+    )
+
+    node_ids = tuple(node.node_id for node in plan.nodes)
+    envelope_by_node = {item.node_ref.node_id: item for item in batch.results}
+    input_by_node = dict(zip(node_ids, inputs, strict=True))
+    first_window = inputs[0].report_window
+    assert first_window is not None
+    optional_roles = (
+        ("trend", "year_over_year") if first_window.period_type == "month" else ("trend",)
+    )
+    present_roles = {
+        item.report_window.window_role for item in inputs if item.report_window is not None
+    }
+    omitted_roles = {
+        role
+        for role in optional_roles
+        if role not in present_roles
+        or any(
+            envelope_by_node[node_id].status != "ok"
+            for node_id, item in input_by_node.items()
+            if item.report_window is not None and item.report_window.window_role == role
+        )
+    }
+    admitted_roles = {"primary", "previous_period", *optional_roles} - omitted_roles
+    omitted = tuple(
+        GovernedSalesOmittedSection(role, _OPTIONAL_REPORT_REASON[role])
+        for role in optional_roles
+        if role in omitted_roles
+    )
+    metric_results = tuple(
+        _build_standard_metric_evidence(
+            pipeline_id=f"{pipeline_id}:{metric_id}",
+            metric_id=metric_id,
+            batch=batch,
+            plan=plan,
+            node_inputs=input_by_node,
+            envelopes=envelope_by_node,
+            admitted_roles=admitted_roles,
+            omitted=omitted,
+            budget=budget,
+            coordinated_at=coordinated_at,
+        )
+        for metric_id in core_metric_ids
+    )
+    return GovernedStandardSalesEvidenceResult(
+        metric_results=metric_results,
+        omitted_sections=omitted,
+    )
 
 
 def build_governed_sales_evidence_pipeline(
@@ -294,6 +421,332 @@ def build_governed_sales_evidence_pipeline(
         citation_catalog=catalog,
         analysis_input=analysis_input,
     )
+
+
+def _validate_standard_report_batch(
+    inputs: tuple[GovernedAnalyticsExecutionInputV2, ...],
+    batch: ExecutionResultBatchV2,
+    plan: ExecutionPlan,
+    *,
+    core_metric_ids: tuple[str, ...],
+    coordinated_at: datetime,
+) -> None:
+    first = inputs[0]
+    first_window = first.report_window
+    if first_window is None:
+        raise ValueError("standard sales Evidence requires exact report windows")
+    if (
+        plan.shape != "composite"
+        or len(inputs) != len(plan.nodes)
+        or len(batch.results) != len(plan.nodes)
+    ):
+        raise ValueError("standard sales Evidence must close the complete compiled DAG")
+    if (
+        batch.plan_ref.execution_plan_id != plan.execution_id
+        or batch.plan_ref.execution_plan_revision != plan.revision
+        or batch.plan_ref.execution_plan_hash != canonical_sha256(plan)
+    ):
+        raise ValueError("standard sales Evidence plan does not match the sealed batch")
+    if coordinated_at.tzinfo is None or coordinated_at.utcoffset() is None:
+        raise ValueError("pipeline coordination timestamp must be timezone-aware")
+    if coordinated_at < batch.completed_at or coordinated_at >= batch.scope_grant_ref.expires_at:
+        raise ValueError("pipeline coordination must follow Execution and precede expiry")
+    node_ids = tuple(node.node_id for node in plan.nodes)
+    if {item.node_ref.node_id for item in batch.results} != set(node_ids):
+        raise ValueError("standard sales batch must close each planned node exactly once")
+
+    slot_metrics: dict[tuple[str, int], set[str]] = {}
+    for node, execution_input in zip(plan.nodes, inputs, strict=True):
+        window = execution_input.report_window
+        if window is None:
+            raise ValueError("standard sales Evidence requires exact report windows")
+        metric_ids = _metric_ids(execution_input)
+        metric_id = metric_ids[0]
+        expected_requirement = (
+            f"report:{window.window_role}:{window.point_index}:metric:{metric_id}"
+        )
+        expected_inputs = {
+            "execution_input_id": execution_input.execution_input_id,
+            "execution_input_hash": execution_input.content_hash,
+            "report_request_plan_id": window.report_request_plan_ref.artifact_id,
+            "report_request_plan_hash": window.report_request_plan_ref.artifact_hash,
+            "report_window_role": window.window_role,
+            "report_period_type": window.period_type,
+            "report_point_index": str(window.point_index),
+            "report_point_count": str(window.point_count),
+            "period_start_at": window.start_at.isoformat(),
+            "period_end_at_exclusive": window.end_at_exclusive.isoformat(),
+        }
+        if (
+            tuple(node.requirement_ids) != (expected_requirement,)
+            or plan.requirement_types.get(expected_requirement) != _EVIDENCE_KIND
+            or node.inputs != expected_inputs
+        ):
+            raise ValueError("standard sales node does not match its exact report input")
+        if (
+            execution_input.scope_grant != first.scope_grant
+            or execution_input.query_envelope_ref != first.query_envelope_ref
+            or execution_input.route_plan_ref != first.route_plan_ref
+            or execution_input.runtime_lineage != first.runtime_lineage
+            or execution_input.data_profile != first.data_profile
+            or execution_input.source_binding != first.source_binding
+            or window.report_request_plan_ref != first_window.report_request_plan_ref
+            or window.period_type != first_window.period_type
+            or window.timezone != first_window.timezone
+        ):
+            raise ValueError("standard sales inputs must share one authorized runtime closure")
+        slot_metrics.setdefault((window.window_role, window.point_index), set()).add(metric_id)
+    if any(metrics != set(core_metric_ids) for metrics in slot_metrics.values()):
+        raise ValueError("every standard report point requires its complete core KPI set")
+    for role in {role for role, _ in slot_metrics}:
+        role_inputs = tuple(
+            item
+            for item in inputs
+            if item.report_window.window_role == role  # type: ignore[union-attr]
+        )
+        windows = {
+            (
+                item.report_window.point_index,
+                item.report_window.point_count,
+                item.report_window.start_at,
+                item.report_window.end_at_exclusive,
+            )
+            for item in role_inputs
+            if item.report_window is not None
+        }
+        counts = {count for _, count, _, _ in windows}
+        if len(counts) != 1:
+            raise ValueError("standard sales report role point counts conflict")
+        point_count = next(iter(counts))
+        if {index for index, _, _, _ in windows} != set(range(point_count)):
+            raise ValueError("standard sales report role windows are incomplete")
+        if len(windows) != point_count:
+            raise ValueError("standard sales KPI windows are not aligned")
+    for node, execution_input in zip(plan.nodes, inputs, strict=True):
+        envelope = next(item for item in batch.results if item.node_ref.node_id == node.node_id)
+        window = execution_input.report_window
+        assert window is not None
+        if window.window_role in {"primary", "previous_period"} and envelope.status != "ok":
+            raise ValueError("standard sales core period Evidence must succeed")
+
+
+def _build_standard_metric_evidence(
+    *,
+    pipeline_id: str,
+    metric_id: str,
+    batch: ExecutionResultBatchV2,
+    plan: ExecutionPlan,
+    node_inputs: dict[str, GovernedAnalyticsExecutionInputV2],
+    envelopes: dict[str, ToolResultEnvelopeV2],
+    admitted_roles: set[str],
+    omitted: tuple[GovernedSalesOmittedSection, ...],
+    budget: AnalysisBudget,
+    coordinated_at: datetime,
+) -> GovernedSalesEvidencePipelineResult:
+    selected = []
+    for node in plan.nodes:
+        execution_input = node_inputs[node.node_id]
+        window = execution_input.report_window
+        if (
+            window is not None
+            and execution_input.query_spec.metric_ids == (metric_id,)
+            and window.window_role in admitted_roles
+        ):
+            selected.append((node, execution_input, envelopes[node.node_id]))
+    if not selected:
+        raise ValueError("standard sales core metric Evidence is missing")
+    directive = selected[0][1].analysis_directive
+    if any(item.analysis_directive != directive for _, item, _ in selected):
+        raise ValueError("standard sales metric points must share one Analysis Directive")
+
+    query_specs = []
+    items: list[GovernedEvidenceItemV2] = []
+    coverages: list[RequirementCoverageV2] = []
+    citations: list[EvidenceSafeCitationV2] = []
+    omission_codes = tuple(item.reason_code for item in omitted)
+    for selected_index, (node, execution_input, raw_envelope) in enumerate(selected):
+        envelope = raw_envelope
+        if envelope.status != "ok":
+            raise ValueError("admitted standard sales Evidence must succeed")
+        payload = envelope.payload
+        if not isinstance(payload, AnalyticsDataViewPayloadV1) or len(payload.observations) != 1:
+            raise ValueError("one standard sales node must return exactly one observation")
+        if payload.require_resolved_query_spec(execution_input.query_spec) != (
+            execution_input.semantic_closure
+        ):
+            raise ValueError("standard sales payload semantic closure mismatch")
+        observation = payload.observations[0]
+        window = execution_input.report_window
+        assert window is not None
+        expected_requirement = node.requirement_ids[0]
+        bindings = {item.requirement_id: item for item in envelope.requirement_bindings}
+        binding = bindings.get(expected_requirement)
+        if (
+            len(bindings) != 1
+            or binding is None
+            or binding.evidence_kind != _EVIDENCE_KIND
+            or binding.subject_refs != directive.subject_refs
+        ):
+            raise ValueError("standard sales result requirement binding mismatch")
+        if (
+            observation.report_window != window
+            or observation.metric_id != metric_id
+            or observation.source_query_ref != execution_input.query_spec.to_ref()
+            or envelope.freshness.status != "known"
+            or envelope.freshness.data_as_of != execution_input.data_profile.data_as_of
+            or envelope.temporal_scope.period_start != observation.period_start
+            or envelope.temporal_scope.period_end != observation.period_end
+            or envelope.temporal_scope.timezone != window.timezone
+        ):
+            raise ValueError("standard sales observation does not match its report window")
+        expected_limitations = _expected_observation_limitations(
+            execution_input=execution_input,
+            observation=observation,
+        )
+        if observation.limitation_codes != expected_limitations:
+            raise ValueError("standard sales observation limitations are not governed")
+        if len(envelope.provenance) != 1:
+            raise ValueError("standard sales Evidence requires one exact provenance record")
+        provenance = envelope.provenance[0]
+        profile = execution_input.data_profile
+        if (
+            provenance.source_id != execution_input.query_spec.source_id
+            or provenance.source_version != profile.profile_version
+            or provenance.release_id != execution_input.runtime_lineage.release_id
+            or provenance.snapshot_id != profile.profile_id
+            or provenance.data_profile_id != profile.profile_id
+            or provenance.data_profile_version != profile.profile_version
+            or observation.source_provenance_refs != (provenance.provenance_hash,)
+        ):
+            raise ValueError("standard sales source version or provenance mismatch")
+        request = EvidenceCandidateNormalizationRequest(
+            observation_id=observation.observation_id,
+            requirement_id=expected_requirement,
+            candidate_id=f"{pipeline_id}:candidate:{window.window_role}:{window.point_index}",
+        )
+        (candidate,) = EvidenceCandidateV2.normalize_many_from_execution(
+            batch=batch,
+            envelope=envelope,
+            query_spec=execution_input.query_spec,
+            requests=(request,),
+        )
+        evidence_id = f"{pipeline_id}:evidence:{window.window_role}:{window.point_index}"
+        admission_limitations = tuple(
+            sorted(
+                {
+                    *candidate.warning_codes,
+                    *candidate.limitation_codes,
+                    *(omission_codes if selected_index == 0 else ()),
+                }
+            )
+        )
+        item = _admit_candidate(
+            candidate=candidate,
+            evidence_id=evidence_id,
+            admission_limitation_codes=admission_limitations,
+        )
+        items.append(item)
+        citations.append(
+            EvidenceSafeCitationV2(
+                citation_id=f"{pipeline_id}:citation:{window.window_role}:{window.point_index}",
+                evidence_id=evidence_id,
+                source_label_key=_source_label_key(execution_input),
+            )
+        )
+        limited_codes = tuple(
+            sorted(
+                {
+                    *candidate.warning_codes,
+                    *candidate.limitation_codes,
+                    *observation.limitation_codes,
+                    *admission_limitations,
+                }
+            )
+        )
+        limited = bool(limited_codes)
+        coverages.append(
+            RequirementCoverageV2.from_candidate(
+                candidate=candidate,
+                coverage_id=f"{pipeline_id}:coverage:{window.window_role}:{window.point_index}",
+                required_period_start=observation.period_start,
+                required_period_end=observation.period_end,
+                required_timezone=observation.timezone,
+                required_distinct_items=1,
+                status="limited" if limited else "covered",
+                matching_item_ids=(evidence_id,),
+                qualified_item_ids=() if limited else (evidence_id,),
+                limited_item_ids=(evidence_id,) if limited else (),
+                reason_codes=limited_codes or ("EVIDENCE_REQUIREMENT_COVERED",),
+            )
+        )
+        query_specs.append(execution_input.query_spec)
+
+    bundle = GovernedEvidenceBundleV2(
+        bundle_id=f"{pipeline_id}:bundle",
+        execution_batch=batch,
+        execution_batch_ref=_batch_ref(batch),
+        execution_envelope_hashes=tuple(item.envelope_hash for item in batch.results),
+        request_ref=batch.request_ref,
+        plan_ref=batch.plan_ref,
+        scope_grant_ref=batch.scope_grant_ref,
+        runtime_lineage_ref=batch.runtime_lineage_ref,
+        directive_ref=directive.to_ref(),
+        query_specs=tuple(query_specs),
+        items=tuple(items),
+        requirement_coverage=tuple(coverages),
+        built_at=coordinated_at,
+    )
+    unresolved = tuple(item.requirement_id for item in coverages if item.status != "covered")
+    limitation_codes = tuple(
+        sorted(
+            {code for item in coverages if item.status != "covered" for code in item.reason_codes}
+        )
+    )
+    outcome = "stop_with_limitations" if unresolved else "sufficient"
+    reasons = limitation_codes or ("EVIDENCE_REQUIREMENTS_SUFFICIENT",)
+    decision = EvidenceSufficiencyDecisionV2.from_bundle(
+        decision_id=f"{pipeline_id}:sufficiency",
+        bundle=bundle,
+        outcome=outcome,
+        unresolved_requirement_ids=unresolved,
+        reason_codes=reasons,
+        next_action=NextAction(
+            action="continue_to_analysis_limited" if unresolved else "continue_to_analysis",
+            reason_code=reasons[0],
+            target_ref=bundle.bundle_id,
+        ),
+        assessed_at=coordinated_at,
+    )
+    catalog = EvidenceCitationCatalogV2.create(
+        catalog_id=f"{pipeline_id}:citations",
+        bundle_ref=bundle.to_ref(),
+        bundle=bundle,
+        citations=tuple(citations),
+    )
+    decision_ref = VersionedArtifactRefV1(
+        artifact_id=decision.decision_id,
+        artifact_schema_version=decision.schema_version,
+        revision=1,
+        artifact_hash=decision.decision_hash,
+    )
+    analysis_input = AnalysisInputV2.create(
+        analysis_input_id=f"{pipeline_id}:analysis-input",
+        request_ref=bundle.request_ref,
+        plan_ref=bundle.plan_ref,
+        scope_grant_ref=bundle.scope_grant_ref,
+        runtime_lineage_ref=bundle.runtime_lineage_ref,
+        directive_ref=directive.to_ref(),
+        directive=directive,
+        evidence_bundle_ref=bundle.to_ref(),
+        evidence=bundle,
+        sufficiency_decision_ref=decision_ref,
+        sufficiency_decision=decision,
+        handoff_mode="limited" if unresolved else "full",
+        limitations=limitation_codes,
+        budget=budget,
+        handoff_at=coordinated_at,
+    )
+    return GovernedSalesEvidencePipelineResult(bundle, decision, catalog, analysis_input)
 
 
 def _resolve_execution_input(
@@ -578,6 +1031,7 @@ def _admit_candidate(
     *,
     candidate: EvidenceCandidateV2,
     evidence_id: str,
+    admission_limitation_codes: tuple[str, ...] = (),
 ) -> GovernedEvidenceItemV2:
     return GovernedEvidenceItemV2(
         evidence_id=evidence_id,
@@ -602,6 +1056,7 @@ def _admit_candidate(
                 ),
             }
         ),
+        admission_limitation_codes=admission_limitation_codes,
     )
 
 
@@ -620,5 +1075,10 @@ def _batch_ref(batch: ExecutionResultBatchV2) -> VersionedArtifactRefV1:
 
 __all__ = [
     "GovernedSalesEvidencePipelineResult",
+    "GovernedSalesOmittedSection",
+    "GovernedStandardSalesEvidenceResult",
+    "GovernedStandardEvidenceResult",
     "build_governed_sales_evidence_pipeline",
+    "build_governed_standard_evidence_pipelines",
+    "build_governed_standard_sales_evidence_pipelines",
 ]

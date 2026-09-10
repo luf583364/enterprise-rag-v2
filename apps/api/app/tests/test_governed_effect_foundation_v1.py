@@ -332,12 +332,27 @@ def test_e2_requires_exact_unexpired_one_shot_approval() -> None:
 @pytest.mark.parametrize(
     ("overrides", "expected"),
     (
-        ({"current_request_ref": _request_ref().model_copy(update={"actor_id": "actor-2"})}, "EFFECT_REQUEST_MISMATCH"),
-        ({"current_plan_ref": _plan_ref().model_copy(update={"execution_plan_hash": "f" * 64})}, "EFFECT_PLAN_MISMATCH"),
-        ({"current_scope_grant_ref": _scope_ref().model_copy(update={"grant_hash": "e" * 64})}, "EFFECT_SCOPE_GRANT_MISMATCH"),
-        ({"current_runtime_lineage_ref": _runtime_ref(policy="effect-policy-release-2")}, "EFFECT_RUNTIME_LINEAGE_MISMATCH"),
+        (
+            {"current_request_ref": _request_ref().model_copy(update={"actor_id": "actor-2"})},
+            "EFFECT_REQUEST_MISMATCH",
+        ),
+        (
+            {"current_plan_ref": _plan_ref().model_copy(update={"execution_plan_hash": "f" * 64})},
+            "EFFECT_PLAN_MISMATCH",
+        ),
+        (
+            {"current_scope_grant_ref": _scope_ref().model_copy(update={"grant_hash": "e" * 64})},
+            "EFFECT_SCOPE_GRANT_MISMATCH",
+        ),
+        (
+            {"current_runtime_lineage_ref": _runtime_ref(policy="effect-policy-release-2")},
+            "EFFECT_RUNTIME_LINEAGE_MISMATCH",
+        ),
         ({"budget_reserved": False}, "EFFECT_BUDGET_NOT_RESERVED"),
-        ({"idempotency_bindings": {"request-1:todo.create:1": "f" * 64}}, "EFFECT_IDEMPOTENCY_CONFLICT"),
+        (
+            {"idempotency_bindings": {"request-1:todo.create:1": "f" * 64}},
+            "EFFECT_IDEMPOTENCY_CONFLICT",
+        ),
     ),
 )
 def test_admission_fails_closed_with_stable_reason_codes(

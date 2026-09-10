@@ -1,0 +1,52 @@
+{
+  "skill": "report.generate-governed@1.0.0",
+  "synthetic": true,
+  "online_skill_registered": false,
+  "template": "sales_analysis_v1@2.5.0",
+  "planned_pages": 6,
+  "pdf_pages": 6,
+  "status": "rendered_page_checks_passed",
+  "files": [
+    {
+      "name": "report.html",
+      "sha256": "f336f40643c33f3748ca8dfd90b481c470529a3e3a3dbe41ddbfd06fde237229"
+    },
+    {
+      "name": "snapshot.json",
+      "sha256": "0f36b015b2e0384eca3825f252348452136e130ceacfb4995d4c9b1d6f82a6ec"
+    },
+    {
+      "name": "report.pdf",
+      "sha256": "a59688a34ba0f2b7197966ed9372fc60e3e247b58f87426a0c081f8f413d23b3"
+    },
+    {
+      "name": "report.xlsx",
+      "sha256": "4b7969251f23b3ce614aa38a7000fd420e7849c923e0d11f0915ada8be83bc9f"
+    },
+    {
+      "name": "page-1.png",
+      "sha256": "ae633e8b42765b5cf82b4d7f45abaf90e3c8476fbca231d04a685c7ad75a2a62"
+    },
+    {
+      "name": "page-2.png",
+      "sha256": "0d433abe700a8eb3bb622278ffc08e177cd3d473b5e837ddf9ea7415bbe1a0b3"
+    },
+    {
+      "name": "page-3.png",
+      "sha256": "0230ba753adf6ef8a7337023c4b8e094c9a9dbe6ae6f9920d024c03fb363be26"
+    },
+    {
+      "name": "page-4.png",
+      "sha256": "a39e0aa76811ebbdfbf70808d8010ce99edda2891703c80df1c2c9f54179278c"
+    },
+    {
+      "name": "page-5.png",
+      "sha256": "f1af6b1020458919c9c3b9ed5702ab206c8e8bd8c3ff06769d9337890950fa1c"
+    },
+    {
+      "name": "page-6.png",
+      "sha256": "8e2f320d1201f5e75445f2b8bda90b5d8b2d054ce064bbe895f8a783d36a9fda"
+    }
+  ],
+  "visual_review": "passed_manual_all_6_pages"
+}

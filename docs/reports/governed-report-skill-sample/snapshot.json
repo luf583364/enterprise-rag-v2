@@ -1,0 +1,506 @@
+{
+  "report_id": "offline-governed-report-demo",
+  "report_type": "analysis_result",
+  "period_type": "custom",
+  "period_start": "2026-02-01",
+  "period_end": "2026-07-31",
+  "data_as_of": "2026-08-11T15:00:00+08:00",
+  "template_id": "sales_summary",
+  "template_version": "1.0",
+  "metrics_snapshot": [
+    {
+      "section_id": "summary",
+      "items": [
+        {
+          "metric_id": "revenue",
+          "label": "7 月收入",
+          "value": "1200",
+          "display_value": "1,200",
+          "unit": "万元",
+          "comparison_value": "1000",
+          "comparison_rate": "20.0"
+        },
+        {
+          "metric_id": "gross_margin_rate",
+          "label": "7 月毛利率",
+          "value": "18.0",
+          "display_value": "18.0",
+          "unit": "%",
+          "comparison_value": "20.0"
+        },
+        {
+          "metric_id": "return_rate",
+          "label": "7 月退货率",
+          "value": "3.2",
+          "display_value": "3.2",
+          "unit": "%"
+        }
+      ]
+    }
+  ],
+  "charts_snapshot": [
+    {
+      "section_id": "trend",
+      "items": [
+        {
+          "title": "近 6 个月收入趋势",
+          "chart_type": "line",
+          "labels": [
+            "2026-02",
+            "2026-03",
+            "2026-04",
+            "2026-05",
+            "2026-06",
+            "2026-07"
+          ],
+          "series": [
+            {
+              "name": "收入",
+              "values": [
+                "860",
+                "910",
+                "980",
+                "1040",
+                "1000",
+                "1200"
+              ]
+            }
+          ],
+          "unit": "万元"
+        }
+      ]
+    },
+    {
+      "section_id": "product",
+      "items": [
+        {
+          "title": "7 月产品收入结构",
+          "chart_type": "bar",
+          "series": [
+            {
+              "name": "收入",
+              "values": [
+                "520",
+                "410",
+                "270"
+              ]
+            }
+          ],
+          "labels": [
+            "产品 A",
+            "产品 B",
+            "产品 C"
+          ],
+          "unit": "万元"
+        }
+      ]
+    },
+    {
+      "section_id": "region",
+      "items": [
+        {
+          "title": "7 月区域收入分布",
+          "chart_type": "bar",
+          "unit": "万元",
+          "labels": [
+            "华东",
+            "华南",
+            "其他区域"
+          ],
+          "series": [
+            {
+              "name": "收入",
+              "values": [
+                "660",
+                "360",
+                "180"
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "tables_snapshot": [
+    {
+      "section_id": "trend",
+      "items": [
+        {
+          "title": "月度经营指标",
+          "columns": [
+            "月份",
+            "收入（万元）",
+            "毛利率（%）"
+          ],
+          "rows": [
+            [
+              "2026-02",
+              "860",
+              "19.2"
+            ],
+            [
+              "2026-03",
+              "910",
+              "19.0"
+            ],
+            [
+              "2026-04",
+              "980",
+              "18.7"
+            ],
+            [
+              "2026-05",
+              "1040",
+              "18.5"
+            ],
+            [
+              "2026-06",
+              "1000",
+              "20.0"
+            ],
+            [
+              "2026-07",
+              "1200",
+              "18.0"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "section_id": "product",
+      "items": [
+        {
+          "title": "7 月产品收入结构",
+          "columns": [
+            "产品",
+            "收入（万元）",
+            "收入占比（%）"
+          ],
+          "rows": [
+            [
+              "产品 A",
+              "520",
+              "43.3"
+            ],
+            [
+              "产品 B",
+              "410",
+              "34.2"
+            ],
+            [
+              "产品 C",
+              "270",
+              "22.5"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "section_id": "region",
+      "items": [
+        {
+          "title": "7 月区域收入分布",
+          "columns": [
+            "区域",
+            "收入（万元）",
+            "收入占比（%）"
+          ],
+          "rows": [
+            [
+              "华东",
+              "660",
+              "55.0"
+            ],
+            [
+              "华南",
+              "360",
+              "30.0"
+            ],
+            [
+              "其他区域",
+              "180",
+              "15.0"
+            ]
+          ]
+        }
+      ]
+    }
+  ],
+  "narrative": "合成数据演示：7 月收入 1,200 万元，环比增长 20.0%；毛利率 18.0%，比较期 20.0%；退货率 3.2%。规模与盈利质量应分开评价，现有证据不足以解释变化原因。",
+  "source_query_ids": [
+    "evidence-audit-monthly-revenue",
+    "evidence-audit-margin",
+    "evidence-audit-product-structure",
+    "evidence-audit-region"
+  ],
+  "narratives_snapshot": [
+    {
+      "schema_version": "report-narrative-snapshot.v1",
+      "narrative_id": "audit-narrative-1",
+      "placement": "executive",
+      "audience": "management",
+      "title": "从结果看：收入在 7 月恢复增长",
+      "body": "收入经历 2—5 月连续增长、6 月短暂回落后，在 7 月回升至阶段高点。当前序列能够确认增长恢复，但不足以推断后续月份仍将延续同等增幅。",
+      "claim_text_hash": "237c9ff7d7e5c089202553bf4765e5f893b29a1b351bf7c2c9fffbe1d74694b7",
+      "claim_ids": [
+        "audit-claim-1"
+      ],
+      "data_view_ids": [],
+      "citation_ids": [
+        "CIT-AUDIT-001"
+      ],
+      "evidence_ids": [
+        "evidence-audit-monthly-revenue"
+      ]
+    },
+    {
+      "schema_version": "report-narrative-snapshot.v1",
+      "narrative_id": "audit-narrative-2",
+      "placement": "executive",
+      "audience": "management",
+      "title": "从质量看：规模与盈利需要分开评价",
+      "body": "7 月收入增长与毛利率低于比较期同时出现。评价本期结果时应同时关注收入贡献和毛利贡献，避免单一规模指标掩盖盈利质量变化。",
+      "claim_text_hash": "cebdf5dc70a4b4fd365c633160a6cd1dc63b6a9ee27a4f02905ed93c8fa8ccbd",
+      "claim_ids": [
+        "audit-claim-2"
+      ],
+      "data_view_ids": [],
+      "citation_ids": [
+        "CIT-AUDIT-001",
+        "CIT-AUDIT-002"
+      ],
+      "evidence_ids": [
+        "evidence-audit-monthly-revenue",
+        "evidence-audit-margin"
+      ]
+    },
+    {
+      "schema_version": "report-narrative-snapshot.v1",
+      "narrative_id": "audit-narrative-3",
+      "placement": "performance",
+      "audience": "management",
+      "title": "增长节奏",
+      "body": "6 月收入回落，7 月回升至序列高点；这不是持续加速增长。",
+      "claim_text_hash": "7eaf6ffe560e3fbe692017b6ed34663dc97fc88ed570b040cedfa09cb2a5d198",
+      "claim_ids": [
+        "audit-claim-3"
+      ],
+      "data_view_ids": [
+        "revenue-trend"
+      ],
+      "citation_ids": [
+        "CIT-AUDIT-001"
+      ],
+      "evidence_ids": [
+        "evidence-audit-monthly-revenue"
+      ]
+    },
+    {
+      "schema_version": "report-narrative-snapshot.v1",
+      "narrative_id": "audit-narrative-4",
+      "placement": "performance",
+      "audience": "management",
+      "title": "指标联读",
+      "body": "收入与毛利率应联合阅读；缺少价格、成本证据，不判断变化原因。",
+      "claim_text_hash": "7a9719845fd159555839c7c7032849d0411fbff2a18ad5e36e5a7486b7d2e2c0",
+      "claim_ids": [
+        "audit-claim-4"
+      ],
+      "data_view_ids": [
+        "revenue-trend"
+      ],
+      "citation_ids": [
+        "CIT-AUDIT-002"
+      ],
+      "evidence_ids": [
+        "evidence-audit-margin"
+      ]
+    },
+    {
+      "schema_version": "report-narrative-snapshot.v1",
+      "narrative_id": "audit-narrative-5",
+      "placement": "dimension",
+      "audience": "management",
+      "title": "产品收入保持多层分布",
+      "body": "产品 A、B、C 分别贡献本期收入的 43.3%、34.2% 和 22.5%。当前数据可以描述收入结构，但不评价产品结构是否改善。",
+      "claim_text_hash": "d01024db046a37210a08ebd3ff71f9481e979cf2680c8832553201b42b8e6f3b",
+      "claim_ids": [
+        "audit-claim-5"
+      ],
+      "data_view_ids": [
+        "product"
+      ],
+      "citation_ids": [
+        "CIT-AUDIT-003"
+      ],
+      "evidence_ids": [
+        "evidence-audit-product-structure"
+      ]
+    },
+    {
+      "schema_version": "report-narrative-snapshot.v1",
+      "narrative_id": "audit-narrative-6",
+      "placement": "dimension",
+      "audience": "management",
+      "title": "前两类产品贡献占比较高",
+      "body": "产品 A 与产品 B 合计贡献本期收入的 77.5%。该结果说明当前收入主要集中在前两类产品，但缺少比较期和毛利贡献数据，不判断集中度变化及盈利影响。",
+      "claim_text_hash": "982c241783a56bff1d27ef4f1df850f55d7146a299a4726ee85c442dc163c64a",
+      "claim_ids": [
+        "audit-claim-6"
+      ],
+      "data_view_ids": [
+        "product"
+      ],
+      "citation_ids": [
+        "CIT-AUDIT-003"
+      ],
+      "evidence_ids": [
+        "evidence-audit-product-structure"
+      ]
+    },
+    {
+      "schema_version": "report-narrative-snapshot.v1",
+      "narrative_id": "audit-narrative-7",
+      "placement": "governance",
+      "audience": "management",
+      "title": "收入与毛利率需要联合阅读",
+      "body": "收入描述经营规模，毛利率描述单位收入的毛利水平。二者方向分化时应分别呈现，不能用其中一项替代另一项。",
+      "claim_text_hash": "7ebb58d366c8c37ef60370d6c2cce6f5f35ab5b14ce51b6918c32ca0243b9bcb",
+      "claim_ids": [
+        "audit-claim-7"
+      ],
+      "data_view_ids": [],
+      "citation_ids": [
+        "CIT-AUDIT-001",
+        "CIT-AUDIT-002"
+      ],
+      "evidence_ids": [
+        "evidence-audit-monthly-revenue",
+        "evidence-audit-margin"
+      ]
+    },
+    {
+      "schema_version": "report-narrative-snapshot.v1",
+      "narrative_id": "audit-narrative-8",
+      "placement": "governance",
+      "audience": "management",
+      "title": "退货率只展示当前状态",
+      "body": "退货率当前值为 3.2%，但没有相同口径的比较期数据，因此只能回答本期值，不能判断是否改善。",
+      "claim_text_hash": "a4535c9e29676a00146d4de0203795c58869af96a37f3d9ac686263cc03cf8e8",
+      "claim_ids": [
+        "audit-claim-8"
+      ],
+      "data_view_ids": [],
+      "citation_ids": [
+        "CIT-AUDIT-002"
+      ],
+      "evidence_ids": [
+        "evidence-audit-margin"
+      ]
+    },
+    {
+      "schema_version": "report-narrative-snapshot.v1",
+      "narrative_id": "audit-region-narrative-1",
+      "placement": "dimension",
+      "audience": "management",
+      "title": "华东是当前主要收入来源",
+      "body": "华东收入为 660 万元，占本期收入的 55.0%；华南为 360 万元，占 30.0%。这组数据只描述已提供区域的收入分布，不等同于市场份额，也不能用于判断区域利润。",
+      "claim_text_hash": "2cf1a7709ff3c328710b3ab40c6d4faa46ce7e51a232a67ee370b88af83d5563",
+      "claim_ids": [
+        "audit-region-claim-1"
+      ],
+      "data_view_ids": [
+        "region"
+      ],
+      "citation_ids": [
+        "CIT-AUDIT-004"
+      ],
+      "evidence_ids": [
+        "evidence-audit-region"
+      ]
+    },
+    {
+      "schema_version": "report-narrative-snapshot.v1",
+      "narrative_id": "audit-region-narrative-2",
+      "placement": "dimension",
+      "audience": "management",
+      "title": "后续关注需要额外证据",
+      "body": "建议在既有授权范围内补充区域比较期与客户结构后，再评估收入集中度变化。当前没有区域成本、客户留存或行业容量数据，不据此提出扩张结论。",
+      "claim_text_hash": "50a17ee1641dfb1e46e5dabaf6fdfe9d6979040f231335585d9b53f6f4c2d3ef",
+      "claim_ids": [
+        "audit-region-claim-2"
+      ],
+      "data_view_ids": [
+        "region"
+      ],
+      "citation_ids": [
+        "CIT-AUDIT-004"
+      ],
+      "evidence_ids": [
+        "evidence-audit-region"
+      ]
+    }
+  ],
+  "plans_snapshot": [],
+  "detail_projection": [],
+  "source_snapshot": {
+    "source_name": "演示数据 · 非真实经营结果",
+    "source_version": "synthetic-demo-1.0.0",
+    "limitations": [
+      "演示数据 · 非真实经营结果；CIT-AUDIT 编号仅用于演示引用。",
+      "缺少价格、折扣和成本证据，不作经营原因归因。",
+      "退货率没有同口径比较期，不判断是否改善。"
+    ],
+    "citations": [
+      {
+        "citation_id": "CIT-AUDIT-001",
+        "evidence_id": "evidence-audit-monthly-revenue"
+      },
+      {
+        "citation_id": "CIT-AUDIT-002",
+        "evidence_id": "evidence-audit-margin"
+      },
+      {
+        "citation_id": "CIT-AUDIT-003",
+        "evidence_id": "evidence-audit-product-structure"
+      },
+      {
+        "citation_id": "CIT-AUDIT-004",
+        "evidence_id": "evidence-audit-region"
+      }
+    ],
+    "anomaly_observations": [
+      {
+        "label": "毛利率变化",
+        "fact": "7 月毛利率为 18.0%，已验证比较期数值为 20.0%。",
+        "evidence": "evidence-audit-margin"
+      }
+    ],
+    "management_follow_ups": [
+      {
+        "priority": "中",
+        "fact": "7 月收入为 1,200 万元，毛利率为 18.0%。",
+        "evidence": "evidence-audit-monthly-revenue + evidence-audit-margin",
+        "confirmation": "请业务所有者结合已授权经营背景确认收入增长与毛利率变化的业务原因。"
+      }
+    ],
+    "fixture_kind": "synthetic_report_demo"
+  },
+  "metric_versions": {
+    "revenue": "metric.revenue.v1",
+    "gross_margin_rate": "metric.gross_margin_rate.v1",
+    "return_rate": "metric.return_rate.v1"
+  },
+  "trace_id": "trace-report-skill-audit",
+  "release_id": "report-skill-incubation-v1",
+  "workspace_mode": "business",
+  "created_at": "2026-08-11T15:00:00+08:00",
+  "created_by": "offline-audit-fixture",
+  "created_by_role": "owner",
+  "status": "ready",
+  "export_artifacts": {},
+  "content_hash": "e59639ea7fd95610e0f71fea284eee894c20eb0af81d687997793799a73204ff",
+  "is_latest": true
+}

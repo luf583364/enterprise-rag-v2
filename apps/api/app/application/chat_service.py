@@ -11,10 +11,11 @@ import logging
 import re
 import time
 import uuid
-from collections.abc import AsyncIterator, Callable, Mapping
+from collections.abc import AsyncIterator, Awaitable, Callable, Mapping
 from contextlib import aclosing
 from dataclasses import dataclass, field
 from datetime import date, datetime, timezone
+from functools import partial
 from typing import Any, Literal
 
 import anyio
@@ -40,6 +41,7 @@ from app.application.authorized_resource_routing_service import (
 from app.application.business_service import BusinessService
 from app.application.capability_result_capture import capture_capability_result
 from app.application.db_service import DbService
+from app.application.execution_progress import ObservedResult, stream_execution_progress
 from app.application.document_rag_primary_runtime import (
     DocumentRagPrimaryError,
     DocumentRagPrimaryResult,
@@ -49,6 +51,11 @@ from app.application.legacy_execution_intent_adapter import (
     LegacyExecutionIntent,
     LegacyExecutionIntentAdapter,
     LegacyExecutionIntentDenied,
+)
+from app.application.goal_execution_resolver import GoalExecutionResolver
+from app.domain.agent_run.goal_execution_resolution import (
+    GoalExecutionResolution,
+    TARGET_BY_LEGACY_ROUTE,
 )
 from app.application.replay_service import ReplayCaptureContext, ReplayCaptureService
 from app.application.route_plan_service import RoutePlanService, RoutePlanningResult
@@ -116,6 +123,7 @@ from app.domain.retrieval.identifiers import extract_identifiers
 from app.domain.routing.router import RouteDecision, decide_route
 from app.schemas.chat import ChatRequest, ChatResponse
 from app.schemas.events import (
+    TaskProgressEvent,
     AnswerDeltaEvent,
     CitationItem,
     CitationsEvent,
@@ -291,6 +299,7 @@ async def run_chat_stream(
     root_span_id: str | None = None,
     route_plan_service: RoutePlanService | None = None,
     legacy_execution_intent_adapter: LegacyExecutionIntentAdapter | None = None,
+    goal_execution_resolver: GoalExecutionResolver | None = None,
     document_rag_primary_runtime: DocumentRagPrimaryRuntime | None = None,
     fixed_e0_chat_primary: Any | None = None,
     attachment_full_text_primary: Any | None = None,
@@ -453,7 +462,7 @@ async def run_chat_stream(
     route_plan_failure_code: str | None = None
     route_plan_failure_detail: str | None = None
     route_plan_latency_ms = 0
-    execution_intent: LegacyExecutionIntent | None = None
+    execution_intent: LegacyExecutionIntent | GoalExecutionResolution | None = None
     if route_plan_service is not None:
         if query_envelope is None or shared_packet is None:
             route_plan_failure_code = "ROUTE_PLAN_PREREQUISITE_MISSING"
@@ -483,7 +492,9 @@ async def run_chat_stream(
         # compatibility interlock: the interlock treats a wholly absent plan
         # as fail-closed for callers that bypass planning, but it must not mask
         # a planner exception as "sales primary not configured".
-        if legacy_execution_intent_adapter is not None and (
+        if (
+            goal_execution_resolver is not None or legacy_execution_intent_adapter is not None
+        ) and (
             route_planning is None
             or route_planning.status != "planned"
             or route_planning.plan is None
@@ -572,7 +583,12 @@ async def run_chat_stream(
                     yield event
                 return
             try:
-                execution_intent = legacy_execution_intent_adapter.adapt(
+                bind_execution = (
+                    goal_execution_resolver.resolve
+                    if goal_execution_resolver is not None
+                    else legacy_execution_intent_adapter.adapt
+                )
+                execution_intent = bind_execution(
                     plan=plan_result,
                     grant=route_planning.grant,
                     envelope=query_envelope,
@@ -720,10 +736,13 @@ async def run_chat_stream(
             and resource_routing_decision is not None
             and delivery_view_consumer is not None
         ):
+            progress_started = False
+            observed_result = None
             try:
                 if delivery_view_attempted is not None:
                     delivery_view_attempted()
-                primary = await fixed_e0_chat_primary.run(
+                run_primary = partial(
+                    fixed_e0_chat_primary.run,
                     query_envelope=query_envelope,
                     context_packet=shared_packet,
                     route_plan=route_planning.plan,
@@ -732,11 +751,24 @@ async def run_chat_stream(
                     analysis_directive=route_planning.analysis_directive,
                     analysis_directive_decision=route_planning.analysis_directive_decision,
                 )
-                yield StartEvent(
-                    request_id=request_id,
-                    session_id=request.session_id,
-                    timestamp=datetime.now(timezone.utc).isoformat(),
-                )
+                async with aclosing(
+                    _primary_progress_events(run_primary, request, request_id)
+                ) as progress_events:
+                    async for update in progress_events:
+                        if isinstance(update, ObservedResult):
+                            observed_result = update if update.progress is not None else None
+                            if update.error is not None:
+                                raise update.error
+                            primary = update.value
+                        else:
+                            progress_started = progress_started or isinstance(update, StartEvent)
+                            yield update
+                if not progress_started:
+                    yield StartEvent(
+                        request_id=request_id,
+                        session_id=request.session_id,
+                        timestamp=datetime.now(timezone.utc).isoformat(),
+                    )
                 yield ContextEvent(
                     dialogue_act="new_question",
                     standalone_query=shared_packet.effective_query,
@@ -769,12 +801,21 @@ async def run_chat_stream(
                 yield CitationsEvent(
                     items=[_project_primary_citation(item) for item in primary.citations]
                 )
+                if observed_result is not None:
+                    yield TaskProgressEvent(
+                        progress=observed_result.progress.finish_delivery(primary.view_model.status)
+                    )
                 yield DoneEvent(
                     request_id=request_id,
                     latency_ms=int((time.monotonic() - request_started) * 1000),
                 )
                 return
             except Exception as exc:
+                if (
+                    observed_result is not None
+                    and observed_result.progress.snapshot.status == "running"
+                ):
+                    yield TaskProgressEvent(progress=observed_result.progress.finish("failed"))
                 logger.exception(
                     "fixed E0 cockpit primary failed",
                     extra={"request_id": request_id},
@@ -790,14 +831,27 @@ async def run_chat_stream(
                     sink=sink,
                     badcase_store=badcase_store,
                     release_id=release_id,
-                    terminal_stage="execution",
+                    terminal_stage=(
+                        observed_result.progress.snapshot.phase
+                        if observed_result is not None
+                        and observed_result.progress.snapshot.phase != "planning"
+                        else "execution"
+                    ),
                     authorization_outcome=route_planning.grant.scope_outcome,
                     workspace_trace_id=(
                         str(request.routing_trace_id) if request.routing_trace_id else None
                     ),
                     additional_reason_codes=("FIXED_E0_LEGACY_FALLBACK_BLOCKED",),
+                    execution_invoked=(
+                        observed_result is not None
+                        and observed_result.progress.snapshot.plan_revision > 0
+                    ),
+                    retrieval_invoked=(
+                        observed_result is not None and observed_result.progress.retrieval_invoked
+                    ),
                 ):
-                    yield event
+                    if not (progress_started and isinstance(event, StartEvent)):
+                        yield event
                 return
         async for event in _route_plan_terminal_events(
             request=request,
@@ -837,6 +891,8 @@ async def run_chat_stream(
             and route_planning.grant is not None
             and delivery_view_consumer is not None
         ):
+            progress_started = False
+            observed_result = None
             try:
                 if delivery_view_attempted is not None:
                     delivery_view_attempted()
@@ -851,7 +907,8 @@ async def run_chat_stream(
                             session_id=request.session_id,
                         )
 
-                    primary = await attachment_primary_dispatcher.dispatch(
+                    run_primary = partial(
+                        attachment_primary_dispatcher.dispatch,
                         route_plan=route_planning.plan,
                         run_profile=_run_attachment_profile,
                     )
@@ -866,13 +923,26 @@ async def run_chat_stream(
                         raise AttachmentPrimaryDispatcherError(
                             "ATTACHMENT_TARGETED_PRIMARY_NOT_CONFIGURED"
                         )
-                    primary = await attachment_full_text_primary.run(
+                    run_primary = partial(
+                        attachment_full_text_primary.run,
                         query_envelope=query_envelope,
                         context_packet=shared_packet,
                         route_plan=route_planning.plan,
                         grant=route_planning.grant,
                         session_id=request.session_id,
                     )
+                async with aclosing(
+                    _primary_progress_events(run_primary, request, request_id)
+                ) as progress_events:
+                    async for update in progress_events:
+                        if isinstance(update, ObservedResult):
+                            observed_result = update if update.progress is not None else None
+                            if update.error is not None:
+                                raise update.error
+                            primary = update.value
+                        else:
+                            progress_started = progress_started or isinstance(update, StartEvent)
+                            yield update
                 compatibility_text = str(getattr(primary, "compatibility_text", "")).strip()
                 if not compatibility_text:
                     raise AttachmentPrimaryDispatcherError(
@@ -893,11 +963,12 @@ async def run_chat_stream(
                 # This request-local primary owns Execution -> Evidence -> Analysis
                 # -> Delivery.  The frozen chat wire contract only receives its
                 # deterministic Delivery projection; it never receives raw chunks.
-                yield StartEvent(
-                    request_id=request_id,
-                    session_id=request.session_id,
-                    timestamp=datetime.now(timezone.utc).isoformat(),
-                )
+                if not progress_started:
+                    yield StartEvent(
+                        request_id=request_id,
+                        session_id=request.session_id,
+                        timestamp=datetime.now(timezone.utc).isoformat(),
+                    )
                 yield ContextEvent(
                     dialogue_act="new_question",
                     standalone_query=shared_packet.effective_query,
@@ -939,12 +1010,21 @@ async def run_chat_stream(
                 # only by AnswerView.  The legacy CitationsEvent cannot represent
                 # its source type without a contract change.
                 yield CitationsEvent(items=[])
+                if observed_result is not None:
+                    yield TaskProgressEvent(
+                        progress=observed_result.progress.finish_delivery(primary.view_model.status)
+                    )
                 yield DoneEvent(
                     request_id=request_id,
                     latency_ms=int((time.monotonic() - request_started) * 1000),
                 )
                 return
             except Exception as exc:
+                if (
+                    observed_result is not None
+                    and observed_result.progress.snapshot.status == "running"
+                ):
+                    yield TaskProgressEvent(progress=observed_result.progress.finish("failed"))
                 failure_reason_codes = _safe_attachment_failure_reason_codes(exc)
                 failure_projection = _safe_attachment_failure_projection(exc)
                 reason = (
@@ -982,7 +1062,8 @@ async def run_chat_stream(
                         else "ATTACHMENT_FULL_TEXT_LEGACY_FALLBACK_BLOCKED",
                     ),
                 ):
-                    yield event
+                    if not (progress_started and isinstance(event, StartEvent)):
+                        yield event
                 return
         async for event in _route_plan_terminal_events(
             request=request,
@@ -1016,10 +1097,17 @@ async def run_chat_stream(
             yield event
         return
 
+    execution_target = (
+        execution_intent.target
+        if isinstance(execution_intent, GoalExecutionResolution)
+        else TARGET_BY_LEGACY_ROUTE[execution_intent.route]
+        if execution_intent is not None
+        else None
+    )
     execution_role = execution_intent.role if execution_intent is not None else role
     governed_lf_request = _sales_logistics_primary_interlock_required(route_planning)
     if governed_lf_request or (
-        (execution_intent is not None and execution_intent.route == "business")
+        execution_target == "business_analysis"
         or (execution_intent is None and request.workspace_mode == "business")
     ):
         if governed_lf_request:
@@ -1033,24 +1121,50 @@ async def run_chat_stream(
                 and route_planning.grant is not None
                 and delivery_view_consumer is not None
             ):
+                progress_started = False
+                observed_result = None
                 try:
                     if delivery_view_attempted is not None:
                         delivery_view_attempted()
-                    answer_view = await governed_analytics_chat_primary.run(
+                    run_primary = partial(
+                        governed_analytics_chat_primary.run,
                         query_envelope=query_envelope,
                         context_packet=shared_packet,
                         route_plan=route_planning.plan,
                         grant=route_planning.grant,
                     )
-                    # The LF primary still uses the existing /api/chat SSE
-                    # contract.  Its authoritative AnswerView is computed
-                    # before emission, but `start` must remain the first wire
-                    # event so ordinary clients can accept the stream.
-                    yield StartEvent(
-                        request_id=request_id,
-                        session_id=request.session_id,
-                        timestamp=datetime.now(timezone.utc).isoformat(),
-                    )
+                    async with aclosing(
+                        _primary_progress_events(
+                            run_primary,
+                            request,
+                            request_id,
+                            continue_on_disconnect=(
+                                getattr(
+                                    getattr(route_planning.plan, "delivery_intent", None),
+                                    "mode",
+                                    None,
+                                )
+                                == "report"
+                            ),
+                        )
+                    ) as progress_events:
+                        async for update in progress_events:
+                            if isinstance(update, ObservedResult):
+                                observed_result = update if update.progress is not None else None
+                                if update.error is not None:
+                                    raise update.error
+                                answer_view = update.value
+                            else:
+                                progress_started = progress_started or isinstance(
+                                    update, StartEvent
+                                )
+                                yield update
+                    if not progress_started:
+                        yield StartEvent(
+                            request_id=request_id,
+                            session_id=request.session_id,
+                            timestamp=datetime.now(timezone.utc).isoformat(),
+                        )
                     yield ContextEvent(
                         dialogue_act="new_question",
                         standalone_query=shared_packet.effective_query,
@@ -1063,12 +1177,21 @@ async def run_chat_stream(
                     )
                     delivery_view_consumer(answer_view)
                     yield CitationsEvent(items=[])
+                    if observed_result is not None:
+                        yield TaskProgressEvent(
+                            progress=observed_result.progress.finish_delivery(answer_view.status)
+                        )
                     yield DoneEvent(
                         request_id=request_id,
                         latency_ms=int((time.monotonic() - request_started) * 1000),
                     )
                     return
                 except Exception as exc:
+                    if (
+                        observed_result is not None
+                        and observed_result.progress.snapshot.status == "running"
+                    ):
+                        yield TaskProgressEvent(progress=observed_result.progress.finish("failed"))
                     logger.exception(
                         "governed LF analytics primary failed",
                         extra={"request_id": request_id},
@@ -1619,22 +1742,23 @@ async def run_chat_stream(
         query_log.query_type = slots.query_type
         query_class = classify_query(router_query, slots=slots)
         query_log.semantic_query_type = query_class.query_type
-        legacy_route_started = time.monotonic()
-        legacy_decision = decide_route(
-            router_query,
-            kb_id=request.kb_id,
-            slots=slots,
-            dialogue_act=resolution.dialogue_act,
-            must_retrieve=resolution.must_retrieve,
-        )
-        legacy_route_latency_ms = int((time.monotonic() - legacy_route_started) * 1000)
         decision = (
             RouteDecision(
                 route=execution_intent.route,
                 reason_codes=list(execution_intent.reason_codes),
             )
             if execution_intent is not None
-            else legacy_decision
+            else decide_route(
+                router_query,
+                kb_id=request.kb_id,
+                slots=slots,
+                dialogue_act=resolution.dialogue_act,
+                must_retrieve=resolution.must_retrieve,
+            )
+        )
+        answer_target = execution_target or TARGET_BY_LEGACY_ROUTE.get(
+            decision.route,
+            decision.route,
         )
         direct_answer_no_tools = (
             execution_intent is not None
@@ -1697,7 +1821,7 @@ async def run_chat_stream(
             resource_routing_decision is not None
             and resource_routing_decision.knowledge_base_snapshot_ref is not None
         )
-        if pinned_knowledge_base_request and decision.route != "doc":
+        if pinned_knowledge_base_request and answer_target != "document":
             raise DocumentRagPrimaryError("DOCUMENT_RAG_PRIMARY_ROUTE_NOT_GOVERNED")
         answer_started, answer_start_ts = _start_span()
 
@@ -1740,10 +1864,10 @@ async def run_chat_stream(
             )
             return primary
 
-        if decision.route == "clarify":
+        if answer_target == "clarify":
             query_log.refused = True
             yield AnswerDeltaEvent(content="需要更多信息才能回答，请补充你想追问的对象。")
-        elif decision.route == "doc":
+        elif answer_target == "document":
             if show_retrieval_progress and not pinned_knowledge_base_request:
                 yield AnswerDeltaEvent(content=RETRIEVAL_PROGRESS_TEXT)
             sub_queries = await _decompose_if_multi(
@@ -1773,7 +1897,7 @@ async def run_chat_stream(
             ):
                 query_log.observe(event)
                 yield event
-        elif decision.route == "db":
+        elif answer_target == "record_lookup":
             async for event in _run_db_answer(
                 resolution.standalone_query,
                 db_service=db_service,
@@ -1786,7 +1910,7 @@ async def run_chat_stream(
             ):
                 query_log.observe(event)
                 yield event
-        elif decision.route == "hybrid":
+        elif answer_target == "legacy_hybrid":
             if show_retrieval_progress and not pinned_knowledge_base_request:
                 yield AnswerDeltaEvent(content=RETRIEVAL_PROGRESS_TEXT)
             async with aclosing(
@@ -1869,7 +1993,7 @@ async def run_chat_stream(
             },
             release_id=release_id,
         )
-        if not (decision.route == "doc" and document_rag_primary_runtime is not None):
+        if not (answer_target == "document" and document_rag_primary_runtime is not None):
             _record_lineage(
                 lineage,
                 "legacy.execution.adapted",
@@ -2636,6 +2760,38 @@ def _resource_routing_error_text(code: str) -> str:
     return "请求的知识库安全校验未通过，本次未执行检索，请刷新后重试或联系管理员。"
 
 
+async def _primary_progress_events(
+    run: Callable[[], Awaitable[Any]],
+    request: ChatRequest,
+    request_id: str,
+    *,
+    continue_on_disconnect: bool = False,
+) -> AsyncIterator[BaseModel | ObservedResult[Any]]:
+    """One opt-in transport adapter shared by existing governed primary profiles."""
+    if request.execution_progress_version is None or not getattr(
+        get_settings().flags, "execution_progress_sse_v1", False
+    ):
+        yield ObservedResult(await run(), None)
+        return
+    yield StartEvent(
+        request_id=request_id,
+        session_id=request.session_id,
+        timestamp=datetime.now(timezone.utc).isoformat(),
+    )
+    async with aclosing(
+        stream_execution_progress(
+            run,
+            request_id=request_id,
+            continue_on_disconnect=continue_on_disconnect,
+        )
+    ) as stream:
+        async for update in stream:
+            if isinstance(update, ObservedResult):
+                yield update
+            else:
+                yield TaskProgressEvent(progress=update)
+
+
 async def _route_plan_terminal_events(
     *,
     request: ChatRequest,
@@ -2772,29 +2928,6 @@ def _safe_attachment_failure_projection(exc: Exception) -> _AttachmentFailurePro
         execution_invoked=execution_invoked,
         retrieval_invoked=retrieval_invoked,
     )
-
-
-def _legacy_route_preview(request: ChatRequest, packet: ContextPacket | None) -> str:
-    """Pure old-router preview for comparison; never invokes execution."""
-
-    if request.workspace_mode == "business":
-        return "business"
-    if packet is None:
-        return "chat"
-    plan = packet.query_plan
-    if plan.action == "memory_read":
-        return "chat"
-    if plan.action == "clarify":
-        return "clarify"
-    query = plan.effective_query or plan.raw_query
-    slots = extract_slots(query)
-    return decide_route(
-        query,
-        kb_id=request.kb_id,
-        slots=slots,
-        dialogue_act=("follow_up" if plan.action == "rewrite" else "new_question"),
-        must_retrieve="no_retrieval" not in plan.reason_tags,
-    ).route
 
 
 async def _capture_replay_snapshot(

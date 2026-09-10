@@ -23,9 +23,10 @@ export class SessionsApiError extends Error {
   }
 }
 
-async function getJson<T>(url: string, apiKey?: string): Promise<T> {
+async function getJson<T>(url: string, apiKey?: string, signal?: AbortSignal): Promise<T> {
   const res = await fetch(url, {
     headers: apiKey ? { "X-API-Key": apiKey } : undefined,
+    signal,
   });
   if (!res.ok) {
     throw new SessionsApiError(await res.text(), res.status);
@@ -54,10 +55,11 @@ async function send<T>(
 }
 
 export const sessionsApi = {
-  list: (sessionType?: ServerSessionType, apiKey?: string) =>
+  list: (sessionType?: ServerSessionType, apiKey?: string, signal?: AbortSignal) =>
     getJson<SessionDTO[]>(
       sessionType ? `/api/sessions?session_type=${sessionType}` : "/api/sessions",
       apiKey,
+      signal,
     ),
   create: (req: CreateSessionRequest, apiKey?: string) =>
     send<SessionDTO>("/api/sessions", "POST", req, apiKey),

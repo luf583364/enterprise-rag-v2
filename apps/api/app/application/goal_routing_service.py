@@ -15,7 +15,16 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from app.application.authorized_scope_service import AuthorizedScopeService
+from app.application.authorized_scope_service import AuthorizedScopeService, lf_authorization_source
+from app.application.historical_analysis_access import (
+    HistoricalAnalysisRoutingAuthorizationUnavailable,
+    HistoricalAnalysisRoutingAuthorizer,
+)
+from app.application.report_request_resolver import (
+    REPORT_ANALYSIS_AUTHORIZATION_UNAVAILABLE,
+    ReportRequestResolution,
+    ReportRequestResolver,
+)
 from app.application.temporary_attachment_scope_resolver import (
     TemporaryAttachmentScopeResolver,
 )
@@ -23,13 +32,13 @@ from app.application.resource_authorization_runtime_service import (
     ResourceAuthorizationRuntimeService,
     RuntimeResourceAuthorizationUnavailable,
 )
-from app.application.lf_analytics_request import (
+from app.domain.query_routing.lf_metric_intent import (
     LfAnalyticsRequestRejected,
-    select_lf_analytics_request,
-    select_lf_fixed_sales_monthly_report,
+    select_lf_metric_intent,
+    requests_lf_fixed_sales_monthly_report,
 )
-from app.application.lf_runtime_closure import lf_runtime_versions_for_query
 from app.domain.agent_run.models import ContextPacket
+from app.domain.agent_run.versioned_refs import VersionedArtifactRefV1
 from app.domain.agent_run.registry import AgentRunRegistry
 from app.domain.agent_run.resolver import (
     DeterministicResolver,
@@ -55,7 +64,11 @@ from app.domain.query_routing.goal_adjudication import (
     adjudicate_business_identifier_candidate,
 )
 from app.domain.query_routing.hashing import canonical_sha256
-from app.domain.query_routing.query_envelope import QueryEnvelope, RequestedResources
+from app.domain.query_routing.query_envelope import (
+    QueryEnvelope,
+    QueryEnvelopeV2,
+    RequestedResources,
+)
 from app.domain.query_routing.intent_taxonomy import mapped_goal_types
 from app.domain.query_routing.query_handling_policy import (
     ExecutionCompatibility,
@@ -71,8 +84,17 @@ from app.domain.query_routing.routing_preference import (
     RoutingPreferencePolicy,
     SelectionAwareRoutingPolicy,
 )
-from app.domain.query_routing.route_plan import EvidenceRequirement, GoalSpec, ScopeIntent
+from app.domain.query_routing.route_plan import (
+    EvidenceRequirement,
+    GoalSpec,
+    ScopeIntent,
+    ScopeIntentV2,
+)
 from app.domain.query_routing.scope_grant import AuthorizedScopeGrant
+from app.domain.reporting.request_plan_v1 import (
+    AdHocReportRequestV1,
+    StandardReportRequestV1,
+)
 from app.domain.query_routing.scope_registry_provider import ScopeRegistryProvider
 from app.domain.query_routing.scope_registry_provider import (
     EntityResolvingScopeRegistryProvider,
@@ -80,9 +102,8 @@ from app.domain.query_routing.scope_registry_provider import (
     ScopeRegistryVersionUnavailable,
     SourceBindingVersionedScopeRegistryProvider,
 )
-from app.application.legacy_execution_intent_adapter import (
-    LegacyExecutionIntentDenied,
-    legacy_route_for_goal_types,
+from app.domain.agent_run.goal_execution_resolution import (
+    execution_compatibility_for_goals as _execution_compatibility,
 )
 
 _FIXED_OFFSET_TIMEZONES: dict[str, tzinfo] = {
@@ -122,13 +143,21 @@ class GoalRoutingResult(BaseModel):
     goals: tuple[GoalSpec, ...] = Field(default_factory=tuple, max_length=32)
     scope_intent: ScopeIntent | None = None
     grant: AuthorizedScopeGrant | None = None
+    report_request: StandardReportRequestV1 | AdHocReportRequestV1 | None = None
     reason_codes: tuple[str, ...] = Field(default_factory=tuple, max_length=32)
     missing_requirements: tuple[str, ...] = Field(default_factory=tuple, max_length=32)
 
     @model_validator(mode="after")
     def _validate_result_shape(self) -> "GoalRoutingResult":
         if self.status == "disabled" and any(
-            (self.candidate, self.resolved, self.goals, self.scope_intent, self.grant)
+            (
+                self.candidate,
+                self.resolved,
+                self.goals,
+                self.scope_intent,
+                self.grant,
+                self.report_request,
+            )
         ):
             raise ValueError("disabled routing cannot expose partial routing state")
         if self.status == "proceed":
@@ -154,7 +183,11 @@ class GoalRoutingResult(BaseModel):
                 self.status != "reject"
                 or self.grant is not None
                 or self.missing_requirements
-                or self.reason_codes != (SEMANTIC_UNDERSTANDING_UNAVAILABLE,)
+                or self.reason_codes
+                not in {
+                    (SEMANTIC_UNDERSTANDING_UNAVAILABLE,),
+                    (REPORT_ANALYSIS_AUTHORIZATION_UNAVAILABLE,),
+                }
             ):
                 raise ValueError(
                     "unavailable routing must be a retryable grant-free terminal reject"
@@ -178,12 +211,15 @@ class GoalRoutingService:
         relative_time_enabled: bool = False,
         attachment_full_text_analysis_enabled: bool = False,
         attachment_targeted_retrieval_enabled: bool = False,
+        governed_standard_reports_v1_enabled: bool = False,
+        governed_logistics_reports_v1_enabled: bool = False,
         clock: Callable[[], datetime],
         grant_id_factory: Callable[[], str],
         routing_preference_policy: RoutingPreferencePolicy | None = None,
         scope_registry_provider: ScopeRegistryProvider | None = None,
         resource_authorization_runtime: ResourceAuthorizationRuntimeService | None = None,
         temporary_attachment_scope_resolver: TemporaryAttachmentScopeResolver | None = None,
+        historical_analysis_authorizer: HistoricalAnalysisRoutingAuthorizer | None = None,
     ) -> None:
         self._goal_registry = goal_registry
         self._agent_registry = agent_registry
@@ -193,6 +229,10 @@ class GoalRoutingService:
         self._relative_time_enabled = relative_time_enabled
         self._attachment_full_text_analysis_enabled = attachment_full_text_analysis_enabled
         self._attachment_targeted_retrieval_enabled = attachment_targeted_retrieval_enabled
+        self._governed_standard_reports_v1_enabled = governed_standard_reports_v1_enabled
+        self._report_request_resolver = ReportRequestResolver(
+            logistics_reports_enabled=governed_logistics_reports_v1_enabled
+        )
         self._scope_registry_provider = scope_registry_provider
         self._goal_routing_enabled = goal_routing_enabled
         self._authorized_scope_enabled = authorized_scope_enabled
@@ -201,6 +241,7 @@ class GoalRoutingService:
         self._routing_preference_policy = routing_preference_policy or SelectionAwareRoutingPolicy()
         self._resource_authorization_runtime = resource_authorization_runtime
         self._temporary_attachment_scope_resolver = temporary_attachment_scope_resolver
+        self._historical_analysis_authorizer = historical_analysis_authorizer
 
     def _registry_for_envelope(self, envelope: QueryEnvelope) -> AgentRunRegistry:
         context = ScopeRegistryContext(
@@ -244,64 +285,17 @@ class GoalRoutingService:
             packet=packet,
             envelope=envelope,
         )
+        prepared = self._prepare_candidate(packet, envelope, preference)
+        if isinstance(prepared, GoalRoutingResult):
+            return prepared
+        (
+            candidate,
+            fallback_reason,
+            lf_subject_ref,
+            fixed_report_scope,
+            report_resolution,
+        ) = prepared
         attachment_context_requested = bool(envelope.requested_resources.attachment_refs)
-        fallback_reason: tuple[str, ...] = ()
-        if attachment_context_requested:
-            # Attachment ownership and session binding are validated by the
-            # API before Query Routing. Keep temporary attachments out of the
-            # governed KB/business scope. The disabled flag keeps the existing
-            # no-tools answer path; the enabled flag emits the native temporary
-            # attachment Goal without selecting a capability. The ContextPacket
-            # may contain complete bounded attachment context, which is
-            # intentionally larger than the routing candidate contract. Route
-            # on the original user query so attachment bytes cannot overflow or
-            # steer the Goal candidate; the full context remains available to
-            # generation.
-            lf_selection = None
-            fixed_sales_report = None
-            candidate = _attachment_analysis_candidate(
-                envelope.query_input.raw_query,
-                full_text_analysis_enabled=self._attachment_full_text_analysis_enabled,
-                targeted_retrieval_enabled=self._attachment_targeted_retrieval_enabled,
-            )
-            fallback_reason = (
-                ("ATTACHMENT_TARGETED_RETRIEVAL_ROUTED",)
-                if candidate.task_candidate == TEMPORARY_ATTACHMENT_TARGETED_GOAL
-                else ("ATTACHMENT_FULL_TEXT_ANALYSIS_ROUTED",)
-                if self._attachment_full_text_analysis_enabled
-                else ("ATTACHMENT_CONTEXT_DIRECT_ANALYSIS",)
-            )
-        else:
-            candidate = self._understanding.understand(packet)
-            lf_selection = None
-            fixed_sales_report = None
-            # An explicitly selected knowledge workspace owns the request's
-            # resource scope.  Do not preselect an LF metric merely because a
-            # document field happens to contain a label such as “销售总额”.
-            # Otherwise the later knowledge-goal override leaves the LF
-            # DataProfile/SourceBinding versions on the ScopeGrant, which
-            # cannot match this request's knowledge-runtime snapshot.
-            if preference.constraint != "knowledge":
-                try:
-                    lf_selection = select_lf_analytics_request(packet.effective_query)
-                except LfAnalyticsRequestRejected as exc:
-                    return GoalRoutingResult(
-                        status="reject",
-                        handling_action="unsupported",
-                        reason_codes=(exc.code,),
-                    )
-                fixed_sales_report = select_lf_fixed_sales_monthly_report(
-                    packet.effective_query
-                )
-                if lf_selection is not None:
-                    candidate = _fallback_candidate(
-                        goal_type="business.descriptive_analysis",
-                        objective="Run one approved governed LF metric query",
-                        query=packet.effective_query,
-                        workspace="business",
-                    )
-                elif fixed_sales_report is not None:
-                    candidate = _fixed_sales_monthly_candidate(packet.effective_query)
         mapping_origin: Literal["explicit_candidate", "taxonomy"] = "explicit_candidate"
         preference_reason = (
             () if attachment_context_requested else tuple(filter(None, (preference.reason_code,)))
@@ -403,13 +397,7 @@ class GoalRoutingService:
             )
         source_binding_registry = _SourceBindingAdapter(
             registry,
-            source_id=(
-                lf_selection.source_id
-                if lf_selection is not None
-                else fixed_sales_report.source_id
-                if fixed_sales_report is not None
-                else None
-            ),
+            source_id=lf_authorization_source(lf_subject_ref),
         )
         entity_registry = (
             self._scope_registry_provider.entity_resolver(registry)
@@ -422,19 +410,15 @@ class GoalRoutingService:
         resolver = DeterministicResolver(
             entity_registry=entity_registry,
             source_binding_registry=source_binding_registry,
-            reference_date=self._source_reference_date,
+            reference_date=time_reference_date,
             compact_date_range_enabled=self._compact_date_range_enabled,
             relative_time_enabled=self._relative_time_enabled,
         )
-        if time_reference_date != self._source_reference_date:
-            resolver = DeterministicResolver(
-                entity_registry=entity_registry,
-                source_binding_registry=source_binding_registry,
-                reference_date=time_reference_date,
-                compact_date_range_enabled=self._compact_date_range_enabled,
-                relative_time_enabled=self._relative_time_enabled,
-            )
         resolved = resolver.resolve(candidate, packet)
+        if fixed_report_scope:
+            resolved = _bind_fixed_sales_monthly_report_scope(resolved)
+        elif report_resolution is not None:
+            resolved = _bind_governed_report_scope(resolved, report_resolution)
         if (
             candidate.workspace_candidate == "knowledge"
             and resolved.time_range is not None
@@ -521,6 +505,9 @@ class GoalRoutingService:
                 resolved=resolved,
                 goals=goals,
                 scope_intent=scope_intent,
+                report_request=(
+                    report_resolution.request if report_resolution is not None else None
+                ),
                 reason_codes=("AUTHORIZED_SCOPE_DISABLED",),
                 missing_requirements=("authorized_scope",),
             )
@@ -528,31 +515,19 @@ class GoalRoutingService:
         # Use the same request-pinned registry as entity resolution. Creating a
         # static adapter prevents a concurrent publish from widening/narrowing
         # this request's ScopeGrant after the envelope was frozen.
-        lf_versions = (
-            lf_runtime_versions_for_query(lf_selection.query_id)
-            if lf_selection is not None
-            else lf_runtime_versions_for_query(fixed_sales_report.query_ids[0])
-            if fixed_sales_report is not None
-            else (None, None)
-        )
         issued_at = self._clock()
         grant = AuthorizedScopeService(
             registry,
             temporary_attachment_scope_resolver=self._temporary_attachment_scope_resolver,
-            attachment_full_text_analysis_enabled=(
-                self._attachment_full_text_analysis_enabled
-            ),
-            attachment_targeted_retrieval_enabled=(
-                self._attachment_targeted_retrieval_enabled
-            ),
+            attachment_full_text_analysis_enabled=(self._attachment_full_text_analysis_enabled),
+            attachment_targeted_retrieval_enabled=(self._attachment_targeted_retrieval_enabled),
         ).authorize(
             envelope=envelope,
             goal_types=goal_types,
             resolved=resolved,
             grant_id=self._grant_id_factory(),
             issued_at=issued_at,
-            data_profile_version=lf_versions[0],
-            source_binding_version=lf_versions[1],
+            lf_subject_ref=lf_subject_ref,
         )
         if self._resource_authorization_runtime is not None:
             try:
@@ -586,9 +561,52 @@ class GoalRoutingService:
                     goals=goals,
                     scope_intent=scope_intent,
                     grant=denied_grant,
+                    report_request=(
+                        report_resolution.request if report_resolution is not None else None
+                    ),
                     reason_codes=(str(exc),),
                 )
             grant = runtime_authorization.grant
+        if isinstance(envelope, QueryEnvelopeV2):
+            if self._historical_analysis_authorizer is None:
+                return GoalRoutingResult(
+                    status="reject",
+                    handling_action="unavailable",
+                    candidate=candidate,
+                    resolved=resolved,
+                    goals=goals,
+                    scope_intent=scope_intent,
+                    reason_codes=(REPORT_ANALYSIS_AUTHORIZATION_UNAVAILABLE,),
+                )
+            try:
+                grant, _artifact = self._historical_analysis_authorizer.authorize(
+                    envelope=envelope,
+                    base_grant=grant,
+                )
+            except HistoricalAnalysisRoutingAuthorizationUnavailable:
+                return GoalRoutingResult(
+                    status="reject",
+                    handling_action="unavailable",
+                    candidate=candidate,
+                    resolved=resolved,
+                    goals=goals,
+                    scope_intent=scope_intent,
+                    reason_codes=(REPORT_ANALYSIS_AUTHORIZATION_UNAVAILABLE,),
+                )
+            report_resolution = self._report_request_resolver.resolve(
+                envelope=envelope,
+                authorized_scope_grant=grant,
+            )
+            if report_resolution.status != "resolved":
+                return GoalRoutingResult(
+                    status="reject",
+                    handling_action="unavailable",
+                    candidate=candidate,
+                    resolved=resolved,
+                    goals=goals,
+                    scope_intent=scope_intent,
+                    reason_codes=(REPORT_ANALYSIS_AUTHORIZATION_UNAVAILABLE,),
+                )
         _record_grant(lineage, grant)
         if self._resource_authorization_runtime is not None:
             _record_shadow_authorization(
@@ -626,6 +644,9 @@ class GoalRoutingService:
                 goals=goals,
                 scope_intent=scope_intent,
                 grant=grant if decision.action == "reject" else None,
+                report_request=(
+                    report_resolution.request if report_resolution is not None else None
+                ),
                 reason_codes=decision.reason_codes,
             )
         return GoalRoutingResult(
@@ -636,6 +657,7 @@ class GoalRoutingService:
             goals=goals,
             scope_intent=scope_intent,
             grant=grant,
+            report_request=(report_resolution.request if report_resolution is not None else None),
             reason_codes=tuple(
                 dict.fromkeys(
                     [
@@ -649,6 +671,153 @@ class GoalRoutingService:
                 )
             ),
         )
+
+    def _prepare_candidate(
+        self,
+        packet: ContextPacket,
+        envelope: QueryEnvelope,
+        preference: RoutingPreferenceDecision,
+    ) -> (
+        tuple[
+            UnderstandingCandidate,
+            tuple[str, ...],
+            str | None,
+            bool,
+            ReportRequestResolution | None,
+        ]
+        | GoalRoutingResult
+    ):
+        """Prepare semantic candidates; execution IDs never enter this boundary."""
+        if isinstance(envelope, QueryEnvelopeV2) and not (
+            self._governed_standard_reports_v1_enabled
+        ):
+            return GoalRoutingResult(
+                status="reject",
+                handling_action="unavailable",
+                reason_codes=(REPORT_ANALYSIS_AUTHORIZATION_UNAVAILABLE,),
+            )
+        attachment_context_requested = bool(envelope.requested_resources.attachment_refs)
+        fallback_reason: tuple[str, ...] = ()
+        fixed_report_scope = False
+        report_resolution: ReportRequestResolution | None = None
+        if attachment_context_requested:
+            # Attachment ownership and session binding are validated by the
+            # API before Query Routing. Keep temporary attachments out of the
+            # governed KB/business scope. The disabled flag keeps the existing
+            # no-tools answer path; the enabled flag emits the native temporary
+            # attachment Goal without selecting a capability. The ContextPacket
+            # may contain complete bounded attachment context, which is
+            # intentionally larger than the routing candidate contract. Route
+            # on the original user query so attachment bytes cannot overflow or
+            # steer the Goal candidate; the full context remains available to
+            # generation.
+            lf_selection = None
+            fixed_sales_report = None
+            candidate = _attachment_analysis_candidate(
+                envelope.query_input.raw_query,
+                full_text_analysis_enabled=self._attachment_full_text_analysis_enabled,
+                targeted_retrieval_enabled=self._attachment_targeted_retrieval_enabled,
+            )
+            fallback_reason = (
+                ("ATTACHMENT_TARGETED_RETRIEVAL_ROUTED",)
+                if candidate.task_candidate == TEMPORARY_ATTACHMENT_TARGETED_GOAL
+                else ("ATTACHMENT_FULL_TEXT_ANALYSIS_ROUTED",)
+                if self._attachment_full_text_analysis_enabled
+                else ("ATTACHMENT_CONTEXT_DIRECT_ANALYSIS",)
+            )
+        else:
+            candidate = None
+            lf_selection = None
+            fixed_sales_report = None
+            # An explicitly selected knowledge workspace owns the request's
+            # resource scope.  Do not preselect an LF metric merely because a
+            # document field happens to contain a label such as “销售总额”.
+            # Otherwise the later knowledge-goal override leaves the LF
+            # DataProfile/SourceBinding versions on the ScopeGrant, which
+            # cannot match this request's knowledge-runtime snapshot.
+            if isinstance(envelope, QueryEnvelopeV2):
+                requested = VersionedArtifactRefV1.model_validate(
+                    envelope.requested_analysis_output_ref.model_dump(mode="json")
+                )
+                request = AdHocReportRequestV1(authorized_analysis_output_ref=requested)
+                report_resolution = ReportRequestResolution(
+                    status="resolved",
+                    request=request,
+                    report_scope_ref=(f"slot:report_scope:{canonical_sha256(request)[:24]}"),
+                    reason_code="GOVERNED_AD_HOC_REPORT_STRUCTURALLY_RESOLVED",
+                )
+                candidate = _ad_hoc_report_candidate(packet.effective_query)
+                fallback_reason = ("GOVERNED_AD_HOC_REPORT_STRUCTURALLY_RESOLVED",)
+            elif self._governed_standard_reports_v1_enabled and (
+                preference.constraint != "knowledge" or isinstance(envelope, QueryEnvelopeV2)
+            ):
+                report_resolution = self._report_request_resolver.resolve(envelope=envelope)
+                if report_resolution.status == "clarify":
+                    return GoalRoutingResult(
+                        status="clarify",
+                        handling_action="clarify",
+                        reason_codes=tuple(filter(None, (report_resolution.reason_code,))),
+                        missing_requirements=(
+                            report_resolution.missing_requirement or "report_scope",
+                        ),
+                    )
+                if report_resolution.status == "unsupported":
+                    return GoalRoutingResult(
+                        status="reject",
+                        handling_action="unsupported",
+                        reason_codes=(report_resolution.reason_code or "REPORT_NOT_SUPPORTED",),
+                    )
+                if report_resolution.status == "deferred":
+                    return GoalRoutingResult(
+                        status="reject",
+                        handling_action="unavailable",
+                        reason_codes=(
+                            report_resolution.reason_code
+                            or REPORT_ANALYSIS_AUTHORIZATION_UNAVAILABLE,
+                        ),
+                    )
+                if report_resolution.status == "not_report":
+                    report_resolution = None
+                elif report_resolution.status == "resolved":
+                    request = report_resolution.request
+                    if not isinstance(request, StandardReportRequestV1):
+                        raise ValueError("ad hoc reports require an authorized V2 scope grant")
+                    candidate = _governed_sales_report_candidate(
+                        packet.effective_query,
+                        request,
+                    )
+                    fallback_reason = (report_resolution.reason_code or "",)
+
+            if candidate is None:
+                candidate = self._understanding.understand(packet)
+            if preference.constraint != "knowledge" and report_resolution is None:
+                try:
+                    lf_selection = select_lf_metric_intent(packet.effective_query)
+                except LfAnalyticsRequestRejected as exc:
+                    return GoalRoutingResult(
+                        status="reject",
+                        handling_action="unsupported",
+                        reason_codes=(exc.code,),
+                    )
+                fixed_sales_report = requests_lf_fixed_sales_monthly_report(packet.effective_query)
+                if lf_selection is not None:
+                    candidate = _fallback_candidate(
+                        goal_type="business.descriptive_analysis",
+                        objective="Run one approved governed LF metric query",
+                        query=packet.effective_query,
+                        workspace="business",
+                    )
+                elif fixed_sales_report:
+                    candidate = _fixed_sales_monthly_candidate(packet.effective_query)
+                    fixed_report_scope = True
+        subject_ref = (
+            lf_selection.subject_ref
+            if lf_selection is not None
+            else "sales_order"
+            if fixed_sales_report or report_resolution is not None
+            else None
+        )
+        return candidate, fallback_reason, subject_ref, fixed_report_scope, report_resolution
 
     def _build_goals(
         self,
@@ -872,19 +1041,6 @@ def _taxonomy_candidate(
     return candidate.model_copy(update={"goal_candidates": tuple(goals)})
 
 
-def _execution_compatibility(goal_types: tuple[str, ...]) -> ExecutionCompatibility:
-    if goal_types in {
-        (TEMPORARY_ATTACHMENT_FULL_TEXT_GOAL,),
-        (TEMPORARY_ATTACHMENT_TARGETED_GOAL,),
-    }:
-        return ExecutionCompatibility(outcome="available")
-    try:
-        legacy_route_for_goal_types(set(goal_types))
-    except LegacyExecutionIntentDenied as exc:
-        return ExecutionCompatibility(outcome="unavailable", reason_codes=(exc.code,))
-    return ExecutionCompatibility(outcome="available")
-
-
 def _has_unresolved_composite_intent(query: str) -> bool:
     """Return whether a deterministic slot covers only part of the request.
 
@@ -938,8 +1094,7 @@ def _attachment_analysis_candidate(
         objective=(
             "Answer a bounded question from the validated temporary chat attachment"
             if targeted
-            else
-            "Analyze the validated temporary chat attachment through governed evidence"
+            else "Analyze the validated temporary chat attachment through governed evidence"
             if full_text_analysis_enabled
             else "Analyze the validated temporary chat attachment"
         ),
@@ -1150,6 +1305,113 @@ def _fixed_sales_monthly_candidate(query: str) -> UnderstandingCandidate:
     )
 
 
+def _governed_sales_report_candidate(
+    query: str,
+    request: StandardReportRequestV1,
+) -> UnderstandingCandidate:
+    """Build the phase-one sales report DAG from a resolved request."""
+
+    labels = {"day": "日报", "week": "周报", "month": "月报"}
+    label = labels[request.main_period.period_type]
+    period_expression = (
+        f"{request.main_period.period_start.isoformat()}至"
+        f"{request.main_period.period_end.isoformat()}"
+    )
+    metric_goals = (
+        ("sales-order-count", "销售订单数"),
+        ("sales-amount-total", "销售总额"),
+        ("sales-actual-payable", "实际应付金额"),
+    )
+    goals = tuple(
+        GoalUnderstandingCandidate(
+            candidate_id=candidate_id,
+            ordinal=ordinal,
+            goal_type="business.descriptive_analysis",
+            objective=f"按治理销售{label}口径计算{metric_label}",
+            standalone_query=f"{query}；指标：{metric_label}；期间：{period_expression}",
+            time_expression=period_expression,
+            confidence=1.0,
+        )
+        for ordinal, (candidate_id, metric_label) in enumerate(metric_goals, start=1)
+    )
+    dependency_ids = tuple(item.candidate_id for item in goals)
+    return UnderstandingCandidate(
+        workspace_candidate="business",
+        task_candidate=f"governed_sales_{request.main_period.period_type}_report",
+        capability_candidates=[],
+        time_expression=period_expression,
+        goal_candidates=(
+            *goals,
+            GoalUnderstandingCandidate(
+                candidate_id="sales-standard-report",
+                ordinal=4,
+                goal_type="delivery.report_request",
+                objective=f"从三个已验证销售指标生成治理销售{label}",
+                standalone_query=query,
+                depends_on_candidate_ids=dependency_ids,
+                confidence=1.0,
+            ),
+        ),
+        desired_output="report",
+        deliverable_spec=DeliverableSpec(
+            response_mode="analysis_and_report",
+            inline_components=["summary", "kpi", "chart", "limitations"],
+            report_mode="auto",
+            report_type=(f"{request.report_family_id}:{request.main_period.period_type}"),
+            report_detail="full",
+            export_formats=["pdf", "xlsx"],
+        ),
+        report_kind="standard",
+        report_family=request.report_family_id,
+        report_period=period_expression,
+        period_mode=request.period_mode,
+        confidence=1.0,
+    )
+
+
+def _bind_fixed_sales_monthly_report_scope(
+    resolved: ResolvedUnderstanding,
+) -> ResolvedUnderstanding:
+    """Bind the one report scope selected by the deterministic LF matcher."""
+
+    scope_ref = _stable_id(
+        "slot:report_scope",
+        "fixed_sales_monthly",
+        "sales_order",
+    )
+    return resolved.model_copy(
+        update={
+            "resolved_slot_refs": [*resolved.resolved_slot_refs, scope_ref],
+            "deterministic_rule_hits": [
+                *resolved.deterministic_rule_hits,
+                "FIXED_SALES_MONTHLY_REPORT_SCOPE",
+            ],
+        }
+    )
+
+
+def _bind_governed_report_scope(
+    resolved: ResolvedUnderstanding,
+    resolution: ReportRequestResolution,
+) -> ResolvedUnderstanding:
+    """Bind the opaque scope emitted by the deterministic report resolver."""
+
+    if resolution.status != "resolved" or resolution.report_scope_ref is None:
+        raise ValueError("governed report scope requires a resolved report request")
+    return resolved.model_copy(
+        update={
+            "resolved_slot_refs": [
+                *resolved.resolved_slot_refs,
+                resolution.report_scope_ref,
+            ],
+            "deterministic_rule_hits": [
+                *resolved.deterministic_rule_hits,
+                resolution.reason_code or "GOVERNED_REPORT_SCOPE_RESOLVED",
+            ],
+        }
+    )
+
+
 def _scope_intent(envelope: QueryEnvelope, resolved: ResolvedUnderstanding) -> ScopeIntent:
     requested = envelope.requested_resources
     explicitly_selected = bool(
@@ -1162,12 +1424,48 @@ def _scope_intent(envelope: QueryEnvelope, resolved: ResolvedUnderstanding) -> S
         if resolved.resolved_slot_refs
         else "llm_candidate"
     )
-    return ScopeIntent(
+    values = dict(
         requested_resource_refs=requested,
         inferred_entity_refs=tuple(entity.entity_id for entity in resolved.entity_refs),
         time_scope=_time_scope(resolved),
         metadata_filter_candidates=(),
         derivation=derivation,
+    )
+    if isinstance(envelope, QueryEnvelopeV2):
+        return ScopeIntentV2(
+            **values,
+            resolved_analysis_output_ref=envelope.requested_analysis_output_ref,
+        )
+    return ScopeIntent(**values)
+
+
+def _ad_hoc_report_candidate(query: str) -> UnderstandingCandidate:
+    return UnderstandingCandidate(
+        workspace_candidate="business",
+        task_candidate="governed_ad_hoc_report",
+        capability_candidates=[],
+        goal_candidates=(
+            GoalUnderstandingCandidate(
+                candidate_id="ad-hoc-report",
+                ordinal=1,
+                goal_type="delivery.report_request",
+                objective="Create a governed report from one selected verified Analysis output",
+                standalone_query=query,
+                confidence=1.0,
+            ),
+        ),
+        desired_output="report",
+        deliverable_spec=DeliverableSpec(
+            response_mode="analysis_and_report",
+            inline_components=["summary", "kpi", "chart", "limitations"],
+            report_mode="auto",
+            report_type="ad_hoc",
+            report_detail="full",
+            export_formats=["pdf", "xlsx"],
+        ),
+        report_kind="ad_hoc",
+        analysis_reference_candidate="server_selected_exact_analysis_output",
+        confidence=1.0,
     )
 
 

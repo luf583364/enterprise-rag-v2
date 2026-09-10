@@ -1,14 +1,21 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
+  createReportCenterExport,
   createReportExport,
   createReportExportById,
   downloadReportExport,
+  getReportCenterPreviewHtml,
   getReportPreview,
   getReportPreviewHtml,
   getReportExportStatus,
+  listReportCenter,
+  listReportExportJobs,
   listReportSnapshots,
   listReportSnapshotsWithIntegrity,
+  recoverReportByRequest,
+  setReportArchived,
+  type ReportCenterVersion,
   type ReportExportArtifact,
   type ReportSnapshotSummary,
 } from "./reportExport";
@@ -118,7 +125,7 @@ describe("report snapshot export api", () => {
       createElement: vi.fn(() => ({ href: "", download: "", click })),
     });
 
-    await downloadReportExport({ ...artifact, format: "csv" });
+    await downloadReportExport(artifact);
 
     expect(click).toHaveBeenCalledOnce();
     expect(revokeObjectURL).toHaveBeenCalledWith("blob:report-export");
@@ -168,6 +175,97 @@ describe("report snapshot export api", () => {
       Accept: "text/html",
       "X-API-Key": "secret",
     });
+  });
+
+  it("uses server-authoritative report-center filters and exact V4 revisions", async () => {
+    const version: ReportCenterVersion = {
+      report_id: "report:v4",
+      revision: 2,
+      schema_version: "report-snapshot.v4",
+      definition_id: "profile:sales",
+      report_family: "sales_standard_v1",
+      report_profile_id: "profile:sales",
+      report_profile_revision: 3,
+      title: "销售经营周报",
+      granularity: "week",
+      period_mode: "completed",
+      period_label: "2026-W36",
+      period_start: "2026-08-31T00:00:00+08:00",
+      period_end_exclusive: "2026-09-07T00:00:00+08:00",
+      quality: "limited",
+      limitation_codes: ["OPTIONAL_SECTION_MISSING"],
+      material_limitations: ["客户分布不可用"],
+      data_as_of: "2026-09-07T08:00:00+08:00",
+      created_at: "2026-09-07T09:00:00+08:00",
+      created_by: "owner",
+      status: "generated",
+      is_latest: true,
+      is_archived: false,
+      legacy_read_only: false,
+      available_formats: ["html", "pdf", "xlsx", "csv"],
+    };
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(
+        jsonResponse({
+          items: [],
+          page: 1,
+          page_size: 12,
+          total_groups: 0,
+          total_versions: 0,
+          integrity_failure_count: null,
+        }),
+      )
+      .mockResolvedValueOnce(jsonResponse(artifact))
+      .mockResolvedValueOnce(new Response("<html>v4</html>"))
+      .mockResolvedValueOnce(jsonResponse({ items: [] }))
+      .mockResolvedValueOnce(jsonResponse({ report_id: version.report_id, archived: true }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await listReportCenter({
+      page: 1,
+      pageSize: 12,
+      family: "sales_standard_v1",
+      granularity: "week",
+      periodMode: "completed",
+      archived: false,
+      q: "经营",
+    });
+    await createReportCenterExport(version, "xlsx");
+    await getReportCenterPreviewHtml(version);
+    await listReportExportJobs();
+    await setReportArchived(version.report_id, true);
+
+    expect(fetchMock.mock.calls[0][0]).toContain("/api/reports/center?");
+    expect(fetchMock.mock.calls[0][0]).toContain("family=sales_standard_v1");
+    expect(fetchMock.mock.calls[0][0]).toContain("archived=false");
+    expect(fetchMock.mock.calls[1][0]).toBe("/api/reports/report%3Av4/export?revision=2");
+    expect(fetchMock.mock.calls[2][0]).toBe("/api/reports/report%3Av4/preview.html?revision=2");
+    expect(fetchMock.mock.calls[3][0]).toBe("/api/reports/export-jobs");
+    expect(fetchMock.mock.calls[4][0]).toBe("/api/reports/report%3Av4/archive");
+  });
+
+  it("recovers a completed durable report by its chat request id", async () => {
+    const recovered = {
+      request_id: "request/report-1",
+      report_id: "report:v4",
+      revision: 2,
+      secure_report_path: "/api/reports/report%3Av4/preview.html?revision=2",
+    };
+    const fetchMock = vi.fn(async () => jsonResponse(recovered));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(
+      recoverReportByRequest(recovered.request_id, {
+        headers: { "X-API-Key": "secret" },
+      }),
+    ).resolves.toEqual(recovered);
+    expect(fetchMock).toHaveBeenCalledWith(
+      "/api/reports/by-request/request%2Freport-1",
+      expect.objectContaining({
+        headers: { Accept: "application/json", "X-API-Key": "secret" },
+      }),
+    );
   });
 });
 

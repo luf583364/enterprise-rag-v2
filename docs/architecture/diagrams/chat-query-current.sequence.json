@@ -1,0 +1,62 @@
+{
+  "schema_version": 1,
+  "diagram_type": "sequence",
+  "meta": {
+    "title": "智能对话：当前查询数据流",
+    "locale": "zh-CN",
+    "subtitle": "从认证请求到授权执行、证据治理、分析验证与 SSE 交付",
+    "output": "chat-query-current.sequence.html",
+    "animation": "trace",
+    "visual_preset": "signal-flow",
+    "quality_profile": "showcase",
+    "column_fit": "spread",
+    "viewBox": [1000, 930],
+    "views": [
+      { "id": "route-and-authorize", "label": "理解与授权", "focus": ["frontend", "api", "routing", "execution"], "note": "身份、Goal、确定性槽位和资源范围在执行前闭合。" },
+      { "id": "retrieve-and-govern", "label": "检索与证据治理", "focus": ["execution", "resources", "evidence"], "note": "执行层只能访问 ScopeGrant 内的资源，Evidence 统一绑定血缘和引用。" },
+      { "id": "verify-and-deliver", "label": "验证与交付", "focus": ["evidence", "analysis", "delivery", "api", "frontend"], "note": "分析只消费证据；交付只组织已验证结果。" }
+    ]
+  },
+  "participants": [
+    { "id": "frontend", "type": "frontend", "label": "Vue 前端", "sublabel": "智能对话" },
+    { "id": "api", "type": "backend", "label": "API 接入", "sublabel": "认证 + SSE" },
+    { "id": "routing", "type": "backend", "label": "Query Routing", "sublabel": "Goal / Scope" },
+    { "id": "execution", "type": "backend", "label": "Execution", "sublabel": "计划与能力调用" },
+    { "id": "resources", "type": "database", "label": "授权资源", "sublabel": "KB Release / 业务库" },
+    { "id": "evidence", "type": "security", "label": "Evidence", "sublabel": "血缘 / 充分性 / 引用" },
+    { "id": "analysis", "type": "backend", "label": "Analysis", "sublabel": "结论与验证" },
+    { "id": "delivery", "type": "backend", "label": "Delivery", "sublabel": "Chat / Export" }
+  ],
+  "segments": [
+    { "from": 150, "to": 332, "label": "入口与路由" },
+    { "from": 350, "to": 550, "label": "授权执行与取数" },
+    { "from": 568, "to": 742, "label": "证据与分析" },
+    { "from": 760, "to": 870, "label": "交付与流式返回" }
+  ],
+  "messages": [
+    { "id": "submit-chat", "from": "frontend", "to": "api", "y": 180, "label": "POST /api/chat", "variant": "emphasis" },
+    { "id": "build-envelope", "from": "api", "to": "routing", "y": 224, "label": "QueryEnvelope + RuntimeSnapshot", "variant": "security" },
+    { "id": "authorize-route", "from": "routing", "to": "execution", "y": 312, "label": "ContextPacket → RoutePlan + ScopeGrant", "variant": "security", "note": "短期记忆只在路由层读取一次；确定性槽位和授权结果不能被模型覆盖。" },
+    { "id": "invoke-resources", "from": "execution", "to": "resources", "y": 380, "label": "按授权目标检索 / 参数化只读查询", "variant": "emphasis" },
+    { "id": "resource-results", "from": "resources", "to": "execution", "y": 428, "label": "结果 + release_id / 来源血缘", "variant": "return" },
+    { "id": "tool-results", "from": "execution", "to": "evidence", "y": 476, "label": "ToolResultEnvelope 批次", "variant": "emphasis" },
+    { "id": "analysis-input", "from": "evidence", "to": "analysis", "y": 598, "label": "已准入 / 去重 / 校验充分性的 EvidenceBundle", "variant": "security", "note": "Evidence 统一维护来源血缘、冲突、覆盖度与 CitationCatalog。" },
+    { "id": "verified-output", "from": "analysis", "to": "delivery", "y": 694, "label": "Evidence ID 已验证的 AnalysisSnapshot", "variant": "emphasis", "note": "无证据支撑的事实、数字和结论必须移除或拒答。" },
+    { "id": "delivery-model", "from": "delivery", "to": "api", "y": 790, "label": "DeliveryPlan + AnswerViewModel", "variant": "return" },
+    { "id": "stream-answer", "from": "api", "to": "frontend", "y": 838, "label": "SSE answer_delta + canonical citations", "variant": "return" }
+  ],
+  "activations": [
+    { "participant": "api", "from": 174, "to": 846, "type": "backend" },
+    { "participant": "routing", "from": 218, "to": 320, "type": "backend" },
+    { "participant": "execution", "from": 306, "to": 484, "type": "backend" },
+    { "participant": "resources", "from": 374, "to": 436, "type": "database" },
+    { "participant": "evidence", "from": 470, "to": 606, "type": "security" },
+    { "participant": "analysis", "from": 592, "to": 702, "type": "backend" },
+    { "participant": "delivery", "from": 688, "to": 798, "type": "backend" }
+  ],
+  "cards": [
+    { "dot": "rose", "title": "先授权再执行", "items": ["客户端不能传入可信角色或知识库范围", "无身份返回 401；无能力返回 403", "重试和重规划不得扩大 ScopeGrant"] },
+    { "dot": "cyan", "title": "一份证据真值", "items": ["检索、SQL 与业务工具统一进入 ToolResultEnvelope", "Evidence 保留 release_id、来源和冲突信息", "CitationCatalog 从 Evidence 到前端不做第二次映射"] },
+    { "dot": "emerald", "title": "分析与展示分离", "items": ["Analysis 不能读取数据库或向量库", "Delivery 不能新增事实、数字或引用", "前端只渲染类型化交付块"] }
+  ]
+}

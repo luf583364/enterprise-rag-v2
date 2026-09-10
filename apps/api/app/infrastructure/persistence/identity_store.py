@@ -56,6 +56,7 @@ class IdentityStoreConflict(RuntimeError):
 _CURRENT_OWNERSHIP_REFERENCES: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("knowledge_bases", ("owner_actor_id",)),
     ("chat_sessions", ("owner_actor_id",)),
+    ("chat_attachment_catalog", ("actor_id",)),
 )
 
 _HISTORICAL_REFERENCES: tuple[tuple[str, tuple[str, ...]], ...] = (

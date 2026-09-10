@@ -177,6 +177,11 @@ def test_adapter_requires_a_current_matching_grant() -> None:
 
 def test_main_cutover_uses_route_plan_execution_intent(monkeypatch) -> None:
     _enable_shared_context(monkeypatch)
+
+    def forbidden_legacy_route(*_args, **_kwargs):
+        raise AssertionError("authoritative RoutePlan must not recompute the old route")
+
+    monkeypatch.setattr("app.application.chat_service.decide_route", forbidden_legacy_route)
     result = _planned_proceed()
     answers = _AnswerService()
 

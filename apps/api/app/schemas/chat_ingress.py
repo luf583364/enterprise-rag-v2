@@ -14,9 +14,13 @@ from pydantic import (
 )
 
 from app.domain.query_routing.pending_state import PendingRouteResume
-from app.domain.query_routing.query_envelope import ResourceSelectionMode
+from app.domain.query_routing.query_envelope import (
+    AnalysisOutputArtifactRefV2,
+    ResourceSelectionMode,
+)
 
 CHAT_INGRESS_CONTRACT_VERSION = "chat-ingress.v1"
+CHAT_INGRESS_V2_CONTRACT_VERSION = "chat-ingress.v2"
 
 IngressId = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=256)]
 
@@ -90,3 +94,18 @@ class ChatIngressRequest(IngressModel):
         if not value.strip():
             raise ValueError("message must not be blank")
         return value
+
+
+class ChatIngressRequestV2(ChatIngressRequest):
+    """Additive ingress used only for an exact historical AnalysisOutput selection."""
+
+    contract_version: Literal[CHAT_INGRESS_V2_CONTRACT_VERSION]
+    # Exact client selection only. Resolution and authorization remain
+    # server-owned and occur after QueryEnvelope construction.
+    requested_analysis_output_ref: AnalysisOutputArtifactRefV2
+
+    @model_validator(mode="after")
+    def _historical_analysis_requires_report(self) -> "ChatIngressRequestV2":
+        if self.delivery_preference.mode != "report":
+            raise ValueError("historical AnalysisOutput selection requires report delivery")
+        return self

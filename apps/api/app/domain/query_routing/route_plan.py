@@ -12,6 +12,7 @@ from typing import Literal
 from pydantic import Field, field_validator, model_validator
 
 from app.domain.query_routing.query_envelope import (
+    AnalysisOutputArtifactRefV2,
     ContractId,
     ContractModel,
     DeliveryPreference,
@@ -21,6 +22,9 @@ from app.domain.query_routing.query_envelope import (
 from app.domain.query_routing.goal_registry import EvidenceKind, GoalDomain
 
 ROUTE_PLAN_SCHEMA_VERSION = "route-plan.v1"
+ROUTE_PLAN_V2_SCHEMA_VERSION = "route-plan.v2"
+AUTHORIZED_SCOPE_GRANT_V2_SCHEMA_VERSION = "authorized-scope-grant.v2"
+REPORT_REQUEST_GOAL_TYPE = "delivery.report_request"
 
 
 class RequestRef(ContractModel):
@@ -85,6 +89,18 @@ class ScopeIntent(ContractModel):
     derivation: Literal["explicit_user_selection", "deterministic_slot", "llm_candidate"]
 
 
+class ScopeIntentV2(ScopeIntent):
+    """Structurally resolved historical artifact awaiting authorization."""
+
+    resolved_analysis_output_ref: AnalysisOutputArtifactRefV2
+
+    @model_validator(mode="after")
+    def _resolved_artifact_is_not_model_authoritative(self) -> "ScopeIntentV2":
+        if self.derivation == "llm_candidate":
+            raise ValueError("resolved AnalysisOutput ref requires deterministic derivation")
+        return self
+
+
 class AuthorizedScopeGrantRef(ContractModel):
     grant_id: ContractId
     grant_version: NonEmptyStr
@@ -101,6 +117,14 @@ class AuthorizedScopeGrantRef(ContractModel):
         return value
 
 
+class AuthorizedScopeGrantRefV2(AuthorizedScopeGrantRef):
+    """Hash-bound reference that can point only to a V2 scope grant."""
+
+    grant_version: Literal[AUTHORIZED_SCOPE_GRANT_V2_SCHEMA_VERSION] = (
+        AUTHORIZED_SCOPE_GRANT_V2_SCHEMA_VERSION
+    )
+
+
 class RouteScope(ContractModel):
     scope_intent: ScopeIntent
     authorized_scope_grant_ref: AuthorizedScopeGrantRef | None = None
@@ -112,6 +136,11 @@ class RouteScope(ContractModel):
         if self.scope_outcome == "partial" and not self.limitation_codes:
             raise ValueError("partial scope requires limitation codes")
         return self
+
+
+class RouteScopeV2(RouteScope):
+    scope_intent: ScopeIntentV2
+    authorized_scope_grant_ref: AuthorizedScopeGrantRefV2 | None = None
 
 
 class PolicySummary(ContractModel):
@@ -262,3 +291,24 @@ class RoutePlan(ContractModel):
 
         for goal_id in goal_ids:
             visit(goal_id)
+
+
+class RoutePlanV2(RoutePlan):
+    """Additive route contract for exact historical-analysis authorization."""
+
+    schema_version: Literal[ROUTE_PLAN_V2_SCHEMA_VERSION] = ROUTE_PLAN_V2_SCHEMA_VERSION
+    scope: RouteScopeV2
+
+    @model_validator(mode="after")
+    def _authorization_denial_is_not_clarification(self) -> "RoutePlanV2":
+        if self.delivery_intent.mode != "report":
+            raise ValueError("historical AnalysisOutput route requires report delivery")
+        if self.disposition == "proceed":
+            report_goal_count = sum(
+                goal.goal_type == REPORT_REQUEST_GOAL_TYPE for goal in self.goals
+            )
+            if report_goal_count != 1:
+                raise ValueError("proceed requires exactly one report request goal")
+        if self.disposition == "clarify" and self.scope.scope_outcome == "denied":
+            raise ValueError("historical AnalysisOutput authorization denial must reject")
+        return self

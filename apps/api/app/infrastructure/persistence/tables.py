@@ -221,6 +221,127 @@ class SessionRow(Base):
     updated_at: Mapped[str] = mapped_column(String(64), default="")
 
 
+class ChatAttachmentCatalogRow(Base):
+    """Private catalog; deliberately survives session/job deletion for cleanup."""
+
+    __tablename__ = "chat_attachment_catalog"
+    __table_args__ = (
+        CheckConstraint(
+            "state IN ('staging','ready','unavailable','delete_pending','deleted')",
+            name="ck_attachment_catalog_state",
+        ),
+        CheckConstraint("size_bytes >= 0 AND revision >= 0", name="ck_attachment_catalog_bounds"),
+        Index(
+            "ix_attachment_catalog_owner_page", "actor_id", "state", "created_at", "attachment_ref"
+        ),
+        Index(
+            "ix_attachment_catalog_session_page",
+            "actor_id",
+            "source_session_id",
+            "created_at",
+            "attachment_ref",
+        ),
+    )
+    attachment_ref: Mapped[str] = mapped_column(String(64), primary_key=True)
+    actor_id: Mapped[str] = mapped_column(String(64))
+    source_session_id: Mapped[str] = mapped_column(String(64))
+    file_name: Mapped[str] = mapped_column(String(512))
+    content_type: Mapped[str] = mapped_column(String(255))
+    source_type: Mapped[str] = mapped_column(String(16))
+    size_bytes: Mapped[int] = mapped_column(Integer)
+    content_truncated: Mapped[bool] = mapped_column(Boolean)
+    created_at: Mapped[str] = mapped_column(String(64))
+    updated_at: Mapped[str] = mapped_column(String(64))
+    content_sha256: Mapped[str] = mapped_column(String(64))
+    state: Mapped[str] = mapped_column(String(16))
+    source_job_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    revision: Mapped[int] = mapped_column(Integer, default=0)
+    delete_requested_at: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    cleanup_after: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    cleanup_attempts: Mapped[int] = mapped_column(Integer, default=0)
+    last_cleanup_error_code: Mapped[str | None] = mapped_column(String(64), nullable=True)
+
+
+class ChatAttachmentJobRow(Base):
+    """Durable control state for one actor/session-bound attachment upload."""
+
+    __tablename__ = "chat_attachment_jobs"
+    __table_args__ = (
+        UniqueConstraint(
+            "actor_id",
+            "session_id",
+            "client_correlation_id",
+            name="uq_chat_attachment_jobs_owner_correlation",
+        ),
+        CheckConstraint(
+            "status IN ('queued', 'processing', 'ready', 'failed')",
+            name="ck_chat_attachment_jobs_status",
+        ),
+        CheckConstraint(
+            "stage IN ('queued', 'validating', 'parsing', 'persisting', 'ready', 'failed')",
+            name="ck_chat_attachment_jobs_stage",
+        ),
+        CheckConstraint(
+            "progress >= 0 AND progress <= 100", name="ck_chat_attachment_jobs_progress"
+        ),
+        CheckConstraint("size_bytes >= 0", name="ck_chat_attachment_jobs_size"),
+        CheckConstraint("length(content_sha256) = 64", name="ck_chat_attachment_jobs_sha256"),
+        CheckConstraint("revision >= 0", name="ck_chat_attachment_jobs_revision"),
+        CheckConstraint(
+            "(status = 'queued' AND stage = 'queued' AND progress = 0 "
+            "AND attachment_ref IS NULL AND error_code IS NULL) OR "
+            "(status = 'processing' AND ((stage = 'validating' AND progress = 20) OR "
+            "(stage = 'parsing' AND progress = 60) OR "
+            "(stage = 'persisting' AND progress = 90)) "
+            "AND attachment_ref IS NULL AND error_code IS NULL) OR "
+            "(status = 'ready' AND stage = 'ready' AND progress = 100 "
+            "AND attachment_ref IS NOT NULL AND error_code IS NULL) OR "
+            "(status = 'failed' AND stage = 'failed' "
+            "AND attachment_ref IS NULL AND error_code IS NOT NULL)",
+            name="ck_chat_attachment_jobs_terminal_shape",
+        ),
+    )
+
+    job_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    actor_id: Mapped[str] = mapped_column(String(64), index=True)
+    session_id: Mapped[str] = mapped_column(
+        String(64), ForeignKey("chat_sessions.session_id", ondelete="CASCADE"), index=True
+    )
+    client_correlation_id: Mapped[str] = mapped_column(String(96))
+    file_name: Mapped[str] = mapped_column(String(512))
+    content_type: Mapped[str] = mapped_column(String(255))
+    size_bytes: Mapped[int] = mapped_column(Integer)
+    content_sha256: Mapped[str] = mapped_column(String(64))
+    status: Mapped[str] = mapped_column(String(16), index=True)
+    stage: Mapped[str] = mapped_column(String(16))
+    progress: Mapped[int] = mapped_column(Integer)
+    attachment_ref: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    error_code: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    created_at: Mapped[str] = mapped_column(String(64))
+    updated_at: Mapped[str] = mapped_column(String(64))
+    deadline_at: Mapped[str] = mapped_column(String(64), index=True)
+    expires_at: Mapped[str] = mapped_column(String(64), index=True)
+    worker_lease_expires_at: Mapped[str | None] = mapped_column(
+        String(64), nullable=True, index=True
+    )
+    revision: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+
+
+class ChatAttachmentJobEventRow(Base):
+    __tablename__ = "chat_attachment_job_events"
+
+    event_id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    job_id: Mapped[str] = mapped_column(
+        String(64), ForeignKey("chat_attachment_jobs.job_id", ondelete="CASCADE"), index=True
+    )
+    from_status: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    to_status: Mapped[str] = mapped_column(String(16))
+    stage: Mapped[str] = mapped_column(String(16))
+    progress: Mapped[int] = mapped_column(Integer)
+    error_code: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    occurred_at: Mapped[str] = mapped_column(String(64))
+
+
 class MessageRow(Base):
     __tablename__ = "chat_messages"
     __table_args__ = (
@@ -834,6 +955,284 @@ class ReportSnapshotRow(Base):
     is_latest: Mapped[bool] = mapped_column(Boolean, default=True, index=True)
     schema_version: Mapped[str | None] = mapped_column(String(64), nullable=True)
     snapshot_payload_json: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
+
+
+class ReportSnapshotV4Row(Base):
+    """Immutable V4 revision plus mutable lifecycle metadata and canonical HTML."""
+
+    __tablename__ = "report_snapshot_v4_records"
+    __table_args__ = (
+        Index("ix_report_snapshot_v4_series_revision", "series_key", "revision"),
+        Index("ix_report_snapshot_v4_owner_created", "created_by", "created_at"),
+        Index(
+            "uq_report_snapshot_v4_latest_series",
+            "series_key",
+            unique=True,
+            sqlite_where=text("is_latest = 1"),
+        ),
+        UniqueConstraint("idempotency_key", name="uq_report_snapshot_v4_idempotency"),
+        CheckConstraint("revision >= 1", name="ck_report_snapshot_v4_revision"),
+        CheckConstraint("status = 'generated'", name="ck_report_snapshot_v4_generated"),
+        CheckConstraint(
+            "(is_archived = 0 AND archived_at IS NULL AND archived_by IS NULL) OR "
+            "(is_archived = 1 AND archived_at IS NOT NULL AND archived_by IS NOT NULL)",
+            name="ck_report_snapshot_v4_archive_metadata",
+        ),
+    )
+
+    report_snapshot_id: Mapped[str] = mapped_column(String(256), primary_key=True)
+    revision: Mapped[int] = mapped_column(Integer, primary_key=True)
+    series_key: Mapped[str] = mapped_column(String(64), nullable=False)
+    idempotency_key: Mapped[str] = mapped_column(String(64), nullable=False)
+    report_family: Mapped[str] = mapped_column(String(64), nullable=False)
+    period_granularity: Mapped[str] = mapped_column(String(16), nullable=False)
+    period_mode: Mapped[str] = mapped_column(String(32), nullable=False)
+    period_start: Mapped[str] = mapped_column(String(64), nullable=False)
+    period_end_exclusive: Mapped[str] = mapped_column(String(64), nullable=False)
+    created_by: Mapped[str] = mapped_column(String(256), nullable=False)
+    created_at: Mapped[str] = mapped_column(String(64), nullable=False)
+    data_as_of: Mapped[str] = mapped_column(String(64), nullable=False)
+    snapshot_payload_json: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False)
+    content_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    canonical_html: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
+    canonical_html_sha256: Mapped[str] = mapped_column(String(64), nullable=False)
+    template_id: Mapped[str] = mapped_column(String(256), nullable=False)
+    template_version: Mapped[str] = mapped_column(String(64), nullable=False)
+    renderer_version: Mapped[str] = mapped_column(String(64), nullable=False)
+    status: Mapped[str] = mapped_column(String(16), nullable=False)
+    supersedes_report_snapshot_id: Mapped[str | None] = mapped_column(String(256), nullable=True)
+    supersedes_revision: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    is_latest: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    is_archived: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    archived_at: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    archived_by: Mapped[str | None] = mapped_column(String(256), nullable=True)
+    runtime_retry_metadata_json: Mapped[dict[str, Any]] = mapped_column(
+        JSON, nullable=False, default=dict
+    )
+
+
+class HistoricalAnalysisArtifactRow(Base):
+    """Owner-isolated, hash-closed Analysis output closure for ad-hoc reports."""
+
+    __tablename__ = "historical_analysis_artifacts"
+    __table_args__ = (
+        Index(
+            "ix_historical_analysis_owner_produced",
+            "organization_id",
+            "owner_actor_id",
+            "produced_at",
+        ),
+        CheckConstraint("revision >= 1", name="ck_historical_analysis_revision"),
+    )
+
+    analysis_output_id: Mapped[str] = mapped_column(String(256), primary_key=True)
+    revision: Mapped[int] = mapped_column(Integer, primary_key=True)
+    organization_id: Mapped[str] = mapped_column(String(256), nullable=False)
+    owner_actor_id: Mapped[str] = mapped_column(String(256), nullable=False)
+    analysis_output_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    closure_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    artifact_payload_json: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False)
+    scope_projection_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    produced_at: Mapped[str] = mapped_column(String(64), nullable=False)
+    stored_at: Mapped[str] = mapped_column(String(64), nullable=False)
+
+
+class ReportSnapshotV4RequestLinkRow(Base):
+    """Durable request lookup pointing at one immutable V4 revision."""
+
+    __tablename__ = "report_snapshot_v4_request_links"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["report_snapshot_id", "report_snapshot_revision"],
+            [
+                "report_snapshot_v4_records.report_snapshot_id",
+                "report_snapshot_v4_records.revision",
+            ],
+            ondelete="CASCADE",
+            name="fk_report_snapshot_v4_request_link_snapshot",
+        ),
+        Index(
+            "ix_report_snapshot_v4_request_link_snapshot",
+            "report_snapshot_id",
+            "report_snapshot_revision",
+        ),
+    )
+
+    request_id: Mapped[str] = mapped_column(String(256), primary_key=True)
+    actor_id: Mapped[str] = mapped_column(String(256), primary_key=True)
+    report_snapshot_id: Mapped[str] = mapped_column(String(256), nullable=False)
+    report_snapshot_revision: Mapped[int] = mapped_column(Integer, nullable=False)
+    report_snapshot_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    associated_at: Mapped[str] = mapped_column(String(64), nullable=False)
+
+
+class ReportDefinitionRevisionRow(Base):
+    """Immutable standard-report definition revision."""
+
+    __tablename__ = "report_definition_revisions"
+    __table_args__ = (
+        Index("ix_report_definition_org_status", "organization_id", "status"),
+        CheckConstraint("revision >= 1", name="ck_report_definition_revision"),
+    )
+
+    definition_id: Mapped[str] = mapped_column(String(256), primary_key=True)
+    revision: Mapped[int] = mapped_column(Integer, primary_key=True)
+    organization_id: Mapped[str] = mapped_column(String(256), nullable=False)
+    status: Mapped[str] = mapped_column(String(16), nullable=False)
+    report_family_id: Mapped[str] = mapped_column(String(64), nullable=False)
+    template_id: Mapped[str] = mapped_column(String(256), nullable=False)
+    template_revision: Mapped[int] = mapped_column(Integer, nullable=False)
+    payload_json: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False)
+    record_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    created_at: Mapped[str] = mapped_column(String(64), nullable=False)
+
+
+class ReportRecipientRevisionRow(Base):
+    """Immutable internal actor recipient set; contains no channel secret."""
+
+    __tablename__ = "report_recipient_revisions"
+    __table_args__ = (CheckConstraint("revision >= 1", name="ck_report_recipient_revision"),)
+
+    recipient_revision_id: Mapped[str] = mapped_column(String(256), primary_key=True)
+    revision: Mapped[int] = mapped_column(Integer, primary_key=True)
+    organization_id: Mapped[str] = mapped_column(String(256), nullable=False)
+    payload_json: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False)
+    record_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    created_at: Mapped[str] = mapped_column(String(64), nullable=False)
+
+
+class ReportScheduleRevisionRow(Base):
+    """Immutable schedule revision with one current pointer per schedule."""
+
+    __tablename__ = "report_schedule_revisions"
+    __table_args__ = (
+        Index(
+            "uq_report_schedule_current",
+            "schedule_id",
+            unique=True,
+            sqlite_where=text("is_current = 1"),
+        ),
+        Index(
+            "ix_report_schedule_due_scope",
+            "organization_id",
+            "status",
+            "owner_actor_id",
+        ),
+        CheckConstraint("revision >= 1", name="ck_report_schedule_revision"),
+    )
+
+    schedule_id: Mapped[str] = mapped_column(String(256), primary_key=True)
+    revision: Mapped[int] = mapped_column(Integer, primary_key=True)
+    organization_id: Mapped[str] = mapped_column(String(256), nullable=False)
+    owner_actor_id: Mapped[str] = mapped_column(String(256), nullable=False)
+    definition_id: Mapped[str] = mapped_column(String(256), nullable=False)
+    definition_revision: Mapped[int] = mapped_column(Integer, nullable=False)
+    recipient_revision_id: Mapped[str] = mapped_column(String(256), nullable=False)
+    recipient_revision: Mapped[int] = mapped_column(Integer, nullable=False)
+    status: Mapped[str] = mapped_column(String(16), nullable=False)
+    is_current: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    payload_json: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False)
+    record_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    created_at: Mapped[str] = mapped_column(String(64), nullable=False)
+
+
+class ReportRunRow(Base):
+    """Durable scheduled run state with CAS version and worker lease."""
+
+    __tablename__ = "report_runs"
+    __table_args__ = (
+        UniqueConstraint(
+            "schedule_id",
+            "schedule_revision",
+            "nominal_period_start",
+            "nominal_period_end",
+            name="uq_report_run_nominal_period",
+        ),
+        Index("ix_report_run_status_deadline", "status", "lease_expires_at"),
+        CheckConstraint("row_version >= 1", name="ck_report_run_row_version"),
+        CheckConstraint(
+            "(lease_owner IS NULL AND lease_expires_at IS NULL) OR "
+            "(lease_owner IS NOT NULL AND lease_expires_at IS NOT NULL)",
+            name="ck_report_run_lease",
+        ),
+    )
+
+    run_id: Mapped[str] = mapped_column(String(256), primary_key=True)
+    row_version: Mapped[int] = mapped_column(Integer, nullable=False)
+    schedule_id: Mapped[str] = mapped_column(String(256), nullable=False)
+    schedule_revision: Mapped[int] = mapped_column(Integer, nullable=False)
+    organization_id: Mapped[str] = mapped_column(String(256), nullable=False)
+    owner_actor_id: Mapped[str] = mapped_column(String(256), nullable=False)
+    nominal_period_start: Mapped[str] = mapped_column(String(64), nullable=False)
+    nominal_period_end: Mapped[str] = mapped_column(String(64), nullable=False)
+    status: Mapped[str] = mapped_column(String(32), nullable=False)
+    payload_json: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False)
+    record_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    lease_owner: Mapped[str | None] = mapped_column(String(256), nullable=True)
+    lease_expires_at: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    updated_at: Mapped[str] = mapped_column(String(64), nullable=False)
+
+
+class ReportDeliveryRecordRow(Base):
+    """Immutable in-app delivery effect revision."""
+
+    __tablename__ = "report_delivery_records"
+    __table_args__ = (
+        UniqueConstraint(
+            "run_id",
+            "recipient_actor_id",
+            "channel",
+            "revision",
+            name="uq_report_delivery_recipient_revision",
+        ),
+        Index(
+            "ix_report_delivery_recipient_status",
+            "recipient_actor_id",
+            "status",
+        ),
+        CheckConstraint("revision >= 1", name="ck_report_delivery_revision"),
+    )
+
+    delivery_record_id: Mapped[str] = mapped_column(String(256), primary_key=True)
+    revision: Mapped[int] = mapped_column(Integer, primary_key=True)
+    run_id: Mapped[str] = mapped_column(String(256), nullable=False)
+    recipient_actor_id: Mapped[str] = mapped_column(String(256), nullable=False)
+    recipient_revision: Mapped[int] = mapped_column(Integer, nullable=False)
+    channel: Mapped[str] = mapped_column(String(32), nullable=False)
+    status: Mapped[str] = mapped_column(String(16), nullable=False)
+    payload_json: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False)
+    record_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    queued_at: Mapped[str] = mapped_column(String(64), nullable=False)
+
+
+class ReportControlAuditEventRow(Base):
+    """Append-only audit event for report control-plane mutations."""
+
+    __tablename__ = "report_control_audit_events"
+    __table_args__ = (
+        Index(
+            "ix_report_control_audit_resource",
+            "resource_type",
+            "resource_id",
+            "occurred_at",
+        ),
+    )
+
+    audit_event_id: Mapped[str] = mapped_column(String(256), primary_key=True)
+    organization_id: Mapped[str] = mapped_column(String(256), nullable=False)
+    actor_id: Mapped[str] = mapped_column(String(256), nullable=False)
+    action: Mapped[str] = mapped_column(String(64), nullable=False)
+    resource_type: Mapped[str] = mapped_column(String(64), nullable=False)
+    resource_id: Mapped[str] = mapped_column(String(256), nullable=False)
+    resource_revision: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    request_id: Mapped[str | None] = mapped_column(String(256), nullable=True)
+    trace_id: Mapped[str | None] = mapped_column(String(256), nullable=True)
+    outcome: Mapped[str] = mapped_column(
+        String(32), nullable=False, default="succeeded", server_default="succeeded"
+    )
+    reason_code: Mapped[str] = mapped_column(String(128), nullable=False)
+    occurred_at: Mapped[str] = mapped_column(String(64), nullable=False)
+    details_json: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False)
 
 
 class ExportArtifactRow(Base):

@@ -73,6 +73,7 @@ class LfRuntimeClosureError(RuntimeError):
             "LF_RUNTIME_SCHEMA_FINGERPRINT_MISMATCH",
             "LF_RUNTIME_SCHEMA_PREFLIGHT_FAILED",
             "LF_RUNTIME_SCOPE_INVALID",
+            "LF_RUNTIME_POLICY_SCOPE_INVALID",
         }
     )
 
@@ -246,6 +247,25 @@ _LF_ROLE_POLICY_IDS = (
     ("row-policy:admin-smoke-v1", "field-policy:admin-smoke-v1"),
     ("row-policy:analyst-smoke-v1", "field-policy:analyst-smoke-v1"),
     ("row-policy:viewer-smoke-v1", "field-policy:viewer-smoke-v1"),
+)
+
+_LF_QUERY_SEMANTIC_SCOPE = MappingProxyType(
+    {
+        "sales_order_count_by_month": (("sales_order_count",), ("sales_month",)),
+        "sales_amount_total_by_month": (("sales_amount_total",), ("sales_month",)),
+        "sales_actual_payable_by_month": (
+            ("sales_actual_payable_total",),
+            ("sales_month",),
+        ),
+        "shipment_count_by_outbound_month": (
+            ("shipment_count",),
+            ("shipment_leave_out_month",),
+        ),
+        "delivery_quantity_total_by_outbound_month": (
+            ("delivery_quantity_total",),
+            ("shipment_leave_out_month",),
+        ),
+    }
 )
 
 
@@ -451,6 +471,13 @@ def lf_runtime_versions_for_query(query_id: str) -> tuple[str, str]:
     """Return the exact published profile/binding versions for one fixed query."""
 
     policy = _policy_for_query(query_id)
+    return lf_runtime_versions_for_source(policy.source_id)
+
+
+def lf_runtime_versions_for_source(source_id: str) -> tuple[str, str]:
+    """Control-plane versions, independent of the eventual Execution query."""
+
+    policy = _LF_RUNTIME_POLICIES[source_id]
     return policy.profile_version, policy.binding_version
 
 
@@ -515,6 +542,38 @@ def resolve_lf_policy_refs(
         descriptors=_LF_FIELD_POLICY_DESCRIPTORS,
     )
     return row_refs, field_refs
+
+
+def require_lf_execution_policy_scope(
+    *,
+    query_id: str,
+    source_id: str,
+    row_policy_refs: tuple[VersionedArtifactRefV1, ...],
+    field_policy_refs: tuple[VersionedArtifactRefV1, ...],
+    metric_ids: tuple[str, ...],
+    dimension_ids: tuple[str, ...],
+) -> None:
+    """Recheck each serialized LF QuerySpec against its concrete descriptors."""
+
+    policy = _policy_for_query(query_id)
+    if source_id != policy.source_id or _LF_QUERY_SEMANTIC_SCOPE.get(query_id) != (
+        metric_ids,
+        dimension_ids,
+    ):
+        raise LfRuntimeClosureError("LF_RUNTIME_POLICY_SCOPE_INVALID")
+    for refs, descriptors in (
+        (row_policy_refs, _LF_ROW_POLICY_DESCRIPTORS),
+        (field_policy_refs, _LF_FIELD_POLICY_DESCRIPTORS),
+    ):
+        if refs != _refs_for_ids(refs, descriptors=descriptors):
+            raise LfRuntimeClosureError("LF_RUNTIME_POLICY_SCOPE_INVALID")
+        for ref in refs:
+            descriptor = descriptors[ref.artifact_id]
+            if (
+                source_id not in descriptor.authorized_source_ids
+                or query_id not in descriptor.authorized_query_ids
+            ):
+                raise LfRuntimeClosureError("LF_RUNTIME_POLICY_SCOPE_INVALID")
 
 
 def _refs_for_grant_ids(
@@ -660,4 +719,5 @@ __all__ = [
     "ResolvedLfRuntimeClosure",
     "lf_schema_fingerprint_from_rows",
     "resolve_lf_policy_refs",
+    "require_lf_execution_policy_scope",
 ]

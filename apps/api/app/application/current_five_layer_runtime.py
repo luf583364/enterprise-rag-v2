@@ -20,8 +20,9 @@ from app.application.five_layer_runtime import (
     FiveLayerRunOptions,
     is_owner_run_cancellation_reason,
 )
+from app.application.execution_progress import observe_phase
 from app.domain.agent_run.budget import ExecutionCancellation
-from app.domain.agent_run.execution_result import RuntimeRef, ScopeGrantRef
+from app.domain.agent_run.execution_result import RequestRef, RuntimeRef, ScopeGrantRef
 from app.domain.agent_run.state_machine_v2 import AGENT_RUN_TERMINAL_LIFECYCLES_V2
 from app.domain.agent_run.state_v2 import (
     AgentRunControlStateV2,
@@ -87,6 +88,7 @@ class FiveLayerRuntimeV4NotConfigured(FiveLayerRuntimeError):
 
 class _DispatchState(Protocol):
     agent_run_id: str
+    request_ref: RequestRef
     lifecycle: str
     control_state: AgentRunControlStateV2
     next_action: AgentRunNextActionV2
@@ -363,29 +365,10 @@ class CurrentFiveLayerRuntime:
             raise FiveLayerRuntimeError("thread_id must equal agent_run_id")
         current = state
         for _ in range(options.max_transitions):
-            if current.lifecycle in AGENT_RUN_TERMINAL_LIFECYCLES_V2:
-                return current
-            if current.next_action.action == options.stop_before_action:
-                return current
-            self._raise_if_cancelled(current, mode.cancellation)
-            node_id = _ACTION_TO_NODE.get(current.next_action.action)
+            node_id = self._next_node(current, options, mode)
             if node_id is None:
-                raise FiveLayerRuntimeError(f"no node owns action {current.next_action.action}")
-            if not mode.has_node(node_id):
-                raise FiveLayerRuntimeError(f"required node is not registered: {node_id}")
-            if node_id != "query_routing":
-                self._require_active_scope(current)
-            patch = await mode.invoke(node_id, current)
-            if mode.cancellation is not None and is_owner_run_cancellation_reason(
-                mode.cancellation.reason_code
-            ):
-                if patch.lifecycle != "cancelled":
-                    raise FiveLayerCancellationRequested(
-                        "AgentRun was cancelled during layer execution"
-                    )
-            if patch.source_node != node_id:
-                raise FiveLayerRuntimeError("node returned a patch owned by another layer")
-            current = mode.apply(current, patch)
+                return current
+            current = await self._step(current, node_id, mode)
         if current.lifecycle in AGENT_RUN_TERMINAL_LIFECYCLES_V2:
             return current
         if current.next_action.action == options.stop_before_action:
@@ -393,6 +376,51 @@ class CurrentFiveLayerRuntime:
         raise FiveLayerTransitionLimitExceeded(
             f"five-layer run exceeded {options.max_transitions} transitions"
         )
+
+    def _next_node(
+        self,
+        state: StateT,
+        options: FiveLayerRunOptions,
+        mode: _DispatchMode[StateT, PatchT],
+    ) -> AgentRunNodeIdV2 | None:
+        """Shared transition gate for macro adapters; it performs no layer work."""
+        if state.lifecycle in AGENT_RUN_TERMINAL_LIFECYCLES_V2:
+            return None
+        if state.next_action.action == options.stop_before_action:
+            return None
+        self._raise_if_cancelled(state, mode.cancellation)
+        node_id = _ACTION_TO_NODE.get(state.next_action.action)
+        if node_id is None:
+            raise FiveLayerRuntimeError(f"no node owns action {state.next_action.action}")
+        if not mode.has_node(node_id):
+            raise FiveLayerRuntimeError(f"required node is not registered: {node_id}")
+        if node_id != "query_routing":
+            self._require_active_scope(state)
+        return node_id
+
+    async def _step(
+        self,
+        state: StateT,
+        node_id: AgentRunNodeIdV2,
+        mode: _DispatchMode[StateT, PatchT],
+    ) -> StateT:
+        """Invoke one owning layer and apply the existing versioned patch validator."""
+        self._raise_if_cancelled(state, mode.cancellation)
+        if node_id != "query_routing":
+            self._require_active_scope(state)
+        if node_id in {"execution", "evidence", "analysis", "delivery"}:
+            observe_phase(state.request_ref.request_id, node_id)
+        patch = await mode.invoke(node_id, state)
+        if mode.cancellation is not None and is_owner_run_cancellation_reason(
+            mode.cancellation.reason_code
+        ):
+            if patch.lifecycle != "cancelled":
+                raise FiveLayerCancellationRequested(
+                    "AgentRun was cancelled during layer execution"
+                )
+        if patch.source_node != node_id:
+            raise FiveLayerRuntimeError("node returned a patch owned by another layer")
+        return mode.apply(state, patch)
 
     @staticmethod
     def _raise_if_cancelled(

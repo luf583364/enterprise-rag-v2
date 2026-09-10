@@ -75,6 +75,16 @@ class SessionMessageService:
             return 0
         return self._store.current_revision(session_id=session_id, actor_id=self._actor_id)
 
+    def find_attachment_analysis(
+        self, session_id: str, reuse_key: str, *, correlation_id: str | None = None
+    ):
+        return self._store.find_attachment_analysis(
+            session_id=session_id,
+            actor_id=self._require_owned_actor(),
+            reuse_key=reuse_key,
+            correlation_id=correlation_id,
+        )
+
     def turn_state(self, session_id: str) -> ConversationTurnState:
         actor_id = self._require_owned_actor()
         return self._store.turn_state(session_id=session_id, actor_id=actor_id)

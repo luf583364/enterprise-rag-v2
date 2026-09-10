@@ -7,8 +7,9 @@ from app.application.legacy_authorization_policy_adapter import LEGACY_AUTHORIZA
 from app.domain.reporting.integrity import ReportSnapshotMetadata
 from app.domain.reporting.snapshot import ReportJob, ReportSnapshot
 from app.domain.reporting.snapshot_v3 import ReportSnapshotV3
+from app.domain.reporting.snapshot_v4 import ReportSnapshotV4
 
-ReportAccessSnapshot = ReportSnapshot | ReportSnapshotV3
+ReportAccessSnapshot = ReportSnapshot | ReportSnapshotV3 | ReportSnapshotV4
 
 
 class ReportAccessDenied(PermissionError):
@@ -23,10 +24,21 @@ class ReportAccessPolicy:
         actor: AuthorizationContext,
         snapshot: ReportAccessSnapshot,
     ) -> bool:
+        created_by = (
+            snapshot.creator_provenance.actor_ref
+            if isinstance(snapshot, ReportSnapshotV4)
+            else snapshot.created_by
+        )
         return (
             LEGACY_AUTHORIZATION_POLICY.can_bypass_report_ownership(actor)
-            or snapshot.created_by == actor.actor_id
+            or created_by == actor.actor_id
         )
+
+    @staticmethod
+    def is_legacy_read_only(snapshot: ReportAccessSnapshot) -> bool:
+        """V1/V3 remain explicit creator/admin compatibility reads only."""
+
+        return not isinstance(snapshot, ReportSnapshotV4)
 
     @staticmethod
     def can_access_job(actor: AuthorizationContext, job: ReportJob) -> bool:

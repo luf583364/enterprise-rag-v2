@@ -11,8 +11,12 @@ import SessionAttachmentDrawer from "@/components/dialogue/SessionAttachmentDraw
 import DialogueWorkspaceSettings from "@/components/dialogue/DialogueWorkspaceSettings.vue";
 import { requestAnalyticsCapabilities } from "@/api/business";
 import {
+  cancelChatAttachmentJob,
+  createChatAttachmentJob,
   deleteChatAttachment,
   fetchChatAttachment,
+  getChatAttachmentCapability,
+  getChatAttachmentJob,
   listChatAttachments,
   uploadChatAttachment,
 } from "@/api/chatAttachments";
@@ -24,10 +28,13 @@ import { useSessionsStore } from "@/stores/sessions";
 import type {
   ChatAttachmentDraft,
   ChatAttachmentItem,
+  ChatAttachmentJobV1,
   DialogueSubmitPayload,
 } from "@/types/chatAttachments";
 import type { CitationItem } from "@/types/events";
+import type { RequestedAnalysisOutputRefV2 } from "@shared/chat";
 import { buildDialoguePersonalization } from "@/utils/dialoguePersonalization";
+import { chatAttachmentJobError } from "@/utils/chatAttachmentJobPresentation";
 import { validateUploadFile } from "@/utils/uploadFileValidation";
 
 const dialogue = useDialogueStore();
@@ -48,6 +55,7 @@ const attachmentListError = ref("");
 const deletingAttachmentRef = ref<string | null>(null);
 const attachmentPreparationBusy = ref(false);
 const examples = ref<string[]>([]);
+const selectedHistoricalAnalysisRef = ref<RequestedAnalysisOutputRefV2 | null>(null);
 const attachmentControllers = new Map<string, AbortController>();
 let attachmentListRequest = 0;
 let viewActive = true;
@@ -64,7 +72,9 @@ const hasMessages = computed(() => dialogue.messages.length > 0);
 const attachmentUploadBusy = computed(
   () =>
     attachmentPreparationBusy.value ||
-    composerAttachments.value.some((attachment) => attachment.status === "uploading"),
+    composerAttachments.value.some((attachment) =>
+      ["uploading", "processing"].includes(attachment.status),
+    ),
 );
 const historySyncBlocked = computed(
   () => sessions.isHydrating || Boolean(sessions.hydrationError || dialogue.historyLoadError),
@@ -141,6 +151,7 @@ watch(() => auth.identityRevision, () => {
   attachmentPreparationBusy.value = false;
   deletingAttachmentRef.value = null;
   examples.value = [];
+  selectedHistoricalAnalysisRef.value = null;
   evidenceDrawerOpen.value = false;
   attachmentDrawerOpen.value = false;
 }, { flush: "sync" });
@@ -161,6 +172,7 @@ function createNewSession(): void {
   const session = sessions.createSession("dialogue");
   dialogue.selectSession(session.id);
   draft.value = "";
+  selectedHistoricalAnalysisRef.value = null;
 }
 
 function selectSession(sessionId: string): void {
@@ -194,9 +206,30 @@ function consumeHomeQuestion(): void {
   const query = typeof route.query.q === "string" ? route.query.q.trim() : "";
   if (!query || dialogue.isStreaming) return;
   draft.value = query;
+  if (route.query.analysis === "selected") {
+    selectedHistoricalAnalysisRef.value = readHistoricalAnalysisSelection();
+  }
   const remainingQuery = { ...route.query };
   delete remainingQuery.q;
+  delete remainingQuery.analysis;
   void router.replace({ query: remainingQuery });
+}
+
+async function reanalyzeAttachment(message: ChatMessage): Promise<void> {
+  if (dialogue.inputLocked) return;
+  const view = message.answerView;
+  if (view?.schema_version !== "answer-view-model.v1") return;
+  if (message.attachmentAnalysisRequest) {
+    await dialogue.sendMessage(message.attachmentAnalysisRequest.message,
+      message.attachmentAnalysisRequest.attachment_refs, undefined, true);
+    return;
+  }
+  const index = dialogue.messages.findIndex((item) => item.id === message.id);
+  const question = dialogue.messages.slice(0, index).reverse().find((item) => item.role === "user");
+  const refs = [...new Set(view.citations
+    .filter((item) => item.source_type === "temporary_attachment")
+    .map((item) => item.file_id).filter((id): id is string => Boolean(id)))];
+  if (question && refs.length) await dialogue.sendMessage(question.content, refs, undefined, true);
 }
 
 async function submit(message: string): Promise<void> {
@@ -208,8 +241,12 @@ async function submit(message: string): Promise<void> {
   selectedCitationId.value = null;
   previewCitationId.value = null;
   selectedEvidenceMessageId.value = null;
-  if (!(await dialogue.sendMessage(message)) && isCurrent()) {
+  const analysisRef = selectedHistoricalAnalysisRef.value ?? undefined;
+  if (!(await dialogue.sendMessage(message, [], analysisRef)) && isCurrent()) {
     draft.value = message;
+  } else if (isCurrent()) {
+    selectedHistoricalAnalysisRef.value = null;
+    sessionStorage.removeItem("report-analysis-selection-v1");
   }
 }
 
@@ -225,11 +262,36 @@ async function submitWithAttachments(payload: DialogueSubmitPayload): Promise<vo
   selectedCitationId.value = null;
   previewCitationId.value = null;
   selectedEvidenceMessageId.value = null;
-  if (!(await dialogue.sendMessage(payload.message, attachmentRefs)) && isCurrent()) {
+  const analysisRef = selectedHistoricalAnalysisRef.value ?? undefined;
+  if (!(await dialogue.sendMessage(payload.message, attachmentRefs, analysisRef)) && isCurrent()) {
     draft.value = payload.message;
     // The server rejected the turn before it accepted any attachment reference.
     // Keep the already uploaded drafts available for a deliberate retry.
     composerAttachments.value = submittedAttachments;
+  } else if (isCurrent()) {
+    selectedHistoricalAnalysisRef.value = null;
+    sessionStorage.removeItem("report-analysis-selection-v1");
+  }
+}
+
+function readHistoricalAnalysisSelection(): RequestedAnalysisOutputRefV2 | null {
+  const raw = sessionStorage.getItem("report-analysis-selection-v1");
+  if (!raw) return null;
+  try {
+    const value = JSON.parse(raw) as Partial<RequestedAnalysisOutputRefV2>;
+    if (
+      typeof value.artifact_id !== "string" ||
+      value.artifact_schema_version !== "analysis-output-envelope.v2" ||
+      !Number.isInteger(value.revision) ||
+      Number(value.revision) < 1 ||
+      typeof value.artifact_hash !== "string" ||
+      !/^[0-9a-f]{64}$/.test(value.artifact_hash)
+    ) {
+      return null;
+    }
+    return value as RequestedAnalysisOutputRefV2;
+  } catch {
+    return null;
   }
 }
 
@@ -448,16 +510,35 @@ async function uploadAttachment(
   const isCurrent = captureWorkspaceRequest(targetSessionId);
   const controller = new AbortController();
   attachmentControllers.set(draft.id, controller);
+  draft.sessionId = targetSessionId;
   try {
-    const result = await uploadChatAttachment(targetSessionId, file, {
+    const options = {
       apiKey: auth.normalizedApiKey,
       signal: controller.signal,
-      onProgress: (progress) => {
+      onProgress: (progress: number) => {
         if (!isCurrent() || controller.signal.aborted) return;
         const current = composerAttachments.value.find((item) => item.id === draft.id);
         if (current) current.progress = progress;
       },
-    });
+    };
+    const capability = await getChatAttachmentCapability(targetSessionId, options);
+    if (capability.mode === "async_job_v1") {
+      const job = await createChatAttachmentJob(
+        targetSessionId,
+        file,
+        draft.id,
+        options,
+      );
+      if (!isCurrent() || controller.signal.aborted) return;
+      const current = composerAttachments.value.find((item) => item.id === draft.id);
+      if (!current) return;
+      current.jobId = job.job_id;
+      current.jobStage = job.stage;
+      current.status = "processing";
+      await pollAttachmentJob(targetSessionId, draft.id, job, controller, isCurrent);
+      return;
+    }
+    const result = await uploadChatAttachment(targetSessionId, file, options);
     if (!isCurrent() || controller.signal.aborted) return;
     const current = composerAttachments.value.find((item) => item.id === draft.id);
     if (!current) return;
@@ -479,11 +560,110 @@ async function uploadAttachment(
 }
 
 function removeComposerAttachment(attachmentId: string): void {
+  const attachment = composerAttachments.value.find((item) => item.id === attachmentId);
   attachmentControllers.get(attachmentId)?.abort();
   attachmentControllers.delete(attachmentId);
+  if (attachment?.jobId && attachment.sessionId && !attachment.attachmentRef) {
+    void cancelChatAttachmentJob(
+      attachment.sessionId,
+      attachment.jobId,
+      auth.normalizedApiKey,
+    ).catch(() => undefined);
+  }
   composerAttachments.value = composerAttachments.value.filter(
     (attachment) => attachment.id !== attachmentId,
   );
+}
+
+async function pollAttachmentJob(
+  sessionId: string,
+  attachmentId: string,
+  initial: ChatAttachmentJobV1,
+  controller: AbortController,
+  isCurrent: () => boolean,
+): Promise<void> {
+  let job = initial;
+  let networkFailures = 0;
+  while (isCurrent() && !controller.signal.aborted) {
+    const current = composerAttachments.value.find((item) => item.id === attachmentId);
+    if (!current) return;
+    if (job.status === "ready") {
+      if (!job.attachment_ref) throw new Error("附件处理完成但未返回可用引用");
+      current.attachmentRef = job.attachment_ref;
+      current.progress = 100;
+      current.status = "ready";
+      current.canRefreshJob = false;
+      return;
+    }
+    if (job.status === "failed") {
+      current.status = "error";
+      current.error = chatAttachmentJobError(job.error_code);
+      current.canRefreshJob = false;
+      return;
+    }
+    current.status = "processing";
+    current.jobStage = job.stage;
+    await waitForAttachmentPoll(controller.signal);
+    try {
+      job = await getChatAttachmentJob(sessionId, job.job_id, {
+        apiKey: auth.normalizedApiKey,
+        signal: controller.signal,
+      });
+      networkFailures = 0;
+    } catch {
+      if (controller.signal.aborted) return;
+      networkFailures += 1;
+      if (networkFailures >= 3) {
+        current.status = "error";
+        current.error = "无法获取处理状态，请刷新重试";
+        current.canRefreshJob = true;
+        return;
+      }
+    }
+  }
+}
+
+async function retryComposerAttachment(attachmentId: string): Promise<void> {
+  const current = composerAttachments.value.find((item) => item.id === attachmentId);
+  if (!current?.jobId || !current.sessionId || current.attachmentRef) return;
+  const controller = new AbortController();
+  attachmentControllers.get(attachmentId)?.abort();
+  attachmentControllers.set(attachmentId, controller);
+  const isCurrent = captureWorkspaceRequest(current.sessionId);
+  current.status = "processing";
+  current.error = undefined;
+  current.canRefreshJob = false;
+  try {
+    const job = await getChatAttachmentJob(current.sessionId, current.jobId, {
+      apiKey: auth.normalizedApiKey,
+      signal: controller.signal,
+    });
+    if (!isCurrent() || controller.signal.aborted) return;
+    await pollAttachmentJob(current.sessionId, attachmentId, job, controller, isCurrent);
+  } catch (error) {
+    if (!isCurrent() || controller.signal.aborted) return;
+    current.status = "error";
+    current.error = error instanceof Error ? error.message : "无法获取处理状态，请刷新重试";
+    current.canRefreshJob = true;
+  } finally {
+    if (attachmentControllers.get(attachmentId) === controller) {
+      attachmentControllers.delete(attachmentId);
+    }
+  }
+}
+
+function waitForAttachmentPoll(signal: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const timeout = globalThis.setTimeout(() => {
+      signal.removeEventListener("abort", onAbort);
+      resolve();
+    }, 750);
+    const onAbort = () => {
+      globalThis.clearTimeout(timeout);
+      reject(new DOMException("附件处理已取消", "AbortError"));
+    };
+    signal.addEventListener("abort", onAbort, { once: true });
+  });
 }
 
 function clearComposerAttachments(): void {
@@ -635,6 +815,7 @@ onMounted(async () => {
             :messages="dialogue.messages"
             show-conversation-navigator
             @business-prompt="submit"
+            @reanalyze-attachment="reanalyzeAttachment"
             @open-citation-source="openCitationSource"
             @preview-citation-source="previewCitationSource"
             @open-processing="openProcessing"
@@ -649,6 +830,7 @@ onMounted(async () => {
           :hint="composerHint"
           @files-selected="handleFilesSelected"
           @remove-attachment="removeComposerAttachment"
+          @retry-attachment="retryComposerAttachment"
           @send-message="submitWithAttachments"
         />
       </template>
@@ -684,6 +866,7 @@ onMounted(async () => {
           :hint="composerHint"
           @files-selected="handleFilesSelected"
           @remove-attachment="removeComposerAttachment"
+          @retry-attachment="retryComposerAttachment"
           @send-message="submitWithAttachments"
         />
       </section>

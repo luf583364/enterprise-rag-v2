@@ -72,7 +72,7 @@ def _report_goal(*, ordinal: int = 2, depends_on: tuple[str, ...] = ("goal-order
         "goal-report",
         ordinal=ordinal,
         goal_type="delivery.report_request",
-        resolved_slot_refs=(),
+        resolved_slot_refs=("slot:report_scope:report-1",),
         evidence_kinds=(),
         depends_on_goal_ids=depends_on,
     )

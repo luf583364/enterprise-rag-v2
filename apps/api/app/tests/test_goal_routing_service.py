@@ -8,11 +8,17 @@ from app.application.goal_routing_service import (
     GoalRoutingService,
     _execution_compatibility,
 )
+from app.application.report_request_resolver import (
+    REPORT_ANALYSIS_AUTHORIZATION_UNAVAILABLE,
+    ReportRequestResolver,
+)
 from app.application.legacy_execution_intent_adapter import LegacyExecutionIntentAdapter
 from app.application.route_plan_service import RoutePlanService
 from app.domain.agent_run.models import AgentRunEnvelope, ContextPacket
 from app.domain.agent_run.registry import AgentRunRegistry
 from app.domain.agent_run.understanding import SemanticUnderstanding
+from app.domain.agent_run.analysis_output_v2 import ANALYSIS_OUTPUT_ENVELOPE_V2
+from app.domain.agent_run.versioned_refs import VersionedArtifactRefV1
 from app.domain.context.query_plan import QueryPlan
 from app.domain.context.temporary_attachment_scope import (
     TemporaryAttachmentManifestBindingV1,
@@ -31,12 +37,17 @@ from app.domain.query_routing.query_envelope import (
     ConversationContext,
     DeliveryPreference,
     QueryEnvelope,
+    QueryEnvelopeV2,
+    QUERY_ENVELOPE_SCHEMA_VERSION,
+    QUERY_ENVELOPE_V2_SCHEMA_VERSION,
+    AnalysisOutputArtifactRefV2,
     QueryInput,
     ReplayPolicy,
     RequestContext,
     RequestedResources,
     RuntimeSnapshot,
 )
+from app.domain.query_routing.route_plan import ROUTE_PLAN_SCHEMA_VERSION
 from app.domain.query_routing.route_plan_validator import RoutePlanValidator
 
 NOW = datetime(2026, 7, 20, 8, 30, tzinfo=UTC)
@@ -177,6 +188,7 @@ def _service(
     attachment_full_text_analysis_enabled: bool = False,
     attachment_targeted_retrieval_enabled: bool = False,
     temporary_attachment_scope_resolver: _TemporaryAttachmentScopeResolver | None = None,
+    governed_standard_reports_v1_enabled: bool = False,
 ):
     goal_registry, agent_registry = _registries(agent_registry_name)
     return GoalRoutingService(
@@ -193,6 +205,7 @@ def _service(
         clock=lambda: NOW,
         grant_id_factory=lambda: "grant-qr08",
         temporary_attachment_scope_resolver=temporary_attachment_scope_resolver,  # type: ignore[arg-type]
+        governed_standard_reports_v1_enabled=governed_standard_reports_v1_enabled,
     )
 
 
@@ -230,6 +243,10 @@ def _composite_response() -> dict:
             },
         ],
         "desired_output": "report",
+        "report_kind": "standard",
+        "report_family": "sales_standard_v1",
+        "report_period": "2020年",
+        "period_mode": "completed",
         "deliverable_spec": {
             "response_mode": "analysis_and_report",
             "report_mode": "auto",
@@ -239,28 +256,77 @@ def _composite_response() -> dict:
     }
 
 
-def test_non_fixed_natural_language_produces_governed_composite_goals() -> None:
+def _analysis_response() -> dict:
+    response = _composite_response()
+    response["task_candidate"] = "analysis"
+    response["goal_candidates"] = response["goal_candidates"][:1]
+    response["desired_output"] = "analysis"
+    response["deliverable_spec"] = {"response_mode": "inline_analysis"}
+    for field in ("report_kind", "report_family", "report_period", "period_mode"):
+        response.pop(field)
+    return response
+
+
+def test_report_goal_declares_only_the_governed_report_scope_blocker() -> None:
+    goal_registry, _ = _registries()
+
+    report_goal = goal_registry.require("delivery.report_request")
+
+    assert report_goal.blocking_slot_types == ("report_scope",)
+
+
+def test_model_report_candidates_cannot_materialize_governed_report_scope() -> None:
     query = "别只给数字，麻烦把二零二零年的销售情况理一理，再整理成报告"
     model = _Model(_composite_response())
 
     result = _service(model).route(packet=_packet(query), envelope=_envelope(query))
 
-    assert result.status == "proceed"
-    assert [goal.goal_type for goal in result.goals] == [
-        "business.descriptive_analysis",
-        "delivery.report_request",
-    ]
-    assert result.goals[1].depends_on_goal_ids == (result.goals[0].goal_id,)
-    assert result.grant is not None
-    assert result.grant.scope_outcome == "full"
-    assert result.scope_intent is not None
-    assert result.scope_intent.derivation == "deterministic_slot"
+    assert result.status == "clarify"
+    assert result.handling_action == "clarify"
+    assert result.missing_requirements == ("report_scope",)
+    assert result.goals == ()
+    assert result.grant is None
+    assert result.resolved is not None
+    assert all(
+        not slot_ref.startswith("slot:report_scope:")
+        for slot_ref in result.resolved.resolved_slot_refs
+    )
+
+
+def test_client_report_preference_alone_cannot_switch_route_plan_to_report() -> None:
+    query = "分析2020年的销售情况"
+    envelope = _envelope(query).model_copy(
+        update={
+            "delivery_preference": DeliveryPreference(
+                mode="report",
+                stream=False,
+                export_formats=("pdf",),
+            )
+        }
+    )
+    goal_registry, _ = _registries()
+
+    result = RoutePlanService(
+        goal_routing=_service(_Model(_analysis_response())),
+        validator=RoutePlanValidator(goal_registry),
+        clarification=None,
+        pending_enabled=False,
+        clock=lambda: NOW,
+    ).plan(packet=_packet(query), envelope=envelope)
+
+    assert result.status == "planned"
+    assert result.plan is not None
+    assert result.plan.disposition == "proceed"
+    assert result.plan.delivery_intent.mode == "answer"
+    assert result.plan.delivery_intent.stream is False
+    assert result.plan.delivery_intent.export_formats == ("pdf",)
+    assert all(goal.goal_type != "delivery.report_request" for goal in result.plan.goals)
 
 
 def test_service_consumes_top_level_effective_query_without_second_memory_read() -> None:
     raw = "那2020年呢"
     effective = "分析日本东丽2020年的销售额"
-    model = _Model(_composite_response())
+    model = _Model(_analysis_response())
 
     result = _service(model).route(
         packet=_packet(raw, effective_query=effective),
@@ -287,7 +353,7 @@ def test_disabled_goal_routing_never_calls_model_or_authorization() -> None:
 
 def test_disabled_scope_grant_never_authorizes_and_returns_bounded_clarification() -> None:
     query = "请分析2020年的销售情况并生成报告"
-    model = _Model(_composite_response())
+    model = _Model(_analysis_response())
 
     result = _service(model, scope_enabled=False).route(
         packet=_packet(query),
@@ -385,9 +451,7 @@ def test_auto_no_retrieval_turn_keeps_zero_tool_conversation_fallback() -> None:
     packet = _packet(query)
     packet = packet.model_copy(
         update={
-            "query_plan": packet.query_plan.model_copy(
-                update={"reason_tags": ["no_retrieval"]}
-            )
+            "query_plan": packet.query_plan.model_copy(update={"reason_tags": ["no_retrieval"]})
         }
     )
 
@@ -885,7 +949,7 @@ def test_auto_unscoped_knowledge_request_still_clarifies_unregistered_entity() -
     assert result.grant is None
 
 
-def test_auto_without_selected_resources_preserves_semantic_business_candidate() -> None:
+def test_auto_workspace_does_not_bypass_missing_report_scope() -> None:
     query = "分析2020年销售情况并生成报告"
 
     result = _service(_Model(_composite_response())).route(
@@ -893,11 +957,9 @@ def test_auto_without_selected_resources_preserves_semantic_business_candidate()
         envelope=_envelope(query, workspace_preference="auto"),
     )
 
-    assert result.status == "proceed"
-    assert [goal.goal_type for goal in result.goals] == [
-        "business.descriptive_analysis",
-        "delivery.report_request",
-    ]
+    assert result.status == "clarify"
+    assert result.missing_requirements == ("report_scope",)
+    assert result.grant is None
 
 
 def test_model_failure_keeps_unregistered_knowledge_scope_denied() -> None:
@@ -1142,8 +1204,8 @@ def test_brand_field_lookup_does_not_require_analytics_time_scope() -> None:
 
 
 def test_full_authorization_denial_returns_safe_reject() -> None:
-    model = _Model(_composite_response())
-    query = "生成2020年销售分析报告"
+    model = _Model(RuntimeError("fixed report selection is deterministic"))
+    query = "生成2025年6月销售月报"
 
     result = _service(model).route(
         packet=_packet(query),
@@ -1151,6 +1213,11 @@ def test_full_authorization_denial_returns_safe_reject() -> None:
     )
 
     assert result.status == "reject"
+    assert result.handling_action == "reject"
+    assert result.resolved is not None
+    assert any(
+        slot_ref.startswith("slot:report_scope:") for slot_ref in result.resolved.resolved_slot_refs
+    )
     assert result.grant is not None
     assert result.grant.denied_reason_codes == ("SCOPE_NOT_AVAILABLE",)
     assert result.reason_codes == ("SCOPE_NOT_AVAILABLE",)
@@ -1161,7 +1228,7 @@ def test_ordinary_trace_contains_only_safe_candidate_slot_and_scope_projections(
     sink = _Sink()
     lineage = TraceLineageRecorder(sink, request_id="req-1")
 
-    result = _service(_Model(_composite_response())).route(
+    result = _service(_Model(_analysis_response())).route(
         packet=_packet(query),
         envelope=_envelope(query),
         lineage=lineage,
@@ -1254,12 +1321,248 @@ def test_fixed_sales_monthly_report_routes_three_metrics_before_delivery() -> No
     )
     report_goal = result.goals[-1]
     assert report_goal.depends_on_goal_ids == tuple(goal.goal_id for goal in result.goals[:3])
+    assert len(report_goal.resolved_slot_refs) == 1
+    assert report_goal.resolved_slot_refs[0].startswith("slot:report_scope:")
+    assert "fixed_sales_monthly" not in report_goal.resolved_slot_refs[0]
+    assert result.resolved is not None
+    assert "FIXED_SALES_MONTHLY_REPORT_SCOPE" in result.resolved.deterministic_rule_hits
     assert result.grant is not None
     assert result.grant.authorized_source_ids == ("sales_lf_2024_2025",)
     assert set(result.grant.authorized_capability_ids) == {
         "descriptive_analytics",
         "report_generation",
     }
+
+
+@pytest.mark.parametrize(
+    ("query", "period_type", "period_start", "period_end"),
+    (
+        ("生成销售日报", "day", date(2026, 7, 19), date(2026, 7, 19)),
+        ("生成销售周报", "week", date(2026, 7, 13), date(2026, 7, 19)),
+        ("生成销售月报", "month", date(2026, 6, 1), date(2026, 6, 30)),
+    ),
+)
+def test_governed_standard_sales_report_defaults_to_previous_completed_period(
+    query: str,
+    period_type: str,
+    period_start: date,
+    period_end: date,
+) -> None:
+    result = _service(
+        _Model(RuntimeError("model must not decide governed reports")),
+        governed_standard_reports_v1_enabled=True,
+    ).route(packet=_packet(query), envelope=_envelope(query))
+
+    assert result.status == "proceed"
+    assert result.report_request is not None
+    assert result.report_request.kind == "standard"
+    assert result.report_request.report_family_id == "sales_standard_v1"
+    assert result.report_request.main_period.period_type == period_type
+    assert result.report_request.main_period.period_start == period_start
+    assert result.report_request.main_period.period_end == period_end
+    assert result.report_request.period_mode == "completed"
+    assert tuple(goal.goal_type for goal in result.goals) == (
+        "business.descriptive_analysis",
+        "business.descriptive_analysis",
+        "business.descriptive_analysis",
+        "delivery.report_request",
+    )
+    assert result.goals[-1].resolved_slot_refs[0].startswith("slot:report_scope:")
+    assert "GOVERNED_STANDARD_REPORT_RESOLVED" in result.reason_codes
+
+
+def test_governed_standard_month_report_resolves_exact_period_and_builds_sidecar() -> None:
+    query = "生成2025年6月销售月报"
+    envelope = _envelope(query)
+    resolution = ReportRequestResolver().resolve(envelope=envelope)
+
+    assert resolution.status == "resolved"
+    assert resolution.request is not None
+    assert resolution.request.kind == "standard"
+    assert resolution.request.period_mode == "exact"
+    assert resolution.request.main_period.period_start == date(2025, 6, 1)
+    assert resolution.request.main_period.period_end == date(2025, 6, 30)
+
+    sidecar = resolution.build_plan(
+        query_envelope_ref=VersionedArtifactRefV1(
+            artifact_id="req-1",
+            artifact_schema_version=QUERY_ENVELOPE_SCHEMA_VERSION,
+            revision=1,
+            artifact_hash="a" * 64,
+        ),
+        route_plan_ref=VersionedArtifactRefV1(
+            artifact_id="route-plan-1",
+            artifact_schema_version=ROUTE_PLAN_SCHEMA_VERSION,
+            revision=1,
+            artifact_hash="b" * 64,
+        ),
+        report_goal_id="report-goal-1",
+    )
+    assert sidecar.request == resolution.request
+    assert sidecar.request_id == envelope.request_context.request_id
+
+
+def test_governed_standard_report_resolves_current_month_to_date() -> None:
+    resolution = ReportRequestResolver().resolve(envelope=_envelope("生成截至目前销售月报"))
+
+    assert resolution.status == "resolved"
+    assert resolution.request is not None
+    assert resolution.request.kind == "standard"
+    assert resolution.request.period_mode == "current_to_date"
+    assert resolution.request.main_period.period_start == date(2026, 7, 1)
+    assert resolution.request.main_period.period_end == date(2026, 7, 20)
+
+
+@pytest.mark.parametrize(
+    ("query", "reason_code"),
+    (
+        ("生成物流月报", "REPORT_FAMILY_NOT_SUPPORTED"),
+        ("生成销售成本月报", "REPORT_FAMILY_NOT_SUPPORTED"),
+        ("生成客户销售月报", "REPORT_FAMILY_NOT_SUPPORTED"),
+        ("生成产品销售月报", "REPORT_FAMILY_NOT_SUPPORTED"),
+        ("生成地区销售月报", "REPORT_FAMILY_NOT_SUPPORTED"),
+        ("生成销售季报", "REPORT_GRANULARITY_NOT_SUPPORTED"),
+        ("生成销售半年报", "REPORT_GRANULARITY_NOT_SUPPORTED"),
+        ("生成销售年报", "REPORT_GRANULARITY_NOT_SUPPORTED"),
+    ),
+)
+def test_governed_standard_report_never_silently_coerces_unsupported_scope(
+    query: str,
+    reason_code: str,
+) -> None:
+    result = _service(
+        _Model(RuntimeError("model must not reinterpret unsupported reports")),
+        governed_standard_reports_v1_enabled=True,
+    ).route(packet=_packet(query), envelope=_envelope(query))
+
+    assert result.status == "reject"
+    assert result.handling_action == "unsupported"
+    assert result.reason_codes == (reason_code,)
+    assert result.grant is None
+
+
+def test_governed_generic_report_request_clarifies_only_report_scope() -> None:
+    query = "生成一份报告"
+    result = _service(
+        _Model(RuntimeError("model must not invent report scope")),
+        governed_standard_reports_v1_enabled=True,
+    ).route(packet=_packet(query), envelope=_envelope(query))
+
+    assert result.status == "clarify"
+    assert result.handling_action == "clarify"
+    assert result.missing_requirements == ("report_scope",)
+    assert result.reason_codes == ("REPORT_SCOPE_UNRESOLVED",)
+
+
+def test_governed_report_flag_preserves_non_report_lf_metric_routing() -> None:
+    query = "统计2025年6月销售总额"
+    result = _service(
+        _Model(RuntimeError("model must not decide approved LF metrics")),
+        governed_standard_reports_v1_enabled=True,
+    ).route(packet=_packet(query), envelope=_envelope(query))
+
+    assert result.status == "proceed"
+    assert tuple(goal.goal_type for goal in result.goals) == ("business.descriptive_analysis",)
+    assert result.report_request is None
+
+
+def test_historical_analysis_report_defers_without_exact_v2_authorization() -> None:
+    query = "把这个分析生成报告"
+    base = _envelope(query)
+    envelope = QueryEnvelopeV2.model_validate(
+        {
+            **base.model_dump(mode="json"),
+            "schema_version": QUERY_ENVELOPE_V2_SCHEMA_VERSION,
+            "delivery_preference": {"mode": "report", "stream": True},
+            "requested_analysis_output_ref": AnalysisOutputArtifactRefV2(
+                artifact_id="analysis-output-1",
+                artifact_schema_version=ANALYSIS_OUTPUT_ENVELOPE_V2,
+                revision=3,
+                artifact_hash="c" * 64,
+            ).model_dump(mode="json"),
+        }
+    )
+    result = _service(
+        _Model(RuntimeError("model must not authorize historical artifacts")),
+        governed_standard_reports_v1_enabled=True,
+    ).route(packet=_packet(query), envelope=envelope)
+
+    assert result.status == "reject"
+    assert result.handling_action == "unavailable"
+    assert result.reason_codes == (REPORT_ANALYSIS_AUTHORIZATION_UNAVAILABLE,)
+    assert result.grant is None
+
+
+def test_fixed_sales_monthly_goal_sets_report_delivery_for_legacy_answer_default() -> None:
+    query = "生成2025年6月销售月报"
+    envelope = _envelope(query).model_copy(
+        update={
+            "delivery_preference": DeliveryPreference(
+                mode="answer",
+                stream=True,
+                export_formats=("pdf", "xlsx"),
+            )
+        }
+    )
+    goal_registry, _ = _registries()
+
+    result = RoutePlanService(
+        goal_routing=_service(_Model(RuntimeError("fixed governed meaning"))),
+        validator=RoutePlanValidator(goal_registry),
+        clarification=None,
+        pending_enabled=False,
+        clock=lambda: NOW,
+    ).plan(packet=_packet(query), envelope=envelope)
+
+    assert result.status == "planned"
+    assert result.plan is not None
+    assert result.plan.disposition == "proceed"
+    assert result.plan.delivery_intent.mode == "report"
+    assert result.plan.delivery_intent.stream is True
+    assert result.plan.delivery_intent.export_formats == ("pdf", "xlsx")
+    assert sum(goal.goal_type == "delivery.report_request" for goal in result.plan.goals) == 1
+
+
+@pytest.mark.parametrize(
+    "metric",
+    [
+        "销售订单数",
+        "销售总额",
+        "实际应付金额",
+        "实际出库吨数",
+        "物流运单数",
+        "销售月报",
+    ],
+)
+def test_lf_semantic_scope_preserves_execution_source_versions(metric, monkeypatch):
+    from app.application import lf_analytics_request, lf_runtime_closure
+
+    query = f"2025年6月{metric}"
+    selection = lf_analytics_request.select_lf_analytics_request(query)
+    report = lf_analytics_request.select_lf_fixed_sales_monthly_report(query)
+    query_id = selection.query_id if selection else report.query_ids[0]
+    source_id = selection.source_id if selection else report.source_id
+    expected_versions = lf_runtime_closure.lf_runtime_versions_for_query(query_id)
+
+    def forbidden_execution_selection(*_args, **_kwargs):
+        raise AssertionError("QR must not choose an Execution query ID")
+
+    monkeypatch.setattr(
+        lf_analytics_request, "select_lf_analytics_request", forbidden_execution_selection
+    )
+    monkeypatch.setattr(
+        lf_runtime_closure, "lf_runtime_versions_for_query", forbidden_execution_selection
+    )
+    result = _service(_Model(RuntimeError("fixed governed meaning"))).route(
+        packet=_packet(query),
+        envelope=_envelope(query),
+    )
+    assert result.status == "proceed"
+    assert result.grant.authorized_source_ids == (source_id,)
+    assert (
+        result.grant.data_profile_version,
+        result.grant.source_binding_version,
+    ) == expected_versions
 
 
 def test_general_conversation_routes_to_zero_tool_direct_answer() -> None:
@@ -1589,7 +1892,7 @@ def test_long_validated_attachment_context_does_not_overflow_or_steer_routing() 
     assert "DIRECT_ANSWER_NO_TOOLS" in intent.reason_codes
 
 
-def test_lossy_composite_is_rejected_without_dropping_a_goal() -> None:
+def test_lossy_composite_cannot_skip_the_report_scope_blocker() -> None:
     query = "查询订单RD3601803140042并生成报告"
     response = {
         "workspace_candidate": "business",
@@ -1631,22 +1934,20 @@ def test_lossy_composite_is_rejected_without_dropping_a_goal() -> None:
         envelope=_envelope(query),
     )
 
-    assert result.status == "reject"
-    assert result.handling_action == "unsupported"
-    assert tuple(goal.goal_type for goal in result.goals) == (
-        "business.order.lookup",
-        "delivery.report_request",
-    )
-    assert result.reason_codes == ("COMPOSITE_GOAL_MAPPING_NOT_AVAILABLE",)
+    assert result.status == "clarify"
+    assert result.handling_action == "clarify"
+    assert result.missing_requirements == ("report_scope",)
+    assert result.goals == ()
     assert result.grant is None
 
     denied = _service(_Model(response)).route(
         packet=_packet(query),
         envelope=_envelope(query, role="unknown-role"),
     )
-    assert denied.status == "reject"
-    assert denied.handling_action == "reject"
-    assert denied.reason_codes == ("SCOPE_NOT_AVAILABLE",)
+    assert denied.status == "clarify"
+    assert denied.handling_action == "clarify"
+    assert denied.missing_requirements == ("report_scope",)
+    assert denied.grant is None
 
 
 def test_candidate_content_requires_explicit_restricted_replay_projection() -> None:

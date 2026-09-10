@@ -1,4 +1,5 @@
 import asyncio
+from datetime import timedelta
 from threading import Event
 
 import anyio
@@ -43,6 +44,7 @@ from app.domain.agent_run.governed_analytics_policy import P0_SALES_SOURCE_IDS
 from app.domain.query_routing.query_envelope import ContractModel
 from app.tests._execution_control_fixtures import NOW, bound_plan, tool_context
 from app.tests.test_governed_monthly_sales_execution import NOW as V2_NOW, _compiled
+from app.tests.test_governed_analytics_execution_v2 import _standard_report_compilation
 
 
 class _NodeInput(ContractModel):
@@ -181,6 +183,45 @@ class _V2Tool:
         )
 
 
+class _CapacityLimitedV2Tool(_V2Tool):
+    def __init__(self, *, delay_seconds: float) -> None:
+        super().__init__()
+        self._delay_seconds = delay_seconds
+        self._capacity = anyio.Semaphore(1)
+        self.active_calls = 0
+        self.max_active_calls = 0
+
+    async def execute_v2(
+        self,
+        node: ExecutionNode,
+        context: ToolExecutionContextV2,
+        typed_input: ContractModel,
+        runtime_lineage_ref: RuntimeLineageRefV1,
+        cancellation: ExecutionCancellation,
+        *,
+        idempotency_key: str,
+        execution_round: int,
+        superstep: int,
+    ) -> ToolResultEnvelopeV2:
+        async with self._capacity:
+            self.active_calls += 1
+            self.max_active_calls = max(self.max_active_calls, self.active_calls)
+            try:
+                await anyio.sleep(self._delay_seconds)
+                return await super().execute_v2(
+                    node,
+                    context,
+                    typed_input,
+                    runtime_lineage_ref,
+                    cancellation,
+                    idempotency_key=idempotency_key,
+                    execution_round=execution_round,
+                    superstep=superstep,
+                )
+            finally:
+                self.active_calls -= 1
+
+
 class _V1Tool:
     tool_name = "descriptive_analytics"
 
@@ -204,6 +245,10 @@ class _V1Tool:
                 row_count=1,
             ),
         )
+
+
+class _UnavailablePreciseTimeV2Tool(_V2Tool):
+    supports_timezone_aware_datetime_parameters = False
 
 
 def _case(
@@ -399,6 +444,97 @@ def test_execute_v2_rejects_missing_mutable_or_tampered_node_inputs_before_tool(
             asyncio.run(executor.execute_v2(plan, context, node_inputs, lineage))
 
     assert tool.calls == []
+
+
+def test_execute_v2_rejects_reordered_unplanned_or_duplicate_report_inputs_before_tool(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    compilation, report_plan, policy, _, common = _standard_report_compilation(monkeypatch, "day")
+    _, grant, runtime, row_refs, field_refs = common
+    first = compilation.inputs[0]
+    request = RequestRef(
+        request_id=grant.request_id,
+        trace_id=grant.trace_id,
+        agent_run_id="run:standard-sales-report",
+        actor_id=grant.actor_id,
+        workspace=grant.workspace,
+        query_envelope_hash=report_plan.query_envelope_ref.artifact_hash,
+        context_packet_id="context:standard-sales-report",
+        context_packet_revision=1,
+    )
+    binding = bind_execution_plan_v2(
+        compilation.plan,
+        binding_id="binding:standard-sales-report",
+        grant=grant,
+        request_ref=request,
+        runtime_ref=runtime,
+        query_spec=first.query_spec,
+        data_profiles=(first.data_profile,),
+        source_bindings=(first.source_binding,),
+        row_policies=row_refs,
+        field_policies=field_refs,
+        route_plan_id=report_plan.route_plan_ref.artifact_id,
+        route_plan_revision=report_plan.route_plan_ref.revision,
+        route_plan_hash=report_plan.route_plan_ref.artifact_hash,
+    )
+    control = build_execution_control_context_v2(
+        compilation.plan,
+        context_id="control:standard-sales-report",
+        binding=binding,
+        grant=grant,
+        query_spec=first.query_spec,
+        data_profiles=(first.data_profile,),
+        source_bindings=(first.source_binding,),
+        row_policies=row_refs,
+        field_policies=field_refs,
+        validated_at=grant.issued_at,
+    )
+    context = ToolExecutionContextV2(
+        control=control,
+        effective_query="governed sales daily report",
+        source_ids=first.resolved_policies.source_ids,
+        entity_refs=first.resolved_policies.entity_ids,
+        period_start=policy.primary_window.start_at.date(),
+        period_end=(policy.primary_window.end_at_exclusive - timedelta(microseconds=1)).date(),
+    )
+    executor = PlanExecutor([], tools_v2=[_V2Tool()], clock=lambda: grant.issued_at)
+    ordered = compilation.node_inputs
+    items = list(ordered.items())
+    invalid = (
+        dict(items[:-1]),
+        dict(reversed(items)),
+        {**ordered, items[1][0]: items[0][1]},
+    )
+    for node_inputs in invalid:
+        with pytest.raises(ValueError, match="node input|report"):
+            asyncio.run(
+                executor.execute_v2(
+                    compilation.plan,
+                    context,
+                    node_inputs,
+                    runtime,
+                )
+            )
+
+    unavailable = _UnavailablePreciseTimeV2Tool()
+    unavailable_executor = PlanExecutor(
+        [],
+        tools_v2=[unavailable],
+        clock=lambda: grant.issued_at,
+    )
+    batch = asyncio.run(
+        unavailable_executor.execute_v2(
+            compilation.plan,
+            context,
+            ordered,
+            runtime,
+        )
+    )
+    assert unavailable.calls == []
+    assert {item.status for item in batch.results} == {"denied"}
+    assert {item.error.code for item in batch.results if item.error is not None} == {
+        "PRECISE_DATETIME_UNAVAILABLE"
+    }
 
 
 @pytest.mark.parametrize(
@@ -688,3 +824,59 @@ def test_execute_v2_timeout_cancels_shared_token_for_parallel_providers() -> Non
     assert statuses <= {"timeout", "cancelled"}
     assert cancellation.reason_code == "TOOL_TIMEOUT"
     assert tool.cancel_callback_reasons == ["TOOL_TIMEOUT", "TOOL_TIMEOUT"]
+
+
+def test_execute_v2_composite_budget_allows_capacity_queued_nodes_to_complete() -> None:
+    nodes = [
+        ExecutionNode(
+            node_id=node_id,
+            tool_name="descriptive_analytics",
+            requirement_ids=["data"],
+            source_ids=P0_SALES_SOURCE_IDS,
+        )
+        for node_id in ("first", "second", "third")
+    ]
+    plan, context, lineage, _ = _case(nodes, max_elapsed_ms=500)
+    tool = _CapacityLimitedV2Tool(delay_seconds=0.04)
+
+    batch = asyncio.run(
+        PlanExecutor([], tools_v2=[tool], clock=lambda: V2_NOW).execute_v2(
+            plan,
+            context,
+            {node.node_id: _NodeInput(value=node.node_id) for node in nodes},
+            lineage,
+        )
+    )
+
+    assert [item.status for item in batch.results] == ["ok", "ok", "ok"]
+    assert tool.max_active_calls == 1
+    assert batch.budget_usage.elapsed_ms >= 100
+
+
+def test_execute_v2_composite_budget_cancels_capacity_queue_at_total_deadline() -> None:
+    nodes = [
+        ExecutionNode(
+            node_id=node_id,
+            tool_name="descriptive_analytics",
+            requirement_ids=["data"],
+            source_ids=P0_SALES_SOURCE_IDS,
+        )
+        for node_id in ("first", "second", "third")
+    ]
+    plan, context, lineage, _ = _case(nodes, max_elapsed_ms=150)
+    cancellation = ExecutionCancellation()
+    tool = _CapacityLimitedV2Tool(delay_seconds=0.1)
+
+    batch = asyncio.run(
+        PlanExecutor([], tools_v2=[tool], clock=lambda: V2_NOW).execute_v2(
+            plan,
+            context,
+            {node.node_id: _NodeInput(value=node.node_id) for node in nodes},
+            lineage,
+            cancellation=cancellation,
+        )
+    )
+
+    assert batch.results[0].status == "ok"
+    assert "timeout" in {item.status for item in batch.results[1:]}
+    assert cancellation.reason_code == "TOOL_TIMEOUT"

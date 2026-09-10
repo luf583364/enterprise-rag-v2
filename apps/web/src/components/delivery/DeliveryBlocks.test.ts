@@ -199,6 +199,21 @@ describe("delivery blocks", () => {
     expect(html).toContain("1.");
   });
 
+  it("preserves detailed subcases and emphasis without interpreting embedded HTML", async () => {
+    const text = "办理步骤：\n先核对编号和配件。\n发现异常时记录部位，不得遗漏。\n<script>unsafe()</script>";
+    const block: AnswerBlockV1 = {
+      block_id: "details", kind: "key_findings", label: "核心发现", order: 2,
+      binding, citation_ids: [], visibility: "primary",
+      items: [{ finding_id: "detail", claim_id: "verified-detail", text,
+        statement_kind: "fact", evidence_ids: [], citation_ids: [] }],
+    };
+    const html = await renderToString(h(DeliveryNarrativeBlock, { block, documentMode: true }));
+    expect(html).toContain(">办理步骤：</strong>");
+    expect(html).toContain("\n先核对编号和配件。\n发现异常时记录部位，不得遗漏。");
+    expect(html).toContain("&lt;script&gt;");
+    expect(html).not.toContain("<script>");
+  });
+
   it("deduplicates legacy limitation messages after safe projection", async () => {
     const block: AnswerBlockV1 = {
       block_id: "limitations",

@@ -208,6 +208,25 @@ RoutePlan
 This prevents LLM-derived or client-derived interpretation from being confused
 with original input and server identity.
 
+### ContextPacket version and revision
+
+`ContextPacket` is the single short-term-memory result produced inside Query
+Routing. Its `schema_version` is the fixed literal `context-packet.v1`, while
+`context_packet_id` identifies one assembled packet. `selection_mode` and
+`relevance_reason` explain how its bounded turns were selected.
+
+`conversation_context.message_store_revision` has a separate meaning: it is the
+server-owned conversation data revision captured by `QueryEnvelope`. It may be
+carried into route and execution lineage, but it does not replace the packet's
+schema version or packet ID.
+
+The primary server-memory path obtains one atomic pre-request history snapshot
+from `begin_turn` and builds one packet from it. Shadow mode reads one server
+snapshot only for comparison and keeps the compatibility request history
+unchanged. Downstream routing, execution, evidence, analysis, delivery, and RAG
+compatibility adapters consume the packet or a pure projection; they do not
+read the session store again.
+
 ## Trace and replay requirements
 
 Envelope creation records the following spans under one root trace:

@@ -112,6 +112,7 @@ _UNDERSTANDING_SYSTEM = (
     "响应全文只能是一个 JSON 对象：不能使用 Markdown 代码块，不能输出解释、前缀、后缀或第二个对象。\n"
     "顶层仅允许 workspace_candidate、task_candidate、intent_families、intent_subtypes、"
     "entity_mentions、time_expression、goal_candidates、desired_output、deliverable_spec、"
+    "report_kind、report_family、report_period、period_mode、analysis_reference_candidate、"
     "missing_information、confidence。\n"
     f"intent_families 每项只能是 {_INTENT_FAMILY_VALUES}；可用数组表达多个意图，"
     "other 必须单独出现。\n"
@@ -134,6 +135,10 @@ _UNDERSTANDING_SYSTEM = (
     "只有 analytical_delivery 可以携带 intent_subtypes。"
     "report_delivery 可映射报告请求；causal_explanation 当前没有执行 Goal，"
     "不得伪装成 descriptive_analysis，也不得编造原因。\n"
+    "报告字段都只是不可信语义候选：report_kind 只能是 standard/ad_hoc/null；"
+    "period_mode 只能是 completed/current_to_date/exact/null；report_family、report_period、"
+    "analysis_reference_candidate 缺失或不确定时使用 null。它们必须交给确定性 resolver 和服务端目录校验，"
+    "不能声称候选存在、有效或已授权。不得输出 report_template、authorized_analysis_output_ref 或其他授权结果。\n"
     f"goal_type 只能从当前注册语义 Goal 中选择：{_REGISTERED_SEMANTIC_GOALS}。"
     "如果理解了但没有对应 Goal，使用 other 或 causal_explanation，goal_candidates 留空。\n"
     "当请求包含多个意图时，输出多个 goal_candidates；ordinal 必须从 1 连续递增，"
@@ -142,9 +147,10 @@ _UNDERSTANDING_SYSTEM = (
     "entity_mentions、time_expression、slot_candidates、depends_on_candidate_ids、confidence；"
     "slot_candidates 每项只允许 slot_type 和 value。slot_type 只能是 "
     "business_identifier/time_scope/entity/comparison_basis；产品、公司、客户等业务对象统一使用 entity，"
-    "订单号等确定性编号使用 business_identifier，不能自行创造 product、company、date 等新枚举。\n"
+    "订单号等确定性编号使用 business_identifier，不能自行创造 product、company、date 等新枚举；"
+    "不能把服务端生成的不透明 report_scope 放入 slot_candidates。\n"
     "不得输出 SQL、物理表、表名、列名、连接信息、连接器、知识库 ID、文档 ID、数据库实例、"
-    "角色、授权、权限、工具名、工具参数、执行结果或业务结论。\n"
+    "角色、授权、权限、工具名、工具参数、执行结果或业务结论；不得输出 report_template 或 authorized ref。\n"
     "workspace_candidate 只能是 knowledge/business/hybrid/general_chat/clarify；"
     "desired_output 只能是 answer/analysis/report；confidence 取 0 到 1。\n"
     "deliverable_spec.response_mode 只能是 answer_only/inline_analysis/report_only/analysis_and_report；"
@@ -155,7 +161,9 @@ _UNDERSTANDING_SYSTEM = (
     "未知数组使用 []。其中 string 表示需要替换的字符串值：\n"
     '{"workspace_candidate":"business","task_candidate":"string",'
     '"intent_families":[],"intent_subtypes":[],"entity_mentions":[],'
-    '"time_expression":null,"goal_candidates":['
+    '"time_expression":null,"report_kind":null,"report_family":null,'
+    '"report_period":null,"period_mode":null,"analysis_reference_candidate":null,'
+    '"goal_candidates":['
     '{"candidate_id":"goal_1","ordinal":1,"goal_type":"business.descriptive_analysis",'
     '"objective":"string","standalone_query":"string","entity_mentions":[],'
     '"time_expression":null,"slot_candidates":[],'

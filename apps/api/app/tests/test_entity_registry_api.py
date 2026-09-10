@@ -54,12 +54,16 @@ class _ApprovedFields:
 
     def approved_fields(self) -> tuple[ApprovedEntityRegistryField, ...]:
         return (
-            ApprovedEntityRegistryField(
-                source_id="source-test",
-                logical_field_ref="product.logical_code",
-                display_name="测试产品编码",
-            ),
-        ) if self._allow else ()
+            (
+                ApprovedEntityRegistryField(
+                    source_id="source-test",
+                    logical_field_ref="product.logical_code",
+                    display_name="测试产品编码",
+                ),
+            )
+            if self._allow
+            else ()
+        )
 
 
 @pytest.fixture(autouse=True)

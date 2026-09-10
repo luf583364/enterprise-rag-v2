@@ -51,7 +51,11 @@ from app.domain.retrieval.attachment_targeted import (
     AttachmentTargetedChunkV1,
     rank_attachment_targeted_chunks,
 )
-from app.infrastructure.embedding.base import EmbeddingError, EmbeddingProvider, embedding_fingerprint
+from app.infrastructure.embedding.base import (
+    EmbeddingError,
+    EmbeddingProvider,
+    embedding_fingerprint,
+)
 
 
 class TemporaryAttachmentTargetedToolError(RuntimeError):
@@ -89,7 +93,9 @@ class TemporaryAttachmentTargetedTool:
     ) -> ToolResultEnvelope:
         self._validate_node(node=node, context=context)
         if self._embedding_provider is None:
-            raise TemporaryAttachmentTargetedToolError("ATTACHMENT_TARGETED_EMBEDDING_PROVIDER_UNAVAILABLE")
+            raise TemporaryAttachmentTargetedToolError(
+                "ATTACHMENT_TARGETED_EMBEDDING_PROVIDER_UNAVAILABLE"
+            )
         if context.session_id is None:
             raise TemporaryAttachmentTargetedToolError("ATTACHMENT_SESSION_BINDING_REQUIRED")
         query = context.effective_query.strip()
@@ -98,7 +104,9 @@ class TemporaryAttachmentTargetedTool:
         try:
             query_vector = self._embedding_provider.embed_query(query)
         except (EmbeddingError, OSError, ValueError, RuntimeError) as exc:
-            raise TemporaryAttachmentTargetedToolError("ATTACHMENT_TARGETED_SEMANTIC_PROVIDER_FAILED") from exc
+            raise TemporaryAttachmentTargetedToolError(
+                "ATTACHMENT_TARGETED_SEMANTIC_PROVIDER_FAILED"
+            ) from exc
         fingerprint = self._provider_fingerprint(dimension=len(query_vector))
         try:
             resolution = self._scope_resolver.resolve(
@@ -143,11 +151,19 @@ class TemporaryAttachmentTargetedTool:
             )
             index_by_chunk_id = {item.chunk_id: item for item in index.chunks}
             if len(index_by_chunk_id) != len(chunk_manifest.chunks):
-                raise TemporaryAttachmentTargetedToolError("ATTACHMENT_TARGETED_INDEX_CHUNK_CLOSURE_INVALID")
+                raise TemporaryAttachmentTargetedToolError(
+                    "ATTACHMENT_TARGETED_INDEX_CHUNK_CLOSURE_INVALID"
+                )
             for chunk in chunk_manifest.chunks:
                 indexed = index_by_chunk_id.get(chunk.chunk_id)
-                if indexed is None or indexed.content_hash != chunk.content_hash or indexed.ordinal != chunk.ordinal:
-                    raise TemporaryAttachmentTargetedToolError("ATTACHMENT_TARGETED_INDEX_CHUNK_CLOSURE_INVALID")
+                if (
+                    indexed is None
+                    or indexed.content_hash != chunk.content_hash
+                    or indexed.ordinal != chunk.ordinal
+                ):
+                    raise TemporaryAttachmentTargetedToolError(
+                        "ATTACHMENT_TARGETED_INDEX_CHUNK_CLOSURE_INVALID"
+                    )
                 chunks.append(
                     AttachmentTargetedChunkV1(
                         attachment_ref=chunk.attachment_ref,
@@ -181,7 +197,9 @@ class TemporaryAttachmentTargetedTool:
                 query_vector=query_vector,
             )
         except ValueError as exc:
-            raise TemporaryAttachmentTargetedToolError("ATTACHMENT_TARGETED_RANKING_INPUT_INVALID") from exc
+            raise TemporaryAttachmentTargetedToolError(
+                "ATTACHMENT_TARGETED_RANKING_INPUT_INVALID"
+            ) from exc
         if decision.outcome != "hits":
             return ToolResultEnvelope(
                 agent_run_id=context.agent_run_id,
@@ -205,10 +223,14 @@ class TemporaryAttachmentTargetedTool:
                 file_name=source_chunk.file_name,
                 text=ranked.chunk.text,
                 content_hash=ranked.chunk.content_hash,
-                source_content_hash=chunk_manifests[ranked.chunk.attachment_ref].source_content_hash,
+                source_content_hash=chunk_manifests[
+                    ranked.chunk.attachment_ref
+                ].source_content_hash,
                 manifest_hash=manifests[ranked.chunk.attachment_ref].manifest_hash,
                 manifest_schema_version=manifests[ranked.chunk.attachment_ref].schema_version,
-                chunk_manifest_hash=chunk_manifests[ranked.chunk.attachment_ref].chunk_manifest_hash,
+                chunk_manifest_hash=chunk_manifests[
+                    ranked.chunk.attachment_ref
+                ].chunk_manifest_hash,
                 parser_name=chunk_manifests[ranked.chunk.attachment_ref].parser_name,
                 parser_version=chunk_manifests[ranked.chunk.attachment_ref].parser_version,
                 chunker_version=CHUNKER_VERSION,
@@ -251,7 +273,9 @@ class TemporaryAttachmentTargetedTool:
             excerpts=excerpts,
             retrieval_universe_hash=universe.universe_hash,
             manifest_set_hash=resolution.manifest_set_hash,
-            attachment_refs=tuple(binding.attachment_ref for binding in resolution.manifest_bindings),
+            attachment_refs=tuple(
+                binding.attachment_ref for binding in resolution.manifest_bindings
+            ),
             source_truncated=source_truncated,
         )
         return ToolResultEnvelope(
@@ -288,7 +312,9 @@ class TemporaryAttachmentTargetedTool:
             or node.inputs.get(ATTACHMENT_CHUNK_TARGET_TOKENS_INPUT)
             != str(self._chunk_target_tokens)
         ):
-            raise TemporaryAttachmentTargetedToolError("ATTACHMENT_TARGETED_EXECUTION_BINDING_MISMATCH")
+            raise TemporaryAttachmentTargetedToolError(
+                "ATTACHMENT_TARGETED_EXECUTION_BINDING_MISMATCH"
+            )
 
     def _read_or_build_index(
         self,
@@ -315,19 +341,33 @@ class TemporaryAttachmentTargetedTool:
         except ChatAttachmentDerivedIndexStale:
             pass
         if len(chunk_items) > 512:
-            raise TemporaryAttachmentTargetedToolError("ATTACHMENT_TARGETED_INDEX_BUILD_BUDGET_EXHAUSTED")
+            raise TemporaryAttachmentTargetedToolError(
+                "ATTACHMENT_TARGETED_INDEX_BUILD_BUDGET_EXHAUSTED"
+            )
         try:
-            vectors = self._embedding_provider.embed_documents([chunk.text for chunk in chunk_items])
+            vectors = self._embedding_provider.embed_documents(
+                [chunk.text for chunk in chunk_items]
+            )
         except (EmbeddingError, OSError, ValueError, RuntimeError) as exc:
-            raise TemporaryAttachmentTargetedToolError("ATTACHMENT_TARGETED_SEMANTIC_PROVIDER_FAILED") from exc
+            raise TemporaryAttachmentTargetedToolError(
+                "ATTACHMENT_TARGETED_SEMANTIC_PROVIDER_FAILED"
+            ) from exc
         if len(vectors) != len(chunk_items) or not vectors:
-            raise TemporaryAttachmentTargetedToolError("ATTACHMENT_TARGETED_EMBEDDING_RESPONSE_INVALID")
+            raise TemporaryAttachmentTargetedToolError(
+                "ATTACHMENT_TARGETED_EMBEDDING_RESPONSE_INVALID"
+            )
         dimension = len(vectors[0])
-        if dimension != fingerprint.dimension or any(len(vector) != dimension for vector in vectors):
-            raise TemporaryAttachmentTargetedToolError("ATTACHMENT_TARGETED_EMBEDDING_DIMENSION_INVALID")
+        if dimension != fingerprint.dimension or any(
+            len(vector) != dimension for vector in vectors
+        ):
+            raise TemporaryAttachmentTargetedToolError(
+                "ATTACHMENT_TARGETED_EMBEDDING_DIMENSION_INVALID"
+            )
         index = AttachmentRetrievalIndexV1.create(
             attachment_ref=attachment_ref,
-            owner_session_binding_hash=owner_session_binding_hash(actor_id=actor_id, session_id=session_id),
+            owner_session_binding_hash=owner_session_binding_hash(
+                actor_id=actor_id, session_id=session_id
+            ),
             manifest_hash=manifest.manifest_hash,
             chunk_manifest_hash=chunk_manifest_hash,
             chunker_version=CHUNKER_VERSION,
@@ -356,9 +396,13 @@ class TemporaryAttachmentTargetedTool:
         assert provider is not None
         raw = embedding_fingerprint(provider)
         if not raw or raw.startswith("fallback:"):
-            raise TemporaryAttachmentTargetedToolError("ATTACHMENT_TARGETED_EMBEDDING_FINGERPRINT_UNAVAILABLE")
+            raise TemporaryAttachmentTargetedToolError(
+                "ATTACHMENT_TARGETED_EMBEDDING_FINGERPRINT_UNAVAILABLE"
+            )
         if dimension < 1:
-            raise TemporaryAttachmentTargetedToolError("ATTACHMENT_TARGETED_EMBEDDING_RESPONSE_INVALID")
+            raise TemporaryAttachmentTargetedToolError(
+                "ATTACHMENT_TARGETED_EMBEDDING_RESPONSE_INVALID"
+            )
         return AttachmentEmbeddingFingerprintV1(
             provider_id=type(provider).__name__,
             model_id=raw,
@@ -392,5 +436,6 @@ class TemporaryAttachmentTargetedTool:
         ):
             raise TemporaryAttachmentTargetedToolError("ATTACHMENT_MANIFEST_BINDING_MISMATCH")
         return manifest
+
 
 __all__ = ["TemporaryAttachmentTargetedTool", "TemporaryAttachmentTargetedToolError"]

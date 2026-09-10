@@ -20,6 +20,110 @@ export interface ReportSnapshotListResult {
   integrityFailureCount: number | null;
 }
 
+export type ReportCenterStatus = "generated" | "failed" | "delayed" | "suspended";
+export type ReportCenterQuality = "complete" | "limited" | "unknown";
+
+export interface ReportCenterVersion {
+  report_id: string;
+  revision: number;
+  schema_version: string;
+  definition_id: string;
+  report_family: string;
+  report_profile_id: string;
+  report_profile_revision: number;
+  title: string;
+  granularity: string;
+  period_mode: string;
+  period_label: string;
+  period_start: string;
+  period_end_exclusive: string;
+  quality: ReportCenterQuality;
+  limitation_codes: string[];
+  material_limitations: string[];
+  data_as_of: string;
+  created_at: string;
+  created_by: string;
+  status: ReportCenterStatus;
+  is_latest: boolean;
+  is_archived: boolean;
+  legacy_read_only: boolean;
+  available_formats: Array<"html" | "pdf" | "xlsx" | "csv">;
+}
+
+export interface ReportCenterGroup {
+  group_key: string;
+  definition_id: string;
+  report_family: string;
+  title: string;
+  granularity: string;
+  period_mode: string;
+  period_label: string;
+  period_start: string;
+  period_end_exclusive: string;
+  latest: ReportCenterVersion;
+  versions: ReportCenterVersion[];
+}
+
+export interface ReportCenterPage {
+  items: ReportCenterGroup[];
+  page: number;
+  page_size: number;
+  total_groups: number;
+  total_versions: number;
+  integrity_failure_count: number | null;
+}
+
+export interface HistoricalAnalysisOutputRef {
+  artifact_id: string;
+  artifact_schema_version: "analysis-output-envelope.v2";
+  revision: number;
+  artifact_hash: string;
+}
+
+export interface HistoricalAnalysisSummary {
+  analysis_output_ref: HistoricalAnalysisOutputRef;
+  metric_ids: string[];
+  dimension_ids: string[];
+  outcome: "deliverable" | "deliverable_with_limitations";
+  limitation_codes: string[];
+  data_as_of: string | null;
+  produced_at: string;
+}
+
+export interface HistoricalAnalysisList {
+  items: HistoricalAnalysisSummary[];
+}
+
+export interface ReportCenterQuery {
+  page?: number;
+  pageSize?: number;
+  family?: string;
+  granularity?: string;
+  periodMode?: string;
+  periodStartFrom?: string;
+  periodStartTo?: string;
+  status?: ReportCenterStatus;
+  owner?: string;
+  archived?: boolean;
+  q?: string;
+}
+
+export interface ReportExportJob {
+  artifact_id: string;
+  report_id: string;
+  report_revision: number | null;
+  format: ReportExportFormat;
+  status: "queued" | "running" | "ready" | "denied" | "failed";
+  created_at: string;
+  created_by: string;
+  file_size_bytes: number;
+  row_count: number | null;
+  snapshot_content_hash: string | null;
+  artifact_sha256: string | null;
+  media_type: string | null;
+  error_message: string | null;
+}
+
 export interface ReportExportArtifact {
   artifact_id: string;
   report_id: string;
@@ -128,6 +232,13 @@ export interface ReportExportOptions {
   signal?: AbortSignal;
 }
 
+export interface ReportRequestRecovery {
+  request_id: string;
+  report_id: string;
+  revision: number;
+  secure_report_path: string;
+}
+
 export class ReportExportApiError extends Error {
   constructor(
     message: string,
@@ -136,6 +247,118 @@ export class ReportExportApiError extends Error {
     super(message);
     this.name = "ReportExportApiError";
   }
+}
+
+export async function listReportCenter(
+  query: ReportCenterQuery = {},
+  options: ReportExportOptions = {},
+): Promise<ReportCenterPage> {
+  const params = new URLSearchParams();
+  if (query.page !== undefined) params.set("page", String(query.page));
+  if (query.pageSize !== undefined) params.set("page_size", String(query.pageSize));
+  if (query.family) params.set("family", query.family);
+  if (query.granularity) params.set("granularity", query.granularity);
+  if (query.periodMode) params.set("period_mode", query.periodMode);
+  if (query.periodStartFrom) params.set("period_start_from", query.periodStartFrom);
+  if (query.periodStartTo) params.set("period_start_to", query.periodStartTo);
+  if (query.status) params.set("status", query.status);
+  if (query.owner) params.set("owner", query.owner);
+  if (query.archived !== undefined) params.set("archived", String(query.archived));
+  if (query.q?.trim()) params.set("q", query.q.trim());
+  const suffix = params.size ? `?${params.toString()}` : "";
+  const response = await fetch(`/api/reports/center${suffix}`, {
+    headers: { Accept: "application/json", ...options.headers },
+    signal: options.signal,
+  });
+  return parseJson<ReportCenterPage>(response);
+}
+
+export async function listHistoricalAnalyses(
+  options: ReportExportOptions = {},
+): Promise<HistoricalAnalysisSummary[]> {
+  const response = await fetch("/api/reports/analysis-outputs", {
+    headers: { Accept: "application/json", ...options.headers },
+    signal: options.signal,
+  });
+  return (await parseJson<HistoricalAnalysisList>(response)).items;
+}
+
+export async function listReportExportJobs(
+  reportId?: string,
+  options: ReportExportOptions = {},
+): Promise<ReportExportJob[]> {
+  const query = reportId ? `?report_id=${encodeURIComponent(reportId)}` : "";
+  const response = await fetch(`/api/reports/export-jobs${query}`, {
+    headers: { Accept: "application/json", ...options.headers },
+    signal: options.signal,
+  });
+  return (await parseJson<{ items: ReportExportJob[] }>(response)).items;
+}
+
+export async function setReportArchived(
+  reportId: string,
+  archived: boolean,
+  options: ReportExportOptions = {},
+): Promise<{ report_id: string; archived: boolean }> {
+  const response = await fetch(`/api/reports/${encodeURIComponent(reportId)}/archive`, {
+    method: "POST",
+    headers: {
+      Accept: "application/json",
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+    body: JSON.stringify({ archived }),
+    signal: options.signal,
+  });
+  return parseJson(response);
+}
+
+export async function recoverReportByRequest(
+  requestId: string,
+  options: ReportExportOptions = {},
+): Promise<ReportRequestRecovery> {
+  const response = await fetch(`/api/reports/by-request/${encodeURIComponent(requestId)}`, {
+    headers: { Accept: "application/json", ...options.headers },
+    signal: options.signal,
+  });
+  return parseJson<ReportRequestRecovery>(response);
+}
+
+export async function createReportCenterExport(
+  report: ReportCenterVersion,
+  format: "html" | "pdf" | "xlsx" | "csv",
+  options: ReportExportOptions = {},
+): Promise<ReportExportArtifact> {
+  const response = await fetch(
+    `/api/reports/${encodeURIComponent(report.report_id)}/export?revision=${report.revision}`,
+    {
+      method: "POST",
+      headers: {
+        Accept: "application/json",
+        "Content-Type": "application/json",
+        ...options.headers,
+      },
+      body: JSON.stringify({ format }),
+      signal: options.signal,
+    },
+  );
+  return parseJson<ReportExportArtifact>(response);
+}
+
+export async function getReportCenterPreviewHtml(
+  report: ReportCenterVersion,
+  options: ReportExportOptions = {},
+): Promise<string> {
+  const response = await fetch(
+    `/api/reports/${encodeURIComponent(report.report_id)}/preview.html?revision=${report.revision}`,
+    {
+      headers: { Accept: "text/html", ...options.headers },
+      signal: options.signal,
+    },
+  );
+  if (!response.ok)
+    throw new ReportExportApiError(await responseMessage(response), response.status);
+  return response.text();
 }
 
 export async function listReportSnapshots(
@@ -237,7 +460,7 @@ export async function getReportPreviewHtml(
 }
 
 export async function downloadReportExport(
-  artifact: ReportExportArtifact,
+  artifact: Pick<ReportExportArtifact, "report_id" | "artifact_id">,
   options: ReportExportOptions = {},
 ): Promise<void> {
   const response = await fetch(

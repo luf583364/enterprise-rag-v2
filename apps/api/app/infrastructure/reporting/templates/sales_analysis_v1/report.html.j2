@@ -12,22 +12,22 @@
   <body>
     {% macro page_footer(index) -%}
       <footer class="page-footer">
-        <span>{{ model.report.title }} · 冻结快照</span>
+        <span>{{ model.report.title }} · {{ model.report.period_label }}</span>
         <span>第 {{ index }} / {{ view.page_count }} 页</span>
       </footer>
     {%- endmacro %}
 
-    {% macro page_heading(code, title, subtitle, index) -%}
+    {% macro page_heading(code, title, subtitle, index, heading_id) -%}
       <header class="page-heading">
         <span class="section-code">{{ code }}</span>
-        <div><h2>{{ title }}</h2><p>{{ subtitle }}</p></div>
+        <div><h2 id="{{ heading_id }}">{{ title }}</h2><p>{{ subtitle }}</p></div>
         <span class="page-index">{{ index }} / {{ view.page_count }}</span>
       </header>
     {%- endmacro %}
 
     {% macro chart_block(chart) -%}
       <article class="chart-block">
-        <header><h3>{{ chart.title }}</h3><span>{{ chart.warning or '冻结图表数据' }}</span></header>
+        <header><h3>{{ chart.title }}</h3>{% if chart.warning %}<span>{{ chart.warning }}</span>{% endif %}</header>
         {% if chart.data_uri %}
           <img src="{{ chart.data_uri }}" alt="{{ chart.title }}；图表数据在本页下方或 XLSX 图表数据 Sheet 中可查看。">
         {% elif chart.fallback_table %}
@@ -73,76 +73,93 @@
       {% endif %}
     {%- endmacro %}
 
+    {% macro analytical_lead(blocks) -%}
+      {% if blocks %}
+      <section class="analytical-lead">
+        <h2>{{ blocks[0].title }}</h2>
+        <p>{{ blocks[0].body }}</p>
+        <small>依据：{{ blocks[0].evidence }}</small>
+      </section>
+      {% endif %}
+    {%- endmacro %}
+
     <main class="report-shell">
       <section class="report-page cover-page" aria-labelledby="cover-title">
-        <div class="cover-topline"><span>ENTERPRISE INTELLIGENCE</span><span>内部管理资料</span></div>
-        <div class="cover-rings" aria-hidden="true"></div>
-        <div class="cover-content">
-          <p class="cover-series">MANAGEMENT PERFORMANCE REPORT</p>
-          <h1 id="cover-title">{{ model.report.title }}</h1>
-          <p class="cover-period">{{ model.report.period_label }} · 管理层决策版</p>
-          <dl class="cover-meta">
-            <div><dt>报告范围</dt><dd>{{ model.report.subtitle }}</dd></div>
-            <div><dt>数据期间</dt><dd>{{ model.report.period_start }} 至 {{ model.report.period_end }}</dd></div>
-            <div><dt>数据截至</dt><dd>{{ model.report.data_as_of }}</dd></div>
-            <div><dt>生成日期</dt><dd>{{ model.report.report_created_at.strftime('%Y-%m-%d') }}</dd></div>
-          </dl>
+        <svg class="cover-terrain" viewBox="0 0 1180 1668" preserveAspectRatio="none" aria-hidden="true">
+          <path d="M -30 1045 C 155 935, 348 1102, 533 1064 C 675 1035, 717 1108, 803 1160 C 932 1237, 1045 1082, 1210 1118 L 1210 1212 C 1044 1179, 935 1317, 791 1232 C 681 1167, 653 1104, 531 1136 C 341 1185, 161 1016, -30 1138 Z" class="cover-terrain-fill"/>
+          <path d="M -20 1076 C 161 973, 350 1132, 539 1094 C 678 1065, 721 1133, 805 1185 C 936 1264, 1044 1114, 1200 1149" class="cover-terrain-green"/>
+          <path d="M -20 1114 C 174 1026, 360 1172, 551 1133 C 685 1105, 729 1171, 818 1224 C 933 1292, 1048 1161, 1200 1191" class="cover-terrain-copper"/>
+          <path d="M -20 1141 C 174 1069, 368 1206, 562 1171 C 692 1147, 741 1210, 827 1261 C 940 1326, 1052 1204, 1200 1230" class="cover-terrain-shadow"/>
+          <circle cx="680" cy="1090" r="4" class="cover-terrain-dot-copper"/>
+          <circle cx="805" cy="1184" r="4" class="cover-terrain-dot-green"/>
+        </svg>
+        <div class="cover-canvas" aria-hidden="true">
+          <div class="cover-grid"></div>
+          <i class="cover-orb cover-orb--one"></i>
+          <i class="cover-orb cover-orb--two"></i>
+          <i class="cover-dot cover-dot--copper"></i>
+          <i class="cover-dot cover-dot--green"></i>
         </div>
-        <footer class="cover-footer"><span>{{ model.report.source_name }}</span><span>冻结快照 · 确定性渲染</span></footer>
+        <header class="cover-brand">
+          <img class="cover-brand-logo" src="{{ brand_seal_data_uri }}" alt="DHE 标识">
+          <span>DHE<small>企业智能工作台</small></span>
+        </header>
+        <div class="cover-classification">内部资料 · 受控分发</div>
+        <div class="cover-rule" aria-hidden="true"></div>
+        <p class="cover-kicker">企业专题分析报告</p>
+        <h1 id="cover-title" class="cover-title">{{ model.report.title }}</h1>
+        <p class="cover-subtitle">{{ model.report.subtitle }}<br>结论、证据与限制均可回溯</p>
+        <div class="cover-ghost-index" aria-hidden="true">01</div>
+        <section class="cover-contents" aria-label="报告内容概览">
+          <div class="cover-contents-head">报告 / 01 <span>结构化交付</span></div>
+          <div class="cover-contents-grid">
+            <div class="cover-content-item"><span>01</span><strong>管理摘要<small>核心结论概览</small></strong></div>
+            <div class="cover-content-item"><span>02</span><strong>关键发现<small>重点事项识别</small></strong></div>
+            <div class="cover-content-item"><span>03</span><strong>数据视图<small>已核验数据</small></strong></div>
+            <div class="cover-content-item"><span>04</span><strong>证据与限制<small>依据与适用边界</small></strong></div>
+          </div>
+        </section>
+        <dl class="cover-metadata">
+          <div><dt>报告范围</dt><dd>{{ model.report.subtitle }}</dd></div>
+          <div><dt>数据截至</dt><dd>{{ model.report.data_as_of.strftime('%Y 年 %m 月 %d 日') }}</dd></div>
+          <div><dt>报告版本</dt><dd>{{ model.template_id }}@{{ model.template_version }} · 电子文档</dd></div>
+        </dl>
+        <footer class="cover-footer">
+          <span>数据来源 · {{ model.report.source_name }}</span>
+          <strong>报告编号将由系统自动生成</strong>
+        </footer>
       </section>
 
       <section class="report-page executive-page" aria-labelledby="report-title">
         <div class="report-topline">
-          <span>BUSINESS ANALYSIS · FROZEN SNAPSHOT</span>
-          <span class="as-of-badge">数据截止<br><b>{{ model.report.data_as_of.strftime('%Y/%m/%d') }}</b></span>
+          <span>管理摘要 · {{ model.report.period_label }}</span>
+          <span>截至 {{ model.report.data_as_of.strftime('%Y/%m/%d') }}</span>
         </div>
         <div class="executive-hero">
           <div>
-            <p class="eyebrow">01 · EXECUTIVE SUMMARY</p>
-            <h1 id="report-title">{{ model.report.title }}</h1>
-            <p class="period">{{ model.report.period_label }}</p>
+            <p class="eyebrow">核心判断</p>
+            <h1 id="report-title">{{ view.executive_narratives[0].title if view.executive_narratives else model.report.title }}</h1>
           </div>
-          <div class="report-mark" aria-hidden="true">▤</div>
         </div>
-        <dl class="report-meta">
-          <div><dt>统计周期</dt><dd>{{ model.report.period_start }} 至 {{ model.report.period_end }}</dd></div>
-          <div><dt>数据截止</dt><dd>{{ model.report.data_as_of }}</dd></div>
-          <div><dt>数据来源</dt><dd>{{ model.report.source_name }}</dd></div>
-          <div><dt>快照版本</dt><dd>{{ model.template_id }}@{{ model.template_version }}</dd></div>
-        </dl>
-
-        <div class="executive-grid">
-          <section class="executive-signal">
-            <h2>经营结果</h2>
-            <p>{{ model.executive_summary.narrative }}</p>
-            <span class="evidence-tag">来源：{{ view.source_query_ids|length }} 项冻结来源</span>
-          </section>
-          <section class="executive-signal">
-            <h2>主要变化</h2>
-            {% if view.change_facts %}
-              <ul>{% for fact in view.change_facts[:3] %}<li>{{ fact }}</li>{% endfor %}</ul>
-            {% else %}
-              <p>本次快照未记录可比较期间，因此不展示同比、环比或变化结论。</p>
-            {% endif %}
-            <span class="evidence-tag">来源：核心指标快照</span>
-          </section>
-          <section class="executive-signal executive-signal--attention">
-            <h2>呈现说明</h2>
-            {% if model.executive_summary.limitations %}
-              <ul>{% for item in model.executive_summary.limitations[:3] %}<li>{{ item }}</li>{% endfor %}</ul>
-            {% else %}
-              <p>快照未记录额外数据限制。</p>
-            {% endif %}
-            <span class="evidence-tag">来源：数据范围与限制</span>
-          </section>
-        </div>
-        {{ narrative_blocks('本期经营脉络', view.executive_narratives, '可选叙事 · 来自已验证分析') }}
+        <p class="executive-lead">{{ model.executive_summary.narrative }}</p>
+        {% if view.change_facts %}
+        <section class="comparison-readout" aria-label="关键指标比较">
+          {% for fact in view.change_facts %}<p>{{ fact }}</p>{% endfor %}
+        </section>
+        {% endif %}
+        {{ narrative_blocks('判断依据', view.executive_narratives, '结论与支持证据') }}
+        <section class="editorial-limit"><h3>阅读边界</h3>
+          {% if model.executive_summary.limitations %}<ul>{% for item in model.executive_summary.limitations %}<li>{{ item }}</li>{% endfor %}</ul>
+          {% else %}<p>快照未记录额外数据限制。</p>{% endif %}
+        </section>
+        <p class="report-source-note">来源：{{ model.report.source_name }} · {{ model.report.source_version }}</p>
         {{ page_footer(view.page_numbers['executive']) }}
       </section>
 
       {% if view.primary_kpis or view.supporting_kpis or view.trend_charts or view.trend_tables %}
       <section class="report-page performance-page" aria-labelledby="performance-title">
-        {{ page_heading('02', '核心经营表现', '指标、趋势与同源数据表在同一阅读面完成核对。', view.page_numbers['performance']) }}
+        {{ page_heading('02', '核心经营表现', '指标、趋势与同源数据表在同一阅读面完成核对。', view.page_numbers['performance'], 'performance-title') }}
+        {{ analytical_lead(view.performance_narratives) }}
 
         {% if view.primary_kpis %}
         <div class="kpi-hierarchy">
@@ -151,8 +168,8 @@
             <p>{{ kpi.label }}</p>
             <strong>{{ kpi.display_value }}{% if kpi.unit %}<small>{{ kpi.unit }}</small>{% endif %}</strong>
             {% if kpi.comparison_rate is not none %}<span>较比较期 {{ kpi.comparison_rate }}%</span>
-            {% elif kpi.comparison_value is not none %}<span>比较值 {{ kpi.comparison_value }}</span>
-            {% else %}<span class="muted">本次不适用比较</span>{% endif %}
+            {% elif kpi.comparison_value is not none %}<span>比较值 {{ kpi.comparison_value }} {{ kpi.unit or '' }}</span>
+            {% else %}<span class="muted">未提供已核验变化值/变化率</span>{% endif %}
           </article>
           {% endfor %}
         </div>
@@ -163,12 +180,6 @@
           <div class="analysis-stack">
             {% for chart in view.trend_charts[:1] %}{{ chart_block(chart) }}{% endfor %}
           </div>
-          <aside class="performance-brief">
-            <span>Management readout</span>
-            <h3>范围内观察</h3>
-            <p>{{ model.executive_summary.narrative }}</p>
-            <small>只解释冻结快照，不补充原因判断。</small>
-          </aside>
         </div>
         {% endif %}
 
@@ -184,28 +195,29 @@
         </tbody></table></div></section>
         {% endif %}
 
+        {{ narrative_blocks('进一步解读', view.performance_narratives[1:], '结果与含义') }}
         <section class="limit-strip"><b>数据边界</b><span>{{ (model.executive_summary.limitations or ['未记录额外数据限制'])|join('；') }}</span></section>
-        {{ narrative_blocks('趋势解读', view.performance_narratives, '结果解释 · 不进行原因归因') }}
         {{ page_footer(view.page_numbers['performance']) }}
       </section>
       {% endif %}
 
       {% for section in view.dimension_sections %}
       <section class="report-page" aria-labelledby="{{ section.key }}-title">
-        {{ page_heading('04' if section.key == 'product' else ('05' if section.key == 'customer_region' else '05'), section.title, section.subtitle, view.page_numbers[section.key]) }}
+        {{ page_heading('04' if section.key == 'product' else ('05' if section.key == 'customer_region' else '05'), section.title, section.subtitle, view.page_numbers[section.key], section.key ~ '-title') }}
+        {{ analytical_lead(section.narratives) }}
         <div class="analysis-stack dimension-grid">
           {% for chart in section.charts %}{{ chart_block(chart) }}{% endfor %}
           {% for table in section.tables %}{{ table_block(table) }}{% endfor %}
         </div>
-        <section class="interpretation-block"><h3>解读边界</h3><p>本页仅组织已授权、已冻结的结构数据；未出现的产品、客户或区域字段不作推断。</p><span class="evidence-tag">来源：结构与分布快照</span></section>
-        {{ narrative_blocks('结构解读', section.narratives, '仅描述已授权汇总结果') }}
+        {{ narrative_blocks('结构解读', section.narratives[1:], '比较与经营含义') }}
+        <p class="report-source-note">统计范围与重要限制见管理摘要及末页；本页不外推未提供的产品、客户或区域。</p>
         {{ page_footer(view.page_numbers[section.key]) }}
       </section>
       {% endfor %}
 
       {% if model.detail.available %}
       <section class="report-page" aria-labelledby="detail-title">
-        {{ page_heading('08', '明细附录', '仅展示已授权且已冻结的明细预览；完整明细进入 XLSX。', view.page_numbers['detail']) }}
+        {{ page_heading('08', '明细附录', '仅展示已授权且已冻结的明细预览；完整明细进入 XLSX。', view.page_numbers['detail'], 'detail-title') }}
         <p class="detail-caption">{{ detail_caption }}</p>
         {% set visible_detail_rows = detail_rows if formal_export else detail_rows[:10] %}
         <div class="table-wrap detail-table"><table><thead><tr>{% for column in model.detail.columns %}<th scope="col"{% if not loop.first %} class="numeric-column"{% endif %}>{{ column }}</th>{% endfor %}</tr></thead>
@@ -216,7 +228,8 @@
       {% endif %}
 
       <section class="report-page governance-page" aria-labelledby="governance-title">
-        {{ page_heading('A', '数据口径与附录', '正文保持简洁；定义、范围、限制与可追溯信息集中在附录。', view.page_numbers['governance']) }}
+        {{ page_heading('A', '数据口径与附录', '正文保持简洁；定义、范围、限制与可追溯信息集中在附录。', view.page_numbers['governance'], 'governance-title') }}
+        {{ narrative_blocks('结论解读与使用', view.governance_narratives, '保留适用边界') }}
         <div class="governance-grid">
           <article class="governance-card"><span class="governance-label">Scope</span><h3>统计范围</h3><dl><div><dt>期间</dt><dd>{{ model.report.period_label }}</dd></div><div><dt>时区</dt><dd>Asia/Shanghai</dd></div><div><dt>数据截止</dt><dd>{{ model.report.data_as_of }}</dd></div><div><dt>数据来源</dt><dd>{{ model.report.source_name }}</dd></div></dl></article>
           <article class="governance-card"><span class="governance-label">Metric registry</span><h3>指标口径</h3>{% if model.kpis %}<ul>{% for kpi in model.kpis %}<li><b>{{ kpi.label }}</b><span>{% if include_technical_lineage %}{{ model.lineage.metric_versions.get(kpi.metric_id, '快照未声明版本') }}{% else %}采用本报告冻结口径{% endif %}</span></li>{% endfor %}</ul>{% else %}<p>快照未包含可展示的指标定义。</p>{% endif %}</article>
@@ -232,7 +245,6 @@
         <section class="evidence-index"><h3>证据索引</h3>{% if view.source_query_ids %}<ol>{% for query_id in view.source_query_ids %}<li><code>{{ query_id }}</code></li>{% endfor %}</ol>{% else %}<p>快照未记录来源查询 ID。</p>{% endif %}</section>
         {% endif %}
         <section class="detail-notice"><b>脱敏与访问说明</b><p>展示内容受报告快照和访问策略共同限制。未经授权的字段、明细或来源不会在本报告中补齐。</p></section>
-        {{ narrative_blocks('口径解读', view.governance_narratives, '解释指标如何被阅读') }}
         <section class="report-usage"><b>报告使用说明</b><p>本报告用于管理层经营回顾和已验证结果沟通，不替代法定披露，也不用于推断未提供证据的变化原因。引用结论时，应同时保留统计期间、指标口径和局部限制。</p></section>
         {{ page_footer(view.page_numbers['governance']) }}
       </section>

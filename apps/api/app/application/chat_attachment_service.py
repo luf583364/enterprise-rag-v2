@@ -8,6 +8,7 @@ import tempfile
 import zipfile
 from datetime import UTC, datetime
 from pathlib import Path, PurePosixPath, PureWindowsPath
+from typing import Callable
 from uuid import uuid4
 
 from app.domain.context.chat_attachment import (
@@ -60,13 +61,19 @@ class ChatAttachmentService:
         file_name: str | None,
         content_type: str | None,
         data: bytes,
+        on_stage: Callable[[str], None] | None = None,
+        source_job_id: str | None = None,
     ) -> ChatAttachmentRecord:
+        if on_stage is not None:
+            on_stage("validating")
         safe_name, suffix, canonical_type = _validate_upload(file_name, content_type, data)
         attachment_ref = f"att_{uuid4().hex}"
         with tempfile.TemporaryDirectory(prefix="chat-attachment-") as temporary_dir:
             path = Path(temporary_dir) / f"source{suffix}"
             path.write_bytes(data)
             try:
+                if on_stage is not None:
+                    on_stage("parsing")
                 parser = self._parsers.select(canonical_type, safe_name)
                 parser_name, parser_version = resolve_parser_identity(parser)
                 parsed = parser.parse(
@@ -117,12 +124,15 @@ class ChatAttachmentService:
             content_truncated=content_truncated,
             created_at=datetime.now(UTC).isoformat(),
         )
+        if on_stage is not None:
+            on_stage("persisting")
         self._store.save(
             record,
             original=data,
             suffix=suffix,
             extracted_text=stored_text,
             analysis_manifest_json=analysis_manifest.model_dump_json(),
+            source_job_id=source_job_id,
         )
         return record
 

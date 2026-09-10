@@ -13,13 +13,14 @@ from app.domain.query_routing.query_envelope import (
     ConversationContext,
     DeliveryPreference,
     QueryEnvelope,
+    QueryEnvelopeV2,
     QueryInput,
     ReplayPolicy,
     RequestContext,
     RequestedResources,
     RuntimeSnapshot,
 )
-from app.schemas.chat_ingress import ChatIngressRequest
+from app.schemas.chat_ingress import ChatIngressRequest, ChatIngressRequestV2
 
 IDENTITY_CONTEXT_VERSION = "identity.v1"
 
@@ -52,7 +53,7 @@ class QueryEnvelopeService:
 
     def build(
         self,
-        ingress: ChatIngressRequest,
+        ingress: ChatIngressRequest | ChatIngressRequestV2,
         *,
         principal: IdentityPrincipal | None,
         authorization_context: AuthorizationContext | None = None,
@@ -63,6 +64,11 @@ class QueryEnvelopeService:
         restricted_snapshot_enabled: bool,
         received_at: datetime | None = None,
     ) -> QueryEnvelope:
+        if (
+            isinstance(ingress, ChatIngressRequestV2)
+            and ingress.delivery_preference.mode != "report"
+        ):
+            raise ValueError("historical AnalysisOutput selection requires report delivery")
         if principal is None:
             raise QueryEnvelopeAuthenticationRequired(
                 "QueryEnvelope requires a server-authenticated principal"
@@ -79,7 +85,7 @@ class QueryEnvelopeService:
                 "conversation session is unavailable to this actor"
             ) from exc
 
-        return QueryEnvelope(
+        envelope = QueryEnvelope(
             request_context=RequestContext(
                 request_id=request_id,
                 trace_id=request_id,
@@ -124,6 +130,12 @@ class QueryEnvelopeService:
                 trace_detail_level="standard",
                 restricted_snapshot_enabled=restricted_snapshot_enabled,
             ),
+        )
+        if not isinstance(ingress, ChatIngressRequestV2):
+            return envelope
+        return QueryEnvelopeV2(
+            **envelope.model_dump(exclude={"schema_version"}),
+            requested_analysis_output_ref=ingress.requested_analysis_output_ref,
         )
 
 

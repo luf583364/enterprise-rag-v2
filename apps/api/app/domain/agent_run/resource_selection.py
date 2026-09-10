@@ -20,6 +20,8 @@ from pydantic import (
 
 from app.domain.query_routing.hashing import canonical_sha256
 
+AUTO_MAX_SELECTED = 3
+
 RESOURCE_DESCRIPTOR_SCHEMA_VERSION = "resource-descriptor.v2"
 RESOURCE_SELECTION_PLAN_SCHEMA_VERSION = "resource-selection-plan.v1"
 AUTHORIZED_RESOURCE_SELECTOR_VERSION = "authorized-resource-selector.v1"

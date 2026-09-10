@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
-from app.domain.query_routing.query_envelope import QueryEnvelope
+from app.domain.query_routing.query_envelope import QueryEnvelope, QueryEnvelopeV2
 from app.schemas.chat import ChatRequest
 from app.schemas.chat_ingress import (
     CHAT_INGRESS_CONTRACT_VERSION,
+    CHAT_INGRESS_V2_CONTRACT_VERSION,
     ChatIngressRequest,
+    ChatIngressRequestV2,
     DeliveryPreferenceInput,
     IngressHistoryTurn,
     RequestedResourcesInput,
@@ -20,7 +22,7 @@ class LegacyChatAdapterUnsupported(ValueError):
 class LegacyChatIngressAdapter:
     """Preserve the old route while keeping trusted fields in QueryEnvelope."""
 
-    def to_ingress(self, request: ChatRequest) -> ChatIngressRequest:
+    def to_ingress(self, request: ChatRequest) -> ChatIngressRequest | ChatIngressRequestV2:
         requested_ids = tuple(request.resource_ids)
         if not requested_ids and request.kb_id:
             requested_ids = (request.kb_id,)
@@ -33,25 +35,31 @@ class LegacyChatIngressAdapter:
             selection_mode = "scoped"
         elif selection_mode is None:
             selection_mode = "scoped" if requested_ids or request.attachment_refs else "auto"
-        return ChatIngressRequest(
-            contract_version=CHAT_INGRESS_CONTRACT_VERSION,
-            message=request.message,
-            conversation_session_id=request.session_id,
-            workspace_preference=request.workspace_mode,
-            requested_resources=RequestedResourcesInput(
+        values = {
+            "contract_version": CHAT_INGRESS_CONTRACT_VERSION,
+            "message": request.message,
+            "conversation_session_id": request.session_id,
+            "workspace_preference": request.workspace_mode,
+            "requested_resources": RequestedResourcesInput(
                 selection_mode=selection_mode,
                 knowledge_base_ids=requested_ids,
                 attachment_refs=tuple(request.attachment_refs),
             ),
-            delivery_preference=DeliveryPreferenceInput(
-                mode="answer",
+            "delivery_preference": DeliveryPreferenceInput(
+                mode=request.delivery_preference,
                 stream=request.stream,
             ),
-            client_correlation_id=request.client_correlation_id,
-            clarification_resume=request.clarification_resume,
-            history=[
+            "client_correlation_id": request.client_correlation_id,
+            "clarification_resume": request.clarification_resume,
+            "history": [
                 IngressHistoryTurn(role=turn.role, content=turn.content) for turn in request.history
             ],
+        }
+        if request.requested_analysis_output_ref is None:
+            return ChatIngressRequest(**values)
+        return ChatIngressRequestV2(
+            **{**values, "contract_version": CHAT_INGRESS_V2_CONTRACT_VERSION},
+            requested_analysis_output_ref=request.requested_analysis_output_ref,
         )
 
     def to_legacy(
@@ -85,6 +93,12 @@ class LegacyChatIngressAdapter:
                 "resource_ids": list(resources.knowledge_base_ids),
                 "attachment_refs": list(resources.attachment_refs),
                 "stream": envelope.delivery_preference.stream,
+                "delivery_preference": envelope.delivery_preference.mode,
+                "requested_analysis_output_ref": (
+                    envelope.requested_analysis_output_ref
+                    if isinstance(envelope, QueryEnvelopeV2)
+                    else None
+                ),
                 "workspace_mode": envelope.workspace_preference,
                 "client_correlation_id": envelope.request_context.client_correlation_id,
             }

@@ -8,9 +8,10 @@ an undeclared discriminated-union member.
 from __future__ import annotations
 
 from collections.abc import Iterable
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from decimal import Decimal
 from typing import Annotated, Literal, TypeAlias
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from pydantic import Field, field_validator, model_validator
 
@@ -113,6 +114,43 @@ class AnalyticsComputationProvenanceV1(ContractModel):
         return self
 
 
+class AnalyticsReportWindowV1(ContractModel):
+    """Exact report data point bound by Execution and preserved for Evidence."""
+
+    report_request_plan_ref: VersionedArtifactRefV1
+    window_role: Literal["primary", "previous_period", "trend", "year_over_year"]
+    period_type: Literal["day", "week", "month"]
+    point_index: int = Field(ge=0)
+    point_count: int = Field(ge=1, le=64)
+    start_at: datetime
+    end_at_exclusive: datetime
+    timezone: NonEmptyStr
+
+    @field_validator("start_at", "end_at_exclusive")
+    @classmethod
+    def _timestamps_are_aware(cls, value: datetime) -> datetime:
+        if value.tzinfo is None or value.utcoffset() is None:
+            raise ValueError("report window timestamps must be timezone-aware")
+        return value
+
+    @model_validator(mode="after")
+    def _window_is_closed(self) -> "AnalyticsReportWindowV1":
+        if self.report_request_plan_ref.artifact_schema_version != "report-request-plan.v1":
+            raise ValueError("report window requires a ReportRequestPlanV1 ref")
+        if self.point_index >= self.point_count:
+            raise ValueError("report window point index exceeds point count")
+        if self.end_at_exclusive <= self.start_at:
+            raise ValueError("report window must have positive duration")
+        try:
+            zone = ZoneInfo(self.timezone)
+        except (ZoneInfoNotFoundError, ValueError) as exc:
+            raise ValueError("report window timezone is invalid") from exc
+        for boundary in (self.start_at, self.end_at_exclusive):
+            if not isinstance(boundary.tzinfo, ZoneInfo) or boundary.tzinfo.key != zone.key:
+                raise ValueError("report window boundary timezone mismatch")
+        return self
+
+
 class AnalyticsObservationV1(ContractModel):
     observation_id: ContractId
     observation_kind: Literal["source_fact", "calculated"]
@@ -131,6 +169,7 @@ class AnalyticsObservationV1(ContractModel):
     period_start: date
     period_end: date
     timezone: NonEmptyStr
+    report_window: AnalyticsReportWindowV1 | None = None
     filter_policy_refs: tuple[FilterPolicyRefV2, ...] = Field(min_length=1, max_length=32)
     source_query_ref: VersionedArtifactRefV1
     source_provenance_refs: tuple[Sha256, ...] = Field(min_length=1, max_length=64)
@@ -157,6 +196,14 @@ class AnalyticsObservationV1(ContractModel):
             raise ValueError("present null_state requires exactly one Decimal value")
         if self.period_end < self.period_start:
             raise ValueError("observation period_end cannot precede period_start")
+        if self.report_window is not None:
+            window = self.report_window
+            if (
+                self.period_start != window.start_at.date()
+                or self.period_end != (window.end_at_exclusive - timedelta(microseconds=1)).date()
+                or self.timezone != window.timezone
+            ):
+                raise ValueError("observation period must match its exact report window")
         _assert_unique(
             (item.dimension_id for item in self.dimension_coordinates),
             "dimension coordinates",
@@ -991,6 +1038,7 @@ __all__ = [
     "AnalyticsDimensionCoordinateV1",
     "AnalyticsFieldPolicyProjectionV1",
     "AnalyticsObservationV1",
+    "AnalyticsReportWindowV1",
     "AnalyticsSemanticClosureV1",
     "ExecutionResultBatchV2",
     "PayloadDescriptorV2",

@@ -1,6 +1,6 @@
 [project]
 name = "enterprise-rag-v2-api"
-version = "0.4.0"
+version = "0.5.0"
 description = "Enterprise RAG assistant V2 — FastAPI backend"
 requires-python = ">=3.11"
 dependencies = [
@@ -8,6 +8,8 @@ dependencies = [
     # Chat attachment streaming uses AnyIO directly; do not rely on FastAPI's
     # transitive dependency remaining available.
     "anyio>=4.4",
+    # Reviewed local version; macro graph only, no persistence or remote tracing.
+    "langgraph==1.0.4",
     "uvicorn[standard]>=0.30",
     "pydantic>=2.7",
     "pydantic-settings>=2.3",
@@ -63,7 +65,11 @@ build-backend = "setuptools.build_meta"
 include = ["app*"]
 
 [tool.setuptools.package-data]
-"app.infrastructure.reporting" = ["templates/*/*.j2", "templates/*/*.css"]
+"app.infrastructure.reporting" = [
+    "templates/*/*.j2",
+    "templates/*/*.css",
+    "templates/*/*.png",
+]
 
 [tool.pytest.ini_options]
 testpaths = ["app/tests"]

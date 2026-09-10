@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from datetime import UTC, date, datetime
-from typing import Any, Literal, Mapping
+from typing import Any, Mapping
 
 from app.application.artifact_resolver import (
     KnowledgeBaseSnapshotArtifactResolver,
@@ -18,6 +18,7 @@ from app.application.artifact_resolver import (
 )
 from app.application.knowledge_base_access_guard import (
     KnowledgeBaseAccessGuard,
+    KnowledgeBaseAccessStage,
     KnowledgeBaseAccessTarget,
     KnowledgeBaseSourceBinding,
 )
@@ -242,7 +243,7 @@ class RetrievalService:
     def revalidate_snapshot_access(
         self,
         *,
-        stage: Literal["backend_read", "evidence_ingress"],
+        stage: KnowledgeBaseAccessStage,
         snapshot_refs: tuple[KnowledgeBaseSnapshotRef, ...],
         scope_grant: AuthorizedScopeGrant,
         source_bindings: tuple[KnowledgeBaseSourceBinding, ...],
@@ -253,7 +254,7 @@ class RetrievalService:
 
         kb_ids = tuple(item.kb_id for item in snapshot_refs)
         if (
-            stage not in {"backend_read", "evidence_ingress"}
+            stage not in {"backend_read", "evidence_ingress", "delivery"}
             or not snapshot_refs
             or any(not kb_id for kb_id in kb_ids)
             or len(kb_ids) != len(set(kb_ids))

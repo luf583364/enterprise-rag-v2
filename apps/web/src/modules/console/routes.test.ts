@@ -24,6 +24,8 @@ describe("运行观测路由", () => {
       "authorization-operations",
       "policies",
       "exports",
+      "report-schedules",
+      "report-notifications",
       "dictionaries",
       "model-config",
     ]) {
@@ -46,6 +48,12 @@ describe("运行观测路由", () => {
     expect(child("traces")?.meta?.requiredAnyCapabilities).toEqual(["system.audit.read"]);
     expect(child("model-config")?.meta?.requiredAnyCapabilities).toEqual([
       "system.platform.manage",
+    ]);
+    expect(child("report-schedules")?.meta?.requiredAnyCapabilities).toEqual([
+      "report.schedule.manage",
+    ]);
+    expect(child("report-notifications")?.meta?.requiredAnyCapabilities).toEqual([
+      "report.read",
     ]);
   });
 

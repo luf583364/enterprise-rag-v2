@@ -37,7 +37,7 @@ def test_catalog_route_returns_safe_fixed_release_metadata_when_enabled(monkeypa
     assert response.status_code == 200
     payload = response.json()
     assert payload["catalogReleaseId"] == "builtin-e0-skill-catalog"
-    assert payload["revision"] == 1
+    assert payload["revision"] == 2
     assert len(payload["entries"]) == 1
     entry = payload["entries"][0]
     assert entry["effectClass"] == "E0_READ_ONLY"
@@ -54,7 +54,9 @@ def test_catalog_route_returns_safe_fixed_release_metadata_when_enabled(monkeypa
 
 def test_catalog_route_requires_the_registered_runtime_read_capability(monkeypatch) -> None:
     _catalog_env(monkeypatch, enabled=True)
-    route = next(route for route in router.routes if getattr(route, "path", "") == "/api/admin/skill-catalog")
+    route = next(
+        route for route in router.routes if getattr(route, "path", "") == "/api/admin/skill-catalog"
+    )
     dependency_calls = {dependency.call for dependency in route.dependant.dependencies}
 
     assert require_skill_catalog_reader in dependency_calls

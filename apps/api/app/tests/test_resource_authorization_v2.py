@@ -211,7 +211,10 @@ def test_organization_grant_is_exactly_scoped_and_never_applies_to_disabled_user
     other_organization = SqliteResourceAuthorizationStore(
         sessions, canonical_organization_id="another-org"
     )
-    assert other_organization.resolve(actor_id=user.user_id, evaluated_at=NOW).knowledge_base_ids() == ()
+    assert (
+        other_organization.resolve(actor_id=user.user_id, evaluated_at=NOW).knowledge_base_ids()
+        == ()
+    )
 
     with sessions() as session:
         row = session.get(UserRow, user.user_id)

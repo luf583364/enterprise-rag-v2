@@ -1,8 +1,8 @@
 """Ports and immutable records for conversation session persistence.
 
-The request-history adapter remains the legacy source until QR-03. The owned
-store added in QR-02 is a data-control foundation only; it is not read by the
-chat context path yet.
+Query Routing reads one actor/session-bound history snapshot through the
+application service. Downstream modules receive a ContextPacket and must not
+read this store directly.
 """
 
 from __future__ import annotations
@@ -134,6 +134,15 @@ class SessionMessageStore(Protocol):
 
 
 class SessionPersistenceStore(SessionMessageStore, Protocol):
+    def find_attachment_analysis(
+        self,
+        *,
+        session_id: str,
+        actor_id: str,
+        reuse_key: str,
+        correlation_id: str | None = None,
+    ) -> StoredConversationMessage | None: ...
+
     def list_sessions(
         self, *, actor_id: str | None, session_type: SessionType | None = None
     ) -> list[StoredConversationSession]: ...

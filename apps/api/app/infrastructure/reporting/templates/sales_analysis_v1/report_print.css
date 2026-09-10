@@ -2,9 +2,10 @@
 html, body { background: #fff; }
 .report-shell { width: 210mm; margin: 0; box-shadow: none; }
 .report-page { min-height: 297mm; padding: 14mm 15mm 18mm 18mm; break-after: page; page-break-after: always; }
+.cover-page { padding: 0; }
 .report-page:last-child { break-after: auto; page-break-after: auto; }
 .page-footer { right: 15mm; bottom: 7mm; left: 18mm; }
-.chart-block, .table-block, .kpi-card, .management-column, .governance-card, .table-wrap, .narrative-section, .narrative-grid article, .report-usage { break-inside: avoid; page-break-inside: avoid; }
+.chart-block, .table-block, .kpi-card, .governance-card, .table-wrap, .narrative-section, .narrative-grid article, .report-usage, .analytical-lead { break-inside: avoid; page-break-inside: avoid; }
 .detail-table { max-height: none; overflow: visible; }
 .table-wrap { overflow: visible; }
 table { break-inside: auto; page-break-inside: auto; }

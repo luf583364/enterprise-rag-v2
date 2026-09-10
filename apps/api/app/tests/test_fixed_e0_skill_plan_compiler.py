@@ -87,7 +87,9 @@ def _request(**overrides: object) -> FixedE0SkillCompileRequestV1:
     return FixedE0SkillCompileRequestV1.build(**values)
 
 
-def _compiler(*, enabled: bool = True, reader: _SourceReader | None = None) -> FixedE0SkillPlanCompiler:
+def _compiler(
+    *, enabled: bool = True, reader: _SourceReader | None = None
+) -> FixedE0SkillPlanCompiler:
     return FixedE0SkillPlanCompiler(
         catalog_provider=get_builtin_skill_catalog_provider(),
         source_capability_reader=reader or _SourceReader(),
@@ -115,18 +117,28 @@ def test_exact_fixed_e0_pin_compiles_to_the_existing_scope_bound_execution_plan(
     (
         (
             _request(
-                catalog_release_ref=_request().catalog_release_ref.model_copy(update={"revision": 2})
+                catalog_release_ref=_request().catalog_release_ref.model_copy(
+                    update={"revision": 999}
+                )
             ),
             _SourceReader(),
             "SKILL_CATALOG_RELEASE_MISMATCH",
         ),
-        (_request(route_goal_type="knowledge_answer"), _SourceReader(), "SKILL_ROUTE_GOAL_MISMATCH"),
+        (
+            _request(route_goal_type="knowledge_answer"),
+            _SourceReader(),
+            "SKILL_ROUTE_GOAL_MISMATCH",
+        ),
         (
             _request(scope_grant=_grant(knowledge_query_capability_granted=False)),
             _SourceReader(),
             "SKILL_FUNCTIONAL_PERMISSION_NOT_AUTHORIZED",
         ),
-        (_request(), _SourceReader(capability_ids=frozenset()), "SKILL_SOURCE_CAPABILITY_NOT_BOUND"),
+        (
+            _request(),
+            _SourceReader(capability_ids=frozenset()),
+            "SKILL_SOURCE_CAPABILITY_NOT_BOUND",
+        ),
         (
             _request(scope_grant=_grant(expires_at=NOW - timedelta(seconds=1))),
             _SourceReader(),

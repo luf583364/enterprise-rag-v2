@@ -258,7 +258,7 @@ class XlsxReportRenderer:
                 if include_technical_lineage
                 else f"{item.title}\n{item.body}"
             )
-            for item in model.narratives
+            for item in model.business_narratives()
         ]
         narrative_text = "\n\n".join(
             dict.fromkeys([model.executive_summary.narrative, *governed_narratives])

@@ -17,9 +17,7 @@ from app.domain.context.temporary_attachment_scope import (
 from app.domain.query_routing.hashing import canonical_sha256
 from app.domain.query_routing.query_envelope import ContractId, ContractModel, NonEmptyStr
 
-ATTACHMENT_TARGETED_EXECUTION_REQUEST_V1_SCHEMA_VERSION = (
-    "attachment-targeted-execution-request.v1"
-)
+ATTACHMENT_TARGETED_EXECUTION_REQUEST_V1_SCHEMA_VERSION = "attachment-targeted-execution-request.v1"
 
 
 class _AttachmentTargetedExecutionRequestPayloadV1(ContractModel):

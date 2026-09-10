@@ -12,7 +12,7 @@ from app.tests._report_export_fixtures import sample_snapshot
 
 
 _PRE_V3_REVISION = "20260821_0029"
-_HEAD_REVISION = "20260831_0035"
+_HEAD_REVISION = "20260908_0037"
 
 
 def test_pre_v3_report_survives_upgrade_downgrade_and_reupgrade(tmp_path: Path) -> None:

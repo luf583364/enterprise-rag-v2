@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
-from typing import TYPE_CHECKING, Callable
+from typing import TYPE_CHECKING, Callable, Literal
 
 from app.application.agent_tools import ToolExecutionContextV2
 from app.application.analysis_directive_service import AnalysisDirectiveService
@@ -25,11 +26,14 @@ from app.application.governed_sales_artifact_codecs import (
     ANALYTICS_EXECUTION_INPUT_ARTIFACT_KIND,
     ANALYSIS_DIRECTIVE_ARTIFACT_KIND,
     ANALYSIS_DIRECTIVE_DECISION_ARTIFACT_KIND,
+    ANALYSIS_OUTPUT_ARTIFACT_KIND,
     ANSWER_VIEW_ARTIFACT_KIND,
+    CITATION_CATALOG_ARTIFACT_KIND,
     CONTEXT_PACKET_ARTIFACT_KIND,
     EXECUTION_CONTROL_CONTEXT_ARTIFACT_KIND,
     EXECUTION_BATCH_ARTIFACT_KIND,
     EXECUTION_PLAN_ARTIFACT_KIND,
+    DELIVERY_PLAN_ARTIFACT_KIND,
     QUERY_ENVELOPE_ARTIFACT_KIND,
     ROUTE_PLAN_ARTIFACT_KIND,
     context_packet_artifact_revision,
@@ -56,7 +60,11 @@ from app.domain.agent_run.answer_view_model import (
     ArtifactDescriptorV1,
     DeliveryActionV1,
 )
-from app.domain.agent_run.answer_view_model_v2 import AnswerViewModelV2
+from app.domain.agent_run.answer_view_model_v2 import (
+    AnswerViewModelV2,
+    ReportInlineKpiV1,
+    ReportInlineSummaryV1,
+)
 from app.domain.agent_run.budget import ExecutionCancellation
 from app.domain.agent_run.delivery_v1 import (
     ActionOptionsV1,
@@ -66,6 +74,8 @@ from app.domain.agent_run.delivery_v1 import (
     DeliverySectionSpecV1,
 )
 from app.domain.agent_run.delivery_v2 import DeliveryPlanV2
+from app.domain.agent_run.analysis_output_v2 import AnalysisOutputEnvelopeV2
+from app.domain.agent_run.evidence_v2 import EvidenceCitationCatalogV2
 from app.domain.agent_run.execution_result import ArtifactRef, RequestRef
 from app.domain.agent_run.execution_result_v2 import ExecutionResultBatchV2
 from app.domain.agent_run.governed_analytics_policy import (
@@ -78,22 +88,83 @@ from app.domain.agent_run.state_v4 import AgentRunStateV4
 from app.domain.agent_run.versioned_refs import RuntimeLineageRefV1, VersionedArtifactRefV1
 from app.domain.db.catalog import QueryCatalog, build_lf_request_analytics_catalog
 from app.domain.query_routing.hashing import canonical_sha256
-from app.domain.query_routing.query_envelope import QUERY_ENVELOPE_SCHEMA_VERSION, QueryEnvelope
-from app.domain.query_routing.route_plan import ROUTE_PLAN_SCHEMA_VERSION, RoutePlan
+from app.domain.query_routing.query_envelope import QueryEnvelope, QueryEnvelopeV2
+from app.domain.query_routing.route_plan import RoutePlan, RoutePlanV2
+from app.domain.query_routing.scope_grant import AuthorizedScopeGrantV2
 from app.domain.reporting.snapshot_v3 import (
     CreatorProvenanceV3,
     ReportSnapshotV3,
     ReportingPeriodV3,
 )
+from app.domain.reporting.snapshot_v4 import ReportSnapshotRequestAssociationV1
 
 if TYPE_CHECKING:
+    from app.application.governed_ad_hoc_report_coordinator import (
+        GovernedAdHocReportCoordinator,
+    )
+    from app.application.historical_analysis_access import HistoricalAnalysisRecorder
     from app.application.report_service import ReportService
+    from app.application.governed_standard_report_coordinator import (
+        GovernedStandardReportCoordinator,
+    )
 
 
 class GovernedAnalyticsChatPrimaryError(RuntimeError):
     def __init__(self, code: str) -> None:
         self.code = code
         super().__init__(code)
+
+
+@dataclass(frozen=True, slots=True)
+class GovernedReportIngressDecision:
+    """Typed write-path decision made before any report execution or persistence."""
+
+    target: Literal["not_report", "compatibility_v3", "governed_v4", "reject"]
+    reason_code: str
+
+
+def governed_report_ingress_decision(
+    *,
+    enabled: bool,
+    route_plan: RoutePlan,
+) -> GovernedReportIngressDecision:
+    """Select the report write boundary from validated RoutePlan semantics."""
+
+    report_goals = tuple(
+        goal for goal in route_plan.goals if goal.goal_type == "delivery.report_request"
+    )
+    report_delivery = route_plan.delivery_intent.mode == "report"
+    if not report_goals and not report_delivery:
+        return GovernedReportIngressDecision(
+            target="not_report",
+            reason_code="GOVERNED_STANDARD_REPORT_NOT_REQUESTED",
+        )
+    if not enabled:
+        return GovernedReportIngressDecision(
+            target="compatibility_v3",
+            reason_code="GOVERNED_STANDARD_REPORTS_V1_DISABLED",
+        )
+    report_scope_refs = tuple(
+        reference
+        for goal in report_goals
+        for reference in goal.resolved_slot_refs
+        if reference.startswith("slot:report_scope:")
+    )
+    eligible = (
+        route_plan.disposition == "proceed"
+        and report_delivery
+        and len(report_goals) == 1
+        and len(report_scope_refs) == 1
+    )
+    if eligible:
+        return GovernedReportIngressDecision(
+            target="governed_v4",
+            reason_code="GOVERNED_STANDARD_REPORT_V4_ELIGIBLE",
+        )
+    return GovernedReportIngressDecision(
+        target="reject",
+        reason_code="GOVERNED_STANDARD_REPORT_V4_REQUEST_INELIGIBLE",
+    )
 
 
 class GovernedAnalyticsChatPrimary:
@@ -109,6 +180,10 @@ class GovernedAnalyticsChatPrimary:
         analysis_coordinator: GovernedSalesAnalysisCoordinator | None = None,
         delivery_coordinator: GovernedSalesDeliveryCoordinator | None = None,
         report_service: "ReportService | None" = None,
+        standard_report_coordinator: "GovernedStandardReportCoordinator | None" = None,
+        ad_hoc_report_coordinator: "GovernedAdHocReportCoordinator | None" = None,
+        historical_analysis_recorder: "HistoricalAnalysisRecorder | None" = None,
+        governed_standard_reports_v1_enabled: bool = False,
         analysis_budget: AnalysisBudget | None = None,
         clock: Callable[[], datetime] | None = None,
     ) -> None:
@@ -119,6 +194,10 @@ class GovernedAnalyticsChatPrimary:
         self._analysis = analysis_coordinator
         self._delivery = delivery_coordinator
         self._reports = report_service
+        self._standard_reports = standard_report_coordinator
+        self._ad_hoc_reports = ad_hoc_report_coordinator
+        self._historical_analysis_recorder = historical_analysis_recorder
+        self._governed_standard_reports_v1_enabled = governed_standard_reports_v1_enabled
         self._analysis_budget = analysis_budget or AnalysisBudget(
             max_claims=24,
             max_comparison_cells=128,
@@ -132,6 +211,20 @@ class GovernedAnalyticsChatPrimary:
 
         self._reports = report_service
 
+    def attach_standard_report_coordinator(
+        self,
+        coordinator: "GovernedStandardReportCoordinator",
+    ) -> None:
+        """Late-bind the report-level coordinator after persistence is available."""
+
+        self._standard_reports = coordinator
+
+    def attach_ad_hoc_report_coordinator(
+        self,
+        coordinator: "GovernedAdHocReportCoordinator",
+    ) -> None:
+        self._ad_hoc_reports = coordinator
+
     async def run(
         self,
         *,
@@ -141,6 +234,61 @@ class GovernedAnalyticsChatPrimary:
         grant,
     ) -> AnswerViewModelV2:
         now = self._aware_now()
+        report_ingress = governed_report_ingress_decision(
+            enabled=self._governed_standard_reports_v1_enabled,
+            route_plan=route_plan,
+        )
+        if report_ingress.target == "governed_v4":
+            if isinstance(query_envelope, QueryEnvelopeV2):
+                if (
+                    self._ad_hoc_reports is None
+                    or not isinstance(route_plan, RoutePlanV2)
+                    or not isinstance(grant, AuthorizedScopeGrantV2)
+                ):
+                    raise GovernedAnalyticsChatPrimaryError(
+                        "GOVERNED_AD_HOC_REPORT_V4_COORDINATOR_NOT_CONFIGURED"
+                    )
+                generated = self._ad_hoc_reports.generate(
+                    query_envelope=query_envelope,
+                    context_packet=context_packet,
+                    route_plan=route_plan,
+                    grant=grant,
+                )
+                artifact = generated.historical_artifact
+                return _answer_with_report_artifact(
+                    answer=generated.answer_view,
+                    delivery_plan=artifact.delivery_plan,
+                    analysis_output=artifact.analysis_output,
+                    citation_catalog=artifact.citation_catalog,
+                    report=generated.report_snapshot,
+                )
+            if self._standard_reports is None:
+                raise GovernedAnalyticsChatPrimaryError(
+                    "GOVERNED_STANDARD_REPORT_V4_COORDINATOR_NOT_CONFIGURED"
+                )
+            from app.application.governed_standard_report_coordinator import (
+                GovernedStandardReportRuntimeInput,
+            )
+
+            generated = await self._standard_reports.generate(
+                runtime_input=GovernedStandardReportRuntimeInput(
+                    query_envelope=query_envelope,
+                    context_packet=context_packet,
+                    route_plan=route_plan,
+                ),
+                grant=grant,
+            )
+            primary_pipeline = generated.evidence.metric_results[0]
+            return _answer_with_report_artifact(
+                answer=generated.answer_view,
+                delivery_plan=generated.primary_delivery_plan,
+                analysis_output=generated.primary_analysis_output,
+                citation_catalog=primary_pipeline.citation_catalog,
+                report=generated.report_snapshot,
+                request_association=generated.request_association,
+            )
+        if report_ingress.target == "reject":
+            raise GovernedAnalyticsChatPrimaryError(report_ingress.reason_code)
         fixed_report = select_lf_fixed_sales_monthly_report(
             route_plan.query_resolution.effective_query
         )
@@ -377,11 +525,44 @@ class GovernedAnalyticsChatPrimary:
                 runtime_lineage_ref=runtime_lineage,
                 stage="delivery",
             )
-            return self._artifacts.bind_v3(answer_access).resolve(
+            delivery_artifacts = self._artifacts.bind_v3(answer_access)
+            answer = delivery_artifacts.resolve(
                 result.answer_view_ref,
                 expected_kind=ANSWER_VIEW_ARTIFACT_KIND,
                 expected_type=AnswerViewModelV2,
             )
+            if self._historical_analysis_recorder is not None:
+                if (
+                    result.analysis_output_ref is None
+                    or result.citation_catalog_ref is None
+                    or result.delivery_plan_ref is None
+                ):
+                    raise GovernedAnalyticsChatPrimaryError(
+                        "LF_ANALYTICS_HISTORICAL_CLOSURE_NOT_READY"
+                    )
+                output = delivery_artifacts.resolve(
+                    result.analysis_output_ref,
+                    expected_kind=ANALYSIS_OUTPUT_ARTIFACT_KIND,
+                    expected_type=AnalysisOutputEnvelopeV2,
+                )
+                catalog = delivery_artifacts.resolve(
+                    result.citation_catalog_ref,
+                    expected_kind=CITATION_CATALOG_ARTIFACT_KIND,
+                    expected_type=EvidenceCitationCatalogV2,
+                )
+                plan = delivery_artifacts.resolve(
+                    result.delivery_plan_ref,
+                    expected_kind=DELIVERY_PLAN_ARTIFACT_KIND,
+                    expected_type=DeliveryPlanV2,
+                )
+                self._historical_analysis_recorder.record(
+                    query_envelope=query_envelope,
+                    analysis_output=output,
+                    citation_catalog=catalog,
+                    delivery_plan=plan,
+                    stored_at=max(self._aware_now(), plan.created_at),
+                )
+            return answer
         finally:
             try:
                 self._runtime.release_v4(
@@ -839,8 +1020,19 @@ def _answer_with_report_artifact(
     delivery_plan: DeliveryPlanV2,
     analysis_output,
     citation_catalog,
-    report: ReportSnapshotV3,
+    report,
+    request_association: ReportSnapshotRequestAssociationV1 | None = None,
 ) -> AnswerViewModelV2:
+    family = getattr(report, "report_family", "sales_standard_v1")
+    family_label = "物流报告" if family == "logistics_standard_v1" else "销售报告"
+    report_title = f"{report.reporting_period.period_label}{family_label}"
+    if getattr(report, "schema_version", None) == "report-snapshot.v4":
+        if not _report_request_lineage_matches(
+            report,
+            analysis_output.request_ref,
+            request_association,
+        ):
+            raise GovernedAnalyticsChatPrimaryError("REPORT_INLINE_REQUEST_LINEAGE_MISMATCH")
     verified_snapshot = analysis_output.verified_snapshot
     if verified_snapshot is None:
         raise GovernedAnalyticsChatPrimaryError("LF_SALES_REPORT_VERIFIED_ANALYSIS_MISSING")
@@ -852,7 +1044,7 @@ def _answer_with_report_artifact(
     artifact_section = DeliverySectionSpecV1(
         section_id=f"section:lf-sales-report:{report.content_hash[:20]}",
         kind="artifact",
-        label_key="销售月报",
+        label_key=family_label,
         order=next_order,
         binding=artifact_binding,
         options=ArtifactOptionsV1(open_mode="drawer"),
@@ -897,7 +1089,7 @@ def _answer_with_report_artifact(
         artifact_id=artifact_id,
         kind="report",
         version=report.schema_version,
-        title=f"{report.reporting_period.period_label}销售月报",
+        title=report_title,
         status="ready",
         snapshot_ref=ArtifactRef(
             artifact_id=artifact_id,
@@ -909,7 +1101,7 @@ def _answer_with_report_artifact(
     )
     artifact_block = ArtifactBlockV1(
         block_id=artifact_section.section_id,
-        label="销售月报",
+        label=family_label,
         order=artifact_section.order,
         binding=artifact_binding,
         artifact_id=artifact_id,
@@ -945,19 +1137,69 @@ def _answer_with_report_artifact(
         analysis_output=analysis_output,
         verified_snapshot=verified_snapshot,
         citation_catalog=citation_catalog,
-        status=answer.status,
+        status="partial" if getattr(report, "quality", None) == "limited" else answer.status,
         blocks=(*answer.blocks, artifact_block, actions_block),
-        reason_codes=tuple(dict.fromkeys((*answer.reason_codes, "SALES_MONTHLY_REPORT_READY"))),
+        reason_codes=tuple(
+            dict.fromkeys(
+                (
+                    *answer.reason_codes,
+                    (
+                        "GOVERNED_STANDARD_REPORT_V4_READY"
+                        if getattr(report, "schema_version", None) == "report-snapshot.v4"
+                        else "SALES_MONTHLY_REPORT_READY"
+                    ),
+                    *(
+                        ("REPORT_ALL_CORE_KPIS_INLINE",)
+                        if getattr(report, "schema_version", None) == "report-snapshot.v4"
+                        else ()
+                    ),
+                )
+            )
+        ),
         created_at=report.frozen_at,
         artifacts=(artifact,),
         capabilities=answer.capabilities,
+        report_summary=(
+            _report_inline_summary(report)
+            if getattr(report, "schema_version", None) == "report-snapshot.v4"
+            else None
+        ),
+    )
+
+
+def _report_request_lineage_matches(
+    report,
+    current_request_ref,
+    association: ReportSnapshotRequestAssociationV1 | None,
+) -> bool:
+    if report.request_ref == current_request_ref:
+        return True
+    return (
+        isinstance(association, ReportSnapshotRequestAssociationV1)
+        and association.request_id == current_request_ref.request_id
+        and association.actor_id == current_request_ref.actor_id
+        and association.report_snapshot_ref == report.to_ref()
+    )
+
+
+def _report_inline_summary(report) -> ReportInlineSummaryV1:
+    return ReportInlineSummaryV1(
+        snapshot_ref=report.to_ref(),
+        report_family=report.report_family,
+        period_label=report.reporting_period.period_label,
+        quality=report.quality,
+        kpis=tuple(
+            ReportInlineKpiV1.model_validate(item.model_dump())
+            for item in report.presentation_snapshot.kpis
+        ),
+        limitations=report.limitations,
     )
 
 
 def _query_envelope_ref(envelope: QueryEnvelope) -> VersionedArtifactRefV1:
     return VersionedArtifactRefV1(
         artifact_id=envelope.request_context.request_id,
-        artifact_schema_version=QUERY_ENVELOPE_SCHEMA_VERSION,
+        artifact_schema_version=envelope.schema_version,
         revision=1,
         artifact_hash=canonical_sha256(envelope),
     )
@@ -966,7 +1208,7 @@ def _query_envelope_ref(envelope: QueryEnvelope) -> VersionedArtifactRefV1:
 def _route_plan_ref(plan: RoutePlan) -> VersionedArtifactRefV1:
     return VersionedArtifactRefV1(
         artifact_id=plan.route_plan_id,
-        artifact_schema_version=ROUTE_PLAN_SCHEMA_VERSION,
+        artifact_schema_version=plan.schema_version,
         revision=plan.revision,
         artifact_hash=canonical_sha256(plan),
     )

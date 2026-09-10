@@ -1,724 +1,485 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from "vue";
+import { useRouter } from "vue-router";
 import {
-  AlertCircle,
-  CheckCircle2,
-  Code2,
+  Archive,
+  ArchiveRestore,
   Download,
-  FileSpreadsheet,
-  FileText,
+  Eye,
+  FilePlus2,
   LoaderCircle,
   RefreshCw,
-  ShieldCheck,
-  Table2,
+  ShieldAlert,
 } from "@lucide/vue";
 
 import {
-  createReportExport,
+  createReportCenterExport,
   downloadReportExport,
+  getReportCenterPreviewHtml,
   getReportExportStatus,
-  listReportSnapshotsWithIntegrity,
-  type ReportExportArtifact,
-  type ReportExportFormat,
-  type ReportSnapshotSummary,
+  listReportCenter,
+  listReportExportJobs,
+  listHistoricalAnalyses,
+  setReportArchived,
+  type ReportCenterGroup,
+  type ReportCenterVersion,
+  type ReportExportJob,
+  type HistoricalAnalysisSummary,
 } from "@/api/reportExport";
+import ReportPreviewDrawer from "@/components/business/ReportPreviewDrawer.vue";
+import AppSelect from "@/components/ui/AppSelect.vue";
 import ConsolePageHeader from "@/modules/console/components/ConsolePageHeader.vue";
-import MetricCard from "@/modules/console/components/MetricCard.vue";
 import StatusBadge from "@/modules/console/components/StatusBadge.vue";
 import { useAuthStore } from "@/stores/auth";
 
-type AvailableFormat = ReportExportFormat;
-
+const router = useRouter();
 const auth = useAuthStore();
-const reports = ref<ReportSnapshotSummary[]>([]);
-const selectedReportId = ref("");
-const selectedFormat = ref<AvailableFormat>("xlsx");
+const groups = ref<ReportCenterGroup[]>([]);
+const jobs = ref<ReportExportJob[]>([]);
 const loading = ref(false);
-const exporting = ref(false);
 const errorMessage = ref("");
-const successMessage = ref("");
-const integrityFailureCount = ref<number | null>(null);
+const page = ref(1);
+const pageSize = 12;
+const totalGroups = ref(0);
+const totalVersions = ref(0);
+const search = ref("");
+const family = ref("");
+const granularity = ref("");
+const periodMode = ref("");
+const archiveState = ref<"active" | "archived" | "all">("active");
+const previewOpen = ref(false);
+const previewStatus = ref<"idle" | "loading" | "ready" | "failed">("idle");
+const previewHtml = ref("");
+const previewError = ref("");
+const previewReport = ref<ReportCenterVersion | null>(null);
+const activeAction = ref("");
+const historicalAnalyses = ref<HistoricalAnalysisSummary[]>([]);
+const selectedAnalysisKey = ref("");
+const historicalLoading = ref(false);
 
-const formats: Array<{
-  value: AvailableFormat;
-  label: string;
-  description: string;
-  icon: typeof FileText;
-}> = [
-  { value: "markdown", label: "Markdown", description: "适合归档与协作编辑", icon: FileText },
-  { value: "html", label: "HTML", description: "保留完整网页预览", icon: Code2 },
-  { value: "csv", label: "CSV", description: "逐字段核对快照明细", icon: Table2 },
-  { value: "xlsx", label: "XLSX", description: "按实际章节生成多 Sheet", icon: FileSpreadsheet },
-  { value: "pdf", label: "PDF", description: "后台生成可打印正式报告", icon: FileText },
-];
-
-const selectedReport = computed(
-  () => reports.value.find((report) => report.report_id === selectedReportId.value) ?? null,
+const pageCount = computed(() => Math.max(1, Math.ceil(totalGroups.value / pageSize)));
+const historicalAnalysisOptions = computed(() =>
+  historicalAnalyses.value.map((item) => ({
+    value: analysisKey(item),
+    label: analysisLabel(item),
+  })),
 );
-const latestCount = computed(() => reports.value.filter((report) => report.is_latest).length);
-const roleCount = computed(
-  () => new Set(reports.value.map((report) => report.created_by_role)).size,
-);
 
-onMounted(loadReports);
+onMounted(async () => {
+  await Promise.all([loadReports(), loadJobs(), loadHistoricalAnalyses()]);
+});
 
-async function loadReports(): Promise<void> {
+async function loadHistoricalAnalyses(): Promise<void> {
+  historicalLoading.value = true;
+  try {
+    historicalAnalyses.value = await listHistoricalAnalyses({ headers: auth.authHeaders() });
+    if (!historicalAnalyses.value.some((item) => analysisKey(item) === selectedAnalysisKey.value)) {
+      selectedAnalysisKey.value = historicalAnalyses.value[0]
+        ? analysisKey(historicalAnalyses.value[0])
+        : "";
+    }
+  } catch {
+    historicalAnalyses.value = [];
+    selectedAnalysisKey.value = "";
+  } finally {
+    historicalLoading.value = false;
+  }
+}
+
+async function loadReports(resetPage = false): Promise<void> {
+  if (resetPage) page.value = 1;
   loading.value = true;
   errorMessage.value = "";
   try {
-    const result = await listReportSnapshotsWithIntegrity({ headers: auth.authHeaders() });
-    reports.value = result.reports;
-    integrityFailureCount.value = result.integrityFailureCount;
-    if (!reports.value.some((report) => report.report_id === selectedReportId.value)) {
-      selectedReportId.value = reports.value[0]?.report_id ?? "";
-    }
+    const result = await listReportCenter(
+      {
+        page: page.value,
+        pageSize,
+        family: family.value || undefined,
+        granularity: granularity.value || undefined,
+        periodMode: periodMode.value || undefined,
+        archived: archiveState.value === "all" ? undefined : archiveState.value === "archived",
+        q: search.value || undefined,
+      },
+      { headers: auth.authHeaders() },
+    );
+    groups.value = result.items;
+    totalGroups.value = result.total_groups;
+    totalVersions.value = result.total_versions;
   } catch (error) {
-    errorMessage.value = error instanceof Error ? error.message : "报告快照加载失败";
+    errorMessage.value = error instanceof Error ? error.message : "报告中心加载失败";
   } finally {
     loading.value = false;
   }
 }
 
-async function runExport(): Promise<void> {
-  if (!selectedReport.value || exporting.value) return;
-  exporting.value = true;
-  errorMessage.value = "";
-  successMessage.value = "";
+async function loadJobs(): Promise<void> {
   try {
-    const options = {
+    jobs.value = await listReportExportJobs(undefined, { headers: auth.authHeaders() });
+  } catch {
+    jobs.value = [];
+  }
+}
+
+async function openPreview(report: ReportCenterVersion): Promise<void> {
+  previewReport.value = report;
+  previewOpen.value = true;
+  previewStatus.value = "loading";
+  previewError.value = "";
+  try {
+    previewHtml.value = await getReportCenterPreviewHtml(report, {
       headers: auth.authHeaders(),
-    };
-    let artifact = await createReportExport(selectedReport.value, selectedFormat.value, options);
-    if (selectedFormat.value === "pdf" && artifact.status !== "ready") {
-      successMessage.value = "PDF 已进入生成队列，请稍候...";
-      artifact = await waitForArtifact(artifact, options);
-    }
-    await downloadReportExport(artifact, { headers: auth.authHeaders() });
-    successMessage.value = `${formatLabel(selectedFormat.value)} 已生成并开始下载`;
+    });
+    previewStatus.value = "ready";
   } catch (error) {
-    errorMessage.value = error instanceof Error ? error.message : "导出失败，请稍后重试";
-  } finally {
-    exporting.value = false;
+    previewStatus.value = "failed";
+    previewError.value = error instanceof Error ? error.message : "报告预览失败";
   }
 }
 
-async function waitForArtifact(
-  initial: ReportExportArtifact,
-  options: { headers: HeadersInit },
-): Promise<ReportExportArtifact> {
-  let artifact = initial;
-  for (let attempt = 0; attempt < 80; attempt += 1) {
-    if (artifact.status === "ready") return artifact;
-    if (artifact.status === "failed" || artifact.status === "denied") {
-      throw new Error(artifact.error_message ?? "PDF 生成失败，请稍后重试");
+async function exportReport(
+  report: ReportCenterVersion,
+  format: "html" | "pdf" | "xlsx" | "csv",
+): Promise<void> {
+  const actionKey = `${report.report_id}:${report.revision}:${format}`;
+  if (activeAction.value) return;
+  activeAction.value = actionKey;
+  errorMessage.value = "";
+  try {
+    let artifact = await createReportCenterExport(report, format, {
+      headers: auth.authHeaders(),
+    });
+    if (artifact.status === "queued" || artifact.status === "running") {
+      artifact = await pollExport(report.report_id, artifact.artifact_id);
     }
-    await new Promise((resolve) => window.setTimeout(resolve, 750));
-    artifact = await getReportExportStatus(artifact.report_id, artifact.artifact_id, options);
+    await loadJobs();
+    if (artifact.status === "ready") {
+      await downloadReportExport(artifact, { headers: auth.authHeaders() });
+    } else {
+      throw new Error(artifact.error_message || "导出任务未完成");
+    }
+  } catch (error) {
+    errorMessage.value = error instanceof Error ? error.message : "报告导出失败";
+    await loadJobs();
+  } finally {
+    activeAction.value = "";
   }
-  throw new Error("PDF 生成超时，请稍后重试");
 }
 
-function formatLabel(value: AvailableFormat): string {
-  return formats.find((item) => item.value === value)?.label ?? value;
+async function pollExport(reportId: string, artifactId: string) {
+  for (let attempt = 0; attempt < 45; attempt += 1) {
+    await new Promise((resolve) => setTimeout(resolve, 1_000));
+    const artifact = await getReportExportStatus(reportId, artifactId, {
+      headers: auth.authHeaders(),
+    });
+    if (artifact.status === "ready" || artifact.status === "failed") return artifact;
+  }
+  throw new Error("导出仍在后台处理中，可稍后从任务列表恢复")
 }
 
-function periodLabel(report: ReportSnapshotSummary): string {
-  const periodNames: Record<ReportSnapshotSummary["period_type"], string> = {
-    day: "日报",
-    week: "周报",
-    month: "月报",
-    quarter: "季报",
-    half_year: "半年报",
-    year: "年报",
-    custom: "自定义范围",
-  };
-  return `${periodNames[report.period_type]} · ${report.period_start} 至 ${report.period_end}`;
+async function toggleArchive(report: ReportCenterVersion): Promise<void> {
+  if (report.legacy_read_only || activeAction.value) return;
+  activeAction.value = `archive:${report.report_id}`;
+  try {
+    await setReportArchived(report.report_id, !report.is_archived, {
+      headers: auth.authHeaders(),
+    });
+    await loadReports();
+  } catch (error) {
+    errorMessage.value = error instanceof Error ? error.message : "归档状态更新失败";
+  } finally {
+    activeAction.value = "";
+  }
 }
 
-function shortHash(value: string): string {
-  return value.length > 14 ? `${value.slice(0, 10)}…${value.slice(-4)}` : value;
+function createInChat(): void {
+  void router.push({
+    path: "/dialogue",
+    query: { q: "请生成上一完整周期的销售经营月报，并标明数据截止时间和重要限制。" },
+  });
+}
+
+function analysisKey(item: HistoricalAnalysisSummary): string {
+  return `${item.analysis_output_ref.artifact_id}:${item.analysis_output_ref.revision}`;
+}
+
+function analysisLabel(item: HistoricalAnalysisSummary): string {
+  const metrics = item.metric_ids.join("、");
+  return `${metrics} · ${formatTime(item.produced_at)}`;
+}
+
+function createFromAnalysis(): void {
+  const selected = historicalAnalyses.value.find(
+    (item) => analysisKey(item) === selectedAnalysisKey.value,
+  );
+  if (!selected) return;
+  sessionStorage.setItem(
+    "report-analysis-selection-v1",
+    JSON.stringify(selected.analysis_output_ref),
+  );
+  void router.push({
+    path: "/dialogue",
+    query: { q: "请基于已选择的历史分析生成治理报告。", analysis: "selected" },
+  });
+}
+
+function formatTime(value: string): string {
+  const parsed = new Date(value);
+  return Number.isNaN(parsed.getTime())
+    ? value
+    : new Intl.DateTimeFormat("zh-CN", { dateStyle: "medium", timeStyle: "short" }).format(parsed);
+}
+
+function qualityLabel(value: ReportCenterVersion["quality"]): string {
+  return { complete: "完整", limited: "受限", unknown: "历史兼容" }[value];
+}
+
+function modeLabel(value: string): string {
+  return { completed: "完整周期", current_to_date: "截至当前", exact: "指定周期" }[value] ?? value;
+}
+
+function jobTone(status: ReportExportJob["status"]): "success" | "warning" | "danger" | "neutral" {
+  if (status === "ready") return "success";
+  if (status === "failed" || status === "denied") return "danger";
+  if (status === "queued" || status === "running") return "warning";
+  return "neutral";
 }
 </script>
 
 <template>
-  <div class="exports-page">
+  <div class="report-center">
     <ConsolePageHeader
-      crumb="业务工作台"
-      title="报告快照导出"
-      subtitle="从已定稿的报告快照生成 Markdown、HTML、CSV、XLSX 或 PDF；导出不会重新查询业务数据库。"
-    />
+      crumb="DELIVERY / REPORT CENTER"
+      title="报告中心"
+      subtitle="按定义与精确周期管理受治理报告、不可变版本及持久化导出任务。"
+    >
+      <template #actions>
+        <button class="secondary" type="button" :disabled="loading" @click="loadReports()">
+          <RefreshCw :size="16" :class="{ spinning: loading }" /> 刷新
+        </button>
+        <button class="primary" type="button" @click="createInChat">
+          <FilePlus2 :size="16" /> 在对话中创建
+        </button>
+      </template>
+    </ConsolePageHeader>
 
-    <section class="metric-grid">
-      <MetricCard
-        icon="file"
-        label="可导出报告"
-        :value="reports.length"
-        delta="来自真实报告快照"
-        tone="blue"
+    <section class="filters panel" aria-label="报告筛选">
+      <input v-model="search" type="search" placeholder="搜索报告名称、周期或 Profile" @keyup.enter="loadReports(true)">
+      <AppSelect
+        v-model="family"
+        :options="[
+          { value: '', label: '全部报告族' },
+          { value: 'sales_standard_v1', label: '销售经营' },
+          { value: 'logistics_standard_v1', label: '物流经营' },
+          { value: 'ad_hoc', label: '分析结果' },
+        ]"
+        aria-label="报告族"
+        @change="loadReports(true)"
       />
-      <MetricCard
-        icon="shield"
-        label="最新版本"
-        :value="latestCount"
-        delta="旧版本仍可追溯"
-        tone="success"
+      <AppSelect
+        v-model="granularity"
+        :options="[
+          { value: '', label: '全部周期' },
+          { value: 'day', label: '日报' },
+          { value: 'week', label: '周报' },
+          { value: 'month', label: '月报' },
+        ]"
+        aria-label="报告周期"
+        @change="loadReports(true)"
       />
-      <MetricCard
-        icon="users"
-        label="角色范围"
-        :value="roleCount"
-        delta="导出时二次校验"
-        tone="purple"
+      <AppSelect
+        v-model="periodMode"
+        :options="[
+          { value: '', label: '全部模式' },
+          { value: 'completed', label: '完整周期' },
+          { value: 'current_to_date', label: '截至当前' },
+          { value: 'exact', label: '指定周期' },
+        ]"
+        aria-label="周期模式"
+        @change="loadReports(true)"
       />
-      <MetricCard icon="download" label="支持格式" value="5" delta="PDF 后台生成" tone="warning" />
+      <AppSelect
+        v-model="archiveState"
+        :options="[
+          { value: 'active', label: '使用中' },
+          { value: 'archived', label: '已归档' },
+          { value: 'all', label: '全部归档状态' },
+        ]"
+        aria-label="归档状态"
+        @change="loadReports(true)"
+      />
     </section>
 
-    <section class="workspace-grid">
-      <article class="panel export-builder">
-        <header class="panel-heading">
+    <div v-if="errorMessage" class="notice error" role="alert"><ShieldAlert :size="17" /> {{ errorMessage }}</div>
+    <section class="analysis-conversion panel" aria-label="从历史分析生成报告">
+      <div>
+        <p class="profile">ANALYSIS → REPORT</p>
+        <h2>从已验证分析生成报告</h2>
+        <p>选择当前账号仍有权访问的历史分析，系统会使用完整证据闭包生成报告。</p>
+      </div>
+      <AppSelect
+        v-model="selectedAnalysisKey"
+        :options="historicalAnalysisOptions"
+        placeholder="暂无可用历史分析"
+        :disabled="historicalLoading || !historicalAnalyses.length"
+        aria-label="选择历史分析"
+      />
+      <button
+        class="primary"
+        type="button"
+        :disabled="historicalLoading || !selectedAnalysisKey"
+        @click="createFromAnalysis"
+      >
+        <FilePlus2 :size="16" /> 在对话中生成报告
+      </button>
+    </section>
+    <div v-if="loading" class="state panel"><LoaderCircle class="spinning" /> 正在加载报告中心…</div>
+    <div v-else-if="!groups.length" class="state panel">
+      <strong>暂无符合条件的报告</strong>
+      <span>可在对话中描述日报、周报或月报需求，生成后会出现在这里。</span>
+    </div>
+
+    <section v-else class="report-grid" aria-label="报告列表">
+      <article v-for="group in groups" :key="group.group_key" class="report-card panel">
+        <header>
           <div>
-            <span class="eyebrow">ON-DEMAND EXPORT</span>
-            <h3>创建快照导出</h3>
-            <p>所有内容直接取自 ReportSnapshot，生成前会重新校验内容哈希。</p>
+            <p class="profile">{{ group.latest.report_profile_id }} · r{{ group.latest.report_profile_revision }}</p>
+            <h2>{{ group.title }}</h2>
+            <p>{{ group.period_label }}</p>
           </div>
-          <button
-            class="icon-button"
-            type="button"
-            :disabled="loading"
-            title="刷新报告列表"
-            @click="loadReports"
-          >
-            <RefreshCw :size="17" :class="{ spinning: loading }" />
-            <span>刷新</span>
-          </button>
+          <div class="badges">
+            <StatusBadge :tone="group.latest.quality === 'limited' ? 'warning' : 'success'">
+              {{ qualityLabel(group.latest.quality) }}
+            </StatusBadge>
+            <StatusBadge tone="neutral">{{ modeLabel(group.period_mode) }}</StatusBadge>
+            <StatusBadge v-if="group.latest.legacy_read_only" tone="neutral">历史只读</StatusBadge>
+            <StatusBadge v-if="group.latest.is_archived" tone="warning">已归档</StatusBadge>
+          </div>
         </header>
 
-        <div v-if="integrityFailureCount && integrityFailureCount > 0" class="notice warning">
-          <AlertCircle :size="18" />
-          部分历史报告完整性校验失败（{{ integrityFailureCount }} 条），已安全隔离，不影响其他报告。
+        <dl>
+          <div><dt>数据截止</dt><dd>{{ formatTime(group.latest.data_as_of) }}</dd></div>
+          <div><dt>当前版本</dt><dd>r{{ group.latest.revision }} / {{ group.versions.length }} 个版本</dd></div>
+          <div><dt>创建人</dt><dd>{{ group.latest.created_by }}</dd></div>
+          <div><dt>报告族</dt><dd>{{ group.report_family }}</dd></div>
+        </dl>
+
+        <div v-if="group.latest.material_limitations.length" class="limitations">
+          <ShieldAlert :size="16" />
+          <span>{{ group.latest.material_limitations.join("；") }}</span>
         </div>
 
-        <div v-if="loading && reports.length === 0" class="state-box">
-          <LoaderCircle class="spinning" :size="24" />
-          <b>正在读取报告快照</b>
-          <span>只读取已定稿内容，不触发分析查询。</span>
+        <div class="actions">
+          <button type="button" @click="openPreview(group.latest)"><Eye :size="15" /> 预览</button>
+          <button
+            v-for="format in group.latest.available_formats"
+            :key="format"
+            type="button"
+            :disabled="Boolean(activeAction)"
+            @click="exportReport(group.latest, format)"
+          >
+            <Download :size="14" /> {{ format.toUpperCase() }}
+          </button>
+          <button
+            type="button"
+            :disabled="group.latest.legacy_read_only || Boolean(activeAction)"
+            :title="group.latest.legacy_read_only ? '历史报告保持只读' : ''"
+            @click="toggleArchive(group.latest)"
+          >
+            <ArchiveRestore v-if="group.latest.is_archived" :size="15" />
+            <Archive v-else :size="15" />
+            {{ group.latest.is_archived ? "恢复" : "归档" }}
+          </button>
         </div>
 
-        <div v-else-if="reports.length === 0" class="state-box empty">
-          <FileText :size="28" />
-          <b>暂无可导出的报告</b>
-          <span>请先在业务工作台生成一份报告快照。</span>
-        </div>
-
-        <template v-else>
-          <label class="field-label" for="report-select">报告快照</label>
-          <AppSelect
-            id="report-select"
-            v-model="selectedReportId"
-            class="report-select"
-            :options="reports.map((report) => ({
-              value: report.report_id,
-              label: `${periodLabel(report)} · ${report.created_by}`,
-            }))"
-            aria-label="报告快照"
-          />
-
-          <div v-if="selectedReport" class="snapshot-card">
-            <div>
-              <span class="snapshot-title">销售经营报告</span>
-              <strong>{{ periodLabel(selectedReport) }}</strong>
-            </div>
-            <dl>
-              <div>
-                <dt>快照 ID</dt>
-                <dd>{{ selectedReport.report_id }}</dd>
-              </div>
-              <div>
-                <dt>数据截止</dt>
-                <dd>{{ new Date(selectedReport.data_as_of).toLocaleString("zh-CN") }}</dd>
-              </div>
-              <div>
-                <dt>生成角色</dt>
-                <dd>{{ selectedReport.created_by_role }}</dd>
-              </div>
-              <div>
-                <dt>内容哈希</dt>
-                <dd class="mono">{{ shortHash(selectedReport.content_hash) }}</dd>
-              </div>
-            </dl>
-          </div>
-
-          <div class="format-heading">
-            <div>
-              <span class="field-label">导出格式</span><small>选择交付场景对应的格式</small>
-            </div>
-            <StatusBadge tone="success">快照只读</StatusBadge>
-          </div>
-          <div class="format-grid">
-            <button
-              v-for="format in formats"
-              :key="format.value"
-              class="format-option"
-              :class="{ active: selectedFormat === format.value }"
-              type="button"
-              @click="selectedFormat = format.value"
-            >
-              <component :is="format.icon" :size="20" />
-              <span>
-                <b>{{ format.label }}</b>
-                <small>{{ format.description }}</small>
-              </span>
-              <CheckCircle2 v-if="selectedFormat === format.value" class="check" :size="18" />
-            </button>
-          </div>
-
-          <div v-if="errorMessage" class="notice error">
-            <AlertCircle :size="18" />{{ errorMessage }}
-          </div>
-          <div v-if="successMessage" class="notice success">
-            <CheckCircle2 :size="18" />{{ successMessage }}
-          </div>
-
-          <footer class="builder-footer">
-            <p><ShieldCheck :size="17" />权限、行数、文件大小和一致性校验会在服务端执行并审计。</p>
-            <button
-              class="primary-btn"
-              type="button"
-              :disabled="!selectedReport || exporting"
-              @click="runExport"
-            >
-              <LoaderCircle v-if="exporting" class="spinning" :size="17" />
-              <Download v-else :size="17" />
-              {{ exporting ? "正在生成…" : `导出 ${formatLabel(selectedFormat)}` }}
-            </button>
-          </footer>
-        </template>
+        <details v-if="group.versions.length > 1" class="versions">
+          <summary>查看不可变版本历史</summary>
+          <button
+            v-for="version in group.versions"
+            :key="`${version.report_id}:${version.revision}`"
+            type="button"
+            @click="openPreview(version)"
+          >
+            <span>r{{ version.revision }} · {{ formatTime(version.created_at) }}</span>
+          </button>
+        </details>
       </article>
-
-      <aside class="panel safeguards">
-        <span class="eyebrow">EXPORT SAFEGUARDS</span>
-        <h3>导出边界</h3>
-        <div class="guard-item">
-          <ShieldCheck :size="19" />
-          <div>
-            <b>角色范围匹配</b>
-            <p>请求角色必须与报告生成角色一致，拒绝记录也会进入审计 Outbox。</p>
-          </div>
-        </div>
-        <div class="guard-item">
-          <CheckCircle2 :size="19" />
-          <div>
-            <b>内容一致性</b>
-            <p>导出前复算快照哈希，发现内容变化立即拒绝，不生成文件。</p>
-          </div>
-        </div>
-        <div class="guard-item">
-          <Table2 :size="19" />
-          <div>
-            <b>硬上限保护</b>
-            <p>超过最大行数或文件大小会明确提示缩小范围，不做静默截断。</p>
-          </div>
-        </div>
-        <div class="guard-note">
-          <AlertCircle :size="17" /><span>
-            PDF 在后台隔离生成；若服务端未启用或 Chromium 健康检查失败，会明确提示且不影响其他格式。
-          </span>
-        </div>
-      </aside>
     </section>
 
-    <section class="panel history-panel">
-      <header class="panel-heading">
-        <div>
-          <span class="eyebrow">SNAPSHOT HISTORY</span>
-          <h3>可用报告快照</h3>
+    <nav class="pagination panel" aria-label="报告分页">
+      <span>共 {{ totalGroups }} 组、{{ totalVersions }} 个不可变版本</span>
+      <div>
+        <button type="button" :disabled="page <= 1" @click="page -= 1; loadReports()">上一页</button>
+        <span>{{ page }} / {{ pageCount }}</span>
+        <button type="button" :disabled="page >= pageCount" @click="page += 1; loadReports()">下一页</button>
+      </div>
+    </nav>
+
+    <section class="jobs panel" aria-label="持久化导出任务">
+      <header><div><p class="profile">RECOVERY</p><h2>导出任务</h2></div><button type="button" @click="loadJobs"><RefreshCw :size="15" /> 恢复状态</button></header>
+      <p v-if="!jobs.length" class="muted">暂无导出任务。</p>
+      <div v-else class="job-list">
+        <div v-for="job in jobs" :key="job.artifact_id" class="job-row">
+          <span>{{ job.format.toUpperCase() }} · r{{ job.report_revision ?? "-" }}</span>
+          <StatusBadge :tone="jobTone(job.status)">{{ job.status }}</StatusBadge>
+          <small>{{ formatTime(job.created_at) }}</small>
+          <button v-if="job.status === 'ready'" type="button" @click="downloadReportExport(job, { headers: auth.authHeaders() })">下载</button>
+          <small v-else-if="job.error_message" class="danger">{{ job.error_message }}</small>
         </div>
-        <span class="count">共 {{ reports.length }} 份</span>
-      </header>
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th>报告周期</th>
-              <th>生成者</th>
-              <th>角色范围</th>
-              <th>数据截止</th>
-              <th>快照哈希</th>
-              <th>版本</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr
-              v-for="report in reports"
-              :key="report.report_id"
-              :class="{ selected: report.report_id === selectedReportId }"
-              @click="selectedReportId = report.report_id"
-            >
-              <td>
-                <b>{{ periodLabel(report) }}</b>
-                <small class="row-id">{{ report.report_id }}</small>
-              </td>
-              <td>{{ report.created_by }}</td>
-              <td>{{ report.created_by_role }}</td>
-              <td>{{ new Date(report.data_as_of).toLocaleString("zh-CN") }}</td>
-              <td class="mono">{{ shortHash(report.content_hash) }}</td>
-              <td>
-                <StatusBadge :tone="report.is_latest ? 'success' : 'neutral'">
-                  {{ report.is_latest ? "最新" : "历史" }}
-                </StatusBadge>
-              </td>
-            </tr>
-          </tbody>
-        </table>
       </div>
     </section>
+
+    <ReportPreviewDrawer
+      :open="previewOpen"
+      :status="previewStatus"
+      :html="previewHtml"
+      :error="previewError"
+      :report-title="previewReport?.title"
+      :period-label="previewReport?.period_label"
+      :data-as-of="previewReport?.data_as_of"
+      :quality="previewReport?.quality"
+      :limitations="previewReport?.material_limitations"
+      @close="previewOpen = false"
+      @retry="previewReport && openPreview(previewReport)"
+    />
   </div>
 </template>
 
 <style scoped>
-.exports-page {
-  display: grid;
-  gap: var(--console-section-gap);
-}
-.metric-grid {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: var(--console-section-gap);
-}
-.workspace-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 340px;
-  gap: var(--console-section-gap);
-  align-items: start;
-}
-.panel {
-  min-width: 0;
-  padding: 18px;
-  background: var(--console-card-bg);
-  border: 1px solid var(--console-border);
-  border-radius: var(--console-card-radius);
-  box-shadow: var(--console-card-shadow-soft);
-}
-.panel-heading {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 16px;
-  margin-bottom: 18px;
-}
-.panel-heading h3,
-.safeguards h3 {
-  margin: 3px 0 4px;
-  font-size: 18px;
-  color: var(--console-text-primary);
-}
-.panel-heading p,
-.guard-item p {
-  margin: 0;
-  color: var(--console-text-secondary);
-  line-height: 1.55;
-}
-.eyebrow {
-  color: var(--console-primary);
-  font-size: 10px;
-  font-weight: 800;
-  letter-spacing: 0.14em;
-}
-.icon-button,
-.primary-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 7px;
-  height: 38px;
-  padding: 0 14px;
-  border-radius: 8px;
-  font-weight: 750;
-  cursor: pointer;
-}
-.icon-button {
-  color: var(--console-text-primary);
-  background: #fffefa;
-  border: 1px solid var(--console-border);
-}
-.primary-btn {
-  min-width: 154px;
-  color: #fff;
-  background: var(--console-primary);
-  border: 1px solid var(--console-primary);
-}
-button:disabled {
-  cursor: not-allowed;
-  opacity: 0.55;
-}
-.field-label {
-  display: block;
-  margin-bottom: 8px;
-  color: var(--console-text-secondary);
-  font-size: 12px;
-  font-weight: 750;
-}
-.report-select {
-  width: min(100%, 640px);
-  height: 42px;
-  padding: 0 12px;
-  color: var(--console-text-primary);
-  background: #fffefa;
-  border: 1px solid var(--console-border);
-  border-radius: 9px;
-}
-.snapshot-card {
-  display: grid;
-  grid-template-columns: minmax(180px, 0.7fr) 1.3fr;
-  gap: 20px;
-  margin: 14px 0 20px;
-  padding: 16px;
-  background: linear-gradient(135deg, rgba(47, 109, 85, 0.09), rgba(47, 109, 85, 0.02));
-  border: 1px solid rgba(47, 109, 85, 0.22);
-  border-radius: 10px;
-}
-.snapshot-title {
-  display: block;
-  margin-bottom: 5px;
-  color: var(--console-primary);
-  font-size: 12px;
-  font-weight: 750;
-}
-.snapshot-card strong {
-  font-size: 16px;
-}
-.snapshot-card dl {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px 18px;
-  margin: 0;
-}
-.snapshot-card dl div {
-  min-width: 0;
-}
-.snapshot-card dt {
-  color: var(--console-text-secondary);
-  font-size: 11px;
-}
-.snapshot-card dd {
-  margin: 3px 0 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: 12px;
-}
-.format-heading {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 9px;
-}
-.format-heading .field-label {
-  margin: 0;
-}
-.format-heading small {
-  color: var(--console-text-secondary);
-}
-.format-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
-}
-.format-option {
-  position: relative;
-  display: grid;
-  grid-template-columns: 24px 1fr 20px;
-  align-items: center;
-  gap: 10px;
-  min-height: 66px;
-  padding: 11px 12px;
-  text-align: left;
-  color: var(--console-text-primary);
-  background: #fffefa;
-  border: 1px solid var(--console-border);
-  border-radius: 9px;
-  cursor: pointer;
-}
-.format-option:hover {
-  border-color: rgba(47, 109, 85, 0.45);
-}
-.format-option.active {
-  color: var(--console-primary);
-  border-color: var(--console-primary);
-  box-shadow: inset 0 0 0 1px var(--console-primary);
-}
-.format-option span {
-  display: grid;
-  gap: 3px;
-}
-.format-option small {
-  color: var(--console-text-secondary);
-  font-size: 11px;
-}
-.check {
-  justify-self: end;
-}
-.builder-footer {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  margin-top: 18px;
-  padding-top: 16px;
-  border-top: 1px solid var(--console-border);
-}
-.builder-footer p {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  margin: 0;
-  color: var(--console-text-secondary);
-  font-size: 12px;
-}
-.safeguards {
-  position: sticky;
-  top: 16px;
-}
-.guard-item {
-  display: grid;
-  grid-template-columns: 22px 1fr;
-  gap: 10px;
-  padding: 15px 0;
-  border-bottom: 1px solid var(--console-border);
-}
-.guard-item > svg {
-  color: var(--console-primary);
-}
-.guard-item b {
-  font-size: 13px;
-}
-.guard-item p {
-  margin-top: 4px;
-  font-size: 12px;
-}
-.guard-note,
-.notice {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-  margin-top: 15px;
-  padding: 11px 12px;
-  border-radius: 8px;
-  font-size: 12px;
-  line-height: 1.5;
-}
-.guard-note {
-  color: #8a651e;
-  background: #fff7df;
-  border: 1px solid #ead9a9;
-}
-.notice.error {
-  color: #a33a34;
-  background: #fff1ef;
-  border: 1px solid #edc0bc;
-}
-.notice.success {
-  color: #176d5c;
-  background: #edf8f5;
-  border: 1px solid #b9ded4;
-}
-.notice.warning {
-  color: #8a651e;
-  background: #fff7df;
-  border: 1px solid #ead9a9;
-}
-.state-box {
-  display: grid;
-  place-items: center;
-  gap: 7px;
-  min-height: 250px;
-  color: var(--console-primary);
-  border: 1px dashed var(--console-border);
-  border-radius: 10px;
-}
-.state-box span {
-  color: var(--console-text-secondary);
-}
-.history-panel .panel-heading {
-  align-items: center;
-}
-.count {
-  color: var(--console-text-secondary);
-  font-size: 12px;
-}
-.table-wrap {
-  overflow-x: auto;
-}
-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 13px;
-}
-th,
-td {
-  padding: 13px 12px;
-  text-align: left;
-  white-space: nowrap;
-  border-bottom: 1px solid var(--console-border);
-}
-thead {
-  color: var(--console-text-secondary);
-  background: #faf8f2;
-}
-tbody tr {
-  cursor: pointer;
-}
-tbody tr:hover,
-tbody tr.selected {
-  background: rgba(47, 109, 85, 0.055);
-}
-.row-id {
-  display: block;
-  max-width: 250px;
-  margin-top: 4px;
-  overflow: hidden;
-  color: var(--console-text-secondary);
-  text-overflow: ellipsis;
-}
-.mono {
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-}
-.spinning {
-  animation: spin 0.9s linear infinite;
-}
-@keyframes spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-@media (max-width: 1200px) {
-  .workspace-grid {
-    grid-template-columns: 1fr;
-  }
-  .safeguards {
-    position: static;
-  }
-}
-@media (max-width: 860px) {
-  .metric-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .snapshot-card {
-    grid-template-columns: 1fr;
-  }
-}
-@media (max-width: 620px) {
-  .metric-grid,
-  .format-grid,
-  .snapshot-card dl {
-    grid-template-columns: 1fr;
-  }
-  .builder-footer {
-    align-items: stretch;
-    flex-direction: column;
-  }
-  .primary-btn {
-    width: 100%;
-  }
-}
+.report-center { display: grid; gap: var(--console-section-gap); }
+.panel { padding: 18px; border: 1px solid var(--console-border); border-radius: var(--console-card-radius); background: var(--console-card-bg); box-shadow: var(--console-card-shadow-soft); }
+.filters { display: grid; grid-template-columns: minmax(240px, 2fr) repeat(4, minmax(130px, 1fr)); gap: 10px; }
+.filters input, button { min-height: 38px; border: 1px solid var(--console-border); border-radius: 8px; background: #fffefa; color: var(--console-text-primary); padding: 0 11px; }
+.analysis-conversion { display: grid; grid-template-columns: minmax(280px, 1fr) minmax(260px, 1fr) auto; align-items: center; gap: 16px; }
+.analysis-conversion h2, .analysis-conversion p { margin: 2px 0; }
+button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; font-weight: 700; cursor: pointer; }
+button:disabled { cursor: not-allowed; opacity: .5; }
+.primary { color: white; background: var(--console-primary); border-color: var(--console-primary); }
+.report-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--console-section-gap); }
+.report-card { display: grid; gap: 16px; }
+.report-card header, .jobs header, .pagination, .pagination div, .actions, .badges { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.report-card h2, .jobs h2 { margin: 2px 0 4px; font-size: 18px; }
+.report-card header p, .profile { margin: 0; color: var(--console-text-secondary); font-size: 12px; }
+.profile { color: var(--console-primary); font-weight: 800; letter-spacing: .08em; }
+.badges, .actions { flex-wrap: wrap; justify-content: flex-end; }
+dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 0; }
+dt { color: var(--console-text-secondary); font-size: 11px; }
+dd { margin: 3px 0 0; font-size: 13px; overflow-wrap: anywhere; }
+.limitations, .notice { display: flex; align-items: flex-start; gap: 8px; padding: 10px 12px; border-radius: 8px; }
+.limitations { color: #8a651e; background: #fff7df; border: 1px solid #ead9a9; font-size: 12px; }
+.notice.error { color: #a33a34; background: #fff1ef; border: 1px solid #edc0bc; }
+.state { display: grid; min-height: 220px; place-items: center; align-content: center; gap: 8px; color: var(--console-text-secondary); }
+.versions { border-top: 1px solid var(--console-border); padding-top: 12px; }
+.versions summary { cursor: pointer; font-weight: 700; }
+.versions button { display: flex; width: 100%; justify-content: space-between; margin-top: 8px; }
+.pagination { padding-block: 12px; }
+.jobs { display: grid; gap: 12px; }
+.job-list { display: grid; gap: 8px; }
+.job-row { display: grid; grid-template-columns: minmax(160px, 1fr) 100px 180px auto; align-items: center; gap: 10px; padding: 9px 0; border-top: 1px solid var(--console-border); }
+.muted { color: var(--console-text-secondary); }
+.danger { color: #a33a34; }
+.spinning { animation: spin .9s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (max-width: 1100px) { .filters, .report-grid { grid-template-columns: 1fr 1fr; } .filters input { grid-column: 1 / -1; } }
+@media (max-width: 700px) { .filters, .report-grid, dl, .analysis-conversion { grid-template-columns: 1fr; } .report-card header, .pagination { align-items: flex-start; flex-direction: column; } .badges, .actions { justify-content: flex-start; } .job-row { grid-template-columns: 1fr auto; } }
 </style>

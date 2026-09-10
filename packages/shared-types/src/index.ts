@@ -1,5 +1,7 @@
 export * from "./events";
+export * from "./goalExecutionResolution";
 export * from "./chat";
+export * from "./chat-attachments";
 export * from "./analytics";
 export * from "./business";
 export * from "./workspace-routing";

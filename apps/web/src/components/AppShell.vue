@@ -31,12 +31,14 @@ import ConsoleIcon from "@/modules/console/components/ConsoleIcon.vue";
 import { useDialogueStore } from "@/stores/dialogue";
 import { useSessionsStore } from "@/stores/sessions";
 import brandSealUrl from "@/assets/dhe-brand-seal-sidebar.png";
+import { listReportNotifications } from "@/api/reportNotifications";
 
 const auth = useAuthStore();
 const route = useRoute();
 const router = useRouter();
 const sessionsStore = useSessionsStore();
 const dialogueStore = useDialogueStore();
+const reportNotificationUnread = ref(0);
 
 const SIDEBAR_COLLAPSED_KEY = "app_primary_sidebar_collapsed";
 const PRIMARY_WIDTH_KEY = "app_primary_sidebar_width_v2";
@@ -213,6 +215,26 @@ async function openHome(): Promise<void> {
 async function openProfile(): Promise<void> {
   await router.push("/admin/profile");
 }
+
+async function openReportNotifications(): Promise<void> {
+  await router.push("/admin/report-notifications");
+}
+
+watch(
+  [() => auth.identityRevision, () => auth.hasCapability("report.read")],
+  async ([, canReadReports]) => {
+    if (!canReadReports) {
+      reportNotificationUnread.value = 0;
+      return;
+    }
+    try {
+      reportNotificationUnread.value = (await listReportNotifications()).unread_count;
+    } catch {
+      reportNotificationUnread.value = 0;
+    }
+  },
+  { immediate: true },
+);
 
 function isNavigationActive(item: PrimaryNavigationItem): boolean {
   return isPrimaryNavigationActive(item, route.path);
@@ -395,9 +417,16 @@ async function signOut(): Promise<void> {
       </div>
       <header class="app-topbar">
         <div class="topbar-actions">
-          <button class="notification-button" type="button" title="通知" aria-label="通知">
+          <button
+            v-if="auth.hasCapability('report.read')"
+            class="notification-button"
+            type="button"
+            title="报告通知"
+            aria-label="报告通知"
+            @click="openReportNotifications"
+          >
             <Bell :size="17" />
-            <i aria-hidden="true" />
+            <i v-if="reportNotificationUnread" aria-hidden="true">{{ reportNotificationUnread }}</i>
           </button>
           <button class="topbar-profile" type="button" title="个人中心" @click="openProfile">
             <span>{{ avatarLetter }}</span>

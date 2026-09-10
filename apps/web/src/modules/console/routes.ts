@@ -16,6 +16,9 @@ const REAL_PAGES: Record<string, () => Promise<RouteComponent>> = {
     import("@/modules/console/pages/AuthorizationOperationsPage.vue"),
   "/admin/policies": () => import("@/modules/console/pages/PoliciesPage.vue"),
   "/admin/exports": () => import("@/modules/console/pages/ExportsPage.vue"),
+  "/admin/report-schedules": () => import("@/modules/console/pages/ReportSchedulesPage.vue"),
+  "/admin/report-notifications": () =>
+    import("@/modules/console/pages/ReportNotificationsPage.vue"),
   "/admin/dictionaries": () => import("@/modules/console/pages/DataDictionaryPage.vue"),
   "/admin/model-config": () => import("@/modules/console/pages/ModelConfigPage.vue"),
 };

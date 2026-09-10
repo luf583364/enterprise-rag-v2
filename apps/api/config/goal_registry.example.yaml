@@ -1,7 +1,7 @@
 # QR-07 语义目标注册表。只描述“用户要达成什么”，不描述如何执行。
 # 禁止写入工具名、SQL、物理表、客户名、连接器、模型或检索参数。
 schema_version: goal-registry.v1
-registry_version: 2026-09-01.1
+registry_version: 2026-09-08.1
 
 goals:
   # 当前知识问答必须由受治理文档支撑。
@@ -65,4 +65,4 @@ goals:
     domain: business
     allowed_evidence_kinds: []
     required_evidence_kinds: []
-    blocking_slot_types: []
+    blocking_slot_types: [report_scope]

@@ -21,7 +21,9 @@ from app.api.auth import (
 from app.application.container import Container, get_container
 from app.application.effective_capability_service import AuthorizationContext
 from app.application.legacy_authorization_policy_adapter import LEGACY_AUTHORIZATION_POLICY
+from app.application.query_log_stream import answer_view_text
 from app.core.flags import require_flag
+from app.domain.context.session_store import SessionNotFound
 from app.domain.observability.badcase import BadCaseNotPending, BadCaseRecord, IsolationBlocked
 from app.domain.observability.badcase_review_link import BADCASE_REVIEW_METADATA_KEY
 from app.domain.observability.models import (
@@ -81,15 +83,28 @@ class BadCaseReviewRequest(BaseModel):
 def list_queries(
     limit: int = Query(default=100, ge=1, le=1000),
     since: str | None = None,
+    actor_id: str | None = None,
     actor: AuthorizationContext = Depends(require_audit_read),
     container: Container = Depends(get_container),
 ) -> list[dict[str, Any]]:
     sink = container.observability_sink
     if not hasattr(sink, "read_queries"):
         return []
-    records = list(sink.read_queries(limit=limit, since=since))
+    options = {"limit": limit, "since": since}
+    if actor_id is not None:
+        options["actor_id"] = actor_id
+    records = list(sink.read_queries(**options))
     records.sort(key=lambda record: record.ts, reverse=True)
     return [_query_payload(record, actor=actor) for record in records]
+
+
+@router.get("/query-actors")
+def query_actors(
+    _actor: AuthorizationContext = Depends(require_audit_read),
+    container: Container = Depends(get_container),
+) -> list[dict[str, str | None]]:
+    reader = getattr(container.observability_sink, "read_query_actors", None)
+    return list(reader()) if reader is not None else []
 
 
 @router.get("/audit")
@@ -137,12 +152,24 @@ def query_detail(
     container: Container = Depends(get_container),
 ) -> dict[str, Any]:
     """P2-1: full trace detail for one request — the QueryLogRecord plus any
-    audit rows sharing the request_id. 404 when the id is not in the sink
-    window. (Span-level events stay out of scope until the sink records them;
+    audit rows sharing the request_id. 404 when the id is absent from the sink.
+    Persisted conversations require exact actor/session/request binding.
+    (Span-level events stay out of scope until the sink records them;
     do not fabricate spans from aggregates — the frontend already derives its
     display timeline client-side.)"""
-    queries = _read_queries(container, limit=1000)
-    query = next((record for record in queries if record.request_id == request_id), None)
+    reader = getattr(container.observability_sink, "read_query", None)
+    query = (
+        reader(request_id=request_id)
+        if reader is not None
+        else next(
+            (
+                record
+                for record in _read_queries(container, limit=1000)
+                if record.request_id == request_id
+            ),
+            None,
+        )
+    )
     if query is None:
         raise HTTPException(status_code=404, detail=f"unknown request_id: {request_id}")
     audit = [
@@ -151,6 +178,7 @@ def query_detail(
     return {
         "query": _query_payload(query, actor=actor),
         "audit": [record.model_dump(mode="json") for record in audit],
+        "conversation": _query_conversation(query, actor=actor, container=container),
     }
 
 
@@ -369,6 +397,54 @@ def _read_audit(container: Container, *, limit: int) -> list[AuditRecord]:
     if reader is None:
         return []
     return list(reader(limit=limit))
+
+
+def _query_conversation(
+    record: QueryLogRecord,
+    *,
+    actor: AuthorizationContext,
+    container: Container,
+) -> dict[str, str] | None:
+    """Resolve the exact persisted turn without weakening the owned-session port."""
+    if not LEGACY_AUTHORIZATION_POLICY.can_read_restricted_observability(actor):
+        return None
+    store = getattr(container, "session_message_store", None)
+    if store is None or not record.actor_id or not record.session_id:
+        return None
+    try:
+        messages = store.list_messages(
+            session_id=record.session_id,
+            actor_id=record.actor_id,
+            limit=1000,
+        )
+    except SessionNotFound:
+        return None
+    scoped = [
+        message
+        for message in messages
+        if message.session_id == record.session_id and message.actor_id == record.actor_id
+    ]
+    answers = [
+        message
+        for message in scoped
+        if message.role == "assistant" and message.request_id == record.request_id
+    ]
+    if len(answers) != 1 or answers[0].ordinal is None:
+        return None
+    answer = answers[0]
+    questions = [
+        message
+        for message in scoped
+        if message.role == "user" and message.ordinal == answer.ordinal - 1
+    ]
+    if len(questions) != 1:
+        return None
+    answer_text = answer.content
+    if not answer_text.strip():
+        view = (answer.structured_result or {}).get("answer_view_model")
+        if isinstance(view, dict):
+            answer_text = answer_view_text(view)
+    return {"question": questions[0].content, "answer": answer_text}
 
 
 def _query_payload(

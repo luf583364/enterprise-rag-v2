@@ -26,7 +26,6 @@ def build_v1_compatible_defaults(v1_root: Path = DEFAULT_V1_ROOT) -> dict[str, A
     vectorstore = _section(config_dir, "vectorstore.yaml", "vectorstore")
     knowledge_admin = _read_yaml(config_dir / "knowledge_admin.yaml")
     intent = _section(config_dir, "intent.yaml", "intent")
-    router_lora = _read_yaml(config_dir / "router_lora.yaml")
     database = _section(config_dir, "database.yaml", "database")
 
     return {
@@ -38,7 +37,6 @@ def build_v1_compatible_defaults(v1_root: Path = DEFAULT_V1_ROOT) -> dict[str, A
         "vectorstore": _vectorstore_defaults(vectorstore),
         "knowledge_admin": knowledge_admin,
         "intent": intent,
-        "router_lora": _lower_keys(router_lora),
         "databases": _database_slot_defaults(database),
     }
 
@@ -238,10 +236,6 @@ def _supported_extensions(value: Any) -> list[str]:
         return SUPPORTED_UPLOAD_EXTENSIONS
     allowed = {str(item).lower() for item in value}
     return [item for item in SUPPORTED_UPLOAD_EXTENSIONS if item in allowed]
-
-
-def _lower_keys(value: dict[str, Any]) -> dict[str, Any]:
-    return {str(key).lower(): item for key, item in value.items()}
 
 
 def _sanitize(value: Any, key: str = "") -> Any:

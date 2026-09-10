@@ -6,6 +6,7 @@ hand-rolled non-stream path to drift out of sync (risk F5)."""
 from __future__ import annotations
 
 import uuid
+import logging
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request, status
 from pydantic import BaseModel, ValidationError
@@ -25,6 +26,11 @@ from app.application.business_service import (
     BusinessService,
 )
 from app.application.chat_attachment_service import attach_context_to_message
+from app.application.attachment_analysis_reuse import (
+    attachment_reuse_key,
+    replay_attachment_message,
+    reusable_attachment_view,
+)
 from app.application.chat_service import (
     RETRIEVAL_PROGRESS_TEXT,
     chat_response_from_stream,
@@ -32,6 +38,7 @@ from app.application.chat_service import (
 )
 from app.application.container import Container, get_container
 from app.application.delivery_view_stream_v1 import DeliveryViewCollectorV1
+from app.application.query_log_stream import QueryLogStream
 from app.application.legacy_chat_ingress_adapter import LegacyChatAdapterUnsupported
 from app.application.query_envelope_service import (
     QueryEnvelopeAuthenticationRequired,
@@ -59,6 +66,7 @@ from app.domain.identity.models import IdentityPrincipal
 from app.domain.authorization.capabilities import BUSINESS_ANALYTICS_CAPABILITY
 from app.domain.observability.replay import ReplayProjectionPolicy
 from app.domain.observability.sink import NullSink
+from app.domain.observability.models import AuditRecord
 from app.domain.observability.span import new_span_id
 from app.domain.query_routing.scope_registry_provider import ScopeRegistryContext
 from app.domain.context.session_store import (
@@ -200,8 +208,80 @@ async def chat(
         principal,
         sessions=owned_sessions,
     )
+    reuse_key = None
     try:
+        if (
+            settings.flags.attachment_analysis_reuse_v1
+            and settings.flags.attachment_document_template_v1
+            and attachment_full_text_requested
+            and query_envelope is not None
+            and memory is not None
+            and memory.mode == "primary"
+            and owned_sessions is not None
+            and request.delivery_preference != "report"
+            and not request.resource_ids
+            and not request.kb_id
+        ):
+            state = owned_sessions.turn_state(request.session_id)
+            reuse_key = attachment_reuse_key(query_envelope, container.chat_attachment_store)
+            retry_cached = (
+                owned_sessions.find_attachment_analysis(
+                    request.session_id,
+                    reuse_key,
+                    correlation_id=str(request.client_correlation_id),
+                )
+                if request.client_correlation_id and not state.active
+                else None
+            )
+            if (
+                not state.active
+                and retry_cached is None
+                and request.expected_session_revision != state.session_revision
+            ):
+                raise SessionRevisionConflict(
+                    expected_revision=request.expected_session_revision or 0,
+                    current_revision=state.session_revision,
+                )
+            cached = retry_cached or (
+                None
+                if request.attachment_analysis_refresh or state.active
+                else owned_sessions.find_attachment_analysis(request.session_id, reuse_key)
+            )
+            if (
+                cached is not None
+                and reusable_attachment_view(
+                    (cached.structured_result or {}).get("answer_view_model"),
+                    request.attachment_refs,
+                )
+                is not None
+            ):
+                logging.getLogger(__name__).info(
+                    "attachment analysis reused request_id=%s original_request_id=%s actor_id=%s reuse_key=%s",
+                    request_id_override,
+                    cached.request_id,
+                    principal.user_id,
+                    reuse_key,
+                )
+                container.observability_sink.record_audit(
+                    AuditRecord(
+                        request_id=request_id_override,
+                        db_slot="attachment_analysis_reuse",
+                        query_id=cached.request_id,
+                        query_type="attachment_document_reuse",
+                        source_version=reuse_key,
+                        release_id=container.release_id,
+                        outcome="ok",
+                        reason="AUTHORIZED_COMPLETED_ATTACHMENT_RESULT_REUSED",
+                        latency_ms=0,
+                    )
+                )
+                replay_events = replay_attachment_message(cached)
+                if _should_stream_response(request.stream, settings):
+                    return chat_event_stream(replay_events)
+                return await chat_response_from_stream(replay_events)
         prepared = memory.prepare(request) if memory is not None else None
+    except ChatAttachmentNotFound as exc:
+        raise HTTPException(status_code=404, detail="attachment not found") from exc
     except SessionNotFound as exc:
         raise HTTPException(status_code=404, detail="session not found") from exc
     except SessionRevisionConflict as exc:
@@ -265,8 +345,16 @@ async def chat(
         else None
     )
 
+    query_log = QueryLogStream(
+        container.observability_sink,
+        request=request,
+        principal=principal,
+        release_id=container.release_id,
+        request_id=request_id_override,
+    )
+
     def consume_delivery_view(view_model):
-        return _consume_delivery_view(
+        delivered_view = _consume_delivery_view(
             view_model,
             delivery_view=delivery_view,
             settings=settings,
@@ -274,12 +362,15 @@ async def chat(
             role=role,
             container=container,
         )
+        if isinstance(delivered_view, BaseModel):
+            query_log.accept_view(delivered_view)
+        return delivered_view
 
     events = run_chat_stream(
         effective_request,
         answer_service=container.answer_service,
         db_service=container.db_service,
-        observability_sink=container.observability_sink,
+        observability_sink=query_log,
         role=role,
         generator=container.generator,
         question_decomposer=getattr(container, "question_decomposer", None),
@@ -317,6 +408,7 @@ async def chat(
             "legacy_execution_intent_adapter",
             None,
         ),
+        goal_execution_resolver=getattr(container, "goal_execution_resolver", None),
         document_rag_primary_runtime=getattr(
             container,
             "document_rag_primary_runtime",
@@ -361,7 +453,9 @@ async def chat(
             events,
             prepared,
             retrieval_progress_text=RETRIEVAL_PROGRESS_TEXT,
+            attachment_reuse_key=reuse_key,
         )
+    events = query_log.wrap_stream(events, progress_text=RETRIEVAL_PROGRESS_TEXT)
     if _should_stream_response(request.stream, settings):
         return chat_event_stream(events)
     return await chat_response_from_stream(events)

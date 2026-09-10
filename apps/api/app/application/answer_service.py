@@ -46,6 +46,10 @@ from app.domain.retrieval.identifiers import (
 )
 from app.domain.retrieval.evidence import EvidenceItem, EvidencePack
 from app.domain.retrieval.errors import RetrievalOperationalError
+from app.domain.retrieval.snapshot_validation import (
+    SnapshotEvidenceMismatch as SnapshotEvidenceMismatch,
+    require_pack_matches_snapshot as _require_pack_matches_snapshot,
+)
 from app.domain.tokens.budget import (
     GenerationBudget,
     build_generation_budget,
@@ -85,10 +89,6 @@ class AuthorizedResourceRetrievalError(RuntimeError):
     @property
     def failed_resource_count(self) -> int:
         return len(self.failed_resource_ids)
-
-
-class SnapshotEvidenceMismatch(RuntimeError):
-    """Internal stable failure type for a result outside its pinned ref."""
 
 
 TargetRetrievalStatus = Literal["SUCCESS", "NO_HIT", "OPERATIONAL_FAILURE"]
@@ -771,30 +771,6 @@ def _snapshot_ref_for_kb(
             failure_types=("SnapshotScopeViolation",),
         )
     return matches[0]
-
-
-def _require_pack_matches_snapshot(
-    pack: EvidencePack,
-    snapshot_ref: KnowledgeBaseSnapshotRef,
-) -> None:
-    if pack.index_version != snapshot_ref.document_index_version_id:
-        raise SnapshotEvidenceMismatch
-    for item in pack.items:
-        lineage = item.knowledge_base_lineage
-        if (
-            lineage is None
-            or item.kb_id != snapshot_ref.kb_id
-            or item.index_version != snapshot_ref.document_index_version_id
-            or lineage.kb_id != snapshot_ref.kb_id
-            or lineage.kb_release_id != snapshot_ref.release_id
-            or lineage.content_version_id != snapshot_ref.content_version_id
-            or lineage.document_index_version_id != snapshot_ref.document_index_version_id
-            or (
-                lineage.source_kind == "table_fact"
-                and lineage.table_fact_index_version_id != snapshot_ref.table_fact_index_version_id
-            )
-        ):
-            raise SnapshotEvidenceMismatch
 
 
 def merge_evidence_packs(

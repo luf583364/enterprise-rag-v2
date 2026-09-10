@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import type { AnswerViewModelV2 } from "@shared/answer-view-model";
 import type { RouteTerminalStage } from "@/types/events";
 import { SseContractError, SseParser } from "./sseParser";
 
@@ -266,6 +267,142 @@ describe("SseParser", () => {
     ).toThrow("Invalid exact AnswerViewModelV2 value");
   });
 
+  it("accepts V2 report artifact/actions blocks and validates its inline KPI summary", () => {
+    const reportHash = "d".repeat(64);
+    const view = answerViewV2("45508950");
+    view.blocks.push(
+      {
+        block_id: "report-artifact",
+        kind: "artifact",
+        order: 2,
+        binding: {
+          claim_ids: [],
+          data_view_ids: [],
+          comparison_matrix_ids: [],
+          calculation_ids: [],
+          limitation_ids: [],
+          evidence_ids: [],
+        },
+        citation_ids: [],
+        visibility: "primary",
+        artifact_id: "report-sales-day",
+        artifact_kind: "report",
+        title: "销售日报",
+        status: "ready",
+        open_mode: "drawer",
+      },
+      {
+        block_id: "report-actions",
+        kind: "actions",
+        order: 3,
+        binding: {
+          claim_ids: [],
+          data_view_ids: [],
+          comparison_matrix_ids: [],
+          calculation_ids: [],
+          limitation_ids: [],
+          evidence_ids: [],
+        },
+        citation_ids: [],
+        visibility: "primary",
+        actions: [
+          {
+            action_id: "open-report",
+            action_type: "open_artifact",
+            label: "打开报表",
+            enabled: true,
+            target_artifact_id: "report-sales-day",
+          },
+        ],
+      },
+    );
+    view.artifacts = [
+      {
+        artifact_id: "report-sales-day",
+        kind: "report",
+        version: "report-snapshot.v4",
+        title: "销售日报",
+        status: "ready",
+        snapshot_ref: {
+          artifact_id: "report-sales-day",
+          revision: 1,
+          artifact_hash: reportHash,
+        },
+        available_formats: ["html"],
+        created_at: "2026-09-08T09:00:00+08:00",
+      },
+    ];
+    view.report_summary = {
+      schema_version: "report-inline-summary.v1",
+      snapshot_ref: {
+        schema_version: "versioned-artifact-ref.v1",
+        artifact_id: "report-sales-day",
+        artifact_schema_version: "report-snapshot.v4",
+        revision: 1,
+        artifact_hash: reportHash,
+      },
+      report_family: "sales_standard_v1",
+      period_label: "2025-11-25 销售日报",
+      quality: "complete",
+      kpis: [
+        {
+          metric_id: "sales_order_count",
+          label: "销售订单数",
+          raw_decimal_string: "76",
+          display_value: "76",
+          unit: "count",
+          status: "ready",
+        },
+        {
+          metric_id: "sales_amount_total",
+          label: "销售总额",
+          raw_decimal_string: "45508950",
+          display_value: "45,508,950.00",
+          unit: "CNY",
+          status: "ready",
+        },
+        {
+          metric_id: "sales_actual_payable_total",
+          label: "实际应付总额",
+          raw_decimal_string: "45508950",
+          display_value: "45,508,950.00",
+          unit: "CNY",
+          status: "ready",
+        },
+      ],
+      limitations: [],
+    };
+    const parser = new SseParser();
+
+    const events = parser.feed(
+      'event: start\ndata: {"type":"start","request_id":"r1","session_id":"s1","timestamp":"t"}\n\n' +
+        `event: answer_view\ndata: ${JSON.stringify({ type: "answer_view", view_model: view })}\n\n`,
+    );
+
+    const event = events[1];
+    expect(event.type).toBe("answer_view");
+    if (
+      event.type !== "answer_view" ||
+      event.view_model.schema_version !== "answer-view-model.v2"
+    ) {
+      throw new Error("expected AnswerViewModelV2");
+    }
+    expect(event.view_model.report_summary?.kpis.map((item) => item.metric_id)).toEqual([
+      "sales_order_count",
+      "sales_amount_total",
+      "sales_actual_payable_total",
+    ]);
+
+    const mismatched = new SseParser();
+    view.report_summary.snapshot_ref.artifact_hash = "e".repeat(64);
+    expect(() =>
+      mismatched.feed(
+        'event: start\ndata: {"type":"start","request_id":"r1","session_id":"s1","timestamp":"t"}\n\n' +
+          `event: answer_view\ndata: ${JSON.stringify({ type: "answer_view", view_model: view })}\n\n`,
+      ),
+    ).toThrow("Invalid inline report summary");
+  });
+
   it("rejects answer_view after error", () => {
     const parser = new SseParser();
     parser.feed('event: error\ndata: {"type":"error","code":"x","message":"failed"}\n\n');
@@ -424,7 +561,7 @@ describe("SseParser", () => {
   });
 });
 
-function answerViewV2(value: string | number) {
+function answerViewV2(value: string | number): AnswerViewModelV2 {
   return {
     schema_version: "answer-view-model.v2",
     view_model_id: "answer-view-1",

@@ -74,7 +74,9 @@ class _SkillSelectionCandidatePayloadV1(ContractModel):
     authorized_skill_snapshot_id: ContractId
     authorized_skill_snapshot_hash: str = Field(pattern=_SHA256_PATTERN)
     disposition: Literal["selected", "clarify", "no_match"]
-    goal_skill_selections: tuple[GoalSkillSelectionV1, ...] = Field(default_factory=tuple, max_length=32)
+    goal_skill_selections: tuple[GoalSkillSelectionV1, ...] = Field(
+        default_factory=tuple, max_length=32
+    )
     unresolved_input_names: tuple[ContractId, ...] = Field(default_factory=tuple, max_length=32)
     confidence: float | None = Field(default=None, ge=0, le=1)
 

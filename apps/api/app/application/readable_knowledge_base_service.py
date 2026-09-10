@@ -88,9 +88,8 @@ class ReadableKnowledgeBaseService:
     ) -> ReadableKnowledgeBaseCatalog:
         self._require_reader(actor)
         evaluated_at = self._clock()
-        platform_manager_catalog = (
-            self._platform_manager_all_published
-            and actor.has_capability(PLATFORM_MANAGEMENT_CAPABILITY)
+        platform_manager_catalog = self._platform_manager_all_published and actor.has_capability(
+            PLATFORM_MANAGEMENT_CAPABILITY
         )
         if platform_manager_catalog:
             try:

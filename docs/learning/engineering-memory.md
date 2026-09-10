@@ -2680,3 +2680,33 @@
 ### 可复用结论
 
 - **以可信边界状态机而非 UI 症状验收五层能力。** 取消、拒绝、partial、服务不可用与成功必须保留不同终态；若某一步没有对应证据，就只能报告该边界未验证，不能把上游或下游的成功外推为整体成功。
+
+## 2026-09-08｜统一受治理报表只能沿唯一五层主链演进
+
+### 解决的问题
+
+- 旧固定月报链路与通用 `/api/reports/generate` 不是同一运行时权威；若直接放宽 `ReportSnapshotV3` 的月度语义或另建 Report Executor，会产生静默合同变更和第二条跨层执行链。
+
+### 核心设计
+
+- Owner 已接受的统一报表 ADR 将按需标准/临时报表挂接为 `delivery.report_request` Goal 的 `ReportRequestPlanV1` sidecar：Query Routing 固定请求与范围，既有 PlanExecutor 执行数据能力，Evidence/Analysis 闭合事实与引用，Delivery 冻结 Snapshot 并复用同一 RenderModel 导出。
+- `ReportSnapshotV4` 为 V3 的增量 schema；V3 的月度 literal、哈希和历史授权模型不被放宽或伪迁移。周期计划是控制面触发器，不能读取会话记忆、伪造 actor/ScopeGrant 或自行执行数据/分析/渲染。
+
+### 验证与边界
+
+- `docs/reports/governed-report-analysis-reviewed/acceptance.md` 记录 59 项定向测试、Ruff、差异检查和 Skill 打包校验通过；ADR 接受不等于运行时接线、迁移、生产切流或动态规划已完成。
+
+### 可复用结论
+
+- **新交付形态应复用既有五层权威链，以增量合同表达新语义。** 控制面只能提交受服务端授权的请求；它不能成为第二个执行、证据、分析或交付引擎。
+
+## 2026-09-09｜报表迁移和技术门禁不等于生产放量
+
+### 核心方法
+
+- 受治理报表的迁移验收采用“备份 → 副本演练 → 原库 hash/计数复核 → 实际升级 → quick_check/schema guard”的顺序；通过后仍把服务重启、真实角色映射和目标用户放量保留为独立 Owner gate。
+- `ReportSnapshotV4` 仅增量承接已验证的 Analysis/Citation 闭包；周期 worker 仅承担时钟、租约、就绪和受控请求提交，不能越界执行 SQL、Evidence、Analysis 或 Delivery。
+
+### 可复用结论
+
+- **技术门禁证明代码与本地数据状态可复现，生产放量证明真实权限和运行边界被批准。** 两类证据不可互相替代；长运行 smoke 也必须明确真实组件与 fixture 的边界。

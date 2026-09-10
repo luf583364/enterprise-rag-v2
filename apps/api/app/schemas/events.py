@@ -18,6 +18,13 @@ after error, citations not interleaved into answer_delta.
 When `FF_V2_DELIVERY_VIEW_SSE_V1` is enabled, one authoritative `answer_view`
 may follow the compatible text/table/citation events and must precede `done`.
 It is idempotent by `content_hash`; a conflicting second view fails closed.
+AnswerViewModelV2 may carry one ReportSnapshotV4-bound inline KPI summary.
+
+When `FF_V2_EXECUTION_PROGRESS_SSE_V1` is enabled and the request explicitly
+negotiates `execution-task-progress.v2`, governed native primaries may emit
+`task_progress` snapshots after start and before error/done, including before
+context/route. Unnegotiated requests keep their existing event order. See
+docs/api/execution_task_progress_v2.md; snapshots never replace answer delivery.
 """
 
 from __future__ import annotations
@@ -31,6 +38,7 @@ from pydantic import BaseModel, Field, model_validator
 
 from app.domain.agent_run.answer_view_model import AnswerViewModelV1
 from app.domain.agent_run.answer_view_model_v2 import AnswerViewModelV2
+from app.domain.agent_run.task_progress_v2 import ExecutionTaskProgressV2
 
 AnswerViewModel: TypeAlias = Annotated[
     AnswerViewModelV1 | AnswerViewModelV2,
@@ -47,6 +55,7 @@ class EventType(str, Enum):
     table = "table"
     citations = "citations"
     answer_view = "answer_view"
+    task_progress = "task_progress"
     warning = "warning"
     error = "error"
     done = "done"
@@ -215,6 +224,13 @@ class AnswerViewEvent(BaseModel):
 
     type: Literal[EventType.answer_view] = EventType.answer_view
     view_model: AnswerViewModel
+
+
+class TaskProgressEvent(BaseModel):
+    """Opt-in V2 execution facts, after start and before done/error."""
+
+    type: Literal[EventType.task_progress] = EventType.task_progress
+    progress: ExecutionTaskProgressV2
 
 
 class WarningEvent(BaseModel):

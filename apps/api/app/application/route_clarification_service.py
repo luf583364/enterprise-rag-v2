@@ -26,6 +26,11 @@ _TIME_SIGNAL = re.compile(
     r"(?:20\d{2}|19\d{2})\s*年|\d{4}[-/.]\d{1,2}|(?:本|上|下)?(?:年|季|季度|月|周)|至今|最近"
 )
 _COMPARISON_SIGNAL = re.compile(r"同比|环比|对比|比较|相比|较上|基准")
+_REPORT_SCOPE_SIGNAL = re.compile(
+    r"(?:销售|sales).*(?:日报|周报|月报|daily\s*report|weekly\s*report|monthly\s*report)"
+    r"|(?:日报|周报|月报|daily\s*report|weekly\s*report|monthly\s*report).*(?:销售|sales)",
+    re.IGNORECASE,
+)
 
 _CLARIFICATION_PRIORITY = (
     "objective",
@@ -307,6 +312,8 @@ def _is_clarification_response(
     if current in {"timezone", "time_scope", "time_range"} and _TIME_SIGNAL.search(query):
         return True
     if current == "comparison_basis" and _COMPARISON_SIGNAL.search(query):
+        return True
+    if current == "report_scope" and _REPORT_SCOPE_SIGNAL.search(query):
         return True
     if current in {"business_identifier", "order_identifier"}:
         slots = extract_slots(query)

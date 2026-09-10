@@ -408,3 +408,19 @@
 - 验证：P3 合同/相邻层、完整后端和评测 Gate 通过；scope/stale-plan 负例仍零 Tool 调用。
 - 下次优先检查：新增跨层主路径先运行一次真实唯一执行器；逐项核对 handoff 的版本、拥有层、实际字段和 canonical hash API，不能以“对象不可变”推断字段存在。
 - 关联：`fixed_e0_primary_runtime.py` / `test_fixed_e0_primary_contract.py` / `docs/reports/skill-runtime/p3-prerequisite-gate-2026-09-02.md`
+## 2026-09-08｜系统 Python 通过不等于桌面启动 venv 就绪
+
+- 现象：桌面启动器的 API 进程 `/healthz=200`，但容器装配新宏观运行时时抛出 `ModuleNotFoundError: langgraph`，`/readyz=503` 且启动超时。
+- 根因：初轮测试使用系统 Python；真实启动脚本使用 `apps/api/.venv/Scripts/python.exe`，该 venv 未安装 LangGraph 及相邻运行依赖。
+- 修复：在启动脚本实际使用的 venv 安装锁定依赖并执行 `pip check`；不以系统环境的包或测试结果替代运行环境验证。
+- 验证：同一 venv 的健康、宏观运行时、进度和真实容器选择共 20 项定向测试通过；`/readyz=200`、`/login=200`、启动事件为 `READY/success`。
+- 下次优先检查：先读取启动脚本的解释器，再依次检查 venv 包、容器装配、readiness 与启动器日志；`healthz=200` 不能代替这些检查。
+- 关联：`docs/reports/2026-09-08-task-6-execution-baseline.md`。
+
+## 2026-09-09｜报表 SQLite 迁移须在原库升级前演练并保全回滚证据
+
+- 现象：报告状态库需连续升级到新的唯一 Alembic head；直接对默认库升级会同时承担迁移错误与既有数据变化的风险。
+- 处理：先用 SQLite backup API 建一致性备份，在副本执行 upgrade head；复核原库与备份的既有表 hash/计数后才升级原库，并检查 `PRAGMA quick_check`、`alembic current` 与启动 schema guard。
+- 验证：本地 `data/app.db` 从 `20260908_0037` 升级至 `20260909_0042`；58 张既有表不变、仅新增 9 张报表表，`quick_check=ok`。
+- 边界：迁移通过不能写成 API 已重启、worker 已启动、真实账号已授权或正式流量已启用；这些是单独的 Owner rollout 门禁。
+- 关联：`docs/reports/2026-09-09-governed-reporting-local-migration.md`。

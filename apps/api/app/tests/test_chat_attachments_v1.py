@@ -310,7 +310,9 @@ def test_retrieval_index_rejects_corruption_and_stale_bindings(
         index=index,
     )
     if corrupt:
-        (root / record.attachment_ref / "retrieval_index.json").write_text("{broken", encoding="utf-8")
+        (root / record.attachment_ref / "retrieval_index.json").write_text(
+            "{broken", encoding="utf-8"
+        )
         expected_fingerprint = fingerprint
     else:
         expected_fingerprint = fingerprint.model_copy(update={"model_version": "v2"})

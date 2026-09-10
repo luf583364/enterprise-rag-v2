@@ -9,6 +9,7 @@ from app.domain.agent_run.execution_result import ScopeGrantRef
 from app.domain.agent_run.governed_parameter_bindings import (
     GOVERNED_PARAMETER_BINDINGS_V1_SCHEMA_VERSION,
     GovernedDateParameterV1,
+    GovernedDateTimeParameterV1,
     GovernedParameterBindingsV1,
     GovernedParameterSchemaArtifactV1,
     GovernedParameterSchemaRefV1,
@@ -133,6 +134,38 @@ def test_missing_or_extra_parameters_fail_closed(
 def test_date_parameter_rejects_float_numeric_and_datetime(value: object) -> None:
     with pytest.raises(ValidationError, match="calendar date"):
         GovernedDateParameterV1(parameter_name="period_start", value=value)
+
+
+def test_datetime_parameter_requires_an_exact_aware_instant_and_matching_schema() -> None:
+    start = datetime(2025, 12, 15, 0, 0, tzinfo=UTC)
+    end = datetime(2025, 12, 15, 12, 30, tzinfo=UTC)
+    binding = _binding(
+        parameter_schemas=(
+            GovernedParameterSchemaArtifactV1.create(
+                query_id="analytics.sales_order.monthly_summary.v1",
+                query_version="v1",
+                parameter_name="period_start",
+                value_type="datetime",
+            ),
+            GovernedParameterSchemaArtifactV1.create(
+                query_id="analytics.sales_order.monthly_summary.v1",
+                query_version="v1",
+                parameter_name="period_end_exclusive",
+                value_type="datetime",
+            ),
+        ),
+        parameters=(
+            GovernedDateTimeParameterV1(parameter_name="period_start", value=start),
+            GovernedDateTimeParameterV1(parameter_name="period_end_exclusive", value=end),
+        ),
+    )
+
+    assert binding.parameters[1].value == start
+    with pytest.raises(ValidationError, match="timezone-aware"):
+        GovernedDateTimeParameterV1(
+            parameter_name="period_start",
+            value=datetime(2025, 12, 15),
+        )
 
 
 @pytest.mark.parametrize("field", ("sql", "table", "table_name", "column", "provider"))

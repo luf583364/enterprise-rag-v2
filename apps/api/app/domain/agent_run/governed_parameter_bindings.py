@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 from datetime import date, datetime
-from typing import Annotated, Literal
+from typing import Annotated, Literal, TypeAlias
 
 from pydantic import Field, StringConstraints, field_validator, model_validator
 
@@ -45,7 +45,7 @@ class GovernedParameterSchemaRefV1(ContractModel):
     """Exact schema artifact governing one logical parameter."""
 
     parameter_name: ParameterName
-    value_type: Literal["date"] = "date"
+    value_type: Literal["date", "datetime"] = "date"
     schema_ref: VersionedArtifactRefV1
     required: Literal[True] = True
 
@@ -62,7 +62,7 @@ class _GovernedParameterSchemaPayloadV1(ContractModel):
     query_id: RegistryId
     query_version: NonEmptyStr
     parameter_name: ParameterName
-    value_type: Literal["date"] = "date"
+    value_type: Literal["date", "datetime"] = "date"
     required: Literal[True] = True
 
     @model_validator(mode="after")
@@ -88,6 +88,7 @@ class GovernedParameterSchemaArtifactV1(_GovernedParameterSchemaPayloadV1):
         query_id: str,
         query_version: str,
         parameter_name: str,
+        value_type: Literal["date", "datetime"] = "date",
         revision: int = 1,
     ) -> "GovernedParameterSchemaArtifactV1":
         payload = _GovernedParameterSchemaPayloadV1(
@@ -96,6 +97,7 @@ class GovernedParameterSchemaArtifactV1(_GovernedParameterSchemaPayloadV1):
             query_id=query_id,
             query_version=query_version,
             parameter_name=parameter_name,
+            value_type=value_type,
         )
         return cls(**payload.model_dump(), content_hash=canonical_sha256(payload))
 
@@ -140,6 +142,24 @@ class GovernedDateParameterV1(ContractModel):
         return value
 
 
+class GovernedDateTimeParameterV1(ContractModel):
+    """One exact instant retaining its explicit timezone offset."""
+
+    parameter_name: ParameterName
+    value_type: Literal["datetime"] = "datetime"
+    value: datetime
+
+    @field_validator("value")
+    @classmethod
+    def _datetime_is_timezone_aware(cls, value: datetime) -> datetime:
+        if value.tzinfo is None or value.utcoffset() is None:
+            raise ValueError("governed datetime parameters must be timezone-aware")
+        return value
+
+
+GovernedTemporalParameterV1: TypeAlias = GovernedDateParameterV1 | GovernedDateTimeParameterV1
+
+
 class _GovernedParameterBindingsPayloadV1(ContractModel):
     binding_id: ContractId
     revision: int = Field(default=1, ge=1)
@@ -150,7 +170,7 @@ class _GovernedParameterBindingsPayloadV1(ContractModel):
         min_length=1,
         max_length=32,
     )
-    parameters: tuple[GovernedDateParameterV1, ...] = Field(min_length=1, max_length=32)
+    parameters: tuple[GovernedTemporalParameterV1, ...] = Field(min_length=1, max_length=32)
     analysis_directive_ref: AnalysisDirectiveRefV2
     scope_grant_ref: ScopeGrantRef
     runtime_lineage_ref: RuntimeLineageRefV1
@@ -263,7 +283,9 @@ __all__ = [
     "GOVERNED_PARAMETER_BINDINGS_V1_SCHEMA_VERSION",
     "GOVERNED_PARAMETER_SCHEMA_V1_SCHEMA_VERSION",
     "GovernedDateParameterV1",
+    "GovernedDateTimeParameterV1",
     "GovernedParameterBindingsV1",
     "GovernedParameterSchemaArtifactV1",
     "GovernedParameterSchemaRefV1",
+    "GovernedTemporalParameterV1",
 ]

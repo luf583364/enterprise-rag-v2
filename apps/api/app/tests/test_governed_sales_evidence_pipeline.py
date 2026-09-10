@@ -1,7 +1,8 @@
 from __future__ import annotations
 
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from decimal import Decimal
+from zoneinfo import ZoneInfo
 
 import pytest
 from pydantic import ValidationError
@@ -14,7 +15,9 @@ from app.application.governed_monthly_sales_execution import (
 )
 from app.application.governed_sales_evidence_pipeline import (
     build_governed_sales_evidence_pipeline,
+    build_governed_standard_sales_evidence_pipelines,
 )
+from app.application.governed_analytics_tool_v2 import _map_rows_to_payload
 from app.domain.agent_run.analysis import AnalysisBudget
 from app.domain.agent_run.evidence_v2 import (
     EvidenceCandidateNormalizationRequest,
@@ -49,6 +52,8 @@ from app.domain.agent_run.versioned_refs import RuntimeLineageRefV1
 from app.domain.analytics.metric_registry import SOURCE_CURRENCY_UNCONFIRMED_LIMITATION
 from app.domain.query_routing.hashing import canonical_sha256
 from app.tests.test_governed_monthly_sales_execution import NOW, _compiled, _row
+from app.tests.test_governed_analytics_execution_v2 import _standard_report_compilation
+from app.tests.test_lf_acceptance_query_catalog import NOW as LF_NOW
 
 COORDINATED_AT = NOW + timedelta(minutes=2)
 AMOUNT_METRICS = {
@@ -296,6 +301,309 @@ def _run(
         ),
         coordinated_at=COORDINATED_AT,
     )
+
+
+def _standard_batch(
+    compilation,
+    *,
+    limitation_codes: tuple[str, ...] = (),
+) -> ExecutionResultBatchV2:
+    first = compilation.inputs[0]
+    grant = first.scope_grant
+    request_ref = RequestRef(
+        request_id=grant.request_id,
+        trace_id=grant.trace_id,
+        agent_run_id="agent-run:standard-sales-evidence",
+        actor_id=grant.actor_id,
+        workspace=grant.workspace,
+        query_envelope_hash=first.query_envelope_ref.artifact_hash,
+        context_packet_id="context:standard-sales-evidence",
+        context_packet_revision=1,
+    )
+    plan_ref = PlanRef(
+        route_plan_id=first.route_plan_ref.artifact_id,
+        route_plan_revision=first.route_plan_ref.revision,
+        route_plan_hash=first.route_plan_ref.artifact_hash,
+        execution_plan_id=compilation.plan.execution_id,
+        execution_plan_revision=compilation.plan.revision,
+        execution_plan_hash=canonical_sha256(compilation.plan),
+    )
+    results = []
+    for ordinal, (node, execution_input) in enumerate(
+        zip(compilation.plan.nodes, compilation.inputs, strict=True),
+        start=1,
+    ):
+        window = execution_input.report_window
+        assert window is not None
+        provenance = SourceProvenance(
+            source_kind="analytics_snapshot",
+            source_id=execution_input.query_spec.source_id,
+            source_version=execution_input.data_profile.profile_version,
+            release_id=execution_input.runtime_lineage.release_id,
+            snapshot_id=execution_input.data_profile.profile_id,
+            connector_id="governed-lf-analytics-v2",
+            connector_version="v1",
+            data_profile_id=execution_input.data_profile.profile_id,
+            data_profile_version=execution_input.data_profile.profile_version,
+            retrieved_at=LF_NOW + timedelta(seconds=10),
+        )
+        payload = _map_rows_to_payload(
+            execution_input,
+            rows=((window.start_at.date().replace(day=1), Decimal(ordinal)),),
+            data_view_id=f"view:standard-sales:{ordinal}",
+            source_provenance_hash=provenance.provenance_hash,
+        )
+        results.append(
+            ToolResultEnvelopeV2(
+                tool_call_id=f"call:standard-sales:{ordinal}",
+                idempotency_key=f"batch:standard-sales:{ordinal}:attempt:1",
+                request_ref=request_ref,
+                plan_ref=plan_ref,
+                scope_grant_ref=grant.to_execution_ref(),
+                runtime_lineage_ref=execution_input.runtime_lineage,
+                node_ref=NodeRef(
+                    node_id=node.node_id,
+                    attempt=1,
+                    execution_round=1,
+                    superstep=0,
+                ),
+                capability_ref=CapabilityRef(
+                    capability_id=execution_input.query_spec.capability_id,
+                    capability_version="v2",
+                    adapter_id="governed-lf-analytics",
+                    adapter_version="v2",
+                ),
+                status="ok",
+                requirement_bindings=(
+                    RequirementBinding(
+                        requirement_id=node.requirement_ids[0],
+                        evidence_kind="analytics_observation",
+                        subject_refs=execution_input.analysis_directive.subject_refs,
+                    ),
+                ),
+                policy_proof=PolicyProof(
+                    grant_id=grant.grant_id,
+                    grant_version=grant.grant_version,
+                    grant_hash=grant.grant_hash,
+                    authorized_capability_id=execution_input.query_spec.capability_id,
+                    authorized_source_ids=grant.authorized_source_ids,
+                    authorized_entity_refs=grant.authorized_entity_ids,
+                    decision="allowed",
+                    row_policy_refs=tuple(
+                        item.artifact_id for item in execution_input.query_spec.row_policy_refs
+                    ),
+                    field_policy_refs=tuple(
+                        item.artifact_id for item in execution_input.query_spec.field_policy_refs
+                    ),
+                    output_classification="confidential",
+                    policy_snapshot_version=execution_input.runtime_lineage.policy_snapshot_version,
+                ),
+                provenance=(provenance,),
+                temporal_scope=TemporalScope(
+                    period_start=window.start_at.date(),
+                    period_end=(window.end_at_exclusive - timedelta(microseconds=1)).date(),
+                    timezone=window.timezone,
+                ),
+                freshness=Freshness(
+                    status="known", data_as_of=execution_input.data_profile.data_as_of
+                ),
+                payload_descriptor=describe_inline_payload_v2(payload),
+                payload=payload,
+                limitation_codes=limitation_codes,
+                execution_metrics=ExecutionMetrics(
+                    started_at=LF_NOW + timedelta(seconds=5),
+                    completed_at=LF_NOW + timedelta(seconds=10),
+                    duration_ms=5_000,
+                ),
+            )
+        )
+    sealed = tuple(results)
+    return ExecutionResultBatchV2(
+        batch_id="batch:standard-sales-evidence",
+        idempotency_key="batch:standard-sales-evidence",
+        request_ref=request_ref,
+        plan_ref=plan_ref,
+        scope_grant_ref=grant.to_execution_ref(),
+        runtime_lineage_ref=first.runtime_lineage,
+        execution_round=1,
+        superstep=0,
+        status=derive_batch_status_v2(sealed),
+        results=sealed,
+        dependency_summary=DependencySummary(
+            total_nodes=len(sealed),
+            terminal_nodes=len(sealed),
+            dependency_blocked_nodes=0,
+            max_parallel_nodes=len(sealed),
+        ),
+        budget_usage=BudgetUsage(
+            max_calls=len(sealed),
+            used_calls=len(sealed),
+            max_elapsed_ms=30_000,
+            elapsed_ms=10_000,
+        ),
+        failure_summary=summarize_failures_v2(sealed),
+        content_summary=summarize_content_v2(sealed),
+        started_at=LF_NOW + timedelta(seconds=5),
+        completed_at=LF_NOW + timedelta(seconds=10),
+    )
+
+
+def _standard_result(compilation):
+    batch = _standard_batch(compilation)
+    return build_governed_standard_sales_evidence_pipelines(
+        pipeline_id="pipeline:standard-sales",
+        execution_batch=batch,
+        execution_inputs=compilation.inputs,
+        execution_plan=compilation.plan,
+        analysis_budget=AnalysisBudget(
+            max_claims=64,
+            max_comparison_cells=128,
+            max_output_tokens=4_096,
+            max_duration_ms=5_000,
+        ),
+        coordinated_at=LF_NOW + timedelta(seconds=11),
+    )
+
+
+def test_standard_pipeline_preserves_tool_limitations_in_analysis_input(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    compilation, *_ = _standard_report_compilation(monkeypatch, "month")
+    batch = _standard_batch(
+        compilation,
+        limitation_codes=("POLICY_FILTER_COUNTS_UNAVAILABLE",),
+    )
+
+    result = build_governed_standard_sales_evidence_pipelines(
+        pipeline_id="pipeline:standard-sales:tool-limited",
+        execution_batch=batch,
+        execution_inputs=compilation.inputs,
+        execution_plan=compilation.plan,
+        analysis_budget=AnalysisBudget(
+            max_claims=64,
+            max_comparison_cells=128,
+            max_output_tokens=4_096,
+            max_duration_ms=5_000,
+        ),
+        coordinated_at=LF_NOW + timedelta(seconds=11),
+    )
+
+    assert all(
+        "POLICY_FILTER_COUNTS_UNAVAILABLE" in item.analysis_input.limitations
+        for item in result.metric_results
+    )
+
+
+@pytest.mark.parametrize("granularity", ["day", "week", "month"])
+def test_standard_profiles_preserve_exact_roles_core_kpis_and_citations(
+    monkeypatch: pytest.MonkeyPatch,
+    granularity: str,
+) -> None:
+    compilation, *_ = _standard_report_compilation(monkeypatch, granularity)
+    result = _standard_result(compilation)
+
+    assert len(result.metric_results) == 3
+    assert {
+        item.analysis_input.directive.metric_refs[0].metric_id for item in result.metric_results
+    } == {"sales_order_count", "sales_amount_total", "sales_actual_payable_total"}
+    expected_roles = (
+        {"primary", "previous_period", "trend", "year_over_year"}
+        if granularity == "month"
+        else {"primary", "previous_period", "trend"}
+    )
+    for metric_result in result.metric_results:
+        bundle = metric_result.evidence_bundle
+        assert {
+            item.candidate.content.observation.report_window.window_role for item in bundle.items
+        } == expected_roles
+        assert {item.evidence_id for item in bundle.items} == {
+            item.evidence_id for item in metric_result.citation_catalog.citations
+        }
+        assert all(
+            item.candidate.content.observation.report_window.period_type == granularity
+            for item in bundle.items
+        )
+
+
+def test_missing_optional_month_sections_are_typed_limited(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    compilation, *_ = _standard_report_compilation(
+        monkeypatch,
+        "month",
+        sales_profile_updates={
+            "date_ranges": (
+                {
+                    "time_role_id": "sales_order_period",
+                    "range_start": datetime(2025, 1, 1, tzinfo=ZoneInfo("UTC")),
+                    "range_end": datetime(2025, 12, 31, 16, 42, 29, tzinfo=ZoneInfo("UTC")),
+                    "non_null_row_count": 10,
+                },
+            )
+        },
+    )
+    result = _standard_result(compilation)
+
+    assert tuple(item.section_id for item in result.omitted_sections) == (
+        "trend",
+        "year_over_year",
+    )
+    assert tuple(item.reason_code for item in result.omitted_sections) == (
+        "REPORT_SECTION_TREND_OMITTED_MISSING_EVIDENCE",
+        "REPORT_SECTION_YEAR_OVER_YEAR_OMITTED_MISSING_EVIDENCE",
+    )
+    assert all(item.analysis_input.handoff_mode == "limited" for item in result.metric_results)
+    assert all(
+        set(section.reason_code for section in result.omitted_sections)
+        <= set(item.analysis_input.limitations)
+        for item in result.metric_results
+    )
+
+
+def test_standard_evidence_fails_closed_for_missing_core_kpi_or_source_version(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    compilation, *_ = _standard_report_compilation(monkeypatch, "day")
+    batch = _standard_batch(compilation)
+    with pytest.raises(ValueError, match="complete compiled DAG"):
+        build_governed_standard_sales_evidence_pipelines(
+            pipeline_id="pipeline:missing-core",
+            execution_batch=batch,
+            execution_inputs=compilation.inputs[:-1],
+            execution_plan=compilation.plan,
+            analysis_budget=AnalysisBudget(
+                max_claims=64,
+                max_comparison_cells=128,
+                max_output_tokens=4_096,
+                max_duration_ms=5_000,
+            ),
+            coordinated_at=LF_NOW + timedelta(seconds=11),
+        )
+
+    first = batch.results[0]
+    bad_provenance = first.provenance[0].model_copy(update={"source_version": "wrong.v1"})
+    bad_results = (first.model_copy(update={"provenance": (bad_provenance,)}), *batch.results[1:])
+    bad_batch = batch.model_copy(
+        update={
+            "results": bad_results,
+            "failure_summary": summarize_failures_v2(bad_results),
+            "content_summary": summarize_content_v2(bad_results),
+        }
+    )
+    with pytest.raises(ValueError, match="provenance"):
+        build_governed_standard_sales_evidence_pipelines(
+            pipeline_id="pipeline:source-version-mismatch",
+            execution_batch=bad_batch,
+            execution_inputs=compilation.inputs,
+            execution_plan=compilation.plan,
+            analysis_budget=AnalysisBudget(
+                max_claims=64,
+                max_comparison_cells=128,
+                max_output_tokens=4_096,
+                max_duration_ms=5_000,
+            ),
+            coordinated_at=LF_NOW + timedelta(seconds=11),
+        )
 
 
 def test_pipeline_preserves_six_observations_and_builds_limited_closed_handoff() -> None:

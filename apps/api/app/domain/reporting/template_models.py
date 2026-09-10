@@ -24,12 +24,34 @@ SALES_ANALYSIS_V1 = ReportTemplateDefinition(
     # this version so existing artifacts are never silently reused after the
     # management-report cover, optional verified narrative blocks, and the
     # appendix-only governance presentation.
-    template_version="2.4.0",
-    supported_report_types=("sales_summary", "analysis_result"),
+    template_version="2.6.1",
+    supported_report_types=(
+        "sales_summary",
+        "analysis_result",
+        "sales_standard_v1",
+        "ad_hoc",
+    ),
     page_size="A4",
     orientation="portrait",
     max_kpis=6,
     max_primary_charts=6,
+    section_order=(
+        "executive_summary",
+        "performance",
+        "dimension_analysis",
+        "detail_appendix",
+        "governance_and_lineage",
+    ),
+)
+
+LOGISTICS_OPERATIONS_V1 = ReportTemplateDefinition(
+    template_id="logistics_operations_v1",
+    template_version="1.0.1",
+    supported_report_types=("logistics_standard_v1",),
+    page_size="A4",
+    orientation="portrait",
+    max_kpis=2,
+    max_primary_charts=4,
     section_order=(
         "executive_summary",
         "performance",
@@ -45,7 +67,10 @@ class ReportRenderTemplateRegistry:
 
     def __init__(
         self,
-        templates: tuple[ReportTemplateDefinition, ...] = (SALES_ANALYSIS_V1,),
+        templates: tuple[ReportTemplateDefinition, ...] = (
+            SALES_ANALYSIS_V1,
+            LOGISTICS_OPERATIONS_V1,
+        ),
     ) -> None:
         self._templates = tuple(templates)
 

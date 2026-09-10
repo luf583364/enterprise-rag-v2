@@ -27,6 +27,8 @@ from app.domain.authorization.capabilities import (
     ADMIN_CAPABILITY_KEYS_V1,
     CAPABILITY_BY_KEY,
     CAPABILITY_CATALOG,
+    REPORT_SCHEDULE_MANAGE_CAPABILITY,
+    REPORT_TEMPLATE_MANAGE_CAPABILITY,
     ROLE_CAPABILITY_KEYS,
     capabilities_for_roles,
     is_registered_capability,
@@ -180,7 +182,7 @@ def test_builtin_roles_map_only_to_registered_capabilities() -> None:
     analyst = capabilities_for_roles(("analyst",))
     viewer = capabilities_for_roles(("viewer",))
 
-    assert admin == frozenset(CAPABILITY_BY_KEY)
+    assert admin <= frozenset(CAPABILITY_BY_KEY)
     assert analyst == ROLE_CAPABILITY_KEYS[UserRole.ANALYST]
     assert viewer == ROLE_CAPABILITY_KEYS[UserRole.VIEWER]
     assert "knowledge.query.execute" in analyst
@@ -192,6 +194,14 @@ def test_builtin_roles_map_only_to_registered_capabilities() -> None:
     assert "identity.user.read" not in analyst | viewer
     assert "system.badcase.read" in admin
     assert "system.badcase.read" not in analyst | viewer
+    pending_owner_mapping = {
+        REPORT_SCHEDULE_MANAGE_CAPABILITY,
+        REPORT_TEMPLATE_MANAGE_CAPABILITY,
+    }
+    assert pending_owner_mapping <= frozenset(CAPABILITY_BY_KEY)
+    assert all(
+        not (pending_owner_mapping & role_caps) for role_caps in ROLE_CAPABILITY_KEYS.values()
+    )
     assert capabilities_for_roles(("unknown-role",)) == frozenset()
     assert platform_manager_role_values() == frozenset({"admin"})
 
@@ -199,7 +209,7 @@ def test_builtin_roles_map_only_to_registered_capabilities() -> None:
 def test_admin_capabilities_are_an_explicit_frozen_37_key_snapshot() -> None:
     assert len(ADMIN_CAPABILITY_KEYS_V1) == 37
     assert ROLE_CAPABILITY_KEYS[UserRole.ADMIN] is ADMIN_CAPABILITY_KEYS_V1
-    assert ADMIN_CAPABILITY_KEYS_V1 == frozenset(CAPABILITY_BY_KEY)
+    assert ADMIN_CAPABILITY_KEYS_V1 < frozenset(CAPABILITY_BY_KEY)
     assert all(is_registered_capability(key) for key in ADMIN_CAPABILITY_KEYS_V1)
 
 

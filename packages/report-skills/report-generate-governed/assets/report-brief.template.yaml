@@ -1,0 +1,28 @@
+# 人或 Agent 填写的需求单，不是 API 请求或授权证明。
+skill: report.generate-governed@1.0.0
+purpose: "填写一个决策问题，例如：收入增长为何没有转化为等比例毛利增长？"
+audience: "填写：管理层 / 部门负责人 / 业务人员"
+report_type: analysis_result # 受控类型，显示“经营分析报告”
+period: "填写：与已验证数据一致的起止日期"
+data_as_of: "填写：含时区的数据截至时间，不是任意生成日期"
+locale: zh-CN
+timezone: Asia/Shanghai
+formats: [html, pdf, xlsx]
+page_budget: "论证决定页数，不预设6页；本例5页，超页须明确处理"
+data_mode: "填写：synthetic_demo 或 governed_runtime；后者走现有授权接口"
+content:
+  executive: "引用已有总判断：变化、量化影响和优先关注事项，80–150字"
+  key_findings: "引用最多两条已验证判断，写清比较基准、经营含义与引用"
+  metrics: "引用 3–4 个 KPI，带单位、口径、比较状态"
+  trend: "引用服务于主问题的同口径比较；不同规模用已验证指数，不在排版层计算"
+  dimension_one: "引用能解释变化的已有贡献分解，如产品毛利增减，不是只列排名"
+  dimension_two: "只有能补充回答主问题才保留；否则省略，不为凑页加入区域页"
+  limitations: "引用全部重要限制，不能因字数预算删减"
+  citations: "使用 Evidence 引用目录，不创建真实来源编号"
+  recommendations: "仅引用已验证建议；未确认的负责人/期限不填"
+acceptance:
+  - "主标题给出判断，每页服务于主问题，比较和贡献可核对，建议对应发现"
+  - "每一事实和数字可追溯，事实/计算/推断/建议区分"
+  - "HTML/PDF 同源，图表/表格数值、单位、期间一致"
+  - "演示明确标注，真实报告授权和脱敏已由主链校验"
+  - "PDF 实际页数正确，逐页无裁切、重要限制不隐藏"

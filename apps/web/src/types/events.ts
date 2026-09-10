@@ -1,4 +1,5 @@
 // Frontend re-export of the canonical SSE contract.
+// task_progress is opt-in execution-task-progress.v2; it never supplies answer facts.
 // Canonical source: packages/shared-types/src/events.ts (via @shared alias).
 // Do not redefine event shapes here — import them, so the contract stays single-source.
 export type * from "@shared/events";
@@ -10,6 +11,7 @@ export type * from "@shared/chat";
 // RouteEvent.terminal_stage is an optional six-stage terminal projection; missing/null means
 // that the route event has no terminal-stage projection.
 // AnswerViewEvent version-dispatches AnswerViewModelV1/V2 on schema_version;
+// AnswerViewModelV2 may include a ReportSnapshotV4-bound inline KPI summary;
 // legacy answer_delta stays intact and the SSE event name is unchanged.
 // RetrievalEvent.resource_selection is an authorized, payload-free Execution projection.
 // Temporary attachment Citations exist only in nested AnswerViewModelV1.citations;

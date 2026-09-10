@@ -12,6 +12,7 @@ from app.domain.agent_run.analysis_output import (
     VerifiedDataCellV1,
     VerifiedDataRowV1,
     VerifiedDataViewV1,
+    merge_analysis_limitations,
 )
 from app.tests._delivery_contract_fixtures import (
     NOW,
@@ -35,6 +36,48 @@ def test_analysis_output_round_trips_and_self_verifies_hash() -> None:
     tampered["content_hash"] = "0" * 64
     with pytest.raises(ValidationError, match="content hash mismatch"):
         AnalysisOutputEnvelopeV1.model_validate(tampered)
+
+
+def test_analysis_limitations_merge_to_one_stable_validated_contract() -> None:
+    first = AnalysisLimitationV1(
+        limitation_id="limitation:first",
+        code="POLICY_FILTER_COUNTS_UNAVAILABLE",
+        message="Filter counts are unavailable",
+        severity="warning",
+        evidence_ids=("evidence:first",),
+    )
+    second = first.model_copy(
+        update={
+            "limitation_id": "limitation:second",
+            "evidence_ids": ("evidence:second",),
+        }
+    )
+
+    merged = merge_analysis_limitations((first, second))
+
+    assert merged == merge_analysis_limitations((second, first))
+    assert merged[0].limitation_id.startswith("analysis-limitation-merged-")
+    assert merged[0].evidence_ids == ("evidence:first", "evidence:second")
+    assert AnalysisLimitationV1.model_validate(merged[0].model_dump()) == merged[0]
+
+
+def test_analysis_limitation_merge_rejects_reference_union_over_contract_limit() -> None:
+    first = AnalysisLimitationV1(
+        limitation_id="limitation:first",
+        code="POLICY_FILTER_COUNTS_UNAVAILABLE",
+        message="Filter counts are unavailable",
+        severity="warning",
+        evidence_ids=tuple(f"evidence:first:{index}" for index in range(200)),
+    )
+    second = first.model_copy(
+        update={
+            "limitation_id": "limitation:second",
+            "evidence_ids": tuple(f"evidence:second:{index}" for index in range(200)),
+        }
+    )
+
+    with pytest.raises(ValidationError, match="at most 256 items"):
+        merge_analysis_limitations((first, second))
 
 
 def test_data_view_requires_complete_rectangular_rows_and_valid_cell_states() -> None:

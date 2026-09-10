@@ -21,6 +21,7 @@ from app.domain.query_routing.hashing import canonical_sha256
 from app.domain.skill_runtime.fixed_e0_compile import (
     FixedE0SkillCompileRequestV1,
     FixedE0SkillPlanCompilationV1,
+    KnowledgeSkillCompileRequestV2,
 )
 from app.domain.skill_runtime.manifest import SkillManifestV1
 
@@ -71,11 +72,18 @@ class FixedE0SkillPlanCompiler:
     enabled: bool
     clock: Callable[[], datetime] = lambda: datetime.now(UTC)
 
-    def compile(self, request: FixedE0SkillCompileRequestV1) -> FixedE0SkillPlanCompilationV1:
+    def compile(
+        self, request: FixedE0SkillCompileRequestV1 | KnowledgeSkillCompileRequestV2
+    ) -> FixedE0SkillPlanCompilationV1:
         if not self.enabled:
             raise FixedE0SkillCompileError("SKILL_FIXED_E0_COMPILATION_DISABLED")
 
-        resolved_request = FixedE0SkillCompileRequestV1.model_validate(request.model_dump())
+        request_type = (
+            KnowledgeSkillCompileRequestV2
+            if isinstance(request, KnowledgeSkillCompileRequestV2)
+            else FixedE0SkillCompileRequestV1
+        )
+        resolved_request = request_type.model_validate(request.model_dump())
         now = _aware(self.clock())
         release = self.catalog_provider.get_release()
         if resolved_request.catalog_release_ref != release.to_ref():
@@ -128,7 +136,7 @@ class FixedE0SkillPlanCompiler:
     def _validate_request_and_authorization(
         self,
         *,
-        request: FixedE0SkillCompileRequestV1,
+        request: FixedE0SkillCompileRequestV1 | KnowledgeSkillCompileRequestV2,
         manifest: SkillManifestV1,
         template: _FixedE0SkillPlanTemplate,
         now: datetime,
@@ -155,17 +163,20 @@ class FixedE0SkillPlanCompiler:
             raise FixedE0SkillCompileError("SKILL_FUNCTIONAL_PERMISSION_NOT_AUTHORIZED")
         if request.source_binding_id not in grant.authorized_source_ids:
             raise FixedE0SkillCompileError("SKILL_SOURCE_BINDING_NOT_AUTHORIZED")
-        source_capabilities = self.source_capability_reader.capability_ids_for(
-            request.source_binding_id
-        )
-        if source_capabilities is None or not set(manifest.required_source_capability_ids) <= set(
-            source_capabilities
-        ):
-            raise FixedE0SkillCompileError("SKILL_SOURCE_CAPABILITY_NOT_BOUND")
+        sources = (request.source_binding_id,)
+        if isinstance(request, KnowledgeSkillCompileRequestV2):
+            request.knowledge_scope.require_current(now)
+            sources = tuple(source.source_id for source in request.knowledge_scope.sources)
+        for source_id in sources:
+            source_capabilities = self.source_capability_reader.capability_ids_for(source_id)
+            if source_capabilities is None or not set(
+                manifest.required_source_capability_ids
+            ) <= set(source_capabilities):
+                raise FixedE0SkillCompileError("SKILL_SOURCE_CAPABILITY_NOT_BOUND")
 
     @staticmethod
     def _compile_plan(
-        request: FixedE0SkillCompileRequestV1,
+        request: FixedE0SkillCompileRequestV1 | KnowledgeSkillCompileRequestV2,
         manifest: SkillManifestV1,
         template: _FixedE0SkillPlanTemplate,
     ) -> ExecutionPlan:
@@ -178,32 +189,48 @@ class FixedE0SkillPlanCompiler:
             }
         )
         node_id = f"node:fixed-e0-skill:{identity[:24]}"
-        return ExecutionPlan(
-            execution_id=f"execution:fixed-e0-skill:{identity[:24]}",
-            revision=1,
-            shape="single",
-            nodes=[
+        if isinstance(request, KnowledgeSkillCompileRequestV2):
+            nodes = [
+                ExecutionNode(
+                    node_id=f"{node_id}:{index}",
+                    tool_name=template.tool_name,
+                    capability_id=template.execution_capability_id,
+                    requirement_ids=[template.evidence_requirement_id],
+                    source_ids=(source.source_id,),
+                    knowledge_base_ids=(source.kb_id,),
+                    document_ids=source.document_ids or request.scope_grant.document_ids,
+                    attachment_refs=request.scope_grant.attachment_refs,
+                )
+                for index, source in enumerate(request.knowledge_scope.sources)
+            ]
+            if len(nodes) > manifest.budget_ceiling.max_calls:
+                raise FixedE0SkillCompileError("SKILL_CALL_BUDGET_EXCEEDED")
+        else:
+            nodes = [
                 ExecutionNode(
                     node_id=node_id,
                     tool_name=template.tool_name,
                     capability_id=template.execution_capability_id,
-                    inputs={},
-                    depends_on=[],
                     requirement_ids=[template.evidence_requirement_id],
                     source_ids=(request.source_binding_id,),
                     knowledge_base_ids=request.scope_grant.knowledge_base_ids,
                     document_ids=request.scope_grant.document_ids,
                     attachment_refs=request.scope_grant.attachment_refs,
                 )
-            ],
-            dependencies={node_id: []},
+            ]
+        return ExecutionPlan(
+            execution_id=f"execution:fixed-e0-skill:{identity[:24]}",
+            revision=1,
+            shape="single" if len(nodes) == 1 else "composite",
+            nodes=nodes,
+            dependencies={node.node_id: [] for node in nodes},
             approved_capabilities=[template.execution_capability_id],
             source_binding_id=request.source_binding_id,
             required_evidence_ids=[template.evidence_requirement_id],
             requirement_types={
                 template.evidence_requirement_id: template.evidence_requirement_type
             },
-            max_calls=manifest.budget_ceiling.max_calls,
+            max_calls=len(nodes),
             max_elapsed_ms=manifest.budget_ceiling.max_elapsed_ms,
         )
 

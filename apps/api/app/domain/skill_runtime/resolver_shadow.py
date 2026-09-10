@@ -72,11 +72,10 @@ class _SkillResolverShadowRecordPayloadV1(ContractModel):
                 raise ValueError("accepted Resolver Shadow cannot carry refusal reasons")
         elif self.accepted_goal_skill_selections:
             raise ValueError("non-accepted Resolver Shadow cannot carry accepted selections")
-        if not set(self.accepted_goal_skill_selections) <= set(
-            self.proposed_goal_skill_selections
-        ):
+        if not set(self.accepted_goal_skill_selections) <= set(self.proposed_goal_skill_selections):
             raise ValueError("Resolver Shadow accepted selections must be model-proposed")
         return self
+
 
 class SkillResolverShadowRecordV1(_SkillResolverShadowRecordPayloadV1):
     """Safe audit projection; it cannot authorize, compile, schedule, or execute."""

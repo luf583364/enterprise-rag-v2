@@ -195,6 +195,25 @@ def test_lf_catalog_publishes_exactly_five_closed_items() -> None:
         )
 
 
+def test_lf_catalog_reuses_the_same_readonly_sql_with_aware_datetime_bounds() -> None:
+    catalog = _catalog()
+    start = datetime(2025, 12, 15, 0, 0, tzinfo=UTC)
+    end = datetime(2025, 12, 15, 12, 30, tzinfo=UTC)
+
+    query = compile_analytics_query(
+        catalog,
+        "sales_order_count_by_month",
+        {"period_start": start, "period_end_exclusive": end},
+    )
+
+    assert query.sql.count("TO_TIMESTAMP(SUBSTR(%s, 1, 26)") == 2
+    assert query.params == (
+        start.isoformat(timespec="microseconds"),
+        end.isoformat(timespec="microseconds"),
+    )
+    require_catalog_compiled_query(query, catalog)
+
+
 def test_lf_sql_excludes_conflicts_before_monthly_aggregation_and_bans_masking() -> None:
     catalog = _catalog()
     for query_id in LF_ACCEPTANCE_QUERY_IDS:

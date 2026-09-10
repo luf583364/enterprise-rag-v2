@@ -185,6 +185,51 @@ function attachmentView(status: AnswerViewModelV1["status"] = "ready"): AnswerVi
 }
 
 describe("attachment document reading", () => {
+  it("groups independently verified recommendation steps by their typed block label", async () => {
+    const model = attachmentView("partial");
+    const actions = model.blocks.find((block) => block.kind === "key_findings");
+    if (!actions || actions.kind !== "key_findings") throw new Error("missing fixture findings");
+    model.blocks = model.blocks.filter((block) => block.label !== "行动建议");
+    for (const [index, audience] of ["员工端", "HR端"].entries()) {
+      model.blocks.push({ ...actions, block_id: `audience-${index}`, label: audience, order: 10 + index,
+        items: [{ ...actions.items[0], finding_id: `step-${index}`, statement_kind: "recommendation",
+          text: `建议${index}：保留这一条已核验建议。` }],
+      });
+    }
+    const html = await renderToString(h(AnswerViewRenderer, { viewModel: model }));
+    expect(html.match(/>行动建议<\/h2>/g)).toHaveLength(1);
+    expect(html).toMatch(/<h3[^>]*>员工端<\/h3>/);
+    expect(html).toMatch(/<h3[^>]*>HR端<\/h3>/);
+    expect(html.indexOf("HR端")).toBeLessThan(html.indexOf("限制说明"));
+  });
+
+  it("keeps one core heading, continuous topic numbers, typed records and grouped actions before notices", async () => {
+    const model = attachmentView("partial");
+    const findings = model.blocks.find((block) => block.kind === "key_findings")!;
+    if (findings.kind !== "key_findings") throw new Error("missing fixture findings");
+    findings.items = [1, 2, 3].map((index) => ({ ...findings.items[0], finding_id: `finding-${index}`, claim_id: `claim-${index}`, text: `规则${index}：\n- 子项甲\n- 子项乙` }));
+    model.blocks.push({
+      block_id: "records", kind: "data_table", label: "各类请假证明要求", order: 3.5,
+      binding: { ...binding, claim_ids: ["record-claim"], data_view_ids: ["records"] },
+      citation_ids: [], visibility: "primary", data_view_id: "records",
+      columns: ["请假类型", "需提交证明材料", "提交时点/方式"].map((label, index) => ({ column_id: `c${index}`, label, value_type: "string", width_hint: "normal" })),
+      rows: Array.from({ length: 5 }, (_, index) => ({ row_id: `r${index}`, cells: ["假别", "证明原件", "5个工作日内"].map((value, column) => ({ column_id: `c${column}`, value: `${value}${index}`, status: "supported", citation_ids: [] })) })),
+      row_count: 5, preview_row_count: 5, overflow: "horizontal_scroll", wrap_cells: true, sticky_header: true,
+    });
+    model.blocks.push({ ...findings, block_id: "last-finding", order: 3.6, items: [{ ...findings.items[0], text: "考勤异常：\n- 无出勤记录" }] });
+    model.blocks.push({ ...findings, block_id: "actions", label: "行动建议", order: 3.7, items: ["员工端", "HR端"].map((group, index) => ({ ...findings.items[0], finding_id: `action-${index}`, text: `${group}：\n1. 建议提前准备。\n2. 建议保留材料。`, statement_kind: "recommendation" })) });
+    const html = await renderToString(h(AnswerViewRenderer, { viewModel: model }));
+    expect(html.match(/>核心发现<\/h2>/g)).toHaveLength(1);
+    expect(html).toMatch(/4\. 各类请假证明要求/);
+    expect(html).toMatch(/class="item-index"[^>]*>5\.<\/span>/);
+    expect(html).toContain("is-grouped");
+    expect(html.match(/>建议提前准备。/g)).toHaveLength(2);
+    for (const text of ["员工端：", "HR端：", "证明原件4", "5个工作日内4"]) expect(html).toContain(text);
+    expect(html.indexOf("行动建议")).toBeLessThan(html.indexOf("限制说明"));
+    expect(html.indexOf("HR端：")).toBeLessThan(html.indexOf("部分交付"));
+    expect(html.indexOf("HR端：")).toBeLessThan(html.indexOf("数据截止："));
+  });
+
   it("keeps typed content, order, dates and citations without dashboard metadata", async () => {
     const model = attachmentView();
     const before = JSON.stringify(model);
@@ -219,6 +264,16 @@ describe("attachment document reading", () => {
     expect(html).toContain("&lt;img src=x onerror=&quot;alert(1)&quot;&gt;");
     expect(html).toContain("&lt;script&gt;alert(2)&lt;/script&gt;");
     expect(html).not.toMatch(/<img|<script|href="javascript:/);
+  });
+
+  it("moves the attachment partial notice after the content while retaining limitations", async () => {
+    const html = await renderToString(h(AnswerViewRenderer, { viewModel: attachmentView("partial") }));
+    expect(html).not.toContain('class="delivery-notice is-partial"');
+    expect(html).not.toContain("当前结果只覆盖已验证证据");
+    expect(html.indexOf("部分交付")).toBeGreaterThan(html.indexOf("限制说明"));
+    expect(html.indexOf('class="document-status"')).toBeGreaterThan(html.indexOf('class="block-stack"'));
+    expect(html).toContain("附件仍有未完成处理的内容");
+    expect(html).toContain("本次仅展示已核验内容。");
   });
 
   it.each(["partial", "failed", "refused"] as const)("retains the %s status", async (status) => {
@@ -580,6 +635,94 @@ describe("AnswerViewRenderer", () => {
     );
     expect(chartSource).not.toMatch(/Number\s*\(|parseFloat\s*\(|parseInt\s*\(/);
     expect(chartSource).toContain("data: series.values");
+  });
+
+  it("renders every governed report KPI from the snapshot-bound inline summary", async () => {
+    const model = analyticsView([summaryBlock]);
+    const reportHash = "d".repeat(64);
+    model.report_summary = {
+      schema_version: "report-inline-summary.v1",
+      snapshot_ref: {
+        schema_version: "versioned-artifact-ref.v1",
+        artifact_id: "report-sales-day",
+        artifact_schema_version: "report-snapshot.v4",
+        revision: 1,
+        artifact_hash: reportHash,
+      },
+      report_family: "sales_standard_v1",
+      period_label: "2025-11-25 销售日报",
+      quality: "limited",
+      kpis: [
+        {
+          metric_id: "sales_order_count",
+          label: "销售订单数",
+          raw_decimal_string: "76",
+          display_value: "76",
+          unit: "count",
+          status: "ready",
+        },
+        {
+          metric_id: "sales_amount_total",
+          label: "销售总额",
+          raw_decimal_string: "45508950",
+          display_value: "45,508,950.00",
+          unit: "CNY",
+          status: "ready",
+        },
+        {
+          metric_id: "sales_actual_payable_total",
+          label: "实际应付总额",
+          raw_decimal_string: "45508950",
+          display_value: "45,508,950.00",
+          unit: "CNY",
+          status: "ready",
+        },
+      ],
+      limitations: [
+        {
+          schema_version: "analysis-limitation.v1",
+          limitation_id: "currency-limited",
+          code: "SOURCE_CURRENCY_UNCONFIRMED",
+          message: "币种仍需确认。",
+          severity: "warning",
+          related_claim_ids: [],
+          related_data_view_ids: [],
+          evidence_ids: [],
+        },
+      ],
+    };
+    model.artifacts = [
+      {
+        artifact_id: "report-sales-day",
+        kind: "report",
+        version: "report-snapshot.v4",
+        title: "销售日报",
+        status: "ready",
+        snapshot_ref: {
+          artifact_id: "report-sales-day",
+          revision: 1,
+          artifact_hash: reportHash,
+        },
+        available_formats: ["html", "pdf", "xlsx", "csv"],
+        created_at: "2026-09-08T09:00:00+08:00",
+      },
+    ];
+
+    const html = await renderToString(h(AnswerViewRenderer, { viewModel: model }));
+
+    for (const text of [
+      "2025-11-25 销售日报",
+      "数据受限",
+      "销售订单数",
+      "76",
+      "销售总额",
+      "实际应付总额",
+      "45,508,950.00",
+      "CNY",
+      "币种仍需确认。",
+    ]) {
+      expect(html).toContain(text);
+    }
   });
 
   it("degrades non-line analytics v2 charts without changing v1 delivery", async () => {

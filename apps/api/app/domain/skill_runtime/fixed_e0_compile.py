@@ -18,6 +18,7 @@ from app.domain.query_routing.hashing import canonical_sha256
 from app.domain.query_routing.query_envelope import ContractId, ContractModel
 from app.domain.query_routing.scope_grant import AuthorizedScopeGrant
 from app.domain.skill_runtime.manifest import SkillPinV1
+from app.domain.skill_runtime.knowledge_scope import KnowledgeSkillScopeV1
 
 FIXED_E0_SKILL_COMPILE_REQUEST_V1_SCHEMA_VERSION = "fixed-e0-skill-compile-request.v1"
 FIXED_E0_SKILL_PLAN_COMPILATION_V1_SCHEMA_VERSION = "fixed-e0-skill-plan-compilation.v1"
@@ -81,6 +82,42 @@ class FixedE0SkillCompileRequestV1(_FixedE0SkillCompileRequestPayloadV1):
         )
         if self.content_hash != canonical_sha256(payload):
             raise ValueError("fixed E0 Skill compile request content hash mismatch")
+        return self
+
+
+class _KnowledgeSkillCompilePayloadV2(_FixedE0SkillCompileRequestPayloadV1):
+    knowledge_scope: KnowledgeSkillScopeV1
+
+    @model_validator(mode="after")
+    def _selected_scope_matches(self):
+        if self.knowledge_scope.grant != self.scope_grant:
+            raise ValueError("knowledge Skill compile grant mismatch")
+        if self.source_binding_id != self.knowledge_scope.sources[0].source_id:
+            raise ValueError("knowledge Skill representative source mismatch")
+        self.knowledge_scope.require_current(self.requested_at)
+        return self
+
+
+class KnowledgeSkillCompileRequestV2(_KnowledgeSkillCompilePayloadV2):
+    schema_version: Literal["knowledge-skill-compile-request.v2"] = (
+        "knowledge-skill-compile-request.v2"
+    )
+    content_hash: str = Field(pattern=r"^[0-9a-f]{64}$")
+
+    @classmethod
+    def build(cls, **values: object) -> "KnowledgeSkillCompileRequestV2":
+        values.pop("schema_version", None)
+        values.pop("content_hash", None)
+        payload = _KnowledgeSkillCompilePayloadV2.model_validate(values)
+        return cls(**payload.model_dump(), content_hash=canonical_sha256(payload))
+
+    @model_validator(mode="after")
+    def _content_hash_is_valid(self):
+        payload = _KnowledgeSkillCompilePayloadV2.model_validate(
+            self.model_dump(exclude={"schema_version", "content_hash"})
+        )
+        if self.content_hash != canonical_sha256(payload):
+            raise ValueError("knowledge Skill compile request content hash mismatch")
         return self
 
 

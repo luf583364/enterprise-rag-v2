@@ -15,6 +15,8 @@ KNOWLEDGE_QUERY_CAPABILITY: Final[str] = "knowledge.query.execute"
 AUDIT_READ_CAPABILITY: Final[str] = "system.audit.read"
 BADCASE_READ_CAPABILITY: Final[str] = "system.badcase.read"
 BADCASE_MANAGE_CAPABILITY: Final[str] = "system.badcase.manage"
+REPORT_SCHEDULE_MANAGE_CAPABILITY: Final[str] = "report.schedule.manage"
+REPORT_TEMPLATE_MANAGE_CAPABILITY: Final[str] = "report.template.manage"
 
 
 class CapabilityRiskLevel(str, Enum):
@@ -285,6 +287,20 @@ CAPABILITY_CATALOG: Final[tuple[CapabilityDefinition, ...]] = (
     ),
     _capability(
         "report.export", "report", "导出报告", "导出自己有权访问的报告", CapabilityRiskLevel.HIGH
+    ),
+    _capability(
+        REPORT_SCHEDULE_MANAGE_CAPABILITY,
+        "report",
+        "管理报告计划",
+        "管理受治理报告的计划任务、收件人修订和运行操作",
+        CapabilityRiskLevel.HIGH,
+    ),
+    _capability(
+        REPORT_TEMPLATE_MANAGE_CAPABILITY,
+        "report",
+        "管理报告模板",
+        "管理受治理标准报告定义及其发布版本",
+        CapabilityRiskLevel.CRITICAL,
     ),
 )
 

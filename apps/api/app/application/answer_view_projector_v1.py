@@ -3,7 +3,13 @@
 from __future__ import annotations
 
 from datetime import date, datetime
+import re
 
+from app.application.delivery_planner_v1 import attachment_summary_parts
+from app.domain.agent_run.attachment_document_template import (
+    ATTACHMENT_TEMPLATE_VERSION,
+    document_content,
+)
 from app.domain.agent_run.analysis_output import (
     AnalysisOutputEnvelopeV1,
     VerifiedDataViewV1,
@@ -51,8 +57,14 @@ _CATEGORY_TYPES = {"string", "date", "datetime", "status"}
 class DeterministicAnswerViewProjectorV1:
     """Render only values already bound by the Delivery plan."""
 
-    def __init__(self, *, report_runtime_enabled: bool = False) -> None:
+    def __init__(
+        self,
+        *,
+        report_runtime_enabled: bool = False,
+        attachment_document_template_enabled: bool = False,
+    ) -> None:
         self._report_runtime_enabled = report_runtime_enabled
+        self._attachment_document_template_enabled = attachment_document_template_enabled
 
     def project(
         self,
@@ -101,7 +113,41 @@ class DeterministicAnswerViewProjectorV1:
                 if not isinstance(options, SummaryOptionsV1):
                     raise ValueError("summary section options mismatch")
                 selected = _bound_claims(section.binding.claim_ids, claims)[: options.max_claims]
-                body = "\n".join(item.text for item in selected) or _empty_summary(plan.locale)
+                typed_document = any(document_content(item.text) for item in selected)
+                body = "\n".join(_document_text(item.text) for item in selected) or _empty_summary(
+                    plan.locale
+                )
+                if not selected and section.label_key.startswith("delivery.attachment_"):
+                    body = "—"
+                if section.label_key in {
+                    "delivery.attachment_conclusion",
+                    "delivery.attachment_overview",
+                }:
+                    companion_label = (
+                        "delivery.attachment_overview"
+                        if section.label_key == "delivery.attachment_conclusion"
+                        else "delivery.attachment_conclusion"
+                    )
+                    if (
+                        selected
+                        and not typed_document
+                        and any(
+                            other.label_key == companion_label and other.binding == section.binding
+                            for other in plan.sections
+                        )
+                    ):
+                        conclusion, overview = attachment_summary_parts(body)
+                        body = (
+                            overview
+                            if section.label_key == "delivery.attachment_overview"
+                            else conclusion
+                        )
+                if (
+                    self._attachment_document_template_enabled
+                    and not typed_document
+                    and section.label_key == "delivery.attachment_overview"
+                ):
+                    body = _document_outline(body)
                 blocks.append(SummaryBlockV1(**common, body=body))
             elif section.kind == "key_findings":
                 options = section.options
@@ -117,7 +163,20 @@ class DeterministicAnswerViewProjectorV1:
                                     "finding",
                                     {"block_id": block_id, "claim_id": claim.claim_id},
                                 ),
-                                text=claim.text,
+                                text=(
+                                    _document_text(claim.text)
+                                    if document_content(claim.text)
+                                    else _document_outline(
+                                        claim.text, ordered=claim.statement_kind == "recommendation"
+                                    )
+                                    if self._attachment_document_template_enabled
+                                    and section.label_key
+                                    in {
+                                        "delivery.attachment_core_findings",
+                                        "delivery.attachment_actions",
+                                    }
+                                    else claim.text
+                                ),
                                 statement_kind=claim.statement_kind,
                                 claim_id=claim.claim_id,
                                 citation_ids=_citation_ids(
@@ -249,6 +308,12 @@ class DeterministicAnswerViewProjectorV1:
                 raise ValueError(f"unsupported planned section kind: {section.kind}")
 
         capabilities = [DeliveryCapabilityV1(capability_id="answer_view_v1", enabled=True)]
+        if self._attachment_document_template_enabled and any(
+            document_content(claim.text) for claim in claims.values()
+        ):
+            capabilities.append(
+                DeliveryCapabilityV1(capability_id=ATTACHMENT_TEMPLATE_VERSION, enabled=True)
+            )
         if "DELIVERY_OPTIONAL_CHART_NOT_REPRESENTABLE" in result.reason_codes:
             capabilities.append(
                 DeliveryCapabilityV1(
@@ -296,11 +361,53 @@ class DeterministicAnswerViewProjectorV1:
         )
 
 
+def _document_text(text: str) -> str:
+    content = document_content(text)
+    if content is None:
+        return text
+    parts = [f"{content.title}：" if content.title else "", content.body]
+    if content.items:
+        parts.append(
+            "\n".join(
+                f"- {item.text}" + "".join(f"\n  - {child}" for child in item.children)
+                for item in content.items
+            )
+        )
+    if content.note:
+        parts.append(content.note)
+    return "\n\n".join(part for part in parts if part)
+
+
+def _document_outline(text: str, *, ordered: bool = False) -> str:
+    """Layout-only list markers; retain the wording, order and indentation of every line."""
+    lines = text.splitlines()
+    if len(lines) < 2:
+        return text
+    result = [lines[0], ""]
+    index = 0
+    for line in lines[1:]:
+        if not line.strip():
+            continue
+        indentation = line[: len(line) - len(line.lstrip())]
+        body = re.sub(r"^(?:[-*+] |\d+[.)] )", "", line.strip())
+        if body.startswith(("（", "(")):
+            result.extend(("", body, ""))
+        else:
+            index += 1
+            result.append(f"{indentation}{str(index) + '.' if ordered else '-'} {body}")
+    return "\n".join(result)
+
+
 def attachment_compatibility_text(view: AnswerViewModelV1) -> str:
     """Project an attachment Delivery view into continuous-reading Markdown."""
 
     sections: list[str] = []
-    for block in view.blocks:
+    finding_index = 0
+    actions_started = False
+    blocks = sorted(
+        view.blocks, key=lambda block: (block.kind in {"limitations", "refusal"}, block.order)
+    )
+    for block in blocks:
         if block.kind == "summary":
             body = block.body.strip()
             title = (block.headline or "").strip() or (block.label or "").strip() or "结论"
@@ -308,18 +415,64 @@ def attachment_compatibility_text(view: AnswerViewModelV1) -> str:
         elif block.kind == "key_findings":
             title = (block.label or "").strip() or "核心发现"
             lines = []
+            is_findings = title == "核心发现"
+            heading = f"## {title}" if not is_findings or finding_index == 0 else ""
+            if title != "行动建议" and all(
+                item.statement_kind == "recommendation" for item in block.items
+            ):
+                heading = ("## 行动建议\n\n" if not actions_started else "") + f"**{title}**"
+                actions_started = True
             for index, item in enumerate(block.items, start=1):
                 if not item.text.strip():
                     continue
-                marker = f"{index}." if title == "行动建议" else "-"
-                lines.append(f"{marker} {item.text.strip()}")
-            items = "\n".join(lines)
-            sections.append(f"## {title}\n\n{items}" if items else f"## {title}")
+                if is_findings:
+                    finding_index += 1
+                text_lines = item.text.strip().splitlines()
+                if title == "行动建议" and len(text_lines) > 1:
+                    lines.append(f"**{text_lines[0]}**\n" + "\n".join(text_lines[1:]))
+                else:
+                    marker = f"{finding_index if is_findings else index}."
+                    lines.append(
+                        f"{marker} {text_lines[0]}\n"
+                        + "\n".join(f"   {line}" if line else "" for line in text_lines[1:])
+                    )
+            sections.append("\n\n".join(part for part in (heading, "\n\n".join(lines)) if part))
         elif block.kind == "limitations":
             items = "\n".join(
                 f"- {item.message.strip()}" for item in block.items if item.message.strip()
             )
             sections.append(f"## 限制说明\n\n{items}" if items else "## 限制说明")
+        elif block.kind == "data_table":
+
+            def cell_text(value):
+                return (
+                    str(value if value is not None else "—").replace("|", "\\|").replace("\n", " ")
+                )
+
+            header = "| " + " | ".join(cell_text(column.label) for column in block.columns) + " |"
+            separator = "| " + " | ".join("---" for _ in block.columns) + " |"
+            rows = []
+            for row in block.rows:
+                by_id = {cell.column_id: cell for cell in row.cells}
+                cells = [by_id[column.column_id] for column in block.columns]
+                rows.append(
+                    "| "
+                    + " | ".join(
+                        cell_text(cell.formatted_value or cell.value)
+                        if cell.status == "supported"
+                        else "—"
+                        for cell in cells
+                    )
+                    + " |"
+                )
+            prefix = ""
+            title = f"### {block.label or '表格'}"
+            if block.binding.claim_ids:
+                if finding_index == 0:
+                    prefix = "## 核心发现\n\n"
+                finding_index += 1
+                title = f"{finding_index}. **{block.label or '表格'}**"
+            sections.append(prefix + title + "\n\n" + "\n".join((header, separator, *rows)))
         elif block.kind == "refusal":
             sections.append(f"## {block.title.strip()}\n\n{block.message.strip()}")
     return "\n\n".join(section for section in sections if section.strip()).strip()

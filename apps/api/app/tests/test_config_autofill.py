@@ -57,6 +57,7 @@ def test_v1_autofill_builds_missing_v2_sections_without_copying_secrets(tmp_path
     )
 
     defaults = build_v1_compatible_defaults(tmp_path)
+    assert "router_lora" not in defaults
 
     assert defaults["app"]["port"] == 5000
     assert defaults["api"]["auth"]["api_key"] == "${API_KEY}"

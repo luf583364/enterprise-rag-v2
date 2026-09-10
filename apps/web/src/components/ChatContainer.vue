@@ -20,6 +20,7 @@ const emit = defineEmits<{
   previewCitationSource: [payload: { citation: CitationItem | null; message: ChatMessage }];
   openProcessing: [message: ChatMessage];
   businessPrompt: [message: string];
+  reanalyzeAttachment: [message: ChatMessage];
 }>();
 
 const scrollRef = ref<HTMLElement | null>(null);
@@ -336,6 +337,7 @@ function scrollToBottom(behavior: ScrollBehavior = "smooth"): void {
           @preview-citation-source="emit('previewCitationSource', $event)"
           @open-processing="emit('openProcessing', $event)"
           @business-prompt="emit('businessPrompt', $event)"
+          @reanalyze-attachment="emit('reanalyzeAttachment', $event)"
         />
       </div>
     </div>

@@ -5,7 +5,7 @@ import DynamicResultTable from "@/components/DynamicResultTable.vue";
 import SafeInlineText from "@/components/chat-home/SafeInlineText.vue";
 import { parseSafeMarkdown } from "@/utils/safeMarkdown";
 
-const props = defineProps<{ content: string }>();
+const props = withDefaults(defineProps<{ content: string; allowTables?: boolean }>(), { allowTables: true });
 const blocks = computed(() => parseSafeMarkdown(props.content));
 </script>
 
@@ -34,11 +34,12 @@ const blocks = computed(() => parseSafeMarkdown(props.content));
         </li>
       </component>
       <DynamicResultTable
-        v-else-if="block.type === 'table'"
+        v-else-if="block.type === 'table' && allowTables"
         title="表格结果"
         :columns="block.columns"
         :rows="block.rows"
       />
+      <p v-else-if="block.type === 'table'">{{ [block.columns, ...block.rows].map((row) => row.join(' | ')).join('\n') }}</p>
       <hr v-else>
     </template>
   </div>

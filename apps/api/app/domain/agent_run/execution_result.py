@@ -445,7 +445,9 @@ class AttachmentTargetedRetrievalPayloadV1(ContractModel):
         _assert_unique((item.retrieval_rank for item in self.excerpts), "targeted retrieval ranks")
         if self.attachment_refs != tuple(sorted(set(self.attachment_refs))):
             raise ValueError("targeted attachment refs must be sorted and unique")
-        if any(item.retrieval_universe_hash != self.retrieval_universe_hash for item in self.excerpts):
+        if any(
+            item.retrieval_universe_hash != self.retrieval_universe_hash for item in self.excerpts
+        ):
             raise ValueError("targeted retrieval chunk universe mismatch")
         if any(item.attachment_ref not in self.attachment_refs for item in self.excerpts):
             raise ValueError("targeted retrieval chunk is outside attachment scope")

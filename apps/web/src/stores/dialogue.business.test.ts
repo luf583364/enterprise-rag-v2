@@ -64,6 +64,17 @@ describe("dialogue business result isolation", () => {
     );
   });
 
+  it("passes explicit attachment refresh and retains all original references", async () => {
+    const store = useDialogueStore();
+    await store.sendMessage("分析附件", ["att-a", "att-b"], undefined, true);
+    expect(runBusinessTurn).toHaveBeenCalledWith(expect.objectContaining({
+      attachmentAnalysisRefresh: true, attachmentRefs: ["att-a", "att-b"],
+    }), expect.anything());
+    expect(store.messages[1].attachmentAnalysisRequest).toEqual({
+      message: "分析附件", attachment_refs: ["att-a", "att-b"],
+    });
+  });
+
   it("keeps structured results isolated when sessions switch", async () => {
     const store = useDialogueStore();
     store.selectSession("business-s1");
@@ -632,6 +643,22 @@ describe("dialogue business result isolation", () => {
     expect(store.messages).toHaveLength(2);
     expect(store.messages.map((message) => message.role)).toEqual(["user", "assistant"]);
     expect(store.submissionError).toBeNull();
+  });
+
+  it("reconciles reused analysis with persisted history without a duplicate optimistic pair", async () => {
+    authenticate();
+    await hydratePrimaryDialogueSession("reuse");
+    memoryCapability.mockResolvedValueOnce(primaryCapability("reuse", 2));
+    const result = payload("reuse");
+    result.diagnostics.error_code = "attachment_analysis_reused";
+    runBusinessTurn.mockResolvedValueOnce(result);
+    listMessages.mockResolvedValue([messageDto("reuse", null)]);
+    const store = useDialogueStore();
+    store.selectSession("reuse");
+    await store.sendMessage("same attachment", ["att-a"]);
+    expect(runBusinessTurn).toHaveBeenCalledTimes(1);
+    expect(store.messages).toHaveLength(1);
+    expect(store.messages[0].id).toBe("assistant-persisted");
   });
 
   it("removes the optimistic pair when primary ingress rejects it", async () => {

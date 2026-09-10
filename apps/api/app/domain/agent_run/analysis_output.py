@@ -170,6 +170,58 @@ class AnalysisLimitationV1(ContractModel):
         return self
 
 
+def merge_analysis_limitations(
+    limitations: Iterable[AnalysisLimitationV1],
+) -> tuple[AnalysisLimitationV1, ...]:
+    """Merge one limitation code across independently analyzed report metrics."""
+
+    by_code: dict[str, list[AnalysisLimitationV1]] = {}
+    for item in limitations:
+        resolved = AnalysisLimitationV1.model_validate(
+            item.model_dump(mode="python", round_trip=True)
+        )
+        by_code.setdefault(resolved.code, []).append(resolved)
+
+    merged: list[AnalysisLimitationV1] = []
+    for code in sorted(by_code):
+        items = by_code[code]
+        first = items[0]
+        if any(
+            item.message != first.message or item.severity != first.severity for item in items[1:]
+        ):
+            raise ValueError("conflicting Analysis limitation semantics")
+        if len(items) == 1:
+            merged.append(first)
+            continue
+        related_claim_ids = tuple(
+            sorted({value for item in items for value in item.related_claim_ids})
+        )
+        related_data_view_ids = tuple(
+            sorted({value for item in items for value in item.related_data_view_ids})
+        )
+        evidence_ids = tuple(sorted({value for item in items for value in item.evidence_ids}))
+        identity = {
+            "code": code,
+            "message": first.message,
+            "severity": first.severity,
+            "related_claim_ids": related_claim_ids,
+            "related_data_view_ids": related_data_view_ids,
+            "evidence_ids": evidence_ids,
+        }
+        merged.append(
+            AnalysisLimitationV1(
+                limitation_id=("analysis-limitation-merged-" + canonical_sha256(identity)[:24]),
+                code=code,
+                message=first.message,
+                severity=first.severity,
+                related_claim_ids=related_claim_ids,
+                related_data_view_ids=related_data_view_ids,
+                evidence_ids=evidence_ids,
+            )
+        )
+    return tuple(merged)
+
+
 class _AnalysisOutputPayloadV1(ContractModel):
     analysis_output_id: ContractId
     request_ref: RequestRef

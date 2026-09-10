@@ -7,9 +7,11 @@ import os
 import re
 import time
 import uuid
-from datetime import datetime, timedelta, timezone
+from collections import defaultdict
+from datetime import date, datetime, time as datetime_time, timedelta, timezone
 from pathlib import Path
 from threading import Lock
+from urllib.parse import quote
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Response, status
 from fastapi.responses import FileResponse, HTMLResponse
@@ -25,6 +27,10 @@ from app.api.auth import (
 from app.application.container import Container, get_container
 from app.application.effective_capability_service import AuthorizationContext
 from app.application.report_access_policy import ReportAccessDenied, ReportAccessPolicy
+from app.application.report_artifact_scope_authorizer import (
+    ReportArtifactScopeAuthorizer,
+    ReportArtifactScopeDenied,
+)
 from app.application.report_render_service import ReportRenderService
 from app.application.report_render_model_builder import ReportRenderHashMismatch
 from app.domain.identity.models import IdentityPrincipal
@@ -44,6 +50,7 @@ from app.domain.reporting.snapshot_v3 import (
     HistoricalReportSnapshotV3AuthorizationV1,
     ReportSnapshotV3,
 )
+from app.domain.reporting.snapshot_v4 import ReportSnapshotSummaryV4, ReportSnapshotV4
 from app.domain.reporting.integrity import ReportSnapshotIntegrityError
 from app.infrastructure.reporting.business_csv_renderer import render_business_csv
 from app.domain.reporting.render_model import ReportPreviewModel
@@ -55,6 +62,26 @@ from app.infrastructure.reporting.xlsx_renderer import (
     XlsxRenderLimitExceeded,
     XlsxReportRenderer,
 )
+from app.schemas.reports import (
+    ReportArchiveRequest,
+    ReportArchiveResponse,
+    ReportCenterGroup,
+    ReportCenterPage,
+    ReportCenterVersion,
+    ReportExportJobListResponse,
+    ReportExportJobResponse,
+    HistoricalAnalysisListResponse,
+    HistoricalAnalysisOutputRefResponse,
+    HistoricalAnalysisSummaryResponse,
+    ReportRequestRecoveryResponse,
+)
+
+
+class _VisibleReportVersion(ReportCenterVersion):
+    """Internal integrity field omitted by the public parent response model."""
+
+    content_hash: str
+
 
 router = APIRouter(prefix="/api/reports", tags=["reports"])
 SHANGHAI = timezone(timedelta(hours=8), name="Asia/Shanghai")
@@ -63,6 +90,7 @@ _ACCESS_POLICY = ReportAccessPolicy()
 _DEFAULT_RENDER_SERVICE = ReportRenderService()
 _DEFAULT_HTML_RENDERER = HtmlReportRenderer()
 require_report_read = require_session_capability("report.read")
+require_report_generate = require_session_capability("report.generate")
 require_report_export = require_session_capability("report.export")
 REPORT_INTEGRITY_ERROR_CODE = "REPORT_SNAPSHOT_INTEGRITY_FAILED"
 REPORT_INTEGRITY_ERROR_MESSAGE = "报告完整性校验失败，当前不可查看或导出"
@@ -73,6 +101,43 @@ REPORT_PREVIEW_CSP = (
     "script-src 'none'; connect-src 'none'; frame-ancestors 'self'; base-uri 'none'; "
     "form-action 'none'"
 )
+
+
+@router.get("/analysis-outputs", response_model=HistoricalAnalysisListResponse)
+def list_historical_analysis_outputs(
+    limit: int = Query(default=50, ge=1, le=100),
+    container: Container = Depends(get_container),
+    actor: AuthorizationContext = Depends(require_report_generate),
+) -> HistoricalAnalysisListResponse:
+    """List exact historical Analysis refs that remain authorized for this actor."""
+
+    service = getattr(container, "historical_analysis_access_service", None)
+    enabled = bool(getattr(container, "governed_standard_reports_v1_enabled", False))
+    if service is None or not enabled:
+        return HistoricalAnalysisListResponse(items=())
+    summaries = service.list_authorized(
+        actor=actor,
+        limit=limit,
+    )
+    return HistoricalAnalysisListResponse(
+        items=tuple(
+            HistoricalAnalysisSummaryResponse(
+                analysis_output_ref=HistoricalAnalysisOutputRefResponse(
+                    artifact_id=item.analysis_output_id,
+                    artifact_schema_version=item.artifact_schema_version,
+                    revision=item.revision,
+                    artifact_hash=item.artifact_hash,
+                ),
+                metric_ids=item.metric_ids,
+                dimension_ids=item.dimension_ids,
+                outcome=item.outcome,
+                limitation_codes=item.limitation_codes,
+                data_as_of=item.data_as_of,
+                produced_at=item.produced_at,
+            )
+            for item in summaries
+        )
+    )
 
 
 class ReportExportRequest(BaseModel):
@@ -183,6 +248,7 @@ def export_report(
     request: ReportExportRequest,
     background_tasks: BackgroundTasks,
     response: Response,
+    revision: int | None = Query(default=None, ge=1),
     container: Container = Depends(get_container),
     actor: AuthorizationContext = Depends(require_report_export),
 ) -> ExportArtifactResponse:
@@ -194,6 +260,7 @@ def export_report(
         actor,
         report_id,
         action="report.export",
+        revision=revision,
     )
 
     _audit_report_event(
@@ -205,9 +272,20 @@ def export_report(
         reason=f"format:{request.format.value}",
         row_count=0,
         started=started,
-        release_id=snapshot.release_id,
+        release_id=_snapshot_release_id(snapshot),
     )
     artifact_id = f"report-export-{uuid.uuid4()}"
+
+    if isinstance(snapshot, ReportSnapshotV4):
+        return _queue_v4_export(
+            container=container,
+            actor=actor,
+            snapshot=snapshot,
+            export_format=request.format,
+            artifact_id=artifact_id,
+            background_tasks=background_tasks,
+            response=response,
+        )
 
     if request.format is ExportFormat.pdf:
         if not bool(getattr(container, "report_pdf_enabled", False)):
@@ -244,7 +322,7 @@ def export_report(
                     outcome="ok",
                     reason="idempotent_ready_reuse",
                     row_count=existing.row_count or 0,
-                    release_id=snapshot.release_id,
+                    release_id=_snapshot_release_id(snapshot),
                     started=started,
                 )
                 return ExportArtifactResponse.from_artifact(existing)
@@ -302,7 +380,7 @@ def export_report(
             outcome="ok",
             reason="export_queued",
             row_count=artifact.row_count or 0,
-            release_id=snapshot.release_id,
+            release_id=_snapshot_release_id(snapshot),
             started=started,
         )
         background_tasks.add_task(
@@ -421,7 +499,7 @@ def export_report(
         outcome="ok",
         reason="export_ready",
         row_count=rendered.row_count,
-        release_id=snapshot.release_id,
+        release_id=_snapshot_release_id(snapshot),
         started=started,
     )
     return ExportArtifactResponse.from_artifact(artifact)
@@ -443,6 +521,13 @@ def get_report_export_status(
     artifact = _get_artifact(container, artifact_id)
     if artifact is None or artifact.report_id != report_id:
         raise HTTPException(status_code=404, detail="export artifact not found")
+    _load_authorized_report(
+        container,
+        actor,
+        report_id,
+        action="report.export_status",
+        revision=_artifact_report_revision(container, artifact),
+    )
     return ExportArtifactResponse.from_artifact(artifact)
 
 
@@ -456,14 +541,23 @@ def download_report_export(
     started = time.perf_counter()
     request_id = f"report-export-download-{uuid.uuid4()}"
     outbox = _require_outbox(container)
-    snapshot = _load_authorized_report(
+    _load_authorized_report(
         container,
         actor,
         report_id,
         action="report.download",
     )
     artifact = _get_artifact(container, artifact_id)
-    if artifact is None or artifact.report_id != report_id or artifact.status != "ready":
+    if artifact is None or artifact.report_id != report_id:
+        raise HTTPException(status_code=404, detail="export artifact not found")
+    snapshot = _load_authorized_report(
+        container,
+        actor,
+        report_id,
+        action="report.download",
+        revision=_artifact_report_revision(container, artifact),
+    )
+    if artifact.status != "ready":
         _audit(
             outbox,
             request_id=request_id,
@@ -472,12 +566,14 @@ def download_report_export(
             outcome="error",
             reason="artifact_not_found",
             row_count=0,
-            release_id=snapshot.release_id,
+            release_id=_snapshot_release_id(snapshot),
             started=started,
         )
         raise HTTPException(status_code=404, detail="export artifact not found")
     try:
-        if isinstance(snapshot, ReportSnapshotV3):
+        if isinstance(snapshot, ReportSnapshotV4):
+            ReportSnapshotV4.model_validate(snapshot.model_dump())
+        elif isinstance(snapshot, ReportSnapshotV3):
             type(snapshot).model_validate(snapshot.model_dump())
         else:
             ExportRenderer().validate_snapshot(snapshot)
@@ -522,7 +618,7 @@ def download_report_export(
             outcome="error",
             reason="export_file_not_found",
             row_count=artifact.row_count or 0,
-            release_id=snapshot.release_id,
+            release_id=_snapshot_release_id(snapshot),
             started=started,
         )
         raise HTTPException(status_code=404, detail="export file not found")
@@ -544,7 +640,7 @@ def download_report_export(
         outcome="ok",
         reason="download_ready",
         row_count=artifact.row_count or 0,
-        release_id=snapshot.release_id,
+        release_id=_snapshot_release_id(snapshot),
         started=started,
     )
     filename = path.name.removeprefix(f"{artifact.artifact_id}-")
@@ -555,26 +651,158 @@ def download_report_export(
     )
 
 
+@router.get("/center", response_model=ReportCenterPage)
+def list_report_center(
+    response: Response,
+    page: int = Query(default=1, ge=1),
+    page_size: int = Query(default=20, ge=1, le=100),
+    family: str | None = Query(default=None),
+    granularity: str | None = Query(default=None),
+    period_mode: str | None = Query(default=None),
+    period_start_from: date | None = Query(default=None),
+    period_start_to: date | None = Query(default=None),
+    report_status: str | None = Query(default=None, alias="status"),
+    owner: str | None = Query(default=None),
+    archived: bool | None = Query(default=None),
+    q: str | None = Query(default=None, max_length=120),
+    container: Container = Depends(get_container),
+    actor: AuthorizationContext = Depends(require_report_read),
+) -> ReportCenterPage:
+    result = _report_center_page(
+        container,
+        actor,
+        page=page,
+        page_size=page_size,
+        family=family,
+        granularity=granularity,
+        period_mode=period_mode,
+        period_start_from=period_start_from,
+        period_start_to=period_start_to,
+        report_status=report_status,
+        owner=owner,
+        archived=archived,
+        q=q,
+    )
+    if result.integrity_failure_count is not None:
+        response.headers[REPORT_INTEGRITY_FAILURE_COUNT_HEADER] = str(
+            result.integrity_failure_count
+        )
+    return result
+
+
+@router.get("/export-jobs", response_model=ReportExportJobListResponse)
+def list_report_export_jobs(
+    report_id: str | None = Query(default=None),
+    container: Container = Depends(get_container),
+    actor: AuthorizationContext = Depends(require_report_export),
+) -> ReportExportJobListResponse:
+    visible = _visible_report_versions(container, actor, action="report.export_jobs")
+    visible_by_hash = {item.content_hash: item for item in visible}
+    visible_ids = {item.report_id for item in visible}
+    if report_id is not None:
+        visible_ids &= {report_id}
+    artifacts = _list_artifacts(container, tuple(sorted(visible_ids)))
+    return ReportExportJobListResponse(
+        items=tuple(
+            _export_job_response(
+                artifact, visible_by_hash.get(artifact.snapshot_content_hash or "")
+            )
+            for artifact in artifacts
+            if artifact.snapshot_content_hash in visible_by_hash
+        )
+    )
+
+
+@router.get("/by-request/{request_id}", response_model=ReportRequestRecoveryResponse)
+def recover_report_by_request(
+    request_id: str,
+    container: Container = Depends(get_container),
+    actor: AuthorizationContext = Depends(require_report_read),
+) -> ReportRequestRecoveryResponse:
+    snapshot = container.report_service.get_snapshot_v4_by_request_id(
+        request_id,
+        actor_id=actor.actor_id,
+    )
+    if snapshot is None:
+        raise HTTPException(status_code=404, detail="report request not found")
+    try:
+        _ACCESS_POLICY.require_snapshot(actor, snapshot)
+        _report_scope_authorizer(container).require_current_scope(
+            actor=actor,
+            snapshot=snapshot,
+            action="report.recover",
+        )
+    except (ReportAccessDenied, ReportArtifactScopeDenied) as exc:
+        raise HTTPException(status_code=403, detail="report request access denied") from exc
+    return ReportRequestRecoveryResponse(
+        request_id=request_id,
+        report_id=snapshot.report_snapshot_id,
+        revision=snapshot.revision,
+        secure_report_path=(
+            f"/api/reports/{quote(snapshot.report_snapshot_id, safe='')}/preview.html"
+            f"?revision={snapshot.revision}"
+        ),
+    )
+
+
+@router.post("/{report_id}/archive", response_model=ReportArchiveResponse)
+def set_report_archive_state(
+    report_id: str,
+    request: ReportArchiveRequest,
+    container: Container = Depends(get_container),
+    actor: AuthorizationContext = Depends(require_report_export),
+) -> ReportArchiveResponse:
+    snapshot = _load_authorized_report(
+        container,
+        actor,
+        report_id,
+        action="report.archive" if request.archived else "report.unarchive",
+    )
+    if not isinstance(snapshot, ReportSnapshotV4):
+        raise HTTPException(status_code=409, detail="legacy reports are read-only")
+    try:
+        container.report_service.set_snapshot_v4_archived(
+            report_id,
+            actor_id=actor.actor_id,
+            archived=request.archived,
+        )
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail="report not found") from exc
+    return ReportArchiveResponse(report_id=report_id, archived=request.archived)
+
+
 @router.get(
     "/{report_id}",
-    response_model=(ReportSnapshot | HistoricalReportSnapshotV3AuthorizationV1 | ReportSnapshotV3),
+    response_model=(
+        ReportSnapshot
+        | HistoricalReportSnapshotV3AuthorizationV1
+        | ReportSnapshotV3
+        | ReportSnapshotSummaryV4
+    ),
 )
 def get_report(
     report_id: str,
+    revision: int | None = Query(default=None, ge=1),
     container: Container = Depends(get_container),
     actor: AuthorizationContext = Depends(require_report_read),
-) -> ReportSnapshot | ReportSnapshotV3:
-    return _load_authorized_report(container, actor, report_id, action="report.detail")
+) -> ReportSnapshot | ReportSnapshotV3 | ReportSnapshotSummaryV4:
+    snapshot = _load_authorized_report(
+        container, actor, report_id, action="report.detail", revision=revision
+    )
+    return snapshot.to_summary() if isinstance(snapshot, ReportSnapshotV4) else snapshot
 
 
 @router.get("/{report_id}/preview", response_model=ReportPreviewModel)
 def preview_report(
     report_id: str,
+    revision: int | None = Query(default=None, ge=1),
     container: Container = Depends(get_container),
     actor: AuthorizationContext = Depends(require_report_read),
 ) -> ReportPreviewModel:
     started = time.perf_counter()
-    snapshot = _load_authorized_report(container, actor, report_id, action="report.preview")
+    snapshot = _load_authorized_report(
+        container, actor, report_id, action="report.preview", revision=revision
+    )
     preview = _render_service(container).preview(snapshot)
     _audit_report_event(
         container,
@@ -585,7 +813,7 @@ def preview_report(
         reason="preview_ready",
         row_count=len(preview.detail.preview_rows),
         started=started,
-        release_id=snapshot.release_id,
+        release_id=_snapshot_release_id(snapshot),
     )
     return preview
 
@@ -593,6 +821,7 @@ def preview_report(
 @router.get("/{report_id}/preview.html", response_class=HTMLResponse)
 def preview_report_html(
     report_id: str,
+    revision: int | None = Query(default=None, ge=1),
     container: Container = Depends(get_container),
     actor: AuthorizationContext = Depends(require_report_read),
 ) -> HTMLResponse:
@@ -602,10 +831,18 @@ def preview_report_html(
         actor,
         report_id,
         action="report.preview_html",
+        revision=revision,
     )
     try:
-        model = _render_service(container).build(snapshot)
-        content = _html_renderer(container).render(model, max_detail_rows=20)
+        if isinstance(snapshot, ReportSnapshotV4):
+            content = container.report_service.get_snapshot_v4_canonical_html(
+                snapshot.report_snapshot_id,
+                revision=snapshot.revision,
+            )
+            model = _render_service(container).restore_v4(snapshot)
+        else:
+            model = _render_service(container).build(snapshot)
+            content = _html_renderer(container).render(model, max_detail_rows=20)
     except ReportRenderHashMismatch:
         _audit_report_event(
             container,
@@ -616,7 +853,7 @@ def preview_report_html(
             reason="snapshot_hash_mismatch",
             row_count=0,
             started=started,
-            release_id=snapshot.release_id,
+            release_id=_snapshot_release_id(snapshot),
         )
         _raise_integrity_failed()
     _audit_report_event(
@@ -628,7 +865,7 @@ def preview_report_html(
         reason="preview_html_ready",
         row_count=min(model.detail.frozen_row_count, 20),
         started=started,
-        release_id=snapshot.release_id,
+        release_id=_snapshot_release_id(snapshot),
     )
     return HTMLResponse(
         content=content,
@@ -644,7 +881,10 @@ def preview_report_html(
 @router.get(
     "",
     response_model=list[
-        ReportSnapshot | HistoricalReportSnapshotV3AuthorizationV1 | ReportSnapshotV3
+        ReportSnapshot
+        | HistoricalReportSnapshotV3AuthorizationV1
+        | ReportSnapshotV3
+        | ReportSnapshotSummaryV4
     ],
 )
 def list_reports(
@@ -652,7 +892,12 @@ def list_reports(
     report_type: str | None = Query(default=None),
     container: Container = Depends(get_container),
     actor: AuthorizationContext = Depends(require_report_read),
-) -> list[ReportSnapshot | HistoricalReportSnapshotV3AuthorizationV1 | ReportSnapshotV3]:
+) -> list[
+    ReportSnapshot
+    | HistoricalReportSnapshotV3AuthorizationV1
+    | ReportSnapshotV3
+    | ReportSnapshotSummaryV4
+]:
     metadata = _ACCESS_POLICY.filter_metadata(
         actor,
         container.report_service.list_report_metadata(report_type),
@@ -665,7 +910,241 @@ def list_reports(
         _audit_integrity_failure_once(container, actor, failure)
     if actor.has_capability(AUDIT_READ_CAPABILITY):
         response.headers[REPORT_INTEGRITY_FAILURE_COUNT_HEADER] = str(len(failures))
-    return [item.snapshot for item in results if item.snapshot is not None]
+    visible = []
+    for item in results:
+        snapshot = item.snapshot
+        if snapshot is None:
+            continue
+        if isinstance(snapshot, ReportSnapshotV4):
+            try:
+                _report_scope_authorizer(container).require_current_scope(
+                    actor=actor,
+                    snapshot=snapshot,
+                    action="report.list",
+                )
+            except ReportArtifactScopeDenied:
+                continue
+        visible.append(
+            snapshot.to_summary() if isinstance(snapshot, ReportSnapshotV4) else snapshot
+        )
+    return visible
+
+
+def _report_center_page(
+    container,
+    actor: AuthorizationContext,
+    *,
+    page: int,
+    page_size: int,
+    family: str | None,
+    granularity: str | None,
+    period_mode: str | None,
+    period_start_from: date | None,
+    period_start_to: date | None,
+    report_status: str | None,
+    owner: str | None,
+    archived: bool | None,
+    q: str | None,
+) -> ReportCenterPage:
+    versions = _visible_report_versions(container, actor, action="report.list")
+    needle = (q or "").strip().casefold()
+    filtered = [
+        item
+        for item in versions
+        if (family is None or item.report_family == family)
+        and (granularity is None or item.granularity == granularity)
+        and (period_mode is None or item.period_mode == period_mode)
+        and (period_start_from is None or item.period_start.date() >= period_start_from)
+        and (period_start_to is None or item.period_start.date() <= period_start_to)
+        and (report_status is None or item.status == report_status)
+        and (owner is None or item.created_by == owner)
+        and (archived is None or item.is_archived is archived)
+        and (
+            not needle
+            or needle in item.title.casefold()
+            or needle in item.period_label.casefold()
+            or needle in item.report_profile_id.casefold()
+        )
+    ]
+    grouped: dict[str, list[_VisibleReportVersion]] = defaultdict(list)
+    for item in filtered:
+        grouped[_report_group_key(item)].append(item)
+    groups = []
+    for key, history in grouped.items():
+        history.sort(key=lambda item: (item.revision, item.created_at), reverse=True)
+        latest = next((item for item in history if item.is_latest), history[0])
+        groups.append(
+            ReportCenterGroup(
+                group_key=key,
+                definition_id=latest.definition_id,
+                report_family=latest.report_family,
+                title=latest.title,
+                granularity=latest.granularity,
+                period_mode=latest.period_mode,
+                period_label=latest.period_label,
+                period_start=latest.period_start,
+                period_end_exclusive=latest.period_end_exclusive,
+                latest=latest,
+                versions=tuple(history),
+            )
+        )
+    groups.sort(
+        key=lambda item: (item.period_start, item.latest.revision, item.latest.created_at),
+        reverse=True,
+    )
+    total_groups = len(groups)
+    offset = (page - 1) * page_size
+    failures = _authorized_integrity_failure_count(container, actor)
+    return ReportCenterPage(
+        items=tuple(groups[offset : offset + page_size]),
+        page=page,
+        page_size=page_size,
+        total_groups=total_groups,
+        total_versions=len(filtered),
+        integrity_failure_count=(failures if actor.has_capability(AUDIT_READ_CAPABILITY) else None),
+    )
+
+
+def _visible_report_versions(
+    container,
+    actor: AuthorizationContext,
+    *,
+    action: str,
+) -> list[_VisibleReportVersion]:
+    metadata = _ACCESS_POLICY.filter_metadata(
+        actor,
+        container.report_service.list_report_metadata(),
+    )
+    results = container.report_service.list_report_results(
+        tuple(item.report_id for item in metadata)
+    )
+    metadata_by_version = {(item.report_id, item.revision): item for item in metadata}
+    visible: list[_VisibleReportVersion] = []
+    for result in results:
+        if result.failure is not None:
+            _audit_integrity_failure_once(container, actor, result.failure)
+            continue
+        snapshot = result.snapshot
+        if snapshot is None:
+            continue
+        revision = snapshot.revision if isinstance(snapshot, ReportSnapshotV4) else None
+        item_metadata = metadata_by_version.get(
+            (result.metadata.report_id, revision), result.metadata
+        )
+        if isinstance(snapshot, ReportSnapshotV4):
+            try:
+                _report_scope_authorizer(container).require_current_scope(
+                    actor=actor,
+                    snapshot=snapshot,
+                    action=action,
+                )
+            except ReportArtifactScopeDenied:
+                continue
+        visible.append(_report_center_version(snapshot, item_metadata))
+    return visible
+
+
+def _report_center_version(snapshot, metadata) -> _VisibleReportVersion:
+    if isinstance(snapshot, ReportSnapshotV4):
+        period = snapshot.reporting_period
+        profile = snapshot.report_profile_ref
+        return _VisibleReportVersion(
+            report_id=snapshot.report_snapshot_id,
+            revision=snapshot.revision,
+            schema_version=snapshot.schema_version,
+            definition_id=profile.artifact_id,
+            report_family=snapshot.report_family,
+            report_profile_id=profile.artifact_id,
+            report_profile_revision=profile.revision,
+            title=_report_title(snapshot.report_family, period.granularity, profile.artifact_id),
+            granularity=period.granularity,
+            period_mode=period.period_mode,
+            period_label=period.period_label,
+            period_start=period.primary_window.start_at,
+            period_end_exclusive=period.primary_window.end_at_exclusive,
+            quality=snapshot.quality,
+            limitation_codes=tuple(item.code for item in snapshot.limitations),
+            material_limitations=tuple(
+                item.message for item in snapshot.limitations if item.severity != "info"
+            ),
+            data_as_of=snapshot.data_as_of,
+            created_at=snapshot.frozen_at,
+            created_by=snapshot.creator_provenance.actor_ref,
+            content_hash=snapshot.content_hash,
+            is_latest=metadata.is_latest,
+            is_archived=metadata.is_archived,
+            legacy_read_only=False,
+            available_formats=("html", "pdf", "xlsx", "csv"),
+        )
+    period_start = datetime.combine(snapshot.period_start, datetime_time.min, tzinfo=SHANGHAI)
+    period_end = datetime.combine(
+        snapshot.period_end + timedelta(days=1), datetime_time.min, tzinfo=SHANGHAI
+    )
+    is_v3 = isinstance(snapshot, ReportSnapshotV3)
+    family = snapshot.report_kind if is_v3 else snapshot.report_type
+    profile_id = snapshot.report_kind if is_v3 else snapshot.template_id
+    profile_revision = snapshot.revision if is_v3 else 1
+    return _VisibleReportVersion(
+        report_id=snapshot.report_id,
+        revision=profile_revision,
+        schema_version=metadata.schema_version or "report-snapshot.v1",
+        definition_id=profile_id,
+        report_family=family,
+        report_profile_id=profile_id,
+        report_profile_revision=profile_revision,
+        title=_report_title(family, snapshot.period_type, profile_id),
+        granularity=snapshot.period_type,
+        period_mode="completed",
+        period_label=f"{snapshot.period_start.isoformat()} – {snapshot.period_end.isoformat()}",
+        period_start=period_start,
+        period_end_exclusive=period_end,
+        quality="unknown",
+        data_as_of=snapshot.data_as_of,
+        created_at=snapshot.created_at,
+        created_by=snapshot.created_by,
+        content_hash=snapshot.content_hash,
+        is_latest=True,
+        is_archived=False,
+        legacy_read_only=True,
+        available_formats=("html", "pdf", "xlsx", "csv"),
+    )
+
+
+def _report_group_key(item: _VisibleReportVersion) -> str:
+    material = "|".join(
+        (
+            item.definition_id,
+            item.period_start.isoformat(),
+            item.period_end_exclusive.isoformat(),
+            item.period_mode,
+        )
+    )
+    return hashlib.sha256(material.encode("utf-8")).hexdigest()
+
+
+def _report_title(family: str, granularity: str, profile_id: str) -> str:
+    period_name = {"day": "日报", "week": "周报", "month": "月报"}.get(granularity, "报告")
+    family_name = {
+        "sales_standard_v1": "销售经营",
+        "logistics_standard_v1": "物流经营",
+        "ad_hoc": "分析结果",
+        "fixed_sales_monthly": "历史销售",
+        "sales_summary": "历史销售",
+    }.get(family)
+    return f"{family_name or profile_id}{period_name}"
+
+
+def _authorized_integrity_failure_count(container, actor: AuthorizationContext) -> int:
+    metadata = _ACCESS_POLICY.filter_metadata(
+        actor,
+        container.report_service.list_report_metadata(),
+    )
+    return sum(
+        item.failure is not None
+        for item in container.report_service.list_report_results(
+            tuple(value.report_id for value in metadata)
+        )
+    )
 
 
 def _load_authorized_report(
@@ -674,7 +1153,8 @@ def _load_authorized_report(
     report_id: str,
     *,
     action: str,
-) -> ReportSnapshot | ReportSnapshotV3:
+    revision: int | None = None,
+) -> ReportSnapshot | ReportSnapshotV3 | ReportSnapshotV4:
     """Authorize from payload-free metadata before validating immutable content."""
 
     try:
@@ -687,10 +1167,27 @@ def _load_authorized_report(
         _audit_access_denied(container, actor, report_id, action)
         raise HTTPException(status_code=403, detail="report access denied") from exc
     try:
-        return container.report_service.get_report(report_id)
+        snapshot = (
+            container.report_service.get_snapshot_v4_version(report_id, revision=revision)
+            if revision is not None and metadata.schema_version == "report-snapshot.v4"
+            else container.report_service.get_report(report_id)
+        )
     except ReportSnapshotIntegrityError as failure:
         _audit_integrity_failure_once(container, actor, failure)
         _raise_integrity_failed()
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail="report version not found") from exc
+    if isinstance(snapshot, ReportSnapshotV4):
+        try:
+            _report_scope_authorizer(container).require_current_scope(
+                actor=actor,
+                snapshot=snapshot,
+                action=action,
+            )
+        except ReportArtifactScopeDenied as exc:
+            _audit_access_denied(container, actor, report_id, action)
+            raise HTTPException(status_code=403, detail="report artifact scope denied") from exc
+    return snapshot
 
 
 def _raise_integrity_failed() -> None:
@@ -764,6 +1261,160 @@ def _session_factory(container):
     return sessions
 
 
+def _report_scope_authorizer(container) -> ReportArtifactScopeAuthorizer:
+    configured = getattr(container, "report_artifact_scope_authorizer", None)
+    if configured is not None and hasattr(configured, "require_current_scope"):
+        return configured
+    return ReportArtifactScopeAuthorizer(
+        getattr(container, "report_artifact_scope_revalidator", None)
+    )
+
+
+def _queue_v4_export(
+    *,
+    container,
+    actor: AuthorizationContext,
+    snapshot: ReportSnapshotV4,
+    export_format: ExportFormat,
+    artifact_id: str,
+    background_tasks: BackgroundTasks,
+    response: Response,
+) -> ExportArtifactResponse:
+    if export_format is ExportFormat.markdown:
+        raise HTTPException(status_code=400, detail="V4 reports support HTML, PDF, XLSX and CSV")
+    model = _render_service(container).restore_v4(snapshot)
+    idempotency_key = hashlib.sha256(
+        (
+            f"{snapshot.report_snapshot_id}:{snapshot.revision}:"
+            f"{snapshot.content_hash}:{export_format.value}:{model.render_input_hash}"
+        ).encode("utf-8")
+    ).hexdigest()
+    existing = _find_artifact_by_idempotency(container, idempotency_key)
+    if existing is not None and existing.status in {"queued", "running", "ready"}:
+        response.status_code = (
+            status.HTTP_200_OK if existing.status == "ready" else status.HTTP_202_ACCEPTED
+        )
+        return ExportArtifactResponse.from_artifact(existing)
+    created_at = datetime.now(SHANGHAI)
+    artifact = ExportArtifact(
+        artifact_id=existing.artifact_id if existing is not None else artifact_id,
+        report_id=snapshot.report_snapshot_id,
+        format=export_format,
+        file_path="",
+        file_size_bytes=0,
+        content_hash=snapshot.content_hash,
+        created_at=existing.created_at if existing is not None else created_at,
+        created_by=actor.actor_id,
+        row_count=sum(item.total_rows for item in snapshot.presentation_snapshot.tables),
+        status="queued",
+        snapshot_content_hash=snapshot.content_hash,
+        render_input_hash=model.render_input_hash,
+        template_id=model.template_id,
+        template_version=model.template_version,
+        renderer_version=model.renderer_version,
+        media_type=media_type_for(export_format),
+        byte_size=0,
+        artifact_requested_by=actor.actor_id,
+        idempotency_key=idempotency_key,
+        error_message=None,
+    )
+    if not _save_artifact(container, artifact):
+        winner = _find_artifact_by_idempotency(container, idempotency_key)
+        if winner is None:
+            raise HTTPException(status_code=409, detail="report export job conflict")
+        response.status_code = (
+            status.HTTP_200_OK if winner.status == "ready" else status.HTTP_202_ACCEPTED
+        )
+        return ExportArtifactResponse.from_artifact(winner)
+    background_tasks.add_task(
+        _run_v4_export,
+        container,
+        artifact.artifact_id,
+        snapshot.report_snapshot_id,
+        snapshot.revision,
+    )
+    response.status_code = status.HTTP_202_ACCEPTED
+    return ExportArtifactResponse.from_artifact(artifact)
+
+
+def _run_v4_export(
+    container,
+    artifact_id: str,
+    report_id: str,
+    revision: int,
+) -> None:
+    artifact = _get_artifact(container, artifact_id)
+    if artifact is None:
+        return
+    running = artifact.model_copy(update={"status": "running", "error_message": None})
+    _save_artifact(container, running)
+    try:
+        snapshot = container.report_service.get_snapshot_v4_version(report_id, revision=revision)
+        model = _render_service(container).restore_v4(snapshot)
+        if artifact.format is ExportFormat.html:
+            content = container.report_service.get_snapshot_v4_canonical_html(
+                report_id, revision=revision
+            )
+        elif artifact.format is ExportFormat.pdf:
+            html = container.report_service.get_snapshot_v4_canonical_html(
+                report_id, revision=revision
+            )
+            renderer = getattr(container, "report_pdf_renderer", None)
+            if not bool(getattr(container, "report_pdf_enabled", False)) or renderer is None:
+                raise PdfRenderError("PDF renderer unavailable")
+            content = renderer.render(html, expected_text=[model.report.title])
+        elif artifact.format is ExportFormat.xlsx:
+            content = XlsxReportRenderer(
+                max_rows=getattr(container, "report_export_max_rows", 100_000)
+            ).render(model, include_technical_lineage=False)
+        elif artifact.format is ExportFormat.csv:
+            content = render_business_csv(model, include_technical_lineage=False)
+        else:
+            raise UnsupportedExportFormat("unsupported V4 report export format")
+        max_size = getattr(container, "report_export_max_file_size_bytes", 25 * 1024 * 1024)
+        if len(content) > max_size:
+            raise ExportLimitExceeded("report export exceeds the configured size limit")
+        export_dir = _export_dir(container)
+        export_dir.mkdir(parents=True, exist_ok=True)
+        filename = f"{report_id.replace(':', '-')}-r{revision}.{artifact.format.value}"
+        path = export_dir / f"{artifact_id}-{filename}"
+        temp_path = export_dir / f".{artifact_id}-{uuid.uuid4().hex}.tmp"
+        try:
+            temp_path.write_bytes(content)
+            artifact_sha256 = _file_sha256(temp_path)
+            os.replace(temp_path, path)
+        finally:
+            temp_path.unlink(missing_ok=True)
+        rendered_at = datetime.now(SHANGHAI)
+        _save_artifact(
+            container,
+            running.model_copy(
+                update={
+                    "status": "ready",
+                    "file_path": str(path),
+                    "file_size_bytes": len(content),
+                    "byte_size": len(content),
+                    "artifact_sha256": artifact_sha256,
+                    "artifact_rendered_at": rendered_at,
+                    "media_type": media_type_for(artifact.format),
+                }
+            ),
+        )
+    except Exception as exc:
+        _save_artifact(
+            container,
+            running.model_copy(
+                update={
+                    "status": "failed",
+                    "file_path": "",
+                    "file_size_bytes": 0,
+                    "byte_size": 0,
+                    "error_message": str(exc)[:500],
+                }
+            ),
+        )
+
+
 def _save_artifact(container, artifact: ExportArtifact) -> bool:
     with _session_factory(container)() as session:
         row = session.get(ExportArtifactRow, artifact.artifact_id)
@@ -815,34 +1466,82 @@ def _get_artifact(container, artifact_id: str) -> ExportArtifact | None:
         row = session.get(ExportArtifactRow, artifact_id)
         if row is None:
             return None
-        return ExportArtifact(
-            artifact_id=row.artifact_id,
-            report_id=row.report_id,
-            format=row.format,
-            file_path=row.file_path,
-            file_size_bytes=row.file_size_bytes,
-            content_hash=row.content_hash,
-            created_at=datetime.fromisoformat(row.created_at),
-            created_by=row.created_by,
-            row_count=row.row_count,
-            status=row.status,
-            snapshot_content_hash=row.snapshot_content_hash,
-            render_input_hash=row.render_input_hash,
-            template_id=row.template_id,
-            template_version=row.template_version,
-            renderer_version=row.renderer_version,
-            artifact_sha256=row.artifact_sha256,
-            media_type=row.media_type,
-            byte_size=row.byte_size,
-            artifact_rendered_at=(
-                datetime.fromisoformat(row.artifact_rendered_at)
-                if row.artifact_rendered_at is not None
-                else None
-            ),
-            artifact_requested_by=row.artifact_requested_by,
-            idempotency_key=row.idempotency_key,
-            error_message=row.error_message,
-        )
+        return _artifact_from_row(row)
+
+
+def _list_artifacts(container, report_ids: tuple[str, ...]) -> list[ExportArtifact]:
+    if not report_ids:
+        return []
+    with _session_factory(container)() as session:
+        rows = session.scalars(
+            select(ExportArtifactRow)
+            .where(ExportArtifactRow.report_id.in_(report_ids))
+            .order_by(ExportArtifactRow.created_at.desc(), ExportArtifactRow.artifact_id.desc())
+        ).all()
+    return [_artifact_from_row(row) for row in rows]
+
+
+def _artifact_from_row(row: ExportArtifactRow) -> ExportArtifact:
+    return ExportArtifact(
+        artifact_id=row.artifact_id,
+        report_id=row.report_id,
+        format=row.format,
+        file_path=row.file_path,
+        file_size_bytes=row.file_size_bytes,
+        content_hash=row.content_hash,
+        created_at=datetime.fromisoformat(row.created_at),
+        created_by=row.created_by,
+        row_count=row.row_count,
+        status=row.status,
+        snapshot_content_hash=row.snapshot_content_hash,
+        render_input_hash=row.render_input_hash,
+        template_id=row.template_id,
+        template_version=row.template_version,
+        renderer_version=row.renderer_version,
+        artifact_sha256=row.artifact_sha256,
+        media_type=row.media_type,
+        byte_size=row.byte_size,
+        artifact_rendered_at=(
+            datetime.fromisoformat(row.artifact_rendered_at)
+            if row.artifact_rendered_at is not None
+            else None
+        ),
+        artifact_requested_by=row.artifact_requested_by,
+        idempotency_key=row.idempotency_key,
+        error_message=row.error_message,
+    )
+
+
+def _artifact_report_revision(container, artifact: ExportArtifact) -> int | None:
+    for result in container.report_service.list_report_results((artifact.report_id,)):
+        snapshot = result.snapshot
+        if (
+            isinstance(snapshot, ReportSnapshotV4)
+            and snapshot.content_hash == artifact.snapshot_content_hash
+        ):
+            return snapshot.revision
+    return None
+
+
+def _export_job_response(
+    artifact: ExportArtifact,
+    report: ReportCenterVersion | None,
+) -> ReportExportJobResponse:
+    return ReportExportJobResponse(
+        artifact_id=artifact.artifact_id,
+        report_id=artifact.report_id,
+        report_revision=report.revision if report is not None else None,
+        format=artifact.format.value,
+        status=artifact.status,
+        created_at=artifact.created_at,
+        created_by=artifact.created_by,
+        file_size_bytes=artifact.file_size_bytes,
+        row_count=artifact.row_count,
+        snapshot_content_hash=artifact.snapshot_content_hash,
+        artifact_sha256=artifact.artifact_sha256,
+        media_type=artifact.media_type,
+        error_message=artifact.error_message,
+    )
 
 
 def _find_artifact_by_idempotency(container, idempotency_key: str) -> ExportArtifact | None:
@@ -924,7 +1623,7 @@ def _run_pdf_export(container, artifact_id: str, report_id: str) -> None:
                 outcome="ok",
                 reason="export_ready",
                 row_count=ready.row_count or 0,
-                release_id=snapshot.release_id,
+                release_id=_snapshot_release_id(snapshot),
                 started=started,
             )
     except Exception:
@@ -1029,6 +1728,26 @@ def _html_renderer(container) -> HtmlReportRenderer:
     return getattr(container, "report_html_renderer", _DEFAULT_HTML_RENDERER)
 
 
+def _snapshot_report_id(
+    snapshot: ReportSnapshot | ReportSnapshotV3 | ReportSnapshotV4,
+) -> str:
+    return (
+        snapshot.report_snapshot_id
+        if isinstance(snapshot, ReportSnapshotV4)
+        else snapshot.report_id
+    )
+
+
+def _snapshot_release_id(
+    snapshot: ReportSnapshot | ReportSnapshotV3 | ReportSnapshotV4,
+) -> str | None:
+    return (
+        snapshot.runtime_ref.release_id
+        if isinstance(snapshot, ReportSnapshotV4)
+        else snapshot.release_id
+    )
+
+
 def _file_sha256(path: Path) -> str:
     digest = hashlib.sha256()
     with path.open("rb") as stream:
@@ -1113,12 +1832,12 @@ def _audit_export_failure(
     _audit(
         outbox,
         request_id=request_id,
-        report_id=snapshot.report_id,
+        report_id=_snapshot_report_id(snapshot),
         export_format=export_format,
         outcome="error",
         reason=reason,
         row_count=0,
-        release_id=snapshot.release_id,
+        release_id=_snapshot_release_id(snapshot),
         started=started,
     )
 

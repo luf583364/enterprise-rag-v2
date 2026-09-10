@@ -91,9 +91,7 @@ def adjudicate_business_identifier_candidate(
     # common in row projections.  They are not aggregation instructions by
     # themselves.  Require an explicit analytical action before retaining an
     # analytics goal that would otherwise introduce a time-scope blocker.
-    has_analytics_signal = any(
-        token.casefold() in query_text for token in _ANALYTICS_ACTION_TOKENS
-    )
+    has_analytics_signal = any(token.casefold() in query_text for token in _ANALYTICS_ACTION_TOKENS)
     has_comparison_signal = any(token.casefold() in query_text for token in _COMPARISON_TOKENS)
     removable_types: set[str] = set()
     for item in candidate.goal_candidates:

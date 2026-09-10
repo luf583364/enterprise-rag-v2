@@ -4,6 +4,61 @@ All notable changes to this project are documented here. Format loosely follows
 [Keep a Changelog](https://keepachangelog.com/); versioning follows
 [SemVer](https://semver.org/) (pre-1.0: breaking changes may land on any minor bump).
 
+## [0.5.0] — 2026-09-10
+
+Consolidated development release for the attachment workspace, governed
+reporting, routing/execution improvements and security fixes accumulated since
+0.4.0. This tag records the source state; it does not expand production
+permissions or approve a rollout gate.
+
+### Added
+- **Attachment workspace**: asynchronous upload/parse jobs, session-owned
+  attachment catalog, find/preview/download/delete flows and execution progress.
+  Deleting a conversation removes its attachments; the catalog aggregates
+  surviving conversations.
+- **Fixed attachment analysis template**: conclusion, document overview, core
+  findings and audience-grouped actions, with notices at the end. Each
+  recommendation is verified separately against its actual factual premises.
+  Completed analysis can be reused for the same authorized inputs and template
+  version; an explicit reanalysis action refreshes it.
+- **Governed reporting**: versioned report request/snapshot/delivery contracts,
+  standard report periods, historical-analysis reuse, recurring schedule control,
+  report notifications and consistent HTML/PDF/XLSX/CSV delivery.
+- **Administration and diagnostics**: revised overview dashboard, account-filtered
+  question/answer diagnostics and an audited recovery script for missing query logs.
+- Updated API/architecture decisions, interactive architecture diagram sources,
+  implementation plans, synthetic report examples and verification records.
+
+### Changed
+- Consolidated query routing, authoritative conversation context and bounded
+  execution planning on the existing five-layer runtime chain.
+- Tightened selected knowledge-skill scope, typed evidence/analysis/delivery
+  contracts and failure/progress propagation.
+- Aligned API, web and desktop package versions at **0.5.0**. Added local artifact
+  exclusions for test databases, uploads, backups and real business report exports.
+
+### Fixed
+- Account/session isolation races, missing stream completion handling, synchronous
+  I/O blocking, clarification continuity and misleading partial-failure outcomes.
+- Attachment summaries losing recommendation groups after one statement fails
+  verification; fixed template output preserves only individually verified content.
+- Desktop startup/database readiness handling and Oracle initialization isolation.
+- Query logging gaps in the primary chat path and report export/preview integrity.
+
+### Upgrade and verification
+- The migration chain now includes **0036–0042**, with a single head
+  `20260909_0042`. Back up an existing database before applying `alembic upgrade head`.
+- New capability switches retain safe disabled defaults in `.env.example`;
+  local credentials, `.env` and the local YAML configuration are not published.
+  See the operating guide for dependencies and rollback behavior.
+- Release checks: **294 backend**, **219 frontend**, **86 affected evaluation**
+  and **17 desktop** tests passed; web build passed. No new full regression run.
+  Details: `docs/reports/2026-09-10-v0.5.0-release.md`.
+- **Known limitation:** the latest real GLM attachment proposal checks timed out
+  at 60 seconds. Local template/reuse tests pass, but real-model end-to-end
+  acceptance remains unverified. Production rollout and broader user access
+  remain separate owner decisions.
+
 ## [0.4.0] — 2026-08-31
 
 Development release that consolidates the governed analytics work and the

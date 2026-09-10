@@ -5,6 +5,41 @@ import { freezeAnalysisReport, requestAnalysisDetails, runBusinessTurn } from ".
 type FetchMock = Mock<[input: RequestInfo | URL, init?: RequestInit], Promise<Response>>;
 
 describe("unified dialogue api", () => {
+  it.each(["ready", "partial"])("keeps a delivered %s AnswerView with warnings out of failed status", async (status) => {
+    vi.stubGlobal("fetch", mockFetch(() => sseResponse([
+      event("start", start("attachment-result")),
+      event("warning", { type: "warning", code: "attachment_analysis_partial", message: "部分内容" }),
+      event("answer_delta", { type: "answer_delta", content: "已核验的附件总结" }),
+      event("answer_view", { type: "answer_view", view_model: {
+        schema_version: "answer-view-model.v1", request_id: "attachment-result",
+        content_hash: "a".repeat(64), status, blocks: [], citations: [],
+      } }),
+      event("done", { type: "done", request_id: "attachment-result", latency_ms: 1 }),
+    ])));
+    const result = await runBusinessTurn(turn("总结附件"));
+    expect(result.status).toBe("success");
+    expect(result.diagnostics.error_code).toBe("attachment_analysis_partial");
+    expect(result.raw_response).toHaveProperty("events");
+  });
+
+  it.each(["error", "failed_view", "incomplete"])("does not hide %s behind an earlier AnswerView", async (failure) => {
+    const items = [
+      event("start", start("attachment-error")),
+      event("answer_view", { type: "answer_view", view_model: {
+        schema_version: "answer-view-model.v1", request_id: "attachment-error",
+        content_hash: "a".repeat(64), status: "partial", blocks: [], citations: [],
+      } }),
+    ];
+    if (failure === "error") items.push(event("error", { type: "error", code: "attachment_failed", message: "失败" }));
+    if (failure === "failed_view") items.push(event("answer_view", { type: "answer_view", view_model: {
+      schema_version: "answer-view-model.v1", request_id: "attachment-error",
+      content_hash: "b".repeat(64), status: "failed", blocks: [], citations: [],
+    } }));
+    if (failure !== "incomplete") items.push(event("done", { type: "done", request_id: "attachment-error", latency_ms: 1 }));
+    vi.stubGlobal("fetch", mockFetch(() => sseResponse(items)));
+    expect((await runBusinessTurn(turn("总结附件"))).status).toBe("failed");
+  });
+
   it("marks EOF without done as interrupted while preserving received text", async () => {
     vi.stubGlobal("fetch", mockFetch(() => sseResponse([
       event("start", start("interrupted-1")),

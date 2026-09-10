@@ -114,7 +114,9 @@ class _SkillManifestPayloadV1(ContractModel):
         min_length=1,
         max_length=32,
     )
-    required_source_capability_ids: tuple[ContractId, ...] = Field(default_factory=tuple, max_length=64)
+    required_source_capability_ids: tuple[ContractId, ...] = Field(
+        default_factory=tuple, max_length=64
+    )
     tool_contract_refs: tuple[VersionedArtifactRefV1, ...] = Field(min_length=1, max_length=32)
     input_schema_ref: VersionedArtifactRefV1
     output_schema_ref: VersionedArtifactRefV1
@@ -211,7 +213,11 @@ def validate_skill_manifest_payload(
 ) -> SkillManifestV1:
     """Revalidate raw manifest data before it crosses a future publish boundary."""
 
-    raw_payload = candidate.model_dump(mode="json") if isinstance(candidate, SkillManifestV1) else dict(candidate)
+    raw_payload = (
+        candidate.model_dump(mode="json")
+        if isinstance(candidate, SkillManifestV1)
+        else dict(candidate)
+    )
     _assert_no_forbidden_definition_field(raw_payload)
     return SkillManifestV1.model_validate(raw_payload)
 
@@ -219,7 +225,9 @@ def validate_skill_manifest_payload(
 def _validate_skill_id(value: str) -> None:
     parts = value.split(".")
     if len(parts) < 2 or any(not part for part in parts):
-        raise ValueError("skill_id must use a non-empty namespace, for example knowledge.answer-policy")
+        raise ValueError(
+            "skill_id must use a non-empty namespace, for example knowledge.answer-policy"
+        )
 
 
 def _validate_skill_version(value: str) -> None:

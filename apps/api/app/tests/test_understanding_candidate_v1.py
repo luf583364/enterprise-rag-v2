@@ -91,3 +91,67 @@ def test_empty_candidate_has_no_invented_intent() -> None:
 
     assert candidate.intent_families == ()
     assert candidate.intent_subtypes == ()
+
+
+@pytest.mark.parametrize(
+    ("report_fields", "expected_kind"),
+    (
+        (
+            {
+                "report_kind": "standard",
+                "report_family": "sales",
+                "report_period": "2026年8月",
+                "period_mode": "completed",
+            },
+            "standard",
+        ),
+        (
+            {
+                "report_kind": "ad_hoc",
+                "analysis_reference_candidate": "当前分析",
+            },
+            "ad_hoc",
+        ),
+    ),
+)
+def test_report_fields_are_bounded_untrusted_candidates(
+    report_fields: dict[str, str], expected_kind: str
+) -> None:
+    candidate = _candidate(
+        intent_families=["analytical_delivery"],
+        intent_subtypes=["report_delivery"],
+        desired_output="report",
+        deliverable_spec={"response_mode": "report_only"},
+        **report_fields,
+    )
+
+    assert candidate.report_kind == expected_kind
+    assert not any(field.startswith("authorized") for field in UnderstandingCandidate.model_fields)
+
+
+@pytest.mark.parametrize(
+    "forbidden_field",
+    (
+        "report_template",
+        "authorized_analysis_output_ref",
+        "authorization_granted",
+    ),
+)
+def test_report_candidate_rejects_template_and_authorization_claims(
+    forbidden_field: str,
+) -> None:
+    with pytest.raises(ValidationError, match="Extra inputs are not permitted"):
+        _candidate(
+            intent_families=["analytical_delivery"],
+            intent_subtypes=["report_delivery"],
+            **{forbidden_field: "model-controlled"},
+        )
+
+
+def test_report_candidate_rejects_invalid_kind_mode_and_blank_values() -> None:
+    with pytest.raises(ValidationError):
+        _candidate(report_kind="custom")
+    with pytest.raises(ValidationError):
+        _candidate(period_mode="rolling")
+    with pytest.raises(ValidationError):
+        _candidate(report_family="   ")

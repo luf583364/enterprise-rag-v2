@@ -3,6 +3,7 @@ import type {
   BadCaseRecord,
   BadCaseStatus,
   QueryLogRecord,
+  QueryActor,
 } from "@/types/observability";
 
 import { consoleFetchJson } from "@/modules/console/api/client";
@@ -204,12 +205,18 @@ function mapOperationSnapshotError(error: unknown): unknown {
   return error;
 }
 
-export async function getTraceQueries(limit = 200): Promise<QueryLogRecord[]> {
+export async function getTraceQueries(limit = 200, actorId?: string): Promise<QueryLogRecord[]> {
   if (useMock) {
-    return delay(queryLogsMock.slice(0, limit));
+    return delay(queryLogsMock.filter((record) => !actorId || record.actor_id === actorId).slice(0, limit));
   }
 
-  return consoleFetchJson<QueryLogRecord[]>(`/api/observability/queries?limit=${limit}`);
+  const actorFilter = actorId ? `&actor_id=${encodeURIComponent(actorId)}` : "";
+  return consoleFetchJson<QueryLogRecord[]>(`/api/observability/queries?limit=${limit}${actorFilter}`);
+}
+
+export async function getQueryActors(): Promise<QueryActor[]> {
+  if (useMock) return [];
+  return consoleFetchJson<QueryActor[]>("/api/observability/query-actors");
 }
 
 export async function getQueryDetail(requestId: string): Promise<QueryDetail> {

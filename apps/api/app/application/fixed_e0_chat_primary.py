@@ -9,8 +9,12 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from typing import Protocol
+
+import anyio
 
 from app.application.authorized_resource_routing_service import ResourceRoutingDecision
+from app.application.knowledge_base_access_guard import KnowledgeBaseSourceBinding
 from app.application.fixed_e0_primary_runtime import (
     FixedE0PrimaryRuntime,
     FixedE0PrimaryRuntimeError,
@@ -32,7 +36,11 @@ from app.domain.query_routing.hashing import canonical_sha256
 from app.domain.query_routing.query_envelope import QueryEnvelope
 from app.domain.query_routing.route_plan import RoutePlan
 from app.domain.query_routing.scope_grant import AuthorizedScopeGrant
-from app.domain.skill_runtime.fixed_e0_compile import FixedE0SkillCompileRequestV1
+from app.domain.skill_runtime.fixed_e0_compile import (
+    FixedE0SkillCompileRequestV1,
+    KnowledgeSkillCompileRequestV2,
+)
+from app.domain.skill_runtime.knowledge_scope import KnowledgeSkillScopeV1, KnowledgeSkillSourceV1
 from app.domain.skill_runtime.fixed_e0_primary import FixedE0PrimaryContextPacketV1
 
 _FIXED_E0_SKILL_ID = "knowledge.answer-policy"
@@ -44,6 +52,10 @@ _FIXED_E0_EVIDENCE_REQUIREMENTS = (
         minimum_distinct_items=1,
     ),
 )
+
+
+class KnowledgeAccessRevalidator(Protocol):
+    def revalidate_snapshot_access(self, **kwargs) -> None: ...
 
 
 class FixedE0ChatPrimaryError(RuntimeError):
@@ -71,8 +83,14 @@ class FixedE0ChatPrimary:
         catalog_provider: BuiltInSkillCatalogProvider,
         compiler: FixedE0SkillPlanCompiler,
         runtime: FixedE0PrimaryRuntime,
+        selected_scope_enabled: bool = False,
+        access_revalidator: KnowledgeAccessRevalidator | None = None,
     ) -> None:
         self._catalog, self._compiler, self._runtime = catalog_provider, compiler, runtime
+        self._selected_scope_enabled = selected_scope_enabled
+        self._access_revalidator = access_revalidator
+        if selected_scope_enabled and access_revalidator is None:
+            raise ValueError("knowledge Skill selected scope requires current access guard")
 
     async def run(
         self,
@@ -91,9 +109,48 @@ class FixedE0ChatPrimary:
             route_plan=route_plan,
             grant=grant,
             resource_routing=resource_routing,
+            allow_selected_scope=self._selected_scope_enabled,
         )
+        knowledge_scope = None
+        if self._selected_scope_enabled:
+            try:
+                by_kb = {
+                    binding.kb_id: binding for binding in resource_routing.selected_source_bindings
+                }
+                knowledge_scope = KnowledgeSkillScopeV1(
+                    grant=grant,
+                    snapshot=resource_routing.knowledge_base_snapshot,
+                    sources=tuple(
+                        KnowledgeSkillSourceV1(
+                            source_id=by_kb[kb].source_id,
+                            kb_id=kb,
+                            document_ids=by_kb[kb].document_ids,
+                        )
+                        for kb in resource_routing.plan.selected_resource_ids
+                    ),
+                    auth_session_id=resource_routing.auth_session_id,
+                    identity_version=resource_routing.identity_version,
+                )
+                requested = query_envelope.requested_resources
+                if (
+                    knowledge_scope.auth_session_id != query_envelope.actor_context.auth_session_id
+                    or knowledge_scope.identity_version
+                    != query_envelope.actor_context.identity_version
+                    or grant.actor_id != query_envelope.actor_context.actor_id
+                ):
+                    raise ValueError("knowledge Skill actor/session mismatch")
+                if requested.selection_mode == "scoped" and not {
+                    item.kb_id for item in knowledge_scope.sources
+                } <= set(requested.knowledge_base_ids):
+                    raise ValueError("selected knowledge bases exceed explicit scope")
+            except (ValueError, KeyError) as exc:
+                raise FixedE0ChatPrimaryError("KNOWLEDGE_SKILL_SELECTION_INVALID") from exc
         catalog = self._catalog.get_release()
-        pins = tuple(entry.skill_pin for entry in catalog.entries if entry.skill_pin.skill_id == _FIXED_E0_SKILL_ID)
+        pins = tuple(
+            entry.skill_pin
+            for entry in catalog.entries
+            if entry.skill_pin.skill_id == _FIXED_E0_SKILL_ID
+        )
         if len(pins) != 1:
             raise FixedE0ChatPrimaryError("FIXED_E0_CATALOG_PIN_UNAVAILABLE")
         if (
@@ -115,17 +172,26 @@ class FixedE0ChatPrimary:
         )
         runtime_ref = RuntimeRef(
             release_id=query_envelope.runtime_snapshot.release_id,
-            runtime_data_profile_id=f"knowledge-source:{source.source_id}",
+            runtime_data_profile_id=(
+                f"knowledge-selection:{canonical_sha256([item.model_dump(mode='json') for item in knowledge_scope.sources])[:24]}"
+                if knowledge_scope is not None
+                else f"knowledge-source:{source.source_id}"
+            ),
             runtime_data_profile_version=query_envelope.runtime_snapshot.data_profile_version,
             capability_registry_version=grant.capability_registry_version,
             source_binding_version=grant.source_binding_version,
             policy_snapshot_version=_policy_snapshot_version(grant),
         )
         now = datetime.now(UTC)
-        compile_request = FixedE0SkillCompileRequestV1.build(
+        request_type = (
+            KnowledgeSkillCompileRequestV2
+            if knowledge_scope is not None
+            else FixedE0SkillCompileRequestV1
+        )
+        compile_request = request_type.build(
             compile_request_id=(
                 "fixed-e0-chat-compile:"
-                f"{canonical_sha256({'request': request_ref, 'source': source.source_id})[:24]}"
+                f"{canonical_sha256({'request': request_ref.model_dump(mode='json'), 'source': source.source_id})[:24]}"
             ),
             catalog_release_ref=catalog.to_ref(),
             skill_pin=pins[0],
@@ -138,6 +204,7 @@ class FixedE0ChatPrimary:
             runtime_ref=runtime_ref,
             source_binding_id=source.source_id,
             requested_at=now,
+            **({"knowledge_scope": knowledge_scope} if knowledge_scope is not None else {}),
         )
         try:
             compilation = self._compiler.compile(compile_request)
@@ -166,6 +233,24 @@ class FixedE0ChatPrimary:
             )
         except FixedE0PrimaryRuntimeError as exc:
             raise FixedE0ChatPrimaryError(exc.code) from exc
+        if knowledge_scope is not None:
+            await anyio.to_thread.run_sync(
+                lambda: self._access_revalidator.revalidate_snapshot_access(
+                    stage="delivery",
+                    scope_grant=grant,
+                    auth_session_id=knowledge_scope.auth_session_id,
+                    identity_version=knowledge_scope.identity_version,
+                    snapshot_refs=tuple(
+                        ref
+                        for ref in knowledge_scope.snapshot.knowledge_bases
+                        if ref.kb_id in {source.kb_id for source in knowledge_scope.sources}
+                    ),
+                    source_bindings=tuple(
+                        KnowledgeBaseSourceBinding(**item.model_dump())
+                        for item in knowledge_scope.sources
+                    ),
+                )
+            )
         return FixedE0ChatPrimaryResult(
             view_model=result.delivery_artifact.answer_view,
             citations=result.delivery_artifact.answer_view.citations,
@@ -181,6 +266,7 @@ def _validated_single_knowledge_binding(
     route_plan: RoutePlan,
     grant: AuthorizedScopeGrant,
     resource_routing: ResourceRoutingDecision,
+    allow_selected_scope: bool = False,
 ):
     if (
         route_plan.disposition != "proceed"
@@ -214,6 +300,28 @@ def _validated_single_knowledge_binding(
         or datetime.now(UTC) >= grant.expires_at
     ):
         raise FixedE0ChatPrimaryError("FIXED_E0_SCOPE_NOT_EXECUTABLE")
+    if allow_selected_scope:
+        bindings = resource_routing.selected_source_bindings
+        selection = resource_routing.plan
+        selected = tuple(selection.selected_resource_ids)
+        if (
+            resource_routing.scope_grant != grant
+            or selection.outcome != "selected"
+            or selection.request_id != grant.request_id
+            or selection.trace_id != grant.trace_id
+            or selection.route_plan_id != route_plan.route_plan_id
+            or selection.route_plan_revision != route_plan.revision
+            or selection.scope_grant_id != grant.grant_id
+            or selection.scope_grant_hash != grant.grant_hash
+            or not bindings
+            or len(bindings) != len(selected)
+            or len({item.kb_id for item in bindings}) != len(bindings)
+            or {item.kb_id for item in bindings} != set(selected)
+            or not set(selected) <= set(grant.knowledge_base_ids)
+            or not {item.source_id for item in bindings} <= set(grant.authorized_source_ids)
+        ):
+            raise FixedE0ChatPrimaryError("KNOWLEDGE_SKILL_SELECTION_INVALID")
+        return next(item for item in bindings if item.kb_id == selected[0])
     if resource_routing.scope_grant != grant or len(resource_routing.selected_source_bindings) != 1:
         raise FixedE0ChatPrimaryError("FIXED_E0_SINGLE_RESOURCE_REQUIRED")
     binding = resource_routing.selected_source_bindings[0]

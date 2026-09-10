@@ -133,9 +133,7 @@ def test_committed_registry_contains_only_owner_approved_current_goals() -> None
 def test_committed_attachment_goal_is_semantic_and_requires_temporary_attachment_evidence() -> None:
     registry_path = Path(__file__).resolve().parents[2] / "config" / "goal_registry.example.yaml"
 
-    goal = GoalRegistry.from_yaml(registry_path).require(
-        "knowledge.attachment_full_text_analysis"
-    )
+    goal = GoalRegistry.from_yaml(registry_path).require("knowledge.attachment_full_text_analysis")
 
     assert goal.domain == "knowledge"
     assert goal.allowed_evidence_kinds == ("temporary_attachment",)
@@ -143,12 +141,12 @@ def test_committed_attachment_goal_is_semantic_and_requires_temporary_attachment
     assert goal.blocking_slot_types == ()
 
 
-def test_committed_targeted_attachment_goal_is_semantic_and_requires_temporary_attachment_evidence() -> None:
+def test_committed_targeted_attachment_goal_is_semantic_and_requires_temporary_attachment_evidence() -> (
+    None
+):
     registry_path = Path(__file__).resolve().parents[2] / "config" / "goal_registry.example.yaml"
 
-    goal = GoalRegistry.from_yaml(registry_path).require(
-        "knowledge.attachment_targeted_question"
-    )
+    goal = GoalRegistry.from_yaml(registry_path).require("knowledge.attachment_targeted_question")
 
     assert goal.domain == "knowledge"
     assert goal.allowed_evidence_kinds == ("temporary_attachment",)

@@ -11,6 +11,7 @@ from datetime import date, datetime
 
 from app.application.governed_analytics_execution_input_v2 import (
     GovernedAnalyticsExecutionInputV2,
+    GovernedReportWindowV1,
 )
 from app.application.lf_runtime_closure import ResolvedLfRuntimeClosure
 from app.domain.agent_run.execution_plan import (
@@ -31,6 +32,7 @@ from app.domain.agent_run.governed_analytics_query_spec import (
 )
 from app.domain.agent_run.governed_parameter_bindings import (
     GovernedDateParameterV1,
+    GovernedDateTimeParameterV1,
     GovernedParameterBindingsV1,
     GovernedParameterSchemaArtifactV1,
 )
@@ -69,13 +71,14 @@ def compile_governed_lf_analytics_execution_v2(
     row_policy_refs: tuple[VersionedArtifactRefV1, ...],
     field_policy_refs: tuple[VersionedArtifactRefV1, ...],
     resolved_policies: ResolvedGovernedAnalyticsPoliciesV1,
-    period_start: date,
-    period_end_exclusive: date,
+    period_start: date | datetime,
+    period_end_exclusive: date | datetime,
     timezone: str = "Asia/Shanghai",
+    report_window: GovernedReportWindowV1 | None = None,
 ) -> tuple[GovernedAnalyticsExecutionInputV2, ExecutionPlan]:
     """Compile one fixed LF query into existing input and plan contracts."""
 
-    _require_whole_month_bounds(period_start, period_end_exclusive)
+    _require_period_bounds(period_start, period_end_exclusive, report_window=report_window)
     if query_id not in LF_ACCEPTANCE_QUERY_IDS:
         raise ValueError("governed LF compiler accepts only the five fixed query IDs")
     item = catalog.resolve_analytics(query_id)
@@ -120,12 +123,18 @@ def compile_governed_lf_analytics_execution_v2(
             query_id=item.id,
             query_version=item.query_version,
             parameter_name=parameter.name,
+            value_type="datetime" if isinstance(period_start, datetime) else "date",
         )
         for parameter in item.parameters
     )
+    parameter_type = (
+        GovernedDateTimeParameterV1
+        if isinstance(period_start, datetime)
+        else GovernedDateParameterV1
+    )
     parameters = (
-        GovernedDateParameterV1(parameter_name="period_start", value=period_start),
-        GovernedDateParameterV1(
+        parameter_type(parameter_name="period_start", value=period_start),
+        parameter_type(
             parameter_name="period_end_exclusive",
             value=period_end_exclusive,
         ),
@@ -205,6 +214,7 @@ def compile_governed_lf_analytics_execution_v2(
         semantic_closure=semantic_closure,
         runtime_lineage=runtime_lineage,
         timezone=timezone,
+        report_window=report_window,
     )
     return execution_input, _single_node_plan(
         execution_input=execution_input,
@@ -363,17 +373,34 @@ def _result_schema_ref(
     )
 
 
-def _require_whole_month_bounds(period_start: date, period_end_exclusive: date) -> None:
-    if (
-        isinstance(period_start, datetime)
-        or isinstance(period_end_exclusive, datetime)
-        or not isinstance(period_start, date)
-        or not isinstance(period_end_exclusive, date)
-        or period_start >= period_end_exclusive
-        or period_start.day != 1
-        or period_end_exclusive.day != 1
+def _require_period_bounds(
+    period_start: date | datetime,
+    period_end_exclusive: date | datetime,
+    *,
+    report_window: GovernedReportWindowV1 | None,
+) -> None:
+    if type(period_start) is not type(period_end_exclusive) or period_start >= period_end_exclusive:
+        raise ValueError("governed LF periods must be ordered and use one temporal type")
+    if report_window is None:
+        if (
+            isinstance(period_start, datetime)
+            or period_start.day != 1
+            or period_end_exclusive.day != 1
+        ):
+            raise ValueError("governed LF periods must be ordered whole-month boundaries")
+        return
+    if not isinstance(period_start, datetime) or (
+        period_start.tzinfo is None
+        or period_start.utcoffset() is None
+        or period_end_exclusive.tzinfo is None
+        or period_end_exclusive.utcoffset() is None
     ):
-        raise ValueError("governed LF periods must be ordered whole-month boundaries")
+        raise ValueError("report LF periods must be exact timezone-aware instants")
+    if (period_start, period_end_exclusive) != (
+        report_window.start_at,
+        report_window.end_at_exclusive,
+    ):
+        raise ValueError("report LF periods must equal the report window")
 
 
 __all__ = [

@@ -227,11 +227,19 @@ class AttachmentRetrievedChunkSupportContentV1(ContractModel):
             raise ValueError("only exact locator Evidence hit may be protected")
         if (self.row_start is None) != (self.row_end is None):
             raise ValueError("targeted attachment Evidence row locator requires both bounds")
-        if self.row_start is not None and self.row_end is not None and self.row_end < self.row_start:
+        if (
+            self.row_start is not None
+            and self.row_end is not None
+            and self.row_end < self.row_start
+        ):
             raise ValueError("targeted attachment Evidence row locator is reversed")
         if (self.char_start is None) != (self.char_end is None):
             raise ValueError("targeted attachment Evidence character locator requires both bounds")
-        if self.char_start is not None and self.char_end is not None and self.char_end <= self.char_start:
+        if (
+            self.char_start is not None
+            and self.char_end is not None
+            and self.char_end <= self.char_start
+        ):
             raise ValueError("targeted attachment Evidence character locator must be ordered")
         return self
 

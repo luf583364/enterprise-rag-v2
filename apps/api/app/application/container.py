@@ -23,7 +23,6 @@ from app.application.evidence_assembler import EvidenceAssembler
 from app.application.ingestion_service import IngestionService
 from app.application.goal_routing_service import GoalRoutingService
 from app.application.mapping_resolution_service import MappingResolutionService
-from app.application.operating_analysis_service import OperatingAnalysisService
 from app.application.operation_snapshot_service import OperationSnapshotService
 from app.application.operation_review_service import OperationReviewService
 from app.application.outbox_worker import drain
@@ -55,7 +54,6 @@ from app.domain.agent_run.execution_plan import ExecutionPlanCompiler
 from app.domain.agent_run.claim_verifier import ClaimBuilder, ClaimVerifier
 from app.domain.agent_run.delta_replanner import DeltaReplanner
 from app.domain.agent_run.planning import AgentAnalysisPlanner
-from app.domain.agent_run.router import MainHierarchicalRouter
 from app.domain.agent_run.sufficiency import EvidenceSufficiencyJudge
 from app.domain.context.rewriter import LlmSemanticUnderstander
 from app.domain.retrieval.planner import RetrievalIndexBinding, RetrievalPlanner
@@ -204,6 +202,24 @@ def validate_query_routing_runtime_dependencies(
         if missing:
             raise RuntimeError(
                 "chat attachments missing dependencies: " + ",".join(sorted(missing))
+            )
+
+    if flags.chat_attachment_catalog and (
+        not flags.chat_attachments_v1 or persistence_backend != "sqlite"
+    ):
+        raise RuntimeError("chat attachment catalog requires owned SQLite attachments")
+
+    if flags.chat_attachment_async_jobs:
+        async_job_requirements = {
+            "chat_api": flags.chat_api,
+            "chat_attachments_v1": flags.chat_attachments_v1,
+        }
+        missing = sorted(name for name, enabled in async_job_requirements.items() if not enabled)
+        if persistence_backend != "sqlite":
+            missing.append("sqlite_persistence")
+        if missing:
+            raise RuntimeError(
+                "chat attachment async jobs missing dependencies: " + ",".join(sorted(missing))
             )
 
     if flags.chat_attachment_full_text_analysis_v1:
@@ -453,52 +469,14 @@ class Container:
         self.parser_router = build_parser_router(settings)
         self.file_store = FileStore()
         self.secret_provider = EnvSecretProvider()
+        self.chat_attachment_catalog = None
         self.chat_attachment_store = None
         self.chat_attachment_service = None
+        self.chat_attachment_job_store = None
+        self.chat_attachment_job_service = None
         self.temporary_attachment_scope_resolver = None
         self.temporary_attachment_execution_plan_compiler = None
         self.temporary_attachment_targeted_plan_compiler = None
-        if settings.flags.chat_attachments_v1:
-            from app.application.chat_attachment_service import ChatAttachmentService
-            from app.infrastructure.storage.chat_attachment_store import (
-                FileChatAttachmentStore,
-            )
-
-            self.chat_attachment_store = FileChatAttachmentStore()
-            self.chat_attachment_service = ChatAttachmentService(
-                store=self.chat_attachment_store,
-                parser_router=self.parser_router,
-            )
-            if settings.flags.chat_attachment_full_text_analysis_v1:
-                from app.application.temporary_attachment_scope_resolver import (
-                    TemporaryAttachmentScopeResolver,
-                )
-
-                self.temporary_attachment_scope_resolver = TemporaryAttachmentScopeResolver(
-                    self.chat_attachment_store
-                )
-                from app.application.temporary_attachment_execution_plan_compiler import (
-                    AttachmentFullTextExecutionPlanCompiler,
-                )
-
-                self.temporary_attachment_execution_plan_compiler = (
-                    AttachmentFullTextExecutionPlanCompiler(
-                        scope_resolver=self.temporary_attachment_scope_resolver,
-                        enabled=True,
-                    )
-                )
-                if settings.flags.chat_attachment_targeted_retrieval_v1:
-                    from app.application.temporary_attachment_targeted_plan_compiler import (
-                        AttachmentTargetedExecutionPlanCompiler,
-                    )
-
-                    self.temporary_attachment_targeted_plan_compiler = (
-                        AttachmentTargetedExecutionPlanCompiler(
-                            scope_resolver=self.temporary_attachment_scope_resolver,
-                            enabled=True,
-                        )
-                    )
-
         # P0-1 (plan doc): persistence_backend=sqlite swaps EVERY app-state
         # store to the durable implementations behind unchanged interfaces —
         # KB registry, vector store, jobs/quality (dict-compatible), bad
@@ -546,6 +524,71 @@ class Container:
             self.badcase_store = BadCaseStore()
             self.jobs = InMemoryIngestionJobStore()
             self.file_quality_stats = {}
+
+        if settings.flags.chat_attachments_v1:
+            from app.application.chat_attachment_service import ChatAttachmentService
+            from app.infrastructure.storage.catalog_chat_attachment_store import (
+                CatalogChatAttachmentStore,
+            )
+            from app.infrastructure.persistence.sqlite_chat_attachment_catalog import (
+                SqliteChatAttachmentCatalog,
+            )
+
+            self.chat_attachment_catalog = SqliteChatAttachmentCatalog(session_factory)
+            self.chat_attachment_store = CatalogChatAttachmentStore(
+                self.chat_attachment_catalog,
+                allow_legacy=not settings.flags.chat_attachment_catalog,
+            )
+            self.chat_attachment_service = ChatAttachmentService(
+                store=self.chat_attachment_store,
+                parser_router=self.parser_router,
+            )
+            if settings.flags.chat_attachment_full_text_analysis_v1:
+                from app.application.temporary_attachment_scope_resolver import (
+                    TemporaryAttachmentScopeResolver,
+                )
+
+                self.temporary_attachment_scope_resolver = TemporaryAttachmentScopeResolver(
+                    self.chat_attachment_store
+                )
+                from app.application.temporary_attachment_execution_plan_compiler import (
+                    AttachmentFullTextExecutionPlanCompiler,
+                )
+
+                self.temporary_attachment_execution_plan_compiler = (
+                    AttachmentFullTextExecutionPlanCompiler(
+                        scope_resolver=self.temporary_attachment_scope_resolver,
+                        enabled=True,
+                    )
+                )
+                if settings.flags.chat_attachment_targeted_retrieval_v1:
+                    from app.application.temporary_attachment_targeted_plan_compiler import (
+                        AttachmentTargetedExecutionPlanCompiler,
+                    )
+
+                    self.temporary_attachment_targeted_plan_compiler = (
+                        AttachmentTargetedExecutionPlanCompiler(
+                            scope_resolver=self.temporary_attachment_scope_resolver,
+                            enabled=True,
+                        )
+                    )
+
+        if settings.flags.chat_attachment_async_jobs:
+            from app.application.chat_attachment_job_service import (
+                ChatAttachmentJobService,
+            )
+            from app.infrastructure.persistence.sqlite_chat_attachment_job_store import (
+                SqliteChatAttachmentJobStore,
+            )
+
+            self.chat_attachment_job_store = SqliteChatAttachmentJobStore(
+                session_factory, catalog_required=True
+            )
+            self.chat_attachment_job_service = ChatAttachmentJobService(
+                store=self.chat_attachment_job_store,
+                attachments=self.chat_attachment_service,
+            )
+            self.chat_attachment_job_service.recover_expired_jobs()
 
         self.knowledge_base_release_pipeline_enabled = bool(
             settings.flags.knowledge_base_release_pipeline
@@ -930,6 +973,59 @@ class Container:
             base_provider=base_scope_registry_provider,
             session_factory=session_factory,
         )
+        report_sessions = session_factory or make_state_session_factory(settings.database_url)
+        self.governed_standard_reports_v1_enabled = bool(
+            settings.flags.governed_standard_reports_v1
+        )
+        self.historical_analysis_store = None
+        self.historical_analysis_access_service = None
+        self.historical_analysis_routing_authorizer = None
+        self.historical_analysis_recorder = None
+        self.historical_analysis_report_artifact_scope_revalidator = None
+        if self.governed_standard_reports_v1_enabled:
+            from app.application.current_historical_analysis_scope import (
+                CurrentHistoricalAnalysisScopeRevalidator,
+                HistoricalAnalysisReportArtifactScopeRevalidator,
+            )
+            from app.application.effective_capability_service import (
+                EffectiveCapabilityService,
+            )
+            from app.application.historical_analysis_access import (
+                HistoricalAnalysisAccessService,
+                HistoricalAnalysisRecorder,
+                HistoricalAnalysisRoutingAuthorizer,
+            )
+            from app.infrastructure.persistence.identity_store import IdentityStore
+            from app.infrastructure.persistence.sqlite_historical_analysis_store import (
+                SqliteHistoricalAnalysisStore,
+            )
+
+            historical_identities = IdentityStore(report_sessions)
+            historical_revalidator = CurrentHistoricalAnalysisScopeRevalidator(
+                identities=historical_identities,
+                capabilities=EffectiveCapabilityService(historical_identities),
+                registry_provider=self.scope_registry_provider,
+            )
+            self.historical_analysis_store = SqliteHistoricalAnalysisStore(report_sessions)
+            self.historical_analysis_access_service = HistoricalAnalysisAccessService(
+                organization_id=settings.canonical_organization_id,
+                store=self.historical_analysis_store,
+                revalidator=historical_revalidator,
+            )
+            self.historical_analysis_routing_authorizer = HistoricalAnalysisRoutingAuthorizer(
+                organization_id=settings.canonical_organization_id,
+                store=self.historical_analysis_store,
+                revalidator=historical_revalidator,
+            )
+            self.historical_analysis_recorder = HistoricalAnalysisRecorder(
+                organization_id=settings.canonical_organization_id,
+                store=self.historical_analysis_store,
+            )
+            self.historical_analysis_report_artifact_scope_revalidator = (
+                HistoricalAnalysisReportArtifactScopeRevalidator(
+                    self.historical_analysis_access_service
+                )
+            )
         from app.application.resource_authorization_runtime_service import (
             ResourceAuthorizationRuntimeService,
         )
@@ -1058,7 +1154,10 @@ class Container:
             attachment_targeted_retrieval_enabled=(
                 settings.flags.chat_attachment_targeted_retrieval_v1
             ),
+            governed_standard_reports_v1_enabled=(settings.flags.governed_standard_reports_v1),
+            governed_logistics_reports_v1_enabled=(settings.flags.governed_logistics_reports_v1),
             temporary_attachment_scope_resolver=self.temporary_attachment_scope_resolver,
+            historical_analysis_authorizer=self.historical_analysis_routing_authorizer,
         )
         self.route_plan_service = None
         if settings.flags.route_plan_v1:
@@ -1141,6 +1240,7 @@ class Container:
                     clock=lambda: datetime.now(UTC),
                 )
         self.legacy_execution_intent_adapter = None
+        self.goal_execution_resolver = None
         if settings.flags.route_plan_v1:
             from app.application.legacy_execution_intent_adapter import (
                 LegacyExecutionIntentAdapter,
@@ -1151,6 +1251,14 @@ class Container:
                 clock=lambda: datetime.now(UTC),
                 structured_file_lookup_enabled=settings.flags.authorized_resource_routing,
             )
+            if settings.flags.goal_execution_resolution_v1:
+                from app.application.goal_execution_resolver import GoalExecutionResolver
+
+                self.goal_execution_resolver = GoalExecutionResolver(
+                    self.route_plan_validator,
+                    clock=lambda: datetime.now(UTC),
+                    structured_file_lookup_enabled=settings.flags.authorized_resource_routing,
+                )
         self.question_decomposer = build_question_decomposer(settings, app_config)
         self.query_rewriter = build_query_rewriter(settings, app_config)
         workspace_routing_config = app_config.workspace_routing
@@ -1169,14 +1277,6 @@ class Container:
             fallback_timeout_seconds=float(
                 workspace_routing_config.get("llm_timeout_seconds") or 3.0
             ),
-        )
-        self.main_hierarchical_router = MainHierarchicalRouter(legacy_intent_router)
-        self.operating_analysis_service = OperatingAnalysisService(
-            registry=self.agent_run_registry,
-            legacy_router=legacy_intent_router,
-            planner=self.agent_analysis_planner,
-            compiler=self.execution_plan_compiler,
-            relative_time_enabled=settings.flags.relative_time_v1,
         )
         self.answer_service = AnswerService(
             self.retrieval_service,
@@ -1280,6 +1380,7 @@ class Container:
                 verifier=ClaimVerifierV2(),
                 snapshot_builder=VerifiedSnapshotBuilderV2(),
             )
+            standard_report_delivery_coordinator = GovernedSalesDeliveryCoordinator()
 
             def _chat_delivery_request(state):
                 return DeliveryRequestV1(
@@ -1320,7 +1421,9 @@ class Container:
                 closure_provider=closure_provider,
                 orchestration=lf_orchestration,
                 analysis_coordinator=analysis_coordinator,
-                delivery_coordinator=GovernedSalesDeliveryCoordinator(),
+                delivery_coordinator=standard_report_delivery_coordinator,
+                governed_standard_reports_v1_enabled=(settings.flags.governed_standard_reports_v1),
+                historical_analysis_recorder=self.historical_analysis_recorder,
             )
         self.query_catalog = build_query_catalog(app_config)
         self.db_service = DbService(
@@ -1362,7 +1465,10 @@ class Container:
         execution_tools = [
             DescriptiveAnalyticsTool(self.business_service),
             BusinessLookupTool(self.db_service),
-            KnowledgeSearchTool(self.retrieval_service),
+            KnowledgeSearchTool(
+                self.retrieval_service,
+                membership_verifier=self.knowledge_base_evidence_membership_verifier,
+            ),
             ReportGenerateTool(),
         ]
         if settings.flags.chat_attachment_full_text_analysis_v1:
@@ -1387,7 +1493,9 @@ class Container:
                 or self.temporary_attachment_scope_resolver is None
                 or self.embedding_provider is None
             ):
-                raise RuntimeError("attachment targeted retrieval Execution dependencies unavailable")
+                raise RuntimeError(
+                    "attachment targeted retrieval Execution dependencies unavailable"
+                )
             from app.application.temporary_attachment_targeted_tool import (
                 TemporaryAttachmentTargetedTool,
             )
@@ -1417,6 +1525,15 @@ class Container:
             from app.domain.evidence.ingestion import EvidenceAdmissionGate
 
             catalog_provider = get_builtin_skill_catalog_provider()
+            from app.application.current_five_layer_runtime import CurrentFiveLayerRuntime
+
+            macro_runtime_factory = CurrentFiveLayerRuntime
+            if settings.flags.execution_langgraph_v1:
+                from app.infrastructure.orchestration.langgraph_five_layer_runtime import (
+                    LangGraphFiveLayerRuntime,
+                )
+
+                macro_runtime_factory = LangGraphFiveLayerRuntime
             compiler = build_fixed_e0_skill_plan_compiler(
                 catalog_provider=catalog_provider,
                 source_capability_reader=self.agent_run_registry,
@@ -1424,6 +1541,7 @@ class Container:
             )
             primary = build_fixed_e0_primary_runtime(
                 flags=settings.flags,
+                macro_runtime_factory=macro_runtime_factory,
                 orchestration_runtime=CurrentOrchestrationRuntime(self.plan_executor),
                 evidence_assembler=self.evidence_ingress,
                 evidence_admission_gate=lambda runtime_ref: EvidenceAdmissionGate(
@@ -1438,6 +1556,8 @@ class Container:
                 catalog_provider=catalog_provider,
                 compiler=compiler,
                 runtime=primary,
+                selected_scope_enabled=settings.flags.skill_knowledge_selected_scope_v1,
+                access_revalidator=self.retrieval_service,
             )
         self.attachment_full_text_primary = None
         self.attachment_targeted_primary = None
@@ -1451,6 +1571,10 @@ class Container:
             from app.application.attachment_full_text_primary_runtime import (
                 AttachmentFullTextPrimaryRuntime,
             )
+            from app.application.attachment_full_text_delivery import (
+                AttachmentFullTextDeliveryCoordinator,
+            )
+            from app.application.answer_view_projector_v1 import DeterministicAnswerViewProjectorV1
             from app.application.attachment_semantic_analysis_strategy import (
                 AttachmentSemanticAnalysisStrategy,
             )
@@ -1496,10 +1620,19 @@ class Container:
                 runtime_data_profile_id="temporary-chat-attachment-store-v1",
                 execution_compiler=self.temporary_attachment_execution_plan_compiler,
                 execution_evidence_factory=attachment_execution_evidence,
+                delivery=AttachmentFullTextDeliveryCoordinator(
+                    projector=DeterministicAnswerViewProjectorV1(
+                        attachment_document_template_enabled=settings.flags.attachment_document_template_v1,
+                    ),
+                ),
                 analysis=AttachmentFullTextAnalysisCoordinator(
-                    strategy=AttachmentSemanticAnalysisStrategy(completion),
+                    strategy=AttachmentSemanticAnalysisStrategy(
+                        completion,
+                        document_template_enabled=settings.flags.attachment_document_template_v1,
+                    ),
                     verifier=ClaimVerifierV2(
-                        semantic_verifier=AttachmentSemanticEntailmentVerifier(completion)
+                        semantic_verifier=AttachmentSemanticEntailmentVerifier(completion),
+                        max_semantic_concurrency=4,
                     ),
                 ),
             )
@@ -1615,10 +1748,13 @@ class Container:
         self.claim_builder = ClaimBuilder()
         self.claim_verifier = ClaimVerifier()
         self.verified_snapshot_builder = VerifiedSnapshotBuilder()
-        report_sessions = session_factory or make_state_session_factory(settings.database_url)
         from app.infrastructure.persistence.sqlite_report_store import SqliteReportStore
+        from app.infrastructure.persistence.sqlite_report_schedule_store import (
+            SqliteReportScheduleStore,
+        )
 
         self.report_store = SqliteReportStore(report_sessions)
+        self.report_schedule_store = SqliteReportScheduleStore(report_sessions)
         self.report_service = ReportService(
             self.report_store,
             analytics=SmokeAnalyticsPlanExecutor(business_analytics_db),
@@ -1632,9 +1768,180 @@ class Container:
         )
         if self.governed_analytics_chat_primary is not None:
             self.governed_analytics_chat_primary.attach_report_service(self.report_service)
+            if self.historical_analysis_store is not None:
+                from app.application.governed_ad_hoc_report_coordinator import (
+                    GovernedAdHocReportCoordinator,
+                )
+
+                self.governed_analytics_chat_primary.attach_ad_hoc_report_coordinator(
+                    GovernedAdHocReportCoordinator(
+                        organization_id=settings.canonical_organization_id,
+                        historical_store=self.historical_analysis_store,
+                        report_service=self.report_service,
+                    )
+                )
         self.delivery_planner = DeliveryPlanner(report_service=self.report_service)
         self.report_render_service = ReportRenderService()
         self.report_html_renderer = HtmlReportRenderer()
+        from app.application.report_schedule_management import (
+            ReportScheduleManagementService,
+        )
+
+        self.report_artifact_scope_authorizer = None
+        self.report_artifact_scope_revalidator = None
+        self.report_schedule_coordinator = None
+        self.report_schedule_management_service = None
+        self.report_definition_management_service = None
+        self.report_schedule_worker = None
+        self.report_in_app_delivery_service = None
+        if (
+            self.governed_analytics_chat_primary is not None
+            and settings.flags.governed_standard_reports_v1
+        ):
+            from app.application.governed_standard_report_coordinator import (
+                GovernedStandardReportCoordinator,
+            )
+
+            self.governed_standard_report_coordinator = GovernedStandardReportCoordinator(
+                orchestration=lf_orchestration,
+                closure_provider=closure_provider,
+                analysis_coordinator=analysis_coordinator,
+                delivery_coordinator=standard_report_delivery_coordinator,
+                report_service=self.report_service,
+                audit_store=self.report_schedule_store,
+                organization_id=settings.canonical_organization_id,
+                html_renderer=self.report_html_renderer,
+                governed_logistics_reports_v1_enabled=(
+                    settings.flags.governed_logistics_reports_v1
+                ),
+                historical_analysis_recorder=self.historical_analysis_recorder,
+            )
+            self.governed_analytics_chat_primary.attach_standard_report_coordinator(
+                self.governed_standard_report_coordinator
+            )
+        else:
+            self.governed_standard_report_coordinator = None
+        if self.governed_standard_report_coordinator is not None:
+            from app.application.effective_capability_service import (
+                EffectiveCapabilityService,
+            )
+            from app.application.report_artifact_scope_authorizer import (
+                ReportArtifactScopeAuthorizer,
+            )
+            from app.application.report_definition_management import (
+                ReportDefinitionManagementService,
+            )
+            from app.application.report_in_app_delivery import (
+                ReportInAppDeliveryService,
+            )
+            from app.application.report_schedule_coordinator import (
+                DeterministicScheduledReportRoutingAdapter,
+                ReportScheduleCoordinator,
+                SharedGovernedReportRuntimeAdapter,
+            )
+            from app.application.report_schedule_worker import ReportScheduleWorker
+            from app.application.scheduled_report_production import (
+                CurrentReportArtifactScopeRevalidator,
+                CurrentScheduledReportAuthorization,
+                DeterministicScheduledReportRuntimeInputFactory,
+                DurableReportScheduleStatusNotice,
+                PersistedRecipientAuthorizationResolver,
+                SalesLfDataReadinessPort,
+            )
+            from app.infrastructure.persistence.identity_store import IdentityStore
+
+            schedule_identities = IdentityStore(report_sessions)
+            schedule_capabilities = EffectiveCapabilityService(schedule_identities)
+            schedule_authorization = CurrentScheduledReportAuthorization(
+                organization_id=settings.canonical_organization_id,
+                identities=schedule_identities,
+                capabilities=schedule_capabilities,
+                scope_registry=self.scope_registry_provider,
+                runtime_snapshots=self.runtime_snapshot_provider,
+                closure_provider=closure_provider,
+            )
+            self.report_artifact_scope_revalidator = CurrentReportArtifactScopeRevalidator(
+                authorization=schedule_authorization,
+                control_store=self.report_schedule_store,
+                ad_hoc_revalidator=(self.historical_analysis_report_artifact_scope_revalidator),
+            )
+            self.report_artifact_scope_authorizer = ReportArtifactScopeAuthorizer(
+                self.report_artifact_scope_revalidator
+            )
+            definitions = ReportDefinitionManagementService(
+                organization_id=settings.canonical_organization_id,
+                store=self.report_schedule_store,
+                enabled=settings.flags.governed_report_schedules_v1,
+            )
+            self.report_definition_management_service = definitions
+            if settings.flags.governed_report_schedules_v1:
+                definitions.bootstrap_sales_definitions()
+                self.report_in_app_delivery_service = ReportInAppDeliveryService(
+                    control_store=self.report_schedule_store,
+                    report_store=self.report_store,
+                    authorization_resolver=PersistedRecipientAuthorizationResolver(
+                        schedule_capabilities
+                    ),
+                    scope_authorizer=self.report_artifact_scope_authorizer,
+                )
+                self.report_schedule_coordinator = ReportScheduleCoordinator(
+                    enabled=True,
+                    store=self.report_schedule_store,
+                    authorization=schedule_authorization,
+                    routing=DeterministicScheduledReportRoutingAdapter(
+                        DeterministicScheduledReportRuntimeInputFactory()
+                    ),
+                    readiness=SalesLfDataReadinessPort(schedule_authorization),
+                    runtime=SharedGovernedReportRuntimeAdapter(
+                        self.governed_standard_report_coordinator
+                    ),
+                    delivery=self.report_in_app_delivery_service,
+                    status_notices=DurableReportScheduleStatusNotice(self.report_schedule_store),
+                    worker_id=f"report-worker:{uuid4().hex}",
+                )
+                self.report_schedule_worker = ReportScheduleWorker(
+                    coordinator=self.report_schedule_coordinator,
+                    organization_id=settings.canonical_organization_id,
+                )
+            self.report_schedule_management_service = ReportScheduleManagementService(
+                organization_id=settings.canonical_organization_id,
+                control_store=self.report_schedule_store,
+                report_store=self.report_store,
+                scope_authorizer=self.report_artifact_scope_authorizer,
+                coordinator=self.report_schedule_coordinator,
+                activation_scope_builder=(
+                    schedule_authorization if settings.flags.governed_report_schedules_v1 else None
+                ),
+                enabled=settings.flags.governed_report_schedules_v1,
+            )
+        else:
+            from app.application.report_artifact_scope_authorizer import (
+                ReportArtifactScopeAuthorizer,
+            )
+            from app.application.report_definition_management import (
+                ReportDefinitionManagementService,
+            )
+
+            if self.historical_analysis_report_artifact_scope_revalidator is not None:
+                self.report_artifact_scope_revalidator = (
+                    self.historical_analysis_report_artifact_scope_revalidator
+                )
+                self.report_artifact_scope_authorizer = ReportArtifactScopeAuthorizer(
+                    self.report_artifact_scope_revalidator
+                )
+            self.report_definition_management_service = ReportDefinitionManagementService(
+                organization_id=settings.canonical_organization_id,
+                store=self.report_schedule_store,
+                enabled=False,
+            )
+            self.report_schedule_management_service = ReportScheduleManagementService(
+                organization_id=settings.canonical_organization_id,
+                control_store=self.report_schedule_store,
+                report_store=self.report_store,
+                scope_authorizer=self.report_artifact_scope_authorizer,
+                coordinator=None,
+                enabled=False,
+            )
         self.report_pdf_enabled = settings.flags.report_pdf
         self.report_pdf_timeout_seconds = settings.report_pdf_timeout_seconds
         self.report_pdf_max_concurrency = settings.report_pdf_max_concurrency

@@ -7,7 +7,9 @@ import pytest
 from pydantic import ValidationError
 
 from app.application.claim_verifier_v2 import ClaimVerifierV2
+from app.application.governed_sales_analysis import with_period_sum_calculation
 from app.application.structural_analysis_strategy import StructuralAnalysisStrategy
+from app.application.verified_snapshot_builder_v2 import VerifiedSnapshotBuilderV2
 from app.domain.agent_run.claims import (
     ClaimScopeV2,
     EvidenceReferenceV2,
@@ -27,8 +29,62 @@ from app.domain.agent_run.execution_result import PlanRef, RequestRef
 from app.domain.agent_run.versioned_refs import VersionedArtifactRefV1
 from app.domain.query_routing.hashing import canonical_sha256
 from app.tests.test_analysis_input_contract_v2 import _values as _analysis_input_values
+from app.tests.test_governed_analytics_execution_v2 import _standard_report_compilation
+from app.tests.test_governed_sales_evidence_pipeline import _standard_result
 
 NOW = datetime(2026, 8, 21, 9, 0, tzinfo=timezone.utc)
+
+
+def test_report_period_sum_accepts_only_complete_primary_or_previous_windows(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    compilation, *_ = _standard_report_compilation(monkeypatch, "week")
+    analysis_input = _standard_result(compilation).metric_results[0].analysis_input
+    candidates = StructuralAnalysisStrategy().propose_v2(analysis_input)
+    verification = ClaimVerifierV2().verify_v2(analysis_input, candidates)
+    base = (
+        VerifiedSnapshotBuilderV2()
+        .build_v3(
+            analysis_input,
+            candidates,
+            verification,
+        )
+        .snapshot
+    )
+    assert base is not None
+
+    valid = with_period_sum_calculation(
+        base,
+        metric_id="sales_order_count",
+        window_role="primary",
+    )
+    assert len(valid.calculations[0].input_evidence_ids) == 7
+    with pytest.raises(ValueError, match="only primary or previous_period"):
+        with_period_sum_calculation(
+            base,
+            metric_id="sales_order_count",
+            window_role="trend",  # type: ignore[arg-type]
+        )
+
+    calculation = valid.calculations[0]
+    incomplete = calculation.model_copy(
+        update={
+            "input_evidence_ids": calculation.input_evidence_ids[:-1],
+            "input_observation_refs": calculation.input_observation_refs[:-1],
+            "input_observation_hashes": calculation.input_observation_hashes[:-1],
+        }
+    )
+    payload = valid.model_dump(
+        mode="python",
+        round_trip=True,
+        exclude={"schema_version", "content_hash", "verified_snapshot_id", "calculations"},
+    )
+    with pytest.raises(ValueError, match="every report point"):
+        VerifiedAnalysisSnapshotV3.create(
+            **payload,
+            verified_snapshot_id="snapshot:incomplete-report-role",
+            calculations=(incomplete,),
+        )
 
 
 def _request_ref() -> RequestRef:

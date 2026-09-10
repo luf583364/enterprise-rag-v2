@@ -264,7 +264,9 @@ class AttachmentTargetedRetrievalNormalizer:
         for binding in envelope.requirement_bindings:
             authorized_refs = tuple(sorted(set(binding.subject_refs)))
             if binding.subject_refs != authorized_refs:
-                raise EvidenceNormalizationError("ATTACHMENT_TARGETED_SUBJECT_BINDING_NOT_CANONICAL")
+                raise EvidenceNormalizationError(
+                    "ATTACHMENT_TARGETED_SUBJECT_BINDING_NOT_CANONICAL"
+                )
             if not authorized_refs or payload.attachment_refs != authorized_refs:
                 raise EvidenceNormalizationError("ATTACHMENT_TARGETED_SUBJECT_COVERAGE_MISMATCH")
             source_versions = {item.source_version for item in envelope.provenance}
@@ -284,9 +286,7 @@ class AttachmentTargetedRetrievalNormalizer:
             if not expected_indexes <= index_versions:
                 raise EvidenceNormalizationError("ATTACHMENT_TARGETED_INDEX_LINEAGE_MISMATCH")
             limitations = (
-                ("ATTACHMENT_TARGETED_SOURCE_TRUNCATED",)
-                if payload.source_truncated
-                else ()
+                ("ATTACHMENT_TARGETED_SOURCE_TRUNCATED",) if payload.source_truncated else ()
             )
             for excerpt in payload.excerpts:
                 if excerpt.attachment_ref not in authorized_refs:

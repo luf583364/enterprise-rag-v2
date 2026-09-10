@@ -36,6 +36,7 @@ class ChatAttachmentStore(Protocol):
         suffix: str,
         extracted_text: str,
         analysis_manifest_json: str,
+        source_job_id: str | None = None,
     ) -> None: ...
 
     def read_owned(

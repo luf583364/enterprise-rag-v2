@@ -8,8 +8,18 @@ from typing import TYPE_CHECKING, Literal
 from pydantic import Field, field_validator, model_validator
 
 from app.domain.query_routing.hashing import canonical_sha256
-from app.domain.query_routing.query_envelope import ContractId, ContractModel, NonEmptyStr
-from app.domain.query_routing.route_plan import AuthorizedScopeGrantRef
+from app.domain.query_routing.query_envelope import (
+    AnalysisOutputArtifactRefV2,
+    ContractId,
+    ContractModel,
+    NonEmptyStr,
+)
+from app.domain.query_routing.route_plan import (
+    AUTHORIZED_SCOPE_GRANT_V2_SCHEMA_VERSION,
+    REPORT_REQUEST_GOAL_TYPE,
+    AuthorizedScopeGrantRef,
+    AuthorizedScopeGrantRefV2,
+)
 
 if TYPE_CHECKING:
     from app.domain.agent_run.execution_result import ScopeGrantRef
@@ -176,6 +186,40 @@ class AuthorizedScopeGrant(ContractModel):
         )
 
 
+class AuthorizedScopeGrantV2(AuthorizedScopeGrant):
+    """V1 grant plus exact authorization for one resolved AnalysisOutput."""
+
+    schema_version: Literal[AUTHORIZED_SCOPE_GRANT_V2_SCHEMA_VERSION] = (
+        AUTHORIZED_SCOPE_GRANT_V2_SCHEMA_VERSION
+    )
+    grant_version: Literal[AUTHORIZED_SCOPE_GRANT_V2_SCHEMA_VERSION] = (
+        AUTHORIZED_SCOPE_GRANT_V2_SCHEMA_VERSION
+    )
+    resolved_analysis_output_ref: AnalysisOutputArtifactRefV2
+    authorized_analysis_output_ref: AnalysisOutputArtifactRefV2 | None = None
+
+    @model_validator(mode="after")
+    def _bind_exact_analysis_output_authorization(self) -> "AuthorizedScopeGrantV2":
+        if REPORT_REQUEST_GOAL_TYPE not in self.requested_goal_types:
+            raise ValueError("historical AnalysisOutput scope requires a report goal")
+        report_authorized = REPORT_REQUEST_GOAL_TYPE in self.authorized_goal_types
+        if report_authorized:
+            if self.authorized_analysis_output_ref != self.resolved_analysis_output_ref:
+                raise ValueError("authorized AnalysisOutput ref must exactly match resolved ref")
+        elif self.authorized_analysis_output_ref is not None:
+            raise ValueError("unauthorized report goal cannot carry an AnalysisOutput ref")
+        return self
+
+    def to_ref(self) -> AuthorizedScopeGrantRefV2:
+        return AuthorizedScopeGrantRefV2(
+            grant_id=self.grant_id,
+            grant_hash=self.grant_hash,
+            expires_at=self.expires_at,
+            authorization_revision=self.authorization_revision,
+            authorization_revalidate_at=self.authorization_revalidate_at,
+        )
+
+
 class ScopeBroadeningError(ValueError):
     """A retry or replan attempted to broaden a previously issued grant."""
 
@@ -216,6 +260,18 @@ def assert_scope_not_broadened(
     current: AuthorizedScopeGrant,
 ) -> None:
     """Fail unless ``current`` is the same or a strict subset of ``previous``."""
+
+    previous_is_v2 = isinstance(previous, AuthorizedScopeGrantV2)
+    current_is_v2 = isinstance(current, AuthorizedScopeGrantV2)
+    if previous_is_v2 != current_is_v2:
+        raise ScopeBroadeningError("retry cannot change scope grant contract version")
+    if previous_is_v2 and current_is_v2:
+        if current.resolved_analysis_output_ref != previous.resolved_analysis_output_ref:
+            raise ScopeBroadeningError("retry changed resolved_analysis_output_ref")
+        if current.authorized_analysis_output_ref is not None and (
+            current.authorized_analysis_output_ref != previous.authorized_analysis_output_ref
+        ):
+            raise ScopeBroadeningError("retry broadened authorized_analysis_output_ref")
 
     for field in _IDENTITY_FIELDS:
         if getattr(current, field) != getattr(previous, field):

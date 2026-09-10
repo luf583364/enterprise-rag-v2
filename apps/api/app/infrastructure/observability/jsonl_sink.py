@@ -29,13 +29,47 @@ class JsonlSink:
     def record_span(self, record: SpanRecord) -> None:
         self._append(self._spans_path, record.model_dump(mode="json"))
 
-    def read_queries(self, *, limit: int = 100, since: str | None = None) -> list[QueryLogRecord]:
+    def read_queries(
+        self,
+        *,
+        limit: int = 100,
+        since: str | None = None,
+        actor_id: str | None = None,
+    ) -> list[QueryLogRecord]:
         records = [
             QueryLogRecord.model_validate(item) for item in self._read_tail(self._queries_path)
         ]
         if since:
             records = [record for record in records if record.ts >= since]
+        if actor_id is not None:
+            records = [record for record in records if record.actor_id == actor_id]
+        records.sort(key=lambda record: record.ts)
         return records[-_normalize_limit(limit) :]
+
+    def read_query(self, *, request_id: str) -> QueryLogRecord | None:
+        for item in reversed(self._read_tail(self._queries_path)):
+            if item.get("request_id") == request_id:
+                return QueryLogRecord.model_validate(item)
+        return None
+
+    def read_query_actors(self) -> list[dict[str, str | None]]:
+        actors: dict[str, dict[str, str | None]] = {}
+        for item in sorted(
+            self._read_tail(self._queries_path), key=lambda item: item.get("ts", "")
+        ):
+            if item.get("actor_id"):
+                actors[item["actor_id"]] = {
+                    key: item.get(key)
+                    for key in (
+                        "actor_id",
+                        "actor_username",
+                        "actor_display_name",
+                        "actor_department",
+                    )
+                }
+        return sorted(
+            actors.values(), key=lambda actor: actor["actor_username"] or actor["actor_id"] or ""
+        )
 
     def read_audit(self, *, limit: int = 100) -> list[AuditRecord]:
         records = [AuditRecord.model_validate(item) for item in self._read_tail(self._audit_path)]

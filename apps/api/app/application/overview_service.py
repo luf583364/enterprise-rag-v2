@@ -53,6 +53,7 @@ _ROUTE_LABELS = {
     "hybrid": "混合路由",
     "clarify": "澄清追问",
     "chat": "普通对话",
+    "historical": "历史会话补录",
 }
 
 
@@ -204,12 +205,14 @@ def _count_metric(
 
 
 def _success_metric(today: list[QueryLogRecord], yesterday: list[QueryLogRecord]) -> KpiItem:
+    today = [record for record in today if record.record_source == "runtime"]
+    yesterday = [record for record in yesterday if record.record_source == "runtime"]
     current = _success_rate(today)
     previous = _success_rate(yesterday)
     return KpiItem(
         id="success",
         label="成功率",
-        value=f"{current:.1f}%",
+        value=f"{current:.1f}%" if today else "—",
         delta="—" if not yesterday else f"{current - previous:+.1f}%",
         delta_up=current >= previous,
         tone="success",
@@ -218,12 +221,14 @@ def _success_metric(today: list[QueryLogRecord], yesterday: list[QueryLogRecord]
 
 
 def _p95_metric(today: list[QueryLogRecord], yesterday: list[QueryLogRecord]) -> KpiItem:
+    today = [record for record in today if record.record_source == "runtime"]
+    yesterday = [record for record in yesterday if record.record_source == "runtime"]
     current = _p95([record.latency_ms for record in today])
     previous = _p95([record.latency_ms for record in yesterday])
     return KpiItem(
         id="p95",
         label="P95 延迟",
-        value=f"{current / 1000:.1f}s",
+        value=f"{current / 1000:.1f}s" if today else "—",
         delta="—" if not yesterday else f"{(current - previous) / 1000:+.1f}s",
         delta_up=current <= previous or not yesterday,
         tone="purple",
@@ -240,7 +245,7 @@ def _success_rate(records: list[QueryLogRecord]) -> float:
 
 def _trend_point(queries: list[QueryLogRecord], day: date) -> OverviewTrendPoint:
     day_records = _records_on(queries, day)
-    latencies = [record.latency_ms for record in day_records]
+    latencies = [record.latency_ms for record in day_records if record.record_source == "runtime"]
     return OverviewTrendPoint(
         date=day.isoformat(),
         requests=len(day_records),

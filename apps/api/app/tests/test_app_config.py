@@ -34,7 +34,7 @@ def test_example_config_has_two_database_slots_and_catalog(tmp_path: Path):
     assert config.retrieval["retrieval_k"] == 10
     assert config.retrieval["reranker"]["shadow"] is False
     assert config.retrieval["query_rewrite"]["shadow"] is False
-    assert config.router_lora["router_lora_shadow"] is False
+    assert "router_lora" not in type(config).model_fields
     assert config.governed_query.default_role == "system"
     assert config.goal_registry.registry_path == "config/goal_registry.example.yaml"
     assert config.governed_query.catalog

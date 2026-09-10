@@ -24,6 +24,7 @@ def test_same_snapshot_builds_identical_render_model_without_mutation(monkeypatc
     assert first.model_dump(mode="json") == second.model_dump(mode="json")
     assert snapshot.model_dump(mode="json") == original
     assert first.report.snapshot_content_hash == snapshot.content_hash
+    assert first.template_version == "2.6.1"
     assert first.kpis[0].raw_decimal_string == "33775.89"
     assert first.detail.available is False
     assert not hasattr(builder, "_sql_executor")

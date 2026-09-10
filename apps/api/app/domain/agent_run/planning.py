@@ -19,6 +19,8 @@ ToolName = Literal[
     "report_generate",
 ]
 
+MAX_EXECUTION_ELAPSED_MS = 120_000
+
 
 class AnalysisGoal(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
@@ -49,8 +51,8 @@ class AnalysisStep(BaseModel):
 class AgentExecutionBudget(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
-    max_calls: int = Field(default=3, ge=1, le=8)
-    max_elapsed_ms: int = Field(default=15_000, ge=100, le=120_000)
+    max_calls: int = Field(default=3, ge=1, le=64)
+    max_elapsed_ms: int = Field(default=15_000, ge=100, le=MAX_EXECUTION_ELAPSED_MS)
     max_calls_by_tool: dict[ToolName, int] = Field(default_factory=dict)
 
 

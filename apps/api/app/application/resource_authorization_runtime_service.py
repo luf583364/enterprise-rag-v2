@@ -65,9 +65,7 @@ class ResourceAuthorizationRuntimeService:
         if self._mode == "shadow":
             try:
                 assert self._store is not None and self._formal is not None
-                formal = self._formal.resolve_user_authorization(
-                    envelope.actor_context.actor_id
-                )
+                formal = self._formal.resolve_user_authorization(envelope.actor_context.actor_id)
                 # Shadow keeps the V1 resource set authoritative, but the
                 # downstream governed executor still needs the independently
                 # verified functional permission carried in this exact grant.

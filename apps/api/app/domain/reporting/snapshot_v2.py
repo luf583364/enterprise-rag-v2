@@ -198,6 +198,7 @@ class ReportSnapshotV2(_ReportSnapshotPayloadV2):
             created_at=resolved_answer.created_at,
             artifacts=resolved_answer.artifacts,
             capabilities=resolved_answer.capabilities,
+            report_summary=resolved_answer.report_summary,
         )
         if rebuilt_answer != resolved_answer:
             raise ValueError("Report Snapshot Answer View content closure mismatch")

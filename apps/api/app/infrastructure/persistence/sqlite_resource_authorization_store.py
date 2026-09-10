@@ -94,12 +94,9 @@ class SqliteResourceAuthorizationStore:
 
             subjects = [
                 (KnowledgeBaseAccessGrantRow.subject_type == "ORGANIZATION")
-                & (
-                    KnowledgeBaseAccessGrantRow.subject_id
-                    == self._canonical_organization_id
-                ),
+                & (KnowledgeBaseAccessGrantRow.subject_id == self._canonical_organization_id),
                 (KnowledgeBaseAccessGrantRow.subject_type == "USER")
-                & (KnowledgeBaseAccessGrantRow.subject_id == actor_id)
+                & (KnowledgeBaseAccessGrantRow.subject_id == actor_id),
             ]
             if membership_by_department:
                 subjects.append(
@@ -170,12 +167,9 @@ class SqliteResourceAuthorizationStore:
             )
             boundary_subjects = [
                 (KnowledgeBaseAccessGrantRow.subject_type == "ORGANIZATION")
-                & (
-                    KnowledgeBaseAccessGrantRow.subject_id
-                    == self._canonical_organization_id
-                ),
+                & (KnowledgeBaseAccessGrantRow.subject_id == self._canonical_organization_id),
                 (KnowledgeBaseAccessGrantRow.subject_type == "USER")
-                & (KnowledgeBaseAccessGrantRow.subject_id == actor_id)
+                & (KnowledgeBaseAccessGrantRow.subject_id == actor_id),
             ]
             if related_department_ids:
                 boundary_subjects.append(

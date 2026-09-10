@@ -54,7 +54,7 @@ def _rows(
         ),
         include_technical_lineage,
     )
-    for row_number, narrative in enumerate(model.narratives, start=1):
+    for row_number, narrative in enumerate(model.business_narratives(), start=1):
         yield _safe_row(
             (
                 "受治理叙事",

@@ -32,8 +32,14 @@ from app.domain.reporting.snapshot import (
     snapshot_content_hash,
 )
 from app.domain.reporting.snapshot_v3 import ReportSnapshotV3
+from app.domain.reporting.snapshot_v4 import ReportSnapshotV4
 from app.domain.reporting.template_registry import ReportTemplateRegistry
 from app.infrastructure.persistence.sqlite_report_store import SqliteReportStore
+from app.application.report_version_service import (
+    ReportRenderIdentityV4,
+    ReportVersionResult,
+    ReportVersionService,
+)
 
 SHANGHAI = timezone(timedelta(hours=8), name="Asia/Shanghai")
 DEFAULT_SMOKE_DB = Path(__file__).resolve().parents[2] / "data" / "sales_smoke.db"
@@ -110,6 +116,7 @@ class ReportService:
         self._source_name = source_name
         self._source_limitations = list(source_limitations or [])
         self._delivery_snapshot_projector = delivery_snapshot_projector
+        self._versions_v4 = ReportVersionService(store)
         # The legacy ReportJob table has no verified_snapshot_id column. Keep
         # this short-lived hand-off in memory until a separately reviewed
         # Alembic migration introduces durable VAS report jobs.
@@ -163,6 +170,81 @@ class ReportService:
         if not isinstance(stored, ReportSnapshotV3):
             raise TypeError("ReportSnapshotV3 store returned a legacy snapshot")
         return stored
+
+    def save_snapshot_v4(
+        self,
+        snapshot: ReportSnapshotV4,
+        *,
+        canonical_html: bytes,
+        template_id: str,
+        template_version: str,
+        renderer_version: str,
+        runtime_retry_metadata: dict[str, object] | None = None,
+    ) -> ReportVersionResult:
+        """Persist one V4 payload only with its durable canonical HTML."""
+
+        return self._versions_v4.persist_generated(
+            snapshot,
+            canonical_html=canonical_html,
+            render_identity=ReportRenderIdentityV4(
+                template_id=template_id,
+                template_version=template_version,
+                renderer_version=renderer_version,
+            ),
+            runtime_retry_metadata=runtime_retry_metadata,
+        )
+
+    def set_snapshot_v4_archived(
+        self,
+        report_snapshot_id: str,
+        *,
+        actor_id: str,
+        archived: bool,
+    ) -> None:
+        self._versions_v4.set_archived(
+            report_snapshot_id,
+            actor_id=actor_id,
+            archived=archived,
+            changed_at=self._now(),
+        )
+
+    def get_snapshot_v4_canonical_html(
+        self,
+        report_snapshot_id: str,
+        *,
+        revision: int | None = None,
+        actor_id: str | None = None,
+    ) -> bytes:
+        content = self._store.get_canonical_html_v4(
+            report_snapshot_id,
+            revision=revision,
+            actor_id=actor_id,
+        )
+        if content is None:
+            raise KeyError(report_snapshot_id)
+        return content
+
+    def get_snapshot_v4_by_request_id(
+        self,
+        request_id: str,
+        *,
+        actor_id: str,
+    ) -> ReportSnapshotV4 | None:
+        return self._store.get_snapshot_v4_by_request_id(
+            request_id,
+            actor_id=actor_id,
+        )
+
+    def get_snapshot_v4_version(
+        self,
+        report_snapshot_id: str,
+        *,
+        revision: int,
+    ) -> ReportSnapshotV4:
+        snapshot = self._store.get_snapshot_v4(report_snapshot_id, revision=revision)
+        if snapshot is None:
+            raise KeyError(report_snapshot_id)
+        return snapshot
 
     def create_verified_job(
         self,
@@ -478,7 +560,7 @@ class ReportService:
             raise KeyError(job_id)
         return job
 
-    def get_report(self, report_id: str) -> ReportSnapshot | ReportSnapshotV3:
+    def get_report(self, report_id: str) -> ReportSnapshot | ReportSnapshotV3 | ReportSnapshotV4:
         snapshot = self._store.get_snapshot(report_id)
         if snapshot is None:
             raise KeyError(report_id)
@@ -504,7 +586,7 @@ class ReportService:
 
     def list_reports(
         self, report_type: str | None = None
-    ) -> list[ReportSnapshot | ReportSnapshotV3]:
+    ) -> list[ReportSnapshot | ReportSnapshotV3 | ReportSnapshotV4]:
         return self._store.list_snapshots(report_type)
 
     def _now(self) -> datetime:

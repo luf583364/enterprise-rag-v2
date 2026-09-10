@@ -2,6 +2,15 @@
 import type { CitationItem, RouteName } from "./events";
 
 export type ResourceScopeMode = "auto" | "scoped" | "all_authorized";
+export type ChatDeliveryPreference = "answer" | "analysis" | "report";
+
+/** Untrusted exact ref selected from a server-provided AnalysisOutput list. */
+export interface RequestedAnalysisOutputRefV2 {
+  artifact_id: string;
+  artifact_schema_version: string;
+  revision: number;
+  artifact_hash: string;
+}
 
 export interface ChatTurn {
   role: string;
@@ -14,6 +23,8 @@ export interface ClarificationResume {
 }
 
 export interface ChatRequest {
+  /** Bypass completed attachment analysis reuse and produce a new verified result. */
+  attachment_analysis_refresh?: boolean;
   message: string;
   session_id?: string;
   kb_id?: string | null;
@@ -24,9 +35,12 @@ export interface ChatRequest {
   collection_name?: string | null;
   history?: ChatTurn[];
   stream?: boolean;
+  delivery_preference?: ChatDeliveryPreference;
+  requested_analysis_output_ref?: RequestedAnalysisOutputRefV2 | null;
   workspace_mode?: "auto" | "knowledge" | "business";
   routing_trace_id?: string | null;
   client_correlation_id?: string | null;
+  execution_progress_version?: "execution-task-progress.v2" | null;
   expected_session_revision?: number | null;
   clarification_resume?: ClarificationResume | null;
 }

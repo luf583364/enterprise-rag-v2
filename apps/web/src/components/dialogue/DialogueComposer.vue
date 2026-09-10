@@ -7,6 +7,7 @@ import type {
   DialogueSubmitPayload,
 } from "@/types/chatAttachments";
 import { UPLOAD_FILE_ACCEPT } from "@/utils/uploadFileValidation";
+import { chatAttachmentStageLabel } from "@/utils/chatAttachmentJobPresentation";
 
 const ACCEPTED_FILE_TYPES =
   `${UPLOAD_FILE_ACCEPT},image/png,image/jpeg,application/pdf`;
@@ -35,6 +36,7 @@ const emit = defineEmits<{
   sendMessage: [payload: DialogueSubmitPayload];
   filesSelected: [files: File[]];
   removeAttachment: [attachmentId: string];
+  retryAttachment: [attachmentId: string];
 }>();
 
 const textareaRef = ref<HTMLTextAreaElement | null>(null);
@@ -47,22 +49,26 @@ const readyAttachments = computed(() =>
     (attachment) => attachment.status === "ready" && attachment.attachmentRef,
   ),
 );
-const hasUploadingAttachments = computed(() =>
-  props.attachments.some((attachment) => attachment.status === "uploading"),
+const hasPendingAttachments = computed(() =>
+  props.attachments.some((attachment) =>
+    ["uploading", "processing"].includes(attachment.status),
+  ),
 );
 const canSubmit = computed(
   () =>
     !props.disabled &&
     !props.busy &&
-    !hasUploadingAttachments.value &&
+    !hasPendingAttachments.value &&
     Boolean(props.modelValue.trim() || readyAttachments.value.length),
 );
 const attachmentStatusAnnouncement = computed(() => {
   const uploading = props.attachments.filter((item) => item.status === "uploading").length;
+  const processing = props.attachments.filter((item) => item.status === "processing").length;
   const ready = readyAttachments.value.length;
   const failed = props.attachments.filter((item) => item.status === "error").length;
   const parts = [];
   if (uploading) parts.push(`${uploading} 个附件正在上传`);
+  if (processing) parts.push(`${processing} 个附件正在处理`);
   if (ready) parts.push(`${ready} 个附件上传完成`);
   if (failed) parts.push(`${failed} 个附件上传失败`);
   return parts.join("，");
@@ -176,7 +182,7 @@ function fileType(name: string): string {
     <form
       class="composer-card"
       :class="{ 'is-dragging': isDragging, 'is-busy': busy }"
-      :aria-busy="busy || hasUploadingAttachments"
+      :aria-busy="busy || hasPendingAttachments"
       @submit.prevent="submit"
       @dragenter.prevent="onDragEnter"
       @dragover.prevent
@@ -211,12 +217,23 @@ function fileType(name: string): string {
             <small v-if="attachment.status === 'uploading'">
               正在上传 · {{ attachment.progress }}%
             </small>
+            <small v-else-if="attachment.status === 'processing'">
+              {{ chatAttachmentStageLabel(attachment.jobStage) }}
+            </small>
             <small v-else-if="attachment.status === 'ready'">
               {{ formatFileSize(attachment.size) }} · 已就绪
             </small>
             <small v-else class="attachment-error" :title="attachment.error">
               {{ attachment.error || "上传失败" }}
             </small>
+            <button
+              v-if="attachment.status === 'error' && attachment.canRefreshJob"
+              class="retry-attachment"
+              type="button"
+              @click="emit('retryAttachment', attachment.id)"
+            >
+              刷新状态
+            </button>
             <span v-if="attachment.status === 'uploading'" class="upload-track">
               <span :style="{ width: `${attachment.progress}%` }" />
             </span>
@@ -225,7 +242,7 @@ function fileType(name: string): string {
             class="remove-attachment"
             type="button"
             :aria-label="`移除附件 ${attachment.name}`"
-            :title="attachment.status === 'uploading' ? '取消上传' : '移除附件'"
+            :title="['uploading', 'processing'].includes(attachment.status) ? '取消处理' : '移除附件'"
             @click="emit('removeAttachment', attachment.id)"
           >
             <AppIcon name="x" :size="14" />
@@ -410,6 +427,15 @@ textarea::placeholder {
 
 .attachment-details .attachment-error {
   color: var(--c-danger);
+}
+
+.retry-attachment {
+  width: fit-content;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  color: var(--c-brand);
+  font-size: 10px;
 }
 
 .upload-track {

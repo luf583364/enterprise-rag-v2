@@ -39,11 +39,33 @@ _CLAUSE_RE = re.compile(
     r"(?:(?:article|clause|section)\s*([0-9]+))",
     re.IGNORECASE,
 )
-_PAGE_RE = re.compile(r"(?:第\s*([一二三四五六七八九十百千万零〇\d]+)\s*页)|(?:page\s*([0-9]+))", re.IGNORECASE)
-_TABLE_RE = re.compile(r"(?:表\s*([一二三四五六七八九十百千万零〇\d]+))|(?:table\s*([a-z0-9_-]+))", re.IGNORECASE)
-_ROW_RE = re.compile(r"(?:第\s*([一二三四五六七八九十百千万零〇\d]+)\s*(?:行|列))|(?:row\s*([0-9]+))", re.IGNORECASE)
+_PAGE_RE = re.compile(
+    r"(?:第\s*([一二三四五六七八九十百千万零〇\d]+)\s*页)|(?:page\s*([0-9]+))", re.IGNORECASE
+)
+_TABLE_RE = re.compile(
+    r"(?:表\s*([一二三四五六七八九十百千万零〇\d]+))|(?:table\s*([a-z0-9_-]+))", re.IGNORECASE
+)
+_ROW_RE = re.compile(
+    r"(?:第\s*([一二三四五六七八九十百千万零〇\d]+)\s*(?:行|列))|(?:row\s*([0-9]+))", re.IGNORECASE
+)
 _HEADING_RE = re.compile(r"(?:标题|章节|小节|heading)\s*[：:\\s]+([^，。；;？?]+)", re.IGNORECASE)
-_QUERY_NOISE = frozenset({"请问", "请", "帮我", "一下", "怎么", "如何", "什么", "规定", "附件", "文件", "内容", "这个", "那个"})
+_QUERY_NOISE = frozenset(
+    {
+        "请问",
+        "请",
+        "帮我",
+        "一下",
+        "怎么",
+        "如何",
+        "什么",
+        "规定",
+        "附件",
+        "文件",
+        "内容",
+        "这个",
+        "那个",
+    }
+)
 
 
 class AttachmentRetrievalUniverseMemberV1(BaseModel):
@@ -103,7 +125,9 @@ class AttachmentTargetedChunkV1(BaseModel):
 
     @model_validator(mode="after")
     def _vector_is_finite(self) -> "AttachmentTargetedChunkV1":
-        if self.vector is not None and (not self.vector or not all(isfinite(value) for value in self.vector)):
+        if self.vector is not None and (
+            not self.vector or not all(isfinite(value) for value in self.vector)
+        ):
             raise ValueError("chunk vector must contain finite values")
         return self
 
@@ -192,7 +216,9 @@ def rank_attachment_targeted_chunks(
 
     materialized = _validate_and_deduplicate_chunks(chunks, universe)
     if not materialized:
-        return _decision("empty", ("ATTACHMENT_TARGETED_NO_AUTHORIZED_CHUNKS",), universe, effective_policy)
+        return _decision(
+            "empty", ("ATTACHMENT_TARGETED_NO_AUTHORIZED_CHUNKS",), universe, effective_policy
+        )
 
     exact_ids = _exact_locator_chunk_ids(query, materialized)
     if query_vector is None:
@@ -203,8 +229,8 @@ def rank_attachment_targeted_chunks(
             (
                 "ATTACHMENT_TARGETED_SEMANTIC_REQUIRED"
                 if not exact_ids
-                else "ATTACHMENT_TARGETED_EXACT_MATCH_NOT_AUTHORIZED_FOR_SEMANTIC_BYPASS"
-            ,),
+                else "ATTACHMENT_TARGETED_EXACT_MATCH_NOT_AUTHORIZED_FOR_SEMANTIC_BYPASS",
+            ),
             universe,
             effective_policy,
         )
@@ -225,7 +251,9 @@ def rank_attachment_targeted_chunks(
         minimum=effective_policy.min_semantic_similarity,
     )
     if not exact_ids and not lexical_ranking and not semantic_ranking:
-        return _decision("low_confidence", ("ATTACHMENT_TARGETED_LOW_CONFIDENCE",), universe, effective_policy)
+        return _decision(
+            "low_confidence", ("ATTACHMENT_TARGETED_LOW_CONFIDENCE",), universe, effective_policy
+        )
 
     fused_scores = _rrf_scores((lexical_ranking, semantic_ranking), rrf_k=effective_policy.rrf_k)
     candidates = [
@@ -251,7 +279,9 @@ def rank_attachment_targeted_chunks(
         ),
     )
     if not ordered or (not exact_ids and ordered[0].fused_score < effective_policy.min_confidence):
-        return _decision("low_confidence", ("ATTACHMENT_TARGETED_LOW_CONFIDENCE",), universe, effective_policy)
+        return _decision(
+            "low_confidence", ("ATTACHMENT_TARGETED_LOW_CONFIDENCE",), universe, effective_policy
+        )
 
     primary = ordered[: effective_policy.final_evidence_chunk_limit]
     selected = _expand_neighbours(primary, materialized, universe.attachment_order_by_ref)
@@ -281,8 +311,8 @@ def rank_attachment_targeted_chunks(
         reason_codes=(
             "ATTACHMENT_TARGETED_EXACT_LOCATOR_MATCH"
             if exact_ids
-            else "ATTACHMENT_TARGETED_HYBRID_RETRIEVAL"
-        ,),
+            else "ATTACHMENT_TARGETED_HYBRID_RETRIEVAL",
+        ),
         universe_hash=universe.universe_hash,
         policy_version=effective_policy.policy_version,
         chunks=ranked,
@@ -338,7 +368,9 @@ def _exact_locator_chunk_ids(query: str, chunks: Sequence[AttachmentTargetedChun
     normalized_query = normalize_attachment_locator(query)
     clause_targets = {_number_to_int(a or b) for a, b in _CLAUSE_RE.findall(_normalize(query))}
     page_targets = {_number_to_int(a or b) for a, b in _PAGE_RE.findall(_normalize(query))}
-    table_targets = {normalize_attachment_locator(a or b) for a, b in _TABLE_RE.findall(_normalize(query))}
+    table_targets = {
+        normalize_attachment_locator(a or b) for a, b in _TABLE_RE.findall(_normalize(query))
+    }
     row_targets = {_number_to_int(a or b) for a, b in _ROW_RE.findall(_normalize(query))}
     heading_targets = {
         normalize_attachment_locator(value)
@@ -350,12 +382,17 @@ def _exact_locator_chunk_ids(query: str, chunks: Sequence[AttachmentTargetedChun
         locator = chunk.locator
         normalized_text = normalize_attachment_locator(chunk.text)
         clause_match = any(
-            _contains_clause_number(normalized_text, target) for target in clause_targets if target is not None
+            _contains_clause_number(normalized_text, target)
+            for target in clause_targets
+            if target is not None
         )
         page_match = locator.page is not None and locator.page in page_targets
         table_match = bool(
             locator.table_id
-            and any(target and target in normalize_attachment_locator(locator.table_id) for target in table_targets)
+            and any(
+                target and target in normalize_attachment_locator(locator.table_id)
+                for target in table_targets
+            )
         )
         row_match = locator.row_start is not None and locator.row_start in row_targets
         heading_value = normalize_attachment_locator(" ".join(locator.heading_path))
@@ -382,7 +419,19 @@ def _number_to_int(value: str) -> int | None:
     value = normalize_attachment_locator(value)
     if value.isdigit():
         return int(value)
-    values = {"零": 0, "〇": 0, "一": 1, "二": 2, "三": 3, "四": 4, "五": 5, "六": 6, "七": 7, "八": 8, "九": 9}
+    values = {
+        "零": 0,
+        "〇": 0,
+        "一": 1,
+        "二": 2,
+        "三": 3,
+        "四": 4,
+        "五": 5,
+        "六": 6,
+        "七": 7,
+        "八": 8,
+        "九": 9,
+    }
     if value in values:
         return values[value]
     if "十" in value:
@@ -466,7 +515,9 @@ def _sorted_ranking(
     ]
 
 
-def _rrf_scores(rankings: Iterable[Sequence[AttachmentTargetedChunkV1]], *, rrf_k: int) -> dict[str, float]:
+def _rrf_scores(
+    rankings: Iterable[Sequence[AttachmentTargetedChunkV1]], *, rrf_k: int
+) -> dict[str, float]:
     fused: dict[str, float] = {}
     for ranking in rankings:
         for rank, chunk in enumerate(ranking, start=1):

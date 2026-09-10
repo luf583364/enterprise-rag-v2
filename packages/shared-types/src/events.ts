@@ -3,6 +3,7 @@
 // Event name decided: `answer_delta` (not `delta`).
 // Temporary-attachment Citations live only in AnswerViewModelV1.citations;
 // the legacy CitationsEvent item shape remains byte-compatible.
+// AnswerViewModelV2 may carry one ReportSnapshotV4-bound inline KPI summary.
 import type { AnswerViewModel } from "./answer-view-model";
 
 export type EventType =
@@ -14,6 +15,7 @@ export type EventType =
   | "table"
   | "citations"
   | "answer_view"
+  | "task_progress"
   | "warning"
   | "error"
   | "done";
@@ -141,6 +143,24 @@ export interface AnswerViewEvent {
   type: "answer_view";
   view_model: AnswerViewModel;
 }
+export interface ExecutionTaskProgressV2 {
+  schema_version: "execution-task-progress.v2";
+  request_id: string;
+  agent_run_id: string | null;
+  sequence: number;
+  plan_revision: number;
+  phase: "planning" | "execution" | "evidence" | "analysis" | "delivery";
+  status: "running" | "completed" | "limited" | "refused" | "failed" | "cancelled";
+  nodes: {
+    node_id: string;
+    ordinal: number;
+    status: "pending" | "running" | "completed" | "failed" | "cancelled" | "blocked";
+  }[];
+}
+export interface TaskProgressEvent {
+  type: "task_progress";
+  progress: ExecutionTaskProgressV2;
+}
 export interface WarningEvent {
   type: "warning";
   code: string;
@@ -166,6 +186,7 @@ export type ChatEvent =
   | TableEvent
   | CitationsEvent
   | AnswerViewEvent
+  | TaskProgressEvent
   | WarningEvent
   | ErrorEvent
   | DoneEvent;

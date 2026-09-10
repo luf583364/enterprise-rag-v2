@@ -1,0 +1,64 @@
+{
+  "schema_version": "report-schedule-worker-smoke-v1",
+  "result": "passed",
+  "elapsed_seconds": 312.406,
+  "configuration": {
+    "requested_worker_running_seconds": 300.0,
+    "interval_seconds": 1.0,
+    "database": "temporary isolated SQLite",
+    "expected_alembic_head": "20260909_0042",
+    "report_family": "sales_standard_v1 fixture only"
+  },
+  "steady_restart": {
+    "alembic_revision": "20260909_0042",
+    "worker_running_seconds": 300.016,
+    "phase_running_seconds": [
+      150.016,
+      150.0
+    ],
+    "persisted_run_count": 1,
+    "persisted_run_id": "scheduled-run:f89f53411f14379d7c6c8bd1b29b0cc389728b51",
+    "persisted_run_revision": 3,
+    "persisted_run_status": "generated",
+    "five_layer_generation_calls": 1,
+    "stopped_worker_stayed_stopped": true,
+    "restart_reused_persisted_run": true
+  },
+  "cancelled": {
+    "alembic_revision": "20260909_0042",
+    "persisted_run_status": "cancelled",
+    "outcome_reason_code": "SMOKE_CANCELLED",
+    "delivery_calls": 0,
+    "report_snapshot_ref": null
+  },
+  "failed": {
+    "alembic_revision": "20260909_0042",
+    "persisted_run_status": "failed",
+    "outcome_reason_code": "CORE_EVIDENCE_MISSING",
+    "delivery_calls": 0,
+    "report_snapshot_ref": null
+  },
+  "boundaries": {
+    "real": [
+      "ReportScheduleWorker.run loop",
+      "ReportScheduleCoordinator",
+      "SqliteReportScheduleStore",
+      "Alembic migrations through 0042"
+    ],
+    "test_fixture": [
+      "authorization",
+      "routing",
+      "readiness",
+      "five-layer report runtime",
+      "delivery",
+      "status notices"
+    ],
+    "excluded": [
+      "production account capabilities",
+      "production Oracle data",
+      "production in-app transport",
+      "logistics report generation",
+      "default data/app.db"
+    ]
+  }
+}

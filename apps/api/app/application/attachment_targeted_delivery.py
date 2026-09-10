@@ -262,7 +262,9 @@ class AttachmentTargetedDeliveryCoordinator:
         """
 
         try:
-            output = AnalysisOutputEnvelopeV1.model_validate(analysis_output.model_dump(mode="python"))
+            output = AnalysisOutputEnvelopeV1.model_validate(
+                analysis_output.model_dump(mode="python")
+            )
         except (ValidationError, ValueError, TypeError):
             return _refused("ATTACHMENT_TARGETED_DELIVERY_REFUSAL_INPUT_INVALID")
         terminal_reasons = tuple(dict.fromkeys(reason_codes or output.reason_codes))
@@ -273,7 +275,9 @@ class AttachmentTargetedDeliveryCoordinator:
             or observed_at.utcoffset() is None
             or not locale.strip()
             or not timezone.strip()
-            or not output.scope_grant_ref.issued_at <= observed_at < output.scope_grant_ref.expires_at
+            or not output.scope_grant_ref.issued_at
+            <= observed_at
+            < output.scope_grant_ref.expires_at
         ):
             return _refused("ATTACHMENT_TARGETED_DELIVERY_REFUSAL_INPUT_INVALID")
 
@@ -339,7 +343,9 @@ def _validate_deliverable_inputs(
 
     requested_refs = tuple(analysis.requested_attachment_refs)
     required_refs = {
-        subject_ref for requirement in evidence.requirements for subject_ref in requirement.subject_refs
+        subject_ref
+        for requirement in evidence.requirements
+        for subject_ref in requirement.subject_refs
     }
     if required_refs != set(requested_refs):
         return "ATTACHMENT_TARGETED_DELIVERY_REQUESTED_UNIVERSE_MISMATCH"
@@ -360,7 +366,9 @@ def _validate_deliverable_inputs(
             or item.candidate.subject_refs != requested_refs
             or content.retrieval_scope_attachment_refs != requested_refs
             or content.attachment_ref not in requested_refs
-            or any(source.source_kind != "temporary_attachment" for source in item.candidate.provenance)
+            or any(
+                source.source_kind != "temporary_attachment" for source in item.candidate.provenance
+            )
         ):
             return "ATTACHMENT_TARGETED_DELIVERY_EVIDENCE_NOT_TARGETED"
 
@@ -388,7 +396,8 @@ def _catalog_is_closed(catalog: CitationCatalogV1, evidence: GovernedEvidenceBun
             revision=evidence.revision,
             artifact_hash=evidence.bundle_hash,
         )
-        and {item.evidence_id for item in catalog.items} == {item.evidence_id for item in evidence.items}
+        and {item.evidence_id for item in catalog.items}
+        == {item.evidence_id for item in evidence.items}
         and all(item.source_type == "temporary_attachment" for item in catalog.items)
     )
 

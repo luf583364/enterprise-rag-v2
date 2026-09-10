@@ -9,6 +9,7 @@ from typing import Literal
 from pydantic import BaseModel
 
 from app.application.session_message_service import SessionMessageService
+from app.application.attachment_analysis_reuse import reusable_attachment_view
 from app.core.config import Settings
 from app.schemas.chat import ChatRequest, ChatTurn
 from app.schemas.events import (
@@ -111,6 +112,7 @@ class ServerMemoryService:
         prepared: PreparedServerMemory,
         *,
         retrieval_progress_text: str,
+        attachment_reuse_key: str | None = None,
     ) -> AsyncIterator[BaseModel]:
         if prepared.mode != "primary":
             async for event in events:
@@ -152,6 +154,24 @@ class ServerMemoryService:
                                 {
                                     "version": "message-structured-result.v2",
                                     "answer_view_model": answer_view_model,
+                                    **(
+                                        {
+                                            "attachment_analysis_request": {
+                                                "message": prepared.request.message,
+                                                "attachment_refs": prepared.request.attachment_refs,
+                                            }
+                                        }
+                                        if attachment_reuse_key
+                                        else {}
+                                    ),
+                                    **(
+                                        {"attachment_analysis_reuse_key": attachment_reuse_key}
+                                        if attachment_reuse_key
+                                        and reusable_attachment_view(
+                                            answer_view_model, prepared.request.attachment_refs
+                                        )
+                                        else {}
+                                    ),
                                 }
                                 if answer_view_model is not None
                                 else {

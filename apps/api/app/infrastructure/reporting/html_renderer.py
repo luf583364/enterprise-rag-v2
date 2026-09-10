@@ -163,6 +163,10 @@ class HtmlReportRenderer:
             detail_caption=detail_caption,
             formal_export=formal_export,
             include_technical_lineage=include_technical_lineage,
+            brand_seal_data_uri=self._loader.read_data_uri(
+                model.template_id,
+                "dhe-brand-seal-transparent.png",
+            ),
             report_css=Markup(self._loader.read_text(model.template_id, "report.css")),
             report_print_css=Markup(self._loader.read_text(model.template_id, "report_print.css")),
         )
@@ -223,7 +227,7 @@ def _narrative_view(
             f"{table.table_id} {table.title}",
             ("trend", "momentum", "趋势", "时间", "月度"),
         )
-    )[:2]
+    )[:1]
     structural_charts = tuple(
         chart for chart in chart_views if _chart_kind(chart) in {"bar", "pie"}
     )
@@ -276,7 +280,7 @@ def _comparison_fact(kpi: Any) -> str | None:
     if kpi.comparison_rate is not None:
         return f"{kpi.label}：本期 {kpi.display_value}{_unit(kpi)}，相对比较期变化 {kpi.comparison_rate}%。"
     if kpi.comparison_value is not None:
-        return f"{kpi.label}：本期 {kpi.display_value}{_unit(kpi)}，比较值 {kpi.comparison_value}。"
+        return f"{kpi.label}：本期 {kpi.display_value}{_unit(kpi)}，比较值 {kpi.comparison_value}{_unit(kpi)}。"
     return None
 
 
@@ -334,16 +338,33 @@ def _dimension_sections(
         )
         section_narratives = tuple(dict.fromkeys((*narratives.get(key, ()), *bound_narratives)))
         if selected_charts or selected_tables:
-            sections.append(
-                HtmlDimensionSection(
-                    key=key,
-                    title=title,
-                    subtitle=subtitle,
-                    charts=selected_charts[:2],
-                    tables=selected_tables[:2],
-                    narratives=section_narratives,
+            # The 16-row budget fits current 12-period tables; longer/wider tables need renderer-aware pagination.
+            table_pages: list[tuple[RenderTable, ...]] = []
+            current_page: list[RenderTable] = []
+            current_row_count = 0
+            for table in selected_tables:
+                table_row_count = len(table.rows)
+                if current_page and (
+                    len(current_page) == 2 or current_row_count + table_row_count > 16
+                ):
+                    table_pages.append(tuple(current_page))
+                    current_page = []
+                    current_row_count = 0
+                current_page.append(table)
+                current_row_count += table_row_count
+            if current_page or not table_pages:
+                table_pages.append(tuple(current_page))
+            for page_index, page_tables in enumerate(table_pages):
+                sections.append(
+                    HtmlDimensionSection(
+                        key=key if page_index == 0 else f"{key}_{page_index + 1}",
+                        title=title if page_index == 0 else f"{title}（续 {page_index + 1}）",
+                        subtitle=subtitle,
+                        charts=selected_charts[:2] if page_index == 0 else (),
+                        tables=page_tables,
+                        narratives=section_narratives if page_index == 0 else (),
+                    )
                 )
-            )
     return tuple(sections)
 
 
@@ -368,7 +389,7 @@ def _report_narratives(
     """
 
     grouped: dict[str, list[HtmlNarrativeBlock]] = {}
-    for item in model.narratives:
+    for item in model.business_narratives():
         key = (
             f"dimension:{item.data_view_ids[0]}"
             if item.placement == "dimension"
